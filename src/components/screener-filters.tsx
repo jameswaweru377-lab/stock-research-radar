@@ -59,7 +59,7 @@ export function ScreenerFilters({ stocks, initialQuery }: { stocks: StockSummary
     const quote = quotes[stock.symbol];
     if (!quote) return stock;
     const price: DataResult<number> = {
-      status: "ok", data: quote.price, source: "Alpaca IEX", asOf: quote.asOf,
+      status: quoteStatus === "stale" ? "stale" : "ok", data: quote.price, source: "Alpaca IEX", asOf: quote.asOf,
       retrievedAt: lastUpdated, adjustmentMethod: null,
       notes: ["Latest eligible trade from IEX; this is not consolidated US market data."],
     };
