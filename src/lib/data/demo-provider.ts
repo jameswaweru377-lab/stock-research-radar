@@ -24,7 +24,7 @@ export const demoProvider: StockProvider = {
   },
   async getCoverage() {
     return [
-      { view: "Company research profiles", result: demo(researchProfiles.length), detail: "11 hand-curated research names and questions." },
+      { view: "Company research profiles", result: demo(researchProfiles.length), detail: `${researchProfiles.length} hand-curated research names and questions.` },
       ...marketViews.map(view => ({
         view,
         result: unavailable("Market prices", "No permitted feed configured."),

@@ -3,6 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SourceBadge } from "@/components/source-badge";
 import { WatchlistButton } from "@/components/watchlist-button";
+import { StockPerformance } from "@/components/stock-performance";
+import { IssuerEventsPanel, OwnershipPanel } from "@/components/issuer-events";
+import { BankAnalysisPanel, FilingDiligencePanel } from "@/components/bank-analysis";
+import { StockInsight } from "@/components/stock-insight";
 import { getStockProvider } from "@/lib/data/provider";
 import { getSecResearch } from "@/lib/sec/service";
 
@@ -14,10 +18,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 const sections = [
-  ["performance", "Price and performance", "Current prices, adjusted history and performance windows are unavailable. An approved price source is required."],
-  ["technicals", "Technical indicators", "Moving averages, RSI and other indicators require a reliable historical price series."],
-  ["dilution", "Ownership and dilution", "Shares outstanding, ownership and issuance checks are unavailable. Review the issuer’s latest filings."],
-  ["catalysts", "Catalysts and filings", "SEC filings are shown below where available; upcoming events are not yet independently verified."],
+  ["dilution", "Ownership and dilution"],
+  ["catalysts", "Catalysts and filings"],
 ] as const;
 
 function money(value: number, unit: string): string {
@@ -55,12 +57,14 @@ export default async function StockPage({ params }: Props) {
       <nav aria-label="Company sections" className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium">
         <a href="#risks" className="underline">Research and risks</a>
         <a href="#financials" className="underline">Financials</a>
+        <a href="#performance" className="underline">Price and performance</a>
+        <a href="#technicals" className="underline">Technical indicators</a>
         {sections.map(([id, label]) => <a key={id} href={`#${id}`} className="underline">{label}</a>)}
       </nav>
       <section id="risks" className="panel space-y-3 p-5">
         <h2 className="text-2xl font-semibold">Research and risks</h2>
         <p>{stock.question}</p><p className="muted">{stock.risk}</p>
-        <p className="muted text-sm">Research score unavailable. A score requires verified metrics and adequate coverage.</p>
+        <StockInsight key={stock.symbol} symbol={stock.symbol} />
       </section>
 
       <section id="financials" className="panel space-y-4 p-5">
@@ -106,14 +110,12 @@ export default async function StockPage({ params }: Props) {
         )}
       </section>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        {sections.map(([id, title, description]) => (
-          <section id={id} key={id} className="panel space-y-2 p-5">
-            <h2 className="text-xl font-semibold">{title}</h2>
-            <SourceBadge status="unavailable" source={id === "performance" || id === "technicals" ? "No configured market feed" : "Research coverage pending"} />
-            <p className="muted">{description}</p>
-          </section>
-        ))}
+      {/^(financials)$/i.test(stock.sector) && /bank/i.test(stock.industry) && <BankAnalysisPanel symbol={stock.symbol} sec={sec} />}
+      <FilingDiligencePanel sector={stock.sector} industry={stock.industry} sec={sec} />
+      <StockPerformance key={stock.symbol} symbol={stock.symbol} />
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <OwnershipPanel evidence={sec.status === "ok" ? sec.ownership : undefined} />
+        <IssuerEventsPanel symbol={stock.symbol} evidence={sec.status === "ok" ? sec.events : undefined} />
       </div>
       <section className="panel p-5">
         <h2 className="text-xl font-semibold">Official source</h2>

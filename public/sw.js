@@ -27,7 +27,19 @@ self.addEventListener("fetch", event => {
   })));
 });
 
-/* Notification delivery is initiated by a visible page after an explicit opt-in. No push receiver. */
+/* A background event is sent only by the consent-gated daily archive job. Never consume its payload. */
+self.addEventListener("push", event => {
+  event.waitUntil((async () => {
+    // Do not show a previously queued message after this browser subscription has been revoked.
+    if (!self.registration.pushManager || !await self.registration.pushManager.getSubscription()) return;
+    await self.registration.showNotification("Daily research report available", {
+      body: "Open Stock Research Radar to review the latest archived US market session.",
+      icon: "/radar-192.png", tag: "radar-daily-digest", renotify: false,
+    });
+  })());
+});
+
+/* Both foreground and opted-in background notifications open a fixed same-origin report route. */
 self.addEventListener("notificationclick", event => {
   event.notification.close();
   event.waitUntil((async () => {

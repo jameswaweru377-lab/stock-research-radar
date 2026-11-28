@@ -1,3 +1,4 @@
+import { createSharedSecLimiter, sharedSecLimiterConfigured } from "./shared-limiter";
 import type { SecCompanyFactsPayload, SecCompanyTickersPayload, SecSubmissionPayload } from "./types";
 export type SecFetch = (url: string, init?: RequestInit) => Promise<Response>;
 const SEC_ORIGIN = "https://data.sec.gov";
@@ -28,6 +29,9 @@ const delay = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, m
 /** All SEC clients in this process share one bounded request-start limiter.
  * Multiple serverless instances require an external shared rate limiter before scaling. */
 async function reserveRequestSlot() {
+  // Production automatic research uses one shared, atomic gate across serverless instances.
+  // If configured but inaccessible, never bypass it to the per-process fallback.
+  if (process.env.RADAR_SEC_LIMIT_TOKEN || sharedSecLimiterConfigured()) { await createSharedSecLimiter()(); return; }
   const now = Date.now();
   const slot = Math.max(now, nextRequestAt);
   if (slot - now > maxQueueMs) throw new Error("SEC request queue is busy. Try again later.");

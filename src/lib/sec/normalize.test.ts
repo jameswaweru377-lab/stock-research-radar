@@ -42,6 +42,24 @@ describe("SEC XBRL normalization", () => {
     ] } } } } };
     expect(extractFinancialFacts(amended)[0].value).toBe(391000);
   });
+  it("preserves USD debt and reported outstanding shares without treating issued shares as outstanding", () => {
+    const row = { end: "2026-09-30", filed: "2026-10-25", form: "10-Q" };
+    const payload: SecCompanyFactsPayload = { cik: 1, entityName: "Test", facts: {
+      "us-gaap": {
+        DebtCurrent: { units: { USD: [{ ...row, val: 25 }] } },
+        DebtNoncurrent: { units: { USD: [{ ...row, val: 75 }] } },
+        CommonStockSharesOutstanding: { units: { shares: [{ ...row, val: 1000 }] } },
+        CommonStockSharesIssued: { units: { shares: [{ ...row, val: 2000 }] } },
+      },
+      dei: { EntityCommonStockSharesOutstanding: { units: { shares: [
+        { ...row, end: "2026-10-15", val: 1100 },
+      ] } } },
+    } };
+    const byMetric = Object.fromEntries(extractFinancialFacts(payload).map(x => [x.metric, x]));
+    expect(byMetric.debtCurrent).toMatchObject({ value: 25, unit: "USD" });
+    expect(byMetric.debtNoncurrent).toMatchObject({ value: 75, unit: "USD" });
+    expect(byMetric.sharesOutstanding).toMatchObject({ value: 1100, unit: "shares", tag: "EntityCommonStockSharesOutstanding" });
+  });
   it("does not invent absent facts", () => {
     expect(extractFinancialFacts({ cik: 1, entityName: "Empty", facts: {} })).toEqual([]);
   });

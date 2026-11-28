@@ -1,3 +1,4 @@
+import { validateDailyReport, type DailyReport } from "./studio/daily-report";
 import type { ResearchDigest } from "./research-digest";
 import { paperLimits, portfolioMetrics, readPortfolio } from "./paper-portfolio";
 
@@ -23,7 +24,8 @@ export type InboxNotice = {
   asOf: string;
   href: "/reports" | "/portfolio" | "/nightly";
 };
-type SavedState = { version: 1; preferences: NotificationPreferences; reportNotices: ReportNotice[]; readIds: string[] };
+export type StudioReportNotice = { session: string; generatedAt: string; status: "ready" | "partial"; archived: boolean };
+type SavedState = { version: 1; preferences: NotificationPreferences; reportNotices: ReportNotice[]; studioNotices: StudioReportNotice[]; readIds: string[] };
 export type NotificationState = SavedState & { status: "ready" | "invalid" | "unavailable" };
 
 const categories: NotificationCategory[] = ["reports", "risk", "nightly"];
@@ -39,7 +41,7 @@ function validTime(value: unknown): value is string {
 }
 
 export function emptyNotificationState(status: NotificationState["status"] = "ready"): NotificationState {
-  return { status, version: 1, preferences: { reports: false, risk: false, nightly: false }, reportNotices: [], readIds: [] };
+  return { status, version: 1, preferences: { reports: false, risk: false, nightly: false }, reportNotices: [], studioNotices: [], readIds: [] };
 }
 
 function cleanReportNotice(value: unknown): ReportNotice | null {
@@ -49,6 +51,11 @@ function cleanReportNotice(value: unknown): ReportNotice | null {
       (!value.filingRequested && value.filings !== 0)) return null;
   return { generatedAt: value.generatedAt, requested: value.requested, covered: value.covered,
     stale: value.stale, filings: value.filings, filingRequested: value.filingRequested };
+}
+
+function cleanStudioNotice(value: unknown): StudioReportNotice | null {
+  if (!record(value) || typeof value.session !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value.session) || !validTime(value.session + "T00:00:00Z") || !validTime(value.generatedAt) || value.session > value.generatedAt.slice(0, 10) || !["ready", "partial"].includes(value.status as string) || typeof value.archived !== "boolean") return null;
+  return { session: value.session, generatedAt: value.generatedAt, status: value.status as StudioReportNotice["status"], archived: value.archived };
 }
 
 export function readNotificationState(storage?: StorageLike): NotificationState {
@@ -68,7 +75,11 @@ export function readNotificationState(storage?: StorageLike): NotificationState 
     if (notices.some(item => item === null) || !value.readIds.every(readId)) throw new Error("Invalid notification entries");
     const reportNotices = notices.filter((item): item is ReportNotice => item !== null);
     if (new Set(reportNotices.map(item => item.generatedAt)).size !== reportNotices.length) throw new Error("Duplicate report notice");
-    return { status: "ready", version: 1, preferences: { reports, risk, nightly }, reportNotices,
+    const rawStudioNotices = value.studioNotices === undefined ? [] : value.studioNotices;
+    if (!Array.isArray(rawStudioNotices) || rawStudioNotices.length > maxReportNotices) throw new Error("Invalid daily report notices");
+    const studioNotices = rawStudioNotices.map(cleanStudioNotice);
+    if (studioNotices.some(item => item === null) || new Set(studioNotices.map(item => item?.session)).size !== studioNotices.length) throw new Error("Invalid daily report notices");
+    return { status: "ready", version: 1, preferences: { reports, risk, nightly }, reportNotices, studioNotices: studioNotices as StudioReportNotice[],
       readIds: [...new Set(value.readIds as string[])] };
   } catch { return emptyNotificationState("invalid"); }
 }
@@ -78,7 +89,7 @@ function saveState(state: NotificationState, storage?: StorageLike): boolean {
   try {
     const target = storage ?? window.localStorage;
     if (readNotificationState(target).status !== "ready") return false;
-    const value: SavedState = { version: 1, preferences: state.preferences, reportNotices: state.reportNotices, readIds: state.readIds };
+    const value: SavedState = { version: 1, preferences: state.preferences, reportNotices: state.reportNotices, studioNotices: state.studioNotices, readIds: state.readIds };
     target.setItem(notificationStorageKey, JSON.stringify(value));
     if (!storage) window.dispatchEvent(new Event(notificationChangeEvent));
     return true;
@@ -104,6 +115,24 @@ export function recordReportNotice(digest: ResearchDigest, storage?: StorageLike
   return saveState({ ...state, reportNotices: history }, storage);
 }
 
+/** Only a dated generic status, with explicit local in-app consent; never raw market or private data. */
+export function recordStudioReportNotice(report: DailyReport, archived: boolean, storage?: StorageLike): boolean {
+  const state = readNotificationState(storage);
+  if (state.status !== "ready" || !state.preferences.reports || !validateDailyReport(report) || !report.session) return false;
+  const notice = cleanStudioNotice({ session: report.session, generatedAt: report.generatedAt, status: report.status, archived });
+  if (!notice) return false;
+  const previous = state.studioNotices.find(item => item.session === notice.session);
+  if (previous && (previous.archived || !notice.archived && previous.generatedAt >= notice.generatedAt)) return true;
+  const studioNotices = [...state.studioNotices.filter(item => item.session !== notice.session), notice].sort((a,b) => b.session.localeCompare(a.session)).slice(0, maxReportNotices);
+  return saveState({ ...state, studioNotices }, storage);
+}
+
+export function studioReportNoticeToInbox(item: StudioReportNotice): InboxNotice {
+  return { id: "report:daily:" + item.session, code: "daily-report-ready", kind: "report", severity: item.status === "partial" ? "attention" : "info",
+    title: item.archived ? "Session report found" : "Daily research report generated", detail: `US session ${item.session}. ${item.status === "partial" ? "Some evidence is missing or incomplete." : "Available evidence was checked."} ${item.archived ? "Saved session archive." : "On-demand report, not archived."}`,
+    source: "Public research summary", asOf: item.generatedAt, href: "/reports" };
+}
+
 export function markNoticesRead(ids: readonly string[], storage?: StorageLike): boolean {
   const state = readNotificationState(storage);
   const readIds = [...new Set([...ids.filter(readId).slice(0, maxReadIds), ...state.readIds])].slice(0, maxReadIds);
@@ -112,7 +141,7 @@ export function markNoticesRead(ids: readonly string[], storage?: StorageLike): 
 
 export function clearReportNotices(storage?: StorageLike) {
   const state = readNotificationState(storage);
-  return saveState({ ...state, reportNotices: [], readIds: state.readIds.filter(id => !id.startsWith("report:")) }, storage);
+  return saveState({ ...state, reportNotices: [], studioNotices: [], readIds: state.readIds.filter(id => !id.startsWith("report:")) }, storage);
 }
 
 export function reportNoticeToInbox(item: ReportNotice): InboxNotice {

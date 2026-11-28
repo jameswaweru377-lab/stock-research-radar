@@ -1,10 +1,11 @@
+import { normalizeIssuerEvents, assessShareCounts, type IssuerEventEvidence, type ShareCountEvidence } from "./events";
 import { createSecClient, isSecUserAgentConfigured } from "./client";
 import { calculateFinancialRatios, extractFinancialFactHistory, extractFinancialFacts, findSecTicker, normalizeCik, normalizeRecentFilings, type FinancialRatio } from "./normalize";
 import type { SecFinancialFact, SecFiling } from "./types";
 
 export type SecResearchResult =
   | { status: "ok"; source: string; symbol: string; company: string; cik: string; retrievedAt: string;
-      facts: SecFinancialFact[]; history: Record<string, SecFinancialFact[]>; ratios: FinancialRatio[]; filings: SecFiling[] }
+      facts: SecFinancialFact[]; history: Record<string, SecFinancialFact[]>; ratios: FinancialRatio[]; filings: SecFiling[]; events?: IssuerEventEvidence; ownership?: ShareCountEvidence }
   | { status: "unavailable" | "error"; reason: string };
 
 const cachedSecFetch: typeof fetch = (input, init) => fetch(input, {
@@ -23,12 +24,19 @@ export async function getSecResearch(symbol: string): Promise<SecResearchResult>
     const [companyFacts, submissions] = await Promise.all([
       client.getCompanyFacts(cik), client.getSubmissions(cik),
     ]);
+    if (normalizeCik(companyFacts.cik) !== cik || normalizeCik(submissions.cik) !== cik) {
+      return { status: "error", reason: "SEC response issuer did not match the requested CIK." };
+    }
+    const now = new Date();
+    const retrievedAt = now.toISOString();
     const history = extractFinancialFactHistory(companyFacts);
     return {
       status: "ok", source: "SEC EDGAR Company Facts and Submissions",
-      symbol: issuer.ticker, company: issuer.title, cik, retrievedAt: new Date().toISOString(),
+      symbol: issuer.ticker, company: issuer.title, cik, retrievedAt,
       facts: extractFinancialFacts(companyFacts), history, ratios: calculateFinancialRatios(history),
       filings: normalizeRecentFilings(submissions),
+      events: normalizeIssuerEvents(submissions, cik, retrievedAt, now),
+      ownership: assessShareCounts(companyFacts, cik, retrievedAt, now),
     };
   } catch (error) {
     return { status: "error", reason: error instanceof Error ? error.message : "SEC data request failed." };

@@ -6,16 +6,17 @@ const navigation = vi.hoisted(() => ({ pathname: "/" }));
 vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }));
 
 describe("research workspace navigation", () => {
-  it("links to the research board, including from quick navigation", () => {
+  it("keeps the research board within the advanced navigation menu", () => {
     navigation.pathname = "/research-board";
     const markup = renderToStaticMarkup(<SiteHeader />);
     expect(markup).toContain('href="/research-board"');
     expect(markup).toMatch(/aria-current="page"[^>]*href="\/research-board"/);
-    expect(markup.match(/href="\/research-board"/g)?.length).toBeGreaterThan(1);
+    expect(markup).toContain('aria-label="Advanced navigation"');
+    expect(markup).not.toContain('aria-label="Quick navigation"');
   });
 
   it("exposes every new research route and identifies the selected page", () => {
-    for (const href of ["/history", "/portfolio", "/reports", "/market-data", "/market-analysis", "/nightly", "/notifications", "/account"]) {
+    for (const href of ["/discover", "/history", "/portfolio", "/reports", "/market-data", "/market-analysis", "/nightly", "/notifications", "/account", "/developments", "/strategy-lab", "/data-coverage"]) {
       navigation.pathname = href;
       const markup = renderToStaticMarkup(<SiteHeader />);
       expect(markup).toContain(`href="${href}"`);
@@ -28,7 +29,7 @@ describe("research workspace navigation", () => {
     expect(renderToStaticMarkup(<SiteHeader />)).toMatch(/aria-current="page"[^>]*href="\/screener"/);
   });
 
-  it("exposes a collapsed mobile navigation control and global search", () => {
+  it("exposes a collapsed advanced navigation control and global search", () => {
     navigation.pathname = "/";
     const markup = renderToStaticMarkup(<SiteHeader />);
     expect(markup).toContain('aria-label="Open navigation"');
@@ -36,5 +37,6 @@ describe("research workspace navigation", () => {
     expect(markup).toContain('aria-controls="mobile-navigation"');
     expect(markup).toContain('action="/screener"');
     expect(markup).toContain('name="q"');
+    expect(markup).toContain('aria-label="Toggle light or dark theme"');
   });
 });

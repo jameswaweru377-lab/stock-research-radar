@@ -11,10 +11,10 @@ export type SecCompanyFactsPayload = {
 };
 export type SecCompanyTickersPayload = Record<string, SecTickerRecord>;
 export type SecSubmissionPayload = {
-  cik: number; name: string;
+  cik: number | string; name: string;
   filings?: { recent?: {
     accessionNumber?: string[]; filingDate?: string[]; reportDate?: string[];
-    form?: string[]; primaryDocument?: string[]; primaryDocDescription?: string[];
+    form?: string[]; primaryDocument?: string[]; primaryDocDescription?: string[]; items?: string[];
   } };
 };
 export type SecFinancialFact = {

@@ -1,0 +1,48 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getPerformanceBundle } from "../../../../lib/studio/performance";
+import { researchSymbols } from "../../../../lib/data/seed";
+import { GET } from "./route";
+import type { PerformanceEvidence } from "../../../../lib/studio/types";
+
+vi.mock("../../../../lib/studio/performance", () => ({
+  getPerformanceBundle: vi.fn(),
+  PERFORMANCE_MAX_SYMBOLS: 16,
+}));
+const request = (symbols: string) => new Request("https://radar.example/api/market/performance?symbols=" + encodeURIComponent(symbols));
+beforeEach(() => vi.mocked(getPerformanceBundle).mockReset());
+function evidence(symbol: string, status: PerformanceEvidence["status"]): PerformanceEvidence {
+  return {
+    symbol, status, source: "Fixture", asOf: null, retrievedAt: null,
+    adjustmentMethod: "split", reason: null, latestClose: null,
+    returns: { "1d": null, "1w": null, "1m": null, "3m": null, "6m": null, "1y": null },
+    points: [], sma20: null, sma50: null, sma200: null, volatility: null, relativeVolume: null,
+  };
+}
+
+describe("performance API boundaries", () => {
+  it("rejects unsupported, malformed and excessive symbols before accessing history", async () => {
+    for (const symbols of ["", "ANF,", "ANF,BOGUS", "ANF&foo", Array(22).fill("ANF").join(",")]) {
+      expect((await GET(request(symbols))).status).toBe(400);
+    }
+    expect(getPerformanceBundle).not.toHaveBeenCalled();
+  });
+  it("loads a single fixed research bundle and only returns requested symbols", async () => {
+    vi.mocked(getPerformanceBundle).mockResolvedValue({
+      ANF: evidence("ANF", "partial"),
+      SPY: evidence("SPY", "ok"),
+    });
+    const response = await GET(request("anf,ANF"));
+    expect(response.status).toBe(200);
+    expect(getPerformanceBundle).toHaveBeenCalledWith([...researchSymbols.slice(0,13), "SPY"]);
+    expect(await response.json()).toMatchObject({ status: "ok", performance: { ANF: { status: "partial" } } });
+    expect(response.headers.get("cache-control")).toContain("no-store");
+  });
+  it("returns an honest unavailable result with evidence instead of invented numbers", async () => {
+    vi.mocked(getPerformanceBundle).mockResolvedValue({
+      ANF: evidence("ANF", "unavailable"),
+    });
+    const response = await GET(request("ANF"));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: "unavailable", performance: { ANF: { returns: { "1y": null } } } });
+  });
+});

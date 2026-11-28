@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import {
-  backgroundPushAvailability, clearReportNotices, deriveRiskNotices, emptyNotificationState,
+  clearReportNotices, deriveRiskNotices, emptyNotificationState,
   markNoticesRead, nightlyNoticeToInbox, notificationChangeEvent, notificationStorageKey, readNotificationState,
-  reportNoticeToInbox, setNotificationPreference, type InboxNotice, type NotificationCategory, type NotificationState,
+  reportNoticeToInbox, studioReportNoticeToInbox, setNotificationPreference, type InboxNotice, type NotificationCategory, type NotificationState,
 } from "@/lib/notification-preferences";
 import { portfolioStorageKey } from "@/lib/paper-portfolio";
 import { nightlyReportEvent, nightlyReportStorageKey, readNightlyReport } from "@/lib/nightly-report";
+import { WebPushControls } from "./web-push-controls";
+import { ResearchAlerts } from "./research-alerts";
 import { PwaControls } from "./pwa-controls";
 import styles from "./notification-center.module.css";
 
@@ -19,7 +21,7 @@ const serverSnapshot = JSON.stringify({ state: emptyNotificationState(), riskSta
 const UTC = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 
 const preferences = [
-  { category: "reports", title: "Research reports", text: "Record a dated, generic summary when you manually generate a research digest. No tickers or price values are saved." },
+  { category: "reports", title: "Research reports", text: "Record a dated, generic summary when you view a session report or generate a research digest. No tickers or price values are saved." },
   { category: "risk", title: "Paper risk controls", text: "Show active local simulation kill switch, drawdown latch and concentration notices when you open or refresh this center." },
   { category: "nightly", title: "Nightly reviews", text: "Show status from a manually imported review artifact. Does not schedule or run a report." },
 ] satisfies { category: NotificationCategory; title: string; text: string }[];
@@ -31,6 +33,7 @@ function getSnapshot() {
   const nightlyNotice = nightly?.status === "ready" ? nightlyNoticeToInbox(nightly.report) : null;
   const notices = [
     ...state.reportNotices.map(reportNoticeToInbox),
+    ...state.studioNotices.map(studioReportNoticeToInbox),
     ...(risk?.notices ?? []),
     ...(nightlyNotice ? [nightlyNotice] : []),
   ].sort((a, b) => {
@@ -75,7 +78,6 @@ export function NotificationCenter() {
   const unread = notices.filter(notice => !state.readIds.includes(notice.id));
   const visible = filter === "all" ? notices : notices.filter(notice => notice.kind === filter);
   const riskCount = notices.filter(notice => notice.kind === "risk").length;
-  const push = backgroundPushAvailability();
 
   function toggle(category: NotificationCategory, enabled: boolean) {
     setMessage(setNotificationPreference(category, enabled) ? "Local notification preference saved." : "Preference could not be saved. No new notification collection was enabled.");
@@ -94,7 +96,7 @@ export function NotificationCenter() {
         <div>
           <p className="eyebrow">Research workspace / On device</p>
           <h1 className="mt-2">Notification center</h1>
-          <p className="muted mt-2">Review evidence-based report notices and local paper-risk conditions. No background monitoring, buy alerts or external messages.</p>
+          <p className="muted mt-2">Review research evidence changes, report notices and local paper-risk conditions. No continuous monitoring, buy alerts or personalized trade messages.</p>
         </div>
         <button type="button" className="control" onClick={refresh}>Refresh local notices <span aria-hidden="true">↻</span></button>
       </header>
@@ -112,8 +114,8 @@ export function NotificationCenter() {
         </div>
         <div className={styles.stat + " panel"}>
           <p className="muted">Background push</p>
-          <strong className={styles.statusValue}>Unavailable</strong>
-          <span className="badge" data-status="unavailable">Not configured</span>
+          <strong className={styles.statusValue}>Optional</strong>
+          <span className="badge">Owner consent below</span>
         </div>
       </section>
 
@@ -187,19 +189,16 @@ export function NotificationCenter() {
             {confirmClear ? <><p>Remove locally stored report summaries and their read markers? Actual research reports and paper records are not affected.</p><div className="flex flex-wrap gap-2">
               <button type="button" className="action" onClick={() => { setMessage(clearReportNotices() ? "Report notice history cleared." : "History could not be cleared."); setConfirmClear(false); }}>Clear summaries</button>
               <button type="button" className="control" onClick={() => setConfirmClear(false)}>Cancel</button>
-            </div></> : <button className="control" type="button" onClick={() => setConfirmClear(true)} disabled={!editable || state.reportNotices.length === 0}>Clear report summaries</button>}
+            </div></> : <button className="control" type="button" onClick={() => setConfirmClear(true)} disabled={!editable || state.reportNotices.length + state.studioNotices.length === 0}>Clear report summaries</button>}
           </div>
-          <div className={styles.pushStatus}>
-            <span className="badge" data-status="unavailable">Not configured</span>
-            <h3>Background notifications</h3>
-            <p>{push.reason}</p>
-            <button className="control" disabled={!push.enabled} type="button">Subscribe unavailable</button>
-          </div>
+
         </section>
       </div>
 
+      <ResearchAlerts />
+      <WebPushControls />
       <PwaControls />
-      <p className="muted text-xs">Local notice history, consent and read markers stay in browser storage. Clearing browser data removes them. Background push or external delivery is not active. Forecasts and trading recommendations are not generated.</p>
+      <p className="muted text-xs">Local notice history, consent and read markers stay in browser storage. Clearing browser data removes them. Background daily-digest delivery requires separate owner verification, expiry-limited consent and device support. Forecasts and trading recommendations are not generated.</p>
     </div>
   );
 }

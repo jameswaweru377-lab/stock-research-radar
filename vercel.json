@@ -1,0 +1,6 @@
+{
+  "crons": [
+    { "path": "/api/studio/cron", "schedule": "0 7 * * *" },
+    { "path": "/api/studio/push-cron", "schedule": "0 9 * * *" }
+  ]
+}

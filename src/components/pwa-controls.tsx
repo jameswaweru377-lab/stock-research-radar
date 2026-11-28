@@ -112,7 +112,7 @@ function eligibleForForegroundNotification() {
     readOptIn() && document.visibilityState === "visible";
 }
 
-/** Called after a report is manually generated in the open, visible workspace. No push or background polling. */
+/** A generic local notification only, with app consent, browser permission and a visible workspace. */
 export async function notifyReportReady(): Promise<boolean> {
   if (!eligibleForForegroundNotification()) return false;
   const options: NotificationOptions = {
@@ -129,6 +129,23 @@ export async function notifyReportReady(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+const studioNotificationKey = "radar.daily-report-notified.v1";
+let notifyingSession: string | null = null;
+/** Once per newer US market session, in an open and visible tab. No background polling or push. */
+export async function notifyStudioReportReady(session: string): Promise<boolean> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(session) || !eligibleForForegroundNotification() || notifyingSession !== null) return false;
+  try {
+    const previous = localStorage.getItem(studioNotificationKey);
+    if (previous !== null && (!/^\d{4}-\d{2}-\d{2}$/.test(previous) || previous >= session)) return false;
+  } catch { return false; }
+  notifyingSession = session;
+  try {
+    if (!(await notifyReportReady())) return false;
+    localStorage.setItem(studioNotificationKey, session);
+    return true;
+  } catch { return false; } finally { notifyingSession = null; }
 }
 
 export function PwaControls() {
@@ -196,8 +213,8 @@ export function PwaControls() {
           <div className={styles.icon} aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M18 8a6 6 0 0 0-12 0c0 6-2 6-2 9h16c0-3-2-3-2-9M10 21h4"/></svg></div>
           <div>
             <h3>Foreground report notifications</h3>
-            <p className="muted">{state.notification === "denied" ? "Permission is blocked. Change notification permission in your browser settings to enable it." : state.notification === "unsupported" ? "Browser notifications are unavailable on this device." : state.optedIn ? "Enabled for manually generated reports while a workspace tab is visible." : "Off. Enable to receive a notification when your manually generated report is ready while this tab is visible."}</p>
-            <p className={styles.detail}>No scheduled alerts, background push, financial signals or trade notifications.</p>
+            <p className="muted">{state.notification === "denied" ? "Permission is blocked. Change notification permission in your browser settings to enable it." : state.notification === "unsupported" ? "Browser notifications are unavailable on this device." : state.optedIn ? "Enabled for viewed daily research and manually generated reports while a workspace tab is visible." : "Off. Enable to receive a notification for viewed daily research and manually generated reports while this tab is visible."}</p>
+            <p className={styles.detail}>This switch is foreground-only. Background daily-digest delivery requires separate owner/device consent. No financial signals or trade notifications.</p>
           </div>
           {state.optedIn ? <button className="control" disabled={busy} type="button" onClick={() => { const persisted = saveOptIn(false); setMessage(persisted ? "Foreground notifications disabled." : "Foreground notifications disabled for this tab; browser storage is unavailable."); }}>Disable</button>
             : <button className="control" type="button" onClick={enableNotifications} disabled={busy || state.notification === "unsupported" || state.notification === "denied"}>Enable</button>}

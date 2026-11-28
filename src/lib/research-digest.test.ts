@@ -30,7 +30,7 @@ describe("evidence-based research report", () => {
     }) });
     expect(report.market.covered).toBe(2);
     expect(report.market.stale).toBe(1);
-    expect(report.market.requested).toBe(11);
+    expect(report.market.requested).toBe(20);
     expect(report.market.rows.find(row => row.symbol === "EXEL")).toMatchObject({ price: 25.5, status: "ok", asOf: "2026-11-28T11:55:00.000Z" });
     expect(report.market.rows.find(row => row.symbol === "EPAM")?.status).toBe("stale");
     expect(report.market.rows.find(row => row.symbol === "ANF")?.status).toBe("unavailable");

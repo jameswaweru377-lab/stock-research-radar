@@ -1,4 +1,29 @@
-# Offline nightly review
+# Daily public research and offline nightly review
+
+## Automated public US session research report
+
+The Reports page checks for the latest archive. If storage is unavailable or empty, it automatically generates a read-only summary from the studio snapshot. The Nightly page also displays the archive and allows on-demand refresh. No company selection or benchmark choice is required. This feature is intentionally separate from private paper-portfolio review below. It does not evaluate paper fills, change strategy parameters or authorize trades.
+
+The server stores only a versioned, compact summary: session date, generated and retrieved timestamps, SPY price-return/regime status, aggregate public-profile coverage and material-news count. No headline/body, raw history, user data, private list or raw quote is stored. Evidence may be partial. An empty archive is not a successful run. A news count of zero is not proof no events happened.
+
+**Scheduler activation is an optional owner deployment step, not implied by these files.** `GET /api/studio/cron` fails closed unless there is a strong server-only `CRON_SECRET` (32–200 URL-safe characters) and a configured restricted report store. The job first checks the prior New York calendar day and storage, then at most one bounded studio snapshot if needed. It archives only when valid split-adjusted SPY IEX history confirms an observation on exactly that preceding weekday, after the session has ended. Holiday or missing, stale or non-new benchmark data produces a skip rather than inventing a report. A Saturday UTC job can archive Friday's session; Sunday and Monday UTC morning jobs skip weekend targets. An existing archive prevents repeat provider calls.
+
+To prepare an owner-approved no-cost deployment:
+
+1. Review and apply `drizzle/0005_studio_daily_reports.sql` in the existing Supabase project's owner SQL editor. Keep `radar_studio_private` out of exposed PostgREST schemas. The only callable public API functions use the restricted token, and no direct table access is granted.
+2. Generate two independent random secrets locally, one 32-byte hexadecimal token for `RADAR_STUDIO_REPORT_TOKEN` and one strong URL-safe `CRON_SECRET`. Do not paste raw values into chat, commit, logs, or browser code. Compute the SHA-256 hex digest of the report token's **literal hexadecimal text** (without a trailing newline). The owner inserts only that digest with the following SQL, replacing the placeholder locally:
+
+   ```sql
+   INSERT INTO radar_studio_private.config (singleton, token_digest)
+   VALUES (TRUE, '<64 lowercase hex SHA-256 digest>')
+   ON CONFLICT (singleton) DO UPDATE SET token_digest = EXCLUDED.token_digest;
+   ```
+
+3. Set the existing server-only `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` plus `RADAR_STUDIO_REPORT_TOKEN`, `CRON_SECRET`, and `RADAR_STUDIO_REPORT_ENABLED=true` in the intended production environment. Never use a privileged service-role key. Do not enable storage until the migration and digest are present. Rotate each secret independently.
+4. Verify that anonymous raw-table access and RPC requests with missing/incorrect tokens fail, authorized read returns an empty archive initially, unauthorized cron requests return 401, and an authenticated cron test during the intended time window has an honest status. Keep authorization secrets out of command histories and logs.
+5. If the owner verifies current hosting quotas and grants schedule activation, the candidate schedule is one daily UTC run at `0 7 * * *` on `/api/studio/cron`. This is after New York midnight year-round; Vercel can run within the configured hour. No scheduler is activated by this migration. An authenticated successful archive is the only indication of a stored report, not proof that scheduling or market-data entitlement is always working. Each session is immutable and storage keeps the latest 40 sessions. The implementation does not backfill missed sessions or substitute a guessed holiday calendar.
+
+## Private offline nightly review
 
 This is a private, research-only workflow. It uses only explicitly authorized local JSON and an optional walk-forward diagnostic. It does not fetch market prices, sign in to providers, execute orders, propose buys or sells, choose new parameters, or activate a scheduler. Browser reports are user-supplied and structurally validated, **not independently authenticated**.
 

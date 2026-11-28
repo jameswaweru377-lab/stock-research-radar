@@ -1,7 +1,8 @@
+import { bankFacts, isBankFactId } from "./bank-facts";
 import type { SecCompanyFactsPayload, SecCompanyTickersPayload, SecFinancialFact, SecFiling, SecSubmissionPayload, SecTickerRecord } from "./types";
 
 const SEC_FORMS = new Set(["10-K", "10-K/A", "10-Q", "10-Q/A", "20-F", "20-F/A", "40-F", "40-F/A"]);
-const METRICS: Record<string, { label: string; tags: string[]; kind: "duration" | "instant" }> = {
+const METRICS: Record<string, { label: string; tags: readonly string[]; kind: "duration" | "instant" }> = {
   revenue: { label: "Revenue", tags: ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet"], kind: "duration" },
   grossProfit: { label: "Gross profit", tags: ["GrossProfit"], kind: "duration" },
   operatingIncome: { label: "Operating income", tags: ["OperatingIncomeLoss"], kind: "duration" },
@@ -14,6 +15,12 @@ const METRICS: Record<string, { label: string; tags: string[]; kind: "duration" 
   cashAndEquivalents: { label: "Cash and cash equivalents", tags: ["CashAndCashEquivalentsAtCarryingValue"], kind: "instant" },
   operatingCashFlow: { label: "Operating cash flow", tags: ["NetCashProvidedByUsedInOperatingActivities"], kind: "duration" },
   capitalExpenditures: { label: "Capital expenditures", tags: ["PaymentsToAcquirePropertyPlantAndEquipment"], kind: "duration" },
+  debt: { label: "Reported debt and lease obligations", tags: ["DebtAndFinanceLeaseObligations", "DebtAndCapitalLeaseObligations"], kind: "instant" },
+  debtCurrent: { label: "Current debt", tags: ["DebtAndFinanceLeaseObligationsCurrent", "DebtCurrent", "DebtAndCapitalLeaseObligationsCurrent", "LongTermDebtAndFinanceLeaseObligationsCurrent", "LongTermDebtCurrent"], kind: "instant" },
+  debtNoncurrent: { label: "Noncurrent debt", tags: ["DebtAndFinanceLeaseObligationsNoncurrent", "DebtNoncurrent", "DebtAndCapitalLeaseObligationsNoncurrent", "LongTermDebtAndFinanceLeaseObligationsNoncurrent", "LongTermDebtNoncurrent"], kind: "instant" },
+  shortTermBorrowings: { label: "Short-term borrowings", tags: ["ShortTermBorrowings", "ShortTermDebtCurrent"], kind: "instant" },
+  sharesOutstanding: { label: "Common shares outstanding", tags: ["EntityCommonStockSharesOutstanding", "CommonStockSharesOutstanding"], kind: "instant" },
+  ...bankFacts,
 };
 
 export function normalizeCik(value: string | number): string | null {
@@ -39,6 +46,9 @@ export function extractFinancialFactHistory(payload: SecCompanyFactsPayload, lim
         const fact = tags[tag];
         if (!fact?.units) continue;
         for (const [unit, observations] of Object.entries(fact.units)) {
+          if (isBankFactId(metric) && (taxonomy !== "us-gaap" || unit !== bankFacts[metric].unit)) continue;
+          if (metric === "sharesOutstanding" && unit !== "shares") continue;
+          if (["debt", "debtCurrent", "debtNoncurrent", "shortTermBorrowings"].includes(metric) && unit !== "USD") continue;
           for (const observation of observations) {
             if (!SEC_FORMS.has(observation.form ?? "") || !isValidDate(observation.end) ||
                 !isValidDate(observation.filed) || !Number.isFinite(observation.val)) continue;
@@ -54,7 +64,10 @@ export function extractFinancialFactHistory(payload: SecCompanyFactsPayload, lim
                 ? "https://www.sec.gov/Archives/edgar/data/" + payload.cik + "/" + observation.accn.replaceAll("-", "") + "/"
                 : "https://www.sec.gov/edgar/browse/?CIK=" + payload.cik,
             };
-            const key = [start ?? "instant", candidate.end, candidate.form.replace(/\/A$/, ""), unit].join("|");
+            // Alternative debt or share-count tags can denote genuinely different components;
+            // preserve the specific tag until the assessment can reconcile a matching family.
+            const componentTag = ["debt", "debtCurrent", "debtNoncurrent", "shortTermBorrowings", "sharesOutstanding"].includes(metric) ? tag : "";
+            const key = [start ?? "instant", candidate.end, candidate.form.replace(/\/A$/, ""), unit, componentTag].join("|");
             const previous = byPeriod.get(key);
             if (!previous || candidate.filed > previous.filed) byPeriod.set(key, candidate);
           }

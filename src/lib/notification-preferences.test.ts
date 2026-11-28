@@ -36,7 +36,7 @@ describe("notification center local opt-in", () => {
     expect(recordReportNotice(digest(), storage)).toBe(true);
     const saved = readNotificationState(storage);
     expect(saved.reportNotices).toHaveLength(1);
-    expect(saved.reportNotices[0]).toEqual({ generatedAt: at, requested: 11, covered: 0, stale: 0, filings: 0, filingRequested: true });
+    expect(saved.reportNotices[0]).toEqual({ generatedAt: at, requested: 20, covered: 0, stale: 0, filings: 0, filingRequested: true });
     expect(storage.getItem(notificationStorageKey)).not.toContain("EXEL");
     expect(setNotificationPreference("reports", false, storage)).toBe(true);
     expect(recordReportNotice(digest("2026-11-29T12:00:00.000Z"), storage)).toBe(false);
