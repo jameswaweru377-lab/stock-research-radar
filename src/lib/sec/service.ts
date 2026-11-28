@@ -1,4 +1,4 @@
-import { createSecClient } from "./client";
+import { createSecClient, isSecUserAgentConfigured } from "./client";
 import { calculateFinancialRatios, extractFinancialFactHistory, extractFinancialFacts, findSecTicker, normalizeCik, normalizeRecentFilings, type FinancialRatio } from "./normalize";
 import type { SecFinancialFact, SecFiling } from "./types";
 
@@ -13,7 +13,7 @@ const cachedSecFetch: typeof fetch = (input, init) => fetch(input, {
 
 export async function getSecResearch(symbol: string): Promise<SecResearchResult> {
   const userAgent = process.env.SEC_USER_AGENT;
-  if (!userAgent) return { status: "unavailable", reason: "SEC contact details are not configured. Add a monitored SEC_USER_AGENT on the server." };
+  if (!userAgent || !isSecUserAgentConfigured(userAgent)) return { status: "unavailable", reason: "SEC contact details are not configured. Add a monitored SEC_USER_AGENT on the server." };
   try {
     const client = createSecClient(userAgent, cachedSecFetch);
     const issuer = findSecTicker(await client.getTickers(), symbol);

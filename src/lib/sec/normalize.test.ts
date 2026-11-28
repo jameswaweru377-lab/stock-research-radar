@@ -62,18 +62,18 @@ describe("SEC submissions and HTTP client", () => {
   it("requires a descriptive contactable SEC User-Agent", () => {
     expect(() => assertSecUserAgent(undefined)).toThrow("SEC_USER_AGENT");
     expect(() => assertSecUserAgent("Research Radar/1.0 your-email@example.com")).toThrow();
-    expect(assertSecUserAgent("Stock Research Radar/1.0 contact@example.org")).toContain("@");
+    expect(assertSecUserAgent("Stock Research Radar/1.0 radar@research-lab.edu")).toContain("@");
   });
   it("sends the configured User-Agent and reports HTTP errors", async () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       expect(url).toContain("company_tickers.json");
-      expect(init?.headers).toMatchObject({ "User-Agent": "Stock Research Radar/1.0 contact@example.org" });
+      expect(init?.headers).toMatchObject({ "User-Agent": "Stock Research Radar/1.0 radar@research-lab.edu" });
       return new Response(JSON.stringify({}), { status: 200 });
     });
-    const client = createSecClient("Stock Research Radar/1.0 contact@example.org", fetcher);
+    const client = createSecClient("Stock Research Radar/1.0 radar@research-lab.edu", fetcher);
     await client.getTickers();
     expect(fetcher).toHaveBeenCalledOnce();
-    const failing = createSecClient("Stock Research Radar/1.0 contact@example.org",
+    const failing = createSecClient("Stock Research Radar/1.0 radar@research-lab.edu",
       async () => new Response("unavailable", { status: 503 }));
     await expect(failing.getTickers()).rejects.toThrow("503");
   });
