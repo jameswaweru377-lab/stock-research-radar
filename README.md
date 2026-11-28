@@ -33,3 +33,16 @@ The production health check is `GET /api/health`. GitHub Actions runs type check
 Company names, sectors and research questions remain a hand-curated demo seed. Market prices and reported financial facts are separate sourced datasets with timestamps and provenance. See [data sources](docs/DATA_SOURCES.md), [market data](docs/MARKET_DATA.md), [SEC fundamentals](docs/SEC_FUNDAMENTALS.md), and [deployment](docs/DEPLOYMENT.md).
 
 Research only. No brokerage access, orders or transfers. Past performance does not predict future returns.
+
+## Research workspace and strategy lab
+
+The research board organizes the 11 bundled profiles into user-managed stages and local notes. The responsive screener supports a table or card layout. Watchlists, screens and research notes remain browser-local.
+
+The `/strategy-lab` page reads the reproducible **synthetic-only** Python demo report. It is not a real-market backtest, a trading interface or evidence of profitability. See [quantitative research setup and limitations](docs/QUANT_RESEARCH.md).
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 python -m unittest quant.test_quant -v
+python -m quant --approve-demo
+```
+
+Live execution remains disabled. The offline command requires no provider credentials or external services.
