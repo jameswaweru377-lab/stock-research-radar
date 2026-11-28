@@ -127,6 +127,7 @@ export default async function Home() {
         ) : <p className={styles.emptySector}>Company profiles are unavailable.</p>}
       </section>
 
+      <section className="panel p-5 space-y-4" aria-labelledby="research-desk-tools"><div><p className="eyebrow">Research workflow</p><h2 id="research-desk-tools" className="text-xl font-semibold">Your research tools</h2><p className="muted text-sm">Explore data evidence, evaluate historical strategies and review risk before making decisions.</p></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[["Market data", "Corporate actions and sources", "/market-data"],["Market analysis", "Historical regimes and relative rankings", "/market-analysis"],["Nightly review", "Import dated session reviews", "/nightly"],["Paper portfolio", "Virtual funds and risk checks", "/portfolio"],["Notifications", "Local research and risk notices", "/notifications"],["Account & sync", "Optional private watchlist and notes", "/account"]].map(([label,detail,href]) => <Link key={href} href={href} className="rounded-xl border border-[var(--line)] p-4 hover:bg-[var(--surface)]"><p className="font-semibold">{label} <span aria-hidden="true">↗</span></p><p className="muted text-sm mt-1">{detail}</p></Link>)}</div></section>
       <section aria-labelledby="board" className={styles.board}>
         <div className={styles.panelHeader}>
           <div>
