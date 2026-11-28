@@ -1,0 +1,209 @@
+import { NextResponse } from "next/server";
+import { cloudRowLimit, parseCloudSnapshot, planWorkspaceImport, type WorkspaceSnapshot } from "../../../lib/cloud-sync";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+const cookiePath = "/api/account";
+const cookieName = process.env.NODE_ENV === "production" ? "__Secure-radar-account" : "radar-account";
+const maxSessionSeconds = 900;
+const maxBody = 1_000_000;
+const noStore = { "Cache-Control": "private, no-store, max-age=0", "Pragma": "no-cache", "X-Content-Type-Options": "nosniff" };
+type Config = { base: string; publishable: string };
+type VerifiedAccount = { id: string; email: string; token: string };
+class AccountError extends Error { constructor(message: string, public status = 400) { super(message); } }
+
+function config(): Config | null {
+  const base = process.env.SUPABASE_URL?.trim().replace(/\/$/, "") ?? "";
+  const publishable = process.env.SUPABASE_PUBLISHABLE_KEY?.trim() ?? "";
+  return process.env.RADAR_CLOUD_SYNC_ENABLED === "true" &&
+    /^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(base) &&
+    /^sb_publishable_[A-Za-z0-9_-]{20,200}$/.test(publishable) ? { base, publishable } : null;
+}
+function json(body: unknown, status = 200) { return NextResponse.json(body, { status, headers: noStore }); }
+function cookieOptions(maxAge: number) {
+  return { path: cookiePath, httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict" as const, maxAge };
+}
+function clearSession(response: NextResponse) { response.cookies.set(cookieName, "", cookieOptions(0)); return response; }
+function validToken(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 3500 && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(value);
+}
+function requestToken(request: Request) {
+  const value = (request.headers.get("cookie") ?? "").split(";").map(part => part.trim()).find(part => part.startsWith(cookieName + "="))?.slice(cookieName.length + 1);
+  return validToken(value) ? value : null;
+}
+function sameOrigin(request: Request, required: boolean) {
+  const origin = request.headers.get("origin");
+  const fetchSite = request.headers.get("sec-fetch-site");
+  return (!required && origin === null || origin === new URL(request.url).origin) &&
+    (fetchSite === null || fetchSite === "same-origin");
+}
+async function provider(cfg: Config, path: string, token?: string, init: RequestInit = {}) {
+  // All paths are built from fixed endpoints and validated data; no arbitrary destinations.
+  const headers = new Headers(init.headers);
+  headers.set("apikey", cfg.publishable);
+  headers.set("Accept", "application/json");
+  if (token) headers.set("Authorization", "Bearer " + token);
+  if (init.body) headers.set("Content-Type", "application/json");
+  try {
+    return await fetch(cfg.base + path, { ...init, headers, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(9000) });
+  } catch { throw new AccountError("The account provider is unavailable. Your local data remains unchanged.", 503); }
+}
+async function verifyAccount(cfg: Config, token: string | null): Promise<VerifiedAccount | null> {
+  if (!token) return null;
+  const response = await provider(cfg, "/auth/v1/user", token);
+  if (response.status === 401 || response.status === 403) return null;
+  if (!response.ok) throw new AccountError("Account verification is unavailable.", 503);
+  const user = await response.json();
+  if (typeof user?.id !== "string" || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(user.id) ||
+      user.is_anonymous !== false || user.role !== "authenticated" ||
+      typeof user.email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user.email) || user.email.length > 254 ||
+      typeof user.email_confirmed_at !== "string" || !Number.isFinite(Date.parse(user.email_confirmed_at))) return null;
+  // This simple personal-account flow does not implement MFA. Never downgrade an enrolled account.
+  if (Array.isArray(user.factors) && user.factors.some((factor: { status?: unknown }) => factor?.status === "verified")) {
+    throw new AccountError("This account requires multi-factor sign-in, which is not supported by this workspace.", 403);
+  }
+  return { id: user.id, email: user.email, token };
+}
+function accountInfo(user: VerifiedAccount | null) { return user ? { id: user.id, email: user.email } : null; }
+async function bodyJson(request: Request): Promise<Record<string, unknown>> {
+  if (!request.headers.get("content-type")?.toLowerCase().match(/^application\/json(?:\s*;|$)/)) throw new AccountError("JSON is required.", 415);
+  const length = Number(request.headers.get("content-length") ?? "0");
+  if (length > maxBody) throw new AccountError("Request is too large.", 413);
+  const reader = request.body?.getReader();
+  if (!reader) throw new AccountError("A request body is required.");
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let text = "";
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBody) { await reader.cancel(); throw new AccountError("Request is too large.", 413); }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    const value: unknown = JSON.parse(text);
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error();
+    return value as Record<string, unknown>;
+  } catch (error) {
+    if (error instanceof AccountError) throw error;
+    throw new AccountError("Request JSON is invalid.");
+  } finally { reader.releaseLock(); }
+}
+async function signIn(cfg: Config, body: Record<string, unknown>) {
+  const email = body.email;
+  const password = body.password;
+  if (typeof email !== "string" || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+      typeof password !== "string" || password.length < 1 || password.length > 256) throw new AccountError("Enter a valid email and password.");
+  const response = await provider(cfg, "/auth/v1/token?grant_type=password", undefined, { method: "POST", body: JSON.stringify({ email, password }) });
+  if (!response.ok) throw new AccountError(response.status === 429 ? "Too many sign-in attempts. Try again later." : "Sign-in failed or is unavailable.", response.status === 429 ? 429 : 401);
+  const session = await response.json();
+  if (!validToken(session?.access_token) || !Number.isFinite(session?.expires_in) || session.expires_in < 1 || session.token_type?.toLowerCase() !== "bearer") throw new AccountError("Invalid account session response.", 503);
+  const user = await verifyAccount(cfg, session.access_token);
+  if (!user) throw new AccountError("This account cannot sign in here.", 403);
+  const output = json({ configured: true, account: accountInfo(user) });
+  // Do not retain the refresh token. Browser cookie max age is capped independently.
+  output.cookies.set(cookieName, session.access_token, cookieOptions(Math.min(maxSessionSeconds, Math.floor(session.expires_in))));
+  return output;
+}
+async function readCloud(cfg: Config, user: VerifiedAccount): Promise<WorkspaceSnapshot> {
+  const limit = cloudRowLimit + 1;
+  const query = "&user_id=eq." + encodeURIComponent(user.id) + "&order=symbol.asc&limit=" + limit;
+  const [watchlist, notes] = await Promise.all([
+    provider(cfg, "/rest/v1/radar_watchlist_items?select=user_id,symbol" + query, user.token, { headers: { Prefer: "count=exact" } }),
+    provider(cfg, "/rest/v1/radar_research_notes?select=user_id,symbol,stage,note" + query, user.token, { headers: { Prefer: "count=exact" } }),
+  ]);
+  if (!watchlist.ok || !notes.ok) throw new AccountError("Cloud storage is not ready or authorized. Your local data remains unchanged.", 503);
+  const symbolRows = await watchlist.json();
+  const noteRows = await notes.json();
+  if (!Array.isArray(symbolRows) || !Array.isArray(noteRows) || symbolRows.some(row => row?.user_id !== user.id) ||
+    noteRows.some(row => row?.user_id !== user.id)) throw new AccountError("The account provider returned inconsistent ownership data.", 503);
+  // Require an exact count to avoid importing a truncated page if the provider
+  // has a lower project-level row limit than our requested bound.
+  function complete(response: Response, rows: unknown[]) {
+    const count = response.headers.get("content-range")?.match(/\/(\d+)$/)?.[1];
+    return count !== undefined && Number(count) === rows.length && rows.length <= cloudRowLimit;
+  }
+  if (!complete(watchlist, symbolRows) || !complete(notes, noteRows)) {
+    throw new AccountError("Cloud workspace is incomplete or exceeds its supported limit. Nothing was uploaded or imported.", 409);
+  }
+  try {
+    return parseCloudSnapshot({
+      symbols: symbolRows.map(row => row.symbol),
+      notes: noteRows.map(row => ({ symbol: row.symbol, stage: row.stage, note: row.note })),
+    });
+  } catch { throw new AccountError("Cloud data exceeds supported limits or contains unsupported values. No upload or import was performed.", 409); }
+}
+async function uploadCloud(cfg: Config, user: VerifiedAccount, incoming: WorkspaceSnapshot) {
+  const existing = await readCloud(cfg, user);
+  let plan: ReturnType<typeof planWorkspaceImport>;
+  try { plan = planWorkspaceImport(existing, incoming); }
+  catch { throw new AccountError("The combined workspace exceeds the supported account limit. No upload was performed.", 409); }
+  const result = { savedSymbols: 0, savedNotes: 0, skippedConflicts: plan.conflicts, failed: [] as string[] };
+  async function insert(table: "radar_watchlist_items" | "radar_research_notes", rows: object[], label: string) {
+    if (!rows.length) return 0;
+    try {
+      const response = await provider(cfg, "/rest/v1/" + table + "?on_conflict=user_id,symbol&select=symbol", user.token, {
+        method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=representation,missing=default" },
+        body: JSON.stringify(rows.map(row => ({ ...row, user_id: user.id }))),
+      });
+      if (!response.ok) throw new Error();
+      const inserted: unknown = await response.json();
+      if (!Array.isArray(inserted) || inserted.length > rows.length) throw new Error();
+      return inserted.length;
+    } catch { result.failed.push(label); return 0; }
+  }
+  result.savedSymbols = await insert("radar_watchlist_items", plan.addedSymbols.map(symbol => ({ symbol })), "watchlist");
+  result.savedNotes = await insert("radar_research_notes", plan.addedNotes, "research notes");
+  return result;
+}
+function failure(error: unknown) {
+  return error instanceof AccountError ? json({ error: error.message }, error.status) : json({ error: "Account request failed safely. Refresh account status before retrying." }, 503);
+}
+
+export async function GET(request: Request) {
+  if (!sameOrigin(request, false)) return json({ error: "Cross-origin requests are not accepted." }, 403);
+  const cfg = config();
+  if (!cfg) return clearSession(json({ configured: false, account: null }));
+  try {
+    const token = requestToken(request);
+    const user = await verifyAccount(cfg, token);
+    const output = json({ configured: true, account: accountInfo(user) });
+    return user ? output : clearSession(output);
+  } catch (error) { return failure(error); }
+}
+
+export async function POST(request: Request) {
+  if (!sameOrigin(request, true)) return json({ error: "Cross-origin requests are not accepted." }, 403);
+  const cfg = config();
+  if (!cfg) return clearSession(json({ error: "Cloud accounts are not configured. Continue using your local workspace." }, 503));
+  try {
+    const body = await bodyJson(request);
+    if (body.action === "sign-in") return await signIn(cfg, body);
+    const token = requestToken(request);
+    if (body.action === "sign-out") {
+      // Discard our cookie even if provider logout fails. Local scope never signs out other devices.
+      const user = await verifyAccount(cfg, token).catch(() => null);
+      if (user && body.accountId !== user.id) return json({ error: "Account changed. Reload account status." }, 409);
+      let revoked = false;
+      if (token) {
+        try { revoked = (await provider(cfg, "/auth/v1/logout?scope=local", token, { method: "POST" })).ok; }
+        catch { /* no refresh token is retained by this application */ }
+      }
+      return clearSession(json({ configured: true, account: null, providerSessionRevoked: revoked }));
+    }
+    const user = await verifyAccount(cfg, token);
+    if (!user) return clearSession(json({ error: "Sign in again before syncing your workspace." }, 401));
+    if (body.accountId !== user.id) throw new AccountError("Account changed. Reload account status before syncing.", 409);
+    if (body.action === "preview-cloud") return json({ snapshot: await readCloud(cfg, user) });
+    if (body.action === "upload") {
+      if (body.confirmation !== "upload-additions-only") throw new AccountError("Explicit upload confirmation is required.");
+      let snapshot: WorkspaceSnapshot;
+      try { snapshot = parseCloudSnapshot(body.snapshot); }
+      catch { throw new AccountError("The supplied workspace is invalid. No upload was performed."); }
+      return json({ result: await uploadCloud(cfg, user, snapshot) });
+    }
+    throw new AccountError("Unsupported account action.");
+  } catch (error) { return failure(error); }
+}
