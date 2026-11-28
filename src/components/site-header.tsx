@@ -9,9 +9,14 @@ const navigation = [
   { href: "/research-board", label: "Research board", icon: "board" },
   { href: "/screener", label: "Screener", icon: "screener" },
   { href: "/history", label: "History", icon: "history" },
+  { href: "/market-data", label: "Market data", icon: "market-data" },
+  { href: "/market-analysis", label: "Market analysis", icon: "analysis" },
   { href: "/strategy-lab", label: "Strategy lab", icon: "lab" },
   { href: "/portfolio", label: "Paper portfolio", icon: "portfolio" },
   { href: "/reports", label: "Reports", icon: "reports" },
+  { href: "/nightly", label: "Nightly review", icon: "nightly" },
+  { href: "/notifications", label: "Notifications", icon: "bell" },
+  { href: "/account", label: "Account & sync", icon: "account" },
   { href: "/watchlist", label: "Watchlist", icon: "watchlist" },
   { href: "/data-coverage", label: "Data coverage", icon: "coverage" },
 ] as const;
@@ -25,6 +30,11 @@ function RadarIcon({ name }: { name: IconName }) {
       {name === "overview" && <><rect x="3.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.4"/></>}
       {name === "board" && <><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.2 4.5v15M14.8 4.5v15M6.2 8.5v4M12 8.5v7M17.7 8.5v3"/></>}
       {name === "screener" && <><path d="M4 19h16M5.5 15.5l4.4-5.2 4 2.8L19 6.5M15.4 6.5H19v3.6"/></>}
+      {name === "market-data" && <><ellipse cx="12" cy="5" rx="7" ry="3"/><path d="M5 5v7c0 1.7 3.1 3 7 3s7-1.3 7-3V5M5 12v7c0 1.7 3.1 3 7 3s7-1.3 7-3v-7"/></>}
+      {name === "analysis" && <><path d="M4 18h16M6 15l5-6 4 3 5-7M16 5h4v4"/></>}
+      {name === "nightly" && <><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2M4 4l2 2M20 4l-2 2"/></>}
+      {name === "bell" && <><path d="M6 10a6 6 0 0 1 12 0v3l2 3H4l2-3v-3M10 19a2 2 0 0 0 4 0"/></>}
+      {name === "account" && <><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-2a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5v2"/></>}
       {name === "history" && <><path d="M4 19h16M6 16V6M10 13V8M14 16V4M18 10V5"/><path d="M3 4v16"/></>}
       {name === "portfolio" && <><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v3h4v-3"/></>}
       {name === "reports" && <><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></>}
@@ -114,7 +124,7 @@ export function SiteHeader() {
         </div>
       </header>
       <nav className="radar-rail" aria-label="Quick navigation">
-        {navigation.map(({ href, label, icon }) => (
+        {navigation.filter(item => ["/", "/research-board", "/screener", "/history", "/market-analysis", "/strategy-lab", "/portfolio", "/reports", "/account", "/data-coverage"].includes(item.href)).map(({ href, label, icon }) => (
           <Link key={href} href={href} aria-label={label} title={label} aria-current={isCurrent(pathname, href) ? "page" : undefined}>
             <RadarIcon name={icon} />
           </Link>

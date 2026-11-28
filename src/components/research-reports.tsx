@@ -1,4 +1,5 @@
 "use client";
+import { recordReportNotice } from "@/lib/notification-preferences";
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -50,6 +51,7 @@ export function ResearchReports({ profiles }: { profiles: DigestProfiles }) {
       if (request.current !== controller) return;
       const digest = buildResearchDigest({ profiles, issuer: selected, generatedAt: new Date().toISOString(), market, sec });
       setReport(digest);
+      recordReportNotice(digest);
       void notifyReportReady();
     } finally {
       window.clearTimeout(timeout);

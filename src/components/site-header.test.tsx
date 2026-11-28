@@ -15,7 +15,7 @@ describe("research workspace navigation", () => {
   });
 
   it("exposes every new research route and identifies the selected page", () => {
-    for (const href of ["/history", "/portfolio", "/reports"]) {
+    for (const href of ["/history", "/portfolio", "/reports", "/market-data", "/market-analysis", "/nightly", "/notifications", "/account"]) {
       navigation.pathname = href;
       const markup = renderToStaticMarkup(<SiteHeader />);
       expect(markup).toContain(`href="${href}"`);
