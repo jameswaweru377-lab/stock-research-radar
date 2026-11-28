@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ConnectionStatus } from "@/components/connection-status";
+import { systemStatus } from "@/lib/system-status";
 import { SourceBadge } from "@/components/source-badge";
 import { getStockProvider } from "@/lib/data/provider";
 
+export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Data coverage" };
 
 export default async function CoveragePage() {
@@ -11,11 +14,12 @@ export default async function CoveragePage() {
     <div className="space-y-5">
       <h1 className="text-4xl font-semibold tracking-tight">Data coverage</h1>
       <p className="muted">This release covers 11 curated research profiles. Live pricing and SEC facts depend on server configuration; the browser does not substitute invented data. The matrix below describes the bundled provider, not your private browser imports.</p>
+      <ConnectionStatus initial={systemStatus()} />
       <section className="panel p-4 space-y-3" aria-label="Additional research sources">
         <h2 className="text-xl font-semibold">Additional research coverage</h2>
         <p className="muted">Authorized CSV files can be inspected locally in History. An optional IEX export requires explicit server configuration. Neither source establishes complete US market or point-in-time universe coverage.</p>
         <p className="muted">The paper portfolio accepts user-supplied hypothetical prices and never connects to a broker. Reports and the strategy lab clearly identify evidence gaps.</p>
-        <div className="flex flex-wrap gap-3"><Link className="control" href="/history">Historical data</Link><Link className="control" href="/portfolio">Paper portfolio</Link><Link className="control" href="/reports">Reports</Link></div>
+        <div className="flex flex-wrap gap-3"><Link className="control" href="/history">Historical data</Link><Link className="control" href="/market-data">Corporate actions</Link><Link className="control" href="/market-analysis">Market regime</Link><Link className="control" href="/portfolio">Paper portfolio</Link><Link className="control" href="/reports">Reports</Link></div>
       </section>
       <section className="panel flex flex-wrap gap-3 p-4" aria-label="Source status legend">
         <span><SourceBadge status="demo" source="Bundled seed" /> Bundled examples</span>
