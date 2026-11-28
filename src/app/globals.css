@@ -154,6 +154,9 @@ a { text-underline-offset: .25em; }
 }
 .radar-rail a:hover, .radar-rail a[aria-current="page"] { background: #3c4740; color: #fff; }
 .radar-main { padding-top: 2rem; padding-bottom: 3rem; }
+@media (min-width: 56.001rem) {
+  .radar-main { width: min(calc(100% - 8rem), 76rem); }
+}
 .radar-page-heading { display: flex; align-items: end; justify-content: space-between; gap: 1rem; }
 .radar-page-heading h1 { font-size: clamp(1.85rem, 4vw, 2.45rem); line-height: 1.04; font-weight: 650; letter-spacing: -.055em; }
 .radar-dashboard { display: flex; flex-direction: column; gap: 1rem; }
