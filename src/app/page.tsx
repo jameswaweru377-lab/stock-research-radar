@@ -34,12 +34,7 @@ export default async function Home() {
             <p className="muted mt-1 text-xs">Company profiles</p>
           </div>
         </div>
-        <div className="panel radar-stat">
-          <span className="radar-stat-icon" aria-hidden="true">☆</span>
-          <div className="min-w-0">
-            <WatchlistSummary coveredSymbols={stocks.map(stock => stock.symbol)} />
-          </div>
-        </div>
+        <WatchlistSummary coveredSymbols={stocks.map(stock => stock.symbol)} />
         <div className="panel radar-stat">
           <span className="radar-stat-icon" aria-hidden="true">◷</span>
           <div className="min-w-0">
