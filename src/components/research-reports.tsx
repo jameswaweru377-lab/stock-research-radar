@@ -2,6 +2,7 @@
 import { recordReportNotice } from "@/lib/notification-preferences";
 
 import Link from "next/link";
+import { AutomaticDailyReport } from "./automatic-daily-report";
 import { useEffect, useRef, useState } from "react";
 import { buildResearchDigest, digestSymbols, type DigestProfiles, type ResearchDigest } from "@/lib/research-digest";
 import { usd } from "@/lib/data/format";
@@ -72,6 +73,8 @@ export function ResearchReports({ profiles }: { profiles: DigestProfiles }) {
         </div>
         <Link href="/data-coverage" className="control">Source coverage ↗</Link>
       </header>
+
+      <AutomaticDailyReport />
 
       <section className={styles.generator + " panel"} aria-labelledby="report-generator">
         <div>

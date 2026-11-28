@@ -9,7 +9,7 @@ function Metric({ title, result, format }: { title: string; result: DataResult<n
   return <div className={styles.metric}>
     <dt className="muted text-xs">{title}</dt>
     <dd className="font-semibold tabular-nums">{result.data === null ? <SourceBadge {...result} /> : <>{format(result.data)} <SourceBadge {...result} /></>}</dd>
-    {result.asOf && <dd className="muted text-xs">{new Date(result.asOf).toLocaleString("en-US", { timeZone: "UTC", dateStyle: "short", timeStyle: "short" })} UTC</dd>}
+    {result.asOf && <dd className="muted text-xs">{result.adjustmentMethod === "split" ? "US session: " + result.asOf : new Date(result.asOf).toLocaleString("en-US", { timeZone: "UTC", dateStyle: "short", timeStyle: "short" }) + " UTC"}</dd>}
   </div>;
 }
 

@@ -6,17 +6,18 @@ The screener uses bundled, clearly labeled demo research profiles for company de
 
 | View | State |
 |---|---|
-| Company names, sectors and research notes | Demo, 11 research profiles |
+| Company names, sectors and research notes | Demo, 20 research profiles |
 | SEC issuer mapping, company facts and periodic filings | SEC EDGAR endpoint; requires server-side SEC_USER_AGENT |
 | Latest USD stock price | Optional Alpaca IEX snapshot; refreshes every 60 seconds in the screener when credentials are configured |
 | Consolidated US market-wide quote | Not included in free IEX feed |
-| 1d, 3d, 5d, 1m, 3m, 6m, 1y, 5y and 10y adjusted returns | Unavailable pending split/dividend-adjusted historical bars |
+| Studio historical returns | Completed-session IEX split-adjusted history, where validated; excludes dividends |
 | Intraday history and premarket/after-hours | Not yet implemented |
-| Technical indicators | Not yet implemented |
-| Ownership and dilution | SEC facts/filings available as source material; structured analysis pending |
-| Catalysts | Not yet implemented |
+| Technical indicators | Studio moving averages, RSI, ATR, MACD and relative volume, where validated |
+| Share count | Comparable actual reported counts, where validated; not definitive split-adjusted dilution |
+| Catalysts | Recent SEC current-report metadata and a small expiring official calendar |
 | USD/KES conversion | Unavailable |
-| TradingView CSV imports | Not yet implemented |
+| CSV imports | Explicit local historical CSV import |
+| Wider issuer directory | SEC ticker/exchange associations, search on demand; not a ranked universe |
 
 ## Source policy
 

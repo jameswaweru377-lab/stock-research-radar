@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "status": "historical_import_unverified",
+  "asset": "ANF",
+  "benchmark": "SPY",
+  "source": "Alpaca IEX USD daily bars (split-adjusted)",
+  "retrievedAt": "2026-11-28T21:28:50.194Z",
+  "firstSession": "2023-11-29",
+  "lastSession": "2026-11-27",
+  "observations": 752,
+  "mechanicalPass": false,
+  "researchQualified": false,
+  "compositeScoreValidated": false,
+  "liveExecution": false,
+  "strategy": {
+    "return": -0.026863499685,
+    "cagr": -0.015325593060776526,
+    "volatility": 0.02122348629787226,
+    "sharpe": -0.722465300014209,
+    "drawdown": 0.0288829892775
+  },
+  "assetBuyHold": {
+    "return": -0.00396888143025,
+    "cagr": -0.0022529215362811048,
+    "volatility": 0.04046022122152696,
+    "sharpe": -0.03598688318650514,
+    "drawdown": 0.057103971741214794
+  },
+  "spyBuyHold": {
+    "return": 0.017227527027,
+    "cagr": 0.009734603879022974,
+    "volatility": 0.009959752967736143,
+    "sharpe": 0.9849889776859836,
+    "drawdown": 0.01236503796986658
+  },
+  "filledSides": 18,
+  "modeledCosts": 32.83499685,
+  "turnover": 1.6736784906159938,
+  "unusedTailSessions": 59,
+  "foldsBeatingBoth": 0,
+  "haltedOn": null,
+  "rejectionReasons": [
+    "nonpositive_oos_return",
+    "nonpositive_or_undefined_oos_sharpe",
+    "did_not_outperform_asset_buy_hold",
+    "did_not_outperform_spy_buy_hold",
+    "did_not_beat_both_in_majority_of_folds",
+    "historical_source_not_independently_verified",
+    "point_in_time_universe_not_verified",
+    "composite_score_not_validated"
+  ],
+  "folds": [
+    {
+      "testStart": "2024-11-29",
+      "testEnd": "2025-03-04",
+      "selectedThreshold": 0.05,
+      "strategyReturn": -0.01580533594275,
+      "assetReturn": -0.03237288143025,
+      "spyReturn": -0.002395972973,
+      "filledSides": 14,
+      "beatsBoth": false
+    },
+    {
+      "testStart": "2025-03-05",
+      "testEnd": "2025-06-03",
+      "selectedThreshold": null,
+      "strategyReturn": 0.0,
+      "assetReturn": -0.011995323174857181,
+      "spyReturn": 0.0019286209236081273,
+      "filledSides": 0,
+      "beatsBoth": false
+    },
+    {
+      "testStart": "2025-06-04",
+      "testEnd": "2025-09-03",
+      "selectedThreshold": null,
+      "strategyReturn": 0.0,
+      "assetReturn": 0.009693310653194055,
+      "spyReturn": 0.0047507422219304415,
+      "filledSides": 0,
+      "beatsBoth": false
+    },
+    {
+      "testStart": "2025-09-04",
+      "testEnd": "2025-12-02",
+      "selectedThreshold": null,
+      "strategyReturn": 0.0,
+      "assetReturn": 0.0048420826405778505,
+      "spyReturn": 0.003767388660571851,
+      "filledSides": 0,
+      "beatsBoth": false
+    },
+    {
+      "testStart": "2025-12-03",
+      "testEnd": "2026-03-05",
+      "selectedThreshold": 0.0,
+      "strategyReturn": -0.011235748522211814,
+      "assetReturn": -0.007237403505772785,
+      "spyReturn": -3.472015461541811e-06,
+      "filledSides": 4,
+      "beatsBoth": false
+    },
+    {
+      "testStart": "2026-03-06",
+      "testEnd": "2026-06-04",
+      "selectedThreshold": null,
+      "strategyReturn": 0.0,
+      "assetReturn": -0.0066670743165849885,
+      "spyReturn": 0.007496107408069592,
+      "filledSides": 0,
+      "beatsBoth": false
+    },
+    {
+      "testStart": "2026-06-05",
+      "testEnd": "2026-09-03",
+      "selectedThreshold": null,
+      "strategyReturn": 0.0,
+      "assetReturn": 0.041305935888878036,
+      "spyReturn": 0.0015896802788421486,
+      "filledSides": 0,
+      "beatsBoth": false
+    }
+  ]
+}

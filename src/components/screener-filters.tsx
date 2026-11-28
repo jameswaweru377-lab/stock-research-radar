@@ -7,7 +7,8 @@ import { sortKeys, screenStocks, type ScreenFilters } from "@/lib/screener";
 import { SavedScreenPicker } from "./saved-screen-picker";
 import { StockTable } from "./stock-table";
 import { StockCards } from "./stock-cards";
-import { mergeScreenerQuote } from "@/lib/market/screener-quotes";
+import { mergeScreenerQuote, mergeScreenerPerformance } from "@/lib/market/screener-quotes";
+import type { PerformanceEvidence } from "@/lib/studio/types";
 
 const sortLabels = ["Ticker", "Company", "Sector", "Price", "1y return"];
 type QuoteStatus = "loading" | "ok" | "stale" | "unavailable";
@@ -18,6 +19,8 @@ export function ScreenerFilters({ stocks, initialQuery }: { stocks: StockSummary
   const [quotes, setQuotes] = useState<Record<string, AlpacaQuote>>({});
   const [quoteStatus, setQuoteStatus] = useState<QuoteStatus>("loading");
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+  const [history, setHistory] = useState<Record<string, PerformanceEvidence>>({});
+  const [historyStatus, setHistoryStatus] = useState<"loading" | "done" | "unavailable">("loading");
   const symbols = stocks.map(stock => stock.symbol).join(",");
 
   useEffect(() => {
@@ -58,11 +61,59 @@ export function ScreenerFilters({ stocks, initialQuery }: { stocks: StockSummary
     };
   }, [symbols]);
 
-  const marketStocks = stocks.map(stock => mergeScreenerQuote(stock, quotes[stock.symbol], lastUpdated, quoteStatus === "stale"));
+  useEffect(() => {
+    if (!symbols) return;
+    const controller = new AbortController();
+    let inFlight = false;
+    let lastAttempt = 0;
+    const loadHistory = async () => {
+      if (inFlight || controller.signal.aborted) return;
+      inFlight = true;
+      lastAttempt = Date.now();
+      try {
+        const response = await fetch("/api/market/performance?symbols=" + encodeURIComponent(symbols), { cache: "no-store", signal: controller.signal });
+        const payload = await response.json() as { status?: string; performance?: Record<string, PerformanceEvidence> };
+        if (!response.ok || !payload.performance) throw new Error("History unavailable");
+        if (!controller.signal.aborted) {
+          setHistory(payload.performance);
+          setHistoryStatus(payload.status === "ok" ? "done" : "unavailable");
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setHistory(current => Object.fromEntries(Object.entries(current).map(([symbol, evidence]) => [
+            symbol, evidence.latestClose === null ? evidence : { ...evidence, status: "stale" as const, reason: "History refresh failed; showing last received observations." },
+          ])));
+          setHistoryStatus("unavailable");
+        }
+      } finally { inFlight = false; }
+    };
+    void loadHistory();
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadHistory();
+    }, 3_600_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && Date.now() - lastAttempt >= 3_600_000) void loadHistory();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      controller.abort();
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [symbols]);
+
+  const marketStocks = stocks.map(stock => mergeScreenerPerformance(
+    mergeScreenerQuote(stock, quotes[stock.symbol], lastUpdated, quoteStatus === "stale"), history[stock.symbol],
+  ));
   const rows = screenStocks(marketStocks, filters);
   const metric = filters.sortKey === "price" ? "price" : "return1y";
   const available = rows.filter(row => row[metric].data !== null && Number.isFinite(row[metric].data)).length;
   const stale = rows.filter(row => row.price.status === "stale").length;
+  const staleReturns = rows.filter(row => row.return1y.status === "stale").length;
+  const availableReturns = rows.filter(row => row.return1y.data !== null).length;
+  const historyText = historyStatus === "loading" ? "Loading completed daily history…"
+    : historyStatus === "unavailable" ? (staleReturns ? "IEX history refresh unavailable · showing stale return observations" : "IEX history unavailable")
+    : `${availableReturns} with qualifying 1-year closes${staleReturns ? ` · ${staleReturns} stale returns` : ""} · hourly history refresh · excludes dividends`;
   const statusText = quoteStatus === "ok"
     ? "IEX latest trades · refresh every 60 seconds while visible" + (lastUpdated ? " · refreshed " + new Date(lastUpdated).toLocaleTimeString() : "")
     : quoteStatus === "stale" ? "Market feed unavailable · showing last received prices"
@@ -87,6 +138,7 @@ export function ScreenerFilters({ stocks, initialQuery }: { stocks: StockSummary
         <div aria-live="polite">
           <p className="font-semibold">{rows.length} of {stocks.length} research profiles</p>
           <p className="muted text-sm">{available} with {metric === "price" ? "a USD quote" : "1y return data"} · {statusText}{stale > 0 ? ` · ${stale} stale quotes` : ""}</p>
+          <p className="muted text-sm">{historyText}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="control text-sm" onClick={() => setFilters({})}>Clear filters</button>

@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
+import { AutomaticDailyReport } from "./automatic-daily-report";
 import {
   nightlyReportEvent, nightlyReportMaxBytes, nightlyReportStorageKey, parseNightlyReport,
   readNightlyReport, saveNightlyReport, type NightlyReport,
@@ -112,15 +113,17 @@ export function NightlyReview() {
           <h1 className="mt-2">Nightly review</h1>
           <p className="muted mt-2">Review dated session evidence, paper activity and strategy diagnostics after the US exchange close. No signals execute here.</p>
         </div>
-        <SourceBadge status="imported" source="Local user-authorized report file only" />
+        <span className="badge">Public research + private paper review</span>
       </header>
+
+      <AutomaticDailyReport autoGenerate={false} />
 
       <section className={styles.generator + " panel"} aria-labelledby="nightly-import">
         <div>
           <p className="eyebrow">Offline review</p>
           <h2 id="nightly-import">Import a session review</h2>
           <p className="muted">Generate the JSON locally with <code>python -m quant.nightly</code> and a user-authorized NYSE calendar, optional close-to-close evidence and walk-forward report. Import only the file you intend to review.</p>
-          <p className={styles.gate}><strong>Scheduler disabled.</strong> This app has no active nightly job, no independent exchange calendar and no background data access. No report is inferred from weekdays.</p>
+          <p className={styles.gate}><strong>Private paper review remains local.</strong> The public session report above does not read your private ledger or schedule this offline workflow. No private review is inferred from weekdays.</p>
         </div>
         <form onSubmit={importReport} className={styles.importForm}>
           <label className={styles.fileLabel}>Nightly review JSON<input type="file" accept=".json,application/json" onChange={event => { setFile(event.target.files?.[0] ?? null); setNotice(null); }} disabled={working} required /></label>

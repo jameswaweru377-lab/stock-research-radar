@@ -1,0 +1,55 @@
+import type { OfficialReview } from "../sec/events";
+
+import type { TechnicalEvidence } from "./technical";
+
+/** Shared, read-only research dashboard contract. Missing evidence is never a zero. */
+export type ReturnPeriod = "1d" | "1w" | "1m" | "3m" | "6m" | "1y";
+export type ClosePoint = { date: string; close: number };
+export type PerformanceEvidence = {
+  symbol: string;
+  status: "ok" | "partial" | "stale" | "unavailable";
+  source: string;
+  asOf: string | null;
+  retrievedAt: string | null;
+  adjustmentMethod: "split";
+  reason: string | null;
+  latestClose: number | null;
+  returns: Record<ReturnPeriod, number | null>;
+  points: ClosePoint[];
+  sma20: number | null;
+  sma50: number | null;
+  sma200: number | null;
+  volatility: number | null;
+  relativeVolume: number | null;
+  technicals?: TechnicalEvidence;
+};
+export type NewsItem = {
+  id: string; headline: string; summary: string; publishedAt: string; source: string; url: string | null;
+  symbols: string[]; unconfirmedSymbols?: string[]; category: "earnings" | "leadership" | "regulatory" | "corporate" | "market" | "other";
+  material: boolean;
+};
+export type NewsEvidence = { status: "ok" | "unavailable"; source: string; retrievedAt: string | null; reason: string | null; items: NewsItem[]; };
+export type FundamentalEvidence = {
+  symbol: string; status: "ok" | "partial" | "unavailable"; source: string; asOf: string | null; retrievedAt: string | null;
+  financialHealth: "Strong" | "Healthy" | "Mixed" | "Weak" | "Unassessed";
+  valuation: "Lower multiple" | "Mid-range multiple" | "Higher multiple" | "Not meaningful" | "Unassessed";
+  financialScore: number | null; growthScore: number | null; valuationScore: number | null;
+  revenueGrowth: number | null; profitGrowth: number | null; freeCashFlow: number | null; debtToAssets: number | null; pe: number | null;
+  reasons: string[]; cautions: string[]; coverage: number;
+  officialReview?: OfficialReview;
+};
+export type CompanyResearch = {
+  symbol: string; name: string; sector: string; industry: string;
+  performance: PerformanceEvidence; fundamentals: FundamentalEvidence;
+  status: "researched" | "under-review" | "insufficient";
+  score: number | null; reasons: string[]; cautions: string[];
+};
+export type MarketResearch = {
+  benchmark: string; performance: PerformanceEvidence;
+  regime: "Bullish trend" | "Bearish trend" | "Sideways market" | "High volatility" | "Crisis conditions" | "Unavailable";
+  summary: string; breadth: number | null;
+};
+export type StudioSnapshot = {
+  generatedAt: string; market: MarketResearch; companies: CompanyResearch[]; news: NewsEvidence;
+  summary: string; report: { title: string; bullets: string[]; status: "ready" | "partial"; }; liveExecution: false;
+};

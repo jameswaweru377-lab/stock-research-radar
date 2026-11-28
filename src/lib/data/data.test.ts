@@ -6,11 +6,11 @@ import { screenStocks } from "../screener";
 import { readWatchlist, writeWatchlist, readSavedScreens, writeSavedScreens } from "../watchlist-storage";
 
 describe("research data", () => {
-  it("labels eleven profiles demo and leaves returns unavailable", async () => {
+  it("labels twenty profiles demo and leaves returns unavailable", async () => {
     const provider = getStockProvider();
     const result = await provider.listStocks();
     expect(result.status).toBe("demo");
-    expect(result.data).toHaveLength(11);
+    expect(result.data).toHaveLength(20);
     expect((await provider.getStock(" exel ")).data?.return1y.data).toBeNull();
     expect((await provider.getStock("exel")).data?.return1y.status).toBe("unavailable");
   });
@@ -64,7 +64,7 @@ describe("browser persistence", () => {
 
   it("seeds once, normalizes duplicates, and preserves a deliberately empty list", () => {
     const storage = memory();
-    expect(readWatchlist(storage)).toHaveLength(11);
+    expect(readWatchlist(storage)).toHaveLength(20);
     expect(writeWatchlist([" exel ", "EXEL"], storage)).toBe(true);
     expect(readWatchlist(storage)).toEqual(["EXEL"]);
     writeWatchlist([], storage);
@@ -73,8 +73,8 @@ describe("browser persistence", () => {
 
   it("survives bad JSON and denied browser storage", () => {
     const denied = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("denied"); } };
-    expect(readWatchlist({ ...denied, getItem: () => "oops" })).toHaveLength(11);
-    expect(readWatchlist(denied)).toHaveLength(11);
+    expect(readWatchlist({ ...denied, getItem: () => "oops" })).toHaveLength(20);
+    expect(readWatchlist(denied)).toHaveLength(20);
     expect(writeWatchlist(["EXEL"], denied)).toBe(false);
     expect(readSavedScreens(denied)).toEqual([]);
   });

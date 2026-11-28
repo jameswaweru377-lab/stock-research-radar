@@ -1,0 +1,27 @@
+.headline { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem; align-items: center; }
+.ranges { display: flex; flex-wrap: wrap; gap: .3rem; }
+.ranges button[aria-pressed="true"] { color: var(--action-ink); background: var(--action); border-color: var(--action); }
+.figure { margin: 0; width: 100%; }
+.chart { display: block; width: 100%; min-width: 0; height: auto; overflow: visible; }
+.gridLine { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.axisText { fill: var(--sub); font-size: 12px; }
+.line { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.area { fill: var(--accent); opacity: .1; }
+.dot { fill: var(--accent); }
+.metrics, .indicators { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .6rem; }
+.indicators { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.metric { padding: .7rem .8rem; border: 1px solid var(--line); border-radius: .65rem; min-width: 0; }
+.metric dd { margin-top: .2rem; overflow-wrap: anywhere; }
+.metric dd[data-direction="up"] { color: var(--positive, var(--accent)); }
+.metric dd[data-direction="down"] { color: var(--terracotta-ink); }
+.empty { display: grid; place-items: center; min-height: 9rem; text-align: center; background: var(--soft); border: 1px solid var(--line); color: var(--sub); border-radius: .65rem; padding: 1.25rem; }
+.notice { padding: .75rem; border-radius: .5rem; background: var(--gold-tint); color: var(--gold-ink); font-size: .8rem; }
+@media (max-width: 520px) { .axisText { font-size: 14px; } .headline { align-items: flex-start; } }
+.insight { display: grid; gap: .8rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.insightLists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; }
+.insightLists h4 { margin-bottom: .3rem; }
+.insightLists ul { padding-left: 1rem; list-style: disc; font-size: .86rem; }
+.insightLists li + li { margin-top: .35rem; }
+.technicalMeta { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+.technicalGroup { display: grid; gap: .55rem; }
+.technicalGroup + .technicalGroup { border-top: 1px solid var(--line); padding-top: 1rem; }

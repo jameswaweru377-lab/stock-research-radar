@@ -20,7 +20,7 @@ function memory(initial: [string, string][] = []) {
 describe("research board", () => {
   it("starts every bundled research profile in the inbox without a personal assessment", () => {
     const board = createResearchBoard();
-    expect(board.map(({ symbol }) => symbol)).toEqual(["EXEL", "EPAM", "ANF", "SN", "TGTX", "VNT", "KNSA", "CGON", "CHKP", "BBIO", "SNDK"]);
+    expect(board.map(({ symbol }) => symbol)).toEqual(["EXEL", "EPAM", "ANF", "SN", "TGTX", "VNT", "KNSA", "CGON", "CHKP", "BBIO", "SNDK", "NVDA", "MRNA", "AAPL", "MSFT", "AMD", "COST", "WMT", "JPM", "XOM"]);
     expect(board.every(card => card.stage === "inbox" && card.note === "")).toBe(true);
   });
 
@@ -68,7 +68,7 @@ describe("research board", () => {
     })]]);
     const result = readResearchBoard(storage);
     expect(result.status).toBe("ready");
-    expect(result.cards).toHaveLength(11);
+    expect(result.cards).toHaveLength(20);
     expect(result.cards[0]).toEqual({ symbol: "EXEL", stage: "shortlist", note: "question" });
     expect(result.cards[1]).toEqual({ symbol: "EPAM", stage: "inbox", note: "" });
     expect(result.cards[2]).toEqual({ symbol: "ANF", stage: "inbox", note: "" });
@@ -102,6 +102,6 @@ describe("research board", () => {
     expect(writeResearchBoard(board, storage)).toBe(true);
     const reloaded = readResearchBoard(storage).cards;
     expect(reloaded.filter(card => card.stage === "inbox")).toEqual([]);
-    expect(reloaded.filter(card => card.stage === "investigating")).toHaveLength(11);
+    expect(reloaded.filter(card => card.stage === "investigating")).toHaveLength(20);
   });
 });

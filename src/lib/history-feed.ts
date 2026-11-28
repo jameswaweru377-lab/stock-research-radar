@@ -54,7 +54,7 @@ export async function getAlpacaHistory(query: HistoryQuery): Promise<HistoryRow[
   const url = new URL("https://data.alpaca.markets/v2/stocks/bars");
   const params = { symbols: query.symbol, timeframe: "1Day", start: query.start + "T00:00:00Z", end: query.end + "T23:59:59Z", feed: "iex", adjustment: "split", currency: "USD", sort: "asc", limit: "2000" };
   for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
-  const response = await fetch(url, { headers: { "APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret, Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(8000) });
+  const response = await fetch(url, { headers: { "APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret, Accept: "application/json" }, cache: "no-store", redirect: "error", credentials: "omit", signal: AbortSignal.timeout(8000) });
   if (!response.ok) throw new Error("The historical IEX feed is unavailable (provider status " + response.status + ").");
   return normalizeHistory(await response.json(), query);
 }

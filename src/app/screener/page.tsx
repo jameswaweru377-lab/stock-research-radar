@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { ScreenerFilters } from "@/components/screener-filters";
 import { SourceBadge } from "@/components/source-badge";
@@ -15,7 +16,8 @@ export default async function ScreenerPage({ searchParams }: { searchParams: Pro
       <header className="space-y-2">
         <p className="eyebrow">Discover · Research universe</p>
         <div className="flex flex-wrap items-center gap-3"><h1 className="text-4xl font-semibold tracking-tight">US stock screener</h1><SourceBadge status={result.status} source={result.source} /></div>
-        <p className="muted">Explore the bundled research profiles by symbol, company or sector. IEX quote coverage is conditional on the configured provider. Verified return history and market-wide coverage are not yet available.</p>
+        <p className="muted">Explore the bundled research profiles by symbol, company or sector. Eligible IEX trade quotes and completed split-adjusted daily returns load automatically when available. This is a bounded research universe, not a market-wide screener.</p>
+      <Link className="control inline-flex items-center" href={query ? "/discover?q="+encodeURIComponent(query) : "/discover"}>Search the wider SEC-listed directory</Link>
       </header>
       <ScreenerFilters key={query} stocks={result.data ?? []} initialQuery={query} />
     </div>

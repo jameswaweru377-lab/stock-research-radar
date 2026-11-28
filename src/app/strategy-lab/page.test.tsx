@@ -12,6 +12,7 @@ describe("offline strategy lab", () => {
     expect(markup).toContain("15%");
     expect(markup).toContain("not a guaranteed");
     expect(markup).toContain("DEMO_MARKET");
-    expect(markup).not.toContain("<form");
+    expect(markup).toContain("SPY");
+    expect(markup).not.toContain("type=\"password\"");
   });
 });

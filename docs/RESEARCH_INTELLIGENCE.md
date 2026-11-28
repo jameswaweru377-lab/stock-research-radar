@@ -1,0 +1,20 @@
+# Research intelligence, November 2026
+
+The Research Studio remains a US-share research and simulated-trading workspace. Live execution is disabled. No new paid data, inference or hosting service is required.
+
+## What changed
+- The curated coverage has expanded from 13 to 20 companies across several business sectors. It is not the full US listed universe. Two fixed provider cohorts share caches; incomplete or contradictory news coverage withholds ranking. SEC financial requests remain rate-limited with a bounded collection deadline. A refresh can return partial evidence rather than a false score.
+- Company technical analysis uses validated completed-session IEX OHLCV: Wilder RSI14 and ATR14, MACD 12/26/9, moving averages, recent price ranges and relative volume. Split-adjusted prices exclude dividends. Technical states are descriptive, not trade signals.
+- Sector context uses distinct tracked peers and requires comparable observation dates, fiscal periods and source. It is not a sector index, competitive market-share study or independently collected industry outlook. Bank financial-health scores remain unassessed until a banking-specific model is validated.
+- The analyst panel creates deterministic, sourced research narratives, differentiating observed evidence, strengths, cautions and research questions. Optional local Ollama inference may reorder/choose existing evidence statements with explicit opt-in; no new facts or scoring changes. It is disabled in hosted production. An optional compatible desktop browser can also use its own native on-device model on request. No model runtime is connected by default. See the local analyst command in README.
+- Research change alerts are opt-in, stored only in the current browser, and produced when accepted fresh snapshots change. These local alerts are not unattended scans, guaranteed real-time news alerts, or phone push. A separate owner-only daily push pathway is prepared, not yet activated.
+- Contribution planning converts a user-entered monthly KES amount at a manually supplied KES/USD rate, subtracts assumed fees and optionally estimates whole-share affordability. It does not fetch live exchange rates or place orders.
+- The offline Python technical validation uses rolling 252-session training, 63-session test windows, preset rules, next observed open execution and explicit spread, slippage, commission, liquidity and drawdown gates. The full research score has not been historically validated. See TECHNICAL_VALIDATION.md for the exact protocol.
+
+## Actual price-only experiment
+Retrieved through the existing authorized historical endpoint: ANF and SPY daily IEX data, split adjusted, USD, 2023-11-29 to 2026-11-27, 752 aligned observations. Provider response timestamps 2026-11-28T21:28:41.541Z (ANF) and 2026-11-28T21:28:50.194Z (SPY). Independent completeness/source verification and historical universe evidence are absent. The seven completed out-of-sample folds and 59 excluded trailing sessions produced a simulated -2.69% strategy return, versus -0.40% ANF buy-and-hold and +1.72% SPY buy-and-hold, under an identical starting USD budget and 10% target exposure policy. The strategy failed the predefined evaluation, including Sharpe and relative performance. Raw provider data are not included in the repository. Not an investment recommendation or a forecast.
+
+## Remaining work after initial intelligence phase
+A licensed wider universe and delisting history, point-in-time fundamentals and news, issuer-by-issuer competitive research and material-event confirmation, verified earnings calendar, calibrated sector-specific models and sustained out-of-sample experiments, authenticated account sync and private evaluator checks, background monitoring / push delivery, and independent security review. No subscription or new billing commitment should be made automatically.
+
+See [discovery, events and prospective validation](RESEARCH_DISCOVERY_AND_VALIDATION.md) for subsequent additions and outstanding limitations.
