@@ -80,3 +80,5 @@ Before any real-market evaluation, supply licensed point-in-time observations an
 Supabase: both database migrations were applied atomically to the existing Free project and the owner-isolation smoke test passed with all fixtures rolled back. Vercel is configured with the project URL and **publishable** key, not a privileged service key. A private, confirmed user account must be created by the project owner before authenticated sync can be verified. See [database setup](docs/DATABASE.md).
 
 Railway: the portable Python API is ready locally, with non-root Docker deployment configuration and read-only health check. No Railway deployment was activated because the actual workspace plan and usage could not be verified; see [deployment safeguards](docs/RAILWAY_DEPLOY.md).
+
+SEC requests use a shared per-process request-start limiter (four per second), bounded transient retries and contact validation. The instance-local limiter is not a cross-instance guarantee: keep the feed disabled until an operator confirms fair-access capacity and provides a monitored contact.
