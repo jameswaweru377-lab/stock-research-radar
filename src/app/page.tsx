@@ -46,7 +46,7 @@ export default async function Home() {
           <div className={styles.statInfo}>
             <p className={styles.statLabel}>Research universe</p>
             <p className={styles.statValue}>{stocks.length}<span className={styles.statUnit}> companies</span></p>
-            <p className={styles.caption}>Hand-curated profiles</p>
+            <p className={styles.caption}>{result.status === "demo" ? "Bundled demo profiles" : "Sample shown here · search to explore the full SEC company list"}</p>
           </div>
           <span className={styles.statArrow}><OverviewIcon name="arrow" size={16} /></span>
         </Link>
@@ -87,7 +87,7 @@ export default async function Home() {
               </ul>
             </div>
           ) : <p className={styles.emptySector}>No company profiles available.</p>}
-          <p className={styles.sectorNote}>Share of bundled research profiles, not US market weights.</p>
+          <p className={styles.sectorNote}>Share of the companies shown above, not US market weights. Sector data is not yet available for SEC-sourced companies.</p>
           <Link href="/screener" className={styles.textLink}>Browse all companies <OverviewIcon name="arrow" size={16} /></Link>
         </section>
       </div>

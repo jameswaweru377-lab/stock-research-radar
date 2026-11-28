@@ -49,7 +49,7 @@ export default async function StockPage({ params }: Props) {
       <header className="panel space-y-3 p-5 sm:p-7">
         <p className="eyebrow">{stock.symbol} · {stock.sector}</p>
         <h1 className="text-4xl font-semibold tracking-tight">{stock.name}</h1>
-        <p className="muted">{stock.industry} · Bundled research profile <SourceBadge status={result.status} source={result.source} /></p>
+        <p className="muted">{stock.industry} · {result.status === "demo" ? "Bundled demo profile" : "Research profile"} <SourceBadge status={result.status} source={result.source} /></p>
         <WatchlistButton symbol={stock.symbol} />
       </header>
       <nav aria-label="Company sections" className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium">

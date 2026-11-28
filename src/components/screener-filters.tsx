@@ -12,13 +12,43 @@ import { mergeScreenerQuote } from "@/lib/market/screener-quotes";
 const sortLabels = ["Ticker", "Company", "Sector", "Price", "1y return"];
 type QuoteStatus = "loading" | "ok" | "stale" | "unavailable";
 
+type SearchState = { status: "idle" | "loading" | "ok" | "error"; results: StockSummary[] | null; total: number; source: string | null };
+
 export function ScreenerFilters({ stocks, initialQuery }: { stocks: StockSummary[]; initialQuery: string }) {
   const [filters, setFilters] = useState<ScreenFilters>({ query: initialQuery });
   const [view, setView] = useState<"table" | "cards">("table");
   const [quotes, setQuotes] = useState<Record<string, AlpacaQuote>>({});
   const [quoteStatus, setQuoteStatus] = useState<QuoteStatus>("loading");
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
-  const symbols = stocks.map(stock => stock.symbol).join(",");
+  const [search, setSearch] = useState<SearchState>({ status: "idle", results: null, total: 0, source: null });
+
+  // A typed search goes against the full SEC company list on the server (not
+  // just the sample shipped to this page), so looking a company up is never
+  // limited to a small hand-picked set. Debounced to avoid a request per keystroke.
+  useEffect(() => {
+    const query = filters.query?.trim() ?? "";
+    let active = true;
+    const timeout = window.setTimeout(async () => {
+      if (!query) {
+        if (active) setSearch({ status: "idle", results: null, total: 0, source: null });
+        return;
+      }
+      setSearch(current => active ? { ...current, status: "loading" } : current);
+      try {
+        const response = await fetch("/api/stocks/search?q=" + encodeURIComponent(query), { cache: "no-store" });
+        const payload = await response.json() as { status?: string; data?: StockSummary[]; total?: number; source?: string };
+        if (!active) return;
+        if (!response.ok || !Array.isArray(payload.data)) { setSearch({ status: "error", results: null, total: 0, source: null }); return; }
+        setSearch({ status: "ok", results: payload.data, total: payload.total ?? payload.data.length, source: payload.source ?? null });
+      } catch {
+        if (active) setSearch({ status: "error", results: null, total: 0, source: null });
+      }
+    }, query ? 300 : 0);
+    return () => { active = false; window.clearTimeout(timeout); };
+  }, [filters.query]);
+
+  const baseStocks = filters.query?.trim() ? (search.results ?? []) : stocks;
+  const symbols = baseStocks.map(stock => stock.symbol).join(",");
 
   useEffect(() => {
     let active = true;
@@ -58,7 +88,7 @@ export function ScreenerFilters({ stocks, initialQuery }: { stocks: StockSummary
     };
   }, [symbols]);
 
-  const marketStocks = stocks.map(stock => mergeScreenerQuote(stock, quotes[stock.symbol], lastUpdated, quoteStatus === "stale"));
+  const marketStocks = baseStocks.map(stock => mergeScreenerQuote(stock, quotes[stock.symbol], lastUpdated, quoteStatus === "stale"));
   const rows = screenStocks(marketStocks, filters);
   const metric = filters.sortKey === "price" ? "price" : "return1y";
   const available = rows.filter(row => row[metric].data !== null && Number.isFinite(row[metric].data)).length;
@@ -68,6 +98,12 @@ export function ScreenerFilters({ stocks, initialQuery }: { stocks: StockSummary
     : quoteStatus === "stale" ? "Market feed unavailable · showing last received prices"
     : quoteStatus === "loading" ? "Connecting to market data…"
     : "IEX feed unavailable · no verified quotes received";
+  const searchText = filters.query?.trim()
+    ? search.status === "loading" ? "Searching the full SEC company list…"
+    : search.status === "error" ? "Search failed · showing nothing for this query"
+    : search.status === "ok" ? "Searched " + (search.source ?? "the SEC company list") + (search.total > rows.length ? " · " + search.total + " matches, showing the first " + rows.length : "")
+    : null
+    : null;
 
   return (
     <div className="space-y-4">
@@ -85,8 +121,9 @@ export function ScreenerFilters({ stocks, initialQuery }: { stocks: StockSummary
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div aria-live="polite">
-          <p className="font-semibold">{rows.length} of {stocks.length} research profiles</p>
+          <p className="font-semibold">{rows.length} of {baseStocks.length} research profiles</p>
           <p className="muted text-sm">{available} with {metric === "price" ? "a USD quote" : "1y return data"} · {statusText}{stale > 0 ? ` · ${stale} stale quotes` : ""}</p>
+          {searchText && <p className="muted text-sm">{searchText}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="control text-sm" onClick={() => setFilters({})}>Clear filters</button>
