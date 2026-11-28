@@ -1,0 +1,6 @@
+# Versions verified in the development environment.
+fastapi==0.141.1
+uvicorn==0.52.1
+pydantic==2.13.4
+# Required by FastAPI TestClient in quant/test_api.py.
+httpx==0.28.1

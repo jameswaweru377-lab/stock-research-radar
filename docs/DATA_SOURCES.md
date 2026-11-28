@@ -1,17 +1,27 @@
-# Phase 1 data coverage
+# Data sources and coverage
 
-The source selector defaults to the bundled demo provider. It performs zero network requests and holds 11 profiles. The ticker list and research notes are illustrative and do not claim current exchange or filing coverage. Published market metrics would be in USD by default.
+## Current application mode
+
+The screener uses bundled, clearly labeled demo research profiles for company descriptions and research notes. Optional server-side data adapters provide SEC fundamentals and Alpaca IEX latest trades when credentials are configured.
 
 | View | State |
 |---|---|
-| Company names, sectors and research notes | Demo, 11 profiles |
-| USD quotes and market status | Unavailable |
-| 1d, 3d, 5d, 1m, 3m, 6m, 1y, 5y and 10y returns | Unavailable, 0 of 11 profiles |
-| Intraday, premarket and after-hours | Unavailable |
-| Financial statements, ownership, dilution and catalysts | Unavailable |
-| USD/KES rate | Unavailable |
-| TradingView CSV imports | Inactive in this release |
+| Company names, sectors and research notes | Demo, 11 research profiles |
+| SEC issuer mapping, company facts and periodic filings | SEC EDGAR endpoint; requires server-side SEC_USER_AGENT |
+| Latest USD stock price | Optional Alpaca IEX snapshot; refreshes every 60 seconds in the screener when credentials are configured |
+| Consolidated US market-wide quote | Not included in free IEX feed |
+| 1d, 3d, 5d, 1m, 3m, 6m, 1y, 5y and 10y adjusted returns | Unavailable pending split/dividend-adjusted historical bars |
+| Intraday history and premarket/after-hours | Not yet implemented |
+| Technical indicators | Not yet implemented |
+| Ownership and dilution | SEC facts/filings available as source material; structured analysis pending |
+| Catalysts | Not yet implemented |
+| USD/KES conversion | Unavailable |
+| TradingView CSV imports | Not yet implemented |
 
-The company pages link to the official SEC EDGAR search. Phase 2 adds EDGAR ingestion using a descriptive, contactable User-Agent, throttling below the SEC limit, caching, and handling of amended filings. Drizzle migrations and PostgreSQL require an authorized free database.
+## Source policy
 
-Phase 3 validates price source permissions before connecting an adapter and adds voluntary TradingView CSV ingestion separately from automated price data. Imported samples do not define the full US market. Price calculations require a known adjustment basis and comparable dates. There are no scheduled refreshes or background polling in Phase 1.
+SEC official JSON endpoints are used for issuer and reported filing facts only. SEC facts are accounting data, not stock quotes. The SEC endpoint requires a descriptive contactable `SEC_USER_AGENT` and uses bounded server-side caching.
+
+Alpaca's optional quote adapter explicitly requests the IEX feed. This is a single-exchange feed, not the consolidated US tape. Prices retain their trade timestamps and are never replaced with demo values. Configure `ALPACA_API_KEY` and `ALPACA_API_SECRET` as server-only Vercel environment variables.
+
+No automated TradingView, Yahoo Finance, or Google page scraping is used. TradingView's charting libraries require a separate market-data source; they do not provide one. See [market data](MARKET_DATA.md) and [SEC fundamentals](SEC_FUNDAMENTALS.md).

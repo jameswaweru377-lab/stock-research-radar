@@ -1,0 +1,64 @@
+.page { display: grid; gap: 1rem; min-width: 0; }
+.generator { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 1.3rem; align-items: start; padding: clamp(1rem, 3vw, 1.5rem); }
+.generator h2, .empty h2, .sectionHeading h2, .fillHead h2, .audit h2 { font-size: 1.45rem; font-weight: 650; letter-spacing: -.035em; line-height: 1.2; margin-block: .3rem .5rem; }
+.generator code { font-size: .8rem; padding: .12rem .28rem; border-radius: .3rem; background: var(--surface); color: var(--ink); }
+.gate { margin-top: .8rem; background: var(--gold-tint); color: var(--gold-ink); border-radius: .75rem; padding: .7rem .85rem; font-size: .78rem; line-height: 1.5; }
+.importForm { display: grid; gap: .8rem; background: var(--soft); padding: 1rem; border-radius: .9rem; border: 1px solid var(--line); }
+.fileLabel { display: grid; gap: .4rem; font-size: .77rem; font-weight: 650; }
+.fileLabel input { min-width: 0; width: 100%; border: 1px solid var(--line); border-radius: .65rem; padding: .45rem; background: var(--panel); font-size: .78rem; }
+.fileLabel input::file-selector-button { border: 1px solid var(--line); border-radius: .4rem; padding: .4rem; margin-right: .5rem; background: var(--surface); color: var(--ink); cursor: pointer; }
+.checkLabel { display: flex; gap: .6rem; align-items: flex-start; font-size: .8rem; }
+.checkLabel input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; margin-top: .1rem; }
+.importForm button { min-height: 44px; }
+.notice { padding: .75rem 1rem; border-radius: .8rem; background: var(--accent-tint); color: var(--accent); border: 1px solid var(--line); font-weight: 600; font-size: .83rem; }
+.notice[data-error="true"] { background: var(--terracotta-tint); color: var(--terracotta-ink); }
+.empty { display: flex; gap: 1rem; align-items: flex-start; padding: 1.2rem; }
+.emptyIcon { flex: none; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: var(--accent); background: var(--accent-tint); font-size: 1.6rem; }
+.reportHead { padding: 1.3rem; display: flex; align-items: center; justify-content: space-between; gap: .8rem; color: #fffdf5; background: #254638; border-color: #254638; }
+.reportHead :global(.eyebrow), .reportHead :global(.muted) { color: #c6dbcb; }
+.reportHead h2 { font-size: clamp(1.65rem, 4vw, 2.5rem); font-weight: 650; letter-spacing: -.045em; margin-block: .3rem; }
+.reportHead p { font-size: .8rem; }
+.statusBlock { max-width: 23rem; text-align: right; }
+.reportState { display: inline-flex; align-items: center; border: 1px solid #c6dbcb85; color: #f1efdd; border-radius: 99px; padding: .35rem .7rem; font-size: .74rem; font-weight: 680; }
+.reportState[data-state="complete"] { color: #d5f0bf; border-color: #d5f0bf80; }
+.reportState[data-state="partial"], .reportState[data-state="missed"], .reportState[data-state="failed"] { color: #ffe1a6; border-color: #ffe1a680; }
+.statusBlock p { margin-top: .4rem; font-size: .74rem; }
+.comparisonCard { padding: 1rem 1.2rem; }
+.sectionHeading, .fillHead { display: flex; align-items: flex-start; justify-content: space-between; gap: .6rem; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: .7rem; margin: .7rem 0; }
+.stats div { padding: 1rem; background: var(--surface); border-radius: .9rem; min-width: 0; }
+.stats dt, .stats small { font-size: .74rem; color: var(--sub); }
+.stats dd { font-size: clamp(1.3rem, 2.8vw, 1.9rem); font-weight: 650; margin-block: .4rem; letter-spacing: -.045em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.unavailable { padding: 1rem .2rem; color: var(--sub); font-size: .85rem; line-height: 1.5; }
+.evidenceGrid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .7rem; margin-top: .65rem; }
+.evidenceCard { background: var(--panel); border: 1px solid var(--line); border-radius: 1rem; box-shadow: var(--shadow); padding: 1.1rem; min-width: 0; }
+.cardHead { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+.cardHead h3 { font-size: 1rem; font-weight: 650; letter-spacing: -.025em; }
+.sourceState { border-radius: 99px; padding: .25rem .55rem; background: var(--surface); color: var(--sub); font-size: .7rem; font-weight: 650; }
+.sourceState[data-status="supplied_unverified"] { background: var(--gold-tint); color: var(--gold-ink); }
+.sourceState[data-status="invalid"] { background: var(--terracotta-tint); color: var(--terracotta-ink); }
+.sourceReason { color: var(--sub); margin-block: .5rem; font-size: .8rem; line-height: 1.45; }
+.sourceMeta { color: var(--sub); font-size: .77rem; margin-top: .3rem; overflow-wrap: anywhere; }
+.sourceMeta strong { color: var(--ink); font-weight: 650; }
+.details { display: grid; gap: .45rem; margin-top: .7rem; }
+.detail { display: flex; justify-content: space-between; gap: .65rem; border-top: 1px solid var(--line); padding-top: .4rem; font-size: .77rem; }
+.detail dt { color: var(--sub); flex: 1 1 40%; }
+.detail dd { text-align: right; flex: 1 1 60%; min-width: 0; overflow-wrap: anywhere; font-weight: 540; font-variant-numeric: tabular-nums; }
+.reasons { margin: .6rem 0 0 1.05rem; list-style: disc; font-size: .77rem; color: var(--sub); }
+.textLink { display: inline-block; margin-top: .65rem; color: var(--accent); text-decoration: underline; font-size: .78rem; }
+.fillHead { padding: 1.15rem 1.15rem .7rem; }
+.fillHead ~ .unavailable { padding: .85rem 1.15rem 1.2rem; }
+.tableWrap { overflow-x: auto; border-top: 1px solid var(--line); font-size: .8rem; }
+.more { margin: .8rem 1.15rem; min-height: 42px; }
+.audit { padding: 1.15rem; }
+.audit p { font-size: .8rem; line-height: 1.5; }
+.audit dl { margin-bottom: .9rem; }
+.auditLinks { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+@media(max-width: 52rem) { .generator { grid-template-columns: 1fr; } }
+@media(max-width: 38rem) {
+  .reportHead { align-items: start; flex-direction: column; } .statusBlock { text-align: left; }
+  .evidenceGrid, .stats { grid-template-columns: 1fr; }
+  .sectionHeading, .fillHead { flex-wrap: wrap; }
+  .comparisonCard, .evidenceCard { padding: .9rem; }
+}
+@media(prefers-reduced-motion: reduce) { .page *, .page *::before, .page *::after { transition: none !important; animation: none !important; } }

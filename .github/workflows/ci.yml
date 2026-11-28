@@ -24,3 +24,6 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - run: python3 -m venv /tmp/radar-ci-venv
+      - run: /tmp/radar-ci-venv/bin/pip install -r backend-requirements.txt
+      - run: PYTHONDONTWRITEBYTECODE=1 /tmp/radar-ci-venv/bin/python -m unittest discover -s quant -t . -p 'test_*.py' -v

@@ -1,0 +1,16 @@
+.card { padding: 1.25rem; }
+.heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.heading h2 { font-size: 1.2rem; line-height: 1.25; font-weight: 680; letter-spacing: -.025em; margin-top: .25rem; }
+.options { display: grid; gap: .85rem; }
+.option { display: grid; grid-template-columns: 2.7rem minmax(0,1fr) auto; align-items: start; gap: .75rem; border-radius: 1rem; border: 1px solid var(--line); background: var(--soft); padding: .95rem; }
+.option h3 { font-size: .9rem; font-weight: 680; }
+.option p { font-size: .8rem; margin-top: .2rem; line-height: 1.4; }
+.option button { align-self: center; }
+.icon { display: grid; width: 2.7rem; height: 2.7rem; place-items: center; background: var(--accent-tint); color: var(--accent); border-radius: .9rem; }
+.option p.detail { color: var(--sub); font-size: .73rem; margin-top: .5rem; }
+.message { border-radius: .7rem; background: var(--accent-tint); color: var(--accent); margin-top: 1rem; padding: .75rem; font-size: .8rem; }
+@media (max-width: 38rem) {
+  .card { padding: 1rem; }
+  .option { grid-template-columns: 2.5rem minmax(0,1fr); }
+  .option button { grid-column: 2; justify-self: start; }
+}
