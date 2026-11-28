@@ -96,7 +96,7 @@ export function NotificationCenter() {
         <div>
           <p className="eyebrow">Research workspace / On device</p>
           <h1 className="mt-2">Notification center</h1>
-          <p className="muted mt-2">Review research evidence changes, report notices and local paper-risk conditions. No continuous monitoring, buy alerts or personalized trade messages.</p>
+          <p className="muted mt-2">Review research evidence changes, report notices and local paper-risk conditions. No continuous monitoring, buy alerts or personalized trade messages. Local notices and optional background delivery are separate.</p>
         </div>
         <button type="button" className="control" onClick={refresh}>Refresh local notices <span aria-hidden="true">↻</span></button>
       </header>
@@ -115,7 +115,7 @@ export function NotificationCenter() {
         <div className={styles.stat + " panel"}>
           <p className="muted">Background push</p>
           <strong className={styles.statusValue}>Optional</strong>
-          <span className="badge">Owner consent below</span>
+          <Link className={styles.noticeLink} href="#background-digest">Check device readiness below</Link>
         </div>
       </section>
 

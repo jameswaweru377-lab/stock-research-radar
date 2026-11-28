@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CompanyResearch, PerformanceEvidence, StudioSnapshot } from "./types";
-import { captureScoreArchive, validateScoreArchive, evaluateScoreArchives } from "./score-validation";
+import { captureScoreArchive, validateScoreArchive, evaluateScoreArchives, SCORE_COVERAGE_TARGETS, archiveWeekdaySpan } from "./score-validation";
 
 const generated = "2026-11-24T07:00:00.000Z";
 const captured = new Date("2026-11-24T07:01:00.000Z");
@@ -115,6 +115,69 @@ describe("future price-only outcomes",()=>{
   expect(r.horizons[0]).toMatchObject({matured:0,unavailable:2});
   const stale=structuredClone(value); stale.market.performance.status="stale";
   expect(evaluateScoreArchives([a],stale,now).horizons[0]).toMatchObject({matured:0,unavailable:2});
+ });
+ it("counts retained capture coverage, distinct symbols, review and evidence gaps, without assuming weekdays are market sessions",()=>{
+  const a=captureScoreArchive(snapshot(),captured)!;
+  const shifted={...snapshot(),generatedAt:"2026-11-26T07:00:00.000Z"};
+  shifted.market={...shifted.market,performance:performance("SPY",[{date:"2026-11-25",close:100}],shifted.generatedAt)};
+  shifted.news={...shifted.news,status:"unavailable",retrievedAt:null};
+  shifted.companies=[company("ANF",performance("ANF",[{date:"2026-11-25",close:50}],shifted.generatedAt))];
+  const b=captureScoreArchive(shifted,new Date("2026-11-26T07:01:00Z"))!;
+  const {value,now}=later(26);
+  const r=evaluateScoreArchives([b,a],value,now);
+  expect(r.captureCoverage).toEqual({firstSession:"2026-11-23",lastSession:"2026-11-25",weekdaysInRange:3,weekdaysWithoutCapture:1,
+    distinctSymbols:3,distinctScoredSymbols:2,newsAvailableSessions:1,underReviewObservations:1,insufficientObservations:1});
+  expect(r.scoredObservations).toBe(2);
+  expect(r.unscoredObservations).toBe(2);
+ });
+ it("distinguishes future-price unavailable from still-pending within each captured score band",()=>{
+  const a=captureScoreArchive(snapshot(),captured)!;
+  const {value,now}=later(26);
+  value.companies=value.companies.filter(c=>c.symbol!=="NVDA");
+  const h=evaluateScoreArchives([a],value,now).horizons[0];
+  expect(h.bands.map(b=>[b.band,b.archived,b.count,b.pending,b.unavailable])).toEqual([
+    ["0-49",1,0,0,1],["50-74",0,0,0,0],["75-100",1,1,0,0]]);
+  const short=later(4);
+  expect(evaluateScoreArchives([a],short.value,short.now).horizons[0].bands.map(b=>[b.archived,b.count,b.pending,b.unavailable])).toEqual([[1,0,1,0],[0,0,0,0],[1,0,1,0]]);
+ });
+ it("keeps immutable archive counts even without a current price snapshot; unknown maturity is unavailable",()=>{
+  const a=captureScoreArchive(snapshot(),captured)!;
+  const now=later(26).now;
+  const r=evaluateScoreArchives([a],null,now);
+  expect(r).toMatchObject({archiveCount:1,scoredObservations:2,unscoredObservations:1,priceEvidence:"unavailable",priceAsOf:null,priceRetrievedAt:null});
+  expect(r.horizons[0]).toMatchObject({matured:0,pending:0,unavailable:2,sampleStatus:"insufficient",meanExcessReturn:null});
+  expect(SCORE_COVERAGE_TARGETS).toEqual({measured:100,captureSessions:20,symbols:5,highBand:20,lowerBands:20});
+ });
+ it("weekday range diagnostic excludes weekends, not exchange holidays",()=>{
+  expect(archiveWeekdaySpan("2026-11-27","2026-11-30")).toBe(2);
+  expect(archiveWeekdaySpan("2026-12-25","2027-01-04")).toBe(7);
+  expect(archiveWeekdaySpan("2026-11-28","2026-11-30")).toBe(0);
+  expect(archiveWeekdaySpan(null,null)).toBe(0);
+ });
+ it("meeting descriptive count targets never validates the score; missing cohorts remain in denominators",()=>{
+  const symbols=["ANF","NVDA","MRNA","AAPL","MSFT"];
+  const archives=dates("2026-11-23",20).map(session=>{
+    const generatedAt=new Date(Date.parse(session+"T07:00:00Z")+86400000).toISOString();
+    const capturedAt=new Date(Date.parse(generatedAt)+60000);
+    const s=snapshot();
+    s.generatedAt=generatedAt;s.market.performance=performance("SPY",[{date:session,close:100}],generatedAt);
+    s.news.retrievedAt=generatedAt;
+    s.companies=symbols.map((symbol,i)=>company(symbol,performance(symbol,[{date:session,close:10+i}],generatedAt),i<2?80:40));
+    const a=captureScoreArchive(s,capturedAt);
+    expect(a).not.toBeNull();
+    return a!;
+  });
+  const {value,now}=later(50);
+  value.companies=symbols.map(symbol=>company(symbol,performance(symbol,value.market.performance.points.map(p=>({...p})),value.generatedAt)));
+  const r=evaluateScoreArchives(archives,value,now);
+  expect(r.compositeValidated).toBe(false);
+  expect(r.liveExecution).toBe(false);
+  expect(r.horizons.map(h=>[h.matured,h.distinctCaptureSessions,h.distinctSymbols,h.sampleStatus])).toEqual([
+    [100,20,5,"descriptive-threshold-met"],[100,20,5,"descriptive-threshold-met"]
+  ]);
+  const sparse={...value,companies:value.companies.slice(0,4)};
+  const fallback=evaluateScoreArchives(archives,sparse,now);
+  expect(fallback.horizons[0]).toMatchObject({matured:80,distinctCaptureSessions:20,distinctSymbols:4,unavailable:20,sampleStatus:"insufficient"});
  });
  it("never reports evidence qualification even when summaries contain real observations",()=>{
   const {value,now}=later(26);

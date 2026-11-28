@@ -10,7 +10,9 @@ import type { NewsEvidence, NewsItem } from "./types";
 const source = "Alpaca News";
 const endpoint = "https://data.alpaca.markets/v1beta1/news";
 const lookbackMs = 72 * 60 * 60 * 1000;
-const refreshMs = 5 * 60 * 1000;
+const refreshMs = 60_000;
+const maxResponseAgeMs = 5 * refreshMs;
+const failureBackoffMs = 5 * refreshMs;
 const maxSymbols = 15;
 const maxArticles = 50;
 const maxBytes = 1024 * 1024;
@@ -246,8 +248,8 @@ function statusReason(status: number): string {
 type NewsCacheEntry = { checkedAt: number; result: NewsEvidence };
 
 /** Injection-friendly provider with a bounded in-process cache and coalesced
- * requests. Also requests a framework cache entry per five-minute time
- * bucket to avoid unnecessary repeated reads across serverless instances. */
+ * requests. The fixed-universe normalized results are independently cached by
+ * the server framework. Do not persist minute-keyed raw payloads. */
 export function createNewsProvider(
   fetcher: typeof fetch = (...args) => fetch(...args),
   readCredentials: () => Credentials | null = environmentCredentials,
@@ -256,8 +258,8 @@ export function createNewsProvider(
   const pending = new Map<string, Promise<NewsEvidence>>();
 
   async function request(symbols: string[], credentials: Credentials, now: Date): Promise<NewsEvidence> {
-    // Round the start to a five-minute bucket for stable cache keys. Exact
-    // article age is still validated against the caller's actual clock.
+    // Round the start conservatively. Exact article age is validated against
+    // the caller's actual clock; the normalized evidence has a fixed cache key.
     const bucket = Math.floor(now.valueOf() / refreshMs) * refreshMs;
     const url = new URL(endpoint);
     url.searchParams.set("symbols", symbols.join(","));
@@ -270,13 +272,13 @@ export function createNewsProvider(
       const response = await fetcher(url, {
         headers: { "APCA-API-KEY-ID": credentials.key, "APCA-API-SECRET-KEY": credentials.secret, Accept: "application/json" },
         redirect: "error", signal: AbortSignal.timeout(8_000),
-        cache: "force-cache", next: { revalidate: 300 },
+        cache: "no-store",
       });
       if (!response.ok) return unavailable(statusReason(response.status));
       // A cached response's Date is a more conservative retrieval timestamp
       // than the current clock. Without Date, use the lower time-bucket bound.
       const responseTime = Date.parse(response.headers.get("date") ?? "");
-      if (Number.isFinite(responseTime) && responseTime < now.valueOf() - refreshMs) {
+      if (Number.isFinite(responseTime) && responseTime < now.valueOf() - maxResponseAgeMs) {
         await response.body?.cancel();
         return unavailable("Provider response is stale; older news is not reused as current evidence.");
       }
@@ -301,8 +303,7 @@ export function createNewsProvider(
     if (!credentials) return unavailable("News data is not configured on the server.");
     const key = requested.join(",");
     const previous = cache.get(key);
-    if (previous && checkedAt >= previous.checkedAt && checkedAt - previous.checkedAt < refreshMs &&
-        (!previous.result.retrievedAt || checkedAt - Date.parse(previous.result.retrievedAt) < refreshMs)) return previous.result;
+    if (previous && checkedAt >= previous.checkedAt && checkedAt - previous.checkedAt < (previous.result.status === "ok" ? refreshMs : failureBackoffMs)) return previous.result;
     if (pending.has(key)) return pending.get(key)!;
     if (pending.size >= maxCacheKeys) return unavailable("News refresh is busy; try again later.");
     const promise = request(requested, credentials, new Date(checkedAt)).then(result => {

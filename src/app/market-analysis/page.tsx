@@ -16,7 +16,7 @@ export default function MarketAnalysisPage() {
           <h1>Market analysis</h1>
           <p className="muted max-w-2xl">Measure a dated benchmark&apos;s regime, compare eligible stocks and inspect breadth within your own documented dataset. Research only, no predictions or trading.</p>
         </div>
-        <Link className="control inline-flex items-center justify-center font-semibold" href="/history">Historical CSV guide</Link>
+        <div className="flex flex-wrap gap-2"><Link className="control inline-flex items-center justify-center font-semibold" href="/market-discovery" prefetch={false}>Daily price screen</Link><Link className="control inline-flex items-center justify-center font-semibold" href="/calendar" prefetch={false}>Earnings calendar</Link><Link className="control inline-flex items-center justify-center font-semibold" href="/history">Historical CSV guide</Link></div>
       </header>
       <MarketAnalysis />
     </div>

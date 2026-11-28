@@ -124,7 +124,7 @@ describe("bounded authenticated feed", () => {
     const result = await provider(["EXEL", "anf", "ANF"], now);
     expect(result).toMatchObject({ status: "ok", source: "Alpaca News", retrievedAt: now.toISOString() });
     expect(result.items[0]).toMatchObject({ material: true, category: "leadership" });
-    const before = await provider(["ANF", "EXEL"], new Date("2026-11-28T20:04:00Z"));
+    const before = await provider(["ANF", "EXEL"], new Date("2026-11-28T20:00:59Z"));
     expect(before.retrievedAt).toBe(now.toISOString());
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
@@ -174,16 +174,19 @@ describe("bounded authenticated feed", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
-  it("refreshes after five minutes and never reuses stale prior successes on provider failure", async () => {
+  it("refreshes after one minute and never reuses stale prior successes on provider failure", async () => {
     const fetcher = vi.fn()
       .mockResolvedValueOnce(Response.json(payload([rawArticle(1, "FDA approves a treatment")])))
       .mockResolvedValueOnce(new Response("too many requests", { status: 429 }));
     const provider = createNewsProvider(fetcher, fakeCredentials);
     expect((await provider(["ANF"], now)).items).toHaveLength(1);
-    const failed = await provider(["ANF"], new Date("2026-11-28T20:05:00Z"));
+    const failed = await provider(["ANF"], new Date("2026-11-28T20:01:00Z"));
     expect(failed.status).toBe("unavailable");
     expect(failed.items).toEqual([]);
     expect(failed.reason).toMatch(/rate limit/i);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    const backoff=await provider(["ANF"],new Date("2026-11-28T20:02:00Z"));
+    expect(backoff.status).toBe("unavailable");
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 

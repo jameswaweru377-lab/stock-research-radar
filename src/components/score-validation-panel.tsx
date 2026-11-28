@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { ScoreValidationResult } from "../lib/studio/score-validation";
+import {archiveWeekdaySpan,meetsScoreCoverage,SCORE_ARCHIVE_RETAINED_SESSIONS,SCORE_COVERAGE_TARGETS,type ScoreValidationResult,type ScoreHorizonResult} from "../lib/studio/score-validation";
 
 type ArchiveStatus="unchecked"|"empty"|"stored"|"unavailable";
 const object=(v:unknown):v is Record<string,unknown>=>typeof v==="object"&&v!==null&&!Array.isArray(v);
@@ -16,59 +16,129 @@ function validAggregate(v:Record<string,unknown>) {
 export function isScoreValidationSummary(v:unknown):v is ScoreValidationResult {
   if(!object(v)||v.version!==1||v.rubric!=="five-factor-v1"||v.compositeValidated!==false||v.liveExecution!==false||
       !["pending","descriptive-only","unavailable"].includes(String(v.status))||
-      !["available","unavailable"].includes(String(v.priceEvidence))||
-      !count(v.archiveCount)||v.archiveCount>128||!count(v.invalidArchives)||v.invalidArchives>128||
+      !["available","unavailable","not-needed"].includes(String(v.priceEvidence))||
+      !count(v.archiveCount)||v.archiveCount>SCORE_ARCHIVE_RETAINED_SESSIONS||!count(v.invalidArchives)||v.invalidArchives>128||
       !count(v.scoredObservations)||!count(v.unscoredObservations)||v.scoredObservations+v.unscoredObservations>v.archiveCount*32||
+      v.scoredObservations+v.unscoredObservations<v.archiveCount||
       (v.archiveCount===0?(v.firstCapturedAt!==null||v.lastCapturedAt!==null):(!timestamp(v.firstCapturedAt)||!timestamp(v.lastCapturedAt)||Date.parse(v.firstCapturedAt)>Date.parse(v.lastCapturedAt)))||
       !Array.isArray(v.horizons)||v.horizons.length!==2)return false;
-  const total=v.scoredObservations;
+  const total=v.scoredObservations, archiveCount=v.archiveCount;
+  if((total===0)!==(v.priceEvidence==="not-needed"))return false;
+  const validDay=(d:unknown):d is string=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+  if(v.priceEvidence==="available"?(!validDay(v.priceAsOf)||!timestamp(v.priceRetrievedAt)||v.priceRetrievedAt.slice(0,10)<v.priceAsOf):(v.priceAsOf!==null||v.priceRetrievedAt!==null))return false;
+  const c=v.captureCoverage;
+  if(!object(c)||!count(c.distinctSymbols)||c.distinctSymbols>total+v.unscoredObservations||
+      !count(c.distinctScoredSymbols)||c.distinctScoredSymbols>total||c.distinctScoredSymbols>c.distinctSymbols||
+      (c.distinctScoredSymbols===0)!==(total===0)||(archiveCount===0)!==(c.distinctSymbols===0)||
+      !count(c.newsAvailableSessions)||c.newsAvailableSessions>archiveCount||(total>0&&c.newsAvailableSessions===0)||
+      !count(c.underReviewObservations)||!count(c.insufficientObservations)||c.underReviewObservations+c.insufficientObservations!==v.unscoredObservations)return false;
+  if(archiveCount===0){
+    if(c.firstSession!==null||c.lastSession!==null||c.weekdaysInRange!==0||c.weekdaysWithoutCapture!==0)return false;
+  }else{
+    if(!validDay(c.firstSession)||!validDay(c.lastSession))return false;
+    const span=archiveWeekdaySpan(c.firstSession,c.lastSession);
+    if(span<archiveCount||c.weekdaysInRange!==span||c.weekdaysWithoutCapture!==span-archiveCount)return false;
+  }
+  const bandArchived:number[]=[];
   return v.horizons.every((h,i)=>{
     if(!object(h)||h.sessions!==[5,20][i]||!validAggregate(h)||!count(h.matured)||h.matured!==h.count||!count(h.pending)||!count(h.unavailable)||
-      h.matured+h.pending+h.unavailable!==total||!count(h.distinctCaptureSessions)||h.distinctCaptureSessions>(v.archiveCount as number)||!count(h.distinctSymbols)||
-      !["insufficient","descriptive-threshold-met"].includes(String(h.sampleStatus))||!Array.isArray(h.bands)||h.bands.length!==3)return false;
-    let sum=0;
+      h.matured+h.pending+h.unavailable!==total||!count(h.distinctCaptureSessions)||h.distinctCaptureSessions>archiveCount||h.distinctCaptureSessions>h.matured||
+      !count(h.distinctSymbols)||h.distinctSymbols>(c.distinctScoredSymbols as number)||h.distinctSymbols>h.matured||
+      (h.matured===0)!==(h.distinctSymbols===0)||(h.matured===0)!==(h.distinctCaptureSessions===0)||
+      (v.priceEvidence!=="available"&&(h.matured!==0||h.pending!==0))||!Array.isArray(h.bands)||h.bands.length!==3)return false;
+    let sum=0, pending=0, unavailable=0, positive=0;
     for(let j=0;j<3;j++){
       const b=h.bands[j];
-      if(!object(b)||b.band!==["0-49","50-74","75-100"][j]||!validAggregate(b)||!count(b.count))return false;
-      sum+=b.count;
+      if(!object(b)||b.band!==["0-49","50-74","75-100"][j]||!validAggregate(b)||!count(b.count)||!count(b.archived)||!count(b.pending)||!count(b.unavailable)||
+        !count(b.positiveExcessCount)||b.archived!==b.count+b.pending+b.unavailable)return false;
+      if(i===0)bandArchived.push(b.archived);else if(b.archived!==bandArchived[j])return false;
+      sum+=b.count;pending+=b.pending;unavailable+=b.unavailable;positive+=b.positiveExcessCount;
     }
-    return sum===h.matured;
+    const threshold=meetsScoreCoverage({count:h.matured,distinctCaptureSessions:h.distinctCaptureSessions,distinctSymbols:h.distinctSymbols,bands:h.bands as ScoreHorizonResult["bands"]});
+    return h.sampleStatus===(threshold?"descriptive-threshold-met":"insufficient")&&sum===h.matured&&pending===h.pending&&unavailable===h.unavailable&&positive===h.positiveExcessCount;
   });
 }
 const pp=(n:number|null)=>n===null?"Unavailable":`${n>0?"+":""}${n.toFixed(2)} pp`;
 const pct=(n:number|null)=>n===null?"Unavailable":`${n>0?"+":""}${n.toFixed(2)}%`;
 const utc=(stamp:string|null)=>stamp===null?"None yet":`${stamp.slice(0,10)} ${stamp.slice(11,16)} UTC`;
 
+function CoverageTargets({h}:{h:ScoreHorizonResult}) {
+  const t=SCORE_COVERAGE_TARGETS;
+  const targets=[["Measured pairs",h.matured,t.measured],["Distinct capture sessions",h.distinctCaptureSessions,t.captureSessions],
+    ["Distinct symbols",h.distinctSymbols,t.symbols],["Measured scores 75–100",h.bands[2].count,t.highBand],
+    ["Measured scores below 75",h.bands[0].count+h.bands[1].count,t.lowerBands]] as const;
+  return <div className="rounded-lg bg-[var(--surface)] p-3 space-y-2">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="font-semibold text-sm">Minimum evidence coverage</p>
+      <span className="badge" data-status={h.sampleStatus==="insufficient"?"partial":"ok"}>{h.sampleStatus==="insufficient"?"Coverage threshold not met":"Descriptive coverage threshold met"}</span>
+    </div>
+    <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
+      {targets.map(([label,current,target])=><div key={label}>
+        <p className="flex justify-between items-center gap-2 text-xs"><span className="muted">{label}</span><span className="font-semibold tabular-nums">{current} / {target}</span></p>
+        <progress aria-label={label} value={Math.min(current,target)} max={target} className="block h-2 w-full accent-[var(--accent)]"/>
+      </div>)}
+    </div>
+    <p className="muted text-xs">These targets describe how much evidence is available, not whether the score can predict returns.</p>
+  </div>;
+}
+
 export function ScoreValidationPanel({result,archiveStatus}:{result:ScoreValidationResult|null;archiveStatus:ArchiveStatus}) {
+  const c=result?.captureCoverage;
   return <div className="space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-sm font-semibold">Five-factor composite score audit</p>
       <span className="badge" data-status="unavailable">Not validated</span>
     </div>
     {archiveStatus==="unchecked"&&<p className="muted text-sm">Load the dated archive and check whether any future review windows have completed. No history is reconstructed.</p>}
-    {archiveStatus==="empty"&&<p className="muted text-sm"><strong>No archived scores yet.</strong> An eligible daily capture and subsequent completed sessions are required before there are measurable outcomes.</p>}
-    {archiveStatus==="unavailable"&&<p className="muted text-sm"><strong>Archive unavailable.</strong> Storage or evaluation could not confirm the evidence. No outcomes are assumed.</p>}
-    {archiveStatus==="stored"&&result&&<>
+    {archiveStatus==="empty"&&<div className="rounded-lg border border-[var(--line)] p-3 space-y-2">
+      <p className="font-semibold">No archived scores yet.</p>
+      <p className="text-2xl font-semibold tabular-nums">0 retained sessions</p>
+      <p className="muted text-sm">Collection needs an eligible daily capture of a confirmed prior US session. Measured outcomes require later completed sessions and matching price evidence. No historical scores are backfilled, and no date for sufficient coverage can be promised.</p>
+      <p className="muted text-xs">The first objective is collecting a genuine dated score. The audit will compare later outcomes after 5 and 20 observed-session intervals.</p>
+    </div>}
+    {archiveStatus==="unavailable"&&<p className="muted text-sm"><strong>Archive unavailable.</strong> Storage could not confirm the evidence. Its contents and outcomes are unknown, not zero.</p>}
+    {archiveStatus==="stored"&&result&&c&&<>
       <div className="grid gap-2 grid-cols-2 sm:grid-cols-4">
         {[["Archived sessions",result.archiveCount],["Scored observations",result.scoredObservations],["Unscored observations",result.unscoredObservations],["Rejected records",result.invalidArchives]].map(([label,value])=>
           <div key={label} className="rounded-lg border border-[var(--line)] p-3"><p className="muted text-xs">{label}</p><p className="font-semibold tabular-nums">{value}</p></div>)}
       </div>
-      <p className="muted text-sm">First capture: {utc(result.firstCapturedAt)}. Latest capture: {utc(result.lastCapturedAt)}. Price evidence: {result.priceEvidence==="available"?"available for matching":"unavailable"}.</p>
+      <div className="rounded-lg border border-[var(--line)] p-3 space-y-2">
+        <p className="font-semibold text-sm">Collection coverage</p>
+        <p className="muted text-sm">Retained US session dates: {c.firstSession??"None yet"} to {c.lastSession??"None yet"}. First capture: {utc(result.firstCapturedAt)}. Latest capture: {utc(result.lastCapturedAt)}.</p>
+        <dl className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          {[
+            ["Distinct symbols captured",c.distinctSymbols],
+            ["Distinct symbols scored",c.distinctScoredSymbols],
+            ["Captures with fresh news",c.newsAvailableSessions+" / "+result.archiveCount],
+            ["Under review (no score)",c.underReviewObservations],
+            ["Insufficient evidence (no score)",c.insufficientObservations],
+            ["Weekdays without a capture",c.weekdaysWithoutCapture+" / "+c.weekdaysInRange],
+          ].map(([label,value])=><div key={label}><dt className="muted text-xs">{label}</dt><dd className="font-semibold tabular-nums">{value}</dd></div>)}
+        </dl>
+        <p className="muted text-xs">Weekdays without a capture counts weekdays in the retained date range only. It includes possible US market holidays, skipped sessions and missing evidence. It is not a count of failed trading-session captures.</p>
+        {result.scoredObservations===0&&<p className="muted text-sm">No scored observations were retained. The outcome audit does not request prices until a genuine score exists.</p>}
+      </div>
+      <p className="muted text-sm">{result.priceEvidence==="available"?<>Later price evidence: Alpaca IEX daily, split-adjusted. As of {result.priceAsOf}; retrieved {utc(result.priceRetrievedAt)}.</>:result.priceEvidence==="not-needed"?"Later price evidence is not needed yet.":"Later price evidence is unavailable. Your captured scores still count, but their maturity and returns cannot be confirmed."}</p>
       {result.horizons.map(h=><details key={h.sessions} className="rounded-lg border border-[var(--line)] p-3 space-y-3" open={h.sessions===5}>
         <summary className="font-semibold cursor-pointer">{h.sessions} observed-session intervals</summary>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {[["Measured",h.matured],["Pending",h.pending],["Unavailable",h.unavailable],["Mean excess vs SPY",pp(h.meanExcessReturn)]].map(([label,value])=><div key={label}><p className="muted text-xs">{label}</p><p className="font-semibold tabular-nums">{value}</p></div>)}
         </div>
-        {h.matured>0?<div className="overflow-x-auto" role="region" aria-label={`${h.sessions}-session score-band outcome comparison`} tabIndex={0}>
+        <CoverageTargets h={h}/>
+        <div className="overflow-x-auto" role="region" aria-label={`${h.sessions}-session score-band outcome comparison`} tabIndex={0}>
           <table className="data-table">
-            <thead><tr><th>Archived score</th><th>Measured</th><th>Avg. stock return</th><th>Avg. SPY return</th><th>Avg. excess</th><th>Beat SPY</th></tr></thead>
-            <tbody>{h.bands.map(b=><tr key={b.band}><th scope="row">{b.band}</th><td>{b.count}</td><td>{pct(b.meanReturn)}</td><td>{pct(b.meanBenchmarkReturn)}</td><td>{pp(b.meanExcessReturn)}</td><td>{b.count?b.positiveExcessCount+" of "+b.count:"Unavailable"}</td></tr>)}</tbody>
-          </table></div>:<p className="muted text-sm">No matched, mature observations to compare yet.</p>}
-        <p className="muted text-xs">{h.distinctCaptureSessions} distinct capture sessions and {h.distinctSymbols} symbols have measurable outcomes. {h.sampleStatus==="insufficient"?"Coverage threshold not met.":"Descriptive coverage threshold met, not an investment validation."}</p>
+            <caption className="text-left text-sm font-semibold pb-2">Score band coverage and measured outcomes</caption>
+            <thead><tr><th>Archived score</th><th>Captured</th><th>Measured</th><th>Pending</th><th>Unavailable</th><th>Avg. stock return</th><th>Avg. SPY return</th><th>Avg. excess</th><th>Beat SPY</th></tr></thead>
+            <tbody>{h.bands.map(b=><tr key={b.band}><th scope="row">{b.band}</th><td>{b.archived}</td><td>{b.count}</td><td>{b.pending}</td><td>{b.unavailable}</td><td>{pct(b.meanReturn)}</td><td>{pct(b.meanBenchmarkReturn)}</td><td>{pp(b.meanExcessReturn)}</td><td>{b.count?b.positiveExcessCount+" of "+b.count:"Unavailable"}</td></tr>)}</tbody>
+          </table>
+        </div>
+        {h.matured===0&&<p className="muted text-sm">No matched, mature observations to compare yet.</p>}
+        <p className="muted text-xs">Pending means the full future window has not yet been observed. Unavailable means the required evidence or maturity could not be confirmed. Measurements compare stocks with SPY, a broad US market ETF, and exclude the unavailable and pending observations.</p>
       </details>)}
     </>}
     <p className="muted text-sm">Each observed outcome starts at the first completed close after the capture date in New York. It ends after 5 or 20 additional matched observed-session intervals; SPY and stock returns use the same later split-adjusted dataset. The captured score is never replaced with current news or financial statements.</p>
-    <p className="muted text-xs">Coverage targets per window: 100 measured pairs, 20 distinct capture sessions, 5 symbols, and at least 20 in both the 75–100 and below-75 groups. Outcomes overlap and repeated symbols are not independent. Returns exclude dividends, fees and currency movements. Market-calendar completeness and survivorship-free universe coverage remain unverified. Descriptive results are not proof of predictive ability, an investable edge or strategy returns.</p>
+    <p className="muted text-xs">Minimum coverage per window: {SCORE_COVERAGE_TARGETS.measured} measured pairs, {SCORE_COVERAGE_TARGETS.captureSessions} distinct capture sessions, {SCORE_COVERAGE_TARGETS.symbols} symbols, and at least {SCORE_COVERAGE_TARGETS.highBand} measured 75–100 scores plus {SCORE_COVERAGE_TARGETS.lowerBands} measured below-75 scores.</p>
+    <p className="muted text-xs">The archive retains at most the {SCORE_ARCHIVE_RETAINED_SESSIONS} most recent captured sessions, not a permanent history. Outcome returns are computed when you check, not stored forever; older results may become unavailable or leave the retained window. Outcomes overlap and repeated symbols are not independent. Returns exclude dividends, fees and currency movements. Market-calendar completeness and survivorship-free universe coverage remain unverified. Descriptive results are not proof of predictive ability, an investable edge or strategy returns.</p>
   </div>;
 }
 

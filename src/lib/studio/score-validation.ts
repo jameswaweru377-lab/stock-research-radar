@@ -8,6 +8,9 @@ const SOURCE = "Alpaca IEX daily" as const;
 const RUBRIC = "five-factor-v1" as const;
 export const SCORE_ARCHIVE_MAX_COMPANIES = 32;
 export const SCORE_ARCHIVE_MAX_RECORDS = 128;
+// The RPC retains the latest 90 records; this bound is not a guaranteed 90 day history.
+export const SCORE_ARCHIVE_RETAINED_SESSIONS = 90;
+export const SCORE_COVERAGE_TARGETS = Object.freeze({measured:100,captureSessions:20,symbols:5,highBand:20,lowerBands:20});
 const nyDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
 const dataAge = 120 * MINUTE;
 const snapshotAge = 15 * MINUTE;
@@ -141,7 +144,18 @@ export type ScoreHorizonResult = Aggregate & {
   distinctCaptureSessions:number;
   distinctSymbols:number;
   sampleStatus:"insufficient"|"descriptive-threshold-met";
-  bands: (Aggregate & { band:Band })[];
+  bands: (Aggregate & { band:Band; archived:number; pending:number; unavailable:number })[];
+};
+type CaptureCoverage = {
+  firstSession:string|null;
+  lastSession:string|null;
+  weekdaysInRange:number;
+  weekdaysWithoutCapture:number;
+  distinctSymbols:number;
+  distinctScoredSymbols:number;
+  newsAvailableSessions:number;
+  underReviewObservations:number;
+  insufficientObservations:number;
 };
 export type ScoreValidationResult = {
   version:1;
@@ -153,12 +167,46 @@ export type ScoreValidationResult = {
   lastCapturedAt:string|null;
   scoredObservations:number;
   unscoredObservations:number;
-  priceEvidence:"available"|"unavailable";
+  captureCoverage:CaptureCoverage;
+  priceEvidence:"available"|"unavailable"|"not-needed";
+  priceAsOf:string|null;
+  priceRetrievedAt:string|null;
   horizons:ScoreHorizonResult[];
   compositeValidated:false;
   liveExecution:false;
 };
 
+/** Calendar proxy across retained captures only. It cannot identify a missed exchange session. */
+export function archiveWeekdaySpan(first:string|null,last:string|null):number {
+  if(!day(first)||!day(last)||!weekday(first)||!weekday(last)||first>last)return 0;
+  const days=(Date.parse(last)-Date.parse(first))/DAY+1;
+  const fullWeeks=Math.floor(days/7);
+  let total=5*fullWeeks;
+  for(let i=0;i<days%7;i++) {
+    const date=new Date(Date.parse(first)+i*DAY).getUTCDay();
+    if(date!==0&&date!==6)total++;
+  }
+  return total;
+}
+function captureCoverage(archives:ScoreArchive[]):CaptureCoverage {
+  const firstSession=archives[0]?.session??null, lastSession=archives.at(-1)?.session??null;
+  const weekdaysInRange=archiveWeekdaySpan(firstSession,lastSession);
+  const companies=archives.flatMap(a=>a.companies);
+  return {
+    firstSession,lastSession,weekdaysInRange,weekdaysWithoutCapture:weekdaysInRange-archives.length,
+    distinctSymbols:new Set(companies.map(c=>c.symbol)).size,
+    distinctScoredSymbols:new Set(companies.filter(c=>c.score!==null).map(c=>c.symbol)).size,
+    newsAvailableSessions:archives.filter(a=>a.newsStatus==="ok").length,
+    underReviewObservations:companies.filter(c=>c.status==="under-review").length,
+    insufficientObservations:companies.filter(c=>c.status==="insufficient").length,
+  };
+}
+/** An evidence-coverage threshold, not a test of investment performance. */
+export function meetsScoreCoverage(h:Pick<ScoreHorizonResult,"count"|"distinctCaptureSessions"|"distinctSymbols"|"bands">):boolean {
+  return h.count>=SCORE_COVERAGE_TARGETS.measured && h.distinctCaptureSessions>=SCORE_COVERAGE_TARGETS.captureSessions &&
+    h.distinctSymbols>=SCORE_COVERAGE_TARGETS.symbols && h.bands[2].count>=SCORE_COVERAGE_TARGETS.highBand &&
+    h.bands[0].count+h.bands[1].count>=SCORE_COVERAGE_TARGETS.lowerBands;
+}
 function bandOf(n:number):Band {return n>=75?"75-100":n>=50?"50-74":"0-49";}
 function aggregate(outcomes:Outcome[]):Aggregate {
   const count=outcomes.length;
@@ -183,7 +231,7 @@ function returns(start:number,end:number) {
 /** Deliberately descriptive only. Returns use no current score, news or fundamentals.
  * The first eligible close is strictly after the NY capture date, not the already-known
  * reference close. Both endpoint prices come from one later split-adjusted vintage. */
-export function evaluateScoreArchives(records:readonly unknown[], later:StudioSnapshot, now=new Date()):ScoreValidationResult {
+export function evaluateScoreArchives(records:readonly unknown[], later:StudioSnapshot|null, now=new Date()):ScoreValidationResult {
   const candidates=records.length<=SCORE_ARCHIVE_MAX_RECORDS?records.map(validateScoreArchive):[];
   const dates=new Map<string,number>();
   for(const a of candidates)if(a)dates.set(a.session,(dates.get(a.session)??0)+1);
@@ -192,51 +240,58 @@ export function evaluateScoreArchives(records:readonly unknown[], later:StudioSn
   const invalidArchives=records.length-archives.length;
   const scoredObservations=archives.reduce((count,a)=>count+a.companies.filter(c=>c.score!==null).length,0);
   const unscoredObservations=archives.reduce((count,a)=>count+a.companies.filter(c=>c.score===null).length,0);
-  const benchmark=later.market.performance, generated=Date.parse(later.generatedAt);
-  const benchmarkCurrent=Number.isFinite(now.getTime()) && timely(later.generatedAt,now.getTime(),snapshotAge) &&
+  const benchmark=later?.market.performance, generated=later?Date.parse(later.generatedAt):NaN;
+  const benchmarkCurrent=benchmark && later && scoredObservations>0 && Number.isFinite(now.getTime()) && timely(later.generatedAt,now.getTime(),snapshotAge) &&
     later.market.benchmark==="SPY" && validPriceEvidence(benchmark,"SPY",priorWeekday(now),generated,now.getTime());
   const companyMap=new Map<string,PerformanceEvidence|null>();
-  for(const c of later.companies.slice(0,SCORE_ARCHIVE_MAX_COMPANIES)) companyMap.set(c.symbol,companyMap.has(c.symbol)?null:c.performance);
+  for(const c of later?.companies.slice(0,SCORE_ARCHIVE_MAX_COMPANIES)??[]) companyMap.set(c.symbol,companyMap.has(c.symbol)?null:c.performance);
   const benchmarkPoints=benchmarkCurrent?benchmark.points:[];
   const byDay=new Map(benchmarkPoints.map((p,i)=>[p.date,i]));
   const horizons=HORIZONS.map(sessions=>{
-    let pending=0,unavailable=0;
+    const counts:Record<Band,{archived:number;pending:number;unavailable:number}>={
+      "0-49":{archived:0,pending:0,unavailable:0},"50-74":{archived:0,pending:0,unavailable:0},"75-100":{archived:0,pending:0,unavailable:0}
+    };
+    const tally=(rows: readonly (ArchiveCompany & {score:number})[],field:"archived"|"pending"|"unavailable")=>{
+      for(const c of rows) counts[bandOf(c.score)][field]++;
+    };
     const outcomes:Outcome[]=[];
     for(const a of archives) {
-      const scored=a.companies.filter(c=>c.score!==null);
+      const scored=a.companies.filter((c):c is ArchiveCompany & {score:number}=>c.score!==null);
       if(!scored.length)continue;
-      if(!benchmarkCurrent){unavailable+=scored.length;continue;}
+      tally(scored,"archived");
+      if(!benchmarkCurrent){tally(scored,"unavailable");continue;}
       const captureDay=nyDay.format(new Date(a.capturedAt));
       const origin=byDay.get(a.session);
-      if(origin===undefined){unavailable+=scored.length;continue;}
+      if(origin===undefined){tally(scored,"unavailable");continue;}
       const entry=benchmarkPoints.findIndex(p=>p.date>captureDay);
-      if(entry===-1){pending+=scored.length;continue;}
-      if(entry<=origin || !completeWindow(benchmarkPoints,origin,entry)){unavailable+=scored.length;continue;}
+      if(entry===-1){tally(scored,"pending");continue;}
+      if(entry<=origin || !completeWindow(benchmarkPoints,origin,entry)){tally(scored,"unavailable");continue;}
       const exit=entry+sessions;
-      if(exit>=benchmarkPoints.length){pending+=scored.length;continue;}
-      if(!completeWindow(benchmarkPoints,entry,exit) || Date.parse(benchmark.retrievedAt!)<=Date.parse(a.capturedAt)){unavailable+=scored.length;continue;}
+      if(exit>=benchmarkPoints.length){tally(scored,"pending");continue;}
+      if(!completeWindow(benchmarkPoints,entry,exit) || Date.parse(benchmark.retrievedAt!)<=Date.parse(a.capturedAt)){tally(scored,"unavailable");continue;}
       const bs=benchmarkPoints[entry], be=benchmarkPoints[exit], benchReturn=returns(bs.close,be.close);
       for(const c of scored){
         const p=companyMap.get(c.symbol);
         if(!p || benchReturn===null || !validPriceEvidence(p,c.symbol,benchmark.asOf!,generated,now.getTime()) ||
-            Date.parse(p.retrievedAt!)<=Date.parse(a.capturedAt)){unavailable++;continue;}
+            Date.parse(p.retrievedAt!)<=Date.parse(a.capturedAt)){tally([c],"unavailable");continue;}
         const start=p.points.findIndex(point=>point.date===bs.date);
         const matching=start>=0 && benchmarkPoints.slice(entry,exit+1).every((point,i)=>p.points[start+i]?.date===point.date);
-        if(!matching){unavailable++;continue;}
+        if(!matching){tally([c],"unavailable");continue;}
         const priceReturn=returns(p.points[start].close,p.points[start+sessions].close);
-        if(priceReturn===null){unavailable++;continue;}
-        outcomes.push({session:a.session,symbol:c.symbol,score:c.score!,priceReturn,benchmarkReturn:benchReturn,excess:priceReturn-benchReturn});
+        if(priceReturn===null){tally([c],"unavailable");continue;}
+        outcomes.push({session:a.session,symbol:c.symbol,score:c.score,priceReturn,benchmarkReturn:benchReturn,excess:priceReturn-benchReturn});
       }
     }
     const all=aggregate(outcomes), distinctCaptureSessions=new Set(outcomes.map(o=>o.session)).size, distinctSymbols=new Set(outcomes.map(o=>o.symbol)).size;
-    const bands=BANDS.map(band=>({band,...aggregate(outcomes.filter(o=>bandOf(o.score)===band))}));
-    const high=bands[2].count, other=bands[0].count+bands[1].count;
-    // Coverage threshold, not independent observations, significance, or a pass criterion.
-    const sampleStatus=distinctCaptureSessions>=20 && distinctSymbols>=5 && all.count>=100 && high>=20 && other>=20?"descriptive-threshold-met" as const:"insufficient" as const;
+    const bands=BANDS.map(band=>({band,...counts[band],...aggregate(outcomes.filter(o=>bandOf(o.score)===band))}));
+    const pending=bands.reduce((sum,b)=>sum+b.pending,0), unavailable=bands.reduce((sum,b)=>sum+b.unavailable,0);
+    const sampleStatus=meetsScoreCoverage({count:all.count,distinctCaptureSessions,distinctSymbols,bands})?"descriptive-threshold-met" as const:"insufficient" as const;
     return {sessions,...all,matured:all.count,pending,unavailable,distinctCaptureSessions,distinctSymbols,sampleStatus,bands};
   });
   const matured=horizons.some(h=>h.matured>0), pending=horizons.some(h=>h.pending>0);
   return {version:1,rubric:RUBRIC,status:matured?"descriptive-only":pending||(!scoredObservations&&archives.length>0)||records.length===0?"pending":"unavailable",
     archiveCount:archives.length,invalidArchives,firstCapturedAt:archives[0]?.capturedAt??null,lastCapturedAt:archives.at(-1)?.capturedAt??null,
-    scoredObservations,unscoredObservations,priceEvidence:benchmarkCurrent?"available":"unavailable",horizons,compositeValidated:false,liveExecution:false};
+    scoredObservations,unscoredObservations,captureCoverage:captureCoverage(archives),
+    priceEvidence:scoredObservations===0?"not-needed":benchmarkCurrent?"available":"unavailable",
+    priceAsOf:benchmarkCurrent?benchmark.asOf:null,priceRetrievedAt:benchmarkCurrent?benchmark.retrievedAt:null,horizons,compositeValidated:false,liveExecution:false};
 }

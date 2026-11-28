@@ -14,10 +14,12 @@ The screener uses bundled, clearly labeled demo research profiles for company de
 | Intraday history and premarket/after-hours | Not yet implemented |
 | Technical indicators | Studio moving averages, RSI, ATR, MACD and relative volume, where validated |
 | Share count | Comparable actual reported counts, where validated; not definitive split-adjusted dilution |
-| Catalysts | Recent SEC current-report metadata and a small expiring official calendar |
+| Catalysts | Recent SEC reports; bounded opt-in while-open Alpaca news monitoring; separately sourced issuer announcements |
+| Earnings calendar | Optional Alpha Vantage estimated report-date CSV; off by default; known tracked symbols only |
 | USD/KES conversion | Unavailable |
 | CSV imports | Explicit local historical CSV import |
 | Wider issuer directory | SEC ticker/exchange associations, search on demand; not a ranked universe |
+| Daily discovery | Up to 40 rotating non-curated SEC associations with a dated aligned IEX/SPY price comparison; no implied common-share eligibility |
 
 ## Source policy
 
