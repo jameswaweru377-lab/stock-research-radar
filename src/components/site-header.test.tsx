@@ -14,6 +14,15 @@ describe("research workspace navigation", () => {
     expect(markup.match(/href="\/research-board"/g)?.length).toBeGreaterThan(1);
   });
 
+  it("exposes every new research route and identifies the selected page", () => {
+    for (const href of ["/history", "/portfolio", "/reports"]) {
+      navigation.pathname = href;
+      const markup = renderToStaticMarkup(<SiteHeader />);
+      expect(markup).toContain(`href="${href}"`);
+      expect(markup).toContain(`aria-current="page" href="${href}"`);
+    }
+  });
+
   it("keeps the screener active while viewing a company profile", () => {
     navigation.pathname = "/stocks/EXEL";
     expect(renderToStaticMarkup(<SiteHeader />)).toMatch(/aria-current="page"[^>]*href="\/screener"/);

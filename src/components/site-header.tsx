@@ -8,7 +8,10 @@ const navigation = [
   { href: "/", label: "Overview", icon: "overview" },
   { href: "/research-board", label: "Research board", icon: "board" },
   { href: "/screener", label: "Screener", icon: "screener" },
+  { href: "/history", label: "History", icon: "history" },
   { href: "/strategy-lab", label: "Strategy lab", icon: "lab" },
+  { href: "/portfolio", label: "Paper portfolio", icon: "portfolio" },
+  { href: "/reports", label: "Reports", icon: "reports" },
   { href: "/watchlist", label: "Watchlist", icon: "watchlist" },
   { href: "/data-coverage", label: "Data coverage", icon: "coverage" },
 ] as const;
@@ -22,6 +25,9 @@ function RadarIcon({ name }: { name: IconName }) {
       {name === "overview" && <><rect x="3.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.4"/></>}
       {name === "board" && <><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.2 4.5v15M14.8 4.5v15M6.2 8.5v4M12 8.5v7M17.7 8.5v3"/></>}
       {name === "screener" && <><path d="M4 19h16M5.5 15.5l4.4-5.2 4 2.8L19 6.5M15.4 6.5H19v3.6"/></>}
+      {name === "history" && <><path d="M4 19h16M6 16V6M10 13V8M14 16V4M18 10V5"/><path d="M3 4v16"/></>}
+      {name === "portfolio" && <><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v3h4v-3"/></>}
+      {name === "reports" && <><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></>}
       {name === "lab" && <><path d="M9 3h6M10 3v7l-5.5 8.5a1.8 1.8 0 0 0 1.5 2.7h12a1.8 1.8 0 0 0 1.5-2.7L14 10V3M7.5 15h9"/><circle cx="11" cy="17.5" r=".5"/></>}
       {name === "watchlist" && <path d="m12 3.5 2.5 5.3 5.8.7-4.2 4.2 1.1 5.8-5.2-2.8-5.2 2.8 1.1-5.8-4.2-4.2 5.8-.7L12 3.5Z"/>}
       {name === "coverage" && <><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></>}
@@ -78,7 +84,7 @@ export function SiteHeader() {
             </span>
           </Link>
           <nav aria-label="Main navigation" className="radar-topnav">
-            {navigation.map(({ href, label }) => (
+            {navigation.filter(item => ["/", "/research-board", "/screener", "/strategy-lab"].includes(item.href)).map(({ href, label }) => (
               <Link key={href} href={href} className="radar-nav-link" aria-current={isCurrent(pathname, href) ? "page" : undefined}>
                 {label}
               </Link>
