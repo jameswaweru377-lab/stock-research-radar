@@ -6,7 +6,8 @@ describe("Alpaca IEX snapshot normalization", () => {
     const quotes = normalizeAlpacaSnapshots({
       AAPL: { latestTrade: { p: 210, t: "2026-11-28T15:30:00Z" }, prevDailyBar: { c: 200 } },
     });
-    expect(quotes.AAPL).toMatchObject({ symbol: "AAPL", price: 210, previousClose: 200, changePercent: 5 });
+    expect(quotes.AAPL).toMatchObject({ symbol: "AAPL", price: 210, previousClose: 200 });
+    expect(quotes.AAPL.changePercent).toBeCloseTo(5, 8);
     expect(quotes.AAPL.asOf).toBe("2026-11-28T15:30:00Z");
   });
   it("does not invent a quote when a snapshot has no valid latest trade", () => {
