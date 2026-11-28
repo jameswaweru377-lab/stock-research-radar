@@ -61,7 +61,7 @@ describe("bounded price-only market discovery", () => {
     expect(result.rows.at(-1)).toMatchObject({ status: "unavailable", returnPercent: null, latestClose: null, relativePercentPoints: null });
     expect(JSON.stringify(result)).not.toContain("test-secret");
   });
-  it("requests no more than 40 sampled associations plus SPY and rejects paginated or malformed responses", async () => {
+  it("requests no more than four groups of 13 sampled associations plus SPY, rejecting paginated or malformed groups", async () => {
     vi.mocked(getSecDiscoveryCatalog).mockResolvedValue({ status: "ok", catalog: catalog(Array.from({ length: 95 }, (_, i) => `X${i}`)) });
     for (const data of [{ bars: { SPY: series() }, next_page_token: "more" }, { bars: [] }, { bars: { SPY: series(), EXTRA: series() } }]) {
       const fetcher = makeFetch(data);
@@ -69,8 +69,66 @@ describe("bounded price-only market discovery", () => {
       expect(result.status).toBe("unavailable");
       expect(result.coverage).toMatchObject({ sampled: 40, aligned: 0, unavailable: 40, eligibleAssociations: 95, estimatedRotationDays: 3 });
       expect(result.rows.every(row => row.returnPercent === null)).toBe(true);
-      const url = new URL(String(fetcher.mock.calls[0][0]));
-      expect(url.searchParams.get("symbols")!.split(",")).toHaveLength(41);
+      expect(fetcher).toHaveBeenCalledTimes(4);
+      const requested = fetcher.mock.calls.flatMap(([input]) => {
+        const symbols = new URL(String(input)).searchParams.get("symbols")!.split(",");
+        expect(symbols).toContain("SPY");
+        expect(symbols.length).toBeLessThanOrEqual(14);
+        return symbols.filter(symbol => symbol !== "SPY");
+      });
+      expect(requested).toHaveLength(40);
+      expect(new Set(requested).size).toBe(40);
+    }
+  });
+  it("keeps comparable data from successful groups and reports failures without exposing details or guessing symbol aliases", async () => {
+    const universe = [...Array.from({ length: 27 }, (_, i) => `X${i}`), "BRK-B", "W.X"];
+    vi.mocked(getSecDiscoveryCatalog).mockResolvedValue({ status: "ok", catalog: catalog(universe) });
+    let calls = 0;
+    const fetcher = vi.fn<typeof fetch>(async input => {
+      const requested = new URL(String(input)).searchParams.get("symbols")!.split(",");
+      expect(requested).not.toContain("BRK-B");
+      expect(requested).not.toContain("BRK.B");
+      expect(requested).not.toContain("W.X");
+      calls++;
+      if (calls === 2) return new Response("test-secret", { status: 400 });
+      if (calls === 3) throw new DOMException("test-secret", "TimeoutError");
+      return Response.json({ bars: Object.fromEntries(requested.map(symbol => [symbol, series()])) });
+    });
+    const result = await buildMarketDiscovery(now, config, fetcher);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(result).toMatchObject({ status: "partial", asOf: "2026-11-27", coverage: { sampled: 29, aligned: 13, unavailable: 16, requestedGroups: 3, referenceGroups: 1, failedGroups: 2 } });
+    expect(result.rows.filter(row => row.status === "ok").every(row => typeof row.retrievedAt === "string")).toBe(true);
+    expect(result.rows.filter(row => row.status === "unavailable").every(row => row.latestClose === null)).toBe(true);
+    expect(result.rows.find(row => row.symbol === "BRK-B")?.reason).toContain("mapping");
+    expect(result.rows.some(row => row.reason?.includes("HTTP 400"))).toBe(true);
+    expect(result.rows.some(row => row.reason?.includes("timed out"))).toBe(true);
+    expect(JSON.stringify(result)).not.toContain("test-secret");
+  });
+  it("rejects all otherwise valid groups if their SPY closing prices or reference dates disagree", async () => {
+    vi.mocked(getSecDiscoveryCatalog).mockResolvedValue({ status: "ok", catalog: catalog(Array.from({ length: 15 }, (_, i) => `X${i}`)) });
+    for (const mismatch of [series(100, 112), [bar("2026-11-26"), bar("2026-11-27", 110)]]) {
+      let calls = 0;
+      const fetcher = vi.fn<typeof fetch>(async input => {
+        const symbols = new URL(String(input)).searchParams.get("symbols")!.split(",");
+        calls++;
+        return Response.json({ bars: Object.fromEntries(symbols.map(symbol => [symbol, calls === 2 && symbol === "SPY" ? mismatch : series()])) });
+      });
+      const result = await buildMarketDiscovery(now, config, fetcher);
+      expect(result).toMatchObject({ status: "unavailable", asOf: null, benchmarkReturn: null, coverage: { aligned: 0, unavailable: 15 } });
+      expect(result.reason).toContain("disagree");
+      expect(result.rows.every(row => row.returnPercent === null && row.retrievedAt !== null)).toBe(true);
+    }
+  });
+  it("preserves categories and safe retrieval status for rejected groups without leaking upstream content", async () => {
+    fixture();
+    for (const [status, reason] of [[401, "authorization"], [429, "rate limit"], [503, "service"], [400, "HTTP 400"]] as const) {
+      const fetcher = vi.fn<typeof fetch>(async () => new Response("test-secret", { status }));
+      const result = await buildMarketDiscovery(now, config, fetcher);
+      expect(result.status).toBe("unavailable");
+      expect(result.reason).toContain(reason);
+      expect(result.retrievedAt).toBeNull();
+      expect(result.rows.every(row => row.retrievedAt === null)).toBe(true);
+      expect(JSON.stringify(result)).not.toContain("test-secret");
       expect(fetcher).toHaveBeenCalledTimes(1);
     }
   });
