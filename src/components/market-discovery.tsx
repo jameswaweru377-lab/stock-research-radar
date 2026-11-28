@@ -26,6 +26,7 @@ export function MarketDiscovery({ result }: { result: MarketDiscoveryResult }) {
         </div>)}
       </dl>
       <p className="muted text-sm">One fixed sample of up to 40 SEC-listed associations rotates each New York calendar day. {coverage.estimatedRotationDays !== null ? <>If the catalog stays unchanged, roughly <strong>{count(coverage.estimatedRotationDays)}</strong> days reach every eligible association once or more.</> : <>The rotation estimate is unavailable until the eligible catalog is known.</>} This does not mean every association has price data. Refreshing this page does not select new symbols. It is not a full-market scan.</p>
+      <p className="muted text-sm">Up to four bounded provider groups. {coverage.referenceGroups} of {coverage.requestedGroups} have agreeing SPY reference observations; {coverage.failedGroups} failed validation. Unsupported or unverified ticker mappings remain unavailable.</p>
       <p className="muted text-sm">A listing association is not verified as common shares, an active listing or a security you can buy. Prices are joined by symbol only; current provider-to-issuer identity has not been verified. The SEC catalog includes other security types. The existing tracked research and news-monitoring universe is unchanged.</p>
     </section>
     <section className="panel p-5 space-y-3" aria-labelledby="market-discovery-reference">
@@ -39,7 +40,7 @@ export function MarketDiscovery({ result }: { result: MarketDiscoveryResult }) {
         <div><dt className="muted text-xs">Previous comparable session</dt><dd>{result.previousSession ?? "Unavailable"}</dd></div>
         <div><dt className="muted text-xs">Last observed SPY session</dt><dd>{result.lastObservedSession ?? "Unavailable"}</dd></div>
         <div><dt className="muted text-xs">SPY age at sample (calendar days)</dt><dd>{count(result.ageDays)}</dd></div>
-        <div><dt className="muted text-xs">Price data retrieved (UTC)</dt><dd className="break-words">{result.retrievedAt ?? "Unavailable"}</dd></div>
+        <div><dt className="muted text-xs">Latest parsed provider response (UTC)</dt><dd className="break-words">{result.retrievedAt ?? "Unavailable"}</dd></div>
         <div><dt className="muted text-xs">Price source</dt><dd>{result.source}</dd></div>
         <div><dt className="muted text-xs">Catalog source</dt><dd><a className="underline" href={result.catalogSourceUrl} target="_blank" rel="noreferrer">{result.catalogSource}</a></dd></div>
         <div><dt className="muted text-xs">Catalog retrieved (UTC)</dt><dd className="break-words">{result.catalogRetrievedAt ?? "Unavailable"}</dd></div>
@@ -59,7 +60,7 @@ export function MarketDiscovery({ result }: { result: MarketDiscoveryResult }) {
           <tbody>{result.rows.map(row => <tr key={row.symbol}>
             <th scope="row" className="max-w-80"><Link href={`/discover/${encodeURIComponent(row.symbol)}`} className="font-semibold underline text-[var(--accent)]">{row.symbol}</Link><p className="muted text-xs font-normal break-words">{row.name}</p></th>
             <td>{row.exchange}</td><td className="whitespace-nowrap">{price(row.latestClose)}</td><td className="whitespace-nowrap font-semibold">{change(row.returnPercent)}</td><td className="whitespace-nowrap">{change(row.relativePercentPoints, " pp")}</td>
-            <td><span className="badge" data-status={row.status}>{row.status === "ok" ? "Aligned" : "Unavailable"}</span>{row.reason && <p className="muted text-xs mt-1">{row.reason}</p>}</td>
+            <td><span className="badge" data-status={row.status}>{row.status === "ok" ? "Aligned" : "Unavailable"}</span>{row.reason && <p className="muted text-xs mt-1">{row.reason}</p>}{row.retrievedAt && <p className="muted text-xs mt-1">Retrieved {row.retrievedAt}</p>}</td>
           </tr>)}</tbody>
         </table>
       </div> : <div className="p-5 muted text-sm">No comparable sample is available to display.</div>}
