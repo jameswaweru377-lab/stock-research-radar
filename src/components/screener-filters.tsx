@@ -25,17 +25,17 @@ export function ScreenerFilters({ stocks, initialQuery }: { stocks: StockSummary
       inFlight = true;
       try {
         const response = await fetch("/api/market/quotes?symbols=" + encodeURIComponent(symbols), { cache: "no-store" });
-        const payload = await response.json() as { status?: string; reason?: string; quotes?: Record<string, AlpacaQuote>; retrievedAt?: string };
+        const payload = await response.json() as { status?: string; quotes?: Record<string, AlpacaQuote>; retrievedAt?: string };
         if (!active) return;
         if (!response.ok || payload.status !== "ok" || !payload.quotes) {
-          setQuoteStatus(current => Object.keys(quotes).length ? "stale" : "unavailable");
+          setQuoteStatus(current => current === "ok" || current === "stale" ? "stale" : "unavailable");
           return;
         }
         setQuotes(payload.quotes);
         setLastUpdated(payload.retrievedAt ?? new Date().toISOString());
         setQuoteStatus("ok");
       } catch {
-        if (active) setQuoteStatus(current => Object.keys(quotes).length ? "stale" : "unavailable");
+        if (active) setQuoteStatus(current => current === "ok" || current === "stale" ? "stale" : "unavailable");
       } finally {
         inFlight = false;
       }
