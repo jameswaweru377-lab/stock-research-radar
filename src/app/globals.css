@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --bg: #f4f7fa;
+  --panel: #fff;
+  --surface: #edf2f7;
+  --ink: #152438;
+  --sub: #4a5a70;
+  --line: #d5dfe9;
+  --accent: #076a54;
+  --badge: #e2f4ee;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #101721;
+    --panel: #182332;
+    --surface: #202e40;
+    --ink: #eef4fe;
+    --sub: #b3c2d6;
+    --line: #354459;
+    --accent: #84ead0;
+    --badge: #163c38;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #101721;
+  --panel: #182332;
+  --surface: #202e40;
+  --ink: #eef4fe;
+  --sub: #b3c2d6;
+  --line: #354459;
+  --accent: #84ead0;
+  --badge: #163c38;
+}
+body { background: var(--bg); color: var(--ink); font-family: system-ui, sans-serif; }
+a { text-underline-offset: .25em; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.wrap { width: min(100% - 2rem, 72rem); margin-inline: auto; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 1rem; }
+.muted { color: var(--sub); }
+.eyebrow { color: var(--accent); font-weight: 700; letter-spacing: .1em; font-size: .875rem; text-transform: uppercase; }
+.control { background: var(--panel); border: 1px solid var(--line); border-radius: .55rem; min-height: 44px; padding: .5rem .75rem; }
+.action { display: inline-flex; align-items: center; justify-content: center; background: #14785f; color: white; border-radius: .55rem; min-height: 44px; padding: .5rem 1rem; font-weight: 650; }
+.action:hover { background: #10634f; }
+.badge { display: inline-block; border-radius: .35rem; background: var(--surface); padding: .2rem .5rem; font-size: .875rem; color: var(--ink); }
+.badge[data-status="demo"], .badge[data-status="imported"] { background: var(--badge); color: var(--accent); }
+.data-table { border-collapse: collapse; min-width: 46rem; width: 100%; text-align: left; }
+.data-table :is(th, td) { padding: .85rem .9rem; border-bottom: 1px solid var(--line); }
+.data-table thead { background: var(--surface); }
+.data-table tbody tr:last-child td { border-bottom: 0; }
