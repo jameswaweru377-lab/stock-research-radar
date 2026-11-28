@@ -17,7 +17,7 @@ export default async function Home() {
         <div>
           <p className="eyebrow">US equities / Research workspace</p>
           <h1 className="mt-2">Market overview</h1>
-          <p className="muted mt-2 max-w-xl text-sm">A focused view of the companies you're researching, with source coverage kept in plain sight.</p>
+          <p className="muted mt-2 max-w-xl text-sm">A focused view of the companies you&apos;re researching, with source coverage kept in plain sight.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link className="action" href="/screener">Explore screener <span className="ml-2" aria-hidden="true">↗</span></Link>
