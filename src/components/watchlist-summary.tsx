@@ -9,9 +9,12 @@ export function WatchlistSummary({ coveredSymbols }: { coveredSymbols: string[] 
 
   return (
     <div className="panel radar-stat">
-      <p className="muted text-sm font-medium">Your watchlist</p>
-      <p className="mt-1.5 text-3xl font-semibold tracking-tight tabular-nums">{count}</p>
-      <Link href="/watchlist" className="mt-1.5 inline-block text-sm font-medium underline">Manage saved companies</Link>
+      <span className="radar-stat-icon" aria-hidden="true">☆</span>
+      <div className="min-w-0">
+        <p className="muted text-xs">Your watchlist</p>
+        <p className="radar-stat-value mt-1">{count}</p>
+        <Link href="/watchlist" className="muted mt-1 inline-block text-xs underline">Saved companies</Link>
+      </div>
     </div>
   );
 }
