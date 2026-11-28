@@ -1,0 +1,8 @@
+# Backend build receives only the Python package and pinned dependencies.
+*
+!Dockerfile.backend
+!backend-requirements.txt
+!quant/
+!quant/*.py
+quant/test_*.py
+quant/__pycache__/

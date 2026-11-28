@@ -67,3 +67,16 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s quant -t . -p 'test_*.p
 See [backend API](docs/BACKEND.md) and [database foundation](docs/DATABASE.md). The Railway service and Supabase project exist, but no deployment, migration, authentication or data synchronization is enabled in this release.
 
 Before any real-market evaluation, supply licensed point-in-time observations and benchmark coverage. The bundled fixture only demonstrates calculations. No real trading, funds or brokerage credentials are involved.
+
+## Market evidence, session review and private account
+
+- `/market-data`: browser-local corporate-action evidence, source dates and exact split reconciliation. No credential-free broad US equities feed has been verified.
+- `/market-analysis`: explicitly bounded historical regime and price/volume rankings based on supplied authorized daily bars. Breadth applies only to the supplied comparable sample.
+- `/nightly`: manual import of a dated session review produced by `python -m quant.nightly` from an explicit exchange calendar and authorized inputs. There is no automatic scheduler or live signal.
+- `/notifications`: opt-in local report and paper-risk notices; browser/OS delivery requires permission. Background push and the native Flutter build remain disabled.
+- `/account`: optional authenticated, manually confirmed watchlist and research-note backup/restore. No brokerage, ledger or historical file sync.
+- `/data-coverage`: bounded configuration health and evidence limitations.
+
+Supabase: both database migrations were applied atomically to the existing Free project and the owner-isolation smoke test passed with all fixtures rolled back. Vercel is configured with the project URL and **publishable** key, not a privileged service key. A private, confirmed user account must be created by the project owner before authenticated sync can be verified. See [database setup](docs/DATABASE.md).
+
+Railway: the portable Python API is ready locally, with non-root Docker deployment configuration and read-only health check. No Railway deployment was activated because the actual workspace plan and usage could not be verified; see [deployment safeguards](docs/RAILWAY_DEPLOY.md).
