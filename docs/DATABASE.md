@@ -1,4 +1,4 @@
-# Database foundation (not yet connected to the website)
+# Database foundation and opt-in website connection
 
 The dedicated Stock Research Radar Supabase project has been identified. The public schema was inspected and was empty. On 28 November 2026 the dedicated organization was verified Free. Both migrations were validated in a rollback transaction, then applied together as `radar_sec_and_owner_scoped_research_foundation` (20261128192813). All 12 application tables have RLS enabled. The security advisor returned only informational RLS-with-no-policy notices for the five intentionally private SEC tables. A rollback smoke test using two transient, non-login synthetic auth IDs verified owner read/write, cross-account read and write denial, anonymous denial and forbidden client paper-ledger writes. After rollback the account, watchlist, notes and portfolio counts were zero. No login or email was created.
 
@@ -6,7 +6,7 @@ This schema supports opt-in watchlist and note synchronization after explicit us
 
 ## Migration and access design
 
-Apply `drizzle/0001_sec_fundamentals.sql` and `drizzle/0002_research_workspace.sql` **in one transaction** on a fresh disposable Supabase test environment first. Migration 0001 creates server-side SEC reference tables; 0002 enables RLS and revokes public/client/service-role access on all five tables and their identity sequences. Running 0001 alone with default public schema grants would leave a security gap. The server-only tables intentionally have no client-access policies. Review any differences against an existing database before running this migration; it is not a destructive reset.
+Apply `drizzle/0001_sec_fundamentals.sql` and `drizzle/0002_research_workspace.sql` **in one transaction** on a fresh disposable Supabase test environment first. Migration 0001 creates server-side SEC reference tables; 0002 enables RLS and revokes public/client/service-role access on all five tables and their identity sequences. Migration 0003 adds a NULL-aware unique index for instant SEC facts without rewriting or deleting rows. The dedicated hosted database was confirmed PostgreSQL 17 with zero facts and zero duplicate groups before applying it; catalog verification confirmed the index is unique and NULL-aware, with RLS still enabled. Running 0001 alone with default public schema grants would leave a security gap. The server-only tables intentionally have no client-access policies. Review any differences against an existing database before running this migration; it is not a destructive reset.
 
 | Table | Intended access by a non-anonymous authenticated user |
 | --- | --- |
@@ -31,12 +31,13 @@ Supabase official references:
 
 ## Local validation procedure
 
-The coding environment had no PostgreSQL server/client or Supabase CLI, so this migration has been statically reviewed only. The following SQL procedure remains to be run in an isolated, disposable Supabase PostgreSQL environment. It does not require hosted project creation. Run both repository migrations atomically:
+The coding environment had no local PostgreSQL server/client or Supabase CLI. The hosted migrations and rollback tests were verified as described above. The following additional SQL procedure is available for an isolated, disposable Supabase PostgreSQL environment. It does not require hosted project creation. Run all repository migrations atomically:
 
 ```sh
 psql "$LOCAL_SUPABASE_DATABASE_URL" -v ON_ERROR_STOP=1 --single-transaction \
   -f drizzle/0001_sec_fundamentals.sql \
-  -f drizzle/0002_research_workspace.sql
+  -f drizzle/0002_research_workspace.sql \
+  -f drizzle/0003_sec_fact_identity.sql
 ```
 
 Create **two disposable test users** through the local Auth signup flow; do not use real user accounts or credentials. In the test SQL below, use psql's `-v owner_a='<test UUID>' -v owner_b='<different test UUID>'` to supply their IDs. Run as the local migration administrator. Fixtures are synthetic, and the entire test ends with a rollback. Do not run the fixture test against production.
