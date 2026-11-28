@@ -26,7 +26,7 @@ export default async function StockPage({ params }: Props) {
   const stock = result.data;
   if (!stock) notFound();
   const secUrl = new URL("https://www.sec.gov/edgar/search/");
-  secUrl.hash = new URLSearchParams({ q: `"${stock.name}"` }).toString();
+  secUrl.hash = `/q=${new URLSearchParams({ q: `"${stock.name}"` }).toString()}`;
 
   return (
     <article className="space-y-6">
