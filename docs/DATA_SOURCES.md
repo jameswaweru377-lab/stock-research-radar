@@ -1,17 +1,22 @@
-# Phase 1 data coverage
+# Data sources and coverage
 
-The source selector defaults to the bundled demo provider. It performs zero network requests and holds 11 profiles. The ticker list and research notes are illustrative and do not claim current exchange or filing coverage. Published market metrics would be in USD by default.
+## Current application mode
+
+The screener still uses the bundled, clearly labeled demo research profiles. The SEC fundamentals endpoint is a separate server-side Phase 2 adapter and does not yet replace demo screener data.
 
 | View | State |
 |---|---|
-| Company names, sectors and research notes | Demo, 11 profiles |
+| Company names, sectors and research notes | Demo, 11 research profiles |
+| SEC issuer mapping, company facts and recent periodic filings | Server endpoint after SEC User-Agent configuration |
 | USD quotes and market status | Unavailable |
-| 1d, 3d, 5d, 1m, 3m, 6m, 1y, 5y and 10y returns | Unavailable, 0 of 11 profiles |
+| 1d, 3d, 5d, 1m, 3m, 6m, 1y, 5y and 10y returns | Unavailable |
 | Intraday, premarket and after-hours | Unavailable |
-| Financial statements, ownership, dilution and catalysts | Unavailable |
-| USD/KES rate | Unavailable |
-| TradingView CSV imports | Inactive in this release |
+| Technical indicators, ownership/dilution and catalysts | Unavailable |
+| USD/KES conversion | Unavailable |
+| TradingView CSV imports | Not yet implemented |
 
-The company pages link to the official SEC EDGAR search. Phase 2 adds EDGAR ingestion using a descriptive, contactable User-Agent, throttling below the SEC limit, caching, and handling of amended filings. Drizzle migrations and PostgreSQL require an authorized free database.
+## Source policy
 
-Phase 3 validates price source permissions before connecting an adapter and adds voluntary TradingView CSV ingestion separately from automated price data. Imported samples do not define the full US market. Price calculations require a known adjustment basis and comparable dates. There are no scheduled refreshes or background polling in Phase 1.
+SEC official JSON endpoints are used for issuer and reported filing facts only. SEC facts are accounting data, not stock quotes. The server endpoint requires a descriptive contactable `SEC_USER_AGENT`, uses bounded server-side caching, and must respect SEC fair-access rules. No automated TradingView, Yahoo Finance, or Google page scraping is used. TradingView CSV import will be opt-in.
+
+See [SEC fundamentals](SEC_FUNDAMENTALS.md) for endpoint behavior and migration notes.
