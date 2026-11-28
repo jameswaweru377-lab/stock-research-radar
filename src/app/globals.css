@@ -187,9 +187,9 @@ a.control:hover, button.control:not(:disabled):hover { background: var(--surface
   min-height: 4.7rem;
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr) minmax(10rem, 12.6rem) auto;
-  grid-template-areas: "brand nav search utilities";
+  grid-template-areas: "brand nav search utilities" "mobile mobile mobile mobile";
   align-items: center;
-  gap: 1rem;
+  gap: 0 1rem;
 }
 .radar-brand {
   grid-area: brand;
@@ -253,7 +253,10 @@ a.control:hover, button.control:not(:disabled):hover { background: var(--surface
 .radar-icon-button:hover { background: var(--surface); border-color: var(--accent); }
 .radar-theme-sun, :root[data-theme="dark"] .radar-theme-moon { display: none; }
 :root[data-theme="dark"] .radar-theme-sun { display: block; }
-.radar-menu-toggle, .radar-mobile-nav { display: none; }
+.radar-mobile-nav { display: none; }
+.radar-menu-toggle { display: grid; }
+.radar-mobile-nav:not([hidden]) { display: flex; grid-area: mobile; flex-wrap: wrap; align-items: center; gap: .35rem; padding: .25rem 0 .7rem; }
+.radar-mobile-nav .radar-nav-link { min-height: 2.6rem; }
 .radar-search {
   grid-area: search;
   display: flex;
@@ -292,6 +295,9 @@ a.control:hover, button.control:not(:disabled):hover { background: var(--surface
   left: max(12px, calc((100vw - var(--workspace-width)) / 2 - 4.25rem));
   top: 50%;
   display: flex;
+  max-height: calc(100dvh - 7rem);
+  overflow-y: auto;
+  scrollbar-width: thin;
   width: 3rem;
   flex-direction: column;
   align-items: center;
