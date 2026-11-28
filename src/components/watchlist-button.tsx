@@ -1,0 +1,18 @@
+"use client";
+
+import { useState } from "react";
+import { toggleWatchlist, useWatchlist } from "@/lib/use-watchlist";
+
+export function WatchlistButton({ symbol, compact = false }: { symbol: string; compact?: boolean }) {
+  const tracked = useWatchlist().includes(symbol);
+  const [message, setMessage] = useState("");
+  return (
+    <div>
+      <button type="button" className="control whitespace-nowrap text-sm" onClick={() => setMessage(toggleWatchlist(symbol))}
+        aria-label={`${tracked ? "Remove" : "Add"} ${symbol} ${tracked ? "from" : "to"} watchlist`}>
+        {tracked ? (compact ? "Remove" : "Remove from watchlist") : (compact ? "Add" : "Add to watchlist")}
+      </button>
+      {message && <p role="alert" className="mt-1 text-sm">{message}</p>}
+    </div>
+  );
+}
