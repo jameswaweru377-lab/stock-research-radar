@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSecClient } from "../../../../lib/sec/client";
-import { extractFinancialFacts, findSecTicker, normalizeCik, normalizeRecentFilings } from "../../../../lib/sec/normalize";
+import { calculateFinancialRatios, extractFinancialFactHistory, extractFinancialFacts, findSecTicker, normalizeCik, normalizeRecentFilings } from "../../../../lib/sec/normalize";
 
 export const dynamic = "force-dynamic";
 const cachedSecFetch: typeof fetch = (input, init) => fetch(input, {
@@ -27,12 +27,19 @@ export async function GET(_request: Request, context: { params: Promise<{ symbol
     const [companyFacts, submissions] = await Promise.all([
       client.getCompanyFacts(cik), client.getSubmissions(cik),
     ]);
+    const history = extractFinancialFactHistory(companyFacts);
     return NextResponse.json({
       status: "ok", source: "SEC EDGAR companyfacts and submissions",
       symbol: issuer.ticker, company: issuer.title, cik, retrievedAt: new Date().toISOString(),
-      facts: extractFinancialFacts(companyFacts), filings: normalizeRecentFilings(submissions),
-      notes: ["SEC facts are reported accounting data, not live market prices.",
-        "Values retain reported units and filing provenance; periods are not silently annualized."],
+      facts: extractFinancialFacts(companyFacts),
+      history,
+      ratios: calculateFinancialRatios(history),
+      filings: normalizeRecentFilings(submissions),
+      notes: [
+        "SEC facts are reported accounting data, not live market prices.",
+        "Ratios are calculated only from period-aligned reported facts; inspect each ratio basis.",
+        "Values retain reported units and filing provenance; periods are not silently annualized.",
+      ],
     });
   } catch (error) {
     return NextResponse.json({
