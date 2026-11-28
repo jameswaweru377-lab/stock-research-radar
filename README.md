@@ -46,3 +46,24 @@ python -m quant --approve-demo
 ```
 
 Live execution remains disabled. The offline command requires no provider credentials or external services.
+
+## Historical research and paper workspace
+
+- `/history`: inspect an explicit user-authorized USD daily CSV without uploading it to a server. A bounded provider export is optional. It requires `ALPACA_HISTORY_ENABLED=true` plus the existing server-only market-data credentials. Do not expose the endpoint on an unprotected public deployment; review provider permissions and free quota before enabling it.
+- `/portfolio`: browser-local simulated ledger and human-confirmed hypothetical fills. This is not a broker connection.
+- `/reports`: user-triggered research digest, with unavailable or stale sources labeled. No nightly scheduler or background push is enabled.
+- Install the web app from a compatible browser. Browser-only data is device/origin-specific, not synchronized or backed up.
+- [Historical quantitative research](docs/HISTORICAL_RESEARCH.md) describes offline walk-forward evaluation and its evidence limitations.
+
+Run all Python tests (including the optional FastAPI API):
+
+```sh
+python -m venv .venv
+. .venv/bin/activate
+pip install -r backend-requirements.txt
+PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s quant -t . -p 'test_*.py' -v
+```
+
+See [backend API](docs/BACKEND.md) and [database foundation](docs/DATABASE.md). The Railway service and Supabase project exist, but no deployment, migration, authentication or data synchronization is enabled in this release.
+
+Before any real-market evaluation, supply licensed point-in-time observations and benchmark coverage. The bundled fixture only demonstrates calculations. No real trading, funds or brokerage credentials are involved.
