@@ -1,0 +1,40 @@
+/* No Cache API or data snapshots. This worker supplies only an honest static offline fallback. */
+const offlineDocument = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Radar is offline</title>
+<style>
+:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f3f1e8;color:#26392e;font:1rem/1.6 system-ui,sans-serif}
+main{max-width:30rem;margin:1rem;border-radius:1.2rem;padding:2rem;background:#fffcf6;border:1px solid #dddcd1}h1{line-height:1.1;margin-top:0}a{display:inline-block;margin-top:.6rem;border-radius:2rem;background:#294b3b;color:white;text-decoration:none;padding:.65rem 1.05rem}a:focus-visible{outline:3px solid #ac853c;outline-offset:3px}
+@media(prefers-color-scheme:dark){body{background:#17211b;color:#f3f3e8}main{background:#222e26;border-color:#425146}a{background:#bbd8bd;color:#182d1e}}
+</style></head><body><main><p>Stock Research Radar</p><h1>You're offline</h1><p>No cached research data is shown. Reconnect to retrieve current evidence and dated observations.</p><a href="/">Try the workspace again</a></main></body></html>`;
+
+self.addEventListener("install", event => {
+  event.waitUntil(self.skipWaiting());
+});
+
+self.addEventListener("activate", event => {
+  event.waitUntil(self.clients.claim());
+});
+
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || request.mode !== "navigate" || url.origin !== self.location.origin ||
+      url.pathname === "/api" || url.pathname.startsWith("/api/")) return;
+  event.respondWith(fetch(request, { cache: "no-store" }).catch(() => new Response(offlineDocument, {
+    status: 503,
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+  })));
+});
+
+/* Notification delivery is initiated by a visible page after an explicit opt-in. No push receiver. */
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const url = new URL("/reports", self.location.origin).href;
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const existing = windows.find(client => client.url === url);
+    if (existing) await existing.focus();
+    else await self.clients.openWindow(url);
+  })());
+});

@@ -1,0 +1,62 @@
+.workspace, .results { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.setup { display: grid; grid-template-columns: minmax(0, 1fr); gap: .85rem; align-items: start; }
+.importPanel, .guide, .provenance, .chartPanel, .metricsPanel, .tablePanel {
+  padding: clamp(1rem, 3vw, 1.4rem);
+  display: flex;
+  flex-direction: column;
+  gap: .9rem;
+}
+.importForm, .fields, .downloadForm { display: flex; flex-direction: column; gap: .7rem; min-width: 0; }
+.fields { border: 0; }
+.field { display: flex; flex-direction: column; gap: .3rem; min-width: 0; font-size: .8rem; font-weight: 650; }
+.field :is(input, select) { width: 100%; min-width: 0; font-family: inherit; font-size: .84rem; font-weight: 400; }
+.field :is(input, select):global(.control) { min-height: 44px; }
+.check { display: flex; align-items: flex-start; gap: .55rem; font-size: .8rem; padding: .2rem 0; }
+.check input { width: 1.15rem; height: 1.15rem; margin-top: .1rem; flex: none; accent-color: var(--accent); }
+.file { display: block; max-width: 100%; padding: .5rem; background: var(--surface); border-radius: .6rem; border: 1px solid var(--line); }
+.file::file-selector-button { padding: .35rem .7rem; margin-right: .5rem; border-radius: .4rem; background: var(--panel); border: 1px solid var(--line); color: var(--ink); }
+.formActions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.error { color: var(--terracotta-ink); background: var(--terracotta-tint); padding: .7rem .85rem; border-radius: .6rem; font-size: .8rem; }
+.privacy { font-size: .76rem; line-height: 1.55; color: var(--accent); background: var(--accent-tint); border-radius: .6rem; padding: .8rem; }
+.example { background: var(--surface); border: 1px solid var(--line); padding: .75rem; border-radius: .65rem; font-size: .77rem; overflow-wrap: anywhere; }
+.requirements { list-style-type: disc; padding-left: 1.2rem; font-size: .8rem; color: var(--sub); line-height: 1.6; display: grid; gap: .4rem; }
+.requirements code { color: var(--ink); }
+.provider { border-top: 1px solid var(--line); padding-top: .8rem; }
+.provider summary { font-weight: 650; color: var(--accent); cursor: pointer; padding: .25rem 0; }
+.provider > p { margin: .65rem 0; line-height: 1.6; }
+.downloadForm :global(.control) { border-radius: .6rem; }
+.provenance { position: relative; }
+.provenance > :global(.badge) { align-self: start; }
+.metadata { display: grid; grid-template-columns: minmax(0, 1fr); gap: .55rem; }
+.metadata > div { padding: .75rem; border-radius: .65rem; background: var(--soft); min-width: 0; border: 1px solid var(--line); }
+.metadata dt { font-size: .73rem; color: var(--sub); }
+.metadata dd { font-weight: 650; font-size: .84rem; overflow-wrap: anywhere; }
+.sectionHeading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .65rem; }
+.chartScale { display: flex; flex-wrap: wrap; gap: .35rem 1.25rem; font-size: .8rem; color: var(--sub); }
+.chartScale strong { font-weight: 650; color: var(--ink); }
+.chartArea { border-radius: .6rem; background: var(--soft); border: 1px solid var(--line); padding: .7rem; min-width: 0; }
+.chartArea svg { display: block; width: 100%; height: clamp(12rem, 32vw, 19rem); }
+.dateLabels { display: flex; justify-content: space-between; gap: .25rem; color: var(--sub); font-size: .75rem; padding: 0 .4rem; font-variant-numeric: tabular-nums; }
+.metricGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: .65rem; }
+.metric { display: flex; flex-direction: column; gap: .35rem; padding: .85rem; min-width: 0; border: 1px solid var(--line); border-radius: .75rem; background: var(--soft); }
+.metricValue { color: var(--ink); font-size: 1.3rem; line-height: 1.2; letter-spacing: -.025em; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tableScroll { max-width: 100%; overflow: auto; border-radius: .65rem; border: 1px solid var(--line); }
+.tableScroll table { width: 100%; min-width: 42rem; font-size: .8rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tableScroll th[scope="row"] { font-weight: 550; }
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.pager button { min-height: 40px; font-size: .78rem; }
+.empty, .emptyState { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .65rem; color: var(--sub); }
+.empty { padding: 1rem; }
+.emptyState { padding: 2.2rem 1.5rem; }
+.emptyState h2 { color: var(--ink); }
+.emptyState p { max-width: 38rem; }
+.emptyIcon { width: 3.5rem; height: 3.5rem; border-radius: 1rem; display: grid; place-items: center; background: var(--accent-tint); color: var(--accent); }
+
+@media (min-width: 38rem) {
+  .metadata, .metricGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 62rem) {
+  .setup { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); }
+  .metadata, .metricGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .provenance > :global(.badge) { position: absolute; right: 1.4rem; top: 1.4rem; }
+}

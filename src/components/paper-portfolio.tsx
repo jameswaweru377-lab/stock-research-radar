@@ -1,0 +1,314 @@
+"use client";
+
+import { useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
+import { SourceBadge } from "./source-badge";
+import {
+  approveOrder, createPortfolio, paperLimits, paperSectors, parseCents, parseShares, portfolioMetrics,
+  proposeOrder, readPortfolio, setKillSwitch, updateMark, writePortfolio, portfolioStorageKey,
+  type OrderInput, type Outcome, type Portfolio, type PortfolioEvent, type Proposal,
+} from "@/lib/paper-portfolio";
+import styles from "./paper-portfolio.module.css";
+
+const changeEvent = "radar:paper-portfolio";
+const serverSnapshot = Symbol("server");
+const unavailableSnapshot = Symbol("unavailable");
+type StorageSnapshot = string | null | typeof serverSnapshot | typeof unavailableSnapshot;
+const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const usd = (cents: number) => money.format(cents / 100);
+const utc = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+const now = () => new Date().toISOString();
+const atText = (at: string) => utc.format(new Date(at)) + " UTC";
+
+function subscribe(listener: () => void) {
+  window.addEventListener("storage", listener);
+  window.addEventListener(changeEvent, listener);
+  return () => {
+    window.removeEventListener("storage", listener);
+    window.removeEventListener(changeEvent, listener);
+  };
+}
+function getSnapshot(): StorageSnapshot {
+  try { return window.localStorage.getItem(portfolioStorageKey); }
+  catch { return unavailableSnapshot; }
+}
+const getServerSnapshot = (): StorageSnapshot => serverSnapshot;
+
+type Draft = { side: OrderInput["side"]; symbol: string; sector: string; quantity: string; price: string; fee: string };
+const initialDraft: Draft = { side: "buy", symbol: "", sector: "", quantity: "", price: "", fee: "0.00" };
+type Notice = { type: "error" | "success"; message: string } | null;
+
+function eventLabel(event: PortfolioEvent) {
+  switch (event.kind) {
+    case "start": return ["Ledger initialized", usd(event.cashCents) + " virtual cash"];
+    case "fill": return [
+      (event.order.side === "buy" ? "Simulated buy" : "Simulated sell") + " · " + event.order.symbol,
+      event.order.quantity + " whole shares at " + usd(event.order.priceCents) + " · fee " + usd(event.order.feeCents),
+    ];
+    case "mark": return ["Hypothetical mark · " + event.symbol, usd(event.priceCents) + " per share"];
+    case "kill": return ["Kill switch " + (event.enabled ? "activated" : "released"), event.enabled ? "All simulated orders blocked" : "Other risk controls remain in force"];
+  }
+}
+
+export function PaperPortfolio() {
+  const raw = useSyncExternalStore<StorageSnapshot>(subscribe, getSnapshot, getServerSnapshot);
+  const read = useMemo(() => {
+    if (raw === serverSnapshot) return { status: "loading" as const };
+    if (raw === unavailableSnapshot) return { status: "unavailable" as const };
+    return readPortfolio({ getItem: () => raw, setItem: () => {} });
+  }, [raw]);
+  const portfolio = read.status === "ready" ? read.portfolio : null;
+  const [startingCash, setStartingCash] = useState("1000.00");
+  const [draft, setDraft] = useState<Draft>(initialDraft);
+  const [proposal, setProposal] = useState<Proposal | null>(null);
+  const [notice, setNotice] = useState<Notice>(null);
+  const [markSymbol, setMarkSymbol] = useState("");
+  const [markPrice, setMarkPrice] = useState("");
+  const [visibleEvents, setVisibleEvents] = useState(10);
+
+  function showError(message: string) {
+    setNotice({ type: "error", message });
+  }
+
+  function persist(result: Outcome<Portfolio>, message: string) {
+    if (!result.ok) { showError(result.error); return false; }
+    if (!writePortfolio(result.value)) {
+      showError("The local ledger could not be saved or changed in another tab. No new action was recorded here.");
+      return false;
+    }
+    window.dispatchEvent(new Event(changeEvent));
+    setNotice({ type: "success", message });
+    setProposal(null);
+    return true;
+  }
+
+  function currentLedger() {
+    const latest = readPortfolio();
+    if (latest.status === "ready") return latest.portfolio;
+    showError("The local ledger is unavailable. Refresh this page before continuing.");
+    return null;
+  }
+
+  function startLedger(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const latest = readPortfolio();
+    if (latest.status !== "empty") { showError("A ledger exists or storage is unavailable. Refresh this page."); return; }
+    const cents = parseCents(startingCash);
+    if (cents === null) { showError("Enter a USD amount with no more than two decimal places."); return; }
+    persist(createPortfolio(cents, now()), "Virtual cash ledger initialized. No actual funds were moved.");
+  }
+
+  function changeDraft<K extends keyof Draft>(key: K, value: Draft[K]) {
+    setDraft(current => ({ ...current, [key]: value }));
+    setProposal(null);
+    setNotice(null);
+  }
+
+  function reviewOrder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setProposal(null);
+    const latest = currentLedger();
+    if (!latest) return;
+    const quantity = parseShares(draft.quantity);
+    const priceCents = parseCents(draft.price);
+    const feeCents = parseCents(draft.fee);
+    if (quantity === null || priceCents === null || feeCents === null) {
+      showError("Use positive whole shares and USD amounts with up to two decimal places.");
+      return;
+    }
+    const knownSector = latest.positions.find(position => position.symbol === draft.symbol.trim().toUpperCase())?.sector;
+    const result = proposeOrder(latest, { side: draft.side, symbol: draft.symbol, sector: knownSector ?? draft.sector, quantity, priceCents, feeCents });
+    if (!result.ok) { showError(result.error); return; }
+    setProposal(result.value);
+    setNotice({ type: "success", message: "Proposal passed the local risk checks. Review the terms before confirming a simulated fill." });
+  }
+
+  function confirmOrder() {
+    if (!proposal) return;
+    const latest = currentLedger();
+    if (!latest) return;
+    if (persist(approveOrder(latest, proposal, now()), "Simulated fill recorded in this browser. No order was submitted anywhere.")) {
+      setDraft(initialDraft);
+    }
+  }
+
+  function toggleKill() {
+    const latest = currentLedger();
+    if (!latest) return;
+    const enabled = !latest.killSwitch;
+    persist(setKillSwitch(latest, enabled, now()), enabled ? "Kill switch activated. All simulated orders are blocked." : "Kill switch released. Drawdown and concentration limits still apply.");
+  }
+
+  function submitMark(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const latest = currentLedger();
+    if (!latest) return;
+    const cents = parseCents(markPrice);
+    if (cents === null) { showError("Enter a hypothetical USD mark with up to two decimal places."); return; }
+    if (persist(updateMark(latest, markSymbol, cents, now()), "Hypothetical mark saved and drawdown recalculated.")) setMarkPrice("");
+  }
+
+  const metrics = portfolio ? portfolioMetrics(portfolio) : null;
+  const held = portfolio?.positions.find(position => position.symbol === draft.symbol.trim().toUpperCase());
+  const proposalStale = proposal && portfolio && (proposal.revision !== portfolio.events.length || proposal.ledgerStartedAt !== portfolio.events[0].at || portfolio.killSwitch);
+
+  return (
+    <div className={styles.page}>
+      <header className={styles.heading}>
+        <div>
+          <p className="eyebrow">Simulation workspace · USD</p>
+          <h1>Paper portfolio</h1>
+          <p className="muted">Practice the mechanics of cash-funded, long-only portfolios with manual hypothetical prices and explicit simulated approvals.</p>
+        </div>
+        <SourceBadge status="demo" source="Browser-local paper simulation" />
+      </header>
+      <section className={styles.disclosure} aria-label="Simulation scope">
+        <div className={styles.disclosureIcon} aria-hidden="true">!</div>
+        <div>
+          <strong>No real trades or funds</strong>
+          <p>Prices, sectors and fees are user supplied, not live market data. Nothing connects to a broker. The ledger and risk controls live in this browser only; clearing its storage removes them.</p>
+        </div>
+      </section>
+      {notice && <p className={styles.notice} data-tone={notice.type} role={notice.type === "error" ? "alert" : "status"}>{notice.message}</p>}
+      {read.status === "loading" && <p className="panel p-5 muted" role="status">Loading the browser-local ledger…</p>}
+      {(read.status === "invalid" || read.status === "unavailable") && (
+        <section className="panel p-5" aria-labelledby="storage-heading">
+          <h2 id="storage-heading" className={styles.title}>Ledger unavailable</h2>
+          <p className="muted">{read.status === "invalid" ? "Stored ledger data failed validation. Its original data has not been overwritten." : "Browser storage is blocked or unavailable."} Simulation actions are disabled until a valid local ledger is accessible.</p>
+        </section>
+      )}
+      {read.status === "empty" && (
+        <section className={styles.startCard} aria-labelledby="initialize">
+          <div>
+            <p className="eyebrow">Start with virtual cash</p>
+            <h2 id="initialize">Initialize your simulation</h2>
+            <p className="muted">Choose a hypothetical starting balance between $0.01 and $1,000,000. This initializes a new local ledger, not a deposit or transfer.</p>
+          </div>
+          <form onSubmit={startLedger} className={styles.initForm}>
+            <label className={styles.field}>Virtual starting cash (USD)<input className="control" inputMode="decimal" value={startingCash} onChange={e => setStartingCash(e.target.value)} maxLength={12} required /></label>
+            <button className="action" type="submit">Initialize virtual cash</button>
+          </form>
+        </section>
+      )}
+      {portfolio && metrics && (
+        <>
+          <section className={styles.summary} aria-label="Paper portfolio totals">
+            <div className={styles.total} data-emphasis="true"><p>Hypothetical equity</p><strong>{usd(metrics.equityCents)}</strong><small>Cash + manual marks</small></div>
+            <div className={styles.total}><p>Virtual cash</p><strong>{usd(portfolio.cashCents)}</strong><small>Available to simulate</small></div>
+            <div className={styles.total}><p>Marked holdings</p><strong>{usd(metrics.marketValueCents)}</strong><small>{portfolio.positions.length} open {portfolio.positions.length === 1 ? "position" : "positions"}</small></div>
+            <div className={styles.total}><p>Simulated fees</p><strong>{usd(metrics.totalFeesCents)}</strong><small>Fees deducted from cash</small></div>
+          </section>
+
+          <div className={styles.workspace}>
+            <section className="panel" aria-labelledby="risk-heading">
+              <div className={styles.cardHead}>
+                <div><p className="eyebrow">Risk engine</p><h2 id="risk-heading" className={styles.title}>Risk controls</h2></div>
+                <span className={styles.stateBadge} data-blocked={portfolio.killSwitch || portfolio.drawdownLatched}>{portfolio.killSwitch ? "All orders blocked" : portfolio.drawdownLatched ? "New exposure blocked" : "Limits active"}</span>
+              </div>
+              <div className={styles.riskContent}>
+                <div className={styles.riskDrawdown}>
+                  <p>Current drawdown from simulated peak</p>
+                  <strong>{metrics.drawdownPercent.toFixed(2)}%</strong>
+                  <div className={styles.drawdownTrack} role="img" aria-label={"Current drawdown " + metrics.drawdownPercent.toFixed(2) + "%; circuit breaker at 15%"}>
+                    <span style={{ width: Math.min(100, metrics.drawdownPercent / paperLimits.drawdownPercent * 100) + "%" }} />
+                  </div>
+                  <small>Peak {usd(portfolio.peakCents)} · {paperLimits.drawdownPercent}% threshold</small>
+                  {portfolio.drawdownLatched && <p className={styles.latched}>Circuit breaker latched. New buys remain blocked even if hypothetical prices recover.</p>}
+                </div>
+                <div className={styles.limits}>
+                  <span><b>{paperLimits.positionPercent}%</b> Max position</span>
+                  <span><b>{paperLimits.sectorPercent}%</b> Max sector</span>
+                  <span><b>0×</b> Borrowing</span>
+                </div>
+                <p className="muted text-xs">Buy limits use projected equity after fees. A 15% drawdown latches new-exposure restrictions for this ledger, not a guarantee that losses stop at 15%. Sells remain possible unless the kill switch is active.</p>
+                <div className={styles.killControl}>
+                  <div><strong>Kill switch</strong><p className="muted text-xs">{portfolio.killSwitch ? "Active · all orders blocked" : "Inactive · other limits still apply"}</p></div>
+                  <button type="button" className={portfolio.killSwitch ? "control" : styles.dangerButton} onClick={toggleKill}>{portfolio.killSwitch ? "Release switch" : "Activate switch"}</button>
+                </div>
+              </div>
+            </section>
+
+            <section className="panel" aria-labelledby="proposal-heading">
+              <div className={styles.cardHead}><div><p className="eyebrow">Manual simulation</p><h2 id="proposal-heading" className={styles.title}>Propose an order</h2></div><SourceBadge status="demo" source="User-supplied hypothetical input" /></div>
+              <form onSubmit={reviewOrder} className={styles.orderForm}>
+                <label className={styles.field}>Order side<select className="control" value={draft.side} onChange={e => changeDraft("side", e.target.value === "sell" ? "sell" : "buy")}><option value="buy">Buy (increase exposure)</option><option value="sell">Sell (reduce exposure)</option></select></label>
+                <label className={styles.field}>Ticker symbol<input className="control" value={draft.symbol} onChange={e => changeDraft("symbol", e.target.value)} placeholder="e.g. EXEL" maxLength={10} required /></label>
+                <label className={styles.field}>User-supplied sector<select className="control" value={held?.sector ?? draft.sector} onChange={e => changeDraft("sector", e.target.value)} disabled={Boolean(held)} required><option value="">Select sector</option>{paperSectors.map(sector => <option key={sector}>{sector}</option>)}</select></label>
+                <label className={styles.field}>Whole shares<input className="control" inputMode="numeric" value={draft.quantity} onChange={e => changeDraft("quantity", e.target.value)} placeholder="1" maxLength={7} required /></label>
+                <label className={styles.field}>Hypothetical fill price (USD)<input className="control" inputMode="decimal" value={draft.price} onChange={e => changeDraft("price", e.target.value)} placeholder="0.00" maxLength={12} required /></label>
+                <label className={styles.field}>Assumed fee (USD)<input className="control" inputMode="decimal" value={draft.fee} onChange={e => changeDraft("fee", e.target.value)} maxLength={12} required /></label>
+                <p className={styles.formHint}>The fill price also becomes this symbol&apos;s hypothetical mark. This is manual simulation, not a sourced quote.</p>
+                <button className="action" type="submit" disabled={portfolio.killSwitch || (portfolio.drawdownLatched && draft.side === "buy")}>Check limits and review</button>
+              </form>
+              {proposal && (
+                <div className={styles.review} aria-labelledby="review-heading">
+                  <h3 id="review-heading">Review simulated {proposal.order.side}</h3>
+                  <dl>
+                    <div><dt>Symbol / sector</dt><dd>{proposal.order.symbol} · {proposal.order.sector}</dd></div>
+                    <div><dt>Shares × fill price</dt><dd>{proposal.order.quantity} × {usd(proposal.order.priceCents)}</dd></div>
+                    <div><dt>Gross value</dt><dd>{usd(proposal.grossCents)}</dd></div>
+                    <div><dt>Assumed fee</dt><dd>{usd(proposal.order.feeCents)}</dd></div>
+                    <div><dt>Virtual cash after fill</dt><dd>{usd(proposal.cashAfterCents)}</dd></div>
+                    <div><dt>Hypothetical equity after fill</dt><dd>{usd(proposal.equityAfterCents)}</dd></div>
+                  </dl>
+                  {proposalStale ? <p role="alert" className="muted">The ledger changed or orders are blocked. Review a new proposal.</p> : <p className="muted text-xs">Confirmation writes only a local audit entry. All risk controls are checked again before approval.</p>}
+                  <div className={styles.reviewActions}>
+                    <button type="button" className="control" onClick={() => { setProposal(null); setNotice(null); }}>Cancel</button>
+                    <button type="button" className="action" disabled={Boolean(proposalStale)} onClick={confirmOrder}>Confirm simulated {proposal.order.side}</button>
+                  </div>
+                </div>
+              )}
+            </section>
+          </div>
+
+          <section className="panel" aria-labelledby="holdings-heading">
+            <div className={styles.cardHead}>
+              <div><p className="eyebrow">Manual marks</p><h2 id="holdings-heading" className={styles.title}>Current holdings</h2><p className="muted text-xs">Values are calculated from your hypothetical inputs.</p></div>
+              <SourceBadge status="demo" source="Hypothetical marks supplied by the user" />
+            </div>
+            {portfolio.positions.length ? (
+              <>
+                <div className={styles.tableWrap} tabIndex={0} role="region" aria-label="Paper holdings table">
+                  <table className={"data-table " + styles.holdingsTable}>
+                    <thead><tr>{["Ticker / sector", "Whole shares", "Hypothetical mark", "Marked value", "Equity share", "Entered (UTC)"].map(heading => <th scope="col" key={heading}>{heading}</th>)}</tr></thead>
+                    <tbody>{portfolio.positions.map(position => (
+                      <tr key={position.symbol}>
+                        <th scope="row">{position.symbol}<span className="muted block font-normal text-xs">{position.sector}</span></th><td>{position.quantity}</td><td>{usd(position.markCents)}</td><td>{usd(position.quantity * position.markCents)}</td><td>{metrics.equityCents > 0 ? (position.quantity * position.markCents / metrics.equityCents * 100).toFixed(2) + "%" : "Unavailable"}</td><td><time dateTime={position.markedAt}>{atText(position.markedAt)}</time></td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+                <form className={styles.markForm} onSubmit={submitMark}>
+                  <label className={styles.field}>Held symbol<select className="control" required value={markSymbol} onChange={e => setMarkSymbol(e.target.value)}><option value="">Select holding</option>{portfolio.positions.map(position => <option key={position.symbol}>{position.symbol}</option>)}</select></label>
+                  <label className={styles.field}>New hypothetical mark (USD)<input className="control" value={markPrice} onChange={e => setMarkPrice(e.target.value)} inputMode="decimal" maxLength={12} placeholder="0.00" required /></label>
+                  <button className="control" type="submit">Update hypothetical mark</button>
+                </form>
+                <div className={styles.sectors}>
+                  <h3>Sector exposure</h3>
+                  {metrics.sectorExposure.map(sector => <div key={sector.sector} className={styles.sectorRow}>
+                    <span>{sector.sector}</span><div className={styles.sectorTrack} aria-hidden="true"><span style={{ width: Math.min(100, sector.percent) + "%" }} /></div><strong>{sector.percent.toFixed(1)}%</strong>
+                  </div>)}
+                  <p className="muted text-xs">Based on manual sector classifications and marks; market weights are not supplied.</p>
+                </div>
+              </>
+            ) : <p className={styles.empty}>No simulated holdings yet. Review and approve a cash-funded paper order to add a position.</p>}
+          </section>
+
+          <section className="panel" aria-labelledby="ledger-heading">
+            <div className={styles.cardHead}><div><p className="eyebrow">Local audit trail</p><h2 id="ledger-heading" className={styles.title}>Transaction history</h2><p className="muted text-xs">{portfolio.events.length} recorded simulation events · newest first</p></div></div>
+            <div className={styles.eventList}>
+              {portfolio.events.slice(-visibleEvents).reverse().map((event, index) => {
+                const [label, detail] = eventLabel(event);
+                return <article className={styles.event} key={portfolio.events.length - index}>
+                  <div className={styles.eventIcon} data-kind={event.kind} aria-hidden="true">{event.kind === "fill" ? "↔" : event.kind === "kill" ? "!" : event.kind === "mark" ? "≋" : "+"}</div>
+                  <div><h3>{label}</h3><p>{detail}</p><time dateTime={event.at}>{atText(event.at)}</time></div>
+                  <div className={styles.eventBalance}><strong>{usd(event.equityAfterCents)}</strong><span>Equity · {usd(event.cashAfterCents)} cash</span></div>
+                </article>;
+              })}
+              {visibleEvents < portfolio.events.length && <button className="control" type="button" onClick={() => setVisibleEvents(count => count + 20)}>Show earlier audit events</button>}
+            </div>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

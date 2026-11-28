@@ -1,0 +1,241 @@
+symbol,sector,date,open,high,low,close,volume,currency,source,retrieved_at,adjustment_method,status
+DEMO_MARKET,Benchmark,2024-01-02,99.80,100.60,99.50,100.30,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-01-03,100.30,101.10,100.00,100.80,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-01-04,101.00,101.80,100.70,101.50,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-01-05,101.30,102.12,101.00,101.81,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-01-08,101.81,102.63,101.50,102.32,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-01-09,102.52,103.34,102.21,103.03,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-01-10,102.82,103.64,102.51,103.33,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-01-11,103.33,104.16,103.02,103.85,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-01-12,104.06,104.89,103.75,104.58,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-01-15,104.37,105.20,104.06,104.89,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-01-16,104.89,105.73,104.58,105.41,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-01-17,105.62,106.47,105.30,106.15,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-01-18,105.94,106.79,105.62,106.47,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-01-19,106.47,107.32,106.15,107.00,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-01-22,107.21,108.07,106.89,107.75,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-01-23,107.53,108.39,107.21,108.07,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-01-24,108.07,108.94,107.75,108.61,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-01-25,108.83,109.70,108.50,109.37,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-01-26,109.15,110.03,108.82,109.70,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-01-29,109.70,110.58,109.37,110.25,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-01-30,110.47,111.35,110.14,111.02,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-01-31,110.80,111.68,110.47,111.35,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-02-01,111.35,112.25,111.02,111.91,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-02-02,112.13,113.03,111.79,112.69,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-02-05,112.46,113.36,112.12,113.02,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-02-06,113.02,113.93,112.68,113.59,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-02-07,113.82,114.73,113.48,114.39,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-02-08,114.16,115.07,113.82,114.73,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-02-09,114.73,115.65,114.39,115.30,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-02-12,115.53,116.46,115.18,116.11,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-02-13,115.88,116.81,115.53,116.46,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-02-14,116.46,117.39,116.11,117.04,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-02-15,117.27,117.62,115.86,116.21,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-02-16,115.98,116.33,114.60,114.94,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-02-19,114.94,115.28,113.57,113.91,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-02-20,114.14,114.48,112.77,113.11,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-02-21,112.88,113.22,111.52,111.86,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-02-22,111.86,112.20,110.52,110.85,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-02-23,111.07,111.40,109.74,110.07,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-02-26,109.85,110.18,108.53,108.86,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-02-27,108.86,109.19,107.56,107.88,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-02-28,108.10,108.42,106.81,107.13,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-02-29,106.92,107.24,105.64,105.96,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-03-01,105.96,106.28,104.69,105.01,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-03-04,105.22,105.54,103.96,104.27,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-03-05,104.06,104.37,102.81,103.12,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-03-06,103.12,103.43,101.88,102.19,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-03-07,102.39,102.70,101.17,101.47,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-03-08,101.27,101.57,100.06,100.36,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-03-11,100.36,100.66,99.16,99.46,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-03-12,99.66,101.75,99.36,101.45,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-03-13,101.25,101.55,99.13,99.43,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-03-14,99.43,101.52,99.13,101.22,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-03-15,101.42,101.72,99.29,99.59,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-03-18,99.39,101.48,99.09,101.18,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-03-19,101.18,101.48,99.06,99.36,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-03-20,99.56,101.65,99.26,101.35,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-03-21,101.15,101.45,99.03,99.33,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-03-22,99.33,101.42,99.03,101.12,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-03-25,101.32,101.62,99.20,99.50,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-03-26,99.30,101.39,99.00,101.09,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-03-27,101.09,101.39,98.97,99.27,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-03-28,99.47,101.56,99.17,101.26,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-03-29,101.06,101.36,98.94,99.24,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-04-01,99.24,100.14,98.94,99.84,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-04-02,100.04,100.94,99.74,100.64,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-04-03,100.44,101.34,100.14,101.04,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-04-04,101.04,101.95,100.74,101.65,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-04-05,101.85,102.77,101.54,102.46,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-04-08,102.26,103.18,101.95,102.87,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-04-09,102.87,103.80,102.56,103.49,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-04-10,103.70,104.63,103.39,104.32,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-04-11,104.11,105.04,103.80,104.73,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-04-12,104.73,105.68,104.42,105.36,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-04-15,105.57,106.52,105.25,106.20,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-04-16,105.99,106.95,105.67,106.63,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-04-17,106.63,107.59,106.31,107.27,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-04-18,107.48,108.44,107.16,108.12,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-04-19,107.90,108.88,107.58,108.55,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_MARKET,Benchmark,2024-04-22,108.55,109.53,108.22,109.20,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-01-02,49.90,50.34,49.75,50.19,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-01-03,50.19,50.63,50.04,50.48,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-01-04,50.58,51.02,50.43,50.87,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-01-05,50.77,51.21,50.62,51.06,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-01-08,51.06,51.50,50.91,51.35,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-01-09,51.45,51.91,51.30,51.75,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-01-10,51.65,52.11,51.50,51.95,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-01-11,51.95,52.41,51.79,52.25,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-01-12,52.35,52.81,52.19,52.65,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-01-15,52.54,53.00,52.38,52.84,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-01-16,52.84,53.30,52.68,53.14,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-01-17,53.25,53.72,53.09,53.56,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-01-18,53.45,53.92,53.29,53.76,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-01-19,53.76,54.23,53.60,54.07,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-01-22,54.18,54.65,54.02,54.49,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-01-23,54.38,54.85,54.22,54.69,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-01-24,54.69,55.16,54.53,55.00,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-01-25,55.11,55.60,54.94,55.43,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-01-26,55.32,55.81,55.15,55.64,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-01-29,55.64,56.13,55.47,55.96,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-01-30,56.07,56.56,55.90,56.39,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-01-31,56.28,56.77,56.11,56.60,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-02-01,56.60,57.10,56.43,56.93,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-02-02,57.04,57.54,56.87,57.37,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-02-05,57.26,57.76,57.09,57.59,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-02-06,57.59,58.09,57.42,57.92,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-02-07,58.04,58.55,57.87,58.37,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-02-08,58.25,58.76,58.08,58.58,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-02-09,58.58,59.10,58.40,58.92,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-02-12,59.04,59.56,58.86,59.38,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-02-13,59.26,59.78,59.08,59.60,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-02-14,59.60,60.12,59.42,59.94,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-02-15,60.06,60.24,59.26,59.44,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-02-16,59.32,59.50,58.53,58.71,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-02-19,58.71,58.89,57.93,58.10,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-02-20,58.22,58.39,57.45,57.62,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-02-21,57.50,57.67,56.73,56.90,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-02-22,56.90,57.07,56.14,56.31,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-02-23,56.42,56.59,55.67,55.84,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-02-26,55.73,55.90,54.98,55.15,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-02-27,55.15,55.32,54.42,54.58,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-02-28,54.69,54.85,53.96,54.12,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-02-29,54.01,54.17,53.29,53.45,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-03-01,53.45,53.61,52.74,52.90,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-03-04,53.01,53.17,52.30,52.46,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-03-05,52.36,52.52,51.66,51.82,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-03-06,51.82,51.98,51.13,51.28,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-03-07,51.38,51.53,50.70,50.85,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-03-08,50.75,50.90,50.07,50.22,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-03-11,50.22,50.37,49.55,49.70,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-03-12,49.80,50.98,49.65,50.83,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-03-13,50.73,50.88,49.53,49.68,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-03-14,49.68,50.86,49.53,50.71,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-03-15,50.81,50.96,49.61,49.76,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-03-18,49.66,50.84,49.51,50.69,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-03-19,50.69,50.84,49.49,49.64,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-03-20,49.74,50.92,49.59,50.77,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-03-21,50.67,50.82,49.47,49.62,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-03-22,49.62,50.80,49.47,50.65,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-03-25,50.75,50.90,49.55,49.70,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-03-26,49.60,50.78,49.45,50.63,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-03-27,50.63,50.78,49.43,49.58,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-03-28,49.68,50.86,49.53,50.71,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-03-29,50.61,50.76,49.41,49.56,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-04-01,49.56,50.05,49.41,49.90,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-04-02,50.00,50.49,49.85,50.34,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-04-03,50.24,50.74,50.09,50.59,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-04-04,50.59,51.09,50.44,50.94,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-04-05,51.04,51.54,50.89,51.39,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-04-08,51.29,51.79,51.14,51.64,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-04-09,51.64,52.16,51.49,52.00,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-04-10,52.10,52.62,51.94,52.46,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-04-11,52.36,52.88,52.20,52.72,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-04-12,52.72,53.24,52.56,53.08,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-04-15,53.19,53.72,53.03,53.56,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-04-16,53.45,53.98,53.29,53.82,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-04-17,53.82,54.35,53.66,54.19,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-04-18,54.30,54.83,54.14,54.67,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-04-19,54.56,55.10,54.40,54.94,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_ALPHA,Technology,2024-04-22,54.94,55.49,54.78,55.32,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-01-02,74.85,75.32,74.63,75.09,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-01-03,75.09,75.56,74.86,75.33,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-01-04,75.48,75.96,75.25,75.73,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-01-05,75.58,76.06,75.35,75.83,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-01-08,75.83,76.31,75.60,76.08,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-01-09,76.23,76.71,76.00,76.48,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-01-10,76.33,76.81,76.10,76.58,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-01-11,76.58,77.06,76.35,76.83,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-01-12,76.98,77.46,76.75,77.23,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-01-15,77.08,77.56,76.85,77.33,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-01-16,77.33,77.81,77.10,77.58,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-01-17,77.74,78.22,77.51,77.99,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-01-18,77.83,78.31,77.60,78.08,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-01-19,78.08,78.56,77.85,78.33,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-01-22,78.49,78.99,78.25,78.75,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-01-23,78.59,79.09,78.35,78.85,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-01-24,78.85,79.35,78.61,79.11,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-01-25,79.27,79.77,79.03,79.53,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-01-26,79.37,79.87,79.13,79.63,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-01-29,79.63,80.13,79.39,79.89,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-01-30,80.05,80.55,79.81,80.31,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-01-31,80.15,80.65,79.91,80.41,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-02-01,80.41,80.91,80.17,80.67,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-02-02,80.83,81.33,80.59,81.09,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-02-05,80.93,81.43,80.69,81.19,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-02-06,81.19,81.69,80.95,81.45,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-02-07,81.61,82.13,81.37,81.88,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-02-08,81.72,82.24,81.47,81.99,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-02-09,81.99,82.51,81.74,82.26,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-02-12,82.42,82.94,82.17,82.69,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-02-13,82.52,83.04,82.27,82.79,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-02-14,82.79,83.31,82.54,83.06,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-02-15,83.23,83.48,82.49,82.74,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-02-16,82.57,82.82,81.84,82.09,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-02-19,82.09,82.34,81.37,81.61,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-02-20,81.77,82.02,81.05,81.29,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-02-21,81.13,81.37,80.42,80.66,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-02-22,80.66,80.90,79.95,80.19,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-02-23,80.35,80.59,79.64,79.88,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-02-26,79.72,79.96,79.01,79.25,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-02-27,79.25,79.49,78.55,78.79,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-02-28,78.95,79.19,78.25,78.49,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-02-29,78.33,78.56,77.64,77.87,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-03-01,77.87,78.10,77.18,77.41,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-03-04,77.56,77.79,76.88,77.11,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-03-05,76.96,77.19,76.28,76.51,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-03-06,76.51,76.74,75.83,76.06,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-03-07,76.21,76.44,75.53,75.76,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-03-08,75.61,75.84,74.94,75.17,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-03-11,75.17,75.40,74.51,74.73,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-03-12,74.88,75.99,74.66,75.76,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-03-13,75.61,75.84,74.51,74.73,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-03-14,74.73,75.83,74.51,75.60,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-03-15,75.75,75.98,74.64,74.86,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-03-18,74.71,75.81,74.49,75.58,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-03-19,75.58,75.81,74.48,74.70,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-03-20,74.85,75.96,74.63,75.73,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-03-21,75.58,75.81,74.48,74.70,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-03-22,74.70,75.80,74.48,75.57,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-03-25,75.72,75.95,74.61,74.83,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-03-26,74.68,75.78,74.46,75.55,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-03-27,75.55,75.78,74.45,74.67,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-03-28,74.82,75.93,74.60,75.70,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-03-29,75.55,75.78,74.45,74.67,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-04-01,74.67,75.18,74.45,74.96,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-04-02,75.11,75.63,74.88,75.40,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-04-03,75.25,75.77,75.02,75.54,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-04-04,75.54,76.06,75.31,75.83,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-04-05,75.98,76.51,75.75,76.28,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-04-08,76.13,76.66,75.90,76.43,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-04-09,76.43,76.96,76.20,76.73,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-04-10,76.88,77.41,76.65,77.18,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-04-11,77.03,77.56,76.80,77.33,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-04-12,77.33,77.86,77.10,77.63,203000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-04-15,77.79,78.32,77.56,78.09,204000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-04-16,77.93,78.46,77.70,78.23,205000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-04-17,78.23,78.78,78.00,78.54,206000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-04-18,78.70,79.25,78.46,79.01,200000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-04-19,78.85,79.40,78.61,79.16,201000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo
+DEMO_BETA,Health Care,2024-04-22,79.16,79.71,78.92,79.47,202000,USD,synthetic_demo_fixture_v1,2024-05-01T00:00:00Z,synthetic_no_corporate_actions,demo

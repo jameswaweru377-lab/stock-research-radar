@@ -1,0 +1,8 @@
+import { describe, expect, it } from "vitest";
+import { systemStatus } from "./system-status";
+describe("system readiness", () => {
+  it("never infers external data or live execution from missing configuration", () => expect(systemStatus({LIVE_TRADING_ENABLED:"true"})).toEqual({status:"ok", researchMode:"demo", liveExecution:false, marketFeed:"unavailable", historicalFeed:"disabled", secFilings:"unavailable", cloudSync:"disabled", pythonApi:"unavailable"}));
+  it("rejects single credential and sample contact",()=>expect(systemStatus({ALPACA_API_KEY:"test",SEC_USER_AGENT:"Stock Research Radar/1.0 contact@example.org"}).researchMode).toBe("demo"));
+  it("lists configured but not verified status without exposing keys",()=>{const status=systemStatus({ALPACA_API_KEY:"private-A",ALPACA_API_SECRET:"private-B",ALPACA_HISTORY_ENABLED:"true",RADAR_CLOUD_SYNC_ENABLED:"true",SUPABASE_URL:"https://abcdefghijklmnopqrst.supabase.co",SUPABASE_PUBLISHABLE_KEY:"sb_publishable_abcdefghijklmnopqrst",RADAR_BACKEND_ORIGIN:"https://test.up.railway.app"});expect(status.marketFeed).toBe("configured-unverified");expect(status.historicalFeed).toBe("configured-unverified");expect(status.cloudSync).toBe("configured-unverified");expect(status.pythonApi).toBe("configured-unverified");expect(JSON.stringify(status)).not.toMatch(/private-|sb_publishable|abcdefghijklmnopqrst\.supabase/);});
+  it("does not show cloud access for a service key or non-Supabase URL",()=>expect(systemStatus({RADAR_CLOUD_SYNC_ENABLED:"true",SUPABASE_URL:"https://example.com",SUPABASE_PUBLISHABLE_KEY:"sb_secret_test"}).cloudSync).toBe("disabled"));
+});

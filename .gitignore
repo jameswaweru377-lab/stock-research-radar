@@ -7,3 +7,10 @@ next-env.d.ts
 .vercel/
 playwright-report/
 test-results/
+
+# Python local artifacts and private input/output files
+__pycache__/
+*.py[cod]
+.venv/
+research-inputs/
+research-output/

@@ -1,0 +1,561 @@
+{
+  "data_label": "SYNTHETIC DEMO ONLY",
+  "initial_equity": "10000",
+  "ending_equity": "10120.837027675",
+  "total_return": "0.0120837027675",
+  "benchmark_return": "0.088733798604187437686939182",
+  "max_drawdown": "0.0101227489182045581023953913",
+  "daily_volatility": "0.0006809709648541347072039293025",
+  "fills": [
+    {
+      "proposal": {
+        "order_id": "2024-01-30/DEMO_ALPHA/BUY",
+        "symbol": "DEMO_ALPHA",
+        "sector": "Technology",
+        "side": "BUY",
+        "shares": 17,
+        "signal_date": "2024-01-29",
+        "execution_date": "2024-01-30",
+        "fill_price": "56.12607",
+        "fee": "0.477071595",
+        "reference_price": "56.07"
+      },
+      "slippage_cost": "0.95319"
+    },
+    {
+      "proposal": {
+        "order_id": "2024-01-30/DEMO_BETA/BUY",
+        "symbol": "DEMO_BETA",
+        "sector": "Health Care",
+        "side": "BUY",
+        "shares": 12,
+        "signal_date": "2024-01-29",
+        "execution_date": "2024-01-30",
+        "fill_price": "80.13005",
+        "fee": "0.480780300",
+        "reference_price": "80.05"
+      },
+      "slippage_cost": "0.96060"
+    },
+    {
+      "proposal": {
+        "order_id": "2024-02-23/DEMO_ALPHA/SELL",
+        "symbol": "DEMO_ALPHA",
+        "sector": "Technology",
+        "side": "SELL",
+        "shares": 17,
+        "signal_date": "2024-02-22",
+        "execution_date": "2024-02-23",
+        "fill_price": "56.36358",
+        "fee": "0.479090430",
+        "reference_price": "56.42"
+      },
+      "slippage_cost": "0.95914"
+    },
+    {
+      "proposal": {
+        "order_id": "2024-02-23/DEMO_BETA/SELL",
+        "symbol": "DEMO_BETA",
+        "sector": "Health Care",
+        "side": "SELL",
+        "shares": 12,
+        "signal_date": "2024-02-22",
+        "execution_date": "2024-02-23",
+        "fill_price": "80.26965",
+        "fee": "0.481617900",
+        "reference_price": "80.35"
+      },
+      "slippage_cost": "0.96420"
+    },
+    {
+      "proposal": {
+        "order_id": "2024-04-08/DEMO_ALPHA/BUY",
+        "symbol": "DEMO_ALPHA",
+        "sector": "Technology",
+        "side": "BUY",
+        "shares": 19,
+        "signal_date": "2024-04-05",
+        "execution_date": "2024-04-08",
+        "fill_price": "51.34129",
+        "fee": "0.487742255",
+        "reference_price": "51.29"
+      },
+      "slippage_cost": "0.97451"
+    },
+    {
+      "proposal": {
+        "order_id": "2024-04-08/DEMO_BETA/BUY",
+        "symbol": "DEMO_BETA",
+        "sector": "Health Care",
+        "side": "BUY",
+        "shares": 13,
+        "signal_date": "2024-04-05",
+        "execution_date": "2024-04-08",
+        "fill_price": "76.20613",
+        "fee": "0.495339845",
+        "reference_price": "76.13"
+      },
+      "slippage_cost": "0.98969"
+    }
+  ],
+  "total_fees": "2.901642325",
+  "total_slippage": "5.80133",
+  "rejected_proposals": 0,
+  "rejection_reasons": [],
+  "halted_on": null,
+  "equity_curve": [
+    {
+      "date": "2024-01-02",
+      "equity": "10000",
+      "regime": "insufficient_data"
+    },
+    {
+      "date": "2024-01-03",
+      "equity": "10000",
+      "regime": "insufficient_data"
+    },
+    {
+      "date": "2024-01-04",
+      "equity": "10000",
+      "regime": "insufficient_data"
+    },
+    {
+      "date": "2024-01-05",
+      "equity": "10000",
+      "regime": "insufficient_data"
+    },
+    {
+      "date": "2024-01-08",
+      "equity": "10000",
+      "regime": "insufficient_data"
+    },
+    {
+      "date": "2024-01-09",
+      "equity": "10000",
+      "regime": "insufficient_data"
+    },
+    {
+      "date": "2024-01-10",
+      "equity": "10000",
+      "regime": "insufficient_data"
+    },
+    {
+      "date": "2024-01-11",
+      "equity": "10000",
+      "regime": "insufficient_data"
+    },
+    {
+      "date": "2024-01-12",
+      "equity": "10000",
+      "regime": "insufficient_data"
+    },
+    {
+      "date": "2024-01-15",
+      "equity": "10000",
+      "regime": "insufficient_data"
+    },
+    {
+      "date": "2024-01-16",
+      "equity": "10000",
+      "regime": "insufficient_data"
+    },
+    {
+      "date": "2024-01-17",
+      "equity": "10000",
+      "regime": "insufficient_data"
+    },
+    {
+      "date": "2024-01-18",
+      "equity": "10000",
+      "regime": "insufficient_data"
+    },
+    {
+      "date": "2024-01-19",
+      "equity": "10000",
+      "regime": "insufficient_data"
+    },
+    {
+      "date": "2024-01-22",
+      "equity": "10000",
+      "regime": "insufficient_data"
+    },
+    {
+      "date": "2024-01-23",
+      "equity": "10000",
+      "regime": "insufficient_data"
+    },
+    {
+      "date": "2024-01-24",
+      "equity": "10000",
+      "regime": "insufficient_data"
+    },
+    {
+      "date": "2024-01-25",
+      "equity": "10000",
+      "regime": "insufficient_data"
+    },
+    {
+      "date": "2024-01-26",
+      "equity": "10000",
+      "regime": "insufficient_data"
+    },
+    {
+      "date": "2024-01-29",
+      "equity": "10000",
+      "regime": "insufficient_data"
+    },
+    {
+      "date": "2024-01-30",
+      "equity": "10005.688358105",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-01-31",
+      "equity": "10010.458358105",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-02-01",
+      "equity": "10019.188358105",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-02-02",
+      "equity": "10031.708358105",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-02-05",
+      "equity": "10036.648358105",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-02-06",
+      "equity": "10045.378358105",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-02-07",
+      "equity": "10058.188358105",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-02-08",
+      "equity": "10063.078358105",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-02-09",
+      "equity": "10072.098358105",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-02-12",
+      "equity": "10085.078358105",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-02-13",
+      "equity": "10090.018358105",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-02-14",
+      "equity": "10099.038358105",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-02-15",
+      "equity": "10086.698358105",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-02-16",
+      "equity": "10066.488358105",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-02-19",
+      "equity": "10050.358358105",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-02-20",
+      "equity": "10038.358358105",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-02-21",
+      "equity": "10018.558358105",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-02-22",
+      "equity": "10002.888358105",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-02-23",
+      "equity": "10003.794309775",
+      "regime": "neutral"
+    },
+    {
+      "date": "2024-02-26",
+      "equity": "10003.794309775",
+      "regime": "risk_off"
+    },
+    {
+      "date": "2024-02-27",
+      "equity": "10003.794309775",
+      "regime": "risk_off"
+    },
+    {
+      "date": "2024-02-28",
+      "equity": "10003.794309775",
+      "regime": "risk_off"
+    },
+    {
+      "date": "2024-02-29",
+      "equity": "10003.794309775",
+      "regime": "risk_off"
+    },
+    {
+      "date": "2024-03-01",
+      "equity": "10003.794309775",
+      "regime": "risk_off"
+    },
+    {
+      "date": "2024-03-04",
+      "equity": "10003.794309775",
+      "regime": "risk_off"
+    },
+    {
+      "date": "2024-03-05",
+      "equity": "10003.794309775",
+      "regime": "risk_off"
+    },
+    {
+      "date": "2024-03-06",
+      "equity": "10003.794309775",
+      "regime": "risk_off"
+    },
+    {
+      "date": "2024-03-07",
+      "equity": "10003.794309775",
+      "regime": "risk_off"
+    },
+    {
+      "date": "2024-03-08",
+      "equity": "10003.794309775",
+      "regime": "risk_off"
+    },
+    {
+      "date": "2024-03-11",
+      "equity": "10003.794309775",
+      "regime": "risk_off"
+    },
+    {
+      "date": "2024-03-12",
+      "equity": "10003.794309775",
+      "regime": "risk_off"
+    },
+    {
+      "date": "2024-03-13",
+      "equity": "10003.794309775",
+      "regime": "risk_off"
+    },
+    {
+      "date": "2024-03-14",
+      "equity": "10003.794309775",
+      "regime": "risk_off"
+    },
+    {
+      "date": "2024-03-15",
+      "equity": "10003.794309775",
+      "regime": "risk_off"
+    },
+    {
+      "date": "2024-03-18",
+      "equity": "10003.794309775",
+      "regime": "risk_off"
+    },
+    {
+      "date": "2024-03-19",
+      "equity": "10003.794309775",
+      "regime": "risk_off"
+    },
+    {
+      "date": "2024-03-20",
+      "equity": "10003.794309775",
+      "regime": "risk_off"
+    },
+    {
+      "date": "2024-03-21",
+      "equity": "10003.794309775",
+      "regime": "volatile"
+    },
+    {
+      "date": "2024-03-22",
+      "equity": "10003.794309775",
+      "regime": "volatile"
+    },
+    {
+      "date": "2024-03-25",
+      "equity": "10003.794309775",
+      "regime": "volatile"
+    },
+    {
+      "date": "2024-03-26",
+      "equity": "10003.794309775",
+      "regime": "volatile"
+    },
+    {
+      "date": "2024-03-27",
+      "equity": "10003.794309775",
+      "regime": "volatile"
+    },
+    {
+      "date": "2024-03-28",
+      "equity": "10003.794309775",
+      "regime": "volatile"
+    },
+    {
+      "date": "2024-03-29",
+      "equity": "10003.794309775",
+      "regime": "volatile"
+    },
+    {
+      "date": "2024-04-01",
+      "equity": "10003.794309775",
+      "regime": "volatile"
+    },
+    {
+      "date": "2024-04-02",
+      "equity": "10003.794309775",
+      "regime": "volatile"
+    },
+    {
+      "date": "2024-04-03",
+      "equity": "10003.794309775",
+      "regime": "volatile"
+    },
+    {
+      "date": "2024-04-04",
+      "equity": "10003.794309775",
+      "regime": "volatile"
+    },
+    {
+      "date": "2024-04-05",
+      "equity": "10003.794309775",
+      "regime": "neutral"
+    },
+    {
+      "date": "2024-04-08",
+      "equity": "10011.397027675",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-04-09",
+      "equity": "10022.137027675",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-04-10",
+      "equity": "10036.727027675",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-04-11",
+      "equity": "10043.617027675",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-04-12",
+      "equity": "10054.357027675",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-04-15",
+      "equity": "10069.457027675",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-04-16",
+      "equity": "10076.217027675",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-04-17",
+      "equity": "10087.277027675",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-04-18",
+      "equity": "10102.507027675",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-04-19",
+      "equity": "10109.587027675",
+      "regime": "risk_on"
+    },
+    {
+      "date": "2024-04-22",
+      "equity": "10120.837027675",
+      "regime": "risk_on"
+    }
+  ],
+  "ending_positions": [
+    [
+      "DEMO_ALPHA",
+      19
+    ],
+    [
+      "DEMO_BETA",
+      13
+    ]
+  ],
+  "schema_version": 1,
+  "status": "demo",
+  "provenance": {
+    "source": "synthetic_demo_fixture_v1",
+    "status": "demo",
+    "dataset": "quant/synthetic_bars.csv",
+    "sha256": "3b47430150dab0acb9ed5f27f8aaa68c5e0ef28426268922d781bcff1bf925c2",
+    "as_of": "2024-04-22",
+    "first_session": "2024-01-02",
+    "retrieved_at": "2024-05-01T00:00:00+00:00",
+    "adjustment_method": "synthetic_no_corporate_actions",
+    "currency": "USD",
+    "session_count": 80,
+    "asset_count": 2,
+    "benchmark_symbol": "DEMO_MARKET"
+  },
+  "limitations": [
+    "Constructed synthetic daily bars only; no actual market or historical evidence.",
+    "Weekday labels are not a verified exchange calendar.",
+    "No point-in-time universe, corporate actions, delisted securities, or proof of survivorship-free data.",
+    "No live connectivity, broker execution, durable human authorization or real-money orders.",
+    "Illustrative rules and fixed costs; not validated profitability or execution performance.",
+    "Observed drawdown pause trigger does not guarantee a maximum loss.",
+    "Open ending positions remain marked; benchmark excludes fees and dividends."
+  ],
+  "live_execution": false,
+  "synthetic_fill_approval": true,
+  "risk_config": {
+    "max_drawdown": "0.15",
+    "max_position": "0.20",
+    "max_sector": "0.30",
+    "max_adv_fraction": "0.005",
+    "min_adv": "100000",
+    "adv_sessions": 10,
+    "max_signal_age_days": 4
+  },
+  "regime_counts": {
+    "insufficient_data": 20,
+    "risk_on": 29,
+    "neutral": 2,
+    "risk_off": 18,
+    "volatile": 11
+  }
+}
