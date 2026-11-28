@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BacktestReport } from "../../components/backtest-report";
 import report from "../../../quant/demo_report.json";
 
 export const metadata: Metadata = { title: "Strategy lab" };
@@ -27,10 +28,11 @@ export default function StrategyLab() {
         <div className="space-y-2">
           <p className="eyebrow">Quantitative research</p>
           <h1>Strategy lab</h1>
-          <p className="muted">A read-only reproduction of the offline Python simulation. No real securities, prices, money or order submissions.</p>
+          <p className="muted">Inspect offline walk-forward reports or review the bundled synthetic-only demonstration. No real order submissions.</p>
         </div>
-        <Link href="/data-coverage" className="control inline-flex items-center">Data coverage</Link>
+        <div className="flex flex-wrap gap-2"><Link href="/history" className="control inline-flex items-center">Import historical data</Link><Link href="/portfolio" className="control inline-flex items-center">Paper portfolio</Link><Link href="/data-coverage" className="control inline-flex items-center">Data coverage</Link></div>
       </header>
+      <BacktestReport />
       <section className="panel p-5 space-y-3" aria-label="Simulation status">
         <div className="flex flex-wrap gap-2">
           <span className="badge" data-status="demo">Synthetic demo only</span>
