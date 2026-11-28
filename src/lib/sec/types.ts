@@ -1,10 +1,13 @@
 export type SecTickerRecord = { cik_str: number; ticker: string; title: string };
+export type SecObservation = {
+  end: string; val: number; accn?: string; fy?: number; fp?: string; form?: string;
+  filed?: string; start?: string; frame?: string;
+};
+export type SecFactTag = { label?: string; units?: Record<string, SecObservation[]> };
 export type SecCompanyFactsPayload = {
-  cik: number; entityName: string;
-  facts: Record<string, { label?: string; units?: Record<string, Array<{
-    end: string; val: number; accn?: string; fy?: number; fp?: string; form?: string;
-    filed?: string; start?: string; frame?: string;
-  }>> }>;
+  cik: number;
+  entityName: string;
+  facts: Record<string, Record<string, SecFactTag>>;
 };
 export type SecCompanyTickersPayload = Record<string, SecTickerRecord>;
 export type SecSubmissionPayload = {
