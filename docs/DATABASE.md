@@ -1,8 +1,8 @@
 # Database foundation (not yet connected to the website)
 
-The dedicated Stock Research Radar Supabase project has been identified. The public schema was inspected and was empty. No hosted database tables, users, settings, or migration history were changed during this development phase.
+The dedicated Stock Research Radar Supabase project has been identified. The public schema was inspected and was empty. On 28 November 2026 the dedicated organization was verified Free. Both migrations were validated in a rollback transaction, then applied together as `radar_sec_and_owner_scoped_research_foundation` (20261128192813). All 12 application tables have RLS enabled. The security advisor returned only informational RLS-with-no-policy notices for the five intentionally private SEC tables. A rollback smoke test using two transient, non-login synthetic auth IDs verified owner read/write, cross-account read and write denial, anonymous denial and forbidden client paper-ledger writes. After rollback the account, watchlist, notes and portfolio counts were zero. No login or email was created.
 
-This schema is source code for future opt-in persistence. The current website uses browser-local storage; watchlists, notes, imports, research reports and paper simulation records are **not synchronized**. No cloud data is automatically uploaded or exported. No new database, paid service, account, or subscription is required for the local website.
+This schema supports opt-in watchlist and note synchronization after explicit user authentication. Imports, research reports and paper simulation records remain browser-local and **are not synchronized**. No cloud data is automatically uploaded or exported. No new database, paid service, account, or subscription is required for the local website.
 
 ## Migration and access design
 
