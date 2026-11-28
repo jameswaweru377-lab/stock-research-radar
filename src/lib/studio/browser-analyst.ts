@@ -1,6 +1,6 @@
 /** Browser-native, on-device inference. No cloud model, remote calls or score edits. */
 import type { AnalystBrief, AnalystItem, AnalystTopic } from "./analyst";
-type Availability = "available"|"downloadable"|"downloading"|"unavailable";
+export type BrowserModelAvailability = "available"|"downloadable"|"downloading"|"unavailable"|"unsupported"|"check-failed";
 type Session={prompt:(prompt:string,options:{responseConstraint:object;signal:AbortSignal})=>Promise<string>;destroy:()=>void};
 export type BrowserLanguageModel={availability:(options:object)=>Promise<string>;create:(options:object)=>Promise<Session>};
 export type BrowserAnalystResult={status:"unavailable";reason:string}|{status:"draft";focus:AnalystItem[]};
@@ -13,8 +13,9 @@ export function nativeBrowserModel():BrowserLanguageModel|undefined {
  const api=(window as unknown as {LanguageModel?:BrowserLanguageModel}).LanguageModel;
  return api&&typeof api.availability==="function"&&typeof api.create==="function"?api:undefined;
 }
-export async function browserModelAvailability(api:BrowserLanguageModel|undefined):Promise<Availability>{
- try{const status=await api?.availability(options);return status==="available"||status==="downloadable"||status==="downloading"?status:"unavailable"}catch{return "unavailable"}
+export async function browserModelAvailability(api:BrowserLanguageModel|undefined):Promise<BrowserModelAvailability>{
+ if(!api)return "unsupported";
+ try{const status=await api.availability(options);return status==="available"||status==="downloadable"||status==="downloading"||status==="unavailable"?status:"check-failed"}catch{return "check-failed"}
 }
 export async function runBrowserAnalyst(brief:AnalystBrief,api:BrowserLanguageModel|undefined,userRequested:boolean,signal?:AbortSignal):Promise<BrowserAnalystResult>{
  if(!api||!userRequested||signal?.aborted||brief.mode!=="deterministic")return unavailable();
@@ -44,4 +45,14 @@ export async function runBrowserAnalyst(brief:AnalystBrief,api:BrowserLanguageMo
   if(brief.cautions.length&&!ids.some(id=>id.startsWith("caution-"))||brief.questions.length&&!ids.some(id=>id.startsWith("question-")))return unavailable();
   return {status:"draft",focus:ids.map(id=>byId.get(id)!)};
  }catch{return unavailable()}finally{try{session?.destroy()}catch{/* model release best effort */}}
+}
+
+/** Uses the same validation as the actual analyst, with no issuer, research or portfolio data. */
+export async function runBrowserModelDiagnostic(api:BrowserLanguageModel|undefined,userRequested:boolean,signal?:AbortSignal):Promise<{status:"validated"|"unavailable"}> {
+ const fixture:AnalystBrief={symbol:"DEMO",mode:"deterministic",summary:"Synthetic test, not research data.",
+  facts:[],strengths:[],
+  cautions:[{id:"caution-material-news",topic:"material-news",text:"Example caution",source:"Synthetic diagnostic"}],
+  questions:[{id:"question-material-news",topic:"material-news",text:"Example question",source:"Synthetic diagnostic"}]};
+ const result=await runBrowserAnalyst(fixture,api,userRequested,signal);
+ return {status:result.status==="draft"?"validated":"unavailable"};
 }

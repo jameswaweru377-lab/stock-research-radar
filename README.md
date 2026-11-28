@@ -111,3 +111,14 @@ This optional tool selects existing evidence statements only; it cannot change s
 - Owner-only Web Push is opt-in; it remains unavailable until server keys, authenticated consent and an actual device are verified. No new recurring service or paid inference is enabled.
 
 See [implementation and limitations](docs/RESEARCH_DISCOVERY_AND_VALIDATION.md), [prospective score validation](docs/PROSPECTIVE_SCORE_VALIDATION.md), and [notification setup](docs/NOTIFICATIONS_MOBILE.md).
+
+
+### Bounded market monitoring and validation
+
+- **Market discovery** (`/market-discovery`): the prior completed session's IEX split-adjusted price comparison with SPY for a rotating sample of up to 40 SEC associations outside the curated research universe. Every association is not necessarily a common share. The daily cache is warmed by an authenticated 08:00 UTC (11:00 Kenya) cron, with an on-demand fallback. It is not exhaustive or real-time, and holidays/missing observations may make results unavailable.
+- **Earnings calendar** (`/calendar`): primary issuer announcements and a separate optional three-month estimated-date provider. The latter is disabled without `RADAR_EARNINGS_CALENDAR_ENABLED=true`, an authorized server-only `ALPHA_VANTAGE_API_KEY`, and confirmed free-plan terms. It displays only known tracked research symbols, not verified market-wide coverage. Dates can change.
+- **Latest developments**: optional while-open checks at roughly one-minute intervals for the existing curated cohort. Shared caching, cooldown, bounded responses and failure backoff protect the free feed. Incomplete or potentially material news pauses affected research rankings; this does not establish immediate price impact or unattended monitoring.
+- **Device readiness**: browser-local inference diagnostics distinguish actual validated output from model availability. Web Push diagnostics and in-page previews do not prove device delivery. Keep existing owner, server keys and device consent requirements.
+- **Score validation**: prospective captured-date coverage, pending and measured outcomes, data gaps and band counts make validation progress visible. Scores remain provisional. The existing 90-session archive is rolling and cannot establish long-run evidence beyond its retention, and later prices are fetched on demand.
+
+All features retain the research/paper-only scope and no-cost policy. Daily cache coalescing is not a distributed atomic quota lock; simultaneous cold instances may duplicate a bounded request. Do not enable optional providers without checking quota and license terms. A configured calendar, supported local AI model, actual device delivery, and sufficient prospective observations require separate verification.

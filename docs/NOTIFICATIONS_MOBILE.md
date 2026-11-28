@@ -29,6 +29,12 @@ Use the separate **Research-change alerts** control in Notification Center. All 
 
 The Web Push path is limited to a generic new daily research archive notice. It is not an intraday event monitor, buy notification, price alert or private portfolio notification. It uses standards-based browser push without a separate paid API, messaging platform, app-store account or external model. Browser and OS delivery has **not** been independently verified, and no device subscription has been created. The Reports archive is the fallback if background delivery is disabled or unavailable.
 
+### Read-only diagnostics and local preview
+
+The Notification Center's **Background daily digest** section shows secure-context support, matching active application worker, browser permission, owner/storage availability, current local subscription and verified server consent separately. **Check readiness** reads the existing browser registration/subscription and the same-origin owner-gated consent API, with a bounded timeout. It does not ask permission, create subscriptions, send messages or contact push vendors. A new check discards stale worker/subscription references. An unrecognized worker, denied permission, invalid push key, expired consent or failed owner/storage verification cannot produce an active-consent badge.
+
+Select **Preview notification in page** to inspect the fixed generic daily-report text without granting permission. The preview is visual only; it creates no report, inbox entry, OS notification, provider request or delivery receipt. An active-consent badge means the browser subscription and confirmed, unexpired server consent agree at the last check. It is not evidence of vendor acceptance or actual delivery. Recheck after changing browser permissions, your owner session, or device settings. Real delivery must be independently verified on an expressly consenting owner device only after the deployment gate below; neither local mocks nor the preview meet that requirement.
+
 ### Owner deployment gate
 
 1. Confirm the existing Supabase account is the actual owner, non-anonymous, verified, and eligible for the current account sign-in flow. `RADAR_RESEARCH_OWNER_ID` must identify that account. Do not guess an owner UUID, create an account or lower MFA requirements. `RADAR_CLOUD_SYNC_ENABLED=true` and `RADAR_STUDIO_REPORT_ENABLED=true` are prerequisites.

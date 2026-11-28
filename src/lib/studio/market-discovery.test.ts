@@ -1,0 +1,128 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getSecDiscoveryCatalog, normalizeSecCatalog } from "../sec/discovery-catalog";
+import { buildMarketDiscovery, createDailyMarketDiscoveryLoader, MARKET_DISCOVERY_LIMIT, selectDailyCohort } from "./market-discovery";
+
+vi.mock("../sec/discovery-catalog", async importOriginal => ({
+  ...(await importOriginal<typeof import("../sec/discovery-catalog")>()),
+  getSecDiscoveryCatalog: vi.fn(),
+}));
+const now = new Date("2026-11-28T12:00:00Z");
+const retrievedAt = now.toISOString();
+const config = { ALPACA_API_KEY: "test-secret-key", ALPACA_API_SECRET: "test-secret", ALPACA_HISTORY_ENABLED: "true" };
+const catalog = (symbols: string[]) => normalizeSecCatalog({ fields: ["cik", "name", "ticker", "exchange"], data: symbols.map((symbol, i) => [i + 1, `Issuer ${symbol}`, symbol, "NYSE"]) }, retrievedAt);
+const bar = (day: string, close = 100) => ({ t: `${day}T05:00:00Z`, o: close, h: close + 1, l: close - 1, c: close, v: 100 });
+const series = (previous = 100, latest = 110) => [bar("2026-11-25", previous), bar("2026-11-27", latest)];
+const fixture = () => {
+  vi.mocked(getSecDiscoveryCatalog).mockResolvedValue({ status: "ok", catalog: catalog(["BET", "ALFA", "CHAR", "DEL", "NVDA", "SPY"]) });
+};
+const makeFetch = (data: object) => vi.fn<typeof fetch>(async () => Response.json(data));
+beforeEach(() => vi.mocked(getSecDiscoveryCatalog).mockReset());
+afterEach(() => vi.unstubAllEnvs());
+
+describe("daily SEC catalog cohort", () => {
+  it("rotates deterministic disjoint windows, never duplicates or includes curated symbols or benchmark", () => {
+    const universe = catalog([...Array.from({ length: 80 }, (_, i) => `X${i}`), "NVDA", "SPY"]);
+    const today = selectDailyCohort(universe, "2026-11-28");
+    const tomorrow = selectDailyCohort(universe, "2026-11-29");
+    expect(MARKET_DISCOVERY_LIMIT).toBe(40);
+    expect(today.eligibleCount).toBe(80);
+    expect(today.cohort).toHaveLength(MARKET_DISCOVERY_LIMIT);
+    expect(new Set(today.cohort.map(row => row.symbol)).size).toBe(40);
+    expect(today.cohort.every(row => !["NVDA", "SPY"].includes(row.symbol))).toBe(true);
+    expect(tomorrow.cohort.every(row => !today.cohort.some(a => a.symbol === row.symbol))).toBe(true);
+    expect(selectDailyCohort(universe, "2026-11-28")).toEqual(today);
+    expect(selectDailyCohort(catalog(["SPY", "NVDA"]), "2026-11-28")).toMatchObject({ cohort: [], eligibleCount: 0 });
+  });
+});
+
+describe("bounded price-only market discovery", () => {
+  it("uses one read-only split-adjusted IEX request, matching last two completed SPY sessions, not scores", async () => {
+    fixture();
+    const fetcher = makeFetch({ bars: { SPY: series(100, 102), ALFA: series(100, 110), BET: series(100, 90), CHAR: [bar("2026-11-27")], DEL: series(100, 100) }, next_page_token: null });
+    const result = await buildMarketDiscovery(now, config, fetcher);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const [input, init] = fetcher.mock.calls[0];
+    const url = new URL(String(input));
+    expect(url.origin + url.pathname).toBe("https://data.alpaca.markets/v2/stocks/bars");
+    expect(url.searchParams.get("symbols")).toBe("ALFA,BET,CHAR,DEL,SPY");
+    expect(url.searchParams.get("feed")).toBe("iex");
+    expect(url.searchParams.get("adjustment")).toBe("split");
+    expect(url.searchParams.get("timeframe")).toBe("1Day");
+    expect(url.searchParams.get("end")).toBe("2026-11-27T23:59:59Z");
+    expect(Number(url.searchParams.get("limit"))).toBeLessThanOrEqual(1000);
+    expect(init).toMatchObject({ cache: "no-store", redirect: "error" });
+    expect(result).toMatchObject({ status: "partial", sampleDate: "2026-11-28", asOf: "2026-11-27", previousSession: "2026-11-25", ageDays: 1,
+      coverage: { catalogAssociations: 6, eligibleAssociations: 4, sampled: 4, aligned: 3, unavailable: 1, estimatedRotationDays: 1 } });
+    expect(result.benchmarkReturn).toBeCloseTo(2);
+    expect(result.rows.map(row => row.symbol)).toEqual(["ALFA", "DEL", "BET", "CHAR"]);
+    expect(result.rows[0].returnPercent).toBeCloseTo(10);
+    expect(result.rows[0].relativePercentPoints).toBeCloseTo(8);
+    expect(result.rows[1].returnPercent).toBe(0);
+    expect(result.rows.at(-1)).toMatchObject({ status: "unavailable", returnPercent: null, latestClose: null, relativePercentPoints: null });
+    expect(JSON.stringify(result)).not.toContain("test-secret");
+  });
+  it("requests no more than 40 sampled associations plus SPY and rejects paginated or malformed responses", async () => {
+    vi.mocked(getSecDiscoveryCatalog).mockResolvedValue({ status: "ok", catalog: catalog(Array.from({ length: 95 }, (_, i) => `X${i}`)) });
+    for (const data of [{ bars: { SPY: series() }, next_page_token: "more" }, { bars: [] }, { bars: { SPY: series(), EXTRA: series() } }]) {
+      const fetcher = makeFetch(data);
+      const result = await buildMarketDiscovery(now, config, fetcher);
+      expect(result.status).toBe("unavailable");
+      expect(result.coverage).toMatchObject({ sampled: 40, aligned: 0, unavailable: 40, eligibleAssociations: 95, estimatedRotationDays: 3 });
+      expect(result.rows.every(row => row.returnPercent === null)).toBe(true);
+      const url = new URL(String(fetcher.mock.calls[0][0]));
+      expect(url.searchParams.get("symbols")!.split(",")).toHaveLength(41);
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    }
+  });
+  it("rejects stale or duplicate benchmark data, and never substitutes an older symbol-specific session", async () => {
+    fixture();
+    const stale = await buildMarketDiscovery(now, config, makeFetch({ bars: { SPY: [bar("2026-11-24"), bar("2026-11-25")] } }));
+    expect(stale).toMatchObject({ status: "unavailable", asOf: null, lastObservedSession: "2026-11-25", ageDays: 3, benchmarkReturn: null });
+    const duplicate = await buildMarketDiscovery(now, config, makeFetch({ bars: { SPY: [bar("2026-11-27"), bar("2026-11-27")] } }));
+    expect(duplicate.status).toBe("unavailable");
+    const result = await buildMarketDiscovery(now, config, makeFetch({ bars: { SPY: series(), ALFA: [bar("2026-11-24"), bar("2026-11-27")], BET: [bar("2026-11-25"), bar("2026-11-27", 0)], CHAR: [bar("2026-11-25"), bar("2026-11-28")], DEL: series() } }));
+    expect(result.coverage.aligned).toBe(1);
+    expect(result.rows.map(row => row.symbol)).toEqual(["DEL", "ALFA", "BET", "CHAR"]);
+  });
+  it("does not retrieve data without authorization, catalog, or a candidate cohort; sanitizes provider failures", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => { throw new Error("test-secret"); });
+    const noAuth = await buildMarketDiscovery(now, {}, fetcher);
+    expect(noAuth.status).toBe("unavailable");
+    expect(getSecDiscoveryCatalog).not.toHaveBeenCalled();
+    vi.mocked(getSecDiscoveryCatalog).mockResolvedValue({ status: "unavailable", reason: "not ready" });
+    expect((await buildMarketDiscovery(now, config, fetcher)).status).toBe("unavailable");
+    vi.mocked(getSecDiscoveryCatalog).mockResolvedValue({ status: "ok", catalog: catalog(["SPY", "NVDA"]) });
+    expect((await buildMarketDiscovery(now, config, fetcher)).coverage.sampled).toBe(0);
+    expect(fetcher).not.toHaveBeenCalled();
+    fixture();
+    expect(JSON.stringify(await buildMarketDiscovery(now, config, fetcher))).not.toContain("test-secret");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+  it("excludes the current New York date even after close, and bounds response payload size", async () => {
+    fixture();
+    const afterClose = new Date("2026-11-27T23:00:00Z");
+    const fetcher = makeFetch({ bars: { SPY: [bar("2026-11-25"), bar("2026-11-27")] } });
+    const result = await buildMarketDiscovery(afterClose, config, fetcher);
+    expect(result.status).toBe("unavailable");
+    expect(new URL(String(fetcher.mock.calls[0][0])).searchParams.get("end")).toBe("2026-11-26T23:59:59Z");
+    const oversized = vi.fn<typeof fetch>(async () => new Response("x".repeat(512 * 1024 + 1)));
+    expect((await buildMarketDiscovery(now, config, oversized)).status).toBe("unavailable");
+  });
+  it("coalesces same-day requests including failure results, rotates on the next New York date", async () => {
+    fixture();
+    const fetcher = makeFetch({ bars: { SPY: series(), ALFA: series() } });
+    const refresh = vi.fn((date: Date) => buildMarketDiscovery(date, config, fetcher));
+    const load = createDailyMarketDiscoveryLoader(refresh);
+    const [a, b] = await Promise.all([load(now), load(new Date("2026-11-29T04:59:00Z"))]);
+    expect(a).toEqual(b);
+    await load(now);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    await load(new Date("2026-11-29T05:00:00Z"));
+    expect(refresh).toHaveBeenCalledTimes(2);
+    const failed = vi.fn((date: Date) => buildMarketDiscovery(date, {}, fetcher));
+    const failedLoader = createDailyMarketDiscoveryLoader(failed);
+    await failedLoader(now);
+    await failedLoader(now);
+    expect(failed).toHaveBeenCalledTimes(1);
+  });
+});

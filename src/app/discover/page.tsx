@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { DiscoverySearch } from "@/components/discovery";
 
 export const metadata: Metadata = { title: "Discover US-listed securities" };
@@ -18,6 +19,7 @@ export default async function DiscoverPage({searchParams}:{searchParams:Promise<
       <p className="muted text-sm">Search considers catalog associations, not market performance. Automated scores and event monitoring remain limited to the curated research universe. A search result is not an investment recommendation or a full-market scan.</p>
       <a className="underline text-sm" href="https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data" target="_blank" rel="noreferrer">Official SEC data documentation and coverage limitations</a>
     </section>
+    <Link className="control inline-flex" href="/market-discovery" prefetch={false}>View the daily price screen</Link>
     <DiscoverySearch key={initialQuery} initialQuery={initialQuery}/>
   </div>;
 }

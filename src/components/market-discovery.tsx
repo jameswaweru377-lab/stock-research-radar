@@ -1,0 +1,73 @@
+import Link from "next/link";
+import type { MarketDiscoveryResult } from "../lib/studio/market-discovery";
+
+const count = (value: number | null) => value === null ? "Unavailable" : value.toLocaleString("en-US");
+const change = (value: number | null, suffix = "%") => value === null ? "Unavailable" : `${value > 0 ? "+" : ""}${value.toFixed(2)}${suffix}`;
+const price = (value: number | null) => value === null ? "Unavailable" : value.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 4 });
+
+export function MarketDiscovery({ result }: { result: MarketDiscoveryResult }) {
+  const { coverage } = result;
+  const stats = [
+    { label: "SEC catalog associations", value: count(coverage.catalogAssociations) },
+    { label: "Outside tracked research and SPY", value: count(coverage.eligibleAssociations) },
+    { label: "Today's sample", value: count(coverage.sampled) },
+    { label: "Comparable price moves", value: count(coverage.aligned) },
+    { label: "Sample without comparable prices", value: count(coverage.unavailable) },
+  ];
+  return <div className="space-y-5">
+    <section className="panel p-5 space-y-3" aria-labelledby="discovery-coverage">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="discovery-coverage" className="font-semibold text-lg">Daily coverage</h2>
+        <span className="badge" data-status={result.status === "partial" ? "delayed" : result.status}>{result.status === "ok" ? "Comparable sample" : result.status === "partial" ? "Partial coverage" : "Unavailable"}</span>
+      </div>
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        {stats.map(({label, value}) => <div key={label} className="rounded-xl border border-[var(--line)] p-3">
+          <dt className="muted text-xs">{label}</dt><dd className="font-semibold text-xl tabular-nums">{value}</dd>
+        </div>)}
+      </dl>
+      <p className="muted text-sm">One fixed sample of up to 40 SEC-listed associations rotates each New York calendar day. {coverage.estimatedRotationDays !== null ? <>If the catalog stays unchanged, roughly <strong>{count(coverage.estimatedRotationDays)}</strong> days reach every eligible association once or more.</> : <>The rotation estimate is unavailable until the eligible catalog is known.</>} This does not mean every association has price data. Refreshing this page does not select new symbols. It is not a full-market scan.</p>
+      <p className="muted text-sm">A listing association is not verified as common shares, an active listing or a security you can buy. Prices are joined by symbol only; current provider-to-issuer identity has not been verified. The SEC catalog includes other security types. The existing tracked research and news-monitoring universe is unchanged.</p>
+    </section>
+    <section className="panel p-5 space-y-3" aria-labelledby="market-discovery-reference">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div><h2 id="market-discovery-reference" className="font-semibold text-lg">Market comparison</h2><p className="muted text-sm">SPY (an S&amp;P 500 ETF) is a market reference, not an investment ranking.</p></div>
+        <div className="text-right"><p className="muted text-xs">SPY price change</p><p className="font-semibold text-xl tabular-nums">{change(result.benchmarkReturn)}</p></div>
+      </div>
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+        <div><dt className="muted text-xs">Sample date (New York)</dt><dd>{result.sampleDate}</dd></div>
+        <div><dt className="muted text-xs">Latest comparable session</dt><dd>{result.asOf ?? "Unavailable"}</dd></div>
+        <div><dt className="muted text-xs">Previous comparable session</dt><dd>{result.previousSession ?? "Unavailable"}</dd></div>
+        <div><dt className="muted text-xs">Last observed SPY session</dt><dd>{result.lastObservedSession ?? "Unavailable"}</dd></div>
+        <div><dt className="muted text-xs">SPY age at sample (calendar days)</dt><dd>{count(result.ageDays)}</dd></div>
+        <div><dt className="muted text-xs">Price data retrieved (UTC)</dt><dd className="break-words">{result.retrievedAt ?? "Unavailable"}</dd></div>
+        <div><dt className="muted text-xs">Price source</dt><dd>{result.source}</dd></div>
+        <div><dt className="muted text-xs">Catalog source</dt><dd><a className="underline" href={result.catalogSourceUrl} target="_blank" rel="noreferrer">{result.catalogSource}</a></dd></div>
+        <div><dt className="muted text-xs">Catalog retrieved (UTC)</dt><dd className="break-words">{result.catalogRetrievedAt ?? "Unavailable"}</dd></div>
+      </dl>
+      {result.reason && <p className="rounded-lg bg-[var(--surface)] p-3 text-sm" role="status">{result.reason}</p>}
+      <p className="muted text-sm">Uses split-adjusted daily IEX closing prices in US dollars, with no dividends. IEX is a single-exchange feed, not consolidated US market coverage or real-time trading data. The current New York date is deliberately excluded, even after close. The two observed SPY dates are not a verified consecutive exchange-session calendar. Missing reference days, including holidays, can make the comparison unavailable.</p>
+    </section>
+    <section className="panel overflow-hidden" aria-labelledby="market-discovery-moves">
+      <div className="p-5 space-y-1">
+        <h2 id="market-discovery-moves" className="font-semibold text-lg">Observed price movements</h2>
+        <p className="muted text-sm">Sorted by percentage price change between the two displayed SPY dates, with unavailable rows last. Difference versus SPY means the price change of the security minus the price change of SPY, in percentage points. A rise alone does not establish a good investment.</p>
+      </div>
+      {result.rows.length ? <div role="region" aria-label="Observed price movement table, scroll horizontally for more columns" tabIndex={0} className="overflow-x-auto">
+        <table className="data-table">
+          <caption className="sr-only">Price movements in the daily rotating sample, not an investment ranking</caption>
+          <thead><tr><th scope="col">Ticker / issuer association</th><th scope="col">Exchange</th><th scope="col">Latest close</th><th scope="col" aria-sort="descending">Price change</th><th scope="col">Difference vs SPY</th><th scope="col">Data status</th></tr></thead>
+          <tbody>{result.rows.map(row => <tr key={row.symbol}>
+            <th scope="row" className="max-w-80"><Link href={`/discover/${encodeURIComponent(row.symbol)}`} className="font-semibold underline text-[var(--accent)]">{row.symbol}</Link><p className="muted text-xs font-normal break-words">{row.name}</p></th>
+            <td>{row.exchange}</td><td className="whitespace-nowrap">{price(row.latestClose)}</td><td className="whitespace-nowrap font-semibold">{change(row.returnPercent)}</td><td className="whitespace-nowrap">{change(row.relativePercentPoints, " pp")}</td>
+            <td><span className="badge" data-status={row.status}>{row.status === "ok" ? "Aligned" : "Unavailable"}</span>{row.reason && <p className="muted text-xs mt-1">{row.reason}</p>}</td>
+          </tr>)}</tbody>
+        </table>
+      </div> : <div className="p-5 muted text-sm">No comparable sample is available to display.</div>}
+    </section>
+    <section className="panel p-5 space-y-2">
+      <h2 className="font-semibold">Explore a company further</h2>
+      <p className="muted text-sm">Price movements are observations, not financial health, valuation, news or risk assessments. Before investigating an association further, establish its security type, liquidity and issuer evidence.</p>
+      <div className="flex flex-wrap gap-2"><Link className="control" href="/discover">Search SEC catalog</Link><Link className="control" href="/screener">Tracked company research</Link><Link className="control" href="/data-coverage">Data sources and limitations</Link></div>
+    </section>
+  </div>;
+}

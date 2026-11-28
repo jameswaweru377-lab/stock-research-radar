@@ -27,3 +27,14 @@ The separate push job is scheduled at 09:00 UTC (12:00 Kenya time), and can deli
 ## Further work
 
 Broad licensed real-time consolidated data, independently maintained point-in-time news and calendar coverage, survivorship-aware historical constituents and fundamentals, independently verified strategy performance, confirmed account/device activation, mobile app and production security review require additional authorized evidence or configuration. Do not open paid subscriptions or enable actual trading automatically.
+
+
+## Monitoring and validation additions
+
+The new daily market discovery route samples at most 40 additional SEC ticker/exchange associations and SPY in a single bounded completed-session IEX request. The authenticated `/api/studio/discovery-cron` warms its shared date-keyed cache at 08:00 UTC (11:00 Kenya) daily; page access can also populate it. Price changes are split-adjusted, not dividend-inclusive. The association catalog is not a security-type or tradability guarantee. Holidays, gaps and stale benchmark data can cause an unavailable result, not an invented return. The screen does not calculate financial-health scores for the sample.
+
+The Earnings calendar page separates existing primary issuer announcements from optional provider-estimated report dates. The Alpha Vantage 3-month calendar is disabled by default, requires an independently authorized and licensed free-plan key and explicit enablement, and filters to the curated research symbols. The server caches normalized results (including failure) by date. It does not retry or infer missing dates. Shared cache and warm-instance coalescing limit calls; simultaneous cold-instance misses are not guaranteed atomic. No provider registration or subscription is performed.
+
+An optional active-page news monitor polls the bounded existing news cohort roughly once per minute, using shared server caching, visibility controls, abort/timeout and backoff. It never provides a comprehensive real-time feed or an unattended alert service. Potentially material articles prompt review without predicting direction, and failed freshness checks withhold scores until evidence is refreshed. Existing ranking calculations and historical captures are unchanged.
+
+Device diagnostics test supported local model output with synthetic harmless evidence only after explicit action. They cannot install a model, confirm an unsupported device, or prove actual notification delivery. A visible in-page preview sends no push. Secure owner configuration, server keys and a consenting compatible device are still needed for delivery. The score audit now distinguishes retained captures, unresolved gaps, and future outcomes still pending. The archive is rolling (90 captured sessions); no score performance is established by synthetic tests.

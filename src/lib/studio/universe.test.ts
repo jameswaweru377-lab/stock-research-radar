@@ -36,3 +36,14 @@ describe("bounded curated universe",()=>{
   const news=await getUniverseNews();expect(news.status).toBe("unavailable");expect(news.items[0].material).toBe(true);
  });
 });
+
+describe("shared normalized universe freshness",()=>{
+ it("does not call stale cached news current or discard its possible material events",async()=>{
+   const {assessUniverseNewsFreshness}=await import("./universe");
+   const stale=assessUniverseNewsFreshness(n(["NVDA"],true),new Date("2026-11-29T00:05:01Z"));
+   expect(stale.status).toBe("unavailable");
+   expect(stale.reason).toMatch(/stale/i);
+   expect(stale.items[0].material).toBe(true);
+   expect(assessUniverseNewsFreshness(n(["NVDA"]),new Date("2026-11-29T00:01:00Z")).status).toBe("ok");
+ });
+});

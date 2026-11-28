@@ -1,4 +1,5 @@
 /** Stable, intentionally small cohorts share provider caches across routes. */
+import { unstable_cache } from "next/cache";
 import { researchSymbols } from "../data/seed";
 import { getPerformanceBundle } from "./performance";
 import { getNewsEvidence } from "./news";
@@ -19,7 +20,7 @@ export async function getUniversePerformance(requested: string[]):Promise<Record
  else if(benchmarks.length)combined.SPY=benchmarks[0];
  return Object.fromEntries(symbols.map(s=>[s,combined[s]??unavailablePerformance(s,"The bounded history cohort returned no validated evidence.")]));
 }
-export async function getUniverseNews():Promise<NewsEvidence>{
+async function loadUniverseNews():Promise<NewsEvidence>{
  const results=await Promise.all(researchCohorts.map(group=>getNewsEvidence(group).catch(noNews)));
  const items=new Map<string,NewsItem>();
  let invalid=false;
@@ -33,4 +34,24 @@ export async function getUniverseNews():Promise<NewsEvidence>{
  const ok=!invalid&&results.every(r=>r.status==="ok")&&dates.every(Number.isFinite);
  const notes=[...new Set(results.map(r=>r.reason).filter(Boolean))].join(" ");
  return {status:ok?"ok":"unavailable",source:"Alpaca News",retrievedAt:dates.every(Number.isFinite)?new Date(Math.min(...dates)).toISOString():null,reason:`Checked ${results.length} bounded research cohorts. ${ok?"":"Coverage incomplete; affected scores are withheld. "}${invalid?"Conflicting provider identifiers were encountered. ":""}${notes}`,items:[...items.values()].sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt))};
+}
+
+/** All consumers share the same fixed, parameterless normalized cache key.
+ * Revalidation is lazy, only on access. No subscription or background poll.
+ * Next may serve a previous response during revalidation; its original
+ * retrieval timestamp is preserved and checked by downstream ranking gates.
+ */
+const cachedUniverseNews=unstable_cache(loadUniverseNews,["studio-universe-news-v2"],{revalidate:60});
+let pendingNews:Promise<NewsEvidence>|undefined;
+export function assessUniverseNewsFreshness(evidence:NewsEvidence,now=new Date()):NewsEvidence{
+ const age=now.valueOf()-Date.parse(evidence.retrievedAt??"");
+ if(evidence.status==="ok"&&(!Number.isFinite(age)||age< -60_000||age>300_000)){
+  return {...evidence,status:"unavailable",reason:"The shared news retrieval is stale or invalid; scores are withheld pending a fresh check. "+(evidence.reason??"")};
+ }
+ return evidence;
+}
+export async function getUniverseNews():Promise<NewsEvidence>{
+ if(!pendingNews)pendingNews=(process.env.NODE_ENV==="test"?loadUniverseNews():cachedUniverseNews()).finally(()=>{pendingNews=undefined;});
+ const result=await pendingNews;
+ return process.env.NODE_ENV==="test"?result:assessUniverseNewsFreshness(result);
 }

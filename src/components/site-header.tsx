@@ -6,6 +6,8 @@ import { useRef, useState, useSyncExternalStore } from "react";
 
 const navigation = [
   { href: "/", label: "Overview", icon: "overview" },
+  { href: "/market-discovery", label: "Market discovery", icon: "analysis" },
+  { href: "/calendar", label: "Earnings calendar", icon: "nightly" },
   { href: "/discover", label: "Discover US listings", icon: "search" },
   { href: "/research-board", label: "Research board", icon: "board" },
   { href: "/screener", label: "Screener", icon: "screener" },
@@ -122,7 +124,7 @@ export function SiteHeader() {
           <nav id="mobile-navigation" aria-label="Advanced navigation" className="radar-mobile-nav" hidden={!mobileOpen}>
             <p>Research tools &amp; settings</p>
             {navigation.filter(({href}) => !mainNavigation.some(item => item.href === href) && href !== "/notifications").map(({ href, label, icon }) => (
-              <Link key={href} href={href} className="radar-nav-link" aria-current={isCurrent(pathname, href) ? "page" : undefined} onClick={() => setMobileOpen(false)}>
+              <Link key={href} href={href} prefetch={href === "/market-discovery" || href === "/calendar" ? false : undefined} className="radar-nav-link" aria-current={isCurrent(pathname, href) ? "page" : undefined} onClick={() => setMobileOpen(false)}>
                 <RadarIcon name={icon} /> {label}
               </Link>
             ))}
