@@ -1,0 +1,9 @@
+/** Runs before the workspace paints so a saved theme is not replaced by a flash of light. */
+export const themeBootstrapScript = `(function() {
+  var theme;
+  try { theme = localStorage.getItem("radar.theme"); } catch {}
+  if (theme !== "light" && theme !== "dark") {
+    theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  document.documentElement.dataset.theme = theme;
+})();`;

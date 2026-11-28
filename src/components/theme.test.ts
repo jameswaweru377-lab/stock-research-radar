@@ -1,0 +1,32 @@
+import { runInNewContext } from "node:vm";
+import { describe, expect, it } from "vitest";
+import { themeBootstrapScript } from "./theme";
+
+function initialTheme(saved: string | null, darkSystem = false, blocked = false) {
+  const document = { documentElement: { dataset: {} as { theme?: string } } };
+  runInNewContext(themeBootstrapScript, {
+    document,
+    localStorage: { getItem: () => {
+      if (blocked) throw new Error("Storage access blocked");
+      return saved;
+    } },
+    window: { matchMedia: () => ({ matches: darkSystem }) },
+  });
+  return document.documentElement.dataset.theme;
+}
+
+describe("theme bootstrapping before the workspace paints", () => {
+  it("restores the user's light selection even on a dark system", () => {
+    expect(initialTheme("light", true)).toBe("light");
+  });
+  it("restores the user's dark selection even on a light system", () => {
+    expect(initialTheme("dark", false)).toBe("dark");
+  });
+  it("honors the system theme when there is no valid stored preference", () => {
+    expect(initialTheme(null, true)).toBe("dark");
+    expect(initialTheme("unknown", false)).toBe("light");
+  });
+  it("continues to honor system preference when storage access fails", () => {
+    expect(initialTheme(null, true, true)).toBe("dark");
+  });
+});
