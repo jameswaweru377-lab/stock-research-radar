@@ -1,8 +1,8 @@
 import {dailyReportConfig} from './daily-report-server';
-import {runLuna,type LunaReport} from './luna';
+import {runLuna,makeRequest,type LunaReport} from './luna';
 import {checkModel,providerFailure} from './luna-diagnostics';
 import {readProviderUsage,type TokenPeriod} from './luna-usage';
-import {verificationCandidates} from './luna-verification';
+import {verificationCandidates,rankedVerificationScope,groupVerificationCandidates} from './luna-verification';
 import type {StudioSnapshot,NewsEvidence} from './types';
 export function lunaEnabled(){return process.env.RADAR_PRIVATE_SITE_ENABLED==='true'&&process.env.RADAR_LUNA_ENABLED==='true'&&!!process.env.OPENAI_API_KEY}
 async function rpc(name:string,body:Record<string,unknown>={}){
@@ -27,12 +27,14 @@ export async function contributeLuna(getNews:()=>Promise<NewsEvidence>,mode:'man
   // Prove the ledger is reachable before any paid provider request.
   const ledger=await rpc('read') as {dayUsed:number;monthUsed:number;dayTokens?:TokenPeriod;monthTokens?:TokenPeriod;reports:LunaReport[]};
   if(ledger.dayUsed>=20||ledger.monthUsed>=600)return {...ledger,status:'no-permit'};
+  const started=Date.now();let lastReservation=0;
   const snapshot=getSnapshot?await getSnapshot().catch(()=>null):null;
   const feed=snapshot&&(snapshot.news.status==='ok'||mode==='verification')?snapshot.news:await getNews(),now=new Date();
   let reason:string|undefined,reservedKey:string|undefined;
-  const status=await runLuna(feed,now,async keys=>{
-   const key=await rpc('reserve',{p_keys:keys});if(typeof key==='string'){reservedKey=key;return key;}return null;
-  },async request=>{
+  const reserve=async(keys:string[])=>{
+   const key=await rpc('reserve',{p_keys:keys});if(typeof key==='string'){reservedKey=key;lastReservation=Date.now();return key;}return null;
+  };
+  const infer=async(request:ReturnType<typeof makeRequest>)=>{
    try{
    const response=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+process.env.OPENAI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify(request),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000)});
    if(!response.ok){reason=providerFailure(response.status);return null;}
@@ -41,9 +43,33 @@ export async function contributeLuna(getNews:()=>Promise<NewsEvidence>,mode:'man
    if(usage&&reservedKey){try{if(await rpc('record_usage',{p_key:reservedKey,p_input:usage.input,p_output:usage.output})!==true)console.warn('[luna] token usage not recorded');}catch{console.warn('[luna] token usage not recorded');}}
    return parsed;
    }catch{reason='network-or-response-error';return null;}
-  },async(report:LunaReport)=>{reason='report-save-failed';if(await rpc('save',{p_key:report.key,p_report:report})!==true)throw Error('Report not saved')},mode,snapshot?verificationCandidates(snapshot,now):[]);
+  };
+  const save=async(report:LunaReport)=>{reason='report-save-failed';if(await rpc('save',{p_key:report.key,p_report:report})!==true)throw Error('Report not saved')};
+  const candidates=snapshot?verificationCandidates(snapshot,now):[];
+  const scope=snapshot?rankedVerificationScope(snapshot,now):[];
+  const groups=groupVerificationCandidates(candidates,ledger.reports,now);
+  const scan={screened:scope.length,eligible:candidates.length,skipped:scope.length-candidates.length,alreadyReviewed:candidates.length-groups.reduce((n,g)=>n+g.symbols.length,0),reviewed:0,requests:0,rankings:scope.map(c=>({symbol:c.symbol,score:c.score})),deferred:groups.reduce((n,g)=>n+g.symbols.length,0)};
+  let status='no-events';
+  async function runOne(kind:'manual'|'automatic'|'verification',events:typeof groups=[]){
+   reservedKey=undefined;
+   const result=await runLuna(feed,now,reserve,infer,save,kind,events);
+   if(reservedKey){scan.requests++;}
+   if(result==='completed'&&events.length){scan.reviewed+=events[0].symbols.length;scan.deferred-=events[0].symbols.length;}
+   return result;
+  }
+  if(mode!=='verification')status=await runOne(mode);
+  if(mode!=='manual'&&snapshot&&status!=='unavailable'){
+   for(const group of groups){
+    if(scan.requests>=3||ledger.dayUsed+scan.requests>=15||ledger.monthUsed+scan.requests>=600||Date.now()-started>175000)break;
+    if(lastReservation){const delay=Math.max(0,61000-(Date.now()-lastReservation));if(Date.now()-started+delay>175000)break;await new Promise(resolve=>setTimeout(resolve,delay));}
+    const result=await runOne('verification',[group]);
+    if(result==='unavailable'){status=result;break;}
+    if(result==='completed'||status!=='completed')status=result;
+   }
+  }
+  if(mode==='verification'&&scan.alreadyReviewed>0&&scan.deferred===0&&scan.reviewed===0)status='already-reviewed';
   const data=await rpc('read') as {dayUsed:number;monthUsed:number;dayTokens?:TokenPeriod;monthTokens?:TokenPeriod;reports:LunaReport[]};
-  if(status==='unavailable'){reason=reason??'ledger-or-reservation-failed';console.warn('[luna] '+reason);return {...data,status,reason};}
-  return {...data,status};
+  if(status==='unavailable'){reason=reason??'ledger-or-reservation-failed';console.warn('[luna] '+reason);return {...data,status,reason,...(mode!=='manual'?{scan}:{})};}
+  return {...data,status,...(mode!=='manual'?{scan}:{})};
  }catch{return {status:'unavailable',dayUsed:null,monthUsed:null,reports:[]}}
 }

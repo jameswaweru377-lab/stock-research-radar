@@ -2,7 +2,8 @@
 import {useEffect,useRef,useState} from 'react';
 import type {TokenPeriod} from '../lib/studio/luna-usage';
 import type {LunaReport} from '../lib/studio/luna';
-type Reading={status:string;reason?:string;dayUsed?:number|null;monthUsed?:number|null;dayTokens?:TokenPeriod;monthTokens?:TokenPeriod;reports?:LunaReport[]};
+type Scan={screened:number;eligible:number;skipped:number;alreadyReviewed:number;reviewed:number;requests:number;deferred:number;rankings:{symbol:string;score:number|null}[]};
+type Reading={scan?:Scan;status:string;reason?:string;dayUsed?:number|null;monthUsed?:number|null;dayTokens?:TokenPeriod;monthTokens?:TokenPeriod;reports?:LunaReport[]};
 export function LunaEventPanel({checkedAt,active}:{checkedAt:number|null;active:boolean}){
  const [reading,setReading]=useState<Reading>({status:'waiting'});
  const [busy,setBusy]=useState(false);
@@ -28,9 +29,11 @@ export function LunaEventPanel({checkedAt,active}:{checkedAt:number|null;active:
  return <section id="ai-verification" className="panel space-y-3 p-4" aria-label="Optional AI research contributor">
  <div className="flex flex-wrap justify-between gap-2"><h2 className="font-semibold">GPT-6 Luna · Research contributor</h2><span className="badge">{reading.status==='disabled'?'Disabled':reading.status==='waiting'?'Waiting':reading.status==='unavailable'?'Unavailable':'Optional AI'}</span></div>
  <p className="muted text-sm">Interprets selected publisher reports, not verified events or price predictions. No private portfolio information is sent. Research scores and monitoring remain independent.</p>
- <p className="muted text-sm">Automatic daily screening prioritizes recent material news, then high-priority shortlist evidence gaps. Refreshing does not use OpenAI.</p>
+ <p className="muted text-sm">Automatic daily screening checks the top 15 ranked companies, prioritizes material news, and groups unresolved evidence gaps. Refreshing does not use OpenAI.</p>
  <button type="button" className="control" disabled={busy||reading.status!=='ready'||!active||checkedAt===null||attempted.current} onClick={()=>run('manual')}>{busy?'Analyzing…':'Analyze one news event'}</button>
- <button type="button" className="control" disabled={busy||reading.status!=='ready'||attempted.current} onClick={()=>run('verification')}>{busy?'Analyzing…':'Review one shortlist stock'}</button>
+ <button type="button" className="control" disabled={busy||reading.status!=='ready'||attempted.current} onClick={()=>run('verification')}>{busy?'Analyzing…':'Review top 15 shortlist stocks'}</button>
+ {reading.status==='already-reviewed'&&<p role="status" className="muted text-sm">Eligible evidence already reviewed; no new request needed.</p>}
+ {reading.scan&&<div className="rounded-xl border border-[var(--line)] p-3 space-y-1" aria-label="Shortlist screening results"><h3 className="font-semibold text-sm">Top 15 screening result</h3><p className="text-sm">{reading.scan.screened} screened · {reading.scan.skipped} sufficient evidence · {reading.scan.eligible} flagged · {reading.scan.alreadyReviewed} previously reviewed · {reading.scan.reviewed} newly reviewed · {reading.scan.deferred} unresolved/deferred · {reading.scan.requests} AI requests</p><p className="muted text-xs">Scores before review: {reading.scan.rankings.map(r=>r.symbol+' '+r.score+'/100').join(' · ')||'No eligible ranking'}. AI does not alter scores without verified evidence.</p></div>}
  {reading.status==='no-events'&&<p role="status" className="muted text-sm">No eligible fresh evidence to review.</p>}
  {reading.status==='no-permit'&&<p role="status" className="muted text-sm">No unused eligible issue or budget available.</p>}
  <button type="button" className="control" disabled={diagnostic==='checking'||busy} onClick={diagnose}>Check AI model access (no inference)</button>
