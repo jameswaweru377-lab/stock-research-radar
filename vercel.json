@@ -15,6 +15,10 @@
     {
       "path": "/api/studio/luna-cron",
       "schedule": "0 13 * * *"
+    },
+    {
+      "path": "/api/studio/issuer-screen-cron",
+      "schedule": "0 8 * * *"
     }
   ]
 }

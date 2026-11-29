@@ -2,6 +2,7 @@ import { normalizeIssuerEvents, assessShareCounts, type IssuerEventEvidence, typ
 import { createSecClient, isSecUserAgentConfigured } from "./client";
 import { calculateFinancialRatios, extractFinancialFactHistory, extractFinancialFacts, findSecTicker, normalizeCik, normalizeRecentFilings, type FinancialRatio } from "./normalize";
 import type { SecFinancialFact, SecFiling } from "./types";
+import type { SecListingAssociation } from "./discovery-catalog";
 
 export type SecIssuerIdentity = { entityType:string; sic:string; sicDescription:string; listings:{symbol:string;exchange:string}[] };
 /** Preserve only verified-shape SEC submission metadata; do not invent a sector or listing. */
@@ -31,7 +32,16 @@ export async function getSecResearch(symbol: string): Promise<SecResearchResult>
     if (!issuer) return { status: "unavailable", reason: "Ticker is not present in the SEC company ticker file." };
     const cik = normalizeCik(issuer.cik_str);
     if (!cik) return { status: "error", reason: "SEC returned an invalid CIK." };
-    const [companyFacts, submissions] = await Promise.all([
+    return await researchByCik(client,cik,issuer.ticker,issuer.title);
+
+  } catch (error) {
+    return { status: "error", reason: error instanceof Error ? error.message : "SEC data request failed." };
+  }
+}
+
+
+async function researchByCik(client:ReturnType<typeof createSecClient>,cik:string,symbol:string,name:string):Promise<SecResearchResult>{
+  const [companyFacts, submissions] = await Promise.all([
       client.getCompanyFacts(cik), client.getSubmissions(cik),
     ]);
     if (normalizeCik(companyFacts.cik) !== cik || normalizeCik(submissions.cik) !== cik) {
@@ -42,14 +52,24 @@ export async function getSecResearch(symbol: string): Promise<SecResearchResult>
     const history = extractFinancialFactHistory(companyFacts);
     return {
       status: "ok", source: "SEC EDGAR Company Facts and Submissions",
-      symbol: issuer.ticker, company: issuer.title, cik, retrievedAt,
+      symbol, company: name, cik, retrievedAt,
       facts: extractFinancialFacts(companyFacts), history, ratios: calculateFinancialRatios(history),
       filings: normalizeRecentFilings(submissions),
       events: normalizeIssuerEvents(submissions, cik, retrievedAt, now),
       ownership: assessShareCounts(companyFacts, cik, retrievedAt, now),
       identity: readSecIssuerIdentity(submissions),
     };
-  } catch (error) {
-    return { status: "error", reason: error instanceof Error ? error.message : "SEC data request failed." };
-  }
+}
+
+/** Only use trusted, normalized SEC directory associations. Verify CIK and listing against submissions.
+ * Avoid an extra full ticker-file lookup for each issuer in the market-wide batch. */
+export async function getSecResearchByAssociation(row:SecListingAssociation):Promise<SecResearchResult>{
+  const userAgent=process.env.SEC_USER_AGENT;
+  if(!userAgent||!isSecUserAgentConfigured(userAgent))return {status:"unavailable",reason:"SEC contact details are not configured."};
+  if(!/^\d{10}$/.test(row.cik)||row.cik==="0000000000"||!/^[A-Z][A-Z0-9.-]{0,9}$/.test(row.symbol))return {status:"error",reason:"Invalid SEC association."};
+  try{
+    const result=await researchByCik(createSecClient(userAgent,cachedSecFetch),row.cik,row.symbol,row.name);
+    if(result.status==="ok"&&!result.identity?.listings.some(l=>l.symbol===row.symbol&&l.exchange.toUpperCase()===row.exchange.toUpperCase()))return {status:"error",reason:"SEC listing association did not match submissions."};
+    return result;
+  }catch{return {status:"error",reason:"SEC issuer evidence unavailable."};}
 }

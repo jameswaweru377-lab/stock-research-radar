@@ -4,6 +4,7 @@ import type { CompanyResearch, PerformanceEvidence } from "./types";
 import { researchSymbols } from "../data/seed";
 
 import { DISCOVERED_RESEARCH_LIMIT } from "./research-capacity";
+import { financialScreenPriority, type IssuerScreenRecord } from "./market-wide-research";
 const known = new Set<string>([...researchSymbols, "SPY"]);
 const dayFormat = new Intl.DateTimeFormat("en-CA", {timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"});
 const validDay = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10)===s;
@@ -16,7 +17,7 @@ export function emptyCandidatePool(now = new Date(), reason = "Daily discovery e
   return {sampleDate:dayFormat.format(now),asOf:null,sampled:0,candidates:[],reason};
 }
 /** Price movement only prioritizes research work; it never supplies an overall score. */
-export function selectResearchCandidates(result: MarketDiscoveryResult, now = new Date()): CandidatePool {
+export function selectResearchCandidates(result: MarketDiscoveryResult, now = new Date(), screen:readonly IssuerScreenRecord[]=[]): CandidatePool {
   const base = emptyCandidatePool(now);
   if (result.sampleDate !== base.sampleDate || !["ok","partial"].includes(result.status) || !validDay(result.asOf) ||
       result.asOf >= result.sampleDate || !validDay(result.previousSession) || result.previousSession >= result.asOf ||
@@ -27,9 +28,11 @@ export function selectResearchCandidates(result: MarketDiscoveryResult, now = ne
   const seenSymbols=new Set<string>(), seenIssuers=new Set<string>();
   const eligible=result.rows.filter(row=>row.status==="ok" && /^[A-Z][A-Z0-9]{0,9}$/.test(row.symbol) && !known.has(row.symbol) &&
     /^\d{10}$/.test(row.cik) && row.cik!=="0000000000" && ["NYSE","NASDAQ","NYSE AMERICAN","NYSE MKT","AMEX","NYSE ARCA","CBOE","CBOE BZX","CBOE EDGX"].includes(exchange(row.exchange)) &&
-    finite(row.latestClose) && row.latestClose>=5 && finite(row.returnPercent) && Math.abs(row.returnPercent)<=20 && finite(row.trend?.weekRelative) && finite(row.trend?.monthRelative) && Math.abs(row.trend.weekRelative)<=35 && Math.abs(row.trend.monthRelative)<=80 && finite(row.relativePercentPoints) &&
+    finite(row.latestClose) && row.latestClose>=5 && finite(row.returnPercent) && Math.abs(row.returnPercent)<=20 && finite(row.relativePercentPoints) &&
     Math.abs(row.relativePercentPoints-(row.returnPercent-result.benchmarkReturn!))<1e-7 && validTime(row.retrievedAt) &&
     Date.parse(row.retrievedAt)<=now.valueOf() && now.valueOf()-Date.parse(row.retrievedAt)<=36*3600000 && typeof row.name==="string" && row.name.length>0 && row.name.length<=240)
+    ;
+  const trending=eligible.filter(row=>finite(row.trend?.weekRelative)&&finite(row.trend?.monthRelative)&&Math.abs(row.trend!.weekRelative!)<=35&&Math.abs(row.trend!.monthRelative!)<=80)
     .sort((a,b)=>b.trend!.monthRelative!-a.trend!.monthRelative! || b.trend!.weekRelative!-a.trend!.weekRelative! || a.symbol.localeCompare(b.symbol));
   const candidates:MarketDiscoveryRow[]=[];
   const add=(rows:MarketDiscoveryRow[],limit:number)=>{
@@ -42,12 +45,17 @@ export function selectResearchCandidates(result: MarketDiscoveryResult, now = ne
   };
   // Diversify the work queue: steady leaders, improving laggards, and
   // a deterministic daily exploration cohort independent of daily winners.
-  const stable=eligible.filter(r=>r.trend!.weekRelative!>=0&&r.trend!.monthRelative!>=0);
-  const recovery=eligible.filter(r=>r.trend!.monthRelative!<0&&r.trend!.weekRelative!>0)
+  const stable=trending.filter(r=>r.trend!.weekRelative!>=0&&r.trend!.monthRelative!>=0);
+  const recovery=trending.filter(r=>r.trend!.monthRelative!<0&&r.trend!.weekRelative!>0)
     .sort((a,b)=>b.trend!.weekRelative!-a.trend!.weekRelative!||a.symbol.localeCompare(b.symbol));
   const hash=(symbol:string)=>{let n=2166136261;for(const c of base.sampleDate+symbol)n=Math.imul(n^c.charCodeAt(0),16777619);return n>>>0;};
-  const exploration=[...eligible].sort((a,b)=>hash(a.symbol)-hash(b.symbol)||a.symbol.localeCompare(b.symbol));
-  add(stable,8);add(recovery,6);add(exploration,DISCOVERED_RESEARCH_LIMIT-candidates.length);
+  const exploration=[...trending].sort((a,b)=>hash(a.symbol)-hash(b.symbol)||a.symbol.localeCompare(b.symbol));
+  const priorities=financialScreenPriority(screen,now);
+  const financial=eligible.filter(row=>priorities.has(row.cik)).sort((a,b)=>priorities.get(b.cik)!-priorities.get(a.cik)!||a.symbol.localeCompare(b.symbol));
+  add(financial,Math.floor(DISCOVERED_RESEARCH_LIMIT/2));
+  // Keep room for price-led discovery and independent exploration.
+  const remaining=DISCOVERED_RESEARCH_LIMIT-candidates.length;
+  add(stable,Math.min(8,Math.floor(remaining*.4)));add(recovery,Math.min(6,Math.floor(remaining*.3)));add(exploration,DISCOVERED_RESEARCH_LIMIT-candidates.length);
   return {sampleDate:result.sampleDate,asOf:result.asOf,sampled:result.rows.length,candidates,reason:candidates.length?(result.status==="partial"?`Partial price coverage: ${result.rows.filter(row=>row.status==="ok").length} of ${result.rows.length} listings comparable.`:null):"No discovery associations met the multi-period price, volatility and exchange screen."};
 }
 /** SEC SIC divisions, not inferred GICS sectors. Financial institutions require a separate rubric. */
@@ -77,3 +85,4 @@ export function candidateBenchmarkMatches(reference:PerformanceEvidence|undefine
     reference.latestClose!==null&&reference.latestClose===market.latestClose&&reference.source===market.source&&reference.adjustmentMethod===market.adjustmentMethod&&
     finite(reference.returns["1y"])&&reference.returns["1y"]===market.returns["1y"];
 }
+

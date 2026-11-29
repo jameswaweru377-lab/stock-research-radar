@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { getDailyMarketDiscovery } from "./market-discovery";
+import { getIssuerScreen } from "./market-wide-research.server";
 import { selectResearchCandidates, emptyCandidatePool, discoveryProfile, candidateBenchmarkMatches, type CandidatePool } from "./research-candidates";
 import { discoveryCohorts } from "./research-capacity";
 import { getPerformanceBundle } from "./performance";
@@ -12,7 +13,7 @@ import { unavailableFundamentals, unavailablePerformance } from "./snapshot-logi
 import type { FundamentalEvidence, NewsEvidence, PerformanceEvidence } from "./types";
 
 export async function getDailyResearchPool():Promise<CandidatePool>{
-  try{return selectResearchCandidates(await getDailyMarketDiscovery());}
+  try{const [market,screen]=await Promise.all([getDailyMarketDiscovery(),getIssuerScreen()]);return selectResearchCandidates(market,new Date(),screen.records);}
   catch{return emptyCandidatePool();}
 }
 const candidateNews=unstable_cache(async (symbols:string[])=>getNewsEvidence(symbols),["rotating-research-news-v1"],{revalidate:60});
@@ -79,3 +80,4 @@ const cachedDiscoveredFinancials=unstable_cache(assessDiscoveredFinancials,["rot
 export function getDiscoveredFinancials(pool:CandidatePool,symbol:string,price:number|null){
   return (process.env.NODE_ENV==="test"?assessDiscoveredFinancials:cachedDiscoveredFinancials)(pool,symbol,price);
 }
+
