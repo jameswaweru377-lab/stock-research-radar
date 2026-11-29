@@ -39,3 +39,8 @@
 .tiles { grid-template-columns:repeat(auto-fit,minmax(76px,1fr)); }
 .tileHeading {display:flex; align-items:center; justify-content:space-between; gap:5px;}
 .mapTile strong {color:var(--ink);}
+
+
+.mapHeading h2 { font-size: 18px; font-weight: 600; letter-spacing: -.015em; }
+.heading h3, .mapTile strong, .tile strong { font-weight: 600; }
+.mapChange { font-weight: 600; }
