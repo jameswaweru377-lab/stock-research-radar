@@ -1,4 +1,5 @@
 "use client";
+import { useCurrency } from "./currency";
 
 import { useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
 import { CompanyLogo } from "./company-logo";
@@ -52,6 +53,8 @@ function eventLabel(event: PortfolioEvent) {
 }
 
 export function PaperPortfolio() {
+  const {format}=useCurrency();
+  const usd=(cents:number)=>format(cents/100);
   const raw = useSyncExternalStore<StorageSnapshot>(subscribe, getSnapshot, getServerSnapshot);
   const read = useMemo(() => {
     if (raw === serverSnapshot) return { status: "loading" as const };
@@ -208,7 +211,7 @@ export function PaperPortfolio() {
                 <div><dt>Return vs start</dt><dd>{portfolio.events[0].equityAfterCents > 0 ? ((metrics.equityCents / portfolio.events[0].equityAfterCents - 1) * 100).toFixed(2) + "%" : "Unavailable"}</dd></div>
                 <div><dt>Benchmark return</dt><dd>Unavailable</dd><small>No aligned benchmark ledger</small></div>
               </dl>
-              <WorkspaceChart points={portfolio.events.map(event=>({date:event.at,value:event.equityAfterCents/100}))} label="Hypothetical equity after recorded ledger events (event order)" format={value=>money.format(value)}/>
+              <WorkspaceChart points={portfolio.events.map(event=>({date:event.at,value:event.equityAfterCents/100}))} label="Hypothetical equity after recorded ledger events (event order)" format={format}/>
               <p className="studio-meta">Event order, not regularly spaced daily prices. User-entered hypothetical marks and fills, including simulated fees. No benchmark line is shown without aligned source data.</p>
             </section>
             <section className="panel" aria-labelledby="risk-heading">
