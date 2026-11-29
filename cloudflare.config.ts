@@ -1,4 +1,4 @@
-import { bindings, defineConfig, defineWorker } from "cf/config";
+import { bindings, defineConfig, defineWorker, triggers } from "cf/config";
 
 export default defineConfig({
   worker: defineWorker({
@@ -11,8 +11,10 @@ export default defineConfig({
       notFoundHandling: "none",
       runWorkerFirst: true,
     },
+    triggers: [triggers.scheduled({ schedule: "*/15 * * * *" })],
     env: {
       ASSETS: bindings.assets(),
+      RADAR_WORKFLOW_ENABLED: bindings.text("true"),
       RADAR_PRIVATE_SITE_ENABLED: bindings.text("true"),
       RADAR_LUNA_ENABLED: bindings.text("true"),
       RADAR_STUDIO_REPORT_ENABLED: bindings.text("true"),

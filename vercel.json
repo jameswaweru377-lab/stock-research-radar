@@ -12,5 +12,8 @@
       "path": "/api/studio/push-cron",
       "schedule": "0 9 * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": false
+  }
 }
