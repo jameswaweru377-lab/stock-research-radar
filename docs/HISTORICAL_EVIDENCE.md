@@ -19,3 +19,13 @@ Add `--write` after applying the migration and configuring the existing server-s
 Shadow evidence counts only verified, point-in-time observations. It collapses repeated event IDs and excludes known conflicts. It is an offline feature. The production score still uses its current inputs and weights.
 
 Permanent retention and forecast-source licensing are separate from endpoint access. Historical analyst and news collection remains disabled while the account's retention permissions are unconfirmed. No provider, AI, hosting or quota settings change with this migration.
+
+## SEC company facts
+
+Apply `0013_historical_sec_facts.sql` after the filing migration. Use the official [EDGAR ZIPs](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) to process up to five issuers at a time.
+
+```sh
+python -m quant.historical_sec_facts --submissions submissions.zip --company-facts companyfacts.zip 320193 789019 1045810
+```
+
+Add `--write` to import filing metadata first and then facts in replay-safe batches. The importer accepts eight US-GAAP concepts in USD from matching periodic reports. The database joins each fact to its filing accession and preserves EDGAR acceptance and first observed timestamps. It caps the archive at 100,000 observations. The private verified view excludes conflicting values within an accession and reporting period. When replaying decisions, filter by both timestamps and preserve the distinction between the reported period and disclosure date. No rankings consume the new table yet.
