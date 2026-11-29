@@ -1,5 +1,5 @@
-import { cronAuthorized } from "@/lib/studio/daily-report-server";
-import { runDailyIssuerScreen } from "@/lib/studio/market-wide-research.server";
+import { cronAuthorized } from "../../../../lib/studio/daily-report-server";
+import { runDailyIssuerScreen } from "../../../../lib/studio/market-wide-research.server";
 
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
