@@ -75,7 +75,7 @@ async function verifyAccount(cfg: Config, token: string | null): Promise<Verifie
   const name=typeof user.user_metadata?.full_name==="string"?user.user_metadata.full_name.slice(0,100):null;
   return { id: user.id, email: user.email, token, name, avatar };
 }
-function accountInfo(user: VerifiedAccount | null) { return user ? { id: user.id, email: user.email, name:user.name, avatar:user.avatar } : null; }
+function accountInfo(user: VerifiedAccount | null) { return user ? { id: user.id, email: user.email, ...(user.name ? {name:user.name} : {}), ...(user.avatar ? {avatar:user.avatar} : {}) } : null; }
 async function bodyJson(request: Request): Promise<Record<string, unknown>> {
   if (!request.headers.get("content-type")?.toLowerCase().match(/^application\/json(?:\s*;|$)/)) throw new AccountError("JSON is required.", 415);
   const length = Number(request.headers.get("content-length") ?? "0");
