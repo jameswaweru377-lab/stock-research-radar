@@ -1,4 +1,5 @@
 "use client";
+import { useCurrency } from "./currency";
 
 import Link from "next/link";
 import { CompanyLogo } from "./company-logo";
@@ -6,7 +7,7 @@ import { useSyncExternalStore, type ReactNode, type KeyboardEvent } from "react"
 import type { CompanyResearch, StudioSnapshot } from "@/lib/studio/types";
 import { companyResearchSummary, companyTabs, companyTabFromHash, safeCompanyForDetails, type CompanyTab } from "@/lib/studio/stock-detail";
 import { chartReturn, deltaFromReturn } from "@/lib/studio/stock-chart";
-import { usd, percent } from "@/lib/data/format";
+import { percent } from "@/lib/data/format";
 import { WatchlistButton } from "./watchlist-button";
 import { useStockPerformance, StockTechnicals, type StockPerformanceReading } from "./stock-performance";
 import { StockPriceChart } from "./stock-price-chart";
@@ -22,7 +23,7 @@ type Profile={symbol:string;name:string;sector:string;industry:string;question:s
 type FinancialPreview={label:string;value:string;date:string|null};
 type StudioReading=ReturnType<typeof useStudioEvidence>;
 const timeFormat=new Intl.DateTimeFormat("en-KE",{timeZone:"Africa/Nairobi",dateStyle:"medium",timeStyle:"short"});
-const compactUsd=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",notation:"compact",maximumFractionDigits:2});
+
 const positive=(n:number)=>n>0?"+":"";
 const evidenceTime=(stamp:string|null|undefined)=>stamp&&Number.isFinite(Date.parse(stamp))?timeFormat.format(new Date(stamp))+" EAT":"Unavailable";
 
@@ -39,6 +40,8 @@ function changeTab(tab:CompanyTab){
 const tone=(value:string)=>value==="Strong"||value==="Healthy"||value==="Evidence assessed"?"positive":value==="Under review"||value==="Check needed"||value==="Weak"?"warning":undefined;
 
 export function StockIdentity({stock,reading,summary}:{stock:Profile;reading:StockPerformanceReading;summary:ReturnType<typeof companyResearchSummary> & {loading?:boolean}}){
+  const {format,currency}=useCurrency();
+  const usd=(value:number|null)=>value===null?"Unavailable":format(value);
   const p=reading.evidence;
   const close=p?.status!=="unavailable"&&p?.latestClose!=null&&Number.isFinite(p.latestClose)&&p.latestClose>0?p.latestClose:null;
   const change=chartReturn(p,"1d");
@@ -51,7 +54,7 @@ export function StockIdentity({stock,reading,summary}:{stock:Profile;reading:Sto
         <div><h1>{stock.name}</h1><p className="muted">{stock.symbol} · {stock.industry}</p></div>
       </div>
       <div className={styles.quote}>
-        <div className={styles.quoteLine}><strong>{reading.status==="loading"?"Checking…":usd(close)}{close!==null&&<small> USD</small>}</strong>
+        <div className={styles.quoteLine}><strong>{reading.status==="loading"?"Checking…":usd(close)}{close!==null&&<small> {currency}</small>}</strong>
           {delta!==null&&change!==null&&<span className={styles.change} data-direction={change>0?"up":change<0?"down":undefined}>{positive(delta)}{usd(delta)} ({positive(change)}{percent(change)})</span>}</div>
         <p className="muted text-xs">{close!==null?<>Completed close · {p?.asOf} · {p?.source}{p?.status==="stale"?" · Stale":p?.status==="partial"?" · Partial":""}</>:reading.status==="loading"?"Retrieving validated daily observations":"Completed price unavailable"}</p>
         {close!==null&&p?.retrievedAt&&<p className="muted text-xs">Retrieved {evidenceTime(p.retrievedAt)}</p>}
@@ -92,10 +95,11 @@ function LatestCompanyDevelopments({symbol,snapshot,loading,compact,onMore}:{sym
 }
 
 function KeyFinancials({reported,company,onMore}:{reported:FinancialPreview[];company:CompanyResearch|undefined;onMore:()=>void}){
+  const {format}=useCurrency();
   const f=company?.fundamentals;
   const values=[
     ...reported,
-    {label:"Free cash flow",value:f?.freeCashFlow!=null&&Number.isFinite(f.freeCashFlow)?compactUsd.format(f.freeCashFlow):"Unavailable",date:f?.asOf??null},
+    {label:"Free cash flow",value:f?.freeCashFlow!=null&&Number.isFinite(f.freeCashFlow)?format(f.freeCashFlow):"Unavailable",date:f?.asOf??null},
     {label:"P/E",value:f?.pe!=null&&Number.isFinite(f.pe)?f.pe.toFixed(2)+"x":"Unavailable",date:f?.asOf??null},
   ];
   return <section className={styles.overviewSection}><div className={styles.sectionHeading}><h2>Key financials</h2><button onClick={onMore} type="button" className="studio-link">View financials →</button></div>
