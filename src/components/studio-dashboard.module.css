@@ -382,3 +382,7 @@
 .unrankedProfiles { border: 1px solid var(--line); border-radius: 9px; margin-top: 10px; background: var(--panel); }
 .unrankedProfiles > summary { cursor: pointer; padding: 12px; color: var(--ink); font-weight: 650; font-size: 13px; }
 .unrankedProfiles > .researchRows { padding: 0 8px 8px; }
+
+.investmentTiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px;margin:10px 0;}
+.investmentTiles>a{min-height:105px;min-width:0;overflow-wrap:anywhere;}
+.investmentTotal{font-size:clamp(24px,3vw,36px);display:block;line-height:1.2;font-variant-numeric:tabular-nums;margin:6px 0;}
