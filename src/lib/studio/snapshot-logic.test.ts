@@ -68,7 +68,7 @@ it("uses only matched industry peers for valuation, with neutral insufficient co
 });
 
 it("recalculates shortlist using independently verified external comparison evidence without ranking peers",async()=>{
- const {verifiedPeerContext}=await import("./verified-peer-evidence");
+ const {verifiedPeerContext,inspectVerifiedPeerContext,planPeerRequests}=await import("./verified-peer-evidence");
  const company=deriveCompanyResearch(profile,p('TEST'),f(),news,market(),now);
  const other={...company,symbol:'OTHER',industry:'Other industry',performance:p('OTHER'),fundamentals:f({symbol:'OTHER'}),methodology:{...company.methodology!,components:{...company.methodology!.components,financialHealth:90}}};
  const baseline=deriveStudioSnapshot(market(),[company,other],news,now,true);
@@ -78,6 +78,19 @@ it("recalculates shortlist using independently verified external comparison evid
  const evidence=(symbol:string,cik:string,sic='7372',asOf='2025-12-31')=>({sec:sec(symbol,cik,sic),performance:p(symbol),fundamentals:f({symbol,pe:40,asOf})});
  const peers=verifiedPeerContext(company,sec('TEST','1'),[evidence('AAA','2'),evidence('BBB','3'),evidence('CCC','4'),evidence('BAD','5','9999'),evidence('OLD','6','7372','2024-12-31'),evidence('DUP','2')]);
  expect(peers.map(c=>c.symbol)).toEqual(['AAA','BBB','CCC']);
+ const checks=inspectVerifiedPeerContext(company,sec('TEST','1'),[
+  {symbol:'AAA',...evidence('AAA','2')},{symbol:'BAD',...evidence('BAD','5','9999')},
+  {symbol:'OLD',...evidence('OLD','6','7372','2024-12-31')},{symbol:'MISSING'},
+  {symbol:'DUP',...evidence('DUP','2')}]);
+ expect(checks.rows.map(r=>r.status)).toEqual(['verified','rejected','rejected','rejected','rejected']);
+ expect(checks.rows.map(r=>r.reason)).toEqual([
+  'Comparable SEC and completed-session market evidence verified','SEC industry code does not match focal issuer',
+  'Fiscal year-end differs from focal issuer','SEC retrieval did not complete within time budget','SEC ticker or distinct issuer check failed']);
+ const report={key:'a',headline:'Review',symbols:['TEST','OTHER'],kind:'verification' as const,publishedAt:now.toISOString(),generatedAt:now.toISOString(),impact:'',risk:'',question:'',peerSuggestions:[{symbol:'TEST',peers:['AAA','OTHER']},{symbol:'OTHER',peers:['BBB']}]};
+ const plan=planPeerRequests({...baseline,companies:baseline.companies.map(c=>c.symbol==='OTHER'?{...c,status:'insufficient',score:null}:c)},[report],now);
+ expect(plan.requests).toEqual([{symbol:'TEST',peers:['AAA']}]);
+ expect(plan.diagnostics.find(c=>c.symbol==='TEST')?.peers[1].reason).toContain('tracked universe');
+ expect(plan.diagnostics.find(c=>c.symbol==='OTHER')?.reason).toContain('unranked');
  const after=deriveStudioSnapshot(market(),baseline.companies,news,now,true,{TEST:peers});
  expect(after.companies).toHaveLength(2);
  expect(after.companies[0].symbol).toBe('TEST');
