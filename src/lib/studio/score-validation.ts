@@ -8,6 +8,9 @@ const DAY = 86_400_000;
 const MINUTE = 60_000;
 const SOURCE = "Alpaca IEX daily" as const;
 const RUBRIC = "five-factor-v1" as const;
+export type ScoreRubric = "five-factor-v1" | "durable-v2.2";
+export const DURABLE_SCORE_ARCHIVE_RETAINED_SESSIONS = 220;
+export const DURABLE_SCORE_HORIZONS = [1,5,30,90,180] as const;
 export const SCORE_ARCHIVE_MAX_COMPANIES = RESEARCH_POOL_LIMIT;
 export const SCORE_ARCHIVE_MAX_RECORDS = 128;
 // The RPC retains the latest 90 records; this bound is not a guaranteed 90 day history.
@@ -29,7 +32,7 @@ type ArchiveCompany = Readonly<{
 
 export type ScoreArchive = Readonly<{
   version: 1;
-  rubric: typeof RUBRIC;
+  rubric: ScoreRubric;
   session: string;
   generatedAt: string;
   capturedAt: string;
@@ -70,9 +73,9 @@ function validPriceEvidence(p: PerformanceEvidence, expectedSymbol: string, sess
 }
 
 /** Fixed schema, exact timestamp ordering, no private rows or arbitrary narrative. */
-export function validateScoreArchive(value: unknown): ScoreArchive | null {
+export function validateScoreArchive(value: unknown, rubric:ScoreRubric=RUBRIC): ScoreArchive | null {
   if (!keys(value,["version","rubric","session","generatedAt","capturedAt","source","adjustmentMethod","benchmarkClose","benchmarkRetrievedAt","newsStatus","newsRetrievedAt","companies"]) ||
-      value.version!==1 || value.rubric!==RUBRIC || value.source!==SOURCE || value.adjustmentMethod!=="split" ||
+      value.version!==1 || value.rubric!==rubric || value.source!==SOURCE || value.adjustmentMethod!=="split" ||
       !day(value.session) || !weekday(value.session) || !time(value.generatedAt) || !time(value.capturedAt) ||
       !price(value.benchmarkClose) || !time(value.benchmarkRetrievedAt) ||
       (value.newsStatus!=="ok" && value.newsStatus!=="unavailable") || !(value.newsRetrievedAt===null || time(value.newsRetrievedAt)) ||
@@ -101,14 +104,15 @@ export function validateScoreArchive(value: unknown): ScoreArchive | null {
     companies.push(Object.freeze({ symbol:row.symbol,status:row.status,score:row.score,close:row.close,priceRetrievedAt:row.priceRetrievedAt,
       fundamentalAsOf:row.fundamentalAsOf,fundamentalRetrievedAt:row.fundamentalRetrievedAt }));
   }
-  return Object.freeze({ version:1,rubric:RUBRIC,session:value.session,generatedAt:value.generatedAt,capturedAt:value.capturedAt,
+  return Object.freeze({ version:1,rubric,session:value.session,generatedAt:value.generatedAt,capturedAt:value.capturedAt,
     source:SOURCE,adjustmentMethod:"split",benchmarkClose:value.benchmarkClose,benchmarkRetrievedAt:value.benchmarkRetrievedAt,
     newsStatus:value.newsStatus,newsRetrievedAt:value.newsRetrievedAt,companies:Object.freeze(companies) });
 }
 
-export function captureScoreArchive(snapshot: StudioSnapshot, capturedAt = new Date()): ScoreArchive | null {
+export function captureScoreArchive(snapshot: StudioSnapshot, capturedAt = new Date(), rubric:ScoreRubric=RUBRIC): ScoreArchive | null {
   // The existing RPC only accepts five-factor-v1 observations. Never mix durable-v2 scores into that archive.
-  if (snapshot.modelVersion==="durable-v2" || snapshot.modelVersion==="durable-v2.1" || snapshot.modelVersion==="durable-v2.2" || snapshot.companies.some(c=>c.methodology?.version==="durable-v2" || c.methodology?.version==="durable-v2.1" || c.methodology?.version==="durable-v2.2")) return null;
+  if (rubric===RUBRIC && (snapshot.modelVersion==="durable-v2" || snapshot.modelVersion==="durable-v2.1" || snapshot.modelVersion==="durable-v2.2" || snapshot.companies.some(c=>c.methodology?.version==="durable-v2" || c.methodology?.version==="durable-v2.1" || c.methodology?.version==="durable-v2.2"))) return null;
+  if(rubric==="durable-v2.2" && (snapshot.modelVersion!==rubric || snapshot.companies.some(c=>c.status==="researched" && c.methodology?.version!==rubric))) return null;
   if (!Number.isFinite(capturedAt.getTime()) || !timely(snapshot.generatedAt,capturedAt.getTime(),snapshotAge) ||
       snapshot.liveExecution!==false || !snapshot.companies.length || snapshot.companies.length>SCORE_ARCHIVE_MAX_COMPANIES) return null;
   const decision=reportSessionDecision(snapshot,capturedAt);
@@ -131,8 +135,8 @@ export function captureScoreArchive(snapshot: StudioSnapshot, capturedAt = new D
       score:ranked?c.score:null,close:priced?p.latestClose:null,priceRetrievedAt:priced?p.retrievedAt:null,
       fundamentalAsOf:fundamental?f.asOf:null,fundamentalRetrievedAt:fundamental?f.retrievedAt:null };
   });
-  return validateScoreArchive({version:1,rubric:RUBRIC,session,generatedAt:snapshot.generatedAt,capturedAt:capturedAt.toISOString(),source:SOURCE,
-    adjustmentMethod:"split",benchmarkClose:bench.latestClose,benchmarkRetrievedAt:bench.retrievedAt,newsStatus:newsFresh?"ok":"unavailable",newsRetrievedAt,companies});
+  return validateScoreArchive({version:1,rubric,session,generatedAt:snapshot.generatedAt,capturedAt:capturedAt.toISOString(),source:SOURCE,
+    adjustmentMethod:"split",benchmarkClose:bench.latestClose,benchmarkRetrievedAt:bench.retrievedAt,newsStatus:newsFresh?"ok":"unavailable",newsRetrievedAt,companies},rubric);
 }
 
 const HORIZONS=[5,20] as const;
@@ -141,7 +145,7 @@ type Band=typeof BANDS[number];
 type Outcome={ session:string; symbol:string; score:number; priceReturn:number; benchmarkReturn:number; excess:number };
 type Aggregate = { count:number; meanReturn:number|null; meanBenchmarkReturn:number|null; meanExcessReturn:number|null; positiveExcessCount:number };
 export type ScoreHorizonResult = Aggregate & {
-  sessions: 5|20;
+  sessions: 1|5|20|30|90|180;
   matured:number;
   pending:number;
   unavailable:number;
@@ -163,7 +167,7 @@ type CaptureCoverage = {
 };
 export type ScoreValidationResult = {
   version:1;
-  rubric:typeof RUBRIC;
+  rubric:ScoreRubric;
   status:"pending"|"descriptive-only"|"unavailable";
   archiveCount:number;
   invalidArchives:number;
@@ -235,8 +239,8 @@ function returns(start:number,end:number) {
 /** Deliberately descriptive only. Returns use no current score, news or fundamentals.
  * The first eligible close is strictly after the NY capture date, not the already-known
  * reference close. Both endpoint prices come from one later split-adjusted vintage. */
-export function evaluateScoreArchives(records:readonly unknown[], later:StudioSnapshot|null, now=new Date()):ScoreValidationResult {
-  const candidates=records.length<=SCORE_ARCHIVE_MAX_RECORDS?records.map(validateScoreArchive):[];
+export function evaluateScoreArchives(records:readonly unknown[], later:StudioSnapshot|null, now=new Date(),rubric:ScoreRubric=RUBRIC, additionalPrices:Readonly<Record<string,PerformanceEvidence>>={}):ScoreValidationResult {
+  const candidates=records.length<=(rubric===RUBRIC?SCORE_ARCHIVE_MAX_RECORDS:DURABLE_SCORE_ARCHIVE_RETAINED_SESSIONS)?records.map(r=>validateScoreArchive(r,rubric)):[];
   const dates=new Map<string,number>();
   for(const a of candidates)if(a)dates.set(a.session,(dates.get(a.session)??0)+1);
   const archives=candidates.filter((a):a is ScoreArchive=>Boolean(a && dates.get(a.session)===1 && Date.parse(a.capturedAt)<=now.getTime()))
@@ -249,9 +253,10 @@ export function evaluateScoreArchives(records:readonly unknown[], later:StudioSn
     later.market.benchmark==="SPY" && validPriceEvidence(benchmark,"SPY",priorWeekday(now),generated,now.getTime());
   const companyMap=new Map<string,PerformanceEvidence|null>();
   for(const c of later?.companies.slice(0,SCORE_ARCHIVE_MAX_COMPANIES)??[]) companyMap.set(c.symbol,companyMap.has(c.symbol)?null:c.performance);
+  if(rubric==="durable-v2.2") for(const [symbol,p] of Object.entries(additionalPrices).slice(0,12)) if(!companyMap.has(symbol)) companyMap.set(symbol,p);
   const benchmarkPoints=benchmarkCurrent?benchmark.points:[];
   const byDay=new Map(benchmarkPoints.map((p,i)=>[p.date,i]));
-  const horizons=HORIZONS.map(sessions=>{
+  const horizons=(rubric===RUBRIC?HORIZONS:DURABLE_SCORE_HORIZONS).map(sessions=>{
     const counts:Record<Band,{archived:number;pending:number;unavailable:number}>={
       "0-49":{archived:0,pending:0,unavailable:0},"50-74":{archived:0,pending:0,unavailable:0},"75-100":{archived:0,pending:0,unavailable:0}
     };
@@ -276,7 +281,7 @@ export function evaluateScoreArchives(records:readonly unknown[], later:StudioSn
       const bs=benchmarkPoints[entry], be=benchmarkPoints[exit], benchReturn=returns(bs.close,be.close);
       for(const c of scored){
         const p=companyMap.get(c.symbol);
-        if(!p || benchReturn===null || !validPriceEvidence(p,c.symbol,benchmark.asOf!,generated,now.getTime()) ||
+        if(!p || benchReturn===null || !validPriceEvidence(p,c.symbol,benchmark.asOf!,Object.hasOwn(additionalPrices,c.symbol)&&!later?.companies.some(company=>company.symbol===c.symbol)?now.getTime():generated,now.getTime()) ||
             Date.parse(p.retrievedAt!)<=Date.parse(a.capturedAt)){tally([c],"unavailable");continue;}
         const start=p.points.findIndex(point=>point.date===bs.date);
         const matching=start>=0 && benchmarkPoints.slice(entry,exit+1).every((point,i)=>p.points[start+i]?.date===point.date);
@@ -293,7 +298,7 @@ export function evaluateScoreArchives(records:readonly unknown[], later:StudioSn
     return {sessions,...all,matured:all.count,pending,unavailable,distinctCaptureSessions,distinctSymbols,sampleStatus,bands};
   });
   const matured=horizons.some(h=>h.matured>0), pending=horizons.some(h=>h.pending>0);
-  return {version:1,rubric:RUBRIC,status:matured?"descriptive-only":pending||(!scoredObservations&&archives.length>0)||records.length===0?"pending":"unavailable",
+  return {version:1,rubric,status:matured?"descriptive-only":pending||(!scoredObservations&&archives.length>0)||records.length===0?"pending":"unavailable",
     archiveCount:archives.length,invalidArchives,firstCapturedAt:archives[0]?.capturedAt??null,lastCapturedAt:archives.at(-1)?.capturedAt??null,
     scoredObservations,unscoredObservations,captureCoverage:captureCoverage(archives),
     priceEvidence:scoredObservations===0?"not-needed":benchmarkCurrent?"available":"unavailable",

@@ -1,10 +1,10 @@
 "use client";
 import {useEffect,useState} from "react";
-import {RISK_INTERVAL,RISK_SOURCE,regularSessionExpected,type RiskReading,type RiskSignal} from "../lib/studio/intraday-risk";
+import {RISK_INTERVAL,RISK_MAX_SYMBOLS,RISK_SOURCE,regularSessionExpected,type RiskReading,type RiskSignal} from "../lib/studio/intraday-risk";
 const valid=(v:unknown):v is RiskReading=>{
  if(!v||typeof v!=="object")return false;
  const r=v as RiskReading;
- return r.source===RISK_SOURCE&&Number.isFinite(Date.parse(r.checkedAt))&&typeof r.sessionExpected==="boolean"&&!!r.signals&&typeof r.signals==="object"&&Object.keys(r.signals).length<=40&&Object.entries(r.signals).every(([s,x])=>/^[A-Z][A-Z0-9.-]{0,9}$/.test(s)&&x&&["ok","review","unavailable"].includes(x.status)&&(x.asOf===null||Number.isFinite(Date.parse(x.asOf)))&&[x.change30m,x.change60m,x.drawdown].every(n=>n===null||Number.isFinite(n)));
+ return r.source===RISK_SOURCE&&Number.isFinite(Date.parse(r.checkedAt))&&typeof r.sessionExpected==="boolean"&&!!r.signals&&typeof r.signals==="object"&&Object.keys(r.signals).length<=RISK_MAX_SYMBOLS&&Object.entries(r.signals).every(([s,x])=>/^[A-Z][A-Z0-9.-]{0,9}$/.test(s)&&x&&["ok","review","unavailable"].includes(x.status)&&(x.asOf===null||Number.isFinite(Date.parse(x.asOf)))&&[x.change30m,x.change60m,x.drawdown].every(n=>n===null||Number.isFinite(n)));
 };
 export function useIntradayRisk(){
  const [state,setState]=useState<{reading:RiskReading|null;now:number;holds:Record<string,RiskSignal>;label:string}>(()=>({reading:null,now:Date.now(),holds:{},label:"Checking intraday price risk · Alpaca IEX"}));
@@ -31,8 +31,9 @@ export function useIntradayRisk(){
     setState(previous=>{
      const holds=Object.fromEntries(Object.entries(previous.holds).filter(([,s])=>now-Date.parse(s.asOf??"")<24*60*RISK_INTERVAL));
      for(const [symbol,signal] of Object.entries(fresh?.signals??{}))if(signal.status==="review")holds[symbol]=signal;
+     const flagged=Object.entries(fresh?.signals??{}).filter(([,s])=>s.status==="review").map(([symbol])=>symbol);
      const checked=Object.values(fresh?.signals??{}).filter(s=>s.status!=="unavailable").length;
-     return {reading:fresh,now,holds,label:!session?"Intraday checks resume during regular US trading hours.":fresh?`Price risk checked ${new Date(fresh.checkedAt).toLocaleTimeString("en-KE",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit"})} EAT · ${checked} profiles with usable IEX observations · checks every minute while visible`:"Intraday price-risk evidence unavailable · retrying with cooldown"};
+     return {reading:fresh,now,holds,label:!session?"Intraday checks resume during regular US trading hours.":fresh?`Price risk checked ${new Date(fresh.checkedAt).toLocaleTimeString("en-KE",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit"})} EAT · ${checked} symbols with usable IEX observations · ${flagged.length?flagged.length+" risk flags ("+flagged.slice(0,6).join(", ")+(flagged.length>6?", …":"")+") · ":""}checks every minute while visible`:"Intraday price-risk evidence unavailable · retrying with cooldown"};
     });
     schedule();
    }

@@ -22,3 +22,11 @@ describe("intraday research guard",()=>{
   expect(result.companies[0]).toMatchObject({status:"under-review",score:null,fundamentals:f});
  });
 });
+
+it("preserves research symbols while expanding the bounded risk watch to verified movers",async()=>{
+ const {riskWatchSymbols,RISK_MAX_SYMBOLS}=await import("./intraday-risk");
+ const rows=Array.from({length:100},(_,i)=>({symbol:"R"+i,status:"ok",returnPercent:i-50}));
+ const list=riskWatchSymbols(["AAPL","MSFT"],[...rows,{symbol:"BAD",status:"unavailable",returnPercent:999}]);
+ expect(list).toHaveLength(RISK_MAX_SYMBOLS);
+ expect(list).toContain("AAPL");expect(list).toContain("MSFT");expect(list).toContain("R0");expect(list).not.toContain("BAD");
+});

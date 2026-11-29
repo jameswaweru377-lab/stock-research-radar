@@ -43,7 +43,7 @@ async function boundedCsv(response: Response): Promise<string> {
 
 /** Only called when enabled and authorized. No retries, secrets in cache keys,
  * caller-selected URLs, or requests made from the browser. */
-export async function fetchEarningsCalendar(env: Env = process.env, fetcher: Fetcher = fetch, now?: Date): Promise<EarningsCalendar> {
+export async function fetchEarningsCalendar(env: Env = process.env, fetcher: Fetcher = fetch, now?: Date, additionalSymbols:readonly string[]=[]): Promise<EarningsCalendar> {
   const key = providerKey(env);
   if (!key) return unavailableCalendar(DISABLED_REASON);
   try {
@@ -56,7 +56,7 @@ export async function fetchEarningsCalendar(env: Env = process.env, fetcher: Fet
     });
     const csv = await boundedCsv(response);
     if (csv.includes(key)) throw Error("Unexpected provider response.");
-    return restrictCalendarToResearchList(normalizeEarningsCalendar(csv, (now ?? new Date()).toISOString()));
+    return restrictCalendarToResearchList(normalizeEarningsCalendar(csv, (now ?? new Date()).toISOString()),additionalSymbols);
   } catch {
     // Transport exceptions may contain a URL with the API key. Never log or expose them.
     return unavailableCalendar(FETCH_REASON);
@@ -79,9 +79,13 @@ export function createDailyCalendarService(load: (day: string) => Promise<Earnin
 // No retry per warm instance within the same day even when unavailable. A cold
 // multi-instance miss may race; this cache is not a distributed atomic quota gate.
 const daily = createDailyCalendarService(async day => {
-  const load = () => fetchEarningsCalendar();
+  const load = async () => {
+    const {getDailyResearchPool}=await import("../studio/daily-research.server");
+    const pool=await getDailyResearchPool();
+    return fetchEarningsCalendar(process.env,fetch,undefined,pool.candidates.map(c=>c.symbol));
+  };
   return process.env.NODE_ENV === "test" ? load() :
-    unstable_cache(load, ["radar-earnings-calendar-v1", day], { revalidate: 86_400 })();
+    unstable_cache(load, ["radar-earnings-calendar-v2", day], { revalidate: 86_400 })();
 });
 export async function getEarningsCalendar(): Promise<EarningsCalendar> {
   if (!providerKey(process.env)) return unavailableCalendar(DISABLED_REASON);

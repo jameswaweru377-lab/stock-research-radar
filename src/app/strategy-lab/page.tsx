@@ -4,6 +4,7 @@ import { BacktestReport } from "../../components/backtest-report";
 import { OnlineBacktest } from "../../components/online-backtest";
 import { TechnicalValidationSummary } from "../../components/technical-validation";
 import { ScoreValidation } from "../../components/score-validation-panel";
+import { PriceReplay } from "../../components/price-replay";
 import report from "../../../quant/demo_report.json";
 
 export const metadata: Metadata = { title: "Strategy lab" };
@@ -36,6 +37,7 @@ export default function StrategyLab() {
         <div className="flex flex-wrap gap-2"><Link href="/history" className="control inline-flex items-center">Import historical data</Link><Link href="/portfolio" className="control inline-flex items-center">Paper portfolio</Link><Link href="/data-coverage" className="control inline-flex items-center">Data coverage</Link></div>
       </header>
       <ScoreValidation />
+      <PriceReplay />
       <TechnicalValidationSummary />
       <OnlineBacktest />
       <BacktestReport />
