@@ -1,3 +1,4 @@
+import { CurrencyProvider } from "@/components/currency";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: themeBootstrapScript }} />
       </head>
       <body>
+        <CurrencyProvider>
         <PwaRegistration />
         <a className="radar-skip-link" href="#content">Skip to content</a>
         <SiteHeader />
@@ -32,6 +34,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </div>
           <Link href="/data-coverage" className="radar-footer-link">Sources &amp; coverage <span aria-hidden="true">↗</span></Link>
         </footer>
+      </CurrencyProvider>
       </body>
     </html>
   );
