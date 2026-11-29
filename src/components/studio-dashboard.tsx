@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { CompanyLogo } from "./company-logo";
 import { useNewsMonitor } from "./news-monitor";
+import { useIntradayRisk } from "./intraday-risk-monitor";
+import { applyIntradayRisk } from "../lib/studio/intraday-risk";
 import { applyNewsMonitor } from "../lib/studio/news-monitor";
 import { observeResearchSnapshot } from "../lib/studio/research-alerts";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -25,7 +27,7 @@ const price = (value: number | null) => value !== null && Number.isFinite(value)
 const pct = (value: number | null) => value !== null && Number.isFinite(value) ? `${value > 0 ? "+" : ""}${value.toFixed(1)}%` : "Unavailable";
 const tone = (value: number | null) => value === null || !Number.isFinite(value) ? "muted" : value > 0 ? "positive" : value < 0 ? "negative" : "neutral";
 
-const AUTOMATIC_REFRESH = 5 * 60_000;
+const AUTOMATIC_REFRESH = 3 * 60_000;
 const MANUAL_REFRESH = 60_000;
 
 type StudioIcon = "report" | "target" | "news" | "alert" | "bars" | "layers" | "trend" | "check" | "arrow" | "refresh" | "info" | "clock";
@@ -216,14 +218,15 @@ function MarketTicker({ snapshot }: { snapshot: StudioSnapshot | null }) {
 }
 
 type StudioState = "loading" | "ready" | "error" | "refreshing";
-type DashboardViewProps = { snapshot: StudioSnapshot | null; state: StudioState; portfolio: PaperSummary | null; portfolioStatus?: string; onRefresh: () => void; refreshDisabled: boolean };
-export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatus, onRefresh, refreshDisabled }: DashboardViewProps) {
+type DashboardViewProps = { snapshot: StudioSnapshot | null; state: StudioState; portfolio: PaperSummary | null; portfolioStatus?: string; onRefresh: () => void; refreshDisabled: boolean; riskStatus?:string };
+export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatus, onRefresh, refreshDisabled, riskStatus }: DashboardViewProps) {
   return <div className={styles.dashboard}>
     <MarketTicker snapshot={snapshot}/>
     <header className={styles.workspaceMeta}><div><h1>Research Studio</h1></div><div className={styles.workspaceStatus}><span className={styles.statusLabel} role="status" data-tone={state === "error" || (state === "ready" && snapshot?.report.status === "partial") ? "caution" : state === "ready" ? "positive" : "neutral"}><span aria-hidden="true"/>{state === "loading" ? "Gathering data…" : state === "refreshing" ? "Refreshing evidence…" : state === "error" ? "Research data unavailable" : snapshot?.report.status === "partial" ? "Partial evidence" : "Research snapshot ready"}</span>{snapshot && <time dateTime={snapshot.generatedAt}>Updated {timestamp(snapshot.generatedAt)}</time>}<button className={styles.refreshButton} type="button" aria-label="Refresh research snapshot" title={refreshDisabled ? "Refreshes are bounded to prevent excessive provider requests" : "Refresh evidence"} onClick={onRefresh} disabled={refreshDisabled}><Icon name="refresh" size={16}/><span>Refresh</span></button></div></header>
     <div className={styles.upperGrid}>
       <section className={`${styles.panel} ${styles.researchMap}`} aria-label="Research shortlist heatmap"><ResearchTreemap companies={snapshot?.companies ?? []} benchmark={snapshot?.market.performance ?? null} ranked={sortResearchEvidence(snapshot?.companies ?? []).ranked}/></section><MarketCard market={snapshot?.market ?? null} companies={snapshot?.companies ?? []}/>
     </div>
+    {riskStatus && <p className={styles.source} role="status">{riskStatus}</p>}
     <Shortlist companies={snapshot?.companies ?? []} discovery={snapshot?.discovery}/>
     <div className={styles.bottomGrid}><ScoreComparison companies={snapshot?.companies ?? []}/><NeedsAttention companies={snapshot?.companies ?? []}/><PortfolioCard portfolio={portfolio} status={portfolioStatus}/></div>
   </div>;
@@ -245,7 +248,8 @@ export function StudioDashboard() {
   const lastRequested = useRef(0);
   const { summary: portfolio, status: portfolioStatus } = usePaperSummary();
   const monitor=useNewsMonitor();
-  const displayedSnapshot=useMemo(()=>snapshot?applyNewsMonitor(snapshot,monitor.reading):null,[snapshot,monitor.reading]);
+  const risk=useIntradayRisk();
+  const displayedSnapshot=useMemo(()=>snapshot?applyIntradayRisk(applyNewsMonitor(snapshot,monitor.reading),risk.reading,new Date(risk.now),risk.holds):null,[snapshot,monitor.reading,risk]);
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
@@ -267,5 +271,5 @@ export function StudioDashboard() {
     const refresh = window.setInterval(() => { if (document.visibilityState === "visible" && Date.now() - lastRequested.current >= AUTOMATIC_REFRESH) setRequestVersion(version => version + 1); }, AUTOMATIC_REFRESH);
     return () => { controller.abort(); window.clearTimeout(cooldown); window.clearInterval(refresh); };
   }, [requestVersion]);
-  return <StudioDashboardView snapshot={displayedSnapshot} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/>
+  return <StudioDashboardView snapshot={displayedSnapshot} riskStatus={risk.label+" · "+(!monitor.enabled?"News monitoring off":monitor.reading.state==="failed"?"News check unavailable":monitor.reading.checkedAt!==null?"News checked "+timestamp(new Date(monitor.reading.checkedAt).toISOString()):"Checking material news")} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/>
 }

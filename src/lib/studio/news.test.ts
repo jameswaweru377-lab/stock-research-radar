@@ -20,6 +20,8 @@ describe("news review classification", () => {
     ["Company CEO says FDA rejected the treatment", "regulatory", true],
     ["Company CEO discusses quarterly earnings after company posts revenue", "earnings", true],
     ["Company CEO confirms a major data breach", "corporate", true],
+    ["Company reports ransomware attack", "corporate", true],
+    ["Company says its systems were hacked", "corporate", true],
     ["FDA approves treatment for cancer", "regulatory", true],
     ["NVIDIA Faces New U.S. Export Controls and Regional Market Shifts", "regulatory", true],
     ["Government imposes new trade restrictions on chip sales", "regulatory", true],

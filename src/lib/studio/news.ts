@@ -55,8 +55,8 @@ export function classifyNews(headline: string): Classification {
     const material = !preview && /\b(?:report\w*|post\w*|release\w*|result\w*|beat\w*|miss\w*|raise\w*|lowers?|cuts?|revis\w*|withdraw\w*|warn\w*|guidance (?:raised|lowered|cut|withdrawn)|loss\w* widened)\b/i.test(headline);
     candidates.push({ category: "earnings", material });
   }
-  if (/\b(?:acqui(?:re\w*|sition\w*)|merger\w*|takeover\w*|bankruptcy|chapter 11|insolven\w*|share offering\w*|secondary offering\w*|share issuance|stock split|data breach|cyberattack\w*|restructur\w*)\b/i.test(headline)) {
-    const material = /\b(?:agrees? to|agreed to|to acquire|acquires?|announc\w*|complet\w*|files? for|filed for|bankruptcy|chapter 11|insolven\w*|data breach|cyberattack\w*)\b/i.test(headline);
+  if (/\b(?:acqui(?:re\w*|sition\w*)|merger\w*|takeover\w*|bankruptcy|chapter 11|insolven\w*|share offering\w*|secondary offering\w*|share issuance|stock split|data breach|cyber[ -]?attack\w*|ransomware|hack(?:ed|ing)|security breach|restructur\w*)\b/i.test(headline)) {
+    const material = /\b(?:agrees? to|agreed to|to acquire|acquires?|announc\w*|complet\w*|files? for|filed for|bankruptcy|chapter 11|insolven\w*|data breach|cyber[ -]?attack\w*|ransomware|hack(?:ed|ing)|security breach)\b/i.test(headline);
     candidates.push({ category: "corporate", material });
   }
   if (/\b(?:fed(?:eral reserve)?|inflation|cpi|interest[- ]rates?|monetary policy|s&p 500|nasdaq|dow jones|jobs report|treasury yields?|stock market)\b/i.test(headline)) {

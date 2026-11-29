@@ -7,7 +7,7 @@ import { createNewsMonitor, initialMonitorReading, isMonitorEvidence, type Monit
 import type { NewsEvidence, NewsItem } from "../lib/studio/types";
 
 const preferenceKey="radar:visible-news-monitor:v1";
-const initialState={enabled:false,reading:initialMonitorReading};
+const initialState={enabled:true,reading:initialMonitorReading};
 let current=initialState;
 let stop:(()=>void)|undefined;
 const subscribers=new Set<()=>void>();
@@ -38,11 +38,11 @@ function reconcile(){
 function loadPreference(){
   // If storage is denied, allow opt-in for the current browser session.
   let enabled=current.enabled;
-  try{enabled=window.localStorage.getItem(preferenceKey)==="1";}catch{}
+  try{enabled=window.localStorage.getItem(preferenceKey)!=="0";}catch{}
   setPreference(enabled,false);
 }
 function setPreference(enabled:boolean,persist:boolean){
-  if(persist){try{if(enabled)window.localStorage.setItem(preferenceKey,"1");else window.localStorage.removeItem(preferenceKey);}catch{}}
+  if(persist){try{if(enabled)window.localStorage.setItem(preferenceKey,"1");else window.localStorage.setItem(preferenceKey,"0");}catch{}}
   if(current.enabled!==enabled){
     current={enabled,reading:{...current.reading,state:"waiting"}};
     subscribers.forEach(listener=>listener());
@@ -81,7 +81,7 @@ export function NewsMonitorControls({enabled,reading,onToggle}:{enabled:boolean;
         {enabled?"Turn monitoring off":"Turn monitoring on"}
       </button>
     </div>
-    <p className="muted text-sm">Optional checks of the {researchSymbols.length} baseline profiles and up to twenty selected daily discovery candidates, only while this page is visible. This browser tries once per minute or slower and uses a shared cache. Nothing runs in this browser when closed or hidden. The setting stays on this device.</p>
+    <p className="muted text-sm">Automatic checks of the {researchSymbols.length} baseline profiles and up to twenty selected daily discovery candidates, only while this page is visible. This browser tries once per minute or slower and uses a shared cache. Nothing runs in this browser when closed or hidden. The setting stays on this device.</p>
     <p className="muted text-sm">Feed coverage is capped at one page per cohort. Provider delay is unknown. Checks do not guarantee immediate or complete news coverage.</p>
     <div className="flex flex-wrap items-center gap-2 text-sm" role="status" aria-live="polite">
       <span className="badge" data-status={enabled&&reading.state==="ready"?"ok":reading.news?.status==="unavailable"?"error":"delayed"}>{label}</span>
@@ -104,7 +104,7 @@ export function NewsMonitorControls({enabled,reading,onToggle}:{enabled:boolean;
 
 const categoryLabels:Record<NewsItem["category"],string>={earnings:"Earnings & guidance",leadership:"Leadership",regulatory:"Regulation & clinical research",corporate:"Corporate events",market:"Market conditions",other:"Company news"};
 
-/** Server supplies the initial checked evidence. Opt-in client checks update
+/** Server supplies the initial checked evidence. Automatic client checks update
  * this list without re-running company filings or historical-price research. */
 export function DevelopmentsMonitor({initialEvidence}:{initialEvidence:NewsEvidence}){
   const monitor=useNewsMonitor();
