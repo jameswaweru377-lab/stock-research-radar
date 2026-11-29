@@ -168,3 +168,11 @@ it("uses directly reported same-quarter year-over-year growth, never cumulative 
  expect(result.quarterlyGrowth?.earnings).toBeCloseTo(20);
  expect(result.quarterlyGrowth?.asOf).toBe("2026-09-30");
 });
+
+it("calculates approximate price to book only with positive aligned equity and share counts",()=>{
+ const history=sample();
+ history.stockholdersEquity=[balance("stockholdersEquity",600)];
+ expect(assessFundamentals("TEST",sec(history),30,now).priceToBook).toMatchObject({multiple:5,equityAsOf:recent,sharesAsOf:recent});
+ history.stockholdersEquity=[balance("stockholdersEquity",-600)];
+ expect(assessFundamentals("TEST",sec(history),30,now).priceToBook).toBeUndefined();
+});

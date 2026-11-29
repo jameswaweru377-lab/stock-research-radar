@@ -3,7 +3,7 @@ import type { CompanyResearch, StudioSnapshot } from "./types";
 
 export const companyTabs = [
   ["overview","Company overview"],["financials","Financials"],["filings","Filings"],
-  ["news","News"],["technicals","Technicals"],["valuation","Valuation"],["risks","Risk & evidence"],
+  ["news","News"],["technicals","Technicals"],["valuation","Valuation"],["analysts","Analyst insights"],["risks","Risk & evidence"],
 ] as const;
 export type CompanyTab=typeof companyTabs[number][0];
 export function companyTabFromHash(hash:string):CompanyTab{

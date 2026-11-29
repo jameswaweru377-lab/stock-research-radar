@@ -11,7 +11,7 @@ import type { FundamentalEvidence, NewsEvidence, StudioSnapshot, PerformanceEvid
 
 const symbols = [...researchSymbols, "SPY"];
 const noNews: NewsEvidence = { status: "unavailable", source: "Alpaca News", retrievedAt: null, reason: "News feed unavailable.", items: [] };
-const cachedFundamentals = unstable_cache(getFundamentalEvidence, ["studio-fundamentals-v3"], { revalidate: 3600 });
+const cachedFundamentals = unstable_cache(getFundamentalEvidence, ["studio-fundamentals-v4"], { revalidate: 3600 });
 async function buildSnapshot(): Promise<StudioSnapshot> {
   // The discovery scan is shared with the existing daily discovery page/cron.
   const poolPromise=getDailyResearchPool();
@@ -44,9 +44,9 @@ async function buildSnapshot(): Promise<StudioSnapshot> {
     companies.push(deriveCompanyResearch(profile,discovered.readPrice(row.symbol),result?.fundamentals??unavailableFundamentals(row.symbol,"Discovered candidate awaits complete, verified issuer, price and financial evidence."),news,market,now));
   }
   const {sampleDate,asOf,sampled,candidates,reason}=discovered.pool;
-  return {...deriveStudioSnapshot(market,companies,news,now),discovery:{sampleDate,asOf,sampled,selected:candidates.length,reason}};
+  return {...deriveStudioSnapshot(market,companies,news,now,true),discovery:{sampleDate,asOf,sampled,selected:candidates.length,reason}};
 }
-const cachedSnapshot = unstable_cache(buildSnapshot, ["studio-snapshot-v10-durable-multi-year"], { revalidate: 180 });
+const cachedSnapshot = unstable_cache(buildSnapshot, ["studio-snapshot-v11-industry-valuation"], { revalidate: 180 });
 let pending: Promise<StudioSnapshot> | undefined;
 export async function getStudioSnapshot(): Promise<StudioSnapshot> {
   if (!pending) pending = (process.env.NODE_ENV === "test" ? buildSnapshot() : cachedSnapshot()).finally(() => { pending = undefined; });
@@ -54,7 +54,7 @@ export async function getStudioSnapshot(): Promise<StudioSnapshot> {
   const now = new Date();
   if (now.getTime() - Date.parse(result.generatedAt) > 15*60*1000 || (result.news.status === "ok" && (!result.news.retrievedAt || now.getTime() - Date.parse(result.news.retrievedAt) > 15*60*1000))) {
     const staleNews = {...result.news,status:"unavailable" as const,reason:"Cached news is stale; rankings withheld until a fresh check."};
-    return {...deriveStudioSnapshot(result.market,result.companies.map(company=>deriveCompanyResearch(company,company.performance,company.fundamentals,staleNews,result.market,now)),staleNews,new Date(result.generatedAt)),discovery:result.discovery};
+    return {...deriveStudioSnapshot(result.market,result.companies.map(company=>deriveCompanyResearch(company,company.performance,company.fundamentals,staleNews,result.market,now)),staleNews,new Date(result.generatedAt),true),discovery:result.discovery};
   }
   return result;
 }

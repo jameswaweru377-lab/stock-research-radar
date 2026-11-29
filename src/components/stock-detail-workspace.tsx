@@ -12,6 +12,7 @@ import { useStockPerformance, StockTechnicals, type StockPerformanceReading } fr
 import { StockPriceChart } from "./stock-price-chart";
 import { useStudioEvidence } from "./use-studio-evidence";
 import { CompanyInsightView } from "./stock-insight";
+import { AnalystInsights } from "./analyst-insights";
 import { CompanyAnalyst } from "./company-analyst";
 import { SectorContextView } from "./sector-context";
 import { deriveSectorContext } from "@/lib/studio/sector";
@@ -108,14 +109,18 @@ function ValuationPanel({company,reading}:{company:CompanyResearch|null;reading:
   return <section id="valuation" className={`panel ${styles.articleSection}`}>
     <div className={styles.sectionHeading}><h2>Valuation and financial health</h2><span className="studio-chip">{f?.status??"Unavailable"}</span></div>
     <dl className="studio-stat-grid">
-      <div><dt>Valuation assessment</dt><dd>{f?.valuation??"Unassessed"}</dd></div>
-      <div><dt>Price to earnings</dt><dd>{f?.pe!=null&&Number.isFinite(f.pe)?f.pe.toFixed(2)+"x":"Unavailable"}</dd></div>
+      <div><dt>Valuation assessment</dt><dd>{company?.peerValuation?.basis==="industry"?"Industry-relative":company?.peerValuation&&f?.pe!=null?"Limited peer data":f?.valuation??"Unassessed"}</dd></div>
+      <div><dt>Annual P/E</dt><dd>{f?.pe!=null&&Number.isFinite(f.pe)?f.pe.toFixed(2)+"x":"Unavailable"}</dd></div>
+      <div><dt>Industry peer median P/E</dt><dd>{company?.peerValuation?.medianPe!=null?company.peerValuation.medianPe.toFixed(2)+"x":"Unavailable"}</dd><small>{company?.peerValuation?.sampleCount??0} comparable tracked peers</small></div>
+      <div><dt>Price to book</dt><dd>{f?.priceToBook?f.priceToBook.multiple.toFixed(2)+"x":"Unavailable"}</dd>{f?.priceToBook&&<small>Equity {f.priceToBook.equityAsOf} · Shares {f.priceToBook.sharesAsOf}</small>}</div>
+      <div><dt>Forward P/E</dt><dd>Unavailable</dd></div>
+      <div><dt>Historical P/E</dt><dd>Unavailable</dd></div>
       <div><dt>Annual revenue growth</dt><dd>{percent(f?.revenueGrowth??null)}</dd></div>
       <div><dt>Annual profit growth</dt><dd>{percent(f?.profitGrowth??null)}</dd></div>
       <div><dt>Debt to assets</dt><dd>{percent(f?.debtToAssets??null)}</dd></div>
     </dl>
     <p className="studio-meta">{f?.source??"SEC EDGAR"} · Financial period {f?.asOf??"Unavailable"} · Assessment {evidenceTime(reading.snapshot?.generatedAt)}</p>
-    <p>Measures are based on comparable reported facts and eligible prices. They are not forecasts or a guarantee of fair value.</p>
+    <p>Annual P/E is compared only with at least three matched peers in the same industry, fiscal period and price session. Sparse coverage uses a neutral valuation contribution. P/B is an approximate reported common-equity multiple. Forward and historical P/E require verified estimates or point-in-time earnings and prices.</p>
     {f&&<><h3 className="font-semibold">Evidence highlights</h3>{f.reasons.length?<ul className="list-disc space-y-2 pl-5">{f.reasons.map((reason,i)=><li key={i}>{reason}</li>)}</ul>:<p className="muted">No supported strengths in the available record.</p>}
       <h3 className="font-semibold">Limitations and risk</h3>{f.cautions.length?<ul className="list-disc space-y-2 pl-5">{f.cautions.map((reason,i)=><li key={i}>{reason}</li>)}</ul>:<p className="muted">No additional flags from the available record.</p>}</>}
   </section>;
@@ -152,6 +157,7 @@ export function StockDetailWorkspace({stock,reported,financials,filings,ownershi
       {tab==="news"&&<LatestCompanyDevelopments symbol={stock.symbol} snapshot={snapshot} loading={reading.state==="loading"}/>}
       {tab==="technicals"&&<StockTechnicals {...price}/>}
       {tab==="valuation"&&<ValuationPanel company={company} reading={reading}/>}
+      {tab==="analysts"&&<AnalystInsights symbol={stock.symbol} news={snapshot?.news} now={reading.checkedAt} loading={reading.state==="loading"}/>}
       {tab==="risks"&&<>
         <section id="risks" className={`panel ${styles.articleSection}`}>
           <h2>Research and risks</h2><p>{stock.question}</p><p className="muted">{stock.risk}</p>

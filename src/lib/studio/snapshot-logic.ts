@@ -1,3 +1,4 @@
+import { deriveSectorContext } from "./sector";
 import { hasNewsCoverage } from "./news-scope";
 import { getCuratedUpcomingEvents, evaluateOfficialReview } from "../sec/events";
 import type { CompanyResearch, FundamentalEvidence, MarketResearch, NewsEvidence, PerformanceEvidence, StudioSnapshot } from './types';
@@ -81,11 +82,23 @@ export function deriveCompanyResearch(profile:Profile, performance:PerformanceEv
  if(!catalysts.length)cautions.push("No verified upcoming issuer event in the available calendar; future catalysts and competitive position remain unassessed.");
  return {...profile,performance,fundamentals,status:"researched",score,reasons,cautions,methodology};
 }
-export function deriveStudioSnapshot(market:MarketResearch, companies:CompanyResearch[],news:NewsEvidence,now=new Date()):StudioSnapshot {
- const sorted=[...companies].sort((a,b)=>{const priority=(v:CompanyResearch)=>v.status==='researched'?0:v.status==='under-review'?1:2;return priority(a)-priority(b)||(b.score??-1)-(a.score??-1)||a.symbol.localeCompare(b.symbol);});
+export function deriveStudioSnapshot(market:MarketResearch, companies:CompanyResearch[],news:NewsEvidence,now=new Date(),applyPeerValuation=false):StudioSnapshot {
+ // Same-industry, same fiscal-period/source and price-session evidence only.
+ // A small or unavailable peer sample is neutral rather than a cheap-stock bonus.
+ const adjusted=applyPeerValuation?companies.map(company=>{
+  const peers=deriveSectorContext(company,companies).valuationComparison;
+  const comparable=peers.sampleCount>=3&&peers.companyPe!==null&&peers.medianPe!==null&&peers.medianPe>0;
+  const valuation=comparable?Math.round(clamp(50+35*Math.log2(peers.medianPe!/peers.companyPe!))):50;
+  const peerValuation={medianPe:comparable?peers.medianPe:null,sampleCount:peers.sampleCount,score:valuation,basis:comparable?"industry" as const:"neutral" as const};
+  if(company.status!=="researched"||!company.methodology||company.score===null)return {...company,peerValuation};
+  const components={...company.methodology.components,valuation};
+  const score=Math.round(.30*components.financialHealth+.25*components.growth+.20*valuation+.10*components.trend+.15*components.risk);
+  return {...company,peerValuation,score,methodology:{...company.methodology,version:"durable-v2.2" as const,components},reasons:[...company.reasons.filter(r=>!r.startsWith("Durable v2.1 research priority:")),comparable?`Industry-relative annual P/E compared with ${peers.sampleCount} matched tracked peers.`:"Insufficient comparable industry P/E coverage; valuation contribution is neutral.", "Durable v2.2: analyst consensus unverified; growth retains 25% and analyst ratings contribute 0% until validated."]};
+ }):[...companies];
+ const sorted=adjusted.sort((a,b)=>{const priority=(v:CompanyResearch)=>v.status==='researched'?0:v.status==='under-review'?1:2;return priority(a)-priority(b)||(b.score??-1)-(a.score??-1)||a.symbol.localeCompare(b.symbol);});
  const ranked=sorted.filter(c=>c.status==='researched');const review=sorted.filter(c=>c.status==='under-review');
  const missing=sorted.length-ranked.length-review.length;
  const summary=`${market.regime==='Unavailable'?'Market direction is not established from current evidence.':`Market proxy: ${market.regime.toLowerCase()}.`} ${ranked.length} of ${sorted.length} tracked companies have sufficient evidence for a provisional research score; ${review.length} require material-event review and ${missing} lack comparable evidence.`;
  const bullets=[market.summary,`${ranked.length} ranked research profiles; ${review.length} paused by potential material developments; ${missing} unscored.`,news.status==='ok'?`${news.items.length} eligible recent provider news entries reviewed; coverage is limited to available sources, not a guarantee that all news is known.`:'News coverage is unavailable; review current information manually.',ranked.length?`Highest research priority in this tracked sample: ${ranked[0].name}; inspect all source dates, risks and assumptions.`:'No company currently meets all evidence gates.'];
- return {modelVersion:"durable-v2.1",generatedAt:now.toISOString(),market,companies:sorted,news,summary,report:{title:'Daily research summary',bullets,status:market.regime!=='Unavailable'&&news.status==='ok'&&ranked.length>0?'ready':'partial'},liveExecution:false};
+ return {modelVersion:applyPeerValuation?"durable-v2.2":"durable-v2.1",generatedAt:now.toISOString(),market,companies:sorted,news,summary,report:{title:'Daily research summary',bullets,status:market.regime!=='Unavailable'&&news.status==='ok'&&ranked.length>0?'ready':'partial'},liveExecution:false};
 }

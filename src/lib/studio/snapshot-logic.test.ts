@@ -56,3 +56,13 @@ it("keeps recent trend dominant while considering matched multi-year performance
  const mismatched=p("SPY",{longReturns:{"5y":{...anchor,from:"2021-11-25"}}});
  expect(deriveCompanyResearch(profile,older,f(),news,deriveMarketResearch(mismatched,[older]),now).score).toBe(baseline.score);
 });
+
+it("uses only matched industry peers for valuation, with neutral insufficient coverage",()=>{
+ const company=deriveCompanyResearch(profile,p("TEST"),f({pe:10}),news,market(),now);
+ const peer=(symbol:string,pe:number,industry="Software")=>({...company,symbol,industry,performance:p(symbol),fundamentals:f({symbol,pe})});
+ const sparse=deriveStudioSnapshot(market(),[company,peer("BANK",2,"Banks")],news,now,true).companies.find(c=>c.symbol==="TEST")!;
+ expect(sparse.methodology?.components.valuation).toBe(50);
+ const full=deriveStudioSnapshot(market(),[company,peer("P1",20),peer("P2",25),peer("P3",30),peer("BANK",2,"Banks")],news,now,true).companies.find(c=>c.symbol==="TEST")!;
+ expect(full.methodology?.components.valuation).toBeGreaterThan(50);
+ expect(full.methodology?.version).toBe("durable-v2.2");
+});
