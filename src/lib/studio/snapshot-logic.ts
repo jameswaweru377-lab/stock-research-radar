@@ -1,7 +1,8 @@
+import { hasNewsCoverage } from "./news-scope";
 import { evaluateOfficialReview } from "../sec/events";
 import type { CompanyResearch, FundamentalEvidence, MarketResearch, NewsEvidence, PerformanceEvidence, StudioSnapshot } from './types';
 
-type Profile = Pick<CompanyResearch,'symbol'|'name'|'sector'|'industry'>;
+type Profile = Pick<CompanyResearch,'symbol'|'name'|'sector'|'industry'|'discovery'>;
 const num=(n:number|null):n is number=>typeof n==='number'&&Number.isFinite(n);
 const clamp=(n:number)=>Math.max(0,Math.min(100,n));
 const scoreValue=(n:number|null):n is number=>num(n)&&n>=0&&n<=100;
@@ -48,7 +49,7 @@ export function deriveCompanyResearch(profile:Profile, performance:PerformanceEv
  if(material.length||official.status==='review'||official.status==='stale')return {...profile,performance,fundamentals,status:'under-review',score:null,reasons,cautions};
  if(official.status==='invalid'){cautions.unshift('SEC issuer review metadata is inconsistent; the source needs verification. Ranking withheld.');return {...profile,performance,fundamentals,status:'insufficient',score:null,reasons,cautions};}
  const age=ageMins(news.retrievedAt,now);
- const newsCurrent=news.status==='ok'&&Number.isFinite(age)&&age>=-1&&age<=15;
+ const newsCurrent=news.status==='ok'&&hasNewsCoverage(news,profile.symbol,!!profile.discovery)&&Number.isFinite(age)&&age>=-1&&age<=15;
  if(!newsCurrent)cautions.push('Current provider news evidence is unavailable; ranking is withheld rather than assuming no material events.');
  if(!matched||!num(annual)||!num(benchmark)||!num(performance.volatility)||!num(market.performance.volatility)||market.performance.volatility<=0)cautions.push('Comparable current historical price, risk, or benchmark evidence is incomplete.');
  if(fundamentals.status!=='ok'||!scoreValue(fundamentals.financialScore)||!scoreValue(fundamentals.growthScore)||!scoreValue(fundamentals.valuationScore))cautions.push('Financial health, growth or valuation evidence is incomplete; no overall score is assigned.');

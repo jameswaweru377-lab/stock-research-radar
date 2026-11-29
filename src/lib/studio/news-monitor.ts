@@ -1,4 +1,4 @@
-import { researchSymbols } from "../data/seed";
+import { hasNewsCoverage, validNewsScope, baselineNewsSymbols } from "./news-scope";
 import { deriveStudioSnapshot } from "./snapshot-logic";
 import type { NewsEvidence, NewsItem, StudioSnapshot } from "./types";
 
@@ -7,7 +7,7 @@ export const MIN_NEWS_INTERVAL = 60_000;
 const MAX_NEWS_AGE = 3 * MIN_NEWS_INTERVAL;
 const REVIEW_WINDOW = 72 * 60 * MIN_NEWS_INTERVAL;
 const REQUEST_TIMEOUT = 12_000;
-const allowed = new Set<string>([...researchSymbols, "SPY"]);
+const allowed = new Set(baselineNewsSymbols);
 
 export type MonitorReading = {
   state: "waiting" | "checking" | "paused" | "ready" | "failed";
@@ -33,13 +33,13 @@ export function updateMonitorReading(previous:MonitorReading, news:NewsEvidence|
     : noEvidence();
   const holds:Record<string,NewsItem> = {};
   for(const [symbol,event] of Object.entries(previous.holds)) {
-    if(allowed.has(symbol) && checkedAt-Date.parse(event.publishedAt)<=REVIEW_WINDOW) holds[symbol]=event;
+    if(/^[A-Z][A-Z0-9.-]{0,9}$/.test(symbol)&&event.symbols.includes(symbol)&&checkedAt-Date.parse(event.publishedAt)<=REVIEW_WINDOW) holds[symbol]=event;
   }
   for(const event of result.items) {
     const published=Date.parse(event.publishedAt);
     if(!event.material || !Number.isFinite(published) || published>checkedAt+60_000 || checkedAt-published>REVIEW_WINDOW) continue;
     for(const symbol of event.symbols) {
-      if(allowed.has(symbol) && (!holds[symbol] || published>=Date.parse(holds[symbol].publishedAt))) holds[symbol]=event;
+      if((allowed.has(symbol)||result.coveredSymbols?.includes(symbol)) && (!holds[symbol] || published>=Date.parse(holds[symbol].publishedAt))) holds[symbol]=event;
     }
   }
   return {state:current?"ready":"failed", checkedAt, news:result, holds};
@@ -64,10 +64,10 @@ export function applyNewsMonitor(snapshot:StudioSnapshot, reading:MonitorReading
       "Potential material development"+(event.unconfirmedSymbols?.includes(company.symbol)?" (issuer association unconfirmed)":"")+": "+event.headline+". Ranking paused for verification; price impact is unknown.",
       ...company.cautions,
     ]};
-    if (needsRecheck && company.status==="researched") return {...company,status:"insufficient" as const,score:null,cautions:["Research shortlist requires a fresh evidence check. Ranking withheld.",...company.cautions]};
+    if ((needsRecheck||!hasNewsCoverage(news,company.symbol,!!company.discovery)) && company.status==="researched") return {...company,status:"insufficient" as const,score:null,cautions:["Research shortlist requires a fresh evidence check. Ranking withheld.",...company.cautions]};
     return company;
   });
-  return {...deriveStudioSnapshot(snapshot.market,companies,news,new Date(snapshot.generatedAt)),generatedAt:snapshot.generatedAt};
+  return {...deriveStudioSnapshot(snapshot.market,companies,news,new Date(snapshot.generatedAt)),generatedAt:snapshot.generatedAt,discovery:snapshot.discovery};
 }
 
 type Throttle = {notBefore:number; failures?:number};
@@ -136,10 +136,12 @@ export function isMonitorEvidence(value:unknown):value is NewsEvidence {
   const news=value as Partial<NewsEvidence>;
   const stamp=(v:unknown)=>typeof v==="string"&&Number.isFinite(Date.parse(v));
   const text=(v:unknown,max:number)=>typeof v==="string"&&v.length<=max;
-  const symbols=(v:unknown):v is string[]=>Array.isArray(v)&&v.length<=allowed.size&&v.every(s=>typeof s==="string"&&allowed.has(s));
+  if(news.coveredSymbols!==undefined&&!validNewsScope(news.coveredSymbols))return false;
+  const scope=new Set(news.coveredSymbols??baselineNewsSymbols);
+  const symbols=(v:unknown):v is string[]=>Array.isArray(v)&&v.length<=scope.size&&v.every(s=>typeof s==="string"&&scope.has(s));
   const safeLink=(v:unknown)=>{if(v===null)return true;if(!text(v,2048))return false;try{const u=new URL(v as string);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port;}catch{return false;}};
   return (news.status==="ok"||news.status==="unavailable")&&text(news.source,100)&&
     (news.retrievedAt===null||stamp(news.retrievedAt))&&(news.reason===null||text(news.reason,4000))&&
-    Array.isArray(news.items)&&news.items.length<=100&&news.items.every(n=>n&&text(n.id,80)&&text(n.headline,240)&&text(n.summary,220)&&text(n.source,80)&&stamp(n.publishedAt)&&safeLink(n.url)&&symbols(n.symbols)&&n.symbols.length>0&&
+    Array.isArray(news.items)&&news.items.length<=150&&news.items.every(n=>n&&text(n.id,80)&&text(n.headline,240)&&text(n.summary,220)&&text(n.source,80)&&stamp(n.publishedAt)&&safeLink(n.url)&&symbols(n.symbols)&&n.symbols.length>0&&
       (n.unconfirmedSymbols===undefined||(symbols(n.unconfirmedSymbols)&&n.unconfirmedSymbols.every(s=>n.symbols.includes(s))))&&categories.has(n.category)&&typeof n.material==="boolean");
 }

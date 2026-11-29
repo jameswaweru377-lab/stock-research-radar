@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deriveCompanyResearch, deriveMarketResearch, deriveStudioSnapshot } from './snapshot-logic';
+import { baselineNewsSymbols } from './news-scope';
 import type { FundamentalEvidence, NewsEvidence, PerformanceEvidence } from './types';
 const now = new Date('2026-11-28T10:00:00Z');
 const p = (symbol: string, patch: Partial<PerformanceEvidence> = {}): PerformanceEvidence => ({ symbol, status:'ok', source:'Alpaca IEX', asOf:'2026-11-27', retrievedAt:now.toISOString(), adjustmentMethod:'split', reason:null, latestClose:120, returns:{'1d':1,'1w':2,'1m':4,'3m':7,'6m':10,'1y':20}, points:[], sma20:118,sma50:115,sma200:100,volatility:22,relativeVolume:1.1, ...patch });
@@ -16,4 +17,24 @@ describe('Studio evidence classification',()=>{
  it('never gives a ranked score merely because a biotech has soaring prices but incomplete fundamentals',()=>{const c=deriveCompanyResearch({...profile,industry:'Biotechnology'},p('TEST',{returns:{...p('TEST').returns,'1y':250}}),f({status:'partial',valuation:'Not meaningful',valuationScore:null}),news,market(),now);expect(c.score).toBeNull();expect(c.cautions.join(' ')).toContain('clinical');});
  it('withholds the industrial rubric and financial-health label for banks',()=>{const c=deriveCompanyResearch({...profile,sector:'Financials',industry:'Diversified banks'},p('TEST'),f(),news,market(),now);expect(c.score).toBeNull();expect(c.status).toBe('insufficient');expect(c.fundamentals.financialHealth).toBe('Unassessed');expect(c.cautions.join(' ')).toMatch(/bank/i);});
  it('creates a real-coverage daily summary and preserves research-only',()=>{const c=deriveCompanyResearch(profile,p('TEST'),f(),news,market(),now);const r=deriveStudioSnapshot(market(),[c],news,now);expect(r.report.status).toBe('ready');expect(r.liveExecution).toBe(false);expect(r.summary).toContain('1');});
+});
+
+describe('discovered-company evidence gates',()=>{
+ const candidate={symbol:'NEW',name:'New issuer',sector:'Manufacturing',industry:'Electronic equipment',discovery:{sampleDate:'2026-11-28',cik:'0000000012',exchange:'NYSE'}};
+ const covered={...news,coveredSymbols:[...baselineNewsSymbols,'NEW']};
+ const fundamentals=f({symbol:'NEW',financialScore:95,growthScore:95,valuationScore:95});
+ const price=p('NEW',{returns:{...p('NEW').returns,'1y':75}});
+ it('can outrank the curated profile with the identical evidence rubric',()=>{
+  const core=deriveCompanyResearch({...profile,symbol:'AAPL'},p('AAPL'),f({symbol:'AAPL'}),covered,market(),now);
+  const discovered=deriveCompanyResearch(candidate,price,fundamentals,covered,market(),now);
+  expect(discovered.status).toBe('researched');
+  expect(discovered.score).toBeGreaterThan(core.score!);
+  expect(deriveStudioSnapshot(market(),[core,discovered],covered,now).companies[0].symbol).toBe('NEW');
+ });
+ it('withholds a discovery rank if news scope changes or material news appears',()=>{
+  for(const n of [news,{...covered,coveredSymbols:[...baselineNewsSymbols]},{...covered,status:'unavailable' as const}]){
+   expect(deriveCompanyResearch(candidate,price,fundamentals,n,market(),now)).toMatchObject({status:'insufficient',score:null});
+  }
+  expect(deriveCompanyResearch(candidate,price,fundamentals,{...covered,items:[{id:'new-event',headline:'CEO resigns',summary:'Review',publishedAt:now.toISOString(),source:'Alpaca News',url:null,symbols:['NEW'],category:'leadership',material:true}]},market(),now)).toMatchObject({status:'under-review',score:null});
+ });
 });

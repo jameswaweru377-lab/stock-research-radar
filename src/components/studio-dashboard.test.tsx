@@ -26,7 +26,7 @@ describe("Research Studio display", () => {
     expect(markup).toContain("1Y price return");
     expect(markup).toContain("+25.0%");
     expect(markup).toContain("Alpaca IEX");
-    expect(markup).toContain("All companies");
+    expect(markup).toContain("Core research");
     expect(markup).not.toContain("not a recommendation");
   });
   it("links every tracked ticker and provides market period controls without a monitor setup panel", () => {

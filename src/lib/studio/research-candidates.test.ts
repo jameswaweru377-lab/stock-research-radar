@@ -1,0 +1,31 @@
+import {describe,expect,it} from "vitest";
+import {selectResearchCandidates,discoveryProfile,candidateBenchmarkMatches} from "./research-candidates";
+import type {MarketDiscoveryResult,MarketDiscoveryRow} from "./market-discovery";
+import type {SecResearchResult} from "../sec/service";
+import type {PerformanceEvidence} from "./types";
+const now=new Date("2026-11-29T15:00:00Z");
+const row=(symbol:string,cik:string,move:number,overrides:Partial<MarketDiscoveryRow>={}):MarketDiscoveryRow=>({symbol,name:symbol,exchange:"Nasdaq",cik,status:"ok",latestClose:15,retrievedAt:"2026-11-29T14:00:00Z",returnPercent:move,relativePercentPoints:move-1,reason:null,...overrides});
+const rows=[row("NEW1","0000000001",12),row("NEW2","0000000002",9),row("NEW3","0000000003",8),row("NEW4","0000000004",7),row("NEW5","0000000005",6),row("AAPL","0000000006",99),row("PENNY","0000000007",50,{latestClose:4}),row("NEWALT","0000000001",11),row("NOTOK","0000000008",100,{status:"unavailable"})];
+const sample={status:"ok",source:"Alpaca IEX daily",adjustmentMethod:"split",currency:"USD",benchmark:"SPY",sampleDate:"2026-11-29",asOf:"2026-11-27",previousSession:"2026-11-25",retrievedAt:"2026-11-29T14:00:00Z",benchmarkReturn:1,rows,reason:null} as MarketDiscoveryResult;
+describe("rotating discovery shortlist",()=>{
+ it("selects at most four non-curated unique issuers with plausible aligned observations",()=>{
+  expect(selectResearchCandidates(sample,now).candidates.map(x=>x.symbol)).toEqual(["NEW1","NEW2","NEW3","NEW4"]);
+ });
+ it("does not admit stale, invalid, partial or inconsistent rows as candidates",()=>{
+  expect(selectResearchCandidates({...sample,sampleDate:"2026-11-28"},now).candidates).toHaveLength(0);
+  expect(selectResearchCandidates({...sample,status:"unavailable"},now).candidates).toHaveLength(0);
+  expect(selectResearchCandidates({...sample,rows:[row("BAD","0000000123",10,{relativePercentPoints:100})]},now).candidates).toHaveLength(0);
+ });
+ it("requires matching SEC operating issuer and listing before using an industrial rubric",()=>{
+  const pool=selectResearchCandidates(sample,now),candidate=pool.candidates[0];
+  const sec={status:"ok",symbol:"NEW1",cik:candidate.cik,identity:{entityType:"operating",sic:"3571",sicDescription:"Electronic computers",listings:[{symbol:"NEW1",exchange:"Nasdaq"}]}} as Extract<SecResearchResult,{status:"ok"}>;
+  expect(discoveryProfile(candidate,pool,sec)).toMatchObject({sector:"Manufacturing",industry:"Electronic computers",discovery:{sampleDate:"2026-11-29",cik:candidate.cik}});
+  expect(discoveryProfile(candidate,pool,{...sec,cik:"0000000009"} as SecResearchResult).sector).toBe("Unclassified");
+  expect(discoveryProfile(candidate,pool,{...sec,identity:{...sec.identity!,sic:"6021"}} as SecResearchResult).sector).toBe("Unclassified");
+ });
+ it("rejects a conflicting SPY reference",()=>{
+  const p={symbol:"SPY",status:"ok",asOf:"2026-11-27",source:"Alpaca IEX daily",latestClose:10,adjustmentMethod:"split",returns:{"1y":8}} as PerformanceEvidence;
+  expect(candidateBenchmarkMatches(p,p)).toBe(true);
+  expect(candidateBenchmarkMatches({...p,latestClose:11},p)).toBe(false);
+ });
+});

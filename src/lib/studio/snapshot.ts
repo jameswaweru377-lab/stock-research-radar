@@ -3,30 +3,50 @@ import { researchProfiles, researchSymbols } from "@/lib/data/seed";
 import { sharedSecLimiterConfigured } from "@/lib/sec/shared-limiter";
 import { collectBoundedEvidence } from "./fundamental-batch";
 import { getFundamentalEvidence } from "./fundamentals";
-import { getUniversePerformance, getUniverseNews } from "./universe";
+import { getUniversePerformance } from "./universe";
+import { candidateBenchmarkMatches, discoveryProfile } from "./research-candidates";
+import { getDailyResearchPool, getResearchNews, getCandidateHistory, getDiscoveredFinancials, type DiscoveredFinancials } from "./daily-research.server";
 import { deriveCompanyResearch, deriveMarketResearch, deriveStudioSnapshot, unavailableFundamentals, unavailablePerformance } from "./snapshot-logic";
-import type { FundamentalEvidence, NewsEvidence, StudioSnapshot } from "./types";
+import type { FundamentalEvidence, NewsEvidence, StudioSnapshot, PerformanceEvidence } from "./types";
 
 const symbols = [...researchSymbols, "SPY"];
 const noNews: NewsEvidence = { status: "unavailable", source: "Alpaca News", retrievedAt: null, reason: "News feed unavailable.", items: [] };
 const cachedFundamentals = unstable_cache(getFundamentalEvidence, ["studio-fundamentals-v2"], { revalidate: 3600 });
 async function buildSnapshot(): Promise<StudioSnapshot> {
-  const [history, news] = await Promise.all([
-    getUniversePerformance(symbols).catch(() => ({} as Awaited<ReturnType<typeof getUniversePerformance>>)),
-    getUniverseNews().catch(() => noNews),
-  ]);
+  // The discovery scan is shared with the existing daily discovery page/cron.
+  const poolPromise=getDailyResearchPool();
+  const newsPromise=getResearchNews(poolPromise).catch(()=>noNews);
+  const candidateHistoryPromise=poolPromise.then(pool=>getCandidateHistory(pool));
+  const history = await getUniversePerformance(symbols).catch(() => ({} as Record<string,PerformanceEvidence>));
   const performance = (symbol: string) => history[symbol] ?? unavailablePerformance(symbol, "Comparable completed-session history is unavailable.");
+  // Keep the baseline market regime and breadth comparable across days.
   const market = deriveMarketResearch(performance("SPY"), researchSymbols.map(performance));
   const configured=sharedSecLimiterConfigured();
-  const fundamentals = configured ? await collectBoundedEvidence(researchSymbols,3,38_000,async symbol=>{
+  const fundamentalsPromise=configured ? collectBoundedEvidence(researchSymbols,3,34_000,async symbol=>{
     const p=performance(symbol);
     const price=p.status==="ok"&&Number.isFinite(p.latestClose)?p.latestClose:null;
     return (process.env.NODE_ENV==="test"?getFundamentalEvidence:cachedFundamentals)(symbol,price);
-  }):new Map<string,FundamentalEvidence>();
-  const now = new Date();
-  return deriveStudioSnapshot(market, researchProfiles.map(profile => deriveCompanyResearch(profile,performance(profile.symbol),fundamentals.get(profile.symbol) ?? unavailableFundamentals(profile.symbol,configured ? "Financial evidence did not complete within the bounded refresh; check individual filings or the next refresh." : "Automatic SEC research is not configured; individual filings remain available on company pages."),news,market,now)),news,now);
+  }):Promise.resolve(new Map<string,FundamentalEvidence>());
+  const discoveredPromise=Promise.all([poolPromise,candidateHistoryPromise]).then(async ([pool,prices])=>{
+    const aligned=candidateBenchmarkMatches(prices.SPY,market.performance)&&pool.asOf===market.performance.asOf;
+    const readPrice=(symbol:string)=>aligned&&prices[symbol]?.status==="ok"&&prices[symbol]?.asOf===market.performance.asOf?prices[symbol]:unavailablePerformance(symbol,"Daily discovery history is incomplete or does not match the same SPY session.");
+    // One additional SEC worker, maximum four issuers. All SEC calls share the existing global limiter.
+    const eligible=pool.candidates.map(c=>c.symbol).filter(symbol=>readPrice(symbol).status==="ok");
+    const data=configured&&eligible.length?await collectBoundedEvidence(eligible,1,16_000,symbol=>getDiscoveredFinancials(pool,symbol,readPrice(symbol).latestClose)):new Map<string,DiscoveredFinancials>();
+    return {pool,readPrice,data};
+  });
+  const [fundamentals,discovered,news]=await Promise.all([fundamentalsPromise,discoveredPromise,newsPromise]);
+  const now=new Date();
+  const companies=researchProfiles.map(profile=>deriveCompanyResearch(profile,performance(profile.symbol),fundamentals.get(profile.symbol) ?? unavailableFundamentals(profile.symbol,configured ? "Financial evidence did not complete within the bounded refresh; check individual filings or the next refresh." : "Automatic SEC research is not configured; individual filings remain available on company pages."),news,market,now));
+  for(const row of discovered.pool.candidates){
+    const result=discovered.data.get(row.symbol);
+    const profile=result?.profile??discoveryProfile(row,discovered.pool);
+    companies.push(deriveCompanyResearch(profile,discovered.readPrice(row.symbol),result?.fundamentals??unavailableFundamentals(row.symbol,"Discovered candidate awaits complete, verified issuer, price and financial evidence."),news,market,now));
+  }
+  const {sampleDate,asOf,sampled,candidates,reason}=discovered.pool;
+  return {...deriveStudioSnapshot(market,companies,news,now),discovery:{sampleDate,asOf,sampled,selected:candidates.length,reason}};
 }
-const cachedSnapshot = unstable_cache(buildSnapshot, ["studio-snapshot-v4"], { revalidate: 180 });
+const cachedSnapshot = unstable_cache(buildSnapshot, ["studio-snapshot-v5-dynamic"], { revalidate: 180 });
 let pending: Promise<StudioSnapshot> | undefined;
 export async function getStudioSnapshot(): Promise<StudioSnapshot> {
   if (!pending) pending = (process.env.NODE_ENV === "test" ? buildSnapshot() : cachedSnapshot()).finally(() => { pending = undefined; });
@@ -34,7 +54,7 @@ export async function getStudioSnapshot(): Promise<StudioSnapshot> {
   const now = new Date();
   if (now.getTime() - Date.parse(result.generatedAt) > 15*60*1000 || (result.news.status === "ok" && (!result.news.retrievedAt || now.getTime() - Date.parse(result.news.retrievedAt) > 15*60*1000))) {
     const staleNews = {...result.news,status:"unavailable" as const,reason:"Cached news is stale; rankings withheld until a fresh check."};
-    return deriveStudioSnapshot(result.market,result.companies.map(company=>deriveCompanyResearch(company,company.performance,company.fundamentals,staleNews,result.market,now)),staleNews,new Date(result.generatedAt));
+    return {...deriveStudioSnapshot(result.market,result.companies.map(company=>deriveCompanyResearch(company,company.performance,company.fundamentals,staleNews,result.market,now)),staleNews,new Date(result.generatedAt)),discovery:result.discovery};
   }
   return result;
 }

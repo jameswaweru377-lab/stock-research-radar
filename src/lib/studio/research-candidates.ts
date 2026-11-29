@@ -1,0 +1,68 @@
+import type { MarketDiscoveryResult, MarketDiscoveryRow } from "./market-discovery";
+import type { SecResearchResult } from "../sec/service";
+import type { CompanyResearch, PerformanceEvidence } from "./types";
+import { researchSymbols } from "../data/seed";
+
+export const DISCOVERED_RESEARCH_LIMIT = 4;
+const known = new Set<string>([...researchSymbols, "SPY"]);
+const dayFormat = new Intl.DateTimeFormat("en-CA", {timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"});
+const validDay = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10)===s;
+const validTime = (s: unknown): s is string => typeof s === "string" && Number.isFinite(Date.parse(s));
+const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+const exchange = (s:string) => s.toUpperCase();
+export type CandidatePool = { sampleDate:string; asOf:string|null; sampled:number; candidates:MarketDiscoveryRow[]; reason:string|null };
+export type DiscoveryProfile = Pick<CompanyResearch,"symbol"|"name"|"sector"|"industry"|"discovery">;
+export function emptyCandidatePool(now = new Date(), reason = "Daily discovery evidence unavailable."): CandidatePool {
+  return {sampleDate:dayFormat.format(now),asOf:null,sampled:0,candidates:[],reason};
+}
+/** Price movement only prioritizes research work; it never supplies an overall score. */
+export function selectResearchCandidates(result: MarketDiscoveryResult, now = new Date()): CandidatePool {
+  const base = emptyCandidatePool(now);
+  if (result.sampleDate !== base.sampleDate || !["ok","partial"].includes(result.status) || !validDay(result.asOf) ||
+      result.asOf >= result.sampleDate || !validDay(result.previousSession) || result.previousSession >= result.asOf ||
+      Date.parse(result.sampleDate)-Date.parse(result.asOf)>4*86400000 || !validTime(result.retrievedAt) ||
+      Date.parse(result.retrievedAt)>now.valueOf() || now.valueOf()-Date.parse(result.retrievedAt)>36*3600000 ||
+      result.source!=="Alpaca IEX daily" || result.adjustmentMethod!=="split" || result.currency!=="USD" || result.benchmark!=="SPY" ||
+      !finite(result.benchmarkReturn) || result.rows.length>40) return {...base,reason:result.reason??"Daily discovery has no current comparable IEX sample."};
+  const seenSymbols=new Set<string>(), seenIssuers=new Set<string>();
+  const eligible=result.rows.filter(row=>row.status==="ok" && /^[A-Z][A-Z0-9]{0,9}$/.test(row.symbol) && !known.has(row.symbol) &&
+    /^\d{10}$/.test(row.cik) && row.cik!=="0000000000" && ["NYSE","NASDAQ"].includes(exchange(row.exchange)) &&
+    finite(row.latestClose) && row.latestClose>=5 && finite(row.returnPercent) && row.returnPercent>-100 && finite(row.relativePercentPoints) &&
+    Math.abs(row.relativePercentPoints-(row.returnPercent-result.benchmarkReturn!))<1e-7 && validTime(row.retrievedAt) &&
+    Date.parse(row.retrievedAt)<=now.valueOf() && now.valueOf()-Date.parse(row.retrievedAt)<=36*3600000 && typeof row.name==="string" && row.name.length>0 && row.name.length<=240)
+    .sort((a,b)=>b.relativePercentPoints!-a.relativePercentPoints! || a.symbol.localeCompare(b.symbol));
+  const candidates:MarketDiscoveryRow[]=[];
+  for(const row of eligible){
+    if(seenSymbols.has(row.symbol)||seenIssuers.has(row.cik))continue;
+    seenSymbols.add(row.symbol);seenIssuers.add(row.cik);candidates.push(row);
+    if(candidates.length===DISCOVERED_RESEARCH_LIMIT)break;
+  }
+  return {sampleDate:result.sampleDate,asOf:result.asOf,sampled:result.rows.length,candidates,reason:candidates.length?null:"No discovery associations met the bounded initial price and exchange screen."};
+}
+/** SEC SIC divisions, not inferred GICS sectors. Financial institutions require a separate rubric. */
+export function discoveredSector(sic:string):string|null {
+  if(!/^\d{4}$/.test(sic))return null;
+  const n=Number(sic);
+  if(n>=100&&n<=999)return "Agriculture";
+  if(n>=1000&&n<=1499)return "Mining";
+  if(n>=1500&&n<=1799)return "Construction";
+  if(n>=2000&&n<=3999)return "Manufacturing";
+  if(n>=4000&&n<=4799)return "Transportation";
+  if(n>=4800&&n<=4899)return "Communications";
+  if(n>=4900&&n<=4999)return "Utilities";
+  if(n>=5000&&n<=5199)return "Wholesale trade";
+  if(n>=5200&&n<=5999)return "Retail trade";
+  if(n>=7000&&n<=8999)return "Services";
+  return null;
+}
+export function discoveryProfile(row:MarketDiscoveryRow,pool:CandidatePool,sec?:SecResearchResult): DiscoveryProfile {
+  const verified=sec?.status==="ok"&&sec.cik===row.cik&&sec.symbol===row.symbol&&sec.identity?.entityType==="operating"&&
+    sec.identity.listings.some(item=>item.symbol===row.symbol&&exchange(item.exchange)===exchange(row.exchange));
+  const sector=verified&&sec?.status==="ok"&&sec.identity?discoveredSector(sec.identity.sic):null;
+  return {symbol:row.symbol,name:row.name,sector:sector??"Unclassified",industry:sector&&sec?.status==="ok"&&sec.identity?sec.identity.sicDescription:"SEC discovery candidate",discovery:{sampleDate:pool.sampleDate,cik:row.cik,exchange:row.exchange}};
+}
+export function candidateBenchmarkMatches(reference:PerformanceEvidence|undefined,market:PerformanceEvidence):boolean{
+  return !!reference&&reference.symbol==="SPY"&&reference.status==="ok"&&market.status==="ok"&&reference.asOf!==null&&reference.asOf===market.asOf&&
+    reference.latestClose!==null&&reference.latestClose===market.latestClose&&reference.source===market.source&&reference.adjustmentMethod===market.adjustmentMethod&&
+    finite(reference.returns["1y"])&&reference.returns["1y"]===market.returns["1y"];
+}
