@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readActualInvestment } from "../../../lib/actual-investment";
 import { cloudRowLimit, parseCloudSnapshot, planWorkspaceImport, type WorkspaceSnapshot } from "../../../lib/cloud-sync";
 
 export const dynamic = "force-dynamic";
@@ -164,11 +165,18 @@ function failure(error: unknown) {
 
 export async function GET(request: Request) {
   if (!sameOrigin(request, false)) return json({ error: "Cross-origin requests are not accepted." }, 403);
+  const investment = new URL(request.url).searchParams.get("view") === "investment";
   const cfg = config();
-  if (!cfg) return clearSession(json({ configured: false, account: null }));
+  if (!cfg) return investment ? json({ error: "Private investment connection is not configured." }, 503) : clearSession(json({ configured: false, account: null }));
   try {
     const token = requestToken(request);
     const user = await verifyAccount(cfg, token);
+    if (investment) {
+      if (!user) return clearSession(json({ error: "Sign in to view your investments." }, 401));
+      if (!process.env.RADAR_INVESTMENT_OWNER_ID || user.id !== process.env.RADAR_INVESTMENT_OWNER_ID) return json({ error: "Private investment access is unavailable for this account." }, 403);
+      try { return json(await readActualInvestment()); }
+      catch { return json({ error: "Private investment source is unavailable or not configured." }, 503); }
+    }
     const output = json({ configured: true, account: accountInfo(user) });
     return user ? output : clearSession(output);
   } catch (error) { return failure(error); }
