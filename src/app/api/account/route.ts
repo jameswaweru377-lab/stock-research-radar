@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { readActualInvestment } from "../../../lib/actual-investment";
+import { getAlpacaSnapshots } from "../../../lib/market/alpaca";
+import { researchSymbols } from "../../../lib/data/seed";
 import { cloudRowLimit, parseCloudSnapshot, planWorkspaceImport, type WorkspaceSnapshot } from "../../../lib/cloud-sync";
 
 export const dynamic = "force-dynamic";
@@ -165,7 +167,8 @@ function failure(error: unknown) {
 
 export async function GET(request: Request) {
   if (!sameOrigin(request, false)) return json({ error: "Cross-origin requests are not accepted." }, 403);
-  const investment = new URL(request.url).searchParams.get("view") === "investment";
+  const view = new URL(request.url).searchParams.get("view");
+  const investment = view === "investment" || view === "investment-quotes";
   const cfg = config();
   if (!cfg) return investment ? json({ error: "Private investment connection is not configured." }, 503) : clearSession(json({ configured: false, account: null }));
   try {
@@ -174,6 +177,12 @@ export async function GET(request: Request) {
     if (investment) {
       if (!user) return clearSession(json({ error: "Sign in to view your investments." }, 401));
       if (!process.env.RADAR_INVESTMENT_OWNER_ID || user.id !== process.env.RADAR_INVESTMENT_OWNER_ID) return json({ error: "Private investment access is unavailable for this account." }, 403);
+      if (view === "investment-quotes") {
+        if (process.env.RADAR_INVESTMENT_ENABLED !== "true") return json({ error: "Private investment connection is not configured." }, 503);
+        // Fixed public research universe, independent of personal portfolio contents.
+        try { return json({ quotes: await getAlpacaSnapshots([...researchSymbols]), retrievedAt: new Date().toISOString(), source: "Alpaca IEX" }); }
+        catch { return json({ error: "Independent market prices are unavailable." }, 503); }
+      }
       try { return json(await readActualInvestment()); }
       catch { return json({ error: "Private investment source is unavailable or not configured." }, 503); }
     }
