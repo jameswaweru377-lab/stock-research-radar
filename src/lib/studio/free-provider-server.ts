@@ -1,9 +1,11 @@
+import {ownerPriceTargets} from './sentisense-server';
+import type {TargetBand} from './sentisense-data';
 import {unstable_cache} from 'next/cache';
 import {parseRecommendations,parseEarnings,type Recommendation,type EarningsEstimate} from './free-provider-data';
 import {reserveFreeProvider,type FreeProvider} from './free-provider-quota';
 const symbolValid=(s:string)=>/^[A-Z][A-Z0-9.-]{0,9}$/.test(s);
 type SourceResult<T>={status:'ok'|'unavailable'|'disabled';data:T[]};
-type ProviderResult={recommendations:SourceResult<Recommendation>;earnings:SourceResult<EarningsEstimate>};
+type ProviderResult={recommendations:SourceResult<Recommendation>;earnings:SourceResult<EarningsEstimate>;priceTargets:TargetBand|null};
 type Env=Record<string,string|undefined>;
 function keyFor(provider:FreeProvider,env:Env):string|null{
  if(env.RADAR_PRIVATE_SITE_ENABLED!=='true')return null;
@@ -31,6 +33,6 @@ export async function fetchProvider<T>(provider:FreeProvider,symbol:string,parse
 const recommendations=unstable_cache(async(symbol:string)=>fetchProvider('finnhub',symbol,parseRecommendations),['finnhub-recommendation-v1'],{revalidate:86400});
 const earnings=unstable_cache(async(symbol:string)=>fetchProvider('alpha-vantage',symbol,parseEarnings),['alpha-earnings-v1'],{revalidate:86400});
 export async function ownerProviderData(symbol:string):Promise<ProviderResult>{
- const [r,e]=await Promise.all([keyFor('finnhub',process.env)?recommendations(symbol):Promise.resolve({status:'disabled' as const,data:[]}),keyFor('alpha-vantage',process.env)?earnings(symbol):Promise.resolve({status:'disabled' as const,data:[]})]);
- return {recommendations:r,earnings:e}
+ const [r,e,t]=await Promise.all([keyFor('finnhub',process.env)?recommendations(symbol):Promise.resolve({status:'disabled' as const,data:[]}),keyFor('alpha-vantage',process.env)?earnings(symbol):Promise.resolve({status:'disabled' as const,data:[]}),ownerPriceTargets(symbol)]);
+ return {recommendations:r,earnings:e,priceTargets:t}
 }
