@@ -13,7 +13,7 @@ export default function MarketDataPage() {
       <header className="radar-page-heading">
         <div className="space-y-2">
           <p className="eyebrow">Source and adjustment checks</p>
-          <h1>Market data and evidence</h1>
+          <h1>Market data &amp; corporate actions</h1>
           <p className="muted max-w-2xl">Document corporate actions before interpreting historical price changes. No live prices or event coverage are assumed.</p>
         </div>
         <Link href="/history" className="control inline-flex items-center font-semibold">Historical research</Link>

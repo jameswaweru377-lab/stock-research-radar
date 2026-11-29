@@ -20,7 +20,7 @@
 .search input {
   width: 100%;
   font-size: .875rem;
-  border-radius: .75rem;
+  border-radius: 8px;
   min-height: 44px;
 }
 .storage > p:first-child {
@@ -73,7 +73,7 @@
   --stage-color: var(--sub);
   background: color-mix(in srgb, var(--surface) 75%, var(--bg));
   border: 1px solid var(--line);
-  border-radius: 1rem;
+  border-radius: 8px;
   min-width: 0;
   min-height: 12rem;
   scroll-margin-top: 7rem;
@@ -133,7 +133,7 @@
   min-width: 0;
   gap: .45rem;
   border: 1px solid var(--line);
-  border-radius: .85rem;
+  border-radius: 8px;
   background: var(--panel);
   padding: .85rem;
   box-shadow: 0 2px 7px #25271f0a;
@@ -195,7 +195,7 @@
 .select, .notes textarea {
   width: 100%;
   border: 1px solid var(--line);
-  border-radius: .6rem;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
   min-height: 44px;
@@ -226,7 +226,7 @@
 }
 .empty {
   border: 1px dashed var(--line);
-  border-radius: .75rem;
+  border-radius: 8px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -271,3 +271,5 @@
 @media (prefers-reduced-motion: reduce) {
   .lane { transition: none; }
 }
+
+.card { border-radius: 6px; box-shadow: none; }

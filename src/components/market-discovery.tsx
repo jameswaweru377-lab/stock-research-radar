@@ -17,11 +17,11 @@ export function MarketDiscovery({ result }: { result: MarketDiscoveryResult }) {
   return <div className="space-y-5">
     <section className="panel p-5 space-y-3" aria-labelledby="discovery-coverage">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="discovery-coverage" className="font-semibold text-lg">Daily coverage</h2>
+        <h2 id="discovery-coverage" className="font-semibold text-lg">Automation summary · Daily coverage</h2>
         <span className="badge" data-status={result.status === "partial" ? "delayed" : result.status}>{result.status === "ok" ? "Comparable sample" : result.status === "partial" ? "Partial coverage" : "Unavailable"}</span>
       </div>
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        {stats.map(({label, value}) => <div key={label} className="rounded-xl border border-[var(--line)] p-3">
+      <dl className="studio-stat-grid">
+        {stats.map(({label, value}) => <div key={label}>
           <dt className="muted text-xs">{label}</dt><dd className="font-semibold text-xl tabular-nums">{value}</dd>
         </div>)}
       </dl>
@@ -29,7 +29,7 @@ export function MarketDiscovery({ result }: { result: MarketDiscoveryResult }) {
       <p className="muted text-sm">Up to four bounded provider groups. {coverage.referenceGroups} of {coverage.requestedGroups} have agreeing SPY reference observations; {coverage.failedGroups} failed validation. Unsupported or unverified ticker mappings remain unavailable.</p>
       <p className="muted text-sm">A listing association is not verified as common shares, an active listing or a security you can buy. Prices are joined by symbol only; current provider-to-issuer identity has not been verified. The SEC catalog includes other security types. The existing tracked research and news-monitoring universe is unchanged.</p>
     </section>
-    <section className="panel p-5 space-y-3" aria-labelledby="market-discovery-reference">
+    <div className="studio-grid" data-layout="main-aside"><section className="panel studio-card" aria-labelledby="market-discovery-reference">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h2 id="market-discovery-reference" className="font-semibold text-lg">Market comparison</h2><p className="muted text-sm">SPY (an S&amp;P 500 ETF) is a market reference, not an investment ranking.</p></div>
         <div className="text-right"><p className="muted text-xs">SPY price change</p><p className="font-semibold text-xl tabular-nums">{change(result.benchmarkReturn)}</p></div>
@@ -48,6 +48,7 @@ export function MarketDiscovery({ result }: { result: MarketDiscoveryResult }) {
       {result.reason && <p className="rounded-lg bg-[var(--surface)] p-3 text-sm" role="status">{result.reason}</p>}
       <p className="muted text-sm">Uses split-adjusted daily IEX closing prices in US dollars, with no dividends. IEX is a single-exchange feed, not consolidated US market coverage or real-time trading data. The current New York date is deliberately excluded, even after close. The two observed SPY dates are not a verified consecutive exchange-session calendar. Missing reference days, including holidays, can make the comparison unavailable.</p>
     </section>
+    <aside className="panel studio-card"><h2 className="font-semibold">Scan scope</h2><p className="studio-callout">Automatic rotating SEC association sample. This is a price-observation screen, not a score or a buy recommendation.</p><p className="studio-meta">Observations can be unavailable due to missing or incompatible IEX data. Company financial research and news monitoring cover the curated research universe only.</p><Link href="/screener" className="studio-link">Open company research →</Link><Link href="/discover" className="studio-link">Search SEC directory →</Link></aside></div>
     <section className="panel overflow-hidden" aria-labelledby="market-discovery-moves">
       <div className="p-5 space-y-1">
         <h2 id="market-discovery-moves" className="font-semibold text-lg">Observed price movements</h2>

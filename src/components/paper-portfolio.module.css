@@ -2,18 +2,18 @@
 .heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; padding-block: .35rem .6rem; }
 .heading h1 { margin-top: .45rem; font-size: clamp(2.15rem, 4.5vw, 3.3rem); letter-spacing: -.055em; font-weight: 650; line-height: 1.08; }
 .heading p:last-child { margin-top: .6rem; max-width: 46rem; line-height: 1.5; }
-.disclosure { padding: .9rem 1rem; gap: .75rem; display: flex; align-items: flex-start; background: var(--gold-tint); border: 1px solid color-mix(in srgb, var(--gold), var(--line) 50%); border-radius: 1em; color: var(--gold-ink); }
+.disclosure { padding: .9rem 1rem; gap: .75rem; display: flex; align-items: flex-start; background: var(--gold-tint); border: 1px solid color-mix(in srgb, var(--gold), var(--line) 50%); border-radius: 8px; color: var(--gold-ink); }
 .disclosureIcon { display: grid; width: 32px; height: 32px; flex: none; place-items: center; background: color-mix(in srgb, var(--gold), transparent 35%); color: #49370c; border-radius: 50%; font-weight: 800; font-size: 1rem; }
 .disclosure strong { font-size: .82rem; }
 .disclosure p { font-size: .79rem; margin-top: .2rem; line-height: 1.45; }
-.notice { padding: .75rem 1rem; border: 1px solid var(--line); border-radius: .8rem; background: var(--accent-tint); color: var(--accent); font-weight: 600; font-size: .83rem; }
+.notice { padding: .75rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--accent-tint); color: var(--accent); font-weight: 600; font-size: .83rem; }
 .notice[data-tone="error"] { background: var(--terracotta-tint); color: var(--terracotta-ink); }
-.startCard { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .75fr); align-items: center; gap: 1.5rem; padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid var(--line); background: var(--panel); border-radius: 1.3rem; box-shadow: var(--shadow); }
+.startCard { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .75fr); align-items: center; gap: 1.5rem; padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid var(--line); background: var(--panel); border-radius: 8px; box-shadow: var(--shadow); }
 .startCard h2 { font-size: 1.7rem; font-weight: 650; line-height: 1.18; letter-spacing: -.035em; margin-block: .3rem .5rem; }
 .initForm { display: grid; gap: .7rem; }
 .initForm input { font-size: 1.08rem; font-variant-numeric: tabular-nums; }
 .summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
-.total { min-width: 0; border: 1px solid var(--line); padding: 1rem; border-radius: 1.15rem; background: var(--panel); box-shadow: var(--shadow); }
+.total { min-width: 0; border: 1px solid var(--line); padding: 1rem; border-radius: 8px; background: var(--panel); box-shadow: var(--shadow); }
 .total[data-emphasis="true"] { background: #254638; border-color: #254638; color: #fffdf4; }
 .total p, .total small { display: block; color: var(--sub); font-size: .76rem; }
 .total[data-emphasis="true"] p, .total[data-emphasis="true"] small { color: #c6dbcb; }
@@ -24,7 +24,7 @@
 .riskContent { display: grid; gap: .95rem; padding: 0 1.15rem 1.15rem; }
 .stateBadge { display: inline-flex; background: var(--accent-tint); color: var(--accent); padding: .28rem .65rem; border-radius: 99px; font-size: .72rem; font-weight: 650; }
 .stateBadge[data-blocked="true"] { color: var(--terracotta-ink); background: var(--terracotta-tint); }
-.riskDrawdown { padding: .95rem; border: 1px solid var(--line); background: var(--soft); border-radius: .9rem; }
+.riskDrawdown { padding: .95rem; border: 1px solid var(--line); background: var(--soft); border-radius: 8px; }
 .riskDrawdown p:first-child { color: var(--sub); font-size: .78rem; font-weight: 550; }
 .riskDrawdown > strong { display: block; font-size: 2.35rem; line-height: 1.05; font-weight: 650; letter-spacing: -.045em; margin-block: .55rem .7rem; font-variant-numeric: tabular-nums; }
 .drawdownTrack, .sectorTrack { height: 9px; background: var(--surface); border-radius: 999px; overflow: hidden; }
@@ -32,7 +32,7 @@
 .riskDrawdown small { color: var(--sub); font-size: .72rem; display: block; margin-top: .5rem; }
 .latched { margin-top: .55rem; color: var(--terracotta-ink); font-size: .77rem; font-weight: 600; }
 .limits { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: .45rem; }
-.limits span { padding: .75rem; border-radius: .75rem; background: var(--surface); display: grid; gap: .2rem; color: var(--sub); font-size: .73rem; }
+.limits span { padding: .75rem; border-radius: 8px; background: var(--surface); display: grid; gap: .2rem; color: var(--sub); font-size: .73rem; }
 .limits b { font-size: 1.3rem; color: var(--ink); font-weight: 650; letter-spacing: -.04em; }
 .killControl { display: flex; align-items: center; justify-content: space-between; gap: .7rem; padding-top: .9rem; border-top: 1px solid var(--line); }
 .killControl strong { font-size: .89rem; }
@@ -40,11 +40,11 @@
 .dangerButton:hover { filter: brightness(.96); }
 .orderForm { padding: 0 1.15rem 1.15rem; display: grid; gap: .65rem; grid-template-columns: repeat(2, minmax(0,1fr)); }
 .field { min-width: 0; display: grid; gap: .3rem; font-size: .75rem; font-weight: 630; }
-.field input, .field select { width: 100%; min-width: 0; font-variant-numeric: tabular-nums; padding-inline: .75rem; border-radius: .65rem; min-height: 42px; }
+.field input, .field select { width: 100%; min-width: 0; font-variant-numeric: tabular-nums; padding-inline: .75rem; border-radius: 8px; min-height: 42px; }
 .field select:disabled { opacity: .75; }
 .formHint { grid-column: 1/-1; color: var(--sub); font-size: .73rem; line-height: 1.45; }
 .orderForm button { grid-column: 1/-1; min-height: 44px; }
-.review { margin: 0 1.15rem 1.15rem; background: var(--soft); border: 1px solid var(--accent); border-radius: .95rem; padding: 1rem; display: grid; gap: .8rem; }
+.review { margin: 0 1.15rem 1.15rem; background: var(--soft); border: 1px solid var(--accent); border-radius: 8px; padding: 1rem; display: grid; gap: .8rem; }
 .review h3 { font-size: 1rem; font-weight: 650; }
 .review dl { display: grid; gap: .45rem; }
 .review dl div { display: flex; justify-content: space-between; align-items: start; gap: .65rem; border-bottom: 1px solid var(--line); padding-bottom: .45rem; font-size: .77rem; }
@@ -105,3 +105,7 @@
 @media(prefers-reduced-motion: reduce) {
   .page *, .page *::before, .page *::after { transition: none !important; animation: none !important; }
 }
+
+.heading h1 { font-size: clamp(1.65rem, 2.7vw, 2.15rem); margin-top: .25rem; font-weight: 760; }
+.total { padding: .75rem 1rem; }
+.total strong { font-size: clamp(1.15rem,2.2vw,1.6rem); }

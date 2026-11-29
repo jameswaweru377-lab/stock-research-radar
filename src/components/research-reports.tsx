@@ -74,7 +74,13 @@ export function ResearchReports({ profiles }: { profiles: DigestProfiles }) {
         <Link href="/data-coverage" className="control">Source coverage ↗</Link>
       </header>
 
-      <AutomaticDailyReport />
+      <div className="studio-grid" data-layout="main-aside">
+        <AutomaticDailyReport />
+        <aside className="studio-stack">
+          <section className="panel studio-card"><h2 className="font-semibold">Session report archive</h2><p className="studio-callout">The latest saved session is displayed when available. Archive history is not inferred when the store is unavailable.</p><Link href="/nightly" className="studio-link">Open nightly review →</Link><p className="studio-meta">Private paper reviews require a locally imported, validated report.</p></section>
+          <section className="panel studio-card"><h2 className="font-semibold">Score validation</h2><p className="muted text-sm">Inspect the prospective score diagnostics and walk-forward checks before treating a research score as useful evidence.</p><Link href="/strategy-lab" className="studio-link">Open strategy lab →</Link></section>
+        </aside>
+      </div>
 
       <section className={styles.generator + " panel"} aria-labelledby="report-generator">
         <div>

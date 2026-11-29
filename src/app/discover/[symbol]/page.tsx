@@ -37,12 +37,13 @@ export default async function DiscoveryDetailPage({ params }: { params: Promise<
     <Link href="/discover" className="underline text-sm font-semibold">Back to discovery</Link>
     <header className="panel p-6 space-y-3">
       <p className="eyebrow">{row.symbol} · {row.exchange} · SEC discovery association</p>
-      <h1 className="text-4xl font-semibold tracking-tight">{row.name}</h1>
+      <h1 className="font-semibold tracking-tight">{row.name}</h1>
       <p className="muted">SEC filer CIK: {row.cik} · Catalog retrieved {new Date(result.catalog.retrievedAt).toLocaleString("en-US", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" })} UTC</p>
       <p className="muted">{curated.has(symbol) ? "This symbol is also in the curated research universe." : "Discovery only. Automated ranking, monitoring and financial scoring are not enabled for this symbol."}</p>
       {curated.has(symbol) && <Link className="action" href={`/stocks/${row.symbol}`}>Open full tracked research</Link>}
     </header>
-    <section className="panel p-5 space-y-3">
+    <div className="studio-grid" data-layout="equal">
+    <section className="panel studio-card">
       <h2 className="text-xl font-semibold">Official SEC filing record</h2>
       <p className="muted text-sm">Read the filing issuer’s recent reports and use the securities registration information to confirm the instrument. The association is not evidence of common-share ownership, live listing, broker availability or financial quality. SEC does not guarantee catalog scope or accuracy.</p>
       {link && <a className="action" href={link} target="_blank" rel="noreferrer">Open SEC filings for CIK {row.cik}</a>}
@@ -53,6 +54,6 @@ export default async function DiscoveryDetailPage({ params }: { params: Promise<
       <p className="muted text-sm">Download authorized completed daily OHLCV data for this single symbol only. Dates must be from 2016 onward, with no more than 1096 calendar days including the first and last. Data is Alpaca IEX, in USD, split-adjusted and excludes dividends; the single-exchange history may be incomplete or unavailable.</p>
       <DiscoveryHistoryForm symbol={row.symbol} start={start} end={end} enabled={configured}/>
       <p className="muted text-sm">This is a manual research export, not continuous monitoring or a brokerage connection.</p>
-    </section>
+    </section></div>
   </article>;
 }

@@ -3,7 +3,9 @@ import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
 import { PwaRegistration } from "@/components/pwa-controls";
 import { themeBootstrapScript } from "@/components/theme";
+import { WorkspaceFrame } from "@/components/workspace-frame";
 import "./globals.css";
+import "./research-studio.css";
 
 export const metadata: Metadata = {
   title: { default: "Stock Research Radar", template: "%s | Stock Research Radar" },
@@ -22,7 +24,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <PwaRegistration />
         <a className="radar-skip-link" href="#content">Skip to content</a>
         <SiteHeader />
-        <main id="content" tabIndex={-1} className="wrap radar-main">{children}</main>
+        <main id="content" tabIndex={-1} className="wrap radar-main"><WorkspaceFrame>{children}</WorkspaceFrame></main>
         <footer className="wrap radar-footer">
           <div>
             <p className="radar-footer-brand">Stock Research Radar</p>

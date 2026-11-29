@@ -94,7 +94,7 @@ export function AutomaticDailyReport({ autoGenerate = true }: { autoGenerate?: b
   const potentiallyDelayed = view.origin === "stored" && candidate !== null && r?.session != null && r.session < candidate;
   return <section className={`${styles.card} panel`} aria-labelledby="automatic-daily-heading">
     <div className={styles.heading}>
-      <div><p className="eyebrow">US market session research</p><h2 id="automatic-daily-heading">Daily research report</h2><p className="muted">Market, company evidence and material news coverage. No manual ticker or benchmark selection is needed.</p></div>
+      <div><p className="eyebrow">US market session research</p><h2 id="automatic-daily-heading">Latest session report</h2><p className="muted">Market, company evidence and material news coverage. No manual ticker or benchmark selection is needed.</p></div>
       <button type="button" className="control" onClick={refresh} disabled={working}>{working ? "Checking sources…" : "Refresh research"}</button>
     </div>
     <div className={styles.meta}>
