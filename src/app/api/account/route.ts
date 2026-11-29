@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { accessCookie, privateEnabled, isOwner, validSession, setSession, clearSessionCookies } from "@/lib/private-session";
+import { accessCookie, privateEnabled, isOwner, validSession, setSession, clearSessionCookies } from "../../../lib/private-session";
 import { readActualInvestment } from "../../../lib/actual-investment";
 import { getAlpacaSnapshots } from "../../../lib/market/alpaca";
 import { parseHoldingTickerRequest } from "../../../lib/holding-quote-request";
