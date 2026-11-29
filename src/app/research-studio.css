@@ -1,7 +1,7 @@
 /* Shared non-overview design, based on the approved Research Studio concepts.
    Never alter global overview cards or data semantics. */
 .studio-page {
-  --studio-radius: 8px;
+  --studio-radius: 12px;
   --studio-positive: #067234;
   --studio-positive-bg: #e4f6e9;
   --studio-negative: #a82d23;
@@ -12,10 +12,10 @@
   gap: 14px;
 }
 :root[data-theme="dark"] .studio-page {
-  --panel: #101f35;
-  --surface: #192b44;
-  --soft: #13243b;
-  --line: #304763;
+  --panel: #141620;
+  --surface: #1c2030;
+  --soft: #181b28;
+  --line: #34364a;
   --studio-positive: #75e3a9;
   --studio-positive-bg: #193d31;
   --studio-negative: #ffb4aa;

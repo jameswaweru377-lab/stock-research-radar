@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
 import type { ClosePoint } from "@/lib/studio/types";
 import type { TechnicalBar } from "@/lib/studio/technical";
 import { chartPeriods, chartReturn, chartSeries, selectChartPeriod, type StockChartPeriod } from "../lib/studio/stock-chart";
@@ -8,6 +8,7 @@ import type { StockPerformanceReading } from "./stock-performance";
 import styles from "./stock-detail.module.css";
 
 const shortDate = new Intl.DateTimeFormat("en-GB",{month:"short",day:"numeric",timeZone:"UTC"});
+const fullDate = new Intl.DateTimeFormat("en-GB",{year:"numeric",month:"short",day:"numeric",timeZone:"UTC"});
 const monthDate = new Intl.DateTimeFormat("en-GB",{month:"short",timeZone:"UTC"});
 const volumeFormat=new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1});
 const signed=(value:number|null)=>value===null?"Unavailable":(value>0?"+":"")+percent(value);
@@ -48,20 +49,21 @@ export function ChartObservation({points,candles,mode,expanded,symbol,period}:{
   const ticks=width<500?4:Math.min(12,Math.max(4,Math.floor(width/108)));
   const axisDecimals=hi<10?2:hi<100?1:0;
   const priceAxis=(value:number)=>"$"+value.toLocaleString("en-US",{maximumFractionDigits:axisDecimals});
+  const inspectPointer=(event:PointerEvent<SVGSVGElement>)=>{
+    const rect=event.currentTarget.getBoundingClientRect();
+    const offset=(event.clientX-rect.left)/Math.max(1,rect.width)*width;
+    let nearest=0;
+    for(let i=1;i<data.length;i++)if(Math.abs(x(data[i].date)-offset)<Math.abs(x(data[nearest].date)-offset))nearest=i;
+    setCursor(nearest);
+  };
   return <div className={styles.chartFrame} ref={frame}>
     {data.length<2 ? <div className={styles.emptyChart} role="status">Not enough verified completed sessions to draw this period.</div> : <>
       <div className={styles.chartReadout} aria-live="polite">
-        {active?<><strong>{shortDate.format(new Date(active.date))}</strong> <span>Close {usd(active.close)}</span>{activeBar&&<><span>O {usd(activeBar.open)}</span><span>H {usd(activeBar.high)}</span><span>L {usd(activeBar.low)}</span><span>Volume {volumeFormat.format(activeBar.volume)}</span></>}</>:<span>USD · {mode==="candles"?"Daily open, high, low and close":"Completed daily close"}{withVolume?" · IEX volume":""}</span>}
+        {active?<><strong>{fullDate.format(new Date(active.date))}</strong> <span>Close {usd(active.close)}</span>{activeBar&&<><span>O {usd(activeBar.open)}</span><span>H {usd(activeBar.high)}</span><span>L {usd(activeBar.low)}</span><span>Volume {volumeFormat.format(activeBar.volume)}</span></>}</>:<span>USD · {mode==="candles"?"Daily open, high, low and close":"Completed daily close"}{withVolume?" · IEX volume":""}</span>}
       </div>
       <svg viewBox={`0 0 ${width} ${H}`} className={styles.svg} tabIndex={0} role="img"
-        aria-label={`${symbol} ${period.toUpperCase()} split-adjusted IEX daily ${mode==="candles"?"candlestick":"close"} chart, ${data[0].date} to ${data.at(-1)!.date}. Use left and right arrow keys to inspect observations.`}
-        onPointerMove={event=>{
-          const rect=event.currentTarget.getBoundingClientRect();
-          const offset=(event.clientX-rect.left)/Math.max(1,rect.width)*width;
-          let nearest=0;
-          for(let i=1;i<data.length;i++)if(Math.abs(x(data[i].date)-offset)<Math.abs(x(data[nearest].date)-offset))nearest=i;
-          setCursor(nearest);
-        }} onPointerLeave={()=>setCursor(null)} onBlur={()=>setCursor(null)}
+        aria-label={`${symbol} ${period.toUpperCase()} split-adjusted IEX daily ${mode==="candles"?"candlestick":"close"} chart, ${data[0].date} to ${data.at(-1)!.date}. Tap or hover to inspect observations, or use left and right arrow keys.`}
+        onPointerMove={inspectPointer} onPointerDown={inspectPointer} onPointerLeave={event=>{if(event.pointerType==="mouse")setCursor(null);}} onBlur={()=>setCursor(null)}
         onKeyDown={event=>{if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();setCursor(current=>Math.max(0,Math.min(data.length-1,(current??data.length-1)+(event.key==="ArrowLeft"?-1:1))));}else if(event.key==="Escape")setCursor(null);}}>
         <defs><linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--accent)" stopOpacity=".26"/><stop offset="100%" stopColor="var(--accent)" stopOpacity=".035"/></linearGradient></defs>
         {[0,1,2,3,4].map(i=>{const yy=top+(priceBottom-top)*i/4;return <g key={i}><line className={styles.gridline} x1={left} x2={right} y1={yy} y2={yy}/><text className={styles.axis} textAnchor="end" x={left-8} y={yy+4}>{priceAxis(max-(max-min)*i/4)}</text></g>;})}
@@ -69,8 +71,15 @@ export function ChartObservation({points,candles,mode,expanded,symbol,period}:{
         {mode==="line"&&<><polygon points={`${left},${priceBottom} ${poly} ${right},${priceBottom}`} fill={`url(#${gradient})`}/><polyline points={poly} className={styles.line}/><circle cx={x(points.at(-1)!.date)} cy={y(points.at(-1)!.close)} r={3.6} fill="var(--accent)"/></>}
         {mode==="candles"&&candles.map(bar=>{const xx=x(bar.date),up=bar.close>=bar.open;return <g key={bar.date} className={up?styles.candleUp:styles.candleDown}><line x1={xx} x2={xx} y1={y(bar.high)} y2={y(bar.low)} strokeWidth="1.1"/><rect x={xx-candleWidth/2} width={candleWidth} y={Math.min(y(bar.open),y(bar.close))} height={Math.max(1.3,Math.abs(y(bar.open)-y(bar.close)))}/></g>;})}
         {withVolume&&maxVolume>0&&candles.map(bar=><rect key={bar.date} className={styles.volume} x={x(bar.date)-candleWidth/2} y={bottom-bar.volume/maxVolume*(volumeHeight-4)} width={candleWidth} height={bar.volume/maxVolume*(volumeHeight-4)}/>)}
-        {active&&<g><line className={styles.crosshair} x1={x(active.date)} x2={x(active.date)} y1={top} y2={bottom}/><circle cx={x(active.date)} cy={y(active.close)} r={4} fill="var(--accent)" stroke="var(--panel)" strokeWidth={1.5}/></g>}
+        {active&&<g><line className={styles.crosshair} x1={x(active.date)} x2={x(active.date)} y1={top} y2={bottom}/><line className={styles.crosshair} x1={left} x2={right} y1={y(active.close)} y2={y(active.close)}/><circle cx={x(active.date)} cy={y(active.close)} r={4} fill="var(--accent)" stroke="var(--panel)" strokeWidth={1.5}/></g>}
       </svg>
+      <label className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs muted">
+        <span>Inspect daily observations</span>
+        <input className="min-h-11 min-w-24 flex-1 cursor-pointer accent-[var(--accent)]" type="range" min={0} max={data.length-1}
+          value={cursor==null?data.length-1:Math.min(cursor,data.length-1)}
+          aria-valuetext={`${fullDate.format(new Date((active??data.at(-1)!).date))}: ${usd((active??data.at(-1)!).close)}`}
+          onChange={event=>setCursor(Number(event.target.value))}/>
+      </label>
     </>}
   </div>;
 }

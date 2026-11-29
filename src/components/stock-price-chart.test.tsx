@@ -24,6 +24,9 @@ describe("chart-first UI",()=>{
   it("renders true candlesticks with volume and a labelled chart",()=>{
     const html=renderToStaticMarkup(<ChartObservation points={points} candles={bars} symbol="AAPL" period="1d" mode="candles" expanded={false}/>);
     expect(html).toContain("candlestick chart");
+    expect(html).toContain("Inspect daily observations");
+    expect(html).toContain('type="range"');
+    expect(html).toContain("Tap or hover to inspect");
     expect(html.match(/<rect/g)).toHaveLength(4);
     expect(html).not.toContain("<polyline");
   });
