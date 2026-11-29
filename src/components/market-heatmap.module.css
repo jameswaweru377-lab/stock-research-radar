@@ -9,3 +9,6 @@
 .tile strong { font-size: 11px; overflow-wrap: anywhere; }
 .tile span { font-size: 10px; font-variant-numeric: tabular-nums; }
 .tile:hover { border-color: var(--accent); }
+.tiles { display: flex; overflow-x: auto; scrollbar-width: thin; padding: 2px 1px 5px; }
+.tile { flex: 0 0 64px; text-align: left; padding-inline: 7px; }
+.tile strong { color: var(--ink); }

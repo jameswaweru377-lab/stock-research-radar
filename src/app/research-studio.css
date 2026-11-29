@@ -12,10 +12,10 @@
   gap: 14px;
 }
 :root[data-theme="dark"] .studio-page {
-  --panel: #141620;
-  --surface: #1c2030;
-  --soft: #181b28;
-  --line: #34364a;
+  --panel: #101015;
+  --surface: #19171e;
+  --soft: #15131a;
+  --line: #393042;
   --studio-positive: #75e3a9;
   --studio-positive-bg: #193d31;
   --studio-negative: #ffb4aa;

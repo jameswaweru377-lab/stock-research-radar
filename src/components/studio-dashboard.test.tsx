@@ -27,6 +27,14 @@ describe("Research Studio display", () => {
     expect(markup).toContain("SEC EDGAR");
     expect(markup).toContain("not a recommendation");
   });
+  it("links every tracked ticker and provides market period controls without a monitor setup panel", () => {
+    const markup = renderToStaticMarkup(<StudioDashboardView snapshot={snapshot} state="ready" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
+    const ticker = markup.split('aria-label="Tracked stocks and daily closing returns"')[1].split("</nav>")[0];
+    for (const company of snapshot.companies) expect(ticker).toContain(`href="/stocks/${company.symbol}"`);
+    expect(markup).toContain('aria-label="Market chart period"');
+    expect(markup).toContain('aria-pressed="true" title="1 month"');
+    expect(markup).not.toContain("News monitoring");
+  });
   it("leaves data unavailable instead of rendering fabricated values or charts", () => {
     const markup = renderToStaticMarkup(<StudioDashboardView snapshot={null} state="error" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
     expect(markup).toContain("Research data unavailable");

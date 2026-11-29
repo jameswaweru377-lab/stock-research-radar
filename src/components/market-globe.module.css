@@ -39,3 +39,8 @@
 
 .globe:not(:has(.canvas[data-rendered="true"])) .rotate { display: none; }
 @media (prefers-reduced-motion: reduce) { .rotate { display: none; } }
+.globe { grid-template-columns: minmax(0,1fr) minmax(0,.78fr); background: transparent; border: 0; padding: 0; gap: 10px; }
+.visual { height: clamp(150px, 17vw, 240px); }
+.canvas[data-rendered="true"] { background: transparent; }
+.fallback { filter: drop-shadow(0 0 9px color-mix(in srgb, var(--accent) 45%, transparent)); }
+@media (max-width: 650px) { .visual { height: 180px; } }
