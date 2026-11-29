@@ -1,3 +1,4 @@
+import { RESEARCH_POOL_LIMIT } from "./research-capacity";
 import { hasNewsCoverage } from "./news-scope";
 /** Prospective audit only: never reconstruct an old score from present fundamentals or news. */
 import { priorNySessionCandidate, reportSessionDecision } from "./daily-report";
@@ -7,7 +8,7 @@ const DAY = 86_400_000;
 const MINUTE = 60_000;
 const SOURCE = "Alpaca IEX daily" as const;
 const RUBRIC = "five-factor-v1" as const;
-export const SCORE_ARCHIVE_MAX_COMPANIES = 32;
+export const SCORE_ARCHIVE_MAX_COMPANIES = RESEARCH_POOL_LIMIT;
 export const SCORE_ARCHIVE_MAX_RECORDS = 128;
 // The RPC retains the latest 90 records; this bound is not a guaranteed 90 day history.
 export const SCORE_ARCHIVE_RETAINED_SESSIONS = 90;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {archiveWeekdaySpan,meetsScoreCoverage,SCORE_ARCHIVE_RETAINED_SESSIONS,SCORE_COVERAGE_TARGETS,type ScoreValidationResult,type ScoreHorizonResult} from "../lib/studio/score-validation";
+import {archiveWeekdaySpan,meetsScoreCoverage,SCORE_ARCHIVE_RETAINED_SESSIONS,SCORE_ARCHIVE_MAX_COMPANIES,SCORE_COVERAGE_TARGETS,type ScoreValidationResult,type ScoreHorizonResult} from "../lib/studio/score-validation";
 
 type ArchiveStatus="unchecked"|"empty"|"stored"|"unavailable";
 const object=(v:unknown):v is Record<string,unknown>=>typeof v==="object"&&v!==null&&!Array.isArray(v);
@@ -18,7 +18,7 @@ export function isScoreValidationSummary(v:unknown):v is ScoreValidationResult {
       !["pending","descriptive-only","unavailable"].includes(String(v.status))||
       !["available","unavailable","not-needed"].includes(String(v.priceEvidence))||
       !count(v.archiveCount)||v.archiveCount>SCORE_ARCHIVE_RETAINED_SESSIONS||!count(v.invalidArchives)||v.invalidArchives>128||
-      !count(v.scoredObservations)||!count(v.unscoredObservations)||v.scoredObservations+v.unscoredObservations>v.archiveCount*32||
+      !count(v.scoredObservations)||!count(v.unscoredObservations)||v.scoredObservations+v.unscoredObservations>v.archiveCount*SCORE_ARCHIVE_MAX_COMPANIES||
       v.scoredObservations+v.unscoredObservations<v.archiveCount||
       (v.archiveCount===0?(v.firstCapturedAt!==null||v.lastCapturedAt!==null):(!timestamp(v.firstCapturedAt)||!timestamp(v.lastCapturedAt)||Date.parse(v.firstCapturedAt)>Date.parse(v.lastCapturedAt)))||
       !Array.isArray(v.horizons)||v.horizons.length!==2)return false;

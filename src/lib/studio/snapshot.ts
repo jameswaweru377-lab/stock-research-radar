@@ -30,9 +30,9 @@ async function buildSnapshot(): Promise<StudioSnapshot> {
   const discoveredPromise=Promise.all([poolPromise,candidateHistoryPromise]).then(async ([pool,prices])=>{
     const aligned=candidateBenchmarkMatches(prices.SPY,market.performance)&&pool.asOf===market.performance.asOf;
     const readPrice=(symbol:string)=>aligned&&prices[symbol]?.status==="ok"&&prices[symbol]?.asOf===market.performance.asOf?prices[symbol]:unavailablePerformance(symbol,"Daily discovery history is incomplete or does not match the same SPY session.");
-    // One additional SEC worker, maximum four issuers. All SEC calls share the existing global limiter.
+    // Two bounded additional workers, maximum twenty issuers. All SEC calls share the existing global limiter.
     const eligible=pool.candidates.map(c=>c.symbol).filter(symbol=>readPrice(symbol).status==="ok");
-    const data=configured&&eligible.length?await collectBoundedEvidence(eligible,1,16_000,symbol=>getDiscoveredFinancials(pool,symbol,readPrice(symbol).latestClose)):new Map<string,DiscoveredFinancials>();
+    const data=configured&&eligible.length?await collectBoundedEvidence(eligible,2,22_000,symbol=>getDiscoveredFinancials(pool,symbol,readPrice(symbol).latestClose)):new Map<string,DiscoveredFinancials>();
     return {pool,readPrice,data};
   });
   const [fundamentals,discovered,news]=await Promise.all([fundamentalsPromise,discoveredPromise,newsPromise]);
@@ -46,7 +46,7 @@ async function buildSnapshot(): Promise<StudioSnapshot> {
   const {sampleDate,asOf,sampled,candidates,reason}=discovered.pool;
   return {...deriveStudioSnapshot(market,companies,news,now),discovery:{sampleDate,asOf,sampled,selected:candidates.length,reason}};
 }
-const cachedSnapshot = unstable_cache(buildSnapshot, ["studio-snapshot-v5-dynamic"], { revalidate: 180 });
+const cachedSnapshot = unstable_cache(buildSnapshot, ["studio-snapshot-v6-forty"], { revalidate: 180 });
 let pending: Promise<StudioSnapshot> | undefined;
 export async function getStudioSnapshot(): Promise<StudioSnapshot> {
   if (!pending) pending = (process.env.NODE_ENV === "test" ? buildSnapshot() : cachedSnapshot()).finally(() => { pending = undefined; });

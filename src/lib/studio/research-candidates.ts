@@ -3,7 +3,7 @@ import type { SecResearchResult } from "../sec/service";
 import type { CompanyResearch, PerformanceEvidence } from "./types";
 import { researchSymbols } from "../data/seed";
 
-export const DISCOVERED_RESEARCH_LIMIT = 4;
+import { DISCOVERED_RESEARCH_LIMIT } from "./research-capacity";
 const known = new Set<string>([...researchSymbols, "SPY"]);
 const dayFormat = new Intl.DateTimeFormat("en-CA", {timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"});
 const validDay = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10)===s;

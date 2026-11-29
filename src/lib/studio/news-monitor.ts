@@ -142,6 +142,6 @@ export function isMonitorEvidence(value:unknown):value is NewsEvidence {
   const safeLink=(v:unknown)=>{if(v===null)return true;if(!text(v,2048))return false;try{const u=new URL(v as string);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port;}catch{return false;}};
   return (news.status==="ok"||news.status==="unavailable")&&text(news.source,100)&&
     (news.retrievedAt===null||stamp(news.retrievedAt))&&(news.reason===null||text(news.reason,4000))&&
-    Array.isArray(news.items)&&news.items.length<=150&&news.items.every(n=>n&&text(n.id,80)&&text(n.headline,240)&&text(n.summary,220)&&text(n.source,80)&&stamp(n.publishedAt)&&safeLink(n.url)&&symbols(n.symbols)&&n.symbols.length>0&&
+    Array.isArray(news.items)&&news.items.length<=200&&news.items.every(n=>n&&text(n.id,80)&&text(n.headline,240)&&text(n.summary,220)&&text(n.source,80)&&stamp(n.publishedAt)&&safeLink(n.url)&&symbols(n.symbols)&&n.symbols.length>0&&
       (n.unconfirmedSymbols===undefined||(symbols(n.unconfirmedSymbols)&&n.unconfirmedSymbols.every(s=>n.symbols.includes(s))))&&categories.has(n.category)&&typeof n.material==="boolean");
 }

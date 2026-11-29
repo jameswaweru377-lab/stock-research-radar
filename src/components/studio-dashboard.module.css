@@ -395,3 +395,8 @@
   .marketMetrics > strong { font-size: 24px; }
   .portfolioValues strong { font-size: 18px; }
 }
+
+.rankScore { display: inline-block; font-size: 11px; font-weight: 700; margin-inline-start: 6px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.unrankedProfiles { border: 1px solid var(--line); border-radius: 9px; margin-top: 10px; background: var(--panel); }
+.unrankedProfiles > summary { cursor: pointer; padding: 12px; color: var(--ink); font-weight: 650; font-size: 13px; }
+.unrankedProfiles > .researchRows { padding: 0 8px 8px; }

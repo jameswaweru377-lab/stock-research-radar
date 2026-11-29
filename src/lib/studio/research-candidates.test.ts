@@ -8,8 +8,8 @@ const row=(symbol:string,cik:string,move:number,overrides:Partial<MarketDiscover
 const rows=[row("NEW1","0000000001",12),row("NEW2","0000000002",9),row("NEW3","0000000003",8),row("NEW4","0000000004",7),row("NEW5","0000000005",6),row("AAPL","0000000006",99),row("PENNY","0000000007",50,{latestClose:4}),row("NEWALT","0000000001",11),row("NOTOK","0000000008",100,{status:"unavailable"})];
 const sample={status:"ok",source:"Alpaca IEX daily",adjustmentMethod:"split",currency:"USD",benchmark:"SPY",sampleDate:"2026-11-29",asOf:"2026-11-27",previousSession:"2026-11-25",retrievedAt:"2026-11-29T14:00:00Z",benchmarkReturn:1,rows,reason:null} as MarketDiscoveryResult;
 describe("rotating discovery shortlist",()=>{
- it("selects at most four non-curated unique issuers with plausible aligned observations",()=>{
-  expect(selectResearchCandidates(sample,now).candidates.map(x=>x.symbol)).toEqual(["NEW1","NEW2","NEW3","NEW4"]);
+ it("selects non-curated unique issuers with plausible aligned observations",()=>{
+  expect(selectResearchCandidates(sample,now).candidates.map(x=>x.symbol)).toEqual(["NEW1","NEW2","NEW3","NEW4","NEW5"]);
  });
  it("does not admit stale, invalid, partial or inconsistent rows as candidates",()=>{
   expect(selectResearchCandidates({...sample,sampleDate:"2026-11-28"},now).candidates).toHaveLength(0);
@@ -28,4 +28,10 @@ describe("rotating discovery shortlist",()=>{
   expect(candidateBenchmarkMatches(p,p)).toBe(true);
   expect(candidateBenchmarkMatches({...p,latestClose:11},p)).toBe(false);
  });
+});
+
+it("expands to twenty new candidates without accepting more than forty total discovery rows",()=>{
+ const expanded=Array.from({length:40},(_,i)=>row("X"+i,String(i+1).padStart(10,"0"),40-i));
+ expect(selectResearchCandidates({...sample,rows:expanded},now).candidates.map(x=>x.symbol)).toEqual(expanded.slice(0,20).map(x=>x.symbol));
+ expect(selectResearchCandidates({...sample,rows:[...expanded,row("EXTRA","0000000999",99)]},now).candidates).toHaveLength(0);
 });

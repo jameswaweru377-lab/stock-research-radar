@@ -1,6 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { getDailyMarketDiscovery } from "./market-discovery";
-import { selectResearchCandidates, emptyCandidatePool, discoveryProfile, type CandidatePool } from "./research-candidates";
+import { selectResearchCandidates, emptyCandidatePool, discoveryProfile, candidateBenchmarkMatches, type CandidatePool } from "./research-candidates";
+import { discoveryCohorts } from "./research-capacity";
 import { getPerformanceBundle } from "./performance";
 import { getUniverseNews, mergeNewsEvidence, assessUniverseNewsFreshness } from "./universe";
 import { getNewsEvidence } from "./news";
@@ -19,21 +20,38 @@ const candidateNews=unstable_cache(async (symbols:string[])=>getNewsEvidence(sym
 export async function getResearchNews(poolPromise:Promise<CandidatePool>=getDailyResearchPool()):Promise<NewsEvidence>{
   const baselinePromise=getUniverseNews().then(base=>({base}),()=>({base:null}));
   const pool=await poolPromise;
-  const symbols=pool.candidates.map(c=>c.symbol).sort();
-  const candidatePromise=symbols.length?(process.env.NODE_ENV==="test"?getNewsEvidence(symbols):candidateNews(symbols)).then(n=>assessUniverseNewsFreshness(n)).catch(()=>null):Promise.resolve(null);
-  const [{base},extra]=await Promise.all([baselinePromise,candidatePromise]);
+  const groups=discoveryCohorts(pool.candidates.map(c=>c.symbol));
+  const resultsPromise=Promise.all(groups.map(async symbols=>{
+    try {
+      const news=assessUniverseNewsFreshness(await (process.env.NODE_ENV==="test"?getNewsEvidence(symbols):candidateNews(symbols)));
+      return {symbols,news};
+    } catch {return {symbols,news:null};}
+  }));
+  const [{base},results]=await Promise.all([baselinePromise,resultsPromise]);
   if(!base)throw Error("Baseline news unavailable");
-  const curated={...base,coveredSymbols:[...baselineNewsSymbols]};
-  if(!symbols.length)return curated;
-  if(!extra||extra.status!=="ok")return {...curated,reason:(base.reason??"")+" Daily discovery news could not be verified; new candidates are unscored."};
-  const merged=mergeNewsEvidence([base,extra]);
-  return {...merged,coveredSymbols:[...baselineNewsSymbols,...symbols]};
+  const covered=[...baselineNewsSymbols];
+  const sources=[base];
+  for(const {symbols,news} of results){
+    if(news?.status==="ok"){covered.push(...symbols);sources.push(news);}
+  }
+  const merged=sources.length===1?base:mergeNewsEvidence(sources);
+  return {...merged,coveredSymbols:covered,reason:results.some(r=>r.news?.status!=="ok")?(merged.reason??"")+" Some discovery news cohorts could not be verified; affected candidates are unscored.":merged.reason};
 }
-export async function getCandidateHistory(pool:CandidatePool,chart=false):Promise<Record<string,PerformanceEvidence>>{
-  if(!pool.candidates.length)return {};
-  const symbols=[...pool.candidates.map(c=>c.symbol).sort(),"SPY"];
-  try{return await getPerformanceBundle(symbols,new Date(),chart);}
-  catch{return {};}
+export async function getCandidateHistory(pool:CandidatePool,chart=false,onlySymbol?:string):Promise<Record<string,PerformanceEvidence>>{
+  const groups=discoveryCohorts(pool.candidates.map(c=>c.symbol)).filter(group=>!onlySymbol||group.includes(onlySymbol));
+  const now=new Date();
+  const bundles=await Promise.all(groups.map(async group=>{
+    try{return {group,history:await getPerformanceBundle([...group,"SPY"],now,chart)};}
+    catch{return {group,history:{} as Record<string,PerformanceEvidence>};}
+  }));
+  const reference=bundles.map(b=>b.history.SPY).find(p=>p?.status==="ok");
+  if(!reference)return {};
+  const combined:Record<string,PerformanceEvidence>={SPY:reference};
+  for(const {group,history} of bundles){
+    if(!candidateBenchmarkMatches(history.SPY,reference))continue;
+    for(const symbol of group)if(history[symbol])combined[symbol]=history[symbol];
+  }
+  return combined;
 }
 export async function getActiveCandidate(symbol:string){
   const pool=await getDailyResearchPool();
@@ -43,7 +61,7 @@ export async function getActiveCandidate(symbol:string){
 export async function getDiscoveredChart(symbol:string):Promise<PerformanceEvidence|null>{
   const active=await getActiveCandidate(symbol);
   if(!active)return null;
-  const history=await getCandidateHistory(active.pool,true);
+  const history=await getCandidateHistory(active.pool,true,symbol);
   return history[symbol]??unavailablePerformance(symbol,"Daily discovery cohort did not return validated history.");
 }
 export type DiscoveredFinancials={profile:ReturnType<typeof discoveryProfile>;fundamentals:FundamentalEvidence};
