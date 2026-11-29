@@ -30,7 +30,9 @@ describe("Research Studio display", () => {
     expect(markup).not.toContain("<h3>Cautions</h3>");
     expect(markup).toContain('href="/stocks/HIGH#risks"');
     expect(markup).toContain("Under review");
-    expect(markup).toContain("1Y price return");
+    expect(markup).toContain("Historical price returns");
+    expect(markup).toContain("Price returns · latest close");
+    for (const label of ["Today","3D","5D","1W","1M","3M","6M","1Y","2Y","3Y","5Y"]) expect(markup).toContain(`>${label}<`);
     expect(markup).toContain("+25.0%");
     expect(markup).toContain("Alpaca IEX");
     expect(markup).toContain("Core research");
