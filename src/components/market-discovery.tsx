@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CompanyLogo } from "./company-logo";
 import type { MarketDiscoveryResult } from "../lib/studio/market-discovery";
 
 const count = (value: number | null) => value === null ? "Unavailable" : value.toLocaleString("en-US");
@@ -59,7 +60,7 @@ export function MarketDiscovery({ result }: { result: MarketDiscoveryResult }) {
           <caption className="sr-only">Price movements in the daily rotating sample, not an investment ranking</caption>
           <thead><tr><th scope="col">Ticker / issuer association</th><th scope="col">Exchange</th><th scope="col">Latest close</th><th scope="col" aria-sort="descending">Price change</th><th scope="col">Difference vs SPY</th><th scope="col">Data status</th></tr></thead>
           <tbody>{result.rows.map(row => <tr key={row.symbol}>
-            <th scope="row" className="max-w-80"><Link href={`/discover/${encodeURIComponent(row.symbol)}`} className="font-semibold underline text-[var(--accent)]">{row.symbol}</Link><p className="muted text-xs font-normal break-words">{row.name}</p></th>
+            <th scope="row" className="max-w-80"><Link href={`/discover/${encodeURIComponent(row.symbol)}`} className="font-semibold underline text-[var(--accent)]"><CompanyLogo symbol={row.symbol} size={23}/> {row.symbol}</Link><p className="muted text-xs font-normal break-words">{row.name}</p></th>
             <td>{row.exchange}</td><td className="whitespace-nowrap">{price(row.latestClose)}</td><td className="whitespace-nowrap font-semibold">{change(row.returnPercent)}</td><td className="whitespace-nowrap">{change(row.relativePercentPoints, " pp")}</td>
             <td><span className="badge" data-status={row.status}>{row.status === "ok" ? "Aligned" : "Unavailable"}</span>{row.reason && <p className="muted text-xs mt-1">{row.reason}</p>}{row.retrievedAt && <p className="muted text-xs mt-1">Retrieved {row.retrievedAt}</p>}</td>
           </tr>)}</tbody>

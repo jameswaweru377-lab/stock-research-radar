@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CompanyLogo } from "./company-logo";
 import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent } from "react";
 import { researchProfiles } from "@/lib/data/seed";
 import {
@@ -177,7 +178,7 @@ export function ResearchBoard() {
                       <li key={card.symbol}>
                         <article className={styles.researchCard} data-dragging={dragging === card.symbol} aria-labelledby={`research-title-${card.symbol}`}>
                           <div className={styles.cardHeading}>
-                            <span className={styles.ticker}>{card.symbol}</span>
+                            <span className={styles.ticker}><CompanyLogo symbol={card.symbol} size={25}/> {card.symbol}</span>
                             <span className={styles.dragHandle} draggable onDragStart={event => startDrag(event, card.symbol)}
                               onDragEnd={endDrag} aria-hidden="true" title="Drag to another stage">
                               <svg viewBox="0 0 16 16" width="18" height="18" fill="currentColor">

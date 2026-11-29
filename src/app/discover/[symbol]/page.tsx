@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CompanyLogo } from "@/components/company-logo";
 import { notFound } from "next/navigation";
 import { DiscoveryHistoryForm } from "@/components/discovery";
 import { getSecDiscoveryCatalog, parseDiscoverySymbol, secFilingUrl } from "@/lib/sec/discovery-catalog";
@@ -37,7 +38,7 @@ export default async function DiscoveryDetailPage({ params }: { params: Promise<
     <Link href="/discover" className="underline text-sm font-semibold">Back to discovery</Link>
     <header className="panel p-6 space-y-3">
       <p className="eyebrow">{row.symbol} · {row.exchange} · SEC discovery association</p>
-      <h1 className="font-semibold tracking-tight">{row.name}</h1>
+      <h1 className="font-semibold tracking-tight"><CompanyLogo symbol={row.symbol} size={42}/> {row.name}</h1>
       <p className="muted">SEC filer CIK: {row.cik} · Catalog retrieved {new Date(result.catalog.retrievedAt).toLocaleString("en-US", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" })} UTC</p>
       <p className="muted">{curated.has(symbol) ? "This symbol is also in the curated research universe." : "Discovery only. Automated ranking, monitoring and financial scoring are not enabled for this symbol."}</p>
       {curated.has(symbol) && <Link className="action" href={`/stocks/${row.symbol}`}>Open full tracked research</Link>}

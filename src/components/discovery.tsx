@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CompanyLogo } from "./company-logo";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { DiscoveryResponse } from "../lib/sec/discovery-catalog";
 import styles from "./discovery.module.css";
@@ -27,7 +28,7 @@ export function DiscoveryResults({ result }: { result: DiscoveryResponse }) {
         <table className="data-table">
           <thead><tr>{["Ticker", "Company / issuer", "Exchange", "CIK", "Research coverage", "Open profile"].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
           <tbody>{result.results.map(row => <tr key={row.symbol}>
-            <th scope="row"><Link className={styles.symbol} href={`/discover/${encodeURIComponent(row.symbol)}`}>{row.symbol}</Link></th>
+            <th scope="row"><Link className={styles.symbol} href={`/discover/${encodeURIComponent(row.symbol)}`}><CompanyLogo symbol={row.symbol} size={23}/> {row.symbol}</Link></th>
             <td className="font-semibold">{row.name}</td><td>{row.exchange}</td><td className="tabular-nums">{row.cik}</td>
             <td><span className="badge" data-status={row.curated ? "ok" : undefined}>{row.curated ? "Curated research" : "Discovery only"}</span></td>
             <td><div className={styles.resultActions}><Link className="control" href={`/discover/${encodeURIComponent(row.symbol)}`}>View SEC association</Link>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CompanyLogo } from "./company-logo";
 import { WatchlistButton } from "./watchlist-button";
 import { SourceBadge } from "./source-badge";
 import { percent, usd } from "@/lib/data/format";
@@ -17,7 +18,7 @@ export function StockCards({ stocks }: { stocks: StockSummary[] }) {
   if (!stocks.length) return <p className="panel p-6" role="status">No research names match these filters.</p>;
   return <ul className={styles.grid} aria-label="Research company cards">
     {stocks.map(stock => <li key={stock.symbol} className={`panel ${styles.card}`}>
-      <div className={styles.heading}><span className={styles.symbol}>{stock.symbol}</span><span className="badge">Research profile</span></div>
+      <div className={styles.heading}><span className={styles.symbol}><CompanyLogo symbol={stock.symbol} size={28}/> {stock.symbol}</span><span className="badge">Research profile</span></div>
       <div><Link className={styles.name} href={`/stocks/${stock.symbol}`}>{stock.name} <span aria-hidden="true">↗</span></Link><p className="muted text-sm">{stock.sector} · {stock.industry}</p></div>
       <dl className={styles.metrics}>
         <Metric title="Latest trade · USD" result={stock.price} format={usd} />

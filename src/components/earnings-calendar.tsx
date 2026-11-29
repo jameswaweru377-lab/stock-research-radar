@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CompanyLogo } from "./company-logo";
 import { officialCalendar, selectCalendar, selectOfficialCalendar, type CalendarFilter, type EarningsCalendar } from "../lib/calendar/earnings";
 
 function dateLabel(value: string): string {
@@ -53,8 +54,8 @@ export function EarningsCalendarPanel({ calendar, filter, now }: { calendar: Ear
         <div className="studio-scroll" tabIndex={0} role="region" aria-label="Seven day earnings preview">
           <div className="studio-calendar-grid">{preview.map(({day,official,expected})=><div className="studio-calendar-day" key={day}>
             <strong>{new Date(day+"T00:00:00Z").toLocaleDateString("en-GB",{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"})}</strong>
-            {official.map(event=><a href={event.url} target="_blank" rel="noopener noreferrer" className="studio-calendar-event" data-tone="positive" key={event.symbol+event.scheduledAt}><b>{event.symbol}</b><span>{event.kind}</span><small>{officialTime(event.scheduledAt)}</small></a>)}
-            {expected.map(row=><Link href={`/stocks/${row.symbol}`} className="studio-calendar-event" key={row.symbol+row.reportDate+row.fiscalDateEnding}><b>{row.symbol}</b><small>Expected earnings · time unknown</small></Link>)}
+            {official.map(event=><a href={event.url} target="_blank" rel="noopener noreferrer" className="studio-calendar-event" data-tone="positive" key={event.symbol+event.scheduledAt}><b><CompanyLogo symbol={event.symbol} size={20}/> {event.symbol}</b><span>{event.kind}</span><small>{officialTime(event.scheduledAt)}</small></a>)}
+            {expected.map(row=><Link href={`/stocks/${row.symbol}`} className="studio-calendar-event" key={row.symbol+row.reportDate+row.fiscalDateEnding}><b><CompanyLogo symbol={row.symbol} size={20}/> {row.symbol}</b><small>Expected earnings · time unknown</small></Link>)}
             {!official.length&&!expected.length&&<p className="studio-meta">No shown events</p>}
           </div>)}</div>
         </div>
@@ -71,7 +72,7 @@ export function EarningsCalendarPanel({ calendar, filter, now }: { calendar: Ear
           {official.map(event => (
             <li key={event.symbol + event.scheduledAt} className="space-y-2 p-4">
               <div className="flex flex-wrap items-center gap-2">
-                <Link href={`/stocks/${event.symbol}`} prefetch={false} className="font-semibold text-[var(--accent)] underline">{event.symbol}</Link>
+                <Link href={`/stocks/${event.symbol}`} prefetch={false} className="font-semibold text-[var(--accent)] underline"><CompanyLogo symbol={event.symbol} size={23}/> {event.symbol}</Link>
                 <span className="badge" data-status="ok">Issuer announced</span>
                 <span className="badge">{event.kind}</span>
               </div>
@@ -109,7 +110,7 @@ export function EarningsCalendarPanel({ calendar, filter, now }: { calendar: Ear
               <caption className="sr-only">Provider expected earnings dates. Not confirmed by issuers.</caption>
               <thead><tr>{["Company", "Expected report date", "Fiscal period end", "Timing & confirmation"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
               <tbody>{results.rows.map(row => <tr key={row.symbol + ":" + row.reportDate + ":" + row.fiscalDateEnding}>
-                <th scope="row"><Link href={`/stocks/${row.symbol}`} prefetch={false} className="font-semibold text-[var(--accent)] underline">{row.symbol}</Link><p className="muted text-xs font-normal whitespace-normal">{row.name}</p></th>
+                <th scope="row"><Link href={`/stocks/${row.symbol}`} prefetch={false} className="font-semibold text-[var(--accent)] underline"><CompanyLogo symbol={row.symbol} size={23}/> {row.symbol}</Link><p className="muted text-xs font-normal whitespace-normal">{row.name}</p></th>
                 <td><time dateTime={row.reportDate}>{dateLabel(row.reportDate)}</time></td>
                 <td>{row.fiscalDateEnding ? <time dateTime={row.fiscalDateEnding}>{dateLabel(row.fiscalDateEnding)}</time> : <span className="muted">Unavailable</span>}</td>
                 <td><span className="badge" data-status="delayed">Expected date</span><p className="muted text-xs">Not issuer-confirmed · Time unavailable</p></td>

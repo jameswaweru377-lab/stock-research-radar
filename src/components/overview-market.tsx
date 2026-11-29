@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { CompanyLogo } from "./company-logo";
 import { usd } from "@/lib/data/format";
 import { OverviewIcon } from "./overview-icon";
 import { readQuoteSnapshot, type QuoteSnapshot } from "./overview-data";
@@ -65,7 +66,7 @@ export function OverviewMarket({ symbols }: { symbols: string[] }) {
           <ul className={styles.quoteList} aria-label="Latest eligible IEX trades">
             {quotes.slice(0, 3).map(quote => (
               <li key={quote.symbol} className={styles.quoteRow}>
-                <Link href={"/stocks/" + quote.symbol} className={styles.quoteSymbol}>{quote.symbol}</Link>
+                <Link href={"/stocks/" + quote.symbol} className={styles.quoteSymbol}><CompanyLogo symbol={quote.symbol} size={23}/> {quote.symbol}</Link>
                 <span className={styles.quotePrice}>{usd(quote.price)}</span>
                 <time dateTime={quote.asOf}>{utcDate.format(new Date(quote.asOf))} UTC</time>
               </li>
