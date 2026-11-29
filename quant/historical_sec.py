@@ -79,13 +79,14 @@ def read_partitions(cik, payload, archive, now):
         yield from partition_rows(cik, json.loads(data), now)
 
 
-def store_batch(rows):
+def store_batch(rows, *, company_facts=False):
     project = urlsplit(os.environ["SUPABASE_URL"])
     if (project.scheme != "https" or not re.fullmatch(r"[a-z0-9]+\.supabase\.co", project.netloc)
             or project.path not in ("", "/") or project.query or project.fragment):
         raise ValueError("Expected a hosted Supabase project origin")
     key = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
-    url = f"https://{project.netloc}/rest/v1/rpc/radar_import_historical_sec_filings"
+    rpc = "radar_import_historical_sec_facts" if company_facts else "radar_import_historical_sec_filings"
+    url = f"https://{project.netloc}/rest/v1/rpc/{rpc}"
     request = Request(url, method="POST", data=json.dumps({"batch": rows}).encode(), headers={
         "apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json",
     })
