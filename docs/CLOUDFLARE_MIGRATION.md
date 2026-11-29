@@ -8,3 +8,6 @@ The previous Next.js/Vercel build remains available. Cloudflare Workers uses vin
 - Store provider keys as Worker secrets, never in build logs or repository files. Verify OAuth redirect allowlists and owner session refresh before cutover.
 - Port the three Vercel cron schedules only after authenticated operation is verified. Avoid running both production ingestion schedules at once.
 - The $0 Workers plan has tight CPU and subrequest limits. Retain Vercel until real traffic, API and authentication checks pass. Free hosting does not change market-data provider latency.
+
+## Staging deployment
+The provisioned Worker is `stock-research-radar` at https://stock-research-radar.jameswaweru377.workers.dev. It is connected to `cloudflare-migration` until functional verification is complete. The initial framework scanner, standard CI, native build, and unauthenticated local runtime preflight passed. The Worker must be verified independently after deployment and before loading production secrets.
