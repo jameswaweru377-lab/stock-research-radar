@@ -115,3 +115,10 @@ it("holds a discovered company when its scope disappears, and accepts newly scop
  const invalid=evidence({coveredSymbols:42 as unknown as string[]});
  expect(isMonitorEvidence(invalid)).toBe(false);
 });
+
+it("accepts a bounded forty-company universe's explicit coverage, rejecting overflow",()=>{
+ const extra=Array.from({length:20},(_,i)=>"NEW"+i);
+ const scope=[...baselineNewsSymbols,...extra];
+ expect(isMonitorEvidence(evidence({coveredSymbols:scope}))).toBe(true);
+ expect(isMonitorEvidence(evidence({coveredSymbols:[...scope,"EXTRA"]}))).toBe(false);
+});

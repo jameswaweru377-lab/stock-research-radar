@@ -36,8 +36,8 @@ export function ResearchTreemap({ companies, benchmark, ranked }: { companies: C
   const moves = new Map(comparableMoves(companies, benchmark).map(move => [move.symbol, move.change]));
   const max = Math.max(1, ...candidates.map(company => Math.abs(moves.get(company.symbol) ?? 0)));
   return <div className={styles.treemap}>
-    <div className={styles.mapHeading}><h2>Research shortlist heatmap</h2><Link href="/screener">All stocks →</Link></div>
-    <p className={styles.mapLegend}>{ranked.length ? "Size: research rank" : "Unscored profiles"} · Color: daily return</p>
+    <div className={styles.mapHeading}><h2>Research shortlist heatmap</h2><Link href="#studio-shortlist">All research →</Link></div>
+    <p className={styles.mapLegend}>{ranked.length ? "Top 4 · size: research rank" : "Unscored profiles"} · Color: daily return</p>
     {candidates.length ? <div className={styles.mapGrid} data-ranked={ranked.length > 0}>{candidates.map((company,index) => {
       const change = moves.get(company.symbol);
       const trend = change === undefined || change === 0 ? "neutral" : change > 0 ? "positive" : "negative";

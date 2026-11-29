@@ -81,7 +81,7 @@ export function NewsMonitorControls({enabled,reading,onToggle}:{enabled:boolean;
         {enabled?"Turn monitoring off":"Turn monitoring on"}
       </button>
     </div>
-    <p className="muted text-sm">Optional checks of the {researchSymbols.length} baseline profiles and up to four selected daily discovery candidates, only while this page is visible. This browser tries once per minute or slower and uses a shared cache. Nothing runs in this browser when closed or hidden. The setting stays on this device.</p>
+    <p className="muted text-sm">Optional checks of the {researchSymbols.length} baseline profiles and up to twenty selected daily discovery candidates, only while this page is visible. This browser tries once per minute or slower and uses a shared cache. Nothing runs in this browser when closed or hidden. The setting stays on this device.</p>
     <p className="muted text-sm">Feed coverage is capped at one page per cohort. Provider delay is unknown. Checks do not guarantee immediate or complete news coverage.</p>
     <div className="flex flex-wrap items-center gap-2 text-sm" role="status" aria-live="polite">
       <span className="badge" data-status={enabled&&reading.state==="ready"?"ok":reading.news?.status==="unavailable"?"error":"delayed"}>{label}</span>

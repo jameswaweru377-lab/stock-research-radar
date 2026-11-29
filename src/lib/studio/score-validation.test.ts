@@ -187,3 +187,11 @@ describe("future price-only outcomes",()=>{
   expect(r.horizons[0].bands.every(b=>b.meanExcessReturn===null)).toBe(true);
  });
 });
+
+it("archives forty distinct company observations but rejects forty-one",()=>{
+ const s=snapshot();
+ s.companies=Array.from({length:40},(_,i)=>company("R"+i,performance("R"+i,[{date:"2026-11-23",close:50}])));
+ expect(captureScoreArchive(s,captured)?.companies).toHaveLength(40);
+ s.companies.push(company("EXTRA",performance("EXTRA",[{date:"2026-11-23",close:50}])));
+ expect(captureScoreArchive(s,captured)).toBeNull();
+});

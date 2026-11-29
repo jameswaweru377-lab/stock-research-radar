@@ -6,6 +6,7 @@ import { useNewsMonitor } from "./news-monitor";
 import { applyNewsMonitor } from "../lib/studio/news-monitor";
 import { observeResearchSnapshot } from "../lib/studio/research-alerts";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { RESEARCH_POOL_LIMIT } from "../lib/studio/research-capacity";
 import type { ClosePoint, CompanyResearch, MarketResearch, PerformanceEvidence, StudioSnapshot } from "../lib/studio/types";
 import { portfolioMetrics, portfolioStorageKey, readPortfolio, type Portfolio } from "../lib/paper-portfolio";
 import styles from "./studio-dashboard.module.css";
@@ -23,7 +24,7 @@ const timestamp = (value: string | null) => { const parsed = asDate(value); retu
 const price = (value: number | null) => value !== null && Number.isFinite(value) ? money.format(value) : "Unavailable";
 const pct = (value: number | null) => value !== null && Number.isFinite(value) ? `${value > 0 ? "+" : ""}${value.toFixed(1)}%` : "Unavailable";
 const tone = (value: number | null) => value === null || !Number.isFinite(value) ? "muted" : value > 0 ? "positive" : value < 0 ? "negative" : "neutral";
-const MAX_RANKED = 4;
+
 const AUTOMATIC_REFRESH = 5 * 60_000;
 const MANUAL_REFRESH = 60_000;
 
@@ -125,7 +126,7 @@ function MarketCard({ market, companies }: { market: MarketResearch | null; comp
     <MarketHeatmap companies={companies} benchmark={evidence ?? null}/>
   </section>;
 }
-function ResearchRow({ company, ranked }: { company: CompanyResearch; ranked: boolean }) {
+function ResearchRow({ company, ranked, rank }: { company: CompanyResearch; ranked: boolean; rank?:number }) {
   const { fundamentals: f, performance: p } = company;
   const healthTone = f.financialHealth === "Strong" || f.financialHealth === "Healthy" ? "positive" : f.financialHealth === "Weak" ? "negative" : f.financialHealth === "Mixed" ? "caution" : "neutral";
   const valuationTone = f.valuation === "Higher multiple" ? "caution" : f.valuation === "Unassessed" || f.valuation === "Not meaningful" ? "neutral" : "info";
@@ -133,7 +134,7 @@ function ResearchRow({ company, ranked }: { company: CompanyResearch; ranked: bo
   return <article className={styles.researchRow} aria-label={`Research profile ${company.symbol}`}>
     <div className={styles.company}>
       <Link href={`/stocks/${company.symbol}`} className={styles.companyMark} data-color={company.sector === "Healthcare" ? "violet" : company.sector === "Energy" ? "slate" : company.sector === "Consumer discretionary" ? "cyan" : "blue"} aria-label={`Research ${company.symbol}`}><CompanyLogo symbol={company.symbol} size={35}/></Link>
-      <div className={styles.companyName}><Link href={`/stocks/${company.symbol}`}>{company.name}</Link><p>{company.symbol} · {company.industry}{company.discovery ? " · New discovery" : ""}</p><Chip kind={ranked ? "positive" : company.status === "under-review" ? "caution" : "neutral"}>{ranked && <Icon name="check" size={12}/>} {status}</Chip></div>
+      <div className={styles.companyName}><Link href={`/stocks/${company.symbol}`}>{company.name}</Link><p>{company.symbol} · {company.industry}{company.discovery ? " · New discovery" : ""}</p><Chip kind={ranked ? "positive" : company.status === "under-review" ? "caution" : "neutral"}>{ranked && <Icon name="check" size={12}/>} {status}</Chip>{ranked && rank!==undefined && <span className={styles.rankScore} aria-label={`Rank ${rank}, research score ${company.score} out of 100`}>#{rank} · {company.score}/100</span>}</div>
     </div>
     <div className={styles.performanceCell}><PerformanceChart evidence={p} spark/><div><span className={styles.returnValue} data-tone={p.status === "stale" ? "muted" : tone(p.returns["1y"])}>{pct(p.returns["1y"])}</span><span className={styles.returnLabel}>1Y price return</span><span className={styles.rowDate}>{p.status === "stale" ? "Stale" : p.asOf ? dayLabel(p.asOf) : "No close"}</span></div></div>
     <div className={styles.healthCell}><p>Financial health</p><Chip kind={healthTone}>{f.financialHealth}</Chip></div>
@@ -144,11 +145,11 @@ function ResearchRow({ company, ranked }: { company: CompanyResearch; ranked: bo
 }
 function Shortlist({ companies,discovery }: { companies: CompanyResearch[];discovery?:StudioSnapshot["discovery"] }) {
   const { ranked, attention } = sortResearchEvidence(companies);
-  const shown = ranked.length ? ranked.slice(0, MAX_RANKED) : attention.slice(0, MAX_RANKED);
   return <section className={styles.shortlist} aria-labelledby="studio-shortlist">
     <div className={styles.sectionHeading}><SectionTitle id="studio-shortlist" icon="target">Your research shortlist</SectionTitle><More href="/screener">Core research</More></div>
-    {discovery&&<p className={styles.source} role="status">{discovery.sampled} stocks in daily discovery · {discovery.selected} new candidates selected for deeper review · {ranked.length} eligible out of {companies.length} total · {discovery.sampleDate}. {ranked.length===0?"No eligible companies. Showing unranked research. ":""}{discovery.reason ?? ""} <Link href="/market-discovery" className="underline">View daily discovery</Link></p>}
-    {shown.length ? <div className={styles.researchRows}>{shown.map(company => <ResearchRow key={company.symbol} company={company} ranked={ranked.includes(company)}/>)}</div> : <div className={`${styles.panel} ${styles.shortlistEmpty}`}><Empty>Company research is not available yet. Open the research page to browse the covered universe.</Empty><More href="/screener">Open research</More></div>}
+    <p className={styles.source} role="status">{ranked.length}/{RESEARCH_POOL_LIMIT} ranked · {companies.length}/{RESEARCH_POOL_LIMIT} research profiles. Ranked highest research score first. {discovery && <>{discovery.sampled} listings scanned · {discovery.selected} daily discoveries · {discovery.sampleDate}. {discovery.reason ?? ""} <Link href="/market-discovery" className="underline">View daily discovery</Link></>}</p>
+    {ranked.length ? <div className={styles.researchRows}>{ranked.map((company,index) => <ResearchRow key={company.symbol} company={company} ranked={true} rank={index+1}/>)}</div> : <div className={`${styles.panel} ${styles.shortlistEmpty}`}><Empty>{companies.length?"No company currently meets all evidence requirements.":"Company research is not available yet."}</Empty></div>}
+    {attention.length>0&&<details className={styles.unrankedProfiles} id="unranked-research"><summary>{attention.length} unranked companies · review or incomplete evidence</summary><div className={styles.researchRows}>{attention.map(company=><ResearchRow key={company.symbol} company={company} ranked={false}/>)}</div></details>}
   </section>;
 }
 function NeedsAttention({ companies }: { companies: CompanyResearch[] }) {
@@ -159,7 +160,7 @@ function NeedsAttention({ companies }: { companies: CompanyResearch[] }) {
     {company ? <div className={styles.attentionBody}>
       <div className={styles.attentionCompany}><Link href={`/stocks/${company.symbol}`} className={styles.companyMark} data-color="slate" aria-label={`Research ${company.symbol}`}><CompanyLogo symbol={company.symbol} size={33}/></Link><div><Link href={`/stocks/${company.symbol}`} className={styles.attentionName}>{company.name}</Link><p>{company.symbol} · {company.industry}</p></div><Chip kind={company.status === "under-review" ? "caution" : "neutral"}>{company.status === "under-review" ? "Under review" : "Incomplete"}</Chip></div>
       <div className={styles.attentionDetails}><div><PerformanceChart evidence={company.performance} spark/><strong data-tone={company.performance.status === "stale" ? "muted" : tone(company.performance.returns["1y"])}>{pct(company.performance.returns["1y"])}</strong><small>1Y price return{company.performance.status === "stale" ? " · Stale" : ""}</small></div><p><strong>Review: </strong>{company.cautions[0] ?? company.reasons[0] ?? "Not enough validated evidence to compute a research score."}</p></div>
-      {attention.length > 1 && <More href="/screener">Review other companies</More>}
+      {attention.length > 1 && <More href="#unranked-research">Review other companies</More>}
     </div> : <Empty>{companies.length ? "No review flags identified." : "Review data unavailable."}</Empty>}
   </section>;
 }
@@ -207,8 +208,8 @@ function PortfolioCard({ portfolio, status }: { portfolio: PaperSummary | null; 
 function MarketTicker({ snapshot }: { snapshot: StudioSnapshot | null }) {
   const benchmark = snapshot?.market.performance ?? null;
   const moves = new Map(comparableMoves(snapshot?.companies ?? [], benchmark).map(move => [move.symbol, move.change]));
-  const preferred = ["AAPL", "NVDA", "MSFT", "AMZN", "GOOGL", "META", "TSLA"];
-  const companies = [...(snapshot?.companies ?? [])].sort((a,b) => (preferred.includes(a.symbol) ? preferred.indexOf(a.symbol) : 99) - (preferred.includes(b.symbol) ? preferred.indexOf(b.symbol) : 99) || a.symbol.localeCompare(b.symbol));
+  const {ranked,attention}=sortResearchEvidence(snapshot?.companies ?? []);
+  const companies=[...ranked,...attention];
   const links = (duplicate = false) => companies.map(company => <Link tabIndex={duplicate ? -1 : undefined} key={company.symbol} href={`/stocks/${encodeURIComponent(company.symbol)}`} title={company.name}><CompanyLogo symbol={company.symbol} size={22}/><strong>{company.symbol}</strong><span data-tone={tone(moves.get(company.symbol) ?? null)}>{pct(moves.get(company.symbol) ?? null)}</span></Link>);
   return <nav className={styles.ticker} aria-label="Tracked stocks and daily closing returns"><span className={styles.tickerLabel}>US markets <small>{benchmark?.asOf ?? "Awaiting data"}</small></span><div className={styles.tickerWindow}><div className={styles.tickerTrack} data-moving={companies.length > 1}><div className={styles.tickerGroup}>{links()}</div><div className={styles.tickerGroup} aria-hidden="true">{links(true)}</div></div></div></nav>;
 

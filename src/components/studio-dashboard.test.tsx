@@ -66,3 +66,18 @@ describe("Research Studio display", () => {
     expect(summarizePaperPortfolio(marked.value)).toMatchObject({ equityCents:101000, gainCents:1000, returnPercent:1, symbols:["EXEL"] });
   });
 });
+
+it("renders all eligible rankings and separates every unscored profile",()=>{
+ const scored=Array.from({length:20},(_,i)=>company("R"+i,100-i,"researched"));
+ const unknown=Array.from({length:20},(_,i)=>company("U"+i,null,"insufficient"));
+ const expanded={...snapshot,companies:[...unknown,...scored.reverse()],discovery:{sampleDate:"2026-11-28",asOf:"2026-11-27",sampled:40,selected:20,reason:null}};
+ const markup=renderToStaticMarkup(<StudioDashboardView snapshot={expanded} state="ready" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
+ const section=markup.split('aria-labelledby="studio-shortlist"')[1].split('</section>')[0];
+ const ranked=section.split('<details')[0];
+ const discovered=section.split('<details')[1];
+ expect(ranked).toContain("20/40");
+ expect(ranked).toContain("Research profile R19");
+ expect(ranked.indexOf("Research profile R0")).toBeLessThan(ranked.indexOf("Research profile R19"));
+ expect(ranked).not.toContain("Research profile U0");
+ expect(discovered).toContain("Research profile U19");
+});
