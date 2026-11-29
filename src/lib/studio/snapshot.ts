@@ -13,7 +13,7 @@ import type { FundamentalEvidence, NewsEvidence, StudioSnapshot, PerformanceEvid
 
 const symbols = [...researchSymbols, "SPY"];
 const noNews: NewsEvidence = { status: "unavailable", source: "Alpaca News", retrievedAt: null, reason: "News feed unavailable.", items: [] };
-const cachedFundamentals = unstable_cache(getFundamentalEvidence, ["studio-fundamentals-v4"], { revalidate: 3600 });
+const cachedFundamentals = unstable_cache(getFundamentalEvidence, ["studio-fundamentals-v5"], { revalidate: 3600 });
 async function buildSnapshot(): Promise<StudioSnapshot> {
   // The discovery scan is shared with the existing daily discovery page/cron.
   const poolPromise=getDailyResearchPool();
@@ -48,7 +48,7 @@ async function buildSnapshot(): Promise<StudioSnapshot> {
   const {sampleDate,asOf,sampled,candidates,reason}=discovered.pool;
   return {...deriveStudioSnapshot(market,companies,news,now,true),discovery:{sampleDate,asOf,sampled,selected:candidates.length,reason}};
 }
-const cachedSnapshot = unstable_cache(buildSnapshot, ["studio-snapshot-v11-industry-valuation"], { revalidate: 180 });
+const cachedSnapshot = unstable_cache(buildSnapshot, ["studio-snapshot-v12-biotech-evidence"], { revalidate: 180 });
 let pending: Promise<StudioSnapshot> | undefined;
 export async function getStudioSnapshot(): Promise<StudioSnapshot> {
   if (!pending) pending = (process.env.NODE_ENV === "test" ? buildSnapshot() : cachedSnapshot()).finally(() => { pending = undefined; });
@@ -59,5 +59,5 @@ export async function getStudioSnapshot(): Promise<StudioSnapshot> {
     return {...deriveStudioSnapshot(result.market,result.companies.map(company=>deriveCompanyResearch(company,company.performance,company.fundamentals,staleNews,result.market,now)),staleNews,new Date(result.generatedAt),true),discovery:result.discovery};
   }
   const ledger=await readLuna();
-  return ledger.status==="ready"?enrichVerifiedPeers(result,ledger.reports):result;
+  return enrichVerifiedPeers(result,ledger.reports);
 }

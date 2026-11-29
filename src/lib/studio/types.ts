@@ -42,6 +42,8 @@ export type FundamentalEvidence = {
   financialScore: number | null; growthScore: number | null; valuationScore: number | null;
   revenueGrowth: number | null; profitGrowth: number | null; freeCashFlow: number | null; debtToAssets: number | null; pe: number | null;
   reasons: string[]; cautions: string[]; coverage: number;
+  issuerSic?:string;
+  biotechValuation?: {cash:number|null;cashAsOf:string|null;annualOperatingCashFlow:number|null;cashFlowAsOf:string|null;cashRunwayMonths:number|null;marketCapToCash:number|null;marketCapToAnnualRevenue:number|null;revenueAsOf:string|null;shareCountAsOf:string|null};
   priceToBook?: {multiple:number;equityAsOf:string;sharesAsOf:string};
   officialReview?: OfficialReview;
   quarterlyGrowth?: {revenue:number|null;earnings:number|null;asOf:string|null};

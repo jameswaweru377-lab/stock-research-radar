@@ -1,29 +1,36 @@
+import { independentPeerCandidates } from "./independent-peer-discovery";
+import type { SecListingAssociation } from "../sec/discovery-catalog";
 import { deriveSectorContext } from "./sector";
 import type { CompanyResearch, FundamentalEvidence, PerformanceEvidence, StudioSnapshot, PeerVerificationRow, PeerVerificationRun } from "./types";
 import type { SecResearchResult } from "../sec/service";
 import type { LunaReport } from "./luna";
 
 const specialized = (c:CompanyResearch) => /biotech|biopharma|bank|insurance|financial/i.test(c.industry+" "+c.sector);
-export function planPeerRequests(snapshot: StudioSnapshot, reports: LunaReport[], now = new Date()) {
-  const eligible = new Set(snapshot.companies.filter(c => c.status === "researched" && c.peerValuation?.basis === "neutral" && c.fundamentals.pe !== null && !specialized(c)).slice(0,15).map(c => c.symbol));
-  const tracked = new Set(snapshot.companies.map(c => c.symbol));
-  const requests: {symbol:string; peers:string[]}[] = [];
-  const diagnostics: PeerVerificationRun["companies"] = [];
-  const seen = new Set<string>();
-  let remaining = 12;
-  for (const report of [...reports].sort((a,b)=>Date.parse(b.generatedAt)-Date.parse(a.generatedAt))) {
-    const age = now.valueOf()-Date.parse(report.generatedAt);
-    if(report.kind !== "verification" || !Number.isFinite(age) || age < 0 || age > 7*86400000 || !Array.isArray(report.peerSuggestions)) continue;
-    for(const row of report.peerSuggestions) {
-      if(!row || !report.symbols.includes(row.symbol) || seen.has(row.symbol) || !Array.isArray(row.peers)) continue;
-      seen.add(row.symbol);
-      const peers = [...new Set(row.peers.filter(p=>typeof p==="string" && /^[A-Z][A-Z0-9.-]{0,9}$/.test(p)))].slice(0,4);
-      const focal=snapshot.companies.find(c=>c.symbol===row.symbol);
-      const why = !focal ? "Focal company is outside current research pool" : specialized(focal) ? "Specialized industry; generic P/E comparison withheld" : focal.status!=="researched" ? "Focal company is unranked ("+focal.status+"); "+(focal.fundamentals.status==="unavailable"?"financial evidence unavailable":focal.performance.status!=="ok"?"market history unavailable":"ranking evidence gate not met") : focal.peerValuation?.basis!=="neutral" ? "Focal valuation already has comparable evidence" : focal.fundamentals.pe===null ? "Focal P/E unavailable" : !eligible.has(row.symbol) ? "Outside current top 15 verification scope" : remaining<3 ? "Deferred by bounded peer retrieval budget" : null;
-      const selected=why?[]:peers.filter(p=>!tracked.has(p)).slice(0,Math.min(4,remaining));
-      if(selected.length){remaining-=selected.length;requests.push({symbol:row.symbol,peers:selected});}
-      diagnostics.push({symbol:row.symbol,reason:why??(selected.length?"Peer retrieval requested":"No external peer suggestions available"),peers:peers.map(symbol=>({symbol,reason:why??(tracked.has(symbol)?"Already in tracked universe; not fetched as external peer":selected.includes(symbol)?"Awaiting retrieval":"Deferred by bounded peer retrieval budget"),status:selected.includes(symbol)?"pending":"skipped"}))});
-    }
+export function planPeerRequests(snapshot: StudioSnapshot, reports: LunaReport[], now = new Date(), catalog:SecListingAssociation[]=[]) {
+  const scope=snapshot.companies.filter(c=>c.status==="researched"&&c.score!==null).sort((a,b)=>b.score!-a.score!||a.symbol.localeCompare(b.symbol)).slice(0,15);
+  const eligible=new Set(scope.filter(c=>c.peerValuation?.basis==="neutral"&&c.fundamentals.pe!==null&&!specialized(c)).map(c=>c.symbol));
+  const requests:{symbol:string;peers:string[]}[]=[];
+  const diagnostics:PeerVerificationRun["companies"]=[];
+  const suggestions=new Map<string,string[]>();
+  for(const report of [...reports].sort((a,b)=>Date.parse(b.generatedAt)-Date.parse(a.generatedAt))){
+    const age=now.valueOf()-Date.parse(report.generatedAt);
+    if(report.kind!=="verification"||!Number.isFinite(age)||age<0||age>7*86400000||!Array.isArray(report.peerSuggestions))continue;
+    for(const row of report.peerSuggestions)if(row&&report.symbols.includes(row.symbol)&&!suggestions.has(row.symbol)&&Array.isArray(row.peers))suggestions.set(row.symbol,[...new Set(row.peers.filter(p=>typeof p==="string"&&/^[A-Z][A-Z0-9.-]{0,9}$/.test(p)&&p!==row.symbol))].slice(0,4));
+  }
+  // Ranked company order, not newest AI report order; independent sources can
+  // contribute even if Luna has not reviewed this company.
+  const symbols=[...new Set([...scope.map(c=>c.symbol),...suggestions.keys()])];
+  for(const symbol of symbols){
+    const focal=snapshot.companies.find(c=>c.symbol===symbol);
+    const ai=suggestions.get(symbol)??[];
+    const why=!focal?"Focal company outside current pool":specialized(focal)?"Specialized industry; generic P/E comparison withheld":focal.status!=="researched"?"Focal company is unranked ("+focal.status+"); "+(focal.fundamentals.status==="unavailable"?"financial evidence unavailable":"ranking evidence gate not met"):focal.peerValuation?.basis!=="neutral"?"Focal valuation already has comparable evidence":focal.fundamentals.pe===null?"Focal P/E unavailable":!eligible.has(symbol)?"Outside current top 15 verification scope":null;
+    const independent=focal&&!why?independentPeerCandidates(focal,snapshot.companies,catalog,ai):[];
+    const peers=[...ai,...independent];
+    // Keep original nominations and up to four new leads. Tracked peers are
+    // rechecked against live SEC metadata, not excluded just for being tracked.
+    const selected=why?[]:peers.slice(0,8);
+    if(selected.length)requests.push({symbol,peers:selected});
+    if(peers.length||suggestions.has(symbol)||eligible.has(symbol))diagnostics.push({symbol,reason:why??(selected.length?"Peer retrieval requested in bounded batches":"No peer leads available"),peers:peers.map(p=>({symbol:p,reason:why??"Awaiting retrieval ("+(ai.includes(p)?"saved AI suggestion":"independent SEC catalog lead")+")",status:why?"skipped":"pending"}))});
   }
   return {requests,diagnostics};
 }

@@ -176,3 +176,15 @@ it("calculates approximate price to book only with positive aligned equity and s
  history.stockholdersEquity=[balance("stockholdersEquity",-600)];
  expect(assessFundamentals("TEST",sec(history),30,now).priceToBook).toBeUndefined();
 });
+
+it("reports a dated biotech cash-runway and valuation proxy without replacing the generic score",()=>{
+ const history=sample();
+ history.cashAndEquivalents=[balance("cashAndEquivalents",240)];
+ history.operatingCashFlow=[fact("operatingCashFlow",-120)];
+ const result=assessFundamentals("TEST",sec(history),30,now);
+ expect(result.biotechValuation).toMatchObject({cash:240,cashAsOf:recent,annualOperatingCashFlow:-120,cashRunwayMonths:24,marketCapToCash:12.5,marketCapToAnnualRevenue:3});
+ const positive=assessFundamentals("TEST",sec({...history,operatingCashFlow:[fact("operatingCashFlow",120)]}),30,now);
+ expect(positive.biotechValuation?.cashRunwayMonths).toBeNull();
+ const missing=assessFundamentals("TEST",sec(sample()),30,now);
+ expect(missing.biotechValuation?.marketCapToCash).toBeNull();
+});

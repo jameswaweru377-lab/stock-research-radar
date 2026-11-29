@@ -1,4 +1,5 @@
 import { unstable_cache } from "next/cache";
+import { getSecDiscoveryCatalog } from "../sec/discovery-catalog";
 import { getSecResearch } from "../sec/service";
 import { sharedSecLimiterConfigured } from "../sec/shared-limiter";
 import { getPerformanceBundle } from "./performance";
@@ -17,10 +18,11 @@ const load = unstable_cache(async (symbols:string[],session:string) => {
     collectBoundedEvidence(symbols.filter(s=>s!=="SPY"),2,18000,getSecResearch),
   ]);
   return {prices,issuers:Object.fromEntries(issuers),session};
-},["luna-independent-peers-v1"],{revalidate:3600});
+},["luna-independent-peers-v2"],{revalidate:600});
 
 export async function enrichVerifiedPeers(snapshot:StudioSnapshot,reports:LunaReport[]):Promise<StudioSnapshot>{
-  const {requests,diagnostics}=planPeerRequests(snapshot,reports);
+  const catalog=sharedSecLimiterConfigured()?await getSecDiscoveryCatalog().catch(()=>null):null;
+  const {requests,diagnostics}=planPeerRequests(snapshot,reports,new Date(),catalog?.status==="ok"?catalog.catalog.records:[]);
   const audit={checkedAt:new Date().toISOString(),status:"complete",companies:diagnostics};
   const attach=(value:StudioSnapshot)=>({...value,peerVerification:audit});
   if(!sharedSecLimiterConfigured() || snapshot.news.status!=="ok" || !snapshot.market.performance.asOf){
@@ -30,7 +32,8 @@ export async function enrichVerifiedPeers(snapshot:StudioSnapshot,reports:LunaRe
   }
   if(!requests.length) return attach(snapshot);
   const contexts:Record<string,CompanyResearch[]>={};
-  await Promise.all(requests.map(async ({symbol,peers})=>{
+  const clock=Date.now();
+  const run=async ({symbol,peers}:{symbol:string;peers:string[]})=>{
     const row=diagnostics.find(d=>d.symbol===symbol)!;
     const fail=(reason:string)=>{row.reason=reason;row.peers=row.peers.map(p=>p.status==="pending"?{...p,status:"rejected",reason}:p);};
     try {
@@ -46,7 +49,17 @@ export async function enrichVerifiedPeers(snapshot:StudioSnapshot,reports:LunaRe
       row.peers=row.peers.map(p=>checked.rows.find(c=>c.symbol===p.symbol)??p);
       row.reason=checked.verified.length+" of 3 required comparable peers verified";
     }catch{fail("Peer evidence request or cache failed");}
-  }));
+  };
+  // Two issuer groups at a time, with existing shared SEC limiter. Cache each
+  // group separately so later refreshes can progress beyond earlier batches.
+  for(let i=0;i<requests.length;i+=2){
+    if(Date.now()-clock>110000){
+      audit.status="partial: remaining groups deferred to next refresh";
+      for(const {symbol} of requests.slice(i)){const row=diagnostics.find(d=>d.symbol===symbol)!;row.reason="Deferred by bounded batch deadline";row.peers=row.peers.map(p=>p.status==="pending"?{...p,status:"skipped",reason:row.reason}:p);}
+      break;
+    }
+    await Promise.all(requests.slice(i,i+2).map(run));
+  }
   if(!Object.values(contexts).some(x=>x.length))return attach(snapshot);
   const result=deriveStudioSnapshot(snapshot.market,snapshot.companies,snapshot.news,new Date(snapshot.generatedAt),true,contexts);
   return {...result,peerVerification:audit,discovery:snapshot.discovery,companies:result.companies.map(c=>{

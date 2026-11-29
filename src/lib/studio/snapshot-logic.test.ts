@@ -88,8 +88,8 @@ it("recalculates shortlist using independently verified external comparison evid
   'Fiscal year-end differs from focal issuer','SEC retrieval did not complete within time budget','SEC ticker or distinct issuer check failed']);
  const report={key:'a',headline:'Review',symbols:['TEST','OTHER'],kind:'verification' as const,publishedAt:now.toISOString(),generatedAt:now.toISOString(),impact:'',risk:'',question:'',peerSuggestions:[{symbol:'TEST',peers:['AAA','OTHER']},{symbol:'OTHER',peers:['BBB']}]};
  const plan=planPeerRequests({...baseline,companies:baseline.companies.map(c=>c.symbol==='OTHER'?{...c,status:'insufficient',score:null}:c)},[report],now);
- expect(plan.requests).toEqual([{symbol:'TEST',peers:['AAA']}]);
- expect(plan.diagnostics.find(c=>c.symbol==='TEST')?.peers[1].reason).toContain('tracked universe');
+ expect(plan.requests).toEqual([{symbol:'TEST',peers:['AAA','OTHER']}]);
+ expect(plan.diagnostics.find(c=>c.symbol==='TEST')?.peers[1].status).toBe('pending');
  expect(plan.diagnostics.find(c=>c.symbol==='OTHER')?.reason).toContain('unranked');
  const after=deriveStudioSnapshot(market(),baseline.companies,news,now,true,{TEST:peers});
  expect(after.companies).toHaveLength(2);
@@ -98,4 +98,16 @@ it("recalculates shortlist using independently verified external comparison evid
  expect(after.companies[0].score).toBe(before.score!+7);
  const rejected=deriveStudioSnapshot(market(),baseline.companies,news,now,true,{TEST:peers.slice(0,2)});
  expect(rejected.companies.find(c=>c.symbol==='TEST')?.score).toBe(before.score);
+});
+
+it("plans all eligible groups in rank order and adds independent catalog leads without AI",async()=>{
+ const {planPeerRequests}=await import("./verified-peer-evidence");
+ const focal=deriveCompanyResearch({...profile,industry:"Enterprise software"},p('TEST'),f({issuerSic:"7372"}),news,market(),now);
+ const companies=Array.from({length:6},(_,i)=>({...focal,symbol:"S"+i,score:90-i,peerValuation:{basis:"neutral" as const,medianPe:null,sampleCount:0,score:50}}));
+ const base={...deriveStudioSnapshot(market(),companies,news,now,true),companies};
+ const candidates=["ORCL","CRM","ADBE","NOW"].map((symbol,i)=>({symbol,name:symbol,cik:String(i+100),exchange:"NYSE"}));
+ const plan=planPeerRequests(base,[],now,candidates);
+ expect(plan.requests.map(r=>r.symbol)).toEqual(companies.map(c=>c.symbol));
+ expect(plan.requests.every(r=>r.peers.length===4)).toBe(true);
+ expect(plan.requests.flatMap(r=>r.peers)).toHaveLength(24);
 });

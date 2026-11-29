@@ -168,6 +168,7 @@ export function assessFundamentals(symbol: string, sec: SecResearchResult, price
   const history = sec.history;
   const result = initialEvidence(normalized, "", sec.source, sec.retrievedAt);
   result.cautions = [];
+  if(sec.identity?.entityType==="operating")result.issuerSic=sec.identity.sic;
   const officialReview = deriveOfficialReview(sec.events, sec.cik, now);
   if (officialReview) result.officialReview = officialReview;
   const qr=quarterlyGrowth(history,"revenue",now),qe=quarterlyGrowth(history,"netIncome",now);
@@ -250,6 +251,15 @@ export function assessFundamentals(symbol: string, sec: SecResearchResult, price
   const shares = instantFacts(history, "sharesOutstanding", now, "shares", SHARES_MAX_AGE_DAYS)
     .find(fact => Number.isSafeInteger(fact.value) && fact.value > 0 &&
       ["EntityCommonStockSharesOutstanding", "CommonStockSharesOutstanding"].includes(fact.tag));
+  const cash = instantFacts(history, "cashAndEquivalents", now, "USD", 180)[0];
+  const marketCap=shares&&price!==null&&Number.isFinite(price)&&price>0?price*shares.value:null;
+  const ratio=(n:number|null,d:number|null)=>n!==null&&d!==null&&d>0&&Number.isFinite(n/d)?n/d:null;
+  // Cash runway is a historical operating-burn proxy, not a cash forecast.
+  // Cash-only balance excludes marketable securities and restricted cash.
+  const burn=cfo&&cfo.value<0&&cash&&day(cash.end)!>=day(cfo.end)!&&ageDays(cfo.end,now)<=365?-cfo.value:null;
+  result.biotechValuation={cash:cash?.value??null,cashAsOf:cash?.end??null,annualOperatingCashFlow:cfo?.value??null,cashFlowAsOf:cfo?.end??null,
+    cashRunwayMonths:ratio(cash?.value??null,burn===null?null:burn/12),marketCapToCash:ratio(marketCap,cash?.value??null),
+    marketCapToAnnualRevenue:ratio(marketCap,revenue?.value??null),revenueAsOf:revenue?.end??null,shareCountAsOf:shares?.end??null};
   const equity = instantFacts(history, "stockholdersEquity", now)[0];
   if(equity && equity.value>0 && shares && Math.abs(day(equity.end)!-day(shares.end)!)<=45*DAY_MS && price!==null && Number.isFinite(price) && price>0){
     const multiple=price*shares.value/equity.value;
