@@ -22,6 +22,10 @@ describe("Research Studio display", () => {
     expect(markup).not.toContain("Latest developments");
     expect(markup).not.toContain("Daily report");
     expect(markup).toContain("Needs attention");
+    expect(markup).not.toContain("Evidence highlights");
+    expect(markup).not.toContain("Revenue is growing");
+    expect(markup).not.toContain("<h3>Cautions</h3>");
+    expect(markup).toContain('href="/stocks/HIGH#risks"');
     expect(markup).toContain("Under review");
     expect(markup).toContain("1Y price return");
     expect(markup).toContain("+25.0%");
