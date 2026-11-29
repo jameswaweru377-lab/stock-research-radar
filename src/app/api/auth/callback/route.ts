@@ -17,5 +17,5 @@ export async function GET(request: NextRequest) {
     if (!validSession(session) || !await ownerFor(session.access_token)) return end("/login?error=denied");
     stage="set-session";
     return setSession(end("/"),session);
-  } catch { return end("/login?error=unavailable"); }
+  } catch { return end("/login?error=unavailable&stage="+stage); }
 }
