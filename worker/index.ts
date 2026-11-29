@@ -150,9 +150,11 @@ export function createGateway(upstream: UpstreamFetch = (url, init) => fetch(url
     }
   };
 }
-export default {
+const gateway = {
   ...createGateway(),
   scheduled(controller:{scheduledTime:number},env:WorkflowEnv,ctx:Context){
     ctx.waitUntil(dispatchScheduled(controller.scheduledTime,env));
   }
 };
+
+export default gateway;
