@@ -3,7 +3,7 @@ import {runPushCron} from "@/lib/studio/push-cron";
 import {pushConfiguration,sendDailyReportPush} from "@/lib/studio/web-push-server";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-export const maxDuration=30;
+export const maxDuration=240;
 export async function GET(request:Request){
  const headers={"Cache-Control":"no-store"};
  if(!cronAuthorized(request.headers.get("authorization")))return Response.json({status:"unauthorized"},{status:401,headers});

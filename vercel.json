@@ -6,7 +6,7 @@
     },
     {
       "path": "/api/studio/discovery-cron",
-      "schedule": "0 8 * * *"
+      "schedule": "0 6 * * *"
     },
     {
       "path": "/api/studio/push-cron",

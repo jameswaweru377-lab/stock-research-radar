@@ -1,21 +1,23 @@
-/** Fixed, price-only daily discovery outside the curated research universe.
+/** Full-catalog, price-only daily US market discovery.
  * Only normalized identities and derived comparisons are cached; no raw bars.
  */
 import { unstable_cache } from "next/cache";
-import { researchSymbols } from "../data/seed";
+import { gzipSync, gunzipSync } from "node:zlib";
 import { getSecDiscoveryCatalog, SEC_DISCOVERY_SOURCE, SEC_DISCOVERY_URL, type SecCatalog, type SecListingAssociation } from "../sec/discovery-catalog";
-import { normalizeDailyBars, PERFORMANCE_SOURCE } from "./performance";
+import { normalizeDailyBars } from "./performance";
 
-export const MARKET_DISCOVERY_LIMIT = 40;
+export const MARKET_DISCOVERY_SOURCE = "Alpaca SIP daily" as const;
+export const MAX_DISCOVERY_ASSOCIATIONS = 30_000;
 const BENCHMARK = "SPY";
-const MAX_GROUP_ASSOCIATIONS = 13; // 14 includes SPY, matching the proven curated request size.
+const MAX_GROUP_ASSOCIATIONS = 250; // 251 including SPY; at most 2,510 bars per group.
+const MAX_CONCURRENT_GROUPS = 6;
 const UNAMBIGUOUS_PROVIDER_SYMBOL = /^[A-Z][A-Z0-9]{0,9}$/;
 const MAX_RESPONSE_BYTES = 512 * 1024;
 const DAY = 86_400_000;
 const NY_DATE = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
 const dateMs = (date: string) => Date.parse(`${date}T00:00:00Z`);
 const shiftDays = (date: string, count: number) => new Date(dateMs(date) + count * DAY).toISOString().slice(0, 10);
-const excluded = new Set<string>([...researchSymbols, BENCHMARK]);
+
 type Env = Record<string, string | undefined>;
 
 export type MarketDiscoveryRow = SecListingAssociation & {
@@ -28,7 +30,7 @@ export type MarketDiscoveryRow = SecListingAssociation & {
 };
 export type MarketDiscoveryResult = {
   status: "ok" | "partial" | "unavailable";
-  source: typeof PERFORMANCE_SOURCE;
+  source: typeof MARKET_DISCOVERY_SOURCE;
   catalogSource: typeof SEC_DISCOVERY_SOURCE;
   catalogSourceUrl: typeof SEC_DISCOVERY_URL;
   catalogRetrievedAt: string | null;
@@ -66,22 +68,17 @@ function previousWeekday(date: string): string {
   return day;
 }
 
-/** A stable sequence of windows through sorted eligible associations, including
- * wraparound. Only a fixed New York calendar day controls selection, not a request.
- * A changing SEC catalog may move the window or repeat associations. */
+/** Every eligible association is considered on each scan. SPY is queried in
+ * every batch as the common reference, rather than ranked against itself. */
 export function selectDailyCohort(catalog: SecCatalog, sampleDate: string): { eligibleCount: number; cohort: SecListingAssociation[] } {
-  const eligible = catalog.records.filter(row => !excluded.has(row.symbol)).sort((a, b) => a.symbol.localeCompare(b.symbol, "en-US"));
-  if (!eligible.length) return { eligibleCount: 0, cohort: [] };
-  const elapsedDays = Math.floor(dateMs(sampleDate) / DAY);
-  const start = ((elapsedDays * MARKET_DISCOVERY_LIMIT) % eligible.length + eligible.length) % eligible.length;
-  const count = Math.min(eligible.length, MARKET_DISCOVERY_LIMIT);
-  const cohort = Array.from({ length: count }, (_, index) => eligible[(start + index) % eligible.length]);
-  return { eligibleCount: eligible.length, cohort };
+  if (!Number.isFinite(dateMs(sampleDate))) throw Error("Invalid scan date.");
+  const cohort = catalog.records.filter(row => row.symbol !== BENCHMARK).sort((a, b) => a.symbol.localeCompare(b.symbol, "en-US"));
+  return { eligibleCount: cohort.length, cohort };
 }
 
 function empty(sampleDate: string, reason: string): MarketDiscoveryResult {
   return {
-    status: "unavailable", source: PERFORMANCE_SOURCE, catalogSource: SEC_DISCOVERY_SOURCE, catalogSourceUrl: SEC_DISCOVERY_URL,
+    status: "unavailable", source: MARKET_DISCOVERY_SOURCE, catalogSource: SEC_DISCOVERY_SOURCE, catalogSourceUrl: SEC_DISCOVERY_URL,
     catalogRetrievedAt: null, adjustmentMethod: "split", currency: "USD", benchmark: BENCHMARK, sampleDate,
     asOf: null, previousSession: null, lastObservedSession: null, ageDays: null, retrievedAt: null, benchmarkReturn: null, reason,
     coverage: { catalogAssociations: null, eligibleAssociations: null, sampled: 0, aligned: 0, unavailable: 0, estimatedRotationDays: null, requestedGroups: 0, referenceGroups: 0, failedGroups: 0 }, rows: [],
@@ -119,10 +116,10 @@ type GroupReference = { asOf: string; previousSession: string; previousClose: nu
 type DiscoveryGroup = { reference: GroupReference | null; lastObservedSession: string | null; retrievedAt: string | null; reason: string | null; rows: MarketDiscoveryRow[] };
 const newest = (dates: (string | null)[]) => dates.filter((date): date is string => Boolean(date)).sort().at(-1) ?? null;
 function httpFailure(status: number): string {
-  if (status === 401 || status === 403) return `IEX data authorization was rejected (HTTP ${status}).`;
-  if (status === 429) return "IEX provider rate limit reached (HTTP 429).";
-  if (status >= 500) return `IEX provider service unavailable (HTTP ${status}).`;
-  return `IEX request rejected (HTTP ${status}).`;
+  if (status === 401 || status === 403) return `SIP data authorization was rejected (HTTP ${status}).`;
+  if (status === 429) return "SIP provider rate limit reached (HTTP 429).";
+  if (status >= 500) return `SIP provider service unavailable (HTTP ${status}).`;
+  return `SIP request rejected (HTTP ${status}).`;
 }
 function timedOut(error: unknown, signal: AbortSignal): boolean {
   return signal.aborted || (error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name));
@@ -137,7 +134,7 @@ async function loadGroup(cohort: SecListingAssociation[], sampleDate: string, en
   const url = new URL("https://data.alpaca.markets/v2/stocks/bars");
   for (const [key, value] of Object.entries({
     symbols: symbols.join(","), timeframe: "1Day", start: `${start}T00:00:00Z`, end: `${end}T23:59:59Z`,
-    feed: "iex", adjustment: "split", currency: "USD", sort: "asc", limit: "1000",
+    feed: "sip", adjustment: "split", currency: "USD", sort: "asc", limit: "10000",
   })) url.searchParams.set(key, value);
   let retrievedAt: string | null = null;
   const fail = (reason: string, lastObservedSession: string | null = null): DiscoveryGroup => ({
@@ -148,18 +145,18 @@ async function loadGroup(cohort: SecListingAssociation[], sampleDate: string, en
   let response: Response;
   try {
     response = await fetcher(url, { headers: { "APCA-API-KEY-ID": env.ALPACA_API_KEY!, "APCA-API-SECRET-KEY": env.ALPACA_API_SECRET!, Accept: "application/json" }, cache: "no-store", redirect: "error", signal });
-  } catch (error) { return fail(timedOut(error, signal) ? "Historical IEX request timed out." : "Historical IEX provider connection failed."); }
+  } catch (error) { return fail(timedOut(error, signal) ? "Historical SIP request timed out." : "Historical SIP provider connection failed."); }
   if (!response.ok) {
     await response.body?.cancel().catch(() => {});
     return fail(httpFailure(response.status));
   }
   let payload: unknown;
   try { payload = await limitedJson(response); retrievedAt = new Date().toISOString(); }
-  catch (error) { return fail(timedOut(error, signal) ? "Historical IEX response timed out." : "Historical IEX response was malformed or oversized."); }
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return fail("Historical IEX response had an invalid shape.");
+  catch (error) { return fail(timedOut(error, signal) ? "Historical SIP response timed out." : "Historical SIP response was malformed or oversized."); }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return fail("Historical SIP response had an invalid shape.");
   const page = payload as { bars?: unknown; next_page_token?: unknown };
-  if (page.next_page_token !== undefined && page.next_page_token !== null && page.next_page_token !== "") return fail("IEX returned a partial page; no further pages were requested.");
-  if (!page.bars || typeof page.bars !== "object" || Array.isArray(page.bars) || Object.keys(page.bars).some(symbol => !symbols.includes(symbol))) return fail("Historical IEX response had an invalid symbol or shape.");
+  if (page.next_page_token !== undefined && page.next_page_token !== null && page.next_page_token !== "") return fail("SIP returned a partial page; no further pages were requested.");
+  if (!page.bars || typeof page.bars !== "object" || Array.isArray(page.bars) || Object.keys(page.bars).some(symbol => !symbols.includes(symbol))) return fail("Historical SIP response had an invalid symbol or shape.");
   const bars = page.bars as Record<string, unknown>;
   const getBars = (symbol: string) => {
     const rows = normalizeDailyBars(Object.hasOwn(bars, symbol) ? bars[symbol] : [], start, end);
@@ -172,7 +169,7 @@ async function loadGroup(cohort: SecListingAssociation[], sampleDate: string, en
   const latest = reference.at(-1);
   const previous = reference.at(-2);
   if (!latest || !previous || latest.date !== previousWeekday(sampleDate) || (dateMs(latest.date) - dateMs(previous.date)) > 4 * DAY) {
-    return fail("Two sufficiently recent SPY reference sessions are unavailable. A market holiday or missing IEX bars may explain the gap.", latest?.date ?? null);
+    return fail("Two sufficiently recent SPY reference sessions are unavailable. A market holiday or missing SIP bars may explain the gap.", latest?.date ?? null);
   }
   const benchmarkReturn = (latest.close / previous.close - 1) * 100;
   if (!Number.isFinite(benchmarkReturn)) return fail("SPY price comparison was invalid.", latest.date);
@@ -181,22 +178,22 @@ async function loadGroup(cohort: SecListingAssociation[], sampleDate: string, en
       const observations = getBars(row.symbol);
       const a = observations.at(-2);
       const b = observations.at(-1);
-      if (!a || !b || a.date !== previous.date || b.date !== latest.date) return unavailableRow(row, "Missing or unaligned daily IEX observations.", retrievedAt);
+      if (!a || !b || a.date !== previous.date || b.date !== latest.date) return unavailableRow(row, "Missing or unaligned daily SIP observations.", retrievedAt);
       const returnPercent = (b.close / a.close - 1) * 100;
       const relativePercentPoints = returnPercent - benchmarkReturn;
       if (![returnPercent, relativePercentPoints].every(Number.isFinite)) return unavailableRow(row, "Invalid price comparison.", retrievedAt);
       return { ...row, status: "ok" as const, latestClose: b.close, retrievedAt, returnPercent, relativePercentPoints, reason: null };
-    } catch { return unavailableRow(row, "Invalid daily IEX observations.", retrievedAt); }
+    } catch { return unavailableRow(row, "Invalid daily SIP observations.", retrievedAt); }
   });
   return { reference: { asOf: latest.date, previousSession: previous.date, previousClose: previous.close, latestClose: latest.close, benchmarkReturn }, lastObservedSession: latest.date, retrievedAt, reason: null, rows };
 }
 
-/** Up to four bounded historical IEX groups, independently validated, without
+/** All eligible associations in bounded historical SIP groups, independently validated, without
  * retries or pagination. All valid groups must agree on SPY session dates and
  * closes; failed groups cannot contaminate aligned observations. */
 export async function buildMarketDiscovery(now: Date, env: Env = process.env, fetcher: typeof fetch = fetch): Promise<MarketDiscoveryResult> {
   const sampleDate = NY_DATE.format(now);
-  if (!enabled(env)) return empty(sampleDate, "Historical IEX data is not enabled or authorized. No market-data request was made.");
+  if (!enabled(env)) return empty(sampleDate, "Historical SIP data is not enabled or authorized. No market-data request was made.");
   let catalog: SecCatalog;
   try {
     const result = await getSecDiscoveryCatalog();
@@ -208,15 +205,32 @@ export async function buildMarketDiscovery(now: Date, env: Env = process.env, fe
   unavailable.catalogRetrievedAt = catalog.retrievedAt;
   unavailable.coverage = { catalogAssociations: catalog.coverage.eligibleCount, eligibleAssociations: eligibleCount,
     sampled: cohort.length, aligned: 0, unavailable: cohort.length,
-    estimatedRotationDays: eligibleCount ? Math.ceil(eligibleCount / MARKET_DISCOVERY_LIMIT) : null,
+    estimatedRotationDays: eligibleCount ? 1 : null,
     requestedGroups: 0, referenceGroups: 0, failedGroups: 0 };
   if (!cohort.length) return unavailable;
   // SEC/provider punctuation differs across listings. Until a verified mapping
-  // is available, retain those sampled associations as explicitly unavailable.
+  // is available, retain those catalog associations as explicitly unavailable.
   const eligibleSymbols = cohort.filter(row => UNAMBIGUOUS_PROVIDER_SYMBOL.test(row.symbol));
   const unmapped = cohort.filter(row => !UNAMBIGUOUS_PROVIDER_SYMBOL.test(row.symbol)).map(row => unavailableRow(row, "No verified provider symbol mapping for this SEC ticker."));
   const groups = Array.from({ length: Math.ceil(eligibleSymbols.length / MAX_GROUP_ASSOCIATIONS) }, (_, index) => eligibleSymbols.slice(index * MAX_GROUP_ASSOCIATIONS, (index + 1) * MAX_GROUP_ASSOCIATIONS));
-  const results = await Promise.all(groups.map(group => loadGroup(group, sampleDate, env, fetcher)));
+  // A bounded worker pool avoids burst traffic. The validated SEC source is capped
+  // at 30,000 associations, so at most 120 requests are needed per scan.
+  if (cohort.length > MAX_DISCOVERY_ASSOCIATIONS) return empty(sampleDate, "SEC catalog exceeded the validated scan safety limit.");
+  const results: DiscoveryGroup[] = [];
+  let requestedGroups = 0;
+  for (let index = 0; index < groups.length; index += MAX_CONCURRENT_GROUPS) {
+    const batch = groups.slice(index, index + MAX_CONCURRENT_GROUPS);
+    requestedGroups += batch.length;
+    results.push(...await Promise.all(batch.map(group => loadGroup(group, sampleDate, env, fetcher))));
+    // Do not keep calling after an entitlement or provider throttling rejection.
+    if (results.some(result => result.reason?.includes("rate limit") || result.reason?.includes("authorization"))) {
+      for (const group of groups.slice(index + MAX_CONCURRENT_GROUPS)) {
+        const reason = "Provider request budget or authorization unavailable; group not requested.";
+        results.push({ reference: null, retrievedAt: null, lastObservedSession: null, reason, rows: group.map(row => unavailableRow(row, reason)) });
+      }
+      break;
+    }
+  }
   const references = results.flatMap(result => result.reference ? [result.reference] : []);
   const benchmark = references[0];
   const disagreement = Boolean(benchmark && references.some(ref => ref.asOf !== benchmark.asOf || ref.previousSession !== benchmark.previousSession || ref.latestClose !== benchmark.latestClose || ref.previousClose !== benchmark.previousClose));
@@ -228,18 +242,18 @@ export async function buildMarketDiscovery(now: Date, env: Env = process.env, fe
   const aligned = rows.filter(row => row.status === "ok").length;
   const lastObservedSession = newest(results.map(group => group.lastObservedSession));
   const referenceGroups = disagreement ? 0 : references.length;
-  const failedGroups = groups.length - referenceGroups;
+  const failedGroups = requestedGroups - referenceGroups;
   const failures = [...new Set(results.flatMap(group => group.reason ? [group.reason] : []))];
-  const reason = disagreement ? conflictReason : !groups.length ? "No sampled ticker has a verified provider symbol mapping." : !reference
+  const reason = disagreement ? conflictReason : !groups.length ? "No catalog ticker has a verified provider symbol mapping." : !reference
     ? `No provider group returned a usable SPY reference. ${failures.join(" ")}`
-    : aligned === rows.length ? null : `Some sampled associations lack comparable observations. ${failedGroups ? `${failedGroups} of ${groups.length} provider groups failed reference validation. ` : ""}${failures.join(" ")}`.trim();
+    : aligned === rows.length ? null : `Some catalog associations lack comparable observations. ${failedGroups ? `${failedGroups} of ${requestedGroups} requested provider groups failed reference validation. ` : ""}${failures.join(" ")}`.trim();
   return {
     ...unavailable, status: aligned === rows.length ? "ok" : aligned > 0 ? "partial" : "unavailable",
     asOf: reference?.asOf ?? null, previousSession: reference?.previousSession ?? null, lastObservedSession,
     ageDays: lastObservedSession === null ? null : (dateMs(sampleDate) - dateMs(lastObservedSession)) / DAY,
     retrievedAt: newest(results.map(group => group.retrievedAt)),
     benchmarkReturn: reference?.benchmarkReturn ?? null, reason,
-    coverage: { ...unavailable.coverage, aligned, unavailable: rows.length - aligned, requestedGroups: groups.length, referenceGroups, failedGroups }, rows,
+    coverage: { ...unavailable.coverage, aligned, unavailable: rows.length - aligned, requestedGroups, referenceGroups, failedGroups }, rows,
   };
 }
 
@@ -257,14 +271,17 @@ export function createDailyMarketDiscoveryLoader(refresh: (date: Date) => Promis
     return result;
   };
 }
-const load = createDailyMarketDiscoveryLoader(date => process.env.NODE_ENV === "test"
-  ? buildMarketDiscovery(date)
-  : unstable_cache(() => buildMarketDiscovery(date), ["market-discovery-price-only-v2", NY_DATE.format(date)], { revalidate: 86400 })());
+// Compressed derived snapshots fit the shared cache even for thousands of rows.
+const load = createDailyMarketDiscoveryLoader(async date => {
+  if (process.env.NODE_ENV === "test") return buildMarketDiscovery(date);
+  const compressed = await unstable_cache(async () => gzipSync(JSON.stringify(await buildMarketDiscovery(date))).toString("base64"), ["market-discovery-full-sip-v1", NY_DATE.format(date)], { revalidate: 86400 })();
+  return JSON.parse(gunzipSync(Buffer.from(compressed, "base64")).toString("utf8")) as MarketDiscoveryResult;
+});
 
 /** Daily scheduler/public route use the same output; no caller-selected symbols,
  * dates, refresh switches, credentials or page tokens. */
 export async function getDailyMarketDiscovery(): Promise<MarketDiscoveryResult> {
   const now = new Date();
-  if (!enabled(process.env)) return empty(NY_DATE.format(now), "Historical IEX data is not enabled or authorized. No market-data request was made.");
+  if (!enabled(process.env)) return empty(NY_DATE.format(now), "Historical SIP data is not enabled or authorized. No market-data request was made.");
   return load(now);
 }

@@ -9,7 +9,7 @@ import { researchSymbols } from "@/lib/data/seed";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export const maxDuration = 30;
+export const maxDuration = 240;
 
 export const metadata: Metadata = { title: "SEC discovery profile" };
 const curated = new Set<string>(researchSymbols);

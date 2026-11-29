@@ -20,6 +20,14 @@ describe("daily market discovery API", () => {
     expect(await response.json()).toEqual(result);
     expect(getDailyMarketDiscovery).toHaveBeenCalledWith();
   });
+  it("pages large cached results without narrowing the upstream scan", async () => {
+    const rows = Array.from({length:501}, (_,i)=>({symbol:"X"+i})) as MarketDiscoveryResult["rows"];
+    vi.mocked(getDailyMarketDiscovery).mockResolvedValue({...result,rows});
+    const response = await GET(new Request("https://research.example/api/market-discovery?page=2"));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({rows:[{symbol:"X500"}],pagination:{page:2,totalRows:501,totalPages:2}});
+    expect(getDailyMarketDiscovery).toHaveBeenCalledWith();
+  });
   it("distinguishes no valid comparison from partial coverage", async () => {
     vi.mocked(getDailyMarketDiscovery).mockResolvedValue({ ...result, status: "unavailable", reason: "No SPY reference" });
     const response = await GET(new Request("https://research.example/api/market-discovery"));
