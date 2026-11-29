@@ -2,33 +2,33 @@
 .panel { display: flex; flex-direction: column; gap: .85rem; padding: clamp(1rem, 3vw, 1.4rem); min-width: 0; }
 .sectionHead { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: .65rem; }
 .sourceCards, .setup, .calculationFields, .resultFacts { display: grid; grid-template-columns: minmax(0, 1fr); gap: .7rem; }
-.sourceCards article { border: 1px solid var(--line); background: var(--soft); border-radius: .8rem; display: flex; flex-direction: column; align-items: flex-start; gap: .45rem; padding: .9rem; min-width: 0; }
+.sourceCards article { border: 1px solid var(--line); background: var(--soft); border-radius: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: .45rem; padding: .9rem; min-width: 0; }
 .sourceCards h3 { font-size: 1rem; font-weight: 700; }
 .link { color: var(--accent); font-size: .8rem; font-weight: 650; text-decoration: underline; overflow-wrap: anywhere; }
 .setup { align-items: start; }
 .form { display: flex; flex-direction: column; gap: .7rem; min-width: 0; border: 0; }
 .field { display: flex; flex-direction: column; gap: .3rem; min-width: 0; font-size: .79rem; font-weight: 650; }
-.field :is(input, select) { font-weight: 400; font-family: inherit; font-size: .84rem; min-width: 0; width: 100%; min-height: 44px; border-radius: .6rem; }
+.field :is(input, select) { font-weight: 400; font-family: inherit; font-size: .84rem; min-width: 0; width: 100%; min-height: 44px; border-radius: 8px; }
 .file { background: var(--surface); max-width: 100%; border: 1px solid var(--line); padding: .4rem; }
 .file::file-selector-button { padding: .4rem .5rem; margin-right: .5rem; background: var(--panel); border: 1px solid var(--line); border-radius: .4rem; color: var(--ink); }
 .buttons { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
 .buttons button { min-height: 44px; font-weight: 650; font-size: .8rem; }
-.privacy, .error, .empty { border-radius: .65rem; padding: .85rem; font-size: .81rem; line-height: 1.6; }
+.privacy, .error, .empty { border-radius: 8px; padding: .85rem; font-size: .81rem; line-height: 1.6; }
 .privacy { background: var(--accent-tint); color: var(--accent); }
 .error { background: var(--terracotta-tint); color: var(--terracotta-ink); }
 .empty { background: var(--surface); color: var(--sub); border: 1px solid var(--line); }
-.headerCode { padding: .75rem; background: var(--soft); border: 1px solid var(--line); border-radius: .65rem; font-size: .72rem; overflow-wrap: anywhere; }
+.headerCode { padding: .75rem; background: var(--soft); border: 1px solid var(--line); border-radius: 8px; font-size: .72rem; overflow-wrap: anywhere; }
 .list { list-style-type: disc; padding-left: 1.15rem; color: var(--sub); display: flex; flex-direction: column; gap: .55rem; font-size: .8rem; overflow-wrap: anywhere; }
 .list strong { color: var(--ink); }
-.tableScroll { overflow: auto; border: 1px solid var(--line); border-radius: .65rem; min-width: 0; max-height: 28rem; }
+.tableScroll { overflow: auto; border: 1px solid var(--line); border-radius: 8px; min-width: 0; max-height: 28rem; }
 .tableScroll table { min-width: 42rem; font-size: .8rem; }
 .tableScroll th[scope="row"] { font-weight: 550; white-space: nowrap; }
 .check { display: flex; align-items: start; gap: .55rem; font-size: .85rem; padding: .25rem 0; }
 .check input { width: 1.15rem; height: 1.15rem; margin-top: .12rem; flex: none; accent-color: var(--accent); }
-.result { display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; border: 1px solid var(--line); padding: .95rem; border-radius: .8rem; background: var(--soft); min-width: 0; overflow-wrap: anywhere; }
+.result { display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; border: 1px solid var(--line); padding: .95rem; border-radius: 8px; background: var(--soft); min-width: 0; overflow-wrap: anywhere; }
 .result h3 { font-weight: 720; font-size: clamp(1.1rem, 4vw, 2.1rem); font-variant-numeric: tabular-nums; }
 .resultFacts { width: 100%; }
-.resultFacts > div { border: 1px solid var(--line); border-radius: .65rem; min-width: 0; padding: .7rem; background: var(--panel); }
+.resultFacts > div { border: 1px solid var(--line); border-radius: 8px; min-width: 0; padding: .7rem; background: var(--panel); }
 .resultFacts dt { color: var(--sub); font-size: .74rem; }
 .resultFacts dd { color: var(--ink); font-weight: 550; font-size: .8rem; }
 @media (min-width: 40rem) {

@@ -8,6 +8,7 @@ import {
   type OrderInput, type Outcome, type Portfolio, type PortfolioEvent, type Proposal,
 } from "@/lib/paper-portfolio";
 import styles from "./paper-portfolio.module.css";
+import { WorkspaceChart } from "./workspace-chart";
 
 const changeEvent = "radar:paper-portfolio";
 const serverSnapshot = Symbol("server");
@@ -159,7 +160,7 @@ export function PaperPortfolio() {
           <h1>Paper portfolio</h1>
           <p className="muted">Practice the mechanics of cash-funded, long-only portfolios with manual hypothetical prices and explicit simulated approvals.</p>
         </div>
-        <SourceBadge status="demo" source="Browser-local paper simulation" />
+        <div className="flex flex-wrap gap-2"><span className="studio-chip" data-tone="warning">Live trading disabled</span><span className="studio-chip" data-tone="info">Long-only</span><span className="studio-chip" data-tone="info">{paperLimits.drawdownPercent}% drawdown threshold</span></div>
       </header>
       <section className={styles.disclosure} aria-label="Simulation scope">
         <div className={styles.disclosureIcon} aria-hidden="true">!</div>
@@ -198,7 +199,17 @@ export function PaperPortfolio() {
             <div className={styles.total}><p>Simulated fees</p><strong>{usd(metrics.totalFeesCents)}</strong><small>Fees deducted from cash</small></div>
           </section>
 
-          <div className={styles.workspace}>
+          <div className="studio-grid" data-layout="chart-risk">
+            <section className="panel studio-card" aria-labelledby="paper-curve">
+              <div className="studio-card-title"><h2 id="paper-curve">Portfolio equity history</h2><span className="studio-chip" data-tone="warning">Hypothetical ledger</span></div>
+              <dl className="studio-stat-grid">
+                <div><dt>Starting equity</dt><dd>{usd(portfolio.events[0].equityAfterCents)}</dd></div>
+                <div><dt>Return vs start</dt><dd>{portfolio.events[0].equityAfterCents > 0 ? ((metrics.equityCents / portfolio.events[0].equityAfterCents - 1) * 100).toFixed(2) + "%" : "Unavailable"}</dd></div>
+                <div><dt>Benchmark return</dt><dd>Unavailable</dd><small>No aligned benchmark ledger</small></div>
+              </dl>
+              <WorkspaceChart points={portfolio.events.map(event=>({date:event.at,value:event.equityAfterCents/100}))} label="Hypothetical equity after recorded ledger events (event order)" format={value=>money.format(value)}/>
+              <p className="studio-meta">Event order, not regularly spaced daily prices. User-entered hypothetical marks and fills, including simulated fees. No benchmark line is shown without aligned source data.</p>
+            </section>
             <section className="panel" aria-labelledby="risk-heading">
               <div className={styles.cardHead}>
                 <div><p className="eyebrow">Risk engine</p><h2 id="risk-heading" className={styles.title}>Risk controls</h2></div>
@@ -227,6 +238,8 @@ export function PaperPortfolio() {
               </div>
             </section>
 
+          </div>
+          <div className={styles.workspace}>
             <section className="panel" aria-labelledby="proposal-heading">
               <div className={styles.cardHead}><div><p className="eyebrow">Manual simulation</p><h2 id="proposal-heading" className={styles.title}>Propose an order</h2></div><SourceBadge status="demo" source="User-supplied hypothetical input" /></div>
               <form onSubmit={reviewOrder} className={styles.orderForm}>
@@ -258,7 +271,6 @@ export function PaperPortfolio() {
                 </div>
               )}
             </section>
-          </div>
 
           <section className="panel" aria-labelledby="holdings-heading">
             <div className={styles.cardHead}>
@@ -292,6 +304,7 @@ export function PaperPortfolio() {
               </>
             ) : <p className={styles.empty}>No simulated holdings yet. Review and approve a cash-funded paper order to add a position.</p>}
           </section>
+          </div>
 
           <section className="panel" aria-labelledby="ledger-heading">
             <div className={styles.cardHead}><div><p className="eyebrow">Local audit trail</p><h2 id="ledger-heading" className={styles.title}>Transaction history</h2><p className="muted text-xs">{portfolio.events.length} recorded simulation events · newest first</p></div></div>

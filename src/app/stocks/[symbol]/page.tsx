@@ -46,26 +46,27 @@ export default async function StockPage({ params }: Props) {
   ] as const;
 
   return (
-    <article className="space-y-6">
+    <article className="studio-stack">
       <Link href="/screener" className="text-sm font-semibold underline">Back to screener</Link>
-      <header className="panel space-y-3 p-5 sm:p-7">
-        <p className="eyebrow">{stock.symbol} · {stock.sector}</p>
-        <h1 className="text-4xl font-semibold tracking-tight">{stock.name}</h1>
+      <header className="panel studio-card">
+        <div className="studio-compact-heading"><p className="eyebrow">{stock.symbol} · {stock.sector}</p><WatchlistButton symbol={stock.symbol} /></div>
+        <h1 className="font-semibold tracking-tight">{stock.name}</h1>
         <p className="muted">{stock.industry} · Bundled research profile <SourceBadge status={result.status} source={result.source} /></p>
-        <WatchlistButton symbol={stock.symbol} />
       </header>
-      <nav aria-label="Company sections" className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium">
+      <nav aria-label="Company sections" className="studio-company-tabs">
         <a href="#risks" className="underline">Research and risks</a>
         <a href="#financials" className="underline">Financials</a>
         <a href="#performance" className="underline">Price and performance</a>
         <a href="#technicals" className="underline">Technical indicators</a>
         {sections.map(([id, label]) => <a key={id} href={`#${id}`} className="underline">{label}</a>)}
       </nav>
-      <section id="risks" className="panel space-y-3 p-5">
+      <div className="studio-grid" data-layout="chart-risk">
+        <div className="studio-stack"><StockPerformance key={stock.symbol} symbol={stock.symbol} /></div>
+      <section id="risks" className="panel studio-card">
         <h2 className="text-2xl font-semibold">Research and risks</h2>
         <p>{stock.question}</p><p className="muted">{stock.risk}</p>
         <StockInsight key={stock.symbol} symbol={stock.symbol} />
-      </section>
+      </section></div>
 
       <section id="financials" className="panel space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -112,7 +113,6 @@ export default async function StockPage({ params }: Props) {
 
       {/^(financials)$/i.test(stock.sector) && /bank/i.test(stock.industry) && <BankAnalysisPanel symbol={stock.symbol} sec={sec} />}
       <FilingDiligencePanel sector={stock.sector} industry={stock.industry} sec={sec} />
-      <StockPerformance key={stock.symbol} symbol={stock.symbol} />
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <OwnershipPanel evidence={sec.status === "ok" ? sec.ownership : undefined} />
         <IssuerEventsPanel symbol={stock.symbol} evidence={sec.status === "ok" ? sec.events : undefined} />

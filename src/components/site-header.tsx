@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef, useState, useSyncExternalStore } from "react";
+import { workspaceForPath } from "../lib/studio/workspace-navigation";
 
 const navigation = [
   { href: "/", label: "Overview", icon: "overview" },
@@ -134,7 +135,7 @@ export function SiteHeader() {
       <div className="wrap radar-navigation-line">
         <nav aria-label="Main navigation" className="radar-topnav">
           {mainNavigation.map(({ href, label }) => (
-            <Link key={href} href={href} className="radar-nav-link" aria-current={isCurrent(pathname, href) ? "page" : undefined} onClick={() => setMobileOpen(false)}>
+            <Link key={href} href={href} className="radar-nav-link" aria-current={isCurrent(pathname, href) ? "page" : undefined} data-workspace-active={!isCurrent(pathname, href) && workspaceForPath(pathname)?.primary === href ? "true" : undefined} onClick={() => setMobileOpen(false)}>
               {label}
             </Link>
           ))}

@@ -152,7 +152,7 @@ export function CloudSync() {
   return (
     <section className={styles.workspace}>
       <header className={styles.header}>
-        <div><p className="eyebrow">Personal workspace</p><h1>Account &amp; backup</h1><p>Optional, manual copying of watchlists and research cards between your browser and a private account.</p></div>
+        <div><p className="eyebrow">Personal workspace</p><h1>Account &amp; sync</h1><p>Optional, manual copying of watchlists and research cards between your browser and a private account.</p></div>
         <span className={styles.badge}>{busy ? "Checking / working…" : account ? "Signed in" : status?.configured ? "Sign-in available" : "Local only"}</span>
       </header>
       <div className={styles.privacy}>

@@ -1,0 +1,25 @@
+export const workspaceGroups = [
+  { key: "research", title: "Research", primary: "/screener", links: [
+    ["/screener", "Stock research"], ["/discover", "SEC company directory"], ["/research-board", "Research board"],
+    ["/calendar", "Earnings calendar"], ["/developments", "Latest developments"], ["/history", "Historical data"],
+  ] },
+  { key: "market", title: "Market", primary: "/market-analysis", links: [
+    ["/market-analysis", "Market analysis"], ["/market-discovery", "Market discovery"], ["/market-data", "Corporate actions"], ["/data-coverage", "Data coverage"],
+  ] },
+  { key: "watchlist", title: "Watchlist", primary: "/watchlist", links: [["/watchlist", "Your watchlist"]] },
+  { key: "portfolio", title: "Paper portfolio", primary: "/portfolio", links: [["/portfolio", "Paper portfolio"]] },
+  { key: "reports", title: "Reports", primary: "/reports", links: [
+    ["/reports", "Research reports"], ["/nightly", "Nightly review"], ["/strategy-lab", "Strategy lab"],
+  ] },
+  { key: "settings", title: "Workspace settings", primary: "/account", links: [
+    ["/account", "Account & sync"], ["/notifications", "Alerts & notifications"], ["/data-coverage", "Data coverage"],
+  ] },
+] as const;
+
+export function routeMatches(path: string, href: string): boolean {
+  return path === href || (href === "/screener" && path.startsWith("/stocks/")) || (href === "/discover" && path.startsWith("/discover/"));
+}
+
+export function workspaceForPath(path: string) {
+  return workspaceGroups.find(group => group.links.some(([href]) => routeMatches(path, href)));
+}

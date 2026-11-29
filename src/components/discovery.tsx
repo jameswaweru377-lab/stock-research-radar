@@ -23,15 +23,18 @@ export function DiscoveryResults({ result }: { result: DiscoveryResponse }) {
       <p className="muted text-xs">Source: <a className="underline" href={result.sourceUrl} target="_blank" rel="noreferrer">{result.source}</a> · retrieved {dateTime(result.retrievedAt)} · SEC does not guarantee current accuracy or scope.</p>
     </div>
     {result.results.length === 0 ? <p className="panel p-5" role="status">No eligible associations matched this search. This does not establish that a security is unlisted.</p>
-      : <ul className={styles.results} aria-label="SEC listing associations">
-        {result.results.map(row => <li key={row.symbol} className={`panel ${styles.resultCard}`}>
-          <div className={styles.resultHeading}><div><Link className={styles.symbol} href={`/discover/${encodeURIComponent(row.symbol)}`}>{row.symbol}</Link>
-            <p className="font-semibold">{row.name}</p><p className="muted text-xs">{row.exchange} · CIK {row.cik}</p></div>
-            <span className="badge" data-status={row.curated ? "ok" : undefined}>{row.curated ? "Curated research" : "Discovery only"}</span></div>
-          <div className={styles.resultActions}><Link className="control" href={`/discover/${encodeURIComponent(row.symbol)}`}>View SEC association</Link>
-            {row.curated && <Link className="control" href={`/stocks/${encodeURIComponent(row.symbol)}`}>Open tracked research</Link>}</div>
-        </li>)}
-      </ul>}
+      : <div className="panel studio-scroll" role="region" tabIndex={0} aria-label="SEC listing associations">
+        <table className="data-table">
+          <thead><tr>{["Ticker", "Company / issuer", "Exchange", "CIK", "Research coverage", "Open profile"].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
+          <tbody>{result.results.map(row => <tr key={row.symbol}>
+            <th scope="row"><Link className={styles.symbol} href={`/discover/${encodeURIComponent(row.symbol)}`}>{row.symbol}</Link></th>
+            <td className="font-semibold">{row.name}</td><td>{row.exchange}</td><td className="tabular-nums">{row.cik}</td>
+            <td><span className="badge" data-status={row.curated ? "ok" : undefined}>{row.curated ? "Curated research" : "Discovery only"}</span></td>
+            <td><div className={styles.resultActions}><Link className="control" href={`/discover/${encodeURIComponent(row.symbol)}`}>View SEC association</Link>
+              {row.curated && <Link className="control" href={`/stocks/${encodeURIComponent(row.symbol)}`}>Open tracked research</Link>}</div></td>
+          </tr>)}</tbody>
+        </table>
+      </div>}
   </section>;
 }
 export function DiscoverySearch({initialQuery=""}:{initialQuery?:string}) {

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useSyncExternalStore } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
 import { researchSymbols } from "../lib/data/seed";
 import { createNewsMonitor, initialMonitorReading, isMonitorEvidence, type MonitorReading } from "../lib/studio/news-monitor";
 import type { NewsEvidence, NewsItem } from "../lib/studio/types";
@@ -108,12 +108,14 @@ const categoryLabels:Record<NewsItem["category"],string>={earnings:"Earnings & g
  * this list without re-running company filings or historical-price research. */
 export function DevelopmentsMonitor({initialEvidence}:{initialEvidence:NewsEvidence}){
   const monitor=useNewsMonitor();
+  const [filter,setFilter]=useState<"all"|"review"|"earnings"|"leadership"|"regulatory"|"corporate"|"market">("all");
   const {reading}=monitor;
   const initialRetrieved=Date.parse(initialEvidence.retrievedAt??"");
   const readingRetrieved=Date.parse(reading.news?.retrievedAt??"");
   const evidence=reading.news&&reading.checkedAt!==null&&
     (!Number.isFinite(initialRetrieved)||(reading.news.status==="ok"?readingRetrieved>=initialRetrieved:reading.checkedAt>=initialRetrieved))?reading.news:initialEvidence;
   const flagged=evidence.items.filter(item=>item.material).length;
+  const shown=evidence.items.filter(item=>filter==="all"||(filter==="review"?item.material:item.category===filter));
   return <>
     <NewsMonitorControls {...monitor}/>
     <section className="panel space-y-2 p-4" aria-labelledby="coverage-heading">
@@ -125,12 +127,19 @@ export function DevelopmentsMonitor({initialEvidence}:{initialEvidence:NewsEvide
     </section>
     <section className="panel overflow-hidden" aria-labelledby="news-heading">
       <h2 id="news-heading" className="border-b border-[var(--line)] px-4 py-3 text-lg font-semibold">{evidence.status==="ok"?"Recent reports":"Partial results"}</h2>
-      {evidence.items.length?<ol>{evidence.items.map(item=><li key={item.id} className="space-y-2 border-b border-[var(--line)] p-4 last:border-0">
-        <div className="flex flex-wrap items-center gap-2"><span className="muted text-xs"><NewsTime value={item.publishedAt}/> · {item.source}</span><span className="badge">{categoryLabels[item.category]}</span>{item.material&&<span className="badge" data-status="delayed">Review needed</span>}{!!item.unconfirmedSymbols?.length&&<span className="badge" data-status="delayed">Unconfirmed issuer: {item.unconfirmedSymbols.join(", ")}</span>}</div>
-        <h3 className="break-words text-base font-semibold">{item.headline}</h3>{item.summary&&<p className="muted break-words text-sm">{item.summary}</p>}
-        <div className="flex flex-wrap items-center gap-2">{item.symbols.map(symbol=><Link key={symbol} href={symbol==="SPY"?"/market-analysis":`/stocks/${symbol}`} prefetch={false} className="badge hover:underline" aria-label={`Open ${symbol} research`}>{symbol}</Link>)}
-          {item.url?<a href={item.url} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-[var(--accent)] underline">Read publisher article <span aria-hidden="true">↗</span><span className="sr-only"> (opens in new tab)</span></a>:<span className="muted text-xs">Publisher link unavailable</span>}</div>
-      </li>)}</ol>:<p className="muted p-4">{evidence.status==="ok"?"No matching articles were returned. This does not establish that no material events occurred.":"No validated recent articles are available from the provider."}</p>}
+      <div className="flex flex-wrap gap-2 p-3 border-b border-[var(--line)]" role="group" aria-label="Development filters">
+        {(["all","review","earnings","leadership","regulatory","corporate","market"] as const).map(category=><button key={category} type="button" className={category===filter?"action":"control"} aria-pressed={category===filter} onClick={()=>setFilter(category)}>{category==="all"?"All reports":category==="review"?"Review needed":categoryLabels[category]}</button>)}
+      </div>
+      {shown.length?<div className="studio-scroll" role="region" aria-label="Latest developments table" tabIndex={0}>
+        <table className="data-table"><thead><tr>{["Time (EAT)", "Category", "Headline and evidence", "Companies", "Source / review"].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
+          <tbody>{shown.map(item=><tr key={item.id}>
+            <td className="whitespace-nowrap"><NewsTime value={item.publishedAt}/></td><td><span className="badge">{categoryLabels[item.category]}</span>{item.material&&<p className="mt-1"><span className="badge" data-status="delayed">Review needed</span></p>}</td>
+            <td className="min-w-60"><h3 className="break-words font-semibold">{item.headline}</h3>{item.summary&&<p className="muted break-words text-sm mt-1">{item.summary}</p>}</td>
+            <td><div className="flex flex-wrap gap-1">{item.symbols.map(symbol=><Link key={symbol} href={symbol==="SPY"?"/market-analysis":`/stocks/${symbol}`} prefetch={false} className="badge hover:underline" aria-label={`Open ${symbol} research`}>{symbol}</Link>)}</div>{!!item.unconfirmedSymbols?.length&&<p className="studio-meta">Unconfirmed issuer: {item.unconfirmedSymbols.join(", ")}</p>}</td>
+            <td><p className="font-medium">{item.source}</p>{item.url?<a href={item.url} target="_blank" rel="noopener noreferrer" className="studio-link">Read publisher article ↗</a>:<span className="muted text-xs">Publisher link unavailable</span>}<p className="studio-meta">{item.material?"Check primary evidence":"Publisher report, not independent verification"}</p></td>
+          </tr>)}</tbody>
+        </table>
+      </div>:<p className="muted p-4">{evidence.status==="ok"?"No matching articles were returned. This does not establish that no material events occurred.":"No validated recent articles are available from the provider."}</p>}
     </section>
   </>;
 }

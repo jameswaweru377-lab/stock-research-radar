@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MarketAnalysis } from "../../components/market-analysis";
+import { MarketStudioSummary } from "../../components/market-studio-summary";
 
 export const metadata: Metadata = {
   title: "Market analysis",
@@ -14,11 +15,12 @@ export default function MarketAnalysisPage() {
         <div className="space-y-2">
           <p className="eyebrow">Quantitative research</p>
           <h1>Market analysis</h1>
-          <p className="muted max-w-2xl">Measure a dated benchmark&apos;s regime, compare eligible stocks and inspect breadth within your own documented dataset. Research only, no predictions or trading.</p>
+          <p className="muted max-w-2xl">Understand the direction of the US market, review the evidence behind it, and explore advanced analysis when needed.</p>
         </div>
         <div className="flex flex-wrap gap-2"><Link className="control inline-flex items-center justify-center font-semibold" href="/market-discovery" prefetch={false}>Daily price screen</Link><Link className="control inline-flex items-center justify-center font-semibold" href="/calendar" prefetch={false}>Earnings calendar</Link><Link className="control inline-flex items-center justify-center font-semibold" href="/history">Historical CSV guide</Link></div>
       </header>
-      <MarketAnalysis />
+      <MarketStudioSummary />
+      <details className="studio-details"><summary>Advanced: analyze your own historical dataset</summary><MarketAnalysis /></details>
     </div>
   );
 }

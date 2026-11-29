@@ -17,6 +17,10 @@ export function EarningsCalendarPanel({ calendar, filter, now }: { calendar: Ear
   const official = selectOfficialCalendar(filter, now);
   const officialCount = officialCalendar(now).length;
   const results = selectCalendar(calendar.rows, filter, now);
+  const nyDay = new Intl.DateTimeFormat("en-CA", { timeZone:"America/New_York", year:"numeric", month:"2-digit", day:"2-digit" });
+  const firstDay = nyDay.format(now);
+  const days = Array.from({length:7}, (_,index)=>new Date(Date.parse(firstDay+"T00:00:00Z")+index*86_400_000).toISOString().slice(0,10));
+  const preview = days.map(day=>({ day, official:official.filter(event=>nyDay.format(new Date(event.scheduledAt))===day), expected:results.rows.filter(row=>row.reportDate===day) }));
   return (
     <div className="space-y-5">
       <header className="space-y-2">
@@ -42,6 +46,18 @@ export function EarningsCalendarPanel({ calendar, filter, now }: { calendar: Ear
           <Link className="control" href="/calendar" prefetch={false}>Clear</Link>
         </form>
         <p className="muted text-xs">Calendar windows use New York dates. No provider calls are made per ticker or per filter.</p>
+      </section>
+      <section className="panel studio-card" aria-label="Next seven days calendar preview">
+        <div className="studio-card-title"><h2>Upcoming week</h2><span className="studio-chip">New York calendar dates</span></div>
+        <p className="studio-meta">Preview of current filtered results. Expected events do not have a verified release time; detailed lists and sources follow below. An empty day is not proof that no events are scheduled.</p>
+        <div className="studio-scroll" tabIndex={0} role="region" aria-label="Seven day earnings preview">
+          <div className="studio-calendar-grid">{preview.map(({day,official,expected})=><div className="studio-calendar-day" key={day}>
+            <strong>{new Date(day+"T00:00:00Z").toLocaleDateString("en-GB",{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"})}</strong>
+            {official.map(event=><a href={event.url} target="_blank" rel="noopener noreferrer" className="studio-calendar-event" data-tone="positive" key={event.symbol+event.scheduledAt}><b>{event.symbol}</b><span>{event.kind}</span><small>{officialTime(event.scheduledAt)}</small></a>)}
+            {expected.map(row=><Link href={`/stocks/${row.symbol}`} className="studio-calendar-event" key={row.symbol+row.reportDate+row.fiscalDateEnding}><b>{row.symbol}</b><small>Expected earnings · time unknown</small></Link>)}
+            {!official.length&&!expected.length&&<p className="studio-meta">No shown events</p>}
+          </div>)}</div>
+        </div>
       </section>
       <section className="panel overflow-hidden" aria-labelledby="calendar-official">
         <div className="space-y-2 border-b border-[var(--line)] p-4">
