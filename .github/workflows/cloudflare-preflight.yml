@@ -20,12 +20,24 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
-      - run: npm exec --yes --package=vinext@1.4.7 -- vinext check
+      - run: npx vinext check
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
       - run: npm run build
-      - run: npm exec --yes --package=vinext@1.4.7 -- vinext init --platform=cloudflare --name=stock-research-radar --skip-check --cdn-cache=none --data-cache=none --image-optimization=none
       - run: npm run build:vinext
-        env:
-          RADAR_PRIVATE_SITE_ENABLED: "true"
-
+      - name: Verify owner-only access in local Cloudflare runtime
+        run: |
+          npm run start:vinext -- --host 127.0.0.1 --port 4173 >/tmp/radar-preview.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS --max-time 5 http://127.0.0.1:4173/login >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS --max-time 10 http://127.0.0.1:4173/login >/dev/null
+          curl -sS --max-time 10 -D /tmp/radar-headers -o /dev/null http://127.0.0.1:4173/
+          grep -Ei '^HTTP/[^ ]+ 30[2378]' /tmp/radar-headers
+          grep -Ei '^location: .*\/login' /tmp/radar-headers
+          status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:4173/api/studio/news-monitor)
+          test "$status" = "401"
