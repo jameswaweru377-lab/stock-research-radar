@@ -6,6 +6,7 @@ import Link from "next/link";
 import { MultiYearReturns } from "./multi-year-returns";
 import { CompanyLogo } from "./company-logo";
 import { useNewsMonitor } from "./news-monitor";
+import { evidenceConfidence } from "../lib/studio/research-confidence";
 import { LunaEventPanel } from "./luna-event-panel";
 import { useIntradayRisk } from "./intraday-risk-monitor";
 import { applyIntradayRisk } from "../lib/studio/intraday-risk";
@@ -149,7 +150,7 @@ function ResearchRow({ company, ranked, rank }: { company: CompanyResearch; rank
     </div>
     <div className={styles.performanceCell}><PerformanceChart evidence={p} spark/><div><span className={styles.returnValue} data-tone={p.status === "stale" ? "muted" : tone(p.returns["1y"])}>{pct(p.returns["1y"])}</span><span className={styles.returnLabel}>1Y price return</span><span className={styles.rowDate}>{p.status === "stale" ? "Stale" : p.asOf ? dayLabel(p.asOf) : "No close"}</span><MultiYearReturns evidence={p}/></div></div>
     <div className={styles.healthCell}><p>Financial health</p><Chip kind={healthTone}>{f.financialHealth}</Chip></div>
-    <div className={styles.valuationCell}><p>Valuation</p><Chip kind={company.peerValuation?.basis === "neutral" ? "neutral" : valuationTone}>{peerLabel}</Chip></div>
+    <div className={styles.valuationCell}><p>Valuation</p><Chip kind={company.peerValuation?.basis === "neutral" ? "neutral" : valuationTone}>{peerLabel}</Chip>{ranked&&<p className={styles.rowDate}>Evidence confidence: {evidenceConfidence(company)}{evidenceConfidence(company)==='limited'&&<> · <a href="#ai-verification" className="underline">AI review</a></>}</p>}</div>
     <Link href={`/stocks/${company.symbol}#risks`} className={styles.evidenceLink}>View evidence →</Link>
   </article>;
 }

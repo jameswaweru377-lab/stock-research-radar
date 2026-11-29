@@ -1,7 +1,8 @@
 import {dailyReportConfig} from './daily-report-server';
 import {runLuna,type LunaReport} from './luna';
 import {checkModel,providerFailure} from './luna-diagnostics';
-import type {NewsEvidence} from './types';
+import {verificationCandidates} from './luna-verification';
+import type {StudioSnapshot,NewsEvidence} from './types';
 export function lunaEnabled(){return process.env.RADAR_PRIVATE_SITE_ENABLED==='true'&&process.env.RADAR_LUNA_ENABLED==='true'&&!!process.env.OPENAI_API_KEY}
 async function rpc(name:string,body:Record<string,unknown>={}){
   const cfg=dailyReportConfig();if(!cfg)throw Error('AI budget store unavailable');
@@ -19,13 +20,16 @@ export async function diagnoseLunaModel(){
  if(!lunaEnabled())return {status:'disabled'};
  return {status:await checkModel(process.env.OPENAI_API_KEY!)};
 }
-export async function contributeLuna(getNews:()=>Promise<NewsEvidence>,mode:'manual'|'automatic'='manual'){
+export async function contributeLuna(getNews:()=>Promise<NewsEvidence>,mode:'manual'|'automatic'='manual',getSnapshot?:()=>Promise<StudioSnapshot>){
  if(!lunaEnabled())return {status:'disabled',dayUsed:0,monthUsed:0,reports:[]};
  try{
   // Prove the ledger is reachable before any paid provider request.
-  await rpc('read');
+  const ledger=await rpc('read') as {dayUsed:number;monthUsed:number;reports:LunaReport[]};
+  if(ledger.dayUsed>=20||ledger.monthUsed>=600)return {...ledger,status:'no-permit'};
+  const snapshot=getSnapshot?await getSnapshot().catch(()=>null):null;
+  const feed=snapshot?.news.status==='ok'?snapshot.news:await getNews(),now=new Date();
   let reason:string|undefined;
-  const status=await runLuna(await getNews(),new Date(),async keys=>{
+  const status=await runLuna(feed,now,async keys=>{
    const key=await rpc('reserve',{p_keys:keys});return typeof key==='string'?key:null;
   },async request=>{
    try{
@@ -33,7 +37,7 @@ export async function contributeLuna(getNews:()=>Promise<NewsEvidence>,mode:'man
    if(!response.ok){reason=providerFailure(response.status);return null;}
    const raw=await response.text();reason='unusable-model-response';return raw.length<=100000?JSON.parse(raw):null;
    }catch{reason='network-or-response-error';return null;}
-  },async(report:LunaReport)=>{reason='report-save-failed';if(await rpc('save',{p_key:report.key,p_report:report})!==true)throw Error('Report not saved')},mode);
+  },async(report:LunaReport)=>{reason='report-save-failed';if(await rpc('save',{p_key:report.key,p_report:report})!==true)throw Error('Report not saved')},mode,snapshot?verificationCandidates(snapshot,now):[]);
   const data=await rpc('read') as {dayUsed:number;monthUsed:number;reports:LunaReport[]};
   if(status==='unavailable'){reason=reason??'ledger-or-reservation-failed';console.warn('[luna] '+reason);return {...data,status,reason};}
   return {...data,status};

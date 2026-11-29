@@ -43,3 +43,16 @@ it('automatic mode accepts a fresh material event and respects the ledger',async
  const result=await runLuna({status:'ok',retrievedAt:now.toISOString(),items:[event]},now,async()=>null,async()=>{calls++;return null},async()=>{},'automatic');
  expect(result).toBe('no-permit');expect(calls).toBe(0);
 });
+
+it('prioritizes material news over shortlist verification and shares the same reservation',async()=>{
+ const feed={status:'ok',retrievedAt:now.toISOString(),items:[event]};
+ const audit={key:'a'.repeat(64),headline:'ABC evidence review',summary:'Limited peer coverage',publishedAt:now.toISOString(),source:'Radar evidence snapshot',symbols:['ABC'],kind:'verification' as const};
+ let keys:string[]=[];
+ await runLuna(feed,now,async k=>{keys=k;return null},async()=>null,async()=>{},'automatic',[audit]);
+ expect(keys).toHaveLength(2);expect(keys[1]).toBe(audit.key);
+});
+it('uses verification fallback when no material news qualifies',async()=>{
+ const audit={key:'a'.repeat(64),headline:'ABC evidence review',summary:'Limited peer coverage',publishedAt:now.toISOString(),source:'Radar evidence snapshot',symbols:['ABC'],kind:'verification' as const};
+ const result=await runLuna({status:'ok',retrievedAt:now.toISOString(),items:[]},now,async keys=>keys[0],async request=>{expect(request.instructions).toContain('unverified research suggestions');return {status:'completed',usage:{input_tokens:100,output_tokens:100},output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({impact:'Missing peers',risk:'Coverage limited',question:'Check official filings'})}]}]}},async report=>{expect(report.kind).toBe('verification')},'automatic',[audit]);
+ expect(result).toBe('completed');
+});
