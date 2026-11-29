@@ -183,6 +183,21 @@ describe("bounded price-only market discovery", () => {
     const oversized = vi.fn<typeof fetch>(async () => new Response("x".repeat(512 * 1024 + 1)));
     expect((await buildMarketDiscovery(now, config, oversized)).status).toBe("unavailable");
   });
+  it("retries a failed same-day scan after a cooldown rather than caching it until tomorrow", async () => {
+    fixture();
+    const fetcher = makeFetch({ bars: { SPY: series(), ALFA: series() } });
+    const failed = await buildMarketDiscovery(now, {}, fetcher);
+    const recovered = await buildMarketDiscovery(now, config, fetcher);
+    const refresh = vi.fn<(date: Date) => Promise<typeof failed>>().mockResolvedValueOnce(failed).mockResolvedValueOnce(recovered);
+    let clock = 0;
+    const load = createDailyMarketDiscoveryLoader(refresh, () => clock);
+    expect((await load(now)).status).toBe("unavailable");
+    clock = 30_000;
+    expect((await load(now)).status).toBe("unavailable");
+    clock = 301_000;
+    expect((await load(now)).status).toBe("partial");
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
   it("coalesces same-day requests including failure results, refreshes the next New York date", async () => {
     fixture();
     const fetcher = makeFetch({ bars: { SPY: series(), ALFA: series() } });
