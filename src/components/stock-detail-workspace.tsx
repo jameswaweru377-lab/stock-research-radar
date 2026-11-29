@@ -20,7 +20,7 @@ import { deriveSectorContext } from "@/lib/studio/sector";
 import styles from "./stock-detail.module.css";
 
 type Profile={symbol:string;name:string;sector:string;industry:string;question:string;risk:string};
-type FinancialPreview={label:string;value:string;date:string|null};
+type FinancialPreview={label:string;value:string;date:string|null;amount?:number|null;unit?:string|null};
 type StudioReading=ReturnType<typeof useStudioEvidence>;
 const timeFormat=new Intl.DateTimeFormat("en-KE",{timeZone:"Africa/Nairobi",dateStyle:"medium",timeStyle:"short"});
 
@@ -98,7 +98,7 @@ function KeyFinancials({reported,company,onMore}:{reported:FinancialPreview[];co
   const {format}=useCurrency();
   const f=company?.fundamentals;
   const values=[
-    ...reported,
+    ...reported.map(item=>({...item,value:item.amount!=null&&item.unit==="USD"?format(item.amount):item.value})),
     {label:"Free cash flow",value:f?.freeCashFlow!=null&&Number.isFinite(f.freeCashFlow)?format(f.freeCashFlow):"Unavailable",date:f?.asOf??null},
     {label:"P/E",value:f?.pe!=null&&Number.isFinite(f.pe)?f.pe.toFixed(2)+"x":"Unavailable",date:f?.asOf??null},
   ];
