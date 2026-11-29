@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LunaEventPanel } from "./luna-event-panel";
 import { useId, useState, useSyncExternalStore } from "react";
 import { researchSymbols } from "../lib/data/seed";
 import { createNewsMonitor, initialMonitorReading, isMonitorEvidence, type MonitorReading } from "../lib/studio/news-monitor";
@@ -118,6 +119,7 @@ export function DevelopmentsMonitor({initialEvidence}:{initialEvidence:NewsEvide
   const shown=evidence.items.filter(item=>filter==="all"||(filter==="review"?item.material:item.category===filter));
   return <>
     <NewsMonitorControls {...monitor}/>
+    <LunaEventPanel checkedAt={reading.checkedAt} active={monitor.enabled&&reading.state==="ready"}/>
     <section className="panel space-y-2 p-4" aria-labelledby="coverage-heading">
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 id="coverage-heading" className="font-semibold">News coverage</h2><span className="badge" data-status={evidence.status==="ok"?"ok":"error"}>{evidence.status==="ok"?"Feed checked":"Evidence unavailable or incomplete"}</span></div>
       <p className="muted text-sm">Source: {evidence.source}. {evidence.retrievedAt?<>Retrieved <NewsTime value={evidence.retrievedAt}/>.</>:"No validated retrieval timestamp."}</p>
@@ -143,3 +145,4 @@ export function DevelopmentsMonitor({initialEvidence}:{initialEvidence:NewsEvide
     </section>
   </>;
 }
+
