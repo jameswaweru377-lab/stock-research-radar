@@ -6,7 +6,7 @@ export const companyEventLabels: Record<string, string> = {
   "2.02": "Financial results", "2.03": "Financial obligation", "2.05": "Exit or disposal costs",
   "2.06": "Material impairment", "3.01": "Listing notice", "3.02": "Unregistered equity sale",
   "4.01": "Auditor change", "4.02": "Financial statements or audit report reliance",
-  "5.02": "Leadership or board change", "7.01": "Regulation FD disclosure", "8.01": "Other reported event",
+  "5.02": "Leadership, board or compensation disclosure", "7.01": "Regulation FD disclosure", "8.01": "Other reported event",
 };
 
 type CompanyEvent = { accession: string; form: "8-K" | "8-K/A"; accepted_at: string; items: string[] };
