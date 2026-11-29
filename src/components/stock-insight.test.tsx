@@ -38,3 +38,13 @@ describe("company research insight", () => {
     expect(missing).not.toContain("0/100");
   });
 });
+
+it("shows the detailed methodology inside the company assessment", () => {
+  const assessed: CompanyResearch = {...company, methodology:{version:"durable-v2.1",components:{financialHealth:80,growth:82,valuation:76,trend:70,risk:75},forwardEvidence:"unassessed",confidence:"moderate",catalysts:[{title:"Earnings call",scheduledAt:at,url:"https://example.com/earnings"}]}};
+  const markup = renderToStaticMarkup(<CompanyInsightView company={assessed} generatedAt={at} newsCheckedAt={at} state="done"/>);
+  expect(markup).toContain("Score breakdown");
+  expect(markup).toContain("Growth 82/100");
+  expect(markup).toContain("Earnings call");
+  const flagged = renderToStaticMarkup(<CompanyInsightView company={{...assessed,status:"under-review"}} generatedAt={at} newsCheckedAt={at} state="done"/>);
+  expect(flagged).not.toContain("Growth 82/100");
+});

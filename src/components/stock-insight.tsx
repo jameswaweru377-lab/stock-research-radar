@@ -3,6 +3,8 @@
 import type { CompanyResearch } from "../lib/studio/types";
 import styles from "./stock-performance.module.css";
 
+const formatPercent = (value: number | null | undefined) => value != null && Number.isFinite(value) ? `${value > 0 ? "+" : ""}${value.toFixed(1)}%` : "Unavailable";
+
 type LoadState = "loading" | "done" | "error";
 function utcTime(value: string | null): string {
   return value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString("en-US", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }) + " UTC" : "Unavailable";
@@ -27,13 +29,21 @@ export function CompanyInsightView({ company, generatedAt, newsCheckedAt, state 
       <div className={styles.metric}><dt className="muted text-xs">Valuation assessment</dt><dd className="text-xl font-semibold">{f.valuation}</dd></div>
     </dl>
     <div className={styles.insightLists}>
-      <div><h4 className="font-semibold">What the evidence says</h4>
+      <div><h4 className="font-semibold">Evidence highlights</h4>
         {company.reasons.length ? <ul>{company.reasons.map((reason, i) => <li key={i}>{reason}</li>)}</ul> : <p className="muted text-sm">Not enough evidence to identify strengths.</p>}
       </div>
-      <div><h4 className="font-semibold">What to investigate</h4>
+      <div><h4 className="font-semibold">Cautions and questions</h4>
         {company.cautions.length ? <ul>{company.cautions.map((caution, i) => <li key={i}>{caution}</li>)}</ul> : <p className="muted text-sm">No additional flags in the available evidence. This does not establish an absence of risk.</p>}
       </div>
     </div>
+    {eligible && company.methodology && <details className="mt-3">
+      <summary className="font-semibold">Score breakdown · {company.methodology.confidence} evidence</summary>
+      <p className="text-sm">Health {company.methodology.components.financialHealth}/100 · Growth {company.methodology.components.growth}/100 · Valuation {company.methodology.components.valuation}/100 · Trend {company.methodology.components.trend}/100 · Risk {company.methodology.components.risk}/100</p>
+      <p className="muted text-xs">Future demand, industry outlook and competitive advantage: not verified.</p>
+      {company.methodology.catalysts.map(event=><p key={event.url}><a href={event.url} target="_blank" rel="noreferrer">{event.title}</a> · {event.scheduledAt}</p>)}
+      {(f.businessFilings??[]).map(event=><p key={event.url}><a href={event.url} target="_blank" rel="noreferrer">{event.title}</a> · {event.filed}</p>)}
+      <p className="text-xs">Quarterly revenue {formatPercent(f.quarterlyGrowth?.revenue)} · earnings {formatPercent(f.quarterlyGrowth?.earnings)} · reported share-count change {formatPercent(f.shareCountChange?.percent)} (not split-adjusted).</p>
+    </details>}
     <p className="muted text-xs">Financial period reference: {f.asOf ?? "Unavailable"} · {f.source}. Price session: {p.asOf ?? "Unavailable"} · {p.source}. News checked: {utcTime(newsCheckedAt)}. Assessment generated: {utcTime(generatedAt)}.</p>
     <p className="muted text-xs">The score is a provisional research-priority rubric across tracked companies, not a buy or sell signal, expected return, or probability of success. Coverage can be incomplete.</p>
   </div>;
