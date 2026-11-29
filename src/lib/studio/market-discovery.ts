@@ -4,6 +4,7 @@
 import { unstable_cache } from "next/cache";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { getSecDiscoveryCatalog, SEC_DISCOVERY_SOURCE, SEC_DISCOVERY_URL, type SecCatalog, type SecListingAssociation } from "../sec/discovery-catalog";
+import { dailyMarketMetrics, type DailyMarketMetrics } from "./market-table-metrics";
 import { normalizeDailyBars } from "./performance";
 
 export const MARKET_DISCOVERY_SOURCE = "Alpaca SIP daily" as const;
@@ -27,6 +28,7 @@ export type MarketDiscoveryRow = SecListingAssociation & {
   returnPercent: number | null;
   relativePercentPoints: number | null;
   reason: string | null;
+  metrics?: DailyMarketMetrics;
   trend?: { weekRelative:number|null; monthRelative:number|null };
 };
 export type MarketDiscoveryResult = {
@@ -191,7 +193,7 @@ async function loadGroup(cohort: SecListingAssociation[], sampleDate: string, en
         const prior=anchor&&observations.find(r=>r.date===anchor.date);
         return prior&&anchor?Number(((b.close/prior.close-latest.close/anchor.close)*100).toFixed(4)):null;
       };
-      return { ...row, status: "ok" as const, latestClose: b.close, retrievedAt, returnPercent, relativePercentPoints, reason: null,trend:{weekRelative:relative(week),monthRelative:relative(month)} };
+      return { ...row, status: "ok" as const, latestClose: b.close, retrievedAt, returnPercent, relativePercentPoints, reason: null, metrics:dailyMarketMetrics(observations,reference,retrievedAt!,week?.date,month?.date),trend:{weekRelative:relative(week),monthRelative:relative(month)} };
     } catch { return unavailableRow(row, "Invalid daily SIP observations.", retrievedAt); }
   });
   return { reference: { asOf: latest.date, previousSession: previous.date, previousClose: previous.close, latestClose: latest.close, benchmarkReturn,trendReference }, lastObservedSession: latest.date, retrievedAt, reason: null, rows };
@@ -297,7 +299,7 @@ const load = createDailyMarketDiscoveryLoader(async date => {
       const snapshot = await buildMarketDiscovery(date);
       if (snapshot.status === "unavailable") throw new UnavailableScan(snapshot);
       return gzipSync(JSON.stringify(snapshot)).toString("base64");
-    }, ["market-discovery-full-sip-v3", NY_DATE.format(date)], { revalidate: 86400 })();
+    }, ["market-discovery-full-sip-v4", NY_DATE.format(date)], { revalidate: 86400 })();
     return JSON.parse(gunzipSync(Buffer.from(compressed, "base64")).toString("utf8")) as MarketDiscoveryResult;
   } catch (error) {
     if (error instanceof UnavailableScan) return error.snapshot;

@@ -1,0 +1,121 @@
+import type { MarketDiscoveryRow } from "./market-discovery";
+import type { IssuerScreenRecord } from "./market-wide-research";
+
+export type ScreenRow = MarketDiscoveryRow & { financial?: IssuerScreenRecord };
+type Metric = (row: ScreenRow) => number | null | undefined;
+type Format = "money" | "compact-money" | "number" | "percent" | "multiple";
+type Column = { label: string; format: Format; read: Metric };
+const missing = () => null;
+
+export const columns = {
+  price: { label: "Close", format: "money", read: row => row.latestClose },
+  change: { label: "Change", format: "percent", read: row => row.returnPercent },
+  volume: { label: "Volume", format: "number", read: row => row.metrics?.volume },
+  dollars: { label: "Est. traded value", format: "compact-money", read: row => row.metrics?.estimatedDollarVolume },
+  relvol: { label: "Relative volume", format: "multiple", read: row => row.metrics?.relativeVolume },
+  week: { label: "1 week", format: "percent", read: row => row.metrics?.weekReturn },
+  month: { label: "1 month", format: "percent", read: row => row.metrics?.monthReturn },
+  spy: { label: "vs. SPY (pp)", format: "number", read: row => row.relativePercentPoints },
+  rsi: { label: "RSI (14)", format: "number", read: row => row.metrics?.rsi },
+  atr: { label: "ATR (14) / close", format: "percent", read: row => row.metrics?.atrPercent },
+  high: { label: "20-session high", format: "money", read: row => row.metrics?.high20 },
+  low: { label: "20-session low", format: "money", read: row => row.metrics?.low20 },
+  beta: { label: "Beta vs. SPY (20)", format: "number", read: row => row.metrics?.beta20 },
+  revenue: { label: "Annual revenue growth", format: "percent", read: row => row.financial?.revenueGrowth },
+  earnings: { label: "Annual earnings growth", format: "percent", read: row => row.financial?.profitGrowth },
+  fcf: { label: "Free cash flow", format: "compact-money", read: row => row.financial?.freeCashFlow },
+  debt: { label: "Debt / assets", format: "percent", read: row => row.financial?.debtToAssets },
+  cap: { label: "Market cap", format: "compact-money", read: missing },
+  pe: { label: "P/E", format: "multiple", read: missing },
+  ps: { label: "P/S", format: "multiple", read: missing },
+  yield: { label: "Dividend yield", format: "percent", read: missing },
+  payout: { label: "Payout ratio", format: "percent", read: missing },
+  extended: { label: "Extended price", format: "money", read: missing },
+  extendedChange: { label: "Extended change", format: "percent", read: missing },
+  extendedVolume: { label: "Extended volume", format: "number", read: missing },
+} satisfies Record<string, Column>;
+
+export type ColumnKey = keyof typeof columns;
+type View = { label: string; columns: readonly ColumnKey[]; note?: string; financial?: boolean };
+export const views = {
+  overview: { label: "Overview", columns: ["price", "change", "volume", "relvol", "dollars", "spy"] },
+  performance: { label: "Performance", columns: ["price", "change", "week", "month", "spy"] },
+  technicals: { label: "Technicals", columns: ["price", "rsi", "atr", "high", "low", "beta"] },
+  valuation: { label: "Valuation", columns: ["price", "cap", "pe", "ps"], note: "Comparable share counts and valuation multiples are unavailable in the daily market feed." },
+  dividends: { label: "Dividends", columns: ["price", "yield", "payout"], note: "Verified market-wide dividends and payout ratios are unavailable." },
+  profitability: { label: "Profitability", columns: ["revenue", "earnings", "fcf", "debt"], financial: true },
+  statements: { label: "Financial statements", columns: ["revenue", "earnings", "debt", "fcf"], financial: true },
+  hours: { label: "Extended hours", columns: ["price", "extended", "extendedChange", "extendedVolume"], note: "Pre-market and after-hours prices and volume are unavailable from this completed daily feed." },
+} satisfies Record<string, View>;
+
+type Preset = { label: string; preferred?: keyof typeof views; metric?: ColumnKey; asc?: boolean; include?: (row: ScreenRow) => boolean; unavailable?: string };
+export const presets = {
+  all: { label: "All stocks" },
+  gainers: { label: "Top gainers", metric: "change", include: row => (row.returnPercent ?? 0) > 0 },
+  losers: { label: "Biggest losers", metric: "change", asc: true, include: row => (row.returnPercent ?? 0) < 0 },
+  active: { label: "Most active", metric: "volume" },
+  unusual: { label: "Unusual volume", metric: "relvol", include: row => (row.metrics?.relativeVolume ?? 0) >= 2 },
+  volatile: { label: "Most volatile", preferred: "technicals", metric: "atr" },
+  beta: { label: "High beta", preferred: "technicals", metric: "beta", include: row => (row.metrics?.beta20 ?? 0) > 1 },
+  overbought: { label: "Overbought", preferred: "technicals", metric: "rsi", include: row => (row.metrics?.rsi ?? 0) >= 70 },
+  oversold: { label: "Oversold", preferred: "technicals", metric: "rsi", asc: true, include: row => (row.metrics?.rsi ?? 100) <= 30 },
+  penny: { label: "Under $5", metric: "price", asc: true, include: row => row.latestClose !== null && row.latestClose < 5 },
+  "pre-gainers": { label: "Pre-market gainers", preferred: "hours", unavailable: "Verified pre-market rankings are unavailable." },
+  "pre-losers": { label: "Pre-market losers", preferred: "hours", unavailable: "Verified pre-market rankings are unavailable." },
+  "pre-active": { label: "Pre-market most active", preferred: "hours", unavailable: "Verified pre-market volume is unavailable." },
+  "pre-gap": { label: "Pre-market gaps", preferred: "hours", unavailable: "Verified pre-market gaps are unavailable." },
+  "after-gainers": { label: "After-hours gainers", preferred: "hours", unavailable: "Verified after-hours rankings are unavailable." },
+  "after-losers": { label: "After-hours losers", preferred: "hours", unavailable: "Verified after-hours rankings are unavailable." },
+  "after-active": { label: "After-hours most active", preferred: "hours", unavailable: "Verified after-hours volume is unavailable." },
+  "52-high": { label: "52-week highs", preferred: "technicals", unavailable: "The daily scan does not carry a full year of market-wide history." },
+  "52-low": { label: "52-week lows", preferred: "technicals", unavailable: "The daily scan does not carry a full year of market-wide history." },
+  "all-high": { label: "All-time highs", preferred: "technicals", unavailable: "Verified all-time history is unavailable across the catalog." },
+  "all-low": { label: "All-time lows", preferred: "technicals", unavailable: "Verified all-time history is unavailable across the catalog." },
+  otc: { label: "Pink Sheet / OTC", unavailable: "OTC listings and prices require a separate authorized feed." },
+} satisfies Record<string, Preset>;
+
+export const getPreset = (key: keyof typeof presets): Preset => presets[key];
+export const getView = (key: keyof typeof views): View => views[key];
+const member = <T extends object>(options: T, key: string | undefined): key is Extract<keyof T, string> => !!key && Object.hasOwn(options, key);
+const field = (raw: Record<string, string | string[] | undefined>, key: string) => typeof raw[key] === "string" ? raw[key] : undefined;
+
+export function parseMarketQuery(raw: Record<string, string | string[] | undefined>) {
+  const p = field(raw, "list"), s = field(raw, "sort");
+  const v = field(raw, "view") ?? (field(raw, "fromList") === p ? field(raw, "fromView") : undefined);
+  const preset = member(presets, p) ? p : "all";
+  const view = member(views, v) ? v : getPreset(preset).preferred ?? "overview";
+  const sort: ColumnKey | "symbol" | undefined = s === "symbol" ? s : member(columns, s) && getView(view).columns.includes(s) ? s : undefined;
+  const direction = field(raw, "dir") === "asc" ? "asc" : "desc";
+  const pageRaw = field(raw, "page");
+  return { preset, view, sort, direction, q: (field(raw, "q") ?? "").trim().slice(0, 80),
+    exchange: (field(raw, "exchange") ?? "").slice(0, 60), page: pageRaw && /^\d{1,6}$/.test(pageRaw) ? Math.max(1, Number(pageRaw)) : 1 };
+}
+
+export type MarketQuery = ReturnType<typeof parseMarketQuery>;
+export const PAGE_SIZE = 50;
+
+function value(row: ScreenRow, key: ColumnKey) {
+  const result = (columns[key] as Column).read(row);
+  return typeof result === "number" && Number.isFinite(result) ? result : null;
+}
+
+export function screenMarket(rows: ScreenRow[], query: MarketQuery) {
+  const preset = getPreset(query.preset);
+  const term = query.q.toLowerCase();
+  const visible = preset.unavailable ? [] : rows.filter(row =>
+    (!query.exchange || row.exchange === query.exchange) &&
+    (!term || row.symbol.toLowerCase().includes(term) || row.name.toLowerCase().includes(term)) &&
+    (!preset.include || preset.include(row)) && (!preset.metric || value(row, preset.metric) !== null));
+  const sort: ColumnKey | "symbol" = query.sort ?? preset.metric ?? "symbol";
+  const asc = query.sort ? query.direction === "asc" : preset.asc ?? sort === "symbol";
+  const compareIdentity = (a: ScreenRow, b: ScreenRow) => a.symbol.localeCompare(b.symbol) || a.exchange.localeCompare(b.exchange) || a.cik.localeCompare(b.cik);
+  visible.sort((a, b) => {
+    if (sort === "symbol") return compareIdentity(a, b) * (asc ? 1 : -1);
+    const x = value(a, sort), y = value(b, sort);
+    if (x === null || y === null) return x === y ? compareIdentity(a, b) : x === null ? 1 : -1;
+    return (asc ? x - y : y - x) || compareIdentity(a, b);
+  });
+  const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const page = Math.min(query.page, pages);
+  return { rows: visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: visible.length, page, pages, sort, asc };
+}
