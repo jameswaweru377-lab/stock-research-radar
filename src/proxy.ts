@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { accessCookie, refreshCookie, privateEnabled, ownerFor, validRefresh, authRequest, validSession, setSession, clearSessionCookies, noCache } from "./lib/private-session";
-const cronPaths = new Set(["/api/studio/cron","/api/studio/discovery-cron","/api/studio/push-cron","/api/studio/issuer-screen-cron"]);
+const cronPaths = new Set(["/api/studio/cron","/api/studio/discovery-cron","/api/studio/push-cron","/api/studio/issuer-screen-cron","/api/studio/luna-cron","/api/studio/workflow"]);
 export async function proxy(request: NextRequest) {
   const path=request.nextUrl.pathname;
   if (!privateEnabled() || path === "/login" || path === "/api/auth/google" || path === "/api/auth/callback" || cronPaths.has(path)) return NextResponse.next();
@@ -29,3 +29,4 @@ export async function proxy(request: NextRequest) {
   }
 }
 export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|radar-192.png|radar-512.png|fonts/).*)"] };
+
