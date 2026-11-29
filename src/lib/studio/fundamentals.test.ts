@@ -156,3 +156,15 @@ describe("annual fundamental evidence", () => {
     expect(assessFundamentals("TEST", sec({}), 30, now).status).toBe("unavailable");
   });
 });
+
+it("uses directly reported same-quarter year-over-year growth, never cumulative nine-month data",()=>{
+ const history=sample();
+ const quarterly=(metric:string,value:number,prior=false)=>fact(metric,value,{form:"10-Q",start:prior?"2025-07-01":"2026-07-01",end:prior?"2025-09-30":"2026-09-30",filed:"2026-10-25"});
+ history.revenue.push(quarterly("revenue",120),quarterly("revenue",100,true));
+ history.netIncome.push(quarterly("netIncome",18),quarterly("netIncome",15,true));
+ history.revenue.push(fact("revenue",1000,{form:"10-Q",start:"2026-01-01",end:"2026-09-30",filed:"2026-10-25"}));
+ const result=assessFundamentals("TEST",sec(history),30,now);
+ expect(result.quarterlyGrowth?.revenue).toBeCloseTo(20);
+ expect(result.quarterlyGrowth?.earnings).toBeCloseTo(20);
+ expect(result.quarterlyGrowth?.asOf).toBe("2026-09-30");
+});

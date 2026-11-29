@@ -180,7 +180,7 @@ describe("bounded price-only market discovery", () => {
     const result = await buildMarketDiscovery(afterClose, config, fetcher);
     expect(result.status).toBe("unavailable");
     expect(new URL(String(fetcher.mock.calls[0][0])).searchParams.get("end")).toBe("2026-11-26T23:59:59Z");
-    const oversized = vi.fn<typeof fetch>(async () => new Response("x".repeat(512 * 1024 + 1)));
+    const oversized = vi.fn<typeof fetch>(async () => new Response("x".repeat(1536 * 1024 + 1)));
     expect((await buildMarketDiscovery(now, config, oversized)).status).toBe("unavailable");
   });
   it("retries a failed same-day scan after a cooldown rather than caching it until tomorrow", async () => {
@@ -215,4 +215,13 @@ describe("bounded price-only market discovery", () => {
     await failedLoader(now);
     expect(failed).toHaveBeenCalledTimes(1);
   });
+});
+
+it("derives aligned weekly and monthly comparisons rather than guessing missing periods", async()=>{
+ fixture();
+ const history=[{...bar("2026-10-27",80),t:"2026-10-27T04:00:00Z"},bar("2026-11-20",100),...series(105,110)];
+ const reference=[{...bar("2026-10-27",100),t:"2026-10-27T04:00:00Z"},bar("2026-11-20",100),...series(100,100)];
+ const r=await buildMarketDiscovery(now,config,makeFetch({bars:{SPY:reference,ALFA:history,BET:series()}}));
+ expect(r.rows.find(x=>x.symbol==="ALFA")?.trend).toMatchObject({weekRelative:10,monthRelative:37.5});
+ expect(r.rows.find(x=>x.symbol==="BET")?.trend?.monthRelative).toBeNull();
 });

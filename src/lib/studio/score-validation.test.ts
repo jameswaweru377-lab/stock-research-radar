@@ -195,3 +195,9 @@ it("archives forty distinct company observations but rejects forty-one",()=>{
  s.companies.push(company("EXTRA",performance("EXTRA",[{date:"2026-11-23",close:50}])));
  expect(captureScoreArchive(s,captured)).toBeNull();
 });
+
+it("never writes a durable v2 result to the legacy score archive",()=>{
+ const s=snapshot();
+ s.companies[0].methodology={version:"durable-v2",components:{financialHealth:80,growth:80,valuation:80,trend:80,risk:80},forwardEvidence:"unassessed",catalysts:[],confidence:"limited"};
+ expect(captureScoreArchive(s,captured)).toBeNull();
+});

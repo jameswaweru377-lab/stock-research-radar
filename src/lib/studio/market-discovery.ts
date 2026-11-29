@@ -9,10 +9,10 @@ import { normalizeDailyBars } from "./performance";
 export const MARKET_DISCOVERY_SOURCE = "Alpaca SIP daily" as const;
 export const MAX_DISCOVERY_ASSOCIATIONS = 30_000;
 const BENCHMARK = "SPY";
-const MAX_GROUP_ASSOCIATIONS = 250; // 251 including SPY; at most 2,510 bars per group.
+const MAX_GROUP_ASSOCIATIONS = 250; // 251 including SPY; at most 7,530 bars per group.
 const MAX_CONCURRENT_GROUPS = 6;
 const UNAMBIGUOUS_PROVIDER_SYMBOL = /^[A-Z][A-Z0-9]{0,9}$/;
-const MAX_RESPONSE_BYTES = 512 * 1024;
+const MAX_RESPONSE_BYTES = 1536 * 1024;
 const DAY = 86_400_000;
 const NY_DATE = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
 const dateMs = (date: string) => Date.parse(`${date}T00:00:00Z`);
@@ -27,6 +27,7 @@ export type MarketDiscoveryRow = SecListingAssociation & {
   returnPercent: number | null;
   relativePercentPoints: number | null;
   reason: string | null;
+  trend?: { weekRelative:number|null; monthRelative:number|null };
 };
 export type MarketDiscoveryResult = {
   status: "ok" | "partial" | "unavailable";
@@ -112,7 +113,7 @@ async function limitedJson(response: Response): Promise<unknown> {
   } finally { reader.releaseLock(); }
 }
 
-type GroupReference = { asOf: string; previousSession: string; previousClose: number; latestClose: number; benchmarkReturn: number };
+type GroupReference = { asOf: string; previousSession: string; previousClose: number; latestClose: number; benchmarkReturn: number; trendReference: string };
 type DiscoveryGroup = { reference: GroupReference | null; lastObservedSession: string | null; retrievedAt: string | null; reason: string | null; rows: MarketDiscoveryRow[] };
 const newest = (dates: (string | null)[]) => dates.filter((date): date is string => Boolean(date)).sort().at(-1) ?? null;
 function httpFailure(status: number): string {
@@ -130,7 +131,7 @@ function timedOut(error: unknown, signal: AbortSignal): boolean {
 async function loadGroup(cohort: SecListingAssociation[], sampleDate: string, env: Env, fetcher: typeof fetch): Promise<DiscoveryGroup> {
   const symbols = [...cohort.map(row => row.symbol), BENCHMARK].sort();
   const end = shiftDays(sampleDate, -1);
-  const start = shiftDays(end, -9);
+  const start = shiftDays(end, -39);
   const url = new URL("https://data.alpaca.markets/v2/stocks/bars");
   for (const [key, value] of Object.entries({
     symbols: symbols.join(","), timeframe: "1Day", start: `${start}T00:00:00Z`, end: `${end}T23:59:59Z`,
@@ -160,7 +161,7 @@ async function loadGroup(cohort: SecListingAssociation[], sampleDate: string, en
   const bars = page.bars as Record<string, unknown>;
   const getBars = (symbol: string) => {
     const rows = normalizeDailyBars(Object.hasOwn(bars, symbol) ? bars[symbol] : [], start, end);
-    if (rows.length > 10 || rows.some(row => row.volume <= 0)) throw new Error("Invalid observations");
+    if (rows.length > 30 || rows.some(row => row.volume <= 0)) throw new Error("Invalid observations");
     return rows;
   };
   let reference;
@@ -173,6 +174,10 @@ async function loadGroup(cohort: SecListingAssociation[], sampleDate: string, en
   }
   const benchmarkReturn = (latest.close / previous.close - 1) * 100;
   if (!Number.isFinite(benchmarkReturn)) return fail("SPY price comparison was invalid.", latest.date);
+  // Use the same observed SPY dates on each window; no interpolation.
+  const anchor=(days:number)=>reference.findLast(r=>r.date<=shiftDays(latest.date,-days)&&dateMs(shiftDays(latest.date,-days))-dateMs(r.date)<=4*DAY);
+  const week=anchor(7),month=anchor(31)??anchor(30);
+  const trendReference=JSON.stringify([week?.date,week?.close,month?.date,month?.close]);
   const rows = cohort.map(row => {
     try {
       const observations = getBars(row.symbol);
@@ -182,10 +187,14 @@ async function loadGroup(cohort: SecListingAssociation[], sampleDate: string, en
       const returnPercent = (b.close / a.close - 1) * 100;
       const relativePercentPoints = returnPercent - benchmarkReturn;
       if (![returnPercent, relativePercentPoints].every(Number.isFinite)) return unavailableRow(row, "Invalid price comparison.", retrievedAt);
-      return { ...row, status: "ok" as const, latestClose: b.close, retrievedAt, returnPercent, relativePercentPoints, reason: null };
+      const relative=(anchor:typeof week)=>{
+        const prior=anchor&&observations.find(r=>r.date===anchor.date);
+        return prior&&anchor?Number(((b.close/prior.close-latest.close/anchor.close)*100).toFixed(4)):null;
+      };
+      return { ...row, status: "ok" as const, latestClose: b.close, retrievedAt, returnPercent, relativePercentPoints, reason: null,trend:{weekRelative:relative(week),monthRelative:relative(month)} };
     } catch { return unavailableRow(row, "Invalid daily SIP observations.", retrievedAt); }
   });
-  return { reference: { asOf: latest.date, previousSession: previous.date, previousClose: previous.close, latestClose: latest.close, benchmarkReturn }, lastObservedSession: latest.date, retrievedAt, reason: null, rows };
+  return { reference: { asOf: latest.date, previousSession: previous.date, previousClose: previous.close, latestClose: latest.close, benchmarkReturn,trendReference }, lastObservedSession: latest.date, retrievedAt, reason: null, rows };
 }
 
 /** All eligible associations in bounded historical SIP groups, independently validated, without
@@ -233,7 +242,7 @@ export async function buildMarketDiscovery(now: Date, env: Env = process.env, fe
   }
   const references = results.flatMap(result => result.reference ? [result.reference] : []);
   const benchmark = references[0];
-  const disagreement = Boolean(benchmark && references.some(ref => ref.asOf !== benchmark.asOf || ref.previousSession !== benchmark.previousSession || ref.latestClose !== benchmark.latestClose || ref.previousClose !== benchmark.previousClose));
+  const disagreement = Boolean(benchmark && references.some(ref => ref.asOf !== benchmark.asOf || ref.previousSession !== benchmark.previousSession || ref.latestClose !== benchmark.latestClose || ref.previousClose !== benchmark.previousClose || ref.trendReference !== benchmark.trendReference));
   const conflictReason = "SPY reference dates or closing prices disagree across provider groups. All comparisons were rejected.";
   const reference = disagreement ? null : benchmark ?? null;
   const rows = [...unmapped, ...results.flatMap(result => disagreement && result.reference
@@ -288,7 +297,7 @@ const load = createDailyMarketDiscoveryLoader(async date => {
       const snapshot = await buildMarketDiscovery(date);
       if (snapshot.status === "unavailable") throw new UnavailableScan(snapshot);
       return gzipSync(JSON.stringify(snapshot)).toString("base64");
-    }, ["market-discovery-full-sip-v2", NY_DATE.format(date)], { revalidate: 86400 })();
+    }, ["market-discovery-full-sip-v3", NY_DATE.format(date)], { revalidate: 86400 })();
     return JSON.parse(gunzipSync(Buffer.from(compressed, "base64")).toString("utf8")) as MarketDiscoveryResult;
   } catch (error) {
     if (error instanceof UnavailableScan) return error.snapshot;

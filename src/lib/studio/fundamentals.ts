@@ -47,6 +47,15 @@ function annualFacts(history: History, metric: string, now: Date): SecFinancialF
   return [...periods.values()].sort((a, b) => b.end.localeCompare(a.end) || b.filed.localeCompare(a.filed));
 }
 
+/** Same-length, stand-alone reported quarters, approximately one year apart. */
+function quarterlyGrowth(history:History,metric:string,now:Date){
+ const rows=(history[metric]??[]).filter(f=>eligible(f,now,"USD")&&baseForm(f)==="10-Q"&&f.start!==null&&day(f.start)!==null&&day(f.end)!==null&&day(f.end)!-day(f.start)!>=75*DAY_MS&&day(f.end)!-day(f.start)!<=105*DAY_MS)
+  .sort((a,b)=>b.end.localeCompare(a.end)||b.filed.localeCompare(a.filed));
+ const latest=rows[0];
+ if(!latest||ageDays(latest.end,now)>180)return {rate:null,asOf:null};
+ const prior=rows.find(f=>{const age=(day(latest.end)!-day(f.end)!)/DAY_MS;return age>=350&&age<=380&&f.tag===latest.tag&&f.taxonomy===latest.taxonomy;});
+ return {rate:growth(latest,prior??null),asOf:latest.end};
+}
 function recentAnnual(rows: SecFinancialFact[], now: Date): SecFinancialFact | null {
   const latest = rows[0];
   return latest && ageDays(latest.end, now) <= ANNUAL_MAX_AGE_DAYS ? latest : null;
@@ -161,7 +170,18 @@ export function assessFundamentals(symbol: string, sec: SecResearchResult, price
   result.cautions = [];
   const officialReview = deriveOfficialReview(sec.events, sec.cik, now);
   if (officialReview) result.officialReview = officialReview;
+  const qr=quarterlyGrowth(history,"revenue",now),qe=quarterlyGrowth(history,"netIncome",now);
+  result.quarterlyGrowth={revenue:qr.rate,earnings:qe.asOf===qr.asOf?qe.rate:null,asOf:qr.asOf};
+  result.businessFilings=(sec.events?.events??[]).filter(event=>event.topics.some(t=>["1.01","1.02","2.01","2.02","2.03","2.05","2.06","3.02"].includes(t.code))).slice(0,5)
+    .map(event=>({title:event.topics.filter(t=>["1.01","1.02","2.01","2.02","2.03","2.05","2.06","3.02"].includes(t.code)).map(t=>t.label).join("; "),filed:event.filed,url:event.url}));
+  const sharesEvidence=sec.ownership;
+  result.shareCountChange=sharesEvidence?.status==="ok"&&sharesEvidence.latest&&sharesEvidence.comparison&&Number.isFinite(sharesEvidence.comparison.changePercent)
+    ?{percent:sharesEvidence.comparison.changePercent,asOf:sharesEvidence.latest.asOf,sourceUrl:sharesEvidence.latest.url}:null;
   const { reasons, cautions } = result;
+  if(result.quarterlyGrowth.revenue!==null)reasons.push("Latest comparable quarterly revenue growth "+formatPercent(result.quarterlyGrowth.revenue)+".");
+  if(result.quarterlyGrowth.earnings!==null)reasons.push("Latest comparable quarterly earnings growth "+formatPercent(result.quarterlyGrowth.earnings)+".");
+  if(result.shareCountChange)cautions.push("Reported year-over-year share count changed "+formatPercent(result.shareCountChange.percent)+"; not split-adjusted or proof of dilution. Verify corporate actions.");
+  else cautions.push("Comparable share-count change unavailable; dilution remains unassessed.");
   const revenueRows = annualFacts(history, "revenue", now), incomeRows = annualFacts(history, "netIncome", now);
   const revenue = recentAnnual(revenueRows, now), income = recentAnnual(incomeRows, now);
   const incomeAligned = samePeriod(revenue, income);

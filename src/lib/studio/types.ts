@@ -40,11 +40,15 @@ export type FundamentalEvidence = {
   revenueGrowth: number | null; profitGrowth: number | null; freeCashFlow: number | null; debtToAssets: number | null; pe: number | null;
   reasons: string[]; cautions: string[]; coverage: number;
   officialReview?: OfficialReview;
+  quarterlyGrowth?: {revenue:number|null;earnings:number|null;asOf:string|null};
+  shareCountChange?: {percent:number;asOf:string;sourceUrl:string}|null;
+  businessFilings?: {title:string;filed:string;url:string}[];
 };
 export type CompanyResearch = {
   symbol: string; name: string; sector: string; industry: string;
   discovery?: {sampleDate:string;cik:string;exchange:string};
   performance: PerformanceEvidence; fundamentals: FundamentalEvidence;
+  methodology?: {version:"durable-v2";components:{financialHealth:number;growth:number;valuation:number;trend:number;risk:number};forwardEvidence:"unassessed";catalysts:{title:string;scheduledAt:string;url:string}[];confidence:"limited"|"moderate"};
   status: "researched" | "under-review" | "insufficient";
   score: number | null; reasons: string[]; cautions: string[];
 };
@@ -54,6 +58,7 @@ export type MarketResearch = {
   summary: string; breadth: number | null;
 };
 export type StudioSnapshot = {
+  modelVersion?: "durable-v2";
   generatedAt: string; market: MarketResearch; companies: CompanyResearch[]; news: NewsEvidence;
   discovery?: {sampleDate:string;asOf:string|null;sampled:number;selected:number;reason:string|null};
   summary: string; report: { title: string; bullets: string[]; status: "ready" | "partial"; }; liveExecution: false;
