@@ -23,3 +23,17 @@ class HistoricalCompanyEventTests(unittest.TestCase):
         payload["filings"]["recent"]["items"].pop()
         with self.assertRaises(ValueError):
             list(collect(cik, payload, now))
+
+    def test_foreign_reports_use_form_level_categories_without_item_codes(self):
+        cik = "0001015922"
+        now = datetime(2026, 11, 29, tzinfo=timezone.utc)
+        recent = {
+            "accessionNumber": ["0001015922-26-000001", "0001015922-26-000002",
+                                "0001015922-26-000003", "0001015922-26-000004"],
+            "form": ["6-K/A", "20-F", "40-F", "8-K"],
+            "acceptanceDateTime": ["2026-11-01T15:30:00Z"] * 4,
+        }
+        result = list(collect(cik, {"cik": 1015922, "filings": {"recent": recent}}, now))
+        self.assertEqual([(f["form"], items[0]["item"]) for f, items in result],
+                         [("6-K/A", "foreign-report"), ("20-F", "foreign-annual"),
+                          ("40-F", "foreign-annual")])

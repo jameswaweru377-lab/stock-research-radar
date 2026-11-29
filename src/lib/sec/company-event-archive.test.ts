@@ -10,6 +10,12 @@ describe("Company event archive", () => {
     await expect(getCompanyEventArchive("0000320193", config, fetcher)).resolves.toEqual({ status: "ok", filings: [event] });
     expect(fetcher).toHaveBeenCalledOnce();
   });
+  it("accepts foreign issuer current and annual reports", async () => {
+    const filings = [{ ...event, form: "6-K/A", items: ["foreign-report"] },
+      { ...event, form: "40-F", items: ["foreign-annual"] }];
+    await expect(getCompanyEventArchive("0000320193", config, async () => Response.json(filings)))
+      .resolves.toEqual({ status: "ok", filings });
+  });
   it("distinguishes empty coverage from an invalid response", async () => {
     await expect(getCompanyEventArchive("0000320193", config, async () => Response.json([])))
       .resolves.toMatchObject({ status: "ok", filings: [] });

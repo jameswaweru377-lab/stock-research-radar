@@ -11,6 +11,11 @@ from zipfile import ZipFile
 from .historical_sec import MAX_CIKS, MAX_JSON_BYTES, NoRedirect, partition_rows, read_submission
 
 ITEMS = frozenset("1.01 1.02 1.03 2.01 2.02 2.03 2.05 2.06 3.01 3.02 4.01 4.02 5.02 7.01 8.01".split())
+FOREIGN_FORMS = {
+    "6-K": "foreign-report", "6-K/A": "foreign-report",
+    "20-F": "foreign-annual", "20-F/A": "foreign-annual",
+    "40-F": "foreign-annual", "40-F/A": "foreign-annual",
+}
 BATCH_SIZE = 200
 
 
@@ -23,18 +28,19 @@ def cutoff_date(now):
 
 
 def extract_partition(cik, columns, now):
-    if not isinstance(columns.get("items"), list):
-        return
-    by_accession = dict(zip(columns["accessionNumber"], columns["items"], strict=True))
+    items = columns.get("items")
+    by_accession = dict(zip(columns["accessionNumber"], items, strict=True)) if isinstance(items, list) else {}
+    cutoff = cutoff_date(now)
     for filing in partition_rows(cik, columns, now):
-        if filing["form"] not in ("8-K", "8-K/A"):
+        if datetime.fromisoformat(filing["available_at"]).astimezone(timezone.utc).date() <= cutoff:
             continue
-        if datetime.fromisoformat(filing["available_at"]).astimezone(timezone.utc).date() <= cutoff_date(now):
+        form = filing["form"]
+        if form in FOREIGN_FORMS:
+            codes = [FOREIGN_FORMS[form]]
+        elif form in ("8-K", "8-K/A") and isinstance(raw := by_accession.get(filing["accession"]), str):
+            codes = sorted({code.strip() for code in raw.split(",")} & ITEMS)
+        else:
             continue
-        raw = by_accession.get(filing["accession"])
-        if not isinstance(raw, str):
-            continue
-        codes = sorted({code.strip() for code in raw.split(",")} & ITEMS)
         if codes:
             yield filing, [dict(cik=cik, accession=filing["accession"], item=code) for code in codes]
 
