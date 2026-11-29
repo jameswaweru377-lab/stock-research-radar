@@ -1,11 +1,16 @@
 "use client";
 import {useEffect,useRef,useState} from 'react';
 import type {LunaReport} from '../lib/studio/luna';
-type Reading={status:string;dayUsed?:number|null;monthUsed?:number|null;reports?:LunaReport[]};
+type Reading={status:string;reason?:string;dayUsed?:number|null;monthUsed?:number|null;reports?:LunaReport[]};
 export function LunaEventPanel({checkedAt,active}:{checkedAt:number|null;active:boolean}){
  const [reading,setReading]=useState<Reading>({status:'waiting'});
  const [busy,setBusy]=useState(false);
  const attempted=useRef(false);
+ const [diagnostic,setDiagnostic]=useState('');
+ async function diagnose(){
+  setDiagnostic('checking');
+  try{const r=await fetch('/api/account/research/luna?check=model',{cache:'no-store',credentials:'same-origin'});const data=await r.json();setDiagnostic(typeof data.status==='string'?data.status:'unavailable');}catch{setDiagnostic('unavailable')}
+ }
  useEffect(()=>{
   const controller=new AbortController();
   fetch('/api/account/research/luna',{cache:'no-store',credentials:'same-origin',signal:controller.signal}).then(async r=>{if(r.ok)setReading(await r.json());else setReading({status:'unavailable'})}).catch(()=>{if(!controller.signal.aborted)setReading({status:'unavailable'})});
@@ -24,6 +29,9 @@ export function LunaEventPanel({checkedAt,active}:{checkedAt:number|null;active:
  <p className="muted text-sm">Interprets selected publisher reports, not verified events or price predictions. No private portfolio information is sent. Research scores and monitoring remain independent.</p>
  <p className="muted text-sm">Manual validation mode. Refreshing does not use OpenAI.</p>
  <button type="button" className="control" disabled={busy||reading.status!=='ready'||!active||checkedAt===null||attempted.current} onClick={run}>{busy?'Analyzing…':'Analyze one news event'}</button>
+ <button type="button" className="control" disabled={diagnostic==='checking'||busy} onClick={diagnose}>Check AI model access (no inference)</button>
+ {diagnostic&&<p role="status" className="text-sm">Model check: {diagnostic}</p>}
+ {reading.reason&&<p className="text-sm">Failure reason: {reading.reason}</p>}
  {reading.dayUsed!=null&&<p className="text-sm">Daily attempts: {reading.dayUsed}/20 · Monthly: {reading.monthUsed}/600 · UTC reset</p>}
  {reading.reports?.length?<ul className="space-y-3">{reading.reports.map(r=><li key={r.key} className="rounded-xl border border-[var(--line)] p-3 space-y-1"><p className="muted text-xs">{r.symbols.join(', ')} · {new Date(r.publishedAt).toLocaleString('en-KE',{timeZone:'Africa/Nairobi'})} EAT</p><h3 className="font-semibold">{r.headline}</h3><p><strong>Possible impact:</strong> {r.impact}</p><p><strong>Risk:</strong> {r.risk}</p><p><strong>Verify:</strong> {r.question}</p></li>)}</ul>:<p className="muted text-sm">No AI draft available.</p>}
  </section>;
