@@ -31,7 +31,7 @@ export type NewsItem = {
   symbols: string[]; unconfirmedSymbols?: string[]; category: "earnings" | "leadership" | "regulatory" | "corporate" | "market" | "other";
   material: boolean;
 };
-export type NewsEvidence = { status: "ok" | "unavailable"; source: string; retrievedAt: string | null; reason: string | null; items: NewsItem[]; };
+export type NewsEvidence = { status: "ok" | "unavailable"; source: string; retrievedAt: string | null; reason: string | null; items: NewsItem[]; /** Explicit checked scope for rotating research. */ coveredSymbols?: string[]; };
 export type FundamentalEvidence = {
   symbol: string; status: "ok" | "partial" | "unavailable"; source: string; asOf: string | null; retrievedAt: string | null;
   financialHealth: "Strong" | "Healthy" | "Mixed" | "Weak" | "Unassessed";
@@ -43,6 +43,7 @@ export type FundamentalEvidence = {
 };
 export type CompanyResearch = {
   symbol: string; name: string; sector: string; industry: string;
+  discovery?: {sampleDate:string;cik:string;exchange:string};
   performance: PerformanceEvidence; fundamentals: FundamentalEvidence;
   status: "researched" | "under-review" | "insufficient";
   score: number | null; reasons: string[]; cautions: string[];
@@ -54,5 +55,6 @@ export type MarketResearch = {
 };
 export type StudioSnapshot = {
   generatedAt: string; market: MarketResearch; companies: CompanyResearch[]; news: NewsEvidence;
+  discovery?: {sampleDate:string;asOf:string|null;sampled:number;selected:number;reason:string|null};
   summary: string; report: { title: string; bullets: string[]; status: "ready" | "partial"; }; liveExecution: false;
 };

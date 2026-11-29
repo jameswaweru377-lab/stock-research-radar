@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getPerformanceBundle } from "../../../../lib/studio/performance";
 import { researchSymbols } from "../../../../lib/data/seed";
 import { GET } from "./route";
+import { getDiscoveredChart } from "../../../../lib/studio/daily-research.server";
+vi.mock("../../../../lib/studio/daily-research.server",()=>({getDiscoveredChart:vi.fn()}));
 import type { PerformanceEvidence } from "../../../../lib/studio/types";
 
 vi.mock("../../../../lib/studio/performance", () => ({
@@ -52,5 +54,15 @@ describe("performance API boundaries", () => {
     const response = await GET(request("ANF"));
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ status: "unavailable", performance: { ANF: { returns: { "1y": null } } } });
+  });
+});
+
+describe("rotating discovery chart",()=>{
+  it("only loads an active, single-symbol discovery chart",async()=>{
+    vi.mocked(getDiscoveredChart).mockResolvedValueOnce(evidence("NEW1","partial")).mockResolvedValueOnce(null);
+    const req=(s:string)=>new Request("https://radar.example/api/market/performance?symbols="+s+"&chart=1");
+    expect((await GET(req("NEW1"))).status).toBe(200);
+    expect((await GET(req("NEW2"))).status).toBe(400);
+    expect((await GET(req("NEW1,AAPL"))).status).toBe(400);
   });
 });

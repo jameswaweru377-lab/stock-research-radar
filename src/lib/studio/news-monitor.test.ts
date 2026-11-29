@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { applyNewsMonitor, createNewsMonitor, initialMonitorReading, updateMonitorReading, MIN_NEWS_INTERVAL, type MonitorReading } from "./news-monitor";
+import { isMonitorEvidence, applyNewsMonitor, createNewsMonitor, initialMonitorReading, updateMonitorReading, MIN_NEWS_INTERVAL, type MonitorReading } from "./news-monitor";
+import { baselineNewsSymbols } from "./news-scope";
 import type { CompanyResearch, NewsEvidence, NewsItem, StudioSnapshot } from "./types";
 const at = "2026-11-29T01:00:00Z";
 const timestamp = Date.parse(at);
@@ -102,4 +103,15 @@ describe("visible-only minute interval scheduler",()=>{
   expect(second.publish).toHaveBeenCalledWith(expect.objectContaining({state:"failed"}));
   second.poll();
  });
+});
+
+it("holds a discovered company when its scope disappears, and accepts newly scoped material news",()=>{
+ const newProfile={...profile("NEW"),discovery:{sampleDate:"2026-11-29",cik:"0000000012",exchange:"NYSE"}};
+ const expanded={...snapshot,companies:[...snapshot.companies,newProfile]};
+ const reading=checked(evidence({coveredSymbols:[...baselineNewsSymbols]}));
+ expect(applyNewsMonitor(expanded,reading).companies.find(c=>c.symbol==="NEW")?.score).toBeNull();
+ const flagged=checked(evidence({coveredSymbols:[...baselineNewsSymbols,"NEW"],items:[item({symbols:["NEW"]})]}));
+ expect(applyNewsMonitor(expanded,flagged).companies.find(c=>c.symbol==="NEW")).toMatchObject({status:"under-review",score:null});
+ const invalid=evidence({coveredSymbols:42 as unknown as string[]});
+ expect(isMonitorEvidence(invalid)).toBe(false);
 });

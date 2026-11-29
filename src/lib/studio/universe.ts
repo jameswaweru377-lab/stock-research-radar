@@ -22,6 +22,9 @@ export async function getUniversePerformance(requested: string[], includeChart =
 }
 async function loadUniverseNews():Promise<NewsEvidence>{
  const results=await Promise.all(researchCohorts.map(group=>getNewsEvidence(group).catch(noNews)));
+ return mergeNewsEvidence(results);
+}
+export function mergeNewsEvidence(results:NewsEvidence[]):NewsEvidence {
  const items=new Map<string,NewsItem>();
  let invalid=false;
  for(const r of results) for(const n of r.items){

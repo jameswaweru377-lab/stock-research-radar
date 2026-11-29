@@ -133,7 +133,7 @@ function ResearchRow({ company, ranked }: { company: CompanyResearch; ranked: bo
   return <article className={styles.researchRow} aria-label={`Research profile ${company.symbol}`}>
     <div className={styles.company}>
       <Link href={`/stocks/${company.symbol}`} className={styles.companyMark} data-color={company.sector === "Healthcare" ? "violet" : company.sector === "Energy" ? "slate" : company.sector === "Consumer discretionary" ? "cyan" : "blue"} aria-label={`Research ${company.symbol}`}><CompanyLogo symbol={company.symbol} size={35}/></Link>
-      <div className={styles.companyName}><Link href={`/stocks/${company.symbol}`}>{company.name}</Link><p>{company.symbol} · {company.industry}</p><Chip kind={ranked ? "positive" : company.status === "under-review" ? "caution" : "neutral"}>{ranked && <Icon name="check" size={12}/>} {status}</Chip></div>
+      <div className={styles.companyName}><Link href={`/stocks/${company.symbol}`}>{company.name}</Link><p>{company.symbol} · {company.industry}{company.discovery ? " · New discovery" : ""}</p><Chip kind={ranked ? "positive" : company.status === "under-review" ? "caution" : "neutral"}>{ranked && <Icon name="check" size={12}/>} {status}</Chip></div>
     </div>
     <div className={styles.performanceCell}><PerformanceChart evidence={p} spark/><div><span className={styles.returnValue} data-tone={p.status === "stale" ? "muted" : tone(p.returns["1y"])}>{pct(p.returns["1y"])}</span><span className={styles.returnLabel}>1Y price return</span><span className={styles.rowDate}>{p.status === "stale" ? "Stale" : p.asOf ? dayLabel(p.asOf) : "No close"}</span></div></div>
     <div className={styles.healthCell}><p>Financial health</p><Chip kind={healthTone}>{f.financialHealth}</Chip></div>
@@ -142,11 +142,12 @@ function ResearchRow({ company, ranked }: { company: CompanyResearch; ranked: bo
     <div className={styles.cautions}><h3>Cautions</h3>{company.cautions.length ? <span title={company.cautions[0]} className={styles.cautionText}>{company.cautions[0]}</span> : <p>No flags supplied</p>}</div>
   </article>;
 }
-function Shortlist({ companies }: { companies: CompanyResearch[] }) {
+function Shortlist({ companies,discovery }: { companies: CompanyResearch[];discovery?:StudioSnapshot["discovery"] }) {
   const { ranked, attention } = sortResearchEvidence(companies);
   const shown = ranked.length ? ranked.slice(0, MAX_RANKED) : attention.slice(0, MAX_RANKED);
   return <section className={styles.shortlist} aria-labelledby="studio-shortlist">
-    <div className={styles.sectionHeading}><SectionTitle id="studio-shortlist" icon="target">Your research shortlist</SectionTitle><More href="/screener">All companies</More></div>
+    <div className={styles.sectionHeading}><SectionTitle id="studio-shortlist" icon="target">Your research shortlist</SectionTitle><More href="/screener">Core research</More></div>
+    {discovery&&<p className={styles.source} role="status">{discovery.sampled} stocks in daily discovery · {discovery.selected} new candidates selected for deeper review · {ranked.length} eligible out of {companies.length} total · {discovery.sampleDate}. {ranked.length===0?"No eligible companies. Showing unranked research. ":""}{discovery.reason ?? ""} <Link href="/market-discovery" className="underline">View daily discovery</Link></p>}
     {shown.length ? <div className={styles.researchRows}>{shown.map(company => <ResearchRow key={company.symbol} company={company} ranked={ranked.includes(company)}/>)}</div> : <div className={`${styles.panel} ${styles.shortlistEmpty}`}><Empty>Company research is not available yet. Open the research page to browse the covered universe.</Empty><More href="/screener">Open research</More></div>}
   </section>;
 }
@@ -222,7 +223,7 @@ export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatu
     <div className={styles.upperGrid}>
       <section className={`${styles.panel} ${styles.researchMap}`} aria-label="Research shortlist heatmap"><ResearchTreemap companies={snapshot?.companies ?? []} benchmark={snapshot?.market.performance ?? null} ranked={sortResearchEvidence(snapshot?.companies ?? []).ranked}/></section><MarketCard market={snapshot?.market ?? null} companies={snapshot?.companies ?? []}/>
     </div>
-    <Shortlist companies={snapshot?.companies ?? []}/>
+    <Shortlist companies={snapshot?.companies ?? []} discovery={snapshot?.discovery}/>
     <div className={styles.bottomGrid}><ScoreComparison companies={snapshot?.companies ?? []}/><NeedsAttention companies={snapshot?.companies ?? []}/><PortfolioCard portfolio={portfolio} status={portfolioStatus}/></div>
   </div>;
 }

@@ -3,9 +3,19 @@ import { createSecClient, isSecUserAgentConfigured } from "./client";
 import { calculateFinancialRatios, extractFinancialFactHistory, extractFinancialFacts, findSecTicker, normalizeCik, normalizeRecentFilings, type FinancialRatio } from "./normalize";
 import type { SecFinancialFact, SecFiling } from "./types";
 
+export type SecIssuerIdentity = { entityType:string; sic:string; sicDescription:string; listings:{symbol:string;exchange:string}[] };
+/** Preserve only verified-shape SEC submission metadata; do not invent a sector or listing. */
+export function readSecIssuerIdentity(submissions: import("./types").SecSubmissionPayload): SecIssuerIdentity | undefined {
+  const {entityType,sic,sicDescription,tickers,exchanges}=submissions;
+  if(typeof entityType!=="string"||entityType.length>40||typeof sic!=="string"||!/^\d{4}$/.test(sic)||typeof sicDescription!=="string"||!sicDescription.trim()||sicDescription.length>240||
+    !Array.isArray(tickers)||!Array.isArray(exchanges)||tickers.length!==exchanges.length||tickers.length>100)return undefined;
+  const listings=tickers.flatMap((symbol,i)=>typeof symbol==="string"&&/^[A-Z][A-Z0-9.-]{0,9}$/.test(symbol)&&typeof exchanges[i]==="string"&&exchanges[i].length<=40?[{symbol,exchange:exchanges[i] as string}]:[]);
+  return {entityType,sic,sicDescription,listings};
+}
+
 export type SecResearchResult =
   | { status: "ok"; source: string; symbol: string; company: string; cik: string; retrievedAt: string;
-      facts: SecFinancialFact[]; history: Record<string, SecFinancialFact[]>; ratios: FinancialRatio[]; filings: SecFiling[]; events?: IssuerEventEvidence; ownership?: ShareCountEvidence }
+      facts: SecFinancialFact[]; history: Record<string, SecFinancialFact[]>; ratios: FinancialRatio[]; filings: SecFiling[]; events?: IssuerEventEvidence; ownership?: ShareCountEvidence; identity?: SecIssuerIdentity }
   | { status: "unavailable" | "error"; reason: string };
 
 const cachedSecFetch: typeof fetch = (input, init) => fetch(input, {
@@ -37,6 +47,7 @@ export async function getSecResearch(symbol: string): Promise<SecResearchResult>
       filings: normalizeRecentFilings(submissions),
       events: normalizeIssuerEvents(submissions, cik, retrievedAt, now),
       ownership: assessShareCounts(companyFacts, cik, retrievedAt, now),
+      identity: readSecIssuerIdentity(submissions),
     };
   } catch (error) {
     return { status: "error", reason: error instanceof Error ? error.message : "SEC data request failed." };

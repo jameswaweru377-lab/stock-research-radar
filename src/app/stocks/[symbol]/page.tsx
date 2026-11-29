@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { parseDiscoverySymbol } from "@/lib/sec/discovery-catalog";
+import { getActiveCandidate } from "@/lib/studio/daily-research.server";
+import { discoveryProfile } from "@/lib/studio/research-candidates";
+import type { SecResearchResult } from "@/lib/sec/service";
 import { SourceBadge } from "@/components/source-badge";
 import { StockDetailWorkspace } from "@/components/stock-detail-workspace";
 import { IssuerEventsPanel, OwnershipPanel } from "@/components/issuer-events";
@@ -11,7 +15,7 @@ type Props = { params: Promise<{ symbol: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { symbol } = await params;
-  return { title: (await getStockProvider().getStock(symbol)).data?.symbol ?? "Company unavailable" };
+  return { title: parseDiscoverySymbol(symbol) ?? "Company unavailable" };
 }
 
 function money(value: number, unit: string): string {
@@ -25,9 +29,19 @@ function ratioValue(value: number, unit: "percent" | "x"): string {
 export default async function StockPage({ params }: Props) {
   const { symbol } = await params;
   const result = await getStockProvider().getStock(symbol);
-  const stock = result.data;
-  if (!stock) notFound();
-  const [sec] = await Promise.all([getSecResearch(stock.symbol)]);
+  const normalized = parseDiscoverySymbol(symbol);
+  if (!normalized) notFound();
+  const active = result.data ? null : await getActiveCandidate(normalized);
+  if (!result.data && !active) redirect("/discover/" + encodeURIComponent(normalized));
+  const rawSec = await getSecResearch(result.data?.symbol ?? normalized);
+  const sec:SecResearchResult = active && rawSec.status==="ok" && (rawSec.cik!==active.candidate.cik || rawSec.symbol!==normalized)
+    ? {status:"unavailable",reason:"SEC issuer identity did not agree with the discovery association."} : rawSec;
+  const stock = result.data ?? {
+    ...discoveryProfile(active!.candidate,active!.pool,sec),
+    question:"What do current financial statements, business results and comparable market evidence support?",
+    risk:"Review the original issuer filings, liquidity, security type, valuation and recent material events. Daily discovery is not a trade recommendation.",
+  };
+  const profileSource = active ? "SEC daily discovery association" : result.source;
   const secUrl = new URL("https://www.sec.gov/edgar/search/");
   secUrl.hash = "/q=" + encodeURIComponent('"' + stock.name + '"');
   const financialMetrics = [
@@ -101,5 +115,5 @@ export default async function StockPage({ params }: Props) {
   const ownership = <OwnershipPanel evidence={sec.status === "ok" ? sec.ownership : undefined} />;
   return <StockDetailWorkspace key={stock.symbol}
     stock={{ symbol: stock.symbol, name: stock.name, sector: stock.sector, industry: stock.industry, question: stock.question, risk: stock.risk }}
-    profileSource={result.source} reported={reported} financials={financials} filings={filings} ownership={ownership}/>;
+    profileSource={profileSource} reported={reported} financials={financials} filings={filings} ownership={ownership}/>;
 }

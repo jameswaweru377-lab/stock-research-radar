@@ -1,3 +1,4 @@
+import { hasNewsCoverage } from "./news-scope";
 import type { CompanyResearch, StudioSnapshot } from "./types";
 
 export const snapshotWindowMs = 15 * 60_000;
@@ -17,7 +18,7 @@ export function readStudioSnapshot(payload: unknown): StudioSnapshot | null {
 }
 
 export function researchPriority(company: CompanyResearch | undefined, snapshot: StudioSnapshot | null, now: number): number | null {
-  if (!company || !snapshot || snapshot.news.status !== "ok" || company.status !== "researched" ||
+  if (!company || !snapshot || snapshot.news.status !== "ok" || !hasNewsCoverage(snapshot.news,company.symbol,!!company.discovery) || company.status !== "researched" ||
       company.performance.status !== "ok" || company.fundamentals.status !== "ok" ||
       company.score === null || !Number.isFinite(company.score) || company.score < 0 || company.score > 100) return null;
   const snapshotAt = Date.parse(snapshot.generatedAt);

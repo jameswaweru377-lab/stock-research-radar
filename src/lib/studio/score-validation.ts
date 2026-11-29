@@ -1,3 +1,4 @@
+import { hasNewsCoverage } from "./news-scope";
 /** Prospective audit only: never reconstruct an old score from present fundamentals or news. */
 import { priorNySessionCandidate, reportSessionDecision } from "./daily-report";
 import type { ClosePoint, PerformanceEvidence, StudioSnapshot } from "./types";
@@ -122,7 +123,7 @@ export function captureScoreArchive(snapshot: StudioSnapshot, capturedAt = new D
       (p.volatility??-1)>=0 && (bench.volatility??0)>0;
     const scoresComplete=[f.financialScore,f.growthScore,f.valuationScore].every(v=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=100);
     const review=c.status==="under-review" || snapshot.news.items.some(item=>item.material&&item.symbols.includes(c.symbol));
-    const ranked=c.status==="researched" && !review && score(c.score) && matched && fundamental && scoresComplete && newsFresh;
+    const ranked=c.status==="researched" && !review && score(c.score) && matched && fundamental && scoresComplete && newsFresh && hasNewsCoverage(snapshot.news,c.symbol,!!c.discovery);
     return { symbol:c.symbol,status:ranked?"researched":review?"under-review":"insufficient",
       score:ranked?c.score:null,close:priced?p.latestClose:null,priceRetrievedAt:priced?p.retrievedAt:null,
       fundamentalAsOf:fundamental?f.asOf:null,fundamentalRetrievedAt:fundamental?f.retrievedAt:null };

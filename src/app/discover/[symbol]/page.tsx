@@ -4,6 +4,7 @@ import { CompanyLogo } from "@/components/company-logo";
 import { notFound } from "next/navigation";
 import { DiscoveryHistoryForm } from "@/components/discovery";
 import { getSecDiscoveryCatalog, parseDiscoverySymbol, secFilingUrl } from "@/lib/sec/discovery-catalog";
+import { getActiveCandidate } from "@/lib/studio/daily-research.server";
 import { researchSymbols } from "@/lib/data/seed";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,7 @@ export default async function DiscoveryDetailPage({ params }: { params: Promise<
       {curated.has(symbol) && <Link href={`/stocks/${symbol}`} className="control">Open curated research profile</Link>}
     </section>
   </article>;
+  const active = !curated.has(symbol) && !!(await getActiveCandidate(symbol));
   const link = secFilingUrl(row.cik);
   const configured = process.env.ALPACA_HISTORY_ENABLED === "true" && Boolean(process.env.ALPACA_API_KEY && process.env.ALPACA_API_SECRET);
   const { start, end } = historicalRange();
@@ -40,8 +42,8 @@ export default async function DiscoveryDetailPage({ params }: { params: Promise<
       <p className="eyebrow">{row.symbol} · {row.exchange} · SEC discovery association</p>
       <h1 className="font-semibold tracking-tight"><CompanyLogo symbol={row.symbol} size={42}/> {row.name}</h1>
       <p className="muted">SEC filer CIK: {row.cik} · Catalog retrieved {new Date(result.catalog.retrievedAt).toLocaleString("en-US", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" })} UTC</p>
-      <p className="muted">{curated.has(symbol) ? "This symbol is also in the curated research universe." : "Discovery only. Automated ranking, monitoring and financial scoring are not enabled for this symbol."}</p>
-      {curated.has(symbol) && <Link className="action" href={`/stocks/${row.symbol}`}>Open full tracked research</Link>}
+      <p className="muted">{curated.has(symbol) ? "This symbol is also in the curated research universe." : active ? "Selected for today’s research cohort; ranking depends on verified evidence." : "Discovery only. This issuer is not in today’s automatic scoring cohort."}</p>
+      {(curated.has(symbol)||active) && <Link className="action" href={`/stocks/${row.symbol}`}>Open full company research</Link>}
     </header>
     <div className="studio-grid" data-layout="equal">
     <section className="panel studio-card">

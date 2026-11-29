@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DevelopmentsMonitor } from "@/components/news-monitor";
-import { getUniverseNews } from "@/lib/studio/universe";
+import { getResearchNews } from "@/lib/studio/daily-research.server";
 
 export const metadata: Metadata = { title: "Latest developments" };
 export const dynamic = "force-dynamic";
 
 export default async function DevelopmentsPage() {
-  const evidence = await getUniverseNews();
+  const evidence = await getResearchNews();
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
