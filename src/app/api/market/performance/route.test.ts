@@ -37,6 +37,14 @@ describe("performance API boundaries", () => {
     expect(await response.json()).toMatchObject({ status: "ok", performance: { ANF: { status: "partial" } } });
     expect(response.headers.get("cache-control")).toContain("no-store");
   });
+  it("allows detailed chart evidence for exactly one supported ticker", async () => {
+    vi.mocked(getPerformanceBundle).mockResolvedValue({ ANF: { ...evidence("ANF","partial"), chartBars: [{ date:"2025-11-28",open:10,high:12,low:9,close:11,volume:100 }], yearToDate: 2 } });
+    const response=await GET(new Request("https://radar.example/api/market/performance?symbols=ANF&chart=1"));
+    expect(response.status).toBe(200);
+    expect(getPerformanceBundle).toHaveBeenCalledWith([...researchSymbols.slice(0,13),"SPY"], expect.any(Date), true);
+    expect((await response.json()).performance.ANF.chartBars).toHaveLength(1);
+    expect((await GET(new Request("https://radar.example/api/market/performance?symbols=ANF,AAPL&chart=1"))).status).toBe(400);
+  });
   it("returns an honest unavailable result with evidence instead of invented numbers", async () => {
     vi.mocked(getPerformanceBundle).mockResolvedValue({
       ANF: evidence("ANF", "unavailable"),

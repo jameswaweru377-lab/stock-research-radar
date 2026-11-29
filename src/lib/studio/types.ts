@@ -1,6 +1,6 @@
 import type { OfficialReview } from "../sec/events";
 
-import type { TechnicalEvidence } from "./technical";
+import type { TechnicalBar, TechnicalEvidence } from "./technical";
 
 /** Shared, read-only research dashboard contract. Missing evidence is never a zero. */
 export type ReturnPeriod = "1d" | "1w" | "1m" | "3m" | "6m" | "1y";
@@ -16,6 +16,9 @@ export type PerformanceEvidence = {
   latestClose: number | null;
   returns: Record<ReturnPeriod, number | null>;
   points: ClosePoint[];
+  /** One-symbol chart response only; same validated daily bars, never synthetic. */
+  chartBars?: TechnicalBar[];
+  yearToDate?: number | null;
   sma20: number | null;
   sma50: number | null;
   sma200: number | null;

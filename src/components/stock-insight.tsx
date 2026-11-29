@@ -1,10 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { CompanyResearch, StudioSnapshot } from "../lib/studio/types";
-import { CompanyAnalyst } from "./company-analyst";
-import { SectorContextView } from "./sector-context";
-import { deriveSectorContext } from "../lib/studio/sector";
+import type { CompanyResearch } from "../lib/studio/types";
 import styles from "./stock-performance.module.css";
 
 type LoadState = "loading" | "done" | "error";
@@ -41,53 +37,4 @@ export function CompanyInsightView({ company, generatedAt, newsCheckedAt, state 
     <p className="muted text-xs">Financial period reference: {f.asOf ?? "Unavailable"} · {f.source}. Price session: {p.asOf ?? "Unavailable"} · {p.source}. News checked: {utcTime(newsCheckedAt)}. Assessment generated: {utcTime(generatedAt)}.</p>
     <p className="muted text-xs">The score is a provisional research-priority rubric across tracked companies, not a buy or sell signal, expected return, or probability of success. Coverage can be incomplete.</p>
   </div>;
-}
-
-export function StockInsight({ symbol }: { symbol: string }) {
-  const [snapshot, setSnapshot] = useState<StudioSnapshot | null>(null);
-  const [state, setState] = useState<LoadState>("loading");
-
-  useEffect(() => {
-    let inFlight = false;
-    let validUntil = 0;
-    const controller = new AbortController();
-    const refresh = async () => {
-      if (inFlight || controller.signal.aborted) return;
-      inFlight = true;
-      if (Date.now() > validUntil) setState("loading");
-      try {
-        const response = await fetch("/api/studio", { cache: "no-store", signal: controller.signal });
-        const result = await response.json() as StudioSnapshot;
-        if (!response.ok || !Array.isArray(result.companies) || !result.news || !Number.isFinite(Date.parse(result.generatedAt))) throw new Error("Unavailable");
-        if (!controller.signal.aborted) {
-          validUntil = Date.parse(result.generatedAt) + 15 * 60_000;
-          if (result.news.status === "ok" && result.news.retrievedAt && Number.isFinite(Date.parse(result.news.retrievedAt))) {
-            validUntil = Math.min(validUntil, Date.parse(result.news.retrievedAt) + 15 * 60_000);
-          }
-          setSnapshot(result); setState("done");
-        }
-      } catch {
-        if (!controller.signal.aborted) { setSnapshot(null); setState("error"); }
-      } finally { inFlight = false; }
-    };
-    void refresh();
-    // Use the same bounded server snapshot as the overview. Never keep a stale
-    // score displayed after a failed refresh.
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") void refresh();
-    }, 180_000);
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void refresh();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      controller.abort();
-      window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [symbol]);
-
-  const company = snapshot?.companies.find(company => company.symbol === symbol) ?? null;
-  return <div className="space-y-4"><CompanyInsightView company={company} generatedAt={snapshot?.generatedAt ?? null} newsCheckedAt={snapshot?.news.status === "ok" ? snapshot.news.retrievedAt : null} state={state} />
-  {state==="done"&&company&&snapshot&&<><SectorContextView context={deriveSectorContext(company,snapshot.companies)}/><CompanyAnalyst company={company} market={snapshot.market} news={snapshot.news}/></>}</div>;
 }

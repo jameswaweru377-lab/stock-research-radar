@@ -1,12 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SourceBadge } from "@/components/source-badge";
-import { WatchlistButton } from "@/components/watchlist-button";
-import { StockPerformance } from "@/components/stock-performance";
+import { StockDetailWorkspace } from "@/components/stock-detail-workspace";
 import { IssuerEventsPanel, OwnershipPanel } from "@/components/issuer-events";
 import { BankAnalysisPanel, FilingDiligencePanel } from "@/components/bank-analysis";
-import { StockInsight } from "@/components/stock-insight";
 import { getStockProvider } from "@/lib/data/provider";
 import { getSecResearch } from "@/lib/sec/service";
 
@@ -16,11 +13,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { symbol } = await params;
   return { title: (await getStockProvider().getStock(symbol)).data?.symbol ?? "Company unavailable" };
 }
-
-const sections = [
-  ["dilution", "Ownership and dilution"],
-  ["catalysts", "Catalysts and filings"],
-] as const;
 
 function money(value: number, unit: string): string {
   if (unit !== "USD") return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(value) + " " + unit;
@@ -45,29 +37,11 @@ export default async function StockPage({ params }: Props) {
     ["capitalExpenditures", "Capital expenditures"],
   ] as const;
 
-  return (
-    <article className="studio-stack">
-      <Link href="/screener" className="text-sm font-semibold underline">Back to screener</Link>
-      <header className="panel studio-card">
-        <div className="studio-compact-heading"><p className="eyebrow">{stock.symbol} · {stock.sector}</p><WatchlistButton symbol={stock.symbol} /></div>
-        <h1 className="font-semibold tracking-tight">{stock.name}</h1>
-        <p className="muted">{stock.industry} · Bundled research profile <SourceBadge status={result.status} source={result.source} /></p>
-      </header>
-      <nav aria-label="Company sections" className="studio-company-tabs">
-        <a href="#risks" className="underline">Research and risks</a>
-        <a href="#financials" className="underline">Financials</a>
-        <a href="#performance" className="underline">Price and performance</a>
-        <a href="#technicals" className="underline">Technical indicators</a>
-        {sections.map(([id, label]) => <a key={id} href={`#${id}`} className="underline">{label}</a>)}
-      </nav>
-      <div className="studio-grid" data-layout="chart-risk">
-        <div className="studio-stack"><StockPerformance key={stock.symbol} symbol={stock.symbol} /></div>
-      <section id="risks" className="panel studio-card">
-        <h2 className="text-2xl font-semibold">Research and risks</h2>
-        <p>{stock.question}</p><p className="muted">{stock.risk}</p>
-        <StockInsight key={stock.symbol} symbol={stock.symbol} />
-      </section></div>
-
+  const reported = ([["revenue", "Revenue"], ["netIncome", "Net income"]] as const).map(([key, label]) => {
+    const fact = sec.status === "ok" ? sec.history[key]?.find(f => f.unit === "USD" && f.start && (Date.parse(f.end) - Date.parse(f.start)) / 86400000 >= 300 && (Date.parse(f.end) - Date.parse(f.start)) / 86400000 <= 400) : undefined;
+    return { label, value: fact ? money(fact.value, fact.unit) : "Unavailable", date: fact?.end ?? null };
+  });
+  const financials = <>
       <section id="financials" className="panel space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="text-2xl font-semibold">Financial fundamentals</h2><p className="muted text-sm">Reported statements from SEC EDGAR, not live market data.</p></div>
@@ -98,6 +72,18 @@ export default async function StockPage({ params }: Props) {
                 })}</tbody>
               </table>
             </div>
+
+          </>
+        )}
+      </section>
+
+      {/^(financials)$/i.test(stock.sector) && /bank/i.test(stock.industry) && <BankAnalysisPanel symbol={stock.symbol} sec={sec} />}
+      <FilingDiligencePanel sector={stock.sector} industry={stock.industry} sec={sec} />
+  </>;
+  const filings = <>
+    <section className="panel space-y-4 p-5">
+      <h2 className="text-xl font-semibold">Company filings</h2>
+      {sec.status === "ok" ? (
             <div className="space-y-2">
               <h3 className="font-semibold">Recent annual and quarterly filings</h3>
               {sec.filings.length ? <ul className="grid gap-2 sm:grid-cols-2">
@@ -107,20 +93,13 @@ export default async function StockPage({ params }: Props) {
                 </li>)}
               </ul> : <p className="muted text-sm">No recent periodic filings returned.</p>}
             </div>
-          </>
-        )}
-      </section>
-
-      {/^(financials)$/i.test(stock.sector) && /bank/i.test(stock.industry) && <BankAnalysisPanel symbol={stock.symbol} sec={sec} />}
-      <FilingDiligencePanel sector={stock.sector} industry={stock.industry} sec={sec} />
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <OwnershipPanel evidence={sec.status === "ok" ? sec.ownership : undefined} />
-        <IssuerEventsPanel symbol={stock.symbol} evidence={sec.status === "ok" ? sec.events : undefined} />
-      </div>
-      <section className="panel p-5">
-        <h2 className="text-xl font-semibold">Official source</h2>
-        <a href={secUrl.href} className="mt-2 inline-block underline">Search SEC EDGAR filings for {stock.name}</a>
-      </section>
-    </article>
-  );
+      ) : <p className="muted text-sm" role="status">{sec.reason}</p>}
+      <a href={secUrl.href} className="inline-block underline" target="_blank" rel="noreferrer">Search SEC EDGAR filings for {stock.name}</a>
+    </section>
+    <IssuerEventsPanel symbol={stock.symbol} evidence={sec.status === "ok" ? sec.events : undefined} />
+  </>;
+  const ownership = <OwnershipPanel evidence={sec.status === "ok" ? sec.ownership : undefined} />;
+  return <StockDetailWorkspace key={stock.symbol}
+    stock={{ symbol: stock.symbol, name: stock.name, sector: stock.sector, industry: stock.industry, question: stock.question, risk: stock.risk }}
+    profileSource={result.source} reported={reported} financials={financials} filings={filings} ownership={ownership}/>;
 }
