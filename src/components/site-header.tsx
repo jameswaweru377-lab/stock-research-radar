@@ -83,6 +83,8 @@ function isDarkTheme() {
 export function SiteHeader() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const searchDialog = useRef<HTMLDialogElement>(null);
+  const searchTrigger = useRef<HTMLButtonElement>(null);
   const mobileTrigger = useRef<HTMLButtonElement>(null);
   const darkTheme = useSyncExternalStore(subscribeTheme, isDarkTheme, () => false);
 
@@ -117,12 +119,16 @@ export function SiteHeader() {
         </nav>
         <span className="radar-nav-note">Research Studio <span aria-hidden="true">/</span> No live trading</span>
       </div>
-          <form action="/screener" className="radar-search" role="search" aria-label="Search research names">
-            <label htmlFor="global-search" className="sr-only">Find a symbol or company</label>
-            <button type="submit" aria-label="Search"><RadarIcon name="search" /></button>
-            <input id="global-search" name="q" type="search" placeholder="Search companies or symbols..." maxLength={80} />
-          </form>
           <div className="radar-utilities">
+            <button ref={searchTrigger} type="button" className="radar-icon-button" aria-label="Search stocks" title="Search stocks" onClick={() => { searchDialog.current?.showModal(); searchDialog.current?.querySelector("input")?.focus(); }}><RadarIcon name="search" /></button>
+            <dialog ref={searchDialog} aria-label="Search stocks" onClose={() => searchTrigger.current?.focus()} className="m-auto w-[min(92vw,32rem)] rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4 text-[var(--ink)] backdrop:bg-black/50">
+              <div className="mb-3 flex items-center justify-between"><strong>Search stocks</strong><button type="button" className="radar-icon-button" aria-label="Close search" onClick={() => searchDialog.current?.close()}><RadarIcon name="close" /></button></div>
+              <form action="/screener" role="search" className="flex gap-2" onSubmit={() => searchDialog.current?.close()}>
+                <label htmlFor="global-search" className="sr-only">Find a symbol or company</label>
+                <input className="control min-w-0 flex-1" id="global-search" name="q" type="search" placeholder="Company or ticker..." maxLength={80} required />
+                <button className="action" type="submit">Search</button>
+              </form>
+            </dialog>
             <Link href="/notifications" className="radar-icon-button" aria-label="Notifications" title="Notifications" aria-current={isCurrent(pathname,"/notifications") ? "page" : undefined} onClick={() => setMobileOpen(false)}>
               <RadarIcon name="bell" />
             </Link>
