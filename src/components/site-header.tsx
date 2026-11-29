@@ -1,5 +1,6 @@
 "use client";
 
+import { AccountProfile } from "./account-profile";
 import { CurrencySelector } from "./currency";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -134,6 +135,7 @@ export function SiteHeader() {
             <Link href="/notifications" className="radar-icon-button" aria-label="Notifications" title="Notifications" aria-current={isCurrent(pathname,"/notifications") ? "page" : undefined} onClick={() => setMobileOpen(false)}>
               <RadarIcon name="bell" />
             </Link>
+            <AccountProfile />
             <button className="radar-icon-button" type="button" onClick={toggleTheme} aria-label="Toggle light or dark theme" title={darkTheme ? "Switch to light theme" : "Switch to dark theme"} aria-pressed={darkTheme}>
               <span className="radar-theme-moon"><RadarIcon name="moon" /></span>
               <span className="radar-theme-sun"><RadarIcon name="sun" /></span>

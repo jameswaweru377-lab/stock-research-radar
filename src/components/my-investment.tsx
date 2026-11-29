@@ -1,7 +1,6 @@
 "use client";
 import { useCurrency } from "./currency";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import type { ActualInvestment } from "@/lib/actual-investment";
 import type { AlpacaQuote } from "@/lib/market/alpaca";
 import { valueInvestment } from "@/lib/investment-valuation";
@@ -69,8 +68,8 @@ export function MyInvestment() {
   const o = data?.overview;
   return <div className={styles.page}>
     <header className={styles.heading}><div><p className="eyebrow">Actual investments · Private</p><h1>My Investment</h1><p className="muted">Your Google Finance portfolio, separate from paper trading.</p></div><span className="studio-chip" data-tone="info">Read only</span></header>
-    <div className="flex flex-wrap gap-2"><button className="control" onClick={()=>{setData(null);setQuotes({});setPriceTime(null);setMessage("Checking private connection…");setRevision(n=>n+1);}}>Refresh</button><Link className="control" href="/account">Account &amp; sync</Link></div>
-    {message && <section className={styles.startCard}><div><h2>Private portfolio connection</h2><p role="status">{message}</p><p className="muted">Sign in with your authorized workspace account. No simulated balances or sample holdings are displayed here.</p></div></section>}
+    <div className="flex flex-wrap gap-2"><button className="control" onClick={()=>{setData(null);setQuotes({});setPriceTime(null);setMessage("Checking private connection…");setRevision(n=>n+1);}}>Refresh</button></div>
+    {message && <section className={styles.startCard}><div><h2>Private portfolio connection</h2><p role="status">{message}</p><p className="muted">Your holdings remain private. No simulated balances or sample holdings are displayed here.</p></div></section>}
     {data && o && valuation && <>
       <div className={styles.summary}>{[["Estimated current value",currency(valuation.total,"USD")],["Estimated daily change",currency(valuation.dailyChange,"USD")],["Estimated daily return",percent(valuation.dailyReturn)],["Original purchases",currency(o.purchase_totals_usd,"USD")]].map(([label,value],i)=><div key={label} className={styles.total} data-emphasis={i===0}><p>{label}</p><strong>{value}</strong></div>)}</div>
       <p className="muted text-sm">Independent prices: Alpaca IEX · Refresh: every minute while visible · Last request: {show(priceTime)} · Covered positions: {valuation.covered}/{data.holdings.length}. {priceMessage} Estimates use displayed quantities, which may be rounded. An uncovered holding prevents a full valuation.</p>
