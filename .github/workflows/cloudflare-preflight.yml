@@ -11,7 +11,6 @@ jobs:
     timeout-minutes: 12
     env:
       NEXT_TELEMETRY_DISABLED: "1"
-      RADAR_PRIVATE_SITE_ENABLED: "true"
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -25,3 +24,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm exec --yes --package=vinext@1.4.7 -- vinext init --platform=cloudflare --name=stock-research-radar --skip-check --cdn-cache=none --data-cache=none --image-optimization=none
+      - run: npm run build:vinext
+        env:
+          RADAR_PRIVATE_SITE_ENABLED: "true"
+
