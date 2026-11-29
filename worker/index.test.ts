@@ -1,25 +1,124 @@
-import {describe,it,expect} from "vitest";
-import gateway from "./index";
-const origin="https://radar.example";
-describe("lightweight hybrid gateway",()=>{
- it("serves local health without reaching an origin",async()=>{
-  const response=gateway.fetch(new Request(origin+"/healthz"));
-  expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject({status:"ok",role:"lightweight-gateway"});
- });
- it("preserves a safe page path but drops potentially sensitive query data",()=>{
-  const response=gateway.fetch(new Request(origin+"/stocks/AAPL?token=secret",{headers:{Cookie:"owner=secret"}}));
-  expect(response.status).toBe(307);
-  expect(response.headers.get("Location")).toBe("https://stock-research-radar.vercel.app/stocks/AAPL");
-  expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
-  expect(response.headers.has("Set-Cookie")).toBe(false);
- });
- it("does not redirect OAuth callbacks, API requests, or writes",()=>{
-  expect(gateway.fetch(new Request(origin+"/api/auth/callback?code=secret")).status).toBe(409);
-  expect(gateway.fetch(new Request(origin+"/api/account",{method:"POST",body:"secret"})).status).toBe(405);
-  expect(gateway.fetch(new Request(origin+"/api/account/research/luna",{method:"POST"})).status).toBe(405);
- });
- it("rejects open-redirect and encoded paths",()=>{
-  for(const path of ["//evil.example","/%2f%2fevil.example"])expect(gateway.fetch(new Request(origin+path)).status).toBe(400);
- });
+import { describe, expect, it, vi } from "vitest";
+import gateway, { createGateway } from "./index";
+const edge = "https://stock-research-radar.jameswaweru377.workers.dev";
+const origin = "https://stock-research-radar.vercel.app";
+const request = (path: string, init?: RequestInit) => new Request(edge + path, init);
+const setup = (response = new Response("origin", {status: 200})) => {
+  const upstream = vi.fn(async (_url: string, _init: RequestInit) => response);
+  return { upstream, worker: createGateway(upstream) };
+};
+describe("Cloudflare to Vercel gateway", () => {
+  it("answers local health without spending an origin request", async () => {
+    const { upstream, worker } = setup();
+    expect(await (await worker.fetch(request("/healthz"))).json()).toMatchObject({status: "ok", role: "lightweight-gateway", mode: "reverse-proxy", application: origin});
+    expect(upstream).not.toHaveBeenCalled();
+  });
+  it("streams the actual Vercel response, preserves URL and only sends radar cookies", async () => {
+    const { worker, upstream } = setup();
+    const response = await worker.fetch(request("/stocks/AAPL?tab=financials", {headers: {Cookie:"__Host-radar-access=fixture; unrelated=private", Authorization:"Bearer fake", "X-Forwarded-Host":"evil.example"}}));
+    expect(await response.text()).toBe("origin");
+    expect(response.headers.get("X-Radar-Gateway")).toBe("cloudflare");
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
+    const [url, init] = upstream.mock.calls[0];
+    expect(url).toBe(origin + "/stocks/AAPL?tab=financials");
+    expect(init.redirect).toBe("manual");
+    const headers = new Headers(init.headers);
+    expect(headers.get("Cookie")).toBe("__Host-radar-access=fixture");
+    expect(headers.has("Authorization")).toBe(false);
+    expect(headers.has("X-Forwarded-Host")).toBe(false);
+  });
+  it("rewrites a Vercel redirect onto the gateway without following it", async () => {
+    const {worker, upstream} = setup(new Response(null, {status:307,headers:{Location:origin+"/login"}}));
+    const response = await worker.fetch(request("/"));
+    expect(response.status).toBe(307);
+    expect(response.headers.get("Location")).toBe(edge+"/login");
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+  it("rewrites only the trusted Supabase authorization callback and preserves the PKCE cookie", async () => {
+    const auth = new URL("https://dsswwnetoronbornucdd.supabase.co/auth/v1/authorize");
+    auth.searchParams.set("provider","google");
+    auth.searchParams.set("redirect_to",origin+"/api/auth/callback");
+    auth.searchParams.set("code_challenge","fake-challenge");
+    const {worker} = setup(new Response(null,{status:307,headers:{Location:auth.href,"Set-Cookie":"__Host-radar-pkce=fixture; Secure; HttpOnly; Path=/; SameSite=Lax"}}));
+    const response = await worker.fetch(request("/api/auth/google"));
+    const rewritten = new URL(response.headers.get("Location")!);
+    expect(rewritten.origin).toBe(auth.origin);
+    expect(rewritten.searchParams.get("redirect_to")).toBe(edge+"/api/auth/callback");
+    expect(rewritten.searchParams.get("code_challenge")).toBe("fake-challenge");
+    expect(response.headers.get("Set-Cookie")).toContain("__Host-radar-pkce=fixture");
+  });
+  it("passes the callback to Vercel and preserves multiple host-only cookies", async () => {
+    const h = new Headers({Location:origin+"/"});
+    h.append("Set-Cookie","__Host-radar-access=fixture; Path=/; Secure; HttpOnly");
+    h.append("Set-Cookie","__Host-radar-refresh=fixture; Path=/; Secure; HttpOnly");
+    const {worker, upstream} = setup(new Response(null,{status:307,headers:h}));
+    const response = await worker.fetch(request("/api/auth/callback?code=fixture",{headers:{Cookie:"__Host-radar-pkce=fixture"}}));
+    expect(upstream.mock.calls[0][0]).toBe(origin+"/api/auth/callback?code=fixture");
+    expect(response.headers.getSetCookie()).toHaveLength(2);
+    expect(response.headers.get("Location")).toBe(edge+"/");
+  });
+  it("blocks unexpected redirect destinations instead of sending credentials", async () => {
+    const {worker,upstream} = setup(new Response(null,{status:302,headers:{Location:"https://evil.example/"}}));
+    expect((await worker.fetch(request("/api/account"))).status).toBe(502);
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+  it("requires a same-origin write and forwards valid account requests", async () => {
+    const {worker, upstream} = setup();
+    for (const headers of ([{Origin:"https://evil.example"}, {}, {Origin:edge,"Sec-Fetch-Site":"cross-site"}] as Record<string,string>[])) {
+      expect((await worker.fetch(request("/api/account",{method:"POST",headers,body:"{}"}))).status).toBe(403);
+    }
+    expect(upstream).not.toHaveBeenCalled();
+    const response = await worker.fetch(request("/api/account",{method:"POST",headers:{Origin:edge,"Sec-Fetch-Site":"same-origin","Content-Type":"application/json"},body:"{}"}));
+    expect(response.status).toBe(200);
+    expect(new Headers(upstream.mock.calls[0][1].headers).get("Origin")).toBe(origin);
+    expect(upstream.mock.calls[0][1].body).toBeInstanceOf(ReadableStream);
+  });
+  it("blocks cron, non-allowlisted writes, alternate hosts and encoded slash paths", async () => {
+    const {worker,upstream}=setup();
+    for (const path of ["/api/studio/cron","/api/studio/luna-cron","/api/studio/issuer-screen-cron"]) expect((await worker.fetch(request(path))).status).toBe(404);
+    expect((await worker.fetch(request("/api/health",{method:"POST",headers:{Origin:edge}}))).status).toBe(405);
+    expect((await worker.fetch(request("/%2f%2fevil.example"))).status).toBe(400);
+    expect((await worker.fetch(new Request("https://evil.example/"))).status).toBe(421);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+  it("does not retain private credentials or cache a private response on a static path", async () => {
+    const {worker,upstream}=setup(new Response("private",{headers:{"Cache-Control":"private, no-store","Set-Cookie":"__Host-radar-access=fixture"}}));
+    const response=await worker.fetch(request("/_next/static/chunks/example.js",{headers:{Cookie:"__Host-radar-access=fixture"}}));
+    expect(new Headers(upstream.mock.calls[0][1].headers).has("Cookie")).toBe(false);
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
+  });
+  it("stores and serves only immutable public assets without a second upstream request", async () => {
+    const stored = new Map<string, Response>();
+    const cache = {
+      async match(key: RequestInfo | URL) { return stored.get(String((key as Request).url))?.clone(); },
+      async put(key: RequestInfo | URL, value: Response) { stored.set(String((key as Request).url),value); }
+    };
+    const upstream = vi.fn(async () => new Response("const publicAsset=1", {headers:{"Cache-Control":"public, max-age=31536000, immutable","Content-Type":"application/javascript"}}));
+    const worker = createGateway(upstream,()=>cache);
+    const jobs: Promise<unknown>[] = [];
+    const context = {waitUntil: (job:Promise<unknown>)=>{jobs.push(job);}};
+    const first = await worker.fetch(request("/_next/static/chunks/hashed.js"),undefined,context);
+    expect(first.headers.get("X-Radar-Cache")).toBe("MISS");
+    await Promise.all(jobs);
+    const second = await worker.fetch(request("/_next/static/chunks/hashed.js"),undefined,context);
+    expect(second.headers.get("X-Radar-Cache")).toBe("HIT");
+    expect(await second.text()).toBe("const publicAsset=1");
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+  it("never caches dynamic content even if Vercel describes it as public", async () => {
+    const put=vi.fn(async()=>undefined);
+    const cache={match:vi.fn(async()=>undefined),put};
+    const upstream=vi.fn(async()=>new Response("private", {headers:{"Cache-Control":"public, max-age=31536000, immutable","Content-Type":"text/html"}}));
+    const worker=createGateway(upstream,()=>cache);
+    const response=await worker.fetch(request("/"),undefined,{waitUntil:()=>{}});
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
+    expect(put).not.toHaveBeenCalled();
+  });
+  it("returns a safe fallback when Vercel is unreachable", async () => {
+    const worker=createGateway(async()=>{throw new Error("internal information")});
+    const result=await worker.fetch(request("/"));
+    expect(result.status).toBe(503);
+    expect(await result.text()).not.toContain("internal information");
+  });
+  it("exports the runtime entry point",()=>expect(typeof gateway.fetch).toBe("function"));
 });

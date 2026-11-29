@@ -35,9 +35,7 @@ jobs:
             if curl -fsS --max-time 5 http://127.0.0.1:4173/healthz >/dev/null; then break; fi
             sleep 2
           done
-          curl -fsS --max-time 10 http://127.0.0.1:4173/healthz >/dev/null
-          curl -sS --max-time 10 -D /tmp/radar-headers -o /dev/null http://127.0.0.1:4173/
-          grep -Ei '^HTTP/[^ ]+ 30[2378]' /tmp/radar-headers
-          grep -Ei '^location: https://stock-research-radar.vercel.app/' /tmp/radar-headers
-          status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:4173/api/studio/news-monitor)
-          test "$status" = "409"
+          curl -fsS --max-time 10 http://127.0.0.1:4173/healthz | grep -F '"mode":"reverse-proxy"'
+          # Local/preview URLs do not carry production cookies or call Vercel.
+          status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:4173/)
+          test "$status" = "421"
