@@ -6,9 +6,9 @@ import type { NewsEvidence } from "../lib/studio/types";
 const at="2026-11-29T01:00:00Z";
 const evidence:NewsEvidence={status:"ok",source:"Alpaca News",retrievedAt:at,reason:"Limited to one page; additional articles may exist.",items:[{id:"a",headline:"Nvidia CEO resigns",summary:"Possible leadership event.",source:"Test",url:null,publishedAt:at,symbols:["NVDA"],category:"leadership",material:true}]};
 describe("browser-only material event monitor",()=>{
- it("defaults to explicit opt-in and explains limits without suggesting continuous coverage",()=>{
+ it("defaults to automatic monitoring and explains limits without suggesting continuous coverage",()=>{
   const html=renderToStaticMarkup(<DevelopmentsMonitor initialEvidence={evidence}/>);
-  expect(html).toContain('aria-checked="false"');
+  expect(html).toContain('aria-checked="true"');
   expect(html).toMatch(/only while this page is visible/i);
   expect(html).toMatch(/provider delay/i);
   expect(html).toMatch(/when closed|closed or hidden/i);
