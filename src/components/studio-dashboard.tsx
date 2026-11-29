@@ -1,5 +1,6 @@
 "use client";
 
+import { InvestmentOverview } from "./investment-overview";
 import { useCurrency } from "./currency";
 import Link from "next/link";
 import { MultiYearReturns } from "./multi-year-returns";
@@ -231,12 +232,13 @@ export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatu
   return <div className={styles.dashboard}>
     <MarketTicker snapshot={snapshot}/>
     <header className={styles.workspaceMeta}><div><h1>Research Studio</h1></div><div className={styles.workspaceStatus}><span className={styles.statusLabel} role="status" data-tone={state === "error" || (state === "ready" && snapshot?.report.status === "partial") ? "caution" : state === "ready" ? "positive" : "neutral"}><span aria-hidden="true"/>{state === "loading" ? "Gathering data…" : state === "refreshing" ? "Refreshing evidence…" : state === "error" ? "Research data unavailable" : snapshot?.report.status === "partial" ? "Partial evidence" : "Research snapshot ready"}</span>{snapshot && <time dateTime={snapshot.generatedAt}>Updated {timestamp(snapshot.generatedAt)}</time>}<button className={styles.refreshButton} type="button" aria-label="Refresh research snapshot" title={refreshDisabled ? "Refreshes are bounded to prevent excessive provider requests" : "Refresh evidence"} onClick={onRefresh} disabled={refreshDisabled}><Icon name="refresh" size={16}/><span>Refresh</span></button></div></header>
-    <div className={styles.upperGrid}>
-      <section className={`${styles.panel} ${styles.researchMap}`} aria-label="Research shortlist heatmap"><ResearchTreemap companies={snapshot?.companies ?? []} benchmark={snapshot?.market.performance ?? null} ranked={sortResearchEvidence(snapshot?.companies ?? []).ranked}/></section><MarketCard market={snapshot?.market ?? null} companies={snapshot?.companies ?? []}/>
-    </div>
+    <InvestmentOverview/>
     {riskStatus && <p className={styles.source} role="status">{riskStatus}</p>}
     <Shortlist companies={snapshot?.companies ?? []} discovery={snapshot?.discovery}/>
     <div className={styles.bottomGrid}><ScoreComparison companies={snapshot?.companies ?? []}/><NeedsAttention companies={snapshot?.companies ?? []}/><PortfolioCard portfolio={portfolio} status={portfolioStatus}/></div>
+    <div className={styles.upperGrid}>
+      <section className={`${styles.panel} ${styles.researchMap}`} aria-label="Research shortlist heatmap"><ResearchTreemap companies={snapshot?.companies ?? []} benchmark={snapshot?.market.performance ?? null} ranked={sortResearchEvidence(snapshot?.companies ?? []).ranked}/></section><MarketCard market={snapshot?.market ?? null} companies={snapshot?.companies ?? []}/>
+    </div>
   </div>;
 }
 function isSnapshot(value: unknown): value is StudioSnapshot {

@@ -18,6 +18,9 @@ describe("Research Studio display", () => {
     expect(result.attention.map(c=>c.symbol)).toEqual(["FLAG","MISS","STALE"]);
     const markup = renderToStaticMarkup(<StudioDashboardView snapshot={snapshot} state="ready" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
     expect(markup).toContain("Research shortlist heatmap");
+    expect(markup.indexOf("My investment heatmap")).toBeLessThan(markup.indexOf("How companies compare"));
+    expect(markup.indexOf("My investment overview")).toBeLessThan(markup.indexOf("Needs attention"));
+    expect(markup.indexOf("Needs attention")).toBeLessThan(markup.indexOf("Research shortlist heatmap"));
     expect(markup).not.toContain("Your research summary");
     expect(markup).not.toContain("Latest developments");
     expect(markup).not.toContain("Daily report");
