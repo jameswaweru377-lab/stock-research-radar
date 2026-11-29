@@ -14,6 +14,8 @@ export default defineConfig({
     env: {
       ASSETS: bindings.assets(),
       RADAR_PRIVATE_SITE_ENABLED: bindings.text("true"),
+      RADAR_LUNA_ENABLED: bindings.text("true"),
+      RADAR_STUDIO_REPORT_ENABLED: bindings.text("true"),
     },
   }),
 });
