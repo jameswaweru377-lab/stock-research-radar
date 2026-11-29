@@ -3,6 +3,7 @@
 import { InvestmentOverview } from "./investment-overview";
 import { useCurrency } from "./currency";
 import Link from "next/link";
+import { MultiYearReturns } from "./multi-year-returns";
 import { shortlistReturns } from "../lib/studio/overview-layout";
 import { CompanyLogo } from "./company-logo";
 import { useNewsMonitor } from "./news-monitor";
