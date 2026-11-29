@@ -28,7 +28,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <footer className="wrap radar-footer">
           <div>
             <p className="radar-footer-brand">Stock Research Radar</p>
-            <p className="muted text-xs">US equities in USD · Research only. Past performance does not predict future returns.</p>
           </div>
           <Link href="/data-coverage" className="radar-footer-link">Sources &amp; coverage <span aria-hidden="true">↗</span></Link>
         </footer>
