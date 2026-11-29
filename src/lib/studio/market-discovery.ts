@@ -257,25 +257,43 @@ export async function buildMarketDiscovery(now: Date, env: Env = process.env, fe
   };
 }
 
-/** Same-day calls share one pending/settled result within a warm instance. On
+/** Same-day successful calls share one result within a warm instance. On
  * production, Next's shared Data Cache stores a single daily derived snapshot.
  * A concurrent cross-instance cold-cache miss may still duplicate the bounded
- * group requests; cache failures do not trigger a direct uncached fallback. */
-export function createDailyMarketDiscoveryLoader(refresh: (date: Date) => Promise<MarketDiscoveryResult>): (date: Date) => Promise<MarketDiscoveryResult> {
-  let warm: { day: string; result: Promise<MarketDiscoveryResult> } | null = null;
+ * group requests; unavailable results use a cooldown before another cached attempt. */
+export function createDailyMarketDiscoveryLoader(refresh: (date: Date) => Promise<MarketDiscoveryResult>, clock = Date.now): (date: Date) => Promise<MarketDiscoveryResult> {
+  let warm: { day: string; result: Promise<MarketDiscoveryResult>; retryAt: number } | null = null;
   return (date: Date) => {
     const day = NY_DATE.format(date);
-    if (warm?.day === day) return warm.result;
-    const result = Promise.resolve().then(() => refresh(date)).then(snapshot => snapshot.sampleDate === day ? snapshot : empty(day, "Daily discovery cache returned a mismatched date.")).catch(() => empty(day, "Daily discovery cache is temporarily unavailable."));
-    warm = { day, result };
-    return result;
+    if (warm?.day === day && clock() < warm.retryAt) return warm.result;
+    const entry = { day, result: Promise.resolve().then(() => refresh(date)).then(snapshot => snapshot.sampleDate === day ? snapshot : empty(day, "Daily discovery cache returned a mismatched date.")).catch(() => empty(day, "Daily discovery cache is temporarily unavailable.")), retryAt: Infinity };
+    warm = entry;
+    void entry.result.then(snapshot => {
+      if (snapshot.status === "unavailable") entry.retryAt = clock() + 300_000;
+    });
+    return entry.result;
   };
 }
-// Compressed derived snapshots fit the shared cache even for thousands of rows.
+
+class UnavailableScan extends Error {
+  constructor(readonly snapshot: MarketDiscoveryResult) { super("Daily discovery is temporarily unavailable"); }
+}
+// Compress derived snapshots for the shared cache. Only a result with usable
+// observations is stored under the daily key. Transient catalog or provider
+// errors are retried at most once per five minutes per warm instance.
 const load = createDailyMarketDiscoveryLoader(async date => {
   if (process.env.NODE_ENV === "test") return buildMarketDiscovery(date);
-  const compressed = await unstable_cache(async () => gzipSync(JSON.stringify(await buildMarketDiscovery(date))).toString("base64"), ["market-discovery-full-sip-v1", NY_DATE.format(date)], { revalidate: 86400 })();
-  return JSON.parse(gunzipSync(Buffer.from(compressed, "base64")).toString("utf8")) as MarketDiscoveryResult;
+  try {
+    const compressed = await unstable_cache(async () => {
+      const snapshot = await buildMarketDiscovery(date);
+      if (snapshot.status === "unavailable") throw new UnavailableScan(snapshot);
+      return gzipSync(JSON.stringify(snapshot)).toString("base64");
+    }, ["market-discovery-full-sip-v2", NY_DATE.format(date)], { revalidate: 86400 })();
+    return JSON.parse(gunzipSync(Buffer.from(compressed, "base64")).toString("utf8")) as MarketDiscoveryResult;
+  } catch (error) {
+    if (error instanceof UnavailableScan) return error.snapshot;
+    throw error;
+  }
 });
 
 /** Daily scheduler/public route use the same output; no caller-selected symbols,
