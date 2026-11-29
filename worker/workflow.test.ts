@@ -1,0 +1,34 @@
+import {describe,expect,it,vi} from "vitest";
+import {dispatchScheduled,workflowStatus} from "./workflow";
+const token="a".repeat(64);
+const env={RADAR_WORKFLOW_ENABLED:"true",RADAR_STUDIO_REPORT_TOKEN:token};
+const time=Date.parse("2026-11-30T08:00:00Z");
+describe("Cloudflare research coordinator",()=>{
+ it("makes no backend requests outside a schedule or while not configured",async()=>{
+  const call=vi.fn();
+  await dispatchScheduled(time+900000,env,call);
+  await dispatchScheduled(time,{},call);
+  expect(call).not.toHaveBeenCalled();
+ });
+ it("dispatches one fixed-origin bounded job only after authenticated backend readiness",async()=>{
+  const call=vi.fn().mockResolvedValueOnce(new Response('{"status":"ready","version":1}')).mockResolvedValueOnce(new Response('{"status":"completed"}'));
+  await dispatchScheduled(time,env,call);
+  expect(call).toHaveBeenCalledTimes(2);
+  for(const [url,init] of call.mock.calls){
+   expect(url).toBe("https://stock-research-radar.vercel.app/api/studio/workflow");
+   expect(init.redirect).toBe("manual");
+   expect(new Headers(init.headers).get("Authorization")).toBe("Bearer "+token);
+  }
+  expect(JSON.parse(call.mock.calls[1][1].body)).toEqual({version:1,job:"issuer",issuerBatch:100});
+ });
+ it("does not dispatch work to an old/unready backend or follow redirects",async()=>{
+  const call=vi.fn().mockResolvedValue(new Response(null,{status:401}));
+  await dispatchScheduled(time,env,call);
+  expect(call).toHaveBeenCalledTimes(1);
+ });
+ it("never reveals credentials in public status",()=>{
+  const result=workflowStatus(env);
+  expect(result.configured).toBe(true);
+  expect(JSON.stringify(result)).not.toContain(token);
+ });
+});
