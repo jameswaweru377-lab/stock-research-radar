@@ -1,10 +1,8 @@
 import { CurrencyProvider } from "@/components/currency";
 import type { Metadata } from "next";
-import Link from "next/link";
-import { SiteHeader } from "@/components/site-header";
+import { SiteShell } from "@/components/site-shell";
 import { PwaRegistration } from "@/components/pwa-controls";
 import { themeBootstrapScript } from "@/components/theme";
-import { WorkspaceFrame } from "@/components/workspace-frame";
 import "./globals.css";
 import "./research-studio.css";
 
@@ -25,15 +23,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <CurrencyProvider>
         <PwaRegistration />
-        <a className="radar-skip-link" href="#content">Skip to content</a>
-        <SiteHeader />
-        <main id="content" tabIndex={-1} className="wrap radar-main"><WorkspaceFrame>{children}</WorkspaceFrame></main>
-        <footer className="wrap radar-footer">
-          <div>
-            <p className="radar-footer-brand">Stock Research Radar</p>
-          </div>
-          <Link href="/data-coverage" className="radar-footer-link">Sources &amp; coverage <span aria-hidden="true">↗</span></Link>
-        </footer>
+        <SiteShell>{children}</SiteShell>
       </CurrencyProvider>
       </body>
     </html>

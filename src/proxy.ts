@@ -1,0 +1,31 @@
+import { NextRequest, NextResponse } from "next/server";
+import { accessCookie, refreshCookie, privateEnabled, ownerFor, validRefresh, authRequest, validSession, setSession, clearSessionCookies, noCache } from "./lib/private-session";
+const cronPaths = new Set(["/api/studio/cron","/api/studio/discovery-cron","/api/studio/push-cron"]);
+export async function proxy(request: NextRequest) {
+  const path=request.nextUrl.pathname;
+  if (!privateEnabled() || path === "/login" || path === "/api/auth/google" || path === "/api/auth/callback" || cronPaths.has(path)) return NextResponse.next();
+  const api=path.startsWith("/api/");
+  const accountApi=path==="/api/account";
+  const denied=()=>noCache(clearSessionCookies(api?NextResponse.json({error:"Sign in to continue."},{status:401}):NextResponse.redirect(new URL("/login",request.url))));
+  try {
+    const access=request.cookies.get(accessCookie)?.value;
+    if (await ownerFor(access)) return noCache(NextResponse.next());
+    const refresh=request.cookies.get(refreshCookie)?.value;
+    if (validRefresh(refresh)) {
+      const r=await authRequest("token?grant_type=refresh_token",{refresh_token:refresh});
+      if (r.ok) {
+        const session=await r.json();
+        if (validSession(session) && await ownerFor(session.access_token)) {
+          request.cookies.set(accessCookie,session.access_token);
+          request.cookies.set(refreshCookie,session.refresh_token);
+          return noCache(setSession(NextResponse.next({request:{headers:request.headers}}),session));
+        }
+      } else if (r.status >= 500 || r.status === 429) throw new Error("Auth unavailable");
+    }
+    // The account API implements its own owner verification and permits password fallback.
+    return accountApi?noCache(NextResponse.next()):denied();
+  } catch {
+    return noCache(NextResponse.json({error:"Authentication temporarily unavailable. Please retry."},{status:503}));
+  }
+}
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|radar-192.png|radar-512.png|fonts/).*)"] };

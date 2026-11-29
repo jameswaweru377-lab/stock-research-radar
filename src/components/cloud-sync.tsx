@@ -90,8 +90,8 @@ export function CloudSync() {
     if (!account) return;
     void run(async () => {
       const value = await accountRequest({ action: "sign-out", accountId: account.id });
-      setStatus(asStatus(value)); resetPreviews();
-      setMessage(value.providerSessionRevoked ? "Signed out of this workspace session." : "Signed out locally. No refresh token is retained; any provider access token expires according to its configured lifetime.");
+      setStatus(asStatus(value)); resetPreviews(); window.location.replace("/login");
+      setMessage(value.providerSessionRevoked ? "Signed out of this workspace session." : "Signed out locally. The browser session has been cleared.");
     });
   }
   function prepareUpload() {
@@ -184,7 +184,7 @@ export function CloudSync() {
       {account && <>
         <section className="panel"><div className={styles.card}>
           <h2>Signed in</h2><p className={styles.accountEmail}>{account.email}</p>
-          <p>The browser session lasts at most 15 minutes. Sign in again if it expires. No refresh token is retained. Sign out does not delete local browser storage.</p>
+          <p>Your session is remembered securely on this browser. Sign out does not delete local browser storage.</p>
           <div className={styles.actions}><button className="control" onClick={refresh} disabled={busy}>Check session</button><button className="control" onClick={signOut} disabled={busy}>Sign out</button></div>
         </div></section>
         <div className={styles.grid}>

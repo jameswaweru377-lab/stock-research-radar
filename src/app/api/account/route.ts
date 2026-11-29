@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { accessCookie, privateEnabled, isOwner, validSession, setSession, clearSessionCookies } from "@/lib/private-session";
 import { readActualInvestment } from "../../../lib/actual-investment";
 import { getAlpacaSnapshots } from "../../../lib/market/alpaca";
 import { parseHoldingTickerRequest } from "../../../lib/holding-quote-request";
@@ -13,7 +14,7 @@ const maxSessionSeconds = 900;
 const maxBody = 1_000_000;
 const noStore = { "Cache-Control": "private, no-store, max-age=0", "Pragma": "no-cache", "X-Content-Type-Options": "nosniff" };
 type Config = { base: string; publishable: string };
-type VerifiedAccount = { id: string; email: string; token: string };
+type VerifiedAccount = { id: string; email: string; token: string; name: string|null; avatar: string|null };
 class AccountError extends Error { constructor(message: string, public status = 400) { super(message); } }
 
 function config(): Config | null {
@@ -27,12 +28,14 @@ function json(body: unknown, status = 200) { return NextResponse.json(body, { st
 function cookieOptions(maxAge: number) {
   return { path: cookiePath, httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict" as const, maxAge };
 }
-function clearSession(response: NextResponse) { response.cookies.set(cookieName, "", cookieOptions(0)); return response; }
+function clearSession(response: NextResponse) { response.cookies.set(cookieName, "", cookieOptions(0)); return clearSessionCookies(response); }
 function validToken(value: unknown): value is string {
   return typeof value === "string" && value.length <= 3500 && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(value);
 }
 function requestToken(request: Request) {
-  const value = (request.headers.get("cookie") ?? "").split(";").map(part => part.trim()).find(part => part.startsWith(cookieName + "="))?.slice(cookieName.length + 1);
+  const parts = (request.headers.get("cookie") ?? "").split(";").map(part => part.trim());
+  const modern = parts.find(part => part.startsWith(accessCookie + "="))?.slice(accessCookie.length + 1);
+  const value = modern ?? (!privateEnabled() ? parts.find(part => part.startsWith(cookieName + "="))?.slice(cookieName.length + 1) : undefined);
   return validToken(value) ? value : null;
 }
 function sameOrigin(request: Request, required: boolean) {
@@ -66,9 +69,13 @@ async function verifyAccount(cfg: Config, token: string | null): Promise<Verifie
   if (Array.isArray(user.factors) && user.factors.some((factor: { status?: unknown }) => factor?.status === "verified")) {
     throw new AccountError("This account requires multi-factor sign-in, which is not supported by this workspace.", 403);
   }
-  return { id: user.id, email: user.email, token };
+  if (privateEnabled() && !isOwner(user.id)) return null;
+  let avatar:string|null=null;
+  try { const url=new URL(user.user_metadata?.avatar_url); if(url.protocol==="https:"&&url.hostname==="lh3.googleusercontent.com") avatar=url.href; } catch {}
+  const name=typeof user.user_metadata?.full_name==="string"?user.user_metadata.full_name.slice(0,100):null;
+  return { id: user.id, email: user.email, token, name, avatar };
 }
-function accountInfo(user: VerifiedAccount | null) { return user ? { id: user.id, email: user.email } : null; }
+function accountInfo(user: VerifiedAccount | null) { return user ? { id: user.id, email: user.email, name:user.name, avatar:user.avatar } : null; }
 async function bodyJson(request: Request): Promise<Record<string, unknown>> {
   if (!request.headers.get("content-type")?.toLowerCase().match(/^application\/json(?:\s*;|$)/)) throw new AccountError("JSON is required.", 415);
   const length = Number(request.headers.get("content-length") ?? "0");
@@ -107,7 +114,7 @@ async function signIn(cfg: Config, body: Record<string, unknown>) {
   const user = await verifyAccount(cfg, session.access_token);
   if (!user) throw new AccountError("This account cannot sign in here.", 403);
   const output = json({ configured: true, account: accountInfo(user) });
-  // Do not retain the refresh token. Browser cookie max age is capped independently.
+  if (isOwner(user.id) && validSession(session)) return setSession(output, session);
   output.cookies.set(cookieName, session.access_token, cookieOptions(Math.min(maxSessionSeconds, Math.floor(session.expires_in))));
   return output;
 }
@@ -207,7 +214,7 @@ export async function POST(request: Request) {
       let revoked = false;
       if (token) {
         try { revoked = (await provider(cfg, "/auth/v1/logout?scope=local", token, { method: "POST" })).ok; }
-        catch { /* no refresh token is retained by this application */ }
+        catch { /* local cookies are cleared even if the provider is unavailable */ }
       }
       return clearSession(json({ configured: true, account: null, providerSessionRevoked: revoked }));
     }
