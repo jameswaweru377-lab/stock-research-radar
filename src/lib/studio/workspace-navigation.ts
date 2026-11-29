@@ -8,6 +8,7 @@ export const workspaceGroups = [
   ] },
   { key: "watchlist", title: "Watchlist", primary: "/watchlist", links: [["/watchlist", "Your watchlist"]] },
   { key: "portfolio", title: "Paper portfolio", primary: "/portfolio", links: [["/portfolio", "Paper portfolio"]] },
+  { key: "investment", title: "My Investment", primary: "/my-investment", links: [["/my-investment", "My Investment"]] },
   { key: "reports", title: "Reports", primary: "/reports", links: [
     ["/reports", "Research reports"], ["/nightly", "Nightly review"], ["/strategy-lab", "Strategy lab"],
   ] },
