@@ -344,3 +344,31 @@
   .marketChart { max-height: none; }
   .shortlist { padding: 8px 10px; }
 }
+
+/* Compact overview, no visible horizontal scrollbars. */
+.upperGrid { grid-template-columns:minmax(0,1fr) minmax(0,1.35fr); align-items:stretch; }
+.researchMap { display:flex; flex-direction:column; min-height:300px; }
+.bottomGrid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.bottomGrid .comparison { grid-column:auto; }
+.closeMeta { display:flex; justify-content:space-between; color:var(--sub); gap:8px; font-size:10px; }
+.closeMeta a { color:var(--accent); }
+.marketChart { --chart-color:var(--sub); }
+.marketChart[data-tone="positive"] { --chart-color:var(--studio-positive); }
+.marketChart[data-tone="negative"] { --chart-color:var(--studio-negative); }
+.marketChart .marketLine, :global([data-theme="dark"]) .marketChart .marketLine { stroke:var(--chart-color); stroke-width:2.3; }
+.marketChart .chartDot, :global([data-theme="dark"]) .marketChart .chartDot { fill:var(--chart-color); filter:drop-shadow(0 0 3px var(--chart-color)); }
+.ticker { overflow:hidden; padding:6px 0; gap:0; }
+.ticker > .tickerLabel { position:relative; z-index:1; flex:0 0 auto; background:var(--bg); }
+.ticker > .tickerWindow { flex:1 1 0; min-width:0; padding:0; overflow:hidden; border:0; }
+.tickerTrack { display:flex; width:max-content; }
+.tickerTrack[data-moving="true"] { animation:marketTicker 65s linear infinite; }
+.tickerGroup { display:flex; flex:none; }
+.tickerGroup a { padding:2px 14px; border-right:1px solid var(--line); white-space:nowrap; }
+.ticker:hover .tickerTrack,.ticker:focus-within .tickerTrack { animation-play-state:paused; }
+.ticker:focus-within .tickerWindow { overflow-x:auto; scrollbar-width:none; }
+.ticker:focus-within .tickerTrack { animation:none; }
+.tickerWindow::-webkit-scrollbar { display:none; }
+@keyframes marketTicker { to { transform:translateX(-50%); } }
+@media(prefers-reduced-motion:reduce) { .tickerTrack[data-moving="true"] { animation:none; } .ticker > .tickerWindow { overflow-x:auto; scrollbar-width:none; } }
+@media(max-width:980px) { .bottomGrid {grid-template-columns:repeat(2,minmax(0,1fr));} }
+@media(max-width:720px) { .upperGrid,.bottomGrid {grid-template-columns:minmax(0,1fr);} .researchMap{min-height:240px;} }

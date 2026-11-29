@@ -5,12 +5,11 @@ import { useNewsMonitor } from "./news-monitor";
 import { applyNewsMonitor } from "../lib/studio/news-monitor";
 import { observeResearchSnapshot } from "../lib/studio/research-alerts";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { ClosePoint, CompanyResearch, MarketResearch, NewsEvidence, NewsItem, PerformanceEvidence, StudioSnapshot } from "../lib/studio/types";
+import type { ClosePoint, CompanyResearch, MarketResearch, PerformanceEvidence, StudioSnapshot } from "../lib/studio/types";
 import { portfolioMetrics, portfolioStorageKey, readPortfolio, type Portfolio } from "../lib/paper-portfolio";
 import styles from "./studio-dashboard.module.css";
 import { chartPeriods, chartSeries, selectChartPeriod, chartReturn, type StockChartPeriod } from "../lib/studio/stock-chart";
-import { MarketHeatmap, comparableMoves } from "./market-heatmap";
-import { MarketGlobe } from "./market-globe";
+import { MarketHeatmap, ResearchTreemap, comparableMoves } from "./market-heatmap";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 const axisNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
@@ -24,7 +23,6 @@ const price = (value: number | null) => value !== null && Number.isFinite(value)
 const pct = (value: number | null) => value !== null && Number.isFinite(value) ? `${value > 0 ? "+" : ""}${value.toFixed(1)}%` : "Unavailable";
 const tone = (value: number | null) => value === null || !Number.isFinite(value) ? "muted" : value > 0 ? "positive" : value < 0 ? "negative" : "neutral";
 const MAX_RANKED = 4;
-const MAX_NEWS = 3;
 const AUTOMATIC_REFRESH = 5 * 60_000;
 const MANUAL_REFRESH = 60_000;
 
@@ -85,15 +83,15 @@ function PerformanceChart({ evidence, spark = false }: { evidence: PerformanceEv
   if (!chart) return <div className={spark ? styles.sparkEmpty : styles.chartEmpty} role="status"><span>{spark ? "Chart unavailable" : "No validated historical chart available"}</span></div>;
   const first = evidence.points[0], last = evidence.points[evidence.points.length - 1];
   const caption = `${evidence.symbol} split-adjusted daily closing price chart, ${dayLabel(first.date)} to ${dayLabel(last.date)}, USD. First close ${price(first.close)}, last close ${price(last.close)}.`;
-  const lineTone = evidence.status === "stale" ? "muted" : last.close < first.close ? "negative" : "positive";
+  const lineTone = evidence.status === "stale" ? "muted" : last.close < first.close ? "negative" : last.close > first.close ? "positive" : "muted";
   if (spark) return <svg className={styles.spark} data-tone={lineTone} viewBox="0 0 120 46" preserveAspectRatio="none" role="img" aria-label={caption}><path d={chart.area} className={styles.sparkArea}/><path d={chart.line} className={styles.sparkLine} vectorEffect="non-scaling-stroke"/></svg>;
   const ticks = Array.from({length: 5}, (_, index) => chart.top - (chart.top - chart.bottom) * index / 4);
   const axisDates = [0, 1, 2, 3, 4, 5].map(index => chart.start + (chart.end - chart.start) * index / 5);
-  return <svg className={styles.marketChart} role="img" aria-labelledby={`${id}-title`} viewBox="0 0 680 190" preserveAspectRatio="xMidYMid meet">
+  return <svg className={styles.marketChart} data-tone={lineTone} role="img" aria-labelledby={`${id}-title`} viewBox="0 0 680 190" preserveAspectRatio="xMidYMid meet">
     <title id={`${id}-title`}>{caption}</title>
     <g transform="translate(52 7)">
       {ticks.map((tick, index) => <g key={index}><line x1="0" y1={index * 39} x2="620" y2={index * 39} className={styles.chartGrid}/><text x="-7" y={index * 39 + 4} textAnchor="end" className={styles.chartLabel}>{axisNumber.format(tick)}</text></g>)}
-      <defs><linearGradient id={`${id}-fill`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--accent)" stopOpacity=".42"/><stop offset="100%" stopColor="var(--accent)" stopOpacity=".02"/></linearGradient></defs><path d={chart.area} fill={`url(#${id}-fill)`}/>
+      <defs><linearGradient id={`${id}-fill`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart-color)" stopOpacity=".42"/><stop offset="100%" stopColor="var(--chart-color)" stopOpacity=".02"/></linearGradient></defs><path d={chart.area} fill={`url(#${id}-fill)`}/>
       <path d={chart.line} className={styles.marketLine} vectorEffect="non-scaling-stroke"/>
       <circle cx={chart.lastX} cy={chart.lastY} r="3.1" className={styles.chartDot}/>
       {axisDates.map((value, index) => <text key={index} x={index * 124} y="177" textAnchor={index === 0 ? "start" : index === 5 ? "end" : "middle"} className={styles.chartLabel}>{month.format(new Date(value))}</text>)}
@@ -109,21 +107,6 @@ export function sortResearchEvidence(companies: CompanyResearch[]) {
   const attention = companies.filter(company => !rankedSymbols.has(company.symbol)).sort((a, b) => Number(b.status === "under-review") - Number(a.status === "under-review") || a.symbol.localeCompare(b.symbol));
   return { ranked, attention };
 }
-function ResearchSummary({ snapshot, state }: { snapshot: StudioSnapshot | null; state: StudioState }) {
-  const { ranked, attention } = sortResearchEvidence(snapshot?.companies ?? []);
-  const reviews = attention.filter(company => company.status === "under-review").length;
-  const unavailable = attention.length - reviews;
-  return <section className={`${styles.panel} ${styles.summary}`} aria-labelledby="studio-summary">
-    <SectionTitle id="studio-summary" icon="report">Your research summary</SectionTitle>
-    <p className={styles.summaryText}>{snapshot?.summary ?? (state === "error" ? "Research data unavailable. Reconnect or try refreshing to obtain current evidence." : "Gathering market prices, company financials and latest developments.")}</p>
-    <div className={styles.summaryChips}>
-      <Chip kind={ranked.length ? "positive" : "neutral"}><Icon name="check" size={13}/>{snapshot ? `${ranked.length} scored` : "Awaiting evidence"}</Chip>
-      <Chip kind={reviews ? "caution" : "neutral"}><Icon name="alert" size={13}/>{snapshot ? `${reviews} under review` : "Review pending"}</Chip>
-      <Chip kind={unavailable ? "info" : "neutral"}><Icon name="info" size={13}/>{snapshot ? `${unavailable} incomplete` : "No unverified rankings"}</Chip>
-    </div>
-    <div className={styles.globeWrap}><MarketGlobe/></div>
-  </section>;
-}
 function MarketCard({ market, companies }: { market: MarketResearch | null; companies: CompanyResearch[] }) {
   const evidence = market?.performance;
   const [period, setPeriod] = useState<StockChartPeriod>("1m");
@@ -137,8 +120,7 @@ function MarketCard({ market, companies }: { market: MarketResearch | null; comp
       <Chip kind={regimeTone}><Icon name="trend" size={13}/>{regime}</Chip></div>
     <div className={styles.periods} role="group" aria-label="Market chart period">{chartPeriods.map(item => <button key={item.key} type="button" aria-pressed={period === item.key} title={item.name} onClick={() => setPeriod(item.key)}>{item.label}</button>)}</div>
     {evidence ? <PerformanceChart evidence={{...evidence, points}}/> : <div className={styles.chartEmpty}>Historical market evidence unavailable</div>}
-    <p className={styles.marketFoot}>{market?.summary ?? "Market classification requires validated historical data."} {evidence?.status === "stale" && " Historical data is stale."}</p>
-    <p className={styles.provenance}>{evidence ? `${evidence.source} · Price close ${dayLabel(evidence.asOf)} · Split-adjusted, excludes dividends` : "SPY tracks a broad group of large US companies, not the entire market."}</p>
+    {evidence && <div className={styles.closeMeta}><time dateTime={evidence.asOf ?? undefined} title={`${evidence.source} · Split-adjusted daily close, excludes dividends`}>{evidence.status === "stale" ? "Stale · " : ""}{dayLabel(evidence.asOf)}</time><Link href="/data-coverage" title="Data source and coverage">Data source</Link></div>}
     <MarketHeatmap companies={companies} benchmark={evidence ?? null}/>
   </section>;
 }
@@ -163,24 +145,8 @@ function Shortlist({ companies }: { companies: CompanyResearch[] }) {
   const { ranked, attention } = sortResearchEvidence(companies);
   const shown = ranked.length ? ranked.slice(0, MAX_RANKED) : attention.slice(0, MAX_RANKED);
   return <section className={styles.shortlist} aria-labelledby="studio-shortlist">
-    <div className={styles.sectionHeading}><SectionTitle id="studio-shortlist" icon="target">Your research shortlist</SectionTitle><p>{ranked.length ? `${ranked.length} scored profiles from ${companies.length} tracked companies. Research rankings, not a recommendation.` : "No complete ranked comparison yet; unranked research evidence is shown below."}</p></div>
+    <div className={styles.sectionHeading}><SectionTitle id="studio-shortlist" icon="target">Your research shortlist</SectionTitle><More href="/screener">All companies</More></div>
     {shown.length ? <div className={styles.researchRows}>{shown.map(company => <ResearchRow key={company.symbol} company={company} ranked={ranked.includes(company)}/>)}</div> : <div className={`${styles.panel} ${styles.shortlistEmpty}`}><Empty>Company research is not available yet. Open the research page to browse the covered universe.</Empty><More href="/screener">Open research</More></div>}
-    <div className={styles.shortlistFoot}><span>Price history: Alpaca IEX · Financial evidence: SEC EDGAR · Review source dates on each profile.</span><More href="/screener">All companies</More></div>
-  </section>;
-}
-const categoryNames: Record<NewsItem["category"], string> = { earnings: "Financials", leadership: "Leadership", regulatory: "Regulatory", corporate: "Business", market: "Market", other: "Developments" };
-function publicationLink(url: string | null) {
-  if (!url) return null;
-  try { const link = new URL(url); return link.protocol === "https:" && !link.username && !link.password ? link.href : null; } catch { return null; }
-}
-function Developments({ news }: { news: NewsEvidence | null }) {
-  return <section className={`${styles.panel} ${styles.news}`} aria-labelledby="studio-news">
-    <SectionTitle id="studio-news" icon="news">Latest developments</SectionTitle>
-    {news?.status === "ok" && news.items.length > 0 ? <ol className={styles.timeline}>
-      {news.items.slice(0, MAX_NEWS).map(item => { const url = publicationLink(item.url); return <li key={item.id}><div className={styles.timelineMeta}><time dateTime={item.publishedAt}>{timestamp(item.publishedAt)}</time><Chip kind={item.material ? "caution" : "info"}>{categoryNames[item.category] ?? "News"}</Chip></div><h3>{url ? <a href={url} target="_blank" rel="noopener noreferrer">{item.headline}</a> : item.headline}</h3>{item.summary && <p className={styles.newsSummary}>{item.summary}</p>}<span className={styles.source}>{item.source}{item.symbols.length ? ` · ${item.symbols.join(", ")}` : ""}{item.unconfirmedSymbols?.length ? " · Unconfirmed issuer tag" : ""}</span></li>; })}
-    </ol> : <Empty>{news?.status === "ok" ? "No relevant items returned in the latest monitored news window. This does not mean there are no material events." : news?.reason || "News feed unavailable. Current developments have not been verified."}</Empty>}
-    <p className={styles.provenance}>{news?.source ?? "News source pending"} · {news?.retrievedAt ? "Checked " + timestamp(news.retrievedAt) : "Not yet checked"}. Coverage can be incomplete.</p>
-    <div className={styles.newsLink}><More href="/developments">View all developments</More></div>
   </section>;
 }
 function NeedsAttention({ companies }: { companies: CompanyResearch[] }) {
@@ -192,21 +158,15 @@ function NeedsAttention({ companies }: { companies: CompanyResearch[] }) {
       <div className={styles.attentionCompany}><Link href={`/stocks/${company.symbol}`} className={styles.companyMark} data-color="slate" aria-label={`Research ${company.symbol}`}>{company.symbol.slice(0, 1)}</Link><div><Link href={`/stocks/${company.symbol}`} className={styles.attentionName}>{company.name}</Link><p>{company.symbol} · {company.industry}</p></div><Chip kind={company.status === "under-review" ? "caution" : "neutral"}>{company.status === "under-review" ? "Under review" : "Incomplete"}</Chip></div>
       <div className={styles.attentionDetails}><div><PerformanceChart evidence={company.performance} spark/><strong data-tone={company.performance.status === "stale" ? "muted" : tone(company.performance.returns["1y"])}>{pct(company.performance.returns["1y"])}</strong><small>1Y price return{company.performance.status === "stale" ? " · Stale" : ""}</small></div><p><strong>Review: </strong>{company.cautions[0] ?? company.reasons[0] ?? "Not enough validated evidence to compute a research score."}</p></div>
       {attention.length > 1 && <More href="/screener">Review other companies</More>}
-    </div> : <Empty>{companies.length ? "No review flags were identified in the available evidence. Continue to monitor for changes." : "Review data unavailable. No conclusion can be drawn about current risks."}</Empty>}
+    </div> : <Empty>{companies.length ? "No review flags identified." : "Review data unavailable."}</Empty>}
   </section>;
 }
 function ScoreComparison({ companies }: { companies: CompanyResearch[] }) {
   const { ranked } = sortResearchEvidence(companies);
   return <section className={`${styles.panel} ${styles.comparison}`} aria-labelledby="studio-comparison">
     <SectionTitle id="studio-comparison" icon="bars">How companies compare</SectionTitle>
-    <p className={styles.description}>Overall research scores (0–100) based on available evidence, not investment probabilities.</p>
-    {ranked.length ? <div className={styles.comparisonBody}><ol className={styles.scoreList}>{ranked.slice(0, 5).map(company => <li key={company.symbol}><Link href={`/stocks/${company.symbol}`} title={company.name}>{company.name}</Link><div className={styles.scoreTrack} role="img" aria-label={`${company.score} out of 100`}><span style={{ width: `${company.score}%` }}/></div><strong>{Math.round(company.score ?? 0)}</strong></li>)}</ol><aside className={styles.takeaway}><strong><Icon name="info" size={16}/>Takeaway</strong><p>{ranked.length} {ranked.length === 1 ? "company has" : "companies have"} a comparable research assessment. Review the underlying evidence and cautions before drawing conclusions.</p></aside></div> : <Empty>Not enough validated evidence to calculate a fair comparison. Review incomplete profiles instead.</Empty>}
-  </section>;
-}
-function DailyReport({ snapshot, monitored = false }: { snapshot: StudioSnapshot | null; monitored?: boolean }) {
-  return <section className={`${styles.panel} ${styles.report}`} aria-labelledby="studio-report">
-    <SectionTitle id="studio-report" icon="report">Daily report</SectionTitle>
-    {snapshot ? <><p className={styles.description}>{dayLabel(snapshot.generatedAt)} · {monitored ? "Monitor-adjusted overview (archive unchanged)" : snapshot.report.status === "ready" ? "Research update" : "Partial evidence"}</p><ul className={styles.reportList}>{snapshot.report.bullets.slice(0, 3).map((bullet, index) => <li key={index}>{bullet}</li>)}</ul><More href="/reports">Read research reports</More></> : <><Empty>A report will be generated when data is available. No results are inferred.</Empty><More href="/reports">Open research reports</More></>}
+    <p className={styles.description}>Research scores (0–100)</p>
+    {ranked.length ? <div className={styles.comparisonBody}><ol className={styles.scoreList}>{ranked.slice(0, 5).map(company => <li key={company.symbol}><Link href={`/stocks/${company.symbol}`} title={company.name}>{company.name}</Link><div className={styles.scoreTrack} role="img" aria-label={`${company.score} out of 100`}><span style={{ width: `${company.score}%` }}/></div><strong>{Math.round(company.score ?? 0)}</strong></li>)}</ol></div> : <Empty>No comparable scores available.</Empty>}
   </section>;
 }
 export type PaperSummary = { equityCents: number; gainCents: number; returnPercent: number; symbols: string[]; updatedAt: string; riskPaused: boolean };
@@ -237,7 +197,7 @@ function usePaperSummary() {
 function PortfolioCard({ portfolio, status }: { portfolio: PaperSummary | null; status?: string }) {
   return <section className={`${styles.panel} ${styles.portfolio}`} aria-labelledby="studio-portfolio">
     <SectionTitle id="studio-portfolio" icon="layers">Paper portfolio</SectionTitle>
-    <p className={styles.description}>Hypothetical portfolio using your browser-local ledger and manual marks. No actual funds or trades.</p>
+    <p className={styles.description}>Simulated portfolio</p>
     {portfolio ? <><div className={styles.portfolioValues}><div><span>Portfolio value</span><strong>{price(portfolio.equityCents / 100)}</strong></div><div><span>Total return</span><strong data-tone={tone(portfolio.returnPercent)}>{pct(portfolio.returnPercent)}</strong></div><div><span>vs. start</span><strong data-tone={tone(portfolio.gainCents)}>{portfolio.gainCents > 0 ? "+" : ""}{price(portfolio.gainCents / 100)}</strong></div></div><p className={styles.holdings}><strong>Holdings ({portfolio.symbols.length})</strong><span>{portfolio.symbols.length ? portfolio.symbols.join(" · ") : "No positions held"}</span></p><p className={styles.provenance}>{portfolio.riskPaused ? "Risk controls active · New exposure may be paused. " : ""}Last ledger update {timestamp(portfolio.updatedAt)}.</p><More href="/portfolio">Open paper portfolio</More></> : <><div className={styles.portfolioEmpty}><Icon name="layers" size={23}/><div><strong>{status === "loading" ? "Checking local ledger" : status === "invalid" || status === "unavailable" ? "Local ledger unavailable" : "No paper portfolio yet"}</strong><p>{status === "loading" ? "Loading browser-local data." : status === "invalid" || status === "unavailable" ? "Stored data could not be verified." : "Initialize a virtual cash balance to track simulated research ideas."}</p></div></div><More href="/portfolio">Open paper portfolio</More></>}
   </section>;
 }
@@ -247,21 +207,22 @@ function MarketTicker({ snapshot }: { snapshot: StudioSnapshot | null }) {
   const moves = new Map(comparableMoves(snapshot?.companies ?? [], benchmark).map(move => [move.symbol, move.change]));
   const preferred = ["AAPL", "NVDA", "MSFT", "AMZN", "GOOGL", "META", "TSLA"];
   const companies = [...(snapshot?.companies ?? [])].sort((a,b) => (preferred.includes(a.symbol) ? preferred.indexOf(a.symbol) : 99) - (preferred.includes(b.symbol) ? preferred.indexOf(b.symbol) : 99) || a.symbol.localeCompare(b.symbol));
-  return <nav className={styles.ticker} aria-label="Tracked stocks and daily closing returns"><span className={styles.tickerLabel}>US markets <small>{benchmark?.asOf ?? "Awaiting data"}</small></span>{companies.map(company => <Link key={company.symbol} href={`/stocks/${encodeURIComponent(company.symbol)}`} title={company.name}><strong>{company.symbol}</strong><span data-tone={tone(moves.get(company.symbol) ?? null)}>{pct(moves.get(company.symbol) ?? null)}</span></Link>)}</nav>;
+  const links = (duplicate = false) => companies.map(company => <Link tabIndex={duplicate ? -1 : undefined} key={company.symbol} href={`/stocks/${encodeURIComponent(company.symbol)}`} title={company.name}><strong>{company.symbol}</strong><span data-tone={tone(moves.get(company.symbol) ?? null)}>{pct(moves.get(company.symbol) ?? null)}</span></Link>);
+  return <nav className={styles.ticker} aria-label="Tracked stocks and daily closing returns"><span className={styles.tickerLabel}>US markets <small>{benchmark?.asOf ?? "Awaiting data"}</small></span><div className={styles.tickerWindow}><div className={styles.tickerTrack} data-moving={companies.length > 1}><div className={styles.tickerGroup}>{links()}</div><div className={styles.tickerGroup} aria-hidden="true">{links(true)}</div></div></div></nav>;
+
 }
 
 type StudioState = "loading" | "ready" | "error" | "refreshing";
-type DashboardViewProps = { snapshot: StudioSnapshot | null; state: StudioState; portfolio: PaperSummary | null; portfolioStatus?: string; onRefresh: () => void; refreshDisabled: boolean; monitored?: boolean };
-export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatus, onRefresh, refreshDisabled, monitored }: DashboardViewProps) {
+type DashboardViewProps = { snapshot: StudioSnapshot | null; state: StudioState; portfolio: PaperSummary | null; portfolioStatus?: string; onRefresh: () => void; refreshDisabled: boolean };
+export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatus, onRefresh, refreshDisabled }: DashboardViewProps) {
   return <div className={styles.dashboard}>
     <MarketTicker snapshot={snapshot}/>
-    <header className={styles.workspaceMeta}><div><h1>Research Studio</h1><span>US equities · Research only</span></div><div className={styles.workspaceStatus}><span className={styles.statusLabel} role="status" data-tone={state === "error" || (state === "ready" && snapshot?.report.status === "partial") ? "caution" : state === "ready" ? "positive" : "neutral"}><span aria-hidden="true"/>{state === "loading" ? "Gathering data…" : state === "refreshing" ? "Refreshing evidence…" : state === "error" ? "Research data unavailable" : snapshot?.report.status === "partial" ? "Partial evidence" : "Research snapshot ready"}</span>{snapshot && <time dateTime={snapshot.generatedAt}>Updated {timestamp(snapshot.generatedAt)}</time>}<button className={styles.refreshButton} type="button" aria-label="Refresh research snapshot" title={refreshDisabled ? "Refreshes are bounded to prevent excessive provider requests" : "Refresh evidence"} onClick={onRefresh} disabled={refreshDisabled}><Icon name="refresh" size={16}/><span>Refresh</span></button></div></header>
+    <header className={styles.workspaceMeta}><div><h1>Research Studio</h1></div><div className={styles.workspaceStatus}><span className={styles.statusLabel} role="status" data-tone={state === "error" || (state === "ready" && snapshot?.report.status === "partial") ? "caution" : state === "ready" ? "positive" : "neutral"}><span aria-hidden="true"/>{state === "loading" ? "Gathering data…" : state === "refreshing" ? "Refreshing evidence…" : state === "error" ? "Research data unavailable" : snapshot?.report.status === "partial" ? "Partial evidence" : "Research snapshot ready"}</span>{snapshot && <time dateTime={snapshot.generatedAt}>Updated {timestamp(snapshot.generatedAt)}</time>}<button className={styles.refreshButton} type="button" aria-label="Refresh research snapshot" title={refreshDisabled ? "Refreshes are bounded to prevent excessive provider requests" : "Refresh evidence"} onClick={onRefresh} disabled={refreshDisabled}><Icon name="refresh" size={16}/><span>Refresh</span></button></div></header>
     <div className={styles.upperGrid}>
-      <ResearchSummary snapshot={snapshot} state={state}/><MarketCard market={snapshot?.market ?? null} companies={snapshot?.companies ?? []}/>
-      <aside className={styles.secondary}><Developments news={snapshot?.news ?? null}/><NeedsAttention companies={snapshot?.companies ?? []}/></aside>
+      <section className={`${styles.panel} ${styles.researchMap}`} aria-label="Research shortlist heatmap"><ResearchTreemap companies={snapshot?.companies ?? []} benchmark={snapshot?.market.performance ?? null} ranked={sortResearchEvidence(snapshot?.companies ?? []).ranked}/></section><MarketCard market={snapshot?.market ?? null} companies={snapshot?.companies ?? []}/>
     </div>
     <Shortlist companies={snapshot?.companies ?? []}/>
-    <div className={styles.bottomGrid}><ScoreComparison companies={snapshot?.companies ?? []}/><DailyReport snapshot={snapshot} monitored={monitored}/><PortfolioCard portfolio={portfolio} status={portfolioStatus}/></div>
+    <div className={styles.bottomGrid}><ScoreComparison companies={snapshot?.companies ?? []}/><NeedsAttention companies={snapshot?.companies ?? []}/><PortfolioCard portfolio={portfolio} status={portfolioStatus}/></div>
   </div>;
 }
 function isSnapshot(value: unknown): value is StudioSnapshot {
@@ -303,5 +264,5 @@ export function StudioDashboard() {
     const refresh = window.setInterval(() => { if (document.visibilityState === "visible" && Date.now() - lastRequested.current >= AUTOMATIC_REFRESH) setRequestVersion(version => version + 1); }, AUTOMATIC_REFRESH);
     return () => { controller.abort(); window.clearTimeout(cooldown); window.clearInterval(refresh); };
   }, [requestVersion]);
-  return <StudioDashboardView snapshot={displayedSnapshot} monitored={!!monitor.reading.news} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/>
+  return <StudioDashboardView snapshot={displayedSnapshot} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/>
 }

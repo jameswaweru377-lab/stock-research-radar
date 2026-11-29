@@ -21,6 +21,7 @@ export function ChartObservation({points,candles,mode,expanded,symbol,period}:{
   const [width,setWidth]=useState(1200);
   const [cursor,setCursor]=useState<number|null>(null);
   const gradient=useId();
+  const chartTone = !points.length ? "flat" : points.at(-1)!.close > points[0].close ? "up" : points.at(-1)!.close < points[0].close ? "down" : "flat";
   useEffect(()=>{
     if(!frame.current)return;
     const el=frame.current;
@@ -56,7 +57,7 @@ export function ChartObservation({points,candles,mode,expanded,symbol,period}:{
     for(let i=1;i<data.length;i++)if(Math.abs(x(data[i].date)-offset)<Math.abs(x(data[nearest].date)-offset))nearest=i;
     setCursor(nearest);
   };
-  return <div className={styles.chartFrame} ref={frame}>
+  return <div className={styles.chartFrame} data-direction={chartTone} ref={frame}>
     {data.length<2 ? <div className={styles.emptyChart} role="status">Not enough verified completed sessions to draw this period.</div> : <>
       <div className={styles.chartReadout} aria-live="polite">
         {active?<><strong>{fullDate.format(new Date(active.date))}</strong> <span>Close {usd(active.close)}</span>{activeBar&&<><span>O {usd(activeBar.open)}</span><span>H {usd(activeBar.high)}</span><span>L {usd(activeBar.low)}</span><span>Volume {volumeFormat.format(activeBar.volume)}</span></>}</>:<span>USD · {mode==="candles"?"Daily open, high, low and close":"Completed daily close"}{withVolume?" · IEX volume":""}</span>}
@@ -65,13 +66,13 @@ export function ChartObservation({points,candles,mode,expanded,symbol,period}:{
         aria-label={`${symbol} ${period.toUpperCase()} split-adjusted IEX daily ${mode==="candles"?"candlestick":"close"} chart, ${data[0].date} to ${data.at(-1)!.date}. Tap or hover to inspect observations, or use left and right arrow keys.`}
         onPointerMove={inspectPointer} onPointerDown={inspectPointer} onPointerLeave={event=>{if(event.pointerType==="mouse")setCursor(null);}} onBlur={()=>setCursor(null)}
         onKeyDown={event=>{if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();setCursor(current=>Math.max(0,Math.min(data.length-1,(current??data.length-1)+(event.key==="ArrowLeft"?-1:1))));}else if(event.key==="Escape")setCursor(null);}}>
-        <defs><linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--accent)" stopOpacity=".26"/><stop offset="100%" stopColor="var(--accent)" stopOpacity=".035"/></linearGradient></defs>
+        <defs><linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--price-chart-color)" stopOpacity=".26"/><stop offset="100%" stopColor="var(--price-chart-color)" stopOpacity=".035"/></linearGradient></defs>
         {[0,1,2,3,4].map(i=>{const yy=top+(priceBottom-top)*i/4;return <g key={i}><line className={styles.gridline} x1={left} x2={right} y1={yy} y2={yy}/><text className={styles.axis} textAnchor="end" x={left-8} y={yy+4}>{priceAxis(max-(max-min)*i/4)}</text></g>;})}
         {Array.from({length:Math.min(ticks,data.length)},(_,i)=>data[Math.round((data.length-1)*i/(Math.min(ticks,data.length)-1))]).map((p,i,arr)=>{const xx=x(p.date);return <g key={p.date}><line className={styles.gridline} x1={xx} x2={xx} y1={top} y2={bottom}/><text className={styles.axis} x={xx} y={H-8} textAnchor={i===0?"start":i===arr.length-1?"end":"middle"}>{period==="1d"||period==="1w"||period==="1m"?shortDate.format(new Date(p.date)):monthDate.format(new Date(p.date))}</text></g>;})}
-        {mode==="line"&&<><polygon points={`${left},${priceBottom} ${poly} ${right},${priceBottom}`} fill={`url(#${gradient})`}/><polyline points={poly} className={styles.line}/><circle cx={x(points.at(-1)!.date)} cy={y(points.at(-1)!.close)} r={3.6} fill="var(--accent)"/></>}
+        {mode==="line"&&<><polygon points={`${left},${priceBottom} ${poly} ${right},${priceBottom}`} fill={`url(#${gradient})`}/><polyline points={poly} className={styles.line}/><circle cx={x(points.at(-1)!.date)} cy={y(points.at(-1)!.close)} r={3.6} fill="var(--price-chart-color)"/></>}
         {mode==="candles"&&candles.map(bar=>{const xx=x(bar.date),up=bar.close>=bar.open;return <g key={bar.date} className={up?styles.candleUp:styles.candleDown}><line x1={xx} x2={xx} y1={y(bar.high)} y2={y(bar.low)} strokeWidth="1.1"/><rect x={xx-candleWidth/2} width={candleWidth} y={Math.min(y(bar.open),y(bar.close))} height={Math.max(1.3,Math.abs(y(bar.open)-y(bar.close)))}/></g>;})}
         {withVolume&&maxVolume>0&&candles.map(bar=><rect key={bar.date} className={styles.volume} x={x(bar.date)-candleWidth/2} y={bottom-bar.volume/maxVolume*(volumeHeight-4)} width={candleWidth} height={bar.volume/maxVolume*(volumeHeight-4)}/>)}
-        {active&&<g><line className={styles.crosshair} x1={x(active.date)} x2={x(active.date)} y1={top} y2={bottom}/><line className={styles.crosshair} x1={left} x2={right} y1={y(active.close)} y2={y(active.close)}/><circle cx={x(active.date)} cy={y(active.close)} r={4} fill="var(--accent)" stroke="var(--panel)" strokeWidth={1.5}/></g>}
+        {active&&<g><line className={styles.crosshair} x1={x(active.date)} x2={x(active.date)} y1={top} y2={bottom}/><line className={styles.crosshair} x1={left} x2={right} y1={y(active.close)} y2={y(active.close)}/><circle cx={x(active.date)} cy={y(active.close)} r={4} fill="var(--price-chart-color)" stroke="var(--panel)" strokeWidth={1.5}/></g>}
       </svg>
       <label className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs muted">
         <span>Inspect daily observations</span>

@@ -17,15 +17,17 @@ describe("Research Studio display", () => {
     expect(result.ranked.map(c=>c.symbol)).toEqual(["HIGH","LOW"]);
     expect(result.attention.map(c=>c.symbol)).toEqual(["FLAG","MISS","STALE"]);
     const markup = renderToStaticMarkup(<StudioDashboardView snapshot={snapshot} state="ready" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
-    expect(markup).toContain("Your research summary");
-    expect(markup).toContain("Latest developments");
+    expect(markup).toContain("Research shortlist heatmap");
+    expect(markup).not.toContain("Your research summary");
+    expect(markup).not.toContain("Latest developments");
+    expect(markup).not.toContain("Daily report");
     expect(markup).toContain("Needs attention");
     expect(markup).toContain("Under review");
     expect(markup).toContain("1Y price return");
     expect(markup).toContain("+25.0%");
     expect(markup).toContain("Alpaca IEX");
-    expect(markup).toContain("SEC EDGAR");
-    expect(markup).toContain("not a recommendation");
+    expect(markup).toContain("All companies");
+    expect(markup).not.toContain("not a recommendation");
   });
   it("links every tracked ticker and provides market period controls without a monitor setup panel", () => {
     const markup = renderToStaticMarkup(<StudioDashboardView snapshot={snapshot} state="ready" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
