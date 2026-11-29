@@ -1,5 +1,6 @@
 "use client";
 import {useState} from "react";
+import {OwnerAnalystData} from "./owner-analyst-data";
 import type { NewsEvidence } from "../lib/studio/types";
 import { analystReports } from "../lib/studio/analyst-insights";
 
@@ -24,10 +25,11 @@ export function AnalystInsights({symbol,news,now,loading=false}:{symbol:string;n
  }
  return <section className="panel p-5 space-y-4" aria-label="Analyst insights">
   <h2 className="text-lg font-semibold">Analyst insights</h2>
+  <OwnerAnalystData symbol={symbol}/>
   <dl className="studio-stat-grid">
-   {["Analyst consensus","Analyst count","Average price target","Forward P/E","Historical prediction accuracy"].map(label=><div key={label}><dt>{label}</dt><dd>Unavailable</dd></div>)}
+   {["Average price target","Forward P/E","Historical prediction accuracy"].map(label=><div key={label}><dt>{label}</dt><dd>Unavailable</dd></div>)}
   </dl>
-  <p className="muted text-sm">Verified structured analyst coverage is not connected. News reports do not establish a complete consensus or individual analyst track record.</p>
+  <p className="muted text-sm">Verified price target and individual analyst track records are not connected. News reports do not establish a complete consensus.</p>
   <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Recent analyst rating and price-target reports</h3><button type="button" className="control" disabled={active?.status==="loading"} onClick={()=>void refresh()}>Check issuer reports</button></div>
   {active?.status==="unavailable"&&<p role="status" className="muted">Issuer-specific check unavailable. Showing existing verified reports, if any.</p>}
   {(loading||active?.status==="loading")?<p role="status">Checking available news…</p>:reports.length?<ul className="space-y-3">{reports.map(report=><li key={report.id}><a className="studio-link" href={report.url!} target="_blank" rel="noreferrer">{report.headline}</a><p className="studio-meta">{report.source} · {report.publishedAt.slice(0,10)}</p></li>)}</ul>:<p className="muted">No verified issuer-linked rating or target reports in the available recent feed.</p>}
