@@ -1,7 +1,7 @@
 import { getStudioSnapshot } from "@/lib/studio/snapshot";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 240;
 export async function GET() {
   try {
     return Response.json(await getStudioSnapshot(), {headers:{"Cache-Control":"no-store"}});

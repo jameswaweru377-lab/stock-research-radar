@@ -4,7 +4,7 @@ import { readStoredReport } from "@/lib/studio/daily-report-server";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 240;
 
 /** Public, derived market metadata only. The restricted store credential never reaches the client. */
 export async function GET(request: Request) {

@@ -2,7 +2,7 @@ import { getResearchNews } from "../../../../lib/studio/daily-research.server";
 
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
-export const maxDuration=30;
+export const maxDuration=240;
 
 /** Read-only, server-selected cohort. No query parameter may expand scope, bypass a cache
  * key, or initiate an expensive full research refresh. */

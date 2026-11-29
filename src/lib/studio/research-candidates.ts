@@ -1,4 +1,4 @@
-import type { MarketDiscoveryResult, MarketDiscoveryRow } from "./market-discovery";
+import { MARKET_DISCOVERY_SOURCE, MAX_DISCOVERY_ASSOCIATIONS, type MarketDiscoveryResult, type MarketDiscoveryRow } from "./market-discovery";
 import type { SecResearchResult } from "../sec/service";
 import type { CompanyResearch, PerformanceEvidence } from "./types";
 import { researchSymbols } from "../data/seed";
@@ -22,11 +22,11 @@ export function selectResearchCandidates(result: MarketDiscoveryResult, now = ne
       result.asOf >= result.sampleDate || !validDay(result.previousSession) || result.previousSession >= result.asOf ||
       Date.parse(result.sampleDate)-Date.parse(result.asOf)>4*86400000 || !validTime(result.retrievedAt) ||
       Date.parse(result.retrievedAt)>now.valueOf() || now.valueOf()-Date.parse(result.retrievedAt)>36*3600000 ||
-      result.source!=="Alpaca IEX daily" || result.adjustmentMethod!=="split" || result.currency!=="USD" || result.benchmark!=="SPY" ||
-      !finite(result.benchmarkReturn) || result.rows.length>40) return {...base,reason:result.reason??"Daily discovery has no current comparable IEX sample."};
+      result.source!==MARKET_DISCOVERY_SOURCE || result.adjustmentMethod!=="split" || result.currency!=="USD" || result.benchmark!=="SPY" ||
+      !finite(result.benchmarkReturn) || result.rows.length>MAX_DISCOVERY_ASSOCIATIONS) return {...base,reason:result.reason??"Daily discovery has no current comparable consolidated market scan."};
   const seenSymbols=new Set<string>(), seenIssuers=new Set<string>();
   const eligible=result.rows.filter(row=>row.status==="ok" && /^[A-Z][A-Z0-9]{0,9}$/.test(row.symbol) && !known.has(row.symbol) &&
-    /^\d{10}$/.test(row.cik) && row.cik!=="0000000000" && ["NYSE","NASDAQ"].includes(exchange(row.exchange)) &&
+    /^\d{10}$/.test(row.cik) && row.cik!=="0000000000" && ["NYSE","NASDAQ","NYSE AMERICAN","NYSE MKT","AMEX","NYSE ARCA","CBOE","CBOE BZX","CBOE EDGX"].includes(exchange(row.exchange)) &&
     finite(row.latestClose) && row.latestClose>=5 && finite(row.returnPercent) && row.returnPercent>-100 && finite(row.relativePercentPoints) &&
     Math.abs(row.relativePercentPoints-(row.returnPercent-result.benchmarkReturn!))<1e-7 && validTime(row.retrievedAt) &&
     Date.parse(row.retrievedAt)<=now.valueOf() && now.valueOf()-Date.parse(row.retrievedAt)<=36*3600000 && typeof row.name==="string" && row.name.length>0 && row.name.length<=240)
@@ -37,7 +37,7 @@ export function selectResearchCandidates(result: MarketDiscoveryResult, now = ne
     seenSymbols.add(row.symbol);seenIssuers.add(row.cik);candidates.push(row);
     if(candidates.length===DISCOVERED_RESEARCH_LIMIT)break;
   }
-  return {sampleDate:result.sampleDate,asOf:result.asOf,sampled:result.rows.length,candidates,reason:candidates.length?null:"No discovery associations met the bounded initial price and exchange screen."};
+  return {sampleDate:result.sampleDate,asOf:result.asOf,sampled:result.rows.length,candidates,reason:candidates.length?(result.status==="partial"?`Partial price coverage: ${result.rows.filter(row=>row.status==="ok").length} of ${result.rows.length} listings comparable.`:null):"No discovery associations met the initial price and exchange screen."};
 }
 /** SEC SIC divisions, not inferred GICS sectors. Financial institutions require a separate rubric. */
 export function discoveredSector(sic:string):string|null {

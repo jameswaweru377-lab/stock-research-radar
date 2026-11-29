@@ -13,7 +13,7 @@ export default async function CoveragePage() {
   return (
     <div className="space-y-5">
       <h1 className="font-semibold tracking-tight">Data coverage &amp; health</h1>
-      <p className="muted">The Studio covers 20 curated research profiles. The Discover page searches a wider SEC issuer directory, without ranking every listing. Market discovery screens a bounded rotating sample of SEC associations, not the entire market. The earnings calendar separates confirmed issuer announcements from an optional estimated-date feed. Live pricing and SEC facts depend on server configuration; the browser does not substitute invented data. The matrix below describes the bundled provider, not your private browser imports.</p>
+      <p className="muted">The Studio covers 20 curated research profiles. The Discover page searches a wider SEC issuer directory, without ranking every listing. Market discovery scans the full supported SEC exchange-listing catalog daily using consolidated historical SIP observations; missing, OTC and unverified symbols are not treated as covered. The earnings calendar separates confirmed issuer announcements from an optional estimated-date feed. Live pricing and SEC facts depend on server configuration; the browser does not substitute invented data. The matrix below describes the bundled provider, not your private browser imports.</p>
       <ConnectionStatus initial={systemStatus()} />
       <div className="studio-grid" data-layout="main-aside"><div className="panel overflow-x-auto" role="region" aria-label="Data coverage matrix" tabIndex={0}>
         <table className="data-table">
