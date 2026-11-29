@@ -1,13 +1,5 @@
-# Cloudflare migration
-
-The previous Next.js/Vercel build remains available. Cloudflare Workers uses vinext with no persistent response cache or paid bindings. Do not deploy private portfolio data before checking owner-only access. Runtime configuration enables the owner-only gate, and CI uses no live credentials.
-
-## Validation
-- `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` and `npm run build:vinext`.
-- Verify anonymous requests redirect to /login, API requests return 401, and authenticated access works only for the authorized owner.
-- Store provider keys as Worker secrets, never in build logs or repository files. Verify OAuth redirect allowlists and owner session refresh before cutover.
-- Port the three Vercel cron schedules only after authenticated operation is verified. Avoid running both production ingestion schedules at once.
-- The $0 Workers plan has tight CPU and subrequest limits. Retain Vercel until real traffic, API and authentication checks pass. Free hosting does not change market-data provider latency.
-
-## Staging deployment
-The provisioned Worker is `stock-research-radar` at https://stock-research-radar.jameswaweru377.workers.dev. It is connected to `cloudflare-migration` until functional verification is complete. The initial framework scanner, standard CI, native build, and unauthenticated local runtime preflight passed. The Worker must be verified independently after deployment and before loading production secrets.
+# Hybrid deployment
+Cloudflare Worker is a lightweight, public gateway at https://stock-research-radar.jameswaweru377.workers.dev. It serves /healthz directly and routes safe GET/HEAD page navigation to the fixed Vercel application origin https://stock-research-radar.vercel.app.
+Vercel performs Next.js rendering, authentication, market research, private portfolio access, and Luna. Browser cookies remain host-only; the Worker does not proxy cookies, request bodies, query parameters, OAuth callbacks or API writes. Existing Cloudflare secrets are not used by the gateway. Old bookmarks remain usable; sign in again on Vercel if needed. Do not enable duplicate cron or paid AI calls on Cloudflare.
+The previous full Worker implementation is preserved in Git history; its 10 ms free CPU budget caused Error 1102 on rendering and research. No new paid binding or subscription is needed for this gateway. Vercel quotas still apply.
+Verification: gateway unit tests, production build, local /healthz, GET redirect to the fixed origin, API rejection, and end-to-end Vercel owner authentication and news feed. Luna is manual during validation; one user action may attempt one event within the shared 20/day and 600/month limits.
