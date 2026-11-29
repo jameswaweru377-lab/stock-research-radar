@@ -61,3 +61,11 @@ describe("optional earnings provider", () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 });
+
+it("includes server-selected daily discovery candidates without additional provider calls",async()=>{
+ const fetcher=vi.fn(async()=>new Response(payload+"NEWCO,Discovered issuer,2026-12-02,2026-10-31,1.23,USD\nOTHER,Untracked issuer,2026-12-02,2026-10-31,1.23,USD\n",{headers:{"content-type":"text/csv"}}));
+ const result=await fetchEarningsCalendar(env,fetcher,now,["NEWCO"]);
+ expect(result.rows.map(r=>r.symbol).sort()).toEqual(["ANF","NEWCO"]);
+ expect(result.coverage?.researchRows).toBe(2);
+ expect(fetcher).toHaveBeenCalledOnce();
+});

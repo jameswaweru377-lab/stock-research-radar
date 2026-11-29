@@ -1,6 +1,14 @@
 import {deriveStudioSnapshot} from "./snapshot-logic";
 import type {StudioSnapshot} from "./types";
 
+export const RISK_MAX_SYMBOLS=80;
+/** Preserve the research cohort, then add the largest absolute completed-day movers. */
+export function riskWatchSymbols(core:readonly string[], rows:readonly {symbol:string;status:string;returnPercent:number|null}[]):string[]{
+ const valid=(s:string)=>/^[A-Z][A-Z0-9.-]{0,9}$/.test(s);
+ const baseline=[...new Set(core.filter(valid))];
+ const movers=rows.filter(r=>r.status==="ok"&&valid(r.symbol)&&typeof r.returnPercent==="number"&&Number.isFinite(r.returnPercent)).sort((a,b)=>Math.abs(b.returnPercent!)-Math.abs(a.returnPercent!)||a.symbol.localeCompare(b.symbol));
+ return [...new Set([...baseline,...movers.map(r=>r.symbol)])].slice(0,RISK_MAX_SYMBOLS).sort();
+}
 export const RISK_INTERVAL=60_000;
 export const RISK_SOURCE="Alpaca IEX 5-minute bars" as const;
 export type RiskSignal={status:"ok"|"review"|"unavailable";asOf:string|null;change30m:number|null;change60m:number|null;drawdown:number|null};

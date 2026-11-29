@@ -1,7 +1,8 @@
 import {unstable_cache} from "next/cache";
 import {researchSymbols} from "../data/seed";
+import {getDailyMarketDiscovery} from "./market-discovery";
 import {getDailyResearchPool} from "./daily-research.server";
-import {assessIntradayRisk,regularSessionExpected,RISK_SOURCE,type RiskReading,type RiskSignal} from "./intraday-risk";
+import {assessIntradayRisk,regularSessionExpected,riskWatchSymbols,RISK_SOURCE,type RiskReading,type RiskSignal} from "./intraday-risk";
 async function check(symbols:string[]):Promise<RiskReading>{
  const now=new Date();
  const sessionExpected=regularSessionExpected(now);
@@ -26,13 +27,13 @@ async function check(symbols:string[]):Promise<RiskReading>{
  }
  return {source:RISK_SOURCE,checkedAt:new Date().toISOString(),sessionExpected,signals};
 }
-const cached=unstable_cache(check,["studio-intraday-risk-v1"],{revalidate:60});
+const cached=unstable_cache(check,["studio-intraday-risk-v2"],{revalidate:60});
 let pending:Promise<RiskReading>|undefined;
 export async function getIntradayRisk():Promise<RiskReading>{
  if(!pending)pending=(async()=>{
   if(!regularSessionExpected(new Date()))return check([]);
-  const pool=await getDailyResearchPool();
-  const symbols=[...new Set([...researchSymbols,...pool.candidates.map(c=>c.symbol)])].sort();
+  const [pool,discovery]=await Promise.all([getDailyResearchPool(),getDailyMarketDiscovery()]);
+  const symbols=riskWatchSymbols([...researchSymbols,...pool.candidates.map(c=>c.symbol)],discovery.rows);
   return cached(symbols);
  })().finally(()=>{pending=undefined;});
  return pending;

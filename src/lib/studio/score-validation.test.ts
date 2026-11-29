@@ -201,3 +201,15 @@ it("never writes a durable v2 result to the legacy score archive",()=>{
  s.companies[0].methodology={version:"durable-v2",components:{financialHealth:80,growth:80,valuation:80,trend:80,risk:80},forwardEvidence:"unassessed",catalysts:[],confidence:"limited"};
  expect(captureScoreArchive(s,captured)).toBeNull();
 });
+
+it("captures Durable v2.2 separately and evaluates five forward horizons",()=>{
+ const s=snapshot();
+ s.modelVersion="durable-v2.2";
+ for(const c of s.companies.filter(c=>c.status==="researched")) c.methodology={version:"durable-v2.2",components:{financialHealth:80,growth:80,valuation:80,trend:80,risk:80},forwardEvidence:"unassessed",catalysts:[],confidence:"limited"};
+ const a=captureScoreArchive(s,captured,"durable-v2.2")!;
+ expect(a.rubric).toBe("durable-v2.2");
+ expect(captureScoreArchive(s,captured)).toBeNull();
+ expect(validateScoreArchive(a,"durable-v2.2")).toEqual(a);
+ expect(validateScoreArchive(a)).toBeNull();
+ expect(evaluateScoreArchives([a],null,captured,"durable-v2.2").horizons.map(x=>x.sessions)).toEqual([1,5,30,90,180]);
+});

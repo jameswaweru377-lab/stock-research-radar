@@ -17,7 +17,7 @@ function pagingUrl(filter: CalendarFilter, page: number): string {
 export function EarningsCalendarPanel({ calendar, filter, now }: { calendar: EarningsCalendar; filter: CalendarFilter; now: Date }) {
   const official = selectOfficialCalendar(filter, now);
   const officialCount = officialCalendar(now).length;
-  const results = selectCalendar(calendar.rows, filter, now);
+  const results = selectCalendar(calendar.rows, filter, now, [...new Set(calendar.rows.map(row=>row.symbol))]);
   const nyDay = new Intl.DateTimeFormat("en-CA", { timeZone:"America/New_York", year:"numeric", month:"2-digit", day:"2-digit" });
   const firstDay = nyDay.format(now);
   const days = Array.from({length:7}, (_,index)=>new Date(Date.parse(firstDay+"T00:00:00Z")+index*86_400_000).toISOString().slice(0,10));
@@ -95,7 +95,7 @@ export function EarningsCalendarPanel({ calendar, filter, now }: { calendar: Ear
           <p className="text-sm">{calendar.reason}</p>
           <p className="muted text-xs">Source: <a className="text-[var(--accent)] underline" href={calendar.sourceUrl} target="_blank" rel="noopener noreferrer">{calendar.source}</a>.
             {" "}{calendar.retrievedAt ? <>Retrieved <time dateTime={calendar.retrievedAt}>{calendar.retrievedAt.slice(0, 16).replace("T", " ")} UTC</time>.</> : "No validated retrieval timestamp."} Optional licensed provider, checked on access with shared daily caching, not full-market coverage.</p>
-          <p className="muted text-sm">Dates are expected, not issuer-confirmed, and may change. The feed does not verify listing venue or release time. Results are limited to the existing research list, matched by ticker only; check issuer investor-relations announcements before relying on a date. If dates disagree, check the issuer source.</p>
+          <p className="muted text-sm">Dates are expected, not issuer-confirmed, and may change. The feed does not verify listing venue or release time. Results cover the baseline research list and daily discovery cohort, matched by ticker only; check issuer investor-relations announcements before relying on a date. If dates disagree, check the issuer source.</p>
           {calendar.window && <p className="muted text-xs">Provider snapshot window: <time dateTime={calendar.window.start}>{calendar.window.start}</time> to <time dateTime={calendar.window.end}>{calendar.window.end}</time>.</p>}
           {calendar.coverage && <div className="flex flex-wrap gap-2">
             <span className="badge">{results.matches} matching date{results.matches === 1 ? "" : "s"}</span>
