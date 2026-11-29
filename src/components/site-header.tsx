@@ -16,7 +16,7 @@ const navigation = [
   { href: "/screener", label: "Screener", icon: "screener" },
   { href: "/history", label: "History", icon: "history" },
   { href: "/market-data", label: "Market data", icon: "market-data" },
-  { href: "/market-analysis", label: "Market analysis", icon: "analysis" },
+  { href: "/market-analysis", label: "US stocks", icon: "analysis" },
   { href: "/strategy-lab", label: "Strategy lab", icon: "lab" },
   { href: "/portfolio", label: "Paper portfolio", icon: "portfolio" },
   { href: "/my-investment", label: "My Investment", icon: "portfolio" },
@@ -114,7 +114,7 @@ export function SiteHeader() {
       <div className="radar-navigation-line">
         <nav aria-label="Main navigation" className="radar-topnav">
           {mainNavigation.map(({ href, label }) => (
-            <Link key={href} href={href} className="radar-nav-link" aria-current={isCurrent(pathname, href) ? "page" : undefined} data-workspace-active={!isCurrent(pathname, href) && workspaceForPath(pathname)?.primary === href ? "true" : undefined} onClick={() => setMobileOpen(false)}>
+            <Link key={href} href={href} prefetch={href === "/market-analysis" ? false : undefined} className="radar-nav-link" aria-current={isCurrent(pathname, href) ? "page" : undefined} data-workspace-active={!isCurrent(pathname, href) && workspaceForPath(pathname)?.primary === href ? "true" : undefined} onClick={() => setMobileOpen(false)}>
               {label}
             </Link>
           ))}
