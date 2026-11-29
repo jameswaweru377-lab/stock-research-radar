@@ -111,8 +111,8 @@ export function createGateway(upstream: UpstreamFetch = (url, init) => fetch(url
       }
       // Only the fixed origin sees request data. No client-supplied routing/auth headers.
       // Cache decisions are explicit below; never allow Cloudflare's fetch cache to store HTML/API.
-      const init: RequestInit & {cf: {cacheEverything: boolean; cacheTtl: number}; duplex?: "half"} = {
-        method, headers, redirect:"manual", cache:"no-store", cf:{cacheEverything:false,cacheTtl:0}
+      const init: RequestInit & {duplex?: "half"} = {
+        method, headers, redirect:"manual", cache:"no-store"
       };
       if (method === "POST" && request.body) {init.body = request.body;init.duplex = "half";}
       let upstreamResponse: Response;

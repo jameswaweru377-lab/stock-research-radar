@@ -22,6 +22,9 @@ describe("Cloudflare to Vercel gateway", () => {
     const [url, init] = upstream.mock.calls[0];
     expect(url).toBe(origin + "/stocks/AAPL?tab=financials");
     expect(init.redirect).toBe("manual");
+    expect(init.cache).toBe("no-store");
+    // Workerd rejects cache:no-store combined with a conflicting Cloudflare cacheTtl.
+    expect(init).not.toHaveProperty("cf.cacheTtl");
     const headers = new Headers(init.headers);
     expect(headers.get("Cookie")).toBe("__Host-radar-access=fixture");
     expect(headers.has("Authorization")).toBe(false);
