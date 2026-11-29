@@ -8,6 +8,8 @@ import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type
 import type { ClosePoint, CompanyResearch, MarketResearch, NewsEvidence, NewsItem, PerformanceEvidence, StudioSnapshot } from "../lib/studio/types";
 import { portfolioMetrics, portfolioStorageKey, readPortfolio, type Portfolio } from "../lib/paper-portfolio";
 import styles from "./studio-dashboard.module.css";
+import { MarketHeatmap } from "./market-heatmap";
+import { MarketGlobe } from "./market-globe";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 const axisNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
@@ -118,9 +120,10 @@ function ResearchSummary({ snapshot, state }: { snapshot: StudioSnapshot | null;
       <Chip kind={reviews ? "caution" : "neutral"}><Icon name="alert" size={13}/>{snapshot ? `${reviews} under review` : "Review pending"}</Chip>
       <Chip kind={unavailable ? "info" : "neutral"}><Icon name="info" size={13}/>{snapshot ? `${unavailable} incomplete` : "No unverified rankings"}</Chip>
     </div>
+    <div className={styles.globeWrap}><MarketGlobe/></div>
   </section>;
 }
-function MarketCard({ market }: { market: MarketResearch | null }) {
+function MarketCard({ market, companies }: { market: MarketResearch | null; companies: CompanyResearch[] }) {
   const evidence = market?.performance;
   const regime = market?.regime ?? "Unavailable";
   const regimeTone = regime === "Bullish trend" ? "positive" : ["High volatility", "Crisis conditions", "Bearish trend"].includes(regime) ? "caution" : "neutral";
@@ -131,6 +134,7 @@ function MarketCard({ market }: { market: MarketResearch | null }) {
     {evidence ? <PerformanceChart evidence={evidence}/> : <div className={styles.chartEmpty}>Historical market evidence unavailable</div>}
     <p className={styles.marketFoot}>{market?.summary ?? "Market classification requires validated historical data."} {evidence?.status === "stale" && " Historical data is stale."}</p>
     <p className={styles.provenance}>{evidence ? `${evidence.source} · Price close ${dayLabel(evidence.asOf)} · Split-adjusted, excludes dividends` : "SPY tracks a broad group of large US companies, not the entire market."}</p>
+    <MarketHeatmap companies={companies} benchmark={evidence ?? null}/>
   </section>;
 }
 function ResearchRow({ company, ranked }: { company: CompanyResearch; ranked: boolean }) {
@@ -241,7 +245,7 @@ export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatu
     {monitor}
     <div className={styles.upperGrid}>
       <div className={styles.primary}>
-        <div className={styles.heroGrid}><ResearchSummary snapshot={snapshot} state={state}/><MarketCard market={snapshot?.market ?? null}/></div>
+        <div className={styles.heroGrid}><ResearchSummary snapshot={snapshot} state={state}/><MarketCard market={snapshot?.market ?? null} companies={snapshot?.companies ?? []}/></div>
         <Shortlist companies={snapshot?.companies ?? []}/>
       </div>
       <aside className={styles.secondary}><Developments news={snapshot?.news ?? null}/><NeedsAttention companies={snapshot?.companies ?? []}/></aside>

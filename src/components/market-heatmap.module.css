@@ -1,0 +1,11 @@
+.heatmap { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; min-width: 0; }
+.heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; justify-content: space-between; margin-bottom: 7px; }
+.heading h3 { font-size: 13px; font-weight: 740; }
+.heading span, .heatmap p { color: var(--sub); font-size: 10.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(65px, 1fr)); gap: 4px; margin-bottom: 7px; }
+.tile { --heat-color: var(--accent); display: grid; text-align: center; gap: 2px; min-width: 0; border-radius: 7px; padding: 7px 3px; border: 1px solid var(--line); min-height: 44px; align-content: center; }
+.tile[data-tone="positive"] { --heat-color: #22a875; }
+.tile[data-tone="negative"] { --heat-color: #ed6475; }
+.tile strong { font-size: 11px; overflow-wrap: anywhere; }
+.tile span { font-size: 10px; font-variant-numeric: tabular-nums; }
+.tile:hover { border-color: var(--accent); }

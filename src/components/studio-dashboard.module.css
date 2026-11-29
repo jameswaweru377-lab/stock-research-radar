@@ -25,9 +25,9 @@
   --studio-negative-bg: #482632;
   --studio-warning: #f6c27a;
   --studio-warning-bg: #3c2c2a;
-  --studio-info: #a5c6ff;
-  --studio-info-bg: #1c3867;
-  --studio-blue-fill: #1a315a;
+  --studio-info: #d0c2ff;
+  --studio-info-bg: #30234e;
+  --studio-blue-fill: #32264e;
   --studio-green-fill: #133b34;
   --studio-red-fill: #472833;
 }
@@ -249,3 +249,44 @@
   .researchRow .performanceCell { grid-template-columns: minmax(0, 1fr) auto; text-align: right; }
   .performanceCell .spark { max-width: 100%; }
 }
+
+/* Retain the approved grid and section order; enrich the existing surfaces. */
+.panel, .researchRow {
+  border-radius: 14px;
+  box-shadow: 0 3px 14px color-mix(in srgb, var(--ink) 4%, transparent);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+:global([data-theme="dark"]) .panel, :global([data-theme="dark"]) .researchRow {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--panel) 94%, var(--accent)), var(--panel) 54%);
+  border-color: var(--line);
+}
+.summary {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-color: var(--line);
+  background: linear-gradient(145deg, var(--accent-tint), var(--panel) 85%);
+}
+:global([data-theme="dark"]) .summary {
+  background: radial-gradient(ellipse at 80% 12%, #6945b533, transparent 60%), linear-gradient(145deg, #201a32, var(--panel) 78%);
+}
+.summary::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -25%;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 75% 25%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 45%);
+  animation: radarGlow 12s ease-in-out infinite alternate;
+}
+@keyframes radarGlow { from { transform: translate3d(-8%, -4%, 0); } to { transform: translate3d(8%, 6%, 0); } }
+.workspaceMeta h1 { font-size: clamp(20px, 2vw, 25px); letter-spacing: -.045em; }
+.scoreTrack > span { background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #8b5cf6)); }
+@media (hover: hover) {
+  .panel:hover, .researchRow:hover { border-color: color-mix(in srgb, var(--accent) 38%, var(--line)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .summary::before { animation: none; }
+  .panel, .researchRow { transition: none; }
+}
+.globeWrap { margin-top: 12px; }
