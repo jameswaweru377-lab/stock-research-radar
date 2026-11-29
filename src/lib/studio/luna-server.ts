@@ -19,7 +19,7 @@ export async function diagnoseLunaModel(){
  if(!lunaEnabled())return {status:'disabled'};
  return {status:await checkModel(process.env.OPENAI_API_KEY!)};
 }
-export async function contributeLuna(getNews:()=>Promise<NewsEvidence>){
+export async function contributeLuna(getNews:()=>Promise<NewsEvidence>,mode:'manual'|'automatic'='manual'){
  if(!lunaEnabled())return {status:'disabled',dayUsed:0,monthUsed:0,reports:[]};
  try{
   // Prove the ledger is reachable before any paid provider request.
@@ -33,7 +33,7 @@ export async function contributeLuna(getNews:()=>Promise<NewsEvidence>){
    if(!response.ok){reason=providerFailure(response.status);return null;}
    const raw=await response.text();reason='unusable-model-response';return raw.length<=100000?JSON.parse(raw):null;
    }catch{reason='network-or-response-error';return null;}
-  },async(report:LunaReport)=>{reason='report-save-failed';if(await rpc('save',{p_key:report.key,p_report:report})!==true)throw Error('Report not saved')});
+  },async(report:LunaReport)=>{reason='report-save-failed';if(await rpc('save',{p_key:report.key,p_report:report})!==true)throw Error('Report not saved')},mode);
   const data=await rpc('read') as {dayUsed:number;monthUsed:number;reports:LunaReport[]};
   if(status==='unavailable'){reason=reason??'ledger-or-reservation-failed';console.warn('[luna] '+reason);return {...data,status,reason};}
   return {...data,status};

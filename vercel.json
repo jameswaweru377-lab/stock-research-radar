@@ -11,6 +11,10 @@
     {
       "path": "/api/studio/push-cron",
       "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/studio/luna-cron",
+      "schedule": "0 13 * * *"
     }
   ]
 }
