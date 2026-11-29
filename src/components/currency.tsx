@@ -27,6 +27,13 @@ export function CurrencyProvider({children}:{children:ReactNode}) {
  function format(value:number){return !Number.isFinite(value)?"Unavailable":currency==="USD"?usd.format(value):rate?kes.format(value*rate.rate):"KES unavailable";}
  return <Context.Provider value={{currency,select,rate,format}}>{children}</Context.Provider>;
 }
+export function CurrencyAmount({value,unit="USD"}:{value:number;unit?:string}){
+ const {format,currency,rate}=useCurrency();
+ if(!Number.isFinite(value)) return <>Unavailable</>;
+ if(unit==="USD") return <>{format(value)}</>;
+ if(unit==="KES") return <>{currency==="KES"?kes.format(value):rate?format(value/rate.rate):"USD unavailable"}</>;
+ return <>{new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(value)} {unit}</>;
+}
 export function useCurrency(){return useContext(Context);}
 export function CurrencySelector(){
  const {currency,select,rate}=useCurrency();
