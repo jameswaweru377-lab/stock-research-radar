@@ -21,14 +21,14 @@ export async function diagnoseLunaModel(){
  if(!lunaEnabled())return {status:'disabled'};
  return {status:await checkModel(process.env.OPENAI_API_KEY!)};
 }
-export async function contributeLuna(getNews:()=>Promise<NewsEvidence>,mode:'manual'|'automatic'='manual',getSnapshot?:()=>Promise<StudioSnapshot>){
+export async function contributeLuna(getNews:()=>Promise<NewsEvidence>,mode:'manual'|'automatic'|'verification'='manual',getSnapshot?:()=>Promise<StudioSnapshot>){
  if(!lunaEnabled())return {status:'disabled',dayUsed:0,monthUsed:0,reports:[]};
  try{
   // Prove the ledger is reachable before any paid provider request.
   const ledger=await rpc('read') as {dayUsed:number;monthUsed:number;dayTokens?:TokenPeriod;monthTokens?:TokenPeriod;reports:LunaReport[]};
   if(ledger.dayUsed>=20||ledger.monthUsed>=600)return {...ledger,status:'no-permit'};
   const snapshot=getSnapshot?await getSnapshot().catch(()=>null):null;
-  const feed=snapshot?.news.status==='ok'?snapshot.news:await getNews(),now=new Date();
+  const feed=snapshot&&(snapshot.news.status==='ok'||mode==='verification')?snapshot.news:await getNews(),now=new Date();
   let reason:string|undefined,reservedKey:string|undefined;
   const status=await runLuna(feed,now,async keys=>{
    const key=await rpc('reserve',{p_keys:keys});if(typeof key==='string'){reservedKey=key;return key;}return null;

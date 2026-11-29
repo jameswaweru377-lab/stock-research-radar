@@ -9,6 +9,7 @@ import { useNewsMonitor } from "./news-monitor";
 import { evidenceConfidence } from "../lib/studio/research-confidence";
 import { LunaEventPanel } from "./luna-event-panel";
 import { useIntradayRisk } from "./intraday-risk-monitor";
+import { marketSessionOpen } from "../lib/studio/market-session";
 import { applyIntradayRisk } from "../lib/studio/intraday-risk";
 import { applyNewsMonitor } from "../lib/studio/news-monitor";
 import { observeResearchSnapshot } from "../lib/studio/research-alerts";
@@ -280,9 +281,9 @@ export function StudioDashboard() {
     }
     void load();
     const cooldown = window.setTimeout(() => setRefreshDisabled(false), MANUAL_REFRESH);
-    const refresh = window.setInterval(() => { if (document.visibilityState === "visible" && Date.now() - lastRequested.current >= AUTOMATIC_REFRESH) setRequestVersion(version => version + 1); }, AUTOMATIC_REFRESH);
+    const refresh = window.setInterval(() => { if (document.visibilityState === "visible" && marketSessionOpen(new Date()) && Date.now() - lastRequested.current >= AUTOMATIC_REFRESH) setRequestVersion(version => version + 1); }, AUTOMATIC_REFRESH);
     return () => { controller.abort(); window.clearTimeout(cooldown); window.clearInterval(refresh); };
   }, [requestVersion]);
-  return <><StudioDashboardView snapshot={displayedSnapshot} riskStatus={risk.label+" · "+(!monitor.enabled?"News monitoring off":monitor.reading.state==="failed"?"News check unavailable":monitor.reading.checkedAt!==null?"News checked "+timestamp(new Date(monitor.reading.checkedAt).toISOString()):"Checking material news")} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/><LunaEventPanel checkedAt={monitor.reading.checkedAt} active={monitor.enabled&&monitor.reading.state==="ready"}/></>
+  return <><StudioDashboardView snapshot={displayedSnapshot} riskStatus={(marketSessionOpen(new Date(risk.now))?"Automatic research refresh active":"Market closed · automatic research refresh paused")+" · "+risk.label+" · "+(!monitor.enabled?"News monitoring off":monitor.reading.state==="failed"?"News check unavailable":monitor.reading.checkedAt!==null?"News checked "+timestamp(new Date(monitor.reading.checkedAt).toISOString()):"Checking material news")} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/><LunaEventPanel checkedAt={monitor.reading.checkedAt} active={monitor.enabled&&monitor.reading.state==="ready"}/></>
 }
 

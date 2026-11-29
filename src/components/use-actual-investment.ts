@@ -1,4 +1,5 @@
 "use client";
+import {marketSessionOpen} from "../lib/studio/market-session";
 import {useEffect,useState} from "react";
 import type {ActualInvestment} from "../lib/actual-investment";
 import type {AlpacaQuote} from "../lib/market/alpaca";
@@ -25,9 +26,10 @@ export function useActualInvestment(){
       } finally {pending=false;}
     }
     void refresh();
-    const interval=window.setInterval(refresh,300_000);
-    document.addEventListener("visibilitychange",refresh);
-    return ()=>{controller.abort();clearInterval(interval);document.removeEventListener("visibilitychange",refresh);};
+    const autoRefresh=()=>{if(marketSessionOpen(new Date()))void refresh();};
+    const interval=window.setInterval(autoRefresh,300_000);
+    document.addEventListener("visibilitychange",autoRefresh);
+    return ()=>{controller.abort();clearInterval(interval);document.removeEventListener("visibilitychange",autoRefresh);};
   },[revision]);
   const ready = Boolean(data);
   const tickerKey = JSON.stringify([...new Set((data?.holdings??[]).map(row=>typeof row.ticker==="string"?row.ticker.trim().toUpperCase():"").filter(t=>/^[A-Z][A-Z0-9.-]{0,9}$/.test(t)))].sort());
@@ -51,9 +53,10 @@ export function useActualInvestment(){
       }finally{pending=false;}
     }
     void refresh();
-    const interval=window.setInterval(refresh,60_000);
-    document.addEventListener("visibilitychange",refresh);
-    return ()=>{controller.abort();clearInterval(interval);document.removeEventListener("visibilitychange",refresh);};
+    const autoRefresh=()=>{if(marketSessionOpen(new Date()))void refresh();};
+    const interval=window.setInterval(autoRefresh,60_000);
+    document.addEventListener("visibilitychange",autoRefresh);
+    return ()=>{controller.abort();clearInterval(interval);document.removeEventListener("visibilitychange",autoRefresh);};
   },[ready,revision,tickerKey]);
   function refresh(){setData(null);setQuotes({});setPriceTime(null);setMessage("Checking private connection…");setRevision(n=>n+1);}
   return {data,message,quotes,priceTime,priceMessage,refresh};

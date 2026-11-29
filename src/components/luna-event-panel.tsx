@@ -17,11 +17,11 @@ export function LunaEventPanel({checkedAt,active}:{checkedAt:number|null;active:
   fetch('/api/account/research/luna',{cache:'no-store',credentials:'same-origin',signal:controller.signal}).then(async r=>{if(r.ok)setReading(await r.json());else setReading({status:'unavailable'})}).catch(()=>{if(!controller.signal.aborted)setReading({status:'unavailable'})});
   return ()=>controller.abort();
  },[]);
- async function run(){
-  if(attempted.current||!active||checkedAt===null||reading.status!=='ready')return;
+ async function run(mode:'manual'|'verification'='manual'){
+  if(attempted.current||reading.status!=='ready'||(mode==='manual'&&(!active||checkedAt===null)))return;
   attempted.current=true;setBusy(true);
   try{
-   const r=await fetch('/api/account/research/luna',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'x-radar-luna-mode':'manual'}});
+   const r=await fetch('/api/account/research/luna',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'x-radar-luna-mode':mode}});
    setReading(r.ok?await r.json():{status:'unavailable'});
   }catch{setReading({status:'unavailable'})}finally{setBusy(false)}
  }
@@ -29,7 +29,10 @@ export function LunaEventPanel({checkedAt,active}:{checkedAt:number|null;active:
  <div className="flex flex-wrap justify-between gap-2"><h2 className="font-semibold">GPT-6 Luna · Research contributor</h2><span className="badge">{reading.status==='disabled'?'Disabled':reading.status==='waiting'?'Waiting':reading.status==='unavailable'?'Unavailable':'Optional AI'}</span></div>
  <p className="muted text-sm">Interprets selected publisher reports, not verified events or price predictions. No private portfolio information is sent. Research scores and monitoring remain independent.</p>
  <p className="muted text-sm">Automatic daily screening prioritizes recent material news, then high-priority shortlist evidence gaps. Refreshing does not use OpenAI.</p>
- <button type="button" className="control" disabled={busy||reading.status!=='ready'||!active||checkedAt===null||attempted.current} onClick={run}>{busy?'Analyzing…':'Analyze one news event'}</button>
+ <button type="button" className="control" disabled={busy||reading.status!=='ready'||!active||checkedAt===null||attempted.current} onClick={()=>run('manual')}>{busy?'Analyzing…':'Analyze one news event'}</button>
+ <button type="button" className="control" disabled={busy||reading.status!=='ready'||attempted.current} onClick={()=>run('verification')}>{busy?'Analyzing…':'Review one shortlist stock'}</button>
+ {reading.status==='no-events'&&<p role="status" className="muted text-sm">No eligible fresh evidence to review.</p>}
+ {reading.status==='no-permit'&&<p role="status" className="muted text-sm">No unused eligible issue or budget available.</p>}
  <button type="button" className="control" disabled={diagnostic==='checking'||busy} onClick={diagnose}>Check AI model access (no inference)</button>
  {diagnostic&&<p role="status" className="text-sm">Model check: {diagnostic}</p>}
  {reading.reason&&<p className="text-sm">Failure reason: {reading.reason}</p>}

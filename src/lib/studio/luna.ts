@@ -37,9 +37,9 @@ export function parseResponse(raw:unknown):LunaDraft|null{
  if(typeof impact!=='string'||typeof risk!=='string'||typeof question!=='string'||[impact,risk,question].some(s=>!s.trim()||s.length>600))return null;
  return {impact,risk,question};}catch{return null}
 }
-export async function runLuna(feed:Feed,now:Date,reserve:(keys:string[])=>Promise<string|null>,infer:(request:ReturnType<typeof makeRequest>)=>Promise<unknown>,save:(report:LunaReport)=>Promise<void>,mode:'manual'|'automatic'='manual',verification:LunaEvent[]=[]){
+export async function runLuna(feed:Feed,now:Date,reserve:(keys:string[])=>Promise<string|null>,infer:(request:ReturnType<typeof makeRequest>)=>Promise<unknown>,save:(report:LunaReport)=>Promise<void>,mode:'manual'|'automatic'|'verification'='manual',verification:LunaEvent[]=[]){
  const scoped=mode==='automatic'?{...feed,items:feed.items.filter(item=>item.material&&now.valueOf()-Date.parse(item.publishedAt)<=24*3600_000)}:feed;
- const events=[...candidateEvents(scoped,now),...verification].filter(e=>Buffer.byteLength(JSON.stringify(makeRequest(e,now)))<=3000).slice(0,20);
+ const events=[...(mode==='verification'?[]:candidateEvents(scoped,now)),...verification].filter(e=>Buffer.byteLength(JSON.stringify(makeRequest(e,now)))<=3000).slice(0,20);
  if(!events.length)return 'no-events';
  try{
  const key=await reserve(events.map(e=>e.key)),event=events.find(e=>e.key===key);

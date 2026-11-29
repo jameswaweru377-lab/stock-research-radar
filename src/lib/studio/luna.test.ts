@@ -56,3 +56,10 @@ it('uses verification fallback when no material news qualifies',async()=>{
  const result=await runLuna({status:'ok',retrievedAt:now.toISOString(),items:[]},now,async keys=>keys[0],async request=>{expect(request.instructions).toContain('unverified research suggestions');return {status:'completed',usage:{input_tokens:100,output_tokens:100},output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({impact:'Missing peers',risk:'Coverage limited',question:'Check official filings'})}]}]}},async report=>{expect(report.kind).toBe('verification')},'automatic',[audit]);
  expect(result).toBe('completed');
 });
+
+it('explicit shortlist review selects only verification, never unrelated news',async()=>{
+ const audit={key:'b'.repeat(64),headline:'ABC shortlist evidence review',summary:'Limited peer coverage',publishedAt:now.toISOString(),source:'Radar evidence snapshot',symbols:['ABC'],kind:'verification' as const};
+ let keys:string[]=[];
+ await runLuna({status:'ok',retrievedAt:now.toISOString(),items:[event]},now,async k=>{keys=k;return null},async()=>null,async()=>{},'verification',[audit]);
+ expect(keys).toEqual([audit.key]);
+});

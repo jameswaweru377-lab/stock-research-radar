@@ -1,3 +1,4 @@
+import {marketSessionOpen} from "./market-session";
 import {deriveStudioSnapshot} from "./snapshot-logic";
 import type {StudioSnapshot} from "./types";
 
@@ -14,12 +15,7 @@ export const RISK_SOURCE="Alpaca IEX 5-minute bars" as const;
 export type RiskSignal={status:"ok"|"review"|"unavailable";asOf:string|null;change30m:number|null;change60m:number|null;drawdown:number|null};
 export type RiskReading={source:typeof RISK_SOURCE;checkedAt:string;sessionExpected:boolean;signals:Record<string,RiskSignal>};
 const unavailable=():RiskSignal=>({status:"unavailable",asOf:null,change30m:null,change60m:null,drawdown:null});
-const ny=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
-export function regularSessionExpected(now:Date){
- const parts=Object.fromEntries(ny.formatToParts(now).map(p=>[p.type,p.value]));
- const minute=Number(parts.hour)*60+Number(parts.minute);
- return !["Sat","Sun"].includes(parts.weekday)&&minute>=570&&minute<960;
-}
+export function regularSessionExpected(now:Date){return marketSessionOpen(now);}
 export function assessIntradayRisk(raw:unknown,now:Date):RiskSignal{
  if(!Array.isArray(raw)||raw.length>20)return unavailable();
  const rows:{time:number;close:number}[]=[];
