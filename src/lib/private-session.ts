@@ -43,5 +43,5 @@ export function clearSessionCookies(response: NextResponse) {
 }
 export function noCache(response: NextResponse) { response.headers.set("Cache-Control","private, no-store, max-age=0"); return response; }
 export function allowedOrigin(url: URL) {
-  return (url.protocol === "https:" && ["stock-research-radar.vercel.app","stock-research-radar-git-main-james-wawerus-projects.vercel.app","stock-research-radar-james-wawerus-projects.vercel.app"].includes(url.hostname)) || (process.env.NODE_ENV !== "production" && url.origin === "http://localhost:3000");
+  return ["https://stock-research-radar.vercel.app","https://stock-research-radar-git-main-james-wawerus-projects.vercel.app","https://stock-research-radar-james-wawerus-projects.vercel.app","https://stock-research-radar.jameswaweru377.workers.dev"].includes(url.origin) || (process.env.NODE_ENV !== "production" && url.origin === "http://localhost:3000");
 }
