@@ -45,5 +45,5 @@ export function applyIntradayRisk(snapshot:StudioSnapshot,reading:RiskReading|nu
   if(session&&(!signal||signal.status!=="ok")&&company.status==="researched")return {...company,status:"insufficient" as const,score:null,cautions:["Current intraday price-risk evidence unavailable; ranking withheld during expected regular trading hours.",...company.cautions]};
   return company;
  });
- return {...deriveStudioSnapshot(snapshot.market,companies,snapshot.news,new Date(snapshot.generatedAt)),discovery:snapshot.discovery};
+ return {...deriveStudioSnapshot(snapshot.market,companies,snapshot.news,new Date(snapshot.generatedAt)),discovery:snapshot.discovery,modelVersion:snapshot.modelVersion};
 }

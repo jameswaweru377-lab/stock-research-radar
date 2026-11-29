@@ -250,6 +250,11 @@ export function assessFundamentals(symbol: string, sec: SecResearchResult, price
   const shares = instantFacts(history, "sharesOutstanding", now, "shares", SHARES_MAX_AGE_DAYS)
     .find(fact => Number.isSafeInteger(fact.value) && fact.value > 0 &&
       ["EntityCommonStockSharesOutstanding", "CommonStockSharesOutstanding"].includes(fact.tag));
+  const equity = instantFacts(history, "stockholdersEquity", now)[0];
+  if(equity && equity.value>0 && shares && Math.abs(day(equity.end)!-day(shares.end)!)<=45*DAY_MS && price!==null && Number.isFinite(price) && price>0){
+    const multiple=price*shares.value/equity.value;
+    if(Number.isFinite(multiple)&&multiple>0)result.priceToBook={multiple,equityAsOf:equity.end,sharesAsOf:shares.end};
+  }
   if (income && income.value <= 0) {
     result.valuation = "Not meaningful";
     cautions.push("A P/E multiple is not meaningful without positive annual net income.");

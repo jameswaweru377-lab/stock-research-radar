@@ -67,7 +67,7 @@ export function applyNewsMonitor(snapshot:StudioSnapshot, reading:MonitorReading
     if ((needsRecheck||!hasNewsCoverage(news,company.symbol,!!company.discovery)) && company.status==="researched") return {...company,status:"insufficient" as const,score:null,cautions:["Research shortlist requires a fresh evidence check. Ranking withheld.",...company.cautions]};
     return company;
   });
-  return {...deriveStudioSnapshot(snapshot.market,companies,news,new Date(snapshot.generatedAt)),generatedAt:snapshot.generatedAt,discovery:snapshot.discovery};
+  return {...deriveStudioSnapshot(snapshot.market,companies,news,new Date(snapshot.generatedAt)),generatedAt:snapshot.generatedAt,discovery:snapshot.discovery,modelVersion:snapshot.modelVersion};
 }
 
 type Throttle = {notBefore:number; failures?:number};

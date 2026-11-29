@@ -133,6 +133,7 @@ function MarketCard({ market, companies }: { market: MarketResearch | null; comp
 function ResearchRow({ company, ranked, rank }: { company: CompanyResearch; ranked: boolean; rank?:number }) {
   const { fundamentals: f, performance: p } = company;
   const healthTone = f.financialHealth === "Strong" || f.financialHealth === "Healthy" ? "positive" : f.financialHealth === "Weak" ? "negative" : f.financialHealth === "Mixed" ? "caution" : "neutral";
+  const peerLabel = company.peerValuation?.basis === "industry" && company.peerValuation.medianPe !== null && f.pe !== null ? (f.pe < company.peerValuation.medianPe ? "Below peer median" : f.pe > company.peerValuation.medianPe ? "Above peer median" : "At peer median") : company.peerValuation && f.pe !== null ? "Limited peer data" : f.valuation;
   const valuationTone = f.valuation === "Higher multiple" ? "caution" : f.valuation === "Unassessed" || f.valuation === "Not meaningful" ? "neutral" : "info";
   const status = ranked ? "Evidence assessed" : company.status === "under-review" ? "Under review" : "Evidence incomplete";
   return <article className={styles.researchRow} aria-label={`Research profile ${company.symbol}`}>
@@ -142,7 +143,7 @@ function ResearchRow({ company, ranked, rank }: { company: CompanyResearch; rank
     </div>
     <div className={styles.performanceCell}><PerformanceChart evidence={p} spark/><div><span className={styles.returnValue} data-tone={p.status === "stale" ? "muted" : tone(p.returns["1y"])}>{pct(p.returns["1y"])}</span><span className={styles.returnLabel}>1Y price return</span><span className={styles.rowDate}>{p.status === "stale" ? "Stale" : p.asOf ? dayLabel(p.asOf) : "No close"}</span><MultiYearReturns evidence={p}/></div></div>
     <div className={styles.healthCell}><p>Financial health</p><Chip kind={healthTone}>{f.financialHealth}</Chip></div>
-    <div className={styles.valuationCell}><p>Valuation</p><Chip kind={valuationTone}>{f.valuation}</Chip></div>
+    <div className={styles.valuationCell}><p>Valuation</p><Chip kind={company.peerValuation?.basis === "neutral" ? "neutral" : valuationTone}>{peerLabel}</Chip></div>
     <Link href={`/stocks/${company.symbol}#risks`} className={styles.evidenceLink}>View evidence →</Link>
   </article>;
 }
@@ -150,7 +151,7 @@ function Shortlist({ companies,discovery }: { companies: CompanyResearch[];disco
   const { ranked, attention } = sortResearchEvidence(companies);
   return <section className={styles.shortlist} aria-labelledby="studio-shortlist">
     <div className={styles.sectionHeading}><SectionTitle id="studio-shortlist" icon="target">Your research shortlist</SectionTitle><More href="/screener">Core research</More></div>
-    <p className={styles.source} role="status">{ranked.length}/{RESEARCH_POOL_LIMIT} ranked · {companies.length}/{RESEARCH_POOL_LIMIT} research profiles. Ranked highest research score first. <Link href="/methodology" className="underline">Durable v2.1 methodology</Link>. {discovery && <>{discovery.sampled} listings scanned · {discovery.selected} daily discoveries · {discovery.sampleDate}. {discovery.reason ?? ""} <Link href="/market-discovery" className="underline">View daily discovery</Link></>}</p>
+    <p className={styles.source} role="status">{ranked.length}/{RESEARCH_POOL_LIMIT} ranked · {companies.length}/{RESEARCH_POOL_LIMIT} research profiles. Ranked highest research score first. <Link href="/methodology" className="underline">Durable v2.2 methodology</Link>. {discovery && <>{discovery.sampled} listings scanned · {discovery.selected} daily discoveries · {discovery.sampleDate}. {discovery.reason ?? ""} <Link href="/market-discovery" className="underline">View daily discovery</Link></>}</p>
     {ranked.length ? <div className={styles.researchRows}>{ranked.map((company,index) => <ResearchRow key={company.symbol} company={company} ranked={true} rank={index+1}/>)}</div> : <div className={`${styles.panel} ${styles.shortlistEmpty}`}><Empty>{companies.length?"No company currently meets all evidence requirements.":"Company research is not available yet."}</Empty></div>}
     {attention.length>0&&<details className={styles.unrankedProfiles} id="unranked-research"><summary>{attention.length} unranked companies · review or incomplete evidence</summary><div className={styles.researchRows}>{attention.map(company=><ResearchRow key={company.symbol} company={company} ranked={false}/>)}</div></details>}
   </section>;
