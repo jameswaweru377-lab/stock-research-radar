@@ -17,6 +17,7 @@ const navigation = [
   { href: "/market-analysis", label: "Market analysis", icon: "analysis" },
   { href: "/strategy-lab", label: "Strategy lab", icon: "lab" },
   { href: "/portfolio", label: "Paper portfolio", icon: "portfolio" },
+  { href: "/my-investment", label: "My Investment", icon: "portfolio" },
   { href: "/reports", label: "Reports", icon: "reports" },
   { href: "/developments", label: "Latest developments", icon: "reports" },
   { href: "/nightly", label: "Nightly review", icon: "nightly" },
@@ -32,6 +33,7 @@ const mainNavigation = [
   { href: "/market-analysis", label: "Market" },
   { href: "/watchlist", label: "Watchlist" },
   { href: "/portfolio", label: "Paper portfolio" },
+  { href: "/my-investment", label: "My Investment" },
   { href: "/reports", label: "Reports" },
 ] as const;
 
@@ -113,7 +115,7 @@ export function SiteHeader() {
             </Link>
           ))}
         </nav>
-        <span className="radar-nav-note">Research Studio <span aria-hidden="true">/</span> Paper only</span>
+        <span className="radar-nav-note">Research Studio <span aria-hidden="true">/</span> No live trading</span>
       </div>
           <form action="/screener" className="radar-search" role="search" aria-label="Search research names">
             <label htmlFor="global-search" className="sr-only">Find a symbol or company</label>
