@@ -4,12 +4,13 @@ type Currency = "USD" | "KES";
 type Rate = { rate: number; updatedAt: string };
 const usd = new Intl.NumberFormat("en-US", {style:"currency",currency:"USD"});
 const kes = new Intl.NumberFormat("en-KE", {style:"currency",currency:"KES"});
-const Context = createContext({currency:"USD" as Currency, select: (_value:Currency) => {}, rate:null as Rate|null, format:(value:number)=>usd.format(value)});
+const Context = createContext({currency:"USD" as Currency, select: (value:Currency) => {void value;}, rate:null as Rate|null, format:(value:number)=>usd.format(value)});
 export function CurrencyProvider({children}:{children:ReactNode}) {
  const [currency,setCurrency]=useState<Currency>("USD");
  const [rate,setRate]=useState<Rate|null>(null);
  useEffect(()=>{
-   try { if(localStorage.getItem("radar.currency")==="KES") setCurrency("KES"); } catch {}
+   let mounted=true;
+   queueMicrotask(()=>{if(!mounted)return;try { if(localStorage.getItem("radar.currency")==="KES") setCurrency("KES"); } catch {}});
    const controller=new AbortController();
    async function refresh(){
      try {
@@ -21,7 +22,7 @@ export function CurrencyProvider({children}:{children:ReactNode}) {
    }
    void refresh();
    const timer=setInterval(refresh,300000);
-   return ()=>{controller.abort();clearInterval(timer);};
+   return ()=>{mounted=false;controller.abort();clearInterval(timer);};
  },[]);
  function select(value:Currency){setCurrency(value);try{localStorage.setItem("radar.currency",value);}catch{}}
  function format(value:number){return !Number.isFinite(value)?"Unavailable":currency==="USD"?usd.format(value):rate?kes.format(value*rate.rate):"KES unavailable";}
