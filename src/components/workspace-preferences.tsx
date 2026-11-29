@@ -10,20 +10,20 @@ function subscribe(onChange: () => void) {
   return () => { observer.disconnect(); window.removeEventListener("storage", onChange); };
 }
 function getPreference() {
-  try { const value = localStorage.getItem("radar.theme"); return value === "light" || value === "dark" ? value : "system"; }
+  try { const value = localStorage.getItem("radar.theme"); return value === "light" || value === "system" ? value : "dark"; }
   catch { return document.documentElement.dataset.theme === "dark" ? "dark" : "light"; }
 }
 function select(theme: "light"|"dark"|"system") {
-    try { if(theme==="system") localStorage.removeItem("radar.theme"); else localStorage.setItem("radar.theme",theme); } catch {}
+    try { localStorage.setItem("radar.theme",theme); } catch {}
     const root = document.documentElement;
     root.setAttribute("data-theme-preference",theme);
     root.setAttribute("data-theme",theme==="system" ? window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light" : theme);
   }
 export function WorkspacePreferences() {
-  const preference = useSyncExternalStore(subscribe,getPreference,()=>"system");
+  const preference = useSyncExternalStore(subscribe,getPreference,()=>"dark");
   return <div className="studio-grid" data-layout="equal">
     <section className="panel studio-card"><h2 className="font-semibold">Personal display preferences</h2>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Preferred website theme">{(["light","dark","system"] as const).map(theme=><button key={theme} type="button" className={preference===theme?"action":"control"} aria-pressed={preference===theme} onClick={()=>select(theme)}>{theme==="light"?"Light":theme==="dark"?"Dark navy":"Use system"}</button>)}</div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Preferred website theme">{(["light","dark","system"] as const).map(theme=><button key={theme} type="button" className={preference===theme?"action":"control"} aria-pressed={preference===theme} onClick={()=>select(theme)}>{theme==="light"?"Light":theme==="dark"?"Dark":"Use system"}</button>)}</div>
       <p className="studio-meta">Saved in this browser. System mode follows the device preference when the site opens.</p>
       <dl className="studio-stat-grid"><div><dt>Display currency</dt><dd>USD</dd><small>US stock prices</small></div><div><dt>Research news time</dt><dd>EAT</dd><small>Africa/Nairobi</small></div></dl>
       <Link className="studio-link" href="/portfolio">Open contribution calculator →</Link>
