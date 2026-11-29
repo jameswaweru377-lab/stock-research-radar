@@ -44,7 +44,7 @@ async function boundedJson(response: Response): Promise<unknown> {
 export async function readActualInvestment(): Promise<ActualInvestment> {
   const {RADAR_INVESTMENT_ENABLED:enabled,RADAR_INVESTMENT_SHEET_ID:id,RADAR_GOOGLE_CLIENT_ID:clientId,RADAR_GOOGLE_CLIENT_SECRET:secret,RADAR_GOOGLE_REFRESH_TOKEN:refresh} = process.env;
   if (enabled !== "true" || !id || !/^[A-Za-z0-9_-]{20,100}$/.test(id) || !clientId || !secret || !refresh) throw new Error("Not configured");
-  const opts = {cache:"no-store",redirect:"error",signal:AbortSignal.timeout(9000)} as const;
+  const opts = {cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(9000)} as const;
   const token = await boundedJson(await fetch("https://oauth2.googleapis.com/token",{...opts,method:"POST",body:new URLSearchParams({client_id:clientId,client_secret:secret,refresh_token:refresh,grant_type:"refresh_token"})}));
   if (!token || typeof token !== "object" || !("access_token" in token) || typeof token.access_token !== "string") throw new Error("Authorization failed");
   const query = new URLSearchParams({valueRenderOption:"UNFORMATTED_VALUE",dateTimeRenderOption:"FORMATTED_STRING"});

@@ -74,7 +74,7 @@ describe("owner push registration and daily delivery",()=>{
     const fetcher=vi.fn(async(url:string|URL|Request,init?:RequestInit)=>{
       const u=String(url);
       if(u.includes("/rpc/radar_studio_push_claim"))return new Response(JSON.stringify([{digest:data.digest,ciphertext:data.ciphertext,consentedAt:"2026-11-27T09:00:00Z"}]));
-      if(u===endpoint){expect(init?.method).toBe("POST");expect(init?.redirect).toBe("error");expect((init?.body as Uint8Array).byteLength).toBe(0);expect(new Headers(init?.headers).get("Authorization")).toMatch(/^vapid t=/);return new Response(null,{status:410});}
+      if(u===endpoint){expect(init?.method).toBe("POST");expect(init?.redirect).toBe("manual");expect((init?.body as Uint8Array).byteLength).toBe(0);expect(new Headers(init?.headers).get("Authorization")).toMatch(/^vapid t=/);return new Response(null,{status:410});}
       return new Response(JSON.stringify("revoked"));
     });
     expect(await sendDailyReportPush("2026-11-27",{env,fetcher:fetcher as typeof fetch,clock:()=>timestamp})).toEqual({status:"attempted",attempted:1,accepted:0,expired:1});

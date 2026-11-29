@@ -113,7 +113,7 @@ describe("account API security boundary", () => {
     expect(mock.mock.calls[1][0]).toBe(providerHost + "/auth/v1/user");
     const requestHeaders = mock.mock.calls[1][1].headers as Headers;
     expect(requestHeaders.get("authorization")).toBe("Bearer " + token);
-    expect(mock.mock.calls[1][1].redirect).toBe("error");
+    expect(mock.mock.calls[1][1].redirect).toBe("manual");
   });
   it.each([{ is_anonymous: true }, { email_confirmed_at: null }, { role: "anon" }])("denies anonymous, unconfirmed or untrusted account", async change => {
     configure();

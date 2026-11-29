@@ -145,7 +145,7 @@ async function loadGroup(cohort: SecListingAssociation[], sampleDate: string, en
   const signal = AbortSignal.timeout(8_000);
   let response: Response;
   try {
-    response = await fetcher(url, { headers: { "APCA-API-KEY-ID": env.ALPACA_API_KEY!, "APCA-API-SECRET-KEY": env.ALPACA_API_SECRET!, Accept: "application/json" }, cache: "no-store", redirect: "error", signal });
+    response = await fetcher(url, { headers: { "APCA-API-KEY-ID": env.ALPACA_API_KEY!, "APCA-API-SECRET-KEY": env.ALPACA_API_SECRET!, Accept: "application/json" }, cache: "no-store", redirect: "manual", signal });
   } catch (error) { return fail(timedOut(error, signal) ? "Historical SIP request timed out." : "Historical SIP provider connection failed."); }
   if (!response.ok) {
     await response.body?.cancel().catch(() => {});

@@ -271,7 +271,7 @@ export function createNewsProvider(
     try {
       const response = await fetcher(url, {
         headers: { "APCA-API-KEY-ID": credentials.key, "APCA-API-SECRET-KEY": credentials.secret, Accept: "application/json" },
-        redirect: "error", signal: AbortSignal.timeout(8_000),
+        redirect: "manual", signal: AbortSignal.timeout(8_000),
         cache: "no-store",
       });
       if (!response.ok) return unavailable(statusReason(response.status));

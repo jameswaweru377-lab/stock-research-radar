@@ -51,7 +51,7 @@ describe("bounded price-only market discovery", () => {
     expect(url.searchParams.get("timeframe")).toBe("1Day");
     expect(url.searchParams.get("end")).toBe("2026-11-27T23:59:59Z");
     expect(Number(url.searchParams.get("limit"))).toBeLessThanOrEqual(10000);
-    expect(init).toMatchObject({ cache: "no-store", redirect: "error" });
+    expect(init).toMatchObject({ cache: "no-store", redirect: "manual" });
     expect(result).toMatchObject({ status: "partial", sampleDate: "2026-11-28", asOf: "2026-11-27", previousSession: "2026-11-25", ageDays: 1,
       coverage: { catalogAssociations: 5, eligibleAssociations: 4, sampled: 4, aligned: 3, unavailable: 1, estimatedRotationDays: 1 } });
     expect(result.benchmarkReturn).toBeCloseTo(2);

@@ -52,7 +52,7 @@ async function provider(cfg: Config, path: string, token?: string, init: Request
   if (token) headers.set("Authorization", "Bearer " + token);
   if (init.body) headers.set("Content-Type", "application/json");
   try {
-    return await fetch(cfg.base + path, { ...init, headers, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(9000) });
+    return await fetch(cfg.base + path, { ...init, headers, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(9000) });
   } catch { throw new AccountError("The account provider is unavailable. Your local data remains unchanged.", 503); }
 }
 async function verifyAccount(cfg: Config, token: string | null): Promise<VerifiedAccount | null> {

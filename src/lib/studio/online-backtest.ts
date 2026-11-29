@@ -91,7 +91,7 @@ async function verifyOwner(cfg: Config, token: string, fetcher: typeof fetch): P
   try {
     response = await fetcher(cfg.accountBase + "/auth/v1/user", {
       method: "GET", headers: { apikey: cfg.accountKey, Authorization: "Bearer " + token, Accept: "application/json" },
-      cache: "no-store", redirect: "error", credentials: "omit", signal: AbortSignal.timeout(9000),
+      cache: "no-store", redirect: "manual", credentials: "omit", signal: AbortSignal.timeout(9000),
     });
     if (response.status === 401 || response.status === 403) {
       void response.body?.cancel().catch(() => undefined);
@@ -245,7 +245,7 @@ export function createOnlineBacktestHandlers(options: Options = {}) {
         try {
           const response = await fetcher(cfg.endpoint, {
             method: "POST", headers: { Authorization: "Bearer " + cfg.researchToken, Accept: "application/json", "Content-Type": "application/json" },
-            body: requestBody, redirect: "error", credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(30_000),
+            body: requestBody, redirect: "manual", credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(30_000),
           });
           if (!response.ok) {
             void response.body?.cancel().catch(() => undefined);

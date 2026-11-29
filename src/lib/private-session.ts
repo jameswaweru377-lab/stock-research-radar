@@ -22,7 +22,7 @@ export function validSession(s: unknown): s is Session {
 }
 export async function authRequest(path: string, body?: object, token?: string) {
   const cfg = authConfig(); if (!cfg) throw new Error("Authentication unavailable");
-  return fetch(cfg.base + "/auth/v1/" + path, { method: body ? "POST" : "GET", headers: {apikey:cfg.key, ...(token ? {Authorization:"Bearer "+token}:{}), ...(body?{"Content-Type":"application/json"}:{})}, ...(body?{body:JSON.stringify(body)}:{}), cache:"no-store", redirect:"error", signal:AbortSignal.timeout(9000) });
+  return fetch(cfg.base + "/auth/v1/" + path, { method: body ? "POST" : "GET", headers: {apikey:cfg.key, ...(token ? {Authorization:"Bearer "+token}:{}), ...(body?{"Content-Type":"application/json"}:{})}, ...(body?{body:JSON.stringify(body)}:{}), cache:"no-store", redirect:"manual", signal:AbortSignal.timeout(9000) });
 }
 export async function ownerFor(token: unknown) {
   if (!validAccess(token)) return null;

@@ -86,7 +86,7 @@ async function boundedJson(response:Response,maxBytes:number):Promise<unknown>{
 }
 async function verifyOwner(request:Request,config:Config,fetcher:typeof fetch){
   const auth=cookieToken(request,config);let response:Response;
-  try{response=await fetcher(config.base+"/auth/v1/user",{headers:{apikey:config.publishable,Authorization:`Bearer ${auth}`,Accept:"application/json"},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(6000)});}catch{throw new PushError("Owner verification is unavailable.",503);}
+  try{response=await fetcher(config.base+"/auth/v1/user",{headers:{apikey:config.publishable,Authorization:`Bearer ${auth}`,Accept:"application/json"},cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(6000)});}catch{throw new PushError("Owner verification is unavailable.",503);}
   if(response.status===401||response.status===403){await response.body?.cancel();throw new PushError("Sign in to the owner account again.",401);}
   if(!response.ok){await response.body?.cancel();throw new PushError("Owner verification is unavailable.",503);}
   let user:unknown;try{user=await boundedJson(response,64_000);}catch{throw new PushError("Owner verification is unavailable.",503);}
@@ -101,7 +101,7 @@ async function requestBody(request:Request):Promise<Record<string,unknown>>{
 }
 type Rpc="radar_studio_push_account"|"radar_studio_push_claim"|"radar_studio_push_expire";
 async function rpc(config:Config,name:Rpc,params:Record<string,unknown>,fetcher:typeof fetch):Promise<unknown>{
-  const response=await fetcher(`${config.base}/rest/v1/rpc/${name}`,{method:"POST",headers:{apikey:config.publishable,Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify({...params,p_token:config.token,p_owner:config.owner}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(4000)});
+  const response=await fetcher(`${config.base}/rest/v1/rpc/${name}`,{method:"POST",headers:{apikey:config.publishable,Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify({...params,p_token:config.token,p_owner:config.owner}),cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(4000)});
   if(!response.ok){await response.body?.cancel();throw new PushError("Push consent storage is unavailable.",503);}
   return boundedJson(response,24_000);
 }
@@ -160,7 +160,7 @@ export async function sendDailyReportPush(session:string,deps:Dependencies={}):P
     const results=await Promise.all(targets.map(async(row)=>{
       try{
         // No data => no stored subscription p256dh/auth keys and no encryption content-encoding needed.
-        const endpoint=row.endpoint!;const response=await fetcher(endpoint,{method:"POST",headers:{Authorization:signVapid(endpoint,config,now),TTL:"3600",Urgency:"normal",Topic:"radar-daily-report","Content-Length":"0"},body:new Uint8Array(0),redirect:"error",cache:"no-store",signal:AbortSignal.timeout(5000)});
+        const endpoint=row.endpoint!;const response=await fetcher(endpoint,{method:"POST",headers:{Authorization:signVapid(endpoint,config,now),TTL:"3600",Urgency:"normal",Topic:"radar-daily-report","Content-Length":"0"},body:new Uint8Array(0),redirect:"manual",cache:"no-store",signal:AbortSignal.timeout(5000)});
         const expired=response.status===404||response.status===410;const accepted=response.ok;await response.body?.cancel();
         if(expired)try{await rpc(config,"radar_studio_push_expire",{p_endpoint_digest:row.digest,p_consented_at:row.consentedAt},fetcher);}catch{/* No retry and no provider details. */}
         return {accepted,expired};

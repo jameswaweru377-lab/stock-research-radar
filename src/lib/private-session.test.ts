@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { allowedOrigin, validAccess, validRefresh, validSession, isOwner } from "./private-session";
+import { describe, expect, it, vi } from "vitest";
+import { allowedOrigin, validAccess, validRefresh, validSession, isOwner, ownerFor } from "./private-session";
 describe("private site authentication",()=>{
  it("rejects malformed provider tokens",()=>{expect(validAccess("bad")).toBe(false);expect(validRefresh("abc;evil")).toBe(false);expect(validSession({access_token:"a.b.c",refresh_token:"0123456789",expires_in:0})).toBe(false);});
  it("rejects untrusted redirect origins",()=>{expect(allowedOrigin(new URL("https://stock-research-radar.vercel.app.evil.test"))).toBe(false);expect(allowedOrigin(new URL("https://stock-research-radar.vercel.app"))).toBe(true);});
  it("allows the exact Cloudflare deployment and rejects unrelated origins",()=>{expect(allowedOrigin(new URL("https://stock-research-radar.jameswaweru377.workers.dev"))).toBe(true);expect(allowedOrigin(new URL("https://stock-research-radar.jameswaweru377.workers.dev.evil.test"))).toBe(false);expect(allowedOrigin(new URL("https://stock-research-radar.jameswaweru377.workers.dev:8443"))).toBe(false);});
  it("requires the configured immutable owner UUID",()=>{const old=process.env.RADAR_INVESTMENT_OWNER_ID;try{delete process.env.RADAR_INVESTMENT_OWNER_ID;expect(isOwner("any")).toBe(false);process.env.RADAR_INVESTMENT_OWNER_ID="owner";expect(isOwner("owner")).toBe(true);expect(isOwner("other")).toBe(false);}finally{if(old===undefined)delete process.env.RADAR_INVESTMENT_OWNER_ID;else process.env.RADAR_INVESTMENT_OWNER_ID=old;}});
 });
+
+it("rejects provider redirects without forwarding credentials",async()=>{vi.stubEnv("SUPABASE_URL","https://abcdefghijklmnopqrst.supabase.co");vi.stubEnv("SUPABASE_PUBLISHABLE_KEY","sb_publishable_abcdefghijklmnopqrstuvwxyz");const fetcher=vi.fn(async()=>new Response(null,{status:302,headers:{Location:"https://other.invalid"}}));vi.stubGlobal("fetch",fetcher);try{await expect(ownerFor("a.b.c")).rejects.toThrow("Authentication temporarily unavailable");expect(fetcher).toHaveBeenCalledTimes(1);expect(fetcher.mock.calls[0]).toEqual([expect.any(String),expect.objectContaining({redirect:"manual"})]);}finally{vi.unstubAllGlobals();vi.unstubAllEnvs();}});

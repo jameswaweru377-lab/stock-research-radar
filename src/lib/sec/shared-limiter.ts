@@ -15,7 +15,7 @@ export function createSharedSecLimiter(env:Env=process.env,fetcher:Fetcher=fetch
   for(let attempt=0;attempt<25;attempt++){
    if(Date.now()-start>6000)throw new Error('SEC shared request queue is busy.');
    let response:Response;
-   try{response=await fetcher(c.origin+'/rest/v1/rpc/radar_reserve_sec_slot',{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({p_token:c.token}),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(2000)});}catch{throw new Error('SEC shared request gate is unreachable.');}
+   try{response=await fetcher(c.origin+'/rest/v1/rpc/radar_reserve_sec_slot',{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({p_token:c.token}),cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(2000)});}catch{throw new Error('SEC shared request gate is unreachable.');}
    if(!response.ok)throw new Error('SEC shared request gate rejected the reservation.');
    let delay:unknown;try{delay=await response.json();}catch{throw new Error('SEC shared request gate returned invalid data.');}
    if(typeof delay!=='number'||!Number.isSafeInteger(delay)||delay<0||delay>1500)throw new Error('SEC shared request gate returned an invalid wait.');
