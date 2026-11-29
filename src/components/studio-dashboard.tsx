@@ -6,6 +6,7 @@ import Link from "next/link";
 import { MultiYearReturns } from "./multi-year-returns";
 import { CompanyLogo } from "./company-logo";
 import { useNewsMonitor } from "./news-monitor";
+import { LunaEventPanel } from "./luna-event-panel";
 import { useIntradayRisk } from "./intraday-risk-monitor";
 import { applyIntradayRisk } from "../lib/studio/intraday-risk";
 import { applyNewsMonitor } from "../lib/studio/news-monitor";
@@ -281,5 +282,5 @@ export function StudioDashboard() {
     const refresh = window.setInterval(() => { if (document.visibilityState === "visible" && Date.now() - lastRequested.current >= AUTOMATIC_REFRESH) setRequestVersion(version => version + 1); }, AUTOMATIC_REFRESH);
     return () => { controller.abort(); window.clearTimeout(cooldown); window.clearInterval(refresh); };
   }, [requestVersion]);
-  return <StudioDashboardView snapshot={displayedSnapshot} riskStatus={risk.label+" · "+(!monitor.enabled?"News monitoring off":monitor.reading.state==="failed"?"News check unavailable":monitor.reading.checkedAt!==null?"News checked "+timestamp(new Date(monitor.reading.checkedAt).toISOString()):"Checking material news")} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/>
+  return <><StudioDashboardView snapshot={displayedSnapshot} riskStatus={risk.label+" · "+(!monitor.enabled?"News monitoring off":monitor.reading.state==="failed"?"News check unavailable":monitor.reading.checkedAt!==null?"News checked "+timestamp(new Date(monitor.reading.checkedAt).toISOString()):"Checking material news")} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/><LunaEventPanel checkedAt={monitor.reading.checkedAt} active={monitor.enabled&&monitor.reading.state==="ready"}/></>
 }
