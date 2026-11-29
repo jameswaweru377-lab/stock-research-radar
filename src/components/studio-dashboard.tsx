@@ -1,5 +1,6 @@
 "use client";
 
+import { useCurrency } from "./currency";
 import Link from "next/link";
 import { MultiYearReturns } from "./multi-year-returns";
 import { CompanyLogo } from "./company-logo";
@@ -16,7 +17,6 @@ import styles from "./studio-dashboard.module.css";
 import { chartPeriods, chartSeries, selectChartPeriod, chartReturn, type StockChartPeriod } from "../lib/studio/stock-chart";
 import { MarketHeatmap, ResearchTreemap, comparableMoves } from "./market-heatmap";
 
-const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 const axisNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 const day = new Intl.DateTimeFormat("en-GB", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const month = new Intl.DateTimeFormat("en-GB", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -24,7 +24,6 @@ const clock = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short",
 const asDate = (value: string | null) => value && Number.isFinite(Date.parse(value)) ? new Date(value) : null;
 const dayLabel = (value: string | null) => { const parsed = asDate(value); return parsed ? day.format(parsed) : "Unavailable"; };
 const timestamp = (value: string | null) => { const parsed = asDate(value); return parsed ? `${clock.format(parsed)} EAT` : "Unavailable"; };
-const price = (value: number | null) => value !== null && Number.isFinite(value) ? money.format(value) : "Unavailable";
 const pct = (value: number | null) => value !== null && Number.isFinite(value) ? `${value > 0 ? "+" : ""}${value.toFixed(1)}%` : "Unavailable";
 const tone = (value: number | null) => value === null || !Number.isFinite(value) ? "muted" : value > 0 ? "positive" : value < 0 ? "negative" : "neutral";
 
@@ -83,11 +82,14 @@ export function chartGeometry(points: ClosePoint[], width: number, height: numbe
 }
 
 function PerformanceChart({ evidence, spark = false }: { evidence: PerformanceEvidence; spark?: boolean }) {
+  const { format: formatMoney } = useCurrency();
+  const price = (value: number | null) => value === null ? "Unavailable" : formatMoney(value);
+  const {currency,rate} = useCurrency();
   const id = useId();
   const chart = evidence.status === "unavailable" ? null : chartGeometry(evidence.points, spark ? 120 : 620, spark ? 44 : 156);
   if (!chart) return <div className={spark ? styles.sparkEmpty : styles.chartEmpty} role="status"><span>{spark ? "Chart unavailable" : "No validated historical chart available"}</span></div>;
   const first = evidence.points[0], last = evidence.points[evidence.points.length - 1];
-  const caption = `${evidence.symbol} split-adjusted daily closing price chart, ${dayLabel(first.date)} to ${dayLabel(last.date)}, USD. First close ${price(first.close)}, last close ${price(last.close)}.`;
+  const caption = `${evidence.symbol} split-adjusted daily closing price chart, ${dayLabel(first.date)} to ${dayLabel(last.date)}, ${currency} (current FX for display). First close ${price(first.close)}, last close ${price(last.close)}.`;
   const lineTone = evidence.status === "stale" ? "muted" : last.close < first.close ? "negative" : last.close > first.close ? "positive" : "muted";
   if (spark) return <svg className={styles.spark} data-tone={lineTone} viewBox="0 0 120 46" preserveAspectRatio="none" role="img" aria-label={caption}><path d={chart.area} className={styles.sparkArea}/><path d={chart.line} className={styles.sparkLine} vectorEffect="non-scaling-stroke"/></svg>;
   const ticks = Array.from({length: 5}, (_, index) => chart.top - (chart.top - chart.bottom) * index / 4);
@@ -95,7 +97,7 @@ function PerformanceChart({ evidence, spark = false }: { evidence: PerformanceEv
   return <svg className={styles.marketChart} data-tone={lineTone} role="img" aria-labelledby={`${id}-title`} viewBox="0 0 680 190" preserveAspectRatio="xMidYMid meet">
     <title id={`${id}-title`}>{caption}</title>
     <g transform="translate(52 7)">
-      {ticks.map((tick, index) => <g key={index}><line x1="0" y1={index * 39} x2="620" y2={index * 39} className={styles.chartGrid}/><text x="-7" y={index * 39 + 4} textAnchor="end" className={styles.chartLabel}>{axisNumber.format(tick)}</text></g>)}
+      {ticks.map((tick, index) => <g key={index}><line x1="0" y1={index * 39} x2="620" y2={index * 39} className={styles.chartGrid}/><text x="-7" y={index * 39 + 4} textAnchor="end" className={styles.chartLabel}>{currency === "USD" ? axisNumber.format(tick) : rate ? axisNumber.format(tick * rate.rate) : "N/A"}</text></g>)}
       <defs><linearGradient id={`${id}-fill`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart-color)" stopOpacity=".42"/><stop offset="100%" stopColor="var(--chart-color)" stopOpacity=".02"/></linearGradient></defs><path d={chart.area} fill={`url(#${id}-fill)`}/>
       <path d={chart.line} className={styles.marketLine} vectorEffect="non-scaling-stroke"/>
       <circle cx={chart.lastX} cy={chart.lastY} r="3.1" className={styles.chartDot}/>
@@ -113,6 +115,8 @@ export function sortResearchEvidence(companies: CompanyResearch[]) {
   return { ranked, attention };
 }
 function MarketCard({ market, companies }: { market: MarketResearch | null; companies: CompanyResearch[] }) {
+  const { format: formatMoney } = useCurrency();
+  const price = (value: number | null) => value === null ? "Unavailable" : formatMoney(value);
   const evidence = market?.performance;
   const [period, setPeriod] = useState<StockChartPeriod>("1m");
   const points = selectChartPeriod(chartSeries(evidence ?? null).points, period);
@@ -202,6 +206,8 @@ function usePaperSummary() {
   }, [raw]);
 }
 function PortfolioCard({ portfolio, status }: { portfolio: PaperSummary | null; status?: string }) {
+  const { format: formatMoney } = useCurrency();
+  const price = (value: number | null) => value === null ? "Unavailable" : formatMoney(value);
   return <section className={`${styles.panel} ${styles.portfolio}`} aria-labelledby="studio-portfolio">
     <SectionTitle id="studio-portfolio" icon="layers">Paper portfolio</SectionTitle>
     <p className={styles.description}>Simulated portfolio</p>
