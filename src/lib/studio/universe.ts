@@ -53,8 +53,20 @@ export function assessUniverseNewsFreshness(evidence:NewsEvidence,now=new Date()
  }
  return evidence;
 }
+/** Next may return stale data while revalidation runs. Give the existing bounded
+ * provider cache one synchronous opportunity to refresh; concurrent callers
+ * still share pendingNews and provider cooldowns. Never relabel stale evidence. */
+export async function refreshStaleUniverseNews(cached:NewsEvidence,load:()=>Promise<NewsEvidence>,now=new Date()):Promise<NewsEvidence>{
+ const age=now.valueOf()-Date.parse(cached.retrievedAt??"");
+ const assessed=assessUniverseNewsFreshness(cached,now);
+ if(Number.isFinite(age)&&age>=-60_000&&age<=300_000)return assessed;
+ try{
+  const refreshed=assessUniverseNewsFreshness(await load(),new Date());
+  if(refreshed.status==="ok"||refreshed.items.length)return refreshed;
+  return {...assessed,status:"unavailable",reason:(assessed.reason??"")+" Live refresh was unavailable."};
+ }catch{return {...assessed,status:"unavailable",reason:(assessed.reason??"")+" Live refresh was unavailable."};}
+}
 export async function getUniverseNews():Promise<NewsEvidence>{
- if(!pendingNews)pendingNews=(process.env.NODE_ENV==="test"?loadUniverseNews():cachedUniverseNews()).finally(()=>{pendingNews=undefined;});
- const result=await pendingNews;
- return process.env.NODE_ENV==="test"?result:assessUniverseNewsFreshness(result);
+ if(!pendingNews)pendingNews=(process.env.NODE_ENV==="test"?loadUniverseNews():(async()=>refreshStaleUniverseNews(await cachedUniverseNews(),loadUniverseNews))()).finally(()=>{pendingNews=undefined;});
+ return pendingNews;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { getUniversePerformance, getUniverseNews, researchCohorts } from "./universe";
+import { getUniversePerformance, getUniverseNews, researchCohorts, refreshStaleUniverseNews } from "./universe";
 import type { NewsEvidence, PerformanceEvidence } from "./types";
 import { researchSymbols } from "../data/seed";
 import { getPerformanceBundle } from "./performance";
@@ -45,5 +45,23 @@ describe("shared normalized universe freshness",()=>{
    expect(stale.reason).toMatch(/stale/i);
    expect(stale.items[0].material).toBe(true);
    expect(assessUniverseNewsFreshness(n(["NVDA"]),new Date("2026-11-29T00:01:00Z")).status).toBe("ok");
+ });
+});
+
+describe("bounded stale-cache recovery",()=>{
+ it("refreshes stale cached news once and preserves a genuinely fresh result",async()=>{
+  const now=new Date();
+  const old={...n(["AAPL"]),retrievedAt:new Date(now.valueOf()-301000).toISOString()};
+  const fresh={...n(["AAPL"]),retrievedAt:now.toISOString()};
+  const loader=vi.fn().mockResolvedValue(fresh);
+  expect((await refreshStaleUniverseNews(old,loader,now)).status).toBe("ok");
+  expect(loader).toHaveBeenCalledTimes(1);
+  await refreshStaleUniverseNews(fresh,loader,now);
+  expect(loader).toHaveBeenCalledTimes(1);
+ });
+ it("fails closed when a stale cache cannot be refreshed",async()=>{
+  const now=new Date();
+  const stale={...n(["AAPL"],true),retrievedAt:new Date(now.valueOf()-301000).toISOString()};
+  expect(await refreshStaleUniverseNews(stale,vi.fn().mockRejectedValue(Error("provider unavailable")),now)).toMatchObject({status:"unavailable",items:stale.items});
  });
 });
