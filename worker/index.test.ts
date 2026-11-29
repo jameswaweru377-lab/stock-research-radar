@@ -135,3 +135,64 @@ it("serves a safe local workflow policy without forwarding the internal processo
  expect((await worker.fetch(request("/api/studio/workflow"))).status).toBe(404);
  expect(upstream).not.toHaveBeenCalled();
 });
+
+describe("progressive edge login", () => {
+  const enabled = {RADAR_EDGE_LOGIN_ENABLED:"true"};
+  it("serves the public login and its own assets without any Vercel requests", async () => {
+    const {worker,upstream}=setup();
+    const login=await worker.fetch(request("/login?error=denied"),enabled);
+    expect(login.status).toBe(200);
+    expect(login.headers.get("X-Radar-Origin")).toBe("cloudflare");
+    expect(login.headers.get("Cache-Control")).toContain("no-store");
+    expect(login.headers.get("Content-Security-Policy")).toContain("form-action 'self'");
+    const html=await login.text();
+    expect(html).toContain('name="radar-frontend" content="edge-login"');
+    expect(html).toContain('href="/api/auth/google"');
+    expect(html).toContain('method="post" action="/api/account"');
+    expect(html).not.toContain("error=denied");
+    for(const [path,type] of [["/edge-ui/login.v1.css","text/css"],["/edge-ui/login.v1.js","text/javascript"]]){
+      const asset=await worker.fetch(request(path),enabled);
+      expect(asset.headers.get("Content-Type")).toContain(type);
+      expect((await asset.text()).length).toBeGreaterThan(100);
+    }
+    const head=await worker.fetch(request("/login",{method:"HEAD"}),enabled);
+    expect(head.status).toBe(200);
+    expect(await head.text()).toBe("");
+    expect(upstream).not.toHaveBeenCalled();
+  });
+  it("keeps RSC navigation, private pages and the authentication API on Vercel", async () => {
+    for(const [path,init] of [
+      ["/login?_rsc=fixture",{}],
+      ["/login",{headers:{RSC:"1"}}],
+      ["/login",{headers:{"Next-Router-Prefetch":"1"}}],
+      ["/",{headers:{Cookie:"__Host-radar-access=fixture"}}],
+      ["/api/auth/google",{}],
+      ["/api/account",{method:"POST",headers:{Origin:edge,"Content-Type":"application/json"},body:"{}"}]
+    ] as [string,RequestInit][]){
+      const {worker,upstream}=setup();
+      expect((await worker.fetch(request(path,init),enabled)).headers.get("X-Radar-Origin")).toBe("vercel");
+      expect(upstream).toHaveBeenCalledTimes(1);
+    }
+    const {worker,upstream}=setup();
+    expect((await worker.fetch(request("/login"),{RADAR_EDGE_LOGIN_ENABLED:"false"})).headers.get("X-Radar-Origin")).toBe("vercel");
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+  it("does not allow writes to local frontend assets or unauthorized hosts", async () => {
+    const {worker,upstream}=setup();
+    expect((await worker.fetch(request("/edge-ui/login.v1.js",{method:"POST",headers:{Origin:edge}}),enabled)).status).toBe(405);
+    expect((await worker.fetch(new Request("https://evil.example/login"),enabled)).status).toBe(421);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+  it("serves only allowlisted, correctly typed public assets and strips credentials", async () => {
+    const {worker,upstream}=setup();
+    const fetchAsset=vi.fn(async(_request:Request)=>new Response("font",{headers:{"Content-Type":"font/woff2"}}));
+    const result=await worker.fetch(request("/fonts/InterVariable.woff2",{headers:{Cookie:"__Host-radar-access=fixture",Authorization:"Bearer fixture"}}),{...enabled,ASSETS:{fetch:fetchAsset}});
+    expect(result.headers.get("X-Radar-Origin")).toBe("cloudflare");
+    expect(fetchAsset.mock.calls[0][0].headers.has("Cookie")).toBe(false);
+    expect(fetchAsset.mock.calls[0][0].headers.has("Authorization")).toBe(false);
+    expect(upstream).not.toHaveBeenCalled();
+    const bad=vi.fn(async(_request:Request)=>new Response("<html>wrong asset</html>",{headers:{"Content-Type":"text/html"}}));
+    expect((await worker.fetch(request("/radar-192.png"),{...enabled,ASSETS:{fetch:bad}})).headers.get("X-Radar-Origin")).toBe("vercel");
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+});
