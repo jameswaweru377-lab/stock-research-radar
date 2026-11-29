@@ -82,18 +82,19 @@ export function deriveCompanyResearch(profile:Profile, performance:PerformanceEv
  if(!catalysts.length)cautions.push("No verified upcoming issuer event in the available calendar; future catalysts and competitive position remain unassessed.");
  return {...profile,performance,fundamentals,status:"researched",score,reasons,cautions,methodology};
 }
-export function deriveStudioSnapshot(market:MarketResearch, companies:CompanyResearch[],news:NewsEvidence,now=new Date(),applyPeerValuation=false):StudioSnapshot {
+export function deriveStudioSnapshot(market:MarketResearch, companies:CompanyResearch[],news:NewsEvidence,now=new Date(),applyPeerValuation=false,externalPeers:Record<string,CompanyResearch[]>={}):StudioSnapshot {
  // Same-industry, same fiscal-period/source and price-session evidence only.
  // A small or unavailable peer sample is neutral rather than a cheap-stock bonus.
  const adjusted=applyPeerValuation?companies.map(company=>{
-  const peers=deriveSectorContext(company,companies).valuationComparison;
+  const independent=deriveSectorContext(company,externalPeers[company.symbol]??[]).valuationComparison;
+  const peers=independent.sampleCount>=3?independent:deriveSectorContext(company,companies).valuationComparison;
   const comparable=peers.sampleCount>=3&&peers.companyPe!==null&&peers.medianPe!==null&&peers.medianPe>0;
   const valuation=comparable?Math.round(clamp(50+35*Math.log2(peers.medianPe!/peers.companyPe!))):50;
   const peerValuation={medianPe:comparable?peers.medianPe:null,sampleCount:peers.sampleCount,score:valuation,basis:comparable?"industry" as const:"neutral" as const};
   if(company.status!=="researched"||!company.methodology||company.score===null)return {...company,peerValuation};
   const components={...company.methodology.components,valuation};
   const score=Math.round(.30*components.financialHealth+.25*components.growth+.20*valuation+.10*components.trend+.15*components.risk);
-  return {...company,peerValuation,score,methodology:{...company.methodology,version:"durable-v2.2" as const,components},reasons:[...company.reasons.filter(r=>!r.startsWith("Durable v2.1 research priority:")),comparable?`Industry-relative annual P/E compared with ${peers.sampleCount} matched tracked peers.`:"Insufficient comparable industry P/E coverage; valuation contribution is neutral.", "Durable v2.2: analyst consensus unverified; growth retains 25% and analyst ratings contribute 0% until validated."]};
+  return {...company,peerValuation,score,methodology:{...company.methodology,version:"durable-v2.2" as const,components},reasons:[...company.reasons.filter(r=>!r.startsWith("Durable v2.1 research priority:")&&!r.startsWith("Industry-relative annual P/E")&&!r.startsWith("Insufficient comparable industry P/E")&&!r.startsWith("Durable v2.2:")), ...(independent.sampleCount>=3?[`Independently verified SEC and price peer evidence: ${externalPeers[company.symbol].map(p=>p.symbol).join(", ")}.`]:[]),comparable?`Industry-relative annual P/E compared with ${peers.sampleCount} matched peers.`:"Insufficient comparable industry P/E coverage; valuation contribution is neutral.", "Durable v2.2: analyst consensus unverified; growth retains 25% and analyst ratings contribute 0% until validated."]};
  }):[...companies];
  const sorted=adjusted.sort((a,b)=>{const priority=(v:CompanyResearch)=>v.status==='researched'?0:v.status==='under-review'?1:2;return priority(a)-priority(b)||(b.score??-1)-(a.score??-1)||a.symbol.localeCompare(b.symbol);});
  const ranked=sorted.filter(c=>c.status==='researched');const review=sorted.filter(c=>c.status==='under-review');

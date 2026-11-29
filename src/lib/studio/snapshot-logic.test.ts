@@ -66,3 +66,23 @@ it("uses only matched industry peers for valuation, with neutral insufficient co
  expect(full.methodology?.components.valuation).toBeGreaterThan(50);
  expect(full.methodology?.version).toBe("durable-v2.2");
 });
+
+it("recalculates shortlist using independently verified external comparison evidence without ranking peers",async()=>{
+ const {verifiedPeerContext}=await import("./verified-peer-evidence");
+ const company=deriveCompanyResearch(profile,p('TEST'),f(),news,market(),now);
+ const other={...company,symbol:'OTHER',industry:'Other industry',performance:p('OTHER'),fundamentals:f({symbol:'OTHER'}),methodology:{...company.methodology!,components:{...company.methodology!.components,financialHealth:90}}};
+ const baseline=deriveStudioSnapshot(market(),[company,other],news,now,true);
+ const before=baseline.companies.find(c=>c.symbol==='TEST')!;
+ expect(baseline.companies[0].symbol).toBe('OTHER');
+ const sec=(symbol:string,cik:string,sic='7372')=>({status:'ok' as const,source:'SEC EDGAR',symbol,company:symbol,cik,retrievedAt:now.toISOString(),facts:[],history:{},ratios:[],filings:[],identity:{entityType:'operating',sic,sicDescription:'Software',listings:[{symbol,exchange:'NASDAQ'}]}});
+ const evidence=(symbol:string,cik:string,sic='7372',asOf='2025-12-31')=>({sec:sec(symbol,cik,sic),performance:p(symbol),fundamentals:f({symbol,pe:40,asOf})});
+ const peers=verifiedPeerContext(company,sec('TEST','1'),[evidence('AAA','2'),evidence('BBB','3'),evidence('CCC','4'),evidence('BAD','5','9999'),evidence('OLD','6','7372','2024-12-31'),evidence('DUP','2')]);
+ expect(peers.map(c=>c.symbol)).toEqual(['AAA','BBB','CCC']);
+ const after=deriveStudioSnapshot(market(),baseline.companies,news,now,true,{TEST:peers});
+ expect(after.companies).toHaveLength(2);
+ expect(after.companies[0].symbol).toBe('TEST');
+ expect(after.companies[0].peerValuation).toMatchObject({basis:'industry',sampleCount:3,medianPe:40,score:85});
+ expect(after.companies[0].score).toBe(before.score!+7);
+ const rejected=deriveStudioSnapshot(market(),baseline.companies,news,now,true,{TEST:peers.slice(0,2)});
+ expect(rejected.companies.find(c=>c.symbol==='TEST')?.score).toBe(before.score);
+});

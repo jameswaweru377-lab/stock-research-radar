@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 type EventInput={id:string;headline:string;summary:string;publishedAt:string;source:string;symbols:string[];unconfirmedSymbols?:string[];category:string;material:boolean};
 type Feed={status:string;retrievedAt:string|null;items:EventInput[]};
 export type LunaEvent={compactSummary?:string;key:string;headline:string;summary:string;publishedAt:string;source:string;symbols:string[];kind?:'verification';memberKeys?:string[]};
-export type LunaDraft={impact:string;risk:string;question:string};
+export type LunaDraft={impact:string;risk:string;question:string;peerSuggestions?:{symbol:string;peers:string[]}[]};
 export type LunaReport=LunaDraft & {key:string;headline:string;symbols:string[];publishedAt:string;generatedAt:string;source?:string;kind?:'verification';memberKeys?:string[]};
 const clean=(s:string,max:number)=>s.replace(/\s+/g,' ').trim().slice(0,max);
 export function candidateEvents(feed:Feed,now:Date):LunaEvent[]{
@@ -27,8 +27,8 @@ export function makeRequest(event:LunaEvent,now:Date=new Date()){
  const {memberKeys,compactSummary,...payload}=event;
  const grouped=!!memberKeys?.length;
  const fields={impact:{type:'string'},risk:{type:'string'},question:{type:'string'}};
- const schema=grouped?{type:'object',additionalProperties:false,required:['reviews'],properties:{reviews:{type:'array',items:{type:'object',additionalProperties:false,required:['symbol','impact','risk','question'],properties:{symbol:{type:'string',enum:event.symbols},...fields}}}}}:{type:'object',additionalProperties:false,required:['impact','risk','question'],properties:fields};
- return {model:'gpt-6-luna',store:false,service_tier:'default',tools:[],max_output_tokens:500,reasoning:{effort:grouped?'none':'low'},instructions:instructions+(grouped?' Return exactly one review per supplied ticker. Each impact, risk and question must be a concise phrase under 100 characters. ':'')+(event.kind==='verification'?' This is a shortlist evidence review, not news. Identify missing evidence, suggest comparable issuers or official source checks only as unverified research suggestions; never invent peer multiples or modify scores. ':'')+` Current UTC time: ${now.toISOString()}. The publication age is computed by the server. A nonnegative age means publication is not a future date. Do not infer the current date from training data.`,input:JSON.stringify({...payload,publicationAgeMinutes:Math.floor((now.valueOf()-Date.parse(event.publishedAt))/60000)}),text:{format:{type:'json_schema',name:'research_draft',strict:true,schema}}};
+ const schema=grouped?{type:'object',additionalProperties:false,required:['reviews'],properties:{reviews:{type:'array',items:{type:'object',additionalProperties:false,required:['symbol','impact','risk','question','peers'],properties:{symbol:{type:'string',enum:event.symbols},...fields,peers:{type:'array',items:{type:'string'}}}}}}}:{type:'object',additionalProperties:false,required:['impact','risk','question'],properties:fields};
+ return {model:'gpt-6-luna',store:false,service_tier:'default',tools:[],max_output_tokens:500,reasoning:{effort:grouped?'none':'low'},instructions:instructions+(grouped?' Return exactly one review per supplied ticker. Each impact, risk and question must be a concise phrase under 80 characters. For missing peer valuation, nominate up to four listed US peer ticker symbols in peers; otherwise return an empty array. ':'')+(event.kind==='verification'?' This is a shortlist evidence review, not news. Identify missing evidence, suggest comparable issuers or official source checks only as unverified research suggestions; never invent peer multiples or modify scores. ':'')+` Current UTC time: ${now.toISOString()}. The publication age is computed by the server. A nonnegative age means publication is not a future date. Do not infer the current date from training data.`,input:JSON.stringify({...payload,publicationAgeMinutes:Math.floor((now.valueOf()-Date.parse(event.publishedAt))/60000)}),text:{format:{type:'json_schema',name:'research_draft',strict:true,schema}}};
 }
 function record(x:unknown):x is Record<string,unknown>{return !!x&&typeof x==='object'&&!Array.isArray(x)}
 export function parseResponse(raw:unknown,symbols?:string[]):LunaDraft|null{
@@ -40,7 +40,8 @@ export function parseResponse(raw:unknown,symbols?:string[]):LunaDraft|null{
  if(symbols){if(!Array.isArray(x.reviews)||x.reviews.length!==symbols.length)return null;
  const rows=x.reviews;const fields=['impact','risk','question'] as const;
  if(rows.some(r=>!record(r)||typeof r.symbol!=='string'||!symbols.includes(r.symbol)||fields.some(k=>typeof r[k]!=='string'||!String(r[k]).trim()||String(r[k]).length>125))||new Set(rows.map(r=>r.symbol)).size!==symbols.length)return null;
- return Object.fromEntries(fields.map(k=>[k,symbols.map(s=>s+': '+String(rows.find(r=>r.symbol===s)[k])).join('\n')])) as LunaDraft;}
+ const peerSuggestions=rows.flatMap(r=>Array.isArray(r.peers)&&r.peers.length<=4&&r.peers.every((p:unknown)=>typeof p==='string'&&/^[A-Z][A-Z0-9.-]{0,9}$/.test(p))?[{symbol:r.symbol,peers:[...new Set<string>(r.peers)]}]:[]);
+ return {...Object.fromEntries(fields.map(k=>[k,symbols.map(s=>s+': '+String(rows.find(r=>r.symbol===s)[k])).join('\n')])) as Pick<LunaDraft,'impact'|'risk'|'question'>,...(peerSuggestions.length?{peerSuggestions}:{})};}
  if(Object.keys(x).length!==3)return null;
  const {impact,risk,question}=x;
  if(typeof impact!=='string'||typeof risk!=='string'||typeof question!=='string'||[impact,risk,question].some(s=>!s.trim()||s.length>600))return null;

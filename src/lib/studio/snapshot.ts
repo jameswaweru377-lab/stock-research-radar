@@ -1,3 +1,5 @@
+import { readLuna } from "./luna-server";
+import { enrichVerifiedPeers } from "./verified-peer-server";
 import { unstable_cache } from "next/cache";
 import { researchProfiles, researchSymbols } from "@/lib/data/seed";
 import { sharedSecLimiterConfigured } from "@/lib/sec/shared-limiter";
@@ -56,5 +58,6 @@ export async function getStudioSnapshot(): Promise<StudioSnapshot> {
     const staleNews = {...result.news,status:"unavailable" as const,reason:"Cached news is stale; rankings withheld until a fresh check."};
     return {...deriveStudioSnapshot(result.market,result.companies.map(company=>deriveCompanyResearch(company,company.performance,company.fundamentals,staleNews,result.market,now)),staleNews,new Date(result.generatedAt),true),discovery:result.discovery};
   }
-  return result;
+  const ledger=await readLuna();
+  return ledger.status==="ready"?enrichVerifiedPeers(result,ledger.reports):result;
 }

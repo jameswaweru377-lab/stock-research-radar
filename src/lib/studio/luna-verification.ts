@@ -23,7 +23,7 @@ export function verificationCandidates(snapshot:StudioSnapshot,now:Date):LunaEve
  const f=c.fundamentals,p=c.performance;
  const peers=snapshot.companies.filter(x=>x.symbol!==c.symbol&&x.industry===c.industry&&finite(x.fundamentals.pe)&&x.fundamentals.pe>0).slice(0,5).map(x=>x.symbol+': annual P/E '+fmt(x.fundamentals.pe)+' ('+(x.fundamentals.asOf??'unknown date')+')').join('; ');
  // Reuse identical financial-gap investigations until the evidence period changes.
- const key=createHash('sha256').update(JSON.stringify(['verification-v1',c.symbol,gaps,f.asOf,c.peerValuation?.sampleCount,gaps.includes('conflicting price and moving-average trend')?p.asOf?.slice(0,7):null])).digest('hex');
+ const key=createHash('sha256').update(JSON.stringify(['verification-v2-peer-evidence',c.symbol,gaps,f.asOf,c.peerValuation?.sampleCount,gaps.includes('conflicting price and moving-average trend')?p.asOf?.slice(0,7):null])).digest('hex');
  const summary=(`Issuer: ${c.name}; industry: ${c.industry}. Gaps: ${gaps.join('; ')}. SEC EDGAR financial evidence as of ${f.asOf??'unknown'}: annual P/E ${fmt(f.pe)}, revenue growth ${fmt(f.revenueGrowth)}%, earnings growth ${fmt(f.profitGrowth)}%. Comparable tracked peers (${c.peerValuation?.sampleCount??0}): ${peers||'none with usable P/E'}. Price evidence ${p.source} as of ${p.asOf??'unknown'}: close ${fmt(p.latestClose)}, SMA50 ${fmt(p.sma50)}, SMA200 ${fmt(p.sma200)}. Suggest verification steps; no external facts verified by AI.`).slice(0,850);
  const compactSummary=(c.symbol+' '+c.industry+'; '+gaps.join(', ')+'; SEC '+(f.asOf??'unknown')+' P/E '+fmt(f.pe)+' rev '+fmt(f.revenueGrowth)+'% earnings '+fmt(f.profitGrowth)+'%; peers '+(c.peerValuation?.sampleCount??0)+'; price '+(p.asOf??'unknown')+' close/SMA50/SMA200 '+fmt(p.latestClose)+'/'+fmt(p.sma50)+'/'+fmt(p.sma200)).slice(0,280);
  return [{compactSummary,key,headline:c.symbol+' · shortlist evidence review',summary,publishedAt:snapshot.generatedAt,source:'Radar evidence snapshot: SEC EDGAR and market data',symbols:[c.symbol],kind:'verification' as const}];
@@ -37,7 +37,7 @@ export function groupVerificationCandidates(candidates:LunaEvent[],reports:{key:
  let current:LunaEvent[]=[];
  for(const event of pending){
   const next=[...current,event];
-  if(current.length&&(next.length>4||Buffer.byteLength(JSON.stringify(makeRequest(group(next),now)))>3000)){groups.push(group(current));current=[];}
+  if(current.length&&(next.length>3||Buffer.byteLength(JSON.stringify(makeRequest(group(next),now)))>3000)){groups.push(group(current));current=[];}
   current.push(event);
  }
  if(current.length)groups.push(group(current));

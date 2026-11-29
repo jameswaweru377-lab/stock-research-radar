@@ -71,3 +71,9 @@ it('validates a structured review for every grouped ticker',()=>{
  expect(parseResponse(raw([a]),['ABC','XYZ'])).toBeNull();
  expect(parseResponse(raw([a,a]),['ABC','XYZ'])).toBeNull();
 });
+
+it('retains only syntactically valid peer nominations as unverified suggestions',()=>{
+ const raw=(peers:unknown)=>({status:'completed',usage:{input_tokens:500,output_tokens:200},output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({reviews:[{symbol:'ABC',impact:'Missing peers',risk:'Unknown',question:'Check sources',peers}]})}]}]});
+ expect(parseResponse(raw(['XYZ','QRS','XYZ']),['ABC'])?.peerSuggestions).toEqual([{symbol:'ABC',peers:['XYZ','QRS']}]);
+ expect(parseResponse(raw(['https://bad.example']),['ABC'])?.peerSuggestions).toBeUndefined();
+});

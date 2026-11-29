@@ -53,6 +53,7 @@ export type CompanyResearch = {
   discovery?: {sampleDate:string;cik:string;exchange:string};
   performance: PerformanceEvidence; fundamentals: FundamentalEvidence;
   peerValuation?: {medianPe:number|null;sampleCount:number;score:number;basis:"industry"|"neutral"};
+  verifiedPeerEvidence?: {symbols:string[];financialAsOf:string|null;priceAsOf:string|null;beforeScore:number;afterScore:number;beforeRank:number;afterRank:number};
   methodology?: {version:"durable-v2"|"durable-v2.1"|"durable-v2.2";components:{financialHealth:number;growth:number;valuation:number;trend:number;risk:number};forwardEvidence:"unassessed";catalysts:{title:string;scheduledAt:string;url:string}[];confidence:"limited"|"moderate"};
   status: "researched" | "under-review" | "insufficient";
   score: number | null; reasons: string[]; cautions: string[];
