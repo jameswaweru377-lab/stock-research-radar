@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CompanyLogo } from "./company-logo";
 import { useNewsMonitor } from "./news-monitor";
 import { applyNewsMonitor } from "../lib/studio/news-monitor";
 import { observeResearchSnapshot } from "../lib/studio/research-alerts";
@@ -116,7 +117,7 @@ function MarketCard({ market, companies }: { market: MarketResearch | null; comp
   const regimeTone = regime === "Bullish trend" ? "positive" : ["High volatility", "Crisis conditions", "Bearish trend"].includes(regime) ? "caution" : "neutral";
   return <section className={`${styles.panel} ${styles.market}`} aria-labelledby="studio-market">
     <div className={styles.marketTop}><div><div className={styles.marketHeading}><h2 id="studio-market">Market overview</h2><span>{market ? `${market.benchmark} · US market tracker` : "SPY · US market tracker"}</span></div>
-      <div className={styles.marketMetrics}><strong>{market?.benchmark ?? "SPY"} {price(evidence?.latestClose ?? null)}</strong><span data-tone={tone(change)}>{pct(change)}<small> {period.toUpperCase()}</small></span></div></div>
+      <div className={styles.marketMetrics}><strong><CompanyLogo symbol={market?.benchmark ?? "SPY"} size={27}/> {market?.benchmark ?? "SPY"} {price(evidence?.latestClose ?? null)}</strong><span data-tone={tone(change)}>{pct(change)}<small> {period.toUpperCase()}</small></span></div></div>
       <Chip kind={regimeTone}><Icon name="trend" size={13}/>{regime}</Chip></div>
     <div className={styles.periods} role="group" aria-label="Market chart period">{chartPeriods.map(item => <button key={item.key} type="button" aria-pressed={period === item.key} title={item.name} onClick={() => setPeriod(item.key)}>{item.label}</button>)}</div>
     {evidence ? <PerformanceChart evidence={{...evidence, points}}/> : <div className={styles.chartEmpty}>Historical market evidence unavailable</div>}
@@ -131,7 +132,7 @@ function ResearchRow({ company, ranked }: { company: CompanyResearch; ranked: bo
   const status = ranked ? "Evidence assessed" : company.status === "under-review" ? "Under review" : "Evidence incomplete";
   return <article className={styles.researchRow} aria-label={`Research profile ${company.symbol}`}>
     <div className={styles.company}>
-      <Link href={`/stocks/${company.symbol}`} className={styles.companyMark} data-color={company.sector === "Healthcare" ? "violet" : company.sector === "Energy" ? "slate" : company.sector === "Consumer discretionary" ? "cyan" : "blue"} aria-label={`Research ${company.symbol}`}><span>{company.symbol.slice(0, 1)}</span></Link>
+      <Link href={`/stocks/${company.symbol}`} className={styles.companyMark} data-color={company.sector === "Healthcare" ? "violet" : company.sector === "Energy" ? "slate" : company.sector === "Consumer discretionary" ? "cyan" : "blue"} aria-label={`Research ${company.symbol}`}><CompanyLogo symbol={company.symbol} size={35}/></Link>
       <div className={styles.companyName}><Link href={`/stocks/${company.symbol}`}>{company.name}</Link><p>{company.symbol} · {company.industry}</p><Chip kind={ranked ? "positive" : company.status === "under-review" ? "caution" : "neutral"}>{ranked && <Icon name="check" size={12}/>} {status}</Chip></div>
     </div>
     <div className={styles.performanceCell}><PerformanceChart evidence={p} spark/><div><span className={styles.returnValue} data-tone={p.status === "stale" ? "muted" : tone(p.returns["1y"])}>{pct(p.returns["1y"])}</span><span className={styles.returnLabel}>1Y price return</span><span className={styles.rowDate}>{p.status === "stale" ? "Stale" : p.asOf ? dayLabel(p.asOf) : "No close"}</span></div></div>
@@ -155,7 +156,7 @@ function NeedsAttention({ companies }: { companies: CompanyResearch[] }) {
   return <section className={`${styles.panel} ${styles.attention}`} aria-labelledby="studio-attention">
     <div className={styles.attentionHead}><SectionTitle id="studio-attention" icon="alert" warning>Needs attention</SectionTitle>{attention.length > 1 && <span className={styles.source}>{attention.length} profiles</span>}</div>
     {company ? <div className={styles.attentionBody}>
-      <div className={styles.attentionCompany}><Link href={`/stocks/${company.symbol}`} className={styles.companyMark} data-color="slate" aria-label={`Research ${company.symbol}`}>{company.symbol.slice(0, 1)}</Link><div><Link href={`/stocks/${company.symbol}`} className={styles.attentionName}>{company.name}</Link><p>{company.symbol} · {company.industry}</p></div><Chip kind={company.status === "under-review" ? "caution" : "neutral"}>{company.status === "under-review" ? "Under review" : "Incomplete"}</Chip></div>
+      <div className={styles.attentionCompany}><Link href={`/stocks/${company.symbol}`} className={styles.companyMark} data-color="slate" aria-label={`Research ${company.symbol}`}><CompanyLogo symbol={company.symbol} size={33}/></Link><div><Link href={`/stocks/${company.symbol}`} className={styles.attentionName}>{company.name}</Link><p>{company.symbol} · {company.industry}</p></div><Chip kind={company.status === "under-review" ? "caution" : "neutral"}>{company.status === "under-review" ? "Under review" : "Incomplete"}</Chip></div>
       <div className={styles.attentionDetails}><div><PerformanceChart evidence={company.performance} spark/><strong data-tone={company.performance.status === "stale" ? "muted" : tone(company.performance.returns["1y"])}>{pct(company.performance.returns["1y"])}</strong><small>1Y price return{company.performance.status === "stale" ? " · Stale" : ""}</small></div><p><strong>Review: </strong>{company.cautions[0] ?? company.reasons[0] ?? "Not enough validated evidence to compute a research score."}</p></div>
       {attention.length > 1 && <More href="/screener">Review other companies</More>}
     </div> : <Empty>{companies.length ? "No review flags identified." : "Review data unavailable."}</Empty>}
@@ -166,7 +167,7 @@ function ScoreComparison({ companies }: { companies: CompanyResearch[] }) {
   return <section className={`${styles.panel} ${styles.comparison}`} aria-labelledby="studio-comparison">
     <SectionTitle id="studio-comparison" icon="bars">How companies compare</SectionTitle>
     <p className={styles.description}>Research scores (0–100)</p>
-    {ranked.length ? <div className={styles.comparisonBody}><ol className={styles.scoreList}>{ranked.slice(0, 5).map(company => <li key={company.symbol}><Link href={`/stocks/${company.symbol}`} title={company.name}>{company.name}</Link><div className={styles.scoreTrack} role="img" aria-label={`${company.score} out of 100`}><span style={{ width: `${company.score}%` }}/></div><strong>{Math.round(company.score ?? 0)}</strong></li>)}</ol></div> : <Empty>No comparable scores available.</Empty>}
+    {ranked.length ? <div className={styles.comparisonBody}><ol className={styles.scoreList}>{ranked.slice(0, 5).map(company => <li key={company.symbol}><Link href={`/stocks/${company.symbol}`} title={company.name}><CompanyLogo symbol={company.symbol} size={22}/><span>{company.name}</span></Link><div className={styles.scoreTrack} role="img" aria-label={`${company.score} out of 100`}><span style={{ width: `${company.score}%` }}/></div><strong>{Math.round(company.score ?? 0)}</strong></li>)}</ol></div> : <Empty>No comparable scores available.</Empty>}
   </section>;
 }
 export type PaperSummary = { equityCents: number; gainCents: number; returnPercent: number; symbols: string[]; updatedAt: string; riskPaused: boolean };
@@ -207,7 +208,7 @@ function MarketTicker({ snapshot }: { snapshot: StudioSnapshot | null }) {
   const moves = new Map(comparableMoves(snapshot?.companies ?? [], benchmark).map(move => [move.symbol, move.change]));
   const preferred = ["AAPL", "NVDA", "MSFT", "AMZN", "GOOGL", "META", "TSLA"];
   const companies = [...(snapshot?.companies ?? [])].sort((a,b) => (preferred.includes(a.symbol) ? preferred.indexOf(a.symbol) : 99) - (preferred.includes(b.symbol) ? preferred.indexOf(b.symbol) : 99) || a.symbol.localeCompare(b.symbol));
-  const links = (duplicate = false) => companies.map(company => <Link tabIndex={duplicate ? -1 : undefined} key={company.symbol} href={`/stocks/${encodeURIComponent(company.symbol)}`} title={company.name}><strong>{company.symbol}</strong><span data-tone={tone(moves.get(company.symbol) ?? null)}>{pct(moves.get(company.symbol) ?? null)}</span></Link>);
+  const links = (duplicate = false) => companies.map(company => <Link tabIndex={duplicate ? -1 : undefined} key={company.symbol} href={`/stocks/${encodeURIComponent(company.symbol)}`} title={company.name}><CompanyLogo symbol={company.symbol} size={22}/><strong>{company.symbol}</strong><span data-tone={tone(moves.get(company.symbol) ?? null)}>{pct(moves.get(company.symbol) ?? null)}</span></Link>);
   return <nav className={styles.ticker} aria-label="Tracked stocks and daily closing returns"><span className={styles.tickerLabel}>US markets <small>{benchmark?.asOf ?? "Awaiting data"}</small></span><div className={styles.tickerWindow}><div className={styles.tickerTrack} data-moving={companies.length > 1}><div className={styles.tickerGroup}>{links()}</div><div className={styles.tickerGroup} aria-hidden="true">{links(true)}</div></div></div></nav>;
 
 }

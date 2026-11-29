@@ -35,3 +35,7 @@
 .mapGrid[data-ranked="true"] .mapTile:only-child { grid-column:1/-1; }
 .mapGrid[data-ranked="true"] .mapTile:last-child:nth-child(4) { grid-column:1/-1; }
 @media(max-width:480px) { .mapGrid[data-ranked="true"] .mapTile:not([data-featured="true"]) {grid-column:span 1;} .mapGrid[data-ranked="true"] .mapTile:last-child:nth-child(4){grid-column:1/-1;} }
+.pulseSymbol { display:flex; align-items:center; gap:4px; white-space:nowrap; }
+.tiles { grid-template-columns:repeat(auto-fit,minmax(76px,1fr)); }
+.tileHeading {display:flex; align-items:center; justify-content:space-between; gap:5px;}
+.mapTile strong {color:var(--ink);}

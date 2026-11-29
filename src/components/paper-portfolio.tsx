@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
+import { CompanyLogo } from "./company-logo";
 import { SourceBadge } from "./source-badge";
 import {
   approveOrder, createPortfolio, paperLimits, paperSectors, parseCents, parseShares, portfolioMetrics,
@@ -284,7 +285,7 @@ export function PaperPortfolio() {
                     <thead><tr>{["Ticker / sector", "Whole shares", "Hypothetical mark", "Marked value", "Equity share", "Entered (UTC)"].map(heading => <th scope="col" key={heading}>{heading}</th>)}</tr></thead>
                     <tbody>{portfolio.positions.map(position => (
                       <tr key={position.symbol}>
-                        <th scope="row">{position.symbol}<span className="muted block font-normal text-xs">{position.sector}</span></th><td>{position.quantity}</td><td>{usd(position.markCents)}</td><td>{usd(position.quantity * position.markCents)}</td><td>{metrics.equityCents > 0 ? (position.quantity * position.markCents / metrics.equityCents * 100).toFixed(2) + "%" : "Unavailable"}</td><td><time dateTime={position.markedAt}>{atText(position.markedAt)}</time></td>
+                        <th scope="row"><CompanyLogo symbol={position.symbol} size={26}/> {position.symbol}<span className="muted block font-normal text-xs">{position.sector}</span></th><td>{position.quantity}</td><td>{usd(position.markCents)}</td><td>{usd(position.quantity * position.markCents)}</td><td>{metrics.equityCents > 0 ? (position.quantity * position.markCents / metrics.equityCents * 100).toFixed(2) + "%" : "Unavailable"}</td><td><time dateTime={position.markedAt}>{atText(position.markedAt)}</time></td>
                       </tr>
                     ))}</tbody>
                   </table>

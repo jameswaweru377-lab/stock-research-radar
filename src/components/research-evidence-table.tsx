@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CompanyLogo } from "./company-logo";
 import type { StockSummary } from "../lib/data/types";
 import type { CompanyResearch, StudioSnapshot } from "../lib/studio/types";
 import { researchPriority } from "../lib/studio/workspace-evidence";
@@ -52,7 +53,7 @@ export function ResearchEvidenceTable({ stocks, reading, filter="all", rankFirst
         const quote = stock.price.data !== null ? stock.price : null;
         const f = company?.fundamentals;
         return <tr key={stock.symbol}>
-          <th scope="row"><div className="studio-company-name"><span className="studio-company-mark" aria-hidden="true">{stock.symbol[0]}</span><div><Link href={"/stocks/" + stock.symbol} className="studio-link">{stock.symbol}</Link><strong>{stock.name}</strong><p>{stock.sector} · {stock.industry}</p></div></div></th>
+          <th scope="row"><div className="studio-company-name"><CompanyLogo symbol={stock.symbol} size={36}/><div><Link href={"/stocks/" + stock.symbol} className="studio-link">{stock.symbol}</Link><strong>{stock.name}</strong><p>{stock.sector} · {stock.industry}</p></div></div></th>
           <td><span className="studio-chip" data-tone={score !== null ? "positive" : status === "review" ? "warning" : undefined}>{score !== null ? Math.round(score) + " / 100" : status === "review" ? "Paused" : "Not scored"}</span></td>
           <td><span className="studio-numeric">{usd(quote?.data ?? p?.latestClose ?? null)}</span><p className="studio-meta">{quote ? "IEX trade · "+(quote.asOf ? new Date(quote.asOf).toLocaleString("en-KE",{timeZone:"Africa/Nairobi",dateStyle:"short",timeStyle:"short"})+" EAT" : "Date unavailable") : p?.asOf ? "Daily close · "+p.asOf : "No completed close"}{(quote?.status ?? p?.status) === "stale" ? " · Stale" : ""}</p></td>
           <td><span className="studio-numeric" data-tone={returnStatus === "ok" && change !== null ? change > 0 ? "positive" : change < 0 ? "negative" : undefined : undefined}>{percent(change)}</span>{p && <WorkspaceChart spark label={stock.symbol + " dated closes"} points={p.points.map(point => ({ date: point.date, value: point.close }))}/>}<p className="studio-meta">{returnStatus === "stale" ? "Stale · " : ""}Split-adjusted · {returnEvidence?.asOf ?? p?.asOf ?? "No session"}</p></td>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CompanyLogo } from "./company-logo";
 import { useSyncExternalStore, type ReactNode, type KeyboardEvent } from "react";
 import type { CompanyResearch, StudioSnapshot } from "@/lib/studio/types";
 import { companyResearchSummary, companyTabs, companyTabFromHash, safeCompanyForDetails, type CompanyTab } from "@/lib/studio/stock-detail";
@@ -45,7 +46,7 @@ export function StockIdentity({stock,reading,summary}:{stock:Profile;reading:Sto
     <div className={styles.breadcrumb}><Link href="/screener">Research</Link><span aria-hidden="true">/</span><Link href={`/screener?q=${encodeURIComponent(stock.sector)}`}>{stock.sector}</Link><span aria-hidden="true">/</span><span>{stock.symbol}</span></div>
     <header className={styles.identity}>
       <div className={styles.company}>
-        <span className={styles.monogram} aria-hidden="true">{stock.symbol}</span>
+        <CompanyLogo symbol={stock.symbol} size={54}/>
         <div><h1>{stock.name}</h1><p className="muted">{stock.symbol} · {stock.industry}</p></div>
       </div>
       <div className={styles.quote}>

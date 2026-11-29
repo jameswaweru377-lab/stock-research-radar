@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CompanyLogo } from "./company-logo";
 import type { CompanyResearch, PerformanceEvidence } from "../lib/studio/types";
 import styles from "./market-heatmap.module.css";
 
@@ -22,7 +23,7 @@ export function MarketHeatmap({ companies, benchmark }: { companies: readonly Co
     <div className={styles.heading}><h3>Market pulse</h3><span>{moves.length} of {companies.length} tracked comparable</span></div>
     {visible.length ? <>
       <div className={styles.tiles}>{visible.map((move) => <Link key={move.symbol} href={`/stocks/${encodeURIComponent(move.symbol)}`} className={styles.tile} data-tone={move.change > 0 ? "positive" : move.change < 0 ? "negative" : "neutral"} style={{ backgroundColor: `color-mix(in srgb, var(--heat-color) ${Math.round(10 + 32 * Math.abs(move.change) / max)}%, var(--panel))` }} title={`${move.name} · ${benchmark?.asOf} · ${benchmark?.source} · daily split-adjusted close`}>
-        <strong>{move.symbol}</strong><span>{move.change > 0 ? "+" : ""}{move.change.toFixed(2)}%</span>
+        <strong className={styles.pulseSymbol}><CompanyLogo symbol={move.symbol} size={19}/>{move.symbol}</strong><span>{move.change > 0 ? "+" : ""}{move.change.toFixed(2)}%</span>
       </Link>)}</div>
 
     </> : <p>No comparable price data available.</p>}
@@ -41,7 +42,7 @@ export function ResearchTreemap({ companies, benchmark, ranked }: { companies: C
       const change = moves.get(company.symbol);
       const trend = change === undefined || change === 0 ? "neutral" : change > 0 ? "positive" : "negative";
       return <Link className={styles.mapTile} key={company.symbol} href={`/stocks/${encodeURIComponent(company.symbol)}`} data-tone={trend} data-featured={ranked.length > 0 && index === 0} title={`${company.name} · ${benchmark?.asOf ?? "No verified close"} · ${benchmark?.source ?? "Unavailable"}`} style={{backgroundColor:`color-mix(in srgb, var(--heat-color) ${change === undefined ? 8 : Math.round(25 + 50 * Math.abs(change) / max)}%, var(--panel))`}}>
-        <strong>{company.symbol}</strong><span className={styles.mapName}>{company.name}</span><span className={styles.mapChange}>{change === undefined ? "Unavailable" : `${change > 0 ? "+" : ""}${change.toFixed(2)}% ${change > 0 ? "↑" : change < 0 ? "↓" : ""}`}</span>
+        <div className={styles.tileHeading}><strong>{company.symbol}</strong><CompanyLogo symbol={company.symbol} size={35}/></div><span className={styles.mapName}>{company.name}</span><span className={styles.mapChange}>{change === undefined ? "Unavailable" : `${change > 0 ? "+" : ""}${change.toFixed(2)}% ${change > 0 ? "↑" : change < 0 ? "↓" : ""}`}</span>
       </Link>;
     })}</div> : <p className={styles.mapEmpty}>No research profiles available.</p>}
   </div>;
