@@ -190,7 +190,15 @@ export function MarketGlobe() {
     <section className={styles.globe} aria-labelledby={labelId}>
       <div className={styles.visual} aria-hidden="true">
         <svg viewBox="0 0 120 120" className={styles.fallback}>
-          <circle cx="60" cy="60" r="45" fill="none" stroke="currentColor" strokeWidth="1.4"/>
+          <circle cx="60" cy="60" r="45" fill="currentColor" fillOpacity=".035" stroke="currentColor" strokeWidth="1.4"/>
+          <g fill="currentColor" fillOpacity=".2" stroke="currentColor" strokeWidth=".5" opacity=".9">
+            <path d="M30 35 38 25 49 24 58 29 62 36 56 43 49 46 46 53 52 59 48 63 42 56 34 52 29 44Z"/>
+            <path d="M52 61 59 59 67 64 70 74 64 86 61 95 56 91 54 80 50 73Z"/>
+            <path d="M70 25 77 26 79 34 73 41 67 35Z"/>
+            <path d="M90 43 99 39 104 49 97 53 88 52 83 57 79 53 82 48Z"/>
+            <path d="M88 55 95 57 99 65 93 77 88 80 82 69 81 61Z"/>
+          </g>
+          <g fill="currentColor" opacity=".85">{[[42,39],[44,42],[49,39],[51,43],[54,44],[57,69],[61,73],[63,77],[92,49],[95,48]].map(([x,y]) => <circle key={x+":"+y} cx={x} cy={y} r="1.1"/>)}</g>
           <ellipse cx="60" cy="60" rx="22" ry="45" fill="none" stroke="currentColor" opacity=".7"/>
           <ellipse cx="60" cy="60" rx="37" ry="45" fill="none" stroke="currentColor" opacity=".35"/>
           {[36,60,84].map(y => <ellipse key={y} cx="60" cy={y} rx={y === 60 ? 45 : 38} ry={y === 60 ? 2 : 9} fill="none" stroke="currentColor" opacity=".45"/>)}

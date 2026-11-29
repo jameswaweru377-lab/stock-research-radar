@@ -16,7 +16,7 @@ export function comparableMoves(companies: readonly CompanyResearch[], benchmark
 
 export function MarketHeatmap({ companies, benchmark }: { companies: readonly CompanyResearch[]; benchmark: PerformanceEvidence | null }) {
   const moves = comparableMoves(companies, benchmark);
-  const visible = moves.slice(0, 12);
+  const visible = moves;
   const max = Math.max(1, ...visible.map((move) => Math.abs(move.change)));
   return <section className={styles.heatmap} aria-label="Tracked stock daily performance heatmap">
     <div className={styles.heading}><h3>Market pulse</h3><span>{moves.length} of {companies.length} tracked comparable</span></div>

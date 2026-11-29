@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { NewsMonitorControls, useNewsMonitor } from "./news-monitor";
+import { useNewsMonitor } from "./news-monitor";
 import { applyNewsMonitor } from "../lib/studio/news-monitor";
 import { observeResearchSnapshot } from "../lib/studio/research-alerts";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { ClosePoint, CompanyResearch, MarketResearch, NewsEvidence, NewsItem, PerformanceEvidence, StudioSnapshot } from "../lib/studio/types";
 import { portfolioMetrics, portfolioStorageKey, readPortfolio, type Portfolio } from "../lib/paper-portfolio";
 import styles from "./studio-dashboard.module.css";
-import { MarketHeatmap } from "./market-heatmap";
+import { chartPeriods, chartSeries, selectChartPeriod, chartReturn, type StockChartPeriod } from "../lib/studio/stock-chart";
+import { MarketHeatmap, comparableMoves } from "./market-heatmap";
 import { MarketGlobe } from "./market-globe";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
@@ -22,7 +23,7 @@ const timestamp = (value: string | null) => { const parsed = asDate(value); retu
 const price = (value: number | null) => value !== null && Number.isFinite(value) ? money.format(value) : "Unavailable";
 const pct = (value: number | null) => value !== null && Number.isFinite(value) ? `${value > 0 ? "+" : ""}${value.toFixed(1)}%` : "Unavailable";
 const tone = (value: number | null) => value === null || !Number.isFinite(value) ? "muted" : value > 0 ? "positive" : value < 0 ? "negative" : "neutral";
-const MAX_RANKED = 3;
+const MAX_RANKED = 4;
 const MAX_NEWS = 3;
 const AUTOMATIC_REFRESH = 5 * 60_000;
 const MANUAL_REFRESH = 60_000;
@@ -92,7 +93,7 @@ function PerformanceChart({ evidence, spark = false }: { evidence: PerformanceEv
     <title id={`${id}-title`}>{caption}</title>
     <g transform="translate(52 7)">
       {ticks.map((tick, index) => <g key={index}><line x1="0" y1={index * 39} x2="620" y2={index * 39} className={styles.chartGrid}/><text x="-7" y={index * 39 + 4} textAnchor="end" className={styles.chartLabel}>{axisNumber.format(tick)}</text></g>)}
-      <path d={chart.area} className={styles.marketArea}/>
+      <defs><linearGradient id={`${id}-fill`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--accent)" stopOpacity=".42"/><stop offset="100%" stopColor="var(--accent)" stopOpacity=".02"/></linearGradient></defs><path d={chart.area} fill={`url(#${id}-fill)`}/>
       <path d={chart.line} className={styles.marketLine} vectorEffect="non-scaling-stroke"/>
       <circle cx={chart.lastX} cy={chart.lastY} r="3.1" className={styles.chartDot}/>
       {axisDates.map((value, index) => <text key={index} x={index * 124} y="177" textAnchor={index === 0 ? "start" : index === 5 ? "end" : "middle"} className={styles.chartLabel}>{month.format(new Date(value))}</text>)}
@@ -125,13 +126,17 @@ function ResearchSummary({ snapshot, state }: { snapshot: StudioSnapshot | null;
 }
 function MarketCard({ market, companies }: { market: MarketResearch | null; companies: CompanyResearch[] }) {
   const evidence = market?.performance;
+  const [period, setPeriod] = useState<StockChartPeriod>("1m");
+  const points = selectChartPeriod(chartSeries(evidence ?? null).points, period);
+  const change = chartReturn(evidence ?? null, period);
   const regime = market?.regime ?? "Unavailable";
   const regimeTone = regime === "Bullish trend" ? "positive" : ["High volatility", "Crisis conditions", "Bearish trend"].includes(regime) ? "caution" : "neutral";
   return <section className={`${styles.panel} ${styles.market}`} aria-labelledby="studio-market">
     <div className={styles.marketTop}><div><div className={styles.marketHeading}><h2 id="studio-market">Market overview</h2><span>{market ? `${market.benchmark} · US market tracker` : "SPY · US market tracker"}</span></div>
-      <div className={styles.marketMetrics}><strong>{price(evidence?.latestClose ?? null)}</strong><span data-tone={tone(evidence?.returns["1d"] ?? null)}>{pct(evidence?.returns["1d"] ?? null)}<small> 1D</small></span></div></div>
+      <div className={styles.marketMetrics}><strong>{market?.benchmark ?? "SPY"} {price(evidence?.latestClose ?? null)}</strong><span data-tone={tone(change)}>{pct(change)}<small> {period.toUpperCase()}</small></span></div></div>
       <Chip kind={regimeTone}><Icon name="trend" size={13}/>{regime}</Chip></div>
-    {evidence ? <PerformanceChart evidence={evidence}/> : <div className={styles.chartEmpty}>Historical market evidence unavailable</div>}
+    <div className={styles.periods} role="group" aria-label="Market chart period">{chartPeriods.map(item => <button key={item.key} type="button" aria-pressed={period === item.key} title={item.name} onClick={() => setPeriod(item.key)}>{item.label}</button>)}</div>
+    {evidence ? <PerformanceChart evidence={{...evidence, points}}/> : <div className={styles.chartEmpty}>Historical market evidence unavailable</div>}
     <p className={styles.marketFoot}>{market?.summary ?? "Market classification requires validated historical data."} {evidence?.status === "stale" && " Historical data is stale."}</p>
     <p className={styles.provenance}>{evidence ? `${evidence.source} · Price close ${dayLabel(evidence.asOf)} · Split-adjusted, excludes dividends` : "SPY tracks a broad group of large US companies, not the entire market."}</p>
     <MarketHeatmap companies={companies} benchmark={evidence ?? null}/>
@@ -237,19 +242,25 @@ function PortfolioCard({ portfolio, status }: { portfolio: PaperSummary | null; 
   </section>;
 }
 
+function MarketTicker({ snapshot }: { snapshot: StudioSnapshot | null }) {
+  const benchmark = snapshot?.market.performance ?? null;
+  const moves = new Map(comparableMoves(snapshot?.companies ?? [], benchmark).map(move => [move.symbol, move.change]));
+  const preferred = ["AAPL", "NVDA", "MSFT", "AMZN", "GOOGL", "META", "TSLA"];
+  const companies = [...(snapshot?.companies ?? [])].sort((a,b) => (preferred.includes(a.symbol) ? preferred.indexOf(a.symbol) : 99) - (preferred.includes(b.symbol) ? preferred.indexOf(b.symbol) : 99) || a.symbol.localeCompare(b.symbol));
+  return <nav className={styles.ticker} aria-label="Tracked stocks and daily closing returns"><span className={styles.tickerLabel}>US markets <small>{benchmark?.asOf ?? "Awaiting data"}</small></span>{companies.map(company => <Link key={company.symbol} href={`/stocks/${encodeURIComponent(company.symbol)}`} title={company.name}><strong>{company.symbol}</strong><span data-tone={tone(moves.get(company.symbol) ?? null)}>{pct(moves.get(company.symbol) ?? null)}</span></Link>)}</nav>;
+}
+
 type StudioState = "loading" | "ready" | "error" | "refreshing";
-type DashboardViewProps = { snapshot: StudioSnapshot | null; state: StudioState; portfolio: PaperSummary | null; portfolioStatus?: string; onRefresh: () => void; refreshDisabled: boolean; monitor?: ReactNode; monitored?: boolean };
-export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatus, onRefresh, refreshDisabled, monitor, monitored }: DashboardViewProps) {
+type DashboardViewProps = { snapshot: StudioSnapshot | null; state: StudioState; portfolio: PaperSummary | null; portfolioStatus?: string; onRefresh: () => void; refreshDisabled: boolean; monitored?: boolean };
+export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatus, onRefresh, refreshDisabled, monitored }: DashboardViewProps) {
   return <div className={styles.dashboard}>
+    <MarketTicker snapshot={snapshot}/>
     <header className={styles.workspaceMeta}><div><h1>Research Studio</h1><span>US equities · Research only</span></div><div className={styles.workspaceStatus}><span className={styles.statusLabel} role="status" data-tone={state === "error" || (state === "ready" && snapshot?.report.status === "partial") ? "caution" : state === "ready" ? "positive" : "neutral"}><span aria-hidden="true"/>{state === "loading" ? "Gathering data…" : state === "refreshing" ? "Refreshing evidence…" : state === "error" ? "Research data unavailable" : snapshot?.report.status === "partial" ? "Partial evidence" : "Research snapshot ready"}</span>{snapshot && <time dateTime={snapshot.generatedAt}>Updated {timestamp(snapshot.generatedAt)}</time>}<button className={styles.refreshButton} type="button" aria-label="Refresh research snapshot" title={refreshDisabled ? "Refreshes are bounded to prevent excessive provider requests" : "Refresh evidence"} onClick={onRefresh} disabled={refreshDisabled}><Icon name="refresh" size={16}/><span>Refresh</span></button></div></header>
-    {monitor}
     <div className={styles.upperGrid}>
-      <div className={styles.primary}>
-        <div className={styles.heroGrid}><ResearchSummary snapshot={snapshot} state={state}/><MarketCard market={snapshot?.market ?? null} companies={snapshot?.companies ?? []}/></div>
-        <Shortlist companies={snapshot?.companies ?? []}/>
-      </div>
+      <ResearchSummary snapshot={snapshot} state={state}/><MarketCard market={snapshot?.market ?? null} companies={snapshot?.companies ?? []}/>
       <aside className={styles.secondary}><Developments news={snapshot?.news ?? null}/><NeedsAttention companies={snapshot?.companies ?? []}/></aside>
     </div>
+    <Shortlist companies={snapshot?.companies ?? []}/>
     <div className={styles.bottomGrid}><ScoreComparison companies={snapshot?.companies ?? []}/><DailyReport snapshot={snapshot} monitored={monitored}/><PortfolioCard portfolio={portfolio} status={portfolioStatus}/></div>
   </div>;
 }
@@ -292,5 +303,5 @@ export function StudioDashboard() {
     const refresh = window.setInterval(() => { if (document.visibilityState === "visible" && Date.now() - lastRequested.current >= AUTOMATIC_REFRESH) setRequestVersion(version => version + 1); }, AUTOMATIC_REFRESH);
     return () => { controller.abort(); window.clearTimeout(cooldown); window.clearInterval(refresh); };
   }, [requestVersion]);
-  return <StudioDashboardView snapshot={displayedSnapshot} monitored={!!monitor.reading.news} monitor={<NewsMonitorControls {...monitor}/>} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/>
+  return <StudioDashboardView snapshot={displayedSnapshot} monitored={!!monitor.reading.news} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/>
 }

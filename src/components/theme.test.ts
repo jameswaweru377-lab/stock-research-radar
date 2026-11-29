@@ -22,11 +22,16 @@ describe("theme bootstrapping before the workspace paints", () => {
   it("restores the user's dark selection even on a light system", () => {
     expect(initialTheme("dark", false)).toBe("dark");
   });
-  it("honors the system theme when there is no valid stored preference", () => {
+  it("defaults to dark when no valid preference is saved", () => {
     expect(initialTheme(null, true)).toBe("dark");
-    expect(initialTheme("unknown", false)).toBe("light");
+    expect(initialTheme("unknown", false)).toBe("dark");
+    expect(initialTheme(null, false)).toBe("dark");
   });
-  it("continues to honor system preference when storage access fails", () => {
-    expect(initialTheme(null, true, true)).toBe("dark");
+  it("uses dark when storage access fails", () => {
+    expect(initialTheme(null, false, true)).toBe("dark");
+  });
+  it("honors an explicit system setting", () => {
+    expect(initialTheme("system", false)).toBe("light");
+    expect(initialTheme("system", true)).toBe("dark");
   });
 });

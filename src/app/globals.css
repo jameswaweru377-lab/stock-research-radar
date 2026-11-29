@@ -31,17 +31,17 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0b0d14;
-  --canvas-glow: #181329;
-  --canvas-moss: #151824;
-  --panel: #141620;
-  --surface: #1c2030;
-  --soft: #181b28;
+  --bg: #09090c;
+  --canvas-glow: #171020;
+  --canvas-moss: #100e15;
+  --panel: #101015;
+  --surface: #19171e;
+  --soft: #15131a;
   --ink: #f5f5f7;
   --sub: #b2b5c6;
-  --line: #34364a;
-  --accent: #c4b5fd;
-  --accent-tint: #292140;
+  --line: #393042;
+  --accent: #c8a6ff;
+  --accent-tint: #251632;
   --dark: #302553;
   --green: #196747;
   --gold: #f0c771;
@@ -51,7 +51,7 @@
   --orange: #a64d37;
   --terracotta-ink: #ffbcb2;
   --terracotta-tint: #482d39;
-  --action: #7041dc;
+  --action: #7336bd;
   --action-ink: #fff;
   --shadow: 0 12px 32px #00000032, 0 1px 2px #00000024;
 }
@@ -403,7 +403,7 @@ body {
   background-repeat: no-repeat;
 }
 :root[data-theme="dark"] body {
-  background-image: radial-gradient(ellipse at 75% 0%, #7041dc1f, transparent 38%), radial-gradient(ellipse at 8% 28%, #2e2c6714, transparent 46%);
+  background-image: radial-gradient(ellipse at 75% 0%, #7336bd1f, transparent 38%), radial-gradient(ellipse at 8% 28%, #31164b12, transparent 46%);
 }
 .radar-topbar {
   background: linear-gradient(120deg, var(--panel), var(--bg) 65%);
@@ -415,3 +415,27 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .radar-nav-link, .panel { transition: none; }
 }
+
+/* A single desktop navigation row, with a second row on smaller screens. */
+.radar-topbar-inner { grid-template-areas: "brand brandnote search utilities" "navigation navigation navigation navigation"; }
+.radar-navigation-line { grid-area: navigation; width: 100%; padding-inline: 0; }
+@media (min-width: 1250px) {
+  .radar-topbar-inner { grid-template-columns: max-content minmax(0,1fr) minmax(10rem,20rem) auto; grid-template-areas: "brand navigation search utilities"; gap: 12px; }
+  .radar-brand { font-size: 20px; }
+  .radar-brand-note, .radar-nav-note { display: none; }
+  .radar-topnav { justify-content: center; gap: 4px; }
+  .radar-topnav .radar-nav-link { min-height: 35px; padding: 6px 10px; border: 1px solid transparent; border-radius: 7px; font-size: 13px; }
+  .radar-topnav .radar-nav-link[aria-current="page"] { background: var(--accent-tint); border-color: var(--accent); }
+  :root[data-theme="dark"] .radar-topnav .radar-nav-link[aria-current="page"] { background: linear-gradient(180deg,#2a173d,#6621a6); color: #fff; border-color: #843cc4; }
+  .radar-topbar-line { border-bottom: 0; }
+  .radar-main { padding-top: 8px; }
+}
+@media (max-width: 1200px) {
+  .radar-topbar-inner { grid-template-areas: "brand search utilities" "navigation navigation navigation"; }
+}
+@media (max-width: 38rem) {
+  .radar-topbar-inner { grid-template-areas: "brand utilities" "search search" "navigation navigation"; }
+  .radar-brand-note { display: none; }
+  .radar-nav-note { display: none; }
+}
+:root[data-theme="dark"] body { background-image: radial-gradient(ellipse at 15% 5%, #4b1c6310, transparent 50%); }

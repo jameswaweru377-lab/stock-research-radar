@@ -105,6 +105,16 @@ export function SiteHeader() {
             <span className="radar-brand-text">Stock Research Radar</span>
           </Link>
           <span className="radar-brand-note">Personal US Stocks Research</span>
+      <div className="radar-navigation-line">
+        <nav aria-label="Main navigation" className="radar-topnav">
+          {mainNavigation.map(({ href, label }) => (
+            <Link key={href} href={href} className="radar-nav-link" aria-current={isCurrent(pathname, href) ? "page" : undefined} data-workspace-active={!isCurrent(pathname, href) && workspaceForPath(pathname)?.primary === href ? "true" : undefined} onClick={() => setMobileOpen(false)}>
+              {label}
+            </Link>
+          ))}
+        </nav>
+        <span className="radar-nav-note">Research Studio <span aria-hidden="true">/</span> Paper only</span>
+      </div>
           <form action="/screener" className="radar-search" role="search" aria-label="Search research names">
             <label htmlFor="global-search" className="sr-only">Find a symbol or company</label>
             <button type="submit" aria-label="Search"><RadarIcon name="search" /></button>
@@ -131,16 +141,6 @@ export function SiteHeader() {
             ))}
           </nav>
         </div>
-      </div>
-      <div className="wrap radar-navigation-line">
-        <nav aria-label="Main navigation" className="radar-topnav">
-          {mainNavigation.map(({ href, label }) => (
-            <Link key={href} href={href} className="radar-nav-link" aria-current={isCurrent(pathname, href) ? "page" : undefined} data-workspace-active={!isCurrent(pathname, href) && workspaceForPath(pathname)?.primary === href ? "true" : undefined} onClick={() => setMobileOpen(false)}>
-              {label}
-            </Link>
-          ))}
-        </nav>
-        <span className="radar-nav-note">Research Studio <span aria-hidden="true">/</span> Paper only</span>
       </div>
     </header>
   );
