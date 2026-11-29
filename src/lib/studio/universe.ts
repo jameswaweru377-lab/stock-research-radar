@@ -9,10 +9,10 @@ import type { NewsEvidence, NewsItem, PerformanceEvidence } from "./types";
 export const researchCohorts: string[][] = [researchSymbols.slice(0,13),researchSymbols.slice(13)].filter(x=>x.length).map(x=>[...x,"SPY"]);
 const allowed = new Set<string>([...researchSymbols,"SPY"]);
 const noNews = ():NewsEvidence => ({status:"unavailable",source:"Alpaca News",retrievedAt:null,reason:"A research cohort could not be checked.",items:[]});
-export async function getUniversePerformance(requested: string[]):Promise<Record<string,PerformanceEvidence>> {
+export async function getUniversePerformance(requested: string[], includeChart = false):Promise<Record<string,PerformanceEvidence>> {
  const symbols = [...new Set(requested)].filter(s=>allowed.has(s));
  const cohorts = researchCohorts.filter((group,i)=>symbols.some(s=>s!=="SPY"&&group.includes(s)) || (i===0&&symbols.length===1&&symbols[0]==="SPY"));
- const bundles = await Promise.all(cohorts.map(group=>getPerformanceBundle(group).catch(()=>({} as Record<string,PerformanceEvidence>))));
+ const bundles = await Promise.all(cohorts.map(group=>(includeChart ? getPerformanceBundle(group,new Date(),true) : getPerformanceBundle(group)).catch(()=>({} as Record<string,PerformanceEvidence>))));
  const benchmarks = bundles.map(b=>b.SPY).filter(p=>p?.status==="ok");
  const conflict = benchmarks.length>1&&benchmarks.some(p=>p.asOf!==benchmarks[0].asOf||p.latestClose!==benchmarks[0].latestClose||p.source!==benchmarks[0].source);
  const combined:Record<string,PerformanceEvidence> = Object.assign({},...bundles);

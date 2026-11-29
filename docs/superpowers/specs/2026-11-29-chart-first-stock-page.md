@@ -1,0 +1,5 @@
+# Chart-first stock page
+
+Implement the approved individual-company mockup, preserving the existing homepage and all other routes. A single company header shows the symbol, name, sector, completed USD price, reference session, source and watchlist. A full-width line/candlestick chart has selectable 1D, 1W, 1M, 3M, 6M, YTD and 1Y periods, volume where verified, hover/keyboard observation details and an expand control. Explain daily rather than intraday observations. No invented bars or market prices.
+
+The summary includes financial health, valuation, developments and a freshness-gated research priority. Show key reported financials and attributable news. Tabs expose Financials, Filings, News, Technicals, Valuation and Risk & evidence; preserve every existing detailed research component, source and disclaimer. Legacy section hash links remain usable. Honor light and deep-navy themes, mobile layout, keyboard accessibility. Use validated IEX and SEC data already configured, share bounded cohort cache, no paid services or trading changes.

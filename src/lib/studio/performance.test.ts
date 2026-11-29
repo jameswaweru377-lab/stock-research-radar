@@ -51,6 +51,19 @@ describe("daily IEX evidence", () => {
     expect(result.points.every(r => r.date <= result.asOf!)).toBe(true);
   });
 
+  it("includes actual OHLCV and validated YTD only when chart detail is requested", () => {
+    const rows = sampleBars();
+    const reference = rows.map(row => row.date);
+    const standard = summarizePerformance("ANF", rows, now, retrievedAt, reference);
+    expect(standard.chartBars).toBeUndefined();
+    const detail = summarizePerformance("ANF", rows, now, retrievedAt, reference, true);
+    expect(detail.chartBars?.at(-1)).toEqual(rows.at(-1));
+    expect(detail.chartBars?.length).toBe(rows.length);
+    expect(detail.yearToDate).toBeCloseTo((rows.at(-1)!.close / rows.find(row => row.date === "2024-12-31")!.close - 1) * 100);
+    const missing = summarizePerformance("ANF", rows.filter(row => row.date !== "2024-12-31"), now, retrievedAt, reference, true);
+    expect(missing.yearToDate).toBeNull();
+  });
+
   it("leaves short history, a missing boundary and incomplete technical windows missing instead of filling them", () => {
     const reference = sampleBars();
     const rows = sampleBars("2025-11-05").filter(r => r.date !== "2025-11-27");

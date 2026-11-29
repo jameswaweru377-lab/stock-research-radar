@@ -70,7 +70,7 @@ const finite = (value: number): number | null => Number.isFinite(value) ? value 
 /** Use SPY observed session dates to align period endpoints and technical windows.
  * Never interpolate missing observations. Previous weekdays are a conservative age
  * check, not an exchange holiday calendar. */
-export function summarizePerformance(symbol: string, rows: DailyBar[], now: Date, retrievedAt: string, referenceDates?: string[]): PerformanceEvidence {
+export function summarizePerformance(symbol: string, rows: DailyBar[], now: Date, retrievedAt: string, referenceDates?: string[], includeChart = false): PerformanceEvidence {
   if (!rows.length) return unavailablePerformance(symbol, "No valid IEX daily observations returned.", retrievedAt);
   const latest = rows[rows.length - 1];
   const observations = new Map(rows.map(row => [row.date, row]));
@@ -89,7 +89,11 @@ export function summarizePerformance(symbol: string, rows: DailyBar[], now: Date
     const baseline = date ? observations.get(date) : undefined;
     return baseline ? finite((latest.close / baseline.close - 1) * 100) : null;
   };
+  let yearToDate: number | null = null;
   if (dateAligned) {
+    const priorYearEnd = (Number(latest.date.slice(0, 4)) - 1) + "-12-31";
+    const yearBoundary = eligibleDates.findLast(d => d <= priorYearEnd);
+    if (referenceDates?.length && yearBoundary && dayMs(priorYearEnd) - dayMs(yearBoundary) <= BOUNDARY_TOLERANCE * DAY) yearToDate = priceReturn(yearBoundary);
     const previous = eligibleDates[eligibleDates.length - 2];
     if (previous && dayMs(latest.date) - dayMs(previous) <= 4 * DAY) returns["1d"] = priceReturn(previous);
     for (const [period, target] of targets) {
@@ -144,6 +148,7 @@ export function summarizePerformance(symbol: string, rows: DailyBar[], now: Date
     asOf: latest.date, retrievedAt, adjustmentMethod: "split", reason: issues.join(" ") || null,
     latestClose: latest.close, returns,
     points: rows.filter(row => row.date >= shiftMonths(latest.date, -12)).map(({ date, close }) => ({ date, close })),
+    ...(includeChart ? { chartBars: rows, yearToDate } : {}),
     sma20, sma50, sma200, volatility, relativeVolume, technicals,
   };
 }
@@ -213,7 +218,7 @@ async function loadDailyBundle(symbols: string[], start: string, end: string): P
   } finally { pending.delete(key); }
 }
 
-export async function getPerformanceBundle(symbols: string[], now = new Date()): Promise<Record<string, PerformanceEvidence>> {
+export async function getPerformanceBundle(symbols: string[], now = new Date(), includeChart = false): Promise<Record<string, PerformanceEvidence>> {
   if (!symbols.length || symbols.length > PERFORMANCE_MAX_SYMBOLS || !symbols.every(symbol => /^[A-Z][A-Z0-9.-]{0,9}$/.test(symbol)) || !Number.isFinite(now.getTime())) return {};
   const requested = [...new Set(symbols)].sort();
   const canonical = [...new Set([...requested, "SPY"])].sort();
@@ -230,7 +235,7 @@ export async function getPerformanceBundle(symbols: string[], now = new Date()):
     const reference = bundle.series.SPY?.map(row => row.date);
     return Object.fromEntries(requested.map(symbol => [symbol, bundle.invalidSymbols.includes(symbol)
       ? unavailablePerformance(symbol, "Provider returned invalid daily observations.", bundle.retrievedAt)
-      : summarizePerformance(symbol, bundle.series[symbol] ?? [], now, bundle.retrievedAt, reference)]));
+      : summarizePerformance(symbol, bundle.series[symbol] ?? [], now, bundle.retrievedAt, reference, includeChart)]));
   } catch (error) {
     return unavailable(error instanceof Error && error.message === "partial"
       ? "Provider returned a partial page; incomplete results were rejected."
