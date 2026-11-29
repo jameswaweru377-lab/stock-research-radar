@@ -57,3 +57,11 @@ python -m quant.historical_company_events --zip submissions.zip 320193 789019 10
 ```
 
 Add `--write` with the existing Supabase server credentials. A separate `--live` mode fetches one issuer, requires an identifying `SEC_USER_AGENT`, and only covers that response's recent partition. Use the official archive for older partitions and retain unmatched or unreported coverage as unknown. Replays skip duplicate accession/item pairs. No source articles, AI processing, or paid subscriptions are required.
+
+### Foreign issuer disclosures
+
+Apply `foreign_issuer_disclosures.sql` after the company events migration. The same collector also archives 6-K current reports and 20-F or 40-F annual filings, including amendments. Each result has the SEC acceptance time and original filing link. Foreign reports have a form-level category because these forms do not use Form 8-K item codes. The collector does not infer specific announcements from a generic form label.
+
+```sh
+python -m quant.historical_company_events --zip submissions.zip 1015922 937966 1973239 1594805 1046179
+```

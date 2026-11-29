@@ -6,17 +6,19 @@ export const companyEventLabels: Record<string, string> = {
   "2.02": "Financial results", "2.03": "Financial obligation", "2.05": "Exit or disposal costs",
   "2.06": "Material impairment", "3.01": "Listing notice", "3.02": "Unregistered equity sale",
   "4.01": "Auditor change", "4.02": "Financial statements or audit report reliance",
-  "5.02": "Leadership, board or compensation disclosure", "7.01": "Regulation FD disclosure", "8.01": "Other reported event",
+  "foreign-report": "Foreign issuer disclosure", "foreign-annual": "Foreign issuer annual report",
+  "5.02": "Leadership or board change", "7.01": "Regulation FD disclosure", "8.01": "Other reported event",
 };
 
-type CompanyEvent = { accession: string; form: "8-K" | "8-K/A"; accepted_at: string; items: string[] };
+const eventForms = new Set(["8-K", "8-K/A", "6-K", "6-K/A", "20-F", "20-F/A", "40-F", "40-F/A"]);
+type CompanyEvent = { accession: string; form: string; accepted_at: string; items: string[] };
 type Coverage = { status: "ok" | "unavailable"; filings: CompanyEvent[] };
 
 function isEvent(value: unknown): value is CompanyEvent {
   if (!value || typeof value !== "object") return false;
   const row = value as Partial<CompanyEvent>;
   return typeof row.accession === "string" && /^\d{10}-\d{2}-\d{6}$/.test(row.accession) &&
-    (row.form === "8-K" || row.form === "8-K/A") && typeof row.accepted_at === "string" &&
+    typeof row.form === "string" && eventForms.has(row.form) && typeof row.accepted_at === "string" &&
     Number.isFinite(Date.parse(row.accepted_at)) && Array.isArray(row.items) && row.items.length > 0 &&
     row.items.length <= 15 && row.items.every(item => typeof item === "string" && Object.hasOwn(companyEventLabels,item));
 }
