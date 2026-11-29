@@ -1,7 +1,8 @@
 "use client";
 import {useEffect,useRef,useState} from 'react';
+import type {TokenPeriod} from '../lib/studio/luna-usage';
 import type {LunaReport} from '../lib/studio/luna';
-type Reading={status:string;reason?:string;dayUsed?:number|null;monthUsed?:number|null;reports?:LunaReport[]};
+type Reading={status:string;reason?:string;dayUsed?:number|null;monthUsed?:number|null;dayTokens?:TokenPeriod;monthTokens?:TokenPeriod;reports?:LunaReport[]};
 export function LunaEventPanel({checkedAt,active}:{checkedAt:number|null;active:boolean}){
  const [reading,setReading]=useState<Reading>({status:'waiting'});
  const [busy,setBusy]=useState(false);
@@ -33,6 +34,7 @@ export function LunaEventPanel({checkedAt,active}:{checkedAt:number|null;active:
  {diagnostic&&<p role="status" className="text-sm">Model check: {diagnostic}</p>}
  {reading.reason&&<p className="text-sm">Failure reason: {reading.reason}</p>}
  {reading.dayUsed!=null&&<p className="text-sm">Daily attempts: {reading.dayUsed}/20 · Monthly: {reading.monthUsed}/600 · UTC reset</p>}
+ {(reading.dayTokens||reading.monthTokens)&&<div className="rounded-xl border border-[var(--line)] p-3 space-y-2" aria-label="Shared AI token usage"><h3 className="font-semibold text-sm">AI token usage · all news and shortlist reviews</h3><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{([['Today',reading.dayTokens],['This month',reading.monthTokens]] as const).map(([label,t])=>t&&<div key={label}><p className="muted text-xs">{label} · UTC</p><p className="font-semibold">{t.knownAttempts===0&&t.unknownAttempts>0?'Unavailable':(t.input+t.output).toLocaleString('en-KE')+' tokens'}{t.unknownAttempts>0&&t.knownAttempts>0?' recorded':''}</p><p className="muted text-xs">{t.knownAttempts>0||t.unknownAttempts===0?('Input '+t.input.toLocaleString('en-KE')+' · Output '+t.output.toLocaleString('en-KE')):'Token counts not captured'}</p><p className="muted text-xs">{t.knownAttempts} measured · {t.unknownAttempts} unknown attempts</p></div>)}</div><p className="muted text-xs">Provider-reported counts only. Refreshing and model-access checks do not consume inference tokens.</p></div>}
  {reading.reports?.length?<ul className="space-y-3">{reading.reports.map(r=><li key={r.key} className="rounded-xl border border-[var(--line)] p-3 space-y-1"><p className="muted text-xs">{r.symbols.join(', ')} · {new Date(r.publishedAt).toLocaleString('en-KE',{timeZone:'Africa/Nairobi'})} EAT</p><h3 className="font-semibold">{r.headline}</h3>{r.source&&<p className="muted text-xs">Evidence source: {r.source}</p>}{r.kind==='verification'&&<p className="muted text-xs">AI evidence review · suggestions only, not independently verified. Research score unchanged.</p>}<p><strong>{r.kind==='verification'?'Evidence gaps:':'Possible impact:'}</strong> {r.impact}</p><p><strong>Risk:</strong> {r.risk}</p>{/future date|in the future/i.test([r.impact,r.risk,r.question].join(' '))&&new Date(r.publishedAt)<=new Date(r.generatedAt)&&<p className="muted text-xs">Date correction: this source was published before the analysis timestamp. Treat any contrary AI statement as incorrect.</p>}<p><strong>Verify:</strong> {r.question}</p></li>)}</ul>:<p className="muted text-sm">No AI draft available.</p>}
  </section>;
 }
