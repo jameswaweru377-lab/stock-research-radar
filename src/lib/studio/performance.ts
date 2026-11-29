@@ -1,6 +1,6 @@
 /** Daily, split-adjusted IEX observations. No intraday or order endpoints. */
 import { unstable_cache } from "next/cache";
-import type { PerformanceEvidence, ReturnPeriod } from "./types";
+import type { PerformanceEvidence, ReturnPeriod, LongReturnPeriod } from "./types";
 import { calculateTechnicals, unavailableTechnicals, type TechnicalBar } from "./technical";
 
 export const PERFORMANCE_SOURCE = "Alpaca IEX daily";
@@ -154,6 +154,19 @@ export function summarizePerformance(symbol: string, rows: DailyBar[], now: Date
 }
 
 type ProviderBundle = { retrievedAt: string; series: Record<string, DailyBar[]>; invalidSymbols: string[] };
+export const longReturnPeriods: readonly LongReturnPeriod[]=["2y","3y","5y"];
+/** Reuse the same split-adjusted feed and exact SPY reference date; no IPO substitution. */
+export function addLongReturn(base:Record<string,PerformanceEvidence>,period:LongReturnPeriod,bundle:ProviderBundle|null):Record<string,PerformanceEvidence>{
+ const spy=base.SPY;
+ const boundary=spy?.asOf?shiftMonths(spy.asOf,-12*Number(period[0])):null;
+ const anchor=boundary&&bundle&&!bundle.invalidSymbols.includes("SPY")?bundle.series.SPY?.findLast(row=>row.date<=boundary&&dayMs(boundary)-dayMs(row.date)<=BOUNDARY_TOLERANCE*DAY):undefined;
+ return Object.fromEntries(Object.entries(base).map(([symbol,e])=>{
+  const older=anchor&&bundle&&!bundle.invalidSymbols.includes(symbol)?bundle.series[symbol]?.find(row=>row.date===anchor.date):undefined;
+  const available=older&&anchor&&e.asOf&&e.asOf===spy?.asOf&&e.latestClose!==null&&e.status!=="unavailable"&&e.status!=="stale"&&older.close>0&&e.latestClose>0&&bundle;
+  const percent=available?(e.latestClose!/older!.close-1)*100:NaN;
+  return [symbol,{...e,longReturns:{...e.longReturns,[period]:available&&Number.isFinite(percent)?{percent,from:anchor!.date,to:e.asOf!,retrievedAt:bundle!.retrievedAt}:null}}];
+ }));
+}
 async function fetchDailyBundle(symbols: string[], start: string, end: string): Promise<ProviderBundle> {
   const url = new URL("https://data.alpaca.markets/v2/stocks/bars");
   for (const [key, value] of Object.entries({
@@ -186,11 +199,12 @@ const pending = new Map<string, Promise<ProviderBundle>>();
 const warm = new Map<string, { expires: number; bundle: ProviderBundle }>();
 const failures = new Map<string, { expires: number; code: "provider" | "partial" }>();
 
-async function loadDailyBundle(symbols: string[], start: string, end: string): Promise<ProviderBundle> {
+async function loadDailyBundle(symbols: string[], start: string, end: string, longHistory=false): Promise<ProviderBundle> {
   // An hourly key prevents Next's stale-while-revalidate cache from serving an
   // older hour's observations with a new retrieval timestamp.
-  const hour = Math.floor(Date.now() / CACHE_MS);
-  const key = symbols.join(",") + "|" + start + "|" + end + "|" + hour;
+  const ttl=longHistory?DAY:CACHE_MS;
+  const hour = Math.floor(Date.now() / ttl);
+  const key = symbols.join(",") + "|" + start + "|" + end + "|" + hour + "|" + longHistory;
   const cached = warm.get(key);
   if (cached && cached.expires > Date.now()) return cached.bundle;
   const failure = failures.get(key);
@@ -199,13 +213,13 @@ async function loadDailyBundle(symbols: string[], start: string, end: string): P
   if (concurrent) return concurrent;
   if (pending.size >= 8) throw new Error("provider");
   const retrieve = process.env.NODE_ENV === "test" ? fetchDailyBundle
-    : unstable_cache(fetchDailyBundle, ["studio-market-performance-v2", String(hour)], { revalidate: 3600 });
+    : unstable_cache(fetchDailyBundle, ["studio-market-performance-v2", String(hour), String(longHistory)], { revalidate: ttl/1000 });
   const request = retrieve(symbols, start, end);
   pending.set(key, request);
   try {
     const bundle = await request;
     if (warm.size >= 16) warm.delete(warm.keys().next().value!);
-    warm.set(key, { expires: Date.now() + CACHE_MS, bundle });
+    warm.set(key, { expires: Date.now() + ttl, bundle });
     failures.delete(key);
     return bundle;
   } catch (error) {
@@ -233,9 +247,20 @@ export async function getPerformanceBundle(symbols: string[], now = new Date(), 
   try {
     const bundle = await loadDailyBundle(canonical, start, end);
     const reference = bundle.series.SPY?.map(row => row.date);
-    return Object.fromEntries(requested.map(symbol => [symbol, bundle.invalidSymbols.includes(symbol)
+    let result:Record<string,PerformanceEvidence> = Object.fromEntries(canonical.map(symbol => [symbol, bundle.invalidSymbols.includes(symbol)
       ? unavailablePerformance(symbol, "Provider returned invalid daily observations.", bundle.retrievedAt)
       : summarizePerformance(symbol, bundle.series[symbol] ?? [], now, bundle.retrievedAt, reference, includeChart)]));
+    // Three small historical anchor windows rather than five years of bars for
+    // every profile. Keep each cohort sequential; older failures cannot erase current evidence.
+    if(result.SPY.status==="ok"&&result.SPY.asOf){
+      const latest=result.SPY.asOf;
+      for(const period of longReturnPeriods){
+        const target=shiftMonths(latest,-12*Number(period[0]));
+        const older=await loadDailyBundle(canonical,shiftDays(target,-BOUNDARY_TOLERANCE),target,true).catch(()=>null);
+        result=addLongReturn(result,period,older);
+      }
+    }
+    return Object.fromEntries(requested.map(symbol=>[symbol,result[symbol]]));
   } catch (error) {
     return unavailable(error instanceof Error && error.message === "partial"
       ? "Provider returned a partial page; incomplete results were rejected."

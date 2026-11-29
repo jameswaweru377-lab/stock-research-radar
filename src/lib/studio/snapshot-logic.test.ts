@@ -41,6 +41,18 @@ describe('discovered-company evidence gates',()=>{
 
 it("uses versioned multi-period research components and does not score unsupported future claims",()=>{
  const c=deriveCompanyResearch(profile,p("TEST"),f(),news,market(),now);
- expect(c.methodology).toMatchObject({version:"durable-v2",forwardEvidence:"unassessed",components:{financialHealth:80,growth:70,valuation:60}});
+ expect(c.methodology).toMatchObject({version:"durable-v2.1",forwardEvidence:"unassessed",components:{financialHealth:80,growth:70,valuation:60}});
  expect(c.methodology?.components.trend).toBeGreaterThan(0);
+});
+
+it("keeps recent trend dominant while considering matched multi-year performance and never penalizes missing longer history",()=>{
+ const baseline=deriveCompanyResearch(profile,p("TEST"),f(),news,market(),now);
+ const anchor={from:"2021-11-26",to:"2026-11-27",retrievedAt:now.toISOString(),percent:100};
+ const older=p("TEST",{longReturns:{"5y":{...anchor,percent:300}}});
+ const reference=p("SPY",{longReturns:{"5y":anchor}});
+ const result=deriveCompanyResearch(profile,older,f(),news,deriveMarketResearch(reference,[older]),now);
+ expect(result.methodology?.components.trend).toBeGreaterThan(baseline.methodology!.components.trend);
+ expect(result.methodology?.version).toBe("durable-v2.1");
+ const mismatched=p("SPY",{longReturns:{"5y":{...anchor,from:"2021-11-25"}}});
+ expect(deriveCompanyResearch(profile,older,f(),news,deriveMarketResearch(mismatched,[older]),now).score).toBe(baseline.score);
 });

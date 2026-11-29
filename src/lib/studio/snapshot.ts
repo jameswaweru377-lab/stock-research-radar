@@ -46,7 +46,7 @@ async function buildSnapshot(): Promise<StudioSnapshot> {
   const {sampleDate,asOf,sampled,candidates,reason}=discovered.pool;
   return {...deriveStudioSnapshot(market,companies,news,now),discovery:{sampleDate,asOf,sampled,selected:candidates.length,reason}};
 }
-const cachedSnapshot = unstable_cache(buildSnapshot, ["studio-snapshot-v9-durable"], { revalidate: 180 });
+const cachedSnapshot = unstable_cache(buildSnapshot, ["studio-snapshot-v10-durable-multi-year"], { revalidate: 180 });
 let pending: Promise<StudioSnapshot> | undefined;
 export async function getStudioSnapshot(): Promise<StudioSnapshot> {
   if (!pending) pending = (process.env.NODE_ENV === "test" ? buildSnapshot() : cachedSnapshot()).finally(() => { pending = undefined; });

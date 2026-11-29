@@ -2,6 +2,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
 import type { ClosePoint } from "@/lib/studio/types";
 import type { TechnicalBar } from "@/lib/studio/technical";
+import { MultiYearReturns } from "./multi-year-returns";
 import { chartPeriods, chartReturn, chartSeries, selectChartPeriod, type StockChartPeriod } from "../lib/studio/stock-chart";
 import { usd, percent } from "../lib/data/format";
 import type { StockPerformanceReading } from "./stock-performance";
@@ -109,6 +110,7 @@ export function StockPriceChart({symbol,reading}:{symbol:string;reading:StockPer
       const value=chartReturn(evidence,range.key);
       return <button type="button" key={range.key} aria-pressed={period===range.key} aria-label={range.name+": "+signed(value)} onClick={()=>setPeriod(range.key)}><span>{range.label}</span><strong data-direction={direction(value)}>{signed(value)}</strong></button>;
     })}</div>
+    <MultiYearReturns evidence={evidence}/>
     <div className={styles.chartFoot}><span>Completed daily sessions, not intraday or a live quote. Price returns exclude dividends; IEX covers one exchange.</span>{evidence?.status==="stale"&&<span className="studio-chip" data-tone="warning">Stale history</span>}{evidence?.status==="partial"&&<span className="studio-chip" data-tone="warning">Partial history</span>}</div>
     {evidence?.reason&&evidence.latestClose!=null&&<details className={styles.note}><summary>History coverage details</summary><p>{evidence.reason}</p></details>}
   </section>;

@@ -151,3 +151,38 @@ describe("bounded performance request", () => {
     expect(fake).not.toHaveBeenCalled();
   });
 });
+
+it("adds benchmark-aligned 2, 3 and 5 year returns without making missing history a required gate", async()=>{
+ const {addLongReturn}=await import("./performance");
+ const rows=sampleBars();
+ const stock=summarizePerformance("ANF",rows,now,retrievedAt,rows.map(r=>r.date));
+ const spy=summarizePerformance("SPY",rows,now,retrievedAt,rows.map(r=>r.date));
+ const anchor=sampleBars("2023-11-20","2023-11-28");
+ const base={ANF:stock,SPY:spy};
+ const result=addLongReturn(base,"2y",{retrievedAt,series:{SPY:anchor,ANF:anchor},invalidSymbols:[]});
+ expect(result.ANF.longReturns?.["2y"]).toMatchObject({from:"2023-11-28",to:"2025-11-28"});
+ expect(result.ANF.longReturns?.["2y"]?.percent).toBeCloseTo((stock.latestClose!/anchor.at(-1)!.close-1)*100);
+ const missing=addLongReturn(base,"2y",{retrievedAt,series:{SPY:anchor,ANF:[]},invalidSymbols:[]});
+ expect(missing.ANF.longReturns?.["2y"]).toBeNull();
+ expect(missing.ANF.status).toBe("ok");
+});
+
+it("fetches only three small cached anchor windows for the five-year extension",async()=>{
+ vi.stubEnv("ALPACA_API_KEY","mock-key");vi.stubEnv("ALPACA_API_SECRET","mock-secret");vi.stubEnv("ALPACA_HISTORY_ENABLED","true");
+ const ny=new Intl.DateTimeFormat("en-GB",{timeZone:"America/New_York",hour:"2-digit",hourCycle:"h23"});
+ const fake=vi.fn<typeof fetch>(async input=>{
+  const url=new URL(String(input)),start=url.searchParams.get("start")!.slice(0,10),end=url.searchParams.get("end")!.slice(0,10);
+  const raw=sampleBars(start,end).map(r=>({t:r.date+(ny.format(new Date(r.date+"T04:00:00Z"))==="00"?"T04:00:00Z":"T05:00:00Z"),o:r.open,h:r.high,l:r.low,c:r.close,v:r.volume}));
+  return Response.json({bars:{LONG:raw,SPY:raw},next_page_token:null});
+ });
+ vi.stubGlobal("fetch",fake);
+ const first=await getPerformanceBundle(["LONG"],now);
+ expect(first.LONG.status).toBe("ok");
+ for(const period of ["2y","3y","5y"] as const) expect(first.LONG.longReturns?.[period]?.to).toBe("2025-11-28");
+ expect(fake).toHaveBeenCalledTimes(4);
+ for(const [input] of fake.mock.calls.slice(1)){
+  const url=new URL(String(input));expect(Date.parse(url.searchParams.get("end")!)-Date.parse(url.searchParams.get("start")!)).toBeLessThan(8*86400000);
+ }
+ await getPerformanceBundle(["LONG"],new Date(now.valueOf()+60000));
+ expect(fake).toHaveBeenCalledTimes(4);
+});

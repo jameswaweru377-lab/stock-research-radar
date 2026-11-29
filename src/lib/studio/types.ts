@@ -4,6 +4,8 @@ import type { TechnicalBar, TechnicalEvidence } from "./technical";
 
 /** Shared, read-only research dashboard contract. Missing evidence is never a zero. */
 export type ReturnPeriod = "1d" | "1w" | "1m" | "3m" | "6m" | "1y";
+export type LongReturnPeriod = "2y" | "3y" | "5y";
+export type LongReturnEvidence = {percent:number;from:string;to:string;retrievedAt:string};
 export type ClosePoint = { date: string; close: number };
 export type PerformanceEvidence = {
   symbol: string;
@@ -15,6 +17,7 @@ export type PerformanceEvidence = {
   reason: string | null;
   latestClose: number | null;
   returns: Record<ReturnPeriod, number | null>;
+  longReturns?: Partial<Record<LongReturnPeriod, LongReturnEvidence | null>>;
   points: ClosePoint[];
   /** One-symbol chart response only; same validated daily bars, never synthetic. */
   chartBars?: TechnicalBar[];
@@ -48,7 +51,7 @@ export type CompanyResearch = {
   symbol: string; name: string; sector: string; industry: string;
   discovery?: {sampleDate:string;cik:string;exchange:string};
   performance: PerformanceEvidence; fundamentals: FundamentalEvidence;
-  methodology?: {version:"durable-v2";components:{financialHealth:number;growth:number;valuation:number;trend:number;risk:number};forwardEvidence:"unassessed";catalysts:{title:string;scheduledAt:string;url:string}[];confidence:"limited"|"moderate"};
+  methodology?: {version:"durable-v2"|"durable-v2.1";components:{financialHealth:number;growth:number;valuation:number;trend:number;risk:number};forwardEvidence:"unassessed";catalysts:{title:string;scheduledAt:string;url:string}[];confidence:"limited"|"moderate"};
   status: "researched" | "under-review" | "insufficient";
   score: number | null; reasons: string[]; cautions: string[];
 };
@@ -58,7 +61,7 @@ export type MarketResearch = {
   summary: string; breadth: number | null;
 };
 export type StudioSnapshot = {
-  modelVersion?: "durable-v2";
+  modelVersion?: "durable-v2" | "durable-v2.1";
   generatedAt: string; market: MarketResearch; companies: CompanyResearch[]; news: NewsEvidence;
   discovery?: {sampleDate:string;asOf:string|null;sampled:number;selected:number;reason:string|null};
   summary: string; report: { title: string; bullets: string[]; status: "ready" | "partial"; }; liveExecution: false;
