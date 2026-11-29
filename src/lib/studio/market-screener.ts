@@ -84,7 +84,7 @@ export function parseMarketQuery(raw: Record<string, string | string[] | undefin
   const v = field(raw, "view") ?? (field(raw, "fromList") === p ? field(raw, "fromView") : undefined);
   const preset = member(presets, p) ? p : "all";
   const view = member(views, v) ? v : getPreset(preset).preferred ?? "overview";
-  const sort = s === "symbol" ? s : member(columns, s) && getView(view).columns.includes(s) ? s : undefined;
+  const sort: ColumnKey | "symbol" | undefined = s === "symbol" ? s : member(columns, s) && getView(view).columns.includes(s) ? s : undefined;
   const direction = field(raw, "dir") === "asc" ? "asc" : "desc";
   const pageRaw = field(raw, "page");
   return { preset, view, sort, direction, q: (field(raw, "q") ?? "").trim().slice(0, 80),
@@ -106,7 +106,7 @@ export function screenMarket(rows: ScreenRow[], query: MarketQuery) {
     (!query.exchange || row.exchange === query.exchange) &&
     (!term || row.symbol.toLowerCase().includes(term) || row.name.toLowerCase().includes(term)) &&
     (!preset.include || preset.include(row)) && (!preset.metric || value(row, preset.metric) !== null));
-  const sort = query.sort ?? preset.metric ?? "symbol";
+  const sort: ColumnKey | "symbol" = query.sort ?? preset.metric ?? "symbol";
   const asc = query.sort ? query.direction === "asc" : preset.asc ?? sort === "symbol";
   const compareIdentity = (a: ScreenRow, b: ScreenRow) => a.symbol.localeCompare(b.symbol) || a.exchange.localeCompare(b.exchange) || a.cik.localeCompare(b.cik);
   visible.sort((a, b) => {
