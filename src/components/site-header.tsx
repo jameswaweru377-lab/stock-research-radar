@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencySelector } from "./currency";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef, useState, useSyncExternalStore } from "react";
@@ -120,6 +121,7 @@ export function SiteHeader() {
         <span className="radar-nav-note">Research Studio <span aria-hidden="true">/</span> No live trading</span>
       </div>
           <div className="radar-utilities">
+            <CurrencySelector />
             <button ref={searchTrigger} type="button" className="radar-icon-button" aria-label="Search stocks" title="Search stocks" onClick={() => { searchDialog.current?.showModal(); searchDialog.current?.querySelector("input")?.focus(); }}><RadarIcon name="search" /></button>
             <dialog ref={searchDialog} aria-label="Search stocks" onClose={() => searchTrigger.current?.focus()} className="m-auto w-[min(92vw,32rem)] rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4 text-[var(--ink)] backdrop:bg-black/50">
               <div className="mb-3 flex items-center justify-between"><strong>Search stocks</strong><button type="button" className="radar-icon-button" aria-label="Close search" onClick={() => searchDialog.current?.close()}><RadarIcon name="close" /></button></div>
