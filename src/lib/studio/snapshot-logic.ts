@@ -58,7 +58,16 @@ export function deriveCompanyResearch(profile:Profile, performance:PerformanceEv
  const periods=["1m","3m","6m","1y"] as const;
  const relativeReturns=periods.flatMap(period=>{const own=performance.returns[period],reference=market.performance.returns[period];return num(own)&&num(reference)?[clamp(50+(own-reference))]:[]});
  if(relativeReturns.length<3)return {...profile,performance,fundamentals,status:"insufficient",score:null,reasons,cautions:[...cautions,"At least three aligned monthly-to-annual return windows are required."]};
- const trend=Math.round(relativeReturns.reduce((a,b)=>a+b,0)/relativeReturns.length);
+ const shortTrend=relativeReturns.reduce((a,b)=>a+b,0)/relativeReturns.length;
+ const longer=(["2y","3y","5y"] as const).flatMap(period=>{
+  const own=performance.longReturns?.[period],ref=market.performance.longReturns?.[period];
+  if(!own||!ref||own.from!==ref.from||own.to!==ref.to||own.to!==performance.asOf||!num(own.percent)||!num(ref.percent)||own.percent<=-100||ref.percent<=-100)return [];
+  const years=Number(period[0]);
+  return [clamp(50+100*(Math.pow(1+own.percent/100,1/years)-Math.pow(1+ref.percent/100,1/years)))];
+ });
+ const trend=Math.round(longer.length?.75*shortTrend+.25*longer.reduce((a,b)=>a+b,0)/longer.length:shortTrend);
+ if(longer.length)reasons.push(`Multi-year trend considers ${longer.length} matched 2Y/3Y/5Y annualized relative return windows.`);
+ else cautions.push("Comparable multi-year history unavailable; the existing shorter-window trend is used.");
  const relativeVol=performance.volatility/market.performance.volatility;
  const risk=Math.round(clamp(85-25*Math.max(0,relativeVol-1)));
  if(relativeVol>2)cautions.push(`Recent volatility is ${relativeVol.toFixed(1)}x the SPY proxy; price swings may be substantial.`);
@@ -67,8 +76,8 @@ export function deriveCompanyResearch(profile:Profile, performance:PerformanceEv
  const components={financialHealth:fundamentals.financialScore,growth,valuation:fundamentals.valuationScore,trend,risk};
  const score=Math.round(.30*components.financialHealth+.25*growth+.20*components.valuation+.10*trend+.15*risk);
  const catalysts=getCuratedUpcomingEvents(profile.symbol,now).map(({title,scheduledAt,url})=>({title,scheduledAt,url}));
- const methodology={version:"durable-v2" as const,components,forwardEvidence:"unassessed" as const,catalysts,confidence:quarterly&&num(quarterly.revenue)&&num(quarterly.earnings)&&fundamentals.shareCountChange?"moderate" as const:"limited" as const};
- reasons.push("Durable v2 research priority: financial health 30%, growth 25%, valuation 20%, multi-period relative trend 10%, volatility 15%. Forward business and industry outlook, competitive advantage and material future catalysts require independent sourced verification.");
+ const methodology={version:"durable-v2.1" as const,components,forwardEvidence:"unassessed" as const,catalysts,confidence:quarterly&&num(quarterly.revenue)&&num(quarterly.earnings)&&fundamentals.shareCountChange?"moderate" as const:"limited" as const};
+ reasons.push("Durable v2.1 research priority: financial health 30%, growth 25%, valuation 20%, multi-period relative trend 10%, volatility 15%. Forward business and industry outlook, competitive advantage and material future catalysts require independent sourced verification.");
  if(!catalysts.length)cautions.push("No verified upcoming issuer event in the available calendar; future catalysts and competitive position remain unassessed.");
  return {...profile,performance,fundamentals,status:"researched",score,reasons,cautions,methodology};
 }
@@ -78,5 +87,5 @@ export function deriveStudioSnapshot(market:MarketResearch, companies:CompanyRes
  const missing=sorted.length-ranked.length-review.length;
  const summary=`${market.regime==='Unavailable'?'Market direction is not established from current evidence.':`Market proxy: ${market.regime.toLowerCase()}.`} ${ranked.length} of ${sorted.length} tracked companies have sufficient evidence for a provisional research score; ${review.length} require material-event review and ${missing} lack comparable evidence.`;
  const bullets=[market.summary,`${ranked.length} ranked research profiles; ${review.length} paused by potential material developments; ${missing} unscored.`,news.status==='ok'?`${news.items.length} eligible recent provider news entries reviewed; coverage is limited to available sources, not a guarantee that all news is known.`:'News coverage is unavailable; review current information manually.',ranked.length?`Highest research priority in this tracked sample: ${ranked[0].name}; inspect all source dates, risks and assumptions.`:'No company currently meets all evidence gates.'];
- return {modelVersion:"durable-v2",generatedAt:now.toISOString(),market,companies:sorted,news,summary,report:{title:'Daily research summary',bullets,status:market.regime!=='Unavailable'&&news.status==='ok'&&ranked.length>0?'ready':'partial'},liveExecution:false};
+ return {modelVersion:"durable-v2.1",generatedAt:now.toISOString(),market,companies:sorted,news,summary,report:{title:'Daily research summary',bullets,status:market.regime!=='Unavailable'&&news.status==='ok'&&ranked.length>0?'ready':'partial'},liveExecution:false};
 }

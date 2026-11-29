@@ -108,7 +108,7 @@ export function validateScoreArchive(value: unknown): ScoreArchive | null {
 
 export function captureScoreArchive(snapshot: StudioSnapshot, capturedAt = new Date()): ScoreArchive | null {
   // The existing RPC only accepts five-factor-v1 observations. Never mix durable-v2 scores into that archive.
-  if (snapshot.modelVersion==="durable-v2" || snapshot.companies.some(c=>c.methodology?.version==="durable-v2")) return null;
+  if (snapshot.modelVersion==="durable-v2" || snapshot.modelVersion==="durable-v2.1" || snapshot.companies.some(c=>c.methodology?.version==="durable-v2" || c.methodology?.version==="durable-v2.1")) return null;
   if (!Number.isFinite(capturedAt.getTime()) || !timely(snapshot.generatedAt,capturedAt.getTime(),snapshotAge) ||
       snapshot.liveExecution!==false || !snapshot.companies.length || snapshot.companies.length>SCORE_ARCHIVE_MAX_COMPANIES) return null;
   const decision=reportSessionDecision(snapshot,capturedAt);
