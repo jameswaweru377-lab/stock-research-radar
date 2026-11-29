@@ -16,8 +16,6 @@ const changeEvent = "radar:paper-portfolio";
 const serverSnapshot = Symbol("server");
 const unavailableSnapshot = Symbol("unavailable");
 type StorageSnapshot = string | null | typeof serverSnapshot | typeof unavailableSnapshot;
-const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-const usd = (cents: number) => money.format(cents / 100);
 const utc = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 const now = () => new Date().toISOString();
 const atText = (at: string) => utc.format(new Date(at)) + " UTC";
@@ -40,7 +38,7 @@ type Draft = { side: OrderInput["side"]; symbol: string; sector: string; quantit
 const initialDraft: Draft = { side: "buy", symbol: "", sector: "", quantity: "", price: "", fee: "0.00" };
 type Notice = { type: "error" | "success"; message: string } | null;
 
-function eventLabel(event: PortfolioEvent) {
+function eventLabel(event: PortfolioEvent, usd: (cents:number)=>string) {
   switch (event.kind) {
     case "start": return ["Ledger initialized", usd(event.cashCents) + " virtual cash"];
     case "fill": return [
@@ -314,7 +312,7 @@ export function PaperPortfolio() {
             <div className={styles.cardHead}><div><p className="eyebrow">Local audit trail</p><h2 id="ledger-heading" className={styles.title}>Transaction history</h2><p className="muted text-xs">{portfolio.events.length} recorded simulation events · newest first</p></div></div>
             <div className={styles.eventList}>
               {portfolio.events.slice(-visibleEvents).reverse().map((event, index) => {
-                const [label, detail] = eventLabel(event);
+                const [label, detail] = eventLabel(event, usd);
                 return <article className={styles.event} key={portfolio.events.length - index}>
                   <div className={styles.eventIcon} data-kind={event.kind} aria-hidden="true">{event.kind === "fill" ? "↔" : event.kind === "kill" ? "!" : event.kind === "mark" ? "≋" : "+"}</div>
                   <div><h3>{label}</h3><p>{detail}</p><time dateTime={event.at}>{atText(event.at)}</time></div>
