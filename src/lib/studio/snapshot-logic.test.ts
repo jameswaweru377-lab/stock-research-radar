@@ -38,3 +38,9 @@ describe('discovered-company evidence gates',()=>{
   expect(deriveCompanyResearch(candidate,price,fundamentals,{...covered,items:[{id:'new-event',headline:'CEO resigns',summary:'Review',publishedAt:now.toISOString(),source:'Alpaca News',url:null,symbols:['NEW'],category:'leadership',material:true}]},market(),now)).toMatchObject({status:'under-review',score:null});
  });
 });
+
+it("uses versioned multi-period research components and does not score unsupported future claims",()=>{
+ const c=deriveCompanyResearch(profile,p("TEST"),f(),news,market(),now);
+ expect(c.methodology).toMatchObject({version:"durable-v2",forwardEvidence:"unassessed",components:{financialHealth:80,growth:70,valuation:60}});
+ expect(c.methodology?.components.trend).toBeGreaterThan(0);
+});

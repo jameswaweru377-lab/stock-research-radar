@@ -33,7 +33,7 @@ export function MarketDiscovery({ result, page = 1 }: { result: MarketDiscoveryR
       </dl>
       <p className="muted text-sm">Every eligible SEC-listed association is included in each daily scan, with no rotating subset. Missing or unverified tickers remain visible as unavailable.</p>
       <p className="muted text-sm">{coverage.referenceGroups} of {coverage.requestedGroups} provider groups have agreeing SPY observations; {coverage.failedGroups} groups could not be validated.</p>
-      <p className="muted text-sm">A listing association is not verified as common shares, an active listing or a security you can buy. Prices are joined by symbol only; current provider-to-issuer identity has not been verified. The SEC catalog includes other security types. Deeper company research prioritizes eligible leaders from the daily full-catalog scan.</p>
+      <p className="muted text-sm">A listing association is not verified as common shares, an active listing or a security you can buy. Prices are joined by symbol only; current provider-to-issuer identity has not been verified. The SEC catalog includes other security types. Deeper research uses weekly and monthly relative performance, sustained trends, recoveries and a rotating exploration cohort.</p>
     </section>
     <div className="studio-grid" data-layout="main-aside"><section className="panel studio-card" aria-labelledby="market-discovery-reference">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -63,10 +63,10 @@ export function MarketDiscovery({ result, page = 1 }: { result: MarketDiscoveryR
       {result.rows.length ? <div role="region" aria-label="Observed price movement table, scroll horizontally for more columns" tabIndex={0} className="overflow-x-auto">
         <table className="data-table">
           <caption className="sr-only">Price movements in the daily catalog scan, not an investment ranking</caption>
-          <thead><tr><th scope="col">Ticker / issuer association</th><th scope="col">Exchange</th><th scope="col">Latest close</th><th scope="col" aria-sort="descending">Price change</th><th scope="col">Difference vs SPY</th><th scope="col">Data status</th></tr></thead>
+          <thead><tr><th scope="col">Ticker / issuer association</th><th scope="col">Exchange</th><th scope="col">Latest close</th><th scope="col" aria-sort="descending">Price change</th><th scope="col">Difference vs SPY</th><th scope="col">1W vs SPY</th><th scope="col">1M vs SPY</th><th scope="col">Data status</th></tr></thead>
           <tbody>{visibleRows.map(row => <tr key={row.symbol}>
             <th scope="row" className="max-w-80"><Link href={`/discover/${encodeURIComponent(row.symbol)}`} className="font-semibold underline text-[var(--accent)]"><CompanyLogo symbol={row.symbol} size={23}/> {row.symbol}</Link><p className="muted text-xs font-normal break-words">{row.name}</p></th>
-            <td>{row.exchange}</td><td className="whitespace-nowrap">{price(row.latestClose)}</td><td className="whitespace-nowrap font-semibold">{change(row.returnPercent)}</td><td className="whitespace-nowrap">{change(row.relativePercentPoints, " pp")}</td>
+            <td>{row.exchange}</td><td className="whitespace-nowrap">{price(row.latestClose)}</td><td className="whitespace-nowrap font-semibold">{change(row.returnPercent)}</td><td className="whitespace-nowrap">{change(row.relativePercentPoints, " pp")}</td><td>{change(row.trend?.weekRelative??null," pp")}</td><td>{change(row.trend?.monthRelative??null," pp")}</td>
             <td><span className="badge" data-status={row.status}>{row.status === "ok" ? "Aligned" : "Unavailable"}</span>{row.reason && <p className="muted text-xs mt-1">{row.reason}</p>}{row.retrievedAt && <p className="muted text-xs mt-1">Retrieved {row.retrievedAt}</p>}</td>
           </tr>)}</tbody>
         </table>

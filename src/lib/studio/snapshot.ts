@@ -11,7 +11,7 @@ import type { FundamentalEvidence, NewsEvidence, StudioSnapshot, PerformanceEvid
 
 const symbols = [...researchSymbols, "SPY"];
 const noNews: NewsEvidence = { status: "unavailable", source: "Alpaca News", retrievedAt: null, reason: "News feed unavailable.", items: [] };
-const cachedFundamentals = unstable_cache(getFundamentalEvidence, ["studio-fundamentals-v2"], { revalidate: 3600 });
+const cachedFundamentals = unstable_cache(getFundamentalEvidence, ["studio-fundamentals-v3"], { revalidate: 3600 });
 async function buildSnapshot(): Promise<StudioSnapshot> {
   // The discovery scan is shared with the existing daily discovery page/cron.
   const poolPromise=getDailyResearchPool();
@@ -46,7 +46,7 @@ async function buildSnapshot(): Promise<StudioSnapshot> {
   const {sampleDate,asOf,sampled,candidates,reason}=discovered.pool;
   return {...deriveStudioSnapshot(market,companies,news,now),discovery:{sampleDate,asOf,sampled,selected:candidates.length,reason}};
 }
-const cachedSnapshot = unstable_cache(buildSnapshot, ["studio-snapshot-v8-market-wide"], { revalidate: 180 });
+const cachedSnapshot = unstable_cache(buildSnapshot, ["studio-snapshot-v9-durable"], { revalidate: 180 });
 let pending: Promise<StudioSnapshot> | undefined;
 export async function getStudioSnapshot(): Promise<StudioSnapshot> {
   if (!pending) pending = (process.env.NODE_ENV === "test" ? buildSnapshot() : cachedSnapshot()).finally(() => { pending = undefined; });

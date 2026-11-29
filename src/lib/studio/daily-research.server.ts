@@ -75,7 +75,7 @@ export async function assessDiscoveredFinancials(pool:CandidatePool,symbol:strin
   return {profile,fundamentals};
 }
 // Only daily cohort members can use this cache; never expose caller-supplied symbols.
-const cachedDiscoveredFinancials=unstable_cache(assessDiscoveredFinancials,["rotating-research-financials-v1"],{revalidate:3600});
+const cachedDiscoveredFinancials=unstable_cache(assessDiscoveredFinancials,["rotating-research-financials-v2"],{revalidate:3600});
 export function getDiscoveredFinancials(pool:CandidatePool,symbol:string,price:number|null){
   return (process.env.NODE_ENV==="test"?assessDiscoveredFinancials:cachedDiscoveredFinancials)(pool,symbol,price);
 }
