@@ -4,6 +4,7 @@ import { InvestmentOverview } from "./investment-overview";
 import { useCurrency } from "./currency";
 import Link from "next/link";
 import { MultiYearReturns } from "./multi-year-returns";
+import { shortlistReturns } from "../lib/studio/overview-layout";
 import { CompanyLogo } from "./company-logo";
 import { useNewsMonitor } from "./news-monitor";
 import { LunaEventPanel } from "./luna-event-panel";
@@ -147,7 +148,18 @@ function ResearchRow({ company, ranked, rank }: { company: CompanyResearch; rank
       <Link href={`/stocks/${company.symbol}`} className={styles.companyMark} data-color={company.sector === "Healthcare" ? "violet" : company.sector === "Energy" ? "slate" : company.sector === "Consumer discretionary" ? "cyan" : "blue"} aria-label={`Research ${company.symbol}`}><CompanyLogo symbol={company.symbol} size={35}/></Link>
       <div className={styles.companyName}><Link href={`/stocks/${company.symbol}`}>{company.name}</Link><p>{company.symbol} · {company.industry}{company.discovery ? " · New discovery" : ""}</p><Chip kind={ranked ? "positive" : company.status === "under-review" ? "caution" : "neutral"}>{ranked && <Icon name="check" size={12}/>} {status}</Chip>{ranked && rank!==undefined && <span className={styles.rankScore} aria-label={`Rank ${rank}, research score ${company.score} out of 100`}>#{rank} · {company.score}/100</span>}</div>
     </div>
-    <div className={styles.performanceCell}><PerformanceChart evidence={p} spark/><div><span className={styles.returnValue} data-tone={p.status === "stale" ? "muted" : tone(p.returns["1y"])}>{pct(p.returns["1y"])}</span><span className={styles.returnLabel}>1Y price return</span><span className={styles.rowDate}>{p.status === "stale" ? "Stale" : p.asOf ? dayLabel(p.asOf) : "No close"}</span><MultiYearReturns evidence={p}/></div></div>
+    <div className={styles.performanceCell}>
+      <PerformanceChart evidence={p} spark/>
+      <div className={styles.shortlistPerformance}>
+        <p className={styles.performanceHeading}>Price returns · latest close{p.status === "stale" ? " · Stale" : ""}</p>
+        <div className={styles.performancePeriods} aria-label="Historical price returns">
+          {shortlistReturns(p).map(period => <div className={styles.performancePeriod} key={period.key} title={period.title}>
+            <span>{period.label}</span>
+            <strong data-tone={tone(period.value)}>{period.value === null ? "N/A" : pct(period.value)}</strong>
+          </div>)}
+        </div>
+      </div>
+    </div>
     <div className={styles.healthCell}><p>Financial health</p><Chip kind={healthTone}>{f.financialHealth}</Chip></div>
     <div className={styles.valuationCell}><p>Valuation</p><Chip kind={company.peerValuation?.basis === "neutral" ? "neutral" : valuationTone}>{peerLabel}</Chip></div>
     <Link href={`/stocks/${company.symbol}#risks`} className={styles.evidenceLink}>View evidence →</Link>
