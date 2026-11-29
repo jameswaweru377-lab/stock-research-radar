@@ -376,3 +376,22 @@
 .scoreList a { display:flex;align-items:center;gap:6px; }
 .scoreList a span:last-child {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .marketMetrics > strong {display:flex;align-items:center;gap:6px;}
+
+
+/* Overview hierarchy: readable labels, balanced headings, aligned market values. */
+.workspaceMeta h1 { font-size: 24px; font-weight: 600; letter-spacing: -.025em; }
+.sectionTitle, .marketHeading h2 { font-size: 18px; font-weight: 600; letter-spacing: -.015em; }
+.companyName > a, .attentionName { font-size: 14px; font-weight: 500; letter-spacing: -.01em; }
+.marketMetrics > strong { font-size: 28px; font-weight: 700; letter-spacing: -.025em; }
+.marketMetrics > span, .returnValue { font-weight: 600; letter-spacing: -.01em; }
+.returnValue { font-size: 16px; }
+.portfolioValues strong { font-size: 22px; font-weight: 700; letter-spacing: -.025em; }
+.chartLabel { font-family: inherit; font-size: 11px; font-weight: 400; }
+.companyName > p, .attentionCompany p, .returnLabel, .rowDate { font-size: 11px; }
+.more, .statusLabel, .refreshButton { font-weight: 500; }
+@media (max-width: 650px) {
+  .workspaceMeta h1 { font-size: 21px; }
+  .sectionTitle, .marketHeading h2 { font-size: 17px; }
+  .marketMetrics > strong { font-size: 24px; }
+  .portfolioValues strong { font-size: 18px; }
+}

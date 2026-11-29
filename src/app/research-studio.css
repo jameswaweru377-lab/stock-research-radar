@@ -124,3 +124,18 @@
 .studio-calendar-event { border-radius: 5px; padding: 7px; background: var(--gold-tint); color: var(--gold-ink); display: grid; gap: 2px; font-size: .71rem; overflow-wrap: anywhere; }
 .studio-calendar-event[data-tone="positive"] { color: var(--studio-positive); background: var(--studio-positive-bg); }
 .studio-calendar-event:hover { text-decoration: underline; }
+
+
+/* Consistent text hierarchy for all workspace pages. */
+.studio-page :where(h1), .studio-page .radar-page-heading h1 { font-size: 24px; font-weight: 600; line-height: 1.25; letter-spacing: -.025em; }
+.studio-page :where(h2), .studio-card-title h2 { font-size: 18px; font-weight: 600; letter-spacing: -.015em; }
+.studio-page :where(h3) { font-weight: 600; }
+.studio-page .data-table { font-size: 13px; font-weight: 400; }
+.studio-page .data-table thead th, .studio-page .data-table tbody th { font-weight: 500; }
+.studio-subnav a { font-size: 14px; font-weight: 500; }
+.studio-subnav a[aria-current="page"], .radar-nav-link[data-workspace-active="true"] { font-weight: 600; }
+.studio-stat-grid dd { font-weight: 700; }
+.studio-chart text { font-family: inherit; font-weight: 400; }
+@media (max-width: 650px) {
+  .studio-page :where(h1), .studio-page .radar-page-heading h1 { font-size: 21px; }
+}

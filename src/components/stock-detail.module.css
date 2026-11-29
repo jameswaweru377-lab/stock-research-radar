@@ -40,7 +40,7 @@
 .chartReadout { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; font-size:.72rem; color:var(--sub); min-height:22px; font-variant-numeric:tabular-nums; padding-left:6px; }
 .chartReadout strong { color:var(--ink); }
 .svg { display:block; width:100%; height:auto; overflow:visible; outline-offset:2px; touch-action:pan-y; }
-.axis { fill:var(--sub); font:500 11.5px system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+.axis { fill:var(--sub); font-family:inherit; font-size:11px; font-weight:400; font-variant-numeric:tabular-nums; }
 .gridline { stroke:var(--line); stroke-width:1; opacity:.7; }
 .line { fill:none; stroke:var(--accent); stroke-width:2.2; stroke-linejoin:round; stroke-linecap:round; }
 .candleUp { fill:#19875b; stroke:#19875b; }
@@ -99,3 +99,15 @@
 :global(:root[data-theme="dark"]) .chartFrame[data-direction="up"] { --price-chart-color:#68dba1; }
 :global(:root[data-theme="dark"]) .chartFrame[data-direction="down"] { --price-chart-color:#ff8791; }
 .chartFrame .line { stroke:var(--price-chart-color); }
+
+
+.company h1 { font-size: 24px; font-weight: 600; letter-spacing: -.025em; }
+.quoteLine strong { font-size: 28px; font-weight: 700; letter-spacing: -.025em; }
+.chartTitle h2, .snapshot h2, .sectionHeading h2, .articleSection > h2 { font-size: 18px; font-weight: 600; letter-spacing: -.015em; }
+.tabs button { font-size: 14px; font-weight: 500; }
+.financialPreview dd { font-weight: 700; }
+.newsList li > a, .newsList li > strong { font-weight: 600; }
+@media (max-width: 650px) {
+  .company h1 { font-size: 21px; }
+  .quoteLine strong { font-size: 24px; }
+}
