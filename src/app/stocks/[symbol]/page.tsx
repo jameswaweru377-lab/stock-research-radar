@@ -1,3 +1,4 @@
+import { CurrencyAmount } from "@/components/currency";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { parseDiscoverySymbol } from "@/lib/sec/discovery-catalog";
@@ -53,7 +54,7 @@ export default async function StockPage({ params }: Props) {
 
   const reported = ([["revenue", "Revenue"], ["netIncome", "Net income"]] as const).map(([key, label]) => {
     const fact = sec.status === "ok" ? sec.history[key]?.find(f => f.unit === "USD" && f.start && (Date.parse(f.end) - Date.parse(f.start)) / 86400000 >= 300 && (Date.parse(f.end) - Date.parse(f.start)) / 86400000 <= 400) : undefined;
-    return { label, value: fact ? money(fact.value, fact.unit) : "Unavailable", date: fact?.end ?? null };
+    return { label, value: fact ? money(fact.value, fact.unit) : "Unavailable", amount: fact?.value ?? null, unit: fact?.unit ?? null, date: fact?.end ?? null };
   });
   const financials = <>
       <section id="financials" className="panel space-y-4 p-5">
@@ -80,7 +81,7 @@ export default async function StockPage({ params }: Props) {
                 <tbody>{financialMetrics.map(([key, label]) => {
                   const fact = sec.history[key]?.[0];
                   return <tr key={key}><th scope="row" className="font-medium">{label}</th>
-                    <td>{fact ? money(fact.value, fact.unit) : <span className="muted">Not reported</span>}</td>
+                    <td>{fact ? <CurrencyAmount value={fact.value} unit={fact.unit}/> : <span className="muted">Not reported</span>}</td>
                     <td>{fact?.end ?? "—"}</td><td>{fact ? <a className="underline" href={fact.sourceUrl} target="_blank" rel="noreferrer">{fact.form} · {fact.filed}</a> : "—"}</td>
                   </tr>;
                 })}</tbody>
