@@ -1,4 +1,6 @@
 import {dispatchScheduled,workflowStatus,type WorkflowEnv} from "./workflow";
+import {serveEdgeFrontend,type FrontendEnv} from "./frontend";
+type GatewayEnv=WorkflowEnv & FrontendEnv;
 /** Free-tier reverse proxy: Vercel owns all compute, authentication and provider calls.
  * Only explicitly public, immutable Next.js assets may enter the edge cache. */
 const appOrigin = "https://stock-research-radar.vercel.app";
@@ -63,7 +65,7 @@ export function createGateway(upstream: UpstreamFetch = (url, init) => fetch(url
   return (caches as CacheStorage & {default?: EdgeCache}).default;
 }) {
   return {
-    async fetch(request: Request, env?: WorkflowEnv, ctx?: Context): Promise<Response> {
+    async fetch(request: Request, env?: GatewayEnv, ctx?: Context): Promise<Response> {
       const url = new URL(request.url);
       const method = request.method;
       const json = (data: object, status = 200) => localResponse(method, data, status);
@@ -72,6 +74,8 @@ export function createGateway(upstream: UpstreamFetch = (url, init) => fetch(url
         return json({status:"ok",role:"lightweight-gateway",mode:"reverse-proxy",application:appOrigin,staticCache:"public-immutable-only"});
       }
       if (url.origin !== edgeOrigin) return json({error:"Unrecognized gateway host."},421);
+      const frontend = await serveEdgeFrontend(request,env);
+      if (frontend) return frontend;
       if (url.pathname === "/workflowz" && !url.search && method !== "POST") return json(workflowStatus(env));
       if (url.pathname === "/api/studio/workflow" || url.pathname.startsWith("/api/studio/workflow/")) return json({error:"Not found."},404);
       if (!/^\/[A-Za-z0-9/_.-]{0,1023}$/.test(url.pathname) || url.pathname.includes("//")) return json({error:"Invalid path."},400);

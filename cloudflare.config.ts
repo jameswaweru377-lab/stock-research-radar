@@ -14,6 +14,7 @@ export default defineConfig({
     triggers: [triggers.scheduled({ schedule: "*/15 * * * *" })],
     env: {
       ASSETS: bindings.assets(),
+      RADAR_EDGE_LOGIN_ENABLED: bindings.text("true"),
       RADAR_WORKFLOW_ENABLED: bindings.text("true"),
       RADAR_PRIVATE_SITE_ENABLED: bindings.text("true"),
       RADAR_LUNA_ENABLED: bindings.text("true"),
