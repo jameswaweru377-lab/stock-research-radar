@@ -383,6 +383,69 @@
 .unrankedProfiles > summary { cursor: pointer; padding: 12px; color: var(--ink); font-weight: 650; font-size: 13px; }
 .unrankedProfiles > .researchRows { padding: 0 8px 8px; }
 
-.investmentTiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px;margin:10px 0;}
-.investmentTiles>a{min-height:105px;min-width:0;overflow-wrap:anywhere;}
 .investmentTotal{font-size:clamp(24px,3vw,36px);display:block;line-height:1.2;font-variant-numeric:tabular-nums;margin:6px 0;}
+
+/* Overview: compact chart, evenly spaced period pairs and room for valuation. */
+.researchRows .researchRow {
+  grid-template-columns: minmax(150px,.9fr) minmax(385px,2.35fr) minmax(82px,.5fr) minmax(180px,1.2fr) 78px;
+  grid-template-areas: "company performance health valuation evidence";
+  gap: 12px;
+  padding: 12px 4px;
+}
+.researchRow .company { grid-area: company; }
+.researchRow .performanceCell { grid-area: performance; grid-template-columns: minmax(72px,.7fr) minmax(0,2.6fr); gap: 10px; text-align: left; }
+.researchRow .performanceCell .spark { max-width: none; height: 54px; }
+.researchRow .healthCell { grid-area: health; min-width: 0; }
+.researchRow .valuationCell { grid-area: valuation; min-width: 0; justify-items: start; text-align: left; padding-inline: 10px 0; overflow-wrap: anywhere; }
+.researchRow .valuationCell .chip { white-space: normal; }
+.researchRow .evidenceLink { grid-area: evidence; font-size: 11px; line-height: 1.35; text-align: right; justify-self: end; }
+.shortlistPerformance { min-width: 0; }
+.performanceHeading { color: var(--sub); font-size: 10px; line-height: 1.35; margin-bottom: 5px; }
+.performancePeriods { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 8px 6px; }
+.performancePeriod { display: flex; flex-direction: column; min-width: 0; gap: 2px; font-variant-numeric: tabular-nums; }
+.performancePeriod > span { color: var(--sub); font-size: 10px; line-height: 1.2; }
+.performancePeriod > strong { font-size: 11px; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
+@media (max-width: 1100px) {
+  .researchRows .researchRow {
+    grid-template-columns: minmax(0,1.05fr) minmax(0,.65fr) minmax(0,1.4fr) 78px;
+    grid-template-areas: "company health valuation evidence" "performance performance performance performance";
+    gap: 12px;
+  }
+  .researchRow .performanceCell { grid-template-columns: minmax(82px,1fr) minmax(0,4fr); }
+}
+@media (max-width: 650px) {
+  .researchRows .researchRow {
+    grid-template-columns: minmax(0,.75fr) minmax(0,1.25fr);
+    grid-template-areas: "company company" "performance performance" "health valuation" "evidence evidence";
+    gap: 10px;
+    padding: 12px 4px;
+  }
+  .researchRow .performanceCell { grid-template-columns: minmax(0,1fr); gap: 8px; text-align: left; }
+  .researchRow .performanceCell .spark { height: 42px; }
+  .performancePeriods { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px 6px; }
+  .performancePeriod > strong { font-size: 12px; }
+  .researchRow .healthCell, .researchRow .valuationCell { padding: 8px; text-align: left; }
+  .researchRow .evidenceLink { min-height: 32px; display: flex; align-items: center; }
+}
+@media (max-width: 360px) {
+  .performancePeriods { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+
+/* Responsive investment mosaic: area indicates magnitude, hue indicates direction. */
+.investmentHeatmap { container-type: inline-size; container-name: investment-heatmap; }
+.investmentTiles {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  grid-auto-rows: minmax(104px,auto);
+  grid-auto-flow: row dense;
+  gap: 6px;
+  margin: 10px 0;
+}
+.investmentTiles > a { min-width: 0; padding: 8px; overflow: hidden; justify-content: center; overflow-wrap: anywhere; }
+.investmentTiles > a[data-size="large"] { grid-column: span 2; grid-row: span 2; padding: 12px; }
+.investmentTiles > a[data-size="medium"] { grid-column: span 2; }
+.investmentTiles > a[data-size="large"] strong { font-size: 19px; }
+.investmentTiles > a[data-size="large"] > span:last-of-type { font-size: 24px; }
+.investmentTiles > a:only-child { grid-column: 1/-1; grid-row: span 1; }
+@container investment-heatmap (max-width: 500px) { .investmentTiles { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@container investment-heatmap (max-width: 365px) { .investmentTiles { grid-template-columns: repeat(2,minmax(0,1fr)); } }
