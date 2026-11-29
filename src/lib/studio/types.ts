@@ -63,7 +63,13 @@ export type MarketResearch = {
   regime: "Bullish trend" | "Bearish trend" | "Sideways market" | "High volatility" | "Crisis conditions" | "Unavailable";
   summary: string; breadth: number | null;
 };
+export type PeerVerificationRow = {
+  symbol:string;status:"pending"|"skipped"|"rejected"|"verified";reason:string;
+  issuerSic?:string;peerSic?:string;focalFiscal?:string|null;peerFiscal?:string|null;priceAsOf?:string|null;peerPe?:number|null;
+};
+export type PeerVerificationRun = {checkedAt:string;status:string;companies:{symbol:string;reason:string;peers:PeerVerificationRow[]}[]};
 export type StudioSnapshot = {
+  peerVerification?:PeerVerificationRun;
   modelVersion?: "durable-v2" | "durable-v2.1" | "durable-v2.2";
   generatedAt: string; market: MarketResearch; companies: CompanyResearch[]; news: NewsEvidence;
   discovery?: {sampleDate:string;asOf:string|null;sampled:number;selected:number;reason:string|null};
