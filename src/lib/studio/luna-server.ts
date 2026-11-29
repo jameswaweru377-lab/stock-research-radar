@@ -1,5 +1,6 @@
 import {dailyReportConfig} from './daily-report-server';
 import {runLuna,type LunaReport} from './luna';
+import {checkModel,providerFailure} from './luna-diagnostics';
 import type {NewsEvidence} from './types';
 export function lunaEnabled(){return process.env.RADAR_PRIVATE_SITE_ENABLED==='true'&&process.env.RADAR_LUNA_ENABLED==='true'&&!!process.env.OPENAI_API_KEY}
 async function rpc(name:string,body:Record<string,unknown>={}){
@@ -14,18 +15,27 @@ export async function readLuna(){
  return {...data,status:'ready'};
  }catch{return {status:'unavailable',dayUsed:null,monthUsed:null,reports:[]}}
 }
+export async function diagnoseLunaModel(){
+ if(!lunaEnabled())return {status:'disabled'};
+ return {status:await checkModel(process.env.OPENAI_API_KEY!)};
+}
 export async function contributeLuna(getNews:()=>Promise<NewsEvidence>){
  if(!lunaEnabled())return {status:'disabled',dayUsed:0,monthUsed:0,reports:[]};
  try{
   // Prove the ledger is reachable before any paid provider request.
   await rpc('read');
+  let reason:string|undefined;
   const status=await runLuna(await getNews(),new Date(),async keys=>{
    const key=await rpc('reserve',{p_keys:keys});return typeof key==='string'?key:null;
   },async request=>{
+   try{
    const response=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+process.env.OPENAI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify(request),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000)});
-   if(!response.ok)return null;const raw=await response.text();return raw.length<=100000?JSON.parse(raw):null;
-  },async(report:LunaReport)=>{if(await rpc('save',{p_key:report.key,p_report:report})!==true)throw Error('Report not saved')});
+   if(!response.ok){reason=providerFailure(response.status);return null;}
+   const raw=await response.text();reason='unusable-model-response';return raw.length<=100000?JSON.parse(raw):null;
+   }catch{reason='network-or-response-error';return null;}
+  },async(report:LunaReport)=>{reason='report-save-failed';if(await rpc('save',{p_key:report.key,p_report:report})!==true)throw Error('Report not saved')});
   const data=await rpc('read') as {dayUsed:number;monthUsed:number;reports:LunaReport[]};
+  if(status==='unavailable'){reason=reason??'ledger-or-reservation-failed';console.warn('[luna] '+reason);return {...data,status,reason};}
   return {...data,status};
  }catch{return {status:'unavailable',dayUsed:null,monthUsed:null,reports:[]}}
 }
