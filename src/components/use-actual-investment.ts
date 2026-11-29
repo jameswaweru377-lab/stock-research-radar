@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
-import type {ActualInvestment} from "@/lib/actual-investment";
-import type {AlpacaQuote} from "@/lib/market/alpaca";
+import type {ActualInvestment} from "../lib/actual-investment";
+import type {AlpacaQuote} from "../lib/market/alpaca";
 export function useActualInvestment(){
   const [data,setData] = useState<ActualInvestment|null>(null);
   const [message,setMessage] = useState("Checking private connection…");

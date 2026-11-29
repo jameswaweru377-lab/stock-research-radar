@@ -5,8 +5,8 @@ import {CompanyLogo} from "./company-logo";
 import {useActualInvestment} from "./use-actual-investment";
 import {useCurrency} from "./currency";
 import {WorkspaceChart} from "./workspace-chart";
-import {valueInvestment} from "@/lib/investment-valuation";
-import type {ActualInvestment} from "@/lib/actual-investment";
+import {valueInvestment} from "../lib/investment-valuation";
+import type {ActualInvestment} from "../lib/actual-investment";
 import styles from "./studio-dashboard.module.css";
 import heat from "./market-heatmap.module.css";
 
