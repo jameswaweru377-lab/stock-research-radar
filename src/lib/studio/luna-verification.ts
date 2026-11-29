@@ -12,13 +12,13 @@ function issues(c:CompanyResearch){
  if(finite(p.latestClose)&&finite(p.sma50)&&finite(p.sma200)&&(p.latestClose>p.sma50)!==(p.sma50>p.sma200))out.push('conflicting price and moving-average trend');
  return out;
 }
-export function rankedVerificationScope(snapshot:StudioSnapshot,now:Date):CompanyResearch[]{
+export function rankedVerificationScope(snapshot:StudioSnapshot,now:Date,limit=15):CompanyResearch[]{
  const age=now.valueOf()-Date.parse(snapshot.generatedAt), newsAge=now.valueOf()-Date.parse(snapshot.news.retrievedAt??'');
  if(!Number.isFinite(age)||age<0||age>15*60000||snapshot.news.status!=='ok'||!Number.isFinite(newsAge)||newsAge<0||newsAge>15*60000)return [];
- return snapshot.companies.filter(c=>c.status==='researched'&&finite(c.score)&&/^[A-Z][A-Z0-9.-]{0,9}$/.test(c.symbol)).sort((a,b)=>b.score!-a.score!||a.symbol.localeCompare(b.symbol)).slice(0,15);
+ return snapshot.companies.filter(c=>c.status==='researched'&&finite(c.score)&&/^[A-Z][A-Z0-9.-]{0,9}$/.test(c.symbol)).sort((a,b)=>b.score!-a.score!||a.symbol.localeCompare(b.symbol)).slice(0,Number.isInteger(limit)?Math.min(15,Math.max(1,limit)):15);
 }
-export function verificationCandidates(snapshot:StudioSnapshot,now:Date):LunaEvent[]{
- return rankedVerificationScope(snapshot,now).flatMap(c=>{
+export function verificationCandidates(snapshot:StudioSnapshot,now:Date,limit=15):LunaEvent[]{
+ return rankedVerificationScope(snapshot,now,limit).flatMap(c=>{
  const gaps=issues(c);if(!gaps.length)return [];
  const f=c.fundamentals,p=c.performance;
  const peers=snapshot.companies.filter(x=>x.symbol!==c.symbol&&x.industry===c.industry&&finite(x.fundamentals.pe)&&x.fundamentals.pe>0).slice(0,5).map(x=>x.symbol+': annual P/E '+fmt(x.fundamentals.pe)+' ('+(x.fundamentals.asOf??'unknown date')+')').join('; ');
@@ -43,3 +43,4 @@ export function groupVerificationCandidates(candidates:LunaEvent[],reports:{key:
  if(current.length)groups.push(group(current));
  return groups;
 }
+

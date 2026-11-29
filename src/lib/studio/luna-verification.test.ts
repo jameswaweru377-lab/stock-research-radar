@@ -34,3 +34,10 @@ it('groups only unreviewed issues and covers every eligible issuer',()=>{
  expect(groups.every(g=>g.symbols.length<=5)).toBe(true);
  expect(groups.flatMap(g=>g.memberKeys??[])).toHaveLength(14);
 });
+
+it("uses a smaller configurable top-N scope, never above 15",()=>{
+ const companies=Array.from({length:20},(_,i)=>({...company,symbol:'S'+i,score:100-i*3}));
+ expect(rankedVerificationScope(snapshot(companies),now,6)).toHaveLength(6);
+ expect(verificationCandidates(snapshot(companies),now,6)).toHaveLength(6);
+ expect(rankedVerificationScope(snapshot(companies),now,99)).toHaveLength(15);
+});

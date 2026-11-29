@@ -68,10 +68,10 @@ export async function assessIssuerScreen(row:SecListingAssociation,load=getSecRe
 }
 export async function runIssuerScreen(deps:{
  catalog:SecListingAssociation[];records:IssuerScreenRecord[];claim:()=>Promise<ClaimResult>;
- assess:(row:SecListingAssociation)=>Promise<IssuerScreenRecord>;write:(records:IssuerScreenRecord[])=>Promise<boolean>;clock?:()=>Date;
+ assess:(row:SecListingAssociation)=>Promise<IssuerScreenRecord>;write:(records:IssuerScreenRecord[])=>Promise<boolean>;clock?:()=>Date;limit?:number;
 }):Promise<{status:"completed"|"already-run"|"unavailable";planned:number;stored:number}>{
  const now=deps.clock?.()??new Date();
- const batch=planIssuerScreen(deps.catalog,deps.records,now);
+ const batch=planIssuerScreen(deps.catalog,deps.records,now,deps.limit);
  if(!batch.length)return {status:"unavailable",planned:0,stored:0};
  const claim=await deps.claim();
  if(claim!=="claimed")return {status:claim,planned:0,stored:0};
@@ -84,7 +84,7 @@ export async function runIssuerScreen(deps:{
  const stored=await deps.write(records);
  return {status:stored?"completed":"unavailable",planned:batch.length,stored:stored?records.length:0};
 }
-export async function runDailyIssuerScreen(){
+export async function runDailyIssuerScreen(limit=ISSUER_SCREEN_BATCH){
  const config=dailyReportConfig();
  if(!config||config.token===process.env.CRON_SECRET||!sharedSecLimiterConfigured())return {status:"unavailable" as const,planned:0,stored:0};
  const archive=await readIssuerScreen(config);
@@ -93,7 +93,7 @@ export async function runDailyIssuerScreen(){
  if(result.status!=="ok")return {status:"unavailable" as const,planned:0,stored:0};
  const evidence=new Map<string,SecArchiveRows>();
  return runIssuerScreen({
-  catalog:result.catalog.records,records:archive.records,claim:()=>claimIssuerScreen(config),
+  catalog:result.catalog.records,records:archive.records,limit,claim:()=>claimIssuerScreen(config),
   assess:row=>assessIssuerScreen(row,async association=>{
    const sec=await getSecResearchByAssociation(association,true);
    if(sec.status==="ok"&&sec.archive)evidence.set(association.cik,sec.archive);
@@ -124,3 +124,4 @@ export async function getIssuerScreenCoverage():Promise<IssuerScreenCoverage|nul
  const [archive,result]=await Promise.all([getIssuerScreen(),getSecDiscoveryCatalog()]);
  return archive.status==="ok"&&result.status==="ok"?summarizeIssuerScreen(result.catalog.records,archive.records):null;
 }
+

@@ -21,7 +21,7 @@ export async function diagnoseLunaModel(){
  if(!lunaEnabled())return {status:'disabled'};
  return {status:await checkModel(process.env.OPENAI_API_KEY!)};
 }
-export async function contributeLuna(getNews:()=>Promise<NewsEvidence>,mode:'manual'|'automatic'|'verification'='manual',getSnapshot?:()=>Promise<StudioSnapshot>){
+export async function contributeLuna(getNews:()=>Promise<NewsEvidence>,mode:'manual'|'automatic'|'verification'='manual',getSnapshot?:()=>Promise<StudioSnapshot>,scopeLimit=15){
  if(!lunaEnabled())return {status:'disabled',dayUsed:0,monthUsed:0,reports:[]};
  try{
   // Prove the ledger is reachable before any paid provider request.
@@ -45,8 +45,8 @@ export async function contributeLuna(getNews:()=>Promise<NewsEvidence>,mode:'man
    }catch{reason='network-or-response-error';return null;}
   };
   const save=async(report:LunaReport)=>{reason='report-save-failed';if(await rpc('save',{p_key:report.key,p_report:report})!==true)throw Error('Report not saved')};
-  const candidates=snapshot?verificationCandidates(snapshot,now):[];
-  const scope=snapshot?rankedVerificationScope(snapshot,now):[];
+  const candidates=snapshot?verificationCandidates(snapshot,now,scopeLimit):[];
+  const scope=snapshot?rankedVerificationScope(snapshot,now,scopeLimit):[];
   const groups=groupVerificationCandidates(candidates,ledger.reports,now);
   const scan={screened:scope.length,eligible:candidates.length,skipped:scope.length-candidates.length,alreadyReviewed:candidates.length-groups.reduce((n,g)=>n+g.symbols.length,0),reviewed:0,requests:0,rankings:scope.map(c=>({symbol:c.symbol,score:c.score})),deferred:groups.reduce((n,g)=>n+g.symbols.length,0)};
   let status='no-events';
@@ -73,3 +73,4 @@ export async function contributeLuna(getNews:()=>Promise<NewsEvidence>,mode:'man
   return {...data,status,...(mode!=='manual'?{scan}:{})};
  }catch{return {status:'unavailable',dayUsed:null,monthUsed:null,reports:[]}}
 }
+

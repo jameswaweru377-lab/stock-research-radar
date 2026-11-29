@@ -30,3 +30,9 @@ describe("market-wide screening job",()=>{
   expect(fetcher).not.toHaveBeenCalled();
  });
 });
+
+it("passes a smaller configured issuer batch to the existing fair rotation",async()=>{
+ const assess=vi.fn(async r=>assessIssuerScreen(r,unavailable,()=>now));
+ const result=await runIssuerScreen({catalog:[row("MU",1),row("SNDK",2)],records:[],claim:async()=>"claimed",assess,write:async()=>true,clock:()=>now,limit:1});
+ expect(result.planned).toBe(1);expect(assess).toHaveBeenCalledTimes(1);
+});
