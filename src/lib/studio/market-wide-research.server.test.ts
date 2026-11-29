@@ -1,0 +1,32 @@
+import { describe, expect, it, vi } from "vitest";
+import { runIssuerScreen, assessIssuerScreen, readIssuerScreen } from "./market-wide-research.server";
+import type { SecListingAssociation } from "../sec/discovery-catalog";
+import type { IssuerScreenRecord } from "./market-wide-research";
+import type { SecResearchResult } from "../sec/service";
+const now=new Date("2026-11-29T15:00:00Z");
+const row=(symbol:string,id:number):SecListingAssociation=>({symbol,name:symbol,cik:String(id).padStart(10,"0"),exchange:"Nasdaq"});
+const unavailable=async()=>({status:"unavailable" as const,reason:"Missing SEC data"});
+describe("market-wide screening job",()=>{
+ it("makes no SEC requests when the daily claim was already used or storage failed",async()=>{
+  const assess=vi.fn(async r=>assessIssuerScreen(r,unavailable,()=>now));
+  for(const claimed of ["already-run","unavailable"] as const){
+   expect(await runIssuerScreen({catalog:[row("MU",1)],records:[],claim:async()=>claimed,assess,write:async()=>true,clock:()=>now})).toMatchObject({status:claimed});
+  }
+  expect(assess).not.toHaveBeenCalled();
+ });
+ it("persists completed real attempts without marking missing provider evidence as verified",async()=>{
+  const write=vi.fn(async (_rows:IssuerScreenRecord[])=>true);
+  const result=await runIssuerScreen({catalog:[row("MU",1),row("SNDK",2)],records:[],claim:async()=>"claimed",assess:r=>assessIssuerScreen(r,unavailable,()=>now),write,clock:()=>now});
+  expect(result).toMatchObject({status:"completed",planned:2,stored:2});
+  expect(write.mock.calls[0][0]).toEqual([expect.objectContaining({symbol:"MU",status:"unavailable",financialScore:null}),expect.objectContaining({symbol:"SNDK",status:"unavailable"})]);
+ });
+ it("does not verify a mismatched SEC CIK or unconfirmed operating issuer",async()=>{
+  const mismatch={status:"ok",cik:"0000000002",symbol:"MU",identity:{entityType:"operating",sic:"3674",sicDescription:"Semiconductors",listings:[{symbol:"MU",exchange:"Nasdaq"}]}} as SecResearchResult;
+  expect(await assessIssuerScreen(row("MU",1),async()=>mismatch,()=>now)).toMatchObject({status:"unavailable",financialScore:null});
+ });
+ it("fails closed when storage is not configured, without fetching",async()=>{
+  const fetcher=vi.fn();
+  expect(await readIssuerScreen(null,fetcher,now)).toEqual({status:"unavailable",records:[]});
+  expect(fetcher).not.toHaveBeenCalled();
+ });
+});

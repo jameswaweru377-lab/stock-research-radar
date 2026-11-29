@@ -42,3 +42,13 @@ it("does not allow one-day spikes to displace durable or recovery candidates",()
  const spike=row("SPIKE","0000000993",75,{trend:{weekRelative:80,monthRelative:100}});
  expect(selectResearchCandidates({...sample,rows:[spike,stable,recovery]},now).candidates.map(x=>x.symbol)).toEqual(["STABLE","RECOVER"]);
 });
+
+
+it("admits financially verified full-market issuers independently of positive price momentum, but never bypasses the current price gate",()=>{
+ const r=row("MU","0000723125",-3,{trend:{weekRelative:-2,monthRelative:-6}});
+ const ledger=[{symbol:"MU",cik:r.cik,attemptedAt:"2026-11-28T12:00:00Z",status:"verified" as const,asOf:"2026-09-30",financialScore:95,growthScore:90,sic:"3674",revenueGrowth:20,profitGrowth:30,freeCashFlow:100,debtToAssets:20}];
+ const leaders=Array.from({length:25},(_,i)=>row("Y"+i,String(i+1).padStart(10,"0"),1,{trend:{weekRelative:1,monthRelative:40-i}}));
+ expect(selectResearchCandidates({...sample,rows:[...leaders,r]},now,ledger).candidates[0]?.symbol).toBe("MU");
+ expect(selectResearchCandidates({...sample,rows:[...leaders,{...r,status:"unavailable"}]},now,ledger).candidates.some(c=>c.symbol==="MU")).toBe(false);
+ expect(selectResearchCandidates({...sample,rows:[...leaders,r]},now,[{...ledger[0],cik:"0000009999"}]).candidates[0]?.symbol).not.toBe("MU");
+});

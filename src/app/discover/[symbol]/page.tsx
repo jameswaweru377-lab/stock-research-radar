@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { DiscoveryHistoryForm } from "@/components/discovery";
 import { getSecDiscoveryCatalog, parseDiscoverySymbol, secFilingUrl } from "@/lib/sec/discovery-catalog";
 import { getActiveCandidate } from "@/lib/studio/daily-research.server";
+import { getIssuerScreen } from "@/lib/studio/market-wide-research.server";
 import { researchSymbols } from "@/lib/data/seed";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +33,9 @@ export default async function DiscoveryDetailPage({ params }: { params: Promise<
       {curated.has(symbol) && <Link href={`/stocks/${symbol}`} className="control">Open curated research profile</Link>}
     </section>
   </article>;
-  const active = !curated.has(symbol) && !!(await getActiveCandidate(symbol));
+  const [candidate,screen] = await Promise.all([curated.has(symbol)?Promise.resolve(null):getActiveCandidate(symbol),getIssuerScreen()]);
+  const active=!!candidate;
+  const financial=screen.records.find(record=>record.cik===row.cik);
   const link = secFilingUrl(row.cik);
   const configured = process.env.ALPACA_HISTORY_ENABLED === "true" && Boolean(process.env.ALPACA_API_KEY && process.env.ALPACA_API_SECRET);
   const { start, end } = historicalRange();
@@ -45,6 +48,18 @@ export default async function DiscoveryDetailPage({ params }: { params: Promise<
       <p className="muted">{curated.has(symbol) ? "This symbol is also in the curated research universe." : active ? "Selected for today’s research cohort; ranking depends on verified evidence." : "Discovery only. This issuer is not in today’s automatic scoring cohort."}</p>
       {(curated.has(symbol)||active) && <Link className="action" href={`/stocks/${row.symbol}`}>Open full company research</Link>}
     </header>
+    <section className="panel p-5 space-y-3">
+      <h2 className="text-xl font-semibold">Market-wide financial screening</h2>
+      {screen.status!=="ok"?<p className="muted">Screening coverage cannot be confirmed.</p>:!financial?<p className="muted">Awaiting first automatic financial screen. This issuer is in the market-wide queue.</p>:<>
+        <p className="muted">Latest screen: {financial.status==="verified"?"Financial health and annual growth verified":financial.status==="incomplete"?"Incomplete issuer financial evidence":financial.status==="unsupported"?"Issuer or industry needs a specialised rubric":"SEC evidence unavailable"} · {financial.attemptedAt} UTC.</p>
+        {financial.asOf && <p className="muted text-sm">Reported period ended {financial.asOf}. SEC EDGAR; issuer screen under ticker {financial.symbol}.</p>}
+        <dl className="studio-stat-grid">
+          {([["Annual revenue growth",financial.revenueGrowth],["Annual earnings growth",financial.profitGrowth],["Debt / assets",financial.debtToAssets]] as const).map(([label,value])=><div key={label}><dt className="muted text-xs">{label}</dt><dd className="font-semibold">{value===null?"Unavailable":value.toFixed(1)+"%"}</dd></div>)}
+        </dl>
+      </>}
+      <p className="muted text-sm">This stored issuer screen is preliminary and may be stale. Only fresh price, financial, risk, valuation and news checks can produce a current research score.</p>
+      <Link className="underline" href="/market-discovery">View market-wide coverage and queue progress</Link>
+    </section>
     <div className="studio-grid" data-layout="equal">
     <section className="panel studio-card">
       <h2 className="text-xl font-semibold">Official SEC filing record</h2>
@@ -60,3 +75,4 @@ export default async function DiscoveryDetailPage({ params }: { params: Promise<
     </section></div>
   </article>;
 }
+

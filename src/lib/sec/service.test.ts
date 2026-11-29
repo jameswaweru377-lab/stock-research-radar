@@ -6,7 +6,7 @@ vi.mock("./client", () => ({
   isSecUserAgentConfigured: () => true,
   createSecClient: () => ({ getTickers: mocks.tickers, getCompanyFacts: mocks.facts, getSubmissions: mocks.submissions }),
 }));
-import { getSecResearch } from "./service";
+import { getSecResearch, getSecResearchByAssociation } from "./service";
 
 describe("SEC research event integration", () => {
   beforeEach(() => {
@@ -26,6 +26,13 @@ describe("SEC research event integration", () => {
     expect(mocks.tickers).toHaveBeenCalledOnce();
     expect(mocks.facts).toHaveBeenCalledOnce();
     expect(mocks.submissions).toHaveBeenCalledOnce();
+  });
+  it("uses the verified catalog CIK directly and checks the listing identity", async () => {
+    mocks.submissions.mockResolvedValue({cik:"0000320193",name:"Synthetic issuer",entityType:"operating",sic:"3674",sicDescription:"Semiconductors",tickers:["TEST"],exchanges:["Nasdaq"],filings:{recent:{form:[],accessionNumber:[],filingDate:[],items:[]}}});
+    const row={symbol:"TEST",name:"Synthetic issuer",cik:"0000320193",exchange:"Nasdaq"};
+    expect(await getSecResearchByAssociation(row)).toMatchObject({status:"ok",cik:row.cik,symbol:row.symbol});
+    expect(mocks.tickers).not.toHaveBeenCalled();
+    expect(await getSecResearchByAssociation({...row,exchange:"NYSE"})).toMatchObject({status:"error"});
   });
   it("rejects a wrong-issuer response rather than misattributing events", async () => {
     mocks.submissions.mockResolvedValue({ cik: 1, filings: {} });
