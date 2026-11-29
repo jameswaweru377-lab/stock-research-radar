@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { readActualInvestment } from "../../../lib/actual-investment";
 import { getAlpacaSnapshots } from "../../../lib/market/alpaca";
+import { parseHoldingTickerRequest } from "../../../lib/holding-quote-request";
 import { researchSymbols } from "../../../lib/data/seed";
 import { cloudRowLimit, parseCloudSnapshot, planWorkspaceImport, type WorkspaceSnapshot } from "../../../lib/cloud-sync";
 
@@ -212,6 +213,20 @@ export async function POST(request: Request) {
     }
     const user = await verifyAccount(cfg, token);
     if (!user) return clearSession(json({ error: "Sign in again before syncing your workspace." }, 401));
+    if (body.action === "investment-quotes") {
+      if (!process.env.RADAR_INVESTMENT_OWNER_ID || user.id !== process.env.RADAR_INVESTMENT_OWNER_ID) return json({ error: "Private investment access is unavailable for this account." }, 403);
+      if (process.env.RADAR_INVESTMENT_ENABLED !== "true") return json({ error: "Private investment connection is not configured." }, 503);
+      const symbols = parseHoldingTickerRequest(body.symbols);
+      if (!symbols) return json({ error: "Unsupported ticker list." }, 400);
+      try {
+        // Owner-authorized ticker-only requests. No quantities, balances or transaction details go upstream.
+        const batches: string[][] = [];
+        for (let i=0;i<symbols.length;i+=30) batches.push(symbols.slice(i,i+30));
+        const results = await Promise.all(batches.map(batch=>getAlpacaSnapshots(batch).catch(()=>({}))));
+        const quotes = Object.assign({},...results);
+        return json({ quotes, retrievedAt: new Date().toISOString(), source: "Alpaca IEX" });
+      } catch { return json({ error: "Independent market prices are unavailable." }, 503); }
+    }
     if (body.accountId !== user.id) throw new AccountError("Account changed. Reload account status before syncing.", 409);
     if (body.action === "preview-cloud") return json({ snapshot: await readCloud(cfg, user) });
     if (body.action === "upload") {
