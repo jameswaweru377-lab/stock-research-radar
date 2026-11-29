@@ -29,3 +29,13 @@ python -m quant.historical_sec_facts --submissions submissions.zip --company-fac
 ```
 
 Add `--write` to import filing metadata first and then facts in replay-safe batches. The importer accepts eight US-GAAP concepts in USD from matching periodic reports. The database joins each fact to its filing accession and preserves EDGAR acceptance and first observed timestamps. It caps the archive at 100,000 observations. The private verified view excludes conflicting values within an accession and reporting period. When replaying decisions, filter by both timestamps and preserve the distinction between the reported period and disclosure date. No rankings consume the new table yet.
+
+## Recurring SEC updates
+
+Apply `0014_recurring_sec_archive.sql` after the market-wide issuer screen migration. The existing daily issuer-screen cron reuses the SEC responses it already fetched under the shared limiter. After a successful screen write, it can archive its latest periodic filing per issuer and up to eight USD observations from that filing. This adds no SEC requests, new cron, AI usage or credentials. The archive accepts at most one batch per claimed screen day. An archive failure is logged separately, so the issuer screen can still succeed. Use the offline ZIP collector for deeper history or recovery. The historical storage caps still apply.
+
+## Offline analyst report
+
+Run `python -m quant.analyst_report permitted-export.json --as-of 2026-11-29T18:00:00Z` on a private export whose retention and price-data rights have been checked. The input is an object with `holdout_start` (an ISO timestamp with a zone) and `forecasts`. Each forecast provides `event_key` (canonical SHA-256), `symbol`, `available_at`, `observed_at`, `published_day` (New York date), `status`, optional `target`, `currency` and `horizon_days`, and `sessions`. Each session has `day`, `completed_at`, `close`, `benchmark_close` and `share_factor`. Use null for missing prices and include the intended market session to avoid cherry-picking a later close.
+
+The report excludes ambiguous or conflicted events, separates development and held-out publication dates, and truncates development prices at the holdout boundary. It reports pending windows separately and summarizes target hit rate, direction, returns, SPY excess return, and error with sample counts. No production weights change. The command performs no source fetches or writes. A fixture run validates the method but supplies no real analyst history.

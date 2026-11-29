@@ -2,6 +2,7 @@ import { normalizeIssuerEvents, assessShareCounts, type IssuerEventEvidence, typ
 import { createSecClient, isSecUserAgentConfigured } from "./client";
 import { calculateFinancialRatios, extractFinancialFactHistory, extractFinancialFacts, findSecTicker, normalizeCik, normalizeRecentFilings, type FinancialRatio } from "./normalize";
 import type { SecFinancialFact, SecFiling } from "./types";
+import { latestSecArchiveRows, type SecArchiveRows } from "./historical-archive";
 import type { SecListingAssociation } from "./discovery-catalog";
 
 export type SecIssuerIdentity = { entityType:string; sic:string; sicDescription:string; listings:{symbol:string;exchange:string}[] };
@@ -16,7 +17,7 @@ export function readSecIssuerIdentity(submissions: import("./types").SecSubmissi
 
 export type SecResearchResult =
   | { status: "ok"; source: string; symbol: string; company: string; cik: string; retrievedAt: string;
-      facts: SecFinancialFact[]; history: Record<string, SecFinancialFact[]>; ratios: FinancialRatio[]; filings: SecFiling[]; events?: IssuerEventEvidence; ownership?: ShareCountEvidence; identity?: SecIssuerIdentity }
+      facts: SecFinancialFact[]; history: Record<string, SecFinancialFact[]>; ratios: FinancialRatio[]; filings: SecFiling[]; events?: IssuerEventEvidence; ownership?: ShareCountEvidence; identity?: SecIssuerIdentity; archive?: SecArchiveRows }
   | { status: "unavailable" | "error"; reason: string };
 
 const cachedSecFetch: typeof fetch = (input, init) => fetch(input, {
@@ -40,7 +41,7 @@ export async function getSecResearch(symbol: string): Promise<SecResearchResult>
 }
 
 
-async function researchByCik(client:ReturnType<typeof createSecClient>,cik:string,symbol:string,name:string):Promise<SecResearchResult>{
+async function researchByCik(client:ReturnType<typeof createSecClient>,cik:string,symbol:string,name:string,includeArchive=false):Promise<SecResearchResult>{
   const [companyFacts, submissions] = await Promise.all([
       client.getCompanyFacts(cik), client.getSubmissions(cik),
     ]);
@@ -58,17 +59,18 @@ async function researchByCik(client:ReturnType<typeof createSecClient>,cik:strin
       events: normalizeIssuerEvents(submissions, cik, retrievedAt, now),
       ownership: assessShareCounts(companyFacts, cik, retrievedAt, now),
       identity: readSecIssuerIdentity(submissions),
+      ...(includeArchive ? { archive: latestSecArchiveRows(cik, companyFacts, submissions, now) } : {}),
     };
 }
 
 /** Only use trusted, normalized SEC directory associations. Verify CIK and listing against submissions.
  * Avoid an extra full ticker-file lookup for each issuer in the market-wide batch. */
-export async function getSecResearchByAssociation(row:SecListingAssociation):Promise<SecResearchResult>{
+export async function getSecResearchByAssociation(row:SecListingAssociation,includeArchive=false):Promise<SecResearchResult>{
   const userAgent=process.env.SEC_USER_AGENT;
   if(!userAgent||!isSecUserAgentConfigured(userAgent))return {status:"unavailable",reason:"SEC contact details are not configured."};
   if(!/^\d{10}$/.test(row.cik)||row.cik==="0000000000"||!/^[A-Z][A-Z0-9.-]{0,9}$/.test(row.symbol))return {status:"error",reason:"Invalid SEC association."};
   try{
-    const result=await researchByCik(createSecClient(userAgent,cachedSecFetch),row.cik,row.symbol,row.name);
+    const result=await researchByCik(createSecClient(userAgent,cachedSecFetch),row.cik,row.symbol,row.name,includeArchive);
     if(result.status==="ok"&&!result.identity?.listings.some(l=>l.symbol===row.symbol&&l.exchange.toUpperCase()===row.exchange.toUpperCase()))return {status:"error",reason:"SEC listing association did not match submissions."};
     return result;
   }catch{return {status:"error",reason:"SEC issuer evidence unavailable."};}

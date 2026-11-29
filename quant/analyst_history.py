@@ -9,7 +9,7 @@ from math import sqrt
 class Session:
     day: date
     completed_at: datetime
-    close: Decimal
+    close: Decimal | None
     benchmark_close: Decimal | None
     # Number of shares on this session's basis per original forecast-date share.
     share_factor: Decimal

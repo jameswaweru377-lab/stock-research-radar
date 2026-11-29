@@ -14,7 +14,7 @@ export type SecSubmissionPayload = {
   cik: number | string; name: string;
   entityType?: unknown; sic?: unknown; sicDescription?: unknown; tickers?: unknown; exchanges?: unknown;
   filings?: { recent?: {
-    accessionNumber?: string[]; filingDate?: string[]; reportDate?: string[];
+    accessionNumber?: string[]; acceptanceDateTime?: string[]; filingDate?: string[]; reportDate?: string[];
     form?: string[]; primaryDocument?: string[]; primaryDocDescription?: string[]; items?: string[];
   } };
 };
