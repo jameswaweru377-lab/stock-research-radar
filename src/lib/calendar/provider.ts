@@ -1,5 +1,6 @@
 /** Server-side provider and daily cache. Never import from browser components. */
 import "server-only";
+import {reserveFreeProvider} from "../studio/free-provider-quota";
 import { unstable_cache } from "next/cache";
 import {
   MAX_CALENDAR_BYTES, normalizeEarningsCalendar, restrictCalendarToResearchList, unavailableCalendar, type EarningsCalendar,
@@ -80,6 +81,7 @@ export function createDailyCalendarService(load: (day: string) => Promise<Earnin
 // multi-instance miss may race; this cache is not a distributed atomic quota gate.
 const daily = createDailyCalendarService(async day => {
   const load = async () => {
+    if(process.env.RADAR_PRIVATE_SITE_ENABLED!=="true"||!await reserveFreeProvider("alpha-vantage"))return unavailableCalendar("Owner-only provider access or the shared free quota is unavailable.");
     const {getDailyResearchPool}=await import("../studio/daily-research.server");
     const pool=await getDailyResearchPool();
     return fetchEarningsCalendar(process.env,fetch,undefined,pool.candidates.map(c=>c.symbol));
@@ -88,7 +90,7 @@ const daily = createDailyCalendarService(async day => {
     unstable_cache(load, ["radar-earnings-calendar-v2", day], { revalidate: 86_400 })();
 });
 export async function getEarningsCalendar(): Promise<EarningsCalendar> {
-  if (!providerKey(process.env)) return unavailableCalendar(DISABLED_REASON);
+  if (process.env.RADAR_PRIVATE_SITE_ENABLED !== "true" || !providerKey(process.env)) return unavailableCalendar(DISABLED_REASON);
   const now = new Date();
   const result = await daily(now);
   // Never show stale cached data as today's feed.
