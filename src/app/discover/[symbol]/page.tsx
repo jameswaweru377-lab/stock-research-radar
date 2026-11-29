@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { DiscoveryHistoryForm } from "@/components/discovery";
 import { getSecDiscoveryCatalog, parseDiscoverySymbol, secFilingUrl } from "@/lib/sec/discovery-catalog";
 import { getActiveCandidate } from "@/lib/studio/daily-research.server";
+import { companyEventLabels, getCompanyEventArchive } from "@/lib/sec/company-event-archive";
 import { getIssuerScreen } from "@/lib/studio/market-wide-research.server";
 import { researchSymbols } from "@/lib/data/seed";
 
@@ -33,7 +34,7 @@ export default async function DiscoveryDetailPage({ params }: { params: Promise<
       {curated.has(symbol) && <Link href={`/stocks/${symbol}`} className="control">Open curated research profile</Link>}
     </section>
   </article>;
-  const [candidate,screen] = await Promise.all([curated.has(symbol)?Promise.resolve(null):getActiveCandidate(symbol),getIssuerScreen()]);
+  const [candidate,screen,events] = await Promise.all([curated.has(symbol)?Promise.resolve(null):getActiveCandidate(symbol),getIssuerScreen(),getCompanyEventArchive(row.cik)]);
   const active=!!candidate;
   const financial=screen.records.find(record=>record.cik===row.cik);
   const link = secFilingUrl(row.cik);
@@ -59,6 +60,24 @@ export default async function DiscoveryDetailPage({ params }: { params: Promise<
       </>}
       <p className="muted text-sm">This stored issuer screen is preliminary and may be stale. Only fresh price, financial, risk, valuation and news checks can produce a current research score.</p>
       <Link className="underline" href="/market-discovery">View market-wide coverage and queue progress</Link>
+    </section>
+    <section className="panel p-5 space-y-3">
+      <h2 className="text-xl font-semibold">Historical company events</h2>
+      {events.status === "unavailable" ? <p className="muted">The company event archive is unavailable.</p>
+        : events.filings.length === 0 ? <p className="muted">No historical filings for this issuer have been added to the event archive.</p>
+        : <details open>
+          <summary className="font-semibold">Latest {events.filings.length} archived SEC filings</summary>
+          <ul className="space-y-2 mt-2">{events.filings.map(event => {
+            const href = "https://www.sec.gov/Archives/edgar/data/" + Number(row.cik) + "/" +
+              event.accession.replaceAll("-", "") + "/" + event.accession + "-index.html";
+            return <li key={event.accession}>
+              <a className="underline font-semibold" href={href} target="_blank" rel="noreferrer">{event.form}</a>
+              {" · "}<time dateTime={event.accepted_at}>{new Date(event.accepted_at).toISOString().slice(0, 10)} UTC</time>
+              <div className="muted text-sm">{event.items.map(item => companyEventLabels[item]).join(" · ")}</div>
+            </li>;
+          })}</ul>
+        </details>}
+      <p className="muted text-sm">Categories come from items the company reported in SEC filings. Coverage varies by issuer and date.</p>
     </section>
     <div className="studio-grid" data-layout="equal">
     <section className="panel studio-card">

@@ -47,3 +47,13 @@ Apply `licensed_analyst_intake.sql` after the historical archive migration. The 
 `python -m quant.analyst_intake licensed-export.json` checks an export's envelope and counts records without contacting the database. Use `--write` for database validation and ingestion with existing server-side Supabase credentials. The JSON object has a `source` registry identifier and a `forecasts` array. Each forecast requires `source_record_id`, `source_url`, `cik` (ten-digit string), `ticker`, `analyst`, `firm`, and `published_at` (time zone required). Optional fields are `exchange`, `target`, `prior_target`, `currency`, `action`, and `horizon_days`. Prefer decimal strings for monetary precision. Never include article text. Keep exports private.
 
 The archive preserves source record revisions and hashes canonical issuer, listing, market date, analyst and firm into an event identifier. The private reconciliation function derives a point-in-time view with a timestamp for the second independent observation. It requires agreement on the target and currency from two registered reporting lineages. Conflicting observed values suppress the event. Source enablement and retention rules apply at read time. The archive limits each write to 200 records, caps the table at 30,000 records, and stops imports at 400 MB of database usage. No network backfill or ranking change is enabled.
+
+## Historical company events
+
+Apply `historical_company_events.sql` after the SEC archive migration. The collector uses official SEC submission item codes to index up to five years of Form 8-K disclosures. It preserves acceptance time and the filing accession, and archives categories such as financial results, acquisitions, audit and leadership changes. The company discovery profile shows the latest 30 archived filings with source links. Category labels describe what the issuer filed and do not assign a score or infer an outcome.
+
+```sh
+python -m quant.historical_company_events --zip submissions.zip 320193 789019 1045810 723125 2023554
+```
+
+Add `--write` with the existing Supabase server credentials. A separate `--live` mode fetches one issuer, requires an identifying `SEC_USER_AGENT`, and only covers that response's recent partition. Use the official archive for older partitions and retain unmatched or unreported coverage as unknown. Replays skip duplicate accession/item pairs. No source articles, AI processing, or paid subscriptions are required.
