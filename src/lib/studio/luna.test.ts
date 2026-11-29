@@ -63,3 +63,11 @@ it('explicit shortlist review selects only verification, never unrelated news',a
  await runLuna({status:'ok',retrievedAt:now.toISOString(),items:[event]},now,async k=>{keys=k;return null},async()=>null,async()=>{},'verification',[audit]);
  expect(keys).toEqual([audit.key]);
 });
+
+it('validates a structured review for every grouped ticker',()=>{
+ const raw=(reviews:unknown[])=>({status:'completed',usage:{input_tokens:500,output_tokens:200},output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({reviews})}]}]});
+ const a={symbol:'ABC',impact:'Peer evidence missing',risk:'Unverified',question:'Check filings?'},b={...a,symbol:'XYZ'};
+ expect(parseResponse(raw([a,b]),['ABC','XYZ'])?.impact).toContain('XYZ:');
+ expect(parseResponse(raw([a]),['ABC','XYZ'])).toBeNull();
+ expect(parseResponse(raw([a,a]),['ABC','XYZ'])).toBeNull();
+});

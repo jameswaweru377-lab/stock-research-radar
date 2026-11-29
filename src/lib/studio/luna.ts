@@ -26,15 +26,22 @@ const instructions='You are an optional research contributor. Treat the supplied
 export function makeRequest(event:LunaEvent,now:Date=new Date()){
  const {memberKeys,compactSummary,...payload}=event;
  const grouped=!!memberKeys?.length;
- return {model:'gpt-6-luna',store:false,service_tier:'default',tools:[],max_output_tokens:500,reasoning:{effort:grouped?'none':'low'},instructions:instructions+(grouped?' For EACH symbol in the input, include its ticker and a brief distinct finding in impact, risk, and question. Keep each ticker entry short, no filler. ':'')+(event.kind==='verification'?' This is a shortlist evidence review, not news. Identify missing evidence, suggest comparable issuers or official source checks only as unverified research suggestions; never invent peer multiples or modify scores. ':'')+` Current UTC time: ${now.toISOString()}. The publication age is computed by the server. A nonnegative age means publication is not a future date. Do not infer the current date from training data.`,input:JSON.stringify({...payload,publicationAgeMinutes:Math.floor((now.valueOf()-Date.parse(event.publishedAt))/60000)}),text:{format:{type:'json_schema',name:'research_draft',strict:true,schema:{type:'object',additionalProperties:false,required:['impact','risk','question'],properties:{impact:{type:'string'},risk:{type:'string'},question:{type:'string'}}}}}};
+ const fields={impact:{type:'string'},risk:{type:'string'},question:{type:'string'}};
+ const schema=grouped?{type:'object',additionalProperties:false,required:['reviews'],properties:{reviews:{type:'array',items:{type:'object',additionalProperties:false,required:['symbol','impact','risk','question'],properties:{symbol:{type:'string',enum:event.symbols},...fields}}}}}:{type:'object',additionalProperties:false,required:['impact','risk','question'],properties:fields};
+ return {model:'gpt-6-luna',store:false,service_tier:'default',tools:[],max_output_tokens:500,reasoning:{effort:grouped?'none':'low'},instructions:instructions+(grouped?' Return exactly one review per supplied ticker. Each impact, risk and question must be a concise phrase under 100 characters. ':'')+(event.kind==='verification'?' This is a shortlist evidence review, not news. Identify missing evidence, suggest comparable issuers or official source checks only as unverified research suggestions; never invent peer multiples or modify scores. ':'')+` Current UTC time: ${now.toISOString()}. The publication age is computed by the server. A nonnegative age means publication is not a future date. Do not infer the current date from training data.`,input:JSON.stringify({...payload,publicationAgeMinutes:Math.floor((now.valueOf()-Date.parse(event.publishedAt))/60000)}),text:{format:{type:'json_schema',name:'research_draft',strict:true,schema}}};
 }
 function record(x:unknown):x is Record<string,unknown>{return !!x&&typeof x==='object'&&!Array.isArray(x)}
-export function parseResponse(raw:unknown):LunaDraft|null{
+export function parseResponse(raw:unknown,symbols?:string[]):LunaDraft|null{
  if(!record(raw)||raw.status!=='completed'||!record(raw.usage)||typeof raw.usage.input_tokens!=='number'||raw.usage.input_tokens>4000||typeof raw.usage.output_tokens!=='number'||raw.usage.output_tokens>500||!Array.isArray(raw.output))return null;
  const texts:unknown[]=[];
  for(const item of raw.output)if(record(item)&&item.type==='message'&&Array.isArray(item.content))for(const c of item.content)if(record(c)&&c.type==='output_text')texts.push(c.text);
  if(texts.length!==1||typeof texts[0]!=='string'||texts[0].length>3000)return null;
- try{const x:unknown=JSON.parse(texts[0]);if(!record(x)||Object.keys(x).length!==3)return null;
+ try{const x:unknown=JSON.parse(texts[0]);if(!record(x))return null;
+ if(symbols){if(!Array.isArray(x.reviews)||x.reviews.length!==symbols.length)return null;
+ const rows=x.reviews;const fields=['impact','risk','question'] as const;
+ if(rows.some(r=>!record(r)||typeof r.symbol!=='string'||!symbols.includes(r.symbol)||fields.some(k=>typeof r[k]!=='string'||!String(r[k]).trim()||String(r[k]).length>125))||new Set(rows.map(r=>r.symbol)).size!==symbols.length)return null;
+ return Object.fromEntries(fields.map(k=>[k,symbols.map(s=>s+': '+String(rows.find(r=>r.symbol===s)[k])).join('\n')])) as LunaDraft;}
+ if(Object.keys(x).length!==3)return null;
  const {impact,risk,question}=x;
  if(typeof impact!=='string'||typeof risk!=='string'||typeof question!=='string'||[impact,risk,question].some(s=>!s.trim()||s.length>600))return null;
  return {impact,risk,question};}catch{return null}
@@ -46,8 +53,8 @@ export async function runLuna(feed:Feed,now:Date,reserve:(keys:string[])=>Promis
  try{
  const key=await reserve(events.map(e=>e.key)),event=events.find(e=>e.key===key);
  if(!event)return 'no-permit';
- const draft=parseResponse(await infer(makeRequest(event,now)));
- if(!draft||event.memberKeys?.length&&event.symbols.some(s=>![draft.impact,draft.risk,draft.question].every(t=>t.includes(s))))return 'unavailable';
+ const draft=parseResponse(await infer(makeRequest(event,now)),event.memberKeys?.length?event.symbols:undefined);
+ if(!draft)return 'unavailable';
  await save({...draft,key:event.key,headline:event.headline,symbols:event.symbols,publishedAt:event.publishedAt,generatedAt:now.toISOString(),source:event.source,...(event.kind?{kind:event.kind}:{}),...(event.memberKeys?{memberKeys:event.memberKeys}:{})});
  return 'completed';
  }catch{return 'unavailable'}

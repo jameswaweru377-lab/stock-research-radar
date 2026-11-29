@@ -33,11 +33,11 @@ export function verificationCandidates(snapshot:StudioSnapshot,now:Date):LunaEve
 export function groupVerificationCandidates(candidates:LunaEvent[],reports:{key:string;memberKeys?:string[]}[],now:Date):LunaEvent[]{
  const seen=new Set(reports.flatMap(r=>[r.key,...(r.memberKeys??[])])),pending=candidates.filter(c=>!seen.has(c.key));
  const groups:LunaEvent[]=[];
- const group=(members:LunaEvent[]):LunaEvent=>({key:createHash('sha256').update(JSON.stringify(['verification-group-v1',...members.map(x=>x.key).sort()])).digest('hex'),headline:'Shortlist evidence review · '+members.map(x=>x.symbols[0]).join(', '),summary:members.map(x=>x.compactSummary??x.summary.slice(0,280)).join('\n'),publishedAt:members[0].publishedAt,source:'Radar evidence snapshot: SEC EDGAR and market data',symbols:members.map(x=>x.symbols[0]),kind:'verification',memberKeys:members.map(x=>x.key)});
+ const group=(members:LunaEvent[]):LunaEvent=>({key:createHash('sha256').update(JSON.stringify(['verification-group-v2',...members.map(x=>x.key).sort()])).digest('hex'),headline:'Shortlist evidence review · '+members.map(x=>x.symbols[0]).join(', '),summary:members.map(x=>x.compactSummary??x.summary.slice(0,280)).join('\n'),publishedAt:members[0].publishedAt,source:'Radar evidence snapshot: SEC EDGAR and market data',symbols:members.map(x=>x.symbols[0]),kind:'verification',memberKeys:members.map(x=>x.key)});
  let current:LunaEvent[]=[];
  for(const event of pending){
   const next=[...current,event];
-  if(current.length&&(next.length>5||Buffer.byteLength(JSON.stringify(makeRequest(group(next),now)))>3000)){groups.push(group(current));current=[];}
+  if(current.length&&(next.length>4||Buffer.byteLength(JSON.stringify(makeRequest(group(next),now)))>3000)){groups.push(group(current));current=[];}
   current.push(event);
  }
  if(current.length)groups.push(group(current));
