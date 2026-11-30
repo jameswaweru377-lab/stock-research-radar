@@ -27,14 +27,23 @@ describe("actual portfolio intraday chart", () => {
     expect(reading.latest?.returnPercent).toBeCloseTo(28 / 3);
   });
 
-  it("keeps the last complete observation and ignores incomplete or stale markets", () => {
+  it("keeps the last complete observation when current-session evidence is incomplete", () => {
     const first = at("15:00:00"), later = at("15:20:00");
     const current = quotes(first);
     const session = appendInvestmentObservation(null, key, current, first);
     expect(appendInvestmentObservation(session, key, { AAPL: quotes(later).AAPL }, later)).toBe(session);
-    expect(appendInvestmentObservation(session, key, current, later)).toBe(session);
+    const previousSession = { ...current, MSFT: { ...current.MSFT, asOf: "2026-11-27T16:00:00Z" } };
+    expect(appendInvestmentObservation(session, key, previousSession, later)).toBe(session);
     expect(appendInvestmentObservation(session, key, quotes(at("21:05:00")), at("21:05:00"))).toBe(session);
     expect(investmentSessionReading(session, key, at("21:05:00"))).toMatchObject({ open: false, latest: { value: 330 } });
+  });
+
+  it("labels the oldest trade when a holding's latest eligible trade is earlier today", () => {
+    const now = at("16:00:00"), earlier = at("15:00:00");
+    const session = appendInvestmentObservation(null, key, { ...quotes(now), MSFT: quotes(earlier).MSFT }, now);
+    expect(investmentSessionReading(session, key, now).latest).toMatchObject({
+      value: 330, date: now.toISOString(), oldestTradeAt: earlier.toISOString(),
+    });
   });
 
   it("isolates observations by New York date and current share quantities", () => {
