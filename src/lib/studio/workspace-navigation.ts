@@ -4,7 +4,7 @@ export const workspaceGroups = [
     ["/calendar", "Earnings calendar"], ["/developments", "Latest developments"], ["/history", "Historical data"],
   ] },
   { key: "market", title: "Market", primary: "/market-analysis", links: [
-    ["/market-analysis", "US stocks"], ["/market-regime", "Market regime"], ["/market-discovery", "Market discovery"], ["/market-data", "Corporate actions"], ["/data-coverage", "Data coverage"],
+    ["/market-analysis", "US stocks"], ["/market-regime", "Market regime"], ["/market-discovery", "Market discovery"], ["/momentum-radar", "Momentum Radar"], ["/market-data", "Corporate actions"], ["/data-coverage", "Data coverage"],
   ] },
   { key: "watchlist", title: "Watchlist", primary: "/watchlist", links: [["/watchlist", "Your watchlist"]] },
   { key: "portfolio", title: "Paper portfolio", primary: "/portfolio", links: [["/portfolio", "Paper portfolio"]] },
