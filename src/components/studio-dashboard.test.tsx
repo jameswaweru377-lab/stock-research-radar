@@ -126,3 +126,21 @@ it("shows an initialized paper balance and a single genuine chart observation ab
  expect(markup).toContain("No trend yet");
  expect(markup.indexOf("Paper portfolio")).toBeLessThan(markup.indexOf("Your research shortlist"));
 });
+
+
+it("renders current paper valuations and today's profit on the overview independently of saved marks",()=>{
+ const ledger=createPortfolio(100000,"2026-11-27T16:00:00.000Z");
+ if(!ledger.ok)throw Error(ledger.error);
+ const p=proposeOrder(ledger.value,{symbol:"AAPL",side:"buy",sector:"Technology",quantity:0.4,priceCents:35000,feeCents:0});
+ if(!p.ok)throw Error(p.error);
+ const fill=approveOrder(ledger.value,p.value,"2026-11-27T16:00:00.000Z");
+ if(!fill.ok)throw Error(fill.error);
+ const reading={equityCents:100400,gainCents:400,returnPercent:0.4,dayChangeCents:400,dayReturnPercent:0.4,at:"2026-11-30T17:20:00.000Z",kind:"current" as const};
+ const value={...reading,marketValueCents:14400,startingCents:100000,dayBaseCents:100000,covered:1,total:1,positions:[],checkedAt:reading.at,sessionOpen:true};
+ const markup=renderToStaticMarkup(<StudioDashboardView snapshot={null} state="ready" portfolio={summarizePaperPortfolio(fill.value)} paperMarket={{display:reading,value,points:[{date:reading.at,value:1004}]}} refreshDisabled={false} onRefresh={()=>{}}/>);
+ expect(markup).toContain("Current equity");
+ expect(markup).toContain("$1,004.00");
+ expect(markup).toContain("Today’s US session");
+ expect(markup).toContain("Observed paper equity this US session");
+ expect(markup).toContain("Recorded ledger history");
+});

@@ -6,7 +6,8 @@ import { InvestmentOverview } from "./investment-overview";
 import { useCurrency } from "./currency";
 import Link from "next/link";
 import { MultiYearReturns } from "./multi-year-returns";
-import { useSessionQuotes } from "./use-session-quotes";
+import {useSessionQuoteReading,useSessionQuotes} from "./use-session-quotes";
+import {usePaperMarket,usePaperQuoteSymbols,type PaperMarketReading} from "./use-paper-session";
 import type { SessionQuote } from "../lib/market/session-quote";
 import { shortlistReturns } from "../lib/studio/overview-layout";
 import { CompanyLogo } from "./company-logo";
@@ -225,19 +226,42 @@ const paperServerSnapshot = (): PaperStorage => paperLoading;
 function usePaperSummary() {
   const raw = useSyncExternalStore(subscribePaper, paperSnapshot, paperServerSnapshot);
   return useMemo(() => {
-    if (raw === paperLoading) return { summary: null, status: "loading" as const };
-    if (raw === paperUnavailable) return { summary: null, status: "unavailable" as const };
+    if (raw === paperLoading) return { summary: null, ledger:null, status: "loading" as const };
+    if (raw === paperUnavailable) return { summary: null, ledger:null, status: "unavailable" as const };
     const result = readPortfolio({ getItem: () => raw, setItem: () => {} });
-    return result.status === "ready" ? { summary: summarizePaperPortfolio(result.portfolio), status: "ready" as const } : { summary: null, status: result.status };
+    return result.status === "ready" ? { summary: summarizePaperPortfolio(result.portfolio), ledger:result.portfolio,status: "ready" as const } : { summary: null, ledger:null,status: result.status };
   }, [raw]);
 }
-function PortfolioCard({ portfolio, status }: { portfolio: PaperSummary | null; status?: string }) {
+function PortfolioCard({ portfolio, status, market }: { portfolio: PaperSummary | null; status?: string;market?:PaperMarketReading }) {
   const { format: formatMoney } = useCurrency();
   const price = (value: number | null) => value === null ? "Unavailable" : formatMoney(value);
+  const live=market?.display;
+  const hasMarket=Boolean(market);
+  const equity=hasMarket?live?.equityCents??null:portfolio?.equityCents??null;
+  const gain=hasMarket?live?.gainCents??null:portfolio?.gainCents??null;
+  const totalReturn=hasMarket?live?.returnPercent??null:portfolio?.returnPercent??null;
+  const dayGain=live?.dayChangeCents??null;
+  const dayReturn=live?.dayReturnPercent??null;
   return <section className={`${styles.panel} ${styles.portfolio}`} aria-labelledby="studio-portfolio">
     <SectionTitle id="studio-portfolio" icon="layers">Paper portfolio</SectionTitle>
     <p className={styles.description}>Virtual cash · Browser-local simulation</p>
-    {portfolio ? <><div className={styles.portfolioValues}><div><span>Recorded equity</span><strong>{price(portfolio.equityCents / 100)}</strong></div><div><span>Total return</span><strong data-tone={tone(portfolio.returnPercent)}>{pct(portfolio.returnPercent)}</strong></div><div><span>vs. start</span><strong data-tone={tone(portfolio.gainCents)}>{portfolio.gainCents > 0 ? "+" : ""}{price(portfolio.gainCents / 100)}</strong></div></div><p className={styles.description}>Available cash: {price(portfolio.cashCents/100)}</p>{portfolio.history.length?<WorkspaceChart points={portfolio.history} label="Recorded paper portfolio equity" format={formatMoney}/>:null}<p className={styles.holdings}><strong>Holdings ({portfolio.symbols.length})</strong><span>{portfolio.symbols.length ? portfolio.symbols.join(" · ") : "No positions held"}</span></p><p className={styles.provenance}>{portfolio.riskPaused ? "Risk controls active · New exposure may be paused. " : ""}Last ledger update {timestamp(portfolio.updatedAt)}.</p><div className="flex flex-wrap items-center justify-between gap-2"><More href="/portfolio">Open paper portfolio</More><Link className="control" href="/market-analysis">Paper trade</Link></div></> : <><div className={styles.portfolioEmpty}><Icon name="layers" size={23}/><div><strong>{status === "loading" ? "Checking local ledger" : status === "invalid" || status === "unavailable" ? "Local ledger unavailable" : "No paper portfolio yet"}</strong><p>{status === "loading" ? "Loading browser-local data." : status === "invalid" || status === "unavailable" ? "Stored data could not be verified." : "Initialize a virtual cash balance to track simulated research ideas."}</p></div></div><div className="flex flex-wrap items-center justify-between gap-2"><More href="/portfolio">Open paper portfolio</More><Link className="control" href="/market-analysis">Paper trade</Link></div></>}
+    {portfolio ? <>
+      <div className={styles.portfolioValues}>
+        <div><span>{!hasMarket?"Recorded equity":live?.kind==="last-observed"?"Last observed equity":"Current equity"}</span><strong>{price(equity===null?null:equity/100)}</strong></div>
+        <div><span>Total return</span><strong data-tone={tone(totalReturn)}>{pct(totalReturn)}</strong></div>
+        <div><span>Profit / loss</span><strong data-tone={tone(gain)}>{gain!==null&&gain>0?"+":""}{price(gain===null?null:gain/100)}</strong></div>
+      </div>
+      {hasMarket&&<p className={styles.description}>Today’s US session: <strong data-tone={tone(dayGain)}>{dayGain!==null&&dayGain>0?"+":""}{price(dayGain===null?null:dayGain/100)} · {pct(dayReturn)}</strong></p>}
+      <p className={styles.description}>Available cash: {price(portfolio.cashCents/100)}</p>
+      {hasMarket?<>
+        {market?.points.length?<WorkspaceChart points={market.points} label="Observed paper equity this US session" intraday format={formatMoney}/>:<p className={styles.source}>Waiting for a complete current-session portfolio observation.</p>}
+        <p className={styles.provenance}>{live?.kind==="last-observed"?"Last observed; not live.":market?.value?.sessionOpen?"Alpaca IEX · Quotes checked every minute while visible.":"US session closed · automatic quotes paused."} {live?.at?"Checked "+timestamp(live.at)+".":""} {market?.value?.covered??0}/{portfolio.symbols.length} current holdings covered. Daily change uses the portfolio at the preceding close (or starting cash for a new ledger).</p>
+        <details className="studio-details"><summary>Recorded ledger history</summary><WorkspaceChart points={portfolio.history} label="Recorded paper portfolio equity" format={formatMoney}/></details>
+      </>:portfolio.history.length?<WorkspaceChart points={portfolio.history} label="Recorded paper portfolio equity" format={formatMoney}/>:null}
+      <p className={styles.holdings}><strong>Holdings ({portfolio.symbols.length})</strong><span>{portfolio.symbols.length ? portfolio.symbols.join(" · ") : "No positions held"}</span></p>
+      <p className={styles.provenance}>{portfolio.riskPaused ? "Risk controls active · New exposure may be paused. " : ""}Last ledger update {timestamp(portfolio.updatedAt)}.</p>
+      <div className="flex flex-wrap items-center justify-between gap-2"><More href="/portfolio">Open paper portfolio</More><Link className="control" href="/market-analysis">Paper trade</Link></div>
+    </> : <><div className={styles.portfolioEmpty}><Icon name="layers" size={23}/><div><strong>{status === "loading" ? "Checking local ledger" : status === "invalid" || status === "unavailable" ? "Local ledger unavailable" : "No paper portfolio yet"}</strong><p>{status === "loading" ? "Loading browser-local data." : status === "invalid" || status === "unavailable" ? "Stored data could not be verified." : "Initialize a virtual cash balance to track simulated research ideas."}</p></div></div><div className="flex flex-wrap items-center justify-between gap-2"><More href="/portfolio">Open paper portfolio</More><Link className="control" href="/market-analysis">Paper trade</Link></div></>}
   </section>;
 }
 
@@ -250,12 +274,12 @@ function MarketTicker({ snapshot,quotes={} }: { snapshot: StudioSnapshot | null;
 }
 
 type StudioState = "loading" | "ready" | "error" | "refreshing";
-type DashboardViewProps = { snapshot: StudioSnapshot | null; state: StudioState; portfolio: PaperSummary | null; portfolioStatus?: string; onRefresh: () => void; refreshDisabled: boolean; riskStatus?:string; quotes?:Record<string,SessionQuote> };
-export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatus, onRefresh, refreshDisabled, riskStatus, quotes }: DashboardViewProps) {
+type DashboardViewProps = { snapshot: StudioSnapshot | null; state: StudioState; portfolio: PaperSummary | null; portfolioStatus?: string; onRefresh: () => void; refreshDisabled: boolean; riskStatus?:string; quotes?:Record<string,SessionQuote>;paperMarket?:PaperMarketReading };
+export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatus, onRefresh, refreshDisabled, riskStatus, quotes,paperMarket }: DashboardViewProps) {
   return <div className={styles.dashboard}>
     <MarketTicker snapshot={snapshot} quotes={quotes}/>
     <header className={styles.workspaceMeta}><div><h1>Research Studio</h1></div><div className={styles.workspaceStatus}><span className={styles.statusLabel} role="status" data-tone={state === "error" || (state === "ready" && snapshot?.report.status === "partial") ? "caution" : state === "ready" ? "positive" : "neutral"}><span aria-hidden="true"/>{state === "loading" ? "Gathering data…" : state === "refreshing" ? "Refreshing evidence…" : state === "error" ? (snapshot ? "Refresh unavailable · last verified snapshot" : "Research data unavailable") : snapshot?.report.status === "partial" ? "Partial evidence" : "Research snapshot ready"}</span>{snapshot && <time dateTime={snapshot.generatedAt}>Updated {timestamp(snapshot.generatedAt)}</time>}<button className={styles.refreshButton} type="button" aria-label="Refresh research snapshot" title={refreshDisabled ? "Refreshes are bounded to prevent excessive provider requests" : "Refresh evidence"} onClick={onRefresh} disabled={refreshDisabled}><Icon name="refresh" size={16}/><span>Refresh</span></button></div></header>
-    <InvestmentOverview paper={<PortfolioCard portfolio={portfolio} status={portfolioStatus}/>}/>
+    <InvestmentOverview paper={<PortfolioCard portfolio={portfolio} status={portfolioStatus} market={paperMarket}/>}/>
     {riskStatus && <p className={styles.source} role="status">{riskStatus}</p>}
     <Shortlist companies={snapshot?.companies ?? []} discovery={snapshot?.discovery} quotes={quotes}/>
     <div className={styles.bottomGrid}><ScoreComparison companies={snapshot?.companies ?? []}/><NeedsAttention companies={snapshot?.companies ?? []}/></div>
@@ -280,7 +304,10 @@ export function StudioDashboard() {
   const [requestVersion, setRequestVersion] = useState(0);
   const lastRequested = useRef(0);
   const inFlight = useRef(false);
-  const { summary: portfolio, status: portfolioStatus } = usePaperSummary();
+  const { summary: portfolio,ledger,status: portfolioStatus } = usePaperSummary();
+  const paperSymbols=usePaperQuoteSymbols(ledger);
+  const paperQuotes=useSessionQuoteReading(paperSymbols,60_000);
+  const paperMarket=usePaperMarket(ledger,paperQuotes.quotes,paperQuotes.checkedAt);
   const monitor=useNewsMonitor();
   const risk=useIntradayRisk();
   const quotes=useSessionQuotes((snapshot?.companies??[]).map(c=>c.symbol));
@@ -310,6 +337,6 @@ export function StudioDashboard() {
     document.addEventListener("visibilitychange",check);
     return () => { controller.abort(); inFlight.current=false; window.clearTimeout(cooldown); window.clearInterval(refresh); document.removeEventListener("visibilitychange",check); };
   }, [requestVersion]);
-  return <><StudioDashboardView quotes={quotes} snapshot={displayedSnapshot} riskStatus={(marketSessionOpen(new Date(risk.now))?"Automatic research refresh every 10 minutes":"Market closed · automatic research refresh paused")+" · "+risk.label+" · "+(!monitor.enabled?"News monitoring off":monitor.reading.state==="failed"?"News check unavailable":monitor.reading.checkedAt!==null?"News checked "+timestamp(new Date(monitor.reading.checkedAt).toISOString()):"Checking material news")} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (!inFlight.current && Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/><LunaEventPanel peerVerification={snapshot?.peerVerification} checkedAt={monitor.reading.checkedAt} active={monitor.enabled&&monitor.reading.state==="ready"}/></>
+  return <><StudioDashboardView paperMarket={paperMarket} quotes={quotes} snapshot={displayedSnapshot} riskStatus={(marketSessionOpen(new Date(risk.now))?"Automatic research refresh every 10 minutes":"Market closed · automatic research refresh paused")+" · "+risk.label+" · "+(!monitor.enabled?"News monitoring off":monitor.reading.state==="failed"?"News check unavailable":monitor.reading.checkedAt!==null?"News checked "+timestamp(new Date(monitor.reading.checkedAt).toISOString()):"Checking material news")} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (!inFlight.current && Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/><LunaEventPanel peerVerification={snapshot?.peerVerification} checkedAt={monitor.reading.checkedAt} active={monitor.enabled&&monitor.reading.state==="ready"}/></>
 }
 
