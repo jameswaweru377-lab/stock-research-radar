@@ -18,12 +18,14 @@ const execute = (portfolio: Portfolio, order: OrderInput) =>
   unwrap(approveOrder(portfolio, unwrap(proposeOrder(portfolio, order)), at));
 
 describe("cash-only paper portfolio", () => {
-  it("uses exact integer cents and rejects malformed and fractional quantities", () => {
+  it("uses integer cents and accepts bounded fractional share quantities", () => {
     expect(parseCents("12.34")).toBe(1234);
     expect(parseCents("0")).toBe(0);
     for (const input of ["12.345", "-5", "", "1e4", "NaN", "1,000"]) expect(parseCents(input)).toBeNull();
     expect(parseShares("12")).toBe(12);
-    for (const input of ["0", "1.5", "-1", "1e2", ""]) expect(parseShares(input)).toBeNull();
+    expect(parseShares("0.4")).toBe(0.4);
+    expect(parseShares(".125")).toBe(0.125);
+    for (const input of ["0", "0.00001", "-1", "1e2", ""]) expect(parseShares(input)).toBeNull();
   });
 
   it("uses virtual cash only, debits fees, records fills and credits net sale proceeds", () => {
@@ -45,7 +47,7 @@ describe("cash-only paper portfolio", () => {
   it("rejects malformed orders, cash deficits and selling unowned shares", () => {
     const initial = start();
     for (const order of [
-      { ...buy(), quantity: 0 }, { ...buy(), quantity: 0.5 },
+      { ...buy(), quantity: 0 }, { ...buy(), quantity: 0.00001 },
       { ...buy(), priceCents: 0 }, { ...buy(), feeCents: -1 },
       { ...buy(), quantity: 1001 }, { ...buy(), symbol: "<SCRIPT>" },
       { ...buy(), sector: "Other spelling" },
@@ -158,4 +160,28 @@ describe("paper ledger browser persistence", () => {
     expect(readPortfolio(denied).status).toBe("unavailable");
     expect(writePortfolio(start(), denied)).toBe(false);
   });
+});
+
+it("preserves precise fractional purchases and sales through stored ledger replay",()=>{
+ const storage=new Map<string,string>();
+ const adapter={getItem:(key:string)=>storage.get(key)??null,setItem:(key:string,value:string)=>{storage.set(key,value);}};
+ const initial=start();
+ const bought=execute(initial,{...buy("AAPL","Technology"),quantity:0.4,priceCents:35000,feeCents:0});
+ expect(bought.cashCents).toBe(86000);
+ expect(bought.positions[0].quantity).toBe(0.4);
+ const sold=execute(bought,{...buy("AAPL","Technology"),side:"sell",quantity:0.1,priceCents:36000,feeCents:0});
+ expect(sold.cashCents).toBe(89600);
+ expect(sold.positions[0].quantity).toBe(0.3);
+ expect(portfolioMetrics(sold).equityCents).toBe(100400);
+ expect(writePortfolio(initial,adapter)).toBe(true);
+ expect(writePortfolio(sold,adapter)).toBe(true);
+ expect(readPortfolio(adapter)).toEqual({status:"ready",portfolio:sold});
+});
+it("rounds fractional market value to cents consistently and rejects a sub-cent order",()=>{
+ const initial=start();
+ const bought=execute(initial,{...buy(),quantity:0.3333,priceCents:1001,feeCents:0});
+ expect(bought.cashCents).toBe(99666);
+ expect(portfolioMetrics(bought).marketValueCents).toBe(334);
+ expect(portfolioMetrics(bought).equityCents).toBe(100000);
+ expect(proposeOrder(initial,{...buy(),quantity:0.0001,priceCents:1,feeCents:0}).ok).toBe(false);
 });

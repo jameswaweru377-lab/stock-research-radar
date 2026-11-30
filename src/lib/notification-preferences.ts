@@ -1,6 +1,6 @@
 import { validateDailyReport, type DailyReport } from "./studio/daily-report";
 import type { ResearchDigest } from "./research-digest";
-import { paperLimits, portfolioMetrics, readPortfolio } from "./paper-portfolio";
+import { paperLimits, shareValueCents, portfolioMetrics, readPortfolio } from "./paper-portfolio";
 
 export const notificationStorageKey = "radar.notification-center.v1";
 export const notificationChangeEvent = "radar:notification-center";
@@ -179,7 +179,7 @@ export function deriveRiskNotices(storage?: StorageLike): { status: ReturnType<t
       latest.at, "latched");
   }
   if (metrics.equityCents > 0) {
-    const positionBreaches = portfolio.positions.filter(position => position.quantity * position.markCents * 100 > metrics.equityCents * paperLimits.positionPercent).length;
+    const positionBreaches = portfolio.positions.filter(position => shareValueCents(position.quantity, position.markCents) * 100 > metrics.equityCents * paperLimits.positionPercent).length;
     const sectorBreaches = metrics.sectorExposure.filter(sector => sector.valueCents * 100 > metrics.equityCents * paperLimits.sectorPercent).length;
     if (positionBreaches) add("position-concentration", "attention", "Paper position concentration",
       `${positionBreaches} simulated position(s) exceed the ${paperLimits.positionPercent}% per-position exposure limit using hypothetical marks.`);

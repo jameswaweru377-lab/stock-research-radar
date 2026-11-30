@@ -62,12 +62,25 @@ export function parseCents(input: string): number | null {
   const amount = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
   return integer(amount, 0, MAX_VALUE_CENTS) ? amount : null;
 }
-export function parseShares(input: string): number | null {
-  if (!/^\d{1,7}$/.test(input.trim())) return null;
-  const quantity = Number(input.trim());
-  return integer(quantity, 1, paperLimits.maxShares) ? quantity : null;
+export const shareScale = 10_000;
+function shareUnits(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  const units = Math.round(value * shareScale);
+  return integer(units, 1, paperLimits.maxShares * shareScale) && units / shareScale === value ? units : null;
 }
-const marketValue = (positions: Position[]) => positions.reduce((total, position) => total + position.quantity * position.markCents, 0);
+export function parseShares(input: string): number | null {
+  const trimmed = input.trim();
+  if (!/^(?:\d{1,7}(?:\.\d{1,4})?|\.\d{1,4})$/.test(trimmed)) return null;
+  const quantity = Number(trimmed);
+  return shareUnits(quantity) !== null ? quantity : null;
+}
+/** Convert fixed-point shares to integer USD cents; round half up at the cent boundary. */
+export function shareValueCents(quantity: number, priceCents: number): number {
+  const units = shareUnits(quantity);
+  if (units === null || !integer(priceCents, 1, paperLimits.maxPriceCents)) return NaN;
+  return Number((BigInt(units) * BigInt(priceCents) + BigInt(shareScale / 2)) / BigInt(shareScale));
+}
+const marketValue = (positions: Position[]) => positions.reduce((total, position) => total + shareValueCents(position.quantity, position.markCents), 0);
 const equity = (portfolio: Pick<Portfolio, "positions" | "cashCents">) => portfolio.cashCents + marketValue(portfolio.positions);
 const crossesDrawdown = (value: number, peak: number) => (peak - value) * 100 >= peak * paperLimits.drawdownPercent;
 
@@ -75,7 +88,7 @@ export function portfolioMetrics(portfolio: Portfolio) {
   const marketValueCents = marketValue(portfolio.positions);
   const equityCents = portfolio.cashCents + marketValueCents;
   const sectorTotals = new Map<string, number>();
-  for (const position of portfolio.positions) sectorTotals.set(position.sector, (sectorTotals.get(position.sector) ?? 0) + position.quantity * position.markCents);
+  for (const position of portfolio.positions) sectorTotals.set(position.sector, (sectorTotals.get(position.sector) ?? 0) + shareValueCents(position.quantity, position.markCents));
   return {
     marketValueCents, equityCents,
     drawdownPercent: (portfolio.peakCents - equityCents) / portfolio.peakCents * 100,
@@ -100,7 +113,7 @@ function normalizeOrder(value: unknown): OrderInput | null {
   if (!record(value) || (value.side !== "buy" && value.side !== "sell") ||
       typeof value.symbol !== "string" || typeof value.sector !== "string" ||
       !paperSectors.some(sector => sector === value.sector) ||
-      !integer(value.quantity, 1, paperLimits.maxShares) ||
+      typeof value.quantity !== "number" || shareUnits(value.quantity) === null ||
       !integer(value.priceCents, 1, paperLimits.maxPriceCents) ||
       !integer(value.feeCents, 0, MAX_VALUE_CENTS)) return null;
   const symbol = normalizeSymbol(value.symbol);
@@ -113,22 +126,23 @@ function projectOrder(portfolio: Portfolio, input: unknown, markAt: string): Out
   if (portfolio.killSwitch) return fail("Kill switch active. All simulated orders are blocked.");
   if (portfolio.events.length >= MAX_EVENTS) return fail("Local audit ledger is full; no further orders are permitted.");
   const order = normalizeOrder(input);
-  if (!order) return fail("Enter a valid symbol, sector, positive whole shares, USD price and nonnegative fee.");
+  if (!order) return fail("Enter a valid symbol, sector, positive share quantity (up to 4 decimal places), USD price and nonnegative fee.");
   const { symbol, quantity, priceCents, feeCents, side, sector } = order;
   const held = portfolio.positions.find(position => position.symbol === symbol);
   if (held && sector !== held.sector) return fail("Sector must match the existing position while shares are held.");
-  if (side === "sell" && (!held || quantity > held.quantity)) return fail("Cannot sell more shares than the portfolio holds.");
+  if (side === "sell" && (!held || shareUnits(quantity)! > shareUnits(held.quantity)!)) return fail("Cannot sell more shares than the portfolio holds.");
   if (side === "buy" && portfolio.drawdownLatched) return fail("The 15% drawdown circuit breaker has latched. New exposure is blocked.");
 
-  const grossCents = quantity * priceCents;
+  const grossCents = shareValueCents(quantity, priceCents);
   if (!integer(grossCents, 1, MAX_VALUE_CENTS) || feeCents > grossCents) return fail("Trade value is out of range, or fee exceeds trade value.");
   const cashCents = portfolio.cashCents + (side === "buy" ? -grossCents : grossCents) - feeCents;
   if (!integer(cashCents, 0, MAX_VALUE_CENTS)) return fail("Insufficient virtual cash or balance exceeds simulation bounds.");
 
   // The user-supplied fill mark reprices all existing shares in that symbol.
-  const preTradeValue = equity(portfolio) + (held ? held.quantity * (priceCents - held.markCents) : 0);
+  const preTradeValue = equity(portfolio) + (held ? shareValueCents(held.quantity, priceCents) - shareValueCents(held.quantity, held.markCents) : 0);
   if (!integer(preTradeValue, 0, MAX_VALUE_CENTS)) return fail("Repriced portfolio exceeds simulation bounds.");
-  const remaining = (held?.quantity ?? 0) + (side === "buy" ? quantity : -quantity);
+  const remainingUnits = (held ? shareUnits(held.quantity)! : 0) + (side === "buy" ? shareUnits(quantity)! : -shareUnits(quantity)!);
+  const remaining = remainingUnits / shareScale;
   if (remaining > paperLimits.maxShares) return fail("Position share count exceeds simulation bounds.");
   const positions = portfolio.positions.filter(position => position.symbol !== symbol);
   if (remaining) positions.push({ symbol, sector, quantity: remaining, markCents: priceCents, markedAt: markAt });
@@ -142,7 +156,7 @@ function projectOrder(portfolio: Portfolio, input: unknown, markAt: string): Out
   const next = { ...portfolio, cashCents, positions, peakCents, totalFeesCents, drawdownLatched };
   if (side === "buy") {
     if (drawdownLatched) return fail("The hypothetical fill would breach the 15% drawdown circuit breaker.");
-    if (positions.some(position => position.quantity * position.markCents * 100 > equityAfterCents * paperLimits.positionPercent)) {
+    if (positions.some(position => shareValueCents(position.quantity, position.markCents) * 100 > equityAfterCents * paperLimits.positionPercent)) {
       return fail("Projected single-position exposure exceeds 15% of portfolio equity.");
     }
     if (portfolioMetrics(next).sectorExposure.some(item => item.valueCents * 100 > equityAfterCents * paperLimits.sectorPercent)) {

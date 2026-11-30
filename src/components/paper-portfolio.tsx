@@ -2,14 +2,14 @@
 import Link from "next/link";
 import {useSessionQuoteReading} from "./use-session-quotes";
 import {normalizeSymbol} from "../lib/data/symbol";
-import {prepareQuotedPaperOrder,confirmQuotedPaperOrder,quotedPaperEquity} from "../lib/market/quoted-paper-order";
+import {prepareQuotedPaperOrder,confirmQuotedPaperOrder,quotedPaperEquity,maximumQuotedPurchase} from "../lib/market/quoted-paper-order";
 import { useCurrency } from "./currency";
 
 import { useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
 import { CompanyLogo } from "./company-logo";
 import { SourceBadge } from "./source-badge";
 import {
-  approveOrder, createPortfolio, paperLimits, paperSectors, parseCents, parseShares, portfolioMetrics,
+  approveOrder, createPortfolio, paperLimits, paperSectors, parseCents, parseShares, portfolioMetrics, shareValueCents,
   proposeOrder, readPortfolio, setKillSwitch, updateMark, writePortfolio, portfolioStorageKey,
   type OrderInput, type Outcome, type Portfolio, type PortfolioEvent, type Proposal,
 } from "@/lib/paper-portfolio";
@@ -47,7 +47,7 @@ function eventLabel(event: PortfolioEvent, usd: (cents:number)=>string) {
     case "start": return ["Ledger initialized", usd(event.cashCents) + " virtual cash"];
     case "fill": return [
       (event.order.side === "buy" ? "Simulated buy" : "Simulated sell") + " · " + event.order.symbol,
-      event.order.quantity + " whole shares at " + usd(event.order.priceCents) + " · fee " + usd(event.order.feeCents),
+      event.order.quantity + " shares at " + usd(event.order.priceCents) + " · fee " + usd(event.order.feeCents),
     ];
     case "mark": return ["Hypothetical mark · " + event.symbol, usd(event.priceCents) + " per share"];
     case "kill": return ["Kill switch " + (event.enabled ? "activated" : "released"), event.enabled ? "All simulated orders blocked" : "Other risk controls remain in force"];
@@ -69,9 +69,13 @@ export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
   const [side,setSide]=useState<"buy"|"sell">("buy");
   const [quantity,setQuantity]=useState("1");
   const [quotedProposal,setQuotedProposal]=useState<Proposal|null>(null);
+  const [quotedNotice,setQuotedNotice]=useState<Notice>(null);
   const {quotes,checkedAt}=useSessionQuoteReading([quoteSymbol,...(portfolio?.positions.map(p=>p.symbol)??[])],60_000);
   const quote=quotes[quoteSymbol];
   const currentEquity=portfolio?quotedPaperEquity(portfolio,quotes,new Date(checkedAt)):null;
+  const maximum=useMemo(()=>portfolio&&quote?maximumQuotedPurchase(portfolio,quoteSymbol,quote,new Date(checkedAt)):null,[portfolio,quote,quoteSymbol,checkedAt]);
+  const parsedQuantity=parseShares(quantity);
+  const estimatedCents=quote&&parsedQuantity!==null?shareValueCents(parsedQuantity,Math.round(quote.price*100)):null;
   const [startingCash, setStartingCash] = useState("1000.00");
   const [draft, setDraft] = useState<Draft>(initialDraft);
   const [proposal, setProposal] = useState<Proposal | null>(null);
@@ -128,7 +132,7 @@ export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
     const priceCents = parseCents(draft.price);
     const feeCents = parseCents(draft.fee);
     if (quantity === null || priceCents === null || feeCents === null) {
-      showError("Use positive whole shares and USD amounts with up to two decimal places.");
+      showError("Use positive shares (up to four decimals) and USD amounts with up to two decimal places.");
       return;
     }
     const knownSector = latest.positions.find(position => position.symbol === draft.symbol.trim().toUpperCase())?.sector;
@@ -151,22 +155,31 @@ export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
     event.preventDefault();
     const symbol=normalizeSymbol(symbolInput);
     setQuotedProposal(null);
-    if(!symbol){showError("Enter a supported ticker symbol.");return;}
-    setQuoteSymbol(symbol);setSymbolInput(symbol);setNotice(null);
+    if(!symbol){setQuotedNotice({type:"error",message:"Enter a supported ticker symbol."});return;}
+    setQuoteSymbol(symbol);setSymbolInput(symbol);setQuotedNotice(null);setNotice(null);
   }
   function reviewQuoted(event:FormEvent<HTMLFormElement>){
-    event.preventDefault();setQuotedProposal(null);
-    const latest=currentLedger();if(!latest)return;
-    const result=prepareQuotedPaperOrder(latest,quoteSymbol,side,quantity,quote,new Date());
-    if(!result.ok){showError(result.error);return;}
+    event.preventDefault();setQuotedProposal(null);setQuotedNotice(null);
+    if(normalizeSymbol(symbolInput)!==quoteSymbol||!quoteSymbol){
+      setQuotedNotice({type:"error",message:"Load the quote for your selected ticker first."});return;
+    }
+    const latest=readPortfolio();
+    if(latest.status!=="ready"){setQuotedNotice({type:"error",message:"The local ledger is unavailable. Refresh before continuing."});return;}
+    const result=prepareQuotedPaperOrder(latest.portfolio,quoteSymbol,side,quantity,quote,new Date());
+    if(!result.ok){setQuotedNotice({type:"error",message:result.error});return;}
     setQuotedProposal(result.value);setNotice(null);
+    setQuotedNotice({type:"success",message:"Order reviewed. Check the terms and confirm below."});
   }
   function confirmQuoted(){
     if(!quotedProposal)return;
-    const latest=currentLedger();if(!latest)return;
-    const result=confirmQuotedPaperOrder(latest,quotedProposal,quotes[quotedProposal.order.symbol],new Date());
-    if(!result.ok){setQuotedProposal(null);showError(result.error);return;}
-    if(persist(result,"Paper order recorded. No real trade or money moved."))setQuantity("1");
+    const latest=readPortfolio();
+    if(latest.status!=="ready"){setQuotedNotice({type:"error",message:"The local ledger is unavailable. Refresh before continuing."});return;}
+    const result=confirmQuotedPaperOrder(latest.portfolio,quotedProposal,quotes[quotedProposal.order.symbol],new Date());
+    if(!result.ok){setQuotedProposal(null);setQuotedNotice({type:"error",message:result.error});return;}
+    if(!writePortfolio(result.value)){setQuotedNotice({type:"error",message:"The ledger could not be saved or changed in another tab. Review again."});setQuotedProposal(null);return;}
+    window.dispatchEvent(new Event(changeEvent));
+    setQuotedProposal(null);setProposal(null);setQuantity("1");setNotice(null);
+    setQuotedNotice({type:"success",message:"Paper order recorded. No real trade or money moved."});
   }
 
   function toggleKill() {
@@ -239,22 +252,25 @@ export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
           <section className="panel studio-card" aria-labelledby="quick-paper-order">
             <div className="studio-card-title"><div><h2 id="quick-paper-order">Buy or sell paper shares</h2><p className="muted text-sm">Choose a company, enter shares, review, then confirm. No real trade.</p></div><Link href="/market-analysis" className="control">Browse US market</Link></div>
             <form onSubmit={loadQuote} className="flex flex-wrap items-end gap-2">
-              <label className={styles.field}>Ticker<input className="control" value={symbolInput} onChange={e=>{setSymbolInput(e.target.value);setQuotedProposal(null);}} placeholder="e.g. NVDA" maxLength={10} required/></label>
+              <label className={styles.field}>Ticker<input className="control" value={symbolInput} onChange={e=>{setSymbolInput(e.target.value);setQuotedProposal(null);setQuotedNotice(null);}} placeholder="e.g. NVDA" maxLength={10} required/></label>
               <button type="submit" className="control">Load quote</button>
             </form>
             {quoteSymbol&&<div className="studio-card-title"><div><strong><CompanyLogo symbol={quoteSymbol} size={28}/> {quoteSymbol}</strong><p className="studio-meta">{quote?<>Alpaca IEX · {atText(quote.asOf)} · Today {quote.changePercent>0?"+":""}{quote.changePercent.toFixed(2)}%</>:"Verified current-session quote unavailable. Orders require a fresh regular-session price."}</p></div><strong>{quote?format(quote.price):"Unavailable"}</strong></div>}
             <form onSubmit={reviewQuoted} className={styles.orderForm}>
-              <label className={styles.field}>Action<select className="control" value={side} onChange={e=>{setSide(e.target.value==="sell"?"sell":"buy");setQuotedProposal(null);}}><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
-              <label className={styles.field}>Number of shares<input className="control" inputMode="numeric" value={quantity} onChange={e=>{setQuantity(e.target.value);setQuotedProposal(null);}} required maxLength={7}/></label>
-              <p className={styles.formHint}>Estimated order value: {quote&&parseShares(quantity)!==null?format(Math.round(quote.price*100)/100*Number(quantity)):"Unavailable"} · Assumed fees: {format(0)} · Risk limits apply.</p>
-              <button type="submit" className="action" disabled={!quote||normalizeSymbol(symbolInput)!==quoteSymbol||portfolio.killSwitch||(portfolio.drawdownLatched&&side==="buy")}>Review paper {side}</button>
+              <label className={styles.field}>Action<select className="control" value={side} onChange={e=>{setSide(e.target.value==="sell"?"sell":"buy");setQuotedProposal(null);setQuotedNotice(null);}}><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
+              <label className={styles.field}>Number of shares<input className="control" inputMode="decimal" value={quantity} onChange={e=>{setQuantity(e.target.value);setQuotedProposal(null);setQuotedNotice(null);}} maxLength={12} placeholder="e.g. 0.4"/></label>
+              <p className={styles.formHint}>Whole or fractional shares (up to four decimal places). Estimated order value: {estimatedCents!==null&&Number.isFinite(estimatedCents)?usd(estimatedCents):"Unavailable"} · Assumed fees: {format(0)}.</p>
+              {side==="buy"&&maximum!==null&&<div className={styles.formHint}><strong>Maximum within your current risk limits: {maximum.toFixed(4).replace(/\.?0+$/,"")} shares.</strong> {maximum>0&&<button type="button" className="control ml-2" onClick={()=>{setQuantity(String(maximum));setQuotedProposal(null);setQuotedNotice(null);}}>Use maximum</button>}</div>}
+              {side==="sell"&&<p className={styles.formHint}>Available to sell: {portfolio.positions.find(p=>p.symbol===quoteSymbol)?.quantity??0} shares.</p>}
+              {quotedNotice&&<p role={quotedNotice.type==="error"?"alert":"status"} className={styles.notice+" "+styles.formHint} data-tone={quotedNotice.type}>{quotedNotice.message}</p>}
+              <button type="submit" className="action" >Review paper {side}</button>
             </form>
             {quotedProposal&&<div className={styles.review}><h3>Review paper {quotedProposal.order.side}</h3><dl>
               <div><dt>Company</dt><dd>{quotedProposal.order.symbol}</dd></div>
               <div><dt>Shares × price</dt><dd>{quotedProposal.order.quantity} × {usd(quotedProposal.order.priceCents)}</dd></div>
               <div><dt>Order value</dt><dd>{usd(quotedProposal.grossCents)}</dd></div>
               <div><dt>Cash after fill</dt><dd>{usd(quotedProposal.cashAfterCents)}</dd></div>
-            </dl><p className="muted text-xs">The quote and risk checks are verified again at confirmation. No broker connection.</p><div className={styles.reviewActions}><button type="button" className="control" onClick={()=>setQuotedProposal(null)}>Cancel</button><button type="button" className="action" disabled={!quote||Math.round(quote.price*100)!==quotedProposal.order.priceCents||portfolio.killSwitch||quotedProposal.revision!==portfolio.events.length} onClick={confirmQuoted}>Confirm paper {quotedProposal.order.side}</button></div></div>}
+            </dl><p className="muted text-xs">The quote and risk checks are verified again at confirmation. No broker connection.</p><div className={styles.reviewActions}><button type="button" className="control" onClick={()=>{setQuotedProposal(null);setQuotedNotice(null);}}>Cancel</button><button type="button" className="action"  onClick={confirmQuoted}>Confirm paper {quotedProposal.order.side}</button></div></div>}
             <p className="studio-meta">Current quote-based equity estimate: <strong>{currentEquity===null?"Unavailable (one or more holdings lack a fresh quote)":usd(currentEquity)}</strong>. Recorded equity and risk marks change only after a ledger event.</p>
           </section>
 
@@ -305,7 +321,7 @@ export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
                 <label className={styles.field}>Order side<select className="control" value={draft.side} onChange={e => changeDraft("side", e.target.value === "sell" ? "sell" : "buy")}><option value="buy">Buy (increase exposure)</option><option value="sell">Sell (reduce exposure)</option></select></label>
                 <label className={styles.field}>Ticker symbol<input className="control" value={draft.symbol} onChange={e => changeDraft("symbol", e.target.value)} placeholder="e.g. EXEL" maxLength={10} required /></label>
                 <label className={styles.field}>User-supplied sector<select className="control" value={held?.sector ?? draft.sector} onChange={e => changeDraft("sector", e.target.value)} disabled={Boolean(held)} required><option value="">Select sector</option>{paperSectors.map(sector => <option key={sector}>{sector}</option>)}</select></label>
-                <label className={styles.field}>Whole shares<input className="control" inputMode="numeric" value={draft.quantity} onChange={e => changeDraft("quantity", e.target.value)} placeholder="1" maxLength={7} required /></label>
+                <label className={styles.field}>Shares (fractional allowed)<input className="control" inputMode="decimal" value={draft.quantity} onChange={e => changeDraft("quantity", e.target.value)} placeholder="0.4" maxLength={12} required /></label>
                 <label className={styles.field}>Hypothetical fill price (USD)<input className="control" inputMode="decimal" value={draft.price} onChange={e => changeDraft("price", e.target.value)} placeholder="0.00" maxLength={12} required /></label>
                 <label className={styles.field}>Assumed fee (USD)<input className="control" inputMode="decimal" value={draft.fee} onChange={e => changeDraft("fee", e.target.value)} maxLength={12} required /></label>
                 <p className={styles.formHint}>The fill price also becomes this symbol&apos;s hypothetical mark. This is manual simulation, not a sourced quote.</p>
@@ -341,10 +357,10 @@ export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
               <>
                 <div className={styles.tableWrap} tabIndex={0} role="region" aria-label="Paper holdings table">
                   <table className={"data-table " + styles.holdingsTable}>
-                    <thead><tr>{["Ticker / sector", "Whole shares", "Hypothetical mark", "Marked value", "Equity share", "Entered (UTC)", "Trade"].map(heading => <th scope="col" key={heading}>{heading}</th>)}</tr></thead>
+                    <thead><tr>{["Ticker / sector", "Shares", "Hypothetical mark", "Marked value", "Equity share", "Entered (UTC)", "Trade"].map(heading => <th scope="col" key={heading}>{heading}</th>)}</tr></thead>
                     <tbody>{portfolio.positions.map(position => (
                       <tr key={position.symbol}>
-                        <th scope="row"><CompanyLogo symbol={position.symbol} size={26}/> {position.symbol}<span className="muted block font-normal text-xs">{position.sector}</span></th><td>{position.quantity}</td><td>{usd(position.markCents)}</td><td>{usd(position.quantity * position.markCents)}</td><td>{metrics.equityCents > 0 ? (position.quantity * position.markCents / metrics.equityCents * 100).toFixed(2) + "%" : "Unavailable"}</td><td><time dateTime={position.markedAt}>{atText(position.markedAt)}</time></td><td><button type="button" className="control" onClick={()=>{setQuoteSymbol(position.symbol);setSymbolInput(position.symbol);setSide("sell");setQuantity("1");setQuotedProposal(null);document.getElementById("quick-paper-order")?.scrollIntoView({block:"start"});}}>Sell</button></td>
+                        <th scope="row"><CompanyLogo symbol={position.symbol} size={26}/> {position.symbol}<span className="muted block font-normal text-xs">{position.sector}</span></th><td>{position.quantity}</td><td>{usd(position.markCents)}</td><td>{usd(shareValueCents(position.quantity, position.markCents))}</td><td>{metrics.equityCents > 0 ? (shareValueCents(position.quantity, position.markCents) / metrics.equityCents * 100).toFixed(2) + "%" : "Unavailable"}</td><td><time dateTime={position.markedAt}>{atText(position.markedAt)}</time></td><td><button type="button" className="control" onClick={()=>{setQuoteSymbol(position.symbol);setSymbolInput(position.symbol);setSide("sell");setQuantity(String(Math.min(1,position.quantity)));setQuotedProposal(null);setQuotedNotice(null);document.getElementById("quick-paper-order")?.scrollIntoView({block:"start"});}}>Sell</button></td>
                       </tr>
                     ))}</tbody>
                   </table>
