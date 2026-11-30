@@ -1,22 +1,28 @@
 import {describe,it,expect} from "vitest";
-import {sizeInvestmentTiles} from "./investment-tiles";
-describe("investment heatmap sizing",()=>{
- it("keeps three-across tiles the same height while giving stronger positive moves more width",()=>{
-  const result=sizeInvestmentTiles([{symbol:"A",change:30},{symbol:"B",change:10},{symbol:"C",change:-7},{symbol:"D",change:null}]);
-  expect(result.map(x=>x.tile.symbol)).toEqual(["A","B","C","D"]);
-  expect(result[0].weight).toBe(3);
-  expect(result[1].weight).toBeCloseTo(1.6667,3);
-  expect(result[2].weight).toBeCloseTo(0.6967,3);
-  expect(result[3].weight).toBe(0.8);
+import {investmentHeatWeight,layoutInvestmentTreemap} from "./investment-tiles";
+
+describe("Google Finance-style investment treemap",()=>{
+ it("gives stronger positive daily movers more area than decliners",()=>{
+  expect(investmentHeatWeight(15)).toBeGreaterThan(investmentHeatWeight(5));
+  expect(investmentHeatWeight(5)).toBeGreaterThan(investmentHeatWeight(0));
+  expect(investmentHeatWeight(0)).toBeGreaterThan(investmentHeatWeight(-5));
+  expect(investmentHeatWeight(-5)).toBeGreaterThan(investmentHeatWeight(-15));
  });
- it("keeps negative and unavailable holdings narrower than flat and positive holdings",()=>{
-  const weights=new Map(sizeInvestmentTiles([{change:-1},{change:0},{change:null},{change:1}]).map(({tile,weight})=>[tile.change,weight]));
-  expect(weights.get(-1)).toBeCloseTo(0.6567,3);
-  expect(weights.get(0)).toBe(1);
-  expect(weights.get(null)).toBe(0.8);
-  expect(weights.get(1)).toBeCloseTo(1.0667,3);
+ it("packs every holding into the fixed 100 by 100 panel without overlap or gaps",()=>{
+  const input=[{symbol:"A",change:30},{symbol:"B",change:12},{symbol:"C",change:3},{symbol:"D",change:-2},{symbol:"E",change:-12},{symbol:"F",change:null}];
+  const result=layoutInvestmentTreemap(input);
+  expect(result).toHaveLength(input.length);
+  expect(result.map(x=>x.tile.symbol)).toEqual(["A","B","C","D","E","F"]);
+  expect(result.every(x=>x.rect.x>=0&&x.rect.y>=0&&x.rect.x+x.rect.width<=100.0001&&x.rect.y+x.rect.height<=100.0001)).toBe(true);
+  expect(result.reduce((sum,x)=>sum+x.area,0)).toBeCloseTo(1,8);
+  expect(result.reduce((sum,x)=>sum+x.rect.width*x.rect.height,0)).toBeCloseTo(10000,4);
  });
- it("caps the width premium so one extreme mover cannot hide other holdings",()=>{
-  expect(sizeInvestmentTiles([{change:300},{change:15}])[0].weight).toBe(3);
+ it("returns no rectangles when there are no holdings",()=>{
+  expect(layoutInvestmentTreemap([])).toEqual([]);
+ });
+ it("keeps unavailable and extreme negative movers visible with a minimum area",()=>{
+  expect(investmentHeatWeight(null)).toBeGreaterThan(0);
+  expect(investmentHeatWeight(-100)).toBeGreaterThan(0);
+  expect(investmentHeatWeight(1000)).toBe(investmentHeatWeight(30));
  });
 });
