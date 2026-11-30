@@ -79,6 +79,20 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
   });
   const max=Math.max(1,...tiles.map(t=>Math.abs(t.change??0)));
   return <div className={styles.investmentGrid}>
+    <section className={styles.panel} aria-label="My investment overview">
+      <div className={heat.mapHeading}><h2>My investment overview</h2><button type="button" className={styles.refreshButton} onClick={refresh}>Refresh</button></div>
+      <p className={styles.description}>Actual holdings · {currency}</p>
+      <PortfolioOverviewValues valueLabel="Estimated current value" value={valuation?.total??null}
+        totalReturn={valuation?.totalReturn??null} profitLoss={valuation?.profitLoss??null}
+        formatMoney={format} formatPercent={pct}/>
+      <p className={styles.description}>Daily change: {money(valuation?.dailyChange??null)} · {pct(valuation?.dailyReturn??null)}</p>
+      {series.kind==="recorded"?<WorkspaceChart points={series.points} label="Recorded actual portfolio values" format={historyMoney}/>:series.kind==="estimate"?<WorkspaceChart points={series.points} label="Current holdings estimated value at previous close and latest observed trades" format={format}/>:prior!==null&&valuation?.total!=null?<PriceComparison prior={prior} current={valuation.total} format={format}/>:<p className={styles.empty} role="status">Waiting for two valid recorded observations or complete previous-close and latest prices.</p>}
+      <PortfolioChartRanges label="Investment history period" range={period} onChange={setPeriod}/>
+      <p className={styles.provenance}>Total return and profit / loss are estimates for open holdings, based on their recorded purchase costs.</p>
+      <p className={styles.provenance}>{series.kind==="recorded"?"Historical chart: recorded Google Finance snapshots in "+native+". Purchases and sales can affect value.":series.kind==="estimate"||prior!==null?"Current holdings estimate · Alpaca IEX previous close and latest available trades, using today's share quantities. Not historical portfolio performance. "+(period!=="1d"?"Not enough recorded history for the selected period. ":""):"Recorded portfolio history unavailable or incomplete."} Last holdings sync: {String(data?.overview.retrieved_at_utc??"Unavailable")}. {priceMessage}{currency==="KES"&&!rate?" Exchange rate unavailable.":""}</p>
+      <Link href="/my-investment" className={styles.more}>Open My Investment →</Link>
+    </section>
+    {paper}
     <section className={`${styles.panel} ${styles.investmentHeatmap}`} aria-label="My investment heatmap">
       <div className={heat.mapHeading}><h2>My investment heatmap</h2><Link href="/my-investment">All holdings →</Link></div>
       <p className={heat.mapLegend}>Actual holdings · Size: absolute daily move · Color: gain/loss · {holdings.length} positions</p>
@@ -91,18 +105,5 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
       })}</div>:<p className={styles.empty} role="status">{data?"No actual holdings.":message||"Private portfolio unavailable."}</p>}
       <p className={styles.provenance}>Alpaca IEX · {valuation?.covered??0}/{holdings.length} prices covered · Last request: {priceTime??"Unavailable"}</p>
     </section>
-    <div className={styles.investmentStack}><section className={styles.panel} aria-label="My investment overview">
-      <div className={heat.mapHeading}><h2>My investment overview</h2><button type="button" className={styles.refreshButton} onClick={refresh}>Refresh</button></div>
-      <p className={styles.description}>Actual holdings · {currency}</p>
-      <PortfolioOverviewValues valueLabel="Estimated current value" value={valuation?.total??null}
-        totalReturn={valuation?.totalReturn??null} profitLoss={valuation?.profitLoss??null}
-        formatMoney={format} formatPercent={pct}/>
-      <p className={styles.description}>Daily change: {money(valuation?.dailyChange??null)} · {pct(valuation?.dailyReturn??null)}</p>
-      {series.kind==="recorded"?<WorkspaceChart points={series.points} label="Recorded actual portfolio values" format={historyMoney}/>:series.kind==="estimate"?<WorkspaceChart points={series.points} label="Current holdings estimated value at previous close and latest observed trades" format={format}/>:prior!==null&&valuation?.total!=null?<PriceComparison prior={prior} current={valuation.total} format={format}/>:<p className={styles.empty} role="status">Waiting for two valid recorded observations or complete previous-close and latest prices.</p>}
-      <PortfolioChartRanges label="Investment history period" range={period} onChange={setPeriod}/>
-      <p className={styles.provenance}>Total return and profit / loss are estimates for open holdings, based on their recorded purchase costs.</p>
-      <p className={styles.provenance}>{series.kind==="recorded"?"Historical chart: recorded Google Finance snapshots in "+native+". Purchases and sales can affect value.":series.kind==="estimate"||prior!==null?"Current holdings estimate · Alpaca IEX previous close and latest available trades, using today's share quantities. Not historical portfolio performance. "+(period!=="1d"?"Not enough recorded history for the selected period. ":""):"Recorded portfolio history unavailable or incomplete."} Last holdings sync: {String(data?.overview.retrieved_at_utc??"Unavailable")}. {priceMessage}{currency==="KES"&&!rate?" Exchange rate unavailable.":""}</p>
-      <Link href="/my-investment" className={styles.more}>Open My Investment →</Link>
-    </section>{paper}</div>
   </div>;
 }
