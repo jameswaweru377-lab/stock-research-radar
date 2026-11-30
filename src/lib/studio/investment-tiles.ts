@@ -1,11 +1,10 @@
 const finite=(value:unknown):value is number=>typeof value==="number"&&Number.isFinite(value);
-/** Discrete readable tile areas: larger absolute daily moves get more grid cells. */
+/** Keep exactly three equal-height tiles per row. Positive daily movers receive more width; negative movers stay compact. */
 export function sizeInvestmentTiles<T extends {change:number|null}>(tiles:readonly T[]){
- const magnitude=(tile:T)=>finite(tile.change)?Math.abs(tile.change):0;
- const max=Math.max(0,...tiles.map(magnitude));
- return [...tiles].sort((a,b)=>magnitude(b)-magnitude(a)).map(tile=>{
-  const ratio=max>0?magnitude(tile)/max:0;
-  const size=ratio>=.65?"large":ratio>=.25?"medium":"small";
-  return {tile,size};
+ const change=(tile:T)=>finite(tile.change)?tile.change:Number.NEGATIVE_INFINITY;
+ return [...tiles].sort((a,b)=>change(b)-change(a)).map(tile=>{
+  const value=change(tile);
+  const weight=!Number.isFinite(value)?1:value>0?1+Math.min(value,30)/15:value===0?0.9:0.7;
+  return {tile,weight};
  });
 }
