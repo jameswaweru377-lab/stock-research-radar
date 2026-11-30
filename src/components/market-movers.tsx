@@ -78,7 +78,7 @@ export function MarketMovers() {
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <span className={`inline-flex h-2 w-2 rounded-full ${isLive ? "bg-emerald-500" : "bg-amber-500"}`} aria-hidden="true"/>
-          <strong className="text-sm">{isLive ? "Today's US session" : result?.session === "last-completed" ? "Last completed US session" : "Connecting to live market data"}</strong>
+          <strong className="text-sm">{isLive ? "Today&apos;s US session" : result?.session === "last-completed" ? "Last completed US session" : "Connecting to live market data"}</strong>
           <span className="badge" data-status={isLive ? "ok" : result?.status === "unavailable" ? "unavailable" : "delayed"}>{isLive ? "Live SIP" : result?.status === "unavailable" ? "Unavailable" : "Waiting"}</span>
         </div>
         <p className="muted mt-1 text-xs">Provider timestamp: {time(result?.lastUpdated ?? null)} · Checked: {time(result?.checkedAt ?? null)}</p>
@@ -94,7 +94,7 @@ export function MarketMovers() {
         <MoversTable title="Top 10 gainers" rows={result.gainers} side="gainer"/>
         <MoversTable title="Top 10 losers" rows={result.losers} side="loser"/>
       </div>
-      <p className="muted px-1 text-xs">Ranked separately by today's percentage move. Uses Alpaca's real-time consolidated SIP market-movers feed and active, tradable US exchange listings. Warrants, units, rights and preferred instruments are excluded. Not an investment recommendation.</p>
+      <p className="muted px-1 text-xs">Ranked separately by today's percentage move. Uses Alpaca&apos;s real-time consolidated SIP market-movers feed and active, tradable US exchange listings. Warrants, units, rights and preferred instruments are excluded. Not an investment recommendation.</p>
     </> : <section className="panel p-4" role="status">
       <p className="font-semibold text-sm">{state.loading ? "Loading market movers..." : "Live market movers unavailable"}</p>
       <p className="muted mt-1 text-sm">{result?.reason ?? state.error ?? "Waiting for the market-data service."}</p>
