@@ -39,5 +39,5 @@ it("schedules only half-hour issuer slots during the regular US market session",
 });
 it("caps old configured policy at twenty-five issuers without disabling other jobs",()=>{
  const p=defaultWorkflow();p.issuerBatch=100;
- expect(workflowCommand(p,"issuer")).toEqual({version:1,job:"issuer",issuerBatch:20,issuerSlot:true});
+ expect(workflowCommand(p,"issuer")).toEqual({version:1,job:"issuer",issuerBatch:25,issuerSlot:true});
 });
