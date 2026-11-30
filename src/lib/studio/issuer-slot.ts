@@ -1,5 +1,5 @@
 import {marketSessionOpen} from "./market-session";
-export const ISSUER_SLOT_LIMIT=20;
+export const ISSUER_SLOT_LIMIT=25;
 export const ISSUER_SLOT_MS=30*60_000;
 export const ISSUER_CPU_MAX_MS=30_000;
 export function issuerSlotStart(now:Date):string|null{
