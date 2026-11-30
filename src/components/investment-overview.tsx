@@ -36,17 +36,20 @@ export function InvestmentOverview(){
   const tiles=holdings.map((row,i)=>{
     const p=valuation?.positions[i];
     const change=p&&p.value!==null&&p.prior!==null&&p.prior>0?(p.value/p.prior-1)*100:null;
-    return {row,change,value:p?.value??null,asOf:p?.asOf??null};
+    return {row,index:i,change:change!==null&&Number.isFinite(change)?change:null,value:p?.value??null,asOf:p?.asOf??null};
   });
+  const displayedTiles=[...tiles].sort((a,b)=>(b.change??-Infinity)-(a.change??-Infinity));
+  const gains=[...new Set(displayedTiles.flatMap(({change})=>change!==null&&change>0?[change]:[]))];
+  const sizes=new Map(gains.map((gain,rank)=>[gain,3-Math.floor(3*rank/gains.length)]));
   const max=Math.max(1,...tiles.map(t=>Math.abs(t.change??0)));
   return <div className={styles.upperGrid}>
     <section className={styles.panel} aria-label="My investment heatmap">
       <div className={heat.mapHeading}><h2>My investment heatmap</h2><Link href="/my-investment">All holdings →</Link></div>
-      <p className={heat.mapLegend}>Actual holdings · Color: daily price return · {holdings.length} positions</p>
-      {tiles.length?<div className={styles.investmentTiles}>{tiles.map(({row,change,value,asOf},i)=>{
+      <p className={heat.mapLegend}>{holdings.length} holdings · Daily price change · Larger gains get wider tiles</p>
+      {tiles.length?<div className={styles.investmentTiles}>{displayedTiles.map(({row,index,change,value,asOf})=>{
         const symbol=String(row.ticker??"").trim().toUpperCase();
-        return <Link key={String(row.holding_key??i)} href={"/stocks/"+encodeURIComponent(symbol)} className={heat.mapTile} data-tone={change===null||change===0?"neutral":change>0?"positive":"negative"} style={{backgroundColor:`color-mix(in srgb, var(--heat-color) ${change===null?8:Math.round(25+50*Math.abs(change)/max)}%, var(--panel))`}} title={asOf?"Alpaca IEX · "+asOf:"Independent quote unavailable"}>
-          <div className={heat.tileHeading}><strong>{symbol}</strong><CompanyLogo symbol={symbol} size={28}/></div>
+        return <Link key={String(row.holding_key??index)} href={"/stocks/"+encodeURIComponent(symbol)} className={`${heat.mapTile} ${styles.investmentTile}`} data-size={sizes.get(change??0)??1} data-tone={change===null||change===0?"neutral":change>0?"positive":"negative"} style={{backgroundColor:`color-mix(in srgb, var(--heat-color) ${change===null?8:Math.round(25+50*Math.abs(change)/max)}%, var(--panel))`}} title={asOf?"Alpaca IEX · "+asOf:"Independent quote unavailable"}>
+          <div className={heat.tileHeading}><strong>{symbol}</strong><CompanyLogo symbol={symbol} size={20}/></div>
           <span className={heat.mapName}>{String(row.company??symbol)}</span><span className={heat.mapChange}>{pct(change)}</span><small>{money(value)}</small>
         </Link>;
       })}</div>:<p className={styles.empty} role="status">{data?"No actual holdings.":message||"Private portfolio unavailable."}</p>}
