@@ -36,7 +36,7 @@ it("dispatches only a slot-capable backend during market hours and caps the batc
  const call=vi.fn().mockResolvedValueOnce(new Response('{"status":"ready","version":1,"issuerSlots":true}')).mockResolvedValueOnce(new Response('{"status":"completed"}'));
  await dispatchScheduled(Date.parse("2026-11-30T15:30:00Z"),env,call);
  expect(call).toHaveBeenCalledTimes(2);
- expect(JSON.parse(call.mock.calls[1][1].body)).toEqual({version:1,job:"issuer",issuerBatch:20,issuerSlot:true});
+ expect(JSON.parse(call.mock.calls[1][1].body)).toEqual({version:1,job:"issuer",issuerBatch:25,issuerSlot:true});
 });
 it("never dispatches an issuer slot against an older backend",async()=>{
  const call=vi.fn().mockResolvedValueOnce(new Response('{"status":"ready","version":1}'));
