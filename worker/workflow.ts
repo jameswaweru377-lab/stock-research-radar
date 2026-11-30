@@ -8,7 +8,7 @@ export function workflowStatus(env:WorkflowEnv={}){
   try{const parsed=parseWorkflowPolicy(JSON.parse(env.RADAR_WORKFLOW_POLICY));if(!parsed)return {version:1,configured:false,policy:null};policy=parsed;}
   catch{return {version:1,configured:false,policy:null};}
  }
- return {version:1,configured:env.RADAR_WORKFLOW_ENABLED==="true"&&/^[a-f0-9]{64}$/.test(env.RADAR_STUDIO_REPORT_TOKEN??""),policy:{...policy,issuerBatch:Math.min(ISSUER_SLOT_LIMIT,policy.issuerBatch)},issuerSchedule:"regular US market session / 30 minutes"};
+ return {version:1,configured:env.RADAR_WORKFLOW_ENABLED==="true"&&/^[a-f0-9]{64}$/.test(env.RADAR_STUDIO_REPORT_TOKEN??""),policy:{...policy,issuerBatch:ISSUER_SLOT_LIMIT},issuerSchedule:"regular US market session / 30 minutes"};
 }
 /** No public trigger, no redirects, no API credentials except the existing scoped report credential.
  * Each due slot checks the new engine's capability before dispatching. */
