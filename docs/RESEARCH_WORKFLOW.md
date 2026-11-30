@@ -26,3 +26,14 @@ Example policy:
 ```
 
 Policy changes require only a Cloudflare configuration/version update, not a Vercel build. New algorithms or new processing capabilities still require a Vercel release. No new subscriptions, credentials, model calls for health checks, or increased API/AI caps. Git automatic deployments are restricted to main on Vercel, and Cloudflare-only branch changes are disabled on Vercel. No paid-plan upgrade is required.
+
+## Issuer schedule adjustment (2026-11-30)
+
+Issuer scheduling is the only changed job. Its old UTC `at` field remains
+accepted for compatibility but the actual primary schedule is every 30
+minutes of the US regular session. `issuerBatch` is capped at 20 even for
+older saved policies. Vercel has one daily 15:00 UTC fallback within the
+regular US session; both use the same private SQL slot claim. The authenticated
+readiness response advertises `issuerSlots: true` so new edge versions cannot
+send the slot command to an older backend. All other job schedules and daily
+claims remain unchanged. See MARKET_WIDE_RESEARCH.md for capacity and reuse.

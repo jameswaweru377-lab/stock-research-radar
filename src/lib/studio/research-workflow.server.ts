@@ -36,6 +36,11 @@ async function boundedBody(request:Request):Promise<unknown>{
  catch{return null;}finally{reader.releaseLock();}
 }
 async function execute(command:WorkflowCommand,cfg:Config,token:string,deps:Deps){
+ if(command.job==="issuer"&&command.issuerSlot){
+  // The processing job itself atomically claims the half-hour slot and capacity.
+  if(!await deps.check(cfg,token))return json({status:"unauthorized"},401);
+  try{return await deps.run(command);}catch{return json({status:"unavailable"},503);}
+ }
  const status=await deps.claim(command.job,cfg,token);
  if(status!=="claimed")return json({status},status==="already-run"?200:status==="unauthorized"?401:503);
  // A durable claim is consumed before work starts. No automatic retry after a failure,
@@ -47,7 +52,7 @@ export async function handleWorkflowRequest(request:Request,deps:Deps=defaults){
  if(!token)return json({status:"unauthorized"},401);
  const cfg=deps.config();
  if(!cfg||cfg.token===process.env.CRON_SECRET)return json({status:"unavailable"},503);
- if(request.method==="GET")return (await deps.check(cfg,token))?json({status:"ready",version:1}):json({status:"unavailable"},503);
+ if(request.method==="GET")return (await deps.check(cfg,token))?json({status:"ready",version:1,issuerSlots:true}):json({status:"unavailable"},503);
  if(request.method!=="POST")return json({status:"method-not-allowed"},405);
  const command=parseWorkflowCommand(await boundedBody(request));
  if(!command)return json({status:"invalid-command"},400);

@@ -12,7 +12,7 @@ const setup=()=>{
 describe("authenticated reusable processing engine",()=>{
  it("checks readiness without obtaining a job claim or invoking research",async()=>{
   const d=setup();
-  expect(await (await handleWorkflowRequest(new Request(uri,{headers:{Authorization:"Bearer "+token}}),d)).json()).toEqual({status:"ready",version:1});
+  expect(await (await handleWorkflowRequest(new Request(uri,{headers:{Authorization:"Bearer "+token}}),d)).json()).toEqual({status:"ready",version:1,issuerSlots:true});
   expect(d.check).toHaveBeenCalledTimes(1);expect(d.claim).not.toHaveBeenCalled();expect(d.run).not.toHaveBeenCalled();
  });
  it("rejects invalid commands or credentials without processing",async()=>{
@@ -39,8 +39,9 @@ describe("authenticated reusable processing engine",()=>{
   const policy=defaultWorkflow();policy.issuerBatch=25;
   const d={...setup(),readPolicy:vi.fn(async()=>policy)};
   await runNativeWorkflow("issuer",d);
-  expect(d.claim).toHaveBeenCalledWith("issuer",cfg,token);
-  expect(d.run).toHaveBeenCalledWith({version:1,job:"issuer",issuerBatch:25});
+  expect(d.check).toHaveBeenCalledWith(cfg,cfg.token);
+  expect(d.claim).not.toHaveBeenCalled();
+  expect(d.run).toHaveBeenCalledWith({version:1,job:"issuer",issuerBatch:20,issuerSlot:true});
   policy.jobs.issuer.enabled=false;d.run.mockClear();d.claim.mockClear();
   expect(await (await runNativeWorkflow("issuer",d)).json()).toMatchObject({status:"skipped"});
   expect(d.run).not.toHaveBeenCalled();expect(d.claim).not.toHaveBeenCalled();
@@ -50,4 +51,15 @@ describe("authenticated reusable processing engine",()=>{
    await runNativeWorkflow("discovery",d);
    expect(d.run).toHaveBeenCalledWith({version:1,job:"discovery"});expect(d.claim).not.toHaveBeenCalled();
  });
+});
+
+it("authenticates slot commands but leaves their durable slot claim to the issuer job",async()=>{
+ const d=setup(),command={version:1,job:"issuer",issuerBatch:20,issuerSlot:true};
+ expect((await handleWorkflowRequest(req(command),d)).status).toBe(200);
+ expect(d.check).toHaveBeenCalledWith(cfg,token);
+ expect(d.claim).not.toHaveBeenCalled();
+ expect(d.run).toHaveBeenCalledWith(command);
+ const blocked={...setup(),check:vi.fn(async()=>false)};
+ expect((await handleWorkflowRequest(req(command),blocked)).status).toBe(401);
+ expect(blocked.run).not.toHaveBeenCalled();
 });

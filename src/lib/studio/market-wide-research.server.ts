@@ -8,6 +8,7 @@ import { sharedSecLimiterConfigured } from "../sec/shared-limiter";
 import { assessFundamentals } from "./fundamentals";
 import { discoveredSector } from "./research-candidates";
 import { collectBoundedEvidence } from "./fundamental-batch";
+import {issuerSlotStart,parseIssuerGrant,ISSUER_SLOT_LIMIT,type IssuerGrant} from "./issuer-slot";
 import { dailyReportConfig } from "./daily-report-server";
 import { ISSUER_SCREEN_BATCH,ISSUER_SCREEN_MAX_RECORDS,planIssuerScreen,summarizeIssuerScreen,validateIssuerScreenRecord,type IssuerScreenRecord,type IssuerScreenCoverage } from "./market-wide-research";
 type Config=NonNullable<ReturnType<typeof dailyReportConfig>>;
@@ -15,7 +16,7 @@ type ReadResult={status:"ok"|"unavailable";records:IssuerScreenRecord[]};
 type ClaimResult="claimed"|"already-run"|"unavailable";
 const MAX_BYTES=8*1024*1024;
 const unavailableRead=():ReadResult=>({status:"unavailable",records:[]});
-async function rpc(name:"radar_studio_issuer_screen_read"|"radar_studio_issuer_screen_claim"|"radar_studio_issuer_screen_write"|"radar_studio_archive_issuer_batch",params:Record<string,unknown>,config:Config,fetcher=fetch):Promise<unknown>{
+async function rpc(name:"radar_studio_issuer_screen_read"|"radar_studio_issuer_screen_claim"|"radar_studio_issuer_screen_write"|"radar_studio_archive_issuer_batch"|"radar_studio_issuer_slot_claim"|"radar_studio_issuer_slot_write"|"radar_studio_archive_issuer_slot",params:Record<string,unknown>,config:Config,fetcher=fetch):Promise<unknown>{
  const response=await fetcher(config.url+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:config.publishableKey,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({...params,p_token:config.token}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(8000)});
  if(!response.ok||!response.body||Number(response.headers.get("content-length"))>MAX_BYTES)throw Error("Issuer screen store unavailable");
  const reader=response.body.getReader(),decoder=new TextDecoder();let bytes=0,value="";
@@ -36,7 +37,7 @@ const cachedScreen=unstable_cache(async()=>{
  const result=await readIssuerScreen();
  if(result.status!=="ok")throw Error("Issuer screen store unavailable");
  return gzipSync(JSON.stringify(result)).toString("base64");
-},["market-wide-issuer-screen-v1"],{revalidate:900});
+},["market-wide-issuer-screen-v1"],{revalidate:600});
 export async function getIssuerScreen():Promise<ReadResult>{
  try{return process.env.NODE_ENV==="test"?await readIssuerScreen():JSON.parse(gunzipSync(Buffer.from(await cachedScreen(),"base64")).toString("utf8")) as ReadResult;}
  catch{return unavailableRead();}
@@ -125,3 +126,70 @@ export async function getIssuerScreenCoverage():Promise<IssuerScreenCoverage|nul
  return archive.status==="ok"&&result.status==="ok"?summarizeIssuerScreen(result.catalog.records,archive.records):null;
 }
 
+
+type SlotDependencies={
+ catalog:()=>Promise<{status:"ok"|"unavailable";records:SecListingAssociation[]}>;
+ read:()=>Promise<ReadResult>;
+ assess:(row:SecListingAssociation)=>Promise<IssuerScreenRecord>;
+ write:(records:IssuerScreenRecord[],attempted:number,cpuMs:number,wallMs:number)=>Promise<boolean>;
+ clock?:()=>Date;cpu:()=>number;
+};
+/** No provider work without a durable grant; each issuer checks the reserved CPU
+ * budget before starting. Failed/unfinished grants retain their full reservation. */
+export async function runReservedIssuerSlot(grant:IssuerGrant,deps:SlotDependencies){
+ if(grant.status!=="claimed")return {status:grant.status,planned:0,stored:0};
+ const start=Date.now();
+ let attempted=0,planned=0,failed=false;
+ let records:IssuerScreenRecord[]=[];
+ try{
+  const archive=await deps.read();
+  const catalog=archive.status==="ok"&&deps.cpu()<grant.cpuBudgetMs?await deps.catalog():{status:"unavailable" as const,records:[]};
+  if(archive.status!=="ok"||catalog.status!=="ok"){failed=true;attempted=grant.limit;}
+  else {
+   const now=deps.clock?.()??new Date();
+   const batch=planIssuerScreen(catalog.records,archive.records,now,grant.limit,true);
+   planned=batch.length;
+   const byCik=new Map(batch.map(row=>[row.cik,row]));
+   const completed=await collectBoundedEvidence(batch.map(row=>row.cik),2,120_000,async cik=>{
+    if(deps.cpu()>=grant.cpuBudgetMs)throw Error("Screening CPU reservation reached");
+    attempted++;
+    return deps.assess(byCik.get(cik)!);
+   });
+   const ended=deps.clock?.()??new Date();
+   records=batch.flatMap(row=>{const value=validateIssuerScreenRecord(completed.get(row.cik),ended);return value&&value.cik===row.cik&&value.symbol===row.symbol?[value]:[];});
+  }
+ }catch{failed=true;attempted=grant.limit;records=[];}
+ const stored=await deps.write(records,attempted,Math.ceil(deps.cpu()),Math.max(1,Date.now()-start));
+ return {status:!stored||failed?"unavailable":planned===0?"idle":records.length<planned?"partial":"completed",planned,stored:stored?records.length:0};
+}
+export async function runSlotIssuerScreen(limit=ISSUER_SLOT_LIMIT){
+ const slot=issuerSlotStart(new Date());
+ if(!slot)return {status:"closed",planned:0,stored:0};
+ const config=dailyReportConfig();
+ if(!config||config.token===process.env.CRON_SECRET||!sharedSecLimiterConfigured())return {status:"unavailable",planned:0,stored:0};
+ const reservedAt=Date.now(),cpuStart=process.cpuUsage();
+ const cpu=()=>{const {user,system}=process.cpuUsage(cpuStart);return (user+system)/1000;};
+ let grant:IssuerGrant;
+ try{grant=parseIssuerGrant(await rpc("radar_studio_issuer_slot_claim",{p_slot:slot,p_requested:Math.min(ISSUER_SLOT_LIMIT,Math.max(1,Math.floor(limit)))},config),slot);}
+ catch{return {status:"unavailable",planned:0,stored:0};}
+ const evidence=new Map<string,SecArchiveRows>();
+ return runReservedIssuerSlot(grant,{
+  read:()=>readIssuerScreen(config),
+  catalog:async()=>{const result=await getSecDiscoveryCatalog();return result.status==="ok"?{status:"ok",records:result.catalog.records}:{status:"unavailable",records:[]};},
+  cpu,assess:row=>assessIssuerScreen(row,async association=>{
+   const sec=await getSecResearchByAssociation(association,true);
+   if(sec.status==="ok"&&sec.archive)evidence.set(association.cik,sec.archive);
+   return sec;
+  }),
+  write:async(rows,attempted,cpuMs)=>{
+   try{
+    const stored=await rpc("radar_studio_issuer_slot_write",{p_slot:slot,p_records:rows,p_attempted:attempted,p_cpu_ms:cpuMs,p_wall_ms:Math.max(1,Date.now()-reservedAt)},config);
+    if(stored!=="stored")return false;
+    const completed=rows.flatMap(row=>{const value=evidence.get(row.cik);return value?[value]:[];});
+    if(completed.length)try{await rpc("radar_studio_archive_issuer_slot",{p_slot:slot,p_filings:completed.map(row=>row.filing),p_facts:completed.flatMap(row=>row.facts)},config);}
+    catch{console.warn("Historical SEC slot archive unavailable");}
+    return true;
+   }catch{return false;}
+  }
+ });
+}
