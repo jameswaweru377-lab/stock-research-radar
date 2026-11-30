@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import {useState,type ReactNode} from "react";
+import {useEffect,useRef,useState,type ReactNode} from "react";
 import {CompanyLogo} from "./company-logo";
 import {useActualInvestment} from "./use-actual-investment";
 import {useCurrency} from "./currency";
@@ -61,6 +61,18 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
   const {data,message,quotes,priceTime,priceMessage,refresh,sessionReading}=useActualInvestment(true);
   const {format,currency,rate}=useCurrency();
   const [period,setPeriod]=useState<PortfolioRange>("1d");
+  const [overviewHeight,setOverviewHeight]=useState<number|null>(null);
+  const overviewCardRef=useRef<HTMLElement|null>(null);
+  useEffect(()=>{
+    const element=overviewCardRef.current;
+    if(!element)return;
+    const measure=()=>setOverviewHeight(Math.round(element.getBoundingClientRect().height));
+    measure();
+    const observer=new ResizeObserver(measure);
+    observer.observe(element);
+    window.addEventListener("resize",measure);
+    return ()=>{observer.disconnect();window.removeEventListener("resize",measure);};
+  },[]);
   const valuation=data?valueInvestment(data.holdings,quotes):null;
   const money=(v:number|null)=>v===null?"Unavailable":format(v);
   const native=data?.overview.reporting_currency==="USD"?"USD":"KES";
@@ -81,11 +93,9 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
     const change=p&&p.value!==null&&p.prior!==null&&p.prior>0?(p.value/p.prior-1)*100:null;
     return {row,change:change!==null&&Number.isFinite(change)?change:null,value:p?.value??null,asOf:p?.asOf??null,index:i};
   });
-  const max=Math.max(1,...tiles.map(t=>Math.abs(t.change??0)));
   const sizedTiles=sizeInvestmentTiles(tiles);
-  const tileRows=Array.from({length:Math.ceil(sizedTiles.length/3)},(_,row)=>sizedTiles.slice(row*3,row*3+3));
   return <div className={styles.investmentGrid}>
-    <section className={styles.panel} aria-label="My investment overview">
+    <section ref={overviewCardRef} className={styles.panel} aria-label="My investment overview">
       <div className={heat.mapHeading}><h2>My investment overview</h2><button type="button" className={styles.refreshButton} onClick={refresh}>Refresh</button></div>
       <p className={styles.description}>Actual holdings · {currency}</p>
       <PortfolioOverviewValues valueLabel="Estimated current value" value={valuation?.total??null}
@@ -106,16 +116,21 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
       <Link href="/my-investment" className={styles.more}>Open My Investment →</Link>
     </section>
     {paper}
-    <section className={`${styles.panel} ${styles.investmentHeatmap}`} aria-label="My investment heatmap">
+    <section className={`${styles.panel} ${styles.investmentHeatmap}`} style={overviewHeight?{height:overviewHeight}:undefined} aria-label="My investment heatmap">
       <div className={heat.mapHeading}><h2>My investment heatmap</h2><Link href="/my-investment">All holdings →</Link></div>
       <p className={heat.mapLegend}>Actual holdings · Width: daily percentage move · Color: gain/loss · {holdings.length} positions</p>
-      {tiles.length?<div className={heat.investmentTreemapGrid}>{tileRows.map((row,rowIndex)=><div className={heat.investmentTreemapRow} key={rowIndex}>{row.map(({tile:{row,change,value,asOf,index},weight})=>{
+      {sizedTiles.length?<div className={heat.investmentTreemapGrid}>{sizedTiles.map(({tile:{row,change,value,asOf,index},x,y,width,height,areaPercent,size})=>{
         const symbol=String(row.ticker??"").trim().toUpperCase();
-        return <Link key={String(row.holding_key??index)} href={"/stocks/"+encodeURIComponent(symbol)} className={heat.mapTile} data-tone={change===null||change===0?"neutral":change>0?"positive":"negative"} style={{flexGrow:weight,flexBasis:0,backgroundColor:"color-mix(in srgb, var(--heat-color) "+(change===null?8:Math.round(25+50*Math.abs(change)/max))+"%, var(--panel))"}} title={asOf?"Alpaca IEX · "+asOf+" · Daily price return · Tile width reflects daily percentage movement":"Independent quote unavailable"}>
+        const intensity=change===null?8:Math.min(82,25+Math.round(Math.abs(change)*3));
+        const backgroundColor="color-mix(in srgb, var(--heat-color) "+intensity+"%, var(--panel))";
+        const share=areaPercent.toFixed(1)+"% of heatmap area";
+        return <Link key={String(row.holding_key??index)} href={"/stocks/"+encodeURIComponent(symbol)} className={heat.mapTile} data-tone={change===null||change===0?"neutral":change>0?"positive":"negative"} data-size={size} style={{left:x+"%",top:y+"%",width:width+"%",height:height+"%",backgroundColor}} title={"Alpaca IEX · "+(asOf??"price unavailable")+" · "+pct(change)+" daily move · "+share} aria-label={symbol+", "+pct(change)+", "+share}>
           <div className={heat.tileHeading}><strong>{symbol}</strong><CompanyLogo symbol={symbol} size={24}/></div>
-          <span className={heat.mapName}>{String(row.company??symbol)}</span><span className={heat.mapChange}>{pct(change)}</span><small>{money(value)}</small>
+          <span className={heat.mapName}>{String(row.company??symbol)}</span>
+          <span className={heat.mapChange}>{pct(change)}</span>
+          <small>{money(value)}</small>
         </Link>;
-      })}{Array.from({length:3-row.length},(_,i)=><div className={heat.investmentTreemapSpacer} key={i} aria-hidden="true" />)}</div>)}</div>:<p className={styles.empty} role="status">{data?"No actual holdings.":message||"Private portfolio unavailable."}</p>}
+      })}</div>:<p className={styles.empty} role="status">{data?"No actual holdings.":message||"Private portfolio unavailable."}</p>}
       <p className={styles.provenance}>Alpaca IEX · {valuation?.covered??0}/{holdings.length} prices covered · Last request: {priceTime??"Unavailable"}</p>
     </section>
   </div>;
