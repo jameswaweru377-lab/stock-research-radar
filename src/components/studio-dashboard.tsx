@@ -4,6 +4,8 @@ import { InvestmentOverview } from "./investment-overview";
 import { useCurrency } from "./currency";
 import Link from "next/link";
 import { MultiYearReturns } from "./multi-year-returns";
+import { useSessionQuotes } from "./use-session-quotes";
+import type { SessionQuote } from "../lib/market/session-quote";
 import { shortlistReturns } from "../lib/studio/overview-layout";
 import { CompanyLogo } from "./company-logo";
 import { useNewsMonitor } from "./news-monitor";
@@ -140,7 +142,7 @@ function MarketCard({ market, companies }: { market: MarketResearch | null; comp
     <MarketHeatmap companies={companies} benchmark={evidence ?? null}/>
   </section>;
 }
-function ResearchRow({ company, ranked, rank }: { company: CompanyResearch; ranked: boolean; rank?:number }) {
+function ResearchRow({ company, ranked, rank, quote }: { company: CompanyResearch; ranked: boolean; rank?:number; quote?:SessionQuote }) {
   const { fundamentals: f, performance: p } = company;
   const healthTone = f.financialHealth === "Strong" || f.financialHealth === "Healthy" ? "positive" : f.financialHealth === "Weak" ? "negative" : f.financialHealth === "Mixed" ? "caution" : "neutral";
   const biotech=/biotech|biopharma|pharma|therapeutic|clinical/i.test(company.industry);
@@ -157,7 +159,8 @@ function ResearchRow({ company, ranked, rank }: { company: CompanyResearch; rank
     <div className={styles.performanceCell}>
       <PerformanceChart evidence={p} spark/>
       <div className={styles.shortlistPerformance}>
-        <p className={styles.performanceHeading}>Price returns · latest close{p.status === "stale" ? " · Stale" : ""}</p>
+        <p className={styles.performanceHeading}>Today’s US session: <strong data-tone={tone(quote?.changePercent??null)}>{quote?pct(quote.changePercent):"Current-session price unavailable"}</strong>{quote&&<small> · IEX trade {timestamp(quote.asOf)}</small>}</p>
+        <p className={styles.performanceHeading}>Price returns · latest close {dayLabel(p.asOf)}{p.status === "stale" ? " · Stale" : ""}</p>
         <div className={styles.performancePeriods} aria-label="Historical price returns">
           {shortlistReturns(p).map(period => <div className={styles.performancePeriod} key={period.key} title={period.title}>
             <span>{period.label}</span>
@@ -171,14 +174,14 @@ function ResearchRow({ company, ranked, rank }: { company: CompanyResearch; rank
     <Link href={`/stocks/${company.symbol}#risks`} className={styles.evidenceLink} title={!ranked?incompleteReason:undefined}>View evidence →</Link>
   </article>;
 }
-function Shortlist({ companies,discovery }: { companies: CompanyResearch[];discovery?:StudioSnapshot["discovery"] }) {
+function Shortlist({ companies,discovery,quotes={} }: { companies: CompanyResearch[];discovery?:StudioSnapshot["discovery"];quotes?:Record<string,SessionQuote> }) {
   const { ranked, attention } = sortResearchEvidence(companies);
   return <section className={styles.shortlist} aria-labelledby="studio-shortlist">
     <div className={styles.sectionHeading}><SectionTitle id="studio-shortlist" icon="target">Your research shortlist</SectionTitle><More href="/screener">Core research</More></div>
-    <p className={styles.source} role="status">{ranked.length}/{RESEARCH_POOL_LIMIT} ranked · {companies.length}/{RESEARCH_POOL_LIMIT} research profiles. Ranked highest research score first. <Link href="/methodology" className="underline">Durable v2.2 methodology</Link>. {discovery && <>{discovery.sampled.toLocaleString("en-US")} listings scanned · {discovery.selected} daily discoveries · {discovery.sampleDate}. {discovery.reason ?? ""} <Link href="/market-discovery" className="underline">View daily discovery</Link></>}</p>
+    <p className={styles.source} role="status">{ranked.length}/{RESEARCH_POOL_LIMIT} ranked · {companies.length}/{RESEARCH_POOL_LIMIT} research profiles. Ranked highest research score first. Research priority is not a buy recommendation or a prediction of today’s price. Current-session returns use IEX trades versus the prior IEX close; completed-session history is separate. <Link href="/methodology" className="underline">Durable v2.2 methodology</Link>. {discovery && <>{discovery.sampled.toLocaleString("en-US")} listings scanned · {discovery.selected} daily discoveries · {discovery.sampleDate}. {discovery.reason ?? ""} <Link href="/market-discovery" className="underline">View daily discovery</Link></>}</p>
     {discovery?.issuerScreen&&<p className={styles.source}>{discovery.issuerScreen.attempted.toLocaleString("en-US")} of {discovery.issuerScreen.issuers.toLocaleString("en-US")} issuers financially screened · {discovery.issuerScreen.verified.toLocaleString("en-US")} verified health and growth · {discovery.issuerScreen.pending.toLocaleString("en-US")} awaiting first financial screen. A scan is not a completed research score. Screening runs in batches of up to 20 per 30-minute market slot, subject to resource limits.</p>}
-    {ranked.length ? <div className={styles.researchRows}>{ranked.map((company,index) => <ResearchRow key={company.symbol} company={company} ranked={true} rank={index+1}/>)}</div> : <div className={`${styles.panel} ${styles.shortlistEmpty}`}><Empty>{companies.length?"No company currently meets all evidence requirements.":"Company research is not available yet."}</Empty></div>}
-    {attention.length>0&&<details className={styles.unrankedProfiles} id="unranked-research" open={ranked.length===0||undefined}><summary>{attention.length} unranked companies · review or incomplete evidence</summary><div className={styles.researchRows}>{attention.map(company=><ResearchRow key={company.symbol} company={company} ranked={false}/>)}</div></details>}
+    {ranked.length ? <div className={styles.researchRows}>{ranked.map((company,index) => <ResearchRow key={company.symbol} company={company} ranked={true} rank={index+1} quote={quotes[company.symbol]}/>)}</div> : <div className={`${styles.panel} ${styles.shortlistEmpty}`}><Empty>{companies.length?"No company currently meets all evidence requirements.":"Company research is not available yet."}</Empty></div>}
+    {attention.length>0&&<details className={styles.unrankedProfiles} id="unranked-research" open={ranked.length===0||undefined}><summary>{attention.length} unranked companies · review or incomplete evidence</summary><div className={styles.researchRows}>{attention.map(company=><ResearchRow key={company.symbol} company={company} ranked={false} quote={quotes[company.symbol]}/>)}</div></details>}
   </section>;
 }
 function NeedsAttention({ companies }: { companies: CompanyResearch[] }) {
@@ -247,14 +250,14 @@ function MarketTicker({ snapshot }: { snapshot: StudioSnapshot | null }) {
 }
 
 type StudioState = "loading" | "ready" | "error" | "refreshing";
-type DashboardViewProps = { snapshot: StudioSnapshot | null; state: StudioState; portfolio: PaperSummary | null; portfolioStatus?: string; onRefresh: () => void; refreshDisabled: boolean; riskStatus?:string };
-export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatus, onRefresh, refreshDisabled, riskStatus }: DashboardViewProps) {
+type DashboardViewProps = { snapshot: StudioSnapshot | null; state: StudioState; portfolio: PaperSummary | null; portfolioStatus?: string; onRefresh: () => void; refreshDisabled: boolean; riskStatus?:string; quotes?:Record<string,SessionQuote> };
+export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatus, onRefresh, refreshDisabled, riskStatus, quotes }: DashboardViewProps) {
   return <div className={styles.dashboard}>
     <MarketTicker snapshot={snapshot}/>
     <header className={styles.workspaceMeta}><div><h1>Research Studio</h1></div><div className={styles.workspaceStatus}><span className={styles.statusLabel} role="status" data-tone={state === "error" || (state === "ready" && snapshot?.report.status === "partial") ? "caution" : state === "ready" ? "positive" : "neutral"}><span aria-hidden="true"/>{state === "loading" ? "Gathering data…" : state === "refreshing" ? "Refreshing evidence…" : state === "error" ? (snapshot ? "Refresh unavailable · last verified snapshot" : "Research data unavailable") : snapshot?.report.status === "partial" ? "Partial evidence" : "Research snapshot ready"}</span>{snapshot && <time dateTime={snapshot.generatedAt}>Updated {timestamp(snapshot.generatedAt)}</time>}<button className={styles.refreshButton} type="button" aria-label="Refresh research snapshot" title={refreshDisabled ? "Refreshes are bounded to prevent excessive provider requests" : "Refresh evidence"} onClick={onRefresh} disabled={refreshDisabled}><Icon name="refresh" size={16}/><span>Refresh</span></button></div></header>
     <InvestmentOverview/>
     {riskStatus && <p className={styles.source} role="status">{riskStatus}</p>}
-    <Shortlist companies={snapshot?.companies ?? []} discovery={snapshot?.discovery}/>
+    <Shortlist companies={snapshot?.companies ?? []} discovery={snapshot?.discovery} quotes={quotes}/>
     <div className={styles.bottomGrid}><ScoreComparison companies={snapshot?.companies ?? []}/><NeedsAttention companies={snapshot?.companies ?? []}/><PortfolioCard portfolio={portfolio} status={portfolioStatus}/></div>
     <div className={styles.upperGrid}>
       <section className={`${styles.panel} ${styles.researchMap}`} aria-label="Research shortlist heatmap"><ResearchTreemap companies={snapshot?.companies ?? []} benchmark={snapshot?.market.performance ?? null} ranked={sortResearchEvidence(snapshot?.companies ?? []).ranked}/></section><MarketCard market={snapshot?.market ?? null} companies={snapshot?.companies ?? []}/>
@@ -280,6 +283,7 @@ export function StudioDashboard() {
   const { summary: portfolio, status: portfolioStatus } = usePaperSummary();
   const monitor=useNewsMonitor();
   const risk=useIntradayRisk();
+  const quotes=useSessionQuotes((snapshot?.companies??[]).map(c=>c.symbol));
   const displayedSnapshot=useMemo(()=>snapshot?expireStudioRankings(applyIntradayRisk(applyNewsMonitor(snapshot,monitor.reading),risk.reading,new Date(risk.now),risk.holds),risk.now):null,[snapshot,monitor.reading,risk]);
   useEffect(() => {
     const controller = new AbortController();
@@ -306,6 +310,6 @@ export function StudioDashboard() {
     document.addEventListener("visibilitychange",check);
     return () => { controller.abort(); inFlight.current=false; window.clearTimeout(cooldown); window.clearInterval(refresh); document.removeEventListener("visibilitychange",check); };
   }, [requestVersion]);
-  return <><StudioDashboardView snapshot={displayedSnapshot} riskStatus={(marketSessionOpen(new Date(risk.now))?"Automatic research refresh every 10 minutes":"Market closed · automatic research refresh paused")+" · "+risk.label+" · "+(!monitor.enabled?"News monitoring off":monitor.reading.state==="failed"?"News check unavailable":monitor.reading.checkedAt!==null?"News checked "+timestamp(new Date(monitor.reading.checkedAt).toISOString()):"Checking material news")} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (!inFlight.current && Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/><LunaEventPanel peerVerification={snapshot?.peerVerification} checkedAt={monitor.reading.checkedAt} active={monitor.enabled&&monitor.reading.state==="ready"}/></>
+  return <><StudioDashboardView quotes={quotes} snapshot={displayedSnapshot} riskStatus={(marketSessionOpen(new Date(risk.now))?"Automatic research refresh every 10 minutes":"Market closed · automatic research refresh paused")+" · "+risk.label+" · "+(!monitor.enabled?"News monitoring off":monitor.reading.state==="failed"?"News check unavailable":monitor.reading.checkedAt!==null?"News checked "+timestamp(new Date(monitor.reading.checkedAt).toISOString()):"Checking material news")} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (!inFlight.current && Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/><LunaEventPanel peerVerification={snapshot?.peerVerification} checkedAt={monitor.reading.checkedAt} active={monitor.enabled&&monitor.reading.state==="ready"}/></>
 }
 

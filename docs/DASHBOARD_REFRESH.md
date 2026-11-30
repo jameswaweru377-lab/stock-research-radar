@@ -9,3 +9,5 @@
 Issuer screening is progressive and separate from the ten-minute shortlist
 refresh: up to 20 companies every 30 minutes during regular US market hours,
 subject to shared capacity reservations.
+
+- The shortlist and stock detail show today’s regular-session IEX trade versus the matching prior IEX daily close separately from completed-session returns. Quotes must match the current New York session, the exchange-calendar prior session and a maximum 15-minute observation age. Missing/stale quotes display unavailable; never substitute historical returns. The shortlist requests at most two batches of 30 symbols per ten minutes while visible; a detail page checks one symbol per minute while visible and regular trading is open. No AI requests or additional paid services. IEX is one exchange, so observations can differ from consolidated quotes. Research rank remains a historical/fundamental evidence priority, not a buy signal.

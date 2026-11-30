@@ -108,7 +108,7 @@ export function StockPriceChart({symbol,reading}:{symbol:string;reading:StockPer
     {status==="loading"?<div className={styles.emptyChart} role="status">Loading verified daily prices…</div>:!points.length?<div className={styles.emptyChart} role="status">{evidence?.reason??"Historical prices unavailable."} No estimated chart is shown.</div>:<ChartObservation key={period+actualMode} points={points} candles={candles} mode={actualMode} period={period} expanded={expanded} symbol={symbol}/>}
     <div className={styles.periods} role="group" aria-label="Price history period">{chartPeriods.map(range=>{
       const value=chartReturn(evidence,range.key);
-      return <button type="button" key={range.key} aria-pressed={period===range.key} aria-label={range.name+": "+signed(value)} onClick={()=>setPeriod(range.key)}><span>{range.label}</span><strong data-direction={direction(value)}>{signed(value)}</strong></button>;
+      return <button type="button" key={range.key} aria-pressed={period===range.key} aria-label={range.name+": "+signed(value)} onClick={()=>setPeriod(range.key)}><span>{range.key==="1d"?"Last session":range.label}</span><strong data-direction={direction(value)}>{signed(value)}</strong></button>;
     })}</div>
     <MultiYearReturns evidence={evidence}/>
     <div className={styles.chartFoot}><span>Completed daily sessions, not intraday or a live quote. Price returns exclude dividends; IEX covers one exchange.</span>{evidence?.status==="stale"&&<span className="studio-chip" data-tone="warning">Stale history</span>}{evidence?.status==="partial"&&<span className="studio-chip" data-tone="warning">Partial history</span>}</div>

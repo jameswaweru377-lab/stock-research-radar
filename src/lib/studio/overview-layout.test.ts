@@ -13,7 +13,7 @@ const sample: PerformanceEvidence = {
 describe("overview price periods", () => {
   it("orders all eleven periods and uses actual closes for the added calendar windows", () => {
     const returns = shortlistReturns(sample);
-    expect(returns.map(x=>x.label)).toEqual(["Today","3D","5D","1W","1M","3M","6M","1Y","2Y","3Y","5Y"]);
+    expect(returns.map(x=>x.label)).toEqual(["Last session","3D","5D","1W","1M","3M","6M","1Y","2Y","3Y","5Y"]);
     expect(returns[1].value).toBeCloseTo(10);
     expect(returns[2].value).toBeCloseTo(10);
     expect(returns[2].title).toContain("2026-11-20 to 2026-11-27");
