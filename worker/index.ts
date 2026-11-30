@@ -1,3 +1,4 @@
+import {addMomentumNavigation,isMomentumPage,serveMomentumAsset,serveMomentumPage} from "./momentum";
 import {dispatchScheduled,workflowStatus,type WorkflowEnv} from "./workflow";
 import {serveEdgeFrontend,type FrontendEnv} from "./frontend";
 type GatewayEnv=WorkflowEnv & FrontendEnv;
@@ -74,6 +75,11 @@ export function createGateway(upstream: UpstreamFetch = (url, init) => fetch(url
         return json({status:"ok",role:"lightweight-gateway",mode:"reverse-proxy",application:appOrigin,staticCache:"public-immutable-only"});
       }
       if (url.origin !== edgeOrigin) return json({error:"Unrecognized gateway host."},421);
+      const momentumAsset = serveMomentumAsset(request, url.pathname);
+      if (momentumAsset) return momentumAsset;
+      if (method !== "POST" && isMomentumPage(url.pathname)) {
+        return serveMomentumPage(request, upstream, appOrigin + "/api/account", safeCookies(request.headers.get("Cookie") ?? ""));
+      }
       const frontend = await serveEdgeFrontend(request,env);
       if (frontend) return frontend;
       if (url.pathname === "/workflowz" && !url.search && method !== "POST") return json(workflowStatus(env));
@@ -150,7 +156,7 @@ export function createGateway(upstream: UpstreamFetch = (url, init) => fetch(url
       if (cache && ctx && immutable) {
         ctx.waitUntil(cache.put(cacheKey,response.clone()).catch(()=>undefined));
       }
-      return response;
+      return asset ? response : addMomentumNavigation(response);
     }
   };
 }
