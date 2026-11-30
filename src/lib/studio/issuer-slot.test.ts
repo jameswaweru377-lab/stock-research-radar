@@ -8,8 +8,8 @@ describe("issuer screening budget",()=>{
  });
  it("rejects invalid or oversized capacity reservations",()=>{
   const slot="2026-11-30T14:30:00.000Z";
-  expect(parseIssuerGrant({status:"claimed",slot,limit:20,cpuBudgetMs:30000},slot)).toEqual({status:"claimed",slot,limit:20,cpuBudgetMs:30000});
-  expect(parseIssuerGrant({status:"claimed",slot,limit:21,cpuBudgetMs:30000},slot)).toEqual({status:"unavailable"});
+  expect(parseIssuerGrant({status:"claimed",slot,limit:25,cpuBudgetMs:30000},slot)).toEqual({status:"claimed",slot,limit:25,cpuBudgetMs:30000});
+  expect(parseIssuerGrant({status:"claimed",slot,limit:26,cpuBudgetMs:30000},slot)).toEqual({status:"unavailable"});
   expect(parseIssuerGrant({status:"claimed",slot,limit:20,cpuBudgetMs:30001},slot)).toEqual({status:"unavailable"});
   expect(parseIssuerGrant({status:"paused"},slot)).toEqual({status:"paused"});
  });

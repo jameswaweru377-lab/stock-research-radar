@@ -1,15 +1,20 @@
 "use client";
 import Link from "next/link";
-import {useState} from "react";
+import {useState,type ReactNode} from "react";
 import {CompanyLogo} from "./company-logo";
 import {useActualInvestment} from "./use-actual-investment";
 import {useCurrency} from "./currency";
 import {WorkspaceChart} from "./workspace-chart";
+import {PortfolioChartRanges, PortfolioOverviewValues, portfolioHistoryInRange, type PortfolioRange} from "./portfolio-overview-controls";
 import {valueInvestment} from "../lib/investment-valuation";
+import {sizeInvestmentTiles} from "../lib/studio/investment-tiles";
+import type {AlpacaQuote} from "../lib/market/alpaca";
+import type {ChartPoint} from "../lib/studio/workspace-evidence";
 import type {ActualInvestment} from "../lib/actual-investment";
 import styles from "./studio-dashboard.module.css";
 import heat from "./market-heatmap.module.css";
 
+const sessionClock = new Intl.DateTimeFormat("en-KE", {timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const pct=(n:number|null)=>n===null?"Unavailable":(n>0?"+":"")+n.toFixed(2)+"%";
 export function investmentHistory(history:ActualInvestment["history"],currency:string){
   const points=new Map<number,number>();
@@ -20,47 +25,98 @@ export function investmentHistory(history:ActualInvestment["history"],currency:s
   }
   return [...points].sort((a,b)=>a[0]-b[0]).map(([time,value])=>({date:new Date(time).toISOString(),value}));
 }
-export function InvestmentOverview(){
-  const {data,message,quotes,priceTime,priceMessage,refresh}=useActualInvestment();
+const nyDay=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"});
+/** Same current share quantities at two observed market dates, not a
+ * reconstructed historical portfolio or performance-return series. */
+export function currentHoldingsChart(holdings:ActualInvestment["holdings"],quotes:Record<string,AlpacaQuote>):ChartPoint[]{
+  const valuation=valueInvestment(holdings,quotes);
+  if(!holdings.length || valuation.total===null || valuation.dailyChange===null) return [];
+  const latest:number[]=[],prior:number[]=[];
+  for(const row of holdings){
+    const symbol=typeof row.ticker==="string"?row.ticker.trim().toUpperCase():"";
+    const q=Object.hasOwn(quotes,symbol)?quotes[symbol]:undefined;
+    const t=Date.parse(q?.asOf??""),p=Date.parse(q?.previousCloseAsOf??"");
+    if(!Number.isFinite(t)||!Number.isFinite(p)||p>=t)return [];
+    latest.push(t);prior.push(p);
+  }
+  if(new Set(latest.map(t=>nyDay.format(t))).size!==1||new Set(prior.map(t=>nyDay.format(t))).size!==1||Math.max(...prior)>=Math.min(...latest))return [];
+  return [{date:new Date(Math.max(...prior)).toISOString(),value:valuation.total-valuation.dailyChange},{date:new Date(Math.max(...latest)).toISOString(),value:valuation.total}];
+}
+export function investmentDisplaySeries(history:ChartPoint[],comparison:ChartPoint[],period:Exclude<PortfolioRange,"1d">):{kind:"recorded"|"estimate"|"unavailable";points:ChartPoint[]}{
+  const points=portfolioHistoryInRange(history,period);
+  if(points.length>=2)return {kind:"recorded",points};
+  if(comparison.length>=2)return {kind:"estimate",points:comparison};
+  return {kind:"unavailable",points};
+}
+function PriceComparison({prior,current,format}:{prior:number;current:number;format:(v:number)=>string}){
+  const max=Math.max(prior,current,1);
+  return <figure className="min-w-0" aria-label="Current holdings value comparison">
+    <svg viewBox="0 0 700 212" className="studio-chart" role="img" aria-label={"Current holdings estimated value at previous closes "+format(prior)+" versus latest available trades "+format(current)}>
+      <line x1="15" y1="180" x2="685" y2="180" className="studio-chart-grid"/>
+      {[prior,current].map((n,i)=><g key={i}><rect x={i?435:105} y={180-136*n/max} width="160" height={136*n/max} rx="6" fill={i&&current<prior?"var(--terracotta)":"var(--accent)"} opacity={i?1:.5}/><text x={i?515:185} y={28} textAnchor="middle" fill="currentColor" fontSize="16">{format(n)}</text><text x={i?515:185} y={201} textAnchor="middle" fill="currentColor" fontSize="14">{i?"Latest available trades":"Previous closes"}</text></g>)}
+    </svg>
+  </figure>;
+}
+export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
+  const {data,message,quotes,priceTime,priceMessage,refresh,sessionReading}=useActualInvestment(true);
   const {format,currency,rate}=useCurrency();
-  const [period,setPeriod]=useState<"1d"|"1w"|"1m"|"3m"|"all">("all");
+  const [period,setPeriod]=useState<PortfolioRange>("1d");
   const valuation=data?valueInvestment(data.holdings,quotes):null;
   const money=(v:number|null)=>v===null?"Unavailable":format(v);
   const native=data?.overview.reporting_currency==="USD"?"USD":"KES";
-  const history=investmentHistory(data?.history??[],native);
-  const days={"1d":1,"1w":7,"1m":30,"3m":90,"all":Infinity};
-  const latest=history.at(-1);
-  const points=period==="all"?history:history.filter(p=>latest&&Date.parse(p.date)>=Date.parse(latest.date)-days[period]*86400000);
+  const recorded=data?[...data.history,{retrieved_at_utc:data.overview.retrieved_at_utc,portfolio_value:data.overview.portfolio_value,currency:data.overview.reporting_currency}]:[];
+  const history=investmentHistory(recorded,native);
+  const comparison=currentHoldingsChart(data?.holdings??[],quotes);
+  const series=period==="1d"?null:investmentDisplaySeries(history,comparison,period);
+  const sessionChange=sessionReading.latest?.change??null;
+  const sessionTime=sessionReading.latest?.date;
+  const oldestTradeTime=sessionReading.latest?.oldestTradeAt;
+  const checkedTime=sessionTime?sessionClock.format(new Date(sessionTime))+" EAT":null;
   const historyMoney=(v:number)=>new Intl.NumberFormat("en-KE",{style:"currency",currency:native}).format(v);
+  const canCompare=Boolean(data?.holdings.length)&&valuation?.total!=null&&valuation.dailyChange!==null;
+  const prior=canCompare?valuation!.total!-valuation!.dailyChange!:null;
   const holdings=data?.holdings??[];
   const tiles=holdings.map((row,i)=>{
     const p=valuation?.positions[i];
     const change=p&&p.value!==null&&p.prior!==null&&p.prior>0?(p.value/p.prior-1)*100:null;
-    return {row,change,value:p?.value??null,asOf:p?.asOf??null};
+    return {row,change:change!==null&&Number.isFinite(change)?change:null,value:p?.value??null,asOf:p?.asOf??null,index:i};
   });
   const max=Math.max(1,...tiles.map(t=>Math.abs(t.change??0)));
-  return <div className={styles.upperGrid}>
-    <section className={styles.panel} aria-label="My investment heatmap">
-      <div className={heat.mapHeading}><h2>My investment heatmap</h2><Link href="/my-investment">All holdings →</Link></div>
-      <p className={heat.mapLegend}>Actual holdings · Color: daily price return · {holdings.length} positions</p>
-      {tiles.length?<div className={styles.investmentTiles}>{tiles.map(({row,change,value,asOf},i)=>{
-        const symbol=String(row.ticker??"").trim().toUpperCase();
-        return <Link key={String(row.holding_key??i)} href={"/stocks/"+encodeURIComponent(symbol)} className={heat.mapTile} data-tone={change===null||change===0?"neutral":change>0?"positive":"negative"} style={{backgroundColor:`color-mix(in srgb, var(--heat-color) ${change===null?8:Math.round(25+50*Math.abs(change)/max)}%, var(--panel))`}} title={asOf?"Alpaca IEX · "+asOf:"Independent quote unavailable"}>
-          <div className={heat.tileHeading}><strong>{symbol}</strong><CompanyLogo symbol={symbol} size={28}/></div>
-          <span className={heat.mapName}>{String(row.company??symbol)}</span><span className={heat.mapChange}>{pct(change)}</span><small>{money(value)}</small>
-        </Link>;
-      })}</div>:<p className={styles.empty} role="status">{data?"No actual holdings.":message||"Private portfolio unavailable."}</p>}
-      <p className={styles.provenance}>Alpaca IEX · {valuation?.covered??0}/{holdings.length} prices covered · Last request: {priceTime??"Unavailable"}</p>
-    </section>
+  const sizedTiles=sizeInvestmentTiles(tiles);
+  const tileRows=Array.from({length:Math.ceil(sizedTiles.length/3)},(_,row)=>sizedTiles.slice(row*3,row*3+3));
+  return <div className={styles.investmentGrid}>
     <section className={styles.panel} aria-label="My investment overview">
       <div className={heat.mapHeading}><h2>My investment overview</h2><button type="button" className={styles.refreshButton} onClick={refresh}>Refresh</button></div>
-      <p className={styles.description}>Estimated current portfolio value · {currency}</p>
-      <strong className={styles.investmentTotal}>{money(valuation?.total??null)}</strong>
-      <p className={styles.description}>Daily change: {money(valuation?.dailyChange??null)} · {pct(valuation?.dailyReturn??null)}</p>
-      <div className="studio-range flex flex-wrap gap-1" role="group" aria-label="Investment history period">{(["1d","1w","1m","3m","all"] as const).map(p=><button key={p} type="button" aria-pressed={p===period} className={p===period?"action":"control"} onClick={()=>setPeriod(p)}>{p.toUpperCase()}</button>)}</div>
-      <WorkspaceChart points={points} label="Recorded actual portfolio values" format={historyMoney}/>
-      <p className={styles.provenance}>Historical chart: recorded Google Finance snapshots in {native}, not an investment-return series. Purchases and sales can affect value. Last holdings sync: {String(data?.overview.retrieved_at_utc??"Unavailable")}. {priceMessage}{currency==="KES"&&!rate?" Exchange rate unavailable.":""}</p>
+      <p className={styles.description}>Actual holdings · {currency}</p>
+      <PortfolioOverviewValues valueLabel="Estimated current value" value={valuation?.total??null}
+        totalReturn={valuation?.totalReturn??null} profitLoss={valuation?.profitLoss??null}
+        formatMoney={format} formatPercent={pct}/>
+      <p className={styles.description}>Today’s US session: <strong data-tone={sessionChange===null?"muted":sessionChange>0?"positive":sessionChange<0?"negative":"neutral"}>
+        {money(sessionChange)} · {pct(sessionReading.latest?.returnPercent??null)}
+      </strong></p>
+      {period==="1d"?(sessionReading.points.length
+        ? <WorkspaceChart points={sessionReading.points} label="Observed investment value this US session" intraday format={format}/>
+        : <p className={styles.source} role="status">Waiting for a complete current-session portfolio observation.</p>)
+        :series?.kind==="recorded"?<WorkspaceChart points={series.points} label="Recorded actual portfolio values" format={historyMoney}/>:series?.kind==="estimate"?<WorkspaceChart points={series.points} label="Current holdings estimated value at previous close and latest observed trades" format={format}/>:prior!==null&&valuation?.total!=null?<PriceComparison prior={prior} current={valuation.total} format={format}/>:<p className={styles.empty} role="status">Waiting for two valid recorded observations or complete previous-close and latest prices.</p>}
+      <PortfolioChartRanges label="Investment history period" range={period} onChange={setPeriod}/>
+      <p className={styles.provenance}>Total return and profit / loss are estimates for open holdings, based on their recorded purchase costs.</p>
+      <p className={styles.provenance}>Alpaca IEX · {sessionReading.open?"Quotes checked every minute while visible.":"Automatic checks pause outside the US session."} {checkedTime?"Last complete session observation: "+checkedTime+". ":""}{oldestTradeTime?"Oldest trade used: "+sessionClock.format(new Date(oldestTradeTime))+" EAT. ":""}Session change compares the same share quantities with the prior close.</p>
+      {series&&<p className={styles.provenance}>{series.kind==="recorded"?"Historical chart: recorded Google Finance snapshots in "+native+". Purchases and sales can affect value.":series.kind==="estimate"||prior!==null?"Not enough recorded history for the selected period. Showing a current-holdings comparison using Alpaca IEX prices.":"Recorded portfolio history unavailable or incomplete."}</p>}
+      <p className={styles.provenance}>Last holdings sync: {String(data?.overview.retrieved_at_utc??"Unavailable")}. {priceMessage}{currency==="KES"&&!rate?" Exchange rate unavailable.":""}</p>
       <Link href="/my-investment" className={styles.more}>Open My Investment →</Link>
+    </section>
+    {paper}
+    <section className={`${styles.panel} ${styles.investmentHeatmap}`} aria-label="My investment heatmap">
+      <div className={heat.mapHeading}><h2>My investment heatmap</h2><Link href="/my-investment">All holdings →</Link></div>
+      <p className={heat.mapLegend}>Actual holdings · Width: daily percentage move · Color: gain/loss · {holdings.length} positions</p>
+      {tiles.length?<div className={heat.investmentTreemapGrid}>{tileRows.map((row,rowIndex)=><div className={heat.investmentTreemapRow} key={rowIndex}>{row.map(({tile:{row,change,value,asOf,index},weight})=>{
+        const symbol=String(row.ticker??"").trim().toUpperCase();
+        return <Link key={String(row.holding_key??index)} href={"/stocks/"+encodeURIComponent(symbol)} className={heat.mapTile} data-tone={change===null||change===0?"neutral":change>0?"positive":"negative"} style={{flexGrow:weight,flexBasis:0,backgroundColor:"color-mix(in srgb, var(--heat-color) "+(change===null?8:Math.round(25+50*Math.abs(change)/max))+"%, var(--panel))"}} title={asOf?"Alpaca IEX · "+asOf+" · Daily price return · Tile width reflects daily percentage movement":"Independent quote unavailable"}>
+          <div className={heat.tileHeading}><strong>{symbol}</strong><CompanyLogo symbol={symbol} size={24}/></div>
+          <span className={heat.mapName}>{String(row.company??symbol)}</span><span className={heat.mapChange}>{pct(change)}</span><small>{money(value)}</small>
+        </Link>;
+      })}{Array.from({length:3-row.length},(_,i)=><div className={heat.investmentTreemapSpacer} key={i} aria-hidden="true" />)}</div>)}</div>:<p className={styles.empty} role="status">{data?"No actual holdings.":message||"Private portfolio unavailable."}</p>}
+      <p className={styles.provenance}>Alpaca IEX · {valuation?.covered??0}/{holdings.length} prices covered · Last request: {priceTime??"Unavailable"}</p>
     </section>
   </div>;
 }
