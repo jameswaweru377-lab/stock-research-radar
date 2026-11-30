@@ -11,7 +11,7 @@ export const processingOrigin="https://stock-research-radar.vercel.app";
 export const processingPath="/api/studio/workflow";
 export const fallbackHours:Record<WorkflowJob,number>={discovery:7,report:8,issuer:9,push:10,luna:14};
 export function defaultWorkflow():WorkflowPolicy{
- return {version:1,jobs:{discovery:{enabled:true,at:"06:00"},report:{enabled:true,at:"07:00"},issuer:{enabled:true,at:"08:00"},push:{enabled:true,at:"09:00"},luna:{enabled:true,at:"13:00"}},issuerBatch:20,lunaTop:15,lunaFocus:"news-first"};
+ return {version:1,jobs:{discovery:{enabled:true,at:"06:00"},report:{enabled:true,at:"07:00"},issuer:{enabled:true,at:"08:00"},push:{enabled:true,at:"09:00"},luna:{enabled:true,at:"13:00"}},issuerBatch:25,lunaTop:15,lunaFocus:"news-first"};
 }
 const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
 const exact=(x:Record<string,unknown>,keys:string[])=>Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
