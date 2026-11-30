@@ -107,7 +107,7 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
     <section className={`${styles.panel} ${styles.investmentHeatmap}`} aria-label="My investment heatmap">
       <div className={heat.mapHeading}><h2>My investment heatmap</h2><Link href="/my-investment">All holdings →</Link></div>
       <p className={heat.mapLegend}>Actual holdings · Size: absolute daily move · Color: gain/loss · {holdings.length} positions</p>
-      {tiles.length?<div className={styles.investmentTiles}>{sizeInvestmentTiles(tiles).map(({tile:{row,change,value,asOf,index},size})=>{
+      {tiles.length?<div className={heat.allRankedGrid}>{sizeInvestmentTiles(tiles).map(({tile:{row,change,value,asOf,index},size})=>{
         const symbol=String(row.ticker??"").trim().toUpperCase();
         return <Link key={String(row.holding_key??index)} href={"/stocks/"+encodeURIComponent(symbol)} className={heat.mapTile} data-size={size} data-tone={change===null||change===0?"neutral":change>0?"positive":"negative"} style={{backgroundColor:`color-mix(in srgb, var(--heat-color) ${change===null?8:Math.round(25+50*Math.abs(change)/max)}%, var(--panel))`}} title={asOf?"Alpaca IEX · "+asOf+" · Daily price return · Size reflects absolute daily percentage movement":"Independent quote unavailable"}>
           <div className={heat.tileHeading}><strong>{symbol}</strong><CompanyLogo symbol={symbol} size={28}/></div>
