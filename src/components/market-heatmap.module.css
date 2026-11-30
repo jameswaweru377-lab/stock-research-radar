@@ -168,3 +168,27 @@
  .investmentTreemapGrid .mapTile{padding:5px;border-width:1px;border-radius:6px;gap:3px;}
  .investmentTreemapGrid .mapTile .tileHeading img{width:16px;height:16px;}
 }
+
+/* Override legacy grid-span rules: treemap tiles use explicit packed coordinates. */
+.investmentTreemapGrid{
+ display:block;
+ position:relative;
+ flex:1 1 0;
+ height:auto;
+ min-height:0;
+ min-width:0;
+ width:100%;
+ overflow:hidden;
+}
+.investmentTreemapGrid > .mapTile{
+ position:absolute;
+ inset:auto;
+ flex:none;
+ grid-column:auto!important;
+ grid-row:auto!important;
+ margin:0;
+}
+.investmentTreemapGrid > .mapTile[data-size="tiny"]{grid-column:auto!important;grid-row:auto!important;}
+.investmentTreemapGrid > .mapTile[data-size="small"]{grid-column:auto!important;grid-row:auto!important;}
+.investmentTreemapGrid > .mapTile[data-size="medium"]{grid-column:auto!important;grid-row:auto!important;}
+.investmentTreemapGrid > .mapTile[data-size="large"]{grid-column:auto!important;grid-row:auto!important;}
