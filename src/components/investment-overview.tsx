@@ -118,7 +118,7 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
     {paper}
     <section className={`${styles.panel} ${styles.investmentHeatmap}`} style={overviewHeight?{height:overviewHeight}:undefined} aria-label="My investment heatmap">
       <div className={heat.mapHeading}><h2>My investment heatmap</h2><Link href="/my-investment">All holdings →</Link></div>
-      <p className={heat.mapLegend}>Actual holdings · Width: daily percentage move · Color: gain/loss · {holdings.length} positions</p>
+      <p className={heat.mapLegend}>Actual holdings · Area: daily percentage move · Color: gain/loss · {holdings.length} positions</p>
       {sizedTiles.length?<div className={heat.investmentTreemapGrid}>{sizedTiles.map(({tile:{row,change,value,asOf,index},x,y,width,height,areaPercent,size})=>{
         const symbol=String(row.ticker??"").trim().toUpperCase();
         const intensity=change===null?8:Math.min(82,25+Math.round(Math.abs(change)*3));
