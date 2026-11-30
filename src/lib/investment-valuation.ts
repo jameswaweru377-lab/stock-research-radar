@@ -20,5 +20,11 @@ export function valueInvestment(holdings:ActualInvestment["holdings"],quotes:Rec
   const covered=positions.filter(p=>p.value!==null).length;
   const total=covered===positions.length?positions.reduce((sum,p)=>sum+(p.value??0),0):null;
   const prior=positions.every(p=>p.prior!==null)?positions.reduce((sum,p)=>sum+(p.prior??0),0):null;
-  return {positions,covered,total,dailyChange:total!==null&&prior!==null?total-prior:null,dailyReturn:total!==null&&prior!==null&&prior>0?(total/prior-1)*100:null};
+  const costs = holdings.map(row => positive(row.purchase_cost_usd));
+  const costBasis = costs.every(cost => cost !== null)
+    ? costs.reduce<number>((sum, cost) => sum + (cost ?? 0), 0)
+    : null;
+  const profitLoss = total !== null && costBasis !== null && costBasis > 0 ? total - costBasis : null;
+  const totalReturn = profitLoss !== null && costBasis !== null ? profitLoss / costBasis * 100 : null;
+  return {positions,covered,total,profitLoss,totalReturn,dailyChange:total!==null&&prior!==null?total-prior:null,dailyReturn:total!==null&&prior!==null&&prior>0?(total/prior-1)*100:null};
 }

@@ -2,6 +2,7 @@
 import {accountingHighlights,accountingValue} from "../lib/studio/accounting-highlights";
 
 import { WorkspaceChart } from "./workspace-chart";
+import { PortfolioChartRanges, PortfolioOverviewValues, portfolioHistoryInRange, type PortfolioRange } from "./portfolio-overview-controls";
 import { InvestmentOverview } from "./investment-overview";
 import { useCurrency } from "./currency";
 import Link from "next/link";
@@ -242,22 +243,25 @@ function PortfolioCard({ portfolio, status, market }: { portfolio: PaperSummary 
   const totalReturn=hasMarket?live?.returnPercent??null:portfolio?.returnPercent??null;
   const dayGain=live?.dayChangeCents??null;
   const dayReturn=live?.dayReturnPercent??null;
+  const [selectedRange, setSelectedRange] = useState<PortfolioRange | null>(null);
+  const range = selectedRange ?? (hasMarket ? "1d" : "all");
+  const showSession = range === "1d" && hasMarket;
+  const points = showSession ? market?.points ?? [] : portfolioHistoryInRange(portfolio?.history ?? [], range);
+  const chartLabel = showSession ? "Observed paper equity this US session" : "Recorded paper portfolio equity";
   return <section className={`${styles.panel} ${styles.portfolio}`} aria-labelledby="studio-portfolio">
     <SectionTitle id="studio-portfolio" icon="layers">Paper portfolio</SectionTitle>
     <p className={styles.description}>Virtual cash · Browser-local simulation</p>
     {portfolio ? <>
-      <div className={styles.portfolioValues}>
-        <div><span>{!hasMarket?"Recorded equity":live?.kind==="last-observed"?"Last observed equity":"Current equity"}</span><strong>{price(equity===null?null:equity/100)}</strong></div>
-        <div><span>Total return</span><strong data-tone={tone(totalReturn)}>{pct(totalReturn)}</strong></div>
-        <div><span>Profit / loss</span><strong data-tone={tone(gain)}>{gain!==null&&gain>0?"+":""}{price(gain===null?null:gain/100)}</strong></div>
-      </div>
+      <PortfolioOverviewValues valueLabel={!hasMarket?"Recorded equity":live?.kind==="last-observed"?"Last observed equity":"Current equity"}
+        value={equity===null?null:equity/100} totalReturn={totalReturn} profitLoss={gain===null?null:gain/100}
+        formatMoney={formatMoney} formatPercent={pct}/>
       {hasMarket&&<p className={styles.description}>Today’s US session: <strong data-tone={tone(dayGain)}>{dayGain!==null&&dayGain>0?"+":""}{price(dayGain===null?null:dayGain/100)} · {pct(dayReturn)}</strong></p>}
       <p className={styles.description}>Available cash: {price(portfolio.cashCents/100)}</p>
-      {hasMarket?<>
-        {market?.points.length?<WorkspaceChart points={market.points} label="Observed paper equity this US session" intraday format={formatMoney}/>:<p className={styles.source}>Waiting for a complete current-session portfolio observation.</p>}
-        <p className={styles.provenance}>{live?.kind==="last-observed"?"Last observed; not live.":market?.value?.sessionOpen?"Alpaca IEX · Quotes checked every minute while visible.":"US session closed · automatic quotes paused."} {live?.at?"Checked "+timestamp(live.at)+".":""} {market?.value?.covered??0}/{portfolio.symbols.length} current holdings covered. Daily change uses the portfolio at the preceding close (or starting cash for a new ledger).</p>
-        <details className="studio-details"><summary>Recorded ledger history</summary><WorkspaceChart points={portfolio.history} label="Recorded paper portfolio equity" format={formatMoney}/></details>
-      </>:portfolio.history.length?<WorkspaceChart points={portfolio.history} label="Recorded paper portfolio equity" format={formatMoney}/>:null}
+      {points.length ? <WorkspaceChart points={points} label={chartLabel} intraday={showSession} format={formatMoney}/>
+        : <p className={styles.source} role="status">{showSession ? "Waiting for a complete current-session portfolio observation." : "No recorded paper equity in this range."}</p>}
+      <PortfolioChartRanges label="Paper portfolio history period" range={range} onChange={setSelectedRange}/>
+      {!showSession&&<p className={styles.provenance}>Recorded ledger history · Simulated marks and fills.</p>}
+      {hasMarket&&<p className={styles.provenance}>{live?.kind==="last-observed"?"Last observed; not live.":market?.value?.sessionOpen?"Alpaca IEX · Quotes checked every minute while visible.":"US session closed · automatic quotes paused."} {live?.at?"Checked "+timestamp(live.at)+".":""} {market?.value?.covered??0}/{portfolio.symbols.length} current holdings covered. Daily change uses the portfolio at the preceding close (or starting cash for a new ledger).</p>}
       <p className={styles.holdings}><strong>Holdings ({portfolio.symbols.length})</strong><span>{portfolio.symbols.length ? portfolio.symbols.join(" · ") : "No positions held"}</span></p>
       <p className={styles.provenance}>{portfolio.riskPaused ? "Risk controls active · New exposure may be paused. " : ""}Last ledger update {timestamp(portfolio.updatedAt)}.</p>
       <div className="flex flex-wrap items-center justify-between gap-2"><More href="/portfolio">Open paper portfolio</More><Link className="control" href="/market-analysis">Paper trade</Link></div>

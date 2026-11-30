@@ -142,5 +142,7 @@ it("renders current paper valuations and today's profit on the overview independ
  expect(markup).toContain("$1,004.00");
  expect(markup).toContain("Today’s US session");
  expect(markup).toContain("Observed paper equity this US session");
- expect(markup).toContain("Recorded ledger history");
+ expect(markup.indexOf("Observed paper equity this US session")).toBeLessThan(markup.indexOf("Paper portfolio history period"));
+ expect(markup).toMatch(/aria-label="Paper portfolio history period"[^>]*><button[^>]*aria-pressed="true"[^>]*>1D<\/button>/);
+ expect(markup).toContain(">1W</button>");
 });
