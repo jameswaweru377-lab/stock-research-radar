@@ -108,7 +108,7 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
     {paper}
     <section className={`${styles.panel} ${styles.investmentHeatmap}`} aria-label="My investment heatmap">
       <div className={heat.mapHeading}><h2>My investment heatmap</h2><Link href="/my-investment">All holdings →</Link></div>
-      <p className={heat.mapLegend}>Actual holdings · Size: absolute daily move · Color: gain/loss · {holdings.length} positions</p>
+      <p className={heat.mapLegend}>Actual holdings · Width: daily percentage move · Color: gain/loss · {holdings.length} positions</p>
       {tiles.length?<div className={heat.investmentTreemapGrid}>{tileRows.map((row,rowIndex)=><div className={heat.investmentTreemapRow} key={rowIndex}>{row.map(({tile:{row,change,value,asOf,index},weight})=>{
         const symbol=String(row.ticker??"").trim().toUpperCase();
         return <Link key={String(row.holding_key??index)} href={"/stocks/"+encodeURIComponent(symbol)} className={heat.mapTile} data-tone={change===null||change===0?"neutral":change>0?"positive":"negative"} style={{flexGrow:weight,flexBasis:0,backgroundColor:"color-mix(in srgb, var(--heat-color) "+(change===null?8:Math.round(25+50*Math.abs(change)/max))+"%, var(--panel))"}} title={asOf?"Alpaca IEX · "+asOf+" · Daily price return · Tile width reflects daily percentage movement":"Independent quote unavailable"}>
