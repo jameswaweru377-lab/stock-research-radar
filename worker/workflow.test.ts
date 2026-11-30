@@ -1,5 +1,6 @@
 import {describe,expect,it,vi} from "vitest";
 import {dispatchScheduled,workflowStatus} from "./workflow";
+import {defaultWorkflow} from "../src/lib/studio/research-workflow";
 const token="a".repeat(64);
 const env={RADAR_WORKFLOW_ENABLED:"true",RADAR_STUDIO_REPORT_TOKEN:token};
 const time=Date.parse("2026-11-30T07:00:00Z");
@@ -42,4 +43,11 @@ it("never dispatches an issuer slot against an older backend",async()=>{
  const call=vi.fn().mockResolvedValueOnce(new Response('{"status":"ready","version":1}'));
  await dispatchScheduled(Date.parse("2026-11-30T15:30:00Z"),env,call);
  expect(call).toHaveBeenCalledTimes(1);
+});
+
+it("uses the approved 25-issuer cap even when the stored policy still says 20",()=>{
+ const policy=defaultWorkflow();policy.issuerBatch=20;
+ const result=workflowStatus({...env,RADAR_WORKFLOW_POLICY:JSON.stringify(policy)});
+ expect(result.configured).toBe(true);
+ expect(result.policy?.issuerBatch).toBe(25);
 });
