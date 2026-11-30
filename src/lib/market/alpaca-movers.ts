@@ -26,7 +26,7 @@ type Env = Record<string, string | undefined>;
 type Asset = { symbol: string; name: string; exchange: string; status: string; tradable: boolean; class: string };
 const MAX_ASSET_BYTES = 12 * 1024 * 1024;
 const EXCHANGES = new Set(["NASDAQ", "NYSE", "AMEX", "NYSEAMERICAN", "NYSEARCA", "ARCA", "BATS", "CBOE"]);
-const NON_COMMON_SECURITY = /\\b(warrants?|units?|rights?|preferred(?: stock| shares?)?|depositary shares?)\\b/i;
+const NON_COMMON_SECURITY = /\b(warrants?|units?|rights?|preferred(?: stock| shares?)?|depositary shares?)\b/i;
 const source = "Alpaca real-time SIP market movers" as const;
 
 function unavailable(now: Date, reason: string, session: "regular" | "last-completed" = marketSessionOpen(now) ? "regular" : "last-completed"): MarketMoversResult {
@@ -104,7 +104,7 @@ export function normalizeAlpacaMovers(payload: unknown, assetsPayload: unknown, 
 
 async function boundedJson(response: Response, maxBytes: number): Promise<unknown> {
   const length = response.headers.get("content-length");
-  if (!response.ok || !response.body || (length !== null && (!/^\\d+$/.test(length) || Number(length) > maxBytes))) {
+  if (!response.ok || !response.body || (length !== null && (!/^\d+$/.test(length) || Number(length) > maxBytes))) {
     await response.body?.cancel().catch(() => {});
     throw new Error("Alpaca market-data request failed (HTTP " + response.status + ").");
   }
