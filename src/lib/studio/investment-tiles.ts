@@ -48,7 +48,7 @@ export function layoutInvestmentTreemap<T extends {change:number|null}>(tiles:re
  if(!tiles.length)return [];
  const sorted=[...tiles].map(tile=>({tile,weight:investmentHeatWeight(tile.change),area:investmentHeatWeight(tile.change)})).sort((a,b)=>b.area-a.area);
  const total=sorted.reduce((sum,item)=>sum+item.area,0);
- for(const item of sorted)item.area=item.area/total;
+ for(const item of sorted)item.area=item.area/total*10000;
  let remaining=[...sorted],rect:Rect={x:0,y:0,width:100,height:100};
  const placed=new Map<T,Rect>();
  while(remaining.length&&rect.width>0&&rect.height>0){
@@ -64,6 +64,6 @@ export function layoutInvestmentTreemap<T extends {change:number|null}>(tiles:re
  }
  return sorted.map(item=>{
   const rect=placed.get(item.tile)??{x:0,y:0,width:0,height:0};
-  return {...item,rect};
+  return {...item,area:item.area/10000,rect};
  });
 }
