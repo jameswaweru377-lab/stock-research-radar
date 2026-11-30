@@ -120,3 +120,51 @@
  .investmentTreemapRow .mapName,.investmentTreemapRow .mapTile small {font-size:9px;}
  .investmentTreemapRow .mapChange {font-size:11px;}
 }
+
+/* Fixed-size My Investment treemap. The parent card matches the overview card height. */
+.investmentTreemapGrid{
+ position:relative;
+ flex:1 1 auto;
+ min-height:0;
+ width:100%;
+ overflow:hidden;
+ isolation:isolate;
+}
+.investmentTreemapGrid .mapTile{
+ position:absolute;
+ box-sizing:border-box;
+ display:flex;
+ flex-direction:column;
+ justify-content:center;
+ gap:clamp(2px,.55vw,7px);
+ min-width:0;
+ min-height:0;
+ max-width:none;
+ padding:clamp(5px,.9vw,13px);
+ overflow:hidden;
+ border:2px solid var(--panel);
+ border-radius:9px;
+ color:var(--ink);
+ text-decoration:none;
+ transition:left 180ms ease,top 180ms ease,width 180ms ease,height 180ms ease,background-color 180ms ease;
+}
+.investmentTreemapGrid .mapTile[data-tone="positive"]{--heat-color:#168442;}
+.investmentTreemapGrid .mapTile[data-tone="negative"]{--heat-color:#b33b49;}
+.investmentTreemapGrid .mapTile[data-tone="neutral"]{--heat-color:#747987;}
+.investmentTreemapGrid .mapTile .tileHeading{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0;}
+.investmentTreemapGrid .mapTile .tileHeading strong{font-size:clamp(10px,1.15vw,16px);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.investmentTreemapGrid .mapTile .tileHeading img{width:clamp(14px,2vw,28px);height:clamp(14px,2vw,28px);flex:0 0 auto;object-fit:contain;}
+.investmentTreemapGrid .mapTile .mapName{font-size:clamp(8px,.9vw,12px);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.investmentTreemapGrid .mapTile .mapChange{font-size:clamp(9px,1vw,14px);line-height:1.1;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.investmentTreemapGrid .mapTile small{font-size:clamp(8px,.8vw,11px);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.investmentTreemapGrid .mapTile[data-size="tiny"] .mapName,
+.investmentTreemapGrid .mapTile[data-size="tiny"] small,
+.investmentTreemapGrid .mapTile[data-size="tiny"] .tileHeading img{display:none;}
+.investmentTreemapGrid .mapTile[data-size="small"] .mapName,
+.investmentTreemapGrid .mapTile[data-size="small"] small{display:none;}
+.investmentTreemapGrid .mapTile:hover{z-index:2;border-color:var(--ink);filter:brightness(1.08);}
+.investmentHeatmap{display:flex;flex-direction:column;box-sizing:border-box;min-height:0;overflow:hidden;}
+@media(max-width:720px){
+ .investmentTreemapGrid .mapTile{padding:5px;border-width:1px;border-radius:6px;gap:3px;}
+ .investmentTreemapGrid .mapTile .tileHeading img{width:16px;height:16px;}
+}
