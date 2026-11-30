@@ -1,3 +1,4 @@
+import { assessAccountingQuality } from "../sec/accounting-quality";
 import { deriveOfficialReview } from "../sec/events";
 import { getSecResearch, type SecResearchResult } from "../sec/service";
 import type { SecFinancialFact } from "../sec/types";
@@ -167,7 +168,8 @@ export function assessFundamentals(symbol: string, sec: SecResearchResult, price
   }
   const history = sec.history;
   const result = initialEvidence(normalized, "", sec.source, sec.retrievedAt);
-  result.cautions = [];
+  result.accountingQuality = assessAccountingQuality(history, sec.retrievedAt, now);
+  result.cautions = [...result.accountingQuality.cautions];
   if(sec.identity?.entityType==="operating")result.issuerSic=sec.identity.sic;
   const officialReview = deriveOfficialReview(sec.events, sec.cik, now);
   if (officialReview) result.officialReview = officialReview;

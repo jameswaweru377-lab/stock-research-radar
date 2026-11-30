@@ -1,4 +1,4 @@
-import { CurrencyAmount } from "@/components/currency";
+import { AccountingQualityPanel, SecExpandedFacts, SecOwnershipDisclosures } from "@/components/sec-accounting-evidence";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { parseDiscoverySymbol } from "@/lib/sec/discovery-catalog";
@@ -45,12 +45,7 @@ export default async function StockPage({ params }: Props) {
   const profileSource = active ? "SEC daily discovery association" : result.source;
   const secUrl = new URL("https://www.sec.gov/edgar/search/");
   secUrl.hash = "/q=" + encodeURIComponent('"' + stock.name + '"');
-  const financialMetrics = [
-    ["revenue", "Revenue"], ["grossProfit", "Gross profit"], ["operatingIncome", "Operating income"],
-    ["netIncome", "Net income"], ["totalAssets", "Total assets"], ["totalLiabilities", "Total liabilities"],
-    ["cashAndEquivalents", "Cash and equivalents"], ["operatingCashFlow", "Operating cash flow"],
-    ["capitalExpenditures", "Capital expenditures"],
-  ] as const;
+
 
   const reported = ([["revenue", "Revenue"], ["netIncome", "Net income"]] as const).map(([key, label]) => {
     const fact = sec.status === "ok" ? sec.history[key]?.find(f => f.unit === "USD" && f.start && (Date.parse(f.end) - Date.parse(f.start)) / 86400000 >= 300 && (Date.parse(f.end) - Date.parse(f.start)) / 86400000 <= 400) : undefined;
@@ -75,23 +70,13 @@ export default async function StockPage({ params }: Props) {
                 <p className="muted text-xs">{ratio.periodEnd} · {ratio.basis}</p>
               </div>)}
             </div>}
-            <div className="overflow-x-auto">
-              <table className="data-table">
-                <thead><tr><th scope="col">Metric</th><th scope="col">Latest reported value</th><th scope="col">Period ended</th><th scope="col">Filing</th></tr></thead>
-                <tbody>{financialMetrics.map(([key, label]) => {
-                  const fact = sec.history[key]?.[0];
-                  return <tr key={key}><th scope="row" className="font-medium">{label}</th>
-                    <td>{fact ? <CurrencyAmount value={fact.value} unit={fact.unit}/> : <span className="muted">Not reported</span>}</td>
-                    <td>{fact?.end ?? "—"}</td><td>{fact ? <a className="underline" href={fact.sourceUrl} target="_blank" rel="noreferrer">{fact.form} · {fact.filed}</a> : "—"}</td>
-                  </tr>;
-                })}</tbody>
-              </table>
-            </div>
+            <SecExpandedFacts history={sec.history}/>
 
           </>
         )}
       </section>
 
+      <AccountingQualityPanel evidence={sec.status === "ok" ? sec.accountingQuality : undefined}/>
       {/^(financials)$/i.test(stock.sector) && /bank/i.test(stock.industry) && <BankAnalysisPanel symbol={stock.symbol} sec={sec} />}
       <FilingDiligencePanel sector={stock.sector} industry={stock.industry} sec={sec} />
   </>;
@@ -113,7 +98,7 @@ export default async function StockPage({ params }: Props) {
     </section>
     <IssuerEventsPanel symbol={stock.symbol} evidence={sec.status === "ok" ? sec.events : undefined} />
   </>;
-  const ownership = <OwnershipPanel evidence={sec.status === "ok" ? sec.ownership : undefined} />;
+  const ownership = <><OwnershipPanel evidence={sec.status === "ok" ? sec.ownership : undefined}/><SecOwnershipDisclosures evidence={sec.status === "ok" ? sec.disclosures : undefined}/></>;
   return <StockDetailWorkspace key={stock.symbol}
     stock={{ symbol: stock.symbol, name: stock.name, sector: stock.sector, industry: stock.industry, question: stock.question, risk: stock.risk }}
     profileSource={profileSource} reported={reported} financials={financials} filings={filings} ownership={ownership}/>;

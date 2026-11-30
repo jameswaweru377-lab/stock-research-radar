@@ -1,11 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { normalizeAlpacaSnapshots, parseMarketSymbols } from "./alpaca";
+import { describe, expect, it, vi } from "vitest";
+import { getAlpacaSnapshots, normalizeAlpacaSnapshots, parseMarketSymbols } from "./alpaca";
 
 describe("Alpaca IEX snapshot normalization", () => {
   it("uses the latest trade and preserves its source timestamp", () => {
     const quotes = normalizeAlpacaSnapshots({
       AAPL: { latestTrade: { p: 210, t: "2026-11-28T15:30:00Z" }, prevDailyBar: { c: 200 } },
-    });
+    }, new Date("2026-11-30T16:00:00Z"));
     expect(quotes.AAPL).toMatchObject({ symbol: "AAPL", price: 210, previousClose: 200 });
     expect(quotes.AAPL.changePercent).toBeCloseTo(5, 8);
     expect(quotes.AAPL.asOf).toBe("2026-11-28T15:30:00Z");
@@ -15,7 +15,7 @@ describe("Alpaca IEX snapshot normalization", () => {
       AAPL: { prevDailyBar: { c: 200 } },
       MSFT: { latestTrade: { p: 0, t: "2026-11-28T15:30:00Z" } },
       TSLA: { latestTrade: { p: 300, t: "not-a-date" } },
-    })).toEqual({});
+    }, new Date("2026-11-30T16:00:00Z"))).toEqual({});
   });
   it("validates, normalizes and caps symbol batches to 30", () => {
     expect(parseMarketSymbols("aapl, MSFT,AAPL")).toEqual(["AAPL", "MSFT"]);
@@ -29,7 +29,85 @@ it("preserves a provider previous-session bar timestamp without inventing one",(
  const quotes=normalizeAlpacaSnapshots({
   AAPL:{latestTrade:{p:210,t:"2026-11-30T15:20:00Z"},prevDailyBar:{c:200,t:"2026-11-27T05:00:00Z"}},
   MSFT:{latestTrade:{p:300,t:"2026-11-30T15:20:00Z"},prevDailyBar:{c:290,t:"bad"}},
- });
+ }, new Date("2026-11-30T16:00:00Z"));
  expect(quotes.AAPL.previousCloseAsOf).toBe("2026-11-27T05:00:00Z");
  expect(quotes.MSFT.previousCloseAsOf).toBeNull();
+});
+
+describe("additional IEX market evidence (same snapshot)", () => {
+  const now = new Date("2026-11-30T15:22:05Z");
+  const trade = { p: 210, t: "2026-11-30T15:22:00Z", s: 18 };
+  const minute = { t: "2026-11-30T15:21:00Z", o: 209, h: 211, l: 208, c: 210, v: 200, vw: 209.6, n: 10 };
+  const daily = { ...minute, t: "2026-11-30T05:00:00Z", v: 10000 };
+  const previous = { ...minute, t: "2026-11-27T05:00:00Z", c: 200, l: 199 };
+  it("separates trade, bid/ask, raw minute and dated daily aggregates", () => {
+    const quote = normalizeAlpacaSnapshots({
+      AAPL: { latestTrade: trade, latestQuote: { t: "2026-11-30T15:21:59.123456789Z", bp: 209.9, ap: 210.1, bs: 13, as: 12 }, minuteBar: minute, dailyBar: daily, prevDailyBar: previous },
+    }, now).AAPL.marketEvidence!;
+    expect(quote).toMatchObject({ source: "Alpaca IEX snapshot", feed: "IEX", currency: "USD", retrievedAt: now.toISOString(), adjustmentMethod: "raw" });
+    expect(quote.latestTrade).toMatchObject({ price: 210, size: 18, asOf: trade.t, session: "regular", status: "current" });
+    expect(quote.latestQuote).toMatchObject({ bid: 209.9, ask: 210.1, bidSize: 13, askSize: 12, sizeUnit: "shares", asOf: "2026-11-30T15:21:59.123456789Z", session: "regular", status: "current" });
+    expect(quote.latestQuote?.spread).toBeCloseTo(0.2);
+    expect(quote.latestQuote?.spreadPercent).toBeCloseTo(0.2 / 210 * 100);
+    expect(quote.minuteBar).toMatchObject({ asOf: minute.t, session: "regular", status: "current", open: 209, high: 211, low: 208, close: 210, volume: 200, vwap: 209.6, tradeCount: 10 });
+    expect(quote.dailyBar).toMatchObject({ asOf: daily.t, session: "daily aggregate", status: "partial", volume: 10000 });
+    expect(quote.previousDailyBar).toMatchObject({ asOf: previous.t, session: "daily aggregate", status: "historical", close: 200 });
+  });
+  it("does not revive a prior quote through a current trade, or label an extended trade regular", () => {
+    const evidence = normalizeAlpacaSnapshots({ AAPL: {
+      latestTrade: { ...trade, t: "2026-11-30T13:10:00Z" },
+      latestQuote: { t: "2026-11-27T17:59:00Z", bp: 208, ap: 209, bs: 13, as: 12 },
+      minuteBar: { ...minute, t: "2026-11-30T13:09:00Z" },
+    } }, new Date("2026-11-30T13:10:05Z")).AAPL.marketEvidence!;
+    expect(evidence.latestTrade).toMatchObject({ session: "pre-market", status: "current" });
+    expect(evidence.latestQuote).toMatchObject({ session: "regular", status: "stale", asOf: "2026-11-27T17:59:00Z" });
+    expect(evidence.minuteBar).toMatchObject({ session: "pre-market" });
+    const earlyClose = normalizeAlpacaSnapshots({AAPL: {latestTrade: {...trade,t:"2026-11-27T19:00:00Z"}}}, new Date("2026-11-27T19:01:00Z")).AAPL.marketEvidence!;
+    expect(earlyClose.latestTrade).toMatchObject({session:"after-hours",status:"current"});
+  });
+  it("rejects future timestamps, invalid bars and crossed spreads, keeps missing units unknown", () => {
+    const quote = normalizeAlpacaSnapshots({
+      AAPL: { latestTrade: { ...trade, s: -1 }, latestQuote: { t: trade.t, bp: 211, ap: 209, bs: -1, as: 1 }, minuteBar: { ...minute, h: 100 }, dailyBar: { ...daily, v: -1, vw: NaN, n: -1 }, prevDailyBar: { ...previous, t: daily.t } },
+      MSFT: { latestTrade: { p: 100, t: "2026-11-30T15:23:00Z" }},
+      GOOG: { latestTrade: trade, currency: "EUR" },
+    }, now);
+    expect(quote.AAPL.marketEvidence?.latestTrade.size).toBeNull();
+    expect(quote.AAPL.marketEvidence?.latestQuote).toMatchObject({spread:null,spreadPercent:null,bidSize:null});
+    expect(quote.AAPL.marketEvidence?.minuteBar).toBeNull();
+    expect(quote.AAPL.marketEvidence?.dailyBar).toMatchObject({volume:null,vwap:null,tradeCount:null});
+    expect(quote.AAPL.marketEvidence?.previousDailyBar).toBeNull();
+    expect(quote.MSFT).toBeUndefined();
+    expect(quote.GOOG).toBeUndefined();
+    expect(normalizeAlpacaSnapshots({AAPL:{latestTrade:trade, latestQuote:{t:"2026-11-30T15:23:00Z",bp:209,ap:211}}},now).AAPL.marketEvidence?.latestQuote).toBeNull();
+  });
+  it("does not mark a latest observation current on a holiday, outside the observation session, or after its freshness window", () => {
+    const holiday = normalizeAlpacaSnapshots({AAPL: {latestTrade:{...trade,t:"2026-11-26T15:00:00Z"}}}, new Date("2026-11-26T15:01:00Z")).AAPL.marketEvidence!;
+    expect(holiday.latestTrade).toMatchObject({session:"outside",status:"stale"});
+    const afterOpen = normalizeAlpacaSnapshots({AAPL: {latestTrade:{...trade,t:"2026-11-30T14:29:45Z"}}}, new Date("2026-11-30T14:31:00Z")).AAPL.marketEvidence!;
+    expect(afterOpen.latestTrade).toMatchObject({session:"pre-market",status:"stale"});
+    expect(normalizeAlpacaSnapshots({AAPL: {latestTrade:trade}}, new Date("2026-11-30T15:38:00Z")).AAPL.marketEvidence?.latestTrade.status).toBe("stale");
+  });
+});
+
+it("requests only the existing IEX snapshot, pins USD and excludes unexpected stock identities", async () => {
+  vi.stubEnv("ALPACA_API_KEY", "example-key");
+  vi.stubEnv("ALPACA_API_SECRET", "example-secret");
+  const trade = { p: 19, t: "2026-11-27T16:00:00Z" };
+  const fetcher = vi.fn(async (input: URL) => {
+    expect(input.origin + input.pathname).toBe("https://data.alpaca.markets/v2/stocks/snapshots");
+    expect(Object.fromEntries(input.searchParams)).toEqual({ symbols: "AAPL,MSFT", feed: "iex", currency: "USD" });
+    return new Response(JSON.stringify({
+      AAPL: { latestTrade: trade }, MSFT: { latestTrade: trade, symbol: "EXEL" }, EXEL: { latestTrade: trade },
+    }), { headers: { "Content-Type": "application/json" } });
+  });
+  vi.stubGlobal("fetch", fetcher);
+  vi.setSystemTime(new Date("2026-11-30T16:00:00Z"));
+  try {
+    const quotes = await getAlpacaSnapshots(["AAPL", "MSFT"]);
+    expect(Object.keys(quotes)).toEqual(["AAPL"]);
+    expect(quotes.AAPL.marketEvidence?.feed).toBe("IEX");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await expect(getAlpacaSnapshots(["AAPL,MSFT"])).rejects.toThrow("Invalid");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  } finally { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); }
 });

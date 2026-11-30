@@ -23,6 +23,9 @@ describe("SEC research event integration", () => {
     if (result.status !== "ok") throw new Error("Unavailable");
     expect(result.events?.status).toBe("ok");
     expect(result.ownership?.status).toBe("unavailable");
+    expect(result.disclosures).toMatchObject({cik: result.cik, checkedAt: result.retrievedAt, records: []});
+    expect(result.accountingQuality?.status).toBe("unavailable");
+    expect(result.accountingQuality?.retrievedAt).toBe(result.retrievedAt);
     expect(mocks.tickers).toHaveBeenCalledOnce();
     expect(mocks.facts).toHaveBeenCalledOnce();
     expect(mocks.submissions).toHaveBeenCalledOnce();

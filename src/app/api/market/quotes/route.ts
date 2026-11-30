@@ -1,3 +1,4 @@
+import { privateEnabled } from "@/lib/private-session";
 import { NextResponse } from "next/server";
 import { getAlpacaSnapshots, parseMarketSymbols } from "@/lib/market/alpaca";
 
@@ -8,7 +9,12 @@ export async function GET(request: Request) {
   const symbols = parseMarketSymbols(url.searchParams.get("symbols"));
   if (!symbols) return NextResponse.json({ status: "error", reason: "Provide 1–30 valid comma-separated stock symbols." }, { status: 400 });
   try {
-    const quotes = await getAlpacaSnapshots(symbols);
+    const snapshots = await getAlpacaSnapshots(symbols);
+    // Enriched market observations are personal-use only; the private proxy authorizes the owner.
+    const quotes = privateEnabled() ? snapshots : Object.fromEntries(Object.entries(snapshots).map(([symbol,quote])=>{
+      const {marketEvidence,...existingQuote}=quote; void marketEvidence;
+      return [symbol,existingQuote];
+    }));
     return NextResponse.json({
       status: "ok", source: "Alpaca IEX", feed: "IEX",
       retrievedAt: new Date().toISOString(), quotes,

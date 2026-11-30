@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
 import {currentSessionQuote,type SessionQuote} from "../lib/market/session-quote";
+import {marketSnapshotEvidence} from "../lib/market/snapshot-display";
 import {marketSessionOpen} from "../lib/studio/market-session";
 
 /** A bounded quote-only refresh, independent of financial screening and AI. */
@@ -39,15 +40,19 @@ export function useSessionQuoteReading(symbols:readonly string[],interval=600_00
   document.addEventListener("visibilitychange",tick);
   return ()=>{controller.abort();window.clearInterval(timer);document.removeEventListener("visibilitychange",tick);};
  },[key,interval]);
- const quotes=useMemo(()=>{
+ const reading=useMemo(()=>{
   const result:Record<string,SessionQuote>={};
-  if(state.key!==key)return result;
+  const snapshots:Record<string,NonNullable<ReturnType<typeof marketSnapshotEvidence>>>={};
+  if(state.key!==key)return {quotes:result,snapshots};
   for(const symbol of key.split(",")){
    const quote=currentSessionQuote(state.quotes[symbol],symbol,new Date(state.now));
    if(quote)result[symbol]=quote;
+   const snapshot=marketSnapshotEvidence(state.quotes[symbol],symbol);
+   if(snapshot)snapshots[symbol]=snapshot;
   }
-  return result;
+  return {quotes:result,snapshots};
  },[state,key]);
- return {quotes,checkedAt:state.now};
+ return {...reading,checkedAt:state.now};
 }
 export function useSessionQuotes(symbols:readonly string[],interval=600_000){return useSessionQuoteReading(symbols,interval).quotes;}
+export const useQuoteReadings=useSessionQuoteReading;

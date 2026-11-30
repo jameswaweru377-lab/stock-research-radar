@@ -6,7 +6,9 @@ import { CompanyLogo } from "./company-logo";
 import { useSyncExternalStore, type ReactNode, type KeyboardEvent } from "react";
 import type { CompanyResearch, StudioSnapshot } from "@/lib/studio/types";
 import { companyResearchSummary, companyTabs, companyTabFromHash, safeCompanyForDetails, type CompanyTab } from "@/lib/studio/stock-detail";
-import { useSessionQuotes } from "./use-session-quotes";
+import { useQuoteReadings } from "./use-session-quotes";
+import {AlpacaCorporateActions} from "./alpaca-corporate-actions";
+import {MarketSnapshotView} from "./market-snapshot-view";
 import type { SessionQuote } from "../lib/market/session-quote";
 import { chartReturn, deltaFromReturn } from "@/lib/studio/stock-chart";
 import { percent } from "@/lib/data/format";
@@ -137,7 +139,7 @@ function ValuationPanel({company,reading}:{company:CompanyResearch|null;reading:
 export function StockDetailWorkspace({stock,reported,financials,filings,ownership,profileSource}:{stock:Profile;reported:FinancialPreview[];financials:ReactNode;filings:ReactNode;ownership:ReactNode;profileSource:string}){
   const tab=useSyncExternalStore(subscribeTabs,getTab,serverTab);
   const price=useStockPerformance(stock.symbol);
-  const quotes=useSessionQuotes([stock.symbol],60_000);
+  const {quotes,snapshots:marketSnapshots}=useQuoteReadings([stock.symbol],60_000);
   const reading=useStudioEvidence();
   const snapshot=reading.snapshot;
   const rawCompany=snapshot?.companies.find(c=>c.symbol===stock.symbol);
@@ -162,9 +164,9 @@ export function StockDetailWorkspace({stock,reported,financials,filings,ownershi
         <div className={styles.overviewFooter}><p className="studio-meta">Company profile: {profileSource}. Research priority measures available evidence, not a buy signal or expected return.</p><button type="button" onClick={()=>changeTab("risks")} className="studio-link">Full research &amp; evidence →</button></div>
       </>}
       {tab==="financials"&&financials}
-      {tab==="filings"&&filings}
+      {tab==="filings"&&<>{filings}<AlpacaCorporateActions symbol={stock.symbol}/></>}
       {tab==="news"&&<LatestCompanyDevelopments symbol={stock.symbol} snapshot={snapshot} loading={reading.state==="loading"}/>}
-      {tab==="technicals"&&<StockTechnicals {...price}/>}
+      {tab==="technicals"&&<><StockTechnicals {...price}/><MarketSnapshotView symbol={stock.symbol} automatic={marketSnapshots[stock.symbol]??null}/></>}
       {tab==="valuation"&&<ValuationPanel company={company} reading={reading}/>}
       {tab==="analysts"&&<AnalystInsights symbol={stock.symbol} news={snapshot?.news} now={reading.checkedAt} loading={reading.state==="loading"}/>}
       {tab==="risks"&&<>
