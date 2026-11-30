@@ -58,3 +58,44 @@
 @media(max-width:640px){.allRankedGrid {grid-template-columns:repeat(2,minmax(0,1fr));}.allRankedGrid .mapTile {grid-column:span 1;}.allRankedGrid .mapTile[data-size="medium"] {grid-column:span 2;}.allRankedGrid .mapTile[data-size="large"] {grid-column:span 2;grid-row:span 2;}}
 @container (max-width:420px){.allRankedGrid {grid-template-columns:repeat(2,minmax(0,1fr));}.allRankedGrid .mapTile {grid-column:span 1;}.allRankedGrid .mapTile[data-size="medium"],.allRankedGrid .mapTile[data-size="large"] {grid-column:span 2;}}
 .treemap {container-type:inline-size;}
+
+/* Actual holdings heatmap: compact three-column treemap with dense packing. */
+.investmentTreemapGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 76px;
+  grid-auto-flow: dense;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+}
+.investmentTreemapGrid .mapTile {
+  grid-column: span 1;
+  grid-row: span 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px;
+  overflow: hidden;
+}
+.investmentTreemapGrid .mapTile[data-size="medium"] {
+  grid-column: span 1;
+  grid-row: span 2;
+  justify-content: center;
+}
+.investmentTreemapGrid .mapTile[data-size="large"] {
+  grid-column: span 2;
+  grid-row: span 2;
+  justify-content: center;
+}
+.investmentTreemapGrid .mapTile .tileHeading { gap: 4px; }
+.investmentTreemapGrid .mapTile strong { font-size: 13px; }
+.investmentTreemapGrid .mapTile small { font-size: 10px; }
+@media (max-width: 640px) {
+  .investmentTreemapGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 72px; }
+  .investmentTreemapGrid .mapTile[data-size="large"] { grid-column: span 2; grid-row: span 2; }
+  .investmentTreemapGrid .mapTile[data-size="medium"] { grid-column: span 1; grid-row: span 2; }
+}
+@media (max-width: 360px) {
+  .investmentTreemapGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .investmentTreemapGrid .mapTile { padding: 6px; }
+}
