@@ -40,6 +40,7 @@ describe("investment heatmap sizes", () => {
   it("keeps zero or unknown returns compact and allows small positive moves to be largest", () => {
     expect(sizeInvestmentTiles([{change:0},{change:null},{change:NaN}]).every(x=>x.size==="small")).toBe(true);
     expect(sizeInvestmentTiles([{change:0.1},{change:0.2}])[0].size).toBe("large");
+    expect(sizeInvestmentTiles([{change:6.5},{change:2.5},{change:1.5}]).map(x=>x.size)).toEqual(["large","medium","small"]);
     expect(sizeInvestmentTiles([])).toEqual([]);
   });
 });
