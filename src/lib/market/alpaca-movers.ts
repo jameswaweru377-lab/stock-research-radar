@@ -106,7 +106,7 @@ async function boundedJson(response: Response, maxBytes: number): Promise<unknow
   const length = response.headers.get("content-length");
   if (!response.ok || !response.body || (length !== null && (!/^\\d+$/.test(length) || Number(length) > maxBytes))) {
     await response.body?.cancel().catch(() => {});
-    throw new Error("Alpaca market-data request failed.");
+    throw new Error("Alpaca market-data request failed (HTTP " + response.status + ").");
   }
   const reader = response.body.getReader();
   const decoder = new TextDecoder("utf-8", { fatal: true });
