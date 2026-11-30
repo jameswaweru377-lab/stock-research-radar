@@ -15,3 +15,9 @@ describe('bounded financial evidence collection',()=>{
    expect([...result]).toEqual([['A','A'],['C','C']]);
  });
 });
+
+it("continues other issuers when one provider request is slow", async()=>{
+ const never=new Promise<string>(()=>{});
+ const result=await collectBoundedEvidence(["A","B","C","D"],2,40,async symbol=>symbol==="A"?never:symbol);
+ expect([...result.keys()].sort()).toEqual(["B","C","D"]);
+});

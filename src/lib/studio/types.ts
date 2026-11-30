@@ -74,6 +74,6 @@ export type StudioSnapshot = {
   peerVerification?:PeerVerificationRun;
   modelVersion?: "durable-v2" | "durable-v2.1" | "durable-v2.2";
   generatedAt: string; market: MarketResearch; companies: CompanyResearch[]; news: NewsEvidence;
-  discovery?: {sampleDate:string;asOf:string|null;sampled:number;selected:number;reason:string|null};
+  discovery?: {sampleDate:string;asOf:string|null;sampled:number;selected:number;reason:string|null;issuerScreen?:import("./market-wide-research").IssuerScreenCoverage};
   summary: string; report: { title: string; bullets: string[]; status: "ready" | "partial"; }; liveExecution: false;
 };
