@@ -9,7 +9,8 @@ import { workspaceForPath } from "../lib/studio/workspace-navigation";
 
 const navigation = [
   { href: "/", label: "Overview", icon: "overview" },
-  { href: "/market-discovery", label: "Market discovery", icon: "analysis" },
+  { href: "/market-movers", label: "Market Movers", icon: "analysis" },
+  { href: "/market-discovery", label: "Daily market discovery", icon: "analysis" },
   { href: "/calendar", label: "Earnings calendar", icon: "nightly" },
   { href: "/discover", label: "Discover US listings", icon: "search" },
   { href: "/research-board", label: "Research board", icon: "board" },
@@ -32,7 +33,7 @@ const navigation = [
 const mainNavigation = [
   { href: "/", label: "Overview" },
   { href: "/screener", label: "Research" },
-  { href: "/market-analysis", label: "Market" },
+  { href: "/market-movers", label: "Market Movers" },
   { href: "/watchlist", label: "Watchlist" },
   { href: "/portfolio", label: "Paper portfolio" },
   { href: "/my-investment", label: "My Investment" },
