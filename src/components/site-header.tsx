@@ -115,7 +115,7 @@ export function SiteHeader() {
       <div className="radar-navigation-line">
         <nav aria-label="Main navigation" className="radar-topnav">
           {mainNavigation.map(({ href, label }) => (
-            <Link key={href} href={href} prefetch={href === "/market-analysis" ? false : undefined} className="radar-nav-link" aria-current={isCurrent(pathname, href) ? "page" : undefined} data-workspace-active={!isCurrent(pathname, href) && workspaceForPath(pathname)?.primary === href ? "true" : undefined} onClick={() => setMobileOpen(false)}>
+            <Link key={href} href={href} prefetch={href === "/market-movers" ? false : undefined} className="radar-nav-link" aria-current={isCurrent(pathname, href) ? "page" : undefined} data-workspace-active={!isCurrent(pathname, href) && workspaceForPath(pathname)?.primary === href ? "true" : undefined} onClick={() => setMobileOpen(false)}>
               {label}
             </Link>
           ))}
