@@ -2,7 +2,7 @@ import {describe,expect,it,vi} from "vitest";
 import {dispatchScheduled,workflowStatus} from "./workflow";
 const token="a".repeat(64);
 const env={RADAR_WORKFLOW_ENABLED:"true",RADAR_STUDIO_REPORT_TOKEN:token};
-const time=Date.parse("2026-11-30T08:00:00Z");
+const time=Date.parse("2026-11-30T07:00:00Z");
 describe("Cloudflare research coordinator",()=>{
  it("makes no backend requests outside a schedule or while not configured",async()=>{
   const call=vi.fn();
@@ -19,7 +19,7 @@ describe("Cloudflare research coordinator",()=>{
    expect(init.redirect).toBe("manual");
    expect(new Headers(init.headers).get("Authorization")).toBe("Bearer "+token);
   }
-  expect(JSON.parse(call.mock.calls[1][1].body)).toEqual({version:1,job:"issuer",issuerBatch:100});
+  expect(JSON.parse(call.mock.calls[1][1].body)).toEqual({version:1,job:"report"});
  });
  it("does not dispatch work to an old/unready backend or follow redirects",async()=>{
   const call=vi.fn().mockResolvedValue(new Response(null,{status:401}));
@@ -31,4 +31,15 @@ describe("Cloudflare research coordinator",()=>{
   expect(result.configured).toBe(true);
   expect(JSON.stringify(result)).not.toContain(token);
  });
+});
+it("dispatches only a slot-capable backend during market hours and caps the batch",async()=>{
+ const call=vi.fn().mockResolvedValueOnce(new Response('{"status":"ready","version":1,"issuerSlots":true}')).mockResolvedValueOnce(new Response('{"status":"completed"}'));
+ await dispatchScheduled(Date.parse("2026-11-30T15:30:00Z"),env,call);
+ expect(call).toHaveBeenCalledTimes(2);
+ expect(JSON.parse(call.mock.calls[1][1].body)).toEqual({version:1,job:"issuer",issuerBatch:20,issuerSlot:true});
+});
+it("never dispatches an issuer slot against an older backend",async()=>{
+ const call=vi.fn().mockResolvedValueOnce(new Response('{"status":"ready","version":1}'));
+ await dispatchScheduled(Date.parse("2026-11-30T15:30:00Z"),env,call);
+ expect(call).toHaveBeenCalledTimes(1);
 });
