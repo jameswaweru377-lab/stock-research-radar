@@ -1,5 +1,10 @@
 import { bindings, defineConfig, defineWorker, triggers } from "cf/config";
 
+// Preview uploads do not accept triggers. Keep the schedule for the production
+// branch and local deployments.
+const buildBranch = process.env.WORKERS_CI_BRANCH;
+const previewBuild = Boolean(buildBranch && buildBranch !== "cloudflare-migration");
+
 export default defineConfig({
   worker: defineWorker({
     name: "stock-research-radar",
@@ -11,7 +16,7 @@ export default defineConfig({
       notFoundHandling: "none",
       runWorkerFirst: true,
     },
-    triggers: [triggers.scheduled({ schedule: "*/15 * * * *" })],
+    ...(!previewBuild && { triggers: [triggers.scheduled({ schedule: "*/15 * * * *" })] }),
     env: {
       ASSETS: bindings.assets(),
       RADAR_EDGE_LOGIN_ENABLED: bindings.text("true"),
