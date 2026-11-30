@@ -149,10 +149,6 @@ function ResearchRow({ company, ranked, rank, quote }: { company: CompanyResearc
   const { fundamentals: f, performance: p } = company;
   const quality=accountingHighlights(f.accountingQuality);
   const healthTone = f.financialHealth === "Strong" || f.financialHealth === "Healthy" ? "positive" : f.financialHealth === "Weak" ? "negative" : f.financialHealth === "Mixed" ? "caution" : "neutral";
-  const biotech=/biotech|biopharma|pharma|therapeutic|clinical/i.test(company.industry);
-  const b=f.biotechValuation;
-  const peerLabel = biotech ? "Biotech-specific evidence" : company.peerValuation?.basis === "industry" && company.peerValuation.medianPe !== null && f.pe !== null ? (f.pe < company.peerValuation.medianPe ? "Below peer median" : f.pe > company.peerValuation.medianPe ? "Above peer median" : "At peer median") : company.peerValuation && f.pe !== null ? "Limited peer data" : f.valuation;
-  const valuationTone = f.valuation === "Higher multiple" ? "caution" : f.valuation === "Unassessed" || f.valuation === "Not meaningful" ? "neutral" : "info";
   const status = ranked ? "Evidence assessed" : company.status === "under-review" ? "Under review" : "Evidence incomplete";
   const incompleteReason = company.cautions.find(c=>/ranking (?:paused|withheld)|incomplete|unavailable|requires a fresh/i.test(c)) ?? company.cautions[0] ?? "Evidence not complete";
   return <article className={styles.researchRow} aria-label={`Research profile ${company.symbol}`}>
@@ -173,8 +169,16 @@ function ResearchRow({ company, ranked, rank, quote }: { company: CompanyResearc
         </div>
       </div>
     </div>
-    <div className={styles.healthCell}><p>Financial health</p><Chip kind={healthTone}>{f.financialHealth}</Chip>{quality?<><p className={styles.rowDate}>SEC accounting evidence: {quality.available}/{quality.total}{quality.available===0?" · Unavailable":""}</p>{quality.observations.slice(0,2).map(o=><p key={o.metric} className={styles.rowDate} title={o.basis}>{o.label}: <strong>{accountingValue(o)}</strong> · {o.periodEnd}</p>)}</>:<p className={styles.rowDate}>Expanded accounting evidence: awaiting refresh</p>}</div>
-    <div className={styles.valuationCell}><p>Valuation</p><Chip kind={company.peerValuation?.basis === "neutral" ? "neutral" : valuationTone}>{peerLabel}</Chip>{biotech&&b&&<p className={styles.rowDate}>Cash runway: {b.cashRunwayMonths===null?"Unavailable / non-negative operating cash flow":b.cashRunwayMonths.toFixed(1)+" months (historical burn)"} · Market cap / annual sales: {b.marketCapToAnnualRevenue===null?"Unavailable":b.marketCapToAnnualRevenue.toFixed(1)+"×"} · Market cap / cash: {b.marketCapToCash===null?"Unavailable":b.marketCapToCash.toFixed(1)+"×"} · Research only, score unchanged.</p>}{company.verifiedPeerEvidence&&<p className={styles.rowDate}>Verified SEC / market peers: {company.verifiedPeerEvidence.symbols.join(", ")} · Score {company.verifiedPeerEvidence.beforeScore} → {company.verifiedPeerEvidence.afterScore} · Rank {company.verifiedPeerEvidence.beforeRank} → {company.verifiedPeerEvidence.afterRank}</p>}{ranked&&<p className={styles.rowDate}>Evidence confidence: {evidenceConfidence(company)}{evidenceConfidence(company)==='limited'&&<> · <a href="#ai-verification" className="underline">AI review</a></>}</p>}{!ranked&&<p className={styles.rowDate}>{incompleteReason}</p>}</div>
+    <div className={styles.healthCell}>
+      <div className={styles.healthHeading}><strong>Financial health</strong><Chip kind={healthTone}>{f.financialHealth}</Chip></div>
+      {quality ? <>
+        <p className={styles.rowDate}>SEC accounting evidence: {quality.available}/{quality.total}{quality.available===0?" · Unavailable":""}</p>
+        <div className={styles.healthObservations}>
+          {quality.observations.slice(0,2).map(o=><p key={o.metric} className={styles.rowDate} title={o.basis}>{o.label}: <strong>{accountingValue(o)}</strong> · {o.periodEnd}</p>)}
+        </div>
+      </> : <p className={styles.rowDate}>Expanded accounting evidence: awaiting refresh</p>}
+      <p className={styles.rowDate}>{ranked ? "Evidence confidence: "+evidenceConfidence(company) : incompleteReason}</p>
+    </div>
   </article>;
 }
 function Shortlist({ companies,discovery,quotes={} }: { companies: CompanyResearch[];discovery?:StudioSnapshot["discovery"];quotes?:Record<string,SessionQuote> }) {

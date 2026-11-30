@@ -118,10 +118,17 @@ function KeyFinancials({reported,company,onMore}:{reported:FinancialPreview[];co
 
 function ValuationPanel({company,reading}:{company:CompanyResearch|null;reading:StudioReading}){
   const f=company?.fundamentals;
+  const median = company?.peerValuation?.medianPe;
+  const pe = f?.pe;
+  const industryComparison = company?.peerValuation?.basis==="industry" && median!=null && pe!=null;
+  const assessment = industryComparison ? pe<median?"Below peer median":pe>median?"Above peer median":"At peer median"
+    : company?.peerValuation && pe!=null ? "Limited peer data" : f?.valuation??"Unassessed";
+  const biotech = f?.biotechValuation;
+  const verifiedPeers = company?.verifiedPeerEvidence;
   return <section id="valuation" className={`panel ${styles.articleSection}`}>
     <div className={styles.sectionHeading}><h2>Valuation and financial health</h2><span className="studio-chip">{f?.status??"Unavailable"}</span></div>
     <dl className="studio-stat-grid">
-      <div><dt>Valuation assessment</dt><dd>{company?.peerValuation?.basis==="industry"?"Industry-relative":company?.peerValuation&&f?.pe!=null?"Limited peer data":f?.valuation??"Unassessed"}</dd></div>
+      <div><dt>Valuation assessment</dt><dd>{assessment}</dd></div>
       <div><dt>Annual P/E</dt><dd>{f?.pe!=null&&Number.isFinite(f.pe)?f.pe.toFixed(2)+"x":"Unavailable"}</dd></div>
       <div><dt>Industry peer median P/E</dt><dd>{company?.peerValuation?.medianPe!=null?company.peerValuation.medianPe.toFixed(2)+"x":"Unavailable"}</dd><small>{company?.peerValuation?.sampleCount??0} comparable tracked peers</small></div>
       <div><dt>Price to book</dt><dd>{f?.priceToBook?f.priceToBook.multiple.toFixed(2)+"x":"Unavailable"}</dd>{f?.priceToBook&&<small>Equity {f.priceToBook.equityAsOf} · Shares {f.priceToBook.sharesAsOf}</small>}</div>
@@ -131,6 +138,12 @@ function ValuationPanel({company,reading}:{company:CompanyResearch|null;reading:
       <div><dt>Annual profit growth</dt><dd>{percent(f?.profitGrowth??null)}</dd></div>
       <div><dt>Debt to assets</dt><dd>{percent(f?.debtToAssets??null)}</dd></div>
     </dl>
+    {biotech&&<><h3>Biotech valuation</h3><dl className="studio-stat-grid">
+      <div><dt>Cash runway</dt><dd>{biotech.cashRunwayMonths===null?"Unavailable / non-negative operating cash flow":biotech.cashRunwayMonths.toFixed(1)+" months"}</dd><small>Based on historical operating cash flow</small></div>
+      <div><dt>Market cap / annual sales</dt><dd>{biotech.marketCapToAnnualRevenue===null?"Unavailable":biotech.marketCapToAnnualRevenue.toFixed(1)+"×"}</dd></div>
+      <div><dt>Market cap / cash</dt><dd>{biotech.marketCapToCash===null?"Unavailable":biotech.marketCapToCash.toFixed(1)+"×"}</dd></div>
+    </dl></>}
+    {verifiedPeers&&<p className="studio-meta">Verified SEC / market peers: {verifiedPeers.symbols.join(", ")} · Score {verifiedPeers.beforeScore} → {verifiedPeers.afterScore} · Rank {verifiedPeers.beforeRank} → {verifiedPeers.afterRank}</p>}
     <p className="studio-meta">{f?.source??"SEC EDGAR"} · Financial period {f?.asOf??"Unavailable"} · Assessment {evidenceTime(reading.snapshot?.generatedAt)}</p>
     <p>Annual P/E is compared only with at least three matched peers in the same industry, fiscal period and price session. Sparse coverage uses a neutral valuation contribution. P/B is an approximate reported common-equity multiple. Forward and historical P/E require verified estimates or point-in-time earnings and prices.</p>
     {f&&<><h3 className="font-semibold">Evidence highlights</h3>{f.reasons.length?<ul className="list-disc space-y-2 pl-5">{f.reasons.map((reason,i)=><li key={i}>{reason}</li>)}</ul>:<p className="muted">No supported strengths in the available record.</p>}
