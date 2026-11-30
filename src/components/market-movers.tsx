@@ -26,7 +26,7 @@ function MoversTable({ title, rows, side }: { title: string; rows: MarketMover[]
           <th scope="row" className="min-w-40">
             <Link href={`/discover/${encodeURIComponent(row.symbol)}`} className="flex items-center gap-2 no-underline hover:underline">
               <CompanyLogo symbol={row.symbol} size={25}/>
-              <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}</span><span className="block max-w-44 truncate text-xs font-normal muted">{row.name}</span></span>
+              <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}</span><span className="block max-w-44 truncate text-xs font-normal muted">{row.name}</span><span className="block text-[10px] font-normal muted">{row.exchange}</span></span>
             </Link>
           </th>
           <td className="whitespace-nowrap text-right tabular-nums">{money(row.price)}</td>
@@ -55,8 +55,12 @@ export function MarketMovers() {
   useEffect(() => {
     const controller = new AbortController();
     let busy = false;
+    let lastRequest = 0;
     const tick = async () => {
       if (controller.signal.aborted || document.visibilityState !== "visible" || busy) return;
+      const now = Date.now();
+      if (!marketSessionOpen(new Date(now)) && now - lastRequest < 60_000) return;
+      lastRequest = now;
       busy = true;
       try { await refresh(controller.signal); } finally { busy = false; }
     };
@@ -81,7 +85,7 @@ export function MarketMovers() {
       </div>
       <div className="text-right">
         <p className="font-semibold text-sm tabular-nums">10-second refresh</p>
-        <p className="muted text-xs">Updates while this page is visible</p>
+        <p className="muted text-xs">10 seconds during market hours</p>
       </div>
     </section>
 
