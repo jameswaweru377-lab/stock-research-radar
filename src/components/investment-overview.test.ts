@@ -1,4 +1,5 @@
 import {describe,it,expect} from "vitest";
+import {portfolioHistoryInRange} from "./portfolio-overview-controls";
 import {investmentHistory} from "./investment-overview";
 describe("actual investment history",()=>{
  it("only charts recorded values in one currency, sorted and deduplicated",()=>{
@@ -27,4 +28,15 @@ it("uses the current-holdings estimate when actual history is too short and neve
  const recorded=[{date:"2026-11-28T07:37:00Z",value:4850},...history];
  expect(investmentDisplaySeries(recorded,comparison,"all")).toEqual({kind:"recorded",points:recorded});
  expect(investmentDisplaySeries(recorded,comparison,"1d")).toEqual({kind:"estimate",points:comparison});
+});
+
+it("filters recorded chart windows relative to the latest available observation", () => {
+  const history = [
+    { date: "2026-10-20T15:00:00Z", value: 100 },
+    { date: "2026-11-25T15:00:00Z", value: 110 },
+    { date: "2026-11-30T15:00:00Z", value: 120 },
+  ];
+  expect(portfolioHistoryInRange(history, "1d")).toEqual(history.slice(-1));
+  expect(portfolioHistoryInRange(history, "1w")).toEqual(history.slice(-2));
+  expect(portfolioHistoryInRange(history, "all")).toEqual(history);
 });
