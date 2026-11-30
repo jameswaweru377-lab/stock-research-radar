@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appendInvestmentObservation, investmentSessionHoldingsKey, investmentSessionReading } from "./investment-session";
+import { appendInvestmentObservation, investmentSessionHoldingsKey, investmentSessionReading, parseInvestmentSession } from "./investment-session";
 import type { AlpacaQuote } from "./alpaca";
 
 const holdings = [{ ticker: "AAPL", shares_displayed: "2" }, { ticker: "MSFT", shares_displayed: 0.5 }];
@@ -55,7 +55,6 @@ describe("actual portfolio intraday chart", () => {
   });
 });
 
-import {parseInvestmentSession} from "./investment-session";
 it("restores only validated observations for the current holdings and market date",()=>{
  const now=new Date("2026-11-30T15:02:00Z");
  const record={date:"2026-11-30",holdingsKey:key,observations:[{date:"2026-11-30T15:00:00.000Z",value:330,change:30,returnPercent:10,oldestTradeAt:"2026-11-30T15:00:00.000Z"}]};
