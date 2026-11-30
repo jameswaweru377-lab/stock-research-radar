@@ -115,7 +115,7 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
           <div className={heat.tileHeading}><strong>{symbol}</strong><CompanyLogo symbol={symbol} size={24}/></div>
           <span className={heat.mapName}>{String(row.company??symbol)}</span><span className={heat.mapChange}>{pct(change)}</span><small>{money(value)}</small>
         </Link>;
-      })}</div>)}</div>:<p className={styles.empty} role="status">{data?"No actual holdings.":message||"Private portfolio unavailable."}</p>}
+      })}{Array.from({length:3-row.length},(_,i)=><div className={heat.investmentTreemapSpacer} key={i} aria-hidden="true" />)}</div>)}</div>:<p className={styles.empty} role="status">{data?"No actual holdings.":message||"Private portfolio unavailable."}</p>}
       <p className={styles.provenance}>Alpaca IEX · {valuation?.covered??0}/{holdings.length} prices covered · Last request: {priceTime??"Unavailable"}</p>
     </section>
   </div>;
