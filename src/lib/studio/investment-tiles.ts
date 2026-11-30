@@ -5,17 +5,17 @@ function worst(row:number[],side:number):number{
  const sum=row.reduce((a,b)=>a+b,0),max=Math.max(...row),min=Math.min(...row);
  return Math.max((side*side*max)/(sum*sum),(sum*sum)/(side*side*min));
 }
-function placeRow(row:number[],rect:Rect,total:number):{rects:Rect[];remaining:Rect}{
+function placeRow(row:number[],rect:Rect):{rects:Rect[];remaining:Rect}{
  const sum=row.reduce((a,b)=>a+b,0),rects:Rect[]=[];
  if(rect.width>=rect.height){
-  const stripWidth=rect.height?sum/(total*rect.height):0;
+  const stripWidth=rect.height?sum/rect.height:0;
   let y=rect.y;
-  for(const area of row){const h=stripWidth>0?area/(total*stripWidth):0;rects.push({x:rect.x,y,width:stripWidth,height:h});y+=h;}
+  for(const area of row){const h=stripWidth>0?area/stripWidth:0;rects.push({x:rect.x,y,width:stripWidth,height:h});y+=h;}
   return {rects,remaining:{x:rect.x+stripWidth,y:rect.y,width:Math.max(0,rect.width-stripWidth),height:rect.height}};
  }
- const stripHeight=rect.width?sum/(total*rect.width):0;
+ const stripHeight=rect.width?sum/rect.width:0;
  let x=rect.x;
- for(const area of row){const w=stripHeight>0?area/(total*stripHeight):0;rects.push({x,y:rect.y,width:w,height:stripHeight});x+=w;}
+ for(const area of row){const w=stripHeight>0?area/stripHeight:0;rects.push({x,y:rect.y,width:w,height:stripHeight});x+=w;}
  return {rects,remaining:{x:rect.x,y:rect.y+stripHeight,width:rect.width,height:Math.max(0,rect.height-stripHeight)}};
 }
 /** Squarified treemap. Positive daily movers receive area in proportion to their move; negative movers retain a smaller minimum area. */
@@ -40,7 +40,7 @@ export function sizeInvestmentTiles<T extends {change:number|null}>(tiles:readon
    row.push(candidate);rowArea+=candidate;cursor++;
   }
   if(!row.length){row.push(areas[cursor]);rowArea=areas[cursor];cursor++;}
-  const placed=placeRow(row,remaining,10000);
+  const placed=placeRow(row,remaining);
   for(let i=0;i<placed.rects.length;i++)positioned.set(cursor-row.length+i,placed.rects[i]);
   remaining=placed.remaining;
  }
