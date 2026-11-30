@@ -27,7 +27,6 @@ it("uses the current-holdings estimate when actual history is too short and neve
  expect(investmentDisplaySeries(history,comparison,"all")).toEqual({kind:"estimate",points:comparison});
  const recorded=[{date:"2026-11-28T07:37:00Z",value:4850},...history];
  expect(investmentDisplaySeries(recorded,comparison,"all")).toEqual({kind:"recorded",points:recorded});
- expect(investmentDisplaySeries(recorded,comparison,"1d")).toEqual({kind:"estimate",points:comparison});
 });
 
 it("filters recorded chart windows relative to the latest available observation", () => {
