@@ -14,6 +14,7 @@ import type {ActualInvestment} from "../lib/actual-investment";
 import styles from "./studio-dashboard.module.css";
 import heat from "./market-heatmap.module.css";
 
+const sessionClock = new Intl.DateTimeFormat("en-KE", {timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const pct=(n:number|null)=>n===null?"Unavailable":(n>0?"+":"")+n.toFixed(2)+"%";
 export function investmentHistory(history:ActualInvestment["history"],currency:string){
   const points=new Map<number,number>();
@@ -41,9 +42,8 @@ export function currentHoldingsChart(holdings:ActualInvestment["holdings"],quote
   if(new Set(latest.map(t=>nyDay.format(t))).size!==1||new Set(prior.map(t=>nyDay.format(t))).size!==1||Math.max(...prior)>=Math.min(...latest))return [];
   return [{date:new Date(Math.max(...prior)).toISOString(),value:valuation.total-valuation.dailyChange},{date:new Date(Math.max(...latest)).toISOString(),value:valuation.total}];
 }
-export function investmentDisplaySeries(history:ChartPoint[],comparison:ChartPoint[],period:PortfolioRange):{kind:"recorded"|"estimate"|"unavailable";points:ChartPoint[]}{
+export function investmentDisplaySeries(history:ChartPoint[],comparison:ChartPoint[],period:Exclude<PortfolioRange,"1d">):{kind:"recorded"|"estimate"|"unavailable";points:ChartPoint[]}{
   const points=portfolioHistoryInRange(history,period);
-  if(period==="1d"&&comparison.length>=2)return {kind:"estimate",points:comparison};
   if(points.length>=2)return {kind:"recorded",points};
   if(comparison.length>=2)return {kind:"estimate",points:comparison};
   return {kind:"unavailable",points};
@@ -58,16 +58,20 @@ function PriceComparison({prior,current,format}:{prior:number;current:number;for
   </figure>;
 }
 export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
-  const {data,message,quotes,priceTime,priceMessage,refresh}=useActualInvestment();
+  const {data,message,quotes,priceTime,priceMessage,refresh,sessionReading}=useActualInvestment(true);
   const {format,currency,rate}=useCurrency();
-  const [period,setPeriod]=useState<PortfolioRange>("all");
+  const [period,setPeriod]=useState<PortfolioRange>("1d");
   const valuation=data?valueInvestment(data.holdings,quotes):null;
   const money=(v:number|null)=>v===null?"Unavailable":format(v);
   const native=data?.overview.reporting_currency==="USD"?"USD":"KES";
   const recorded=data?[...data.history,{retrieved_at_utc:data.overview.retrieved_at_utc,portfolio_value:data.overview.portfolio_value,currency:data.overview.reporting_currency}]:[];
   const history=investmentHistory(recorded,native);
   const comparison=currentHoldingsChart(data?.holdings??[],quotes);
-  const series=investmentDisplaySeries(history,comparison,period);
+  const series=period==="1d"?null:investmentDisplaySeries(history,comparison,period);
+  const sessionChange=sessionReading.latest?.change??null;
+  const sessionTime=sessionReading.latest?.date;
+  const oldestTradeTime=sessionReading.latest?.oldestTradeAt;
+  const checkedTime=sessionTime?sessionClock.format(new Date(sessionTime))+" EAT":null;
   const historyMoney=(v:number)=>new Intl.NumberFormat("en-KE",{style:"currency",currency:native}).format(v);
   const canCompare=Boolean(data?.holdings.length)&&valuation?.total!=null&&valuation.dailyChange!==null;
   const prior=canCompare?valuation!.total!-valuation!.dailyChange!:null;
@@ -85,11 +89,18 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
       <PortfolioOverviewValues valueLabel="Estimated current value" value={valuation?.total??null}
         totalReturn={valuation?.totalReturn??null} profitLoss={valuation?.profitLoss??null}
         formatMoney={format} formatPercent={pct}/>
-      <p className={styles.description}>Daily change: {money(valuation?.dailyChange??null)} · {pct(valuation?.dailyReturn??null)}</p>
-      {series.kind==="recorded"?<WorkspaceChart points={series.points} label="Recorded actual portfolio values" format={historyMoney}/>:series.kind==="estimate"?<WorkspaceChart points={series.points} label="Current holdings estimated value at previous close and latest observed trades" format={format}/>:prior!==null&&valuation?.total!=null?<PriceComparison prior={prior} current={valuation.total} format={format}/>:<p className={styles.empty} role="status">Waiting for two valid recorded observations or complete previous-close and latest prices.</p>}
+      <p className={styles.description}>Today’s US session: <strong data-tone={sessionChange===null?"muted":sessionChange>0?"positive":sessionChange<0?"negative":"neutral"}>
+        {money(sessionChange)} · {pct(sessionReading.latest?.returnPercent??null)}
+      </strong></p>
+      {period==="1d"?(sessionReading.points.length
+        ? <WorkspaceChart points={sessionReading.points} label="Observed investment value this US session" intraday format={format}/>
+        : <p className={styles.source} role="status">Waiting for a complete current-session portfolio observation.</p>)
+        :series?.kind==="recorded"?<WorkspaceChart points={series.points} label="Recorded actual portfolio values" format={historyMoney}/>:series?.kind==="estimate"?<WorkspaceChart points={series.points} label="Current holdings estimated value at previous close and latest observed trades" format={format}/>:prior!==null&&valuation?.total!=null?<PriceComparison prior={prior} current={valuation.total} format={format}/>:<p className={styles.empty} role="status">Waiting for two valid recorded observations or complete previous-close and latest prices.</p>}
       <PortfolioChartRanges label="Investment history period" range={period} onChange={setPeriod}/>
       <p className={styles.provenance}>Total return and profit / loss are estimates for open holdings, based on their recorded purchase costs.</p>
-      <p className={styles.provenance}>{series.kind==="recorded"?"Historical chart: recorded Google Finance snapshots in "+native+". Purchases and sales can affect value.":series.kind==="estimate"||prior!==null?"Current holdings estimate · Alpaca IEX previous close and latest available trades, using today's share quantities. Not historical portfolio performance. "+(period!=="1d"?"Not enough recorded history for the selected period. ":""):"Recorded portfolio history unavailable or incomplete."} Last holdings sync: {String(data?.overview.retrieved_at_utc??"Unavailable")}. {priceMessage}{currency==="KES"&&!rate?" Exchange rate unavailable.":""}</p>
+      <p className={styles.provenance}>Alpaca IEX · {sessionReading.open?"Quotes checked every minute while visible.":"Automatic checks pause outside the US session."} {checkedTime?"Last complete session observation: "+checkedTime+". ":""}{oldestTradeTime?"Oldest trade used: "+sessionClock.format(new Date(oldestTradeTime))+" EAT. ":""}Session change compares the same share quantities with the prior close.</p>
+      {series&&<p className={styles.provenance}>{series.kind==="recorded"?"Historical chart: recorded Google Finance snapshots in "+native+". Purchases and sales can affect value.":series.kind==="estimate"||prior!==null?"Not enough recorded history for the selected period. Showing a current-holdings comparison using Alpaca IEX prices.":"Recorded portfolio history unavailable or incomplete."}</p>}
+      <p className={styles.provenance}>Last holdings sync: {String(data?.overview.retrieved_at_utc??"Unavailable")}. {priceMessage}{currency==="KES"&&!rate?" Exchange rate unavailable.":""}</p>
       <Link href="/my-investment" className={styles.more}>Open My Investment →</Link>
     </section>
     {paper}
