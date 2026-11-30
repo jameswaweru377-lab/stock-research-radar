@@ -73,7 +73,7 @@ export function sizeInvestmentTiles<T extends { change: number | null }>(tiles: 
   const max = Math.max(0, ...tiles.map(magnitude));
   return [...tiles].sort((a, b) => magnitude(b) - magnitude(a)).map(tile => {
     const ratio = max > 0 ? magnitude(tile) / max : 0;
-    const size = ratio >= .75 ? "large" : ratio >= .33 ? "medium" : "small";
+    const size = ratio >= .65 ? "large" : ratio >= .25 ? "medium" : "small";
     return { tile, size };
   });
 }
