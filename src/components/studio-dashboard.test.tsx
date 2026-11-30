@@ -16,7 +16,12 @@ describe("Research Studio display", () => {
     const result = sortResearchEvidence([...snapshot.companies, stale]);
     expect(result.ranked.map(c=>c.symbol)).toEqual(["HIGH","LOW"]);
     expect(result.attention.map(c=>c.symbol)).toEqual(["FLAG","MISS","STALE"]);
-    const markup = renderToStaticMarkup(<StudioDashboardView snapshot={snapshot} state="ready" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
+    const limited: CompanyResearch["methodology"] = {
+      version:"durable-v2.2",components:{financialHealth:80,growth:80,valuation:50,trend:80,risk:80},
+      forwardEvidence:"unassessed",catalysts:[],confidence:"limited",
+    };
+    const view = {...snapshot,companies:snapshot.companies.map(c=>c.symbol==="HIGH"?{...c,methodology:limited}:c)};
+    const markup = renderToStaticMarkup(<StudioDashboardView snapshot={view} state="ready" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
     expect(markup).toContain("Research shortlist heatmap");
     expect(markup.indexOf("My investment heatmap")).toBeLessThan(markup.indexOf("How companies compare"));
     expect(markup.indexOf("My investment overview")).toBeLessThan(markup.indexOf("Needs attention"));
@@ -30,6 +35,11 @@ describe("Research Studio display", () => {
     expect(markup).not.toContain("<h3>Cautions</h3>");
     expect(markup).not.toContain('href="/stocks/HIGH#risks"');
     expect(markup).not.toContain("View evidence");
+    const row = markup.split('aria-label="Research profile HIGH"')[1].split("</article>")[0];
+    expect(row).toContain("Financial health");
+    expect(row).toContain("Evidence confidence: limited");
+    expect(row).not.toContain(">Valuation<");
+    expect(row).not.toContain("AI review");
     expect(markup.indexOf("My investment overview")).toBeLessThan(markup.indexOf("Paper portfolio"));
     expect(markup.indexOf("Paper portfolio")).toBeLessThan(markup.indexOf("My investment heatmap"));
     expect(markup.indexOf("My investment heatmap")).toBeLessThan(markup.indexOf("Your research shortlist"));
