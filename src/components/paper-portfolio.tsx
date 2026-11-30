@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
 import {useSessionQuoteReading} from "./use-session-quotes";
+import {usePaperMarket,usePaperQuoteSymbols} from "./use-paper-session";
 import {normalizeSymbol} from "../lib/data/symbol";
-import {prepareQuotedPaperOrder,confirmQuotedPaperOrder,quotedPaperEquity,maximumQuotedPurchase} from "../lib/market/quoted-paper-order";
+import {prepareQuotedPaperOrder,confirmQuotedPaperOrder,maximumQuotedPurchase} from "../lib/market/quoted-paper-order";
 import { useCurrency } from "./currency";
 
 import { useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
@@ -70,9 +71,18 @@ export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
   const [quantity,setQuantity]=useState("1");
   const [quotedProposal,setQuotedProposal]=useState<Proposal|null>(null);
   const [quotedNotice,setQuotedNotice]=useState<Notice>(null);
-  const {quotes,checkedAt}=useSessionQuoteReading([quoteSymbol,...(portfolio?.positions.map(p=>p.symbol)??[])],60_000);
+  const paperSymbols=usePaperQuoteSymbols(portfolio);
+  const {quotes,checkedAt}=useSessionQuoteReading([quoteSymbol,...paperSymbols],60_000);
   const quote=quotes[quoteSymbol];
-  const currentEquity=portfolio?quotedPaperEquity(portfolio,quotes,new Date(checkedAt)):null;
+  const market=usePaperMarket(portfolio,quotes,checkedAt);
+  const display=market.display;
+  const currentEquity=display?.equityCents??null;
+  const currentMarketValue=currentEquity!==null&&portfolio?currentEquity-portfolio.cashCents:null;
+  const [chartMode,setChartMode]=useState<"today"|"ledger">("today");
+  const amount=(c:number|null)=>c===null?"Unavailable":usd(c);
+  const signed=(c:number|null)=>c===null?"Unavailable":(c>0?"+":"")+usd(c);
+  const percent=(n:number|null)=>n===null?"Unavailable":(n>0?"+":"")+n.toFixed(2)+"%";
+  const tone=(n:number|null)=>n===null||n===0?undefined:n>0?"positive":"negative";
   const maximum=useMemo(()=>portfolio&&quote?maximumQuotedPurchase(portfolio,quoteSymbol,quote,new Date(checkedAt)):null,[portfolio,quote,quoteSymbol,checkedAt]);
   const parsedQuantity=parseShares(quantity);
   const estimatedCents=quote&&parsedQuantity!==null?shareValueCents(parsedQuantity,Math.round(quote.price*100)):null;
@@ -243,12 +253,21 @@ export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
       {portfolio && metrics && (
         <>
           <section className={styles.summary} aria-label="Paper portfolio totals">
-            <div className={styles.total} data-emphasis="true"><p>Hypothetical equity</p><strong>{usd(metrics.equityCents)}</strong><small>Cash + recorded marks</small></div>
+            <div className={styles.total} data-emphasis="true"><p>{display?.kind==="last-observed"?"Last observed equity":"Current paper equity"}</p><strong>{amount(currentEquity)}</strong><small>{display?.kind==="last-observed"?"Not live · last complete observation":"Cash + verified market value"}</small></div>
             <div className={styles.total}><p>Virtual cash</p><strong>{usd(portfolio.cashCents)}</strong><small>Available to simulate</small></div>
-            <div className={styles.total}><p>Marked holdings</p><strong>{usd(metrics.marketValueCents)}</strong><small>{portfolio.positions.length} open {portfolio.positions.length === 1 ? "position" : "positions"}</small></div>
+            <div className={styles.total}><p>{display?.kind==="last-observed"?"Last observed holdings":"Current holdings value"}</p><strong>{amount(currentMarketValue)}</strong><small>{portfolio.positions.length} open {portfolio.positions.length === 1 ? "position" : "positions"}</small></div>
             <div className={styles.total}><p>Simulated fees</p><strong>{usd(metrics.totalFeesCents)}</strong><small>Fees deducted from cash</small></div>
           </section>
 
+          <section className="panel studio-card" aria-label="Paper portfolio market performance">
+            <div className="studio-card-title"><div><h2>Today’s US session</h2><p className="studio-meta">{display?.kind==="last-observed"?"Last complete observation; not live.":market.value?.sessionOpen?"IEX quotes checked every minute while visible.":"US session closed · auto refresh paused."} {display?.at?"Checked "+atText(display.at)+".":""}</p></div><span className="studio-chip">{market.value?.covered??0}/{portfolio.positions.length} holdings covered</span></div>
+            <dl className="studio-stat-grid">
+              <div><dt>Today’s simulated P/L</dt><dd className="studio-numeric" data-tone={tone(display?.dayChangeCents??null)}>{signed(display?.dayChangeCents??null)} · {percent(display?.dayReturnPercent??null)}</dd></div>
+              <div><dt>Profit / loss since start</dt><dd className="studio-numeric" data-tone={tone(display?.gainCents??null)}>{signed(display?.gainCents??null)} · {percent(display?.returnPercent??null)}</dd></div>
+              <div><dt>Recorded ledger equity</dt><dd>{usd(metrics.equityCents)}</dd></div>
+            </dl>
+            <p className="studio-meta">Daily P/L compares current simulated cash and holdings with the preceding close, or your starting cash if the ledger was created today. This accounts for today’s simulated purchases and sales. Missing quotes are never replaced by a stale mark.</p>
+          </section>
           <section className="panel studio-card" aria-labelledby="quick-paper-order">
             <div className="studio-card-title"><div><h2 id="quick-paper-order">Buy or sell paper shares</h2><p className="muted text-sm">Choose a company, enter shares, review, then confirm. No real trade.</p></div><Link href="/market-analysis" className="control">Browse US market</Link></div>
             <form onSubmit={loadQuote} className="flex flex-wrap items-end gap-2">
@@ -271,19 +290,19 @@ export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
               <div><dt>Order value</dt><dd>{usd(quotedProposal.grossCents)}</dd></div>
               <div><dt>Cash after fill</dt><dd>{usd(quotedProposal.cashAfterCents)}</dd></div>
             </dl><p className="muted text-xs">The quote and risk checks are verified again at confirmation. No broker connection.</p><div className={styles.reviewActions}><button type="button" className="control" onClick={()=>{setQuotedProposal(null);setQuotedNotice(null);}}>Cancel</button><button type="button" className="action"  onClick={confirmQuoted}>Confirm paper {quotedProposal.order.side}</button></div></div>}
-            <p className="studio-meta">Current quote-based equity estimate: <strong>{currentEquity===null?"Unavailable (one or more holdings lack a fresh quote)":usd(currentEquity)}</strong>. Recorded equity and risk marks change only after a ledger event.</p>
+            <p className="studio-meta">Paper orders update the ledger only after confirmation. Market valuation is read-only; recorded risk marks change only via a ledger event.</p>
           </section>
 
           <div className="studio-grid" data-layout="chart-risk">
             <section className="panel studio-card" aria-labelledby="paper-curve">
-              <div className="studio-card-title"><h2 id="paper-curve">Portfolio equity history</h2><span className="studio-chip" data-tone="warning">Hypothetical ledger</span></div>
+              <div className="studio-card-title"><h2 id="paper-curve">Portfolio equity history</h2><span className="studio-chip" data-tone="info">{chartMode==="today"?"US session observations":"Hypothetical ledger"}</span></div><div className="studio-range flex gap-2" role="group" aria-label="Paper chart period"><button type="button" className={chartMode==="today"?"action":"control"} aria-pressed={chartMode==="today"} onClick={()=>setChartMode("today")}>Today</button><button type="button" className={chartMode==="ledger"?"action":"control"} aria-pressed={chartMode==="ledger"} onClick={()=>setChartMode("ledger")}>Recorded ledger</button></div>
               <dl className="studio-stat-grid">
                 <div><dt>Starting equity</dt><dd>{usd(portfolio.events[0].equityAfterCents)}</dd></div>
-                <div><dt>Return vs start</dt><dd>{portfolio.events[0].equityAfterCents > 0 ? ((metrics.equityCents / portfolio.events[0].equityAfterCents - 1) * 100).toFixed(2) + "%" : "Unavailable"}</dd></div>
+                <div><dt>{chartMode==="today"?"Live return vs start":"Recorded return vs start"}</dt><dd>{chartMode==="today"?percent(display?.returnPercent??null):portfolio.events[0].equityAfterCents > 0 ? ((metrics.equityCents / portfolio.events[0].equityAfterCents - 1) * 100).toFixed(2) + "%" : "Unavailable"}</dd></div>
                 <div><dt>Benchmark return</dt><dd>Unavailable</dd><small>No aligned benchmark ledger</small></div>
               </dl>
-              <WorkspaceChart points={portfolio.events.map(event=>({date:event.at,value:event.equityAfterCents/100}))} label="Hypothetical equity after recorded ledger events (event order)" format={format}/>
-              <p className="studio-meta">Event order, not regularly spaced daily prices. User-entered hypothetical marks and fills, including simulated fees. No benchmark line is shown without aligned source data.</p>
+              {chartMode==="today"?(market.points.length?<WorkspaceChart points={market.points} intraday label="Observed paper equity during today's US session (EAT)" format={format}/>:<p className="studio-empty">Waiting for a complete US-session price observation.</p>):<WorkspaceChart points={portfolio.events.map(event=>({date:event.at,value:event.equityAfterCents/100}))} label="Hypothetical equity after recorded ledger events (event order)" format={format}/> }
+              <p className="studio-meta">{chartMode==="today"?"Only observed complete valuations, up to one point per minute in this browser. No invented earlier prices. Chart time is EAT.":"Event order, using recorded hypothetical marks and fills, including simulated fees. No benchmark line without aligned evidence."}</p>
             </section>
             <section className="panel" aria-labelledby="risk-heading">
               <div className={styles.cardHead}>
@@ -292,7 +311,7 @@ export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
               </div>
               <div className={styles.riskContent}>
                 <div className={styles.riskDrawdown}>
-                  <p>Current drawdown from simulated peak</p>
+                  <p>Recorded drawdown from simulated peak</p>
                   <strong>{metrics.drawdownPercent.toFixed(2)}%</strong>
                   <div className={styles.drawdownTrack} role="img" aria-label={"Current drawdown " + metrics.drawdownPercent.toFixed(2) + "%; circuit breaker at 15%"}>
                     <span style={{ width: Math.min(100, metrics.drawdownPercent / paperLimits.drawdownPercent * 100) + "%" }} />
@@ -350,19 +369,19 @@ export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
 
           <section className="panel" aria-labelledby="holdings-heading">
             <div className={styles.cardHead}>
-              <div><p className="eyebrow">Recorded positions</p><h2 id="holdings-heading" className={styles.title}>Current holdings</h2><p className="muted text-xs">Values are calculated from your hypothetical inputs.</p></div>
+              <div><p className="eyebrow">Simulated positions</p><h2 id="holdings-heading" className={styles.title}>Current holdings</h2><p className="muted text-xs">Current IEX prices and session moves, with recorded ledger marks shown separately.</p></div>
               <SourceBadge status="demo" source="Hypothetical marks supplied by the user" />
             </div>
             {portfolio.positions.length ? (
               <>
                 <div className={styles.tableWrap} tabIndex={0} role="region" aria-label="Paper holdings table">
                   <table className={"data-table " + styles.holdingsTable}>
-                    <thead><tr>{["Ticker / sector", "Shares", "Hypothetical mark", "Marked value", "Equity share", "Entered (UTC)", "Trade"].map(heading => <th scope="col" key={heading}>{heading}</th>)}</tr></thead>
-                    <tbody>{portfolio.positions.map(position => (
+                    <thead><tr>{["Ticker / sector", "Shares", "Recorded mark", "Current price", "Current value", "Today’s US move", "Trade"].map(heading => <th scope="col" key={heading}>{heading}</th>)}</tr></thead>
+                    <tbody>{portfolio.positions.map(position => {const livePosition=market.value?.positions.find(p=>p.symbol===position.symbol); return (
                       <tr key={position.symbol}>
-                        <th scope="row"><CompanyLogo symbol={position.symbol} size={26}/> {position.symbol}<span className="muted block font-normal text-xs">{position.sector}</span></th><td>{position.quantity}</td><td>{usd(position.markCents)}</td><td>{usd(shareValueCents(position.quantity, position.markCents))}</td><td>{metrics.equityCents > 0 ? (shareValueCents(position.quantity, position.markCents) / metrics.equityCents * 100).toFixed(2) + "%" : "Unavailable"}</td><td><time dateTime={position.markedAt}>{atText(position.markedAt)}</time></td><td><button type="button" className="control" onClick={()=>{setQuoteSymbol(position.symbol);setSymbolInput(position.symbol);setSide("sell");setQuantity(String(Math.min(1,position.quantity)));setQuotedProposal(null);setQuotedNotice(null);document.getElementById("quick-paper-order")?.scrollIntoView({block:"start"});}}>Sell</button></td>
+                        <th scope="row"><CompanyLogo symbol={position.symbol} size={26}/> {position.symbol}<span className="muted block font-normal text-xs">{position.sector}</span></th><td>{position.quantity}</td><td>{usd(position.markCents)}</td><td>{amount(livePosition?.priceCents??null)}</td><td>{amount(livePosition?.valueCents??null)}</td><td className="studio-numeric" data-tone={tone(livePosition?.changePercent??null)}>{percent(livePosition?.changePercent??null)}</td><td><button type="button" className="control" onClick={()=>{setQuoteSymbol(position.symbol);setSymbolInput(position.symbol);setSide("sell");setQuantity(String(Math.min(1,position.quantity)));setQuotedProposal(null);setQuotedNotice(null);document.getElementById("quick-paper-order")?.scrollIntoView({block:"start"});}}>Sell</button></td>
                       </tr>
-                    ))}</tbody>
+                    );})}</tbody>
                   </table>
                 </div>
                 <form className={styles.markForm} onSubmit={submitMark}>

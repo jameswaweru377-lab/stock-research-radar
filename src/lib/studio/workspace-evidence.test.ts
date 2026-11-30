@@ -27,3 +27,9 @@ describe("workspace evidence", () => {
     expect(points?.max).toBe(5);
   });
 });
+
+it("spaces real intraday observations by elapsed time, not by row index",()=>{
+ const points=[{date:"2026-11-30T16:00:00Z",value:100},{date:"2026-11-30T16:01:00Z",value:101},{date:"2026-11-30T16:10:00Z",value:99}];
+ const result=chartCoordinates(points,100,50,0,true);
+ expect(result?.points.map(p=>p.x)).toEqual([0,10,100]);
+});

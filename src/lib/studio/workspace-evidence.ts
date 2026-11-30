@@ -28,14 +28,16 @@ export function researchPriority(company: CompanyResearch | undefined, snapshot:
 }
 
 export type ChartPoint = { date: string; value: number };
-export function chartCoordinates(data: ChartPoint[], width: number, height: number, padding = 2) {
+export function chartCoordinates(data: ChartPoint[], width: number, height: number, padding = 2, timeAxis = false) {
   const valid = data.filter(point => Number.isFinite(point.value) && Number.isFinite(Date.parse(point.date)));
   if (valid.length < 2) return null;
   const min = Math.min(...valid.map(point => point.value));
   const max = Math.max(...valid.map(point => point.value));
   const spread = max - min;
+  const start=Date.parse(valid[0].date),end=Date.parse(valid[valid.length-1].date);
+  if(timeAxis&&(end<=start||valid.some((point,i)=>i>0&&Date.parse(point.date)<=Date.parse(valid[i-1].date))))return null;
   const points = valid.map((point, index) => ({
-    x: padding + index / (valid.length - 1) * (width - 2 * padding),
+    x: padding + (timeAxis?(Date.parse(point.date)-start)/(end-start):index/(valid.length-1)) * (width - 2 * padding),
     y: spread ? height - padding - ((point.value - min) / spread) * (height - 2 * padding) : height / 2,
   }));
   return { points, min, max, first: valid[0], last: valid[valid.length - 1] };
