@@ -392,3 +392,8 @@
 .investmentGrid>section{min-width:0;}
 .investmentHeatmap{grid-column:1/-1;min-width:0;}
 @media(max-width:720px){.investmentGrid{grid-template-columns:minmax(0,1fr);}}
+
+/* The heatmap spans the dashboard width but matches the overview card's measured height. */
+.investmentHeatmap{display:flex;flex-direction:column;min-height:0;overflow:hidden;}
+.investmentHeatmap>.mapLegend{flex:0 0 auto;}
+.investmentHeatmap>.provenance{flex:0 0 auto;margin-top:7px;}
