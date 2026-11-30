@@ -7,13 +7,20 @@ import { getPerformanceBundle } from "./performance";
 import { getUniverseNews, mergeNewsEvidence, assessUniverseNewsFreshness } from "./universe";
 import { getNewsEvidence } from "./news";
 import { baselineNewsSymbols } from "./news-scope";
-import { getSecResearch } from "../sec/service";
+import { getSecResearchByAssociation } from "../sec/service";
+import { summarizeIssuerScreen } from "./market-wide-research";
+import { reusableFinancialEvidence } from "./refresh-policy";
 import { assessFundamentals } from "./fundamentals";
 import { unavailableFundamentals, unavailablePerformance } from "./snapshot-logic";
 import type { FundamentalEvidence, NewsEvidence, PerformanceEvidence } from "./types";
 
 export async function getDailyResearchPool():Promise<CandidatePool>{
-  try{const [market,screen]=await Promise.all([getDailyMarketDiscovery(),getIssuerScreen()]);return selectResearchCandidates(market,new Date(),screen.records);}
+  try{
+    const [market,screen]=await Promise.all([getDailyMarketDiscovery(),getIssuerScreen()]);
+    const now=new Date();
+    const pool=selectResearchCandidates(market,now,screen.records);
+    return screen.status==="ok"&&market.rows.length?{...pool,issuerScreen:summarizeIssuerScreen(market.rows,screen.records,now)}:pool;
+  }
   catch{return emptyCandidatePool();}
 }
 const candidateNews=unstable_cache(async (symbols:string[])=>getNewsEvidence(symbols),["rotating-research-news-v1"],{revalidate:60});
@@ -69,15 +76,21 @@ export type DiscoveredFinancials={profile:ReturnType<typeof discoveryProfile>;fu
 export async function assessDiscoveredFinancials(pool:CandidatePool,symbol:string,price:number|null):Promise<DiscoveredFinancials>{
   const candidate=pool.candidates.find(c=>c.symbol===symbol);
   if(!candidate)throw Error("Unknown daily discovery candidate");
-  const sec=await getSecResearch(symbol);
+  const sec=await getSecResearchByAssociation(candidate);
   const profile=discoveryProfile(candidate,pool,sec);
-  if(profile.sector==="Unclassified")return {profile,fundamentals:unavailableFundamentals(symbol,"SEC operating issuer, ticker/exchange association or eligible industry could not be verified. A specialised financial-sector rubric is required for financial issuers.")};
+  if(profile.sector==="Unclassified")return {profile,fundamentals:{...unavailableFundamentals(symbol,"SEC operating issuer, ticker/exchange association or eligible industry could not be verified. A specialised financial-sector rubric is required for financial issuers."),retrievedAt:sec.status==="ok"?sec.retrievedAt:null}};
   const fundamentals=assessFundamentals(symbol,sec,price);
   return {profile,fundamentals};
 }
 // Only daily cohort members can use this cache; never expose caller-supplied symbols.
-const cachedDiscoveredFinancials=unstable_cache(assessDiscoveredFinancials,["rotating-research-financials-v2"],{revalidate:3600});
+const cachedDiscoveredFinancials=unstable_cache(async (pool:CandidatePool,symbol:string,price:number|null)=>{
+  const result=await assessDiscoveredFinancials(pool,symbol,price);
+  if(!reusableFinancialEvidence(result.fundamentals))throw Error("SEC evidence not retrieved; retry on a later refresh.");
+  return result;
+},["rotating-research-financials-v3"],{revalidate:3600});
 export function getDiscoveredFinancials(pool:CandidatePool,symbol:string,price:number|null){
-  return (process.env.NODE_ENV==="test"?assessDiscoveredFinancials:cachedDiscoveredFinancials)(pool,symbol,price);
+  const {issuerScreen,...scope}=pool;
+  void issuerScreen;
+  return (process.env.NODE_ENV==="test"?assessDiscoveredFinancials:cachedDiscoveredFinancials)(scope,symbol,price);
 }
 

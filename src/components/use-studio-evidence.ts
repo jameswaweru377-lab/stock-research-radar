@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { studioRefreshDue, expireStudioRankings } from "../lib/studio/refresh-policy";
 import { applyNewsMonitor } from "../lib/studio/news-monitor";
 import { readStudioSnapshot } from "../lib/studio/workspace-evidence";
 import type { StudioSnapshot } from "../lib/studio/types";
@@ -29,17 +30,17 @@ export function useStudioEvidence() {
       if (document.visibilityState !== "visible") return;
       const now = Date.now();
       setResult(previous => ({ ...previous, checkedAt: now }));
-      if (now - lastAttempt >= 5 * 60_000) void refresh();
+      if (studioRefreshDue(now,lastAttempt,true,inFlight)) void refresh();
     }, 60_000);
     const visible = () => {
       if (document.visibilityState !== "visible") return;
       const now = Date.now();
       setResult(previous => ({ ...previous, checkedAt: now }));
-      if (now - lastAttempt >= 5 * 60_000) void refresh();
+      if (studioRefreshDue(now,lastAttempt,true,inFlight)) void refresh();
     };
     document.addEventListener("visibilitychange", visible);
     return () => { controller.abort(); window.clearInterval(interval); document.removeEventListener("visibilitychange", visible); };
   }, []);
-  const snapshot = useMemo(() => result.snapshot ? applyNewsMonitor(result.snapshot, monitor.reading) : null, [result.snapshot, monitor.reading]);
+  const snapshot = useMemo(() => result.snapshot ? expireStudioRankings(applyNewsMonitor(result.snapshot, monitor.reading),result.checkedAt) : null, [result.snapshot, monitor.reading,result.checkedAt]);
   return { ...result, snapshot };
 }

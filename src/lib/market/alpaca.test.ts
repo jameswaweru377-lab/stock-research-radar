@@ -24,3 +24,12 @@ describe("Alpaca IEX snapshot normalization", () => {
     expect(parseMarketSymbols(null)).toBeNull();
   });
 });
+
+it("preserves a provider previous-session bar timestamp without inventing one",()=>{
+ const quotes=normalizeAlpacaSnapshots({
+  AAPL:{latestTrade:{p:210,t:"2026-11-30T15:20:00Z"},prevDailyBar:{c:200,t:"2026-11-27T05:00:00Z"}},
+  MSFT:{latestTrade:{p:300,t:"2026-11-30T15:20:00Z"},prevDailyBar:{c:290,t:"bad"}},
+ });
+ expect(quotes.AAPL.previousCloseAsOf).toBe("2026-11-27T05:00:00Z");
+ expect(quotes.MSFT.previousCloseAsOf).toBeNull();
+});

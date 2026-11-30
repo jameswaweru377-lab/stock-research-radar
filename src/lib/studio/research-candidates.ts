@@ -4,14 +4,14 @@ import type { CompanyResearch, PerformanceEvidence } from "./types";
 import { researchSymbols } from "../data/seed";
 
 import { DISCOVERED_RESEARCH_LIMIT } from "./research-capacity";
-import { financialScreenPriority, type IssuerScreenRecord } from "./market-wide-research";
+import { financialScreenPriority, validateIssuerScreenRecord, ISSUER_SCREEN_NOMINATION_DAYS, type IssuerScreenCoverage, type IssuerScreenRecord } from "./market-wide-research";
 const known = new Set<string>([...researchSymbols, "SPY"]);
 const dayFormat = new Intl.DateTimeFormat("en-CA", {timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"});
 const validDay = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10)===s;
 const validTime = (s: unknown): s is string => typeof s === "string" && Number.isFinite(Date.parse(s));
 const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
 const exchange = (s:string) => s.toUpperCase();
-export type CandidatePool = { sampleDate:string; asOf:string|null; sampled:number; candidates:MarketDiscoveryRow[]; reason:string|null };
+export type CandidatePool = { sampleDate:string; asOf:string|null; sampled:number; candidates:MarketDiscoveryRow[]; reason:string|null; issuerScreen?:IssuerScreenCoverage };
 export type DiscoveryProfile = Pick<CompanyResearch,"symbol"|"name"|"sector"|"industry"|"discovery">;
 export function emptyCandidatePool(now = new Date(), reason = "Daily discovery evidence unavailable."): CandidatePool {
   return {sampleDate:dayFormat.format(now),asOf:null,sampled:0,candidates:[],reason};
@@ -26,7 +26,10 @@ export function selectResearchCandidates(result: MarketDiscoveryResult, now = ne
       result.source!==MARKET_DISCOVERY_SOURCE || result.adjustmentMethod!=="split" || result.currency!=="USD" || result.benchmark!=="SPY" ||
       !finite(result.benchmarkReturn) || result.rows.length>MAX_DISCOVERY_ASSOCIATIONS) return {...base,reason:result.reason??"Daily discovery has no current comparable consolidated market scan."};
   const seenSymbols=new Set<string>(), seenIssuers=new Set<string>();
-  const eligible=result.rows.filter(row=>row.status==="ok" && /^[A-Z][A-Z0-9]{0,9}$/.test(row.symbol) && !known.has(row.symbol) &&
+  // Recently confirmed funds/unsupported issuer types cannot produce a
+  // valid industrial research score. Preserve exploration for unknowns.
+  const unsupported=new Set(screen.filter(row=>validateIssuerScreenRecord(row,now)&&row.status==="unsupported"&&now.valueOf()-Date.parse(row.attemptedAt)<=ISSUER_SCREEN_NOMINATION_DAYS*86400000).map(row=>row.cik));
+  const eligible=result.rows.filter(row=>!unsupported.has(row.cik) && row.status==="ok" && /^[A-Z][A-Z0-9]{0,9}$/.test(row.symbol) && !known.has(row.symbol) &&
     /^\d{10}$/.test(row.cik) && row.cik!=="0000000000" && ["NYSE","NASDAQ","NYSE AMERICAN","NYSE MKT","AMEX","NYSE ARCA","CBOE","CBOE BZX","CBOE EDGX"].includes(exchange(row.exchange)) &&
     finite(row.latestClose) && row.latestClose>=5 && finite(row.returnPercent) && Math.abs(row.returnPercent)<=20 && finite(row.relativePercentPoints) &&
     Math.abs(row.relativePercentPoints-(row.returnPercent-result.benchmarkReturn!))<1e-7 && validTime(row.retrievedAt) &&
@@ -52,7 +55,7 @@ export function selectResearchCandidates(result: MarketDiscoveryResult, now = ne
   const exploration=[...trending].sort((a,b)=>hash(a.symbol)-hash(b.symbol)||a.symbol.localeCompare(b.symbol));
   const priorities=financialScreenPriority(screen,now);
   const financial=eligible.filter(row=>priorities.has(row.cik)).sort((a,b)=>priorities.get(b.cik)!-priorities.get(a.cik)!||a.symbol.localeCompare(b.symbol));
-  add(financial,Math.floor(DISCOVERED_RESEARCH_LIMIT/2));
+  add(financial,Math.floor(DISCOVERED_RESEARCH_LIMIT*.75));
   // Keep room for price-led discovery and independent exploration.
   const remaining=DISCOVERED_RESEARCH_LIMIT-candidates.length;
   add(stable,Math.min(8,Math.floor(remaining*.4)));add(recovery,Math.min(6,Math.floor(remaining*.3)));add(exploration,DISCOVERED_RESEARCH_LIMIT-candidates.length);

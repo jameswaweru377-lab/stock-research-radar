@@ -52,3 +52,10 @@ it("admits financially verified full-market issuers independently of positive pr
  expect(selectResearchCandidates({...sample,rows:[...leaders,{...r,status:"unavailable"}]},now,ledger).candidates.some(c=>c.symbol==="MU")).toBe(false);
  expect(selectResearchCandidates({...sample,rows:[...leaders,r]},now,[{...ledger[0],cik:"0000009999"}]).candidates[0]?.symbol).not.toBe("MU");
 });
+
+it("does not waste new-research slots on recently verified unsupported issuers",()=>{
+ const supported=row("SUPPORTED","0000000991",2,{trend:{weekRelative:3,monthRelative:10}});
+ const unsupported=row("FUND","0000000992",5,{trend:{weekRelative:4,monthRelative:50}});
+ const record={symbol:unsupported.symbol,cik:unsupported.cik,attemptedAt:"2026-11-28T12:00:00Z",status:"unsupported" as const,asOf:null,financialScore:null,growthScore:null,sic:null,revenueGrowth:null,profitGrowth:null,freeCashFlow:null,debtToAssets:null};
+ expect(selectResearchCandidates({...sample,rows:[unsupported,supported]},now,[record]).candidates.map(x=>x.symbol)).toEqual(["SUPPORTED"]);
+});

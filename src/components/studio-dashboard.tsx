@@ -11,6 +11,7 @@ import { evidenceConfidence } from "../lib/studio/research-confidence";
 import { LunaEventPanel } from "./luna-event-panel";
 import { useIntradayRisk } from "./intraday-risk-monitor";
 import { marketSessionOpen } from "../lib/studio/market-session";
+import { STUDIO_REFRESH_MS, studioRefreshDue, expireStudioRankings } from "../lib/studio/refresh-policy";
 import { applyIntradayRisk } from "../lib/studio/intraday-risk";
 import { applyNewsMonitor } from "../lib/studio/news-monitor";
 import { observeResearchSnapshot } from "../lib/studio/research-alerts";
@@ -32,7 +33,7 @@ const timestamp = (value: string | null) => { const parsed = asDate(value); retu
 const pct = (value: number | null) => value !== null && Number.isFinite(value) ? `${value > 0 ? "+" : ""}${value.toFixed(1)}%` : "Unavailable";
 const tone = (value: number | null) => value === null || !Number.isFinite(value) ? "muted" : value > 0 ? "positive" : value < 0 ? "negative" : "neutral";
 
-const AUTOMATIC_REFRESH = 3 * 60_000;
+const AUTOMATIC_REFRESH = STUDIO_REFRESH_MS;
 const MANUAL_REFRESH = 60_000;
 
 type StudioIcon = "report" | "target" | "news" | "alert" | "bars" | "layers" | "trend" | "check" | "arrow" | "refresh" | "info" | "clock";
@@ -147,6 +148,7 @@ function ResearchRow({ company, ranked, rank }: { company: CompanyResearch; rank
   const peerLabel = biotech ? "Biotech-specific evidence" : company.peerValuation?.basis === "industry" && company.peerValuation.medianPe !== null && f.pe !== null ? (f.pe < company.peerValuation.medianPe ? "Below peer median" : f.pe > company.peerValuation.medianPe ? "Above peer median" : "At peer median") : company.peerValuation && f.pe !== null ? "Limited peer data" : f.valuation;
   const valuationTone = f.valuation === "Higher multiple" ? "caution" : f.valuation === "Unassessed" || f.valuation === "Not meaningful" ? "neutral" : "info";
   const status = ranked ? "Evidence assessed" : company.status === "under-review" ? "Under review" : "Evidence incomplete";
+  const incompleteReason = company.cautions.find(c=>/ranking (?:paused|withheld)|incomplete|unavailable|requires a fresh/i.test(c)) ?? company.cautions[0] ?? "Evidence not complete";
   return <article className={styles.researchRow} aria-label={`Research profile ${company.symbol}`}>
     <div className={styles.company}>
       <Link href={`/stocks/${company.symbol}`} className={styles.companyMark} data-color={company.sector === "Healthcare" ? "violet" : company.sector === "Energy" ? "slate" : company.sector === "Consumer discretionary" ? "cyan" : "blue"} aria-label={`Research ${company.symbol}`}><CompanyLogo symbol={company.symbol} size={35}/></Link>
@@ -165,17 +167,18 @@ function ResearchRow({ company, ranked, rank }: { company: CompanyResearch; rank
       </div>
     </div>
     <div className={styles.healthCell}><p>Financial health</p><Chip kind={healthTone}>{f.financialHealth}</Chip></div>
-    <div className={styles.valuationCell}><p>Valuation</p><Chip kind={company.peerValuation?.basis === "neutral" ? "neutral" : valuationTone}>{peerLabel}</Chip>{biotech&&b&&<p className={styles.rowDate}>Cash runway: {b.cashRunwayMonths===null?"Unavailable / non-negative operating cash flow":b.cashRunwayMonths.toFixed(1)+" months (historical burn)"} · Market cap / annual sales: {b.marketCapToAnnualRevenue===null?"Unavailable":b.marketCapToAnnualRevenue.toFixed(1)+"×"} · Market cap / cash: {b.marketCapToCash===null?"Unavailable":b.marketCapToCash.toFixed(1)+"×"} · Research only, score unchanged.</p>}{company.verifiedPeerEvidence&&<p className={styles.rowDate}>Verified SEC / market peers: {company.verifiedPeerEvidence.symbols.join(", ")} · Score {company.verifiedPeerEvidence.beforeScore} → {company.verifiedPeerEvidence.afterScore} · Rank {company.verifiedPeerEvidence.beforeRank} → {company.verifiedPeerEvidence.afterRank}</p>}{ranked&&<p className={styles.rowDate}>Evidence confidence: {evidenceConfidence(company)}{evidenceConfidence(company)==='limited'&&<> · <a href="#ai-verification" className="underline">AI review</a></>}</p>}</div>
-    <Link href={`/stocks/${company.symbol}#risks`} className={styles.evidenceLink}>View evidence →</Link>
+    <div className={styles.valuationCell}><p>Valuation</p><Chip kind={company.peerValuation?.basis === "neutral" ? "neutral" : valuationTone}>{peerLabel}</Chip>{biotech&&b&&<p className={styles.rowDate}>Cash runway: {b.cashRunwayMonths===null?"Unavailable / non-negative operating cash flow":b.cashRunwayMonths.toFixed(1)+" months (historical burn)"} · Market cap / annual sales: {b.marketCapToAnnualRevenue===null?"Unavailable":b.marketCapToAnnualRevenue.toFixed(1)+"×"} · Market cap / cash: {b.marketCapToCash===null?"Unavailable":b.marketCapToCash.toFixed(1)+"×"} · Research only, score unchanged.</p>}{company.verifiedPeerEvidence&&<p className={styles.rowDate}>Verified SEC / market peers: {company.verifiedPeerEvidence.symbols.join(", ")} · Score {company.verifiedPeerEvidence.beforeScore} → {company.verifiedPeerEvidence.afterScore} · Rank {company.verifiedPeerEvidence.beforeRank} → {company.verifiedPeerEvidence.afterRank}</p>}{ranked&&<p className={styles.rowDate}>Evidence confidence: {evidenceConfidence(company)}{evidenceConfidence(company)==='limited'&&<> · <a href="#ai-verification" className="underline">AI review</a></>}</p>}{!ranked&&<p className={styles.rowDate}>{incompleteReason}</p>}</div>
+    <Link href={`/stocks/${company.symbol}#risks`} className={styles.evidenceLink} title={!ranked?incompleteReason:undefined}>View evidence →</Link>
   </article>;
 }
 function Shortlist({ companies,discovery }: { companies: CompanyResearch[];discovery?:StudioSnapshot["discovery"] }) {
   const { ranked, attention } = sortResearchEvidence(companies);
   return <section className={styles.shortlist} aria-labelledby="studio-shortlist">
     <div className={styles.sectionHeading}><SectionTitle id="studio-shortlist" icon="target">Your research shortlist</SectionTitle><More href="/screener">Core research</More></div>
-    <p className={styles.source} role="status">{ranked.length}/{RESEARCH_POOL_LIMIT} ranked · {companies.length}/{RESEARCH_POOL_LIMIT} research profiles. Ranked highest research score first. <Link href="/methodology" className="underline">Durable v2.2 methodology</Link>. {discovery && <>{discovery.sampled} listings scanned · {discovery.selected} daily discoveries · {discovery.sampleDate}. {discovery.reason ?? ""} <Link href="/market-discovery" className="underline">View daily discovery</Link></>}</p>
+    <p className={styles.source} role="status">{ranked.length}/{RESEARCH_POOL_LIMIT} ranked · {companies.length}/{RESEARCH_POOL_LIMIT} research profiles. Ranked highest research score first. <Link href="/methodology" className="underline">Durable v2.2 methodology</Link>. {discovery && <>{discovery.sampled.toLocaleString("en-US")} listings scanned · {discovery.selected} daily discoveries · {discovery.sampleDate}. {discovery.reason ?? ""} <Link href="/market-discovery" className="underline">View daily discovery</Link></>}</p>
+    {discovery?.issuerScreen&&<p className={styles.source}>{discovery.issuerScreen.attempted.toLocaleString("en-US")} of {discovery.issuerScreen.issuers.toLocaleString("en-US")} issuers financially screened · {discovery.issuerScreen.verified.toLocaleString("en-US")} verified health and growth · {discovery.issuerScreen.pending.toLocaleString("en-US")} awaiting first financial screen. A scan is not a completed research score.</p>}
     {ranked.length ? <div className={styles.researchRows}>{ranked.map((company,index) => <ResearchRow key={company.symbol} company={company} ranked={true} rank={index+1}/>)}</div> : <div className={`${styles.panel} ${styles.shortlistEmpty}`}><Empty>{companies.length?"No company currently meets all evidence requirements.":"Company research is not available yet."}</Empty></div>}
-    {attention.length>0&&<details className={styles.unrankedProfiles} id="unranked-research"><summary>{attention.length} unranked companies · review or incomplete evidence</summary><div className={styles.researchRows}>{attention.map(company=><ResearchRow key={company.symbol} company={company} ranked={false}/>)}</div></details>}
+    {attention.length>0&&<details className={styles.unrankedProfiles} id="unranked-research" open={ranked.length===0||undefined}><summary>{attention.length} unranked companies · review or incomplete evidence</summary><div className={styles.researchRows}>{attention.map(company=><ResearchRow key={company.symbol} company={company} ranked={false}/>)}</div></details>}
   </section>;
 }
 function NeedsAttention({ companies }: { companies: CompanyResearch[] }) {
@@ -248,7 +251,7 @@ type DashboardViewProps = { snapshot: StudioSnapshot | null; state: StudioState;
 export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatus, onRefresh, refreshDisabled, riskStatus }: DashboardViewProps) {
   return <div className={styles.dashboard}>
     <MarketTicker snapshot={snapshot}/>
-    <header className={styles.workspaceMeta}><div><h1>Research Studio</h1></div><div className={styles.workspaceStatus}><span className={styles.statusLabel} role="status" data-tone={state === "error" || (state === "ready" && snapshot?.report.status === "partial") ? "caution" : state === "ready" ? "positive" : "neutral"}><span aria-hidden="true"/>{state === "loading" ? "Gathering data…" : state === "refreshing" ? "Refreshing evidence…" : state === "error" ? "Research data unavailable" : snapshot?.report.status === "partial" ? "Partial evidence" : "Research snapshot ready"}</span>{snapshot && <time dateTime={snapshot.generatedAt}>Updated {timestamp(snapshot.generatedAt)}</time>}<button className={styles.refreshButton} type="button" aria-label="Refresh research snapshot" title={refreshDisabled ? "Refreshes are bounded to prevent excessive provider requests" : "Refresh evidence"} onClick={onRefresh} disabled={refreshDisabled}><Icon name="refresh" size={16}/><span>Refresh</span></button></div></header>
+    <header className={styles.workspaceMeta}><div><h1>Research Studio</h1></div><div className={styles.workspaceStatus}><span className={styles.statusLabel} role="status" data-tone={state === "error" || (state === "ready" && snapshot?.report.status === "partial") ? "caution" : state === "ready" ? "positive" : "neutral"}><span aria-hidden="true"/>{state === "loading" ? "Gathering data…" : state === "refreshing" ? "Refreshing evidence…" : state === "error" ? (snapshot ? "Refresh unavailable · last verified snapshot" : "Research data unavailable") : snapshot?.report.status === "partial" ? "Partial evidence" : "Research snapshot ready"}</span>{snapshot && <time dateTime={snapshot.generatedAt}>Updated {timestamp(snapshot.generatedAt)}</time>}<button className={styles.refreshButton} type="button" aria-label="Refresh research snapshot" title={refreshDisabled ? "Refreshes are bounded to prevent excessive provider requests" : "Refresh evidence"} onClick={onRefresh} disabled={refreshDisabled}><Icon name="refresh" size={16}/><span>Refresh</span></button></div></header>
     <InvestmentOverview/>
     {riskStatus && <p className={styles.source} role="status">{riskStatus}</p>}
     <Shortlist companies={snapshot?.companies ?? []} discovery={snapshot?.discovery}/>
@@ -273,13 +276,15 @@ export function StudioDashboard() {
   const [refreshDisabled, setRefreshDisabled] = useState(true);
   const [requestVersion, setRequestVersion] = useState(0);
   const lastRequested = useRef(0);
+  const inFlight = useRef(false);
   const { summary: portfolio, status: portfolioStatus } = usePaperSummary();
   const monitor=useNewsMonitor();
   const risk=useIntradayRisk();
-  const displayedSnapshot=useMemo(()=>snapshot?applyIntradayRisk(applyNewsMonitor(snapshot,monitor.reading),risk.reading,new Date(risk.now),risk.holds):null,[snapshot,monitor.reading,risk]);
+  const displayedSnapshot=useMemo(()=>snapshot?expireStudioRankings(applyIntradayRisk(applyNewsMonitor(snapshot,monitor.reading),risk.reading,new Date(risk.now),risk.holds),risk.now):null,[snapshot,monitor.reading,risk]);
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
+      inFlight.current = true;
       lastRequested.current = Date.now();
       setRefreshDisabled(true);
       setState(requestVersion === 0 ? "loading" : "refreshing");
@@ -289,15 +294,18 @@ export function StudioDashboard() {
         const data = payload && typeof payload === "object" && "snapshot" in payload ? payload.snapshot : payload;
         if (!controller.signal.aborted) {
           if (isSnapshot(data)) { setSnapshot(data); setState("ready"); observeResearchSnapshot(data); }
-          else { setSnapshot(null); setState("error"); }
+          else { if(response.status===401||response.status===403)setSnapshot(null); setState("error"); }
         }
-      } catch { if (!controller.signal.aborted) { setSnapshot(null); setState("error"); } }
+      } catch { if (!controller.signal.aborted) setState("error"); }
+      finally { if (!controller.signal.aborted) inFlight.current=false; }
     }
     void load();
     const cooldown = window.setTimeout(() => setRefreshDisabled(false), MANUAL_REFRESH);
-    const refresh = window.setInterval(() => { if (document.visibilityState === "visible" && marketSessionOpen(new Date()) && Date.now() - lastRequested.current >= AUTOMATIC_REFRESH) setRequestVersion(version => version + 1); }, AUTOMATIC_REFRESH);
-    return () => { controller.abort(); window.clearTimeout(cooldown); window.clearInterval(refresh); };
+    const check=()=>{if(studioRefreshDue(Date.now(),lastRequested.current,document.visibilityState==="visible",inFlight.current))setRequestVersion(version=>version+1);};
+    const refresh = window.setInterval(check, Math.min(60_000,AUTOMATIC_REFRESH));
+    document.addEventListener("visibilitychange",check);
+    return () => { controller.abort(); inFlight.current=false; window.clearTimeout(cooldown); window.clearInterval(refresh); document.removeEventListener("visibilitychange",check); };
   }, [requestVersion]);
-  return <><StudioDashboardView snapshot={displayedSnapshot} riskStatus={(marketSessionOpen(new Date(risk.now))?"Automatic research refresh active":"Market closed · automatic research refresh paused")+" · "+risk.label+" · "+(!monitor.enabled?"News monitoring off":monitor.reading.state==="failed"?"News check unavailable":monitor.reading.checkedAt!==null?"News checked "+timestamp(new Date(monitor.reading.checkedAt).toISOString()):"Checking material news")} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/><LunaEventPanel peerVerification={snapshot?.peerVerification} checkedAt={monitor.reading.checkedAt} active={monitor.enabled&&monitor.reading.state==="ready"}/></>
+  return <><StudioDashboardView snapshot={displayedSnapshot} riskStatus={(marketSessionOpen(new Date(risk.now))?"Automatic research refresh every 10 minutes":"Market closed · automatic research refresh paused")+" · "+risk.label+" · "+(!monitor.enabled?"News monitoring off":monitor.reading.state==="failed"?"News check unavailable":monitor.reading.checkedAt!==null?"News checked "+timestamp(new Date(monitor.reading.checkedAt).toISOString()):"Checking material news")} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (!inFlight.current && Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/><LunaEventPanel peerVerification={snapshot?.peerVerification} checkedAt={monitor.reading.checkedAt} active={monitor.enabled&&monitor.reading.state==="ready"}/></>
 }
 

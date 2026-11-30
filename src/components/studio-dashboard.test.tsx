@@ -90,3 +90,14 @@ it("renders all eligible rankings and separates every unscored profile",()=>{
  expect(ranked).not.toContain("Research profile U0");
  expect(discovered).toContain("Research profile U19");
 });
+
+it("shows unranked evidence immediately when no company qualifies and separates market scanning from financial screening",()=>{
+ const insufficient={...snapshot,companies:[company("WAIT",null,"insufficient")],discovery:{sampleDate:"2026-11-30",asOf:"2026-11-27",sampled:7654,selected:20,reason:null,issuerScreen:{issuers:7400,attempted:200,verified:39,incomplete:106,unsupported:42,unavailable:13,pending:7200,lastAttemptAt:"2026-11-30T08:01:41Z"}}};
+ const markup=renderToStaticMarkup(<StudioDashboardView snapshot={insufficient} state="ready" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
+ expect(markup).toContain("7,654 listings scanned");
+ expect(markup).toContain("200 of 7,400 issuers financially screened");
+ expect(markup).toContain("39 verified");
+ expect(markup).toContain("0/40 ranked");
+ expect(markup).toMatch(/<details[^>]*open/);
+ expect(markup).toContain("No company currently meets all evidence requirements");
+});

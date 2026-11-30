@@ -6,14 +6,19 @@ export async function collectBoundedEvidence<T>(symbols: readonly string[], conc
  let timer: ReturnType<typeof setTimeout>|undefined;
  const timeout=new Promise<void>(resolve=>{timer=setTimeout(()=>{active=false;resolve()},timeoutMs)});
  try {
-  const work=async()=>{
-   for (let i=0;active&&Date.now()<deadline&&i<symbols.length;i+=concurrency) {
-    await Promise.allSettled(symbols.slice(i,i+concurrency).map(async symbol=>{
-      const result=await load(symbol);
-      if(active&&Date.now()<deadline)collected.set(symbol,result);
-    }));
+  // A slow issuer must not stall its entire batch. Each worker independently
+  // consumes the next item, while the shared SEC limiter remains authoritative.
+  let cursor=0;
+  const worker=async()=>{
+   while(active&&Date.now()<deadline&&cursor<symbols.length){
+    const symbol=symbols[cursor++];
+    try{
+     const result=await load(symbol);
+     if(active&&Date.now()<deadline)collected.set(symbol,result);
+    }catch{ /* Continue bounded work after an unavailable provider response. */ }
    }
   };
+  const work=()=>Promise.all(Array.from({length:Math.min(symbols.length,Math.max(1,Math.floor(concurrency)))},worker));
   await Promise.race([work(),timeout]);
   return new Map(collected);
  } finally {active=false;clearTimeout(timer);}

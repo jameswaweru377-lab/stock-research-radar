@@ -3,11 +3,12 @@ export type AlpacaQuote = {
   price: number;
   asOf: string;
   previousClose: number | null;
+  previousCloseAsOf?: string | null;
   changePercent: number | null;
 };
 type Snapshot = {
   latestTrade?: { p?: number; t?: string };
-  prevDailyBar?: { c?: number };
+  prevDailyBar?: { c?: number; t?: string };
 };
 export type SnapshotPayload = Record<string, Snapshot>;
 
@@ -24,6 +25,7 @@ export function normalizeAlpacaSnapshots(payload: SnapshotPayload): Record<strin
       ? snapshot.prevDailyBar.c : null;
     quotes[symbol] = {
       symbol, price: trade.p, asOf: trade.t, previousClose,
+      previousCloseAsOf: previousClose !== null && typeof snapshot.prevDailyBar?.t === "string" && Number.isFinite(Date.parse(snapshot.prevDailyBar.t)) && Date.parse(snapshot.prevDailyBar.t) < Date.parse(trade.t) ? snapshot.prevDailyBar.t : null,
       changePercent: previousClose === null ? null : (trade.p / previousClose - 1) * 100,
     };
   }
