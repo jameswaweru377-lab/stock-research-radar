@@ -41,7 +41,7 @@ describe("authenticated reusable processing engine",()=>{
   await runNativeWorkflow("issuer",d);
   expect(d.check).toHaveBeenCalledWith(cfg,cfg.token);
   expect(d.claim).not.toHaveBeenCalled();
-  expect(d.run).toHaveBeenCalledWith({version:1,job:"issuer",issuerBatch:20,issuerSlot:true});
+  expect(d.run).toHaveBeenCalledWith({version:1,job:"issuer",issuerBatch:25,issuerSlot:true});
   policy.jobs.issuer.enabled=false;d.run.mockClear();d.claim.mockClear();
   expect(await (await runNativeWorkflow("issuer",d)).json()).toMatchObject({status:"skipped"});
   expect(d.run).not.toHaveBeenCalled();expect(d.claim).not.toHaveBeenCalled();
