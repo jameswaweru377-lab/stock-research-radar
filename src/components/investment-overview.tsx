@@ -7,7 +7,7 @@ import {useCurrency} from "./currency";
 import {WorkspaceChart} from "./workspace-chart";
 import {PortfolioChartRanges, PortfolioOverviewValues, portfolioHistoryInRange, type PortfolioRange} from "./portfolio-overview-controls";
 import {valueInvestment} from "../lib/investment-valuation";
-import {sizeInvestmentTiles} from "../lib/studio/overview-layout";
+import {sizeInvestmentTiles} from "../lib/studio/investment-tiles";
 import type {AlpacaQuote} from "../lib/market/alpaca";
 import type {ChartPoint} from "../lib/studio/workspace-evidence";
 import type {ActualInvestment} from "../lib/actual-investment";
