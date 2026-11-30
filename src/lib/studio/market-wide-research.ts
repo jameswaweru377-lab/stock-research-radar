@@ -1,3 +1,4 @@
+import {issuerWorkDue} from "./issuer-slot";
 import type { SecListingAssociation } from "../sec/discovery-catalog";
 
 /** One compact latest SEC screen per filer, rather than a full history of raw filings. */
@@ -50,10 +51,10 @@ function knownRecords(records:readonly IssuerScreenRecord[],now:Date){
 }
 /** Fair scheduling: never-attempted first, then oldest attempt. An outage is retried on the next rotation,
  * not repeatedly at the expense of unvisited issuers. No price or watchlist filters apply. */
-export function planIssuerScreen(catalog:readonly SecListingAssociation[],records:readonly IssuerScreenRecord[],now=new Date(),limit=ISSUER_SCREEN_BATCH){
+export function planIssuerScreen(catalog:readonly SecListingAssociation[],records:readonly IssuerScreenRecord[],now=new Date(),limit=ISSUER_SCREEN_BATCH,onlyDue=false){
  const known=knownRecords(records,now);
  const last=(cik:string)=>known.has(cik)?Date.parse(known.get(cik)!.attemptedAt):-Infinity;
- return [...representatives(catalog).values()].sort((a,b)=>(last(a.cik)-last(b.cik))||a.cik.localeCompare(b.cik))
+ return [...representatives(catalog).values()].filter(row=>!onlyDue||!known.has(row.cik)||issuerWorkDue(known.get(row.cik)!.status,known.get(row.cik)!.attemptedAt,now)).sort((a,b)=>(last(a.cik)-last(b.cik))||a.cik.localeCompare(b.cik))
   .slice(0,Math.min(ISSUER_SCREEN_BATCH,Math.max(0,Math.floor(limit))));
 }
 export function summarizeIssuerScreen(catalog:readonly SecListingAssociation[],records:readonly IssuerScreenRecord[],now=new Date()):IssuerScreenCoverage{

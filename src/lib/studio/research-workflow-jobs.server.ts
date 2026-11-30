@@ -11,8 +11,8 @@ export async function runWorkflowJob(command:WorkflowCommand):Promise<Response>{
     return result({status:r.status,sampleDate:r.sampleDate,sampled,aligned,unavailable},r.status==="unavailable"?503:200);
    }
    case "issuer":{
-    const {runDailyIssuerScreen}=await import("./market-wide-research.server");
-    const r=await runDailyIssuerScreen(command.issuerBatch);
+    const {runSlotIssuerScreen}=await import("./market-wide-research.server");
+    const r=await runSlotIssuerScreen(command.issuerBatch);
     return result(r,r.status==="unavailable"?503:200);
    }
    case "report":{

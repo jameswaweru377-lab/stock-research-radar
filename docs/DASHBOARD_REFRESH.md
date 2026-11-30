@@ -5,3 +5,7 @@
 - Minute-level risk and news monitoring are independent of the shortlist cadence. No additional AI requests, provider quotas, or paid services are introduced.
 - Market discovery scans the US listing universe. Financial screening is a separate progressive workload with its existing daily quota. The shortlist contains up to 40 selected research profiles, not the entire listing universe; scores require validated evidence, so the count can be less than 40. The dashboard shows listing discovery and issuer screening coverage separately.
 - The investment graph uses recorded portfolio values for historical periods. If insufficient recorded history exists, it shows a separately labeled estimate of the current holdings at previous closes and latest available prices, only with complete valuation data. It never invents a past position or historical return.
+
+Issuer screening is progressive and separate from the ten-minute shortlist
+refresh: up to 20 companies every 30 minutes during regular US market hours,
+subject to shared capacity reservations.
