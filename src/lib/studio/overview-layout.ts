@@ -2,7 +2,7 @@ import type { PerformanceEvidence, ReturnPeriod, LongReturnPeriod } from "./type
 
 type ShortlistPeriod = ReturnPeriod | LongReturnPeriod | "3d" | "5d";
 const periods: readonly { key: ShortlistPeriod; label: string; name: string }[] = [
-  { key: "1d", label: "Today", name: "Latest completed trading session (1D)" },
+  { key: "1d", label: "Last session", name: "Latest completed trading session (1D)" },
   { key: "3d", label: "3D", name: "3 calendar days" },
   { key: "5d", label: "5D", name: "5 calendar days" },
   { key: "1w", label: "1W", name: "1 week" },

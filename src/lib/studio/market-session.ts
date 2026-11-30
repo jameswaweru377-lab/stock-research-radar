@@ -8,3 +8,22 @@ export function marketSessionOpen(now:Date):boolean{
  const date=p.year+'-'+p.month+'-'+p.day,minute=Number(p.hour)*60+Number(p.minute);
  return Number(p.year)>=2026&&Number(p.year)<=2028&&!['Sat','Sun'].includes(p.weekday)&&!holidays.has(date)&&minute>=570&&minute<(early.has(date)?780:960);
 }
+
+/** New York session dates, including exchange holidays and weekends. */
+export function marketSessionDate(now:Date):string|null{
+ if(!Number.isFinite(now.valueOf()))return null;
+ const p=Object.fromEntries(ny.formatToParts(now).map(x=>[x.type,x.value]));
+ return p.year+'-'+p.month+'-'+p.day;
+}
+export function previousMarketSessionDate(now:Date):string|null{
+ const date=marketSessionDate(now);
+ if(!date||Number(date.slice(0,4))<2026||Number(date.slice(0,4))>2028)return null;
+ const day=new Date(date+"T00:00:00Z");
+ for(let i=0;i<10;i++){
+  day.setUTCDate(day.getUTCDate()-1);
+  const candidate=day.toISOString().slice(0,10);
+  if(day.getUTCFullYear()<2026)return null;
+  if(![0,6].includes(day.getUTCDay())&&!holidays.has(candidate))return candidate;
+ }
+ return null;
+}

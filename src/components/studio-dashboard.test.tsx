@@ -32,11 +32,23 @@ describe("Research Studio display", () => {
     expect(markup).toContain("Under review");
     expect(markup).toContain("Historical price returns");
     expect(markup).toContain("Price returns · latest close");
-    for (const label of ["Today","3D","5D","1W","1M","3M","6M","1Y","2Y","3Y","5Y"]) expect(markup).toContain(`>${label}<`);
+    for (const label of ["Last session","3D","5D","1W","1M","3M","6M","1Y","2Y","3Y","5Y"]) expect(markup).toContain(`>${label}<`);
     expect(markup).toContain("+25.0%");
     expect(markup).toContain("Alpaca IEX");
     expect(markup).toContain("Core research");
-    expect(markup).not.toContain("not a recommendation");
+    expect(markup).toContain("not a buy recommendation");
+    expect(markup).toContain("Today’s US session");
+    expect(markup).toContain("Current-session price unavailable");
+  });
+  it("shows a negative current EXEL move separately from a positive completed session",()=>{
+    const exel=company("EXEL",90,"researched");
+    const markup=renderToStaticMarkup(<StudioDashboardView snapshot={{...snapshot,companies:[exel]}} state="ready" portfolio={null} refreshDisabled={false} onRefresh={()=>{}} quotes={{EXEL:{price:66.55,previousClose:67.62,changePercent:-1.58237,asOf:"2026-11-30T16:40:22.000Z",previousCloseAsOf:"2026-11-27T05:00:00Z"}}}/>);
+    expect(markup).toContain("Today’s US session");
+    expect(markup).toContain("-1.6%");
+    expect(markup).toContain("+1.2%");
+    expect(markup).toContain("Last session");
+    expect(markup).toContain("27 Nov 2026");
+    expect(markup).toContain("not a buy recommendation");
   });
   it("links every tracked ticker and provides market period controls without a monitor setup panel", () => {
     const markup = renderToStaticMarkup(<StudioDashboardView snapshot={snapshot} state="ready" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);

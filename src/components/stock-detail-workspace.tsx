@@ -6,6 +6,8 @@ import { CompanyLogo } from "./company-logo";
 import { useSyncExternalStore, type ReactNode, type KeyboardEvent } from "react";
 import type { CompanyResearch, StudioSnapshot } from "@/lib/studio/types";
 import { companyResearchSummary, companyTabs, companyTabFromHash, safeCompanyForDetails, type CompanyTab } from "@/lib/studio/stock-detail";
+import { useSessionQuotes } from "./use-session-quotes";
+import type { SessionQuote } from "../lib/market/session-quote";
 import { chartReturn, deltaFromReturn } from "@/lib/studio/stock-chart";
 import { percent } from "@/lib/data/format";
 import { WatchlistButton } from "./watchlist-button";
@@ -39,7 +41,7 @@ function changeTab(tab:CompanyTab){
 }
 const tone=(value:string)=>value==="Strong"||value==="Healthy"||value==="Evidence assessed"?"positive":value==="Under review"||value==="Check needed"||value==="Weak"?"warning":undefined;
 
-export function StockIdentity({stock,reading,summary}:{stock:Profile;reading:StockPerformanceReading;summary:ReturnType<typeof companyResearchSummary> & {loading?:boolean}}){
+export function StockIdentity({stock,reading,summary,quote}:{stock:Profile;reading:StockPerformanceReading;summary:ReturnType<typeof companyResearchSummary> & {loading?:boolean};quote?:SessionQuote}){
   const {format,currency}=useCurrency();
   const usd=(value:number|null)=>value===null?"Unavailable":format(value);
   const p=reading.evidence;
@@ -54,8 +56,10 @@ export function StockIdentity({stock,reading,summary}:{stock:Profile;reading:Sto
         <div><h1>{stock.name}</h1><p className="muted">{stock.symbol} · {stock.industry}</p></div>
       </div>
       <div className={styles.quote}>
-        <div className={styles.quoteLine}><strong>{reading.status==="loading"?"Checking…":usd(close)}{close!==null&&<small> {currency}</small>}</strong>
-          {delta!==null&&change!==null&&<span className={styles.change} data-direction={change>0?"up":change<0?"down":undefined}>{positive(delta)}{usd(delta)} ({positive(change)}{percent(change)})</span>}</div>
+        <div className={styles.quoteLine}><strong>{quote?usd(quote.price):"Unavailable"}{quote&&<small> {currency}</small>}</strong>
+          {quote&&<span className={styles.change} data-direction={quote.changePercent>0?"up":quote.changePercent<0?"down":undefined}>{positive(quote.price-quote.previousClose)}{usd(quote.price-quote.previousClose)} ({positive(quote.changePercent)}{percent(quote.changePercent)})</span>}</div>
+        <p className="muted text-xs">Today’s US session · {quote?<>IEX trade versus previous IEX close · {evidenceTime(quote.asOf)}</>:"Current-session price unavailable or regular market closed"}</p>
+        <p className="muted text-xs">Last completed session: {reading.status==="loading"?"Checking…":usd(close)}{delta!==null&&change!==null&&<> · {positive(change)}{percent(change)}</>}</p>
         <p className="muted text-xs">{close!==null?<>Completed close · {p?.asOf} · {p?.source}{p?.status==="stale"?" · Stale":p?.status==="partial"?" · Partial":""}</>:reading.status==="loading"?"Retrieving validated daily observations":"Completed price unavailable"}</p>
         {close!==null&&p?.retrievedAt&&<p className="muted text-xs">Retrieved {evidenceTime(p.retrievedAt)}</p>}
       </div>
@@ -133,6 +137,7 @@ function ValuationPanel({company,reading}:{company:CompanyResearch|null;reading:
 export function StockDetailWorkspace({stock,reported,financials,filings,ownership,profileSource}:{stock:Profile;reported:FinancialPreview[];financials:ReactNode;filings:ReactNode;ownership:ReactNode;profileSource:string}){
   const tab=useSyncExternalStore(subscribeTabs,getTab,serverTab);
   const price=useStockPerformance(stock.symbol);
+  const quotes=useSessionQuotes([stock.symbol],60_000);
   const reading=useStudioEvidence();
   const snapshot=reading.snapshot;
   const rawCompany=snapshot?.companies.find(c=>c.symbol===stock.symbol);
@@ -146,7 +151,7 @@ export function StockDetailWorkspace({stock,reported,financials,filings,ownershi
     changeTab(companyTabs[next][0]);document.getElementById("company-tab-"+companyTabs[next][0])?.focus();
   };
   return <article className={styles.workspace}>
-    <StockIdentity stock={stock} reading={price} summary={summary}/>
+    <StockIdentity stock={stock} reading={price} summary={summary} quote={quotes[stock.symbol]}/>
     <nav className={styles.tabs} aria-label="Company research sections" role="tablist">{companyTabs.map(([key,label],i)=><button type="button" key={key} id={"company-tab-"+key} role="tab" aria-selected={tab===key} aria-controls={"company-panel-"+key} tabIndex={tab===key?0:-1} onClick={()=>changeTab(key)} onKeyDown={event=>tabKey(event,i)}>{label}</button>)}</nav>
     {companyTabs.map(([key])=><div key={key} role="tabpanel" hidden={tab!==key} id={"company-panel-"+key} aria-labelledby={"company-tab-"+key} className={styles.tabPanel}>
       {tab===key&&<>
