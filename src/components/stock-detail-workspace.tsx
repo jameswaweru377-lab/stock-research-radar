@@ -7,7 +7,9 @@ import { useSyncExternalStore, type ReactNode, type KeyboardEvent } from "react"
 import type { CompanyResearch, StudioSnapshot } from "@/lib/studio/types";
 import { companyResearchSummary, companyTabs, companyTabFromHash, safeCompanyForDetails, type CompanyTab } from "@/lib/studio/stock-detail";
 import { useQuoteReadings } from "./use-session-quotes";
+import {AlpacaHistoricalResearch} from "./alpaca-historical-research";
 import {AlpacaCorporateActions} from "./alpaca-corporate-actions";
+import {SecOwnerResearch} from "./sec-owner-research";
 import {MarketSnapshotView} from "./market-snapshot-view";
 import type { SessionQuote } from "../lib/market/session-quote";
 import { chartReturn, deltaFromReturn } from "@/lib/studio/stock-chart";
@@ -163,10 +165,10 @@ export function StockDetailWorkspace({stock,reported,financials,filings,ownershi
         <div className={styles.bottomGrid}><KeyFinancials reported={reported} company={rawCompany} onMore={()=>changeTab("financials")}/><LatestCompanyDevelopments symbol={stock.symbol} snapshot={snapshot} loading={reading.state==="loading"} compact onMore={()=>changeTab("news")}/></div>
         <div className={styles.overviewFooter}><p className="studio-meta">Company profile: {profileSource}. Research priority measures available evidence, not a buy signal or expected return.</p><button type="button" onClick={()=>changeTab("risks")} className="studio-link">Full research &amp; evidence →</button></div>
       </>}
-      {tab==="financials"&&financials}
-      {tab==="filings"&&<>{filings}<AlpacaCorporateActions symbol={stock.symbol}/></>}
+      {tab==="financials"&&<>{financials}<SecOwnerResearch symbol={stock.symbol} group="statements"/><SecOwnerResearch symbol={stock.symbol} group="annual"/></>}
+      {tab==="filings"&&<>{filings}<SecOwnerResearch symbol={stock.symbol} group="manifest"/><AlpacaCorporateActions symbol={stock.symbol}/></>}
       {tab==="news"&&<LatestCompanyDevelopments symbol={stock.symbol} snapshot={snapshot} loading={reading.state==="loading"}/>}
-      {tab==="technicals"&&<><StockTechnicals {...price}/><MarketSnapshotView symbol={stock.symbol} automatic={marketSnapshots[stock.symbol]??null}/></>}
+      {tab==="technicals"&&<><StockTechnicals {...price}/><MarketSnapshotView symbol={stock.symbol} automatic={marketSnapshots[stock.symbol]??null}/><AlpacaHistoricalResearch symbol={stock.symbol}/></>}
       {tab==="valuation"&&<ValuationPanel company={company} reading={reading}/>}
       {tab==="analysts"&&<AnalystInsights symbol={stock.symbol} news={snapshot?.news} now={reading.checkedAt} loading={reading.state==="loading"}/>}
       {tab==="risks"&&<>
@@ -175,7 +177,8 @@ export function StockDetailWorkspace({stock,reported,financials,filings,ownershi
           <CompanyInsightView company={company} generatedAt={snapshot?.generatedAt??null} newsCheckedAt={summary.priority!==null&&snapshot?.news.status==="ok"?snapshot.news.retrievedAt:null} state={reading.state==="ready"?"done":reading.state==="loading"?"loading":"error"}/>
           {company&&snapshot&&<><SectorContextView context={deriveSectorContext(company,snapshot.companies)}/><CompanyAnalyst company={company} market={snapshot.market} news={snapshot.news}/></>}
         </section>
-        {ownership}
+        <SecOwnerResearch symbol={stock.symbol} group="annual"/>
+        {ownership}<SecOwnerResearch symbol={stock.symbol} group="insiders"/>
       </>}
       </>}
     </div>)}

@@ -19,7 +19,7 @@ export default function CoveragePage() {
       <div className="grid gap-3 md:grid-cols-3" aria-label="Provider adapter coverage">
         {coverage.map(provider=><section key={provider.name} className="panel p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">{provider.name}</h2><span className="studio-chip" data-tone={provider.configured?"positive":"warning"}>{provider.configured?"Configured, unverified":"Configuration missing or disabled"}</span></div>
-          <p className="text-3xl font-semibold tabular-nums">{provider.supported}<span className="muted text-lg"> / {provider.groups.length}</span></p>
+          <p className="text-3xl font-semibold tabular-nums">{provider.percent}% <span className="muted text-lg">({provider.supported}/{provider.groups.length})</span></p>
           <p className="muted text-sm">Supported capability groups · {provider.partial} partial · {provider.remaining} remaining</p>
           <div className="flex h-2 w-full overflow-hidden rounded-full bg-[var(--line)]" aria-hidden="true">
             <span style={{width:(100*provider.supported/provider.groups.length)+"%",background:"#16a34a"}}/>
@@ -27,6 +27,7 @@ export default function CoveragePage() {
           </div>
           <p className="muted text-xs">{provider.note}</p>
           {provider.extendedLabel&&<p className="muted text-xs">{provider.extendedLabel}: {provider.extendedConfigured?"Configured, unverified":"Disabled or not configured"}</p>}
+          {provider.additionalConfiguration?.map(config=><p key={config.label} className="muted text-xs">{config.label}: {config.configured?"Configured, unverified":"Disabled or not configured"}</p>)}
         </section>)}
       </div>
       <p className="studio-callout">Capability counts measure the adapter implementation, not a percentage of all provider data, live API success, license entitlement or company coverage. Missing and stale observations remain unavailable. No extra calls are made to test providers when this page opens.</p>

@@ -88,3 +88,33 @@ Official references:
 - https://finnhub.io/docs/api
 - https://finnhub.io/pricing
 - https://finnhub.io/terms-of-service
+
+## Phase two: capability target
+
+The original inventory denominator is unchanged. Implementation coverage is now
+13/14 SEC (92.9%), 9/10 Alpaca (90%), and 12/12 Finnhub (100%). These are **implemented
+capability groups**, not an estimate of available bytes, live entitlements, historical completeness,
+market coverage or the percentage of provider limits consumed. Every lookup exposes its own
+availability and source. The previous counts described phase one.
+
+- SEC: the new private company panels offer selectable older archive parts (80 validated links
+  per response), five years of standardized statements (40 observations per metric, 1,600 total),
+  two recent issuer-verified Form 3/4/5 XML documents (non-derivative transactions and holdings),
+  and one verified unamended 10-K/20-F report (explicit inline-XBRL segment facts and bounded
+  issuer narrative excerpts). Records retain source, filing date, native units, reporting periods and
+  ownership codes. No derivative or institutional holdings aggregates, no full mirror, no forward
+  forecast; absent/nonstandard tags or inaccessible filings remain unavailable. Requires the existing
+  monitored SEC contact, private owner and distributed SEC request gate; no extra background calls.
+- Alpaca: `ALPACA_RESEARCH_HISTORY_ENABLED=true` in addition to the existing private and history
+  gates enables explicit 5-minute session bars and trade/quote samples over the last 30 calendar
+  days, including pre-market and after-hours when the provider supplies them. One request/page up to
+  100 observations per lookup. User-selected IEX or historical SIP delayed at least 16 minutes, no
+  realtime SIP, no auto fallback, no complete tape, no automatic polling or durable licensed cache.
+  Corporate actions remain partial, bounded and optional. No provider subscription is created.
+- Finnhub: all 12 previously identified personal-use categories have adapters. Enable the existing
+  `RADAR_FINNHUB_EVIDENCE_ENABLED` flag only for the verified private owner integration; free
+  provider entitlement must still be observed after activation. Existing shared caps 100/day and
+  20/minute remain unchanged. Denied/missing results are reported; no premium fallback or retries.
+
+Official free historical Alpaca limitation: https://docs.alpaca.markets/us/docs/market-data-faq
+SEC API documentation: https://www.sec.gov/search-filings/edgar-application-programming-interfaces
