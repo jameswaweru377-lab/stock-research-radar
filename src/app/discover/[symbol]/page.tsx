@@ -7,6 +7,7 @@ import { getSecDiscoveryCatalog, parseDiscoverySymbol, secFilingUrl } from "@/li
 import { getActiveCandidate } from "@/lib/studio/daily-research.server";
 import { companyEventLabels, getCompanyEventArchive } from "@/lib/sec/company-event-archive";
 import { getIssuerScreen } from "@/lib/studio/market-wide-research.server";
+import { normalizeSymbol } from "@/lib/data/symbol";
 import { researchSymbols } from "@/lib/data/seed";
 
 export const dynamic = "force-dynamic";
@@ -47,7 +48,7 @@ export default async function DiscoveryDetailPage({ params }: { params: Promise<
       <h1 className="font-semibold tracking-tight"><CompanyLogo symbol={row.symbol} size={42}/> {row.name}</h1>
       <p className="muted">SEC filer CIK: {row.cik} · Catalog retrieved {new Date(result.catalog.retrievedAt).toLocaleString("en-US", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" })} UTC</p>
       <p className="muted">{curated.has(symbol) ? "This symbol is also in the curated research universe." : active ? "Selected for today’s research cohort; ranking depends on verified evidence." : "Discovery only. This issuer is not in today’s automatic scoring cohort."}</p>
-      {(curated.has(symbol)||active) && <Link className="action" href={`/stocks/${row.symbol}`}>Open full company research</Link>}
+      <div className="flex flex-wrap gap-2">{(curated.has(symbol)||active) && <Link className="action" href={`/stocks/${row.symbol}`}>Open full company research</Link>}{normalizeSymbol(symbol)&&<Link className="control" href={"/portfolio?symbol="+encodeURIComponent(symbol)}>Paper trade</Link>}</div>
     </header>
     <section className="panel p-5 space-y-3">
       <h2 className="text-xl font-semibold">Market-wide financial screening</h2>
@@ -94,4 +95,5 @@ export default async function DiscoveryDetailPage({ params }: { params: Promise<
     </section></div>
   </article>;
 }
+
 

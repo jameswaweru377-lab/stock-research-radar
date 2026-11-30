@@ -28,7 +28,10 @@ describe("Research Studio display", () => {
     expect(markup).not.toContain("Evidence highlights");
     expect(markup).not.toContain("Revenue is growing");
     expect(markup).not.toContain("<h3>Cautions</h3>");
-    expect(markup).toContain('href="/stocks/HIGH#risks"');
+    expect(markup).not.toContain('href="/stocks/HIGH#risks"');
+    expect(markup).not.toContain("View evidence");
+    expect(markup.indexOf("My investment overview")).toBeLessThan(markup.indexOf("Paper portfolio"));
+    expect(markup.indexOf("Paper portfolio")).toBeLessThan(markup.indexOf("Your research shortlist"));
     expect(markup).toContain("Under review");
     expect(markup).toContain("Historical price returns");
     expect(markup).toContain("Price returns · latest close");
@@ -52,7 +55,7 @@ describe("Research Studio display", () => {
   });
   it("links every tracked ticker and provides market period controls without a monitor setup panel", () => {
     const markup = renderToStaticMarkup(<StudioDashboardView snapshot={snapshot} state="ready" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
-    const ticker = markup.split('aria-label="Tracked stocks and daily closing returns"')[1].split("</nav>")[0];
+    const ticker = markup.split('aria-label="Tracked stocks and today’s US session returns"')[1].split("</nav>")[0];
     for (const company of snapshot.companies) expect(ticker).toContain(`href="/stocks/${company.symbol}"`);
     expect(markup).toContain('aria-label="Market chart period"');
     expect(markup).toContain('aria-pressed="true" title="1 month"');
@@ -112,4 +115,14 @@ it("shows unranked evidence immediately when no company qualifies and separates 
  expect(markup).toContain("0/40 ranked");
  expect(markup).toMatch(/<details[^>]*open/);
  expect(markup).toContain("No company currently meets all evidence requirements");
+});
+
+it("shows an initialized paper balance and a single genuine chart observation above the shortlist",()=>{
+ const ledger=createPortfolio(13000000,at);
+ if(!ledger.ok)throw Error(ledger.error);
+ const markup=renderToStaticMarkup(<StudioDashboardView snapshot={null} state="ready" portfolio={summarizePaperPortfolio(ledger.value)} refreshDisabled={false} onRefresh={()=>{}}/>);
+ expect(markup).toContain("130,000");
+ expect(markup).toContain("one observation");
+ expect(markup).toContain("No trend yet");
+ expect(markup.indexOf("Paper portfolio")).toBeLessThan(markup.indexOf("Your research shortlist"));
 });

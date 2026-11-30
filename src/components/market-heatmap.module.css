@@ -44,3 +44,7 @@
 .mapHeading h2 { font-size: 18px; font-weight: 600; letter-spacing: -.015em; }
 .heading h3, .mapTile strong, .tile strong { font-weight: 600; }
 .mapChange { font-weight: 600; }
+
+/* All ranked symbols remain visible; sizing does not imply a trade recommendation. */
+.allRankedGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:6px;align-content:start;}
+.allRankedGrid .mapTile {min-height:88px;padding:9px;overflow:hidden;}

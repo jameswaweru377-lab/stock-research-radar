@@ -65,7 +65,7 @@ export function StockIdentity({stock,reading,summary,quote}:{stock:Profile;readi
         <p className="muted text-xs">{close!==null?<>Completed close · {p?.asOf} · {p?.source}{p?.status==="stale"?" · Stale":p?.status==="partial"?" · Partial":""}</>:reading.status==="loading"?"Retrieving validated daily observations":"Completed price unavailable"}</p>
         {close!==null&&p?.retrievedAt&&<p className="muted text-xs">Retrieved {evidenceTime(p.retrievedAt)}</p>}
       </div>
-      <div className={styles.headerActions}><WatchlistButton symbol={stock.symbol}/><span className="studio-chip" data-tone={tone(summary.status)}>{summary.loading?"Checking evidence":summary.status}</span></div>
+      <div className={styles.headerActions}><WatchlistButton symbol={stock.symbol}/><Link className="control" href={"/portfolio?symbol="+encodeURIComponent(stock.symbol)}>Paper trade</Link><span className="studio-chip" data-tone={tone(summary.status)}>{summary.loading?"Checking evidence":summary.status}</span></div>
     </header>
   </>;
 }

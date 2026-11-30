@@ -5,8 +5,8 @@ import {marketSnapshotEvidence} from "../lib/market/snapshot-display";
 import {marketSessionOpen} from "../lib/studio/market-session";
 
 /** A bounded quote-only refresh, independent of financial screening and AI. */
-export function useQuoteReadings(symbols:readonly string[],interval=600_000){
- const key=[...new Set(symbols.filter(s=>/^[A-Z][A-Z0-9.-]{0,9}$/.test(s)))].sort().slice(0,40).join(",");
+export function useSessionQuoteReading(symbols:readonly string[],interval=600_000){
+ const key=[...new Set(symbols.filter(s=>/^[A-Z][A-Z0-9.-]{0,9}$/.test(s)))].slice(0,40).sort().join(",");
  const [state,setState]=useState<{key:string;quotes:Record<string,unknown>;now:number}>({key:"",quotes:{},now:0});
  useEffect(()=>{
   const list=key?key.split(","):[];
@@ -40,7 +40,7 @@ export function useQuoteReadings(symbols:readonly string[],interval=600_000){
   document.addEventListener("visibilitychange",tick);
   return ()=>{controller.abort();window.clearInterval(timer);document.removeEventListener("visibilitychange",tick);};
  },[key,interval]);
- return useMemo(()=>{
+ const reading=useMemo(()=>{
   const result:Record<string,SessionQuote>={};
   const snapshots:Record<string,NonNullable<ReturnType<typeof marketSnapshotEvidence>>>={};
   if(state.key!==key)return {quotes:result,snapshots};
@@ -52,7 +52,7 @@ export function useQuoteReadings(symbols:readonly string[],interval=600_000){
   }
   return {quotes:result,snapshots};
  },[state,key]);
+ return {...reading,checkedAt:state.now};
 }
-export function useSessionQuotes(symbols:readonly string[],interval=600_000){
- return useQuoteReadings(symbols,interval).quotes;
-}
+export function useSessionQuotes(symbols:readonly string[],interval=600_000){return useSessionQuoteReading(symbols,interval).quotes;}
+export const useQuoteReadings=useSessionQuoteReading;

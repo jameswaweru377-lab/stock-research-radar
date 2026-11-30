@@ -1,6 +1,7 @@
 "use client";
 import {accountingHighlights,accountingValue} from "../lib/studio/accounting-highlights";
 
+import { WorkspaceChart } from "./workspace-chart";
 import { InvestmentOverview } from "./investment-overview";
 import { useCurrency } from "./currency";
 import Link from "next/link";
@@ -24,7 +25,7 @@ import type { ClosePoint, CompanyResearch, MarketResearch, PerformanceEvidence, 
 import { portfolioMetrics, portfolioStorageKey, readPortfolio, type Portfolio } from "../lib/paper-portfolio";
 import styles from "./studio-dashboard.module.css";
 import { chartPeriods, chartSeries, selectChartPeriod, chartReturn, type StockChartPeriod } from "../lib/studio/stock-chart";
-import { MarketHeatmap, ResearchTreemap, comparableMoves } from "./market-heatmap";
+import { MarketHeatmap, ResearchTreemap } from "./market-heatmap";
 
 const axisNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 const day = new Intl.DateTimeFormat("en-GB", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
@@ -123,7 +124,7 @@ export function sortResearchEvidence(companies: CompanyResearch[]) {
   const attention = companies.filter(company => !rankedSymbols.has(company.symbol)).sort((a, b) => Number(b.status === "under-review") - Number(a.status === "under-review") || a.symbol.localeCompare(b.symbol));
   return { ranked, attention };
 }
-function MarketCard({ market, companies }: { market: MarketResearch | null; companies: CompanyResearch[] }) {
+function MarketCard({ market, companies,quotes }: { market: MarketResearch | null; companies: CompanyResearch[];quotes?:Record<string,SessionQuote> }) {
   const { format: formatMoney } = useCurrency();
   const price = (value: number | null) => value === null ? "Unavailable" : formatMoney(value);
   const evidence = market?.performance;
@@ -134,13 +135,13 @@ function MarketCard({ market, companies }: { market: MarketResearch | null; comp
   const regimeTone = regime === "Bullish trend" ? "positive" : ["High volatility", "Crisis conditions", "Bearish trend"].includes(regime) ? "caution" : "neutral";
   return <section className={`${styles.panel} ${styles.market}`} aria-labelledby="studio-market">
     <div className={styles.marketTop}><div><div className={styles.marketHeading}><h2 id="studio-market">Market overview</h2><span>{market ? `${market.benchmark} · US market tracker` : "SPY · US market tracker"}</span></div>
-      <div className={styles.marketMetrics}><strong><CompanyLogo symbol={market?.benchmark ?? "SPY"} size={27}/> {market?.benchmark ?? "SPY"} {price(evidence?.latestClose ?? null)}</strong><span data-tone={tone(change)}>{pct(change)}<small> {period.toUpperCase()}</small></span></div></div>
+      <div className={styles.marketMetrics}><strong><CompanyLogo symbol={market?.benchmark ?? "SPY"} size={27}/> {market?.benchmark ?? "SPY"} {price(evidence?.latestClose ?? null)}</strong><span data-tone={tone(change)}>{pct(change)}<small> {period==="1d"?"Last session":period.toUpperCase()}</small></span></div></div>
       <Chip kind={regimeTone}><Icon name="trend" size={13}/>{regime}</Chip></div>
     <div className={styles.periods} role="group" aria-label="Market chart period">{chartPeriods.map(item => <button key={item.key} type="button" aria-pressed={period === item.key} title={item.name} onClick={() => setPeriod(item.key)}>{item.label}</button>)}</div>
     {evidence ? <PerformanceChart evidence={{...evidence, points}}/> : <div className={styles.chartEmpty}>Historical market evidence unavailable</div>}
     {evidence && <div className={styles.closeMeta}><time dateTime={evidence.asOf ?? undefined} title={`${evidence.source} · Split-adjusted daily close, excludes dividends`}>{evidence.status === "stale" ? "Stale · " : ""}{dayLabel(evidence.asOf)}</time><Link href="/data-coverage" title="Data source and coverage">Data source</Link></div>}
     <MultiYearReturns evidence={evidence}/>
-    <MarketHeatmap companies={companies} benchmark={evidence ?? null}/>
+    <MarketHeatmap companies={companies} quotes={quotes}/>
   </section>;
 }
 function ResearchRow({ company, ranked, rank, quote }: { company: CompanyResearch; ranked: boolean; rank?:number; quote?:SessionQuote }) {
@@ -173,7 +174,6 @@ function ResearchRow({ company, ranked, rank, quote }: { company: CompanyResearc
     </div>
     <div className={styles.healthCell}><p>Financial health</p><Chip kind={healthTone}>{f.financialHealth}</Chip>{quality?<><p className={styles.rowDate}>SEC accounting evidence: {quality.available}/{quality.total}{quality.available===0?" · Unavailable":""}</p>{quality.observations.slice(0,2).map(o=><p key={o.metric} className={styles.rowDate} title={o.basis}>{o.label}: <strong>{accountingValue(o)}</strong> · {o.periodEnd}</p>)}</>:<p className={styles.rowDate}>Expanded accounting evidence: awaiting refresh</p>}</div>
     <div className={styles.valuationCell}><p>Valuation</p><Chip kind={company.peerValuation?.basis === "neutral" ? "neutral" : valuationTone}>{peerLabel}</Chip>{biotech&&b&&<p className={styles.rowDate}>Cash runway: {b.cashRunwayMonths===null?"Unavailable / non-negative operating cash flow":b.cashRunwayMonths.toFixed(1)+" months (historical burn)"} · Market cap / annual sales: {b.marketCapToAnnualRevenue===null?"Unavailable":b.marketCapToAnnualRevenue.toFixed(1)+"×"} · Market cap / cash: {b.marketCapToCash===null?"Unavailable":b.marketCapToCash.toFixed(1)+"×"} · Research only, score unchanged.</p>}{company.verifiedPeerEvidence&&<p className={styles.rowDate}>Verified SEC / market peers: {company.verifiedPeerEvidence.symbols.join(", ")} · Score {company.verifiedPeerEvidence.beforeScore} → {company.verifiedPeerEvidence.afterScore} · Rank {company.verifiedPeerEvidence.beforeRank} → {company.verifiedPeerEvidence.afterRank}</p>}{ranked&&<p className={styles.rowDate}>Evidence confidence: {evidenceConfidence(company)}{evidenceConfidence(company)==='limited'&&<> · <a href="#ai-verification" className="underline">AI review</a></>}</p>}{!ranked&&<p className={styles.rowDate}>{incompleteReason}</p>}</div>
-    <Link href={`/stocks/${company.symbol}#risks`} className={styles.evidenceLink} title={!ranked?incompleteReason:undefined}>View evidence →</Link>
   </article>;
 }
 function Shortlist({ companies,discovery,quotes={} }: { companies: CompanyResearch[];discovery?:StudioSnapshot["discovery"];quotes?:Record<string,SessionQuote> }) {
@@ -206,12 +206,12 @@ function ScoreComparison({ companies }: { companies: CompanyResearch[] }) {
     {ranked.length ? <div className={styles.comparisonBody}><ol className={styles.scoreList}>{ranked.slice(0, 5).map(company => <li key={company.symbol}><Link href={`/stocks/${company.symbol}`} title={company.name}><CompanyLogo symbol={company.symbol} size={22}/><span>{company.name}</span></Link><div className={styles.scoreTrack} role="img" aria-label={`${company.score} out of 100`}><span style={{ width: `${company.score}%` }}/></div><strong>{Math.round(company.score ?? 0)}</strong></li>)}</ol></div> : <Empty>No comparable scores available.</Empty>}
   </section>;
 }
-export type PaperSummary = { equityCents: number; gainCents: number; returnPercent: number; symbols: string[]; updatedAt: string; riskPaused: boolean };
+export type PaperSummary = { cashCents:number; history:{date:string;value:number}[]; equityCents: number; gainCents: number; returnPercent: number; symbols: string[]; updatedAt: string; riskPaused: boolean };
 export function summarizePaperPortfolio(portfolio: Portfolio): PaperSummary | null {
   const first = portfolio.events[0];
   if (!first || first.kind !== "start" || first.cashCents <= 0) return null;
   const metrics = portfolioMetrics(portfolio), gainCents = metrics.equityCents - first.cashCents;
-  return { equityCents: metrics.equityCents, gainCents, returnPercent: gainCents / first.cashCents * 100, symbols: portfolio.positions.map(position => position.symbol), updatedAt: portfolio.events[portfolio.events.length-1].at, riskPaused: portfolio.killSwitch || portfolio.drawdownLatched };
+  return { cashCents:portfolio.cashCents,history:portfolio.events.map(event=>({date:event.at,value:event.equityAfterCents/100})),equityCents: metrics.equityCents, gainCents, returnPercent: gainCents / first.cashCents * 100, symbols: portfolio.positions.map(position => position.symbol), updatedAt: portfolio.events[portfolio.events.length-1].at, riskPaused: portfolio.killSwitch || portfolio.drawdownLatched };
 }
 const paperLoading = Symbol("loading");
 const paperUnavailable = Symbol("unavailable");
@@ -236,18 +236,16 @@ function PortfolioCard({ portfolio, status }: { portfolio: PaperSummary | null; 
   const price = (value: number | null) => value === null ? "Unavailable" : formatMoney(value);
   return <section className={`${styles.panel} ${styles.portfolio}`} aria-labelledby="studio-portfolio">
     <SectionTitle id="studio-portfolio" icon="layers">Paper portfolio</SectionTitle>
-    <p className={styles.description}>Simulated portfolio</p>
-    {portfolio ? <><div className={styles.portfolioValues}><div><span>Portfolio value</span><strong>{price(portfolio.equityCents / 100)}</strong></div><div><span>Total return</span><strong data-tone={tone(portfolio.returnPercent)}>{pct(portfolio.returnPercent)}</strong></div><div><span>vs. start</span><strong data-tone={tone(portfolio.gainCents)}>{portfolio.gainCents > 0 ? "+" : ""}{price(portfolio.gainCents / 100)}</strong></div></div><p className={styles.holdings}><strong>Holdings ({portfolio.symbols.length})</strong><span>{portfolio.symbols.length ? portfolio.symbols.join(" · ") : "No positions held"}</span></p><p className={styles.provenance}>{portfolio.riskPaused ? "Risk controls active · New exposure may be paused. " : ""}Last ledger update {timestamp(portfolio.updatedAt)}.</p><More href="/portfolio">Open paper portfolio</More></> : <><div className={styles.portfolioEmpty}><Icon name="layers" size={23}/><div><strong>{status === "loading" ? "Checking local ledger" : status === "invalid" || status === "unavailable" ? "Local ledger unavailable" : "No paper portfolio yet"}</strong><p>{status === "loading" ? "Loading browser-local data." : status === "invalid" || status === "unavailable" ? "Stored data could not be verified." : "Initialize a virtual cash balance to track simulated research ideas."}</p></div></div><More href="/portfolio">Open paper portfolio</More></>}
+    <p className={styles.description}>Virtual cash · Browser-local simulation</p>
+    {portfolio ? <><div className={styles.portfolioValues}><div><span>Recorded equity</span><strong>{price(portfolio.equityCents / 100)}</strong></div><div><span>Total return</span><strong data-tone={tone(portfolio.returnPercent)}>{pct(portfolio.returnPercent)}</strong></div><div><span>vs. start</span><strong data-tone={tone(portfolio.gainCents)}>{portfolio.gainCents > 0 ? "+" : ""}{price(portfolio.gainCents / 100)}</strong></div></div><p className={styles.description}>Available cash: {price(portfolio.cashCents/100)}</p>{portfolio.history.length?<WorkspaceChart points={portfolio.history} label="Recorded paper portfolio equity" format={formatMoney}/>:null}<p className={styles.holdings}><strong>Holdings ({portfolio.symbols.length})</strong><span>{portfolio.symbols.length ? portfolio.symbols.join(" · ") : "No positions held"}</span></p><p className={styles.provenance}>{portfolio.riskPaused ? "Risk controls active · New exposure may be paused. " : ""}Last ledger update {timestamp(portfolio.updatedAt)}.</p><div className="flex flex-wrap items-center justify-between gap-2"><More href="/portfolio">Open paper portfolio</More><Link className="control" href="/market-analysis">Paper trade</Link></div></> : <><div className={styles.portfolioEmpty}><Icon name="layers" size={23}/><div><strong>{status === "loading" ? "Checking local ledger" : status === "invalid" || status === "unavailable" ? "Local ledger unavailable" : "No paper portfolio yet"}</strong><p>{status === "loading" ? "Loading browser-local data." : status === "invalid" || status === "unavailable" ? "Stored data could not be verified." : "Initialize a virtual cash balance to track simulated research ideas."}</p></div></div><div className="flex flex-wrap items-center justify-between gap-2"><More href="/portfolio">Open paper portfolio</More><Link className="control" href="/market-analysis">Paper trade</Link></div></>}
   </section>;
 }
 
-function MarketTicker({ snapshot }: { snapshot: StudioSnapshot | null }) {
-  const benchmark = snapshot?.market.performance ?? null;
-  const moves = new Map(comparableMoves(snapshot?.companies ?? [], benchmark).map(move => [move.symbol, move.change]));
+function MarketTicker({ snapshot,quotes={} }: { snapshot: StudioSnapshot | null;quotes?:Record<string,SessionQuote> }) {
   const {ranked,attention}=sortResearchEvidence(snapshot?.companies ?? []);
   const companies=[...ranked,...attention];
-  const links = (duplicate = false) => companies.map(company => <Link tabIndex={duplicate ? -1 : undefined} key={company.symbol} href={`/stocks/${encodeURIComponent(company.symbol)}`} title={company.name}><CompanyLogo symbol={company.symbol} size={22}/><strong>{company.symbol}</strong><span data-tone={tone(moves.get(company.symbol) ?? null)}>{pct(moves.get(company.symbol) ?? null)}</span></Link>);
-  return <nav className={styles.ticker} aria-label="Tracked stocks and daily closing returns"><span className={styles.tickerLabel}>US markets <small>{benchmark?.asOf ?? "Awaiting data"}</small></span><div className={styles.tickerWindow}><div className={styles.tickerTrack} data-moving={companies.length > 1}><div className={styles.tickerGroup}>{links()}</div><div className={styles.tickerGroup} aria-hidden="true">{links(true)}</div></div></div></nav>;
+  const links = (duplicate = false) => companies.map(company => <Link tabIndex={duplicate ? -1 : undefined} key={company.symbol} href={`/stocks/${encodeURIComponent(company.symbol)}`} title={company.name}><CompanyLogo symbol={company.symbol} size={22}/><strong>{company.symbol}</strong><span data-tone={tone(quotes[company.symbol]?.changePercent ?? null)}>{pct(quotes[company.symbol]?.changePercent ?? null)}</span></Link>);
+  return <nav className={styles.ticker} aria-label="Tracked stocks and today’s US session returns"><span className={styles.tickerLabel}>US markets <small>Today · IEX</small></span><div className={styles.tickerWindow}><div className={styles.tickerTrack} data-moving={companies.length > 1}><div className={styles.tickerGroup}>{links()}</div><div className={styles.tickerGroup} aria-hidden="true">{links(true)}</div></div></div></nav>;
 
 }
 
@@ -255,14 +253,14 @@ type StudioState = "loading" | "ready" | "error" | "refreshing";
 type DashboardViewProps = { snapshot: StudioSnapshot | null; state: StudioState; portfolio: PaperSummary | null; portfolioStatus?: string; onRefresh: () => void; refreshDisabled: boolean; riskStatus?:string; quotes?:Record<string,SessionQuote> };
 export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatus, onRefresh, refreshDisabled, riskStatus, quotes }: DashboardViewProps) {
   return <div className={styles.dashboard}>
-    <MarketTicker snapshot={snapshot}/>
+    <MarketTicker snapshot={snapshot} quotes={quotes}/>
     <header className={styles.workspaceMeta}><div><h1>Research Studio</h1></div><div className={styles.workspaceStatus}><span className={styles.statusLabel} role="status" data-tone={state === "error" || (state === "ready" && snapshot?.report.status === "partial") ? "caution" : state === "ready" ? "positive" : "neutral"}><span aria-hidden="true"/>{state === "loading" ? "Gathering data…" : state === "refreshing" ? "Refreshing evidence…" : state === "error" ? (snapshot ? "Refresh unavailable · last verified snapshot" : "Research data unavailable") : snapshot?.report.status === "partial" ? "Partial evidence" : "Research snapshot ready"}</span>{snapshot && <time dateTime={snapshot.generatedAt}>Updated {timestamp(snapshot.generatedAt)}</time>}<button className={styles.refreshButton} type="button" aria-label="Refresh research snapshot" title={refreshDisabled ? "Refreshes are bounded to prevent excessive provider requests" : "Refresh evidence"} onClick={onRefresh} disabled={refreshDisabled}><Icon name="refresh" size={16}/><span>Refresh</span></button></div></header>
-    <InvestmentOverview/>
+    <InvestmentOverview paper={<PortfolioCard portfolio={portfolio} status={portfolioStatus}/>}/>
     {riskStatus && <p className={styles.source} role="status">{riskStatus}</p>}
     <Shortlist companies={snapshot?.companies ?? []} discovery={snapshot?.discovery} quotes={quotes}/>
-    <div className={styles.bottomGrid}><ScoreComparison companies={snapshot?.companies ?? []}/><NeedsAttention companies={snapshot?.companies ?? []}/><PortfolioCard portfolio={portfolio} status={portfolioStatus}/></div>
+    <div className={styles.bottomGrid}><ScoreComparison companies={snapshot?.companies ?? []}/><NeedsAttention companies={snapshot?.companies ?? []}/></div>
     <div className={styles.upperGrid}>
-      <section className={`${styles.panel} ${styles.researchMap}`} aria-label="Research shortlist heatmap"><ResearchTreemap companies={snapshot?.companies ?? []} benchmark={snapshot?.market.performance ?? null} ranked={sortResearchEvidence(snapshot?.companies ?? []).ranked}/></section><MarketCard market={snapshot?.market ?? null} companies={snapshot?.companies ?? []}/>
+      <section className={`${styles.panel} ${styles.researchMap}`} aria-label="Research shortlist heatmap"><ResearchTreemap companies={snapshot?.companies ?? []} benchmark={snapshot?.market.performance ?? null} ranked={sortResearchEvidence(snapshot?.companies ?? []).ranked} quotes={quotes}/></section><MarketCard market={snapshot?.market ?? null} companies={snapshot?.companies ?? []} quotes={quotes}/>
     </div>
   </div>;
 }
