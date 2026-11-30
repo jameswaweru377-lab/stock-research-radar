@@ -31,7 +31,8 @@ describe("Research Studio display", () => {
     expect(markup).not.toContain('href="/stocks/HIGH#risks"');
     expect(markup).not.toContain("View evidence");
     expect(markup.indexOf("My investment overview")).toBeLessThan(markup.indexOf("Paper portfolio"));
-    expect(markup.indexOf("Paper portfolio")).toBeLessThan(markup.indexOf("Your research shortlist"));
+    expect(markup.indexOf("Paper portfolio")).toBeLessThan(markup.indexOf("My investment heatmap"));
+    expect(markup.indexOf("My investment heatmap")).toBeLessThan(markup.indexOf("Your research shortlist"));
     expect(markup).toContain("Under review");
     expect(markup).toContain("Historical price returns");
     expect(markup).toContain("Price returns · latest close");
