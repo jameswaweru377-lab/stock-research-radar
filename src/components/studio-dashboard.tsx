@@ -14,7 +14,6 @@ import { shortlistReturns } from "../lib/studio/overview-layout";
 import { CompanyLogo } from "./company-logo";
 import { useNewsMonitor } from "./news-monitor";
 import { evidenceConfidence } from "../lib/studio/research-confidence";
-import { LunaEventPanel } from "./luna-event-panel";
 import { useIntradayRisk } from "./intraday-risk-monitor";
 import { marketSessionOpen } from "../lib/studio/market-session";
 import { STUDIO_REFRESH_MS, studioRefreshDue, expireStudioRankings } from "../lib/studio/refresh-policy";
@@ -341,6 +340,6 @@ export function StudioDashboard() {
     document.addEventListener("visibilitychange",check);
     return () => { controller.abort(); inFlight.current=false; window.clearTimeout(cooldown); window.clearInterval(refresh); document.removeEventListener("visibilitychange",check); };
   }, [requestVersion]);
-  return <><StudioDashboardView paperMarket={paperMarket} quotes={quotes} snapshot={displayedSnapshot} riskStatus={(marketSessionOpen(new Date(risk.now))?"Automatic research refresh every 10 minutes":"Market closed · automatic research refresh paused")+" · "+risk.label+" · "+(!monitor.enabled?"News monitoring off":monitor.reading.state==="failed"?"News check unavailable":monitor.reading.checkedAt!==null?"News checked "+timestamp(new Date(monitor.reading.checkedAt).toISOString()):"Checking material news")} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (!inFlight.current && Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/><LunaEventPanel peerVerification={snapshot?.peerVerification} checkedAt={monitor.reading.checkedAt} active={monitor.enabled&&monitor.reading.state==="ready"}/></>
+  return <><StudioDashboardView paperMarket={paperMarket} quotes={quotes} snapshot={displayedSnapshot} riskStatus={(marketSessionOpen(new Date(risk.now))?"Automatic research refresh every 10 minutes":"Market closed · automatic research refresh paused")+" · "+risk.label+" · "+(!monitor.enabled?"News monitoring off":monitor.reading.state==="failed"?"News check unavailable":monitor.reading.checkedAt!==null?"News checked "+timestamp(new Date(monitor.reading.checkedAt).toISOString()):"Checking material news")} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (!inFlight.current && Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/></>
 }
 
