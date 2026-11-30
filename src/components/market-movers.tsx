@@ -1,57 +1,100 @@
+"use client";
+
 import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
 import { CompanyLogo } from "./company-logo";
-import type { MarketDiscoveryResult, MarketDiscoveryRow } from "../lib/studio/market-discovery";
+import { marketSessionOpen } from "../lib/studio/market-session";
+import type { MarketMover, MarketMoversResult } from "../lib/market/alpaca-movers";
 
-const pct = (value: number | null) => value === null ? "—" : `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
-const usd = (value: number | null) => value === null ? "—" : value.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 4 });
-const signedClass = (value: number | null) => value === null || value === 0 ? "text-[var(--muted)]" : value > 0 ? "text-emerald-500" : "text-rose-500";
+type ViewState = { result: MarketMoversResult | null; loading: boolean; error: string | null };
+const money = (value: number) => value.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 4 });
+const percent = (value: number) => `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
+const time = (value: string | null) => value ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" }).format(new Date(value)) : "Unavailable";
 
-function MoverRow({ row, rank }: { row: MarketDiscoveryRow; rank: number }) {
-  return <tr>
-    <td className="muted tabular-nums">{rank}</td>
-    <th scope="row" className="min-w-44">
-      <Link href={`/discover/${encodeURIComponent(row.symbol)}`} className="flex items-center gap-2 no-underline hover:underline">
-        <CompanyLogo symbol={row.symbol} size={25}/>
-        <span><span className="font-semibold text-[var(--ink)]">{row.symbol}</span><span className="block muted text-xs font-normal">{row.name}</span></span>
-      </Link>
-    </th>
-    <td className="whitespace-nowrap tabular-nums">{usd(row.latestClose)}</td>
-    <td className={`whitespace-nowrap font-semibold tabular-nums ${signedClass(row.returnPercent)}`}>{pct(row.returnPercent)}</td>
-    <td className={`whitespace-nowrap tabular-nums ${signedClass(row.relativePercentPoints)}`}>{row.relativePercentPoints === null ? "—" : `${row.relativePercentPoints > 0 ? "+" : ""}${row.relativePercentPoints.toFixed(2)} pp`}</td>
-    <td className="muted text-xs whitespace-nowrap">{row.exchange || "—"}</td>
-  </tr>;
+function MoversTable({ title, rows, side }: { title: string; rows: MarketMover[]; side: "gainer" | "loser" }) {
+  const color = side === "gainer" ? "text-emerald-500" : "text-rose-500";
+  return <section className="panel overflow-hidden" aria-label={title}>
+    <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-3 py-3 sm:px-4">
+      <h2 className="font-semibold text-sm">{title}</h2>
+      <span className="muted text-xs">{rows.length} stocks</span>
+    </div>
+    {rows.length ? <div className="overflow-x-auto">
+      <table className="data-table text-sm">
+        <thead><tr><th scope="col">#</th><th scope="col">Company</th><th scope="col" className="text-right">Price</th><th scope="col" className="text-right">Change</th><th scope="col" className="text-right">Move</th></tr></thead>
+        <tbody>{rows.map((row, index) => <tr key={row.symbol}>
+          <td className="muted tabular-nums">{index + 1}</td>
+          <th scope="row" className="min-w-40">
+            <Link href={`/discover/${encodeURIComponent(row.symbol)}`} className="flex items-center gap-2 no-underline hover:underline">
+              <CompanyLogo symbol={row.symbol} size={25}/>
+              <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}</span><span className="block max-w-44 truncate text-xs font-normal muted">{row.name}</span></span>
+            </Link>
+          </th>
+          <td className="whitespace-nowrap text-right tabular-nums">{money(row.price)}</td>
+          <td className={`whitespace-nowrap text-right tabular-nums ${color}`}>{row.change > 0 ? "+" : ""}{money(row.change)}</td>
+          <td className={`whitespace-nowrap text-right font-semibold tabular-nums ${color}`}>{percent(row.percentChange)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div> : <p className="muted p-4 text-sm">No verified movers for this side of the market.</p>}
+  </section>;
 }
 
-export function MarketMovers({ result }: { result: MarketDiscoveryResult }) {
-  const valid = result.rows.filter((row) => row.status === "ok" && row.returnPercent !== null)
-    .sort((a, b) => Math.abs(b.returnPercent!) - Math.abs(a.returnPercent!) || a.symbol.localeCompare(b.symbol));
-  const movers = valid.slice(0, 20);
-  const gainers = movers.filter(row => (row.returnPercent ?? 0) > 0).length;
-  const losers = movers.length - gainers;
-  return <div className="space-y-4">
-    <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      <div className="panel p-3"><p className="muted text-xs">Eligible US listings</p><p className="text-xl font-semibold tabular-nums">{result.coverage.eligibleAssociations?.toLocaleString("en-US") ?? "—"}</p></div>
-      <div className="panel p-3"><p className="muted text-xs">Price observations</p><p className="text-xl font-semibold tabular-nums">{result.coverage.aligned.toLocaleString("en-US")}</p></div>
-      <div className="panel p-3"><p className="muted text-xs">Gainers in top 20</p><p className="text-xl font-semibold text-emerald-500 tabular-nums">{gainers}</p></div>
-      <div className="panel p-3"><p className="muted text-xs">Losers in top 20</p><p className="text-xl font-semibold text-rose-500 tabular-nums">{losers}</p></div>
+export function MarketMovers() {
+  const [state, setState] = useState<ViewState>({ result: null, loading: true, error: null });
+  const refresh = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const response = await fetch("/api/market-movers", { cache: "no-store", credentials: "same-origin", signal });
+      const payload = await response.json() as MarketMoversResult;
+      if (!response.ok && payload.status !== "unavailable") throw new Error("Market movers request failed.");
+      setState({ result: payload, loading: false, error: null });
+    } catch (error) {
+      if (signal?.aborted) return;
+      setState(previous => ({ ...previous, loading: false, error: error instanceof Error ? error.message : "Market movers could not refresh." }));
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let busy = false;
+    const tick = async () => {
+      if (controller.signal.aborted || document.visibilityState !== "visible" || busy) return;
+      busy = true;
+      try { await refresh(controller.signal); } finally { busy = false; }
+    };
+    void tick();
+    const timer = window.setInterval(() => { void tick(); }, 10_000);
+    const onVisibility = () => { if (document.visibilityState === "visible") void tick(); };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => { controller.abort(); window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisibility); };
+  }, [refresh]);
+
+  const result = state.result;
+  const isLive = result?.session === "regular" && result.status === "ok";
+  return <div className="space-y-3">
+    <section className="panel flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={`inline-flex h-2 w-2 rounded-full ${isLive ? "bg-emerald-500" : "bg-amber-500"}`} aria-hidden="true"/>
+          <strong className="text-sm">{isLive ? "Today's US session" : result?.session === "last-completed" ? "Last completed US session" : "Connecting to live market data"}</strong>
+          <span className="badge" data-status={isLive ? "ok" : result?.status === "unavailable" ? "unavailable" : "delayed"}>{isLive ? "Live SIP" : result?.status === "unavailable" ? "Unavailable" : "Waiting"}</span>
+        </div>
+        <p className="muted mt-1 text-xs">Provider timestamp: {time(result?.lastUpdated ?? null)} · Checked: {time(result?.checkedAt ?? null)}</p>
+      </div>
+      <div className="text-right">
+        <p className="font-semibold text-sm tabular-nums">10-second refresh</p>
+        <p className="muted text-xs">Updates while this page is visible</p>
+      </div>
     </section>
 
-    <section className="panel overflow-hidden" aria-labelledby="movers-table-heading">
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-        <div><h2 id="movers-table-heading" className="font-semibold text-lg">Top 20 US market movers</h2><p className="muted text-xs mt-1">Largest absolute daily price changes across the supported SEC listing universe.</p></div>
-        <span className="badge" data-status={result.status === "ok" ? "ok" : result.status === "partial" ? "delayed" : "unavailable"}>{result.status === "ok" ? "Data aligned" : result.status === "partial" ? "Partial coverage" : "Data unavailable"}</span>
+    {result?.status === "ok" ? <>
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+        <MoversTable title="Top 10 gainers" rows={result.gainers} side="gainer"/>
+        <MoversTable title="Top 10 losers" rows={result.losers} side="loser"/>
       </div>
-      {movers.length ? <div className="overflow-x-auto">
-        <table className="data-table">
-          <thead><tr><th scope="col">#</th><th scope="col">Stock</th><th scope="col">Last close</th><th scope="col">Daily change</th><th scope="col">Vs S&amp;P 500</th><th scope="col">Exchange</th></tr></thead>
-          <tbody>{movers.map((row, index) => <MoverRow key={row.symbol} row={row} rank={index + 1}/>)}</tbody>
-        </table>
-      </div> : <div className="p-5 text-sm muted">{result.reason ?? "No verified price movers are available for this scan."}</div>}
-      <div className="border-t border-[var(--line)] p-3 muted text-xs flex flex-wrap justify-between gap-2">
-        <span>Session: {result.asOf ?? "Unavailable"} · Previous: {result.previousSession ?? "Unavailable"}</span>
-        <span>Source: split-adjusted Alpaca SIP daily closes · USD</span>
-      </div>
-    </section>
-    <p className="muted text-xs">This is a daily-close mover list, not an intraday scanner. It does not include verified volume spikes, premarket moves or live catalysts. SEC ticker associations can include securities that are not currently verified as active common-stock listings. Missing data is excluded, never treated as zero.</p>
+      <p className="muted px-1 text-xs">Ranked separately by today's percentage move. Uses Alpaca's real-time consolidated SIP market-movers feed and active, tradable US exchange listings. Warrants, units, rights and preferred instruments are excluded. Not an investment recommendation.</p>
+    </> : <section className="panel p-4" role="status">
+      <p className="font-semibold text-sm">{state.loading ? "Loading market movers..." : "Live market movers unavailable"}</p>
+      <p className="muted mt-1 text-sm">{result?.reason ?? state.error ?? "Waiting for the market-data service."}</p>
+      {state.error && <button type="button" className="control mt-3" onClick={() => void refresh()}>Retry now</button>}
+    </section>}
   </div>;
 }
