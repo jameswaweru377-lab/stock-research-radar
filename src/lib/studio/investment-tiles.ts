@@ -18,12 +18,13 @@ function placeRow(row:number[],rect:Rect):{rects:Rect[];remaining:Rect}{
  for(const area of row){const w=stripHeight>0?area/stripHeight:0;rects.push({x,y:rect.y,width:w,height:stripHeight});x+=w;}
  return {rects,remaining:{x:rect.x,y:rect.y+stripHeight,width:rect.width,height:Math.max(0,rect.height-stripHeight)}};
 }
-/** Squarified treemap. Positive daily movers receive area in proportion to their move; negative movers retain a smaller minimum area. */
+/** Squarified treemap. A damped signed-return weight gives stronger gainers more area while keeping losing and neutral holdings clearly visible. */
 export function sizeInvestmentTiles<T extends {change:number|null}>(tiles:readonly T[]):TreemapTile<T>[]{
  if(!tiles.length)return [];
  const weighted=tiles.map((tile,index)=>{
   const value=typeof tile.change==="number"&&Number.isFinite(tile.change)?tile.change:null;
-  const weight=value===null?0.5:value>0?1+value:value===0?1:0.25+Math.min(Math.abs(value),30)*0.015;
+  const magnitude=value===null?0:Math.log1p(Math.min(Math.abs(value),100));
+  const weight=value===null?0.85:value>0?1+0.35*magnitude:value===0?1:Math.max(0.55,1-0.12*magnitude);
   return {tile,index,weight};
  }).sort((a,b)=>b.weight-a.weight||a.index-b.index);
  const total=weighted.reduce((sum,item)=>sum+item.weight,0);
