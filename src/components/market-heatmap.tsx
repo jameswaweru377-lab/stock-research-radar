@@ -25,17 +25,25 @@ export function MarketHeatmap({companies,quotes={}}:{companies:readonly CompanyR
   </section>;
 }
 
+/** Area tiers reflect absolute session change, never rank or ownership. */
+export function researchTileSize(change: number | undefined, max: number): "large" | "medium" | "small" {
+  if (change === undefined || !Number.isFinite(change) || !Number.isFinite(max) || max <= 0 || change === 0) return "small";
+  const fraction = Math.abs(change) / max;
+  return fraction >= 0.65 ? "large" : fraction >= 0.25 ? "medium" : "small";
+}
+
 /** All ranked profiles, with today's verified quote only. No historical fallback. */
 export function ResearchTreemap({ranked,quotes={}}:{companies?:CompanyResearch[];benchmark?:PerformanceEvidence|null;ranked:CompanyResearch[];quotes?:Record<string,SessionQuote>}) {
-  const max=Math.max(1,...ranked.map(company=>Math.abs(quotes[company.symbol]?.changePercent??0)));
+  const max=Math.max(0,...ranked.map(company=>{const change=quotes[company.symbol]?.changePercent; return Number.isFinite(change)?Math.abs(change!):0;}));
+  const tiles=ranked.map((company,index)=>({company,index,change:quotes[company.symbol]?.changePercent})).sort((a,b)=>(Number.isFinite(b.change)?Math.abs(b.change!):0)-(Number.isFinite(a.change)?Math.abs(a.change!):0)||a.index-b.index);
   return <div className={styles.treemap}>
     <div className={styles.mapHeading}><h2>Research shortlist heatmap</h2><Link href="#studio-shortlist">All research →</Link></div>
-    <p className={styles.mapLegend}>{ranked.length} ranked · Today’s US session · IEX vs prior close</p>
-    {ranked.length?<div className={styles.allRankedGrid}>{ranked.map((company,index)=>{
+    <p className={styles.mapLegend}>{ranked.length} ranked · Today’s US session · IEX vs prior close · Tile area: magnitude of daily move</p>
+    {ranked.length?<div className={styles.allRankedGrid}>{tiles.map(({company,index})=>{
       const quote=quotes[company.symbol];
-      const change=quote?.changePercent;
+      const change=Number.isFinite(quote?.changePercent)?quote?.changePercent:undefined;
       const trend=change===undefined||change===0?"neutral":change>0?"positive":"negative";
-      return <Link className={styles.mapTile} key={company.symbol} href={"/stocks/"+encodeURIComponent(company.symbol)} data-tone={trend} title={quote?company.name+" · Alpaca IEX · "+quote.asOf:company.name+" · Current-session quote unavailable"} style={{backgroundColor:`color-mix(in srgb, var(--heat-color) ${change===undefined?8:Math.round(25+50*Math.abs(change)/max)}%, var(--panel))`}}>
+      return <Link className={styles.mapTile} key={company.symbol} href={"/stocks/"+encodeURIComponent(company.symbol)} data-tone={trend} data-size={researchTileSize(change,max)} title={quote?company.name+" · Alpaca IEX · "+quote.asOf:company.name+" · Current-session quote unavailable"} style={{backgroundColor:`color-mix(in srgb, var(--heat-color) ${change===undefined?8:Math.round(25+50*Math.abs(change)/Math.max(max,0.01))}%, var(--panel))`}}>
         <div className={styles.tileHeading}><strong>{company.symbol}</strong><CompanyLogo symbol={company.symbol} size={24}/></div><span className={styles.mapName}>#{index+1} · {company.name}</span><span className={styles.mapChange}>{change===undefined?"Unavailable":`${change>0?"+":""}${change.toFixed(2)}%`}</span>
       </Link>;
     })}</div>:<p className={styles.mapEmpty}>No ranked research profiles available.</p>}
