@@ -39,7 +39,7 @@ describe("Alpaca live market movers normalization",()=>{
     expect(normalizeAlpacaMovers(stale,assets,now)).toMatchObject({status:"unavailable",reason:expect.stringContaining("more than three minutes old")});
   });
   it("does not return inactive, non-tradable or non-US listings",()=>{
-    const noListings=normalizeAlpacaMovers({...payload,gainers:[{symbol:"HALT",price:5,change:2,percent_change:40}]},assets,now);
+    const noListings=normalizeAlpacaMovers({...payload,gainers:[{symbol:"HALT",price:5,change:2,percent_change:40}],losers:[]},assets,now);
     expect(noListings.status).toBe("unavailable");
   });
 });
