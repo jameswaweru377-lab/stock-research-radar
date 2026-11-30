@@ -7,7 +7,29 @@ import { currentSessionQuote } from "./session-quote";
 
 type Holding = Pick<ActualInvestment["holdings"][number], "ticker" | "shares_displayed">;
 type Observation = ChartPoint & { change: number; returnPercent: number; oldestTradeAt: string };
-type Session = { date: string | null; holdingsKey: string; observations: Observation[] };
+export type InvestmentSession = { date: string | null; holdingsKey: string; observations: Observation[] };
+type Session = InvestmentSession;
+
+export function parseInvestmentSession(raw:string|null,holdingsKey:string,now:Date):Session|null{
+ if(!raw||raw.length>200_000||!holdingsKey)return null;
+ let value:unknown;try{value=JSON.parse(raw);}catch{return null;}
+ if(!value||typeof value!=="object"||Array.isArray(value))return null;
+ const record=value as Record<string,unknown>,date=marketSessionDate(now);
+ if(record.date!==date||record.holdingsKey!==holdingsKey||!Array.isArray(record.observations)||record.observations.length>400)return null;
+ let previous=-Infinity;
+ const observations:Observation[]=[];
+ for(const item of record.observations){
+  if(!item||typeof item!=="object"||Array.isArray(item))return null;
+  const row=item as Record<string,unknown>,time=typeof row.date==="string"?Date.parse(row.date):NaN,oldest=typeof row.oldestTradeAt==="string"?Date.parse(row.oldestTradeAt):NaN;
+  if(!Number.isFinite(time)||time<=previous||time>now.valueOf()+60_000||marketSessionDate(new Date(time))!==date||
+     !Number.isFinite(oldest)||oldest>time||marketSessionDate(new Date(oldest))!==date||
+     typeof row.value!=="number"||!Number.isFinite(row.value)||row.value<0||
+     typeof row.change!=="number"||!Number.isFinite(row.change)||
+     typeof row.returnPercent!=="number"||!Number.isFinite(row.returnPercent))return null;
+  previous=time;observations.push({date:new Date(time).toISOString(),value:row.value,change:row.change,returnPercent:row.returnPercent,oldestTradeAt:new Date(oldest).toISOString()});
+ }
+ return {date,holdingsKey,observations};
+}
 
 export function investmentSessionHoldingsKey(holdings: ActualInvestment["holdings"]) {
   return JSON.stringify(holdings.map(row => [row.ticker, row.shares_displayed]).sort((a, b) =>

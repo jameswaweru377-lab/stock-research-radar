@@ -7,7 +7,7 @@ import {useCurrency} from "./currency";
 import {WorkspaceChart} from "./workspace-chart";
 import {PortfolioChartRanges, PortfolioOverviewValues, portfolioHistoryInRange, type PortfolioRange} from "./portfolio-overview-controls";
 import {valueInvestment} from "../lib/investment-valuation";
-import {sizeInvestmentTiles} from "../lib/studio/overview-layout";
+import {sizeInvestmentTiles} from "../lib/studio/investment-tiles";
 import type {AlpacaQuote} from "../lib/market/alpaca";
 import type {ChartPoint} from "../lib/studio/workspace-evidence";
 import type {ActualInvestment} from "../lib/actual-investment";
@@ -82,6 +82,8 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
     return {row,change:change!==null&&Number.isFinite(change)?change:null,value:p?.value??null,asOf:p?.asOf??null,index:i};
   });
   const max=Math.max(1,...tiles.map(t=>Math.abs(t.change??0)));
+  const sizedTiles=sizeInvestmentTiles(tiles);
+  const tileRows=Array.from({length:Math.ceil(sizedTiles.length/3)},(_,row)=>sizedTiles.slice(row*3,row*3+3));
   return <div className={styles.investmentGrid}>
     <section className={styles.panel} aria-label="My investment overview">
       <div className={heat.mapHeading}><h2>My investment overview</h2><button type="button" className={styles.refreshButton} onClick={refresh}>Refresh</button></div>
@@ -106,14 +108,14 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
     {paper}
     <section className={`${styles.panel} ${styles.investmentHeatmap}`} aria-label="My investment heatmap">
       <div className={heat.mapHeading}><h2>My investment heatmap</h2><Link href="/my-investment">All holdings →</Link></div>
-      <p className={heat.mapLegend}>Actual holdings · Size: absolute daily move · Color: gain/loss · {holdings.length} positions</p>
-      {tiles.length?<div className={heat.investmentTreemapGrid}>{sizeInvestmentTiles(tiles).map(({tile:{row,change,value,asOf,index},size})=>{
+      <p className={heat.mapLegend}>Actual holdings · Width: daily percentage move · Color: gain/loss · {holdings.length} positions</p>
+      {tiles.length?<div className={heat.investmentTreemapGrid}>{tileRows.map((row,rowIndex)=><div className={heat.investmentTreemapRow} key={rowIndex}>{row.map(({tile:{row,change,value,asOf,index},weight})=>{
         const symbol=String(row.ticker??"").trim().toUpperCase();
-        return <Link key={String(row.holding_key??index)} href={"/stocks/"+encodeURIComponent(symbol)} className={heat.mapTile} data-size={size} data-tone={change===null||change===0?"neutral":change>0?"positive":"negative"} style={{backgroundColor:`color-mix(in srgb, var(--heat-color) ${change===null?8:Math.round(25+50*Math.abs(change)/max)}%, var(--panel))`}} title={asOf?"Alpaca IEX · "+asOf+" · Daily price return · Size reflects absolute daily percentage movement":"Independent quote unavailable"}>
-          <div className={heat.tileHeading}><strong>{symbol}</strong><CompanyLogo symbol={symbol} size={28}/></div>
+        return <Link key={String(row.holding_key??index)} href={"/stocks/"+encodeURIComponent(symbol)} className={heat.mapTile} data-tone={change===null||change===0?"neutral":change>0?"positive":"negative"} style={{flexGrow:weight,flexBasis:0,backgroundColor:"color-mix(in srgb, var(--heat-color) "+(change===null?8:Math.round(25+50*Math.abs(change)/max))+"%, var(--panel))"}} title={asOf?"Alpaca IEX · "+asOf+" · Daily price return · Tile width reflects daily percentage movement":"Independent quote unavailable"}>
+          <div className={heat.tileHeading}><strong>{symbol}</strong><CompanyLogo symbol={symbol} size={24}/></div>
           <span className={heat.mapName}>{String(row.company??symbol)}</span><span className={heat.mapChange}>{pct(change)}</span><small>{money(value)}</small>
         </Link>;
-      })}</div>:<p className={styles.empty} role="status">{data?"No actual holdings.":message||"Private portfolio unavailable."}</p>}
+      })}{Array.from({length:3-row.length},(_,i)=><div className={heat.investmentTreemapSpacer} key={i} aria-hidden="true" />)}</div>)}</div>:<p className={styles.empty} role="status">{data?"No actual holdings.":message||"Private portfolio unavailable."}</p>}
       <p className={styles.provenance}>Alpaca IEX · {valuation?.covered??0}/{holdings.length} prices covered · Last request: {priceTime??"Unavailable"}</p>
     </section>
   </div>;

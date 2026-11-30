@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appendInvestmentObservation, investmentSessionHoldingsKey, investmentSessionReading } from "./investment-session";
+import { appendInvestmentObservation, investmentSessionHoldingsKey, investmentSessionReading, parseInvestmentSession } from "./investment-session";
 import type { AlpacaQuote } from "./alpaca";
 
 const holdings = [{ ticker: "AAPL", shares_displayed: "2" }, { ticker: "MSFT", shares_displayed: 0.5 }];
@@ -53,4 +53,13 @@ describe("actual portfolio intraday chart", () => {
     expect(investmentSessionReading(session, key, new Date("2026-12-01T15:00:00Z")).points).toEqual([]);
     expect(appendInvestmentObservation(null, key, quotes(at("14:20:00")), at("14:20:00")).observations).toEqual([]);
   });
+});
+
+it("restores only validated observations for the current holdings and market date",()=>{
+ const now=new Date("2026-11-30T15:02:00Z");
+ const record={date:"2026-11-30",holdingsKey:key,observations:[{date:"2026-11-30T15:00:00.000Z",value:330,change:30,returnPercent:10,oldestTradeAt:"2026-11-30T15:00:00.000Z"}]};
+ expect(parseInvestmentSession(JSON.stringify(record),key,now)?.observations).toHaveLength(1);
+ expect(parseInvestmentSession(JSON.stringify(record),investmentSessionHoldingsKey(holdings.slice(1)),now)).toBeNull();
+ expect(parseInvestmentSession(JSON.stringify({...record,date:"2026-11-27"}),key,now)).toBeNull();
+ expect(parseInvestmentSession(JSON.stringify({...record,observations:[{...record.observations[0],value:NaN}]}),key,now)).toBeNull();
 });
