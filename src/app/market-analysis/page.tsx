@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { MarketListings } from "@/components/market-listings";
+import { pageMarketListings } from "@/lib/market/listing-browser";
 import { CurrencyAmount } from "@/components/currency";
 import { getSecDiscoveryCatalog } from "@/lib/sec/discovery-catalog";
 import { getDailyMarketDiscovery, type MarketDiscoveryRow } from "@/lib/studio/market-discovery";
@@ -21,7 +23,7 @@ const quick = ["all", "gainers", "losers", "active", "unusual"] as const;
 
 function link(query: MarketQuery, updates: Partial<MarketQuery>) {
   const next = { ...query, page: 1, ...updates };
-  const params = new URLSearchParams({ list: next.preset, view: next.view });
+  const params = new URLSearchParams({ mode: "history", list: next.preset, view: next.view });
   if (next.q) params.set("q", next.q);
   if (next.exchange) params.set("exchange", next.exchange);
   if (next.sort) { params.set("sort", next.sort); params.set("dir", next.direction); }
@@ -43,7 +45,17 @@ function valueDisplay(key: ColumnKey, value: number | null | undefined) {
 }
 
 export default async function MarketAnalysisPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const query = parseMarketQuery(await searchParams);
+  const raw=await searchParams;
+  if(raw.mode!=="history"&&!raw.list&&!raw.view&&!raw.sort&&!raw.exchange){
+    const q=typeof raw.q==="string"?raw.q.trim().slice(0,80):"";
+    const catalog=await getSecDiscoveryCatalog();
+    const listings=pageMarketListings(catalog.status==="ok"?catalog.catalog.records:[],q,Number(raw.page??1));
+    return <div className="space-y-5">
+      <header className={styles.heading}><div><h1>US Market Screener</h1><p className="muted">Today’s regular US trading session</p></div><Link className="control" href="/market-analysis?mode=history" prefetch={false}>Completed-session screener</Link></header>
+      <MarketListings {...listings} query={q} catalogCount={catalog.status==="ok"?catalog.catalog.records.length:undefined} reason={catalog.status==="unavailable"?catalog.reason:undefined}/>
+    </div>;
+  }
+  const query = parseMarketQuery(raw);
   const view = getView(query.view);
   const preset = getPreset(query.preset);
   const [market, catalog, finance] = await Promise.all([
@@ -78,8 +90,8 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
 
   return <div className={styles.screener}>
     <header className={styles.heading}>
-      <div><h1>US Market Screener</h1><p className="muted">{rows.size.toLocaleString("en-US")} listings · {market.coverage.aligned.toLocaleString("en-US")} with comparable prices</p></div>
-      <p className={styles.session}><strong>{market.asOf ? <time dateTime={market.asOf}>{market.asOf}</time> : "Session unavailable"}</strong><span>{market.source} · Completed session</span></p>
+      <div><h1>Completed-session screener</h1><p className="muted">{rows.size.toLocaleString("en-US")} listings · {market.coverage.aligned.toLocaleString("en-US")} with comparable prices</p></div>
+      <Link className="control" href="/market-analysis" prefetch={false}>Today’s US session</Link><p className={styles.session}><strong>{market.asOf ? <time dateTime={market.asOf}>{market.asOf}</time> : "Session unavailable"}</strong><span>{market.source} · Completed session</span></p>
     </header>
 
     <nav className={styles.quick} aria-label="Market lists">
@@ -89,6 +101,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
 
     <section className={styles.board} aria-label="US stock results">
       <form className={styles.filters} action={base} aria-label="Filter US stocks">
+        <input type="hidden" name="mode" value="history" />
         <input type="hidden" name="fromView" value={query.view} />
         <input type="hidden" name="fromList" value={query.preset} />
         <label>Stock list<select name="list" defaultValue={query.preset} key={query.preset}>
@@ -141,3 +154,4 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
     <p className="muted text-sm">SEC Exchange Catalog and Alpaca SIP daily data. Prices use split-adjusted completed sessions. A dash indicates missing evidence. Estimated traded value uses closing price × volume.</p>
   </div>;
 }
+

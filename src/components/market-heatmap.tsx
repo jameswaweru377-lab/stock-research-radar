@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CompanyLogo } from "./company-logo";
 import type { CompanyResearch, PerformanceEvidence } from "../lib/studio/types";
+import type {SessionQuote} from "../lib/market/session-quote";
 import styles from "./market-heatmap.module.css";
 
 export function comparableMoves(companies: readonly CompanyResearch[], benchmark: PerformanceEvidence | null) {
@@ -15,35 +16,28 @@ export function comparableMoves(companies: readonly CompanyResearch[], benchmark
   }).sort((a, b) => a.symbol.localeCompare(b.symbol));
 }
 
-export function MarketHeatmap({ companies, benchmark }: { companies: readonly CompanyResearch[]; benchmark: PerformanceEvidence | null }) {
-  const moves = comparableMoves(companies, benchmark);
-  const visible = moves;
-  const max = Math.max(1, ...visible.map((move) => Math.abs(move.change)));
-  return <section className={styles.heatmap} aria-label="Tracked stock daily performance heatmap">
-    <div className={styles.heading}><h3>Market pulse</h3><span>{moves.length} of {companies.length} tracked comparable</span></div>
-    {visible.length ? <>
-      <div className={styles.tiles}>{visible.map((move) => <Link key={move.symbol} href={`/stocks/${encodeURIComponent(move.symbol)}`} className={styles.tile} data-tone={move.change > 0 ? "positive" : move.change < 0 ? "negative" : "neutral"} style={{ backgroundColor: `color-mix(in srgb, var(--heat-color) ${Math.round(10 + 32 * Math.abs(move.change) / max)}%, var(--panel))` }} title={`${move.name} · ${benchmark?.asOf} · ${benchmark?.source} · daily split-adjusted close`}>
-        <strong className={styles.pulseSymbol}><CompanyLogo symbol={move.symbol} size={19}/>{move.symbol}</strong><span>{move.change > 0 ? "+" : ""}{move.change.toFixed(2)}%</span>
-      </Link>)}</div>
-
-    </> : <p>No comparable price data available.</p>}
+export function MarketHeatmap({companies,quotes={}}:{companies:readonly CompanyResearch[];quotes?:Record<string,SessionQuote>}) {
+  const visible=companies.filter(company=>quotes[company.symbol]).map(company=>({symbol:company.symbol,name:company.name,quote:quotes[company.symbol]}));
+  const max=Math.max(1,...visible.map(move=>Math.abs(move.quote.changePercent)));
+  return <section className={styles.heatmap} aria-label="Tracked stocks today’s US session heatmap">
+    <div className={styles.heading}><h3>Market pulse · Today</h3><span>{visible.length} of {companies.length} tracked · IEX</span></div>
+    {visible.length?<div className={styles.tiles}>{visible.map(({symbol,name,quote})=><Link key={symbol} href={`/stocks/${encodeURIComponent(symbol)}`} className={styles.tile} data-tone={quote.changePercent>0?"positive":quote.changePercent<0?"negative":"neutral"} style={{backgroundColor:`color-mix(in srgb, var(--heat-color) ${Math.round(10+32*Math.abs(quote.changePercent)/max)}%, var(--panel))`}} title={name+" · Alpaca IEX · "+quote.asOf}><strong className={styles.pulseSymbol}><CompanyLogo symbol={symbol} size={19}/>{symbol}</strong><span>{quote.changePercent>0?"+":""}{quote.changePercent.toFixed(2)}%</span></Link>)}</div>:<p>Current-session quotes unavailable.</p>}
   </section>;
 }
 
-/** Use verified daily moves; size represents shortlist order, never portfolio weight. */
-export function ResearchTreemap({ companies, benchmark, ranked }: { companies: CompanyResearch[]; benchmark: PerformanceEvidence | null; ranked: CompanyResearch[] }) {
-  const candidates = ranked.length ? ranked.slice(0, 4) : [...companies].sort((a,b) => Number(b.status === "under-review") - Number(a.status === "under-review") || a.symbol.localeCompare(b.symbol)).slice(0, 4);
-  const moves = new Map(comparableMoves(companies, benchmark).map(move => [move.symbol, move.change]));
-  const max = Math.max(1, ...candidates.map(company => Math.abs(moves.get(company.symbol) ?? 0)));
+/** All ranked profiles, with today's verified quote only. No historical fallback. */
+export function ResearchTreemap({ranked,quotes={}}:{companies?:CompanyResearch[];benchmark?:PerformanceEvidence|null;ranked:CompanyResearch[];quotes?:Record<string,SessionQuote>}) {
+  const max=Math.max(1,...ranked.map(company=>Math.abs(quotes[company.symbol]?.changePercent??0)));
   return <div className={styles.treemap}>
     <div className={styles.mapHeading}><h2>Research shortlist heatmap</h2><Link href="#studio-shortlist">All research →</Link></div>
-    <p className={styles.mapLegend}>{ranked.length ? "Top 4 · size: research rank" : "Unscored profiles"} · Color: daily return</p>
-    {candidates.length ? <div className={styles.mapGrid} data-ranked={ranked.length > 0}>{candidates.map((company,index) => {
-      const change = moves.get(company.symbol);
-      const trend = change === undefined || change === 0 ? "neutral" : change > 0 ? "positive" : "negative";
-      return <Link className={styles.mapTile} key={company.symbol} href={`/stocks/${encodeURIComponent(company.symbol)}`} data-tone={trend} data-featured={ranked.length > 0 && index === 0} title={`${company.name} · ${benchmark?.asOf ?? "No verified close"} · ${benchmark?.source ?? "Unavailable"}`} style={{backgroundColor:`color-mix(in srgb, var(--heat-color) ${change === undefined ? 8 : Math.round(25 + 50 * Math.abs(change) / max)}%, var(--panel))`}}>
-        <div className={styles.tileHeading}><strong>{company.symbol}</strong><CompanyLogo symbol={company.symbol} size={35}/></div><span className={styles.mapName}>{company.name}</span><span className={styles.mapChange}>{change === undefined ? "Unavailable" : `${change > 0 ? "+" : ""}${change.toFixed(2)}% ${change > 0 ? "↑" : change < 0 ? "↓" : ""}`}</span>
+    <p className={styles.mapLegend}>{ranked.length} ranked · Today’s US session · IEX vs prior close</p>
+    {ranked.length?<div className={styles.allRankedGrid}>{ranked.map((company,index)=>{
+      const quote=quotes[company.symbol];
+      const change=quote?.changePercent;
+      const trend=change===undefined||change===0?"neutral":change>0?"positive":"negative";
+      return <Link className={styles.mapTile} key={company.symbol} href={"/stocks/"+encodeURIComponent(company.symbol)} data-tone={trend} title={quote?company.name+" · Alpaca IEX · "+quote.asOf:company.name+" · Current-session quote unavailable"} style={{backgroundColor:`color-mix(in srgb, var(--heat-color) ${change===undefined?8:Math.round(25+50*Math.abs(change)/max)}%, var(--panel))`}}>
+        <div className={styles.tileHeading}><strong>{company.symbol}</strong><CompanyLogo symbol={company.symbol} size={24}/></div><span className={styles.mapName}>#{index+1} · {company.name}</span><span className={styles.mapChange}>{change===undefined?"Unavailable":`${change>0?"+":""}${change.toFixed(2)}%`}</span>
       </Link>;
-    })}</div> : <p className={styles.mapEmpty}>No research profiles available.</p>}
+    })}</div>:<p className={styles.mapEmpty}>No ranked research profiles available.</p>}
   </div>;
 }

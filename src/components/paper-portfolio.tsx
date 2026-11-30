@@ -1,4 +1,8 @@
 "use client";
+import Link from "next/link";
+import {useSessionQuoteReading} from "./use-session-quotes";
+import {normalizeSymbol} from "../lib/data/symbol";
+import {prepareQuotedPaperOrder,confirmQuotedPaperOrder,quotedPaperEquity} from "../lib/market/quoted-paper-order";
 import { useCurrency } from "./currency";
 
 import { useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
@@ -50,7 +54,7 @@ function eventLabel(event: PortfolioEvent, usd: (cents:number)=>string) {
   }
 }
 
-export function PaperPortfolio() {
+export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
   const {format}=useCurrency();
   const usd=(cents:number)=>format(cents/100);
   const raw = useSyncExternalStore<StorageSnapshot>(subscribe, getSnapshot, getServerSnapshot);
@@ -60,6 +64,14 @@ export function PaperPortfolio() {
     return readPortfolio({ getItem: () => raw, setItem: () => {} });
   }, [raw]);
   const portfolio = read.status === "ready" ? read.portfolio : null;
+  const [quoteSymbol,setQuoteSymbol]=useState(initialSymbol);
+  const [symbolInput,setSymbolInput]=useState(initialSymbol);
+  const [side,setSide]=useState<"buy"|"sell">("buy");
+  const [quantity,setQuantity]=useState("1");
+  const [quotedProposal,setQuotedProposal]=useState<Proposal|null>(null);
+  const {quotes,checkedAt}=useSessionQuoteReading([quoteSymbol,...(portfolio?.positions.map(p=>p.symbol)??[])],60_000);
+  const quote=quotes[quoteSymbol];
+  const currentEquity=portfolio?quotedPaperEquity(portfolio,quotes,new Date(checkedAt)):null;
   const [startingCash, setStartingCash] = useState("1000.00");
   const [draft, setDraft] = useState<Draft>(initialDraft);
   const [proposal, setProposal] = useState<Proposal | null>(null);
@@ -81,6 +93,7 @@ export function PaperPortfolio() {
     window.dispatchEvent(new Event(changeEvent));
     setNotice({ type: "success", message });
     setProposal(null);
+    setQuotedProposal(null);
     return true;
   }
 
@@ -134,6 +147,28 @@ export function PaperPortfolio() {
     }
   }
 
+  function loadQuote(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    const symbol=normalizeSymbol(symbolInput);
+    setQuotedProposal(null);
+    if(!symbol){showError("Enter a supported ticker symbol.");return;}
+    setQuoteSymbol(symbol);setSymbolInput(symbol);setNotice(null);
+  }
+  function reviewQuoted(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();setQuotedProposal(null);
+    const latest=currentLedger();if(!latest)return;
+    const result=prepareQuotedPaperOrder(latest,quoteSymbol,side,quantity,quote,new Date());
+    if(!result.ok){showError(result.error);return;}
+    setQuotedProposal(result.value);setNotice(null);
+  }
+  function confirmQuoted(){
+    if(!quotedProposal)return;
+    const latest=currentLedger();if(!latest)return;
+    const result=confirmQuotedPaperOrder(latest,quotedProposal,quotes[quotedProposal.order.symbol],new Date());
+    if(!result.ok){setQuotedProposal(null);showError(result.error);return;}
+    if(persist(result,"Paper order recorded. No real trade or money moved."))setQuantity("1");
+  }
+
   function toggleKill() {
     const latest = currentLedger();
     if (!latest) return;
@@ -160,7 +195,7 @@ export function PaperPortfolio() {
         <div>
           <p className="eyebrow">Simulation workspace · USD</p>
           <h1>Paper portfolio</h1>
-          <p className="muted">Practice the mechanics of cash-funded, long-only portfolios with manual hypothetical prices and explicit simulated approvals.</p>
+          <p className="muted">Practice the mechanics of cash-funded, long-only portfolios using verified current-session IEX quotes and explicit simulated approvals.</p>
         </div>
         <div className="flex flex-wrap gap-2"><span className="studio-chip" data-tone="warning">Live trading disabled</span><span className="studio-chip" data-tone="info">Long-only</span><span className="studio-chip" data-tone="info">{paperLimits.drawdownPercent}% drawdown threshold</span></div>
       </header>
@@ -168,7 +203,7 @@ export function PaperPortfolio() {
         <div className={styles.disclosureIcon} aria-hidden="true">!</div>
         <div>
           <strong>No real trades or funds</strong>
-          <p>Prices, sectors and fees are user supplied, not live market data. Nothing connects to a broker. The ledger and risk controls live in this browser only; clearing its storage removes them.</p>
+          <p>Quick paper orders use verified regular-session IEX prices and assume zero fees. Advanced manual simulation accepts hypothetical inputs. Nothing connects to a broker. The ledger and risk controls live in this browser only; clearing its storage removes them.</p>
         </div>
       </section>
       {notice && <p className={styles.notice} data-tone={notice.type} role={notice.type === "error" ? "alert" : "status"}>{notice.message}</p>}
@@ -195,10 +230,32 @@ export function PaperPortfolio() {
       {portfolio && metrics && (
         <>
           <section className={styles.summary} aria-label="Paper portfolio totals">
-            <div className={styles.total} data-emphasis="true"><p>Hypothetical equity</p><strong>{usd(metrics.equityCents)}</strong><small>Cash + manual marks</small></div>
+            <div className={styles.total} data-emphasis="true"><p>Hypothetical equity</p><strong>{usd(metrics.equityCents)}</strong><small>Cash + recorded marks</small></div>
             <div className={styles.total}><p>Virtual cash</p><strong>{usd(portfolio.cashCents)}</strong><small>Available to simulate</small></div>
             <div className={styles.total}><p>Marked holdings</p><strong>{usd(metrics.marketValueCents)}</strong><small>{portfolio.positions.length} open {portfolio.positions.length === 1 ? "position" : "positions"}</small></div>
             <div className={styles.total}><p>Simulated fees</p><strong>{usd(metrics.totalFeesCents)}</strong><small>Fees deducted from cash</small></div>
+          </section>
+
+          <section className="panel studio-card" aria-labelledby="quick-paper-order">
+            <div className="studio-card-title"><div><h2 id="quick-paper-order">Buy or sell paper shares</h2><p className="muted text-sm">Choose a company, enter shares, review, then confirm. No real trade.</p></div><Link href="/market-analysis" className="control">Browse US market</Link></div>
+            <form onSubmit={loadQuote} className="flex flex-wrap items-end gap-2">
+              <label className={styles.field}>Ticker<input className="control" value={symbolInput} onChange={e=>{setSymbolInput(e.target.value);setQuotedProposal(null);}} placeholder="e.g. NVDA" maxLength={10} required/></label>
+              <button type="submit" className="control">Load quote</button>
+            </form>
+            {quoteSymbol&&<div className="studio-card-title"><div><strong><CompanyLogo symbol={quoteSymbol} size={28}/> {quoteSymbol}</strong><p className="studio-meta">{quote?<>Alpaca IEX · {atText(quote.asOf)} · Today {quote.changePercent>0?"+":""}{quote.changePercent.toFixed(2)}%</>:"Verified current-session quote unavailable. Orders require a fresh regular-session price."}</p></div><strong>{quote?format(quote.price):"Unavailable"}</strong></div>}
+            <form onSubmit={reviewQuoted} className={styles.orderForm}>
+              <label className={styles.field}>Action<select className="control" value={side} onChange={e=>{setSide(e.target.value==="sell"?"sell":"buy");setQuotedProposal(null);}}><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
+              <label className={styles.field}>Number of shares<input className="control" inputMode="numeric" value={quantity} onChange={e=>{setQuantity(e.target.value);setQuotedProposal(null);}} required maxLength={7}/></label>
+              <p className={styles.formHint}>Estimated order value: {quote&&parseShares(quantity)!==null?format(Math.round(quote.price*100)/100*Number(quantity)):"Unavailable"} · Assumed fees: {format(0)} · Risk limits apply.</p>
+              <button type="submit" className="action" disabled={!quote||normalizeSymbol(symbolInput)!==quoteSymbol||portfolio.killSwitch||(portfolio.drawdownLatched&&side==="buy")}>Review paper {side}</button>
+            </form>
+            {quotedProposal&&<div className={styles.review}><h3>Review paper {quotedProposal.order.side}</h3><dl>
+              <div><dt>Company</dt><dd>{quotedProposal.order.symbol}</dd></div>
+              <div><dt>Shares × price</dt><dd>{quotedProposal.order.quantity} × {usd(quotedProposal.order.priceCents)}</dd></div>
+              <div><dt>Order value</dt><dd>{usd(quotedProposal.grossCents)}</dd></div>
+              <div><dt>Cash after fill</dt><dd>{usd(quotedProposal.cashAfterCents)}</dd></div>
+            </dl><p className="muted text-xs">The quote and risk checks are verified again at confirmation. No broker connection.</p><div className={styles.reviewActions}><button type="button" className="control" onClick={()=>setQuotedProposal(null)}>Cancel</button><button type="button" className="action" disabled={!quote||Math.round(quote.price*100)!==quotedProposal.order.priceCents||portfolio.killSwitch||quotedProposal.revision!==portfolio.events.length} onClick={confirmQuoted}>Confirm paper {quotedProposal.order.side}</button></div></div>}
+            <p className="studio-meta">Current quote-based equity estimate: <strong>{currentEquity===null?"Unavailable (one or more holdings lack a fresh quote)":usd(currentEquity)}</strong>. Recorded equity and risk marks change only after a ledger event.</p>
           </section>
 
           <div className="studio-grid" data-layout="chart-risk">
@@ -241,7 +298,7 @@ export function PaperPortfolio() {
             </section>
 
           </div>
-          <div className={styles.workspace}>
+          <details className="studio-details"><summary>Advanced manual order</summary><div className={styles.workspace}>
             <section className="panel" aria-labelledby="proposal-heading">
               <div className={styles.cardHead}><div><p className="eyebrow">Manual simulation</p><h2 id="proposal-heading" className={styles.title}>Propose an order</h2></div><SourceBadge status="demo" source="User-supplied hypothetical input" /></div>
               <form onSubmit={reviewOrder} className={styles.orderForm}>
@@ -273,20 +330,21 @@ export function PaperPortfolio() {
                 </div>
               )}
             </section>
+          </div></details>
 
           <section className="panel" aria-labelledby="holdings-heading">
             <div className={styles.cardHead}>
-              <div><p className="eyebrow">Manual marks</p><h2 id="holdings-heading" className={styles.title}>Current holdings</h2><p className="muted text-xs">Values are calculated from your hypothetical inputs.</p></div>
+              <div><p className="eyebrow">Recorded positions</p><h2 id="holdings-heading" className={styles.title}>Current holdings</h2><p className="muted text-xs">Values are calculated from your hypothetical inputs.</p></div>
               <SourceBadge status="demo" source="Hypothetical marks supplied by the user" />
             </div>
             {portfolio.positions.length ? (
               <>
                 <div className={styles.tableWrap} tabIndex={0} role="region" aria-label="Paper holdings table">
                   <table className={"data-table " + styles.holdingsTable}>
-                    <thead><tr>{["Ticker / sector", "Whole shares", "Hypothetical mark", "Marked value", "Equity share", "Entered (UTC)"].map(heading => <th scope="col" key={heading}>{heading}</th>)}</tr></thead>
+                    <thead><tr>{["Ticker / sector", "Whole shares", "Hypothetical mark", "Marked value", "Equity share", "Entered (UTC)", "Trade"].map(heading => <th scope="col" key={heading}>{heading}</th>)}</tr></thead>
                     <tbody>{portfolio.positions.map(position => (
                       <tr key={position.symbol}>
-                        <th scope="row"><CompanyLogo symbol={position.symbol} size={26}/> {position.symbol}<span className="muted block font-normal text-xs">{position.sector}</span></th><td>{position.quantity}</td><td>{usd(position.markCents)}</td><td>{usd(position.quantity * position.markCents)}</td><td>{metrics.equityCents > 0 ? (position.quantity * position.markCents / metrics.equityCents * 100).toFixed(2) + "%" : "Unavailable"}</td><td><time dateTime={position.markedAt}>{atText(position.markedAt)}</time></td>
+                        <th scope="row"><CompanyLogo symbol={position.symbol} size={26}/> {position.symbol}<span className="muted block font-normal text-xs">{position.sector}</span></th><td>{position.quantity}</td><td>{usd(position.markCents)}</td><td>{usd(position.quantity * position.markCents)}</td><td>{metrics.equityCents > 0 ? (position.quantity * position.markCents / metrics.equityCents * 100).toFixed(2) + "%" : "Unavailable"}</td><td><time dateTime={position.markedAt}>{atText(position.markedAt)}</time></td><td><button type="button" className="control" onClick={()=>{setQuoteSymbol(position.symbol);setSymbolInput(position.symbol);setSide("sell");setQuantity("1");setQuotedProposal(null);document.getElementById("quick-paper-order")?.scrollIntoView({block:"start"});}}>Sell</button></td>
                       </tr>
                     ))}</tbody>
                   </table>
@@ -306,7 +364,6 @@ export function PaperPortfolio() {
               </>
             ) : <p className={styles.empty}>No simulated holdings yet. Review and approve a cash-funded paper order to add a position.</p>}
           </section>
-          </div>
 
           <section className="panel" aria-labelledby="ledger-heading">
             <div className={styles.cardHead}><div><p className="eyebrow">Local audit trail</p><h2 id="ledger-heading" className={styles.title}>Transaction history</h2><p className="muted text-xs">{portfolio.events.length} recorded simulation events · newest first</p></div></div>

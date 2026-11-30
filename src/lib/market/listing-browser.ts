@@ -1,0 +1,11 @@
+import type {SecListingAssociation} from "../sec/discovery-catalog";
+export const MARKET_PAGE_SIZE=30;
+/** Search the full cached catalog; quote requests are limited to the resulting page. */
+export function pageMarketListings(records:readonly SecListingAssociation[],query:string,requestedPage:number){
+ const needle=query.trim().slice(0,80).toUpperCase();
+ const matches=needle?records.filter(row=>row.symbol.includes(needle)||row.name.toUpperCase().includes(needle)||row.exchange.toUpperCase().includes(needle)):records;
+ const ordered=needle?[...matches].sort((a,b)=>Number(b.symbol===needle)-Number(a.symbol===needle)||Number(b.symbol.startsWith(needle))-Number(a.symbol.startsWith(needle))||a.symbol.localeCompare(b.symbol)):matches;
+ const total=ordered.length,pages=Math.max(1,Math.ceil(total/MARKET_PAGE_SIZE));
+ const page=Math.max(1,Math.min(pages,Number.isSafeInteger(requestedPage)?requestedPage:1));
+ return {rows:ordered.slice((page-1)*MARKET_PAGE_SIZE,page*MARKET_PAGE_SIZE),total,pages,page};
+}
