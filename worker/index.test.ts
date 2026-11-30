@@ -131,7 +131,7 @@ it("serves a safe local workflow policy without forwarding the internal processo
  const worker=createGateway(upstream);
  const token="a".repeat(64);
  const response=await worker.fetch(request("/workflowz"),{RADAR_WORKFLOW_ENABLED:"true",RADAR_STUDIO_REPORT_TOKEN:token});
- expect(await response.json()).toMatchObject({version:1,configured:true,policy:{issuerBatch:100,lunaTop:15}});
+ expect(await response.json()).toMatchObject({version:1,configured:true,policy:{issuerBatch:20,lunaTop:15},issuerSchedule:"regular US market session / 30 minutes"});
  expect((await worker.fetch(request("/api/studio/workflow"))).status).toBe(404);
  expect(upstream).not.toHaveBeenCalled();
 });
