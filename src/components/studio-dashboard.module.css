@@ -449,3 +449,13 @@
 .investmentTiles > a:only-child { grid-column: 1/-1; grid-row: span 1; }
 @container investment-heatmap (max-width: 500px) { .investmentTiles { grid-template-columns: repeat(3,minmax(0,1fr)); } }
 @container investment-heatmap (max-width: 365px) { .investmentTiles { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+
+/* Keep real investments first and fill the column below with the paper portfolio. */
+.investmentGrid {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:14px;align-items:stretch;}
+.investmentStack {display:grid;gap:14px;min-width:0;align-content:start;}
+.investmentStack > section {min-width:0;}
+.bottomGrid {grid-template-columns:repeat(2,minmax(0,1fr));}
+.researchRows .researchRow {grid-template-columns:minmax(150px,.9fr) minmax(280px,2.6fr) minmax(75px,.5fr) minmax(160px,1.15fr);grid-template-areas:"company performance health valuation";}
+@media(max-width:1100px){.researchRows .researchRow{grid-template-columns:minmax(0,1.05fr) minmax(0,.65fr) minmax(0,1.4fr);grid-template-areas:"company health valuation" "performance performance performance";}}
+@media(max-width:720px){.investmentGrid,.bottomGrid{grid-template-columns:minmax(0,1fr);}}
+@media(max-width:650px){.researchRows .researchRow{grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr);grid-template-areas:"company company" "performance performance" "health valuation";}}

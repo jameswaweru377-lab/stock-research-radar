@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import {useState} from "react";
+import {useState,type ReactNode} from "react";
 import {CompanyLogo} from "./company-logo";
 import {useActualInvestment} from "./use-actual-investment";
 import {useCurrency} from "./currency";
@@ -59,7 +59,7 @@ function PriceComparison({prior,current,format}:{prior:number;current:number;for
     </svg>
   </figure>;
 }
-export function InvestmentOverview(){
+export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
   const {data,message,quotes,priceTime,priceMessage,refresh}=useActualInvestment();
   const {format,currency,rate}=useCurrency();
   const [period,setPeriod]=useState<HistoryPeriod>("all");
@@ -80,7 +80,7 @@ export function InvestmentOverview(){
     return {row,change:change!==null&&Number.isFinite(change)?change:null,value:p?.value??null,asOf:p?.asOf??null,index:i};
   });
   const max=Math.max(1,...tiles.map(t=>Math.abs(t.change??0)));
-  return <div className={styles.upperGrid}>
+  return <div className={styles.investmentGrid}>
     <section className={`${styles.panel} ${styles.investmentHeatmap}`} aria-label="My investment heatmap">
       <div className={heat.mapHeading}><h2>My investment heatmap</h2><Link href="/my-investment">All holdings →</Link></div>
       <p className={heat.mapLegend}>Actual holdings · Size: absolute daily move · Color: gain/loss · {holdings.length} positions</p>
@@ -93,7 +93,7 @@ export function InvestmentOverview(){
       })}</div>:<p className={styles.empty} role="status">{data?"No actual holdings.":message||"Private portfolio unavailable."}</p>}
       <p className={styles.provenance}>Alpaca IEX · {valuation?.covered??0}/{holdings.length} prices covered · Last request: {priceTime??"Unavailable"}</p>
     </section>
-    <section className={styles.panel} aria-label="My investment overview">
+    <div className={styles.investmentStack}><section className={styles.panel} aria-label="My investment overview">
       <div className={heat.mapHeading}><h2>My investment overview</h2><button type="button" className={styles.refreshButton} onClick={refresh}>Refresh</button></div>
       <p className={styles.description}>Estimated current portfolio value · {currency}</p>
       <strong className={styles.investmentTotal}>{money(valuation?.total??null)}</strong>
@@ -102,6 +102,6 @@ export function InvestmentOverview(){
       {series.kind==="recorded"?<WorkspaceChart points={series.points} label="Recorded actual portfolio values" format={historyMoney}/>:series.kind==="estimate"?<WorkspaceChart points={series.points} label="Current holdings estimated value at previous close and latest observed trades" format={format}/>:prior!==null&&valuation?.total!=null?<PriceComparison prior={prior} current={valuation.total} format={format}/>:<p className={styles.empty} role="status">Waiting for two valid recorded observations or complete previous-close and latest prices.</p>}
       <p className={styles.provenance}>{series.kind==="recorded"?"Historical chart: recorded Google Finance snapshots in "+native+". Purchases and sales can affect value.":series.kind==="estimate"||prior!==null?"Current holdings estimate · Alpaca IEX previous close and latest available trades, using today's share quantities. Not historical portfolio performance. "+(period!=="1d"?"Not enough recorded history for the selected period. ":""):"Recorded portfolio history unavailable or incomplete."} Last holdings sync: {String(data?.overview.retrieved_at_utc??"Unavailable")}. {priceMessage}{currency==="KES"&&!rate?" Exchange rate unavailable.":""}</p>
       <Link href="/my-investment" className={styles.more}>Open My Investment →</Link>
-    </section>
+    </section>{paper}</div>
   </div>;
 }
