@@ -18,7 +18,7 @@ const cachedFundamentals = unstable_cache(async(symbol:string,price:number|null)
   const result=await getFundamentalEvidence(symbol,price);
   if(!reusableFinancialEvidence(result))throw Error("SEC evidence not retrieved; retry on a later refresh.");
   return result;
-}, ["studio-fundamentals-v6"], { revalidate: 3600 });
+}, ["studio-fundamentals-v7"], { revalidate: 3600 });
 async function buildSnapshot(): Promise<StudioSnapshot> {
   // The discovery scan is shared with the existing daily discovery page/cron.
   const slot=studioRefreshSlot();
@@ -56,7 +56,7 @@ async function buildSnapshot(): Promise<StudioSnapshot> {
 }
 // A new time-bucket key requests fresh work rather than returning a stale
 // previous bucket while Next performs asynchronous revalidation.
-const cachedSnapshot = unstable_cache(async(slot:number)=>{void slot;return buildSnapshot();}, ["studio-snapshot-v13-ten-minute"], { revalidate: STUDIO_REFRESH_MS/1000 });
+const cachedSnapshot = unstable_cache(async(slot:number)=>{void slot;return buildSnapshot();}, ["studio-snapshot-v14-financial-evidence"], { revalidate: STUDIO_REFRESH_MS/1000 });
 let pending: Promise<StudioSnapshot> | undefined;
 export async function getStudioSnapshot(): Promise<StudioSnapshot> {
   if (!pending) pending = (process.env.NODE_ENV === "test" ? buildSnapshot() : cachedSnapshot(studioRefreshSlot())).finally(() => { pending = undefined; });

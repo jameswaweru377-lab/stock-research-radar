@@ -87,7 +87,7 @@ const cachedDiscoveredFinancials=unstable_cache(async (pool:CandidatePool,symbol
   const result=await assessDiscoveredFinancials(pool,symbol,price);
   if(!reusableFinancialEvidence(result.fundamentals))throw Error("SEC evidence not retrieved; retry on a later refresh.");
   return result;
-},["rotating-research-financials-v3"],{revalidate:3600});
+},["rotating-research-financials-v4"],{revalidate:3600});
 export function getDiscoveredFinancials(pool:CandidatePool,symbol:string,price:number|null){
   const {issuerScreen,...scope}=pool;
   void issuerScreen;

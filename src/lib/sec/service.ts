@@ -1,6 +1,8 @@
+import { normalizeOwnershipDisclosures, type OwnershipDisclosureEvidence } from "./ownership-disclosures";
+import { assessAccountingQuality, type AccountingQualityEvidence } from "./accounting-quality";
 import { normalizeIssuerEvents, assessShareCounts, type IssuerEventEvidence, type ShareCountEvidence } from "./events";
 import { createSecClient, isSecUserAgentConfigured } from "./client";
-import { calculateFinancialRatios, extractFinancialFactHistory, extractFinancialFacts, findSecTicker, normalizeCik, normalizeRecentFilings, type FinancialRatio } from "./normalize";
+import { calculateFinancialRatios, extractFinancialFactHistory, findSecTicker, normalizeCik, normalizeRecentFilings, type FinancialRatio } from "./normalize";
 import type { SecFinancialFact, SecFiling } from "./types";
 import { latestSecArchiveRows, type SecArchiveRows } from "./historical-archive";
 import type { SecListingAssociation } from "./discovery-catalog";
@@ -17,7 +19,7 @@ export function readSecIssuerIdentity(submissions: import("./types").SecSubmissi
 
 export type SecResearchResult =
   | { status: "ok"; source: string; symbol: string; company: string; cik: string; retrievedAt: string;
-      facts: SecFinancialFact[]; history: Record<string, SecFinancialFact[]>; ratios: FinancialRatio[]; filings: SecFiling[]; events?: IssuerEventEvidence; ownership?: ShareCountEvidence; identity?: SecIssuerIdentity; archive?: SecArchiveRows }
+      facts: SecFinancialFact[]; history: Record<string, SecFinancialFact[]>; ratios: FinancialRatio[]; accountingQuality?: AccountingQualityEvidence; filings: SecFiling[]; events?: IssuerEventEvidence; ownership?: ShareCountEvidence; disclosures?: OwnershipDisclosureEvidence; identity?: SecIssuerIdentity; archive?: SecArchiveRows }
   | { status: "unavailable" | "error"; reason: string };
 
 const cachedSecFetch: typeof fetch = (input, init) => fetch(input, {
@@ -50,14 +52,16 @@ async function researchByCik(client:ReturnType<typeof createSecClient>,cik:strin
     }
     const now = new Date();
     const retrievedAt = now.toISOString();
-    const history = extractFinancialFactHistory(companyFacts);
+    const history = extractFinancialFactHistory(companyFacts, 20, now);
     return {
       status: "ok", source: "SEC EDGAR Company Facts and Submissions",
       symbol, company: name, cik, retrievedAt,
-      facts: extractFinancialFacts(companyFacts), history, ratios: calculateFinancialRatios(history),
+      facts: Object.values(history).flatMap(rows => rows.slice(0, 1)), history, ratios: calculateFinancialRatios(history),
+      accountingQuality: assessAccountingQuality(history, retrievedAt, now),
       filings: normalizeRecentFilings(submissions),
       events: normalizeIssuerEvents(submissions, cik, retrievedAt, now),
       ownership: assessShareCounts(companyFacts, cik, retrievedAt, now),
+      disclosures: normalizeOwnershipDisclosures(submissions, cik, retrievedAt, now),
       identity: readSecIssuerIdentity(submissions),
       ...(includeArchive ? { archive: latestSecArchiveRows(cik, companyFacts, submissions, now) } : {}),
     };

@@ -1,4 +1,5 @@
 "use client";
+import {accountingHighlights,accountingValue} from "../lib/studio/accounting-highlights";
 
 import { InvestmentOverview } from "./investment-overview";
 import { useCurrency } from "./currency";
@@ -144,6 +145,7 @@ function MarketCard({ market, companies }: { market: MarketResearch | null; comp
 }
 function ResearchRow({ company, ranked, rank, quote }: { company: CompanyResearch; ranked: boolean; rank?:number; quote?:SessionQuote }) {
   const { fundamentals: f, performance: p } = company;
+  const quality=accountingHighlights(f.accountingQuality);
   const healthTone = f.financialHealth === "Strong" || f.financialHealth === "Healthy" ? "positive" : f.financialHealth === "Weak" ? "negative" : f.financialHealth === "Mixed" ? "caution" : "neutral";
   const biotech=/biotech|biopharma|pharma|therapeutic|clinical/i.test(company.industry);
   const b=f.biotechValuation;
@@ -169,7 +171,7 @@ function ResearchRow({ company, ranked, rank, quote }: { company: CompanyResearc
         </div>
       </div>
     </div>
-    <div className={styles.healthCell}><p>Financial health</p><Chip kind={healthTone}>{f.financialHealth}</Chip></div>
+    <div className={styles.healthCell}><p>Financial health</p><Chip kind={healthTone}>{f.financialHealth}</Chip>{quality?<><p className={styles.rowDate}>SEC accounting evidence: {quality.available}/{quality.total}{quality.available===0?" · Unavailable":""}</p>{quality.observations.slice(0,2).map(o=><p key={o.metric} className={styles.rowDate} title={o.basis}>{o.label}: <strong>{accountingValue(o)}</strong> · {o.periodEnd}</p>)}</>:<p className={styles.rowDate}>Expanded accounting evidence: awaiting refresh</p>}</div>
     <div className={styles.valuationCell}><p>Valuation</p><Chip kind={company.peerValuation?.basis === "neutral" ? "neutral" : valuationTone}>{peerLabel}</Chip>{biotech&&b&&<p className={styles.rowDate}>Cash runway: {b.cashRunwayMonths===null?"Unavailable / non-negative operating cash flow":b.cashRunwayMonths.toFixed(1)+" months (historical burn)"} · Market cap / annual sales: {b.marketCapToAnnualRevenue===null?"Unavailable":b.marketCapToAnnualRevenue.toFixed(1)+"×"} · Market cap / cash: {b.marketCapToCash===null?"Unavailable":b.marketCapToCash.toFixed(1)+"×"} · Research only, score unchanged.</p>}{company.verifiedPeerEvidence&&<p className={styles.rowDate}>Verified SEC / market peers: {company.verifiedPeerEvidence.symbols.join(", ")} · Score {company.verifiedPeerEvidence.beforeScore} → {company.verifiedPeerEvidence.afterScore} · Rank {company.verifiedPeerEvidence.beforeRank} → {company.verifiedPeerEvidence.afterRank}</p>}{ranked&&<p className={styles.rowDate}>Evidence confidence: {evidenceConfidence(company)}{evidenceConfidence(company)==='limited'&&<> · <a href="#ai-verification" className="underline">AI review</a></>}</p>}{!ranked&&<p className={styles.rowDate}>{incompleteReason}</p>}</div>
     <Link href={`/stocks/${company.symbol}#risks`} className={styles.evidenceLink} title={!ranked?incompleteReason:undefined}>View evidence →</Link>
   </article>;
@@ -178,7 +180,7 @@ function Shortlist({ companies,discovery,quotes={} }: { companies: CompanyResear
   const { ranked, attention } = sortResearchEvidence(companies);
   return <section className={styles.shortlist} aria-labelledby="studio-shortlist">
     <div className={styles.sectionHeading}><SectionTitle id="studio-shortlist" icon="target">Your research shortlist</SectionTitle><More href="/screener">Core research</More></div>
-    <p className={styles.source} role="status">{ranked.length}/{RESEARCH_POOL_LIMIT} ranked · {companies.length}/{RESEARCH_POOL_LIMIT} research profiles. Ranked highest research score first. Research priority is not a buy recommendation or a prediction of today’s price. Current-session returns use IEX trades versus the prior IEX close; completed-session history is separate. <Link href="/methodology" className="underline">Durable v2.2 methodology</Link>. {discovery && <>{discovery.sampled.toLocaleString("en-US")} listings scanned · {discovery.selected} daily discoveries · {discovery.sampleDate}. {discovery.reason ?? ""} <Link href="/market-discovery" className="underline">View daily discovery</Link></>}</p>
+    <p className={styles.source} role="status">{ranked.length}/{RESEARCH_POOL_LIMIT} ranked · {companies.length}/{RESEARCH_POOL_LIMIT} research profiles. Ranked highest research score first. Long-term research priority considers financial health, durable growth, valuation, trend and risk, not price gains alone. It is not a buy recommendation or a prediction of today’s price. Current-session returns use IEX trades versus the prior IEX close; completed-session history is separate. <Link href="/methodology" className="underline">Durable v2.2 methodology</Link>. {discovery && <>{discovery.sampled.toLocaleString("en-US")} listings scanned · {discovery.selected} daily discoveries · {discovery.sampleDate}. {discovery.reason ?? ""} <Link href="/market-discovery" className="underline">View daily discovery</Link></>}</p>
     {discovery?.issuerScreen&&<p className={styles.source}>{discovery.issuerScreen.attempted.toLocaleString("en-US")} of {discovery.issuerScreen.issuers.toLocaleString("en-US")} issuers financially screened · {discovery.issuerScreen.verified.toLocaleString("en-US")} verified health and growth · {discovery.issuerScreen.pending.toLocaleString("en-US")} awaiting first financial screen. A scan is not a completed research score. Screening runs in batches of up to 20 per 30-minute market slot, subject to resource limits.</p>}
     {ranked.length ? <div className={styles.researchRows}>{ranked.map((company,index) => <ResearchRow key={company.symbol} company={company} ranked={true} rank={index+1} quote={quotes[company.symbol]}/>)}</div> : <div className={`${styles.panel} ${styles.shortlistEmpty}`}><Empty>{companies.length?"No company currently meets all evidence requirements.":"Company research is not available yet."}</Empty></div>}
     {attention.length>0&&<details className={styles.unrankedProfiles} id="unranked-research" open={ranked.length===0||undefined}><summary>{attention.length} unranked companies · review or incomplete evidence</summary><div className={styles.researchRows}>{attention.map(company=><ResearchRow key={company.symbol} company={company} ranked={false} quote={quotes[company.symbol]}/>)}</div></details>}

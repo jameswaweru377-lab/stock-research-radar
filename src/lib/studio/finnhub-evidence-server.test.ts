@@ -1,0 +1,75 @@
+import {expect,it,vi} from 'vitest';
+import {createFinnhubEvidenceLoader, fetchFinnhubCategory} from './finnhub-evidence-server';
+const env={RADAR_PRIVATE_SITE_ENABLED:'true',RADAR_FINNHUB_ENABLED:'true',RADAR_FINNHUB_EVIDENCE_ENABLED:'true',FINNHUB_API_KEY:'example_test_key'};
+const now=new Date('2026-11-30T20:00:00Z');
+const setup=()=>({fetcher:vi.fn<typeof fetch>(async()=>Response.json(['MSFT'])),reserve:vi.fn(async()=>true)});
+it('requires explicit private personal-use opt-in and shared quota before one request',async()=>{
+ const {fetcher,reserve}=setup();
+ expect((await fetchFinnhubCategory('peers','AAPL',{env:{...env,RADAR_FINNHUB_EVIDENCE_ENABLED:'false'},fetcher,reserve,now})).status).toBe('disabled');
+ expect((await fetchFinnhubCategory('peers','BAD /',{env,fetcher,reserve,now})).status).toBe('disabled');
+ expect(reserve).not.toHaveBeenCalled();
+ reserve.mockResolvedValueOnce(false);
+ expect((await fetchFinnhubCategory('peers','AAPL',{env,fetcher,reserve,now})).status).toBe('quota');
+ expect(fetcher).not.toHaveBeenCalled();
+ const result=await fetchFinnhubCategory('peers','AAPL',{env,fetcher,reserve,now});
+ expect(result.status).toBe('ok');
+ expect(result.source).toBe('Finnhub');
+ expect(result.retrievedAt).toBe(now.toISOString());
+ expect(fetcher).toHaveBeenCalledOnce();
+ const [url,options]=fetcher.mock.calls[0];
+ expect(String(url)).toBe('https://finnhub.io/api/v1/stock/peers?symbol=AAPL&grouping=subIndustry');
+ expect(options).toEqual(expect.objectContaining({cache:'no-store',redirect:'error',headers:{Accept:'application/json','X-Finnhub-Token':env.FINNHUB_API_KEY}}));
+ expect(reserve).toHaveBeenCalledWith('finnhub');
+});
+it('fails closed on no entitlement, rate limits, oversized bodies or malformed data with no retry',async()=>{
+ const {fetcher,reserve}=setup();
+ fetcher.mockResolvedValueOnce(Response.json({error:'upgrade'},{status:403}));
+ expect((await fetchFinnhubCategory('quote','AAPL',{env,fetcher,reserve,now})).status).toBe('denied');
+ fetcher.mockResolvedValueOnce(Response.json({error:'quota'},{status:429}));
+ expect((await fetchFinnhubCategory('quote','AAPL',{env,fetcher,reserve,now})).status).toBe('quota');
+ fetcher.mockResolvedValueOnce(new Response('x'.repeat(1_000_001),{headers:{'content-type':'application/json'}}));
+ expect((await fetchFinnhubCategory('quote','AAPL',{env,fetcher,reserve,now})).status).toBe('unavailable');
+ expect(fetcher).toHaveBeenCalledTimes(3);
+ expect(reserve).toHaveBeenCalledTimes(3);
+});
+it('enforces fixed free date windows and never requests a symbol for the market-wide IPO calendar',async()=>{
+ const {fetcher,reserve}=setup();
+ await fetchFinnhubCategory('eps-surprises','AAPL',{env,fetcher,reserve,now});
+ await fetchFinnhubCategory('company-news','AAPL',{env,fetcher,reserve,now});
+ await fetchFinnhubCategory('earnings-calendar','AAPL',{env,fetcher,reserve,now});
+ await fetchFinnhubCategory('ipo-calendar','AAPL',{env,fetcher,reserve,now});
+ const urls=fetcher.mock.calls.map(([u])=>new URL(String(u)));
+ expect(urls[0].searchParams.get('limit')).toBe('4');
+ expect(urls[1].searchParams.get('from')).toBe('2026-11-23');
+ expect(urls[2].searchParams.get('from')).toBe('2026-11-16');
+ expect(urls[2].searchParams.get('to')).toBe('2026-12-14');
+ expect(urls[3].searchParams.has('symbol')).toBe(false);
+});
+it('coalesces bounded owner requests, caches normalized results temporarily and checks enable flag before serving',async()=>{
+ const {fetcher,reserve}=setup();
+ let instant=new Date(now);
+ const config={...env};
+ const load=createFinnhubEvidenceLoader({env:config,fetcher,reserve,clock:()=>instant});
+ const [first,second]=await Promise.all([load('AAPL','company'),load('AAPL','company')]);
+ expect(first).toEqual(second);
+ expect(fetcher).toHaveBeenCalledTimes(3);
+ expect(reserve).toHaveBeenCalledTimes(3);
+ expect(first.map(r=>r.category)).toEqual(['profile','metrics','peers']);
+ config.RADAR_FINNHUB_EVIDENCE_ENABLED='false';
+ expect((await load('AAPL','company')).every(r=>r.status==='disabled')).toBe(true);
+ expect(fetcher).toHaveBeenCalledTimes(3);
+ config.RADAR_FINNHUB_EVIDENCE_ENABLED='true';
+ instant=new Date(now.getTime()+24*60*60*1000);
+ await load('AAPL','company');
+ expect(fetcher).toHaveBeenCalledTimes(6);
+});
+
+it('accepts fresh observations produced during retrieval and timestamps completion',async()=>{
+ const completed=new Date(now.getTime()+2000);
+ const {fetcher,reserve}=setup();
+ fetcher.mockResolvedValueOnce(Response.json({c:100,t:Math.floor(completed.getTime()/1000),h:101,l:99,pc:99}));
+ const result=await fetchFinnhubCategory('quote','AAPL',{env,fetcher,reserve,now,clock:()=>completed});
+ expect(result.status).toBe('ok');
+ expect(result.asOf).toBe(completed.toISOString());
+ expect(result.retrievedAt).toBe(completed.toISOString());
+});

@@ -1,10 +1,11 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
 import {currentSessionQuote,type SessionQuote} from "../lib/market/session-quote";
+import {marketSnapshotEvidence} from "../lib/market/snapshot-display";
 import {marketSessionOpen} from "../lib/studio/market-session";
 
 /** A bounded quote-only refresh, independent of financial screening and AI. */
-export function useSessionQuotes(symbols:readonly string[],interval=600_000){
+export function useQuoteReadings(symbols:readonly string[],interval=600_000){
  const key=[...new Set(symbols.filter(s=>/^[A-Z][A-Z0-9.-]{0,9}$/.test(s)))].sort().slice(0,40).join(",");
  const [state,setState]=useState<{key:string;quotes:Record<string,unknown>;now:number}>({key:"",quotes:{},now:0});
  useEffect(()=>{
@@ -41,11 +42,17 @@ export function useSessionQuotes(symbols:readonly string[],interval=600_000){
  },[key,interval]);
  return useMemo(()=>{
   const result:Record<string,SessionQuote>={};
-  if(state.key!==key)return result;
+  const snapshots:Record<string,NonNullable<ReturnType<typeof marketSnapshotEvidence>>>={};
+  if(state.key!==key)return {quotes:result,snapshots};
   for(const symbol of key.split(",")){
    const quote=currentSessionQuote(state.quotes[symbol],symbol,new Date(state.now));
    if(quote)result[symbol]=quote;
+   const snapshot=marketSnapshotEvidence(state.quotes[symbol],symbol);
+   if(snapshot)snapshots[symbol]=snapshot;
   }
-  return result;
+  return {quotes:result,snapshots};
  },[state,key]);
+}
+export function useSessionQuotes(symbols:readonly string[],interval=600_000){
+ return useQuoteReadings(symbols,interval).quotes;
 }

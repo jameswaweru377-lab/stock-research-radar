@@ -33,6 +33,13 @@ describe("fundamental history and ratios", () => {
     expect(ratios.find((r) => r.metric === "currentRatio")?.value).toBe(2);
     expect(ratios.find((r) => r.metric === "debtToEquity")?.value).toBe(2);
   });
+  it("withholds ratios with nonpositive denominators", () => {
+    expect(calculateFinancialRatios({
+      revenue:[fact("revenue",-100)], netIncome:[fact("netIncome",30)],
+      stockholdersEquity:[fact("stockholdersEquity",-10,"2025-12-31",null)],
+      totalLiabilities:[fact("totalLiabilities",50,"2025-12-31",null)],
+    })).toEqual([]);
+  });
   it("separates instant balance facts from duration facts and preserves amended filing precedence", () => {
     const payload: SecCompanyFactsPayload = { cik: 1, entityName: "Test", facts: { "us-gaap": {
       Assets: { units: { USD: [

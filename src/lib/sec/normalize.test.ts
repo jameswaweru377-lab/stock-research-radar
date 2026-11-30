@@ -96,3 +96,66 @@ describe("SEC submissions and HTTP client", () => {
     await expect(failing.getTickers()).rejects.toThrow("503");
   });
 });
+
+describe("expanded reported accounting facts", () => {
+  it("preserves actual per-share, weighted-share, expense and cash-flow units separately", () => {
+    const row = { start: "2025-01-01", end: "2025-12-31", form: "10-K", filed: "2026-02-01", accn: "0000000001-26-000001" };
+    const duration = (unit: string, val: number) => ({ units: { [unit]: [{ ...row, val }] } });
+    const instant = (val: number) => ({ units: { USD: [{ end: row.end, form: row.form, filed: row.filed, val }] } });
+    const payload: SecCompanyFactsPayload = { cik: 1, entityName: "Test issuer", facts: { "us-gaap": {
+      EarningsPerShareBasic: duration("USD/shares", 2),
+      EarningsPerShareDiluted: duration("USD/shares", 1.75),
+      WeightedAverageNumberOfSharesOutstandingBasic: duration("shares", 100),
+      WeightedAverageNumberOfDilutedSharesOutstanding: duration("shares", 114),
+      ResearchAndDevelopmentExpense: duration("USD", 12),
+      ShareBasedCompensation: duration("USD", 7),
+      PaymentsOfDividends: duration("USD", 11),
+      PaymentsForRepurchaseOfCommonStock: duration("USD", 5),
+      ProceedsFromIssuanceOfCommonStock: duration("USD", 3),
+      NetCashProvidedByUsedInInvestingActivities: duration("USD", -4),
+      NetCashProvidedByUsedInFinancingActivities: duration("USD", -2),
+      InventoryNet: instant(30),
+      AccountsReceivableNetCurrent: instant(35),
+    } } };
+    const facts = Object.fromEntries(extractFinancialFacts(payload).map(x => [x.metric, x]));
+    expect(facts).toMatchObject({
+      basicEps: {value: 2, unit: "USD/shares"}, dilutedEps: {value: 1.75, unit: "USD/shares"},
+      weightedBasicShares: {value: 100, unit: "shares"}, weightedDilutedShares: {value: 114, unit: "shares"},
+      researchAndDevelopment: {value:12}, stockBasedCompensation: {value:7}, dividendsPaid: {value:11},
+      commonStockRepurchases: {value:5}, commonStockIssuanceProceeds: {value:3}, investingCashFlow: {value:-4},
+      financingCashFlow: {value:-2}, inventory: {value:30,start:null}, accountsReceivable: {value:35,start:null},
+    });
+    expect(facts.sharesOutstanding).toBeUndefined();
+  });
+  it("rejects wrong units, malformed and future dates, conflicts and arbitrary taxonomies", () => {
+    const row = {start:"2025-01-01",end:"2025-12-31",form:"10-K",filed:"2026-02-01",val:2};
+    const payload:SecCompanyFactsPayload = {cik:1,entityName:"Test",facts:{
+      "us-gaap":{
+        EarningsPerShareBasic:{units:{"USD":[row]}},
+        EarningsPerShareDiluted:{units:{"USD/shares":[row,{...row,val:4}]}},
+        ResearchAndDevelopmentExpense:{units:{USD:[{...row,val:-1},{...row,start:"2026-01-01"},{...row,end:"2025-02-30"},{...row,filed:"2999-01-01"},{...row,filed:"2025-01-01"},{...row,accn:"../forged.htm"}]}},
+        InventoryNet:{units:{USD:[{...row,start:"invalid"}]}},
+      },
+      bogus:{ShareBasedCompensation:{units:{USD:[row]}}},
+    }};
+    expect(extractFinancialFacts(payload)).toEqual([]);
+  });
+  it("does not fall back to another filing type when newest comparable observations disagree", () => {
+    const row = {start:"2025-01-01",end:"2025-12-31",form:"10-K",filed:"2026-02-01",val:2};
+    const payload:SecCompanyFactsPayload = {cik:1,entityName:"Test",facts:{"us-gaap":{
+      EarningsPerShareDiluted:{units:{"USD/shares":[row,{...row,form:"10-Q",filed:"2026-05-01",val:3},{...row,form:"10-Q",filed:"2026-05-01",val:4}]}},
+    }}};
+    expect(extractFinancialFacts(payload)).toEqual([]);
+  });
+  it("retains validated foreign currency data without relabeling it USD", () => {
+    const row = {start:"2025-01-01",end:"2025-12-31",form:"20-F",filed:"2026-02-01",val:2};
+    const payload:SecCompanyFactsPayload={cik:1,entityName:"Test",facts:{"us-gaap":{
+      EarningsPerShareBasic:{units:{"EUR/shares":[row],"EUR":[row]}},
+      ResearchAndDevelopmentExpense:{units:{EUR:[row],widgets:[row]}},
+    }}};
+    expect(extractFinancialFacts(payload)).toEqual(expect.arrayContaining([
+      expect.objectContaining({metric:"basicEps",unit:"EUR/shares"}),
+      expect.objectContaining({metric:"researchAndDevelopment",unit:"EUR"}),
+    ]));
+  });
+});

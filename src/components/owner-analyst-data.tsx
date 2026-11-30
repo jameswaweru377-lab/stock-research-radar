@@ -1,6 +1,7 @@
 "use client";
 import type {TargetBand,Accuracy} from '../lib/studio/sentisense-data';
 import {useState} from 'react';
+import {OwnerFinnhubEvidence} from './owner-finnhub-evidence';
 import {recommendationCount,type Recommendation,type EarningsEstimate} from '../lib/studio/free-provider-data';
 type Data={recommendations:{status:string;data:Recommendation[]};earnings:{status:string;data:EarningsEstimate[]};priceTargets?:TargetBand|null};
 type AnalystResult={name:string;slug:string;accuracy:Accuracy;calls:number};
@@ -29,5 +30,5 @@ export function OwnerAnalystData({symbol}:{symbol:string}){
  <p className="muted text-xs">SentiSense named analyst reports vs Alpaca IEX split-adjusted closing prices. Standardized 365-day benchmark: close within 10% of target, first completed session within seven days of the anniversary. Not the analyst’s stated horizon. Free history is incomplete; up to two analysts, 25 reports per analyst, this stock only. Minimum five evaluated calls for a rate.</p>
  {accuracy?.symbol===symbol&&!accuracy.loading&&<>{accuracyError||!accuracy.data.length?<p className="muted text-sm">Individual forecast history unavailable.</p>:<div className="overflow-x-auto"><table className="data-table"><thead><tr><th>Analyst</th><th>Verified calls</th><th>Evaluated</th><th>Within 10%</th><th>Mean error</th></tr></thead><tbody>{accuracy.data.map(a=><tr key={a.slug}><td>{a.name}</td><td>{a.calls}</td><td>{a.accuracy.evaluated}</td><td>{a.accuracy.rate===null?'Insufficient sample':a.accuracy.rate.toFixed(1)+'%'}</td><td>{a.accuracy.meanErrorPercent===null?'Unavailable':a.accuracy.meanErrorPercent.toFixed(1)+'%'}</td></tr>)}</tbody></table></div>}</>}
  </div>
- <p className="muted text-xs">Historical aggregate ratings are not individual analyst predictions. Accuracy requires dated individual forecasts and matched outcomes; no accuracy is inferred from consensus or news.</p></section>
+ <p className="muted text-xs">Historical aggregate ratings are not individual analyst predictions. Accuracy requires dated individual forecasts and matched outcomes; no accuracy is inferred from consensus or news.</p><OwnerFinnhubEvidence key={symbol} symbol={symbol}/></section>
 }
