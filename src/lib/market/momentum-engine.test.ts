@@ -15,10 +15,14 @@ function barsFromChanges(changes: number[], start = 10): MomentumBar[] {
 }
 function baseInput(changes: number[]): MomentumInput {
   const bars = barsFromChanges(changes);
+  const sessionCumulativeVolume = bars.reduce((sum, bar) => sum + bar.volume, 0);
+  const sessionCumulativeTypicalDollarVolume = bars.reduce((sum, bar) => sum + ((bar.high + bar.low + bar.close) / 3) * bar.volume, 0);
   return {
     symbol: "TEST",
     bars,
     sessionStartTimestamp: bars[0].timestamp,
+    sessionCumulativeVolume,
+    sessionCumulativeTypicalDollarVolume,
     sameTimeOfDayMedianVolume: 20_000,
     averageDailyDollarVolume: 2_000_000,
     spreadBps: 20,
@@ -40,6 +44,32 @@ describe("deterministic intraday momentum assessment", () => {
     expect(result.features?.return60m).toBeNull();
     expect(result.stage).toBe("unusual-activity");
     expect(result.eligible).toBe(true);
+  });
+
+  it("uses cumulative full-session totals when the feature window is rolling", () => {
+    const input = baseInput(Array(61).fill(0.001));
+    input.sessionStartTimestamp = new Date(Date.parse(input.sessionStartTimestamp) - 60 * 60_000).toISOString();
+    input.bars = input.bars.map(bar => ({
+      ...bar,
+      timestamp: new Date(Date.parse(bar.timestamp) + 60 * 60_000).toISOString(),
+    }));
+    const recentVolume = input.bars.reduce((sum, bar) => sum + bar.volume, 0);
+    const recentDollarVolume = input.bars.reduce((sum, bar) => sum + ((bar.high + bar.low + bar.close) / 3) * bar.volume, 0);
+    input.sessionCumulativeVolume = recentVolume + 60_000;
+    input.sessionCumulativeTypicalDollarVolume = recentDollarVolume + 60_000 * 9;
+    input.sameTimeOfDayMedianVolume = 40_000;
+    const result = assessMomentum(input);
+    expect(result.features).not.toBeNull();
+    expect(result.features?.vwap).toBeCloseTo(input.sessionCumulativeTypicalDollarVolume / input.sessionCumulativeVolume);
+    expect(result.features?.relativeVolume).toBeCloseTo(input.sessionCumulativeVolume / 40_000);
+  });
+
+  it("rejects cumulative session totals that are smaller than the supplied rolling bars", () => {
+    const input = baseInput(Array(61).fill(0.001));
+    input.sessionCumulativeVolume = 1;
+    const result = assessMomentum(input);
+    expect(result.features).toBeNull();
+    expect(result.stage).toBe("insufficient-data");
   });
 
   it("calculates explainable features and bounded score components", () => {
