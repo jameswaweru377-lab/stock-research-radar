@@ -1,5 +1,5 @@
-import { accessCookie, ownerFor, privateEnabled } from "../../../../../lib/private-session";
-import { getAlpacaFeedHealth } from "../../../../../lib/market/alpaca-feed-health.server";
+import { accessCookie, ownerFor, privateEnabled } from "@/lib/private-session";
+import { getAlpacaFeedHealth } from "@/lib/market/alpaca-feed-health.server";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
