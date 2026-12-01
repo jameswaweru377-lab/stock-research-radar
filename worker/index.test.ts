@@ -31,7 +31,7 @@ describe("Cloudflare to Vercel gateway", () => {
     expect(headers.has("X-Forwarded-Host")).toBe(false);
   });
   it("routes Momentum Radar and its private feed APIs through the live Vercel application", async () => {
-    const upstream=vi.fn(async (url:string) => new Response(url.endsWith("/momentum-radar") ? "<main>live Momentum Radar</main>" : "{\"status\":\"ready\"}", {
+    const upstream=vi.fn(async (url:string, _init:RequestInit) => new Response(url.endsWith("/momentum-radar") ? "<main>live Momentum Radar</main>" : "{\"status\":\"ready\"}", {
       headers:{"Content-Type":url.endsWith("/momentum-radar") ? "text/html" : "application/json"}
     }));
     const worker=createGateway(upstream);
