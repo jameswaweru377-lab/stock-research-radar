@@ -9,7 +9,7 @@ const ok = (stamp = "2026-12-01T14:59:00.000Z") => new Response(JSON.stringify({
 
 describe("Alpaca feed entitlement diagnostic", () => {
   it("reports IEX and SIP availability without returning credentials", async () => {
-    const fetcher = vi.fn(async () => ok());
+    const fetcher = vi.fn(async (_input: RequestInfo | URL) => ok());
     const result = await getAlpacaFeedHealth({ env, fetcher, clock: () => now });
     expect(result.status).toBe("ready");
     expect(result.iex).toMatchObject({ status: "available", latestBarAt: "2026-12-01T14:59:00.000Z", ageSeconds: 60 });
