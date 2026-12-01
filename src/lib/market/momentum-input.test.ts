@@ -50,7 +50,7 @@ describe("momentum input construction", () => {
 
   it("requires six consecutive recent one-minute bars", () => {
     const bars = makeBars(10);
-    bars[8].timestamp = new Date(Date.parse(bars[8].timestamp) + 60_000).toISOString();
+    for (let i = 8; i < bars.length; i++) bars[i].timestamp = new Date(Date.parse(bars[i].timestamp) + 60_000).toISOString();
     const result = build(bars);
     expect(result.status).toBe("unavailable");
     if (result.status === "unavailable") expect(result.reason).toContain("consecutive");
