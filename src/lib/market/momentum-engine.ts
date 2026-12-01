@@ -117,8 +117,9 @@ export function assessMomentum(input: MomentumInput, thresholds: MomentumThresho
   }
   const components = score(f);
   const scoreValue = Math.round(Object.values(components).reduce((sum, value) => sum + value, 0) * 10) / 10;
+  // High volatility is a caution flag, not an automatic exclusion. Excluding it would hide the fast movers this scanner is designed to detect.
   const hardIneligible = risks.includes("halted") || risks.includes("stale-data") || risks.includes("low-price") ||
-    risks.includes("low-dollar-volume") || risks.includes("wide-spread") || risks.includes("high-volatility");
+    risks.includes("low-dollar-volume") || risks.includes("wide-spread");
   const reasons = [
     "Momentum research score " + scoreValue + "/100. This is not a probability of profit.",
     "Relative volume " + f.relativeVolume.toFixed(2) + "x versus the same-time-of-day baseline.",
