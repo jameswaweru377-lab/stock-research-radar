@@ -5,7 +5,7 @@
  */
 export type MomentumBar = { timestamp: string; open: number; high: number; low: number; close: number; volume: number };
 export type MomentumStage = "unusual-activity" | "early-momentum" | "confirmed-breakout" | "overextended" | "momentum-reversal" | "insufficient-data";
-export type MomentumRisk = "low-price" | "low-dollar-volume" | "wide-spread" | "high-volatility" | "low-float" | "dilution-risk" | "reverse-split" | "binary-event" | "halted" | "stale-data";
+export type MomentumRisk = "low-price" | "low-dollar-volume" | "wide-spread" | "spread-unavailable" | "high-volatility" | "low-float" | "dilution-risk" | "reverse-split" | "binary-event" | "halted" | "stale-data";
 export type MomentumInput = {
   symbol: string;
   bars: MomentumBar[];
@@ -19,7 +19,7 @@ export type MomentumInput = {
   averageDailyDollarVolume: number;
   spreadBps: number | null;
   floatShares?: number | null;
-  riskEvidence?: Partial<Record<Exclude<MomentumRisk, "low-price" | "low-dollar-volume" | "wide-spread" | "high-volatility" | "low-float">, boolean>>;
+  riskEvidence?: Partial<Record<Exclude<MomentumRisk, "low-price" | "low-dollar-volume" | "wide-spread" | "spread-unavailable" | "high-volatility" | "low-float">, boolean>>;
 };
 export type MomentumFeatures = {
   lastPrice: number; return1m: number; return5m: number; return15m: number | null; return60m: number | null;
@@ -126,7 +126,8 @@ export function assessMomentum(input: MomentumInput, thresholds: MomentumThresho
   const risks: MomentumRisk[] = [];
   if (f.lastPrice < thresholds.minPrice) risks.push("low-price");
   if (f.averageDailyDollarVolume < thresholds.minAverageDailyDollarVolume) risks.push("low-dollar-volume");
-  if (f.spreadBps === null || f.spreadBps > thresholds.maxSpreadBps) risks.push("wide-spread");
+  if (f.spreadBps === null) risks.push("spread-unavailable");
+  else if (f.spreadBps > thresholds.maxSpreadBps) risks.push("wide-spread");
   if (f.return60m !== null && (f.return60m <= -0.10 || f.return60m >= 0.20)) risks.push("high-volatility");
   if (input.floatShares != null && validNumber(input.floatShares) && input.floatShares > 0 && input.floatShares < 20_000_000) risks.push("low-float");
   for (const key of ["dilution-risk", "reverse-split", "binary-event", "halted", "stale-data"] as const) {
