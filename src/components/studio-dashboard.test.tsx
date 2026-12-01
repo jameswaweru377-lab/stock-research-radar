@@ -22,10 +22,13 @@ describe("Research Studio display", () => {
     };
     const view = {...snapshot,companies:snapshot.companies.map(c=>c.symbol==="HIGH"?{...c,methodology:limited}:c)};
     const markup = renderToStaticMarkup(<StudioDashboardView snapshot={view} state="ready" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
-    expect(markup).toContain("Research shortlist heatmap");
+    expect(markup).toContain("Market overview");
     expect(markup.indexOf("My investment heatmap")).toBeLessThan(markup.indexOf("How companies compare"));
     expect(markup.indexOf("My investment overview")).toBeLessThan(markup.indexOf("Needs attention"));
-    expect(markup.indexOf("Needs attention")).toBeLessThan(markup.indexOf("Research shortlist heatmap"));
+    expect(markup.indexOf("Your research shortlist")).toBeLessThan(markup.indexOf("Needs attention"));
+    expect(markup.indexOf("Needs attention")).toBeLessThan(markup.indexOf("Market overview"));
+    expect(markup.indexOf("Market overview")).toBeLessThan(markup.indexOf("How companies compare"));
+    expect(markup).not.toContain("Research shortlist heatmap");
     expect(markup).not.toContain("Your research summary");
     expect(markup).not.toContain("Latest developments");
     expect(markup).not.toContain("Daily report");
@@ -49,7 +52,7 @@ describe("Research Studio display", () => {
     for (const label of ["Last session","3D","5D","1W","1M","3M","6M","1Y","2Y","3Y","5Y"]) expect(markup).toContain(`>${label}<`);
     expect(markup).toContain("+25.0%");
     expect(markup).toContain("Alpaca IEX");
-    expect(markup).toContain("Core research");
+    expect(markup).toContain("View all");
     expect(markup).toContain("not a buy recommendation");
     expect(markup).toContain("Today’s US session");
     expect(markup).toContain("Current-session price unavailable");
@@ -64,10 +67,21 @@ describe("Research Studio display", () => {
     expect(markup).toContain("27 Nov 2026");
     expect(markup).toContain("not a buy recommendation");
   });
-  it("links every tracked ticker and provides market period controls without a monitor setup panel", () => {
+  it("renders the compact overview hierarchy and market period controls without a ticker strip", () => {
     const markup = renderToStaticMarkup(<StudioDashboardView snapshot={snapshot} state="ready" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
-    const ticker = markup.split('aria-label="Tracked stocks and today’s US session returns"')[1].split("</nav>")[0];
-    for (const company of snapshot.companies) expect(ticker).toContain(`href="/stocks/${company.symbol}"`);
+    expect(markup).toContain("Overview");
+    expect(markup).toContain("My investment overview");
+    expect(markup).toContain("Paper portfolio");
+    expect(markup).toContain("My investment heatmap");
+    expect(markup).toContain("Your research shortlist");
+    expect(markup).toContain("Needs attention");
+    expect(markup).toContain("Market overview");
+    expect(markup).toContain("How companies compare");
+    expect(markup.indexOf("My investment heatmap")).toBeLessThan(markup.indexOf("Your research shortlist"));
+    expect(markup.indexOf("Your research shortlist")).toBeLessThan(markup.indexOf("Needs attention"));
+    expect(markup.indexOf("Needs attention")).toBeLessThan(markup.indexOf("Market overview"));
+    expect(markup.indexOf("Market overview")).toBeLessThan(markup.indexOf("How companies compare"));
+    expect(markup).not.toContain("Tracked stocks and today’s US session returns");
     expect(markup).toContain('aria-label="Market chart period"');
     expect(markup).toContain('aria-pressed="true" title="1 month"');
     expect(markup).not.toContain("News monitoring");
@@ -111,8 +125,11 @@ it("renders all eligible rankings and separates every unscored profile",()=>{
  const ranked=section.split('<details')[0];
  const discovered=section.split('<details')[1];
  expect(ranked).toContain("20/40");
- expect(ranked).toContain("Research profile R19");
- expect(ranked.indexOf("Research profile R0")).toBeLessThan(ranked.indexOf("Research profile R19"));
+ expect(ranked).toContain("Research profile R4");
+ expect(ranked).not.toContain("Research profile R5");
+ expect(ranked).not.toContain("Research profile R19");
+ expect(ranked).toContain("View all");
+ expect(ranked.indexOf("Research profile R0")).toBeLessThan(ranked.indexOf("Research profile R4"));
  expect(ranked).not.toContain("Research profile U0");
  expect(discovered).toContain("Research profile U19");
 });

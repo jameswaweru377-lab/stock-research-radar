@@ -438,3 +438,60 @@
 .investmentGrid > section { min-width: 0; }
 .bottomGrid {grid-template-columns:repeat(2,minmax(0,1fr));}
 @media(max-width:720px){.investmentGrid,.bottomGrid{grid-template-columns:minmax(0,1fr);}}
+
+
+/* Production overview: black panels, white typography and green market-positive accents. */
+:global([data-theme="dark"]) .dashboard {
+  --studio-positive: #00e676;
+  --studio-positive-bg: #092316;
+  --studio-negative: #ff5252;
+  --studio-negative-bg: #351515;
+  --studio-warning: #f0c66a;
+  --studio-warning-bg: #342a16;
+  --studio-info: #e7e7e7;
+  --studio-info-bg: #191919;
+  --studio-blue-fill: #101010;
+  --studio-green-fill: #092316;
+  --studio-red-fill: #351515;
+}
+:global([data-theme="dark"]) .panel,
+:global([data-theme="dark"]) .researchRow,
+:global([data-theme="dark"]) .shortlist,
+:global([data-theme="dark"]) .attention {
+  background: #080808;
+  border-color: #303030;
+  box-shadow: none;
+}
+:global([data-theme="dark"]) .summary {
+  background: #080808;
+  border-color: #303030;
+}
+:global([data-theme="dark"]) .marketLine { stroke: #00e676; stroke-width: 2.2; }
+:global([data-theme="dark"]) .marketChart[data-tone="negative"] .marketLine { stroke: #ff5252; }
+:global([data-theme="dark"]) .chartDot { fill: #00e676; }
+:global([data-theme="dark"]) .marketChart[data-tone="negative"] .chartDot { fill: #ff5252; }
+:global([data-theme="dark"]) .scoreTrack > span { background: #00e676; }
+:global([data-theme="dark"]) .periods button[aria-pressed="true"] {
+  background: #092316;
+  border-color: #00e676;
+  color: #00e676;
+}
+.workspaceMeta h1 { font-size: 24px; font-weight: 650; letter-spacing: -.025em; }
+.overviewGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 12px;
+  align-items: stretch;
+  min-width: 0;
+}
+.overviewGrid > * { min-width: 0; }
+.overviewGrid .shortlist { min-height: 100%; }
+.overviewGrid .market { min-height: 100%; }
+@media (max-width: 1120px) {
+  .overviewGrid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .overviewGrid .market { grid-column: 1 / -1; }
+}
+@media (max-width: 720px) {
+  .overviewGrid { grid-template-columns: minmax(0, 1fr); }
+  .overviewGrid .market { grid-column: auto; }
+}
