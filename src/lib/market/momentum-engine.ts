@@ -11,6 +11,10 @@ export type MomentumInput = {
   bars: MomentumBar[];
   /** Timestamp of the regular-session open; bars must begin here for a true session VWAP. */
   sessionStartTimestamp: string;
+  /** Cumulative session volume, including bars before the rolling feature window. */
+  sessionCumulativeVolume: number;
+  /** Sum of typical-price times volume from the regular-session open. */
+  sessionCumulativeTypicalDollarVolume: number;
   sameTimeOfDayMedianVolume: number;
   averageDailyDollarVolume: number;
   spreadBps: number | null;
@@ -60,11 +64,13 @@ function rsi(closes: number[], period = 14): number {
 function features(input: MomentumInput): MomentumFeatures | null {
   const bars = input.bars;
   if (!Array.isArray(bars) || bars.length < 6 || !bars.every(validBar) ||
+      !validNumber(input.sessionCumulativeVolume) || input.sessionCumulativeVolume <= 0 ||
+      !validNumber(input.sessionCumulativeTypicalDollarVolume) || input.sessionCumulativeTypicalDollarVolume <= 0 ||
       !validNumber(input.sameTimeOfDayMedianVolume) || input.sameTimeOfDayMedianVolume <= 0 ||
       !validNumber(input.averageDailyDollarVolume) || input.averageDailyDollarVolume < 0 ||
       (input.spreadBps !== null && (!validNumber(input.spreadBps) || input.spreadBps < 0))) return null;
   const sessionStart = Date.parse(input.sessionStartTimestamp);
-  if (!Number.isFinite(sessionStart) || Date.parse(bars[0].timestamp) !== sessionStart) return null;
+  if (!Number.isFinite(sessionStart) || Date.parse(bars[0].timestamp) < sessionStart || Date.parse(bars[bars.length - 1].timestamp) < sessionStart) return null;
   for (let i = 1; i < bars.length; i++) {
     // Missing one-minute intervals invalidate the time-window labels and VWAP input.
     if (Date.parse(bars[i].timestamp) - Date.parse(bars[i - 1].timestamp) !== 60_000) return null;
@@ -79,11 +85,12 @@ function features(input: MomentumInput): MomentumFeatures | null {
   const return15m = bars.length >= 16 ? returnOver(15) : null;
   const return60m = bars.length >= 61 ? returnOver(60) : null;
   if (return1m === null || return5m === null) return null;
-  const sessionVolume = bars.reduce((sum, bar) => sum + bar.volume, 0);
-  const typicalDollarVolume = bars.reduce((sum, bar) => sum + ((bar.high + bar.low + bar.close) / 3) * bar.volume, 0);
-  const vwap = typicalDollarVolume / sessionVolume;
+  const recentVolume = bars.reduce((sum, bar) => sum + bar.volume, 0);
+  const recentDollarVolume = bars.reduce((sum, bar) => sum + ((bar.high + bar.low + bar.close) / 3) * bar.volume, 0);
+  if (input.sessionCumulativeVolume < recentVolume || input.sessionCumulativeTypicalDollarVolume < recentDollarVolume) return null;
+  const vwap = input.sessionCumulativeTypicalDollarVolume / input.sessionCumulativeVolume;
   const previous15mHigh = bars.length >= 16 ? Math.max(...bars.slice(-16, -1).map(bar => bar.high)) : null;
-  const relativeVolume = sessionVolume / input.sameTimeOfDayMedianVolume;
+  const relativeVolume = input.sessionCumulativeVolume / input.sameTimeOfDayMedianVolume;
   const distanceFromVwap = last.close / vwap - 1;
   const acceleration5m = return15m === null ? 0 : return5m - return15m / 3;
   if (![vwap, relativeVolume, distanceFromVwap, acceleration5m].every(validNumber) || vwap <= 0 || (previous15mHigh !== null && !validNumber(previous15mHigh))) return null;
@@ -115,7 +122,7 @@ export function assessMomentum(input: MomentumInput, thresholds: MomentumThresho
   });
   if (!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)) return fail("A valid US-equity symbol is required.");
   const f = features(input);
-  if (!f) return fail("At least 6 valid, ordered one-minute bars and valid same-time-of-day volume, dollar-volume and spread inputs are required.");
+  if (!f) return fail("At least 6 valid, ordered one-minute bars, cumulative regular-session volume and dollar volume, and valid same-time-of-day volume, average dollar-volume and spread inputs are required.");
   const risks: MomentumRisk[] = [];
   if (f.lastPrice < thresholds.minPrice) risks.push("low-price");
   if (f.averageDailyDollarVolume < thresholds.minAverageDailyDollarVolume) risks.push("low-dollar-volume");
