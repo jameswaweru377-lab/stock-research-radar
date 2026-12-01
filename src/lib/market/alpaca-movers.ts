@@ -101,7 +101,8 @@ export function normalizeIexMarketMovers(assetsPayload: unknown, snapshotsPayloa
   const snapshots = record(snapshotsPayload);
   const expected = sessionFor(now);
   const sessionDate = expected.date;
-  if (!Array.isArray(assetRows) || !snapshots || !sessionDate) {
+  const previousSessionDate = sessionDate ? previousMarketSessionDate(new Date(sessionDate + "T17:00:00.000Z")) : null;
+  if (!Array.isArray(assetRows) || !snapshots || !sessionDate || !previousSessionDate) {
     return unavailable(now, "Alpaca returned an incomplete active-listing or IEX snapshot response.");
   }
 
@@ -149,7 +150,7 @@ export function normalizeIexMarketMovers(assetsPayload: unknown, snapshotsPayloa
     const dailyDate = sessionDateOf(daily.t);
     const previousDate = sessionDateOf(previous.t);
     const ageMs = now.valueOf() - tradeTime.valueOf();
-    if (tradeDate !== sessionDate || dailyDate !== sessionDate || !previousDate || previousDate >= sessionDate ||
+    if (tradeDate !== sessionDate || dailyDate !== sessionDate || previousDate !== previousSessionDate ||
         !marketSessionOpen(tradeTime) || ageMs < -30_000 || (expected.session === "regular" && ageMs > MAX_TRADE_AGE_MS)) {
       coverage.staleOrInvalid++;
       continue;
