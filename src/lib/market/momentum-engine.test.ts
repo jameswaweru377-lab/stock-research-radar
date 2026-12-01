@@ -101,6 +101,15 @@ describe("deterministic intraday momentum assessment", () => {
     expect(result.features).toBeNull();
   });
 
+  it("keeps candidates visible when quote spread is unavailable and flags the unknown", () => {
+    const input = baseInput(Array(61).fill(0.002));
+    input.spreadBps = null;
+    const result = assessMomentum(input);
+    expect(result.eligible).toBe(true);
+    expect(result.riskFlags).toContain("spread-unavailable");
+    expect(result.riskFlags).not.toContain("wide-spread");
+  });
+
   it("keeps fast-moving candidates visible while flagging extreme hourly volatility", () => {
     const changes = Array(60).fill(0);
     changes.push(0.21);
