@@ -5,7 +5,8 @@
  */
 export type MomentumBar = { timestamp: string; open: number; high: number; low: number; close: number; volume: number };
 export type MomentumStage = "unusual-activity" | "early-momentum" | "confirmed-breakout" | "overextended" | "momentum-reversal" | "insufficient-data";
-export type MomentumRisk = "low-price" | "low-dollar-volume" | "wide-spread" | "spread-unavailable" | "high-volatility" | "low-float" | "dilution-risk" | "reverse-split" | "binary-event" | "halted" | "stale-data";
+export type MomentumRisk = "low-price" | "low-dollar-volume" | "liquidity-estimate-incomplete" | "wide-spread" | "spread-unavailable" | "high-volatility" | "low-float" | "dilution-risk" | "reverse-split" | "binary-event" | "halted" | "stale-data";
+export type LiquidityCoverage = "consolidated" | "single-venue" | "unknown";
 export type MomentumInput = {
   symbol: string;
   bars: MomentumBar[];
@@ -17,9 +18,11 @@ export type MomentumInput = {
   sessionCumulativeTypicalDollarVolume: number;
   sameTimeOfDayMedianVolume: number;
   averageDailyDollarVolume: number;
+  /** Whether average dollar volume represents all US venues or only a partial venue feed. */
+  liquidityCoverage: LiquidityCoverage;
   spreadBps: number | null;
   floatShares?: number | null;
-  riskEvidence?: Partial<Record<Exclude<MomentumRisk, "low-price" | "low-dollar-volume" | "wide-spread" | "spread-unavailable" | "high-volatility" | "low-float">, boolean>>;
+  riskEvidence?: Partial<Record<Exclude<MomentumRisk, "low-price" | "low-dollar-volume" | "liquidity-estimate-incomplete" | "wide-spread" | "spread-unavailable" | "high-volatility" | "low-float">, boolean>>;
 };
 export type MomentumFeatures = {
   lastPrice: number; return1m: number; return5m: number; return15m: number | null; return60m: number | null;
@@ -126,6 +129,7 @@ export function assessMomentum(input: MomentumInput, thresholds: MomentumThresho
   const risks: MomentumRisk[] = [];
   if (f.lastPrice < thresholds.minPrice) risks.push("low-price");
   if (f.averageDailyDollarVolume < thresholds.minAverageDailyDollarVolume) risks.push("low-dollar-volume");
+  if (input.liquidityCoverage !== "consolidated") risks.push("liquidity-estimate-incomplete");
   if (f.spreadBps === null) risks.push("spread-unavailable");
   else if (f.spreadBps > thresholds.maxSpreadBps) risks.push("wide-spread");
   if (f.return60m !== null && (f.return60m <= -0.10 || f.return60m >= 0.20)) risks.push("high-volatility");
@@ -137,7 +141,7 @@ export function assessMomentum(input: MomentumInput, thresholds: MomentumThresho
   const scoreValue = Math.round(Object.values(components).reduce((sum, value) => sum + value, 0) * 10) / 10;
   // High volatility is a caution flag, not an automatic exclusion. Excluding it would hide the fast movers this scanner is designed to detect.
   const hardIneligible = risks.includes("halted") || risks.includes("stale-data") || risks.includes("low-price") ||
-    risks.includes("low-dollar-volume") || risks.includes("wide-spread");
+    (risks.includes("low-dollar-volume") && input.liquidityCoverage === "consolidated") || risks.includes("wide-spread");
   const reasons = [
     "Momentum research score " + scoreValue + "/100. This is not a probability of profit.",
     "Relative volume " + f.relativeVolume.toFixed(2) + "x versus the same-time-of-day baseline.",
