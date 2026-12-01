@@ -17,10 +17,13 @@ describe("Research Studio display", () => {
     expect(result.ranked.map(c=>c.symbol)).toEqual(["HIGH","LOW"]);
     expect(result.attention.map(c=>c.symbol)).toEqual(["FLAG","MISS","STALE"]);
     const markup = renderToStaticMarkup(<StudioDashboardView snapshot={snapshot} state="ready" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
-    expect(markup).toContain("Research shortlist heatmap");
+    expect(markup).toContain("Market overview");
+    expect(markup).toContain("Paper portfolio");
+    expect(markup).toContain("SIMULATED");
     expect(markup.indexOf("My investment heatmap")).toBeLessThan(markup.indexOf("How companies compare"));
     expect(markup.indexOf("My investment overview")).toBeLessThan(markup.indexOf("Needs attention"));
-    expect(markup.indexOf("Needs attention")).toBeLessThan(markup.indexOf("Research shortlist heatmap"));
+    expect(markup.indexOf("Needs attention")).toBeLessThan(markup.indexOf("Market overview"));
+    expect(markup.indexOf("Market overview")).toBeLessThan(markup.indexOf("How companies compare"));
     expect(markup).not.toContain("Your research summary");
     expect(markup).not.toContain("Latest developments");
     expect(markup).not.toContain("Daily report");
@@ -47,7 +50,7 @@ describe("Research Studio display", () => {
   it("leaves data unavailable instead of rendering fabricated values or charts", () => {
     const markup = renderToStaticMarkup(<StudioDashboardView snapshot={null} state="error" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
     expect(markup).toContain("Research data unavailable");
-    expect(markup).toContain("No paper portfolio yet");
+    expect(markup).toContain("Paper portfolio not initialized");
     expect(markup).not.toContain("$0.00");
     expect(markup).not.toContain("<polyline");
   });
