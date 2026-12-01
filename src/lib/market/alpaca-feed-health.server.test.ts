@@ -6,26 +6,33 @@ const now = new Date("2026-12-01T15:00:00.000Z");
 const ok = (stamp = "2026-12-01T14:59:00.000Z") => new Response(JSON.stringify({
   bars: { AAPL: { t: stamp, o: 100, h: 101, l: 99, c: 100.5, v: 12345 } },
 }), { status: 200, headers: { "Content-Type": "application/json" } });
+const corporateOk = () => new Response(JSON.stringify({
+  corporate_actions: { forward_splits: [], reverse_splits: [] }, next_page_token: null,
+}), { status: 200, headers: { "Content-Type": "application/json" } });
 
 describe("Alpaca feed entitlement diagnostic", () => {
   it("reports IEX and SIP availability without returning credentials", async () => {
-    const fetcher = vi.fn(async (_input: RequestInfo | URL) => ok());
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => String(input).includes("/v1/corporate-actions") ? corporateOk() : ok());
     const result = await getAlpacaFeedHealth({ env, fetcher, clock: () => now });
     expect(result.status).toBe("ready");
     expect(result.iex).toMatchObject({ status: "available", latestBarAt: "2026-12-01T14:59:00.000Z", ageSeconds: 60 });
     expect(result.sip.status).toBe("available");
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(result.corporateActions.status).toBe("available");
+    expect(fetcher).toHaveBeenCalledTimes(3);
     expect(String(fetcher.mock.calls[0][0])).toContain("feed=iex");
     expect(String(fetcher.mock.calls[1][0])).toContain("feed=sip");
+    expect(String(fetcher.mock.calls[2][0])).toContain("/v1/corporate-actions");
     expect(JSON.stringify(result)).not.toContain("test-secret");
   });
 
   it("reports Basic-plan SIP restriction without failing IEX", async () => {
     const fetcher = vi.fn(async (input: RequestInfo | URL) =>
-      String(input).includes("feed=sip") ? new Response("forbidden", { status: 403 }) : ok());
+      String(input).includes("feed=sip") ? new Response("forbidden", { status: 403 }) :
+        String(input).includes("/v1/corporate-actions") ? corporateOk() : ok());
     const result = await getAlpacaFeedHealth({ env, fetcher, clock: () => now });
     expect(result.iex.status).toBe("available");
     expect(result.sip.status).toBe("not-entitled");
+    expect(result.corporateActions.status).toBe("available");
   });
 
   it("returns not configured without making provider requests", async () => {
@@ -33,6 +40,7 @@ describe("Alpaca feed entitlement diagnostic", () => {
     const result = await getAlpacaFeedHealth({ env: {}, fetcher, clock: () => now });
     expect(result.status).toBe("not-configured");
     expect(result.iex.status).toBe("not-configured");
+    expect(result.corporateActions.status).toBe("not-configured");
     expect(fetcher).not.toHaveBeenCalled();
   });
 
