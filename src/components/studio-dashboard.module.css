@@ -527,3 +527,12 @@
   .paperStats > div:nth-child(3) { border-left: 0; border-top: 1px solid var(--line); }
   .paperStats > div:nth-child(4) { border-top: 1px solid var(--line); }
 }
+
+
+:global([data-theme="dark"]) .marketChart[data-tone="negative"] .marketLine {
+  stroke: #ff5252;
+}
+:global([data-theme="dark"]) .marketChart[data-tone="negative"] .chartDot {
+  fill: #ff5252;
+  filter: drop-shadow(0 0 4px #ff525280);
+}
