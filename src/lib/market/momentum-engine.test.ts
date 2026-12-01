@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { assessMomentum, DEFAULT_MOMENTUM_THRESHOLDS, type MomentumBar, type MomentumInput } from "./momentum-engine";
+
+function barsFromChanges(changes: number[], start = 10): MomentumBar[] {
+  let close = start;
+  return changes.map((change, index) => {
+    const open = close;
+    close *= 1 + change;
+    return {
+      timestamp: new Date(Date.UTC(2026, 10, 30, 14, 30 + index)).toISOString(),
+      open, high: Math.max(open, close) * 1.0005,
+      low: Math.min(open, close) * 0.9995, close, volume: 1_000,
+    };
+  });
+}
+function baseInput(changes: number[]): MomentumInput {
+  return {
+    symbol: "TEST",
+    bars: barsFromChanges(changes),
+    sameTimeOfDayMedianVolume: 20_000,
+    averageDailyDollarVolume: 2_000_000,
+    spreadBps: 20,
+  };
+}
+describe("deterministic intraday momentum assessment", () => {
+  it("returns insufficient data rather than inventing a signal for short histories", () => {
+    const result = assessMomentum(baseInput(Array(20).fill(0.002)));
+    expect(result.stage).toBe("insufficient-data");
+    expect(result.score).toBeNull();
+    expect(result.eligible).toBe(false);
+  });
+
+  it("calculates explainable features and bounded score components", () => {
+    const result = assessMomentum(baseInput(Array(61).fill(0.001)));
+    expect(result.features?.return1m).toBeCloseTo(0.001);
+    expect(result.features?.relativeVolume).toBeCloseTo(3.05);
+    expect(result.score).not.toBeNull();
+    expect(result.score!).toBeGreaterThanOrEqual(0);
+    expect(result.score!).toBeLessThanOrEqual(100);
+    expect(Object.values(result.components!).every(value => value >= 0 && value <= 25)).toBe(true);
+  });
+
+  it("flags low liquidity and wide spreads instead of promoting a risky candidate", () => {
+    const input = baseInput(Array(61).fill(0.002));
+    input.averageDailyDollarVolume = 100_000;
+    input.spreadBps = 250;
+    const result = assessMomentum(input);
+    expect(result.eligible).toBe(false);
+    expect(result.riskFlags).toContain("low-dollar-volume");
+    expect(result.riskFlags).toContain("wide-spread");
+    expect(result.stage).toBe("insufficient-data");
+  });
+
+  it("does not produce a live signal when bars are unordered", () => {
+    const input = baseInput(Array(61).fill(0.001));
+    input.bars[20].timestamp = input.bars[19].timestamp;
+    const result = assessMomentum(input);
+    expect(result.stage).toBe("insufficient-data");
+    expect(result.features).toBeNull();
+  });
+
+  it("marks a verified supplied halt or stale-data flag as ineligible", () => {
+    const input = baseInput(Array(61).fill(0.001));
+    input.riskEvidence = { halted: true };
+    const result = assessMomentum(input);
+    expect(result.eligible).toBe(false);
+    expect(result.riskFlags).toContain("halted");
+  });
+
+  it("uses explicit default thresholds without changing them during assessment", () => {
+    const before = { ...DEFAULT_MOMENTUM_THRESHOLDS };
+    assessMomentum(baseInput(Array(61).fill(0.001)));
+    expect(DEFAULT_MOMENTUM_THRESHOLDS).toEqual(before);
+  });
+});
