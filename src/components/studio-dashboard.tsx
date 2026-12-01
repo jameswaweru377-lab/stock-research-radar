@@ -27,7 +27,7 @@ import type { ClosePoint, CompanyResearch, MarketResearch, PerformanceEvidence, 
 import { portfolioMetrics, portfolioStorageKey, readPortfolio, type Portfolio } from "../lib/paper-portfolio";
 import styles from "./studio-dashboard.module.css";
 import { chartPeriods, chartSeries, selectChartPeriod, chartReturn, type StockChartPeriod } from "../lib/studio/stock-chart";
-import { MarketHeatmap, ResearchTreemap } from "./market-heatmap";
+import { MarketHeatmap } from "./market-heatmap";
 
 const axisNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 const day = new Intl.DateTimeFormat("en-GB", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
@@ -273,27 +273,19 @@ function PortfolioCard({ portfolio, status, market }: { portfolio: PaperSummary 
   </section>;
 }
 
-function MarketTicker({ snapshot,quotes={} }: { snapshot: StudioSnapshot | null;quotes?:Record<string,SessionQuote> }) {
-  const {ranked,attention}=sortResearchEvidence(snapshot?.companies ?? []);
-  const companies=[...ranked,...attention];
-  const links = (duplicate = false) => companies.map(company => <Link tabIndex={duplicate ? -1 : undefined} key={company.symbol} href={`/stocks/${encodeURIComponent(company.symbol)}`} title={company.name}><CompanyLogo symbol={company.symbol} size={22}/><strong>{company.symbol}</strong><span data-tone={tone(quotes[company.symbol]?.changePercent ?? null)}>{pct(quotes[company.symbol]?.changePercent ?? null)}</span></Link>);
-  return <nav className={styles.ticker} aria-label="Tracked stocks and today’s US session returns"><span className={styles.tickerLabel}>US markets <small>Today · IEX</small></span><div className={styles.tickerWindow}><div className={styles.tickerTrack} data-moving={companies.length > 1}><div className={styles.tickerGroup}>{links()}</div><div className={styles.tickerGroup} aria-hidden="true">{links(true)}</div></div></div></nav>;
-
-}
-
 type StudioState = "loading" | "ready" | "error" | "refreshing";
 type DashboardViewProps = { snapshot: StudioSnapshot | null; state: StudioState; portfolio: PaperSummary | null; portfolioStatus?: string; onRefresh: () => void; refreshDisabled: boolean; riskStatus?:string; quotes?:Record<string,SessionQuote>;paperMarket?:PaperMarketReading };
 export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatus, onRefresh, refreshDisabled, riskStatus, quotes,paperMarket }: DashboardViewProps) {
   return <div className={styles.dashboard}>
-    <MarketTicker snapshot={snapshot} quotes={quotes}/>
-    <header className={styles.workspaceMeta}><div><h1>Research Studio</h1></div><div className={styles.workspaceStatus}><span className={styles.statusLabel} role="status" data-tone={state === "error" || (state === "ready" && snapshot?.report.status === "partial") ? "caution" : state === "ready" ? "positive" : "neutral"}><span aria-hidden="true"/>{state === "loading" ? "Gathering data…" : state === "refreshing" ? "Refreshing evidence…" : state === "error" ? (snapshot ? "Refresh unavailable · last verified snapshot" : "Research data unavailable") : snapshot?.report.status === "partial" ? "Partial evidence" : "Research snapshot ready"}</span>{snapshot && <time dateTime={snapshot.generatedAt}>Updated {timestamp(snapshot.generatedAt)}</time>}<button className={styles.refreshButton} type="button" aria-label="Refresh research snapshot" title={refreshDisabled ? "Refreshes are bounded to prevent excessive provider requests" : "Refresh evidence"} onClick={onRefresh} disabled={refreshDisabled}><Icon name="refresh" size={16}/><span>Refresh</span></button></div></header>
+    <header className={styles.workspaceMeta}><div><h1>Overview</h1><span>Your investment snapshot, research alerts and market intelligence.</span></div><div className={styles.workspaceStatus}><span className={styles.statusLabel} role="status" data-tone={state === "error" || (state === "ready" && snapshot?.report.status === "partial") ? "caution" : state === "ready" ? "positive" : "neutral"}><span aria-hidden="true"/>{state === "loading" ? "Gathering data…" : state === "refreshing" ? "Refreshing evidence…" : state === "error" ? (snapshot ? "Refresh unavailable · last verified snapshot" : "Research data unavailable") : snapshot?.report.status === "partial" ? "Partial evidence" : "Research snapshot ready"}</span>{snapshot && <time dateTime={snapshot.generatedAt}>Updated {timestamp(snapshot.generatedAt)}</time>}<button className={styles.refreshButton} type="button" aria-label="Refresh research snapshot" title={refreshDisabled ? "Refreshes are bounded to prevent excessive provider requests" : "Refresh evidence"} onClick={onRefresh} disabled={refreshDisabled}><Icon name="refresh" size={16}/><span>Refresh</span></button></div></header>
     <InvestmentOverview paper={<PortfolioCard portfolio={portfolio} status={portfolioStatus} market={paperMarket}/>}/>
     {riskStatus && <p className={styles.source} role="status">{riskStatus}</p>}
-    <Shortlist companies={snapshot?.companies ?? []} discovery={snapshot?.discovery} quotes={quotes}/>
-    <div className={styles.bottomGrid}><ScoreComparison companies={snapshot?.companies ?? []}/><NeedsAttention companies={snapshot?.companies ?? []}/></div>
-    <div className={styles.upperGrid}>
-      <section className={`${styles.panel} ${styles.researchMap}`} aria-label="Research shortlist heatmap"><ResearchTreemap companies={snapshot?.companies ?? []} benchmark={snapshot?.market.performance ?? null} ranked={sortResearchEvidence(snapshot?.companies ?? []).ranked} quotes={quotes}/></section><MarketCard market={snapshot?.market ?? null} companies={snapshot?.companies ?? []} quotes={quotes}/>
+    <div className={styles.overviewGrid}>
+      <Shortlist companies={snapshot?.companies ?? []} discovery={snapshot?.discovery} quotes={quotes}/>
+      <NeedsAttention companies={snapshot?.companies ?? []}/>
+      <MarketCard market={snapshot?.market ?? null} companies={snapshot?.companies ?? []} quotes={quotes}/>
     </div>
+    <ScoreComparison companies={snapshot?.companies ?? []}/>
   </div>;
 }
 function isSnapshot(value: unknown): value is StudioSnapshot {
