@@ -17,7 +17,7 @@ import type { ClosePoint, CompanyResearch, MarketResearch, PerformanceEvidence, 
 import { portfolioMetrics, portfolioStorageKey, readPortfolio, type Portfolio } from "../lib/paper-portfolio";
 import styles from "./studio-dashboard.module.css";
 import { chartPeriods, chartSeries, selectChartPeriod, chartReturn, type StockChartPeriod } from "../lib/studio/stock-chart";
-import { MarketHeatmap, comparableMoves } from "./market-heatmap";
+import { MarketHeatmap } from "./market-heatmap";
 import { WorkspaceChart } from "./workspace-chart";
 import { PortfolioChartRanges, portfolioHistoryInRange, type PortfolioRange } from "./portfolio-overview-controls";
 import type { ChartPoint } from "../lib/studio/workspace-evidence";
@@ -251,22 +251,11 @@ function PortfolioCard({ portfolio, status }: { portfolio: PaperSummary | null; 
   </section>;
 }
 
-function MarketTicker({ snapshot }: { snapshot: StudioSnapshot | null }) {
-  const benchmark = snapshot?.market.performance ?? null;
-  const moves = new Map(comparableMoves(snapshot?.companies ?? [], benchmark).map(move => [move.symbol, move.change]));
-  const {ranked,attention}=sortResearchEvidence(snapshot?.companies ?? []);
-  const companies=[...ranked,...attention];
-  const links = (duplicate = false) => companies.map(company => <Link tabIndex={duplicate ? -1 : undefined} key={company.symbol} href={`/stocks/${encodeURIComponent(company.symbol)}`} title={company.name}><CompanyLogo symbol={company.symbol} size={22}/><strong>{company.symbol}</strong><span data-tone={tone(moves.get(company.symbol) ?? null)}>{pct(moves.get(company.symbol) ?? null)}</span></Link>);
-  return <nav className={styles.ticker} aria-label="Tracked stocks and daily closing returns"><span className={styles.tickerLabel}>US markets <small>{benchmark?.asOf ?? "Awaiting data"}</small></span><div className={styles.tickerWindow}><div className={styles.tickerTrack} data-moving={companies.length > 1}><div className={styles.tickerGroup}>{links()}</div><div className={styles.tickerGroup} aria-hidden="true">{links(true)}</div></div></div></nav>;
-
-}
-
 type StudioState = "loading" | "ready" | "error" | "refreshing";
 type DashboardViewProps = { snapshot: StudioSnapshot | null; state: StudioState; portfolio: PaperSummary | null; portfolioStatus?: string; onRefresh: () => void; refreshDisabled: boolean; riskStatus?:string };
 export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatus, onRefresh, refreshDisabled, riskStatus }: DashboardViewProps) {
   return <div className={styles.dashboard}>
-    <MarketTicker snapshot={snapshot}/>
-    <header className={styles.workspaceMeta}><div><h1>Research Studio</h1></div><div className={styles.workspaceStatus}><span className={styles.statusLabel} role="status" data-tone={state === "error" || (state === "ready" && snapshot?.report.status === "partial") ? "caution" : state === "ready" ? "positive" : "neutral"}><span aria-hidden="true"/>{state === "loading" ? "Gathering data…" : state === "refreshing" ? "Refreshing evidence…" : state === "error" ? "Research data unavailable" : snapshot?.report.status === "partial" ? "Partial evidence" : "Research snapshot ready"}</span>{snapshot && <time dateTime={snapshot.generatedAt}>Updated {timestamp(snapshot.generatedAt)}</time>}<button className={styles.refreshButton} type="button" aria-label="Refresh research snapshot" title={refreshDisabled ? "Refreshes are bounded to prevent excessive provider requests" : "Refresh evidence"} onClick={onRefresh} disabled={refreshDisabled}><Icon name="refresh" size={16}/><span>Refresh</span></button></div></header>
+    <header className={styles.workspaceMeta}><div><h1>Overview</h1></div><div className={styles.workspaceStatus}><span className={styles.statusLabel} role="status" data-tone={state === "error" || (state === "ready" && snapshot?.report.status === "partial") ? "caution" : state === "ready" ? "positive" : "neutral"}><span aria-hidden="true"/>{state === "loading" ? "Gathering data…" : state === "refreshing" ? "Refreshing evidence…" : state === "error" ? "Research data unavailable" : snapshot?.report.status === "partial" ? "Partial evidence" : "Research snapshot ready"}</span>{snapshot && <time dateTime={snapshot.generatedAt}>Updated {timestamp(snapshot.generatedAt)}</time>}<button className={styles.refreshButton} type="button" aria-label="Refresh research snapshot" title={refreshDisabled ? "Refreshes are bounded to prevent excessive provider requests" : "Refresh evidence"} onClick={onRefresh} disabled={refreshDisabled}><Icon name="refresh" size={16}/><span>Refresh</span></button></div></header>
     <InvestmentOverview paper={<PortfolioCard portfolio={portfolio} status={portfolioStatus}/>}/>
     {riskStatus && <p className={styles.source} role="status">{riskStatus}</p>}
     <div className={styles.lowerGrid}>
