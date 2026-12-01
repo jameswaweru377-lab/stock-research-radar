@@ -12,7 +12,7 @@ These are engineering-completeness estimates, not model accuracy, prediction suc
 | Workstream | Estimate | Current state |
 |---|---:|---|
 | Market Movers | 50% | Working page and authenticated Alpaca market-movers integration; currently ranks provider-returned top-50 candidates per side after asset validation, not a proven full-universe scan. |
-| Momentum Radar | 15% | Page, navigation and strategy UI exist; live detector, persisted signals and notifications are not connected. |
+| Momentum Radar | 20% | Page, navigation, strategy UI and first deterministic, unit-tested assessment module exist; live feed integration, persisted signals and notifications are not connected. |
 | Combined market intelligence | 33% | Simple equal-weight planning estimate across the two related workstreams. |
 
 See [MARKET_MOVERS.md](./MARKET_MOVERS.md) and [MOMENTUM_RADAR.md](./MOMENTUM_RADAR.md) for exact implementation state, limitations and next steps.
@@ -21,7 +21,7 @@ See [MARKET_MOVERS.md](./MARKET_MOVERS.md) and [MOMENTUM_RADAR.md](./MOMENTUM_RA
 
 The authenticated Chrome session was observed on /market-movers on 2026-12-01. The page rendered its navigation and gainers/losers tables, showed a last-completed-session state, and displayed a provider timestamp. This confirms that the Market Movers page rendered in that browser session. It does not prove full-universe coverage, current regular-session freshness, or predictive performance.
 
-The Momentum Radar route and UI are in the main branch. Its component explicitly reports that the live signal feed is not connected. Do not report the scanner as operational until the live backend and end-to-end production verification are complete.
+The Momentum Radar route and UI are in the main branch. A pure TypeScript momentum assessment module and initial unit tests have now been added. The module is not yet connected to a live feed or page API. Its thresholds are provisional and require historical calibration. The component explicitly reports that the live signal feed is not connected. Do not report the scanner as operational until live backend integration and end-to-end production verification are complete.
 
 Production URL must remain the Cloudflare Worker URL above. Do not use the Vercel URL as the production target.
 
