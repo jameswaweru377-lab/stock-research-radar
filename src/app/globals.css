@@ -513,3 +513,27 @@ body {
   .radar-topnav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .radar-topnav .radar-nav-link { white-space: normal; text-align: center; padding: 5px 3px; font-size: 12px; min-height: 36px; }
 }
+
+
+/* Market Movers: compact tables sized for two side-by-side panels without horizontal scrolling. */
+.market-movers-table {
+  min-width: 0;
+  width: 100%;
+  table-layout: fixed;
+}
+.market-movers-table :is(th, td) {
+  padding: .55rem .38rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.market-movers-table thead th {
+  font-size: .61rem;
+  letter-spacing: .025em;
+}
+.market-movers-table tbody th {
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .market-movers-table :is(th, td) { padding: .48rem .25rem; }
+  .market-movers-table thead th { font-size: .56rem; }
+}
