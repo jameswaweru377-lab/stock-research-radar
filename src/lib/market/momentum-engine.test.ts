@@ -25,6 +25,7 @@ function baseInput(changes: number[]): MomentumInput {
     sessionCumulativeTypicalDollarVolume,
     sameTimeOfDayMedianVolume: 20_000,
     averageDailyDollarVolume: 2_000_000,
+    liquidityCoverage: "consolidated",
     spreadBps: 20,
   };
 }
@@ -99,6 +100,16 @@ describe("deterministic intraday momentum assessment", () => {
     const result = assessMomentum(input);
     expect(result.stage).toBe("insufficient-data");
     expect(result.features).toBeNull();
+  });
+
+  it("does not exclude a small-cap candidate solely because single-venue volume understates liquidity", () => {
+    const input = baseInput(Array(61).fill(0.002));
+    input.averageDailyDollarVolume = 100_000;
+    input.liquidityCoverage = "single-venue";
+    const result = assessMomentum(input);
+    expect(result.eligible).toBe(true);
+    expect(result.riskFlags).toContain("low-dollar-volume");
+    expect(result.riskFlags).toContain("liquidity-estimate-incomplete");
   });
 
   it("keeps candidates visible when quote spread is unavailable and flags the unknown", () => {
