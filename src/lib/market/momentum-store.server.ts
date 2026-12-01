@@ -44,11 +44,11 @@ const RISKS = ["low-price", "low-dollar-volume", "liquidity-estimate-incomplete"
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SYMBOL = /^[A-Z][A-Z0-9.-]{0,14}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const TIME = /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
 const empty = (reason: string): MomentumStoreRead => ({ status: "unavailable", sessionDate: null, signals: [], events: [], reason });
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const isStage = (value: unknown): value is StoredMomentumSignal["stage"] => typeof value === "string" && STAGES.includes(value as typeof STAGES[number]);
-const isTime = (value: unknown): value is string => typeof value === "string" && TIME.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
+const isTime = (value: unknown): value is string => typeof value === "string" && TIME.test(value) && Number.isFinite(Date.parse(value));
 const isScore = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100;
 
 async function rpc(name: "radar_momentum_read" | "radar_momentum_record", params: Record<string, unknown>, config: Config, fetcher: typeof fetch): Promise<unknown> {
@@ -171,7 +171,7 @@ export async function recordMomentumAssessments(assessments: MomentumAssessment[
       symbol: item.symbol,
       stage: item.stage,
       score: Math.round(item.score! * 10) / 10,
-      asOf: item.asOf!,
+      asOf: new Date(item.asOf!).toISOString(),
       features: item.features!,
       riskFlags: item.riskFlags,
     }));
