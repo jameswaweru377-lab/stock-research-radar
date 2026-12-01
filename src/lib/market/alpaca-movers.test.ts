@@ -88,7 +88,7 @@ describe("IEX full-universe market movers normalization", () => {
   it("uses the prior completed session before the next market open", () => {
     const premarket = new Date("2026-12-02T12:00:00.000Z");
     const result = normalizeIexMarketMovers(assets, snapshots, premarket);
-    expect(result).toMatchObject({status:"unavailable",session:"last-completed",sessionDate:"2026-12-01"});
+    expect(result).toMatchObject({status:"ok",session:"last-completed",sessionDate:"2026-12-01"});
   });
 });
 
