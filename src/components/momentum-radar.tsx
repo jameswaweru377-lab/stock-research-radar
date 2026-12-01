@@ -17,6 +17,8 @@ type Feed = {
   status: "loading" | "ready" | "unavailable"; sessionDate: string | null;
   signals: Signal[]; events: SignalEvent[]; reason: string | null; refreshAfterSeconds: number;
 };
+type FeedProbe = { status: string; latestBarAt: string | null; ageSeconds: number | null };
+type FeedHealth = { status: "ready" | "not-configured" | "unavailable"; checkedAt?: string; iex?: FeedProbe; sip?: FeedProbe; reason?: string };
 const tabs: { id: SignalTab; label: string }[] = [
   { id: "all", label: "All signals" }, { id: "early", label: "Early momentum" },
   { id: "breakout", label: "Breakouts" }, { id: "extended", label: "Overextended" },
@@ -74,6 +76,25 @@ function SignalRow({ signal }: { signal: Signal }) {
 export function MomentumRadar() {
   const [tab, setTab] = useState<SignalTab>("all");
   const [feed, setFeed] = useState<Feed>(initialFeed);
+  const [feedHealth, setFeedHealth] = useState<FeedHealth | null>(null);
+  const [checkingFeed, setCheckingFeed] = useState(false);
+  const checkFeed = async () => {
+    setCheckingFeed(true);
+    try {
+      const response = await fetch("/api/momentum-radar/feed-health", { method: "GET", cache: "no-store", credentials: "same-origin", headers: { Accept: "application/json" } });
+      const payload: unknown = await response.json();
+      if (!response.ok || typeof payload !== "object" || payload === null || Array.isArray(payload) ||
+          !("status" in payload) || !["ready", "not-configured", "unavailable"].includes(String((payload as Record<string, unknown>).status))) {
+        setFeedHealth({ status: "unavailable", reason: "The deployed server feed diagnostic is not available." });
+      } else {
+        setFeedHealth(payload as FeedHealth);
+      }
+    } catch {
+      setFeedHealth({ status: "unavailable", reason: "The deployed server feed diagnostic is not available." });
+    } finally {
+      setCheckingFeed(false);
+    }
+  };
 
   useEffect(() => {
     let disposed = false;
@@ -169,6 +190,20 @@ export function MomentumRadar() {
           <p className="text-sm font-medium">{feed.status === "ready" && feed.signals.length ? feed.signals.length + " persisted signals from " + (feed.sessionDate ?? "the latest session") : feed.status === "ready" ? "Signal storage is ready. Live ingestion is the remaining connection." : feed.status === "loading" ? "Loading the latest persisted signal state" : "Cannot load persisted momentum signals"}</p>
           <p className="muted mt-1 text-xs leading-relaxed">{feed.status === "unavailable" ? feed.reason : "The detection engine, signal history and transition deduplication are implemented. The market-wide live data ingestion worker is not connected yet. No sample stocks or simulated live prices are presented as real opportunities."}</p>
         </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-3 border-t border-[var(--line)] p-4">
+        <button type="button" onClick={() => void checkFeed()} disabled={checkingFeed} className="rounded-lg border border-[var(--line)] px-3 py-2 text-xs font-medium disabled:opacity-50">
+          {checkingFeed ? "Checking server feed..." : "Check Alpaca feed access"}
+        </button>
+        <p className="muted min-w-0 flex-1 text-xs">
+          {feedHealth?.status === "ready"
+            ? "Cloudflare credentials · IEX: " + (feedHealth.iex?.status ?? "unknown") + " · SIP: " + (feedHealth.sip?.status ?? "unknown") + (feedHealth.iex?.ageSeconds !== null && feedHealth.iex?.ageSeconds !== undefined ? " · IEX bar age " + Math.floor(feedHealth.iex.ageSeconds / 60) + "m" : "")
+            : feedHealth?.status === "not-configured"
+              ? "Alpaca API credentials are not configured on the deployed server."
+              : feedHealth?.status === "unavailable"
+                ? feedHealth.reason ?? "Feed diagnostic unavailable."
+                : "Checks the Alpaca credentials configured on Cloudflare. It does not expose API keys or change subscriptions."}
+        </p>
       </div>
     </section>
 
