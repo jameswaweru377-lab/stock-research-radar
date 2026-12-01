@@ -373,10 +373,12 @@ async function buildIexMarketMovers(now: Date, env: Env, fetcher: typeof fetch):
     if (!symbols.length) return unavailable(now, "No eligible active common stocks were found in the Alpaca asset directory.");
     const sessionDate = sessionFor(now).date;
     if (!sessionDate) return unavailable(now, "The expected US trading session could not be determined.");
-    const snapshots = await loadAllSnapshots(symbols, env, fetcher);
-    const splitActions = env === process.env && fetcher === fetch
-      ? await cachedSessionSplitAdjustments(sessionDate)
-      : await loadSessionSplitAdjustments(symbols, sessionDate, env, fetcher);
+    const [snapshots, splitActions] = await Promise.all([
+      loadAllSnapshots(symbols, env, fetcher),
+      env === process.env && fetcher === fetch
+        ? cachedSessionSplitAdjustments(sessionDate)
+        : loadSessionSplitAdjustments(symbols, sessionDate, env, fetcher),
+    ]);
     return normalizeIexMarketMovers(rows, snapshots, now, splitActions.factors, splitActions.invalidSymbols);
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
