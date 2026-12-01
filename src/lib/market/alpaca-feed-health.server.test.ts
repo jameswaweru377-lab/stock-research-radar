@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { getAlpacaFeedHealth } from "./alpaca-feed-health.server";
 
-const env = { ALPACA_API_KEY: "test-key", ALPACA_API_SECRET: "test-secret" };
+const env = { ALPACA_API_KEY: "test-key", ALPACA_API_SECRET: "test-secret", ALPACA_CORPORATE_ACTIONS_ENABLED: "true" };
 const now = new Date("2026-12-01T15:00:00.000Z");
 const ok = (stamp = "2026-12-01T14:59:00.000Z") => new Response(JSON.stringify({
   bars: { AAPL: { t: stamp, o: 100, h: 101, l: 99, c: 100.5, v: 12345 } },
