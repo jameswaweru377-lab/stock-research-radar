@@ -29,7 +29,8 @@ describe("same-time-of-day momentum baselines", () => {
   it("does not include volume after the requested minute or current-session observations", () => {
     const history = [100, 200, 300, 400, 500].map((volume, index) => makeSession(20 + index, volume));
     history.push(makeSession(30, 99_999));
-    const daily = [1_000, 2_000, 3_000, 4_000, 5_000, 99_999].map((volume, index) => makeDaily(20 + index, volume));
+    const daily = [1_000, 2_000, 3_000, 4_000, 5_000].map((volume, index) => makeDaily(20 + index, volume));
+    daily.push(makeDaily(30, 99_999));
     const result = computeMomentumBaseline("2026-11-30", 5, history, daily);
     expect(result.sameTimeOfDayMedianVolume).toBe(1_800);
     expect(result.averageDailyDollarVolume).toBe(30_000);
