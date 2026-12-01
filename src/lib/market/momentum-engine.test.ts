@@ -59,6 +59,15 @@ describe("deterministic intraday momentum assessment", () => {
     expect(result.features).toBeNull();
   });
 
+  it("keeps fast-moving candidates visible while flagging extreme hourly volatility", () => {
+    const changes = Array(60).fill(0);
+    changes.push(0.21);
+    const result = assessMomentum(baseInput(changes));
+    expect(result.riskFlags).toContain("high-volatility");
+    expect(result.eligible).toBe(true);
+    expect(result.stage).toBe("overextended");
+  });
+
   it("marks a verified supplied halt or stale-data flag as ineligible", () => {
     const input = baseInput(Array(61).fill(0.001));
     input.riskEvidence = { halted: true };
