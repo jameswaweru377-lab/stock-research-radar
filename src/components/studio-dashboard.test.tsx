@@ -114,8 +114,11 @@ it("renders all eligible rankings and separates every unscored profile",()=>{
  const ranked=section.split('<details')[0];
  const discovered=section.split('<details')[1];
  expect(ranked).toContain("20/40");
- expect(ranked).toContain("Research profile R19");
- expect(ranked.indexOf("Research profile R0")).toBeLessThan(ranked.indexOf("Research profile R19"));
+ expect(ranked).toContain("Research profile R4");
+ expect(ranked).not.toContain("Research profile R5");
+ expect(ranked).not.toContain("Research profile R19");
+ expect(ranked).toContain("View all");
+ expect(ranked.indexOf("Research profile R0")).toBeLessThan(ranked.indexOf("Research profile R4"));
  expect(ranked).not.toContain("Research profile U0");
  expect(discovered).toContain("Research profile U19");
 });
