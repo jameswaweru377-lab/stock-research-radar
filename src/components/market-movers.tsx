@@ -18,15 +18,16 @@ function MoversTable({ title, rows, side }: { title: string; rows: MarketMover[]
       <h2 className="font-semibold text-sm">{title}</h2>
       <span className="muted text-xs">{rows.length} stocks</span>
     </div>
-    {rows.length ? <div className="overflow-x-auto">
-      <table className="data-table text-sm">
+    {rows.length ? <div className="w-full overflow-hidden">
+      <table className="data-table market-movers-table text-xs">
+        <colgroup><col style={{width:"7%"}}/><col style={{width:"41%"}}/><col style={{width:"18%"}}/><col style={{width:"17%"}}/><col style={{width:"17%"}}/></colgroup>
         <thead><tr><th scope="col">#</th><th scope="col">Company</th><th scope="col" className="text-right">Price</th><th scope="col" className="text-right">Change</th><th scope="col" className="text-right">Move</th></tr></thead>
         <tbody>{rows.map((row, index) => <tr key={row.symbol}>
           <td className="muted tabular-nums">{index + 1}</td>
-          <th scope="row" className="min-w-40">
+          <th scope="row" className="min-w-0">
             <Link href={`/discover/${encodeURIComponent(row.symbol)}`} className="flex items-center gap-2 no-underline hover:underline">
-              <CompanyLogo symbol={row.symbol} size={25}/>
-              <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}</span><span className="block max-w-44 truncate text-xs font-normal muted">{row.name}</span><span className="block text-[10px] font-normal muted">{row.exchange}</span></span>
+              <CompanyLogo symbol={row.symbol} size={21}/>
+              <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}</span><span className="block max-w-full truncate text-[10px] font-normal muted">{row.name}</span></span>
             </Link>
           </th>
           <td className="whitespace-nowrap text-right tabular-nums">{money(row.price)}</td>
@@ -79,7 +80,7 @@ export function MarketMovers() {
         <div className="flex flex-wrap items-center gap-2">
           <span className={`inline-flex h-2 w-2 rounded-full ${isLive ? "bg-emerald-500" : "bg-amber-500"}`} aria-hidden="true"/>
           <strong className="text-sm">{isLive ? "Today&apos;s US session" : result?.session === "last-completed" ? "Last completed US session" : "Connecting to live market data"}</strong>
-          <span className="badge" data-status={isLive ? "ok" : result?.status === "unavailable" ? "unavailable" : "delayed"}>{isLive ? "Live SIP" : result?.status === "unavailable" ? "Unavailable" : "Waiting"}</span>
+          <span className="badge" data-status={isLive ? "ok" : result?.status === "unavailable" ? "unavailable" : "delayed"}>{isLive ? "Live IEX validated" : result?.status === "unavailable" ? "Unavailable" : "Waiting"}</span>
         </div>
         <p className="muted mt-1 text-xs">Provider timestamp: {time(result?.lastUpdated ?? null)} · Checked: {time(result?.checkedAt ?? null)}</p>
       </div>
@@ -94,7 +95,7 @@ export function MarketMovers() {
         <MoversTable title="Top 10 gainers" rows={result.gainers} side="gainer"/>
         <MoversTable title="Top 10 losers" rows={result.losers} side="loser"/>
       </div>
-      <p className="muted px-1 text-xs">Ranked separately by today&apos;s percentage move. Uses Alpaca&apos;s real-time consolidated SIP market-movers feed and active, tradable US exchange listings. Warrants, units, rights and preferred instruments are excluded. Not an investment recommendation.</p>
+      <p className="muted px-1 text-xs">Ranked separately by today&apos;s percentage move. Uses Alpaca&apos;s market-movers ranking, independently checked against fresh IEX trades and split-adjusted reference prices. Funds, ETFs, warrants, units and rights are excluded. Not an investment recommendation.</p>
     </> : <section className="panel p-4" role="status">
       <p className="font-semibold text-sm">{state.loading ? "Loading market movers..." : "Live market movers unavailable"}</p>
       <p className="muted mt-1 text-sm">{result?.reason ?? state.error ?? "Waiting for the market-data service."}</p>
