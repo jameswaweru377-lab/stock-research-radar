@@ -10,6 +10,7 @@ export type MarketMover = {
   percentChange: number;
   volume: number;
   turnover: number;
+  splitAdjusted: boolean;
 };
 export type MarketMoverCoverage = {
   activeUsEquityAssets: number;
@@ -19,6 +20,8 @@ export type MarketMoverCoverage = {
   staleOrInvalid: number;
   missingSnapshots: number;
   excludedAssets: number;
+  splitAdjustedStocks: number;
+  corporateActionsVerified: boolean;
 };
 export type MarketMoversResult = {
   status: "ok" | "unavailable";
@@ -49,6 +52,7 @@ const source = "IEX snapshots across active US common-stock universe" as const;
 const emptyCoverage = (): MarketMoverCoverage => ({
   activeUsEquityAssets: 0, eligibleCommonStocks: 0, returnedSnapshots: 0,
   freshTrades: 0, staleOrInvalid: 0, missingSnapshots: 0, excludedAssets: 0,
+  splitAdjustedStocks: 0, corporateActionsVerified: false,
 });
 function sessionFor(now: Date): { session: "regular" | "last-completed"; date: string | null } {
   if (marketSessionOpen(now)) return { session: "regular", date: marketSessionDate(now) };
@@ -92,7 +96,7 @@ function sessionDateOf(value: unknown): string | null {
   return marketSessionDate(new Date(value));
 }
 
-export function normalizeIexMarketMovers(assetsPayload: unknown, snapshotsPayload: unknown, now = new Date()): MarketMoversResult {
+export function normalizeIexMarketMovers(assetsPayload: unknown, snapshotsPayload: unknown, now = new Date(), splitAdjustments: Record<string, number> = {}, invalidSplitSymbols: string[] = []): MarketMoversResult {
   const assetRows = Array.isArray(assetsPayload) ? assetsPayload : record(assetsPayload)?.assets;
   const snapshots = record(snapshotsPayload);
   const expected = sessionFor(now);
@@ -118,7 +122,9 @@ export function normalizeIexMarketMovers(assetsPayload: unknown, snapshotsPayloa
     freshTrades: 0, staleOrInvalid: 0,
     missingSnapshots: Math.max(0, eligibleCommonStocks - returnedSymbols.length),
     excludedAssets: Math.max(0, activeUsEquityAssets - eligibleCommonStocks),
+    splitAdjustedStocks: Object.keys(splitAdjustments).length, corporateActionsVerified: true,
   };
+  const invalidSplits = new Set(invalidSplitSymbols);
   const gainers: MarketMover[] = [];
   const losers: MarketMover[] = [];
   let lastUpdatedMs = 0;
@@ -149,8 +155,18 @@ export function normalizeIexMarketMovers(assetsPayload: unknown, snapshotsPayloa
       continue;
     }
 
-    const change = trade.p - previous.c;
-    const percentChange = (change / previous.c) * 100;
+    if (invalidSplits.has(symbol)) {
+      coverage.staleOrInvalid++;
+      continue;
+    }
+    const splitFactor = splitAdjustments[symbol] ?? 1;
+    if (!validPositive(splitFactor)) {
+      coverage.staleOrInvalid++;
+      continue;
+    }
+    const adjustedPreviousClose = previous.c * splitFactor;
+    const change = trade.p - adjustedPreviousClose;
+    const percentChange = (change / adjustedPreviousClose) * 100;
     const turnover = daily.v * trade.p;
     if (!Number.isFinite(change) || !Number.isFinite(percentChange) || !Number.isFinite(turnover)) {
       coverage.staleOrInvalid++;
@@ -160,7 +176,7 @@ export function normalizeIexMarketMovers(assetsPayload: unknown, snapshotsPayloa
     lastUpdatedMs = Math.max(lastUpdatedMs, tradeTime.valueOf());
     const mover: MarketMover = {
       symbol, name: asset.name, exchange: asset.exchange,
-      price: trade.p, change, percentChange, volume: daily.v, turnover,
+      price: trade.p, change, percentChange, volume: daily.v, turnover, splitAdjusted: splitFactor !== 1,
     };
     if (percentChange > 0) gainers.push(mover);
     else if (percentChange < 0) losers.push(mover);
@@ -258,6 +274,93 @@ async function loadAllSnapshots(symbols: string[], env: Env, fetcher: typeof fet
   return combined;
 }
 
+
+type SplitAdjustmentResult = { factors: Record<string, number>; invalidSymbols: string[]; actionSymbols: string[] };
+function dateDaysBefore(value: string, days: number): string {
+  const date = new Date(value + "T00:00:00.000Z");
+  date.setUTCDate(date.getUTCDate() - days);
+  return date.toISOString().slice(0, 10);
+}
+async function loadSplitAdjustmentBatch(symbols: string[], sessionDate: string, env: Env, fetcher: typeof fetch): Promise<SplitAdjustmentResult> {
+  if (!symbols.length) return { factors: {}, invalidSymbols: [], actionSymbols: [] };
+  const key = env.ALPACA_API_KEY;
+  const secret = env.ALPACA_API_SECRET;
+  if (!key || !secret) throw new Error("Alpaca corporate-action credentials are not configured.");
+  const url = new URL("https://data.alpaca.markets/v1/corporate-actions");
+  url.searchParams.set("symbols", symbols.join(","));
+  url.searchParams.set("types", "forward_split,reverse_split");
+  url.searchParams.set("region", "us");
+  url.searchParams.set("start", dateDaysBefore(sessionDate, 30));
+  url.searchParams.set("end", sessionDate);
+  url.searchParams.set("limit", "1000");
+  url.searchParams.set("sort", "asc");
+  const response = await fetcher(url, {
+    headers: { "APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret, Accept: "application/json" },
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
+  });
+  const payload = record(await boundedJson(response, 1_048_576));
+  const actions = record(payload?.corporate_actions);
+  if (!payload || !actions || !Object.hasOwn(payload, "next_page_token") || payload.next_page_token !== null) {
+    throw new Error("Alpaca corporate-action response was incomplete or paginated.");
+  }
+  const factors: Record<string, number> = {};
+  const invalidSymbols = new Set<string>();
+  const actionSymbols = new Set<string>();
+  for (const kind of ["forward_splits", "reverse_splits"] as const) {
+    const rows = actions[kind];
+    if (rows === undefined) continue;
+    if (!Array.isArray(rows)) throw new Error("Alpaca corporate-action split response had an invalid shape.");
+    for (const raw of rows) {
+      const row = record(raw);
+      const symbol = typeof row?.symbol === "string" ? row.symbol.toUpperCase() : "";
+      if (!symbol || !symbols.includes(symbol) || row?.ex_date !== sessionDate) continue;
+      const newRate = row.new_rate;
+      const oldRate = row.old_rate;
+      if (!validPositive(newRate) || !validPositive(oldRate) ||
+          (kind === "reverse_splits" && newRate >= oldRate) ||
+          (kind === "forward_splits" && newRate <= oldRate)) {
+        invalidSymbols.add(symbol);
+        continue;
+      }
+      const factor = oldRate / newRate;
+      if (!validPositive(factor)) {
+        invalidSymbols.add(symbol);
+        continue;
+      }
+      factors[symbol] = (factors[symbol] ?? 1) * factor;
+      actionSymbols.add(symbol);
+    }
+  }
+  return { factors, invalidSymbols: [...invalidSymbols], actionSymbols: [...actionSymbols] };
+}
+async function loadSessionSplitAdjustments(symbols: string[], sessionDate: string, env: Env, fetcher: typeof fetch): Promise<SplitAdjustmentResult> {
+  const batches: string[][] = [];
+  for (let index = 0; index < symbols.length; index += SNAPSHOT_BATCH_SIZE) batches.push(symbols.slice(index, index + SNAPSHOT_BATCH_SIZE));
+  const combined: SplitAdjustmentResult = { factors: {}, invalidSymbols: [], actionSymbols: [] };
+  for (let index = 0; index < batches.length; index += SNAPSHOT_CONCURRENCY) {
+    const group = batches.slice(index, index + SNAPSHOT_CONCURRENCY);
+    const results = await Promise.all(group.map(batch => loadSplitAdjustmentBatch(batch, sessionDate, env, fetcher)));
+    for (const result of results) {
+      Object.assign(combined.factors, result.factors);
+      combined.invalidSymbols.push(...result.invalidSymbols);
+      combined.actionSymbols.push(...result.actionSymbols);
+    }
+  }
+  combined.invalidSymbols = [...new Set(combined.invalidSymbols)];
+  combined.actionSymbols = [...new Set(combined.actionSymbols)];
+  return combined;
+}
+const cachedSessionSplitAdjustments = unstable_cache(
+  async (sessionDate: string) => {
+    const assets = await cachedActiveAssets();
+    const rows = Array.isArray(assets) ? assets : [];
+    const symbols = [...new Set(rows.map(raw => parseAsset(raw)?.symbol).filter((symbol): symbol is string => Boolean(symbol)))].sort();
+    return loadSessionSplitAdjustments(symbols, sessionDate, process.env, fetch);
+  },
+  ["alpaca-session-split-adjustments-v1"],
+  { revalidate: 21_600 },
+);
+
 async function buildIexMarketMovers(now: Date, env: Env, fetcher: typeof fetch): Promise<MarketMoversResult> {
   if (!env.ALPACA_API_KEY || !env.ALPACA_API_SECRET) {
     return unavailable(now, "Alpaca API credentials are missing from the production server. Add ALPACA_API_KEY and ALPACA_API_SECRET to enable live market movers.");
@@ -267,15 +370,22 @@ async function buildIexMarketMovers(now: Date, env: Env, fetcher: typeof fetch):
     const rows = Array.isArray(assets) ? assets : [];
     const symbols = [...new Set(rows.map(raw => parseAsset(raw)?.symbol).filter((symbol): symbol is string => Boolean(symbol)))].sort();
     if (!symbols.length) return unavailable(now, "No eligible active common stocks were found in the Alpaca asset directory.");
+    const sessionDate = sessionFor(now).date;
+    if (!sessionDate) return unavailable(now, "The expected US trading session could not be determined.");
     const snapshots = await loadAllSnapshots(symbols, env, fetcher);
-    return normalizeIexMarketMovers(rows, snapshots, now);
+    const splitActions = env === process.env && fetcher === fetch
+      ? await cachedSessionSplitAdjustments(sessionDate)
+      : await loadSessionSplitAdjustments(symbols, sessionDate, env, fetcher);
+    return normalizeIexMarketMovers(rows, snapshots, now, splitActions.factors, splitActions.invalidSymbols);
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     return unavailable(now, message.includes("credentials") ? message : message.includes("429")
       ? "Alpaca rate limit reached. The full IEX universe scan was withheld."
       : message.includes("403") || message.includes("422")
         ? "The configured Alpaca account does not have the required IEX snapshot access."
-        : "The full IEX market-movers scan is temporarily unavailable. Partial rankings were withheld.");
+        : message.includes("corporate-action") || message.includes("split")
+          ? "Corporate-action split data could not be verified. The ranking was withheld to avoid false split-driven moves."
+          : "The full IEX market-movers scan is temporarily unavailable. Partial rankings were withheld.");
   }
 }
 
