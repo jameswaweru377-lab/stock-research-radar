@@ -513,3 +513,68 @@ body {
   .radar-topnav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .radar-topnav .radar-nav-link { white-space: normal; text-align: center; padding: 5px 3px; font-size: 12px; min-height: 36px; }
 }
+
+
+/* Stock Research Radar: high-contrast black and white workspace theme. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --canvas-glow: #050505;
+  --canvas-moss: #080808;
+  --panel: #080808;
+  --surface: #141414;
+  --soft: #101010;
+  --ink: #f5f5f5;
+  --sub: #b6b6b6;
+  --line: #303030;
+  --accent: #00e676;
+  --accent-tint: #092316;
+  --badge: #092316;
+  --dark: #075b2b;
+  --green: #0b7d3b;
+  --gold: #f0c66a;
+  --yellow: #f0c66a;
+  --gold-ink: #f6d995;
+  --gold-tint: #342a16;
+  --terracotta: #d94343;
+  --orange: #a52c2c;
+  --terracotta-ink: #ffb8b8;
+  --terracotta-tint: #351515;
+  --action: #00c96b;
+  --action-ink: #001b0d;
+  --shadow: 0 2px 10px #00000070;
+}
+:root[data-theme="dark"] body {
+  background: #000;
+  background-image: none;
+  color: #f5f5f5;
+}
+:root[data-theme="dark"] .radar-topbar {
+  background: #050505;
+  box-shadow: none;
+}
+:root[data-theme="dark"] .radar-topbar-line,
+:root[data-theme="dark"] .radar-navigation-line,
+:root[data-theme="dark"] .radar-nav-link {
+  border-color: #292929;
+}
+:root[data-theme="dark"] .radar-nav-link[aria-current="page"] {
+  color: #00e676;
+  background: #092316;
+  border-bottom-color: #00e676;
+}
+:root[data-theme="dark"] .control,
+:root[data-theme="dark"] .radar-search {
+  background: #080808;
+  border-color: #333;
+  color: #f5f5f5;
+}
+:root[data-theme="dark"] .badge {
+  background: #171717;
+  color: #e5e5e5;
+}
+:root[data-theme="dark"] .badge[data-status="ok"],
+:root[data-theme="dark"] .badge[data-status="imported"] {
+  background: #092316;
+  color: #00e676;
+}
