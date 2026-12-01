@@ -18,7 +18,7 @@ export type MomentumInput = {
   riskEvidence?: Partial<Record<Exclude<MomentumRisk, "low-price" | "low-dollar-volume" | "wide-spread" | "high-volatility" | "low-float">, boolean>>;
 };
 export type MomentumFeatures = {
-  lastPrice: number; return1m: number; return5m: number; return15m: number; return60m: number;
+  lastPrice: number; return1m: number; return5m: number; return15m: number | null; return60m: number | null;
   acceleration5m: number; relativeVolume: number; vwap: number; distanceFromVwap: number;
   rsi14: number | null; previous15mHigh: number | null; brokePrevious15mHigh: boolean;
   averageDailyDollarVolume: number; spreadBps: number | null;
@@ -88,9 +88,10 @@ function features(input: MomentumInput): MomentumFeatures | null {
   const acceleration5m = return15m === null ? 0 : return5m - return15m / 3;
   if (![vwap, relativeVolume, distanceFromVwap, acceleration5m].every(validNumber) || vwap <= 0 || (previous15mHigh !== null && !validNumber(previous15mHigh))) return null;
   return {
-    lastPrice: last.close, return1m: return1m!, return5m: return5m!, return15m: return15m!, return60m: return60m!,
-    acceleration5m, relativeVolume, vwap, distanceFromVwap, rsi14: rsi(bars.slice(-15).map(bar => bar.close)),
-    previous15mHigh, brokePrevious15mHigh: last.close > previous15mHigh,
+    lastPrice: last.close, return1m, return5m, return15m, return60m,
+    acceleration5m, relativeVolume, vwap, distanceFromVwap,
+    rsi14: bars.length >= 15 ? rsi(bars.slice(-15).map(bar => bar.close)) : null,
+    previous15mHigh, brokePrevious15mHigh: previous15mHigh !== null && last.close > previous15mHigh,
     averageDailyDollarVolume: input.averageDailyDollarVolume, spreadBps: input.spreadBps,
   };
 }
@@ -132,7 +133,7 @@ export function assessMomentum(input: MomentumInput, thresholds: MomentumThresho
   const reasons = [
     "Momentum research score " + scoreValue + "/100. This is not a probability of profit.",
     "Relative volume " + f.relativeVolume.toFixed(2) + "x versus the same-time-of-day baseline.",
-    "5-minute return " + (f.return5m * 100).toFixed(2) + "%; 15-minute return " + (f.return15m * 100).toFixed(2) + "%.",
+    "5-minute return " + (f.return5m * 100).toFixed(2) + "%; 15-minute return " + (f.return15m === null ? "not yet available" : (f.return15m * 100).toFixed(2) + "%") + ".",
     "Price is " + (f.distanceFromVwap * 100).toFixed(2) + "% from session VWAP.",
   ];
   if (risks.length) reasons.push("Risk flags: " + risks.join(", ") + ".");
