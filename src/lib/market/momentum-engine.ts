@@ -20,7 +20,7 @@ export type MomentumInput = {
 export type MomentumFeatures = {
   lastPrice: number; return1m: number; return5m: number; return15m: number; return60m: number;
   acceleration5m: number; relativeVolume: number; vwap: number; distanceFromVwap: number;
-  rsi14: number; previous15mHigh: number; brokePrevious15mHigh: boolean;
+  rsi14: number | null; previous15mHigh: number | null; brokePrevious15mHigh: boolean;
   averageDailyDollarVolume: number; spreadBps: number | null;
 };
 export type MomentumScoreComponents = { acceleration: number; relativeVolume: number; trend: number; liquidity: number; spread: number };
@@ -59,7 +59,7 @@ function rsi(closes: number[], period = 14): number {
 }
 function features(input: MomentumInput): MomentumFeatures | null {
   const bars = input.bars;
-  if (!Array.isArray(bars) || bars.length < 61 || !bars.every(validBar) ||
+  if (!Array.isArray(bars) || bars.length < 6 || !bars.every(validBar) ||
       !validNumber(input.sameTimeOfDayMedianVolume) || input.sameTimeOfDayMedianVolume <= 0 ||
       !validNumber(input.averageDailyDollarVolume) || input.averageDailyDollarVolume < 0 ||
       (input.spreadBps !== null && (!validNumber(input.spreadBps) || input.spreadBps < 0))) return null;
@@ -75,16 +75,18 @@ function features(input: MomentumInput): MomentumFeatures | null {
     const base = prior(minutes);
     return base ? last.close / base.close - 1 : null;
   };
-  const return1m = returnOver(1), return5m = returnOver(5), return15m = returnOver(15), return60m = returnOver(60);
-  if ([return1m, return5m, return15m, return60m].some(value => value === null)) return null;
+  const return1m = returnOver(1), return5m = returnOver(5);
+  const return15m = bars.length >= 16 ? returnOver(15) : null;
+  const return60m = bars.length >= 61 ? returnOver(60) : null;
+  if (return1m === null || return5m === null) return null;
   const sessionVolume = bars.reduce((sum, bar) => sum + bar.volume, 0);
   const typicalDollarVolume = bars.reduce((sum, bar) => sum + ((bar.high + bar.low + bar.close) / 3) * bar.volume, 0);
   const vwap = typicalDollarVolume / sessionVolume;
-  const previous15mHigh = Math.max(...bars.slice(-16, -1).map(bar => bar.high));
+  const previous15mHigh = bars.length >= 16 ? Math.max(...bars.slice(-16, -1).map(bar => bar.high)) : null;
   const relativeVolume = sessionVolume / input.sameTimeOfDayMedianVolume;
   const distanceFromVwap = last.close / vwap - 1;
-  const acceleration5m = return5m! - return15m! / 3;
-  if (![vwap, previous15mHigh, relativeVolume, distanceFromVwap, acceleration5m].every(validNumber) || vwap <= 0) return null;
+  const acceleration5m = return15m === null ? 0 : return5m - return15m / 3;
+  if (![vwap, relativeVolume, distanceFromVwap, acceleration5m].every(validNumber) || vwap <= 0 || (previous15mHigh !== null && !validNumber(previous15mHigh))) return null;
   return {
     lastPrice: last.close, return1m: return1m!, return5m: return5m!, return15m: return15m!, return60m: return60m!,
     acceleration5m, relativeVolume, vwap, distanceFromVwap, rsi14: rsi(bars.slice(-15).map(bar => bar.close)),
@@ -96,7 +98,9 @@ function score(f: MomentumFeatures): MomentumScoreComponents {
   return {
     acceleration: 25 * clamp((f.acceleration5m + 0.002) / 0.018),
     relativeVolume: 25 * clamp(Math.log(Math.max(1, f.relativeVolume)) / Math.log(5)),
-    trend: 20 * (0.45 * Number(f.lastPrice > f.vwap) + 0.30 * clamp((f.return15m + 0.01) / 0.04) + 0.25 * clamp((f.return60m + 0.02) / 0.08)),
+    trend: f.return60m === null
+      ? 20 * (0.60 * Number(f.lastPrice > f.vwap) + 0.40 * clamp(((f.return15m ?? f.return5m) + 0.01) / 0.04))
+      : 20 * (0.45 * Number(f.lastPrice > f.vwap) + 0.30 * clamp(((f.return15m ?? 0) + 0.01) / 0.04) + 0.25 * clamp((f.return60m + 0.02) / 0.08)),
     liquidity: 15 * clamp(Math.log10(Math.max(1, f.averageDailyDollarVolume / 100_000)) / 2),
     spread: f.spreadBps === null ? 0 : 15 * clamp(1 - f.spreadBps / 150),
   };
@@ -110,12 +114,12 @@ export function assessMomentum(input: MomentumInput, thresholds: MomentumThresho
   });
   if (!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)) return fail("A valid US-equity symbol is required.");
   const f = features(input);
-  if (!f) return fail("At least 61 valid, ordered one-minute bars and valid same-time-of-day volume, dollar-volume and spread inputs are required.");
+  if (!f) return fail("At least 6 valid, ordered one-minute bars and valid same-time-of-day volume, dollar-volume and spread inputs are required.");
   const risks: MomentumRisk[] = [];
   if (f.lastPrice < thresholds.minPrice) risks.push("low-price");
   if (f.averageDailyDollarVolume < thresholds.minAverageDailyDollarVolume) risks.push("low-dollar-volume");
   if (f.spreadBps === null || f.spreadBps > thresholds.maxSpreadBps) risks.push("wide-spread");
-  if (f.return60m <= -0.10 || f.return60m >= 0.20) risks.push("high-volatility");
+  if (f.return60m !== null && (f.return60m <= -0.10 || f.return60m >= 0.20)) risks.push("high-volatility");
   if (input.floatShares != null && validNumber(input.floatShares) && input.floatShares > 0 && input.floatShares < 20_000_000) risks.push("low-float");
   for (const key of ["dilution-risk", "reverse-split", "binary-event", "halted", "stale-data"] as const) {
     if (input.riskEvidence?.[key]) risks.push(key);
@@ -135,9 +139,9 @@ export function assessMomentum(input: MomentumInput, thresholds: MomentumThresho
   if (hardIneligible) return { symbol, stage: "insufficient-data", score: scoreValue, components, features: f, riskFlags: risks, eligible: false, reasons, asOf };
   let stage: MomentumStage = "insufficient-data";
   if (f.return5m <= thresholds.reversal5mPct && f.lastPrice < f.vwap) stage = "momentum-reversal";
-  else if (f.distanceFromVwap >= thresholds.overextendedVwapPct || f.rsi14 >= 85) stage = "overextended";
-  else if (f.brokePrevious15mHigh && f.relativeVolume >= 2.5 && scoreValue >= thresholds.breakoutScore) stage = "confirmed-breakout";
-  else if (scoreValue >= thresholds.earlyScore && f.relativeVolume >= thresholds.minRelativeVolume &&
+  else if (f.distanceFromVwap >= thresholds.overextendedVwapPct || (f.rsi14 !== null && f.rsi14 >= 85)) stage = "overextended";
+  else if (f.previous15mHigh !== null && f.brokePrevious15mHigh && f.relativeVolume >= 2.5 && scoreValue >= thresholds.breakoutScore) stage = "confirmed-breakout";
+  else if (scoreValue >= thresholds.earlyScore && f.return15m !== null && f.relativeVolume >= thresholds.minRelativeVolume &&
       f.return5m >= 0.01 && f.return15m >= 0.015 && f.lastPrice > f.vwap) stage = "early-momentum";
   else if (scoreValue >= thresholds.unusualScore && f.relativeVolume >= 1.8 &&
       (f.return1m >= 0.005 || f.return5m >= 0.005 || f.acceleration5m >= 0.003)) stage = "unusual-activity";
