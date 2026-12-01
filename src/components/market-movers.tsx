@@ -20,7 +20,7 @@ function MoversTable({ title, rows, side }: { title: string; rows: MarketMover[]
     </div>
     {rows.length ? <div className="w-full overflow-hidden">
       <table className="data-table market-movers-table text-xs">
-        <colgroup><col style={{width:"7%"}}/><col style={{width:"41%"}}/><col style={{width:"18%"}}/><col style={{width:"17%"}}/><col style={{width:"17%"}}/></colgroup>
+        <colgroup><col style={{width:"7%"}}/><col style={{width:"39%"}}/><col style={{width:"20%"}}/><col style={{width:"17%"}}/><col style={{width:"17%"}}/></colgroup>
         <thead><tr><th scope="col">#</th><th scope="col">Company</th><th scope="col" className="text-right">Price</th><th scope="col" className="text-right">Change</th><th scope="col" className="text-right">Move</th></tr></thead>
         <tbody>{rows.map((row, index) => <tr key={row.symbol}>
           <td className="muted tabular-nums">{index + 1}</td>
@@ -79,7 +79,7 @@ export function MarketMovers() {
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <span className={`inline-flex h-2 w-2 rounded-full ${isLive ? "bg-emerald-500" : "bg-amber-500"}`} aria-hidden="true"/>
-          <strong className="text-sm">{isLive ? "Today&apos;s US session" : result?.session === "last-completed" ? "Last completed US session" : "Connecting to live market data"}</strong>
+          <strong className="text-sm">{isLive ? "Today's US session" : result?.session === "last-completed" ? "Last completed US session" : "Connecting to live market data"}</strong>
           <span className="badge" data-status={isLive ? "ok" : result?.status === "unavailable" ? "unavailable" : "delayed"}>{isLive ? "Live IEX validated" : result?.status === "unavailable" ? "Unavailable" : "Waiting"}</span>
         </div>
         <p className="muted mt-1 text-xs">Provider timestamp: {time(result?.lastUpdated ?? null)} · Checked: {time(result?.checkedAt ?? null)}</p>
