@@ -6,9 +6,10 @@ const now = new Date("2026-12-01T15:00:00.000Z");
 const ok = (stamp = "2026-12-01T14:59:00.000Z") => new Response(JSON.stringify({
   bars: { AAPL: { t: stamp, o: 100, h: 101, l: 99, c: 100.5, v: 12345 } },
 }), { status: 200, headers: { "Content-Type": "application/json" } });
-const corporateOk = () => new Response(JSON.stringify({
-  corporate_actions: { forward_splits: [], reverse_splits: [] }, next_page_token: null,
-}), { status: 200, headers: { "Content-Type": "application/json" } });
+const corporateOk = () => {
+  const body = JSON.stringify({ corporate_actions: { forward_splits: [], reverse_splits: [] }, next_page_token: null });
+  return new Response(body, { status: 200, headers: { "Content-Type": "application/json", "Content-Length": String(new TextEncoder().encode(body).length) } });
+};
 
 describe("Alpaca feed entitlement diagnostic", () => {
   it("reports IEX and SIP availability without returning credentials", async () => {
