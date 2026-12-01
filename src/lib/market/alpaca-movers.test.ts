@@ -134,6 +134,6 @@ describe("IEX universe snapshot acquisition", () => {
     });
     const result = await getAlpacaMarketMovers(now,env,fetcher);
     expect(result.status).toBe("unavailable");
-    expect(result.reason).toContain("full IEX market-movers scan");
+    expect(result.reason).toContain("full IEX universe scan");
   });
 });
