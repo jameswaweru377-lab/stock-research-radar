@@ -17,7 +17,10 @@ import type { ClosePoint, CompanyResearch, MarketResearch, PerformanceEvidence, 
 import { portfolioMetrics, portfolioStorageKey, readPortfolio, type Portfolio } from "../lib/paper-portfolio";
 import styles from "./studio-dashboard.module.css";
 import { chartPeriods, chartSeries, selectChartPeriod, chartReturn, type StockChartPeriod } from "../lib/studio/stock-chart";
-import { MarketHeatmap, ResearchTreemap, comparableMoves } from "./market-heatmap";
+import { MarketHeatmap } from "./market-heatmap";
+import { WorkspaceChart } from "./workspace-chart";
+import { PortfolioChartRanges, portfolioHistoryInRange, type PortfolioRange } from "./portfolio-overview-controls";
+import type { ChartPoint } from "../lib/studio/workspace-evidence";
 
 const axisNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 const day = new Intl.DateTimeFormat("en-GB", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
@@ -182,12 +185,17 @@ function ScoreComparison({ companies }: { companies: CompanyResearch[] }) {
     {ranked.length ? <div className={styles.comparisonBody}><ol className={styles.scoreList}>{ranked.slice(0, 5).map(company => <li key={company.symbol}><Link href={`/stocks/${company.symbol}`} title={company.name}><CompanyLogo symbol={company.symbol} size={22}/><span>{company.name}</span></Link><div className={styles.scoreTrack} role="img" aria-label={`${company.score} out of 100`}><span style={{ width: `${company.score}%` }}/></div><strong>{Math.round(company.score ?? 0)}</strong></li>)}</ol></div> : <Empty>No comparable scores available.</Empty>}
   </section>;
 }
-export type PaperSummary = { equityCents: number; gainCents: number; returnPercent: number; symbols: string[]; updatedAt: string; riskPaused: boolean };
+export type PaperSummary = { equityCents: number; cashCents: number; gainCents: number; returnPercent: number; symbols: string[]; updatedAt: string; riskPaused: boolean; history: ChartPoint[] };
 export function summarizePaperPortfolio(portfolio: Portfolio): PaperSummary | null {
   const first = portfolio.events[0];
   if (!first || first.kind !== "start" || first.cashCents <= 0) return null;
   const metrics = portfolioMetrics(portfolio), gainCents = metrics.equityCents - first.cashCents;
-  return { equityCents: metrics.equityCents, gainCents, returnPercent: gainCents / first.cashCents * 100, symbols: portfolio.positions.map(position => position.symbol), updatedAt: portfolio.events[portfolio.events.length-1].at, riskPaused: portfolio.killSwitch || portfolio.drawdownLatched };
+  const historyByTime = new Map<number, ChartPoint>();
+  for (const event of portfolio.events) {
+    const time = Date.parse(event.at);
+    if (Number.isFinite(time) && Number.isFinite(event.equityAfterCents)) historyByTime.set(time, { date: new Date(time).toISOString(), value: event.equityAfterCents / 100 });
+  }
+  return { equityCents: metrics.equityCents, cashCents: portfolio.cashCents, gainCents, returnPercent: gainCents / first.cashCents * 100, symbols: portfolio.positions.map(position => position.symbol), updatedAt: portfolio.events[portfolio.events.length-1].at, riskPaused: portfolio.killSwitch || portfolio.drawdownLatched, history: [...historyByTime].sort((a,b)=>a[0]-b[0]).map(([,point])=>point) };
 }
 const paperLoading = Symbol("loading");
 const paperUnavailable = Symbol("unavailable");
@@ -209,37 +217,53 @@ function usePaperSummary() {
 }
 function PortfolioCard({ portfolio, status }: { portfolio: PaperSummary | null; status?: string }) {
   const { format: formatMoney } = useCurrency();
+  const [period, setPeriod] = useState<PortfolioRange>("all");
   const price = (value: number | null) => value === null ? "Unavailable" : formatMoney(value);
-  return <section className={`${styles.panel} ${styles.portfolio}`} aria-labelledby="studio-portfolio">
-    <SectionTitle id="studio-portfolio" icon="layers">Paper portfolio</SectionTitle>
-    <p className={styles.description}>Simulated portfolio</p>
-    {portfolio ? <><div className={styles.portfolioValues}><div><span>Portfolio value</span><strong>{price(portfolio.equityCents / 100)}</strong></div><div><span>Total return</span><strong data-tone={tone(portfolio.returnPercent)}>{pct(portfolio.returnPercent)}</strong></div><div><span>vs. start</span><strong data-tone={tone(portfolio.gainCents)}>{portfolio.gainCents > 0 ? "+" : ""}{price(portfolio.gainCents / 100)}</strong></div></div><p className={styles.holdings}><strong>Holdings ({portfolio.symbols.length})</strong><span>{portfolio.symbols.length ? portfolio.symbols.join(" · ") : "No positions held"}</span></p><p className={styles.provenance}>{portfolio.riskPaused ? "Risk controls active · New exposure may be paused. " : ""}Last ledger update {timestamp(portfolio.updatedAt)}.</p><More href="/portfolio">Open paper portfolio</More></> : <><div className={styles.portfolioEmpty}><Icon name="layers" size={23}/><div><strong>{status === "loading" ? "Checking local ledger" : status === "invalid" || status === "unavailable" ? "Local ledger unavailable" : "No paper portfolio yet"}</strong><p>{status === "loading" ? "Loading browser-local data." : status === "invalid" || status === "unavailable" ? "Stored data could not be verified." : "Initialize a virtual cash balance to track simulated research ideas."}</p></div></div><More href="/portfolio">Open paper portfolio</More></>}
+  const points = portfolio ? portfolioHistoryInRange(portfolio.history, period) : [];
+  return <section className={`${styles.panel} ${styles.paperOverview}`} aria-labelledby="studio-portfolio">
+    <div className={styles.paperHeading}>
+      <SectionTitle id="studio-portfolio" icon="layers">Paper portfolio</SectionTitle>
+      <Chip kind="info">SIMULATED</Chip>
+    </div>
+    <p className={styles.description}>Virtual portfolio · manual hypothetical marks</p>
+    {portfolio ? <>
+      <div className={styles.paperStats}>
+        <div><span>Total value</span><strong>{price(portfolio.equityCents / 100)}</strong></div>
+        <div><span>Total return</span><strong data-tone={tone(portfolio.returnPercent)}>{pct(portfolio.returnPercent)}</strong></div>
+        <div><span>Net gain / loss</span><strong data-tone={tone(portfolio.gainCents)}>{portfolio.gainCents > 0 ? "+" : ""}{price(portfolio.gainCents / 100)}</strong></div>
+        <div><span>Virtual cash</span><strong>{price(portfolio.cashCents / 100)}</strong></div>
+      </div>
+      <div className={styles.paperChart}>
+        {points.length ? <WorkspaceChart points={points} label="Recorded paper portfolio equity from manual simulated events" format={formatMoney}/> : <div className={styles.chartEmpty}>No recorded simulation history for this period.</div>}
+      </div>
+      <PortfolioChartRanges label="Paper portfolio history period" range={period} onChange={setPeriod}/>
+      <div className={styles.paperMeta}>
+        <span>{portfolio.symbols.length} positions{portfolio.symbols.length ? " · " + portfolio.symbols.join(" · ") : ""}</span>
+        <span>{portfolio.riskPaused ? "Risk controls active · New exposure may be paused. " : ""}Updated {timestamp(portfolio.updatedAt)}</span>
+      </div>
+      <p className={styles.provenance}>User-entered hypothetical prices only. No live market valuation or broker connection.</p>
+    </> : <div className={styles.paperEmpty}>
+      <Icon name="layers" size={25}/>
+      <div><strong>{status === "loading" ? "Checking local ledger" : status === "invalid" || status === "unavailable" ? "Local ledger unavailable" : "Paper portfolio not initialized"}</strong>
+      <p>{status === "loading" ? "Loading browser-local data." : status === "invalid" || status === "unavailable" ? "Stored data could not be verified." : "Set a virtual cash balance to start recording simulated trades."}</p></div>
+    </div>}
+    <More href="/portfolio">Open paper portfolio</More>
   </section>;
-}
-
-function MarketTicker({ snapshot }: { snapshot: StudioSnapshot | null }) {
-  const benchmark = snapshot?.market.performance ?? null;
-  const moves = new Map(comparableMoves(snapshot?.companies ?? [], benchmark).map(move => [move.symbol, move.change]));
-  const {ranked,attention}=sortResearchEvidence(snapshot?.companies ?? []);
-  const companies=[...ranked,...attention];
-  const links = (duplicate = false) => companies.map(company => <Link tabIndex={duplicate ? -1 : undefined} key={company.symbol} href={`/stocks/${encodeURIComponent(company.symbol)}`} title={company.name}><CompanyLogo symbol={company.symbol} size={22}/><strong>{company.symbol}</strong><span data-tone={tone(moves.get(company.symbol) ?? null)}>{pct(moves.get(company.symbol) ?? null)}</span></Link>);
-  return <nav className={styles.ticker} aria-label="Tracked stocks and daily closing returns"><span className={styles.tickerLabel}>US markets <small>{benchmark?.asOf ?? "Awaiting data"}</small></span><div className={styles.tickerWindow}><div className={styles.tickerTrack} data-moving={companies.length > 1}><div className={styles.tickerGroup}>{links()}</div><div className={styles.tickerGroup} aria-hidden="true">{links(true)}</div></div></div></nav>;
-
 }
 
 type StudioState = "loading" | "ready" | "error" | "refreshing";
 type DashboardViewProps = { snapshot: StudioSnapshot | null; state: StudioState; portfolio: PaperSummary | null; portfolioStatus?: string; onRefresh: () => void; refreshDisabled: boolean; riskStatus?:string };
 export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatus, onRefresh, refreshDisabled, riskStatus }: DashboardViewProps) {
   return <div className={styles.dashboard}>
-    <MarketTicker snapshot={snapshot}/>
-    <header className={styles.workspaceMeta}><div><h1>Research Studio</h1></div><div className={styles.workspaceStatus}><span className={styles.statusLabel} role="status" data-tone={state === "error" || (state === "ready" && snapshot?.report.status === "partial") ? "caution" : state === "ready" ? "positive" : "neutral"}><span aria-hidden="true"/>{state === "loading" ? "Gathering data…" : state === "refreshing" ? "Refreshing evidence…" : state === "error" ? "Research data unavailable" : snapshot?.report.status === "partial" ? "Partial evidence" : "Research snapshot ready"}</span>{snapshot && <time dateTime={snapshot.generatedAt}>Updated {timestamp(snapshot.generatedAt)}</time>}<button className={styles.refreshButton} type="button" aria-label="Refresh research snapshot" title={refreshDisabled ? "Refreshes are bounded to prevent excessive provider requests" : "Refresh evidence"} onClick={onRefresh} disabled={refreshDisabled}><Icon name="refresh" size={16}/><span>Refresh</span></button></div></header>
-    <InvestmentOverview/>
+    <header className={styles.workspaceMeta}><div><h1>Overview</h1></div><div className={styles.workspaceStatus}><span className={styles.statusLabel} role="status" data-tone={state === "error" || (state === "ready" && snapshot?.report.status === "partial") ? "caution" : state === "ready" ? "positive" : "neutral"}><span aria-hidden="true"/>{state === "loading" ? "Gathering data…" : state === "refreshing" ? "Refreshing evidence…" : state === "error" ? "Research data unavailable" : snapshot?.report.status === "partial" ? "Partial evidence" : "Research snapshot ready"}</span>{snapshot && <time dateTime={snapshot.generatedAt}>Updated {timestamp(snapshot.generatedAt)}</time>}<button className={styles.refreshButton} type="button" aria-label="Refresh research snapshot" title={refreshDisabled ? "Refreshes are bounded to prevent excessive provider requests" : "Refresh evidence"} onClick={onRefresh} disabled={refreshDisabled}><Icon name="refresh" size={16}/><span>Refresh</span></button></div></header>
+    <InvestmentOverview paper={<PortfolioCard portfolio={portfolio} status={portfolioStatus}/>}/>
     {riskStatus && <p className={styles.source} role="status">{riskStatus}</p>}
-    <Shortlist companies={snapshot?.companies ?? []} discovery={snapshot?.discovery}/>
-    <div className={styles.bottomGrid}><ScoreComparison companies={snapshot?.companies ?? []}/><NeedsAttention companies={snapshot?.companies ?? []}/><PortfolioCard portfolio={portfolio} status={portfolioStatus}/></div>
-    <div className={styles.upperGrid}>
-      <section className={`${styles.panel} ${styles.researchMap}`} aria-label="Research shortlist heatmap"><ResearchTreemap companies={snapshot?.companies ?? []} benchmark={snapshot?.market.performance ?? null} ranked={sortResearchEvidence(snapshot?.companies ?? []).ranked}/></section><MarketCard market={snapshot?.market ?? null} companies={snapshot?.companies ?? []}/>
+    <div className={styles.lowerGrid}>
+      <Shortlist companies={snapshot?.companies ?? []} discovery={snapshot?.discovery}/>
+      <NeedsAttention companies={snapshot?.companies ?? []}/>
+      <MarketCard market={snapshot?.market ?? null} companies={snapshot?.companies ?? []}/>
     </div>
+    <ScoreComparison companies={snapshot?.companies ?? []}/>
   </div>;
 }
 function isSnapshot(value: unknown): value is StudioSnapshot {
