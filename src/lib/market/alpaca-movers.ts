@@ -96,7 +96,7 @@ export function normalizeAlpacaMovers(payload: unknown, assetsPayload: unknown, 
           !Number.isFinite(Date.parse(trade.t)) || seen.has(row.symbol)) continue;
       const tradeTime = new Date(trade.t);
       const tradeAge = now.valueOf() - tradeTime.valueOf();
-      if (marketSessionDate(tradeTime) !== sessionDate || tradeAge < -30_000 || tradeAge > MAX_TRADE_AGE_MS) continue;
+      if (!marketSessionOpen(tradeTime) || marketSessionDate(tradeTime) !== sessionDate || tradeAge < -30_000 || tradeAge > MAX_TRADE_AGE_MS) continue;
 
       // The movers endpoint supplies the split-adjusted reference price. Confirm the last trade
       // independently using IEX, then calculate the displayed price and return from that trade.
