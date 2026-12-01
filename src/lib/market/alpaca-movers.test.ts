@@ -39,7 +39,7 @@ describe("IEX full-universe market movers normalization", () => {
     const result = normalizeIexMarketMovers(assets, snapshots, now);
     expect(result).toMatchObject({
       status:"ok", feed:"IEX", session:"regular", sessionDate:"2026-12-01",
-      coverage:{activeUsEquityAssets:12,eligibleCommonStocks:6,returnedSnapshots:6,freshTrades:5,staleOrInvalid:1,missingSnapshots:0,corporateActionsVerified:true},
+      coverage:{activeUsEquityAssets:11,eligibleCommonStocks:5,returnedSnapshots:5,freshTrades:4,staleOrInvalid:1,missingSnapshots:0,splitAdjustedStocks:0,corporateActionsVerified:true},
     });
     expect(result.gainers.map(row=>row.symbol)).toEqual(["JEM","TRUG","BBB"]);
     expect(result.losers.map(row=>row.symbol)).toEqual(["AAA"]);
