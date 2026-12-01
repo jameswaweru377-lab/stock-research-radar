@@ -24,15 +24,15 @@ The following UI is present in the main GitHub branch:
 - UI tabs, scanner preference controls and explanatory indicator sections.
 - The UI explicitly says the live signal feed is not connected and shows no fabricated opportunities.
 
-The current component is a presentation-only UI. The preference controls are local component state and are not persisted. Browser notification control is disabled. No live opportunity API, detection worker, signal database, push subscription flow or alert delivery pipeline is connected.
+The current component remains a presentation-only UI. The preference controls are local component state and are not persisted. Browser notification control is disabled. No live opportunity API, detection worker, signal database, push subscription flow or alert delivery pipeline is connected. A first deterministic, pure TypeScript assessment module now exists at `src/lib/market/momentum-engine.ts`, with unit tests at `src/lib/market/momentum-engine.test.ts`. It accepts supplied one-minute session bars and externally calculated same-time-of-day volume, dollar-volume and spread inputs. It computes 1m/5m/15m/60m returns, 5m acceleration, relative volume, session VWAP, RSI14, previous-15m high, a component score, risk flags and the five signal lifecycle states. It makes no provider calls and is not connected to the page or a live feed. Its thresholds are initial engineering defaults that require historical calibration before production use.
 
 ## Completion estimate
 
 **15% engineering completion**, assessed 2026-12-01. This is an implementation estimate, not model accuracy.
 
-Completed: route, navigation, UI layout, signal lifecycle presentation and initial strategy definition.
+Completed: route, navigation, UI layout, signal lifecycle presentation, initial strategy definition, deterministic assessment module and initial unit-test coverage.
 
-Remaining: live data discovery, indicator calculation, candidate ranking, persisted signal lifecycle, AI catalyst research, browser notifications, historical validation and production operational monitoring.
+Remaining: provider/entitlement validation, live market-wide data discovery, historical same-time-of-day baselines, candidate API integration, calibration of initial thresholds, persisted signal lifecycle, AI catalyst research, browser notifications, historical validation and production operational monitoring.
 
 ## Agreed operating preferences
 
