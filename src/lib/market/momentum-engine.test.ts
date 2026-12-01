@@ -25,11 +25,21 @@ function baseInput(changes: number[]): MomentumInput {
   };
 }
 describe("deterministic intraday momentum assessment", () => {
-  it("returns insufficient data rather than inventing a signal for short histories", () => {
-    const result = assessMomentum(baseInput(Array(20).fill(0.002)));
+  it("returns insufficient data before five complete one-minute intervals exist", () => {
+    const result = assessMomentum(baseInput(Array(5).fill(0.002)));
     expect(result.stage).toBe("insufficient-data");
     expect(result.score).toBeNull();
     expect(result.eligible).toBe(false);
+  });
+
+  it("can flag unusual activity after six session minutes without waiting an hour", () => {
+    const input = baseInput(Array(6).fill(0.002));
+    input.sameTimeOfDayMedianVolume = 2_000;
+    const result = assessMomentum(input);
+    expect(result.features?.return15m).toBeNull();
+    expect(result.features?.return60m).toBeNull();
+    expect(result.stage).toBe("unusual-activity");
+    expect(result.eligible).toBe(true);
   });
 
   it("calculates explainable features and bounded score components", () => {
