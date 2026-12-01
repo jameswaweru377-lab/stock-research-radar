@@ -15,6 +15,8 @@ Market Movers reports the largest verified daily percentage gainers and losers a
 - The eligible directory is scanned in 300-symbol batches against Alpaca's multi-symbol stock snapshots endpoint using the IEX feed.
 - Snapshot batches run with bounded concurrency of four. The result is cached for 15 seconds, so the browser's 10-second polling does not trigger a full scan on every request.
 - Price, previous close and daily percentage change all come from the same IEX feed. The application no longer combines the SIP movers screener's reference price with an IEX last trade.
+- The previous close must come from the immediately preceding US trading session. Older IEX bars are rejected rather than treated as yesterday's close.
+- Alpaca corporate-action data is queried in 300-symbol batches for the preceding 30 process-date days. Verified forward and reverse splits effective on the ranked session adjust the previous close using old-rate divided by new-rate. A failed or paginated corporate-action response withholds the ranking.
 - A candidate is included only when its latest trade and daily bar belong to the expected US regular session, its previous daily close is available, and its trade is fresh during market hours.
 - Outside regular hours, the last completed session is used. A trade from an earlier session is rejected even if a quote has updated more recently.
 - The UI displays eligible-universe size, returned snapshots, fresh trades, stale/invalid records and missing snapshots.
@@ -29,7 +31,7 @@ The scan uses IEX data only. IEX is one US trading venue and does not represent 
 
 The common/ordinary-share directory is a name-based classification and remains provisional. Coverage counters make missing snapshots and stale trades visible. A full directory scan does not guarantee every eligible symbol has a fresh IEX trade.
 
-Alpaca snapshot bars are not automatically adjusted for corporate actions. A split or other corporate action can distort a raw previous-close comparison. Such symbols require a corporate-action check before relying on an extreme move.
+The IEX snapshot's raw previous close is adjusted for verified forward and reverse splits effective on the ranked session. Other corporate actions, incomplete provider records and name-based instrument classification remain potential sources of error. Split-adjusted rows are labelled in the table.
 
 The API scans in 300-symbol batches with four concurrent requests. A failed batch causes the full ranking to be withheld rather than displaying a partial universe as complete. The cached scan refreshes every 15 seconds. The browser polls every 10 seconds during the regular session, but this is not a promise that IEX publishes a new trade for every symbol every 10 seconds.
 
@@ -38,14 +40,14 @@ The API scans in 300-symbol batches with four concurrent requests. A failed batc
 - A connected Alpaca data probe returned all 300 requested IEX snapshots in a single request.
 - A 100-symbol IEX snapshot probe returned 100 snapshots; some had stale trades and were correctly identifiable from their timestamps.
 - The previous implementation could mix the SIP mover screener's reference price with an IEX trade price. A live JEM comparison showed that this could materially distort the displayed daily percentage change.
-- The new normalizer derives both current price and previous close from IEX snapshots, and tests cover same-feed calculations, stale trades, excluded instruments, session transitions, batched universe scans and fail-closed behavior.
+- The new normalizer derives current price and previous close from IEX snapshots, requires the immediately prior trading session, and applies verified split ratios. Tests cover same-feed calculations, stale trades, excluded instruments, session transitions, 300-symbol snapshot batches, corporate-action split ingestion and fail-closed behavior.
 - Production deployment and Worker credential verification are pending CI and Cloudflare deployment.
 
 ## Next steps
 
 1. Verify the deployed Worker's IEX snapshot entitlement and full-universe scan counters.
 2. Compare the top 10 IEX rankings against TradingView and explain differences caused by venue coverage, stale trades, corporate actions and listing filters.
-3. Add a verified corporate-action adjustment or exclusion gate for split dates.
+3. Verify corporate-action coverage and split adjustments in the deployed Worker, including TRUG's 1-for-5 reverse split effective December 1, 2026.
 4. Add same-time-of-day relative volume and 1m/5m/15m/1h momentum features in Momentum Radar, keeping them separate from daily mover ranking.
 5. Run point-in-time validation and report coverage, detection lead time, false positives, missed movers, maximum adverse excursion and spread/cost sensitivity.
 
