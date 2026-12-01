@@ -1,4 +1,5 @@
 /** Bounded Alpaca Basic/IEX data adapter for Momentum Radar. No SIP upgrade or paid feed. */
+import { unstable_cache } from "next/cache";
 import type { MomentumBar } from "./momentum-engine";
 
 export type AlpacaMomentumAsset = { symbol: string; name: string; exchange: string };
@@ -201,4 +202,15 @@ export async function getAlpacaLatestMomentumBars(
   } catch (error) {
     return emptyBars(unique.length, batches.length, error instanceof Error ? error.message : "Alpaca IEX latest bars unavailable.");
   }
+}
+
+const cachedMomentumUniverse = unstable_cache(async () => {
+  const result = await loadAlpacaMomentumUniverse();
+  if (result.status !== "ok") throw new Error(result.reason ?? "Alpaca universe unavailable");
+  return result;
+}, ["alpaca-momentum-universe-v1"], { revalidate: 21_600 });
+
+export async function getCachedAlpacaMomentumUniverse(): Promise<MomentumUniverseResult> {
+  try { return await cachedMomentumUniverse(); }
+  catch { return emptyUniverse("Cached Alpaca active-equity universe is unavailable."); }
 }
