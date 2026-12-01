@@ -14,6 +14,7 @@ const assets = [
   {symbol:"RIGHT",name:"Issuer Rights",exchange:"NYSE",status:"active",tradable:true,class:"us_equity"},
   {symbol:"OTC",name:"OTC Issuer Common Stock",exchange:"OTC",status:"active",tradable:true,class:"us_equity"},
   {symbol:"HALT",name:"Halted Inc. Common Stock",exchange:"NASDAQ",status:"active",tradable:false,class:"us_equity"},
+  {symbol:"SPLT",name:"Split Example Inc. Common Stock",exchange:"NASDAQ",status:"active",tradable:true,class:"us_equity"},
 ];
 const snap = (price:number, previousClose:number, tradeAt="2026-12-01T15:13:05.000Z", volume=1000) => ({
   latestTrade:{p:price,t:tradeAt},
@@ -32,6 +33,7 @@ const snapshots = {
   RIGHT:snap(1,.5),
   OTC:snap(3,2),
   HALT:snap(5,2),
+  SPLT:snap(1.99,.2489),
 };
 
 describe("IEX full-universe market movers normalization", () => {
@@ -39,7 +41,7 @@ describe("IEX full-universe market movers normalization", () => {
     const result = normalizeIexMarketMovers(assets, snapshots, now);
     expect(result).toMatchObject({
       status:"ok", feed:"IEX", session:"regular", sessionDate:"2026-12-01",
-      coverage:{activeUsEquityAssets:11,eligibleCommonStocks:5,returnedSnapshots:5,freshTrades:4,staleOrInvalid:1,missingSnapshots:0},
+      coverage:{activeUsEquityAssets:12,eligibleCommonStocks:6,returnedSnapshots:6,freshTrades:5,staleOrInvalid:1,missingSnapshots:0,corporateActionsVerified:true},
     });
     expect(result.gainers.map(row=>row.symbol)).toEqual(["JEM","TRUG","BBB"]);
     expect(result.losers.map(row=>row.symbol)).toEqual(["AAA"]);
@@ -62,6 +64,20 @@ describe("IEX full-universe market movers normalization", () => {
     expect(result.status).toBe("ok");
     expect(result.gainers.map(row=>row.symbol)).not.toContain("JEM");
     expect(result.coverage.staleOrInvalid).toBe(2);
+  });
+
+  it("adjusts the previous close for a verified reverse split before ranking", () => {
+    const result = normalizeIexMarketMovers(assets, snapshots, now, {SPLT:5});
+    const split = result.gainers.find(row=>row.symbol==="SPLT");
+    expect(split?.splitAdjusted).toBe(true);
+    expect(split?.percentChange).toBeCloseTo((1.99/(.2489*5)-1)*100,5);
+    expect(split?.percentChange).toBeLessThan(100);
+  });
+
+  it("rejects a stale previous-session close instead of using an older reference price", () => {
+    const stale = {...snapshots, JEM:{...snap(6.05,2.298),prevDailyBar:{c:1.89,h:1.89,l:1.89,o:1.89,t:"2026-11-27T05:00:00.000Z",v:2000}}};
+    const result = normalizeIexMarketMovers(assets, stale, now);
+    expect(result.gainers.map(row=>row.symbol)).not.toContain("JEM");
   });
 
   it("rejects missing daily bars, previous closes and malformed snapshots", () => {
@@ -109,6 +125,7 @@ describe("IEX universe snapshot acquisition", () => {
     const fetcher = vi.fn(async (input:RequestInfo|URL) => {
       const url = new URL(String(input));
       if (url.hostname === "paper-api.alpaca.markets") return new Response(JSON.stringify(rows),{status:200});
+      if (url.pathname === "/v1/corporate-actions") return new Response(JSON.stringify({corporate_actions:{forward_splits:[],reverse_splits:[]},next_page_token:null}),{status:200});
       const symbols = (url.searchParams.get("symbols")??"").split(",").filter(Boolean);
       const body = Object.fromEntries(symbols.map(symbol=>[symbol,makeSnapshot(Number(symbol.slice(1)))]));
       return new Response(JSON.stringify(body),{status:200});
@@ -118,7 +135,7 @@ describe("IEX universe snapshot acquisition", () => {
     expect(result.coverage.eligibleCommonStocks).toBe(301);
     expect(result.coverage.returnedSnapshots).toBe(301);
     expect(result.coverage.freshTrades).toBe(301);
-    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(fetcher).toHaveBeenCalledTimes(5);
   });
 
   it("withholds the ranking if one universe batch fails instead of presenting a partial top ten", async () => {
@@ -127,6 +144,7 @@ describe("IEX universe snapshot acquisition", () => {
     const fetcher = vi.fn(async (input:RequestInfo|URL) => {
       const url = new URL(String(input));
       if (url.hostname === "paper-api.alpaca.markets") return new Response(JSON.stringify(rows),{status:200});
+      if (url.pathname === "/v1/corporate-actions") return new Response(JSON.stringify({corporate_actions:{forward_splits:[],reverse_splits:[]},next_page_token:null}),{status:200});
       snapshotCalls++;
       if (snapshotCalls === 2) return new Response("rate limited",{status:429});
       const symbols = (url.searchParams.get("symbols")??"").split(",").filter(Boolean);
