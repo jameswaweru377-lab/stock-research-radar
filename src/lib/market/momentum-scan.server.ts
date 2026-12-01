@@ -79,7 +79,13 @@ export async function runMomentumAssessmentBatch(
   let storageFailedBatches = 0;
   const newEvents: MomentumStoreWrite["newEvents"] = [];
   for (let i = 0; i < assessments.length; i += 100) {
-    const result = await store(assessments.slice(i, i + 100));
+    let result: MomentumStoreWrite;
+    try {
+      result = await store(assessments.slice(i, i + 100));
+    } catch {
+      storageFailedBatches++;
+      continue;
+    }
     if (result.status !== "stored") {
       storageFailedBatches++;
       continue;
