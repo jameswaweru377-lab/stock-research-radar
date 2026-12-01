@@ -14,9 +14,11 @@ function barsFromChanges(changes: number[], start = 10): MomentumBar[] {
   });
 }
 function baseInput(changes: number[]): MomentumInput {
+  const bars = barsFromChanges(changes);
   return {
     symbol: "TEST",
-    bars: barsFromChanges(changes),
+    bars,
+    sessionStartTimestamp: bars[0].timestamp,
     sameTimeOfDayMedianVolume: 20_000,
     averageDailyDollarVolume: 2_000_000,
     spreadBps: 20,
@@ -74,6 +76,20 @@ describe("deterministic intraday momentum assessment", () => {
     const result = assessMomentum(input);
     expect(result.eligible).toBe(false);
     expect(result.riskFlags).toContain("halted");
+  });
+
+  it("rejects gaps in minute bars rather than mislabelling multi-minute returns", () => {
+    const input = baseInput(Array(61).fill(0.001));
+    input.bars[30].timestamp = new Date(Date.parse(input.bars[30].timestamp) + 60_000).toISOString();
+    const result = assessMomentum(input);
+    expect(result.stage).toBe("insufficient-data");
+    expect(result.features).toBeNull();
+  });
+
+  it("requires the first bar to align with the declared regular-session open", () => {
+    const input = baseInput(Array(61).fill(0.001));
+    input.sessionStartTimestamp = new Date(Date.parse(input.sessionStartTimestamp) - 60_000).toISOString();
+    expect(assessMomentum(input).features).toBeNull();
   });
 
   it("uses explicit default thresholds without changing them during assessment", () => {
