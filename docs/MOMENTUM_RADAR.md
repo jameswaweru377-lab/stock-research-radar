@@ -24,15 +24,15 @@ The following UI is present in the main GitHub branch:
 - UI tabs, scanner preference controls and explanatory indicator sections.
 - The UI explicitly says the live signal feed is not connected and shows no fabricated opportunities.
 
-The current component remains a presentation-only UI. The preference controls are local component state and are not persisted. Browser notification control is disabled. No live opportunity API, detection worker, signal database, push subscription flow or alert delivery pipeline is connected. A first deterministic, pure TypeScript assessment module now exists at `src/lib/market/momentum-engine.ts`, with unit tests at `src/lib/market/momentum-engine.test.ts`. It accepts supplied one-minute bars aligned from the declared regular-session open, with no missing one-minute intervals, plus externally calculated same-time-of-day cumulative-volume, dollar-volume and spread inputs. It can assess unusual activity after six complete session bars, adds 15-minute features after 16 bars, and adds 60-minute features after 61 bars. It computes 1m/5m/15m/60m returns when each window is available, 5m acceleration, relative volume, session VWAP, RSI14 when available, previous-15m high, a component score and risk flags. It classifies unusual activity, early momentum, confirmed breakout, overextension and reversal. Extreme hourly volatility remains visible with a caution flag rather than being silently filtered out. It makes no provider calls and is not connected to the page or a live feed. Its thresholds are initial engineering defaults that require historical calibration before production use.
+The page now reads a private persisted-signal API at `/api/momentum-radar`. It refreshes every 10 seconds during regular market hours, slows to 60 seconds outside the session, and pauses polling while the tab is hidden. It displays real stored signals, stage transitions and risk flags; it never invents sample opportunities. The backend read path is owner-session protected and the storage bridge uses the existing `RADAR_STUDIO_REPORT_TOKEN` capability through restricted Supabase RPCs. The Supabase migration `drizzle/0016_momentum_signal_store.sql` is applied. Private tables `radar_momentum_private.signals` and `signal_events` have RLS enabled, no direct API table grants, a 60-day retention window, and unique per-session stage-transition keys. Invalid tokens were tested and rejected. The server-side writer `recordMomentumAssessments` is ready for the scanner to call, but no live ingestion job calls it yet. Browser push delivery is not enabled. A first deterministic, pure TypeScript assessment module now exists at `src/lib/market/momentum-engine.ts`, with unit tests at `src/lib/market/momentum-engine.test.ts`. It accepts supplied one-minute bars aligned from the declared regular-session open, with no missing one-minute intervals, plus externally calculated same-time-of-day cumulative-volume, dollar-volume and spread inputs. It can assess unusual activity after six complete session bars, adds 15-minute features after 16 bars, and adds 60-minute features after 61 bars. It computes 1m/5m/15m/60m returns when each window is available, 5m acceleration, relative volume, session VWAP, RSI14 when available, previous-15m high, a component score and risk flags. It classifies unusual activity, early momentum, confirmed breakout, overextension and reversal. Extreme hourly volatility remains visible with a caution flag rather than being silently filtered out. It makes no provider calls and is not connected to the page or a live feed. Its thresholds are initial engineering defaults that require historical calibration before production use.
 
 ## Completion estimate
 
-**15% engineering completion**, assessed 2026-12-01. This is an implementation estimate, not model accuracy.
+**30% engineering completion**, assessed 2026-12-01. This is an implementation estimate, not model accuracy.
 
-Completed: route, navigation, UI layout, signal lifecycle presentation, initial strategy definition, deterministic assessment module and initial unit-test coverage.
+Completed: route, navigation, signal lifecycle UI, deterministic assessment engine, initial unit tests, private Supabase signal/event tables, token-protected RPCs, server-side storage bridge, authenticated read API, UI integration, session-aware polling, and duplicate stage-transition suppression. GitHub CI passed typecheck, lint, Vitest, Next.js build and Python tests on commit `6189922`.
 
-Remaining: provider/entitlement validation, live market-wide data discovery, historical same-time-of-day baselines, candidate API integration, calibration of initial thresholds, persisted signal lifecycle, AI catalyst research, browser notifications, historical validation and production operational monitoring.
+Remaining: validate the Cloudflare Worker’s Alpaca credentials and feed entitlement; implement the scheduled market-data ingestion worker; build a point-in-time eligible common-stock universe; collect one-minute bars and historical same-time-of-day volume baselines; connect the scanner to `recordMomentumAssessments`; calibrate thresholds with historical replay; add AI catalyst enrichment; add browser push; and complete production deployment and shadow monitoring.
 
 ## Agreed operating preferences
 
@@ -46,9 +46,9 @@ Remaining: provider/entitlement validation, live market-wide data discovery, his
 
 ## Proposed detection architecture
 
-1. **Universe and entitlement validation:** enumerate eligible common/ordinary US equities; record exclusions, active status, tradability and provider coverage. Do not assume that a full asset directory means the price feed covers every symbol.
-2. **Market-wide discovery:** use a provider/feed whose terms, entitlement, latency and symbol limits explicitly support the intended universe. Measure missing symbols and update latency.
-3. **Candidate monitor:** subscribe to or poll a bounded candidate set at a rate supported by the provider. Use session-aware 1m bars/trades/quotes.
+1. **Universe and entitlement validation:** enumerate eligible common/ordinary US equities; record exclusions, active status, tradability and provider coverage. A current Alpaca asset-directory query returned 14,455 active US-equity assets; a first name-based common/ordinary filter returned 3,245 candidates. That filter is provisional and needs stronger instrument classification.
+2. **Market-wide discovery:** Alpaca's Basic plan is free and provides IEX real-time equity data, not the consolidated SIP tape. Alpaca documents IEX as approximately 2.5% of US equity volume; SIP covers all US exchanges and requires the $99/month Algo Trader Plus plan. The project must not upgrade or subscribe. Basic supports 200 historical API requests/minute and 30-symbol trade/quote WebSocket subscriptions; minute-bar subscriptions have a separate broader allowance. The connected Alpaca tool returned SIP data in a test, but that does not prove the Cloudflare Worker's server-side key has SIP entitlement. Keep production scanning on explicit IEX until the Worker key is verified.
+3. **Candidate monitor:** batch-poll IEX latest one-minute bars and reject stale timestamps. A 300-symbol batch request returned 300 symbol entries, but their latest timestamps ranged from 2025-10-01 to 2026-11-30. A returned symbol is therefore not proof of fresh coverage. Use session freshness gates and report the fraction of symbols with current bars.
 4. **Deterministic feature engine:** compute 1m, 5m, 15m and 1h returns; acceleration; relative volume versus same-time-of-day baseline; dollar volume; VWAP; ATR-normalized movement; spread; volatility; halt/stale-data state; and breakout persistence/exhaustion.
 5. **Signal state machine:** unusual activity → early momentum → confirmed breakout → overextended or momentum reversal. Allow transitions, invalidation and re-arming to be audited.
 6. **Risk filters:** flag low float where reliable data exists, dilution/offerings, reverse splits, illiquidity, wide spreads, halts, corporate actions and binary biotech catalysts. Missing evidence must be labelled unknown, not safe.
@@ -68,14 +68,14 @@ Remaining: provider/entitlement validation, live market-wide data discovery, his
 
 ## Next implementation order
 
-1. Audit provider plan/entitlement and decide whether Alpaca's existing APIs can support the desired market-wide discovery and stream. Record symbol limits, SIP/IEX distinctions, delays, terms and costs.
-2. Implement and test universe coverage and candidate discovery.
-3. Implement feature calculations and a deterministic score with unit tests.
-4. Persist candidate snapshots and signal state transitions in existing approved storage.
+1. Verify the Cloudflare Worker's Alpaca feed entitlement without exposing keys or upgrading the plan.
+2. Implement and test the scheduled IEX latest-bar ingestion path, including asset classification, request batching and stale-bar rejection.
+3. Add a bounded minute-bar history store and same-time-of-day cumulative-volume baselines.
+4. Connect validated assessments to the private signal writer and test repeated polls for idempotent stage transitions.
 5. Add news/SEC evidence enrichment for shortlisted candidates.
 6. Implement browser push subscription and deduplicated notifications.
 7. Backtest and run paper/shadow monitoring before calling signals reliable.
-8. Add operational metrics for data lag, symbol coverage, dropped stream messages, API errors, candidate counts and notification delivery.
+8. Add operational metrics for data lag, symbol coverage, stale-bar percentage, API errors, candidate counts and notification delivery.
 
 ## Related work: Macro Risk Monitor
 
