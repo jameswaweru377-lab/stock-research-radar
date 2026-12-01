@@ -12,8 +12,8 @@ These are engineering-completeness estimates, not model accuracy, prediction suc
 | Workstream | Estimate | Current state |
 |---|---:|---|
 | Market Movers | 50% | Working page and authenticated Alpaca market-movers integration; currently ranks provider-returned top-50 candidates per side after asset validation, not a proven full-universe scan. |
-| Momentum Radar | 20% | Page, navigation, strategy UI and first deterministic, unit-tested assessment module exist; live feed integration, persisted signals and notifications are not connected. |
-| Combined market intelligence | 33% | Simple equal-weight planning estimate across the two related workstreams. |
+| Momentum Radar | 30% | Deterministic engine, tests, private 60-day signal/event storage, token-protected RPCs, authenticated read API and UI integration are implemented; live market-data ingestion and push delivery remain unconnected. |
+| Combined market intelligence | 40% | Simple equal-weight planning estimate across the two related workstreams. |
 
 See [MARKET_MOVERS.md](./MARKET_MOVERS.md) and [MOMENTUM_RADAR.md](./MOMENTUM_RADAR.md) for exact implementation state, limitations and next steps.
 
@@ -45,6 +45,8 @@ A fixed price-only replay is also available on Strategy Lab without sending data
 Strategy Lab supports the existing owner-authorized real-price walk-forward technical strategy evaluation, plus offline reports. It uses split-adjusted IEX daily history, benchmark alignment and modeled costs. It does not validate the Durable composite. A historical Durable backtest requires a survivorship-aware universe, filing availability dates, historical industry peers, contemporaneous news and risk evidence, and historical analyst coverage. Today's fundamentals, ratings and rankings cannot be substituted for those. The prospective archive collects genuine scores for future evaluation instead.
 
 ## Existing market monitoring
+
+Alpaca Basic is the no-cost feed baseline: IEX only, not consolidated SIP. Alpaca documents IEX as approximately 2.5% of US equity volume; real-time SIP requires the $99/month Algo Trader Plus plan. The project will not upgrade or subscribe. A current Alpaca asset-directory query returned 14,455 active US-equity assets; an initial name-based common/ordinary filter yielded 3,245 provisional candidates. A 300-symbol IEX latest-bar probe returned all requested symbol keys, but timestamps ranged from 2025-10-01 to 2026-11-30, demonstrating that symbol presence does not guarantee fresh market data. The scanner must enforce session timestamp freshness and report feed coverage. A SIP query through the connected Alpaca connector does not prove that the Cloudflare Worker's server-side credentials have SIP entitlement.
 
 Broad daily market discovery uses eligible US listings and historical data. Detailed research is bounded to baseline and active daily discovery profiles. Intraday monitoring preserves these profiles and adds the largest absolute prior-session movers up to 80 total symbols. IEX five-minute completed bars are checked on a one-minute cache during regular market hours; unavailable evidence withholds rankings and adverse signals trigger review. This is not consolidated real-time market surveillance or a background streaming service. Delayed or historical SIP data cannot establish real-time risk clearance.
 
