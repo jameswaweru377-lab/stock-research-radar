@@ -9,6 +9,8 @@ export type MomentumRisk = "low-price" | "low-dollar-volume" | "wide-spread" | "
 export type MomentumInput = {
   symbol: string;
   bars: MomentumBar[];
+  /** Timestamp of the regular-session open; bars must begin here for a true session VWAP. */
+  sessionStartTimestamp: string;
   sameTimeOfDayMedianVolume: number;
   averageDailyDollarVolume: number;
   spreadBps: number | null;
@@ -61,8 +63,11 @@ function features(input: MomentumInput): MomentumFeatures | null {
       !validNumber(input.sameTimeOfDayMedianVolume) || input.sameTimeOfDayMedianVolume <= 0 ||
       !validNumber(input.averageDailyDollarVolume) || input.averageDailyDollarVolume < 0 ||
       (input.spreadBps !== null && (!validNumber(input.spreadBps) || input.spreadBps < 0))) return null;
+  const sessionStart = Date.parse(input.sessionStartTimestamp);
+  if (!Number.isFinite(sessionStart) || Date.parse(bars[0].timestamp) !== sessionStart) return null;
   for (let i = 1; i < bars.length; i++) {
-    if (Date.parse(bars[i].timestamp) <= Date.parse(bars[i - 1].timestamp)) return null;
+    // Missing one-minute intervals invalidate the time-window labels and VWAP input.
+    if (Date.parse(bars[i].timestamp) - Date.parse(bars[i - 1].timestamp) !== 60_000) return null;
   }
   const last = bars[bars.length - 1];
   const prior = (minutesAgo: number) => bars[bars.length - 1 - minutesAgo];
