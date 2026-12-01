@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 type SignalTab = "all" | "early" | "breakout" | "extended" | "reversal";
 type SignalStage = "unusual-activity" | "early-momentum" | "confirmed-breakout" | "overextended" | "momentum-reversal";
@@ -18,7 +18,7 @@ type Feed = {
   signals: Signal[]; events: SignalEvent[]; reason: string | null; refreshAfterSeconds: number;
 };
 type FeedProbe = { status: string; latestBarAt: string | null; ageSeconds: number | null };
-type FeedHealth = { status: "ready" | "not-configured" | "unavailable"; checkedAt?: string; iex?: FeedProbe; sip?: FeedProbe; reason?: string };
+type FeedHealth = { status: "ready" | "not-configured" | "unavailable"; checkedAt?: string; iex?: FeedProbe; sip?: FeedProbe; corporateActions?: FeedProbe; reason?: string };
 const tabs: { id: SignalTab; label: string }[] = [
   { id: "all", label: "All signals" }, { id: "early", label: "Early momentum" },
   { id: "breakout", label: "Breakouts" }, { id: "extended", label: "Overextended" },
@@ -78,7 +78,7 @@ export function MomentumRadar() {
   const [feed, setFeed] = useState<Feed>(initialFeed);
   const [feedHealth, setFeedHealth] = useState<FeedHealth | null>(null);
   const [checkingFeed, setCheckingFeed] = useState(false);
-  const checkFeed = async () => {
+  const checkFeed = useCallback(async () => {
     setCheckingFeed(true);
     try {
       const response = await fetch("/api/momentum-radar/feed-health", { method: "GET", cache: "no-store", credentials: "same-origin", headers: { Accept: "application/json" } });
@@ -94,7 +94,12 @@ export function MomentumRadar() {
     } finally {
       setCheckingFeed(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void checkFeed(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [checkFeed]);
 
   useEffect(() => {
     let disposed = false;
@@ -197,12 +202,12 @@ export function MomentumRadar() {
         </button>
         <p className="muted min-w-0 flex-1 text-xs">
           {feedHealth?.status === "ready"
-            ? "Cloudflare credentials · IEX: " + (feedHealth.iex?.status ?? "unknown") + " · SIP: " + (feedHealth.sip?.status ?? "unknown") + (feedHealth.iex?.ageSeconds !== null && feedHealth.iex?.ageSeconds !== undefined ? " · IEX bar age " + Math.floor(feedHealth.iex.ageSeconds / 60) + "m" : "")
+            ? "Production server · IEX: " + (feedHealth.iex?.status ?? "unknown") + " · SIP: " + (feedHealth.sip?.status ?? "unknown") + " · Corporate actions: " + (feedHealth.corporateActions?.status ?? "unknown") + (feedHealth.iex?.ageSeconds !== null && feedHealth.iex?.ageSeconds !== undefined ? " · IEX bar age " + Math.floor(feedHealth.iex.ageSeconds / 60) + "m" : "")
             : feedHealth?.status === "not-configured"
               ? "Alpaca API credentials are not configured on the deployed server."
               : feedHealth?.status === "unavailable"
                 ? feedHealth.reason ?? "Feed diagnostic unavailable."
-                : "Checks the Alpaca credentials configured on Cloudflare. It does not expose API keys or change subscriptions."}
+                : "Checks the Alpaca credentials configured on the production server. It does not expose API keys or change subscriptions."}
         </p>
       </div>
     </section>
