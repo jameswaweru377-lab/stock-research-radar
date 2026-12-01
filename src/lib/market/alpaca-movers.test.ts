@@ -46,7 +46,7 @@ describe("Alpaca live market movers normalization",()=>{
   it("uses fresh current-session trades, adjusted reference prices and excludes stale securities and ETFs",()=>{
     const result=normalizeAlpacaMovers(payload,assets,snapshots,now);
     expect(result).toMatchObject({status:"ok",feed:"IEX validated",session:"regular",sessionDate:"2026-12-01"});
-    expect(result.gainers.map(row=>row.symbol)).toEqual(["JEM","TRUG"]);
+    expect(result.gainers.map(row=>row.symbol)).toEqual(["JEM","TRUG","BBB"]);
     expect(result.gainers[0]).toMatchObject({name:"707 Cayman Holdings Limited Ordinary Shares",price:6.05});
     expect(result.gainers[0].percentChange).toBeCloseTo((6.05/(5.6024-3.752)-1)*100,5);
     expect(result.gainers[1].price).toBe(2.49);
@@ -61,7 +61,11 @@ describe("Alpaca live market movers normalization",()=>{
   });
   it("rejects missing, stale and future-dated latest trades",()=>{
     const stale={...snapshots,TRUG:trade(2.49,"2026-11-30T20:00:00Z"),JEM:trade(6.05,"2026-12-01T15:20:00Z")};
-    expect(normalizeAlpacaMovers(payload,assets,stale,now)).toMatchObject({status:"unavailable"});
+    const result=normalizeAlpacaMovers(payload,assets,stale,now);
+    expect(result.status).toBe("ok");
+    expect(result.gainers.map(row=>row.symbol)).not.toContain("TRUG");
+    expect(result.gainers.map(row=>row.symbol)).not.toContain("JEM");
+    expect(result.gainers.map(row=>row.symbol)).not.toContain("CRIS");
   });
   it("does not return inactive, non-tradable or non-US listings",()=>{
     const noListings=normalizeAlpacaMovers({...payload,gainers:[{symbol:"HALT",price:5,change:2,percent_change:40}],losers:[]},assets,{HALT:trade(5)},now);
