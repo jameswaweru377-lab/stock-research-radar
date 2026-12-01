@@ -32,6 +32,15 @@ describe("Momentum signal storage bridge", () => {
     });
   });
 
+  it("accepts PostgreSQL UTC-offset timestamps as well as Alpaca Z timestamps", () => {
+    const offset = "2026-11-30T15:00:00+00:00";
+    const payload = {
+      ...readPayload,
+      signals: [{ ...signal, asOf: offset, firstSeenAt: offset, lastSeenAt: offset, lastAlertedAt: offset }],
+    };
+    expect(validateMomentumStoreRead(payload, new Date("2026-11-30T16:00:00.000Z"))?.status).toBe("ready");
+  });
+
   it("rejects malformed or duplicate signal rows", () => {
     expect(validateMomentumStoreRead({ ...readPayload, signals: [{ ...signal, score: 101 }] })).toBeNull();
     expect(validateMomentumStoreRead({ ...readPayload, signals: [signal, signal] })).toBeNull();
@@ -60,7 +69,7 @@ describe("Momentum signal storage bridge", () => {
   it("records only eligible, fully calculated signal stages", async () => {
     const assessment = {
       symbol: "TEST", stage: "early-momentum", score: 72.44, eligible: true,
-      features: { return5m: 0.02, relativeVolume: 3.2 }, riskFlags: [], asOf: timestamp,
+      features: { return5m: 0.02, relativeVolume: 3.2 }, riskFlags: [], asOf: "2026-11-30T15:00:00Z",
     } as unknown as MomentumAssessment;
     const insufficient = {
       symbol: "MISS", stage: "insufficient-data", score: null, eligible: false,
@@ -70,7 +79,7 @@ describe("Momentum signal storage bridge", () => {
       const body = JSON.parse(String(init?.body));
       expect(body.p_token).toBe(config.token);
       expect(body.p_signals).toHaveLength(1);
-      expect(body.p_signals[0]).toMatchObject({ symbol: "TEST", stage: "early-momentum", score: 72.4 });
+      expect(body.p_signals[0]).toMatchObject({ symbol: "TEST", stage: "early-momentum", score: 72.4, asOf: timestamp });
       return new Response(JSON.stringify({ status: "stored", savedCount: 1, newEvents: [] }), { status: 200 });
     });
     const result = await recordMomentumAssessments([assessment, insufficient], { config, fetcher });
