@@ -42,8 +42,8 @@ const MAX_TRADE_AGE_MS = 3 * 60_000;
 const SNAPSHOT_BATCH_SIZE = 300;
 const SNAPSHOT_CONCURRENCY = 4;
 const EXCHANGES = new Set(["NASDAQ", "NYSE", "AMEX", "NYSEAMERICAN", "NYSEARCA", "ARCA", "BATS", "CBOE"]);
-const COMMON_SECURITY = /\\b(common stock|ordinary shares?|common shares?|american depositary shares?|american depositary receipts?)\\b/i;
-const NON_COMMON_SECURITY = /\\b(warrants?|units?|rights?|preferred(?: stock| shares?)?|depositary shares?|etf|exchange[- ]traded|fund|trust|notes?|bonds?|debentures?|2x|3x|ultra(?:short)?|inverse|leveraged|proshares|direxion|graniteshares|tradr)\\b/i;
+const COMMON_SECURITY = /\b(common stock|ordinary shares?|common shares?|american depositary shares?|american depositary receipts?)\b/i;
+const NON_COMMON_SECURITY = /\b(warrants?|units?|rights?|preferred(?: stock| shares?)?|depositary shares?|etf|exchange[- ]traded|fund|trust|notes?|bonds?|debentures?|2x|3x|ultra(?:short)?|inverse|leveraged|proshares|direxion|graniteshares|tradr)\b/i;
 const source = "IEX snapshots across active US common-stock universe" as const;
 
 const emptyCoverage = (): MarketMoverCoverage => ({
@@ -180,7 +180,7 @@ export function normalizeIexMarketMovers(assetsPayload: unknown, snapshotsPayloa
 
 async function boundedJson(response: Response, maxBytes: number): Promise<unknown> {
   const length = response.headers.get("content-length");
-  if (!response.ok || !response.body || (length !== null && (!/^\\d+$/.test(length) || Number(length) > maxBytes))) {
+  if (!response.ok || !response.body || (length !== null && (!/^\d+$/.test(length) || Number(length) > maxBytes))) {
     await response.body?.cancel().catch(() => {});
     throw new Error("Alpaca market-data request failed (HTTP " + response.status + ").");
   }
