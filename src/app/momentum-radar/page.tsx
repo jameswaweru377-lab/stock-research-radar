@@ -12,7 +12,7 @@ export default function MomentumRadarPage() {
         <h1 className="font-semibold tracking-tight">Momentum Radar</h1>
         <p className="muted mt-1 text-sm">Find unusual price acceleration and trading activity before large daily moves develop.</p>
       </div>
-      <span className="badge" data-status="unavailable"><span className="mr-1 inline-block h-2 w-2 rounded-full bg-amber-500"/>Setup in progress</span>
+      <span className="badge" data-status="unavailable"><span className="mr-1 inline-block h-2 w-2 rounded-full bg-amber-500"/>Ingestion pending</span>
     </header>
     <MomentumRadar/>
   </div>;
