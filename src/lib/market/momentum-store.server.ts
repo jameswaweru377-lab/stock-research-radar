@@ -40,7 +40,7 @@ export type MomentumStoreWrite = {
 type Dependencies = { config?: Config | null; fetcher?: typeof fetch; clock?: () => Date };
 const MAX_RESPONSE_BYTES = 262_144;
 const STAGES = ["unusual-activity", "early-momentum", "confirmed-breakout", "overextended", "momentum-reversal"] as const;
-const RISKS = ["low-price", "low-dollar-volume", "wide-spread", "spread-unavailable", "high-volatility", "low-float", "dilution-risk", "reverse-split", "binary-event", "halted", "stale-data"] as const;
+const RISKS = ["low-price", "low-dollar-volume", "liquidity-estimate-incomplete", "wide-spread", "spread-unavailable", "high-volatility", "low-float", "dilution-risk", "reverse-split", "binary-event", "halted", "stale-data"] as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SYMBOL = /^[A-Z][A-Z0-9.-]{0,14}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -94,7 +94,7 @@ async function rpc(name: "radar_momentum_read" | "radar_momentum_record", params
 function validateSignal(value: unknown): StoredMomentumSignal | null {
   if (!isRecord(value) || !SYMBOL.test(String(value.symbol)) || !isStage(value.stage) || !isScore(value.score) ||
       !isTime(value.asOf) || !isRecord(value.features) || !Array.isArray(value.riskFlags) ||
-      value.riskFlags.length > 10 || !value.riskFlags.every(flag => typeof flag === "string" && RISKS.includes(flag as typeof RISKS[number])) ||
+      value.riskFlags.length > 12 || !value.riskFlags.every(flag => typeof flag === "string" && RISKS.includes(flag as typeof RISKS[number])) ||
       !isTime(value.firstSeenAt) || !isTime(value.lastSeenAt) ||
       !(value.lastAlertedStage === null || isStage(value.lastAlertedStage)) ||
       !(value.lastAlertedAt === null || isTime(value.lastAlertedAt))) return null;
