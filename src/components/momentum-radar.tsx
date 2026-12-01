@@ -96,7 +96,10 @@ export function MomentumRadar() {
     }
   }, []);
 
-  useEffect(() => { void checkFeed(); }, [checkFeed]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void checkFeed(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [checkFeed]);
 
   useEffect(() => {
     let disposed = false;
