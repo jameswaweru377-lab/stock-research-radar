@@ -28,7 +28,7 @@ function MoversTable({ title, rows, side }: { title: string; rows: MarketMover[]
           <th scope="row" className="min-w-0">
             <Link href={`/discover/${encodeURIComponent(row.symbol)}`} className="flex items-center gap-2 no-underline hover:underline">
               <CompanyLogo symbol={row.symbol} size={21}/>
-              <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}</span><span className="block max-w-full truncate text-[10px] font-normal muted">{row.name}</span></span>
+              <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}</span><span className="block max-w-full truncate text-[10px] font-normal muted">{row.name}{row.splitAdjusted ? " · split-adjusted" : ""}</span></span>
             </Link>
           </th>
           <td className="whitespace-nowrap text-right tabular-nums">{money(row.price)}</td>
@@ -86,7 +86,7 @@ export function MarketMovers() {
           <span className="badge" data-status={isLive ? "ok" : result?.status === "unavailable" ? "unavailable" : "delayed"}>{isLive ? "Live IEX universe scan" : result?.status === "unavailable" ? "Unavailable" : "Waiting"}</span>
         </div>
         <p className="muted mt-1 text-xs">Latest verified trade: {time(result?.lastUpdated ?? null)} · Checked: {time(result?.checkedAt ?? null)}</p>
-        {coverage && <p className="muted mt-1 text-xs">{coverage.freshTrades.toLocaleString("en-US")} fresh trades from {coverage.eligibleCommonStocks.toLocaleString("en-US")} eligible common stocks · {coverage.staleOrInvalid.toLocaleString("en-US")} stale or invalid · {coverage.missingSnapshots.toLocaleString("en-US")} missing snapshots</p>}
+        {coverage && <p className="muted mt-1 text-xs">{coverage.freshTrades.toLocaleString("en-US")} fresh trades from {coverage.eligibleCommonStocks.toLocaleString("en-US")} eligible common stocks · {coverage.staleOrInvalid.toLocaleString("en-US")} stale or invalid · {coverage.missingSnapshots.toLocaleString("en-US")} missing snapshots · {coverage.splitAdjustedStocks.toLocaleString("en-US")} split-adjusted</p>}
       </div>
       <div className="text-right">
         <p className="font-semibold text-sm tabular-nums">10-second refresh</p>
@@ -99,7 +99,7 @@ export function MarketMovers() {
         <MoversTable title="Top 10 gainers" rows={result.gainers} side="gainer"/>
         <MoversTable title="Top 10 losers" rows={result.losers} side="loser"/>
       </div>
-      <p className="muted px-1 text-xs">Ranked from the complete eligible active US common-stock directory using IEX snapshots only. Price, previous close and daily change come from the same feed. IEX volume and turnover represent one venue, not consolidated US-market totals. Warrants, units, rights, preferred shares, funds and ETFs are excluded. A mover ranking is descriptive, not an investment recommendation.</p>
+      <p className="muted px-1 text-xs">Ranked from the complete eligible active US common-stock directory using IEX snapshots only. Price, previous close and daily change come from the same feed. IEX volume and turnover represent one venue, not consolidated US-market totals. Verified forward and reverse splits are applied to the previous close. Warrants, units, rights, preferred shares, funds and ETFs are excluded. A mover ranking is descriptive, not an investment recommendation.</p>
     </> : <section className="panel p-4" role="status">
       <p className="font-semibold text-sm">{state.loading ? "Scanning the eligible US-stock universe..." : "Live market movers unavailable"}</p>
       <p className="muted mt-1 text-sm">{result?.reason ?? state.error ?? "Waiting for the market-data service."}</p>
