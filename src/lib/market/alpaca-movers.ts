@@ -263,7 +263,7 @@ async function buildIexMarketMovers(now: Date, env: Env, fetcher: typeof fetch):
     return unavailable(now, "Alpaca API credentials are missing from the production server. Add ALPACA_API_KEY and ALPACA_API_SECRET to enable live market movers.");
   }
   try {
-    const assets = process.env.NODE_ENV === "test" ? await loadActiveAssets(env, fetcher) : await cachedActiveAssets();
+    const assets = env === process.env && fetcher === fetch ? await cachedActiveAssets() : await loadActiveAssets(env, fetcher);
     const rows = Array.isArray(assets) ? assets : [];
     const symbols = [...new Set(rows.map(raw => parseAsset(raw)?.symbol).filter((symbol): symbol is string => Boolean(symbol)))].sort();
     if (!symbols.length) return unavailable(now, "No eligible active common stocks were found in the Alpaca asset directory.");
