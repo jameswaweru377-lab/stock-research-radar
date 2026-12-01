@@ -30,6 +30,23 @@ describe("Cloudflare to Vercel gateway", () => {
     expect(headers.has("Authorization")).toBe(false);
     expect(headers.has("X-Forwarded-Host")).toBe(false);
   });
+  it("routes Momentum Radar and its private feed APIs through the live Vercel application", async () => {
+    const upstream=vi.fn(async (url:string, _init:RequestInit) => new Response(url.endsWith("/momentum-radar") ? "<main>live Momentum Radar</main>" : "{\"status\":\"ready\"}", {
+      headers:{"Content-Type":url.endsWith("/momentum-radar") ? "text/html" : "application/json"}
+    }));
+    const worker=createGateway(upstream);
+    const response=await worker.fetch(request("/momentum-radar",{headers:{Cookie:"__Host-radar-access=fixture"}}));
+    expect(await response.text()).toContain("live Momentum Radar");
+    expect(upstream).toHaveBeenCalledTimes(1);
+    expect(upstream.mock.calls[0][0]).toBe(origin+"/momentum-radar");
+    expect(new Headers(upstream.mock.calls[0][1].headers).get("Cookie")).toBe("__Host-radar-access=fixture");
+    const feed=await worker.fetch(request("/api/momentum-radar"));
+    expect(feed.headers.get("X-Radar-Origin")).toBe("vercel");
+    expect(upstream.mock.calls[1][0]).toBe(origin+"/api/momentum-radar");
+    const health=await worker.fetch(request("/api/momentum-radar/feed-health"));
+    expect(health.headers.get("X-Radar-Origin")).toBe("vercel");
+    expect(upstream.mock.calls[2][0]).toBe(origin+"/api/momentum-radar/feed-health");
+  });
   it("rewrites a Vercel redirect onto the gateway without following it", async () => {
     const {worker, upstream} = setup(new Response(null, {status:307,headers:{Location:origin+"/login"}}));
     const response = await worker.fetch(request("/"));
