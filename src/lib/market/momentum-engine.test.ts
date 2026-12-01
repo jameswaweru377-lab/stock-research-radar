@@ -148,7 +148,7 @@ describe("deterministic intraday momentum assessment", () => {
 
   it("requires the first bar to align with the declared regular-session open", () => {
     const input = baseInput(Array(61).fill(0.001));
-    input.sessionStartTimestamp = new Date(Date.parse(input.sessionStartTimestamp) - 60_000).toISOString();
+    input.sessionStartTimestamp = new Date(Date.parse(input.sessionStartTimestamp) + 60_000).toISOString();
     expect(assessMomentum(input).features).toBeNull();
   });
 
