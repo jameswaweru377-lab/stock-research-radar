@@ -44,7 +44,7 @@ const validBar = (bar: MomentumBar) => {
 /**
  * Builds a no-lookahead same-time-of-day baseline from prior IEX sessions.
  * The volume baseline compares cumulative venue volume at the same minute
- * after the regular-session open. Dollar volume is a median daily estimate
+ * after the regular-session open. Dollar volume is an average daily estimate
  * from the same partial-venue source and must be labelled single-venue.
  */
 export function computeMomentumBaseline(
@@ -68,7 +68,7 @@ export function computeMomentumBaseline(
 
   for (const session of sessions) {
     const start = Date.parse(session.sessionStartTimestamp);
-    if (!Number.isFinite(start) || !Array.isArray(session.bars) || !session.bars.length) continue;
+    if (!Number.isFinite(start) || new Date(start).toISOString().slice(0, 10) !== session.sessionDate || !Array.isArray(session.bars) || !session.bars.length) continue;
     const seen = new Set<number>();
     let total = 0;
     let valid = true;
@@ -103,7 +103,7 @@ export function computeMomentumBaseline(
     status: "ok",
     reason: "Baselines use prior IEX venue data only. They are not consolidated US-market volume or liquidity.",
     sameTimeOfDayMedianVolume: median(volumeSamples),
-    averageDailyDollarVolume: median(dollarSamples),
+    averageDailyDollarVolume: dollarSamples.reduce((sum, value) => sum + value, 0) / dollarSamples.length,
     volumeSampleSessions: volumeSamples.length,
     dollarVolumeSampleSessions: dollarSamples.length,
     liquidityCoverage: "single-venue",
