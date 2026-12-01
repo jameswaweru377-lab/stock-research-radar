@@ -83,7 +83,7 @@ async function probeCorporateActions(key: string, secret: string, fetcher: typeo
       return unavailable("unavailable");
     }
     const length = response.headers.get("content-length");
-    if (length && (!/^\\d{1,8}$/.test(length) || Number(length) > 65_536)) {
+    if (length && (!/^\d{1,8}$/.test(length) || Number(length) > 65_536)) {
       await response.body?.cancel().catch(() => undefined);
       return unavailable("unavailable");
     }
