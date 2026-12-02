@@ -25,11 +25,27 @@ export type StoredMomentumEvent = {
   alertEligible: boolean;
   createdAt: string;
 };
+export type MomentumScannerStatus = {
+  status: "live" | "unavailable";
+  feed: "IEX";
+  universeCount: number;
+  freshPriceCount: number;
+  candidateCount: number;
+  freshBarsCount: number;
+  baselineReadyCount: number;
+  assessedCount: number;
+  skippedCount: number;
+  detectedCount: number;
+  storedCount: number;
+  lastRunAt: string;
+  reason: string | null;
+};
 export type MomentumStoreRead = {
   status: "ready" | "unavailable";
   sessionDate: string | null;
   signals: StoredMomentumSignal[];
   events: StoredMomentumEvent[];
+  scanner: MomentumScannerStatus | null;
   reason: string | null;
 };
 export type MomentumStoreWrite = {
@@ -45,13 +61,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const SYMBOL = /^[A-Z][A-Z0-9.-]{0,14}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
-const empty = (reason: string): MomentumStoreRead => ({ status: "unavailable", sessionDate: null, signals: [], events: [], reason });
+const empty = (reason: string): MomentumStoreRead => ({ status: "unavailable", sessionDate: null, signals: [], events: [], scanner: null, reason });
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const isStage = (value: unknown): value is StoredMomentumSignal["stage"] => typeof value === "string" && STAGES.includes(value as typeof STAGES[number]);
 const isTime = (value: unknown): value is string => typeof value === "string" && TIME.test(value) && Number.isFinite(Date.parse(value));
 const isScore = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100;
 
-async function rpc(name: "radar_momentum_read" | "radar_momentum_record", params: Record<string, unknown>, config: Config, fetcher: typeof fetch): Promise<unknown> {
+async function rpc(name: "radar_momentum_read" | "radar_momentum_record" | "radar_momentum_scanner_record", params: Record<string, unknown>, config: Config, fetcher: typeof fetch): Promise<unknown> {
   const response = await fetcher(config.url + "/rest/v1/rpc/" + name, {
     method: "POST",
     headers: { apikey: config.publishableKey, "Content-Type": "application/json", Accept: "application/json" },
@@ -128,9 +144,32 @@ function validateEvent(value: unknown): StoredMomentumEvent | null {
     createdAt: value.createdAt,
   };
 }
+
+function validateScanner(value:unknown):MomentumScannerStatus|null{
+ if(!isRecord(value)||!(value.status==="live"||value.status==="unavailable")||value.feed!=="IEX"||
+    !Number.isSafeInteger(value.universeCount)||Number(value.universeCount)<0||
+    !Number.isSafeInteger(value.freshPriceCount)||Number(value.freshPriceCount)<0||
+    !Number.isSafeInteger(value.candidateCount)||Number(value.candidateCount)<0||
+    !Number.isSafeInteger(value.freshBarsCount)||Number(value.freshBarsCount)<0||
+    !Number.isSafeInteger(value.baselineReadyCount)||Number(value.baselineReadyCount)<0||
+    !Number.isSafeInteger(value.assessedCount)||Number(value.assessedCount)<0||
+    !Number.isSafeInteger(value.skippedCount)||Number(value.skippedCount)<0||
+    !Number.isSafeInteger(value.detectedCount)||Number(value.detectedCount)<0||
+    !Number.isSafeInteger(value.storedCount)||Number(value.storedCount)<0||
+    !isTime(value.lastRunAt)||!(value.reason===null||typeof value.reason==="string"&&value.reason.length<=500))return null;
+ return {
+  status:value.status,feed:"IEX",universeCount:Number(value.universeCount),freshPriceCount:Number(value.freshPriceCount),
+  candidateCount:Number(value.candidateCount),freshBarsCount:Number(value.freshBarsCount),
+  baselineReadyCount:Number(value.baselineReadyCount),assessedCount:Number(value.assessedCount),
+  skippedCount:Number(value.skippedCount),detectedCount:Number(value.detectedCount),storedCount:Number(value.storedCount),
+  lastRunAt:value.lastRunAt as string,reason:value.reason as string|null,
+ };
+}
+
 export function validateMomentumStoreRead(value: unknown, now = new Date()): MomentumStoreRead | null {
   if (!isRecord(value) || value.status !== "ready" || !(value.sessionDate === null || typeof value.sessionDate === "string" && DATE.test(value.sessionDate)) ||
-      !Array.isArray(value.signals) || value.signals.length > 100 || !Array.isArray(value.events) || value.events.length > 100) return null;
+      !Array.isArray(value.signals) || value.signals.length > 100 || !Array.isArray(value.events) || value.events.length > 100 ||
+      !(value.scanner === null || value.scanner === undefined || validateScanner(value.scanner) !== null)) return null;
   const signals = value.signals.map(validateSignal);
   const events = value.events.map(validateEvent);
   if (signals.some(signal => signal === null) || events.some(event => event === null) ||
@@ -141,7 +180,7 @@ export function validateMomentumStoreRead(value: unknown, now = new Date()): Mom
     if ((signals as StoredMomentumSignal[]).some(signal => signal.asOf.slice(0, 10) !== expectedSession && !sameNewYorkSession(signal.asOf, expectedSession))) return null;
   }
   if (!Number.isFinite(now.getTime())) return null;
-  return { status: "ready", sessionDate: value.sessionDate as string | null, signals: signals as StoredMomentumSignal[], events: events as StoredMomentumEvent[], reason: null };
+  return { status: "ready", sessionDate: value.sessionDate as string | null, signals: signals as StoredMomentumSignal[], events: events as StoredMomentumEvent[], scanner: validateScanner(value.scanner), reason: null };
 }
 function sameNewYorkSession(timestamp: string, session: string): boolean {
   try {
@@ -198,4 +237,17 @@ export async function recordMomentumAssessments(assessments: MomentumAssessment[
   } catch {
     return { status: "unavailable", savedCount: 0, newEvents: [] };
   }
+}
+
+/** Records the most recent provider-to-scanner ingestion run for the private dashboard status. */
+export async function recordMomentumScannerRun(
+ status:MomentumScannerStatus,
+ deps:Dependencies={},
+):Promise<boolean>{
+ const config=deps.config===undefined?dailyReportConfig():deps.config;
+ if(!config||!validateScanner(status))return false;
+ try{
+  const raw=await rpc("radar_momentum_scanner_record",{p_status:status},config,deps.fetcher??fetch);
+  return isRecord(raw)&&raw.status==="stored"&&raw.saved===true;
+ }catch{return false;}
 }
