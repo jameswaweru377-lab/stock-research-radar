@@ -335,12 +335,13 @@ export async function getAlpacaRecentMomentumBars(
           const parsed=raw.map(parseBar);
           const valid=parsed.filter((bar):bar is MomentumBar=>bar!==null).sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp));
           invalidCount+=raw.length-valid.length;
-          const fresh=valid.filter(bar=>{
+          const inWindow=valid.filter(bar=>{
             const stamp=Date.parse(bar.timestamp),age=(now.valueOf()-stamp)/1000;
-            return stamp>=Date.parse(startTimestamp)&&stamp<=Date.parse(endTimestamp)&&age>=-30&&age<=maxAgeSeconds;
+            return stamp>=Date.parse(startTimestamp)&&stamp<=Date.parse(endTimestamp)&&age>=-30;
           });
-          if(!fresh.length){staleCount++;continue;}
-          barsBySymbol[symbol]=fresh;
+          const latest=inWindow[inWindow.length-1];
+          if(!latest||(now.valueOf()-Date.parse(latest.timestamp))/1000>maxAgeSeconds){staleCount++;continue;}
+          barsBySymbol[symbol]=inWindow;
         }
       });
     }
