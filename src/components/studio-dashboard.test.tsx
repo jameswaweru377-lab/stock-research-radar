@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { StudioDashboardView, summarizePaperPortfolio, chartGeometry, sortResearchEvidence } from "./studio-dashboard";
 import type { CompanyResearch, PerformanceEvidence, StudioSnapshot } from "../lib/studio/types";
@@ -173,4 +174,10 @@ it("renders current paper valuations and today's profit on the overview independ
  expect(markup.indexOf("Observed paper equity this US session")).toBeLessThan(markup.indexOf("Paper portfolio history period"));
  expect(markup).toMatch(/aria-label="Paper portfolio history period"[^>]*><button[^>]*aria-pressed="true"[^>]*>1D<\/button>/);
  expect(markup).toContain(">1W</button>");
+});
+
+it("makes the investment heatmap span the full width below both portfolio cards",()=>{
+ const css=readFileSync(new URL("./studio-dashboard.module.css",import.meta.url),"utf8");
+ const rule=css.match(/\.investmentHeatmap\s*\{([^}]*)\}/);
+ expect(rule?.[1]).toMatch(/grid-column:\s*1\s*\/\s*-1/);
 });
