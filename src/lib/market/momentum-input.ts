@@ -11,6 +11,8 @@ type Options = {
   baseline: MomentumBaseline;
   now?: Date;
   maxBarAgeSeconds?: number;
+  sessionCumulativeVolume?: number;
+  sessionCumulativeTypicalDollarVolume?: number;
   spreadBps?: number | null;
   floatShares?: number | null;
   riskEvidence?: Partial<Record<Exclude<MomentumRisk, "low-price" | "low-dollar-volume" | "liquidity-estimate-incomplete" | "wide-spread" | "spread-unavailable" | "high-volatility" | "low-float">, boolean>>;
@@ -40,8 +42,8 @@ export function buildMomentumInput(options: Options): MomentumInputBuildResult {
   if (!Number.isFinite(sessionStart) || new Date(sessionStart).toISOString().slice(0, 10) !== options.sessionStartTimestamp.slice(0, 10) ||
       !Array.isArray(options.sessionBars) || options.sessionBars.length < 6) return unavailable("At least six regular-session minute bars are required.");
   let previousTimestamp = -Infinity;
-  let cumulativeVolume = 0;
-  let cumulativeTypicalDollarVolume = 0;
+  let windowVolume = 0;
+  let windowTypicalDollarVolume = 0;
   for (const bar of options.sessionBars) {
     if (!validBar(bar)) return unavailable("Session history contains an invalid OHLCV bar.");
     const timestamp = Date.parse(bar.timestamp);
@@ -50,8 +52,13 @@ export function buildMomentumInput(options: Options): MomentumInputBuildResult {
       return unavailable("Session bars are unordered, outside the declared session or future-dated.");
     }
     previousTimestamp = timestamp;
-    cumulativeVolume += bar.volume;
-    cumulativeTypicalDollarVolume += ((bar.high + bar.low + bar.close) / 3) * bar.volume;
+    windowVolume += bar.volume;
+    windowTypicalDollarVolume += (bar.vwap ?? ((bar.high + bar.low + bar.close) / 3)) * bar.volume;
+  }
+  const cumulativeVolume = options.sessionCumulativeVolume ?? windowVolume;
+  const cumulativeTypicalDollarVolume = options.sessionCumulativeTypicalDollarVolume ?? windowTypicalDollarVolume;
+  if (!Number.isSafeInteger(cumulativeVolume) || cumulativeVolume < windowVolume || !Number.isFinite(cumulativeTypicalDollarVolume) || cumulativeTypicalDollarVolume < windowTypicalDollarVolume) {
+    return unavailable("Provider session totals are missing or smaller than the recent bar window.");
   }
   const latest = options.sessionBars[options.sessionBars.length - 1];
   const ageSeconds = (now.valueOf() - Date.parse(latest.timestamp)) / 1000;
