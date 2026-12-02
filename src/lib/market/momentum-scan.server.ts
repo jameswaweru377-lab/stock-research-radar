@@ -9,6 +9,9 @@ export type MomentumCandidateObservation = {
   symbol: string;
   sessionStartTimestamp: string;
   sessionBars: HistoricalMomentumSession["bars"];
+  barIntervalMinutes?: 1 | 5;
+  sessionCumulativeVolume?: number;
+  sessionCumulativeTypicalDollarVolume?: number;
   baseline: MomentumBaseline;
   spreadBps: number | null;
   floatShares?: number | null;
@@ -53,6 +56,9 @@ export async function runMomentumAssessmentBatch(
       symbol: observation.symbol,
       sessionStartTimestamp: observation.sessionStartTimestamp,
       sessionBars: observation.sessionBars,
+      barIntervalMinutes: observation.barIntervalMinutes,
+      sessionCumulativeVolume: observation.sessionCumulativeVolume,
+      sessionCumulativeTypicalDollarVolume: observation.sessionCumulativeTypicalDollarVolume,
       baseline: observation.baseline,
       now,
       maxBarAgeSeconds: observation.maxBarAgeSeconds,
