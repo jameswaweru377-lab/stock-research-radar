@@ -14,9 +14,15 @@ type SignalEvent = {
   id: string; symbol: string; previousStage: SignalStage | null; stage: SignalStage;
   score: number; asOf: string; alertEligible: boolean; createdAt: string;
 };
+type ScannerStatus = {
+  status: "live" | "unavailable"; feed: "IEX"; universeCount: number; freshPriceCount: number;
+  candidateCount: number; freshBarsCount: number; baselineReadyCount: number; assessedCount: number;
+  skippedCount: number; detectedCount: number; storedCount: number; lastRunAt: string; reason: string | null;
+};
 type Feed = {
   status: "loading" | "ready" | "unavailable"; sessionDate: string | null;
-  signals: Signal[]; events: SignalEvent[]; reason: string | null; refreshAfterSeconds: number;
+  signals: Signal[]; events: SignalEvent[]; scanner: ScannerStatus | null;
+  reason: string | null; refreshAfterSeconds: number;
 };
 type FeedProbe = { status: string; latestBarAt: string | null; ageSeconds: number | null };
 type FeedHealth = { status: "ready" | "not-configured" | "unavailable"; checkedAt?: string; iex?: FeedProbe; sip?: FeedProbe; corporateActions?: FeedProbe; reason?: string };
@@ -32,7 +38,7 @@ const stages = [
   { number: "04", title: "Overextended", detail: "Distance from VWAP or RSI indicates elevated entry risk.", tone: "amber" },
   { number: "05", title: "Momentum reversal", detail: "Short-term momentum weakens and price loses its VWAP.", tone: "red" },
 ];
-const initialFeed: Feed = { status: "loading", sessionDate: null, signals: [], events: [], reason: null, refreshAfterSeconds: 60 };
+const initialFeed: Feed = { status: "loading", sessionDate: null, signals: [], events: [], scanner: null, reason: null, refreshAfterSeconds: 60 };
 const numeric = (value: unknown): number | null => typeof value === "number" && Number.isFinite(value) ? value : null;
 const percent = (value: unknown) => {
   const number = numeric(value);
@@ -127,8 +133,9 @@ export function MomentumRadar() {
         const data = payload as Record<string, unknown>;
         if (!disposed) setFeed({
           status: "ready", sessionDate: typeof data.sessionDate === "string" ? data.sessionDate : null,
-          signals: data.signals as Signal[], events: data.events as SignalEvent[], reason: null,
-          refreshAfterSeconds: typeof data.refreshAfterSeconds === "number" ? data.refreshAfterSeconds : 60,
+          signals: data.signals as Signal[], events: data.events as SignalEvent[],
+          scanner: typeof data.scanner === "object" && data.scanner !== null ? data.scanner as ScannerStatus : null,
+          reason: null, refreshAfterSeconds: typeof data.refreshAfterSeconds === "number" ? data.refreshAfterSeconds : 60,
         });
         schedule(typeof data.refreshAfterSeconds === "number" ? data.refreshAfterSeconds : 60);
       } catch {
@@ -161,12 +168,31 @@ export function MomentumRadar() {
     (tab === "reversal" && signal.stage === "momentum-reversal")
   );
   const alertEvents = feed.events.filter(event => event.alertEligible);
+  const scannerAge = feed.scanner ? (Date.now() - Date.parse(feed.scanner.lastRunAt)) / 1000 : Infinity;
+  const scannerLive = Boolean(feed.scanner?.status === "live" && scannerAge >= -30 && scannerAge <= 180);
   const connectionLabel = feed.status === "loading" ? "Loading stored signals" :
     feed.status === "unavailable" ? "Storage unavailable" :
-      feed.signals.length ? "Stored signals available" : "Storage ready · scanner pending";
-  const connectionTone = feed.status === "ready" ? feed.signals.length ? "green" : "amber" : "muted";
+      scannerLive ? "Live IEX ingestion" :
+        feed.scanner?.status === "unavailable" ? "Ingestion needs attention" : "Waiting for live ingestion";
+  const connectionTone = feed.status === "ready" ? scannerLive ? "green" : "amber" : "muted";
 
   return <div className="space-y-4">
+    {feed.scanner && <section className="panel flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4" aria-label="Momentum ingestion status">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusDot tone={scannerLive ? "green" : "amber"}/>
+          <strong className="text-sm">{scannerLive ? "Live market ingestion" : "Last ingestion needs attention"}</strong>
+          <span className="muted text-xs">IEX feed · Updated {new Date(feed.scanner.lastRunAt).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"})}</span>
+        </div>
+        <p className="muted mt-1 text-xs">{feed.scanner.freshPriceCount.toLocaleString("en-US")} fresh prices from {feed.scanner.universeCount.toLocaleString("en-US")} eligible stocks · {feed.scanner.candidateCount.toLocaleString("en-US")} candidates · {feed.scanner.assessedCount.toLocaleString("en-US")} assessed · {feed.scanner.storedCount.toLocaleString("en-US")} signals stored</p>
+        {feed.scanner.reason && <p className="mt-1 text-xs text-amber-600">{feed.scanner.reason}</p>}
+      </div>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-right text-xs sm:grid-cols-3">
+        <span><strong>{feed.scanner.freshBarsCount}</strong><span className="muted"> fresh bar sets</span></span>
+        <span><strong>{feed.scanner.baselineReadyCount}</strong><span className="muted"> baselines</span></span>
+        <span><strong>{feed.scanner.detectedCount}</strong><span className="muted"> signals</span></span>
+      </div>
+    </section>}
     <section className="panel overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] p-4 sm:p-5">
         <div className="flex items-center gap-3">
