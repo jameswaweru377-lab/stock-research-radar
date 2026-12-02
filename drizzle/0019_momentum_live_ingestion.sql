@@ -94,7 +94,7 @@ DECLARE
   v_saved integer := 0;
 BEGIN
   PERFORM radar_studio_private.check_token(p_token);
-  IF p_session_date IS NULL OR jsonb_typeof(p_baselines) <> 'array'
+  IF p_session_date IS NULL OR p_baselines IS NULL OR jsonb_typeof(p_baselines) IS DISTINCT FROM 'array'
      OR jsonb_array_length(p_baselines) > 100
   THEN
     RAISE EXCEPTION 'Invalid momentum baseline record request' USING ERRCODE = '22023';
@@ -115,7 +115,7 @@ BEGIN
 
     FOR v_element IN SELECT value FROM jsonb_array_elements(v_curve) AS curve_values(value)
     LOOP
-      IF jsonb_typeof(v_element) <> 'number' OR (v_element #>> '{}')::numeric < 0
+      IF jsonb_typeof(v_element) IS DISTINCT FROM 'number' OR (v_element #>> '{}')::numeric < 0
          OR (v_element #>> '{}')::numeric > 1000000000000
       THEN
         RAISE EXCEPTION 'Invalid same-time-of-day volume curve for %', v_symbol USING ERRCODE = '22023';
@@ -217,8 +217,8 @@ DECLARE
   ];
 BEGIN
   PERFORM radar_studio_private.check_token(p_token);
-  IF p_session_date IS NULL OR p_status NOT IN ('completed','partial','failed')
-     OR jsonb_typeof(p_metrics) <> 'object' OR (p_error IS NOT NULL AND length(p_error) > 240)
+  IF p_session_date IS NULL OR p_status IS NULL OR p_status NOT IN ('completed','partial','failed')
+     OR p_metrics IS NULL OR jsonb_typeof(p_metrics) IS DISTINCT FROM 'object' OR (p_error IS NOT NULL AND length(p_error) > 240)
   THEN
     RAISE EXCEPTION 'Invalid momentum ingestion completion request' USING ERRCODE = '22023';
   END IF;
@@ -325,7 +325,7 @@ BEGIN
       'Authorization', 'Bearer ' || v_token
     ),
     body := '{}'::jsonb,
-    timeout_milliseconds := 30000
+    timeout_milliseconds := 60000
   );
 END;
 $function$;
