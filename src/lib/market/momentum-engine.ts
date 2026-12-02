@@ -3,7 +3,7 @@
  * No network/provider calls. Inputs must come from an authorized source.
  * The score is research priority, not a probability of profit or trade advice.
  */
-export type MomentumBar = { timestamp: string; open: number; high: number; low: number; close: number; volume: number };
+export type MomentumBar = { timestamp: string; open: number; high: number; low: number; close: number; volume: number; vwap?: number | null };
 export type MomentumStage = "unusual-activity" | "early-momentum" | "confirmed-breakout" | "overextended" | "momentum-reversal" | "insufficient-data";
 export type MomentumRisk = "low-price" | "low-dollar-volume" | "liquidity-estimate-incomplete" | "wide-spread" | "spread-unavailable" | "high-volatility" | "low-float" | "dilution-risk" | "reverse-split" | "binary-event" | "halted" | "stale-data";
 export type LiquidityCoverage = "consolidated" | "single-venue" | "unknown";
@@ -89,7 +89,7 @@ function features(input: MomentumInput): MomentumFeatures | null {
   const return60m = bars.length >= 61 ? returnOver(60) : null;
   if (return1m === null || return5m === null) return null;
   const recentVolume = bars.reduce((sum, bar) => sum + bar.volume, 0);
-  const recentDollarVolume = bars.reduce((sum, bar) => sum + ((bar.high + bar.low + bar.close) / 3) * bar.volume, 0);
+  const recentDollarVolume = bars.reduce((sum, bar) => sum + (bar.vwap ?? ((bar.high + bar.low + bar.close) / 3)) * bar.volume, 0);
   if (input.sessionCumulativeVolume < recentVolume || input.sessionCumulativeTypicalDollarVolume < recentDollarVolume) return null;
   const vwap = input.sessionCumulativeTypicalDollarVolume / input.sessionCumulativeVolume;
   const previous15mHigh = bars.length >= 16 ? Math.max(...bars.slice(-16, -1).map(bar => bar.high)) : null;
