@@ -11,12 +11,28 @@ export type MarketMover = {
   volume: number;
   turnover: number;
   splitAdjusted: boolean;
+  priceSource: "trade" | "minute-bar";
+};
+export type MomentumMarketCandidate = {
+  symbol: string;
+  name: string;
+  exchange: string;
+  price: number;
+  asOf: string;
+  dailyPercentChange: number;
+  minuteChangePct: number | null;
+  minuteVolume: number;
+  turnover: number;
+  sessionCumulativeVolume: number;
+  sessionCumulativeTypicalDollarVolume: number | null;
+  spreadBps: number | null;
 };
 export type MarketMoverCoverage = {
   activeUsEquityAssets: number;
   eligibleCommonStocks: number;
   returnedSnapshots: number;
   freshTrades: number;
+  freshMinuteBars: number;
   staleOrInvalid: number;
   missingSnapshots: number;
   excludedAssets: number;
@@ -34,6 +50,7 @@ export type MarketMoversResult = {
   coverage: MarketMoverCoverage;
   gainers: MarketMover[];
   losers: MarketMover[];
+  momentumCandidates: MomentumMarketCandidate[];
   reason: string | null;
 };
 
@@ -51,7 +68,7 @@ const source = "IEX snapshots across active US common-stock universe" as const;
 
 const emptyCoverage = (): MarketMoverCoverage => ({
   activeUsEquityAssets: 0, eligibleCommonStocks: 0, returnedSnapshots: 0,
-  freshTrades: 0, staleOrInvalid: 0, missingSnapshots: 0, excludedAssets: 0,
+  freshTrades: 0, freshMinuteBars: 0, staleOrInvalid: 0, missingSnapshots: 0, excludedAssets: 0,
   splitAdjustedStocks: 0, corporateActionsVerified: false,
 });
 function sessionFor(now: Date): { session: "regular" | "last-completed"; date: string | null } {
@@ -71,7 +88,7 @@ function unavailable(now: Date, reason: string, coverage = emptyCoverage()): Mar
   const expected = sessionFor(now);
   return {
     status: "unavailable", source, feed: "IEX", session: expected.session, sessionDate: expected.date,
-    lastUpdated: null, checkedAt: now.toISOString(), coverage, gainers: [], losers: [], reason,
+    lastUpdated: null, checkedAt: now.toISOString(), coverage, gainers: [], losers: [], momentumCandidates: [], reason,
   };
 }
 function record(value: unknown): Record<string, unknown> | null {
@@ -128,30 +145,40 @@ export function normalizeIexMarketMovers(assetsPayload: unknown, snapshotsPayloa
   const invalidSplits = new Set(invalidSplitSymbols);
   const gainers: MarketMover[] = [];
   const losers: MarketMover[] = [];
+  const momentumPool: MomentumMarketCandidate[] = [];
   let lastUpdatedMs = 0;
 
   for (const [symbol, asset] of assetIndex) {
     const snapshot = record(snapshots[symbol]);
     if (!snapshot) continue;
     const trade = record(snapshot.latestTrade);
+    const minute = record(snapshot.minuteBar);
     const daily = record(snapshot.dailyBar);
     const previous = record(snapshot.prevDailyBar);
-    if (!trade || !daily || !previous || !validPositive(trade.p) || !validPositive(previous.c) ||
-        !validPositive(daily.c) || !validVolume(daily.v) || typeof trade.t !== "string" ||
-        typeof daily.t !== "string" || typeof previous.t !== "string" ||
-        !Number.isFinite(Date.parse(trade.t)) || !Number.isFinite(Date.parse(daily.t)) ||
-        !Number.isFinite(Date.parse(previous.t))) {
+    if (!daily || !previous || !validPositive(previous.c) || !validPositive(daily.c) ||
+        !validVolume(daily.v) || typeof daily.t !== "string" || typeof previous.t !== "string" ||
+        !Number.isFinite(Date.parse(daily.t)) || !Number.isFinite(Date.parse(previous.t))) {
       coverage.staleOrInvalid++;
       continue;
     }
 
-    const tradeTime = new Date(trade.t);
-    const tradeDate = sessionDateOf(trade.t);
     const dailyDate = sessionDateOf(daily.t);
     const previousDate = sessionDateOf(previous.t);
-    const ageMs = now.valueOf() - tradeTime.valueOf();
-    if (tradeDate !== sessionDate || dailyDate !== sessionDate || previousDate !== previousSessionDate ||
-        !marketSessionOpen(tradeTime) || ageMs < -30_000 || (expected.session === "regular" && ageMs > MAX_TRADE_AGE_MS)) {
+    if (dailyDate !== sessionDate || previousDate !== previousSessionDate) {
+      coverage.staleOrInvalid++;
+      continue;
+    }
+    const tradeTime = typeof trade?.t === "string" && Number.isFinite(Date.parse(trade.t)) ? new Date(trade.t) : null;
+    const minuteTime = typeof minute?.t === "string" && Number.isFinite(Date.parse(minute.t)) ? new Date(minute.t) : null;
+    const tradeAge = tradeTime ? now.valueOf() - tradeTime.valueOf() : Infinity;
+    const minuteAge = minuteTime ? now.valueOf() - minuteTime.valueOf() : Infinity;
+    const tradeFresh = Boolean(tradeTime && validPositive(trade?.p) && sessionDateOf(trade.t) === sessionDate &&
+      marketSessionOpen(tradeTime) && tradeAge >= -30_000 &&
+      (expected.session !== "regular" || tradeAge <= MAX_TRADE_AGE_MS));
+    const minuteFresh = Boolean(minuteTime && validPositive(minute?.c) && validPositive(minute?.o) &&
+      sessionDateOf(minute.t) === sessionDate && marketSessionOpen(minuteTime) &&
+      minuteAge >= -30_000 && (expected.session !== "regular" || minuteAge <= MAX_TRADE_AGE_MS));
+    if (!tradeFresh && !minuteFresh) {
       coverage.staleOrInvalid++;
       continue;
     }
@@ -165,33 +192,69 @@ export function normalizeIexMarketMovers(assetsPayload: unknown, snapshotsPayloa
       coverage.staleOrInvalid++;
       continue;
     }
+    const priceSource = tradeFresh ? "trade" : "minute-bar";
+    const price = tradeFresh ? Number(trade?.p) : Number(minute?.c);
+    const asOf = tradeFresh ? tradeTime!.toISOString() : minuteTime!.toISOString();
     const adjustedPreviousClose = previous.c * splitFactor;
-    const change = trade.p - adjustedPreviousClose;
+    const change = price - adjustedPreviousClose;
     const percentChange = (change / adjustedPreviousClose) * 100;
-    const turnover = daily.v * trade.p;
+    const turnover = daily.v * price;
     if (!Number.isFinite(change) || !Number.isFinite(percentChange) || !Number.isFinite(turnover)) {
       coverage.staleOrInvalid++;
       continue;
     }
-    coverage.freshTrades++;
-    lastUpdatedMs = Math.max(lastUpdatedMs, tradeTime.valueOf());
+    if (tradeFresh) coverage.freshTrades++;
+    else coverage.freshMinuteBars++;
+    lastUpdatedMs = Math.max(lastUpdatedMs, Date.parse(asOf));
     const mover: MarketMover = {
       symbol, name: asset.name, exchange: asset.exchange,
-      price: trade.p, change, percentChange, volume: daily.v, turnover, splitAdjusted: splitFactor !== 1,
+      price, change, percentChange, volume: daily.v, turnover,
+      splitAdjusted: splitFactor !== 1, priceSource,
     };
     if (percentChange > 0) gainers.push(mover);
     else if (percentChange < 0) losers.push(mover);
+
+    const minuteChangePct = minuteFresh ? ((Number(minute?.c) / Number(minute?.o)) - 1) * 100 : null;
+    const quote = record(snapshot.latestQuote);
+    const bid = quote?.bp, ask = quote?.ap;
+    const spreadBps = validPositive(bid) && validPositive(ask) && ask >= bid
+      ? ((ask - bid) / ((ask + bid) / 2)) * 10_000 : null;
+    const sessionVwap = typeof daily.vw === "number" && Number.isFinite(daily.vw) && daily.vw > 0 ? daily.vw : null;
+    momentumPool.push({
+      symbol, name: asset.name, exchange: asset.exchange, price, asOf,
+      dailyPercentChange: percentChange, minuteChangePct,
+      minuteVolume: validVolume(minute?.v) ? minute.v : 0,
+      turnover, sessionCumulativeVolume: daily.v,
+      sessionCumulativeTypicalDollarVolume: sessionVwap === null ? null : sessionVwap * daily.v,
+      spreadBps,
+    });
   }
 
-  if (!coverage.freshTrades) {
-    return unavailable(now, "No eligible common stocks had a verified IEX trade in the expected US session.", coverage);
+  const freshPrices = coverage.freshTrades + coverage.freshMinuteBars;
+  if (!freshPrices) {
+    return unavailable(now, "No eligible common stocks had a fresh verified IEX trade or minute bar in the expected US session.", coverage);
   }
   gainers.sort((a, b) => b.percentChange - a.percentChange || a.symbol.localeCompare(b.symbol));
   losers.sort((a, b) => a.percentChange - b.percentChange || a.symbol.localeCompare(b.symbol));
+  const selected = new Map<string, MomentumMarketCandidate>();
+  const addLeaders = (rows:MomentumMarketCandidate[],limit:number) => {
+    for (const row of rows.slice(0,limit)) {
+      if (selected.size >= 360) break;
+      if (!selected.has(row.symbol)) selected.set(row.symbol,row);
+    }
+  };
+  addLeaders([...momentumPool].sort((a,b)=>b.dailyPercentChange-a.dailyPercentChange||a.symbol.localeCompare(b.symbol)),120);
+  addLeaders(momentumPool.filter(row=>row.minuteChangePct!==null&&row.minuteChangePct>0)
+    .sort((a,b)=>(b.minuteChangePct??0)-(a.minuteChangePct??0)||a.symbol.localeCompare(b.symbol)),120);
+  addLeaders([...momentumPool].sort((a,b)=>b.turnover-a.turnover||a.symbol.localeCompare(b.symbol)),80);
+  addLeaders([...momentumPool].sort((a,b)=>b.minuteVolume-a.minuteVolume||a.symbol.localeCompare(b.symbol)),80);
+  addLeaders(momentumPool.filter(row=>row.minuteChangePct!==null&&row.minuteChangePct<0)
+    .sort((a,b)=>(a.minuteChangePct??0)-(b.minuteChangePct??0)||a.symbol.localeCompare(b.symbol)),40);
   return {
     status: "ok", source, feed: "IEX", session: expected.session, sessionDate,
     lastUpdated: new Date(lastUpdatedMs).toISOString(), checkedAt: now.toISOString(), coverage,
-    gainers: gainers.slice(0, 10), losers: losers.slice(0, 10), reason: null,
+    gainers: gainers.slice(0, 20), losers: losers.slice(0, 20),
+    momentumCandidates:[...selected.values()], reason: null,
   };
 }
 
