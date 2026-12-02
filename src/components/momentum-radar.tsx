@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 type SignalTab = "all" | "early" | "breakout" | "extended" | "reversal";
@@ -177,13 +178,13 @@ export function MomentumRadar() {
             <p className="muted text-xs">Early detection across eligible US-listed equities</p>
           </div>
         </div>
-        <span className="badge" data-status={connectionTone}><StatusDot tone={connectionTone}/>{connectionLabel}</span>
+        <div className="flex items-center gap-3"><Link href="/market-movers" className="text-xs font-semibold text-[var(--accent)] no-underline hover:underline">Daily Top Gainers →</Link><span className="badge" data-status={connectionTone}><StatusDot tone={connectionTone}/>{connectionLabel}</span></div>
       </div>
       <div className="grid grid-cols-2 gap-px bg-[var(--line)] sm:grid-cols-4">
         {[
-          ["Signal universe", "US equities", "Coverage awaits feed integration"],
+          ["Signal universe", "US equities", "Full IEX universe, high-activity candidates"],
           ["Signal stages", "5 stages", "Unusual activity to reversal"],
-          ["Detection windows", "1m to 1h", "Longer windows unlock as bars arrive"],
+          ["Detection windows", "1m to 1h", "Live one-minute bars and historical baselines"],
           ["Persistence", "60 days", "Stage history and deduplication"],
         ].map(([label, value, detail]) => <div key={label} className="bg-[var(--panel)] p-3 sm:p-4">
           <p className="muted text-xs">{label}</p><p className="mt-1 font-semibold text-sm">{value}</p><p className="muted mt-1 text-[11px]">{detail}</p>
