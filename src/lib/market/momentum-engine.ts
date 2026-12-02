@@ -12,6 +12,7 @@ export type MomentumInput = {
   bars: MomentumBar[];
   /** Bar resolution used for the supplied sequence. */
   barIntervalMinutes?: 1 | 5;
+  asOfTimestamp?: string;
   /** Timestamp of the regular-session open; bars must begin here for a true session VWAP. */
   sessionStartTimestamp: string;
   /** Cumulative session volume, including bars before the rolling feature window. */
@@ -28,7 +29,7 @@ export type MomentumInput = {
   riskEvidence?: Partial<Record<Exclude<MomentumRisk, "low-price" | "low-dollar-volume" | "liquidity-estimate-incomplete" | "wide-spread" | "spread-unavailable" | "high-volatility" | "low-float">, boolean>>;
 };
 export type MomentumFeatures = {
-  lastPrice: number; return1m: number | null; return5m: number; return15m: number | null; return60m: number | null;
+  lastPrice: number; lastBarAt: string; return1m: number | null; return5m: number; return15m: number | null; return60m: number | null;
   acceleration5m: number; relativeVolume: number; vwap: number; distanceFromVwap: number;
   rsi14: number | null; previous15mHigh: number | null; brokePrevious15mHigh: boolean;
   averageDailyDollarVolume: number; spreadBps: number | null;
@@ -106,7 +107,7 @@ function features(input: MomentumInput): MomentumFeatures | null {
   const acceleration5m = return15m === null ? 0 : return5m - return15m / 3;
   if (![vwap, relativeVolume, distanceFromVwap, acceleration5m].every(validNumber) || vwap <= 0 || (previous15mHigh !== null && !validNumber(previous15mHigh))) return null;
   return {
-    lastPrice: last.close, return1m, return5m, return15m, return60m,
+    lastPrice: last.close, lastBarAt: last.timestamp, return1m, return5m, return15m, return60m,
     acceleration5m, relativeVolume, vwap, distanceFromVwap,
     rsi14: bars.length >= 15 ? rsi(bars.slice(-15).map(bar => bar.close)) : null,
     previous15mHigh, brokePrevious15mHigh: previous15mHigh !== null && last.close > previous15mHigh,
@@ -126,7 +127,7 @@ function score(f: MomentumFeatures): MomentumScoreComponents {
 }
 export function assessMomentum(input: MomentumInput, thresholds: MomentumThresholds = DEFAULT_MOMENTUM_THRESHOLDS): MomentumAssessment {
   const symbol = typeof input.symbol === "string" ? input.symbol.trim().toUpperCase() : "";
-  const asOf = input.bars?.at(-1)?.timestamp ?? null;
+  const asOf = input.asOfTimestamp ?? input.bars?.at(-1)?.timestamp ?? null;
   const fail = (reason: string): MomentumAssessment => ({
     symbol, stage: "insufficient-data", score: null, components: null, features: null,
     riskFlags: ["stale-data"], eligible: false, reasons: [reason], asOf,
