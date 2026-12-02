@@ -1,5 +1,5 @@
 import { accessCookie, ownerFor, privateEnabled } from "../../../lib/private-session";
-import { readMomentumSignals } from "../../../lib/market/momentum-store.server";
+import { readMomentumIngestionHealth, readMomentumSignals } from "../../../lib/market/momentum-store.server";
 import { marketSessionOpen } from "../../../lib/studio/market-session";
 
 export const dynamic = "force-dynamic";
@@ -21,8 +21,8 @@ export async function GET(request: Request) {
     const cookies = request.headers.get("cookie")?.split(";").map(value => value.trim()).filter(value => value.startsWith(accessCookie + "=")) ?? [];
     const token = cookies.length === 1 ? cookies[0].slice(accessCookie.length + 1) : null;
     if (!await ownerFor(token)) return fail(401, "Sign in to view private Momentum Radar signals.");
-    const result = await readMomentumSignals();
-    return Response.json({ ...result, refreshAfterSeconds: marketSessionOpen(new Date()) ? 10 : 60 }, { status: result.status === "ready" ? 200 : 503, headers });
+    const [result, ingestion] = await Promise.all([readMomentumSignals(), readMomentumIngestionHealth()]);
+    return Response.json({ ...result, ingestion, refreshAfterSeconds: marketSessionOpen(new Date()) ? 10 : 60 }, { status: result.status === "ready" ? 200 : 503, headers });
   } catch {
     return fail(503, "Persisted Momentum Radar signals are temporarily unavailable.");
   }
