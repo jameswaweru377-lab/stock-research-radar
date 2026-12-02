@@ -80,6 +80,7 @@ export function buildMomentumInput(options: Options): MomentumInputBuildResult {
       symbol,
       bars: tail,
       barIntervalMinutes: intervalMinutes,
+      asOfTimestamp: now.toISOString(),
       sessionStartTimestamp: options.sessionStartTimestamp,
       sessionCumulativeVolume: finalCumulativeVolume,
       sessionCumulativeTypicalDollarVolume: finalCumulativeTypicalDollarVolume,
