@@ -1,7 +1,7 @@
 /** Scheduled live Momentum Radar ingestion. Uses the existing free Alpaca IEX feed and Supabase storage. */
 import { marketSessionDate, marketSessionOpen } from "../studio/market-session";
 import {
-  getAlpacaCachedMomentumUniverse,
+  getCachedAlpacaMomentumUniverse,
   getAlpacaHistoricalMomentumBars,
   getAlpacaMomentumSnapshots,
   getAlpacaRecentMomentumBars,
@@ -214,6 +214,9 @@ export async function runLiveMomentumIngestion(deps:Dependencies={}):Promise<Mom
       return {status:"unavailable",sessionDate,metrics,reason:snapshots.reason??"Current IEX quote snapshots are unavailable."};
     }
     const intervalIndex=Math.floor((now.valueOf()-Date.parse(sessionStart))/300_000);
+    const baselineReadyCount=symbols.filter(symbol=>baselineForIndex(baselineMap[symbol],intervalIndex)!==null).length;
+    metrics.baselineReady=baselineReadyCount;
+    metrics.baselinePending=Math.max(0,candidates.length-baselineReadyCount);
     const observations:MomentumCandidateObservation[]=[];
     for(const symbol of symbols){
       const baseline=baselineForIndex(baselineMap[symbol],intervalIndex);
@@ -227,15 +230,15 @@ export async function runLiveMomentumIngestion(deps:Dependencies={}):Promise<Mom
         spreadBps:quoteSpread(snapshot,now),maxBarAgeSeconds:600,
       });
     }
-    metrics.baselineReady=observations.length;
-    metrics.baselinePending=Math.max(0,candidates.length-observations.length);
     const batch=await (deps.assess??runMomentumAssessmentBatch)(observations,{clock:()=>now});
     metrics.assessed=batch.assessed;metrics.detected=batch.detected;metrics.stored=batch.stored;
-    metrics.skipped=batch.skipped+metrics.baselinePending;metrics.storageFailedBatches=batch.storageFailedBatches;
-    const status=batch.status==="unavailable"||batch.status==="partial"||metrics.baselinePending>0||baselineWriteFailed?"partial":"completed";
+    metrics.skipped=batch.skipped+Math.max(0,baselineReadyCount-observations.length)+metrics.baselinePending;metrics.storageFailedBatches=batch.storageFailedBatches;
+    const currentDataPending=baselineReadyCount>observations.length;
+    const status=batch.status==="unavailable"||batch.status==="partial"||metrics.baselinePending>0||currentDataPending||baselineWriteFailed?"partial":"completed";
     const reason=status==="completed"?null:
       baselineWriteFailed?"Some historical IEX baselines could not be persisted.":
-      metrics.baselinePending>0?"Some candidates are waiting for five valid prior IEX sessions or complete current bars.":
+      metrics.baselinePending>0?"Some candidates are waiting for five valid prior IEX sessions or a same-time-of-day baseline.":
+      currentDataPending?"Some candidates do not yet have six consecutive current-session IEX bars or a fresh quote snapshot.":
       batch.storageFailedBatches>0?"Some momentum signals could not be stored.":
       batch.status==="unavailable"?"Momentum assessment batch was unavailable.":"Some candidates were skipped.";
     await finish(sessionDate,status,metrics,reason,deps.finish);finished=true;
