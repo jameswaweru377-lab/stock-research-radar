@@ -71,6 +71,7 @@ export function computeMomentumBaseline(
     if (!Number.isFinite(start) || new Date(start).toISOString().slice(0, 10) !== session.sessionDate || !Array.isArray(session.bars) || !session.bars.length) continue;
     const seen = new Set<number>();
     let total = 0;
+    let lastMinuteIndex = -1;
     let valid = true;
     for (const bar of session.bars) {
       if (!validBar(bar)) { valid = false; break; }
@@ -80,9 +81,11 @@ export function computeMomentumBaseline(
         valid = false; break;
       }
       seen.add(minuteIndex);
+      lastMinuteIndex = Math.max(lastMinuteIndex, minuteIndex);
       if (minuteIndex <= currentMinuteIndex) total += bar.volume;
     }
-    if (valid && Number.isFinite(total) && total > 0) volumeSamples.push(total);
+    // Exclude early-close or incomplete sessions that do not reach the same time bucket.
+    if (valid && lastMinuteIndex >= currentMinuteIndex && Number.isFinite(total) && total > 0) volumeSamples.push(total);
   }
 
   const dollarSamples: number[] = [];
