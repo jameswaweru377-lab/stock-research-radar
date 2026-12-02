@@ -23,9 +23,9 @@ export type MarketMoverCoverage = {
   splitAdjustedStocks: number;
   corporateActionsVerified: boolean;
 };
-export type MarketMoversResult = {
+export type MarketMoversFeedResult = {
   status: "ok" | "unavailable";
-  source: "IEX snapshots across active US common-stock universe";
+  source: string;
   feed: "IEX" | "Delayed SIP";
   session: "regular" | "last-completed";
   sessionDate: string | null;
@@ -35,8 +35,10 @@ export type MarketMoversResult = {
   gainers: MarketMover[];
   losers: MarketMover[];
   reason: string | null;
-  broadMarket?: Omit<MarketMoversResult, "broadMarket" | "liveIex"> | null;
-  liveIex?: Omit<MarketMoversResult, "broadMarket" | "liveIex"> | null;
+};
+export type MarketMoversResult = MarketMoversFeedResult & {
+  broadMarket?: MarketMoversFeedResult | null;
+  liveIex?: MarketMoversFeedResult | null;
 };
 
 type Env = Record<string, string | undefined>;
@@ -269,7 +271,7 @@ async function loadSnapshotBatch(symbols: string[], env: Env, fetcher: typeof fe
     cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
   });
   const payload = record(await boundedJson(response, MAX_SNAPSHOT_BYTES));
-  if (!payload) throw new Error("Alpaca returned an invalid IEX snapshot response.");
+  if (!payload) throw new Error("Alpaca returned an invalid " + feed + " snapshot response.");
   return payload;
 }
 
