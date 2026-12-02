@@ -25,7 +25,7 @@ export type LatestBarsResult = {
 };
 type Dependencies = { env?: Record<string, string | undefined>; fetcher?: typeof fetch; clock?: () => Date };
 const SYMBOL = /^[A-Z][A-Z0-9.-]{0,14}$/;
-const LISTED_EXCHANGES = new Set(["NASDAQ", "NYSE", "AMEX"]);
+const LISTED_EXCHANGES = new Set(["NASDAQ", "NYSE", "AMEX", "NYSEAMERICAN", "NYSEARCA", "ARCA", "BATS", "CBOE"]);
 const COMMON_EQUITY = /\b(common stock|common shares?|ordinary shares?|ordinary share|american depositary shares?)\b/i;
 const EXCLUDED_SECURITY = /\b(warrants?|units?|rights?|preferred|etf|etn|fund|trust|notes?|bonds?|debentures?|index|portfolio)\b/i;
 const MAX_ASSET_BYTES = 16 * 1024 * 1024;
@@ -213,4 +213,224 @@ const cachedMomentumUniverse = unstable_cache(async () => {
 export async function getCachedAlpacaMomentumUniverse(): Promise<MomentumUniverseResult> {
   try { return await cachedMomentumUniverse(); }
   catch { return emptyUniverse("Cached Alpaca active-equity universe is unavailable."); }
+}
+
+
+export type MomentumRecentBarsResult = {
+  status: "ok" | "unavailable";
+  feed: "IEX";
+  requestedCount: number;
+  barsBySymbol: Record<string, MomentumBar[]>;
+  staleCount: number;
+  missingCount: number;
+  invalidCount: number;
+  batches: number;
+  reason: string | null;
+};
+export type MomentumSnapshot = {
+  dailyVolume: number;
+  dailyVwap: number;
+  dailyBarAt: string;
+  quoteBid: number | null;
+  quoteAsk: number | null;
+  quoteAt: string | null;
+};
+export type MomentumSnapshotsResult = {
+  status: "ok" | "unavailable";
+  snapshots: Record<string, MomentumSnapshot>;
+  missingCount: number;
+  invalidCount: number;
+  batches: number;
+  reason: string | null;
+};
+export type MomentumHistoricalBarsResult = {
+  status: "ok" | "unavailable";
+  barsBySymbol: Record<string, MomentumBar[]>;
+  barCount: number;
+  pages: number;
+  reason: string | null;
+};
+const MAX_HISTORICAL_BAR_BYTES = 8 * 1024 * 1024;
+const emptyRecent = (count:number,batches:number,reason:string):MomentumRecentBarsResult=>({
+  status:"unavailable",feed:"IEX",requestedCount:count,barsBySymbol:{},staleCount:0,missingCount:0,invalidCount:0,batches,reason,
+});
+function parseBarsMap(payload:unknown):{bars:Record<string,unknown[]>;nextPageToken:string|null}|null{
+  if(typeof payload!=="object"||payload===null||Array.isArray(payload))return null;
+  const row=payload as Record<string,unknown>;
+  const raw=row.bars;
+  if(typeof raw!=="object"||raw===null||Array.isArray(raw))return null;
+  const bars:Record<string,unknown[]>={};
+  for(const [symbol,value] of Object.entries(raw)){
+    if(!Array.isArray(value))return null;
+    bars[symbol]=value;
+  }
+  const token=row.next_page_token;
+  if(token!==undefined&&token!==null&&typeof token!=="string")return null;
+  return {bars,nextPageToken:typeof token==="string"?token:null};
+}
+async function fetchHistoricalBarsPage(
+  symbols:string[],start:string,end:string,timeframe:"1Min"|"5Min",pageToken:string|null,
+  auth:{key:string;secret:string},fetcher:typeof fetch,limit:number,
+):Promise<{bars:Record<string,unknown[]>;nextPageToken:string|null}>{
+  const url=new URL("https://data.alpaca.markets/v2/stocks/bars");
+  url.searchParams.set("symbols",symbols.join(","));
+  url.searchParams.set("timeframe",timeframe);
+  url.searchParams.set("start",start);
+  url.searchParams.set("end",end);
+  url.searchParams.set("feed","iex");
+  url.searchParams.set("adjustment","split");
+  url.searchParams.set("currency","USD");
+  url.searchParams.set("sort","asc");
+  url.searchParams.set("limit",String(limit));
+  if(pageToken)url.searchParams.set("page_token",pageToken);
+  const response=await fetcher(url,{
+    method:"GET",headers:{"APCA-API-KEY-ID":auth.key,"APCA-API-SECRET-KEY":auth.secret,Accept:"application/json"},
+    cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12_000),
+  });
+  if(!response.ok){
+    await response.body?.cancel().catch(()=>undefined);
+    throw new Error(response.status===401||response.status===403?"Alpaca IEX historical-bar access is unavailable.":"Alpaca historical-bar request failed.");
+  }
+  const parsed=parseBarsMap(await readJson(response,MAX_HISTORICAL_BAR_BYTES));
+  if(!parsed)throw new Error("Alpaca returned an invalid historical-bar response.");
+  return parsed;
+}
+export async function getAlpacaRecentMomentumBars(
+  symbols:string[],startTimestamp:string,endTimestamp:string,timeframe:"1Min"|"5Min",deps:Dependencies & {maxAgeSeconds?:number;maxPages?:number}={},
+):Promise<MomentumRecentBarsResult>{
+  const unique=[...new Set(symbols.map(symbol=>typeof symbol==="string"?symbol.trim().toUpperCase():""))];
+  if(!symbols.length||symbols.length>15_000||unique.some(symbol=>!SYMBOL.test(symbol))||
+    !Number.isFinite(Date.parse(startTimestamp))||!Number.isFinite(Date.parse(endTimestamp))||Date.parse(startTimestamp)>=Date.parse(endTimestamp)){
+    return emptyRecent(symbols.length,0,"Invalid symbol batch or historical-bar window.");
+  }
+  const env=deps.env??process.env,auth=credentials(env);
+  const batches:string[][]=[];
+  for(let i=0;i<unique.length;i+=BATCH_SIZE)batches.push(unique.slice(i,i+BATCH_SIZE));
+  if(!auth)return emptyRecent(unique.length,batches.length,"Alpaca server credentials are not configured.");
+  const now=deps.clock?.()??new Date(),maxAgeSeconds=deps.maxAgeSeconds??600,maxPages=deps.maxPages??2;
+  if(!Number.isFinite(now.valueOf())||!Number.isSafeInteger(maxAgeSeconds)||maxAgeSeconds<60||maxAgeSeconds>1800||
+    !Number.isSafeInteger(maxPages)||maxPages<1||maxPages>5)return emptyRecent(unique.length,batches.length,"Invalid bar freshness or pagination limits.");
+  const barsBySymbol:Record<string,MomentumBar[]>={};
+  let staleCount=0,missingCount=0,invalidCount=0;
+  try{
+    for(let i=0;i<batches.length;i+=CONCURRENCY){
+      const group=batches.slice(i,i+CONCURRENCY);
+      const results=await Promise.all(group.map(async batch=>{
+        let pageToken:string|null=null,pages=0;
+        const combined:Record<string,unknown[]>={};
+        do{
+          const page=await fetchHistoricalBarsPage(batch,startTimestamp,endTimestamp,timeframe,pageToken,auth,deps.fetcher??fetch,Math.min(10_000,batch.length*(timeframe==="1Min"?61:16)+100));
+          for(const [symbol,rows] of Object.entries(page.bars))combined[symbol]=[...(combined[symbol]??[]),...rows];
+          pageToken=page.nextPageToken;
+          pages++;
+          if(pageToken&&pages>=maxPages)throw new Error("Alpaca recent-bar response exceeded the bounded page limit.");
+        }while(pageToken);
+        return combined;
+      }));
+      group.forEach((batch,index)=>{
+        const responseBars=results[index];
+        for(const symbol of batch){
+          if(!Object.hasOwn(responseBars,symbol)){missingCount++;continue;}
+          const raw=responseBars[symbol];
+          const parsed=raw.map(parseBar);
+          const valid=parsed.filter((bar):bar is MomentumBar=>bar!==null).sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp));
+          invalidCount+=raw.length-valid.length;
+          const fresh=valid.filter(bar=>{
+            const stamp=Date.parse(bar.timestamp),age=(now.valueOf()-stamp)/1000;
+            return stamp>=Date.parse(startTimestamp)&&stamp<=Date.parse(endTimestamp)&&age>=-30&&age<=maxAgeSeconds;
+          });
+          if(!fresh.length){staleCount++;continue;}
+          barsBySymbol[symbol]=fresh;
+        }
+      });
+    }
+    return {status:"ok",feed:"IEX",requestedCount:unique.length,barsBySymbol,staleCount,missingCount,invalidCount,batches:batches.length,reason:null};
+  }catch(error){
+    return emptyRecent(unique.length,batches.length,error instanceof Error?error.message:"Alpaca recent IEX bars unavailable.");
+  }
+}
+export async function getAlpacaHistoricalMomentumBars(
+  symbols:string[],startTimestamp:string,endTimestamp:string,timeframe:"1Min"|"5Min",deps:Dependencies & {maxPages?:number}={},
+):Promise<MomentumHistoricalBarsResult>{
+  const unique=[...new Set(symbols.map(symbol=>typeof symbol==="string"?symbol.trim().toUpperCase():""))];
+  if(!symbols.length||symbols.length>300||unique.some(symbol=>!SYMBOL.test(symbol))||
+    !Number.isFinite(Date.parse(startTimestamp))||!Number.isFinite(Date.parse(endTimestamp))||Date.parse(startTimestamp)>=Date.parse(endTimestamp)){
+    return {status:"unavailable",barsBySymbol:{},barCount:0,pages:0,reason:"Invalid candidate symbols or historical-bar window."};
+  }
+  const auth=credentials(deps.env??process.env);
+  if(!auth)return {status:"unavailable",barsBySymbol:{},barCount:0,pages:0,reason:"Alpaca server credentials are not configured."};
+  const maxPages=deps.maxPages??8;
+  if(!Number.isSafeInteger(maxPages)||maxPages<1||maxPages>12)return {status:"unavailable",barsBySymbol:{},barCount:0,pages:0,reason:"Invalid historical pagination limit."};
+  const barsBySymbol:Record<string,MomentumBar[]>={};
+  let pageToken:string|null=null,pages=0,barCount=0;
+  try{
+    do{
+      const page=await fetchHistoricalBarsPage(unique,startTimestamp,endTimestamp,timeframe,pageToken,auth,deps.fetcher??fetch,10_000);
+      for(const [symbol,rows] of Object.entries(page.bars)){
+        if(!unique.includes(symbol))continue;
+        const parsed=rows.map(parseBar).filter((bar):bar is MomentumBar=>bar!==null);
+        barsBySymbol[symbol]=[...(barsBySymbol[symbol]??[]),...parsed];
+        barCount+=parsed.length;
+        if(barCount>100_000)throw new Error("Alpaca historical momentum batch exceeded its 100,000-bar safety limit.");
+      }
+      pageToken=page.nextPageToken;
+      pages++;
+      if(pageToken&&pages>=maxPages)throw new Error("Alpaca historical momentum batch exceeded its bounded page limit.");
+    }while(pageToken);
+    for(const rows of Object.values(barsBySymbol))rows.sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp));
+    return {status:"ok",barsBySymbol,barCount,pages,reason:null};
+  }catch(error){
+    return {status:"unavailable",barsBySymbol:{},barCount:0,pages,reason:error instanceof Error?error.message:"Alpaca historical momentum bars unavailable."};
+  }
+}
+export async function getAlpacaMomentumSnapshots(
+  symbols:string[],deps:Dependencies={},
+):Promise<MomentumSnapshotsResult>{
+  const unique=[...new Set(symbols.map(symbol=>typeof symbol==="string"?symbol.trim().toUpperCase():""))];
+  if(symbols.length===0||symbols.length>300||unique.some(symbol=>!SYMBOL.test(symbol))){
+    return {status:"unavailable",snapshots:{},missingCount:0,invalidCount:0,batches:0,reason:"Invalid momentum snapshot symbol batch."};
+  }
+  const auth=credentials(deps.env??process.env);
+  if(!auth)return {status:"unavailable",snapshots:{},missingCount:0,invalidCount:0,batches:1,reason:"Alpaca server credentials are not configured."};
+  try{
+    const url=new URL("https://data.alpaca.markets/v2/stocks/snapshots");
+    url.searchParams.set("symbols",unique.join(","));
+    url.searchParams.set("feed","iex");
+    url.searchParams.set("currency","USD");
+    const response=await (deps.fetcher??fetch)(url,{
+      method:"GET",headers:{"APCA-API-KEY-ID":auth.key,"APCA-API-SECRET-KEY":auth.secret,Accept:"application/json"},
+      cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10_000),
+    });
+    if(!response.ok){await response.body?.cancel().catch(()=>undefined);throw new Error(response.status===401||response.status===403?"Alpaca IEX snapshot access is unavailable.":"Alpaca momentum snapshot request failed.");}
+    const payload=await readJson(response,4*1024*1024);
+    if(typeof payload!=="object"||payload===null||Array.isArray(payload))throw new Error("Alpaca returned an invalid momentum snapshot response.");
+    const snapshots:Record<string,MomentumSnapshot>={};
+    let missingCount=0,invalidCount=0;
+    const rows=payload as Record<string,unknown>;
+    for(const symbol of unique){
+      if(!Object.hasOwn(rows,symbol)){missingCount++;continue;}
+      const snapshot=rows[symbol] as Record<string,unknown>|null;
+      const daily=snapshot&&typeof snapshot==="object"&&!Array.isArray(snapshot)?snapshot.dailyBar as Record<string,unknown>|null:null;
+      const quote=snapshot&&typeof snapshot==="object"&&!Array.isArray(snapshot)?snapshot.latestQuote as Record<string,unknown>|null:null;
+      if(!daily||typeof daily!=="object"||!Number.isSafeInteger(daily.v)||Number(daily.v)<=0||
+        typeof daily.vw!=="number"||!Number.isFinite(daily.vw)||daily.vw<=0||
+        typeof daily.t!=="string"||!Number.isFinite(Date.parse(daily.t))){
+        invalidCount++;continue;
+      }
+      let quoteBid:number|null=null,quoteAsk:number|null=null,quoteAt:string|null=null;
+      if(quote&&typeof quote==="object"&&!Array.isArray(quote)&&
+        typeof quote.bp==="number"&&Number.isFinite(quote.bp)&&quote.bp>0&&
+        typeof quote.ap==="number"&&Number.isFinite(quote.ap)&&quote.ap>=quote.bp&&
+        typeof quote.t==="string"&&Number.isFinite(Date.parse(quote.t))){
+        quoteBid=quote.bp;quoteAsk=quote.ap;quoteAt=new Date(quote.t).toISOString();
+      }
+      snapshots[symbol]={
+        dailyVolume:Number(daily.v),dailyVwap:daily.vw,dailyBarAt:new Date(daily.t).toISOString(),
+        quoteBid,quoteAsk,quoteAt,
+      };
+    }
+    return {status:"ok",snapshots,missingCount,invalidCount,batches:1,reason:null};
+  }catch(error){
+    return {status:"unavailable",snapshots:{},missingCount:0,invalidCount:0,batches:1,reason:error instanceof Error?error.message:"Alpaca momentum snapshots unavailable."};
+  }
 }
