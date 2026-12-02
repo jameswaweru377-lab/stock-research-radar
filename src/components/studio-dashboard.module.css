@@ -504,6 +504,7 @@
 .dashboard .titleIcon{display:none;}
 .investmentGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
 .investmentGrid > section:not(.investmentHeatmap){position:relative;}
+.investmentHeatmap{grid-column:1 / -1;}
 .portfolioValues{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;background:none;border:0;padding:0;margin:6px 0;}
 .portfolioValues > div{padding:0!important;border:0!important;}
 .portfolioValues > div:first-child{grid-row:span 2;}

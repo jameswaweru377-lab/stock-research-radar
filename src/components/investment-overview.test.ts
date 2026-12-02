@@ -39,3 +39,11 @@ it("filters recorded chart windows relative to the latest available observation"
   expect(portfolioHistoryInRange(history, "1w")).toEqual(history.slice(-2));
   expect(portfolioHistoryInRange(history, "all")).toEqual(history);
 });
+
+import { splitInvestmentTilesIntoRows } from "./investment-overview";
+it("keeps the investment heatmap to exactly two balanced rows",()=>{
+ const rows=splitInvestmentTilesIntoRows(Array.from({length:16},(_,index)=>index));
+ expect(rows).toHaveLength(2);
+ expect(rows.map(row=>row.length)).toEqual([8,8]);
+ expect(rows.flat().sort((x,y)=>x-y)).toEqual(Array.from({length:16},(_,index)=>index));
+});
