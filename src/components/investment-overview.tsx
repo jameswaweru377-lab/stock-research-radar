@@ -57,6 +57,10 @@ function PriceComparison({prior,current,format}:{prior:number;current:number;for
     </svg>
   </figure>;
 }
+export function splitInvestmentTilesIntoRows<T>(tiles:readonly T[]):T[][]{
+  return [tiles.filter((_,index)=>index%2===0),tiles.filter((_,index)=>index%2===1)].filter(row=>row.length>0);
+}
+
 export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
   const {data,message,quotes,priceTime,priceMessage,refresh,sessionReading}=useActualInvestment(true);
   const {format,currency,rate}=useCurrency();
@@ -83,7 +87,7 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
   });
   const max=Math.max(1,...tiles.map(t=>Math.abs(t.change??0)));
   const sizedTiles=sizeInvestmentTiles(tiles);
-  const tileRows=[sizedTiles.filter((_,i)=>i%2===0),sizedTiles.filter((_,i)=>i%2===1)].filter(row=>row.length);
+  const tileRows=splitInvestmentTilesIntoRows(sizedTiles);
   return <div className={styles.investmentGrid}>
     <section className={styles.panel} aria-label="My investment overview">
       <div className={heat.mapHeading}><h2>My Investment</h2><button type="button" className={styles.refreshButton} onClick={refresh}>Refresh</button></div>
