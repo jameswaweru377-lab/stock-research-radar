@@ -91,8 +91,8 @@ function features(input: MomentumInput): MomentumFeatures | null {
   };
   const return1m = intervalMinutes === 1 ? returnOver(1) : null;
   const return5m = returnOver(5);
-  const return15m = bars.length >= 16 ? returnOver(15) : null;
-  const return60m = bars.length >= 61 ? returnOver(60) : null;
+  const return15m = bars.length >= 15 / intervalMinutes + 1 ? returnOver(15) : null;
+  const return60m = bars.length >= 60 / intervalMinutes + 1 ? returnOver(60) : null;
   if ((intervalMinutes === 1 && return1m === null) || return5m === null) return null;
   const recentVolume = bars.reduce((sum, bar) => sum + bar.volume, 0);
   const recentDollarVolume = bars.reduce((sum, bar) => sum + ((bar.high + bar.low + bar.close) / 3) * bar.volume, 0);
