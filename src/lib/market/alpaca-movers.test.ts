@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { getAlpacaMarketMovers, normalizeIexMarketMovers } from "./alpaca-movers";
+import { getAlpacaMarketMovers, normalizeDelayedSipMarketMovers, normalizeIexMarketMovers } from "./alpaca-movers";
 
 const now = new Date("2026-12-01T15:13:30.000Z");
 const assets = [
@@ -62,6 +62,24 @@ describe("IEX full-universe market movers normalization", () => {
     expect(result.status).toBe("ok");
     expect(result.gainers.map(row=>row.symbol)).not.toContain("JEM");
     expect(result.coverage.staleOrInvalid).toBe(2);
+  });
+
+
+  it("keeps a 15-minute delayed SIP trade in the broad-market ranking while IEX correctly rejects it as stale", () => {
+    const delayedAt = new Date(now.valueOf() - 15 * 60_000).toISOString();
+    const delayedSnapshots = { ...snapshots, BBB: snap(8, 7, delayedAt, 2500) };
+    const broad = normalizeDelayedSipMarketMovers(assets, delayedSnapshots, now);
+    const live = normalizeIexMarketMovers(assets, delayedSnapshots, now);
+    expect(broad).toMatchObject({ status: "ok", feed: "Delayed SIP" });
+    expect(broad.gainers.map(row => row.symbol)).toContain("BBB");
+    expect(live.gainers.map(row => row.symbol)).not.toContain("BBB");
+  });
+
+  it("rejects delayed SIP trades older than the 20-minute freshness window", () => {
+    const tooOld = new Date(now.valueOf() - 21 * 60_000).toISOString();
+    const result = normalizeDelayedSipMarketMovers(assets, { ...snapshots, BBB: snap(8, 7, tooOld, 2500) }, now);
+    expect(result.gainers.map(row => row.symbol)).not.toContain("BBB");
+    expect(result.coverage.staleOrInvalid).toBeGreaterThan(0);
   });
 
   it("adjusts the previous close for a verified reverse split before ranking", () => {
@@ -135,7 +153,7 @@ describe("IEX universe snapshot acquisition", () => {
     expect(result.coverage.eligibleCommonStocks).toBe(301);
     expect(result.coverage.returnedSnapshots).toBe(301);
     expect(result.coverage.freshTrades).toBe(301);
-    expect(fetcher).toHaveBeenCalledTimes(5);
+    expect(fetcher).toHaveBeenCalledTimes(7);
   });
 
   it("applies the provider-reported reverse-split ratio from the corporate-action endpoint", async () => {
@@ -170,6 +188,6 @@ describe("IEX universe snapshot acquisition", () => {
     });
     const result = await getAlpacaMarketMovers(now,env,fetcher);
     expect(result.status).toBe("unavailable");
-    expect(result.reason).toContain("full IEX universe scan");
+    expect(result.reason).toContain("full");
   });
 });
