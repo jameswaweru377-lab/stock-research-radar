@@ -18,6 +18,7 @@ export type MomentumInput = {
   sessionCumulativeVolume: number;
   /** Sum of typical-price times volume from the regular-session open. */
   sessionCumulativeTypicalDollarVolume: number;
+  sessionVwapSource?: "bars" | "snapshot";
   sameTimeOfDayMedianVolume: number;
   averageDailyDollarVolume: number;
   /** Whether average dollar volume represents all US venues or only a partial venue feed. */
@@ -96,7 +97,7 @@ function features(input: MomentumInput): MomentumFeatures | null {
   if ((intervalMinutes === 1 && return1m === null) || return5m === null) return null;
   const recentVolume = bars.reduce((sum, bar) => sum + bar.volume, 0);
   const recentDollarVolume = bars.reduce((sum, bar) => sum + ((bar.high + bar.low + bar.close) / 3) * bar.volume, 0);
-  if (input.sessionCumulativeVolume < recentVolume || input.sessionCumulativeTypicalDollarVolume < recentDollarVolume) return null;
+  if (input.sessionCumulativeVolume < recentVolume || (input.sessionVwapSource !== "snapshot" && input.sessionCumulativeTypicalDollarVolume < recentDollarVolume)) return null;
   const vwap = input.sessionCumulativeTypicalDollarVolume / input.sessionCumulativeVolume;
   const fifteenMinutePeriods = 15 / intervalMinutes;
   const previous15mHigh = bars.length >= fifteenMinutePeriods + 1 ? Math.max(...bars.slice(-1 - fifteenMinutePeriods, -1).map(bar => bar.high)) : null;
