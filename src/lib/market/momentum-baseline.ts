@@ -20,7 +20,7 @@ export type MomentumBaseline = {
   dollarVolumeSampleSessions: number;
   liquidityCoverage: LiquidityCoverage;
 };
-type Options = { lookbackSessions?: number; minimumSamples?: number };
+type Options = { lookbackSessions?: number; minimumSamples?: number; intervalMinutes?: 1 | 5 };
 const unavailable = (reason: string): MomentumBaseline => ({
   status: "unavailable", reason, sameTimeOfDayMedianVolume: null, averageDailyDollarVolume: null,
   volumeSampleSessions: 0, dollarVolumeSampleSessions: 0, liquidityCoverage: "single-venue",
@@ -56,7 +56,9 @@ export function computeMomentumBaseline(
 ): MomentumBaseline {
   const lookback = options.lookbackSessions ?? 20;
   const minimum = options.minimumSamples ?? 5;
-  if (!validDate(currentSessionDate) || !Number.isSafeInteger(currentMinuteIndex) || currentMinuteIndex < 0 || currentMinuteIndex > 389 ||
+  const intervalMinutes = options.intervalMinutes ?? 1;
+  const maxIndex = Math.floor((390 - 1) / intervalMinutes);
+  if (!validDate(currentSessionDate) || !Number.isSafeInteger(currentMinuteIndex) || currentMinuteIndex < 0 || currentMinuteIndex > maxIndex ||
       !Number.isSafeInteger(lookback) || lookback < minimum || !Number.isSafeInteger(minimum) || minimum < 3 ||
       !Array.isArray(history) || !Array.isArray(dailyBars)) return unavailable("Invalid baseline inputs.");
 
@@ -75,8 +77,8 @@ export function computeMomentumBaseline(
     for (const bar of session.bars) {
       if (!validBar(bar)) { valid = false; break; }
       const elapsed = Date.parse(bar.timestamp) - start;
-      const minuteIndex = elapsed / 60_000;
-      if (!Number.isInteger(minuteIndex) || minuteIndex < 0 || minuteIndex > 389 || seen.has(minuteIndex)) {
+      const minuteIndex = elapsed / (intervalMinutes * 60_000);
+      if (!Number.isInteger(minuteIndex) || minuteIndex < 0 || minuteIndex > maxIndex || seen.has(minuteIndex)) {
         valid = false; break;
       }
       seen.add(minuteIndex);
@@ -107,5 +109,47 @@ export function computeMomentumBaseline(
     volumeSampleSessions: volumeSamples.length,
     dollarVolumeSampleSessions: dollarSamples.length,
     liquidityCoverage: "single-venue",
+  };
+}
+
+export type MomentumBaselineCurve = {
+  status: "ok" | "unavailable";
+  reason: string | null;
+  sameTimeOfDayMedianVolumeByInterval: number[];
+  averageDailyDollarVolume: number | null;
+  volumeSampleSessions: number;
+  dollarVolumeSampleSessions: number;
+  intervalMinutes: 5;
+  liquidityCoverage: LiquidityCoverage;
+};
+
+/** Precomputes the 5-minute same-time-of-day cumulative-volume curve from five prior IEX sessions. */
+export function computeMomentumBaselineCurve(
+  currentSessionDate:string,
+  history:HistoricalMomentumSession[],
+  dailyBars:HistoricalDailyBar[],
+  options:{lookbackSessions?:number;minimumSamples?:number}={},
+):MomentumBaselineCurve{
+  const lookback=options.lookbackSessions??5;
+  const minimum=options.minimumSamples??5;
+  if(!validDate(currentSessionDate)||!Array.isArray(history)||!Array.isArray(dailyBars)||
+    !Number.isSafeInteger(lookback)||lookback<minimum||!Number.isSafeInteger(minimum)||minimum<3){
+    return {status:"unavailable",reason:"Invalid baseline-curve inputs.",sameTimeOfDayMedianVolumeByInterval:[],averageDailyDollarVolume:null,volumeSampleSessions:0,dollarVolumeSampleSessions:0,intervalMinutes:5,liquidityCoverage:"single-venue"};
+  }
+  const curve:number[]=[];
+  let latest:MomentumBaseline|null=null;
+  for(let index=0;index<78;index++){
+    const baseline=computeMomentumBaseline(currentSessionDate,index,history,dailyBars,{lookbackSessions:lookback,minimumSamples:minimum,intervalMinutes:5});
+    latest=baseline;
+    curve.push(baseline.status==="ok"&&baseline.sameTimeOfDayMedianVolume!==null?baseline.sameTimeOfDayMedianVolume:0);
+  }
+  if(!latest||latest.status!=="ok"||latest.averageDailyDollarVolume===null){
+    return {status:"unavailable",reason:latest?.reason??"Historical IEX baseline is unavailable.",sameTimeOfDayMedianVolumeByInterval:[],averageDailyDollarVolume:null,volumeSampleSessions:latest?.volumeSampleSessions??0,dollarVolumeSampleSessions:latest?.dollarVolumeSampleSessions??0,intervalMinutes:5,liquidityCoverage:"single-venue"};
+  }
+  return {
+    status:"ok",reason:"Five prior IEX sessions, same-time-of-day cumulative volume at five-minute intervals. Single-venue liquidity only.",
+    sameTimeOfDayMedianVolumeByInterval:curve,averageDailyDollarVolume:latest.averageDailyDollarVolume,
+    volumeSampleSessions:latest.volumeSampleSessions,dollarVolumeSampleSessions:latest.dollarVolumeSampleSessions,
+    intervalMinutes:5,liquidityCoverage:"single-venue",
   };
 }
