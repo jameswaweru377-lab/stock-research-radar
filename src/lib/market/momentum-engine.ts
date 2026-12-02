@@ -10,6 +10,8 @@ export type LiquidityCoverage = "consolidated" | "single-venue" | "unknown";
 export type MomentumInput = {
   symbol: string;
   bars: MomentumBar[];
+  /** Bar resolution used for the supplied sequence. */
+  barIntervalMinutes?: 1 | 5;
   /** Timestamp of the regular-session open; bars must begin here for a true session VWAP. */
   sessionStartTimestamp: string;
   /** Cumulative session volume, including bars before the rolling feature window. */
@@ -25,7 +27,7 @@ export type MomentumInput = {
   riskEvidence?: Partial<Record<Exclude<MomentumRisk, "low-price" | "low-dollar-volume" | "liquidity-estimate-incomplete" | "wide-spread" | "spread-unavailable" | "high-volatility" | "low-float">, boolean>>;
 };
 export type MomentumFeatures = {
-  lastPrice: number; return1m: number; return5m: number; return15m: number | null; return60m: number | null;
+  lastPrice: number; return1m: number | null; return5m: number; return15m: number | null; return60m: number | null;
   acceleration5m: number; relativeVolume: number; vwap: number; distanceFromVwap: number;
   rsi14: number | null; previous15mHigh: number | null; brokePrevious15mHigh: boolean;
   averageDailyDollarVolume: number; spreadBps: number | null;
@@ -66,7 +68,9 @@ function rsi(closes: number[], period = 14): number {
 }
 function features(input: MomentumInput): MomentumFeatures | null {
   const bars = input.bars;
-  if (!Array.isArray(bars) || bars.length < 6 || !bars.every(validBar) ||
+  const intervalMinutes = input.barIntervalMinutes ?? 1;
+  const intervalMs = intervalMinutes * 60_000;
+  if ((intervalMinutes !== 1 && intervalMinutes !== 5) || !Array.isArray(bars) || bars.length < 6 || !bars.every(validBar) ||
       !validNumber(input.sessionCumulativeVolume) || input.sessionCumulativeVolume <= 0 ||
       !validNumber(input.sessionCumulativeTypicalDollarVolume) || input.sessionCumulativeTypicalDollarVolume <= 0 ||
       !validNumber(input.sameTimeOfDayMedianVolume) || input.sameTimeOfDayMedianVolume <= 0 ||
@@ -76,23 +80,26 @@ function features(input: MomentumInput): MomentumFeatures | null {
   if (!Number.isFinite(sessionStart) || Date.parse(bars[0].timestamp) < sessionStart || Date.parse(bars[bars.length - 1].timestamp) < sessionStart) return null;
   for (let i = 1; i < bars.length; i++) {
     // Missing one-minute intervals invalidate the time-window labels and VWAP input.
-    if (Date.parse(bars[i].timestamp) - Date.parse(bars[i - 1].timestamp) !== 60_000) return null;
+    if (Date.parse(bars[i].timestamp) - Date.parse(bars[i - 1].timestamp) !== intervalMs) return null;
   }
   const last = bars[bars.length - 1];
-  const prior = (minutesAgo: number) => bars[bars.length - 1 - minutesAgo];
   const returnOver = (minutes: number) => {
-    const base = prior(minutes);
+    const periods = minutes / intervalMinutes;
+    if (!Number.isInteger(periods) || periods < 1) return null;
+    const base = bars[bars.length - 1 - periods];
     return base ? last.close / base.close - 1 : null;
   };
-  const return1m = returnOver(1), return5m = returnOver(5);
+  const return1m = intervalMinutes === 1 ? returnOver(1) : null;
+  const return5m = returnOver(5);
   const return15m = bars.length >= 16 ? returnOver(15) : null;
   const return60m = bars.length >= 61 ? returnOver(60) : null;
-  if (return1m === null || return5m === null) return null;
+  if ((intervalMinutes === 1 && return1m === null) || return5m === null) return null;
   const recentVolume = bars.reduce((sum, bar) => sum + bar.volume, 0);
   const recentDollarVolume = bars.reduce((sum, bar) => sum + ((bar.high + bar.low + bar.close) / 3) * bar.volume, 0);
   if (input.sessionCumulativeVolume < recentVolume || input.sessionCumulativeTypicalDollarVolume < recentDollarVolume) return null;
   const vwap = input.sessionCumulativeTypicalDollarVolume / input.sessionCumulativeVolume;
-  const previous15mHigh = bars.length >= 16 ? Math.max(...bars.slice(-16, -1).map(bar => bar.high)) : null;
+  const fifteenMinutePeriods = 15 / intervalMinutes;
+  const previous15mHigh = bars.length >= fifteenMinutePeriods + 1 ? Math.max(...bars.slice(-1 - fifteenMinutePeriods, -1).map(bar => bar.high)) : null;
   const relativeVolume = input.sessionCumulativeVolume / input.sameTimeOfDayMedianVolume;
   const distanceFromVwap = last.close / vwap - 1;
   const acceleration5m = return15m === null ? 0 : return5m - return15m / 3;
@@ -157,7 +164,7 @@ export function assessMomentum(input: MomentumInput, thresholds: MomentumThresho
   else if (scoreValue >= thresholds.earlyScore && f.return15m !== null && f.relativeVolume >= thresholds.minRelativeVolume &&
       f.return5m >= 0.01 && f.return15m >= 0.015 && f.lastPrice > f.vwap) stage = "early-momentum";
   else if (scoreValue >= thresholds.unusualScore && f.relativeVolume >= 1.8 &&
-      (f.return1m >= 0.005 || f.return5m >= 0.005 || f.acceleration5m >= 0.003)) stage = "unusual-activity";
+      ((f.return1m !== null && f.return1m >= 0.005) || f.return5m >= 0.005 || f.acceleration5m >= 0.003)) stage = "unusual-activity";
   if (stage === "insufficient-data") reasons.push("The supplied observations do not meet the configured signal-stage rules.");
   return { symbol, stage, score: scoreValue, components, features: f, riskFlags: risks, eligible: true, reasons, asOf };
 }
