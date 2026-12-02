@@ -15,7 +15,8 @@ export async function GET(request: Request) {
     const token = request.headers.get("cookie")?.split(";").map(value => value.trim()).find(value => value.startsWith(accessCookie + "="))?.slice(accessCookie.length + 1);
     if (!await ownerFor(token)) return fail(401);
     const result = await getAlpacaMarketMovers();
-    return Response.json(result, { status: result.status === "ok" ? 200 : 503, headers });
+    const { momentumCandidates: _internalCandidates, ...publicResult } = result;
+    return Response.json(publicResult, { status: result.status === "ok" ? 200 : 503, headers });
   } catch {
     return Response.json({ status: "unavailable", reason: "Live market-movers data is temporarily unavailable." }, { status: 503, headers });
   }
