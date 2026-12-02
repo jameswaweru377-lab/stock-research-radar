@@ -10,6 +10,8 @@ export type MomentumCandidateObservation = {
   sessionStartTimestamp: string;
   sessionBars: HistoricalMomentumSession["bars"];
   baseline: MomentumBaseline;
+  sessionCumulativeVolume?: number;
+  sessionCumulativeTypicalDollarVolume?: number;
   spreadBps: number | null;
   floatShares?: number | null;
   riskEvidence?: Partial<Record<Exclude<MomentumRisk, "low-price" | "low-dollar-volume" | "liquidity-estimate-incomplete" | "wide-spread" | "spread-unavailable" | "high-volatility" | "low-float">, boolean>>;
@@ -54,6 +56,8 @@ export async function runMomentumAssessmentBatch(
       sessionStartTimestamp: observation.sessionStartTimestamp,
       sessionBars: observation.sessionBars,
       baseline: observation.baseline,
+      sessionCumulativeVolume: observation.sessionCumulativeVolume,
+      sessionCumulativeTypicalDollarVolume: observation.sessionCumulativeTypicalDollarVolume,
       now,
       maxBarAgeSeconds: observation.maxBarAgeSeconds,
       spreadBps: observation.spreadBps,
