@@ -104,3 +104,13 @@
  .investmentTreemapRow .mapName,.investmentTreemapRow .mapTile small {font-size:9px;}
  .investmentTreemapRow .mapChange {font-size:11px;}
 }
+
+/* Two rows, all actual holdings visible, weighted tile widths. */
+.investmentTreemapGrid{gap:3px;overflow-x:auto;}
+.investmentTreemapRow{height:104px;min-height:104px;gap:3px;}
+.investmentTreemapRow .mapTile{min-width:74px;height:104px;min-height:104px;border-radius:4px;padding:8px;justify-content:center;align-items:center;text-align:center;border:0;}
+.investmentTreemapRow .mapTile .tileHeading{justify-content:center;flex-direction:row-reverse;gap:5px;}
+.investmentTreemapRow .mapTile .tileHeading strong{font-size:13px;font-weight:750;}
+.investmentTreemapRow .mapChange{font-size:14px;font-weight:750;}
+.investmentTreemapRow .mapTile small{max-width:100%;font-size:11px;}
+@media(max-width:720px){.investmentTreemapRow{min-width:max-content;}.investmentTreemapRow .mapTile{min-width:82px;}}
