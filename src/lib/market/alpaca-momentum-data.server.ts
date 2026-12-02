@@ -228,9 +228,6 @@ export type MomentumRecentBarsResult = {
   reason: string | null;
 };
 export type MomentumSnapshot = {
-  dailyVolume: number;
-  dailyVwap: number;
-  dailyBarAt: string;
   quoteBid: number | null;
   quoteAsk: number | null;
   quoteAt: string | null;
@@ -411,13 +408,8 @@ export async function getAlpacaMomentumSnapshots(
     for(const symbol of unique){
       if(!Object.hasOwn(rows,symbol)){missingCount++;continue;}
       const snapshot=rows[symbol] as Record<string,unknown>|null;
-      const daily=snapshot&&typeof snapshot==="object"&&!Array.isArray(snapshot)?snapshot.dailyBar as Record<string,unknown>|null:null;
-      const quote=snapshot&&typeof snapshot==="object"&&!Array.isArray(snapshot)?snapshot.latestQuote as Record<string,unknown>|null:null;
-      if(!daily||typeof daily!=="object"||!Number.isSafeInteger(daily.v)||Number(daily.v)<=0||
-        typeof daily.vw!=="number"||!Number.isFinite(daily.vw)||daily.vw<=0||
-        typeof daily.t!=="string"||!Number.isFinite(Date.parse(daily.t))){
-        invalidCount++;continue;
-      }
+      if(!snapshot||typeof snapshot!=="object"||Array.isArray(snapshot)){invalidCount++;continue;}
+      const quote=snapshot.latestQuote as Record<string,unknown>|null;
       let quoteBid:number|null=null,quoteAsk:number|null=null,quoteAt:string|null=null;
       if(quote&&typeof quote==="object"&&!Array.isArray(quote)&&
         typeof quote.bp==="number"&&Number.isFinite(quote.bp)&&quote.bp>0&&
@@ -425,10 +417,7 @@ export async function getAlpacaMomentumSnapshots(
         typeof quote.t==="string"&&Number.isFinite(Date.parse(quote.t))){
         quoteBid=quote.bp;quoteAsk=quote.ap;quoteAt=new Date(quote.t).toISOString();
       }
-      snapshots[symbol]={
-        dailyVolume:Number(daily.v),dailyVwap:daily.vw,dailyBarAt:new Date(daily.t).toISOString(),
-        quoteBid,quoteAsk,quoteAt,
-      };
+      snapshots[symbol]={quoteBid,quoteAsk,quoteAt};
     }
     return {status:"ok",snapshots,missingCount,invalidCount,batches:1,reason:null};
   }catch(error){
