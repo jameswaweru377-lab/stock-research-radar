@@ -26,7 +26,7 @@ export type MarketMoverCoverage = {
 export type MarketMoversResult = {
   status: "ok" | "unavailable";
   source: "IEX snapshots across active US common-stock universe";
-  feed: "IEX";
+  feed: "IEX" | "Delayed SIP";
   session: "regular" | "last-completed";
   sessionDate: string | null;
   lastUpdated: string | null;
@@ -35,6 +35,8 @@ export type MarketMoversResult = {
   gainers: MarketMover[];
   losers: MarketMover[];
   reason: string | null;
+  broadMarket?: Omit<MarketMoversResult, "broadMarket" | "liveIex"> | null;
+  liveIex?: Omit<MarketMoversResult, "broadMarket" | "liveIex"> | null;
 };
 
 type Env = Record<string, string | undefined>;
@@ -42,12 +44,15 @@ type Asset = { symbol: string; name: string; exchange: string; status: string; t
 const MAX_ASSET_BYTES = 12 * 1024 * 1024;
 const MAX_SNAPSHOT_BYTES = 4 * 1024 * 1024;
 const MAX_TRADE_AGE_MS = 3 * 60_000;
+const MAX_DELAYED_SIP_TRADE_AGE_MS = 20 * 60_000;
 const SNAPSHOT_BATCH_SIZE = 300;
 const SNAPSHOT_CONCURRENCY = 4;
 const EXCHANGES = new Set(["NASDAQ", "NYSE", "AMEX", "NYSEAMERICAN", "NYSEARCA", "ARCA", "BATS", "CBOE"]);
 const COMMON_SECURITY = /\b(common stock|ordinary shares?|common shares?|american depositary shares?|american depositary receipts?)\b/i;
 const NON_COMMON_SECURITY = /\b(warrants?|units?|rights?|preferred(?: stock| shares?)?|depositary shares?|etf|exchange[- ]traded|fund|trust|notes?|bonds?|debentures?|2x|3x|ultra(?:short)?|inverse|leveraged|proshares|direxion|graniteshares|tradr)\b/i;
-const source = "IEX snapshots across active US common-stock universe" as const;
+const sourceFor = (feed: "IEX" | "Delayed SIP") => feed === "IEX"
+  ? "IEX snapshots across active US common-stock universe"
+  : "15-minute delayed SIP snapshots across active US common-stock universe";
 
 const emptyCoverage = (): MarketMoverCoverage => ({
   activeUsEquityAssets: 0, eligibleCommonStocks: 0, returnedSnapshots: 0,
@@ -67,10 +72,10 @@ function sessionFor(now: Date): { session: "regular" | "last-completed"; date: s
   }
   return { session: "last-completed", date: previousMarketSessionDate(now) };
 }
-function unavailable(now: Date, reason: string, coverage = emptyCoverage()): MarketMoversResult {
+function unavailable(now: Date, reason: string, coverage = emptyCoverage(), feed: "IEX" | "Delayed SIP" = "IEX"): MarketMoversResult {
   const expected = sessionFor(now);
   return {
-    status: "unavailable", source, feed: "IEX", session: expected.session, sessionDate: expected.date,
+    status: "unavailable", source: sourceFor(feed), feed, session: expected.session, sessionDate: expected.date,
     lastUpdated: null, checkedAt: now.toISOString(), coverage, gainers: [], losers: [], reason,
   };
 }
@@ -96,14 +101,14 @@ function sessionDateOf(value: unknown): string | null {
   return marketSessionDate(new Date(value));
 }
 
-export function normalizeIexMarketMovers(assetsPayload: unknown, snapshotsPayload: unknown, now = new Date(), splitAdjustments: Record<string, number> = {}, invalidSplitSymbols: string[] = []): MarketMoversResult {
+function normalizeMarketMovers(assetsPayload: unknown, snapshotsPayload: unknown, now = new Date(), splitAdjustments: Record<string, number> = {}, invalidSplitSymbols: string[] = [], feed: "IEX" | "Delayed SIP" = "IEX"): MarketMoversResult {
   const assetRows = Array.isArray(assetsPayload) ? assetsPayload : record(assetsPayload)?.assets;
   const snapshots = record(snapshotsPayload);
   const expected = sessionFor(now);
   const sessionDate = expected.date;
   const previousSessionDate = sessionDate ? previousMarketSessionDate(new Date(sessionDate + "T17:00:00.000Z")) : null;
   if (!Array.isArray(assetRows) || !snapshots || !sessionDate || !previousSessionDate) {
-    return unavailable(now, "Alpaca returned an incomplete active-listing or IEX snapshot response.");
+    return unavailable(now, "Alpaca returned an incomplete active-listing or " + feed + " snapshot response.", emptyCoverage(), feed);
   }
 
   const assetIndex = new Map<string, Asset>();
@@ -115,7 +120,7 @@ export function normalizeIexMarketMovers(assetsPayload: unknown, snapshotsPayloa
     if (asset && !assetIndex.has(asset.symbol)) assetIndex.set(asset.symbol, asset);
   }
   const eligibleCommonStocks = assetIndex.size;
-  if (!eligibleCommonStocks) return unavailable(now, "The active, tradable US common-stock listing directory is unavailable or empty.");
+  if (!eligibleCommonStocks) return unavailable(now, "The active, tradable US common-stock listing directory is unavailable or empty.", emptyCoverage(), feed);
 
   const returnedSymbols = Object.keys(snapshots).filter(symbol => assetIndex.has(symbol));
   const coverage: MarketMoverCoverage = {
@@ -151,7 +156,7 @@ export function normalizeIexMarketMovers(assetsPayload: unknown, snapshotsPayloa
     const previousDate = sessionDateOf(previous.t);
     const ageMs = now.valueOf() - tradeTime.valueOf();
     if (tradeDate !== sessionDate || dailyDate !== sessionDate || previousDate !== previousSessionDate ||
-        !marketSessionOpen(tradeTime) || ageMs < -30_000 || (expected.session === "regular" && ageMs > MAX_TRADE_AGE_MS)) {
+        !marketSessionOpen(tradeTime) || ageMs < -30_000 || (expected.session === "regular" && ageMs > (feed === "IEX" ? MAX_TRADE_AGE_MS : MAX_DELAYED_SIP_TRADE_AGE_MS))) {
       coverage.staleOrInvalid++;
       continue;
     }
@@ -184,15 +189,23 @@ export function normalizeIexMarketMovers(assetsPayload: unknown, snapshotsPayloa
   }
 
   if (!coverage.freshTrades) {
-    return unavailable(now, "No eligible common stocks had a verified IEX trade in the expected US session.", coverage);
+    return unavailable(now, "No eligible common stocks had a verified " + feed + " trade in the expected US session.", coverage, feed);
   }
   gainers.sort((a, b) => b.percentChange - a.percentChange || a.symbol.localeCompare(b.symbol));
   losers.sort((a, b) => a.percentChange - b.percentChange || a.symbol.localeCompare(b.symbol));
   return {
-    status: "ok", source, feed: "IEX", session: expected.session, sessionDate,
+    status: "ok", source: sourceFor(feed), feed, session: expected.session, sessionDate,
     lastUpdated: new Date(lastUpdatedMs).toISOString(), checkedAt: now.toISOString(), coverage,
     gainers: gainers.slice(0, 10), losers: losers.slice(0, 10), reason: null,
   };
+}
+
+export function normalizeIexMarketMovers(assetsPayload: unknown, snapshotsPayload: unknown, now = new Date(), splitAdjustments: Record<string, number> = {}, invalidSplitSymbols: string[] = []): MarketMoversResult {
+  return normalizeMarketMovers(assetsPayload, snapshotsPayload, now, splitAdjustments, invalidSplitSymbols, "IEX");
+}
+
+export function normalizeDelayedSipMarketMovers(assetsPayload: unknown, snapshotsPayload: unknown, now = new Date(), splitAdjustments: Record<string, number> = {}, invalidSplitSymbols: string[] = []): MarketMoversResult {
+  return normalizeMarketMovers(assetsPayload, snapshotsPayload, now, splitAdjustments, invalidSplitSymbols, "Delayed SIP");
 }
 
 async function boundedJson(response: Response, maxBytes: number): Promise<unknown> {
@@ -242,14 +255,14 @@ const cachedActiveAssets = unstable_cache(
   { revalidate: 21_600 },
 );
 
-async function loadSnapshotBatch(symbols: string[], env: Env, fetcher: typeof fetch): Promise<Record<string, unknown>> {
+async function loadSnapshotBatch(symbols: string[], env: Env, fetcher: typeof fetch, feed: "iex" | "delayed_sip"): Promise<Record<string, unknown>> {
   if (!symbols.length) return {};
   const key = env.ALPACA_API_KEY;
   const secret = env.ALPACA_API_SECRET;
   if (!key || !secret) throw new Error("Alpaca API credentials are not configured on the production server.");
   const url = new URL("https://data.alpaca.markets/v2/stocks/snapshots");
   url.searchParams.set("symbols", symbols.join(","));
-  url.searchParams.set("feed", "iex");
+  url.searchParams.set("feed", feed);
   url.searchParams.set("currency", "USD");
   const response = await fetcher(url, {
     headers: { "APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret, Accept: "application/json" },
@@ -260,7 +273,7 @@ async function loadSnapshotBatch(symbols: string[], env: Env, fetcher: typeof fe
   return payload;
 }
 
-async function loadAllSnapshots(symbols: string[], env: Env, fetcher: typeof fetch): Promise<Record<string, unknown>> {
+async function loadAllSnapshots(symbols: string[], env: Env, fetcher: typeof fetch, feed: "iex" | "delayed_sip"): Promise<Record<string, unknown>> {
   const batches: string[][] = [];
   for (let index = 0; index < symbols.length; index += SNAPSHOT_BATCH_SIZE) {
     batches.push(symbols.slice(index, index + SNAPSHOT_BATCH_SIZE));
@@ -268,10 +281,10 @@ async function loadAllSnapshots(symbols: string[], env: Env, fetcher: typeof fet
   const combined: Record<string, unknown> = {};
   for (let index = 0; index < batches.length; index += SNAPSHOT_CONCURRENCY) {
     const group = batches.slice(index, index + SNAPSHOT_CONCURRENCY);
-    const results = await Promise.all(group.map(batch => loadSnapshotBatch(batch, env, fetcher)));
+    const results = await Promise.all(group.map(batch => loadSnapshotBatch(batch, env, fetcher, feed)));
     for (const result of results) Object.assign(combined, result);
   }
-  if (Object.keys(combined).length === 0) throw new Error("Alpaca returned no IEX snapshots for the eligible US-stock universe.");
+  if (Object.keys(combined).length === 0) throw new Error("Alpaca returned no " + feed + " snapshots for the eligible US-stock universe.");
   return combined;
 }
 
@@ -362,43 +375,57 @@ const cachedSessionSplitAdjustments = unstable_cache(
   { revalidate: 21_600 },
 );
 
-async function buildIexMarketMovers(now: Date, env: Env, fetcher: typeof fetch): Promise<MarketMoversResult> {
+async function buildFeedMarketMovers(now: Date, env: Env, fetcher: typeof fetch, feed: "iex" | "delayed_sip"): Promise<MarketMoversResult> {
+  const displayFeed = feed === "iex" ? "IEX" : "Delayed SIP";
   if (!env.ALPACA_API_KEY || !env.ALPACA_API_SECRET) {
-    return unavailable(now, "Alpaca API credentials are missing from the production server. Add ALPACA_API_KEY and ALPACA_API_SECRET to enable live market movers.");
+    return unavailable(now, "Alpaca API credentials are missing from the production server.", emptyCoverage(), displayFeed);
   }
   try {
     const assets = env === process.env && fetcher === fetch ? await cachedActiveAssets() : await loadActiveAssets(env, fetcher);
     const rows = Array.isArray(assets) ? assets : [];
     const symbols = [...new Set(rows.map(raw => parseAsset(raw)?.symbol).filter((symbol): symbol is string => Boolean(symbol)))].sort();
-    if (!symbols.length) return unavailable(now, "No eligible active common stocks were found in the Alpaca asset directory.");
+    if (!symbols.length) return unavailable(now, "No eligible active common stocks were found in the Alpaca asset directory.", emptyCoverage(), displayFeed);
     const sessionDate = sessionFor(now).date;
-    if (!sessionDate) return unavailable(now, "The expected US trading session could not be determined.");
+    if (!sessionDate) return unavailable(now, "The expected US trading session could not be determined.", emptyCoverage(), displayFeed);
     const [snapshots, splitActions] = await Promise.all([
-      loadAllSnapshots(symbols, env, fetcher),
+      loadAllSnapshots(symbols, env, fetcher, feed),
       env === process.env && fetcher === fetch
         ? cachedSessionSplitAdjustments(sessionDate)
         : loadSessionSplitAdjustments(symbols, sessionDate, env, fetcher),
     ]);
-    return normalizeIexMarketMovers(rows, snapshots, now, splitActions.factors, splitActions.invalidSymbols);
+    return normalizeMarketMovers(rows, snapshots, now, splitActions.factors, splitActions.invalidSymbols, displayFeed);
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     return unavailable(now, message.includes("credentials") ? message : message.includes("429")
-      ? "Alpaca rate limit reached. The full IEX universe scan was withheld."
+      ? "Alpaca rate limit reached. The full " + displayFeed + " universe scan was withheld."
       : message.includes("403") || message.includes("422")
-        ? "The configured Alpaca account does not have the required IEX snapshot access."
+        ? "The configured Alpaca account does not have the required " + displayFeed + " snapshot access."
         : message.includes("corporate-action") || message.includes("split")
           ? "Corporate-action split data could not be verified. The ranking was withheld to avoid false split-driven moves."
-          : "The full IEX market-movers scan is temporarily unavailable. Partial rankings were withheld.");
+          : "The full " + displayFeed + " market-movers scan is temporarily unavailable. Partial rankings were withheld.", emptyCoverage(), displayFeed);
   }
 }
 
 const cachedIexMarketMovers = unstable_cache(
-  async () => buildIexMarketMovers(new Date(), process.env, fetch),
-  ["alpaca-iex-full-universe-market-movers-v1"],
+  async () => {
+    const now = new Date();
+    const [broadMarket, liveIex] = await Promise.all([
+      buildFeedMarketMovers(now, process.env, fetch, "delayed_sip"),
+      buildFeedMarketMovers(now, process.env, fetch, "iex"),
+    ]);
+    const primary = broadMarket.status === "ok" ? broadMarket : liveIex;
+    return { ...primary, broadMarket, liveIex };
+  },
+  ["alpaca-delayed-sip-and-live-iex-full-universe-market-movers-v2"],
   { revalidate: 15 },
 );
 
 export async function getAlpacaMarketMovers(now = new Date(), env: Env = process.env, fetcher: typeof fetch = fetch): Promise<MarketMoversResult> {
   if (env === process.env && fetcher === fetch && process.env.NODE_ENV !== "test") return cachedIexMarketMovers();
-  return buildIexMarketMovers(now, env, fetcher);
+  const [broadMarket, liveIex] = await Promise.all([
+    buildFeedMarketMovers(now, env, fetcher, "delayed_sip"),
+    buildFeedMarketMovers(now, env, fetcher, "iex"),
+  ]);
+  const primary = broadMarket.status === "ok" ? broadMarket : liveIex;
+  return { ...primary, broadMarket, liveIex };
 }
