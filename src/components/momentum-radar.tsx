@@ -13,9 +13,11 @@ type SignalEvent = {
   id: string; symbol: string; previousStage: SignalStage | null; stage: SignalStage;
   score: number; asOf: string; alertEligible: boolean; createdAt: string;
 };
+type IngestionMetrics = { universeCount:number; freshSymbols:number; staleSymbols:number; missingSymbols:number; candidateCount:number; baselineReady:number; baselinePending:number; assessed:number; detected:number; stored:number; skipped:number; storageFailedBatches:number };
+type IngestionHealth = { status:"idle"|"running"|"completed"|"partial"|"failed"; sessionDate:string|null; lastStartedAt:string|null; lastCompletedAt:string|null; lastSuccessAt:string|null; metrics:IngestionMetrics|null; error:string|null };
 type Feed = {
   status: "loading" | "ready" | "unavailable"; sessionDate: string | null;
-  signals: Signal[]; events: SignalEvent[]; reason: string | null; refreshAfterSeconds: number;
+  signals: Signal[]; events: SignalEvent[]; reason: string | null; refreshAfterSeconds: number; ingestion:IngestionHealth|null;
 };
 type FeedProbe = { status: string; latestBarAt: string | null; ageSeconds: number | null };
 type FeedHealth = { status: "ready" | "not-configured" | "unavailable"; checkedAt?: string; iex?: FeedProbe; sip?: FeedProbe; corporateActions?: FeedProbe; reason?: string };
@@ -31,7 +33,7 @@ const stages = [
   { number: "04", title: "Overextended", detail: "Distance from VWAP or RSI indicates elevated entry risk.", tone: "amber" },
   { number: "05", title: "Momentum reversal", detail: "Short-term momentum weakens and price loses its VWAP.", tone: "red" },
 ];
-const initialFeed: Feed = { status: "loading", sessionDate: null, signals: [], events: [], reason: null, refreshAfterSeconds: 60 };
+const initialFeed: Feed = { status: "loading", sessionDate: null, signals: [], events: [], reason: null, refreshAfterSeconds: 60, ingestion:null };
 const numeric = (value: unknown): number | null => typeof value === "number" && Number.isFinite(value) ? value : null;
 const percent = (value: unknown) => {
   const number = numeric(value);
@@ -128,6 +130,7 @@ export function MomentumRadar() {
           status: "ready", sessionDate: typeof data.sessionDate === "string" ? data.sessionDate : null,
           signals: data.signals as Signal[], events: data.events as SignalEvent[], reason: null,
           refreshAfterSeconds: typeof data.refreshAfterSeconds === "number" ? data.refreshAfterSeconds : 60,
+          ingestion: typeof data.ingestion === "object" && data.ingestion !== null ? data.ingestion as IngestionHealth : null,
         });
         schedule(typeof data.refreshAfterSeconds === "number" ? data.refreshAfterSeconds : 60);
       } catch {
@@ -160,10 +163,16 @@ export function MomentumRadar() {
     (tab === "reversal" && signal.stage === "momentum-reversal")
   );
   const alertEvents = feed.events.filter(event => event.alertEligible);
-  const connectionLabel = feed.status === "loading" ? "Loading stored signals" :
-    feed.status === "unavailable" ? "Storage unavailable" :
-      feed.signals.length ? "Stored signals available" : "Storage ready · scanner pending";
-  const connectionTone = feed.status === "ready" ? feed.signals.length ? "green" : "amber" : "muted";
+  const lastIngestionAt=feed.ingestion?.lastSuccessAt?new Date(feed.ingestion.lastSuccessAt):null;
+  const ingestionFresh=Boolean(lastIngestionAt&&Number.isFinite(lastIngestionAt.valueOf())&&Date.now()-lastIngestionAt.valueOf()<=180_000);
+  const connectionLabel=feed.status==="loading"?"Loading stored signals":
+    feed.status==="unavailable"?"Storage unavailable":
+    feed.ingestion?.status==="running"?"Live scanner running":
+    ingestionFresh?"Live ingestion active":
+    feed.ingestion?.status==="failed"?"Live ingestion failed":
+    "Waiting for live ingestion";
+  const connectionTone=ingestionFresh||feed.ingestion?.status==="running"?"green":feed.status==="ready"?"amber":"muted";
+  const ingestionMetrics=feed.ingestion?.metrics??null;
 
   return <div className="space-y-4">
     <section className="panel overflow-hidden">
@@ -181,9 +190,9 @@ export function MomentumRadar() {
       </div>
       <div className="grid grid-cols-2 gap-px bg-[var(--line)] sm:grid-cols-4">
         {[
-          ["Signal universe", "US equities", "Coverage awaits feed integration"],
+          ["Signal universe", "US common stocks", "Full active listing scan, IEX feed"],
           ["Signal stages", "5 stages", "Unusual activity to reversal"],
-          ["Detection windows", "1m to 1h", "Longer windows unlock as bars arrive"],
+          ["Detection windows", "5m to 1h", "Five-minute bars, 15m and 60m context"],
           ["Persistence", "60 days", "Stage history and deduplication"],
         ].map(([label, value, detail]) => <div key={label} className="bg-[var(--panel)] p-3 sm:p-4">
           <p className="muted text-xs">{label}</p><p className="mt-1 font-semibold text-sm">{value}</p><p className="muted mt-1 text-[11px]">{detail}</p>
@@ -192,10 +201,18 @@ export function MomentumRadar() {
       <div className="flex flex-wrap items-start gap-3 bg-sky-500/5 p-4">
         <StatusDot tone={feed.status === "ready" ? "green" : "blue"}/>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">{feed.status === "ready" && feed.signals.length ? feed.signals.length + " persisted signals from " + (feed.sessionDate ?? "the latest session") : feed.status === "ready" ? "Signal storage is ready. Live ingestion is the remaining connection." : feed.status === "loading" ? "Loading the latest persisted signal state" : "Cannot load persisted momentum signals"}</p>
-          <p className="muted mt-1 text-xs leading-relaxed">{feed.status === "unavailable" ? feed.reason : "The detection engine, signal history and transition deduplication are implemented. The market-wide live data ingestion worker is not connected yet. No sample stocks or simulated live prices are presented as real opportunities."}</p>
+          <p className="text-sm font-medium">{feed.status === "ready" && feed.signals.length ? feed.signals.length + " persisted signals from " + (feed.sessionDate ?? "the latest session") : ingestionFresh ? "Live market data is being ingested. No qualifying signals are currently stored." : feed.ingestion?.status === "failed" ? "The latest live ingestion run failed." : feed.status === "loading" ? "Loading the latest persisted signal state" : feed.status === "ready" ? "Signal storage is ready. Waiting for the next scheduled live scan." : "Cannot load persisted momentum signals"}</p>
+          <p className="muted mt-1 text-xs leading-relaxed">{feed.status === "unavailable" ? feed.reason : feed.ingestion?.error ?? "The scanner processes real five-minute IEX bars, compares current cumulative volume with five prior sessions at the same time of day, and stores detected stage transitions. IEX is one trading venue, so the scanner reports its coverage rather than presenting it as consolidated US-market volume."}</p>
         </div>
       </div>
+      {ingestionMetrics && <div className="grid grid-cols-2 gap-px border-t border-[var(--line)] bg-[var(--line)] sm:grid-cols-4">
+        {[
+          ["Last successful scan",lastIngestionAt?lastIngestionAt.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"Not yet run"],
+          ["Fresh IEX symbols",ingestionMetrics.freshSymbols.toLocaleString()+" / "+ingestionMetrics.universeCount.toLocaleString()],
+          ["Candidates / baselines",ingestionMetrics.candidateCount.toLocaleString()+" / "+ingestionMetrics.baselineReady.toLocaleString()],
+          ["Signals stored",ingestionMetrics.stored.toLocaleString()],
+        ].map(([label,value])=><div key={label} className="bg-[var(--panel)] p-3"><p className="muted text-[10px]">{label}</p><p className="mt-1 text-sm font-semibold tabular-nums">{value}</p></div>)}
+      </div>}
       <div className="flex flex-wrap items-center gap-3 border-t border-[var(--line)] p-4">
         <button type="button" onClick={() => void checkFeed()} disabled={checkingFeed} className="rounded-lg border border-[var(--line)] px-3 py-2 text-xs font-medium disabled:opacity-50">
           {checkingFeed ? "Checking server feed..." : "Check Alpaca feed access"}
