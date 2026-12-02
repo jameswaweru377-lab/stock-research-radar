@@ -1,5 +1,5 @@
 "use client";
-import {accountingHighlights,accountingValue} from "../lib/studio/accounting-highlights";
+
 
 import { WorkspaceChart } from "./workspace-chart";
 import { PortfolioChartRanges, PortfolioOverviewValues, portfolioHistoryInRange, type PortfolioRange } from "./portfolio-overview-controls";
@@ -10,10 +10,10 @@ import { MultiYearReturns } from "./multi-year-returns";
 import {useSessionQuoteReading,useSessionQuotes} from "./use-session-quotes";
 import {usePaperMarket,usePaperQuoteSymbols,type PaperMarketReading} from "./use-paper-session";
 import type { SessionQuote } from "../lib/market/session-quote";
-import { shortlistReturns } from "../lib/studio/overview-layout";
+
 import { CompanyLogo } from "./company-logo";
 import { useNewsMonitor } from "./news-monitor";
-import { evidenceConfidence } from "../lib/studio/research-confidence";
+
 import { useIntradayRisk } from "./intraday-risk-monitor";
 import { marketSessionOpen } from "../lib/studio/market-session";
 import { STUDIO_REFRESH_MS, studioRefreshDue, expireStudioRankings } from "../lib/studio/refresh-policy";
@@ -147,49 +147,31 @@ function MarketCard({ market, companies,quotes }: { market: MarketResearch | nul
   </section>;
 }
 function ResearchRow({ company, ranked, rank, quote }: { company: CompanyResearch; ranked: boolean; rank?:number; quote?:SessionQuote }) {
-  const { fundamentals: f, performance: p } = company;
-  const quality=accountingHighlights(f.accountingQuality);
-  const healthTone = f.financialHealth === "Strong" || f.financialHealth === "Healthy" ? "positive" : f.financialHealth === "Weak" ? "negative" : f.financialHealth === "Mixed" ? "caution" : "neutral";
-  const status = ranked ? "Evidence assessed" : company.status === "under-review" ? "Under review" : "Evidence incomplete";
-  const incompleteReason = company.cautions.find(c=>/ranking (?:paused|withheld)|incomplete|unavailable|requires a fresh/i.test(c)) ?? company.cautions[0] ?? "Evidence not complete";
-  return <article className={styles.researchRow} aria-label={`Research profile ${company.symbol}`}>
-    <div className={styles.company}>
-      <Link href={`/stocks/${company.symbol}`} className={styles.companyMark} data-color={company.sector === "Healthcare" ? "violet" : company.sector === "Energy" ? "slate" : company.sector === "Consumer discretionary" ? "cyan" : "blue"} aria-label={`Research ${company.symbol}`}><CompanyLogo symbol={company.symbol} size={35}/></Link>
-      <div className={styles.companyName}><Link href={`/stocks/${company.symbol}`}>{company.name}</Link><p>{company.symbol} · {company.industry}{company.discovery ? " · New discovery" : ""}</p><Chip kind={ranked ? "positive" : company.status === "under-review" ? "caution" : "neutral"}>{ranked && <Icon name="check" size={12}/>} {status}</Chip>{ranked && rank!==undefined && <span className={styles.rankScore} aria-label={`Rank ${rank}, research score ${company.score} out of 100`}>#{rank} · {company.score}/100</span>}</div>
-    </div>
-    <div className={styles.performanceCell}>
-      <PerformanceChart evidence={p} spark/>
-      <div className={styles.shortlistPerformance}>
-        <p className={styles.performanceHeading}>Today’s US session: <strong data-tone={tone(quote?.changePercent??null)}>{quote?pct(quote.changePercent):"Current-session price unavailable"}</strong>{quote&&<small> · IEX trade {timestamp(quote.asOf)}</small>}</p>
-        <p className={styles.performanceHeading}>Price returns · latest close {dayLabel(p.asOf)}{p.status === "stale" ? " · Stale" : ""}</p>
-        <div className={styles.performancePeriods} aria-label="Historical price returns">
-          {shortlistReturns(p).map(period => <div className={styles.performancePeriod} key={period.key} title={period.title}>
-            <span>{period.label}</span>
-            <strong data-tone={tone(period.value)}>{period.value === null ? "N/A" : pct(period.value)}</strong>
-          </div>)}
-        </div>
-      </div>
-    </div>
-    <div className={styles.healthCell}>
-      <div className={styles.healthHeading}><strong>Financial health</strong><Chip kind={healthTone}>{f.financialHealth}</Chip></div>
-      {quality ? <>
-        <p className={styles.rowDate}>SEC accounting evidence: {quality.available}/{quality.total}{quality.available===0?" · Unavailable":""}</p>
-        <div className={styles.healthObservations}>
-          {quality.observations.slice(0,2).map(o=><p key={o.metric} className={styles.rowDate} title={o.basis}>{o.label}: <strong>{accountingValue(o)}</strong> · {o.periodEnd}</p>)}
-        </div>
-      </> : <p className={styles.rowDate}>Expanded accounting evidence: awaiting refresh</p>}
-      <p className={styles.rowDate}>{ranked ? "Evidence confidence: "+evidenceConfidence(company) : incompleteReason}</p>
-    </div>
-  </article>;
+  const {format} = useCurrency();
+  const health=company.fundamentals.financialHealth;
+  const healthTone=health==="Strong"||health==="Healthy"?"positive":health==="Weak"?"negative":health==="Mixed"?"caution":"neutral";
+  const note=ranked?company.reasons[0]:company.cautions[0];
+  return <tr aria-label={`Research profile ${company.symbol}`}>
+    <td><Link className={styles.compactTicker} href={`/stocks/${company.symbol}`} title={ranked?`Rank ${rank} · ${company.score}/100`:company.status==="under-review"?"Under review":"Evidence incomplete"}><CompanyLogo symbol={company.symbol} size={20}/><strong>{company.symbol}</strong></Link></td>
+    <td title={company.name} className={styles.compactText}>{company.name}</td>
+    <td><Chip kind={healthTone}>{health}</Chip></td>
+    <td data-tone={tone(quote?.changePercent??null)} title={(quote?timestamp(quote.asOf)+" · IEX":"Current-session price unavailable")+"; Last session: "+pct(company.performance.returns["1d"])+" · "+dayLabel(company.performance.asOf)}><strong>{quote?pct(quote.changePercent):"N/A"}</strong></td>
+    <td>{quote?format(quote.price):"N/A"}</td>
+    <td className={styles.compactText} title={note??"Evidence unavailable"}>{note??"Evidence unavailable"}</td>
+    <td><Link href={`/stocks/${company.symbol}`} aria-label={`View research ${company.symbol}`}>↗</Link></td>
+  </tr>;
+}
+function CompactResearchTable({companies,quotes,ranked}:{companies:CompanyResearch[];quotes:Record<string,SessionQuote>;ranked:boolean}){
+  return <div className={styles.compactTableWrap}><table className={styles.compactTable}><thead><tr>{["Ticker","Company","Financial Health","Daily Change","Price","Research Note",""].map((label,i)=><th key={i} scope="col">{label}</th>)}</tr></thead><tbody>{companies.map((company,index)=><ResearchRow key={company.symbol} company={company} ranked={ranked} rank={index+1} quote={quotes[company.symbol]}/>)}</tbody></table></div>;
 }
 function Shortlist({ companies,discovery,quotes={} }: { companies: CompanyResearch[];discovery?:StudioSnapshot["discovery"];quotes?:Record<string,SessionQuote> }) {
   const { ranked, attention } = sortResearchEvidence(companies);
   return <section className={styles.shortlist} aria-labelledby="studio-shortlist">
-    <div className={styles.sectionHeading}><SectionTitle id="studio-shortlist" icon="target">Your research shortlist</SectionTitle><More href="/screener">View all</More></div>
-    <p className={styles.source} role="status">{ranked.length}/{RESEARCH_POOL_LIMIT} ranked · {companies.length}/{RESEARCH_POOL_LIMIT} research profiles. Ranked highest research score first. Long-term research priority considers financial health, durable growth, valuation, trend and risk, not price gains alone. It is not a buy recommendation or a prediction of today’s price. Current-session returns use IEX trades versus the prior IEX close; completed-session history is separate. <Link href="/methodology" className="underline">Durable v2.2 methodology</Link>. {discovery && <>{discovery.sampled.toLocaleString("en-US")} listings scanned · {discovery.selected} daily discoveries · {discovery.sampleDate}. {discovery.reason ?? ""} <Link href="/market-discovery" className="underline">View daily discovery</Link></>}</p>
+    <div className={styles.sectionHeading}><SectionTitle id="studio-shortlist" icon="target">Research Shortlist</SectionTitle><More href="/screener">View all</More></div>
+    <p className={styles.description}>{ranked.length}/{RESEARCH_POOL_LIMIT} ranked · Current US session quotes · <Link href="/methodology">Methodology</Link></p><div className={styles.detailNotes}><details><summary>Research coverage & methodology</summary><p className={styles.source} role="status">{ranked.length}/{RESEARCH_POOL_LIMIT} ranked · {companies.length}/{RESEARCH_POOL_LIMIT} research profiles. Ranked highest research score first. Long-term research priority considers financial health, durable growth, valuation, trend and risk, not price gains alone. It is not a buy recommendation or a prediction of today’s price. Current-session returns use IEX trades versus the prior IEX close; completed-session history is separate. <Link href="/methodology" className="underline">Durable v2.2 methodology</Link>. {discovery && <>{discovery.sampled.toLocaleString("en-US")} listings scanned · {discovery.selected} daily discoveries · {discovery.sampleDate}. {discovery.reason ?? ""} <Link href="/market-discovery" className="underline">View daily discovery</Link></>}</p>
     {discovery?.issuerScreen&&<p className={styles.source}>{discovery.issuerScreen.attempted.toLocaleString("en-US")} of {discovery.issuerScreen.issuers.toLocaleString("en-US")} issuers financially screened · {discovery.issuerScreen.verified.toLocaleString("en-US")} verified health and growth · {discovery.issuerScreen.pending.toLocaleString("en-US")} awaiting first financial screen. A scan is not a completed research score. Screening runs in batches of up to {ISSUER_SLOT_LIMIT} per 30-minute market slot, subject to resource limits.</p>}
-    {ranked.length ? <div className={styles.researchRows}>{ranked.slice(0,5).map((company,index) => <ResearchRow key={company.symbol} company={company} ranked={true} rank={index+1} quote={quotes[company.symbol]}/>)}</div> : <div className={`${styles.panel} ${styles.shortlistEmpty}`}><Empty>{companies.length?"No company currently meets all evidence requirements.":"Company research is not available yet."}</Empty></div>}
-    {attention.length>0&&<details className={styles.unrankedProfiles} id="unranked-research" open={ranked.length===0||undefined}><summary>{attention.length} unranked companies · review or incomplete evidence</summary><div className={styles.researchRows}>{attention.map(company=><ResearchRow key={company.symbol} company={company} ranked={false} quote={quotes[company.symbol]}/>)}</div></details>}
+    </details></div>{ranked.length ? <CompactResearchTable companies={ranked.slice(0,5)} quotes={quotes} ranked/> : <div className={`${styles.panel} ${styles.shortlistEmpty}`}><Empty>{companies.length?"No company currently meets all evidence requirements.":"Company research is not available yet."}</Empty></div>}
+    {attention.length>0&&<details className={styles.unrankedProfiles} id="unranked-research" open={ranked.length===0||undefined}><summary>{attention.length} unranked companies · review or incomplete evidence</summary><CompactResearchTable companies={attention} quotes={quotes} ranked={false}/></details>}
   </section>;
 }
 function NeedsAttention({ companies }: { companies: CompanyResearch[] }) {
@@ -253,22 +235,22 @@ function PortfolioCard({ portfolio, status, market }: { portfolio: PaperSummary 
   const points = showSession ? market?.points ?? [] : portfolioHistoryInRange(portfolio?.history ?? [], range);
   const chartLabel = showSession ? "Observed paper equity this US session" : "Recorded paper portfolio equity";
   return <section className={`${styles.panel} ${styles.portfolio}`} aria-labelledby="studio-portfolio">
-    <SectionTitle id="studio-portfolio" icon="layers">Paper portfolio</SectionTitle>
+    <SectionTitle id="studio-portfolio" icon="layers">Paper Portfolio</SectionTitle>
     <p className={styles.description}>Virtual cash · Browser-local simulation</p>
     {portfolio ? <>
       <PortfolioOverviewValues valueLabel={!hasMarket?"Recorded equity":live?.kind==="last-observed"?"Last observed equity":"Current equity"}
         value={equity===null?null:equity/100} totalReturn={totalReturn} profitLoss={gain===null?null:gain/100}
         formatMoney={formatMoney} formatPercent={pct}/>
       {hasMarket&&<p className={styles.description}>Today’s US session: <strong data-tone={tone(dayGain)}>{dayGain!==null&&dayGain>0?"+":""}{price(dayGain===null?null:dayGain/100)} · {pct(dayReturn)}</strong></p>}
-      <p className={styles.description}>Available cash: {price(portfolio.cashCents/100)}</p>
+      
       {points.length ? <WorkspaceChart points={points} label={chartLabel} intraday={showSession} format={formatMoney}/>
         : <p className={styles.source} role="status">{showSession ? "Waiting for a complete current-session portfolio observation." : "No recorded paper equity in this range."}</p>}
       <PortfolioChartRanges label="Paper portfolio history period" range={range} onChange={setSelectedRange}/>
-      {!showSession&&<p className={styles.provenance}>Recorded ledger history · Simulated marks and fills.</p>}
+      <details className={styles.detailNotes}><summary>Portfolio information & data source</summary><p className={styles.description}>Available cash: {price(portfolio.cashCents/100)}</p>{!showSession&&<p className={styles.provenance}>Recorded ledger history · Simulated marks and fills.</p>}
       {hasMarket&&<p className={styles.provenance}>{live?.kind==="last-observed"?"Last observed; not live.":market?.value?.sessionOpen?"Alpaca IEX · Quotes checked every minute while visible.":"US session closed · automatic quotes paused."} {live?.at?"Checked "+timestamp(live.at)+".":""} {market?.value?.covered??0}/{portfolio.symbols.length} current holdings covered. Daily change uses the portfolio at the preceding close (or starting cash for a new ledger).</p>}
       <p className={styles.holdings}><strong>Holdings ({portfolio.symbols.length})</strong><span>{portfolio.symbols.length ? portfolio.symbols.join(" · ") : "No positions held"}</span></p>
       <p className={styles.provenance}>{portfolio.riskPaused ? "Risk controls active · New exposure may be paused. " : ""}Last ledger update {timestamp(portfolio.updatedAt)}.</p>
-      <div className="flex flex-wrap items-center justify-between gap-2"><More href="/portfolio">Open paper portfolio</More><Link className="control" href="/market-analysis">Paper trade</Link></div>
+      </details><div className="flex flex-wrap items-center justify-between gap-2"><More href="/portfolio">Open paper portfolio</More><Link className="control" href="/market-analysis">Paper trade</Link></div>
     </> : <><div className={styles.portfolioEmpty}><Icon name="layers" size={23}/><div><strong>{status === "loading" ? "Checking local ledger" : status === "invalid" || status === "unavailable" ? "Local ledger unavailable" : "No paper portfolio yet"}</strong><p>{status === "loading" ? "Loading browser-local data." : status === "invalid" || status === "unavailable" ? "Stored data could not be verified." : "Initialize a virtual cash balance to track simulated research ideas."}</p></div></div><div className="flex flex-wrap items-center justify-between gap-2"><More href="/portfolio">Open paper portfolio</More><Link className="control" href="/market-analysis">Paper trade</Link></div></>}
   </section>;
 }
@@ -277,15 +259,14 @@ type StudioState = "loading" | "ready" | "error" | "refreshing";
 type DashboardViewProps = { snapshot: StudioSnapshot | null; state: StudioState; portfolio: PaperSummary | null; portfolioStatus?: string; onRefresh: () => void; refreshDisabled: boolean; riskStatus?:string; quotes?:Record<string,SessionQuote>;paperMarket?:PaperMarketReading };
 export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatus, onRefresh, refreshDisabled, riskStatus, quotes,paperMarket }: DashboardViewProps) {
   return <div className={styles.dashboard}>
-    <header className={styles.workspaceMeta}><div><h1>Overview</h1><span>Your investment snapshot, research alerts and market intelligence.</span></div><div className={styles.workspaceStatus}><span className={styles.statusLabel} role="status" data-tone={state === "error" || (state === "ready" && snapshot?.report.status === "partial") ? "caution" : state === "ready" ? "positive" : "neutral"}><span aria-hidden="true"/>{state === "loading" ? "Gathering data…" : state === "refreshing" ? "Refreshing evidence…" : state === "error" ? (snapshot ? "Refresh unavailable · last verified snapshot" : "Research data unavailable") : snapshot?.report.status === "partial" ? "Partial evidence" : "Research snapshot ready"}</span>{snapshot && <time dateTime={snapshot.generatedAt}>Updated {timestamp(snapshot.generatedAt)}</time>}<button className={styles.refreshButton} type="button" aria-label="Refresh research snapshot" title={refreshDisabled ? "Refreshes are bounded to prevent excessive provider requests" : "Refresh evidence"} onClick={onRefresh} disabled={refreshDisabled}><Icon name="refresh" size={16}/><span>Refresh</span></button></div></header>
+    <header className={styles.workspaceMeta}><div><h1>Overview</h1></div><div className={styles.workspaceStatus}><span className={styles.statusLabel} role="status" data-tone={state === "error" || (state === "ready" && snapshot?.report.status === "partial") ? "caution" : state === "ready" ? "positive" : "neutral"}><span aria-hidden="true"/>{state === "loading" ? "Gathering data…" : state === "refreshing" ? "Refreshing evidence…" : state === "error" ? (snapshot ? "Refresh unavailable · last verified snapshot" : "Research data unavailable") : snapshot?.report.status === "partial" ? "Partial evidence" : "Research snapshot ready"}</span>{snapshot && <time dateTime={snapshot.generatedAt}>Updated {timestamp(snapshot.generatedAt)}</time>}<button className={styles.refreshButton} type="button" aria-label="Refresh research snapshot" title={refreshDisabled ? "Refreshes are bounded to prevent excessive provider requests" : "Refresh evidence"} onClick={onRefresh} disabled={refreshDisabled}><Icon name="refresh" size={16}/><span>Refresh</span></button></div></header>
     <InvestmentOverview paper={<PortfolioCard portfolio={portfolio} status={portfolioStatus} market={paperMarket}/>}/>
     {riskStatus && <p className={styles.source} role="status">{riskStatus}</p>}
     <div className={styles.overviewGrid}>
       <Shortlist companies={snapshot?.companies ?? []} discovery={snapshot?.discovery} quotes={quotes}/>
-      <NeedsAttention companies={snapshot?.companies ?? []}/>
       <MarketCard market={snapshot?.market ?? null} companies={snapshot?.companies ?? []} quotes={quotes}/>
     </div>
-    <ScoreComparison companies={snapshot?.companies ?? []}/>
+    <details className={styles.detailNotes}><summary>Additional research insights</summary><ScoreComparison companies={snapshot?.companies ?? []}/><NeedsAttention companies={snapshot?.companies ?? []}/></details>
   </div>;
 }
 function isSnapshot(value: unknown): value is StudioSnapshot {
