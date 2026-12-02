@@ -15,6 +15,18 @@ export function marketSessionDate(now:Date):string|null{
  const p=Object.fromEntries(ny.formatToParts(now).map(x=>[x.type,x.value]));
  return p.year+'-'+p.month+'-'+p.day;
 }
+
+/** UTC timestamp for 09:30 America/New_York on an exchange session date. */
+export function marketSessionStartTimestamp(sessionDate:string):string|null{
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(sessionDate)||!Number.isFinite(Date.parse(sessionDate+"T00:00:00Z")))return null;
+ const noon=new Date(sessionDate+"T12:00:00Z");
+ const p=Object.fromEntries(ny.formatToParts(noon).map(x=>[x.type,x.value]));
+ const localMinutes=Number(p.hour)*60+Number(p.minute);
+ const utcMinutes=12*60;
+ const offsetMinutes=localMinutes-utcMinutes;
+ return new Date(Date.parse(sessionDate+"T09:30:00Z")-offsetMinutes*60_000).toISOString();
+}
+
 export function previousMarketSessionDate(now:Date):string|null{
  const date=marketSessionDate(now);
  if(!date||Number(date.slice(0,4))<2026||Number(date.slice(0,4))>2028)return null;
