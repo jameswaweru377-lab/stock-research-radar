@@ -51,7 +51,7 @@ const isStage = (value: unknown): value is StoredMomentumSignal["stage"] => type
 const isTime = (value: unknown): value is string => typeof value === "string" && TIME.test(value) && Number.isFinite(Date.parse(value));
 const isScore = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100;
 
-async function rpc(name: "radar_momentum_read" | "radar_momentum_record", params: Record<string, unknown>, config: Config, fetcher: typeof fetch): Promise<unknown> {
+async function rpc(name: "radar_momentum_read" | "radar_momentum_record" | "radar_momentum_baseline_read" | "radar_momentum_baseline_record" | "radar_momentum_ingest_claim" | "radar_momentum_ingest_finish" | "radar_momentum_ingest_read", params: Record<string, unknown>, config: Config, fetcher: typeof fetch): Promise<unknown> {
   const response = await fetcher(config.url + "/rest/v1/rpc/" + name, {
     method: "POST",
     headers: { apikey: config.publishableKey, "Content-Type": "application/json", Accept: "application/json" },
@@ -197,5 +197,123 @@ export async function recordMomentumAssessments(assessments: MomentumAssessment[
     return { status: "stored", savedCount: raw.savedCount, newEvents: events };
   } catch {
     return { status: "unavailable", savedCount: 0, newEvents: [] };
+  }
+}
+
+
+export type StoredMomentumBaseline = {
+  symbol:string;
+  sameTimeOfDayMedianVolumeByInterval:number[];
+  averageDailyDollarVolume:number;
+  volumeSampleSessions:number;
+  dollarVolumeSampleSessions:number;
+};
+export type MomentumIngestionMetrics = {
+  universeCount:number; freshSymbols:number; staleSymbols:number; missingSymbols:number;
+  candidateCount:number; baselineReady:number; baselinePending:number; assessed:number;
+  detected:number; stored:number; skipped:number; storageFailedBatches:number;
+};
+export type MomentumIngestionHealth = {
+  status:"idle"|"running"|"completed"|"partial"|"failed";
+  sessionDate:string|null;
+  lastStartedAt:string|null;
+  lastCompletedAt:string|null;
+  lastSuccessAt:string|null;
+  leaseUntil:string|null;
+  metrics:MomentumIngestionMetrics|null;
+  error:string|null;
+};
+type MomentumStorageDependencies = {config?:Config|null;fetcher?:typeof fetch};
+const EMPTY_METRICS:MomentumIngestionMetrics={universeCount:0,freshSymbols:0,staleSymbols:0,missingSymbols:0,candidateCount:0,baselineReady:0,baselinePending:0,assessed:0,detected:0,stored:0,skipped:0,storageFailedBatches:0};
+const isCount=(value:unknown):value is number=>typeof value==="number"&&Number.isSafeInteger(value)&&value>=0&&value<=100_000;
+function validateMetrics(value:unknown):MomentumIngestionMetrics|null{
+  if(!isRecord(value))return null;
+  const keys=Object.keys(EMPTY_METRICS) as Array<keyof MomentumIngestionMetrics>;
+  if(keys.some(key=>!isCount(value[key])))return null;
+  return Object.fromEntries(keys.map(key=>[key,value[key]])) as MomentumIngestionMetrics;
+}
+function storageConfig(deps:MomentumStorageDependencies):Config|null{
+  return deps.config===undefined?dailyReportConfig():deps.config;
+}
+export async function readMomentumBaselines(
+  sessionDate:string,symbols:string[],deps:MomentumStorageDependencies={},
+):Promise<Record<string,StoredMomentumBaseline>>{
+  const config=storageConfig(deps);
+  if(!config||!DATE.test(sessionDate)||!Array.isArray(symbols)||symbols.length>300||symbols.some(symbol=>!SYMBOL.test(symbol)))return {};
+  try{
+    const raw=await rpc("radar_momentum_baseline_read",{p_session_date:sessionDate,p_symbols:symbols},config,deps.fetcher??fetch);
+    if(!isRecord(raw)||raw.status!=="ready"||!Array.isArray(raw.baselines)||raw.baselines.length>300)return {};
+    const result:Record<string,StoredMomentumBaseline>={};
+    for(const item of raw.baselines){
+      if(!isRecord(item)||typeof item.symbol!=="string"||!SYMBOL.test(item.symbol)||
+        !Array.isArray(item.volumeCurve)||item.volumeCurve.length!==78||
+        !item.volumeCurve.every(value=>typeof value==="number"&&Number.isFinite(value)&&value>=0&&value<=1e12)||
+        typeof item.averageDailyDollarVolume!=="number"||!Number.isFinite(item.averageDailyDollarVolume)||item.averageDailyDollarVolume<=0||
+        !isCount(item.volumeSampleSessions)||item.volumeSampleSessions<5||
+        !isCount(item.dollarVolumeSampleSessions)||item.dollarVolumeSampleSessions<5)continue;
+      result[item.symbol]={symbol:item.symbol,sameTimeOfDayMedianVolumeByInterval:item.volumeCurve,averageDailyDollarVolume:item.averageDailyDollarVolume,volumeSampleSessions:item.volumeSampleSessions,dollarVolumeSampleSessions:item.dollarVolumeSampleSessions};
+    }
+    return result;
+  }catch{return {};}
+}
+export async function recordMomentumBaselines(
+  sessionDate:string,baselines:StoredMomentumBaseline[],deps:MomentumStorageDependencies={},
+):Promise<number>{
+  const config=storageConfig(deps);
+  if(!config||!DATE.test(sessionDate)||!Array.isArray(baselines)||baselines.length>100)return 0;
+  const valid=baselines.filter(item=>item&&SYMBOL.test(item.symbol)&&Array.isArray(item.sameTimeOfDayMedianVolumeByInterval)&&
+    item.sameTimeOfDayMedianVolumeByInterval.length===78&&item.sameTimeOfDayMedianVolumeByInterval.every(value=>Number.isFinite(value)&&value>=0&&value<=1e12)&&
+    Number.isFinite(item.averageDailyDollarVolume)&&item.averageDailyDollarVolume>0&&isCount(item.volumeSampleSessions)&&item.volumeSampleSessions>=5&&
+    isCount(item.dollarVolumeSampleSessions)&&item.dollarVolumeSampleSessions>=5).map(item=>({
+      symbol:item.symbol,volumeCurve:item.sameTimeOfDayMedianVolumeByInterval,averageDailyDollarVolume:item.averageDailyDollarVolume,
+      volumeSampleSessions:item.volumeSampleSessions,dollarVolumeSampleSessions:item.dollarVolumeSampleSessions,
+    }));
+  if(valid.length!==baselines.length)return 0;
+  if(!valid.length)return 0;
+  try{
+    const raw=await rpc("radar_momentum_baseline_record",{p_session_date:sessionDate,p_baselines:valid},config,deps.fetcher??fetch);
+    return isRecord(raw)&&raw.status==="stored"&&isCount(raw.savedCount)?raw.savedCount:0;
+  }catch{return 0;}
+}
+export async function claimMomentumIngestion(sessionDate:string,deps:MomentumStorageDependencies={}):Promise<boolean>{
+  const config=storageConfig(deps);
+  if(!config||!DATE.test(sessionDate))return false;
+  try{
+    const raw=await rpc("radar_momentum_ingest_claim",{p_session_date:sessionDate},config,deps.fetcher??fetch);
+    return raw===true;
+  }catch{return false;}
+}
+export async function finishMomentumIngestion(
+  sessionDate:string,status:"completed"|"partial"|"failed",metrics:MomentumIngestionMetrics,error:string|null=null,
+  deps:MomentumStorageDependencies={},
+):Promise<boolean>{
+  const config=storageConfig(deps);
+  if(!config||!DATE.test(sessionDate)||!validateMetrics(metrics)||!(error===null||typeof error==="string"&&error.length<=240))return false;
+  try{
+    const raw=await rpc("radar_momentum_ingest_finish",{p_session_date:sessionDate,p_status:status,p_metrics:metrics,p_error:error},config,deps.fetcher??fetch);
+    return raw==="updated";
+  }catch{return false;}
+}
+export async function readMomentumIngestionHealth(deps:MomentumStorageDependencies={}):Promise<MomentumIngestionHealth>{
+  const config=storageConfig(deps);
+  if(!config)return {status:"idle",sessionDate:null,lastStartedAt:null,lastCompletedAt:null,lastSuccessAt:null,leaseUntil:null,metrics:null,error:"Live ingestion storage is not configured."};
+  try{
+    const raw=await rpc("radar_momentum_ingest_read",{},config,deps.fetcher??fetch);
+    if(raw===null)return {status:"idle",sessionDate:null,lastStartedAt:null,lastCompletedAt:null,lastSuccessAt:null,leaseUntil:null,metrics:null,error:null};
+    if(!isRecord(raw)||!["running","completed","partial","failed"].includes(String(raw.status))||
+      !(raw.sessionDate===null||typeof raw.sessionDate==="string"&&DATE.test(raw.sessionDate))||
+      !(raw.lastStartedAt===null||isTime(raw.lastStartedAt))||
+      !(raw.lastCompletedAt===null||isTime(raw.lastCompletedAt))||
+      !(raw.lastSuccessAt===null||isTime(raw.lastSuccessAt))||
+      !(raw.leaseUntil===null||isTime(raw.leaseUntil))||
+      !(raw.metrics===null||validateMetrics(raw.metrics))||
+      !(raw.error===null||typeof raw.error==="string"&&raw.error.length<=240)){
+      return {status:"idle",sessionDate:null,lastStartedAt:null,lastCompletedAt:null,lastSuccessAt:null,leaseUntil:null,metrics:null,error:"Live ingestion status returned invalid data."};
+    }
+    return {status:raw.status as MomentumIngestionHealth["status"],sessionDate:raw.sessionDate as string|null,lastStartedAt:raw.lastStartedAt as string|null,
+      lastCompletedAt:raw.lastCompletedAt as string|null,lastSuccessAt:raw.lastSuccessAt as string|null,leaseUntil:raw.leaseUntil as string|null,
+      metrics:raw.metrics===null?null:validateMetrics(raw.metrics),error:raw.error as string|null};
+  }catch{
+    return {status:"idle",sessionDate:null,lastStartedAt:null,lastCompletedAt:null,lastSuccessAt:null,leaseUntil:null,metrics:null,error:"Live ingestion status is temporarily unavailable."};
   }
 }
