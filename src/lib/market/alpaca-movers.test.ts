@@ -17,7 +17,7 @@ const assets = [
 ];
 const snap = (price:number, previousClose:number, tradeAt="2026-12-01T15:13:05.000Z", volume=1000) => ({
   latestTrade:{p:price,t:tradeAt},
-  dailyBar:{c:price,h:price,l:price,o:price,t:"2026-12-01T05:00:00.000Z",v:volume},
+  dailyBar:{c:price,h:price,l:price,o:price,t:"2026-12-01T05:00:00.000Z",v:volume,vw:price},
   prevDailyBar:{c:previousClose,h:previousClose,l:previousClose,o:previousClose,t:"2026-11-30T05:00:00.000Z",v:2000},
 });
 const snapshots = {
@@ -46,6 +46,31 @@ describe("IEX full-universe market movers normalization", () => {
     expect(result.gainers[0]).toMatchObject({name:"707 Cayman Holdings Limited Ordinary Shares",price:6.05,volume:1000,turnover:6050});
     expect(result.gainers[0].percentChange).toBeCloseTo((6.05/2.298-1)*100,5);
     expect(result.gainers[1].percentChange).toBeCloseTo((2.49/1.324-1)*100,5);
+  });
+
+
+  it("falls back to a fresh IEX minute bar when the latest IEX trade is stale", () => {
+    const staleTrade = {
+      ...snap(6.05,2.298,"2026-11-24T15:54:19.000Z"),
+      minuteBar:{t:"2026-12-01T15:13:00.000Z",o:5.9,h:6.1,l:5.8,c:6.05,v:300,vw:5.98},
+      latestQuote:{bp:6.04,ap:6.06},
+    };
+    const result = normalizeIexMarketMovers(assets,{...snapshots,JEM:staleTrade},now);
+    const jem=result.gainers.find(row=>row.symbol==="JEM");
+    expect(jem).toMatchObject({price:6.05,priceSource:"minute-bar"});
+    expect(result.coverage.freshMinuteBars).toBe(1);
+    expect(result.coverage.freshTrades).toBe(3);
+    expect(result.momentumCandidates.find(row=>row.symbol==="JEM")).toMatchObject({
+      sessionCumulativeVolume:1000,sessionCumulativeTypicalDollarVolume:6050,spreadBps:((6.06-6.04)/6.05)*10000,
+    });
+  });
+
+  it("builds an internal high-activity candidate pool without exposing it as a ranked mover list", () => {
+    const result=normalizeIexMarketMovers(assets,snapshots,now);
+    expect(result.momentumCandidates.length).toBeGreaterThan(0);
+    expect(result.momentumCandidates.some(row=>row.symbol==="JEM")).toBe(true);
+    expect(result.gainers).toHaveLength(3);
+    expect(result.losers).toHaveLength(1);
   });
 
   it("does not mix the SIP screener price or percentage with IEX trade data", () => {
