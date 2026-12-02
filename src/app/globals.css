@@ -601,3 +601,26 @@ body {
   background: #092316;
   color: #00e676;
 }
+
+/* Selected Sage design, scoped to Overview, retaining the existing navigation and preferences elsewhere. */
+.radar-shell,.sage-content{display:flex;flex-direction:column;min-height:100vh;min-width:0;}
+.sage-shell{min-height:100vh;display:grid;grid-template-columns:230px minmax(0,1fr);}
+.sage-search-label{display:none;}
+:root:not([data-theme="dark"]) .sage-shell{--bg:#f7f6f3;--panel:#fdfcfb;--surface:#edf1eb;--soft:#f4f6f2;--ink:#121814;--sub:#515953;--line:#e4e6e0;--accent:#245d3e;--accent-tint:#e1ebe0;--action:#245d3e;--green:#177b43;--shadow:0 1px 3px #162b1610;background:var(--bg);color:var(--ink);}
+.sage-sidebar{position:sticky;top:0;height:100vh;padding:18px 14px;background:var(--bg);border-right:1px solid var(--line);}
+.sage-brand{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:700;line-height:1.35;padding:0 9px;margin-bottom:32px;}
+.sage-brand svg{color:var(--accent);flex-shrink:0;}
+.sage-sidebar nav{display:grid;gap:5px;}
+.sage-sidebar nav a{display:flex;align-items:center;gap:13px;border-radius:8px;padding:12px 14px;font-size:14px;font-weight:550;white-space:nowrap;}
+.sage-sidebar nav a span{font-size:22px;line-height:1;color:var(--accent);width:22px;text-align:center;}
+.sage-sidebar nav a[aria-current="page"]{background:var(--accent-tint);color:var(--accent);font-weight:700;}
+.sage-sidebar nav a:last-child{margin-top:14px;border-top:1px solid var(--line);border-radius:0;}
+.sage-sidebar nav a:hover{background:var(--surface);}
+@media(min-width:1000px){
+.sage-shell .radar-topbar-inner.wrap{display:flex;justify-content:flex-end;min-height:58px;width:100%;padding:0 18px;gap:8px;}
+.sage-shell .radar-topbar .radar-brand,.sage-shell .radar-brand-note,.sage-shell .radar-navigation-line{display:none;}
+.sage-shell .radar-main.wrap{width:100%;padding:15px 16px 24px;}
+.sage-shell .radar-utilities .radar-icon-button[aria-label="Search stocks"]{width:auto;flex:0 1 auto;min-width:240px;display:flex;align-items:center;gap:8px;justify-content:flex-start;border:1px solid var(--line);background:var(--panel);padding:0 12px;color:var(--sub);}
+.sage-shell .sage-search-label{display:inline;font-size:12px;white-space:nowrap;}
+}
+@media(max-width:999px){.sage-shell{display:block;}.sage-sidebar{display:none;}}
