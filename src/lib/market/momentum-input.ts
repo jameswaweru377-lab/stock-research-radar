@@ -83,6 +83,7 @@ export function buildMomentumInput(options: Options): MomentumInputBuildResult {
       sessionStartTimestamp: options.sessionStartTimestamp,
       sessionCumulativeVolume: finalCumulativeVolume,
       sessionCumulativeTypicalDollarVolume: finalCumulativeTypicalDollarVolume,
+      sessionVwapSource: options.sessionCumulativeTypicalDollarVolume === undefined ? "bars" : "snapshot",
       sameTimeOfDayMedianVolume: options.baseline.sameTimeOfDayMedianVolume,
       averageDailyDollarVolume: options.baseline.averageDailyDollarVolume,
       liquidityCoverage: options.baseline.liquidityCoverage,
