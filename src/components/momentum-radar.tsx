@@ -17,7 +17,7 @@ type SignalEvent = {
 };
 type Feed = {
   status: "loading" | "ready" | "unavailable"; sessionDate: string | null;
-  scan: ScanStatus | null; scanOverdue: boolean; marketOpen: boolean; signals: Signal[]; events: SignalEvent[]; reason: string | null; refreshAfterSeconds: number;
+  scan: ScanStatus | null; scanStoreStatus: "ready" | "unavailable" | "loading"; scanOverdue: boolean; marketOpen: boolean; signals: Signal[]; events: SignalEvent[]; reason: string | null; refreshAfterSeconds: number;
 };
 type FeedProbe = { status: string; latestBarAt: string | null; ageSeconds: number | null };
 type FeedHealth = { status: "ready" | "not-configured" | "unavailable"; checkedAt?: string; iex?: FeedProbe; sip?: FeedProbe; corporateActions?: FeedProbe; reason?: string };
@@ -33,7 +33,7 @@ const stages = [
   { number: "04", title: "Overextended", detail: "Distance from VWAP or RSI indicates elevated entry risk.", tone: "amber" },
   { number: "05", title: "Momentum reversal", detail: "Short-term momentum weakens and price loses its VWAP.", tone: "red" },
 ];
-const initialFeed: Feed = { status: "loading", sessionDate: null, scan: null, scanOverdue: false, marketOpen: false, signals: [], events: [], reason: null, refreshAfterSeconds: 60 };
+const initialFeed: Feed = { status: "loading", sessionDate: null, scan: null, scanStoreStatus: "loading", scanOverdue: false, marketOpen: false, signals: [], events: [], reason: null, refreshAfterSeconds: 60 };
 const numeric = (value: unknown): number | null => typeof value === "number" && Number.isFinite(value) ? value : null;
 const percent = (value: unknown) => {
   const number = numeric(value);
@@ -128,7 +128,7 @@ export function MomentumRadar() {
         const data = payload as Record<string, unknown>;
         if (!disposed) setFeed({
           status: "ready", sessionDate: typeof data.sessionDate === "string" ? data.sessionDate : null,
-          signals: data.signals as Signal[], events: data.events as SignalEvent[], reason: null, scan: (data.scan ?? null) as ScanStatus | null, marketOpen: data.marketOpen === true, scanOverdue: data.scanOverdue === true,
+          signals: data.signals as Signal[], events: data.events as SignalEvent[], reason: null, scan: (data.scan ?? null) as ScanStatus | null, scanStoreStatus: data.scanStoreStatus === "ready" ? "ready" : "unavailable", marketOpen: data.marketOpen === true, scanOverdue: data.scanOverdue === true,
           refreshAfterSeconds: typeof data.refreshAfterSeconds === "number" ? data.refreshAfterSeconds : 60,
         });
         schedule(typeof data.refreshAfterSeconds === "number" ? data.refreshAfterSeconds : 60);
@@ -162,14 +162,12 @@ export function MomentumRadar() {
     (tab === "reversal" && signal.stage === "momentum-reversal")
   );
   const alertEvents = feed.events.filter(event => event.alertEligible);
-  const connectionLabel = feed.status === "loading" ? "Loading stored signals" :
-    feed.status === "unavailable" ? "Storage unavailable" :
-      feed.signals.length ? "Stored signals available" : "Storage ready · scanner pending";
-  const connectionTone = feed.status === "ready" ? feed.signals.length ? "green" : "amber" : "muted";
-
   const scan = feed.scan;
   const scanStale = feed.scanOverdue;
-  const scanLabel = !scan ? "Waiting for first recorded scan" : scanStale ? "Scheduled scan overdue" : scan.status === "running" ? "Scan in progress" : scan.status === "completed" ? "Last scan completed" : scan.status === "partial" ? "Last scan partially completed" : "Last scan unavailable";
+  const scanLabel = feed.scanStoreStatus === "loading" ? "Loading scan status" : feed.scanStoreStatus === "unavailable" ? "Scan status unavailable" : !scan ? "Waiting for first recorded scan" : scanStale ? "Scheduled scan overdue" : scan.status === "running" ? "Scan in progress" : scan.status === "completed" ? "Last scan completed" : scan.status === "partial" ? "Last scan partially completed" : "Last scan unavailable";
+  const connectionLabel = feed.status === "loading" ? "Loading stored signals" :
+    feed.status === "unavailable" ? "Storage unavailable" : scanLabel;
+  const connectionTone = feed.status === "ready" ? scan?.status === "completed" && !scanStale ? "green" : "amber" : "muted";
   return <div className="space-y-4">
     <PaperMomentumMonitor/>
     <section className="panel overflow-hidden">
@@ -200,7 +198,7 @@ export function MomentumRadar() {
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">{feed.status === "ready" && feed.signals.length ? feed.signals.length + " persisted signals from " + (feed.sessionDate ?? "the latest session") : feed.status === "ready" ? scanLabel : feed.status === "loading" ? "Loading the latest persisted signal state" : "Cannot load persisted momentum signals"}</p>
           <p className="muted mt-1 text-xs leading-relaxed">{feed.status === "unavailable" ? feed.reason : "The scheduled scanner uses partial-venue IEX data, not consolidated US volume. Only a small ranked candidate set receives a full assessment. The faster top-mover monitor above is separate. No orders or trade alerts are sent."}</p>
-          <p className="muted mt-1 text-xs">{scanLabel}{scan ? " · Last slot " + new Date(scan.slot).toLocaleString() + (scan.completedAt ? " · Completed " + new Date(scan.completedAt).toLocaleTimeString() : "") : ""}{!feed.marketOpen ? " · Regular session closed" : ""}</p>
+          <p className="muted mt-1 text-xs">{scanLabel}{scan ? " · Last slot " + new Date(scan.slot).toLocaleString() + (scan.completedAt ? " · Completed " + new Date(scan.completedAt).toLocaleTimeString() : "") : ""}{feed.status === "ready" && !feed.marketOpen ? " · Regular session closed" : ""}</p>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3 border-t border-[var(--line)] p-4">
