@@ -41,3 +41,11 @@ For continuity, the three names were the same preselected AAPL, NVDA and TSLA co
 TSLA had 900 fresh quote polls, but just 425 usable quotes because the quote was invalid or outside the spread gate. The engine reported low price/wide spread in 947 second-level evaluations. This is a reason to preserve the spread filter, not loosen it to manufacture entries.
 
 The test does **not** establish profitability or a calibrated accuracy/strong-buy probability. It did not use point-in-time market-wide gainers, measured network latency, corporate-action reconstruction or broker execution. The user-facing monitor must remain experimental paper mode until broader chronological, untouched-out-of-sample and live-session validation. No real orders were placed.
+
+## Experimental v2 reversal candidate and measurement
+
+The paper evaluator can additionally emit an experimental SELL when distinct fresh observations establish a recent high within 60 seconds above both EMA9 and the last completed close, followed by a drop of at least one ATR and 0.5% of the peak, loss of EMA9 and the close, and negative sampled ten-second momentum. It requires the same two-distinct-trade confirmation and the existing spread, freshness and quote-consistency gates. It cannot alone produce STRONG SELL. This is an uncalibrated candidate, not a sixth validated candle strategy.
+
+The replay reports 60-second and 300-second directional follow-through separately for each action and the experimental reversal cohort. Each cohort includes observed, measured, missing, matched, flat and opposite counts, directional accuracy and mean signed move before costs. Null denotes no measured observations. Outcomes remain separate from simulated fills and never feed back into the evaluator. A five-minute result requires actual fresh observations at its horizon, not an interpolated price.
+
+The previously recorded v1 pilot remains historical evidence for v1 only. The v2 candidate requires a fresh chronological out-of-sample replay and comparison against the frozen v1 baseline on the same provider inputs. No accuracy claim or promotion is justified before those data are available.
