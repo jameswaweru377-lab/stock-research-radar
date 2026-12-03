@@ -128,6 +128,29 @@ describe("seconds-level paper state", () => {
     expect(c.action).toBe("STRONG SELL");
     expect(c.paperEntry).toBeNull();
   });
+
+  it("detects a confirmed sharp reversal from a recent high without a named candle setup", () => {
+    const neutral={...features,bullish:[],bearish:[],lastClose:10.18,ema9:10.10,ema20:9.90};
+    const a=step(1201,10.25,undefined,{features:neutral});
+    const b=step(1211,10.08,a,{features:neutral});
+    const c=step(1213,10.06,b,{features:neutral});
+    expect(b.action).toBe("WAIT");
+    expect(c.action).toBe("SELL");
+    expect(c.reason).toMatch(/recent high/i);
+    expect(c.paperEntry).toBeNull();
+    const repeated=evaluatePaperSignal(observation(1211,10.08,{features:neutral}),b,start+1212*1000);
+    expect(repeated.action).toBe("WAIT");
+    expect(step(1213,10.06,b,{features:neutral,quote:{bid:9,ask:11,at:at(1213)}}).action).toBe("WAIT");
+  });
+  it("does not classify a shallow pullback or a flat weak market as a reversal", () => {
+    const neutral={...features,bullish:[],bearish:[],lastClose:10.12,ema9:10.10};
+    let a=step(1201,10.13,undefined,{features:neutral});
+    a=step(1211,10.09,a,{features:neutral});
+    expect(step(1213,10.08,a,{features:neutral}).action).toBe("WAIT");
+    a=step(1201,10.08,undefined,{features:neutral});
+    a=step(1211,10.00,a,{features:neutral});
+    expect(step(1213,9.96,a,{features:neutral}).action).toBe("WAIT");
+  });
   it("resets the paper reference and tick history on a new session", () => {
     const a = step(1201, 10);
     const b = step(1211, 10.02, a);
