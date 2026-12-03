@@ -25,6 +25,24 @@ describe("Alpaca Momentum Radar data adapter", () => {
     expect(result.candidateCount).toBe(3);
   });
 
+  it("includes Class A and Class B shares while excluding non-common or ambiguous class names", async () => {
+    const assets = [
+      ["RETO","ReTo Eco-Solutions, Inc. Class A Shares"],
+      ["CLS.B","Example Holdings Class B Shares"],
+      ["CLSC","Example Holdings Class C Share"],
+      ["PREF","Issuer Preferred Class A Shares"],
+      ["WRT","Issuer Warrants for Class A Shares"],
+      ["FUND","Example ETF Class A Shares"],
+      ["NOTE","Example ETN Class A Shares"],
+      ["UNIT","Example Units Class A Shares"],
+      ["UNC","Unspecified Issuer Class A"],
+    ].map(([symbol,name])=>({symbol,name,exchange:"NASDAQ",status:"active",tradable:true,class:"us_equity"}));
+    const result=await loadAlpacaMomentumUniverse({env,fetcher:vi.fn(async()=>Response.json(assets))});
+    expect(result.status).toBe("ok");
+    expect(result.symbols).toEqual(["CLS.B","CLSC","RETO"]);
+    expect(result.candidateCount).toBe(3);
+  });
+
   it("does not make provider calls when credentials are absent", async () => {
     const fetcher = vi.fn();
     const result = await loadAlpacaMomentumUniverse({ env: {}, fetcher });

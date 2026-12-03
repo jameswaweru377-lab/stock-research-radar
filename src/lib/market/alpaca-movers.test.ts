@@ -48,6 +48,24 @@ describe("IEX full-universe market movers normalization", () => {
     expect(result.gainers[1].percentChange).toBeCloseTo((2.49/1.324-1)*100,5);
   });
 
+  it("includes Class A and Class B share names without admitting qualified non-common securities", () => {
+    const listing = [
+      ["RETO", "ReTo Eco-Solutions, Inc. Class A Shares"],
+      ["CLS.B", "Example Holdings Class B Shares"],
+      ["CLSC", "Example Holdings Class C Share"],
+      ["PREF", "Issuer Preferred Class A Shares"],
+      ["WRT", "Issuer Warrants for Class A Shares"],
+      ["FUND", "Example ETF Class A Shares"],
+      ["NOTE", "Example ETN Class A Shares"],
+      ["UNIT", "Example Units Class A Shares"],
+      ["UNC", "Unspecified Issuer Class A"],
+    ].map(([symbol,name])=>({symbol,name,exchange:"NASDAQ",status:"active",tradable:true,class:"us_equity"}));
+    const result=normalizeIexMarketMovers(listing,Object.fromEntries(listing.map(a=>[a.symbol,snap(15,10)])),now);
+    expect(result.status).toBe("ok");
+    expect(result.coverage.eligibleCommonStocks).toBe(3);
+    expect(result.gainers.map(m=>m.symbol).sort()).toEqual(["CLS.B","CLSC","RETO"]);
+  });
+
   it("does not mix the SIP screener price or percentage with IEX trade data", () => {
     const result = normalizeIexMarketMovers(assets, snapshots, now);
     const jem = result.gainers.find(row=>row.symbol==="JEM");
