@@ -1,0 +1,188 @@
+"use client";
+import { useEffect, useState } from "react";
+import { evaluatePaperSignal, PAPER_POLL_SECONDS, type PaperObservation, type PaperReading, type PaperAction } from "../lib/market/momentum-paper-engine";
+import type { TopMoverPaperFeed } from "../lib/market/alpaca-paper-momentum.server";
+
+export type PaperHistoryEvent={symbol:string;action:PaperAction|"UNTRACKED";reason:string;at:number};
+type Model={feed:TopMoverPaperFeed|null;readings:Record<string,PaperReading>;now:number;history:PaperHistoryEvent[]};
+const empty:Model={feed:null,readings:{},now:0,history:[]};
+const actionTone=(action:PaperAction)=>action==="BUY"||action==="STRONG BUY"?"green":action==="SELL"||action==="STRONG SELL"?"red":action==="HOLD"?"blue":"amber";
+const pct=(n:number|null)=>n===null||!Number.isFinite(n)?"N/A":(n>=0?"+":"")+n.toFixed(2)+"%";
+const money=(n:number|null)=>n===null||!Number.isFinite(n)||n<=0?"N/A":"$"+n.toFixed(n<1?4:2);
+const age=(stamp:string|null,now:number)=>stamp&&Number.isFinite(Date.parse(stamp))?Math.max(0,Math.floor((now-Date.parse(stamp))/1000))+"s":"N/A";
+/** Bounded, in-memory transition log. Repeated polls never create duplicate events. */
+export function recordPaperTransitions(history:PaperHistoryEvent[],previous:Record<string,PaperReading>,
+  current:Record<string,PaperReading>,now:number,status:TopMoverPaperFeed["status"]):PaperHistoryEvent[]{
+  const events:PaperHistoryEvent[]=[];
+  for(const [symbol,reading] of Object.entries(current)){
+    const prior=previous[symbol];
+    if(reading.action!==prior?.action&&(prior||reading.action!=="WAIT")){
+      events.push({symbol,action:reading.action,reason:reading.reason,at:now});
+    }
+  }
+  for(const [symbol,prior] of Object.entries(previous)){
+    if(!current[symbol]&&(prior.action!=="WAIT"||prior.paperEntry)){
+      events.push({symbol,action:"UNTRACKED",at:now,reason:status==="ready"
+        ?"Stock left the current top 10 ranking. Monitoring and its paper reference stopped."
+        :"Market feed or session paused. This stock is no longer being monitored."});
+    }
+  }
+  return [...events,...history].slice(0,30);
+}
+function advance(feed:TopMoverPaperFeed|null,previous:Model,now:number):Model{
+  const readings:Record<string,PaperReading>={};
+  if(feed)for(const row of feed.rows){
+    const observation=feed.status==="ready"?row:{...row,reason:row.reason??feed.reason??"IEX data unavailable."};
+    readings[row.symbol]=evaluatePaperSignal(observation,previous.readings[row.symbol],now);
+  }
+  const newSession=Boolean(feed?.sessionDate&&previous.feed?.sessionDate&&feed.sessionDate!==previous.feed.sessionDate);
+  const history=recordPaperTransitions(newSession?[]:previous.history,newSession?{}:previous.readings,readings,now,feed?.status??"unavailable");
+  return {feed,readings,now,history};
+}
+function decode(payload:unknown):TopMoverPaperFeed|null{
+  if(!payload||typeof payload!=="object")return null;
+  const f=payload as TopMoverPaperFeed;
+  if(!["ready","closed","unavailable"].includes(f.status)||f.feed!=="IEX"||f.mode!=="sampled-rest"||!Array.isArray(f.rows)||f.rows.length>10||
+      !f.rows.every(r=>typeof r.symbol==="string"&&typeof r.name==="string"&&typeof r.rank==="number"&&typeof r.dailyChangePct==="number")||
+      typeof f.checkedAt!=="string"||!Number.isFinite(Date.parse(f.checkedAt))||typeof f.refreshAfterSeconds!=="number")return null;
+  return f;
+}
+export function PaperMoverRows({rows,readings,now}:{rows:PaperObservation[];readings:Record<string,PaperReading>;now:number}){
+  return <div className="divide-y divide-[var(--line)]">
+    {rows.map(row=>{
+      const reading=readings[row.symbol],action=reading?.action??"WAIT",tone=actionTone(action);
+      const pulse=reading&&now-reading.changedAt<1700&&action!=="WAIT"&&action!=="HOLD";
+      return <article key={row.symbol} className="grid gap-2 px-3 py-3 sm:grid-cols-[minmax(95px,.75fr)_minmax(90px,.8fr)_minmax(105px,.8fr)_minmax(160px,2fr)] sm:items-center sm:px-4">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2"><span className="muted text-xs tabular-nums">#{row.rank}</span><a className="font-semibold hover:underline" href={"/stocks/"+encodeURIComponent(row.symbol)}>{row.symbol}</a></div>
+          <p className="muted mt-0.5 truncate text-[11px]" title={row.name}>{row.name}</p>
+        </div>
+        <div className="flex flex-wrap items-baseline gap-2 sm:block">
+          <span className="font-semibold tabular-nums">{money(row.trade?.price??null)}</span>
+          <span className="block text-xs font-medium tabular-nums text-emerald-500">{pct(row.dailyChangePct)} <span className="muted font-normal">rank scan</span></span>
+          <span className="muted block text-[10px]">Trade age {age(row.trade?.at??null,now)}</span>
+        </div>
+        <div className="flex items-center gap-2 sm:block">
+          <div className={"inline-flex items-center gap-1.5 rounded-lg px-2 py-1 font-semibold text-xs "+(tone==="green"?"bg-emerald-500/15 text-emerald-500":tone==="red"?"bg-rose-500/15 text-rose-500":tone==="blue"?"bg-sky-500/15 text-sky-500":"bg-amber-500/15 text-amber-500")+(pulse?" motion-safe:animate-pulse":"")}>
+            <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-current"/>{action}
+          </div>
+          <p className="muted mt-1 text-[10px]">Paper signal</p>
+        </div>
+        <div className="min-w-0">
+          <p className="text-xs leading-relaxed">{reading?.reason??row.reason??"Waiting for the first observation."}</p>
+          <div className="muted mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[10px] tabular-nums">
+            <span>~10s move {pct(reading?.return10s==null?null:reading.return10s*100)}</span>
+            <span>Spread {reading?.spreadBps==null?"N/A":reading.spreadBps.toFixed(0)+" bps"}</span>
+            {row.features&&<span>Candle volume {row.features.volumeRatio.toFixed(2)}x recent bars</span>}
+            {reading?.paperEntry&&<span>Paper invalidation {money(reading.paperEntry.invalidation)}</span>}
+          </div>
+        </div>
+      </article>;
+    })}
+  </div>;
+}
+
+export function PaperSignalHistory({history}:{history:PaperHistoryEvent[]}){
+  return <details className="border-t border-[var(--line)] px-3 py-3 sm:px-4">
+    <summary className="cursor-pointer text-xs font-semibold">Recent paper signal changes ({history.length})</summary>
+    <p className="muted mt-2 text-[11px]">Historical changes only, not current signals. UTC timestamps. The last 30 changes from this page session are kept in memory, not saved after reload.</p>
+    {history.length?<ul className="mt-2 max-h-60 divide-y divide-[var(--line)] overflow-y-auto">
+      {history.map((event,i)=><li className="grid gap-1 py-2 text-xs sm:grid-cols-[100px_80px_100px_minmax(0,1fr)]" key={event.symbol+":"+event.at+":"+event.action+":"+i}>
+        <time dateTime={new Date(event.at).toISOString()} className="muted tabular-nums">{new Date(event.at).toISOString().slice(11,19)} UTC</time>
+        <span className="font-semibold">{event.symbol}</span>
+        <span className={(event.action==="BUY"||event.action==="STRONG BUY"?"text-emerald-500":event.action==="SELL"||event.action==="STRONG SELL"?"text-rose-500":"muted")+" font-semibold"}>{event.action}</span>
+        <span className="muted">{event.reason}</span>
+      </li>)}
+    </ul>:<p className="muted mt-2 text-xs">No paper signal changes recorded yet.</p>}
+  </details>;
+}
+export function PaperMomentumMonitor(){
+  const [model,setModel]=useState<Model>(empty);
+  const [refreshKey,setRefreshKey]=useState(0);
+  useEffect(()=>{
+    let disposed=false,closed=false,inFlight=false;
+    let timer:ReturnType<typeof setTimeout>|null=null;
+    let controller:AbortController|null=null;
+    const schedule=(seconds:number)=>{
+      if(disposed||closed||document.visibilityState!=="visible")return;
+      if(timer)clearTimeout(timer);
+      timer=setTimeout(()=>void load(),Math.max(PAPER_POLL_SECONDS,Math.min(60,seconds))*1000);
+    };
+    const load=async()=>{
+      if(disposed||inFlight||document.visibilityState!=="visible")return;
+      inFlight=true;controller=new AbortController();
+      const requestController=controller;
+      try{
+        const response=await fetch("/api/momentum-radar/top-movers",{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"},signal:requestController.signal});
+        const payload:unknown=await response.json();
+        if(disposed||requestController.signal.aborted)return;
+        const feed=decode(payload);
+        if(feed&&(response.ok||feed.status==="unavailable")){
+          closed=feed.status==="closed";
+          setModel(previous=>advance(feed,previous,Date.now()));
+          schedule(feed.refreshAfterSeconds);
+        }else{
+          const now=Date.now();
+          const reason=response.status===401?"Sign in to view the private paper monitor.":response.status===403?"Owner access is required or this private monitor request was blocked.":"Paper monitor data is temporarily unavailable.";
+          setModel(previous=>advance({status:"unavailable",feed:"IEX",mode:"sampled-rest",ruleVersion:"unavailable",checkedAt:new Date(now).toISOString(),
+            sessionDate:previous.feed?.sessionDate??null,rankingAsOf:previous.feed?.rankingAsOf??null,rows:(previous.feed?.rows??[]).map(r=>({...r,trade:null,quote:null,features:null,reason})),
+            coverage:previous.feed?.coverage??null,refreshAfterSeconds:30,reason},previous,now));
+          schedule(30);
+        }
+      }catch{
+        if(disposed||requestController.signal.aborted)return;
+        const now=Date.now(),reason="Connection lost; no current paper signal.";
+        setModel(previous=>advance({status:"unavailable",feed:"IEX",mode:"sampled-rest",ruleVersion:"unavailable",checkedAt:new Date(now).toISOString(),
+          sessionDate:previous.feed?.sessionDate??null,rankingAsOf:previous.feed?.rankingAsOf??null,rows:(previous.feed?.rows??[]).map(r=>({...r,trade:null,quote:null,features:null,reason})),
+          coverage:previous.feed?.coverage??null,refreshAfterSeconds:30,reason},previous,now));
+        schedule(30);
+      }finally{inFlight=false;controller=null;}
+    };
+    const visibility=()=>{
+      if(document.visibilityState==="hidden"){
+        if(timer)clearTimeout(timer);timer=null;controller?.abort();
+      }else if(!closed){
+        // Re-evaluate staleness as soon as the page becomes visible before issuing the next request.
+        setModel(previous=>advance(previous.feed,previous,Date.now()));
+        // An aborted request settles shortly; schedule instead of overlapping.
+        if(inFlight)schedule(PAPER_POLL_SECONDS);else void load();
+      }
+    };
+    // This local clock never calls Alpaca by itself; it invalidates stale signals every second.
+    const clock=setInterval(()=>{
+      if(!disposed&&!closed&&document.visibilityState==="visible")setModel(previous=>advance(previous.feed,previous,Date.now()));
+    },1000);
+    document.addEventListener("visibilitychange",visibility);
+    void load();
+    return()=>{disposed=true;if(timer)clearTimeout(timer);clearInterval(clock);controller?.abort();document.removeEventListener("visibilitychange",visibility);};
+  },[refreshKey]);
+  const feed=model.feed;
+  const label=!feed?"Connecting":feed.status==="closed"?"Market closed":feed.status==="unavailable"?"Data unavailable":feed.rows.length?"Paper monitoring":"Waiting for movers";
+  return <section className="panel overflow-hidden" aria-labelledby="paper-momentum-title">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] p-3 sm:p-4">
+      <div>
+        <p className="eyebrow">Experimental · Paper mode</p>
+        <h2 id="paper-momentum-title" className="font-semibold">Top 10 market mover signals</h2>
+        <p className="muted mt-1 text-xs">Today&apos;s ranked gainers · IEX snapshots · 1-second local evaluation</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="badge" data-status={feed?.status==="ready"?"green":feed?.status==="closed"?"muted":"amber"}>{label}</span>
+        <button type="button" className="rounded-lg border border-[var(--line)] px-3 py-2 text-xs font-medium" onClick={()=>setRefreshKey(n=>n+1)}>Refresh</button>
+      </div>
+    </div>
+    <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-[var(--line)] px-3 py-2 text-[11px] sm:px-4">
+      <span className="muted">Live quote sampling target: {PAPER_POLL_SECONDS}s while visible</span>
+      <span className="muted">Rank scan: {feed?.rankingAsOf?new Date(feed.rankingAsOf).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"N/A"}</span>
+      <span className="muted">IEX coverage: {feed?.coverage?feed.coverage.fresh+" / "+feed.coverage.eligible+" eligible names":"N/A"}</span>
+      <span className="muted">Rules: {feed?.ruleVersion??"N/A"}</span>
+    </div>
+    {feed?.rows.length?<PaperMoverRows rows={feed.rows} readings={model.readings} now={model.now}/>:<div className="p-6 text-center">
+      <p className="text-sm font-medium">{feed?.reason??"Loading the current ranked gainers."}</p>
+      <p className="muted mt-1 text-xs">{feed?.status==="closed"?"Automatic sampling is paused. Use Refresh when the session opens.":"No sample prices or unverified buy/sell signals are shown."}</p>
+    </div>}
+    <PaperSignalHistory history={model.history}/>
+    <div className="border-t border-[var(--line)] bg-[var(--surface)] p-3 text-xs leading-relaxed muted">
+      Labels are unvalidated research scenarios, not real orders or personalized trade instructions. HOLD refers to a simulated signal reference on this page, not your actual holdings. The free IEX feed is single-venue and this version samples REST snapshots, not every exchange trade. Waiting for fresh quotes and closed candles may delay a signal. Only the current top 10 are monitored; a stock leaving the ranking is not monitored. No automatic order is placed.
+    </div>
+  </section>;
+}

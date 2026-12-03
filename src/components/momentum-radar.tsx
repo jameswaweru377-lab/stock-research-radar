@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { PaperMomentumMonitor } from "./paper-momentum-monitor";
 
 type SignalTab = "all" | "early" | "breakout" | "extended" | "reversal";
 type SignalStage = "unusual-activity" | "early-momentum" | "confirmed-breakout" | "overextended" | "momentum-reversal";
@@ -166,6 +167,7 @@ export function MomentumRadar() {
   const connectionTone = feed.status === "ready" ? feed.signals.length ? "green" : "amber" : "muted";
 
   return <div className="space-y-4">
+    <PaperMomentumMonitor/>
     <section className="panel overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] p-4 sm:p-5">
         <div className="flex items-center gap-3">
@@ -173,7 +175,7 @@ export function MomentumRadar() {
             <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 17h3l3-8 4 11 3-7h5"/><path d="M17 5h4v4"/></svg>
           </div>
           <div>
-            <h2 className="font-semibold">Market-wide momentum scanner</h2>
+            <h2 className="font-semibold">Market-wide stored-signal scanner</h2>
             <p className="muted text-xs">Early detection across eligible US-listed equities</p>
           </div>
         </div>
@@ -192,8 +194,8 @@ export function MomentumRadar() {
       <div className="flex flex-wrap items-start gap-3 bg-sky-500/5 p-4">
         <StatusDot tone={feed.status === "ready" ? "green" : "blue"}/>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">{feed.status === "ready" && feed.signals.length ? feed.signals.length + " persisted signals from " + (feed.sessionDate ?? "the latest session") : feed.status === "ready" ? "Signal storage is ready. Live ingestion is the remaining connection." : feed.status === "loading" ? "Loading the latest persisted signal state" : "Cannot load persisted momentum signals"}</p>
-          <p className="muted mt-1 text-xs leading-relaxed">{feed.status === "unavailable" ? feed.reason : "The detection engine, signal history and transition deduplication are implemented. The market-wide live data ingestion worker is not connected yet. No sample stocks or simulated live prices are presented as real opportunities."}</p>
+          <p className="text-sm font-medium">{feed.status === "ready" && feed.signals.length ? feed.signals.length + " persisted signals from " + (feed.sessionDate ?? "the latest session") : feed.status === "ready" ? "Signal storage is ready. Market-wide persisted ingestion is still pending." : feed.status === "loading" ? "Loading the latest persisted signal state" : "Cannot load persisted momentum signals"}</p>
+          <p className="muted mt-1 text-xs leading-relaxed">{feed.status === "unavailable" ? feed.reason : "The detection engine, signal history and transition deduplication are implemented. The experimental top-mover paper monitor above is separate. This market-wide persisted ingestion worker is not connected yet. No sample stocks or simulated live prices are presented as real opportunities."}</p>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3 border-t border-[var(--line)] p-4">

@@ -1,0 +1,57 @@
+import { describe, expect, it, vi } from "vitest";
+import { getTopMoverPaperFeed } from "./alpaca-paper-momentum.server";
+import type { MarketMoversResult } from "./alpaca-movers";
+
+const now=new Date("2026-12-03T14:55:10Z");
+const env={ALPACA_API_KEY:"fixture-key",ALPACA_API_SECRET:"fixture-secret"};
+const iso=(ts:number)=>new Date(ts).toISOString();
+function market():MarketMoversResult{
+ return {status:"ok",source:"IEX snapshots across active US common-stock universe",feed:"IEX",session:"regular",sessionDate:"2026-12-03",
+  lastUpdated:iso(now.valueOf()),checkedAt:iso(now.valueOf()),reason:null,losers:[],
+  coverage:{activeUsEquityAssets:100,eligibleCommonStocks:20,returnedSnapshots:20,freshTrades:20,staleOrInvalid:0,missingSnapshots:0,excludedAssets:80,splitAdjustedStocks:1,corporateActionsVerified:true},
+  gainers:Array.from({length:12},(_,i)=>({symbol:"ST"+i,name:"Fixture "+i,exchange:"NYSE",price:10,change:1,percentChange:20-i,volume:1000,turnover:10000,splitAdjusted:i===1}))};
+}
+function fetchFixture(input:RequestInfo|URL){
+ const url=new URL(String(input)),symbols=url.searchParams.get("symbols")!.split(",");
+ expect(url.searchParams.get("feed")).toBe("iex");
+ expect(symbols.length).toBeLessThanOrEqual(10);
+ if(url.pathname.endsWith("/snapshots")){
+  return Promise.resolve(Response.json(Object.fromEntries(symbols.map((s,i)=>[s,{latestTrade:{p:10,t:i===2?"2026-12-03T14:31:00Z":iso(now.valueOf())},latestQuote:{bp:9.99,ap:10.01,t:iso(now.valueOf())}}]))));
+ }
+ const start=Date.parse(url.searchParams.get("start")!),end=Date.parse(url.searchParams.get("end")!);
+ const bars=Object.fromEntries(symbols.map(s=>[s,Array.from({length:Math.floor((end-start)/60000)},(_,i)=>({t:iso(start+i*60000),o:9.99,h:10.02,l:9.98,c:10,v:100}))]));
+ return Promise.resolve(Response.json({bars,next_page_token:null}));
+}
+describe("bounded top mover paper feed",()=>{
+ it("takes the actual top ten from the existing Market Movers result and never accepts arbitrary symbols",async()=>{
+  const mover=vi.fn().mockResolvedValue(market());
+  const fetcher=vi.fn(fetchFixture);
+  const r=await getTopMoverPaperFeed({now,env,fetcher,getMovers:mover});
+  expect(r.status).toBe("ready");
+  expect(r.rows).toHaveLength(10);
+  expect(r.rows.map(x=>x.symbol)).toEqual(Array.from({length:10},(_,i)=>"ST"+i));
+  expect(r.rows[0].features?.closedAt).toBe("2026-12-03T14:55:00.000Z");
+  expect(r.rows[0].trade?.price).toBe(10);
+  expect(r.rows[1].reason).toMatch(/split/i);
+  expect(r.rows[2].trade).toBeNull();
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  expect(r.feed).toBe("IEX");
+ });
+ it("does not fetch data if the regular market session is closed",async()=>{
+  const getMovers=vi.fn(),fetcher=vi.fn();
+  const r=await getTopMoverPaperFeed({now:new Date("2026-12-03T22:00:00Z"),env,fetcher,getMovers});
+  expect(r.status).toBe("closed");
+  expect(getMovers).not.toHaveBeenCalled();expect(fetcher).not.toHaveBeenCalled();
+ });
+ it("does not return previous rank as today's ranking",async()=>{
+  const r=await getTopMoverPaperFeed({now,env,fetcher:vi.fn(),getMovers:vi.fn().mockResolvedValue({...market(),sessionDate:"2026-12-02"})});
+  expect(r.status).toBe("unavailable");expect(r.rows).toEqual([]);
+ });
+ it("does not fabricate quotes or features when the upstream snapshot fails",async()=>{
+  const fetcher=vi.fn().mockResolvedValue(new Response(null,{status:429}));
+  const r=await getTopMoverPaperFeed({now,env,fetcher,getMovers:vi.fn().mockResolvedValue(market())});
+  expect(r.status).toBe("unavailable");
+  expect(r.rows.every(x=>x.trade===null&&x.quote===null&&x.features===null)).toBe(true);
+  expect(r.refreshAfterSeconds).toBeGreaterThan(2);
+ });
+});

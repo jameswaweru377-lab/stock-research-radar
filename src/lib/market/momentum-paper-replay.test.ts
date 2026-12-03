@@ -1,0 +1,89 @@
+import {describe, expect, it} from "vitest";
+import {replayPaperMomentum, type ReplayInput} from "./momentum-paper-replay";
+import type {MomentumBar} from "./momentum-engine";
+
+const start=Date.parse("2026-12-02T14:30:00Z");
+const at=(s:number)=>new Date(start+s*1000).toISOString();
+const bar=(m:number):MomentumBar=>({timestamp:at(m*60),open:10,high:10.03,low:9.97,close:10,volume:100});
+const fixture=():ReplayInput=>{
+  const bars=Array.from({length:6},(_,i)=>bar(i));
+  bars[5]={timestamp:at(300),open:10,high:10.25,low:9.98,close:10.23,volume:300};
+  const points=[[360,10.23],[362,10.23],[366,10.245],[368,10.25],[370,10.25],[374,10.19],[378,9.95],[380,9.94]];
+  return {symbol:"FIXTURE",sessionDate:"2026-12-02",sessionStart:at(0),sessionEnd:at(23_400),
+    from:at(360),to:at(382),bars,warmup:Array.from({length:40},(_,i)=>bar(i-200)),
+    trades:points.map(([s,price])=>({at:at(s),price})),
+    quotes:points.map(([s,price])=>({at:at(s),bid:price-.01,ask:price+.01})),
+    slippageBps:5,barDelaySeconds:0};
+};
+describe("historical momentum replay",()=>{
+  it("uses the actual seconds engine and later quote sides rather than same-signal fills",()=>{
+    const r=replayPaperMomentum(fixture());
+    expect(r.referenceEntries).toBe(1);
+    expect(r.completed.length).toBe(1);
+    const t=r.completed[0];
+    expect(t.entrySignalAt).toBe(at(368));
+    expect(t.entryAt).toBe(at(370));
+    expect(t.exitSignalAt).toBe(at(378));
+    expect(t.exitAt).toBe(at(380));
+    expect(t.entryPrice).toBeCloseTo(10.26*1.0005);
+    expect(t.exitPrice).toBeCloseTo(9.93*.9995);
+    expect(t.netReturnPct).toBeLessThan(0);
+    expect(r.evaluations).toBe(23);
+    expect(Object.values(r.waitReasons).reduce((a,b)=>a+b,0)).toBe(r.actionSeconds.WAIT);
+    expect(r.usableQuotePolls).toBeLessThanOrEqual(r.freshQuotePolls);
+    expect(r.polls).toBe(12);
+  });
+  it("does not use subsequent trades, quotes, or candles before their observation time",()=>{
+    const a=fixture();
+    a.to=at(369);
+    const r=replayPaperMomentum(a);
+    const s=replayPaperMomentum({...a,trades:a.trades.filter(x=>Date.parse(x.at)<=Date.parse(a.to)),quotes:a.quotes.filter(x=>Date.parse(x.at)<=Date.parse(a.to)),bars:[...a.bars,{...bar(6),close:90,high:100}]});
+    expect(r).toEqual(s);
+    expect(r.completed).toEqual([]);
+    expect(r.pendingEntries).toBe(1);
+  });
+  it("does not use a submillisecond future quote or count duplicate snapshots as new trades",()=>{
+    const a=fixture();
+    a.to=at(369);a.trades=a.trades.filter(x=>x.at!==at(368));
+    a.trades.push({at:at(368).replace(".000Z",".000001Z"),price:10.25});
+    const r=replayPaperMomentum(a);
+    expect(r.referenceEntries).toBe(0);
+    expect(r.completed.length).toBe(0);
+  });
+  it("leaves unfilled or open references out of realized performance",()=>{
+    const a=fixture();
+    a.to=at(390);a.quotes=a.quotes.filter(x=>Date.parse(x.at)<=Date.parse(at(368)));
+    const r=replayPaperMomentum(a);
+    expect(r.completed.length).toBe(0);
+    expect(r.unfilledEntries).toBe(1);
+    expect(r.meanNetReturnPct).toBeNull();
+    const open=replayPaperMomentum({...fixture(),to:at(372)});
+    expect(open.openPositions).toBe(1);
+    expect(open.completed.length).toBe(0);
+  });
+  it("measures directional follow-through at a fixed horizon without giving the engine future data",()=>{
+    const a=fixture();
+    a.to=at(430);
+    a.trades.push({at:at(428),price:10.35});
+    a.quotes.push({at:at(428),bid:10.34,ask:10.36});
+    const r=replayPaperMomentum(a);
+    expect(r.signals[0].at).toBe(at(368));
+    expect(r.signals[0].followThrough60sPct).toBeCloseTo((10.35/10.25-1)*100);
+    expect(r.signals.find(x=>x.action==="STRONG SELL")?.followThrough60sPct).toBeNull();
+    expect(replayPaperMomentum({...a,to:at(400)}).signals[0].followThrough60sPct).toBeNull();
+  });
+  it("rejects invalid intervals, negative costs, and excessive sessions",()=>{
+    expect(()=>replayPaperMomentum({...fixture(),from:at(-1)})).toThrow();
+    expect(()=>replayPaperMomentum({...fixture(),slippageBps:-1})).toThrow();
+    expect(()=>replayPaperMomentum({...fixture(),sessionEnd:at(99_999)})).toThrow();
+  });
+  it("does not execute from wide or invalid quotes; measures an unresolved exit honestly",()=>{
+    const a=fixture();
+    a.to=at(400);
+    a.quotes=a.quotes.map(q=>q.at===at(380)?{...q,bid:8,ask:12}:q);
+    const r=replayPaperMomentum(a);
+    expect(r.completed.length).toBe(0);
+    expect(r.unfilledExits).toBe(1);
+    expect(r.openPositions).toBe(1);
+  });
+});
