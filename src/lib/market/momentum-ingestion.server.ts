@@ -6,9 +6,10 @@ import {readMomentumSignals} from "./momentum-store.server";
 import {marketSessionDate,previousMarketSessionDate} from "../studio/market-session";
 import {momentumScanSlot,regularSessionBounds} from "./momentum-scan-slot";
 import {claimMomentumScan,completeMomentumScan,type ScanMetrics,type ScanResult} from "./momentum-scan-status.server";
-import type {MomentumBar} from "./momentum-engine";
+import {DEFAULT_MOMENTUM_THRESHOLDS,type MomentumBar} from "./momentum-engine";
 export {momentumScanSlot} from "./momentum-scan-slot";
-const MAX_UNIVERSE=4500,MAX_CANDIDATES=6,MINUTE=60000;
+const MAX_UNIVERSE=4500,MINUTE=60000;
+export const MAX_CANDIDATES=6,MAX_DISCOVERY_CANDIDATES=18,MAX_HISTORY_CANDIDATES=12;
 type Hist=Record<string,MomentumBar[]>;
 type Prior=Record<string,HistoricalMomentumSession[]>;
 type Daily=Record<string,HistoricalDailyBar[]>;
@@ -20,9 +21,18 @@ export function selectScanCandidates(bars:Record<string,MomentumBar>,now:Date,pr
  const ranked=Object.entries(bars).filter(([symbol,b])=>symbolPattern.test(symbol)&&completed(b,now)&&b.open>0&&b.close>0&&b.volume>0)
   .map(([symbol,b])=>({symbol,priority:Math.abs(Math.log(b.close/b.open))*Math.log1p(b.close*b.volume)}))
   .sort((a,b)=>b.priority-a.priority||a.symbol.localeCompare(b.symbol));
- const cap=Math.min(MAX_CANDIDATES,Math.max(0,Math.floor(limit))),eligible=new Set(ranked.map(b=>b.symbol));
+ const cap=Math.min(MAX_DISCOVERY_CANDIDATES,Math.max(0,Math.floor(limit))),eligible=new Set(ranked.map(b=>b.symbol));
  const retained=previous.filter(s=>eligible.has(s)).slice(0,Math.min(2,Math.floor(cap/3)));
- return [...new Set([...ranked.slice(0,cap-retained.length).map(b=>b.symbol),...retained,...ranked.map(b=>b.symbol)])].slice(0,cap);
+ return [...new Set([...ranked.slice(0,Math.min(cap,MAX_CANDIDATES)-retained.length).map(b=>b.symbol),...retained,...ranked.map(b=>b.symbol)])].slice(0,cap);
+}
+/** Current-session coverage screen; no older bar may substitute for a missing minute. */
+export function selectHistoryCandidates(symbols:string[],current:Hist,now:Date):string[]{
+ return [...new Set(symbols)].slice(0,MAX_DISCOVERY_CANDIDATES).filter(symbol=>{
+  const bars=current[symbol]??[],latest=bars.at(-1);
+  if(!latest||!completed(latest,now)||latest.close<DEFAULT_MOMENTUM_THRESHOLDS.minPrice||bars.length<6)return false;
+  const tail=bars.slice(-6);
+  return tail.every((bar,i)=>i===0||Date.parse(bar.timestamp)-Date.parse(tail[i-1].timestamp)===MINUTE);
+ }).slice(0,MAX_HISTORY_CANDIDATES);
 }
 export function buildScannerObservations(symbols:string[],current:Hist,history:Prior,daily:Daily,splitSymbols:string[],now:Date):MomentumCandidateObservation[]{
  const date=marketSessionDate(now),bounds=date?regularSessionBounds(date):null;
@@ -58,8 +68,8 @@ function parseBar(v:unknown):MomentumBar|null{
  const r=record(v);if(!r||typeof r.t!=="string"||!Number.isFinite(Date.parse(r.t))||!pos(r.o)||!pos(r.h)||!pos(r.l)||!pos(r.c)||!pos(r.v)||!Number.isSafeInteger(r.v)||r.h<Math.max(r.o,r.c)||r.l>Math.min(r.o,r.c))return null;
  return {timestamp:new Date(r.t).toISOString(),open:r.o,high:r.h,low:r.l,close:r.c,volume:r.v};
 }
-async function minuteBars(symbols:string[],start:number,end:number,auth:Auth,fetcher:typeof fetch):Promise<Hist>{
- const payload=await ask("/v2/stocks/bars",{symbols:symbols.join(","),timeframe:"1Min",start:new Date(start).toISOString(),end:new Date(end).toISOString(),limit:"10000",feed:"iex",adjustment:"raw",sort:"asc"},auth,fetcher);
+async function minuteBars(symbols:string[],start:number,end:number,auth:Auth,fetcher:typeof fetch,feed:"iex"|"sip"="iex"):Promise<Hist>{
+ const payload=await ask("/v2/stocks/bars",{symbols:symbols.join(","),timeframe:"1Min",start:new Date(start).toISOString(),end:new Date(feed==="sip"?end-1:end).toISOString(),limit:"10000",feed,adjustment:"raw",sort:"asc"},auth,fetcher,feed==="sip"?256000:2000000);
  const raw=record(payload?.bars);if(!raw||payload?.next_page_token!==null)throw Error("Incomplete provider history");
  const result:Hist={};
  for(const symbol of symbols){
@@ -70,6 +80,13 @@ async function minuteBars(symbols:string[],start:number,end:number,auth:Auth,fet
   if(new Set(filtered.map(b=>b.timestamp)).size===filtered.length)result[symbol]=filtered;
  }
  return result;
+}
+/** Only closed, delayed SIP minutes. No live consolidated subscription. */
+export async function loadDelayedOutcomeBars(symbols:string[],start:number,end:number,now:Date,deps:ProviderDeps={}):Promise<Hist>{
+ const env=deps.env??process.env;
+ if(!env.ALPACA_API_KEY||!env.ALPACA_API_SECRET||!symbols.length||symbols.length>12||symbols.some(s=>!symbolPattern.test(s))||
+ !Number.isFinite(start)||!Number.isFinite(end)||start%MINUTE!==0||end%MINUTE!==0||end<=start||end-start>15*MINUTE||now.valueOf()-end<15*MINUTE)throw Error("Invalid or immature outcome request");
+ return minuteBars(symbols,start,end,{key:env.ALPACA_API_KEY,secret:env.ALPACA_API_SECRET},deps.fetcher??fetch,"sip");
 }
 async function dailyBars(symbols:string[],dates:string[],date:string,auth:Auth,fetcher:typeof fetch):Promise<Daily>{
  const payload=await ask("/v2/stocks/bars",{symbols:symbols.join(","),timeframe:"1Day",start:dates.at(-1)+"T00:00:00Z",end:date+"T00:00:00Z",limit:"1000",feed:"iex",adjustment:"raw",sort:"asc"},auth,fetcher);
@@ -95,19 +112,21 @@ async function splitCheck(symbols:string[],earliest:string,date:string,auth:Auth
  }
  return [...flagged];
 }
-/** One current session, seven prior sessions, one daily history, one split check. Max six candidates. */
+/** Up to 18 current-session candidates, twelve baseline candidates, six full assessments. Still at most ten provider requests. */
 export async function fetchMomentumObservations(symbols:string[],now:Date,deps:ProviderDeps={}):Promise<MomentumCandidateObservation[]>{
  const date=marketSessionDate(now),bounds=date?regularSessionBounds(date):null,env=deps.env??process.env,fetcher=deps.fetcher??fetch;
- if(!date||!bounds||!env.ALPACA_API_KEY||!env.ALPACA_API_SECRET||!symbols.length||symbols.length>MAX_CANDIDATES||symbols.some(s=>!symbolPattern.test(s))||new Set(symbols).size!==symbols.length)return [];
+ if(!date||!bounds||!env.ALPACA_API_KEY||!env.ALPACA_API_SECRET||!symbols.length||symbols.length>MAX_DISCOVERY_CANDIDATES||symbols.some(s=>!symbolPattern.test(s))||new Set(symbols).size!==symbols.length)return [];
  const auth={key:env.ALPACA_API_KEY,secret:env.ALPACA_API_SECRET};
  const dates:string[]=[];let prior=previousMarketSessionDate(now);
  for(let i=0;i<7&&prior;i++){dates.push(prior);prior=previousMarketSessionDate(new Date(prior+"T17:00:00Z"));}
  if(dates.length<5)return [];
  const end=Math.min(bounds.end,Math.floor(now.valueOf()/MINUTE)*MINUTE);
  const flagged=await splitCheck(symbols,dates.at(-1)!,date,auth,fetcher);
- const eligible=symbols.filter(s=>!flagged.includes(s));if(!eligible.length)return [];
+ const unsplit=symbols.filter(s=>!flagged.includes(s));if(!unsplit.length)return [];
+ const current=await minuteBars(unsplit,bounds.start,end,auth,fetcher);
+ const eligible=selectHistoryCandidates(unsplit,current,now);if(!eligible.length)return [];
  const history:Prior=Object.fromEntries(eligible.map(s=>[s,[]]));
- const [current,daily]=await Promise.all([minuteBars(eligible,bounds.start,end,auth,fetcher),dailyBars(eligible,dates,date,auth,fetcher)]);
+ const daily=await dailyBars(eligible,dates,date,auth,fetcher);
  for(let i=0;i<dates.length;i+=3){
   const group=dates.slice(i,i+3);
   const loaded=await Promise.allSettled(group.map(async sessionDate=>{
@@ -116,7 +135,7 @@ export async function fetchMomentumObservations(symbols:string[],now:Date,deps:P
   }));
   for(const item of loaded){if(item.status!=="fulfilled")continue;const session=item.value;for(const s of eligible)if(session.bars[s]?.length)history[s].push({sessionDate:session.sessionDate,sessionStartTimestamp:session.sessionStartTimestamp,bars:session.bars[s]});}
  }
- return buildScannerObservations(eligible,current,history,daily,flagged,now);
+ return buildScannerObservations(eligible,current,history,daily,flagged,now).slice(0,MAX_CANDIDATES);
 }
 type Deps={
  clock?:()=>Date;claim?:(slot:string)=>Promise<"claimed"|"already-run"|"unavailable">;complete?:(slot:string,metrics:ScanMetrics)=>Promise<boolean>;
@@ -143,10 +162,10 @@ export async function runMarketMomentumScan(deps:Deps={}):Promise<ScanResult>{
     if(latest.status==="ok"){
      metrics.fresh=Object.values(latest.freshBars).filter(b=>completed(b,now)).length;
      const previous=await (deps.previous??(async d=>{const stored=await readMomentumSignals();return stored.status==="ready"&&stored.sessionDate===d?stored.signals.map(s=>s.symbol):[];}))(date);
-     const candidates=selectScanCandidates(latest.freshBars,now,previous);
-     metrics.candidates=candidates.length;
+     const candidates=selectScanCandidates(latest.freshBars,now,previous,MAX_DISCOVERY_CANDIDATES);
+     metrics.candidates=Math.min(MAX_CANDIDATES,candidates.length);
      const observations=await (deps.observations??fetchMomentumObservations)(candidates,now);
-     const result=await (deps.assess??(o=>runMomentumAssessmentBatch(o,{clock:()=>now})))(observations);
+     const result=await (deps.assess??(o=>runMomentumAssessmentBatch(o,{clock:()=>now})))(observations.slice(0,MAX_CANDIDATES));
      metrics.assessed=result.assessed;metrics.detected=result.detected;metrics.stored=result.stored;
      metrics.status=result.status==="unavailable"?"unavailable":result.status==="partial"||metrics.assessed<metrics.candidates||latest.invalidCount>0||metrics.fresh===0?"partial":"completed";
     }

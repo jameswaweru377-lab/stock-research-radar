@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type { StoredOutcome } from "../lib/market/momentum-outcomes.server";
 import type { ScanStatus } from "../lib/market/momentum-scan-status.server";
 import { PaperMomentumMonitor } from "./paper-momentum-monitor";
 
@@ -17,7 +18,7 @@ type SignalEvent = {
 };
 type Feed = {
   status: "loading" | "ready" | "unavailable"; sessionDate: string | null;
-  scan: ScanStatus | null; scanStoreStatus: "ready" | "unavailable" | "loading"; scanOverdue: boolean; marketOpen: boolean; signals: Signal[]; events: SignalEvent[]; reason: string | null; refreshAfterSeconds: number;
+  outcomes: StoredOutcome[]; outcomeReadStatus: "ready" | "unavailable" | "loading"; scan: ScanStatus | null; scanStoreStatus: "ready" | "unavailable" | "loading"; scanOverdue: boolean; marketOpen: boolean; signals: Signal[]; events: SignalEvent[]; reason: string | null; refreshAfterSeconds: number;
 };
 type FeedProbe = { status: string; latestBarAt: string | null; ageSeconds: number | null };
 type FeedHealth = { status: "ready" | "not-configured" | "unavailable"; checkedAt?: string; iex?: FeedProbe; sip?: FeedProbe; corporateActions?: FeedProbe; reason?: string };
@@ -33,7 +34,7 @@ const stages = [
   { number: "04", title: "Overextended", detail: "Distance from VWAP or RSI indicates elevated entry risk.", tone: "amber" },
   { number: "05", title: "Momentum reversal", detail: "Short-term momentum weakens and price loses its VWAP.", tone: "red" },
 ];
-const initialFeed: Feed = { status: "loading", sessionDate: null, scan: null, scanStoreStatus: "loading", scanOverdue: false, marketOpen: false, signals: [], events: [], reason: null, refreshAfterSeconds: 60 };
+const initialFeed: Feed = { status: "loading", sessionDate: null, outcomes: [], outcomeReadStatus: "loading", scan: null, scanStoreStatus: "loading", scanOverdue: false, marketOpen: false, signals: [], events: [], reason: null, refreshAfterSeconds: 60 };
 const numeric = (value: unknown): number | null => typeof value === "number" && Number.isFinite(value) ? value : null;
 const percent = (value: unknown) => {
   const number = numeric(value);
@@ -128,7 +129,7 @@ export function MomentumRadar() {
         const data = payload as Record<string, unknown>;
         if (!disposed) setFeed({
           status: "ready", sessionDate: typeof data.sessionDate === "string" ? data.sessionDate : null,
-          signals: data.signals as Signal[], events: data.events as SignalEvent[], reason: null, scan: (data.scan ?? null) as ScanStatus | null, scanStoreStatus: data.scanStoreStatus === "ready" ? "ready" : "unavailable", marketOpen: data.marketOpen === true, scanOverdue: data.scanOverdue === true,
+          signals: data.signals as Signal[], events: data.events as SignalEvent[], outcomes: Array.isArray(data.outcomes) ? data.outcomes as StoredOutcome[] : [], outcomeReadStatus: data.outcomeReadStatus === "ready" ? "ready" : "unavailable", reason: null, scan: (data.scan ?? null) as ScanStatus | null, scanStoreStatus: data.scanStoreStatus === "ready" ? "ready" : "unavailable", marketOpen: data.marketOpen === true, scanOverdue: data.scanOverdue === true,
           refreshAfterSeconds: typeof data.refreshAfterSeconds === "number" ? data.refreshAfterSeconds : 60,
         });
         schedule(typeof data.refreshAfterSeconds === "number" ? data.refreshAfterSeconds : 60);
@@ -161,6 +162,7 @@ export function MomentumRadar() {
     (tab === "extended" && signal.stage === "overextended") ||
     (tab === "reversal" && signal.stage === "momentum-reversal")
   );
+  const outcomes = new Map(feed.outcomes.map(o => [o.id,o]));
   const alertEvents = feed.events.filter(event => event.alertEligible);
   const scan = feed.scan;
   const scanStale = feed.scanOverdue;
@@ -187,7 +189,7 @@ export function MomentumRadar() {
         {[
           ["Discovery coverage", scan ? scan.requested.toLocaleString() + " / " + scan.universe.toLocaleString() : "Awaiting scan", "Eligible directory; free IEX venue"],
           ["Fresh bars", scan ? scan.fresh.toLocaleString() : "N/A", "Only completed recent IEX bars"],
-          ["Candidates assessed", scan ? scan.assessed + " / " + scan.candidates : "N/A", "Up to six per scan"],
+          ["Candidates assessed", scan ? scan.assessed + " / " + scan.candidates : "N/A", "Up to 18 screened; six assessed"],
           ["Signals stored", scan ? scan.stored + " / " + scan.detected : "N/A", "Detected in last scan"],
         ].map(([label, value, detail]) => <div key={label} className="bg-[var(--panel)] p-3 sm:p-4">
           <p className="muted text-xs">{label}</p><p className="mt-1 font-semibold text-sm">{value}</p><p className="muted mt-1 text-[11px]">{detail}</p>
@@ -236,6 +238,13 @@ export function MomentumRadar() {
       </div>}
     </section>
 
+    <details className="panel p-4">
+      <summary className="cursor-pointer font-semibold text-sm">Historical validation · experimental signals</summary>
+      <p className="muted mt-2 text-xs">20 fixed US stocks, Nov 9 to Dec 2, 2026; 17 sessions, 123,520 IEX minute bars. Ten later sessions evaluated against 74,400 delayed consolidated SIP bars. No future data used to score signals.</p>
+      <p className="mt-2 text-sm">Assessment coverage: 1,299 / 1,428 → 1,428 / 1,428 in the fixed cohort.</p>
+      <p className="muted mt-2 text-xs">At 15 minutes: 6 of 13 unusual/early observations increased; 1 of 6 reversals decreased, 1 flat; 22 of 34 overextended observations decreased. No confirmed breakouts were observed. This is a small descriptive sample, not a win rate or validated trading strategy. Formulas remain unchanged.</p>
+    </details>
+
     <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
       <section className="panel p-4">
         <h2 className="font-semibold">Signal lifecycle</h2><p className="muted mt-1 text-xs">Each distinct stage transition is stored once per symbol and session.</p>
@@ -252,17 +261,18 @@ export function MomentumRadar() {
 
       <section className="panel p-4">
         <div className="flex items-center justify-between gap-2">
-          <div><h2 className="font-semibold">Recent signal transitions</h2><p className="muted mt-1 text-xs">Duplicate transitions are suppressed within each session.</p></div>
+          <div><h2 className="font-semibold">Recent signal transitions</h2><p className="muted mt-1 text-xs">Duplicate transitions are suppressed within each session. Delayed consolidated 5- and 15-minute marks measure price movement after recording, not executions.</p></div>
           <span className="muted text-xs">{alertEvents.length} alert-eligible</span>
         </div>
         {feed.status === "ready" && feed.events.length ? <div className="mt-3 space-y-3">
-          {feed.events.slice(0, 8).map(event => <div key={event.id} className="flex items-start justify-between gap-3 border-b border-[var(--line)] pb-2 last:border-0">
+          {feed.events.slice(0, 8).map(event => {const outcome=outcomes.get(event.id);return <div key={event.id} className="flex items-start justify-between gap-3 border-b border-[var(--line)] pb-2 last:border-0">
             <div className="min-w-0">
               <p className="text-sm font-medium">{event.symbol} <span className="muted font-normal">· {event.previousStage ? stageLabel(event.previousStage) : "New signal"} to {stageLabel(event.stage)}</span></p>
               <p className="muted mt-1 text-[11px]">{new Date(event.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · Score {event.score.toFixed(1)}</p>
+              <p className="muted mt-1 text-[11px]">{feed.outcomeReadStatus !== "ready" ? "Outcome data unavailable" : outcome ? "Delayed SIP · 5m " + percent(outcome.mark5) + " · 15m " + percent(outcome.mark15) : "Awaiting delayed outcome (at least 32 min)"}</p>
             </div>
             <span className={"shrink-0 rounded px-2 py-1 text-[10px] " + (event.alertEligible ? "bg-emerald-500/10 text-emerald-600" : "bg-[var(--surface)] muted")}>{event.alertEligible ? "Alert eligible" : "Recorded"}</span>
-          </div>)}
+          </div>})}
         </div> : <p className="muted mt-4 text-xs">No stage transitions have been stored yet.</p>}
         <div className="mt-4 rounded-lg bg-[var(--surface)] p-3">
           <p className="text-xs font-medium">Notification status</p>
