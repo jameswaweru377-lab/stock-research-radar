@@ -2,7 +2,7 @@
 import type { PatternContext } from "./classical-patterns";
 import type { MomentumBar } from "./momentum-engine";
 
-export const PAPER_RULE_VERSION = "top-mover-paper-v1";
+export const PAPER_RULE_VERSION = "top-mover-paper-v2-reversal-candidate";
 export const PAPER_POLL_SECONDS = 2;
 export const PAPER_MAX_TRADE_AGE_MS = 15_000;
 const MINUTE = 60_000;
@@ -179,9 +179,17 @@ export function evaluatePaperSignal(o: PaperObservation, previous: PaperReading 
   const overextended=price-f.vwap>=Math.max(.03*f.vwap,2.5*f.atr);
   const bullish=f.bullish.length>0&&price>=f.lastClose&&price>f.ema9&&return10s!==null&&return10s>=.001;
   const bearish=f.bearish.length>0&&price<=f.lastClose&&price<f.ema9&&return10s!==null&&return10s<=-.001;
+  // Independent experimental reversal candidate: a previously observed high above EMA9,
+  // a material ATR-adjusted drawdown, loss of EMA9 and the closed price, and fresh downward movement.
+  // This is not a sixth calibrated candle strategy and cannot by itself produce STRONG SELL.
+  const recentPeak=Math.max(0,...ticks.filter(t=>t.at<tradeAt&&tradeAt-t.at<=60_000).map(t=>t.price));
+  const reversal=recentPeak>Math.max(f.ema9,f.lastClose)&&price<f.ema9&&price<f.lastClose&&
+    recentPeak-price>=Math.max(f.atr,.005*recentPeak)&&return10s!==null&&return10s<=-.001;
   let raw:PaperAction,reason:string;
   if(bearish){
     raw=families(f.bearish)>=2&&price<f.ema20?"STRONG SELL":"SELL";reason="Closed bearish setup: "+explain(f.bearish)+". Sampled price weakening.";
+  }else if(reversal){
+    raw="SELL";reason="Experimental reversal: price lost EMA9 and the closed price after a material drop from a recent high. Sampled price weakening.";
   }else if(overextended){
     return paperEntry&&price>f.ema20?make("HOLD","Overextended; no new paper entry. Existing paper reference remains above its invalidation."):
       wait("Overextended above observed session VWAP; wait for another setup.");
