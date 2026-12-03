@@ -1,5 +1,7 @@
 /** Deterministic batch orchestration. Provider acquisition and scheduling are separate adapters. */
 import { assessMomentum, type MomentumAssessment, type MomentumInput, type MomentumRisk, type MomentumSessionContext } from "./momentum-engine";
+import {collectResearchSnapshot,type ResearchSnapshot} from "./momentum-research";
+import {recordResearchSnapshots} from "./momentum-research.server";
 import {analyzePatternTimeframes} from "./classical-patterns";
 import { buildMomentumInput } from "./momentum-input";
 import type { HistoricalMomentumSession } from "./momentum-baseline";
@@ -11,6 +13,7 @@ export type MomentumCandidateObservation = {
   sessionContext?:MomentumSessionContext;
   sessionStartTimestamp: string;
   sessionBars: HistoricalMomentumSession["bars"];
+  warmupBars?: HistoricalMomentumSession["bars"];
   baseline: MomentumBaseline;
   spreadBps: number | null;
   floatShares?: number | null;
@@ -29,6 +32,7 @@ export type MomentumBatchResult = {
 };
 type Dependencies = {
   clock?: () => Date;
+  recordResearch?: (rows:ResearchSnapshot[])=>Promise<number>;
   store?: (assessments: MomentumAssessment[]) => Promise<MomentumStoreWrite>;
 };
 const empty = (candidates = 0): MomentumBatchResult => ({
@@ -48,6 +52,8 @@ export async function runMomentumAssessmentBatch(
   const now = deps.clock?.() ?? new Date();
   if (!Number.isFinite(now.valueOf())) return empty(observations.length);
   const assessments: MomentumAssessment[] = [];
+  const research:ResearchSnapshot[]=[];
+  const researchRecorder=deps.recordResearch??(deps.store?undefined:recordResearchSnapshots);
   let assessed = 0;
   let skipped = 0;
   for (const observation of observations) {
@@ -74,9 +80,14 @@ export async function runMomentumAssessmentBatch(
       result.features.patternContext={...context,patterns:context.patterns.slice(0,8)};
       if(observation.sessionContext)result.features.sessionContext=observation.sessionContext;
     }
+    if(researchRecorder&&research.length<6&&result.eligible){
+      const snapshot=collectResearchSnapshot(observation.symbol,observation.sessionBars,observation.warmupBars??[],observation.sessionStartTimestamp,now.valueOf());
+      if(snapshot)research.push(snapshot);
+    }
     if (result.eligible && result.stage !== "insufficient-data") assessments.push(result);
   }
 
+  if(researchRecorder&&research.length){try{await researchRecorder(research);}catch{/* Independent research storage must not block signal discovery. */}}
   if (!assessments.length) return {
     status: "completed", candidates: observations.length, assessed, skipped,
     detected: 0, stored: 0, newEvents: [], storageFailedBatches: 0,

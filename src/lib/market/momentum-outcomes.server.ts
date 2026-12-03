@@ -8,7 +8,7 @@ import type {MomentumBar} from "./momentum-engine";
 export type DueOutcome={id:string;symbol:string;sessionDate:string;createdAt:string};
 type Row={id:string}&ForwardPath;
 export type StoredOutcome=Row&{referenceAt:string;measuredAt:string;source:"alpaca-sip-delayed"};
-type Deps={now?:Date;due?:()=>Promise<DueOutcome[]>;load?:(symbols:string[],start:number,end:number)=>Promise<Record<string,MomentumBar[]>>;save?:(rows:Row[])=>Promise<number>};
+type Deps={maxGroups?:number;now?:Date;due?:()=>Promise<DueOutcome[]>;load?:(symbols:string[],start:number,end:number)=>Promise<Record<string,MomentumBar[]>>;save?:(rows:Row[])=>Promise<number>};
 const MINUTE=60000,uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==="object"&&!Array.isArray(v);
 const time=(v:unknown):v is string=>typeof v==="string"&&Number.isFinite(Date.parse(v));
@@ -37,7 +37,7 @@ export async function runDueMomentumOutcomes(deps:Deps={}):Promise<{checked:numb
   const end=Math.min(bounds.end,start+15*MINUTE);
   if(end<=start){rows.push({id:event.id,mark5:null,mark15:null,high15:null,low15:null});continue;}
   const key=event.sessionDate+":"+start;
-  if(!groups.has(key)&&groups.size>=4)continue;
+  if(!groups.has(key)&&groups.size>=Math.min(4,Math.max(1,deps.maxGroups??4)))continue;
   if(!groups.has(key))groups.set(key,{start,end,events:[]});
   groups.get(key)!.events.push(event);
  }

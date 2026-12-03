@@ -59,7 +59,7 @@ export function buildScannerObservations(symbols:string[],current:Hist,history:P
   };
   const pre=(premarket[symbol]??[]).filter(b=>Date.parse(b.timestamp)>=bounds.start-330*MINUTE&&Date.parse(b.timestamp)+MINUTE<=bounds.start&&b.open>0&&b.close>0&&b.volume>0);
   const sessionContext:MomentumSessionContext={return2d:dailyClose(2),return5d:dailyClose(5),premarket:pre.length?{observedBars:pre.length,volume:pre.reduce((sum,b)=>sum+b.volume,0),returnFromFirstTrade:pre.length>1?pre.at(-1)!.close/pre[0].open-1:null,lastAt:new Date(Date.parse(pre.at(-1)!.timestamp)+MINUTE).toISOString()}:null};
-  result.push({symbol,sessionContext,sessionStartTimestamp:new Date(bounds.start).toISOString(),sessionBars:bars,baseline,spreadBps:null,maxBarAgeSeconds:180});
+  result.push({symbol,sessionContext,sessionStartTimestamp:new Date(bounds.start).toISOString(),sessionBars:bars,warmupBars:(history[symbol]??[]).find(s=>s.sessionDate===dates[0])?.bars.slice(-80)??[],baseline,spreadBps:null,maxBarAgeSeconds:180});
  }
  return result;
 }

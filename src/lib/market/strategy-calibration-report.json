@@ -1,0 +1,2706 @@
+{
+  "version": "closed-candle-calibration-v1",
+  "dates": [
+    "2026-10-26",
+    "2026-10-27",
+    "2026-10-28",
+    "2026-10-29",
+    "2026-10-30",
+    "2026-11-02",
+    "2026-11-03",
+    "2026-11-04",
+    "2026-11-05",
+    "2026-11-06",
+    "2026-11-09",
+    "2026-11-10",
+    "2026-11-11",
+    "2026-11-12",
+    "2026-11-13",
+    "2026-11-16",
+    "2026-11-17",
+    "2026-11-18",
+    "2026-11-19",
+    "2026-11-20"
+  ],
+  "symbols": [
+    "AAPL",
+    "AMD",
+    "AMZN",
+    "ARQQ",
+    "BTQ",
+    "IONQ",
+    "LAES",
+    "MSFT",
+    "NVDA",
+    "QXL",
+    "RETO",
+    "TSLA"
+  ],
+  "expected": 93600,
+  "iex": 59405,
+  "sip": 76326,
+  "doji": 292,
+  "events": 2978,
+  "friction": 0.002,
+  "gates": [
+    "trend",
+    "volume",
+    "trend-volume",
+    "pattern-agreement",
+    "multi-family",
+    "not-extended"
+  ],
+  "trainingDates": [
+    "2026-10-26",
+    "2026-10-27",
+    "2026-10-28",
+    "2026-10-29",
+    "2026-10-30",
+    "2026-11-02",
+    "2026-11-03",
+    "2026-11-04",
+    "2026-11-05",
+    "2026-11-06"
+  ],
+  "validationDates": [
+    "2026-11-09",
+    "2026-11-10",
+    "2026-11-11",
+    "2026-11-12",
+    "2026-11-13"
+  ],
+  "holdoutDates": [
+    "2026-11-16",
+    "2026-11-17",
+    "2026-11-18",
+    "2026-11-19",
+    "2026-11-20"
+  ],
+  "results": [
+    {
+      "rule": "volume-breakout",
+      "candidate": null,
+      "status": "no-candidate",
+      "train": {
+        "baseline": {
+          "observed": 140,
+          "measured": 140,
+          "matched": 63,
+          "flat": 0,
+          "missing": 0,
+          "days": 10,
+          "rate": 0.45,
+          "nominalWilsonLower": 0.3700223563402904,
+          "afterCostMatched": 42,
+          "afterCostRate": 0.3,
+          "meanAfterCost": -0.0015773135114739384
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 70,
+          "measured": 70,
+          "matched": 31,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.44285714285714284,
+          "nominalWilsonLower": 0.33249341706100566,
+          "afterCostMatched": 25,
+          "afterCostRate": 0.35714285714285715,
+          "meanAfterCost": -0.0010131867011999591
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 71,
+          "measured": 71,
+          "matched": 43,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.6056338028169014,
+          "nominalWilsonLower": 0.489355558883608,
+          "afterCostMatched": 28,
+          "afterCostRate": 0.39436619718309857,
+          "meanAfterCost": -0.00019504069422829513
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 71,
+            "measured": 71,
+            "matched": 41,
+            "flat": 0,
+            "missing": 0,
+            "days": 5,
+            "rate": 0.5774647887323944,
+            "nominalWilsonLower": 0.46150538703455535,
+            "afterCostMatched": 21,
+            "afterCostRate": 0.29577464788732394,
+            "meanAfterCost": -0.0012108913785061593
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 71,
+            "measured": 70,
+            "matched": 40,
+            "flat": 0,
+            "missing": 1,
+            "days": 5,
+            "rate": 0.5714285714285714,
+            "nominalWilsonLower": 0.4547762667382278,
+            "afterCostMatched": 28,
+            "afterCostRate": 0.4,
+            "meanAfterCost": 0.0004788250048074153
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "ema-pullback",
+      "candidate": null,
+      "status": "no-candidate",
+      "train": {
+        "baseline": {
+          "observed": 140,
+          "measured": 137,
+          "matched": 54,
+          "flat": 1,
+          "missing": 3,
+          "days": 10,
+          "rate": 0.39416058394160586,
+          "nominalWilsonLower": 0.3162898229154807,
+          "afterCostMatched": 37,
+          "afterCostRate": 0.27007299270072993,
+          "meanAfterCost": -0.002364546194508311
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 70,
+          "measured": 70,
+          "matched": 30,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.42857142857142855,
+          "nominalWilsonLower": 0.31935124886212546,
+          "afterCostMatched": 21,
+          "afterCostRate": 0.3,
+          "meanAfterCost": -0.002636080679347709
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 71,
+          "measured": 69,
+          "matched": 33,
+          "flat": 0,
+          "missing": 2,
+          "days": 5,
+          "rate": 0.4782608695652174,
+          "nominalWilsonLower": 0.36468525497597737,
+          "afterCostMatched": 19,
+          "afterCostRate": 0.2753623188405797,
+          "meanAfterCost": -0.0019193546145355852
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 71,
+            "measured": 70,
+            "matched": 36,
+            "flat": 0,
+            "missing": 1,
+            "days": 5,
+            "rate": 0.5142857142857142,
+            "nominalWilsonLower": 0.39954182740260175,
+            "afterCostMatched": 14,
+            "afterCostRate": 0.2,
+            "meanAfterCost": -0.0020442314161540787
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 71,
+            "measured": 68,
+            "matched": 30,
+            "flat": 1,
+            "missing": 3,
+            "days": 5,
+            "rate": 0.4411764705882353,
+            "nominalWilsonLower": 0.329460449863809,
+            "afterCostMatched": 24,
+            "afterCostRate": 0.35294117647058826,
+            "meanAfterCost": -0.0021940221893754315
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "fair-value-gap",
+      "candidate": null,
+      "status": "no-candidate",
+      "train": {
+        "baseline": {
+          "observed": 138,
+          "measured": 138,
+          "matched": 73,
+          "flat": 0,
+          "missing": 0,
+          "days": 10,
+          "rate": 0.5289855072463768,
+          "nominalWilsonLower": 0.4460494226315627,
+          "afterCostMatched": 45,
+          "afterCostRate": 0.32608695652173914,
+          "meanAfterCost": -0.0017691705713269142
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 70,
+          "measured": 70,
+          "matched": 42,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.6,
+          "nominalWilsonLower": 0.48293583076211255,
+          "afterCostMatched": 27,
+          "afterCostRate": 0.38571428571428573,
+          "meanAfterCost": 0.0005149676338357108
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 70,
+          "measured": 70,
+          "matched": 47,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.6714285714285714,
+          "nominalWilsonLower": 0.5550071611698237,
+          "afterCostMatched": 35,
+          "afterCostRate": 0.5,
+          "meanAfterCost": 0.0012550702138011908
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 70,
+            "measured": 70,
+            "matched": 43,
+            "flat": 1,
+            "missing": 0,
+            "days": 5,
+            "rate": 0.6142857142857143,
+            "nominalWilsonLower": 0.49715520645630557,
+            "afterCostMatched": 29,
+            "afterCostRate": 0.4142857142857143,
+            "meanAfterCost": -0.0005813208526856881
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 70,
+            "measured": 70,
+            "matched": 38,
+            "flat": 0,
+            "missing": 0,
+            "days": 5,
+            "rate": 0.5428571428571428,
+            "nominalWilsonLower": 0.42698053396647745,
+            "afterCostMatched": 33,
+            "afterCostRate": 0.4714285714285714,
+            "meanAfterCost": 0.0006659957186425742
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "liquidity-sweep",
+      "candidate": null,
+      "status": "no-candidate",
+      "train": {
+        "baseline": {
+          "observed": 126,
+          "measured": 125,
+          "matched": 66,
+          "flat": 0,
+          "missing": 1,
+          "days": 10,
+          "rate": 0.528,
+          "nominalWilsonLower": 0.44095936742177405,
+          "afterCostMatched": 35,
+          "afterCostRate": 0.28,
+          "meanAfterCost": -0.0014831122755990958
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 64,
+          "measured": 64,
+          "matched": 33,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.515625,
+          "nominalWilsonLower": 0.39581392243999036,
+          "afterCostMatched": 18,
+          "afterCostRate": 0.28125,
+          "meanAfterCost": -0.0022110665156791637
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 65,
+          "measured": 63,
+          "matched": 37,
+          "flat": 0,
+          "missing": 2,
+          "days": 5,
+          "rate": 0.5873015873015873,
+          "nominalWilsonLower": 0.46415095351811103,
+          "afterCostMatched": 25,
+          "afterCostRate": 0.3968253968253968,
+          "meanAfterCost": -0.0014431053272770593
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 65,
+            "measured": 65,
+            "matched": 35,
+            "flat": 1,
+            "missing": 0,
+            "days": 5,
+            "rate": 0.5384615384615384,
+            "nominalWilsonLower": 0.4185318739862352,
+            "afterCostMatched": 19,
+            "afterCostRate": 0.2923076923076923,
+            "meanAfterCost": -0.0015775957587182907
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 65,
+            "measured": 60,
+            "matched": 28,
+            "flat": 0,
+            "missing": 5,
+            "days": 5,
+            "rate": 0.4666666666666667,
+            "nominalWilsonLower": 0.34627701540988,
+            "afterCostMatched": 21,
+            "afterCostRate": 0.35,
+            "meanAfterCost": -0.0010264402240791819
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "macd-cross",
+      "candidate": null,
+      "status": "no-candidate",
+      "train": {
+        "baseline": {
+          "observed": 132,
+          "measured": 127,
+          "matched": 61,
+          "flat": 0,
+          "missing": 5,
+          "days": 10,
+          "rate": 0.48031496062992124,
+          "nominalWilsonLower": 0.39528258938537786,
+          "afterCostMatched": 38,
+          "afterCostRate": 0.2992125984251969,
+          "meanAfterCost": -0.00180217468266474
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 69,
+          "measured": 68,
+          "matched": 36,
+          "flat": 1,
+          "missing": 1,
+          "days": 5,
+          "rate": 0.5294117647058824,
+          "nominalWilsonLower": 0.41240715813747064,
+          "afterCostMatched": 24,
+          "afterCostRate": 0.35294117647058826,
+          "meanAfterCost": -0.001477752089380487
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 66,
+          "measured": 63,
+          "matched": 34,
+          "flat": 0,
+          "missing": 3,
+          "days": 5,
+          "rate": 0.5396825396825397,
+          "nominalWilsonLower": 0.4178903692159613,
+          "afterCostMatched": 26,
+          "afterCostRate": 0.4126984126984127,
+          "meanAfterCost": -0.0006404691001111599
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 66,
+            "measured": 65,
+            "matched": 35,
+            "flat": 1,
+            "missing": 1,
+            "days": 5,
+            "rate": 0.5384615384615384,
+            "nominalWilsonLower": 0.4185318739862352,
+            "afterCostMatched": 16,
+            "afterCostRate": 0.24615384615384617,
+            "meanAfterCost": -0.0019338897395478705
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 66,
+            "measured": 61,
+            "matched": 30,
+            "flat": 0,
+            "missing": 5,
+            "days": 5,
+            "rate": 0.4918032786885246,
+            "nominalWilsonLower": 0.37060186643725185,
+            "afterCostMatched": 25,
+            "afterCostRate": 0.4098360655737705,
+            "meanAfterCost": 0.000765003688315352
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "morning-star:1",
+      "candidate": null,
+      "status": "insufficient-data",
+      "train": {
+        "baseline": {
+          "observed": 29,
+          "measured": 28,
+          "matched": 14,
+          "flat": 0,
+          "missing": 1,
+          "days": 8,
+          "rate": 0.5,
+          "nominalWilsonLower": 0.32632846832446344,
+          "afterCostMatched": 8,
+          "afterCostRate": 0.2857142857142857,
+          "meanAfterCost": -0.0015062474954515752
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 12,
+          "measured": 12,
+          "matched": 6,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.5,
+          "nominalWilsonLower": 0.2537781703934222,
+          "afterCostMatched": 3,
+          "afterCostRate": 0.25,
+          "meanAfterCost": -0.0018884966320702635
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 24,
+          "measured": 23,
+          "matched": 7,
+          "flat": 0,
+          "missing": 1,
+          "days": 5,
+          "rate": 0.30434782608695654,
+          "nominalWilsonLower": 0.15603828020972457,
+          "afterCostMatched": 5,
+          "afterCostRate": 0.21739130434782608,
+          "meanAfterCost": -0.005698630066302458
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 24,
+            "measured": 24,
+            "matched": 7,
+            "flat": 0,
+            "missing": 0,
+            "days": 5,
+            "rate": 0.2916666666666667,
+            "nominalWilsonLower": 0.14914460334164278,
+            "afterCostMatched": 3,
+            "afterCostRate": 0.125,
+            "meanAfterCost": -0.003556745822583139
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 24,
+            "measured": 23,
+            "matched": 9,
+            "flat": 0,
+            "missing": 1,
+            "days": 5,
+            "rate": 0.391304347826087,
+            "nominalWilsonLower": 0.22157377982382145,
+            "afterCostMatched": 6,
+            "afterCostRate": 0.2608695652173913,
+            "meanAfterCost": -0.005815605060509467
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "morning-star:5",
+      "candidate": null,
+      "status": "insufficient-data",
+      "train": {
+        "baseline": {
+          "observed": 9,
+          "measured": 8,
+          "matched": 6,
+          "flat": 0,
+          "missing": 1,
+          "days": 7,
+          "rate": 0.75,
+          "nominalWilsonLower": 0.40926987910258916,
+          "afterCostMatched": 1,
+          "afterCostRate": 0.125,
+          "meanAfterCost": -0.0015735552844559613
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 1,
+          "measured": 1,
+          "matched": 0,
+          "flat": 0,
+          "missing": 0,
+          "days": 1,
+          "rate": 0,
+          "nominalWilsonLower": 0,
+          "afterCostMatched": 0,
+          "afterCostRate": 0,
+          "meanAfterCost": -0.0038520497204116416
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 4,
+          "measured": 4,
+          "matched": 4,
+          "flat": 0,
+          "missing": 0,
+          "days": 3,
+          "rate": 1,
+          "nominalWilsonLower": 0.5100999795960008,
+          "afterCostMatched": 4,
+          "afterCostRate": 1,
+          "meanAfterCost": 0.002388101731213012
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 4,
+            "measured": 4,
+            "matched": 4,
+            "flat": 0,
+            "missing": 0,
+            "days": 3,
+            "rate": 1,
+            "nominalWilsonLower": 0.5100999795960008,
+            "afterCostMatched": 2,
+            "afterCostRate": 0.5,
+            "meanAfterCost": 0.00017008566607523874
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 4,
+            "measured": 3,
+            "matched": 2,
+            "flat": 0,
+            "missing": 1,
+            "days": 2,
+            "rate": 0.6666666666666666,
+            "nominalWilsonLower": 0.20765495512648788,
+            "afterCostMatched": 2,
+            "afterCostRate": 0.6666666666666666,
+            "meanAfterCost": 0.0008724720052462813
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "evening-star:1",
+      "candidate": null,
+      "status": "insufficient-data",
+      "train": {
+        "baseline": {
+          "observed": 29,
+          "measured": 28,
+          "matched": 16,
+          "flat": 0,
+          "missing": 1,
+          "days": 10,
+          "rate": 0.5714285714285714,
+          "nominalWilsonLower": 0.390704789856154,
+          "afterCostMatched": 8,
+          "afterCostRate": 0.2857142857142857,
+          "meanAfterCost": -0.0015812858896967746
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 18,
+          "measured": 16,
+          "matched": 9,
+          "flat": 0,
+          "missing": 2,
+          "days": 5,
+          "rate": 0.5625,
+          "nominalWilsonLower": 0.3317819560677652,
+          "afterCostMatched": 5,
+          "afterCostRate": 0.3125,
+          "meanAfterCost": -0.0009062453085837887
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 21,
+          "measured": 21,
+          "matched": 15,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.7142857142857143,
+          "nominalWilsonLower": 0.5004322617716241,
+          "afterCostMatched": 11,
+          "afterCostRate": 0.5238095238095238,
+          "meanAfterCost": 0.002385492852996127
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 21,
+            "measured": 21,
+            "matched": 11,
+            "flat": 0,
+            "missing": 0,
+            "days": 5,
+            "rate": 0.5238095238095238,
+            "nominalWilsonLower": 0.3236921790026675,
+            "afterCostMatched": 6,
+            "afterCostRate": 0.2857142857142857,
+            "meanAfterCost": -0.001492499191358852
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 21,
+            "measured": 19,
+            "matched": 16,
+            "flat": 0,
+            "missing": 2,
+            "days": 5,
+            "rate": 0.8421052631578947,
+            "nominalWilsonLower": 0.6243407235682331,
+            "afterCostMatched": 12,
+            "afterCostRate": 0.631578947368421,
+            "meanAfterCost": 0.008891738711577769
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "evening-star:5",
+      "candidate": null,
+      "status": "insufficient-data",
+      "train": {
+        "baseline": {
+          "observed": 10,
+          "measured": 9,
+          "matched": 7,
+          "flat": 0,
+          "missing": 1,
+          "days": 8,
+          "rate": 0.7777777777777778,
+          "nominalWilsonLower": 0.4525833436728054,
+          "afterCostMatched": 2,
+          "afterCostRate": 0.2222222222222222,
+          "meanAfterCost": -0.000633235446253499
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 4,
+          "measured": 4,
+          "matched": 2,
+          "flat": 0,
+          "missing": 0,
+          "days": 3,
+          "rate": 0.5,
+          "nominalWilsonLower": 0.15003570882017145,
+          "afterCostMatched": 0,
+          "afterCostRate": 0,
+          "meanAfterCost": -0.004108491646418437
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 1,
+          "measured": 1,
+          "matched": 0,
+          "flat": 0,
+          "missing": 0,
+          "days": 1,
+          "rate": 0,
+          "nominalWilsonLower": 0,
+          "afterCostMatched": 0,
+          "afterCostRate": 0,
+          "meanAfterCost": -0.005120638858737923
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 1,
+            "measured": 1,
+            "matched": 1,
+            "flat": 0,
+            "missing": 0,
+            "days": 1,
+            "rate": 1,
+            "nominalWilsonLower": 0.20654329147389294,
+            "afterCostMatched": 1,
+            "afterCostRate": 1,
+            "meanAfterCost": 0.0008589703830049773
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 1,
+            "measured": 1,
+            "matched": 0,
+            "flat": 0,
+            "missing": 0,
+            "days": 1,
+            "rate": 0,
+            "nominalWilsonLower": 0,
+            "afterCostMatched": 0,
+            "afterCostRate": 0,
+            "meanAfterCost": -0.0117204993022173
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "hammer:1",
+      "candidate": null,
+      "status": "no-candidate",
+      "train": {
+        "baseline": {
+          "observed": 69,
+          "measured": 69,
+          "matched": 30,
+          "flat": 0,
+          "missing": 0,
+          "days": 10,
+          "rate": 0.43478260869565216,
+          "nominalWilsonLower": 0.3243261617876528,
+          "afterCostMatched": 16,
+          "afterCostRate": 0.2318840579710145,
+          "meanAfterCost": -0.003645303671610627
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 35,
+          "measured": 35,
+          "matched": 16,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.45714285714285713,
+          "nominalWilsonLower": 0.30465773633760845,
+          "afterCostMatched": 8,
+          "afterCostRate": 0.22857142857142856,
+          "meanAfterCost": -0.002314040883546934
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 35,
+          "measured": 35,
+          "matched": 14,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.4,
+          "nominalWilsonLower": 0.2555050493330724,
+          "afterCostMatched": 11,
+          "afterCostRate": 0.3142857142857143,
+          "meanAfterCost": -0.0014166577982358238
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 35,
+            "measured": 35,
+            "matched": 15,
+            "flat": 0,
+            "missing": 0,
+            "days": 5,
+            "rate": 0.42857142857142855,
+            "nominalWilsonLower": 0.27984333081678914,
+            "afterCostMatched": 9,
+            "afterCostRate": 0.2571428571428571,
+            "meanAfterCost": -0.0025217667687918856
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 35,
+            "measured": 35,
+            "matched": 6,
+            "flat": 0,
+            "missing": 0,
+            "days": 5,
+            "rate": 0.17142857142857143,
+            "nominalWilsonLower": 0.08102529944856719,
+            "afterCostMatched": 3,
+            "afterCostRate": 0.08571428571428572,
+            "meanAfterCost": -0.01303787605135232
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "hammer:5",
+      "candidate": null,
+      "status": "insufficient-data",
+      "train": {
+        "baseline": {
+          "observed": 41,
+          "measured": 39,
+          "matched": 22,
+          "flat": 0,
+          "missing": 2,
+          "days": 10,
+          "rate": 0.5641025641025641,
+          "nominalWilsonLower": 0.4097542347452211,
+          "afterCostMatched": 7,
+          "afterCostRate": 0.1794871794871795,
+          "meanAfterCost": -0.003505088358728572
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 22,
+          "measured": 22,
+          "matched": 7,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.3181818181818182,
+          "nominalWilsonLower": 0.16360387354692477,
+          "afterCostMatched": 2,
+          "afterCostRate": 0.09090909090909091,
+          "meanAfterCost": -0.004415846153073432
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 27,
+          "measured": 27,
+          "matched": 11,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.4074074074074074,
+          "nominalWilsonLower": 0.24514513372857347,
+          "afterCostMatched": 9,
+          "afterCostRate": 0.3333333333333333,
+          "meanAfterCost": -0.003978198745913104
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 27,
+            "measured": 27,
+            "matched": 10,
+            "flat": 0,
+            "missing": 0,
+            "days": 5,
+            "rate": 0.37037037037037035,
+            "nominalWilsonLower": 0.21532287067936856,
+            "afterCostMatched": 4,
+            "afterCostRate": 0.14814814814814814,
+            "meanAfterCost": -0.00326910983847757
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 27,
+            "measured": 24,
+            "matched": 7,
+            "flat": 0,
+            "missing": 3,
+            "days": 5,
+            "rate": 0.2916666666666667,
+            "nominalWilsonLower": 0.14914460334164278,
+            "afterCostMatched": 1,
+            "afterCostRate": 0.041666666666666664,
+            "meanAfterCost": -0.008978478059350026
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "shooting-star:1",
+      "candidate": null,
+      "status": "no-candidate",
+      "train": {
+        "baseline": {
+          "observed": 67,
+          "measured": 67,
+          "matched": 34,
+          "flat": 2,
+          "missing": 0,
+          "days": 10,
+          "rate": 0.5074626865671642,
+          "nominalWilsonLower": 0.3906357091102442,
+          "afterCostMatched": 23,
+          "afterCostRate": 0.34328358208955223,
+          "meanAfterCost": -0.00048213287008922194
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 33,
+          "measured": 33,
+          "matched": 16,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.48484848484848486,
+          "nominalWilsonLower": 0.32503781646924224,
+          "afterCostMatched": 5,
+          "afterCostRate": 0.15151515151515152,
+          "meanAfterCost": -0.0038347474593126455
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 35,
+          "measured": 35,
+          "matched": 15,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.42857142857142855,
+          "nominalWilsonLower": 0.27984333081678914,
+          "afterCostMatched": 10,
+          "afterCostRate": 0.2857142857142857,
+          "meanAfterCost": -0.002511139040869879
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 35,
+            "measured": 35,
+            "matched": 17,
+            "flat": 2,
+            "missing": 0,
+            "days": 5,
+            "rate": 0.4857142857142857,
+            "nominalWilsonLower": 0.32993980391252736,
+            "afterCostMatched": 5,
+            "afterCostRate": 0.14285714285714285,
+            "meanAfterCost": -0.0023671218841840947
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 35,
+            "measured": 34,
+            "matched": 21,
+            "flat": 0,
+            "missing": 1,
+            "days": 5,
+            "rate": 0.6176470588235294,
+            "nominalWilsonLower": 0.45040719999382667,
+            "afterCostMatched": 17,
+            "afterCostRate": 0.5,
+            "meanAfterCost": 0.0008751222442125923
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "shooting-star:5",
+      "candidate": null,
+      "status": "insufficient-data",
+      "train": {
+        "baseline": {
+          "observed": 34,
+          "measured": 34,
+          "matched": 18,
+          "flat": 0,
+          "missing": 0,
+          "days": 10,
+          "rate": 0.5294117647058824,
+          "nominalWilsonLower": 0.3673644042005484,
+          "afterCostMatched": 8,
+          "afterCostRate": 0.23529411764705882,
+          "meanAfterCost": -0.001198926813246869
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 21,
+          "measured": 20,
+          "matched": 13,
+          "flat": 0,
+          "missing": 1,
+          "days": 5,
+          "rate": 0.65,
+          "nominalWilsonLower": 0.43285051021946475,
+          "afterCostMatched": 3,
+          "afterCostRate": 0.15,
+          "meanAfterCost": -0.0015746591916884582
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 18,
+          "measured": 18,
+          "matched": 11,
+          "flat": 1,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.6111111111111112,
+          "nominalWilsonLower": 0.3861866858065617,
+          "afterCostMatched": 9,
+          "afterCostRate": 0.5,
+          "meanAfterCost": -0.0006109209642202538
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 18,
+            "measured": 18,
+            "matched": 9,
+            "flat": 0,
+            "missing": 0,
+            "days": 5,
+            "rate": 0.5,
+            "nominalWilsonLower": 0.2903070395897999,
+            "afterCostMatched": 3,
+            "afterCostRate": 0.16666666666666666,
+            "meanAfterCost": -0.0017039387160677133
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 18,
+            "measured": 17,
+            "matched": 11,
+            "flat": 0,
+            "missing": 1,
+            "days": 5,
+            "rate": 0.6470588235294118,
+            "nominalWilsonLower": 0.4129996672121183,
+            "afterCostMatched": 10,
+            "afterCostRate": 0.5882352941176471,
+            "meanAfterCost": 0.004207887692300583
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "bullish-engulfing:1",
+      "candidate": null,
+      "status": "no-candidate",
+      "train": {
+        "baseline": {
+          "observed": 69,
+          "measured": 69,
+          "matched": 33,
+          "flat": 0,
+          "missing": 0,
+          "days": 10,
+          "rate": 0.4782608695652174,
+          "nominalWilsonLower": 0.36468525497597737,
+          "afterCostMatched": 20,
+          "afterCostRate": 0.2898550724637681,
+          "meanAfterCost": -0.002091011304160991
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 35,
+          "measured": 35,
+          "matched": 18,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.5142857142857142,
+          "nominalWilsonLower": 0.35568539626711626,
+          "afterCostMatched": 12,
+          "afterCostRate": 0.34285714285714286,
+          "meanAfterCost": -0.002477989968753748
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 35,
+          "measured": 35,
+          "matched": 14,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.4,
+          "nominalWilsonLower": 0.2555050493330724,
+          "afterCostMatched": 9,
+          "afterCostRate": 0.2571428571428571,
+          "meanAfterCost": -0.005953868059598993
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 35,
+            "measured": 35,
+            "matched": 18,
+            "flat": 0,
+            "missing": 0,
+            "days": 5,
+            "rate": 0.5142857142857142,
+            "nominalWilsonLower": 0.35568539626711626,
+            "afterCostMatched": 9,
+            "afterCostRate": 0.2571428571428571,
+            "meanAfterCost": -0.002425116398493865
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 35,
+            "measured": 34,
+            "matched": 7,
+            "flat": 0,
+            "missing": 1,
+            "days": 5,
+            "rate": 0.20588235294117646,
+            "nominalWilsonLower": 0.10349396022351322,
+            "afterCostMatched": 5,
+            "afterCostRate": 0.14705882352941177,
+            "meanAfterCost": -0.016580301964901033
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "bullish-engulfing:5",
+      "candidate": null,
+      "status": "no-candidate",
+      "train": {
+        "baseline": {
+          "observed": 46,
+          "measured": 44,
+          "matched": 20,
+          "flat": 0,
+          "missing": 2,
+          "days": 10,
+          "rate": 0.45454545454545453,
+          "nominalWilsonLower": 0.3170500778685361,
+          "afterCostMatched": 8,
+          "afterCostRate": 0.18181818181818182,
+          "meanAfterCost": -0.0025013277377637297
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 16,
+          "measured": 15,
+          "matched": 8,
+          "flat": 0,
+          "missing": 1,
+          "days": 5,
+          "rate": 0.5333333333333333,
+          "nominalWilsonLower": 0.3011663015105079,
+          "afterCostMatched": 3,
+          "afterCostRate": 0.2,
+          "meanAfterCost": -0.002115842633440488
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 28,
+          "measured": 27,
+          "matched": 11,
+          "flat": 0,
+          "missing": 1,
+          "days": 5,
+          "rate": 0.4074074074074074,
+          "nominalWilsonLower": 0.24514513372857347,
+          "afterCostMatched": 5,
+          "afterCostRate": 0.18518518518518517,
+          "meanAfterCost": -0.0028366454610346055
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 28,
+            "measured": 28,
+            "matched": 11,
+            "flat": 0,
+            "missing": 0,
+            "days": 5,
+            "rate": 0.39285714285714285,
+            "nominalWilsonLower": 0.23565451827580033,
+            "afterCostMatched": 8,
+            "afterCostRate": 0.2857142857142857,
+            "meanAfterCost": -0.002496567440750154
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 28,
+            "measured": 25,
+            "matched": 5,
+            "flat": 0,
+            "missing": 3,
+            "days": 5,
+            "rate": 0.2,
+            "nominalWilsonLower": 0.08860454100652486,
+            "afterCostMatched": 3,
+            "afterCostRate": 0.12,
+            "meanAfterCost": -0.006719049771298578
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "bearish-engulfing:1",
+      "candidate": null,
+      "status": "no-candidate",
+      "train": {
+        "baseline": {
+          "observed": 67,
+          "measured": 67,
+          "matched": 32,
+          "flat": 0,
+          "missing": 0,
+          "days": 10,
+          "rate": 0.47761194029850745,
+          "nominalWilsonLower": 0.36250188635242525,
+          "afterCostMatched": 16,
+          "afterCostRate": 0.23880597014925373,
+          "meanAfterCost": -0.0028672431965917396
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 35,
+          "measured": 34,
+          "matched": 14,
+          "flat": 0,
+          "missing": 1,
+          "days": 5,
+          "rate": 0.4117647058823529,
+          "nominalWilsonLower": 0.2636573778568886,
+          "afterCostMatched": 8,
+          "afterCostRate": 0.23529411764705882,
+          "meanAfterCost": -0.0031298391711825245
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 35,
+          "measured": 32,
+          "matched": 17,
+          "flat": 0,
+          "missing": 3,
+          "days": 5,
+          "rate": 0.53125,
+          "nominalWilsonLower": 0.3644923793257382,
+          "afterCostMatched": 14,
+          "afterCostRate": 0.4375,
+          "meanAfterCost": 0.00007615010448769159
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 35,
+            "measured": 34,
+            "matched": 21,
+            "flat": 0,
+            "missing": 1,
+            "days": 5,
+            "rate": 0.6176470588235294,
+            "nominalWilsonLower": 0.45040719999382667,
+            "afterCostMatched": 13,
+            "afterCostRate": 0.38235294117647056,
+            "meanAfterCost": -0.0011745531280518352
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 35,
+            "measured": 31,
+            "matched": 18,
+            "flat": 0,
+            "missing": 4,
+            "days": 5,
+            "rate": 0.5806451612903226,
+            "nominalWilsonLower": 0.4076596435202097,
+            "afterCostMatched": 17,
+            "afterCostRate": 0.5483870967741935,
+            "meanAfterCost": 0.002748104802341564
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "bearish-engulfing:5",
+      "candidate": null,
+      "status": "insufficient-data",
+      "train": {
+        "baseline": {
+          "observed": 35,
+          "measured": 33,
+          "matched": 24,
+          "flat": 0,
+          "missing": 2,
+          "days": 10,
+          "rate": 0.7272727272727273,
+          "nominalWilsonLower": 0.5578211674561319,
+          "afterCostMatched": 8,
+          "afterCostRate": 0.24242424242424243,
+          "meanAfterCost": -0.0011631786958173585
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 19,
+          "measured": 19,
+          "matched": 7,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.3684210526315789,
+          "nominalWilsonLower": 0.19149272376273838,
+          "afterCostMatched": 2,
+          "afterCostRate": 0.10526315789473684,
+          "meanAfterCost": -0.003470830674155298
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 17,
+          "measured": 17,
+          "matched": 11,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.6470588235294118,
+          "nominalWilsonLower": 0.4129996672121183,
+          "afterCostMatched": 8,
+          "afterCostRate": 0.47058823529411764,
+          "meanAfterCost": 0.0009433934845378186
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 17,
+            "measured": 17,
+            "matched": 9,
+            "flat": 0,
+            "missing": 0,
+            "days": 5,
+            "rate": 0.5294117647058824,
+            "nominalWilsonLower": 0.3096289731154949,
+            "afterCostMatched": 4,
+            "afterCostRate": 0.23529411764705882,
+            "meanAfterCost": -0.0015542489260318866
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 17,
+            "measured": 15,
+            "matched": 12,
+            "flat": 0,
+            "missing": 2,
+            "days": 5,
+            "rate": 0.8,
+            "nominalWilsonLower": 0.5481406466534955,
+            "afterCostMatched": 9,
+            "afterCostRate": 0.6,
+            "meanAfterCost": 0.008883624391401581
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "double-top:1",
+      "candidate": null,
+      "status": "no-candidate",
+      "train": {
+        "baseline": {
+          "observed": 69,
+          "measured": 67,
+          "matched": 38,
+          "flat": 0,
+          "missing": 2,
+          "days": 10,
+          "rate": 0.5671641791044776,
+          "nominalWilsonLower": 0.4480852301650392,
+          "afterCostMatched": 19,
+          "afterCostRate": 0.2835820895522388,
+          "meanAfterCost": -0.0010065770653382897
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 34,
+          "measured": 34,
+          "matched": 15,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.4411764705882353,
+          "nominalWilsonLower": 0.2888324021529675,
+          "afterCostMatched": 11,
+          "afterCostRate": 0.3235294117647059,
+          "meanAfterCost": -0.002374725345506758
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 33,
+          "measured": 32,
+          "matched": 17,
+          "flat": 1,
+          "missing": 1,
+          "days": 5,
+          "rate": 0.53125,
+          "nominalWilsonLower": 0.3644923793257382,
+          "afterCostMatched": 12,
+          "afterCostRate": 0.375,
+          "meanAfterCost": -0.0014786950621111846
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 33,
+            "measured": 33,
+            "matched": 18,
+            "flat": 0,
+            "missing": 0,
+            "days": 5,
+            "rate": 0.5454545454545454,
+            "nominalWilsonLower": 0.3798565794374957,
+            "afterCostMatched": 7,
+            "afterCostRate": 0.21212121212121213,
+            "meanAfterCost": -0.0020770495988436926
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 33,
+            "measured": 32,
+            "matched": 22,
+            "flat": 0,
+            "missing": 1,
+            "days": 5,
+            "rate": 0.6875,
+            "nominalWilsonLower": 0.5143300030196761,
+            "afterCostMatched": 18,
+            "afterCostRate": 0.5625,
+            "meanAfterCost": 0.0015342586687299552
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "double-top:5",
+      "candidate": null,
+      "status": "insufficient-data",
+      "train": {
+        "baseline": {
+          "observed": 26,
+          "measured": 24,
+          "matched": 12,
+          "flat": 1,
+          "missing": 2,
+          "days": 10,
+          "rate": 0.5,
+          "nominalWilsonLower": 0.3142713162776308,
+          "afterCostMatched": 8,
+          "afterCostRate": 0.3333333333333333,
+          "meanAfterCost": -0.0028523093581420164
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 14,
+          "measured": 14,
+          "matched": 8,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.5714285714285714,
+          "nominalWilsonLower": 0.3259026690286936,
+          "afterCostMatched": 2,
+          "afterCostRate": 0.14285714285714285,
+          "meanAfterCost": -0.0022524084661213694
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 10,
+          "measured": 9,
+          "matched": 6,
+          "flat": 0,
+          "missing": 1,
+          "days": 4,
+          "rate": 0.6666666666666666,
+          "nominalWilsonLower": 0.35419734749908977,
+          "afterCostMatched": 3,
+          "afterCostRate": 0.3333333333333333,
+          "meanAfterCost": -0.0011935690096614728
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 10,
+            "measured": 10,
+            "matched": 7,
+            "flat": 0,
+            "missing": 0,
+            "days": 4,
+            "rate": 0.7,
+            "nominalWilsonLower": 0.3967732199795652,
+            "afterCostMatched": 0,
+            "afterCostRate": 0,
+            "meanAfterCost": -0.0016773310287169978
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 10,
+            "measured": 7,
+            "matched": 7,
+            "flat": 0,
+            "missing": 3,
+            "days": 3,
+            "rate": 1,
+            "nominalWilsonLower": 0.6456611570247934,
+            "afterCostMatched": 6,
+            "afterCostRate": 0.8571428571428571,
+            "meanAfterCost": 0.0013204278452389885
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "double-bottom:1",
+      "candidate": null,
+      "status": "no-candidate",
+      "train": {
+        "baseline": {
+          "observed": 69,
+          "measured": 69,
+          "matched": 36,
+          "flat": 0,
+          "missing": 0,
+          "days": 10,
+          "rate": 0.5217391304347826,
+          "nominalWilsonLower": 0.4058705117523249,
+          "afterCostMatched": 24,
+          "afterCostRate": 0.34782608695652173,
+          "meanAfterCost": -0.0018451282413930055
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 33,
+          "measured": 33,
+          "matched": 17,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.5151515151515151,
+          "nominalWilsonLower": 0.35218104586210247,
+          "afterCostMatched": 8,
+          "afterCostRate": 0.24242424242424243,
+          "meanAfterCost": -0.0009352253964147318
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 31,
+          "measured": 31,
+          "matched": 14,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.45161290322580644,
+          "nominalWilsonLower": 0.29161482836586106,
+          "afterCostMatched": 7,
+          "afterCostRate": 0.22580645161290322,
+          "meanAfterCost": -0.0026336625501763335
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 31,
+            "measured": 31,
+            "matched": 14,
+            "flat": 0,
+            "missing": 0,
+            "days": 5,
+            "rate": 0.45161290322580644,
+            "nominalWilsonLower": 0.29161482836586106,
+            "afterCostMatched": 7,
+            "afterCostRate": 0.22580645161290322,
+            "meanAfterCost": -0.0019641976751646095
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 31,
+            "measured": 31,
+            "matched": 11,
+            "flat": 0,
+            "missing": 0,
+            "days": 5,
+            "rate": 0.3548387096774194,
+            "nominalWilsonLower": 0.21116447741565816,
+            "afterCostMatched": 5,
+            "afterCostRate": 0.16129032258064516,
+            "meanAfterCost": -0.006124974716167351
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "double-bottom:5",
+      "candidate": null,
+      "status": "insufficient-data",
+      "train": {
+        "baseline": {
+          "observed": 23,
+          "measured": 21,
+          "matched": 9,
+          "flat": 0,
+          "missing": 2,
+          "days": 10,
+          "rate": 0.42857142857142855,
+          "nominalWilsonLower": 0.24469699486521046,
+          "afterCostMatched": 4,
+          "afterCostRate": 0.19047619047619047,
+          "meanAfterCost": -0.0027699228084468565
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 12,
+          "measured": 12,
+          "matched": 9,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.75,
+          "nominalWilsonLower": 0.4676896608793401,
+          "afterCostMatched": 3,
+          "afterCostRate": 0.25,
+          "meanAfterCost": -0.00041298114851597294
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 9,
+          "measured": 7,
+          "matched": 3,
+          "flat": 0,
+          "missing": 2,
+          "days": 4,
+          "rate": 0.42857142857142855,
+          "nominalWilsonLower": 0.15821692226262685,
+          "afterCostMatched": 1,
+          "afterCostRate": 0.14285714285714285,
+          "meanAfterCost": -0.0035490720712897843
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 9,
+            "measured": 8,
+            "matched": 3,
+            "flat": 0,
+            "missing": 1,
+            "days": 5,
+            "rate": 0.375,
+            "nominalWilsonLower": 0.13684175946152105,
+            "afterCostMatched": 2,
+            "afterCostRate": 0.25,
+            "meanAfterCost": -0.0022412550318654644
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 9,
+            "measured": 7,
+            "matched": 1,
+            "flat": 0,
+            "missing": 2,
+            "days": 4,
+            "rate": 0.14285714285714285,
+            "nominalWilsonLower": 0.02567895594897479,
+            "afterCostMatched": 1,
+            "afterCostRate": 0.14285714285714285,
+            "meanAfterCost": -0.0059605303961088535
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "bull-flag:1",
+      "candidate": null,
+      "status": "insufficient-data",
+      "train": {
+        "baseline": {
+          "observed": 33,
+          "measured": 33,
+          "matched": 16,
+          "flat": 0,
+          "missing": 0,
+          "days": 10,
+          "rate": 0.48484848484848486,
+          "nominalWilsonLower": 0.32503781646924224,
+          "afterCostMatched": 9,
+          "afterCostRate": 0.2727272727272727,
+          "meanAfterCost": -0.002183825639183325
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 17,
+          "measured": 16,
+          "matched": 9,
+          "flat": 0,
+          "missing": 1,
+          "days": 5,
+          "rate": 0.5625,
+          "nominalWilsonLower": 0.3317819560677652,
+          "afterCostMatched": 2,
+          "afterCostRate": 0.125,
+          "meanAfterCost": -0.0010307270125562203
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 16,
+          "measured": 15,
+          "matched": 6,
+          "flat": 0,
+          "missing": 1,
+          "days": 5,
+          "rate": 0.4,
+          "nominalWilsonLower": 0.19824228082594664,
+          "afterCostMatched": 2,
+          "afterCostRate": 0.13333333333333333,
+          "meanAfterCost": -0.0029415054681748857
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 16,
+            "measured": 15,
+            "matched": 7,
+            "flat": 0,
+            "missing": 1,
+            "days": 5,
+            "rate": 0.4666666666666667,
+            "nominalWilsonLower": 0.24809225259746442,
+            "afterCostMatched": 3,
+            "afterCostRate": 0.2,
+            "meanAfterCost": -0.0025962201593740094
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 16,
+            "measured": 13,
+            "matched": 4,
+            "flat": 0,
+            "missing": 3,
+            "days": 5,
+            "rate": 0.3076923076923077,
+            "nominalWilsonLower": 0.1268049716161809,
+            "afterCostMatched": 2,
+            "afterCostRate": 0.15384615384615385,
+            "meanAfterCost": -0.007433676814975445
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "bull-flag:5",
+      "candidate": null,
+      "status": "insufficient-data",
+      "train": {
+        "baseline": {
+          "observed": 1,
+          "measured": 1,
+          "matched": 1,
+          "flat": 0,
+          "missing": 0,
+          "days": 1,
+          "rate": 1,
+          "nominalWilsonLower": 0.20654329147389294,
+          "afterCostMatched": 1,
+          "afterCostRate": 1,
+          "meanAfterCost": 0.010182910547396508
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 0,
+          "measured": 0,
+          "matched": 0,
+          "flat": 0,
+          "missing": 0,
+          "days": 0,
+          "rate": null,
+          "nominalWilsonLower": null,
+          "afterCostMatched": 0,
+          "afterCostRate": null,
+          "meanAfterCost": null
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 1,
+          "measured": 1,
+          "matched": 0,
+          "flat": 0,
+          "missing": 0,
+          "days": 1,
+          "rate": 0,
+          "nominalWilsonLower": 0,
+          "afterCostMatched": 0,
+          "afterCostRate": 0,
+          "meanAfterCost": -0.0036112769617049328
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 1,
+            "measured": 1,
+            "matched": 0,
+            "flat": 0,
+            "missing": 0,
+            "days": 1,
+            "rate": 0,
+            "nominalWilsonLower": 0,
+            "afterCostMatched": 0,
+            "afterCostRate": 0,
+            "meanAfterCost": -0.004411972875190349
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 1,
+            "measured": 1,
+            "matched": 1,
+            "flat": 0,
+            "missing": 0,
+            "days": 1,
+            "rate": 1,
+            "nominalWilsonLower": 0.20654329147389294,
+            "afterCostMatched": 1,
+            "afterCostRate": 1,
+            "meanAfterCost": 0.004939364583539165
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "bear-flag:1",
+      "candidate": null,
+      "status": "insufficient-data",
+      "train": {
+        "baseline": {
+          "observed": 38,
+          "measured": 38,
+          "matched": 19,
+          "flat": 1,
+          "missing": 0,
+          "days": 10,
+          "rate": 0.5,
+          "nominalWilsonLower": 0.3484967553286069,
+          "afterCostMatched": 8,
+          "afterCostRate": 0.21052631578947367,
+          "meanAfterCost": -0.0027060750267225327
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 17,
+          "measured": 16,
+          "matched": 10,
+          "flat": 0,
+          "missing": 1,
+          "days": 5,
+          "rate": 0.625,
+          "nominalWilsonLower": 0.38640647097934805,
+          "afterCostMatched": 8,
+          "afterCostRate": 0.5,
+          "meanAfterCost": -0.0005724651651062892
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 23,
+          "measured": 23,
+          "matched": 15,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.6521739130434783,
+          "nominalWilsonLower": 0.4488997690689163,
+          "afterCostMatched": 11,
+          "afterCostRate": 0.4782608695652174,
+          "meanAfterCost": 0.0004903997558828132
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 23,
+            "measured": 23,
+            "matched": 14,
+            "flat": 0,
+            "missing": 0,
+            "days": 5,
+            "rate": 0.6086956521739131,
+            "nominalWilsonLower": 0.40785179603745997,
+            "afterCostMatched": 6,
+            "afterCostRate": 0.2608695652173913,
+            "meanAfterCost": -0.0016095074458804205
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 23,
+            "measured": 23,
+            "matched": 16,
+            "flat": 0,
+            "missing": 0,
+            "days": 5,
+            "rate": 0.6956521739130435,
+            "nominalWilsonLower": 0.4913387093942739,
+            "afterCostMatched": 14,
+            "afterCostRate": 0.6086956521739131,
+            "meanAfterCost": 0.004874413476602414
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "bear-flag:5",
+      "candidate": null,
+      "status": "insufficient-data",
+      "train": {
+        "baseline": {
+          "observed": 3,
+          "measured": 2,
+          "matched": 0,
+          "flat": 0,
+          "missing": 1,
+          "days": 2,
+          "rate": 0,
+          "nominalWilsonLower": 0,
+          "afterCostMatched": 0,
+          "afterCostRate": 0,
+          "meanAfterCost": -0.0026020311804668666
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 3,
+          "measured": 3,
+          "matched": 2,
+          "flat": 0,
+          "missing": 0,
+          "days": 3,
+          "rate": 0.6666666666666666,
+          "nominalWilsonLower": 0.20765495512648788,
+          "afterCostMatched": 0,
+          "afterCostRate": 0,
+          "meanAfterCost": -0.0015675498380837132
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 3,
+          "measured": 3,
+          "matched": 1,
+          "flat": 0,
+          "missing": 0,
+          "days": 2,
+          "rate": 0.3333333333333333,
+          "nominalWilsonLower": 0.061490315276160515,
+          "afterCostMatched": 0,
+          "afterCostRate": 0,
+          "meanAfterCost": -0.004280205234411562
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 3,
+            "measured": 3,
+            "matched": 1,
+            "flat": 0,
+            "missing": 0,
+            "days": 2,
+            "rate": 0.3333333333333333,
+            "nominalWilsonLower": 0.061490315276160515,
+            "afterCostMatched": 1,
+            "afterCostRate": 0.3333333333333333,
+            "meanAfterCost": -0.0069195014191706355
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 3,
+            "measured": 3,
+            "matched": 1,
+            "flat": 0,
+            "missing": 0,
+            "days": 2,
+            "rate": 0.3333333333333333,
+            "nominalWilsonLower": 0.061490315276160515,
+            "afterCostMatched": 1,
+            "afterCostRate": 0.3333333333333333,
+            "meanAfterCost": -0.0033831842570107096
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "head-and-shoulders:1",
+      "candidate": null,
+      "status": "insufficient-data",
+      "train": {
+        "baseline": {
+          "observed": 14,
+          "measured": 14,
+          "matched": 8,
+          "flat": 0,
+          "missing": 0,
+          "days": 7,
+          "rate": 0.5714285714285714,
+          "nominalWilsonLower": 0.3259026690286936,
+          "afterCostMatched": 5,
+          "afterCostRate": 0.35714285714285715,
+          "meanAfterCost": -0.0007339070782399148
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 5,
+          "measured": 5,
+          "matched": 2,
+          "flat": 0,
+          "missing": 0,
+          "days": 2,
+          "rate": 0.4,
+          "nominalWilsonLower": 0.11761823115925325,
+          "afterCostMatched": 2,
+          "afterCostRate": 0.4,
+          "meanAfterCost": -0.003469807451431926
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 7,
+          "measured": 7,
+          "matched": 3,
+          "flat": 1,
+          "missing": 0,
+          "days": 4,
+          "rate": 0.42857142857142855,
+          "nominalWilsonLower": 0.15821692226262685,
+          "afterCostMatched": 3,
+          "afterCostRate": 0.42857142857142855,
+          "meanAfterCost": -0.0016590297888682886
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 7,
+            "measured": 7,
+            "matched": 2,
+            "flat": 0,
+            "missing": 0,
+            "days": 4,
+            "rate": 0.2857142857142857,
+            "nominalWilsonLower": 0.08221716570901552,
+            "afterCostMatched": 0,
+            "afterCostRate": 0,
+            "meanAfterCost": -0.002597670804269392
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 7,
+            "measured": 7,
+            "matched": 5,
+            "flat": 0,
+            "missing": 0,
+            "days": 4,
+            "rate": 0.7142857142857143,
+            "nominalWilsonLower": 0.35892909014821267,
+            "afterCostMatched": 4,
+            "afterCostRate": 0.5714285714285714,
+            "meanAfterCost": 0.0004387088648893146
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "head-and-shoulders:5",
+      "candidate": null,
+      "status": "insufficient-data",
+      "train": {
+        "baseline": {
+          "observed": 2,
+          "measured": 1,
+          "matched": 1,
+          "flat": 0,
+          "missing": 1,
+          "days": 1,
+          "rate": 1,
+          "nominalWilsonLower": 0.20654329147389294,
+          "afterCostMatched": 0,
+          "afterCostRate": 0,
+          "meanAfterCost": -0.0019782997448209976
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 0,
+          "measured": 0,
+          "matched": 0,
+          "flat": 0,
+          "missing": 0,
+          "days": 0,
+          "rate": null,
+          "nominalWilsonLower": null,
+          "afterCostMatched": 0,
+          "afterCostRate": null,
+          "meanAfterCost": null
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 0,
+          "measured": 0,
+          "matched": 0,
+          "flat": 0,
+          "missing": 0,
+          "days": 0,
+          "rate": null,
+          "nominalWilsonLower": null,
+          "afterCostMatched": 0,
+          "afterCostRate": null,
+          "meanAfterCost": null
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 0,
+            "measured": 0,
+            "matched": 0,
+            "flat": 0,
+            "missing": 0,
+            "days": 0,
+            "rate": null,
+            "nominalWilsonLower": null,
+            "afterCostMatched": 0,
+            "afterCostRate": null,
+            "meanAfterCost": null
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 0,
+            "measured": 0,
+            "matched": 0,
+            "flat": 0,
+            "missing": 0,
+            "days": 0,
+            "rate": null,
+            "nominalWilsonLower": null,
+            "afterCostMatched": 0,
+            "afterCostRate": null,
+            "meanAfterCost": null
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "inverse-head-and-shoulders:1",
+      "candidate": null,
+      "status": "insufficient-data",
+      "train": {
+        "baseline": {
+          "observed": 18,
+          "measured": 17,
+          "matched": 7,
+          "flat": 0,
+          "missing": 1,
+          "days": 10,
+          "rate": 0.4117647058823529,
+          "nominalWilsonLower": 0.21610786039131383,
+          "afterCostMatched": 3,
+          "afterCostRate": 0.17647058823529413,
+          "meanAfterCost": -0.00023204242754920764
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 6,
+          "measured": 6,
+          "matched": 4,
+          "flat": 0,
+          "missing": 0,
+          "days": 5,
+          "rate": 0.6666666666666666,
+          "nominalWilsonLower": 0.2999883213415286,
+          "afterCostMatched": 3,
+          "afterCostRate": 0.5,
+          "meanAfterCost": 0.0014550043519768758
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 6,
+          "measured": 6,
+          "matched": 3,
+          "flat": 0,
+          "missing": 0,
+          "days": 4,
+          "rate": 0.5,
+          "nominalWilsonLower": 0.1876128068994087,
+          "afterCostMatched": 2,
+          "afterCostRate": 0.3333333333333333,
+          "meanAfterCost": -0.0005081164334125477
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 6,
+            "measured": 6,
+            "matched": 4,
+            "flat": 0,
+            "missing": 0,
+            "days": 4,
+            "rate": 0.6666666666666666,
+            "nominalWilsonLower": 0.2999883213415286,
+            "afterCostMatched": 0,
+            "afterCostRate": 0,
+            "meanAfterCost": -0.003689491144055033
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 6,
+            "measured": 4,
+            "matched": 2,
+            "flat": 0,
+            "missing": 2,
+            "days": 4,
+            "rate": 0.5,
+            "nominalWilsonLower": 0.15003570882017145,
+            "afterCostMatched": 2,
+            "afterCostRate": 0.5,
+            "meanAfterCost": 0.0053357103750445185
+          },
+          "candidate": null
+        }
+      ]
+    },
+    {
+      "rule": "inverse-head-and-shoulders:5",
+      "candidate": null,
+      "status": "insufficient-data",
+      "train": {
+        "baseline": {
+          "observed": 3,
+          "measured": 3,
+          "matched": 1,
+          "flat": 0,
+          "missing": 0,
+          "days": 3,
+          "rate": 0.3333333333333333,
+          "nominalWilsonLower": 0.061490315276160515,
+          "afterCostMatched": 1,
+          "afterCostRate": 0.3333333333333333,
+          "meanAfterCost": -0.0015924456203276743
+        },
+        "candidate": null
+      },
+      "validation": {
+        "baseline": {
+          "observed": 1,
+          "measured": 1,
+          "matched": 0,
+          "flat": 0,
+          "missing": 0,
+          "days": 1,
+          "rate": 0,
+          "nominalWilsonLower": 0,
+          "afterCostMatched": 0,
+          "afterCostRate": 0,
+          "meanAfterCost": -0.005220811396717149
+        },
+        "candidate": null
+      },
+      "holdout": {
+        "baseline": {
+          "observed": 0,
+          "measured": 0,
+          "matched": 0,
+          "flat": 0,
+          "missing": 0,
+          "days": 0,
+          "rate": null,
+          "nominalWilsonLower": null,
+          "afterCostMatched": 0,
+          "afterCostRate": null,
+          "meanAfterCost": null
+        },
+        "candidate": null
+      },
+      "secondary": [
+        {
+          "minutes": 5,
+          "baseline": {
+            "observed": 0,
+            "measured": 0,
+            "matched": 0,
+            "flat": 0,
+            "missing": 0,
+            "days": 0,
+            "rate": null,
+            "nominalWilsonLower": null,
+            "afterCostMatched": 0,
+            "afterCostRate": null,
+            "meanAfterCost": null
+          },
+          "candidate": null
+        },
+        {
+          "minutes": 60,
+          "baseline": {
+            "observed": 0,
+            "measured": 0,
+            "matched": 0,
+            "flat": 0,
+            "missing": 0,
+            "days": 0,
+            "rate": null,
+            "nominalWilsonLower": null,
+            "afterCostMatched": 0,
+            "afterCostRate": null,
+            "meanAfterCost": null
+          },
+          "candidate": null
+        }
+      ]
+    }
+  ],
+  "overall": [
+    {
+      "minutes": 5,
+      "observed": 762,
+      "measured": 757,
+      "matched": 393,
+      "flat": 5,
+      "missing": 5,
+      "days": 5,
+      "rate": 0.5191545574636723,
+      "nominalWilsonLower": 0.4835551218507813,
+      "afterCostMatched": 192,
+      "afterCostRate": 0.2536327608982827,
+      "meanAfterCost": -0.0018889706051082296
+    },
+    {
+      "minutes": 15,
+      "observed": 762,
+      "measured": 745,
+      "matched": 392,
+      "flat": 3,
+      "missing": 17,
+      "days": 5,
+      "rate": 0.5261744966442953,
+      "nominalWilsonLower": 0.49027686408231863,
+      "afterCostMatched": 269,
+      "afterCostRate": 0.3610738255033557,
+      "meanAfterCost": -0.001365262750429192
+    },
+    {
+      "minutes": 60,
+      "observed": 762,
+      "measured": 718,
+      "matched": 350,
+      "flat": 1,
+      "missing": 44,
+      "days": 5,
+      "rate": 0.48746518105849584,
+      "nominalWilsonLower": 0.4510674688236216,
+      "afterCostMatched": 270,
+      "afterCostRate": 0.37604456824512533,
+      "meanAfterCost": -0.0017830909822708601
+    }
+  ]
+}

@@ -1,0 +1,156 @@
+{
+  "method": "same-formula-cross-feed-reference-v1",
+  "dates": [
+    "2026-11-09",
+    "2026-11-10",
+    "2026-11-11",
+    "2026-11-12",
+    "2026-11-13",
+    "2026-11-16",
+    "2026-11-17",
+    "2026-11-18",
+    "2026-11-19",
+    "2026-11-20"
+  ],
+  "symbols": [
+    "AAPL",
+    "AMD",
+    "AMZN",
+    "ARQQ",
+    "BTQ",
+    "IONQ",
+    "LAES",
+    "MSFT",
+    "NVDA",
+    "QXL",
+    "RETO",
+    "TSLA"
+  ],
+  "scope": "All fixed-cohort symbols at quarter-hour slots; regular-session daily aggregates reconstructed from minute bars; no candidate screening or quote simulation; same risk policy on both feeds.",
+  "validation": {
+    "total": 1500,
+    "paired": 865,
+    "referenceAvailable": 1090,
+    "iexAvailable": 865,
+    "stages": [
+      {
+        "stage": "unusual-activity",
+        "truePositive": 14,
+        "falsePositive": 0,
+        "falseNegative": 0,
+        "missingIex": 13,
+        "unverifiedIex": 0,
+        "precision": 1,
+        "recallIncludingMissing": 0.5185185185185185,
+        "pairedRecall": 1
+      },
+      {
+        "stage": "early-momentum",
+        "truePositive": 0,
+        "falsePositive": 0,
+        "falseNegative": 0,
+        "missingIex": 0,
+        "unverifiedIex": 0,
+        "precision": null,
+        "recallIncludingMissing": null,
+        "pairedRecall": null
+      },
+      {
+        "stage": "confirmed-breakout",
+        "truePositive": 0,
+        "falsePositive": 0,
+        "falseNegative": 0,
+        "missingIex": 0,
+        "unverifiedIex": 0,
+        "precision": null,
+        "recallIncludingMissing": null,
+        "pairedRecall": null
+      },
+      {
+        "stage": "overextended",
+        "truePositive": 45,
+        "falsePositive": 5,
+        "falseNegative": 11,
+        "missingIex": 18,
+        "unverifiedIex": 0,
+        "precision": 0.9,
+        "recallIncludingMissing": 0.6081081081081081,
+        "pairedRecall": 0.8035714285714286
+      },
+      {
+        "stage": "momentum-reversal",
+        "truePositive": 3,
+        "falsePositive": 0,
+        "falseNegative": 0,
+        "missingIex": 13,
+        "unverifiedIex": 0,
+        "precision": 1,
+        "recallIncludingMissing": 0.1875,
+        "pairedRecall": 1
+      }
+    ]
+  },
+  "holdout": {
+    "total": 1500,
+    "paired": 875,
+    "referenceAvailable": 1073,
+    "iexAvailable": 875,
+    "stages": [
+      {
+        "stage": "unusual-activity",
+        "truePositive": 0,
+        "falsePositive": 7,
+        "falseNegative": 1,
+        "missingIex": 7,
+        "unverifiedIex": 0,
+        "precision": 0,
+        "recallIncludingMissing": 0,
+        "pairedRecall": 0
+      },
+      {
+        "stage": "early-momentum",
+        "truePositive": 0,
+        "falsePositive": 0,
+        "falseNegative": 0,
+        "missingIex": 0,
+        "unverifiedIex": 0,
+        "precision": null,
+        "recallIncludingMissing": null,
+        "pairedRecall": null
+      },
+      {
+        "stage": "confirmed-breakout",
+        "truePositive": 0,
+        "falsePositive": 0,
+        "falseNegative": 0,
+        "missingIex": 0,
+        "unverifiedIex": 0,
+        "precision": null,
+        "recallIncludingMissing": null,
+        "pairedRecall": null
+      },
+      {
+        "stage": "overextended",
+        "truePositive": 7,
+        "falsePositive": 1,
+        "falseNegative": 3,
+        "missingIex": 10,
+        "unverifiedIex": 0,
+        "precision": 0.875,
+        "recallIncludingMissing": 0.35,
+        "pairedRecall": 0.7
+      },
+      {
+        "stage": "momentum-reversal",
+        "truePositive": 1,
+        "falsePositive": 2,
+        "falseNegative": 0,
+        "missingIex": 2,
+        "unverifiedIex": 0,
+        "precision": 0.3333333333333333,
+        "recallIncludingMissing": 0.3333333333333333,
+        "pairedRecall": 1
+      }
+    ]
+  }
+}

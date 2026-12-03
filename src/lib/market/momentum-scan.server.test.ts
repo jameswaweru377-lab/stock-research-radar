@@ -38,6 +38,18 @@ describe("momentum assessment batch orchestration", () => {
     expect(store).toHaveBeenCalledOnce();
   });
 
+  it("records fresh closed setup evidence separately and keeps stage storage working if research fails", async () => {
+    const observation=makeObservation("TEST");
+    const prior=observation.sessionBars[58].close;
+    observation.sessionBars[59]={...observation.sessionBars[59],open:prior,high:prior*1.05,low:prior*.999,close:prior*1.045,volume:3000};
+    const store=vi.fn(stored),recordResearch=vi.fn().mockRejectedValue(new Error("temporary research failure"));
+    const result=await runMomentumAssessmentBatch([observation],{store,recordResearch,clock:()=>now});
+    expect(recordResearch).toHaveBeenCalledOnce();
+    expect(recordResearch.mock.calls[0][0][0].evidence).toContainEqual(expect.objectContaining({rule:"volume-breakout",direction:"bullish"}));
+    expect(result.status).toBe("completed");
+    expect(result.stored).toBe(1);
+  });
+
   it("skips stale candidates and does not call storage for an empty batch", async () => {
     const observation = makeObservation("STALE");
     const store = vi.fn(stored);
