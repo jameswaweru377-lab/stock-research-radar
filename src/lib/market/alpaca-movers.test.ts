@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { getAlpacaMarketMovers, normalizeIexMarketMovers } from "./alpaca-movers";
+import { getIexMarketMovers, normalizeIexMarketMovers } from "./alpaca-movers";
 
 const now = new Date("2026-12-01T15:13:30.000Z");
 const assets = [
@@ -130,7 +130,7 @@ describe("IEX universe snapshot acquisition", () => {
       const body = Object.fromEntries(symbols.map(symbol=>[symbol,makeSnapshot(Number(symbol.slice(1)))]));
       return new Response(JSON.stringify(body),{status:200});
     });
-    const result = await getAlpacaMarketMovers(now,env,fetcher);
+    const result = await getIexMarketMovers(now,env,fetcher);
     expect(result.status).toBe("ok");
     expect(result.coverage.eligibleCommonStocks).toBe(301);
     expect(result.coverage.returnedSnapshots).toBe(301);
@@ -150,7 +150,7 @@ describe("IEX universe snapshot acquisition", () => {
       const symbols = (url.searchParams.get("symbols")??"").split(",").filter(Boolean);
       return new Response(JSON.stringify(Object.fromEntries(symbols.map(symbol=>[symbol,makeSnapshot(Number(symbol.slice(1)))]))),{status:200});
     });
-    const result = await getAlpacaMarketMovers(now,env,fetcher);
+    const result = await getIexMarketMovers(now,env,fetcher);
     expect(result.status).toBe("ok");
     expect(result.coverage.splitAdjustedStocks).toBe(1);
     expect(result.losers[0]).toMatchObject({symbol:"T000",splitAdjusted:true});
@@ -168,7 +168,7 @@ describe("IEX universe snapshot acquisition", () => {
       const symbols = (url.searchParams.get("symbols")??"").split(",").filter(Boolean);
       return new Response(JSON.stringify(Object.fromEntries(symbols.map(symbol=>[symbol,makeSnapshot(Number(symbol.slice(1)))]))),{status:200});
     });
-    const result = await getAlpacaMarketMovers(now,env,fetcher);
+    const result = await getIexMarketMovers(now,env,fetcher);
     expect(result.status).toBe("unavailable");
     expect(result.reason).toContain("full IEX universe scan");
   });

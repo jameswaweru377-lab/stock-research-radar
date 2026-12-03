@@ -1,0 +1,41 @@
+import { describe, expect, it, vi } from "vitest";
+import { getAlpacaMarketMovers, normalizeSipMarketMovers } from "./alpaca-movers";
+const now = new Date("2026-12-03T14:40:00Z");
+const env = {ALPACA_API_KEY:"fixture",ALPACA_API_SECRET:"fixture"};
+const payload = {market_type:"stocks",last_updated:"2026-12-03T14:39:00.208153389Z",
+  gainers:[{symbol:"PRENW",price:.0054,change:.0043,percent_change:390.91},{symbol:"QXL",price:6.35,change:4.35,percent_change:217.5}],
+  losers:[{symbol:"TLYS",price:2.53,change:-1.61,percent_change:-38.89}]};
+describe("consolidated SIP mover ranking",()=>{
+  it("preserves exact provider ranks, native price, return, timestamp and unknown volume",()=>{
+    const result=normalizeSipMarketMovers(payload,now);
+    expect(result).toMatchObject({status:"ok",feed:"SIP",lastUpdated:"2026-12-03T14:39:00.208Z",sessionDate:"2026-12-03"});
+    expect(result.gainers.map(m=>m.symbol)).toEqual(["PRENW","QXL"]);
+    expect(result.gainers[1]).toMatchObject({price:6.35,percentChange:217.5,volume:null,turnover:null});
+  });
+  it("rejects a stale or prior-session screener ranking during the regular session",()=>{
+    for(const last_updated of ["2026-12-03T14:30:00Z","2026-12-02T20:59:00Z","2026-12-03T14:45:00Z"])
+      expect(normalizeSipMarketMovers({...payload,last_updated},now).status).toBe("unavailable");
+  });
+  it("rejects malformed or duplicated rows instead of reporting incomplete ranks",()=>{
+    for(const gainers of [[...payload.gainers,payload.gainers[0]], [{...payload.gainers[0],price:0}], [...payload.gainers].reverse()])
+      expect(normalizeSipMarketMovers({...payload,gainers},now).status).toBe("unavailable");
+  });
+  it("requests the provider screener rather than a full IEX scan",async()=>{
+    const fetcher=vi.fn(async(input:RequestInfo|URL)=>{
+      const url=new URL(String(input));
+      if(url.pathname==="/v1beta1/screener/stocks/movers"){
+        expect(url.searchParams.get("top")).toBe("10");return Response.json(payload);
+      }
+      throw new Error("optional enrichment unavailable");
+    });
+    const result=await getAlpacaMarketMovers(now,env,fetcher);
+    expect(result.status).toBe("ok");
+    expect(result.gainers.map(m=>m.symbol)).toEqual(["PRENW","QXL"]);
+    expect(result.coverage.corporateActionsVerified).toBe(false);
+  });
+  it("never relabels a blocked screener as market-wide IEX",async()=>{
+    const result=await getAlpacaMarketMovers(now,env,vi.fn().mockResolvedValue(new Response(null,{status:403})));
+    expect(result.status).toBe("unavailable");
+    expect(result.feed).toBe("SIP");
+  });
+});

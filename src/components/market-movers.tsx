@@ -12,28 +12,28 @@ const percent = (value: number) => `${value > 0 ? "+" : ""}${value.toFixed(2)}%`
 const compact = (value: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 const time = (value: string | null) => value ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" }).format(new Date(value)) : "Unavailable";
 
-function MoversTable({ title, rows, side }: { title: string; rows: MarketMover[]; side: "gainer" | "loser" }) {
+function MoversTable({ title, rows, side, feed }: { title: string; rows: MarketMover[]; side: "gainer" | "loser"; feed: "IEX" | "SIP" }) {
   const color = side === "gainer" ? "text-emerald-500" : "text-rose-500";
   return <section className="panel overflow-hidden" aria-label={title}>
     <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-3 py-3 sm:px-4">
       <h2 className="font-semibold text-sm">{title}</h2>
-      <span className="muted text-xs">{rows.length} stocks</span>
+      <span className="muted text-xs">{rows.length} securities</span>
     </div>
     {rows.length ? <div className="w-full overflow-hidden">
       <table className="data-table market-movers-table text-xs">
-        <colgroup><col style={{width:"5%"}}/><col style={{width:"34%"}}/><col style={{width:"17%"}}/><col style={{width:"13%"}}/><col style={{width:"18%"}}/><col style={{width:"13%"}}/></colgroup>
-        <thead><tr><th scope="col">#</th><th scope="col">Company</th><th scope="col" className="text-right">Price</th><th scope="col" className="text-right">IEX Vol.</th><th scope="col" className="text-right">Turnover</th><th scope="col" className="text-right">Move</th></tr></thead>
+        <colgroup><col style={{width:"7%"}}/><col style={{width:feed==="SIP"?"48%":"32%"}}/><col style={{width:"20%"}}/>{feed==="IEX"&&<><col style={{width:"13%"}}/><col style={{width:"15%"}}/></>}<col style={{width:feed==="SIP"?"25%":"13%"}}/></colgroup>
+        <thead><tr><th scope="col">#</th><th scope="col">Company</th><th scope="col" className="text-right">Price</th>{feed==="IEX"&&<><th scope="col" className="text-right">IEX Vol.</th><th scope="col" className="text-right">Turnover</th></>}<th scope="col" className="text-right">Move</th></tr></thead>
         <tbody>{rows.map((row, index) => <tr key={row.symbol}>
           <td className="muted tabular-nums">{index + 1}</td>
           <th scope="row" className="min-w-0">
             <Link href={`/discover/${encodeURIComponent(row.symbol)}`} className="flex items-center gap-2 no-underline hover:underline">
               <CompanyLogo symbol={row.symbol} size={21}/>
-              <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}</span><span className="block max-w-full truncate text-[10px] font-normal muted">{row.name}{row.splitAdjusted ? " · split-adjusted" : ""}</span></span>
+              <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}</span><span className="block max-w-full truncate text-[10px] font-normal muted">{row.name===row.symbol?"Listing details unavailable":row.name}{row.splitAdjusted ? " · split check" : ""}</span></span>
             </Link>
           </th>
           <td className="whitespace-nowrap text-right tabular-nums">{money(row.price)}</td>
-          <td className="whitespace-nowrap text-right tabular-nums">{compact(row.volume)}</td>
-          <td className="whitespace-nowrap text-right tabular-nums">{money(row.turnover)}</td>
+          {feed==="IEX"&&<><td className="whitespace-nowrap text-right tabular-nums">{row.volume===null?"N/A":compact(row.volume)}</td>
+          <td className="whitespace-nowrap text-right tabular-nums">{row.turnover===null?"N/A":money(row.turnover)}</td></>}
           <td className={`whitespace-nowrap text-right font-semibold tabular-nums ${color}`}>{percent(row.percentChange)}</td>
         </tr>)}</tbody>
       </table>
@@ -75,33 +75,34 @@ export function MarketMovers() {
   }, [refresh]);
 
   const result = state.result;
-  const isLive = result?.session === "regular" && result.status === "ok";
+  const isLive = result?.session === "regular" && result.status === "ok" && !state.error && !!result.lastUpdated && Date.now() - Date.parse(result.lastUpdated) <= 180_000;
   const coverage = result?.coverage;
   return <div className="space-y-3">
     <section className="panel flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <span className={`inline-flex h-2 w-2 rounded-full ${isLive ? "bg-emerald-500" : "bg-amber-500"}`} aria-hidden="true"/>
-          <strong className="text-sm">{isLive ? "Today's US session" : result?.session === "last-completed" ? "Last completed US session" : "Connecting to IEX market data"}</strong>
-          <span className="badge" data-status={isLive ? "ok" : result?.status === "unavailable" ? "unavailable" : "delayed"}>{isLive ? "Live IEX universe scan" : result?.status === "unavailable" ? "Unavailable" : "Waiting"}</span>
+          <strong className="text-sm">{isLive ? "Today's US session" : result?.session === "last-completed" ? "Last completed US session" : result?.status==="ok"?"Last retrieved ranking":"Connecting to market screener"}</strong>
+          <span className="badge" data-status={isLive ? "ok" : result?.status === "unavailable" ? "unavailable" : "delayed"}>{isLive ? (result?.feed==="SIP"?"SIP consolidated ranking":"IEX-only ranking") : result?.status === "unavailable" ? "Unavailable" : "Waiting"}</span>
         </div>
-        <p className="muted mt-1 text-xs">Latest verified trade: {time(result?.lastUpdated ?? null)} · Checked: {time(result?.checkedAt ?? null)}</p>
-        {coverage && <p className="muted mt-1 text-xs">{coverage.freshTrades.toLocaleString("en-US")} fresh trades from {coverage.eligibleCommonStocks.toLocaleString("en-US")} eligible common stocks · {coverage.staleOrInvalid.toLocaleString("en-US")} stale or invalid · {coverage.missingSnapshots.toLocaleString("en-US")} missing snapshots · {coverage.splitAdjustedStocks.toLocaleString("en-US")} split-adjusted</p>}
+        <p className="muted mt-1 text-xs">Provider ranking as of: {time(result?.lastUpdated ?? null)} · Checked: {time(result?.checkedAt ?? null)}</p>
+        {result?.feed==="IEX" && coverage && <p className="muted mt-1 text-xs">{coverage.freshTrades.toLocaleString("en-US")} fresh trades from {coverage.eligibleCommonStocks.toLocaleString("en-US")} eligible common stocks · {coverage.staleOrInvalid.toLocaleString("en-US")} stale or invalid · {coverage.missingSnapshots.toLocaleString("en-US")} missing snapshots · {coverage.splitAdjustedStocks.toLocaleString("en-US")} split-adjusted</p>}
       </div>
       <div className="text-right">
         <p className="font-semibold text-sm tabular-nums">10-second refresh</p>
-        <p className="muted text-xs">Cached full-universe scan</p>
+        <p className="muted text-xs">Provider ranking cached 15s</p>
       </div>
     </section>
 
+    {state.error&&result?.status==="ok"&&<p role="status" className="muted text-xs">Refresh failed. The last retrieved ranking is shown with its provider timestamp; it is not labeled live.</p>}
     {result?.status === "ok" ? <>
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-        <MoversTable title="Top 10 gainers" rows={result.gainers} side="gainer"/>
-        <MoversTable title="Top 10 losers" rows={result.losers} side="loser"/>
+        <MoversTable title="Top 10 gainers" rows={result.gainers} side="gainer" feed={result.feed}/>
+        <MoversTable title="Top 10 losers" rows={result.losers} side="loser" feed={result.feed}/>
       </div>
-      <p className="muted px-1 text-xs">Ranked from the complete eligible active US common-stock directory using IEX snapshots only. Price, previous close and daily change come from the same feed. IEX volume and turnover represent one venue, not consolidated US-market totals. Verified forward and reverse splits are applied to the previous close. Warrants, units, rights, preferred shares, funds and ETFs are excluded. A mover ranking is descriptive, not an investment recommendation.</p>
+      <p className="muted px-1 text-xs">{result.feed==="SIP"?"Exact Alpaca consolidated SIP screener ranks and split-adjusted price changes. The provider covers tradable exchange-listed securities, which may include warrants and ETFs. Volume/turnover are not supplied by this endpoint. Rankings update at the provider’s cadence, not on every trade.":"IEX-only scan; not a consolidated-market ranking."} A mover ranking is descriptive, not an investment recommendation.</p>
     </> : <section className="panel p-4" role="status">
-      <p className="font-semibold text-sm">{state.loading ? "Scanning the eligible US-stock universe..." : "Live market movers unavailable"}</p>
+      <p className="font-semibold text-sm">{state.loading ? "Loading the consolidated US market screener..." : "Live market movers unavailable"}</p>
       <p className="muted mt-1 text-sm">{result?.reason ?? state.error ?? "Waiting for the market-data service."}</p>
       {state.error && <button type="button" className="control mt-3" onClick={() => void refresh()}>Retry now</button>}
     </section>}
