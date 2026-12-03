@@ -51,3 +51,18 @@ it("uses the approved 25-issuer cap even when the stored policy still says 20",(
  expect(result.configured).toBe(true);
  expect(result.policy?.issuerBatch).toBe(25);
 });
+
+
+it("dispatches the independent bounded IEX scan at each eligible quarter hour",async()=>{
+ const call=vi.fn().mockResolvedValueOnce(new Response('{"status":"ready","version":1,"momentumSlots":true}')).mockResolvedValueOnce(new Response('{"status":"completed"}'));
+ await dispatchScheduled(Date.parse("2026-12-03T15:15:00Z"),env,call);
+ expect(call).toHaveBeenCalledTimes(2);
+ expect(JSON.parse(call.mock.calls[1][1].body)).toEqual({version:1,job:"momentum"});
+});
+it("dispatches momentum first and isolates its failure from the issuer scan",async()=>{
+ const call=vi.fn().mockResolvedValueOnce(new Response('{"status":"ready","version":1,"issuerSlots":true,"momentumSlots":true}')).mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(new Response('{"status":"completed"}'));
+ await dispatchScheduled(Date.parse("2026-12-03T15:30:00Z"),env,call);
+ expect(call).toHaveBeenCalledTimes(3);
+ expect(JSON.parse(call.mock.calls[1][1].body)).toEqual({version:1,job:"momentum"});
+ expect(JSON.parse(call.mock.calls[2][1].body)).toEqual({version:1,job:"issuer",issuerBatch:25,issuerSlot:true});
+});
