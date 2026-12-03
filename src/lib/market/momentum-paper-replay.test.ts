@@ -72,6 +72,16 @@ describe("historical momentum replay",()=>{
     expect(r.signals.find(x=>x.action==="STRONG SELL")?.followThrough60sPct).toBeNull();
     expect(replayPaperMomentum({...a,to:at(400)}).signals[0].followThrough60sPct).toBeNull();
   });
+  it("reports measured and missing outcomes separately at both horizons",()=>{
+    const a=fixture();a.to=at(670);
+    a.trades.push({at:at(428),price:10.35},{at:at(668),price:10.20});
+    a.quotes.push({at:at(428),bid:10.34,ask:10.36},{at:at(668),bid:10.19,ask:10.21});
+    const r=replayPaperMomentum(a),buy=r.signals[0];
+    expect(buy.followThrough300sPct).toBeCloseTo((10.20/10.25-1)*100);
+    expect(r.directionalOutcomes[buy.action]["60s"].matched).toBe(1);
+    expect(r.directionalOutcomes[buy.action]["300s"].opposite).toBe(1);
+    expect(r.directionalOutcomes["experimental-reversal"]["60s"].accuracyPct).toBeNull();
+  });
   it("rejects invalid intervals, negative costs, and excessive sessions",()=>{
     expect(()=>replayPaperMomentum({...fixture(),from:at(-1)})).toThrow();
     expect(()=>replayPaperMomentum({...fixture(),slippageBps:-1})).toThrow();

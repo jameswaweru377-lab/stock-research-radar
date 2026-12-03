@@ -19,12 +19,13 @@ export type ReplayRoundTrip={
   entrySignalAt:string;entryAt:string;entryPrice:number;exitSignalAt:string;exitAt:string;exitPrice:number;
   netReturnPct:number;maxAdverseExcursionPct:number;
 };
-export type ReplaySignal={at:string;action:PaperAction;reason:string;price:number;followThrough60sPct:number|null};
+export type ReplaySignal={at:string;action:PaperAction;reason:string;price:number;followThrough60sPct:number|null;followThrough300sPct:number|null};
+export type DirectionalOutcome={observed:number;measured:number;missing:number;matched:number;flat:number;opposite:number;accuracyPct:number|null;meanDirectionalPct:number|null};
 export type ReplayResult={
   ruleVersion:string; symbol:string;from:string;to:string;slippageBps:number;barDelaySeconds:number;
   evaluations:number;polls:number;freshTradePolls:number;freshQuotePolls:number;usableQuotePolls:number;
   actionSeconds:Record<PaperAction,number>;referenceEntries:number;referenceExits:number;
-  signals:ReplaySignal[];waitReasons:Record<string,number>;
+  signals:ReplaySignal[];directionalOutcomes:Record<string,Record<"60s"|"300s",DirectionalOutcome>>;waitReasons:Record<string,number>;
   completed:ReplayRoundTrip[];unfilledEntries:number;pendingEntries:number;unfilledExits:number;
   pendingExits:number;openPositions:number;meanNetReturnPct:number|null;winRatePct:number|null;
 };
@@ -64,9 +65,9 @@ export function replayPaperMomentum(input:ReplayInput):ReplayResult{
   const r:ReplayResult={ruleVersion:PAPER_RULE_VERSION,symbol:input.symbol,from:input.from,to:input.to,
     slippageBps:input.slippageBps,barDelaySeconds:input.barDelaySeconds,evaluations:0,polls:0,freshTradePolls:0,freshQuotePolls:0,usableQuotePolls:0,
     actionSeconds:{"WAIT":0,"BUY":0,"STRONG BUY":0,"HOLD":0,"SELL":0,"STRONG SELL":0},referenceEntries:0,referenceExits:0,
-    signals:[],waitReasons:{},completed:[],unfilledEntries:0,pendingEntries:0,unfilledExits:0,pendingExits:0,openPositions:0,
+    signals:[],directionalOutcomes:{},waitReasons:{},completed:[],unfilledEntries:0,pendingEntries:0,unfilledExits:0,pendingExits:0,openPositions:0,
     meanNetReturnPct:null,winRatePct:null};
-  const followThrough=new Map<number,ReplaySignal>();
+  const followThrough=new Map<number,{signal:ReplaySignal;field:"followThrough60sPct"|"followThrough300sPct"}[]>();
   let ti=0,qi=0,trade:Trade|null=null,quote:Quote|null=null,features:PaperFeatures|null=null;
   let previous:PaperReading|undefined,featureMinute=-Infinity,entry:Pending|null=null,position:Position|null=null;
   for(let now=from;now<=to;now+=1000){
@@ -96,14 +97,20 @@ export function replayPaperMomentum(input:ReplayInput):ReplayResult{
     const due=followThrough.get(now);
     if(due){
       if(trade&&positive(trade.price)&&fresh(trade.at,now)){
-        const sign=due.action==="BUY"||due.action==="STRONG BUY"?1:-1;
-        due.followThrough60sPct=sign*(trade.price/due.price-1)*100;
+        for(const {signal,field} of due){
+          const sign=signal.action==="BUY"||signal.action==="STRONG BUY"?1:-1;
+          signal[field]=sign*(trade.price/signal.price-1)*100;
+        }
       }
       followThrough.delete(now);
     }
     if(isDirectional(reading.action)&&reading.action!==previous?.action&&trade&&positive(trade.price)){
-      const signal:ReplaySignal={at:iso(now),action:reading.action,reason:reading.reason,price:trade.price,followThrough60sPct:null};
-      r.signals.push(signal);followThrough.set(now+60_000,signal);
+      const signal:ReplaySignal={at:iso(now),action:reading.action,reason:reading.reason,price:trade.price,followThrough60sPct:null,followThrough300sPct:null};
+      r.signals.push(signal);
+      for(const [delay,field] of [[60_000,"followThrough60sPct"],[300_000,"followThrough300sPct"]] as const){
+        const dueAt=now+delay;
+        followThrough.set(dueAt,[...(followThrough.get(dueAt)??[]),{signal,field}]);
+      }
     }
     if(reading.paperEntry&&!previous?.paperEntry){
       r.referenceEntries++;
@@ -139,6 +146,20 @@ export function replayPaperMomentum(input:ReplayInput):ReplayResult{
   if(r.completed.length){
     r.meanNetReturnPct=r.completed.reduce((s,t)=>s+t.netReturnPct,0)/r.completed.length;
     r.winRatePct=100*r.completed.filter(t=>t.netReturnPct>0).length/r.completed.length;
+  }
+  const groups:Record<string,ReplaySignal[]>={BUY:[],SELL:[], "STRONG BUY":[], "STRONG SELL":[], "experimental-reversal":[]};
+  for(const signal of r.signals){
+    groups[signal.action]?.push(signal);
+    if(signal.reason.startsWith("Experimental reversal:"))groups["experimental-reversal"].push(signal);
+  }
+  for(const [group,signals] of Object.entries(groups)){
+    const summarize=(field:"followThrough60sPct"|"followThrough300sPct"):DirectionalOutcome=>{
+      const values=signals.map(s=>s[field]).filter((v):v is number=>v!==null);
+      const matched=values.filter(v=>v>0).length,flat=values.filter(v=>v===0).length;
+      return {observed:signals.length,measured:values.length,missing:signals.length-values.length,matched,flat,opposite:values.length-matched-flat,
+        accuracyPct:values.length?100*matched/values.length:null,meanDirectionalPct:values.length?values.reduce((a,b)=>a+b,0)/values.length:null};
+    };
+    r.directionalOutcomes[group]={"60s":summarize("followThrough60sPct"),"300s":summarize("followThrough300sPct")};
   }
   return r;
 }

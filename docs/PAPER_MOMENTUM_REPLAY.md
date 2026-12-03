@@ -41,3 +41,36 @@ For continuity, the three names were the same preselected AAPL, NVDA and TSLA co
 TSLA had 900 fresh quote polls, but just 425 usable quotes because the quote was invalid or outside the spread gate. The engine reported low price/wide spread in 947 second-level evaluations. This is a reason to preserve the spread filter, not loosen it to manufacture entries.
 
 The test does **not** establish profitability or a calibrated accuracy/strong-buy probability. It did not use point-in-time market-wide gainers, measured network latency, corporate-action reconstruction or broker execution. The user-facing monitor must remain experimental paper mode until broader chronological, untouched-out-of-sample and live-session validation. No real orders were placed.
+
+## Experimental v2 reversal candidate and measurement
+
+The paper evaluator can additionally emit an experimental SELL when distinct fresh observations establish a recent high within 60 seconds above both EMA9 and the last completed close, followed by a drop of at least one ATR and 0.5% of the peak, loss of EMA9 and the close, and negative sampled ten-second momentum. It requires the same two-distinct-trade confirmation and the existing spread, freshness and quote-consistency gates. It cannot alone produce STRONG SELL. This is an uncalibrated candidate, not a sixth validated candle strategy.
+
+The replay reports 60-second and 300-second directional follow-through separately for each action and the experimental reversal cohort. Each cohort includes observed, measured, missing, matched, flat and opposite counts, directional accuracy and mean signed move before costs. Null denotes no measured observations. Outcomes remain separate from simulated fills and never feed back into the evaluator. A five-minute result requires actual fresh observations at its horizon, not an interpolated price.
+
+The previously recorded v1 pilot remains historical evidence for v1 only. The v2 candidate requires a fresh chronological out-of-sample replay and comparison against the frozen v1 baseline on the same provider inputs. No accuracy claim or promotion is justified before those data are available.
+
+### First v2 paired-provider smoke replay, 2026-12-03
+
+Frozen v1 and v2 were run on identical real IEX NVDA observations from 14:39–14:52 UTC, with current-session bars from 14:30 and 80 prior-session warmup minutes, 2-second assumed candle delay and 5 bps per-side adverse modeled cost. Both trade/quote requests completed without pagination: 2,561 trades and 4,477 quotes. 781 evaluations and 391 polls per engine, 294 usable quote polls. This is one exploratory, preselected symbol window, not a representative holdout cohort.
+
+| Rule / signal | UTC | Reference price | 60s signed move | 300s signed move |
+| --- | --- | ---: | ---: | ---: |
+| v1 EMA/RSI sell | 14:46:10 | 147.95 | +0.0203% | -0.2839% |
+| v2 independent reversal | 14:45:24 | 148.03 | +0.0507% | -0.0878% |
+| v2 EMA/RSI sell | 14:46:10 | 147.95 | +0.0203% | -0.2839% |
+
+The candidate caught a bearish move 46 seconds earlier, but the five-minute move reversed and neither 60-second signed move exceeds a simple 10 bps two-side cost allowance. No performance or promotion claim. V1 WAIT evaluations: 771/781; v2: 769/781. No new buy entries or actual orders. The next research requirement is a broader untouched cohort spanning different volatility and liquidity regimes.
+
+### Additional frozen paired cohort, 2026-11-23–24
+
+Preselected windows 15:00–15:15 UTC, same fixed IEX inputs and replay assumptions as above. Six symbol/date combinations were attempted. AAPL and IONQ were excluded because even three-minute quote windows exceeded the connector response limit; no incomplete quote windows were replayed. TSLA and AMD quotes were retrieved in five complete three-minute windows. LAES and BTQ had sparse trades/candles rather than synthetic fills. All four retained windows were evaluated by both frozen rule versions.
+
+| Symbol/date | Trades / quotes | Usable quotes / 451 polls | v1 SELL transitions | v2 SELL transitions | New candidate 60s matched / measured | New candidate 300s matched / measured |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| TSLA Nov 23 | 1,209 / 11,146 | 321 | 0 | 1 | 0/1 | 0/1 |
+| AMD Nov 24 | 1,388 / 30,472 | 445 | 1 | 4 | 3/3 | 3/3 |
+| LAES Nov 24 | 24 / 169 | 79 | 0 | 0 | 0/0 | 0/0 |
+| BTQ Nov 24 | 6 / 320 | 368 | 0 | 0 | 0/0 | 0/0 |
+
+3,604 evaluations and 1,804 polls per engine. WAIT: v1 3,602/3,604; v2 3,586/3,604. Four new candidate SELL transitions: 3/4 matched at 60 and 300 seconds; however three occurred in one AMD window and are correlated, and this is a tiny fixed cohort. The new Tesla signal moved against the label at both horizons. No buy entries or modeled completed round trips. The new AMD candidate signed moves at 60s were +0.0783%, +0.1377%, +0.2624%; at 300s +0.6419%, +1.0314%, +0.9951%. The Tesla candidate signed moves were -0.3457% and -0.2979%. Do not infer profitability or a calibrated 75% probability. Track repeated alerts within one reversal episode separately in future research. The candidate remains experimental; full paper-mode simulation and coverage across more independent sessions are required before real-money promotion.
