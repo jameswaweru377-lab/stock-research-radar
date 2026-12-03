@@ -24,7 +24,7 @@ function MoversTable({ title, rows, side, feed }: { title: string; rows: MarketM
         <colgroup><col style={{width:"7%"}}/><col style={{width:feed==="SIP"?"48%":"32%"}}/><col style={{width:"20%"}}/>{feed==="IEX"&&<><col style={{width:"13%"}}/><col style={{width:"15%"}}/></>}<col style={{width:feed==="SIP"?"25%":"13%"}}/></colgroup>
         <thead><tr><th scope="col">#</th><th scope="col">Company</th><th scope="col" className="text-right">Price</th>{feed==="IEX"&&<><th scope="col" className="text-right">IEX Vol.</th><th scope="col" className="text-right">Turnover</th></>}<th scope="col" className="text-right">Move</th></tr></thead>
         <tbody>{rows.map((row, index) => <tr key={row.symbol}>
-          <td className="muted tabular-nums">{index + 1}</td>
+          <td className="muted tabular-nums" title={row.providerRank? "Provider overall rank "+row.providerRank:undefined}>{index + 1}</td>
           <th scope="row" className="min-w-0">
             <Link href={`/discover/${encodeURIComponent(row.symbol)}`} className="flex items-center gap-2 no-underline hover:underline">
               <CompanyLogo symbol={row.symbol} size={21}/>
@@ -42,6 +42,7 @@ function MoversTable({ title, rows, side, feed }: { title: string; rows: MarketM
 }
 
 export function MarketMovers() {
+  const [scope,setScope]=useState<"common"|"all">("common");
   const [state, setState] = useState<ViewState>({ result: null, loading: true, error: null });
   const refresh = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -77,6 +78,7 @@ export function MarketMovers() {
   const result = state.result;
   const isLive = result?.session === "regular" && result.status === "ok" && !state.error && !!result.lastUpdated && Date.now() - Date.parse(result.lastUpdated) <= 180_000;
   const coverage = result?.coverage;
+  const common=result?.commonStocks;
   return <div className="space-y-3">
     <section className="panel flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4">
       <div className="min-w-0">
@@ -96,11 +98,19 @@ export function MarketMovers() {
 
     {state.error&&result?.status==="ok"&&<p role="status" className="muted text-xs">Refresh failed. The last retrieved ranking is shown with its provider timestamp; it is not labeled live.</p>}
     {result?.status === "ok" ? <>
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-        <MoversTable title="Top 10 gainers" rows={result.gainers} side="gainer" feed={result.feed}/>
-        <MoversTable title="Top 10 losers" rows={result.losers} side="loser" feed={result.feed}/>
-      </div>
-      <p className="muted px-1 text-xs">{result.feed==="SIP"?"Exact Alpaca consolidated SIP screener ranks and split-adjusted price changes. The provider covers tradable exchange-listed securities, which may include warrants and ETFs. Volume/turnover are not supplied by this endpoint. Rankings update at the provider’s cadence, not on every trade.":"IEX-only scan; not a consolidated-market ranking."} A mover ranking is descriptive, not an investment recommendation.</p>
+      <section className="panel p-3">
+        <div role="group" aria-label="Ranking scope" className="flex flex-wrap gap-2">
+          <button type="button" aria-pressed={scope==="common"} onClick={()=>setScope("common")} className={"control "+(scope==="common"?"border-[var(--accent)] font-semibold":"")}>Common stocks</button>
+          <button type="button" aria-pressed={scope==="all"} onClick={()=>setScope("all")} className={"control "+(scope==="all"?"border-[var(--accent)] font-semibold":"")}>All listed securities</button>
+        </div>
+        <p className="muted mt-2 text-xs">{scope==="common"?"Verified common/ordinary shares from up to 50 consolidated gainers and 50 losers; Momentum Radar follows these same gainers. Unclassified instruments are excluded.":"Exact provider top 10, including warrants and ETFs."}</p>
+        {scope==="common"&&common?.status==="ready"&&<p className="muted mt-1 text-xs">{common.gainerCandidates} gainer candidates · {common.loserCandidates} loser candidates · {common.unknownGainers+common.unknownLosers} unclassified · fewer than ten are shown if ten cannot be verified.</p>}
+      </section>
+      {scope==="common"&&common?.status!=="ready"?<section className="panel p-4" role="status"><p className="font-semibold">Common-stock ranking unavailable</p><p className="muted text-sm">{common?.reason??"Listing classification unavailable."} The unfiltered ranking remains available.</p></section>:<div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+        <MoversTable title="Top 10 gainers" rows={scope==="common"?common!.gainers:result.gainers} side="gainer" feed={result.feed}/>
+        <MoversTable title="Top 10 losers" rows={scope==="common"?common!.losers:result.losers} side="loser" feed={result.feed}/>
+      </div>}
+      <p className="muted px-1 text-xs">{result.feed==="SIP"?"Alpaca consolidated SIP screener order and split-adjusted price changes. The common-stock view excludes warrants, funds, rights and unclassified names; it is bounded to the provider’s top 50 per side. Volume/turnover are not supplied by this endpoint. Rankings update at the provider’s cadence, not on every trade.":"IEX-only scan; not a consolidated-market ranking."} A mover ranking is descriptive, not an investment recommendation.</p>
     </> : <section className="panel p-4" role="status">
       <p className="font-semibold text-sm">{state.loading ? "Loading the consolidated US market screener..." : "Live market movers unavailable"}</p>
       <p className="muted mt-1 text-sm">{result?.reason ?? state.error ?? "Waiting for the market-data service."}</p>

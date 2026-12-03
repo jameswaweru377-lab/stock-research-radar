@@ -137,7 +137,8 @@ export async function getTopMoverPaperFeed(deps:Deps={}):Promise<TopMoverPaperFe
   const rankAge=rankNow.valueOf()-Date.parse(market.lastUpdated??"");
   if(market.status!=="ok"||market.session!=="regular"||market.sessionDate!==sessionDate||!Number.isFinite(age)||age< -5000||age>45_000||!Number.isFinite(rankAge)||rankAge< -5000||rankAge>MAX_SIP_RANK_AGE_MS)
     return {...base,reason:market.reason??"A fresh ranking for today's US session is unavailable."};
-  const movers=market.gainers.slice(0,10).filter(m=>symbolPattern.test(m.symbol)&&Number.isFinite(m.percentChange));
+  if(market.feed==="SIP"&&market.commonStocks?.status!=="ready")return {...base,reason:market.commonStocks?.reason??"Common-stock classification is unavailable."};
+  const movers=(market.feed==="SIP"?market.commonStocks!.gainers:market.gainers).slice(0,10).filter(m=>symbolPattern.test(m.symbol)&&Number.isFinite(m.percentChange));
   const seen=new Set<string>();
   const rows:PaperObservation[]=movers.filter(m=>{if(seen.has(m.symbol))return false;seen.add(m.symbol);return true;}).map((m,i)=>({
     symbol:m.symbol,name:m.name,rank:i+1,dailyChangePct:m.percentChange,rankPrice:m.price,sessionDate,

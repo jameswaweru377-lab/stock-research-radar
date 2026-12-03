@@ -12,7 +12,7 @@ const setup=()=>{
 describe("authenticated reusable processing engine",()=>{
  it("checks readiness without obtaining a job claim or invoking research",async()=>{
   const d=setup();
-  expect(await (await handleWorkflowRequest(new Request(uri,{headers:{Authorization:"Bearer "+token}}),d)).json()).toEqual({status:"ready",version:1,issuerSlots:true});
+  expect(await (await handleWorkflowRequest(new Request(uri,{headers:{Authorization:"Bearer "+token}}),d)).json()).toEqual({status:"ready",version:1,issuerSlots:true,momentumSlots:true});
   expect(d.check).toHaveBeenCalledTimes(1);expect(d.claim).not.toHaveBeenCalled();expect(d.run).not.toHaveBeenCalled();
  });
  it("rejects invalid commands or credentials without processing",async()=>{
@@ -62,4 +62,13 @@ it("authenticates slot commands but leaves their durable slot claim to the issue
  const blocked={...setup(),check:vi.fn(async()=>false)};
  expect((await handleWorkflowRequest(req(command),blocked)).status).toBe(401);
  expect(blocked.run).not.toHaveBeenCalled();
+});
+
+it("authenticates the bounded momentum command without consuming a daily job claim",async()=>{
+ const runMomentum=vi.fn(async()=>Response.json({status:"completed"})),d={...setup(),runMomentum};
+ expect((await handleWorkflowRequest(req({version:1,job:"momentum"}),d)).status).toBe(200);
+ expect(runMomentum).toHaveBeenCalledTimes(1);expect(d.check).toHaveBeenCalledWith(cfg,token);expect(d.claim).not.toHaveBeenCalled();
+ expect((await handleWorkflowRequest(req({version:1,job:"momentum",extra:1}),d)).status).toBe(400);
+ expect((await handleWorkflowRequest(req({version:1,job:"momentum"}),{...d,check:async()=>false})).status).toBe(401);
+ expect(runMomentum).toHaveBeenCalledTimes(1);
 });

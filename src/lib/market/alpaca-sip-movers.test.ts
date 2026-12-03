@@ -24,7 +24,7 @@ describe("consolidated SIP mover ranking",()=>{
     const fetcher=vi.fn(async(input:RequestInfo|URL)=>{
       const url=new URL(String(input));
       if(url.pathname==="/v1beta1/screener/stocks/movers"){
-        expect(url.searchParams.get("top")).toBe("10");return Response.json(payload);
+        expect(url.searchParams.get("top")).toBe("50");return Response.json(payload);
       }
       throw new Error("optional enrichment unavailable");
     });
@@ -32,6 +32,24 @@ describe("consolidated SIP mover ranking",()=>{
     expect(result.status).toBe("ok");
     expect(result.gainers.map(m=>m.symbol)).toEqual(["PRENW","QXL"]);
     expect(result.coverage.corporateActionsVerified).toBe(false);
+    expect(result.commonStocks?.status).toBe("unavailable");
+    expect(result.commonStocks?.gainers).toEqual([]);
+  });
+  it("keeps the exact raw list and finds common stocks in provider order beyond the first ten",async()=>{
+    const raw = Array.from({length:25},(_,i)=>({symbol:"S"+i,price:10,change:1,percent_change:100-i}));
+    const assets = raw.map((m,i)=>({symbol:m.symbol,name:i<12?"Issuer Warrant":"Issuer Common Stock",exchange:"NYSE",status:"active",tradable:true,class:"us_equity"}));
+    const f=vi.fn(async(input:RequestInfo|URL)=>{
+      const u=new URL(String(input));
+      if(u.pathname.includes("/screener/"))return Response.json({...payload,gainers:raw,losers:[]});
+      if(u.pathname==="/v1/corporate-actions")return Response.json({corporate_actions:{forward_splits:[],reverse_splits:[]},next_page_token:null});
+      return Response.json(assets);
+    });
+    const r=await getAlpacaMarketMovers(now,env,f);
+    expect(r.status).toBe("ok");
+    expect(r.gainers.map(m=>m.symbol)).toEqual(raw.slice(0,10).map(m=>m.symbol));
+    expect(r.commonStocks?.gainers.map(m=>m.symbol)).toEqual(raw.slice(12,22).map(m=>m.symbol));
+    expect(r.commonStocks?.gainers[0]?.providerRank).toBe(13);
+    expect(r.commonStocks?.gainerCandidates).toBe(25);
   });
   it("never relabels a blocked screener as market-wide IEX",async()=>{
     const result=await getAlpacaMarketMovers(now,env,vi.fn().mockResolvedValue(new Response(null,{status:403})));
