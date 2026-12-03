@@ -61,3 +61,16 @@ Frozen v1 and v2 were run on identical real IEX NVDA observations from 14:39–1
 | v2 EMA/RSI sell | 14:46:10 | 147.95 | +0.0203% | -0.2839% |
 
 The candidate caught a bearish move 46 seconds earlier, but the five-minute move reversed and neither 60-second signed move exceeds a simple 10 bps two-side cost allowance. No performance or promotion claim. V1 WAIT evaluations: 771/781; v2: 769/781. No new buy entries or actual orders. The next research requirement is a broader untouched cohort spanning different volatility and liquidity regimes.
+
+### Additional frozen paired cohort, 2026-11-23–24
+
+Preselected windows 15:00–15:15 UTC, same fixed IEX inputs and replay assumptions as above. Six symbol/date combinations were attempted. AAPL and IONQ were excluded because even three-minute quote windows exceeded the connector response limit; no incomplete quote windows were replayed. TSLA and AMD quotes were retrieved in five complete three-minute windows. LAES and BTQ had sparse trades/candles rather than synthetic fills. All four retained windows were evaluated by both frozen rule versions.
+
+| Symbol/date | Trades / quotes | Usable quotes / 451 polls | v1 SELL transitions | v2 SELL transitions | New candidate 60s matched / measured | New candidate 300s matched / measured |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| TSLA Nov 23 | 1,209 / 11,146 | 321 | 0 | 1 | 0/1 | 0/1 |
+| AMD Nov 24 | 1,388 / 30,472 | 445 | 1 | 4 | 3/3 | 3/3 |
+| LAES Nov 24 | 24 / 169 | 79 | 0 | 0 | 0/0 | 0/0 |
+| BTQ Nov 24 | 6 / 320 | 368 | 0 | 0 | 0/0 | 0/0 |
+
+3,604 evaluations and 1,804 polls per engine. WAIT: v1 3,602/3,604; v2 3,586/3,604. Four new candidate SELL transitions: 3/4 matched at 60 and 300 seconds; however three occurred in one AMD window and are correlated, and this is a tiny fixed cohort. The new Tesla signal moved against the label at both horizons. No buy entries or modeled completed round trips. The new AMD candidate signed moves at 60s were +0.0783%, +0.1377%, +0.2624%; at 300s +0.6419%, +1.0314%, +0.9951%. The Tesla candidate signed moves were -0.3457% and -0.2979%. Do not infer profitability or a calibrated 75% probability. Track repeated alerts within one reversal episode separately in future research. The candidate remains experimental; full paper-mode simulation and coverage across more independent sessions are required before real-money promotion.
