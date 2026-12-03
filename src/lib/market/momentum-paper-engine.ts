@@ -13,7 +13,7 @@ export type PaperFeatures = {
   bullish: PaperStrategy[]; bearish: PaperStrategy[]; warmupBars: number;
 };
 export type PaperObservation = {
-  symbol: string; name: string; rank: number; dailyChangePct: number; sessionDate: string;
+  symbol: string; name: string; rank: number; dailyChangePct: number; rankPrice?: number; sessionDate: string;
   trade: { price: number; at: string } | null;
   quote: { bid: number; ask: number; at: string } | null;
   features: PaperFeatures | null; reason: string | null;

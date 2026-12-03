@@ -1,6 +1,6 @@
 /** Owner-only, bounded IEX snapshot sampler. REST sampling is not a consolidated tick stream. */
 import { unstable_cache } from "next/cache";
-import { getAlpacaMarketMovers, type MarketMoversResult } from "./alpaca-movers";
+import { getAlpacaMarketMovers, MAX_SIP_RANK_AGE_MS, type MarketMoversResult } from "./alpaca-movers";
 import { marketSessionDate, marketSessionOpen, previousMarketSessionDate } from "../studio/market-session";
 import { analyzeClosedBars, PAPER_MAX_TRADE_AGE_MS, PAPER_POLL_SECONDS, PAPER_RULE_VERSION, type PaperObservation } from "./momentum-paper-engine";
 import type { MomentumBar } from "./momentum-engine";
@@ -8,7 +8,7 @@ import type { MomentumBar } from "./momentum-engine";
 export type TopMoverPaperFeed = {
   status:"ready"|"closed"|"unavailable"; feed:"IEX"; mode:"sampled-rest"; ruleVersion:string;
   checkedAt:string; sessionDate:string|null; rankingAsOf:string|null; rows:PaperObservation[];
-  coverage:{ eligible:number; fresh:number }|null; refreshAfterSeconds:number; reason:string|null;
+  rankFeed?:"SIP"|"IEX"; coverage:{ eligible:number; fresh:number }|null; refreshAfterSeconds:number; reason:string|null;
 };
 type Env=Record<string,string|undefined>;
 type Deps={now?:Date;env?:Env;fetcher?:typeof fetch;getMovers?:()=>Promise<MarketMoversResult>};
@@ -132,36 +132,40 @@ export async function getTopMoverPaperFeed(deps:Deps={}):Promise<TopMoverPaperFe
   if(!auth||!bounds)return {...base,reason:"Configured IEX credentials or the exchange session are unavailable."};
   let market:MarketMoversResult;
   try{market=await(deps.getMovers??(()=>getAlpacaMarketMovers(now)))();}catch{return {...base,reason:"Market Movers ranking is unavailable."};}
-  const age=now.valueOf()-Date.parse(market.checkedAt);
-  if(market.status!=="ok"||market.session!=="regular"||market.sessionDate!==sessionDate||!Number.isFinite(age)||age< -5000||age>45_000)
+  const rankNow=deps.now??new Date();
+  const age=rankNow.valueOf()-Date.parse(market.checkedAt);
+  const rankAge=rankNow.valueOf()-Date.parse(market.lastUpdated??"");
+  if(market.status!=="ok"||market.session!=="regular"||market.sessionDate!==sessionDate||!Number.isFinite(age)||age< -5000||age>45_000||!Number.isFinite(rankAge)||rankAge< -5000||rankAge>MAX_SIP_RANK_AGE_MS)
     return {...base,reason:market.reason??"A fresh ranking for today's US session is unavailable."};
   const movers=market.gainers.slice(0,10).filter(m=>symbolPattern.test(m.symbol)&&Number.isFinite(m.percentChange));
   const seen=new Set<string>();
   const rows:PaperObservation[]=movers.filter(m=>{if(seen.has(m.symbol))return false;seen.add(m.symbol);return true;}).map((m,i)=>({
-    symbol:m.symbol,name:m.name,rank:i+1,dailyChangePct:m.percentChange,sessionDate,
-    trade:null,quote:null,features:null,reason:m.splitAdjusted?"Split-adjusted mover; raw candle comparability must be verified.":null,
+    symbol:m.symbol,name:m.name,rank:i+1,dailyChangePct:m.percentChange,rankPrice:m.price,sessionDate,
+    trade:null,quote:null,features:null,reason:m.splitAdjusted?"Split-adjusted mover; raw candle comparability must be verified.":market.feed==="SIP"&&m.securityType!=="common-stock"?"Common-stock classification not verified; no paper signal.":!market.coverage.corporateActionsVerified?"Corporate-action coverage is not verified.":null,
   }));
-  const common={...base,rankingAsOf:market.checkedAt,coverage:{eligible:market.coverage.eligibleCommonStocks,fresh:market.coverage.freshTrades}};
+  const common={...base,rankFeed:market.feed,rankingAsOf:market.lastUpdated,coverage:market.feed==="IEX"?{eligible:market.coverage.eligibleCommonStocks,fresh:market.coverage.freshTrades}:null};
   if(!rows.length)return {...common,status:"ready",refreshAfterSeconds:10,reason:"No verified gainers are available in the current ranking."};
   const symbols=rows.map(r=>r.symbol).sort(),fetcher=deps.fetcher??fetch;
   const production=deps.env===undefined&&deps.fetcher===undefined&&deps.getMovers===undefined&&deps.now===undefined;
   const end=Math.min(bounds.end,Math.floor(now.valueOf()/MINUTE)*MINUTE);
-  let live:Record<string,unknown>,current:History={},warmup:History={};
-  // This is a fixed, bounded batch. New rank entries get their own closed history; avoid one call per symbol.
-  try{
-    live=await snapshots(symbols,auth,fetcher,production);
-  }catch(e){
-    return {...common,rows:rows.map(r=>({...r,reason:"IEX snapshots are unavailable; no paper signal."})),refreshAfterSeconds:30,
+  // Run independent requests concurrently so a slow ranking plus data fetch
+  // does not exceed the serverless route duration and erase the known ranks.
+  const [snapshotResult, barResult] = await Promise.allSettled([
+    snapshots(symbols,auth,fetcher,production),
+    Promise.all([
+      production?cachedCurrentBars(symbols,bounds.start):loadBars(symbols,bounds.start,end,auth,fetcher),
+      previous?(production?cachedWarmupBars(symbols,previous.end-80*MINUTE,previous.end):loadBars(symbols,previous.end-80*MINUTE,previous.end,auth,fetcher)):Promise.resolve({} as History),
+    ]),
+  ]);
+  if(snapshotResult.status==="rejected"){
+    const e=snapshotResult.reason;
+    return {...common,rows:rows.map(r=>({...r,reason:r.reason??"IEX snapshots are unavailable; no paper signal."})),refreshAfterSeconds:30,
       reason:e instanceof Error&&e.message==="rate-limited"?"IEX request limit reached; extended backoff.":"IEX snapshots are unavailable."};
   }
-  try{
-    [current,warmup]=await Promise.all([
-      production?cachedCurrentBars(symbols,bounds.start):loadBars(symbols,bounds.start,end,auth,fetcher),
-      previous?(production?cachedWarmupBars(symbols,previous.end-80*MINUTE,previous.end):loadBars(symbols,previous.end-80*MINUTE,previous.end,auth,fetcher)):Promise.resolve({}),
-    ]);
-  }catch{
-    return {...common,rows:rows.map(r=>({...r,reason:"Completed IEX candle history is unavailable; no paper signal."})),reason:"IEX candle history could not be verified.",refreshAfterSeconds:30};
+  if(barResult.status==="rejected"){
+    return {...common,rows:rows.map(r=>({...r,reason:r.reason??"Completed IEX candle history is unavailable; no paper signal."})),reason:"IEX candle history could not be verified.",refreshAfterSeconds:30};
   }
+  const live=snapshotResult.value,[current,warmup]=barResult.value;
   const evaluated=deps.now??new Date();
   for(const row of rows){
     const snapshot=record(live[row.symbol]),trade=record(snapshot?.latestTrade),quote=record(snapshot?.latestQuote);

@@ -8,8 +8,9 @@ export type MarketMover = {
   price: number;
   change: number;
   percentChange: number;
-  volume: number;
-  turnover: number;
+  volume: number | null;
+  turnover: number | null;
+  securityType?: "common-stock" | "other" | "unknown";
   splitAdjusted: boolean;
 };
 export type MarketMoverCoverage = {
@@ -25,8 +26,8 @@ export type MarketMoverCoverage = {
 };
 export type MarketMoversResult = {
   status: "ok" | "unavailable";
-  source: "IEX snapshots across active US common-stock universe";
-  feed: "IEX";
+  source: "IEX snapshots across active US common-stock universe" | "Alpaca consolidated SIP market-movers screener";
+  feed: "IEX" | "SIP";
   session: "regular" | "last-completed";
   sessionDate: string | null;
   lastUpdated: string | null;
@@ -398,7 +399,127 @@ const cachedIexMarketMovers = unstable_cache(
   { revalidate: 15 },
 );
 
-export async function getAlpacaMarketMovers(now = new Date(), env: Env = process.env, fetcher: typeof fetch = fetch): Promise<MarketMoversResult> {
+export async function getIexMarketMovers(now = new Date(), env: Env = process.env, fetcher: typeof fetch = fetch): Promise<MarketMoversResult> {
   if (env === process.env && fetcher === fetch && process.env.NODE_ENV !== "test") return cachedIexMarketMovers();
   return buildIexMarketMovers(now, env, fetcher);
+}
+
+const sipSource = "Alpaca consolidated SIP market-movers screener" as const;
+export const MAX_SIP_RANK_AGE_MS = 180_000;
+function unavailableSip(now: Date, reason: string): MarketMoversResult {
+  return { ...unavailable(now, reason), source: sipSource, feed: "SIP" };
+}
+
+/** Preserve the actual provider ranking. Do not rerank with single-venue quotes,
+ * invent volume, or silently drop securities for missing metadata. */
+export function normalizeSipMarketMovers(payload: unknown, now = new Date()): MarketMoversResult {
+  const data = record(payload);
+  const expected = sessionFor(now);
+  const stamp = typeof data?.last_updated === "string" ? Date.parse(data.last_updated) : NaN;
+  const age = now.valueOf() - stamp;
+  if (data?.market_type !== "stocks" || !expected.date || !Number.isFinite(stamp) ||
+      sessionDateOf(data.last_updated) !== expected.date || age < -5000 ||
+      (expected.session === "regular" && (age > MAX_SIP_RANK_AGE_MS || !marketSessionOpen(new Date(stamp))))) {
+    return unavailableSip(now, "No fresh consolidated screener ranking for the expected US session.");
+  }
+  const seen = new Set<string>();
+  function parseSide(values: unknown, direction: 1 | -1): MarketMover[] | null {
+    if (!Array.isArray(values) || values.length > 10) return null;
+    const rows: MarketMover[] = [];
+    let previous = Infinity;
+    for (const raw of values) {
+      const r = record(raw);
+      if (!r || typeof r.symbol !== "string" || !/^[A-Z][A-Z0-9.-]{0,14}$/.test(r.symbol) ||
+          seen.has(r.symbol) || !validPositive(r.price) || typeof r.change !== "number" ||
+          !Number.isFinite(r.change) || direction * r.change <= 0 || typeof r.percent_change !== "number" ||
+          !Number.isFinite(r.percent_change) || direction * r.percent_change <= 0 ||
+          direction * r.percent_change > previous || r.price - r.change <= 0) return null;
+      seen.add(r.symbol);
+      previous = direction * r.percent_change;
+      rows.push({ symbol: r.symbol, name: r.symbol, exchange: "", price: r.price,
+        change: r.change, percentChange: r.percent_change, volume: null, turnover: null,
+        splitAdjusted: false, securityType: "unknown" });
+    }
+    return rows;
+  }
+  const gainers = parseSide(data.gainers, 1), losers = parseSide(data.losers, -1);
+  if (!gainers || !losers) return unavailableSip(now, "The consolidated screener returned invalid or incomplete ranking data.");
+  return { status: "ok", source: sipSource, feed: "SIP", session: expected.session,
+    sessionDate: expected.date, lastUpdated: new Date(stamp).toISOString(), checkedAt: now.toISOString(),
+    coverage: emptyCoverage(), gainers, losers, reason: null };
+}
+
+// A missing enrichment must never hide the provider's ranking. Separate safety
+// checks prevent raw-candle paper signals for unclassified/split instruments.
+function deadline<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  return Promise.race([promise, new Promise<T>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("Optional mover enrichment timed out.")), ms);
+  })]).finally(() => clearTimeout(timer));
+}
+const cachedRankSplits = unstable_cache(
+  async (symbols: string[], date: string) => loadSessionSplitAdjustments(symbols, date, process.env, fetch),
+  ["alpaca-sip-ranked-split-check-v1"], { revalidate: 21_600 },
+);
+async function buildSipMarketMovers(now: Date, env: Env, fetcher: typeof fetch): Promise<MarketMoversResult> {
+  const key = env.ALPACA_API_KEY, secret = env.ALPACA_API_SECRET;
+  if (!key || !secret) return unavailableSip(now, "Alpaca market-data credentials are not configured.");
+  const production = env === process.env && fetcher === fetch;
+  try {
+    const url = new URL("https://data.alpaca.markets/v1beta1/screener/stocks/movers");
+    url.searchParams.set("top", "10");
+    const response = await fetcher(url, {
+      headers: { "APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret, Accept: "application/json" },
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(4000),
+    });
+    const payload = await boundedJson(response, 128_000);
+    const result = normalizeSipMarketMovers(payload, production ? new Date() : now);
+    if (result.status !== "ok" || !result.sessionDate) return result;
+    const rows = [...result.gainers, ...result.losers];
+    if (!rows.length) return result;
+    const symbols = rows.map(r => r.symbol).sort();
+    const [assets, splits] = await Promise.allSettled([
+      deadline(production ? cachedActiveAssets() : loadActiveAssets(env, fetcher), 3500),
+      deadline(production ? cachedRankSplits(symbols, result.sessionDate) : loadSessionSplitAdjustments(symbols, result.sessionDate, env, fetcher), 3500),
+    ]);
+    if (assets.status === "fulfilled") {
+      const index = new Map(assets.value.map(raw => [record(raw)?.symbol, raw]));
+      for (const row of rows) {
+        const raw = index.get(row.symbol), asset = record(raw);
+        if (asset && typeof asset.name === "string" && asset.name.trim()) {
+          row.name = asset.name.trim();
+          row.exchange = typeof asset.exchange === "string" ? asset.exchange : "";
+          row.securityType = parseAsset(raw) ? "common-stock" : "other";
+        }
+      }
+    }
+    if (splits.status === "fulfilled") {
+      const flagged = new Set([...splits.value.actionSymbols, ...splits.value.invalidSymbols]);
+      for (const row of rows) row.splitAdjusted = flagged.has(row.symbol);
+      result.coverage.corporateActionsVerified = true;
+      result.coverage.splitAdjustedStocks = rows.filter(row => row.splitAdjusted).length;
+    }
+    return result;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    return unavailableSip(now, message.includes("403") || message.includes("422")
+      ? "The configured account cannot access the consolidated SIP screener. No IEX-only ranking is presented as the US top movers."
+      : message.includes("429") ? "Alpaca screener rate limit reached. Waiting for the next refresh."
+      : "The consolidated SIP market-movers screener is temporarily unavailable.");
+  }
+}
+const cachedSipMarketMovers = unstable_cache(
+  () => buildSipMarketMovers(new Date(), process.env, fetch),
+  ["alpaca-consolidated-sip-movers-v1"], { revalidate: 15 },
+);
+export async function getAlpacaMarketMovers(now = new Date(), env: Env = process.env, fetcher: typeof fetch = fetch): Promise<MarketMoversResult> {
+  if (env !== process.env || fetcher !== fetch || process.env.NODE_ENV === "test") return buildSipMarketMovers(now, env, fetcher);
+  const result = await cachedSipMarketMovers();
+  const current = new Date(), expected = sessionFor(current);
+  const age = current.valueOf() - Date.parse(result.lastUpdated ?? "");
+  if (result.status === "ok" && (result.session !== expected.session || result.sessionDate !== expected.date ||
+      !Number.isFinite(age) || age < -5000 || (expected.session === "regular" && age > MAX_SIP_RANK_AGE_MS))) {
+    return unavailableSip(current, "Waiting for the consolidated screener to publish a current-session ranking.");
+  }
+  return result;
 }

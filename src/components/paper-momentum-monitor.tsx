@@ -50,7 +50,7 @@ export function preserveUnavailableRanking(feed:TopMoverPaperFeed,previous:TopMo
   if(feed.status!=="unavailable"||feed.rows.length||!feed.sessionDate||feed.sessionDate!==previous?.sessionDate||
       !previous.rankingAsOf||!previous.rows.length||!marketSessionOpen(new Date(now))||marketSessionDate(new Date(now))!==feed.sessionDate)return feed;
   const reason="Last verified ranking only; live inputs unavailable. "+(feed.reason??"Waiting for a fresh scan.");
-  return {...feed,rankingAsOf:previous.rankingAsOf,coverage:previous.coverage,rows:previous.rows.map(row=>({...row,trade:null,quote:null,features:null,reason}))};
+  return {...feed,rankingAsOf:previous.rankingAsOf,rankFeed:previous.rankFeed,coverage:previous.coverage,rows:previous.rows.map(row=>({...row,trade:null,quote:null,features:null,reason}))};
 }
 function transitionFailure(now:number,reason:string,signedOut=false):TopMoverPaperFeed{
   return {status:"unavailable",feed:"IEX",mode:"sampled-rest",ruleVersion:"unavailable",checkedAt:new Date(now).toISOString(),
@@ -87,7 +87,8 @@ export function PaperMoverRows({rows,readings,now}:{rows:PaperObservation[];read
         </div>
         <div className="flex flex-wrap items-baseline gap-2 sm:block">
           <span className="font-semibold tabular-nums">{money(row.trade?.price??null)}</span>
-          <span className="block text-xs font-medium tabular-nums text-emerald-500">{pct(row.dailyChangePct)} <span className="muted font-normal">rank scan</span></span>
+          <span className="muted block text-[10px]">{row.trade?"IEX trade":row.rankPrice!=null?"Screener price "+money(row.rankPrice):"IEX trade unavailable"}</span>
+          <span className="block text-xs font-medium tabular-nums text-emerald-500">{pct(row.dailyChangePct)} <span className="muted font-normal">Screener move</span></span>
           <span className="muted block text-[10px]">Trade age {age(row.trade?.at??null,now)}</span>
         </div>
         <div className="flex items-center gap-2 sm:block">
@@ -186,7 +187,7 @@ export function PaperMomentumMonitor(){
       <div>
         <p className="eyebrow">Experimental · Paper mode</p>
         <h2 id="paper-momentum-title" className="font-semibold">Top 10 market mover signals</h2>
-        <p className="muted mt-1 text-xs">Today&apos;s ranked gainers · IEX snapshots · 1-second local evaluation</p>
+        <p className="muted mt-1 text-xs">Consolidated SIP ranked gainers · IEX quotes/candles · 1-second local evaluation</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="badge" data-status={feed?.status==="ready"?"green":feed?.status==="closed"?"muted":"amber"}>{label}</span>
@@ -196,7 +197,7 @@ export function PaperMomentumMonitor(){
     <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-[var(--line)] px-3 py-2 text-[11px] sm:px-4">
       <span className="muted">Live quote sampling target: {PAPER_POLL_SECONDS}s while visible</span>
       <span className="muted">{feed?.status==="unavailable"&&feed?.rows.length?"Last verified rank":"Rank scan"}: {feed?.rankingAsOf?new Date(feed.rankingAsOf).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"N/A"}</span>
-      <span className="muted">IEX coverage: {feed?.coverage?feed.coverage.fresh+" / "+feed.coverage.eligible+" eligible names":"N/A"}</span>
+      <span className="muted">Ranking source: {feed?.rankFeed==="SIP"?"SIP screener":feed?.rankFeed==="IEX"?"IEX only":"Waiting"}</span>
       <span className="muted">Rules: {feed?.ruleVersion??"N/A"}</span>
     </div>
     {feed?.status==="unavailable"&&feed.rows.length>0&&<p role="status" className="border-b border-[var(--line)] bg-amber-500/5 px-3 py-2 text-xs text-amber-600">Ranked movers remain visible. Live signals are paused until the required data is verified.</p>}
@@ -207,7 +208,7 @@ export function PaperMomentumMonitor(){
     </div>}
     <PaperSignalHistory history={model.history}/>
     <div className="border-t border-[var(--line)] bg-[var(--surface)] p-3 text-xs leading-relaxed muted">
-      Labels are unvalidated research scenarios, not real orders or personalized trade instructions. HOLD refers to a simulated signal reference on this page, not your actual holdings. The free IEX feed is single-venue and this version samples REST snapshots, not every exchange trade. Waiting for fresh quotes and closed candles may delay a signal. Only the current top 10 are monitored; a stock leaving the ranking is not monitored. No automatic order is placed.
+      Labels are unvalidated research scenarios, not real orders or personalized trade instructions. HOLD refers to a simulated signal reference on this page, not your actual holdings. The ranking is consolidated SIP; live signal inputs use free single-venue IEX REST snapshots and candles, not consolidated trades. Non-common or unverified instruments remain WAIT. Waiting for fresh quotes and closed candles may delay a signal. Only the current top 10 are monitored; a stock leaving the ranking is not monitored. No automatic order is placed.
     </div>
   </section>;
 }
