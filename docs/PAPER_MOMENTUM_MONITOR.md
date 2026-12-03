@@ -36,3 +36,9 @@ Decision layer: bullish/bearish closed strategy match plus price strength/weakne
 - API verifies owner auth, no parameter injection, duplicate cookie rejection, cross-origin rejection and no-store response.
 - UI fixtures verify plain-language action, reason, trade age, ranked change and honest missing price.
 - Before any live decision support: record real provider replay timestamps and spread/slippage; perform out-of-sample, point-in-time tests on the actual top-mover universe and multiple market regimes; compare costs and baseline, including false positives, follow-through, net expectancy and maximum adverse excursion; evaluate quote coverage and runtime limits. The earlier small false-breakout pilot was negative after assumed costs and is not validation of these five rules. No probability percentage is shown. No real-money recommendations are activated.
+
+## Phase 2 additions
+
+The monitor includes an expandable, newest-first history of up to 30 action transitions from the current page session, with UTC timestamps and reasons. Repeated polls are not new events. Initial WAIT is suppressed. A previously active stock that leaves the ranking is marked UNTRACKED; the paper reference is not persisted or followed outside the ranking. The history is not a current recommendation, has no external alerts and resets on page reload or a new regular session.
+
+The offline research replay runner is described in [PAPER_MOMENTUM_REPLAY.md](PAPER_MOMENTUM_REPLAY.md). Its first real-data pilot found no completed hypothetical long round trips; no performance claim or rule promotion is justified.

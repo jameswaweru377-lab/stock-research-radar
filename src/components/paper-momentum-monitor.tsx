@@ -3,19 +3,41 @@ import { useEffect, useState } from "react";
 import { evaluatePaperSignal, PAPER_POLL_SECONDS, type PaperObservation, type PaperReading, type PaperAction } from "../lib/market/momentum-paper-engine";
 import type { TopMoverPaperFeed } from "../lib/market/alpaca-paper-momentum.server";
 
-type Model={feed:TopMoverPaperFeed|null;readings:Record<string,PaperReading>;now:number};
-const empty:Model={feed:null,readings:{},now:0};
+export type PaperHistoryEvent={symbol:string;action:PaperAction|"UNTRACKED";reason:string;at:number};
+type Model={feed:TopMoverPaperFeed|null;readings:Record<string,PaperReading>;now:number;history:PaperHistoryEvent[]};
+const empty:Model={feed:null,readings:{},now:0,history:[]};
 const actionTone=(action:PaperAction)=>action==="BUY"||action==="STRONG BUY"?"green":action==="SELL"||action==="STRONG SELL"?"red":action==="HOLD"?"blue":"amber";
 const pct=(n:number|null)=>n===null||!Number.isFinite(n)?"N/A":(n>=0?"+":"")+n.toFixed(2)+"%";
 const money=(n:number|null)=>n===null||!Number.isFinite(n)||n<=0?"N/A":"$"+n.toFixed(n<1?4:2);
 const age=(stamp:string|null,now:number)=>stamp&&Number.isFinite(Date.parse(stamp))?Math.max(0,Math.floor((now-Date.parse(stamp))/1000))+"s":"N/A";
+/** Bounded, in-memory transition log. Repeated polls never create duplicate events. */
+export function recordPaperTransitions(history:PaperHistoryEvent[],previous:Record<string,PaperReading>,
+  current:Record<string,PaperReading>,now:number,status:TopMoverPaperFeed["status"]):PaperHistoryEvent[]{
+  const events:PaperHistoryEvent[]=[];
+  for(const [symbol,reading] of Object.entries(current)){
+    const prior=previous[symbol];
+    if(reading.action!==prior?.action&&(prior||reading.action!=="WAIT")){
+      events.push({symbol,action:reading.action,reason:reading.reason,at:now});
+    }
+  }
+  for(const [symbol,prior] of Object.entries(previous)){
+    if(!current[symbol]&&(prior.action!=="WAIT"||prior.paperEntry)){
+      events.push({symbol,action:"UNTRACKED",at:now,reason:status==="ready"
+        ?"Stock left the current top 10 ranking. Monitoring and its paper reference stopped."
+        :"Market feed or session paused. This stock is no longer being monitored."});
+    }
+  }
+  return [...events,...history].slice(0,30);
+}
 function advance(feed:TopMoverPaperFeed|null,previous:Model,now:number):Model{
   const readings:Record<string,PaperReading>={};
   if(feed)for(const row of feed.rows){
     const observation=feed.status==="ready"?row:{...row,reason:row.reason??feed.reason??"IEX data unavailable."};
     readings[row.symbol]=evaluatePaperSignal(observation,previous.readings[row.symbol],now);
   }
-  return {feed,readings,now};
+  const newSession=Boolean(feed?.sessionDate&&previous.feed?.sessionDate&&feed.sessionDate!==previous.feed.sessionDate);
+  const history=recordPaperTransitions(newSession?[]:previous.history,newSession?{}:previous.readings,readings,now,feed?.status??"unavailable");
+  return {feed,readings,now,history};
 }
 function decode(payload:unknown):TopMoverPaperFeed|null{
   if(!payload||typeof payload!=="object")return null;
@@ -60,6 +82,20 @@ export function PaperMoverRows({rows,readings,now}:{rows:PaperObservation[];read
   </div>;
 }
 
+export function PaperSignalHistory({history}:{history:PaperHistoryEvent[]}){
+  return <details className="border-t border-[var(--line)] px-3 py-3 sm:px-4">
+    <summary className="cursor-pointer text-xs font-semibold">Recent paper signal changes ({history.length})</summary>
+    <p className="muted mt-2 text-[11px]">Historical changes only, not current signals. UTC timestamps. The last 30 changes from this page session are kept in memory, not saved after reload.</p>
+    {history.length?<ul className="mt-2 max-h-60 divide-y divide-[var(--line)] overflow-y-auto">
+      {history.map((event,i)=><li className="grid gap-1 py-2 text-xs sm:grid-cols-[100px_80px_100px_minmax(0,1fr)]" key={event.symbol+":"+event.at+":"+event.action+":"+i}>
+        <time dateTime={new Date(event.at).toISOString()} className="muted tabular-nums">{new Date(event.at).toISOString().slice(11,19)} UTC</time>
+        <span className="font-semibold">{event.symbol}</span>
+        <span className={(event.action==="BUY"||event.action==="STRONG BUY"?"text-emerald-500":event.action==="SELL"||event.action==="STRONG SELL"?"text-rose-500":"muted")+" font-semibold"}>{event.action}</span>
+        <span className="muted">{event.reason}</span>
+      </li>)}
+    </ul>:<p className="muted mt-2 text-xs">No paper signal changes recorded yet.</p>}
+  </details>;
+}
 export function PaperMomentumMonitor(){
   const [model,setModel]=useState<Model>(empty);
   const [refreshKey,setRefreshKey]=useState(0);
@@ -87,7 +123,7 @@ export function PaperMomentumMonitor(){
           schedule(feed.refreshAfterSeconds);
         }else{
           const now=Date.now();
-          const reason=response.status===401?"Sign in to view the private paper monitor.":"Paper monitor data is temporarily unavailable.";
+          const reason=response.status===401?"Sign in to view the private paper monitor.":response.status===403?"Owner access is required or this private monitor request was blocked.":"Paper monitor data is temporarily unavailable.";
           setModel(previous=>advance({status:"unavailable",feed:"IEX",mode:"sampled-rest",ruleVersion:"unavailable",checkedAt:new Date(now).toISOString(),
             sessionDate:previous.feed?.sessionDate??null,rankingAsOf:previous.feed?.rankingAsOf??null,rows:(previous.feed?.rows??[]).map(r=>({...r,trade:null,quote:null,features:null,reason})),
             coverage:previous.feed?.coverage??null,refreshAfterSeconds:30,reason},previous,now));
@@ -144,6 +180,7 @@ export function PaperMomentumMonitor(){
       <p className="text-sm font-medium">{feed?.reason??"Loading the current ranked gainers."}</p>
       <p className="muted mt-1 text-xs">{feed?.status==="closed"?"Automatic sampling is paused. Use Refresh when the session opens.":"No sample prices or unverified buy/sell signals are shown."}</p>
     </div>}
+    <PaperSignalHistory history={model.history}/>
     <div className="border-t border-[var(--line)] bg-[var(--surface)] p-3 text-xs leading-relaxed muted">
       Labels are unvalidated research scenarios, not real orders or personalized trade instructions. HOLD refers to a simulated signal reference on this page, not your actual holdings. The free IEX feed is single-venue and this version samples REST snapshots, not every exchange trade. Waiting for fresh quotes and closed candles may delay a signal. Only the current top 10 are monitored; a stock leaving the ranking is not monitored. No automatic order is placed.
     </div>

@@ -1,0 +1,43 @@
+# Historical seconds-level paper replay
+
+**Status: experimental, not validated for trading.** This is an offline fixed-cohort replay of the exact v1 paper signal engine. It does not reconstruct historical market-wide top 10 rankings, simulate shorting, place orders, request market data, or require new infrastructure. Existing live labels remain research-only.
+
+## Method
+
+- Supply legitimate historical IEX trade timestamps/prices, bid/ask quotes and raw completed minute bars. Supply the actual regular session bounds and previous-session warmup candles. Never fill gaps with synthetic prices. Do not retain raw provider data in Git.
+- At 2-second boundaries, use only the last trade and last quote known by that boundary; nanosecond event timestamps are rounded up to the first observable millisecond. Evaluate the same paper state every second. Historical candle availability is assumed at minute close plus a configured 2-second delay, not actual measured publication time or the production server's 60-second bar cache. Historical corrected bars may differ from original live publications.
+- A newly created paper reference can model a hypothetical long entry at a **later** fresh usable sampled ask, plus adverse slippage/fee allowance. A cleared reference can model a later usable bid, minus the same allowance. No same-observation fills, short positions, compulsory closing-bell fills, or assumed stop-price fills. A fill window is restricted to 15 seconds; missing entries, unresolved exits and open positions are reported separately and excluded from realized returns. Quote sizes, order-book depth, queue priority, partial fills and real brokerage charges are not modeled.
+- The report counts WAIT reasons, action evaluations, actual directional transitions, fresh/usable quote coverage, paper reference entries/exits and modeled round trips. It also measures fixed 60-second directional trade-price follow-through (positive means in the label's direction; no assumed transaction, spread or short execution). An unavailable future price is null, never zero. The outcome does not feed back into the engine.
+- The sample is restricted to a bounded regular session of at most 7 hours and 500,000 events of each type. This is a fixed-cohort test; it deliberately does not pretend that preselected names were market-wide leaders. A valid top-movers backtest needs a timestamped, split-aware eligible universe and rankings known at each signal time.
+
+## Run locally
+
+Requires the existing Node.js 24 and installed project dependencies. No new packages or API keys.
+
+```sh
+node scripts/replay-paper-momentum.mjs /path/to/normalized-iex-replay.json
+```
+
+The input JSON contains:
+- `symbol`, `sessionDate` (YYYY-MM-DD), `sessionStart`, `sessionEnd`, `from`, `to` (RFC3339 UTC; replay boundaries must be whole seconds).
+- `bars`, `warmup`: arrays of `{timestamp, open, high, low, close, volume}` (bar timestamps mark the open).
+- `trades`: array of `{at, price}`, and `quotes`: array of `{at, bid, ask}` (actual provider timestamps).
+- `slippageBps`: adverse allowance **per side**, 0–100; `barDelaySeconds`: assumed candle delay, 0–60.
+
+The CLI writes a JSON report to stdout. The caller must ensure the market-session date, data feed, corporate actions, input completeness and licensing are correct. It compiles the existing TypeScript code in a temporary directory, deletes the directory afterward and does not modify production or upload the input.
+
+## Initial fixed-cohort pilot, 2026-12-02
+
+For continuity, the three names were the same preselected AAPL, NVDA and TSLA cohort used in the earlier research pilot. Regular-session warmup plus current minute candles, real Alpaca IEX single-venue trades and quotes from 15:00:00–15:30:00 UTC. Data retrieved 2026-12-03. The source returned complete requested 10-minute windows (the first AAPL quote page reached past 15:20:00; a separate 15:20–15:30 request closed the remainder). Latest real observations were retained at each 2-second poll, with original timestamps. No price interpolation and no threshold tuning. Modeled additional adverse cost 5 bps on each side.
+
+| Symbol | Evaluations | Fresh trades / 901 polls | Fresh quotes / 901 polls | Usable quotes / 901 polls | Directional transitions | Paper entries | Completed round trips |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| AAPL | 1,801 | 897 | 899 | 899 | 0 | 0 | 0 |
+| NVDA | 1,801 | 900 | 899 | 857 | 3 SELL | 0 | 0 |
+| TSLA | 1,801 | 898 | 900 | 425 | 0 | 0 | 0 |
+
+5,403 one-second evaluations (inclusive endpoints), 2,703 polls, 3 bearish transitions, no confirmed buy entries, no opening or closing fills. Realized expectancy and win rate are unavailable, not zero. All three NVDA signals had fresh 60-second outcomes: fair value gap +0.0696%, EMA/RSI pullback -0.0300%, MACD cross +0.2264% in their signaled direction, before any costs. Three observations are not statistical validation.
+
+TSLA had 900 fresh quote polls, but just 425 usable quotes because the quote was invalid or outside the spread gate. The engine reported low price/wide spread in 947 second-level evaluations. This is a reason to preserve the spread filter, not loosen it to manufacture entries.
+
+The test does **not** establish profitability or a calibrated accuracy/strong-buy probability. It did not use point-in-time market-wide gainers, measured network latency, corporate-action reconstruction or broker execution. The user-facing monitor must remain experimental paper mode until broader chronological, untouched-out-of-sample and live-session validation. No real orders were placed.
