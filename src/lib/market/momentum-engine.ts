@@ -1,3 +1,4 @@
+import type {PatternContext} from "./classical-patterns";
 /**
  * Deterministic intraday momentum feature and signal engine.
  * No network/provider calls. Inputs must come from an authorized source.
@@ -24,7 +25,12 @@ export type MomentumInput = {
   floatShares?: number | null;
   riskEvidence?: Partial<Record<Exclude<MomentumRisk, "low-price" | "low-dollar-volume" | "liquidity-estimate-incomplete" | "wide-spread" | "spread-unavailable" | "high-volatility" | "low-float">, boolean>>;
 };
+export type MomentumSessionContext={
+ return2d:number|null;return5d:number|null;
+ premarket:{observedBars:number;volume:number;returnFromFirstTrade:number|null;lastAt:string}|null;
+};
 export type MomentumFeatures = {
+  patternContext?:PatternContext; sessionContext?:MomentumSessionContext;
   lastPrice: number; return1m: number; return5m: number; return15m: number | null; return60m: number | null;
   acceleration5m: number; relativeVolume: number; vwap: number; distanceFromVwap: number;
   rsi14: number | null; previous15mHigh: number | null; brokePrevious15mHigh: boolean;

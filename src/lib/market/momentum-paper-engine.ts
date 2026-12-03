@@ -1,4 +1,5 @@
 /** Experimental research-only signal rules. No network, portfolio orders, or calibrated probabilities. */
+import type { PatternContext } from "./classical-patterns";
 import type { MomentumBar } from "./momentum-engine";
 
 export const PAPER_RULE_VERSION = "top-mover-paper-v1";
@@ -16,7 +17,7 @@ export type PaperObservation = {
   symbol: string; name: string; rank: number; dailyChangePct: number; rankPrice?: number; sessionDate: string;
   trade: { price: number; at: string } | null;
   quote: { bid: number; ask: number; at: string } | null;
-  features: PaperFeatures | null; reason: string | null;
+  features: PaperFeatures | null; patternContext?: PatternContext | null; reason: string | null;
 };
 type Tick = { at: number; price: number };
 type PaperEntry = { price: number; invalidation: number; at: string };

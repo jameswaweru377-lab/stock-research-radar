@@ -84,3 +84,14 @@ describe("paper monitor session recovery",()=>{
   expect(preserveUnavailableRanking({...incoming,sessionDate:null},feed,now+2000).rows).toEqual([]);
  });
 });
+
+
+it("shows only fresh research patterns and separates observed horizons from paper actions",()=>{
+ const stamp=new Date(now-10000).toISOString();
+ const patternContext={version:"classical-patterns-v1",closedAt:stamp,horizons:{return5m:.02,return15m:null,return60m:null},frames:[{minutes:1,closedBars:10}],patterns:[{id:"hammer" as const,direction:"bullish" as const,minutes:1,closedAt:stamp,level:9.5}]};
+ const observed={...row,patternContext};
+ const html=renderToStaticMarkup(<PaperMoverRows rows={[observed]} readings={{}} now={now}/>);
+ expect(html).toContain("Hammer");expect(html).toContain("WAIT");expect(html).toContain("not a paper entry");expect(html).toContain("+2.00%");
+ const stale=renderToStaticMarkup(<PaperMoverRows rows={[observed]} readings={{}} now={now+180000}/>);
+ expect(stale).not.toContain("Hammer");expect(stale).toContain("unavailable or stale");
+});

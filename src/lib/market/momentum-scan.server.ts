@@ -1,5 +1,6 @@
 /** Deterministic batch orchestration. Provider acquisition and scheduling are separate adapters. */
-import { assessMomentum, type MomentumAssessment, type MomentumInput, type MomentumRisk } from "./momentum-engine";
+import { assessMomentum, type MomentumAssessment, type MomentumInput, type MomentumRisk, type MomentumSessionContext } from "./momentum-engine";
+import {analyzePatternTimeframes} from "./classical-patterns";
 import { buildMomentumInput } from "./momentum-input";
 import type { HistoricalMomentumSession } from "./momentum-baseline";
 import type { MomentumBaseline } from "./momentum-baseline";
@@ -7,6 +8,7 @@ import { recordMomentumAssessments, type MomentumStoreWrite } from "./momentum-s
 
 export type MomentumCandidateObservation = {
   symbol: string;
+  sessionContext?:MomentumSessionContext;
   sessionStartTimestamp: string;
   sessionBars: HistoricalMomentumSession["bars"];
   baseline: MomentumBaseline;
@@ -66,6 +68,12 @@ export async function runMomentumAssessmentBatch(
     }
     const result = assessMomentum(built.input as MomentumInput);
     assessed++;
+    if(result.features){
+      const context=analyzePatternTimeframes(observation.sessionBars,Date.parse(observation.sessionStartTimestamp),now.valueOf());
+      // Bound the optional JSON evidence to fit the existing 4 KiB feature contract.
+      result.features.patternContext={...context,patterns:context.patterns.slice(0,8)};
+      if(observation.sessionContext)result.features.sessionContext=observation.sessionContext;
+    }
     if (result.eligible && result.stage !== "insufficient-data") assessments.push(result);
   }
 
