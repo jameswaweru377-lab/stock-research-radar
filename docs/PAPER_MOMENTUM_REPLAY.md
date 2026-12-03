@@ -49,3 +49,15 @@ The paper evaluator can additionally emit an experimental SELL when distinct fre
 The replay reports 60-second and 300-second directional follow-through separately for each action and the experimental reversal cohort. Each cohort includes observed, measured, missing, matched, flat and opposite counts, directional accuracy and mean signed move before costs. Null denotes no measured observations. Outcomes remain separate from simulated fills and never feed back into the evaluator. A five-minute result requires actual fresh observations at its horizon, not an interpolated price.
 
 The previously recorded v1 pilot remains historical evidence for v1 only. The v2 candidate requires a fresh chronological out-of-sample replay and comparison against the frozen v1 baseline on the same provider inputs. No accuracy claim or promotion is justified before those data are available.
+
+### First v2 paired-provider smoke replay, 2026-12-03
+
+Frozen v1 and v2 were run on identical real IEX NVDA observations from 14:39–14:52 UTC, with current-session bars from 14:30 and 80 prior-session warmup minutes, 2-second assumed candle delay and 5 bps per-side adverse modeled cost. Both trade/quote requests completed without pagination: 2,561 trades and 4,477 quotes. 781 evaluations and 391 polls per engine, 294 usable quote polls. This is one exploratory, preselected symbol window, not a representative holdout cohort.
+
+| Rule / signal | UTC | Reference price | 60s signed move | 300s signed move |
+| --- | --- | ---: | ---: | ---: |
+| v1 EMA/RSI sell | 14:46:10 | 147.95 | +0.0203% | -0.2839% |
+| v2 independent reversal | 14:45:24 | 148.03 | +0.0507% | -0.0878% |
+| v2 EMA/RSI sell | 14:46:10 | 147.95 | +0.0203% | -0.2839% |
+
+The candidate caught a bearish move 46 seconds earlier, but the five-minute move reversed and neither 60-second signed move exceeds a simple 10 bps two-side cost allowance. No performance or promotion claim. V1 WAIT evaluations: 771/781; v2: 769/781. No new buy entries or actual orders. The next research requirement is a broader untouched cohort spanning different volatility and liquidity regimes.
