@@ -52,8 +52,8 @@ const MAX_TRADE_AGE_MS = 3 * 60_000;
 const SNAPSHOT_BATCH_SIZE = 300;
 const SNAPSHOT_CONCURRENCY = 4;
 const EXCHANGES = new Set(["NASDAQ", "NYSE", "AMEX", "NYSEAMERICAN", "NYSEARCA", "ARCA", "BATS", "CBOE"]);
-const COMMON_SECURITY = /\b(common stock|ordinary shares?|common shares?|american depositary shares?|american depositary receipts?)\b/i;
-const NON_COMMON_SECURITY = /\b(warrants?|units?|rights?|preferred(?: stock| shares?)?|depositary shares?|etf|exchange[- ]traded|fund|trust|notes?|bonds?|debentures?|2x|3x|ultra(?:short)?|inverse|leveraged|proshares|direxion|graniteshares|tradr)\b/i;
+const COMMON_SECURITY = /\b(common stock|ordinary shares?|common shares?|american depositary shares?|american depositary receipts?)\b|\bclass\s+[a-z]\s+shares?\s*$/i;
+const NON_COMMON_SECURITY = /\b(warrants?|units?|rights?|preferred(?: stock| shares?)?|depositary shares?|etf|etn|exchange[- ]traded|fund|trust|notes?|bonds?|debentures?|2x|3x|ultra(?:short)?|inverse|leveraged|proshares|direxion|graniteshares|tradr)\b/i;
 const source = "IEX snapshots across active US common-stock universe" as const;
 
 const emptyCoverage = (): MarketMoverCoverage => ({
@@ -401,7 +401,7 @@ async function buildIexMarketMovers(now: Date, env: Env, fetcher: typeof fetch):
 
 const cachedIexMarketMovers = unstable_cache(
   async () => buildIexMarketMovers(new Date(), process.env, fetch),
-  ["alpaca-iex-full-universe-market-movers-v1"],
+  ["alpaca-iex-full-universe-market-movers-v2-class-shares"],
   { revalidate: 15 },
 );
 
@@ -525,7 +525,7 @@ async function buildSipMarketMovers(now: Date, env: Env, fetcher: typeof fetch):
 }
 const cachedSipMarketMovers = unstable_cache(
   () => buildSipMarketMovers(new Date(), process.env, fetch),
-  ["alpaca-consolidated-sip-movers-v2-common"], { revalidate: 15 },
+  ["alpaca-consolidated-sip-movers-v3-class-shares"], { revalidate: 15 },
 );
 export async function getAlpacaMarketMovers(now = new Date(), env: Env = process.env, fetcher: typeof fetch = fetch): Promise<MarketMoversResult> {
   if (env !== process.env || fetcher !== fetch || process.env.NODE_ENV === "test") return buildSipMarketMovers(now, env, fetcher);

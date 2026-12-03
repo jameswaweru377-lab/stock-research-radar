@@ -26,7 +26,7 @@ export type LatestBarsResult = {
 type Dependencies = { env?: Record<string, string | undefined>; fetcher?: typeof fetch; clock?: () => Date };
 const SYMBOL = /^[A-Z][A-Z0-9.-]{0,14}$/;
 const LISTED_EXCHANGES = new Set(["NASDAQ", "NYSE", "AMEX"]);
-const COMMON_EQUITY = /\b(common stock|common shares?|ordinary shares?|ordinary share|american depositary shares?)\b/i;
+const COMMON_EQUITY = /\b(common stock|common shares?|ordinary shares?|ordinary share|american depositary shares?)\b|\bclass\s+[a-z]\s+shares?\s*$/i;
 const EXCLUDED_SECURITY = /\b(warrants?|units?|rights?|preferred|etf|etn|fund|trust|notes?|bonds?|debentures?|index|portfolio)\b/i;
 const MAX_ASSET_BYTES = 16 * 1024 * 1024;
 const MAX_BAR_BYTES = 2 * 1024 * 1024;
@@ -208,7 +208,7 @@ const cachedMomentumUniverse = unstable_cache(async () => {
   const result = await loadAlpacaMomentumUniverse();
   if (result.status !== "ok") throw new Error(result.reason ?? "Alpaca universe unavailable");
   return result;
-}, ["alpaca-momentum-universe-v1"], { revalidate: 21_600 });
+}, ["alpaca-momentum-universe-v2-class-shares"], { revalidate: 21_600 });
 
 export async function getCachedAlpacaMomentumUniverse(): Promise<MomentumUniverseResult> {
   try { return await cachedMomentumUniverse(); }

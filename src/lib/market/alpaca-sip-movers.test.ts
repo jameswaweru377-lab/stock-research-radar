@@ -51,6 +51,28 @@ describe("consolidated SIP mover ranking",()=>{
     expect(r.commonStocks?.gainers[0]?.providerRank).toBe(13);
     expect(r.commonStocks?.gainerCandidates).toBe(25);
   });
+  it("keeps Class A Shares in native SIP rank order and excludes class-labelled warrants and preferred shares",async()=>{
+    const stocks=[
+      ["WARR","Issuer Warrants for Class A Shares"],
+      ["RETO","ReTo Eco-Solutions, Inc. Class A Shares"],
+      ["PREF","Issuer Preferred Class B Shares"],
+      ["CLSB","Example Holdings Class B Shares"],
+      ["QXL","Quantum X Labs Inc. Common Stock"],
+    ];
+    const gainers=stocks.map(([symbol],i)=>({symbol,price:10,change:1,percent_change:100-i}));
+    const assets=stocks.map(([symbol,name])=>({symbol,name,exchange:"NASDAQ",status:"active",tradable:true,class:"us_equity"}));
+    const fetcher=vi.fn(async(input:RequestInfo|URL)=>{
+      const url=new URL(String(input));
+      if(url.pathname.includes("/screener/"))return Response.json({...payload,gainers,losers:[]});
+      if(url.pathname==="/v1/corporate-actions")return Response.json({corporate_actions:{forward_splits:[],reverse_splits:[]},next_page_token:null});
+      return Response.json(assets);
+    });
+    const result=await getAlpacaMarketMovers(now,env,fetcher);
+    expect(result.status).toBe("ok");
+    expect(result.gainers.map(m=>m.symbol)).toEqual(["WARR","RETO","PREF","CLSB","QXL"]);
+    expect(result.commonStocks?.gainers.map(m=>m.symbol)).toEqual(["RETO","CLSB","QXL"]);
+    expect(result.commonStocks?.gainers[0]).toMatchObject({symbol:"RETO",providerRank:2,price:10,percentChange:99,securityType:"common-stock"});
+  });
   it("never relabels a blocked screener as market-wide IEX",async()=>{
     const result=await getAlpacaMarketMovers(now,env,vi.fn().mockResolvedValue(new Response(null,{status:403})));
     expect(result.status).toBe("unavailable");
