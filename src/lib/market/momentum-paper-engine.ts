@@ -147,7 +147,12 @@ export function evaluatePaperSignal(o: PaperObservation, previous: PaperReading 
   const price=o.trade?.price, tradeAt=Date.parse(o.trade?.at??"");
   const latest=ticks.at(-1);
   const newTrade=finitePositive(price)&&Number.isFinite(tradeAt)&&fresh(o.trade!.at,now)&&(!latest||tradeAt>latest.at);
-  if(newTrade) ticks.push({at:tradeAt,price});
+  const tickQuote=o.quote;
+  const tickSpread=tickQuote&&finitePositive(tickQuote.bid)&&finitePositive(tickQuote.ask)&&tickQuote.ask>=tickQuote.bid
+    ?(tickQuote.ask-tickQuote.bid)/((tickQuote.ask+tickQuote.bid)/2)*10_000:null;
+  // Never let a rejected observation seed later reversal or momentum confirmation.
+  if(newTrade&&!o.reason&&tickQuote&&fresh(tickQuote.at,now)&&tickSpread!==null&&tickSpread<=100&&
+      price>=1&&price>=tickQuote.bid*.99&&price<=tickQuote.ask*1.01) ticks.push({at:tradeAt,price});
   while(ticks.length>45)ticks.shift();
   const anchor=ticks.filter(t=>tradeAt-t.at>=5000&&tradeAt-t.at<=20_000)
     .sort((a,b)=>Math.abs(tradeAt-a.at-10_000)-Math.abs(tradeAt-b.at-10_000))[0];
