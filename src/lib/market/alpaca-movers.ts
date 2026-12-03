@@ -11,6 +11,7 @@ export type MarketMover = {
   volume: number | null;
   turnover: number | null;
   securityType?: "common-stock" | "other" | "unknown";
+  providerRank?: number;
   splitAdjusted: boolean;
 };
 export type MarketMoverCoverage = {
@@ -24,6 +25,10 @@ export type MarketMoverCoverage = {
   splitAdjustedStocks: number;
   corporateActionsVerified: boolean;
 };
+export type CommonStockRanking = {
+  status:"ready"|"unavailable"; gainers:MarketMover[]; losers:MarketMover[];
+  gainerCandidates:number; loserCandidates:number; unknownGainers:number; unknownLosers:number; reason:string|null;
+};
 export type MarketMoversResult = {
   status: "ok" | "unavailable";
   source: "IEX snapshots across active US common-stock universe" | "Alpaca consolidated SIP market-movers screener";
@@ -33,6 +38,7 @@ export type MarketMoversResult = {
   lastUpdated: string | null;
   checkedAt: string;
   coverage: MarketMoverCoverage;
+  commonStocks?: CommonStockRanking;
   gainers: MarketMover[];
   losers: MarketMover[];
   reason: string | null;
@@ -412,7 +418,7 @@ function unavailableSip(now: Date, reason: string): MarketMoversResult {
 
 /** Preserve the actual provider ranking. Do not rerank with single-venue quotes,
  * invent volume, or silently drop securities for missing metadata. */
-export function normalizeSipMarketMovers(payload: unknown, now = new Date()): MarketMoversResult {
+export function normalizeSipMarketMovers(payload: unknown, now = new Date(), maxResults=10): MarketMoversResult {
   const data = record(payload);
   const expected = sessionFor(now);
   const stamp = typeof data?.last_updated === "string" ? Date.parse(data.last_updated) : NaN;
@@ -424,7 +430,7 @@ export function normalizeSipMarketMovers(payload: unknown, now = new Date()): Ma
   }
   const seen = new Set<string>();
   function parseSide(values: unknown, direction: 1 | -1): MarketMover[] | null {
-    if (!Array.isArray(values) || values.length > 10) return null;
+    if (!Array.isArray(values) || values.length > maxResults || maxResults>50) return null;
     const rows: MarketMover[] = [];
     let previous = Infinity;
     for (const raw of values) {
@@ -438,7 +444,7 @@ export function normalizeSipMarketMovers(payload: unknown, now = new Date()): Ma
       previous = direction * r.percent_change;
       rows.push({ symbol: r.symbol, name: r.symbol, exchange: "", price: r.price,
         change: r.change, percentChange: r.percent_change, volume: null, turnover: null,
-        splitAdjusted: false, securityType: "unknown" });
+        splitAdjusted: false, securityType: "unknown", providerRank:rows.length+1 });
     }
     return rows;
   }
@@ -467,16 +473,16 @@ async function buildSipMarketMovers(now: Date, env: Env, fetcher: typeof fetch):
   const production = env === process.env && fetcher === fetch;
   try {
     const url = new URL("https://data.alpaca.markets/v1beta1/screener/stocks/movers");
-    url.searchParams.set("top", "10");
+    url.searchParams.set("top", "50");
     const response = await fetcher(url, {
       headers: { "APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret, Accept: "application/json" },
       cache: "no-store", redirect: "error", signal: AbortSignal.timeout(4000),
     });
     const payload = await boundedJson(response, 128_000);
-    const result = normalizeSipMarketMovers(payload, production ? new Date() : now);
+    const result = normalizeSipMarketMovers(payload, production ? new Date() : now, 50);
     if (result.status !== "ok" || !result.sessionDate) return result;
     const rows = [...result.gainers, ...result.losers];
-    if (!rows.length) return result;
+    if (!rows.length) return {...result,commonStocks:{status:"ready",gainers:[],losers:[],gainerCandidates:0,loserCandidates:0,unknownGainers:0,unknownLosers:0,reason:null}};
     const symbols = rows.map(r => r.symbol).sort();
     const [assets, splits] = await Promise.allSettled([
       deadline(production ? cachedActiveAssets() : loadActiveAssets(env, fetcher), 3500),
@@ -489,7 +495,7 @@ async function buildSipMarketMovers(now: Date, env: Env, fetcher: typeof fetch):
         if (asset && typeof asset.name === "string" && asset.name.trim()) {
           row.name = asset.name.trim();
           row.exchange = typeof asset.exchange === "string" ? asset.exchange : "";
-          row.securityType = parseAsset(raw) ? "common-stock" : "other";
+          row.securityType = parseAsset(raw) ? "common-stock" : NON_COMMON_SECURITY.test(asset.name) ? "other" : "unknown";
         }
       }
     }
@@ -499,7 +505,16 @@ async function buildSipMarketMovers(now: Date, env: Env, fetcher: typeof fetch):
       result.coverage.corporateActionsVerified = true;
       result.coverage.splitAdjustedStocks = rows.filter(row => row.splitAdjusted).length;
     }
-    return result;
+    const commonStocks:CommonStockRanking={
+      status:assets.status==="fulfilled"?"ready":"unavailable",
+      gainers:result.gainers.filter(row=>row.securityType==="common-stock").slice(0,10),
+      losers:result.losers.filter(row=>row.securityType==="common-stock").slice(0,10),
+      gainerCandidates:result.gainers.length,loserCandidates:result.losers.length,
+      unknownGainers:result.gainers.filter(row=>row.securityType==="unknown").length,
+      unknownLosers:result.losers.filter(row=>row.securityType==="unknown").length,
+      reason:assets.status==="fulfilled"?null:"The listing directory is unavailable; common stocks cannot be verified."
+    };
+    return {...result,commonStocks,gainers:result.gainers.slice(0,10),losers:result.losers.slice(0,10)};
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     return unavailableSip(now, message.includes("403") || message.includes("422")
@@ -510,7 +525,7 @@ async function buildSipMarketMovers(now: Date, env: Env, fetcher: typeof fetch):
 }
 const cachedSipMarketMovers = unstable_cache(
   () => buildSipMarketMovers(new Date(), process.env, fetch),
-  ["alpaca-consolidated-sip-movers-v1"], { revalidate: 15 },
+  ["alpaca-consolidated-sip-movers-v2-common"], { revalidate: 15 },
 );
 export async function getAlpacaMarketMovers(now = new Date(), env: Env = process.env, fetcher: typeof fetch = fetch): Promise<MarketMoversResult> {
   if (env !== process.env || fetcher !== fetch || process.env.NODE_ENV === "test") return buildSipMarketMovers(now, env, fetcher);

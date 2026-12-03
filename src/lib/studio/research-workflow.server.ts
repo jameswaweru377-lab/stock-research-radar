@@ -3,7 +3,7 @@ import {defaultWorkflow,parseWorkflowPolicy,parseWorkflowCommand,workflowCommand
 import {runWorkflowJob} from "./research-workflow-jobs.server";
 type Config=NonNullable<ReturnType<typeof dailyReportConfig>>;
 type Claim="claimed"|"already-run"|"unavailable"|"unauthorized";
-type Deps={config:()=>Config|null;claim:(job:WorkflowJob,cfg:Config,token:string)=>Promise<Claim>;check:(cfg:Config,token:string)=>Promise<boolean>;run:(command:WorkflowCommand)=>Promise<Response>;readPolicy:()=>Promise<WorkflowPolicy|null>};
+type Deps={config:()=>Config|null;claim:(job:WorkflowJob,cfg:Config,token:string)=>Promise<Claim>;check:(cfg:Config,token:string)=>Promise<boolean>;run:(command:WorkflowCommand)=>Promise<Response>;readPolicy:()=>Promise<WorkflowPolicy|null>;runMomentum?:()=>Promise<Response>};
 const json=(data:object,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 function credential(request:Request){const raw=request.headers.get("authorization")??"";return /^Bearer [a-f0-9]{64}$/.test(raw)?raw.slice(7):null;}
 async function rpc(cfg:Config,token:string,name:"radar_studio_workflow_claim"|"radar_studio_workflow_status",body:object={}):Promise<unknown>{
@@ -28,7 +28,7 @@ async function readPolicy():Promise<WorkflowPolicy|null>{
   return data.version===1&&data.configured===true?parseWorkflowPolicy(data.policy):null;
  }catch{return null;}
 }
-const defaults:Deps={config:dailyReportConfig,claim,check:async(cfg,token)=>await rpc(cfg,token,"radar_studio_workflow_status")==="ready",run:runWorkflowJob,readPolicy};
+const defaults:Deps={config:dailyReportConfig,claim,check:async(cfg,token)=>await rpc(cfg,token,"radar_studio_workflow_status")==="ready",run:runWorkflowJob,readPolicy,runMomentum:async()=>{const {runMarketMomentumScan}=await import("../market/momentum-ingestion.server");const r=await runMarketMomentumScan();return json(r,r.status==="unavailable"?503:200);}};
 async function boundedBody(request:Request):Promise<unknown>{
  if(!request.headers.get("content-type")?.startsWith("application/json")||!request.body||Number(request.headers.get("content-length"))>1024)return null;
  const reader=request.body.getReader(),decoder=new TextDecoder();let bytes=0,text="";
@@ -52,9 +52,14 @@ export async function handleWorkflowRequest(request:Request,deps:Deps=defaults){
  if(!token)return json({status:"unauthorized"},401);
  const cfg=deps.config();
  if(!cfg||cfg.token===process.env.CRON_SECRET)return json({status:"unavailable"},503);
- if(request.method==="GET")return (await deps.check(cfg,token))?json({status:"ready",version:1,issuerSlots:true}):json({status:"unavailable"},503);
+ if(request.method==="GET")return (await deps.check(cfg,token))?json({status:"ready",version:1,issuerSlots:true,momentumSlots:true}):json({status:"unavailable"},503);
  if(request.method!=="POST")return json({status:"method-not-allowed"},405);
- const command=parseWorkflowCommand(await boundedBody(request));
+ const body=await boundedBody(request);
+ if(body&&typeof body==="object"&&"version" in body&&body.version===1&&"job" in body&&body.job==="momentum"&&Object.keys(body).length===2){
+  if(!await deps.check(cfg,token))return json({status:"unauthorized"},401);
+  try{return deps.runMomentum?await deps.runMomentum():json({status:"unavailable"},503);}catch{return json({status:"unavailable"},503);}
+ }
+ const command=parseWorkflowCommand(body);
  if(!command)return json({status:"invalid-command"},400);
  return execute(command,cfg,token,deps);
 }

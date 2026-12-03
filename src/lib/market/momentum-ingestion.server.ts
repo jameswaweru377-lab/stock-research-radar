@@ -1,0 +1,158 @@
+/** Bounded scheduled IEX research scan. No orders, alerts, or paid data. */
+import {getCachedAlpacaMomentumUniverse,getAlpacaLatestMomentumBars,type MomentumUniverseResult,type LatestBarsResult} from "./alpaca-momentum-data.server";
+import {computeMomentumBaseline,type HistoricalMomentumSession,type HistoricalDailyBar} from "./momentum-baseline";
+import {runMomentumAssessmentBatch,type MomentumBatchResult,type MomentumCandidateObservation} from "./momentum-scan.server";
+import {readMomentumSignals} from "./momentum-store.server";
+import {marketSessionDate,previousMarketSessionDate} from "../studio/market-session";
+import {momentumScanSlot,regularSessionBounds} from "./momentum-scan-slot";
+import {claimMomentumScan,completeMomentumScan,type ScanMetrics,type ScanResult} from "./momentum-scan-status.server";
+import type {MomentumBar} from "./momentum-engine";
+export {momentumScanSlot} from "./momentum-scan-slot";
+const MAX_UNIVERSE=4500,MAX_CANDIDATES=6,MINUTE=60000;
+type Hist=Record<string,MomentumBar[]>;
+type Prior=Record<string,HistoricalMomentumSession[]>;
+type Daily=Record<string,HistoricalDailyBar[]>;
+const symbolPattern=/^[A-Z][A-Z0-9.-]{0,14}$/;
+function completed(bar:MomentumBar,now:Date){
+ const t=Date.parse(bar.timestamp);return Number.isFinite(t)&&t%MINUTE===0&&t+MINUTE<=now.valueOf()&&now.valueOf()-t<=180000;
+}
+export function selectScanCandidates(bars:Record<string,MomentumBar>,now:Date,previous:string[]=[],limit=MAX_CANDIDATES):string[]{
+ const ranked=Object.entries(bars).filter(([symbol,b])=>symbolPattern.test(symbol)&&completed(b,now)&&b.open>0&&b.close>0&&b.volume>0)
+  .map(([symbol,b])=>({symbol,priority:Math.abs(Math.log(b.close/b.open))*Math.log1p(b.close*b.volume)}))
+  .sort((a,b)=>b.priority-a.priority||a.symbol.localeCompare(b.symbol));
+ const cap=Math.min(MAX_CANDIDATES,Math.max(0,Math.floor(limit))),eligible=new Set(ranked.map(b=>b.symbol));
+ const retained=previous.filter(s=>eligible.has(s)).slice(0,Math.min(2,Math.floor(cap/3)));
+ return [...new Set([...ranked.slice(0,cap-retained.length).map(b=>b.symbol),...retained,...ranked.map(b=>b.symbol)])].slice(0,cap);
+}
+export function buildScannerObservations(symbols:string[],current:Hist,history:Prior,daily:Daily,splitSymbols:string[],now:Date):MomentumCandidateObservation[]{
+ const date=marketSessionDate(now),bounds=date?regularSessionBounds(date):null;
+ if(!date||!bounds)return [];
+ const excluded=new Set(splitSymbols);
+ const result:MomentumCandidateObservation[]=[];
+ for(const symbol of symbols){
+  const bars=current[symbol]??[],latest=bars.at(-1);
+  if(excluded.has(symbol)||!latest||!completed(latest,now))continue;
+  const minute=(Date.parse(latest.timestamp)-bounds.start)/MINUTE;
+  if(!Number.isInteger(minute)||minute<5||minute>=390)continue;
+  const prior=[...new Map((history[symbol]??[]).map(s=>[s.sessionDate,s])).values()].filter(s=>{const b=regularSessionBounds(s.sessionDate);return b&&b.end-b.start>minute*MINUTE;});
+  const baseline=computeMomentumBaseline(date,minute,prior,daily[symbol]??[],{lookbackSessions:7,minimumSamples:5});
+  if(baseline.status!=="ok")continue;
+  result.push({symbol,sessionStartTimestamp:new Date(bounds.start).toISOString(),sessionBars:bars,baseline,spreadBps:null,maxBarAgeSeconds:180});
+ }
+ return result;
+}
+type Env=Record<string,string|undefined>;
+type Auth={key:string;secret:string};
+type ProviderDeps={env?:Env;fetcher?:typeof fetch};
+const record=(v:unknown):Record<string,unknown>|null=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:null;
+const pos=(v:unknown):v is number=>typeof v==="number"&&Number.isFinite(v)&&v>0;
+async function ask(path:string,params:Record<string,string>,auth:Auth,fetcher:typeof fetch,maxBytes=2_000_000){
+ const url=new URL("https://data.alpaca.markets"+path);
+ for(const [k,v] of Object.entries(params))url.searchParams.set(k,v);
+ const response=await fetcher(url,{headers:{"APCA-API-KEY-ID":auth.key,"APCA-API-SECRET-KEY":auth.secret,Accept:"application/json"},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(8000)});
+ if(!response.ok||!response.body){await response.body?.cancel();throw new Error("Provider unavailable");}
+ const reader=response.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});let size=0,body="";
+ try{for(;;){const r=await reader.read();if(r.done)break;size+=r.value.byteLength;if(size>maxBytes){await reader.cancel();throw Error("Response too large");}body+=decoder.decode(r.value,{stream:true});}return record(JSON.parse(body+decoder.decode()));}finally{reader.releaseLock();}
+}
+function parseBar(v:unknown):MomentumBar|null{
+ const r=record(v);if(!r||typeof r.t!=="string"||!Number.isFinite(Date.parse(r.t))||!pos(r.o)||!pos(r.h)||!pos(r.l)||!pos(r.c)||!pos(r.v)||!Number.isSafeInteger(r.v)||r.h<Math.max(r.o,r.c)||r.l>Math.min(r.o,r.c))return null;
+ return {timestamp:new Date(r.t).toISOString(),open:r.o,high:r.h,low:r.l,close:r.c,volume:r.v};
+}
+async function minuteBars(symbols:string[],start:number,end:number,auth:Auth,fetcher:typeof fetch):Promise<Hist>{
+ const payload=await ask("/v2/stocks/bars",{symbols:symbols.join(","),timeframe:"1Min",start:new Date(start).toISOString(),end:new Date(end).toISOString(),limit:"10000",feed:"iex",adjustment:"raw",sort:"asc"},auth,fetcher);
+ const raw=record(payload?.bars);if(!raw||payload?.next_page_token!==null)throw Error("Incomplete provider history");
+ const result:Hist={};
+ for(const symbol of symbols){
+  const rows=raw[symbol];if(!Array.isArray(rows)||rows.length>391)continue;
+  const bars=rows.map(parseBar);
+  if(bars.some(b=>!b))continue;
+  const filtered=(bars as MomentumBar[]).filter(b=>{const t=Date.parse(b.timestamp);return t>=start&&t+MINUTE<=end&&t%MINUTE===0;}).sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp));
+  if(new Set(filtered.map(b=>b.timestamp)).size===filtered.length)result[symbol]=filtered;
+ }
+ return result;
+}
+async function dailyBars(symbols:string[],dates:string[],date:string,auth:Auth,fetcher:typeof fetch):Promise<Daily>{
+ const payload=await ask("/v2/stocks/bars",{symbols:symbols.join(","),timeframe:"1Day",start:dates.at(-1)+"T00:00:00Z",end:date+"T00:00:00Z",limit:"1000",feed:"iex",adjustment:"raw",sort:"asc"},auth,fetcher);
+ const raw=record(payload?.bars);if(!raw||payload?.next_page_token!==null)throw Error("Incomplete daily data");
+ const result:Daily={};
+ for(const symbol of symbols){
+  const rows=raw[symbol];if(!Array.isArray(rows)||rows.length>15)continue;
+  const seen=new Set<string>();const valid:HistoricalDailyBar[]=[];
+  for(const v of rows){const r=record(v),b=parseBar(v);if(!b)continue;const sessionDate=marketSessionDate(new Date(b.timestamp));if(!sessionDate||!dates.includes(sessionDate)||seen.has(sessionDate))continue;seen.add(sessionDate);valid.push({sessionDate,close:b.close,volume:b.volume,vwap:pos(r?.vw)?r.vw:null});}
+  result[symbol]=valid;
+ }
+ return result;
+}
+async function splitCheck(symbols:string[],earliest:string,date:string,auth:Auth,fetcher:typeof fetch){
+ const processStart=new Date(Date.parse(earliest+"T00:00:00Z")-30*86400000).toISOString().slice(0,10);
+ const response=await ask("/v1/corporate-actions",{symbols:symbols.join(","),types:"forward_split,reverse_split",region:"us",start:processStart,end:date,limit:"1000",sort:"asc"},auth,fetcher,256000);
+ const actions=record(response?.corporate_actions);if(!actions||response?.next_page_token!==null)throw Error("Incomplete corporate action data");
+ const flagged=new Set<string>();
+ for(const type of ["forward_splits","reverse_splits"]){
+  const rows=actions[type]??[];if(!Array.isArray(rows))throw Error("Invalid corporate actions");
+  for(const value of rows){const r=record(value);if(!r||typeof r.ex_date!=="string"||typeof r.symbol!=="string")throw Error("Invalid split");
+   if(symbols.includes(r.symbol)&&r.ex_date>=earliest&&r.ex_date<=date)flagged.add(r.symbol);}
+ }
+ return [...flagged];
+}
+/** One current session, seven prior sessions, one daily history, one split check. Max six candidates. */
+export async function fetchMomentumObservations(symbols:string[],now:Date,deps:ProviderDeps={}):Promise<MomentumCandidateObservation[]>{
+ const date=marketSessionDate(now),bounds=date?regularSessionBounds(date):null,env=deps.env??process.env,fetcher=deps.fetcher??fetch;
+ if(!date||!bounds||!env.ALPACA_API_KEY||!env.ALPACA_API_SECRET||!symbols.length||symbols.length>MAX_CANDIDATES||symbols.some(s=>!symbolPattern.test(s))||new Set(symbols).size!==symbols.length)return [];
+ const auth={key:env.ALPACA_API_KEY,secret:env.ALPACA_API_SECRET};
+ const dates:string[]=[];let prior=previousMarketSessionDate(now);
+ for(let i=0;i<7&&prior;i++){dates.push(prior);prior=previousMarketSessionDate(new Date(prior+"T17:00:00Z"));}
+ if(dates.length<5)return [];
+ const end=Math.min(bounds.end,Math.floor(now.valueOf()/MINUTE)*MINUTE);
+ const flagged=await splitCheck(symbols,dates.at(-1)!,date,auth,fetcher);
+ const eligible=symbols.filter(s=>!flagged.includes(s));if(!eligible.length)return [];
+ const history:Prior=Object.fromEntries(eligible.map(s=>[s,[]]));
+ const [current,daily]=await Promise.all([minuteBars(eligible,bounds.start,end,auth,fetcher),dailyBars(eligible,dates,date,auth,fetcher)]);
+ for(let i=0;i<dates.length;i+=3){
+  const group=dates.slice(i,i+3);
+  const loaded=await Promise.allSettled(group.map(async sessionDate=>{
+   const session=regularSessionBounds(sessionDate);if(!session)throw Error("Calendar unavailable");
+   return {sessionDate,sessionStartTimestamp:new Date(session.start).toISOString(),bars:await minuteBars(eligible,session.start,session.end,auth,fetcher)};
+  }));
+  for(const item of loaded){if(item.status!=="fulfilled")continue;const session=item.value;for(const s of eligible)if(session.bars[s]?.length)history[s].push({sessionDate:session.sessionDate,sessionStartTimestamp:session.sessionStartTimestamp,bars:session.bars[s]});}
+ }
+ return buildScannerObservations(eligible,current,history,daily,flagged,now);
+}
+type Deps={
+ clock?:()=>Date;claim?:(slot:string)=>Promise<"claimed"|"already-run"|"unavailable">;complete?:(slot:string,metrics:ScanMetrics)=>Promise<boolean>;
+ loadUniverse?:()=>Promise<MomentumUniverseResult>;loadLatest?:(symbols:string[],start:string)=>Promise<LatestBarsResult>;
+ previous?:(date:string)=>Promise<string[]>;observations?:(symbols:string[],now:Date)=>Promise<MomentumCandidateObservation[]>;assess?:(observations:MomentumCandidateObservation[])=>Promise<MomentumBatchResult>;
+};
+export async function runMarketMomentumScan(deps:Deps={}):Promise<ScanResult>{
+ const now=deps.clock?.()??new Date(),slot=momentumScanSlot(now);
+ if(!slot)return {status:"closed"};
+ const grant=await (deps.claim??claimMomentumScan)(slot).catch(()=>"unavailable" as const);
+ if(grant!=="claimed")return {status:grant};
+ const metrics:ScanMetrics={status:"unavailable",universe:0,requested:0,fresh:0,candidates:0,assessed:0,detected:0,stored:0};
+ try{
+  const date=marketSessionDate(now)!,bounds=regularSessionBounds(date)!;
+  const directory=await (deps.loadUniverse??getCachedAlpacaMomentumUniverse)();
+  if(directory.status==="ok"){
+   metrics.universe=directory.symbols.length;
+   // Bound the provider calls; if universe grows, rotate the slice by slot and disclose coverage.
+   const offset=Math.floor(Date.parse(slot)/(15*MINUTE))*MAX_UNIVERSE%Math.max(1,directory.symbols.length);
+   const symbols=directory.symbols.length<=MAX_UNIVERSE?directory.symbols:[...directory.symbols.slice(offset),...directory.symbols.slice(0,offset)].slice(0,MAX_UNIVERSE);
+   metrics.requested=symbols.length;
+   if(symbols.length){
+    const latest=await (deps.loadLatest??((s,start)=>getAlpacaLatestMomentumBars(s,start,{clock:()=>now})))(symbols,new Date(bounds.start).toISOString());
+    if(latest.status==="ok"){
+     metrics.fresh=Object.values(latest.freshBars).filter(b=>completed(b,now)).length;
+     const previous=await (deps.previous??(async d=>{const stored=await readMomentumSignals();return stored.status==="ready"&&stored.sessionDate===d?stored.signals.map(s=>s.symbol):[];}))(date);
+     const candidates=selectScanCandidates(latest.freshBars,now,previous);
+     metrics.candidates=candidates.length;
+     const observations=await (deps.observations??fetchMomentumObservations)(candidates,now);
+     const result=await (deps.assess??(o=>runMomentumAssessmentBatch(o,{clock:()=>now})))(observations);
+     metrics.assessed=result.assessed;metrics.detected=result.detected;metrics.stored=result.stored;
+     metrics.status=result.status==="unavailable"?"unavailable":result.status==="partial"||metrics.assessed<metrics.candidates||latest.invalidCount>0||metrics.fresh===0?"partial":"completed";
+    }
+   }else metrics.status="completed";
+  }
+ }catch{metrics.status="unavailable";}
+ const saved=await (deps.complete??completeMomentumScan)(slot,metrics).catch(()=>false);
+ return {...metrics,slot,status:saved?metrics.status:"unavailable"};
+}

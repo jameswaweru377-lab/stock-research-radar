@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type { ScanStatus } from "../lib/market/momentum-scan-status.server";
 import { PaperMomentumMonitor } from "./paper-momentum-monitor";
 
 type SignalTab = "all" | "early" | "breakout" | "extended" | "reversal";
@@ -16,7 +17,7 @@ type SignalEvent = {
 };
 type Feed = {
   status: "loading" | "ready" | "unavailable"; sessionDate: string | null;
-  signals: Signal[]; events: SignalEvent[]; reason: string | null; refreshAfterSeconds: number;
+  scan: ScanStatus | null; scanOverdue: boolean; marketOpen: boolean; signals: Signal[]; events: SignalEvent[]; reason: string | null; refreshAfterSeconds: number;
 };
 type FeedProbe = { status: string; latestBarAt: string | null; ageSeconds: number | null };
 type FeedHealth = { status: "ready" | "not-configured" | "unavailable"; checkedAt?: string; iex?: FeedProbe; sip?: FeedProbe; corporateActions?: FeedProbe; reason?: string };
@@ -32,7 +33,7 @@ const stages = [
   { number: "04", title: "Overextended", detail: "Distance from VWAP or RSI indicates elevated entry risk.", tone: "amber" },
   { number: "05", title: "Momentum reversal", detail: "Short-term momentum weakens and price loses its VWAP.", tone: "red" },
 ];
-const initialFeed: Feed = { status: "loading", sessionDate: null, signals: [], events: [], reason: null, refreshAfterSeconds: 60 };
+const initialFeed: Feed = { status: "loading", sessionDate: null, scan: null, scanOverdue: false, marketOpen: false, signals: [], events: [], reason: null, refreshAfterSeconds: 60 };
 const numeric = (value: unknown): number | null => typeof value === "number" && Number.isFinite(value) ? value : null;
 const percent = (value: unknown) => {
   const number = numeric(value);
@@ -127,7 +128,7 @@ export function MomentumRadar() {
         const data = payload as Record<string, unknown>;
         if (!disposed) setFeed({
           status: "ready", sessionDate: typeof data.sessionDate === "string" ? data.sessionDate : null,
-          signals: data.signals as Signal[], events: data.events as SignalEvent[], reason: null,
+          signals: data.signals as Signal[], events: data.events as SignalEvent[], reason: null, scan: (data.scan ?? null) as ScanStatus | null, marketOpen: data.marketOpen === true, scanOverdue: data.scanOverdue === true,
           refreshAfterSeconds: typeof data.refreshAfterSeconds === "number" ? data.refreshAfterSeconds : 60,
         });
         schedule(typeof data.refreshAfterSeconds === "number" ? data.refreshAfterSeconds : 60);
@@ -166,6 +167,9 @@ export function MomentumRadar() {
       feed.signals.length ? "Stored signals available" : "Storage ready · scanner pending";
   const connectionTone = feed.status === "ready" ? feed.signals.length ? "green" : "amber" : "muted";
 
+  const scan = feed.scan;
+  const scanStale = feed.scanOverdue;
+  const scanLabel = !scan ? "Waiting for first recorded scan" : scanStale ? "Scheduled scan overdue" : scan.status === "running" ? "Scan in progress" : scan.status === "completed" ? "Last scan completed" : scan.status === "partial" ? "Last scan partially completed" : "Last scan unavailable";
   return <div className="space-y-4">
     <PaperMomentumMonitor/>
     <section className="panel overflow-hidden">
@@ -176,26 +180,27 @@ export function MomentumRadar() {
           </div>
           <div>
             <h2 className="font-semibold">Market-wide stored-signal scanner</h2>
-            <p className="muted text-xs">Early detection across eligible US-listed equities</p>
+            <p className="muted text-xs">Bounded IEX discovery, every 15 minutes during regular trading</p>
           </div>
         </div>
         <span className="badge" data-status={connectionTone}><StatusDot tone={connectionTone}/>{connectionLabel}</span>
       </div>
       <div className="grid grid-cols-2 gap-px bg-[var(--line)] sm:grid-cols-4">
         {[
-          ["Signal universe", "US equities", "Coverage awaits feed integration"],
-          ["Signal stages", "5 stages", "Unusual activity to reversal"],
-          ["Detection windows", "1m to 1h", "Longer windows unlock as bars arrive"],
-          ["Persistence", "60 days", "Stage history and deduplication"],
+          ["Discovery coverage", scan ? scan.requested.toLocaleString() + " / " + scan.universe.toLocaleString() : "Awaiting scan", "Eligible directory; free IEX venue"],
+          ["Fresh bars", scan ? scan.fresh.toLocaleString() : "N/A", "Only completed recent IEX bars"],
+          ["Candidates assessed", scan ? scan.assessed + " / " + scan.candidates : "N/A", "Up to six per scan"],
+          ["Signals stored", scan ? scan.stored + " / " + scan.detected : "N/A", "Detected in last scan"],
         ].map(([label, value, detail]) => <div key={label} className="bg-[var(--panel)] p-3 sm:p-4">
           <p className="muted text-xs">{label}</p><p className="mt-1 font-semibold text-sm">{value}</p><p className="muted mt-1 text-[11px]">{detail}</p>
         </div>)}
       </div>
       <div className="flex flex-wrap items-start gap-3 bg-sky-500/5 p-4">
-        <StatusDot tone={feed.status === "ready" ? "green" : "blue"}/>
+        <StatusDot tone={scan && !scanStale && scan.status === "completed" ? "green" : "amber"}/>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">{feed.status === "ready" && feed.signals.length ? feed.signals.length + " persisted signals from " + (feed.sessionDate ?? "the latest session") : feed.status === "ready" ? "Signal storage is ready. Market-wide persisted ingestion is still pending." : feed.status === "loading" ? "Loading the latest persisted signal state" : "Cannot load persisted momentum signals"}</p>
-          <p className="muted mt-1 text-xs leading-relaxed">{feed.status === "unavailable" ? feed.reason : "The detection engine, signal history and transition deduplication are implemented. The experimental top-mover paper monitor above is separate. This market-wide persisted ingestion worker is not connected yet. No sample stocks or simulated live prices are presented as real opportunities."}</p>
+          <p className="text-sm font-medium">{feed.status === "ready" && feed.signals.length ? feed.signals.length + " persisted signals from " + (feed.sessionDate ?? "the latest session") : feed.status === "ready" ? scanLabel : feed.status === "loading" ? "Loading the latest persisted signal state" : "Cannot load persisted momentum signals"}</p>
+          <p className="muted mt-1 text-xs leading-relaxed">{feed.status === "unavailable" ? feed.reason : "The scheduled scanner uses partial-venue IEX data, not consolidated US volume. Only a small ranked candidate set receives a full assessment. The faster top-mover monitor above is separate. No orders or trade alerts are sent."}</p>
+          <p className="muted mt-1 text-xs">{scanLabel}{scan ? " · Last slot " + new Date(scan.slot).toLocaleString() + (scan.completedAt ? " · Completed " + new Date(scan.completedAt).toLocaleTimeString() : "") : ""}{!feed.marketOpen ? " · Regular session closed" : ""}</p>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3 border-t border-[var(--line)] p-4">
@@ -216,7 +221,7 @@ export function MomentumRadar() {
 
     <section className="panel p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div><h2 className="font-semibold">Detected opportunities</h2><p className="muted mt-1 text-xs">Ranked by momentum score, acceleration and participation.</p></div>
+        <div><h2 className="font-semibold">Detected opportunities</h2><p className="muted mt-1 text-xs">Stored observations, not live orders. Check each timestamp and session date before interpreting a signal.</p></div>
         <span className="muted text-xs">{feed.status === "ready" ? filtered.length + " signals" : "Signal data unavailable"}</span>
       </div>
       <div className="mt-3 flex gap-1 overflow-x-auto border-b border-[var(--line)]" role="tablist" aria-label="Momentum signal filters">
@@ -229,7 +234,7 @@ export function MomentumRadar() {
           <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2M3 12h2m14 0h2"/></svg>
         </div>
         <p className="font-medium text-sm">{feed.status === "loading" ? "Loading persisted signals" : feed.status === "unavailable" ? "Signal storage unavailable" : "No signals recorded for this session"}</p>
-        <p className="muted mt-1 max-w-md text-xs">{feed.status === "unavailable" ? feed.reason : feed.status === "loading" ? "The page is checking the private signal store." : "This is an empty, verified state. The live market-wide ingestion worker still needs to supply real one-minute market data."}</p>
+        <p className="muted mt-1 max-w-md text-xs">{feed.status === "unavailable" ? feed.reason : feed.status === "loading" ? "The page is checking the private signal store." : "No qualifying signal is currently stored. Check the last scan status above to distinguish a completed scan from missing or partial data."}</p>
       </div>}
     </section>
 

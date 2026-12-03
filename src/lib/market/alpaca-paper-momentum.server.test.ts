@@ -37,17 +37,25 @@ describe("bounded top mover paper feed",()=>{
   expect(fetcher).toHaveBeenCalledTimes(3);
   expect(r.feed).toBe("IEX");
  });
- it("preserves consolidated screener ranks and timestamps when signal inputs are not available",async()=>{
+ it("uses the verified common-stock ranking, not the raw warrants list, even when signal inputs fail",async()=>{
   const source=market();source.feed="SIP";source.source="Alpaca consolidated SIP market-movers screener";
   source.lastUpdated="2026-12-03T14:54:00.000Z";
   source.coverage.corporateActionsVerified=false;
-  source.gainers=source.gainers.map(m=>({...m,securityType:"unknown",volume:null,turnover:null}));
+  source.gainers=source.gainers.map(m=>({...m,securityType:"other",volume:null,turnover:null}));
+  const common=source.gainers.slice(2,12).map(m=>({...m,securityType:"common-stock" as const}));
+  source.commonStocks={status:"ready",gainers:common,losers:[],gainerCandidates:50,loserCandidates:50,unknownGainers:0,unknownLosers:0,reason:null};
   const fetcher=vi.fn().mockResolvedValue(new Response(null,{status:429}));
   const r=await getTopMoverPaperFeed({now,env,fetcher,getMovers:vi.fn().mockResolvedValue(source)});
   expect(r.rankFeed).toBe("SIP");expect(r.rankingAsOf).toBe(source.lastUpdated);
-  expect(r.rows.map(m=>m.symbol)).toEqual(source.gainers.slice(0,10).map(m=>m.symbol));
+  expect(r.rows.map(m=>m.symbol)).toEqual(common.map(m=>m.symbol));
   expect(r.rows[0]).toMatchObject({rank:1,rankPrice:10,trade:null,features:null});
-  expect(r.rows[0].reason).toMatch(/classification/);
+  expect(r.rows[0].reason).toMatch(/Corporate-action/);
+ });
+ it("does not silently substitute raw warrants if common-stock classification is unavailable",async()=>{
+  const source=market();source.feed="SIP";source.commonStocks={status:"unavailable",gainers:[],losers:[],gainerCandidates:50,loserCandidates:50,unknownGainers:50,unknownLosers:50,reason:"classification unavailable"};
+  const fetcher=vi.fn();
+  const r=await getTopMoverPaperFeed({now,env,fetcher,getMovers:vi.fn().mockResolvedValue(source)});
+  expect(r.status).toBe("unavailable");expect(r.rows).toEqual([]);expect(fetcher).not.toHaveBeenCalled();
  });
  it("rejects an old provider timestamp even with a newly checked response",async()=>{
   const source=market();source.feed="SIP";source.lastUpdated="2026-12-03T14:40:00Z";

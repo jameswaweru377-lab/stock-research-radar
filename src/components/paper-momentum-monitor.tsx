@@ -187,7 +187,7 @@ export function PaperMomentumMonitor(){
       <div>
         <p className="eyebrow">Experimental · Paper mode</p>
         <h2 id="paper-momentum-title" className="font-semibold">Top 10 market mover signals</h2>
-        <p className="muted mt-1 text-xs">Consolidated SIP ranked gainers · IEX quotes/candles · 1-second local evaluation</p>
+        <p className="muted mt-1 text-xs">Consolidated SIP common-stock gainers · IEX quotes/candles · 1-second local evaluation</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="badge" data-status={feed?.status==="ready"?"green":feed?.status==="closed"?"muted":"amber"}>{label}</span>
@@ -208,7 +208,7 @@ export function PaperMomentumMonitor(){
     </div>}
     <PaperSignalHistory history={model.history}/>
     <div className="border-t border-[var(--line)] bg-[var(--surface)] p-3 text-xs leading-relaxed muted">
-      Labels are unvalidated research scenarios, not real orders or personalized trade instructions. HOLD refers to a simulated signal reference on this page, not your actual holdings. The ranking is consolidated SIP; live signal inputs use free single-venue IEX REST snapshots and candles, not consolidated trades. Non-common or unverified instruments remain WAIT. Waiting for fresh quotes and closed candles may delay a signal. Only the current top 10 are monitored; a stock leaving the ranking is not monitored. No automatic order is placed.
+      Labels are unvalidated research scenarios, not real orders or personalized trade instructions. HOLD refers to a simulated signal reference on this page, not your actual holdings. The ranking is consolidated SIP; live signal inputs use free single-venue IEX REST snapshots and candles, not consolidated trades. The ranking excludes warrants and unverified listings. Waiting for fresh quotes and closed candles may delay a signal. Only the current top 10 verified common-stock gainers are monitored; a stock leaving the ranking is not monitored. No automatic order is placed.
     </div>
   </section>;
 }
