@@ -28,6 +28,19 @@ function sessionBounds(date:string):{start:number;end:number}|null{
   const length=marketSessionOpen(new Date(start+210*MINUTE))?390:210;
   return {start,end:start+length*MINUTE};
 }
+/** No market requests while closed. Rearm once at the next published exchange open.
+ * Fall back to a slow calendar recheck outside the supported years. */
+function nextSessionRefresh(now:Date):number{
+  const date=marketSessionDate(now);
+  if(!date)return 300;
+  const day=new Date(date+"T00:00:00Z");
+  for(let offset=0;offset<8;offset++){
+    const bounds=sessionBounds(day.toISOString().slice(0,10));
+    if(bounds&&bounds.start>now.valueOf())return Math.max(PAPER_POLL_SECONDS,Math.ceil((bounds.start-now.valueOf())/1000)+1);
+    day.setUTCDate(day.getUTCDate()+1);
+  }
+  return 300;
+}
 async function boundedJson(response:Response,maxBytes:number):Promise<unknown>{
   const length=response.headers.get("content-length");
   if(!response.ok||!response.body||(length!==null&&(!/^\d+$/.test(length)||Number(length)>maxBytes))){
@@ -112,7 +125,7 @@ function sessionTime(at:string|null,now:Date,sessionDate:string,start:number){
 export async function getTopMoverPaperFeed(deps:Deps={}):Promise<TopMoverPaperFeed>{
   const now=deps.now??new Date(),sessionDate=marketSessionDate(now);
   const base:TopMoverPaperFeed={status:"unavailable",feed:"IEX",mode:"sampled-rest",ruleVersion:PAPER_RULE_VERSION,checkedAt:now.toISOString(),sessionDate,rankingAsOf:null,rows:[],coverage:null,refreshAfterSeconds:15,reason:null};
-  if(!marketSessionOpen(now)||!sessionDate)return {...base,status:"closed",refreshAfterSeconds:0,reason:"The US regular market session is closed."};
+  if(!marketSessionOpen(now)||!sessionDate)return {...base,status:"closed",refreshAfterSeconds:nextSessionRefresh(now),reason:"The US regular market session is closed."};
   const bounds=sessionBounds(sessionDate);
   const previousDate=previousMarketSessionDate(now),previous=previousDate?sessionBounds(previousDate):null;
   const auth=credentials(deps.env??process.env);
@@ -159,6 +172,6 @@ export async function getTopMoverPaperFeed(deps:Deps={}):Promise<TopMoverPaperFe
     if(!market.coverage.corporateActionsVerified)row.reason="Corporate-action coverage is not verified.";
   }
   // An upstream request crossing the closing bell cannot publish an active session signal.
-  if(!marketSessionOpen(evaluated)||marketSessionDate(evaluated)!==sessionDate)return {...common,status:"closed",rows:[],reason:"The regular session has ended.",refreshAfterSeconds:0};
+  if(!marketSessionOpen(evaluated)||marketSessionDate(evaluated)!==sessionDate)return {...common,status:"closed",rows:[],checkedAt:evaluated.toISOString(),reason:"The regular session has ended.",refreshAfterSeconds:nextSessionRefresh(evaluated)};
   return {...common,status:"ready",rows,checkedAt:evaluated.toISOString(),refreshAfterSeconds:PAPER_POLL_SECONDS,reason:null};
 }

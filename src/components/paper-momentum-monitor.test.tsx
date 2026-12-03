@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PaperMoverRows, PaperSignalHistory, recordPaperTransitions } from "./paper-momentum-monitor";
+import { PaperMoverRows, PaperSignalHistory, recordPaperTransitions, createPaperPollScheduler, preserveUnavailableRanking } from "./paper-momentum-monitor";
+import type { TopMoverPaperFeed } from "../lib/market/alpaca-paper-momentum.server";
 import type { PaperObservation, PaperReading } from "../lib/market/momentum-paper-engine";
 const now=Date.parse("2026-12-03T15:00:10Z");
 const row:PaperObservation={symbol:"TEST",name:"Test equity",rank:1,dailyChangePct:12.3,sessionDate:"2026-12-03",trade:{price:10.1,at:"2026-12-03T15:00:09Z"},quote:{bid:10.09,ask:10.11,at:"2026-12-03T15:00:09Z"},features:null,reason:null};
@@ -45,5 +46,41 @@ describe("paper signal transition history",()=>{
   expect(html).toContain("Bearish setup");
   expect(html).toContain("UTC");
   expect(html).toContain("not current signals");
+ });
+});
+
+describe("paper monitor session recovery",()=>{
+ it("schedules the next market open, then resumes two-second polling",()=>{
+  vi.useFakeTimers();
+  try{
+   const load=vi.fn(),poller=createPaperPollScheduler(load,()=>true);
+   poller.schedule("closed",600);
+   vi.advanceTimersByTime(599_000);expect(load).not.toHaveBeenCalled();
+   vi.advanceTimersByTime(1000);expect(load).toHaveBeenCalledTimes(1);
+   poller.schedule("ready",2);vi.advanceTimersByTime(2000);expect(load).toHaveBeenCalledTimes(2);
+   poller.dispose();
+  }finally{vi.useRealTimers();}
+ });
+ it("does not schedule while the tab is hidden and cancels an outstanding closed-session timer",()=>{
+  vi.useFakeTimers();
+  try{
+   const load=vi.fn();let visible=true;const poller=createPaperPollScheduler(load,()=>visible);
+   poller.schedule("closed",600);poller.cancel();visible=false;poller.schedule("closed",10);
+   vi.advanceTimersByTime(600_000);expect(load).not.toHaveBeenCalled();poller.dispose();
+  }finally{vi.useRealTimers();}
+ });
+ const feed:TopMoverPaperFeed={status:"ready",feed:"IEX",mode:"sampled-rest",ruleVersion:"v1",checkedAt:new Date(now).toISOString(),
+  sessionDate:row.sessionDate,rankingAsOf:new Date(now).toISOString(),rows:[row],coverage:{eligible:100,fresh:50},refreshAfterSeconds:2,reason:null};
+ it("retains a last verified same-session ranking but strips every live quote and feature after a transient outage",()=>{
+  const incoming={...feed,status:"unavailable" as const,rankingAsOf:null,rows:[],reason:"Provider temporarily unavailable."};
+  const r=preserveUnavailableRanking(incoming,feed,now+2000);
+  expect(r.rows).toHaveLength(1);expect(r.rows[0]).toMatchObject({symbol:"TEST",trade:null,quote:null,features:null});
+  expect(r.rows[0].reason).toMatch(/last verified ranking/i);expect(r.rankingAsOf).toBe(feed.rankingAsOf);
+  expect(r.status).toBe("unavailable");
+ });
+ it("never carries prior-session or signed-out rankings into a new session",()=>{
+  const incoming={...feed,status:"unavailable" as const,rankingAsOf:null,rows:[],sessionDate:"2026-12-04"};
+  expect(preserveUnavailableRanking(incoming,feed,now+86_400_000).rows).toEqual([]);
+  expect(preserveUnavailableRanking({...incoming,sessionDate:null},feed,now+2000).rows).toEqual([]);
  });
 });

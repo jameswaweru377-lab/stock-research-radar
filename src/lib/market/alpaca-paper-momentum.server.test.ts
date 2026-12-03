@@ -41,7 +41,18 @@ describe("bounded top mover paper feed",()=>{
   const getMovers=vi.fn(),fetcher=vi.fn();
   const r=await getTopMoverPaperFeed({now:new Date("2026-12-03T22:00:00Z"),env,fetcher,getMovers});
   expect(r.status).toBe("closed");
+  expect(r.refreshAfterSeconds).toBe(59_401); // next trading day 14:30 UTC + 1 second
   expect(getMovers).not.toHaveBeenCalled();expect(fetcher).not.toHaveBeenCalled();
+ });
+ it("rearms a pre-open page at today's opening bell without provider requests",async()=>{
+  const getMovers=vi.fn(),fetcher=vi.fn();
+  const r=await getTopMoverPaperFeed({now:new Date("2026-12-03T14:29:50Z"),env,fetcher,getMovers});
+  expect(r.status).toBe("closed");expect(r.refreshAfterSeconds).toBe(11);
+  expect(getMovers).not.toHaveBeenCalled();expect(fetcher).not.toHaveBeenCalled();
+ });
+ it("skips a holiday and weekend when scheduling the next session",async()=>{
+  const r=await getTopMoverPaperFeed({now:new Date("2026-12-24T18:00:00Z"),env,fetcher:vi.fn(),getMovers:vi.fn()});
+  expect(r.status).toBe("closed");expect(r.refreshAfterSeconds).toBe(333_001); // Dec 28 14:30 UTC + 1s
  });
  it("does not return previous rank as today's ranking",async()=>{
   const r=await getTopMoverPaperFeed({now,env,fetcher:vi.fn(),getMovers:vi.fn().mockResolvedValue({...market(),sessionDate:"2026-12-02"})});
