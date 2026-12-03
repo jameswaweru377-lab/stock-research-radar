@@ -65,9 +65,9 @@ it("uses bounded, unadjusted IEX histories, rejects unfinished bars and skips in
   return Response.json({bars:{AAA:Array.from({length:count},(_,i)=>({t:new Date(start+i*60000).toISOString(),o:10,h:11,l:9,c:10.1,v:1000}))},next_page_token:null});
  });
  const rows=await fetchMomentumObservations(["AAA","BBB"],now,{env:{ALPACA_API_KEY:"fixture",ALPACA_API_SECRET:"fixture"},fetcher:fetcher as typeof fetch});
- expect(rows.map(x=>x.symbol)).toEqual(["AAA"]);expect(rows[0].sessionBars).toHaveLength(30);expect(fetcher).toHaveBeenCalledTimes(10);
+ expect(rows.map(x=>x.symbol)).toEqual(["AAA"]);expect(rows[0].sessionBars).toHaveLength(30);expect(fetcher).toHaveBeenCalledTimes(11);
  expect(await fetchMomentumObservations([],now,{env:{ALPACA_API_KEY:"fixture",ALPACA_API_SECRET:"fixture"},fetcher:fetcher as typeof fetch})).toEqual([]);
- expect(fetcher).toHaveBeenCalledTimes(10);
+ expect(fetcher).toHaveBeenCalledTimes(11);
 });
 
 it("pre-screens lower-ranked fresh stocks when the top candidates lack six contiguous bars or are below the existing price gate",async()=>{
@@ -90,4 +90,25 @@ it("expands the initial discovery pool without increasing the six full-assessmen
  });
  expect(observations.mock.calls[0][0]).toHaveLength(18);
  expect(result).toMatchObject({candidates:6,assessed:0,status:"partial"});
+});
+
+it("reserves discovery priority for very active stocks before they become top price movers",()=>{
+ const candidates:Record<string,MomentumBar>=Object.fromEntries(Array.from({length:18},(_,i)=>["P"+i,{...bar(29,10.5-i*.01),volume:1000}]));
+ candidates.ACTIVE={...bar(29,10.01),volume:500000};
+ const result=selectScanCandidates(candidates,now,[],18);
+ expect(result).toHaveLength(18);
+ expect(result.slice(0,6)).toContain("ACTIVE");
+ expect(result.slice(0,6)).toContain("P0");
+});
+
+it("computes multi-session and premarket context from verified IEX evidence",()=>{
+ const current={AAA:Array.from({length:30},(_,i)=>bar(i,11))};
+ const days=["2026-11-25","2026-11-27","2026-11-30","2026-12-01","2026-12-02"];
+ const history=days.map(date=>({sessionDate:date,sessionStartTimestamp:date+"T14:30:00.000Z",bars:Array.from({length:30},(_,i)=>({...bar(i),timestamp:new Date(Date.parse(date+"T14:30:00Z")+i*60000).toISOString()}))}));
+ const daily=days.map(sessionDate=>({sessionDate,close:10,volume:100000,vwap:null}));
+ const premarket=[{...bar(-10,10.2),open:10},{...bar(-1,10.5),open:10.2}];
+ const [row]=buildScannerObservations(["AAA"],current,{AAA:history},{AAA:daily},[],now,{AAA:premarket});
+ expect(row.sessionContext).toMatchObject({return2d:expect.closeTo(.1),return5d:expect.closeTo(.1),premarket:{observedBars:2,volume:2000,returnFromFirstTrade:expect.closeTo(.05)}});
+ const [without]=buildScannerObservations(["AAA"],current,{AAA:history},{AAA:daily},[],now);
+ expect(without.sessionContext?.premarket).toBeNull();
 });

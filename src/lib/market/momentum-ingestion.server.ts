@@ -6,7 +6,7 @@ import {readMomentumSignals} from "./momentum-store.server";
 import {marketSessionDate,previousMarketSessionDate} from "../studio/market-session";
 import {momentumScanSlot,regularSessionBounds} from "./momentum-scan-slot";
 import {claimMomentumScan,completeMomentumScan,type ScanMetrics,type ScanResult} from "./momentum-scan-status.server";
-import {DEFAULT_MOMENTUM_THRESHOLDS,type MomentumBar} from "./momentum-engine";
+import {DEFAULT_MOMENTUM_THRESHOLDS,type MomentumBar,type MomentumSessionContext} from "./momentum-engine";
 export {momentumScanSlot} from "./momentum-scan-slot";
 const MAX_UNIVERSE=4500,MINUTE=60000;
 export const MAX_CANDIDATES=6,MAX_DISCOVERY_CANDIDATES=18,MAX_HISTORY_CANDIDATES=12;
@@ -17,13 +17,17 @@ const symbolPattern=/^[A-Z][A-Z0-9.-]{0,14}$/;
 function completed(bar:MomentumBar,now:Date){
  const t=Date.parse(bar.timestamp);return Number.isFinite(t)&&t%MINUTE===0&&t+MINUTE<=now.valueOf()&&now.valueOf()-t<=180000;
 }
-export function selectScanCandidates(bars:Record<string,MomentumBar>,now:Date,previous:string[]=[],limit=MAX_CANDIDATES):string[]{
+export function selectScanCandidates(bars:Record<string,MomentumBar>,now:Date,previous:string[]=[],limit=MAX_CANDIDATES,mode:"price"|"mixed"="mixed"):string[]{
  const ranked=Object.entries(bars).filter(([symbol,b])=>symbolPattern.test(symbol)&&completed(b,now)&&b.open>0&&b.close>0&&b.volume>0)
-  .map(([symbol,b])=>({symbol,priority:Math.abs(Math.log(b.close/b.open))*Math.log1p(b.close*b.volume)}))
+  .map(([symbol,b])=>({symbol,turnover:b.close*b.volume,priority:Math.abs(Math.log(b.close/b.open))*Math.log1p(b.close*b.volume)}))
   .sort((a,b)=>b.priority-a.priority||a.symbol.localeCompare(b.symbol));
  const cap=Math.min(MAX_DISCOVERY_CANDIDATES,Math.max(0,Math.floor(limit))),eligible=new Set(ranked.map(b=>b.symbol));
  const retained=previous.filter(s=>eligible.has(s)).slice(0,Math.min(2,Math.floor(cap/3)));
- return [...new Set([...ranked.slice(0,Math.min(cap,MAX_CANDIDATES)-retained.length).map(b=>b.symbol),...retained,...ranked.map(b=>b.symbol)])].slice(0,cap);
+ if(mode==="price"||cap<=MAX_CANDIDATES)return [...new Set([...ranked.slice(0,Math.min(cap,MAX_CANDIDATES)-retained.length).map(b=>b.symbol),...retained,...ranked.map(b=>b.symbol)])].slice(0,cap);
+ const active=cap>MAX_CANDIDATES?ranked.slice().sort((a,b)=>b.turnover-a.turnover||a.symbol.localeCompare(b.symbol)):[];
+ const directional=ranked.filter(b=>!retained.includes(b.symbol)).slice(0,Math.min(cap,MAX_CANDIDATES)-retained.length-(active.length?2:0)).map(b=>b.symbol);
+ const activeFirst=active.filter(b=>!directional.includes(b.symbol)&&!retained.includes(b.symbol)).slice(0,2).map(b=>b.symbol);
+ return [...new Set([...directional,...retained,...activeFirst,...ranked.slice(0,10).map(b=>b.symbol),...active.slice(0,6).map(b=>b.symbol),...ranked.map(b=>b.symbol)])].slice(0,cap);
 }
 /** Current-session coverage screen; no older bar may substitute for a missing minute. */
 export function selectHistoryCandidates(symbols:string[],current:Hist,now:Date):string[]{
@@ -34,10 +38,12 @@ export function selectHistoryCandidates(symbols:string[],current:Hist,now:Date):
   return tail.every((bar,i)=>i===0||Date.parse(bar.timestamp)-Date.parse(tail[i-1].timestamp)===MINUTE);
  }).slice(0,MAX_HISTORY_CANDIDATES);
 }
-export function buildScannerObservations(symbols:string[],current:Hist,history:Prior,daily:Daily,splitSymbols:string[],now:Date):MomentumCandidateObservation[]{
+export function buildScannerObservations(symbols:string[],current:Hist,history:Prior,daily:Daily,splitSymbols:string[],now:Date,premarket:Hist={}):MomentumCandidateObservation[]{
  const date=marketSessionDate(now),bounds=date?regularSessionBounds(date):null;
  if(!date||!bounds)return [];
  const excluded=new Set(splitSymbols);
+ const dates:string[]=[];let previous=previousMarketSessionDate(now);
+ for(let i=0;i<5&&previous;i++){dates.push(previous);previous=previousMarketSessionDate(new Date(previous+"T17:00:00Z"));}
  const result:MomentumCandidateObservation[]=[];
  for(const symbol of symbols){
   const bars=current[symbol]??[],latest=bars.at(-1);
@@ -47,7 +53,13 @@ export function buildScannerObservations(symbols:string[],current:Hist,history:P
   const prior=[...new Map((history[symbol]??[]).map(s=>[s.sessionDate,s])).values()].filter(s=>{const b=regularSessionBounds(s.sessionDate);return b&&b.end-b.start>minute*MINUTE;});
   const baseline=computeMomentumBaseline(date,minute,prior,daily[symbol]??[],{lookbackSessions:7,minimumSamples:5});
   if(baseline.status!=="ok")continue;
-  result.push({symbol,sessionStartTimestamp:new Date(bounds.start).toISOString(),sessionBars:bars,baseline,spreadBps:null,maxBarAgeSeconds:180});
+  const dailyClose=(n:number)=>{
+   const price=(daily[symbol]??[]).find(b=>b.sessionDate===dates[n-1])?.close;
+   return price&&Number.isFinite(price)&&price>0?latest.close/price-1:null;
+  };
+  const pre=(premarket[symbol]??[]).filter(b=>Date.parse(b.timestamp)>=bounds.start-330*MINUTE&&Date.parse(b.timestamp)+MINUTE<=bounds.start&&b.open>0&&b.close>0&&b.volume>0);
+  const sessionContext:MomentumSessionContext={return2d:dailyClose(2),return5d:dailyClose(5),premarket:pre.length?{observedBars:pre.length,volume:pre.reduce((sum,b)=>sum+b.volume,0),returnFromFirstTrade:pre.length>1?pre.at(-1)!.close/pre[0].open-1:null,lastAt:new Date(Date.parse(pre.at(-1)!.timestamp)+MINUTE).toISOString()}:null};
+  result.push({symbol,sessionContext,sessionStartTimestamp:new Date(bounds.start).toISOString(),sessionBars:bars,baseline,spreadBps:null,maxBarAgeSeconds:180});
  }
  return result;
 }
@@ -112,7 +124,7 @@ async function splitCheck(symbols:string[],earliest:string,date:string,auth:Auth
  }
  return [...flagged];
 }
-/** Up to 18 current-session candidates, twelve baseline candidates, six full assessments. Still at most ten provider requests. */
+/** Up to 18 current-session candidates, twelve baseline candidates, six full assessments. At most eleven provider requests; the optional premarket context is separate from scoring. */
 export async function fetchMomentumObservations(symbols:string[],now:Date,deps:ProviderDeps={}):Promise<MomentumCandidateObservation[]>{
  const date=marketSessionDate(now),bounds=date?regularSessionBounds(date):null,env=deps.env??process.env,fetcher=deps.fetcher??fetch;
  if(!date||!bounds||!env.ALPACA_API_KEY||!env.ALPACA_API_SECRET||!symbols.length||symbols.length>MAX_DISCOVERY_CANDIDATES||symbols.some(s=>!symbolPattern.test(s))||new Set(symbols).size!==symbols.length)return [];
@@ -126,7 +138,7 @@ export async function fetchMomentumObservations(symbols:string[],now:Date,deps:P
  const current=await minuteBars(unsplit,bounds.start,end,auth,fetcher);
  const eligible=selectHistoryCandidates(unsplit,current,now);if(!eligible.length)return [];
  const history:Prior=Object.fromEntries(eligible.map(s=>[s,[]]));
- const daily=await dailyBars(eligible,dates,date,auth,fetcher);
+ const [daily,premarket]=await Promise.all([dailyBars(eligible,dates,date,auth,fetcher),minuteBars(eligible,bounds.start-330*MINUTE,bounds.start,auth,fetcher).catch(()=>({} as Hist))]);
  for(let i=0;i<dates.length;i+=3){
   const group=dates.slice(i,i+3);
   const loaded=await Promise.allSettled(group.map(async sessionDate=>{
@@ -135,7 +147,7 @@ export async function fetchMomentumObservations(symbols:string[],now:Date,deps:P
   }));
   for(const item of loaded){if(item.status!=="fulfilled")continue;const session=item.value;for(const s of eligible)if(session.bars[s]?.length)history[s].push({sessionDate:session.sessionDate,sessionStartTimestamp:session.sessionStartTimestamp,bars:session.bars[s]});}
  }
- return buildScannerObservations(eligible,current,history,daily,flagged,now).slice(0,MAX_CANDIDATES);
+ return buildScannerObservations(eligible,current,history,daily,flagged,now,premarket).slice(0,MAX_CANDIDATES);
 }
 type Deps={
  clock?:()=>Date;claim?:(slot:string)=>Promise<"claimed"|"already-run"|"unavailable">;complete?:(slot:string,metrics:ScanMetrics)=>Promise<boolean>;

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { StoredOutcome } from "../lib/market/momentum-outcomes.server";
 import type { ScanStatus } from "../lib/market/momentum-scan-status.server";
+import {MomentumValidation} from "./momentum-validation";
+import {PATTERN_NAMES,type PatternId} from "../lib/market/classical-patterns";
 import { PaperMomentumMonitor } from "./paper-momentum-monitor";
 
 type SignalTab = "all" | "early" | "breakout" | "extended" | "reversal";
@@ -52,6 +54,8 @@ function StatusDot({ tone = "muted" }: { tone?: string }) {
 function SignalRow({ signal }: { signal: Signal }) {
   const features = signal.features;
   const tone = stageTone(signal.stage);
+  const context=features.sessionContext as {return2d?:number|null;return5d?:number|null;premarket?:{observedBars?:number;returnFromFirstTrade?:number|null;volume?:number}|null}|undefined;
+  const patterns=(features.patternContext as {patterns?:{id:PatternId;minutes:number;direction:string}[]}|undefined)?.patterns;
   return <article className="grid gap-3 border-b border-[var(--line)] py-3 last:border-0 sm:grid-cols-[minmax(130px,1.1fr)_minmax(105px,.8fr)_minmax(180px,1.5fr)_minmax(130px,1fr)] sm:items-center">
     <div className="min-w-0">
       <div className="flex items-center gap-2">
@@ -74,6 +78,10 @@ function SignalRow({ signal }: { signal: Signal }) {
     <div className="flex flex-wrap gap-1">
       {signal.riskFlags.length ? signal.riskFlags.map(flag => <span key={flag} className="rounded-md bg-amber-500/10 px-2 py-1 text-[10px] text-amber-600">{flag.replaceAll("-", " ")}</span>) : <span className="muted text-[11px]">No supplied risk flags</span>}
     </div>
+    {(context||Array.isArray(patterns))&&<div className="sm:col-span-4 muted text-[11px] flex flex-wrap gap-x-3 gap-y-1">
+      {context&&<><span>2-session {percent(context.return2d)}</span><span>5-session {percent(context.return5d)}</span><span>Premarket IEX {context.premarket?percent(context.premarket.returnFromFirstTrade)+" · "+context.premarket.observedBars+" observed bars":"unavailable"}</span></>}
+      {Array.isArray(patterns)&&patterns.filter(p=>p&&typeof p.id==="string"&&Object.hasOwn(PATTERN_NAMES,p.id)&&[1,5].includes(p.minutes)).map((p,i)=><span key={i}>{PATTERN_NAMES[p.id]} · {p.minutes}m (as of scan)</span>)}
+    </div>}
   </article>;
 }
 export function MomentumRadar() {
@@ -188,7 +196,7 @@ export function MomentumRadar() {
       <div className="grid grid-cols-2 gap-px bg-[var(--line)] sm:grid-cols-4">
         {[
           ["Discovery coverage", scan ? scan.requested.toLocaleString() + " / " + scan.universe.toLocaleString() : "Awaiting scan", "Eligible directory; free IEX venue"],
-          ["Fresh bars", scan ? scan.fresh.toLocaleString() : "N/A", "Only completed recent IEX bars"],
+          ["Fresh bars", scan ? scan.fresh.toLocaleString()+" / "+scan.requested.toLocaleString() : "N/A", "Recent completed IEX bars; not full market coverage"],
           ["Candidates assessed", scan ? scan.assessed + " / " + scan.candidates : "N/A", "Up to 18 screened; six assessed"],
           ["Signals stored", scan ? scan.stored + " / " + scan.detected : "N/A", "Detected in last scan"],
         ].map(([label, value, detail]) => <div key={label} className="bg-[var(--panel)] p-3 sm:p-4">
@@ -238,6 +246,7 @@ export function MomentumRadar() {
       </div>}
     </section>
 
+    <MomentumValidation events={feed.events} outcomes={feed.outcomes} ready={feed.outcomeReadStatus==="ready"}/>
     <details className="panel p-4">
       <summary className="cursor-pointer font-semibold text-sm">Historical validation · experimental signals</summary>
       <p className="muted mt-2 text-xs">20 fixed US stocks, Nov 9 to Dec 2, 2026; 17 sessions, 123,520 IEX minute bars. Ten later sessions evaluated against 74,400 delayed consolidated SIP bars. No future data used to score signals.</p>

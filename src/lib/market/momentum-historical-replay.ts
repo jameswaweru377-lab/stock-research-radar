@@ -7,7 +7,7 @@ const MINUTE=60000;
 import {measureForwardPath,type ForwardPath} from "./momentum-forward-path";
 export {measureForwardPath,type ForwardPath} from "./momentum-forward-path";
 export type ReplayRow=ForwardPath&{date:string;slot:string;symbol:string;stage:MomentumStage;score:number|null};
-type Mode="legacy"|"coverage"|"movers";
+type Mode="legacy"|"coverage"|"movers"|"mixed";
 type Sessions=Record<string,Record<string,MomentumBar[]>>;
 type Daily=Record<string,HistoricalDailyBar[]>;
 /** Intraday positive movers against the most recent completed prior day's close. */
@@ -19,7 +19,7 @@ export function rankCohortMovers(fresh:Record<string,MomentumBar>,priorClose:Rec
 }
 
 /** Fixed-cohort, no-lookahead diagnostic. The legacy and coverage modes use the same discovery priority.
- * Mover mode benchmarks same-session gainers within the cohort, not the full US SIP ranking.
+ * Mixed mode uses the separate activity-priority lane. Mover mode benchmarks same-session gainers within the cohort, not the full US SIP ranking.
  * Outcomes are mark movements, not executions; each signal stage is counted at most once per symbol/day.
  */
 export function replayMomentumCohort(sessions:Sessions,daily:Daily,testDates:string[],symbols:string[],options:{mode?:Mode;outcomeSessions?:Sessions}={}){
@@ -38,7 +38,7 @@ export function replayMomentumCohort(sessions:Sessions,daily:Daily,testDates:str
    const current=Object.fromEntries(symbols.map(s=>[s,(sessions[date]?.[s]??[]).filter(b=>Date.parse(b.timestamp)+MINUTE<=time)]));
    const fresh=Object.fromEntries(symbols.flatMap(s=>current[s].length?[[s,current[s].at(-1)!]]:[]));
    const retained=[...lastSignals.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([symbol])=>symbol);
-   const ranked=mode==="movers"?rankCohortMovers(fresh,priorClose,now).slice(0,MAX_DISCOVERY_CANDIDATES):selectScanCandidates(fresh,now,retained,mode==="coverage"?MAX_DISCOVERY_CANDIDATES:MAX_CANDIDATES);
+   const ranked=mode==="movers"?rankCohortMovers(fresh,priorClose,now).slice(0,MAX_DISCOVERY_CANDIDATES):selectScanCandidates(fresh,now,retained,mode==="coverage"||mode==="mixed"?MAX_DISCOVERY_CANDIDATES:MAX_CANDIDATES,mode==="mixed"?"mixed":"price");
    candidateCount+=Math.min(MAX_CANDIDATES,ranked.length);
    const candidates=mode==="legacy"?ranked:selectHistoryCandidates(ranked,current,now);
    let count=0;

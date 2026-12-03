@@ -1,3 +1,4 @@
+import {analyzePatternTimeframes} from "./classical-patterns";
 /** Owner-only, bounded IEX snapshot sampler. REST sampling is not a consolidated tick stream. */
 import { unstable_cache } from "next/cache";
 import { getAlpacaMarketMovers, MAX_SIP_RANK_AGE_MS, type MarketMoversResult } from "./alpaca-movers";
@@ -173,7 +174,10 @@ export async function getTopMoverPaperFeed(deps:Deps={}):Promise<TopMoverPaperFe
     const tradeAt=time(trade?.t),quoteAt=time(quote?.t);
     if(tradeAt&&positive(trade?.p)&&sessionTime(tradeAt,evaluated,sessionDate,bounds.start))row.trade={price:trade.p,at:tradeAt};
     if(quoteAt&&positive(quote?.bp)&&positive(quote?.ap)&&quote.ap>=quote.bp&&sessionTime(quoteAt,evaluated,sessionDate,bounds.start))row.quote={bid:quote.bp,ask:quote.ap,at:quoteAt};
-    if(!row.reason)row.features=analyzeClosedBars(current[row.symbol]??[],warmup[row.symbol]??[],new Date(bounds.start).toISOString(),evaluated.valueOf());
+    if(!row.reason){
+      row.features=analyzeClosedBars(current[row.symbol]??[],warmup[row.symbol]??[],new Date(bounds.start).toISOString(),evaluated.valueOf());
+      row.patternContext=analyzePatternTimeframes(current[row.symbol]??[],bounds.start,evaluated.valueOf());
+    }
     if(!market.coverage.corporateActionsVerified)row.reason="Corporate-action coverage is not verified.";
   }
   // An upstream request crossing the closing bell cannot publish an active session signal.

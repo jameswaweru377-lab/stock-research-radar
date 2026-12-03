@@ -1,0 +1,1402 @@
+{
+  "dates": [
+    "2026-11-25",
+    "2026-11-27",
+    "2026-11-30",
+    "2026-12-01",
+    "2026-12-02"
+  ],
+  "symbols": [
+    "AAPL",
+    "ARQQ",
+    "BTQ",
+    "IONQ",
+    "LAES",
+    "NVDA",
+    "QXL",
+    "RETO",
+    "SLGL",
+    "TSLA"
+  ],
+  "expected": 17700,
+  "iex": 10443,
+  "sip": 14422,
+  "patterns": [
+    {
+      "id": "morning-star",
+      "frames": [
+        {
+          "minutes": 1,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 10,
+              "measured": 9,
+              "matched": 4,
+              "opposite": 5,
+              "flat": 0,
+              "missing": 1,
+              "neutral": 0,
+              "directionalRate": 0.4444444444444444,
+              "meanDirectedReturn": 7.966200515734872e-06
+            },
+            {
+              "minutes": 15,
+              "total": 10,
+              "measured": 9,
+              "matched": 4,
+              "opposite": 5,
+              "flat": 0,
+              "missing": 1,
+              "neutral": 0,
+              "directionalRate": 0.4444444444444444,
+              "meanDirectedReturn": -4.0741166519925936e-05
+            },
+            {
+              "minutes": 60,
+              "total": 10,
+              "measured": 8,
+              "matched": 6,
+              "opposite": 2,
+              "flat": 0,
+              "missing": 2,
+              "neutral": 0,
+              "directionalRate": 0.75,
+              "meanDirectedReturn": 0.0011572220262497518
+            }
+          ]
+        },
+        {
+          "minutes": 5,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 1,
+              "measured": 1,
+              "matched": 1,
+              "opposite": 0,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 1,
+              "meanDirectedReturn": 0.0016768207478621289
+            },
+            {
+              "minutes": 15,
+              "total": 1,
+              "measured": 1,
+              "matched": 0,
+              "opposite": 1,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0,
+              "meanDirectedReturn": -0.0006288077804481595
+            },
+            {
+              "minutes": 60,
+              "total": 1,
+              "measured": 1,
+              "matched": 1,
+              "opposite": 0,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 1,
+              "meanDirectedReturn": 0.001900396847577035
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evening-star",
+      "frames": [
+        {
+          "minutes": 1,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 14,
+              "measured": 14,
+              "matched": 10,
+              "opposite": 4,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.7142857142857143,
+              "meanDirectedReturn": 0.0018058298662014804
+            },
+            {
+              "minutes": 15,
+              "total": 14,
+              "measured": 13,
+              "matched": 7,
+              "opposite": 6,
+              "flat": 0,
+              "missing": 1,
+              "neutral": 0,
+              "directionalRate": 0.5384615384615384,
+              "meanDirectedReturn": -0.0019032687450123004
+            },
+            {
+              "minutes": 60,
+              "total": 14,
+              "measured": 13,
+              "matched": 4,
+              "opposite": 9,
+              "flat": 0,
+              "missing": 1,
+              "neutral": 0,
+              "directionalRate": 0.3076923076923077,
+              "meanDirectedReturn": -0.008009824298381792
+            }
+          ]
+        },
+        {
+          "minutes": 5,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 6,
+              "measured": 6,
+              "matched": 3,
+              "opposite": 3,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.5,
+              "meanDirectedReturn": -0.0019691253257216137
+            },
+            {
+              "minutes": 15,
+              "total": 6,
+              "measured": 6,
+              "matched": 1,
+              "opposite": 4,
+              "flat": 1,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.16666666666666666,
+              "meanDirectedReturn": -0.0005266113798978825
+            },
+            {
+              "minutes": 60,
+              "total": 6,
+              "measured": 6,
+              "matched": 1,
+              "opposite": 5,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.16666666666666666,
+              "meanDirectedReturn": -0.00044898845393107994
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hammer",
+      "frames": [
+        {
+          "minutes": 1,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 19,
+              "measured": 19,
+              "matched": 12,
+              "opposite": 7,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.631578947368421,
+              "meanDirectedReturn": 0.0018615599547088715
+            },
+            {
+              "minutes": 15,
+              "total": 19,
+              "measured": 19,
+              "matched": 11,
+              "opposite": 8,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.5789473684210527,
+              "meanDirectedReturn": 0.003524187203106409
+            },
+            {
+              "minutes": 60,
+              "total": 19,
+              "measured": 18,
+              "matched": 10,
+              "opposite": 8,
+              "flat": 0,
+              "missing": 1,
+              "neutral": 0,
+              "directionalRate": 0.5555555555555556,
+              "meanDirectedReturn": 0.0063948621431503695
+            }
+          ]
+        },
+        {
+          "minutes": 5,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 8,
+              "measured": 8,
+              "matched": 6,
+              "opposite": 2,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.75,
+              "meanDirectedReturn": 0.0024316579336002703
+            },
+            {
+              "minutes": 15,
+              "total": 8,
+              "measured": 7,
+              "matched": 5,
+              "opposite": 2,
+              "flat": 0,
+              "missing": 1,
+              "neutral": 0,
+              "directionalRate": 0.7142857142857143,
+              "meanDirectedReturn": 0.004982648805990848
+            },
+            {
+              "minutes": 60,
+              "total": 8,
+              "measured": 6,
+              "matched": 4,
+              "opposite": 2,
+              "flat": 0,
+              "missing": 2,
+              "neutral": 0,
+              "directionalRate": 0.6666666666666666,
+              "meanDirectedReturn": 0.011363720564470511
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shooting-star",
+      "frames": [
+        {
+          "minutes": 1,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 22,
+              "measured": 22,
+              "matched": 14,
+              "opposite": 8,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.6363636363636364,
+              "meanDirectedReturn": 0.0020005797103352123
+            },
+            {
+              "minutes": 15,
+              "total": 22,
+              "measured": 20,
+              "matched": 13,
+              "opposite": 7,
+              "flat": 0,
+              "missing": 2,
+              "neutral": 0,
+              "directionalRate": 0.65,
+              "meanDirectedReturn": 8.047029075409218e-05
+            },
+            {
+              "minutes": 60,
+              "total": 22,
+              "measured": 20,
+              "matched": 14,
+              "opposite": 6,
+              "flat": 0,
+              "missing": 2,
+              "neutral": 0,
+              "directionalRate": 0.7,
+              "meanDirectedReturn": 0.004053829658010899
+            }
+          ]
+        },
+        {
+          "minutes": 5,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 10,
+              "measured": 10,
+              "matched": 7,
+              "opposite": 3,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.7,
+              "meanDirectedReturn": 0.0008202554930871742
+            },
+            {
+              "minutes": 15,
+              "total": 10,
+              "measured": 9,
+              "matched": 6,
+              "opposite": 3,
+              "flat": 0,
+              "missing": 1,
+              "neutral": 0,
+              "directionalRate": 0.6666666666666666,
+              "meanDirectedReturn": -0.0005351327417286229
+            },
+            {
+              "minutes": 60,
+              "total": 10,
+              "measured": 8,
+              "matched": 3,
+              "opposite": 5,
+              "flat": 0,
+              "missing": 2,
+              "neutral": 0,
+              "directionalRate": 0.375,
+              "meanDirectedReturn": -0.01113076801363054
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bullish-engulfing",
+      "frames": [
+        {
+          "minutes": 1,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 21,
+              "measured": 21,
+              "matched": 11,
+              "opposite": 10,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.5238095238095238,
+              "meanDirectedReturn": -0.0012513189803282907
+            },
+            {
+              "minutes": 15,
+              "total": 21,
+              "measured": 21,
+              "matched": 13,
+              "opposite": 7,
+              "flat": 1,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.6190476190476191,
+              "meanDirectedReturn": 9.620006554717218e-05
+            },
+            {
+              "minutes": 60,
+              "total": 21,
+              "measured": 20,
+              "matched": 13,
+              "opposite": 7,
+              "flat": 0,
+              "missing": 1,
+              "neutral": 0,
+              "directionalRate": 0.65,
+              "meanDirectedReturn": 0.005247889705523301
+            }
+          ]
+        },
+        {
+          "minutes": 5,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 10,
+              "measured": 10,
+              "matched": 8,
+              "opposite": 2,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.8,
+              "meanDirectedReturn": 0.0004647036602018928
+            },
+            {
+              "minutes": 15,
+              "total": 10,
+              "measured": 9,
+              "matched": 6,
+              "opposite": 3,
+              "flat": 0,
+              "missing": 1,
+              "neutral": 0,
+              "directionalRate": 0.6666666666666666,
+              "meanDirectedReturn": -0.00020868684404827686
+            },
+            {
+              "minutes": 60,
+              "total": 10,
+              "measured": 8,
+              "matched": 4,
+              "opposite": 4,
+              "flat": 0,
+              "missing": 2,
+              "neutral": 0,
+              "directionalRate": 0.5,
+              "meanDirectedReturn": 0.0013772175119335373
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bearish-engulfing",
+      "frames": [
+        {
+          "minutes": 1,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 23,
+              "measured": 23,
+              "matched": 9,
+              "opposite": 14,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.391304347826087,
+              "meanDirectedReturn": -0.003072637878445091
+            },
+            {
+              "minutes": 15,
+              "total": 23,
+              "measured": 23,
+              "matched": 10,
+              "opposite": 12,
+              "flat": 1,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.43478260869565216,
+              "meanDirectedReturn": -0.008365270777613539
+            },
+            {
+              "minutes": 60,
+              "total": 23,
+              "measured": 22,
+              "matched": 7,
+              "opposite": 15,
+              "flat": 0,
+              "missing": 1,
+              "neutral": 0,
+              "directionalRate": 0.3181818181818182,
+              "meanDirectedReturn": -0.011319861870512564
+            }
+          ]
+        },
+        {
+          "minutes": 5,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 17,
+              "measured": 17,
+              "matched": 6,
+              "opposite": 11,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.35294117647058826,
+              "meanDirectedReturn": -0.000879663801312475
+            },
+            {
+              "minutes": 15,
+              "total": 17,
+              "measured": 17,
+              "matched": 6,
+              "opposite": 11,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.35294117647058826,
+              "meanDirectedReturn": -0.002401673722096464
+            },
+            {
+              "minutes": 60,
+              "total": 17,
+              "measured": 17,
+              "matched": 6,
+              "opposite": 11,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.35294117647058826,
+              "meanDirectedReturn": -0.0005688807890969908
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "doji",
+      "frames": [
+        {
+          "minutes": 1,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 29,
+              "measured": 0,
+              "matched": 0,
+              "opposite": 0,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 29,
+              "directionalRate": null,
+              "meanDirectedReturn": null
+            },
+            {
+              "minutes": 15,
+              "total": 29,
+              "measured": 0,
+              "matched": 0,
+              "opposite": 0,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 29,
+              "directionalRate": null,
+              "meanDirectedReturn": null
+            },
+            {
+              "minutes": 60,
+              "total": 29,
+              "measured": 0,
+              "matched": 0,
+              "opposite": 0,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 29,
+              "directionalRate": null,
+              "meanDirectedReturn": null
+            }
+          ]
+        },
+        {
+          "minutes": 5,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 23,
+              "measured": 0,
+              "matched": 0,
+              "opposite": 0,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 23,
+              "directionalRate": null,
+              "meanDirectedReturn": null
+            },
+            {
+              "minutes": 15,
+              "total": 23,
+              "measured": 0,
+              "matched": 0,
+              "opposite": 0,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 23,
+              "directionalRate": null,
+              "meanDirectedReturn": null
+            },
+            {
+              "minutes": 60,
+              "total": 23,
+              "measured": 0,
+              "matched": 0,
+              "opposite": 0,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 23,
+              "directionalRate": null,
+              "meanDirectedReturn": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "double-top",
+      "frames": [
+        {
+          "minutes": 1,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 17,
+              "measured": 17,
+              "matched": 7,
+              "opposite": 10,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.4117647058823529,
+              "meanDirectedReturn": -0.0003080394741317748
+            },
+            {
+              "minutes": 15,
+              "total": 17,
+              "measured": 17,
+              "matched": 5,
+              "opposite": 12,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.29411764705882354,
+              "meanDirectedReturn": -0.0018024071934440444
+            },
+            {
+              "minutes": 60,
+              "total": 17,
+              "measured": 17,
+              "matched": 3,
+              "opposite": 14,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.17647058823529413,
+              "meanDirectedReturn": -0.006819857410190318
+            }
+          ]
+        },
+        {
+          "minutes": 5,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 6,
+              "measured": 6,
+              "matched": 1,
+              "opposite": 5,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.16666666666666666,
+              "meanDirectedReturn": -0.00274182286271224
+            },
+            {
+              "minutes": 15,
+              "total": 6,
+              "measured": 5,
+              "matched": 1,
+              "opposite": 4,
+              "flat": 0,
+              "missing": 1,
+              "neutral": 0,
+              "directionalRate": 0.2,
+              "meanDirectedReturn": -0.007518054568130661
+            },
+            {
+              "minutes": 60,
+              "total": 6,
+              "measured": 4,
+              "matched": 1,
+              "opposite": 3,
+              "flat": 0,
+              "missing": 2,
+              "neutral": 0,
+              "directionalRate": 0.25,
+              "meanDirectedReturn": -0.008872472934066983
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "double-bottom",
+      "frames": [
+        {
+          "minutes": 1,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 22,
+              "measured": 22,
+              "matched": 12,
+              "opposite": 10,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.5454545454545454,
+              "meanDirectedReturn": 0.0004279397012088217
+            },
+            {
+              "minutes": 15,
+              "total": 22,
+              "measured": 22,
+              "matched": 14,
+              "opposite": 8,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.6363636363636364,
+              "meanDirectedReturn": 0.003311481939656837
+            },
+            {
+              "minutes": 60,
+              "total": 22,
+              "measured": 21,
+              "matched": 17,
+              "opposite": 4,
+              "flat": 0,
+              "missing": 1,
+              "neutral": 0,
+              "directionalRate": 0.8095238095238095,
+              "meanDirectedReturn": 0.0049208453429855255
+            }
+          ]
+        },
+        {
+          "minutes": 5,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 8,
+              "measured": 8,
+              "matched": 7,
+              "opposite": 1,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.875,
+              "meanDirectedReturn": 0.0012703242950808241
+            },
+            {
+              "minutes": 15,
+              "total": 8,
+              "measured": 7,
+              "matched": 5,
+              "opposite": 2,
+              "flat": 0,
+              "missing": 1,
+              "neutral": 0,
+              "directionalRate": 0.7142857142857143,
+              "meanDirectedReturn": 0.002761319665560813
+            },
+            {
+              "minutes": 60,
+              "total": 8,
+              "measured": 5,
+              "matched": 4,
+              "opposite": 1,
+              "flat": 0,
+              "missing": 3,
+              "neutral": 0,
+              "directionalRate": 0.8,
+              "meanDirectedReturn": 0.007072981000117928
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bull-flag",
+      "frames": [
+        {
+          "minutes": 1,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 11,
+              "measured": 11,
+              "matched": 6,
+              "opposite": 5,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.5454545454545454,
+              "meanDirectedReturn": 0.0018168849982805374
+            },
+            {
+              "minutes": 15,
+              "total": 11,
+              "measured": 11,
+              "matched": 6,
+              "opposite": 5,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.5454545454545454,
+              "meanDirectedReturn": 0.005050798891468089
+            },
+            {
+              "minutes": 60,
+              "total": 11,
+              "measured": 10,
+              "matched": 6,
+              "opposite": 4,
+              "flat": 0,
+              "missing": 1,
+              "neutral": 0,
+              "directionalRate": 0.6,
+              "meanDirectedReturn": 0.011399767162348352
+            }
+          ]
+        },
+        {
+          "minutes": 5,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 2,
+              "measured": 2,
+              "matched": 1,
+              "opposite": 1,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.5,
+              "meanDirectedReturn": 5.730733336956062e-05
+            },
+            {
+              "minutes": 15,
+              "total": 2,
+              "measured": 2,
+              "matched": 1,
+              "opposite": 1,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.5,
+              "meanDirectedReturn": 4.842508528274392e-05
+            },
+            {
+              "minutes": 60,
+              "total": 2,
+              "measured": 2,
+              "matched": 0,
+              "opposite": 2,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0,
+              "meanDirectedReturn": -0.0003118120299145377
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bear-flag",
+      "frames": [
+        {
+          "minutes": 1,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 12,
+              "measured": 12,
+              "matched": 3,
+              "opposite": 9,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.25,
+              "meanDirectedReturn": -0.0006299662026142405
+            },
+            {
+              "minutes": 15,
+              "total": 12,
+              "measured": 12,
+              "matched": 2,
+              "opposite": 10,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.16666666666666666,
+              "meanDirectedReturn": -0.0058372467895068765
+            },
+            {
+              "minutes": 60,
+              "total": 12,
+              "measured": 6,
+              "matched": 2,
+              "opposite": 4,
+              "flat": 0,
+              "missing": 6,
+              "neutral": 0,
+              "directionalRate": 0.3333333333333333,
+              "meanDirectedReturn": -0.004592518817256123
+            }
+          ]
+        },
+        {
+          "minutes": 5,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 0,
+              "measured": 0,
+              "matched": 0,
+              "opposite": 0,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": null,
+              "meanDirectedReturn": null
+            },
+            {
+              "minutes": 15,
+              "total": 0,
+              "measured": 0,
+              "matched": 0,
+              "opposite": 0,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": null,
+              "meanDirectedReturn": null
+            },
+            {
+              "minutes": 60,
+              "total": 0,
+              "measured": 0,
+              "matched": 0,
+              "opposite": 0,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": null,
+              "meanDirectedReturn": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "head-and-shoulders",
+      "frames": [
+        {
+          "minutes": 1,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 4,
+              "measured": 4,
+              "matched": 2,
+              "opposite": 2,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.5,
+              "meanDirectedReturn": -0.0023014928565590898
+            },
+            {
+              "minutes": 15,
+              "total": 4,
+              "measured": 4,
+              "matched": 1,
+              "opposite": 3,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.25,
+              "meanDirectedReturn": -0.007500951053055593
+            },
+            {
+              "minutes": 60,
+              "total": 4,
+              "measured": 4,
+              "matched": 1,
+              "opposite": 3,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.25,
+              "meanDirectedReturn": -0.01918281312039377
+            }
+          ]
+        },
+        {
+          "minutes": 5,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 0,
+              "measured": 0,
+              "matched": 0,
+              "opposite": 0,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": null,
+              "meanDirectedReturn": null
+            },
+            {
+              "minutes": 15,
+              "total": 0,
+              "measured": 0,
+              "matched": 0,
+              "opposite": 0,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": null,
+              "meanDirectedReturn": null
+            },
+            {
+              "minutes": 60,
+              "total": 0,
+              "measured": 0,
+              "matched": 0,
+              "opposite": 0,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": null,
+              "meanDirectedReturn": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "inverse-head-and-shoulders",
+      "frames": [
+        {
+          "minutes": 1,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 3,
+              "measured": 3,
+              "matched": 2,
+              "opposite": 1,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.6666666666666666,
+              "meanDirectedReturn": 0.002504815576871211
+            },
+            {
+              "minutes": 15,
+              "total": 3,
+              "measured": 3,
+              "matched": 1,
+              "opposite": 2,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.3333333333333333,
+              "meanDirectedReturn": 5.9936243957429504e-05
+            },
+            {
+              "minutes": 60,
+              "total": 3,
+              "measured": 3,
+              "matched": 2,
+              "opposite": 1,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": 0.6666666666666666,
+              "meanDirectedReturn": 0.004594771278572847
+            }
+          ]
+        },
+        {
+          "minutes": 5,
+          "results": [
+            {
+              "minutes": 5,
+              "total": 0,
+              "measured": 0,
+              "matched": 0,
+              "opposite": 0,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": null,
+              "meanDirectedReturn": null
+            },
+            {
+              "minutes": 15,
+              "total": 0,
+              "measured": 0,
+              "matched": 0,
+              "opposite": 0,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": null,
+              "meanDirectedReturn": null
+            },
+            {
+              "minutes": 60,
+              "total": 0,
+              "measured": 0,
+              "matched": 0,
+              "opposite": 0,
+              "flat": 0,
+              "missing": 0,
+              "neutral": 0,
+              "directionalRate": null,
+              "meanDirectedReturn": null
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "strategies": [
+    {
+      "id": "volume-breakout",
+      "results": [
+        {
+          "minutes": 5,
+          "total": 47,
+          "measured": 46,
+          "matched": 22,
+          "opposite": 23,
+          "flat": 1,
+          "missing": 1,
+          "neutral": 0,
+          "directionalRate": 0.4782608695652174,
+          "meanDirectedReturn": -0.001637642047385863
+        },
+        {
+          "minutes": 15,
+          "total": 47,
+          "measured": 46,
+          "matched": 20,
+          "opposite": 26,
+          "flat": 0,
+          "missing": 1,
+          "neutral": 0,
+          "directionalRate": 0.43478260869565216,
+          "meanDirectedReturn": -0.0018350915178842898
+        },
+        {
+          "minutes": 60,
+          "total": 47,
+          "measured": 44,
+          "matched": 24,
+          "opposite": 20,
+          "flat": 0,
+          "missing": 3,
+          "neutral": 0,
+          "directionalRate": 0.5454545454545454,
+          "meanDirectedReturn": -0.0026256494025955757
+        }
+      ]
+    },
+    {
+      "id": "ema-pullback",
+      "results": [
+        {
+          "minutes": 5,
+          "total": 44,
+          "measured": 44,
+          "matched": 20,
+          "opposite": 24,
+          "flat": 0,
+          "missing": 0,
+          "neutral": 0,
+          "directionalRate": 0.45454545454545453,
+          "meanDirectedReturn": 0.00011657376849956814
+        },
+        {
+          "minutes": 15,
+          "total": 44,
+          "measured": 42,
+          "matched": 22,
+          "opposite": 20,
+          "flat": 0,
+          "missing": 2,
+          "neutral": 0,
+          "directionalRate": 0.5238095238095238,
+          "meanDirectedReturn": -9.005604005018248e-05
+        },
+        {
+          "minutes": 60,
+          "total": 44,
+          "measured": 40,
+          "matched": 18,
+          "opposite": 22,
+          "flat": 0,
+          "missing": 4,
+          "neutral": 0,
+          "directionalRate": 0.45,
+          "meanDirectedReturn": 0.00550662731936202
+        }
+      ]
+    },
+    {
+      "id": "fair-value-gap",
+      "results": [
+        {
+          "minutes": 5,
+          "total": 46,
+          "measured": 46,
+          "matched": 28,
+          "opposite": 18,
+          "flat": 0,
+          "missing": 0,
+          "neutral": 0,
+          "directionalRate": 0.6086956521739131,
+          "meanDirectedReturn": 0.001841395647894877
+        },
+        {
+          "minutes": 15,
+          "total": 46,
+          "measured": 46,
+          "matched": 24,
+          "opposite": 21,
+          "flat": 1,
+          "missing": 0,
+          "neutral": 0,
+          "directionalRate": 0.5217391304347826,
+          "meanDirectedReturn": 0.0021100365511491468
+        },
+        {
+          "minutes": 60,
+          "total": 46,
+          "measured": 46,
+          "matched": 24,
+          "opposite": 22,
+          "flat": 0,
+          "missing": 0,
+          "neutral": 0,
+          "directionalRate": 0.5217391304347826,
+          "meanDirectedReturn": 0.0019077676045373354
+        }
+      ]
+    },
+    {
+      "id": "liquidity-sweep",
+      "results": [
+        {
+          "minutes": 5,
+          "total": 33,
+          "measured": 31,
+          "matched": 16,
+          "opposite": 15,
+          "flat": 0,
+          "missing": 2,
+          "neutral": 0,
+          "directionalRate": 0.5161290322580645,
+          "meanDirectedReturn": -0.00017376465700235494
+        },
+        {
+          "minutes": 15,
+          "total": 33,
+          "measured": 31,
+          "matched": 15,
+          "opposite": 16,
+          "flat": 0,
+          "missing": 2,
+          "neutral": 0,
+          "directionalRate": 0.4838709677419355,
+          "meanDirectedReturn": -0.003714964075726912
+        },
+        {
+          "minutes": 60,
+          "total": 33,
+          "measured": 29,
+          "matched": 10,
+          "opposite": 19,
+          "flat": 0,
+          "missing": 4,
+          "neutral": 0,
+          "directionalRate": 0.3448275862068966,
+          "meanDirectedReturn": -0.006792546846385417
+        }
+      ]
+    },
+    {
+      "id": "macd-cross",
+      "results": [
+        {
+          "minutes": 5,
+          "total": 42,
+          "measured": 41,
+          "matched": 20,
+          "opposite": 21,
+          "flat": 0,
+          "missing": 1,
+          "neutral": 0,
+          "directionalRate": 0.4878048780487805,
+          "meanDirectedReturn": 0.0021392627094744287
+        },
+        {
+          "minutes": 15,
+          "total": 42,
+          "measured": 41,
+          "matched": 19,
+          "opposite": 21,
+          "flat": 1,
+          "missing": 1,
+          "neutral": 0,
+          "directionalRate": 0.4634146341463415,
+          "meanDirectedReturn": 0.0008031662350904391
+        },
+        {
+          "minutes": 60,
+          "total": 42,
+          "measured": 39,
+          "matched": 18,
+          "opposite": 21,
+          "flat": 0,
+          "missing": 3,
+          "neutral": 0,
+          "directionalRate": 0.46153846153846156,
+          "meanDirectedReturn": 0.007241484142403198
+        }
+      ]
+    }
+  ],
+  "overall": [
+    {
+      "minutes": 5,
+      "total": 298,
+      "measured": 245,
+      "matched": 132,
+      "opposite": 113,
+      "flat": 0,
+      "missing": 1,
+      "neutral": 52,
+      "directionalRate": 0.5387755102040817,
+      "meanDirectedReturn": 9.688516796590226e-05
+    },
+    {
+      "minutes": 15,
+      "total": 298,
+      "measured": 237,
+      "matched": 118,
+      "opposite": 116,
+      "flat": 3,
+      "missing": 9,
+      "neutral": 52,
+      "directionalRate": 0.4978902953586498,
+      "meanDirectedReturn": -0.0007747623027824134
+    },
+    {
+      "minutes": 60,
+      "total": 298,
+      "measured": 219,
+      "matched": 109,
+      "opposite": 110,
+      "flat": 0,
+      "missing": 27,
+      "neutral": 52,
+      "directionalRate": 0.4977168949771689,
+      "meanDirectedReturn": -0.000241682179827483
+    }
+  ]
+}
