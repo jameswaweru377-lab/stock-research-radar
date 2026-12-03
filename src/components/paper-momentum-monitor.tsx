@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { evaluatePaperSignal, PAPER_POLL_SECONDS, type PaperObservation, type PaperReading, type PaperAction } from "../lib/market/momentum-paper-engine";
 import type { TopMoverPaperFeed } from "../lib/market/alpaca-paper-momentum.server";
+import { marketSessionDate, marketSessionOpen } from "../lib/studio/market-session";
 
 export type PaperHistoryEvent={symbol:string;action:PaperAction|"UNTRACKED";reason:string;at:number};
 type Model={feed:TopMoverPaperFeed|null;readings:Record<string,PaperReading>;now:number;history:PaperHistoryEvent[]};
@@ -29,7 +30,34 @@ export function recordPaperTransitions(history:PaperHistoryEvent[],previous:Reco
   }
   return [...events,...history].slice(0,30);
 }
+/** A closed market is a timed pause, not a permanent stop. A single visible-tab timer
+ * is rearmed when the server's next-session response arrives. */
+export function createPaperPollScheduler(load:()=>void,isVisible:()=>boolean){
+  let timer:ReturnType<typeof setTimeout>|null=null,disposed=false;
+  const cancel=()=>{if(timer!==null)clearTimeout(timer);timer=null;};
+  const schedule=(status:TopMoverPaperFeed["status"],seconds:number)=>{
+    cancel();
+    if(disposed||!isVisible())return;
+    const max=status==="closed"?7*24*60*60:60;
+    const delay=Math.max(PAPER_POLL_SECONDS,Math.min(max,Number.isFinite(seconds)&&seconds>0?seconds:status==="closed"?300:30));
+    timer=setTimeout(()=>{timer=null;if(!disposed&&isVisible())load();},delay*1000);
+  };
+  return {schedule,cancel,dispose:()=>{disposed=true;cancel();}};
+}
+/** Keep names and verified rank only, never stale price/signals or a different session.
+ * A null incoming session also prevents retaining data after authorization failure. */
+export function preserveUnavailableRanking(feed:TopMoverPaperFeed,previous:TopMoverPaperFeed|null,now:number):TopMoverPaperFeed{
+  if(feed.status!=="unavailable"||feed.rows.length||!feed.sessionDate||feed.sessionDate!==previous?.sessionDate||
+      !previous.rankingAsOf||!previous.rows.length||!marketSessionOpen(new Date(now))||marketSessionDate(new Date(now))!==feed.sessionDate)return feed;
+  const reason="Last verified ranking only; live inputs unavailable. "+(feed.reason??"Waiting for a fresh scan.");
+  return {...feed,rankingAsOf:previous.rankingAsOf,coverage:previous.coverage,rows:previous.rows.map(row=>({...row,trade:null,quote:null,features:null,reason}))};
+}
+function transitionFailure(now:number,reason:string,signedOut=false):TopMoverPaperFeed{
+  return {status:"unavailable",feed:"IEX",mode:"sampled-rest",ruleVersion:"unavailable",checkedAt:new Date(now).toISOString(),
+    sessionDate:signedOut?null:marketSessionDate(new Date(now)),rankingAsOf:null,rows:[],coverage:null,refreshAfterSeconds:30,reason};
+}
 function advance(feed:TopMoverPaperFeed|null,previous:Model,now:number):Model{
+  if(feed)feed=preserveUnavailableRanking(feed,previous.feed,now);
   const readings:Record<string,PaperReading>={};
   if(feed)for(const row of feed.rows){
     const observation=feed.status==="ready"?row:{...row,reason:row.reason??feed.reason??"IEX data unavailable."};
@@ -101,13 +129,8 @@ export function PaperMomentumMonitor(){
   const [refreshKey,setRefreshKey]=useState(0);
   useEffect(()=>{
     let disposed=false,closed=false,inFlight=false;
-    let timer:ReturnType<typeof setTimeout>|null=null;
     let controller:AbortController|null=null;
-    const schedule=(seconds:number)=>{
-      if(disposed||closed||document.visibilityState!=="visible")return;
-      if(timer)clearTimeout(timer);
-      timer=setTimeout(()=>void load(),Math.max(PAPER_POLL_SECONDS,Math.min(60,seconds))*1000);
-    };
+    const poller=createPaperPollScheduler(()=>void load(),()=>document.visibilityState==="visible");
     const load=async()=>{
       if(disposed||inFlight||document.visibilityState!=="visible")return;
       inFlight=true;controller=new AbortController();
@@ -120,32 +143,32 @@ export function PaperMomentumMonitor(){
         if(feed&&(response.ok||feed.status==="unavailable")){
           closed=feed.status==="closed";
           setModel(previous=>advance(feed,previous,Date.now()));
-          schedule(feed.refreshAfterSeconds);
+          poller.schedule(feed.status,feed.refreshAfterSeconds);
         }else{
           const now=Date.now();
           const reason=response.status===401?"Sign in to view the private paper monitor.":response.status===403?"Owner access is required or this private monitor request was blocked.":"Paper monitor data is temporarily unavailable.";
-          setModel(previous=>advance({status:"unavailable",feed:"IEX",mode:"sampled-rest",ruleVersion:"unavailable",checkedAt:new Date(now).toISOString(),
-            sessionDate:previous.feed?.sessionDate??null,rankingAsOf:previous.feed?.rankingAsOf??null,rows:(previous.feed?.rows??[]).map(r=>({...r,trade:null,quote:null,features:null,reason})),
-            coverage:previous.feed?.coverage??null,refreshAfterSeconds:30,reason},previous,now));
-          schedule(30);
+          const signedOut=response.status===401||response.status===403;
+          closed=false;
+          setModel(previous=>advance(transitionFailure(now,reason,signedOut),signedOut?empty:previous,now));
+          poller.schedule("unavailable",30);
         }
       }catch{
         if(disposed||requestController.signal.aborted)return;
         const now=Date.now(),reason="Connection lost; no current paper signal.";
-        setModel(previous=>advance({status:"unavailable",feed:"IEX",mode:"sampled-rest",ruleVersion:"unavailable",checkedAt:new Date(now).toISOString(),
-          sessionDate:previous.feed?.sessionDate??null,rankingAsOf:previous.feed?.rankingAsOf??null,rows:(previous.feed?.rows??[]).map(r=>({...r,trade:null,quote:null,features:null,reason})),
-          coverage:previous.feed?.coverage??null,refreshAfterSeconds:30,reason},previous,now));
-        schedule(30);
+        closed=false;
+        setModel(previous=>advance(transitionFailure(now,reason),previous,now));
+        poller.schedule("unavailable",30);
       }finally{inFlight=false;controller=null;}
     };
     const visibility=()=>{
       if(document.visibilityState==="hidden"){
-        if(timer)clearTimeout(timer);timer=null;controller?.abort();
-      }else if(!closed){
+        poller.cancel();controller?.abort();
+      }else{
+        poller.cancel();
         // Re-evaluate staleness as soon as the page becomes visible before issuing the next request.
         setModel(previous=>advance(previous.feed,previous,Date.now()));
         // An aborted request settles shortly; schedule instead of overlapping.
-        if(inFlight)schedule(PAPER_POLL_SECONDS);else void load();
+        if(inFlight)poller.schedule("unavailable",PAPER_POLL_SECONDS);else void load();
       }
     };
     // This local clock never calls Alpaca by itself; it invalidates stale signals every second.
@@ -154,10 +177,10 @@ export function PaperMomentumMonitor(){
     },1000);
     document.addEventListener("visibilitychange",visibility);
     void load();
-    return()=>{disposed=true;if(timer)clearTimeout(timer);clearInterval(clock);controller?.abort();document.removeEventListener("visibilitychange",visibility);};
+    return()=>{disposed=true;poller.dispose();clearInterval(clock);controller?.abort();document.removeEventListener("visibilitychange",visibility);};
   },[refreshKey]);
   const feed=model.feed;
-  const label=!feed?"Connecting":feed.status==="closed"?"Market closed":feed.status==="unavailable"?"Data unavailable":feed.rows.length?"Paper monitoring":"Waiting for movers";
+  const label=!feed?"Connecting":feed.status==="closed"?"Market closed":feed.status==="unavailable"?(feed.rows.length?"Ranking available · signals paused":"Data unavailable"):feed.rows.length?"Paper monitoring":"Waiting for movers";
   return <section className="panel overflow-hidden" aria-labelledby="paper-momentum-title">
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] p-3 sm:p-4">
       <div>
@@ -172,13 +195,15 @@ export function PaperMomentumMonitor(){
     </div>
     <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-[var(--line)] px-3 py-2 text-[11px] sm:px-4">
       <span className="muted">Live quote sampling target: {PAPER_POLL_SECONDS}s while visible</span>
-      <span className="muted">Rank scan: {feed?.rankingAsOf?new Date(feed.rankingAsOf).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"N/A"}</span>
+      <span className="muted">{feed?.status==="unavailable"&&feed?.rows.length?"Last verified rank":"Rank scan"}: {feed?.rankingAsOf?new Date(feed.rankingAsOf).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"N/A"}</span>
       <span className="muted">IEX coverage: {feed?.coverage?feed.coverage.fresh+" / "+feed.coverage.eligible+" eligible names":"N/A"}</span>
       <span className="muted">Rules: {feed?.ruleVersion??"N/A"}</span>
     </div>
+    {feed?.status==="unavailable"&&feed.rows.length>0&&<p role="status" className="border-b border-[var(--line)] bg-amber-500/5 px-3 py-2 text-xs text-amber-600">Ranked movers remain visible. Live signals are paused until the required data is verified.</p>}
     {feed?.rows.length?<PaperMoverRows rows={feed.rows} readings={model.readings} now={model.now}/>:<div className="p-6 text-center">
       <p className="text-sm font-medium">{feed?.reason??"Loading the current ranked gainers."}</p>
-      <p className="muted mt-1 text-xs">{feed?.status==="closed"?"Automatic sampling is paused. Use Refresh when the session opens.":"No sample prices or unverified buy/sell signals are shown."}</p>
+      <p className="muted mt-1 text-xs">{feed?.status==="closed"?"Automatic sampling will resume at the next regular session while this tab is visible.":"No sample prices or unverified buy/sell signals are shown."}</p>
+      <a href="/market-movers" className="mt-3 inline-block text-xs font-medium underline">View Market Movers rankings</a>
     </div>}
     <PaperSignalHistory history={model.history}/>
     <div className="border-t border-[var(--line)] bg-[var(--surface)] p-3 text-xs leading-relaxed muted">
