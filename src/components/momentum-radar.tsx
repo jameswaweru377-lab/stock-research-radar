@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { StoredOutcome } from "../lib/market/momentum-outcomes.server";
 import type { ScanStatus } from "../lib/market/momentum-scan-status.server";
+import {StrategyCalibration} from "./strategy-calibration";
+import {validResearchSummary,type ResearchSummary} from "../lib/market/momentum-research";
 import {MomentumValidation} from "./momentum-validation";
 import {PATTERN_NAMES,type PatternId} from "../lib/market/classical-patterns";
 import { PaperMomentumMonitor } from "./paper-momentum-monitor";
@@ -20,7 +22,7 @@ type SignalEvent = {
 };
 type Feed = {
   status: "loading" | "ready" | "unavailable"; sessionDate: string | null;
-  outcomes: StoredOutcome[]; outcomeReadStatus: "ready" | "unavailable" | "loading"; scan: ScanStatus | null; scanStoreStatus: "ready" | "unavailable" | "loading"; scanOverdue: boolean; marketOpen: boolean; signals: Signal[]; events: SignalEvent[]; reason: string | null; refreshAfterSeconds: number;
+  researchSummary:ResearchSummary[]; researchStatus:"ready"|"unavailable"|"loading"; outcomes: StoredOutcome[]; outcomeReadStatus: "ready" | "unavailable" | "loading"; scan: ScanStatus | null; scanStoreStatus: "ready" | "unavailable" | "loading"; scanOverdue: boolean; marketOpen: boolean; signals: Signal[]; events: SignalEvent[]; reason: string | null; refreshAfterSeconds: number;
 };
 type FeedProbe = { status: string; latestBarAt: string | null; ageSeconds: number | null };
 type FeedHealth = { status: "ready" | "not-configured" | "unavailable"; checkedAt?: string; iex?: FeedProbe; sip?: FeedProbe; corporateActions?: FeedProbe; reason?: string };
@@ -36,7 +38,7 @@ const stages = [
   { number: "04", title: "Overextended", detail: "Distance from VWAP or RSI indicates elevated entry risk.", tone: "amber" },
   { number: "05", title: "Momentum reversal", detail: "Short-term momentum weakens and price loses its VWAP.", tone: "red" },
 ];
-const initialFeed: Feed = { status: "loading", sessionDate: null, outcomes: [], outcomeReadStatus: "loading", scan: null, scanStoreStatus: "loading", scanOverdue: false, marketOpen: false, signals: [], events: [], reason: null, refreshAfterSeconds: 60 };
+const initialFeed: Feed = { status: "loading", sessionDate: null, researchSummary:[],researchStatus:"loading",outcomes: [], outcomeReadStatus: "loading", scan: null, scanStoreStatus: "loading", scanOverdue: false, marketOpen: false, signals: [], events: [], reason: null, refreshAfterSeconds: 60 };
 const numeric = (value: unknown): number | null => typeof value === "number" && Number.isFinite(value) ? value : null;
 const percent = (value: unknown) => {
   const number = numeric(value);
@@ -137,7 +139,7 @@ export function MomentumRadar() {
         const data = payload as Record<string, unknown>;
         if (!disposed) setFeed({
           status: "ready", sessionDate: typeof data.sessionDate === "string" ? data.sessionDate : null,
-          signals: data.signals as Signal[], events: data.events as SignalEvent[], outcomes: Array.isArray(data.outcomes) ? data.outcomes as StoredOutcome[] : [], outcomeReadStatus: data.outcomeReadStatus === "ready" ? "ready" : "unavailable", reason: null, scan: (data.scan ?? null) as ScanStatus | null, scanStoreStatus: data.scanStoreStatus === "ready" ? "ready" : "unavailable", marketOpen: data.marketOpen === true, scanOverdue: data.scanOverdue === true,
+          researchSummary:validResearchSummary(data.researchSummary)?data.researchSummary:[],researchStatus:data.researchStatus==="ready"&&validResearchSummary(data.researchSummary)?"ready":"unavailable", signals: data.signals as Signal[], events: data.events as SignalEvent[], outcomes: Array.isArray(data.outcomes) ? data.outcomes as StoredOutcome[] : [], outcomeReadStatus: data.outcomeReadStatus === "ready" ? "ready" : "unavailable", reason: null, scan: (data.scan ?? null) as ScanStatus | null, scanStoreStatus: data.scanStoreStatus === "ready" ? "ready" : "unavailable", marketOpen: data.marketOpen === true, scanOverdue: data.scanOverdue === true,
           refreshAfterSeconds: typeof data.refreshAfterSeconds === "number" ? data.refreshAfterSeconds : 60,
         });
         schedule(typeof data.refreshAfterSeconds === "number" ? data.refreshAfterSeconds : 60);
@@ -246,6 +248,7 @@ export function MomentumRadar() {
       </div>}
     </section>
 
+    <StrategyCalibration rows={feed.researchSummary} status={feed.researchStatus}/>
     <MomentumValidation events={feed.events} outcomes={feed.outcomes} ready={feed.outcomeReadStatus==="ready"}/>
     <details className="panel p-4">
       <summary className="cursor-pointer font-semibold text-sm">Historical validation · experimental signals</summary>

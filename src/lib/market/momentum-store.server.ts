@@ -51,7 +51,7 @@ const isStage = (value: unknown): value is StoredMomentumSignal["stage"] => type
 const isTime = (value: unknown): value is string => typeof value === "string" && TIME.test(value) && Number.isFinite(Date.parse(value));
 const isScore = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100;
 
-export async function momentumStoreRpc(name: "radar_momentum_read" | "radar_momentum_record" | "radar_momentum_outcomes_due" | "radar_momentum_outcomes_record" | "radar_momentum_outcomes_recent", params: Record<string, unknown>, config: Config, fetcher: typeof fetch): Promise<unknown> {
+export async function momentumStoreRpc(name: "radar_momentum_read" | "radar_momentum_record" | "radar_momentum_outcomes_due" | "radar_momentum_outcomes_record" | "radar_momentum_outcomes_recent" | "radar_momentum_research_record" | "radar_momentum_research_due" | "radar_momentum_research_marks" | "radar_momentum_research_summary", params: Record<string, unknown>, config: Config, fetcher: typeof fetch): Promise<unknown> {
   const response = await fetcher(config.url + "/rest/v1/rpc/" + name, {
     method: "POST",
     headers: { apikey: config.publishableKey, "Content-Type": "application/json", Accept: "application/json" },
