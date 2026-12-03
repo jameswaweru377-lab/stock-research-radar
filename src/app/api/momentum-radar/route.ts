@@ -1,6 +1,7 @@
 import { accessCookie, ownerFor, privateEnabled } from "../../../lib/private-session";
 import { readMomentumSignals } from "../../../lib/market/momentum-store.server";
 import { readMomentumScanStatus } from "../../../lib/market/momentum-scan-status.server";
+import { readMomentumOutcomes } from "../../../lib/market/momentum-outcomes.server";
 import { marketSessionOpen } from "../../../lib/studio/market-session";
 
 export const dynamic = "force-dynamic";
@@ -22,9 +23,9 @@ export async function GET(request: Request) {
     const cookies = request.headers.get("cookie")?.split(";").map(value => value.trim()).filter(value => value.startsWith(accessCookie + "=")) ?? [];
     const token = cookies.length === 1 ? cookies[0].slice(accessCookie.length + 1) : null;
     if (!await ownerFor(token)) return fail(401, "Sign in to view private Momentum Radar signals.");
-    const [result, scanRead] = await Promise.all([readMomentumSignals(), readMomentumScanStatus()]);
+    const [result, scanRead, outcomeRead] = await Promise.all([readMomentumSignals(), readMomentumScanStatus(), readMomentumOutcomes()]);
     const scan = scanRead.scan;
-    return Response.json({ ...result, scan, scanStoreStatus: scanRead.status, scanOverdue: !!scan && marketSessionOpen(new Date()) && Date.now() - Date.parse(scan.slot) > 30 * 60_000, marketOpen: marketSessionOpen(new Date()), refreshAfterSeconds: marketSessionOpen(new Date()) ? 10 : 60 }, { status: result.status === "ready" ? 200 : 503, headers });
+    return Response.json({ ...result, scan, outcomes: outcomeRead.outcomes, outcomeReadStatus: outcomeRead.status, scanStoreStatus: scanRead.status, scanOverdue: !!scan && marketSessionOpen(new Date()) && Date.now() - Date.parse(scan.slot) > 30 * 60_000, marketOpen: marketSessionOpen(new Date()), refreshAfterSeconds: marketSessionOpen(new Date()) ? 10 : 60 }, { status: result.status === "ready" ? 200 : 503, headers });
   } catch {
     return fail(503, "Persisted Momentum Radar signals are temporarily unavailable.");
   }

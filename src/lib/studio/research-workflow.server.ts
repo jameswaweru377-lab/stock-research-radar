@@ -28,7 +28,7 @@ async function readPolicy():Promise<WorkflowPolicy|null>{
   return data.version===1&&data.configured===true?parseWorkflowPolicy(data.policy):null;
  }catch{return null;}
 }
-const defaults:Deps={config:dailyReportConfig,claim,check:async(cfg,token)=>await rpc(cfg,token,"radar_studio_workflow_status")==="ready",run:runWorkflowJob,readPolicy,runMomentum:async()=>{const {runMarketMomentumScan}=await import("../market/momentum-ingestion.server");const r=await runMarketMomentumScan();return json(r,r.status==="unavailable"?503:200);}};
+const defaults:Deps={config:dailyReportConfig,claim,check:async(cfg,token)=>await rpc(cfg,token,"radar_studio_workflow_status")==="ready",run:runWorkflowJob,readPolicy,runMomentum:async()=>{const {runMarketMomentumScan}=await import("../market/momentum-ingestion.server");const r=await runMarketMomentumScan();if("slot" in r&&(r.status==="completed"||r.status==="partial")){try{const {runDueMomentumOutcomes}=await import("../market/momentum-outcomes.server");await runDueMomentumOutcomes();}catch{/* Outcome measurement is independent of the discovery result. */}}return json(r,r.status==="unavailable"?503:200);}};
 async function boundedBody(request:Request):Promise<unknown>{
  if(!request.headers.get("content-type")?.startsWith("application/json")||!request.body||Number(request.headers.get("content-length"))>1024)return null;
  const reader=request.body.getReader(),decoder=new TextDecoder();let bytes=0,text="";

@@ -69,3 +69,25 @@ it("uses bounded, unadjusted IEX histories, rejects unfinished bars and skips in
  expect(await fetchMomentumObservations([],now,{env:{ALPACA_API_KEY:"fixture",ALPACA_API_SECRET:"fixture"},fetcher:fetcher as typeof fetch})).toEqual([]);
  expect(fetcher).toHaveBeenCalledTimes(10);
 });
+
+it("pre-screens lower-ranked fresh stocks when the top candidates lack six contiguous bars or are below the existing price gate",async()=>{
+ const {selectHistoryCandidates}=await import("./momentum-ingestion.server");
+ const complete=Array.from({length:6},(_,i)=>bar(24+i,10.5));
+ const sparse=complete.filter((_,i)=>i!==3);
+ const penny=complete.map(b=>({...b,open:.9,high:.95,low:.8,close:.9}));
+ const current={AAA:sparse,BBB:penny,CCC:complete,DDD:complete};
+ expect(selectHistoryCandidates(["AAA","BBB","CCC","DDD"],current,now)).toEqual(["CCC","DDD"]);
+});
+it("expands the initial discovery pool without increasing the six full-assessment target",async()=>{
+ const symbols=Array.from({length:22},(_,i)=>"S"+String(i).padStart(2,"0"));
+ const observed=Object.fromEntries(symbols.map((s,i)=>[s,bar(29,15-i/10)]));
+ const observations=vi.fn().mockResolvedValue([]);
+ const result=await runMarketMomentumScan({
+  clock:()=>now,claim:vi.fn().mockResolvedValue("claimed"),complete:vi.fn().mockResolvedValue(true),
+  loadUniverse:vi.fn().mockResolvedValue({...universe,symbols,candidateCount:22}),
+  loadLatest:vi.fn().mockResolvedValue({...latest,freshBars:observed,requestedCount:22}),
+  observations,assess:vi.fn().mockResolvedValue(assessment),previous:vi.fn().mockResolvedValue([]),
+ });
+ expect(observations.mock.calls[0][0]).toHaveLength(18);
+ expect(result).toMatchObject({candidates:6,assessed:0,status:"partial"});
+});

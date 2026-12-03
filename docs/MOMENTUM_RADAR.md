@@ -101,3 +101,26 @@ Discovery requests completed latest IEX minute bars for at most 4,500 verified e
 ### Fixed-cohort historical diagnostic
 
 On 2026-12-03, retrieved actual raw Alpaca IEX one-minute and daily bars for preselected AAPL, NVDA, TSLA, November 19 through December 2, 2026 (nine regular sessions, including November 27 early close). Corporate action lookup returned no forward/reverse splits in the period (queried October 20 through December 2). Used November 30, December 1 and December 2 as evaluation dates; only prior sessions entered each baseline. At each quarter hour, replay used completed bars available at that time. The aggregate was 75 slots, 225 selected candidates, 225 usable assessments, one overextended condition (NVDA on November 30), zero unusual activity, early momentum, confirmed breakouts or reversals. That observation's subsequent IEX close-to-close mark was -0.202% after five minutes and +0.794% after fifteen minutes. These are retrospective marks, not fills. No cost-adjusted performance or directional trading edge can be inferred. No thresholds were tuned. The fixed liquid cohort is not the historical mover population; test broader point-in-time mover history and multiple regimes before interpreting the signals as reliable. Retain paper/research-only status.
+
+### Fixed-cohort historical diagnostic (2026-12-03)
+
+IEX input: 123,520 one-minute bars in 17 regular sessions, Nov 9 to Dec 2, 2026. Warm-up uses seven earlier sessions; 238 quarter-hour evaluation slots from Nov 18 to Dec 2, including the shortened Nov 27 session. Fixed sample: AAPL, NVDA, TSLA, AMD, MSFT, AMZN, META, GOOGL, PLTR, SMCI, COIN, MSTR, HOOD, SOFI, IONQ, QBTS, RGTI, RKLB, ASTS, ACHR. Corporate-action query found no splits. Outcomes use 74,400 independently retrieved historical consolidated SIP minute bars. No paid data, future bars, or adjusted future prices are used for input. The next bar open at the decision time is the historical reference; exact consecutive completed bars determine marks (not executable trades). Count at most one observation per symbol/stage/day; non-signal baseline includes repeated eligible assessments. No transaction costs, spread, slippage, or probability claim.
+
+| Selection | Assessment target | Assessed | Six-assessment slots |
+| --- | ---: | ---: | ---: |
+| Original | 1428 | 1299 | 137/238 |
+| Wider screen | 1428 | 1428 | 238/238 |
+| Positive cohort movers | 1100 | 1078 | 149/238 |
+
+| Stage (wider) | n | Positive 15m | Negative 15m | Flat | Median 5m % | Median 15m % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Unusual | 11 | 5 | 6 | 0 | +0.129 | -0.306 |
+| Early | 2 | 1 | 1 | 0 | +0.266 | -0.904 |
+| Breakout | 0 | 0 | 0 | 0 | N/A | N/A |
+| Reversal | 6 | 4 | 1 | 1 | -0.512 | +1.049 |
+| Overextended | 34 | 12 | 22 | 0 | -0.012 | -0.260 |
+| Other eligible assessments | 1294 | 604 | 684 | 6 | -0.012 | -0.031 |
+
+The separate positive cohort mover selection yielded unusual 6/8 positive, early 1/1 positive, no breakouts, reversal 1 positive/1 negative/1 flat, overextended 20/37 positive. This is not the actual historical market-wide ranking. Results do not establish a reliable predictive edge; keep formulas unchanged. The wider screen screens up to 18 fresh symbols, then histories for up to 12, then assesses up to six. Provider historical request count remains capped at ten per scan; payload sizes increase. Replay API: `replayMomentumCohort(sessions,daily,testDates,symbols,{mode:"coverage",outcomeSessions:sip})`, with date/symbol keyed normalized raw minute bars and symbol-keyed daily bars. No raw licensed data checked into the repository.
+
+New recorded stage transitions have delayed SIP research outcomes, using the first complete minute after actual recorded time, measured only after the 15-minute horizon is at least 15 minutes old. A scheduled scan processes up to 12 due events in four time groups, at least 32 minutes after recording; next slot may add delay. Outcomes cannot cross regular-session close; missing/duplicate bars invalidate affected horizon. Provider failures retry on future scans; unavailable moments remain N/A, never fabricated. Rows are immutable, private, RLS-enabled, and token-gated with fixed search paths. No orders, notifications, or automatic strategies are enabled.
