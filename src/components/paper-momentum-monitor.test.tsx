@@ -17,7 +17,23 @@ describe("paper signal rows",()=>{
  });
 });
 
+it("shows caution separately from WAIT and identifies a blocked reading",()=>{
+ const warning={...reading,action:"WAIT" as const,warning:"Weakening momentum",warningAt:now};
+ const html=renderToStaticMarkup(<PaperMoverRows rows={[row]} readings={{TEST:warning}} now={now}/>);
+ expect(html).toContain("CAUTION");expect(html).toContain("WAIT");expect(html).toContain("Weakening momentum");
+ const blocked=renderToStaticMarkup(<PaperMoverRows rows={[row]} readings={{TEST:{...reading,action:"WAIT",dataUnavailable:true}}} now={now}/>);
+ expect(blocked).toContain("BLOCKED");
+ const recovery=renderToStaticMarkup(<PaperMoverRows rows={[row]} readings={{TEST:{...reading,action:"WAIT",recoveryWatch:"Bullish recovery watch",recoveryWatchAt:now}}} now={now}/>);
+ expect(recovery).toContain("RECOVERY WATCH");expect(recovery).toContain("WAIT");
+});
 describe("paper signal transition history",()=>{
+ it("records one caution event per warning episode, even across a temporary clear",()=>{
+  const caution={...reading,action:"WAIT" as const,warning:"Weakening momentum",warningAt:now};
+  const first=recordPaperTransitions([],{}, {TEST:caution},now,"ready");
+  expect(first[0].action).toBe("CAUTION");
+  const clear={...caution,warning:null};
+  expect(recordPaperTransitions(first,{TEST:clear},{TEST:caution},now+1000,"ready")).toEqual(first);
+ });
  it("records changes once, includes a WAIT transition, and reports when a tracked setup leaves the ranking",()=>{
   const first=recordPaperTransitions([],{}, {TEST:reading},now,"ready");
   expect(first).toHaveLength(1);

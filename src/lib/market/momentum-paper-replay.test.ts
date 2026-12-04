@@ -82,6 +82,31 @@ describe("historical momentum replay",()=>{
     expect(r.directionalOutcomes[buy.action]["300s"].opposite).toBe(1);
     expect(r.directionalOutcomes["experimental-reversal"]["60s"].accuracyPct).toBeNull();
   });
+  it("measures early cautions separately from trades without simulating an entry",()=>{
+    const a=fixture();a.to=at(432);
+    const points=[[360,10.40],[366,10.37],[370,10.30],[430,10.10]];
+    a.trades=points.map(([s,price])=>({at:at(s),price}));
+    a.quotes=points.map(([s,price])=>({at:at(s),bid:price-.01,ask:price+.01}));
+    const r=replayPaperMomentum(a);
+    expect(r.warnings.length).toBe(1);
+    expect(r.warnings[0].at).toBe(at(370));
+    expect(r.warnings[0].followThrough60sPct).toBeCloseTo((1-10.10/10.30)*100);
+    expect(r.directionalOutcomes["early-caution"]["60s"].matched).toBe(1);
+    expect(r.referenceEntries).toBe(0);
+    expect(r.directionalOutcomes["early-caution"]["60s"].afterAllowanceMatched).toBe(1);
+    expect(r.directionalOutcomes["early-caution"]["60s"].meanAfterAllowancePct).toBeCloseTo((1-10.10/10.30)*100-(.02/10.30*10_000+10)/100);
+  });
+  it("measures recovery watches separately and does not model a buy",()=>{
+    const a=fixture();a.to=at(432);a.bars=Array.from({length:6},(_,i)=>bar(i));
+    const points=[[360,9.90],[366,10.05],[368,10.08],[428,10.12]];
+    a.trades=points.map(([s,price])=>({at:at(s),price}));
+    a.quotes=points.map(([s,price])=>({at:at(s),bid:price-.01,ask:price+.01}));
+    const r=replayPaperMomentum(a);
+    expect(r.recoveryWatches.length).toBe(1);
+    expect(r.recoveryWatches[0].at).toBe(at(368));
+    expect(r.directionalOutcomes["experimental-bullish-recovery"]["60s"].matched).toBe(1);
+    expect(r.referenceEntries).toBe(0);
+  });
   it("rejects invalid intervals, negative costs, and excessive sessions",()=>{
     expect(()=>replayPaperMomentum({...fixture(),from:at(-1)})).toThrow();
     expect(()=>replayPaperMomentum({...fixture(),slippageBps:-1})).toThrow();

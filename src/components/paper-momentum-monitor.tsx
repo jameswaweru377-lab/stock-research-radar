@@ -5,7 +5,7 @@ import { evaluatePaperSignal, PAPER_POLL_SECONDS, type PaperObservation, type Pa
 import type { TopMoverPaperFeed } from "../lib/market/alpaca-paper-momentum.server";
 import { marketSessionDate, marketSessionOpen } from "../lib/studio/market-session";
 
-export type PaperHistoryEvent={symbol:string;action:PaperAction|"UNTRACKED";reason:string;at:number};
+export type PaperHistoryEvent={symbol:string;action:PaperAction|"UNTRACKED"|"CAUTION"|"RECOVERY WATCH";reason:string;at:number};
 type Model={feed:TopMoverPaperFeed|null;readings:Record<string,PaperReading>;now:number;history:PaperHistoryEvent[]};
 const empty:Model={feed:null,readings:{},now:0,history:[]};
 const actionTone=(action:PaperAction)=>action==="BUY"||action==="STRONG BUY"?"green":action==="SELL"||action==="STRONG SELL"?"red":action==="HOLD"?"blue":"amber";
@@ -18,12 +18,18 @@ export function recordPaperTransitions(history:PaperHistoryEvent[],previous:Reco
   const events:PaperHistoryEvent[]=[];
   for(const [symbol,reading] of Object.entries(current)){
     const prior=previous[symbol];
+    if(reading.warning&&reading.warningAt!=null&&reading.warningAt!==prior?.warningAt){
+      events.push({symbol,action:"CAUTION",reason:reading.warning,at:reading.warningAt});
+    }
+    if(reading.recoveryWatch&&reading.recoveryWatchAt!=null&&reading.recoveryWatchAt!==prior?.recoveryWatchAt){
+      events.push({symbol,action:"RECOVERY WATCH",reason:reading.recoveryWatch,at:reading.recoveryWatchAt});
+    }
     if(reading.action!==prior?.action&&(prior||reading.action!=="WAIT")){
       events.push({symbol,action:reading.action,reason:reading.reason,at:now});
     }
   }
   for(const [symbol,prior] of Object.entries(previous)){
-    if(!current[symbol]&&(prior.action!=="WAIT"||prior.paperEntry)){
+    if(!current[symbol]&&(prior.action!=="WAIT"||prior.paperEntry||prior.warning||prior.recoveryWatch)){
       events.push({symbol,action:"UNTRACKED",at:now,reason:status==="ready"
         ?"Stock left the current top 10 ranking. Monitoring and its paper reference stopped."
         :"Market feed or session paused. This stock is no longer being monitored."});
@@ -100,9 +106,14 @@ export function PaperMoverRows({rows,readings,now}:{rows:PaperObservation[];read
             <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-current"/>{action}
           </div>
           <p className="muted mt-1 text-[10px]">Paper signal</p>
+          {reading?.dataUnavailable&&<span className="mt-1 inline-block rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-500">BLOCKED</span>}
+          {reading?.recoveryWatch&&<span className="mt-1 inline-block rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-500">RECOVERY WATCH</span>}
+          {reading?.warning&&<span className="mt-1 inline-block rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-500">CAUTION</span>}
         </div>
         <div className="min-w-0">
           <p className="text-xs leading-relaxed">{reading?.reason??row.reason??"Waiting for the first observation."}</p>
+          {reading?.recoveryWatch&&<p className="mt-1 text-xs text-sky-500">{reading.recoveryWatch}</p>}
+          {reading?.warning&&<p className="mt-1 text-xs text-amber-500">{reading.warning}</p>}
           <div className="muted mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[10px] tabular-nums">
             <span>~10s move {pct(reading?.return10s==null?null:reading.return10s*100)}</span>
             <span>Spread {reading?.spreadBps==null?"N/A":reading.spreadBps.toFixed(0)+" bps"}</span>
@@ -129,7 +140,7 @@ export function PaperSignalHistory({history}:{history:PaperHistoryEvent[]}){
       {history.map((event,i)=><li className="grid gap-1 py-2 text-xs sm:grid-cols-[100px_80px_100px_minmax(0,1fr)]" key={event.symbol+":"+event.at+":"+event.action+":"+i}>
         <time dateTime={new Date(event.at).toISOString()} className="muted tabular-nums">{new Date(event.at).toISOString().slice(11,19)} UTC</time>
         <span className="font-semibold">{event.symbol}</span>
-        <span className={(event.action==="BUY"||event.action==="STRONG BUY"?"text-emerald-500":event.action==="SELL"||event.action==="STRONG SELL"?"text-rose-500":"muted")+" font-semibold"}>{event.action}</span>
+        <span className={(event.action==="BUY"||event.action==="STRONG BUY"?"text-emerald-500":event.action==="SELL"||event.action==="STRONG SELL"?"text-rose-500":event.action==="CAUTION"?"text-amber-500":event.action==="RECOVERY WATCH"?"text-sky-500":"muted")+" font-semibold"}>{event.action}</span>
         <span className="muted">{event.reason}</span>
       </li>)}
     </ul>:<p className="muted mt-2 text-xs">No paper signal changes recorded yet.</p>}
@@ -217,8 +228,12 @@ export function PaperMomentumMonitor(){
       <a href="/market-movers" className="mt-3 inline-block text-xs font-medium underline">View Market Movers rankings</a>
     </div>}
     <PaperSignalHistory history={model.history}/>
+    <details className="border-t border-[var(--line)] px-3 py-2 text-xs sm:px-4">
+      <summary className="cursor-pointer font-medium">V3 historical research evidence (small sample)</summary>
+      <p className="muted mt-2">Eight preselected IEX windows, Nov 23–Dec 3, 2026; 6,548 evaluations per engine. Caution: 4/7 direction matches at 1m and 5m. Recovery watch: 1/2 at 1m, 0/2 at 5m; one missing outcome. Reversal alerts reduced from 7 to 5 total SELL transitions. No completed paper trades in final V3. Not live accuracy or proven profitability.</p>
+    </details>
     <div className="border-t border-[var(--line)] bg-[var(--surface)] p-3 text-xs leading-relaxed muted">
-      Labels are unvalidated research scenarios, not real orders or personalized trade instructions. HOLD refers to a simulated signal reference on this page, not your actual holdings. The ranking is consolidated SIP; live signal inputs use free single-venue IEX REST snapshots and candles, not consolidated trades. The ranking excludes warrants and unverified listings. Waiting for fresh quotes and closed candles may delay a signal. Only the current top 10 verified common-stock gainers are monitored; a stock leaving the ranking is not monitored. No automatic order is placed.
+      Labels are unvalidated research scenarios, not real orders or personalized trade instructions. HOLD refers to a simulated signal reference on this page, not your actual holdings. The ranking is consolidated SIP; live signal inputs use free single-venue IEX REST snapshots and candles, not consolidated trades. The ranking excludes warrants and unverified listings. CAUTION flags weakening momentum without a confirmed sell; BLOCKED means required data or risk checks failed. RECOVERY WATCH is not a buy. Recovery and reversal rules are experimental, and repeated experimental episodes are suppressed for two minutes. Waiting for fresh quotes and closed candles may delay a signal. Only the current top 10 verified common-stock gainers are monitored; a stock leaving the ranking is not monitored. No automatic order is placed.
     </div>
   </section>;
 }
