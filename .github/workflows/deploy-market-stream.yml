@@ -1,0 +1,31 @@
+name: Deploy shared market stream
+on:
+  push:
+    branches: [main]
+    paths:
+      - "workers/market-stream/**"
+      - ".github/workflows/deploy-market-stream.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Deploy shared Durable Object market stream
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: workers/market-stream
+          command: deploy
+          secrets: |
+            ALPACA_API_KEY
+            ALPACA_API_SECRET
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
