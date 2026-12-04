@@ -1,6 +1,7 @@
 /** Offline, research-only replay of one preselected symbol. No live requests or orders. */
 import {analyzeClosedBars, evaluatePaperSignal, PAPER_MAX_TRADE_AGE_MS, PAPER_POLL_SECONDS, PAPER_RULE_VERSION,
   type PaperAction, type PaperObservation, type PaperReading, type PaperFeatures} from "./momentum-paper-engine";
+import {validateReversals, type ReversalValidation} from "./reversal-validation";
 import type {MomentumBar} from "./momentum-engine";
 
 type Trade=NonNullable<PaperObservation["trade"]>;
@@ -12,6 +13,8 @@ export type ReplayInput={
   slippageBps:number;
   /** Assumed availability delay after a historical candle's minute ends. Not measured publication latency. */
   barDelaySeconds:number;
+  /** Optional delayed consolidated SIP reference, never passed to the live evaluator. */
+  referenceBars?:{timestamp:string;close:number}[];
 };
 type Pending={signalAt:number};
 type Position={entrySignalAt:number;entryAt:number;entryPrice:number;worstBid:number;exit:Pending|null;exitExpired:boolean};
@@ -28,6 +31,7 @@ export type ReplayResult={
   signals:ReplaySignal[];warnings:ReplaySignal[];recoveryWatches:ReplaySignal[];directionalOutcomes:Record<string,Record<"60s"|"300s",DirectionalOutcome>>;waitReasons:Record<string,number>;
   completed:ReplayRoundTrip[];unfilledEntries:number;pendingEntries:number;unfilledExits:number;
   pendingExits:number;openPositions:number;meanNetReturnPct:number|null;winRatePct:number|null;
+  reversalValidation:Record<"combined"|"confirmed"|"caution"|"recovery"|"strong",ReversalValidation>|null;
 };
 const iso=(n:number)=>new Date(n).toISOString();
 const positive=(n:number)=>Number.isFinite(n)&&n>0;
@@ -66,7 +70,7 @@ export function replayPaperMomentum(input:ReplayInput):ReplayResult{
     slippageBps:input.slippageBps,barDelaySeconds:input.barDelaySeconds,evaluations:0,polls:0,freshTradePolls:0,freshQuotePolls:0,usableQuotePolls:0,
     actionSeconds:{"WAIT":0,"BUY":0,"STRONG BUY":0,"HOLD":0,"SELL":0,"STRONG SELL":0},referenceEntries:0,referenceExits:0,
     signals:[],warnings:[],recoveryWatches:[],directionalOutcomes:{},waitReasons:{},completed:[],unfilledEntries:0,pendingEntries:0,unfilledExits:0,pendingExits:0,openPositions:0,
-    meanNetReturnPct:null,winRatePct:null};
+    meanNetReturnPct:null,winRatePct:null,reversalValidation:null};
   const followThrough=new Map<number,{signal:ReplaySignal;field:"followThrough60sPct"|"followThrough300sPct"}[]>();
   let ti=0,qi=0,trade:Trade|null=null,quote:Quote|null=null,features:PaperFeatures|null=null;
   let previous:PaperReading|undefined,featureMinute=-Infinity,entry:Pending|null=null,position:Position|null=null;
@@ -168,5 +172,13 @@ export function replayPaperMomentum(input:ReplayInput):ReplayResult{
     };
     r.directionalOutcomes[group]={"60s":summarize("followThrough60sPct"),"300s":summarize("followThrough300sPct")};
   }
+  if(input.referenceBars!==undefined){
+    const score=(alerts:ReplaySignal[])=>validateReversals({from:input.from,to:input.to,referenceBars:input.referenceBars!,alerts:alerts.flatMap(a=>a.action==="HOLD"||a.action==="WAIT"?[]:[{at:a.at,action:a.action}])});
+    r.reversalValidation={
+      combined:score([...r.signals,...r.warnings,...r.recoveryWatches]),confirmed:score(r.signals),
+      caution:score(r.warnings),recovery:score(r.recoveryWatches),strong:score(r.signals.filter(s=>s.action==="STRONG BUY"||s.action==="STRONG SELL")),
+    };
+  }
   return r;
 }
+
