@@ -36,25 +36,35 @@ export function ChartWorkspace({symbol}:{symbol:string}){
  const fast=/[TsR]$/.test(interval);
  useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
  useEffect(()=>{
-  let stream:EventSource|undefined,retry:ReturnType<typeof setTimeout>|undefined,disposed=false,attempt=0;
-  function stop(){stream?.close();stream=undefined;if(retry)clearTimeout(retry);retry=undefined;}
-  function connect(){
-   stop();if(disposed)return;
-   if(document.visibilityState!=="visible"||!marketSessionOpen(new Date())){setConnection("paused");return;}
-   setConnection("connecting");setStreamReason(null);
-   stream=new EventSource("/api/market/stream?"+new URLSearchParams({symbol}));
-   stream.addEventListener("ready",()=>{attempt=0;setConnection("live");setStreamReason(null);});
-   stream.addEventListener("trade",event=>{
-    try{const t=JSON.parse((event as MessageEvent).data) as ChartTrade;if(!Number.isFinite(Date.parse(t.t))||!Number.isFinite(t.p)||t.p<=0||!Number.isFinite(t.s)||t.s<=0)return;
-    setConnection("live");setLive(previous=>({symbol,trades:[...(previous.symbol===symbol?previous.trades:[]),t].slice(-10000)}));}catch{}
-   });
-   stream.addEventListener("quote",event=>{try{const q=JSON.parse((event as MessageEvent).data);if(Number.isFinite(Date.parse(q.t))&&Number.isFinite(q.bp)&&Number.isFinite(q.ap)&&q.bp>0&&q.ap>=q.bp)setQuote({symbol,t:q.t,bp:q.bp,ap:q.ap});}catch{}});
-   const reconnect=(event?:Event)=>{if(retry)return;let reason="Alpaca IEX stream disconnected.";if(event&&"data" in event){try{const payload=JSON.parse(String((event as MessageEvent).data));if(typeof payload.reason==="string")reason=payload.reason;}catch{}}stop();if(disposed)return;setConnection("fallback");setStreamReason(reason);const delay=Math.min(30000,2000*Math.pow(2,Math.min(attempt++,4)));retry=setTimeout(()=>{retry=undefined;connect();},delay);};
-   stream.addEventListener("stream-error",reconnect as EventListener);stream.onerror=()=>reconnect();
+  let stream:WebSocket|undefined,retry:ReturnType<typeof setTimeout>|undefined,disposed=false,attempt=0,connecting=false;
+  const stop=()=>{if(retry)clearTimeout(retry);retry=undefined;const current=stream;stream=undefined;if(current&&current.readyState<2)current.close(1000,"chart cleanup");};
+  const schedule=(reason:string)=>{if(disposed||retry)return;setConnection("fallback");setStreamReason(reason);const delay=Math.min(30000,2000*Math.pow(2,Math.min(attempt++,4)));retry=setTimeout(()=>{retry=undefined;void connect();},delay);};
+  async function connect(){
+   if(disposed||connecting)return;
+   if(document.visibilityState!=="visible"||!marketSessionOpen(new Date())){stop();setConnection("paused");return;}
+   connecting=true;setConnection("connecting");
+   try{
+    const ticketResponse=await fetch("/api/market/stream-ticket?"+new URLSearchParams({symbol}),{cache:"no-store",credentials:"same-origin"});
+    const ticketData=await ticketResponse.json();
+    if(!ticketResponse.ok||typeof ticketData.ticket!=="string"||typeof ticketData.url!=="string")throw new Error(typeof ticketData.reason==="string"?ticketData.reason:"Could not authorize shared market stream.");
+    if(disposed)return;
+    const ws=new WebSocket(ticketData.url+"?ticket="+encodeURIComponent(ticketData.ticket));stream=ws;
+    ws.onmessage=event=>{try{const message=JSON.parse(String(event.data));
+     if(message.type==="ready"){attempt=0;setConnection("live");setStreamReason(null);return;}
+     if(message.type==="stream-error"){setStreamReason(String(message.reason??"Shared Alpaca stream reported an error."));setConnection("fallback");return;}
+     if(message.type==="trade"){const t=message.data as ChartTrade;if(!Number.isFinite(Date.parse(t.t))||!Number.isFinite(t.p)||t.p<=0||!Number.isFinite(t.s)||t.s<=0)return;setLive(previous=>({symbol,trades:[...(previous.symbol===symbol?previous.trades:[]),t].slice(-10000)}));}
+     if(message.type==="quote"){const q=message.data;if(Number.isFinite(Date.parse(q.t))&&Number.isFinite(q.bp)&&Number.isFinite(q.ap)&&q.bp>0&&q.ap>=q.bp)setQuote({symbol,t:q.t,bp:q.bp,ap:q.ap});}
+    }catch{}};
+    ws.onerror=()=>{if(!disposed){schedule("Shared market stream transport error.");try{ws.close();}catch{}}};
+    ws.onclose=event=>{if(!disposed)schedule("Shared market stream disconnected (code "+event.code+(event.reason?": "+event.reason:"")+").");};
+   }catch(error){schedule(error instanceof Error?error.message:"Shared market stream unavailable.");}
+   finally{connecting=false;}
   }
-  const visibility=()=>connect();document.addEventListener("visibilitychange",visibility);
-  const session=window.setInterval(()=>{if(!marketSessionOpen(new Date())&&stream){stop();setConnection("paused");}else if(marketSessionOpen(new Date())&&document.visibilityState==="visible"&&!stream&&!retry)connect();},15000);
-  connect();return()=>{disposed=true;stop();document.removeEventListener("visibilitychange",visibility);window.clearInterval(session);};
+  const visibility=()=>{if(document.visibilityState!=="visible"){stop();setConnection("paused");}else{stop();void connect();}};
+  document.addEventListener("visibilitychange",visibility);
+  const session=window.setInterval(()=>{if(!marketSessionOpen(new Date())){stop();setConnection("paused");}else if(document.visibilityState==="visible"&&!stream&&!retry)void connect();},15000);
+  void connect();
+  return()=>{disposed=true;stop();document.removeEventListener("visibilitychange",visibility);window.clearInterval(session);};
  },[symbol]);
  useEffect(()=>{
   if(connection==="paused"||document.visibilityState!=="visible"||!marketSessionOpen(new Date()))return;
