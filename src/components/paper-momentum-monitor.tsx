@@ -146,9 +146,23 @@ export function PaperSignalHistory({history}:{history:PaperHistoryEvent[]}){
     </ul>:<p className="muted mt-2 text-xs">No paper signal changes recorded yet.</p>}
   </details>;
 }
+function MomentumCandles({bars}:{bars:NonNullable<PaperObservation["chartBars"]>}){
+  if(!bars.length)return <div className="grid min-h-52 place-items-center muted text-sm">Verified candle history unavailable</div>;
+  const low=Math.min(...bars.map(b=>b.low)),high=Math.max(...bars.map(b=>b.high)),span=Math.max(high-low,0.0001);
+  const maxVolume=Math.max(1,...bars.map(b=>b.volume));
+  const x=(i:number)=>12+(i+.5)*650/bars.length;
+  const y=(value:number)=>10+(high-value)/span*175;
+  const width=Math.max(2,Math.min(12,480/bars.length));
+  return <svg viewBox="0 0 730 245" role="img" aria-label="Verified IEX closed candlesticks and volume" className="w-full">
+    {[0,.25,.5,.75,1].map(f=><g key={f}><line x1="12" x2="664" y1={10+175*f} y2={10+175*f} stroke="var(--line)"/><text x="670" y={14+175*f} fontSize="10" fill="var(--sub)">{(high-span*f).toFixed(2)}</text></g>)}
+    {bars.map((b,i)=>{const color=b.close>=b.open?"#22c55e":"#f05252";return <g key={b.timestamp}><line x1={x(i)} x2={x(i)} y1={y(b.high)} y2={y(b.low)} stroke={color}/><rect x={x(i)-width/2} y={Math.min(y(b.open),y(b.close))} width={width} height={Math.max(1,Math.abs(y(b.open)-y(b.close)))} fill={color}/><rect x={x(i)-width/2} y={228-35*b.volume/maxVolume} width={width} height={35*b.volume/maxVolume} fill={color} opacity=".5"/></g>})}
+    {[0,Math.floor((bars.length-1)/2),bars.length-1].filter((i,j,a)=>a.indexOf(i)===j).map(i=><text key={i} x={x(i)} y="241" textAnchor="middle" fontSize="9" fill="var(--sub)">{new Date(bars[i].timestamp).toLocaleTimeString("en-KE",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"})}</text>)}
+  </svg>;
+}
 export function PaperMomentumMonitor(){
   const [model,setModel]=useState<Model>(empty);
   const [refreshKey,setRefreshKey]=useState(0);
+  const [selectedSymbol,setSelectedSymbol]=useState("");
   useEffect(()=>{
     let disposed=false,closed=false,inFlight=false;
     let controller:AbortController|null=null;
@@ -202,6 +216,9 @@ export function PaperMomentumMonitor(){
     return()=>{disposed=true;poller.dispose();clearInterval(clock);controller?.abort();document.removeEventListener("visibilitychange",visibility);};
   },[refreshKey]);
   const feed=model.feed;
+  const selected=feed?.rows.find(row=>row.symbol===selectedSymbol)??feed?.rows[0];
+  const selectedReading=selected?model.readings[selected.symbol]:undefined;
+  const activeRows=feed?.status==="ready"?feed.rows:[];
   const label=!feed?"Connecting":feed.status==="closed"?"Market closed":feed.status==="unavailable"?(feed.rows.length?"Ranking available · signals paused":"Data unavailable"):feed.rows.length?"Paper monitoring":"Waiting for movers";
   return <section className="panel overflow-hidden" aria-labelledby="paper-momentum-title">
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] p-3 sm:p-4">
@@ -222,6 +239,24 @@ export function PaperMomentumMonitor(){
       <span className="muted">Rules: {feed?.ruleVersion??"N/A"}</span>
     </div>
     {feed?.status==="unavailable"&&feed.rows.length>0&&<p role="status" className="border-b border-[var(--line)] bg-amber-500/5 px-3 py-2 text-xs text-amber-600">Ranked movers remain visible. Live signals are paused until the required data is verified.</p>}
+    {activeRows.length>0&&selected&&<div className="grid gap-3 border-b border-[var(--line)] p-3 lg:grid-cols-[2fr_1fr]">
+      <div className="min-w-0 rounded-lg border border-[var(--line)] p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2"><label className="text-xs font-semibold">Chart symbol <select className="control ml-2" value={selected.symbol} onChange={event=>setSelectedSymbol(event.target.value)}>{feed?.rows.map(row=><option key={row.symbol} value={row.symbol}>{row.symbol}</option>)}</select></label><strong className="tabular-nums">{money(selected.trade?.price??null)} · {pct(selected.dailyChangePct)}</strong></div>
+        <p className="muted my-2 text-xs">IEX completed 1-minute candles · current session · {selected.chartBars?.length??0} bars</p>
+        <MomentumCandles bars={selected.chartBars??[]}/>
+      </div>
+      <div className="min-w-0 rounded-lg border border-[var(--line)] p-3"><div className="flex items-center justify-between gap-2"><h3 className="font-semibold">Signal assessment</h3><span className="badge" data-status={actionTone(selectedReading?.action??"WAIT")}>{selectedReading?.action??"WAIT"}</span></div>
+        <p className="muted mt-2 text-xs">{selectedReading?.reason??selected.reason??"Waiting for verified observations."}</p>
+        <dl className="mt-3 divide-y divide-[var(--line)]">{[
+          ["RSI (14)",selected.features?.rsi.toFixed(1)??"Unavailable"],
+          ["EMA 9 / 20",selected.features?money(selected.features.ema9)+" / "+money(selected.features.ema20):"Unavailable"],
+          ["Relative candle volume",selected.features?selected.features.volumeRatio.toFixed(2)+"×":"Unavailable"],
+          ["Paper invalidation",money(selectedReading?.paperEntry?.invalidation??null)],
+          ["Risk / data status",selectedReading?.dataUnavailable?"Blocked":selectedReading?.warning?"Caution":"Not calibrated"]
+        ].map(([key,value])=><div key={key} className="flex justify-between gap-2 py-2 text-xs"><dt className="muted">{key}</dt><dd className="text-right font-medium">{value}</dd></div>)}</dl>
+        <p className="mt-3 text-xs font-semibold">Detected patterns</p><p className="muted mt-1 text-xs">{(selectedReading?.dataUnavailable?undefined:selected.patternContext)?.patterns.map(pattern=>PATTERN_NAMES[pattern.id]+" · "+pattern.minutes+"m").join(", ")||"No confirmed pattern available"}</p>
+      </div>
+    </div>}
     {feed?.rows.length?<PaperMoverRows rows={feed.rows} readings={model.readings} now={model.now}/>:<div className="p-6 text-center">
       <p className="text-sm font-medium">{feed?.reason??"Loading the current ranked gainers."}</p>
       <p className="muted mt-1 text-xs">{feed?.status==="closed"?"Automatic sampling will resume at the next regular session while this tab is visible.":"No sample prices or unverified buy/sell signals are shown."}</p>

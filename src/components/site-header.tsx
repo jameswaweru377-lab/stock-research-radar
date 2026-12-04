@@ -33,13 +33,10 @@ const navigation = [
 
 const mainNavigation = [
   { href: "/", label: "Overview" },
-  { href: "/screener", label: "Research" },
-  { href: "/watchlist", label: "Watchlist" },
-  { href: "/portfolio", label: "Paper portfolio" },
-  { href: "/market-movers", label: "Market Movers" },
+  { href: "/market-analysis", label: "Markets" },
   { href: "/momentum-radar", label: "Momentum Radar" },
-  { href: "/my-investment", label: "My Investment" },
-  { href: "/reports", label: "Reports" },
+  { href: "/market-movers", label: "Market Movers" },
+  { href: "/watchlist", label: "Watchlist" },
 ] as const;
 
 type IconName = typeof navigation[number]["icon"] | "search" | "menu" | "close" | "sun" | "moon" | "radar";
@@ -47,7 +44,7 @@ type IconName = typeof navigation[number]["icon"] | "search" | "menu" | "close" 
 function RadarIcon({ name }: { name: IconName }) {
   return (
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      {name === "radar" && <><rect x="2" y="15" width="5.5" height="7" rx="1" fill="currentColor" stroke="none"/><rect x="9.25" y="9" width="5.5" height="13" rx="1" fill="currentColor" stroke="none"/><rect x="16.5" y="2" width="5.5" height="20" rx="1" fill="currentColor" stroke="none"/></>}
+      {name === "radar" && <><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 12 19 5"/></>}
       {name === "overview" && <><rect x="3.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.4"/></>}
       {name === "board" && <><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.2 4.5v15M14.8 4.5v15M6.2 8.5v4M12 8.5v7M17.7 8.5v3"/></>}
       {name === "screener" && <><path d="M4 19h16M5.5 15.5l4.4-5.2 4 2.8L19 6.5M15.4 6.5H19v3.6"/></>}

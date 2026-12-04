@@ -263,10 +263,11 @@ export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatu
     <InvestmentOverview paper={<PortfolioCard portfolio={portfolio} status={portfolioStatus} market={paperMarket}/>}/>
     {riskStatus && <p className={styles.source} role="status">{riskStatus}</p>}
     <div className={styles.overviewGrid}>
+      <ScoreComparison companies={snapshot?.companies ?? []}/>
       <Shortlist companies={snapshot?.companies ?? []} discovery={snapshot?.discovery} quotes={quotes}/>
       <MarketCard market={snapshot?.market ?? null} companies={snapshot?.companies ?? []} quotes={quotes}/>
+      <NeedsAttention companies={snapshot?.companies ?? []}/>
     </div>
-    <details className={styles.detailNotes}><summary>Additional research insights</summary><ScoreComparison companies={snapshot?.companies ?? []}/><NeedsAttention companies={snapshot?.companies ?? []}/></details>
   </div>;
 }
 function isSnapshot(value: unknown): value is StudioSnapshot {
