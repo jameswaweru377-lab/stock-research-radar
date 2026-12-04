@@ -1,11 +1,16 @@
 /** Versioned research hypotheses, not TA-Lib parity or calibrated signals. Only completed OHLCV. */
 import type {MomentumBar} from "./momentum-engine";
-export const PATTERN_RULE_VERSION="classical-patterns-v1";
+export const PATTERN_RULE_VERSION="classical-patterns-v2";
 export const PATTERN_NAMES={
  "morning-star":"Morning Star","evening-star":"Evening Star","hammer":"Hammer","shooting-star":"Shooting Star",
  "bullish-engulfing":"Bullish Engulfing","bearish-engulfing":"Bearish Engulfing","doji":"Doji",
  "double-top":"Double Top","double-bottom":"Double Bottom","bull-flag":"Bull Flag","bear-flag":"Bear Flag",
  "head-and-shoulders":"Head and Shoulders","inverse-head-and-shoulders":"Inverse Head and Shoulders",
+ "inverted-hammer":"Inverted Hammer","hanging-man":"Hanging Man",
+ "three-white-soldiers":"Three White Soldiers","three-black-crows":"Three Black Crows",
+ "piercing-line":"Piercing Line","dark-cloud-cover":"Dark Cloud Cover",
+ "ascending-triangle":"Ascending Triangle","descending-triangle":"Descending Triangle",
+ "rising-wedge":"Rising Wedge","falling-wedge":"Falling Wedge",
 } as const;
 export type PatternId=keyof typeof PATTERN_NAMES;
 export type PatternEvidence={id:PatternId;direction:"bullish"|"bearish"|"neutral";minutes:number;closedAt:string;level:number|null;variant?:string};
@@ -86,6 +91,31 @@ function structure(b:MomentumBar[],atr:number,emit:(id:PatternId,direction:Patte
   }
  }
 }
+/** Two independently confirmed touches on each side, contraction and a fresh volume-backed close. */
+function compressionStructure(b:MomentumBar[],atr:number,emit:(id:PatternId,direction:PatternEvidence["direction"],level:number|null)=>void){
+ const last=b.at(-1)!,prev=b.at(-2)!,prior=b.slice(0,-1),i=b.length-1;
+ const highs=pivots(prior,true).slice(-2),lows=pivots(prior,false).slice(-2);
+ if(highs.length!==2||lows.length!==2)return;
+ const [h1,h2]=highs,[l1,l2]=lows;
+ const touches=[...highs.map(p=>({...p,side:"high"})),...lows.map(p=>({...p,side:"low"}))].sort((a,z)=>a.i-z.i);
+ if(touches.some((p,k)=>k>0&&(p.i===touches[k-1].i||p.side===touches[k-1].side)))return;
+ const begin=touches[0].i,span=i-begin;
+ if(span<8||span>36||h2.i-h1.i<4||l2.i-l1.i<4||i-touches.at(-1)!.i>10)return;
+ const hs=(h2.price-h1.price)/(h2.i-h1.i),ls=(l2.price-l1.price)/(l2.i-l1.i);
+ const upper=(k:number)=>h1.price+hs*(k-h1.i),lower=(k:number)=>l1.price+ls*(k-l1.i);
+ const firstWidth=upper(begin)-lower(begin),width=upper(i)-lower(i);
+ if(firstWidth<1.5*atr||width<.15*atr||width>firstWidth*.75)return;
+ // Every observed bar in the formation must fit the projected channel within a bounded wick tolerance.
+ if(prior.slice(begin).some((v,k)=>v.high>upper(begin+k)+.30*atr||v.low<lower(begin+k)-.30*atr))return;
+ if(last.volume<1.15*average(prior.slice(-10).map(x=>x.volume)))return;
+ const up=last.close>upper(i)+.1*atr&&prev.close<=upper(i-1)+.1*atr;
+ const down=last.close<lower(i)-.1*atr&&prev.close>=lower(i-1)-.1*atr;
+ const highMove=hs*span,lowMove=ls*span,flat=.25*atr,slope=.35*atr;
+ if(up&&Math.abs(highMove)<=flat&&lowMove>=.75*atr)emit("ascending-triangle","bullish",upper(i));
+ if(down&&Math.abs(lowMove)<=flat&&highMove<=-.75*atr)emit("descending-triangle","bearish",lower(i));
+ if(down&&highMove>=slope&&lowMove>highMove)emit("rising-wedge","bearish",lower(i));
+ if(up&&lowMove<=-slope&&highMove<lowMove)emit("falling-wedge","bullish",upper(i));
+}
 export function detectPatterns(bars:MomentumBar[],minutes:number):PatternEvidence[]{
  if(![1,5].includes(minutes)||bars.length<5||bars.length>390||!contiguous(bars,minutes))return [];
  const b=bars.slice(-60),last=b.at(-1)!,prev=b.at(-2)!,first=b.at(-3)!;
@@ -100,6 +130,26 @@ export function detectPatterns(bars:MomentumBar[],minutes:number):PatternEvidenc
  const lower=lo(last)-last.low,upper=last.high-hi(last);
  if(!small&&range(last)>=.5*atr&&body(last)<=.382*range(last)&&lower>=2*body(last)&&upper<=.2*range(last)&&trend(b.slice(0,-1),-1,atr))emit("hammer","bullish",last.low);
  if(!small&&range(last)>=.5*atr&&body(last)<=.382*range(last)&&upper>=2*body(last)&&lower<=.2*range(last)&&trend(b.slice(0,-1),1,atr))emit("shooting-star","bearish",last.high);
+ // Identical wick shapes have different meanings depending on the preceding trend.
+ if(!small&&range(last)>=.5*atr&&body(last)<=.382*range(last)&&upper>=2*body(last)&&lower<=.2*range(last)&&trend(b.slice(0,-1),-1,atr))emit("inverted-hammer","bullish",last.low);
+ if(!small&&range(last)>=.5*atr&&body(last)<=.382*range(last)&&lower>=2*body(last)&&upper<=.2*range(last)&&trend(b.slice(0,-1),1,atr))emit("hanging-man","bearish",last.high);
+ // Three directional bodies must progress, open inside the preceding body and close near the extreme.
+ const trio=[first,prev,last];
+ for(const dir of [1,-1] as const){
+  if(trend(b.slice(0,-3),dir===1?-1:1,atr)&&trio.every((v,k)=>dir*(v.close-v.open)>=.5*atr&&body(v)>=.55*range(v)&&
+   (dir===1?v.high-v.close:v.close-v.low)<=.25*range(v)&&
+   (k===0||(v.open>=lo(trio[k-1])&&v.open<=hi(trio[k-1])&&dir*(v.close-trio[k-1].close)>0))))
+   emit(dir===1?"three-white-soldiers":"three-black-crows",dir===1?"bullish":"bearish",dir===1?min(trio):max(trio));
+ }
+ // Classic full gap or an explicitly labelled near-contiguous intraday adaptation. Exclude full engulfing.
+ const midpoint=(prev.open+prev.close)/2;
+ if(body(prev)>=.6*atr&&body(last)>=.4*atr){
+  const piercingGap=last.open<prev.low,cloudGap=last.open>prev.high,near=Math.abs(last.open-prev.close)<=.1*atr;
+  if(prev.close<prev.open&&last.close>last.open&&last.close>midpoint&&last.close<prev.open&&(piercingGap||near)&&trend(b.slice(0,-2),-1,atr))
+   emit("piercing-line","bullish",Math.min(prev.low,last.low),piercingGap?"classic-gap":"intraday-adapted");
+  if(prev.close>prev.open&&last.close<last.open&&last.close<midpoint&&last.close>prev.open&&(cloudGap||near)&&trend(b.slice(0,-2),1,atr))
+   emit("dark-cloud-cover","bearish",Math.max(prev.high,last.high),cloudGap?"classic-gap":"intraday-adapted");
+ }
  const engulf=lo(last)<=lo(prev)&&hi(last)>=hi(prev)&&body(last)>body(prev)&&body(last)>=.4*atr&&body(prev)>0;
  if(engulf&&prev.close<prev.open&&last.close>last.open&&trend(b.slice(0,-2),-1,atr))emit("bullish-engulfing","bullish",Math.min(prev.low,last.low));
  if(engulf&&prev.close>prev.open&&last.close<last.open&&trend(b.slice(0,-2),1,atr))emit("bearish-engulfing","bearish",Math.max(prev.high,last.high));
@@ -108,7 +158,7 @@ export function detectPatterns(bars:MomentumBar[],minutes:number):PatternEvidenc
   emit("morning-star","bullish",Math.min(first.low,prev.low,last.low),hi(prev)<first.close?"body-gap":"intraday-adapted");
  if(star&&first.close>first.open&&lo(prev)>=first.close-.15*body(first)&&last.close<last.open&&last.close<=first.close-.5*body(first)&&trend(b.slice(0,-3),1,atr))
   emit("evening-star","bearish",Math.max(first.high,prev.high,last.high),lo(prev)>first.close?"body-gap":"intraday-adapted");
- if(b.length>=10)structure(b,atr,emit);
+ if(b.length>=10){structure(b,atr,emit);compressionStructure(b,atr,emit);}
  return hits;
 }
 export function patternHorizonReturns(bars:MomentumBar[]):HorizonReturns{
@@ -135,3 +185,4 @@ export function analyzePatternTimeframes(bars:MomentumBar[],sessionStart:number,
  return {version:PATTERN_RULE_VERSION,closedAt:new Date(t).toISOString(),horizons:patternHorizonReturns(tail),
   patterns:[...detectPatterns(tail,1),...(freshFive?detectPatterns(five,5):[])],frames:[{minutes:1,closedBars:tail.length},{minutes:5,closedBars:five.length}]};
 }
+
