@@ -16,9 +16,10 @@ export async function GET(request:Request){
   try{socket=new WebSocket("wss://stream.data.alpaca.markets/v2/iex");}catch{send("stream-error",{reason:"Could not open Alpaca IEX WebSocket."});close();return;}
   socket.onmessage=(event)=>{if(closed)return;let messages:unknown;try{messages=JSON.parse(String(event.data));}catch{return;}if(!Array.isArray(messages))return;for(const raw of messages){if(!raw||typeof raw!=="object")continue;const msg=raw as Record<string,unknown>;
    if(msg.T==="success"&&msg.msg==="connected"){socket?.send(JSON.stringify({action:"auth",key,secret}));continue;}
-   if(msg.T==="success"&&msg.msg==="authenticated"){authenticated=true;socket?.send(JSON.stringify({action:"subscribe",trades:[symbol]}));continue;}
+   if(msg.T==="success"&&msg.msg==="authenticated"){authenticated=true;socket?.send(JSON.stringify({action:"subscribe",trades:[symbol],quotes:[symbol]}));continue;}
    if(msg.T==="error"){send("stream-error",{reason:typeof msg.msg==="string"?msg.msg:"Alpaca rejected the stream."});close();return;}
    if(msg.T==="subscription"&&authenticated){send("ready",{symbol,feed:"IEX",channel:"trades"});continue;}
+   if(msg.T==="q"&&msg.S===symbol&&typeof msg.t==="string"&&typeof msg.bp==="number"&&typeof msg.ap==="number")send("quote",{t:msg.t,bp:msg.bp,ap:msg.ap});
    if(msg.T==="t"&&msg.S===symbol&&typeof msg.t==="string"&&typeof msg.p==="number"&&typeof msg.s==="number")send("trade",{t:msg.t,p:msg.p,s:msg.s});
   }};
   socket.onerror=()=>{send("stream-error",{reason:"Alpaca WebSocket connection failed."});close();}; socket.onclose=()=>{if(!closed){send("stream-error",{reason:"Alpaca WebSocket disconnected."});close();}};
