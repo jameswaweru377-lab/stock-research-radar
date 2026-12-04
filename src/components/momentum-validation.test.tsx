@@ -10,3 +10,10 @@ it("counts measured and missing marks separately, without treating overextension
  const html=renderToStaticMarkup(<MomentumValidation events={events} outcomes={outcomes} ready={true}/>);
  expect(html).toContain("53.9%");expect(html).toContain("Morning Star");expect(html).toContain("90% independently validated accuracy");expect(html).toContain("not directional forecasts");
 });
+
+it("shows the expanded catalogue and measured agreement results separately from the earlier V1 replay",()=>{
+ const html=renderToStaticMarkup(<MomentumValidation events={[]} outcomes={[]} ready={false}/>);
+ expect(html).toContain("23 classical patterns");expect(html).toContain("Pattern agreement validation");
+ expect(html).toContain("Inverted Hammer");expect(html).toContain("Falling Wedge");
+ expect(html).toContain("26/42");expect(html).toContain("17/27");expect(html).toContain("No combination promoted");
+});
