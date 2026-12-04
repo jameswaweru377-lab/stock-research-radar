@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {forwardMark,summarizeMarks,replayPatternSession} from "./pattern-replay";
+import {forwardMark,summarizeMarks,replayPatternSession,replayPatternAgreementSession,summarizeAgreementMarks} from "./pattern-replay";
 import type {MomentumBar} from "./momentum-engine";
 const start=Date.parse("2026-12-02T14:30:00Z"),M=60000;
 const bars=(n:number):MomentumBar[]=>Array.from({length:n},(_,i)=>({timestamp:new Date(start+i*M).toISOString(),open:10+i/10,high:10.2+i/10,low:9.8+i/10,close:10.1+i/10,volume:1000}));
@@ -19,5 +19,36 @@ describe("causal held-out pattern evaluation",()=>{
   expect(signals.length).toBeGreaterThan(0);
   expect(signals.every(s=>Date.parse(s.closedAt)<=start+30*M)).toBe(true);
   expect(new Set(signals.map(s=>s.id+":"+s.minutes)).size).toBe(signals.length);
+ });
+});
+
+
+describe("combined pattern replay",()=>{
+ const compression=():MomentumBar[]=>{
+  const a=Array.from({length:21},(_,i)=>{
+   const top=12,bottom=8+.12*i,mid=(top+bottom)/2;
+   return {timestamp:new Date(start+i*M).toISOString(),open:mid-.06,high:[3,9,15].includes(i)?top:mid+.2,low:[6,12,18].includes(i)?bottom:mid-.2,close:mid+.06,volume:1000};
+  });
+  return [...a,{timestamp:new Date(start+21*M).toISOString(),open:a.at(-1)!.close,high:12.6,low:a.at(-1)!.close-.1,close:12.5,volume:2000}];
+ };
+ it("marks a confirmed pattern and a same-close named strategy only at the next reference open",()=>{
+  const a=compression(),ref=bars(120);
+  const result=replayPatternAgreementSession(a,ref,[],start,start+90*M);
+  const named=result.find(r=>r.rule==="pattern-and-strategy"&&r.direction==="bullish");
+  expect(named?.closedAt).toBe(new Date(start+22*M).toISOString());
+  expect(named?.marks[0]).toBeCloseTo(12.7/12.2-1);
+  expect(result.some(r=>r.rule==="any-pattern"&&r.direction==="bullish")).toBe(true);
+ });
+ it("does not use future confirmation candles or duplicate any candidate within one session",()=>{
+  const a=compression(),ref=bars(120),cut=start+21*M;
+  const result=replayPatternAgreementSession(a,ref,[],start,cut);
+  expect(result.every(r=>Date.parse(r.closedAt)<=cut)).toBe(true);
+  expect(result.some(r=>r.rule==="pattern-and-strategy"&&r.direction==="bullish")).toBe(false);
+  const all=replayPatternAgreementSession(a,ref,[],start,start+90*M);
+  expect(new Set(all.map(r=>r.rule+":"+r.direction)).size).toBe(all.length);
+ });
+ it("distinguishes direction matches from returns exceeding the illustrative 20 bps allowance",()=>{
+  const r=summarizeAgreementMarks([{direction:"bullish",mark:.001},{direction:"bearish",mark:-.003},{direction:"bullish",mark:0},{direction:"bearish",mark:null}]);
+  expect(r).toMatchObject({measured:3,matched:2,afterCostMatched:1,missing:1});
  });
 });
