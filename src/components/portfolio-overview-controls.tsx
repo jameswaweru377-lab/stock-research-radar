@@ -1,8 +1,8 @@
 import type { ChartPoint } from "../lib/studio/workspace-evidence";
 import styles from "./studio-dashboard.module.css";
 
-const rangeDays = { "1d": 1, "1w": 7, "1m": 30, "3m": 90, all: Infinity } as const;
-const ranges = ["1d", "1w", "1m", "3m", "all"] as const;
+const rangeDays = { "1d": 1, "1w": 7, "1m": 30, "3m": 90, "6m":180, "1y":365, "2y":730, "3y":1095, "5y":1825, all: Infinity } as const;
+const ranges = ["1d", "1w", "1m", "3m", "6m", "1y", "2y", "3y", "5y", "all"] as const;
 export type PortfolioRange = (typeof ranges)[number];
 
 export function portfolioHistoryInRange(points: ChartPoint[], range: PortfolioRange) {

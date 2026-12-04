@@ -16,7 +16,7 @@ export function StockTable({ stocks, empty }: { stocks: StockSummary[]; empty: s
         <tbody>
           {stocks.map(stock => (
             <tr key={stock.symbol}>
-              <td><CompanyLogo symbol={stock.symbol} size={26}/> <Link className="font-bold underline" href={`/stocks/${stock.symbol}`}>{stock.symbol}</Link><span className="muted block text-sm">{stock.name}</span></td>
+              <td><CompanyLogo symbol={stock.symbol} size={26}/> <Link className="font-bold underline" href={`/chart/${stock.symbol}`}>{stock.symbol}</Link><span className="muted block text-sm">{stock.name}</span></td>
               <td>{stock.sector}<span className="muted block text-sm">{stock.industry}</span></td>
               <td>{stock.price.data === null ? <SourceBadge {...stock.price} /> : <>{usd(stock.price.data)} <SourceBadge {...stock.price} />{stock.price.asOf && <span className="muted block text-xs">Trade: {new Date(stock.price.asOf).toLocaleString("en-US", { timeZone: "UTC", dateStyle: "short", timeStyle: "short" })} UTC</span>}</>}</td>
               <td>{stock.return1y.data === null ? <SourceBadge {...stock.return1y} /> : <>{percent(stock.return1y.data)} <SourceBadge {...stock.return1y} />{stock.return1y.asOf && <span className="muted block text-xs">US session: {stock.return1y.asOf}</span>}</>}</td>

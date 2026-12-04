@@ -94,7 +94,7 @@ export function PaperMoverRows({rows,readings,now}:{rows:PaperObservation[];read
       const patterns=fresh&&context?context.patterns.filter(p=>now-Date.parse(p.closedAt)<=(p.minutes+2)*60000):[];
       return <article key={row.symbol} className="grid gap-2 px-3 py-3 sm:grid-cols-[minmax(95px,.75fr)_minmax(90px,.8fr)_minmax(105px,.8fr)_minmax(160px,2fr)] sm:items-center sm:px-4">
         <div className="min-w-0">
-          <div className="flex items-center gap-2"><span className="muted text-xs tabular-nums">#{row.rank}</span><a className="font-semibold hover:underline" href={"/stocks/"+encodeURIComponent(row.symbol)}>{row.symbol}</a></div>
+          <div className="flex items-center gap-2"><span className="muted text-xs tabular-nums">#{row.rank}</span><a className="font-semibold hover:underline" href={"/chart/"+encodeURIComponent(row.symbol)}>{row.symbol}</a></div>
           <p className="muted mt-0.5 truncate text-[11px]" title={row.name}>{row.name}</p>
         </div>
         <div className="flex flex-wrap items-baseline gap-2 sm:block">
