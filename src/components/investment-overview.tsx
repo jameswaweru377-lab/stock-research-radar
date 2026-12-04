@@ -115,7 +115,7 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
       <p className={heat.mapLegend}>Actual holdings · Width: daily percentage move · Color: gain/loss · {holdings.length} positions</p>
       {tiles.length?<div className={heat.investmentTreemapGrid}>{tileRows.map((row,rowIndex)=><div className={heat.investmentTreemapRow} key={rowIndex}>{row.map(({tile:{row,change,value,asOf,index},weight})=>{
         const symbol=String(row.ticker??"").trim().toUpperCase();
-        return <Link key={String(row.holding_key??index)} href={"/stocks/"+encodeURIComponent(symbol)} className={heat.mapTile} data-tone={change===null||change===0?"neutral":change>0?"positive":"negative"} style={{flexGrow:weight,flexBasis:0,backgroundColor:"color-mix(in srgb, var(--heat-color) "+(change===null?8:Math.round(25+50*Math.abs(change)/max))+"%, var(--panel))"}} title={asOf?"Alpaca IEX · "+asOf+" · Daily price return · Tile width reflects daily percentage movement":"Independent quote unavailable"}>
+        return <Link key={String(row.holding_key??index)} href={"/chart/"+encodeURIComponent(symbol)} className={heat.mapTile} data-tone={change===null||change===0?"neutral":change>0?"positive":"negative"} style={{flexGrow:weight,flexBasis:0,backgroundColor:"color-mix(in srgb, var(--heat-color) "+(change===null?8:Math.round(25+50*Math.abs(change)/max))+"%, var(--panel))"}} title={asOf?"Alpaca IEX · "+asOf+" · Daily price return · Tile width reflects daily percentage movement":"Independent quote unavailable"}>
           <div className={heat.tileHeading}><strong>{symbol}</strong><CompanyLogo symbol={symbol} size={24}/></div>
           <span className={heat.mapChange}>{pct(change)}</span><small>{money(value)}</small>
         </Link>;

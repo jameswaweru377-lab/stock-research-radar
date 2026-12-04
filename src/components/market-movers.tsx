@@ -26,7 +26,7 @@ function MoversTable({ title, rows, side, feed }: { title: string; rows: MarketM
         <tbody>{rows.map((row, index) => <tr key={row.symbol}>
           <td className="muted tabular-nums" title={row.providerRank? "Provider overall rank "+row.providerRank:undefined}>{row.providerRank ?? index + 1}</td>
           <th scope="row" className="min-w-0">
-            <Link href={`/discover/${encodeURIComponent(row.symbol)}`} className="flex items-center gap-2 no-underline hover:underline">
+            <Link href={`/chart/${encodeURIComponent(row.symbol)}`} className="flex items-center gap-2 no-underline hover:underline">
               <CompanyLogo symbol={row.symbol} size={21}/>
               <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}</span><span className="block max-w-full truncate text-[10px] font-normal muted">{row.name===row.symbol?"Listing details unavailable":row.name}{row.splitAdjusted ? " · split check" : ""}</span></span>
             </Link>

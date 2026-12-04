@@ -152,7 +152,7 @@ function ResearchRow({ company, ranked, rank, quote }: { company: CompanyResearc
   const healthTone=health==="Strong"||health==="Healthy"?"positive":health==="Weak"?"negative":health==="Mixed"?"caution":"neutral";
   const note=ranked?company.reasons[0]:company.cautions[0];
   return <tr aria-label={`Research profile ${company.symbol}`}>
-    <td><Link className={styles.compactTicker} href={`/stocks/${company.symbol}`} title={ranked?`Rank ${rank} · ${company.score}/100`:company.status==="under-review"?"Under review":"Evidence incomplete"}><CompanyLogo symbol={company.symbol} size={20}/><strong>{company.symbol}</strong></Link></td>
+    <td><Link className={styles.compactTicker} href={`/chart/${company.symbol}`} title={ranked?`Rank ${rank} · ${company.score}/100`:company.status==="under-review"?"Under review":"Evidence incomplete"}><CompanyLogo symbol={company.symbol} size={20}/><strong>{company.symbol}</strong></Link></td>
     <td title={company.name} className={styles.compactText}>{company.name}</td>
     <td><Chip kind={healthTone}>{health}</Chip></td>
     <td data-tone={tone(quote?.changePercent??null)} title={(quote?timestamp(quote.asOf)+" · IEX":"Current-session price unavailable")+"; Last session: "+pct(company.performance.returns["1d"])+" · "+dayLabel(company.performance.asOf)}><strong>{quote?pct(quote.changePercent):"N/A"}</strong></td>
@@ -191,7 +191,7 @@ function ScoreComparison({ companies }: { companies: CompanyResearch[] }) {
   return <section className={`${styles.panel} ${styles.comparison}`} aria-labelledby="studio-comparison">
     <SectionTitle id="studio-comparison" icon="bars">How companies compare</SectionTitle>
     <p className={styles.description}>Research scores (0–100)</p>
-    {ranked.length ? <div className={styles.comparisonBody}><ol className={styles.scoreList}>{ranked.slice(0, 5).map(company => <li key={company.symbol}><Link href={`/stocks/${company.symbol}`} title={company.name}><CompanyLogo symbol={company.symbol} size={22}/><span>{company.name}</span></Link><div className={styles.scoreTrack} role="img" aria-label={`${company.score} out of 100`}><span style={{ width: `${company.score}%` }}/></div><strong>{Math.round(company.score ?? 0)}</strong></li>)}</ol></div> : <Empty>No comparable scores available.</Empty>}
+    {ranked.length ? <div className={styles.comparisonBody}><ol className={styles.scoreList}>{ranked.slice(0, 5).map(company => <li key={company.symbol}><Link href={`/chart/${company.symbol}`} title={company.name}><CompanyLogo symbol={company.symbol} size={22}/><span>{company.name}</span></Link><div className={styles.scoreTrack} role="img" aria-label={`${company.score} out of 100`}><span style={{ width: `${company.score}%` }}/></div><strong>{Math.round(company.score ?? 0)}</strong></li>)}</ol></div> : <Empty>No comparable scores available.</Empty>}
   </section>;
 }
 export type PaperSummary = { cashCents:number; history:{date:string;value:number}[]; equityCents: number; gainCents: number; returnPercent: number; symbols: string[]; updatedAt: string; riskPaused: boolean };
