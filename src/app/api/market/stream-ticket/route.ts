@@ -17,6 +17,6 @@ export async function GET(request:Request){
  const payload=b64(enc.encode(JSON.stringify({sub:"radar-authenticated-user",symbol,exp:Date.now()+90_000})));
  const key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
  const signature=new Uint8Array(await crypto.subtle.sign("HMAC",key,enc.encode(payload)));
- const workerUrl=process.env.MARKET_STREAM_WORKER_URL??"https://radar-market-stream.jameswaweru377.workers.dev/connect";
+ const workerUrl=(process.env.MARKET_STREAM_WORKER_URL??"https://radar-market-stream.jameswaweru377.workers.dev/connect").replace(/^https:/,"wss:").replace(/^http:/,"ws:");
  return json({ticket:payload+"."+b64(signature),url:workerUrl});
 }
