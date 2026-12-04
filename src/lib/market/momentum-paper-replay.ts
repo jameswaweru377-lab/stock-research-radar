@@ -26,7 +26,7 @@ export type ReplaySignal={at:string;action:PaperAction|"CAUTION"|"RECOVERY WATCH
 export type DirectionalOutcome={observed:number;measured:number;missing:number;matched:number;flat:number;opposite:number;accuracyPct:number|null;meanDirectionalPct:number|null;afterAllowanceMatched:number;meanAfterAllowancePct:number|null};
 export type ReplayResult={
   ruleVersion:string; symbol:string;from:string;to:string;slippageBps:number;barDelaySeconds:number;
-  evaluations:number;polls:number;freshTradePolls:number;freshQuotePolls:number;usableQuotePolls:number;
+  evaluations:number;blockedEvaluations:number;eligibleWaitEvaluations:number;blockedReasons:Record<string,number>;polls:number;freshTradePolls:number;freshQuotePolls:number;usableQuotePolls:number;
   actionSeconds:Record<PaperAction,number>;referenceEntries:number;referenceExits:number;
   signals:ReplaySignal[];warnings:ReplaySignal[];recoveryWatches:ReplaySignal[];directionalOutcomes:Record<string,Record<"60s"|"300s",DirectionalOutcome>>;waitReasons:Record<string,number>;
   completed:ReplayRoundTrip[];unfilledEntries:number;pendingEntries:number;unfilledExits:number;
@@ -67,7 +67,7 @@ export function replayPaperMomentum(input:ReplayInput):ReplayResult{
 
   const trades=sorted(input.trades),quotes=sorted(input.quotes),cost=input.slippageBps/10_000;
   const r:ReplayResult={ruleVersion:PAPER_RULE_VERSION,symbol:input.symbol,from:input.from,to:input.to,
-    slippageBps:input.slippageBps,barDelaySeconds:input.barDelaySeconds,evaluations:0,polls:0,freshTradePolls:0,freshQuotePolls:0,usableQuotePolls:0,
+    slippageBps:input.slippageBps,barDelaySeconds:input.barDelaySeconds,evaluations:0,blockedEvaluations:0,eligibleWaitEvaluations:0,blockedReasons:{},polls:0,freshTradePolls:0,freshQuotePolls:0,usableQuotePolls:0,
     actionSeconds:{"WAIT":0,"BUY":0,"STRONG BUY":0,"HOLD":0,"SELL":0,"STRONG SELL":0},referenceEntries:0,referenceExits:0,
     signals:[],warnings:[],recoveryWatches:[],directionalOutcomes:{},waitReasons:{},completed:[],unfilledEntries:0,pendingEntries:0,unfilledExits:0,pendingExits:0,openPositions:0,
     meanNetReturnPct:null,winRatePct:null,reversalValidation:null};
@@ -96,7 +96,11 @@ export function replayPaperMomentum(input:ReplayInput):ReplayResult{
       trade,quote,features,reason:null};
     const reading=evaluatePaperSignal(observation,previous,now);
     r.evaluations++;r.actionSeconds[reading.action]++;
-    if(reading.action==="WAIT")r.waitReasons[reading.reason]=(r.waitReasons[reading.reason]??0)+1;
+    if(reading.action==="WAIT"){
+      r.waitReasons[reading.reason]=(r.waitReasons[reading.reason]??0)+1;
+      if(reading.dataUnavailable){r.blockedEvaluations++;r.blockedReasons[reading.reason]=(r.blockedReasons[reading.reason]??0)+1;}
+      else r.eligibleWaitEvaluations++;
+    }
     // Outcome measurements are read only at their fixed future horizon. They never enter evaluatePaperSignal.
     const due=followThrough.get(now);
     if(due){
