@@ -10,6 +10,7 @@ describe("independent reversal validation",()=>{
     expect(result.bearish.referenceEvents).toBe(1);
     expect(result.bearish.detectedEvents).toBe(0);
     expect(result.bearish.missedEvents).toBe(1);
+    expect(result.bearish.missedPivotAt).toEqual([at(420)]);
     expect(result.bearish.recallPct).toBe(0);
   });
   it("counts only one alert per independent event and reports repeats separately",()=>{
