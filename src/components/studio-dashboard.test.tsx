@@ -28,7 +28,8 @@ describe("Research Studio display", () => {
     expect(markup.indexOf("My investment overview")).toBeLessThan(markup.indexOf("Needs attention"));
     expect(markup.indexOf("Research Shortlist")).toBeLessThan(markup.indexOf("Needs attention"));
     expect(markup.indexOf("Market overview")).toBeLessThan(markup.indexOf("Needs attention"));
-    expect(markup.indexOf("Market overview")).toBeLessThan(markup.indexOf("How companies compare"));
+    expect(markup.indexOf("How companies compare")).toBeLessThan(markup.indexOf("Research Shortlist"));
+    expect(markup.indexOf("Research Shortlist")).toBeLessThan(markup.indexOf("Market overview"));
     expect(markup).not.toContain("Research shortlist heatmap");
     expect(markup).not.toContain("Your research summary");
     expect(markup).not.toContain("Latest developments");
@@ -81,7 +82,8 @@ describe("Research Studio display", () => {
     expect(markup.indexOf("Investment Heatmap")).toBeLessThan(markup.indexOf("Research Shortlist"));
     expect(markup.indexOf("Research Shortlist")).toBeLessThan(markup.indexOf("Needs attention"));
     expect(markup.indexOf("Market overview")).toBeLessThan(markup.indexOf("Needs attention"));
-    expect(markup.indexOf("Market overview")).toBeLessThan(markup.indexOf("How companies compare"));
+    expect(markup.indexOf("How companies compare")).toBeLessThan(markup.indexOf("Research Shortlist"));
+    expect(markup.indexOf("Research Shortlist")).toBeLessThan(markup.indexOf("Market overview"));
     expect(markup).not.toContain("Tracked stocks and today’s US session returns");
     expect(markup).toContain('aria-label="Market chart period"');
     expect(markup).toContain('aria-pressed="true" title="1 month"');
