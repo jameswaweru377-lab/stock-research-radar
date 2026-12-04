@@ -134,7 +134,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
                 {view.financial && <th scope="col">Evidence period</th>}
               </tr></thead>
               <tbody>{table.rows.map(row => <tr key={listingKey(row)}>
-                <th scope="row"><Link href={"/discover/" + encodeURIComponent(row.symbol)} prefetch={false}>{row.symbol}</Link><span>{row.name}</span></th>
+                <th scope="row"><Link href={"/chart/" + encodeURIComponent(row.symbol)} prefetch={false}>{row.symbol}</Link><span>{row.name}</span></th>
                 <td>{row.exchange}</td>
                 {view.columns.map(key => <td key={key}>{valueDisplay(key, columns[key].read(row))}</td>)}
                 {view.financial && <td>{row.financial?.asOf ?? "—"}</td>}
