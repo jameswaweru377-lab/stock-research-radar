@@ -26,8 +26,8 @@ function Chart({bars,mode}:{bars:ChartBar[];mode:"candles"|"line"}){
  </svg></div>;
 }
 export function ChartWorkspace({symbol}:{symbol:string}){
- const [interval,setIntervalValue]=useState("1m"),[count,setCount]=useState(100),[mode,setMode]=useState<"candles"|"line">("candles"),[reading,setReading]=useState<{key:string;result:Reading}|null>(null),[version,setVersion]=useState(0);
- const requestKey=symbol+":"+interval+":"+version;
+ const [interval,setIntervalValue]=useState("1s"),[count,setCount]=useState(100),[mode,setMode]=useState<"candles"|"line">("candles"),[reading,setReading]=useState<{key:string;result:Reading}|null>(null),[version,setVersion]=useState(0);
+ const requestKey=symbol+":"+interval+":"+version;\n const isSecond=interval.endsWith("s");
  useEffect(()=>{
  const controller=new AbortController();let pending=false;
  async function load(){
@@ -38,6 +38,15 @@ export function ChartWorkspace({symbol}:{symbol:string}){
  void load();const timer=window.setInterval(()=>{if(marketSessionOpen(new Date()))void load();},10000);
  return()=>{controller.abort();window.clearInterval(timer);};
  },[symbol,interval,requestKey]);
+ useEffect(()=>{
+  if(!isSecond)return;
+  const stream=new EventSource("/api/market/stream?"+new URLSearchParams({symbol}));
+  stream.addEventListener("ready",()=>setStreamStatus("LIVE · Alpaca IEX trades"));
+  stream.addEventListener("trade",(event)=>{try{const trade=JSON.parse((event as MessageEvent).data) as ChartTrade;const seconds=Number(interval.slice(0,-1));const ms=Date.parse(trade.t);if(!Number.isFinite(ms)||!Number.isFinite(trade.p)||trade.p<=0||!Number.isFinite(trade.s)||trade.s<=0)return;const bucket=new Date(Math.floor(ms/(seconds*1000))*seconds*1000).toISOString();setReading(current=>{if(!current||current.key!==requestKey||current.result.status!=="ok")return current;const bars=[...current.result.bars],last=bars.at(-1);if(last?.timestamp===bucket)bars[bars.length-1]={...last,high:Math.max(last.high,trade.p),low:Math.min(last.low,trade.p),close:trade.p,volume:last.volume+trade.s};else bars.push({timestamp:bucket,open:trade.p,high:trade.p,low:trade.p,close:trade.p,volume:trade.s});return {...current,result:{...current.result,bars:bars.slice(-1000),asOf:new Date().toISOString(),source:"Alpaca IEX WebSocket",adjustment:"live observed trades"}};});}catch{/* Ignore malformed stream events. */}});
+  stream.addEventListener("stream-error",(event)=>{try{const data=JSON.parse((event as MessageEvent).data);setStreamStatus("STREAM ERROR · "+String(data.reason??"Provider unavailable"));}catch{setStreamStatus("STREAM ERROR · Provider unavailable");}});
+  stream.onerror=()=>setStreamStatus("Reconnecting to Alpaca IEX…");setStreamStatus("Connecting to Alpaca IEX live trades…");
+  return()=>stream.close();
+ },[symbol,interval,isSecond,requestKey]);
  const result=reading?.key===requestKey?reading.result:null,bars=result?.bars?.slice(-count)??[],last=bars.at(-1);
  return <article className="space-y-3 radar-redesign-page"><header className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><CompanyLogo symbol={symbol} size={42}/><div><h1>{symbol}</h1><p className="muted text-xs">US equity · USD · IEX</p></div>{last&&<strong className="text-2xl tabular-nums">{price(last.close)}</strong>}</div><div className="flex flex-wrap gap-2"><Link className="control" href="/market-movers">Market Movers</Link><Link className="control" href={"/stocks/"+encodeURIComponent(symbol)}>Company research</Link><button className="control" onClick={()=>setVersion(v=>v+1)}>Refresh</button></div></header>
  <section className="panel p-3 sm:p-4">
@@ -45,7 +54,7 @@ export function ChartWorkspace({symbol}:{symbol:string}){
  <div role="group" aria-label="Quick intervals" className="flex flex-wrap gap-1">{["1s","5s","15s","1m","5m","15m","1h","1d"].map(item=><button key={item} className={interval===item?"action":"control"} aria-pressed={interval===item} onClick={()=>setIntervalValue(item)}>{item}</button>)}</div>
  <label className="ml-auto text-xs">Bars <select className="control ml-1" value={count} onChange={e=>setCount(Number(e.target.value))}>{[1,10,100,1000].map(n=><option key={n}>{n}</option>)}</select></label>
  <button className="control" onClick={()=>setMode(m=>m==="candles"?"line":"candles")}>{mode==="candles"?"Candles":"Line"}</button></div>
- <p className="muted py-2 text-xs" role="status">{!result?"Loading verified market data…":result.status!=="ok"?result.reason:result.source+" · "+result.adjustment+" · "+(result.sessionOpen?"10-second refresh":"Session closed · automatic refresh paused")+" · "+bars.length+" observations"+(result.bounded?" · bounded recent history":"")+" · retrieved "+(result.asOf?clock(result.asOf)+" EAT":"Unavailable")}</p>
+ <p className="muted py-2 text-xs" role="status">{isSecond?streamStatus:!result?"Loading verified market data…":result.status!=="ok"?result.reason:result.source+" · "+result.adjustment+" · "+(result.sessionOpen?"10-second refresh":"Session closed · automatic refresh paused")+" · "+bars.length+" observations"+(result.bounded?" · bounded recent history":"")+" · retrieved "+(result.asOf?clock(result.asOf)+" EAT":"Unavailable")}</p>
  <Chart bars={bars} mode={mode}/>
  <p className="muted text-xs">Tick candles group observed IEX trades, not consolidated market ticks. Seconds are aggregated from actual trades; empty intervals are omitted. The latest group may be incomplete. Range bars use fixed USD-cent price movement (1R = $0.01); gaps remain actual observed prices. Two-day candles group pairs of observed trading days. No simulated prices.</p>
  </section><section className="panel p-4"><h2 className="font-semibold">Company analysis</h2><p className="muted mt-1 text-sm">Financials, ratings, filings, technical research and company profile.</p><div className="mt-3 flex flex-wrap gap-2"><Link className="control" href={"/stocks/"+encodeURIComponent(symbol)}>Research profile</Link><Link className="control" href={"/discover/"+encodeURIComponent(symbol)}>SEC company directory</Link></div></section></article>;
