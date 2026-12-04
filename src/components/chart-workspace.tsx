@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CompanyLogo } from "./company-logo";
-import { chartGroups, type ChartBar } from "@/lib/market/chart-intervals";
+import { chartGroups, type ChartBar, type ChartTrade } from "@/lib/market/chart-intervals";
 import { marketSessionOpen } from "@/lib/studio/market-session";
 type Reading={status:string;reason?:string;bars:ChartBar[];source?:string;adjustment?:string;bounded?:boolean;asOf?:string;sessionOpen?:boolean};
 const clock=(t:string)=>new Intl.DateTimeFormat("en-KE",{timeZone:"Africa/Nairobi",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(new Date(t));
