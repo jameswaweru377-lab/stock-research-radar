@@ -23,7 +23,7 @@ export default {async fetch(request,env){
 }};
 export class MarketHub {
  constructor(ctx,env){this.ctx=ctx;this.env=env;this.upstream=null;this.authenticated=false;this.subscribed=new Set();this.retryTimer=null;this.retryAttempt=0;this.stageTimer=null;this.blocked=false;}
- activeSymbols(){return [...new Set(this.ctx.getWebSockets().map(ws=>ws.deserializeAttachment()?.symbol).filter(validSymbol))];}
+ activeSymbols(exclude){return [...new Set(this.ctx.getWebSockets().filter(ws=>ws!==exclude).map(ws=>ws.deserializeAttachment()?.symbol).filter(validSymbol))];}
  clients(symbol){return this.ctx.getWebSockets().filter(ws=>ws.deserializeAttachment()?.symbol===symbol);}
  send(ws,message){try{ws.send(JSON.stringify(message));}catch{try{ws.close(1011,"send failed");}catch{}}}
  broadcast(symbol,message){for(const ws of this.clients(symbol))this.send(ws,message);}
@@ -38,8 +38,9 @@ export class MarketHub {
  }
  webSocketMessage(ws,message){try{const data=JSON.parse(String(message));if(data?.type==="ping")this.send(ws,{type:"pong",at:Date.now()});}catch{}}
  webSocketClose(ws){const symbol=ws.deserializeAttachment()?.symbol;try{ws.close();}catch{}
-  if(validSymbol(symbol)&&!this.activeSymbols().includes(symbol)&&this.authenticated){this.upstream?.send(JSON.stringify({action:"unsubscribe",trades:[symbol],quotes:[symbol]}));this.subscribed.delete(symbol);}
-  if(this.activeSymbols().length===0)this.shutdown();
+  const remaining=this.activeSymbols(ws);
+  if(validSymbol(symbol)&&!remaining.includes(symbol)&&this.authenticated){this.upstream?.send(JSON.stringify({action:"unsubscribe",trades:[symbol],quotes:[symbol]}));this.subscribed.delete(symbol);}
+  if(remaining.length===0)this.shutdown();
  }
  webSocketError(ws){try{ws.close(1011,"client socket error");}catch{}}
  subscribe(symbols){const add=symbols.filter(s=>validSymbol(s)&&!this.subscribed.has(s));if(!add.length||!this.upstream||this.upstream.readyState!==1)return;
