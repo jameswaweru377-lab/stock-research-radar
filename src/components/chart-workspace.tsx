@@ -27,7 +27,8 @@ function Chart({bars,mode}:{bars:ChartBar[];mode:"candles"|"line"}){
 }
 export function ChartWorkspace({symbol}:{symbol:string}){
  const [interval,setIntervalValue]=useState("1s"),[count,setCount]=useState(100),[mode,setMode]=useState<"candles"|"line">("candles"),[reading,setReading]=useState<{key:string;result:Reading}|null>(null),[version,setVersion]=useState(0),[streamStatus,setStreamStatus]=useState("Connecting to Alpaca IEX…");
- const requestKey=symbol+":"+interval+":"+version;\n const isSecond=interval.endsWith("s");
+ const requestKey=symbol+":"+interval+":"+version;
+ const isSecond=interval.endsWith("s");
  useEffect(()=>{
  const controller=new AbortController();let pending=false;
  async function load(){
