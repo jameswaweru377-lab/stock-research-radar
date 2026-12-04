@@ -2,10 +2,11 @@
 import type { PatternContext } from "./classical-patterns";
 import type { MomentumBar } from "./momentum-engine";
 
-export const PAPER_RULE_VERSION = "top-mover-paper-v2-reversal-candidate";
+export const PAPER_RULE_VERSION = "top-mover-paper-v3-caution-recovery";
 export const PAPER_POLL_SECONDS = 2;
 export const PAPER_MAX_TRADE_AGE_MS = 15_000;
 const MINUTE = 60_000;
+const EPISODE_COOLDOWN_MS = 120_000;
 export type PaperStrategy = "volume-breakout" | "ema-pullback" | "fair-value-gap" | "liquidity-sweep" | "macd-cross";
 export type PaperAction = "WAIT" | "BUY" | "STRONG BUY" | "HOLD" | "SELL" | "STRONG SELL";
 export type PaperFeatures = {
@@ -26,6 +27,11 @@ export type PaperReading = {
   changedAt: number; asOf: string | null; ticks: Tick[];
   candidate: PaperAction | null; candidateCount: number; candidateAt: number | null;
   paperEntry: PaperEntry | null; return10s: number | null; spreadBps: number | null;
+  /** Separate research warning; never creates or closes a paper reference. */
+  warning?: string | null; warningAt?: number | null;
+  lastExperimentalSellAt?: number | null;
+  recoveryWatch?: string | null; recoveryWatchAt?: number | null; recoveryCandidateAt?: number | null;
+  dataUnavailable?: boolean;
 };
 const finitePositive = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n > 0;
 const validBar = (b: MomentumBar) => Number.isFinite(Date.parse(b.timestamp)) &&
@@ -161,20 +167,27 @@ export function evaluatePaperSignal(o: PaperObservation, previous: PaperReading 
   const spreadBps=quote&&finitePositive(quote.bid)&&finitePositive(quote.ask)&&quote.ask>=quote.bid
     ?(quote.ask-quote.bid)/((quote.ask+quote.bid)/2)*10_000:null;
   let paperEntry=p?.paperEntry??null;
+  let warning:string|null=null,warningAt=p?.warningAt??null;
+  let lastExperimentalSellAt=p?.lastExperimentalSellAt??null;
+  let recoveryWatch:string|null=null,recoveryWatchAt=p?.recoveryWatchAt??null,recoveryCandidateAt:number|null=null;
+  let dataUnavailable=false;
   const make=(action:PaperAction,reason:string,candidate:PaperAction|null=null,candidateCount=0,candidateAt:number|null=null):PaperReading=>({
     symbol:o.symbol, sessionDate:o.sessionDate, action, reason, changedAt:p?.action===action?p.changedAt:now,
     asOf:o.trade?.at??null,ticks,candidate,candidateCount,candidateAt,paperEntry,return10s,spreadBps,
+    warning:action==="WAIT"||action==="HOLD"?warning:null,warningAt,lastExperimentalSellAt,dataUnavailable,
+    recoveryWatch:action==="WAIT"||action==="HOLD"?recoveryWatch:null,recoveryWatchAt,recoveryCandidateAt,
   });
   const wait=(reason:string)=>make("WAIT",reason);
-  if(o.reason)return wait(o.reason);
-  if(!o.trade||!finitePositive(price)||!fresh(o.trade.at,now))return wait("Trade data is missing or stale.");
-  if(latest&&tradeAt<latest.at)return wait("Out-of-order trade observation; waiting for fresh data.");
-  if(!quote||spreadBps===null||!fresh(quote.at,now))return wait("Bid/ask quote is missing or stale.");
-  if(price<1||spreadBps>100)return wait("Low price or wide spread; entry risk is too high.");
-  if(price<quote.bid*.99||price>quote.ask*1.01)return wait("Trade and current quote disagree; waiting for a consistent price.");
+  const unavailable=(reason:string)=>{dataUnavailable=true;return wait(reason);};
+  if(o.reason)return unavailable(o.reason);
+  if(!o.trade||!finitePositive(price)||!fresh(o.trade.at,now))return unavailable("Trade data is missing or stale.");
+  if(latest&&tradeAt<latest.at)return unavailable("Out-of-order trade observation; waiting for fresh data.");
+  if(!quote||spreadBps===null||!fresh(quote.at,now))return unavailable("Bid/ask quote is missing or stale.");
+  if(price<1||spreadBps>100)return unavailable("Low price or wide spread; entry risk is too high.");
+  if(price<quote.bid*.99||price>quote.ask*1.01)return unavailable("Trade and current quote disagree; waiting for a consistent price.");
   const f=o.features;
   const barAge=now-Date.parse(f?.closedAt??"");
-  if(!f||!Number.isFinite(barAge)||barAge<0||barAge>120_000||!finitePositive(f.atr)||!finitePositive(f.vwap))return wait("Waiting for sufficient fresh, completed minute candles.");
+  if(!f||!Number.isFinite(barAge)||barAge<0||barAge>120_000||!finitePositive(f.atr)||!finitePositive(f.vwap))return unavailable("Waiting for sufficient fresh, completed minute candles.");
   if(paperEntry&&price<=paperEntry.invalidation){
     paperEntry=null;
     return make("STRONG SELL","Paper position invalidated at its protective price. No order was placed.");
@@ -187,14 +200,36 @@ export function evaluatePaperSignal(o: PaperObservation, previous: PaperReading 
   // Independent experimental reversal candidate: a previously observed high above EMA9,
   // a material ATR-adjusted drawdown, loss of EMA9 and the closed price, and fresh downward movement.
   // This is not a sixth calibrated candle strategy and cannot by itself produce STRONG SELL.
-  const recentPeak=Math.max(0,...ticks.filter(t=>t.at<tradeAt&&tradeAt-t.at<=60_000).map(t=>t.price));
+  const recent=ticks.filter(t=>t.at<tradeAt&&tradeAt-t.at<=60_000);
+  const recentPeak=Math.max(0,...recent.map(t=>t.price));
+  const recentTrough=Math.min(Infinity,...recent.map(t=>t.price));
   const reversal=recentPeak>Math.max(f.ema9,f.lastClose)&&price<f.ema9&&price<f.lastClose&&
     recentPeak-price>=Math.max(f.atr,.005*recentPeak)&&return10s!==null&&return10s<=-.001;
-  let raw:PaperAction,reason:string;
+  const recovery=recentTrough<Math.min(f.ema9,f.lastClose)&&price>f.ema9&&price>f.lastClose&&
+    price-recentTrough>=Math.max(f.atr,.005*recentTrough)&&return10s!==null&&return10s>=.001;
+  // Early warning is deliberately weaker than a directional reversal. Require two descending
+  // validated samples after the peak and half-ATR / 0.25% drawdown before support is fully lost.
+  const priorSample=recent.at(-1);
+  if(!bearish&&!reversal&&recentPeak>Math.max(f.ema9,f.lastClose)&&priorSample&&priorSample.price<recentPeak&&price<=priorSample.price&&
+      recentPeak-price>=Math.max(.5*f.atr,.0025*recentPeak)&&return10s!==null&&return10s<=-.001){
+    warning="Weakening momentum: price is retreating from a recent high. No confirmed sell yet.";
+    if(newTrade&&(warningAt===null||now-warningAt>=EPISODE_COOLDOWN_MS))warningAt=now;
+  }
+  // Research only: a bounce can be a trap. Do not turn a recovery watch into a BUY
+  // or create a paper reference without independently validated evidence.
+  if(recovery&&!bullish&&!bearish&&!reversal&&!overextended){
+    recoveryCandidateAt=newTrade?tradeAt:p?.recoveryCandidateAt??null;
+    const priorAt=p?.recoveryCandidateAt;
+    if(p?.recoveryWatch||(newTrade&&priorAt!=null&&tradeAt>priorAt&&tradeAt-priorAt<=20_000)){
+      recoveryWatch="Bullish recovery watch: price regained EMA9 and the closed price after a bounce. No confirmed buy.";
+      if(newTrade&&(recoveryWatchAt===null||now-recoveryWatchAt>=EPISODE_COOLDOWN_MS))recoveryWatchAt=now;
+    }
+  }
+  let raw:PaperAction,reason:string,experimental=false;
   if(bearish){
     raw=families(f.bearish)>=2&&price<f.ema20?"STRONG SELL":"SELL";reason="Closed bearish setup: "+explain(f.bearish)+". Sampled price weakening.";
   }else if(reversal){
-    raw="SELL";reason="Experimental reversal: price lost EMA9 and the closed price after a material drop from a recent high. Sampled price weakening.";
+    experimental=true;raw="SELL";reason="Experimental reversal: price lost EMA9 and the closed price after a material drop from a recent high. Sampled price weakening.";
   }else if(overextended){
     return paperEntry&&price>f.ema20?make("HOLD","Overextended; no new paper entry. Existing paper reference remains above its invalidation."):
       wait("Overextended above observed session VWAP; wait for another setup.");
@@ -209,6 +244,8 @@ export function evaluatePaperSignal(o: PaperObservation, previous: PaperReading 
   if(p?.action===raw){
     return make(raw,reason);
   }
+  if(experimental&&lastExperimentalSellAt!==null&&now-lastExperimentalSellAt<EPISODE_COOLDOWN_MS&&!paperEntry)
+    return wait("Experimental reversal already recorded in this two-minute episode.");
   const candidateCount=p?.candidate===raw?(p.candidateCount+(newTrade&&tradeAt!==p.candidateAt?1:0)):(newTrade?1:0);
   if(candidateCount<2)return make(paperEntry&&!exitAction(raw)?"HOLD":"WAIT","Checking "+raw.toLowerCase()+" setup on a second distinct trade.",raw,candidateCount,newTrade?tradeAt:p?.candidateAt??null);
   if(entryAction(raw)&&!paperEntry){
@@ -217,5 +254,6 @@ export function evaluatePaperSignal(o: PaperObservation, previous: PaperReading 
     paperEntry={price,invalidation,at:o.trade.at};
   }
   if(exitAction(raw))paperEntry=null;
+  if(experimental)lastExperimentalSellAt=now;
   return make(raw,reason);
 }
