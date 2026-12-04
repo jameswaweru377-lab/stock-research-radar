@@ -26,7 +26,7 @@ function Chart({bars,mode}:{bars:ChartBar[];mode:"candles"|"line"}){
  </svg></div>;
 }
 export function ChartWorkspace({symbol}:{symbol:string}){
- const [interval,setIntervalValue]=useState("1s"),[count,setCount]=useState(100),[mode,setMode]=useState<"candles"|"line">("candles"),[reading,setReading]=useState<{key:string;result:Reading}|null>(null),[version,setVersion]=useState(0);
+ const [interval,setIntervalValue]=useState("1s"),[count,setCount]=useState(100),[mode,setMode]=useState<"candles"|"line">("candles"),[reading,setReading]=useState<{key:string;result:Reading}|null>(null),[version,setVersion]=useState(0),[streamStatus,setStreamStatus]=useState("Connecting to Alpaca IEX…");
  const requestKey=symbol+":"+interval+":"+version;\n const isSecond=interval.endsWith("s");
  useEffect(()=>{
  const controller=new AbortController();let pending=false;
@@ -35,9 +35,9 @@ export function ChartWorkspace({symbol}:{symbol:string}){
  try{const r=await fetch("/api/market/chart?"+new URLSearchParams({symbol,interval}),{signal:controller.signal,cache:"no-store"});const data=await r.json() as Reading;if(!controller.signal.aborted)setReading({key:requestKey,result:data});}
  catch{if(!controller.signal.aborted)setReading({key:requestKey,result:{status:"unavailable",reason:"Chart connection unavailable.",bars:[]}});}finally{pending=false;}
  }
- void load();const timer=window.setInterval(()=>{if(marketSessionOpen(new Date()))void load();},10000);
+ void load();if(isSecond)return()=>controller.abort();const timer=window.setInterval(()=>{if(marketSessionOpen(new Date()))void load();},10000);
  return()=>{controller.abort();window.clearInterval(timer);};
- },[symbol,interval,requestKey]);
+ },[symbol,interval,requestKey,isSecond]);
  useEffect(()=>{
   if(!isSecond)return;
   const stream=new EventSource("/api/market/stream?"+new URLSearchParams({symbol}));
