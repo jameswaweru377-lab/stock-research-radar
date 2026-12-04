@@ -49,6 +49,10 @@ describe("independent reversal validation",()=>{
       alerts:[{at:at(9*60),action:"SELL" as const},{at:at(10*60+30),action:"SELL" as const}]};
     expect(validateReversals(input).bearish.detectedEvents).toBe(2);
   });
+  it("includes a price swing exactly on the 0.5 percent threshold",()=>{
+    const input=fixture();input.referenceBars=bars([100,100,100,100,100.1,100.3,100.5,100.4,100.2,99.9975,100,100,100,100]);
+    expect(validateReversals(input).bearish.referenceEvents).toBe(1);
+  });
   it("does not treat a monotonic decline as a reversal",()=>{
     const input=fixture();input.referenceBars=bars(Array.from({length:14},(_,i)=>100-i));
     expect(validateReversals(input).bearish.referenceEvents).toBe(0);
