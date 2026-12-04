@@ -28,7 +28,7 @@ function Chart({bars,mode}:{bars:ChartBar[];mode:"candles"|"line"}){
 }
 export function ChartWorkspace({symbol}:{symbol:string}){
  const [interval,setIntervalValue]=useState("1s"),[count,setCount]=useState(100),[range,setRange]=useState("recent"),[mode,setMode]=useState<"candles"|"line">("candles"),[reading,setReading]=useState<{key:string;result:Reading}|null>(null),[version,setVersion]=useState(0);
- const [connection,setConnection]=useState<"connecting"|"live"|"fallback"|"paused">("connecting");
+ const [connection,setConnection]=useState<"connecting"|"live"|"fallback"|"paused">("connecting"),[streamReason,setStreamReason]=useState<string|null>(null);
  const [live,setLive]=useState<{symbol:string;trades:ChartTrade[]}>({symbol,trades:[]});
  const [quote,setQuote]=useState<{symbol:string;t:string;bp:number;ap:number}|null>(null);
  const [now,setNow]=useState(()=>Date.now());
@@ -36,26 +36,46 @@ export function ChartWorkspace({symbol}:{symbol:string}){
  const fast=/[TsR]$/.test(interval);
  useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
  useEffect(()=>{
-  let stream:EventSource|undefined,retry:ReturnType<typeof setTimeout>|undefined,disposed=false;
+  let stream:EventSource|undefined,retry:ReturnType<typeof setTimeout>|undefined,disposed=false,attempt=0;
   function stop(){stream?.close();stream=undefined;if(retry)clearTimeout(retry);retry=undefined;}
   function connect(){
    stop();if(disposed)return;
    if(document.visibilityState!=="visible"||!marketSessionOpen(new Date())){setConnection("paused");return;}
-   setConnection("connecting");
+   setConnection("connecting");setStreamReason(null);
    stream=new EventSource("/api/market/stream?"+new URLSearchParams({symbol}));
-   stream.addEventListener("ready",()=>setConnection("live"));
+   stream.addEventListener("ready",()=>{attempt=0;setConnection("live");setStreamReason(null);});
    stream.addEventListener("trade",event=>{
     try{const t=JSON.parse((event as MessageEvent).data) as ChartTrade;if(!Number.isFinite(Date.parse(t.t))||!Number.isFinite(t.p)||t.p<=0||!Number.isFinite(t.s)||t.s<=0)return;
     setConnection("live");setLive(previous=>({symbol,trades:[...(previous.symbol===symbol?previous.trades:[]),t].slice(-10000)}));}catch{}
    });
    stream.addEventListener("quote",event=>{try{const q=JSON.parse((event as MessageEvent).data);if(Number.isFinite(Date.parse(q.t))&&Number.isFinite(q.bp)&&Number.isFinite(q.ap)&&q.bp>0&&q.ap>=q.bp)setQuote({symbol,t:q.t,bp:q.bp,ap:q.ap});}catch{}});
-   const reconnect=()=>{stop();if(disposed)return;setConnection("fallback");retry=setTimeout(connect,8000);};
-   stream.addEventListener("stream-error",reconnect);stream.onerror=reconnect;
+   const reconnect=(event?:Event)=>{let reason="Alpaca IEX stream disconnected.";if(event&&"data" in event){try{const payload=JSON.parse(String((event as MessageEvent).data));if(typeof payload.reason==="string")reason=payload.reason;}catch{}}stop();if(disposed)return;setConnection("fallback");setStreamReason(reason);const delay=Math.min(30000,2000*Math.pow(2,Math.min(attempt++,4)));retry=setTimeout(connect,delay);};
+   stream.addEventListener("stream-error",reconnect as EventListener);stream.onerror=()=>reconnect();
   }
   const visibility=()=>connect();document.addEventListener("visibilitychange",visibility);
   const session=window.setInterval(()=>{if(!marketSessionOpen(new Date())&&stream){stop();setConnection("paused");}else if(marketSessionOpen(new Date())&&document.visibilityState==="visible"&&!stream&&!retry)connect();},15000);
   connect();return()=>{disposed=true;stop();document.removeEventListener("visibilitychange",visibility);window.clearInterval(session);};
  },[symbol]);
+ useEffect(()=>{
+  if(connection!=="fallback"||document.visibilityState!=="visible"||!marketSessionOpen(new Date()))return;
+  let stopped=false,busy=false;
+  const poll=async()=>{if(stopped||busy)return;busy=true;try{
+   const response=await fetch("/api/market/chart-snapshot?"+new URLSearchParams({symbol}),{cache:"no-store"});
+   const data=await response.json();
+   if(!stopped&&response.ok&&data.status==="ok"){
+    const q=data.latestQuote;
+    if(q&&q.bid!==null&&q.ask!==null&&q.ask>=q.bid&&typeof q.asOf==="string")setQuote({symbol,t:q.asOf,bp:q.bid,ap:q.ask});
+    const trade=data.latestTrade;
+    if(trade&&typeof trade.asOf==="string"&&Number.isFinite(trade.price)&&Number.isFinite(trade.size)&&trade.size>0)setLive(old=>{
+     const list=old.symbol===symbol?old.trades:[];
+     if(list.some(item=>item.t===trade.asOf&&item.p===trade.price&&item.s===trade.size))return old;
+     return {symbol,trades:[...list,{t:trade.asOf,p:trade.price,s:trade.size}].slice(-10000)};
+    });
+   }else if(!stopped&&data.reason)setStreamReason(String(data.reason));
+  }catch(error){if(!stopped)setStreamReason(error instanceof Error?error.message:"Snapshot fallback unavailable.");}finally{busy=false;}};
+  void poll();const timer=window.setInterval(()=>void poll(),3000);
+  return()=>{stopped=true;window.clearInterval(timer);};
+ },[connection,symbol]);
  useEffect(()=>{
   const controller=new AbortController();let pending=false;
   async function load(){
@@ -91,7 +111,8 @@ export function ChartWorkspace({symbol}:{symbol:string}){
  const delta=current!=null&&previous!=null?current-previous:null;
  const age=latestTrade?Math.max(0,Math.floor((now-Date.parse(latestTrade.t))/1000)):null;
  const q=quote?.symbol===symbol?quote:null;
- const status=connection==="live"?"LIVE · Alpaca IEX trades":connection==="fallback"?"RECONNECTING · verified REST updates":connection==="paused"?"Live stream paused":"Connecting · verified REST updates";
+ const quoteAge=q?Math.max(0,Math.floor((now-Date.parse(q.t))/1000)):null;
+ const status=connection==="live"?(age!==null&&age>30?"CONNECTED · no recent IEX trade":"LIVE · Alpaca IEX stream"):connection==="fallback"?"RECONNECTING · snapshot fallback active":connection==="paused"?"Live stream paused":"Connecting to Alpaca IEX";
  function oneDay(){setRange("1d");setIntervalValue("1m");setCount(1000);}
  return <article className="space-y-3 radar-redesign-page"><header className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><CompanyLogo symbol={symbol} size={42}/><div><h1>{symbol}</h1><p className="muted text-xs">US equity · USD · IEX</p></div><div>{current!=null&&<strong className="text-3xl tabular-nums" style={{color:delta==null?"inherit":delta>0?"#22c55e":delta<0?"#f05252":"inherit"}}>{price(current)}</strong>}{delta!=null&&<p className="text-sm tabular-nums" style={{color:delta>=0?"#22c55e":"#f05252"}}>{delta>=0?"+":"-"}{price(Math.abs(delta))} ({delta>=0?"+":""}{(delta/previous!*100).toFixed(3)}%) last trade</p>}{latestTrade&&<p className="muted text-xs">Trade {clock(latestTrade.t)} EAT · {age}s ago</p>}</div></div><div className="flex flex-wrap gap-2"><Link className="control" href="/market-analysis">Markets</Link><Link className="control" href="/market-movers">Market Movers</Link><button className="control" onClick={()=>setVersion(v=>v+1)}>Refresh</button></div></header>
  <section className="panel p-3 sm:p-4">
@@ -99,7 +120,7 @@ export function ChartWorkspace({symbol}:{symbol:string}){
  <div role="group" aria-label="Quick intervals" className="flex flex-wrap gap-1">{["1T","1s","5s","15s","1m","5m","15m","1h","1d"].map(item=><button key={item} className={interval===item?"action":"control"} aria-pressed={interval===item} onClick={()=>setIntervalValue(item)}>{item}</button>)}</div>
  <label className="ml-auto text-xs">Bars <select className="control ml-1" value={count} onChange={e=>{setRange("recent");setCount(Number(e.target.value));}}>{[1,10,100,1000].map(n=><option key={n}>{n}</option>)}</select></label>
  <button className="control" onClick={()=>setMode(m=>m==="candles"?"line":"candles")}>{mode==="candles"?"Candles":"Line"}</button></div>
- <div className="flex flex-wrap items-center gap-3 py-2 text-xs"><p role="status" className={connection==="live"?"font-semibold text-green-500":"muted"}>{status}{age!=null&&age>15?" · last trade "+age+"s ago":""}</p>{q&&<span className="tabular-nums">IEX bid {price(q.bp)} · ask {price(q.ap)} · {clock(q.t)} EAT</span>}<span className="muted">{bars.length} bars · {range==="1d"?"US regular session":"Recent observations"}{result?.bounded?" · bounded history":""}</span>{result?.status==="unavailable"&&<span className="muted">{result.reason}</span>}</div>
+ <div className="flex flex-wrap items-center gap-3 py-2 text-xs"><p role="status" className={connection==="live"?"font-semibold text-green-500":"muted"}>{status}{age!=null&&age>15?" · last trade "+age+"s ago":""}</p>{q&&<span className="tabular-nums">IEX bid {price(q.bp)} · ask {price(q.ap)} · quote {quoteAge}s ago</span>}{connection==="fallback"&&streamReason&&<span className="text-amber-500">{streamReason}</span>}<span className="muted">{bars.length} bars · {range==="1d"?"US regular session":"Recent observations"}{result?.bounded?" · bounded history":""}</span>{result?.status==="unavailable"&&<span className="muted">{result.reason}</span>}</div>
  <Chart bars={bars} mode={mode}/>
  <p className="muted text-xs">Live price is the latest actual IEX trade, not consolidated US tape. Quotes are not trade prices. Seconds and ticks use observed trades; no bars are fabricated for empty intervals. Longer candles refresh from verified provider bars. 1D displays the regular US session; fine intervals may show only the most recent 1,000 bars.</p>
  </section></article>;
