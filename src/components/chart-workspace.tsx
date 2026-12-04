@@ -49,7 +49,7 @@ export function ChartWorkspace({symbol}:{symbol:string}){
     setConnection("live");setLive(previous=>({symbol,trades:[...(previous.symbol===symbol?previous.trades:[]),t].slice(-10000)}));}catch{}
    });
    stream.addEventListener("quote",event=>{try{const q=JSON.parse((event as MessageEvent).data);if(Number.isFinite(Date.parse(q.t))&&Number.isFinite(q.bp)&&Number.isFinite(q.ap)&&q.bp>0&&q.ap>=q.bp)setQuote({symbol,t:q.t,bp:q.bp,ap:q.ap});}catch{}});
-   const reconnect=(event?:Event)=>{let reason="Alpaca IEX stream disconnected.";if(event&&"data" in event){try{const payload=JSON.parse(String((event as MessageEvent).data));if(typeof payload.reason==="string")reason=payload.reason;}catch{}}stop();if(disposed)return;setConnection("fallback");setStreamReason(reason);const delay=Math.min(30000,2000*Math.pow(2,Math.min(attempt++,4)));retry=setTimeout(connect,delay);};
+   const reconnect=(event?:Event)=>{if(retry)return;let reason="Alpaca IEX stream disconnected.";if(event&&"data" in event){try{const payload=JSON.parse(String((event as MessageEvent).data));if(typeof payload.reason==="string")reason=payload.reason;}catch{}}stop();if(disposed)return;setConnection("fallback");setStreamReason(reason);const delay=Math.min(30000,2000*Math.pow(2,Math.min(attempt++,4)));retry=setTimeout(()=>{retry=undefined;connect();},delay);};
    stream.addEventListener("stream-error",reconnect as EventListener);stream.onerror=()=>reconnect();
   }
   const visibility=()=>connect();document.addEventListener("visibilitychange",visibility);
@@ -57,7 +57,7 @@ export function ChartWorkspace({symbol}:{symbol:string}){
   connect();return()=>{disposed=true;stop();document.removeEventListener("visibilitychange",visibility);window.clearInterval(session);};
  },[symbol]);
  useEffect(()=>{
-  if(connection!=="fallback"||document.visibilityState!=="visible"||!marketSessionOpen(new Date()))return;
+  if(connection==="paused"||document.visibilityState!=="visible"||!marketSessionOpen(new Date()))return;
   let stopped=false,busy=false;
   const poll=async()=>{if(stopped||busy)return;busy=true;try{
    const response=await fetch("/api/market/chart-snapshot?"+new URLSearchParams({symbol}),{cache:"no-store"});
@@ -83,7 +83,7 @@ export function ChartWorkspace({symbol}:{symbol:string}){
    try{const r=await fetch("/api/market/chart?"+new URLSearchParams({symbol,interval,range}),{signal:controller.signal,cache:"no-store"});const data=await r.json() as Reading;if(!controller.signal.aborted&&data.status==="ok")setReading({key:requestKey,result:data});else if(!controller.signal.aborted)setReading(old=>old?.key===requestKey&&old.result.status==="ok"?old:{key:requestKey,result:data});}
    catch{if(!controller.signal.aborted)setReading(old=>old?.key===requestKey&&old.result.status==="ok"?old:{key:requestKey,result:{status:"unavailable",reason:"Chart connection unavailable.",bars:[]}});}finally{pending=false;}
   }
-  void load();const timer=window.setInterval(()=>{if(marketSessionOpen(new Date()))void load();},fast?(connection==="live"?15000:2500):10000);
+  void load();const timer=window.setInterval(()=>{if(marketSessionOpen(new Date()))void load();},fast?(connection==="live"?15000:10000):10000);
   const wake=()=>{if(document.visibilityState==="visible")void load();};document.addEventListener("visibilitychange",wake);
   return()=>{controller.abort();window.clearInterval(timer);document.removeEventListener("visibilitychange",wake);};
  },[symbol,interval,requestKey,range,fast,connection]);
