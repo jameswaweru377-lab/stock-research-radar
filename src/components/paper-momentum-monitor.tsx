@@ -232,6 +232,19 @@ export function PaperMomentumMonitor(){
       <summary className="cursor-pointer font-medium">V3 historical research evidence (small sample)</summary>
       <p className="muted mt-2">Eight preselected IEX windows, Nov 23–Dec 3, 2026; 6,548 evaluations per engine. Caution: 4/7 direction matches at 1m and 5m. Recovery watch: 1/2 at 1m, 0/2 at 5m; one missing outcome. Reversal alerts reduced from 7 to 5 total SELL transitions. No completed paper trades in final V3. Not live accuracy or proven profitability.</p>
     </details>
+    <details open className="border-t border-[var(--line)] px-3 py-3 text-xs sm:px-4">
+      <summary className="cursor-pointer font-semibold">Independent reversal audit · 0 of 7 fresh events detected</summary>
+      <p className="muted mt-2">Historical research, Dec 1–3, 2026. Eight new fixed IEX windows, tested against delayed consolidated SIP minute closes. Not a calibrated trading probability.</p>
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="rounded border border-[var(--line)] p-2"><p className="muted">Bearish detected</p><p className="mt-1 text-lg font-semibold tabular-nums text-amber-500">0 / 3</p><p className="muted">3 missed</p></div>
+        <div className="rounded border border-[var(--line)] p-2"><p className="muted">Bullish detected</p><p className="mt-1 text-lg font-semibold tabular-nums text-amber-500">0 / 4</p><p className="muted">4 missed</p></div>
+        <div className="rounded border border-[var(--line)] p-2"><p className="muted">Data / risk blocked</p><p className="mt-1 text-lg font-semibold tabular-nums">53.0%</p><p className="muted tabular-nums">5,348 / 10,088</p></div>
+        <div className="rounded border border-[var(--line)] p-2"><p className="muted">Valid-data WAIT</p><p className="mt-1 text-lg font-semibold tabular-nums">38.5%</p><p className="muted tabular-nums">3,888 / 10,088</p></div>
+      </div>
+      <p className="mt-3">Combined warnings and actions: 3 non-matching alerts, 7 unscored near window boundaries, 0 duplicates. STRONG BUY and STRONG SELL: no fresh events emitted; accuracy N/A. No completed paper trades; one open simulated position, realized win rate N/A.</p>
+      <p className="muted mt-2">Benchmark: strict three-minute rise and three-minute fall (or mirror), at least 0.5% each way. Matches from 60s before through 180s after pivot. Missing reference data is unknown, not a false alert. These are pattern matches, not all trading opportunities or actual returns.</p>
+      <p className="muted mt-2">All 16 windows: 16,636 evaluations, 9,062 blocked (54.5%); 5,645 stale/missing trades, 1,694 insufficient closed candles, 1,447 low price/wide spread, 276 stale/missing quotes. Earlier eight windows: 0/2 reference events detected. Free IEX does not observe every consolidated-market trade. Live thresholds remain unchanged.</p>
+    </details>
     <div className="border-t border-[var(--line)] bg-[var(--surface)] p-3 text-xs leading-relaxed muted">
       Labels are unvalidated research scenarios, not real orders or personalized trade instructions. HOLD refers to a simulated signal reference on this page, not your actual holdings. The ranking is consolidated SIP; live signal inputs use free single-venue IEX REST snapshots and candles, not consolidated trades. The ranking excludes warrants and unverified listings. CAUTION flags weakening momentum without a confirmed sell; BLOCKED means required data or risk checks failed. RECOVERY WATCH is not a buy. Recovery and reversal rules are experimental, and repeated experimental episodes are suppressed for two minutes. Waiting for fresh quotes and closed candles may delay a signal. Only the current top 10 verified common-stock gainers are monitored; a stock leaving the ranking is not monitored. No automatic order is placed.
     </div>
