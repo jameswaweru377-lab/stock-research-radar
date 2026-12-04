@@ -73,8 +73,7 @@ export function ChartWorkspace({symbol}:{symbol:string}){
     });
    }else if(!stopped&&data.reason)setStreamReason(String(data.reason));
   }catch(error){if(!stopped)setStreamReason(error instanceof Error?error.message:"Snapshot fallback unavailable.");}finally{busy=false;}};
-  void poll();const timer=window.setInterval(()=>void poll(),3000);
-  return()=>{stopped=true;window.clearInterval(timer);};
+  void poll();const timer=connection==="fallback"?window.setInterval(()=>void poll(),5000):undefined;\n  return()=>{stopped=true;if(timer)window.clearInterval(timer);};
  },[connection,symbol]);
  useEffect(()=>{
   const controller=new AbortController();let pending=false;
