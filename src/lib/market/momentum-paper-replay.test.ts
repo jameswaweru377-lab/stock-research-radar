@@ -122,3 +122,18 @@ describe("historical momentum replay",()=>{
     expect(r.openPositions).toBe(1);
   });
 });
+
+
+it("scores independent reference events without changing historical engine decisions",()=>{
+ const a={...fixture(),from:at(360),to:at(1260)};
+ const plain=replayPaperMomentum(a);
+ const closes=[100,100,100,100,101,102,103,102,101,100,100,100,100,100,100];
+ const referenceBars=closes.map((close,i)=>({timestamp:at(360+i*60),close}));
+ const scored=replayPaperMomentum({...a,referenceBars});
+ expect(scored.signals).toEqual(plain.signals);
+ expect(scored.completed).toEqual(plain.completed);
+ expect(scored.reversalValidation?.combined.bearish.referenceEvents).toBe(1);
+ expect(scored.reversalValidation?.combined.bearish.missedEvents).toBe(1);
+ expect(scored.reversalValidation?.strong.bearish.detectedEvents).toBe(0);
+ expect(plain.reversalValidation).toBeNull();
+});
