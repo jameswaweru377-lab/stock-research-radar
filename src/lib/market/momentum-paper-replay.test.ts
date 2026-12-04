@@ -137,3 +137,14 @@ it("scores independent reference events without changing historical engine decis
  expect(scored.reversalValidation?.strong.bearish.detectedEvents).toBe(0);
  expect(plain.reversalValidation).toBeNull();
 });
+
+it("separates blocked evaluations from valid-data WAIT decisions",()=>{
+ const a=fixture();
+ const unavailable=replayPaperMomentum({...a,trades:[],quotes:[]});
+ expect(unavailable.blockedEvaluations).toBe(unavailable.evaluations);
+ expect(unavailable.eligibleWaitEvaluations).toBe(0);
+ expect(unavailable.blockedReasons["Trade data is missing or stale."]).toBe(unavailable.evaluations);
+ const available=replayPaperMomentum(a);
+ expect(available.eligibleWaitEvaluations).toBeGreaterThan(0);
+ expect(available.eligibleWaitEvaluations+available.blockedEvaluations).toBe(available.actionSeconds.WAIT);
+});
