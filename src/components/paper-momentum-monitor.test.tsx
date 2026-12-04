@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PaperMoverRows, PaperSignalHistory, recordPaperTransitions, createPaperPollScheduler, preserveUnavailableRanking } from "./paper-momentum-monitor";
+import { PaperMomentumMonitor, PaperMoverRows, PaperSignalHistory, recordPaperTransitions, createPaperPollScheduler, preserveUnavailableRanking } from "./paper-momentum-monitor";
 import type { TopMoverPaperFeed } from "../lib/market/alpaca-paper-momentum.server";
 import type { PaperObservation, PaperReading } from "../lib/market/momentum-paper-engine";
 const now=Date.parse("2026-12-03T15:00:10Z");
@@ -110,4 +110,14 @@ it("shows only fresh research patterns and separates observed horizons from pape
  expect(html).toContain("Hammer");expect(html).toContain("WAIT");expect(html).toContain("not a paper entry");expect(html).toContain("+2.00%");
  const stale=renderToStaticMarkup(<PaperMoverRows rows={[observed]} readings={{}} now={now+180000}/>);
  expect(stale).not.toContain("Hammer");expect(stale).toContain("unavailable or stale");
+});
+
+it("discloses missed reversal events, data-blocked evaluations and unavailable profitability on the main monitor",()=>{
+ const html=renderToStaticMarkup(<PaperMomentumMonitor/>);
+ expect(html).toContain("Independent reversal audit");
+ expect(html).toContain("0 / 3");
+ expect(html).toContain("0 / 4");
+ expect(html).toContain("5,348 / 10,088");
+ expect(html).toContain("No completed paper trades");
+ expect(html).toContain("Not a calibrated trading probability");
 });
