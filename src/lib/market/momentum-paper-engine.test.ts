@@ -151,6 +151,55 @@ describe("seconds-level paper state", () => {
     a=step(1211,10.00,a,{features:neutral});
     expect(step(1213,9.96,a,{features:neutral}).action).toBe("WAIT");
   });
+
+  it("warns before a confirmed bearish reversal while retaining WAIT",()=>{
+    const neutral={...features,bullish:[],bearish:[],lastClose:10.18,ema9:10.10,ema20:9.90};
+    const a=step(1201,10.25,undefined,{features:neutral});
+    const b=step(1207,10.22,a,{features:neutral});
+    const c=step(1211,10.19,b,{features:neutral});
+    expect(c.action).toBe("WAIT");
+    expect(c.warning).toMatch(/weakening momentum/i);
+    expect(c.warningAt).toBe(start+1211*1000);
+    const d=step(1213,10.08,c,{features:neutral});
+    const e=step(1215,10.06,d,{features:neutral});
+    expect(e.action).toBe("SELL");
+    expect(e.warning).toBeNull();
+    expect(step(1213,10.18,c,{features:neutral,quote:{bid:9,ask:11,at:at(1213)}}).warning).toBeNull();
+  });
+  it("keeps a repeated weakening episode from creating another warning timestamp",()=>{
+    const neutral={...features,bullish:[],bearish:[],lastClose:10.18,ema9:10.10};
+    let a=step(1201,10.25,undefined,{features:neutral});
+    a=step(1207,10.22,a,{features:neutral});
+    const b=step(1211,10.19,a,{features:neutral});
+    const c=step(1213,10.25,b,{features:neutral});
+    const d=step(1219,10.22,c,{features:neutral});
+    const e=step(1223,10.19,d,{features:neutral});
+    expect(e.warning).toMatch(/weakening momentum/i);
+    expect(e.warningAt).toBe(b.warningAt);
+  });
+  it("detects a bullish recovery watch without creating an unvalidated paper entry",()=>{
+    const neutral={...features,bullish:[],bearish:[],lastClose:10.02,ema9:10.00,ema20:10.08,vwap:10.0};
+    const a=step(1201,9.90,undefined,{features:neutral});
+    const b=step(1211,10.06,a,{features:neutral});
+    const c=step(1213,10.08,b,{features:neutral});
+    expect(b.action).toBe("WAIT");
+    expect(c.action).toBe("WAIT");
+    expect(c.recoveryWatch).toMatch(/bullish recovery/i);
+    expect(c.paperEntry).toBeNull();
+    expect(c.recoveryWatchAt).toBe(start+1213*1000);
+  });
+  it("suppresses duplicate experimental sells within the same two-minute episode",()=>{
+    const neutral={...features,bullish:[],bearish:[],lastClose:10.18,ema9:10.10,ema20:9.90};
+    const a=step(1201,10.25,undefined,{features:neutral});
+    const b=step(1211,10.08,a,{features:neutral});
+    const c=step(1213,10.06,b,{features:neutral});
+    expect(c.action).toBe("SELL");
+    const d=step(1215,10.21,c,{features:neutral});
+    const e=step(1221,10.07,d,{features:neutral});
+    const f=step(1223,10.02,e,{features:neutral});
+    expect(f.action).toBe("WAIT");
+    expect(f.reason).toMatch(/already recorded/i);
+  });
   it("resets the paper reference and tick history on a new session", () => {
     const a = step(1201, 10);
     const b = step(1211, 10.02, a);
