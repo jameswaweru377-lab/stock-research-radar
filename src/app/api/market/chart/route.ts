@@ -1,7 +1,7 @@
 
 import { unstable_cache } from "next/cache";
 import { accessCookie, ownerFor, privateEnabled } from "@/lib/private-session";
-import { aggregateTrades, parseBars, twoDayBars, validInterval, type ChartTrade } from "@/lib/market/chart-intervals";
+import { aggregateTrades, rangeTradeBars, parseBars, twoDayBars, validInterval, type ChartTrade } from "@/lib/market/chart-intervals";
 import { marketSessionOpen } from "@/lib/studio/market-session";
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
@@ -10,7 +10,7 @@ const unavailable=(reason:string,status=503)=>Response.json({status:"unavailable
 async function read(symbol:string,interval:string){
  const key=process.env.ALPACA_API_KEY,secret=process.env.ALPACA_API_SECRET;
  if(!key||!secret)throw Error("Market feed not configured.");
- const now=new Date(), fast=interval.endsWith("T")||interval.endsWith("s");
+ const now=new Date(), fast=interval.endsWith("T")||interval.endsWith("s")||interval.endsWith("R");
  const timeframe=interval.endsWith("m")?interval.slice(0,-1)+"Min":interval.endsWith("h")?interval.slice(0,-1)+"Hour":"1Day";
  const days=fast?4:interval.endsWith("d")?365*5:interval.endsWith("h")?45:7;
  const url=new URL("https://data.alpaca.markets/v2/stocks/"+encodeURIComponent(symbol)+"/"+(fast?"trades":"bars"));
@@ -19,7 +19,8 @@ async function read(symbol:string,interval:string){
  const response=await fetch(url,{headers:{"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret,Accept:"application/json"},signal:AbortSignal.timeout(10000),cache:"no-store",redirect:"error"});
  if(!response.ok)throw Error(response.status===429?"Provider rate limit reached. Try later.":"Provider chart data unavailable.");
  const payload=await response.json();
- let bars=fast?aggregateTrades(Array.isArray(payload.trades)?payload.trades as ChartTrade[]:[],interval):parseBars(payload.bars);
+ const trades=Array.isArray(payload.trades)?payload.trades as ChartTrade[]:[];
+ let bars=interval.endsWith("R")?rangeTradeBars(trades,interval):fast?aggregateTrades(trades,interval):parseBars(payload.bars);
  if(interval==="2d")bars=twoDayBars(bars);
  return {status:"ok",bars:bars.slice(-1000),source:"Alpaca IEX",adjustment:fast?"raw trades":"split-adjusted provider bars",bounded:Boolean(payload.next_page_token),asOf:now.toISOString(),sessionOpen:marketSessionOpen(now)};
 }
