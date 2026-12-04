@@ -92,3 +92,35 @@ Frozen v2 and final v3 were replayed on the prior five exploratory fixed windows
 | v3 RECOVERY WATCH | 3 | 1/2 | 0/2 | 0/2, 0/2 |
 
 V3 suppressed two repeat AMD SELL alerts; one NVDA caution preceded the v2 reversal by 88 seconds (14:43:56 vs 14:45:24 UTC). Directional follow-through is not a trade return. The report additionally shows signed move exceeding the observed signal spread plus 5 bps on each side, an illustrative allowance only; the exit spread and actual fees are not modeled by this directional metric. The separate quote-side round-trip simulator remains unchanged. Final v3 completed no modeled round trips. There is no evidence for a 90% accuracy claim. The sample is clustered and tiny; our changes improve interpretability and duplicate alert control, not demonstrated predictive accuracy. Further independent and forward paper tests are needed, especially for strong signals and sparse IEX small-cap coverage.
+
+
+## Independent reversal-event audit (2026-12-04)
+
+This is a new validation metric, not a change to the live V3 action rules. Supply optional `referenceBars` (array of UTC minute-open `{timestamp, close}` values from delayed consolidated SIP) in the existing replay input JSON. The CLI produces `reversalValidation` for combined caution/recovery/action alerts, confirmed actions, caution, recovery and strong actions separately; absent reference input returns null. For this optional measurement, replay endpoints must align to whole minutes. No SIP bar enters the IEX live evaluator or modeled fills.
+
+Benchmark fixed before evaluating the new cohort: a bearish event is a strict close-price local maximum with three consecutive preceding and three consecutive following minute closes, a rise of at least 0.5% from the first close and a fall of at least 0.5% from the pivot to the final close. A bullish event is the mirror. Timestamp the pivot at the minute close, not the bar open. Only full seven-close windows within the replay period are eligible. Match a corresponding alert from one minute before through three minutes after the pivot. Assign alerts chronologically to the earliest still-unmatched eligible event, then classify further alerts matched to an already-detected event as duplicates. An unmatched alert is a non-match only if every candidate pivot has complete reference observations; otherwise unscored. Episode precision = detected / (detected + non-matching alerts), excluding duplicates and unscored alerts. Recall = detected / eligible independent events, including misses during IEX data outages. Null denominator = N/A. Signed lead seconds and missed pivot timestamps are returned for investigation. This is a deliberately bounded close-based pattern definition, not an exhaustive ground truth for all price movements or trading profitability.
+
+Previously explored windows remain separate: eight windows from Nov 23–Dec 3 already documented above. New fixed-cohort windows (not used to tune V3 rules; not reconstructed historical top gainers) were selected by name/date/time before retrieving market observations, without optimizing the benchmark after observing results. UTC:
+- 16:00–16:12, Dec 1 NVDA and AMD; Dec 2 TSLA; Dec 3 ARQQ.
+- 16:30–17:00, Dec 1 BTQ; Dec 2 LAES; Dec 3 CRWV and QBTS.
+- Current-session IEX minute bars plus preceding trading-day 19:00–21:00 warmup bars; genuine IEX trades and quotes retrieved in bounded three/five-minute intervals with smaller subdivisions when provider pagination was indicated. Only the returned historical observations were used; no interpolation. Assumed candle delay 2s and 5 bps adverse cost per side. First four windows used inclusive end one millisecond before each interval boundary; this can omit observations in the last submillisecond. Historical replay assumes timestamps reflect availability; it cannot measure network delay. SIP minute closes were separately retrieved after the relevant sessions.
+- All replay decisions used the merged v3-caution-recovery engine. Data retrieved 2026-12-04. Raw provider data is not retained in Git.
+
+| Cohort | Evaluations | BLOCKED | Valid-data WAIT | Usable quote polls | Measured / possible reference pivots |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Older exploratory 8 | 6,548 | 3,714 | 2,816 | 1,867 / 3,278 | 49 / 61 |
+| Fresh 8 | 10,088 | 5,348 | 3,888 | 4,192 / 5,048 | 120 / 120 |
+| Total 16 | 16,636 | 9,062 | 6,704 | 6,059 / 8,326 | 169 / 181 |
+
+| Cohort / combined research alerts | Detected / reference | Non-matching | Unscored | Duplicates |
+| --- | ---: | ---: | ---: | ---: |
+| Exploratory bearish | 0 / 1 | 4 | 8 | 0 |
+| Exploratory bullish | 0 / 1 | 0 | 3 | 0 |
+| Fresh bearish | 0 / 3 | 2 | 7 | 0 |
+| Fresh bullish | 0 / 4 | 1 | 0 | 0 |
+
+Fresh sample: one confirmed SELL, one BUY, eight CAUTION, no recovery watches and no STRONG BUY or STRONG SELL. 60s / 300s signed follow-through was CAUTION 4/7 and 2/7 (one missing at each horizon; 2/7 exceeded spread plus allowance at both), SELL 0/1 and 0/1, BUY 1/1 and N/A (one missing). Zero completed round trips; one open simulated position, so realized win rate and mean net return are N/A. These follow-through counts measure direction, not event-matching recall or a trade win rate. In particular a BUY may match direction while not corresponding to the benchmark reversal. Strong-label predictive precision is N/A because neither strong label occurred.
+
+Across all 16 windows, 9,062 evaluations (54.5%) blocked on actual data/risk gates: 5,645 stale/missing trades, 1,694 insufficient fresh closed candles, 1,447 low price / wide spread, 276 stale/missing quotes. Total WAIT was 15,766/16,636 (94.8%), of which 6,704 passed the data/risk gates but did not confirm an action. Alerts recorded during those WAIT periods are separately included. The seven fresh independent reversal events occurred in ARQQ (721/721 blocked evaluations), BTQ (1,783/1,801), and LAES (1,717/1,801). This establishes an important coverage limitation, not that every missed event was unobservable at every second.
+
+Fresh event recall is 0/7 under this one stringent benchmark; strong label accuracy cannot be estimated. The thresholds and protective exits remain unchanged. The next step is broader point-in-time ranked-universe testing and live observations. Do not remove the data/risk gates or interpret missed event counts as a reason to trade. No paid feed, subscription, brokerage requests or real orders were introduced.
