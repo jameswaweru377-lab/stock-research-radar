@@ -1,8 +1,10 @@
 import report from "../lib/market/classical-validation.json";
+import agreementReport from "../lib/market/pattern-agreement-report.json";
 import {PATTERN_NAMES,type PatternId} from "../lib/market/classical-patterns";
 import type {StoredOutcome} from "../lib/market/momentum-outcomes.server";
 
 const percent=(n:number|null)=>n===null?"N/A":(n*100).toFixed(1)+"%";
+const agreementLabels:Record<string,string>={"any-pattern":"Any directional pattern","no-conflict":"No conflicting pattern","cross-family":"Cross-family","cross-timeframe":"Cross-timeframe","corroborated-pattern":"Cross-family or timeframe","pattern-and-strategy":"Pattern + existing strategy"};
 const stages=["unusual-activity","early-momentum","confirmed-breakout","overextended","momentum-reversal"] as const;
 const labels=["Unusual activity","Early momentum","Confirmed breakout","Overextended","Momentum reversal"];
 type Event={id:string;stage:string};
@@ -31,8 +33,21 @@ export function MomentumValidation({events,outcomes,ready}:{events:Event[];outco
   </div>
   <p className="muted text-xs">Replay: {report.symbols.length} fixed stocks, {report.dates[0]} to {report.dates.at(-1)}, {report.dates.length} sessions. IEX closed-bar detections marked from the next SIP bar open to a later close. First occurrence per symbol, day, pattern and timeframe. Missing and neutral observations are excluded from directional rates; flat marks count as non-matches. No commissions or slippage modeled.</p>
   <div className="grid grid-cols-3 gap-2">{report.overall.map(r=><div key={r.minutes} className="rounded-lg border border-[var(--line)] p-2"><p className="muted text-xs">{r.minutes}m mark</p><p className="font-semibold tabular-nums"><Match value={r}/></p><p className="muted text-[10px]">{r.missing} missing · {r.neutral} neutral</p></div>)}</div>
+  <details className="border-t border-[var(--line)] pt-3" open>
+   <summary className="cursor-pointer text-sm font-semibold">Pattern agreement validation · 23 classical patterns</summary>
+   <p className="muted text-xs mt-2">{agreementReport.cohorts.all.windows} stock-session windows, {(agreementReport.cohorts.all.iex+agreementReport.cohorts.all.sip).toLocaleString()} observed minute bars across both feeds. Holdout: {agreementReport.holdoutFrom} to {agreementReport.dates.at(-1)}, {agreementReport.cohorts.holdout.windows} windows. The first four sessions form the development cohort. First candidate per stock, session and direction; no retuning on holdout.</p>
+   <div className="mt-2 overflow-x-auto"><table className="w-full text-left text-xs tabular-nums"><thead><tr className="muted"><th className="py-2 pr-3">Candidate rule</th><th className="pr-3">5m</th><th className="pr-3">15m</th><th className="pr-3">60m</th><th>15m after 20 bps</th></tr></thead><tbody>{agreementReport.cohorts.holdout.agreement.map(p=><tr key={p.rule} className="border-t border-[var(--line)]"><th className="py-2 pr-3 font-medium">{agreementLabels[p.rule]}</th>{p.results.map(r=><td key={r.minutes} className="pr-3 whitespace-nowrap"><Match value={r}/></td>)}<td className="whitespace-nowrap">{percent(p.results[1].afterCostRate)} ({p.results[1].afterCostMatched}/{p.results[1].measured})</td></tr>)}</tbody></table></div>
+   <p className="mt-2 text-xs font-medium">No combination promoted. Directional agreement did not consistently outperform the any-pattern baseline. Paper action thresholds are unchanged.</p>
+   <p className="muted text-[11px] mt-1">The 20 bps round-trip cost is illustrative, not a live spread estimate. Overlapping observations are not independent. Missing marks are not losses or wins. These results do not establish profitability.</p>
+   <details className="mt-3"><summary className="cursor-pointer text-xs font-medium">Bullish and bearish holdout breakdown</summary><div className="overflow-x-auto mt-2"><table className="w-full text-left text-xs tabular-nums"><thead><tr className="muted"><th className="py-2 pr-3">Candidate / direction</th><th>5m</th><th>15m</th><th>60m</th></tr></thead><tbody>{agreementReport.cohorts.holdout.agreement.flatMap(p=>p.directions.map(d=><tr key={p.rule+":"+d.direction} className="border-t border-[var(--line)]"><th className="py-2 pr-3 font-medium">{agreementLabels[p.rule]} · {d.direction}</th>{d.results.map(r=><td key={r.minutes} className="pr-3 whitespace-nowrap"><Match value={r}/></td>)}</tr>))}</tbody></table></div></details>
+  </details>
   <details className="border-t border-[var(--line)] pt-3">
-   <summary className="cursor-pointer text-sm font-medium">13 classical patterns · 1m and 5m timeframes</summary>
+   <summary className="cursor-pointer text-sm font-medium">23 classical patterns · 1m and 5m holdout results</summary>
+   <div className="mt-2 overflow-x-auto"><table className="w-full text-left text-xs tabular-nums"><thead><tr className="muted"><th className="py-2 pr-3">Pattern / frame</th><th className="pr-3">5m</th><th className="pr-3">15m</th><th>60m</th></tr></thead><tbody>{agreementReport.patterns.flatMap(p=>p.frames.map(f=><tr key={p.id+":"+f.minutes} className="border-t border-[var(--line)]"><th className="py-2 pr-3 font-medium">{PATTERN_NAMES[p.id as PatternId]} · {f.minutes}m</th>{f.results.map(r=><td key={r.minutes} className="pr-3 whitespace-nowrap"><Match value={r}/></td>)}</tr>))}</tbody></table></div>
+   <p className="muted mt-2 text-[11px]">Doji is neutral. Low counts or N/A do not establish reliability. Descending triangle had detections in development but none in the holdout.</p>
+  </details>
+  <details className="border-t border-[var(--line)] pt-3">
+   <summary className="cursor-pointer text-sm font-medium">Previous V1 replay · 13 classical patterns · 1m and 5m</summary>
    <div className="mt-2 overflow-x-auto"><table className="w-full text-left text-xs tabular-nums"><thead><tr className="muted"><th className="py-2 pr-3">Pattern / frame</th><th className="pr-3">5m</th><th className="pr-3">15m</th><th>60m</th></tr></thead><tbody>{report.patterns.flatMap(p=>p.frames.map(f=><tr key={p.id+":"+f.minutes} className="border-t border-[var(--line)]"><th className="py-2 pr-3 font-medium">{PATTERN_NAMES[p.id as PatternId]} · {f.minutes}m</th>{f.results.map(r=><td key={r.minutes} className="pr-3 whitespace-nowrap"><Match value={r}/></td>)}</tr>))}</tbody></table></div>
    <p className="muted mt-2 text-[11px]">Doji is neutral. Some patterns have very few or zero observations; these are not reliable probability estimates.</p>
   </details>
