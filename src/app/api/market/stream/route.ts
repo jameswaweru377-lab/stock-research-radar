@@ -10,7 +10,8 @@ export async function GET(request:Request){
  const key=process.env.ALPACA_API_KEY,secret=process.env.ALPACA_API_SECRET; if(!key||!secret)return fail("Alpaca market-data credentials are not configured.");
  const encoder=new TextEncoder(); let socket:WebSocket|undefined,heartbeat:ReturnType<typeof setInterval>|undefined,stageTimer:ReturnType<typeof setTimeout>|undefined,closed=false,authenticated=false,stage="opening";
  const body=new ReadableStream<Uint8Array>({start(controller){
-  const clearStage=()=>{if(stageTimer)clearTimeout(stageTimer);stageTimer=undefined;};\n  const armStage=(next:string)=>{stage=next;clearStage();stageTimer=setTimeout(()=>{send("stream-error",{reason:"Alpaca IEX timed out during "+stage+"."});close();},12000);};\n  const close=()=>{if(closed)return;closed=true;clearStage();if(heartbeat)clearInterval(heartbeat);try{socket?.close();}catch{}try{controller.close();}catch{}};
+  const clearStage=()=>{if(stageTimer)clearTimeout(stageTimer);stageTimer=undefined;};\n  const armStage=(next:string)=>{stage=next;clearStage();stageTimer=setTimeout(()=>{send("stream-error",{reason:"Alpaca IEX timed out during "+stage+"."});close();},12000);};
+  const close=()=>{if(closed)return;closed=true;clearStage();if(heartbeat)clearInterval(heartbeat);try{socket?.close();}catch{}try{controller.close();}catch{}};
   const send=(name:string,data:unknown)=>{if(closed)return;try{controller.enqueue(encoder.encode("event: "+name+"\ndata: "+JSON.stringify(data)+"\n\n"));}catch{close();}};
   request.signal.addEventListener("abort",close,{once:true});
   try{socket=new WebSocket("wss://stream.data.alpaca.markets/v2/iex");}catch{send("stream-error",{reason:"Could not open Alpaca IEX WebSocket."});close();return;}
