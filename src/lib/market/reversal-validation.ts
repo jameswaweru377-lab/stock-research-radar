@@ -8,7 +8,7 @@ export type ReversalAlert={at:string;action:"CAUTION"|"SELL"|"STRONG SELL"|"RECO
 export type ReversalReferenceInput={from:string;to:string;referenceBars:{timestamp:string;close:number}[];alerts:ReversalAlert[]};
 type Direction="bearish"|"bullish";
 type Match={pivotAt:string;alertAt:string;action:ReversalAlert["action"];leadSeconds:number};
-export type ReversalScore={referenceEvents:number;detectedEvents:number;missedEvents:number;falseAlerts:number;duplicateAlerts:number;unscoredAlerts:number;precisionPct:number|null;recallPct:number|null;matches:Match[]};
+export type ReversalScore={referenceEvents:number;detectedEvents:number;missedEvents:number;falseAlerts:number;duplicateAlerts:number;unscoredAlerts:number;precisionPct:number|null;recallPct:number|null;missedPivotAt:string[];matches:Match[]};
 export type ReversalValidation={possiblePivots:number;measuredPivots:number;bearish:ReversalScore;bullish:ReversalScore};
 const iso=(n:number)=>new Date(n).toISOString();
 const pct=(n:number,d:number)=>d?100*n/d:null;
@@ -55,7 +55,7 @@ export function validateReversals(input:ReversalReferenceInput):ReversalValidati
       if(complete)falseAlerts++;else unscoredAlerts++;
     }
     return {referenceEvents:pivots.length,detectedEvents:matched.size,missedEvents:pivots.length-matched.size,falseAlerts,duplicateAlerts,unscoredAlerts,
-      precisionPct:pct(matched.size,matched.size+falseAlerts),recallPct:pct(matched.size,pivots.length),matches};
+      precisionPct:pct(matched.size,matched.size+falseAlerts),recallPct:pct(matched.size,pivots.length),missedPivotAt:pivots.filter(t=>!matched.has(t)).map(iso),matches};
   };
   return {possiblePivots:possible.length,measuredPivots:measured.size,bearish:score("bearish"),bullish:score("bullish")};
 }
