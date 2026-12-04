@@ -1,6 +1,8 @@
 /** Offline reference labels. Never use future SIP bars as live signal inputs. */
 const MINUTE=60_000;
 const SWING_MIN=0.005;
+// Permit only floating-point roundoff at the stated inclusive threshold.
+const meetsSwing=(value:number)=>value>=SWING_MIN-1e-12;
 const LEAD=MINUTE;
 const LAG=3*MINUTE;
 const CONTEXT=3;
@@ -34,8 +36,8 @@ export function validateReversals(input:ReversalReferenceInput):ReversalValidati
     measured.add(t);
     const [before,,,pivot,,,after]=values as number[];
     const others=values.filter((_,i)=>i!==CONTEXT) as number[];
-    if(others.every(x=>x<pivot)&&pivot/before-1>=SWING_MIN&&1-after/pivot>=SWING_MIN)events.bearish.push(t);
-    if(others.every(x=>x>pivot)&&1-pivot/before>=SWING_MIN&&after/pivot-1>=SWING_MIN)events.bullish.push(t);
+    if(others.every(x=>x<pivot)&&meetsSwing(pivot/before-1)&&meetsSwing(1-after/pivot))events.bearish.push(t);
+    if(others.every(x=>x>pivot)&&meetsSwing(1-pivot/before)&&meetsSwing(after/pivot-1))events.bullish.push(t);
   }
   const alerts=input.alerts.map(a=>({...a,time:Date.parse(a.at)})).sort((a,b)=>a.time-b.time);
   if(alerts.some(a=>!Number.isFinite(a.time)||a.time<from||a.time>to))throw Error("Alert outside reference window");
