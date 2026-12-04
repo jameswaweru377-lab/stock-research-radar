@@ -1,5 +1,6 @@
 "use client";
 import {PATTERN_NAMES} from "../lib/market/classical-patterns";
+import {classifyPatternAgreement} from "../lib/market/pattern-agreement";
 import { useEffect, useState } from "react";
 import { evaluatePaperSignal, PAPER_POLL_SECONDS, type PaperObservation, type PaperReading, type PaperAction } from "../lib/market/momentum-paper-engine";
 import type { TopMoverPaperFeed } from "../lib/market/alpaca-paper-momentum.server";
@@ -88,6 +89,7 @@ export function PaperMoverRows({rows,readings,now}:{rows:PaperObservation[];read
       const reading=readings[row.symbol],action=reading?.action??"WAIT",tone=actionTone(action);
       const pulse=reading&&now-reading.changedAt<1700&&action!=="WAIT"&&action!=="HOLD";
       const context=row.patternContext;
+      const agreement=classifyPatternAgreement(context,now);
       const fresh=context?.closedAt&&now-Date.parse(context.closedAt)<=120000&&now>=Date.parse(context.closedAt);
       const patterns=fresh&&context?context.patterns.filter(p=>now-Date.parse(p.closedAt)<=(p.minutes+2)*60000):[];
       return <article key={row.symbol} className="grid gap-2 px-3 py-3 sm:grid-cols-[minmax(95px,.75fr)_minmax(90px,.8fr)_minmax(105px,.8fr)_minmax(160px,2fr)] sm:items-center sm:px-4">
@@ -123,6 +125,7 @@ export function PaperMoverRows({rows,readings,now}:{rows:PaperObservation[];read
           {fresh&&context?<div className="mt-2 space-y-1 text-[11px]">
             <p className="muted">Closed candle research (not a paper entry)</p>
             <div className="flex flex-wrap gap-1">{patterns.length?patterns.map(p=><span key={p.id+":"+p.minutes} className={"rounded px-1.5 py-1 "+(p.direction==="bullish"?"bg-emerald-500/10 text-emerald-500":p.direction==="bearish"?"bg-rose-500/10 text-rose-500":"bg-amber-500/10 text-amber-500")}>{PATTERN_NAMES[p.id]} · {p.minutes}m · {p.direction}</span>):<span className="muted">No confirmed pattern on available closed bars</span>}</div>
+            {agreement.direction==="conflict"?<p className="text-amber-500">Conflicting pattern evidence · research only</p>:agreement.patternCount>=2&&agreement.freshDirections.length>0&&(agreement.direction==="bullish"||agreement.direction==="bearish")?<p className={agreement.direction==="bullish"?"text-emerald-500":"text-rose-500"}>{agreement.direction==="bullish"?"Bullish pattern agreement":"Bearish pattern agreement"} · {agreement.patternCount} patterns{agreement.crossFamily?" · Cross-family":""}{agreement.crossTimeframe?" · Cross-timeframe":""}{!agreement.crossFamily&&!agreement.crossTimeframe?" · Same family and timeframe":""} · research only</p>:null}
             <p className="muted tabular-nums">Observed 5m {pct(context.horizons.return5m===null?null:context.horizons.return5m*100)} · 15m {pct(context.horizons.return15m===null?null:context.horizons.return15m*100)} · 60m {pct(context.horizons.return60m===null?null:context.horizons.return60m*100)}</p>
             <p className="muted">Contiguous candles: {context.frames.map(f=>f.minutes+"m "+f.closedBars).join(" · ")}</p>
           </div>:<p className="muted mt-1 text-[10px]">Closed pattern data unavailable or stale.</p>}

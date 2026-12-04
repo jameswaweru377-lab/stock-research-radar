@@ -121,3 +121,12 @@ it("discloses missed reversal events, data-blocked evaluations and unavailable p
  expect(html).toContain("No completed paper trades");
  expect(html).toContain("Not a calibrated trading probability");
 });
+
+it("shows same-direction pattern agreement without changing WAIT into a confirmed paper action",()=>{
+ const stamp=new Date(now-10000).toISOString();
+ const patternContext={version:"classical-patterns-v2",closedAt:stamp,horizons:{return5m:null,return15m:null,return60m:null},frames:[{minutes:1,closedBars:25}],patterns:[{id:"inverted-hammer" as const,direction:"bullish" as const,minutes:1,closedAt:stamp,level:9.5},{id:"falling-wedge" as const,direction:"bullish" as const,minutes:1,closedAt:stamp,level:10}]};
+ const html=renderToStaticMarkup(<PaperMoverRows rows={[{...row,patternContext}]} readings={{}} now={now}/>);
+ expect(html).toContain("Inverted Hammer");expect(html).toContain("Falling Wedge");expect(html).toContain("Bullish pattern agreement");expect(html).toContain("Cross-family");expect(html).toContain("WAIT");
+ const conflict={...patternContext,patterns:[...patternContext.patterns,{id:"rising-wedge" as const,direction:"bearish" as const,minutes:1,closedAt:stamp,level:10}]};
+ expect(renderToStaticMarkup(<PaperMoverRows rows={[{...row,patternContext:conflict}]} readings={{}} now={now}/>)).toContain("Conflicting pattern evidence");
+});

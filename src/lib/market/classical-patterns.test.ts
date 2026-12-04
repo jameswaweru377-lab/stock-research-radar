@@ -59,3 +59,87 @@ describe("closed chart pattern rules",()=>{
   expect(patternHorizonReturns(data.slice(0,8)).return15m).toBeNull();
  });
 });
+
+
+describe("additional classical reversal and continuation patterns",()=>{
+ it("identifies Inverted Hammer after a decline, not after an advance",()=>{
+  const candle=bar(6,11.1,12.5,11,11.35);
+  expect(names([...down,candle])).toContain("inverted-hammer");
+  expect(names([...up,candle])).not.toContain("inverted-hammer");
+ });
+ it("identifies Hanging Man after an advance, not after a decline",()=>{
+  const candle=bar(6,8.9,9.25,7.5,9.15);
+  expect(names([...up,candle])).toContain("hanging-man");
+  expect(names([...down,candle])).not.toContain("hanging-man");
+ });
+ const soldiers=[bar(6,11,11.9,10.9,11.8),bar(7,11.5,12.5,11.4,12.4),bar(8,12.1,13.2,12,13.1)];
+ const crows=[bar(6,9,9.1,8.1,8.2),bar(7,8.5,8.6,7.5,7.6),bar(8,7.9,8,6.8,6.9)];
+ it("requires three advancing substantial bullish candles with opens inside the previous body",()=>{
+  expect(names([...down,...soldiers])).toContain("three-white-soldiers");
+  expect(names([...up,...soldiers])).not.toContain("three-white-soldiers");
+  expect(names([...down,...soldiers.slice(0,2),bar(8,12.5,13.9,12.4,13.1)])).not.toContain("three-white-soldiers");
+ });
+ it("requires three declining substantial bearish candles with opens inside the previous body",()=>{
+  expect(names([...up,...crows])).toContain("three-black-crows");
+  expect(names([...down,...crows])).not.toContain("three-black-crows");
+  expect(names([...up,...crows.slice(0,2),bar(8,7.5,7.6,6.8,6.9)])).not.toContain("three-black-crows");
+ });
+ it("recognizes piercing line only with bullish penetration beyond midpoint but below prior real-body open",()=>{
+  const prior=bar(6,11.5,11.6,9.9,10);
+  expect(names([...down,prior,bar(7,9.8,11,9.7,10.8)])).toContain("piercing-line");
+  expect(names([...down,prior,bar(7,9.8,10.7,9.7,10.6)])).not.toContain("piercing-line");
+  expect(names([...down,prior,bar(7,9.8,11.9,9.7,11.8)])).not.toContain("piercing-line");
+ });
+ it("recognizes dark cloud cover only with bearish penetration beyond midpoint but above prior real-body open",()=>{
+  const prior=bar(6,8.5,10.1,8.4,10);
+  expect(names([...up,prior,bar(7,10.2,10.3,9.1,9.2)])).toContain("dark-cloud-cover");
+  expect(names([...up,prior,bar(7,10.2,10.3,9.4,9.5)])).not.toContain("dark-cloud-cover");
+  expect(names([...up,prior,bar(7,10.2,10.3,8.2,8.3)])).not.toContain("dark-cloud-cover");
+ });
+ it("distinguishes strict and intraday-adapted piercing formations",()=>{
+  const prior=bar(6,11.5,11.6,9.9,10);
+  const hit=detectPatterns([...down,prior,bar(7,10,11,9.9,10.8)],1).find(p=>p.id==="piercing-line");
+  expect(hit?.variant).toBe("intraday-adapted");
+ });
+ // Three alternating upper/lower touches on converging trendlines, with intervening candles inside.
+ const compression=(upperSlope:number,lowerSlope:number,dir:1|-1,volume=2000)=>{
+  const candles=Array.from({length:21},(_,i)=>{
+   const top=12+upperSlope*i, bottom=8+lowerSlope*i,mid=(top+bottom)/2;
+   return bar(i,mid-.06,[3,9,15].includes(i)?top:mid+.2,[6,12,18].includes(i)?bottom:mid-.2,mid+.06);
+  });
+  const top=12+upperSlope*21,bottom=8+lowerSlope*21,c=dir===1?top+.5:bottom-.5,o=candles.at(-1)!.close;
+  return [...candles,bar(21,o,Math.max(o,c)+.1,Math.min(o,c)-.1,c,volume)];
+ };
+ it("confirms ascending triangle only on an upper close with expanded volume",()=>{
+  const a=compression(0,.12,1);
+  expect(names(a)).toContain("ascending-triangle");
+  expect(names(a.slice(0,-1))).not.toContain("ascending-triangle");
+  expect(names(compression(0,.12,1,700))).not.toContain("ascending-triangle");
+  expect(names(compression(0,.12,-1))).not.toContain("ascending-triangle");
+ });
+ it("confirms descending triangle only on a lower close",()=>{
+  const a=compression(-.12,0,-1);
+  expect(names(a)).toContain("descending-triangle");
+  expect(names(a.slice(0,-1))).not.toContain("descending-triangle");
+  expect(names(compression(-.12,0,1))).not.toContain("descending-triangle");
+ });
+ it("confirms a rising wedge only as a converging rising channel breaks down",()=>{
+  expect(names(compression(.05,.15,-1))).toContain("rising-wedge");
+  expect(names(compression(.05,.15,1))).not.toContain("rising-wedge");
+  expect(names(compression(.10,.10,-1))).not.toContain("rising-wedge");
+ });
+ it("confirms a falling wedge only as a converging falling channel breaks up",()=>{
+  expect(names(compression(-.15,-.05,1))).toContain("falling-wedge");
+  expect(names(compression(-.15,-.05,-1))).not.toContain("falling-wedge");
+  expect(names(compression(-.10,-.10,1))).not.toContain("falling-wedge");
+ });
+ it("uses only fully closed five-minute patterns, never a partial breakout candle",()=>{
+  const a=compression(0,.12,1).map((b,i)=>({...b,timestamp:new Date(start+5*i*60000).toISOString()}));
+  const hit=detectPatterns(a,5).find(p=>p.id==="ascending-triangle");
+  expect(hit?.minutes).toBe(5);
+  expect(hit?.closedAt).toBe(new Date(start+5*a.length*60000).toISOString());
+  const minuteBars=a.flatMap((b,i)=>Array.from({length:5},(_,j)=>({...b,timestamp:new Date(start+(i*5+j)*60000).toISOString(),volume:b.volume/5})));
+  expect(analyzePatternTimeframes(minuteBars,start,start+(a.length*5-1)*60000).patterns.some(p=>p.id==="ascending-triangle"&&p.minutes===5)).toBe(false);
+  expect(analyzePatternTimeframes(minuteBars,start,start+a.length*5*60000).patterns.some(p=>p.id==="ascending-triangle"&&p.minutes===5)).toBe(true);
+ });
+});
