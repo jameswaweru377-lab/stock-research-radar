@@ -90,7 +90,7 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
   const tileRows=splitInvestmentTilesIntoRows(sizedTiles);
   return <div className={styles.investmentGrid}>
     <section className={styles.panel} aria-label="My investment overview">
-      <div className={heat.mapHeading}><h2>My Investment</h2><button type="button" className={styles.refreshButton} onClick={refresh}>Refresh</button></div>
+      <div className={heat.mapHeading}><h2>My Investment Overview</h2><button type="button" className={styles.refreshButton} onClick={refresh}>Refresh</button></div>
       <p className={styles.description}>Actual holdings · {currency}</p>
       <PortfolioOverviewValues valueLabel="Estimated current value" value={valuation?.total??null}
         totalReturn={valuation?.totalReturn??null} profitLoss={valuation?.profitLoss??null}
@@ -111,7 +111,7 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
     </section>
     {paper}
     <section className={`${styles.panel} ${styles.investmentHeatmap}`} aria-label="My investment heatmap">
-      <div className={heat.mapHeading}><h2>Investment Heatmap</h2><Link href="/my-investment">All holdings →</Link></div>
+      <div className={heat.mapHeading}><h2>My Investment Heatmap</h2><Link href="/my-investment">All holdings →</Link></div>
       <p className={heat.mapLegend}>Actual holdings · Width: daily percentage move · Color: gain/loss · {holdings.length} positions</p>
       {tiles.length?<div className={heat.investmentTreemapGrid}>{tileRows.map((row,rowIndex)=><div className={heat.investmentTreemapRow} key={rowIndex}>{row.map(({tile:{row,change,value,asOf,index},weight})=>{
         const symbol=String(row.ticker??"").trim().toUpperCase();

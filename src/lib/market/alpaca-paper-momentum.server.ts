@@ -175,6 +175,7 @@ export async function getTopMoverPaperFeed(deps:Deps={}):Promise<TopMoverPaperFe
     if(tradeAt&&positive(trade?.p)&&sessionTime(tradeAt,evaluated,sessionDate,bounds.start))row.trade={price:trade.p,at:tradeAt};
     if(quoteAt&&positive(quote?.bp)&&positive(quote?.ap)&&quote.ap>=quote.bp&&sessionTime(quoteAt,evaluated,sessionDate,bounds.start))row.quote={bid:quote.bp,ask:quote.ap,at:quoteAt};
     if(!row.reason){
+      row.chartBars=(current[row.symbol]??[]).slice(-120);
       row.features=analyzeClosedBars(current[row.symbol]??[],warmup[row.symbol]??[],new Date(bounds.start).toISOString(),evaluated.valueOf());
       row.patternContext=analyzePatternTimeframes(current[row.symbol]??[],bounds.start,evaluated.valueOf());
     }

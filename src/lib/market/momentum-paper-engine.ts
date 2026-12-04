@@ -18,7 +18,7 @@ export type PaperObservation = {
   symbol: string; name: string; rank: number; dailyChangePct: number; rankPrice?: number; sessionDate: string;
   trade: { price: number; at: string } | null;
   quote: { bid: number; ask: number; at: string } | null;
-  features: PaperFeatures | null; patternContext?: PatternContext | null; reason: string | null;
+  features: PaperFeatures | null; chartBars?: MomentumBar[]; patternContext?: PatternContext | null; reason: string | null;
 };
 type Tick = { at: number; price: number };
 type PaperEntry = { price: number; invalidation: number; at: string };

@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Momentum Radar" };
 
 export default function MomentumRadarPage() {
-  return <div className="space-y-4">
+  return <div className="radar-redesign-page space-y-3">
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div>
         <p className="eyebrow">Market intelligence · Early detection</p>

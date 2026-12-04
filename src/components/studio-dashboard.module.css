@@ -529,3 +529,12 @@
 .detailNotes summary{cursor:pointer;}
 @media(max-width:1050px){.overviewGrid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:720px){.investmentGrid{grid-template-columns:minmax(0,1fr)}.compactTable{min-width:610px;}}
+
+/* Approved overview: equal portfolio cards and two-column research grid. */
+.overviewGrid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;}
+.dashboard .panel,.dashboard .shortlist{border-radius:9px;box-shadow:none;}
+:global([data-theme="dark"]) .dashboard .panel,:global([data-theme="dark"]) .dashboard .shortlist{background:var(--panel);border-color:var(--line);box-shadow:none;}
+.dashboard :global(.studio-chart){max-height:210px;width:100%;}
+.workspaceMeta h1{font-size:clamp(24px,2.2vw,32px);}
+.dashboard :global(.studio-range) button{padding-inline:clamp(3px,.5vw,10px);}
+@media(max-width:900px){.overviewGrid{grid-template-columns:minmax(0,1fr);}}

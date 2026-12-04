@@ -624,3 +624,21 @@ body {
 .sage-shell .sage-search-label{display:inline;font-size:12px;white-space:nowrap;}
 }
 @media(max-width:999px){.sage-shell{display:block;}.sage-sidebar{display:none;}}
+
+/* Approved Radar design system */
+:root:not([data-theme="dark"]){--bg:#f8f9fa;--panel:#fff;--surface:#f1f3f4;--soft:#f7f8f8;--ink:#18181b;--sub:#52525b;--line:#dedee2;--accent:#08783c;--accent-tint:#e5f5eb;--shadow:none;}
+:root[data-theme="dark"]{--bg:#09090b;--panel:#141416;--surface:#1b1b1e;--soft:#18181b;--line:#303035;--ink:#f4f4f5;--sub:#b4b4bb;--accent:#32df78;--accent-tint:#10291c;}
+:root body,:root[data-theme="dark"] body{background:var(--bg);background-image:none;color:var(--ink);}
+:root .radar-topbar,:root[data-theme="dark"] .radar-topbar{background:var(--bg);box-shadow:none;border-bottom:1px solid var(--line);}
+.radar-main.wrap{width:100%;max-width:1800px;padding-inline:clamp(12px,1.6vw,28px);padding-top:16px;}
+.radar-topbar .radar-brand{font-size:16px;font-weight:750;white-space:nowrap;}
+.radar-topbar .radar-brand-mark{filter:none;color:var(--accent);}
+:root .radar-topnav .radar-nav-link[aria-current="page"],:root[data-theme="dark"] .radar-topnav .radar-nav-link[aria-current="page"]{color:var(--ink);background:none;border:1px solid transparent;border-bottom:3px solid var(--accent);border-radius:0;}
+.radar-topnav .radar-nav-link{border-radius:0;}
+.radar-topbar .radar-menu-toggle{display:flex;}
+@media(min-width:1250px){.radar-topbar-inner.wrap{grid-template-columns:max-content minmax(0,1fr) max-content;grid-template-areas:"brand navigation utilities";gap:10px;}.radar-topnav{justify-content:center;}.radar-topnav .radar-nav-link{font-size:13px;padding-inline:9px;}}
+@media(min-width:1500px){.radar-topbar .radar-icon-button[aria-label="Search stocks"]{width:180px;flex-basis:180px;justify-content:flex-start;gap:7px;border:1px solid var(--line);padding-inline:8px;}.radar-topbar .sage-search-label{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;}}
+:root[data-theme="dark"] .studio-page{--panel:#141416;--surface:#1b1b1e;--soft:#18181b;--line:#303035;--studio-positive:#32df78;--studio-negative:#f05252;}
+.radar-redesign-page h1{font-size:clamp(24px,2.2vw,34px);line-height:1.2;letter-spacing:-.04em;}
+.radar-redesign-page .panel{box-shadow:none;border-radius:9px;}
+.radar-redesign-page .market-movers-table th,.radar-redesign-page .market-movers-table td{padding-block:10px;}
