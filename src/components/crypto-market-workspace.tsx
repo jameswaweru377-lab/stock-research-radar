@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { cryptoPairs, cryptoChartHref, cryptoIntervals, cryptoObservationStatus, isFastCryptoInterval, liveCryptoBars, selectLatestCryptoQuote, type CryptoPair, type CryptoInterval, type CryptoReading } from "../lib/market/crypto-market";
+import { cryptoPairs, cryptoChartHref, cryptoIntervals, cryptoObservationStatus, isFastCryptoInterval, isFreshCryptoStreamObservation, liveCryptoBars, selectLatestCryptoQuote, type CryptoPair, type CryptoInterval, type CryptoReading } from "../lib/market/crypto-market";
 import {useCryptoStream} from "./use-crypto-stream";
 import { requestedLayout } from "../lib/market/chart-layouts";
 import { RadarPriceChart } from "./radar-price-chart";
@@ -92,7 +92,7 @@ export function CryptoMarketWorkspace({chartSymbol}: {chartSymbol?:CryptoPair} =
   const quoteData=selectLatestCryptoQuote(stream.quote,selected??null);
   const latestQuote=quoteData?{asOf:quoteData.asOf,midpoint:quoteData.bid/2+quoteData.ask/2}:null;
   const quoteFresh=quoteData!==null&&cryptoObservationStatus(quoteData.asOf,now)==="current";
-  const quoteStreamActive=quoteData?.source==="stream"&&streamReady&&stream.receivedAt!==null&&now-stream.receivedAt<=30000&&now-Date.parse(quoteData.asOf)<=5000;
+  const quoteStreamActive=quoteData?.source==="stream"&&streamReady&&isFreshCryptoStreamObservation(Date.parse(quoteData.asOf),now,5000);
   const quoteStatus: "LIVE"|"SNAPSHOT"|"STALE"|"LAST"=quoteFresh?(quoteStreamActive?"LIVE":quoteData.source==="stream"?"LAST":"SNAPSHOT"):"STALE";
   const quoteSpread=quoteData?quoteData.ask-quoteData.bid:null;
   const quoteMidpoint=quoteData?(quoteData.bid/2+quoteData.ask/2):null;
@@ -102,7 +102,9 @@ export function CryptoMarketWorkspace({chartSymbol}: {chartSymbol?:CryptoPair} =
   const recentTrade=lastTrade&&(!selected?.trade||lastTrade.t>=selected.trade.asOf)?{price:lastTrade.p,asOf:lastTrade.t}:selected?.trade;
   const chartNow=Math.max(now,lastTrade?Date.parse(lastTrade.t):0);
   const bars=useMemo(()=>liveCryptoBars(interval,reading?.chart.bars??[],reading?.chart.trades??[],observed,chartNow,reading?.chart.through),[interval,reading,observed,chartNow]);
-  const liveRecent=streamReady&&stream.receivedAt!==null&&now-stream.receivedAt<=30000&&Math.max(latestQuote?Date.parse(latestQuote.asOf):0,recentTrade?Date.parse(recentTrade.asOf):0)>=now-30000;
+  const liveTrade=streamReady&&isFreshCryptoStreamObservation(stream.latestTradeAt,now);
+  const liveQuote=streamReady&&stream.quote!==null&&isFreshCryptoStreamObservation(Date.parse(stream.quote.t),now);
+  const liveRecent=liveTrade||liveQuote;
   const streamLabel=liveRecent?"LIVE · Alpaca US crypto stream":streamReady?"Connected · waiting for fresh observations":stream.connection==="paused"?"Stream paused":stream.connection==="fallback"?"Reconnecting · REST fallback": "Connecting to live stream";
   const quoteChange=selected&&!stale(selected.asOf)?selected.changePercent:null;
   const intervalControls=<div className="radar-chart-intervals" role="group" aria-label="Chart interval">{cryptoIntervals.map(v=><button type="button" key={v} className={v===interval?"action":"control"} aria-pressed={interval===v} onClick={()=>{setPreset(null);setIntervalValue(v);}}>{intervalLabel(v)}</button>)}</div>;
@@ -131,7 +133,7 @@ export function CryptoMarketWorkspace({chartSymbol}: {chartSymbol?:CryptoPair} =
     </section>}
     {chartMode&&<section className="radar-chart-panel" aria-label="Crypto price chart">
       <RadarPriceChart key={symbol+interval+(preset??"recent")} bars={bars} symbol={symbol} interval={intervalLabel(interval)} volumeUnit={symbol.split("/")[0]} preset={preset} sourceStatus={streamLabel} intervalControls={intervalControls} rangeControls={ranges} footerStatus={footer} cryptoQuotes={reading?.quotes??[]} quoteNow={now}/>
-      {Boolean(bars.length)&&<div className="mt-4"><ChartAnalysisPanel symbol={symbol} bars={bars} historyBars={bars} interval={interval} feedFresh={liveRecent}/></div>}
+      {Boolean(bars.length)&&<div className="mt-4"><ChartAnalysisPanel symbol={symbol} bars={bars} historyBars={bars} interval={interval} feedFresh={liveTrade}/></div>}
       {Boolean(bars.length)&&<details className="radar-chart-source"><summary className="cursor-pointer text-xs muted">Recent OHLC and fractional volume</summary><div className="overflow-x-auto mt-2"><table className="data-table"><thead><tr><th scope="col">Time</th><th scope="col">Open</th><th scope="col">High</th><th scope="col">Low</th><th scope="col">Close</th><th scope="col">Volume</th></tr></thead><tbody>{bars.slice(-8).reverse().map((b,i)=><tr key={b.timestamp+":"+i}><td>{time(b.timestamp)}</td><td>{price(b.open)}</td><td>{price(b.high)}</td><td>{price(b.low)}</td><td>{price(b.close)}</td><td>{volume(b.volume)}</td></tr>)}</tbody></table></div></details>}
     </section>}
     {!chartMode&&<div className="panel p-4"><h2 className="font-semibold">Research-only testing</h2><p className="muted text-sm">Crypto trades on a separate 24/7 schedule. Stock momentum scores and equity volume thresholds are not applied here. No orders are placed. Prices are sourced from Alpaca and are not consolidated across crypto exchanges.</p></div>}

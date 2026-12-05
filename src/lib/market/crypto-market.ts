@@ -5,7 +5,7 @@ export const cryptoPairs = [
   { symbol: "SOL/USD", name: "Solana" }, { symbol: "AVAX/USD", name: "Avalanche" },
 ] as const;
 export type CryptoPair = typeof cryptoPairs[number]["symbol"];
-export const cryptoIntervals = ["1T", "1s", "5s", "15s", "1m", "5m", "15m", "1h"] as const;
+export const cryptoIntervals = ["1T", "1s", "2s", "5s", "10s", "15s", "1m", "5m", "15m", "1h"] as const;
 export type CryptoInterval = typeof cryptoIntervals[number];
 export const validCryptoPair = (v: string): v is CryptoPair => cryptoPairs.some(p => p.symbol === v);
 export const cryptoChartHref = (pair: CryptoPair) => "/chart/crypto/" + pair.replace("/", "-");
@@ -14,6 +14,9 @@ export const validCryptoInterval = (v: string): v is CryptoInterval => (cryptoIn
 export const isFastCryptoInterval = (v: CryptoInterval) => v.endsWith("s") || v === "1T";
 export const cryptoSource = "Alpaca US crypto";
 export const cryptoQuoteMaxAgeMs = 120_000;
+export function isFreshCryptoStreamObservation(observedAt:number|null, now:number, maxAgeMs=30_000):boolean {
+  return observedAt!==null&&observedAt<=now&&now-observedAt<=maxAgeMs;
+}
 const MINUTE = 60_000;
 const DAY = 86_400_000;
 const obj = (v: unknown): Record<string, unknown> | null => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null;
