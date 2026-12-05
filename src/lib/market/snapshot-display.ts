@@ -20,10 +20,10 @@ export function marketSnapshotEvidence(value:unknown,symbol:string):AlpacaMarket
  const rawQuote=e.latestQuote,q=rawQuote===null?null:record(rawQuote)?rawQuote:null;
  if(rawQuote!==null&&(!q||!observed(q,e.retrievedAt)||![q.bid,q.ask,q.bidSize,q.askSize,q.spread,q.spreadPercent].every(nonnegative)||
    !["shares","round lots"].includes(String(q.sizeUnit))))return null;
- const headlinePrice=value.price;
+ const headlinePrice=value.price,bid=q?.bid,ask=q?.ask;
  if(value.priceKind==="indicative-midpoint"){
-  if((e.feed!=="overnight"&&e.feed!=="delayed_sip")||!q||!positive(q.bid)||!positive(q.ask)||q.ask<q.bid||q.asOf!==value.asOf||
-    !positive(headlinePrice)||Math.abs((q.bid/2+q.ask/2)-headlinePrice)>0.000001)return null;
+  if((e.feed!=="overnight"&&e.feed!=="delayed_sip")||!q||!positive(bid)||!positive(ask)||ask<bid||q.asOf!==value.asOf||
+    !positive(headlinePrice)||Math.abs((bid/2+ask/2)-headlinePrice)>0.000001)return null;
  }else if(!t||t.price!==headlinePrice||t.asOf!==value.asOf)return null;
  for(const b of [e.minuteBar,e.dailyBar,e.previousDailyBar]){
   if(b!==null&&(!observed(b,e.retrievedAt,true)||![b.open,b.high,b.low,b.close].every(positive)||![b.volume,b.vwap,b.tradeCount].every(nonnegative)))return null;
