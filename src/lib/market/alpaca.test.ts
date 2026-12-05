@@ -138,7 +138,7 @@ describe("extended-hours snapshot feeds",()=>{
   expect(q.marketEvidence?.latestQuote).toMatchObject({session:"overnight",status:"current"});
  });
  it("retains the last price on weekends but marks the provider observation stale",()=>{
-  const q=normalizeAlpacaSnapshots({NVDA:{latestTrade:{p:150.7,s:2,t:"2026-12-05T01:01:00Z"}}},new Date("2026-12-05T15:00:00Z"),"delayed_sip").NVDA;
+  const q=normalizeAlpacaSnapshots({NVDA:{latestTrade:{p:150.7,s:2,t:"2026-12-05T00:59:00Z"}}},new Date("2026-12-05T15:00:00Z"),"delayed_sip").NVDA;
   expect(q.price).toBe(150.7);
   expect(q.marketEvidence?.latestTrade).toMatchObject({session:"after-hours",status:"stale"});
  });
