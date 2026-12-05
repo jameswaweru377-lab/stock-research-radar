@@ -4,7 +4,7 @@ import {classifyPatternAgreement} from "../lib/market/pattern-agreement";
 import { useEffect, useState } from "react";
 import { evaluatePaperSignal, PAPER_POLL_SECONDS, type PaperObservation, type PaperReading, type PaperAction } from "../lib/market/momentum-paper-engine";
 import type { TopMoverPaperFeed } from "../lib/market/alpaca-paper-momentum.server";
-import { marketSessionDate, marketSessionOpen } from "../lib/studio/market-session";
+import { marketSessionDate, marketSessionState } from "../lib/studio/market-session";
 
 export type PaperHistoryEvent={symbol:string;action:PaperAction|"UNTRACKED"|"CAUTION"|"RECOVERY WATCH";reason:string;at:number};
 type Model={feed:TopMoverPaperFeed|null;readings:Record<string,PaperReading>;now:number;history:PaperHistoryEvent[]};
@@ -32,7 +32,7 @@ export function recordPaperTransitions(history:PaperHistoryEvent[],previous:Reco
   for(const [symbol,prior] of Object.entries(previous)){
     if(!current[symbol]&&(prior.action!=="WAIT"||prior.paperEntry||prior.warning||prior.recoveryWatch)){
       events.push({symbol,action:"UNTRACKED",at:now,reason:status==="ready"
-        ?"Stock left the current top 10 ranking. Monitoring and its paper reference stopped."
+        ?"Stock left the current top 25 ranking. Monitoring and its paper reference stopped."
         :"Market feed or session paused. This stock is no longer being monitored."});
     }
   }
@@ -55,17 +55,19 @@ export function createPaperPollScheduler(load:()=>void,isVisible:()=>boolean){
 /** Keep names and verified rank only, never stale price/signals or a different session.
  * A null incoming session also prevents retaining data after authorization failure. */
 export function preserveUnavailableRanking(feed:TopMoverPaperFeed,previous:TopMoverPaperFeed|null,now:number):TopMoverPaperFeed{
+  void now;
   if(feed.status!=="unavailable"||feed.rows.length||!feed.sessionDate||feed.sessionDate!==previous?.sessionDate||
-      !previous.rankingAsOf||!previous.rows.length||!marketSessionOpen(new Date(now))||marketSessionDate(new Date(now))!==feed.sessionDate)return feed;
+      !previous.rankingAsOf||!previous.rows.length)return feed;
   const reason="Last verified ranking only; live inputs unavailable. "+(feed.reason??"Waiting for a fresh scan.");
   return {...feed,rankingAsOf:previous.rankingAsOf,rankFeed:previous.rankFeed,coverage:previous.coverage,rows:previous.rows.map(row=>({...row,trade:null,quote:null,features:null,patternContext:null,reason}))};
 }
 function transitionFailure(now:number,reason:string,signedOut=false):TopMoverPaperFeed{
   return {status:"unavailable",feed:"IEX",mode:"sampled-rest",ruleVersion:"unavailable",checkedAt:new Date(now).toISOString(),
-    sessionDate:signedOut?null:marketSessionDate(new Date(now)),rankingAsOf:null,rows:[],coverage:null,refreshAfterSeconds:30,reason};
+    sessionDate:signedOut?null:marketSessionDate(new Date(now)),marketState:marketSessionState(new Date(now)),rankingAsOf:null,rows:[],coverage:null,refreshAfterSeconds:30,reason};
 }
 function advance(feed:TopMoverPaperFeed|null,previous:Model,now:number):Model{
   if(feed)feed=preserveUnavailableRanking(feed,previous.feed,now);
+  if(feed?.status==="closed")return {feed,readings:{},now,history:previous.history};
   const readings:Record<string,PaperReading>={};
   if(feed)for(const row of feed.rows){
     const observation=feed.status==="ready"?row:{...row,reason:row.reason??feed.reason??"IEX data unavailable."};
@@ -78,15 +80,15 @@ function advance(feed:TopMoverPaperFeed|null,previous:Model,now:number):Model{
 function decode(payload:unknown):TopMoverPaperFeed|null{
   if(!payload||typeof payload!=="object")return null;
   const f=payload as TopMoverPaperFeed;
-  if(!["ready","closed","unavailable"].includes(f.status)||f.feed!=="IEX"||f.mode!=="sampled-rest"||!Array.isArray(f.rows)||f.rows.length>10||
+  if(!["ready","closed","unavailable"].includes(f.status)||f.feed!=="IEX"||f.mode!=="sampled-rest"||!["pre-market","regular","after-hours","overnight","closed"].includes(f.marketState)||!Array.isArray(f.rows)||f.rows.length>25||
       !f.rows.every(r=>typeof r.symbol==="string"&&typeof r.name==="string"&&typeof r.rank==="number"&&typeof r.dailyChangePct==="number")||
       typeof f.checkedAt!=="string"||!Number.isFinite(Date.parse(f.checkedAt))||typeof f.refreshAfterSeconds!=="number")return null;
   return f;
 }
-export function PaperMoverRows({rows,readings,now}:{rows:PaperObservation[];readings:Record<string,PaperReading>;now:number}){
+export function PaperMoverRows({rows,readings,now,paused=false,marketState="regular"}:{rows:PaperObservation[];readings:Record<string,PaperReading>;now:number;paused?:boolean;marketState?:"pre-market"|"regular"|"after-hours"|"overnight"|"closed"}){
   return <div className="divide-y divide-[var(--line)]">
     {rows.map(row=>{
-      const reading=readings[row.symbol],action=reading?.action??"WAIT",tone=actionTone(action);
+      const reading=readings[row.symbol],action=paused?"PAUSED":reading?.action??"WAIT",tone=paused?"amber":actionTone(action as PaperAction);
       const pulse=reading&&now-reading.changedAt<1700&&action!=="WAIT"&&action!=="HOLD";
       const context=row.patternContext;
       const agreement=classifyPatternAgreement(context,now);
@@ -98,30 +100,30 @@ export function PaperMoverRows({rows,readings,now}:{rows:PaperObservation[];read
           <p className="muted mt-0.5 truncate text-[11px]" title={row.name}>{row.name}</p>
         </div>
         <div className="flex flex-wrap items-baseline gap-2 sm:block">
-          <span className="font-semibold tabular-nums">{money(row.trade?.price??null)}</span>
-          <span className="muted block text-[10px]">{row.trade?"IEX trade":row.rankPrice!=null?"Screener price "+money(row.rankPrice):"IEX trade unavailable"}</span>
-          <span className="block text-xs font-medium tabular-nums text-emerald-500">{pct(row.dailyChangePct)} <span className="muted font-normal">Screener move</span></span>
-          <span className="muted block text-[10px]">Trade age {age(row.trade?.at??null,now)}</span>
+          <span className="font-semibold tabular-nums">{money(row.trade?.price??row.rankPrice??null)}</span>
+          <span className="muted block text-[10px]">{row.trade?"IEX trade":row.rankPrice!=null?(paused?"Last available ranking price":"Screener price"):"IEX trade unavailable"}</span>
+          <span className="block text-xs font-medium tabular-nums text-emerald-500">{pct(row.dailyChangePct)} <span className="muted font-normal">{paused&&(marketState==="closed"||marketState==="overnight")?"Last session move":paused?"Extended-hours move":"Screener move"}</span></span>
+          <span className="muted block text-[10px]">{row.trade?"Trade age "+age(row.trade.at,now):"No live trade"}</span>
         </div>
         <div className="flex items-center gap-2 sm:block">
           <div className={"inline-flex items-center gap-1.5 rounded-lg px-2 py-1 font-semibold text-xs "+(tone==="green"?"bg-emerald-500/15 text-emerald-500":tone==="red"?"bg-rose-500/15 text-rose-500":tone==="blue"?"bg-sky-500/15 text-sky-500":"bg-amber-500/15 text-amber-500")+(pulse?" motion-safe:animate-pulse":"")}>
             <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-current"/>{action}
           </div>
-          <p className="muted mt-1 text-[10px]">Paper signal</p>
-          {reading?.dataUnavailable&&<span className="mt-1 inline-block rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-500">BLOCKED</span>}
-          {reading?.recoveryWatch&&<span className="mt-1 inline-block rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-500">RECOVERY WATCH</span>}
-          {reading?.warning&&<span className="mt-1 inline-block rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-500">CAUTION</span>}
+          <p className="muted mt-1 text-[10px]">{paused?"Live paper signal paused":"Paper signal"}</p>
+          {!paused&&reading?.dataUnavailable&&<span className="mt-1 inline-block rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-500">BLOCKED</span>}
+          {!paused&&reading?.recoveryWatch&&<span className="mt-1 inline-block rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-500">RECOVERY WATCH</span>}
+          {!paused&&reading?.warning&&<span className="mt-1 inline-block rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-500">CAUTION</span>}
         </div>
         <div className="min-w-0">
-          <p className="text-xs leading-relaxed">{reading?.reason??row.reason??"Waiting for the first observation."}</p>
-          {reading?.recoveryWatch&&<p className="mt-1 text-xs text-sky-500">{reading.recoveryWatch}</p>}
-          {reading?.warning&&<p className="mt-1 text-xs text-amber-500">{reading.warning}</p>}
-          <div className="muted mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[10px] tabular-nums">
+          <p className="text-xs leading-relaxed">{paused?(row.reason??"Market closed. This is a historical ranking, not a live signal."):(reading?.reason??row.reason??"Waiting for the first observation.")}</p>
+          {!paused&&reading?.recoveryWatch&&<p className="mt-1 text-xs text-sky-500">{reading.recoveryWatch}</p>}
+          {!paused&&reading?.warning&&<p className="mt-1 text-xs text-amber-500">{reading.warning}</p>}
+          {!paused&&<div className="muted mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[10px] tabular-nums">
             <span>~10s move {pct(reading?.return10s==null?null:reading.return10s*100)}</span>
             <span>Spread {reading?.spreadBps==null?"N/A":reading.spreadBps.toFixed(0)+" bps"}</span>
             {row.features&&<span>Candle volume {row.features.volumeRatio.toFixed(2)}x recent bars</span>}
             {reading?.paperEntry&&<span>Paper invalidation {money(reading.paperEntry.invalidation)}</span>}
-          </div>
+          </div>}
           {fresh&&context?<div className="mt-2 space-y-1 text-[11px]">
             <p className="muted">Closed candle research (not a paper entry)</p>
             <div className="flex flex-wrap gap-1">{patterns.length?patterns.map(p=><span key={p.id+":"+p.minutes} className={"rounded px-1.5 py-1 "+(p.direction==="bullish"?"bg-emerald-500/10 text-emerald-500":p.direction==="bearish"?"bg-rose-500/10 text-rose-500":"bg-amber-500/10 text-amber-500")}>{PATTERN_NAMES[p.id]} · {p.minutes}m · {p.direction}</span>):<span className="muted">No confirmed pattern on available closed bars</span>}</div>
@@ -222,13 +224,13 @@ export function PaperMomentumMonitor(){
   const selected=feed?.rows.find(row=>row.symbol===selectedSymbol)??feed?.rows[0];
   const selectedReading=selected?model.readings[selected.symbol]:undefined;
   const activeRows=feed?.status==="ready"?feed.rows:[];
-  const label=!feed?"Connecting":feed.status==="closed"?"Market closed":feed.status==="unavailable"?(feed.rows.length?"Ranking available · signals paused":"Data unavailable"):feed.rows.length?"Paper monitoring":"Waiting for movers";
+  const label=!feed?"Connecting":feed.status==="closed"?(feed.marketState==="pre-market"?"Pre-market ranking":feed.marketState==="after-hours"?"After-hours ranking":feed.marketState==="overnight"?"Overnight · last ranking":feed.rows.length?"Last session ranking":"Market closed"):feed.status==="unavailable"?(feed.rows.length?"Ranking available · signals paused":"Data unavailable"):feed.rows.length?"Paper monitoring":"Waiting for movers";
   return <section className="panel overflow-hidden" aria-labelledby="paper-momentum-title">
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] p-3 sm:p-4">
       <div>
         <p className="eyebrow">Experimental · Paper mode</p>
-        <h2 id="paper-momentum-title" className="font-semibold">Top 10 market mover signals</h2>
-        <p className="muted mt-1 text-xs">Consolidated SIP common-stock gainers · IEX quotes/candles · 1-second local evaluation</p>
+        <h2 id="paper-momentum-title" className="font-semibold">Top 25 market movers</h2>
+        <p className="muted mt-1 text-xs">Consolidated SIP common-stock gainers · IEX quotes/candles · live paper signals during regular hours only</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="badge" data-status={feed?.status==="ready"?"green":feed?.status==="closed"?"muted":"amber"}>{label}</span>
@@ -237,14 +239,14 @@ export function PaperMomentumMonitor(){
     </div>
     <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-[var(--line)] px-3 py-2 text-[11px] sm:px-4">
       <span className="muted">Live quote sampling target: {PAPER_POLL_SECONDS}s while visible</span>
-      <span className="muted">{feed?.status==="unavailable"&&feed?.rows.length?"Last verified rank":"Rank scan"}: {feed?.rankingAsOf?new Date(feed.rankingAsOf).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"N/A"}</span>
+      <span className="muted">{feed && feed.status!=="ready" && feed.rows.length>0?"Last available rank":"Rank scan"}: {feed?.rankingAsOf?new Date(feed.rankingAsOf).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"N/A"}</span>
       <span className="muted">Ranking source: {feed?.rankFeed==="SIP"?"SIP screener":feed?.rankFeed==="IEX"?"IEX only":"Waiting"}</span>
       <span className="muted">Rules: {feed?.ruleVersion??"N/A"}</span>
     </div>
-    {feed?.status==="unavailable"&&feed.rows.length>0&&<p role="status" className="border-b border-[var(--line)] bg-amber-500/5 px-3 py-2 text-xs text-amber-600">Ranked movers remain visible. Live signals are paused until the required data is verified.</p>}
+    {feed && feed.status!=="ready" && feed.rows.length>0&&<p role="status" className="border-b border-[var(--line)] bg-amber-500/5 px-3 py-2 text-xs text-amber-600">Ranked movers remain visible. Prices and percentage moves are historical or extended-session references. Live paper signals are paused.</p>}
     {activeRows.length>0&&selected&&<div className="grid gap-3 border-b border-[var(--line)] p-3 lg:grid-cols-[2fr_1fr]">
       <div className="min-w-0 rounded-lg border border-[var(--line)] p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2"><label className="text-xs font-semibold">Chart symbol <select className="control ml-2" value={selected.symbol} onChange={event=>setSelectedSymbol(event.target.value)}>{feed?.rows.map(row=><option key={row.symbol} value={row.symbol}>{row.symbol}</option>)}</select></label><strong className="tabular-nums">{money(selected.trade?.price??null)} · {pct(selected.dailyChangePct)}</strong></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><label className="text-xs font-semibold">Chart symbol <select className="control ml-2" value={selected.symbol} onChange={event=>setSelectedSymbol(event.target.value)}>{feed?.rows.map(row=><option key={row.symbol} value={row.symbol}>{row.symbol}</option>)}</select></label><strong className="tabular-nums">{money(selected.trade?.price??selected.rankPrice??null)} · {pct(selected.dailyChangePct)}</strong></div>
         <p className="muted my-2 text-xs">IEX completed 1-minute candles · current session · {selected.chartBars?.length??0} bars</p>
         <MomentumCandles bars={selected.chartBars??[]}/>
       </div>
@@ -260,7 +262,7 @@ export function PaperMomentumMonitor(){
         <p className="mt-3 text-xs font-semibold">Detected patterns</p><p className="muted mt-1 text-xs">{(selectedReading?.dataUnavailable?undefined:selected.patternContext)?.patterns.map(pattern=>PATTERN_NAMES[pattern.id]+" · "+pattern.minutes+"m").join(", ")||"No confirmed pattern available"}</p>
       </div>
     </div>}
-    {feed?.rows.length?<PaperMoverRows rows={feed.rows} readings={model.readings} now={model.now}/>:<div className="p-6 text-center">
+    {feed?.rows.length?<PaperMoverRows rows={feed.rows} readings={model.readings} now={model.now} paused={feed.status!=="ready"} marketState={feed.marketState}/>:<div className="p-6 text-center">
       <p className="text-sm font-medium">{feed?.reason??"Loading the current ranked gainers."}</p>
       <p className="muted mt-1 text-xs">{feed?.status==="closed"?"Automatic sampling will resume at the next regular session while this tab is visible.":"No sample prices or unverified buy/sell signals are shown."}</p>
       <a href="/market-movers" className="mt-3 inline-block text-xs font-medium underline">View Market Movers rankings</a>
@@ -284,7 +286,7 @@ export function PaperMomentumMonitor(){
       <p className="muted mt-2">All 16 windows: 16,636 evaluations, 9,062 blocked (54.5%); 5,645 stale/missing trades, 1,694 insufficient closed candles, 1,447 low price/wide spread, 276 stale/missing quotes. Earlier eight windows: 0/2 reference events detected. Free IEX does not observe every consolidated-market trade. Live thresholds remain unchanged.</p>
     </details>
     <div className="border-t border-[var(--line)] bg-[var(--surface)] p-3 text-xs leading-relaxed muted">
-      Labels are unvalidated research scenarios, not real orders or personalized trade instructions. HOLD refers to a simulated signal reference on this page, not your actual holdings. The ranking is consolidated SIP; live signal inputs use free single-venue IEX REST snapshots and candles, not consolidated trades. The ranking excludes warrants and unverified listings. CAUTION flags weakening momentum without a confirmed sell; BLOCKED means required data or risk checks failed. RECOVERY WATCH is not a buy. Recovery and reversal rules are experimental, and repeated experimental episodes are suppressed for two minutes. Waiting for fresh quotes and closed candles may delay a signal. Only the current top 10 verified common-stock gainers are monitored; a stock leaving the ranking is not monitored. No automatic order is placed.
+      Labels are unvalidated research scenarios, not real orders or personalized trade instructions. HOLD refers to a simulated signal reference on this page, not your actual holdings. The ranking is consolidated SIP; live signal inputs use free single-venue IEX REST snapshots and candles, not consolidated trades. The ranking excludes warrants and unverified listings. CAUTION flags weakening momentum without a confirmed sell; BLOCKED means required data or risk checks failed. RECOVERY WATCH is not a buy. Recovery and reversal rules are experimental, and repeated experimental episodes are suppressed for two minutes. Waiting for fresh quotes and closed candles may delay a signal. The top 25 verified common-stock gainers are monitored; stocks outside the provider&apos;s top 50 per side are not in this fast paper monitor. No automatic order is placed.
     </div>
   </section>;
 }

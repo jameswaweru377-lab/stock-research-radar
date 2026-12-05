@@ -27,3 +27,19 @@ export function previousMarketSessionDate(now:Date):string|null{
  }
  return null;
 }
+
+export type MarketSessionState="pre-market"|"regular"|"after-hours"|"overnight"|"closed";
+function addCalendarDays(date:string,days:number){const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}
+function isTradingDate(date:string){const year=Number(date.slice(0,4)),day=new Date(date+"T12:00:00Z").getUTCDay();return year>=2026&&year<=2028&&day!==0&&day!==6&&!holidays.has(date);}
+export function marketSessionState(now:Date):MarketSessionState{
+ if(!Number.isFinite(now.valueOf()))return "closed";
+ const p=Object.fromEntries(ny.formatToParts(now).map(x=>[x.type,x.value])),date=p.year+"-"+p.month+"-"+p.day,minute=Number(p.hour)*60+Number(p.minute);
+ if(marketSessionOpen(now))return "regular";
+ if(isTradingDate(date)){if(minute>=240&&minute<570)return "pre-market";const close=early.has(date)?780:960;if(minute>=close&&minute<1200)return "after-hours";}
+ if(minute>=1200||minute<240){const start=minute>=1200?date:addCalendarDays(date,-1),trade=minute>=1200?addCalendarDays(date,1):date,day=new Date(start+"T12:00:00Z").getUTCDay();if(day>=0&&day<=4&&isTradingDate(trade))return "overnight";}
+ return "closed";
+}
+export function marketSessionTradingDate(now:Date):string|null{
+ const date=marketSessionDate(now);if(!date||marketSessionState(now)!=="overnight")return date;
+ const p=Object.fromEntries(ny.formatToParts(now).map(x=>[x.type,x.value]));return Number(p.hour)*60+Number(p.minute)>=1200?addCalendarDays(date,1):date;
+}
