@@ -54,7 +54,16 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
   if (extended || (!hasScreen && (isOpen || raw.mode === "regular"))) {
     const q=typeof raw.q==="string"?raw.q.trim().slice(0,80):"";
     const catalog=await getSecDiscoveryCatalog();
-    const listings=pageMarketListings(catalog.status==="ok"?catalog.catalog.records:[],q,Number(raw.page??1));
+    const savedProfiles = [
+      ["AAPL","Apple"],["AMD","Advanced Micro Devices"],["ANF","Abercrombie & Fitch"],
+      ["BBIO","BridgeBio Pharma"],["CGON","CG Oncology"],["CHKP","Check Point Software Technologies"],
+      ["COST","Costco Wholesale"],["EPAM","EPAM Systems"],["EXEL","Exelixis"],
+      ["JPM","JPMorgan Chase"],["KNSA","Kiniksa Pharmaceuticals"],["MRNA","Moderna"],
+      ["MSFT","Microsoft"],["NVDA","NVIDIA"],["SN","SharkNinja"],["SNDK","SanDisk"],
+      ["TGTX","TG Therapeutics"],["VNT","Vontier"],["WMT","Walmart"],["XOM","Exxon Mobil"],
+    ].map(([symbol,name])=>({symbol,name,exchange:"Saved research profile"}));
+    const records=catalog.status==="ok"?catalog.catalog.records:savedProfiles;
+    const listings=pageMarketListings(records,q,Number(raw.page??1));
     return <div className="terminal-markets space-y-3">
       <TerminalMarketTabs market="stocks"/>
       <h1 className="sr-only">Markets</h1>
@@ -65,7 +74,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
           ? <Link className="control" href="/market-analysis?mode=regular" prefetch={false}>Regular-session listings</Link>
           : <Link className="control" href="/market-analysis?mode=extended" prefetch={false}>Extended hours</Link>}
       </header>
-      <MarketListings {...listings} sessionOpen={isOpen} extended={extended} query={q} catalogCount={catalog.status==="ok"?catalog.catalog.records.length:undefined} reason={catalog.status==="unavailable"?catalog.reason:undefined}/>
+      <MarketListings {...listings} sessionOpen={isOpen} extended={extended} query={q} catalogCount={catalog.status==="ok"?catalog.catalog.records.length:undefined} reason={catalog.status==="unavailable"?(catalog.reason+" Showing saved research profiles until the full SEC listing directory is available."):undefined}/>
     </div>;
   }
   const query = parseMarketQuery(raw);
