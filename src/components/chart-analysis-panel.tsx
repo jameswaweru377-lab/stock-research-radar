@@ -6,7 +6,7 @@ const features=["Candlestick patterns","Market structure","Liquidity sweeps","Fa
 type Feature=typeof features[number];
 export function ChartAnalysisPanel({symbol,bars,interval}:{symbol:string;bars:ChartBar[];interval:string}){
  const [enabled,setEnabled]=useState<Feature[]>([...features]);
- const analysis=useMemo(()=>analyzeChart(bars),[bars]);
+ const analysis=useMemo(()=>analyzeChart(bars,!interval.endsWith("T")),[bars,interval]);
  const shown=analysis.events.filter(e=>["Morning Star","Evening Star","Bullish Engulfing","Bearish Engulfing","Hammer","Shooting Star","Doji"].includes(e.kind)?enabled.includes("Candlestick patterns"):(e.kind==="BOS"||e.kind==="CHoCH")?enabled.includes("Market structure"):e.kind==="Liquidity sweep"?enabled.includes("Liquidity sweeps"):e.kind.includes("FVG")?enabled.includes("Fair Value Gaps"):e.kind.includes("order block")?enabled.includes("Order Blocks"):true));
  const value=(n:number|null)=>n===null?"Needs more data":n.toFixed(2);
  const toggle=(feature:Feature)=>setEnabled(old=>old.includes(feature)?old.filter(x=>x!==feature):[...old,feature]);
@@ -23,7 +23,7 @@ export function ChartAnalysisPanel({symbol,bars,interval}:{symbol:string;bars:Ch
    {enabled.includes("EMA trend")&&<div className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs">EMA 9</p><strong>{value(analysis.indicators.ema9)}</strong></div>}
    {enabled.includes("EMA trend")&&<div className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs">EMA 20</p><strong>{value(analysis.indicators.ema20)}</strong></div>}
    {enabled.includes("RSI")&&<div className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs">RSI 14</p><strong>{value(analysis.indicators.rsi14)}</strong></div>}
-   {enabled.includes("Relative volume")&&<div className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs">Relative volume</p><strong>{analysis.indicators.relativeVolume===null?"Needs data":analysis.indicators.relativeVolume.toFixed(2)+"x"}</strong></div>}
+   {enabled.includes("Relative volume")&&<div className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs">Relative volume</p><strong>{analysis.indicators.relativeVolume===null?(interval.endsWith("T")?"Unavailable on tick bars":"Needs data"):analysis.indicators.relativeVolume.toFixed(2)+"x"}</strong></div>}
   </div>
   <div className="mt-4 grid gap-4 md:grid-cols-2">
    <div><h3 className="mb-2 text-sm font-semibold">Detected structure</h3>{shown.length?<ul className="space-y-2">{shown.map((event,i)=><li key={event.kind+event.index+i} className="rounded-lg p-3 text-sm" style={{background:"var(--surface)"}}><div className="flex justify-between gap-2"><strong>{event.kind}</strong><span style={{color:event.direction==="bullish"?"#16a36a":event.direction==="bearish"?"#dc5360":"var(--sub)"}}>{event.direction}</span></div><p className="muted mt-1 text-xs">{event.detail}</p><p className="mt-1 text-xs">Reference level: {value(event.level)}</p></li>)}</ul>:<p className="muted text-sm">No active structures in the selected observations.</p>}</div>
