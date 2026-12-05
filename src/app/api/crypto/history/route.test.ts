@@ -1,7 +1,7 @@
 import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 const {privateEnabled,ownerFor,fetchWithoutRedirect}=vi.hoisted(()=>({privateEnabled:vi.fn(),ownerFor:vi.fn(),fetchWithoutRedirect:vi.fn()}));
-vi.mock("@/lib/private-session",()=>({privateEnabled,ownerFor,accessCookie:"radar-access"}));
-vi.mock("@/lib/fetch-without-redirect",()=>({fetchWithoutRedirect}));
+vi.mock("../../../../lib/private-session",()=>({privateEnabled,ownerFor,accessCookie:"radar-access"}));
+vi.mock("../../../../lib/fetch-without-redirect",()=>({fetchWithoutRedirect}));
 import {GET} from "./route";
 const url="https://example.test/api/crypto/history";
 const headers={cookie:"radar-access=owner-token"};
