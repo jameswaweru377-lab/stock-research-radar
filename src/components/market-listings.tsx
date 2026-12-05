@@ -9,7 +9,7 @@ import type {AlpacaMarketEvidence} from "../lib/market/alpaca";
 import type {SessionQuote} from "../lib/market/session-quote";
 const time=(value:string)=>new Date(value).toLocaleString("en-KE",{timeZone:"Africa/Nairobi",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})+" EAT";
 const pct=(value:number)=> (value>0?"+":"")+value.toFixed(2)+"%";
-type Props={rows:SecListingAssociation[];page:number;pages:number;total:number;query:string;sessionOpen?:boolean;extended?:boolean;catalogCount?:number;reason?:string};
+type Props={rows:Pick<SecListingAssociation,"symbol"|"name"|"exchange">[];page:number;pages:number;total:number;query:string;sessionOpen?:boolean;extended?:boolean;catalogCount?:number;reason?:string};
 function pageLink(page:number,query:string,extended:boolean){return "/market-analysis?"+new URLSearchParams({mode:extended?"extended":"regular",page:String(page),...(query?{q:query}:{})}).toString();}
 export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true,extended=false,catalogCount,reason,quotes,snapshots={}}:{quotes:Record<string,SessionQuote>;snapshots?:Record<string,AlpacaMarketEvidence>}&Props){
  const {format}=useCurrency();
