@@ -1,7 +1,8 @@
 import type {ChartBar} from "./chart-intervals";
 
 export type StructureEvent={kind:"BOS"|"CHoCH"|"Liquidity sweep"|"Bullish FVG"|"Bearish FVG"|"Bullish order block"|"Bearish order block"|"Morning Star"|"Evening Star"|"Bullish Engulfing"|"Bearish Engulfing"|"Hammer"|"Shooting Star"|"Doji";direction:"bullish"|"bearish"|"neutral";level:number;index:number;timestamp:string;detail:string};
-export type ChartSignal={label:"BULLISH SETUP"|"BULLISH WATCH"|"WAIT"|"BEARISH WATCH"|"BEARISH SETUP";bias:"bullish"|"bearish"|"neutral";score:number|null;confidence:"low"|"moderate"|"strong"|"insufficient";asOf:string|null;reasons:string[];events:StructureEvent[];indicators:{ema9:number|null;ema20:number|null;rsi14:number|null;relativeVolume:number|null}};
+export type TradePlan={action:"BUY"|"SELL"|"WAIT";stage:"confirmed"|"watch"|"none";confidence:"high"|"moderate"|"low"|"insufficient";entryReference:number|null;invalidation:number|null;target1:number|null;target2:number|null;riskReward:number|null;confirmations:number;required:number;reasons:string[]};
+export type ChartSignal={tradePlan:TradePlan;label:"BULLISH SETUP"|"BULLISH WATCH"|"WAIT"|"BEARISH WATCH"|"BEARISH SETUP";bias:"bullish"|"bearish"|"neutral";score:number|null;confidence:"low"|"moderate"|"strong"|"insufficient";asOf:string|null;reasons:string[];events:StructureEvent[];indicators:{ema9:number|null;ema20:number|null;rsi14:number|null;relativeVolume:number|null}};
 const avg=(v:number[])=>v.length?v.reduce((a,b)=>a+b,0)/v.length:null;
 function ema(values:number[],period:number){if(values.length<period)return null;const k=2/(period+1);let value=avg(values.slice(0,period))!;for(const n of values.slice(period))value=n*k+value*(1-k);return value;}
 function rsi(values:number[],period=14){if(values.length<=period)return null;let gain=0,loss=0;for(let i=values.length-period;i<values.length;i++){const d=values[i]-values[i-1];if(d>0)gain+=d;else loss-=d;}if(loss===0)return gain===0?50:100;const rs=gain/loss;return 100-100/(1+rs);}
@@ -9,7 +10,7 @@ function valid(b:ChartBar){return Number.isFinite(Date.parse(b.timestamp))&&[b.o
 type Pivot={index:number;price:number};
 function pivots(bars:ChartBar[],high:boolean):Pivot[]{const out:Pivot[]=[];for(let i=2;i<bars.length-2;i++){const p=high?bars[i].high:bars[i].low;const around=[bars[i-2],bars[i-1],bars[i+1],bars[i+2]].map(b=>high?b.high:b.low);if(around.every(v=>high?p>v:p<v))out.push({index:i,price:p});}return out;}
 export function analyzeChart(bars:ChartBar[],includeRelativeVolume=true,excludeLatest=true):ChartSignal{
- const empty:ChartSignal={label:"WAIT",bias:"neutral",score:null,confidence:"insufficient",asOf:bars.at(-1)?.timestamp??null,reasons:["Not enough verified OHLCV observations."],events:[],indicators:{ema9:null,ema20:null,rsi14:null,relativeVolume:null}};
+ const empty:ChartSignal={tradePlan:{action:"WAIT",stage:"none",confidence:"insufficient",entryReference:null,invalidation:null,target1:null,target2:null,riskReward:null,confirmations:0,required:4,reasons:["At least 60 valid completed candles are required for a trade plan."]},label:"WAIT",bias:"neutral",score:null,confidence:"insufficient",asOf:bars.at(-1)?.timestamp??null,reasons:["Not enough verified OHLCV observations."],events:[],indicators:{ema9:null,ema20:null,rsi14:null,relativeVolume:null}};
  if(!Array.isArray(bars)||bars.length<25||!bars.every(valid))return empty;
  // Exclude the newest bar because it may still be forming on live intervals.
  const completed=excludeLatest?bars.slice(0,-1):bars;
@@ -54,5 +55,28 @@ export function analyzeChart(bars:ChartBar[],includeRelativeVolume=true,excludeL
  const label=score>=5?"BULLISH SETUP":score>=2?"BULLISH WATCH":score<=-5?"BEARISH SETUP":score<=-2?"BEARISH WATCH":"WAIT";
  const confidence=Math.abs(score)>=5?"strong":Math.abs(score)>=3?"moderate":"low";
  if(!reasons.length)reasons.push("No confirmed directional confluence. Wait for a completed-candle setup.");
- return {label,bias,score,confidence,asOf:last.timestamp,reasons,events,indicators:{ema9:e9,ema20:e20,rsi14:r,relativeVolume:rv}};
+ // A trade plan requires four independent confirmations. A candle pattern alone never creates an entry.
+ const trueRanges=b.slice(-15).slice(1).map((bar,i)=>Math.max(bar.high-bar.low,Math.abs(bar.high-b.slice(-15)[i].close),Math.abs(bar.low-b.slice(-15)[i].close)));
+ const atr=trueRanges.length?avg(trueRanges):null;
+ const priorRsi=rsi(closes.slice(0,-1));
+ const bullishTrend=e9!==null&&e20!==null&&e9>e20&&last.close>e20;
+ const bearishTrend=e9!==null&&e20!==null&&e9<e20&&last.close<e20;
+ const bullishMomentum=r!==null&&priorRsi!==null&&r>=50&&r<=68&&r>=priorRsi;
+ const bearishMomentum=r!==null&&priorRsi!==null&&r<=50&&r>=32&&r<=priorRsi;
+ const bullishStructure=events.some(e=>e.direction==="bullish"&&(e.kind==="BOS"||e.kind==="CHoCH"||e.kind==="Liquidity sweep"));
+ const bearishStructure=events.some(e=>e.direction==="bearish"&&(e.kind==="BOS"||e.kind==="CHoCH"||e.kind==="Liquidity sweep"));
+ const bullishBreak=last.close>prev.high;
+ const bearishBreak=last.close<prev.low;
+ const volumeConfirmed=rv!==null&&rv>=1.2;
+ const longChecks=[bullishTrend,bullishMomentum,volumeConfirmed,bullishStructure||bullishBreak];
+ const shortChecks=[bearishTrend,bearishMomentum,volumeConfirmed,bearishStructure||bearishBreak];
+ const longCount=longChecks.filter(Boolean).length,shortCount=shortChecks.filter(Boolean).length;
+ const longReasons=[bullishTrend?"EMA 9 is above EMA 20 and price is above EMA 20.":"Trend alignment is not confirmed.",bullishMomentum?"RSI is in the bullish range and rising.":"Bullish RSI momentum is not confirmed.",volumeConfirmed?"Completed-bar volume is at least 1.2x its prior 20-bar average.":"Relative volume confirmation is missing.",bullishStructure?"Bullish structure event confirmed.":bullishBreak?"Price closed above the previous candle high.":"No bullish structure break or confirmed swing event."];
+ const shortReasons=[bearishTrend?"EMA 9 is below EMA 20 and price is below EMA 20.":"Bearish trend alignment is not confirmed.",bearishMomentum?"RSI is in the bearish range and falling.":"Bearish RSI momentum is not confirmed.",volumeConfirmed?"Completed-bar volume is at least 1.2x its prior 20-bar average.":"Relative volume confirmation is missing.",bearishStructure?"Bearish structure event confirmed.":bearishBreak?"Price closed below the previous candle low.":"No bearish structure break or confirmed swing event."];
+ let action:TradePlan["action"]="WAIT",stage:TradePlan["stage"]="none",planConfidence:TradePlan["confidence"]="low",entryReference:number|null=null,invalidation:number|null=null,target1:number|null=null,target2:number|null=null,riskReward:number|null=null,confirmations=0,planReasons:string[]=[];
+ if(b.length>=60&&atr!==null&&atr>0&&longCount>=3&&longCount>shortCount){action="BUY";stage=longCount===4?"confirmed":"watch";planConfidence=longCount===4?"high":"moderate";confirmations=longCount;planReasons=longReasons;entryReference=last.close;invalidation=Math.min(last.low,last.close-atr*1.2);const risk=entryReference-invalidation;if(risk>0){target1=entryReference+risk*1.5;target2=entryReference+risk*2;riskReward=2;}}
+ else if(b.length>=60&&atr!==null&&atr>0&&shortCount>=3&&shortCount>longCount){action="SELL";stage=shortCount===4?"confirmed":"watch";planConfidence=shortCount===4?"high":"moderate";confirmations=shortCount;planReasons=shortReasons;entryReference=last.close;invalidation=Math.max(last.high,last.close+atr*1.2);const risk=invalidation-entryReference;if(risk>0){target1=entryReference-risk*1.5;target2=entryReference-risk*2;riskReward=2;}}
+ else{confirmations=Math.max(longCount,shortCount);planReasons=b.length<60?["At least 60 completed candles are required before a trade plan can be considered."]:longCount===shortCount?["Bullish and bearish evidence is mixed, or neither side has enough confirmation.",...longReasons,...shortReasons]:longCount>shortCount?longReasons:shortReasons;}
+ const tradePlan:TradePlan={action,stage,confidence:planConfidence,entryReference,invalidation,target1,target2,riskReward,confirmations,required:4,reasons:planReasons};
+ return {tradePlan,label,bias,score,confidence,asOf:last.timestamp,reasons,events,indicators:{ema9:e9,ema20:e20,rsi14:r,relativeVolume:rv}};
 }

@@ -89,15 +89,15 @@ describe("paper monitor session recovery",()=>{
   sessionDate:row.sessionDate,marketState:"regular",rankingAsOf:new Date(now).toISOString(),rows:[row],coverage:{eligible:100,fresh:50},refreshAfterSeconds:2,reason:null};
  it("retains a last verified same-session ranking but strips every live quote and feature after a transient outage",()=>{
   const incoming={...feed,status:"unavailable" as const,rankingAsOf:null,rows:[],reason:"Provider temporarily unavailable."};
-  const r=preserveUnavailableRanking(incoming,feed,now+2000);
+  const r=preserveUnavailableRanking(incoming,feed);
   expect(r.rows).toHaveLength(1);expect(r.rows[0]).toMatchObject({symbol:"TEST",trade:null,quote:null,features:null});
   expect(r.rows[0].reason).toMatch(/last verified ranking/i);expect(r.rankingAsOf).toBe(feed.rankingAsOf);
   expect(r.status).toBe("unavailable");
  });
  it("never carries prior-session or signed-out rankings into a new session",()=>{
   const incoming={...feed,status:"unavailable" as const,rankingAsOf:null,rows:[],sessionDate:"2026-12-04"};
-  expect(preserveUnavailableRanking(incoming,feed,now+86_400_000).rows).toEqual([]);
-  expect(preserveUnavailableRanking({...incoming,sessionDate:null},feed,now+2000).rows).toEqual([]);
+  expect(preserveUnavailableRanking(incoming,feed).rows).toEqual([]);
+  expect(preserveUnavailableRanking({...incoming,sessionDate:null},feed).rows).toEqual([]);
  });
 });
 
@@ -129,4 +129,31 @@ it("shows same-direction pattern agreement without changing WAIT into a confirme
  expect(html).toContain("Inverted Hammer");expect(html).toContain("Falling Wedge");expect(html).toContain("Bullish pattern agreement");expect(html).toContain("Cross-family");expect(html).toContain("WAIT");
  const conflict={...patternContext,patterns:[...patternContext.patterns,{id:"rising-wedge" as const,direction:"bearish" as const,minutes:1,closedAt:stamp,level:10}]};
  expect(renderToStaticMarkup(<PaperMoverRows rows={[{...row,patternContext:conflict}]} readings={{}} now={now}/>)).toContain("Conflicting pattern evidence");
+});
+
+it("preserves the last verified ranking through a weekend while stripping all live observations",()=>{
+ const prior:TopMoverPaperFeed={status:"ready",feed:"IEX",mode:"sampled-rest",ruleVersion:"v1",checkedAt:new Date(now).toISOString(),sessionDate:"2026-12-04",marketState:"closed",rankingAsOf:new Date(now).toISOString(),rows:[row],coverage:{eligible:100,fresh:50},refreshAfterSeconds:30,reason:null};
+ const incoming={...prior,status:"unavailable" as const,rows:[],rankingAsOf:null,reason:"Provider offline."};
+ const r=preserveUnavailableRanking(incoming,prior);
+ expect(r.rows).toHaveLength(1);
+ expect(r.rows[0]).toMatchObject({symbol:"TEST",trade:null,quote:null,features:null,patternContext:null});
+ expect(r.status).toBe("unavailable");
+});
+it("pauses the signal label when only an extended-hours ranking is available",()=>{
+ const html=renderToStaticMarkup(<PaperMoverRows rows={[{...row,trade:null,rankPrice:10.5,reason:"After-hours ranking only"}]} readings={{}} now={now} paused marketState="after-hours"/>);
+ expect(html).toContain("PAUSED");
+ expect(html).toContain("Last ranking price");
+ expect(html).toContain("Extended-hours move");
+ expect(html).toContain("After-hours ranking only");
+ expect(html).not.toContain("STRONG BUY");
+});
+
+it("retains the last completed session ranking before a new pre-market ranking arrives",()=>{
+ const prior:TopMoverPaperFeed={status:"ready",feed:"IEX",mode:"sampled-rest",ruleVersion:"v1",checkedAt:"2026-12-04T20:59:00.000Z",sessionDate:"2026-12-04",marketState:"regular",rankingAsOf:"2026-12-04T20:59:00.000Z",rows:[row],coverage:{eligible:100,fresh:50},refreshAfterSeconds:2,reason:null};
+ const incoming:TopMoverPaperFeed={status:"closed",feed:"IEX",mode:"sampled-rest",ruleVersion:"v1",checkedAt:"2026-12-07T13:15:00.000Z",sessionDate:"2026-12-07",marketState:"pre-market",rankingAsOf:null,rows:[],coverage:null,refreshAfterSeconds:10,reason:"Provider ranking unavailable."};
+ const result=preserveUnavailableRanking(incoming,prior);
+ expect(result.status).toBe("closed");
+ expect(result.sessionDate).toBe("2026-12-04");
+ expect(result.rows).toHaveLength(1);
+ expect(result.rows[0]).toMatchObject({symbol:"TEST",trade:null,quote:null,features:null,patternContext:null});
 });

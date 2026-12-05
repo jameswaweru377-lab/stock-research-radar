@@ -29,3 +29,12 @@ jobs:
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+      - name: Verify deployed BTC/USD crypto WebSocket
+        run: node smoke-test.mjs
+        working-directory: workers/market-stream
+        env:
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          MARKET_STREAM_WORKER_URL: https://radar-market-stream.jameswaweru377.workers.dev/connect

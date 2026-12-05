@@ -2,7 +2,7 @@ import {analyzePatternTimeframes} from "./classical-patterns";
 /** Owner-only, bounded IEX snapshot sampler. REST sampling is not a consolidated tick stream. */
 import { unstable_cache } from "next/cache";
 import { getAlpacaMarketMovers, MAX_SIP_RANK_AGE_MS, MAX_SIP_EXTENDED_RANK_AGE_MS, type MarketMoversResult } from "./alpaca-movers";
-import { marketSessionDate, marketSessionOpen, marketSessionState, previousMarketSessionDate } from "../studio/market-session";
+import { marketSessionDate, marketSessionOpen, marketSessionState, marketSessionTradingDate, previousMarketSessionDate } from "../studio/market-session";
 import { analyzeClosedBars, PAPER_MAX_TRADE_AGE_MS, PAPER_POLL_SECONDS, PAPER_RULE_VERSION, type PaperObservation } from "./momentum-paper-engine";
 import type { MomentumBar } from "./momentum-engine";
 
@@ -16,6 +16,7 @@ type Deps={now?:Date;env?:Env;fetcher?:typeof fetch;getMovers?:()=>Promise<Marke
 type History=Record<string,MomentumBar[]>;
 type Auth={key:string;secret:string};
 const MINUTE=60_000;
+const MAX_LIVE_OBSERVATION_AGE_MS=3*60_000;
 const symbolPattern=/^[A-Z][A-Z0-9.-]{0,14}$/;
 const record=(o:unknown):Record<string,unknown>|null=>o&&typeof o==="object"&&!Array.isArray(o)?o as Record<string,unknown>:null;
 const positive=(n:unknown):n is number=>typeof n==="number"&&Number.isFinite(n)&&n>0;
@@ -29,16 +30,12 @@ function sessionBounds(date:string):{start:number;end:number}|null{
   const length=marketSessionOpen(new Date(start+210*MINUTE))?390:210;
   return {start,end:start+length*MINUTE};
 }
-/** No market requests while closed. Rearm once at the next published exchange open.
- * Fall back to a slow calendar recheck outside the supported years. */
+/** While closed, rearm at the next pre-market, regular, after-hours or overnight session. */
 function nextSessionRefresh(now:Date):number{
-  const date=marketSessionDate(now);
-  if(!date)return 300;
-  const day=new Date(date+"T00:00:00Z");
-  for(let offset=0;offset<8;offset++){
-    const bounds=sessionBounds(day.toISOString().slice(0,10));
-    if(bounds&&bounds.start>now.valueOf())return Math.max(PAPER_POLL_SECONDS,Math.ceil((bounds.start-now.valueOf())/1000)+1);
-    day.setUTCDate(day.getUTCDate()+1);
+  const start=now.valueOf(),limit=start+8*24*60*60_000,step=5*60_000;
+  for(let instant=start+step;instant<=limit;instant+=step){
+    if(marketSessionState(new Date(instant))!=="closed")
+      return Math.max(PAPER_POLL_SECONDS,Math.ceil((instant-start)/1000));
   }
   return 300;
 }
@@ -123,26 +120,34 @@ function sessionTime(at:string|null,now:Date,sessionDate:string,start:number){
   return stamp>=start&&age>=-2000&&age<=PAPER_MAX_TRADE_AGE_MS&&marketSessionDate(new Date(stamp))===sessionDate&&marketSessionOpen(new Date(stamp));
 }
 
+function lastCompletedSessionDate(now:Date):string|null{
+ const today=marketSessionDate(now);
+ if(today)for(let hours=1;hours<=12;hours++){
+  const probe=new Date(now.valueOf()-hours*60*60_000);
+  if(marketSessionDate(probe)===today&&marketSessionOpen(probe))return today;
+ }
+ return previousMarketSessionDate(now);
+}
 export async function getTopMoverPaperFeed(deps:Deps={}):Promise<TopMoverPaperFeed>{
-  const now=deps.now??new Date(),state=marketSessionState(now),today=marketSessionDate(now);
-  const sessionDate=state==="regular"||state==="pre-market"||state==="after-hours"?today:previousMarketSessionDate(now);
+  const now=deps.now??new Date(),state=marketSessionState(now);
+  const sessionDate=marketSessionTradingDate(now)??lastCompletedSessionDate(now);
   const base:TopMoverPaperFeed={status:"unavailable",feed:"IEX",mode:"sampled-rest",ruleVersion:PAPER_RULE_VERSION,checkedAt:now.toISOString(),sessionDate,marketState:state,rankingAsOf:null,rows:[],coverage:null,refreshAfterSeconds:15,reason:null};
   if(!sessionDate)return {...base,status:"closed",reason:"The US exchange calendar is unavailable.",refreshAfterSeconds:300};
   let market:MarketMoversResult;
   try{market=await(deps.getMovers??(()=>getAlpacaMarketMovers(now)))();}catch{
-    return state==="regular"?{...base,reason:"Market Movers ranking is unavailable."}:{...base,status:"closed",reason:"Market closed or in extended hours. The last available ranking could not be retrieved.",refreshAfterSeconds:state==="pre-market"||state==="after-hours"?15:state==="overnight"?30:nextSessionRefresh(now)};
+    return state==="regular"?{...base,reason:"Market Movers ranking is unavailable."}:{...base,status:"closed",reason:"The market is outside regular hours. The last available ranking could not be retrieved.",refreshAfterSeconds:state==="pre-market"||state==="after-hours"?10:state==="overnight"?30:nextSessionRefresh(now)};
   }
-  if(!market||typeof market!=="object")return {...base,status:state==="regular"?"unavailable":"closed",reason:"Market Movers ranking is unavailable.",refreshAfterSeconds:state==="regular"?15:state==="pre-market"||state==="after-hours"?15:state==="overnight"?30:nextSessionRefresh(now)};
-  const rankNow=deps.now??new Date(),age=rankNow.valueOf()-Date.parse(market.checkedAt),rankAge=rankNow.valueOf()-Date.parse(market.lastUpdated??"");
-  const extended=state==="pre-market"||state==="after-hours";
-  const currentExtended=extended&&market.session===state&&market.sessionDate===today&&Number.isFinite(rankAge)&&rankAge>=-5000&&rankAge<=MAX_SIP_EXTENDED_RANK_AGE_MS;
-  const lastAvailable=market.session==="last-completed"&&typeof market.sessionDate==="string"&&Number.isFinite(Date.parse(market.lastUpdated??""))&&Date.parse(market.lastUpdated!)<=rankNow.valueOf()+5000;
+  const rankNow=deps.now??new Date(),rankAge=rankNow.valueOf()-Date.parse(market.lastUpdated??"");
+  const currentExtended=(state==="pre-market"||state==="after-hours"||state==="overnight")&&
+    market.session===state&&market.sessionDate===sessionDate&&Number.isFinite(rankAge)&&rankAge>=-5000&&rankAge<=MAX_SIP_EXTENDED_RANK_AGE_MS;
+  const lastAvailable=market.session==="last-completed"&&typeof market.sessionDate==="string"&&
+    Number.isFinite(rankAge)&&rankAge>=-5000&&rankAge<=7*24*60*60_000;
   if(state!=="regular"){
     if(market.status!=="ok"||(!currentExtended&&!lastAvailable)){
-      return {...base,status:"closed",sessionDate:market.sessionDate??sessionDate,reason:market.reason??"No verified extended-hours or last-session ranking is available.",refreshAfterSeconds:state==="pre-market"||state==="after-hours"?15:state==="overnight"?30:nextSessionRefresh(now)};
+      return {...base,status:"closed",sessionDate:market.sessionDate??sessionDate,reason:market.reason??"No verified extended-hours or last-available ranking is available.",refreshAfterSeconds:state==="pre-market"||state==="after-hours"?10:state==="overnight"?30:nextSessionRefresh(now)};
     }
     if(market.feed==="SIP"&&market.commonStocks?.status!=="ready"){
-      return {...base,status:"closed",sessionDate:market.sessionDate,rankFeed:"SIP",rankingAsOf:market.lastUpdated,reason:market.commonStocks?.reason??"Common-stock classification is unavailable.",refreshAfterSeconds:state==="pre-market"||state==="after-hours"?15:state==="overnight"?30:nextSessionRefresh(now)};
+      return {...base,status:"closed",sessionDate:market.sessionDate,rankFeed:"SIP",rankingAsOf:market.lastUpdated,reason:market.commonStocks?.reason??"Common-stock classification is unavailable.",refreshAfterSeconds:state==="pre-market"||state==="after-hours"?10:state==="overnight"?30:nextSessionRefresh(now)};
     }
     const movers=(market.feed==="SIP"?market.commonStocks!.gainers:market.gainers).slice(0,25).filter(m=>symbolPattern.test(m.symbol)&&Number.isFinite(m.percentChange));
     const seen=new Set<string>();
@@ -155,8 +160,9 @@ export async function getTopMoverPaperFeed(deps:Deps={}):Promise<TopMoverPaperFe
     }));
     const refreshAfterSeconds=state==="pre-market"||state==="after-hours"?10:state==="overnight"?30:nextSessionRefresh(now);
     const reason=currentExtended
-      ?state==="pre-market"?"Pre-market consolidated ranking. Paper signals remain paused until regular-session confirmation.":"After-hours consolidated ranking. Paper signals remain paused; prices may be delayed."
-      :state==="overnight"?"Overnight session. Showing the last available consolidated ranking; overnight indicative quotes are shown on individual charts."
+      ?state==="pre-market"?"Pre-market consolidated ranking. Paper signals remain paused until regular-session confirmation."
+       :state==="after-hours"?"After-hours consolidated ranking. Paper signals remain paused; prices may be delayed."
+       :"Overnight session. Showing the last available consolidated ranking; overnight indicative quotes are shown on individual charts."
       :"Market closed. Showing the last available consolidated ranking; paper signals are paused.";
     return {...base,status:"closed",sessionDate:market.sessionDate,rankFeed:market.feed,rankingAsOf:market.lastUpdated,
       coverage:market.feed==="IEX"?{eligible:market.coverage.eligibleCommonStocks,fresh:market.coverage.freshTrades}:null,
@@ -164,6 +170,7 @@ export async function getTopMoverPaperFeed(deps:Deps={}):Promise<TopMoverPaperFe
   }
   const bounds=sessionBounds(sessionDate),auth=credentials(deps.env??process.env);
   if(!auth||!bounds)return {...base,reason:"Configured IEX credentials or the exchange session are unavailable."};
+  const age=rankNow.valueOf()-Date.parse(market.checkedAt);
   if(market.status!=="ok"||market.session!=="regular"||market.sessionDate!==sessionDate||!Number.isFinite(age)||age< -5000||age>45_000||!Number.isFinite(rankAge)||rankAge< -5000||rankAge>MAX_SIP_RANK_AGE_MS)
     return {...base,reason:market.reason??"A fresh ranking for today's US session is unavailable."};
   if(market.feed==="SIP"&&market.commonStocks?.status!=="ready")return {...base,reason:market.commonStocks?.reason??"Common-stock classification is unavailable."};
@@ -198,8 +205,10 @@ export async function getTopMoverPaperFeed(deps:Deps={}):Promise<TopMoverPaperFe
   for(const row of rows){
     const snapshot=record(live[row.symbol]),trade=record(snapshot?.latestTrade),quote=record(snapshot?.latestQuote);
     const tradeAt=time(trade?.t),quoteAt=time(quote?.t);
-    if(tradeAt&&positive(trade?.p)&&sessionTime(tradeAt,evaluated,sessionDate,bounds.start))row.trade={price:trade.p,at:tradeAt};
-    if(quoteAt&&positive(quote?.bp)&&positive(quote?.ap)&&quote.ap>=quote.bp&&sessionTime(quoteAt,evaluated,sessionDate,bounds.start))row.quote={bid:quote.bp,ask:quote.ap,at:quoteAt};
+    const tradeAge=tradeAt?evaluated.valueOf()-Date.parse(tradeAt):Infinity;
+    const quoteAge=quoteAt?evaluated.valueOf()-Date.parse(quoteAt):Infinity;
+    if(tradeAt&&positive(trade?.p)&&tradeAge>=-5000&&tradeAge<=MAX_LIVE_OBSERVATION_AGE_MS&&sessionTime(tradeAt,evaluated,sessionDate,bounds.start))row.trade={price:trade.p,at:tradeAt};
+    if(quoteAt&&positive(quote?.bp)&&positive(quote?.ap)&&quote.ap>=quote.bp&&quoteAge>=-5000&&quoteAge<=MAX_LIVE_OBSERVATION_AGE_MS&&sessionTime(quoteAt,evaluated,sessionDate,bounds.start))row.quote={bid:quote.bp,ask:quote.ap,at:quoteAt};
     if(!row.reason){
       row.chartBars=(current[row.symbol]??[]).slice(-120);
       row.features=analyzeClosedBars(current[row.symbol]??[],warmup[row.symbol]??[],new Date(bounds.start).toISOString(),evaluated.valueOf());

@@ -82,7 +82,7 @@ export function MarketMovers() {
   const result = state.result;
   const resultAge=Date.now()-Date.parse(result?.lastUpdated??"");
   const isLive = result?.session === "regular" && result.status === "ok" && !state.error && !!result.lastUpdated && resultAge >= -5000 && resultAge <= 180_000;
-  const isExtendedFresh=(result?.session==="pre-market"||result?.session==="after-hours")&&result.status==="ok"&&!state.error&&!!result.lastUpdated&&resultAge>=-5000&&resultAge<=20*60_000;
+  const isExtendedFresh=(result?.session==="pre-market"||result?.session==="after-hours"||result?.session==="overnight")&&result.status==="ok"&&!state.error&&!!result.lastUpdated&&resultAge>=-5000&&resultAge<=20*60_000;
   const currentSession=marketSessionState(new Date());
   const sessionLabel=currentSession==="regular"?"Regular":currentSession==="pre-market"?"Pre-market":currentSession==="after-hours"?"After-hours":currentSession==="overnight"?"Overnight":"Closed";
   const coverage = result?.coverage;
@@ -101,8 +101,8 @@ export function MarketMovers() {
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <span className={`inline-flex h-2 w-2 rounded-full ${isLive ? "bg-emerald-500" : "bg-amber-500"}`} aria-hidden="true"/>
-          <strong className="text-sm">{isLive ? "Today's regular session" : isExtendedFresh ? (result?.session==="pre-market"?"Pre-market ranking":"After-hours ranking") : result?.session === "last-completed" ? "Last completed US session" : result?.status==="ok"?"Last retrieved ranking":"Connecting to market screener"}</strong>
-          <span className="badge" data-status={isLive ? "ok" : result?.status === "unavailable" ? "unavailable" : "delayed"}>{isLive ? (result?.feed==="SIP"?"SIP consolidated ranking":"IEX-only ranking") : isExtendedFresh ? "Extended-hours SIP" : result?.status === "unavailable" ? "Unavailable" : "Last available"}</span>
+          <strong className="text-sm">{isLive ? "Today's regular session" : isExtendedFresh ? (result?.session==="pre-market"?"Pre-market ranking":result?.session==="after-hours"?"After-hours ranking":"Overnight ranking") : result?.session === "last-completed" ? "Last completed US session" : result?.status==="ok"?"Last retrieved ranking":"Connecting to market screener"}</strong>
+          <span className="badge" data-status={isLive ? "ok" : result?.status === "unavailable" ? "unavailable" : "delayed"}>{isLive ? (result?.feed==="SIP"?"SIP consolidated ranking":"IEX-only ranking") : isExtendedFresh ? (result?.session==="overnight"?"Overnight ranking":"Extended-hours SIP") : result?.status === "unavailable" ? "Unavailable" : "Last available"}</span>
         </div>
         <p className="muted mt-1 text-xs">{result?.sessionDate && <time dateTime={result.sessionDate}>{result.sessionDate} · </time>}Provider ranking as of: {time(result?.lastUpdated ?? null)} · Checked: {time(result?.checkedAt ?? null)}</p>
         {result?.feed==="IEX" && coverage && <p className="muted mt-1 text-xs">{coverage.freshTrades.toLocaleString("en-US")} fresh trades from {coverage.eligibleCommonStocks.toLocaleString("en-US")} eligible common stocks · {coverage.staleOrInvalid.toLocaleString("en-US")} stale or invalid · {coverage.missingSnapshots.toLocaleString("en-US")} missing snapshots · {coverage.splitAdjustedStocks.toLocaleString("en-US")} split-adjusted</p>}

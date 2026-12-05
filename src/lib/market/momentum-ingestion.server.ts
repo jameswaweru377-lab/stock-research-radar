@@ -9,8 +9,8 @@ import {momentumScanSlot,regularSessionBounds} from "./momentum-scan-slot";
 import {claimMomentumScan,completeMomentumScan,type ScanMetrics,type ScanResult} from "./momentum-scan-status.server";
 import {DEFAULT_MOMENTUM_THRESHOLDS,type MomentumBar,type MomentumSessionContext} from "./momentum-engine";
 export {momentumScanSlot} from "./momentum-scan-slot";
-const MAX_UNIVERSE=4500,MINUTE=60000;
-export const MAX_CANDIDATES=12,MAX_DISCOVERY_CANDIDATES=18,MAX_HISTORY_CANDIDATES=18;
+const MAX_UNIVERSE=10000,MINUTE=60000;
+export const MAX_CANDIDATES=12,MAX_DISCOVERY_CANDIDATES=50,MAX_HISTORY_CANDIDATES=30;
 type Hist=Record<string,MomentumBar[]>;
 type Prior=Record<string,HistoricalMomentumSession[]>;
 type Daily=Record<string,HistoricalDailyBar[]>;
@@ -25,10 +25,10 @@ export function selectScanCandidates(bars:Record<string,MomentumBar>,now:Date,pr
  const cap=Math.min(MAX_DISCOVERY_CANDIDATES,Math.max(0,Math.floor(limit))),eligible=new Set(ranked.map(b=>b.symbol));
  const preferred=[...new Set(prioritySymbols.filter(s=>eligible.has(s)))].slice(0,Math.min(6,Math.floor(cap/3)));
  const retained=previous.filter(s=>eligible.has(s)&&!preferred.includes(s)).slice(0,Math.min(2,Math.floor(cap/3)));
- if(mode==="price"||cap<=MAX_CANDIDATES)return [...new Set([...preferred,...ranked.map(b=>b.symbol),...retained])].slice(0,cap);
+ if(mode==="price"||cap<=MAX_CANDIDATES)return [...new Set([...preferred,...ranked.slice(0,Math.min(cap,MAX_CANDIDATES)-preferred.length).map(b=>b.symbol),...retained,...ranked.map(b=>b.symbol)])].slice(0,cap);
  const active=cap>MAX_CANDIDATES?ranked.slice().sort((a,b)=>b.turnover-a.turnover||a.symbol.localeCompare(b.symbol)):[];
  const directional=ranked.filter(b=>!preferred.includes(b.symbol)&&!retained.includes(b.symbol)).slice(0,Math.min(cap,MAX_CANDIDATES)-retained.length-preferred.length-(active.length?2:0)).map(b=>b.symbol);
- const activeFirst=active.filter(b=>!directional.includes(b.symbol)&&!retained.includes(b.symbol)).slice(0,2).map(b=>b.symbol);
+ const activeFirst=active.filter(b=>!preferred.includes(b.symbol)&&!directional.includes(b.symbol)&&!retained.includes(b.symbol)).slice(0,2).map(b=>b.symbol);
  return [...new Set([...preferred,...activeFirst,...directional,...retained,...ranked.slice(0,10).map(b=>b.symbol),...active.slice(0,6).map(b=>b.symbol),...ranked.map(b=>b.symbol)])].slice(0,cap);
 }
 /** Current-session coverage screen; no older bar may substitute for a missing minute. */
@@ -126,7 +126,7 @@ async function splitCheck(symbols:string[],earliest:string,date:string,auth:Auth
  }
  return [...flagged];
 }
-/** Up to 18 current-session candidates, twelve baseline candidates, six full assessments. At most eleven provider requests; the optional premarket context is separate from scoring. */
+/** Screen up to 50 fresh symbols, build baselines for up to 30, and fully assess 12. The active universe is scanned in bounded IEX batches. */
 export async function fetchMomentumObservations(symbols:string[],now:Date,deps:ProviderDeps={}):Promise<MomentumCandidateObservation[]>{
  const date=marketSessionDate(now),bounds=date?regularSessionBounds(date):null,env=deps.env??process.env,fetcher=deps.fetcher??fetch;
  if(!date||!bounds||!env.ALPACA_API_KEY||!env.ALPACA_API_SECRET||!symbols.length||symbols.length>MAX_DISCOVERY_CANDIDATES||symbols.some(s=>!symbolPattern.test(s))||new Set(symbols).size!==symbols.length)return [];
@@ -167,12 +167,12 @@ export async function runMarketMomentumScan(deps:Deps={}):Promise<ScanResult>{
   const directory=await (deps.loadUniverse??getCachedAlpacaMomentumUniverse)();
   if(directory.status==="ok"){
    metrics.universe=directory.symbols.length;
-   // Rotate the bounded full universe, but always include the consolidated SIP top gainers.
+   // Scan the full supported US common-equity universe. Rotate only if it exceeds the hard safety cap.
    const offset=Math.floor(Date.parse(slot)/(15*MINUTE))*MAX_UNIVERSE%Math.max(1,directory.symbols.length);
    const baseSymbols=directory.symbols.length<=MAX_UNIVERSE?directory.symbols:[...directory.symbols.slice(offset),...directory.symbols.slice(0,offset)].slice(0,MAX_UNIVERSE);
    let prioritySymbols:string[]=[];
-   try{const movers=await(deps.loadMovers??(()=>getAlpacaMarketMovers(now)))();if(movers.status==="ok"&&movers.feed==="SIP"&&movers.commonStocks?.status==="ready")prioritySymbols=movers.commonStocks.gainers.slice(0,50).map(row=>row.symbol);}catch{/* The regular universe scan remains available if SIP ranking is down. */}
-   const symbols=[...new Set([...prioritySymbols,...baseSymbols])].slice(0,MAX_UNIVERSE+50);
+   try{const movers=await(deps.loadMovers??(()=>getAlpacaMarketMovers(now)))();if(movers.status==="ok"&&movers.feed==="SIP"&&movers.commonStocks?.status==="ready")prioritySymbols=movers.commonStocks.gainers.slice(0,50).map(row=>row.symbol);}catch{/* The full universe scan remains available if SIP ranking is down. */}
+   const symbols=[...new Set([...prioritySymbols,...baseSymbols])].slice(0,MAX_UNIVERSE);
    metrics.requested=symbols.length;
    if(symbols.length){
     const latest=await (deps.loadLatest??((s,start)=>getAlpacaLatestMomentumBars(s,start,{clock:()=>now})))(symbols,new Date(bounds.start).toISOString());

@@ -157,12 +157,13 @@ function ResearchRow({ company, ranked, rank, quote, sessionOpen }: { company: C
   const change = quote?.changePercent ?? (historical ? performance.returns["1d"] : null);
   const price = quote?.price ?? (historical ? performance.latestClose : null);
   const displayedAt = quote?.asOf ?? (historical || null);
+  const quoteSource = quote?.feed === "delayed_sip" ? "Delayed SIP" : quote?.feed === "overnight" ? "Overnight feed" : "IEX";
   return <tr aria-label={`Research profile ${company.symbol}`}>
     <td>{ranked ? rank : "—"}</td>
     <td><Link className={styles.compactTicker} href={`/chart/${company.symbol}`} title={ranked?`Rank ${rank} · ${company.score}/100`:company.status==="under-review"?"Under review":"Evidence incomplete"}><CompanyLogo symbol={company.symbol} size={20}/><strong>{company.symbol}</strong></Link></td>
     <td title={company.name} className={styles.compactText}>{company.name}</td>
-    <td title={displayedAt ? dayLabel(displayedAt) : undefined}>{price === null ? "N/A" : format(price)}</td>
-    <td data-tone={tone(change)} title={(quote?timestamp(quote.asOf)+" · IEX":historical?"Completed daily price · "+performance.source:"Current-session price unavailable")+"; Last session: "+pct(performance.returns["1d"])+" · "+dayLabel(performance.asOf)}><strong>{change === null ? "N/A" : pct(change)}</strong></td>
+    <td title={quote ? timestamp(quote.asOf)+" · "+quoteSource : displayedAt ? dayLabel(displayedAt) : undefined}>{price === null ? "N/A" : format(price)}</td>
+    <td data-tone={tone(change)} title={(quote?timestamp(quote.asOf)+" · "+quoteSource:historical?"Completed daily price · "+performance.source:"Current-session price unavailable")+"; Last session: "+pct(performance.returns["1d"])+" · "+dayLabel(performance.asOf)}><strong>{change === null ? "N/A" : pct(change)}</strong></td>
     <td title={technicals?.asOf ?? undefined}>{technicals?.rsi14?.toFixed(1) ?? "—"}</td>
     <td><Chip kind={healthTone}>{health}</Chip></td>
     <td>{company.methodology?.confidence ?? "—"}</td>
@@ -171,7 +172,7 @@ function ResearchRow({ company, ranked, rank, quote, sessionOpen }: { company: C
   </tr>;
 }
 function CompactResearchTable({companies,quotes,ranked,sessionOpen}:{companies:CompanyResearch[];quotes:Record<string,SessionQuote>;ranked:boolean;sessionOpen:boolean}){
-  return <div className={styles.compactTableWrap}><table className={styles.compactTable}><thead><tr>{["#","Symbol","Name","Price","Change %","RSI (14)","Financial Health","Evidence confidence","Research Note",""].map((label,i)=><th key={i} scope="col">{label}</th>)}</tr></thead><tbody>{companies.map((company,index)=><ResearchRow key={company.symbol} company={company} ranked={ranked} rank={index+1} quote={quotes[company.symbol]} sessionOpen={sessionOpen}/>)}</tbody></table></div>;
+  return <div className={styles.compactTableWrap}><table className={styles.compactTable}><thead><tr>{["#","Symbol","Name","Price","Change %","RSI (14)","Financial Health","Evidence confidence","Research Note",""].map((label,i)=><th key={i} scope="col">{label}</th>)}</tr></thead><tbody>{companies.map((company,index)=><ResearchRow key={company.symbol} company={company} ranked={ranked} rank={index+1} quote={sessionOpen && quotes[company.symbol]?.status !== "stale" && (quotes[company.symbol]?.session === "regular" || !quotes[company.symbol]?.session) ? quotes[company.symbol] : undefined} sessionOpen={sessionOpen}/>)}</tbody></table></div>;
 }
 function Shortlist({ companies,discovery,quotes={},sessionOpen }: { companies: CompanyResearch[];discovery?:StudioSnapshot["discovery"];quotes?:Record<string,SessionQuote>;sessionOpen:boolean }) {
   const { ranked, attention } = sortResearchEvidence(companies);

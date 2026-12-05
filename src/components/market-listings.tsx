@@ -14,30 +14,38 @@ function pageLink(page:number,query:string,extended:boolean){return "/market-ana
 export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true,extended=false,catalogCount,reason,quotes,snapshots={}}:{quotes:Record<string,SessionQuote>;snapshots?:Record<string,AlpacaMarketEvidence>}&Props){
  const {format}=useCurrency();
  return <section className="panel studio-card" aria-labelledby="market-listings">
-  <div className="studio-card-title"><div><h2 id="market-listings">US market listings</h2><p className="studio-meta">{total.toLocaleString("en-US")} matching listings{catalogCount!==undefined?" · "+catalogCount.toLocaleString("en-US")+" in the supported SEC catalog":""}</p></div><span className="studio-chip">{extended ? "Extended hours · observed trades" : sessionOpen ? "Today’s US session" : "Regular session closed"}</span></div>
+  <div className="studio-card-title"><div><h2 id="market-listings">US market listings</h2><p className="studio-meta">{total.toLocaleString("en-US")} matching listings{catalogCount!==undefined?" · "+catalogCount.toLocaleString("en-US")+" in the supported SEC catalog":""}</p></div><span className="studio-chip">{extended ? "Extended hours · observed trades" : sessionOpen ? "Latest market data" : "Last available market data"}</span></div>
   <form action="/market-analysis" method="get" className="flex flex-wrap gap-2"><input type="hidden" name="mode" value={extended ? "extended" : "regular"}/><label className="flex-1 min-w-40"><span className="sr-only">Search all listings</span><input className="control w-full" defaultValue={query} name="q" maxLength={80} type="search" placeholder="Search ticker or company, e.g. MU"/></label><button type="submit" className="action">Search</button>{query&&<Link href={pageLink(1,"",extended)} prefetch={false} className="control">Clear</Link>}</form>
   <p className="studio-meta">{extended
-    ? "Latest reported pre-market or after-hours trade returned by the existing Alpaca feed for the visible list. Trades retain their timestamp and feed; SIP observations may be delayed."
-    : "Regular-session IEX trades versus the prior IEX close. Visible prices refresh once a minute during the regular session."}</p>
+    ? "Latest pre-market, after-hours, or overnight observation. SIP trades may be delayed. Overnight bid/ask midpoints are indicative."
+    : "Latest observation and provider timestamp. Change compares the price with the provider’s prior close when available."}</p>
   {reason&&<p role="status" className="muted">{reason}</p>}
   {rows.length?<div className="studio-scroll" tabIndex={0} role="region" aria-label="US market listings and paper trades"><table className="data-table">
-   <thead><tr>{(extended?["Symbol","Name","Last extended trade","Session","Observed","Paper portfolio"]:["Symbol","Name","Price","Change","Change %","Session","Paper portfolio"]).map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>
+   <thead><tr>{(extended?["Symbol","Name","Extended price","Session","Observed","Paper portfolio"]:["Symbol","Name","Price","Change","Change %","Session","Paper portfolio"]).map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>
    <tbody>{rows.map(row=>{
     const q=quotes[row.symbol];
-    const trade=snapshots[row.symbol]?.latestTrade;
-    const extendedTrade=trade?.session==="pre-market"||trade?.session==="after-hours"?trade:null;
+    const snapshot=snapshots[row.symbol];
+    const trade=snapshot?.latestTrade;
+    const extendedTrade=trade && ["pre-market","after-hours","overnight"].includes(trade.session) ? trade : null;
+    const extendedQuote=q && (q.session === "pre-market" || q.session === "after-hours" || q.session === "overnight") ? q : null;
+    const observation=extendedQuote ?? extendedTrade;
+    const observationAt=observation?.asOf ?? null;
+    const feed=extendedQuote?.feed ?? snapshot?.feed;
+    const feedLabel=feed === "delayed_sip" ? "Delayed SIP" : feed === "overnight" ? "Overnight feed" : feed ? "IEX" : null;
+    const indicative=extendedQuote?.priceKind === "indicative-midpoint";
+    const change=q && q.previousClose!==null ? q.price-q.previousClose : null;
     return <tr key={row.symbol}>
       <th scope="row"><Link href={"/chart/"+encodeURIComponent(row.symbol)} prefetch={false} className="flex items-center gap-2"><CompanyLogo symbol={row.symbol} size={26}/><strong>{row.symbol}</strong></Link></th>
       <td title={row.exchange}>{row.name}</td>
       {extended ? <>
-        <td className="tabular-nums">{extendedTrade?format(extendedTrade.price):"Unavailable"}</td>
-        <td>{extendedTrade?extendedTrade.session==="pre-market"?"Pre-market":"After-hours":"—"}</td>
-        <td>{extendedTrade?<time dateTime={extendedTrade.asOf}>{time(extendedTrade.asOf)} · {snapshots[row.symbol].feed === "delayed_sip" ? "Delayed SIP" : "IEX"}{extendedTrade.status==="stale"?" · Last known":""}</time>:"—"}</td>
+        <td className="tabular-nums">{observation?format(observation.price):"Unavailable"}{indicative&&<small className="muted block">Indicative midpoint</small>}</td>
+        <td>{observation?.session ?? "—"}</td>
+        <td>{observationAt?<time dateTime={observationAt}>{time(observationAt)}{feedLabel ? " · " + feedLabel : ""}{observation?.status==="stale"?" · Last known":""}</time>:"—"}</td>
       </> : <>
-        <td className="tabular-nums">{q?format(q.price):"Unavailable"}</td>
-        <td>{q?format(q.price-q.previousClose):"—"}</td>
-        <td className="studio-numeric" data-tone={q?q.changePercent>0?"positive":q.changePercent<0?"negative":undefined:undefined}>{q?pct(q.changePercent):"Unavailable"}</td>
-        <td>{q?<time dateTime={q.asOf}>{time(q.asOf)}</time>:sessionOpen?"—":"Closed"}</td>
+        <td className="tabular-nums">{q?format(q.price):"Unavailable"}{q?.priceKind==="indicative-midpoint"&&<small className="muted block">Indicative midpoint</small>}</td>
+        <td>{change!==null?format(change):"—"}</td>
+        <td className="studio-numeric" data-tone={q&&q.changePercent!==null?q.changePercent>0?"positive":q.changePercent<0?"negative":undefined:undefined}>{q&&q.changePercent!==null?pct(q.changePercent):"Unavailable"}</td>
+        <td>{q?<time dateTime={q.asOf}>{time(q.asOf)}{q.session?" · "+q.session:""}{q.status==="stale"?" · Last known":""}</time>:sessionOpen?"—":"Closed"}</td>
       </>}
       <td>{normalizeSymbol(row.symbol)?<Link href={"/portfolio?symbol="+encodeURIComponent(row.symbol)} prefetch={false} className="control inline-flex whitespace-nowrap" aria-label={"Paper trade "+row.symbol}>Paper trade</Link>:<small className="muted">Unsupported symbol</small>}</td>
     </tr>;
@@ -47,6 +55,6 @@ export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true
  </section>;
 }
 export function MarketListings(props:Props){
- const {quotes,snapshots}=useSessionQuoteReading(props.rows.map(row=>row.symbol),60_000,props.extended);
+ const {quotes,snapshots}=useSessionQuoteReading(props.rows.map(row=>row.symbol),60_000);
  return <MarketListingsView {...props} quotes={quotes} snapshots={snapshots}/>;
 }

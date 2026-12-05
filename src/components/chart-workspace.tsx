@@ -8,17 +8,52 @@ import { RadarPriceChart } from "./radar-price-chart";
 import { ChartAnalysisPanel } from "./chart-analysis-panel";
 import { chartRanges, type ChartRange } from "@/lib/market/chart-tools";
 import { chartGroups, aggregateTrades, rangeTradeBars, type ChartBar, type ChartTrade } from "@/lib/market/chart-intervals";
-import { marketSessionOpen, marketSessionDate } from "@/lib/studio/market-session";
-type Reading={status:string;reason?:string;bars:ChartBar[];source?:string;adjustment?:string;bounded?:boolean;asOf?:string;sessionOpen?:boolean;trades?:ChartTrade[];sessionDate?:string};
+import { marketSessionOpen, marketSessionState, marketSessionTradingDate } from "@/lib/studio/market-session";
+type Reading={status:string;reason?:string;bars:ChartBar[];source?:string;adjustment?:string;bounded?:boolean;asOf?:string;sessionOpen?:boolean;sessionState?:string;feed?:string;delay?:string;trades?:ChartTrade[];sessionDate?:string};
+type ExtendedQuote={symbol:string;price:number;asOf:string;priceKind:"last-trade"|"indicative-midpoint";feed:string;previousClose:number|null;changePercent:number|null;stale:boolean};
 const clock=(t:string)=>new Intl.DateTimeFormat("en-KE",{timeZone:"Africa/Nairobi",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(new Date(t));
 const price=(n:number)=>n.toLocaleString("en-US",{style:"currency",currency:"USD",minimumFractionDigits:n<1?4:2,maximumFractionDigits:n<1?6:2});
 export function ChartWorkspace({symbol}:{symbol:string}){
  const [preset,setPreset]=useState<ChartRange|null>(null);
  const [interval,setIntervalValue]=useState("1s"),[count,setCount]=useState(100),[range,setRange]=useState("recent"),[reading,setReading]=useState<{key:string;result:Reading}|null>(null),[version,setVersion]=useState(0);
- const [connection,setConnection]=useState<"connecting"|"live"|"fallback"|"paused">("connecting"),[streamReason,setStreamReason]=useState<string|null>(null);
+ const [connection,setConnection]=useState<"connecting"|"live"|"fallback"|"extended"|"paused">("connecting"),[streamReason,setStreamReason]=useState<string|null>(null);
+ const [offHoursQuote,setOffHoursQuote]=useState<ExtendedQuote|null>(null);
  const [live,setLive]=useState<{symbol:string;trades:ChartTrade[]}>({symbol,trades:[]});
  const [quote,setQuote]=useState<{symbol:string;t:string;bp:number;ap:number}|null>(null);
  const [now,setNow]=useState(()=>Date.now());
+ useEffect(()=>{
+  let stopped=false,busy=false,lastRequest=0;
+  const poll=async()=>{
+   const session=marketSessionState(new Date());
+   if(session==="regular")return;
+   if(stopped||busy||document.visibilityState!=="visible")return;
+   const current=Date.now(),wait=session==="overnight"?30_000:60_000;
+   if(session==="closed"&&lastRequest!==0)return;
+   if(current-lastRequest<wait)return;
+   lastRequest=current;busy=true;
+   try{
+    const response=await fetch("/api/market/quotes?"+new URLSearchParams({symbols:symbol}),{cache:"no-store",credentials:"same-origin"});
+    const data=await response.json();
+    const q=data?.quotes?.[symbol];
+    if(!stopped&&response.ok&&data.status==="ok"&&q&&Number.isFinite(q.price)&&q.price>0&&typeof q.asOf==="string"){
+     const feed=typeof q.marketEvidence?.feed==="string"?q.marketEvidence.feed:typeof data.feed==="string"?data.feed:"unknown";
+     const age=current-Date.parse(q.asOf),maxAge=feed==="overnight"?300_000:feed==="delayed_sip"?1_200_000:900_000;
+     const stale=session==="closed"||marketSessionState(new Date(q.asOf))!==session||age>maxAge;
+     setOffHoursQuote({symbol,price:q.price,asOf:q.asOf,priceKind:q.priceKind==="indicative-midpoint"?"indicative-midpoint":"last-trade",
+      feed,previousClose:Number.isFinite(q.previousClose)&&q.previousClose>0?q.previousClose:null,
+      changePercent:Number.isFinite(q.changePercent)?q.changePercent:null,stale});
+     const latestQuote=q.marketEvidence?.latestQuote;
+     if(latestQuote&&Number.isFinite(latestQuote.bid)&&Number.isFinite(latestQuote.ask)&&latestQuote.ask>=latestQuote.bid&&typeof latestQuote.asOf==="string")
+      setQuote({symbol,t:latestQuote.asOf,bp:latestQuote.bid,ap:latestQuote.ask});
+    }
+   }catch{}finally{busy=false;}
+  };
+  void poll();
+  const timer=window.setInterval(()=>void poll(),5000);
+  const visibility=()=>{if(document.visibilityState==="visible"){lastRequest=0;void poll();}};
+  document.addEventListener("visibilitychange",visibility);
+  return()=>{stopped=true;window.clearInterval(timer);document.removeEventListener("visibilitychange",visibility);};
+ },[symbol]);
  useEffect(()=>{const frame=requestAnimationFrame(()=>{const saved=requestedLayout(symbol);if(saved){setPreset(saved.view.preset);setIntervalValue(saved.view.interval);setRange(saved.view.range??"recent");setCount(saved.view.count??(saved.view.preset?1000:100));window.history.replaceState(window.history.state,"",location.pathname);}});return()=>cancelAnimationFrame(frame);},[symbol]);
  const requestKey=symbol+":"+interval+":"+range+":"+version;
  const fast=/[TsR]$/.test(interval);
@@ -29,7 +64,12 @@ export function ChartWorkspace({symbol}:{symbol:string}){
   const schedule=(reason:string)=>{if(disposed||retry)return;setConnection("fallback");setStreamReason(reason);const delay=Math.min(30000,2000*Math.pow(2,Math.min(attempt++,4)));retry=setTimeout(()=>{retry=undefined;void connect();},delay);};
   async function connect(){
    if(disposed||connecting)return;
-   if(document.visibilityState!=="visible"||!marketSessionOpen(new Date())){stop();setConnection("paused");return;}
+   const session=marketSessionState(new Date());
+   if(document.visibilityState!=="visible"||session!=="regular"){
+    stop();setConnection(session==="closed"?"paused":"extended");
+    setStreamReason(session==="closed"?"The regular and extended US sessions are closed. Showing the last available data.":"IEX streaming is regular-session only. Extended prices use delayed or indicative Alpaca feeds.");
+    return;
+   }
    connecting=true;setConnection("connecting");
    try{
     const ticketResponse=await fetch("/api/market/stream-ticket?"+new URLSearchParams({symbol}),{cache:"no-store",credentials:"same-origin"});
@@ -50,12 +90,12 @@ export function ChartWorkspace({symbol}:{symbol:string}){
   }
   const visibility=()=>{if(document.visibilityState!=="visible"){stop();setConnection("paused");}else{stop();void connect();}};
   document.addEventListener("visibilitychange",visibility);
-  const session=window.setInterval(()=>{if(!marketSessionOpen(new Date())){stop();setConnection("paused");}else if(document.visibilityState==="visible"&&!stream&&!retry)void connect();},15000);
+  const session=window.setInterval(()=>{const state=marketSessionState(new Date());if(state!=="regular"){stop();setConnection(state==="closed"?"paused":"extended");setStreamReason(state==="closed"?"The regular and extended US sessions are closed. Showing the last available data.":"IEX streaming is regular-session only. Extended prices use delayed or indicative Alpaca feeds.");}else if(document.visibilityState==="visible"&&!stream&&!retry)void connect();},15000);
   void connect();
   return()=>{disposed=true;stop();document.removeEventListener("visibilitychange",visibility);window.clearInterval(session);};
  },[symbol]);
  useEffect(()=>{
-  if(connection==="paused"||document.visibilityState!=="visible"||!marketSessionOpen(new Date()))return;
+  if(connection==="paused"||connection==="extended"||document.visibilityState!=="visible"||marketSessionState(new Date())!=="regular")return;
   let stopped=false,busy=false;
   const poll=async()=>{if(stopped||busy)return;busy=true;try{
    const response=await fetch("/api/market/chart-snapshot?"+new URLSearchParams({symbol}),{cache:"no-store"});
@@ -75,27 +115,31 @@ export function ChartWorkspace({symbol}:{symbol:string}){
   return()=>{stopped=true;window.clearInterval(timer);};
  },[connection,symbol]);
  useEffect(()=>{
-  const controller=new AbortController();let pending=false;
+  const controller=new AbortController();let pending=false,lastLoad=0;
   async function load(){
-   if(pending||document.visibilityState!=="visible")return;pending=true;
+   if(pending||document.visibilityState!=="visible")return;pending=true;lastLoad=Date.now();
    try{const r=await fetch("/api/market/chart?"+new URLSearchParams({symbol,interval,range}),{signal:controller.signal,cache:"no-store"});const data=await r.json() as Reading;if(!controller.signal.aborted&&data.status==="ok")setReading({key:requestKey,result:data});else if(!controller.signal.aborted)setReading(old=>old?.key===requestKey&&old.result.status==="ok"?old:{key:requestKey,result:data});}
    catch{if(!controller.signal.aborted)setReading(old=>old?.key===requestKey&&old.result.status==="ok"?old:{key:requestKey,result:{status:"unavailable",reason:"Chart connection unavailable.",bars:[]}});}finally{pending=false;}
   }
-  void load();const timer=window.setInterval(()=>{if(marketSessionOpen(new Date()))void load();},fast?(connection==="live"?15000:10000):10000);
-  const wake=()=>{if(document.visibilityState==="visible")void load();};document.addEventListener("visibilitychange",wake);
+  const tick=()=>{const state=marketSessionState(new Date()),wait=state==="regular"?(fast?(connection==="live"?15000:10000):10000):60000;
+   if(state==="closed"&&lastLoad!==0)return;
+   if(Date.now()-lastLoad>=wait)void load();
+  };
+  void load();const timer=window.setInterval(tick,5000);
+  const wake=()=>{if(document.visibilityState==="visible"){lastLoad=0;tick();}};document.addEventListener("visibilitychange",wake);
   return()=>{controller.abort();window.clearInterval(timer);document.removeEventListener("visibilitychange",wake);};
  },[symbol,interval,requestKey,range,fast,connection]);
  const result=reading?.key===requestKey?reading.result:null;
  const streamed=live.symbol===symbol?live.trades:[];
  const historical=result?.trades??[];
  const merged=new Map<string,ChartTrade>();
- for(const t of [...historical,...streamed]){if(range==="1d"&&result?.sessionDate&&(marketSessionDate(new Date(t.t))!==result.sessionDate||!marketSessionOpen(new Date(t.t))))continue;merged.set(t.t+"|"+t.p+"|"+t.s,t);}
+ for(const t of [...historical,...streamed]){if(range==="1d"&&result?.sessionDate&&marketSessionTradingDate(new Date(t.t))!==result.sessionDate)continue;merged.set(t.t+"|"+t.p+"|"+t.s,t);}
  const tradeList=[...merged.values()].sort((a,b)=>a.t.localeCompare(b.t));
  const base=result?.bars??[];
  const combined=fast?(interval.endsWith("R")?rangeTradeBars(tradeList,interval):aggregateTrades(tradeList,interval)):[...base];
  if(!fast&&interval.endsWith("m")&&result?.asOf){
   const step=Number(interval.slice(0,-1))*60000,cutoff=Date.parse(result.asOf);
-  for(const t of streamed){const ms=Date.parse(t.t);if(ms<=cutoff||!marketSessionOpen(new Date(ms)))continue;
+  for(const t of streamed){const ms=Date.parse(t.t);if(ms<=cutoff||marketSessionTradingDate(new Date(ms))!==result.sessionDate)continue;
    const stamp=new Date(Math.floor(ms/step)*step).toISOString(),last=combined.at(-1);
    if(last&&Date.parse(last.timestamp)>Date.parse(stamp))continue;
    if(last?.timestamp===stamp)combined[combined.length-1]={...last,high:Math.max(last.high,t.p),low:Math.min(last.low,t.p),close:t.p,volume:last.volume+t.s};
@@ -104,13 +148,16 @@ export function ChartWorkspace({symbol}:{symbol:string}){
  }
  const bars=combined.slice(-(range==="1d"?1000:count)),last=bars.at(-1);
  const latestTrade=tradeList.at(-1);
- const current=latestTrade?.p??last?.close;
+ const stateNow=marketSessionState(new Date(now));
+ const quoteNow=stateNow!=="regular"&&offHoursQuote?.symbol===symbol?offHoursQuote:null;
+ const current=quoteNow?.price??latestTrade?.p??last?.close;
  const previous=tradeList.at(-2)?.p;
- const delta=current!=null&&previous!=null?current-previous:null;
+ const delta=quoteNow?(quoteNow.previousClose!==null?quoteNow.price-quoteNow.previousClose:null):current!=null&&previous!=null?current-previous:null;
+ const changePct=quoteNow?quoteNow.changePercent:delta!==null&&previous?delta/previous*100:null;
  const age=latestTrade?Math.max(0,Math.floor((now-Date.parse(latestTrade.t))/1000)):null;
  const q=quote?.symbol===symbol?quote:null;
  const quoteAge=q?Math.max(0,Math.floor((now-Date.parse(q.t))/1000)):null;
- const status=connection==="live"?(age!==null&&age>30?"CONNECTED · no recent IEX trade":"LIVE · Alpaca IEX stream"):connection==="fallback"?"RECONNECTING · snapshot fallback active":connection==="paused"?"Live stream paused":"Connecting to Alpaca IEX";
+ const status=connection==="live"?(age!==null&&age>30?"CONNECTED · no recent IEX trade":"LIVE · Alpaca IEX stream"):connection==="fallback"?"RECONNECTING · snapshot fallback active":connection==="extended"?(stateNow==="overnight"?"OVERNIGHT · indicative quotes / delayed history":"EXTENDED · delayed SIP data"):connection==="paused"?"Market closed · last available data":"Connecting to Alpaca";
  function oneDay(){setPreset(null);setRange("1d");setIntervalValue("1m");setCount(1000);}
  function quickRange(value:ChartRange){setPreset(value);setRange("recent");setCount(1000);setIntervalValue(value==="1H"?"1m":value==="1D"?"5m":value==="5D"?"15m":value==="1M"?"1h":"1d");}
  function changeInterval(value:string){setPreset(null);setIntervalValue(value);}
@@ -120,10 +167,10 @@ export function ChartWorkspace({symbol}:{symbol:string}){
   <details className="radar-command-menu radar-interval-menu"><summary>History</summary><div><div role="group" aria-label="Chart range" className="flex gap-1"><button className={range==="recent"?"action":"control"} aria-pressed={range==="recent"} onClick={()=>{setRange("recent");setPreset(null);}}>Recent</button><button className={range==="1d"?"action":"control"} aria-pressed={range==="1d"} onClick={oneDay}>1D Session</button></div><label className="radar-chart-select">Bars <select value={count} onChange={e=>{setRange("recent");setPreset(null);setCount(Number(e.target.value));}}>{[1,10,100,1000].map(n=><option key={n}>{n}</option>)}</select></label></div></details>
  </div>;
  const ranges=<div className="radar-chart-range-deck" role="group" aria-label="Historical time range">{chartRanges.map(value=><button key={value} aria-pressed={preset===value} onClick={()=>quickRange(value)}>{value}</button>)}</div>;
- const footer=<><span role="status" className={connection==="live"?"radar-feed-ok":"muted"}>{status}{age!=null&&age>15?" · last trade "+age+"s ago":""}</span>{q&&<span className="tabular-nums">IEX bid {price(q.bp)} · ask {price(q.ap)} · quote {quoteAge}s ago</span>}{connection==="fallback"&&streamReason&&<span className="text-amber-500">{streamReason}</span>}<span>{bars.length} bars · {range==="1d"?"US regular session":"Recent observations"}{result?.bounded?" · bounded history":""}</span>{result?.status==="unavailable"&&<span>{result.reason}</span>}<span className="radar-chart-footer-source">Source: Alpaca IEX · {result?.asOf?"As of "+clock(result.asOf)+" EAT":"Awaiting observations"}</span><details className="radar-source-disclosure"><summary>Data coverage</summary><p>Live price is the latest actual IEX trade, not consolidated US tape. Quotes are not trade prices. Seconds and ticks use observed trades; no bars are fabricated for empty intervals. Longer candles refresh from verified provider bars. 1D Session displays the regular US session; fine intervals may show only the most recent 1,000 bars. Ranges use available provider history.</p></details></>;
- return <article className="radar-redesign-page radar-chart-page radar-pro-page"><ChartInstrumentHeader symbol={symbol} price={current!=null?price(current):"Unavailable"} priceLabel={latestTrade?"Last trade":last?"Last candle close":"Price unavailable"} status={status} marketOpen={marketSessionOpen(new Date(now))} change={delta!=null?<><strong data-move={delta>=0?"up":"down"}>{delta>=0?"+":"−"}{price(Math.abs(delta))} ({delta>=0?"+":""}{(delta/previous!*100).toFixed(3)}%)</strong><small>Last trade change</small></>:null} observation={latestTrade?<>Trade {clock(latestTrade.t)} EAT</>:last?<>Candle {clock(last.timestamp)} EAT</>:null} actions={<><Link className="control" href="/market-analysis">Markets</Link><Link className="control" href="/market-movers">Movers</Link><button className="control" onClick={()=>setVersion(v=>v+1)}>Refresh</button></>}/>
+ const footer=<><span role="status" className={connection==="live"?"radar-feed-ok":"muted"}>{status}{quoteNow?" · price observation "+Math.max(0,Math.floor((now-Date.parse(quoteNow.asOf))/1000))+"s ago":age!=null&&age>15?" · last trade "+age+"s ago":""}</span>{q&&<span className="tabular-nums">Bid {price(q.bp)} · ask {price(q.ap)} · quote {quoteAge}s ago</span>}{streamReason&&connection!=="live"&&<span className="text-amber-500">{streamReason}</span>}<span>{bars.length} bars · {range==="1d"?"US trading session":"Recent observations"}{result?.bounded?" · bounded history":""}</span>{result?.status==="unavailable"&&<span>{result.reason}</span>}<span className="radar-chart-footer-source">Source: {result?.source??"Alpaca stock feed"} · {result?.delay??"IEX venue feed"} · {result?.asOf?"As of "+clock(result.asOf)+" EAT":"Awaiting observations"}</span><details className="radar-source-disclosure"><summary>Data coverage</summary><p>Regular-session streaming uses IEX, a single-venue feed. Pre-market and after-hours prices use delayed consolidated SIP data. Overnight prices use indicative quotes and delayed BOATS chart history. Indicative midpoints are not executed trade prices. Closed weekends retain the last available provider observation and mark it stale. Seconds and ticks use observed trades; no bars are fabricated for empty intervals.</p></details></>;
+ return <article className="radar-redesign-page radar-chart-page radar-pro-page"><ChartInstrumentHeader symbol={symbol} price={current!=null?price(current):"Unavailable"} priceLabel={quoteNow?(quoteNow.priceKind==="indicative-midpoint"?(quoteNow.feed==="overnight"?"Overnight indicative midpoint":"Delayed SIP indicative midpoint"):quoteNow.feed==="delayed_sip"?"Delayed SIP trade":"Last available trade"):latestTrade?"IEX trade":last?"Last candle close":"Price unavailable"} status={status} marketOpen={marketSessionOpen(new Date(now))} marketState={stateNow} change={delta!==null&&changePct!==null?<><strong data-move={delta>=0?"up":"down"}>{delta>=0?"+":"−"}{price(Math.abs(delta))} ({changePct>=0?"+":""}{changePct.toFixed(3)}%)</strong><small>{quoteNow?"Change versus previous close":"Last trade change"}</small></>:null} observation={quoteNow?<>Price {clock(quoteNow.asOf)} EAT · {quoteNow.stale?"stale":"current"}</>:latestTrade?<>Trade {clock(latestTrade.t)} EAT</>:last?<>Candle {clock(last.timestamp)} EAT</>:null} actions={<><Link className="control" href="/market-analysis">Markets</Link><Link className="control" href="/market-movers">Movers</Link><button className="control" onClick={()=>setVersion(v=>v+1)}>Refresh</button></>}/>
  <section className="radar-chart-panel" aria-label="Stock price chart">
  <RadarPriceChart key={symbol+":"+interval+":"+range+":"+(preset??"recent")} bars={bars} historyBars={combined} symbol={symbol} interval={interval} preset={preset} viewConfig={{range:range==="1d"?"1d":"recent",count}} sourceStatus={status} intervalControls={intervalControls} rangeControls={ranges} footerStatus={footer}/>
- <div className="mt-4"><ChartAnalysisPanel symbol={symbol} bars={bars} historyBars={combined} interval={interval}/></div>
+ <div className="mt-4"><ChartAnalysisPanel symbol={symbol} bars={bars} historyBars={combined} interval={interval} feedFresh={connection==="live"&&age!==null&&age<=15}/></div>
  </section></article>;
 }

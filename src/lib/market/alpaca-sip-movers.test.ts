@@ -12,18 +12,17 @@ describe("consolidated SIP mover ranking",()=>{
     expect(result.gainers.map(m=>m.symbol)).toEqual(["PRENW","QXL"]);
     expect(result.gainers[1]).toMatchObject({price:6.35,percentChange:217.5,volume:null,turnover:null});
   });
-
-  it("accepts fresh pre-market and after-hours rankings, then retains the last completed ranking",()=>{
+  it("accepts fresh pre-market and after-hours consolidated rankings",()=>{
     const pre=normalizeSipMarketMovers({...payload,last_updated:"2026-12-07T13:10:00Z"},new Date("2026-12-07T13:15:00Z"));
     expect(pre).toMatchObject({status:"ok",session:"pre-market",sessionDate:"2026-12-07"});
     const after=normalizeSipMarketMovers({...payload,last_updated:"2026-12-03T21:55:00Z"},new Date("2026-12-03T22:00:00Z"));
     expect(after).toMatchObject({status:"ok",session:"after-hours",sessionDate:"2026-12-03"});
-    const closed=normalizeSipMarketMovers({...payload,last_updated:"2026-12-04T20:00:00Z"},new Date("2026-12-07T13:15:00Z"));
-    expect(closed).toMatchObject({status:"ok",session:"last-completed",sessionDate:"2026-12-04"});
   });
-  it("keeps the just-completed Friday session after the overnight window closes",()=>{
-    const afterClose=normalizeSipMarketMovers({...payload,last_updated:"2026-12-04T21:00:00Z"},new Date("2026-12-05T01:00:00Z"));
-    expect(afterClose).toMatchObject({status:"ok",session:"last-completed",sessionDate:"2026-12-04"});
+  it("falls back to the last completed ranking when extended-hours data is stale",()=>{
+    const pre=normalizeSipMarketMovers({...payload,last_updated:"2026-12-04T20:00:00Z"},new Date("2026-12-07T13:15:00Z"));
+    expect(pre).toMatchObject({status:"ok",session:"last-completed",sessionDate:"2026-12-04"});
+    const after=normalizeSipMarketMovers({...payload,last_updated:"2026-12-03T21:30:00Z"},new Date("2026-12-03T22:00:00Z"));
+    expect(after).toMatchObject({status:"ok",session:"last-completed",sessionDate:"2026-12-03"});
   });
   it("rejects a stale or prior-session screener ranking during the regular session",()=>{
     for(const last_updated of ["2026-12-03T14:30:00Z","2026-12-02T20:59:00Z","2026-12-03T14:45:00Z"])
@@ -59,8 +58,8 @@ describe("consolidated SIP mover ranking",()=>{
     });
     const r=await getAlpacaMarketMovers(now,env,f);
     expect(r.status).toBe("ok");
-    expect(r.gainers.map(m=>m.symbol)).toEqual(raw.slice(0,50).map(m=>m.symbol));
-    expect(r.commonStocks?.gainers.map(m=>m.symbol)).toEqual(raw.slice(12,25).map(m=>m.symbol));
+    expect(r.gainers.map(m=>m.symbol)).toEqual(raw.map(m=>m.symbol));
+    expect(r.commonStocks?.gainers.map(m=>m.symbol)).toEqual(raw.slice(12).map(m=>m.symbol));
     expect(r.commonStocks?.gainers[0]?.providerRank).toBe(13);
     expect(r.commonStocks?.gainerCandidates).toBe(25);
   });
@@ -68,13 +67,15 @@ describe("consolidated SIP mover ranking",()=>{
     const stocks=[
       ["WARR","Issuer Warrants for Class A Shares"],
       ["RETO","ReTo Eco-Solutions, Inc. Class A Shares"],
-      ["ADRR","Example American Depositary Receipts"],
       ["PREF","Issuer Preferred Class B Shares"],
       ["CLSB","Example Holdings Class B Shares"],
+      ["ADRR","Example Holdings American Depositary Receipts"],
+      ["ADS","Example Holdings American Depositary Shares"],
+      ["NYAM","Example Holdings Class A Common Stock"],
       ["QXL","Quantum X Labs Inc. Common Stock"],
     ];
     const gainers=stocks.map(([symbol],i)=>({symbol,price:10,change:1,percent_change:100-i}));
-    const assets=stocks.map(([symbol,name])=>({symbol,name,exchange:"NASDAQ",status:"active",tradable:true,class:"us_equity"}));
+    const assets=stocks.map(([symbol,name])=>({symbol,name,exchange:symbol==="NYAM"?"NYSEAMERICAN":"NASDAQ",status:"active",tradable:true,class:"us_equity"}));
     const fetcher=vi.fn(async(input:RequestInfo|URL)=>{
       const url=new URL(String(input));
       if(url.pathname.includes("/screener/"))return Response.json({...payload,gainers,losers:[]});
@@ -83,8 +84,8 @@ describe("consolidated SIP mover ranking",()=>{
     });
     const result=await getAlpacaMarketMovers(now,env,fetcher);
     expect(result.status).toBe("ok");
-    expect(result.gainers.map(m=>m.symbol)).toEqual(["WARR","RETO","ADRR","PREF","CLSB","QXL"]);
-    expect(result.commonStocks?.gainers.map(m=>m.symbol)).toEqual(["RETO","ADRR","CLSB","QXL"]);
+    expect(result.gainers.map(m=>m.symbol)).toEqual(["WARR","RETO","PREF","CLSB","ADRR","ADS","NYAM","QXL"]);
+    expect(result.commonStocks?.gainers.map(m=>m.symbol)).toEqual(["RETO","CLSB","ADRR","ADS","NYAM","QXL"]);
     expect(result.commonStocks?.gainers[0]).toMatchObject({symbol:"RETO",providerRank:2,price:10,percentChange:99,securityType:"common-stock"});
   });
   it("never relabels a blocked screener as market-wide IEX",async()=>{
@@ -92,4 +93,10 @@ describe("consolidated SIP mover ranking",()=>{
     expect(result.status).toBe("unavailable");
     expect(result.feed).toBe("SIP");
   });
+
+  it("keeps the just-completed Friday ranking after the overnight window closes",()=>{
+    const result=normalizeSipMarketMovers({...payload,last_updated:"2026-12-04T21:00:00Z"},new Date("2026-12-05T01:00:00Z"));
+    expect(result).toMatchObject({status:"ok",session:"last-completed",sessionDate:"2026-12-04"});
+  });
+
 });

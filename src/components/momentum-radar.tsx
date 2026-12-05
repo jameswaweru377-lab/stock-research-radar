@@ -199,7 +199,7 @@ export function MomentumRadar() {
         {[
           ["Discovery coverage", scan ? scan.requested.toLocaleString() + " / " + scan.universe.toLocaleString() : "Awaiting scan", "Eligible directory; free IEX venue"],
           ["Fresh bars", scan ? scan.fresh.toLocaleString()+" / "+scan.requested.toLocaleString() : "N/A", "Recent completed IEX bars; not full market coverage"],
-          ["Candidates assessed", scan ? scan.assessed + " / " + scan.candidates : "N/A", "Up to 18 screened; six assessed"],
+          ["Candidates assessed", scan ? scan.assessed + " / " + scan.candidates : "N/A", "Up to 50 screened; 12 assessed"],
           ["Signals stored", scan ? scan.stored + " / " + scan.detected : "N/A", "Detected in last scan"],
         ].map(([label, value, detail]) => <div key={label} className="bg-[var(--panel)] p-3 sm:p-4">
           <p className="muted text-xs">{label}</p><p className="mt-1 font-semibold text-sm">{value}</p><p className="muted mt-1 text-[11px]">{detail}</p>
@@ -209,7 +209,7 @@ export function MomentumRadar() {
         <StatusDot tone={scan && !scanStale && scan.status === "completed" ? "green" : "amber"}/>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">{feed.status === "ready" && feed.signals.length ? feed.signals.length + " persisted signals from " + (feed.sessionDate ?? "the latest session") : feed.status === "ready" ? scanLabel : feed.status === "loading" ? "Loading the latest persisted signal state" : "Cannot load persisted momentum signals"}</p>
-          <p className="muted mt-1 text-xs leading-relaxed">{feed.status === "unavailable" ? feed.reason : "The scheduled scanner uses partial-venue IEX data, not consolidated US volume. Only a small ranked candidate set receives a full assessment. The faster top-mover monitor above is separate. No orders or trade alerts are sent."}</p>
+          <p className="muted mt-1 text-xs leading-relaxed">{feed.status === "unavailable" ? feed.reason : "The scheduled scanner checks the supported active US common-equity directory in bounded IEX batches every 15 minutes, screens up to 50 candidates and fully assesses up to 12. IEX is a single-venue feed, not consolidated US volume. The faster top-25 mover monitor above is separate and uses the consolidated SIP ranking when available. No orders are placed."}</p>
           <p className="muted mt-1 text-xs">{scanLabel}{scan ? " · Last slot " + new Date(scan.slot).toLocaleString() + (scan.completedAt ? " · Completed " + new Date(scan.completedAt).toLocaleTimeString() : "") : ""}{feed.status === "ready" && !feed.marketOpen ? " · Regular session closed" : ""}</p>
         </div>
       </div>
