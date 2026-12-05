@@ -119,6 +119,40 @@ it("rejects upstream snapshot redirects without forwarding the credentials",asyn
   vi.stubGlobal("fetch",fetcher);
   try{
     await expect(getAlpacaSnapshots(["NVDA"])).rejects.toThrow("Upstream redirects are not accepted.");
-    expect(fetcher).toHaveBeenCalledExactlyOnceWith(expect.any(URL),expect.objectContaining({redirect:"manual"}));
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenNthCalledWith(1,expect.any(URL),expect.objectContaining({redirect:"manual"}));
+    expect(fetcher).toHaveBeenNthCalledWith(2,expect.any(URL),expect.objectContaining({redirect:"manual"}));
   }finally{vi.unstubAllEnvs();vi.unstubAllGlobals();}
+});
+
+describe("extended-hours snapshot feeds",()=>{
+ it("labels delayed consolidated observations as premarket or after-hours",()=>{
+  const q=normalizeAlpacaSnapshots({NVDA:{latestTrade:{p:151,s:4,t:"2026-11-30T21:15:00Z"},latestQuote:{t:"2026-11-30T21:14:00Z",bp:150.9,ap:151.1},prevDailyBar:{c:150,t:"2026-11-27T05:00:00Z"}}},new Date("2026-11-30T21:30:00Z"),"delayed_sip").NVDA;
+  expect(q).toMatchObject({price:151,previousClose:150,priceKind:"last-trade"});
+  expect(q.marketEvidence).toMatchObject({feed:"delayed_sip",source:"Alpaca delayed SIP snapshot"});
+  expect(q.marketEvidence?.latestTrade).toMatchObject({session:"after-hours",status:"current"});
+ });
+ it("uses an overnight indicative midpoint without fabricating a previous-close return",()=>{
+  const q=normalizeAlpacaSnapshots({NVDA:{latestTrade:{p:100,s:4,t:"2026-12-07T01:10:00Z"},latestQuote:{t:"2026-12-07T01:29:00Z",bp:99.9,ap:100.1},prevDailyBar:{c:90,t:"2026-12-04T05:00:00Z"}}},new Date("2026-12-07T01:30:00Z"),"overnight").NVDA;
+  expect(q).toMatchObject({price:100,asOf:"2026-12-07T01:29:00Z",priceKind:"indicative-midpoint",previousClose:null,changePercent:null});
+  expect(q.marketEvidence).toMatchObject({feed:"overnight",source:"Alpaca overnight indicative snapshot"});
+  expect(q.marketEvidence?.latestTrade).toMatchObject({session:"overnight",status:"current"});
+  expect(q.marketEvidence?.latestQuote).toMatchObject({session:"overnight",status:"current"});
+ });
+ it("retains the last price on weekends but marks the provider observation stale",()=>{
+  const q=normalizeAlpacaSnapshots({NVDA:{latestTrade:{p:150.7,s:2,t:"2026-12-05T00:59:00Z"}}},new Date("2026-12-05T15:00:00Z"),"delayed_sip").NVDA;
+  expect(q.price).toBe(150.7);
+  expect(q.marketEvidence?.latestTrade).toMatchObject({session:"after-hours",status:"stale"});
+ });
+});
+
+it("requests the free-plan overnight snapshot feed during the 24/5 overnight window",async()=>{
+ vi.stubEnv("ALPACA_API_KEY","example-key");vi.stubEnv("ALPACA_API_SECRET","example-secret");
+ const fetcher=vi.fn(async(input:URL,init:RequestInit)=>{
+  expect(init.redirect).toBe("manual");expect(input.searchParams.get("feed")).toBe("overnight");
+  return new Response(JSON.stringify({NVDA:{latestTrade:{p:100,t:"2026-12-07T01:10:00Z"},latestQuote:{t:"2026-12-07T01:29:00Z",bp:99.9,ap:100.1}}}),{headers:{"Content-Type":"application/json"}});
+ });
+ vi.stubGlobal("fetch",fetcher);vi.setSystemTime(new Date("2026-12-07T01:30:00Z"));
+ try{const q=(await getAlpacaSnapshots(["NVDA"])).NVDA;expect(q.priceKind).toBe("indicative-midpoint");expect(q.marketEvidence?.feed).toBe("overnight");expect(fetcher).toHaveBeenCalledOnce();}
+ finally{vi.useRealTimers();vi.unstubAllEnvs();vi.unstubAllGlobals();}
 });

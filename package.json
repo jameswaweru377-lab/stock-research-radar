@@ -8,7 +8,7 @@
   "scripts": {
     "test": "vitest run",
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && node scripts/prepare-cloudflare-preview.mjs",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint ."

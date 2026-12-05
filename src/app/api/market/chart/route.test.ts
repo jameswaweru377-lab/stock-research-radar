@@ -12,13 +12,13 @@ describe("stock chart provider security and Worker compatibility",()=>{
   const fetcher=vi.fn(async (url:URL,init:RequestInit)=>{
    if(init.redirect!=="manual")throw new Error("Cloudflare rejects redirect error mode");
    expect(url.origin+url.pathname).toBe("https://data.alpaca.markets/v2/stocks/NVDA/bars");
-   expect(url.searchParams.get("feed")).toBe("iex");
+   expect(url.searchParams.get("feed")).toBe("delayed_sip");
    return Response.json({bars:[{t:"2026-12-04T20:59:00Z",o:100,h:102,l:99,c:101,v:10}]});
   });
   vi.stubGlobal("fetch",fetcher);
   const response=await GET(new Request(base,{headers:ownerCookie}));
   expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject({status:"ok",source:"Alpaca IEX",bars:[{close:101,volume:10}]});
+  expect(await response.json()).toMatchObject({status:"ok",source:"Alpaca consolidated SIP · up to 15-minute delay",feed:"delayed_sip",bars:[{close:101,volume:10}]});
  });
  it("rejects redirect replies without forwarding credentials",async()=>{
   const fetcher=vi.fn(async()=>new Response(null,{status:302,headers:{location:"https://other.test/"}}));
@@ -31,4 +31,19 @@ describe("stock chart provider security and Worker compatibility",()=>{
   const fetcher=vi.fn();vi.stubGlobal("fetch",fetcher);
   expect((await GET(new Request(base))).status).toBe(401);expect(fetcher).not.toHaveBeenCalled();
  });
+});
+
+it("uses delayed BOATS history with an end time at least 15 minutes old in the overnight session",async()=>{
+ vi.useFakeTimers();vi.setSystemTime(new Date("2026-12-07T01:30:00Z"));
+ const fetcher=vi.fn(async(url:URL,init:RequestInit)=>{
+  expect(init.redirect).toBe("manual");expect(url.searchParams.get("feed")).toBe("boats");
+  expect(Date.parse(url.searchParams.get("end")!)).toBeLessThanOrEqual(Date.now()-15*60_000);
+  return Response.json({bars:[{t:"2026-12-07T01:00:00Z",o:100,h:102,l:99,c:101,v:10}]});
+ });
+ vi.stubGlobal("fetch",fetcher);
+ try{
+  const response=await GET(new Request(base,{headers:ownerCookie}));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({status:"ok",feed:"boats",sessionState:"overnight",delay:"15-minute delayed historical data"});
+ }finally{vi.useRealTimers();}
 });

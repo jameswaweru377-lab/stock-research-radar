@@ -14,10 +14,10 @@ function pageLink(page:number,query:string,extended:boolean){return "/market-ana
 export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true,extended=false,catalogCount,reason,quotes,snapshots={}}:{quotes:Record<string,SessionQuote>;snapshots?:Record<string,AlpacaMarketEvidence>}&Props){
  const {format}=useCurrency();
  return <section className="panel studio-card" aria-labelledby="market-listings">
-  <div className="studio-card-title"><div><h2 id="market-listings">US market listings</h2><p className="studio-meta">{total.toLocaleString("en-US")} matching listings{catalogCount!==undefined?" · "+catalogCount.toLocaleString("en-US")+" in the supported SEC catalog":""}</p></div><span className="studio-chip">{extended ? "Extended hours · IEX observations" : sessionOpen ? "Today’s US session" : "Regular session closed"}</span></div>
+  <div className="studio-card-title"><div><h2 id="market-listings">US market listings</h2><p className="studio-meta">{total.toLocaleString("en-US")} matching listings{catalogCount!==undefined?" · "+catalogCount.toLocaleString("en-US")+" in the supported SEC catalog":""}</p></div><span className="studio-chip">{extended ? "Extended hours · observed trades" : sessionOpen ? "Today’s US session" : "Regular session closed"}</span></div>
   <form action="/market-analysis" method="get" className="flex flex-wrap gap-2"><input type="hidden" name="mode" value={extended ? "extended" : "regular"}/><label className="flex-1 min-w-40"><span className="sr-only">Search all listings</span><input className="control w-full" defaultValue={query} name="q" maxLength={80} type="search" placeholder="Search ticker or company, e.g. MU"/></label><button type="submit" className="action">Search</button>{query&&<Link href={pageLink(1,"",extended)} prefetch={false} className="control">Clear</Link>}</form>
   <p className="studio-meta">{extended
-    ? "Latest reported pre-market or after-hours trade in the IEX snapshot for the visible list. Older observations keep their date. Coverage depends on feed access."
+    ? "Latest reported pre-market or after-hours trade returned by the existing Alpaca feed for the visible list. Trades retain their timestamp and feed; SIP observations may be delayed."
     : "Regular-session IEX trades versus the prior IEX close. Visible prices refresh once a minute during the regular session."}</p>
   {reason&&<p role="status" className="muted">{reason}</p>}
   {rows.length?<div className="studio-scroll" tabIndex={0} role="region" aria-label="US market listings and paper trades"><table className="data-table">
@@ -32,7 +32,7 @@ export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true
       {extended ? <>
         <td className="tabular-nums">{extendedTrade?format(extendedTrade.price):"Unavailable"}</td>
         <td>{extendedTrade?extendedTrade.session==="pre-market"?"Pre-market":"After-hours":"—"}</td>
-        <td>{extendedTrade?<time dateTime={extendedTrade.asOf}>{time(extendedTrade.asOf)}{extendedTrade.status==="stale"?" · Last known":""}</time>:"—"}</td>
+        <td>{extendedTrade?<time dateTime={extendedTrade.asOf}>{time(extendedTrade.asOf)} · {snapshots[row.symbol].feed === "delayed_sip" ? "Delayed SIP" : "IEX"}{extendedTrade.status==="stale"?" · Last known":""}</time>:"—"}</td>
       </> : <>
         <td className="tabular-nums">{q?format(q.price):"Unavailable"}</td>
         <td>{q?format(q.price-q.previousClose):"—"}</td>

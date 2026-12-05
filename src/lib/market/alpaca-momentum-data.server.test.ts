@@ -12,6 +12,8 @@ describe("Alpaca Momentum Radar data adapter", () => {
       { symbol: "AAPL", name: "Apple Inc. Common Stock", exchange: "NASDAQ", status: "active", tradable: true, class: "us_equity" },
       { symbol: "BRK.B", name: "Berkshire Hathaway Inc. Class B Common Stock", exchange: "NYSE", status: "active", tradable: true, class: "us_equity" },
       { symbol: "SLGL", name: "Sol-Gel Technologies Ltd. Ordinary Shares", exchange: "NASDAQ", status: "active", tradable: true, class: "us_equity" },
+      { symbol: "ADRR", name: "Example Holdings American Depositary Receipts", exchange: "NYSE", status: "active", tradable: true, class: "us_equity" },
+      { symbol: "NYAM", name: "Example Holdings Class A Common Stock", exchange: "NYSEAMERICAN", status: "active", tradable: true, class: "us_equity" },
       { symbol: "SPY", name: "SPDR S&P 500 ETF Trust", exchange: "NYSEARCA", status: "active", tradable: true, class: "us_equity" },
       { symbol: "XYZW", name: "Example Corp Warrant", exchange: "NASDAQ", status: "active", tradable: true, class: "us_equity" },
       { symbol: "OTC1", name: "Example Inc. Common Stock", exchange: "OTC", status: "active", tradable: true, class: "us_equity" },
@@ -20,9 +22,9 @@ describe("Alpaca Momentum Radar data adapter", () => {
     const fetcher = vi.fn(async () => new Response(JSON.stringify(assets), { status: 200 }));
     const result = await loadAlpacaMomentumUniverse({ env, fetcher });
     expect(result.status).toBe("ok");
-    expect(result.symbols).toEqual(["AAPL", "BRK.B", "SLGL"]);
+    expect(result.symbols).toEqual(["AAPL", "ADRR", "BRK.B", "NYAM", "SLGL"]);
     expect(result.activeUsEquityAssets).toBe(assets.length);
-    expect(result.candidateCount).toBe(3);
+    expect(result.candidateCount).toBe(5);
   });
 
   it("includes Class A and Class B shares while excluding non-common or ambiguous class names", async () => {

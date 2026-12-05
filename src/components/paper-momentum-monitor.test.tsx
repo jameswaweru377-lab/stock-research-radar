@@ -86,7 +86,7 @@ describe("paper monitor session recovery",()=>{
   }finally{vi.useRealTimers();}
  });
  const feed:TopMoverPaperFeed={status:"ready",feed:"IEX",mode:"sampled-rest",ruleVersion:"v1",checkedAt:new Date(now).toISOString(),
-  sessionDate:row.sessionDate,rankingAsOf:new Date(now).toISOString(),rows:[row],coverage:{eligible:100,fresh:50},refreshAfterSeconds:2,reason:null};
+  sessionDate:row.sessionDate,marketState:"regular",rankingAsOf:new Date(now).toISOString(),rows:[row],coverage:{eligible:100,fresh:50},refreshAfterSeconds:2,reason:null};
  it("retains a last verified same-session ranking but strips every live quote and feature after a transient outage",()=>{
   const incoming={...feed,status:"unavailable" as const,rankingAsOf:null,rows:[],reason:"Provider temporarily unavailable."};
   const r=preserveUnavailableRanking(incoming,feed,now+2000);

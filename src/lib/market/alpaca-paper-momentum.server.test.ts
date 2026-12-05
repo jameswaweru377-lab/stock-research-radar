@@ -14,22 +14,22 @@ function market():MarketMoversResult{
 function fetchFixture(input:RequestInfo|URL){
  const url=new URL(String(input)),symbols=url.searchParams.get("symbols")!.split(",");
  expect(url.searchParams.get("feed")).toBe("iex");
- expect(symbols.length).toBeLessThanOrEqual(10);
+ expect(symbols.length).toBeLessThanOrEqual(25);
  if(url.pathname.endsWith("/snapshots")){
-  return Promise.resolve(Response.json(Object.fromEntries(symbols.map((s,i)=>[s,{latestTrade:{p:10,t:i===2?"2026-12-03T14:31:00Z":iso(now.valueOf())},latestQuote:{bp:9.99,ap:10.01,t:iso(now.valueOf())}}]))));
+  return Promise.resolve(Response.json(Object.fromEntries(symbols.map((s,i)=>[s,{latestTrade:{p:10,t:s==="ST2"?"2026-12-03T14:20:00Z":iso(now.valueOf())},latestQuote:{bp:9.99,ap:10.01,t:iso(now.valueOf())}}]))));
  }
  const start=Date.parse(url.searchParams.get("start")!),end=Date.parse(url.searchParams.get("end")!);
  const bars=Object.fromEntries(symbols.map(s=>[s,Array.from({length:Math.floor((end-start)/60000)},(_,i)=>({t:iso(start+i*60000),o:9.99,h:10.02,l:9.98,c:10,v:100}))]));
  return Promise.resolve(Response.json({bars,next_page_token:null}));
 }
 describe("bounded top mover paper feed",()=>{
- it("takes the actual top ten from the existing Market Movers result and never accepts arbitrary symbols",async()=>{
+ it("monitors the first 25 ranked movers and never accepts arbitrary symbols",async()=>{
   const mover=vi.fn().mockResolvedValue(market());
   const fetcher=vi.fn(fetchFixture);
   const r=await getTopMoverPaperFeed({now,env,fetcher,getMovers:mover});
   expect(r.status).toBe("ready");
-  expect(r.rows).toHaveLength(10);
-  expect(r.rows.map(x=>x.symbol)).toEqual(Array.from({length:10},(_,i)=>"ST"+i));
+  expect(r.rows).toHaveLength(12);
+  expect(r.rows.map(x=>x.symbol)).toEqual(Array.from({length:12},(_,i)=>"ST"+i));
   expect(r.rows[0].features?.closedAt).toBe("2026-12-03T14:55:00.000Z");
   expect(r.rows[0].trade?.price).toBe(10);
   expect(r.rows[1].reason).toMatch(/split/i);
@@ -62,22 +62,27 @@ describe("bounded top mover paper feed",()=>{
   const r=await getTopMoverPaperFeed({now,env,fetcher:vi.fn(),getMovers:vi.fn().mockResolvedValue(source)});
   expect(r.status).toBe("unavailable");expect(r.rows).toEqual([]);
  });
- it("does not fetch data if the regular market session is closed",async()=>{
-  const getMovers=vi.fn(),fetcher=vi.fn();
+ it("shows the last completed ranking after the regular session without live paper signals",async()=>{
+  const last={...market(),session:"last-completed" as const,lastUpdated:"2026-12-03T21:00:00Z",checkedAt:"2026-12-03T21:00:00Z"};
+  const getMovers=vi.fn().mockResolvedValue(last),fetcher=vi.fn();
   const r=await getTopMoverPaperFeed({now:new Date("2026-12-03T22:00:00Z"),env,fetcher,getMovers});
-  expect(r.status).toBe("closed");
-  expect(r.refreshAfterSeconds).toBe(59_401); // next trading day 14:30 UTC + 1 second
-  expect(getMovers).not.toHaveBeenCalled();expect(fetcher).not.toHaveBeenCalled();
+  expect(r.status).toBe("closed");expect(r.rows).toHaveLength(12);
+  expect(r.marketState).toBe("after-hours");expect(r.refreshAfterSeconds).toBe(10);
+  expect(getMovers).toHaveBeenCalledOnce();expect(fetcher).not.toHaveBeenCalled();
  });
- it("rearms a pre-open page at today's opening bell without provider requests",async()=>{
-  const getMovers=vi.fn(),fetcher=vi.fn();
+ it("shows the prior completed ranking during pre-market without requesting live candles",async()=>{
+  const prior={...market(),session:"last-completed" as const,sessionDate:"2026-12-02",lastUpdated:"2026-12-02T21:00:00Z",checkedAt:"2026-12-02T21:00:00Z"};
+  const getMovers=vi.fn().mockResolvedValue(prior),fetcher=vi.fn();
   const r=await getTopMoverPaperFeed({now:new Date("2026-12-03T14:29:50Z"),env,fetcher,getMovers});
-  expect(r.status).toBe("closed");expect(r.refreshAfterSeconds).toBe(11);
-  expect(getMovers).not.toHaveBeenCalled();expect(fetcher).not.toHaveBeenCalled();
+  expect(r.status).toBe("closed");expect(r.rows).toHaveLength(12);
+  expect(r.marketState).toBe("pre-market");expect(r.refreshAfterSeconds).toBe(10);
+  expect(getMovers).toHaveBeenCalledOnce();expect(fetcher).not.toHaveBeenCalled();
  });
- it("skips a holiday and weekend when scheduling the next session",async()=>{
-  const r=await getTopMoverPaperFeed({now:new Date("2026-12-24T18:00:00Z"),env,fetcher:vi.fn(),getMovers:vi.fn()});
-  expect(r.status).toBe("closed");expect(r.refreshAfterSeconds).toBe(333_001); // Dec 28 14:30 UTC + 1s
+ it("shows the last available ranking on a market holiday and schedules the next session",async()=>{
+  const holiday={...market(),session:"last-completed" as const,sessionDate:"2026-12-24",lastUpdated:"2026-12-24T18:00:00Z",checkedAt:"2026-12-24T18:00:00Z"};
+  const r=await getTopMoverPaperFeed({now:new Date("2026-12-25T18:00:00Z"),env,fetcher:vi.fn(),getMovers:vi.fn().mockResolvedValue(holiday)});
+  expect(r.status).toBe("closed");expect(r.rows).toHaveLength(12);expect(r.marketState).toBe("closed");
+  expect(r.refreshAfterSeconds).toBe(246_601);
  });
  it("does not return previous rank as today's ranking",async()=>{
   const r=await getTopMoverPaperFeed({now,env,fetcher:vi.fn(),getMovers:vi.fn().mockResolvedValue({...market(),sessionDate:"2026-12-02"})});
