@@ -8,7 +8,14 @@ type Feature=typeof features[number];
 export function ChartAnalysisPanel({symbol,bars,interval}:{symbol:string;bars:ChartBar[];interval:string}){
  const [enabled,setEnabled]=useState<Feature[]>([...features]);
  const analysis=useMemo(()=>analyzeChart(bars,!interval.endsWith("T")),[bars,interval]);
- const shown=analysis.events.filter(e=>patternKinds.includes(e.kind)?enabled.includes("Candlestick patterns"):(e.kind==="BOS"||e.kind==="CHoCH")?enabled.includes("Market structure"):e.kind==="Liquidity sweep"?enabled.includes("Liquidity sweeps"):e.kind.includes("FVG")?enabled.includes("Fair Value Gaps"):e.kind.includes("order block")?enabled.includes("Order Blocks"):true));
+ const shown=analysis.events.filter(event=>{
+  if(patternKinds.includes(event.kind))return enabled.includes("Candlestick patterns");
+  if(event.kind==="BOS"||event.kind==="CHoCH")return enabled.includes("Market structure");
+  if(event.kind==="Liquidity sweep")return enabled.includes("Liquidity sweeps");
+  if(event.kind.includes("FVG"))return enabled.includes("Fair Value Gaps");
+  if(event.kind.includes("order block"))return enabled.includes("Order Blocks");
+  return true;
+ });
  const value=(n:number|null)=>n===null?"Needs more data":n.toFixed(2);
  const toggle=(feature:Feature)=>setEnabled(old=>old.includes(feature)?old.filter(x=>x!==feature):[...old,feature]);
  const signalTone=analysis.bias==="bullish"?"#16a36a":analysis.bias==="bearish"?"#dc5360":"var(--sub)";
