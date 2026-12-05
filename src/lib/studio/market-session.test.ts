@@ -18,7 +18,7 @@ describe("US extended and overnight market sessions",()=>{
  });
  it("assigns overnight observations to the next trading date",()=>{
   expect(marketSessionTradingDate(new Date("2026-12-07T01:30:00Z"))).toBe("2026-12-07");
-  expect(marketSessionTradingDate(new Date("2026-12-07T21:30:00Z"))).toBe("2026-12-08");
+  expect(marketSessionTradingDate(new Date("2026-12-08T01:30:00Z"))).toBe("2026-12-08");
  });
  it("does not invent weekend, holiday or post-Friday overnight sessions",()=>{
   expect(marketSessionState(new Date("2026-12-05T15:00:00Z"))).toBe("closed");
