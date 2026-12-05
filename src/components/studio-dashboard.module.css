@@ -538,3 +538,8 @@
 .workspaceMeta h1{font-size:clamp(24px,2.2vw,32px);}
 .dashboard :global(.studio-range) button{padding-inline:clamp(3px,.5vw,10px);}
 @media(max-width:900px){.overviewGrid{grid-template-columns:minmax(0,1fr);}}
+
+/* Approved Overview hierarchy: heatmap spans its own row; market panels follow comparison. */
+.postComparisonGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0}
+.postComparisonGrid>*{min-width:0}
+@media(max-width:720px){.postComparisonGrid{grid-template-columns:minmax(0,1fr)}}
