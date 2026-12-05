@@ -1,0 +1,3017 @@
+{
+  "N": 402,
+  "sensitivityN": 804,
+  "units": "distinct identified rule set x holding horizon; intraday minutes unless monthly",
+  "scope": "Explicit financial outcome rule/horizon pairs in reviewed committed JSON reports and calibration training gate code. Same named baseline deduplicated across reports; source parity not proven across all historical versions. Timing and direction controls are comparators, not candidate rule sets. Cross-feed reference-only, synthetic demo and legacy ANF aggregate with no reconstructable holding horizon excluded. No claim of complete undocumented trial history.",
+  "trials": [
+    {
+      "rule": "candidate-B-12-1-SPY-200",
+      "horizon": "monthly",
+      "sources": [
+        "CANDIDATE_B_DAILY_PROVISIONAL_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "classical/ascending-triangle:1",
+      "horizon": "15",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/ascending-triangle:1",
+      "horizon": "5",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/ascending-triangle:1",
+      "horizon": "60",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/ascending-triangle:5",
+      "horizon": "15",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/ascending-triangle:5",
+      "horizon": "5",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/ascending-triangle:5",
+      "horizon": "60",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bear-flag:1",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bear-flag:1",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bear-flag:1",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bear-flag:1/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bear-flag:1/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bear-flag:1/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bear-flag:1/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bear-flag:1/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bear-flag:1/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bear-flag:5",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bear-flag:5",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bear-flag:5",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bear-flag:5/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bear-flag:5/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bear-flag:5/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bear-flag:5/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bear-flag:5/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bear-flag:5/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bearish-engulfing:1",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bearish-engulfing:1",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bearish-engulfing:1",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bearish-engulfing:1/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bearish-engulfing:1/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bearish-engulfing:1/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bearish-engulfing:1/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bearish-engulfing:1/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bearish-engulfing:1/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bearish-engulfing:5",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bearish-engulfing:5",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bearish-engulfing:5",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bearish-engulfing:5/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bearish-engulfing:5/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bearish-engulfing:5/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bearish-engulfing:5/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bearish-engulfing:5/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bearish-engulfing:5/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bull-flag:1",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bull-flag:1",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bull-flag:1",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bull-flag:1/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bull-flag:1/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bull-flag:1/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bull-flag:1/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bull-flag:1/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bull-flag:1/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bull-flag:5",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bull-flag:5",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bull-flag:5",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bull-flag:5/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bull-flag:5/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bull-flag:5/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bull-flag:5/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bull-flag:5/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bull-flag:5/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bullish-engulfing:1",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bullish-engulfing:1",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bullish-engulfing:1",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bullish-engulfing:1/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bullish-engulfing:1/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bullish-engulfing:1/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bullish-engulfing:1/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bullish-engulfing:1/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bullish-engulfing:1/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bullish-engulfing:5",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bullish-engulfing:5",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bullish-engulfing:5",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bullish-engulfing:5/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bullish-engulfing:5/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bullish-engulfing:5/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bullish-engulfing:5/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bullish-engulfing:5/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/bullish-engulfing:5/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/dark-cloud-cover:1",
+      "horizon": "15",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/dark-cloud-cover:1",
+      "horizon": "5",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/dark-cloud-cover:1",
+      "horizon": "60",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/dark-cloud-cover:5",
+      "horizon": "15",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/dark-cloud-cover:5",
+      "horizon": "5",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/dark-cloud-cover:5",
+      "horizon": "60",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/descending-triangle:1",
+      "horizon": "15",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/descending-triangle:1",
+      "horizon": "5",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/descending-triangle:1",
+      "horizon": "60",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/descending-triangle:5",
+      "horizon": "15",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/descending-triangle:5",
+      "horizon": "5",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/descending-triangle:5",
+      "horizon": "60",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/doji:1",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/doji:1",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/doji:1",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/doji:5",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/doji:5",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/doji:5",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-bottom:1",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-bottom:1",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-bottom:1",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-bottom:1/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-bottom:1/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-bottom:1/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-bottom:1/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-bottom:1/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-bottom:1/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-bottom:5",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-bottom:5",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-bottom:5",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-bottom:5/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-bottom:5/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-bottom:5/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-bottom:5/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-bottom:5/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-bottom:5/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-top:1",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-top:1",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-top:1",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-top:1/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-top:1/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-top:1/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-top:1/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-top:1/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-top:1/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-top:5",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-top:5",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-top:5",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-top:5/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-top:5/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-top:5/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-top:5/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-top:5/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/double-top:5/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/ema-pullback",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/ema-pullback",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/ema-pullback",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/ema-pullback/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/ema-pullback/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/ema-pullback/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/ema-pullback/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/ema-pullback/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/ema-pullback/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/evening-star:1",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/evening-star:1",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/evening-star:1",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/evening-star:1/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/evening-star:1/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/evening-star:1/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/evening-star:1/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/evening-star:1/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/evening-star:1/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/evening-star:5",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/evening-star:5",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/evening-star:5",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/evening-star:5/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/evening-star:5/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/evening-star:5/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/evening-star:5/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/evening-star:5/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/evening-star:5/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/fair-value-gap",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/fair-value-gap",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/fair-value-gap",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/fair-value-gap/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/fair-value-gap/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/fair-value-gap/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/fair-value-gap/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/fair-value-gap/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/fair-value-gap/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/falling-wedge:1",
+      "horizon": "15",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/falling-wedge:1",
+      "horizon": "5",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/falling-wedge:1",
+      "horizon": "60",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/falling-wedge:5",
+      "horizon": "15",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/falling-wedge:5",
+      "horizon": "5",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/falling-wedge:5",
+      "horizon": "60",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hammer:1",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hammer:1",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hammer:1",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hammer:1/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hammer:1/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hammer:1/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hammer:1/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hammer:1/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hammer:1/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hammer:5",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hammer:5",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hammer:5",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hammer:5/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hammer:5/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hammer:5/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hammer:5/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hammer:5/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hammer:5/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hanging-man:1",
+      "horizon": "15",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hanging-man:1",
+      "horizon": "5",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hanging-man:1",
+      "horizon": "60",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hanging-man:5",
+      "horizon": "15",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hanging-man:5",
+      "horizon": "5",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/hanging-man:5",
+      "horizon": "60",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/head-and-shoulders:1",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/head-and-shoulders:1",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/head-and-shoulders:1",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/head-and-shoulders:1/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/head-and-shoulders:1/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/head-and-shoulders:1/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/head-and-shoulders:1/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/head-and-shoulders:1/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/head-and-shoulders:1/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/head-and-shoulders:5",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/head-and-shoulders:5",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/head-and-shoulders:5",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/head-and-shoulders:5/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/head-and-shoulders:5/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/head-and-shoulders:5/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/head-and-shoulders:5/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/head-and-shoulders:5/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/head-and-shoulders:5/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverse-head-and-shoulders:1",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverse-head-and-shoulders:1",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverse-head-and-shoulders:1",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverse-head-and-shoulders:1/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverse-head-and-shoulders:1/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverse-head-and-shoulders:1/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverse-head-and-shoulders:1/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverse-head-and-shoulders:1/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverse-head-and-shoulders:1/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverse-head-and-shoulders:5",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverse-head-and-shoulders:5",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverse-head-and-shoulders:5",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverse-head-and-shoulders:5/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverse-head-and-shoulders:5/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverse-head-and-shoulders:5/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverse-head-and-shoulders:5/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverse-head-and-shoulders:5/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverse-head-and-shoulders:5/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverted-hammer:1",
+      "horizon": "15",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverted-hammer:1",
+      "horizon": "5",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverted-hammer:1",
+      "horizon": "60",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverted-hammer:5",
+      "horizon": "15",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverted-hammer:5",
+      "horizon": "5",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/inverted-hammer:5",
+      "horizon": "60",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/liquidity-sweep",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/liquidity-sweep",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/liquidity-sweep",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/liquidity-sweep/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/liquidity-sweep/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/liquidity-sweep/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/liquidity-sweep/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/liquidity-sweep/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/liquidity-sweep/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/macd-cross",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/macd-cross",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/macd-cross",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/macd-cross/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/macd-cross/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/macd-cross/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/macd-cross/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/macd-cross/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/macd-cross/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/morning-star:1",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/morning-star:1",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/morning-star:1",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/morning-star:1/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/morning-star:1/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/morning-star:1/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/morning-star:1/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/morning-star:1/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/morning-star:1/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/morning-star:5",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/morning-star:5",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/morning-star:5",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/morning-star:5/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/morning-star:5/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/morning-star:5/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/morning-star:5/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/morning-star:5/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/morning-star:5/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/piercing-line:1",
+      "horizon": "15",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/piercing-line:1",
+      "horizon": "5",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/piercing-line:1",
+      "horizon": "60",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/piercing-line:5",
+      "horizon": "15",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/piercing-line:5",
+      "horizon": "5",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/piercing-line:5",
+      "horizon": "60",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/rising-wedge:1",
+      "horizon": "15",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/rising-wedge:1",
+      "horizon": "5",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/rising-wedge:1",
+      "horizon": "60",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/rising-wedge:5",
+      "horizon": "15",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/rising-wedge:5",
+      "horizon": "5",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/rising-wedge:5",
+      "horizon": "60",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/shooting-star:1",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/shooting-star:1",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/shooting-star:1",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/shooting-star:1/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/shooting-star:1/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/shooting-star:1/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/shooting-star:1/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/shooting-star:1/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/shooting-star:1/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/shooting-star:5",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/shooting-star:5",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/shooting-star:5",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "pattern-agreement-report.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/shooting-star:5/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/shooting-star:5/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/shooting-star:5/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/shooting-star:5/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/shooting-star:5/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/shooting-star:5/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/three-black-crows:1",
+      "horizon": "15",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/three-black-crows:1",
+      "horizon": "5",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/three-black-crows:1",
+      "horizon": "60",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/three-black-crows:5",
+      "horizon": "15",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/three-black-crows:5",
+      "horizon": "5",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/three-black-crows:5",
+      "horizon": "60",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/three-white-soldiers:1",
+      "horizon": "15",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/three-white-soldiers:1",
+      "horizon": "5",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/three-white-soldiers:1",
+      "horizon": "60",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/three-white-soldiers:5",
+      "horizon": "15",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/three-white-soldiers:5",
+      "horizon": "5",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/three-white-soldiers:5",
+      "horizon": "60",
+      "sources": [
+        "pattern-agreement-report.json"
+      ]
+    },
+    {
+      "rule": "classical/volume-breakout",
+      "horizon": "15",
+      "sources": [
+        "classical-validation.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/volume-breakout",
+      "horizon": "5",
+      "sources": [
+        "classical-validation.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/volume-breakout",
+      "horizon": "60",
+      "sources": [
+        "classical-validation.json",
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/volume-breakout/gate-multi-family",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/volume-breakout/gate-not-extended",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/volume-breakout/gate-pattern-agreement",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/volume-breakout/gate-trend",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/volume-breakout/gate-trend-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "classical/volume-breakout/gate-volume",
+      "horizon": "15",
+      "sources": [
+        "strategy-calibration-report.json"
+      ]
+    },
+    {
+      "rule": "draft-episode",
+      "horizon": "15",
+      "sources": [
+        "WEBSITE_SIGNAL_REPLAY_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "draft-episode",
+      "horizon": "30",
+      "sources": [
+        "WEBSITE_SIGNAL_CHANGE_PILOT_RESULTS.json",
+        "WEBSITE_SIGNAL_REPLAY_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "draft-episode",
+      "horizon": "5",
+      "sources": [
+        "WEBSITE_SIGNAL_REPLAY_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "draft-episode",
+      "horizon": "60",
+      "sources": [
+        "WEBSITE_SIGNAL_CHANGE_PILOT_RESULTS.json",
+        "WEBSITE_SIGNAL_REPLAY_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "draft-snapshot",
+      "horizon": "15",
+      "sources": [
+        "WEBSITE_SIGNAL_REPLAY_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "draft-snapshot",
+      "horizon": "30",
+      "sources": [
+        "WEBSITE_SIGNAL_REPLAY_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "draft-snapshot",
+      "horizon": "5",
+      "sources": [
+        "WEBSITE_SIGNAL_REPLAY_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "draft-snapshot",
+      "horizon": "60",
+      "sources": [
+        "WEBSITE_SIGNAL_REPLAY_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "episode-v2",
+      "horizon": "15",
+      "sources": [
+        "technical-quality-nov2-report.json",
+        "technical-quality-oct19-rolling-report.json",
+        "technical-quality-oct26-report.json"
+      ]
+    },
+    {
+      "rule": "main-chart",
+      "horizon": "15",
+      "sources": [
+        "WEBSITE_SIGNAL_REPLAY_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "main-chart",
+      "horizon": "30",
+      "sources": [
+        "WEBSITE_SIGNAL_CHANGE_PILOT_RESULTS.json",
+        "WEBSITE_SIGNAL_REPLAY_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "main-chart",
+      "horizon": "5",
+      "sources": [
+        "WEBSITE_SIGNAL_REPLAY_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "main-chart",
+      "horizon": "60",
+      "sources": [
+        "WEBSITE_SIGNAL_REPLAY_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "main-chart/spread-gate",
+      "horizon": "30",
+      "sources": [
+        "WEBSITE_SIGNAL_CHANGE_PILOT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "main-momentum",
+      "horizon": "15",
+      "sources": [
+        "WEBSITE_SIGNAL_REPLAY_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "main-momentum",
+      "horizon": "30",
+      "sources": [
+        "WEBSITE_SIGNAL_REPLAY_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "main-momentum",
+      "horizon": "5",
+      "sources": [
+        "WEBSITE_SIGNAL_REPLAY_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "main-momentum",
+      "horizon": "60",
+      "sources": [
+        "WEBSITE_SIGNAL_REPLAY_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "momentum-baseline",
+      "horizon": "15",
+      "sources": [
+        "technical-five-minute-oct5-report.json"
+      ]
+    },
+    {
+      "rule": "momentum-baseline",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "momentum-baseline",
+      "horizon": "60",
+      "sources": [
+        "technical-five-minute-sep21-report.json",
+        "technical-five-minute-sep8-report.json"
+      ]
+    },
+    {
+      "rule": "mover-breakout",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json",
+        "technical-mover-aug10-report.json",
+        "technical-mover-aug24-report.json"
+      ]
+    },
+    {
+      "rule": "mover-breakout/without-close-location",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "mover-breakout/without-mover-volume",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "mover-breakout/without-overextension",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "mover-breakout/without-relative-volume",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "mover-reversal",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json",
+        "technical-mover-aug10-report.json",
+        "technical-mover-aug24-report.json"
+      ]
+    },
+    {
+      "rule": "mover-reversal/without-close-location",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "mover-reversal/without-mover-volume",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "mover-reversal/without-overextension",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "mover-reversal/without-relative-volume",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "opening-range-breakout",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "opening-range-breakout",
+      "horizon": "60",
+      "sources": [
+        "technical-five-minute-sep21-report.json",
+        "technical-five-minute-sep8-report.json"
+      ]
+    },
+    {
+      "rule": "opening-range-breakout/without-close-location",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "opening-range-breakout/without-overextension",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "opening-range-breakout/without-relative-volume",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "quality-v3",
+      "horizon": "15",
+      "sources": [
+        "technical-quality-nov2-report.json",
+        "technical-quality-oct19-rolling-report.json",
+        "technical-quality-oct26-report.json"
+      ]
+    },
+    {
+      "rule": "quality-v4",
+      "horizon": "15",
+      "sources": [
+        "technical-quality-oct19-rolling-report.json"
+      ]
+    },
+    {
+      "rule": "range-reversal",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "range-reversal",
+      "horizon": "60",
+      "sources": [
+        "technical-five-minute-sep21-report.json",
+        "technical-five-minute-sep8-report.json"
+      ]
+    },
+    {
+      "rule": "range-reversal/without-close-location",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "range-reversal/without-overextension",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "range-reversal/without-relative-volume",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "relative-strength-breakout",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "relative-strength-breakout",
+      "horizon": "60",
+      "sources": [
+        "technical-five-minute-sep8-report.json"
+      ]
+    },
+    {
+      "rule": "relative-strength-breakout/without-benchmark-direction",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "relative-strength-breakout/without-close-location",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "relative-strength-breakout/without-fast-regime",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "relative-strength-breakout/without-overextension",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "relative-strength-breakout/without-relative-strength",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "relative-strength-breakout/without-relative-volume",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "structure-breakout",
+      "horizon": "15",
+      "sources": [
+        "technical-five-minute-oct5-report.json"
+      ]
+    },
+    {
+      "rule": "structure-breakout",
+      "horizon": "30",
+      "sources": [
+        "DEVELOPMENT_ABLATION_PILOT_RESULTS.json",
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "structure-breakout",
+      "horizon": "60",
+      "sources": [
+        "technical-five-minute-sep21-report.json",
+        "technical-five-minute-sep8-report.json"
+      ]
+    },
+    {
+      "rule": "structure-breakout/without-close-location",
+      "horizon": "30",
+      "sources": [
+        "DEVELOPMENT_ABLATION_PILOT_RESULTS.json",
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "structure-breakout/without-overextension",
+      "horizon": "30",
+      "sources": [
+        "DEVELOPMENT_ABLATION_PILOT_RESULTS.json",
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "structure-breakout/without-relative-volume",
+      "horizon": "30",
+      "sources": [
+        "DEVELOPMENT_ABLATION_PILOT_RESULTS.json",
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "technical-v1",
+      "horizon": "120",
+      "sources": [
+        "technical-evidence-initial-report.json",
+        "technical-evidence-v1-comparison-report.json"
+      ]
+    },
+    {
+      "rule": "technical-v1",
+      "horizon": "15",
+      "sources": [
+        "technical-evidence-initial-report.json",
+        "technical-evidence-v1-comparison-report.json"
+      ]
+    },
+    {
+      "rule": "technical-v1",
+      "horizon": "30",
+      "sources": [
+        "technical-evidence-initial-report.json",
+        "technical-evidence-v1-comparison-report.json"
+      ]
+    },
+    {
+      "rule": "technical-v1",
+      "horizon": "5",
+      "sources": [
+        "technical-evidence-initial-report.json",
+        "technical-evidence-v1-comparison-report.json"
+      ]
+    },
+    {
+      "rule": "technical-v1",
+      "horizon": "60",
+      "sources": [
+        "technical-evidence-initial-report.json",
+        "technical-evidence-v1-comparison-report.json"
+      ]
+    },
+    {
+      "rule": "technical-v1-episode-v2",
+      "horizon": "120",
+      "sources": [
+        "technical-evidence-episode-v2-nov9-report.json",
+        "technical-evidence-episode-v2-report.json"
+      ]
+    },
+    {
+      "rule": "technical-v1-episode-v2",
+      "horizon": "15",
+      "sources": [
+        "technical-evidence-episode-v2-nov9-report.json",
+        "technical-evidence-episode-v2-report.json"
+      ]
+    },
+    {
+      "rule": "technical-v1-episode-v2",
+      "horizon": "30",
+      "sources": [
+        "technical-evidence-episode-v2-nov9-report.json",
+        "technical-evidence-episode-v2-report.json"
+      ]
+    },
+    {
+      "rule": "technical-v1-episode-v2",
+      "horizon": "5",
+      "sources": [
+        "technical-evidence-episode-v2-nov9-report.json",
+        "technical-evidence-episode-v2-report.json"
+      ]
+    },
+    {
+      "rule": "technical-v1-episode-v2",
+      "horizon": "60",
+      "sources": [
+        "technical-evidence-episode-v2-nov9-report.json",
+        "technical-evidence-episode-v2-report.json"
+      ]
+    },
+    {
+      "rule": "trend-pullback",
+      "horizon": "15",
+      "sources": [
+        "technical-five-minute-oct5-report.json"
+      ]
+    },
+    {
+      "rule": "trend-pullback",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "trend-pullback",
+      "horizon": "60",
+      "sources": [
+        "technical-five-minute-sep21-report.json",
+        "technical-five-minute-sep8-report.json"
+      ]
+    },
+    {
+      "rule": "trend-pullback/without-close-location",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "trend-pullback/without-overextension",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "trend-pullback/without-relative-volume",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    },
+    {
+      "rule": "trend-pullback/without-trend-strength",
+      "horizon": "30",
+      "sources": [
+        "SIP_BROAD_DEVELOPMENT_RESULTS.json"
+      ]
+    }
+  ]
+}
