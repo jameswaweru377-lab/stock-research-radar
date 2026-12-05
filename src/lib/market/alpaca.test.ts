@@ -143,3 +143,14 @@ describe("extended-hours snapshot feeds",()=>{
   expect(q.marketEvidence?.latestTrade).toMatchObject({session:"after-hours",status:"stale"});
  });
 });
+
+it("requests the free-plan overnight snapshot feed during the 24/5 overnight window",async()=>{
+ vi.stubEnv("ALPACA_API_KEY","example-key");vi.stubEnv("ALPACA_API_SECRET","example-secret");
+ const fetcher=vi.fn(async(input:URL,init:RequestInit)=>{
+  expect(init.redirect).toBe("manual");expect(input.searchParams.get("feed")).toBe("overnight");
+  return new Response(JSON.stringify({NVDA:{latestTrade:{p:100,t:"2026-12-07T01:10:00Z"},latestQuote:{t:"2026-12-07T01:29:00Z",bp:99.9,ap:100.1}}}),{headers:{"Content-Type":"application/json"}});
+ });
+ vi.stubGlobal("fetch",fetcher);vi.setSystemTime(new Date("2026-12-07T01:30:00Z"));
+ try{const q=(await getAlpacaSnapshots(["NVDA"])).NVDA;expect(q.priceKind).toBe("indicative-midpoint");expect(q.marketEvidence?.feed).toBe("overnight");expect(fetcher).toHaveBeenCalledOnce();}
+ finally{vi.useRealTimers();vi.unstubAllEnvs();vi.unstubAllGlobals();}
+});
