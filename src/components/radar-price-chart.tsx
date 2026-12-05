@@ -126,7 +126,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",preset
  const axisLabel=(n:number)=>axis==="percent"&&first?(n/first.close*100-100).toFixed(2)+"%":chartPrice(n);
  const step=(right-left)/view.slots,x=(i:number)=>left+(i+view.leadingBlank+.5)*step;
  const indexAt=(px:number)=>Math.floor((px-left)/step)-view.leadingBlank;
- const candleWidth=Math.min(16,Math.max(1,step*.68));
+ const candleWidth=Math.min(18,Math.max(1,step*.9));
  const maxVol=Math.max(1e-12,...visible.map(b=>b.volume)),volumeHeight=Math.max(1,volumeBottom-priceBottom-20);
  const ticks=Math.max(2,Math.floor((right-left)/120));
  const labels=[...new Set(Array.from({length:ticks},(_,i)=>Math.round(i*(Math.max(0,visible.length-1))/(ticks-1))))];
