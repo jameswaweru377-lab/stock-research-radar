@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { accessCookie, refreshCookie, privateEnabled, ownerFor, validRefresh, authRequest, validSession, setSession, clearSessionCookies, noCache } from "./lib/private-session";
-const cronPaths = new Set(["/api/studio/cron","/api/studio/discovery-cron","/api/studio/push-cron","/api/studio/issuer-screen-cron","/api/studio/luna-cron","/api/studio/workflow"]);
+const cronPaths = new Set(["/api/studio/cron","/api/studio/discovery-cron","/api/studio/push-cron","/api/studio/issuer-screen-cron","/api/studio/luna-cron","/api/studio/momentum-cron","/api/studio/workflow"]);
 export async function proxy(request: NextRequest) {
   const path=request.nextUrl.pathname;
   if (!privateEnabled() || path === "/login" || path === "/api/auth/google" || path === "/api/auth/callback" || cronPaths.has(path)) return NextResponse.next();
