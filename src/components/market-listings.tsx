@@ -9,7 +9,7 @@ import type {AlpacaMarketEvidence} from "../lib/market/alpaca";
 import type {SessionQuote} from "../lib/market/session-quote";
 const time=(value:string)=>new Date(value).toLocaleString("en-KE",{timeZone:"Africa/Nairobi",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})+" EAT";
 const pct=(value:number)=> (value>0?"+":"")+value.toFixed(2)+"%";
-type Props={rows:SecListingAssociation[];page:number;pages:number;total:number;query:string;sessionOpen?:boolean;extended?:boolean;catalogCount?:number;reason?:string};
+type Props={rows:Pick<SecListingAssociation,"symbol"|"name"|"exchange">[];page:number;pages:number;total:number;query:string;sessionOpen?:boolean;extended?:boolean;catalogCount?:number;reason?:string};
 function pageLink(page:number,query:string,extended:boolean){return "/market-analysis?"+new URLSearchParams({mode:extended?"extended":"regular",page:String(page),...(query?{q:query}:{})}).toString();}
 export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true,extended=false,catalogCount,reason,quotes,snapshots={}}:{quotes:Record<string,SessionQuote>;snapshots?:Record<string,AlpacaMarketEvidence>}&Props){
  const {format}=useCurrency();
@@ -33,19 +33,23 @@ export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true
     const feed=extendedQuote?.feed ?? snapshot?.feed;
     const feedLabel=feed === "delayed_sip" ? "Delayed SIP" : feed === "overnight" ? "Overnight feed" : feed ? "IEX" : null;
     const indicative=extendedQuote?.priceKind === "indicative-midpoint";
-    const change=q && q.previousClose!==null ? q.price-q.previousClose : null;
+    const observed=q ?? (snapshot?.latestTrade ? {
+      price:snapshot.latestTrade.price,previousClose:null,changePercent:null,asOf:snapshot.latestTrade.asOf,
+      session:snapshot.latestTrade.session,status:"stale",feed:snapshot.feed,priceKind:"last-trade"
+    } as SessionQuote : undefined);
+    const change=observed&&observed.previousClose!==null?observed.price-observed.previousClose:null;
     return <tr key={row.symbol}>
       <th scope="row"><Link href={"/chart/"+encodeURIComponent(row.symbol)} prefetch={false} className="flex items-center gap-2"><CompanyLogo symbol={row.symbol} size={26}/><strong>{row.symbol}</strong></Link></th>
       <td title={row.exchange}>{row.name}</td>
       {extended ? <>
-        <td className="tabular-nums">{observation?format(observation.price):"Unavailable"}{indicative&&<small className="muted block">Indicative midpoint</small>}</td>
+        <td className="tabular-nums">{observation?format(observation.price):"—"}{indicative&&<small className="muted block">Indicative midpoint</small>}</td>
         <td>{observation?.session ?? "—"}</td>
         <td>{observationAt?<time dateTime={observationAt}>{time(observationAt)}{feedLabel ? " · " + feedLabel : ""}{observation?.status==="stale"?" · Last known":""}</time>:"—"}</td>
       </> : <>
-        <td className="tabular-nums">{q?format(q.price):"Unavailable"}{q?.priceKind==="indicative-midpoint"&&<small className="muted block">Indicative midpoint</small>}</td>
+        <td className="tabular-nums">{observed?format(observed.price):"—"}{observed?.priceKind==="indicative-midpoint"&&<small className="muted block">Indicative midpoint</small>}{observed?.status==="stale"&&<small className="muted block">Last known</small>}</td>
         <td>{change!==null?format(change):"—"}</td>
-        <td className="studio-numeric" data-tone={q&&q.changePercent!==null?q.changePercent>0?"positive":q.changePercent<0?"negative":undefined:undefined}>{q&&q.changePercent!==null?pct(q.changePercent):"Unavailable"}</td>
-        <td>{q?<time dateTime={q.asOf}>{time(q.asOf)}{q.session?" · "+q.session:""}{q.status==="stale"?" · Last known":""}</time>:sessionOpen?"—":"Closed"}</td>
+        <td className="studio-numeric" data-tone={observed&&observed.changePercent!==null?observed.changePercent>0?"positive":observed.changePercent<0?"negative":undefined:undefined}>{observed&&observed.changePercent!==null?pct(observed.changePercent):"—"}</td>
+        <td>{observed?<time dateTime={observed.asOf}>{time(observed.asOf)}{observed.session?" · "+observed.session:""}{observed.status==="stale"?" · Last known":""}</time>:"—"}</td>
       </>}
       <td>{normalizeSymbol(row.symbol)?<Link href={"/portfolio?symbol="+encodeURIComponent(row.symbol)} prefetch={false} className="control inline-flex whitespace-nowrap" aria-label={"Paper trade "+row.symbol}>Paper trade</Link>:<small className="muted">Unsupported symbol</small>}</td>
     </tr>;

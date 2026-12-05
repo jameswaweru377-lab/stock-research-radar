@@ -50,16 +50,17 @@ describe("actual portfolio intraday chart", () => {
     const now = at("15:00:00"), session = appendInvestmentObservation(null, key, quotes(now), now);
     expect(investmentSessionHoldingsKey([...holdings].reverse())).toBe(key);
     expect(investmentSessionReading(session, investmentSessionHoldingsKey(holdings.slice(1)), now).points).toEqual([]);
-    expect(investmentSessionReading(session, key, new Date("2026-12-01T15:00:00Z")).points).toEqual([]);
+    expect(investmentSessionReading(session, key, new Date("2026-12-01T15:00:00Z")).points).toEqual(session.observations);
     expect(appendInvestmentObservation(null, key, quotes(at("14:20:00")), at("14:20:00")).observations).toEqual([]);
   });
 });
 
-it("restores only validated observations for the current holdings and market date",()=>{
+it("restores validated recent observations for the same holdings across market closures",()=>{
  const now=new Date("2026-11-30T15:02:00Z");
  const record={date:"2026-11-30",holdingsKey:key,observations:[{date:"2026-11-30T15:00:00.000Z",value:330,change:30,returnPercent:10,oldestTradeAt:"2026-11-30T15:00:00.000Z"}]};
  expect(parseInvestmentSession(JSON.stringify(record),key,now)?.observations).toHaveLength(1);
  expect(parseInvestmentSession(JSON.stringify(record),investmentSessionHoldingsKey(holdings.slice(1)),now)).toBeNull();
- expect(parseInvestmentSession(JSON.stringify({...record,date:"2026-11-27"}),key,now)).toBeNull();
+ expect(parseInvestmentSession(JSON.stringify({...record,date:"2026-11-27",observations:[{...record.observations[0],date:"2026-11-27T15:00:00.000Z",oldestTradeAt:"2026-11-27T15:00:00.000Z"}]}),key,now)?.observations).toHaveLength(1);
+ expect(parseInvestmentSession(JSON.stringify({...record,date:"2026-11-20",observations:[{...record.observations[0],date:"2026-11-20T15:00:00.000Z",oldestTradeAt:"2026-11-20T15:00:00.000Z"}]}),key,now)).toBeNull();
  expect(parseInvestmentSession(JSON.stringify({...record,observations:[{...record.observations[0],value:NaN}]}),key,now)).toBeNull();
 });

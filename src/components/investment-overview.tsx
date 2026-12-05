@@ -14,7 +14,7 @@ import styles from "./studio-dashboard.module.css";
 import heat from "./market-heatmap.module.css";
 
 const sessionClock = new Intl.DateTimeFormat("en-KE", {timeZone:"Africa/Nairobi",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
-const pct=(n:number|null)=>n===null?"Unavailable":(n>0?"+":"")+n.toFixed(2)+"%";
+const pct=(n:number|null)=>n===null?"—":(n>0?"+":"")+n.toFixed(2)+"%";
 export function investmentHistory(history:ActualInvestment["history"],currency:string){
   const points=new Map<number,number>();
   for(const row of history){
@@ -60,21 +60,21 @@ export function splitInvestmentTilesIntoRows<T>(tiles:readonly T[]):T[][]{
   return [tiles.filter((_,index)=>index%2===0),tiles.filter((_,index)=>index%2===1)].filter(row=>row.length>0);
 }
 
-export function InvestmentOverview({paper, market, attention}:{paper?:ReactNode; market?:ReactNode; attention?:ReactNode}={}){
+export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
   const {data,message,quotes,priceTime,priceMessage,refresh,sessionReading}=useActualInvestment(true);
   const {format,currency,rate}=useCurrency();
   const [period,setPeriod]=useState<PortfolioRange>("1d");
   const valuation=data?valueInvestment(data.holdings,quotes):null;
-  const money=(v:number|null)=>v===null?"Unavailable":format(v);
+  const money=(v:number|null)=>v===null?"—":format(v);
   const native=data?.overview.reporting_currency==="USD"?"USD":"KES";
   const recorded=data?[...data.history,{retrieved_at_utc:data.overview.retrieved_at_utc,portfolio_value:data.overview.portfolio_value,currency:data.overview.reporting_currency}]:[];
   const history=investmentHistory(recorded,native);
   const comparison=currentHoldingsChart(data?.holdings??[],quotes);
   const series=period==="1d"?null:investmentDisplaySeries(history,comparison,period);
-  const savedClose = sessionReading.open ? undefined : history.at(-1);
+  const savedClose = history.at(-1);
   const savedValueUsd = savedClose && (native === "USD" ? savedClose.value : rate ? savedClose.value / rate.rate : null);
   const sessionChange=sessionReading.latest?.change??null;
-  const sessionLabel = sessionReading.open ? "Today’s US session" : "Last observed US session";
+  const sessionLabel = sessionReading.isCurrentSession ? "Today’s US session" : "Last observed US session";
   const sessionTime=sessionReading.latest?.date;
   const oldestTradeTime=sessionReading.latest?.oldestTradeAt;
   const checkedTime=sessionTime?sessionClock.format(new Date(sessionTime))+" EAT":null;
@@ -103,7 +103,7 @@ export function InvestmentOverview({paper, market, attention}:{paper?:ReactNode;
       </strong>{checkedTime && <small className="terminal-observation-time"> · {checkedTime}</small>}
         {!checkedTime && savedClose && <small className="terminal-observation-time"> · Recorded <time dateTime={savedClose.date}>{sessionClock.format(new Date(savedClose.date))} EAT</time></small>}</p>
       {period==="1d"?(sessionReading.points.length
-        ? <WorkspaceChart points={sessionReading.points} label={"Observed investment value · " + sessionLabel} intraday format={format}/>
+        ? <WorkspaceChart points={sessionReading.points} label={"Observed investment value · " + sessionLabel} intraday={sessionReading.isCurrentSession} format={format}/>
         : savedClose
           ? <WorkspaceChart points={portfolioHistoryInRange(history, "1d")} label="Last recorded actual portfolio values" format={historyMoney}/>
           : <p className={styles.source} role="status">No complete portfolio observation available for this session.</p>)
@@ -116,8 +116,8 @@ export function InvestmentOverview({paper, market, attention}:{paper?:ReactNode;
       </details><Link href="/my-investment" className={styles.more}>Open My Investment →</Link>
     </section>
     {paper}
-    <section className={`${styles.panel} ${styles.investmentHeatmap}`} aria-label="My investment heatmap" data-terminal-heatmap>
-      <div className={heat.mapHeading}><h2>My Investment Heatmap <small>({sessionReading.open ? "Regular session" : "Last observation"})</small></h2><Link href="/my-investment">All holdings →</Link></div>
+    <section className={`${styles.panel} ${styles.investmentHeatmap}`} aria-label="My investment heatmap" data-terminal-heatmap style={{gridColumn:"1 / -1"}}>
+      <div className={heat.mapHeading}><h2>My Investment Heatmap <small>({sessionReading.isCurrentSession ? "Regular session" : "Last observation"})</small></h2><Link href="/my-investment">All holdings →</Link></div>
 
       {tiles.length?<div className={heat.investmentTreemapGrid}>{tileRows.map((row,rowIndex)=><div className={heat.investmentTreemapRow} key={rowIndex}>{row.map(({tile:{row,change,asOf,index},weight})=>{
         const symbol=String(row.ticker??"").trim().toUpperCase();
@@ -128,7 +128,5 @@ export function InvestmentOverview({paper, market, attention}:{paper?:ReactNode;
       })}</div>)}</div>:<p className={styles.empty} role="status">{data?"No actual holdings.":message||"Private portfolio unavailable."}</p>}
       <p className={styles.provenance}>Alpaca IEX · {valuation?.covered??0}/{holdings.length} prices covered · Last request: {priceTime ? sessionClock.format(new Date(priceTime)) + " EAT" : "Unavailable"}</p>
     </section>
-    {market}
-    {attention}
-  </div>;
+</div>;
 }

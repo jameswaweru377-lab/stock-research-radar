@@ -39,7 +39,7 @@ export function PortfolioOverviewValues({ valueLabel, value, totalReturn, profit
   formatMoney: (value: number) => string;
   formatPercent: (value: number | null) => string;
 }) {
-  const money = (amount: number | null) => amount === null ? "Unavailable" : formatMoney(amount);
+  const money = (amount: number | null) => amount === null ? "—" : formatMoney(amount);
   const profit = money(profitLoss);
   return <div className={styles.portfolioValues}>
     <div><span>{valueLabel}</span><strong>{money(value)}</strong></div>

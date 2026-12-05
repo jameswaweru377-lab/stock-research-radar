@@ -27,7 +27,7 @@ export function useActualInvestment(trackSession = false){
         if(!response.ok) throw new Error(typeof value.error==="string"?value.error:"Connection unavailable.");
         if(!controller.signal.aborted){setData(value);setMessage("");}
       } catch(error) {
-        if(!controller.signal.aborted){setData(null);setMessage(error instanceof Error?error.message:"Connection unavailable.");}
+        if(!controller.signal.aborted){setMessage(error instanceof Error?error.message:"Connection unavailable.");}
       } finally {pending=false;}
     }
     void refresh();
@@ -80,7 +80,7 @@ export function useActualInvestment(trackSession = false){
           }
         }
       }catch{
-        if(!controller.signal.aborted){setQuotes({});setPriceTime(null);setPriceMessage("Independent market prices unavailable.");}
+        if(!controller.signal.aborted){setPriceMessage("Independent market prices unavailable. Showing the last saved observation.");}
       }finally{pending=false;}
     }
     void refresh();
@@ -95,7 +95,7 @@ export function useActualInvestment(trackSession = false){
     return ()=>{controller.abort();clearInterval(interval);document.removeEventListener("visibilitychange",autoRefresh);};
   },[ready,revision,tickerKey,holdingsKey,trackSession,sessionStorageKey]);
 
-  function refresh(){setData(null);setQuotes({});setPriceTime(null);setMessage("Checking private connection…");setRevision(n=>n+1);}
+  function refresh(){setMessage("Checking private connection…");setRevision(n=>n+1);}
   const sessionReading=investmentSessionReading(session,holdingsKey,new Date(sessionClock));
   return {data,message,quotes,priceTime,priceMessage,refresh,sessionReading};
 }

@@ -15,20 +15,24 @@ export function parseInvestmentSession(raw:string|null,holdingsKey:string,now:Da
  let value:unknown;try{value=JSON.parse(raw);}catch{return null;}
  if(!value||typeof value!=="object"||Array.isArray(value))return null;
  const record=value as Record<string,unknown>,date=marketSessionDate(now);
- if(record.date!==date||record.holdingsKey!==holdingsKey||!Array.isArray(record.observations)||record.observations.length>400)return null;
+ if(!date)return null;
+ const storedDate=typeof record.date==="string"?record.date:"";
+ const dayNumber=(value:string)=>Date.parse(value+"T00:00:00Z");
+ const ageDays=(dayNumber(date)-dayNumber(storedDate))/86_400_000;
+ if(!Number.isFinite(ageDays)||ageDays<0||ageDays>7||record.holdingsKey!==holdingsKey||!Array.isArray(record.observations)||record.observations.length>400)return null;
  let previous=-Infinity;
  const observations:Observation[]=[];
  for(const item of record.observations){
   if(!item||typeof item!=="object"||Array.isArray(item))return null;
   const row=item as Record<string,unknown>,time=typeof row.date==="string"?Date.parse(row.date):NaN,oldest=typeof row.oldestTradeAt==="string"?Date.parse(row.oldestTradeAt):NaN;
-  if(!Number.isFinite(time)||time<=previous||time>now.valueOf()+60_000||marketSessionDate(new Date(time))!==date||
-     !Number.isFinite(oldest)||oldest>time||marketSessionDate(new Date(oldest))!==date||
+  if(!Number.isFinite(time)||time<=previous||time>now.valueOf()+60_000||marketSessionDate(new Date(time))!==storedDate||
+     !Number.isFinite(oldest)||oldest>time||marketSessionDate(new Date(oldest))!==storedDate||
      typeof row.value!=="number"||!Number.isFinite(row.value)||row.value<0||
      typeof row.change!=="number"||!Number.isFinite(row.change)||
      typeof row.returnPercent!=="number"||!Number.isFinite(row.returnPercent))return null;
   previous=time;observations.push({date:new Date(time).toISOString(),value:row.value,change:row.change,returnPercent:row.returnPercent,oldestTradeAt:new Date(oldest).toISOString()});
  }
- return {date,holdingsKey,observations};
+ return {date:storedDate,holdingsKey,observations};
 }
 
 export function investmentSessionHoldingsKey(holdings: ActualInvestment["holdings"]) {
@@ -68,7 +72,11 @@ export function appendInvestmentObservation(session: Session | null, holdingsKey
 }
 
 export function investmentSessionReading(session: Session | null, holdingsKey: string, now: Date) {
-  const date = marketSessionDate(now);
-  const points = session?.date === date && session.holdingsKey === holdingsKey ? session.observations : [];
-  return { points, latest: points.at(-1) ?? null, open: marketSessionOpen(now) };
+  const date=marketSessionDate(now);
+  const open=marketSessionOpen(now);
+  const points=session?.holdingsKey===holdingsKey&&session.observations.length&&
+    (session.date===date||!open||!session.observations.some(point=>marketSessionDate(new Date(point.date))===date))
+    ?session.observations:[];
+  const isCurrentSession=Boolean(points.length&&session?.date===date);
+  return {points,latest:points.at(-1)??null,open,isCurrentSession};
 }
