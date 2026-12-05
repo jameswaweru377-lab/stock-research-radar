@@ -26,10 +26,7 @@ export function AnalystInsights({symbol,news,now,loading=false}:{symbol:string;n
  return <section className="panel p-5 space-y-4" aria-label="Analyst insights">
   <h2 className="text-lg font-semibold">Analyst insights</h2>
   <OwnerAnalystData symbol={symbol}/>
-  <dl className="studio-stat-grid">
-   {["Average price target","Forward P/E","Historical prediction accuracy"].map(label=><div key={label}><dt>{label}</dt><dd>Unavailable</dd></div>)}
-  </dl>
-  <p className="muted text-sm">Verified price target and individual analyst track records are not connected. News reports do not establish a complete consensus.</p>
+  <p className="muted text-sm">Provider lookups are owner-only and run only when you request them. Finnhub recommendation history is an aggregate of analyst ratings, not individual price forecasts. SentiSense price targets and named-analyst accuracy remain optional and unavailable until a permanent free account, permitted API access and a private API key are verified. No trial or paid plan will be activated. Historical accuracy is shown only after at least five matured forecasts can be matched to split-adjusted closing prices.</p>
   <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Recent analyst rating and price-target reports</h3><button type="button" className="control" disabled={active?.status==="loading"} onClick={()=>void refresh()}>Check issuer reports</button></div>
   {active?.status==="unavailable"&&<p role="status" className="muted">Issuer-specific check unavailable. Showing existing verified reports, if any.</p>}
   {(loading||active?.status==="loading")?<p role="status">Checking available news…</p>:reports.length?<ul className="space-y-3">{reports.map(report=><li key={report.id}><a className="studio-link" href={report.url!} target="_blank" rel="noreferrer">{report.headline}</a><p className="studio-meta">{report.source} · {report.publishedAt.slice(0,10)}</p></li>)}</ul>:<p className="muted">No verified issuer-linked rating or target reports in the available recent feed.</p>}
