@@ -1,0 +1,68 @@
+{
+  "version": "quality-v3-research",
+  "description": "Counts of overlapping closed-minute snapshots, not independent trades; a snapshot may have several rejection reasons.",
+  "groups": [
+    {
+      "holdout": [
+        "2026-11-05",
+        "2026-11-06"
+      ],
+      "observations": 5875,
+      "eligibleSnapshots": 19,
+      "missingOpenSessions": 1,
+      "shortHistorySessions": 0,
+      "reasons": {
+        "No two-candle breakout or failed-break reversal": 3781,
+        "Weak close / rejection": 212,
+        "Risk distance too small relative to friction": 440,
+        "Breakout not aligned with trending regime": 272,
+        "Insufficient relative volume": 344,
+        "Structure risk outside ATR bounds": 19,
+        "Reversal against strong trend": 6,
+        "Overextended from structure": 16,
+        "Contiguous valid closed history required": 1528
+      },
+      "profiles": {
+        "liquid": 4225,
+        "unknown": 1528,
+        "thin": 122
+      },
+      "regimes": {
+        "range": 3467,
+        "trend": 880,
+        "unknown": 1528
+      }
+    },
+    {
+      "holdout": [
+        "2026-10-29",
+        "2026-10-30"
+      ],
+      "observations": 5791,
+      "eligibleSnapshots": 6,
+      "missingOpenSessions": 0,
+      "shortHistorySessions": 0,
+      "reasons": {
+        "Contiguous valid closed history required": 4592,
+        "No two-candle breakout or failed-break reversal": 1067,
+        "Breakout not aligned with trending regime": 74,
+        "Insufficient relative volume": 100,
+        "Risk distance too small relative to friction": 89,
+        "Weak close / rejection": 55,
+        "Reversal against strong trend": 1,
+        "Overextended from structure": 5,
+        "Structure risk outside ATR bounds": 5
+      },
+      "profiles": {
+        "unknown": 4592,
+        "thin": 1012,
+        "liquid": 187
+      },
+      "regimes": {
+        "unknown": 4592,
+        "range": 975,
+        "trend": 224
+      }
+    }
+  ]
+}
