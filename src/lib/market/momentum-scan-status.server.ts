@@ -24,9 +24,10 @@ export async function readMomentumScanStatus(deps:Deps={}):Promise<ScanStatusRea
   const v=await rpc("radar_momentum_scan_latest",{},deps);
   if(v===null)return {status:"ready",scan:null};
   if(!v||typeof v!=="object"||Array.isArray(v))return unavailable;
-  const r=v as Record<string,unknown>,count=(x:unknown)=>typeof x==="number"&&Number.isInteger(x)&&x>=0&&x<=15000;
+  const r=v as Record<string,unknown>,limits:Record<string,number>={universe:30000,requested:10000,fresh:10000,candidates:12,assessed:12,detected:12,stored:12};
+  const count=(key:string)=>{const value=r[key];return typeof value==="number"&&Number.isInteger(value)&&value>=0&&value<=limits[key];};
   if(typeof r.slot!=="string"||!Number.isFinite(Date.parse(r.slot))||!["running","completed","partial","unavailable"].includes(String(r.status))||
-   !["universe","requested","fresh","candidates","assessed","detected","stored"].every(k=>count(r[k]))||
+   !Object.keys(limits).every(count)||
    !(r.completedAt===null||typeof r.completedAt==="string"&&Number.isFinite(Date.parse(r.completedAt))))return unavailable;
   return {status:"ready",scan:r as ScanStatus};
  }catch{return unavailable;}
