@@ -1,6 +1,7 @@
 "use client";
 import {useMemo,useState} from "react";
 import {runCrossStockWalkForward,type CrossStockWalkForwardReport} from "../lib/market/cross-stock-walk-forward";
+import {regimeAxes,type RegimeAxis} from "../lib/market/walk-forward-regimes";
 import type {BacktestStrategy} from "../lib/market/chart-backtest";
 import type {BacktestHorizon} from "@/lib/market/chart-backtest";
 const DEFAULT_SYMBOLS="AAPL, MSFT, NVDA, AMZN, META, JPM, XOM, COST, WMT, CAT, GE, AVGO, TSM, PLTR, COIN, HOOD, SOFI, RKLB, IONQ, MARA, RIVN, CCL, SMCI, LCID";
@@ -8,6 +9,7 @@ const pct=(value:number|null)=>value===null?"N/A":(value>=0?"+":"")+value.toFixe
 export function CrossStockWalkForwardPanel(){
  const [symbolsText,setSymbolsText]=useState(DEFAULT_SYMBOLS);
  const [horizon,setHorizon]=useState<BacktestHorizon>(5);
+ const [regimeAxis,setRegimeAxis]=useState<RegimeAxis>("Trend");
  const [loading,setLoading]=useState(false);
  const [error,setError]=useState<string|null>(null);
  const [report,setReport]=useState<CrossStockWalkForwardReport|null>(null);
@@ -21,7 +23,7 @@ export function CrossStockWalkForwardPanel(){
    const response=await fetch("/api/market/cross-stock-history",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbols})});
    const payload=await response.json();
    if(!response.ok||payload.status!=="ok")throw new Error(typeof payload.reason==="string"?payload.reason:"Historical market data could not be loaded.");
-   const next=runCrossStockWalkForward(payload.barsBySymbol);
+   const next=runCrossStockWalkForward(payload.barsBySymbol,{marketProxy:payload.marketProxy});
    setReport(next);setAsOf(typeof payload.asOf==="string"?payload.asOf:null);
    if(payload.bounded)setError("The provider pagination limit was reached. Some symbols may have incomplete five-year histories. Repeat with a smaller ticker set for complete coverage.");
   }catch(e){setError(e instanceof Error?e.message:"Cross-stock validation failed.");}
@@ -69,6 +71,17 @@ export function CrossStockWalkForwardPanel(){
      <td className="py-3 tabular-nums">{pct(metric.matchedBuyHoldAveragePct)}</td>
     </tr>)}</tbody>
    </table></div>
+   {metrics.some(metric=>metric.regimeBreakdown)&&<details className="rounded-lg border p-3" style={{borderColor:"var(--line)"}}>
+    <summary className="cursor-pointer text-sm font-semibold">Results by market regime</summary>
+    <p className="muted mt-2 text-xs">Regimes use split-adjusted SPY daily data through the signal date. High volatility includes crisis conditions. Low volatility requires annualized 20-session volatility below 15% and ATR below 1.5% of price. High and low volume mean at least 125% or at most 80% of the previous 20-session average.</p>
+    <label className="radar-chart-select"><span className="mr-2 text-xs">Group by</span><select aria-label="Market regime measure" value={regimeAxis} onChange={e=>setRegimeAxis(e.target.value as RegimeAxis)}>{Object.keys(regimeAxes).map(axis=><option key={axis}>{axis}</option>)}</select></label>
+    <div className="mt-3 overflow-x-auto"><table aria-label="Strategy results by market regime" className="w-full min-w-[660px] text-left text-xs">
+     <thead><tr className="muted border-b" style={{borderColor:"var(--line)"}}>{["Strategy","Regime","Trades","Average trade","Excess vs matched long"].map(label=><th scope="col" key={label} className="py-2 pr-3">{label}</th>)}</tr></thead>
+     <tbody>{metrics.flatMap(metric=>metric.regimeBreakdown?.[regimeAxis].map(row=><tr key={metric.strategy+row.label} className="border-b" style={{borderColor:"var(--line)"}}>
+      <th scope="row" className="py-2 pr-3 font-medium">{metric.strategy}</th><td className="py-2 pr-3">{row.label}</td><td className="py-2 pr-3 tabular-nums">{row.trades}</td><td className="py-2 pr-3 tabular-nums">{pct(row.averageReturnPct)}</td><td className="py-2 tabular-nums">{row.matchedExcessPct===null?"N/A":row.matchedExcessPct.toFixed(2)+" pp"}</td>
+     </tr>)??[])}</tbody>
+    </table></div>
+   </details>}
    {confluence&&<details className="rounded-lg border p-3" style={{borderColor:"var(--line)"}}>
     <summary className="cursor-pointer text-sm font-semibold">What drove the combined strategy?</summary>
     <p className="muted mt-2 text-xs">The combined rule uses a weighted chart score. Compare its simulated trades by agreement with the three standalone rules at the signal close, relative volume and direction. Groups can overlap. Excess return uses a long position in the same stock over the same dates. These groups describe the sample. They cannot establish what would happen if a rule were added or removed.</p>

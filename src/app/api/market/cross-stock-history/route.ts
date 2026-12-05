@@ -20,11 +20,12 @@ export async function POST(request:Request){
   const key=process.env.ALPACA_API_KEY,secret=process.env.ALPACA_API_SECRET;
   if(!key||!secret)return unavailable("Alpaca market data is not configured.");
   const start=new Date();start.setUTCFullYear(start.getUTCFullYear()-5);
-  const barsBySymbol:Record<string,ChartBar[]>={};for(const symbol of symbols)barsBySymbol[symbol]=[];
+  const providerSymbols=[...new Set([...symbols,"SPY"])];
+  const barsBySymbol:Record<string,ChartBar[]>={};for(const symbol of providerSymbols)barsBySymbol[symbol]=[];
   let pageToken:string|undefined,requests=0;
   do{
    const endpoint=new URL("https://data.alpaca.markets/v2/stocks/bars");
-   endpoint.searchParams.set("symbols",symbols.join(","));
+   endpoint.searchParams.set("symbols",providerSymbols.join(","));
    endpoint.searchParams.set("timeframe","1Day");
    endpoint.searchParams.set("start",start.toISOString());
    endpoint.searchParams.set("end",new Date().toISOString());
@@ -37,12 +38,14 @@ export async function POST(request:Request){
    if(!response.ok)return unavailable(response.status===429?"Alpaca rate limit reached. Try again later.":"Alpaca historical daily bars are temporarily unavailable.");
    const payload=await response.json() as {bars?:Record<string,unknown>;next_page_token?:unknown};
    if(!payload.bars||typeof payload.bars!=="object")return unavailable("Alpaca returned an unexpected multi-symbol bars response.");
-   for(const symbol of symbols){const parsed=parseBars(payload.bars[symbol]);barsBySymbol[symbol].push(...parsed);}
+   for(const symbol of providerSymbols){const parsed=parseBars(payload.bars[symbol]);barsBySymbol[symbol].push(...parsed);}
    pageToken=typeof payload.next_page_token==="string"&&payload.next_page_token?payload.next_page_token:undefined;
    requests++;
   }while(pageToken&&requests<4);
-  for(const symbol of symbols){const unique=new Map<string,ChartBar>();for(const bar of barsBySymbol[symbol])unique.set(bar.timestamp,bar);barsBySymbol[symbol]=[...unique.values()].sort((a,b)=>a.timestamp.localeCompare(b.timestamp));}
+  for(const symbol of providerSymbols){const unique=new Map<string,ChartBar>();for(const bar of barsBySymbol[symbol])unique.set(bar.timestamp,bar);barsBySymbol[symbol]=[...unique.values()].sort((a,b)=>a.timestamp.localeCompare(b.timestamp));}
   const bounded=Boolean(pageToken);
-  return Response.json({status:"ok",source:"Alpaca IEX",timeframe:"1Day",adjustment:"split",symbols,barsBySymbol,asOf:new Date().toISOString(),bounded,pagesFetched:requests,historyYears:5},{headers});
+  const marketProxy=barsBySymbol.SPY;
+  if(!symbols.includes("SPY"))delete barsBySymbol.SPY;
+  return Response.json({status:"ok",source:"Alpaca IEX",timeframe:"1Day",adjustment:"split",symbols,barsBySymbol,marketProxy,asOf:new Date().toISOString(),bounded,pagesFetched:requests,historyYears:5},{headers});
  }catch(error){return unavailable(error instanceof Error?error.message:"Cross-stock historical data request failed.");}
 }

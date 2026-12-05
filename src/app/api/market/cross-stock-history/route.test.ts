@@ -12,16 +12,18 @@ describe("cross-stock history endpoint",()=>{
   const fetcher=vi.fn(async(input:URL,init:RequestInit)=>{
    expect(init.redirect).toBe("manual");
    expect(input.origin+input.pathname).toBe("https://data.alpaca.markets/v2/stocks/bars");
-   expect(input.searchParams.get("symbols")).toBe("AAA,BBB,CCC");
+   expect(input.searchParams.get("symbols")).toBe("AAA,BBB,CCC,SPY");
    expect(input.searchParams.get("timeframe")).toBe("1Day");
    expect(input.searchParams.get("feed")).toBe("iex");
    expect(input.searchParams.get("adjustment")).toBe("split");
-   return Response.json({bars:{AAA:[bar(1),bar(2)],BBB:[bar(1)],CCC:[bar(1)]}});
+   return Response.json({bars:{AAA:[bar(1),bar(2)],BBB:[bar(1)],CCC:[bar(1)],SPY:[bar(1)]}});
   });
   vi.stubGlobal("fetch",fetcher);
   const response=await POST(new Request(url,{method:"POST",headers,body:JSON.stringify({symbols:["aaa","bbb","ccc"]})}));
   expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject({status:"ok",source:"Alpaca IEX",timeframe:"1Day",symbols:["AAA","BBB","CCC"],barsBySymbol:{AAA:[{close:101},{close:101}]}});
+  const data=await response.json();
+  expect(data).toMatchObject({status:"ok",source:"Alpaca IEX",timeframe:"1Day",symbols:["AAA","BBB","CCC"],barsBySymbol:{AAA:[{close:101},{close:101}]},marketProxy:[{close:101}]});
+  expect(Object.keys(data.barsBySymbol)).toEqual(["AAA","BBB","CCC"]);
  });
  it("rejects unauthenticated requests without contacting Alpaca",async()=>{
   const fetcher=vi.fn();vi.stubGlobal("fetch",fetcher);
