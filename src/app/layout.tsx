@@ -5,6 +5,7 @@ import { PwaRegistration } from "@/components/pwa-controls";
 import { themeBootstrapScript } from "@/components/theme";
 import "./globals.css";
 import "./research-studio.css";
+import "./trading-terminal.css";
 
 export const metadata: Metadata = {
   title: { default: "Stock Research Radar", template: "%s | Stock Research Radar" },
