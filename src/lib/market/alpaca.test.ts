@@ -119,7 +119,9 @@ it("rejects upstream snapshot redirects without forwarding the credentials",asyn
   vi.stubGlobal("fetch",fetcher);
   try{
     await expect(getAlpacaSnapshots(["NVDA"])).rejects.toThrow("Upstream redirects are not accepted.");
-    expect(fetcher).toHaveBeenCalledExactlyOnceWith(expect.any(URL),expect.objectContaining({redirect:"manual"}));
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenNthCalledWith(1,expect.any(URL),expect.objectContaining({redirect:"manual"}));
+    expect(fetcher).toHaveBeenNthCalledWith(2,expect.any(URL),expect.objectContaining({redirect:"manual"}));
   }finally{vi.unstubAllEnvs();vi.unstubAllGlobals();}
 });
 

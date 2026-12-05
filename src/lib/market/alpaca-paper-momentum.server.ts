@@ -132,6 +132,7 @@ export async function getTopMoverPaperFeed(deps:Deps={}):Promise<TopMoverPaperFe
   try{market=await(deps.getMovers??(()=>getAlpacaMarketMovers(now)))();}catch{
     return state==="regular"?{...base,reason:"Market Movers ranking is unavailable."}:{...base,status:"closed",reason:"Market closed or in extended hours. The last available ranking could not be retrieved.",refreshAfterSeconds:state==="pre-market"||state==="after-hours"?15:state==="overnight"?30:nextSessionRefresh(now)};
   }
+  if(!market||typeof market!=="object")return {...base,status:state==="regular"?"unavailable":"closed",reason:"Market Movers ranking is unavailable.",refreshAfterSeconds:state==="regular"?15:state==="pre-market"||state==="after-hours"?15:state==="overnight"?30:nextSessionRefresh(now)};
   const rankNow=deps.now??new Date(),age=rankNow.valueOf()-Date.parse(market.checkedAt),rankAge=rankNow.valueOf()-Date.parse(market.lastUpdated??"");
   const extended=state==="pre-market"||state==="after-hours";
   const currentExtended=extended&&market.session===state&&market.sessionDate===today&&Number.isFinite(rankAge)&&rankAge>=-5000&&rankAge<=MAX_SIP_EXTENDED_RANK_AGE_MS;

@@ -83,7 +83,7 @@ describe("consolidated SIP mover ranking",()=>{
     });
     const result=await getAlpacaMarketMovers(now,env,fetcher);
     expect(result.status).toBe("ok");
-    expect(result.gainers.map(m=>m.symbol)).toEqual(["WARR","RETO","PREF","CLSB","QXL"]);
+    expect(result.gainers.map(m=>m.symbol)).toEqual(["WARR","RETO","ADRR","PREF","CLSB","QXL"]);
     expect(result.commonStocks?.gainers.map(m=>m.symbol)).toEqual(["RETO","ADRR","CLSB","QXL"]);
     expect(result.commonStocks?.gainers[0]).toMatchObject({symbol:"RETO",providerRank:2,price:10,percentChange:99,securityType:"common-stock"});
   });

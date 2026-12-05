@@ -29,7 +29,7 @@ export function selectScanCandidates(bars:Record<string,MomentumBar>,now:Date,pr
  const active=cap>MAX_CANDIDATES?ranked.slice().sort((a,b)=>b.turnover-a.turnover||a.symbol.localeCompare(b.symbol)):[];
  const directional=ranked.filter(b=>!preferred.includes(b.symbol)&&!retained.includes(b.symbol)).slice(0,Math.min(cap,MAX_CANDIDATES)-retained.length-preferred.length-(active.length?2:0)).map(b=>b.symbol);
  const activeFirst=active.filter(b=>!directional.includes(b.symbol)&&!retained.includes(b.symbol)).slice(0,2).map(b=>b.symbol);
- return [...new Set([...preferred,...directional,...retained,...activeFirst,...ranked.slice(0,10).map(b=>b.symbol),...active.slice(0,6).map(b=>b.symbol),...ranked.map(b=>b.symbol)])].slice(0,cap);
+ return [...new Set([...preferred,...activeFirst,...directional,...retained,...ranked.slice(0,10).map(b=>b.symbol),...active.slice(0,6).map(b=>b.symbol),...ranked.map(b=>b.symbol)])].slice(0,cap);
 }
 /** Current-session coverage screen; no older bar may substitute for a missing minute. */
 export function selectHistoryCandidates(symbols:string[],current:Hist,now:Date):string[]{

@@ -106,9 +106,14 @@ function sessionDateOf(value: unknown): string | null {
 export function normalizeIexMarketMovers(assetsPayload: unknown, snapshotsPayload: unknown, now = new Date(), splitAdjustments: Record<string, number> = {}, invalidSplitSymbols: string[] = []): MarketMoversResult {
   const assetRows = Array.isArray(assetsPayload) ? assetsPayload : record(assetsPayload)?.assets;
   const snapshots = record(snapshotsPayload);
-  const expected = sessionFor(now);
-  const sessionDate = expected.date;
-  const previousSessionDate = sessionDate ? previousMarketSessionDate(new Date(sessionDate + "T17:00:00.000Z")) : null;
+  const session= sessionFor(now);
+  const expected=session.session==="pre-market"
+    ? {session:"last-completed" as const,date:session.fallbackDate}
+    : session.session==="after-hours"
+      ? {session:"last-completed" as const,date:session.date}
+      : session;
+  const sessionDate=expected.date;
+  const previousSessionDate=sessionDate?previousMarketSessionDate(new Date(sessionDate+"T17:00:00.000Z")):null;
   if (!Array.isArray(assetRows) || !snapshots || !sessionDate || !previousSessionDate) {
     return unavailable(now, "Alpaca returned an incomplete active-listing or IEX snapshot response.");
   }
