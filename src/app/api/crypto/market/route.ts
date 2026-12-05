@@ -1,5 +1,5 @@
 import { accessCookie, ownerFor, privateEnabled } from "@/lib/private-session";
-import { validCryptoPair, validCryptoInterval } from "@/lib/market/crypto-market";
+import { validCryptoPair, validCryptoInterval } from "../../../../lib/market/crypto-market";
 import { readCryptoMarket } from "@/lib/market/crypto-market.server";
 
 export const dynamic = "force-dynamic";
