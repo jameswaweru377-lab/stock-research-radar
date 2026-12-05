@@ -66,7 +66,8 @@ describe("crypto market data on a Saturday",()=>{
   ],"1s",now);
   expect(bars).toHaveLength(3);
   expect(bars[0]).toMatchObject({open:100,high:101,low:100,close:101,volume:.2,quoteUpdates:2});
-  expect(bars[1]).toMatchObject({open:102,high:104,low:102,close:104,volume:.3,quoteUpdates:2});
+  expect(bars[1]).toMatchObject({open:102,high:102,low:102,close:102,volume:.3,quoteUpdates:1});
+  expect(bars[2]).toMatchObject({open:104,high:104,low:104,close:104,volume:0,quoteUpdates:1});
  });
  it("aggregates 5-second and 15-second quote candles from observed midpoint updates",()=>{
   const quotes=[
