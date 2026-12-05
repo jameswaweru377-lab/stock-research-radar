@@ -9,7 +9,7 @@ export function momentumScanSlot(now:Date):string|null{
   if(!marketSessionOpen(now))return null;
   const date=marketSessionDate(now),bounds=date?regularSessionBounds(date):null;
   const slot=Math.floor(now.valueOf()/MOMENTUM_SLOT_MS)*MOMENTUM_SLOT_MS;
-  // One slot at each quarter-hour after the first 15 completed minutes; allow three minutes of dispatch latency.
-  if(!bounds||slot<bounds.start+MOMENTUM_SLOT_MS||now.valueOf()-slot>180000)return null;
+  // Hobby Schedules can dispatch within a 15-minute jitter window. Keep the slot anchored to its UTC quarter-hour.
+  if(!bounds||slot<bounds.start+MOMENTUM_SLOT_MS||now.valueOf()-slot>=MOMENTUM_SLOT_MS)return null;
   return new Date(slot).toISOString();
 }
