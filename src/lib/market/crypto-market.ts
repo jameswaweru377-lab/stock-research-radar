@@ -169,7 +169,8 @@ export function liveCryptoBars(interval: CryptoInterval, base: ChartBar[], histo
   }
   const sorted = [...trades.values()].sort((a,b)=>a.t.localeCompare(b.t));
   if(interval.endsWith("s")){
-    const quoteBars=aggregateQuoteBars([...historicalQuotes,...observedQuotes],sorted,interval,now);
+    const recentQuotes=[...historicalQuotes,...observedQuotes].filter(q=>validStamp(q.t,now)&&Date.parse(q.t)>=start);
+    const quoteBars=aggregateQuoteBars(recentQuotes,sorted,interval,now);
     if(quoteBars.length)return quoteBars.slice(-120);
   }
   if (isFastCryptoInterval(interval)) return sorted.length ? aggregateTrades(sorted,interval).slice(-120) : base;
