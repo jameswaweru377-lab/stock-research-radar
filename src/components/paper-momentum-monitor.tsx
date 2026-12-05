@@ -162,7 +162,7 @@ function MomentumCandles({bars}:{bars:NonNullable<PaperObservation["chartBars"]>
     {[0,Math.floor((bars.length-1)/2),bars.length-1].filter((i,j,a)=>a.indexOf(i)===j).map(i=><text key={i} x={x(i)} y="241" textAnchor="middle" fontSize="9" fill="var(--sub)">{new Date(bars[i].timestamp).toLocaleTimeString("en-KE",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"})}</text>)}
   </svg>;
 }
-export function PaperMomentumMonitor(){
+export function PaperMomentumMonitor({ onStoredFilter }: { onStoredFilter?: (filter: "breakout" | "reversal") => void } = {}){
   const [model,setModel]=useState<Model>(empty);
   const [refreshKey,setRefreshKey]=useState(0);
   const [selectedSymbol,setSelectedSymbol]=useState("");
@@ -222,13 +222,30 @@ export function PaperMomentumMonitor(){
   const selected=feed?.rows.find(row=>row.symbol===selectedSymbol)??feed?.rows[0];
   const selectedReading=selected?model.readings[selected.symbol]:undefined;
   const activeRows=feed?.status==="ready"?feed.rows:[];
+  const [direction, setDirection] = useState<"all"|"long"|"short"|"patterns">("all");
+  const rows = (feed?.rows ?? []).filter(row => {
+    if (direction === "all") return true;
+    if (feed?.status !== "ready") return false;
+    if (direction === "patterns") return classifyPatternAgreement(row.patternContext, model.now).freshDirections.length > 0;
+    const action = model.readings[row.symbol]?.action;
+    return direction === "long" ? action === "BUY" || action === "STRONG BUY" : action === "SELL" || action === "STRONG SELL";
+  });
+
   const label=!feed?"Connecting":feed.status==="closed"?"Market closed":feed.status==="unavailable"?(feed.rows.length?"Ranking available · signals paused":"Data unavailable"):feed.rows.length?"Paper monitoring":"Waiting for movers";
-  return <section className="panel overflow-hidden" aria-labelledby="paper-momentum-title">
+  return <section className="panel terminal-momentum overflow-hidden" id="live-signals" aria-labelledby="paper-momentum-title">
+    <div className="terminal-tab-strip" role="group" aria-label="Signal views">
+      <button type="button" onClick={() => setDirection("all")} aria-pressed={direction === "all"}>Live Signals</button>
+      <button type="button" onClick={() => setDirection("long")} aria-pressed={direction === "long"}>Long Setups</button>
+      <button type="button" onClick={() => setDirection("short")} aria-pressed={direction === "short"}>Sell Signals</button>
+      <button type="button" onClick={() => setDirection("patterns")} aria-pressed={direction === "patterns"}>Patterns</button>
+      <a href="#stored-opportunities" onClick={() => onStoredFilter?.("breakout")}>Breakouts</a>
+      <a href="#stored-opportunities" onClick={() => onStoredFilter?.("reversal")}>Reversals</a>
+      <a href="#momentum-scan">Scan</a>
+    </div>
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] p-3 sm:p-4">
       <div>
-        <p className="eyebrow">Experimental · Paper mode</p>
         <h2 id="paper-momentum-title" className="font-semibold">Top 10 market mover signals</h2>
-        <p className="muted mt-1 text-xs">Consolidated SIP common-stock gainers · IEX quotes/candles · 1-second local evaluation</p>
+        <p className="muted mt-1 text-xs">Experimental paper signals · SIP rankings · IEX chart data</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="badge" data-status={feed?.status==="ready"?"green":feed?.status==="closed"?"muted":"amber"}>{label}</span>
@@ -242,7 +259,34 @@ export function PaperMomentumMonitor(){
       <span className="muted">Rules: {feed?.ruleVersion??"N/A"}</span>
     </div>
     {feed?.status==="unavailable"&&feed.rows.length>0&&<p role="status" className="border-b border-[var(--line)] bg-amber-500/5 px-3 py-2 text-xs text-amber-600">Ranked movers remain visible. Live signals are paused until the required data is verified.</p>}
-    {activeRows.length>0&&selected&&<div className="grid gap-3 border-b border-[var(--line)] p-3 lg:grid-cols-[2fr_1fr]">
+    <div className="studio-scroll terminal-signal-table" tabIndex={0} role="region" aria-label="Scrollable live signals">
+      <table className="data-table">
+        <thead><tr>{["#", "Ticker", "Price", "Change %", "RSI (14)", "EMA 9 / 20", "Relative volume", "Pattern", "Signal", "Invalidation", "Updated"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+        <tbody>{rows.map(row => {
+          const reading = feed?.status === "ready" ? model.readings[row.symbol] : undefined;
+          const patterns = classifyPatternAgreement(row.patternContext, model.now);
+          return <tr key={row.symbol} data-selected={selected?.symbol === row.symbol && activeRows.length > 0}>
+            <td>{row.rank}</td>
+            <th scope="row"><button type="button" className="terminal-symbol-button" onClick={() => setSelectedSymbol(row.symbol)} aria-pressed={selected?.symbol === row.symbol && activeRows.length > 0} disabled={!activeRows.length}>{row.symbol}</button></th>
+            <td>{money(row.trade?.price ?? row.rankPrice ?? null)}</td>
+            <td data-tone={row.dailyChangePct > 0 ? "positive" : "negative"}>{pct(row.dailyChangePct)}</td>
+            <td>{row.features?.rsi.toFixed(1) ?? "—"}</td>
+            <td>{row.features ? money(row.features.ema9) + " / " + money(row.features.ema20) : "—"}</td>
+            <td>{row.features ? row.features.volumeRatio.toFixed(2) + "×" : "—"}</td>
+            <td>{patterns.freshDirections.length && row.patternContext ? row.patternContext.patterns.filter(pattern => {
+              const minutesSinceClose = (model.now - Date.parse(pattern.closedAt)) / 60_000;
+              return minutesSinceClose >= 0 && minutesSinceClose <= pattern.minutes + 2;
+            }).map(pattern => PATTERN_NAMES[pattern.id]).join(", ") || "—" : "—"}</td>
+            <td><span className="badge" data-status={reading?.dataUnavailable ? "amber" : actionTone(reading?.action ?? "WAIT")}>{reading?.dataUnavailable ? "BLOCKED" : reading?.action ?? "—"}</span></td>
+            <td>{money(reading?.paperEntry?.invalidation ?? null)}</td>
+            <td>{age(row.trade?.at ?? null, model.now)}</td>
+          </tr>;
+        })}
+        {rows.length === 0 && <tr><td colSpan={11} className="muted" role="status">{feed?.rows.length ? "No signals match this view." : feed?.reason ?? "Loading the current ranked gainers."}</td></tr>}
+        </tbody>
+      </table>
+    </div>
+    {activeRows.length>0&&selected&&<div className="terminal-signal-workbench grid gap-3 border-b border-[var(--line)] p-3 lg:grid-cols-[2fr_1fr]">
       <div className="min-w-0 rounded-lg border border-[var(--line)] p-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><label className="text-xs font-semibold">Chart symbol <select className="control ml-2" value={selected.symbol} onChange={event=>setSelectedSymbol(event.target.value)}>{feed?.rows.map(row=><option key={row.symbol} value={row.symbol}>{row.symbol}</option>)}</select></label><strong className="tabular-nums">{money(selected.trade?.price??null)} · {pct(selected.dailyChangePct)}</strong></div>
         <p className="muted my-2 text-xs">IEX completed 1-minute candles · current session · {selected.chartBars?.length??0} bars</p>
@@ -257,10 +301,10 @@ export function PaperMomentumMonitor(){
           ["Paper invalidation",money(selectedReading?.paperEntry?.invalidation??null)],
           ["Risk / data status",selectedReading?.dataUnavailable?"Blocked":selectedReading?.warning?"Caution":"Not calibrated"]
         ].map(([key,value])=><div key={key} className="flex justify-between gap-2 py-2 text-xs"><dt className="muted">{key}</dt><dd className="text-right font-medium">{value}</dd></div>)}</dl>
-        <p className="mt-3 text-xs font-semibold">Detected patterns</p><p className="muted mt-1 text-xs">{(selectedReading?.dataUnavailable?undefined:selected.patternContext)?.patterns.map(pattern=>PATTERN_NAMES[pattern.id]+" · "+pattern.minutes+"m").join(", ")||"No confirmed pattern available"}</p>
+        <a className="mt-3 inline-block text-xs underline" href={"/chart/"+encodeURIComponent(selected.symbol)}>Open full chart &amp; indicators</a><p className="mt-3 text-xs font-semibold">Detected patterns</p><p className="muted mt-1 text-xs">{(selectedReading?.dataUnavailable?undefined:selected.patternContext)?.patterns.map(pattern=>PATTERN_NAMES[pattern.id]+" · "+pattern.minutes+"m").join(", ")||"No confirmed pattern available"}</p>
       </div>
     </div>}
-    {feed?.rows.length?<PaperMoverRows rows={feed.rows} readings={model.readings} now={model.now}/>:<div className="p-6 text-center">
+    {feed?.rows.length?<details className="terminal-research-details"><summary>Signal explanations &amp; source details</summary><PaperMoverRows rows={rows} readings={model.readings} now={model.now}/></details>:<div className="p-6 text-center">
       <p className="text-sm font-medium">{feed?.reason??"Loading the current ranked gainers."}</p>
       <p className="muted mt-1 text-xs">{feed?.status==="closed"?"Automatic sampling will resume at the next regular session while this tab is visible.":"No sample prices or unverified buy/sell signals are shown."}</p>
       <a href="/market-movers" className="mt-3 inline-block text-xs font-medium underline">View Market Movers rankings</a>
@@ -270,7 +314,7 @@ export function PaperMomentumMonitor(){
       <summary className="cursor-pointer font-medium">V3 historical research evidence (small sample)</summary>
       <p className="muted mt-2">Eight preselected IEX windows, Nov 23–Dec 3, 2026; 6,548 evaluations per engine. Caution: 4/7 direction matches at 1m and 5m. Recovery watch: 1/2 at 1m, 0/2 at 5m; one missing outcome. Reversal alerts reduced from 7 to 5 total SELL transitions. No completed paper trades in final V3. Not live accuracy or proven profitability.</p>
     </details>
-    <details open className="border-t border-[var(--line)] px-3 py-3 text-xs sm:px-4">
+    <details className="border-t border-[var(--line)] px-3 py-3 text-xs sm:px-4">
       <summary className="cursor-pointer font-semibold">Independent reversal audit · 0 of 7 fresh events detected</summary>
       <p className="muted mt-2">Historical research, Dec 1–3, 2026. Eight new fixed IEX windows, tested against delayed consolidated SIP minute closes. Not a calibrated trading probability.</p>
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">

@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { TerminalMarketTabs } from "@/components/terminal-market-tabs";
+import { CompanyLogo } from "@/components/company-logo";
+import { marketSessionOpen } from "@/lib/studio/market-session";
 import { MarketListings } from "@/components/market-listings";
 import { pageMarketListings } from "@/lib/market/listing-browser";
 import { CurrencyAmount } from "@/components/currency";
@@ -19,7 +22,6 @@ export const metadata: Metadata = { title: "US Market Screener" };
 const base = "/market-analysis";
 const numbers = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2, notation: "compact" });
 const decimals = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
-const quick = ["all", "gainers", "losers", "active", "unusual"] as const;
 
 function link(query: MarketQuery, updates: Partial<MarketQuery>) {
   const next = { ...query, page: 1, ...updates };
@@ -46,14 +48,24 @@ function valueDisplay(key: ColumnKey, value: number | null | undefined) {
 
 export default async function MarketAnalysisPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const raw=await searchParams;
-  if(raw.mode!=="history"&&!raw.list&&!raw.view&&!raw.sort&&!raw.exchange){
+  const isOpen = marketSessionOpen(new Date());
+  const extended = raw.mode === "extended";
+  const hasScreen = raw.mode === "history" || raw.list || raw.view || raw.sort || raw.exchange;
+  if (extended || (!hasScreen && (isOpen || raw.mode === "regular"))) {
     const q=typeof raw.q==="string"?raw.q.trim().slice(0,80):"";
     const catalog=await getSecDiscoveryCatalog();
     const listings=pageMarketListings(catalog.status==="ok"?catalog.catalog.records:[],q,Number(raw.page??1));
-    return <div className="space-y-5">
-      <nav className="terminal-market-tabs" aria-label="Market type"><Link href="/market-analysis" aria-current="page">🇺🇸 US Stocks</Link><Link href="/crypto-markets">₿ Cryptocurrencies</Link></nav>
-      <header className={styles.heading}><div><h1>US Market Screener</h1><p className="muted">Today’s regular US trading session</p></div><Link className="control" href="/market-analysis?mode=history" prefetch={false}>Completed-session screener</Link></header>
-      <MarketListings {...listings} query={q} catalogCount={catalog.status==="ok"?catalog.catalog.records.length:undefined} reason={catalog.status==="unavailable"?catalog.reason:undefined}/>
+    return <div className="terminal-markets space-y-3">
+      <TerminalMarketTabs market="stocks"/>
+      <h1 className="sr-only">Markets</h1>
+      <header className="terminal-market-status">
+        <strong data-open={isOpen}>{isOpen ? "Regular session open" : "Regular session closed"}</strong>
+        <Link className="control" href="/market-analysis?mode=history" prefetch={false}>Last completed session</Link>
+        {extended
+          ? <Link className="control" href="/market-analysis?mode=regular" prefetch={false}>Regular-session listings</Link>
+          : <Link className="control" href="/market-analysis?mode=extended" prefetch={false}>Extended hours</Link>}
+      </header>
+      <MarketListings {...listings} sessionOpen={isOpen} extended={extended} query={q} catalogCount={catalog.status==="ok"?catalog.catalog.records.length:undefined} reason={catalog.status==="unavailable"?catalog.reason:undefined}/>
     </div>;
   }
   const query = parseMarketQuery(raw);
@@ -89,18 +101,25 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
     </th>;
   };
 
-  return <div className={styles.screener}>
-    <nav className="terminal-market-tabs" aria-label="Market type"><Link href="/market-analysis" aria-current="page">🇺🇸 US Stocks</Link><Link href="/crypto-markets">₿ Cryptocurrencies</Link></nav>
-    <header className={styles.heading}>
-      <div><h1>Completed-session screener</h1><p className="muted">{rows.size.toLocaleString("en-US")} listings · {market.coverage.aligned.toLocaleString("en-US")} with comparable prices</p></div>
-      <Link className="control" href="/market-analysis" prefetch={false}>Today’s US session</Link><p className={styles.session}><strong>{market.asOf ? <time dateTime={market.asOf}>{market.asOf}</time> : "Session unavailable"}</strong><span>{market.source} · Completed session</span></p>
+  return <div className={styles.screener + " terminal-markets"}>
+    <h1 className="sr-only">Markets</h1>
+    <TerminalMarketTabs market="stocks"/>
+    <header className="terminal-market-status">
+      <strong data-open={isOpen}>{isOpen ? "Regular session open" : "Regular session closed"}</strong>
+      <span>{market.asOf ? <>Completed session <time dateTime={market.asOf}>{market.asOf}</time> · {market.source}</> : "No confirmed completed-session prices"}</span>
+      <Link className="control" href="/market-analysis?mode=regular" prefetch={false}>Regular-session listings</Link>
+      <Link className="control" href="/market-analysis?mode=extended" prefetch={false}>Extended hours</Link>
     </header>
 
-    <nav className={styles.quick} aria-label="Market lists">
-      {quick.map(key => <Link key={key} prefetch={false} aria-current={query.preset === key ? "page" : undefined}
-        href={link(query, { preset: key, view: getPreset(key).preferred ?? "overview", sort: undefined })}>{presets[key].label}</Link>)}
-    </nav>
+    <section className="terminal-market-reference" aria-label="Market benchmark">
+      <div><p>S&amp;P 500 tracker · {market.benchmark}</p><strong>{valueDisplay("change", market.benchmarkReturn)}</strong></div>
+      <span>{rows.size.toLocaleString("en-US")} listings · {market.coverage.aligned.toLocaleString("en-US")} with comparable prices</span>
+    </section>
 
+    <nav className="terminal-tab-strip" aria-label="Screener table views">
+      {Object.entries(views).map(([key, item]) => <Link key={key} prefetch={false} aria-current={key === query.view ? "page" : undefined}
+        href={link(query, { view: key as MarketQuery["view"], sort: undefined })}>{item.label}</Link>)}
+    </nav>
     <section className={styles.board} aria-label="US stock results">
       <form className={styles.filters} action={base} aria-label="Filter US stocks">
         <input type="hidden" name="mode" value="history" />
@@ -116,11 +135,6 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
         <button type="submit" className="action">Apply</button>
       </form>
 
-      <nav className={styles.views} aria-label="Screener table views">
-        {Object.entries(views).map(([key, item]) => <Link key={key} prefetch={false} aria-current={key === query.view ? "page" : undefined}
-          href={link(query, { view: key as MarketQuery["view"], sort: undefined })}>{item.label}</Link>)}
-      </nav>
-
       {preset.unavailable ? <p className={styles.message} role="status">{preset.unavailable}</p> :
         <>
           {market.status !== "ok" && market.reason && <p className={styles.message} role="status">{market.reason}</p>}
@@ -131,13 +145,13 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
           {table.rows.length > 0 ? <div className={styles.scroll}>
             <table className={styles.table}>
               <caption className="sr-only">{preset.label} · {view.label}</caption>
-              <thead><tr>{sortable("symbol", "Company")}<th scope="col">Exchange</th>
+              <thead><tr>{sortable("symbol", "Symbol")}<th scope="col">Name</th>
                 {view.columns.map(key => sortable(key, columns[key].label))}
                 {view.financial && <th scope="col">Evidence period</th>}
               </tr></thead>
               <tbody>{table.rows.map(row => <tr key={listingKey(row)}>
-                <th scope="row"><Link href={"/chart/" + encodeURIComponent(row.symbol)} prefetch={false}>{row.symbol}</Link><span>{row.name}</span></th>
-                <td>{row.exchange}</td>
+                <th scope="row"><Link className="terminal-market-symbol" href={"/chart/" + encodeURIComponent(row.symbol)} prefetch={false}><CompanyLogo symbol={row.symbol} size={22}/>{row.symbol}</Link></th>
+                <td className={styles.name} title={row.exchange}>{row.name}</td>
                 {view.columns.map(key => <td key={key}>{valueDisplay(key, columns[key].read(row))}</td>)}
                 {view.financial && <td>{row.financial?.asOf ?? "—"}</td>}
               </tr>)}</tbody>

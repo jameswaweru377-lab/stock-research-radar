@@ -82,7 +82,7 @@ function isDarkTheme() {
   return document.documentElement.dataset.theme === "dark";
 }
 
-export function SiteHeader() {
+export function SiteHeader({title}: {title?: string} = {}) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const searchDialog = useRef<HTMLDialogElement>(null);
@@ -106,6 +106,7 @@ export function SiteHeader() {
     }}>
       <div className="radar-topbar-line">
         <div className="wrap radar-topbar-inner">
+          {title && <span className="terminal-toolbar-title" aria-hidden="true">{title}</span>}
           <Link href="/" className="radar-brand" onClick={() => setMobileOpen(false)}>
             <span aria-hidden="true" className="radar-brand-mark"><RadarIcon name="radar" /></span>
             <span className="radar-brand-text">Stock Research Radar</span>
@@ -122,8 +123,7 @@ export function SiteHeader() {
         <span className="radar-nav-note">Research Studio <span aria-hidden="true">/</span> No live trading</span>
       </div>
           <div className="radar-utilities">
-            <CurrencySelector />
-            <button ref={searchTrigger} type="button" className="radar-icon-button" aria-label="Search stocks" title="Search stocks" onClick={() => { searchDialog.current?.showModal(); searchDialog.current?.querySelector("input")?.focus(); }}><RadarIcon name="search" /><span className="sage-search-label">Search stocks, companies, or research...</span></button>
+            <button ref={searchTrigger} type="button" className="radar-icon-button" aria-label="Search stocks" title="Search stocks" onClick={() => { searchDialog.current?.showModal(); searchDialog.current?.querySelector("input")?.focus(); }}><RadarIcon name="search" /><span className="sage-search-label">Search symbol or company…</span></button>
             <dialog ref={searchDialog} aria-label="Search stocks" onClose={() => searchTrigger.current?.focus()} className="m-auto w-[min(92vw,32rem)] rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4 text-[var(--ink)] backdrop:bg-black/50">
               <div className="mb-3 flex items-center justify-between"><strong>Search stocks</strong><button type="button" className="radar-icon-button" aria-label="Close search" onClick={() => searchDialog.current?.close()}><RadarIcon name="close" /></button></div>
               <form action="/screener" role="search" className="flex gap-2" onSubmit={() => searchDialog.current?.close()}>
@@ -132,6 +132,7 @@ export function SiteHeader() {
                 <button className="action" type="submit">Search</button>
               </form>
             </dialog>
+            <CurrencySelector />
             <Link href="/notifications" className="radar-icon-button" aria-label="Notifications" title="Notifications" aria-current={isCurrent(pathname,"/notifications") ? "page" : undefined} onClick={() => setMobileOpen(false)}>
               <RadarIcon name="bell" />
             </Link>
@@ -146,7 +147,7 @@ export function SiteHeader() {
           </div>
           <nav id="mobile-navigation" aria-label="Advanced navigation" className="radar-mobile-nav" hidden={!mobileOpen}>
             <p>Research tools &amp; settings</p>
-            {navigation.filter(({href}) => (pathname === "/" || !mainNavigation.some(item => item.href === href)) && href !== "/notifications").map(({ href, label, icon }) => (
+            {navigation.filter(({href}) => !mainNavigation.some(item => item.href === href) && href !== "/notifications" && href !== "/account").map(({ href, label, icon }) => (
               <Link key={href} href={href} prefetch={href === "/market-discovery" || href === "/calendar" ? false : undefined} className="radar-nav-link" aria-current={isCurrent(pathname, href) ? "page" : undefined} onClick={() => setMobileOpen(false)}>
                 <RadarIcon name={icon} /> {label}
               </Link>

@@ -32,3 +32,10 @@
   .table th, .table td { padding-inline: 9px; }
   .table tbody th > span { max-width: 18ch; }
 }
+.table .name { text-align: left; }
+.table thead th:nth-child(2) { text-align: left; }
+.screener { gap: 10px; }
+.board { background: transparent; }
+.filters { padding-inline: 0; }
+.table th, .table td { padding-block: 8px; }
+.table tbody tr:hover { background: var(--accent-tint); }

@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
 import {useState,type ReactNode} from "react";
-import {CompanyLogo} from "./company-logo";
 import {useActualInvestment} from "./use-actual-investment";
 import {useCurrency} from "./currency";
 import {WorkspaceChart} from "./workspace-chart";
@@ -14,7 +13,7 @@ import type {ActualInvestment} from "../lib/actual-investment";
 import styles from "./studio-dashboard.module.css";
 import heat from "./market-heatmap.module.css";
 
-const sessionClock = new Intl.DateTimeFormat("en-KE", {timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+const sessionClock = new Intl.DateTimeFormat("en-KE", {timeZone:"Africa/Nairobi",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const pct=(n:number|null)=>n===null?"Unavailable":(n>0?"+":"")+n.toFixed(2)+"%";
 export function investmentHistory(history:ActualInvestment["history"],currency:string){
   const points=new Map<number,number>();
@@ -61,7 +60,7 @@ export function splitInvestmentTilesIntoRows<T>(tiles:readonly T[]):T[][]{
   return [tiles.filter((_,index)=>index%2===0),tiles.filter((_,index)=>index%2===1)].filter(row=>row.length>0);
 }
 
-export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
+export function InvestmentOverview({paper, market, attention}:{paper?:ReactNode; market?:ReactNode; attention?:ReactNode}={}){
   const {data,message,quotes,priceTime,priceMessage,refresh,sessionReading}=useActualInvestment(true);
   const {format,currency,rate}=useCurrency();
   const [period,setPeriod]=useState<PortfolioRange>("1d");
@@ -72,7 +71,10 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
   const history=investmentHistory(recorded,native);
   const comparison=currentHoldingsChart(data?.holdings??[],quotes);
   const series=period==="1d"?null:investmentDisplaySeries(history,comparison,period);
+  const savedClose = sessionReading.open ? undefined : history.at(-1);
+  const savedValueUsd = savedClose && (native === "USD" ? savedClose.value : rate ? savedClose.value / rate.rate : null);
   const sessionChange=sessionReading.latest?.change??null;
+  const sessionLabel = sessionReading.open ? "Today’s US session" : "Last observed US session";
   const sessionTime=sessionReading.latest?.date;
   const oldestTradeTime=sessionReading.latest?.oldestTradeAt;
   const checkedTime=sessionTime?sessionClock.format(new Date(sessionTime))+" EAT":null;
@@ -92,15 +94,19 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
     <section className={styles.panel} aria-label="My investment overview">
       <div className={heat.mapHeading}><h2>My Investment Overview</h2><button type="button" className={styles.refreshButton} onClick={refresh}>Refresh</button></div>
       <p className={styles.description}>Actual holdings · {currency}</p>
-      <PortfolioOverviewValues valueLabel="Estimated current value" value={valuation?.total??null}
+      <PortfolioOverviewValues valueLabel={valuation?.total != null ? sessionReading.open ? "Estimated current value" : "Latest quoted value" : savedClose ? "Last recorded value" : "Portfolio value"} value={valuation?.total ?? savedValueUsd ?? null}
         totalReturn={valuation?.totalReturn??null} profitLoss={valuation?.profitLoss??null}
         formatMoney={format} formatPercent={pct}/>
-      <p className={styles.description}>Today’s US session: <strong data-tone={sessionChange===null?"muted":sessionChange>0?"positive":sessionChange<0?"negative":"neutral"}>
+      {valuation?.total == null && savedClose && savedValueUsd == null && <p className={styles.description}>Recorded in {native} · {historyMoney(savedClose.value)}</p>}
+      <p className={styles.description}>{sessionLabel}: <strong data-tone={sessionChange===null?"muted":sessionChange>0?"positive":sessionChange<0?"negative":"neutral"}>
         {money(sessionChange)} · {pct(sessionReading.latest?.returnPercent??null)}
-      </strong></p>
+      </strong>{checkedTime && <small className="terminal-observation-time"> · {checkedTime}</small>}
+        {!checkedTime && savedClose && <small className="terminal-observation-time"> · Recorded <time dateTime={savedClose.date}>{sessionClock.format(new Date(savedClose.date))} EAT</time></small>}</p>
       {period==="1d"?(sessionReading.points.length
-        ? <WorkspaceChart points={sessionReading.points} label="Observed investment value this US session" intraday format={format}/>
-        : <p className={styles.source} role="status">Waiting for a complete current-session portfolio observation.</p>)
+        ? <WorkspaceChart points={sessionReading.points} label={"Observed investment value · " + sessionLabel} intraday format={format}/>
+        : savedClose
+          ? <WorkspaceChart points={portfolioHistoryInRange(history, "1d")} label="Last recorded actual portfolio values" format={historyMoney}/>
+          : <p className={styles.source} role="status">No complete portfolio observation available for this session.</p>)
         :series?.kind==="recorded"?<WorkspaceChart points={series.points} label="Recorded actual portfolio values" format={historyMoney}/>:series?.kind==="estimate"?<WorkspaceChart points={series.points} label="Current holdings estimated value at previous close and latest observed trades" format={format}/>:prior!==null&&valuation?.total!=null?<PriceComparison prior={prior} current={valuation.total} format={format}/>:<p className={styles.empty} role="status">Waiting for two valid recorded observations or complete previous-close and latest prices.</p>}
       <PortfolioChartRanges label="Investment history period" range={period} onChange={setPeriod}/>
       <details className={styles.detailNotes}><summary>Portfolio information & data source</summary><p className={styles.provenance}>Total return and profit / loss are estimates for open holdings, based on their recorded purchase costs.</p>
@@ -111,16 +117,18 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
     </section>
     {paper}
     <section className={`${styles.panel} ${styles.investmentHeatmap}`} aria-label="My investment heatmap" data-terminal-heatmap>
-      <div className={heat.mapHeading}><h2>My Investment Heatmap</h2><Link href="/my-investment">All holdings →</Link></div>
-      <p className={heat.mapLegend}>Actual holdings · Width: daily percentage move · Color: gain/loss · {holdings.length} positions</p>
-      {tiles.length?<div className={heat.investmentTreemapGrid}>{tileRows.map((row,rowIndex)=><div className={heat.investmentTreemapRow} key={rowIndex}>{row.map(({tile:{row,change,value,asOf,index},weight})=>{
+      <div className={heat.mapHeading}><h2>My Investment Heatmap <small>({sessionReading.open ? "Regular session" : "Last observation"})</small></h2><Link href="/my-investment">All holdings →</Link></div>
+
+      {tiles.length?<div className={heat.investmentTreemapGrid}>{tileRows.map((row,rowIndex)=><div className={heat.investmentTreemapRow} key={rowIndex}>{row.map(({tile:{row,change,asOf,index},weight})=>{
         const symbol=String(row.ticker??"").trim().toUpperCase();
         return <Link key={String(row.holding_key??index)} href={"/chart/"+encodeURIComponent(symbol)} className={heat.mapTile} data-tone={change===null||change===0?"neutral":change>0?"positive":"negative"} style={{flexGrow:weight,flexBasis:0,backgroundColor:"color-mix(in srgb, var(--heat-color) "+(change===null?8:Math.round(25+50*Math.abs(change)/max))+"%, var(--panel))"}} title={asOf?"Alpaca IEX · "+asOf+" · Daily price return · Tile width reflects daily percentage movement":"Independent quote unavailable"}>
-          <div className={heat.tileHeading}><strong>{symbol}</strong><CompanyLogo symbol={symbol} size={24}/></div>
-          <span className={heat.mapChange}>{pct(change)}</span><small>{money(value)}</small>
+          <div className={heat.tileHeading}><strong>{symbol}</strong></div>
+          <span className={heat.mapChange}>{change === null ? <abbr title="Price change unavailable">—</abbr> : pct(change)}</span>
         </Link>;
       })}</div>)}</div>:<p className={styles.empty} role="status">{data?"No actual holdings.":message||"Private portfolio unavailable."}</p>}
-      <p className={styles.provenance}>Alpaca IEX · {valuation?.covered??0}/{holdings.length} prices covered · Last request: {priceTime??"Unavailable"}</p>
+      <p className={styles.provenance}>Alpaca IEX · {valuation?.covered??0}/{holdings.length} prices covered · Last request: {priceTime ? sessionClock.format(new Date(priceTime)) + " EAT" : "Unavailable"}</p>
     </section>
+    {market}
+    {attention}
   </div>;
 }

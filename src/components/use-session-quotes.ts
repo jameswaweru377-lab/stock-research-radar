@@ -5,7 +5,7 @@ import {marketSnapshotEvidence} from "../lib/market/snapshot-display";
 import {marketSessionOpen} from "../lib/studio/market-session";
 
 /** A bounded quote-only refresh, independent of financial screening and AI. */
-export function useSessionQuoteReading(symbols:readonly string[],interval=600_000){
+export function useSessionQuoteReading(symbols:readonly string[],interval=600_000,readClosedSnapshot=false){
  const key=[...new Set(symbols.filter(s=>/^[A-Z][A-Z0-9.-]{0,9}$/.test(s)))].slice(0,40).sort().join(",");
  const [state,setState]=useState<{key:string;quotes:Record<string,unknown>;now:number}>({key:"",quotes:{},now:0});
  useEffect(()=>{
@@ -16,7 +16,7 @@ export function useSessionQuoteReading(symbols:readonly string[],interval=600_00
    if(controller.signal.aborted||document.visibilityState!=="visible")return;
    const now=Date.now();
    setState(s=>({...s,now}));
-   if(!marketSessionOpen(new Date(now))||!list.length||inFlight||now-last<interval)return;
+   if((!marketSessionOpen(new Date(now)) && (!readClosedSnapshot || last !== 0)) || !list.length || inFlight || now-last<interval)return;
    last=now;inFlight=true;
    const quotes:Record<string,unknown>={};
    try{
@@ -39,7 +39,7 @@ export function useSessionQuoteReading(symbols:readonly string[],interval=600_00
   const timer=window.setInterval(tick,60_000);
   document.addEventListener("visibilitychange",tick);
   return ()=>{controller.abort();window.clearInterval(timer);document.removeEventListener("visibilitychange",tick);};
- },[key,interval]);
+ },[key,interval,readClosedSnapshot]);
  const reading=useMemo(()=>{
   const result:Record<string,SessionQuote>={};
   const snapshots:Record<string,NonNullable<ReturnType<typeof marketSnapshotEvidence>>>={};
