@@ -91,7 +91,7 @@ export function CryptoMarketWorkspace({chartSymbol}: {chartSymbol?:CryptoPair} =
   const quoteData=selectLatestCryptoQuote(stream.quote,selected??null);
   const latestQuote=quoteData?{asOf:quoteData.asOf,midpoint:quoteData.bid/2+quoteData.ask/2}:null;
   const quoteFresh=quoteData!==null&&cryptoObservationStatus(quoteData.asOf,now)==="current";
-  const quoteStreamActive=quoteData?.source==="stream"&&streamReady&&stream.receivedAt!==null&&now-stream.receivedAt<=30000;
+  const quoteStreamActive=quoteData?.source==="stream"&&streamReady&&stream.receivedAt!==null&&now-stream.receivedAt<=30000&&now-Date.parse(quoteData.asOf)<=5000;
   const quoteStatus: "LIVE"|"SNAPSHOT"|"STALE"|"LAST"=quoteFresh?(quoteStreamActive?"LIVE":quoteData.source==="stream"?"LAST":"SNAPSHOT"):"STALE";
   const quoteSpread=quoteData?quoteData.ask-quoteData.bid:null;
   const quoteMidpoint=quoteData?(quoteData.bid/2+quoteData.ask/2):null;
