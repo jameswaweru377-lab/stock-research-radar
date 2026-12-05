@@ -2,12 +2,12 @@
 
 import {useEffect,useState} from "react";
 import type {CryptoPair} from "../lib/market/crypto-market";
-import {positive,type ChartTrade} from "../lib/market/chart-intervals";
+import {positive,type ChartTrade,type ChartQuote} from "../lib/market/chart-intervals";
 
 type StreamQuote={t:string;bp:number;ap:number};
 type Connection="connecting"|"ready"|"fallback"|"paused";
-type StreamState={symbol:CryptoPair;connection:Connection;reason:string|null;trades:ChartTrade[];quote:StreamQuote|null;latestTradeAt:number|null};
-const initial=(symbol:CryptoPair):StreamState=>({symbol,connection:"connecting",reason:null,trades:[],quote:null,latestTradeAt:null});
+type StreamState={symbol:CryptoPair;connection:Connection;reason:string|null;trades:ChartTrade[];quotes:ChartQuote[];quote:StreamQuote|null;latestTradeAt:number|null};
+const initial=(symbol:CryptoPair):StreamState=>({symbol,connection:"connecting",reason:null,trades:[],quotes:[],quote:null,latestTradeAt:null});
 
 export function useCryptoStream(symbol:CryptoPair,enabled:boolean){
  const [state,setState]=useState<StreamState>(()=>initial(symbol));
@@ -71,7 +71,10 @@ export function useCryptoStream(symbol:CryptoPair,enabled:boolean){
       if(msg.type==="quote"&&positive(t.bp)&&positive(t.ap)&&t.ap>=t.bp)setState(old=>{
        const current=old.symbol===symbol?old:initial(symbol);
        const currentTime=current.quote?Date.parse(current.quote.t):NaN,incomingTime=Date.parse(t.t);
-       return Number.isFinite(currentTime)&&Number.isFinite(incomingTime)&&currentTime>incomingTime?current:{...current,quote:{t:t.t,bp:t.bp,ap:t.ap}};
+       const latest=Number.isFinite(currentTime)&&Number.isFinite(incomingTime)&&currentTime>incomingTime?current.quote:{t:t.t,bp:t.bp,ap:t.ap};
+       const last=current.quotes.at(-1);
+       const duplicate=!!last&&last.t===t.t&&last.bp===t.bp&&last.ap===t.ap;
+       return {...current,quote:latest,quotes:duplicate?current.quotes:[...current.quotes,{t:t.t,bp:t.bp,ap:t.ap}].slice(-10000)};
       });
      }catch{/* Ignore malformed provider events. */}
     };

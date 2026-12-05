@@ -3,6 +3,7 @@ import {readCryptoMarket,readCryptoQuotes} from "./crypto-market.server";
 const now=Date.parse("2026-12-05T03:50:00Z");
 const snap={snapshots:{"BTC/USD":{latestQuote:{bp:100,ap:102,t:"2026-12-05T03:49:49Z"}}}};
 const bars={bars:{"BTC/USD":[{t:"2026-12-05T03:49:00Z",o:100,h:102,l:99,c:101,v:.1}]}};
+const historyQuotes={quotes:{"BTC/USD":[{t:"2026-12-05T03:49:40.100Z",bp:100,ap:102},{t:"2026-12-05T03:49:41.100Z",bp:101,ap:103}]}};
 afterEach(()=>vi.unstubAllEnvs());
 function creds(){vi.stubEnv("ALPACA_API_KEY","test-key");vi.stubEnv("ALPACA_API_SECRET","test-secret");}
 describe("bounded crypto provider requests",()=>{
@@ -24,13 +25,47 @@ describe("bounded crypto provider requests",()=>{
   expect(new URL(String(fetcher.mock.calls[1][0])).searchParams.get("limit")).toBe("125");
   expect(JSON.stringify(result)).not.toContain("test-secret");
  });
+ it("loads historical quote updates for second candles alongside executed trades",async()=>{
+  creds();
+  const fetcher=vi.fn<typeof fetch>().mockImplementation(async input=>{
+   const path=new URL(String(input)).pathname;
+   return path.endsWith("/snapshots")?Response.json(snap):path.endsWith("/trades")?Response.json({trades:{"BTC/USD":[{t:"2026-12-05T03:49:40.200Z",p:101,s:.1}]}}):Response.json(historyQuotes);
+  });
+  const result=await readCryptoMarket("BTC/USD","5s",fetcher,()=>now);
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  expect(result).toMatchObject({status:"ok",chart:{quotes:historyQuotes.quotes["BTC/USD"],error:null}});
+  const quoteCall=fetcher.mock.calls.find(([input])=>new URL(String(input)).pathname.endsWith("/quotes"));
+  expect(quoteCall).toBeDefined();
+  expect(new URL(String(quoteCall![0])).searchParams.get("limit")).toBe("10000");
+  const tradeCall=fetcher.mock.calls.find(([input])=>new URL(String(input)).pathname.endsWith("/trades"));
+  expect(tradeCall).toBeDefined();
+  expect(new URL(String(tradeCall![0])).searchParams.get("limit")).toBe("10000");
+  expect(new URL(String(quoteCall![0])).searchParams.get("start")).toBe(new Date(now-15*60_000).toISOString());
+ });
+ it("falls back to genuine trade candles if historical quote data is unavailable",async()=>{
+  creds();
+  const fetcher=vi.fn<typeof fetch>().mockImplementation(async input=>{
+   const path=new URL(String(input)).pathname;
+   return path.endsWith("/snapshots")?Response.json(snap):path.endsWith("/trades")?Response.json({trades:{"BTC/USD":[{t:"2026-12-05T03:49:40.200Z",p:101,s:.1}]}}):new Response("",{status:403});
+  });
+  const result=await readCryptoMarket("BTC/USD","1s",fetcher,()=>now);
+  expect(result.status).toBe("ok");
+  expect(result.chart.error).toBeNull();
+  expect(result.chart.trades).toHaveLength(1);
+  expect(result.chart.quotes).toEqual([]);
+ });
  it("returns partial coverage and rate-limit notice without inventing missing chart data",async()=>{
   creds();
-  const fetcher=vi.fn<typeof fetch>().mockImplementation(async input=>String(input).includes("/snapshots?")?Response.json(snap):new Response("",{status:429}));
+  const fetcher=vi.fn<typeof fetch>().mockImplementation(async input=>{
+   const path=new URL(String(input)).pathname;
+   return path.endsWith("/snapshots")?Response.json(snap):new Response("",{status:429});
+  });
   const r=await readCryptoMarket("BTC/USD","1s",fetcher,()=>now);
-  expect(r).toMatchObject({status:"partial",rateLimited:true,chart:{bars:[],error:expect.stringContaining("rate limit")}});
+  expect(r).toMatchObject({status:"partial",rateLimited:true,chart:{bars:[],quotes:[],error:expect.stringContaining("rate limit")}});
   expect(new URL(String(fetcher.mock.calls[1][0])).pathname).toBe("/v1beta3/crypto/us/trades");
-  expect(new URL(String(fetcher.mock.calls[1][0])).searchParams.get("limit")).toBe("2000");
+  expect(new URL(String(fetcher.mock.calls[1][0])).searchParams.get("limit")).toBe("10000");
+  expect(new URL(String(fetcher.mock.calls[2][0])).pathname).toBe("/v1beta3/crypto/us/quotes");
+  expect(new URL(String(fetcher.mock.calls[2][0])).searchParams.get("limit")).toBe("10000");
  });
  it("does not fetch without configured credentials or follow redirect locations",async()=>{
   vi.stubEnv("ALPACA_API_KEY","");vi.stubEnv("ALPACA_API_SECRET","");

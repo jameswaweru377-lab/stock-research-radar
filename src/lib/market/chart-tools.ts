@@ -58,4 +58,8 @@ export function parseDrawings(value:unknown):Drawing[]{
  return value.slice(-100).flatMap(d=>d&&typeof d==="object"&&drawingKinds.includes(d.kind)&&point(d.a)&&point(d.b)?[{kind:d.kind,a:{timestamp:d.a.timestamp,price:d.a.price},b:{timestamp:d.b.timestamp,price:d.b.price}}]:[]);
 }
 export function drawingChange(a:number,b:number){return {difference:b-a,percent:a===0?null:(b-a)/a*100};}
-export function chartCsv(bars:ChartBar[]){return ["timestamp,open,high,low,close,volume",...bars.map(b=>[b.timestamp,b.open,b.high,b.low,b.close,b.volume].join(","))].join("\n");}
+export function chartCsv(bars:ChartBar[]){
+ const quoteBased=bars.some(bar=>typeof bar.quoteUpdates==="number");
+ const header=quoteBased?"timestamp,open,high,low,close,trade_volume,quote_updates,price_basis":"timestamp,open,high,low,close,volume";
+ return [header,...bars.map(bar=>[bar.timestamp,bar.open,bar.high,bar.low,bar.close,bar.volume,...(quoteBased?[bar.quoteUpdates??0,"bid_ask_midpoint"]:[])].join(","))].join("\n");
+}

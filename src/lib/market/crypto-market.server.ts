@@ -1,11 +1,11 @@
 import { fetchWithoutRedirect } from "../fetch-without-redirect";
-import { cryptoPairs, cryptoSource, cryptoChartWindow, isFastCryptoInterval, normalizeCryptoSnapshots, normalizeCryptoChart, type CryptoPair, type CryptoInterval, type CryptoReading } from "./crypto-market";
+import { cryptoPairs, cryptoSource, cryptoChartWindow, isFastCryptoInterval, normalizeCryptoSnapshots, normalizeCryptoChart, normalizeCryptoQuotes, type CryptoPair, type CryptoInterval, type CryptoReading } from "./crypto-market";
 
 const base = "https://data.alpaca.markets/v1beta3/crypto/us/";
 class CryptoProviderError extends Error {
   constructor(message: string, readonly rateLimited = false) { super(message); }
 }
-async function provider(path: "snapshots" | "trades" | "bars", params: Record<string,string>, fetcher: typeof fetch) {
+async function provider(path: "snapshots" | "trades" | "quotes" | "bars", params: Record<string,string>, fetcher: typeof fetch) {
   const key = process.env.ALPACA_API_KEY;
   const secret = process.env.ALPACA_API_SECRET;
   if (!key || !secret) throw new CryptoProviderError("Alpaca market data is not configured.");
@@ -29,22 +29,29 @@ export async function readCryptoMarket(symbol: CryptoPair, interval: CryptoInter
   const fast = isFastCryptoInterval(interval);
   const through = fast ? start : Math.floor(start / 60_000) * 60_000 - 1;
   const timeframe = interval === "1h" ? "1Hour" : interval.slice(0,-1)+"Min";
-  const [snapshotResult, chartResult] = await Promise.allSettled([
+  const quoteCandles=interval.endsWith("s");
+  const [snapshotResult, chartResult, historyQuoteResult] = await Promise.allSettled([
     provider("snapshots", {symbols:cryptoPairs.map(p=>p.symbol).join(",")}, fetcher),
     includeChart ? provider(fast ? "trades" : "bars", {
-      symbols:symbol, ...cryptoChartWindow(interval, start), end:new Date(through).toISOString(), sort:"desc", limit:fast?"2000":"125",
+      symbols:symbol, ...cryptoChartWindow(interval, start), end:new Date(through).toISOString(), sort:"desc", limit:fast?(quoteCandles?"10000":"2000"):"125",
       ...(!fast ? {timeframe} : {}),
     }, fetcher) : Promise.resolve(null),
+    includeChart && quoteCandles ? provider("quotes",{
+      symbols:symbol,...cryptoChartWindow(interval,start),end:new Date(through).toISOString(),sort:"desc",limit:"10000",
+    },fetcher) : Promise.resolve(null),
   ]);
   const now = clock();
   const quotes = snapshotResult.status === "fulfilled" ? normalizeCryptoSnapshots(snapshotResult.value, now) : [];
   const normalized = chartResult.status === "fulfilled" ? normalizeCryptoChart(chartResult.value, symbol, interval, now) : {bars:[],bounded:false,asOf:null};
+  const historyQuotes = quoteCandles && historyQuoteResult.status === "fulfilled"
+    ? normalizeCryptoQuotes(historyQuoteResult.value,symbol,interval,now) : {quotes:[],bounded:false};
+  const hasChartData=normalized.bars.length>0||historyQuotes.quotes.length>0;
   const quoteError = quotes.length ? null : reason(snapshotResult, "No valid crypto quotes returned by Alpaca.");
-  const chartError = !includeChart || normalized.bars.length ? null : reason(chartResult, "No verified observations for this interval.");
-  const rateLimited = [snapshotResult,chartResult].some(r=>r.status === "rejected" && r.reason instanceof CryptoProviderError && r.reason.rateLimited);
-  return {status:quotes.length && (!includeChart || normalized.bars.length) ? "ok" : quotes.length || normalized.bars.length ? "partial" : "unavailable",
+  const chartError = !includeChart || hasChartData ? null : reason(chartResult, "No verified observations for this interval.");
+  const rateLimited = [snapshotResult,chartResult,historyQuoteResult].some(r=>r.status === "rejected" && r.reason instanceof CryptoProviderError && r.reason.rateLimited);
+  return {status:quotes.length && (!includeChart || hasChartData) ? "ok" : quotes.length || hasChartData ? "partial" : "unavailable",
     source:cryptoSource, retrievedAt:new Date(now).toISOString(), adjustmentMethod:"raw", quotes, quoteError,
-    chart:{symbol,interval,...normalized,through,error:chartError}, rateLimited};
+    chart:{symbol,interval,...normalized,...(quoteCandles?{quotes:historyQuotes.quotes,bounded:normalized.bounded||historyQuotes.bounded}:{}),through,error:chartError}, rateLimited};
 }
 
 /** The market tab needs a single batched snapshot, not an unused chart request. */

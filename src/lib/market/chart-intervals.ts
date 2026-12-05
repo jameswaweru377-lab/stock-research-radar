@@ -8,8 +8,9 @@ export const chartGroups = [
  {label:"Price ranges (USD cents)",items:["1R","10R","100R","1000R"]},
 ] as const;
 export const validInterval=(v:string)=>chartGroups.some(g=>(g.items as readonly string[]).includes(v));
-export type ChartBar={timestamp:string;open:number;high:number;low:number;close:number;volume:number};
+export type ChartBar={timestamp:string;open:number;high:number;low:number;close:number;volume:number;quoteUpdates?:number};
 export type ChartTrade={t:string;p:number;s:number};
+export type ChartQuote={t:string;bp:number;ap:number};
 export const positive=(n:unknown):n is number=>typeof n==="number"&&Number.isFinite(n)&&n>0;
 export function aggregateTrades(trades:ChartTrade[],interval:string):ChartBar[]{
  const n=Number(interval.slice(0,-1)),ticks=interval.endsWith("T");

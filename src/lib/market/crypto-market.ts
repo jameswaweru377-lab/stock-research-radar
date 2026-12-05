@@ -1,4 +1,4 @@
-import { aggregateTrades, parseBars, positive, type ChartBar, type ChartTrade } from "./chart-intervals";
+import { aggregateTrades, parseBars, positive, type ChartBar, type ChartTrade, type ChartQuote } from "./chart-intervals";
 
 export const cryptoPairs = [
   { symbol: "BTC/USD", name: "Bitcoin" }, { symbol: "ETH/USD", name: "Ethereum" },
@@ -47,7 +47,7 @@ export function selectLatestCryptoQuote(streamQuote:{t:string;bp:number;ap:numbe
 export type CryptoReading = {
   status: "ok" | "partial" | "unavailable"; source: string; retrievedAt: string;
   adjustmentMethod: "raw"; quotes: CryptoQuote[]; quoteError: string | null;
-  chart: { symbol: CryptoPair; interval: CryptoInterval; bars: ChartBar[]; bounded: boolean; asOf: string | null; error: string | null; trades?: ChartTrade[]; through?: number };
+  chart: { symbol: CryptoPair; interval: CryptoInterval; bars: ChartBar[]; bounded: boolean; asOf: string | null; error: string | null; trades?: ChartTrade[]; quotes?: ChartQuote[]; through?: number };
   rateLimited: boolean;
 };
 
@@ -75,8 +75,58 @@ export function normalizeCryptoSnapshots(payload: unknown, now: number): CryptoQ
 }
 
 export function cryptoChartWindow(interval: CryptoInterval, now: number) {
-  const minutes = isFastCryptoInterval(interval) ? 15 : interval === "1h" ? 120 * 60 : Number(interval.slice(0, -1)) * 120;
+  const seconds = interval.endsWith("s") ? Number(interval.slice(0,-1)) : 0;
+  const minutes = seconds ? Math.max(15,seconds*2) : isFastCryptoInterval(interval) ? 15 : interval === "1h" ? 120 * 60 : Number(interval.slice(0, -1)) * 120;
   return {start: new Date(now - minutes * MINUTE).toISOString(), end: new Date(now).toISOString()};
+}
+
+/** Normalize Alpaca's historical bid/ask updates for second-level midpoint candles. */
+export function normalizeCryptoQuotes(payload:unknown,symbol:CryptoPair,interval:CryptoInterval,now:number):{quotes:ChartQuote[];bounded:boolean}{
+  const raw=obj(payload),items=obj(raw?.quotes)?.[symbol],start=Date.parse(cryptoChartWindow(interval,now).start);
+  const seen=new Set<string>();
+  const quotes:ChartQuote[]=[];
+  if(Array.isArray(items))for(const value of items){
+    const row=obj(value);
+    if(!row||!validStamp(row.t,now)||Date.parse(row.t)<start||!positive(row.bp)||!positive(row.ap)||row.ap<row.bp)continue;
+    const quote={t:row.t,bp:row.bp,ap:row.ap},key=quote.t+"|"+quote.bp+"|"+quote.ap;
+    if(seen.has(key))continue;
+    seen.add(key);quotes.push(quote);
+  }
+  quotes.sort((a,b)=>Date.parse(a.t)-Date.parse(b.t)||a.t.localeCompare(b.t));
+  const bounded=Boolean(raw?.next_page_token)||quotes.length>10_000;
+  return {quotes:quotes.slice(-10_000),bounded};
+}
+
+/** Build second-level OHLC from actual bid/ask midpoint updates.
+ * Trade volume remains a separate, independently aggregated executed-trade measure. */
+export function aggregateQuoteBars(quotes:ChartQuote[],trades:ChartTrade[],interval:CryptoInterval,now=Date.now()):ChartBar[]{
+  if(!interval.endsWith("s")||!validCryptoInterval(interval)||!Number.isFinite(now))return [];
+  const seconds=Number(interval.slice(0,-1)),step=seconds*1000;
+  const uniqueQuotes=new Map<string,ChartQuote>();
+  for(const quote of quotes){
+    if(!validStamp(quote.t,now)||!positive(quote.bp)||!positive(quote.ap)||quote.ap<quote.bp)continue;
+    const key=quote.t+"|"+quote.bp+"|"+quote.ap;uniqueQuotes.set(key,quote);
+  }
+  const ordered=[...uniqueQuotes.values()].sort((a,b)=>Date.parse(a.t)-Date.parse(b.t)||a.t.localeCompare(b.t));
+  const grouped=new Map<number,ChartBar>();
+  for(const quote of ordered){
+    const at=Date.parse(quote.t),bucket=Math.floor(at/step)*step,midpoint=quote.bp/2+quote.ap/2;
+    const bar=grouped.get(bucket);
+    if(!bar)grouped.set(bucket,{timestamp:new Date(bucket).toISOString(),open:midpoint,high:midpoint,low:midpoint,close:midpoint,volume:0,quoteUpdates:1});
+    else{bar.high=Math.max(bar.high,midpoint);bar.low=Math.min(bar.low,midpoint);bar.close=midpoint;bar.quoteUpdates=(bar.quoteUpdates??0)+1;}
+  }
+  const volumeByBucket=new Map<number,number>(),uniqueTrades=new Map<string,ChartTrade>();
+  for(const trade of trades){
+    if(!validStamp(trade.t,now)||!positive(trade.p)||!positive(trade.s))continue;
+    const stamp=trade.t.replace(/(?:\.(\d+))?Z$/,(_,fraction:string|undefined)=>"."+((fraction??"").padEnd(9,"0"))+"Z");
+    uniqueTrades.set(stamp+"|"+trade.p+"|"+trade.s,{...trade,t:stamp});
+  }
+  for(const trade of uniqueTrades.values()){
+    const bucket=Math.floor(Date.parse(trade.t)/step)*step;
+    if(grouped.has(bucket))volumeByBucket.set(bucket,(volumeByBucket.get(bucket)??0)+trade.s);
+  }
+  for(const [bucket,bar] of grouped)bar.volume=volumeByBucket.get(bucket)??0;
+  return [...grouped.values()].sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp));
 }
 
 export function normalizeCryptoChart(payload: unknown, symbol: CryptoPair, interval: CryptoInterval, now: number): Pick<CryptoReading["chart"], "bars" | "bounded" | "asOf" | "trades"> {
@@ -108,7 +158,7 @@ export function normalizeCryptoChart(payload: unknown, symbol: CryptoPair, inter
 // Merge the historical trade window with stream/snapshot observations by exact trade identity.
 // For slower intervals, REST bars cover only through the requested closed-minute boundary.
 export function liveCryptoBars(interval: CryptoInterval, base: ChartBar[], historical: ChartTrade[],
-  observed: ChartTrade[], now: number, through = 0): ChartBar[] {
+  observed: ChartTrade[], now: number, through = 0, historicalQuotes:ChartQuote[] = [], observedQuotes:ChartQuote[] = []): ChartBar[] {
   const trades = new Map<string, ChartTrade>();
   const start = Date.parse(cryptoChartWindow(interval, now).start);
   for (const t of [...historical, ...observed]) {
@@ -118,6 +168,11 @@ export function liveCryptoBars(interval: CryptoInterval, base: ChartBar[], histo
     trades.set(stamp+"|"+t.p+"|"+t.s, {...t,t:stamp});
   }
   const sorted = [...trades.values()].sort((a,b)=>a.t.localeCompare(b.t));
+  if(interval.endsWith("s")){
+    const recentQuotes=[...historicalQuotes,...observedQuotes].filter(q=>validStamp(q.t,now)&&Date.parse(q.t)>=start);
+    const quoteBars=aggregateQuoteBars(recentQuotes,sorted,interval,now);
+    if(quoteBars.length)return quoteBars.slice(-120);
+  }
   if (isFastCryptoInterval(interval)) return sorted.length ? aggregateTrades(sorted,interval).slice(-120) : base;
   const step = interval === "1h" ? 60 * MINUTE : Number(interval.slice(0,-1)) * MINUTE;
   const merged = new Map(base.map(b=>[Date.parse(b.timestamp),{...b}]));
