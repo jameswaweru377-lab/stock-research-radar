@@ -1,7 +1,7 @@
 "use client";
 import {useMemo,useState} from "react";
-import {runCrossStockWalkForward,type CrossStockWalkForwardReport} from "@/lib/market/cross-stock-walk-forward";
-import type {BacktestStrategy} from "@/lib/market/chart-backtest";
+import {runCrossStockWalkForward,type CrossStockWalkForwardReport} from "../lib/market/cross-stock-walk-forward";
+import type {BacktestStrategy} from "../lib/market/chart-backtest";
 import type {BacktestHorizon} from "@/lib/market/chart-backtest";
 const DEFAULT_SYMBOLS="AAPL, MSFT, NVDA, AMZN, META, JPM, XOM, COST, WMT, CAT, GE, AVGO, TSM, PLTR, COIN, HOOD, SOFI, RKLB, IONQ, MARA, RIVN, CCL, SMCI, LCID";
 const pct=(value:number|null)=>value===null?"N/A":(value>=0?"+":"")+value.toFixed(2)+"%";
