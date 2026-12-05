@@ -258,11 +258,11 @@ function PortfolioCard({ portfolio, status, market }: { portfolio: PaperSummary 
 type StudioState = "loading" | "ready" | "error" | "refreshing";
 type DashboardViewProps = { snapshot: StudioSnapshot | null; state: StudioState; portfolio: PaperSummary | null; portfolioStatus?: string; onRefresh: () => void; refreshDisabled: boolean; riskStatus?:string; quotes?:Record<string,SessionQuote>;paperMarket?:PaperMarketReading };
 export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatus, onRefresh, refreshDisabled, riskStatus, quotes,paperMarket }: DashboardViewProps) {
-  return <div className={styles.dashboard}>
+  return <div className={styles.dashboard} data-terminal-dashboard>
     <header className={styles.workspaceMeta}><div><h1>Overview</h1></div><div className={styles.workspaceStatus}><span className={styles.statusLabel} role="status" data-tone={state === "error" || (state === "ready" && snapshot?.report.status === "partial") ? "caution" : state === "ready" ? "positive" : "neutral"}><span aria-hidden="true"/>{state === "loading" ? "Gathering data…" : state === "refreshing" ? "Refreshing evidence…" : state === "error" ? (snapshot ? "Refresh unavailable · last verified snapshot" : "Research data unavailable") : snapshot?.report.status === "partial" ? "Partial evidence" : "Research snapshot ready"}</span>{snapshot && <time dateTime={snapshot.generatedAt}>Updated {timestamp(snapshot.generatedAt)}</time>}<button className={styles.refreshButton} type="button" aria-label="Refresh research snapshot" title={refreshDisabled ? "Refreshes are bounded to prevent excessive provider requests" : "Refresh evidence"} onClick={onRefresh} disabled={refreshDisabled}><Icon name="refresh" size={16}/><span>Refresh</span></button></div></header>
     <InvestmentOverview paper={<PortfolioCard portfolio={portfolio} status={portfolioStatus} market={paperMarket}/>}/>
     {riskStatus && <p className={styles.source} role="status">{riskStatus}</p>}
-    <div className={styles.overviewGrid}>
+    <div className={styles.overviewGrid} data-terminal-overview-grid>
       <ScoreComparison companies={snapshot?.companies ?? []}/>
       <Shortlist companies={snapshot?.companies ?? []} discovery={snapshot?.discovery} quotes={quotes}/>
       <MarketCard market={snapshot?.market ?? null} companies={snapshot?.companies ?? []} quotes={quotes}/>
