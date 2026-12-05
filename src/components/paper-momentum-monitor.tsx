@@ -106,7 +106,7 @@ export function PaperMoverRows({rows,readings,now,paused=false,marketState="regu
         <div className="flex flex-wrap items-baseline gap-2 sm:block">
           <span className="font-semibold tabular-nums">{money(row.trade?.price??row.rankPrice??null)}</span>
           <span className="muted block text-[10px]">{row.trade?"IEX trade":row.rankPrice!=null?(paused?"Last ranking price ":"Screener price ")+money(row.rankPrice):"IEX trade unavailable"}</span>
-          <span className="block text-xs font-medium tabular-nums text-emerald-500">{pct(row.dailyChangePct)} <span className="muted font-normal">{paused?"Ranking move":"Screener move"}</span></span>
+          <span className="block text-xs font-medium tabular-nums text-emerald-500">{pct(row.dailyChangePct)} <span className="muted font-normal">{paused&&(marketState==="pre-market"||marketState==="after-hours")?"Extended-hours move":paused&&marketState==="overnight"?"Overnight ranking move":paused?"Last session move":"Screener move"}</span></span>
           <span className="muted block text-[10px]">{row.trade?"Trade age "+age(row.trade.at,now):"No live trade"}</span>
         </div>
         <div className="flex items-center gap-2 sm:block">
