@@ -14,6 +14,14 @@ async function verifyTicket(ticket,secret){
 export default {async fetch(request,env){
  const url=new URL(request.url);
  if(url.pathname==="/health")return json({status:"ok",service:"shared-market-stream",feed:"Alpaca IEX",cryptoFeed:"Alpaca US crypto"});
+ if(url.pathname==="/validate-ticket"){
+  if(request.method!=="POST")return json({ok:false,reason:"POST required."},405);
+  if(!env.ALPACA_API_SECRET)return json({ok:false,reason:"Market stream signing key is not configured."},503);
+  let body;try{body=await request.json();}catch{return json({ok:false,reason:"Invalid ticket validation request."},400);}
+  const ticket=typeof body?.ticket==="string"?await verifyTicket(body.ticket,env.ALPACA_API_SECRET):null;
+  if(!ticket)return json({ok:false,reason:"Stream ticket is invalid or expired."},401);
+  return json({ok:true,symbol:ticket.symbol,expiresAt:ticket.exp});
+ }
  if(url.pathname!=="/connect"||request.headers.get("Upgrade")?.toLowerCase()!=="websocket")return json({error:"WebSocket upgrade required."},426);
  if(!env.ALPACA_API_KEY||!env.ALPACA_API_SECRET||!env.MARKET_HUB)return json({error:"Market stream service is not configured."},503);
  const ticket=await verifyTicket(url.searchParams.get("ticket")??"",env.ALPACA_API_SECRET);
