@@ -101,10 +101,11 @@ export function CryptoMarketWorkspace({chartSymbol}: {chartSymbol?:CryptoPair} =
   const quoteMidpoint=quoteData?(quoteData.bid/2+quoteData.ask/2):null;
   const quotePanel=quoteData&&quoteSpread!==null&&quoteMidpoint!==null?{bid:price(quoteData.bid),ask:price(quoteData.ask),spread:price(quoteSpread)+" ("+(quoteSpread/quoteMidpoint*100).toFixed(3)+"%)",updatedAt:time(quoteData.asOf),source:quoteData.source==="stream"?"Alpaca US crypto WebSocket":"Alpaca US crypto snapshot",status:quoteStatus}:null;
   const observed=useMemo(()=>[...(sampled?.symbol===symbol?sampled.trades:[]),...stream.trades],[sampled,symbol,stream.trades]);
+  const observedQuotes=stream.quotes;
   const lastTrade=useMemo(()=>[...(reading?.chart.trades??[]),...observed].sort((a,b)=>a.t.localeCompare(b.t)).at(-1),[reading,observed]);
   const recentTrade=lastTrade&&(!selected?.trade||lastTrade.t>=selected.trade.asOf)?{price:lastTrade.p,asOf:lastTrade.t}:selected?.trade;
   const chartNow=Math.max(now,lastTrade?Date.parse(lastTrade.t):0);
-  const bars=useMemo(()=>liveCryptoBars(interval,reading?.chart.bars??[],reading?.chart.trades??[],observed,chartNow,reading?.chart.through),[interval,reading,observed,chartNow]);
+  const bars=useMemo(()=>liveCryptoBars(interval,reading?.chart.bars??[],reading?.chart.trades??[],observed,chartNow,reading?.chart.through,reading?.chart.quotes??[],observedQuotes),[interval,reading,observed,chartNow,observedQuotes]);
   const liveTrade=streamReady&&isFreshCryptoStreamObservation(stream.latestTradeAt,now);
   const liveQuote=streamReady&&stream.quote!==null&&isFreshCryptoStreamObservation(Date.parse(stream.quote.t),now);
   const liveRecent=liveTrade||liveQuote;
