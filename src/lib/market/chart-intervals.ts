@@ -1,7 +1,7 @@
 
 export const chartGroups = [
  {label:"Ticks",items:["1T","10T","100T","1000T"]},
- {label:"Seconds",items:["1s","5s","10s","15s","30s","45s"]},
+ {label:"Seconds",items:["1s","2s","5s","10s","15s","30s","45s"]},
  {label:"Minutes",items:["1m","2m","3m","5m","10m","15m","30m","45m"]},
  {label:"Hours",items:["1h","2h","3h","4h"]},
  {label:"Days",items:["1d","2d"]},
