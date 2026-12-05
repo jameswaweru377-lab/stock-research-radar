@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chartGeometry, chartWindow, moveChartWindow, zoomChartWindow, chartPrice, pannableChartWindow, movePannableChartWindow } from "./chart-viewport";
+import { chartGeometry, chartWindow, moveChartWindow, zoomChartWindow, chartPrice, chartPriceDomain, pannableChartWindow, movePannableChartWindow } from "./chart-viewport";
 import type { ChartBar } from "./chart-intervals";
 
 const bars: ChartBar[] = Array.from({length: 240}, (_,i)=>({timestamp:new Date(1700000000000+i*1000).toISOString(),open:100,high:101,low:99,close:100,volume:0.1}));
@@ -18,6 +18,21 @@ describe("responsive chart geometry",()=>{
   });
   it("uses the volume space for prices when volume is disabled",()=>{
     expect(chartGeometry(800,500,false).priceBottom).toBeGreaterThan(chartGeometry(800,500,true).priceBottom);
+  });
+  it("fits fast candles tightly while keeping normal intervals more padded",()=>{
+    const observed:ChartBar[]=[{timestamp:"2026-12-05T13:00:00.000Z",open:42000.1,high:42000.5,low:41999.5,close:42000.2,volume:.4}];
+    const fast=chartPriceDomain(observed,"1s");
+    const normal=chartPriceDomain(observed,"1m");
+    expect(fast.low).toBeLessThan(observed[0].low);
+    expect(fast.high).toBeGreaterThan(observed[0].high);
+    expect(fast.high-fast.low).toBeLessThan(normal.high-normal.low);
+  });
+  it("returns a safe domain for an empty chart and flat-price candles",()=>{
+    expect(chartPriceDomain([],"1s")).toEqual({low:0,high:1});
+    const flat:ChartBar[]=[{timestamp:"2026-12-05T13:00:00.000Z",open:42000,high:42000,low:42000,close:42000,volume:0}];
+    const domain=chartPriceDomain(flat,"1s");
+    expect(domain.low).toBeLessThan(42000);
+    expect(domain.high).toBeGreaterThan(42000);
   });
   it("formats fractional cryptocurrency prices without rounding them to zero",()=>{
     expect(chartPrice(.00001234)).toBe("0.00001234");
