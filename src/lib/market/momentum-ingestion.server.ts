@@ -30,6 +30,14 @@ export function selectScanCandidates(bars:Record<string,MomentumBar>,now:Date,pr
  const directional=ranked.filter(b=>!preferred.includes(b.symbol)&&!retained.includes(b.symbol)).slice(0,Math.min(cap,MAX_CANDIDATES)-retained.length-preferred.length-(active.length?2:0)).map(b=>b.symbol);
  const activeFirst=active.filter(b=>!preferred.includes(b.symbol)&&!directional.includes(b.symbol)&&!retained.includes(b.symbol)).slice(0,2).map(b=>b.symbol);
  return [...new Set([...preferred,...activeFirst,...directional,...retained,...ranked.slice(0,10).map(b=>b.symbol),...active.slice(0,6).map(b=>b.symbol),...ranked.map(b=>b.symbol)])].slice(0,cap);
+}
+/** Current-session coverage screen; no older bar may substitute for a missing minute. */
+export function selectHistoryCandidates(symbols:string[],current:Hist,now:Date):string[]{
+ return [...new Set(symbols)].slice(0,MAX_DISCOVERY_CANDIDATES).filter(symbol=>{
+  const bars=current[symbol]??[],latest=bars.at(-1);
+  if(!latest||!completed(latest,now)||latest.close<DEFAULT_MOMENTUM_THRESHOLDS.minPrice||bars.length<6)return false;
+  const tail=bars.slice(-6);
+  return tail.every((bar,i)=>i===0||Date.parse(bar.timestamp)-Date.parse(tail[i-1].timestamp)===MINUTE);
  }).slice(0,MAX_HISTORY_CANDIDATES);
 }
 export function buildScannerObservations(symbols:string[],current:Hist,history:Prior,daily:Daily,splitSymbols:string[],now:Date,premarket:Hist={}):MomentumCandidateObservation[]{
