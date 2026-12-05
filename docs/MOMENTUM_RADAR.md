@@ -156,3 +156,15 @@ Replay uses eight fixed names (AMD, ARQQ, BTQ, CRWV, LAES, NVDA, QBTS, TSLA), se
 Holdout: the any-pattern baseline matched 25/42, 26/42 and 21/39 at 5, 15 and 60 minutes. Pattern plus existing same-direction closed-bar strategy matched 14/27, 17/27 and 17/26. At 15 minutes only 24/42 and 12/27 respectively exceeded the cost allowance. Cross-family and cross-timeframe rules did not consistently improve results. No combination is promoted. All ten additions appeared over the full sample; descending triangle had no holdout observation. Signals overlap and are not independent; no calibrated probabilities, execution profitability, or detection precision/recall can be inferred from this replay.
 
 Reproduce using `node scripts/replay-pattern-agreement.mjs <normalized-history-directory> 2026-12-01`. Aggregate data in `src/lib/market/pattern-agreement-report.json` contains cohort, per-pattern, timeframe and bullish/bearish counts; no raw licensed bars or credentials are committed. Continue prospective validation across market regimes. No subscription or order changes.
+
+
+
+## Market-wide scheduled scanner and persistence (2026-12-05)
+
+The scheduled scanner runs during US regular trading hours on a 15-minute cadence. Vercel Hobby dispatch may be delayed within its documented scheduling window, so the scan ledger accepts the current quarter-hour slot for up to 16 minutes and rejects duplicate claims. The production schedule is defined in `vercel.json`; the route is `GET /api/studio/momentum-cron`.
+
+The ingestion pipeline is deliberately bounded: it requests up to 10,000 eligible active US equity symbols from the configured Alpaca asset directory, screens up to 50 discovery candidates, retrieves additional history for up to 30, and fully assesses up to 12 per scan. The latest persisted feed retains up to 100 signals and their stage-transition events. Scan counts distinguish the eligible directory, requested symbols, fresh bars, candidates, assessments, detections and stored signals. The UI reads the stored feed and scan status; it does not depend on the scheduled job running in the same browser session.
+
+The scheduled endpoint is excluded from interactive owner-login middleware only by its exact path. The route still requires the existing `CRON_SECRET` bearer credential. Lookalike paths are not exempt. The database scan-slot claim remains token-checked and idempotent.
+
+Coverage means the supported eligible asset directory and fresh data returned by the configured Alpaca IEX feed. It does not mean consolidated SIP venue coverage or every US-listed security. IEX is one venue; the faster SIP top-mover monitor remains a separate feed. A scan with stale or missing bars is reported as incomplete rather than treated as a confirmed absence of market activity. The scanner is research-only and does not place orders.
