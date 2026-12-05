@@ -39,3 +39,29 @@ describe("crypto market data on a Saturday",()=>{
   expect(r.bars.map(b=>b.volume)).toEqual([.003,0]);
  });
 });
+
+describe("live crypto candles",()=>{
+ it("extends second candles with actual streamed trades without double counting history",async()=>{
+  const {liveCryptoBars}=await import("./crypto-market");
+  const history=[{t:"2026-12-05T03:49:59.100Z",p:100,s:.2}];
+  const trades=[...history,{t:"2026-12-05T03:49:59.500Z",p:103,s:.3},{t:"2026-12-05T03:50:01.100Z",p:101,s:.1}];
+  expect(liveCryptoBars("1s",[],history,trades,now+2000)).toEqual([
+   {timestamp:"2026-12-05T03:49:59.000Z",open:100,high:103,low:100,close:103,volume:.5},
+   {timestamp:"2026-12-05T03:50:01.000Z",open:101,high:101,low:101,close:101,volume:.1}
+  ]);
+ });
+ it("extends minute candles during the minute and ignores trades already in provider history",async()=>{
+  const {liveCryptoBars}=await import("./crypto-market");
+  const base=[{timestamp:"2026-12-05T03:49:00.000Z",open:100,high:102,low:99,close:101,volume:.5}];
+  const live=[{t:"2026-12-05T03:49:45Z",p:101,s:.1},{t:"2026-12-05T03:50:00.100Z",p:103,s:.2},{t:"2026-12-05T03:50:01.100Z",p:98,s:.3}];
+  expect(liveCryptoBars("1m",base,[],live,now+2000,now)).toEqual([...base,
+   {timestamp:"2026-12-05T03:50:00.000Z",open:103,high:103,low:98,close:98,volume:.5}
+  ]);
+ });
+ it("does not double-count a trade already covered by a partial longer bar",async()=>{
+  const {liveCryptoBars}=await import("./crypto-market");
+  const base=[{timestamp:"2026-12-05T03:45:00.000Z",open:100,high:102,low:99,close:101,volume:.5}];
+  const trades=[{t:"2026-12-05T03:49:45Z",p:101,s:.1},{t:"2026-12-05T03:49:59.500Z",p:105,s:.2}];
+  expect(liveCryptoBars("15m",[{...base[0],timestamp:"2026-12-05T03:45:00.000Z"}],[],trades,now,now-1000)[0]).toMatchObject({open:100,high:105,low:99,close:105,volume:.7});
+ });
+});

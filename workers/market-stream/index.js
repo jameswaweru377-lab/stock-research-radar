@@ -1,5 +1,6 @@
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
-const validSymbol=s=>typeof s==="string"&&/^[A-Z][A-Z0-9.-]{0,14}$/.test(s);
+const cryptoSymbol=s=>["BTC/USD","ETH/USD","SOL/USD","AVAX/USD"].includes(s);
+const validSymbol=s=>typeof s==="string"&&(/^[A-Z][A-Z0-9.-]{0,14}$/.test(s)||cryptoSymbol(s));
 const unb64=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
 async function verifyTicket(ticket,secret){
  try{const [payload,signature,...extra]=ticket.split(".");if(!payload||!signature||extra.length)return null;
@@ -12,18 +13,19 @@ async function verifyTicket(ticket,secret){
 }
 export default {async fetch(request,env){
  const url=new URL(request.url);
- if(url.pathname==="/health")return json({status:"ok",service:"shared-market-stream",feed:"Alpaca IEX"});
+ if(url.pathname==="/health")return json({status:"ok",service:"shared-market-stream",feed:"Alpaca IEX",cryptoFeed:"Alpaca US crypto"});
  if(url.pathname!=="/connect"||request.headers.get("Upgrade")?.toLowerCase()!=="websocket")return json({error:"WebSocket upgrade required."},426);
  if(!env.ALPACA_API_KEY||!env.ALPACA_API_SECRET||!env.MARKET_HUB)return json({error:"Market stream service is not configured."},503);
  const ticket=await verifyTicket(url.searchParams.get("ticket")??"",env.ALPACA_API_SECRET);
  if(!ticket)return json({error:"Stream ticket is invalid or expired."},401);
- const id=env.MARKET_HUB.idFromName("alpaca-iex-global"),internal=new URL("https://market-hub.internal/connect");
+ const id=env.MARKET_HUB.idFromName(cryptoSymbol(ticket.symbol)?"alpaca-crypto-us-global":"alpaca-iex-global"),internal=new URL("https://market-hub.internal/connect");
  internal.searchParams.set("symbol",ticket.symbol);
  return env.MARKET_HUB.get(id).fetch(new Request(internal.toString(),request));
 }};
 export class MarketHub {
  constructor(ctx,env){this.ctx=ctx;this.env=env;this.upstream=null;this.authenticated=false;this.subscribed=new Set();this.retryTimer=null;this.retryAttempt=0;this.stageTimer=null;this.blocked=false;}
  activeSymbols(exclude){return [...new Set(this.ctx.getWebSockets().filter(ws=>ws!==exclude).map(ws=>ws.deserializeAttachment()?.symbol).filter(validSymbol))];}
+ get feed(){return this.activeSymbols().some(cryptoSymbol)?"Alpaca US crypto":"Alpaca IEX";}
  clients(symbol){return this.ctx.getWebSockets().filter(ws=>ws.deserializeAttachment()?.symbol===symbol);}
  send(ws,message){try{ws.send(JSON.stringify(message));}catch{try{ws.close(1011,"send failed");}catch{}}}
  broadcast(symbol,message){for(const ws of this.clients(symbol))this.send(ws,message);}
@@ -32,7 +34,7 @@ export class MarketHub {
   const symbol=new URL(request.url).searchParams.get("symbol");if(!validSymbol(symbol))return json({error:"Invalid symbol."},400);
   const pair=new WebSocketPair(),client=pair[0],server=pair[1];this.ctx.acceptWebSocket(server);server.serializeAttachment({symbol,connectedAt:Date.now()});
   this.send(server,{type:"connecting",symbol});this.ensureUpstream();
-  if(this.authenticated&&this.subscribed.has(symbol))this.send(server,{type:"ready",symbol,feed:"Alpaca IEX"});
+  if(this.authenticated&&this.subscribed.has(symbol))this.send(server,{type:"ready",symbol,feed:this.feed});
   else if(this.authenticated)this.subscribe([symbol]);
   return new Response(null,{status:101,webSocket:client});
  }
@@ -49,10 +51,11 @@ export class MarketHub {
   if(this.blocked||this.activeSymbols().length===0)return;
   if(this.upstream&&(this.upstream.readyState===0||this.upstream.readyState===1))return;
   if(this.retryTimer){clearTimeout(this.retryTimer);this.retryTimer=null;}
-  let socket;try{socket=new WebSocket("wss://stream.data.alpaca.markets/v2/iex");}catch{this.scheduleReconnect("Could not open Alpaca IEX WebSocket.");return;}
+  let socket;try{socket=new WebSocket(this.feed==="Alpaca US crypto"?"wss://stream.data.alpaca.markets/v1beta3/crypto/us":"wss://stream.data.alpaca.markets/v2/iex");}catch{this.scheduleReconnect("Could not open Alpaca market WebSocket.");return;}
   this.upstream=socket;this.authenticated=false;this.subscribed.clear();
-  this.stageTimer=setTimeout(()=>{this.broadcastAll("Alpaca IEX timed out during connection or authentication.");try{socket.close();}catch{}},12_000);
+  this.stageTimer=setTimeout(()=>{this.broadcastAll("Alpaca market stream timed out during connection or authentication.");try{socket.close();}catch{}},12_000);
   socket.addEventListener("message",event=>{
+   if(this.upstream!==socket)return;
    let messages;try{messages=JSON.parse(String(event.data));}catch{return;}if(!Array.isArray(messages))return;
    for(const msg of messages){
     if(msg?.T==="success"&&msg.msg==="connected"){socket.send(JSON.stringify({action:"auth",key:this.env.ALPACA_API_KEY,secret:this.env.ALPACA_API_SECRET}));continue;}
@@ -60,15 +63,15 @@ export class MarketHub {
     if(msg?.T==="error"){const reason="Alpaca stream error "+(msg.code??"")+": "+(msg.msg??"request rejected");this.broadcastAll(reason);
      if([406,409,401,402].includes(msg.code)){this.blocked=true;if(this.stageTimer)clearTimeout(this.stageTimer);this.stageTimer=null;}try{socket.close();}catch{}continue;}
     if(msg?.T==="subscription"){const trades=Array.isArray(msg.trades)?msg.trades:[],quotes=Array.isArray(msg.quotes)?msg.quotes:[];
-     for(const symbol of this.activeSymbols()){if(trades.includes(symbol)&&quotes.includes(symbol))this.broadcast(symbol,{type:"ready",symbol,feed:"Alpaca IEX"});
+     for(const symbol of this.activeSymbols()){if(trades.includes(symbol)&&quotes.includes(symbol))this.broadcast(symbol,{type:"ready",symbol,feed:this.feed});
       else if(trades.includes(symbol)||quotes.includes(symbol))this.broadcast(symbol,{type:"stream-error",reason:"Alpaca acknowledged an incomplete subscription for "+symbol+"."});}continue;}
     if(msg?.T==="t"&&validSymbol(msg.S)&&typeof msg.t==="string"&&Number.isFinite(msg.p)&&msg.p>0&&Number.isFinite(msg.s)&&msg.s>0)this.broadcast(msg.S,{type:"trade",data:{t:msg.t,p:msg.p,s:msg.s}});
     if(msg?.T==="q"&&validSymbol(msg.S)&&typeof msg.t==="string"&&Number.isFinite(msg.bp)&&Number.isFinite(msg.ap)&&msg.bp>0&&msg.ap>=msg.bp)this.broadcast(msg.S,{type:"quote",data:{t:msg.t,bp:msg.bp,ap:msg.ap}});
    }
   });
-  socket.addEventListener("close",event=>{if(this.upstream===socket)this.upstream=null;this.authenticated=false;this.subscribed.clear();if(this.stageTimer)clearTimeout(this.stageTimer);this.stageTimer=null;
-   if(!this.blocked)this.scheduleReconnect("Alpaca IEX connection closed ("+event.code+(event.reason?": "+event.reason:"")+").");});
-  socket.addEventListener("error",()=>{this.broadcastAll("Alpaca IEX WebSocket transport error.");try{socket.close();}catch{}});
+  socket.addEventListener("close",event=>{if(this.upstream!==socket)return;this.upstream=null;this.authenticated=false;this.subscribed.clear();if(this.stageTimer)clearTimeout(this.stageTimer);this.stageTimer=null;
+   if(!this.blocked)this.scheduleReconnect("Alpaca market stream connection closed ("+event.code+(event.reason?": "+event.reason:"")+").");});
+  socket.addEventListener("error",()=>{if(this.upstream!==socket)return;this.broadcastAll("Alpaca market WebSocket transport error.");try{socket.close();}catch{}});
  }
  broadcastAll(reason){for(const symbol of this.activeSymbols())this.broadcast(symbol,{type:"stream-error",reason});}
  scheduleReconnect(reason){this.broadcastAll(reason);if(this.retryTimer||this.blocked||this.activeSymbols().length===0)return;

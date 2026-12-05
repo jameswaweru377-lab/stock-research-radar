@@ -1,4 +1,5 @@
 import { accessCookie, ownerFor, privateEnabled } from "@/lib/private-session";
+import { validCryptoPair } from "../../../../lib/market/crypto-market";
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
 const json=(body:unknown,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"private, no-store, max-age=0","X-Content-Type-Options":"nosniff"}});
@@ -8,7 +9,7 @@ export async function GET(request:Request){
  const url=new URL(request.url),site=request.headers.get("sec-fetch-site"),origin=request.headers.get("origin");
  if(!privateEnabled()||(site!==null&&site!=="same-origin"&&site!=="none")||(origin&&origin!==url.origin))return json({reason:"Stream ticket access is not authorized."},403);
  const symbol=(url.searchParams.get("symbol")??"").toUpperCase();
- if(!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol))return json({reason:"Invalid stock symbol."},400);
+ if(!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)&&!validCryptoPair(symbol))return json({reason:"Invalid market symbol."},400);
  const cookies=request.headers.get("cookie")?.split(";").map(v=>v.trim()).filter(v=>v.startsWith(accessCookie+"="))??[];
  const token=cookies.length===1?cookies[0].slice(accessCookie.length+1):null;
  if(!token||!await ownerFor(token))return json({reason:"Sign in to view the live chart."},401);

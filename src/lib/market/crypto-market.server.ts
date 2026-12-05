@@ -27,11 +27,12 @@ function reason(result: PromiseSettledResult<unknown>, fallback: string) {
 export async function readCryptoMarket(symbol: CryptoPair, interval: CryptoInterval, fetcher: typeof fetch = fetch, clock: () => number = Date.now, includeChart = true): Promise<CryptoReading> {
   const start = clock();
   const fast = isFastCryptoInterval(interval);
+  const through = fast ? start : Math.floor(start / 60_000) * 60_000 - 1;
   const timeframe = interval === "1h" ? "1Hour" : interval.slice(0,-1)+"Min";
   const [snapshotResult, chartResult] = await Promise.allSettled([
     provider("snapshots", {symbols:cryptoPairs.map(p=>p.symbol).join(",")}, fetcher),
     includeChart ? provider(fast ? "trades" : "bars", {
-      symbols:symbol, ...cryptoChartWindow(interval, start), sort:"desc", limit:fast?"2000":"125",
+      symbols:symbol, ...cryptoChartWindow(interval, start), end:new Date(through).toISOString(), sort:"desc", limit:fast?"2000":"125",
       ...(!fast ? {timeframe} : {}),
     }, fetcher) : Promise.resolve(null),
   ]);
@@ -43,7 +44,7 @@ export async function readCryptoMarket(symbol: CryptoPair, interval: CryptoInter
   const rateLimited = [snapshotResult,chartResult].some(r=>r.status === "rejected" && r.reason instanceof CryptoProviderError && r.reason.rateLimited);
   return {status:quotes.length && (!includeChart || normalized.bars.length) ? "ok" : quotes.length || normalized.bars.length ? "partial" : "unavailable",
     source:cryptoSource, retrievedAt:new Date(now).toISOString(), adjustmentMethod:"raw", quotes, quoteError,
-    chart:{symbol,interval,...normalized,error:chartError}, rateLimited};
+    chart:{symbol,interval,...normalized,through,error:chartError}, rateLimited};
 }
 
 /** The market tab needs a single batched snapshot, not an unused chart request. */
