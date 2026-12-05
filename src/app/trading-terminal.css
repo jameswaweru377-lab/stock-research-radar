@@ -50,7 +50,7 @@ body { font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
 .radar-brand,.radar-brand-note,.radar-navigation-line { display:none!important; }
 .radar-utilities { display:flex; align-items:center; gap:7px; }
 .radar-utilities .control { min-height:32px; padding:4px 9px; border-radius:6px; font-size:12px; }
-.radar-utilities select.control { min-width:76px!important; padding-left:9px!important; }
+.radar-utilities select.control { min-width:76px!important; padding-left:27px!important; }
 .radar-utilities .radar-icon-button { min-height:36px; height:36px; width:36px; border-radius:6px; }
 .radar-utilities .sage-search-label { display:inline; font-size:12px; color:var(--sub); white-space:nowrap; }
 .radar-utilities .radar-icon-button[aria-label="Search stocks"] { display:flex; width:auto; gap:8px; padding:0 10px; border:1px solid var(--line); background:var(--panel); }
@@ -100,7 +100,7 @@ body { font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
 [data-terminal-overview-grid] [class*="researchRow"]:last-child { border-bottom:0; }
 [data-terminal-overview-grid] [class*="compactTable"] th { border-bottom:1px solid var(--line); }
 [data-terminal-dashboard] [class*="marketChart"] { max-height:190px; }
-:root[data-theme="dark"] [data-terminal-dashboard] [class*="marketLine"] { stroke:#00d68a; }
+:root[data-theme="dark"] [data-terminal-dashboard] [class*="marketLine"] { stroke:#00d68a; }\n:root[data-theme="dark"] [data-terminal-dashboard] [class*="marketArea"] { fill:#0a392b; }\n:root[data-theme="dark"] [data-terminal-investment-grid] .studio-chart-line { stroke:#00d68a; }\n:root[data-theme="dark"] [data-terminal-investment-grid] .studio-chart-fill { fill:#00d68a; opacity:.12; }
 :root[data-theme="dark"] [data-terminal-dashboard] [class*="marketChart"][data-tone="negative"] [class*="marketLine"] { stroke:#ff5968; }
 :root[data-theme="dark"] [data-terminal-investment-grid] .studio-range button[aria-pressed="true"] { background:#153e61; color:#eaf5ff; border-color:transparent; }
 [data-terminal-investment-grid] [class*="portfolioValues"] { border:0; background:transparent; }
