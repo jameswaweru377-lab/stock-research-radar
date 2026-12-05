@@ -1,14 +1,21 @@
 import type { ChartBar } from "./chart-intervals";
 
 /** Work in CSS pixels, not a scaled desktop canvas. */
-export function chartGeometry(width:number,height:number,volume:boolean,indicatorPanels=0) {
+export function chartGeometry(width:number,height:number,volume:boolean,indicatorPanels=0,fastInterval=false) {
   const left=10, right=Math.max(left+1,width-(width<480?86:104)), top=16;
   const finalBottom=height-34;
-  const indicatorHeight=Math.max(54,Math.min(115,Math.round(height*.17)));
+  // Second/tick charts need the price pane to dominate. Keep volume and
+  // oscillator panes available, but do not let them compress the candles.
+  const indicatorHeight=fastInterval
+    ? Math.max(42,Math.min(68,Math.round(height*.09)))
+    : Math.max(54,Math.min(115,Math.round(height*.17)));
   const volumeBottom=finalBottom-indicatorHeight*indicatorPanels;
-  const priceBottom=volume?volumeBottom-Math.max(48,Math.min(100,Math.round(height*.15))):volumeBottom;
+  const volumeHeight=fastInterval
+    ? Math.max(38,Math.min(68,Math.round(height*.10)))
+    : Math.max(48,Math.min(100,Math.round(height*.15)));
+  const priceBottom=volume?volumeBottom-volumeHeight:volumeBottom;
   return {width,height,left,right,top,priceBottom,volumeBottom,finalBottom,indicatorHeight,capacity:Math.max(8,Math.floor((right-left)/7))};
-}
+ }
 
 export const chartPrice=(value:number)=>value.toLocaleString("en-US",{
   minimumFractionDigits:2,
