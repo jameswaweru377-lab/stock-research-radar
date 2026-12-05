@@ -66,7 +66,8 @@ export function useCryptoStream(symbol:CryptoPair,enabled:boolean){
       });
       if(msg.type==="quote"&&positive(t.bp)&&positive(t.ap)&&t.ap>=t.bp)setState(old=>{
        const current=old.symbol===symbol?old:initial(symbol);
-       return current.quote&&current.quote.t>t.t?current:{...current,receivedAt,quote:{t:t.t,bp:t.bp,ap:t.ap}};
+       const currentTime=current.quote?Date.parse(current.quote.t):NaN,incomingTime=Date.parse(t.t);
+       return Number.isFinite(currentTime)&&Number.isFinite(incomingTime)&&currentTime>incomingTime?current:{...current,receivedAt,quote:{t:t.t,bp:t.bp,ap:t.ap}};
       });
      }catch{/* Ignore malformed provider events. */}
     };

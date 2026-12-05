@@ -29,6 +29,18 @@ export type CryptoQuote = {
   previousClose: number | null; previousCloseAsOf: string | null;
   trade: { price: number; size: number; asOf: string } | null;
 };
+export type DisplayCryptoQuote = {bid:number;ask:number;asOf:string;source:"stream"|"snapshot"};
+
+/** Select the freshest valid top-of-book quote without replacing it with a slower snapshot. */
+export function selectLatestCryptoQuote(streamQuote:{t:string;bp:number;ap:number}|null,snapshot:Pick<CryptoQuote,"bid"|"ask"|"asOf">|null):DisplayCryptoQuote|null{
+  const streamTime=streamQuote?Date.parse(streamQuote.t):NaN;
+  const snapshotTime=snapshot?Date.parse(snapshot.asOf):NaN;
+  const streamValid=!!streamQuote&&Number.isFinite(streamTime)&&positive(streamQuote.bp)&&positive(streamQuote.ap)&&streamQuote.ap>=streamQuote.bp;
+  const snapshotValid=!!snapshot&&Number.isFinite(snapshotTime)&&positive(snapshot.bid)&&positive(snapshot.ask)&&snapshot.ask>=snapshot.bid;
+  if(streamValid&&(!snapshotValid||streamTime>=snapshotTime))return {bid:streamQuote.bp,ask:streamQuote.ap,asOf:streamQuote.t,source:"stream"};
+  if(snapshotValid&&snapshot)return {bid:snapshot.bid,ask:snapshot.ask,asOf:snapshot.asOf,source:"snapshot"};
+  return null;
+}
 export type CryptoReading = {
   status: "ok" | "partial" | "unavailable"; source: string; retrievedAt: string;
   adjustmentMethod: "raw"; quotes: CryptoQuote[]; quoteError: string | null;
