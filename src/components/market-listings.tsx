@@ -42,7 +42,7 @@ export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true
       <th scope="row"><Link href={"/chart/"+encodeURIComponent(row.symbol)} prefetch={false} className="flex items-center gap-2"><CompanyLogo symbol={row.symbol} size={26}/><strong>{row.symbol}</strong></Link></th>
       <td title={row.exchange}>{row.name}</td>
       {extended ? <>
-        <td className="tabular-nums">{observation?format(observation.price):"Unavailable"}{indicative&&<small className="muted block">Indicative midpoint</small>}</td>
+        <td className="tabular-nums">{observation?format(observation.price):"—"}{indicative&&<small className="muted block">Indicative midpoint</small>}</td>
         <td>{observation?.session ?? "—"}</td>
         <td>{observationAt?<time dateTime={observationAt}>{time(observationAt)}{feedLabel ? " · " + feedLabel : ""}{observation?.status==="stale"?" · Last known":""}</time>:"—"}</td>
       </> : <>
