@@ -1,12 +1,14 @@
 "use client";
 import {useMemo,useState} from "react";
 import {runCrossStockWalkForward,type CrossStockWalkForwardReport} from "@/lib/market/cross-stock-walk-forward";
+import type {BacktestStrategy} from "@/lib/market/chart-backtest";
 import type {BacktestHorizon} from "@/lib/market/chart-backtest";
 const DEFAULT_SYMBOLS="AAPL, MSFT, NVDA, AMZN, META, JPM, XOM, COST, WMT, CAT, GE, AVGO, TSM, PLTR, COIN, HOOD, SOFI, RKLB, IONQ, MARA, RIVN, CCL, SMCI, LCID";
 const pct=(value:number|null)=>value===null?"N/A":(value>=0?"+":"")+value.toFixed(2)+"%";
 export function CrossStockWalkForwardPanel(){
  const [symbolsText,setSymbolsText]=useState(DEFAULT_SYMBOLS);
  const [horizon,setHorizon]=useState<BacktestHorizon>(5);
+ const [symbolStrategy,setSymbolStrategy]=useState<BacktestStrategy>("EMA + RSI trend");
  const [loading,setLoading]=useState(false);
  const [error,setError]=useState<string|null>(null);
  const [report,setReport]=useState<CrossStockWalkForwardReport|null>(null);
@@ -67,7 +69,7 @@ export function CrossStockWalkForwardPanel(){
    </table></div>
    <div className="space-y-2">
     <h4 className="text-sm font-semibold">Per-symbol results</h4>
-    {metrics[0]?.symbolBreakdown.filter(s=>s.trades>0).length?<div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-xs"><thead><tr className="muted border-b" style={{borderColor:"var(--line)"}}><th className="py-2 pr-3">Symbol</th><th className="py-2 pr-3">Bars</th><th className="py-2 pr-3">Trades</th><th className="py-2 pr-3">Win rate</th><th className="py-2">Compounded return</th></tr></thead><tbody>{metrics[0].symbolBreakdown.filter(s=>s.trades>0).sort((a,b)=>(b.totalReturnPct??-Infinity)-(a.totalReturnPct??-Infinity)).map(s=><tr key={s.symbol} className="border-b" style={{borderColor:"var(--line)"}}><td className="py-2 pr-3 font-medium">{s.symbol}</td><td className="py-2 pr-3">{s.bars}</td><td className="py-2 pr-3">{s.trades}</td><td className="py-2 pr-3">{pct(s.winRatePct)}</td><td className="py-2">{pct(s.totalReturnPct)}</td></tr>)}</tbody></table></div>:<p className="muted text-sm">No qualifying trades for this holding period.</p>}
+    {metrics.find(m=>m.strategy===symbolStrategy)?.symbolBreakdown.filter(s=>s.trades>0).length?<div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-xs"><thead><tr className="muted border-b" style={{borderColor:"var(--line)"}}><th className="py-2 pr-3">Symbol</th><th className="py-2 pr-3">Bars</th><th className="py-2 pr-3">Trades</th><th className="py-2 pr-3">Win rate</th><th className="py-2">Compounded return</th></tr></thead><tbody>{metrics.find(m=>m.strategy===symbolStrategy)!.symbolBreakdown.filter(s=>s.trades>0).sort((a,b)=>(b.totalReturnPct??-Infinity)-(a.totalReturnPct??-Infinity)).map(s=><tr key={s.symbol} className="border-b" style={{borderColor:"var(--line)"}}><td className="py-2 pr-3 font-medium">{s.symbol}</td><td className="py-2 pr-3">{s.bars}</td><td className="py-2 pr-3">{s.trades}</td><td className="py-2 pr-3">{pct(s.winRatePct)}</td><td className="py-2">{pct(s.totalReturnPct)}</td></tr>)}</tbody></table></div>:<p className="muted text-sm">No qualifying trades for this strategy and holding period.</p>}
    </div>
    <p className="muted text-xs">Data retrieved {asOf?new Date(asOf).toLocaleString():""}. Source: Alpaca IEX split-adjusted daily bars. Execution friction: {report.costBpsPerSide} bps per side. Fewer than 100 trades or 10 active symbols is marked low-sample. Results are not adjusted for delisted-stock survivorship bias, sector weighting, market impact, short borrow, corporate actions beyond split adjustment or real execution queue position. A positive fold or symbol count is descriptive, not proof of future profitability.</p>
    {report.symbolsSkipped.length>0&&<details className="rounded-lg border p-3" style={{borderColor:"var(--line)"}}><summary className="cursor-pointer text-sm font-medium">Symbols excluded ({report.symbolsSkipped.length})</summary><ul className="mt-2 space-y-1 text-xs muted">{report.symbolsSkipped.map(s=><li key={s.symbol}>{s.symbol}: {s.reason}</li>)}</ul></details>}
