@@ -45,7 +45,7 @@ export function assessTechnicalSignal(input:TechnicalSignalInput){
  if(!fullSession)prerequisites.push("Complete session VWAP history unavailable");
  const five=context(aggregateCompletedMinutes(session,5)),fifteen=context(aggregateCompletedMinutes(session,15)),hour=context(aggregateCompletedMinutes(session,60));
  const timeframes={fiveMinute:five,fifteenMinute:fifteen,hourly:hour};
- const empty={version:TECHNICAL_CALCULATION_VERSION,asOf,timeframes,bullishScore:0,bearishScore:0,direction:null,action:null,stage:"none" as SignalStage,evidence:[] as Evidence[],gates:{passed:false,reasons:prerequisites},downsideRisk:[] as string[],invalidation:null as number|null};
+ const empty={version:TECHNICAL_CALCULATION_VERSION+"-episode-v2",asOf,timeframes,bullishScore:0,bearishScore:0,direction:null,action:null,stage:"none" as SignalStage,evidence:[] as Evidence[],gates:{passed:false,reasons:prerequisites},downsideRisk:[] as string[],invalidation:null as number|null};
  if(!last||bars.length<60||prerequisites[0]==="At least 60 ordered closed minute candles required")return empty;
  const closes=bars.map(b=>b.close),analysis=analyzeChart(bars,true,false),price=last.close;
  const fast=ema(closes,20).at(-1),slow=ema(closes,50).at(-1),momentum=rsi(closes).at(-1),hist=macd(closes).histogram.at(-1);
@@ -78,8 +78,12 @@ export function assessTechnicalSignal(input:TechnicalSignalInput){
  if(!direction||five!==direction)reasons.push("Five-minute confirmation missing");
  if(!direction||fifteen!==direction)reasons.push("Fifteen-minute alignment missing");
  if(!range||range<=0)reasons.push("ATR invalidation unavailable");
+ if(Math.abs(bull.score-bear.score)<20)reasons.push("Directional evidence margin below 20 points");
+ if(vol==null||vol<1.2)reasons.push("Relative volume expansion missing");
+ if(direction&&!(direction==="bullish"?hist!=null&&hist>0&&momentum!=null&&momentum>=52&&momentum<=72:hist!=null&&hist<0&&momentum!=null&&momentum>=28&&momentum<=48))reasons.push("Momentum confirmation missing or overextended");
+ if(range!=null&&input.spreadBps!=null&&range/price*10000*2<input.spreadBps*2)reasons.push("Volatility too small relative to spread");
  const passed=!reasons.length;
  const stage=direction?signalStage(winner.score,passed):"none";
  const downsideRisk=[...bear.evidence.filter(e=>e.category!=="risk").map(e=>e.reason),...(divergence.some(e=>e.kind==="regular-bearish")?["Confirmed bearish RSI divergence"]:[])];
- return {...empty,bullishScore:bull.score,bearishScore:bear.score,direction,action:direction&&stage!=="none"?actionFor(direction,input.position):null,stage,evidence:direction?winner.evidence:[],gates:{passed,reasons},downsideRisk,invalidation:direction&&range!=null&&range>0?(direction==="bullish"?Math.max(0,price-range*1.2):price+range*1.2):null};
+ return {...empty,bullishScore:bull.score,bearishScore:bear.score,direction,action:direction&&stage!=="none"?actionFor(direction,input.position):null,stage,evidence:direction?winner.evidence:[],gates:{passed,reasons},downsideRisk,invalidation:direction&&range!=null&&range>0?(direction==="bullish"?Math.max(0,price-Math.max(range*2,price*(input.spreadBps??0)/10000*2)):price+Math.max(range*2,price*(input.spreadBps??0)/10000*2)):null};
 }

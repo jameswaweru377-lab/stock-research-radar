@@ -1,3 +1,4 @@
+import {advanceEpisode,initialEpisodeState} from "./technical-episodes";
 import type {ChartBar} from "./chart-intervals";
 import {assessTechnicalSignal,type Direction,type SignalStage} from "./technical-signals";
 export const TECHNICAL_HORIZONS=[5,15,30,60,120] as const;
@@ -22,20 +23,21 @@ export function qualifiesTechnicalResearch(metrics:{observations:number;expectan
  return metrics.observations>=100&&metrics.expectancyPct!==null&&metrics.expectancyPct>0&&metrics.profitFactor!==null&&metrics.profitFactor>1.2;
 }
 export type ResearchAuditRecord={id:string;symbol:string;sessionStart:string;detectedAt:string;stage:SignalStage;modelAssumedSpreadBps:number|null;signal:ReturnType<typeof assessTechnicalSignal>;outcomes:Record<string,Outcome|null>};
-/** Offline only. Audit stage changes, not repeated same-stage observations. No provider/database calls. */
+/** Offline only. One hypothetical entry per confirmed episode; no provider/database calls. */
 export function replayTechnicalSession(bars:ChartBar[],options:{symbol:string;sessionStart:string;feed:"iex"|"sip";assumedSpreadBps:number|null;costBpsPerSide:number}):ResearchAuditRecord[]{
- const result:ResearchAuditRecord[]=[];let previous="none";
+ const result:ResearchAuditRecord[]=[];let state=initialEpisodeState();
  // A bounded single session, with strictly chronological input.
- if(bars.length>390||bars.some((b,i)=>i>0&&Date.parse(b.timestamp)<=Date.parse(bars[i-1].timestamp)))return result;
+ if(bars.length>390||bars.some((b,i)=>!Number.isFinite(Date.parse(b.timestamp))||(i>0&&Date.parse(b.timestamp)<=Date.parse(bars[i-1].timestamp))))return result;
  for(let i=59;i<bars.length;i++){
   const detectedAt=new Date(Date.parse(bars[i].timestamp)+60_000).toISOString();
   const signal=assessTechnicalSignal({bars:bars.slice(0,i+1),observedAt:detectedAt,position:"flat",feed:options.feed,spreadBps:options.assumedSpreadBps,sessionStart:options.sessionStart});
-  const key=signal.stage==="none"?"none":signal.direction+":"+signal.stage;
-  if(key===previous)continue;previous=key;
-  if(signal.stage==="none"||!signal.direction||signal.invalidation===null)continue;
-  const risk=Math.abs(bars[i].close-signal.invalidation),target=bars[i].close+(signal.direction==="bullish"?1:-1)*2*risk;
-  const outcomes=Object.fromEntries(TECHNICAL_HORIZONS.map(h=>[String(h),simulateTechnicalOutcome(bars,i,signal.direction!,signal.invalidation!,target,h,options.costBpsPerSide)]));
-  result.push({id:[options.symbol,signal.version,detectedAt,key].join(":"),symbol:options.symbol,sessionStart:options.sessionStart,detectedAt,stage:signal.stage,modelAssumedSpreadBps:options.assumedSpreadBps,signal,outcomes});
+  const lifecycle=advanceEpisode(state,{at:Date.parse(detectedAt),direction:signal.direction,stage:signal.stage,price:bars[i].close,invalidation:signal.invalidation,eligible:signal.gates.passed});
+  state=lifecycle.state;
+  const entry=lifecycle.events.find(e=>e.kind==="entry");
+  if(!entry||!signal.direction)continue;
+  const risk=Math.abs(bars[i].close-entry.invalidation),target=bars[i].close+(signal.direction==="bullish"?1:-1)*2*risk;
+  const outcomes=Object.fromEntries(TECHNICAL_HORIZONS.map(h=>[String(h),simulateTechnicalOutcome(bars,i,signal.direction!,entry.invalidation,target,h,options.costBpsPerSide)]));
+  result.push({id:[options.symbol,signal.version,entry.episodeId].join(":"),symbol:options.symbol,sessionStart:options.sessionStart,detectedAt,stage:entry.stage,modelAssumedSpreadBps:options.assumedSpreadBps,signal,outcomes});
  }
  return result;
 }
