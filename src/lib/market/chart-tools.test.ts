@@ -37,7 +37,7 @@ describe("drawing safety and export",()=>{
  });
  it("exports quote midpoint provenance and keeps executed volume distinct",()=>{
   const quoteBar={...bars[0],volume:.0004,quoteUpdates:7};
-  expect(chartCsv([quoteBar])).toBe("timestamp,open,high,low,close,trade_volume,quote_updates,price_basis\\n"+quoteBar.timestamp+",10,13,9,12,0.0004,7,bid_ask_midpoint");
+  expect(chartCsv([quoteBar])).toBe("timestamp,open,high,low,close,trade_volume,quote_updates,price_basis\n"+quoteBar.timestamp+",10,13,9,12,0.0004,7,bid_ask_midpoint");
  });
  it("exports the actual OHLCV observations, not synthetic indicators",()=>{
   expect(chartCsv(bars.slice(0,1))).toBe("timestamp,open,high,low,close,volume\n"+bars[0].timestamp+",10,13,9,12,1");
