@@ -29,7 +29,7 @@ export async function GET(request:Request){
    endpoint.searchParams.set("sort","asc");
    if(pageToken)endpoint.searchParams.set("page_token",pageToken);
    const response=await fetchWithoutRedirect(endpoint,{headers:{"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret,Accept:"application/json"},signal:AbortSignal.timeout(20000),cache:"no-store"});
-   if(!response.ok)return unavailable(response.status===429?"Alpaca rate limit reached. Try again later.":"Alpaca historical crypto bars are temporarily unavailable.");
+   if(!response.ok)return unavailable(response.status===429?"Alpaca rate limit reached. Try again later.":"Alpaca historical crypto bars are temporarily unavailable.",response.status===429?429:503);
    const payload=await response.json() as {bars?:Record<string,unknown>;next_page_token?:unknown};
    bars.push(...parseBars(payload.bars?.[symbol]));
    pageToken=typeof payload.next_page_token==="string"&&payload.next_page_token?payload.next_page_token:undefined;
