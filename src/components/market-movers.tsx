@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { CompanyLogo } from "./company-logo";
-import { marketSessionOpen } from "../lib/studio/market-session";
+import { marketSessionState } from "../lib/studio/market-session";
 import type { MarketMover, MarketMoversResult } from "../lib/market/alpaca-movers";
 
 type ViewState = { result: MarketMoversResult | null; loading: boolean; error: string | null };
@@ -65,7 +65,9 @@ export function MarketMovers() {
     const tick = async () => {
       if (controller.signal.aborted || document.visibilityState !== "visible" || busy) return;
       const now = Date.now();
-      if (!marketSessionOpen(new Date(now)) && lastRequest !== 0) return;
+      const sessionState=marketSessionState(new Date(now));
+      if (sessionState==="closed" && lastRequest !== 0) return;
+      if (sessionState==="overnight" && lastRequest !== 0 && now-lastRequest<30_000) return;
       lastRequest = now;
       busy = true;
       try { await refresh(controller.signal); } finally { busy = false; }
@@ -78,7 +80,11 @@ export function MarketMovers() {
   }, [refresh]);
 
   const result = state.result;
-  const isLive = result?.session === "regular" && result.status === "ok" && !state.error && !!result.lastUpdated && Date.now() - Date.parse(result.lastUpdated) <= 180_000;
+  const resultAge=Date.now()-Date.parse(result?.lastUpdated??"");
+  const isLive = result?.session === "regular" && result.status === "ok" && !state.error && !!result.lastUpdated && resultAge >= -5000 && resultAge <= 180_000;
+  const isExtendedFresh=(result?.session==="pre-market"||result?.session==="after-hours")&&result.status==="ok"&&!state.error&&!!result.lastUpdated&&resultAge>=-5000&&resultAge<=20*60_000;
+  const currentSession=marketSessionState(new Date());
+  const sessionLabel=currentSession==="regular"?"Regular":currentSession==="pre-market"?"Pre-market":currentSession==="after-hours"?"After-hours":currentSession==="overnight"?"Overnight":"Closed";
   const coverage = result?.coverage;
   const common=result?.commonStocks;
   const gainers=scope==="common"?common?.gainers??[]:result?.gainers??[];
@@ -89,8 +95,8 @@ export function MarketMovers() {
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <span className={`inline-flex h-2 w-2 rounded-full ${isLive ? "bg-emerald-500" : "bg-amber-500"}`} aria-hidden="true"/>
-          <strong className="text-sm">{isLive ? "Today's US session" : result?.session === "last-completed" ? "Last completed US session" : result?.status==="ok"?"Last retrieved ranking":"Connecting to market screener"}</strong>
-          <span className="badge" data-status={isLive ? "ok" : result?.status === "unavailable" ? "unavailable" : "delayed"}>{isLive ? (result?.feed==="SIP"?"SIP consolidated ranking":"IEX-only ranking") : result?.status === "unavailable" ? "Unavailable" : "Waiting"}</span>
+          <strong className="text-sm">{isLive ? "Today's regular session" : isExtendedFresh ? (result?.session==="pre-market"?"Pre-market ranking":"After-hours ranking") : result?.session === "last-completed" ? "Last completed US session" : result?.status==="ok"?"Last retrieved ranking":"Connecting to market screener"}</strong>
+          <span className="badge" data-status={isLive ? "ok" : result?.status === "unavailable" ? "unavailable" : "delayed"}>{isLive ? (result?.feed==="SIP"?"SIP consolidated ranking":"IEX-only ranking") : isExtendedFresh ? "Extended-hours SIP" : result?.status === "unavailable" ? "Unavailable" : "Last available"}</span>
         </div>
         <p className="muted mt-1 text-xs">Provider ranking as of: {time(result?.lastUpdated ?? null)} · Checked: {time(result?.checkedAt ?? null)}</p>
         {result?.feed==="IEX" && coverage && <p className="muted mt-1 text-xs">{coverage.freshTrades.toLocaleString("en-US")} fresh trades from {coverage.eligibleCommonStocks.toLocaleString("en-US")} eligible common stocks · {coverage.staleOrInvalid.toLocaleString("en-US")} stale or invalid · {coverage.missingSnapshots.toLocaleString("en-US")} missing snapshots · {coverage.splitAdjustedStocks.toLocaleString("en-US")} split-adjusted</p>}
@@ -107,14 +113,14 @@ export function MarketMovers() {
         ["Ranked gainers",gainers.length,"Verified ranking subset"],
         ["Ranked losers",losers.length,"Verified ranking subset"],
         ["Ranked movers +20%",gainers.filter(row=>row.percentChange>=20).length,"Not a market-wide count"],
-        ["Session",isLive?"Regular":result.session==="last-completed"?"Closed":"Not live","Provider status"]
+        ["Session",sessionLabel,"US equity session"]
       ].map(([label,value,detail])=><section key={label} className="panel p-4"><p className="muted text-xs">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p><p className="muted mt-1 text-xs">{detail}</p></section>)}</div>
       <section className="panel p-3">
         <div role="group" aria-label="Ranking scope" className="flex flex-wrap gap-2">
           <button type="button" aria-pressed={scope==="common"} onClick={()=>setScope("common")} className={"control "+(scope==="common"?"border-[var(--accent)] font-semibold":"")}>Common stocks</button>
           <button type="button" aria-pressed={scope==="all"} onClick={()=>setScope("all")} className={"control "+(scope==="all"?"border-[var(--accent)] font-semibold":"")}>All listed securities</button>
         </div>
-        <p className="muted mt-2 text-xs">{scope==="common"?"Verified common/ordinary shares from up to 50 consolidated gainers and 50 losers; Momentum Radar follows these same gainers. Unclassified instruments are excluded.":"Exact provider top 10, including warrants and ETFs."}</p>
+        <p className="muted mt-2 text-xs">{scope==="common"?"Verified common/ordinary shares from up to 50 consolidated gainers and 50 losers; Momentum Radar prioritizes these gainers. Unclassified instruments are excluded.":"Provider top 50 per side, including warrants and ETFs."}</p>
         {scope==="common"&&common?.status==="ready"&&<p className="muted mt-1 text-xs">{common.gainerCandidates} gainer candidates · {common.loserCandidates} loser candidates · {common.unknownGainers+common.unknownLosers} unclassified · fewer than ten are shown if ten cannot be verified.</p>}
       </section>
       {scope==="common"&&common?.status!=="ready"?<section className="panel p-4" role="status"><p className="font-semibold">Common-stock ranking unavailable</p><p className="muted text-sm">{common?.reason??"Listing classification unavailable."} The unfiltered ranking remains available.</p></section>: <div className="space-y-3">
