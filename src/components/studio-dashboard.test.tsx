@@ -26,10 +26,10 @@ describe("Research Studio display", () => {
     expect(markup).toContain("Market overview");
     expect(markup.indexOf("Investment Heatmap")).toBeLessThan(markup.indexOf("How companies compare"));
     expect(markup.indexOf("My investment overview")).toBeLessThan(markup.indexOf("Needs attention"));
-    expect(markup.indexOf("Research Shortlist")).toBeLessThan(markup.indexOf("Needs attention"));
+    expect(markup.indexOf("Needs attention")).toBeLessThan(markup.indexOf("Research Shortlist"));
     expect(markup.indexOf("Market overview")).toBeLessThan(markup.indexOf("Needs attention"));
-    expect(markup.indexOf("How companies compare")).toBeLessThan(markup.indexOf("Research Shortlist"));
-    expect(markup.indexOf("Research Shortlist")).toBeLessThan(markup.indexOf("Market overview"));
+    expect(markup.indexOf("Research Shortlist")).toBeLessThan(markup.indexOf("How companies compare"));
+    expect(markup.indexOf("Market overview")).toBeLessThan(markup.indexOf("Research Shortlist"));
     expect(markup).not.toContain("Research shortlist heatmap");
     expect(markup).not.toContain("Your research summary");
     expect(markup).not.toContain("Latest developments");
@@ -80,13 +80,13 @@ describe("Research Studio display", () => {
     expect(markup).toContain("Market overview");
     expect(markup).toContain("How companies compare");
     expect(markup.indexOf("Investment Heatmap")).toBeLessThan(markup.indexOf("Research Shortlist"));
-    expect(markup.indexOf("Research Shortlist")).toBeLessThan(markup.indexOf("Needs attention"));
+    expect(markup.indexOf("Needs attention")).toBeLessThan(markup.indexOf("Research Shortlist"));
     expect(markup.indexOf("Market overview")).toBeLessThan(markup.indexOf("Needs attention"));
-    expect(markup.indexOf("How companies compare")).toBeLessThan(markup.indexOf("Research Shortlist"));
-    expect(markup.indexOf("Research Shortlist")).toBeLessThan(markup.indexOf("Market overview"));
+    expect(markup.indexOf("Research Shortlist")).toBeLessThan(markup.indexOf("How companies compare"));
+    expect(markup.indexOf("Market overview")).toBeLessThan(markup.indexOf("Research Shortlist"));
     expect(markup).not.toContain("Tracked stocks and today’s US session returns");
     expect(markup).toContain('aria-label="Market chart period"');
-    expect(markup).toContain('aria-pressed="true" title="1 month"');
+    expect(markup).toContain('aria-pressed="true" title="1 completed session"');
     expect(markup).not.toContain("News monitoring");
   });
   it("leaves data unavailable instead of rendering fabricated values or charts", () => {
@@ -129,8 +129,8 @@ it("renders all eligible rankings and separates every unscored profile",()=>{
  const discovered=section.split('id="unranked-research"')[1];
  expect(ranked).toContain("20/40");
  expect(ranked).toContain("Research profile R4");
- expect(ranked).not.toContain("Research profile R5");
- expect(ranked).not.toContain("Research profile R19");
+ expect(ranked).toContain("Research profile R5");
+ expect(ranked).toContain("Research profile R19");
  expect(ranked).toContain("View all");
  expect(ranked.indexOf("Research profile R0")).toBeLessThan(ranked.indexOf("Research profile R4"));
  expect(ranked).not.toContain("Research profile U0");

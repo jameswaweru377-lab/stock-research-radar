@@ -2,24 +2,24 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useCurrency } from "./currency";
 import { CompanyLogo } from "./company-logo";
 import { marketSessionState } from "../lib/studio/market-session";
 import type { MarketMover, MarketMoversResult } from "../lib/market/alpaca-movers";
 
 type ViewState = { result: MarketMoversResult | null; loading: boolean; error: string | null };
-const money = (value: number) => value.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const percent = (value: number) => `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
 const compact = (value: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
-const time = (value: string | null) => value ? new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Nairobi", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" }).format(new Date(value)) : "Unavailable";
+const time = (value: string | null) => value ? new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Nairobi", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" }).format(new Date(value)) : "Unavailable";
 
 function MoversTable({ title, rows, side, feed }: { title: string; rows: MarketMover[]; side: "gainer" | "loser"; feed: "IEX" | "SIP" }) {
-  const color = side === "gainer" ? "text-emerald-500" : "text-rose-500";
+  const { format } = useCurrency();
   return <section className="panel overflow-hidden" aria-label={title}>
     <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-3 py-3 sm:px-4">
       <h2 className="font-semibold text-sm">{title}</h2>
       <span className="muted text-xs">{rows.length} securities</span>
     </div>
-    {rows.length ? <div className="w-full overflow-hidden">
+    {rows.length ? <div className="studio-scroll" role="region" aria-label={title + " table"} tabIndex={0}>
       <table className="data-table market-movers-table text-xs">
         <colgroup><col style={{width:"7%"}}/><col style={{width:feed==="SIP"?"48%":"32%"}}/><col style={{width:"20%"}}/>{feed==="IEX"&&<><col style={{width:"13%"}}/><col style={{width:"15%"}}/></>}<col style={{width:feed==="SIP"?"25%":"13%"}}/></colgroup>
         <thead><tr><th scope="col">#</th><th scope="col">Company</th><th scope="col" className="text-right">Price</th>{feed==="IEX"&&<><th scope="col" className="text-right">IEX Vol.</th><th scope="col" className="text-right">Turnover</th></>}<th scope="col" className="text-right">Move</th></tr></thead>
@@ -31,10 +31,10 @@ function MoversTable({ title, rows, side, feed }: { title: string; rows: MarketM
               <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}</span><span className="block max-w-full truncate text-[10px] font-normal muted">{row.name===row.symbol?"Listing details unavailable":row.name}{row.splitAdjusted ? " · split check" : ""}</span></span>
             </Link>
           </th>
-          <td className="whitespace-nowrap text-right tabular-nums">{money(row.price)}</td>
+          <td className="whitespace-nowrap text-right tabular-nums">{format(row.price)}</td>
           {feed==="IEX"&&<><td className="whitespace-nowrap text-right tabular-nums">{row.volume===null?"N/A":compact(row.volume)}</td>
-          <td className="whitespace-nowrap text-right tabular-nums">{row.turnover===null?"N/A":money(row.turnover)}</td></>}
-          <td className={`whitespace-nowrap text-right font-semibold tabular-nums ${color}`}>{percent(row.percentChange)}</td>
+          <td className="whitespace-nowrap text-right tabular-nums">{row.turnover===null?"N/A":format(row.turnover)}</td></>}
+          <td className="whitespace-nowrap text-right font-semibold tabular-nums" data-tone={side === "gainer" ? "positive" : "negative"}>{percent(row.percentChange)}</td>
         </tr>)}</tbody>
       </table>
     </div> : <p className="muted p-4 text-sm">No verified movers for this side of the market.</p>}
@@ -91,6 +91,12 @@ export function MarketMovers() {
   const losers=scope==="common"?common?.losers??[]:result?.losers??[];
   const selected=(side==="gainer"?gainers:losers).filter(row=>(row.symbol+" "+row.name).toLowerCase().includes(query.trim().toLowerCase()));
   return <div className="space-y-3">
+    <div className="terminal-tab-strip" role="group" aria-label="Mover direction">
+      <button type="button" aria-pressed={side==="gainer"} onClick={()=>setSide("gainer")}>Top gainers</button>
+      <button type="button" aria-pressed={side==="loser"} onClick={()=>setSide("loser")}>Top losers</button>
+      <Link href="/market-analysis?mode=history&list=active">Volume screen</Link>
+      <Link href="/momentum-radar">Momentum Radar</Link>
+    </div>
     <section className="panel flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
@@ -98,7 +104,7 @@ export function MarketMovers() {
           <strong className="text-sm">{isLive ? "Today's regular session" : isExtendedFresh ? (result?.session==="pre-market"?"Pre-market ranking":result?.session==="after-hours"?"After-hours ranking":"Overnight ranking") : result?.session === "last-completed" ? "Last completed US session" : result?.status==="ok"?"Last retrieved ranking":"Connecting to market screener"}</strong>
           <span className="badge" data-status={isLive ? "ok" : result?.status === "unavailable" ? "unavailable" : "delayed"}>{isLive ? (result?.feed==="SIP"?"SIP consolidated ranking":"IEX-only ranking") : isExtendedFresh ? (result?.session==="overnight"?"Overnight ranking":"Extended-hours SIP") : result?.status === "unavailable" ? "Unavailable" : "Last available"}</span>
         </div>
-        <p className="muted mt-1 text-xs">Provider ranking as of: {time(result?.lastUpdated ?? null)} · Checked: {time(result?.checkedAt ?? null)}</p>
+        <p className="muted mt-1 text-xs">{result?.sessionDate && <time dateTime={result.sessionDate}>{result.sessionDate} · </time>}Provider ranking as of: {time(result?.lastUpdated ?? null)} · Checked: {time(result?.checkedAt ?? null)}</p>
         {result?.feed==="IEX" && coverage && <p className="muted mt-1 text-xs">{coverage.freshTrades.toLocaleString("en-US")} fresh trades from {coverage.eligibleCommonStocks.toLocaleString("en-US")} eligible common stocks · {coverage.staleOrInvalid.toLocaleString("en-US")} stale or invalid · {coverage.missingSnapshots.toLocaleString("en-US")} missing snapshots · {coverage.splitAdjustedStocks.toLocaleString("en-US")} split-adjusted</p>}
       </div>
       <div className="text-right">
@@ -109,12 +115,12 @@ export function MarketMovers() {
 
     {state.error&&result?.status==="ok"&&<p role="status" className="muted text-xs">Refresh failed. The last retrieved ranking is shown with its provider timestamp; it is not labeled live.</p>}
     {result?.status === "ok" ? <>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[
-        ["Ranked gainers",gainers.length,"Verified ranking subset"],
-        ["Ranked losers",losers.length,"Verified ranking subset"],
-        ["Ranked movers +20%",gainers.filter(row=>row.percentChange>=20).length,"Not a market-wide count"],
-        ["Session",sessionLabel,"US equity session"]
-      ].map(([label,value,detail])=><section key={label} className="panel p-4"><p className="muted text-xs">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p><p className="muted mt-1 text-xs">{detail}</p></section>)}</div>
+      <div className="terminal-market-status">
+        <span>Session · {sessionLabel}</span>
+        <span>{gainers.length} gainers</span>
+        <span>{losers.length} losers</span>
+        <span>{gainers.filter(row=>row.percentChange>=20).length} up 20% or more among ranked gainers</span>
+      </div>
       <section className="panel p-3">
         <div role="group" aria-label="Ranking scope" className="flex flex-wrap gap-2">
           <button type="button" aria-pressed={scope==="common"} onClick={()=>setScope("common")} className={"control "+(scope==="common"?"border-[var(--accent)] font-semibold":"")}>Common stocks</button>
@@ -125,7 +131,6 @@ export function MarketMovers() {
       </section>
       {scope==="common"&&common?.status!=="ready"?<section className="panel p-4" role="status"><p className="font-semibold">Common-stock ranking unavailable</p><p className="muted text-sm">{common?.reason??"Listing classification unavailable."} The unfiltered ranking remains available.</p></section>: <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)]">
-          <div role="group" aria-label="Mover direction" className="flex gap-1">{(["gainer","loser"] as const).map(value=><button key={value} type="button" aria-pressed={side===value} onClick={()=>setSide(value)} className={"border-b-2 px-4 py-3 text-sm font-semibold "+(side===value?"border-[var(--accent)]":"border-transparent muted")}>{value==="gainer"?"Top gainers":"Top losers"}</button>)}</div>
           <input type="search" aria-label="Filter ranked stocks" placeholder="Filter ticker or company" className="control w-full sm:w-64" value={query} onChange={event=>setQuery(event.target.value)}/>
         </div>
         <MoversTable title={side==="gainer"?"Top gainers":"Top losers"} rows={selected} side={side} feed={result.feed}/>

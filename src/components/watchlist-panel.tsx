@@ -16,9 +16,20 @@ export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
   });
   return <div className="studio-grid" data-layout="main-aside">
     <div className="studio-stack">
-      <EvidenceSummary stocks={tracked} reading={reading} title="Your saved research"/>
+      <div className="terminal-watchlist-toolbar">
+        <strong>{tracked.length} tracked · {symbols.length} saved</strong>
+        <Link href="/screener" className="action">+ Add company</Link>
+      </div>
+      {symbols.filter(symbol => !bySymbol.has(symbol)).length > 0 && <details className="terminal-research-details">
+        <summary>Saved symbols without research coverage</summary>
+        <ul>{symbols.filter(symbol => !bySymbol.has(symbol)).map(symbol => <li key={symbol}><Link href={"/chart/" + encodeURIComponent(symbol)} className="studio-link">{symbol}</Link></li>)}</ul>
+      </details>}
       {tracked.length ? <ResearchEvidenceTable stocks={tracked} reading={reading} saved/> : <p className="panel studio-card" role="status">Your watchlist is empty. Open the screener to add a company.</p>}
-      <div className="panel studio-card"><p className="studio-meta">Saved in this browser. Optional account backup is available for your own watchlist.</p><div className="flex flex-wrap gap-2"><Link href="/screener" className="action">+ Add company</Link><Link href="/account" className="control">Account &amp; sync</Link></div></div>
+      <details className="terminal-research-details"><summary>Research coverage &amp; sync</summary>
+        <EvidenceSummary stocks={tracked} reading={reading} title="Your saved research"/>
+        <p className="studio-meta">Saved in this browser. Optional account backup is available in Settings.</p>
+        <Link href="/account" className="control">Account &amp; sync</Link>
+      </details>
     </div>
     <WatchlistNews stocks={tracked} reading={reading}/>
   </div>;

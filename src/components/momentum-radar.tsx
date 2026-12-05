@@ -181,8 +181,8 @@ export function MomentumRadar() {
     feed.status === "unavailable" ? "Storage unavailable" : scanLabel;
   const connectionTone = feed.status === "ready" ? scan?.status === "completed" && !scanStale ? "green" : "amber" : "muted";
   return <div className="space-y-4">
-    <PaperMomentumMonitor/>
-    <section className="panel overflow-hidden">
+    <PaperMomentumMonitor onStoredFilter={setTab}/>
+    <section id="momentum-scan" className="panel overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] p-4 sm:p-5">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-500/10 text-sky-500">
@@ -229,7 +229,7 @@ export function MomentumRadar() {
       </div>
     </section>
 
-    <section className="panel p-3 sm:p-4">
+    <section id="stored-opportunities" className="panel p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><h2 className="font-semibold">Detected opportunities</h2><p className="muted mt-1 text-xs">Stored observations, not live orders. Check each timestamp and session date before interpreting a signal.</p></div>
         <span className="muted text-xs">{feed.status === "ready" ? filtered.length + " signals" : "Signal data unavailable"}</span>

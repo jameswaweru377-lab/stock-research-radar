@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { SiteShell } from "./site-shell";
 import { SiteHeader } from "./site-header";
 
 const navigation = vi.hoisted(() => ({ pathname: "/" }));
@@ -16,12 +17,18 @@ describe("research workspace navigation", () => {
   });
 
   it("exposes every new research route and identifies the selected page", () => {
-    for (const href of ["/discover", "/history", "/portfolio", "/reports", "/market-data", "/market-analysis", "/nightly", "/notifications", "/account", "/developments", "/strategy-lab", "/data-coverage", "/market-discovery", "/calendar"]) {
+    for (const href of ["/discover", "/history", "/portfolio", "/reports", "/market-data", "/market-analysis", "/nightly", "/notifications", "/developments", "/strategy-lab", "/data-coverage", "/market-discovery", "/calendar"]) {
       navigation.pathname = href;
       const markup = renderToStaticMarkup(<SiteHeader />);
       expect(markup).toContain(`href="${href}"`);
       expect(markup).toContain(`aria-current="page" href="${href}"`);
     }
+  });
+
+  it("exposes Settings through the sidebar", () => {
+    navigation.pathname = "/account";
+    expect(renderToStaticMarkup(<SiteShell><p>Settings content</p></SiteShell>))
+      .toMatch(/aria-label="Settings" aria-current="page" href="\/account"/);
   });
 
   it("keeps the screener active while viewing a company profile", () => {

@@ -29,25 +29,26 @@ function current(path:string,href:string) {
 export function SiteShell({children}:{children:React.ReactNode}) {
   const path=usePathname();
   if(path==="/login") return <>{children}</>;
-  return <div className="radar-shell">
+  const title = items.find(item => current(path,item.href))?.label ?? (path === "/account" ? "Settings" : undefined);
+  return <div className="radar-shell" data-terminal-page={title}>
     <aside className="terminal-sidebar" aria-label="Main navigation">
       <Link href="/" className="terminal-brand">
-        <span className="terminal-brand-mark"><SideIcon name="momentum"/></span>
+        <span className="terminal-brand-mark"><svg viewBox="0 0 28 28" fill="currentColor" aria-hidden="true"><rect x="1" y="16" width="4" height="11" rx="1"/><rect x="8" y="9" width="4" height="18" rx="1"/><rect x="15" y="2" width="4" height="25" rx="1"/><rect x="22" y="12" width="4" height="15" rx="1"/></svg></span>
         <span className="terminal-brand-name">Stock<br/>Research Radar</span>
       </Link>
       <nav className="terminal-nav">
-        {items.map(item=><Link key={item.href} href={item.href} aria-current={current(path,item.href)?"page":undefined}>
+        {items.map(item=><Link key={item.href} href={item.href} aria-label={item.label} aria-current={current(path,item.href)?"page":undefined}>
           <SideIcon name={item.icon}/><span className="terminal-nav-label">{item.label}</span>
         </Link>)}
       </nav>
       <div className="terminal-sidebar-spacer"/>
       <div className="terminal-sidebar-footer">
-        <Link className="terminal-settings-link" href="/account"><SideIcon name="settings"/><span className="terminal-settings-label">Settings</span></Link>
+        <Link className="terminal-settings-link" href="/account" aria-label="Settings" aria-current={path === "/account" ? "page" : undefined}><SideIcon name="settings"/><span className="terminal-settings-label">Settings</span></Link>
       </div>
     </aside>
     <div className="sage-content">
       <a className="radar-skip-link" href="#content">Skip to content</a>
-      <SiteHeader/>
+      <SiteHeader title={title}/>
       <main id="content" tabIndex={-1} className="wrap radar-main"><WorkspaceFrame>{children}</WorkspaceFrame></main>
       <footer className="wrap radar-footer"><div><p className="radar-footer-brand">Stock Research Radar</p></div><Link href="/data-coverage" className="radar-footer-link">Sources &amp; coverage <span aria-hidden="true">↗</span></Link></footer>
     </div>
