@@ -131,9 +131,9 @@ describe("extended-hours snapshot feeds",()=>{
   expect(q.marketEvidence?.latestTrade).toMatchObject({session:"after-hours",status:"current"});
  });
  it("uses an overnight indicative midpoint without fabricating a previous-close return",()=>{
-  const q=normalizeAlpacaSnapshots({NVDA:{latestTrade:{p:100,s:4,t:"2026-12-07T01:10:00Z"},latestQuote:{t:"2026-12-07T01:29:00Z",bp:99.9,ap:100.1},prevDailyBar:{c:90,t:"2026-12-04T05:00:00Z"}}},new Date("2026-12-07T01:30:00Z"),"boats").NVDA;
+  const q=normalizeAlpacaSnapshots({NVDA:{latestTrade:{p:100,s:4,t:"2026-12-07T01:10:00Z"},latestQuote:{t:"2026-12-07T01:29:00Z",bp:99.9,ap:100.1},prevDailyBar:{c:90,t:"2026-12-04T05:00:00Z"}}},new Date("2026-12-07T01:30:00Z"),"overnight").NVDA;
   expect(q).toMatchObject({price:100,asOf:"2026-12-07T01:29:00Z",priceKind:"indicative-midpoint",previousClose:null,changePercent:null});
-  expect(q.marketEvidence).toMatchObject({feed:"boats",source:"Alpaca BOATS overnight snapshot"});
+  expect(q.marketEvidence).toMatchObject({feed:"overnight",source:"Alpaca overnight indicative snapshot"});
   expect(q.marketEvidence?.latestTrade).toMatchObject({session:"overnight",status:"current"});
   expect(q.marketEvidence?.latestQuote).toMatchObject({session:"overnight",status:"current"});
  });

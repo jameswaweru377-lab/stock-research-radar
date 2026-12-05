@@ -2,7 +2,7 @@ import { marketSessionDate, marketSessionOpen, marketSessionState, marketSession
 import { fetchWithoutRedirect } from "../fetch-without-redirect";
 
 export type AlpacaObservationSession = "regular" | "pre-market" | "after-hours" | "overnight" | "outside";
-export type AlpacaDataFeed="iex"|"delayed_sip"|"boats";
+export type AlpacaDataFeed="iex"|"delayed_sip"|"overnight"|"boats";
 type ObservationStatus = "current" | "stale";
 type Observation = { asOf: string; session: AlpacaObservationSession; status: ObservationStatus };
 export type AlpacaSnapshotBar = {
@@ -13,8 +13,8 @@ export type AlpacaSnapshotBar = {
   volume: number | null; vwap: number | null; tradeCount: number | null;
 };
 export type AlpacaMarketEvidence = {
-  source: "Alpaca IEX snapshot" | "Alpaca delayed SIP snapshot" | "Alpaca BOATS overnight snapshot";
-  feed: "IEX" | "delayed_sip" | "boats";
+  source: "Alpaca IEX snapshot" | "Alpaca delayed SIP snapshot" | "Alpaca overnight indicative snapshot";
+  feed: "IEX" | "delayed_sip" | "overnight";
   currency: "USD";
   adjustmentMethod: "raw";
   retrievedAt: string;
@@ -103,7 +103,7 @@ export function normalizeAlpacaSnapshots(payload:unknown,retrievedAt=new Date(),
     if (!symbolPattern.test(symbol) || !snapshot || (snapshot.symbol !== undefined && snapshot.symbol !== symbol) ||
       (snapshot.currency !== undefined && snapshot.currency !== "USD") || !trade || !positive(trade.p) || !stamp(trade.t, retrievedAt)) continue;
     const latestQuote=normalizeQuote(snapshot.latestQuote,retrievedAt,maxAge);
-    const midpoint=feed==="boats"&&latestQuote?.status==="current"&&latestQuote.bid!==null&&latestQuote.ask!==null&&latestQuote.ask>=latestQuote.bid?latestQuote.bid/2+latestQuote.ask/2:null;
+    const midpoint=feed==="overnight"&&latestQuote?.status==="current"&&latestQuote.bid!==null&&latestQuote.ask!==null&&latestQuote.ask>=latestQuote.bid?latestQuote.bid/2+latestQuote.ask/2:null;
     const indicative=midpoint!==null,price=indicative?midpoint:trade.p,asOf=indicative?latestQuote!.asOf:trade.t as string;
     const prior = record(snapshot.prevDailyBar);
     const dailyBar = normalizeBar(snapshot.dailyBar, retrievedAt, "daily");
@@ -114,15 +114,15 @@ export function normalizeAlpacaSnapshots(payload:unknown,retrievedAt=new Date(),
     // Legacy price fields remain compatible with existing consumers. The
     // existing session validator requires a real prior-session timestamp.
     // Do not calculate even a legacy move from a contradictory dated bar.
-    const priorStamp = feed!=="boats" && stamp(prior?.t, retrievedAt) && Date.parse(prior.t) < Date.parse(trade.t) &&
+    const priorStamp = feed!=="overnight" && stamp(prior?.t, retrievedAt) && Date.parse(prior.t) < Date.parse(trade.t) &&
       marketSessionDate(new Date(prior.t))! < marketSessionDate(new Date(trade.t))! ? prior.t : null;
-    const previousClose = feed!=="boats" && positive(prior?.c) && (prior?.t === undefined || priorStamp !== null) ? prior.c : null;
+    const previousClose = feed!=="overnight" && positive(prior?.c) && (prior?.t === undefined || priorStamp !== null) ? prior.c : null;
     quotes[symbol] = {
       symbol, price, asOf, previousClose, priceKind:indicative?"indicative-midpoint":"last-trade",
       previousCloseAsOf: previousClose !== null ? priorStamp : null,
       changePercent: previousClose !== null ? finite((trade.p / previousClose - 1) * 100) : null,
       marketEvidence: {
-        source:feed==="iex"?"Alpaca IEX snapshot":feed==="delayed_sip"?"Alpaca delayed SIP snapshot":"Alpaca BOATS overnight snapshot", feed:feed==="iex"?"IEX":feed, currency:"USD", adjustmentMethod:"raw",
+        source:feed==="iex"?"Alpaca IEX snapshot":feed==="delayed_sip"?"Alpaca delayed SIP snapshot":"Alpaca overnight indicative snapshot", feed:feed==="iex"?"IEX":feed==="delayed_sip"?"delayed_sip":"overnight", currency:"USD", adjustmentMethod:"raw",
         retrievedAt: retrievedAt.toISOString(),
         latestTrade:{...observation(trade.t,retrievedAt,maxAge),price:trade.p,size:count(trade.s)},
         latestQuote, minuteBar:normalizeBar(snapshot.minuteBar,retrievedAt,"minute",maxAge),dailyBar:normalizeBar(snapshot.dailyBar,retrievedAt,"daily",maxAge),previousDailyBar,
@@ -145,8 +145,8 @@ export async function getAlpacaSnapshots(symbols: string[]): Promise<Record<stri
   const key = process.env.ALPACA_API_KEY;
   const secret = process.env.ALPACA_API_SECRET;
   if (!key || !secret) throw new Error("Market data is not configured. Add ALPACA_API_KEY and ALPACA_API_SECRET on the server.");
-  const state=marketSessionState(new Date()),preferred:AlpacaDataFeed=state==="overnight"?"boats":state==="pre-market"||state==="after-hours"||state==="closed"?"delayed_sip":"iex";
-  const feeds:AlpacaDataFeed[]=preferred==="boats"?["boats","delayed_sip","iex"]:preferred==="delayed_sip"?["delayed_sip","iex"]:["iex","delayed_sip"];
+  const state=marketSessionState(new Date()),preferred:AlpacaDataFeed=state==="overnight"?"overnight":state==="pre-market"||state==="after-hours"||state==="closed"?"delayed_sip":"iex";
+  const feeds:AlpacaDataFeed[]=preferred==="overnight"?["overnight","delayed_sip","iex"]:preferred==="delayed_sip"?["delayed_sip","iex"]:["iex","delayed_sip"];
   let lastError:Error|null=null;
   for(const feed of feeds){try{
    const url=new URL("https://data.alpaca.markets/v2/stocks/snapshots");url.searchParams.set("symbols",requested.join(","));url.searchParams.set("feed",feed);url.searchParams.set("currency","USD");
