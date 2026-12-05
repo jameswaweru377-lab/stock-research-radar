@@ -1,11 +1,19 @@
 import {afterEach,describe,expect,it,vi} from "vitest";
-import {readCryptoMarket} from "./crypto-market.server";
+import {readCryptoMarket,readCryptoQuotes} from "./crypto-market.server";
 const now=Date.parse("2026-12-05T03:50:00Z");
 const snap={snapshots:{"BTC/USD":{latestQuote:{bp:100,ap:102,t:"2026-12-05T03:49:49Z"}}}};
 const bars={bars:{"BTC/USD":[{t:"2026-12-05T03:49:00Z",o:100,h:102,l:99,c:101,v:.1}]}};
 afterEach(()=>vi.unstubAllEnvs());
 function creds(){vi.stubEnv("ALPACA_API_KEY","test-key");vi.stubEnv("ALPACA_API_SECRET","test-secret");}
 describe("bounded crypto provider requests",()=>{
+ it("fetches only the batched snapshots on the cryptocurrencies market tab",async()=>{
+  creds();
+  const fetcher=vi.fn<typeof fetch>().mockResolvedValue(Response.json(snap));
+  const result=await readCryptoQuotes(fetcher,()=>now);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(new URL(String(fetcher.mock.calls[0][0])).pathname).toBe("/v1beta3/crypto/us/snapshots");
+  expect(result).toMatchObject({status:"ok",chart:{bars:[],error:null},quotes:[{symbol:"BTC/USD"}]});
+ });
  it("uses fixed US crypto endpoints, manual redirect rejection and read-only bounded calls",async()=>{
   creds();
   const fetcher=vi.fn<typeof fetch>().mockImplementation(async input=>Response.json(String(input).includes("/snapshots?")?snap:bars));

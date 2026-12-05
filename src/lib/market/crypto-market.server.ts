@@ -24,24 +24,29 @@ async function provider(path: "snapshots" | "trades" | "bars", params: Record<st
 function reason(result: PromiseSettledResult<unknown>, fallback: string) {
   return result.status === "rejected" && result.reason instanceof CryptoProviderError ? result.reason.message : fallback;
 }
-export async function readCryptoMarket(symbol: CryptoPair, interval: CryptoInterval, fetcher: typeof fetch = fetch, clock: () => number = Date.now): Promise<CryptoReading> {
+export async function readCryptoMarket(symbol: CryptoPair, interval: CryptoInterval, fetcher: typeof fetch = fetch, clock: () => number = Date.now, includeChart = true): Promise<CryptoReading> {
   const start = clock();
   const fast = isFastCryptoInterval(interval);
   const timeframe = interval === "1h" ? "1Hour" : interval.slice(0,-1)+"Min";
   const [snapshotResult, chartResult] = await Promise.allSettled([
     provider("snapshots", {symbols:cryptoPairs.map(p=>p.symbol).join(",")}, fetcher),
-    provider(fast ? "trades" : "bars", {
+    includeChart ? provider(fast ? "trades" : "bars", {
       symbols:symbol, ...cryptoChartWindow(interval, start), sort:"desc", limit:fast?"2000":"125",
       ...(!fast ? {timeframe} : {}),
-    }, fetcher),
+    }, fetcher) : Promise.resolve(null),
   ]);
   const now = clock();
   const quotes = snapshotResult.status === "fulfilled" ? normalizeCryptoSnapshots(snapshotResult.value, now) : [];
   const normalized = chartResult.status === "fulfilled" ? normalizeCryptoChart(chartResult.value, symbol, interval, now) : {bars:[],bounded:false,asOf:null};
   const quoteError = quotes.length ? null : reason(snapshotResult, "No valid crypto quotes returned by Alpaca.");
-  const chartError = normalized.bars.length ? null : reason(chartResult, "No verified observations for this interval.");
+  const chartError = !includeChart || normalized.bars.length ? null : reason(chartResult, "No verified observations for this interval.");
   const rateLimited = [snapshotResult,chartResult].some(r=>r.status === "rejected" && r.reason instanceof CryptoProviderError && r.reason.rateLimited);
-  return {status:quotes.length && normalized.bars.length ? "ok" : quotes.length || normalized.bars.length ? "partial" : "unavailable",
+  return {status:quotes.length && (!includeChart || normalized.bars.length) ? "ok" : quotes.length || normalized.bars.length ? "partial" : "unavailable",
     source:cryptoSource, retrievedAt:new Date(now).toISOString(), adjustmentMethod:"raw", quotes, quoteError,
     chart:{symbol,interval,...normalized,error:chartError}, rateLimited};
+}
+
+/** The market tab needs a single batched snapshot, not an unused chart request. */
+export function readCryptoQuotes(fetcher: typeof fetch = fetch, clock: () => number = Date.now) {
+  return readCryptoMarket("BTC/USD","1m",fetcher,clock,false);
 }

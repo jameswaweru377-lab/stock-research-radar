@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { cryptoPairs, cryptoIntervals, cryptoObservationStatus, isFastCryptoInterval, type CryptoPair, type CryptoInterval, type CryptoReading } from "@/lib/market/crypto-market";
-import type { ChartBar } from "@/lib/market/chart-intervals";
+import { cryptoPairs, cryptoChartHref, cryptoIntervals, cryptoObservationStatus, isFastCryptoInterval, type CryptoPair, type CryptoInterval, type CryptoReading } from "../lib/market/crypto-market";
+import type { ChartBar } from "../lib/market/chart-intervals";
 
 const price = (n: number | null | undefined) => n == null ? "Unavailable" : n.toLocaleString("en-US", {style:"currency",currency:"USD",minimumFractionDigits:n<10?4:2,maximumFractionDigits:n<10?6:2});
 const time = (t: string) => new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(new Date(t))+" EAT";
@@ -37,14 +38,15 @@ function CryptoCandles({bars, interval, symbol}:{bars:ChartBar[];interval:Crypto
   </div>;
 }
 
-export function CryptoMarketWorkspace() {
-  const [symbol,setSymbol] = useState<CryptoPair>("BTC/USD");
+export function CryptoMarketWorkspace({chartSymbol}: {chartSymbol?:CryptoPair} = {}) {
+  const chartMode=chartSymbol!==undefined;
+  const symbol=chartSymbol??"BTC/USD";
   const [interval,setIntervalValue] = useState<CryptoInterval>("1m");
   const [state,setState] = useState<FetchState|null>(null);
   const [revision,setRevision] = useState(0);
   const [sort,setSort] = useState<"default"|"gainers"|"losers">("default");
   const [now,setNow] = useState(()=>Date.now());
-  const requestKey=symbol+":"+interval+":"+revision;
+  const requestKey=(chartMode?"chart":"quotes")+":"+symbol+":"+interval+":"+revision;
   useEffect(()=>{
     const clock=window.setInterval(()=>setNow(Date.now()),1000);
     return ()=>window.clearInterval(clock);
@@ -60,7 +62,7 @@ export function CryptoMarketWorkspace() {
       controller=new AbortController();
       let delay=10000;
       try{
-        const response=await fetch("/api/crypto/market?"+new URLSearchParams({symbol,interval}),{credentials:"same-origin",cache:"no-store",signal:controller.signal});
+        const response=await fetch("/api/crypto/market?"+new URLSearchParams(chartMode?{symbol,interval}:{view:"quotes"}),{credentials:"same-origin",cache:"no-store",signal:controller.signal});
         const data=await response.json() as CryptoReading & {reason?:string};
         if(disposed||controller.signal.aborted)return;
         if(data.rateLimited||response.status===429)delay=60000;
@@ -77,7 +79,7 @@ export function CryptoMarketWorkspace() {
     document.addEventListener("visibilitychange",visibility);
     void load();
     return ()=>{disposed=true;if(timer)clearTimeout(timer);controller?.abort();document.removeEventListener("visibilitychange",visibility);};
-  },[requestKey,symbol,interval]);
+  },[requestKey,symbol,interval,chartMode]);
   const active=state?.key===requestKey?state:null;
   const reading=active?.reading??null;
   const quoteMap=new Map((reading?.quotes??[]).map(q=>[q.symbol,q]));
@@ -91,10 +93,10 @@ export function CryptoMarketWorkspace() {
   const selected=quoteMap.get(symbol);
   return <div className="space-y-4 radar-redesign-page">
     <header className="flex flex-wrap items-end justify-between gap-3">
-      <div><p className="eyebrow">24/7 spot market</p><h1 className="text-2xl font-semibold">Crypto Markets</h1><p className="muted text-sm">Live market research outside US stock trading hours.</p></div>
+      <div>{chartMode&&<Link href="/crypto-markets" prefetch={false} className="control mb-2">← Cryptocurrencies</Link>}<p className="eyebrow">24/7 spot market</p><h1 className="text-2xl font-semibold">{chartMode?symbol+" Chart":"Cryptocurrencies"}</h1><p className="muted text-sm">{chartMode?"Live cryptocurrency price and volume chart.":"Live market research outside US stock trading hours. Select a cryptocurrency to open its chart."}</p></div>
       <div className="flex flex-wrap items-center gap-2"><span className="badge" data-status={reading?.status==="ok"?"ok":reading?"stale":undefined}>{!active?"Connecting":reading?.rateLimited?"Rate limit, cooling down":reading?.status==="ok"&&reading.quotes.some(q=>!stale(q.asOf))?"Market data connected":reading?.status==="partial"?"Partial feed":"Feed unavailable"}</span><button type="button" className="control" disabled={!active||Boolean(reading?.rateLimited)} onClick={()=>setRevision(n=>n+1)}>Refresh</button></div>
     </header>
-    <section className="panel p-4" aria-label="Cryptocurrency markets">
+    {!chartMode&&<section className="panel p-4" aria-label="Cryptocurrency markets">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><h2 className="font-semibold">Market overview</h2><p className="muted text-xs">Alpaca US crypto · {reading?.quotes.length??0}/{cryptoPairs.length} pairs · USD · quotes refresh every 10 seconds while visible</p></div>
         <label className="flex gap-2 items-center text-xs">Sort <select className="control" value={sort} onChange={e=>setSort(e.target.value as typeof sort)}><option value="default">Default</option><option value="gainers">Top gainers</option><option value="losers">Top losers</option></select></label>
@@ -103,24 +105,24 @@ export function CryptoMarketWorkspace() {
       <div className="overflow-x-auto">
         <table className="data-table"><thead><tr><th scope="col">Pair</th><th scope="col">Mid price</th><th scope="col">UTC day change</th><th scope="col">Bid</th><th scope="col">Ask</th><th scope="col">Quote time</th></tr></thead>
           <tbody>{pairs.map(pair=>{const q=quoteMap.get(pair.symbol), old=q?stale(q.asOf):false, move=q&&!old?q.changePercent:null;return <tr key={pair.symbol}>
-            <th scope="row"><button className="text-left font-semibold underline-offset-4 hover:underline" type="button" aria-pressed={symbol===pair.symbol} onClick={()=>setSymbol(pair.symbol)}>{pair.symbol}<span className="block text-xs muted font-normal">{pair.name}</span></button></th>
+            <th scope="row"><Link href={cryptoChartHref(pair.symbol)} prefetch={false} className="block text-left font-semibold underline-offset-4 hover:underline">{pair.symbol}<span className="block text-xs muted font-normal">{pair.name}</span></Link></th>
             <td className="font-semibold">{price(q?.midpoint)}{old&&<span className="badge ml-1" data-status="stale">Stale</span>}</td><td data-move={move===null||move===0?undefined:move>0?"up":"down"}>{signed(move)}</td><td>{price(q?.bid)}</td><td>{price(q?.ask)}</td><td className="text-xs muted">{q?time(q.asOf):"Unavailable"}</td></tr>;})}</tbody>
         </table>
       </div>
       <p className="muted text-xs mt-3">Mid price = (bid + ask) / 2. Daily change compares a fresh midpoint with the prior UTC day’s closing bar, not a rolling 24-hour return. Feed covers Alpaca US only.</p>
-    </section>
-    <section className="panel p-4 space-y-3" aria-label="Crypto price chart">
+    </section>}
+    {chartMode&&<section className="panel p-4 space-y-3" aria-label="Crypto price chart">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="font-semibold">{cryptoPairs.find(p=>p.symbol===symbol)?.name} <span className="muted">{symbol}</span></h2><strong className="text-2xl tabular-nums">{price(selected?.midpoint)}</strong>{selected&&stale(selected.asOf)&&<span className="badge ml-2" data-status="stale">Stale quote</span>}
           <p className="text-xs muted">{selected?.trade?("Last executed trade "+price(selected.trade.price)+" · "+time(selected.trade.asOf)):"Last executed trade unavailable"}</p></div>
-        <label className="flex gap-2 items-center text-xs">Pair <select className="control" value={symbol} onChange={e=>setSymbol(e.target.value as CryptoPair)}>{cryptoPairs.map(p=><option key={p.symbol} value={p.symbol}>{p.symbol}</option>)}</select></label>
+        <nav className="flex flex-wrap gap-2" aria-label="Cryptocurrency chart pairs">{cryptoPairs.map(p=><Link className={p.symbol===symbol?"action":"control"} href={cryptoChartHref(p.symbol)} prefetch={false} key={p.symbol} aria-current={p.symbol===symbol?"page":undefined}>{p.symbol}</Link>)}</nav>
       </div>
       <div className="flex flex-wrap gap-2" aria-label="Chart interval">{cryptoIntervals.map(v=><button type="button" key={v} className={v===interval?"action":"control"} aria-pressed={interval===v} onClick={()=>setIntervalValue(v)}>{intervalLabel(v)}</button>)}</div>
       <p className="muted text-xs">{isFastCryptoInterval(interval)?"Actual executed trades, aggregated by tick or second. Empty seconds are omitted.":"Provider OHLCV bars may include quote midpoints, including zero-trade minutes. The latest candle may still be forming."}</p>
       <p className="muted text-xs" role="status">{active?.error??reading?.chart.error??(!active?"Loading chart…":reading?.chart.asOf?("Last candle "+time(reading.chart.asOf)):"Chart unavailable")}{reading?.chart.bounded?" · Showing a bounded recent window.":""}</p>
       <CryptoCandles key={symbol+interval} bars={reading?.chart.bars??[]} symbol={symbol} interval={interval}/>
       {Boolean(reading?.chart.bars.length)&&<details><summary className="cursor-pointer text-xs muted">Recent OHLC and fractional volume</summary><div className="overflow-x-auto mt-2"><table className="data-table"><thead><tr><th scope="col">Time</th><th scope="col">Open</th><th scope="col">High</th><th scope="col">Low</th><th scope="col">Close</th><th scope="col">Volume</th></tr></thead><tbody>{reading!.chart.bars.slice(-8).reverse().map((b,i)=><tr key={b.timestamp+":"+i}><td>{time(b.timestamp)}</td><td>{price(b.open)}</td><td>{price(b.high)}</td><td>{price(b.low)}</td><td>{price(b.close)}</td><td>{volume(b.volume)}</td></tr>)}</tbody></table></div></details>}
-    </section>
+    </section>}
     <div className="panel p-4"><h2 className="font-semibold">Research-only testing</h2><p className="muted text-sm">Crypto trades on a separate 24/7 schedule. Stock momentum scores and equity volume thresholds are not applied here. No orders are placed. Prices are sourced from Alpaca and are not consolidated across crypto exchanges.</p></div>
   </div>;
 }
