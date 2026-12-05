@@ -6,7 +6,7 @@ import type {CryptoQuote} from "../lib/market/crypto-market";
 import {ChartCommandIcon} from "./chart-command-icon";
 import type {ChartBar} from "../lib/market/chart-intervals";
 import {analyzeChart} from "../lib/market/chart-analysis";
-import {chartGeometry,chartPrice,pannableChartWindow,movePannableChartWindow,zoomChartWindow} from "../lib/market/chart-viewport";
+import {chartGeometry,chartPrice,chartPriceDomain,pannableChartWindow,movePannableChartWindow,zoomChartWindow} from "../lib/market/chart-viewport";
 import {sma,ema,rsi,bollinger,macd,heikinAshi,rangeCount,drawingChange,parseDrawings,chartCsv,drawingKinds,type Drawing,type DrawingKind,type ChartPoint,type ChartRange,type Value} from "../lib/market/chart-tools";
 import {ChartSymbolPanel,ChartSymbolSearch} from "./chart-symbol-panel";
 import {ChartAppearanceMenu,ChartArrangementMenu,ChartSaveMenu} from "./chart-layout-controls";
@@ -123,10 +123,9 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",preset
   if(key==="sma20"||key==="ema20"||key==="ema50")overlaySeries.push({label,values:studies[key],color});
   if(key==="bollinger")overlaySeries.push({label:"BB upper",values:studies.bollinger.upper,color,dash:"4 3"},{label:"BB middle",values:studies.bollinger.middle,color},{label:"BB lower",values:studies.bollinger.lower,color,dash:"4 3"});
  }
- const overlays=[...overlaySeries.flatMap(s=>s.values.slice(studyStart,studyEnd).filter((n):n is number=>n!==null)),...plottedEvents.map(event=>event.level)];
- const lo=visual.length?Math.min(...visual.map(b=>b.low),...overlays):0,hi=visual.length?Math.max(...visual.map(b=>b.high),...overlays):1;
- const pad=Math.max((hi-lo)*.085,hi*.0002,1e-10);
- const min=axis==="log"?Math.max(lo*.0001,lo-pad,1e-12):Math.max(0,lo-pad),max=hi+pad;
+ const domain=chartPriceDomain(visual,interval);
+ const lo=visual.length?Math.min(...visual.map(b=>b.low)):0;
+ const min=axis==="log"?Math.max(lo*.0001,domain.low,1e-12):domain.low,max=domain.high;
  const transform=(n:number)=>axis==="log"?Math.log(Math.max(n,1e-12)):n;
  const minT=transform(min),maxT=transform(max);
  const y=(n:number)=>top+(maxT-transform(n))/(maxT-minT)*(priceBottom-top);
