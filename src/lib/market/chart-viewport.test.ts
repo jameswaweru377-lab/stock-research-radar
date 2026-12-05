@@ -67,6 +67,19 @@ describe("chart window",()=>{
     expect(zoomChartWindow(8,1,2)).toBe(2);
   });
 });
+it("gives second and tick charts more vertical price space without changing minute charts",()=>{
+  for(const [w,h] of [[768,480],[1440,720],[2560,1000]]){
+   const regular=chartGeometry(w,h,true,2,false);
+   const fast=chartGeometry(w,h,true,2,true);
+   expect(fast.priceBottom).toBeGreaterThan(regular.priceBottom);
+   expect(fast.indicatorHeight).toBeLessThan(regular.indicatorHeight);
+   expect(fast.volumeBottom-fast.priceBottom).toBeLessThan(regular.volumeBottom-regular.priceBottom);
+   expect(fast.finalBottom-fast.volumeBottom).toBe(fast.indicatorHeight*2);
+   expect(fast.priceBottom).toBeGreaterThan(132);
+  }
+  const minute=chartGeometry(1440,720,true,2,false);
+  expect(minute).toEqual(chartGeometry(1440,720,true,2));
+ });
 it("allocates separate indicator panes without clipping price, volume or the time axis",()=>{
   for(const [w,h] of [[320,480],[1440,640],[2560,1000]]){
    const g=chartGeometry(w,h,true,2);
