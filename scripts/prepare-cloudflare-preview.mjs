@@ -1,19 +1,23 @@
-// Production keeps the existing Wrangler autoconfiguration. Branch previews
-// need the same OpenNext adapter plus an explicit, isolated preview block.
+// Production uses Wrangler's existing automatic configuration. Branch builds
+// package an isolated preview with static assets and no production bindings.
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 
 const { WORKERS_CI, WORKERS_CI_BRANCH } = process.env;
 if (WORKERS_CI === "1" && WORKERS_CI_BRANCH && WORKERS_CI_BRANCH !== "main") {
-  const run = (...args) => execFileSync("npx", args, { stdio: "inherit" });
-  run("--yes", "wrangler@4.171.0", "setup", "--yes");
+  execFileSync("npm", ["install", "--no-save", "--package-lock=false",
+    "@opennextjs/cloudflare@1.20.20", "wrangler@4.171.0"], { stdio: "inherit" });
 
-  const configPath = "wrangler.jsonc";
-  const config = readFileSync(configPath, "utf8");
-  if (!/^\s*\{/.test(config)) throw new Error("Wrangler did not generate a JSON configuration");
-  if (!/^\s*"previews"\s*:/m.test(config)) {
-    writeFileSync(configPath, config.replace("{", '{\n  "previews": {},'));
-  }
-
-  run("opennextjs-cloudflare", "build", "--skipNextBuild");
+  const config = {
+    name: "stock-research-radar",
+    main: ".open-next/worker.js",
+    compatibility_date: "2026-12-01",
+    compatibility_flags: ["nodejs_compat", "global_fetch_strictly_public"],
+    assets: { directory: ".open-next/assets", binding: "ASSETS" },
+    previews: {},
+  };
+  writeFileSync("wrangler.jsonc", JSON.stringify(config, null, 2) + "\n");
+  writeFileSync("open-next.config.ts",
+    'import { defineCloudflareConfig } from "@opennextjs/cloudflare";\nexport default defineCloudflareConfig();\n');
+  execFileSync("npx", ["opennextjs-cloudflare", "build", "--skipNextBuild"], { stdio: "inherit" });
 }
