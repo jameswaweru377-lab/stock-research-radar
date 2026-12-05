@@ -2,7 +2,7 @@ import { marketSessionDate, marketSessionOpen, marketSessionState, marketSession
 import { fetchWithoutRedirect } from "../fetch-without-redirect";
 
 export type AlpacaObservationSession = "regular" | "pre-market" | "after-hours" | "overnight" | "outside";
-export type AlpacaDataFeed="iex"|"delayed_sip"|"overnight"|"boats";
+export type AlpacaDataFeed="iex"|"delayed_sip"|"overnight";
 type ObservationStatus = "current" | "stale";
 type Observation = { asOf: string; session: AlpacaObservationSession; status: ObservationStatus };
 export type AlpacaSnapshotBar = {
