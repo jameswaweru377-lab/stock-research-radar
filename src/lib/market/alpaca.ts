@@ -30,6 +30,7 @@ export type AlpacaMarketEvidence = {
 };
 export type AlpacaQuote = {
   symbol: string;
+  feed?: AlpacaDataFeed;
   price: number;
   asOf: string;
   previousClose: number | null;
@@ -133,7 +134,7 @@ export function normalizeAlpacaSnapshots(payload: unknown, retrievedAt = new Dat
     const previousClose = feed!=="overnight"&&positive(prior?.c) && (prior?.t === undefined || priorStamp !== null) ? prior.c : null;
     const source=feed==="iex"?"Alpaca IEX snapshot":feed==="delayed_sip"?"Alpaca consolidated delayed SIP snapshot":"Alpaca overnight indicative snapshot";
     quotes[symbol] = {
-      symbol, price, asOf, previousClose, priceKind:indicative?"indicative-midpoint":"last-trade",
+      symbol, price, asOf, previousClose, feed, priceKind:indicative?"indicative-midpoint":"last-trade",
       previousCloseAsOf: previousClose !== null ? priorStamp : null,
       changePercent: previousClose !== null ? finite((price / previousClose - 1) * 100) : null,
       marketEvidence: {

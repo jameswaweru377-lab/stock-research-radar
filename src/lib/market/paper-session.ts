@@ -60,7 +60,7 @@ export function valuePaperSession(p:Portfolio,quotes:Record<string,SessionQuote>
    let value=baseline.cashCents,complete=true;
    for(const position of baseline.positions){
      const q=quoteFor(position.symbol,quotes,now);
-     const prior=q?valueAt(position.quantity,q.previousClose):null;
+     const prior=q&&q.previousClose!==null?valueAt(position.quantity,q.previousClose):null;
      if(prior===null){complete=false;break;}value+=prior;
    }
    if(complete&&safe(value))dayBaseCents=value;

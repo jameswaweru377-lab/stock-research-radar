@@ -4,7 +4,7 @@ import type {AlpacaDataFeed} from "./alpaca";
 export const SESSION_QUOTE_MAX_AGE=15*60_000;
 export type SessionQuote={
  price:number;previousClose:number|null;changePercent:number|null;asOf:string;previousCloseAsOf:string|null;
- session:MarketSessionState;feed:AlpacaDataFeed|null;priceKind:"last-trade"|"indicative-midpoint";status:"current"|"stale";
+ session?:MarketSessionState;feed?:AlpacaDataFeed|null;priceKind?:"last-trade"|"indicative-midpoint";status?:"current"|"stale";
 };
 const positive=(v:unknown):v is number=>typeof v==="number"&&Number.isFinite(v)&&v>0;
 const stamp=(v:unknown):v is string=>typeof v==="string"&&Number.isFinite(Date.parse(v));
@@ -17,7 +17,8 @@ export function currentSessionQuote(value:unknown,symbol:string,now:Date,maxAge=
  if(q.symbol!==symbol||!positive(q.price)||!stamp(q.asOf))return null;
  const asOf=new Date(q.asOf),age=now.valueOf()-asOf.valueOf();
  if(age<0||age>7*24*60*60_000)return null;
- const evidence=record(q.marketEvidence),feed=(evidence?.feed==="IEX"||evidence?.feed==="delayed_sip"||evidence?.feed==="overnight"?evidence.feed==="IEX"?"iex":evidence.feed:null) as AlpacaDataFeed|null;
+ const evidence=record(q.marketEvidence),rawFeed=evidence?.feed??q.feed;
+ const feed=(rawFeed==="IEX"?"iex":rawFeed==="iex"||rawFeed==="delayed_sip"||rawFeed==="overnight"?rawFeed:null) as AlpacaDataFeed|null;
  const priceKind=q.priceKind==="indicative-midpoint"?"indicative-midpoint":"last-trade";
  const stateAt=marketSessionState(asOf),stateNow=marketSessionState(now);
  const allowedAge=feed==="overnight"?5*60_000:feed==="delayed_sip"?20*60_000:maxAge;
