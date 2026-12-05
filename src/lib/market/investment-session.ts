@@ -24,8 +24,8 @@ export function parseInvestmentSession(raw:string|null,holdingsKey:string,now:Da
  for(const item of record.observations){
   if(!item||typeof item!=="object"||Array.isArray(item))return null;
   const row=item as Record<string,unknown>,time=typeof row.date==="string"?Date.parse(row.date):NaN,oldest=typeof row.oldestTradeAt==="string"?Date.parse(row.oldestTradeAt):NaN;
-  if(!Number.isFinite(time)||time<=previous||time>now.valueOf()+60_000||marketSessionDate(new Date(time))!==date||
-     !Number.isFinite(oldest)||oldest>time||marketSessionDate(new Date(oldest))!==date||
+  if(!Number.isFinite(time)||time<=previous||time>now.valueOf()+60_000||marketSessionDate(new Date(time))!==storedDate||
+     !Number.isFinite(oldest)||oldest>time||marketSessionDate(new Date(oldest))!==storedDate||
      typeof row.value!=="number"||!Number.isFinite(row.value)||row.value<0||
      typeof row.change!=="number"||!Number.isFinite(row.change)||
      typeof row.returnPercent!=="number"||!Number.isFinite(row.returnPercent))return null;
