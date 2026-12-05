@@ -1,7 +1,7 @@
 import { webcrypto } from "node:crypto";
 
-const secret = process.env.ALPACA_API_SECRET;
-if (!secret) throw new Error("ALPACA_API_SECRET is required for the signed stream smoke test.");
+const secret = process.env.MARKET_STREAM_SIGNING_SECRET;
+if (!secret) throw new Error("MARKET_STREAM_SIGNING_SECRET is required for the signed stream smoke test.");
 if (typeof WebSocket !== "function") throw new Error("Node 24 WebSocket support is required.");
 
 const endpoint = new URL(

@@ -13,7 +13,7 @@ export async function GET(request:Request){
  const cookies=request.headers.get("cookie")?.split(";").map(v=>v.trim()).filter(v=>v.startsWith(accessCookie+"="))??[];
  const token=cookies.length===1?cookies[0].slice(accessCookie.length+1):null;
  if(!token||!await ownerFor(token))return json({reason:"Sign in to view the live chart."},401);
- const secret=process.env.ALPACA_API_SECRET;
+ const secret=process.env.MARKET_STREAM_SIGNING_SECRET||process.env.ALPACA_API_SECRET;
  if(!secret)return json({reason:"Shared market-stream signing key is not configured."},503);
  const payload=b64(enc.encode(JSON.stringify({sub:"radar-authenticated-user",symbol,exp:Date.now()+90_000})));
  const key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
@@ -36,7 +36,7 @@ export async function GET(request:Request){
  }catch{
   return json({reason:"Could not reach the shared market-stream Worker to validate the ticket. Check MARKET_STREAM_WORKER_URL and the Worker deployment."},503);
  }
- if(validationResponse.status===401)return json({reason:"The shared market-stream Worker rejected the signed ticket. The app and Worker ALPACA_API_SECRET values must match."},503);
+ if(validationResponse.status===401)return json({reason:"The shared market-stream Worker rejected the signed ticket. The app and Worker MARKET_STREAM_SIGNING_SECRET values must match."},503);
  if([404,405,426].includes(validationResponse.status))return json({reason:"The shared market-stream Worker is missing its ticket-validation endpoint. Its latest deployment has not completed."},503);
  if(!validationResponse.ok)return json({reason:"The shared market-stream Worker ticket check failed (HTTP "+validationResponse.status+")."},503);
  let validation:{ok?:boolean;symbol?:string};

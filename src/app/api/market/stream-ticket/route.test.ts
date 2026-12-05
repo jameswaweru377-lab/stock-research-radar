@@ -6,7 +6,8 @@ const req=(query:string)=>new Request("https://example.test/api/market/stream-ti
 beforeEach(()=>{
  privateEnabled.mockReturnValue(true);
  ownerFor.mockResolvedValue({id:"owner"});
- vi.stubEnv("ALPACA_API_SECRET","test-secret");
+ vi.stubEnv("ALPACA_API_SECRET","old-alpaca-secret");
+ vi.stubEnv("MARKET_STREAM_SIGNING_SECRET","dedicated-stream-secret");
  vi.stubGlobal("fetch",vi.fn().mockResolvedValue(Response.json({ok:true,symbol:"BTC/USD"})));
 });
 afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();});
@@ -16,7 +17,12 @@ describe("market stream ticket",()=>{
   expect(response.status).toBe(200);
   const body=await response.json();
   expect(JSON.parse(Buffer.from(body.ticket.split(".")[0],"base64url").toString())).toMatchObject({symbol:"BTC/USD"});
-  expect(body.ticket).not.toContain("test-secret");
+  expect(body.ticket).not.toContain("dedicated-stream-secret");
+  const [payload,signature]=body.ticket.split(".");
+  const key=await crypto.subtle.importKey("raw",new TextEncoder().encode("dedicated-stream-secret"),{name:"HMAC",hash:"SHA-256"},false,["verify"]);
+  expect(await crypto.subtle.verify("HMAC",key,Buffer.from(signature,"base64url"),new TextEncoder().encode(payload))).toBe(true);
+  const oldKey=await crypto.subtle.importKey("raw",new TextEncoder().encode("old-alpaca-secret"),{name:"HMAC",hash:"SHA-256"},false,["verify"]);
+  expect(await crypto.subtle.verify("HMAC",oldKey,Buffer.from(signature,"base64url"),new TextEncoder().encode(payload))).toBe(false);
   expect(body.url).toBe("wss://radar-market-stream.jameswaweru377.workers.dev/connect");
   const [target,init]=vi.mocked(fetch).mock.calls[0];
   expect(String(target)).toBe("https://radar-market-stream.jameswaweru377.workers.dev/validate-ticket");
@@ -32,7 +38,7 @@ describe("market stream ticket",()=>{
   vi.stubGlobal("fetch",vi.fn().mockResolvedValue(Response.json({ok:false,reason:"Stream ticket is invalid or expired."},{status:401})));
   const response=await GET(req("symbol=BTC%2FUSD"));
   expect(response.status).toBe(503);
-  expect((await response.json()).reason).toContain("ALPACA_API_SECRET values must match");
+  expect((await response.json()).reason).toContain("MARKET_STREAM_SIGNING_SECRET values must match");
  });
  it("reports when the shared Worker cannot be reached",async()=>{
   vi.stubGlobal("fetch",vi.fn().mockRejectedValue(new Error("network unavailable")));
