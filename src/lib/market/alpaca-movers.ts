@@ -241,7 +241,20 @@ async function loadActiveAssets(env: Env, fetcher: typeof fetch): Promise<unknow
   });
   const payload = await boundedJson(response, MAX_ASSET_BYTES);
   if (!Array.isArray(payload)) throw new Error("Alpaca active-listings response had an invalid shape.");
-  return payload;
+  // Cache only the six fields used by ranking and classification. Alpaca
+  // includes additional metadata that is never read by this application.
+  return payload.flatMap(raw => {
+    const row = record(raw);
+    if (!row || typeof row.symbol !== "string") return [];
+    return [{
+      symbol: row.symbol,
+      name: row.name,
+      exchange: row.exchange,
+      status: row.status,
+      tradable: row.tradable,
+      class: row.class,
+    }];
+  });
 }
 const cachedActiveAssets = unstable_cache(
   async () => loadActiveAssets(process.env, fetch),
@@ -514,7 +527,14 @@ async function buildSipMarketMovers(now: Date, env: Env, fetcher: typeof fetch):
       deadline(production ? cachedRankSplits(symbols, result.sessionDate) : loadSessionSplitAdjustments(symbols, result.sessionDate, env, fetcher), 3500),
     ]);
     if (assets.status === "fulfilled") {
-      const index = new Map(assets.value.map(raw => [record(raw)?.symbol, raw]));
+      // Only the provider's top 50 gainers and losers need enrichment. Avoid
+      // duplicating the full active-listing directory into a second Map.
+      const rankedSymbols = new Set(symbols);
+      const index = new Map<string, unknown>();
+      for (const raw of assets.value) {
+        const asset = record(raw);
+        if (typeof asset?.symbol === "string" && rankedSymbols.has(asset.symbol)) index.set(asset.symbol, raw);
+      }
       for (const row of rows) {
         const raw = index.get(row.symbol), asset = record(raw);
         if (asset && typeof asset.name === "string" && asset.name.trim()) {
