@@ -1,4 +1,5 @@
-import {describe,expect,it} from "vitest";
+import {describe,expect,it,vi} from "vitest";
+vi.mock("next/navigation",()=>({useRouter:()=>({push:vi.fn()})}));
 import {renderToStaticMarkup} from "react-dom/server";
 import {CryptoMarketWorkspace} from "./crypto-market-workspace";
 import {cryptoPairs,cryptoChartHref} from "../lib/market/crypto-market";

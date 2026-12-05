@@ -1,11 +1,13 @@
 import type { ChartBar } from "./chart-intervals";
 
 /** Work in CSS pixels, not a scaled desktop canvas. */
-export function chartGeometry(width:number,height:number,volume:boolean) {
-  const left=10, right=Math.max(left+1,width-(width<480?78:100)), top=16;
-  const volumeBottom=height-34;
-  const priceBottom=volume?volumeBottom-Math.max(58,Math.round(height*.18)):volumeBottom;
-  return {width,height,left,right,top,priceBottom,volumeBottom,capacity:Math.max(8,Math.floor((right-left)/7))};
+export function chartGeometry(width:number,height:number,volume:boolean,indicatorPanels=0) {
+  const left=10, right=Math.max(left+1,width-(width<480?86:104)), top=16;
+  const finalBottom=height-34;
+  const indicatorHeight=Math.max(54,Math.min(115,Math.round(height*.17)));
+  const volumeBottom=finalBottom-indicatorHeight*indicatorPanels;
+  const priceBottom=volume?volumeBottom-Math.max(48,Math.min(100,Math.round(height*.15))):volumeBottom;
+  return {width,height,left,right,top,priceBottom,volumeBottom,finalBottom,indicatorHeight,capacity:Math.max(8,Math.floor((right-left)/7))};
 }
 
 export const chartPrice=(value:number)=>value.toLocaleString("en-US",{

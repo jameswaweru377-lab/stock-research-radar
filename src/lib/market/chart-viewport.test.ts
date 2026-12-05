@@ -50,3 +50,12 @@ describe("chart window",()=>{
     expect(zoomChartWindow(8,1,2)).toBe(2);
   });
 });
+it("allocates separate indicator panes without clipping price, volume or the time axis",()=>{
+  for(const [w,h] of [[320,480],[1440,640],[2560,1000]]){
+   const g=chartGeometry(w,h,true,2);
+   expect(g.priceBottom).toBeGreaterThan(g.top+100);
+   expect(g.volumeBottom).toBeGreaterThan(g.priceBottom);
+   expect(g.finalBottom-g.volumeBottom).toBe(g.indicatorHeight*2);
+   expect(g.finalBottom).toBeLessThan(h);
+  }
+});

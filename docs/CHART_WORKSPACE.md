@@ -1,0 +1,18 @@
+# Radar advanced chart workspace
+
+The stock and crypto routes share an original responsive chart workbench. Use the symbol navigator to open a stock ticker or an available USD crypto pair. On narrow screens the navigator sits below the plot; Focus chart expands the workspace and Escape exits focus.
+
+## Chart controls
+
+- Select a supported feed interval or a historical range. The range operates on the available observations, anchored to the last observed candle, not an assurance of continuous calendar coverage. All means all loaded bars. The stock regular-session button is different from the trailing one-day range.
+- Candles, OHLC bars, line, area and calculated Heikin-Ashi visual modes. The OHLC and volume readout and CSV always show actual source bars, not Heikin-Ashi values.
+- Linear, logarithmic and percentage axes (percentage relative to the first visible close); EAT, UTC and New York time labels.
+- Drag to pan, use the arrow and zoom controls or chart keyboard arrows / plus / minus. Shift+wheel pans; Ctrl/Cmd+wheel zooms. Touch supports horizontal drag and pinch; normal vertical scrolling remains available. Fit all and Latest reset the viewport.
+- SMA 20, EMA 20/50, Bollinger Bands (20, 2 standard deviations), Wilder RSI 14 and MACD (12, 26, 9). The indicator series use available actual closes, with no fabricated warm-up values. Indicators are based on the selected bar interval, not necessarily trading days. RSI and MACD have separate panes.
+- Drawing tools: select a trend line, horizontal level, vertical marker, price zone, measurement or Fibonacci retracement, then drag or tap as directed. Undo/redo, hide and clear are supported. Drawings and chart preferences persist in this browser; annotations are scoped to symbol and interval. A drawing is an analytical annotation, not an order or prediction.
+- Historical replay freezes a copy of the loaded observations. Play, pause, step and seek advance through actual historical bars; end replay returns to the current feed. Replay is explicitly labelled and is not live market simulation.
+- CSV exports loaded source OHLCV; Save image exports the visible SVG chart.
+
+## Data limits
+
+No new market-data provider, subscription, brokerage integration or higher-frequency API polling is enabled. Stocks retain Alpaca IEX (not consolidated tape); cryptocurrency retains Alpaca US crypto. The crypto chart has bounded provider history and its current WebSocket transport may fall back to REST. Stock feeds pause outside the US market session. Missing prices, omitted observation gaps and indicator warm-up remain visible as such. Advanced commercial charting products' private features, community indicators, order execution, market depth and full-market data coverage are not implemented.
