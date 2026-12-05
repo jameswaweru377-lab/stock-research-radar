@@ -49,7 +49,7 @@ export function runChartBacktest(input:ChartBar[],options:{horizons?:readonly Ba
  for(let i=40;i<=bars.length-maxHorizon-1;i++)analyses.set(i,analyzeChart(bars.slice(0,i+1),true,false));
  const simulate=(strategy:BacktestStrategy,horizon:BacktestHorizon,startAt:number,period:"full-history"|"out-of-sample")=>{
   const trades:BacktestTrade[]=[],buyHold:number[]=[];let nextSignal=startAt;
-  const first=Math.max(40,startAt),last=bars.length-horizon-1,eligible=Math.max(0,last-first+1);
+  const first=Math.max(40,startAt),last=bars.length-horizon-2,eligible=Math.max(0,last-first+1);
   for(let i=first;i<=last;i++){
    if(i<nextSignal)continue;
    // Historical bars are closed. The signal is calculated only with data available through bar i.
