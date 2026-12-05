@@ -51,7 +51,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
   const isOpen = marketSessionOpen(new Date());
   const extended = raw.mode === "extended";
   const hasScreen = raw.mode === "history" || raw.list || raw.view || raw.sort || raw.exchange;
-  if (extended || (!hasScreen && (isOpen || raw.mode === "regular"))) {
+  if (extended || !hasScreen) {
     const q=typeof raw.q==="string"?raw.q.trim().slice(0,80):"";
     const catalog=await getSecDiscoveryCatalog();
     const savedProfiles = [
