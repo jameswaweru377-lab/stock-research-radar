@@ -21,6 +21,18 @@ describe("shared crypto stream",()=>{
   const response=await worker.fetch(new Request("https://worker.test/connect?ticket="+await ticket("BAD/USD"),{headers:{Upgrade:"websocket"}}),{ALPACA_API_KEY:"key",ALPACA_API_SECRET:"secret",MARKET_HUB:{}});
   expect(response.status).toBe(401);
  });
+ it("validates a correctly signed app ticket without opening a WebSocket",async()=>{
+  const signed=await ticket("BTC/USD");
+  const response=await worker.fetch(new Request("https://worker.test/validate-ticket",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({ticket:signed})}),{ALPACA_API_SECRET:"secret"});
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ok:true,symbol:"BTC/USD"});
+ });
+ it("rejects an app ticket signed with a different secret",async()=>{
+  const signed=await ticket("BTC/USD");
+  const response=await worker.fetch(new Request("https://worker.test/validate-ticket",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({ticket:signed})}),{ALPACA_API_SECRET:"different-secret"});
+  expect(response.status).toBe(401);
+  expect(await response.json()).toMatchObject({ok:false,reason:"Stream ticket is invalid or expired."});
+ });
  it("subscribes to the crypto US feed and forwards fractional trades",()=>{
   const sent=[],upstream=[];
   class Socket{

@@ -37,7 +37,8 @@ export function useCryptoStream(symbol:CryptoPair,enabled:boolean){
    const generation=++epoch;
    update({connection:"connecting",reason:null,receivedAt:null});
    controller=new AbortController();
-   timeout=setTimeout(()=>fallback("Live stream connection timed out."),15000);
+   let endpointHost="shared market-stream Worker";
+   timeout=setTimeout(()=>fallback("Live stream connection to "+endpointHost+" timed out."),15000);
    try{
     const response=await fetch("/api/market/stream-ticket?"+new URLSearchParams({symbol}),{cache:"no-store",credentials:"same-origin",signal:controller.signal});
     const data=await response.json();
@@ -45,6 +46,8 @@ export function useCryptoStream(symbol:CryptoPair,enabled:boolean){
     if(!response.ok||typeof data.ticket!=="string"||typeof data.url!=="string")throw new Error(data.reason??"Crypto stream authorization unavailable.");
     const url=new URL(data.url);
     if(url.protocol!=="wss:"&&url.protocol!=="ws:")throw new Error("Invalid market stream URL.");
+    endpointHost=url.host;
+    let transportError=false;
     url.searchParams.set("ticket",data.ticket);
     const ws=new WebSocket(url);stream=ws;
     ws.onmessage=event=>{
@@ -71,8 +74,10 @@ export function useCryptoStream(symbol:CryptoPair,enabled:boolean){
       });
      }catch{/* Ignore malformed provider events. */}
     };
-    ws.onerror=()=>{if(generation===epoch)fallback("Crypto stream transport error.");};
-    ws.onclose=()=>{if(generation===epoch)fallback("Crypto stream disconnected.");};
+    ws.onerror=()=>{if(generation===epoch)transportError=true;};
+    ws.onclose=event=>{
+     if(generation===epoch)fallback("Crypto stream WebSocket to "+endpointHost+" closed (code "+event.code+(event.reason?": "+event.reason:"")+(transportError?"; browser transport error":"") + ").");
+    };
    }catch(error){
     if(generation===epoch&&!disposed)fallback(error instanceof Error?error.message:"Crypto stream unavailable.");
    }
