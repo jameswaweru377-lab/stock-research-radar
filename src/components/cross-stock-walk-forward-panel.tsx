@@ -8,7 +8,7 @@ const DEFAULT_SYMBOLS="AAPL, MSFT, NVDA, AMZN, META, JPM, XOM, COST, WMT, CAT, G
 const pct=(value:number|null)=>value===null?"N/A":(value>=0?"+":"")+value.toFixed(2)+"%";
 export function CrossStockWalkForwardPanel(){
  const [symbolsText,setSymbolsText]=useState(DEFAULT_SYMBOLS);
- const [horizon,setHorizon]=useState<BacktestHorizon>(5);
+ const [horizon,setHorizon]=useState<BacktestHorizon>(30);
  const [regimeAxis,setRegimeAxis]=useState<RegimeAxis>("Trend");
  const [loading,setLoading]=useState(false);
  const [error,setError]=useState<string|null>(null);
