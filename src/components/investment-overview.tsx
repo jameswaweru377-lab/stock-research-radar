@@ -103,7 +103,7 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
       </strong>{checkedTime && <small className="terminal-observation-time"> · {checkedTime}</small>}
         {!checkedTime && savedClose && <small className="terminal-observation-time"> · Recorded <time dateTime={savedClose.date}>{sessionClock.format(new Date(savedClose.date))} EAT</time></small>}</p>
       {period==="1d"?(sessionReading.points.length
-        ? <WorkspaceChart points={sessionReading.points} label={"Observed investment value · " + sessionLabel} intraday format={format}/>
+        ? <WorkspaceChart points={sessionReading.points} label={"Observed investment value · " + sessionLabel} intraday={sessionReading.isCurrentSession} format={format}/>
         : savedClose
           ? <WorkspaceChart points={portfolioHistoryInRange(history, "1d")} label="Last recorded actual portfolio values" format={historyMoney}/>
           : <p className={styles.source} role="status">No complete portfolio observation available for this session.</p>)
@@ -117,7 +117,7 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
     </section>
     {paper}
     <section className={`${styles.panel} ${styles.investmentHeatmap}`} aria-label="My investment heatmap" data-terminal-heatmap style={{gridColumn:"1 / -1"}}>
-      <div className={heat.mapHeading}><h2>My Investment Heatmap <small>({sessionReading.open ? "Regular session" : "Last observation"})</small></h2><Link href="/my-investment">All holdings →</Link></div>
+      <div className={heat.mapHeading}><h2>My Investment Heatmap <small>({sessionReading.isCurrentSession ? "Regular session" : "Last observation"})</small></h2><Link href="/my-investment">All holdings →</Link></div>
 
       {tiles.length?<div className={heat.investmentTreemapGrid}>{tileRows.map((row,rowIndex)=><div className={heat.investmentTreemapRow} key={rowIndex}>{row.map(({tile:{row,change,asOf,index},weight})=>{
         const symbol=String(row.ticker??"").trim().toUpperCase();
