@@ -88,7 +88,7 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
   const max=Math.max(1,...tiles.map(t=>Math.abs(t.change??0)));
   const sizedTiles=sizeInvestmentTiles(tiles);
   const tileRows=splitInvestmentTilesIntoRows(sizedTiles);
-  return <div className={styles.investmentGrid}>
+  return <div className={styles.investmentGrid} data-terminal-investment-grid>
     <section className={styles.panel} aria-label="My investment overview">
       <div className={heat.mapHeading}><h2>My Investment Overview</h2><button type="button" className={styles.refreshButton} onClick={refresh}>Refresh</button></div>
       <p className={styles.description}>Actual holdings · {currency}</p>
