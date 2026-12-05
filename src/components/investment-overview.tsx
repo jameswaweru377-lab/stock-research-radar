@@ -14,7 +14,7 @@ import styles from "./studio-dashboard.module.css";
 import heat from "./market-heatmap.module.css";
 
 const sessionClock = new Intl.DateTimeFormat("en-KE", {timeZone:"Africa/Nairobi",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
-const pct=(n:number|null)=>n===null?"Unavailable":(n>0?"+":"")+n.toFixed(2)+"%";
+const pct=(n:number|null)=>n===null?"—":(n>0?"+":"")+n.toFixed(2)+"%";
 export function investmentHistory(history:ActualInvestment["history"],currency:string){
   const points=new Map<number,number>();
   for(const row of history){
@@ -65,7 +65,7 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
   const {format,currency,rate}=useCurrency();
   const [period,setPeriod]=useState<PortfolioRange>("1d");
   const valuation=data?valueInvestment(data.holdings,quotes):null;
-  const money=(v:number|null)=>v===null?"Unavailable":format(v);
+  const money=(v:number|null)=>v===null?"—":format(v);
   const native=data?.overview.reporting_currency==="USD"?"USD":"KES";
   const recorded=data?[...data.history,{retrieved_at_utc:data.overview.retrieved_at_utc,portfolio_value:data.overview.portfolio_value,currency:data.overview.reporting_currency}]:[];
   const history=investmentHistory(recorded,native);
