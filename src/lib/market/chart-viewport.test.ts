@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { chartGeometry, chartWindow, moveChartWindow, zoomChartWindow, chartPrice } from "./chart-viewport";
+import type { ChartBar } from "./chart-intervals";
+
+const bars: ChartBar[] = Array.from({length: 240}, (_,i)=>({timestamp:new Date(1700000000000+i*1000).toISOString(),open:100,high:101,low:99,close:100,volume:0.1}));
+describe("responsive chart geometry",()=>{
+  it("uses the available pixels at phone, laptop and wide-monitor sizes",()=>{
+    for(const [w,h] of [[320,360],[768,500],[1440,720],[2560,1200]]) {
+      const g=chartGeometry(w,h,true);
+      expect(g.width).toBe(w);
+      expect(g.height).toBe(h);
+      expect(g.right).toBeLessThan(w);
+      expect(g.right-g.left).toBeGreaterThan(w*.66);
+      expect(g.priceBottom).toBeLessThan(g.volumeBottom);
+      expect(g.volumeBottom).toBeLessThan(h);
+    }
+    expect(chartGeometry(2560,1200,true).capacity).toBeGreaterThan(chartGeometry(320,360,true).capacity);
+  });
+  it("uses the volume space for prices when volume is disabled",()=>{
+    expect(chartGeometry(800,500,false).priceBottom).toBeGreaterThan(chartGeometry(800,500,true).priceBottom);
+  });
+  it("formats fractional cryptocurrency prices without rounding them to zero",()=>{
+    expect(chartPrice(.00001234)).toBe("0.00001234");
+    expect(chartPrice(123456.78)).toBe("123,456.78");
+  });
+});
+describe("chart window",()=>{
+  it("follows the newest actual candle by default and bounds empty windows",()=>{
+    expect(chartWindow([],null,40)).toEqual({start:0,end:0,bars:[]});
+    expect(chartWindow(bars,null,40).bars).toEqual(bars.slice(-40));
+    const updated=[...bars,{...bars[0],timestamp:new Date(1700000240000).toISOString()}];
+    expect(chartWindow(updated,null,40).bars.at(-1)).toEqual(updated.at(-1));
+  });
+  it("keeps historical candles anchored while new trades arrive",()=>{
+    const end=moveChartWindow(bars,null,40,-20);
+    const original=chartWindow(bars,end,40);
+    const updated=[...bars,{...bars[0],timestamp:new Date(1700000240000).toISOString()}];
+    expect(chartWindow(updated,end,40).bars).toEqual(original.bars);
+    expect(moveChartWindow(bars,end,40,100)).toBeNull();
+  });
+  it("does not scroll past the first bar or beyond the newest bar",()=>{
+    expect(chartWindow(bars,moveChartWindow(bars,null,40,-10000),40).start).toBe(0);
+    expect(moveChartWindow(bars,null,40,10000)).toBeNull();
+  });
+  it("zooms within available history without generating prices",()=>{
+    expect(zoomChartWindow(40,1,240)).toBeLessThan(40);
+    expect(zoomChartWindow(40,-1,240)).toBeGreaterThan(40);
+    expect(zoomChartWindow(8,1,240)).toBe(8);
+    expect(zoomChartWindow(240,-1,240)).toBe(240);
+    expect(zoomChartWindow(8,1,2)).toBe(2);
+  });
+});
