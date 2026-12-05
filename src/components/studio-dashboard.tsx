@@ -241,8 +241,10 @@ function PortfolioCard({ portfolio, status, market }: { portfolio: PaperSummary 
   const dayReturn=live?.dayReturnPercent??null;
   const [selectedRange, setSelectedRange] = useState<PortfolioRange | null>(null);
   const range = selectedRange ?? (hasMarket ? "1d" : "all");
-  const showSession = range === "1d" && hasMarket;
-  const points = showSession ? market?.points ?? [] : portfolioHistoryInRange(portfolio?.history ?? [], range);
+  const showSession = range === "1d" && hasMarket && Boolean(market?.points.length);
+  const history = portfolio?.history ?? [];
+  const rangedHistory = portfolioHistoryInRange(history, range);
+  const points = showSession ? market?.points ?? [] : rangedHistory.length ? rangedHistory : range === "1d" ? history : [];
   const chartLabel = showSession ? "Observed paper equity this US session" : "Recorded paper portfolio equity";
   return <section className={`${styles.panel} ${styles.portfolio}`} aria-labelledby="studio-portfolio">
     <SectionTitle id="studio-portfolio" icon="layers">Paper Portfolio</SectionTitle>
