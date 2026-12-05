@@ -60,7 +60,7 @@ export function splitInvestmentTilesIntoRows<T>(tiles:readonly T[]):T[][]{
   return [tiles.filter((_,index)=>index%2===0),tiles.filter((_,index)=>index%2===1)].filter(row=>row.length>0);
 }
 
-export function InvestmentOverview({paper, market, attention}:{paper?:ReactNode; market?:ReactNode; attention?:ReactNode}={}){
+export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
   const {data,message,quotes,priceTime,priceMessage,refresh,sessionReading}=useActualInvestment(true);
   const {format,currency,rate}=useCurrency();
   const [period,setPeriod]=useState<PortfolioRange>("1d");
@@ -71,10 +71,10 @@ export function InvestmentOverview({paper, market, attention}:{paper?:ReactNode;
   const history=investmentHistory(recorded,native);
   const comparison=currentHoldingsChart(data?.holdings??[],quotes);
   const series=period==="1d"?null:investmentDisplaySeries(history,comparison,period);
-  const savedClose = sessionReading.open ? undefined : history.at(-1);
+  const savedClose = history.at(-1);
   const savedValueUsd = savedClose && (native === "USD" ? savedClose.value : rate ? savedClose.value / rate.rate : null);
   const sessionChange=sessionReading.latest?.change??null;
-  const sessionLabel = sessionReading.open ? "Today’s US session" : "Last observed US session";
+  const sessionLabel = sessionReading.isCurrentSession ? "Today’s US session" : "Last observed US session";
   const sessionTime=sessionReading.latest?.date;
   const oldestTradeTime=sessionReading.latest?.oldestTradeAt;
   const checkedTime=sessionTime?sessionClock.format(new Date(sessionTime))+" EAT":null;
@@ -116,7 +116,7 @@ export function InvestmentOverview({paper, market, attention}:{paper?:ReactNode;
       </details><Link href="/my-investment" className={styles.more}>Open My Investment →</Link>
     </section>
     {paper}
-    <section className={`${styles.panel} ${styles.investmentHeatmap}`} aria-label="My investment heatmap" data-terminal-heatmap>
+    <section className={`${styles.panel} ${styles.investmentHeatmap}`} aria-label="My investment heatmap" data-terminal-heatmap style={{gridColumn:"1 / -1"}}>
       <div className={heat.mapHeading}><h2>My Investment Heatmap <small>({sessionReading.open ? "Regular session" : "Last observation"})</small></h2><Link href="/my-investment">All holdings →</Link></div>
 
       {tiles.length?<div className={heat.investmentTreemapGrid}>{tileRows.map((row,rowIndex)=><div className={heat.investmentTreemapRow} key={rowIndex}>{row.map(({tile:{row,change,asOf,index},weight})=>{
