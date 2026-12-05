@@ -39,7 +39,7 @@ async function read(symbol:string,interval:string,range:string){
    if(range==="1d"&&!fast&&!interval.endsWith("d"))bars=bars.filter(b=>inSession(b.timestamp));
    return {status:"ok",bars:bars.slice(-1000),...(fast?{trades}:{}),sessionDate,sessionState:state,feed,
     source:feed==="iex"?"Alpaca IEX":feed==="delayed_sip"?"Alpaca consolidated SIP · up to 15-minute delay":"Alpaca BOATS overnight · 15-minute delayed history",
-    delay:feed==="iex"?"IEX venue feed":feed==="delayed_sip"?"up to 15 minutes":"at least 15 minutes",
+    delay:feed==="iex"?"IEX venue feed":feed==="delayed_sip"?"up to 15 minutes":"15-minute delayed historical data",
     adjustment:fast?"raw trades":"split-adjusted provider bars",bounded:Boolean(payload.next_page_token),asOf:now.toISOString(),sessionOpen:marketSessionOpen(now)};
   }catch(error){
    if(error instanceof Error&&error.message==="Upstream redirects are not accepted.")throw error;
