@@ -37,3 +37,12 @@ describe("research indicator calculations",()=>{
   expect(result[10]).toBeNull();expect(result[69]?.compressed).toBe(true);expect(result[70]?.released).toBe(true);
  });
 });
+
+it("reproduces the latest squeeze state from its bounded warmup",()=>{
+ const b=bars(Array.from({length:350},(_,i)=>100+Math.sin(i/7)*3+Math.cos(i/13)));
+ const a=indicators.bollingerSqueeze(b).at(-1),bounded=indicators.bollingerSqueeze(b.slice(-121)).at(-1);
+ expect(bounded?.compressed).toBe(a?.compressed);
+ expect(bounded?.released).toBe(a?.released);
+ expect(bounded?.direction).toBe(a?.direction);
+ expect(bounded?.bandwidth).toBeCloseTo(a!.bandwidth,10);
+});

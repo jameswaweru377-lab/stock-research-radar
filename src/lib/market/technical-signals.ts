@@ -53,7 +53,8 @@ export function assessTechnicalSignal(input:TechnicalSignalInput){
  const vwap=fullSession?anchoredVwap(session,0).at(-1):null,range=atr(bars).at(-1);
  const adx=dmi.adx.at(-1),plus=dmi.plusDI.at(-1),minus=dmi.minusDI.at(-1);
  const divergence=rsiDivergence(bars).filter(e=>e.detectedIndex>=bars.length-5);
- const squeeze=bollingerSqueeze(bars).at(-1);
+ // Latest squeeze state needs only two full bandwidth baselines.
+ const squeeze=bollingerSqueeze(bars.slice(-121)).at(-1);
  const scoreDirection=(direction:Direction)=>{
   const up=direction==="bullish",evidence:Evidence[]=[];
   const add=(category:Evidence["category"],points:number,reason:string,condition:unknown)=>{if(condition)evidence.push({category,points,reason});};
