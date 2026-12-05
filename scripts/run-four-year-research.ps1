@@ -6,7 +6,9 @@ foreach ($name in @('ALPACA_API_KEY','ALPACA_API_SECRET')) {
 }
 try {
     $version = & node --version
-    if ($version -notmatch '^v24\.') { throw 'Node.js 24 LTS is required.' }
+    if ($version -notmatch '^v(24|26)\.') { throw 'Node.js 24 or 26 is required.' }
+    & node (Join-Path $PSScriptRoot 'research-sip-broad-develop.mjs') --self-test
+    if ($LASTEXITCODE -ne 0) { throw 'Downloader self-test failed.' }
     $cache = Join-Path $env:USERPROFILE 'radar-research-cache'
     & node (Join-Path $PSScriptRoot 'research-sip-broad-develop.mjs') --build-cache $cache
     if ($LASTEXITCODE -ne 0) { throw "Downloader exited with code $LASTEXITCODE" }
