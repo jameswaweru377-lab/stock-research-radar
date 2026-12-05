@@ -131,11 +131,13 @@ export function normalizeAlpacaSnapshots(payload: unknown, retrievedAt = new Dat
     const previousDailyBar = previousBar && previousBarDate && referenceDate && previousBarDate < referenceDate ? previousBar : null;
     const priorStamp = feed!=="overnight"&&stamp(prior?.t, retrievedAt) && Date.parse(prior.t) < Date.parse(asOf) &&
       marketSessionDate(new Date(prior.t))! < (marketSessionDate(new Date(asOf))??"") ? prior.t : null;
-    const previousClose = feed!=="overnight"&&positive(prior?.c) && (prior?.t === undefined || priorStamp !== null) ? prior.c : null;
+    const previousClose = feed==="overnight" ? dailyBar?.close??null :
+      positive(prior?.c) && (prior?.t === undefined || priorStamp !== null) ? prior.c : null;
+    const previousCloseAsOf = previousClose===null?null:feed==="overnight"?dailyBar?.asOf??null:priorStamp;
     const source=feed==="iex"?"Alpaca IEX snapshot":feed==="delayed_sip"?"Alpaca consolidated delayed SIP snapshot":"Alpaca overnight indicative snapshot";
     quotes[symbol] = {
       symbol, price, asOf, previousClose, feed, priceKind:indicative?"indicative-midpoint":"last-trade",
-      previousCloseAsOf: previousClose !== null ? priorStamp : null,
+      previousCloseAsOf,
       changePercent: previousClose !== null ? finite((price / previousClose - 1) * 100) : null,
       marketEvidence: {
         source, feed:feed==="iex"?"IEX":feed, currency: "USD", adjustmentMethod: "raw",
