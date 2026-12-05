@@ -35,7 +35,7 @@ export type AlpacaQuote = {
   previousClose: number | null;
   previousCloseAsOf?: string | null;
   changePercent: number | null;
-  priceKind: "last-trade" | "indicative-midpoint";
+  priceKind?: "last-trade" | "indicative-midpoint";
   marketEvidence?: AlpacaMarketEvidence;
 };
 

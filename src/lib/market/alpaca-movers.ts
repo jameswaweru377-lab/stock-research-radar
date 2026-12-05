@@ -443,7 +443,7 @@ export function normalizeSipMarketMovers(payload:unknown,now=new Date(),maxResul
    rows.push({symbol:row.symbol,name:row.symbol,exchange:"",price:row.price,change:row.change,percentChange:row.percent_change,volume:null,turnover:null,splitAdjusted:false,securityType:"unknown",providerRank:rows.length+1});
   }return rows;
  }
- const gainers=parseSide(data.gainers,1),losers=parseSide(data.losers,-1);
+ const gainers=parseSide(data?.gainers,1),losers=parseSide(data?.losers,-1);
  if(!gainers||!losers)return unavailableSip(now,"The consolidated screener returned invalid or incomplete ranking data.");
  return {status:"ok",source:sipSource,feed:"SIP",session,sessionDate,lastUpdated:new Date(stamp).toISOString(),checkedAt:now.toISOString(),coverage:emptyCoverage(),gainers,losers,reason:null};
 }
