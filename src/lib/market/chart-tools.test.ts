@@ -1,0 +1,41 @@
+import {describe,expect,it} from "vitest";
+import {sma,ema,rsi,bollinger,macd,heikinAshi,rangeCount,drawingChange,parseDrawings,chartCsv} from "./chart-tools";
+import type {ChartBar} from "./chart-intervals";
+const bars:ChartBar[]=Array.from({length:60},(_,i)=>({timestamp:new Date(Date.UTC(2026,0,i+1)).toISOString(),open:i+10,high:i+13,low:i+9,close:i+12,volume:i+1}));
+describe("chart analytics",()=>{
+ it("requires a full indicator warm-up and never manufactures observations",()=>{
+  expect(sma([1,2,3,4],3)).toEqual([null,null,2,3]);
+  expect(ema([1,2,3,4],3)).toEqual([null,null,2,3]);
+  expect(rsi([1,2,3,4],3)).toEqual([null,null,null,100]);
+  expect(rsi([4,3,2,1],3).at(-1)).toBe(0);
+  expect(rsi([4,4,4,4],3).at(-1)).toBe(50);
+ });
+ it("computes Bollinger bands and MACD from preceding observations only",()=>{
+  const bb=bollinger([1,2,3,4],3);
+  expect(bb.middle[2]).toBe(2); expect(bb.upper[2]).toBeCloseTo(2+2*Math.sqrt(2/3));expect(bb.lower[0]).toBeNull();
+  const values=bars.map(b=>b.close);const m=macd(values);
+  expect(m.line[24]).toBeNull();expect(m.signal[32]).toBeNull();expect(m.signal[33]).not.toBeNull();
+  expect(macd(values.slice(0,40)).line).toEqual(m.line.slice(0,40));
+ });
+ it("derives Heikin-Ashi bars without changing source OHLC",()=>{
+  const out=heikinAshi(bars.slice(0,2));expect(out[0].close).toBe((10+13+9+12)/4);expect(out[0].open).toBe(11);
+  expect(out[1].open).toBe((out[0].open+out[0].close)/2);expect(bars[0].close).toBe(12);
+ });
+ it("limits quick ranges to actual available observations",()=>{
+  expect(rangeCount(bars,"5D")).toBe(5);expect(rangeCount(bars,"1M")).toBe(28);expect(rangeCount(bars,"1Y")).toBe(60);
+  expect(rangeCount([],"1D")).toBe(0);expect(rangeCount(bars,"All")).toBe(60);
+ });
+});
+describe("drawing safety and export",()=>{
+ it("keeps measured prices and percentage distinct",()=>{
+  expect(drawingChange(100,105)).toEqual({difference:5,percent:5});
+  expect(drawingChange(0,100).percent).toBeNull();
+ });
+ it("validates stored drawing coordinates and rejects unrecognized tools",()=>{
+  const a={timestamp:bars[0].timestamp,price:10},b={timestamp:bars[1].timestamp,price:12};
+  expect(parseDrawings([{kind:"trend",a,b},{kind:"evil",a,b},{kind:"trend",a:{timestamp:"bad",price:10},b},{kind:"trend",a,b:{...b,price:NaN}}])).toEqual([{kind:"trend",a,b}]);
+ });
+ it("exports the actual OHLCV observations, not synthetic indicators",()=>{
+  expect(chartCsv(bars.slice(0,1))).toBe("timestamp,open,high,low,close,volume\n"+bars[0].timestamp+",10,13,9,12,1");
+ });
+});

@@ -687,3 +687,75 @@ body {
   .radar-chart-toolgroup button { min-height:40px; }
   .radar-chart-status,.radar-chart-source { padding-inline:8px; }
 }
+
+/* Advanced Radar research workbench: fluid chart center, optional symbol navigator,
+   labelled horizontal drawing deck (not a third-party interface clone). */
+.radar-chart-page { --chart-tool:#0b8d5d; }
+:root[data-theme="dark"] .radar-chart-page { --chart-tool:#32df78; }
+.radar-chart-main-tools { padding:5px 9px; gap:4px 12px; }
+.radar-chart-brand { color:var(--ink); font-size:11px; letter-spacing:.12em; padding-inline:5px; }
+.radar-chart-brand span { color:var(--accent); font-weight:550; }
+.radar-chart-select { display:flex; align-items:center; gap:5px; color:var(--sub); font-size:11px; }
+.radar-chart-select select { max-width:142px; height:32px; border:1px solid var(--line); background:var(--panel); color:var(--ink); padding:3px 6px; border-radius:5px; font-size:12px; }
+.radar-chart-range-deck { display:flex; align-items:center; flex-wrap:wrap; gap:4px; padding:4px 10px; border-bottom:1px solid var(--line); }
+.radar-chart-range-deck button,.radar-chart-drawing-deck button,.radar-indicator-picker button,.radar-replay button { min-height:30px; border:1px solid transparent; border-radius:5px; color:var(--sub); font-size:11px; font-weight:600; padding:4px 8px; }
+.radar-chart-range-deck button:hover,.radar-chart-drawing-deck button:hover,.radar-indicator-picker button:hover,.radar-replay button:hover { background:var(--surface); color:var(--ink); }
+.radar-chart-range-deck button[aria-pressed=true],.radar-chart-drawing-deck button[aria-pressed=true],.radar-indicator-picker button[aria-pressed=true] { border-color:var(--accent); color:var(--accent); background:var(--accent-tint); }
+.radar-chart-range-deck span { color:var(--sub); font-size:10px; margin-left:auto; }
+.radar-chart-workbench { display:grid; grid-template-columns:minmax(0,1fr); min-width:0; }
+.radar-chart-workbench[data-side=true] { grid-template-columns:minmax(0,1fr) clamp(176px,14vw,250px); }
+.radar-chart-center { min-width:0; }
+.radar-chart-side { border-left:1px solid var(--line); min-width:0; background:var(--soft); overflow-y:auto; max-height:calc(100dvh - 190px); }
+.radar-chart-side-title { display:flex; align-items:center; justify-content:space-between; padding:8px 11px; border-bottom:1px solid var(--line); font-size:13px; }
+.radar-chart-side-title button { min-width:30px; min-height:30px; border-radius:5px; background:var(--panel); }
+.radar-symbol-search { padding:9px 10px; font-size:11px; color:var(--sub); }
+.radar-symbol-search div { display:flex; align-items:center; gap:4px; margin-top:4px; }
+.radar-symbol-search input { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px; min-width:0; width:100%; min-height:34px; color:var(--ink); }
+.radar-symbol-search .control { border-radius:6px; min-height:34px; padding:5px 9px; }
+.radar-chart-side-group { display:flex; flex-direction:column; gap:4px; border-top:1px solid var(--line); padding:10px; }
+.radar-chart-symbol { display:flex; gap:4px; align-items:center; justify-content:space-between; padding:6px 7px; color:var(--ink); font-size:12px; border-radius:5px; font-weight:600; }
+.radar-chart-symbol span { color:var(--sub); font-weight:400; font-size:10px; overflow:hidden; text-overflow:ellipsis; }
+.radar-chart-symbol:hover,.radar-chart-symbol[aria-current=page] { background:var(--accent-tint); color:var(--accent); }
+.radar-chart-drawing-deck { display:flex; flex-wrap:wrap; align-items:center; gap:3px; padding:4px 8px; background:var(--soft); border-bottom:1px solid var(--line); }
+.radar-chart-drawing-actions { margin-left:auto; display:flex; flex-wrap:wrap; gap:3px; }
+.radar-chart-readout { padding-top:7px; padding-bottom:3px; }
+.radar-chart-feed { color:var(--sub); font-size:10px; border:1px solid var(--line); border-radius:4px; padding:2px 5px; }
+.radar-chart-studies { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; font-size:11px; padding:3px 10px; color:var(--sub); }
+.radar-chart-studies span { font-weight:600; }
+.radar-drawing-hint { font-size:11px; padding:4px 10px; color:var(--sub); }
+.radar-indicator-picker,.radar-replay { background:var(--surface); border-bottom:1px solid var(--line); display:flex; align-items:center; flex-wrap:wrap; padding:5px 8px; gap:6px; font-size:11px; }
+.radar-indicator-picker button { background:var(--panel); display:inline-flex; align-items:center; gap:5px; border-color:var(--line); }
+.radar-indicator-picker button span { display:inline-block; width:8px; height:8px; border-radius:50%; }
+.radar-replay strong { color:var(--accent); font-size:10px; letter-spacing:.08em; }
+.radar-replay button { border-color:var(--line); background:var(--panel); }
+.radar-replay label { display:flex; gap:6px; align-items:center; }
+.radar-replay input { width:clamp(90px,18vw,220px); accent-color:var(--accent); }
+.radar-crypto-title { display:flex; align-items:center; gap:11px; flex-wrap:wrap; }
+.radar-crypto-title h1 span { color:var(--sub); font-size:11px; letter-spacing:0; font-weight:500; margin-left:6px; }
+.radar-crypto-title .control { border-radius:6px; min-height:34px; padding:5px 9px; }
+.radar-chart-svg[data-drawing=true] { touch-action:none; }
+.radar-chart-plot { height:max(340px,calc(100dvh - 345px)); }
+.radar-chart-plot[data-panels="1"] { min-height:400px; }
+.radar-chart-plot[data-panels="2"] { min-height:480px; }
+.radar-chart-focused { position:fixed; z-index:100; inset:0; overflow:auto; background:var(--panel); border:0; }
+.radar-chart-focused .radar-chart-plot { height:max(350px,calc(100dvh - 175px)); }
+.radar-chart-focused .radar-chart-side { max-height:calc(100dvh - 65px); }
+@media(min-width:1600px){.radar-chart-plot{height:max(450px,calc(100dvh - 345px));}}
+@media(max-width:1050px){
+ .radar-chart-workbench[data-side=true]{grid-template-columns:minmax(0,1fr);}
+ .radar-chart-side { border-left:0; border-top:1px solid var(--line); max-height:260px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .radar-chart-side-title { grid-column:1/-1; }
+ .radar-chart-side-group { min-width:0; }
+}
+@media(max-width:640px){
+ .radar-chart-plot { height:max(350px,55dvh); }
+ .radar-chart-focused .radar-chart-plot { height:max(350px,calc(100dvh - 260px)); }
+ .radar-chart-main-tools .radar-chart-toolgroup { gap:3px; }
+ .radar-chart-main-tools .radar-chart-toolgroup button,.radar-chart-drawing-deck button,.radar-chart-range-deck button { min-height:36px; padding-inline:6px; }
+ .radar-chart-brand { display:none; }
+ .radar-chart-range-deck span { flex-basis:100%; margin-left:0; }
+ .radar-chart-drawing-actions { margin-left:0; }
+ .radar-chart-select select { max-width:110px; height:36px; }
+ .radar-chart-readout-time { flex-basis:auto; }
+}
+@media(max-width:640px){.radar-chart-drawing-deck button,.radar-chart-main-tools .radar-chart-toolgroup button,.radar-chart-range-deck button { min-height:40px; }}
