@@ -1,7 +1,7 @@
 import type {ChartBar} from "./chart-intervals";
 
 export type StructureEvent={kind:"BOS"|"CHoCH"|"Liquidity sweep"|"Bullish FVG"|"Bearish FVG"|"Bullish order block"|"Bearish order block";direction:"bullish"|"bearish";level:number;index:number;detail:string};
-export type ChartSignal={label:"BUY SETUP"|"BUY WATCH"|"WAIT"|"SELL WATCH"|"SELL SETUP";bias:"bullish"|"bearish"|"neutral";score:number|null;confidence:"low"|"moderate"|"strong"|"insufficient";asOf:string|null;reasons:string[];events:StructureEvent[];indicators:{ema9:number|null;ema20:number|null;rsi14:number|null;relativeVolume:number|null}};
+export type ChartSignal={label:"BULLISH SETUP"|"BULLISH WATCH"|"WAIT"|"BEARISH WATCH"|"BEARISH SETUP";bias:"bullish"|"bearish"|"neutral";score:number|null;confidence:"low"|"moderate"|"strong"|"insufficient";asOf:string|null;reasons:string[];events:StructureEvent[];indicators:{ema9:number|null;ema20:number|null;rsi14:number|null;relativeVolume:number|null}};
 const avg=(v:number[])=>v.length?v.reduce((a,b)=>a+b,0)/v.length:null;
 function ema(values:number[],period:number){if(values.length<period)return null;const k=2/(period+1);let value=avg(values.slice(0,period))!;for(const n of values.slice(period))value=n*k+value*(1-k);return value;}
 function rsi(values:number[],period=14){if(values.length<=period)return null;let gain=0,loss=0;for(let i=values.length-period;i<values.length;i++){const d=values[i]-values[i-1];if(d>0)gain+=d;else loss-=d;}if(loss===0)return gain===0?50:100;const rs=gain/loss;return 100-100/(1+rs);}
@@ -40,7 +40,7 @@ export function analyzeChart(bars:ChartBar[]):ChartSignal{
  if(rv!==null&&rv>=1.5){const dir=last.close>last.open?"bullish":last.close<last.open?"bearish":"neutral";if(dir==="bullish")bull++;if(dir==="bearish")bear++;reasons.push("Latest completed bar volume is "+rv.toFixed(2)+"x the previous 20-bar average.");}
  for(const e of events){if(e.direction==="bullish")bull+=e.kind==="CHoCH"||e.kind==="Liquidity sweep"?2:1;else bear+=e.kind==="CHoCH"||e.kind==="Liquidity sweep"?2:1;reasons.push(e.kind+": "+e.detail);}
  const score=bull-bear,bias=score>=2?"bullish":score<=-2?"bearish":"neutral";
- const label=score>=5?"BUY SETUP":score>=2?"BUY WATCH":score<=-5?"SELL SETUP":score<=-2?"SELL WATCH":"WAIT";
+ const label=score>=5?"BULLISH SETUP":score>=2?"BULLISH WATCH":score<=-5?"BEARISH SETUP":score<=-2?"BEARISH WATCH":"WAIT";
  const confidence=Math.abs(score)>=5?"strong":Math.abs(score)>=3?"moderate":"low";
  if(!reasons.length)reasons.push("No confirmed directional confluence. Wait for a completed-candle setup.");
  return {label,bias,score,confidence,asOf:last.timestamp,reasons,events,indicators:{ema9:e9,ema20:e20,rsi14:r,relativeVolume:rv}};
