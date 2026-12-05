@@ -48,8 +48,9 @@ export function CrossStockWalkForwardPanel(){
   {report&&report.status==="insufficient-data"&&<p role="status" className="muted text-sm">{report.message}</p>}
   {report&&report.status==="ok"&&<>
    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-    {[["Symbols tested",report.symbolsTested+" / "+report.symbolsRequested],["Folds","5"],["Indicator warm-up","First 50%"],["Test windows","5 × 10%"]].map(([label,value])=><div key={label} className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs">{label}</p><p className="mt-1 text-lg font-semibold tabular-nums">{value}</p></div>)}
+    {[["Symbols tested",report.symbolsTested+" / "+report.symbolsRequested],["Folds","5"],["Indicator warm-up","First 50%"],["Test windows","5 × 10%"],["Minimum daily bars",String(report.barsPerSymbol)]].map(([label,value])=><div key={label} className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs">{label}</p><p className="mt-1 text-lg font-semibold tabular-nums">{value}</p></div>)}
    </div>
+   <p className="muted text-xs">Combined date range across included symbols: {report.firstBar?new Date(report.firstBar).toLocaleDateString():"N/A"} to {report.lastBar?new Date(report.lastBar).toLocaleDateString():"N/A"}.</p>
    <div className="flex flex-wrap items-center justify-between gap-3">
     <div><h3 className="font-semibold">Out-of-sample results</h3><p className="muted text-xs">Signals only use information available at each historical close. No thresholds are fitted to test folds.</p></div>
     <label className="radar-chart-select"><span className="mr-2 text-xs">Holding period</span><select aria-label="Cross-stock holding period" value={horizon} onChange={e=>setHorizon(Number(e.target.value) as BacktestHorizon)}><option value={5}>5 trading days</option><option value={15}>15 trading days</option><option value={30}>30 trading days</option></select></label>
