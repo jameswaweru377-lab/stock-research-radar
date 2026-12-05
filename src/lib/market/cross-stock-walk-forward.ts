@@ -38,8 +38,8 @@ export function runCrossStockWalkForward(histories:Record<string,ChartBar[]>,opt
  const entries=Object.entries(histories).map(([symbol,bars])=>[symbol.toUpperCase(),Array.isArray(bars)?bars.slice(0,-1):[]] as const);
  const skipped:{symbol:string;reason:string}[]=[],valid=new Map<string,ChartBar[]>();
  for(const [symbol,bars] of entries){if(!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)){skipped.push({symbol,reason:"Invalid ticker"});continue;}if(!validBars(bars)){skipped.push({symbol,reason:"Fewer than 250 ordered, valid completed daily bars"});continue;}valid.set(symbol,bars);}
- let commonStart=valid.size?[...valid.values()].reduce((latest,bars)=>bars[0].timestamp>latest?bars[0].timestamp:latest,""):null;
- let commonEnd=valid.size?[...valid.values()].reduce((earliest,bars)=>bars.at(-1)!.timestamp<earliest?bars.at(-1)!.timestamp:earliest,"9999-12-31T23:59:59.999Z"):null;
+ const commonStart=valid.size?[...valid.values()].reduce((latest,bars)=>bars[0].timestamp>latest?bars[0].timestamp:latest,""):null;
+ const commonEnd=valid.size?[...valid.values()].reduce((earliest,bars)=>bars.at(-1)!.timestamp<earliest?bars.at(-1)!.timestamp:earliest,"9999-12-31T23:59:59.999Z"):null;
  for(const [symbol,bars] of [...valid.entries()]){const aligned=bars.filter(bar=>bar.timestamp>=commonStart!&&bar.timestamp<=commonEnd!);if(!validBars(aligned)){valid.delete(symbol);skipped.push({symbol,reason:"Fewer than 250 completed daily bars in the common overlapping date range"});}else valid.set(symbol,aligned);}
  const empty=(message:string):CrossStockWalkForwardReport=>({status:"insufficient-data",source:"Alpaca IEX",timeframe:"1Day",barsPerSymbol:valid.size?Math.min(...[...valid.values()].map(b=>b.length)):0,symbolsRequested:entries.length,symbolsTested:valid.size,symbolsSkipped:skipped,firstBar:null,lastBar:null,folds:5,warmupPct:50,testFoldPct:10,costBpsPerSide:cost,metrics:[],message});
  if(!Number.isFinite(cost)||cost<0||cost>100)return empty("Execution friction must be between 0 and 100 basis points per side.");
