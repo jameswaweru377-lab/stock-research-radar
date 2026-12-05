@@ -6,8 +6,8 @@ The Strategy Lab includes an owner-authenticated cross-stock research panel. It 
 
 - Five years of daily history are requested, with pagination bounded to four provider pages.
 - The newest bar is excluded because it may be incomplete.
-- Each symbol needs at least 250 ordered, valid completed OHLCV bars.
-- The first 50% of each symbol's observations warm the indicators. No model parameters are fitted to this period.
+- Each symbol needs at least 250 ordered, valid completed OHLCV bars. All symbols are then aligned to their common overlapping date range, and any symbol with fewer than 250 bars in that shared window is excluded.
+- The first 50% of the shared overlapping history warms the indicators. No model parameters are fitted to this period.
 - The next five chronological, non-overlapping 10% blocks are evaluated as forward test folds.
 - Strategy definitions and thresholds are fixed before all folds. There is no optimization against the test folds.
 - A signal is evaluated at the completed daily close, entered at the next daily open and exited at the close after 5, 15 or 30 observed trading bars.
