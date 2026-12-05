@@ -4,7 +4,7 @@ export const BACKTEST_HORIZONS=[5,15,30] as const;
 export type BacktestHorizon=typeof BACKTEST_HORIZONS[number];
 export type BacktestStrategy="EMA + RSI trend"|"Candlestick patterns"|"SMC structure"|"Combined confluence";
 export type BacktestTrade={signalAt:string;entryAt:string;exitAt:string;direction:"long"|"short";entryPrice:number;exitPrice:number;netReturnPct:number};
-export type BacktestMetrics={period:"full-history"|"out-of-sample";strategy:BacktestStrategy;horizon:BacktestHorizon;trades:number;wins:number;losses:number;winRatePct:number|null;averageReturnPct:number|null;medianReturnPct:number|null;expectancyPct:number|null;profitFactor:number|null;totalReturnPct:number|null;maxDrawdownPct:number|null;coveragePct:number;matchedBuyHoldAveragePct:number|null;firstTrade:BacktestTrade|null;lastTrade:BacktestTrade|null};
+export type BacktestMetrics={period:"full-history"|"out-of-sample";strategy:BacktestStrategy;horizon:BacktestHorizon;trades:number;longTrades:number;shortTrades:number;wins:number;losses:number;winRatePct:number|null;averageReturnPct:number|null;medianReturnPct:number|null;expectancyPct:number|null;profitFactor:number|null;totalReturnPct:number|null;maxDrawdownPct:number|null;coveragePct:number;matchedBuyHoldAveragePct:number|null;firstTrade:BacktestTrade|null;lastTrade:BacktestTrade|null};
 export type BacktestReport={status:"ok"|"insufficient-data";bars:number;firstBar:string|null;lastBar:string|null;outOfSampleStartsAt:string|null;costBpsPerSide:number;metrics:BacktestMetrics[];message:string};
 const strategies:BacktestStrategy[]=["EMA + RSI trend","Candlestick patterns","SMC structure","Combined confluence"];
 const candleKinds=new Set(["Morning Star","Evening Star","Bullish Engulfing","Bearish Engulfing","Hammer","Shooting Star"]);
@@ -33,7 +33,7 @@ function median(values:number[]){if(!values.length)return null;const s=[...value
 function metrics(period:"full-history"|"out-of-sample",strategy:BacktestStrategy,horizon:BacktestHorizon,trades:BacktestTrade[],eligible:number,matchedBuyHold:number[]):BacktestMetrics{
  const returns=trades.map(t=>t.netReturnPct),wins=returns.filter(v=>v>0),losses=returns.filter(v=>v<0),grossWin=wins.reduce((a,b)=>a+b,0),grossLoss=Math.abs(losses.reduce((a,b)=>a+b,0));
  let equity=1,peak=1,maxDrawdown=0;for(const r of returns){equity*=1+r/100;peak=Math.max(peak,equity);maxDrawdown=Math.max(maxDrawdown,(peak-equity)/peak*100);}
- return {period,strategy,horizon,trades:trades.length,wins:wins.length,losses:losses.length,winRatePct:returns.length?wins.length/returns.length*100:null,averageReturnPct:returns.length?returns.reduce((a,b)=>a+b,0)/returns.length:null,medianReturnPct:median(returns),expectancyPct:returns.length?returns.reduce((a,b)=>a+b,0)/returns.length:null,profitFactor:grossLoss>0?grossWin/grossLoss:grossWin>0?null:null,totalReturnPct:(equity-1)*100,maxDrawdownPct:trades.length?maxDrawdown:null,coveragePct:eligible?trades.length/eligible*100:0,matchedBuyHoldAveragePct:matchedBuyHold.length?matchedBuyHold.reduce((a,b)=>a+b,0)/matchedBuyHold.length:null,firstTrade:trades[0]??null,lastTrade:trades.at(-1)??null};
+ return {period,strategy,horizon,trades:trades.length,longTrades:trades.filter(t=>t.direction==="long").length,shortTrades:trades.filter(t=>t.direction==="short").length,wins:wins.length,losses:losses.length,winRatePct:returns.length?wins.length/returns.length*100:null,averageReturnPct:returns.length?returns.reduce((a,b)=>a+b,0)/returns.length:null,medianReturnPct:median(returns),expectancyPct:returns.length?returns.reduce((a,b)=>a+b,0)/returns.length:null,profitFactor:grossLoss>0?grossWin/grossLoss:grossWin>0?null:null,totalReturnPct:(equity-1)*100,maxDrawdownPct:trades.length?maxDrawdown:null,coveragePct:eligible?trades.length/eligible*100:0,matchedBuyHoldAveragePct:matchedBuyHold.length?matchedBuyHold.reduce((a,b)=>a+b,0)/matchedBuyHold.length:null,firstTrade:trades[0]??null,lastTrade:trades.at(-1)??null};
 }
 export function runChartBacktest(input:ChartBar[],options:{horizons?:readonly BacktestHorizon[];costBpsPerSide?:number}={}):BacktestReport{
  const horizons=options.horizons??BACKTEST_HORIZONS,cost=options.costBpsPerSide??6;
@@ -45,20 +45,23 @@ export function runChartBacktest(input:ChartBar[],options:{horizons?:readonly Ba
  if(!Number.isFinite(cost)||cost<0||cost>100)return empty("Execution friction must be between 0 and 100 basis points per side.");
  if(!horizons.length||horizons.some(h=>![5,15,30].includes(h)))return empty("Unsupported backtest horizon.");
  const collected:BacktestMetrics[]=[];
+ const maxHorizon=Math.max(...horizons),analyses=new Map<number,ChartSignal>();
+ for(let i=40;i<=bars.length-maxHorizon-1;i++)analyses.set(i,analyzeChart(bars.slice(0,i+1),true,false));
  const simulate=(strategy:BacktestStrategy,horizon:BacktestHorizon,startAt:number,period:"full-history"|"out-of-sample")=>{
   const trades:BacktestTrade[]=[],buyHold:number[]=[];let nextSignal=startAt;
   const first=Math.max(40,startAt),last=bars.length-horizon-1,eligible=Math.max(0,last-first+1);
   for(let i=first;i<=last;i++){
    if(i<nextSignal)continue;
    // Historical bars are closed. The signal is calculated only with data available through bar i.
-   const analysis=analyzeChart(bars.slice(0,i+1),true,false),direction=directionFor(strategy,analysis);
+   const analysis=analyses.get(i);if(!analysis)continue;const direction=directionFor(strategy,analysis);
    if(!direction)continue;
    const entryBar=bars[i+1],exitBar=bars[i+horizon+1],slip=cost/10000;
    const entry=direction==="long"?entryBar.open*(1+slip):entryBar.open*(1-slip);
    const exit=direction==="long"?exitBar.close*(1-slip):exitBar.close*(1+slip);
    if(!Number.isFinite(entry)||!Number.isFinite(exit)||entry<=0)continue;
    const netReturnPct=(direction==="long"?(exit/entry-1):(entry/exit-1))*100;
-   const marketReturn=(exitBar.close/entryBar.open-1)*100;
+   const benchmarkEntry=entryBar.open*(1+slip),benchmarkExit=exitBar.close*(1-slip);
+   const marketReturn=(benchmarkExit/benchmarkEntry-1)*100;
    trades.push({signalAt:analysis.asOf??bars[i].timestamp,entryAt:entryBar.timestamp,exitAt:exitBar.timestamp,direction,entryPrice:entry,exitPrice:exit,netReturnPct});
    buyHold.push(marketReturn);nextSignal=i+horizon+1;
   }
