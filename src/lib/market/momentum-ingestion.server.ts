@@ -9,7 +9,7 @@ import {claimMomentumScan,completeMomentumScan,type ScanMetrics,type ScanResult}
 import {DEFAULT_MOMENTUM_THRESHOLDS,type MomentumBar,type MomentumSessionContext} from "./momentum-engine";
 export {momentumScanSlot} from "./momentum-scan-slot";
 const MAX_UNIVERSE=4500,MINUTE=60000;
-export const MAX_CANDIDATES=6,MAX_DISCOVERY_CANDIDATES=18,MAX_HISTORY_CANDIDATES=12;
+export const MAX_CANDIDATES=12,MAX_DISCOVERY_CANDIDATES=18,MAX_HISTORY_CANDIDATES=18;
 type Hist=Record<string,MomentumBar[]>;
 type Prior=Record<string,HistoricalMomentumSession[]>;
 type Daily=Record<string,HistoricalDailyBar[]>;

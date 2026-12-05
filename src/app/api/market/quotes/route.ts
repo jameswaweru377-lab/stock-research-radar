@@ -11,15 +11,10 @@ export async function GET(request: Request) {
   try {
     const snapshots = await getAlpacaSnapshots(symbols);
     // Enriched market observations are personal-use only; the private proxy authorizes the owner.
-    const quotes = privateEnabled() ? snapshots : Object.fromEntries(Object.entries(snapshots).map(([symbol,quote])=>{
-      const {marketEvidence,...existingQuote}=quote; void marketEvidence;
-      return [symbol,existingQuote];
-    }));
-    return NextResponse.json({
-      status: "ok", source: "Alpaca IEX", feed: "IEX",
-      retrievedAt: new Date().toISOString(), quotes,
-      notes: ["IEX is a single-exchange feed, not consolidated US market coverage.", "The displayed price is the latest eligible IEX trade and may be unchanged when no new IEX trade occurs."],
-    }, { headers: { "Cache-Control": "no-store, max-age=0" } });
+    const feed=Object.values(snapshots)[0]?.marketEvidence?.feed??"IEX";
+    const source=feed==="IEX"?"Alpaca IEX":feed==="delayed_sip"?"Alpaca consolidated delayed SIP":"Alpaca BOATS overnight indicative feed";
+    const quotes=privateEnabled()?snapshots:Object.fromEntries(Object.entries(snapshots).map(([symbol,quote])=>{const {marketEvidence,...safe}=quote;void marketEvidence;return [symbol,safe];}));
+    return NextResponse.json({status:"ok",source,feed,retrievedAt:new Date().toISOString(),quotes,notes:feed==="boats"?["Overnight headline price may use an indicative bid/ask midpoint, not an executed trade."]:feed==="delayed_sip"?["Consolidated SIP data may be delayed by up to 15 minutes."]:["IEX is a single-exchange feed."]},{headers:{"Cache-Control":"no-store, max-age=0"}});
   } catch (error) {
     return NextResponse.json({
       status: "unavailable", reason: error instanceof Error ? error.message : "Market data request failed.",

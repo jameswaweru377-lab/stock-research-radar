@@ -122,3 +122,24 @@ it("rejects upstream snapshot redirects without forwarding the credentials",asyn
     expect(fetcher).toHaveBeenCalledExactlyOnceWith(expect.any(URL),expect.objectContaining({redirect:"manual"}));
   }finally{vi.unstubAllEnvs();vi.unstubAllGlobals();}
 });
+
+describe("extended-hours snapshot feeds",()=>{
+ it("labels delayed consolidated observations as premarket or after-hours",()=>{
+  const q=normalizeAlpacaSnapshots({NVDA:{latestTrade:{p:151,s:4,t:"2026-11-30T21:15:00Z"},latestQuote:{t:"2026-11-30T21:14:00Z",bp:150.9,ap:151.1},prevDailyBar:{c:150,t:"2026-11-27T05:00:00Z"}}},new Date("2026-11-30T21:30:00Z"),"delayed_sip").NVDA;
+  expect(q).toMatchObject({price:151,previousClose:150,priceKind:"last-trade"});
+  expect(q.marketEvidence).toMatchObject({feed:"delayed_sip",source:"Alpaca delayed SIP snapshot"});
+  expect(q.marketEvidence?.latestTrade).toMatchObject({session:"after-hours",status:"current"});
+ });
+ it("uses an overnight indicative midpoint without fabricating a previous-close return",()=>{
+  const q=normalizeAlpacaSnapshots({NVDA:{latestTrade:{p:100,s:4,t:"2026-12-07T01:10:00Z"},latestQuote:{t:"2026-12-07T01:29:00Z",bp:99.9,ap:100.1},prevDailyBar:{c:90,t:"2026-12-04T05:00:00Z"}}},new Date("2026-12-07T01:30:00Z"),"boats").NVDA;
+  expect(q).toMatchObject({price:100,asOf:"2026-12-07T01:29:00Z",priceKind:"indicative-midpoint",previousClose:null,changePercent:null});
+  expect(q.marketEvidence).toMatchObject({feed:"boats",source:"Alpaca BOATS overnight snapshot"});
+  expect(q.marketEvidence?.latestTrade).toMatchObject({session:"overnight",status:"current"});
+  expect(q.marketEvidence?.latestQuote).toMatchObject({session:"overnight",status:"current"});
+ });
+ it("retains the last price on weekends but marks the provider observation stale",()=>{
+  const q=normalizeAlpacaSnapshots({NVDA:{latestTrade:{p:150.7,s:2,t:"2026-12-05T00:59:00Z"}}},new Date("2026-12-05T15:00:00Z"),"delayed_sip").NVDA;
+  expect(q.price).toBe(150.7);
+  expect(q.marketEvidence?.latestTrade).toMatchObject({session:"after-hours",status:"stale"});
+ });
+});

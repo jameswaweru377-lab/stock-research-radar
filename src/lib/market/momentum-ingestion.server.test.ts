@@ -78,7 +78,7 @@ it("pre-screens lower-ranked fresh stocks when the top candidates lack six conti
  const current={AAA:sparse,BBB:penny,CCC:complete,DDD:complete};
  expect(selectHistoryCandidates(["AAA","BBB","CCC","DDD"],current,now)).toEqual(["CCC","DDD"]);
 });
-it("expands the initial discovery pool without increasing the six full-assessment target",async()=>{
+it("expands the discovery pool and assesses up to twelve full candidates",async()=>{
  const symbols=Array.from({length:22},(_,i)=>"S"+String(i).padStart(2,"0"));
  const observed=Object.fromEntries(symbols.map((s,i)=>[s,bar(29,15-i/10)]));
  const observations=vi.fn().mockResolvedValue([]);
@@ -89,7 +89,7 @@ it("expands the initial discovery pool without increasing the six full-assessmen
   observations,assess:vi.fn().mockResolvedValue(assessment),previous:vi.fn().mockResolvedValue([]),
  });
  expect(observations.mock.calls[0][0]).toHaveLength(18);
- expect(result).toMatchObject({candidates:6,assessed:0,status:"partial"});
+ expect(result).toMatchObject({candidates:12,assessed:0,status:"partial"});
 });
 
 it("reserves discovery priority for very active stocks before they become top price movers",()=>{
