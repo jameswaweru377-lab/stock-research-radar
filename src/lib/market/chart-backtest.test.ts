@@ -27,6 +27,7 @@ describe("chronological chart backtesting",()=>{
   expect(Date.parse(test!.firstTrade!.signalAt)).toBeGreaterThanOrEqual(Date.parse(report.outOfSampleStartsAt!));
   expect(Date.parse(test!.firstTrade!.signalAt)).toBeLessThan(Date.parse(test!.firstTrade!.entryAt));
   expect(Date.parse(test!.firstTrade!.entryAt)).toBeLessThan(Date.parse(test!.firstTrade!.exitAt));
+  expect(Date.parse(test!.firstTrade!.exitAt)-Date.parse(test!.firstTrade!.entryAt)).toBe(4*60_000);
  });
  it("applies higher execution friction without changing signal count",()=>{
   const bars=risingBars(260);
