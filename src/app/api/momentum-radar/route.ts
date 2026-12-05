@@ -3,7 +3,7 @@ import { readMomentumSignals } from "../../../lib/market/momentum-store.server";
 import { readMomentumScanStatus } from "../../../lib/market/momentum-scan-status.server";
 import { readMomentumOutcomes } from "../../../lib/market/momentum-outcomes.server";
 import { readResearchSummary } from "../../../lib/market/momentum-research.server";
-import { marketSessionOpen } from "../../../lib/studio/market-session";
+import { marketSessionDate, marketSessionOpen } from "../../../lib/studio/market-session";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -24,9 +24,27 @@ export async function GET(request: Request) {
     const cookies = request.headers.get("cookie")?.split(";").map(value => value.trim()).filter(value => value.startsWith(accessCookie + "=")) ?? [];
     const token = cookies.length === 1 ? cookies[0].slice(accessCookie.length + 1) : null;
     if (!await ownerFor(token)) return fail(401, "Sign in to view private Momentum Radar signals.");
-    const [result, scanRead, outcomeRead, researchRead] = await Promise.all([readMomentumSignals(), readMomentumScanStatus(), readMomentumOutcomes(),readResearchSummary()]);
+    const now = new Date();
+    const marketOpen = marketSessionOpen(now);
+    const activeSessionDate = marketOpen ? marketSessionDate(now) : null;
+    const [result, scanRead, outcomeRead, researchRead] = await Promise.all([readMomentumSignals(), readMomentumScanStatus(), readMomentumOutcomes(), readResearchSummary()]);
+    // Do not present the prior session's signals as today's feed before today's first signal is stored.
+    const feed = activeSessionDate && result.sessionDate !== activeSessionDate
+      ? { ...result, sessionDate: activeSessionDate, signals: [], events: [] }
+      : result;
     const scan = scanRead.scan;
-    return Response.json({ ...result, scan, researchSummary:researchRead.rows,researchStatus:researchRead.status,outcomes: outcomeRead.outcomes, outcomeReadStatus: outcomeRead.status, scanStoreStatus: scanRead.status, scanOverdue: !!scan && marketSessionOpen(new Date()) && Date.now() - Date.parse(scan.slot) > 30 * 60_000, marketOpen: marketSessionOpen(new Date()), refreshAfterSeconds: marketSessionOpen(new Date()) ? 10 : 60 }, { status: result.status === "ready" ? 200 : 503, headers });
+    return Response.json({
+      ...feed,
+      scan,
+      researchSummary: researchRead.rows,
+      researchStatus: researchRead.status,
+      outcomes: outcomeRead.outcomes,
+      outcomeReadStatus: outcomeRead.status,
+      scanStoreStatus: scanRead.status,
+      scanOverdue: !!scan && marketOpen && now.valueOf() - Date.parse(scan.slot) > 35 * 60_000,
+      marketOpen,
+      refreshAfterSeconds: marketOpen ? 10 : 60,
+    }, { status: result.status === "ready" ? 200 : 503, headers });
   } catch {
     return fail(503, "Persisted Momentum Radar signals are temporarily unavailable.");
   }
