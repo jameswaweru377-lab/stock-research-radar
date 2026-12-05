@@ -28,6 +28,7 @@ export function CrossStockWalkForwardPanel(){
   finally{setLoading(false);}
  }
  const metrics=report?.metrics.filter(metric=>metric.horizon===horizon)??[];
+ const confluence=metrics.find(metric=>metric.strategy==="Combined confluence");
  return <section className="panel p-5 space-y-4" aria-label="Cross-stock walk-forward validation">
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div><p className="eyebrow">Cross-stock evidence</p><h2 className="text-xl font-semibold">Walk-forward strategy validation</h2><p className="muted mt-1 text-sm">Test the same fixed strategy rules across multiple stocks and five sequential, non-overlapping test folds.</p></div>
@@ -68,6 +69,21 @@ export function CrossStockWalkForwardPanel(){
      <td className="py-3 tabular-nums">{pct(metric.matchedBuyHoldAveragePct)}</td>
     </tr>)}</tbody>
    </table></div>
+   {confluence&&<details className="rounded-lg border p-3" style={{borderColor:"var(--line)"}}>
+    <summary className="cursor-pointer text-sm font-semibold">What drove the combined strategy?</summary>
+    <p className="muted mt-2 text-xs">The combined rule uses a weighted chart score. Compare its simulated trades by agreement with the three standalone rules at the signal close, relative volume and direction. Groups can overlap. Excess return uses a long position in the same stock over the same dates. These groups describe the sample. They cannot establish what would happen if a rule were added or removed.</p>
+    <div className="mt-3 overflow-x-auto"><table aria-label="Combined strategy trade breakdown" className="w-full min-w-[540px] text-left text-xs">
+     <thead><tr className="muted border-b" style={{borderColor:"var(--line)"}}>
+      {["Signal group","Trades","Average trade","Excess vs matched long"].map(label=><th scope="col" key={label} className="py-2 pr-3">{label}</th>)}
+     </tr></thead>
+     <tbody>{confluence.confluenceBreakdown.map(row=><tr key={row.label} className="border-b" style={{borderColor:"var(--line)"}}>
+      <th scope="row" className="py-2 pr-3 font-medium">{row.label}</th>
+      <td className="py-2 pr-3 tabular-nums">{row.trades}</td>
+      <td className="py-2 pr-3 tabular-nums">{pct(row.averageReturnPct)}</td>
+      <td className="py-2 tabular-nums">{row.matchedExcessPct===null?"N/A":row.matchedExcessPct.toFixed(2)+" pp"}</td>
+     </tr>)}</tbody>
+    </table></div>
+   </details>}
    <div className="space-y-3">
     <div><h4 className="text-sm font-semibold">All stocks, all strategies</h4><p className="muted text-xs">Compare each strategy across the same {report.symbolsRequested} requested stocks. Compounded returns track sequential trades per stock.</p></div>
     {(["Candlestick patterns","SMC structure","EMA + RSI trend","Combined confluence"] as BacktestStrategy[]).map((strategy,index)=>{
