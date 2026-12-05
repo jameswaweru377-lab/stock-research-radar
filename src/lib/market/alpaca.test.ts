@@ -173,3 +173,12 @@ describe("extended and overnight stock snapshots",()=>{
   }finally{vi.useRealTimers();vi.unstubAllEnvs();vi.unstubAllGlobals();}
  });
 });
+
+it("keeps an overnight indicative quote when the delayed trade print is absent",()=>{
+ const quote=normalizeAlpacaSnapshots({NVDA:{
+  latestQuote:{t:"2026-12-07T01:29:00Z",bp:99.9,ap:100.1,bs:3,as:4}
+ }},new Date("2026-12-07T01:30:00Z"),"overnight").NVDA;
+ expect(quote).toMatchObject({price:100,priceKind:"indicative-midpoint",asOf:"2026-12-07T01:29:00Z"});
+ expect(quote.marketEvidence?.latestTrade).toBeNull();
+ expect(quote.marketEvidence?.latestQuote).toMatchObject({session:"overnight",status:"current"});
+});
