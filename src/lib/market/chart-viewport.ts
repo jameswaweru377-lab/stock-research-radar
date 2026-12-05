@@ -17,6 +17,13 @@ export function chartGeometry(width:number,height:number,volume:boolean,indicato
   return {width,height,left,right,top,priceBottom,volumeBottom,finalBottom,indicatorHeight,capacity:Math.max(8,Math.floor((right-left)/7))};
  }
 
+/** Show a tighter, readable sample on second/tick charts by default.
+ * Users can still zoom out to the full loaded history. */
+export function defaultChartSlots(capacity:number,fastInterval=false){
+ const available=Math.max(8,Math.floor(capacity));
+ return fastInterval?Math.min(available,50):available;
+}
+
 export const chartPrice=(value:number)=>value.toLocaleString("en-US",{
   minimumFractionDigits:2,
   maximumFractionDigits: value<.01?10:value<1?6:value<10?4:2,
