@@ -77,7 +77,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",preset
  const sourceOffset=Math.max(0,studyBars.length-source.length);
  const closes=useMemo(()=>studyBars.map(b=>b.close),[studyBars]);
  const studies=useMemo(()=>({sma20:sma(closes,20),ema20:ema(closes,20),ema50:ema(closes,50),bollinger:bollinger(closes),rsi:rsi(closes),macd:macd(closes)}),[closes]);
- const smc=useMemo(()=>analyzeChart(studyBars),[studyBars]);
+ const smc=useMemo(()=>analyzeChart(studyBars,!interval.endsWith("T")),[studyBars,interval]);
  const display=useMemo(()=>mode==="heikin"?heikinAshi(studyBars).slice(sourceOffset):source,[mode,studyBars,sourceOffset,source]);
  const rsiOn=selected.includes("rsi"),macdOn=selected.includes("macd"),smcOn=selected.includes("smc"),patternsOn=selected.includes("patterns");
  const structureEvents=smc.events.filter(event=>["BOS","CHoCH","Liquidity sweep","Bullish FVG","Bearish FVG","Bullish order block","Bearish order block"].includes(event.kind));
