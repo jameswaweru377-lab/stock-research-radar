@@ -69,9 +69,23 @@ export function CrossStockWalkForwardPanel(){
      <td className="py-3 tabular-nums">{pct(metric.matchedBuyHoldAveragePct)}</td>
     </tr>)}</tbody>
    </table></div>
-   <div className="space-y-2">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-semibold">Per-symbol results</h4><label className="radar-chart-select"><span className="mr-2 text-xs">Strategy</span><select aria-label="Per-symbol strategy" value={symbolStrategy} onChange={e=>setSymbolStrategy(e.target.value as BacktestStrategy)}>{["EMA + RSI trend","Candlestick patterns","SMC structure","Combined confluence"].map(strategy=><option key={strategy}>{strategy}</option>)}</select></label></div>
-    {metrics.find(m=>m.strategy===symbolStrategy)?.symbolBreakdown.filter(s=>s.trades>0).length?<div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-xs"><thead><tr className="muted border-b" style={{borderColor:"var(--line)"}}><th className="py-2 pr-3">Symbol</th><th className="py-2 pr-3">Bars</th><th className="py-2 pr-3">Trades</th><th className="py-2 pr-3">Win rate</th><th className="py-2">Compounded return</th></tr></thead><tbody>{metrics.find(m=>m.strategy===symbolStrategy)!.symbolBreakdown.filter(s=>s.trades>0).sort((a,b)=>(b.totalReturnPct??-Infinity)-(a.totalReturnPct??-Infinity)).map(s=><tr key={s.symbol} className="border-b" style={{borderColor:"var(--line)"}}><td className="py-2 pr-3 font-medium">{s.symbol}</td><td className="py-2 pr-3">{s.bars}</td><td className="py-2 pr-3">{s.trades}</td><td className="py-2 pr-3">{pct(s.winRatePct)}</td><td className="py-2">{pct(s.totalReturnPct)}</td></tr>)}</tbody></table></div>:<p className="muted text-sm">No qualifying trades for this strategy and holding period.</p>}
+   <div className="space-y-3">
+    <div><h4 className="text-sm font-semibold">All stocks, all strategies</h4><p className="muted text-xs">Compare each strategy across the same 24-stock universe. Returns are compounded sequential trade returns per symbol, not portfolio returns.</p></div>
+    {(["Candlestick patterns","SMC structure","EMA + RSI trend","Combined confluence"] as BacktestStrategy[]).map((strategy,index)=>{
+     const metric=metrics.find(m=>m.strategy===strategy);
+     const rows=metric?.symbolBreakdown??[];
+     const active=rows.filter(s=>s.trades>0).sort((a,b)=>(b.totalReturnPct??-Infinity)-(a.totalReturnPct??-Infinity));
+     const winners=active.filter(s=>(s.totalReturnPct??0)>0).length;
+     return <details key={strategy} className="rounded-lg border p-3" style={{borderColor:"var(--line)"}} open={index===0}>
+      <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 text-sm font-semibold"><span>{strategy}</span><span className="muted text-xs font-normal">{winners}/{active.length} profitable symbols · {metric?.trades??0} trades</span></summary>
+      <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[590px] text-left text-xs">
+       <thead><tr className="muted border-b" style={{borderColor:"var(--line)"}}>{["Symbol","Trades","Win rate","Average trade","Compounded return"].map(label=><th key={label} className="py-2 pr-3">{label}</th>)}</tr></thead>
+       <tbody>{rows.slice().sort((a,b)=>(b.totalReturnPct??-Infinity)-(a.totalReturnPct??-Infinity)).map(s=><tr key={s.symbol} className="border-b" style={{borderColor:"var(--line)"}}>
+        <td className="py-2 pr-3 font-medium">{s.symbol}</td><td className="py-2 pr-3 tabular-nums">{s.trades}</td><td className="py-2 pr-3 tabular-nums">{pct(s.winRatePct)}</td><td className="py-2 pr-3 tabular-nums">{pct(s.averageReturnPct)}</td><td className="py-2 tabular-nums">{pct(s.totalReturnPct)}</td>
+       </tr>)}</tbody>
+      </table></div>
+     </details>;
+    })}
    </div>
    <p className="muted text-xs">Data retrieved {asOf?new Date(asOf).toLocaleString():""}. Source: Alpaca IEX split-adjusted daily bars. Execution friction: {report.costBpsPerSide} bps per side. Fewer than 100 trades or 10 active symbols is marked low-sample. Results are not adjusted for delisted-stock survivorship bias, sector weighting, market impact, short borrow, corporate actions beyond split adjustment or real execution queue position. A positive fold or symbol count is descriptive, not proof of future profitability.</p>
    {report.symbolsSkipped.length>0&&<details className="rounded-lg border p-3" style={{borderColor:"var(--line)"}}><summary className="cursor-pointer text-sm font-medium">Symbols excluded ({report.symbolsSkipped.length})</summary><ul className="mt-2 space-y-1 text-xs muted">{report.symbolsSkipped.map(s=><li key={s.symbol}>{s.symbol}: {s.reason}</li>)}</ul></details>}
