@@ -22,10 +22,12 @@ describe("responsive chart geometry",()=>{
   it("fits fast candles tightly while keeping normal intervals more padded",()=>{
     const observed:ChartBar[]=[{timestamp:"2026-12-05T13:00:00.000Z",open:42000.1,high:42000.5,low:41999.5,close:42000.2,volume:.4}];
     const fast=chartPriceDomain(observed,"1s");
+    const tick=chartPriceDomain(observed,"1 tick");
     const normal=chartPriceDomain(observed,"1m");
     expect(fast.low).toBeLessThan(observed[0].low);
     expect(fast.high).toBeGreaterThan(observed[0].high);
     expect(fast.high-fast.low).toBeLessThan(normal.high-normal.low);
+    expect(tick.high-tick.low).toBeCloseTo(fast.high-fast.low,10);
   });
   it("returns a safe domain for an empty chart and flat-price candles",()=>{
     expect(chartPriceDomain([],"1s")).toEqual({low:0,high:1});
