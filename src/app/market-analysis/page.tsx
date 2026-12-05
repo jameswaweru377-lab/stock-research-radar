@@ -51,6 +51,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
     const catalog=await getSecDiscoveryCatalog();
     const listings=pageMarketListings(catalog.status==="ok"?catalog.catalog.records:[],q,Number(raw.page??1));
     return <div className="space-y-5">
+      <nav className="terminal-market-tabs" aria-label="Market type"><Link href="/market-analysis" aria-current="page">🇺🇸 US Stocks</Link><Link href="/crypto-markets">₿ Cryptocurrencies</Link></nav>
       <header className={styles.heading}><div><h1>US Market Screener</h1><p className="muted">Today’s regular US trading session</p></div><Link className="control" href="/market-analysis?mode=history" prefetch={false}>Completed-session screener</Link></header>
       <MarketListings {...listings} query={q} catalogCount={catalog.status==="ok"?catalog.catalog.records.length:undefined} reason={catalog.status==="unavailable"?catalog.reason:undefined}/>
     </div>;
@@ -89,6 +90,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
   };
 
   return <div className={styles.screener}>
+    <nav className="terminal-market-tabs" aria-label="Market type"><Link href="/market-analysis" aria-current="page">🇺🇸 US Stocks</Link><Link href="/crypto-markets">₿ Cryptocurrencies</Link></nav>
     <header className={styles.heading}>
       <div><h1>Completed-session screener</h1><p className="muted">{rows.size.toLocaleString("en-US")} listings · {market.coverage.aligned.toLocaleString("en-US")} with comparable prices</p></div>
       <Link className="control" href="/market-analysis" prefetch={false}>Today’s US session</Link><p className={styles.session}><strong>{market.asOf ? <time dateTime={market.asOf}>{market.asOf}</time> : "Session unavailable"}</strong><span>{market.source} · Completed session</span></p>
