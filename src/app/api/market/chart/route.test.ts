@@ -1,0 +1,34 @@
+import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
+const {privateEnabled,ownerFor}=vi.hoisted(()=>({privateEnabled:vi.fn(),ownerFor:vi.fn()}));
+vi.mock("@/lib/private-session",()=>({privateEnabled,ownerFor,accessCookie:"radar-access"}));
+vi.mock("next/cache",()=>({unstable_cache:<T,>(read:T)=>read}));
+import {GET} from "./route";
+const base="https://example.test/api/market/chart?symbol=NVDA&interval=1m";
+const ownerCookie={cookie:"radar-access=owner-token"};
+beforeEach(()=>{privateEnabled.mockReturnValue(true);ownerFor.mockResolvedValue({id:"owner"});vi.stubEnv("ALPACA_API_KEY","test-key");vi.stubEnv("ALPACA_API_SECRET","test-secret");});
+afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();vi.resetAllMocks();});
+describe("stock chart provider security and Worker compatibility",()=>{
+ it("loads real provider bars in manual redirect mode",async()=>{
+  const fetcher=vi.fn(async (url:URL,init:RequestInit)=>{
+   if(init.redirect!=="manual")throw new Error("Cloudflare rejects redirect error mode");
+   expect(url.origin+url.pathname).toBe("https://data.alpaca.markets/v2/stocks/NVDA/bars");
+   expect(url.searchParams.get("feed")).toBe("iex");
+   return Response.json({bars:[{t:"2026-12-04T20:59:00Z",o:100,h:102,l:99,c:101,v:10}]});
+  });
+  vi.stubGlobal("fetch",fetcher);
+  const response=await GET(new Request(base,{headers:ownerCookie}));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({status:"ok",source:"Alpaca IEX",bars:[{close:101,volume:10}]});
+ });
+ it("rejects redirect replies without forwarding credentials",async()=>{
+  const fetcher=vi.fn(async()=>new Response(null,{status:302,headers:{location:"https://other.test/"}}));
+  vi.stubGlobal("fetch",fetcher);
+  const response=await GET(new Request(base,{headers:ownerCookie}));
+  expect(response.status).toBe(503);expect(await response.json()).toMatchObject({status:"unavailable",reason:"Upstream redirects are not accepted."});
+  expect(fetcher).toHaveBeenCalledTimes(1);expect(fetcher).toHaveBeenCalledWith(expect.any(URL),expect.objectContaining({redirect:"manual"}));
+ });
+ it("does not fetch data for unauthorized users",async()=>{
+  const fetcher=vi.fn();vi.stubGlobal("fetch",fetcher);
+  expect((await GET(new Request(base))).status).toBe(401);expect(fetcher).not.toHaveBeenCalled();
+ });
+});
