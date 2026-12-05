@@ -80,7 +80,7 @@ body { font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
 [data-terminal-investment-grid] { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 18px; }
 [data-terminal-investment-grid] > section { min-width:0; padding:12px 14px; background:var(--panel); }
 [data-terminal-investment-grid] > section:not(:first-child) { border-left:1px solid var(--line); }
-[data-terminal-investment-grid] .investmentHeatmap { grid-column:1/-1; border:0!important; border-top:1px solid var(--line)!important; padding-top:16px; }
+[data-terminal-investment-grid] [data-terminal-heatmap] { grid-column:1/-1; border:0!important; border-top:1px solid var(--line)!important; padding-top:16px; }
 [data-terminal-dashboard] { gap:14px; }
 [data-terminal-dashboard] .workspaceMeta { padding:0 2px 4px; }
 [data-terminal-dashboard] .workspaceMeta h1 { font-size:26px; font-weight:690; }
@@ -95,18 +95,18 @@ body { font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
 [data-terminal-overview-grid] > :nth-child(3) { order:2; }
 [data-terminal-overview-grid] > :nth-child(4) { order:3; }
 [data-terminal-overview-grid] .sectionHeading { padding:0 0 7px; }
-[data-terminal-overview-grid] .researchRows { gap:0; }
-[data-terminal-overview-grid] .researchRow { border:0; border-bottom:1px solid var(--line); border-radius:0; padding:9px 4px; min-height:54px; }
-[data-terminal-overview-grid] .researchRow:last-child { border-bottom:0; }
-[data-terminal-overview-grid] .compactTable th { border-bottom:1px solid var(--line); }
-[data-terminal-dashboard] .marketChart { max-height:190px; }
+[data-terminal-overview-grid] [class*="researchRows"] { gap:0; }
+[data-terminal-overview-grid] [class*="researchRow"] { border:0; border-bottom:1px solid var(--line); border-radius:0; padding:9px 4px; min-height:54px; }
+[data-terminal-overview-grid] [class*="researchRow"]:last-child { border-bottom:0; }
+[data-terminal-overview-grid] [class*="compactTable"] th { border-bottom:1px solid var(--line); }
+[data-terminal-dashboard] [class*="marketChart"] { max-height:190px; }
 :root[data-theme="dark"] [data-terminal-dashboard] .marketLine { stroke:#00d68a; }
 :root[data-theme="dark"] [data-terminal-dashboard] .marketChart[data-tone="negative"] .marketLine { stroke:#ff5968; }
 :root[data-theme="dark"] [data-terminal-investment-grid] .studio-range button[aria-pressed="true"] { background:#153e61; color:#eaf5ff; border-color:transparent; }
-[data-terminal-investment-grid] .portfolioValues { border:0; background:transparent; }
-[data-terminal-investment-grid] .detailNotes { border-top:1px solid var(--line); }
-[data-terminal-investment-grid] .investmentTiles { grid-template-rows:repeat(2,minmax(74px,auto)); grid-auto-rows:minmax(74px,auto); gap:4px; }
-[data-terminal-investment-grid] .investmentTiles > a { border:0; border-radius:4px; }
+[data-terminal-investment-grid] [class*="portfolioValues"] { border:0; background:transparent; }
+[data-terminal-investment-grid] [class*="detailNotes"] { border-top:1px solid var(--line); }
+[data-terminal-heatmap] [class*="investmentTreemapGrid"] { gap:4px; }
+[data-terminal-heatmap] [class*="investmentTreemapRow"] { min-height:74px; gap:4px; } [data-terminal-heatmap] [class*="mapTile"] { border:0; border-radius:4px; }
 
 /* Markets, Movers, Momentum and Watchlist share the same terminal table language. */
 .studio-page-content .panel { padding:0; }
