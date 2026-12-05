@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { cryptoPairs, cryptoChartHref, cryptoIntervals, cryptoObservationStatus, isFastCryptoInterval, liveCryptoBars, type CryptoPair, type CryptoInterval, type CryptoReading } from "../lib/market/crypto-market";
 import {useCryptoStream} from "./use-crypto-stream";
-import type { ChartBar, ChartTrade } from "../lib/market/chart-intervals";
+import { RadarPriceChart } from "./radar-price-chart";
+import type { ChartTrade } from "../lib/market/chart-intervals";
 
 const price = (n: number | null | undefined) => n == null ? "Unavailable" : n.toLocaleString("en-US", {style:"currency",currency:"USD",minimumFractionDigits:n<10?4:2,maximumFractionDigits:n<10?6:2});
 const time = (t: string) => new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(new Date(t))+" EAT";
@@ -12,33 +13,6 @@ const signed = (n: number | null) => n === null ? "Unavailable" : (n>0?"+":"")+n
 const volume = (v: number) => v.toLocaleString("en-US",{maximumFractionDigits:8});
 const intervalLabel = (v: CryptoInterval) => v==="1T"?"1 tick":v;
 type FetchState = {key:string; reading:CryptoReading|null; error:string|null};
-function CryptoCandles({bars, interval, symbol}:{bars:ChartBar[];interval:CryptoInterval;symbol:CryptoPair}) {
-  const [cursor,setCursor] = useState<number|null>(null);
-  if (!bars.length) return <div className="grid min-h-64 place-items-center muted" role="status">No verified chart observations available.</div>;
-  const w=900,h=350,left=14,right=793,top=15,bottom=258;
-  const low=Math.min(...bars.map(b=>b.low)), high=Math.max(...bars.map(b=>b.high));
-  const pad=Math.max((high-low)*.08,high*.0002,1e-8), min=Math.max(0,low-pad), max=high+pad;
-  const start=Date.parse(bars[0].timestamp), end=Date.parse(bars.at(-1)!.timestamp);
-  const x=(i:number)=>interval==="1T" || end===start ? left+10+(i+.5)*(right-left-20)/bars.length : left+10+(Date.parse(bars[i].timestamp)-start)/(end-start)*(right-left-20);
-  const y=(n:number)=>top+(max-n)/(max-min)*(bottom-top);
-  const maxVol=Math.max(...bars.map(b=>b.volume),1e-12);
-  const candleWidth=Math.max(1,Math.min(11,(right-left)/Math.max(bars.length,10)*.6));
-  const active=bars[cursor===null?bars.length-1:Math.min(cursor,bars.length-1)];
-  return <div className="min-w-0">
-    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums" aria-label="Selected candle">
-      <strong>{time(active.timestamp)}</strong><span>O {price(active.open)}</span><span>H {price(active.high)}</span><span>L {price(active.low)}</span><span>C {price(active.close)}</span><span>Volume {volume(active.volume)} {symbol.split("/")[0]}</span>
-    </div>
-    <svg viewBox={`0 0 ${w} ${h}`} className="w-full min-h-48" role="img" aria-label={symbol+" "+intervalLabel(interval)+" candlestick and volume chart"}
-      onPointerMove={event=>{const rect=event.currentTarget.getBoundingClientRect();const target=(event.clientX-rect.left)/rect.width*w;let nearest=0;for(let i=1;i<bars.length;i++) if(Math.abs(x(i)-target)<Math.abs(x(nearest)-target)) nearest=i;setCursor(nearest);}}
-      onPointerLeave={()=>setCursor(null)}>
-      {[0,.25,.5,.75,1].map(f=><g key={f}><line x1={left} x2={right} y1={top+(bottom-top)*f} y2={top+(bottom-top)*f} stroke="var(--line)"/><text x={right+8} y={top+(bottom-top)*f+4} fill="var(--sub)" fontSize="12">{price(max-(max-min)*f)}</text></g>)}
-      {bars.map((b,i)=>{const color=b.close>=b.open?"#16a34a":"#dc2626";return <g key={b.timestamp+":"+i}><line x1={x(i)} x2={x(i)} y1={y(b.high)} y2={y(b.low)} stroke={color}/><rect x={x(i)-candleWidth/2} y={Math.min(y(b.open),y(b.close))} width={candleWidth} height={Math.max(1,Math.abs(y(b.close)-y(b.open)))} fill={color}/><rect x={x(i)-candleWidth/2} y={309-b.volume/maxVol*36} width={candleWidth} height={b.volume/maxVol*36} fill={color} opacity=".6"/></g>;})}
-      {[0,.33,.67,1].map(f=>Math.round((bars.length-1)*f)).filter((v,i,a)=>a.indexOf(v)===i).map(i=><text key={i} x={Math.max(65,Math.min(right-60,x(i)))} y="332" textAnchor="middle" fill="var(--sub)" fontSize="11">{time(bars[i].timestamp).replace(" EAT","")}</text>)}
-      {cursor!==null&&<line x1={x(Math.min(cursor,bars.length-1))} x2={x(Math.min(cursor,bars.length-1))} y1={top} y2="309" stroke="var(--sub)" strokeDasharray="4 4"/>}
-    </svg>
-  </div>;
-}
-
 export function CryptoMarketWorkspace({chartSymbol}: {chartSymbol?:CryptoPair} = {}) {
   const chartMode=chartSymbol!==undefined;
   const symbol=chartSymbol??"BTC/USD";
@@ -117,7 +91,7 @@ export function CryptoMarketWorkspace({chartSymbol}: {chartSymbol?:CryptoPair} =
   const bars=useMemo(()=>liveCryptoBars(interval,reading?.chart.bars??[],reading?.chart.trades??[],observed,chartNow,reading?.chart.through),[interval,reading,observed,chartNow]);
   const liveRecent=streamReady&&stream.receivedAt!==null&&now-stream.receivedAt<=30000&&Math.max(latestQuote?Date.parse(latestQuote.asOf):0,recentTrade?Date.parse(recentTrade.asOf):0)>=now-30000;
   const streamLabel=liveRecent?"LIVE · Alpaca US crypto stream":streamReady?"Connected · waiting for fresh observations":stream.connection==="paused"?"Stream paused":stream.connection==="fallback"?"Reconnecting · REST fallback": "Connecting to live stream";
-  return <div className="space-y-4 radar-redesign-page">
+  return <div className={"space-y-4 radar-redesign-page"+(chartMode?" radar-chart-page":"")}>
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div>{chartMode&&<Link href="/crypto-markets" prefetch={false} className="control mb-2">← Cryptocurrencies</Link>}<p className="eyebrow">24/7 spot market</p><h1 className="text-2xl font-semibold">{chartMode?symbol+" Chart":"Cryptocurrencies"}</h1><p className="muted text-sm">{chartMode?"Live cryptocurrency price and volume chart.":"Live market research outside US stock trading hours. Select a cryptocurrency to open its chart."}</p></div>
       <div className="flex flex-wrap items-center gap-2"><span className="badge" data-status={chartMode?(liveRecent?"ok":"stale"):reading?.status==="ok"?"ok":reading?"stale":undefined}>{chartMode?streamLabel:!active?"Connecting":reading?.rateLimited?"Rate limit, cooling down":reading?.status==="ok"&&reading.quotes.some(q=>!stale(q.asOf))?"Market data connected":reading?.status==="partial"?"Partial feed":"Feed unavailable"}</span><button type="button" className="control" disabled={!active||Boolean(reading?.rateLimited)} onClick={()=>setRevision(n=>n+1)}>Refresh</button></div>
@@ -137,18 +111,18 @@ export function CryptoMarketWorkspace({chartSymbol}: {chartSymbol?:CryptoPair} =
       </div>
       <p className="muted text-xs mt-3">Mid price = (bid + ask) / 2. Daily change compares a fresh midpoint with the prior UTC day’s closing bar, not a rolling 24-hour return. Feed covers Alpaca US only.</p>
     </section>}
-    {chartMode&&<section className="panel p-4 space-y-3" aria-label="Crypto price chart">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    {chartMode&&<section className="panel radar-chart-panel" aria-label="Crypto price chart">
+      <div className="radar-chart-instrument">
         <div><h2 className="font-semibold">{cryptoPairs.find(p=>p.symbol===symbol)?.name} <span className="muted">{symbol}</span></h2><strong className="text-2xl tabular-nums">{price(latestQuote?.midpoint)}</strong>{latestQuote&&stale(latestQuote.asOf)&&<span className="badge ml-2" data-status="stale">Stale quote</span>}
           <p className="text-xs muted">{recentTrade?("Last executed trade "+price(recentTrade.price)+" · "+time(recentTrade.asOf)):"Last executed trade unavailable"}</p></div>
-        <nav className="flex flex-wrap gap-2" aria-label="Cryptocurrency chart pairs">{cryptoPairs.map(p=><Link className={p.symbol===symbol?"action":"control"} href={cryptoChartHref(p.symbol)} prefetch={false} key={p.symbol} aria-current={p.symbol===symbol?"page":undefined}>{p.symbol}</Link>)}</nav>
+        <nav className="radar-chart-pairs" aria-label="Cryptocurrency chart pairs">{cryptoPairs.map(p=><Link className={p.symbol===symbol?"action":"control"} href={cryptoChartHref(p.symbol)} prefetch={false} key={p.symbol} aria-current={p.symbol===symbol?"page":undefined}>{p.symbol}</Link>)}</nav>
       </div>
-      <div className="flex flex-wrap gap-2" aria-label="Chart interval">{cryptoIntervals.map(v=><button type="button" key={v} className={v===interval?"action":"control"} aria-pressed={interval===v} onClick={()=>setIntervalValue(v)}>{intervalLabel(v)}</button>)}</div>
-      <p className="muted text-xs">{isFastCryptoInterval(interval)?"Actual executed trades update each candle as they arrive. Empty seconds are omitted.":"Completed provider bars may include quote midpoints. The forming candle uses observed trades and its volume may be incomplete until historical data refreshes."}</p>
-      <p className="muted text-xs" role="status">{active?.error??reading?.chart.error??(!active?"Loading chart…":bars.at(-1)?("Last candle "+time(bars.at(-1)!.timestamp)):"Chart unavailable")}{reading?.chart.bounded?" · Showing a bounded recent window.":""}</p>
-      <p className="muted text-xs" role="status">{stream.reason&&stream.connection==="fallback"?stream.reason+" · ":""}{liveRecent?"Streaming observations as they arrive.":streamReady?"Connected, but waiting for recent trades or quotes.":stream.connection==="paused"?"Updates pause while hidden.":"REST fallback refreshes about every 3 seconds while visible."}{recentTrade&&" · Last trade "+Math.max(0,Math.floor((now-Date.parse(recentTrade.asOf))/1000))+"s ago"}</p>
-      <CryptoCandles key={symbol+interval} bars={bars} symbol={symbol} interval={interval}/>
-      {Boolean(bars.length)&&<details><summary className="cursor-pointer text-xs muted">Recent OHLC and fractional volume</summary><div className="overflow-x-auto mt-2"><table className="data-table"><thead><tr><th scope="col">Time</th><th scope="col">Open</th><th scope="col">High</th><th scope="col">Low</th><th scope="col">Close</th><th scope="col">Volume</th></tr></thead><tbody>{bars.slice(-8).reverse().map((b,i)=><tr key={b.timestamp+":"+i}><td>{time(b.timestamp)}</td><td>{price(b.open)}</td><td>{price(b.high)}</td><td>{price(b.low)}</td><td>{price(b.close)}</td><td>{volume(b.volume)}</td></tr>)}</tbody></table></div></details>}
+      <div className="radar-chart-intervals" role="group" aria-label="Chart interval">{cryptoIntervals.map(v=><button type="button" key={v} className={v===interval?"action":"control"} aria-pressed={interval===v} onClick={()=>setIntervalValue(v)}>{intervalLabel(v)}</button>)}</div>
+      <p className="radar-chart-source muted">{isFastCryptoInterval(interval)?"Actual executed trades update each candle as they arrive. Empty seconds are omitted.":"Completed provider bars may include quote midpoints. The forming candle uses observed trades and its volume may be incomplete until historical data refreshes."}</p>
+      <p className="radar-chart-status muted" role="status">{active?.error??reading?.chart.error??(!active?"Loading chart…":bars.at(-1)?("Last candle "+time(bars.at(-1)!.timestamp)):"Chart unavailable")}{reading?.chart.bounded?" · Showing a bounded recent window.":""}</p>
+      <p className="radar-chart-status muted" role="status">{stream.reason&&stream.connection==="fallback"?stream.reason+" · ":""}{liveRecent?"Streaming observations as they arrive.":streamReady?"Connected, but waiting for recent trades or quotes.":stream.connection==="paused"?"Updates pause while hidden.":"REST fallback refreshes about every 3 seconds while visible."}{recentTrade&&" · Last trade "+Math.max(0,Math.floor((now-Date.parse(recentTrade.asOf))/1000))+"s ago"}</p>
+      <RadarPriceChart key={symbol+interval} bars={bars} symbol={symbol} interval={intervalLabel(interval)} volumeUnit={symbol.split("/")[0]}/>
+      {Boolean(bars.length)&&<details className="radar-chart-source"><summary className="cursor-pointer text-xs muted">Recent OHLC and fractional volume</summary><div className="overflow-x-auto mt-2"><table className="data-table"><thead><tr><th scope="col">Time</th><th scope="col">Open</th><th scope="col">High</th><th scope="col">Low</th><th scope="col">Close</th><th scope="col">Volume</th></tr></thead><tbody>{bars.slice(-8).reverse().map((b,i)=><tr key={b.timestamp+":"+i}><td>{time(b.timestamp)}</td><td>{price(b.open)}</td><td>{price(b.high)}</td><td>{price(b.low)}</td><td>{price(b.close)}</td><td>{volume(b.volume)}</td></tr>)}</tbody></table></div></details>}
     </section>}
     <div className="panel p-4"><h2 className="font-semibold">Research-only testing</h2><p className="muted text-sm">Crypto trades on a separate 24/7 schedule. Stock momentum scores and equity volume thresholds are not applied here. No orders are placed. Prices are sourced from Alpaca and are not consolidated across crypto exchanges.</p></div>
   </div>;
