@@ -31,8 +31,8 @@ export function paperSessionSymbols(p:Portfolio,now:Date):string[]{
  return [...new Set([...p.positions.map(x=>x.symbol),...opening(p,now).positions.map(x=>x.symbol)])];
 }
 function quoteFor(symbol:string,quotes:Record<string,SessionQuote>,now:Date){
- const q=quotes[symbol];
- return q?currentSessionQuote({...q,symbol},symbol,now):null;
+ const q=quotes[symbol],validated=q?currentSessionQuote({...q,symbol},symbol,now):null;
+ return validated?.status==="current"?validated:null;
 }
 const roundedPrice=(price:number)=>Math.round(price*100);
 function valueAt(quantity:number,price:number):number|null{

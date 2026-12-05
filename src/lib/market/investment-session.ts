@@ -48,8 +48,10 @@ export function appendInvestmentObservation(session: Session | null, holdingsKey
   if (!holdings.length) return base;
   // A portfolio mark can use each holding's latest trade from today even when
   // one stock trades infrequently on IEX. Preserve the oldest trade timestamp.
-  const validQuotes = Object.fromEntries(Object.entries(quotes).filter(([symbol, quote]) =>
-    currentSessionQuote(quote, symbol, checkedAt, Infinity) !== null));
+  const validQuotes = Object.fromEntries(Object.entries(quotes).filter(([symbol, quote]) => {
+    const current=currentSessionQuote(quote,symbol,checkedAt,Infinity);
+    return current?.status==="current"&&current.session==="regular"&&current.feed==="iex"&&current.priceKind==="last-trade";
+  }));
   const { total, dailyChange, dailyReturn, positions } = valueInvestment(holdings, validQuotes);
   if (total === null || dailyChange === null || dailyReturn === null ||
     ![total, dailyChange, dailyReturn].every(Number.isFinite)) return base;

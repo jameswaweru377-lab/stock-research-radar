@@ -58,8 +58,8 @@ describe("consolidated SIP mover ranking",()=>{
     });
     const r=await getAlpacaMarketMovers(now,env,f);
     expect(r.status).toBe("ok");
-    expect(r.gainers.map(m=>m.symbol)).toEqual(raw);
-    expect(r.commonStocks?.gainers.map(m=>m.symbol)).toEqual(raw.slice(12));
+    expect(r.gainers.map(m=>m.symbol)).toEqual(raw.map(m=>m.symbol));
+    expect(r.commonStocks?.gainers.map(m=>m.symbol)).toEqual(raw.slice(12).map(m=>m.symbol));
     expect(r.commonStocks?.gainers[0]?.providerRank).toBe(13);
     expect(r.commonStocks?.gainerCandidates).toBe(25);
   });
@@ -84,8 +84,8 @@ describe("consolidated SIP mover ranking",()=>{
     });
     const result=await getAlpacaMarketMovers(now,env,fetcher);
     expect(result.status).toBe("ok");
-    expect(result.gainers.map(m=>m.symbol)).toEqual(["WARR","RETO","PREF","CLSB","QXL"]);
-    expect(result.commonStocks?.gainers.map(m=>m.symbol)).toEqual(["RETO","CLSB","QXL"]);
+    expect(result.gainers.map(m=>m.symbol)).toEqual(["WARR","RETO","PREF","CLSB","ADRR","ADS","NYAM","QXL"]);
+    expect(result.commonStocks?.gainers.map(m=>m.symbol)).toEqual(["RETO","CLSB","ADRR","ADS","NYAM","QXL"]);
     expect(result.commonStocks?.gainers[0]).toMatchObject({symbol:"RETO",providerRank:2,price:10,percentChange:99,securityType:"common-stock"});
   });
   it("never relabels a blocked screener as market-wide IEX",async()=>{

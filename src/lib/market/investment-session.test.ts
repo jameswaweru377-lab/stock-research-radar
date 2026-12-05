@@ -6,7 +6,7 @@ const holdings = [{ ticker: "AAPL", shares_displayed: "2" }, { ticker: "MSFT", s
 const key = investmentSessionHoldingsKey(holdings);
 const at = (time: string) => new Date("2026-11-30T" + time + "Z");
 const quote = (symbol: string, price: number, previousClose: number, now: Date): AlpacaQuote => ({
-  symbol, price, previousClose, asOf: now.toISOString(), previousCloseAsOf: "2026-11-27T05:00:00Z", changePercent: null,
+  symbol, price, previousClose, asOf: now.toISOString(), previousCloseAsOf: "2026-11-27T05:00:00Z", changePercent: null, feed:"iex", session:"regular", priceKind:"last-trade",
 });
 const quotes = (now: Date, price = 110) => ({
   AAPL: quote("AAPL", price, 100, now),

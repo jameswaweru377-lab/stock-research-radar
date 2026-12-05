@@ -117,7 +117,8 @@ export function normalizeAlpacaSnapshots(payload: unknown, retrievedAt = new Dat
       (snapshot.currency !== undefined && snapshot.currency !== "USD")) continue;
     const validTrade=Boolean(trade&&positive(trade.p)&&stamp(trade.t,retrievedAt));
     const latestQuote=normalizeQuote(snapshot.latestQuote,retrievedAt,quoteAge);
-    const midpoint=feed!=="iex"&&latestQuote?.status==="current"&&latestQuote.bid!==null&&latestQuote.ask!==null&&latestQuote.ask>=latestQuote.bid
+    const quoteNewerThanTrade=!validTrade||Date.parse(latestQuote?.asOf??"")>=Date.parse(trade!.t as string);
+    const midpoint=feed!=="iex"&&latestQuote?.status==="current"&&quoteNewerThanTrade&&latestQuote.bid!==null&&latestQuote.ask!==null&&latestQuote.ask>=latestQuote.bid
       ?latestQuote.bid/2+latestQuote.ask/2:null;
     if(!validTrade&&midpoint===null)continue;
     const indicative=midpoint!==null;
