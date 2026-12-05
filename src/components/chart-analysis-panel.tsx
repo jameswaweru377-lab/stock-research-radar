@@ -2,12 +2,13 @@
 import {useMemo,useState} from "react";
 import type {ChartBar} from "@/lib/market/chart-intervals";
 import {analyzeChart} from "@/lib/market/chart-analysis";
+const patternKinds:readonly string[]=["Morning Star","Evening Star","Bullish Engulfing","Bearish Engulfing","Hammer","Shooting Star","Doji"];
 const features=["Candlestick patterns","Market structure","Liquidity sweeps","Fair Value Gaps","Order Blocks","EMA trend","RSI","Relative volume"] as const;
 type Feature=typeof features[number];
 export function ChartAnalysisPanel({symbol,bars,interval}:{symbol:string;bars:ChartBar[];interval:string}){
  const [enabled,setEnabled]=useState<Feature[]>([...features]);
  const analysis=useMemo(()=>analyzeChart(bars,!interval.endsWith("T")),[bars,interval]);
- const shown=analysis.events.filter(e=>["Morning Star","Evening Star","Bullish Engulfing","Bearish Engulfing","Hammer","Shooting Star","Doji"].includes(e.kind)?enabled.includes("Candlestick patterns"):(e.kind==="BOS"||e.kind==="CHoCH")?enabled.includes("Market structure"):e.kind==="Liquidity sweep"?enabled.includes("Liquidity sweeps"):e.kind.includes("FVG")?enabled.includes("Fair Value Gaps"):e.kind.includes("order block")?enabled.includes("Order Blocks"):true));
+ const shown=analysis.events.filter(e=>patternKinds.includes(e.kind)?enabled.includes("Candlestick patterns"):(e.kind==="BOS"||e.kind==="CHoCH")?enabled.includes("Market structure"):e.kind==="Liquidity sweep"?enabled.includes("Liquidity sweeps"):e.kind.includes("FVG")?enabled.includes("Fair Value Gaps"):e.kind.includes("order block")?enabled.includes("Order Blocks"):true));
  const value=(n:number|null)=>n===null?"Needs more data":n.toFixed(2);
  const toggle=(feature:Feature)=>setEnabled(old=>old.includes(feature)?old.filter(x=>x!==feature):[...old,feature]);
  const signalTone=analysis.bias==="bullish"?"#16a36a":analysis.bias==="bearish"?"#dc5360":"var(--sub)";
