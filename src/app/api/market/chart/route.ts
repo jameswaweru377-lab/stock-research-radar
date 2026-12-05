@@ -41,7 +41,10 @@ async function read(symbol:string,interval:string,range:string){
     source:feed==="iex"?"Alpaca IEX":feed==="delayed_sip"?"Alpaca consolidated SIP · up to 15-minute delay":"Alpaca BOATS overnight · 15-minute delayed history",
     delay:feed==="iex"?"IEX venue feed":feed==="delayed_sip"?"up to 15 minutes":"at least 15 minutes",
     adjustment:fast?"raw trades":"split-adjusted provider bars",bounded:Boolean(payload.next_page_token),asOf:now.toISOString(),sessionOpen:marketSessionOpen(now)};
-  }catch(error){lastError=error instanceof Error?error:new Error("Provider chart data unavailable.");}
+  }catch(error){
+   if(error instanceof Error&&error.message==="Upstream redirects are not accepted.")throw error;
+   lastError=error instanceof Error?error:new Error("Provider chart data unavailable.");
+  }
  }
  throw lastError??new Error("Provider chart data unavailable.");
 }
