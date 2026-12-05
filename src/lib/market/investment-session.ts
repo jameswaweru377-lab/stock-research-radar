@@ -16,7 +16,7 @@ export function parseInvestmentSession(raw:string|null,holdingsKey:string,now:Da
  if(!value||typeof value!=="object"||Array.isArray(value))return null;
  const record=value as Record<string,unknown>,date=marketSessionDate(now);
  const storedDate=typeof record.date==="string"?record.date:"";
- const dayNumber=(value:string)=>/^\\d{4}-\\d{2}-\\d{2}$/.test(value)?Date.parse(value+"T00:00:00Z"):NaN;
+ const dayNumber=(value:string)=>Date.parse(value+"T00:00:00Z");
  const ageDays=(dayNumber(date)-dayNumber(storedDate))/86_400_000;
  if(!Number.isFinite(ageDays)||ageDays<0||ageDays>7||record.holdingsKey!==holdingsKey||!Array.isArray(record.observations)||record.observations.length>400)return null;
  let previous=-Infinity;
