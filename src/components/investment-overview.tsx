@@ -128,7 +128,5 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
       })}</div>)}</div>:<p className={styles.empty} role="status">{data?"No actual holdings.":message||"Private portfolio unavailable."}</p>}
       <p className={styles.provenance}>Alpaca IEX · {valuation?.covered??0}/{holdings.length} prices covered · Last request: {priceTime ? sessionClock.format(new Date(priceTime)) + " EAT" : "Unavailable"}</p>
     </section>
-    {market}
-    {attention}
-  </div>;
+</div>;
 }
