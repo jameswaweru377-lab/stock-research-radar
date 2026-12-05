@@ -16,6 +16,7 @@ type Deps={now?:Date;env?:Env;fetcher?:typeof fetch;getMovers?:()=>Promise<Marke
 type History=Record<string,MomentumBar[]>;
 type Auth={key:string;secret:string};
 const MINUTE=60_000;
+const MAX_LIVE_OBSERVATION_AGE_MS=3*60_000;
 const symbolPattern=/^[A-Z][A-Z0-9.-]{0,14}$/;
 const record=(o:unknown):Record<string,unknown>|null=>o&&typeof o==="object"&&!Array.isArray(o)?o as Record<string,unknown>:null;
 const positive=(n:unknown):n is number=>typeof n==="number"&&Number.isFinite(n)&&n>0;
