@@ -36,7 +36,7 @@ export async function GET(request:Request){
  }catch{
   return json({reason:"Could not reach the shared market-stream Worker to validate the ticket. Check MARKET_STREAM_WORKER_URL and the Worker deployment."},503);
  }
- if(validationResponse.status===401)return json({reason:"The shared market-stream Worker rejected the signed ticket. The app and Worker ALPACA_API_SECRET values must match."},503);
+ if(validationResponse.status===401)return json({reason:"The shared market-stream Worker rejected the signed ticket. The app and Worker MARKET_STREAM_SIGNING_SECRET values must match."},503);
  if([404,405,426].includes(validationResponse.status))return json({reason:"The shared market-stream Worker is missing its ticket-validation endpoint. Its latest deployment has not completed."},503);
  if(!validationResponse.ok)return json({reason:"The shared market-stream Worker ticket check failed (HTTP "+validationResponse.status+")."},503);
  let validation:{ok?:boolean;symbol?:string};
