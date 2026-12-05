@@ -182,7 +182,7 @@ export function MomentumRadar() {
   const connectionTone = feed.status === "ready" ? scan?.status === "completed" && !scanStale ? "green" : "amber" : "muted";
   return <div className="space-y-4">
     <PaperMomentumMonitor onStoredFilter={setTab}/>
-    <section id="momentum-scan" className="panel overflow-hidden">
+    <details className="panel overflow-hidden"><summary className="cursor-pointer font-semibold text-sm">Market-wide scanner · {connectionLabel}</summary><section id="momentum-scan" className="overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] p-4 sm:p-5">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-500/10 text-sky-500">
@@ -227,7 +227,7 @@ export function MomentumRadar() {
                 : "Checks the Alpaca credentials configured on the production server. It does not expose API keys or change subscriptions."}
         </p>
       </div>
-    </section>
+    </section></details>
 
     <section id="stored-opportunities" className="panel p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
