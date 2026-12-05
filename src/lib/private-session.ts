@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { fetchWithoutRedirect } from "./fetch-without-redirect";
 
 export const privateEnabled = () => process.env.RADAR_PRIVATE_SITE_ENABLED === "true";
 export const accessCookie = process.env.NODE_ENV === "production" ? "__Host-radar-access" : "radar-access";
@@ -22,7 +23,7 @@ export function validSession(s: unknown): s is Session {
 }
 export async function authRequest(path: string, body?: object, token?: string) {
   const cfg = authConfig(); if (!cfg) throw new Error("Authentication unavailable");
-  return fetch(cfg.base + "/auth/v1/" + path, { method: body ? "POST" : "GET", headers: {apikey:cfg.key, ...(token ? {Authorization:"Bearer "+token}:{}), ...(body?{"Content-Type":"application/json"}:{})}, ...(body?{body:JSON.stringify(body)}:{}), cache:"no-store", redirect:"error", signal:AbortSignal.timeout(9000) });
+  return fetchWithoutRedirect(cfg.base + "/auth/v1/" + path, { method: body ? "POST" : "GET", headers: {apikey:cfg.key, ...(token ? {Authorization:"Bearer "+token}:{}), ...(body?{"Content-Type":"application/json"}:{})}, ...(body?{body:JSON.stringify(body)}:{}), cache:"no-store", signal:AbortSignal.timeout(9000) });
 }
 export async function ownerFor(token: unknown) {
   if (!validAccess(token)) return null;

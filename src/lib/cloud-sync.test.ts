@@ -113,7 +113,18 @@ describe("account API security boundary", () => {
     expect(mock.mock.calls[1][0]).toBe(providerHost + "/auth/v1/user");
     const requestHeaders = mock.mock.calls[1][1].headers as Headers;
     expect(requestHeaders.get("authorization")).toBe("Bearer " + token);
-    expect(mock.mock.calls[1][1].redirect).toBe("error");
+    expect(mock.mock.calls[1][1].redirect).toBe("manual");
+  });
+  it("fails closed without sending credentials to an upstream redirect destination", async () => {
+    configure();
+    const mock = vi.fn().mockResolvedValue(new Response(null, { status: 307, headers: { Location: "https://untrusted.example.invalid" } }));
+    vi.stubGlobal("fetch", mock);
+    const response = await POST(post({ action: "sign-in", email: verified.email, password: "fixture password" }, base, ""));
+    expect(response.status).toBe(503);
+    expect(mock).toHaveBeenCalledTimes(1);
+    expect(mock.mock.calls[0][0]).toBe(providerHost + "/auth/v1/token?grant_type=password");
+    expect(mock.mock.calls[0][1].redirect).toBe("manual");
+    expect(response.headers.get("set-cookie")).toBeNull();
   });
   it.each([{ is_anonymous: true }, { email_confirmed_at: null }, { role: "anon" }])("denies anonymous, unconfirmed or untrusted account", async change => {
     configure();

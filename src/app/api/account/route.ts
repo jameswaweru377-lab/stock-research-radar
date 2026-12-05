@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { fetchWithoutRedirect } from "../../../lib/fetch-without-redirect";
 import { accessCookie, privateEnabled, isOwner, validSession, setSession, clearSessionCookies } from "../../../lib/private-session";
 import { readActualInvestment } from "../../../lib/actual-investment";
 import { getAlpacaSnapshots } from "../../../lib/market/alpaca";
@@ -52,7 +53,7 @@ async function provider(cfg: Config, path: string, token?: string, init: Request
   if (token) headers.set("Authorization", "Bearer " + token);
   if (init.body) headers.set("Content-Type", "application/json");
   try {
-    return await fetch(cfg.base + path, { ...init, headers, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(9000) });
+    return await fetchWithoutRedirect(cfg.base + path, { ...init, headers, cache: "no-store", signal: AbortSignal.timeout(9000) });
   } catch { throw new AccountError("The account provider is unavailable. Your local data remains unchanged.", 503); }
 }
 async function verifyAccount(cfg: Config, token: string | null): Promise<VerifiedAccount | null> {
