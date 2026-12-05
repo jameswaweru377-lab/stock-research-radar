@@ -239,11 +239,11 @@ export function PaperMomentumMonitor(){
     </div>
     <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-[var(--line)] px-3 py-2 text-[11px] sm:px-4">
       <span className="muted">{feed?.status==="ready"?"Live quote sampling target: "+PAPER_POLL_SECONDS+"s while visible":"Paper signals paused outside regular hours"}</span>
-      <span className="muted">{feed?.status!=="ready"&&feed?.rows.length?"Last available rank":"Rank scan"}: {feed?.rankingAsOf?new Date(feed.rankingAsOf).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"N/A"}</span>
+      <span className="muted">{feed&&feed.status!=="ready"&&feed.rows.length?"Last available rank":"Rank scan"}: {feed?.rankingAsOf?new Date(feed.rankingAsOf).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"N/A"}</span>
       <span className="muted">Ranking source: {feed?.rankFeed==="SIP"?"SIP screener":feed?.rankFeed==="IEX"?"IEX only":"Waiting"}</span>
       <span className="muted">Rules: {feed?.ruleVersion??"N/A"}</span>
     </div>
-    {feed?.status!=="ready"&&feed?.rows.length>0&&<p role="status" className="border-b border-[var(--line)] bg-amber-500/5 px-3 py-2 text-xs text-amber-600">Ranked movers remain visible. Prices and percentage moves are historical or extended-session references. Live paper signals are paused.</p>}
+    {feed&&feed.status!=="ready"&&feed.rows.length>0&&<p role="status" className="border-b border-[var(--line)] bg-amber-500/5 px-3 py-2 text-xs text-amber-600">Ranked movers remain visible. Prices and percentage moves are historical or extended-session references. Live paper signals are paused.</p>}
     {activeRows.length>0&&selected&&<div className="grid gap-3 border-b border-[var(--line)] p-3 lg:grid-cols-[2fr_1fr]">
       <div className="min-w-0 rounded-lg border border-[var(--line)] p-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><label className="text-xs font-semibold">Chart symbol <select className="control ml-2" value={selected.symbol} onChange={event=>setSelectedSymbol(event.target.value)}>{feed?.rows.map(row=><option key={row.symbol} value={row.symbol}>{row.symbol}</option>)}</select></label><strong className="tabular-nums">{money(selected.trade?.price??selected.rankPrice??null)} · {pct(selected.dailyChangePct)}</strong></div>

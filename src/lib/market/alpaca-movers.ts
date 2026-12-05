@@ -425,13 +425,14 @@ export const MAX_SIP_EXTENDED_RANK_AGE_MS = 20 * 60_000;
 const MAX_SIP_LAST_RANK_AGE_MS = 7 * 24 * 60 * 60_000;
 export function normalizeSipMarketMovers(payload: unknown, now = new Date(), maxResults=50): MarketMoversResult {
   const data = record(payload);
+  if(!data)return unavailableSip(now,"The consolidated screener returned an invalid response.");
   const expected = sessionFor(now);
   const stamp = typeof data?.last_updated === "string" ? Date.parse(data.last_updated) : NaN;
   const age = now.valueOf() - stamp;
   const observed=Number.isFinite(stamp)?marketSessionState(new Date(stamp)):"closed";
   const observedDate=Number.isFinite(stamp)?marketSessionTradingDate(new Date(stamp)):null;
   let resultSession:ExpectedSession["session"]=expected.session,resultDate=expected.date,valid=false;
-  if(data?.market_type==="stocks"&&expected.date&&Number.isFinite(stamp)&&age>=-5000){
+  if(data.market_type==="stocks"&&expected.date&&Number.isFinite(stamp)&&age>=-5000){
     if(expected.session==="regular"){
       valid=observed==="regular"&&observedDate===expected.date&&age<=MAX_SIP_RANK_AGE_MS;
     }else if(expected.session==="pre-market"||expected.session==="after-hours"||expected.session==="overnight"){
