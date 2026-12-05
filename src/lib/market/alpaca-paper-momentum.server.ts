@@ -29,16 +29,12 @@ function sessionBounds(date:string):{start:number;end:number}|null{
   const length=marketSessionOpen(new Date(start+210*MINUTE))?390:210;
   return {start,end:start+length*MINUTE};
 }
-/** No market requests while closed. Rearm once at the next published exchange open.
- * Fall back to a slow calendar recheck outside the supported years. */
+/** While closed, rearm at the next pre-market, regular, after-hours or overnight session. */
 function nextSessionRefresh(now:Date):number{
-  const date=marketSessionDate(now);
-  if(!date)return 300;
-  const day=new Date(date+"T00:00:00Z");
-  for(let offset=0;offset<8;offset++){
-    const bounds=sessionBounds(day.toISOString().slice(0,10));
-    if(bounds&&bounds.start>now.valueOf())return Math.max(PAPER_POLL_SECONDS,Math.ceil((bounds.start-now.valueOf())/1000)+1);
-    day.setUTCDate(day.getUTCDate()+1);
+  const start=now.valueOf(),limit=start+8*24*60*60_000,step=5*60_000;
+  for(let instant=start+step;instant<=limit;instant+=step){
+    if(marketSessionState(new Date(instant))!=="closed")
+      return Math.max(PAPER_POLL_SECONDS,Math.ceil((instant-start)/1000));
   }
   return 300;
 }
