@@ -21,6 +21,18 @@ describe("cross-stock walk-forward validation",()=>{
   expect(trend.positiveFoldPct).not.toBeNull();
   expect(trend.symbolBreakdown).toHaveLength(3);
  });
+ it("reconciles combined-trade groups to the same holding-period results",()=>{
+  const report=runCrossStockWalkForward({AAA:dailyBars(501),BBB:dailyBars(501,20),CCC:dailyBars(501,40)},{horizons:[5,30]});
+  for(const metric of report.metrics.filter(row=>row.strategy==="Combined confluence")){
+   expect(metric.trades).toBeGreaterThan(0);
+   const groups=metric.confluenceBreakdown;
+   for(const partition of [groups.slice(0,3),groups.slice(3,5),groups.slice(5,8),groups.slice(8)]){
+    expect(partition.reduce((sum,row)=>sum+row.trades,0)).toBe(metric.trades);
+    expect(partition.reduce((sum,row)=>sum+row.trades*(row.averageReturnPct??0),0)/metric.trades).toBeCloseTo(metric.expectancyPct!);
+    expect(partition.reduce((sum,row)=>sum+row.trades*(row.matchedExcessPct??0),0)/metric.trades).toBeCloseTo(metric.expectancyPct!-metric.matchedBuyHoldAveragePct!);
+   }
+  }
+ });
  it("excludes symbols with insufficient or unordered history",()=>{
   const bad=dailyBars(501);bad[100].timestamp=bad[99].timestamp;
   const report=runCrossStockWalkForward({AAA:dailyBars(501),BBB:dailyBars(100),CCC:bad},{horizons:[5]});
