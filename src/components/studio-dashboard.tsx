@@ -36,7 +36,7 @@ const clock = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short",
 const asDate = (value: string | null) => value && Number.isFinite(Date.parse(value)) ? new Date(value) : null;
 const dayLabel = (value: string | null) => { const parsed = asDate(value); return parsed ? day.format(parsed) : "Unavailable"; };
 const timestamp = (value: string | null) => { const parsed = asDate(value); return parsed ? `${clock.format(parsed)} EAT` : "Unavailable"; };
-const pct = (value: number | null) => value !== null && Number.isFinite(value) ? `${value > 0 ? "+" : ""}${value.toFixed(1)}%` : "Unavailable";
+const pct = (value: number | null) => value !== null && Number.isFinite(value) ? `${value > 0 ? "+" : ""}${value.toFixed(1)}%` : "—";
 const tone = (value: number | null) => value === null || !Number.isFinite(value) ? "muted" : value > 0 ? "positive" : value < 0 ? "negative" : "neutral";
 
 const AUTOMATIC_REFRESH = STUDIO_REFRESH_MS;
@@ -95,7 +95,7 @@ export function chartGeometry(points: ClosePoint[], width: number, height: numbe
 
 function PerformanceChart({ evidence, spark = false }: { evidence: PerformanceEvidence; spark?: boolean }) {
   const { format: formatMoney } = useCurrency();
-  const price = (value: number | null) => value === null ? "Unavailable" : formatMoney(value);
+  const price = (value: number | null) => value === null ? "—" : formatMoney(value);
   const {currency,rate} = useCurrency();
   const id = useId();
   const chart = evidence.status === "unavailable" ? null : chartGeometry(evidence.points, spark ? 120 : 620, spark ? 44 : 156);
