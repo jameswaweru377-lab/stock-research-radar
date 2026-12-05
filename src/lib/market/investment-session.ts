@@ -71,7 +71,11 @@ export function appendInvestmentObservation(session: Session | null, holdingsKey
 }
 
 export function investmentSessionReading(session: Session | null, holdingsKey: string, now: Date) {
-  const date = marketSessionDate(now);
-  const points = session?.date === date && session.holdingsKey === holdingsKey ? session.observations : [];
-  return { points, latest: points.at(-1) ?? null, open: marketSessionOpen(now) };
+  const date=marketSessionDate(now);
+  const open=marketSessionOpen(now);
+  const points=session?.holdingsKey===holdingsKey&&session.observations.length&&
+    (session.date===date||!open||!session.observations.some(point=>marketSessionDate(new Date(point.date))===date))
+    ?session.observations:[];
+  const isCurrentSession=Boolean(points.length&&session?.date===date);
+  return {points,latest:points.at(-1)??null,open,isCurrentSession};
 }
