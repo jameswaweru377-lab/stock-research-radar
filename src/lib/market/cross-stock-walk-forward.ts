@@ -42,13 +42,14 @@ export function runCrossStockWalkForward(histories:Record<string,ChartBar[]>,opt
  if(!Number.isFinite(cost)||cost<0||cost>100)return empty("Execution friction must be between 0 and 100 basis points per side.");
  if(!horizons.length||horizons.some(h=>![5,15,30].includes(h)))return empty("Unsupported holding period.");
  if(valid.size<3)return empty("At least three symbols with 250 or more completed daily bars are required.");
+ const analysesBySymbol=new Map<string,Map<number,ReturnType<typeof analyzeChart>>>();
+ for(const [symbol,bars] of valid){const analyses=new Map<number,ReturnType<typeof analyzeChart>>();for(let i=40;i<bars.length- Math.max(...horizons);i++)analyses.set(i,analyzeChart(bars.slice(Math.max(0,i-259),i+1),true,false));analysesBySymbol.set(symbol,analyses);}
  const collected:WalkForwardMetric[]=[];
  for(const horizon of horizons)for(const strategy of strategies){
   const allTrades:TradeWithBenchmark[]=[],barsBySymbol=new Map<string,number>();
   for(const [symbol,bars] of valid){
    barsBySymbol.set(symbol,bars.length);
-   const n=bars.length,analyses=new Map<number,ReturnType<typeof analyzeChart>>();
-   for(let i=40;i<n-horizon;i++)analyses.set(i,analyzeChart(bars.slice(Math.max(0,i-259),i+1),true,false));
+   const n=bars.length,analyses=analysesBySymbol.get(symbol)!;
    let nextSignal=0;
    for(let fold=0;fold<5;fold++){
     const start=Math.floor(n*(.5+fold*.1)),end=Math.floor(n*(.6+fold*.1));
