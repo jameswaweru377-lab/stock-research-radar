@@ -17,7 +17,6 @@ const age=(stamp:string|null,now:number)=>stamp&&Number.isFinite(Date.parse(stam
 export function recordPaperTransitions(history:PaperHistoryEvent[],previous:Record<string,PaperReading>,
   current:Record<string,PaperReading>,now:number,status:TopMoverPaperFeed["status"]):PaperHistoryEvent[]{
   const events:PaperHistoryEvent[]=[];
-  if(status==="closed")return history.slice(0,30);
   for(const [symbol,reading] of Object.entries(current)){
     const prior=previous[symbol];
     if(reading.warning&&reading.warningAt!=null&&reading.warningAt!==prior?.warningAt){
@@ -105,8 +104,8 @@ export function PaperMoverRows({rows,readings,now,paused=false,marketState="regu
         </div>
         <div className="flex flex-wrap items-baseline gap-2 sm:block">
           <span className="font-semibold tabular-nums">{money(row.trade?.price??row.rankPrice??null)}</span>
-          <span className="muted block text-[10px]">{row.trade?"IEX trade":row.rankPrice!=null?(paused?"Last ranking price ":"Screener price ")+money(row.rankPrice):"IEX trade unavailable"}</span>
-          <span className="block text-xs font-medium tabular-nums text-emerald-500">{pct(row.dailyChangePct)} <span className="muted font-normal">{paused&&(marketState==="pre-market"||marketState==="after-hours")?"Extended-hours move":paused&&marketState==="overnight"?"Overnight ranking move":paused?"Last session move":"Screener move"}</span></span>
+          <span className="muted block text-[10px]">{row.trade?"IEX trade":row.rankPrice!=null?(paused?"Last ranking price":"Screener price"):"IEX trade unavailable"}</span>
+          <span className="block text-xs font-medium tabular-nums text-emerald-500">{pct(row.dailyChangePct)} <span className="muted font-normal">{paused&&marketState==="overnight"?"Overnight ranking move":paused&&(marketState==="closed")?"Last session move":paused?"Extended-hours move":"Screener move"}</span></span>
           <span className="muted block text-[10px]">{row.trade?"Trade age "+age(row.trade.at,now):"No live trade"}</span>
         </div>
         <div className="flex items-center gap-2 sm:block">
@@ -119,7 +118,7 @@ export function PaperMoverRows({rows,readings,now,paused=false,marketState="regu
           {!paused&&reading?.warning&&<span className="mt-1 inline-block rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-500">CAUTION</span>}
         </div>
         <div className="min-w-0">
-          <p className="text-xs leading-relaxed">{paused?(row.reason??"Market closed. This is a last-available ranking, not a live signal."):(reading?.reason??row.reason??"Waiting for the first observation.")}</p>
+          <p className="text-xs leading-relaxed">{paused?(row.reason??"Market closed. This is a historical ranking, not a live signal."):(reading?.reason??row.reason??"Waiting for the first observation.")}</p>
           {!paused&&reading?.recoveryWatch&&<p className="mt-1 text-xs text-sky-500">{reading.recoveryWatch}</p>}
           {!paused&&reading?.warning&&<p className="mt-1 text-xs text-amber-500">{reading.warning}</p>}
           {!paused&&<div className="muted mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[10px] tabular-nums">
@@ -234,7 +233,7 @@ export function PaperMomentumMonitor(){
       <div>
         <p className="eyebrow">Experimental · Paper mode</p>
         <h2 id="paper-momentum-title" className="font-semibold">Top 25 market movers</h2>
-        <p className="muted mt-1 text-xs">Consolidated SIP common-stock ranking · IEX quotes/candles · live paper signals during regular hours</p>
+        <p className="muted mt-1 text-xs">Consolidated SIP common-stock gainers · IEX quotes/candles · live paper signals during regular hours only</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="badge" data-status={feed?.status==="ready"?"green":feed?.status==="closed"?"muted":"amber"}>{label}</span>
@@ -242,12 +241,12 @@ export function PaperMomentumMonitor(){
       </div>
     </div>
     <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-[var(--line)] px-3 py-2 text-[11px] sm:px-4">
-      <span className="muted">{feed?.status==="ready"?"Live quote sampling target: "+PAPER_POLL_SECONDS+"s while visible":"Paper signals paused outside regular hours"}</span>
-      <span className="muted">{feed&&feed.status!=="ready"&&feed.rows.length?"Last available rank":"Rank scan"}: {feed?.rankingAsOf?new Date(feed.rankingAsOf).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"N/A"}</span>
+      <span className="muted">Live quote sampling target: {PAPER_POLL_SECONDS}s while visible</span>
+      <span className="muted">{feed && feed.status!=="ready" && feed.rows.length>0?"Last available rank":"Rank scan"}: {feed?.rankingAsOf?new Date(feed.rankingAsOf).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"N/A"}</span>
       <span className="muted">Ranking source: {feed?.rankFeed==="SIP"?"SIP screener":feed?.rankFeed==="IEX"?"IEX only":"Waiting"}</span>
       <span className="muted">Rules: {feed?.ruleVersion??"N/A"}</span>
     </div>
-    {feed&&feed.status!=="ready"&&feed.rows.length>0&&<p role="status" className="border-b border-[var(--line)] bg-amber-500/5 px-3 py-2 text-xs text-amber-600">Ranked movers remain visible. Prices and percentage moves are historical or extended-session references. Live paper signals are paused.</p>}
+    {feed && feed.status!=="ready" && feed.rows.length>0&&<p role="status" className="border-b border-[var(--line)] bg-amber-500/5 px-3 py-2 text-xs text-amber-600">Ranked movers remain visible. Prices and percentage moves are historical or extended-session references. Live paper signals are paused.</p>}
     {activeRows.length>0&&selected&&<div className="grid gap-3 border-b border-[var(--line)] p-3 lg:grid-cols-[2fr_1fr]">
       <div className="min-w-0 rounded-lg border border-[var(--line)] p-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><label className="text-xs font-semibold">Chart symbol <select className="control ml-2" value={selected.symbol} onChange={event=>setSelectedSymbol(event.target.value)}>{feed?.rows.map(row=><option key={row.symbol} value={row.symbol}>{row.symbol}</option>)}</select></label><strong className="tabular-nums">{money(selected.trade?.price??selected.rankPrice??null)} · {pct(selected.dailyChangePct)}</strong></div>
@@ -290,7 +289,7 @@ export function PaperMomentumMonitor(){
       <p className="muted mt-2">All 16 windows: 16,636 evaluations, 9,062 blocked (54.5%); 5,645 stale/missing trades, 1,694 insufficient closed candles, 1,447 low price/wide spread, 276 stale/missing quotes. Earlier eight windows: 0/2 reference events detected. Free IEX does not observe every consolidated-market trade. Live thresholds remain unchanged.</p>
     </details>
     <div className="border-t border-[var(--line)] bg-[var(--surface)] p-3 text-xs leading-relaxed muted">
-      Labels are unvalidated research scenarios, not real orders or personalized trade instructions. HOLD refers to a simulated signal reference on this page, not your actual holdings. The ranking is consolidated SIP; live signal inputs use free single-venue IEX REST snapshots and candles, not consolidated trades. The ranking excludes warrants and unverified listings. CAUTION flags weakening momentum without a confirmed sell; BLOCKED means required data or risk checks failed. RECOVERY WATCH is not a buy. Recovery and reversal rules are experimental, and repeated experimental episodes are suppressed for two minutes. Waiting for fresh quotes and closed candles may delay a signal. The top 25 verified common-stock gainers are monitored from the provider&apos;s top 50 per side. Stocks outside that provider ranking are not in this fast paper monitor. No automatic order is placed.
+      Labels are unvalidated research scenarios, not real orders or personalized trade instructions. HOLD refers to a simulated signal reference on this page, not your actual holdings. The ranking is consolidated SIP; live signal inputs use free single-venue IEX REST snapshots and candles, not consolidated trades. The ranking excludes warrants and unverified listings. CAUTION flags weakening momentum without a confirmed sell; BLOCKED means required data or risk checks failed. RECOVERY WATCH is not a buy. Recovery and reversal rules are experimental, and repeated experimental episodes are suppressed for two minutes. Waiting for fresh quotes and closed candles may delay a signal. The top 25 verified common-stock gainers are monitored; stocks outside the provider&apos;s top 50 per side are not in this fast paper monitor. No automatic order is placed.
     </div>
   </section>;
 }

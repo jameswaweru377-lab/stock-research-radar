@@ -77,6 +77,8 @@ describe("deterministic intraday momentum assessment", () => {
     const result = assessMomentum(baseInput(Array(61).fill(0.001)));
     expect(result.features?.return1m).toBeCloseTo(0.001);
     expect(result.features?.relativeVolume).toBeCloseTo(3.05);
+    expect(result.features?.chartSignal).toBeDefined();
+    expect(result.reasons.some(reason => reason.includes("Shared chart structure analysis"))).toBe(true);
     expect(result.score).not.toBeNull();
     expect(result.score!).toBeGreaterThanOrEqual(0);
     expect(result.score!).toBeLessThanOrEqual(100);

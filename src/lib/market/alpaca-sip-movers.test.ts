@@ -93,4 +93,10 @@ describe("consolidated SIP mover ranking",()=>{
     expect(result.status).toBe("unavailable");
     expect(result.feed).toBe("SIP");
   });
+
+  it("keeps the just-completed Friday ranking after the overnight window closes",()=>{
+    const result=normalizeSipMarketMovers({...payload,last_updated:"2026-12-04T21:00:00Z"},new Date("2026-12-05T01:00:00Z"));
+    expect(result).toMatchObject({status:"ok",session:"last-completed",sessionDate:"2026-12-04"});
+  });
+
 });

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ChartInstrumentHeader } from "./chart-instrument-header";
 import { requestedLayout } from "../lib/market/chart-layouts";
 import { RadarPriceChart } from "./radar-price-chart";
+import { ChartAnalysisPanel } from "./chart-analysis-panel";
 import { chartRanges, type ChartRange } from "@/lib/market/chart-tools";
 import { chartGroups, aggregateTrades, rangeTradeBars, type ChartBar, type ChartTrade } from "@/lib/market/chart-intervals";
 import { marketSessionOpen, marketSessionState, marketSessionTradingDate } from "@/lib/studio/market-session";
@@ -161,7 +162,7 @@ export function ChartWorkspace({symbol}:{symbol:string}){
  function quickRange(value:ChartRange){setPreset(value);setRange("recent");setCount(1000);setIntervalValue(value==="1H"?"1m":value==="1D"?"5m":value==="5D"?"15m":value==="1M"?"1h":"1d");}
  function changeInterval(value:string){setPreset(null);setIntervalValue(value);}
  const intervalControls=<div className="radar-chart-intervals">
-  <div role="group" aria-label="Quick intervals" className="radar-quick-intervals">{["1T","1s","5s","15s","1m","5m","15m","1h","1d"].map(item=><button key={item} className={interval===item?"action":"control"} aria-pressed={interval===item} onClick={()=>changeInterval(item)}>{item}</button>)}</div>
+  <div role="group" aria-label="Quick intervals" className="radar-quick-intervals">{["1T","10T","1s","2s","5s","15s","1m","5m","15m","1h","1d"].map(item=><button key={item} className={interval===item?"action":"control"} aria-pressed={interval===item} onClick={()=>changeInterval(item)}>{item}</button>)}</div>
   <label className="radar-chart-select"><span className="sr-only">Interval</span><select aria-label="Interval" value={interval} onChange={e=>changeInterval(e.target.value)}>{chartGroups.map(group=><optgroup key={group.label} label={group.label}>{group.items.map(item=><option key={item} value={item}>{item}</option>)}</optgroup>)}</select></label>
   <details className="radar-command-menu radar-interval-menu"><summary>History</summary><div><div role="group" aria-label="Chart range" className="flex gap-1"><button className={range==="recent"?"action":"control"} aria-pressed={range==="recent"} onClick={()=>{setRange("recent");setPreset(null);}}>Recent</button><button className={range==="1d"?"action":"control"} aria-pressed={range==="1d"} onClick={oneDay}>1D Session</button></div><label className="radar-chart-select">Bars <select value={count} onChange={e=>{setRange("recent");setPreset(null);setCount(Number(e.target.value));}}>{[1,10,100,1000].map(n=><option key={n}>{n}</option>)}</select></label></div></details>
  </div>;
@@ -170,5 +171,6 @@ export function ChartWorkspace({symbol}:{symbol:string}){
  return <article className="radar-redesign-page radar-chart-page radar-pro-page"><ChartInstrumentHeader symbol={symbol} price={current!=null?price(current):"Unavailable"} priceLabel={quoteNow?(quoteNow.priceKind==="indicative-midpoint"?(quoteNow.feed==="overnight"?"Overnight indicative midpoint":"Delayed SIP indicative midpoint"):quoteNow.feed==="delayed_sip"?"Delayed SIP trade":"Last available trade"):latestTrade?"IEX trade":last?"Last candle close":"Price unavailable"} status={status} marketOpen={marketSessionOpen(new Date(now))} marketState={stateNow} change={delta!==null&&changePct!==null?<><strong data-move={delta>=0?"up":"down"}>{delta>=0?"+":"−"}{price(Math.abs(delta))} ({changePct>=0?"+":""}{changePct.toFixed(3)}%)</strong><small>{quoteNow?"Change versus previous close":"Last trade change"}</small></>:null} observation={quoteNow?<>Price {clock(quoteNow.asOf)} EAT · {quoteNow.stale?"stale":"current"}</>:latestTrade?<>Trade {clock(latestTrade.t)} EAT</>:last?<>Candle {clock(last.timestamp)} EAT</>:null} actions={<><Link className="control" href="/market-analysis">Markets</Link><Link className="control" href="/market-movers">Movers</Link><button className="control" onClick={()=>setVersion(v=>v+1)}>Refresh</button></>}/>
  <section className="radar-chart-panel" aria-label="Stock price chart">
  <RadarPriceChart key={symbol+":"+interval+":"+range+":"+(preset??"recent")} bars={bars} historyBars={combined} symbol={symbol} interval={interval} preset={preset} viewConfig={{range:range==="1d"?"1d":"recent",count}} sourceStatus={status} intervalControls={intervalControls} rangeControls={ranges} footerStatus={footer}/>
+ <div className="mt-4"><ChartAnalysisPanel symbol={symbol} bars={bars} historyBars={combined} interval={interval} feedFresh={connection==="live"&&age!==null&&age<=15}/></div>
  </section></article>;
 }

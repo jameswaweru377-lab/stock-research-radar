@@ -3,8 +3,53 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { SiteHeader } from "./site-header";
 import { WorkspaceFrame } from "./workspace-frame";
-export function SiteShell({children}:{children:React.ReactNode}){
+
+const items = [
+  { href: "/", label: "Overview", icon: "overview" },
+  { href: "/market-analysis", label: "Markets", icon: "markets" },
+  { href: "/momentum-radar", label: "Momentum Radar", icon: "momentum" },
+  { href: "/market-movers", label: "Market Movers", icon: "movers" },
+  { href: "/watchlist", label: "Watchlist", icon: "watchlist" },
+] as const;
+
+function SideIcon({name}:{name:string}) {
+  const common={fill:"none",stroke:"currentColor",strokeWidth:1.8,strokeLinecap:"round" as const,strokeLinejoin:"round" as const};
+  return <svg viewBox="0 0 24 24" aria-hidden="true" {...common}>
+    {name==="overview"&&<><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></>}
+    {name==="markets"&&<><path d="M3 20h18M5 16l4-5 4 3 6-8"/><path d="M15 6h4v4"/></>}
+    {name==="momentum"&&<><path d="M3 17h4l3-9 4 12 3-7h4"/><path d="M17 5h4v4"/></>}
+    {name==="movers"&&<><path d="M4 19V5m0 14h16"/><path d="m7 15 4-5 3 2 5-7"/><path d="M15 5h4v4"/></>}
+    {name==="watchlist"&&<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>}
+    {name==="settings"&&<><circle cx="12" cy="12" r="3"/><path d="m19 13 2 1-2 4-2-1-2 1v2h-5v-2l-2-1-2 1-2-4 2-1v-2l-2-1 2-4 2 1 2-1V4h5v2l2 1 2-1 2 4-2 1v2Z"/></>}
+  </svg>;
+}
+function current(path:string,href:string) {
+  return href==="/" ? path==="/" : path===href || path.startsWith(href+"/") || (href==="/market-analysis" && path==="/crypto-markets");
+}
+export function SiteShell({children}:{children:React.ReactNode}) {
   const path=usePathname();
-  if(path==="/login")return <>{children}</>;
-  return <div className="radar-shell"><div className="sage-content"><a className="radar-skip-link" href="#content">Skip to content</a><SiteHeader/><main id="content" tabIndex={-1} className="wrap radar-main"><WorkspaceFrame>{children}</WorkspaceFrame></main><footer className="wrap radar-footer"><div><p className="radar-footer-brand">Stock Research Radar</p></div><Link href="/data-coverage" className="radar-footer-link">Sources &amp; coverage <span aria-hidden="true">↗</span></Link></footer></div></div>;
+  if(path==="/login") return <>{children}</>;
+  return <div className="radar-shell">
+    <aside className="terminal-sidebar" aria-label="Main navigation">
+      <Link href="/" className="terminal-brand">
+        <span className="terminal-brand-mark"><SideIcon name="momentum"/></span>
+        <span className="terminal-brand-name">Stock<br/>Research Radar</span>
+      </Link>
+      <nav className="terminal-nav">
+        {items.map(item=><Link key={item.href} href={item.href} aria-current={current(path,item.href)?"page":undefined}>
+          <SideIcon name={item.icon}/><span className="terminal-nav-label">{item.label}</span>
+        </Link>)}
+      </nav>
+      <div className="terminal-sidebar-spacer"/>
+      <div className="terminal-sidebar-footer">
+        <Link className="terminal-settings-link" href="/account"><SideIcon name="settings"/><span className="terminal-settings-label">Settings</span></Link>
+      </div>
+    </aside>
+    <div className="sage-content">
+      <a className="radar-skip-link" href="#content">Skip to content</a>
+      <SiteHeader/>
+      <main id="content" tabIndex={-1} className="wrap radar-main"><WorkspaceFrame>{children}</WorkspaceFrame></main>
+      <footer className="wrap radar-footer"><div><p className="radar-footer-brand">Stock Research Radar</p></div><Link href="/data-coverage" className="radar-footer-link">Sources &amp; coverage <span aria-hidden="true">↗</span></Link></footer>
+    </div>
+  </div>;
 }

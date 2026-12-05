@@ -83,7 +83,8 @@ export function MarketMovers() {
   const resultAge=Date.now()-Date.parse(result?.lastUpdated??"");
   const isLive = result?.session === "regular" && result.status === "ok" && !state.error && !!result.lastUpdated && resultAge >= -5000 && resultAge <= 180_000;
   const isExtendedFresh=(result?.session==="pre-market"||result?.session==="after-hours"||result?.session==="overnight")&&result.status==="ok"&&!state.error&&!!result.lastUpdated&&resultAge>=-5000&&resultAge<=20*60_000;
-  const sessionLabel=marketSessionState(new Date())==="regular"?"Regular":marketSessionState(new Date())==="pre-market"?"Pre-market":marketSessionState(new Date())==="after-hours"?"After-hours":marketSessionState(new Date())==="overnight"?"Overnight":"Closed";
+  const currentSession=marketSessionState(new Date());
+  const sessionLabel=currentSession==="regular"?"Regular":currentSession==="pre-market"?"Pre-market":currentSession==="after-hours"?"After-hours":currentSession==="overnight"?"Overnight":"Closed";
   const coverage = result?.coverage;
   const common=result?.commonStocks;
   const gainers=scope==="common"?common?.gainers??[]:result?.gainers??[];
@@ -119,8 +120,8 @@ export function MarketMovers() {
           <button type="button" aria-pressed={scope==="common"} onClick={()=>setScope("common")} className={"control "+(scope==="common"?"border-[var(--accent)] font-semibold":"")}>Common stocks</button>
           <button type="button" aria-pressed={scope==="all"} onClick={()=>setScope("all")} className={"control "+(scope==="all"?"border-[var(--accent)] font-semibold":"")}>All listed securities</button>
         </div>
-        <p className="muted mt-2 text-xs">{scope==="common"?"Verified common/ordinary shares from up to 50 consolidated gainers and 50 losers; Momentum Radar monitors the top 25 of these gainers. Unclassified instruments are excluded.":"Provider top 50 per side, including warrants and ETFs."}</p>
-        {scope==="common"&&common?.status==="ready"&&<p className="muted mt-1 text-xs">{common.gainerCandidates} gainer candidates · {common.loserCandidates} loser candidates · {common.unknownGainers+common.unknownLosers} unclassified · fewer than ten are shown if ten cannot be verified.</p>}
+        <p className="muted mt-2 text-xs">{scope==="common"?"Verified common/ordinary shares from up to 50 consolidated gainers and 50 losers; Momentum Radar prioritizes these gainers. Unclassified instruments are excluded.":"Provider top 50 per side, including warrants and ETFs."}</p>
+        {scope==="common"&&common?.status==="ready"&&<p className="muted mt-1 text-xs">{common.gainerCandidates} gainer candidates · {common.loserCandidates} loser candidates · {common.unknownGainers+common.unknownLosers} unclassified · fewer than fifty are shown if fifty cannot be verified.</p>}
       </section>
       {scope==="common"&&common?.status!=="ready"?<section className="panel p-4" role="status"><p className="font-semibold">Common-stock ranking unavailable</p><p className="muted text-sm">{common?.reason??"Listing classification unavailable."} The unfiltered ranking remains available.</p></section>: <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)]">
