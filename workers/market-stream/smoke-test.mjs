@@ -53,7 +53,7 @@ async function verifyHealth() {
   );
 }
 
-async function signedTicket(symbol) {
+async function signedTicket(symbol, signingSecret = secret) {
   const payload = Buffer.from(
     JSON.stringify({
       sub: "github-actions-crypto-stream-smoke",
@@ -63,7 +63,7 @@ async function signedTicket(symbol) {
   ).toString("base64url");
   const key = await webcrypto.subtle.importKey(
     "raw",
-    new TextEncoder().encode(secret),
+    new TextEncoder().encode(signingSecret),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
@@ -78,10 +78,43 @@ async function signedTicket(symbol) {
   return payload + "." + signature;
 }
 
-async function verifyLiveSocket() {
+async function verifyTicketValidation() {
+  const symbol = "BTC/USD";
+  const validationUrl = new URL(healthUrl);
+  validationUrl.pathname = "/validate-ticket";
+  const ticket = await signedTicket(symbol);
+  const response = await fetch(validationUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ ticket }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(8_000),
+  });
+  const validation = await response.json();
+  if (!response.ok || validation.ok !== true || validation.symbol !== symbol) {
+    throw new Error("Worker rejected a correctly signed BTC/USD stream ticket.");
+  }
+
+  const wrongSecretTicket = await signedTicket(symbol, secret + "-mismatch");
+  const rejected = await fetch(validationUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ ticket: wrongSecretTicket }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (rejected.status !== 401) {
+    throw new Error("Worker did not reject a ticket signed with a different secret.");
+  }
+
+  console.log("Worker accepted the valid HMAC ticket and rejected a mismatched signing secret.");
+  return ticket;
+}
+
+async function verifyLiveSocket(ticket) {
   const symbol = "BTC/USD";
   const url = new URL(endpoint);
-  url.searchParams.set("ticket", await signedTicket(symbol));
+  url.searchParams.set("ticket", ticket);
   const socket = new WebSocket(url);
   await new Promise((resolve, reject) => {
     let ready = false;
@@ -200,11 +233,12 @@ async function verifyLiveSocket() {
 }
 
 await verifyHealth();
+const ticket = await verifyTicketValidation();
 
 let lastError;
 for (let attempt = 1; attempt <= 2; attempt += 1) {
   try {
-    await verifyLiveSocket();
+    await verifyLiveSocket(ticket);
     console.log("PASS: shared crypto WebSocket is delivering live market data.");
     process.exitCode = 0;
     lastError = undefined;
