@@ -24,7 +24,7 @@ export function ChartWorkspace({symbol}:{symbol:string}){
   let stopped=false,busy=false,lastRequest=0;
   const poll=async()=>{
    const session=marketSessionState(new Date());
-   if(session==="regular"){setOffHoursQuote(null);return;}
+   if(session==="regular")return;
    if(stopped||busy||document.visibilityState!=="visible")return;
    const current=Date.now(),wait=session==="overnight"?30_000:60_000;
    if(session==="closed"&&lastRequest!==0)return;
@@ -47,7 +47,7 @@ export function ChartWorkspace({symbol}:{symbol:string}){
     }
    }catch{}finally{busy=false;}
   };
-  setOffHoursQuote(null);void poll();
+  void poll();
   const timer=window.setInterval(()=>void poll(),5000);
   const visibility=()=>{if(document.visibilityState==="visible"){lastRequest=0;void poll();}};
   document.addEventListener("visibilitychange",visibility);
