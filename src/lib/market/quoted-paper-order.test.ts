@@ -3,7 +3,7 @@ import {createPortfolio,approveOrder,proposeOrder} from "../paper-portfolio";
 import {prepareQuotedPaperOrder,confirmQuotedPaperOrder,quotedPaperEquity,maximumQuotedPurchase} from "./quoted-paper-order";
 const at="2026-11-30T16:42:00.000Z";
 const now=new Date(at);
-const quote={price:66.55,previousClose:67.62,changePercent:-1.58237,asOf:"2026-11-30T16:40:22Z",previousCloseAsOf:"2026-11-27T05:00:00Z"};
+const quote={price:66.55,previousClose:67.62,changePercent:-1.58237,asOf:"2026-11-30T16:40:22Z",previousCloseAsOf:"2026-11-27T05:00:00Z",feed:"iex" as const,session:"regular" as const,priceKind:"last-trade" as const,status:"current" as const};
 const init=createPortfolio(13000000,at);
 if(!init.ok)throw Error(init.error);
 describe("paper order from market quote",()=>{

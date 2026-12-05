@@ -71,7 +71,7 @@ describe("additional IEX market evidence (same snapshot)", () => {
       MSFT: { latestTrade: { p: 100, t: "2026-11-30T15:23:00Z" }},
       GOOG: { latestTrade: trade, currency: "EUR" },
     }, now);
-    expect(quote.AAPL.marketEvidence?.latestTrade.size).toBeNull();
+    expect(quote.AAPL.marketEvidence?.latestTrade?.size).toBeNull();
     expect(quote.AAPL.marketEvidence?.latestQuote).toMatchObject({spread:null,spreadPercent:null,bidSize:null});
     expect(quote.AAPL.marketEvidence?.minuteBar).toBeNull();
     expect(quote.AAPL.marketEvidence?.dailyBar).toMatchObject({volume:null,vwap:null,tradeCount:null});
@@ -85,7 +85,7 @@ describe("additional IEX market evidence (same snapshot)", () => {
     expect(holiday.latestTrade).toMatchObject({session:"outside",status:"stale"});
     const afterOpen = normalizeAlpacaSnapshots({AAPL: {latestTrade:{...trade,t:"2026-11-30T14:29:45Z"}}}, new Date("2026-11-30T14:31:00Z")).AAPL.marketEvidence!;
     expect(afterOpen.latestTrade).toMatchObject({session:"pre-market",status:"stale"});
-    expect(normalizeAlpacaSnapshots({AAPL: {latestTrade:trade}}, new Date("2026-11-30T15:38:00Z")).AAPL.marketEvidence?.latestTrade.status).toBe("stale");
+    expect(normalizeAlpacaSnapshots({AAPL: {latestTrade:trade}}, new Date("2026-11-30T15:38:00Z")).AAPL.marketEvidence?.latestTrade?.status).toBe("stale");
   });
 });
 

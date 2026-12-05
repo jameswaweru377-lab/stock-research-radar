@@ -89,7 +89,7 @@ describe("paper monitor session recovery",()=>{
   sessionDate:row.sessionDate,marketState:"regular",rankingAsOf:new Date(now).toISOString(),rows:[row],coverage:{eligible:100,fresh:50},refreshAfterSeconds:2,reason:null};
  it("retains a last verified same-session ranking but strips every live quote and feature after a transient outage",()=>{
   const incoming={...feed,status:"unavailable" as const,rankingAsOf:null,rows:[],reason:"Provider temporarily unavailable."};
-  const r=preserveUnavailableRanking(incoming,feed,now+2000);
+  const r=preserveUnavailableRanking(incoming,feed);
   expect(r.rows).toHaveLength(1);expect(r.rows[0]).toMatchObject({symbol:"TEST",trade:null,quote:null,features:null});
   expect(r.rows[0].reason).toMatch(/last verified ranking/i);expect(r.rankingAsOf).toBe(feed.rankingAsOf);
   expect(r.status).toBe("unavailable");
