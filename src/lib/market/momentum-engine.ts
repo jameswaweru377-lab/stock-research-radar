@@ -1,4 +1,5 @@
 import type {PatternContext} from "./classical-patterns";
+import {analyzeChart,type ChartSignal} from "./chart-analysis";
 /**
  * Deterministic intraday momentum feature and signal engine.
  * No network/provider calls. Inputs must come from an authorized source.
@@ -30,7 +31,7 @@ export type MomentumSessionContext={
  premarket:{observedBars:number;volume:number;returnFromFirstTrade:number|null;lastAt:string}|null;
 };
 export type MomentumFeatures = {
-  patternContext?:PatternContext; sessionContext?:MomentumSessionContext;
+  patternContext?:PatternContext; sessionContext?:MomentumSessionContext; chartSignal?:ChartSignal;
   lastPrice: number; return1m: number; return5m: number; return15m: number | null; return60m: number | null;
   acceleration5m: number; relativeVolume: number; vwap: number; distanceFromVwap: number;
   rsi14: number | null; previous15mHigh: number | null; brokePrevious15mHigh: boolean;
@@ -103,7 +104,9 @@ function features(input: MomentumInput): MomentumFeatures | null {
   const distanceFromVwap = last.close / vwap - 1;
   const acceleration5m = return15m === null ? 0 : return5m - return15m / 3;
   if (![vwap, relativeVolume, distanceFromVwap, acceleration5m].every(validNumber) || vwap <= 0 || (previous15mHigh !== null && !validNumber(previous15mHigh))) return null;
+  const chartSignal=analyzeChart(bars.map(bar=>({...bar})));
   return {
+    chartSignal,
     lastPrice: last.close, return1m, return5m, return15m, return60m,
     acceleration5m, relativeVolume, vwap, distanceFromVwap,
     rsi14: bars.length >= 15 ? rsi(bars.slice(-15).map(bar => bar.close)) : null,
@@ -153,6 +156,7 @@ export function assessMomentum(input: MomentumInput, thresholds: MomentumThresho
     "Relative volume " + f.relativeVolume.toFixed(2) + "x versus the same-time-of-day baseline.",
     "5-minute return " + (f.return5m * 100).toFixed(2) + "%; 15-minute return " + (f.return15m === null ? "not yet available" : (f.return15m * 100).toFixed(2) + "%") + ".",
     "Price is " + (f.distanceFromVwap * 100).toFixed(2) + "% from session VWAP.",
+    f.chartSignal ? "Shared chart structure analysis: " + f.chartSignal.label + " (" + f.chartSignal.confidence + " evidence). This is context only and does not override Momentum Radar risk filters." : "Shared chart structure analysis is unavailable for this observation window.",
   ];
   if (risks.length) reasons.push("Risk flags: " + risks.join(", ") + ".");
   if (hardIneligible) return { symbol, stage: "insufficient-data", score: scoreValue, components, features: f, riskFlags: risks, eligible: false, reasons, asOf };
