@@ -1,5 +1,7 @@
 "use client";
 import {useMemo,useState} from "react";
+import {PortfolioAssumptions,StrategyPortfolioResults} from "./strategy-portfolio-results";
+import {defaultPortfolioSettings,validPortfolioSettings} from "../lib/market/strategy-portfolio";
 import {runCrossStockWalkForward,type CrossStockWalkForwardReport} from "../lib/market/cross-stock-walk-forward";
 import {regimeAxes,type RegimeAxis} from "../lib/market/walk-forward-regimes";
 import type {BacktestStrategy} from "../lib/market/chart-backtest";
@@ -10,6 +12,8 @@ export function CrossStockWalkForwardPanel(){
  const [symbolsText,setSymbolsText]=useState(DEFAULT_SYMBOLS);
  const [horizon,setHorizon]=useState<BacktestHorizon>(5);
  const [regimeAxis,setRegimeAxis]=useState<RegimeAxis>("Trend");
+ const [portfolio,setPortfolio]=useState(defaultPortfolioSettings);
+ const [sectorText,setSectorText]=useState("");
  const [loading,setLoading]=useState(false);
  const [error,setError]=useState<string|null>(null);
  const [report,setReport]=useState<CrossStockWalkForwardReport|null>(null);
@@ -18,12 +22,20 @@ export function CrossStockWalkForwardPanel(){
  async function run(){
   if(symbols.length<3||symbols.length>25){setError("Enter between 3 and 25 unique tickers.");return;}
   if(symbols.some(s=>!/^[A-Z][A-Z0-9.-]{0,14}$/.test(s))){setError("One or more ticker symbols are invalid.");return;}
+  if(!validPortfolioSettings(portfolio)){setError("Enter valid portfolio settings. Capital must be $100 to $100 million, percentage limits must be above 0 and at most 100, open positions must be 1 to 25, and costs must be 0 to 100 bps.");return;}
+  const assignments=sectorText.split("\n").map(line=>line.trim()).filter(Boolean);
+  const sectors:Record<string,string>=Object.create(null);
+  for(const assignment of assignments){
+   const match=assignment.match(/^([A-Z][A-Z0-9.-]{0,14})\s*=\s*([^=]{1,60})$/i);
+   if(!match){setError("Use SYMBOL=Sector for each sector assignment.");return;}
+   sectors[match[1].toUpperCase()]=match[2].trim().toLocaleLowerCase();
+  }
   setLoading(true);setError(null);setReport(null);
   try{
    const response=await fetch("/api/market/cross-stock-history",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbols})});
    const payload=await response.json();
    if(!response.ok||payload.status!=="ok")throw new Error(typeof payload.reason==="string"?payload.reason:"Historical market data could not be loaded.");
-   const next=runCrossStockWalkForward(payload.barsBySymbol,{marketProxy:payload.marketProxy});
+   const next=runCrossStockWalkForward(payload.barsBySymbol,{marketProxy:payload.marketProxy,portfolio:{...portfolio,sectors}});
    setReport(next);setAsOf(typeof payload.asOf==="string"?payload.asOf:null);
    if(payload.bounded)setError("The provider pagination limit was reached. Some symbols may have incomplete five-year histories. Repeat with a smaller ticker set for complete coverage.");
   }catch(e){setError(e instanceof Error?e.message:"Cross-stock validation failed.");}
@@ -46,6 +58,7 @@ export function CrossStockWalkForwardPanel(){
     <span className="muted text-xs">5 years · Daily · Alpaca IEX</span>
    </div>
   </div>
+  <PortfolioAssumptions settings={portfolio} sectors={sectorText} onChange={setPortfolio} onSectorsChange={setSectorText}/>
   {error&&<p role="alert" className="rounded-lg border p-3 text-sm" style={{borderColor:"var(--line)"}}>{error}</p>}
   {report&&report.status==="insufficient-data"&&<p role="status" className="muted text-sm">{report.message}</p>}
   {report&&report.status==="ok"&&<>
@@ -71,6 +84,7 @@ export function CrossStockWalkForwardPanel(){
      <td className="py-3 tabular-nums">{pct(metric.matchedBuyHoldAveragePct)}</td>
     </tr>)}</tbody>
    </table></div>
+   <StrategyPortfolioResults metrics={metrics}/>
    {metrics.some(metric=>metric.regimeBreakdown)&&<details className="rounded-lg border p-3" style={{borderColor:"var(--line)"}}>
     <summary className="cursor-pointer text-sm font-semibold">Results by market regime</summary>
     <p className="muted mt-2 text-xs">Regimes use split-adjusted SPY daily data through the signal date. High volatility includes crisis conditions. Low volatility requires annualized 20-session volatility below 15% and ATR below 1.5% of price. High and low volume mean at least 125% or at most 80% of the previous 20-session average.</p>
