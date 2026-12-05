@@ -9,7 +9,7 @@ const reading:PaperReading={symbol:"TEST",sessionDate:"2026-12-03",action:"STRON
 describe("paper signal rows",()=>{
  it("shows a clear paper action, reason, price age and current ranked return",()=>{
   const html=renderToStaticMarkup(<PaperMoverRows rows={[row]} readings={{TEST:reading}} now={now}/>);
-  expect(html).toContain("STRONG BUY");expect(html).toContain("Paper");expect(html).toContain("Closed bullish setup");expect(html).toContain("+12.30%");expect(html).toContain("1s");
+  expect(html).toContain("BULLISH BIAS");expect(html).toContain("Paper");expect(html).toContain("Closed bullish setup");expect(html).toContain("+12.30%");expect(html).toContain("1s");
  });
  it("shows WAIT and never substitutes the ranked price for missing live trade data",()=>{
   const html=renderToStaticMarkup(<PaperMoverRows rows={[{...row,trade:null,reason:"IEX data unavailable"}]} readings={{}} now={now}/>);
@@ -58,7 +58,7 @@ describe("paper signal transition history",()=>{
  it("shows a timestamped history as research only, not current signals",()=>{
   const html=renderToStaticMarkup(<PaperSignalHistory history={[{symbol:"TEST",action:"SELL",reason:"Bearish setup",at:now}]}/>);
   expect(html).toContain("Recent paper signal changes");
-  expect(html).toContain("SELL");
+  expect(html).toContain("BEARISH BIAS");
   expect(html).toContain("Bearish setup");
   expect(html).toContain("UTC");
   expect(html).toContain("not current signals");
