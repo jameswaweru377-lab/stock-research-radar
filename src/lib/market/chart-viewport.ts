@@ -15,6 +15,20 @@ export const chartPrice=(value:number)=>value.toLocaleString("en-US",{
   maximumFractionDigits: value<.01?10:value<1?6:value<10?4:2,
 });
 
+/** Keep fast candles legible without changing any observed OHLC values.
+ * Price overlays are intentionally excluded from the autoscale domain so a
+ * distant study level cannot compress the actual candle bodies. */
+export function chartPriceDomain(bars:readonly ChartBar[],interval:string){
+  if(!bars.length)return {low:0,high:1};
+  let low=Infinity,high=-Infinity;
+  for(const bar of bars){low=Math.min(low,bar.low);high=Math.max(high,bar.high);}
+  const fast=interval.endsWith("s")||interval.endsWith("T")||interval.toLowerCase().includes("tick");
+  const range=Math.max(0,high-low);
+  const minimumPadding=Math.max(Math.abs(high),Math.abs(low),1)*(fast?0.0000015:0.00002);
+  const padding=Math.max(range*(fast?0.045:0.08),minimumPadding,1e-10);
+  return {low:Math.max(0,low-padding),high:high+padding};
+}
+
 /** A null anchor follows incoming bars; a timestamp holds the historical view. */
 export function chartWindow(bars:ChartBar[],anchor:string|null,count:number) {
   if(!bars.length)return {start:0,end:0,bars:[] as ChartBar[]};
