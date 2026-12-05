@@ -85,7 +85,8 @@ export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
   const tone=(n:number|null)=>n===null||n===0?undefined:n>0?"positive":"negative";
   const maximum=useMemo(()=>portfolio&&quote?maximumQuotedPurchase(portfolio,quoteSymbol,quote,new Date(checkedAt)):null,[portfolio,quote,quoteSymbol,checkedAt]);
   const parsedQuantity=parseShares(quantity);
-  const estimatedCents=quote&&parsedQuantity!==null?shareValueCents(parsedQuantity,Math.round(quote.price*100)):null;
+  const quoteTradable=quote?.status==="current"&&quote.session==="regular"&&quote.feed==="iex"&&quote.priceKind==="last-trade";
+  const estimatedCents=quoteTradable&&quote&&parsedQuantity!==null?shareValueCents(parsedQuantity,Math.round(quote.price*100)):null;
   const [startingCash, setStartingCash] = useState("1000.00");
   const [draft, setDraft] = useState<Draft>(initialDraft);
   const [proposal, setProposal] = useState<Proposal | null>(null);
@@ -274,7 +275,7 @@ export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
               <label className={styles.field}>Ticker<input className="control" value={symbolInput} onChange={e=>{setSymbolInput(e.target.value);setQuotedProposal(null);setQuotedNotice(null);}} placeholder="e.g. NVDA" maxLength={10} required/></label>
               <button type="submit" className="control">Load quote</button>
             </form>
-            {quoteSymbol&&<div className="studio-card-title"><div><strong><CompanyLogo symbol={quoteSymbol} size={28}/> {quoteSymbol}</strong><p className="studio-meta">{quote?<>Alpaca IEX · {atText(quote.asOf)} · Today {quote.changePercent>0?"+":""}{quote.changePercent.toFixed(2)}%</>:"Verified current-session quote unavailable. Orders require a fresh regular-session price."}</p></div><strong>{quote?format(quote.price):"Unavailable"}</strong></div>}
+            {quoteSymbol&&<div className="studio-card-title"><div><strong><CompanyLogo symbol={quoteSymbol} size={28}/> {quoteSymbol}</strong><p className="studio-meta">{quote?<> {quote.priceKind==="indicative-midpoint"?(quote.feed==="overnight"?"Overnight indicative midpoint":"Delayed SIP indicative midpoint"):quote.feed==="iex"?"Alpaca IEX trade":quote.feed==="delayed_sip"?"Delayed SIP trade":"Market data"} · {atText(quote.asOf)} · {quote.changePercent===null?"Change unavailable":"Change "+(quote.changePercent>0?"+":"")+quote.changePercent.toFixed(2)+"%"}{quote.status==="stale"?" · Stale":""}</>:"Verified market quote unavailable. Orders require a fresh regular-session IEX trade."}</p></div><strong>{quote?format(quote.price):"Unavailable"}</strong></div>}
             <form onSubmit={reviewQuoted} className={styles.orderForm}>
               <label className={styles.field}>Action<select className="control" value={side} onChange={e=>{setSide(e.target.value==="sell"?"sell":"buy");setQuotedProposal(null);setQuotedNotice(null);}}><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
               <label className={styles.field}>Number of shares<input className="control" inputMode="decimal" value={quantity} onChange={e=>{setQuantity(e.target.value);setQuotedProposal(null);setQuotedNotice(null);}} maxLength={12} placeholder="e.g. 0.4"/></label>

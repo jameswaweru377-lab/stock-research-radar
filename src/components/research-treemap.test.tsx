@@ -11,7 +11,7 @@ describe("research shortlist heatmap",()=>{
   for(const row of ranked)expect(markup).toContain('href="/stocks/'+row.symbol+'"');
   expect(markup).toContain("-2.00%");
   expect(markup).not.toContain("+8.00%");
-  expect(markup).toContain("Today");
+  expect(markup).toContain("Latest");
   expect(markup).toContain("Unavailable");
  });
 });

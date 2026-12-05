@@ -36,8 +36,9 @@ export function chartStockWatchRow(value:unknown,symbol:string,now:Date):WatchRo
  if(q.symbol!==symbol||typeof q.price!=="number"||!Number.isFinite(q.price)||q.price<=0||typeof q.asOf!=="string")return null;
  const stamp=Date.parse(q.asOf);if(!Number.isFinite(stamp)||stamp>now.valueOf())return null;
  const open=marketSessionOpen(now),current=currentSessionQuote(q,symbol,now);
+ const live=current?.status==="current"&&current.session==="regular"&&current.feed==="iex"&&current.priceKind==="last-trade";
  const historical=!open?currentSessionQuote(q,symbol,new Date(stamp)):null;
- return {price:q.price,asOf:q.asOf,change:(current??historical)?.changePercent??null,dated:!current};
+ return {price:q.price,asOf:q.asOf,change:(live?current:historical)?.changePercent??null,dated:!live};
 }
 function quoteText(t:string){return new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(t))+" EAT";}
 function QuoteCells({row}:{row:WatchRow|null}){return <><span className="radar-watch-price" title={row?"Observed "+quoteText(row.asOf):"Price unavailable"}>{row?chartPrice(row.price):"—"}{row?.dated&&<small>{new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",day:"numeric",month:"short"}).format(new Date(row.asOf))}</small>}</span><span className="radar-watch-change" data-move={row?.change==null?undefined:row.change>0?"up":row.change<0?"down":undefined} title={row?.change==null?"Comparable session change unavailable":row.dated?"Observed session change at "+quoteText(row.asOf):"Current session change"}>{row?.change==null?"—":(row.change>0?"+":"")+row.change.toFixed(2)+"%"}</span></>;}

@@ -54,19 +54,22 @@ export function createPaperPollScheduler(load:()=>void,isVisible:()=>boolean){
 }
 /** Keep names and verified rank only, never stale price/signals or a different session.
  * A null incoming session also prevents retaining data after authorization failure. */
-export function preserveUnavailableRanking(feed:TopMoverPaperFeed,previous:TopMoverPaperFeed|null,now:number):TopMoverPaperFeed{
-  void now;
-  if(feed.status!=="unavailable"||feed.rows.length||!feed.sessionDate||feed.sessionDate!==previous?.sessionDate||
-      !previous.rankingAsOf||!previous.rows.length)return feed;
+export function preserveUnavailableRanking(feed:TopMoverPaperFeed,previous:TopMoverPaperFeed|null):TopMoverPaperFeed{
+  if((feed.status!=="unavailable"&&feed.status!=="closed")||feed.rows.length||!feed.sessionDate||
+      !previous?.rankingAsOf||!previous.rows.length)return feed;
+  if(feed.status==="unavailable"&&feed.sessionDate!==previous.sessionDate)return feed;
+  const age=Date.parse(feed.checkedAt)-Date.parse(previous.rankingAsOf);
+  if(!Number.isFinite(age)||age<0||age>7*24*60*60_000)return feed;
   const reason="Last verified ranking only; live inputs unavailable. "+(feed.reason??"Waiting for a fresh scan.");
-  return {...feed,rankingAsOf:previous.rankingAsOf,rankFeed:previous.rankFeed,coverage:previous.coverage,rows:previous.rows.map(row=>({...row,trade:null,quote:null,features:null,patternContext:null,reason}))};
+  return {...feed,sessionDate:previous.sessionDate,rankingAsOf:previous.rankingAsOf,rankFeed:previous.rankFeed,coverage:previous.coverage,
+    rows:previous.rows.map(row=>({...row,trade:null,quote:null,features:null,patternContext:null,reason}))};
 }
 function transitionFailure(now:number,reason:string,signedOut=false):TopMoverPaperFeed{
   return {status:"unavailable",feed:"IEX",mode:"sampled-rest",ruleVersion:"unavailable",checkedAt:new Date(now).toISOString(),
     sessionDate:signedOut?null:marketSessionDate(new Date(now)),marketState:marketSessionState(new Date(now)),rankingAsOf:null,rows:[],coverage:null,refreshAfterSeconds:30,reason};
 }
 function advance(feed:TopMoverPaperFeed|null,previous:Model,now:number):Model{
-  if(feed)feed=preserveUnavailableRanking(feed,previous.feed,now);
+  if(feed)feed=preserveUnavailableRanking(feed,previous.feed);
   if(feed?.status==="closed")return {feed,readings:{},now,history:previous.history};
   const readings:Record<string,PaperReading>={};
   if(feed)for(const row of feed.rows){
@@ -92,7 +95,7 @@ export function PaperMoverRows({rows,readings,now,paused=false,marketState="regu
       const pulse=reading&&now-reading.changedAt<1700&&action!=="WAIT"&&action!=="HOLD";
       const context=row.patternContext;
       const agreement=classifyPatternAgreement(context,now);
-      const fresh=context?.closedAt&&now-Date.parse(context.closedAt)<=120000&&now>=Date.parse(context.closedAt);
+      const fresh=!paused&&context?.closedAt&&now-Date.parse(context.closedAt)<=120000&&now>=Date.parse(context.closedAt);
       const patterns=fresh&&context?context.patterns.filter(p=>now-Date.parse(p.closedAt)<=(p.minutes+2)*60000):[];
       return <article key={row.symbol} className="grid gap-2 px-3 py-3 sm:grid-cols-[minmax(95px,.75fr)_minmax(90px,.8fr)_minmax(105px,.8fr)_minmax(160px,2fr)] sm:items-center sm:px-4">
         <div className="min-w-0">
@@ -101,8 +104,8 @@ export function PaperMoverRows({rows,readings,now,paused=false,marketState="regu
         </div>
         <div className="flex flex-wrap items-baseline gap-2 sm:block">
           <span className="font-semibold tabular-nums">{money(row.trade?.price??row.rankPrice??null)}</span>
-          <span className="muted block text-[10px]">{row.trade?"IEX trade":row.rankPrice!=null?(paused?"Last available ranking price":"Screener price"):"IEX trade unavailable"}</span>
-          <span className="block text-xs font-medium tabular-nums text-emerald-500">{pct(row.dailyChangePct)} <span className="muted font-normal">{paused&&(marketState==="closed"||marketState==="overnight")?"Last session move":paused?"Extended-hours move":"Screener move"}</span></span>
+          <span className="muted block text-[10px]">{row.trade?"IEX trade":row.rankPrice!=null?(paused?"Last ranking price":"Screener price"):"IEX trade unavailable"}</span>
+          <span className="block text-xs font-medium tabular-nums text-emerald-500">{pct(row.dailyChangePct)} <span className="muted font-normal">{paused&&marketState==="overnight"?"Overnight ranking move":paused&&(marketState==="closed")?"Last session move":paused?"Extended-hours move":"Screener move"}</span></span>
           <span className="muted block text-[10px]">{row.trade?"Trade age "+age(row.trade.at,now):"No live trade"}</span>
         </div>
         <div className="flex items-center gap-2 sm:block">
@@ -224,7 +227,7 @@ export function PaperMomentumMonitor(){
   const selected=feed?.rows.find(row=>row.symbol===selectedSymbol)??feed?.rows[0];
   const selectedReading=selected?model.readings[selected.symbol]:undefined;
   const activeRows=feed?.status==="ready"?feed.rows:[];
-  const label=!feed?"Connecting":feed.status==="closed"?(feed.marketState==="pre-market"?"Pre-market ranking":feed.marketState==="after-hours"?"After-hours ranking":feed.marketState==="overnight"?"Overnight · last ranking":feed.rows.length?"Last session ranking":"Market closed"):feed.status==="unavailable"?(feed.rows.length?"Ranking available · signals paused":"Data unavailable"):feed.rows.length?"Paper monitoring":"Waiting for movers";
+  const label=!feed?"Connecting":feed.status==="closed"?(feed.marketState==="pre-market"?"Pre-market ranking":feed.marketState==="after-hours"?"After-hours ranking":feed.marketState==="overnight"?"Overnight ranking · signals paused":feed.rows.length?"Last session ranking":"Market closed"):feed.status==="unavailable"?(feed.rows.length?"Ranking available · signals paused":"Data unavailable"):feed.rows.length?"Paper monitoring":"Waiting for movers";
   return <section className="panel overflow-hidden" aria-labelledby="paper-momentum-title">
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] p-3 sm:p-4">
       <div>

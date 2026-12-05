@@ -8,10 +8,24 @@ describe("current-session return",()=>{
   expect(result?.changePercent).toBeCloseTo(-1.58237,4);
   expect(result?.price).toBe(66.55);
  });
- it("rejects stale, future, wrong-symbol, premarket or missing-baseline quotes",()=>{
-  for(const invalid of [{...quote,asOf:"2026-11-27T16:40:00Z"},{...quote,asOf:"2026-11-30T16:00:00Z"},{...quote,asOf:"2026-11-30T17:00:00Z"},{...quote,asOf:"2026-11-30T14:00:00Z"},{...quote,symbol:"OTHER"},{...quote,previousCloseAsOf:"2026-11-25T05:00:00Z"},{...quote,previousCloseAsOf:null},{...quote,previousClose:0}])expect(currentSessionQuote(invalid,"EXEL",now)).toBeNull();
+ it("rejects future, wrong-symbol and over-seven-day observations",()=>{
+  for(const invalid of [{...quote,asOf:"2026-11-30T17:00:00Z"},{...quote,symbol:"OTHER"},{...quote,asOf:"2026-11-20T16:40:00Z"}])
+   expect(currentSessionQuote(invalid,"EXEL",now)).toBeNull();
  });
- it("does not show yesterday as today outside the regular market session",()=>{
-  expect(currentSessionQuote(quote,"EXEL",new Date("2026-11-30T21:01:00Z"))).toBeNull();
+ it("keeps the last known quote visible as stale outside regular hours",()=>{
+  const result=currentSessionQuote(quote,"EXEL",new Date("2026-11-30T21:01:00Z"));
+  expect(result).toMatchObject({price:66.55,status:"stale",session:"regular"});
+ });
+ it("accepts a fresh pre-market delayed SIP observation",()=>{
+  const value={...quote,asOf:"2026-11-30T13:50:00Z",marketEvidence:{feed:"delayed_sip"}};
+  expect(currentSessionQuote(value,"EXEL",new Date("2026-11-30T14:00:00Z"))).toMatchObject({status:"current",session:"pre-market",feed:"delayed_sip"});
+ });
+ it("accepts a fresh after-hours delayed SIP observation",()=>{
+  const value={...quote,asOf:"2026-11-30T21:55:00Z",marketEvidence:{feed:"delayed_sip"}};
+  expect(currentSessionQuote(value,"EXEL",new Date("2026-11-30T22:00:00Z"))).toMatchObject({status:"current",session:"after-hours",feed:"delayed_sip"});
+ });
+ it("accepts an overnight indicative midpoint and keeps its missing baseline explicit",()=>{
+  const value={symbol:"NVDA",price:100,asOf:"2026-12-07T01:29:00Z",previousClose:null,previousCloseAsOf:null,changePercent:null,priceKind:"indicative-midpoint",marketEvidence:{feed:"overnight"}};
+  expect(currentSessionQuote(value,"NVDA",new Date("2026-12-07T01:30:00Z"))).toMatchObject({price:100,status:"current",session:"overnight",feed:"overnight",previousClose:null,changePercent:null});
  });
 });

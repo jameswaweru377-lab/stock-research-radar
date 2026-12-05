@@ -19,6 +19,10 @@
     {
       "path": "/api/studio/issuer-screen-cron",
       "schedule": "0 15 * * *"
+    },
+    {
+      "path": "/api/studio/momentum-cron",
+      "schedule": "*/15 13-22 * * 1-5"
     }
   ],
   "git": {

@@ -31,8 +31,8 @@ export function paperSessionSymbols(p:Portfolio,now:Date):string[]{
  return [...new Set([...p.positions.map(x=>x.symbol),...opening(p,now).positions.map(x=>x.symbol)])];
 }
 function quoteFor(symbol:string,quotes:Record<string,SessionQuote>,now:Date){
- const q=quotes[symbol];
- return q?currentSessionQuote({...q,symbol},symbol,now):null;
+ const q=quotes[symbol],validated=q?currentSessionQuote({...q,symbol},symbol,now):null;
+ return validated?.status==="current"?validated:null;
 }
 const roundedPrice=(price:number)=>Math.round(price*100);
 function valueAt(quantity:number,price:number):number|null{
@@ -60,7 +60,7 @@ export function valuePaperSession(p:Portfolio,quotes:Record<string,SessionQuote>
    let value=baseline.cashCents,complete=true;
    for(const position of baseline.positions){
      const q=quoteFor(position.symbol,quotes,now);
-     const prior=q?valueAt(position.quantity,q.previousClose):null;
+     const prior=q&&q.previousClose!==null?valueAt(position.quantity,q.previousClose):null;
      if(prior===null){complete=false;break;}value+=prior;
    }
    if(complete&&safe(value))dayBaseCents=value;

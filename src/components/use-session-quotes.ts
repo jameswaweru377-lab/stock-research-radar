@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useState} from "react";
 import {currentSessionQuote,type SessionQuote} from "../lib/market/session-quote";
 import {marketSnapshotEvidence} from "../lib/market/snapshot-display";
-import {marketSessionOpen} from "../lib/studio/market-session";
+import {marketSessionState} from "../lib/studio/market-session";
 
 /** A bounded quote-only refresh, independent of financial screening and AI. */
 export function useSessionQuoteReading(symbols:readonly string[],interval=600_000){
@@ -16,7 +16,8 @@ export function useSessionQuoteReading(symbols:readonly string[],interval=600_00
    if(controller.signal.aborted||document.visibilityState!=="visible")return;
    const now=Date.now();
    setState(s=>({...s,now}));
-   if(!marketSessionOpen(new Date(now))||!list.length||inFlight||now-last<interval)return;
+   const session=marketSessionState(new Date(now));
+   if((session==="closed"&&last!==0)||!list.length||inFlight||now-last<interval)return;
    last=now;inFlight=true;
    const quotes:Record<string,unknown>={};
    try{
@@ -26,13 +27,13 @@ export function useSessionQuoteReading(symbols:readonly string[],interval=600_00
      if(!res.ok){if([401,403,429].includes(res.status))break;continue;}
      const data:unknown=await res.json();
      if(!data||typeof data!=="object")continue;
-     const payload=data as {status?:unknown;source?:unknown;quotes?:Record<string,unknown>};
-     if(payload.status!=="ok"||payload.source!=="Alpaca IEX"||!payload.quotes||typeof payload.quotes!=="object")continue;
+     const payload=data as {status?:unknown;quotes?:Record<string,unknown>};
+     if(payload.status!=="ok"||!payload.quotes||typeof payload.quotes!=="object")continue;
      for(const symbol of batch)if(Object.hasOwn(payload.quotes,symbol))quotes[symbol]=payload.quotes[symbol];
     }
    }catch{}finally{
     inFlight=false;
-    if(!controller.signal.aborted)setState({key,quotes,now:Date.now()});
+    if(!controller.signal.aborted)setState(previous=>({key,quotes:{...(previous.key===key?previous.quotes:{}),...quotes},now:Date.now()}));
    }
   }
   void tick();
