@@ -6,7 +6,7 @@ import type {CryptoQuote} from "../lib/market/crypto-market";
 import {ChartCommandIcon} from "./chart-command-icon";
 import type {ChartBar} from "../lib/market/chart-intervals";
 import {analyzeChart} from "../lib/market/chart-analysis";
-import {chartGeometry,chartPrice,chartPriceDomain,pannableChartWindow,movePannableChartWindow,zoomChartWindow} from "../lib/market/chart-viewport";
+import {chartGeometry,chartPrice,chartPriceDomain,defaultChartSlots,pannableChartWindow,movePannableChartWindow,zoomChartWindow} from "../lib/market/chart-viewport";
 import {sma,ema,rsi,bollinger,macd,heikinAshi,rangeCount,drawingChange,parseDrawings,chartCsv,drawingKinds,type Drawing,type DrawingKind,type ChartPoint,type ChartRange,type Value} from "../lib/market/chart-tools";
 import {ChartSymbolPanel,ChartSymbolSearch} from "./chart-symbol-panel";
 import {ChartAppearanceMenu,ChartArrangementMenu,ChartSaveMenu} from "./chart-layout-controls";
@@ -85,9 +85,11 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const structureEvents=smc.events.filter(event=>structureKinds.includes(event.kind));
  const patternEvents=smc.events.filter(event=>patternKinds.includes(event.kind));
  const visibleEvents=[...(smcOn?structureEvents:[]),...(patternsOn?patternEvents:[])];
- const area=chartGeometry(dimensions.width,dimensions.height,showVolume,Number(rsiOn)+Number(macdOn));
+ const fastInterval=interval.endsWith("s")||interval.toLowerCase().includes("tick");
+ const area=chartGeometry(dimensions.width,dimensions.height,showVolume,Number(rsiOn)+Number(macdOn),fastInterval);
  const {width,height,left,right,top,priceBottom,volumeBottom,finalBottom,indicatorHeight}=area;
- const visibleCount=count??(preset&&!replay?Math.max(1,rangeCount(source,preset)):Math.min(area.capacity,replay?source.length:bars.length||source.length));
+ const defaultSlots=defaultChartSlots(area.capacity,fastInterval);
+ const visibleCount=count??(preset&&!replay?Math.max(1,rangeCount(source,preset)):Math.min(defaultSlots,replay?source.length:bars.length||source.length));
  const view=pannableChartWindow(source,anchor,visibleCount),visible=view.bars,visual=display.slice(view.start,view.end);
  const first=visible[0],last=visible.at(-1),visualLast=visual.at(-1);
  const selectedIndex=cursor?Math.min(cursor.index,visible.length-1):visible.length-1;
@@ -190,7 +192,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
       {(["crosshair",...drawingKinds] as Tool[]).map(t=><button key={t} aria-label={toolNames[t]} aria-pressed={tool===t} disabled={t!=="crosshair"&&(!source.length||!!replay)} title={toolNames[t]} onClick={()=>selectTool(t)}><ChartCommandIcon name={t}/></button>)}
       <div className="radar-chart-drawing-actions"><button title="Undo last drawing" aria-label="Undo drawing" disabled={!drawings.length} onClick={undo}><ChartCommandIcon name="undo"/></button><button title="Redo drawing" aria-label="Redo drawing" disabled={!redo.length} onClick={redoDrawing}><ChartCommandIcon name="redo"/></button><button title={showDrawings?"Hide drawings":"Show drawings"} aria-label={showDrawings?"Hide drawings":"Show drawings"} onClick={()=>setShowDrawings(v=>!v)} aria-pressed={showDrawings}><ChartCommandIcon name={showDrawings?"eye":"hidden"}/></button><button title="Clear drawings" aria-label="Clear drawings" disabled={!drawings.length} onClick={()=>{setRedo([...redo,...drawings.slice().reverse()]);setDrawings([]);}}><ChartCommandIcon name="trash"/></button></div>
      </div>
-    <div ref={host} className="radar-chart-plot" data-panels={Number(rsiOn)+Number(macdOn)} style={chartStyle}>
+    <div ref={host} className="radar-chart-plot" data-fast={fastInterval?"true":"false"} data-panels={Number(rsiOn)+Number(macdOn)} style={chartStyle}>
      {!last?<div className="radar-chart-empty" role="status">No verified chart observations available.</div>:<svg className="radar-chart-svg" data-drawing={tool!=="crosshair"} data-grid={appearance.gridLines} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={symbol+" "+mode+" price chart; use arrow keys to pan and plus or minus to zoom"} tabIndex={0}
       onKeyDown={e=>{switch(e.key){case"ArrowLeft":shift(-Math.max(1,Math.round(visible.length/8)));break;case"ArrowRight":shift(Math.max(1,Math.round(visible.length/8)));break;case"+":case"=":zoom(1);break;case"-":zoom(-1);break;case"Home":reset();break;case"Escape":selectTool("crosshair");break;default:return;}e.preventDefault();}}
       onPointerDown={e=>{if(e.button!==0)return;const {px,py}=position(e);if(px<left||px>=right||py<top||py>finalBottom)return;e.currentTarget.setPointerCapture(e.pointerId);

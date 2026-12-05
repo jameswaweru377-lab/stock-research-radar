@@ -40,7 +40,50 @@ describe("bounded crypto provider requests",()=>{
   const tradeCall=fetcher.mock.calls.find(([input])=>new URL(String(input)).pathname.endsWith("/trades"));
   expect(tradeCall).toBeDefined();
   expect(new URL(String(tradeCall![0])).searchParams.get("limit")).toBe("10000");
-  expect(new URL(String(quoteCall![0])).searchParams.get("start")).toBe(new Date(now-15*60_000).toISOString());
+  expect(new URL(String(quoteCall![0])).searchParams.get("start")).toBe(new Date(now-330_000).toISOString());
+  expect(result.chart.bounded).toBe(true);
+ });
+ it("paginates historical quote updates to cover the full 15-second chart window",async()=>{
+  creds();
+  const firstPage={quotes:{"BTC/USD":[
+   {t:"2026-12-05T03:49:59.100Z",bp:100,ap:102},
+   {t:"2026-12-05T03:49:58.100Z",bp:99,ap:101}
+  ]},next_page_token:"older-page"};
+  const secondPage={quotes:{"BTC/USD":[
+   {t:"2026-12-05T03:35:01.100Z",bp:98,ap:100},
+   {t:"2026-12-05T03:35:00.100Z",bp:97,ap:99}
+  ]},next_page_token:null};
+  const fetcher=vi.fn<typeof fetch>().mockImplementation(async input=>{
+   const url=new URL(String(input)),path=url.pathname;
+   if(path.endsWith("/snapshots"))return Response.json(snap);
+   if(path.endsWith("/trades"))return Response.json({trades:{"BTC/USD":[{t:"2026-12-05T03:49:59.200Z",p:101,s:.1}]}});
+   return Response.json(url.searchParams.get("page_token")==="older-page"?secondPage:firstPage);
+  });
+  const result=await readCryptoMarket("BTC/USD","15s",fetcher,()=>now);
+  const quoteCalls=fetcher.mock.calls.filter(([input])=>new URL(String(input)).pathname.endsWith("/quotes"));
+  expect(quoteCalls).toHaveLength(2);
+  expect(new URL(String(quoteCalls[0][0])).searchParams.get("limit")).toBe("10000");
+  expect(new URL(String(quoteCalls[1][0])).searchParams.get("page_token")).toBe("older-page");
+  expect(result.chart.quotes).toHaveLength(4);
+  expect(result.chart.bounded).toBe(false);
+ });
+ it("fetches only the incremental quote window after the cached minute boundary",async()=>{
+  creds();
+  const current=now+25_000;
+  const recent={quotes:{"BTC/USD":[{t:"2026-12-05T03:50:10.100Z",bp:102,ap:104}]}};
+  const fetcher=vi.fn<typeof fetch>().mockImplementation(async input=>{
+   const url=new URL(String(input)),path=url.pathname;
+   if(path.endsWith("/snapshots"))return Response.json(snap);
+   if(path.endsWith("/trades"))return Response.json({trades:{"BTC/USD":[{t:"2026-12-05T03:50:10.200Z",p:103,s:.1}]}});
+   return Response.json(url.searchParams.get("start")===new Date(now).toISOString()?recent:historyQuotes);
+  });
+  const result=await readCryptoMarket("BTC/USD","5s",fetcher,()=>current);
+  const quoteCalls=fetcher.mock.calls.filter(([input])=>new URL(String(input)).pathname.endsWith("/quotes"));
+  expect(quoteCalls).toHaveLength(2);
+  expect(new URL(String(quoteCalls[0][0])).searchParams.get("end")).toBe(new Date(now).toISOString());
+  expect(new URL(String(quoteCalls[1][0])).searchParams.get("start")).toBe(new Date(now).toISOString());
+  expect(new URL(String(quoteCalls[1][0])).searchParams.get("end")).toBe(new Date(current).toISOString());
+  expect(result.chart.quotes).toHaveLength(3);
  });
  it("falls back to genuine trade candles if historical quote data is unavailable",async()=>{
   creds();

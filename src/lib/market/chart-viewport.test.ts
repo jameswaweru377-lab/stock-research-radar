@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chartGeometry, chartWindow, moveChartWindow, zoomChartWindow, chartPrice, chartPriceDomain, pannableChartWindow, movePannableChartWindow } from "./chart-viewport";
+import { chartGeometry, chartWindow, moveChartWindow, zoomChartWindow, chartPrice, chartPriceDomain, defaultChartSlots, pannableChartWindow, movePannableChartWindow } from "./chart-viewport";
 import type { ChartBar } from "./chart-intervals";
 
 const bars: ChartBar[] = Array.from({length: 240}, (_,i)=>({timestamp:new Date(1700000000000+i*1000).toISOString(),open:100,high:101,low:99,close:100,volume:0.1}));
@@ -15,6 +15,12 @@ describe("responsive chart geometry",()=>{
       expect(g.volumeBottom).toBeLessThan(h);
     }
     expect(chartGeometry(2560,1200,true).capacity).toBeGreaterThan(chartGeometry(320,360,true).capacity);
+  });
+  it("opens fast charts on fifty recent candles while preserving full minute-chart density",()=>{
+    expect(defaultChartSlots(120,true)).toBe(50);
+    expect(defaultChartSlots(40,true)).toBe(40);
+    expect(defaultChartSlots(120,false)).toBe(120);
+    expect(defaultChartSlots(5,true)).toBe(8);
   });
   it("uses the volume space for prices when volume is disabled",()=>{
     expect(chartGeometry(800,500,false).priceBottom).toBeGreaterThan(chartGeometry(800,500,true).priceBottom);
@@ -67,6 +73,19 @@ describe("chart window",()=>{
     expect(zoomChartWindow(8,1,2)).toBe(2);
   });
 });
+it("gives second and tick charts more vertical price space without changing minute charts",()=>{
+  for(const [w,h] of [[768,480],[1440,720],[2560,1000]]){
+   const regular=chartGeometry(w,h,true,2,false);
+   const fast=chartGeometry(w,h,true,2,true);
+   expect(fast.priceBottom).toBeGreaterThan(regular.priceBottom);
+   expect(fast.indicatorHeight).toBeLessThan(regular.indicatorHeight);
+   expect(fast.volumeBottom-fast.priceBottom).toBeLessThan(regular.volumeBottom-regular.priceBottom);
+   expect(fast.finalBottom-fast.volumeBottom).toBe(fast.indicatorHeight*2);
+   expect(fast.priceBottom).toBeGreaterThan(132);
+  }
+  const minute=chartGeometry(1440,720,true,2,false);
+  expect(minute).toEqual(chartGeometry(1440,720,true,2));
+ });
 it("allocates separate indicator panes without clipping price, volume or the time axis",()=>{
   for(const [w,h] of [[320,480],[1440,640],[2560,1000]]){
    const g=chartGeometry(w,h,true,2);
