@@ -121,7 +121,7 @@ export function MarketMovers() {
           <button type="button" aria-pressed={scope==="all"} onClick={()=>setScope("all")} className={"control "+(scope==="all"?"border-[var(--accent)] font-semibold":"")}>All listed securities</button>
         </div>
         <p className="muted mt-2 text-xs">{scope==="common"?"Verified common/ordinary shares from up to 50 consolidated gainers and 50 losers; Momentum Radar prioritizes these gainers. Unclassified instruments are excluded.":"Provider top 50 per side, including warrants and ETFs."}</p>
-        {scope==="common"&&common?.status==="ready"&&<p className="muted mt-1 text-xs">{common.gainerCandidates} gainer candidates · {common.loserCandidates} loser candidates · {common.unknownGainers+common.unknownLosers} unclassified · fewer than ten are shown if ten cannot be verified.</p>}
+        {scope==="common"&&common?.status==="ready"&&<p className="muted mt-1 text-xs">{common.gainerCandidates} gainer candidates · {common.loserCandidates} loser candidates · {common.unknownGainers+common.unknownLosers} unclassified · fewer than fifty are shown if fifty cannot be verified.</p>}
       </section>
       {scope==="common"&&common?.status!=="ready"?<section className="panel p-4" role="status"><p className="font-semibold">Common-stock ranking unavailable</p><p className="muted text-sm">{common?.reason??"Listing classification unavailable."} The unfiltered ranking remains available.</p></section>: <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)]">

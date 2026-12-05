@@ -518,7 +518,7 @@ async function buildSipMarketMovers(now: Date, env: Env, fetcher: typeof fetch):
 }
 const cachedSipMarketMovers = unstable_cache(
   () => buildSipMarketMovers(new Date(), process.env, fetch),
-  ["alpaca-consolidated-sip-movers-v3-class-shares"], { revalidate: 15 },
+  ["alpaca-consolidated-sip-movers-v4-extended-hours"], { revalidate: 15 },
 );
 export async function getAlpacaMarketMovers(now = new Date(), env: Env = process.env, fetcher: typeof fetch = fetch): Promise<MarketMoversResult> {
   if (env !== process.env || fetcher !== fetch || process.env.NODE_ENV === "test") return buildSipMarketMovers(now, env, fetcher);
