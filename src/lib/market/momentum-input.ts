@@ -70,6 +70,7 @@ export function buildMomentumInput(options: Options): MomentumInputBuildResult {
       symbol,
       bars: tail,
       observedAt: now.toISOString(),
+      ...(process.env.RADAR_TECHNICAL_SIGNALS_ENABLED==="true"?{technicalBars:options.sessionBars.slice(-390),technicalFeed:"iex" as const}:{}),
       sessionStartTimestamp: options.sessionStartTimestamp,
       sessionCumulativeVolume: cumulativeVolume,
       sessionCumulativeTypicalDollarVolume: cumulativeTypicalDollarVolume,

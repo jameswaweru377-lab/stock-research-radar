@@ -4,7 +4,9 @@ import {useEffect,useId,useMemo,useRef,useState} from "react";
 import type {PointerEvent as ReactPointerEvent,ReactNode,CSSProperties} from "react";
 import type {CryptoQuote} from "../lib/market/crypto-market";
 import {ChartCommandIcon} from "./chart-command-icon";
+import type {SignalStage,SignalAction,Direction} from "../lib/market/technical-signals";
 import type {ChartBar} from "../lib/market/chart-intervals";
+import {anchoredVwap,directionalMovement,volumeProfile,supertrend,onBalanceVolume,rsiDivergence,bollingerSqueeze} from "../lib/market/technical-indicators";
 import {analyzeChart} from "../lib/market/chart-analysis";
 import {chartGeometry,chartPrice,chartPriceDomain,defaultChartSlots,pannableChartWindow,movePannableChartWindow,zoomChartWindow} from "../lib/market/chart-viewport";
 import {sma,ema,rsi,bollinger,macd,heikinAshi,rangeCount,drawingChange,parseDrawings,chartCsv,drawingKinds,type Drawing,type DrawingKind,type ChartPoint,type ChartRange,type Value} from "../lib/market/chart-tools";
@@ -18,7 +20,7 @@ const modes=[["candles","Candles"],["bars","OHLC bars"],["line","Line"],["area",
 type Mode=typeof modes[number][0];
 const structureKinds:readonly string[]=["BOS","CHoCH","Liquidity sweep","Bullish FVG","Bearish FVG","Bullish order block","Bearish order block"];
 const patternKinds:readonly string[]=["Morning Star","Evening Star","Bullish Engulfing","Bearish Engulfing","Hammer","Shooting Star","Doji"];
-const indicators=[["sma20","SMA 20","#60a5fa"],["ema20","EMA 20","#34c77d"],["ema50","EMA 50","#dca34e"],["bollinger","Bollinger 20, 2","#34d399"],["rsi","RSI 14","#34c77d"],["macd","MACD 12, 26, 9","#60a5fa"],["smc","SMC structure","#a78bfa"],["patterns","Candlestick patterns","#f59e0b"]] as const;
+const indicators=[["sma20","SMA 20","#60a5fa"],["ema20","EMA 20","#34c77d"],["ema50","EMA 50","#dca34e"],["bollinger","Bollinger 20, 2","#34d399"],["rsi","RSI 14","#34c77d"],["macd","MACD 12, 26, 9","#60a5fa"],["smc","SMC structure","#a78bfa"],["patterns","Candlestick patterns","#f59e0b"],["avwap","Anchored VWAP","#dca34e"],["adx","ADX / DMI 14","#60a5fa"],["volumeProfile","Volume Profile","#94a3b8"],["supertrend","Supertrend 10, 3","#34d399"],["obv","OBV","#60a5fa"],["rsiDivergence","RSI divergence","#e45c69"],["squeeze","Bollinger squeeze","#dca34e"]] as const;
 type Indicator=typeof indicators[number][0];
 type Tool="crosshair"|DrawingKind;
 type Axis="linear"|"log"|"percent";
@@ -28,7 +30,7 @@ const toolNames:Record<Tool,string>={crosshair:"Pan / crosshair",trend:"Trend li
 const vol=(n:number)=>n.toLocaleString("en-US",{maximumFractionDigits:8});
 const linePath=(values:Value[],start:number,end:number,x:(i:number)=>number,y:(v:number)=>number)=>{let drawing=false;return values.slice(start,end).map((v,i)=>{if(v===null){drawing=false;return "";}const point=(drawing?"L":"M")+x(i)+" "+y(v);drawing=true;return point;}).join(" ");};
 
-export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volumeLabel="Volume",preset=null,sourceStatus,historyBars=bars,intervalControls,rangeControls,footerStatus,cryptoQuotes,quoteNow,embedded=false,sharedAppearance,paneId="",viewConfig}:{bars:ChartBar[];symbol:string;interval:string;volumeUnit?:string;volumeLabel?:string;preset?:ChartRange|null;sourceStatus?:string;historyBars?:ChartBar[];intervalControls?:ReactNode;rangeControls?:ReactNode;footerStatus?:ReactNode;cryptoQuotes?:readonly CryptoQuote[];quoteNow?:number;embedded?:boolean;sharedAppearance?:ChartAppearance;paneId?:string;viewConfig?:Pick<ChartView,"range"|"count">}) {
+export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volumeLabel="Volume",preset=null,sourceStatus,historyBars=bars,intervalControls,rangeControls,footerStatus,cryptoQuotes,quoteNow,embedded=false,sharedAppearance,paneId="",viewConfig,technicalMarker}:{bars:ChartBar[];symbol:string;interval:string;volumeUnit?:string;volumeLabel?:string;preset?:ChartRange|null;sourceStatus?:string;historyBars?:ChartBar[];intervalControls?:ReactNode;rangeControls?:ReactNode;footerStatus?:ReactNode;cryptoQuotes?:readonly CryptoQuote[];quoteNow?:number;embedded?:boolean;sharedAppearance?:ChartAppearance;paneId?:string;viewConfig?:Pick<ChartView,"range"|"count">;technicalMarker?:{asOf:string|null;stage:SignalStage;action:SignalAction|null;direction:Direction|null}}) {
  const host=useRef<HTMLDivElement>(null),id=useId().replace(/:/g,"");
  const drag=useRef<{x:number;moved:boolean}|null>(null),drawingStart=useRef<ChartPoint|null>(null);
  const touchPoints=useRef(new Map<number,{x:number;y:number}>()),pinchDistance=useRef<number|null>(null);
@@ -79,6 +81,19 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const sourceOffset=Math.max(0,studyBars.length-source.length);
  const closes=useMemo(()=>studyBars.map(b=>b.close),[studyBars]);
  const studies=useMemo(()=>({sma20:sma(closes,20),ema20:ema(closes,20),ema50:ema(closes,50),bollinger:bollinger(closes),rsi:rsi(closes),macd:macd(closes)}),[closes]);
+ const advanced=useMemo(()=>{
+  // These studies are opt-in. No new network requests, and divergence never uses a forming candle.
+  const completed=studyBars.slice(0,-1);
+  return {
+   avwap:selected.includes("avwap")?anchoredVwap(studyBars,0):null,
+   adx:selected.includes("adx")?directionalMovement(studyBars):null,
+   profile:selected.includes("volumeProfile")?volumeProfile(completed.slice(-240)):null,
+   supertrend:selected.includes("supertrend")?supertrend(studyBars):null,
+   obv:selected.includes("obv")?onBalanceVolume(studyBars):null,
+   divergence:selected.includes("rsiDivergence")?rsiDivergence(completed):[],
+   squeeze:selected.includes("squeeze")?bollingerSqueeze(studyBars):null,
+  };
+ },[studyBars,selected]);
  const smc=useMemo(()=>analyzeChart(studyBars,!interval.endsWith("T")),[studyBars,interval]);
  const display=useMemo(()=>mode==="heikin"?heikinAshi(studyBars).slice(sourceOffset):source,[mode,studyBars,sourceOffset,source]);
  const rsiOn=selected.includes("rsi"),macdOn=selected.includes("macd"),smcOn=selected.includes("smc"),patternsOn=selected.includes("patterns");
@@ -123,6 +138,8 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  for(const [key,label,color] of indicators){
   if(!selected.includes(key))continue;
   if(key==="sma20"||key==="ema20"||key==="ema50")overlaySeries.push({label,values:studies[key],color});
+  if(key==="avwap"&&advanced.avwap)overlaySeries.push({label:"AVWAP (loaded start, estimate)",values:advanced.avwap,color});
+  if(key==="supertrend"&&advanced.supertrend)overlaySeries.push({label:"Supertrend",values:advanced.supertrend.line,color});
   if(key==="bollinger")overlaySeries.push({label:"BB upper",values:studies.bollinger.upper,color,dash:"4 3"},{label:"BB middle",values:studies.bollinger.middle,color},{label:"BB lower",values:studies.bollinger.lower,color,dash:"4 3"});
  }
  const domain=chartPriceDomain(visual,interval);
@@ -186,6 +203,13 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
      {mode==="heikin"&&<span className="muted">Heikin-Ashi visual · actual OHLC above</span>}
     </div>
     {selected.length>0&&<div className="radar-chart-studies">{overlaySeries.map(s=><span style={{color:s.color}} key={s.label}>{s.label} {s.values[studyStart+selectedIndex]==null?"Needs history":chartPrice(s.values[studyStart+selectedIndex]!)}</span>)}{rsiOn&&<span>RSI {studies.rsi[studyStart+selectedIndex]?.toFixed(2)??"Needs history"}</span>}{macdOn&&<span>MACD {studies.macd.line[studyStart+selectedIndex]?.toFixed(4)??"Needs history"}</span>}</div>}
+    {(advanced.adx||advanced.obv||advanced.squeeze||selected.includes("volumeProfile")||selected.includes("rsiDivergence"))&&<div className="radar-chart-studies">
+     {advanced.adx&&<span>ADX {advanced.adx.adx[studyStart+selectedIndex]?.toFixed(1)??"Needs history"} · +DI {advanced.adx.plusDI[studyStart+selectedIndex]?.toFixed(1)??"—"} · −DI {advanced.adx.minusDI[studyStart+selectedIndex]?.toFixed(1)??"—"}</span>}
+     {advanced.obv&&<span>OBV {advanced.obv[studyStart+selectedIndex]?.toLocaleString()??"Needs history"}</span>}
+     {selected.includes("volumeProfile")&&<span>Volume Profile (last 240 completed candles, estimate) {advanced.profile?"POC "+chartPrice(advanced.profile.poc)+" · VAH "+chartPrice(advanced.profile.vah)+" · VAL "+chartPrice(advanced.profile.val):"Unavailable"}</span>}
+     {selected.includes("rsiDivergence")&&<span>RSI divergence: {advanced.divergence.filter(e=>e.detectedIndex<=studyStart+selectedIndex).at(-1)?.kind??"None confirmed"}</span>}
+     {advanced.squeeze&&<span>Bollinger squeeze: {advanced.squeeze[studyStart+selectedIndex]?.released?"Released":advanced.squeeze[studyStart+selectedIndex]?.compressed?"Compressed":advanced.squeeze[studyStart+selectedIndex]?"Not compressed":"Needs history"}</span>}
+    </div>}
     {tool!=="crosshair"&&<p className="radar-drawing-hint">Drag across the chart to draw {toolNames[tool].toLowerCase()}. For a level or marker, tap once. Drawings stay on this symbol and interval.</p>}
     <div className="radar-chart-graph">
      <div className="radar-chart-drawing-deck" role="group" aria-label="Chart drawing tools">
@@ -216,6 +240,9 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
       </g>)}
       {(mode==="line"||mode==="area")&&<>{mode==="area"&&<polygon points={x(0)+","+priceBottom+" "+visible.map((b,i)=>x(i)+","+y(b.close)).join(" ")+" "+x(visible.length-1)+","+priceBottom} fill={`url(#${id+"area"})`}/>}<polyline points={visible.map((b,i)=>x(i)+","+y(b.close)).join(" ")} fill="none" stroke="var(--chart-line)" strokeWidth="2"/>{visible.length===1&&<circle cx={x(0)} cy={y(last.close)} r="3" fill="var(--chart-line)"/>}</>}
       {overlaySeries.map(s=><path key={s.label} d={linePath(s.values,studyStart,studyEnd,x,y)} fill="none" stroke={s.color} strokeWidth="1.4" strokeDasharray={s.dash}/>)}
+      {!replay&&technicalMarker&&technicalMarker.action&&technicalMarker.stage!=="none"&&visible.map((b,i)=>b.timestamp!==technicalMarker.asOf?null:<g key={"technical-"+b.timestamp} pointerEvents="none"><title>{"Current research setup: "+technicalMarker.action+" · "+technicalMarker.stage.toUpperCase()}</title><circle cx={x(i)} cy={y(b.close)} r="5" fill={technicalMarker.direction==="bullish"?up:down}/><text x={Math.max(left+4,Math.min(right-100,x(i)-40))} y={Math.max(top+12,Math.min(priceBottom-5,y(b.close)-12))} fontSize="10" fontWeight="bold" fill={technicalMarker.direction==="bullish"?up:down}>{technicalMarker.action} · {technicalMarker.stage.toUpperCase()}</text></g>)}
+      {advanced.divergence.filter(event=>event.detectedIndex>=studyStart&&event.detectedIndex<studyEnd).map(event=>{const i=event.detectedIndex-studyStart;const bullish=event.kind.endsWith("bullish");return <g key={event.kind+event.detectedIndex} pointerEvents="none"><circle cx={x(i)} cy={y(visible[i].close)} r="4" fill={bullish?up:down}/><title>{event.kind} RSI divergence, detected after pivot confirmation</title></g>;})}
+      {advanced.profile&&[["POC",advanced.profile.poc],["VAH",advanced.profile.vah],["VAL",advanced.profile.val]].map(([label,price])=><g key={label} pointerEvents="none"><line x1={left} x2={right} y1={y(Number(price))} y2={y(Number(price))} stroke="#94a3b8" strokeDasharray="3 4"/><text x={left+4} y={y(Number(price))-4} fontSize="10" fill="#94a3b8">{label}</text></g>)}
       {plottedEvents.map((event,i)=><g key={event.kind+":"+event.index+":"+i} pointerEvents="none"><line x1={x(visible.findIndex(bar=>bar.timestamp===event.timestamp))} x2={right} y1={y(event.level)} y2={y(event.level)} stroke={event.direction==="bullish"?"#16a36a":event.direction==="bearish"?"#dc5360":"#94a3b8"} strokeDasharray="5 4" strokeWidth="1.3" opacity=".9"/><text x={left+6} y={y(event.level)-4} fontSize="10" fill={event.direction==="bullish"?"#16a36a":event.direction==="bearish"?"#dc5360":"#94a3b8"}>{event.kind}</text></g>)}
       {showDrawings&&!replay&&drawings.map(drawingNode)}{draft&&drawingNode(draft,"draft")}
       </g>

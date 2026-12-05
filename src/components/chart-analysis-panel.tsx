@@ -1,12 +1,13 @@
 "use client";
 import {useMemo,useState} from "react";
 import type {ChartBar} from "../lib/market/chart-intervals";
+import type {assessTechnicalSignal} from "../lib/market/technical-signals";
 import {analyzeChart} from "../lib/market/chart-analysis";
 import {runChartBacktest,type BacktestHorizon} from "../lib/market/chart-backtest";
 const patternKinds:readonly string[]=["Morning Star","Evening Star","Bullish Engulfing","Bearish Engulfing","Hammer","Shooting Star","Doji"];
 const features=["Candlestick patterns","Market structure","Liquidity sweeps","Fair Value Gaps","Order Blocks","EMA trend","RSI","Relative volume"] as const;
 type Feature=typeof features[number];
-export function ChartAnalysisPanel({symbol,bars,historyBars,interval,feedFresh=true}:{symbol:string;bars:ChartBar[];historyBars?:ChartBar[];interval:string;feedFresh?:boolean}){
+export function ChartAnalysisPanel({symbol,bars,historyBars,interval,feedFresh=true,technicalSignal}:{symbol:string;bars:ChartBar[];historyBars?:ChartBar[];interval:string;feedFresh?:boolean;technicalSignal?:ReturnType<typeof assessTechnicalSignal>}){
  const [enabled,setEnabled]=useState<Feature[]>([...features]);
  const analysis=useMemo(()=>analyzeChart(bars,!interval.endsWith("T")),[bars,interval]);
  const [horizon,setHorizon]=useState<BacktestHorizon>(5);
@@ -35,6 +36,16 @@ export function ChartAnalysisPanel({symbol,bars,historyBars,interval,feedFresh=t
    <div><p className="eyebrow">Chart intelligence</p><h2 className="text-lg font-semibold">{symbol} technical analysis</h2><p className="muted text-xs">Closed-candle analysis. Directional classifications are research hypotheses, not order instructions or guaranteed outcomes.</p></div>
    <div className="rounded-lg border px-3 py-2 text-right" style={{borderColor:"var(--line)"}}><strong className="text-sm" style={{color:signalTone}}>{analysis.bias.toUpperCase()} BIAS</strong><p className="muted text-xs">Directional evidence score · {analysis.score===null?"No score":(analysis.score>0?"+":"")+analysis.score}. Not a trade instruction.</p></div>
   </div>
+  {technicalSignal&&<div className="mt-4 rounded-xl border p-4" style={{borderColor:"var(--line)"}}>
+   <p className="eyebrow">Experimental technical evidence · {technicalSignal.version}</p>
+   <h3 className="font-semibold">{technicalSignal.action??"WAIT"} · {technicalSignal.stage.toUpperCase()}</h3>
+   <p className="muted text-xs">Research only. BUY and SHORT denote hypothetical flat-position setups, not orders or personalized exit instructions. Evidence scores are not win probabilities.</p>
+   <p className="mt-2 text-sm">Bullish {technicalSignal.bullishScore}/100 · Bearish {technicalSignal.bearishScore}/100</p>
+   <p className="muted text-xs">5m {technicalSignal.timeframes.fiveMinute} · 15m {technicalSignal.timeframes.fifteenMinute} · 1h {technicalSignal.timeframes.hourly}</p>
+   <ul className="mt-2 list-disc pl-5 text-xs">{technicalSignal.evidence.map(e=><li key={e.reason}>{e.reason} (+{e.points})</li>)}</ul>
+   {!technicalSignal.gates.passed&&<ul className="mt-2 list-disc pl-5 text-xs text-amber-600">{technicalSignal.gates.reasons.map(reason=><li key={reason}>{reason}</li>)}</ul>}
+   {technicalSignal.downsideRisk.length>0&&<p className="mt-2 text-xs">Downside evidence: {technicalSignal.downsideRisk.join(" · ")}</p>}
+  </div>}
   <div className="mt-4 rounded-xl border p-4" style={{borderColor:"var(--line)",background:"var(--surface)"}} aria-label="Evidence-gated trade plan">
    <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="eyebrow">Evidence-gated decision</p><h3 className="text-base font-semibold">Buy / sell assessment</h3></div><strong className="text-sm" style={{color:feedFresh?planTone:"var(--sub)"}}>{planLabel}</strong></div>
    <p className="muted mt-1 text-xs">{!feedFresh?"The market feed is not confirmed live. Historical candle analysis remains visible, but actionable status is suppressed.":plan.stage==="confirmed"?"All four confirmation groups are present on the latest completed candle. This is still a research setup, not an order.":plan.stage==="watch"?"Three of four confirmation groups are present. Wait for the missing confirmation before considering an entry.":"The system has not found enough independent confirmation. A single candle pattern never triggers a trade plan."}</p>

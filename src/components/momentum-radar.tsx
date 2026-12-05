@@ -56,6 +56,7 @@ function StatusDot({ tone = "muted" }: { tone?: string }) {
 function SignalRow({ signal }: { signal: Signal }) {
   const features = signal.features;
   const tone = stageTone(signal.stage);
+  const technical=features.technicalSignal as {stage?:string;direction?:string;bullishScore?:number;bearishScore?:number}|undefined;
   const context=features.sessionContext as {return2d?:number|null;return5d?:number|null;premarket?:{observedBars?:number;returnFromFirstTrade?:number|null;volume?:number}|null}|undefined;
   const patterns=(features.patternContext as {patterns?:{id:PatternId;minutes:number;direction:string}[]}|undefined)?.patterns;
   return <article className="grid gap-3 border-b border-[var(--line)] py-3 last:border-0 sm:grid-cols-[minmax(130px,1.1fr)_minmax(105px,.8fr)_minmax(180px,1.5fr)_minmax(130px,1fr)] sm:items-center">
@@ -80,6 +81,7 @@ function SignalRow({ signal }: { signal: Signal }) {
     <div className="flex flex-wrap gap-1">
       {signal.riskFlags.length ? signal.riskFlags.map(flag => <span key={flag} className="rounded-md bg-amber-500/10 px-2 py-1 text-[10px] text-amber-600">{flag.replaceAll("-", " ")}</span>) : <span className="muted text-[11px]">No supplied risk flags</span>}
     </div>
+    {technical&&typeof technical.stage==="string"&&<p className="sm:col-span-4 muted text-[11px]">Experimental technical evidence: {technical.direction??"neutral"} · {technical.stage} · bullish {numeric(technical.bullishScore)??"N/A"}/100 · bearish {numeric(technical.bearishScore)??"N/A"}/100 (as of scan)</p>}
     {(context||Array.isArray(patterns))&&<div className="sm:col-span-4 muted text-[11px] flex flex-wrap gap-x-3 gap-y-1">
       {context&&<><span>2-session {percent(context.return2d)}</span><span>5-session {percent(context.return5d)}</span><span>Premarket IEX {context.premarket?percent(context.premarket.returnFromFirstTrade)+" · "+context.premarket.observedBars+" observed bars":"unavailable"}</span></>}
       {Array.isArray(patterns)&&patterns.filter(p=>p&&typeof p.id==="string"&&Object.hasOwn(PATTERN_NAMES,p.id)&&[1,5].includes(p.minutes)).map((p,i)=><span key={i}>{PATTERN_NAMES[p.id]} · {p.minutes}m (as of scan)</span>)}

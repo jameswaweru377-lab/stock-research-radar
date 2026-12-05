@@ -169,3 +169,12 @@ it("includes the last minute in chart analysis when its close time is known",()=
  expect(completed.features?.chartSignal?.asOf).toBe(last.timestamp);
  expect(forming.features?.chartSignal?.asOf).toBe(input.bars.at(-2)!.timestamp);
 });
+
+it("reuses supplied session history for technical evidence without changing momentum ranking",()=>{
+ const input=baseInput(Array(90).fill(.001));
+ const original=assessMomentum(input);
+ const result=assessMomentum({...input,observedAt:new Date(Date.parse(input.bars.at(-1)!.timestamp)+60_000).toISOString(),technicalBars:input.bars,technicalFeed:"iex"});
+ expect(result.score).toBe(original.score);
+ expect(result.features?.technicalSignal?.asOf).toBe(input.bars.at(-1)!.timestamp);
+ expect(result.features?.technicalSignal?.timeframes.fifteenMinute).toBe("bullish");
+});

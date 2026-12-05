@@ -1,3 +1,4 @@
+import {assessTechnicalSignal,type TechnicalSignalInput} from "./technical-signals";
 import type {PatternContext} from "./classical-patterns";
 import {analyzeChart,type ChartSignal} from "./chart-analysis";
 /**
@@ -14,6 +15,8 @@ export type MomentumInput = {
   bars: MomentumBar[];
   /** Clock at which input was observed; absent means newest candle may be forming. */
   observedAt?: string;
+  technicalBars?: MomentumBar[];
+  technicalFeed?: TechnicalSignalInput["feed"];
   /** Timestamp of the regular-session open; bars must begin here for a true session VWAP. */
   sessionStartTimestamp: string;
   /** Cumulative session volume, including bars before the rolling feature window. */
@@ -33,7 +36,7 @@ export type MomentumSessionContext={
  premarket:{observedBars:number;volume:number;returnFromFirstTrade:number|null;lastAt:string}|null;
 };
 export type MomentumFeatures = {
-  patternContext?:PatternContext; sessionContext?:MomentumSessionContext; chartSignal?:ChartSignal;
+  patternContext?:PatternContext; sessionContext?:MomentumSessionContext; chartSignal?:ChartSignal; technicalSignal?:ReturnType<typeof assessTechnicalSignal>;
   lastPrice: number; return1m: number; return5m: number; return15m: number | null; return60m: number | null;
   acceleration5m: number; relativeVolume: number; vwap: number; distanceFromVwap: number;
   rsi14: number | null; previous15mHigh: number | null; brokePrevious15mHigh: boolean;
@@ -110,6 +113,7 @@ function features(input: MomentumInput): MomentumFeatures | null {
   const chartSignal=analyzeChart(bars,true,!latestClosed);
   return {
     chartSignal,
+    ...(input.observedAt&&input.technicalBars&&input.technicalFeed?{technicalSignal:assessTechnicalSignal({bars:input.technicalBars,observedAt:input.observedAt,position:"flat",feed:input.riskEvidence?.["stale-data"]?"unknown":input.technicalFeed,spreadBps:input.spreadBps,sessionStart:input.sessionStartTimestamp,halted:input.riskEvidence?.halted})}:{}),
     lastPrice: last.close, return1m, return5m, return15m, return60m,
     acceleration5m, relativeVolume, vwap, distanceFromVwap,
     rsi14: bars.length >= 15 ? rsi(bars.slice(-15).map(bar => bar.close)) : null,
