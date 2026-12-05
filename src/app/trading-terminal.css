@@ -356,3 +356,48 @@ body { font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
   .radar-shell .radar-topbar-inner.wrap { flex-wrap:wrap; gap:4px; }
   .radar-shell .radar-utilities { margin-inline-start:0; }
 }
+
+
+/* Consistent theme-aware controls across stock-market filters and extended-hours tabs. */
+.terminal-markets .control,
+.terminal-markets .action,
+.terminal-markets button,
+.terminal-markets input,
+.terminal-markets select,
+.terminal-tab-strip a,
+.terminal-tab-strip button {
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.terminal-markets .action,
+.terminal-markets button[type="submit"] {
+  color: var(--action-ink);
+  background: var(--action);
+  border-color: var(--action);
+}
+.terminal-markets .control:hover,
+.terminal-markets input:focus,
+.terminal-markets select:focus,
+.terminal-tab-strip a:hover,
+.terminal-tab-strip button:hover {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  color: var(--ink);
+}
+.terminal-tab-strip a[aria-current="page"],
+.terminal-tab-strip button[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+.terminal-markets input::placeholder { color: var(--sub); opacity: 1; }
+.terminal-markets input:focus-visible,
+.terminal-markets select:focus-visible,
+.terminal-markets button:focus-visible,
+.terminal-tab-strip a:focus-visible,
+.terminal-tab-strip button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
