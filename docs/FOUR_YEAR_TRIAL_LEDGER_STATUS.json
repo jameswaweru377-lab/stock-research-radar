@@ -1,0 +1,11 @@
+{
+  "complete": false,
+  "reason": "Earlier aggregate reports do not contain complete variant-level daily portfolio Sharpe series; cannot reconstruct every historical trial or its Sharpe without a ledger audit. Do not substitute guessed count. New study must append every variant before evaluation, including failed and abandoned variants.",
+  "trials": [],
+  "candidateIds": [
+    "A-stocks-in-play-opening-range-breakout",
+    "B-daily-12-1-SPY-regime",
+    "C-inverse-original-intraday"
+  ],
+  "qualificationBlocked": true
+}
