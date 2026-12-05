@@ -20,6 +20,8 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
+      - name: Check live crypto stream smoke test syntax
+        run: node --check workers/market-stream/smoke-test.mjs
       - name: Validate shared market stream Worker
         run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/radar-market-stream --config workers/market-stream/wrangler.toml
       - run: npm run typecheck
