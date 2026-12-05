@@ -56,10 +56,14 @@ export function createPaperPollScheduler(load:()=>void,isVisible:()=>boolean){
 /** Keep names and verified rank only, never stale price/signals or a different session.
  * A null incoming session also prevents retaining data after authorization failure. */
 export function preserveUnavailableRanking(feed:TopMoverPaperFeed,previous:TopMoverPaperFeed|null):TopMoverPaperFeed{
-  if(feed.status!=="unavailable"||feed.rows.length||!feed.sessionDate||feed.sessionDate!==previous?.sessionDate||
-      !previous.rankingAsOf||!previous.rows.length)return feed;
+  if((feed.status!=="unavailable"&&feed.status!=="closed")||feed.rows.length||!feed.sessionDate||
+      !previous?.rankingAsOf||!previous.rows.length)return feed;
+  if(feed.status==="unavailable"&&feed.sessionDate!==previous.sessionDate)return feed;
+  const age=Date.parse(feed.checkedAt)-Date.parse(previous.rankingAsOf);
+  if(!Number.isFinite(age)||age<0||age>7*24*60*60_000)return feed;
   const reason="Last verified ranking only; live inputs unavailable. "+(feed.reason??"Waiting for a fresh scan.");
-  return {...feed,rankingAsOf:previous.rankingAsOf,rankFeed:previous.rankFeed,coverage:previous.coverage,rows:previous.rows.map(row=>({...row,trade:null,quote:null,features:null,patternContext:null,reason}))};
+  return {...feed,sessionDate:previous.sessionDate,rankingAsOf:previous.rankingAsOf,rankFeed:previous.rankFeed,coverage:previous.coverage,
+    rows:previous.rows.map(row=>({...row,trade:null,quote:null,features:null,patternContext:null,reason}))};
 }
 function transitionFailure(now:number,reason:string,signedOut=false):TopMoverPaperFeed{
   return {status:"unavailable",feed:"IEX",mode:"sampled-rest",ruleVersion:"unavailable",checkedAt:new Date(now).toISOString(),

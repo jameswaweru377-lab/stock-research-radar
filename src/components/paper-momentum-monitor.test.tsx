@@ -147,3 +147,13 @@ it("pauses the signal label when only an extended-hours ranking is available",()
  expect(html).toContain("After-hours ranking only");
  expect(html).not.toContain("STRONG BUY");
 });
+
+it("retains the last completed session ranking before a new pre-market ranking arrives",()=>{
+ const prior:TopMoverPaperFeed={status:"ready",feed:"IEX",mode:"sampled-rest",ruleVersion:"v1",checkedAt:"2026-12-04T20:59:00.000Z",sessionDate:"2026-12-04",marketState:"regular",rankingAsOf:"2026-12-04T20:59:00.000Z",rows:[row],coverage:{eligible:100,fresh:50},refreshAfterSeconds:2,reason:null};
+ const incoming:TopMoverPaperFeed={status:"closed",feed:"IEX",mode:"sampled-rest",ruleVersion:"v1",checkedAt:"2026-12-07T13:15:00.000Z",sessionDate:"2026-12-07",marketState:"pre-market",rankingAsOf:null,rows:[],coverage:null,refreshAfterSeconds:10,reason:"Provider ranking unavailable."};
+ const result=preserveUnavailableRanking(incoming,prior);
+ expect(result.status).toBe("closed");
+ expect(result.sessionDate).toBe("2026-12-04");
+ expect(result.rows).toHaveLength(1);
+ expect(result.rows[0]).toMatchObject({symbol:"TEST",trade:null,quote:null,features:null,patternContext:null});
+});
