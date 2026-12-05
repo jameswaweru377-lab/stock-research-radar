@@ -182,3 +182,12 @@ it("keeps an overnight indicative quote when the delayed trade print is absent",
  expect(quote.marketEvidence?.latestTrade).toBeNull();
  expect(quote.marketEvidence?.latestQuote).toMatchObject({session:"overnight",status:"current"});
 });
+
+it("calculates overnight indicative movement against the last regular-session close",()=>{
+ const quote=normalizeAlpacaSnapshots({NVDA:{
+  dailyBar:{t:"2026-12-07T05:00:00Z",o:88,h:92,l:87,c:90,v:100000},
+  latestQuote:{t:"2026-12-08T01:29:00Z",bp:99.9,ap:100.1,bs:3,as:4}
+ }},new Date("2026-12-08T01:30:00Z"),"overnight").NVDA;
+ expect(quote).toMatchObject({price:100,previousClose:90,changePercent:expect.closeTo(11.111111,5),priceKind:"indicative-midpoint"});
+ expect(quote.previousCloseAsOf).toBe("2026-12-07T05:00:00Z");
+});
