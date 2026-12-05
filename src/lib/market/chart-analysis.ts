@@ -8,14 +8,14 @@ function rsi(values:number[],period=14){if(values.length<=period)return null;let
 function valid(b:ChartBar){return Number.isFinite(Date.parse(b.timestamp))&&[b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite)&&b.open>0&&b.high>=Math.max(b.open,b.close)&&b.low<=Math.min(b.open,b.close)&&b.low>0&&b.volume>=0;}
 type Pivot={index:number;price:number};
 function pivots(bars:ChartBar[],high:boolean):Pivot[]{const out:Pivot[]=[];for(let i=2;i<bars.length-2;i++){const p=high?bars[i].high:bars[i].low;const around=[bars[i-2],bars[i-1],bars[i+1],bars[i+2]].map(b=>high?b.high:b.low);if(around.every(v=>high?p>v:p<v))out.push({index:i,price:p});}return out;}
-export function analyzeChart(bars:ChartBar[]):ChartSignal{
+export function analyzeChart(bars:ChartBar[],includeRelativeVolume=true):ChartSignal{
  const empty:ChartSignal={label:"WAIT",bias:"neutral",score:null,confidence:"insufficient",asOf:bars.at(-1)?.timestamp??null,reasons:["Not enough verified OHLCV observations."],events:[],indicators:{ema9:null,ema20:null,rsi14:null,relativeVolume:null}};
  if(!Array.isArray(bars)||bars.length<25||!bars.every(valid))return empty;
  // Exclude the newest bar because it may still be forming on live intervals.
  const b=bars.slice(0,-1).slice(-240),last=b.at(-1)!,prev=b.at(-2)!;
  if(b.length<25)return empty;
  const closes=b.map(x=>x.close),volumes=b.slice(-21,-1).map(x=>x.volume),baseVolume=avg(volumes);
- const e9=ema(closes,9),e20=ema(closes,20),r=rsi(closes),rv=baseVolume&&baseVolume>0?last.volume/baseVolume:null;
+ const e9=ema(closes,9),e20=ema(closes,20),r=rsi(closes),rv=includeRelativeVolume&&baseVolume&&baseVolume>0?last.volume/baseVolume:null;
  const highs=pivots(b,true),lows=pivots(b,false),lastHigh=highs.at(-1),lastLow=lows.at(-1);
  const events:StructureEvent[]=[];
  // Basic completed-bar candlestick formations. These are descriptive evidence, not standalone signals.
