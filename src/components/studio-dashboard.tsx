@@ -254,7 +254,7 @@ function PortfolioCard({ portfolio, status, market }: { portfolio: PaperSummary 
       {hasMarket&&<p className={styles.description}>{market?.value?.sessionOpen ? "Today’s US session" : "Last observed US session"}: <strong data-tone={tone(dayGain)}>{dayGain!==null&&dayGain>0?"+":""}{price(dayGain===null?null:dayGain/100)} · {pct(dayReturn)}</strong>{live?.at && <small className="terminal-observation-time"> · {timestamp(live.at)}</small>}</p>}
       
       {points.length ? <WorkspaceChart points={points} label={chartLabel} intraday={showSession} format={formatMoney}/>
-        : <p className={styles.source} role="status">{showSession ? "Waiting for a complete current-session portfolio observation." : "No recorded paper equity in this range."}</p>}
+        : <p className={styles.source} role="status">Waiting for saved portfolio observations.</p>}
       <PortfolioChartRanges label="Paper portfolio history period" range={range} onChange={setSelectedRange}/>
       <details className={styles.detailNotes}><summary>Portfolio information & data source</summary><p className={styles.description}>Available cash: {price(portfolio.cashCents/100)}</p>{!showSession&&<p className={styles.provenance}>Recorded ledger history · Simulated marks and fills.</p>}
       {hasMarket&&<p className={styles.provenance}>{live?.kind==="last-observed"?"Last observed; not live.":market?.value?.sessionOpen?"Alpaca IEX · Quotes checked every minute while visible.":"US session closed · automatic quotes paused."} {live?.at?"Checked "+timestamp(live.at)+".":""} {market?.value?.covered??0}/{portfolio.symbols.length} current holdings covered. Daily change uses the portfolio at the preceding close (or starting cash for a new ledger).</p>}
@@ -270,15 +270,15 @@ type DashboardViewProps = { snapshot: StudioSnapshot | null; state: StudioState;
 export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatus, onRefresh, refreshDisabled, riskStatus, sessionOpen=true, quotes,paperMarket }: DashboardViewProps) {
   return <div className={styles.dashboard} data-terminal-dashboard>
     <header className={styles.workspaceMeta}><h1 className="sr-only">Overview</h1><strong className="terminal-session-label" data-open={sessionOpen}>{sessionOpen ? "US regular session open" : "US regular session closed"}</strong><div className={styles.workspaceStatus}><span className={styles.statusLabel} role="status" data-tone={state === "error" || (state === "ready" && snapshot?.report.status === "partial") ? "caution" : state === "ready" ? "positive" : "neutral"}><span aria-hidden="true"/>{state === "loading" ? "Gathering data…" : state === "refreshing" ? "Refreshing evidence…" : state === "error" ? (snapshot ? "Refresh unavailable · last verified snapshot" : "Research data unavailable") : snapshot?.report.status === "partial" ? "Partial evidence" : "Research snapshot ready"}</span>{snapshot && <time dateTime={snapshot.generatedAt}>Updated {timestamp(snapshot.generatedAt)}</time>}<button className={styles.refreshButton} type="button" aria-label="Refresh research snapshot" title={refreshDisabled ? "Refreshes are bounded to prevent excessive provider requests" : "Refresh evidence"} onClick={onRefresh} disabled={refreshDisabled}><Icon name="refresh" size={16}/><span>Refresh</span></button></div></header>
-    <InvestmentOverview
-      paper={<PortfolioCard portfolio={portfolio} status={portfolioStatus} market={paperMarket}/>}
-      market={<MarketCard market={snapshot?.market ?? null}/>}
-      attention={<NeedsAttention companies={snapshot?.companies ?? []}/>}
-    />
+    <InvestmentOverview paper={<PortfolioCard portfolio={portfolio} status={portfolioStatus} market={paperMarket}/>}/>
     <div className={styles.overviewGrid} data-terminal-overview-grid>
       <Shortlist companies={snapshot?.companies ?? []} discovery={snapshot?.discovery} quotes={quotes} sessionOpen={sessionOpen}/>
       <ScoreComparison companies={snapshot?.companies ?? []}/>
       {riskStatus && <p className={styles.source} role="status">{riskStatus}</p>}
+    </div>
+    <div className={styles.postComparisonGrid} data-terminal-post-comparison>
+      <MarketCard market={snapshot?.market ?? null}/>
+      <NeedsAttention companies={snapshot?.companies ?? []}/>
     </div>
   </div>;
 }
