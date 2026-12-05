@@ -95,7 +95,7 @@ export function useActualInvestment(trackSession = false){
     return ()=>{controller.abort();clearInterval(interval);document.removeEventListener("visibilitychange",autoRefresh);};
   },[ready,revision,tickerKey,holdingsKey,trackSession,sessionStorageKey]);
 
-  function refresh(){setData(null);setQuotes({});setPriceTime(null);setMessage("Checking private connection…");setRevision(n=>n+1);}
+  function refresh(){setMessage("Checking private connection…");setRevision(n=>n+1);}
   const sessionReading=investmentSessionReading(session,holdingsKey,new Date(sessionClock));
   return {data,message,quotes,priceTime,priceMessage,refresh,sessionReading};
 }
