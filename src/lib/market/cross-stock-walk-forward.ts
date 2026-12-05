@@ -15,28 +15,30 @@ export type WalkForwardMetric={
 export type CrossStockWalkForwardReport={
  status:"ok"|"insufficient-data";source:"Alpaca IEX";timeframe:"1Day";barsPerSymbol:number;
  symbolsRequested:number;symbolsTested:number;symbolsSkipped:{symbol:string;reason:string}[];
- firstBar:string|null;lastBar:string|null;folds:5;trainStartPct:50;testFoldPct:10;
+ firstBar:string|null;lastBar:string|null;folds:5;warmupPct:50;testFoldPct:10;
  costBpsPerSide:number;metrics:WalkForwardMetric[];message:string;
 };
 type TradeWithBenchmark=WalkForwardTrade&{benchmarkReturnPct:number};
 const strategies:BacktestStrategy[]=["EMA + RSI trend","Candlestick patterns","SMC structure","Combined confluence"];
 const median=(values:number[])=>{if(!values.length)return null;const sorted=[...values].sort((a,b)=>a-b),m=Math.floor(sorted.length/2);return sorted.length%2?sorted[m]:(sorted[m-1]+sorted[m])/2;};
 const validBars=(bars:ChartBar[])=>bars.length>=250&&bars.every((b,i)=>Number.isFinite(Date.parse(b.timestamp))&&[b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite)&&b.open>0&&b.low>0&&b.high>=Math.max(b.open,b.close)&&b.low<=Math.min(b.open,b.close)&&b.volume>=0&&(i===0||Date.parse(b.timestamp)>Date.parse(bars[i-1].timestamp)));
-function summarize(strategy:BacktestStrategy,horizon:BacktestHorizon,trades:TradeWithBenchmark[],symbolBars:Map<string,number>,symbolsTested:number,costBpsPerSide:number):WalkForwardMetric{
+function summarize(strategy:BacktestStrategy,horizon:BacktestHorizon,trades:TradeWithBenchmark[],symbolBars:Map<string,number>,symbolsTested:number):WalkForwardMetric{
  const returns=trades.map(t=>t.netReturnPct),wins=returns.filter(v=>v>0),losses=returns.filter(v=>v<0);
  const grossWin=wins.reduce((a,b)=>a+b,0),grossLoss=Math.abs(losses.reduce((a,b)=>a+b,0));
- let equity=1,peak=1,maxDrawdown=0;for(const value of returns){equity*=1+value/100;peak=Math.max(peak,equity);maxDrawdown=Math.max(maxDrawdown,(peak-equity)/peak*100);}
+
  const foldResults=Array.from({length:5},(_,fold)=>{const values=trades.filter(t=>t.fold===fold).map(t=>t.netReturnPct);return values.length?values.reduce((a,b)=>a+b,0)/values.length:null;});
  const bySymbol=[...symbolBars.entries()].map(([symbol,bars])=>{const own=trades.filter(t=>t.symbol===symbol),values=own.map(t=>t.netReturnPct);let compounded=1;for(const value of values)compounded*=1+value/100;return {symbol,bars,trades:own.length,winRatePct:values.length?values.filter(v=>v>0).length/values.length*100:null,averageReturnPct:values.length?values.reduce((a,b)=>a+b,0)/values.length:null,totalReturnPct:values.length?(compounded-1)*100:null};});
  const active=bySymbol.filter(s=>s.trades>0),positive=active.filter(s=>(s.totalReturnPct??0)>0).length,positiveFolds=foldResults.filter(v=>v!==null&&v>0).length;
- return {strategy,horizon,folds:5,trades:trades.length,symbolsWithTrades:active.length,symbolsTested,wins:wins.length,losses:losses.length,winRatePct:returns.length?wins.length/returns.length*100:null,averageReturnPct:returns.length?returns.reduce((a,b)=>a+b,0)/returns.length:null,medianReturnPct:median(returns),expectancyPct:returns.length?returns.reduce((a,b)=>a+b,0)/returns.length:null,profitFactor:grossLoss?grossWin/grossLoss:grossWin?null:null,totalReturnPct:(equity-1)*100,maxDrawdownPct:trades.length?maxDrawdown:null,positiveFolds,positiveFoldPct:positiveFolds/5*100,positiveSymbols:positive,positiveSymbolPct:active.length?positive/active.length*100:null,matchedBuyHoldAveragePct:trades.length?trades.reduce((a,t)=>a+t.benchmarkReturnPct,0)/trades.length:null,coveragePct:symbolsTested?active.length/symbolsTested*100:0,lowSample:trades.length<100||active.length<10,symbolBreakdown:bySymbol};
+ const symbolReturns=active.map(s=>s.totalReturnPct??0);
+ const worstSymbolDrawdown=Math.max(0,...active.map(s=>{let equity=1,peak=1,drawdown=0;for(const trade of trades.filter(t=>t.symbol===s.symbol)){equity*=1+trade.netReturnPct/100;peak=Math.max(peak,equity);drawdown=Math.max(drawdown,(peak-equity)/peak*100);}return drawdown;}));
+ return {strategy,horizon,folds:5,trades:trades.length,symbolsWithTrades:active.length,symbolsTested,wins:wins.length,losses:losses.length,winRatePct:returns.length?wins.length/returns.length*100:null,averageReturnPct:returns.length?returns.reduce((a,b)=>a+b,0)/returns.length:null,medianReturnPct:median(returns),expectancyPct:returns.length?returns.reduce((a,b)=>a+b,0)/returns.length:null,profitFactor:grossLoss?grossWin/grossLoss:grossWin?null:null,totalReturnPct:symbolReturns.length?symbolReturns.reduce((a,b)=>a+b,0)/symbolReturns.length:null,maxDrawdownPct:trades.length?worstSymbolDrawdown:null,positiveFolds,positiveFoldPct:positiveFolds/5*100,positiveSymbols:positive,positiveSymbolPct:active.length?positive/active.length*100:null,matchedBuyHoldAveragePct:trades.length?trades.reduce((a,t)=>a+t.benchmarkReturnPct,0)/trades.length:null,coveragePct:symbolsTested?active.length/symbolsTested*100:0,lowSample:trades.length<100||active.length<10,symbolBreakdown:bySymbol};
 }
 export function runCrossStockWalkForward(histories:Record<string,ChartBar[]>,options:{costBpsPerSide?:number;horizons?:readonly BacktestHorizon[]}={}):CrossStockWalkForwardReport{
  const cost=options.costBpsPerSide??6,horizons=options.horizons??BACKTEST_HORIZONS;
  const entries=Object.entries(histories).map(([symbol,bars])=>[symbol.toUpperCase(),Array.isArray(bars)?bars.slice(0,-1):[]] as const);
  const skipped:{symbol:string;reason:string}[]=[],valid=new Map<string,ChartBar[]>();
  for(const [symbol,bars] of entries){if(!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)){skipped.push({symbol,reason:"Invalid ticker"});continue;}if(!validBars(bars)){skipped.push({symbol,reason:"Fewer than 250 ordered, valid completed daily bars"});continue;}valid.set(symbol,bars);}
- const empty=(message:string):CrossStockWalkForwardReport=>({status:"insufficient-data",source:"Alpaca IEX",timeframe:"1Day",barsPerSymbol:0,symbolsRequested:entries.length,symbolsTested:0,symbolsSkipped:skipped,firstBar:null,lastBar:null,folds:5,trainStartPct:50,testFoldPct:10,costBpsPerSide:cost,metrics:[],message});
+ const empty=(message:string):CrossStockWalkForwardReport=>({status:"insufficient-data",source:"Alpaca IEX",timeframe:"1Day",barsPerSymbol:0,symbolsRequested:entries.length,symbolsTested:0,symbolsSkipped:skipped,firstBar:null,lastBar:null,folds:5,warmupPct:50,testFoldPct:10,costBpsPerSide:cost,metrics:[],message});
  if(!Number.isFinite(cost)||cost<0||cost>100)return empty("Execution friction must be between 0 and 100 basis points per side.");
  if(!horizons.length||horizons.some(h=>![5,15,30].includes(h)))return empty("Unsupported holding period.");
  if(valid.size<3)return empty("At least three symbols with 250 or more completed daily bars are required.");
@@ -66,8 +68,8 @@ export function runCrossStockWalkForward(histories:Record<string,ChartBar[]>,opt
     }
    }
   }
-  collected.push(summarize(strategy,horizon,allTrades,barsBySymbol,valid.size,cost));
+  collected.push(summarize(strategy,horizon,allTrades,barsBySymbol,valid.size));
  }
  const allBars=[...valid.values()].flat();
- return {status:"ok",source:"Alpaca IEX",timeframe:"1Day",barsPerSymbol:Math.min(...[...valid.values()].map(b=>b.length)),symbolsRequested:entries.length,symbolsTested:valid.size,symbolsSkipped:skipped,firstBar:allBars.reduce((a,b)=>a.timestamp<b.timestamp?a:b).timestamp,lastBar:allBars.reduce((a,b)=>a.timestamp>b.timestamp?a:b).timestamp,folds:5,trainStartPct:50,testFoldPct:10,costBpsPerSide:cost,metrics:collected,message:"Five expanding chronological folds. Each fold starts after the first 50% of each symbol's history and tests the next non-overlapping 10% block. Strategy rules are fixed before all folds and no parameters are fit to test data. Signals use only completed bars through signal close, enter next daily open and exit at the close of the selected holding bar. Latest potentially forming input bar is excluded. Execution friction is applied adversely on both sides. This is not a delisted-stock survivorship-free universe and IEX is not consolidated SIP."};
+ return {status:"ok",source:"Alpaca IEX",timeframe:"1Day",barsPerSymbol:Math.min(...[...valid.values()].map(b=>b.length)),symbolsRequested:entries.length,symbolsTested:valid.size,symbolsSkipped:skipped,firstBar:allBars.reduce((a,b)=>a.timestamp<b.timestamp?a:b).timestamp,lastBar:allBars.reduce((a,b)=>a.timestamp>b.timestamp?a:b).timestamp,folds:5,trainStartPct:50,testFoldPct:10,costBpsPerSide:cost,metrics:collected,message:"Five expanding chronological folds. The first 50% of each symbol history is used for indicator warm-up and the next five non-overlapping 10% blocks are tested. Strategy rules are fixed before all folds and no parameters are fit to test data. Signals use only completed bars through signal close, enter next daily open and exit at the close of the selected holding bar. Latest potentially forming input bar is excluded. Execution friction is applied adversely on both sides. This is not a delisted-stock survivorship-free universe and IEX is not consolidated SIP."};
 }
