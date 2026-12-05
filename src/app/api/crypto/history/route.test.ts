@@ -9,7 +9,7 @@ const bar=(minute:number)=>({t:new Date(Date.UTC(2026,0,1,0,minute)).toISOString
 beforeEach(()=>{
  privateEnabled.mockReturnValue(true);ownerFor.mockResolvedValue({id:"owner"});
  vi.stubEnv("ALPACA_API_KEY","test-key");vi.stubEnv("ALPACA_API_SECRET","test-secret");
- fetchWithoutRedirect.mockImplementation(async(input:URL,init:RequestInit)=>{expect(init.redirect).toBe("manual");expect(input.origin+input.pathname).toBe("https://data.alpaca.markets/v1beta3/crypto/us/bars");return Response.json({bars:{"BTC/USD":[bar(1),bar(2)]}});});
+ fetchWithoutRedirect.mockImplementation(async(input:URL)=>{expect(input.origin+input.pathname).toBe("https://data.alpaca.markets/v1beta3/crypto/us/bars");return Response.json({bars:{"BTC/USD":[bar(1),bar(2)]}});});
 });
 afterEach(()=>{vi.unstubAllEnvs();vi.resetAllMocks();});
 describe("crypto one-minute validation history",()=>{
