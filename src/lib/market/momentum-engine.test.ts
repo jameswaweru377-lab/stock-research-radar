@@ -160,3 +160,12 @@ describe("deterministic intraday momentum assessment", () => {
     expect(DEFAULT_MOMENTUM_THRESHOLDS).toEqual(before);
   });
 });
+
+it("includes the last minute in chart analysis when its close time is known",()=>{
+ const input=baseInput(Array(61).fill(.001));
+ const last=input.bars.at(-1)!;
+ const completed=assessMomentum({...input,observedAt:new Date(Date.parse(last.timestamp)+60_000).toISOString()});
+ const forming=assessMomentum({...input,observedAt:new Date(Date.parse(last.timestamp)+30_000).toISOString()});
+ expect(completed.features?.chartSignal?.asOf).toBe(last.timestamp);
+ expect(forming.features?.chartSignal?.asOf).toBe(input.bars.at(-2)!.timestamp);
+});

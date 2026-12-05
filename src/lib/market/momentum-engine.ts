@@ -12,6 +12,8 @@ export type LiquidityCoverage = "consolidated" | "single-venue" | "unknown";
 export type MomentumInput = {
   symbol: string;
   bars: MomentumBar[];
+  /** Clock at which input was observed; absent means newest candle may be forming. */
+  observedAt?: string;
   /** Timestamp of the regular-session open; bars must begin here for a true session VWAP. */
   sessionStartTimestamp: string;
   /** Cumulative session volume, including bars before the rolling feature window. */
@@ -104,7 +106,8 @@ function features(input: MomentumInput): MomentumFeatures | null {
   const distanceFromVwap = last.close / vwap - 1;
   const acceleration5m = return15m === null ? 0 : return5m - return15m / 3;
   if (![vwap, relativeVolume, distanceFromVwap, acceleration5m].every(validNumber) || vwap <= 0 || (previous15mHigh !== null && !validNumber(previous15mHigh))) return null;
-  const chartSignal=analyzeChart(bars.map(bar=>({...bar})));
+  const latestClosed=Date.parse(input.observedAt??"")>=Date.parse(last.timestamp)+60_000;
+  const chartSignal=analyzeChart(bars,true,!latestClosed);
   return {
     chartSignal,
     lastPrice: last.close, return1m, return5m, return15m, return60m,

@@ -1,11 +1,12 @@
 import type {ChartBar} from "./chart-intervals";
+import {ema as emaSeries,rsi as rsiSeries,atr as atrSeries} from "./chart-tools";
 
 export type StructureEvent={kind:"BOS"|"CHoCH"|"Liquidity sweep"|"Bullish FVG"|"Bearish FVG"|"Bullish order block"|"Bearish order block"|"Morning Star"|"Evening Star"|"Bullish Engulfing"|"Bearish Engulfing"|"Hammer"|"Shooting Star"|"Doji";direction:"bullish"|"bearish"|"neutral";level:number;index:number;timestamp:string;detail:string};
 export type TradePlan={action:"BUY"|"SELL"|"WAIT";stage:"confirmed"|"watch"|"none";confidence:"high"|"moderate"|"low"|"insufficient";entryReference:number|null;invalidation:number|null;target1:number|null;target2:number|null;riskReward:number|null;confirmations:number;required:number;reasons:string[]};
 export type ChartSignal={tradePlan:TradePlan;label:"BULLISH SETUP"|"BULLISH WATCH"|"WAIT"|"BEARISH WATCH"|"BEARISH SETUP";bias:"bullish"|"bearish"|"neutral";score:number|null;confidence:"low"|"moderate"|"strong"|"insufficient";asOf:string|null;reasons:string[];events:StructureEvent[];indicators:{ema9:number|null;ema20:number|null;rsi14:number|null;relativeVolume:number|null}};
 const avg=(v:number[])=>v.length?v.reduce((a,b)=>a+b,0)/v.length:null;
-function ema(values:number[],period:number){if(values.length<period)return null;const k=2/(period+1);let value=avg(values.slice(0,period))!;for(const n of values.slice(period))value=n*k+value*(1-k);return value;}
-function rsi(values:number[],period=14){if(values.length<=period)return null;let gain=0,loss=0;for(let i=values.length-period;i<values.length;i++){const d=values[i]-values[i-1];if(d>0)gain+=d;else loss-=d;}if(loss===0)return gain===0?50:100;const rs=gain/loss;return 100-100/(1+rs);}
+function ema(values:number[],period:number){return emaSeries(values,period).at(-1)??null;}
+function rsi(values:number[],period=14){return rsiSeries(values,period).at(-1)??null;}
 function valid(b:ChartBar){return Number.isFinite(Date.parse(b.timestamp))&&[b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite)&&b.open>0&&b.high>=Math.max(b.open,b.close)&&b.low<=Math.min(b.open,b.close)&&b.low>0&&b.volume>=0;}
 type Pivot={index:number;price:number};
 function pivots(bars:ChartBar[],high:boolean):Pivot[]{const out:Pivot[]=[];for(let i=2;i<bars.length-2;i++){const p=high?bars[i].high:bars[i].low;const around=[bars[i-2],bars[i-1],bars[i+1],bars[i+2]].map(b=>high?b.high:b.low);if(around.every(v=>high?p>v:p<v))out.push({index:i,price:p});}return out;}
@@ -56,8 +57,7 @@ export function analyzeChart(bars:ChartBar[],includeRelativeVolume=true,excludeL
  const confidence=Math.abs(score)>=5?"strong":Math.abs(score)>=3?"moderate":"low";
  if(!reasons.length)reasons.push("No confirmed directional confluence. Wait for a completed-candle setup.");
  // A trade plan requires four independent confirmations. A candle pattern alone never creates an entry.
- const trueRanges=b.slice(-15).slice(1).map((bar,i)=>Math.max(bar.high-bar.low,Math.abs(bar.high-b.slice(-15)[i].close),Math.abs(bar.low-b.slice(-15)[i].close)));
- const atr=trueRanges.length?avg(trueRanges):null;
+ const atr=atrSeries(b).at(-1)??null;
  const priorRsi=rsi(closes.slice(0,-1));
  const bullishTrend=e9!==null&&e20!==null&&e9>e20&&last.close>e20;
  const bearishTrend=e9!==null&&e20!==null&&e9<e20&&last.close<e20;

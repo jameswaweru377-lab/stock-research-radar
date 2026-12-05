@@ -14,6 +14,19 @@ export function rsi(values:number[],length=14):Value[]{
   if(i<=length){gain+=g;loss+=l;if(i<length)return null;gain/=length;loss/=length;}else{gain=(gain*(length-1)+g)/length;loss=(loss*(length-1)+l)/length;}
   return loss===0?gain===0?50:100:100-100/(1+gain/loss);});
 }
+/** Wilder ATR, seeded with the first length true ranges after the first close. */
+export function atr(bars:ChartBar[],length=14):Value[]{
+ if(!Number.isInteger(length)||length<1)return bars.map(()=>null);
+ let value=0;
+ return bars.map((bar,i)=>{
+  if(i===0)return null;
+  const previous=bars[i-1].close;
+  const range=Math.max(bar.high-bar.low,Math.abs(bar.high-previous),Math.abs(bar.low-previous));
+  if(i<=length){value+=range;if(i<length)return null;value/=length;}
+  else value=(value*(length-1)+range)/length;
+  return value;
+ });
+}
 export function bollinger(values:number[],length=20){
  const middle=sma(values,length);
  const deviation=middle.map((mean,i)=>mean===null?null:Math.sqrt(values.slice(i-length+1,i+1).reduce((sum,v)=>sum+(v-mean)**2,0)/length));

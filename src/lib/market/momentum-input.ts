@@ -69,6 +69,7 @@ export function buildMomentumInput(options: Options): MomentumInputBuildResult {
     input: {
       symbol,
       bars: tail,
+      observedAt: now.toISOString(),
       sessionStartTimestamp: options.sessionStartTimestamp,
       sessionCumulativeVolume: cumulativeVolume,
       sessionCumulativeTypicalDollarVolume: cumulativeTypicalDollarVolume,
