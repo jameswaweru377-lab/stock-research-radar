@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {normalizeCryptoChart,normalizeCryptoSnapshots,validCryptoPair,validCryptoInterval,cryptoObservationStatus,cryptoChartHref,cryptoPairFromSlug,selectLatestCryptoQuote} from "./crypto-market";
+import {normalizeCryptoChart,normalizeCryptoSnapshots,validCryptoPair,validCryptoInterval,cryptoObservationStatus,cryptoChartHref,cryptoPairFromSlug,isFreshCryptoStreamObservation,selectLatestCryptoQuote} from "./crypto-market";
 const now=Date.parse("2026-12-05T03:50:00Z");
 const quote={bp:100,ap:102,t:"2026-12-05T03:49:45Z"};
 const prior={c:100,t:"2026-12-04T00:00:00Z"};
@@ -57,6 +57,26 @@ describe("crypto market data on a Saturday",()=>{
 });
 
 describe("live crypto candles",()=>{
+ it("requires a non-future timestamp within the applicable stream freshness window",()=>{
+  expect(isFreshCryptoStreamObservation(null,now)).toBe(false);
+  expect(isFreshCryptoStreamObservation(now+1,now)).toBe(false);
+  expect(isFreshCryptoStreamObservation(now-30_001,now)).toBe(false);
+  expect(isFreshCryptoStreamObservation(now-30_000,now)).toBe(true);
+  expect(isFreshCryptoStreamObservation(now-6_000,now,5_000)).toBe(false);
+ });
+ it.each([["2s",8],["10s",0]] as const)("groups out-of-order trades into observed %s windows",(interval,startSecond)=>{
+  const observations=[
+   {t:"2026-12-05T03:49:09.700Z",p:103,s:.2},
+   {t:"2026-12-05T03:49:08.200Z",p:100,s:.3},
+   {t:"2026-12-05T03:49:42.100Z",p:98,s:.4},
+  ];
+  const result=normalizeCryptoChart({trades:{"BTC/USD":observations}},"BTC/USD",interval,now);
+  expect(result.bars).toHaveLength(2);
+  expect(result.bars[0]).toMatchObject({
+   timestamp:"2026-12-05T03:49:0"+startSecond+".000Z",
+   open:100, high:103, low:100, close:103, volume:.5,
+  });
+ });
  it("extends second candles with actual streamed trades without double counting history",async()=>{
   const {liveCryptoBars}=await import("./crypto-market");
   const history=[{t:"2026-12-05T03:49:59.100Z",p:100,s:.2}];

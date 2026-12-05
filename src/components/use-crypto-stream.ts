@@ -6,8 +6,8 @@ import {positive,type ChartTrade} from "../lib/market/chart-intervals";
 
 type StreamQuote={t:string;bp:number;ap:number};
 type Connection="connecting"|"ready"|"fallback"|"paused";
-type StreamState={symbol:CryptoPair;connection:Connection;reason:string|null;trades:ChartTrade[];quote:StreamQuote|null;receivedAt:number|null};
-const initial=(symbol:CryptoPair):StreamState=>({symbol,connection:"connecting",reason:null,trades:[],quote:null,receivedAt:null});
+type StreamState={symbol:CryptoPair;connection:Connection;reason:string|null;trades:ChartTrade[];quote:StreamQuote|null;latestTradeAt:number|null};
+const initial=(symbol:CryptoPair):StreamState=>({symbol,connection:"connecting",reason:null,trades:[],quote:null,latestTradeAt:null});
 
 export function useCryptoStream(symbol:CryptoPair,enabled:boolean){
  const [state,setState]=useState<StreamState>(()=>initial(symbol));
@@ -35,7 +35,7 @@ export function useCryptoStream(symbol:CryptoPair,enabled:boolean){
   async function connect(){
    if(disposed||document.visibilityState!=="visible")return;
    const generation=++epoch;
-   update({connection:"connecting",reason:null,receivedAt:null});
+   update({connection:"connecting",reason:null,latestTradeAt:null,quote:null});
    controller=new AbortController();
    let endpointHost="shared market-stream Worker";
    timeout=setTimeout(()=>fallback("Live stream connection to "+endpointHost+" timed out."),15000);
@@ -62,15 +62,16 @@ export function useCryptoStream(symbol:CryptoPair,enabled:boolean){
       const t=msg.data;
       if(!t||typeof t.t!=="string"||!Number.isFinite(Date.parse(t.t)))return;
       const receivedAt=Date.now();
-      if(Date.parse(t.t)>receivedAt)return;
+      const observedAt=Date.parse(t.t);
+      if(observedAt>receivedAt)return;
       if(msg.type==="trade"&&positive(t.p)&&positive(t.s))setState(old=>{
        const current=old.symbol===symbol?old:initial(symbol);
-       return {...current,receivedAt,trades:[...current.trades,{t:t.t,p:t.p,s:t.s}].slice(-10000)};
+       return {...current,latestTradeAt:Math.max(current.latestTradeAt??0,observedAt),trades:[...current.trades,{t:t.t,p:t.p,s:t.s}].slice(-10000)};
       });
       if(msg.type==="quote"&&positive(t.bp)&&positive(t.ap)&&t.ap>=t.bp)setState(old=>{
        const current=old.symbol===symbol?old:initial(symbol);
        const currentTime=current.quote?Date.parse(current.quote.t):NaN,incomingTime=Date.parse(t.t);
-       return Number.isFinite(currentTime)&&Number.isFinite(incomingTime)&&currentTime>incomingTime?current:{...current,receivedAt,quote:{t:t.t,bp:t.bp,ap:t.ap}};
+       return Number.isFinite(currentTime)&&Number.isFinite(incomingTime)&&currentTime>incomingTime?current:{...current,quote:{t:t.t,bp:t.bp,ap:t.ap}};
       });
      }catch{/* Ignore malformed provider events. */}
     };
