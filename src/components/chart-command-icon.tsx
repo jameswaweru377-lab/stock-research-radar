@@ -18,6 +18,9 @@ const paths:Record<string,ReactNode>={
  export:<><path d="M12 16V3m-5 5 5-5 5 5M4 14v7h16v-7"/></>,
  focus:<><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></>,
  symbols:<><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16M18 8v1m0 3v1m0 3v1"/></>,
+ appearance:<><circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16M8 5l8 14M5 8l14 8"/></>,
+ layout:<><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M12 12h9"/></>,
+ save:<><path d="M4 3h13l3 3v15H4z"/><path d="M8 3v6h8V3M8 21v-8h8v8"/></>,
  volume:<><path d="M5 20V11m7 9V4m7 16V8"/></>,
 };
 export function ChartCommandIcon({name}:{name:string}){return <svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" fill="none">{paths[name]}</svg>;}

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChartInstrumentHeader } from "./chart-instrument-header";
+import { requestedLayout } from "../lib/market/chart-layouts";
 import { RadarPriceChart } from "./radar-price-chart";
 import { chartRanges, type ChartRange } from "@/lib/market/chart-tools";
 import { chartGroups, aggregateTrades, rangeTradeBars, type ChartBar, type ChartTrade } from "@/lib/market/chart-intervals";
@@ -17,6 +18,7 @@ export function ChartWorkspace({symbol}:{symbol:string}){
  const [live,setLive]=useState<{symbol:string;trades:ChartTrade[]}>({symbol,trades:[]});
  const [quote,setQuote]=useState<{symbol:string;t:string;bp:number;ap:number}|null>(null);
  const [now,setNow]=useState(()=>Date.now());
+ useEffect(()=>{const frame=requestAnimationFrame(()=>{const saved=requestedLayout(symbol);if(saved){setPreset(saved.view.preset);setIntervalValue(saved.view.interval);setRange(saved.view.range??"recent");setCount(saved.view.count??(saved.view.preset?1000:100));window.history.replaceState(window.history.state,"",location.pathname);}});return()=>cancelAnimationFrame(frame);},[symbol]);
  const requestKey=symbol+":"+interval+":"+range+":"+version;
  const fast=/[TsR]$/.test(interval);
  useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
@@ -120,6 +122,6 @@ export function ChartWorkspace({symbol}:{symbol:string}){
  const footer=<><span role="status" className={connection==="live"?"radar-feed-ok":"muted"}>{status}{age!=null&&age>15?" · last trade "+age+"s ago":""}</span>{q&&<span className="tabular-nums">IEX bid {price(q.bp)} · ask {price(q.ap)} · quote {quoteAge}s ago</span>}{connection==="fallback"&&streamReason&&<span className="text-amber-500">{streamReason}</span>}<span>{bars.length} bars · {range==="1d"?"US regular session":"Recent observations"}{result?.bounded?" · bounded history":""}</span>{result?.status==="unavailable"&&<span>{result.reason}</span>}<span className="radar-chart-footer-source">Source: Alpaca IEX · {result?.asOf?"As of "+clock(result.asOf)+" EAT":"Awaiting observations"}</span><details className="radar-source-disclosure"><summary>Data coverage</summary><p>Live price is the latest actual IEX trade, not consolidated US tape. Quotes are not trade prices. Seconds and ticks use observed trades; no bars are fabricated for empty intervals. Longer candles refresh from verified provider bars. 1D Session displays the regular US session; fine intervals may show only the most recent 1,000 bars. Ranges use available provider history.</p></details></>;
  return <article className="radar-redesign-page radar-chart-page radar-pro-page"><ChartInstrumentHeader symbol={symbol} price={current!=null?price(current):"Unavailable"} priceLabel={latestTrade?"Last trade":last?"Last candle close":"Price unavailable"} status={status} marketOpen={marketSessionOpen(new Date(now))} change={delta!=null?<><strong data-move={delta>=0?"up":"down"}>{delta>=0?"+":"−"}{price(Math.abs(delta))} ({delta>=0?"+":""}{(delta/previous!*100).toFixed(3)}%)</strong><small>Last trade change</small></>:null} observation={latestTrade?<>Trade {clock(latestTrade.t)} EAT</>:last?<>Candle {clock(last.timestamp)} EAT</>:null} actions={<><Link className="control" href="/market-analysis">Markets</Link><Link className="control" href="/market-movers">Movers</Link><button className="control" onClick={()=>setVersion(v=>v+1)}>Refresh</button></>}/>
  <section className="radar-chart-panel" aria-label="Stock price chart">
- <RadarPriceChart key={symbol+":"+interval+":"+range+":"+(preset??"recent")} bars={bars} historyBars={combined} symbol={symbol} interval={interval} preset={preset} sourceStatus={status} intervalControls={intervalControls} rangeControls={ranges} footerStatus={footer}/>
+ <RadarPriceChart key={symbol+":"+interval+":"+range+":"+(preset??"recent")} bars={bars} historyBars={combined} symbol={symbol} interval={interval} preset={preset} viewConfig={{range:range==="1d"?"1d":"recent",count}} sourceStatus={status} intervalControls={intervalControls} rangeControls={ranges} footerStatus={footer}/>
  </section></article>;
 }

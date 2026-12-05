@@ -36,3 +36,20 @@ export function zoomChartWindow(count:number,direction:number,total:number) {
   if(!total)return 0;
   return Math.min(total,Math.max(Math.min(8,total),Math.round(count*(direction>0?.72:1.38))));
 }
+
+/** Preserve candle spacing when panning past the start of loaded history. Blank
+ * space is intentional: no fabricated observations are added to the series. */
+export function pannableChartWindow(bars:ChartBar[],anchor:string|null,count:number) {
+  const slots=Math.max(1,Math.min(Math.max(1,bars.length),Math.round(count)));
+  if(!bars.length)return {start:0,end:0,bars:[] as ChartBar[],slots,leadingBlank:0};
+  const anchored=anchor===null?bars.length:bars.findLastIndex(bar=>bar.timestamp<=anchor)+1;
+  const end=Math.min(bars.length,Math.max(1,anchored));
+  const start=Math.max(0,end-slots);
+  return {start,end,bars:bars.slice(start,end),slots,leadingBlank:slots-(end-start)};
+}
+
+export function movePannableChartWindow(bars:ChartBar[],anchor:string|null,count:number,delta:number) {
+  if(!bars.length)return null;
+  const end=Math.max(1,Math.min(bars.length,pannableChartWindow(bars,anchor,count).end+Math.round(delta)));
+  return end===bars.length?null:bars[end-1].timestamp;
+}

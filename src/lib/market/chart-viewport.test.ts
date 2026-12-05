@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chartGeometry, chartWindow, moveChartWindow, zoomChartWindow, chartPrice } from "./chart-viewport";
+import { chartGeometry, chartWindow, moveChartWindow, zoomChartWindow, chartPrice, pannableChartWindow, movePannableChartWindow } from "./chart-viewport";
 import type { ChartBar } from "./chart-intervals";
 
 const bars: ChartBar[] = Array.from({length: 240}, (_,i)=>({timestamp:new Date(1700000000000+i*1000).toISOString(),open:100,high:101,low:99,close:100,volume:0.1}));
@@ -58,4 +58,22 @@ it("allocates separate indicator panes without clipping price, volume or the tim
    expect(g.finalBottom-g.volumeBottom).toBe(g.indicatorHeight*2);
    expect(g.finalBottom).toBeLessThan(h);
   }
+});
+
+describe("pannable chart history",()=>{
+ it("drags even when all loaded bars fit, retaining spacing and honest blank space",()=>{
+  const anchor=movePannableChartWindow(bars,null,240,-30);
+  const view=pannableChartWindow(bars,anchor,240);
+  expect(view.end).toBe(210);
+  expect(view.leadingBlank).toBe(30);
+  expect(view.slots).toBe(240);
+  expect(view.bars).toEqual(bars.slice(0,210));
+ });
+ it("holds the historical view on new data and returns to latest",()=>{
+  const anchor=movePannableChartWindow(bars,null,80,-20);
+  const updated=[...bars,{...bars[0],timestamp:new Date(1700000240000).toISOString()}];
+  expect(pannableChartWindow(updated,anchor,80)).toEqual(pannableChartWindow(bars,anchor,80));
+  expect(movePannableChartWindow(updated,anchor,80,40)).toBeNull();
+  expect(pannableChartWindow(bars,movePannableChartWindow(bars,null,240,-9999),240).bars).toEqual(bars.slice(0,1));
+ });
 });

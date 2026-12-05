@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { cryptoPairs, cryptoChartHref, cryptoIntervals, cryptoObservationStatus, isFastCryptoInterval, liveCryptoBars, type CryptoPair, type CryptoInterval, type CryptoReading } from "../lib/market/crypto-market";
 import {useCryptoStream} from "./use-crypto-stream";
+import { requestedLayout } from "../lib/market/chart-layouts";
 import { RadarPriceChart } from "./radar-price-chart";
 import { ChartInstrumentHeader } from "./chart-instrument-header";
 import type { ChartRange } from "../lib/market/chart-tools";
@@ -20,6 +21,7 @@ export function CryptoMarketWorkspace({chartSymbol}: {chartSymbol?:CryptoPair} =
   const symbol=chartSymbol??"BTC/USD";
   const [preset,setPreset]=useState<ChartRange|null>(null);
   const [interval,setIntervalValue] = useState<CryptoInterval>(chartMode?"1s":"1m");
+  useEffect(()=>{const frame=requestAnimationFrame(()=>{const saved=requestedLayout(symbol);if(saved&&chartMode){setPreset(saved.view.preset);setIntervalValue(saved.view.interval as CryptoInterval);window.history.replaceState(window.history.state,"",location.pathname);}});return()=>cancelAnimationFrame(frame);},[symbol,chartMode]);
   const [state,setState] = useState<FetchState|null>(null);
   const [revision,setRevision] = useState(0);
   const [sort,setSort] = useState<"default"|"gainers"|"losers">("default");
