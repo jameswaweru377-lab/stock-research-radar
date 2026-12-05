@@ -1,8 +1,24 @@
 import {describe,expect,it} from "vitest";
-import {normalizeCryptoChart,normalizeCryptoSnapshots,validCryptoPair,validCryptoInterval,cryptoObservationStatus,cryptoChartHref,cryptoPairFromSlug} from "./crypto-market";
+import {normalizeCryptoChart,normalizeCryptoSnapshots,validCryptoPair,validCryptoInterval,cryptoObservationStatus,cryptoChartHref,cryptoPairFromSlug,selectLatestCryptoQuote} from "./crypto-market";
 const now=Date.parse("2026-12-05T03:50:00Z");
 const quote={bp:100,ap:102,t:"2026-12-05T03:49:45Z"};
 const prior={c:100,t:"2026-12-04T00:00:00Z"};
+describe("live crypto bid and ask selection",()=>{
+ it("prefers a newer WebSocket quote over a slower REST snapshot",()=>{
+  const snapshot={bid:100,ask:102,asOf:"2026-12-05T03:49:45.000Z"};
+  expect(selectLatestCryptoQuote({t:"2026-12-05T03:49:46.250Z",bp:101,ap:103},snapshot)).toEqual({bid:101,ask:103,asOf:"2026-12-05T03:49:46.250Z",source:"stream"});
+ });
+ it("keeps a newer REST snapshot when the last WebSocket quote is older",()=>{
+  const snapshot={bid:102,ask:104,asOf:"2026-12-05T03:49:46.500Z"};
+  expect(selectLatestCryptoQuote({t:"2026-12-05T03:49:46.250Z",bp:101,ap:103},snapshot)).toEqual({bid:102,ask:104,asOf:snapshot.asOf,source:"snapshot"});
+ });
+ it("rejects crossed or malformed live quotes and preserves a valid snapshot",()=>{
+  const snapshot={bid:100,ask:102,asOf:"2026-12-05T03:49:45.000Z"};
+  expect(selectLatestCryptoQuote({t:"2026-12-05T03:49:46.250Z",bp:105,ap:103},snapshot)).toEqual({bid:100,ask:102,asOf:snapshot.asOf,source:"snapshot"});
+  expect(selectLatestCryptoQuote(null,null)).toBeNull();
+ });
+});
+
 describe("crypto market data on a Saturday",()=>{
  it("builds stable chart paths and rejects unlisted or malformed crypto symbols",()=>{
   expect(cryptoChartHref("BTC/USD")).toBe("/chart/crypto/BTC-USD");

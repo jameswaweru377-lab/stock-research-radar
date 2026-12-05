@@ -942,3 +942,22 @@ body {
 .radar-chart-mosaic[data-layout=three]>.radar-chart-center .radar-chart-plot{height:100%;min-height:520px;}
 @media(max-width:1050px){.radar-chart-mosaic[data-layout]{grid-template-columns:minmax(0,1fr);}.radar-chart-mosaic[data-layout=three]>.radar-chart-center{grid-row:auto;}.radar-chart-mosaic[data-layout=three]>.radar-chart-center .radar-chart-plot{height:max(360px,55dvh);min-height:0;}}
 @media(max-width:640px){.radar-command-menu:has(>.radar-chart-popover){position:static;}.radar-command-menu>.radar-chart-popover{position:absolute;left:8px;right:8px;top:auto;width:auto;z-index:30;}.radar-chart-main-tools{position:relative;}.radar-chart-mosaic:not([data-layout=single]) .radar-chart-plot{height:max(350px,55dvh);}}
+
+
+/* Live crypto top-of-book quotes. Read-only display, never an order control. */
+.radar-instrument-quote-pair{display:flex;align-items:stretch;gap:6px;min-width:0;flex-wrap:wrap;}
+.radar-quote-box{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:112px;padding:7px 10px;border:1px solid var(--line);border-radius:7px;line-height:1.05;background:var(--soft);font-variant-numeric:tabular-nums;}
+.radar-quote-box>span{font-size:9px;font-weight:750;letter-spacing:.075em;}
+.radar-quote-box>strong{font-size:clamp(15px,1.15vw,19px);font-weight:760;letter-spacing:-.02em;}
+.radar-quote-box>small{font-size:9px;color:var(--sub);}
+.radar-quote-sell{color:#ef6268;background:rgba(239,68,68,.095);border-color:rgba(239,68,68,.34);}
+.radar-quote-buy{color:#55a7ff;background:rgba(59,130,246,.105);border-color:rgba(59,130,246,.34);}
+.radar-quote-meta{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:125px;font-size:9px;line-height:1.2;color:var(--sub);}
+.radar-quote-meta strong{font-size:9px;letter-spacing:.07em;color:#eab308;}
+.radar-quote-meta strong[data-status="LIVE"]{color:#22c55e;}
+.radar-quote-meta strong[data-status="SNAPSHOT"]{color:#60a5fa;}
+.radar-quote-meta strong[data-status="STALE"]{color:#f59e0b;}
+.radar-quote-meta strong[data-status="LAST"]{color:#f59e0b;}
+.radar-quote-meta time{font-variant-numeric:tabular-nums;}
+@media(max-width:52rem){.radar-instrument-quote-pair{flex-basis:100%;order:8;}.radar-quote-meta{min-width:0;}}
+@media(max-width:38rem){.radar-instrument-quote-pair{gap:5px;}.radar-quote-box{flex:1;min-width:0;padding:8px 9px;}.radar-quote-box>strong{font-size:16px;}.radar-quote-meta{flex-basis:100%;flex-direction:row;flex-wrap:wrap;align-items:center;column-gap:9px;}}
