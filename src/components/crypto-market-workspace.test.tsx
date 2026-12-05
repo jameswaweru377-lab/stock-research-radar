@@ -17,6 +17,8 @@ describe("cryptocurrencies navigation",()=>{
     expect(html).toContain("ETH/USD Chart");
     expect(html).toContain('href="/crypto-markets"');
     expect(html).toContain('aria-label="Crypto price chart"');
+    expect(html).toContain("BTC and crypto one-minute strategy validation");
+    expect(html).toContain("Load 1m validation history");
     expect(html).not.toContain('aria-label="Cryptocurrency markets"');
     for(const label of ["1 tick","1s","5s","15s","1m","5m","15m","1h"]) expect(html).toContain(">"+label+"</button>");
   });
