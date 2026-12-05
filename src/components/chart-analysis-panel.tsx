@@ -6,7 +6,7 @@ import {runChartBacktest,type BacktestHorizon} from "@/lib/market/chart-backtest
 const patternKinds:readonly string[]=["Morning Star","Evening Star","Bullish Engulfing","Bearish Engulfing","Hammer","Shooting Star","Doji"];
 const features=["Candlestick patterns","Market structure","Liquidity sweeps","Fair Value Gaps","Order Blocks","EMA trend","RSI","Relative volume"] as const;
 type Feature=typeof features[number];
-export function ChartAnalysisPanel({symbol,bars,historyBars,interval}:{symbol:string;bars:ChartBar[];historyBars?:ChartBar[];interval:string}){
+export function ChartAnalysisPanel({symbol,bars,historyBars,interval,feedFresh=true}:{symbol:string;bars:ChartBar[];historyBars?:ChartBar[];interval:string;feedFresh?:boolean}){
  const [enabled,setEnabled]=useState<Feature[]>([...features]);
  const analysis=useMemo(()=>analyzeChart(bars,!interval.endsWith("T")),[bars,interval]);
  const [horizon,setHorizon]=useState<BacktestHorizon>(5);
@@ -26,10 +26,27 @@ export function ChartAnalysisPanel({symbol,bars,historyBars,interval}:{symbol:st
  const value=(n:number|null)=>n===null?"Needs more data":n.toFixed(2);
  const toggle=(feature:Feature)=>setEnabled(old=>old.includes(feature)?old.filter(x=>x!==feature):[...old,feature]);
  const signalTone=analysis.bias==="bullish"?"#16a36a":analysis.bias==="bearish"?"#dc5360":"var(--sub)";
+ const plan=analysis.tradePlan;
+ const planTone=plan.action==="BUY"?"#16a36a":plan.action==="SELL"?"#dc5360":"var(--sub)";
+ const planLabel=!feedFresh?"WAIT · FEED NOT LIVE":plan.stage==="confirmed"?plan.action+" · CONFIRMED":plan.stage==="watch"?plan.action+" · WATCH":"WAIT · NO CONFIRMED SETUP";
+ const planPrice=(n:number|null)=>n===null?"Not available":n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:6});
  return <section className="panel p-4 sm:p-5" aria-label={symbol+" technical analysis"}>
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div><p className="eyebrow">Chart intelligence</p><h2 className="text-lg font-semibold">{symbol} technical analysis</h2><p className="muted text-xs">Closed-candle analysis. Directional classifications are research hypotheses, not order instructions or guaranteed outcomes.</p></div>
    <div className="rounded-lg border px-3 py-2 text-right" style={{borderColor:"var(--line)"}}><strong className="text-sm" style={{color:signalTone}}>{analysis.label}</strong><p className="muted text-xs">{analysis.confidence} heuristic strength · {analysis.score===null?"No score":(analysis.score>0?"+":"")+analysis.score}</p></div>
+  </div>
+  <div className="mt-4 rounded-xl border p-4" style={{borderColor:"var(--line)",background:"var(--surface)"}} aria-label="Evidence-gated trade plan">
+   <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="eyebrow">Evidence-gated decision</p><h3 className="text-base font-semibold">Buy / sell assessment</h3></div><strong className="text-sm" style={{color:feedFresh?planTone:"var(--sub)"}}>{planLabel}</strong></div>
+   <p className="muted mt-1 text-xs">{!feedFresh?"The market feed is not confirmed live. Historical candle analysis remains visible, but actionable status is suppressed.":plan.stage==="confirmed"?"All four confirmation groups are present on the latest completed candle. This is still a research setup, not an order.":plan.stage==="watch"?"Three of four confirmation groups are present. Wait for the missing confirmation before considering an entry.":"The system has not found enough independent confirmation. A single candle pattern never triggers a trade plan."}</p>
+   <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div><p className="muted text-xs">Entry reference</p><strong className="tabular-nums">{planPrice(plan.entryReference)}</strong></div>
+    <div><p className="muted text-xs">Invalidation / stop reference</p><strong className="tabular-nums">{planPrice(plan.invalidation)}</strong></div>
+    <div><p className="muted text-xs">Target 1</p><strong className="tabular-nums">{planPrice(plan.target1)}</strong></div>
+    <div><p className="muted text-xs">Target 2</p><strong className="tabular-nums">{planPrice(plan.target2)}</strong></div>
+   </div>
+   <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs"><span>{plan.confirmations}/4 confirmation groups</span><span>Risk/reward target: {plan.riskReward===null?"Not set":"1:"+plan.riskReward.toFixed(1)}</span><span>Strength: {feedFresh?plan.confidence:"suppressed"}</span></div>
+   <ul className="mt-3 grid gap-1 text-xs sm:grid-cols-2">{plan.reasons.map((reason,i)=><li key={i} className="muted">• {reason}</li>)}</ul>
+   <p className="muted mt-3 text-xs">Levels are calculated from the latest completed candle and ATR. Entry reference is not a guaranteed fill. Targets and invalidation do not model gaps, slippage beyond the backtest assumption, halts or spread. No orders are placed.</p>
   </div>
   <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Analysis overlays">
    {features.map(feature=><button key={feature} type="button" aria-pressed={enabled.includes(feature)} onClick={()=>toggle(feature)} className={enabled.includes(feature)?"action":"control"}>{feature}</button>)}
