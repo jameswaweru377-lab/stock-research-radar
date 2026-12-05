@@ -8,6 +8,23 @@ const schemas = [
 type Cell = string | number | null;
 type Row = Record<string, Cell>;
 export type ActualInvestment = { overview: Row; holdings: Row[]; transactions: Row[]; history: Row[] };
+export type ActualInvestmentFailureStage = "not_configured" | "google_oauth" | "google_sheets" | "sheet_schema";
+export class ActualInvestmentError extends Error {
+  constructor(public readonly stage: ActualInvestmentFailureStage) {
+    super("Private investment source is unavailable.");
+    this.name = "ActualInvestmentError";
+  }
+}
+export function actualInvestmentConfigStatus() {
+  const {RADAR_INVESTMENT_ENABLED:enabled,RADAR_INVESTMENT_SHEET_ID:id,RADAR_GOOGLE_CLIENT_ID:clientId,RADAR_GOOGLE_CLIENT_SECRET:secret,RADAR_GOOGLE_REFRESH_TOKEN:refresh} = process.env;
+  return {
+    enabled: enabled === "true",
+    sheetIdConfigured: !!id && /^[A-Za-z0-9_-]{20,100}$/.test(id),
+    googleClientIdConfigured: !!clientId,
+    googleClientSecretConfigured: !!secret,
+    googleRefreshTokenConfigured: !!refresh,
+  };
+}
 function rows(value: unknown, headers: readonly string[]): Row[] {
   if (!Array.isArray(value) || value.length < 1 || value.length > 1001 || !Array.isArray(value[0]) ||
       value[0].length !== headers.length || headers.some((h,i) => value[0][i] !== h)) throw new Error("Invalid sheet schema");
@@ -42,13 +59,33 @@ async function boundedJson(response: Response): Promise<unknown> {
   } finally { reader.releaseLock(); }
 }
 export async function readActualInvestment(): Promise<ActualInvestment> {
-  const {RADAR_INVESTMENT_ENABLED:enabled,RADAR_INVESTMENT_SHEET_ID:id,RADAR_GOOGLE_CLIENT_ID:clientId,RADAR_GOOGLE_CLIENT_SECRET:secret,RADAR_GOOGLE_REFRESH_TOKEN:refresh} = process.env;
-  if (enabled !== "true" || !id || !/^[A-Za-z0-9_-]{20,100}$/.test(id) || !clientId || !secret || !refresh) throw new Error("Not configured");
+  const {RADAR_INVESTMENT_SHEET_ID:id,RADAR_GOOGLE_CLIENT_ID:clientId,RADAR_GOOGLE_CLIENT_SECRET:secret,RADAR_GOOGLE_REFRESH_TOKEN:refresh} = process.env;
+  const config = actualInvestmentConfigStatus();
+  if (!config.enabled || !config.sheetIdConfigured || !config.googleClientIdConfigured || !config.googleClientSecretConfigured || !config.googleRefreshTokenConfigured || !id || !clientId || !secret || !refresh) {
+    throw new ActualInvestmentError("not_configured");
+  }
   const opts = {cache:"no-store",redirect:"error",signal:AbortSignal.timeout(9000)} as const;
-  const token = await boundedJson(await fetch("https://oauth2.googleapis.com/token",{...opts,method:"POST",body:new URLSearchParams({client_id:clientId,client_secret:secret,refresh_token:refresh,grant_type:"refresh_token"})}));
-  if (!token || typeof token !== "object" || !("access_token" in token) || typeof token.access_token !== "string") throw new Error("Authorization failed");
+  let tokenPayload: unknown;
+  try {
+    tokenPayload = await boundedJson(await fetch("https://oauth2.googleapis.com/token",{...opts,method:"POST",body:new URLSearchParams({client_id:clientId,client_secret:secret,refresh_token:refresh,grant_type:"refresh_token"})}));
+  } catch {
+    throw new ActualInvestmentError("google_oauth");
+  }
+  if (!tokenPayload || typeof tokenPayload !== "object" || !("access_token" in tokenPayload) || typeof tokenPayload.access_token !== "string") {
+    throw new ActualInvestmentError("google_oauth");
+  }
   const query = new URLSearchParams({valueRenderOption:"UNFORMATTED_VALUE",dateTimeRenderOption:"FORMATTED_STRING"});
   for (const range of ["'Portfolio Overview'!A1:M3","Holdings!A1:N1002","Transactions!A1:K1002","'Performance History'!A1:I1002"]) query.append("ranges",range);
-  const response = await fetch("https://sheets.googleapis.com/v4/spreadsheets/"+encodeURIComponent(id)+"/values:batchGet?"+query,{...opts,headers:{Authorization:"Bearer "+token.access_token}});
-  return parseInvestment(await boundedJson(response));
+  let sheetPayload: unknown;
+  try {
+    const response = await fetch("https://sheets.googleapis.com/v4/spreadsheets/"+encodeURIComponent(id)+"/values:batchGet?"+query,{...opts,headers:{Authorization:"Bearer "+tokenPayload.access_token}});
+    sheetPayload = await boundedJson(response);
+  } catch {
+    throw new ActualInvestmentError("google_sheets");
+  }
+  try {
+    return parseInvestment(sheetPayload);
+  } catch {
+    throw new ActualInvestmentError("sheet_schema");
+  }
 }
