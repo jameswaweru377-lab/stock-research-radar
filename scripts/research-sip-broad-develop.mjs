@@ -1,4 +1,5 @@
 import fs from "node:fs";
+if(process.argv.includes("--build-cache")||process.argv.includes("--self-test")){await import("./sip-four-year-cache.mjs");process.exit(0)}
 import os from "node:os";
 import path from "node:path";
 import {pathToFileURL} from "node:url";
