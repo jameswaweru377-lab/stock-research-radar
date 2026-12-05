@@ -8,7 +8,6 @@ const pct=(value:number|null)=>value===null?"N/A":(value>=0?"+":"")+value.toFixe
 export function CrossStockWalkForwardPanel(){
  const [symbolsText,setSymbolsText]=useState(DEFAULT_SYMBOLS);
  const [horizon,setHorizon]=useState<BacktestHorizon>(5);
- const [symbolStrategy,setSymbolStrategy]=useState<BacktestStrategy>("EMA + RSI trend");
  const [loading,setLoading]=useState(false);
  const [error,setError]=useState<string|null>(null);
  const [report,setReport]=useState<CrossStockWalkForwardReport|null>(null);
@@ -70,18 +69,19 @@ export function CrossStockWalkForwardPanel(){
     </tr>)}</tbody>
    </table></div>
    <div className="space-y-3">
-    <div><h4 className="text-sm font-semibold">All stocks, all strategies</h4><p className="muted text-xs">Compare each strategy across the same 24-stock universe. Returns are compounded sequential trade returns per symbol, not portfolio returns.</p></div>
+    <div><h4 className="text-sm font-semibold">All stocks, all strategies</h4><p className="muted text-xs">Compare each strategy across the same {report.symbolsRequested} requested stocks. Compounded returns track sequential trades per stock.</p></div>
     {(["Candlestick patterns","SMC structure","EMA + RSI trend","Combined confluence"] as BacktestStrategy[]).map((strategy,index)=>{
      const metric=metrics.find(m=>m.strategy===strategy);
-     const rows=metric?.symbolBreakdown??[];
-     const active=rows.filter(s=>s.trades>0).sort((a,b)=>(b.totalReturnPct??-Infinity)-(a.totalReturnPct??-Infinity));
-     const winners=active.filter(s=>(s.totalReturnPct??0)>0).length;
+     if(!metric)return null;
+     const rows=[...metric.symbolBreakdown].sort((a,b)=>(b.totalReturnPct??-Infinity)-(a.totalReturnPct??-Infinity));
      return <details key={strategy} className="rounded-lg border p-3" style={{borderColor:"var(--line)"}} open={index===0}>
-      <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 text-sm font-semibold"><span>{strategy}</span><span className="muted text-xs font-normal">{winners}/{active.length} profitable symbols · {metric?.trades??0} trades</span></summary>
-      <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[590px] text-left text-xs">
-       <thead><tr className="muted border-b" style={{borderColor:"var(--line)"}}>{["Symbol","Trades","Win rate","Average trade","Compounded return"].map(label=><th key={label} className="py-2 pr-3">{label}</th>)}</tr></thead>
-       <tbody>{rows.slice().sort((a,b)=>(b.totalReturnPct??-Infinity)-(a.totalReturnPct??-Infinity)).map(s=><tr key={s.symbol} className="border-b" style={{borderColor:"var(--line)"}}>
-        <td className="py-2 pr-3 font-medium">{s.symbol}</td><td className="py-2 pr-3 tabular-nums">{s.trades}</td><td className="py-2 pr-3 tabular-nums">{pct(s.winRatePct)}</td><td className="py-2 pr-3 tabular-nums">{pct(s.averageReturnPct)}</td><td className="py-2 tabular-nums">{pct(s.totalReturnPct)}</td>
+      <summary className="cursor-pointer text-sm font-semibold">{strategy} <span className="muted text-xs font-normal">· {metric.positiveSymbols}/{metric.symbolsWithTrades} profitable symbols · {metric.trades} trades</span></summary>
+      <div className="mt-3 overflow-x-auto"><table aria-label={strategy+" per-symbol results"} className="w-full min-w-[590px] text-left text-xs">
+       <thead><tr className="muted border-b" style={{borderColor:"var(--line)"}}>{["Symbol","Trades","Win rate","Average trade","Compounded return"].map(label=><th scope="col" key={label} className="py-2 pr-3">{label}</th>)}</tr></thead>
+       <tbody>{rows.map(s=><tr key={s.symbol} className="border-b" style={{borderColor:"var(--line)"}}>
+        <th scope="row" className="py-2 pr-3 font-medium">{s.symbol}</th><td className="py-2 pr-3 tabular-nums">{s.trades}</td><td className="py-2 pr-3 tabular-nums">{pct(s.winRatePct)}</td><td className="py-2 pr-3 tabular-nums">{pct(s.averageReturnPct)}</td><td className="py-2 tabular-nums">{pct(s.totalReturnPct)}</td>
+       </tr>)}{report.symbolsSkipped.map(s=><tr key={s.symbol} className="border-b" style={{borderColor:"var(--line)"}}>
+        <th scope="row" className="py-2 pr-3 font-medium">{s.symbol}</th><td colSpan={4} className="muted py-2">Excluded · {s.reason}</td>
        </tr>)}</tbody>
       </table></div>
      </details>;
