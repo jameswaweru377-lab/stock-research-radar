@@ -112,3 +112,11 @@ it("computes multi-session and premarket context from verified IEX evidence",()=
  const [without]=buildScannerObservations(["AAA"],current,{AAA:history},{AAA:daily},[],now);
  expect(without.sessionContext?.premarket).toBeNull();
 });
+
+it("prioritizes consolidated SIP gainers alongside fresh one-minute movers",()=>{
+ const symbols=Array.from({length:20},(_,i)=>"S"+String(i).padStart(2,"0"));
+ const bars:Record<string,MomentumBar>=Object.fromEntries(symbols.map((s,i)=>[s,{...bar(29,10.01+i*.001),volume:1000+i}]));
+ const priority=selectScanCandidates(bars,now,[],18,"mixed",["S18","S19"]);
+ expect(priority.slice(0,2)).toEqual(["S18","S19"]);
+ expect(priority).toHaveLength(18);
+});
