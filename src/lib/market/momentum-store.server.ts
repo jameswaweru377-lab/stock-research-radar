@@ -38,7 +38,7 @@ export type MomentumStoreWrite = {
   newEvents: Array<{ id: string; symbol: string; previousStage: string | null; stage: string; score: number; asOf: string; alertEligible: boolean }>;
 };
 type Dependencies = { config?: Config | null; fetcher?: typeof fetch; clock?: () => Date };
-const MAX_RESPONSE_BYTES = 262_144;
+const MAX_RESPONSE_BYTES = 1_048_576;
 const STAGES = ["unusual-activity", "early-momentum", "confirmed-breakout", "overextended", "momentum-reversal"] as const;
 const RISKS = ["low-price", "low-dollar-volume", "liquidity-estimate-incomplete", "wide-spread", "spread-unavailable", "high-volatility", "low-float", "dilution-risk", "reverse-split", "binary-event", "halted", "stale-data"] as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
