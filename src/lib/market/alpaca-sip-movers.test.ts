@@ -21,6 +21,10 @@ describe("consolidated SIP mover ranking",()=>{
     const closed=normalizeSipMarketMovers({...payload,last_updated:"2026-12-04T20:00:00Z"},new Date("2026-12-07T13:15:00Z"));
     expect(closed).toMatchObject({status:"ok",session:"last-completed",sessionDate:"2026-12-04"});
   });
+  it("keeps the just-completed Friday session after the overnight window closes",()=>{
+    const afterClose=normalizeSipMarketMovers({...payload,last_updated:"2026-12-04T21:00:00Z"},new Date("2026-12-04T22:00:00Z"));
+    expect(afterClose).toMatchObject({status:"ok",session:"last-completed",sessionDate:"2026-12-04"});
+  });
   it("rejects a stale or prior-session screener ranking during the regular session",()=>{
     for(const last_updated of ["2026-12-03T14:30:00Z","2026-12-02T20:59:00Z","2026-12-03T14:45:00Z"])
       expect(normalizeSipMarketMovers({...payload,last_updated},now).status).toBe("unavailable");

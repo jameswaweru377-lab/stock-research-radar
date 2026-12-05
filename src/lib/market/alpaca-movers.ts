@@ -67,6 +67,11 @@ function sessionFor(now:Date):ExpectedSession{
  if(state==="regular")return {session:"regular",date:today,fallbackDate:null};
  if(state==="pre-market")return {session:"pre-market",date:today,fallbackDate:prior};
  if(state==="after-hours")return {session:"after-hours",date:today,fallbackDate:today};
+ if(today&&marketSessionOpen(new Date(today+"T16:00:00Z"))){
+  const parts=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(now);
+  const p=Object.fromEntries(parts.map(x=>[x.type,x.value])),minute=Number(p.hour)*60+Number(p.minute);
+  if(minute>=1200)return {session:"last-completed",date:today,fallbackDate:null};
+ }
  return {session:"last-completed",date:prior,fallbackDate:null};
 }
 function unavailable(now: Date, reason: string, coverage = emptyCoverage()): MarketMoversResult {
