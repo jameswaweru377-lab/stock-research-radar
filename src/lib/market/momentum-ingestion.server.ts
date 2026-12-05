@@ -154,7 +154,7 @@ export async function fetchMomentumObservations(symbols:string[],now:Date,deps:P
 type Deps={
  clock?:()=>Date;claim?:(slot:string)=>Promise<"claimed"|"already-run"|"unavailable">;complete?:(slot:string,metrics:ScanMetrics)=>Promise<boolean>;
  loadUniverse?:()=>Promise<MomentumUniverseResult>;loadLatest?:(symbols:string[],start:string)=>Promise<LatestBarsResult>;
- previous?:(date:string)=>Promise<string[]>;observations?:(symbols:string[],now:Date)=>Promise<MomentumCandidateObservation[]>;assess?:(observations:MomentumCandidateObservation[])=>Promise<MomentumBatchResult>;
+ previous?:(date:string)=>Promise<string[]>;observations?:(symbols:string[],now:Date)=>Promise<MomentumCandidateObservation[]>;loadMovers?:()=>Promise<MarketMoversResult>;assess?:(observations:MomentumCandidateObservation[])=>Promise<MomentumBatchResult>;
 };
 export async function runMarketMomentumScan(deps:Deps={}):Promise<ScanResult>{
  const now=deps.clock?.()??new Date(),slot=momentumScanSlot(now);
