@@ -1,0 +1,80 @@
+"use client";
+import {useMemo,useState} from "react";
+import {runCrossStockWalkForward,type CrossStockWalkForwardReport} from "../lib/market/cross-stock-walk-forward";
+import type {BacktestStrategy} from "../lib/market/chart-backtest";
+import type {BacktestHorizon} from "@/lib/market/chart-backtest";
+const DEFAULT_SYMBOLS="AAPL, MSFT, NVDA, AMZN, META, JPM, XOM, COST, WMT, CAT, GE, AVGO, TSM, PLTR, COIN, HOOD, SOFI, RKLB, IONQ, MARA, RIVN, CCL, SMCI, LCID";
+const pct=(value:number|null)=>value===null?"N/A":(value>=0?"+":"")+value.toFixed(2)+"%";
+export function CrossStockWalkForwardPanel(){
+ const [symbolsText,setSymbolsText]=useState(DEFAULT_SYMBOLS);
+ const [horizon,setHorizon]=useState<BacktestHorizon>(5);
+ const [symbolStrategy,setSymbolStrategy]=useState<BacktestStrategy>("EMA + RSI trend");
+ const [loading,setLoading]=useState(false);
+ const [error,setError]=useState<string|null>(null);
+ const [report,setReport]=useState<CrossStockWalkForwardReport|null>(null);
+ const [asOf,setAsOf]=useState<string|null>(null);
+ const symbols=useMemo(()=>[...new Set(symbolsText.split(/[\s,;]+/).map(s=>s.trim().toUpperCase()).filter(Boolean))],[symbolsText]);
+ async function run(){
+  if(symbols.length<3||symbols.length>25){setError("Enter between 3 and 25 unique tickers.");return;}
+  if(symbols.some(s=>!/^[A-Z][A-Z0-9.-]{0,14}$/.test(s))){setError("One or more ticker symbols are invalid.");return;}
+  setLoading(true);setError(null);setReport(null);
+  try{
+   const response=await fetch("/api/market/cross-stock-history",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbols})});
+   const payload=await response.json();
+   if(!response.ok||payload.status!=="ok")throw new Error(typeof payload.reason==="string"?payload.reason:"Historical market data could not be loaded.");
+   const next=runCrossStockWalkForward(payload.barsBySymbol);
+   setReport(next);setAsOf(typeof payload.asOf==="string"?payload.asOf:null);
+   if(payload.bounded)setError("The provider pagination limit was reached. Some symbols may have incomplete five-year histories. Repeat with a smaller ticker set for complete coverage.");
+  }catch(e){setError(e instanceof Error?e.message:"Cross-stock validation failed.");}
+  finally{setLoading(false);}
+ }
+ const metrics=report?.metrics.filter(metric=>metric.horizon===horizon)??[];
+ return <section className="panel p-5 space-y-4" aria-label="Cross-stock walk-forward validation">
+  <div className="flex flex-wrap items-start justify-between gap-3">
+   <div><p className="eyebrow">Cross-stock evidence</p><h2 className="text-xl font-semibold">Walk-forward strategy validation</h2><p className="muted mt-1 text-sm">Test the same fixed strategy rules across multiple stocks and five sequential, non-overlapping test folds.</p></div>
+   <span className="badge">Research only</span>
+  </div>
+  <div className="grid gap-3 md:grid-cols-[1fr_auto]">
+   <label className="block text-sm font-medium">Ticker universe
+    <textarea className="control mt-2 min-h-24 w-full resize-y" value={symbolsText} onChange={e=>setSymbolsText(e.target.value)} aria-describedby="cross-stock-help"/>
+    <span id="cross-stock-help" className="muted mt-1 block text-xs">{symbols.length} unique symbols. Enter 3 to 25 comma-separated US tickers. The default sample includes large, mid and higher-volatility names.</span>
+   </label>
+   <div className="flex flex-col justify-end gap-2">
+    <button type="button" className="action min-h-11 px-5" onClick={()=>void run()} disabled={loading}>{loading?"Loading daily history…":"Run cross-stock test"}</button>
+    <span className="muted text-xs">5 years · Daily · Alpaca IEX</span>
+   </div>
+  </div>
+  {error&&<p role="alert" className="rounded-lg border p-3 text-sm" style={{borderColor:"var(--line)"}}>{error}</p>}
+  {report&&report.status==="insufficient-data"&&<p role="status" className="muted text-sm">{report.message}</p>}
+  {report&&report.status==="ok"&&<>
+   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    {[["Symbols tested",report.symbolsTested+" / "+report.symbolsRequested],["Folds","5"],["Indicator warm-up","First 50%"],["Test windows","5 × 10%"],["Minimum daily bars",String(report.barsPerSymbol)]].map(([label,value])=><div key={label} className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs">{label}</p><p className="mt-1 text-lg font-semibold tabular-nums">{value}</p></div>)}
+   </div>
+   <p className="muted text-xs">Shared overlapping date range across included symbols: {report.firstBar?new Date(report.firstBar).toLocaleDateString():"N/A"} to {report.lastBar?new Date(report.lastBar).toLocaleDateString():"N/A"}.</p>
+   <div className="flex flex-wrap items-center justify-between gap-3">
+    <div><h3 className="font-semibold">Out-of-sample results</h3><p className="muted text-xs">Signals only use information available at each historical close. No thresholds are fitted to test folds.</p></div>
+    <label className="radar-chart-select"><span className="mr-2 text-xs">Holding period</span><select aria-label="Cross-stock holding period" value={horizon} onChange={e=>setHorizon(Number(e.target.value) as BacktestHorizon)}><option value={5}>5 trading days</option><option value={15}>15 trading days</option><option value={30}>30 trading days</option></select></label>
+   </div>
+   <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-xs">
+    <thead><tr className="muted border-b" style={{borderColor:"var(--line)"}}>{["Strategy","Trades","Win rate","Expectancy","Profit factor","Max drawdown","Positive folds","Positive symbols","Buy & hold"].map(label=><th key={label} className="py-2 pr-3">{label==="Max drawdown"?"Worst symbol DD":label}</th>)}</tr></thead>
+    <tbody>{metrics.map(metric=><tr key={metric.strategy} className="border-b" style={{borderColor:"var(--line)"}}>
+     <td className="py-3 pr-3 font-medium">{metric.strategy}</td>
+     <td className="py-3 pr-3 tabular-nums">{metric.trades}{metric.lowSample?" · low sample":""}</td>
+     <td className="py-3 pr-3 tabular-nums">{pct(metric.winRatePct)}</td>
+     <td className="py-3 pr-3 tabular-nums">{pct(metric.expectancyPct)}</td>
+     <td className="py-3 pr-3 tabular-nums">{metric.profitFactor===null?"N/A":metric.profitFactor.toFixed(2)}</td>
+     <td className="py-3 pr-3 tabular-nums">{pct(metric.maxDrawdownPct)}</td>
+     <td className="py-3 pr-3 tabular-nums">{metric.positiveFolds}/5</td>
+     <td className="py-3 pr-3 tabular-nums">{metric.positiveSymbols}/{metric.symbolsWithTrades}</td>
+     <td className="py-3 tabular-nums">{pct(metric.matchedBuyHoldAveragePct)}</td>
+    </tr>)}</tbody>
+   </table></div>
+   <div className="space-y-2">
+    <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-semibold">Per-symbol results</h4><label className="radar-chart-select"><span className="mr-2 text-xs">Strategy</span><select aria-label="Per-symbol strategy" value={symbolStrategy} onChange={e=>setSymbolStrategy(e.target.value as BacktestStrategy)}>{["EMA + RSI trend","Candlestick patterns","SMC structure","Combined confluence"].map(strategy=><option key={strategy}>{strategy}</option>)}</select></label></div>
+    {metrics.find(m=>m.strategy===symbolStrategy)?.symbolBreakdown.filter(s=>s.trades>0).length?<div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-xs"><thead><tr className="muted border-b" style={{borderColor:"var(--line)"}}><th className="py-2 pr-3">Symbol</th><th className="py-2 pr-3">Bars</th><th className="py-2 pr-3">Trades</th><th className="py-2 pr-3">Win rate</th><th className="py-2">Compounded return</th></tr></thead><tbody>{metrics.find(m=>m.strategy===symbolStrategy)!.symbolBreakdown.filter(s=>s.trades>0).sort((a,b)=>(b.totalReturnPct??-Infinity)-(a.totalReturnPct??-Infinity)).map(s=><tr key={s.symbol} className="border-b" style={{borderColor:"var(--line)"}}><td className="py-2 pr-3 font-medium">{s.symbol}</td><td className="py-2 pr-3">{s.bars}</td><td className="py-2 pr-3">{s.trades}</td><td className="py-2 pr-3">{pct(s.winRatePct)}</td><td className="py-2">{pct(s.totalReturnPct)}</td></tr>)}</tbody></table></div>:<p className="muted text-sm">No qualifying trades for this strategy and holding period.</p>}
+   </div>
+   <p className="muted text-xs">Data retrieved {asOf?new Date(asOf).toLocaleString():""}. Source: Alpaca IEX split-adjusted daily bars. Execution friction: {report.costBpsPerSide} bps per side. Fewer than 100 trades or 10 active symbols is marked low-sample. Results are not adjusted for delisted-stock survivorship bias, sector weighting, market impact, short borrow, corporate actions beyond split adjustment or real execution queue position. A positive fold or symbol count is descriptive, not proof of future profitability.</p>
+   {report.symbolsSkipped.length>0&&<details className="rounded-lg border p-3" style={{borderColor:"var(--line)"}}><summary className="cursor-pointer text-sm font-medium">Symbols excluded ({report.symbolsSkipped.length})</summary><ul className="mt-2 space-y-1 text-xs muted">{report.symbolsSkipped.map(s=><li key={s.symbol}>{s.symbol}: {s.reason}</li>)}</ul></details>}
+  </>}
+ </section>;
+}

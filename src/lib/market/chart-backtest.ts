@@ -9,7 +9,7 @@ export type BacktestReport={status:"ok"|"insufficient-data";bars:number;firstBar
 const strategies:BacktestStrategy[]=["EMA + RSI trend","Candlestick patterns","SMC structure","Combined confluence"];
 const candleKinds=new Set(["Morning Star","Evening Star","Bullish Engulfing","Bearish Engulfing","Hammer","Shooting Star"]);
 const structureKinds=new Set(["BOS","CHoCH","Liquidity sweep","Bullish FVG","Bearish FVG","Bullish order block","Bearish order block"]);
-function directionFor(strategy:BacktestStrategy,analysis:ChartSignal):"long"|"short"|null{
+export function directionForBacktest(strategy:BacktestStrategy,analysis:ChartSignal):"long"|"short"|null{
  const bullish=analysis.events.filter(e=>e.direction==="bullish"),bearish=analysis.events.filter(e=>e.direction==="bearish");
  if(strategy==="EMA + RSI trend"){
   const {ema9,ema20,rsi14}=analysis.indicators;
@@ -53,7 +53,7 @@ export function runChartBacktest(input:ChartBar[],options:{horizons?:readonly Ba
   for(let i=first;i<=last;i++){
    if(i<nextSignal)continue;
    // Historical bars are closed. The signal is calculated only with data available through bar i.
-   const analysis=analyses.get(i);if(!analysis)continue;const direction=directionFor(strategy,analysis);
+   const analysis=analyses.get(i);if(!analysis)continue;const direction=directionForBacktest(strategy,analysis);
    if(!direction)continue;
    const entryBar=bars[i+1],exitBar=bars[i+horizon],slip=cost/10000;
    const entry=direction==="long"?entryBar.open*(1+slip):entryBar.open*(1-slip);
