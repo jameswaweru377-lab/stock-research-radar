@@ -96,8 +96,8 @@ describe("paper monitor session recovery",()=>{
  });
  it("never carries prior-session or signed-out rankings into a new session",()=>{
   const incoming={...feed,status:"unavailable" as const,rankingAsOf:null,rows:[],sessionDate:"2026-12-04"};
-  expect(preserveUnavailableRanking(incoming,feed,now+86_400_000).rows).toEqual([]);
-  expect(preserveUnavailableRanking({...incoming,sessionDate:null},feed,now+2000).rows).toEqual([]);
+  expect(preserveUnavailableRanking(incoming,feed).rows).toEqual([]);
+  expect(preserveUnavailableRanking({...incoming,sessionDate:null},feed).rows).toEqual([]);
  });
 });
 
