@@ -1,3 +1,4 @@
+import {historicalProxyRegimes, regimeAxes, type RegimeAxis, type SignalRegimes} from "./walk-forward-regimes";
 import type {ChartBar} from "./chart-intervals";
 import {analyzeChart, type ChartSignal} from "./chart-analysis";
 import {BACKTEST_HORIZONS,directionForBacktest,type BacktestHorizon,type BacktestStrategy,type BacktestTrade} from "./chart-backtest";
@@ -12,6 +13,7 @@ export type WalkForwardMetric={
  matchedBuyHoldAveragePct:number|null;coveragePct:number;lowSample:boolean;
  symbolBreakdown:SymbolWalkForwardMetric[];
  confluenceBreakdown:ConfluenceMetric[];
+ regimeBreakdown:Record<RegimeAxis, ConfluenceMetric[]>|null;
 };
 export type CrossStockWalkForwardReport={
  status:"ok"|"insufficient-data";source:"Alpaca IEX";timeframe:"1Day";barsPerSymbol:number;
@@ -23,6 +25,22 @@ type TradeWithBenchmark=WalkForwardTrade&{benchmarkReturnPct:number};
 type ConfluenceTrade=TradeWithBenchmark&{supporting:number;opposing:number;relativeVolume:number|null};
 type ConfluenceMetric={label:string;trades:number;averageReturnPct:number|null;matchedExcessPct:number|null};
 const standaloneStrategies:BacktestStrategy[]=["EMA + RSI trend","Candlestick patterns","SMC structure"];
+
+function averageTradeReturns(label:string, trades:TradeWithBenchmark[]):ConfluenceMetric{
+ return {
+  label,
+  trades:trades.length,
+  averageReturnPct:trades.length?trades.reduce((sum,trade)=>sum+trade.netReturnPct,0)/trades.length:null,
+  matchedExcessPct:trades.length?trades.reduce((sum,trade)=>sum+trade.netReturnPct-trade.benchmarkReturnPct,0)/trades.length:null,
+ };
+}
+
+function summarizeRegimes(trades:TradeWithBenchmark[],observations:Map<string,SignalRegimes>){
+ const summarizeAxis=(axis:RegimeAxis)=>regimeAxes[axis].map(label=>averageTradeReturns(label,
+  trades.filter(trade=>(observations.get(trade.signalAt.slice(0,10))?.[axis]??"Unavailable")===label)
+ ));
+ return {Trend:summarizeAxis("Trend"),Volatility:summarizeAxis("Volatility"),Volume:summarizeAxis("Volume")};
+}
 
 function summarizeConfluence(trades:ConfluenceTrade[]):ConfluenceMetric[]{
  const groups: [string, (trade:ConfluenceTrade)=>boolean][]=[
@@ -37,15 +55,7 @@ function summarizeConfluence(trades:ConfluenceTrade[]):ConfluenceMetric[]{
   ["Long", trade=>trade.direction==="long"],
   ["Short", trade=>trade.direction==="short"],
  ];
- return groups.map(([label, includes])=>{
-  const cohort=trades.filter(includes);
-  return {
-   label,
-   trades:cohort.length,
-   averageReturnPct:cohort.length?cohort.reduce((sum,trade)=>sum+trade.netReturnPct,0)/cohort.length:null,
-   matchedExcessPct:cohort.length?cohort.reduce((sum,trade)=>sum+trade.netReturnPct-trade.benchmarkReturnPct,0)/cohort.length:null,
-  };
- });
+ return groups.map(([label, includes])=>averageTradeReturns(label,trades.filter(includes)));
 }
 
 function describeConfluenceTrade(trade:TradeWithBenchmark,analysis:ChartSignal):ConfluenceTrade{
@@ -60,7 +70,7 @@ function describeConfluenceTrade(trade:TradeWithBenchmark,analysis:ChartSignal):
 const strategies:BacktestStrategy[]=["EMA + RSI trend","Candlestick patterns","SMC structure","Combined confluence"];
 const median=(values:number[])=>{if(!values.length)return null;const sorted=[...values].sort((a,b)=>a-b),m=Math.floor(sorted.length/2);return sorted.length%2?sorted[m]:(sorted[m-1]+sorted[m])/2;};
 const validBars=(bars:ChartBar[])=>bars.length>=250&&bars.every((b,i)=>Number.isFinite(Date.parse(b.timestamp))&&[b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite)&&b.open>0&&b.low>0&&b.high>=Math.max(b.open,b.close)&&b.low<=Math.min(b.open,b.close)&&b.volume>=0&&(i===0||Date.parse(b.timestamp)>Date.parse(bars[i-1].timestamp)));
-function summarize(strategy:BacktestStrategy,horizon:BacktestHorizon,trades:TradeWithBenchmark[],symbolBars:Map<string,number>,symbolsTested:number,confluenceBreakdown:ConfluenceMetric[]):WalkForwardMetric{
+function summarize(strategy:BacktestStrategy,horizon:BacktestHorizon,trades:TradeWithBenchmark[],symbolBars:Map<string,number>,symbolsTested:number,confluenceBreakdown:ConfluenceMetric[],regimeBreakdown:WalkForwardMetric["regimeBreakdown"]):WalkForwardMetric{
  const returns=trades.map(t=>t.netReturnPct),wins=returns.filter(v=>v>0),losses=returns.filter(v=>v<0);
  const grossWin=wins.reduce((a,b)=>a+b,0),grossLoss=Math.abs(losses.reduce((a,b)=>a+b,0));
 
@@ -69,9 +79,9 @@ function summarize(strategy:BacktestStrategy,horizon:BacktestHorizon,trades:Trad
  const active=bySymbol.filter(s=>s.trades>0),positive=active.filter(s=>(s.totalReturnPct??0)>0).length,positiveFolds=foldResults.filter(v=>v!==null&&v>0).length;
  const symbolReturns=active.map(s=>s.totalReturnPct??0);
  const worstSymbolDrawdown=Math.max(0,...active.map(s=>{let equity=1,peak=1,drawdown=0;for(const trade of trades.filter(t=>t.symbol===s.symbol)){equity*=1+trade.netReturnPct/100;peak=Math.max(peak,equity);drawdown=Math.max(drawdown,(peak-equity)/peak*100);}return drawdown;}));
- return {strategy,horizon,folds:5,trades:trades.length,symbolsWithTrades:active.length,symbolsTested,wins:wins.length,losses:losses.length,winRatePct:returns.length?wins.length/returns.length*100:null,averageReturnPct:returns.length?returns.reduce((a,b)=>a+b,0)/returns.length:null,medianReturnPct:median(returns),expectancyPct:returns.length?returns.reduce((a,b)=>a+b,0)/returns.length:null,profitFactor:grossLoss?grossWin/grossLoss:grossWin?null:null,totalReturnPct:symbolReturns.length?symbolReturns.reduce((a,b)=>a+b,0)/symbolReturns.length:null,maxDrawdownPct:trades.length?worstSymbolDrawdown:null,positiveFolds,positiveFoldPct:positiveFolds/5*100,positiveSymbols:positive,positiveSymbolPct:active.length?positive/active.length*100:null,matchedBuyHoldAveragePct:trades.length?trades.reduce((a,t)=>a+t.benchmarkReturnPct,0)/trades.length:null,coveragePct:symbolsTested?active.length/symbolsTested*100:0,lowSample:trades.length<100||active.length<10,symbolBreakdown:bySymbol,confluenceBreakdown};
+ return {strategy,horizon,folds:5,trades:trades.length,symbolsWithTrades:active.length,symbolsTested,wins:wins.length,losses:losses.length,winRatePct:returns.length?wins.length/returns.length*100:null,averageReturnPct:returns.length?returns.reduce((a,b)=>a+b,0)/returns.length:null,medianReturnPct:median(returns),expectancyPct:returns.length?returns.reduce((a,b)=>a+b,0)/returns.length:null,profitFactor:grossLoss?grossWin/grossLoss:grossWin?null:null,totalReturnPct:symbolReturns.length?symbolReturns.reduce((a,b)=>a+b,0)/symbolReturns.length:null,maxDrawdownPct:trades.length?worstSymbolDrawdown:null,positiveFolds,positiveFoldPct:positiveFolds/5*100,positiveSymbols:positive,positiveSymbolPct:active.length?positive/active.length*100:null,matchedBuyHoldAveragePct:trades.length?trades.reduce((a,t)=>a+t.benchmarkReturnPct,0)/trades.length:null,coveragePct:symbolsTested?active.length/symbolsTested*100:0,lowSample:trades.length<100||active.length<10,symbolBreakdown:bySymbol,confluenceBreakdown,regimeBreakdown};
 }
-export function runCrossStockWalkForward(histories:Record<string,ChartBar[]>,options:{costBpsPerSide?:number;horizons?:readonly BacktestHorizon[]}={}):CrossStockWalkForwardReport{
+export function runCrossStockWalkForward(histories:Record<string,ChartBar[]>,options:{costBpsPerSide?:number;horizons?:readonly BacktestHorizon[];marketProxy?:ChartBar[]}={}):CrossStockWalkForwardReport{
  const cost=options.costBpsPerSide??6,horizons=options.horizons??BACKTEST_HORIZONS;
  const entries=Object.entries(histories).map(([symbol,bars])=>[symbol.toUpperCase(),Array.isArray(bars)?bars.slice(0,-1):[]] as const);
  const skipped:{symbol:string;reason:string}[]=[],valid=new Map<string,ChartBar[]>();
@@ -85,6 +95,7 @@ export function runCrossStockWalkForward(histories:Record<string,ChartBar[]>,opt
  if(valid.size<3)return empty("At least three symbols with 250 or more completed daily bars are required.");
  const analysesBySymbol=new Map<string,Map<number,ReturnType<typeof analyzeChart>>>();
  for(const [symbol,bars] of valid){const analyses=new Map<number,ReturnType<typeof analyzeChart>>();for(let i=40;i<bars.length- Math.max(...horizons);i++)analyses.set(i,analyzeChart(bars.slice(Math.max(0,i-259),i+1),true,false));analysesBySymbol.set(symbol,analyses);}
+ const proxyRegimes=options.marketProxy?historicalProxyRegimes(options.marketProxy):null;
  const collected:WalkForwardMetric[]=[];
  for(const horizon of horizons)for(const strategy of strategies){
   const allTrades:TradeWithBenchmark[]=[],barsBySymbol=new Map<string,number>();
@@ -114,7 +125,8 @@ export function runCrossStockWalkForward(histories:Record<string,ChartBar[]>,opt
    }
   }
   const confluenceBreakdown=strategy==="Combined confluence"?summarizeConfluence(confluenceTrades):[];
-  collected.push(summarize(strategy,horizon,allTrades,barsBySymbol,valid.size,confluenceBreakdown));
+  const regimeBreakdown=proxyRegimes?summarizeRegimes(allTrades,proxyRegimes):null;
+  collected.push(summarize(strategy,horizon,allTrades,barsBySymbol,valid.size,confluenceBreakdown,regimeBreakdown));
  }
  return {status:"ok",source:"Alpaca IEX",timeframe:"1Day",barsPerSymbol:Math.min(...[...valid.values()].map(b=>b.length)),symbolsRequested:entries.length,symbolsTested:valid.size,symbolsSkipped:skipped,firstBar:commonStart,lastBar:commonEnd,folds:5,warmupPct:50,testFoldPct:10,costBpsPerSide:cost,metrics:collected,message:"Five expanding chronological folds. The first 50% of each symbol history is used for indicator warm-up and the next five non-overlapping 10% blocks are tested. Strategy rules are fixed before all folds and no parameters are fit to test data. Signals use only completed bars through signal close, enter next daily open and exit at the close of the selected holding bar. Latest potentially forming input bar is excluded. Execution friction is applied adversely on both sides. This is not a delisted-stock survivorship-free universe and IEX is not consolidated SIP."};
 }
