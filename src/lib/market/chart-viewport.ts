@@ -22,7 +22,7 @@ export function chartPriceDomain(bars:readonly ChartBar[],interval:string){
   if(!bars.length)return {low:0,high:1};
   let low=Infinity,high=-Infinity;
   for(const bar of bars){low=Math.min(low,bar.low);high=Math.max(high,bar.high);}
-  const fast=interval.endsWith("s")||interval.endsWith("T");
+  const fast=interval.endsWith("s")||interval.endsWith("T")||interval.toLowerCase().includes("tick");
   const range=Math.max(0,high-low);
   const minimumPadding=Math.max(Math.abs(high),Math.abs(low),1)*(fast?0.0000015:0.00002);
   const padding=Math.max(range*(fast?0.045:0.08),minimumPadding,1e-10);
