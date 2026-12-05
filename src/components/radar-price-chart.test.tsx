@@ -16,6 +16,11 @@ describe("advanced research chart",()=>{
   expect(html).toContain("radar-chart-command-leading");expect(html).toContain("radar-chart-graph");expect(html).toContain("Source: Alpaca IEX");
   expect(html).not.toContain("Buy now");expect(html).not.toContain("Place order");
  });
+ it("labels midpoint chart volume as executed trade volume",()=>{
+  const html=renderToStaticMarkup(<RadarPriceChart bars={bars} symbol="BTC/USD" interval="1s" volumeLabel="Trade volume"/>);
+  expect(html).toContain("Trade volume");
+  expect(html).toContain("Trade vol");
+ });
  it("shows a verified empty state instead of constructing fake chart data",()=>{
   const html=renderToStaticMarkup(<RadarPriceChart bars={[]} symbol="BTC/USD" interval="1s"/>);
   expect(html).toContain("No verified chart observations available.");
