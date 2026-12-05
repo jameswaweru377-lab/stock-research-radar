@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useState} from "react";
 import {currentSessionQuote,type SessionQuote} from "../lib/market/session-quote";
 import {marketSnapshotEvidence} from "../lib/market/snapshot-display";
-import {marketSessionOpen} from "../lib/studio/market-session";
+import {marketSessionState} from "../lib/studio/market-session";
 
 /** A bounded quote-only refresh, independent of financial screening and AI. */
 export function useSessionQuoteReading(symbols:readonly string[],interval=600_000){
