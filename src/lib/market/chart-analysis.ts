@@ -1,6 +1,6 @@
 import type {ChartBar} from "./chart-intervals";
 
-export type StructureEvent={kind:"BOS"|"CHoCH"|"Liquidity sweep"|"Bullish FVG"|"Bearish FVG"|"Bullish order block"|"Bearish order block"|"Morning Star"|"Evening Star"|"Bullish Engulfing"|"Bearish Engulfing"|"Hammer"|"Shooting Star"|"Doji";direction:"bullish"|"bearish";level:number;index:number;detail:string};
+export type StructureEvent={kind:"BOS"|"CHoCH"|"Liquidity sweep"|"Bullish FVG"|"Bearish FVG"|"Bullish order block"|"Bearish order block"|"Morning Star"|"Evening Star"|"Bullish Engulfing"|"Bearish Engulfing"|"Hammer"|"Shooting Star"|"Doji";direction:"bullish"|"bearish"|"neutral";level:number;index:number;detail:string};
 export type ChartSignal={label:"BULLISH SETUP"|"BULLISH WATCH"|"WAIT"|"BEARISH WATCH"|"BEARISH SETUP";bias:"bullish"|"bearish"|"neutral";score:number|null;confidence:"low"|"moderate"|"strong"|"insufficient";asOf:string|null;reasons:string[];events:StructureEvent[];indicators:{ema9:number|null;ema20:number|null;rsi14:number|null;relativeVolume:number|null}};
 const avg=(v:number[])=>v.length?v.reduce((a,b)=>a+b,0)/v.length:null;
 function ema(values:number[],period:number){if(values.length<period)return null;const k=2/(period+1);let value=avg(values.slice(0,period))!;for(const n of values.slice(period))value=n*k+value*(1-k);return value;}
@@ -20,7 +20,7 @@ export function analyzeChart(bars:ChartBar[]):ChartSignal{
  const events:StructureEvent[]=[];
  // Basic completed-bar candlestick formations. These are descriptive evidence, not standalone signals.
  const body=(v:ChartBar)=>Math.abs(v.close-v.open),upper=(v:ChartBar)=>v.high-Math.max(v.open,v.close),lower=(v:ChartBar)=>Math.min(v.open,v.close)-v.low,range=(v:ChartBar)=>v.high-v.low;
- if(range(last)>0&&body(last)<=range(last)*.1)events.push({kind:"Doji",direction:"neutral" as "bullish",level:last.close,index:b.length-1,detail:"Small real body indicates indecision; direction needs confirmation."});
+ if(range(last)>0&&body(last)<=range(last)*.1)events.push({kind:"Doji",direction:"neutral",level:last.close,index:b.length-1,detail:"Small real body indicates indecision; direction needs confirmation."});
  if(range(last)>0&&body(last)<=range(last)*.35&&lower(last)>=Math.max(body(last)*2,range(last)*.45)&&upper(last)<=range(last)*.2)events.push({kind:"Hammer",direction:"bullish",level:last.low,index:b.length-1,detail:"Long lower shadow with a compact real body; stronger after a decline."});
  if(range(last)>0&&body(last)<=range(last)*.35&&upper(last)>=Math.max(body(last)*2,range(last)*.45)&&lower(last)<=range(last)*.2)events.push({kind:"Shooting Star",direction:"bearish",level:last.high,index:b.length-1,detail:"Long upper shadow with a compact real body; stronger after an advance."});
  if(prev.close<prev.open&&last.close>last.open&&last.open<=prev.close&&last.close>=prev.open&&body(last)>body(prev))events.push({kind:"Bullish Engulfing",direction:"bullish",level:last.low,index:b.length-1,detail:"Bullish real body engulfs the previous bearish real body."});
