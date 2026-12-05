@@ -6,6 +6,7 @@ import { cryptoPairs, cryptoChartHref, cryptoIntervals, cryptoObservationStatus,
 import {useCryptoStream} from "./use-crypto-stream";
 import { requestedLayout } from "../lib/market/chart-layouts";
 import { RadarPriceChart } from "./radar-price-chart";
+import { ChartAnalysisPanel } from "./chart-analysis-panel";
 import { ChartInstrumentHeader } from "./chart-instrument-header";
 import type { ChartRange } from "../lib/market/chart-tools";
 import type { ChartTrade } from "../lib/market/chart-intervals";
@@ -130,6 +131,7 @@ export function CryptoMarketWorkspace({chartSymbol}: {chartSymbol?:CryptoPair} =
     </section>}
     {chartMode&&<section className="radar-chart-panel" aria-label="Crypto price chart">
       <RadarPriceChart key={symbol+interval+(preset??"recent")} bars={bars} symbol={symbol} interval={intervalLabel(interval)} volumeUnit={symbol.split("/")[0]} preset={preset} sourceStatus={streamLabel} intervalControls={intervalControls} rangeControls={ranges} footerStatus={footer} cryptoQuotes={reading?.quotes??[]} quoteNow={now}/>
+      {Boolean(bars.length)&&<div className="mt-4"><ChartAnalysisPanel symbol={symbol} bars={bars} historyBars={bars} interval={interval} feedFresh={liveRecent}/></div>}
       {Boolean(bars.length)&&<details className="radar-chart-source"><summary className="cursor-pointer text-xs muted">Recent OHLC and fractional volume</summary><div className="overflow-x-auto mt-2"><table className="data-table"><thead><tr><th scope="col">Time</th><th scope="col">Open</th><th scope="col">High</th><th scope="col">Low</th><th scope="col">Close</th><th scope="col">Volume</th></tr></thead><tbody>{bars.slice(-8).reverse().map((b,i)=><tr key={b.timestamp+":"+i}><td>{time(b.timestamp)}</td><td>{price(b.open)}</td><td>{price(b.high)}</td><td>{price(b.low)}</td><td>{price(b.close)}</td><td>{volume(b.volume)}</td></tr>)}</tbody></table></div></details>}
     </section>}
     {!chartMode&&<div className="panel p-4"><h2 className="font-semibold">Research-only testing</h2><p className="muted text-sm">Crypto trades on a separate 24/7 schedule. Stock momentum scores and equity volume thresholds are not applied here. No orders are placed. Prices are sourced from Alpaca and are not consolidated across crypto exchanges.</p></div>}
