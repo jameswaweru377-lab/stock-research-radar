@@ -85,7 +85,8 @@ export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
   const tone=(n:number|null)=>n===null||n===0?undefined:n>0?"positive":"negative";
   const maximum=useMemo(()=>portfolio&&quote?maximumQuotedPurchase(portfolio,quoteSymbol,quote,new Date(checkedAt)):null,[portfolio,quote,quoteSymbol,checkedAt]);
   const parsedQuantity=parseShares(quantity);
-  const estimatedCents=quote&&parsedQuantity!==null?shareValueCents(parsedQuantity,Math.round(quote.price*100)):null;
+  const quoteTradable=quote?.status==="current"&&quote.session==="regular"&&quote.feed==="iex"&&quote.priceKind==="last-trade";
+  const estimatedCents=quoteTradable&&quote&&parsedQuantity!==null?shareValueCents(parsedQuantity,Math.round(quote.price*100)):null;
   const [startingCash, setStartingCash] = useState("1000.00");
   const [draft, setDraft] = useState<Draft>(initialDraft);
   const [proposal, setProposal] = useState<Proposal | null>(null);

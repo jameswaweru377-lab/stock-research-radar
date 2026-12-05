@@ -19,9 +19,9 @@ export function comparableMoves(companies: readonly CompanyResearch[], benchmark
 export function MarketHeatmap({companies,quotes={}}:{companies:readonly CompanyResearch[];quotes?:Record<string,SessionQuote>}) {
   const visible=companies.filter(company=>quotes[company.symbol]).map(company=>({symbol:company.symbol,name:company.name,quote:quotes[company.symbol]}));
   const max=Math.max(1,...visible.map(move=>Math.abs(move.quote.changePercent??0)));
-  return <section className={styles.heatmap} aria-label="Tracked stocks today’s US session heatmap">
-    <div className={styles.heading}><h3>Market pulse · Today</h3><span>{visible.length} of {companies.length} tracked · latest provider observations</span></div>
-    {visible.length?<div className={styles.tiles}>{visible.map(({symbol,name,quote})=>{const change=quote.changePercent;return <Link key={symbol} href={`/stocks/${encodeURIComponent(symbol)}`} className={styles.tile} data-tone={change===null?"neutral":change>0?"positive":change<0?"negative":"neutral"} style={{backgroundColor:`color-mix(in srgb, var(--heat-color) ${change===null?8:Math.round(10+32*Math.abs(change)/max)}%, var(--panel))`}} title={name+" · "+(quote.feed??"market data")+" · "+quote.asOf}><strong className={styles.pulseSymbol}><CompanyLogo symbol={symbol} size={19}/>{symbol}</strong><span>{change===null?"N/A":(change>0?"+":"")+change.toFixed(2)+"%"}</span></Link>})}</div>:<p>Current-session quotes unavailable.</p>}
+  return <section className={styles.heatmap} aria-label="Tracked stocks latest market observation heatmap">
+    <div className={styles.heading}><h3>Market pulse · Latest</h3><span>{visible.length} of {companies.length} tracked · latest provider observations</span></div>
+    {visible.length?<div className={styles.tiles}>{visible.map(({symbol,name,quote})=>{const change=quote.changePercent;return <Link key={symbol} href={`/stocks/${encodeURIComponent(symbol)}`} className={styles.tile} data-tone={change===null?"neutral":change>0?"positive":change<0?"negative":"neutral"} style={{backgroundColor:`color-mix(in srgb, var(--heat-color) ${change===null?8:Math.round(10+32*Math.abs(change)/max)}%, var(--panel))`}} title={name+" · "+(quote.feed??"market data")+" · "+quote.asOf}><strong className={styles.pulseSymbol}><CompanyLogo symbol={symbol} size={19}/>{symbol}</strong><span>{change===null?"N/A":(change>0?"+":"")+change.toFixed(2)+"%"}</span></Link>})}</div>:<p>Latest market quotes unavailable.</p>}
   </section>;
 }
 
@@ -39,7 +39,7 @@ export function ResearchTreemap({ranked,quotes={}}:{companies?:CompanyResearch[]
   const tiles=ranked.map((company,index)=>({company,index,change:changeFor(company.symbol)})).sort((a,b)=>Math.abs(b.change??0)-Math.abs(a.change??0)||a.index-b.index);
   return <div className={styles.treemap}>
     <div className={styles.mapHeading}><h2>Research shortlist heatmap</h2><Link href="#studio-shortlist">All research →</Link></div>
-    <p className={styles.mapLegend}>{ranked.length} ranked · Latest verified market observation · Extended-session values may be delayed or indicative</p>
+    <p className={styles.mapLegend}>{ranked.length} ranked · Latest verified market observation · Stale values remain labelled · Extended-session prices may be delayed or indicative</p>
     {ranked.length?<div className={styles.allRankedGrid}>{tiles.map(({company,index})=>{
       const quote=quotes[company.symbol];
       const change=changeFor(company.symbol);
