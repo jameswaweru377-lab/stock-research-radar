@@ -55,7 +55,7 @@ export function createPaperPollScheduler(load:()=>void,isVisible:()=>boolean){
 }
 /** Keep names and verified rank only, never stale price/signals or a different session.
  * A null incoming session also prevents retaining data after authorization failure. */
-export function preserveUnavailableRanking(feed:TopMoverPaperFeed,previous:TopMoverPaperFeed|null,now:number):TopMoverPaperFeed{
+export function preserveUnavailableRanking(feed:TopMoverPaperFeed,previous:TopMoverPaperFeed|null):TopMoverPaperFeed{
   if(feed.status!=="unavailable"||feed.rows.length||!feed.sessionDate||feed.sessionDate!==previous?.sessionDate||
       !previous.rankingAsOf||!previous.rows.length)return feed;
   const reason="Last verified ranking only; live inputs unavailable. "+(feed.reason??"Waiting for a fresh scan.");
@@ -66,7 +66,7 @@ function transitionFailure(now:number,reason:string,signedOut=false):TopMoverPap
     sessionDate:signedOut?null:marketSessionDate(new Date(now)),marketState:marketSessionState(new Date(now)),rankingAsOf:null,rows:[],coverage:null,refreshAfterSeconds:30,reason};
 }
 function advance(feed:TopMoverPaperFeed|null,previous:Model,now:number):Model{
-  if(feed)feed=preserveUnavailableRanking(feed,previous.feed,now);
+  if(feed)feed=preserveUnavailableRanking(feed,previous.feed);
   if(feed?.status==="closed")return {feed,readings:{},now,history:previous.history};
   const readings:Record<string,PaperReading>={};
   if(feed)for(const row of feed.rows){
@@ -286,7 +286,7 @@ export function PaperMomentumMonitor(){
       <p className="muted mt-2">All 16 windows: 16,636 evaluations, 9,062 blocked (54.5%); 5,645 stale/missing trades, 1,694 insufficient closed candles, 1,447 low price/wide spread, 276 stale/missing quotes. Earlier eight windows: 0/2 reference events detected. Free IEX does not observe every consolidated-market trade. Live thresholds remain unchanged.</p>
     </details>
     <div className="border-t border-[var(--line)] bg-[var(--surface)] p-3 text-xs leading-relaxed muted">
-      Labels are unvalidated research scenarios, not real orders or personalized trade instructions. HOLD refers to a simulated signal reference on this page, not your actual holdings. The ranking is consolidated SIP; live signal inputs use free single-venue IEX REST snapshots and candles, not consolidated trades. The ranking excludes warrants and unverified listings. CAUTION flags weakening momentum without a confirmed sell; BLOCKED means required data or risk checks failed. RECOVERY WATCH is not a buy. Recovery and reversal rules are experimental, and repeated experimental episodes are suppressed for two minutes. Waiting for fresh quotes and closed candles may delay a signal. The top 25 verified common-stock gainers are monitored from the provider's top 50 per side. Stocks outside that provider ranking are not in this fast paper monitor. No automatic order is placed.
+      Labels are unvalidated research scenarios, not real orders or personalized trade instructions. HOLD refers to a simulated signal reference on this page, not your actual holdings. The ranking is consolidated SIP; live signal inputs use free single-venue IEX REST snapshots and candles, not consolidated trades. The ranking excludes warrants and unverified listings. CAUTION flags weakening momentum without a confirmed sell; BLOCKED means required data or risk checks failed. RECOVERY WATCH is not a buy. Recovery and reversal rules are experimental, and repeated experimental episodes are suppressed for two minutes. Waiting for fresh quotes and closed candles may delay a signal. The top 25 verified common-stock gainers are monitored from the provider&apos;s top 50 per side. Stocks outside that provider ranking are not in this fast paper monitor. No automatic order is placed.
     </div>
   </section>;
 }

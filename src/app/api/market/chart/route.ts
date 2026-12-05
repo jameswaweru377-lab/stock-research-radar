@@ -3,7 +3,7 @@ import { unstable_cache } from "next/cache";
 import { fetchWithoutRedirect } from "../../../../lib/fetch-without-redirect";
 import { accessCookie, ownerFor, privateEnabled } from "@/lib/private-session";
 import { aggregateTrades, rangeTradeBars, parseBars, twoDayBars, validInterval, type ChartTrade } from "../../../../lib/market/chart-intervals";
-import { marketSessionOpen, marketSessionDate, marketSessionState, marketSessionTradingDate, previousMarketSessionDate } from "../../../../lib/studio/market-session";
+import { marketSessionOpen, marketSessionState, marketSessionTradingDate, previousMarketSessionDate } from "../../../../lib/studio/market-session";
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
 const headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};

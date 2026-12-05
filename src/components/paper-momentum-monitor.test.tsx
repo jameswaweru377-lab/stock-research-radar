@@ -134,7 +134,7 @@ it("shows same-direction pattern agreement without changing WAIT into a confirme
 it("preserves the last verified ranking through a weekend while stripping all live observations",()=>{
  const prior:TopMoverPaperFeed={status:"ready",feed:"IEX",mode:"sampled-rest",ruleVersion:"v1",checkedAt:new Date(now).toISOString(),sessionDate:"2026-12-04",marketState:"closed",rankingAsOf:new Date(now).toISOString(),rows:[row],coverage:{eligible:100,fresh:50},refreshAfterSeconds:30,reason:null};
  const incoming={...prior,status:"unavailable" as const,rows:[],rankingAsOf:null,reason:"Provider offline."};
- const r=preserveUnavailableRanking(incoming,prior,Date.parse("2026-12-05T15:00:00Z"));
+ const r=preserveUnavailableRanking(incoming,prior);
  expect(r.rows).toHaveLength(1);
  expect(r.rows[0]).toMatchObject({symbol:"TEST",trade:null,quote:null,features:null,patternContext:null});
  expect(r.status).toBe("unavailable");
