@@ -33,7 +33,7 @@ export function ChartAnalysisPanel({symbol,bars,historyBars,interval,feedFresh=t
  return <section className="panel p-4 sm:p-5" aria-label={symbol+" technical analysis"}>
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div><p className="eyebrow">Chart intelligence</p><h2 className="text-lg font-semibold">{symbol} technical analysis</h2><p className="muted text-xs">Closed-candle analysis. Directional classifications are research hypotheses, not order instructions or guaranteed outcomes.</p></div>
-   <div className="rounded-lg border px-3 py-2 text-right" style={{borderColor:"var(--line)"}}><strong className="text-sm" style={{color:signalTone}}>{analysis.label}</strong><p className="muted text-xs">{analysis.confidence} heuristic strength · {analysis.score===null?"No score":(analysis.score>0?"+":"")+analysis.score}</p></div>
+   <div className="rounded-lg border px-3 py-2 text-right" style={{borderColor:"var(--line)"}}><strong className="text-sm" style={{color:signalTone}}>{analysis.bias.toUpperCase()} BIAS</strong><p className="muted text-xs">Directional evidence score · {analysis.score===null?"No score":(analysis.score>0?"+":"")+analysis.score}. Not a trade instruction.</p></div>
   </div>
   <div className="mt-4 rounded-xl border p-4" style={{borderColor:"var(--line)",background:"var(--surface)"}} aria-label="Evidence-gated trade plan">
    <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="eyebrow">Evidence-gated decision</p><h3 className="text-base font-semibold">Buy / sell assessment</h3></div><strong className="text-sm" style={{color:feedFresh?planTone:"var(--sub)"}}>{planLabel}</strong></div>
