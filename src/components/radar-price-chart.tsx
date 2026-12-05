@@ -16,7 +16,7 @@ import {chartGroups,parseBars} from "../lib/market/chart-intervals";
 
 const modes=[["candles","Candles"],["bars","OHLC bars"],["line","Line"],["area","Area"],["heikin","Heikin-Ashi"]] as const;
 type Mode=typeof modes[number][0];
-const indicators=[["sma20","SMA 20","#60a5fa"],["ema20","EMA 20","#34c77d"],["ema50","EMA 50","#dca34e"],["bollinger","Bollinger 20, 2","#34d399"],["rsi","RSI 14","#34c77d"],["macd","MACD 12, 26, 9","#60a5fa"],["smc","SMC structure","#a78bfa"]] as const;
+const indicators=[["sma20","SMA 20","#60a5fa"],["ema20","EMA 20","#34c77d"],["ema50","EMA 50","#dca34e"],["bollinger","Bollinger 20, 2","#34d399"],["rsi","RSI 14","#34c77d"],["macd","MACD 12, 26, 9","#60a5fa"],["smc","SMC structure","#a78bfa"],["patterns","Candlestick patterns","#f59e0b"]] as const;
 type Indicator=typeof indicators[number][0];
 type Tool="crosshair"|DrawingKind;
 type Axis="linear"|"log"|"percent";
@@ -79,7 +79,10 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",preset
  const studies=useMemo(()=>({sma20:sma(closes,20),ema20:ema(closes,20),ema50:ema(closes,50),bollinger:bollinger(closes),rsi:rsi(closes),macd:macd(closes)}),[closes]);
  const smc=useMemo(()=>analyzeChart(studyBars),[studyBars]);
  const display=useMemo(()=>mode==="heikin"?heikinAshi(studyBars).slice(sourceOffset):source,[mode,studyBars,sourceOffset,source]);
- const rsiOn=selected.includes("rsi"),macdOn=selected.includes("macd"),smcOn=selected.includes("smc");
+ const rsiOn=selected.includes("rsi"),macdOn=selected.includes("macd"),smcOn=selected.includes("smc"),patternsOn=selected.includes("patterns");
+ const structureEvents=smc.events.filter(event=>["BOS","CHoCH","Liquidity sweep","Bullish FVG","Bearish FVG","Bullish order block","Bearish order block"].includes(event.kind));
+ const patternEvents=smc.events.filter(event=>["Morning Star","Evening Star","Bullish Engulfing","Bearish Engulfing","Hammer","Shooting Star","Doji"].includes(event.kind));
+ const visibleEvents=[...(smcOn?structureEvents:[]),...(patternsOn?patternEvents:[])];
  const area=chartGeometry(dimensions.width,dimensions.height,showVolume,Number(rsiOn)+Number(macdOn));
  const {width,height,left,right,top,priceBottom,volumeBottom,finalBottom,indicatorHeight}=area;
  const visibleCount=count??(preset&&!replay?Math.max(1,rangeCount(source,preset)):Math.min(area.capacity,replay?source.length:bars.length||source.length));
@@ -117,7 +120,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",preset
   if(key==="sma20"||key==="ema20"||key==="ema50")overlaySeries.push({label,values:studies[key],color});
   if(key==="bollinger")overlaySeries.push({label:"BB upper",values:studies.bollinger.upper,color,dash:"4 3"},{label:"BB middle",values:studies.bollinger.middle,color},{label:"BB lower",values:studies.bollinger.lower,color,dash:"4 3"});
  }
- const overlays=[...overlaySeries.flatMap(s=>s.values.slice(studyStart,studyEnd).filter((n):n is number=>n!==null)),...(smcOn?smc.events.map(event=>event.level):[])];
+ const overlays=[...overlaySeries.flatMap(s=>s.values.slice(studyStart,studyEnd).filter((n):n is number=>n!==null)),...visibleEvents.map(event=>event.level)];
  const lo=visual.length?Math.min(...visual.map(b=>b.low),...overlays):0,hi=visual.length?Math.max(...visual.map(b=>b.high),...overlays):1;
  const pad=Math.max((hi-lo)*.085,hi*.0002,1e-10);
  const min=axis==="log"?Math.max(lo*.0001,lo-pad,1e-12):Math.max(0,lo-pad),max=hi+pad;
@@ -209,7 +212,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",preset
       </g>)}
       {(mode==="line"||mode==="area")&&<>{mode==="area"&&<polygon points={x(0)+","+priceBottom+" "+visible.map((b,i)=>x(i)+","+y(b.close)).join(" ")+" "+x(visible.length-1)+","+priceBottom} fill={`url(#${id+"area"})`}/>}<polyline points={visible.map((b,i)=>x(i)+","+y(b.close)).join(" ")} fill="none" stroke="var(--chart-line)" strokeWidth="2"/>{visible.length===1&&<circle cx={x(0)} cy={y(last.close)} r="3" fill="var(--chart-line)"/>}</>}
       {overlaySeries.map(s=><path key={s.label} d={linePath(s.values,studyStart,studyEnd,x,y)} fill="none" stroke={s.color} strokeWidth="1.4" strokeDasharray={s.dash}/>)}
-      {smcOn&&smc.events.map((event,i)=><g key={event.kind+":"+event.index+":"+i} pointerEvents="none"><line x1={left} x2={right} y1={y(event.level)} y2={y(event.level)} stroke={event.direction==="bullish"?"#16a36a":"#dc5360"} strokeDasharray="5 4" strokeWidth="1.3" opacity=".9"/><text x={left+6} y={y(event.level)-4} fontSize="10" fill={event.direction==="bullish"?"#16a36a":"#dc5360"}>{event.kind}</text></g>)}
+      {visibleEvents.map((event,i)=><g key={event.kind+":"+event.index+":"+i} pointerEvents="none"><line x1={left} x2={right} y1={y(event.level)} y2={y(event.level)} stroke={event.direction==="bullish"?"#16a36a":event.direction==="bearish"?"#dc5360":"#94a3b8"} strokeDasharray="5 4" strokeWidth="1.3" opacity=".9"/><text x={left+6} y={y(event.level)-4} fontSize="10" fill={event.direction==="bullish"?"#16a36a":event.direction==="bearish"?"#dc5360":"#94a3b8"}>{event.kind}</text></g>)}
       {showDrawings&&!replay&&drawings.map(drawingNode)}{draft&&drawingNode(draft,"draft")}
       </g>
       {showVolume&&visible.map((b,i)=><rect key={b.timestamp+":"+i} x={x(i)-candleWidth/2} y={volumeBottom-b.volume/maxVol*volumeHeight} width={candleWidth} height={b.volume/maxVol*volumeHeight} fill={tone(b)} opacity=".47"/>)}
