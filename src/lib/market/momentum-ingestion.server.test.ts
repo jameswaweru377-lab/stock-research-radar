@@ -12,7 +12,8 @@ describe("scheduled IEX scan",()=>{
  it("accepts regular-session quarter-hour slots after sufficient closed bars; no weekends or open bell",()=>{
   expect(momentumScanSlot(now)).toBe("2026-12-03T15:00:00.000Z");
   expect(momentumScanSlot(new Date("2026-12-03T14:30:00Z"))).toBeNull();
-  expect(momentumScanSlot(new Date("2026-12-03T15:08:00Z"))).toBeNull();
+  expect(momentumScanSlot(new Date("2026-12-03T15:08:00Z"))).toBe("2026-12-03T15:00:00.000Z");
+  expect(momentumScanSlot(new Date("2026-12-03T15:14:59Z"))).toBe("2026-12-03T15:00:00.000Z");
   expect(momentumScanSlot(new Date("2026-12-05T15:00:00Z"))).toBeNull();
  });
  it("selects directional movers on completed bars only, bounded and with prior candidates",()=>{
@@ -53,6 +54,7 @@ describe("scheduled IEX scan",()=>{
 
 it("uses bounded, unadjusted IEX histories, rejects unfinished bars and skips instruments with a split",async()=>{
  const {fetchMomentumObservations}=await import("./momentum-ingestion.server");
+ let currentPages=0;
  const fetcher=vi.fn(async(input:URL|string|Request)=>{
   const u=new URL(String(input)),syms=u.searchParams.get("symbols");
   if(u.pathname.includes("corporate-actions"))return Response.json({corporate_actions:{forward_splits:[{symbol:"BBB",ex_date:"2026-12-02"}]},next_page_token:null});
@@ -62,12 +64,19 @@ it("uses bounded, unadjusted IEX histories, rejects unfinished bars and skips in
   }
   const start=Date.parse(u.searchParams.get("start")!);const end=Date.parse(u.searchParams.get("end")!);
   const count=Math.min(31,(end-start)/60000+1);
-  return Response.json({bars:{AAA:Array.from({length:count},(_,i)=>({t:new Date(start+i*60000).toISOString(),o:10,h:11,l:9,c:10.1,v:1000}))},next_page_token:null});
+  const bars=Array.from({length:count},(_,i)=>({t:new Date(start+i*60000).toISOString(),o:10,h:11,l:9,c:10.1,v:1000}));
+  if(start===Date.parse("2026-12-03T14:30:00Z")){
+   currentPages++;
+   if(u.searchParams.get("page_token")==="current-page-2")return Response.json({bars:{AAA:bars.slice(15)},next_page_token:null});
+   return Response.json({bars:{AAA:bars.slice(0,15)},next_page_token:"current-page-2"});
+  }
+  return Response.json({bars:{AAA:bars},next_page_token:null});
  });
  const rows=await fetchMomentumObservations(["AAA","BBB"],now,{env:{ALPACA_API_KEY:"fixture",ALPACA_API_SECRET:"fixture"},fetcher:fetcher as typeof fetch});
- expect(rows.map(x=>x.symbol)).toEqual(["AAA"]);expect(rows[0].sessionBars).toHaveLength(30);expect(fetcher).toHaveBeenCalledTimes(11);
+ expect(rows.map(x=>x.symbol)).toEqual(["AAA"]);expect(rows[0].sessionBars).toHaveLength(30);expect(fetcher).toHaveBeenCalledTimes(12);
+ expect(currentPages).toBe(2);
  expect(await fetchMomentumObservations([],now,{env:{ALPACA_API_KEY:"fixture",ALPACA_API_SECRET:"fixture"},fetcher:fetcher as typeof fetch})).toEqual([]);
- expect(fetcher).toHaveBeenCalledTimes(11);
+ expect(fetcher).toHaveBeenCalledTimes(12);
 });
 
 it("pre-screens lower-ranked fresh stocks when the top candidates lack six contiguous bars or are below the existing price gate",async()=>{

@@ -59,6 +59,19 @@ describe("Momentum signal storage bridge", () => {
     expect(String(fetcher.mock.calls[0][0])).toContain("/rest/v1/rpc/radar_momentum_read");
   });
 
+  it("accepts the full bounded 100-signal response without truncating persisted history", async () => {
+    const signals = Array.from({ length: 100 }, (_, index) => ({
+      ...signal,
+      symbol: "T" + String(index).padStart(3, "0"),
+      features: { evidence: "x".repeat(3000) },
+    }));
+    const payload = { ...readPayload, signals };
+    const fetcher = vi.fn(async () => new Response(JSON.stringify(payload), { status: 200 }));
+    const result = await readMomentumSignals({ config, fetcher, clock: () => new Date("2026-11-30T16:00:00.000Z") });
+    expect(result.status).toBe("ready");
+    expect(result.signals).toHaveLength(100);
+  });
+
   it("returns unavailable rather than trusting malformed database output", async () => {
     const fetcher = vi.fn(async () => new Response(JSON.stringify({ ...readPayload, signals: "not-an-array" }), { status: 200 }));
     const result = await readMomentumSignals({ config, fetcher });

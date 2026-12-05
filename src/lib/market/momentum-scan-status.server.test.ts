@@ -15,4 +15,12 @@ describe("scan ledger status",()=>{
   expect(await claimMomentumScan(scan.slot,{config,fetcher})).toBe("already-run");
   expect(JSON.parse(fetcher.mock.calls[1][1].body)).toEqual({p_slot:scan.slot,p_token:config.token});
  });
+
+ it("accepts the expanded scan bounds while rejecting counts beyond the database contract",async()=>{
+  const expanded={slot:"2026-12-03T15:30:00Z",status:"completed",universe:30000,requested:10000,fresh:9000,candidates:12,assessed:12,detected:8,stored:8,completedAt:"2026-12-03T15:30:15Z"};
+  const fetcher=vi.fn().mockResolvedValueOnce(Response.json(expanded)).mockResolvedValueOnce(Response.json({...expanded,candidates:13}));
+  expect(await readMomentumScanStatus({config,fetcher})).toMatchObject({status:"ready",scan:{universe:30000,requested:10000,candidates:12,assessed:12}});
+  expect(await readMomentumScanStatus({config,fetcher})).toEqual({status:"unavailable",scan:null});
+ });
+
 });

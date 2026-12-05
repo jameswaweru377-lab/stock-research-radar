@@ -1,6 +1,6 @@
 # Momentum Radar
 
-Last audited: 2026-12-01
+Last audited: 2026-12-05
 Production host: https://stock-research-radar.jameswaweru377.workers.dev
 Page: /momentum-radar
 Main navigation label: Momentum Radar
@@ -15,24 +15,22 @@ Momentum Radar is intended to identify unusual price and volume activity early, 
 
 ## Current implementation
 
-The following UI is present in the main GitHub branch:
+The main branch contains an end-to-end deterministic detection and persistence pipeline:
 
-- Dedicated /momentum-radar page and main navigation entry.
-- All-eligible-US-equities coverage is the intended target, including small caps subject to balanced liquidity/risk filters.
-- Early-momentum alert timing is the selected preference.
-- Five lifecycle stages: unusual activity, early momentum, confirmed breakout, overextended, momentum reversal.
-- UI tabs, scanner preference controls and explanatory indicator sections.
-- The UI reports the scheduled ingestion status and shows no fabricated opportunities.
+- A dedicated `/momentum-radar` page and navigation entry.
+- Five lifecycle stages: unusual activity, early momentum, confirmed breakout, overextended and momentum reversal.
+- A private owner-session API backed by restricted Supabase RPCs.
+- Durable per-session signal rows, stage-transition events, scan-run coverage metrics, delayed SIP outcomes and research snapshots. Private tables use RLS, no direct client table grants and 60-day retention.
+- The page reads persisted signals, refreshes every 10 seconds during regular market hours, slows to 60 seconds outside the session, and pauses polling while hidden. During an active session it no longer presents the previous session's signals as today's feed.
+- A scheduled Alpaca ingestion path scans the supported active US common-equity directory through IEX. It is market-wide by symbol discovery, not consolidated by trading venue.
+- Discovery screens up to 50 fresh symbols, builds history for up to 30, and fully assesses up to 12. It retains up to two prior current-session candidates and prioritizes selected SIP gainers when that optional feed is available.
+- The asset directory is filtered for tradable US common/ordinary shares, including supported class shares and ADRs. The name-based security filter remains a heuristic. The scan has a 10,000-symbol request cap and rotates the directory only if the eligible universe exceeds that cap.
+- Latest IEX bars are requested in 300-symbol batches with bounded concurrency and a 120-second freshness gate. Minute-bar history follows Alpaca pagination with a four-page ceiling and fails closed if a request remains incomplete.
+- Baselines use up to seven prior regular sessions, require at least five valid same-time-of-day sessions, and include prior daily dollar-volume evidence. Missing spread data remains unknown; IEX-only liquidity remains explicitly partial-venue.
+- The 15-minute scan schedule uses Vercel Schedules with a 15-minute Hobby jitter window. A private quarter-hour claim prevents duplicate runs. The schedule does not depend on opening the UI.
+- The existing feed-health diagnostic reports IEX freshness, SIP entitlement and corporate-action access without exposing credentials.
 
-The page now reads a private persisted-signal API at `/api/momentum-radar`. It refreshes every 10 seconds during regular market hours, slows to 60 seconds outside the session, and pauses polling while the tab is hidden. It displays real stored signals, stage transitions and risk flags; it never invents sample opportunities. The backend read path is owner-session protected and the storage bridge uses the existing `RADAR_STUDIO_REPORT_TOKEN` capability through restricted Supabase RPCs. The Supabase migration `drizzle/0016_momentum_signal_store.sql` is applied. Private tables `radar_momentum_private.signals` and `signal_events` have RLS enabled, no direct API table grants, a 60-day retention window, and unique per-session stage-transition keys. Invalid tokens were tested and rejected. The server-side writer `recordMomentumAssessments` is ready for the scanner to call, and the scheduled ingestion job now calls it. An owner-only `GET /api/momentum-radar/feed-health` diagnostic probes IEX latest-bar access, SIP entitlement and the Alpaca corporate-actions endpoint using the credentials configured on the deployed server. It returns entitlement/freshness status and never returns keys. The page runs this diagnostic automatically on load and retains a manual recheck button. The result explicitly distinguishes single-venue IEX access, SIP entitlement and corporate-action access. Browser push delivery is not enabled. A first deterministic, pure TypeScript assessment module now exists at `src/lib/market/momentum-engine.ts`, with unit tests at `src/lib/market/momentum-engine.test.ts`. It accepts a contiguous rolling window of one-minute bars, the declared regular-session open, cumulative session volume and typical-dollar-volume totals, plus externally calculated same-time-of-day volume, average dollar-volume and spread inputs. This lets the ingestion worker retain a rolling feature window while preserving true full-session VWAP and relative volume. It can assess unusual activity after six complete session bars, adds 15-minute features after 16 bars, and adds 60-minute features after 61 bars. It computes 1m/5m/15m/60m returns when each window is available, 5m acceleration, relative volume, session VWAP, RSI14 when available, previous-15m high, a component score and risk flags. `src/lib/market/momentum-baseline.ts` now calculates a no-lookahead same-time-of-day cumulative-volume median from prior sessions and an average daily dollar-volume estimate from prior daily bars. It requires at least five valid prior sessions and marks the liquidity source as single-venue. `src/lib/market/momentum-input.ts` validates the latest bar's freshness, builds a contiguous rolling feature window, and preserves full-session cumulative volume and dollar volume for VWAP and relative-volume calculations. `src/lib/market/momentum-scan.server.ts` orchestrates validated candidate observations, computes deterministic stages, and writes signals in bounded 100-record batches with explicit partial-failure reporting. It is ready for a provider ingestion adapter but does not fetch market data or run on a schedule. Missing spread quotes are labelled `spread-unavailable`, not falsely labelled as a measured wide spread. Partial-venue volume is labelled `liquidity-estimate-incomplete`; a low IEX-only dollar-volume estimate does not automatically exclude a small-cap candidate. It classifies unusual activity, early momentum, confirmed breakout, overextension and reversal. Extreme hourly volatility remains visible with a caution flag rather than being silently filtered out. It makes no provider calls and is not connected to the page or a live feed. Its thresholds are initial engineering defaults that require historical calibration before production use.
-
-## Completion estimate
-
-**30% engineering completion**, assessed 2026-12-01. This is an implementation estimate, not model accuracy.
-
-Completed: route, navigation, signal lifecycle UI, deterministic assessment engine, initial unit tests, private Supabase signal/event tables, token-protected RPCs, server-side storage bridge, authenticated read API, UI integration, session-aware polling, and duplicate stage-transition suppression. GitHub CI passed typecheck, lint, Vitest, Next.js build and Python tests on commit `6189922`.
-
-Remaining research: broaden point-in-time mover validation, shadow monitor coverage, and evaluate thresholds across different market regimes. AI catalyst enrichment and push delivery remain outside this no-cost research release.
+The Supabase signal store, scan ledger and outcome/research stores are private and token-gated. The scanner does not place orders or generate automatic BUY/SELL actions. Browser push delivery and AI catalyst enrichment are not part of this implementation. IEX detection is not consolidated SIP coverage, and the initial scoring thresholds are not calibrated predictive probabilities.
 
 ## Agreed operating preferences
 
@@ -68,14 +66,12 @@ Remaining research: broaden point-in-time mover validation, shadow monitor cover
 
 ## Next implementation order
 
-1. Verify the Cloudflare Worker's Alpaca feed entitlement without exposing keys or upgrading the plan.
-2. Implement and test the scheduled IEX latest-bar ingestion path, including asset classification, request batching and stale-bar rejection.
-3. Add a bounded minute-bar history store and same-time-of-day cumulative-volume baselines.
-4. Connect validated assessments to the private signal writer and test repeated polls for idempotent stage transitions.
-5. Add news/SEC evidence enrichment for shortlisted candidates.
-6. Implement browser push subscription and deduplicated notifications.
-7. Backtest and run paper/shadow monitoring before calling signals reliable.
-8. Add operational metrics for data lag, symbol coverage, stale-bar percentage, API errors, candidate counts and notification delivery.
+1. Verify the first production scan after the updated deployment. Check requested, fresh, screened, assessed, detected and stored counts, plus schedule timing and API pagination.
+2. Compare the live eligible-symbol directory against a point-in-time security master. Measure false inclusions and exclusions, especially class shares, ADRs, recent listings and small caps.
+3. Build a broader point-in-time market-wide mover cohort. Measure missed movers, detection lead time, stale-bar coverage and false-positive rates across liquidity and market-cap groups.
+4. Keep the thresholds fixed for a holdout period. Report results by market regime before considering calibration changes.
+5. Consider news/SEC evidence enrichment and browser push only as separate, explicitly approved work. They must not delay deterministic detection.
+6. Keep Momentum Radar research-only. No automatic orders, broker actions or paid market-data subscription.
 
 ## Related work: Macro Risk Monitor
 
@@ -92,11 +88,15 @@ Potential indicators:
 Potential output: risk-on, caution or risk-off regime with source timestamps and confidence/coverage. This could contextualize Momentum Radar scores and alerts, but must not suppress individual signals without a documented rule. Validate data availability and cost before implementation.
 
 
-## Bounded IEX scheduled ingestion (2026-12-03)
+## Bounded IEX scheduled ingestion (updated 2026-12-05)
 
-Cloudflare dispatches a token-authenticated quarter-hour command to the existing processing API after capability readiness. One private, RLS-protected durable claim per regular-session slot prevents duplicates. Schedule starts 15 minutes after open and stops at close, including early closes and exchange holidays. No scans or alerts are triggered by opening the UI. The existing coordinator must be enabled and have its existing scoped report credential. The API uses the existing Alpaca and Supabase configuration.
+Vercel Schedules dispatches the owner-protected `GET /api/studio/momentum-cron` path every 15 minutes on weekdays during the UTC window covering US regular sessions. The Hobby schedule uses a 15-minute jitter window. The application maps each dispatch to the current UTC quarter-hour, and the private scan claim accepts that bounded delay while preventing duplicate claims. The exchange calendar remains authoritative: no provider work occurs before the first 15 completed regular-session minutes, after the regular close, on weekends or on exchange holidays. Opening the UI never triggers a scan.
 
-Discovery requests completed latest IEX minute bars for at most 4,500 verified eligible directory symbols per slot in batches of 300 (rotating when larger). Rank by absolute one-minute log price return times log(1 + observed dollar turnover); retain up to two prior same-session signals and assess no more than six candidates. Require fresh completed bars, at least six consecutive bars, validated corporate-action coverage and at least five of the preceding seven valid same-time-of-day IEX volume and daily dollar-volume baseline sessions. Shortened sessions are not used beyond their close. The spread is unknown and liquidity is partial-venue; the engine preserves those risks. No simulated market data, trade execution, alerts, or paid subscription. Discovery is not consolidated and does not track each symbol continuously. The top-ten common-stock monitor remains separate. Empty results are normal; the private status panel shows actual requested/fresh/assessed/detected/stored counts, status, and latest slot timestamp.
+The active Alpaca US-equity directory is filtered to eligible tradable common/ordinary shares. The scanner requests up to 10,000 symbols per slot in 300-symbol latest-bar batches with bounded concurrency. If the eligible directory exceeds the safety cap, the scanner rotates the requested slice between slots. The current production ledger before this update reported 3,487 eligible symbols in its latest recorded scan; this is a point-in-time observation, not a permanent universe size.
+
+For each slot, discovery ranks fresh completed IEX bars and screens up to 50 candidates. The history stage builds current and prior-session context for up to 30 symbols. The deterministic engine fully assesses up to 12 observations. Alpaca minute-bar history is paginated with a four-page hard limit; incomplete pagination invalidates the affected history request instead of silently using a partial page. Historical baselines require at least five of the preceding seven valid same-time-of-day sessions. Corporate-action checks, six contiguous current bars, session freshness and shortened-session boundaries remain enforced.
+
+The private scan ledger stores actual universe, requested, fresh, candidate, assessed, detected and stored counts. The signal store retains current-session signal state and deduplicated stage-transition events. The API exposes the latest persisted session, scan status and delayed outcome evidence only to the verified owner. On an active session it returns an empty current-session feed rather than showing yesterday's signals as if they were current. No simulated data, order execution, automatic trade alerts or paid data subscription is used. Detection uses IEX single-venue bars, not consolidated US market volume; the separate Market Movers feed may provide SIP gainers as a bounded prioritization input when available.
 
 ### Fixed-cohort historical diagnostic
 
@@ -121,7 +121,7 @@ IEX input: 123,520 one-minute bars in 17 regular sessions, Nov 9 to Dec 2, 2026.
 | Overextended | 34 | 12 | 22 | 0 | -0.012 | -0.260 |
 | Other eligible assessments | 1294 | 604 | 684 | 6 | -0.012 | -0.031 |
 
-The separate positive cohort mover selection yielded unusual 6/8 positive, early 1/1 positive, no breakouts, reversal 1 positive/1 negative/1 flat, overextended 20/37 positive. This is not the actual historical market-wide ranking. Results do not establish a reliable predictive edge; keep formulas unchanged. The wider screen screens up to 18 fresh symbols, then histories for up to 12, then assesses up to six. Provider historical request count remains capped at ten per scan; payload sizes increase. Replay API: `replayMomentumCohort(sessions,daily,testDates,symbols,{mode:"coverage",outcomeSessions:sip})`, with date/symbol keyed normalized raw minute bars and symbol-keyed daily bars. No raw licensed data checked into the repository.
+The separate positive cohort mover selection yielded unusual 6/8 positive, early 1/1 positive, no breakouts, reversal 1 positive/1 negative/1 flat, overextended 20/37 positive. This is not the actual historical market-wide ranking. Results do not establish a reliable predictive edge; keep formulas unchanged. The current scanner screens up to 50 fresh symbols, builds histories for up to 30, and assesses up to 12. Alpaca minute-bar pagination is bounded to four pages per request. The historical replay figures above were produced by earlier six-assessment versions and must not be presented as validation of the expanded scanner. Replay API: `replayMomentumCohort(sessions,daily,testDates,symbols,{mode:"coverage",outcomeSessions:sip})`, with date/symbol keyed normalized raw minute bars and symbol-keyed daily bars. No raw licensed data checked into the repository.
 
 New recorded stage transitions have delayed SIP research outcomes, using the first complete minute after actual recorded time, measured only after the 15-minute horizon is at least 15 minutes old. A scheduled scan processes up to 12 due events in four time groups, at least 32 minutes after recording; next slot may add delay. Outcomes cannot cross regular-session close; missing/duplicate bars invalidate affected horizon. Provider failures retry on future scans; unavailable moments remain N/A, never fabricated. Rows are immutable, private, RLS-enabled, and token-gated with fixed search paths. No orders, notifications, or automatic strategies are enabled.
 
@@ -134,7 +134,7 @@ The IEX Market Movers listing, consolidated SIP mover classification and schedul
 
 The 13 versioned pattern rules run independently of paper BUY/SELL decisions. Pattern detections use contiguous completed regular-session IEX 1- and aligned 5-minute candles, with prior trend, ATR-scaled distance and wick/body checks. See the [design](superpowers/specs/2026-12-03-classical-patterns-design.md) for rule geometry and source references. Doji is neutral. Stars distinguish strict body gaps from intraday adaptations. Chart breakouts require a close through a prior level; flags also require volume expansion. Pattern evidence becomes unavailable on stale or broken source data.
 
-Discovery still requests at most 4,500 eligible instruments and screens 18/12/6 candidates every 15 minutes. The mixed discovery lane reserves up to two of the six priority positions for high observed one-minute dollar turnover, while retaining price-velocity leaders and up to two prior current-session candidates. This is a candidate-diversification hypothesis, not a calibrated improvement. The original historical replay modes retain their original discovery ordering; `mode:"mixed"` evaluates the new lane. The only added provider request per scheduled scan is optional same-venue premarket context, bounded to 12 symbols and 330 minutes. It never drives a paper action or score. The scanner still runs only during regular hours, records 2- and 5-session raw price changes against actual prior trading sessions (if present), and premarket observed volume, bar count and change from first observed trade. Premarket history is partial-venue, not an active premarket monitoring schedule. The top-ten monitor uses the existing two-second sampled snapshots; pattern geometry updates on candle close.
+Discovery now requests up to 10,000 eligible instruments and screens 50/30/12 candidates every 15 minutes. The mixed discovery lane reserves positions for high observed one-minute dollar turnover and optional SIP gainers, while retaining price-velocity leaders and up to two prior current-session candidates. This is a candidate-diversification hypothesis, not a calibrated improvement. The original historical replay modes retain their original discovery ordering; `mode:"mixed"` evaluates the new lane. Same-venue premarket context is bounded to 30 symbols and 330 minutes. It never drives a paper action or score. The scanner still runs only during regular hours, records 2- and 5-session raw price changes against actual prior trading sessions (if present), and premarket observed volume, bar count and change from first observed trade. Premarket history is partial-venue, not an active premarket monitoring schedule. The top-ten monitor uses the existing two-second sampled snapshots; pattern geometry updates on candle close.
 
 ### Actual causal replay
 

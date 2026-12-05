@@ -9,7 +9,7 @@ import {momentumScanSlot,regularSessionBounds} from "./momentum-scan-slot";
 import {claimMomentumScan,completeMomentumScan,type ScanMetrics,type ScanResult} from "./momentum-scan-status.server";
 import {DEFAULT_MOMENTUM_THRESHOLDS,type MomentumBar,type MomentumSessionContext} from "./momentum-engine";
 export {momentumScanSlot} from "./momentum-scan-slot";
-const MAX_UNIVERSE=10000,MINUTE=60000;
+const MAX_UNIVERSE=10000,MINUTE=60000,MAX_MINUTE_BAR_PAGES=4;
 export const MAX_CANDIDATES=12,MAX_DISCOVERY_CANDIDATES=50,MAX_HISTORY_CANDIDATES=30;
 type Hist=Record<string,MomentumBar[]>;
 type Prior=Record<string,HistoricalMomentumSession[]>;
@@ -83,11 +83,28 @@ function parseBar(v:unknown):MomentumBar|null{
  return {timestamp:new Date(r.t).toISOString(),open:r.o,high:r.h,low:r.l,close:r.c,volume:r.v};
 }
 async function minuteBars(symbols:string[],start:number,end:number,auth:Auth,fetcher:typeof fetch,feed:"iex"|"sip"="iex"):Promise<Hist>{
- const payload=await ask("/v2/stocks/bars",{symbols:symbols.join(","),timeframe:"1Min",start:new Date(start).toISOString(),end:new Date(feed==="sip"?end-1:end).toISOString(),limit:"10000",feed,adjustment:"raw",sort:"asc"},auth,fetcher,feed==="sip"?256000:2000000);
- const raw=record(payload?.bars);if(!raw||payload?.next_page_token!==null)throw Error("Incomplete provider history");
+ const params={symbols:symbols.join(","),timeframe:"1Min",start:new Date(start).toISOString(),end:new Date(feed==="sip"?end-1:end).toISOString(),limit:"10000",feed,adjustment:"raw",sort:"asc"};
+ const collected:Record<string,unknown[]>=Object.create(null);
+ let pageToken:string|null=null,complete=false;
+ for(let page=0;page<MAX_MINUTE_BAR_PAGES;page++){
+  const payload=await ask("/v2/stocks/bars",{...params,...(pageToken?{page_token:pageToken}:{})},auth,fetcher,feed==="sip"?256000:2000000);
+  const raw=record(payload?.bars);if(!raw)throw Error("Incomplete provider history");
+  for(const symbol of symbols){
+   const rows=raw[symbol];if(rows===undefined)continue;
+   if(!Array.isArray(rows)||rows.length>391)throw Error("Invalid provider minute-bar page");
+   const prior=collected[symbol]??[];
+   if(prior.length+rows.length>391)throw Error("Provider minute-bar count exceeded a regular session");
+   prior.push(...rows);collected[symbol]=prior;
+  }
+  const next=payload?.next_page_token;
+  if(next===null){complete=true;break;}
+  if(typeof next!=="string"||!next.trim())throw Error("Invalid provider pagination token");
+  pageToken=next;
+ }
+ if(!complete)throw Error("Provider minute-bar history exceeded the bounded page limit");
  const result:Hist={};
  for(const symbol of symbols){
-  const rows=raw[symbol];if(!Array.isArray(rows)||rows.length>391)continue;
+  const rows=collected[symbol]??[];if(rows.length>391)continue;
   const bars=rows.map(parseBar);
   if(bars.some(b=>!b))continue;
   const filtered=(bars as MomentumBar[]).filter(b=>{const t=Date.parse(b.timestamp);return t>=start&&t+MINUTE<=end&&t%MINUTE===0;}).sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp));
@@ -166,13 +183,13 @@ export async function runMarketMomentumScan(deps:Deps={}):Promise<ScanResult>{
   const date=marketSessionDate(now)!,bounds=regularSessionBounds(date)!;
   const directory=await (deps.loadUniverse??getCachedAlpacaMomentumUniverse)();
   if(directory.status==="ok"){
-   metrics.universe=directory.symbols.length;
    // Scan the full supported US common-equity universe. Rotate only if it exceeds the hard safety cap.
    const offset=Math.floor(Date.parse(slot)/(15*MINUTE))*MAX_UNIVERSE%Math.max(1,directory.symbols.length);
    const baseSymbols=directory.symbols.length<=MAX_UNIVERSE?directory.symbols:[...directory.symbols.slice(offset),...directory.symbols.slice(0,offset)].slice(0,MAX_UNIVERSE);
    let prioritySymbols:string[]=[];
    try{const movers=await(deps.loadMovers??(()=>getAlpacaMarketMovers(now)))();if(movers.status==="ok"&&movers.feed==="SIP"&&movers.commonStocks?.status==="ready")prioritySymbols=movers.commonStocks.gainers.slice(0,50).map(row=>row.symbol);}catch{/* The full universe scan remains available if SIP ranking is down. */}
    const symbols=[...new Set([...prioritySymbols,...baseSymbols])].slice(0,MAX_UNIVERSE);
+   metrics.universe=Math.max(directory.symbols.length,symbols.length);
    metrics.requested=symbols.length;
    if(symbols.length){
     const latest=await (deps.loadLatest??((s,start)=>getAlpacaLatestMomentumBars(s,start,{clock:()=>now})))(symbols,new Date(bounds.start).toISOString());
