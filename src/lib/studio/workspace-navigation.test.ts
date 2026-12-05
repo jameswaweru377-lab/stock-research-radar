@@ -7,7 +7,7 @@ describe("research studio workspace navigation", () => {
   it.each([
     ["/screener", "research"], ["/stocks/ANF", "research"], ["/discover/ANF", "research"],
     ["/calendar", "research"], ["/developments", "research"], ["/research-board", "research"],
-    ["/history", "research"], ["/market-analysis", "market"], ["/market-discovery", "market"],
+    ["/history", "research"], ["/market-analysis", "market"], ["/crypto-markets", "market"], ["/market-discovery", "market"],
     ["/market-data", "market"], ["/data-coverage", "market"], ["/watchlist", "watchlist"],
     ["/portfolio", "portfolio"], ["/reports", "reports"], ["/nightly", "reports"],
     ["/strategy-lab", "reports"], ["/notifications", "settings"], ["/account", "settings"],
