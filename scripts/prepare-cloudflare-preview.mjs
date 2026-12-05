@@ -19,5 +19,8 @@ if (WORKERS_CI === "1" && WORKERS_CI_BRANCH && WORKERS_CI_BRANCH !== "main") {
   writeFileSync("wrangler.jsonc", JSON.stringify(config, null, 2) + "\n");
   writeFileSync("open-next.config.ts",
     'import { defineCloudflareConfig } from "@opennextjs/cloudflare";\nexport default defineCloudflareConfig();\n');
-  execFileSync("npx", ["opennextjs-cloudflare", "build", "--skipNextBuild"], { stdio: "inherit" });
+  execFileSync("npx", ["opennextjs-cloudflare", "build"], {
+    stdio: "inherit",
+    env: { ...process.env, WORKERS_CI_BRANCH: "" },
+  });
 }
