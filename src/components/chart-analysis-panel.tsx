@@ -1,8 +1,8 @@
 "use client";
 import {useMemo,useState} from "react";
-import type {ChartBar} from "@/lib/market/chart-intervals";
-import {analyzeChart} from "@/lib/market/chart-analysis";
-import {runChartBacktest,type BacktestHorizon} from "@/lib/market/chart-backtest";
+import type {ChartBar} from "../lib/market/chart-intervals";
+import {analyzeChart} from "../lib/market/chart-analysis";
+import {runChartBacktest,type BacktestHorizon} from "../lib/market/chart-backtest";
 const patternKinds:readonly string[]=["Morning Star","Evening Star","Bullish Engulfing","Bearish Engulfing","Hammer","Shooting Star","Doji"];
 const features=["Candlestick patterns","Market structure","Liquidity sweeps","Fair Value Gaps","Order Blocks","EMA trend","RSI","Relative volume"] as const;
 type Feature=typeof features[number];
