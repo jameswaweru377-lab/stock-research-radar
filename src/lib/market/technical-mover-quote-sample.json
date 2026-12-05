@@ -1,0 +1,156 @@
+{
+  "source": "Alpaca historical IEX quotes",
+  "description": "Predeclared one-second windows. Event-weighted quote spread, not time weighted or NBBO; not matched to modeled entries. Includes only noncrossed positive bid/ask. No fee or borrow evidence.",
+  "rows": [
+    {
+      "symbol": "NVDA",
+      "start": "2026-08-31T15:00:00Z",
+      "quoteEvents": 317,
+      "validSpreads": 317,
+      "medianBps": 0.9102494083370568,
+      "p90Bps": 1.8204159650476512,
+      "pagination": false,
+      "error": false
+    },
+    {
+      "symbol": "IONQ",
+      "start": "2026-08-31T15:00:00Z",
+      "quoteEvents": 67,
+      "validSpreads": 67,
+      "medianBps": 5.050505050504046,
+      "p90Bps": 7.574801161468003,
+      "pagination": false,
+      "error": false
+    },
+    {
+      "symbol": "RETO",
+      "start": "2026-08-31T15:00:00Z",
+      "quoteEvents": 0,
+      "validSpreads": 0,
+      "medianBps": null,
+      "p90Bps": null,
+      "pagination": false,
+      "error": false
+    },
+    {
+      "symbol": "TSLA",
+      "start": "2026-08-31T15:00:00Z",
+      "quoteEvents": 5,
+      "validSpreads": 5,
+      "medianBps": 178.58133215018574,
+      "p90Bps": 179.13096525524878,
+      "pagination": false,
+      "error": false
+    },
+    {
+      "symbol": "SOFI",
+      "start": "2026-08-31T15:00:00Z",
+      "quoteEvents": 39,
+      "validSpreads": 39,
+      "medianBps": 5.5975370836840534,
+      "p90Bps": 5.5975370836840534,
+      "pagination": false,
+      "error": false
+    },
+    {
+      "symbol": "NVDA",
+      "start": "2026-09-02T17:00:00Z",
+      "quoteEvents": 58,
+      "validSpreads": 58,
+      "medianBps": 1.7716361059447454,
+      "p90Bps": 19.91106391451466,
+      "pagination": false,
+      "error": false
+    },
+    {
+      "symbol": "IONQ",
+      "start": "2026-09-02T17:00:00Z",
+      "quoteEvents": 23,
+      "validSpreads": 23,
+      "medianBps": 2.6928773394366523,
+      "p90Bps": 5.386479935363083,
+      "pagination": false,
+      "error": false
+    },
+    {
+      "symbol": "RETO",
+      "start": "2026-09-02T17:00:00Z",
+      "quoteEvents": 0,
+      "validSpreads": 0,
+      "medianBps": null,
+      "p90Bps": null,
+      "pagination": false,
+      "error": false
+    },
+    {
+      "symbol": "TSLA",
+      "start": "2026-09-02T17:00:00Z",
+      "quoteEvents": 2,
+      "validSpreads": 2,
+      "medianBps": 20.895100945927126,
+      "p90Bps": 20.895100945927126,
+      "pagination": false,
+      "error": false
+    },
+    {
+      "symbol": "SOFI",
+      "start": "2026-09-02T17:00:00Z",
+      "quoteEvents": 0,
+      "validSpreads": 0,
+      "medianBps": null,
+      "p90Bps": null,
+      "pagination": false,
+      "error": false
+    },
+    {
+      "symbol": "NVDA",
+      "start": "2026-09-04T19:30:00Z",
+      "quoteEvents": 97,
+      "validSpreads": 97,
+      "medianBps": 0.8700948403380419,
+      "p90Bps": 1.3051706510626757,
+      "pagination": false,
+      "error": false
+    },
+    {
+      "symbol": "IONQ",
+      "start": "2026-09-04T19:30:00Z",
+      "quoteEvents": 10,
+      "validSpreads": 10,
+      "medianBps": 5.083884087443601,
+      "p90Bps": 7.626795474768308,
+      "pagination": false,
+      "error": false
+    },
+    {
+      "symbol": "RETO",
+      "start": "2026-09-04T19:30:00Z",
+      "quoteEvents": 0,
+      "validSpreads": 0,
+      "medianBps": null,
+      "p90Bps": null,
+      "pagination": false,
+      "error": false
+    },
+    {
+      "symbol": "TSLA",
+      "start": "2026-09-04T19:30:00Z",
+      "quoteEvents": 19,
+      "validSpreads": 19,
+      "medianBps": 7.0451311098899545,
+      "p90Bps": 7.327039594194473,
+      "pagination": false,
+      "error": false
+    },
+    {
+      "symbol": "SOFI",
+      "start": "2026-09-04T19:30:00Z",
+      "quoteEvents": 0,
+      "validSpreads": 0,
+      "medianBps": null,
+      "p90Bps": null,
+      "pagination": false,
+      "error": false
+    }
+  ]
+}
