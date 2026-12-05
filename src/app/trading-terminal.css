@@ -100,7 +100,10 @@ body { font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
 [data-terminal-overview-grid] [class*="researchRow"]:last-child { border-bottom:0; }
 [data-terminal-overview-grid] [class*="compactTable"] th { border-bottom:1px solid var(--line); }
 [data-terminal-dashboard] [class*="marketChart"] { max-height:190px; }
-:root[data-theme="dark"] [data-terminal-dashboard] [class*="marketLine"] { stroke:#00d68a; }\n:root[data-theme="dark"] [data-terminal-dashboard] [class*="marketArea"] { fill:#0a392b; }\n:root[data-theme="dark"] [data-terminal-investment-grid] .studio-chart-line { stroke:#00d68a; }\n:root[data-theme="dark"] [data-terminal-investment-grid] .studio-chart-fill { fill:#00d68a; opacity:.12; }
+:root[data-theme="dark"] [data-terminal-dashboard] [class*="marketLine"] { stroke:#00d68a; }
+:root[data-theme="dark"] [data-terminal-dashboard] [class*="marketArea"] { fill:#0a392b; }
+:root[data-theme="dark"] [data-terminal-investment-grid] .studio-chart-line { stroke:#00d68a; }
+:root[data-theme="dark"] [data-terminal-investment-grid] .studio-chart-fill { fill:#00d68a; opacity:.12; }
 :root[data-theme="dark"] [data-terminal-dashboard] [class*="marketChart"][data-tone="negative"] [class*="marketLine"] { stroke:#ff5968; }
 :root[data-theme="dark"] [data-terminal-investment-grid] .studio-range button[aria-pressed="true"] { background:#153e61; color:#eaf5ff; border-color:transparent; }
 [data-terminal-investment-grid] [class*="portfolioValues"] { border:0; background:transparent; }
