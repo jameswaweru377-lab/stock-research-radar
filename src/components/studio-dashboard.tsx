@@ -245,7 +245,7 @@ function PortfolioCard({ portfolio, status, market }: { portfolio: PaperSummary 
   const history = portfolio?.history ?? [];
   const rangedHistory = portfolioHistoryInRange(history, range);
   const points = showSession ? market?.points ?? [] : rangedHistory.length ? rangedHistory : range === "1d" ? history : [];
-  const chartLabel = showSession ? "Observed paper equity this US session" : "Recorded paper portfolio equity";
+  const chartLabel = showSession ? market?.value?.sessionOpen ? "Observed paper equity this US session" : "Last observed paper equity session" : "Recorded paper portfolio equity";
   return <section className={`${styles.panel} ${styles.portfolio}`} aria-labelledby="studio-portfolio">
     <SectionTitle id="studio-portfolio" icon="layers">Paper Portfolio</SectionTitle>
     <p className={styles.description}>Virtual cash · Browser-local simulation</p>
@@ -255,7 +255,7 @@ function PortfolioCard({ portfolio, status, market }: { portfolio: PaperSummary 
         formatMoney={formatMoney} formatPercent={pct}/>
       {hasMarket&&<p className={styles.description}>{market?.value?.sessionOpen ? "Today’s US session" : "Last observed US session"}: <strong data-tone={tone(dayGain)}>{dayGain!==null&&dayGain>0?"+":""}{price(dayGain===null?null:dayGain/100)} · {pct(dayReturn)}</strong>{live?.at && <small className="terminal-observation-time"> · {timestamp(live.at)}</small>}</p>}
       
-      {points.length ? <WorkspaceChart points={points} label={chartLabel} intraday={showSession} format={formatMoney}/>
+      {points.length ? <WorkspaceChart points={points} label={chartLabel} intraday={showSession && market?.value?.sessionOpen===true} format={formatMoney}/>
         : <p className={styles.source} role="status">Waiting for saved portfolio observations.</p>}
       <PortfolioChartRanges label="Paper portfolio history period" range={range} onChange={setSelectedRange}/>
       <details className={styles.detailNotes}><summary>Portfolio information & data source</summary><p className={styles.description}>Available cash: {price(portfolio.cashCents/100)}</p>{!showSession&&<p className={styles.provenance}>Recorded ledger history · Simulated marks and fills.</p>}
