@@ -45,16 +45,17 @@ export function CrossStockWalkForwardPanel(){
    </div>
   </div>
   {error&&<p role="alert" className="rounded-lg border p-3 text-sm" style={{borderColor:"var(--line)"}}>{error}</p>}
-  {report&&<>
+  {report&&report.status==="insufficient-data"&&<p role="status" className="muted text-sm">{report.message}</p>}
+  {report&&report.status==="ok"&&<>
    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-    {[["Symbols tested",report.symbolsTested+" / "+report.symbolsRequested],["Folds","5"],["Training start","First 50%"],["Test windows","5 × 10%"]].map(([label,value])=><div key={label} className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs">{label}</p><p className="mt-1 text-lg font-semibold tabular-nums">{value}</p></div>)}
+    {[["Symbols tested",report.symbolsTested+" / "+report.symbolsRequested],["Folds","5"],["Indicator warm-up","First 50%"],["Test windows","5 × 10%"]].map(([label,value])=><div key={label} className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs">{label}</p><p className="mt-1 text-lg font-semibold tabular-nums">{value}</p></div>)}
    </div>
    <div className="flex flex-wrap items-center justify-between gap-3">
     <div><h3 className="font-semibold">Out-of-sample results</h3><p className="muted text-xs">Signals only use information available at each historical close. No thresholds are fitted to test folds.</p></div>
     <label className="radar-chart-select"><span className="mr-2 text-xs">Holding period</span><select aria-label="Cross-stock holding period" value={horizon} onChange={e=>setHorizon(Number(e.target.value) as BacktestHorizon)}><option value={5}>5 trading days</option><option value={15}>15 trading days</option><option value={30}>30 trading days</option></select></label>
    </div>
    <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-xs">
-    <thead><tr className="muted border-b" style={{borderColor:"var(--line)"}}>{["Strategy","Trades","Win rate","Expectancy","Profit factor","Max drawdown","Positive folds","Positive symbols","Buy & hold"].map(label=><th key={label} className="py-2 pr-3">{label}</th>)}</tr></thead>
+    <thead><tr className="muted border-b" style={{borderColor:"var(--line)"}}>{["Strategy","Trades","Win rate","Expectancy","Profit factor","Max drawdown","Positive folds","Positive symbols","Buy & hold"].map(label=><th key={label} className="py-2 pr-3">{label==="Max drawdown"?"Worst symbol DD":label}</th>)}</tr></thead>
     <tbody>{metrics.map(metric=><tr key={metric.strategy} className="border-b" style={{borderColor:"var(--line)"}}>
      <td className="py-3 pr-3 font-medium">{metric.strategy}</td>
      <td className="py-3 pr-3 tabular-nums">{metric.trades}{metric.lowSample?" · low sample":""}</td>
