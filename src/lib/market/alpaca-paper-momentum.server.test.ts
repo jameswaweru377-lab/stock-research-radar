@@ -16,7 +16,7 @@ function fetchFixture(input:RequestInfo|URL){
  expect(url.searchParams.get("feed")).toBe("iex");
  expect(symbols.length).toBeLessThanOrEqual(25);
  if(url.pathname.endsWith("/snapshots")){
-  return Promise.resolve(Response.json(Object.fromEntries(symbols.map((s,i)=>[s,{latestTrade:{p:10,t:i===2?"2026-12-03T14:31:00Z":iso(now.valueOf())},latestQuote:{bp:9.99,ap:10.01,t:iso(now.valueOf())}}]))));
+  return Promise.resolve(Response.json(Object.fromEntries(symbols.map((s,i)=>[s,{latestTrade:{p:10,t:i===2?"2026-12-03T14:20:00Z":iso(now.valueOf())},latestQuote:{bp:9.99,ap:10.01,t:iso(now.valueOf())}}]))));
  }
  const start=Date.parse(url.searchParams.get("start")!),end=Date.parse(url.searchParams.get("end")!);
  const bars=Object.fromEntries(symbols.map(s=>[s,Array.from({length:Math.floor((end-start)/60000)},(_,i)=>({t:iso(start+i*60000),o:9.99,h:10.02,l:9.98,c:10,v:100}))]));
