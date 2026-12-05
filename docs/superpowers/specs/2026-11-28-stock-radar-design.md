@@ -64,7 +64,7 @@ Default repo private; production preview protection where possible without addit
 3. **Phase 3:** licensed/permitted EOD price adapter, split-adjusted histories, 1d–10y performance and technical indicators, full market universe and gap lists *only where data is actually available*. Benchmark sampling and data quality.
 4. **Phase 4:** catalyst watch, clinical trial sources where lawful, screened scenarios, alert log, investment calculators; paid or automated brokerage connectivity remain out of scope.
 
-Non-goals: executing stock orders, futures/CFDs, financial advice, promising 200%/1000% gains, exhaustive live real-time coverage without a permitted feed, illegal scraping, cryptocurrency, PesaTrack modification, paid domain/API/hosting.
+Non-goals: executing stock orders, futures/CFDs, financial advice, promising 200%/1000% gains, exhaustive live real-time coverage without a permitted feed, illegal scraping, automated cryptocurrency trading, PesaTrack modification, paid domain/API/hosting.
 
 ## Acceptance criteria
 - Repo has reproducible `npm` scripts for `typecheck`, `test`, `build` and clear setup; CI verifies them. No accidental secrets or paid dependencies.
@@ -74,3 +74,6 @@ Non-goals: executing stock orders, futures/CFDs, financial advice, promising 200
 - Provider calls are dependency-injectable and mockable, rates bounded, timeouts and failures handled; individual invalid data never crashes the whole site.
 - At least one end-to-end user path tested: search symbol → detail → add to watchlist → saved preference → return to screener.
 - Verified preview/production URL required before saying deployed. Explicit record of no-cost integration blockers if any.
+
+
+Owner-approved scope extension (2026-12-05): a separate read-only crypto market and chart for research during US-market closures; no new paid service, brokerage access, or stock strategy assumption changes. See docs/CRYPTO_MARKETS.md.
