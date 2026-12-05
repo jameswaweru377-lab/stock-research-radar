@@ -106,7 +106,7 @@ export function PaperMoverRows({rows,readings,now,paused=false,marketState="regu
         <div className="flex flex-wrap items-baseline gap-2 sm:block">
           <span className="font-semibold tabular-nums">{money(row.trade?.price??row.rankPrice??null)}</span>
           <span className="muted block text-[10px]">{row.trade?"IEX trade":row.rankPrice!=null?(paused?"Last ranking price ":"Screener price ")+money(row.rankPrice):"IEX trade unavailable"}</span>
-          <span className="block text-xs font-medium tabular-nums text-emerald-500">{pct(row.dailyChangePct)} <span className="muted font-normal">{paused&&(marketState==="closed"||marketState==="overnight")?"Last session move":paused?"Extended-hours move":"Screener move"}</span></span>
+          <span className="block text-xs font-medium tabular-nums text-emerald-500">{pct(row.dailyChangePct)} <span className="muted font-normal">{paused?"Ranking move":"Screener move"}</span></span>
           <span className="muted block text-[10px]">{row.trade?"Trade age "+age(row.trade.at,now):"No live trade"}</span>
         </div>
         <div className="flex items-center gap-2 sm:block">
@@ -228,7 +228,7 @@ export function PaperMomentumMonitor(){
   const selected=feed?.rows.find(row=>row.symbol===selectedSymbol)??feed?.rows[0];
   const selectedReading=selected?model.readings[selected.symbol]:undefined;
   const activeRows=feed?.status==="ready"?feed.rows:[];
-  const label=!feed?"Connecting":feed.status==="closed"?(feed.marketState==="pre-market"?"Pre-market ranking":feed.marketState==="after-hours"?"After-hours ranking":feed.marketState==="overnight"?"Overnight · last ranking":feed.rows.length?"Last session ranking":"Market closed"):feed.status==="unavailable"?(feed.rows.length?"Ranking available · signals paused":"Data unavailable"):feed.rows.length?"Paper monitoring":"Waiting for movers";
+  const label=!feed?"Connecting":feed.status==="closed"?(feed.marketState==="pre-market"?"Pre-market ranking":feed.marketState==="after-hours"?"After-hours ranking":feed.marketState==="overnight"?"Overnight ranking · signals paused":feed.rows.length?"Last session ranking":"Market closed"):feed.status==="unavailable"?(feed.rows.length?"Ranking available · signals paused":"Data unavailable"):feed.rows.length?"Paper monitoring":"Waiting for movers";
   return <section className="panel overflow-hidden" aria-labelledby="paper-momentum-title">
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] p-3 sm:p-4">
       <div>
