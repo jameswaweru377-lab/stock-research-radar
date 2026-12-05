@@ -60,6 +60,7 @@ it("restores validated recent observations for the same holdings across market c
  const record={date:"2026-11-30",holdingsKey:key,observations:[{date:"2026-11-30T15:00:00.000Z",value:330,change:30,returnPercent:10,oldestTradeAt:"2026-11-30T15:00:00.000Z"}]};
  expect(parseInvestmentSession(JSON.stringify(record),key,now)?.observations).toHaveLength(1);
  expect(parseInvestmentSession(JSON.stringify(record),investmentSessionHoldingsKey(holdings.slice(1)),now)).toBeNull();
- expect(parseInvestmentSession(JSON.stringify({...record,date:"2026-11-27",observations:[{...record.observations[0],date:"2026-11-27T15:00:00.000Z",oldestTradeAt:"2026-11-27T15:00:00.000Z"}]}),key,now)?.observations).toHaveLength(1);\n expect(parseInvestmentSession(JSON.stringify({...record,date:"2026-11-20",observations:[{...record.observations[0],date:"2026-11-20T15:00:00.000Z",oldestTradeAt:"2026-11-20T15:00:00.000Z"}]}),key,now)).toBeNull();
+ expect(parseInvestmentSession(JSON.stringify({...record,date:"2026-11-27",observations:[{...record.observations[0],date:"2026-11-27T15:00:00.000Z",oldestTradeAt:"2026-11-27T15:00:00.000Z"}]}),key,now)?.observations).toHaveLength(1);
+ expect(parseInvestmentSession(JSON.stringify({...record,date:"2026-11-20",observations:[{...record.observations[0],date:"2026-11-20T15:00:00.000Z",oldestTradeAt:"2026-11-20T15:00:00.000Z"}]}),key,now)).toBeNull();
  expect(parseInvestmentSession(JSON.stringify({...record,observations:[{...record.observations[0],value:NaN}]}),key,now)).toBeNull();
 });
