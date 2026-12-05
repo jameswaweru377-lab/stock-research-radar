@@ -27,7 +27,8 @@ describe("Research Studio display", () => {
     expect(markup.indexOf("Investment Heatmap")).toBeLessThan(markup.indexOf("How companies compare"));
     expect(markup.indexOf("My investment overview")).toBeLessThan(markup.indexOf("Needs attention"));
     expect(markup.indexOf("Research Shortlist")).toBeLessThan(markup.indexOf("How companies compare"));
-    expect(markup.indexOf("How companies compare")).toBeLessThan(markup.indexOf("Market overview"));\n    expect(markup.indexOf("Market overview")).toBeLessThan(markup.indexOf("Needs attention"));
+    expect(markup.indexOf("How companies compare")).toBeLessThan(markup.indexOf("Market overview"));
+    expect(markup.indexOf("Market overview")).toBeLessThan(markup.indexOf("Needs attention"));
     expect(markup.indexOf("Research Shortlist")).toBeLessThan(markup.indexOf("How companies compare"));
     expect(markup.indexOf("How companies compare")).toBeLessThan(markup.indexOf("Market overview"));
     expect(markup).not.toContain("Research shortlist heatmap");
@@ -81,7 +82,8 @@ describe("Research Studio display", () => {
     expect(markup).toContain("How companies compare");
     expect(markup.indexOf("Investment Heatmap")).toBeLessThan(markup.indexOf("Research Shortlist"));
     expect(markup.indexOf("Research Shortlist")).toBeLessThan(markup.indexOf("How companies compare"));
-    expect(markup.indexOf("How companies compare")).toBeLessThan(markup.indexOf("Market overview"));\n    expect(markup.indexOf("Market overview")).toBeLessThan(markup.indexOf("Needs attention"));
+    expect(markup.indexOf("How companies compare")).toBeLessThan(markup.indexOf("Market overview"));
+    expect(markup.indexOf("Market overview")).toBeLessThan(markup.indexOf("Needs attention"));
     expect(markup.indexOf("Research Shortlist")).toBeLessThan(markup.indexOf("How companies compare"));
     expect(markup.indexOf("How companies compare")).toBeLessThan(markup.indexOf("Market overview"));
     expect(markup).not.toContain("Tracked stocks and today’s US session returns");
