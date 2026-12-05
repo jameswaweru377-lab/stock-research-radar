@@ -71,11 +71,8 @@ function lastCompletedSessionDate(now:Date):string|null{
  return previousMarketSessionDate(now);
 }
 function sessionFor(now:Date):ExpectedSession{
- const state=marketSessionState(now),last=lastCompletedSessionDate(now);
- if(state==="regular"||state==="pre-market"||state==="after-hours")
-  return {session:state,date:marketSessionDate(now),fallbackDate:state==="regular"?null:last};
- if(state==="overnight")return {session:"overnight",date:marketSessionTradingDate(now),fallbackDate:last};
- return {session:"last-completed",date:last,fallbackDate:null};
+ if(marketSessionOpen(now))return {session:"regular",date:marketSessionDate(now),fallbackDate:null};
+ return {session:"last-completed",date:lastCompletedSessionDate(now),fallbackDate:null};
 }
 function unavailable(now: Date, reason: string, coverage = emptyCoverage()): MarketMoversResult {
   const expected = sessionFor(now);

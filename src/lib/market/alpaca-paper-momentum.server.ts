@@ -204,8 +204,10 @@ export async function getTopMoverPaperFeed(deps:Deps={}):Promise<TopMoverPaperFe
   for(const row of rows){
     const snapshot=record(live[row.symbol]),trade=record(snapshot?.latestTrade),quote=record(snapshot?.latestQuote);
     const tradeAt=time(trade?.t),quoteAt=time(quote?.t);
-    if(tradeAt&&positive(trade?.p)&&sessionTime(tradeAt,evaluated,sessionDate,bounds.start))row.trade={price:trade.p,at:tradeAt};
-    if(quoteAt&&positive(quote?.bp)&&positive(quote?.ap)&&quote.ap>=quote.bp&&sessionTime(quoteAt,evaluated,sessionDate,bounds.start))row.quote={bid:quote.bp,ask:quote.ap,at:quoteAt};
+    const tradeAge=tradeAt?evaluated.valueOf()-Date.parse(tradeAt):Infinity;
+    const quoteAge=quoteAt?evaluated.valueOf()-Date.parse(quoteAt):Infinity;
+    if(tradeAt&&positive(trade?.p)&&tradeAge>=-5000&&tradeAge<=MAX_LIVE_OBSERVATION_AGE_MS&&sessionTime(tradeAt,evaluated,sessionDate,bounds.start))row.trade={price:trade.p,at:tradeAt};
+    if(quoteAt&&positive(quote?.bp)&&positive(quote?.ap)&&quote.ap>=quote.bp&&quoteAge>=-5000&&quoteAge<=MAX_LIVE_OBSERVATION_AGE_MS&&sessionTime(quoteAt,evaluated,sessionDate,bounds.start))row.quote={bid:quote.bp,ask:quote.ap,at:quoteAt};
     if(!row.reason){
       row.chartBars=(current[row.symbol]??[]).slice(-120);
       row.features=analyzeClosedBars(current[row.symbol]??[],warmup[row.symbol]??[],new Date(bounds.start).toISOString(),evaluated.valueOf());
