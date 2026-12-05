@@ -12,7 +12,8 @@ export const actionFor=(direction:Direction,position:Position):SignalAction|null
 /** A snapshot can describe a setup, but only eligible confirmed stages have action semantics. */
 export const confirmedAction=(direction:Direction,position:Position,stage:SignalStage,gatesPassed:boolean):SignalAction|null=>gatesPassed&&(stage==="confirmed"||stage==="strong")?actionFor(direction,position):null;
 type Evidence={category:"trend"|"momentum"|"volume"|"structure"|"vwap"|"risk";points:number;reason:string};
-export type TechnicalSignalInput={bars:ChartBar[];observedAt:string;position:Position;feed:"iex"|"sip"|"delayed-sip"|"unknown";spreadBps:number|null;sessionStart:string;halted?:boolean};
+export type DailyClose={sessionDate:string;close:number};
+export type TechnicalSignalInput={priorDailyCloses?:DailyClose[];bars:ChartBar[];observedAt:string;position:Position;feed:"iex"|"sip"|"delayed-sip"|"unknown";spreadBps:number|null;sessionStart:string;halted?:boolean};
 const valid=(b:ChartBar)=>Number.isFinite(Date.parse(b.timestamp))&&[b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite)&&b.low>0&&b.low<=Math.min(b.open,b.close)&&b.high>=Math.max(b.open,b.close)&&b.volume>=0;
 const MINUTE=60_000;
 /** Source timestamps are minute opens. Incomplete or gapped buckets are omitted. */
@@ -28,6 +29,19 @@ export function aggregateCompletedMinutes(bars:ChartBar[],minutes:number):ChartB
 function context(bars:ChartBar[]):Direction|"neutral"|"unknown"{
  if(bars.length<5)return "unknown";
  const values=bars.map(b=>b.close),fast=ema(values,3).at(-1)!,slow=ema(values,5).at(-1)!;
+ return fast>slow&&values.at(-1)!>slow?"bullish":fast<slow&&values.at(-1)!<slow?"bearish":"neutral";
+}
+/** Prior completed daily closes only; never treat the current session as closed. */
+export function dailyTrendContext(closes:DailyClose[],sessionDate:string):Direction|"neutral"|"unknown"{
+ const seen=new Set<string>();const values:number[]=[];
+ for(const row of [...closes].sort((a,b)=>a.sessionDate.localeCompare(b.sessionDate))){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(row.sessionDate)||row.sessionDate>=sessionDate)continue;
+  const date=Date.parse(row.sessionDate+"T00:00:00Z");if(!Number.isFinite(date)||new Date(date).toISOString().slice(0,10)!==row.sessionDate)return "unknown";
+  if(seen.has(row.sessionDate)||!Number.isFinite(row.close)||row.close<=0)return "unknown";
+  seen.add(row.sessionDate);values.push(row.close);
+ }
+ if(values.length<5)return "unknown";
+ const fast=ema(values,3).at(-1)!,slow=ema(values,5).at(-1)!;
  return fast>slow&&values.at(-1)!>slow?"bullish":fast<slow&&values.at(-1)!<slow?"bearish":"neutral";
 }
 /** A deterministic, research-only signal. No provider calls, position mutations or orders. */
@@ -46,7 +60,7 @@ export function assessTechnicalSignal(input:TechnicalSignalInput){
  const fullSession=session.length>0&&Date.parse(session[0].timestamp)===start&&session.every((b,i)=>Date.parse(b.timestamp)===start+i*MINUTE);
  if(!fullSession)prerequisites.push("Complete session VWAP history unavailable");
  const five=context(aggregateCompletedMinutes(session,5)),fifteen=context(aggregateCompletedMinutes(session,15)),hour=context(aggregateCompletedMinutes(session,60));
- const timeframes={fiveMinute:five,fifteenMinute:fifteen,hourly:hour};
+ const timeframes={fiveMinute:five,fifteenMinute:fifteen,hourly:hour,daily:dailyTrendContext(input.priorDailyCloses??[],input.sessionStart.slice(0,10))};
  const empty={version:TECHNICAL_CALCULATION_VERSION+"-episode-v2",asOf,timeframes,bullishScore:0,bearishScore:0,direction:null,action:null,stage:"none" as SignalStage,evidence:[] as Evidence[],gates:{passed:false,reasons:prerequisites},downsideRisk:[] as string[],invalidation:null as number|null};
  if(!last||bars.length<60||prerequisites[0]==="At least 60 ordered closed minute candles required")return empty;
  const closes=bars.map(b=>b.close),analysis=analyzeChart(bars,true,false),price=last.close;

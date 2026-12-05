@@ -41,7 +41,7 @@ export function ChartAnalysisPanel({symbol,bars,historyBars,interval,feedFresh=t
    <h3 className="font-semibold">{technicalSignal.direction?.toUpperCase()??"NEUTRAL"} · {technicalSignal.stage.toUpperCase()}</h3>
    <p className="muted text-xs">Research snapshot only. A confirmed snapshot is not an episode entry. Historical markers require two consecutive qualifying observations. Evidence scores are not win probabilities.</p>
    <p className="mt-2 text-sm">Bullish {technicalSignal.bullishScore}/100 · Bearish {technicalSignal.bearishScore}/100</p>
-   <p className="muted text-xs">5m {technicalSignal.timeframes.fiveMinute} · 15m {technicalSignal.timeframes.fifteenMinute} · 1h {technicalSignal.timeframes.hourly}</p>
+   <p className="muted text-xs">5m {technicalSignal.timeframes.fiveMinute} · 15m {technicalSignal.timeframes.fifteenMinute} · 1h {technicalSignal.timeframes.hourly} · Daily {technicalSignal.timeframes.daily} (advisory)</p>
    <ul className="mt-2 list-disc pl-5 text-xs">{technicalSignal.evidence.map(e=><li key={e.reason}>{e.reason} (+{e.points})</li>)}</ul>
    {!technicalSignal.gates.passed&&<ul className="mt-2 list-disc pl-5 text-xs text-amber-600">{technicalSignal.gates.reasons.map(reason=><li key={reason}>{reason}</li>)}</ul>}
    {technicalSignal.action&&<p className="mt-2 text-xs">Hypothetical position interpretation: {technicalSignal.direction==="bullish"?"Flat: BUY setup · Short: COVER risk · Long: continuation evidence":"Flat: SHORT setup · Long: SELL risk · Short: continuation evidence"}. Not a position-specific instruction or order.</p>}

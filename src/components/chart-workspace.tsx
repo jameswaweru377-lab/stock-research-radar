@@ -178,12 +178,12 @@ export function ChartWorkspace({symbol}:{symbol:string}){
   setAudit(previous=>{
    let data=previous?.key===auditKey?previous.data:initialTechnicalAudit();
    if(previous?.key!==auditKey){try{const saved=JSON.parse(localStorage.getItem(auditKey)??"null");if(saved&&Array.isArray(saved.events)&&saved.events.length<=1000&&saved.state&&typeof saved.state.cooldownUntil==="number")data=saved;}catch{}}
-   const next=appendTechnicalObservation(data,{at,direction:technical.direction,stage:technical.stage,price:bar.close,invalidation:technical.invalidation,eligible:technical.gates.passed});
+   const next=appendTechnicalObservation(data,{at,direction:technical.direction,stage:technical.stage,price:bar.close,invalidation:technical.invalidation,eligible:technical.gates.passed},{modelVersion:technical.version,symbol,sessionDate:result.sessionDate??"unknown",feed:"iex",observedAt:new Date(minuteClock).toISOString(),barTimestamp:bar.timestamp,spreadBps:technicalSpread,bullishScore:technical.bullishScore,bearishScore:technical.bearishScore,gateReasons:technical.gates.reasons});
    if(next===data&&previous?.key===auditKey)return previous;
    try{localStorage.setItem(auditKey,JSON.stringify(next));}catch{}
    return {key:auditKey,data:next};
   });
- },[auditKey,technical,result,minuteClock,technicalFeed,technicalSpread]);
+ },[auditKey,technical,result,minuteClock,technicalFeed,technicalSpread,symbol]);
  const technicalMarkers=(audit?.key===auditKey?audit.data.events:[]).filter(e=>e.kind==="entry").map(e=>({asOf:new Date(e.at-60000).toISOString(),stage:e.stage,action:e.direction==="bullish"?"BUY" as const:"SHORT" as const,direction:e.direction}));
  const status=connection==="live"?(age!==null&&age>30?"CONNECTED · no recent IEX trade":"LIVE · Alpaca IEX stream"):connection==="fallback"?"RECONNECTING · snapshot fallback active":connection==="extended"?(stateNow==="overnight"?"OVERNIGHT · indicative quotes / delayed history":"EXTENDED · delayed SIP data"):connection==="paused"?"Market closed · last available data":"Connecting to Alpaca";
  function oneDay(){setPreset(null);setRange("1d");setIntervalValue("1m");setCount(1000);}

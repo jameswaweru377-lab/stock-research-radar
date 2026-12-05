@@ -19,6 +19,12 @@ describe("balanced early-confirmed research signals",()=>{
   expect(signals.confirmedAction("bearish","long","confirmed",true)).toBe("SELL");
   expect(signals.confirmedAction("bullish","short","strong",true)).toBe("COVER");
  });
+ it("uses completed prior sessions only for daily trend context",()=>{
+  const closes=Array.from({length:5},(_,i)=>({sessionDate:"2026-11-0"+(i+1),close:10+i}));
+  expect(signals.dailyTrendContext([...closes,{sessionDate:"2026-11-06",close:1}],"2026-11-06")).toBe("bullish");
+  expect(signals.dailyTrendContext(closes,"2026-11-05")).toBe("unknown");
+  expect(signals.dailyTrendContext([...closes,closes[0]],"2026-11-06")).toBe("unknown");
+ });
  it("aggregates only complete exact five-minute groups with no future candles",()=>{
   expect(signals.aggregateCompletedMinutes(bars.slice(0,8),5)).toEqual([{timestamp:bars[0].timestamp,open:bars[0].open,high:bars[4].high,low:bars[0].low,close:bars[4].close,volume:510}]);
   expect(signals.aggregateCompletedMinutes(bars.slice(0,5).filter((_,i)=>i!==2),5)).toEqual([]);

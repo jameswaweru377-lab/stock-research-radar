@@ -15,6 +15,28 @@ export function anchoredVwap(bars:ChartBar[],anchor:number):Value[]{
  });
 }
 
+export type VwapAnchorMode="loaded"|"session"|"swing-low"|"swing-high"|"breakout"|"manual";
+/** Resolve an anchor from loaded observations only. The last candle may be forming. */
+export function resolveVwapAnchor(bars:ChartBar[],mode:VwapAnchorMode,manual:string|null=null,sessionStart:number|null=null):number{
+ if(mode==="loaded")return bars.length?0:-1;
+ if(mode==="manual")return bars.findIndex(b=>b.timestamp===manual);
+ if(mode==="session")return sessionStart===null?-1:bars.findIndex(b=>Date.parse(b.timestamp)===sessionStart);
+ const closed=bars.slice(0,-1);
+ if(mode==="breakout"){
+  for(let i=closed.length-1;i>=20;i--){
+   const history=closed.slice(i-20,i),b=closed[i];
+   if(b.close>Math.max(...history.map(x=>x.high))||b.close<Math.min(...history.map(x=>x.low)))return i;
+  }
+  return -1;
+ }
+ if(mode!=="swing-low"&&mode!=="swing-high")return -1;
+ const side=mode==="swing-low"?"low":"high";
+ for(let i=closed.length-3;i>=2;i--){
+  if(closed.slice(i-2,i+3).every((b,j)=>j===2||(side==="low"?b.low>closed[i].low:b.high<closed[i].high)))return i;
+ }
+ return -1;
+}
+
 /** Wilder smoothing with null warmup, preserving source indices. */
 function wilder(values:Value[],period:number):Value[]{
  let count=0,sum=0,previous=0;

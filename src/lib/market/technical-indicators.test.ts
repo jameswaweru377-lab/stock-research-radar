@@ -6,6 +6,17 @@ describe("research indicator calculations",()=>{
  it("anchors typical-price VWAP without using earlier candles",()=>{
   expect(indicators.anchoredVwap(bars([10,20,30],[100,100,300]),1)).toEqual([null,20,27.5]);
  });
+ it("resolves manual and exact session anchors without substituting missing history",()=>{
+  const b=bars([10,20,30]);expect(indicators.resolveVwapAnchor(b,"manual",b[1].timestamp)).toBe(1);
+  expect(indicators.resolveVwapAnchor(b,"session",null,60000)).toBe(1);
+  expect(indicators.resolveVwapAnchor(b,"session",null,30000)).toBe(-1);
+ });
+ it("requires two closed right-hand pivot candles and excludes forming breakouts",()=>{
+  const b=bars([12,11,8,10,11,12]);expect(indicators.resolveVwapAnchor(b,"swing-low")).toBe(2);
+  expect(indicators.resolveVwapAnchor(b.slice(0,-1),"swing-low")).toBe(-1);
+  const breakout=bars([...Array(20).fill(10),20,21]);expect(indicators.resolveVwapAnchor(breakout,"breakout")).toBe(20);
+  expect(indicators.resolveVwapAnchor(breakout.slice(0,-1),"breakout")).toBe(-1);
+ });
  it("handles zero volume without inventing VWAP",()=>expect(indicators.anchoredVwap(bars([10,20],[0,0]),0)).toEqual([null,null]));
  it("computes directional movement with a full Wilder warmup",()=>{
   const result=indicators.directionalMovement(bars(Array.from({length:32},(_,i)=>10+i)),14);

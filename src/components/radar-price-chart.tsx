@@ -6,7 +6,7 @@ import type {CryptoQuote} from "../lib/market/crypto-market";
 import {ChartCommandIcon} from "./chart-command-icon";
 import type {SignalStage,SignalAction,Direction} from "../lib/market/technical-signals";
 import type {ChartBar} from "../lib/market/chart-intervals";
-import {anchoredVwap,directionalMovement,volumeProfile,supertrend,onBalanceVolume,rsiDivergence,bollingerSqueeze} from "../lib/market/technical-indicators";
+import {anchoredVwap,resolveVwapAnchor,type VwapAnchorMode,directionalMovement,volumeProfile,supertrend,onBalanceVolume,rsiDivergence,bollingerSqueeze} from "../lib/market/technical-indicators";
 import {analyzeChart} from "../lib/market/chart-analysis";
 import {chartGeometry,chartPrice,chartPriceDomain,defaultChartSlots,pannableChartWindow,movePannableChartWindow,zoomChartWindow} from "../lib/market/chart-viewport";
 import {sma,ema,rsi,bollinger,macd,heikinAshi,rangeCount,drawingChange,parseDrawings,chartCsv,drawingKinds,type Drawing,type DrawingKind,type ChartPoint,type ChartRange,type Value} from "../lib/market/chart-tools";
@@ -14,6 +14,7 @@ import {ChartSymbolPanel,ChartSymbolSearch} from "./chart-symbol-panel";
 import {ChartAppearanceMenu,ChartArrangementMenu,ChartSaveMenu} from "./chart-layout-controls";
 import {arrangements,canonicalInterval,defaultAppearance,isLightColor,parseChartSettings,preferencesKey,validChartSymbol,validChartInterval,type ChartAppearance,type ChartSettings,type Arrangement,type Comparison,type ChartView} from "../lib/market/chart-layouts";
 import {validCryptoPair,cryptoIntervals} from "../lib/market/crypto-market";
+import {regularSessionBounds} from "../lib/market/momentum-scan-slot";
 import {chartGroups,parseBars} from "../lib/market/chart-intervals";
 
 const modes=[["candles","Candles"],["bars","OHLC bars"],["line","Line"],["area","Area"],["heikin","Heikin-Ashi"]] as const;
@@ -39,6 +40,8 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const [count,setCount]=useState<number|null>(null),[anchor,setAnchor]=useState<string|null>(null);
  const [cursor,setCursor]=useState<{index:number;y:number}|null>(null);
  const [selected,setSelected]=useState<Indicator[]>([]),[indicatorOpen,setIndicatorOpen]=useState(false);
+ const [vwapMode,setVwapMode]=useState<VwapAnchorMode>("loaded"),[vwapManual,setVwapManual]=useState<{symbol:string;interval:string;timestamp:string}|null>(null);
+ const [adxPeriod,setAdxPeriod]=useState(14),[superPeriod,setSuperPeriod]=useState(10),[superMultiplier,setSuperMultiplier]=useState(3),[profileBins,setProfileBins]=useState(24);
  const [axis,setAxis]=useState<Axis>("linear"),[zone,setZone]=useState<Zone>("Africa/Nairobi");
  const [showSymbols,setShowSymbols]=useState(!embedded),[focused,setFocused]=useState(false),[showDrawings,setShowDrawings]=useState(true);
  const [tool,setTool]=useState<Tool>("crosshair"),[drawings,setDrawings]=useState<Drawing[]>([]),[draft,setDraft]=useState<Drawing|null>(null),[storageReady,setStorageReady]=useState(false);
@@ -81,19 +84,22 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const sourceOffset=Math.max(0,studyBars.length-source.length);
  const closes=useMemo(()=>studyBars.map(b=>b.close),[studyBars]);
  const studies=useMemo(()=>({sma20:sma(closes,20),ema20:ema(closes,20),ema50:ema(closes,50),bollinger:bollinger(closes),rsi:rsi(closes),macd:macd(closes)}),[closes]);
+ const latestDate=studyBars.at(-1)?.timestamp.slice(0,10);
+ const sessionStart=!validCryptoPair(symbol)&&latestDate?regularSessionBounds(latestDate)?.start??null:null;
+ const manualTimestamp=vwapManual?.symbol===symbol&&vwapManual.interval===interval?vwapManual.timestamp:null;
  const advanced=useMemo(()=>{
   // These studies are opt-in. No new network requests, and divergence never uses a forming candle.
   const completed=studyBars.slice(0,-1);
   return {
-   avwap:selected.includes("avwap")?anchoredVwap(studyBars,0):null,
-   adx:selected.includes("adx")?directionalMovement(studyBars):null,
-   profile:selected.includes("volumeProfile")?volumeProfile(completed.slice(-240)):null,
-   supertrend:selected.includes("supertrend")?supertrend(studyBars):null,
+   avwap:selected.includes("avwap")?anchoredVwap(studyBars,resolveVwapAnchor(studyBars,vwapMode,manualTimestamp,sessionStart)):null,
+   adx:selected.includes("adx")?directionalMovement(studyBars,adxPeriod):null,
+   profile:selected.includes("volumeProfile")?volumeProfile(completed.slice(-240),profileBins):null,
+   supertrend:selected.includes("supertrend")?supertrend(studyBars,superPeriod,superMultiplier):null,
    obv:selected.includes("obv")?onBalanceVolume(studyBars):null,
    divergence:selected.includes("rsiDivergence")?rsiDivergence(completed):[],
    squeeze:selected.includes("squeeze")?bollingerSqueeze(studyBars):null,
   };
- },[studyBars,selected]);
+ },[studyBars,selected,vwapMode,manualTimestamp,sessionStart,adxPeriod,superPeriod,superMultiplier,profileBins]);
  const smc=useMemo(()=>analyzeChart(studyBars,!interval.endsWith("T")),[studyBars,interval]);
  const display=useMemo(()=>mode==="heikin"?heikinAshi(studyBars).slice(sourceOffset):source,[mode,studyBars,sourceOffset,source]);
  const rsiOn=selected.includes("rsi"),macdOn=selected.includes("macd"),smcOn=selected.includes("smc"),patternsOn=selected.includes("patterns");
@@ -138,8 +144,8 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  for(const [key,label,color] of indicators){
   if(!selected.includes(key))continue;
   if(key==="sma20"||key==="ema20"||key==="ema50")overlaySeries.push({label,values:studies[key],color});
-  if(key==="avwap"&&advanced.avwap)overlaySeries.push({label:"AVWAP (loaded start, estimate)",values:advanced.avwap,color});
-  if(key==="supertrend"&&advanced.supertrend)overlaySeries.push({label:"Supertrend",values:advanced.supertrend.line,color});
+  if(key==="avwap"&&advanced.avwap)overlaySeries.push({label:"AVWAP ("+vwapMode+", estimate)",values:advanced.avwap,color});
+  if(key==="supertrend"&&advanced.supertrend)overlaySeries.push({label:"Supertrend "+superPeriod+", "+superMultiplier,values:advanced.supertrend.line,color});
   if(key==="bollinger")overlaySeries.push({label:"BB upper",values:studies.bollinger.upper,color,dash:"4 3"},{label:"BB middle",values:studies.bollinger.middle,color},{label:"BB lower",values:studies.bollinger.lower,color,dash:"4 3"});
  }
  const domain=chartPriceDomain(visual,interval);
@@ -192,6 +198,13 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
    </div>
   </div>
   {indicatorOpen&&<div className="radar-indicator-picker" role="group" aria-label="Indicators">{indicators.map(([key,label,color])=><button key={key} aria-pressed={selected.includes(key)} onClick={()=>toggleIndicator(key)}><span style={{background:color}}/>{label}</button>)}<button onClick={()=>setSelected([])}>Clear indicators</button><span className="muted">Calculated from available closes; insufficient history stays blank.</span></div>}
+  {indicatorOpen&&selected.some(key=>["avwap","adx","supertrend","volumeProfile"].includes(key))&&<div className="radar-indicator-picker" role="group" aria-label="Indicator parameters">
+   {selected.includes("avwap")&&<><label>VWAP anchor <select value={vwapMode} onChange={e=>setVwapMode(e.target.value as VwapAnchorMode)}><option value="loaded">Loaded start</option><option value="session">US regular session open (stocks)</option><option value="swing-low">Confirmed swing low</option><option value="swing-high">Confirmed swing high</option><option value="breakout">Latest 20-bar close breakout</option><option value="manual">Manual candle</option></select></label>{vwapMode==="manual"&&<label>Manual candle <select value={manualTimestamp??""} onChange={e=>setVwapManual(e.target.value?{symbol,interval,timestamp:e.target.value}:null)}><option value="">Choose a loaded candle</option>{visible.map(b=><option key={b.timestamp} value={b.timestamp}>{b.timestamp}</option>)}{manualTimestamp&&!visible.some(b=>b.timestamp===manualTimestamp)&&<option value={manualTimestamp}>{manualTimestamp} (outside view)</option>}</select></label>}</>}
+   {selected.includes("adx")&&<label>ADX period <select value={adxPeriod} onChange={e=>setAdxPeriod(Number(e.target.value))}>{[7,14,21,28].map(n=><option key={n}>{n}</option>)}</select></label>}
+   {selected.includes("supertrend")&&<><label>Supertrend period <select value={superPeriod} onChange={e=>setSuperPeriod(Number(e.target.value))}>{[7,10,14,21].map(n=><option key={n}>{n}</option>)}</select></label><label>Multiplier <select value={superMultiplier} onChange={e=>setSuperMultiplier(Number(e.target.value))}>{[1.5,2,3,4].map(n=><option key={n}>{n}</option>)}</select></label></>}
+   {selected.includes("volumeProfile")&&<label>Profile bins <select value={profileBins} onChange={e=>setProfileBins(Number(e.target.value))}>{[12,24,48].map(n=><option key={n}>{n}</option>)}</select></label>}
+   <span className="muted">Chart-only settings. Missing anchors stay blank. Swing and breakout anchors are retrospective chart studies, not entry signals.</span>
+  </div>}
   {replay&&<div className="radar-replay" role="group" aria-label="Historical replay"><strong>HISTORICAL REPLAY</strong><button onClick={()=>setReplay(old=>old?{...old,playing:!old.playing&&old.position<old.bars.length}:old)} disabled={replay.position>=replay.bars.length}>{replay.playing?"Pause":"Play"}</button><button onClick={()=>setReplay(old=>old?{...old,position:Math.min(old.bars.length,old.position+1),playing:false}:old)} disabled={replay.position>=replay.bars.length}>Step</button><label>Bar <input type="range" min={1} max={replay.bars.length} value={replay.position} onChange={e=>{setReplay(old=>old?{...old,position:Number(e.target.value),playing:false}:old);reset();}}/></label><span>{replay.position}/{replay.bars.length} · {time.format(new Date(replay.bars[replay.position-1].timestamp))}</span><button onClick={endReplay}>Return to current chart</button></div>}
   <div className="radar-chart-workbench" data-side={showSymbols&&!embedded}>
    <div className="radar-chart-mosaic" data-layout={embedded?"single":arrangement}>

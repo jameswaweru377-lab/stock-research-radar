@@ -16,6 +16,7 @@ export type MomentumInput = {
   /** Clock at which input was observed; absent means newest candle may be forming. */
   observedAt?: string;
   technicalBars?: MomentumBar[];
+  technicalDailyCloses?: TechnicalSignalInput["priorDailyCloses"];
   technicalFeed?: TechnicalSignalInput["feed"];
   /** Timestamp of the regular-session open; bars must begin here for a true session VWAP. */
   sessionStartTimestamp: string;
@@ -113,7 +114,7 @@ function features(input: MomentumInput): MomentumFeatures | null {
   const chartSignal=analyzeChart(bars,true,!latestClosed);
   return {
     chartSignal,
-    ...(input.observedAt&&input.technicalBars&&input.technicalFeed?{technicalSignal:assessTechnicalSignal({bars:input.technicalBars,observedAt:input.observedAt,position:"flat",feed:input.riskEvidence?.["stale-data"]?"unknown":input.technicalFeed,spreadBps:input.spreadBps,sessionStart:input.sessionStartTimestamp,halted:input.riskEvidence?.halted})}:{}),
+    ...(input.observedAt&&input.technicalBars&&input.technicalFeed?{technicalSignal:assessTechnicalSignal({bars:input.technicalBars,priorDailyCloses:input.technicalDailyCloses,observedAt:input.observedAt,position:"flat",feed:input.riskEvidence?.["stale-data"]?"unknown":input.technicalFeed,spreadBps:input.spreadBps,sessionStart:input.sessionStartTimestamp,halted:input.riskEvidence?.halted})}:{}),
     lastPrice: last.close, return1m, return5m, return15m, return60m,
     acceleration5m, relativeVolume, vwap, distanceFromVwap,
     rsi14: bars.length >= 15 ? rsi(bars.slice(-15).map(bar => bar.close)) : null,

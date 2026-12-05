@@ -56,7 +56,7 @@ function StatusDot({ tone = "muted" }: { tone?: string }) {
 function SignalRow({ signal }: { signal: Signal }) {
   const features = signal.features;
   const tone = stageTone(signal.stage);
-  const technical=features.technicalSignal as {stage?:string;direction?:string;bullishScore?:number;bearishScore?:number}|undefined;
+  const technical=features.technicalSignal as {stage?:string;direction?:string;bullishScore?:number;bearishScore?:number;timeframes?:{daily?:string}}|undefined;
   const context=features.sessionContext as {return2d?:number|null;return5d?:number|null;premarket?:{observedBars?:number;returnFromFirstTrade?:number|null;volume?:number}|null}|undefined;
   const patterns=(features.patternContext as {patterns?:{id:PatternId;minutes:number;direction:string}[]}|undefined)?.patterns;
   return <article className="grid gap-3 border-b border-[var(--line)] py-3 last:border-0 sm:grid-cols-[minmax(130px,1.1fr)_minmax(105px,.8fr)_minmax(180px,1.5fr)_minmax(130px,1fr)] sm:items-center">
@@ -81,7 +81,7 @@ function SignalRow({ signal }: { signal: Signal }) {
     <div className="flex flex-wrap gap-1">
       {signal.riskFlags.length ? signal.riskFlags.map(flag => <span key={flag} className="rounded-md bg-amber-500/10 px-2 py-1 text-[10px] text-amber-600">{flag.replaceAll("-", " ")}</span>) : <span className="muted text-[11px]">No supplied risk flags</span>}
     </div>
-    {technical&&typeof technical.stage==="string"&&<p className="sm:col-span-4 muted text-[11px]">Experimental technical evidence: {technical.direction??"neutral"} · {technical.stage} · bullish {numeric(technical.bullishScore)??"N/A"}/100 · bearish {numeric(technical.bearishScore)??"N/A"}/100 (as of scan)</p>}
+    {technical&&typeof technical.stage==="string"&&<p className="sm:col-span-4 muted text-[11px]">Experimental technical evidence: {technical.direction??"neutral"} · {technical.stage} · bullish {numeric(technical.bullishScore)??"N/A"}/100 · bearish {numeric(technical.bearishScore)??"N/A"}/100 · daily {technical.timeframes?.daily??"unknown"} (advisory, as of scan)</p>}
     {(context||Array.isArray(patterns))&&<div className="sm:col-span-4 muted text-[11px] flex flex-wrap gap-x-3 gap-y-1">
       {context&&<><span>2-session {percent(context.return2d)}</span><span>5-session {percent(context.return5d)}</span><span>Premarket IEX {context.premarket?percent(context.premarket.returnFromFirstTrade)+" · "+context.premarket.observedBars+" observed bars":"unavailable"}</span></>}
       {Array.isArray(patterns)&&patterns.filter(p=>p&&typeof p.id==="string"&&Object.hasOwn(PATTERN_NAMES,p.id)&&[1,5].includes(p.minutes)).map((p,i)=><span key={i}>{PATTERN_NAMES[p.id]} · {p.minutes}m (as of scan)</span>)}
@@ -89,6 +89,7 @@ function SignalRow({ signal }: { signal: Signal }) {
   </article>;
 }
 export function MomentumRadar() {
+  const [technicalDirection,setTechnicalDirection]=useState("all"),[technicalStage,setTechnicalStage]=useState("all");
   const [tab, setTab] = useState<SignalTab>("all");
   const [feed, setFeed] = useState<Feed>(initialFeed);
   const [feedHealth, setFeedHealth] = useState<FeedHealth | null>(null);
@@ -174,6 +175,7 @@ export function MomentumRadar() {
     (tab === "extended" && signal.stage === "overextended") ||
     (tab === "reversal" && signal.stage === "momentum-reversal")
   );
+  const technicalFiltered=filtered.filter(signal=>{const evidence=signal.features.technicalSignal as {direction?:string;stage?:string}|undefined;return (technicalDirection==="all"||evidence?.direction===technicalDirection)&&(technicalStage==="all"||evidence?.stage===technicalStage);});
   const outcomes = new Map(feed.outcomes.map(o => [o.id,o]));
   const alertEvents = feed.events.filter(event => event.alertEligible);
   const scan = feed.scan;
@@ -234,18 +236,19 @@ export function MomentumRadar() {
     <section id="stored-opportunities" className="panel p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><h2 className="font-semibold">Detected opportunities</h2><p className="muted mt-1 text-xs">Stored observations, not live orders. Check each timestamp and session date before interpreting a signal.</p></div>
-        <span className="muted text-xs">{feed.status === "ready" ? filtered.length + " signals" : "Signal data unavailable"}</span>
+        <span className="muted text-xs">{feed.status === "ready" ? technicalFiltered.length + " signals" : "Signal data unavailable"}</span>
       </div>
       <div className="mt-3 flex gap-1 overflow-x-auto border-b border-[var(--line)]" role="tablist" aria-label="Momentum signal filters">
         {tabs.map(item => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)} className={"whitespace-nowrap border-b-2 px-3 py-2 text-xs font-medium " + (tab === item.id ? "border-[var(--accent)] text-[var(--ink)]" : "border-transparent muted")}>{item.label}</button>)}
       </div>
-      {feed.status === "ready" && filtered.length > 0 ? <div>
-        {filtered.map(signal => <SignalRow key={signal.symbol} signal={signal}/>)}
+      {feed.signals.some(signal=>signal.features.technicalSignal)&&<div className="mt-2 flex flex-wrap gap-3 text-xs"><label>Technical direction <select value={technicalDirection} onChange={e=>setTechnicalDirection(e.target.value)}>{["all","bullish","bearish"].map(v=><option key={v}>{v}</option>)}</select></label><label>Technical stage <select value={technicalStage} onChange={e=>setTechnicalStage(e.target.value)}>{["all","early","developing","confirmed","strong"].map(v=><option key={v}>{v}</option>)}</select></label></div>}
+      {feed.status === "ready" && technicalFiltered.length > 0 ? <div>
+        {technicalFiltered.map(signal => <SignalRow key={signal.symbol} signal={signal}/>)}
       </div> : <div className="flex min-h-40 flex-col items-center justify-center py-8 text-center">
         <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--surface)]">
           <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2M3 12h2m14 0h2"/></svg>
         </div>
-        <p className="font-medium text-sm">{feed.status === "loading" ? "Loading persisted signals" : feed.status === "unavailable" ? "Signal storage unavailable" : "No signals recorded for this session"}</p>
+        <p className="font-medium text-sm">{feed.status === "loading" ? "Loading persisted signals" : feed.status === "unavailable" ? "Signal storage unavailable" : feed.signals.length?"No signals match selected filters":"No signals recorded for this session"}</p>
         <p className="muted mt-1 max-w-md text-xs">{feed.status === "unavailable" ? feed.reason : feed.status === "loading" ? "The page is checking the private signal store." : "No qualifying signal is currently stored. Check the last scan status above to distinguish a completed scan from missing or partial data."}</p>
       </div>}
     </section>
