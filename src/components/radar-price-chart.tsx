@@ -168,7 +168,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
     <button aria-expanded={indicatorOpen} onClick={()=>setIndicatorOpen(v=>!v)}><ChartCommandIcon name="indicator"/>Indicators {selected.length?("("+selected.length+")"):""}</button>
     <button aria-pressed={!!replay} disabled={!replay&&bars.length<2} onClick={()=>replay?endReplay():startReplay()}><ChartCommandIcon name="replay"/>Replay</button>
     {!embedded&&<><ChartArrangementMenu value={arrangement} onChange={setArrangement} appearance={appearance}/><ChartAppearanceMenu appearance={appearance} onChange={setAppearance}/><ChartSaveMenu settings={settings} view={chartView} ready={storageReady}/><button aria-pressed={showSymbols} onClick={()=>setShowSymbols(v=>!v)}><ChartCommandIcon name="symbols"/>Symbols</button></>}
-    <details className="radar-command-menu"><summary><ChartCommandIcon name="export"/>Export</summary><div><button disabled={!source.length} onClick={exportCsv} title="Download actual loaded OHLCV data">CSV</button><button disabled={!source.length} onClick={exportSvg} title="Save chart as SVG image">Save image</button></div></details>
+    <details className="radar-command-menu"><summary><ChartCommandIcon name="export"/>Export</summary><div><button disabled={!source.length} onClick={exportCsv} title={volumeLabel==="Trade volume"?"Download quote-midpoint OHLC and executed trade volume":"Download actual loaded OHLCV data"}>CSV</button><button disabled={!source.length} onClick={exportSvg} title="Save chart as SVG image">Save image</button></div></details>
     <button aria-pressed={focused} onClick={()=>setFocused(v=>!v)}><ChartCommandIcon name="focus"/>{focused?"Exit focus":"Focus chart"}</button>
    </div>
   </div>
