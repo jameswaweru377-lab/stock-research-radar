@@ -16,6 +16,8 @@ import {chartGroups,parseBars} from "../lib/market/chart-intervals";
 
 const modes=[["candles","Candles"],["bars","OHLC bars"],["line","Line"],["area","Area"],["heikin","Heikin-Ashi"]] as const;
 type Mode=typeof modes[number][0];
+const structureKinds:readonly string[]=["BOS","CHoCH","Liquidity sweep","Bullish FVG","Bearish FVG","Bullish order block","Bearish order block"];
+const patternKinds:readonly string[]=["Morning Star","Evening Star","Bullish Engulfing","Bearish Engulfing","Hammer","Shooting Star","Doji"];
 const indicators=[["sma20","SMA 20","#60a5fa"],["ema20","EMA 20","#34c77d"],["ema50","EMA 50","#dca34e"],["bollinger","Bollinger 20, 2","#34d399"],["rsi","RSI 14","#34c77d"],["macd","MACD 12, 26, 9","#60a5fa"],["smc","SMC structure","#a78bfa"],["patterns","Candlestick patterns","#f59e0b"]] as const;
 type Indicator=typeof indicators[number][0];
 type Tool="crosshair"|DrawingKind;
@@ -80,8 +82,8 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",preset
  const smc=useMemo(()=>analyzeChart(studyBars,!interval.endsWith("T")),[studyBars,interval]);
  const display=useMemo(()=>mode==="heikin"?heikinAshi(studyBars).slice(sourceOffset):source,[mode,studyBars,sourceOffset,source]);
  const rsiOn=selected.includes("rsi"),macdOn=selected.includes("macd"),smcOn=selected.includes("smc"),patternsOn=selected.includes("patterns");
- const structureEvents=smc.events.filter(event=>["BOS","CHoCH","Liquidity sweep","Bullish FVG","Bearish FVG","Bullish order block","Bearish order block"].includes(event.kind));
- const patternEvents=smc.events.filter(event=>["Morning Star","Evening Star","Bullish Engulfing","Bearish Engulfing","Hammer","Shooting Star","Doji"].includes(event.kind));
+ const structureEvents=smc.events.filter(event=>structureKinds.includes(event.kind));
+ const patternEvents=smc.events.filter(event=>patternKinds.includes(event.kind));
  const visibleEvents=[...(smcOn?structureEvents:[]),...(patternsOn?patternEvents:[])];
  const area=chartGeometry(dimensions.width,dimensions.height,showVolume,Number(rsiOn)+Number(macdOn));
  const {width,height,left,right,top,priceBottom,volumeBottom,finalBottom,indicatorHeight}=area;
