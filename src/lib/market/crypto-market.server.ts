@@ -33,7 +33,7 @@ export async function readCryptoMarket(symbol: CryptoPair, interval: CryptoInter
   const [snapshotResult, chartResult, historyQuoteResult] = await Promise.allSettled([
     provider("snapshots", {symbols:cryptoPairs.map(p=>p.symbol).join(",")}, fetcher),
     includeChart ? provider(fast ? "trades" : "bars", {
-      symbols:symbol, ...cryptoChartWindow(interval, start), end:new Date(through).toISOString(), sort:"desc", limit:fast?"2000":"125",
+      symbols:symbol, ...cryptoChartWindow(interval, start), end:new Date(through).toISOString(), sort:"desc", limit:fast?(quoteCandles?"10000":"2000"):"125",
       ...(!fast ? {timeframe} : {}),
     }, fetcher) : Promise.resolve(null),
     includeChart && quoteCandles ? provider("quotes",{
