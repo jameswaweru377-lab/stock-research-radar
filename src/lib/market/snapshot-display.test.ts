@@ -20,7 +20,7 @@ it("accepts delayed SIP evidence outside regular hours",()=>{
 it("validates an overnight indicative midpoint against the current bid and ask, not the delayed trade",()=>{
  const overnight={symbol:"NVDA",price:100,asOf:"2026-12-07T01:29:00Z",priceKind:"indicative-midpoint",marketEvidence:{
   source:"Alpaca overnight indicative snapshot",feed:"overnight",currency:"USD",adjustmentMethod:"raw",retrievedAt:"2026-12-07T01:30:00Z",
-  latestTrade:{price:99.5,size:20,asOf:"2026-12-07T01:10:00Z",session:"overnight",status:"current"},
+  latestTrade:null,
   latestQuote:{bid:99.9,ask:100.1,bidSize:3,askSize:4,sizeUnit:"shares",spread:.2,spreadPercent:.2,asOf:"2026-12-07T01:29:00Z",session:"overnight",status:"current"},
   minuteBar:null,dailyBar:null,previousDailyBar:null
  }};

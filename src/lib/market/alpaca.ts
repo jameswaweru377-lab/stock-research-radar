@@ -18,7 +18,7 @@ export type AlpacaMarketEvidence = {
   currency: "USD";
   adjustmentMethod: "raw";
   retrievedAt: string;
-  latestTrade: Observation & { price: number; size: number | null };
+  latestTrade: (Observation & { price: number; size: number | null }) | null;
   latestQuote: (Observation & {
     bid: number | null; ask: number | null;
     bidSize: number | null; askSize: number | null; sizeUnit: "shares" | "round lots";
@@ -113,21 +113,23 @@ export function normalizeAlpacaSnapshots(payload: unknown, retrievedAt = new Dat
     const snapshot = record(value);
     const trade = record(snapshot?.latestTrade);
     if (!symbolPattern.test(symbol) || !snapshot || (snapshot.symbol !== undefined && snapshot.symbol !== symbol) ||
-      (snapshot.currency !== undefined && snapshot.currency !== "USD") || !trade || !positive(trade.p) || !stamp(trade.t, retrievedAt)) continue;
+      (snapshot.currency !== undefined && snapshot.currency !== "USD")) continue;
+    const validTrade=Boolean(trade&&positive(trade.p)&&stamp(trade.t,retrievedAt));
     const latestQuote=normalizeQuote(snapshot.latestQuote,retrievedAt,quoteAge);
-    const midpoint=feed==="overnight"&&latestQuote?.status==="current"&&latestQuote.bid!==null&&latestQuote.ask!==null&&latestQuote.ask>=latestQuote.bid
+    const midpoint=feed!=="iex"&&latestQuote?.status==="current"&&latestQuote.bid!==null&&latestQuote.ask!==null&&latestQuote.ask>=latestQuote.bid
       ?latestQuote.bid/2+latestQuote.ask/2:null;
+    if(!validTrade&&midpoint===null)continue;
     const indicative=midpoint!==null;
-    const price=indicative?midpoint:trade.p;
-    const asOf=indicative?latestQuote!.asOf:trade.t as string;
+    const price=indicative?midpoint!:trade!.p as number;
+    const asOf=indicative?latestQuote!.asOf:trade!.t as string;
     const prior = record(snapshot.prevDailyBar);
     const dailyBar = normalizeBar(snapshot.dailyBar, retrievedAt, "daily",tradeAge);
     const previousBar = normalizeBar(prior, retrievedAt, "daily",tradeAge);
     const previousBarDate = previousBar ? marketSessionDate(new Date(previousBar.asOf)) : null;
-    const referenceDate = marketSessionDate(new Date(dailyBar?.asOf ?? trade.t));
+    const referenceDate = marketSessionDate(new Date(dailyBar?.asOf ?? asOf));
     const previousDailyBar = previousBar && previousBarDate && referenceDate && previousBarDate < referenceDate ? previousBar : null;
-    const priorStamp = feed!=="overnight"&&stamp(prior?.t, retrievedAt) && Date.parse(prior.t) < Date.parse(trade.t) &&
-      marketSessionDate(new Date(prior.t))! < marketSessionDate(new Date(trade.t))! ? prior.t : null;
+    const priorStamp = feed!=="overnight"&&stamp(prior?.t, retrievedAt) && Date.parse(prior.t) < Date.parse(asOf) &&
+      marketSessionDate(new Date(prior.t))! < (marketSessionDate(new Date(asOf))??"") ? prior.t : null;
     const previousClose = feed!=="overnight"&&positive(prior?.c) && (prior?.t === undefined || priorStamp !== null) ? prior.c : null;
     const source=feed==="iex"?"Alpaca IEX snapshot":feed==="delayed_sip"?"Alpaca consolidated delayed SIP snapshot":"Alpaca overnight indicative snapshot";
     quotes[symbol] = {
@@ -137,7 +139,7 @@ export function normalizeAlpacaSnapshots(payload: unknown, retrievedAt = new Dat
       marketEvidence: {
         source, feed:feed==="iex"?"IEX":feed, currency: "USD", adjustmentMethod: "raw",
         retrievedAt: retrievedAt.toISOString(),
-        latestTrade: { ...observation(trade.t, retrievedAt,tradeAge), price: trade.p, size: count(trade.s) },
+        latestTrade: validTrade ? { ...observation(trade!.t as string, retrievedAt,tradeAge), price: trade!.p as number, size: count(trade!.s) } : null,
         latestQuote,
         minuteBar: normalizeBar(snapshot.minuteBar, retrievedAt, "minute",tradeAge),
         dailyBar, previousDailyBar,

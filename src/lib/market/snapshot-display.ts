@@ -15,15 +15,15 @@ export function marketSnapshotEvidence(value:unknown,symbol:string):AlpacaMarket
  const sourceByFeed={IEX:"Alpaca IEX snapshot",delayed_sip:"Alpaca consolidated delayed SIP snapshot",overnight:"Alpaca overnight indicative snapshot"};
  if(typeof e.feed!=="string"||!Object.hasOwn(sourceByFeed,e.feed)||e.source!==sourceByFeed[e.feed as keyof typeof sourceByFeed]||
    e.currency!=="USD"||e.adjustmentMethod!=="raw"||!stamp(e.retrievedAt))return null;
- const t=e.latestTrade;
- if(!observed(t,e.retrievedAt)||!positive(t.price)||!nonnegative(t.size))return null;
+ const rawTrade=e.latestTrade,t=rawTrade===null?null:record(rawTrade);
+ if(rawTrade!==null&&(!t||!observed(t,e.retrievedAt)||!positive(t.price)||!nonnegative(t.size)))return null;
  const rawQuote=e.latestQuote,q=rawQuote===null?null:record(rawQuote);
  if(rawQuote!==null&&(!q||!observed(q,e.retrievedAt)||![q.bid,q.ask,q.bidSize,q.askSize,q.spread,q.spreadPercent].every(nonnegative)||
    !["shares","round lots"].includes(String(q.sizeUnit))))return null;
  if(value.priceKind==="indicative-midpoint"){
-  if(e.feed!=="overnight"||!q||!positive(q.bid)||!positive(q.ask)||q.ask<q.bid||q.asOf!==value.asOf||
+  if((e.feed!=="overnight"&&e.feed!=="delayed_sip")||!q||!positive(q.bid)||!positive(q.ask)||q.ask<q.bid||q.asOf!==value.asOf||
     !positive(value.price)||Math.abs((q.bid/2+q.ask/2)-value.price)>0.000001)return null;
- }else if(t.price!==value.price||t.asOf!==value.asOf)return null;
+ }else if(!t||t.price!==value.price||t.asOf!==value.asOf)return null;
  for(const b of [e.minuteBar,e.dailyBar,e.previousDailyBar]){
   if(b!==null&&(!observed(b,e.retrievedAt,true)||![b.open,b.high,b.low,b.close].every(positive)||![b.volume,b.vwap,b.tradeCount].every(nonnegative)))return null;
  }
