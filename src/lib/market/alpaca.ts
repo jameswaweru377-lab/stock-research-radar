@@ -1,4 +1,4 @@
-import { marketSessionDate, marketSessionState, marketSessionTradingDate } from "../studio/market-session";
+import { marketSessionDate, marketSessionOpen, marketSessionState, marketSessionTradingDate } from "../studio/market-session";
 import { fetchWithoutRedirect } from "../fetch-without-redirect";
 
 export type AlpacaObservationSession = "regular" | "pre-market" | "after-hours" | "overnight" | "outside";
@@ -44,6 +44,7 @@ const stampPattern = /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\
 const MAX_AGE = 15 * 60_000;
 const EXTENDED_MAX_AGE = 20 * 60_000;
 const OVERNIGHT_QUOTE_MAX_AGE = 5 * 60_000;
+const nyClock = new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
 const record = (v: unknown): Record<string, unknown> | null => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null;
 const positive = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
 const count = (v: unknown): number | null => typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : null;
