@@ -1,6 +1,6 @@
 import type {ChartBar} from "./chart-intervals";
 
-export type StructureEvent={kind:"BOS"|"CHoCH"|"Liquidity sweep"|"Bullish FVG"|"Bearish FVG"|"Bullish order block"|"Bearish order block";direction:"bullish"|"bearish";level:number;index:number;detail:string};
+export type StructureEvent={kind:"BOS"|"CHoCH"|"Liquidity sweep"|"Bullish FVG"|"Bearish FVG"|"Bullish order block"|"Bearish order block"|"Morning Star"|"Evening Star"|"Bullish Engulfing"|"Bearish Engulfing"|"Hammer"|"Shooting Star"|"Doji";direction:"bullish"|"bearish";level:number;index:number;detail:string};
 export type ChartSignal={label:"BULLISH SETUP"|"BULLISH WATCH"|"WAIT"|"BEARISH WATCH"|"BEARISH SETUP";bias:"bullish"|"bearish"|"neutral";score:number|null;confidence:"low"|"moderate"|"strong"|"insufficient";asOf:string|null;reasons:string[];events:StructureEvent[];indicators:{ema9:number|null;ema20:number|null;rsi14:number|null;relativeVolume:number|null}};
 const avg=(v:number[])=>v.length?v.reduce((a,b)=>a+b,0)/v.length:null;
 function ema(values:number[],period:number){if(values.length<period)return null;const k=2/(period+1);let value=avg(values.slice(0,period))!;for(const n of values.slice(period))value=n*k+value*(1-k);return value;}
@@ -18,6 +18,16 @@ export function analyzeChart(bars:ChartBar[]):ChartSignal{
  const e9=ema(closes,9),e20=ema(closes,20),r=rsi(closes),rv=baseVolume&&baseVolume>0?last.volume/baseVolume:null;
  const highs=pivots(b,true),lows=pivots(b,false),lastHigh=highs.at(-1),lastLow=lows.at(-1);
  const events:StructureEvent[]=[];
+ // Basic completed-bar candlestick formations. These are descriptive evidence, not standalone signals.
+ const body=(v:ChartBar)=>Math.abs(v.close-v.open),upper=(v:ChartBar)=>v.high-Math.max(v.open,v.close),lower=(v:ChartBar)=>Math.min(v.open,v.close)-v.low,range=(v:ChartBar)=>v.high-v.low;
+ if(range(last)>0&&body(last)<=range(last)*.1)events.push({kind:"Doji",direction:"neutral" as "bullish",level:last.close,index:b.length-1,detail:"Small real body indicates indecision; direction needs confirmation."});
+ if(range(last)>0&&body(last)<=range(last)*.35&&lower(last)>=Math.max(body(last)*2,range(last)*.45)&&upper(last)<=range(last)*.2)events.push({kind:"Hammer",direction:"bullish",level:last.low,index:b.length-1,detail:"Long lower shadow with a compact real body; stronger after a decline."});
+ if(range(last)>0&&body(last)<=range(last)*.35&&upper(last)>=Math.max(body(last)*2,range(last)*.45)&&lower(last)<=range(last)*.2)events.push({kind:"Shooting Star",direction:"bearish",level:last.high,index:b.length-1,detail:"Long upper shadow with a compact real body; stronger after an advance."});
+ if(prev.close<prev.open&&last.close>last.open&&last.open<=prev.close&&last.close>=prev.open&&body(last)>body(prev))events.push({kind:"Bullish Engulfing",direction:"bullish",level:last.low,index:b.length-1,detail:"Bullish real body engulfs the previous bearish real body."});
+ if(prev.close>prev.open&&last.close<last.open&&last.open>=prev.close&&last.close<=prev.open&&body(last)>body(prev))events.push({kind:"Bearish Engulfing",direction:"bearish",level:last.high,index:b.length-1,detail:"Bearish real body engulfs the previous bullish real body."});
+ const first=b.at(-3)!,middle=prev;
+ if(first.close<first.open&&body(first)>(first.high-first.low)*.5&&body(middle)<body(first)*.35&&last.close>last.open&&last.close>=(first.open+first.close)/2)events.push({kind:"Morning Star",direction:"bullish",level:Math.min(first.low,middle.low,last.low),index:b.length-1,detail:"Three-candle bullish reversal formation; context and follow-through matter."});
+ if(first.close>first.open&&body(first)>(first.high-first.low)*.5&&body(middle)<body(first)*.35&&last.close<last.open&&last.close<=(first.open+first.close)/2)events.push({kind:"Evening Star",direction:"bearish",level:Math.max(first.high,middle.high,last.high),index:b.length-1,detail:"Three-candle bearish reversal formation; context and follow-through matter."});
  if(lastHigh&&last.close>lastHigh.price&&prev.close<=lastHigh.price)events.push({kind:"BOS",direction:"bullish",level:lastHigh.price,index:b.length-1,detail:"Closed above the latest confirmed swing high."});
  if(lastLow&&last.close<lastLow.price&&prev.close>=lastLow.price)events.push({kind:"BOS",direction:"bearish",level:lastLow.price,index:b.length-1,detail:"Closed below the latest confirmed swing low."});
  if(highs.length>=2&&lows.length>=2){const h=highs.slice(-2),l=lows.slice(-2);const up=h[1].price>h[0].price&&l[1].price>l[0].price;const down=h[1].price<h[0].price&&l[1].price<l[0].price;
@@ -38,7 +48,7 @@ export function analyzeChart(bars:ChartBar[]):ChartSignal{
  if(e9!==null&&e20!==null){if(e9>e20&&last.close>e9){bull+=2;reasons.push("Price is above rising short-term EMA alignment.");}else if(e9<e20&&last.close<e9){bear+=2;reasons.push("Price is below falling short-term EMA alignment.");}}
  if(r!==null){if(r>=52&&r<=72){bull++;reasons.push("RSI supports positive momentum without an extreme reading.");}else if(r<=48&&r>=28){bear++;reasons.push("RSI supports negative momentum without an extreme reading.");}else if(r>72)reasons.push("RSI is overbought. Avoid treating strength as a fresh entry by itself.");else if(r<28)reasons.push("RSI is oversold. A reversal still needs confirmation.");}
  if(rv!==null&&rv>=1.5){const dir=last.close>last.open?"bullish":last.close<last.open?"bearish":"neutral";if(dir==="bullish")bull++;if(dir==="bearish")bear++;reasons.push("Latest completed bar volume is "+rv.toFixed(2)+"x the previous 20-bar average.");}
- for(const e of events){if(e.direction==="bullish")bull+=e.kind==="CHoCH"||e.kind==="Liquidity sweep"?2:1;else bear+=e.kind==="CHoCH"||e.kind==="Liquidity sweep"?2:1;reasons.push(e.kind+": "+e.detail);}
+ for(const e of events){if(e.direction==="bullish")bull+=e.kind==="CHoCH"||e.kind==="Liquidity sweep"?2:1;else if(e.direction==="bearish")bear+=e.kind==="CHoCH"||e.kind==="Liquidity sweep"?2:1;reasons.push(e.kind+": "+e.detail);}
  const score=bull-bear,bias=score>=2?"bullish":score<=-2?"bearish":"neutral";
  const label=score>=5?"BULLISH SETUP":score>=2?"BULLISH WATCH":score<=-5?"BEARISH SETUP":score<=-2?"BEARISH WATCH":"WAIT";
  const confidence=Math.abs(score)>=5?"strong":Math.abs(score)>=3?"moderate":"low";
