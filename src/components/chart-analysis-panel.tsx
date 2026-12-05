@@ -38,12 +38,13 @@ export function ChartAnalysisPanel({symbol,bars,historyBars,interval,feedFresh=t
   </div>
   {technicalSignal&&<div className="mt-4 rounded-xl border p-4" style={{borderColor:"var(--line)"}}>
    <p className="eyebrow">Experimental technical evidence · {technicalSignal.version}</p>
-   <h3 className="font-semibold">{technicalSignal.action??"WAIT"} · {technicalSignal.stage.toUpperCase()}</h3>
-   <p className="muted text-xs">Research only. BUY and SHORT denote hypothetical flat-position setups, not orders or personalized exit instructions. Evidence scores are not win probabilities.</p>
+   <h3 className="font-semibold">{technicalSignal.direction?.toUpperCase()??"NEUTRAL"} · {technicalSignal.stage.toUpperCase()}</h3>
+   <p className="muted text-xs">Research snapshot only. A confirmed snapshot is not an episode entry. Historical markers require two consecutive qualifying observations. Evidence scores are not win probabilities.</p>
    <p className="mt-2 text-sm">Bullish {technicalSignal.bullishScore}/100 · Bearish {technicalSignal.bearishScore}/100</p>
    <p className="muted text-xs">5m {technicalSignal.timeframes.fiveMinute} · 15m {technicalSignal.timeframes.fifteenMinute} · 1h {technicalSignal.timeframes.hourly}</p>
    <ul className="mt-2 list-disc pl-5 text-xs">{technicalSignal.evidence.map(e=><li key={e.reason}>{e.reason} (+{e.points})</li>)}</ul>
    {!technicalSignal.gates.passed&&<ul className="mt-2 list-disc pl-5 text-xs text-amber-600">{technicalSignal.gates.reasons.map(reason=><li key={reason}>{reason}</li>)}</ul>}
+   {technicalSignal.action&&<p className="mt-2 text-xs">Hypothetical position interpretation: {technicalSignal.direction==="bullish"?"Flat: BUY setup · Short: COVER risk · Long: continuation evidence":"Flat: SHORT setup · Long: SELL risk · Short: continuation evidence"}. Not a position-specific instruction or order.</p>}
    {technicalSignal.downsideRisk.length>0&&<p className="mt-2 text-xs">Downside evidence: {technicalSignal.downsideRisk.join(" · ")}</p>}
   </div>}
   <div className="mt-4 rounded-xl border p-4" style={{borderColor:"var(--line)",background:"var(--surface)"}} aria-label="Evidence-gated trade plan">

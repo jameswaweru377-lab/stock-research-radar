@@ -13,6 +13,12 @@ describe("balanced early-confirmed research signals",()=>{
   expect(signals.actionFor("bullish","short")).toBe("COVER");
   expect(signals.actionFor("bullish","flat")).toBe("BUY");
  });
+ it("does not expose action labels before confirmation or when gates fail",()=>{
+  for(const stage of ["none","early","developing"] as const)expect(signals.confirmedAction("bullish","flat",stage,true)).toBeNull();
+  expect(signals.confirmedAction("bearish","long","confirmed",false)).toBeNull();
+  expect(signals.confirmedAction("bearish","long","confirmed",true)).toBe("SELL");
+  expect(signals.confirmedAction("bullish","short","strong",true)).toBe("COVER");
+ });
  it("aggregates only complete exact five-minute groups with no future candles",()=>{
   expect(signals.aggregateCompletedMinutes(bars.slice(0,8),5)).toEqual([{timestamp:bars[0].timestamp,open:bars[0].open,high:bars[4].high,low:bars[0].low,close:bars[4].close,volume:510}]);
   expect(signals.aggregateCompletedMinutes(bars.slice(0,5).filter((_,i)=>i!==2),5)).toEqual([]);

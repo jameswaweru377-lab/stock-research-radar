@@ -9,6 +9,8 @@ export type SignalStage="none"|"early"|"developing"|"confirmed"|"strong";
 export type SignalAction="BUY"|"SELL"|"SHORT"|"COVER";
 export const signalStage=(score:number,gatesPassed:boolean):SignalStage=>!Number.isFinite(score)||score<40?"none":score<55?"early":score<70||!gatesPassed?"developing":score<85?"confirmed":"strong";
 export const actionFor=(direction:Direction,position:Position):SignalAction|null=>direction==="bullish"?(position==="short"?"COVER":position==="flat"?"BUY":null):(position==="long"?"SELL":position==="flat"?"SHORT":null);
+/** A snapshot can describe a setup, but only eligible confirmed stages have action semantics. */
+export const confirmedAction=(direction:Direction,position:Position,stage:SignalStage,gatesPassed:boolean):SignalAction|null=>gatesPassed&&(stage==="confirmed"||stage==="strong")?actionFor(direction,position):null;
 type Evidence={category:"trend"|"momentum"|"volume"|"structure"|"vwap"|"risk";points:number;reason:string};
 export type TechnicalSignalInput={bars:ChartBar[];observedAt:string;position:Position;feed:"iex"|"sip"|"delayed-sip"|"unknown";spreadBps:number|null;sessionStart:string;halted?:boolean};
 const valid=(b:ChartBar)=>Number.isFinite(Date.parse(b.timestamp))&&[b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite)&&b.low>0&&b.low<=Math.min(b.open,b.close)&&b.high>=Math.max(b.open,b.close)&&b.volume>=0;
@@ -85,5 +87,5 @@ export function assessTechnicalSignal(input:TechnicalSignalInput){
  const passed=!reasons.length;
  const stage=direction?signalStage(winner.score,passed):"none";
  const downsideRisk=[...bear.evidence.filter(e=>e.category!=="risk").map(e=>e.reason),...(divergence.some(e=>e.kind==="regular-bearish")?["Confirmed bearish RSI divergence"]:[])];
- return {...empty,bullishScore:bull.score,bearishScore:bear.score,direction,action:direction&&stage!=="none"?actionFor(direction,input.position):null,stage,evidence:direction?winner.evidence:[],gates:{passed,reasons},downsideRisk,invalidation:direction&&range!=null&&range>0?(direction==="bullish"?Math.max(0,price-Math.max(range*2,price*(input.spreadBps??0)/10000*2)):price+Math.max(range*2,price*(input.spreadBps??0)/10000*2)):null};
+ return {...empty,bullishScore:bull.score,bearishScore:bear.score,direction,action:direction?confirmedAction(direction,input.position,stage,passed):null,stage,evidence:direction?winner.evidence:[],gates:{passed,reasons},downsideRisk,invalidation:direction&&range!=null&&range>0?(direction==="bullish"?Math.max(0,price-Math.max(range*2,price*(input.spreadBps??0)/10000*2)):price+Math.max(range*2,price*(input.spreadBps??0)/10000*2)):null};
 }
