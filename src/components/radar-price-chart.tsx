@@ -92,6 +92,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",preset
  const first=visible[0],last=visible.at(-1),visualLast=visual.at(-1);
  const selectedIndex=cursor?Math.min(cursor.index,visible.length-1):visible.length-1;
  const active=visible[selectedIndex],studyStart=view.start+sourceOffset,studyEnd=view.end+sourceOffset;
+ const plottedEvents=visibleEvents.filter(event=>visible.some(bar=>bar.timestamp===event.timestamp));
  const shift=(delta:number)=>{setCursor(null);setCount(old=>old??view.slots);setAnchor(old=>movePannableChartWindow(source,old,view.slots,delta));};
  const zoom=(direction:number)=>{setCursor(null);setCount(zoomChartWindow(view.slots,direction,source.length)||null);};
  const reset=()=>{setCount(null);setAnchor(null);setCursor(null);};
@@ -122,7 +123,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",preset
   if(key==="sma20"||key==="ema20"||key==="ema50")overlaySeries.push({label,values:studies[key],color});
   if(key==="bollinger")overlaySeries.push({label:"BB upper",values:studies.bollinger.upper,color,dash:"4 3"},{label:"BB middle",values:studies.bollinger.middle,color},{label:"BB lower",values:studies.bollinger.lower,color,dash:"4 3"});
  }
- const overlays=[...overlaySeries.flatMap(s=>s.values.slice(studyStart,studyEnd).filter((n):n is number=>n!==null)),...visibleEvents.map(event=>event.level)];
+ const overlays=[...overlaySeries.flatMap(s=>s.values.slice(studyStart,studyEnd).filter((n):n is number=>n!==null)),...plottedEvents.map(event=>event.level)];
  const lo=visual.length?Math.min(...visual.map(b=>b.low),...overlays):0,hi=visual.length?Math.max(...visual.map(b=>b.high),...overlays):1;
  const pad=Math.max((hi-lo)*.085,hi*.0002,1e-10);
  const min=axis==="log"?Math.max(lo*.0001,lo-pad,1e-12):Math.max(0,lo-pad),max=hi+pad;
@@ -214,7 +215,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",preset
       </g>)}
       {(mode==="line"||mode==="area")&&<>{mode==="area"&&<polygon points={x(0)+","+priceBottom+" "+visible.map((b,i)=>x(i)+","+y(b.close)).join(" ")+" "+x(visible.length-1)+","+priceBottom} fill={`url(#${id+"area"})`}/>}<polyline points={visible.map((b,i)=>x(i)+","+y(b.close)).join(" ")} fill="none" stroke="var(--chart-line)" strokeWidth="2"/>{visible.length===1&&<circle cx={x(0)} cy={y(last.close)} r="3" fill="var(--chart-line)"/>}</>}
       {overlaySeries.map(s=><path key={s.label} d={linePath(s.values,studyStart,studyEnd,x,y)} fill="none" stroke={s.color} strokeWidth="1.4" strokeDasharray={s.dash}/>)}
-      {visibleEvents.map((event,i)=><g key={event.kind+":"+event.index+":"+i} pointerEvents="none"><line x1={left} x2={right} y1={y(event.level)} y2={y(event.level)} stroke={event.direction==="bullish"?"#16a36a":event.direction==="bearish"?"#dc5360":"#94a3b8"} strokeDasharray="5 4" strokeWidth="1.3" opacity=".9"/><text x={left+6} y={y(event.level)-4} fontSize="10" fill={event.direction==="bullish"?"#16a36a":event.direction==="bearish"?"#dc5360":"#94a3b8"}>{event.kind}</text></g>)}
+      {plottedEvents.map((event,i)=><g key={event.kind+":"+event.index+":"+i} pointerEvents="none"><line x1={x(visible.findIndex(bar=>bar.timestamp===event.timestamp))} x2={right} y1={y(event.level)} y2={y(event.level)} stroke={event.direction==="bullish"?"#16a36a":event.direction==="bearish"?"#dc5360":"#94a3b8"} strokeDasharray="5 4" strokeWidth="1.3" opacity=".9"/><text x={left+6} y={y(event.level)-4} fontSize="10" fill={event.direction==="bullish"?"#16a36a":event.direction==="bearish"?"#dc5360":"#94a3b8"}>{event.kind}</text></g>)}
       {showDrawings&&!replay&&drawings.map(drawingNode)}{draft&&drawingNode(draft,"draft")}
       </g>
       {showVolume&&visible.map((b,i)=><rect key={b.timestamp+":"+i} x={x(i)-candleWidth/2} y={volumeBottom-b.volume/maxVol*volumeHeight} width={candleWidth} height={b.volume/maxVol*volumeHeight} fill={tone(b)} opacity=".47"/>)}
