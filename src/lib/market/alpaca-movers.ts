@@ -412,8 +412,17 @@ export async function getIexMarketMovers(now = new Date(), env: Env = process.en
 
 const sipSource = "Alpaca consolidated SIP market-movers screener" as const;
 export const MAX_SIP_RANK_AGE_MS = 180_000;
+function sipSessionFor(now:Date):ExpectedSession{
+ const state=marketSessionState(now),today=marketSessionDate(now),last=lastCompletedSessionDate(now);
+ if(state==="regular")return {session:"regular",date:today,fallbackDate:null};
+ if(state==="pre-market")return {session:"pre-market",date:today,fallbackDate:last};
+ if(state==="after-hours")return {session:"after-hours",date:today,fallbackDate:today};
+ if(state==="overnight")return {session:"overnight",date:marketSessionTradingDate(now),fallbackDate:last};
+ return {session:"last-completed",date:last,fallbackDate:null};
+}
 function unavailableSip(now: Date, reason: string): MarketMoversResult {
-  return { ...unavailable(now, reason), source: sipSource, feed: "SIP" };
+  const expected=sipSessionFor(now);
+  return { ...unavailable(now, reason), source: sipSource, feed: "SIP", session:expected.session, sessionDate:expected.date };
 }
 
 /** Preserve the actual provider ranking. Do not rerank with single-venue quotes,
@@ -423,7 +432,7 @@ const MAX_SIP_LAST_RANK_AGE_MS = 7 * 24 * 60 * 60_000;
 export function normalizeSipMarketMovers(payload: unknown, now = new Date(), maxResults=50): MarketMoversResult {
   const data = record(payload);
   if(!data)return unavailableSip(now,"The consolidated screener returned an invalid response.");
-  const expected = sessionFor(now);
+  const expected = sipSessionFor(now);
   const stamp = typeof data?.last_updated === "string" ? Date.parse(data.last_updated) : NaN;
   const age = now.valueOf() - stamp;
   const observed=Number.isFinite(stamp)?marketSessionState(new Date(stamp)):"closed";
@@ -546,7 +555,7 @@ const cachedSipMarketMovers = unstable_cache(
 export async function getAlpacaMarketMovers(now = new Date(), env: Env = process.env, fetcher: typeof fetch = fetch): Promise<MarketMoversResult> {
   if (env !== process.env || fetcher !== fetch || process.env.NODE_ENV === "test") return buildSipMarketMovers(now, env, fetcher);
   const result = await cachedSipMarketMovers();
-  const current = new Date(), expected = sessionFor(current);
+  const current = new Date(), expected = sipSessionFor(current);
   const age = current.valueOf() - Date.parse(result.lastUpdated ?? "");
   const currentMatch=result.session===expected.session&&result.sessionDate===expected.date;
   const fallbackMatch=Boolean(expected.fallbackDate&&result.session==="last-completed"&&result.sessionDate===expected.fallbackDate);

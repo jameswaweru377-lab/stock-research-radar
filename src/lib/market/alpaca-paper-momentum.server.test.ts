@@ -33,7 +33,7 @@ describe("bounded top mover paper feed",()=>{
   expect(r.rows[0].features?.closedAt).toBe("2026-12-03T14:55:00.000Z");
   expect(r.rows[0].trade?.price).toBe(10);
   expect(r.rows[1].reason).toMatch(/split/i);
-  expect(r.rows[2].trade).toBeNull();
+  expect(r.rows.find(row=>row.symbol==="ST10")?.trade).toBeNull();
   expect(fetcher).toHaveBeenCalledTimes(3);
   expect(r.feed).toBe("IEX");
  });
