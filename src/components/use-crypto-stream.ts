@@ -1,0 +1,89 @@
+"use client";
+
+import {useEffect,useState} from "react";
+import type {CryptoPair} from "../lib/market/crypto-market";
+import {positive,type ChartTrade} from "../lib/market/chart-intervals";
+
+type StreamQuote={t:string;bp:number;ap:number};
+type Connection="connecting"|"ready"|"fallback"|"paused";
+type StreamState={symbol:CryptoPair;connection:Connection;reason:string|null;trades:ChartTrade[];quote:StreamQuote|null;receivedAt:number|null};
+const initial=(symbol:CryptoPair):StreamState=>({symbol,connection:"connecting",reason:null,trades:[],quote:null,receivedAt:null});
+
+export function useCryptoStream(symbol:CryptoPair,enabled:boolean){
+ const [state,setState]=useState<StreamState>(()=>initial(symbol));
+ useEffect(()=>{
+  if(!enabled)return;
+  let disposed=false,attempt=0,epoch=0,stream:WebSocket|undefined,controller:AbortController|undefined;
+  let retry:ReturnType<typeof setTimeout>|undefined,timeout:ReturnType<typeof setTimeout>|undefined;
+  const update=(patch:Partial<StreamState>)=>{if(!disposed)setState(old=>({...(old.symbol===symbol?old:initial(symbol)),...patch}));};
+  function stop(){
+   epoch++;
+   if(retry)clearTimeout(retry);retry=undefined;
+   if(timeout)clearTimeout(timeout);timeout=undefined;
+   controller?.abort();controller=undefined;
+   const ws=stream;stream=undefined;
+   if(ws&&ws.readyState<2)ws.close(1000,"crypto chart cleanup");
+  }
+  function fallback(reason:string){
+   if(disposed)return;
+   stop();update({connection:"fallback",reason});
+   if(document.visibilityState==="visible"){
+    const delay=Math.min(30000,2000*2**Math.min(attempt++,4));
+    retry=setTimeout(()=>{retry=undefined;void connect();},delay);
+   }
+  }
+  async function connect(){
+   if(disposed||document.visibilityState!=="visible")return;
+   const generation=++epoch;
+   update({connection:"connecting",reason:null,receivedAt:null});
+   controller=new AbortController();
+   timeout=setTimeout(()=>fallback("Live stream connection timed out."),15000);
+   try{
+    const response=await fetch("/api/market/stream-ticket?"+new URLSearchParams({symbol}),{cache:"no-store",credentials:"same-origin",signal:controller.signal});
+    const data=await response.json();
+    if(disposed||generation!==epoch)return;
+    if(!response.ok||typeof data.ticket!=="string"||typeof data.url!=="string")throw new Error(data.reason??"Crypto stream authorization unavailable.");
+    const url=new URL(data.url);
+    if(url.protocol!=="wss:"&&url.protocol!=="ws:")throw new Error("Invalid market stream URL.");
+    url.searchParams.set("ticket",data.ticket);
+    const ws=new WebSocket(url);stream=ws;
+    ws.onmessage=event=>{
+     if(disposed||generation!==epoch)return;
+     try{
+      const msg=JSON.parse(String(event.data));
+      if(msg.type==="ready"&&msg.symbol===symbol){
+       if(timeout)clearTimeout(timeout);timeout=undefined;attempt=0;
+       update({connection:"ready",reason:null});return;
+      }
+      if(msg.type==="stream-error"){fallback(typeof msg.reason==="string"?msg.reason:"Crypto stream unavailable.");return;}
+      const t=msg.data;
+      if(!t||typeof t.t!=="string"||!Number.isFinite(Date.parse(t.t)))return;
+      const receivedAt=Date.now();
+      if(Date.parse(t.t)>receivedAt)return;
+      if(msg.type==="trade"&&positive(t.p)&&positive(t.s))setState(old=>{
+       const current=old.symbol===symbol?old:initial(symbol);
+       return {...current,receivedAt,trades:[...current.trades,{t:t.t,p:t.p,s:t.s}].slice(-10000)};
+      });
+      if(msg.type==="quote"&&positive(t.bp)&&positive(t.ap)&&t.ap>=t.bp)setState(old=>{
+       const current=old.symbol===symbol?old:initial(symbol);
+       return current.quote&&current.quote.t>t.t?current:{...current,receivedAt,quote:{t:t.t,bp:t.bp,ap:t.ap}};
+      });
+     }catch{/* Ignore malformed provider events. */}
+    };
+    ws.onerror=()=>{if(generation===epoch)fallback("Crypto stream transport error.");};
+    ws.onclose=()=>{if(generation===epoch)fallback("Crypto stream disconnected.");};
+   }catch(error){
+    if(generation===epoch&&!disposed)fallback(error instanceof Error?error.message:"Crypto stream unavailable.");
+   }
+  }
+  function visibility(){
+   stop();
+   if(document.visibilityState==="visible")void connect();
+   else update({connection:"paused"});
+  }
+  document.addEventListener("visibilitychange",visibility);
+  visibility();
+  return()=>{disposed=true;stop();document.removeEventListener("visibilitychange",visibility);};
+ },[symbol,enabled]);
+ return state.symbol===symbol?state:initial(symbol);
+}

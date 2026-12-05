@@ -32,7 +32,7 @@ export type CryptoQuote = {
 export type CryptoReading = {
   status: "ok" | "partial" | "unavailable"; source: string; retrievedAt: string;
   adjustmentMethod: "raw"; quotes: CryptoQuote[]; quoteError: string | null;
-  chart: { symbol: CryptoPair; interval: CryptoInterval; bars: ChartBar[]; bounded: boolean; asOf: string | null; error: string | null };
+  chart: { symbol: CryptoPair; interval: CryptoInterval; bars: ChartBar[]; bounded: boolean; asOf: string | null; error: string | null; trades?: ChartTrade[]; through?: number };
   rateLimited: boolean;
 };
 
@@ -64,14 +64,15 @@ export function cryptoChartWindow(interval: CryptoInterval, now: number) {
   return {start: new Date(now - minutes * MINUTE).toISOString(), end: new Date(now).toISOString()};
 }
 
-export function normalizeCryptoChart(payload: unknown, symbol: CryptoPair, interval: CryptoInterval, now: number): Pick<CryptoReading["chart"], "bars" | "bounded" | "asOf"> {
+export function normalizeCryptoChart(payload: unknown, symbol: CryptoPair, interval: CryptoInterval, now: number): Pick<CryptoReading["chart"], "bars" | "bounded" | "asOf" | "trades"> {
   const raw = obj(payload);
   const fast = isFastCryptoInterval(interval);
   const items = obj(raw?.[fast ? "trades" : "bars"])?.[symbol];
   const start = Date.parse(cryptoChartWindow(interval, now).start);
   let bars: ChartBar[];
+  let trades: ChartTrade[] | undefined;
   if (fast) {
-    const trades: ChartTrade[] = Array.isArray(items) ? items.flatMap(v => {
+    trades = Array.isArray(items) ? items.flatMap(v => {
       const t = obj(v);
       return t && validStamp(t.t, now) && Date.parse(t.t) >= start && positive(t.p) && positive(t.s)
         ? [{t:t.t,p:t.p,s:t.s}] : [];
@@ -86,5 +87,39 @@ export function normalizeCryptoChart(payload: unknown, symbol: CryptoPair, inter
       return true;
     });
   }
-  return {bars: bars.slice(-120), bounded: Boolean(raw?.next_page_token) || bars.length > 120, asOf: bars.at(-1)?.timestamp ?? null};
+  return {bars: bars.slice(-120), ...(trades ? {trades} : {}), bounded: Boolean(raw?.next_page_token) || bars.length > 120, asOf: bars.at(-1)?.timestamp ?? null};
+}
+
+// Merge the historical trade window with stream/snapshot observations by exact trade identity.
+// For slower intervals, REST bars cover only through the requested closed-minute boundary.
+export function liveCryptoBars(interval: CryptoInterval, base: ChartBar[], historical: ChartTrade[],
+  observed: ChartTrade[], now: number, through = 0): ChartBar[] {
+  const trades = new Map<string, ChartTrade>();
+  const start = Date.parse(cryptoChartWindow(interval, now).start);
+  for (const t of [...historical, ...observed]) {
+    if (!validStamp(t.t, now) || Date.parse(t.t) < start || !positive(t.p) || !positive(t.s)) continue;
+    // Normalize RFC3339 fractional-second formatting without dropping submillisecond precision.
+    const stamp = t.t.replace(/(?:\.(\d+))?Z$/, (_, fraction: string | undefined) => "." + (fraction ?? "").padEnd(9, "0") + "Z");
+    trades.set(stamp+"|"+t.p+"|"+t.s, {...t,t:stamp});
+  }
+  const sorted = [...trades.values()].sort((a,b)=>a.t.localeCompare(b.t));
+  if (isFastCryptoInterval(interval)) return sorted.length ? aggregateTrades(sorted,interval).slice(-120) : base;
+  const step = interval === "1h" ? 60 * MINUTE : Number(interval.slice(0,-1)) * MINUTE;
+  const merged = new Map(base.map(b=>[Date.parse(b.timestamp),{...b}]));
+  const coveredBuckets = new Set(merged.keys());
+  const lastBase = base.at(-1);
+  for (const trade of sorted) {
+    const at = Date.parse(trade.t), bucket = Math.floor(at/step)*step;
+    if (lastBase && bucket < Date.parse(lastBase.timestamp)) continue;
+    const existing = merged.get(bucket);
+    // The historical provider already accounts for observations through this cutoff.
+    if (existing && coveredBuckets.has(bucket) && at <= through) continue;
+    if (existing) {
+      existing.high=Math.max(existing.high,trade.p); existing.low=Math.min(existing.low,trade.p);
+      existing.close=trade.p; existing.volume+=trade.s;
+    } else {
+      merged.set(bucket,{timestamp:new Date(bucket).toISOString(),open:trade.p,high:trade.p,low:trade.p,close:trade.p,volume:trade.s});
+    }
+  }
+  return [...merged.values()].sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp)).slice(-120);
 }
