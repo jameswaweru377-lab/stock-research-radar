@@ -6,7 +6,7 @@ import type {CryptoQuote} from "../lib/market/crypto-market";
 import {ChartCommandIcon} from "./chart-command-icon";
 import type {ChartBar} from "../lib/market/chart-intervals";
 import {analyzeChart} from "../lib/market/chart-analysis";
-import {chartGeometry,chartPrice,chartPriceDomain,pannableChartWindow,movePannableChartWindow,zoomChartWindow} from "../lib/market/chart-viewport";
+import {chartGeometry,chartPrice,chartPriceDomain,defaultChartSlots,pannableChartWindow,movePannableChartWindow,zoomChartWindow} from "../lib/market/chart-viewport";
 import {sma,ema,rsi,bollinger,macd,heikinAshi,rangeCount,drawingChange,parseDrawings,chartCsv,drawingKinds,type Drawing,type DrawingKind,type ChartPoint,type ChartRange,type Value} from "../lib/market/chart-tools";
 import {ChartSymbolPanel,ChartSymbolSearch} from "./chart-symbol-panel";
 import {ChartAppearanceMenu,ChartArrangementMenu,ChartSaveMenu} from "./chart-layout-controls";
@@ -88,7 +88,8 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const fastInterval=interval.endsWith("s")||interval.toLowerCase().includes("tick");
  const area=chartGeometry(dimensions.width,dimensions.height,showVolume,Number(rsiOn)+Number(macdOn),fastInterval);
  const {width,height,left,right,top,priceBottom,volumeBottom,finalBottom,indicatorHeight}=area;
- const visibleCount=count??(preset&&!replay?Math.max(1,rangeCount(source,preset)):Math.min(area.capacity,replay?source.length:bars.length||source.length));
+ const defaultSlots=defaultChartSlots(area.capacity,fastInterval);
+ const visibleCount=count??(preset&&!replay?Math.max(1,rangeCount(source,preset)):Math.min(defaultSlots,replay?source.length:bars.length||source.length));
  const view=pannableChartWindow(source,anchor,visibleCount),visible=view.bars,visual=display.slice(view.start,view.end);
  const first=visible[0],last=visible.at(-1),visualLast=visual.at(-1);
  const selectedIndex=cursor?Math.min(cursor.index,visible.length-1):visible.length-1;
