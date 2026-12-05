@@ -3,15 +3,41 @@ const {privateEnabled,ownerFor}=vi.hoisted(()=>({privateEnabled:vi.fn(),ownerFor
 vi.mock("@/lib/private-session",()=>({privateEnabled,ownerFor,accessCookie:"radar-access"}));
 import {GET} from "./route";
 const req=(query:string)=>new Request("https://example.test/api/market/stream-ticket?"+query,{headers:{cookie:"radar-access=owner"}});
-beforeEach(()=>{privateEnabled.mockReturnValue(true);ownerFor.mockResolvedValue({id:"owner"});vi.stubEnv("ALPACA_API_SECRET","test-secret");});
-afterEach(()=>vi.unstubAllEnvs());
+beforeEach(()=>{
+ privateEnabled.mockReturnValue(true);
+ ownerFor.mockResolvedValue({id:"owner"});
+ vi.stubEnv("ALPACA_API_SECRET","test-secret");
+ vi.stubGlobal("fetch",vi.fn().mockResolvedValue(Response.json({ok:true,symbol:"BTC/USD"})));
+});
+afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();});
 describe("market stream ticket",()=>{
- it("issues a signed, pair-scoped crypto ticket for an authenticated owner",async()=>{
+ it("issues a signed, pair-scoped ticket only after the Worker validates its signature",async()=>{
   const response=await GET(req("symbol=BTC%2FUSD"));
   expect(response.status).toBe(200);
-  const {ticket}=await response.json();
-  expect(JSON.parse(Buffer.from(ticket.split(".")[0],"base64url").toString())).toMatchObject({symbol:"BTC/USD"});
-  expect(ticket).not.toContain("test-secret");
+  const body=await response.json();
+  expect(JSON.parse(Buffer.from(body.ticket.split(".")[0],"base64url").toString())).toMatchObject({symbol:"BTC/USD"});
+  expect(body.ticket).not.toContain("test-secret");
+  expect(body.url).toBe("wss://radar-market-stream.jameswaweru377.workers.dev/connect");
+  const [target,init]=vi.mocked(fetch).mock.calls[0];
+  expect(String(target)).toBe("https://radar-market-stream.jameswaweru377.workers.dev/validate-ticket");
+  expect(init?.method).toBe("POST");
+  const sent=JSON.parse(String(init?.body));
+  expect(JSON.parse(Buffer.from(sent.ticket.split(".")[0],"base64url").toString())).toMatchObject({symbol:"BTC/USD"});
  });
- it("rejects arbitrary crypto pairs",async()=>{expect((await GET(req("symbol=BAD%2FUSD"))).status).toBe(400);});
+ it("rejects arbitrary crypto pairs before contacting the Worker",async()=>{
+  expect((await GET(req("symbol=BAD%2FUSD"))).status).toBe(400);
+  expect(fetch).not.toHaveBeenCalled();
+ });
+ it("reports when the app and Worker signing secrets do not match",async()=>{
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValue(Response.json({ok:false,reason:"Stream ticket is invalid or expired."},{status:401})));
+  const response=await GET(req("symbol=BTC%2FUSD"));
+  expect(response.status).toBe(503);
+  expect((await response.json()).reason).toContain("ALPACA_API_SECRET values must match");
+ });
+ it("reports when the shared Worker cannot be reached",async()=>{
+  vi.stubGlobal("fetch",vi.fn().mockRejectedValue(new Error("network unavailable")));
+  const response=await GET(req("symbol=BTC%2FUSD"));
+  expect(response.status).toBe(503);
+  expect((await response.json()).reason).toContain("Could not reach the shared market-stream Worker");
+ });
 });
