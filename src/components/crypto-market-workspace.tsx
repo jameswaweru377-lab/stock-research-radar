@@ -6,6 +6,8 @@ import { cryptoPairs, cryptoChartHref, cryptoIntervals, cryptoObservationStatus,
 import {useCryptoStream} from "./use-crypto-stream";
 import { requestedLayout } from "../lib/market/chart-layouts";
 import { RadarPriceChart } from "./radar-price-chart";
+import { ChartAnalysisPanel } from "./chart-analysis-panel";
+import type { ChartBar } from "../lib/market/chart-intervals";
 import { ChartInstrumentHeader } from "./chart-instrument-header";
 import type { ChartRange } from "../lib/market/chart-tools";
 import type { ChartTrade } from "../lib/market/chart-intervals";
@@ -28,6 +30,9 @@ export function CryptoMarketWorkspace({chartSymbol}: {chartSymbol?:CryptoPair} =
   const [now,setNow] = useState(()=>Date.now());
   const stream=useCryptoStream(symbol,chartMode);
   const [sampled,setSampled]=useState<{symbol:CryptoPair;trades:ChartTrade[]} | null>(null);
+  const [validationHistory,setValidationHistory]=useState<{symbol:CryptoPair;bars:ChartBar[];asOf:string;bounded:boolean}|null>(null);
+  const [historyLoading,setHistoryLoading]=useState(false);
+  const [historyError,setHistoryError]=useState<string|null>(null);
   const streamReady=stream.connection==="ready";
   const requestKey=(chartMode?"chart":"quotes")+":"+symbol+":"+interval+":"+revision;
   useEffect(()=>{
@@ -104,6 +109,17 @@ export function CryptoMarketWorkspace({chartSymbol}: {chartSymbol?:CryptoPair} =
   const liveRecent=streamReady&&stream.receivedAt!==null&&now-stream.receivedAt<=30000&&Math.max(latestQuote?Date.parse(latestQuote.asOf):0,recentTrade?Date.parse(recentTrade.asOf):0)>=now-30000;
   const streamLabel=liveRecent?"LIVE · Alpaca US crypto stream":streamReady?"Connected · waiting for fresh observations":stream.connection==="paused"?"Stream paused":stream.connection==="fallback"?"Reconnecting · REST fallback": "Connecting to live stream";
   const quoteChange=selected&&!stale(selected.asOf)?selected.changePercent:null;
+  async function loadValidationHistory(){
+    if(!chartMode||interval!=="1m"||historyLoading)return;
+    setHistoryLoading(true);setHistoryError(null);
+    try{
+      const response=await fetch("/api/crypto/history?"+new URLSearchParams({symbol}),{credentials:"same-origin",cache:"no-store"});
+      const data=await response.json() as {status?:string;reason?:string;history?:ChartBar[];asOf?:string;bounded?:boolean};
+      if(!response.ok||data.status!=="ok"||!Array.isArray(data.history))throw new Error(data.reason??"Could not load historical one-minute candles.");
+      setValidationHistory({symbol,bars:data.history,asOf:data.asOf??new Date().toISOString(),bounded:Boolean(data.bounded)});
+    }catch(error){setHistoryError(error instanceof Error?error.message:"Historical validation data is unavailable.");}
+    finally{setHistoryLoading(false);}
+  }
   const intervalControls=<div className="radar-chart-intervals" role="group" aria-label="Chart interval">{cryptoIntervals.map(v=><button type="button" key={v} className={v===interval?"action":"control"} aria-pressed={interval===v} onClick={()=>{setPreset(null);setIntervalValue(v);}}>{intervalLabel(v)}</button>)}</div>;
   const ranges=<div className="radar-chart-range-deck" role="group" aria-label="Historical time range">{(["1H","1D","5D","All"] as ChartRange[]).map(value=><button key={value} aria-pressed={preset===value} onClick={()=>{setPreset(value);setIntervalValue(value==="1H"?"1m":value==="1D"?"15m":"1h");}}>{value}</button>)}</div>;
   const footer=<><span role="status">{active?.error??reading?.chart.error??(!active?"Loading chart…":bars.at(-1)?("Last candle "+time(bars.at(-1)!.timestamp)):"Chart unavailable")}{reading?.chart.bounded?" · Showing a bounded recent window.":""}</span><span role="status">{stream.reason&&stream.connection==="fallback"?stream.reason+" · ":""}{liveRecent?"Streaming observations as they arrive.":streamReady?"Connected, but waiting for recent trades or quotes.":stream.connection==="paused"?"Updates pause while hidden.":"REST fallback refreshes about every 3 seconds while visible."}{recentTrade&&" · Last trade "+Math.max(0,Math.floor((now-Date.parse(recentTrade.asOf))/1000))+"s ago"}</span><span className="radar-chart-footer-source">Alpaca US crypto · {reading?"Retrieved "+time(reading.retrievedAt):"Awaiting observations"}</span><details className="radar-source-disclosure"><summary>Data coverage</summary><p>{isFastCryptoInterval(interval)?"Actual executed trades update each candle as they arrive. Empty seconds are omitted.":"Completed provider bars may include quote midpoints. The forming candle uses observed trades and its volume may be incomplete until historical data refreshes."} Available crypto history only. Crypto trades 24/7, separate from stocks. Prices are not consolidated across crypto exchanges. Research only; no orders are placed.</p></details></>;
@@ -130,6 +146,13 @@ export function CryptoMarketWorkspace({chartSymbol}: {chartSymbol?:CryptoPair} =
     </section>}
     {chartMode&&<section className="radar-chart-panel" aria-label="Crypto price chart">
       <RadarPriceChart key={symbol+interval+(preset??"recent")} bars={bars} symbol={symbol} interval={intervalLabel(interval)} volumeUnit={symbol.split("/")[0]} preset={preset} sourceStatus={streamLabel} intervalControls={intervalControls} rangeControls={ranges} footerStatus={footer} cryptoQuotes={reading?.quotes??[]} quoteNow={now}/>
+      <section className="panel mt-4 p-4 space-y-3" aria-label="Crypto intraday validation">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="eyebrow">Intraday evidence</p><h2 className="text-base font-semibold">BTC and crypto one-minute strategy validation</h2><p className="muted text-xs">Loads up to five days of completed one-minute candles. The final 30% is held out from strategy selection.</p></div><button type="button" className="action" disabled={interval!=="1m"||historyLoading} onClick={()=>void loadValidationHistory()}>{historyLoading?"Loading historical candles…":validationHistory?.symbol===symbol?"Reload validation history":"Load 1m validation history"}</button></div>
+        {interval!=="1m"&&<p className="muted text-sm">Select the 1m interval to load and validate one-minute strategies. Tick and second bars are excluded from this test.</p>}
+        {historyError&&<p role="alert" className="text-sm">{historyError}</p>}
+        {validationHistory?.symbol===symbol&&<p className="muted text-xs">{validationHistory.bars.length.toLocaleString()} historical one-minute bars loaded · {time(validationHistory.bars[0]?.timestamp??validationHistory.asOf)} to {time(validationHistory.bars.at(-1)?.timestamp??validationHistory.asOf)} · {validationHistory.bounded?"Provider history is bounded.":"No provider pagination remains."}</p>}
+      </section>
+      {interval==="1m"&&validationHistory?.symbol===symbol&&<div className="mt-4"><ChartAnalysisPanel symbol={symbol} bars={bars} historyBars={validationHistory.bars} interval="1m"/></div>}
       {Boolean(bars.length)&&<details className="radar-chart-source"><summary className="cursor-pointer text-xs muted">Recent OHLC and fractional volume</summary><div className="overflow-x-auto mt-2"><table className="data-table"><thead><tr><th scope="col">Time</th><th scope="col">Open</th><th scope="col">High</th><th scope="col">Low</th><th scope="col">Close</th><th scope="col">Volume</th></tr></thead><tbody>{bars.slice(-8).reverse().map((b,i)=><tr key={b.timestamp+":"+i}><td>{time(b.timestamp)}</td><td>{price(b.open)}</td><td>{price(b.high)}</td><td>{price(b.low)}</td><td>{price(b.close)}</td><td>{volume(b.volume)}</td></tr>)}</tbody></table></div></details>}
     </section>}
     {!chartMode&&<div className="panel p-4"><h2 className="font-semibold">Research-only testing</h2><p className="muted text-sm">Crypto trades on a separate 24/7 schedule. Stock momentum scores and equity volume thresholds are not applied here. No orders are placed. Prices are sourced from Alpaca and are not consolidated across crypto exchanges.</p></div>}
