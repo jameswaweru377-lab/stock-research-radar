@@ -1,9 +1,16 @@
 import {describe,expect,it} from "vitest";
-import {normalizeCryptoChart,normalizeCryptoSnapshots,validCryptoPair,validCryptoInterval,cryptoObservationStatus} from "./crypto-market";
+import {normalizeCryptoChart,normalizeCryptoSnapshots,validCryptoPair,validCryptoInterval,cryptoObservationStatus,cryptoChartHref,cryptoPairFromSlug} from "./crypto-market";
 const now=Date.parse("2026-12-05T03:50:00Z");
 const quote={bp:100,ap:102,t:"2026-12-05T03:49:45Z"};
 const prior={c:100,t:"2026-12-04T00:00:00Z"};
 describe("crypto market data on a Saturday",()=>{
+ it("builds stable chart paths and rejects unlisted or malformed crypto symbols",()=>{
+  expect(cryptoChartHref("BTC/USD")).toBe("/chart/crypto/BTC-USD");
+  expect(cryptoPairFromSlug("eth-usd")).toBe("ETH/USD");
+  expect(cryptoPairFromSlug("DOGE-USD")).toBeNull();
+  expect(cryptoPairFromSlug("BTC/USD")).toBeNull();
+  expect(cryptoPairFromSlug("BTC-USD/../ETH-USD")).toBeNull();
+ });
  it("normalizes fractional trades and fresh midpoints without stock-session rules",()=>{
   const [q]=normalizeCryptoSnapshots({snapshots:{"BTC/USD":{latestQuote:quote,prevDailyBar:prior,latestTrade:{p:99,s:.00012,t:"2026-12-05T03:49:20Z"}}}},now);
   expect(q).toMatchObject({symbol:"BTC/USD",midpoint:101,status:"current",previousClose:100,trade:{price:99,size:.00012}});

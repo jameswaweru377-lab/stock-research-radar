@@ -29,6 +29,13 @@ describe("research workspace navigation", () => {
     expect(renderToStaticMarkup(<SiteHeader />)).toMatch(/aria-current="page"[^>]*href="\/screener"/);
   });
 
+  it("keeps Markets selected on the cryptocurrency tab and its dedicated chart", () => {
+    for (const path of ["/crypto-markets","/chart/crypto/BTC-USD"]) {
+      navigation.pathname=path;
+      expect(renderToStaticMarkup(<SiteHeader />)).toMatch(/data-workspace-active="true"[^>]*href="\/market-analysis"/);
+    }
+  });
+
   it("exposes a collapsed advanced navigation control and global search", () => {
     navigation.pathname = "/";
     const markup = renderToStaticMarkup(<SiteHeader />);

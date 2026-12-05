@@ -19,7 +19,6 @@ const navigation = [
   { href: "/history", label: "History", icon: "history" },
   { href: "/market-data", label: "Market data", icon: "market-data" },
   { href: "/market-analysis", label: "US stocks", icon: "analysis" },
-  { href: "/crypto-markets", label: "Crypto Markets", icon: "analysis" },
   { href: "/strategy-lab", label: "Strategy lab", icon: "lab" },
   { href: "/portfolio", label: "Paper portfolio", icon: "portfolio" },
   { href: "/my-investment", label: "My Investment", icon: "portfolio" },

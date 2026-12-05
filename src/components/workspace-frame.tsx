@@ -9,7 +9,7 @@ import { routeMatches, workspaceForPath } from "../lib/studio/workspace-navigati
 export function WorkspaceFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
   const group = workspaceForPath(path);
-  if (!group) return <>{children}</>;
+  if (!group || path.startsWith("/chart/crypto/")) return <>{children}</>;
   return <div className="studio-page" data-workspace={group.key}>
     {group.links.length > 1 && !path.startsWith("/stocks/") && !path.startsWith("/discover/") && <nav className="studio-subnav" aria-label={group.title + " tools"}>
       {group.links.map(([href, label]) => <Link href={href} key={href} prefetch={false}

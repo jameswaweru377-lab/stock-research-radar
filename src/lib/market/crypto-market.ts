@@ -8,6 +8,8 @@ export type CryptoPair = typeof cryptoPairs[number]["symbol"];
 export const cryptoIntervals = ["1T", "1s", "5s", "15s", "1m", "5m", "15m", "1h"] as const;
 export type CryptoInterval = typeof cryptoIntervals[number];
 export const validCryptoPair = (v: string): v is CryptoPair => cryptoPairs.some(p => p.symbol === v);
+export const cryptoChartHref = (pair: CryptoPair) => "/chart/crypto/" + pair.replace("/", "-");
+export const cryptoPairFromSlug = (slug: string): CryptoPair | null => cryptoPairs.find(p => p.symbol.replace("/", "-") === slug.toUpperCase())?.symbol ?? null;
 export const validCryptoInterval = (v: string): v is CryptoInterval => (cryptoIntervals as readonly string[]).includes(v);
 export const isFastCryptoInterval = (v: CryptoInterval) => v.endsWith("s") || v === "1T";
 export const cryptoSource = "Alpaca US crypto";
