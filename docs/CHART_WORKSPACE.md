@@ -20,3 +20,14 @@ No new market-data provider, subscription, brokerage integration or higher-frequ
 ## Radar Pro visual design
 
 The approved chart-first workspace uses native Radar black/white themes, a full-width instrument strip, shared symbol and interval command bar, icon-based drawing palette (horizontal on small screens), large chart, and historical range and scale controls below it. The collapsible Research list uses saved symbols and existing Alpaca IEX/US crypto snapshots, never mock prices. Dated stock observations are labelled; regular-session percentages require verified prior closes, and stale crypto changes are unavailable. The quote list requests at most 30 unique stock symbols per batch, refreshes at most once per minute only during the regular session after its initial snapshot, and pauses when hidden. The standalone crypto list refreshes at most once per minute; the crypto chart reuses its existing quote payload. No new dependency or paid service is introduced.
+
+
+## Evidence-based strategy validation
+
+Every stock chart includes a historical validation panel for four explicit rule sets: EMA 9/20 plus RSI 14 trend, candlestick reversal patterns, SMC structure events, and the combined chart-confluence score. The panel evaluates minute, hour and daily OHLCV bars only; tick and second intervals are excluded from this first study.
+
+The replay is chronological. For each historical signal, only bars available through that bar's close are used. The simulated entry occurs at the next bar's open and the exit occurs after 5, 15 or 30 subsequent observed bars. The newest loaded bar is excluded because it may still be forming. A strategy cannot open another simulated position until its previous horizon has completed.
+
+The report separates the first 70% of history from the final 30% held-out out-of-sample segment. The holdout is not used to select or tune thresholds. Reported measures include sample count, long/short counts, win rate, average net return per trade, profit factor, compounded return, maximum drawdown, signal coverage and matched-window buy-and-hold return. The default execution-friction assumption is 6 basis points per side, applied adversely to both entry and exit. It is a configurable model assumption in the engine, not a claim about actual broker fees or fills.
+
+This is a screening backtest, not a full execution simulator. It does not yet model stop-losses, intrabar order sequencing, market impact, queue position, halts, borrow availability, short-sale restrictions, corporate-action cash flows or all venue fees. Results are symbol- and interval-specific. Fewer than 30 held-out trades are preliminary. A win rate is a historical sample statistic, not a probability forecast. Do not promote a signal to a live trade rule until it has adequate out-of-sample samples, walk-forward replication across multiple symbols and regimes, and paper-trading validation.
