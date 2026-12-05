@@ -43,7 +43,7 @@ describe("crypto one-minute validation history",()=>{
  it("returns a rate-limit response without exposing provider credentials",async()=>{
   fetchWithoutRedirect.mockResolvedValueOnce(new Response(null,{status:429}));
   const response=await GET(new Request(url,{headers}));
-  expect(response.status).toBe(503);
+  expect(response.status).toBe(429);
   expect(await response.json()).toMatchObject({reason:"Alpaca rate limit reached. Try again later."});
  });
 });
