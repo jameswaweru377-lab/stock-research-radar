@@ -85,9 +85,11 @@ async function verifyLiveSocket() {
   const socket = new WebSocket(url);
   await new Promise((resolve, reject) => {
     let ready = false;
+    let seenQuote = false;
+    let seenTrade = false;
     let finished = false;
     const timeout = setTimeout(
-      () => finish(new Error("No BTC/USD trade or quote arrived within 45 seconds.")),
+      () => finish(new Error("A fresh BTC/USD trade and quote were not both received within 45 seconds.")),
       45_000,
     );
 
@@ -137,8 +139,43 @@ async function verifyLiveSocket() {
         return;
       }
 
-      if (ready && (message.type === "trade" || message.type === "quote")) {
-        console.log("Received the first live BTC/USD " + message.type + " event.");
+      if (ready && message.type === "quote") {
+        const quote = message.data;
+        const age = quote && typeof quote.t === "string" ? Date.now() - Date.parse(quote.t) : Infinity;
+        if (
+          Number.isFinite(age) &&
+          age >= -5_000 &&
+          age <= 30_000 &&
+          Number.isFinite(quote.bp) &&
+          Number.isFinite(quote.ap) &&
+          quote.bp > 0 &&
+          quote.ap >= quote.bp
+        ) {
+          if (!seenQuote) console.log("Received a fresh live BTC/USD quote event.");
+          seenQuote = true;
+        }
+      }
+
+      if (ready && message.type === "trade") {
+        const trade = message.data;
+        const age = trade && typeof trade.t === "string" ? Date.now() - Date.parse(trade.t) : Infinity;
+        if (
+          Number.isFinite(age) &&
+          age >= -5_000 &&
+          age <= 30_000 &&
+          Number.isFinite(trade.p) &&
+          Number.isFinite(trade.s) &&
+          trade.p > 0 &&
+          trade.s > 0
+        ) {
+          if (!seenTrade) console.log("Received a fresh live BTC/USD trade event for candle aggregation.");
+          seenTrade = true;
+        }
+      }
+
+      // Quote events update the bid/ask panel. Trade prints are required to build candles.
+      if (seenQuote && seenTrade) {
+        console.log("Received both fresh live BTC/USD quotes and trade prints.");
         finish();
       }
     });
