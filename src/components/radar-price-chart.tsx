@@ -85,7 +85,8 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const structureEvents=smc.events.filter(event=>structureKinds.includes(event.kind));
  const patternEvents=smc.events.filter(event=>patternKinds.includes(event.kind));
  const visibleEvents=[...(smcOn?structureEvents:[]),...(patternsOn?patternEvents:[])];
- const area=chartGeometry(dimensions.width,dimensions.height,showVolume,Number(rsiOn)+Number(macdOn));
+ const fastInterval=interval.endsWith("s")||interval.toLowerCase().includes("tick");
+ const area=chartGeometry(dimensions.width,dimensions.height,showVolume,Number(rsiOn)+Number(macdOn),fastInterval);
  const {width,height,left,right,top,priceBottom,volumeBottom,finalBottom,indicatorHeight}=area;
  const visibleCount=count??(preset&&!replay?Math.max(1,rangeCount(source,preset)):Math.min(area.capacity,replay?source.length:bars.length||source.length));
  const view=pannableChartWindow(source,anchor,visibleCount),visible=view.bars,visual=display.slice(view.start,view.end);
