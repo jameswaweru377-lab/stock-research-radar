@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {normalizeCryptoChart,normalizeCryptoSnapshots,validCryptoPair,validCryptoInterval,cryptoObservationStatus,cryptoChartHref,cryptoPairFromSlug,isFreshCryptoStreamObservation,selectLatestCryptoQuote} from "./crypto-market";
+import {normalizeCryptoChart,normalizeCryptoQuotes,aggregateQuoteBars,liveCryptoBars,normalizeCryptoSnapshots,validCryptoPair,validCryptoInterval,cryptoObservationStatus,cryptoChartHref,cryptoPairFromSlug,isFreshCryptoStreamObservation,selectLatestCryptoQuote} from "./crypto-market";
 const now=Date.parse("2026-12-05T03:50:00Z");
 const quote={bp:100,ap:102,t:"2026-12-05T03:49:45Z"};
 const prior={c:100,t:"2026-12-04T00:00:00Z"};
@@ -48,6 +48,51 @@ describe("crypto market data on a Saturday",()=>{
   const r=normalizeCryptoChart({trades:{"BTC/USD":[{t:"2026-12-05T03:49:02.500Z",p:105,s:.2},{t:"2026-12-05T03:49:00.500Z",p:101,s:.0002},{t:"2026-12-05T03:49:00.100Z",p:100,s:.0001},{t:"2026-12-05T03:51:00Z",p:100,s:1}]},next_page_token:"bounded"},"BTC/USD","1s",now);
   expect(r.bars).toHaveLength(2);expect(r.bars[0]).toMatchObject({open:100,high:101,low:100,close:101,timestamp:"2026-12-05T03:49:00.000Z"});
   expect(r.bars[0].volume).toBeCloseTo(.0003);expect(r.bounded).toBe(true);
+ });
+ it("normalizes historical quote updates and creates fuller second-level midpoint candles",()=>{
+  const response={quotes:{"BTC/USD":[
+   {t:"2026-12-05T03:49:00.100Z",bp:99,ap:101},
+   {t:"2026-12-05T03:49:00.500Z",bp:100,ap:102},
+   {t:"2026-12-05T03:49:01.100Z",bp:101,ap:103},
+   {t:"2026-12-05T03:49:02.100Z",bp:103,ap:105},
+   {t:"2026-12-05T03:51:00.000Z",bp:200,ap:202},
+   {t:"2026-12-05T03:49:03.100Z",bp:105,ap:103}
+  ]}};
+  const normalized=normalizeCryptoQuotes(response,"BTC/USD","1s",now);
+  expect(normalized.quotes).toHaveLength(4);
+  const bars=aggregateQuoteBars(normalized.quotes,[
+   {t:"2026-12-05T03:49:00.200Z",p:100,s:.2},
+   {t:"2026-12-05T03:49:01.200Z",p:102,s:.3}
+  ],"1s",now);
+  expect(bars).toHaveLength(3);
+  expect(bars[0]).toMatchObject({open:100,high:101,low:100,close:101,volume:.2,quoteUpdates:2});
+  expect(bars[1]).toMatchObject({open:102,high:104,low:102,close:104,volume:.3,quoteUpdates:2});
+ });
+ it("aggregates 5-second and 15-second quote candles from observed midpoint updates",()=>{
+  const quotes=[
+   {t:"2026-12-05T03:49:00.100Z",bp:99,ap:101},
+   {t:"2026-12-05T03:49:01.100Z",bp:100,ap:102},
+   {t:"2026-12-05T03:49:05.100Z",bp:102,ap:104},
+   {t:"2026-12-05T03:49:10.100Z",bp:101,ap:103}
+  ];
+  const five=aggregateQuoteBars(quotes,[],"5s",now);
+  expect(five).toHaveLength(3);
+  expect(five[0]).toMatchObject({open:100,high:101,low:100,close:101,quoteUpdates:2});
+  const fifteen=aggregateQuoteBars(quotes,[],"15s",now);
+  expect(fifteen).toHaveLength(1);
+  expect(fifteen[0]).toMatchObject({open:100,high:103,low:100,close:102,quoteUpdates:4});
+ });
+ it("uses quote midpoint OHLC for second charts and retains real trade volume",()=>{
+  const quotes=[
+   {t:"2026-12-05T03:49:00.100Z",bp:99,ap:101},
+   {t:"2026-12-05T03:49:00.500Z",bp:100,ap:102},
+   {t:"2026-12-05T03:49:01.100Z",bp:101,ap:103}
+  ];
+  const trades=[{t:"2026-12-05T03:49:00.200Z",p:100.5,s:.01}];
+  const result=liveCryptoBars("1s",[],trades,[],now,0,quotes,[]);
+  expect(result).toHaveLength(2);
+  expect(result[0]).toMatchObject({open:100,high:101,low:100,close:101,volume:.01,quoteUpdates:2});
+  expect(liveCryptoBars("1T",[],trades,[],now,0,quotes,[])[0]).toMatchObject({open:100.5,close:100.5,volume:.01});
  });
  it("keeps zero-trade quote-derived provider bars, fractional volume, and removes invalid or duplicate bars",()=>{
   const b={t:"2026-12-05T03:49:00Z",o:10,h:11,l:9,c:10.5,v:0};
