@@ -3,6 +3,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {gzipSync,gunzipSync} from "node:zlib";
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
 const START="2022-01-01", END="2025-12-31", MINUTE=60000, MAX_AGE=5000;
 const symbols=JSON.parse(await fs.readFile(new URL("./sip-four-year-symbols.json",import.meta.url),"utf8"));
 assert(symbols.length>=150&&new Set(symbols).size===symbols.length);
@@ -31,7 +32,7 @@ const months=Array.from({length:48},(_,i)=>{let a=new Date(Date.UTC(2022, i,1)),
 async function build(dir){
  const repo=path.resolve(fileURLToPath(new URL("..",import.meta.url)));assert(dir!==repo&&!dir.startsWith(repo+path.sep),"Cache must be outside repository");
  assert(headers["APCA-API-KEY-ID"]&&headers["APCA-API-SECRET-KEY"],"Set local Alpaca user environment variables");
- const manifest=JSON.parse(await fs.readFile(new URL("./sip-four-year-pit-manifest.json",import.meta.url),"utf8"));assert(manifest.complete===true,"PIT universe is incomplete; refuse download");
+ const manifest=JSON.parse(await fs.readFile(new URL("./sip-four-year-pit-manifest.json",import.meta.url),"utf8"));assert(manifest.frozen===true,"PIT universe must be frozen before download");
  const universe=manifest.selection.map(x=>x.symbol);assert(universe.length>=150&&universe.length<=190);
  await fs.mkdir(dir,{recursive:true});let lock=path.join(dir,".download.lock"),fd=await fs.open(lock,"wx");
  let done=0,barCount=0,empty=0,resumed=0,failed=0;
@@ -41,18 +42,28 @@ async function build(dir){
 }
 // Quote requests are deliberately separate from bar download. Only predeclared
 // sampling timestamps and simulator-generated fill events are accepted.
+export const SPREAD_SAMPLE_SEED="radar-155-spread-v1-20261205";
+export function sampleSessions(symbol,year,dates){
+ const digest=date=>createHash("sha256").update([SPREAD_SAMPLE_SEED,symbol,year,date].join("|")).digest("hex");
+ return [...new Set(dates)].map(date=>({date,hash:digest(date)})).sort((a,b)=>a.hash.localeCompare(b.hash)||a.date.localeCompare(b.date)).slice(0,20).map(x=>x.date).sort();
+}
 async function quotePlan(dir,eventsFile){
- let manifest=JSON.parse(await fs.readFile(new URL("./sip-four-year-pit-manifest.json",import.meta.url),"utf8"));assert(manifest.complete===true,"PIT universe incomplete");
+ let manifest=JSON.parse(await fs.readFile(new URL("./sip-four-year-pit-manifest.json",import.meta.url),"utf8"));assert(manifest.frozen===true,"PIT universe must be frozen");
  let universe=new Set(manifest.selection.map(x=>x.symbol));universe.add("SPY");
  let calendar=await request("https://paper-api.alpaca.markets","/v2/calendar",{start:START,end:END});
  let sessions=new Map(calendar.map(d=>[d.date,{start:utc(d.date,d.open),end:utc(d.date,d.close)}]));
  let events=eventsFile?JSON.parse(await fs.readFile(eventsFile,"utf8")):[];
  assert(Array.isArray(events));let planned=new Map();
  function add(symbol,t,kind){assert(universe.has(symbol)&&Number.isFinite(t));let date=new Date(t).toISOString().slice(0,10),session=sessions.get(date);assert(session&&t>=session.start&&t<=session.end,"Quote timestamp outside research session");let key=symbol+"|"+t;let row=planned.get(key)??{symbol,t,kinds:[]};if(!row.kinds.includes(kind))row.kinds.push(kind);planned.set(key,row)}
- for(let [date,session] of sessions)for(let symbol of manifest.selection.map(x=>x.symbol))for(let f of [.1,.25,.5,.75,.9])add(symbol,session.start+Math.floor((session.end-session.start)/MINUTE*f)*MINUTE,"spread-sample");
+ let sampled=0;
+ for(let year=2022;year<=2025;year++)for(let symbol of manifest.selection.map(x=>x.symbol)){
+  let dates=sampleSessions(symbol,year,[...sessions.keys()].filter(d=>d.startsWith(String(year))));
+  assert(dates.length===20,"Incomplete trading calendar");
+  for(let date of dates){let session=sessions.get(date);for(let t of [session.start+30*MINUTE,session.start+Math.floor((session.end-session.start)/MINUTE/2)*MINUTE,session.end-30*MINUTE]){add(symbol,t,"spread-sample");sampled++}}
+ }
  for(let e of events){assert(["entry","exit"].includes(e.kind)&&typeof e.timestamp==="string");add(e.symbol,Date.parse(e.timestamp),e.kind)}
- console.log(JSON.stringify({plannedUniqueTimestamps:planned.size,sampled:calendar.length*manifest.selection.length*5,eventRows:events.length,minRequests:planned.size,minHours:planned.size/180/60,quoteWindowSeconds:5}));
+ console.log(JSON.stringify({plannedUniqueTimestamps:planned.size,sampled,seed:SPREAD_SAMPLE_SEED,eventRows:events.length,minRequests:planned.size,minHours:planned.size/180/60,quoteWindowSeconds:5}));
  let file=path.join(dir,"quote-plan.json.gz");await atomic(file,[...planned.values()]); 
 }
-async function selfTest(){let now=0,delays=[],limit=createLimiter({limit:180,clock:()=>now,wait:async m=>{delays.push(m);now+=m}});for(let i=0;i<181;i++)await limit();assert.deepEqual(delays,[60000]);let t=Date.parse("2022-01-03T14:30:00Z"),q=minuteQuotes([t,t+60000,t+120000]);q.push({t:"2022-01-03T14:29:59.999999999Z",bp:99,ap:101});q.push({t:"2022-01-03T14:30:00.000000001Z",bp:100,ap:102});q.push({t:"2022-01-03T14:30:59Z",bp:101,ap:102});let out=q.finish();assert.equal(out[0].quote.bp,99);assert.equal(out[1].quote.bp,101);assert.equal(out[2].quote,null);assert.equal(executionCost(100,99,101,2),1.2);assert.equal(executionCost(100,99,101,2,true),2.4);assert.equal(new Date(utc("2022-01-03","09:30")).toISOString(),"2022-01-03T14:30:00.000Z");assert.equal(new Date(utc("2022-07-05","09:30")).toISOString(),"2022-07-05T13:30:00.000Z");console.log("PASS: 181st request waits 60s; strictly causal quote; stale quote null; base/stress cost; EST/EDT; "+symbols.length+" manifest symbols")}
+async function selfTest(){let dates=Array.from({length:30},(_,i)=>"2022-01-"+String(i+1).padStart(2,"0"));let sampled=sampleSessions("SPY",2022,dates);assert.equal(sampled.length,20);assert.equal(new Set(sampled).size,20);assert.deepEqual(sampled,sampleSessions("SPY",2022,[...dates].reverse()));assert.notDeepEqual(sampled,sampleSessions("AAPL",2022,dates));console.log("PASS: seeded 20 distinct sessions, independent of input order");let now=0,delays=[],limit=createLimiter({limit:180,clock:()=>now,wait:async m=>{delays.push(m);now+=m}});for(let i=0;i<181;i++)await limit();assert.deepEqual(delays,[60000]);let t=Date.parse("2022-01-03T14:30:00Z"),q=minuteQuotes([t,t+60000,t+120000]);q.push({t:"2022-01-03T14:29:59.999999999Z",bp:99,ap:101});q.push({t:"2022-01-03T14:30:00.000000001Z",bp:100,ap:102});q.push({t:"2022-01-03T14:30:59Z",bp:101,ap:102});let out=q.finish();assert.equal(out[0].quote.bp,99);assert.equal(out[1].quote.bp,101);assert.equal(out[2].quote,null);assert.equal(executionCost(100,99,101,2),1.2);assert.equal(executionCost(100,99,101,2,true),2.4);assert.equal(new Date(utc("2022-01-03","09:30")).toISOString(),"2022-01-03T14:30:00.000Z");assert.equal(new Date(utc("2022-07-05","09:30")).toISOString(),"2022-07-05T13:30:00.000Z");console.log("PASS: 181st request waits 60s; strictly causal quote; stale quote null; base/stress cost; EST/EDT; "+symbols.length+" manifest symbols")}
 if(process.argv.includes("--self-test"))await selfTest();else if(process.argv.includes("--plan-quotes")){let i=process.argv.indexOf("--plan-quotes");assert(process.argv[i+1]);await quotePlan(path.resolve(process.argv[i+1]),process.argv[i+2]);}else if(process.argv.includes("--build-cache")){let d=process.argv[process.argv.indexOf("--build-cache")+1];assert(d,"Supply private cache directory");await build(path.resolve(d))}
