@@ -1,0 +1,664 @@
+{
+  "version": "point-in-time-mover-v1",
+  "feed": "Alpaca IEX native 5-minute, split-adjusted",
+  "dates": [
+    "2026-08-10",
+    "2026-08-11",
+    "2026-08-12",
+    "2026-08-13",
+    "2026-08-14",
+    "2026-08-17",
+    "2026-08-18",
+    "2026-08-19",
+    "2026-08-20",
+    "2026-08-21"
+  ],
+  "holdout": [
+    "2026-08-17",
+    "2026-08-18",
+    "2026-08-19",
+    "2026-08-20",
+    "2026-08-21"
+  ],
+  "symbols": [
+    "ACHR",
+    "AFRM",
+    "AMD",
+    "ARM",
+    "AVGO",
+    "BBAI",
+    "BYND",
+    "CCL",
+    "CHPT",
+    "CLSK",
+    "COIN",
+    "CRSP",
+    "CVNA",
+    "DNA",
+    "GME",
+    "HIMS",
+    "HOOD",
+    "INTC",
+    "IONQ",
+    "JOBY",
+    "LCID",
+    "MARA",
+    "MRNA",
+    "MSTR",
+    "MU",
+    "NTLA",
+    "NU",
+    "NVDA",
+    "OPEN",
+    "PLTR",
+    "QBTS",
+    "RCL",
+    "RETO",
+    "RGTI",
+    "RIOT",
+    "RIVN",
+    "ROKU",
+    "RXRX",
+    "SMCI",
+    "SNAP",
+    "SOFI",
+    "SOUN",
+    "TMDX",
+    "TSLA",
+    "UPST"
+  ],
+  "stockSessions": 448,
+  "observedBars": 32576,
+  "expectedBars": 34944,
+  "zeroVolumeExcluded": 36,
+  "costs": [
+    {
+      "name": "base",
+      "spreadBps": 20,
+      "slippageBps": 2,
+      "feeBps": 0
+    },
+    {
+      "name": "stress",
+      "spreadBps": 30,
+      "slippageBps": 8,
+      "feeBps": 2
+    },
+    {
+      "name": "severe",
+      "spreadBps": 60,
+      "slippageBps": 15,
+      "feeBps": 5
+    }
+  ],
+  "horizonMinutes": 30,
+  "results": [
+    {
+      "model": "mover-reversal",
+      "set": "development",
+      "costScenario": "base",
+      "costBpsPerSide": 12,
+      "signals": 7,
+      "notFilled": 0,
+      "unresolved": 0,
+      "observations": 7,
+      "winRatePct": 28.571428571428573,
+      "expectancyPct": -0.13449052176978005,
+      "profitFactor": 0.688894395843932,
+      "byDirection": {
+        "bullish": {
+          "signals": 4,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 4,
+          "winRatePct": 25,
+          "expectancyPct": -0.07905382029842384,
+          "profitFactor": 0.8399448555399902
+        },
+        "bearish": {
+          "signals": 3,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 3,
+          "winRatePct": 33.333333333333336,
+          "expectancyPct": -0.20840612373158832,
+          "profitFactor": 0.4047952539597114
+        }
+      },
+      "portfolio": {
+        "startingCash": 10000,
+        "filled": 4,
+        "closed": 4,
+        "unresolved": 0,
+        "rejected": 3,
+        "endingCash": 9996.837847188064,
+        "netReturnPct": -0.03162152811936325,
+        "maxRealizedDrawdownPct": 0.14063840652184809,
+        "maxFiveMinuteDrawdownPct": 0.14927762961806365,
+        "limitations": "Cash-only long research, fixed 10% starting cash per allocation, maximum five concurrent positions. Five-minute marked drawdown uses observed closes and modeled liquidation friction; intrabar drawdown is unavailable."
+      }
+    },
+    {
+      "model": "mover-reversal",
+      "set": "holdout",
+      "costScenario": "base",
+      "costBpsPerSide": 12,
+      "signals": 12,
+      "notFilled": 0,
+      "unresolved": 0,
+      "observations": 12,
+      "winRatePct": 41.666666666666664,
+      "expectancyPct": -0.23716791469819534,
+      "profitFactor": 0.46861942733835815,
+      "byDirection": {
+        "bullish": {
+          "signals": 6,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 6,
+          "winRatePct": 50,
+          "expectancyPct": -0.05500955027445562,
+          "profitFactor": 0.6985412866072312
+        },
+        "bearish": {
+          "signals": 6,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 6,
+          "winRatePct": 33.333333333333336,
+          "expectancyPct": -0.41932627912193504,
+          "profitFactor": 0.40954111242889574
+        }
+      },
+      "portfolio": {
+        "startingCash": 10000,
+        "filled": 6,
+        "closed": 6,
+        "unresolved": 0,
+        "rejected": 6,
+        "endingCash": 9996.69942698353,
+        "netReturnPct": -0.03300573016469244,
+        "maxRealizedDrawdownPct": 0.07707001616803898,
+        "maxFiveMinuteDrawdownPct": 0.13593227527238008,
+        "limitations": "Cash-only long research, fixed 10% starting cash per allocation, maximum five concurrent positions. Five-minute marked drawdown uses observed closes and modeled liquidation friction; intrabar drawdown is unavailable."
+      }
+    },
+    {
+      "model": "mover-reversal",
+      "set": "development",
+      "costScenario": "stress",
+      "costBpsPerSide": 25,
+      "signals": 7,
+      "notFilled": 0,
+      "unresolved": 0,
+      "observations": 7,
+      "winRatePct": 28.571428571428573,
+      "expectancyPct": -0.39455868278723044,
+      "profitFactor": 0.36116611470005916,
+      "byDirection": {
+        "bullish": {
+          "signals": 4,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 4,
+          "winRatePct": 25,
+          "expectancyPct": -0.33851176341341416,
+          "profitFactor": 0.5075340414162416
+        },
+        "bearish": {
+          "signals": 3,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 3,
+          "winRatePct": 33.333333333333336,
+          "expectancyPct": -0.46928790861898556,
+          "profitFactor": 0.10545876783173634
+        }
+      },
+      "portfolio": {
+        "startingCash": 10000,
+        "filled": 4,
+        "closed": 4,
+        "unresolved": 0,
+        "rejected": 3,
+        "endingCash": 9986.459529463464,
+        "netReturnPct": -0.13540470536536064,
+        "maxRealizedDrawdownPct": 0.19220586367297074,
+        "maxFiveMinuteDrawdownPct": 0.22678897556537778,
+        "limitations": "Cash-only long research, fixed 10% starting cash per allocation, maximum five concurrent positions. Five-minute marked drawdown uses observed closes and modeled liquidation friction; intrabar drawdown is unavailable."
+      }
+    },
+    {
+      "model": "mover-reversal",
+      "set": "holdout",
+      "costScenario": "stress",
+      "costBpsPerSide": 25,
+      "signals": 12,
+      "notFilled": 0,
+      "unresolved": 0,
+      "observations": 12,
+      "winRatePct": 25,
+      "expectancyPct": -0.49764354970768276,
+      "profitFactor": 0.21630061049095636,
+      "byDirection": {
+        "bullish": {
+          "signals": 6,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 6,
+          "winRatePct": 16.666666666666668,
+          "expectancyPct": -0.3145299275144441,
+          "profitFactor": 0.18177955179468794
+        },
+        "bearish": {
+          "signals": 6,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 6,
+          "winRatePct": 33.333333333333336,
+          "expectancyPct": -0.6807571719009213,
+          "profitFactor": 0.2312853326405076
+        }
+      },
+      "portfolio": {
+        "startingCash": 10000,
+        "filled": 6,
+        "closed": 6,
+        "unresolved": 0,
+        "rejected": 6,
+        "endingCash": 9981.128204349134,
+        "netReturnPct": -0.18871795650866607,
+        "maxRealizedDrawdownPct": 0.1887179565086626,
+        "maxFiveMinuteDrawdownPct": 0.1887179565086626,
+        "limitations": "Cash-only long research, fixed 10% starting cash per allocation, maximum five concurrent positions. Five-minute marked drawdown uses observed closes and modeled liquidation friction; intrabar drawdown is unavailable."
+      }
+    },
+    {
+      "model": "mover-reversal",
+      "set": "development",
+      "costScenario": "severe",
+      "costBpsPerSide": 50,
+      "signals": 7,
+      "notFilled": 0,
+      "unresolved": 0,
+      "observations": 7,
+      "winRatePct": 14.285714285714286,
+      "expectancyPct": -0.8944328543315855,
+      "profitFactor": 0.12442792911771919,
+      "byDirection": {
+        "bullish": {
+          "signals": 4,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 4,
+          "winRatePct": 25,
+          "expectancyPct": -0.835582740540737,
+          "profitFactor": 0.2102407991403123
+        },
+        "bearish": {
+          "signals": 3,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 3,
+          "winRatePct": 0,
+          "expectancyPct": -0.9728996727193836,
+          "profitFactor": 0
+        }
+      },
+      "portfolio": {
+        "startingCash": 10000,
+        "filled": 4,
+        "closed": 4,
+        "unresolved": 0,
+        "rejected": 3,
+        "endingCash": 9966.576690378371,
+        "netReturnPct": -0.3342330962162854,
+        "maxRealizedDrawdownPct": 0.33423309621628505,
+        "maxFiveMinuteDrawdownPct": 0.37528564522177477,
+        "limitations": "Cash-only long research, fixed 10% starting cash per allocation, maximum five concurrent positions. Five-minute marked drawdown uses observed closes and modeled liquidation friction; intrabar drawdown is unavailable."
+      }
+    },
+    {
+      "model": "mover-reversal",
+      "set": "holdout",
+      "costScenario": "severe",
+      "costBpsPerSide": 50,
+      "signals": 12,
+      "notFilled": 0,
+      "unresolved": 0,
+      "observations": 12,
+      "winRatePct": 8.333333333333334,
+      "expectancyPct": -0.9985747309395655,
+      "profitFactor": 0.035917644997721536,
+      "byDirection": {
+        "bullish": {
+          "signals": 6,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 6,
+          "winRatePct": 0,
+          "expectancyPct": -0.8117205162873012,
+          "profitFactor": 0
+        },
+        "bearish": {
+          "signals": 6,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 6,
+          "winRatePct": 16.666666666666668,
+          "expectancyPct": -1.1854289455918303,
+          "profitFactor": 0.05905964784323065
+        }
+      },
+      "portfolio": {
+        "startingCash": 10000,
+        "filled": 6,
+        "closed": 6,
+        "unresolved": 0,
+        "rejected": 6,
+        "endingCash": 9951.296769022765,
+        "netReturnPct": -0.48703230977235057,
+        "maxRealizedDrawdownPct": 0.48703230977234846,
+        "maxFiveMinuteDrawdownPct": 0.48703230977234846,
+        "limitations": "Cash-only long research, fixed 10% starting cash per allocation, maximum five concurrent positions. Five-minute marked drawdown uses observed closes and modeled liquidation friction; intrabar drawdown is unavailable."
+      }
+    },
+    {
+      "model": "mover-breakout",
+      "set": "development",
+      "costScenario": "base",
+      "costBpsPerSide": 12,
+      "signals": 36,
+      "notFilled": 0,
+      "unresolved": 0,
+      "observations": 36,
+      "winRatePct": 25,
+      "expectancyPct": -0.3575618209464638,
+      "profitFactor": 0.31698877601076864,
+      "byDirection": {
+        "bullish": {
+          "signals": 17,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 17,
+          "winRatePct": 29.41176470588235,
+          "expectancyPct": -0.23017081715828733,
+          "profitFactor": 0.5311440933252609
+        },
+        "bearish": {
+          "signals": 19,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 19,
+          "winRatePct": 21.05263157894737,
+          "expectancyPct": -0.4715432453885164,
+          "profitFactor": 0.1467836226233855
+        }
+      },
+      "portfolio": {
+        "startingCash": 10000,
+        "filled": 17,
+        "closed": 17,
+        "unresolved": 0,
+        "rejected": 19,
+        "endingCash": 9960.87096108309,
+        "netReturnPct": -0.39129038916909664,
+        "maxRealizedDrawdownPct": 0.5863913023344788,
+        "maxFiveMinuteDrawdownPct": 0.5863913023344605,
+        "limitations": "Cash-only long research, fixed 10% starting cash per allocation, maximum five concurrent positions. Five-minute marked drawdown uses observed closes and modeled liquidation friction; intrabar drawdown is unavailable."
+      }
+    },
+    {
+      "model": "mover-breakout",
+      "set": "holdout",
+      "costScenario": "base",
+      "costBpsPerSide": 12,
+      "signals": 54,
+      "notFilled": 0,
+      "unresolved": 0,
+      "observations": 54,
+      "winRatePct": 38.888888888888886,
+      "expectancyPct": -0.2981733935635746,
+      "profitFactor": 0.4577860578538375,
+      "byDirection": {
+        "bullish": {
+          "signals": 37,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 37,
+          "winRatePct": 43.24324324324324,
+          "expectancyPct": -0.29282029640728346,
+          "profitFactor": 0.4910568403152305
+        },
+        "bearish": {
+          "signals": 17,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 17,
+          "winRatePct": 29.41176470588235,
+          "expectancyPct": -0.30982425208020786,
+          "profitFactor": 0.3735453653761271
+        }
+      },
+      "portfolio": {
+        "startingCash": 10000,
+        "filled": 37,
+        "closed": 37,
+        "unresolved": 0,
+        "rejected": 17,
+        "endingCash": 9891.656490329307,
+        "netReturnPct": -1.0834350967069306,
+        "maxRealizedDrawdownPct": 1.425387110713304,
+        "maxFiveMinuteDrawdownPct": 1.4092202500738098,
+        "limitations": "Cash-only long research, fixed 10% starting cash per allocation, maximum five concurrent positions. Five-minute marked drawdown uses observed closes and modeled liquidation friction; intrabar drawdown is unavailable."
+      }
+    },
+    {
+      "model": "mover-breakout",
+      "set": "development",
+      "costScenario": "stress",
+      "costBpsPerSide": 25,
+      "signals": 36,
+      "notFilled": 0,
+      "unresolved": 0,
+      "observations": 36,
+      "winRatePct": 22.22222222222222,
+      "expectancyPct": -0.6179474920589173,
+      "profitFactor": 0.14083197884965928,
+      "byDirection": {
+        "bullish": {
+          "signals": 17,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 17,
+          "winRatePct": 29.41176470588235,
+          "expectancyPct": -0.48923636501808215,
+          "profitFactor": 0.2729835197219085
+        },
+        "bearish": {
+          "signals": 19,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 19,
+          "winRatePct": 15.789473684210526,
+          "expectancyPct": -0.7331100794112433,
+          "profitFactor": 0.0362282872698348
+        }
+      },
+      "portfolio": {
+        "startingCash": 10000,
+        "filled": 17,
+        "closed": 17,
+        "unresolved": 0,
+        "rejected": 19,
+        "endingCash": 9916.829817946928,
+        "netReturnPct": -0.831701820530728,
+        "maxRealizedDrawdownPct": 0.9227308805109986,
+        "maxFiveMinuteDrawdownPct": 0.9227308805109804,
+        "limitations": "Cash-only long research, fixed 10% starting cash per allocation, maximum five concurrent positions. Five-minute marked drawdown uses observed closes and modeled liquidation friction; intrabar drawdown is unavailable."
+      }
+    },
+    {
+      "model": "mover-breakout",
+      "set": "holdout",
+      "costScenario": "stress",
+      "costBpsPerSide": 25,
+      "signals": 54,
+      "notFilled": 0,
+      "unresolved": 0,
+      "observations": 54,
+      "winRatePct": 25.925925925925927,
+      "expectancyPct": -0.5577823763517166,
+      "profitFactor": 0.23320065178421265,
+      "byDirection": {
+        "bullish": {
+          "signals": 37,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 37,
+          "winRatePct": 27.027027027027028,
+          "expectancyPct": -0.5517231666139502,
+          "profitFactor": 0.2570341523865374
+        },
+        "bearish": {
+          "signals": 17,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 17,
+          "winRatePct": 23.529411764705884,
+          "expectancyPct": -0.5709700681339142,
+          "profitFactor": 0.17772577553379562
+        }
+      },
+      "portfolio": {
+        "startingCash": 10000,
+        "filled": 37,
+        "closed": 37,
+        "unresolved": 0,
+        "rejected": 17,
+        "endingCash": 9795.862428352844,
+        "netReturnPct": -2.0413757164715607,
+        "maxRealizedDrawdownPct": 2.27464628961028,
+        "maxFiveMinuteDrawdownPct": 2.244675272486875,
+        "limitations": "Cash-only long research, fixed 10% starting cash per allocation, maximum five concurrent positions. Five-minute marked drawdown uses observed closes and modeled liquidation friction; intrabar drawdown is unavailable."
+      }
+    },
+    {
+      "model": "mover-breakout",
+      "set": "development",
+      "costScenario": "severe",
+      "costBpsPerSide": 50,
+      "signals": 36,
+      "notFilled": 0,
+      "unresolved": 0,
+      "observations": 36,
+      "winRatePct": 8.333333333333334,
+      "expectancyPct": -1.118813507714047,
+      "profitFactor": 0.024119288215130076,
+      "byDirection": {
+        "bullish": {
+          "signals": 17,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 17,
+          "winRatePct": 17.647058823529413,
+          "expectancyPct": -0.9855555891230301,
+          "profitFactor": 0.05608305839724801
+        },
+        "bearish": {
+          "signals": 19,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 19,
+          "winRatePct": 0,
+          "expectancyPct": -1.2380442769796935,
+          "profitFactor": 0
+        }
+      },
+      "portfolio": {
+        "startingCash": 10000,
+        "filled": 17,
+        "closed": 17,
+        "unresolved": 0,
+        "rejected": 19,
+        "endingCash": 9832.455549849084,
+        "netReturnPct": -1.6754445015091601,
+        "maxRealizedDrawdownPct": 1.675444501509155,
+        "maxFiveMinuteDrawdownPct": 1.675444501509155,
+        "limitations": "Cash-only long research, fixed 10% starting cash per allocation, maximum five concurrent positions. Five-minute marked drawdown uses observed closes and modeled liquidation friction; intrabar drawdown is unavailable."
+      }
+    },
+    {
+      "model": "mover-breakout",
+      "set": "holdout",
+      "costScenario": "severe",
+      "costBpsPerSide": 50,
+      "signals": 54,
+      "notFilled": 0,
+      "unresolved": 0,
+      "observations": 54,
+      "winRatePct": 9.25925925925926,
+      "expectancyPct": -1.0563443145246805,
+      "profitFactor": 0.08287005100200413,
+      "byDirection": {
+        "bullish": {
+          "signals": 37,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 37,
+          "winRatePct": 10.81081081081081,
+          "expectancyPct": -1.0477307319620777,
+          "profitFactor": 0.09523628572274709
+        },
+        "bearish": {
+          "signals": 17,
+          "notFilled": 0,
+          "unresolved": 0,
+          "observations": 17,
+          "winRatePct": 5.882352941176471,
+          "expectancyPct": -1.0750915236315226,
+          "profitFactor": 0.05548794394030377
+        }
+      },
+      "portfolio": {
+        "startingCash": 10000,
+        "filled": 37,
+        "closed": 37,
+        "unresolved": 0,
+        "rejected": 17,
+        "endingCash": 9612.339629174032,
+        "netReturnPct": -3.876603708259685,
+        "maxRealizedDrawdownPct": 3.9740677157145,
+        "maxFiveMinuteDrawdownPct": 4.01513466258395,
+        "limitations": "Cash-only long research, fixed 10% starting cash per allocation, maximum five concurrent positions. Five-minute marked drawdown uses observed closes and modeled liquidation friction; intrabar drawdown is unavailable."
+      }
+    }
+  ],
+  "qualification": [
+    {
+      "model": "mover-reversal",
+      "sessions": 5,
+      "symbols": 45,
+      "observations": 12,
+      "expectancyPct": -0.23716791469819534,
+      "profitFactor": 0.46861942733835815,
+      "stressExpectancyPct": -0.49764354970768276,
+      "qualified": false
+    },
+    {
+      "model": "mover-breakout",
+      "sessions": 5,
+      "symbols": 45,
+      "observations": 54,
+      "expectancyPct": -0.2981733935635746,
+      "profitFactor": 0.4577860578538375,
+      "stressExpectancyPct": -0.5577823763517166,
+      "qualified": false
+    }
+  ],
+  "limitations": [
+    "Fixed candidate universe, not full historical market or delisted universe. Rankings use only closed data at each detection time.",
+    "Hypothetical fills from IEX observed OHLC, no NBBO/borrow/market impact guarantee. Costs are assumptions; short research excluded from cash-only portfolio.",
+    "Unresolved filled outcomes invalidate portfolio metrics; entry-level statistics are conditional on observed exits. Five-minute mark drawdown excludes intrabar risk."
+  ]
+}

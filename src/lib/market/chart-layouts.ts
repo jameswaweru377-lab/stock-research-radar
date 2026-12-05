@@ -18,7 +18,7 @@ export const palettes=[
  ["Paper",{...defaultAppearance,background:"#f7f9fc",grid:"#8291a7",gridOpacity:18,up:"#09815c",down:"#d43f55",line:"#386bd3",crosshair:"#596579"}],
 ] as const satisfies readonly (readonly [string,ChartAppearance])[];
 export const chartModes=["candles","bars","line","area","heikin"] as const;
-export const chartIndicators=["sma20","ema20","ema50","bollinger","rsi","macd","smc","patterns"] as const;
+export const chartIndicators=["sma20","ema20","ema50","bollinger","rsi","macd","smc","patterns","avwap","adx","volumeProfile","supertrend","obv","rsiDivergence","squeeze"] as const;
 export type Comparison={symbol:string;interval:string};
 export type ChartSettings={mode:typeof chartModes[number];indicators:typeof chartIndicators[number][];volume:boolean;axis:"linear"|"log"|"percent";zone:"Africa/Nairobi"|"UTC"|"America/New_York";appearance:ChartAppearance;arrangement:Arrangement;comparisons:Comparison[];showSymbols:boolean};
 export const defaultChartSettings:ChartSettings={mode:"candles",indicators:[],volume:true,axis:"linear",zone:"Africa/Nairobi",appearance:defaultAppearance,arrangement:"single",comparisons:[],showSymbols:true};

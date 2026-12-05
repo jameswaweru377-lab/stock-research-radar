@@ -15,3 +15,8 @@ describe("chart layouts",()=>{
  });
  it("chooses readable axis text on a custom background",()=>{expect(isLightColor("#ffffff")).toBe(true);expect(isLightColor("#111111")).toBe(false);});
 });
+
+it("persists all seven advanced indicator selections without losing legacy indicators",()=>{
+ const selections=["rsi","avwap","adx","volumeProfile","supertrend","obv","rsiDivergence","squeeze"];
+ expect(parseChartSettings({indicators:selections}).indicators).toEqual(selections);
+});

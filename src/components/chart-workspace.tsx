@@ -1,7 +1,10 @@
 
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
+import { appendTechnicalObservation,initialTechnicalAudit,type TechnicalAudit } from "../lib/market/technical-audit";
+import { assessTechnicalSignal } from "../lib/market/technical-signals";
+import { regularSessionBounds } from "../lib/market/momentum-scan-slot";
 import { ChartInstrumentHeader } from "./chart-instrument-header";
 import { requestedLayout } from "../lib/market/chart-layouts";
 import { RadarPriceChart } from "./radar-price-chart";
@@ -157,6 +160,31 @@ export function ChartWorkspace({symbol}:{symbol:string}){
  const age=latestTrade?Math.max(0,Math.floor((now-Date.parse(latestTrade.t))/1000)):null;
  const q=quote?.symbol===symbol?quote:null;
  const quoteAge=q?Math.max(0,Math.floor((now-Date.parse(q.t))/1000)):null;
+ const minuteClock=Math.floor(now/60000)*60000;
+ const technicalFeed=stateNow==="regular"&&connection==="live"&&age!==null&&age<=15&&result?.feed==="iex"?"iex":result?.feed==="delayed_sip"?"delayed-sip":"unknown";
+ const technicalSpread=q&&quoteAge!==null&&quoteAge<=15&&q.bp>0&&q.ap>=q.bp?(q.ap-q.bp)/((q.ap+q.bp)/2)*10000:null;
+ const technical=useMemo(()=>{
+  if(process.env.NEXT_PUBLIC_RADAR_TECHNICAL_SIGNALS_ENABLED!=="true"||interval!=="1m"||!result?.bars||!result.sessionDate)return undefined;
+  const bounds=regularSessionBounds(result.sessionDate);if(!bounds)return undefined;
+  return assessTechnicalSignal({bars:result.bars.filter(b=>Date.parse(b.timestamp)>=bounds.start&&Date.parse(b.timestamp)<bounds.end),observedAt:new Date(minuteClock).toISOString(),position:"flat",feed:technicalFeed,spreadBps:technicalSpread,sessionStart:new Date(bounds.start).toISOString()});
+ },[interval,result,minuteClock,technicalFeed,technicalSpread]);
+ const auditKey="radar-technical-v2:"+symbol+":"+(result?.sessionDate??"unknown");
+ const [audit,setAudit]=useState<{key:string;data:TechnicalAudit}|null>(null);
+ useEffect(()=>{
+  if(!technical?.asOf||!result?.bars||technicalFeed!=="iex"||technicalSpread===null)return;
+  const bar=result.bars.find(b=>b.timestamp===technical.asOf);if(!bar)return;
+  const at=Date.parse(bar.timestamp)+60000;
+  if(minuteClock-at>60000)return;
+  setAudit(previous=>{
+   let data=previous?.key===auditKey?previous.data:initialTechnicalAudit();
+   if(previous?.key!==auditKey){try{const saved=JSON.parse(localStorage.getItem(auditKey)??"null");if(saved&&Array.isArray(saved.events)&&saved.events.length<=1000&&saved.state&&typeof saved.state.cooldownUntil==="number")data=saved;}catch{}}
+   const next=appendTechnicalObservation(data,{at,direction:technical.direction,stage:technical.stage,price:bar.close,invalidation:technical.invalidation,eligible:technical.gates.passed},{modelVersion:technical.version,symbol,sessionDate:result.sessionDate??"unknown",feed:"iex",observedAt:new Date(minuteClock).toISOString(),barTimestamp:bar.timestamp,spreadBps:technicalSpread,bullishScore:technical.bullishScore,bearishScore:technical.bearishScore,gateReasons:technical.gates.reasons});
+   if(next===data&&previous?.key===auditKey)return previous;
+   try{localStorage.setItem(auditKey,JSON.stringify(next));}catch{}
+   return {key:auditKey,data:next};
+  });
+ },[auditKey,technical,result,minuteClock,technicalFeed,technicalSpread,symbol]);
+ const technicalMarkers=(audit?.key===auditKey?audit.data.events:[]).filter(e=>e.kind==="entry").map(e=>({asOf:new Date(e.at-60000).toISOString(),stage:e.stage,action:e.direction==="bullish"?"BUY" as const:"SHORT" as const,direction:e.direction}));
  const status=connection==="live"?(age!==null&&age>30?"CONNECTED · no recent IEX trade":"LIVE · Alpaca IEX stream"):connection==="fallback"?"RECONNECTING · snapshot fallback active":connection==="extended"?(stateNow==="overnight"?"OVERNIGHT · indicative quotes / delayed history":"EXTENDED · delayed SIP data"):connection==="paused"?"Market closed · last available data":"Connecting to Alpaca";
  function oneDay(){setPreset(null);setRange("1d");setIntervalValue("1m");setCount(1000);}
  function quickRange(value:ChartRange){setPreset(value);setRange("recent");setCount(1000);setIntervalValue(value==="1H"?"1m":value==="1D"?"5m":value==="5D"?"15m":value==="1M"?"1h":"1d");}
@@ -170,7 +198,7 @@ export function ChartWorkspace({symbol}:{symbol:string}){
  const footer=<><span role="status" className={connection==="live"?"radar-feed-ok":"muted"}>{status}{quoteNow?" · price observation "+Math.max(0,Math.floor((now-Date.parse(quoteNow.asOf))/1000))+"s ago":age!=null&&age>15?" · last trade "+age+"s ago":""}</span>{q&&<span className="tabular-nums">Bid {price(q.bp)} · ask {price(q.ap)} · quote {quoteAge}s ago</span>}{streamReason&&connection!=="live"&&<span className="text-amber-500">{streamReason}</span>}<span>{bars.length} bars · {range==="1d"?"US trading session":"Recent observations"}{result?.bounded?" · bounded history":""}</span>{result?.status==="unavailable"&&<span>{result.reason}</span>}<span className="radar-chart-footer-source">Source: {result?.source??"Alpaca stock feed"} · {result?.delay??"IEX venue feed"} · {result?.asOf?"As of "+clock(result.asOf)+" EAT":"Awaiting observations"}</span><details className="radar-source-disclosure"><summary>Data coverage</summary><p>Regular-session streaming uses IEX, a single-venue feed. Pre-market and after-hours prices use delayed consolidated SIP data. Overnight prices use indicative quotes and delayed BOATS chart history. Indicative midpoints are not executed trade prices. Closed weekends retain the last available provider observation and mark it stale. Seconds and ticks use observed trades; no bars are fabricated for empty intervals.</p></details></>;
  return <article className="radar-redesign-page radar-chart-page radar-pro-page"><ChartInstrumentHeader symbol={symbol} price={current!=null?price(current):"Unavailable"} priceLabel={quoteNow?(quoteNow.priceKind==="indicative-midpoint"?(quoteNow.feed==="overnight"?"Overnight indicative midpoint":"Delayed SIP indicative midpoint"):quoteNow.feed==="delayed_sip"?"Delayed SIP trade":"Last available trade"):latestTrade?"IEX trade":last?"Last candle close":"Price unavailable"} status={status} marketOpen={marketSessionOpen(new Date(now))} marketState={stateNow} change={delta!==null&&changePct!==null?<><strong data-move={delta>=0?"up":"down"}>{delta>=0?"+":"−"}{price(Math.abs(delta))} ({changePct>=0?"+":""}{changePct.toFixed(3)}%)</strong><small>{quoteNow?"Change versus previous close":"Last trade change"}</small></>:null} observation={quoteNow?<>Price {clock(quoteNow.asOf)} EAT · {quoteNow.stale?"stale":"current"}</>:latestTrade?<>Trade {clock(latestTrade.t)} EAT</>:last?<>Candle {clock(last.timestamp)} EAT</>:null} actions={<><Link className="control" href="/market-analysis">Markets</Link><Link className="control" href="/market-movers">Movers</Link><button className="control" onClick={()=>setVersion(v=>v+1)}>Refresh</button></>}/>
  <section className="radar-chart-panel" aria-label="Stock price chart">
- <RadarPriceChart key={symbol+":"+interval+":"+range+":"+(preset??"recent")} bars={bars} historyBars={combined} symbol={symbol} interval={interval} preset={preset} viewConfig={{range:range==="1d"?"1d":"recent",count}} sourceStatus={status} intervalControls={intervalControls} rangeControls={ranges} footerStatus={footer}/>
- <div className="mt-4"><ChartAnalysisPanel symbol={symbol} bars={bars} historyBars={combined} interval={interval} feedFresh={connection==="live"&&age!==null&&age<=15}/></div>
+ <RadarPriceChart key={symbol+":"+interval+":"+range+":"+(preset??"recent")} bars={bars} historyBars={combined} symbol={symbol} interval={interval} preset={preset} viewConfig={{range:range==="1d"?"1d":"recent",count}} sourceStatus={status} technicalMarkers={technicalMarkers} intervalControls={intervalControls} rangeControls={ranges} footerStatus={footer}/>
+ <div className="mt-4"><ChartAnalysisPanel symbol={symbol} bars={bars} historyBars={combined} interval={interval} feedFresh={connection==="live"&&age!==null&&age<=15} technicalSignal={technical}/></div>
  </section></article>;
 }

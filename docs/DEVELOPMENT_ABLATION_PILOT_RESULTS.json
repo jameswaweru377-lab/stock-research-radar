@@ -1,0 +1,122 @@
+{
+  "preregistered": "docs/DEVELOPMENT_ABLATION_PILOT.md",
+  "feed": "SIP",
+  "dates": "2026-11-02 through 2026-11-06",
+  "symbols": [
+    "AAPL",
+    "NVDA",
+    "TSLA",
+    "AMD",
+    "MSFT",
+    "META",
+    "AMZN",
+    "PLTR",
+    "COIN",
+    "SPY"
+  ],
+  "costsBpsPerSide": [
+    0,
+    12,
+    25,
+    50
+  ],
+  "sessions": 50,
+  "bars": 3900,
+  "variants": {
+    "full": {
+      "signals": 64,
+      "closed": 49,
+      "missing": 15,
+      "mean": [
+        -0.2527121227944011,
+        -0.49262315269454715,
+        -0.7525706113493101,
+        -1.2526072280783171
+      ],
+      "pf": [
+        0.33053531518048207,
+        0.1106178832786385,
+        0.037072284730445625,
+        0.002498862588661498
+      ]
+    },
+    "no-relative-volume": {
+      "signals": 128,
+      "closed": 112,
+      "missing": 16,
+      "mean": [
+        -0.2134339685049085,
+        -0.4534251369945098,
+        -0.7135122195041014,
+        -1.213971711675099
+      ],
+      "pf": [
+        0.4007064389759076,
+        0.13739022714756094,
+        0.044710761973557576,
+        0.0023712186678949898
+      ]
+    },
+    "no-close-location": {
+      "signals": 83,
+      "closed": 64,
+      "missing": 19,
+      "mean": [
+        -0.22491440879124744,
+        -0.4650274660713246,
+        -0.7252350633999585,
+        -1.2258926113157824
+      ],
+      "pf": [
+        0.40419653432444547,
+        0.16059148645263807,
+        0.0660275972839689,
+        0.01230916969291082
+      ]
+    },
+    "no-overextension": {
+      "signals": 65,
+      "closed": 49,
+      "missing": 16,
+      "mean": [
+        -0.2338377359177108,
+        -0.4737034128658105,
+        -0.7336016160170976,
+        -1.2335431488712079
+      ],
+      "pf": [
+        0.3479320981366307,
+        0.11452996446746794,
+        0.03799445470522745,
+        0.0025373838492793966
+      ]
+    }
+  },
+  "controls": {
+    "direction": {
+      "replicates": 1000,
+      "median": -0.357875801374183,
+      "p05": -0.47660738147571163,
+      "p95": -0.2218867786479971,
+      "p": 0.968031968031968,
+      "meanClosed": 49,
+      "meanUnmatched": 0
+    },
+    "timing": {
+      "replicates": 1000,
+      "median": -0.18864521074517498,
+      "p05": -0.30211900334404823,
+      "p95": -0.07008809633765412,
+      "p": 1,
+      "meanClosed": 48.771,
+      "meanUnmatched": 1.047
+    }
+  },
+  "qualified": false,
+  "limitations": [
+    "Development pilot only; reimplemented breakout logic isolated from production, not independently parity-tested.",
+    "Random-control p values unadjusted; no clustered interval, paired common-opportunity or portfolio analysis yet. No claim of statistical advantage.",
+    "Missing outcomes combine invalid/unfilled and unavailable; exact separation pending. Other models and minute engine ablations pending.",
+    "No final reserved data used; raw licensed bars not committed."
+  ]
+}

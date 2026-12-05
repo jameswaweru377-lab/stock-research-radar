@@ -41,3 +41,15 @@ describe("chronological chart backtesting",()=>{
   expect(runChartBacktest(bars).status).toBe("insufficient-data");
  });
 });
+
+it("does not truncate the five-bar horizon when longer horizons are requested",()=>{
+ const bars=risingBars(260);
+ const select=(horizons:readonly (5|15|30)[])=>runChartBacktest(bars,{horizons}).metrics.filter(m=>m.horizon===5);
+ expect(select([5,15,30])).toEqual(select([5]));
+});
+it("measures short returns against the entry price",()=>{
+ const bars=risingBars(260).map(b=>({...b,open:200-b.open,close:200-b.close,high:200-b.low,low:200-b.high}));
+ const trade=runChartBacktest(bars,{horizons:[5]}).metrics.find(m=>m.strategy==="EMA + RSI trend"&&m.period==="full-history")!.firstTrade!;
+ expect(trade.direction).toBe("short");
+ expect(trade.netReturnPct).toBeCloseTo((trade.entryPrice-trade.exitPrice)/trade.entryPrice*100,10);
+});

@@ -1,0 +1,79 @@
+{
+  "status": "provisional gross-only diagnostic, not frozen full test",
+  "data": {
+    "symbols": 191,
+    "bars": 451110,
+    "start": "2016-01-01",
+    "end": "2025-12-31",
+    "feed": "sip",
+    "adjustment": "split,dividend"
+  },
+  "limitations": [
+    "PIT universe incomplete",
+    "Trailing liquidity proxy used adjusted close times volume, not raw dollar volume",
+    "Final monthly exit beyond each split not filled or counted",
+    "Monthly marks only, not daily drawdown",
+    "No event quotes or 1-minute ATR, no matched controls, no full test or DSR",
+    "No paper sessions"
+  ],
+  "results": {
+    "development": {
+      "months": 24,
+      "active": 13,
+      "closed": 247,
+      "missing": 1,
+      "uniqueSymbols": 82,
+      "entryDates": 13,
+      "grossMeanPct": -2.855634464666398,
+      "winRatePct": 38.05668016194332,
+      "grossPF": 0.553104326661844,
+      "grossMonthlyPortfolioPct": -33.86056682636889,
+      "monthlyDrawdownPct": 33.86056682636889,
+      "net": null,
+      "stress": null,
+      "randomCI": null,
+      "dsr": null,
+      "qualified": false
+    },
+    "test": {
+      "months": 24,
+      "active": 21,
+      "closed": 397,
+      "missing": 1,
+      "uniqueSymbols": 78,
+      "entryDates": 21,
+      "grossMeanPct": 1.8243956449041066,
+      "winRatePct": 49.622166246851386,
+      "grossPF": 1.4050802935384132,
+      "grossMonthlyPortfolioPct": 37.92909398234401,
+      "monthlyDrawdownPct": 15.116362039635955,
+      "net": null,
+      "stress": null,
+      "randomCI": null,
+      "dsr": null,
+      "qualified": false
+    }
+  },
+  "gate": {
+    "dataComplete": false,
+    "observedLiquidSymbols": null,
+    "net": null,
+    "pf": null,
+    "stress": null,
+    "portfolio": null,
+    "drawdown": null,
+    "sessions": 21,
+    "symbols": 78,
+    "closed": 397,
+    "folds": null,
+    "unresolved": 1,
+    "randomCoverage": false,
+    "randomCI": null,
+    "dsr": null,
+    "forward": 0,
+    "review": false,
+    "qualified": false
+  },
+  "historicalTrialCountEstimate": 24000,
+  "trialCountIncludingThis": 24001
+}

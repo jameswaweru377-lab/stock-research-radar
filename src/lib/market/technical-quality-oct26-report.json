@@ -1,0 +1,567 @@
+{
+  "version": "quality-v3-research",
+  "dates": [
+    "2026-10-26",
+    "2026-10-27",
+    "2026-10-28",
+    "2026-10-29",
+    "2026-10-30"
+  ],
+  "holdout": [
+    "2026-10-29",
+    "2026-10-30"
+  ],
+  "symbols": [
+    "GME",
+    "HIMS",
+    "IONQ",
+    "LCID",
+    "MARA",
+    "RIOT",
+    "RIVN",
+    "SNAP",
+    "SOFI",
+    "UPST"
+  ],
+  "stockSessions": 50,
+  "observedMinutes": 17300,
+  "expectedMinutes": 19500,
+  "horizonMinutes": 15,
+  "assumedSpreadBps": 20,
+  "results": [
+    {
+      "model": "episode-v2",
+      "set": "development",
+      "costBpsPerSide": 12,
+      "entries": 3,
+      "observations": 3,
+      "winRatePct": 33.333333333333336,
+      "expectancyPct": -0.18007778228753732,
+      "profitFactor": 0.5595808029733315,
+      "byDirection": {
+        "bullish": {
+          "entries": 2,
+          "observations": 2,
+          "winRatePct": 50,
+          "expectancyPct": 0.057879472543421406,
+          "profitFactor": 1.2028573411218961
+        },
+        "bearish": {
+          "entries": 1,
+          "observations": 1,
+          "winRatePct": 0,
+          "expectancyPct": -0.6559922919494547,
+          "profitFactor": 0
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        },
+        "thin": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        },
+        "unknown": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        }
+      },
+      "bySetup": {
+        "breakout": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        },
+        "reversal": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        }
+      }
+    },
+    {
+      "model": "episode-v2",
+      "set": "holdout",
+      "costBpsPerSide": 12,
+      "entries": 4,
+      "observations": 3,
+      "winRatePct": 33.333333333333336,
+      "expectancyPct": -0.6398355489115368,
+      "profitFactor": 0.000300708137132447,
+      "byDirection": {
+        "bullish": {
+          "entries": 1,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        },
+        "bearish": {
+          "entries": 3,
+          "observations": 3,
+          "winRatePct": 33.333333333333336,
+          "expectancyPct": -0.6398355489115368,
+          "profitFactor": 0.000300708137132447
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        },
+        "thin": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        },
+        "unknown": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        }
+      },
+      "bySetup": {
+        "breakout": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        },
+        "reversal": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        }
+      }
+    },
+    {
+      "model": "quality-v3",
+      "set": "development",
+      "costBpsPerSide": 12,
+      "entries": 2,
+      "observations": 2,
+      "winRatePct": 50,
+      "expectancyPct": 0.10977150753279244,
+      "profitFactor": 19.214673543995588,
+      "byDirection": {
+        "bullish": {
+          "entries": 2,
+          "observations": 2,
+          "winRatePct": 50,
+          "expectancyPct": 0.10977150753279244,
+          "profitFactor": 19.214673543995588
+        },
+        "bearish": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        },
+        "thin": {
+          "entries": 2,
+          "observations": 2,
+          "winRatePct": 50,
+          "expectancyPct": 0.10977150753279244,
+          "profitFactor": 19.214673543995588
+        },
+        "unknown": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        }
+      },
+      "bySetup": {
+        "breakout": {
+          "entries": 2,
+          "observations": 2,
+          "winRatePct": 50,
+          "expectancyPct": 0.10977150753279244,
+          "profitFactor": 19.214673543995588
+        },
+        "reversal": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        }
+      }
+    },
+    {
+      "model": "quality-v3",
+      "set": "holdout",
+      "costBpsPerSide": 12,
+      "entries": 2,
+      "observations": 1,
+      "winRatePct": 0,
+      "expectancyPct": -0.7115245228010608,
+      "profitFactor": 0,
+      "byDirection": {
+        "bullish": {
+          "entries": 1,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        },
+        "bearish": {
+          "entries": 1,
+          "observations": 1,
+          "winRatePct": 0,
+          "expectancyPct": -0.7115245228010608,
+          "profitFactor": 0
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 1,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        },
+        "thin": {
+          "entries": 1,
+          "observations": 1,
+          "winRatePct": 0,
+          "expectancyPct": -0.7115245228010608,
+          "profitFactor": 0
+        },
+        "unknown": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        }
+      },
+      "bySetup": {
+        "breakout": {
+          "entries": 2,
+          "observations": 1,
+          "winRatePct": 0,
+          "expectancyPct": -0.7115245228010608,
+          "profitFactor": 0
+        },
+        "reversal": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        }
+      }
+    },
+    {
+      "model": "episode-v2",
+      "set": "development",
+      "costBpsPerSide": 25,
+      "entries": 3,
+      "observations": 3,
+      "winRatePct": 33.333333333333336,
+      "expectancyPct": -0.44063579703808786,
+      "profitFactor": 0.24326781581421775,
+      "byDirection": {
+        "bullish": {
+          "entries": 2,
+          "observations": 2,
+          "winRatePct": 50,
+          "expectancyPct": -0.2019340359646394,
+          "profitFactor": 0.5127213164562897
+        },
+        "bearish": {
+          "entries": 1,
+          "observations": 1,
+          "winRatePct": 0,
+          "expectancyPct": -0.9180393191849848,
+          "profitFactor": 0
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        },
+        "thin": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        },
+        "unknown": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        }
+      },
+      "bySetup": {
+        "breakout": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        },
+        "reversal": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        }
+      }
+    },
+    {
+      "model": "episode-v2",
+      "set": "holdout",
+      "costBpsPerSide": 25,
+      "entries": 4,
+      "observations": 3,
+      "winRatePct": 0,
+      "expectancyPct": -0.9018405138079477,
+      "profitFactor": 0,
+      "byDirection": {
+        "bullish": {
+          "entries": 1,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        },
+        "bearish": {
+          "entries": 3,
+          "observations": 3,
+          "winRatePct": 0,
+          "expectancyPct": -0.9018405138079477,
+          "profitFactor": 0
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        },
+        "thin": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        },
+        "unknown": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        }
+      },
+      "bySetup": {
+        "breakout": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        },
+        "reversal": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        }
+      }
+    },
+    {
+      "model": "quality-v3",
+      "set": "development",
+      "costBpsPerSide": 25,
+      "entries": 2,
+      "observations": 2,
+      "winRatePct": 0,
+      "expectancyPct": -0.1501767455025834,
+      "profitFactor": 0,
+      "byDirection": {
+        "bullish": {
+          "entries": 2,
+          "observations": 2,
+          "winRatePct": 0,
+          "expectancyPct": -0.1501767455025834,
+          "profitFactor": 0
+        },
+        "bearish": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        },
+        "thin": {
+          "entries": 2,
+          "observations": 2,
+          "winRatePct": 0,
+          "expectancyPct": -0.1501767455025834,
+          "profitFactor": 0
+        },
+        "unknown": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        }
+      },
+      "bySetup": {
+        "breakout": {
+          "entries": 2,
+          "observations": 2,
+          "winRatePct": 0,
+          "expectancyPct": -0.1501767455025834,
+          "profitFactor": 0
+        },
+        "reversal": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        }
+      }
+    },
+    {
+      "model": "quality-v3",
+      "set": "holdout",
+      "costBpsPerSide": 25,
+      "entries": 2,
+      "observations": 1,
+      "winRatePct": 0,
+      "expectancyPct": -0.973716122214355,
+      "profitFactor": 0,
+      "byDirection": {
+        "bullish": {
+          "entries": 1,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        },
+        "bearish": {
+          "entries": 1,
+          "observations": 1,
+          "winRatePct": 0,
+          "expectancyPct": -0.973716122214355,
+          "profitFactor": 0
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 1,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        },
+        "thin": {
+          "entries": 1,
+          "observations": 1,
+          "winRatePct": 0,
+          "expectancyPct": -0.973716122214355,
+          "profitFactor": 0
+        },
+        "unknown": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        }
+      },
+      "bySetup": {
+        "breakout": {
+          "entries": 2,
+          "observations": 1,
+          "winRatePct": 0,
+          "expectancyPct": -0.973716122214355,
+          "profitFactor": 0
+        },
+        "reversal": {
+          "entries": 0,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        }
+      }
+    }
+  ],
+  "qualification": {
+    "sessions": 2,
+    "symbols": 10,
+    "observations": 1,
+    "expectancyPct": -0.7115245228010608,
+    "profitFactor": 0,
+    "stressExpectancyPct": -0.973716122214355
+  },
+  "qualified": false,
+  "limitations": [
+    "IEX partial venue bars, assumed spread and friction, no historical borrow/halts or execution guarantees.",
+    "Per-episode returns, not portfolio P&L; sample may overlap across symbols.",
+    "Fixed rules, no tuning on this holdout."
+  ]
+}

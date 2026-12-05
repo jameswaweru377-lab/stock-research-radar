@@ -27,3 +27,10 @@ describe("advanced research chart",()=>{
   expect(html).not.toContain("BTC/USD candles price chart");
  });
 });
+
+it("renders a clearly labeled current research marker on its source candle",()=>{
+ const signal={asOf:bars.at(-1)!.timestamp,stage:"developing" as const,action:"BUY" as const,direction:"bullish" as const};
+ const html=renderToStaticMarkup(<RadarPriceChart bars={bars} symbol="NVDA" interval="1m" technicalMarker={signal}/>);
+ expect(html).toContain("BUY · DEVELOPING");
+ expect(html).toContain("Current research setup");
+});

@@ -1,0 +1,1727 @@
+{
+  "counts": {
+    "momentum:stage:insufficient-data": 457,
+    "main-chart:raw:1": 102,
+    "draft-snapshot:raw:-1": 330,
+    "draft-episode:raw:-1": 43,
+    "main-chart:raw:-1": 137,
+    "draft-snapshot:raw:1": 63,
+    "momentum:stage:overextended": 3,
+    "draft-episode:raw:1": 8,
+    "momentum:stage:unusual-activity": 8
+  },
+  "results": {
+    "main-chart": {
+      "directions": {
+        "long": {
+          "signals": 32,
+          "closed": 29,
+          "missing": 3,
+          "winRate": 24.137931034482758,
+          "gross": -0.32095644447151883,
+          "net": -0.5441232290646478,
+          "pf": 0.11644455554783291
+        },
+        "short": {
+          "signals": 45,
+          "closed": 36,
+          "missing": 9,
+          "winRate": 44.44444444444444,
+          "gross": -0.001262628493263176,
+          "net": -0.19088540369135176,
+          "pf": 0.4761054639243079
+        }
+      },
+      "all": {
+        "signals": 77,
+        "closed": 65,
+        "missing": 12,
+        "winRate": 35.38461538461539,
+        "gross": -0.14389525408356185,
+        "net": -0.3484838180886686,
+        "pf": 0.2687439244475095
+      },
+      "random": {
+        "direction": {
+          "median": -0.2043927786763044,
+          "meanClosed": 65,
+          "meanUnmatched": 0,
+          "replicates": 1000
+        },
+        "timing": {
+          "median": -0.22399543419164586,
+          "meanClosed": 65,
+          "meanUnmatched": 1,
+          "replicates": 1000
+        }
+      },
+      "horizons": {
+        "5": {
+          "signals": 77,
+          "closed": 70,
+          "missing": 7,
+          "winRate": 25.714285714285715,
+          "gross": -0.03850008814886261,
+          "net": -0.2529886343574678,
+          "pf": 0.1810013858992312
+        },
+        "15": {
+          "signals": 77,
+          "closed": 68,
+          "missing": 9,
+          "winRate": 29.41176470588235,
+          "gross": -0.08696713866150775,
+          "net": -0.29573332969493504,
+          "pf": 0.24660948607375355
+        },
+        "30": {
+          "signals": 77,
+          "closed": 65,
+          "missing": 12,
+          "winRate": 35.38461538461539,
+          "gross": -0.14389525408356185,
+          "net": -0.3484838180886686,
+          "pf": 0.2687439244475095
+        },
+        "60": {
+          "signals": 77,
+          "closed": 58,
+          "missing": 19,
+          "winRate": 43.10344827586207,
+          "gross": -0.05239605652278009,
+          "net": -0.25822463934845485,
+          "pf": 0.5108549575499868
+        }
+      },
+      "strata": {
+        "liquid:open": {
+          "5": {
+            "signals": 7,
+            "closed": 7,
+            "missing": 0,
+            "winRate": 42.857142857142854,
+            "gross": 0.17357135235213889,
+            "net": 0.00016620229025955075,
+            "pf": 1.0006842853428761
+          },
+          "15": {
+            "signals": 7,
+            "closed": 7,
+            "missing": 0,
+            "winRate": 28.571428571428573,
+            "gross": -0.07184712028850122,
+            "net": -0.24610056963083862,
+            "pf": 0.49350119980034596
+          },
+          "30": {
+            "signals": 7,
+            "closed": 7,
+            "missing": 0,
+            "winRate": 14.285714285714286,
+            "gross": -0.38749344509585343,
+            "net": -0.5622753585824418,
+            "pf": 0.22620670700488504
+          },
+          "60": {
+            "signals": 7,
+            "closed": 7,
+            "missing": 0,
+            "winRate": 57.142857142857146,
+            "gross": 0.13964036106078212,
+            "net": -0.03344983699839321,
+            "pf": 0.9224479621197123
+          }
+        },
+        "liquid:midday": {
+          "5": {
+            "signals": 28,
+            "closed": 28,
+            "missing": 0,
+            "winRate": 28.571428571428573,
+            "gross": -0.0793555341899033,
+            "net": -0.18635736826798613,
+            "pf": 0.1575085787814362
+          },
+          "15": {
+            "signals": 28,
+            "closed": 28,
+            "missing": 0,
+            "winRate": 32.142857142857146,
+            "gross": -0.1352799774828429,
+            "net": -0.23921356780175218,
+            "pf": 0.2244762882852616
+          },
+          "30": {
+            "signals": 28,
+            "closed": 28,
+            "missing": 0,
+            "winRate": 39.285714285714285,
+            "gross": -0.07824368026878507,
+            "net": -0.17952496415707248,
+            "pf": 0.34484762053656687
+          },
+          "60": {
+            "signals": 28,
+            "closed": 28,
+            "missing": 0,
+            "winRate": 46.42857142857143,
+            "gross": -0.09504120966906607,
+            "net": -0.19190753082981588,
+            "pf": 0.4814359593550649
+          }
+        },
+        "liquid:close": {
+          "5": {
+            "signals": 16,
+            "closed": 12,
+            "missing": 4,
+            "winRate": 33.333333333333336,
+            "gross": -0.07525849815621131,
+            "net": -0.16526904705909634,
+            "pf": 0.19638457736088244
+          },
+          "15": {
+            "signals": 16,
+            "closed": 11,
+            "missing": 5,
+            "winRate": 36.36363636363637,
+            "gross": 0.023763685902777856,
+            "net": -0.059038416275978924,
+            "pf": 0.566954637791716
+          },
+          "30": {
+            "signals": 16,
+            "closed": 10,
+            "missing": 6,
+            "winRate": 50,
+            "gross": 0.026281151539559955,
+            "net": -0.05996128908223639,
+            "pf": 0.7146362958500067
+          },
+          "60": {
+            "signals": 16,
+            "closed": 5,
+            "missing": 11,
+            "winRate": 40,
+            "gross": 0.23402970332164177,
+            "net": 0.15589807274078732,
+            "pf": 1.9294785622173527
+          }
+        },
+        "speculative-proxy:open": {
+          "5": {
+            "signals": 3,
+            "closed": 2,
+            "missing": 1,
+            "winRate": 50,
+            "gross": 0.3565062388591803,
+            "net": -0.008440442421957184,
+            "pf": 0.9504128401446592
+          },
+          "15": {
+            "signals": 3,
+            "closed": 2,
+            "missing": 1,
+            "winRate": 100,
+            "gross": 0.9292294294539495,
+            "net": 0.5663710527017685,
+            "pf": null
+          },
+          "30": {
+            "signals": 3,
+            "closed": 2,
+            "missing": 1,
+            "winRate": 50,
+            "gross": 0.14166360506729472,
+            "net": -0.224244523406986,
+            "pf": 0.20989885703125244
+          },
+          "60": {
+            "signals": 3,
+            "closed": 2,
+            "missing": 1,
+            "winRate": 100,
+            "gross": 1.9072947707882686,
+            "net": 1.5482492292942034,
+            "pf": null
+          }
+        },
+        "speculative-proxy:midday": {
+          "5": {
+            "signals": 14,
+            "closed": 13,
+            "missing": 1,
+            "winRate": 15.384615384615385,
+            "gross": -0.06076480088743849,
+            "net": -0.48308275184240307,
+            "pf": 0.06390134657382164
+          },
+          "15": {
+            "signals": 14,
+            "closed": 13,
+            "missing": 1,
+            "winRate": 23.076923076923077,
+            "gross": -0.10534647778626557,
+            "net": -0.5289954653063114,
+            "pf": 0.12499796048878925
+          },
+          "30": {
+            "signals": 14,
+            "closed": 13,
+            "missing": 1,
+            "winRate": 30.76923076923077,
+            "gross": -0.12359533663512347,
+            "net": -0.5459345756561733,
+            "pf": 0.2831316677810468
+          },
+          "60": {
+            "signals": 14,
+            "closed": 13,
+            "missing": 1,
+            "winRate": 30.76923076923077,
+            "gross": -0.22004731787130602,
+            "net": -0.6429584752002337,
+            "pf": 0.2739232987643661
+          }
+        },
+        "speculative-proxy:close": {
+          "5": {
+            "signals": 9,
+            "closed": 8,
+            "missing": 1,
+            "winRate": 0,
+            "gross": -0.08850234598439836,
+            "net": -0.5265220357558319,
+            "pf": 0
+          },
+          "15": {
+            "signals": 9,
+            "closed": 7,
+            "missing": 2,
+            "winRate": 0,
+            "gross": -0.33905020143720305,
+            "net": -0.7565087158251949,
+            "pf": 0
+          },
+          "30": {
+            "signals": 9,
+            "closed": 5,
+            "missing": 4,
+            "winRate": 20,
+            "gross": -0.67786274030163,
+            "net": -1.108714049624348,
+            "pf": 0.018473955204349822
+          },
+          "60": {
+            "signals": 9,
+            "closed": 3,
+            "missing": 6,
+            "winRate": 0,
+            "gross": -1.1598076202902126,
+            "net": -1.6289993348920282,
+            "pf": 0
+          }
+        },
+        "unknown:open": {
+          "5": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "15": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "30": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "60": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          }
+        },
+        "unknown:midday": {
+          "5": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "15": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "30": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "60": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          }
+        },
+        "unknown:close": {
+          "5": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "15": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "30": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "60": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          }
+        }
+      }
+    },
+    "draft-snapshot": {
+      "directions": {
+        "long": {
+          "signals": 14,
+          "closed": 12,
+          "missing": 2,
+          "winRate": 25,
+          "gross": -0.12032510392666028,
+          "net": -0.23035340840123852,
+          "pf": 0.15032306471098522
+        },
+        "short": {
+          "signals": 58,
+          "closed": 50,
+          "missing": 8,
+          "winRate": 32,
+          "gross": -0.002288022882853646,
+          "net": -0.22751638988504347,
+          "pf": 0.42304340717634364
+        }
+      },
+      "all": {
+        "signals": 72,
+        "closed": 62,
+        "missing": 10,
+        "winRate": 30.64516129032258,
+        "gross": -0.02513390953649362,
+        "net": -0.22806549024301664,
+        "pf": 0.38441788896411283
+      },
+      "random": {
+        "direction": {
+          "median": -0.19669175170062955,
+          "meanClosed": 62,
+          "meanUnmatched": 0,
+          "replicates": 1000
+        },
+        "timing": {
+          "median": -0.10327154034039988,
+          "meanClosed": 62,
+          "meanUnmatched": 3,
+          "replicates": 1000
+        }
+      },
+      "horizons": {
+        "5": {
+          "signals": 72,
+          "closed": 69,
+          "missing": 3,
+          "winRate": 15.942028985507246,
+          "gross": -0.08031644201918818,
+          "net": -0.2930288739481819,
+          "pf": 0.1172109197427296
+        },
+        "15": {
+          "signals": 72,
+          "closed": 67,
+          "missing": 5,
+          "winRate": 35.82089552238806,
+          "gross": 0.09751813922859917,
+          "net": -0.11143214568980724,
+          "pf": 0.575072073365293
+        },
+        "30": {
+          "signals": 72,
+          "closed": 62,
+          "missing": 10,
+          "winRate": 30.64516129032258,
+          "gross": -0.02513390953649362,
+          "net": -0.22806549024301664,
+          "pf": 0.38441788896411283
+        },
+        "60": {
+          "signals": 72,
+          "closed": 57,
+          "missing": 15,
+          "winRate": 49.12280701754386,
+          "gross": 0.33600966988924674,
+          "net": 0.12904069186515182,
+          "pf": 1.4965070545942134
+        }
+      },
+      "strata": {
+        "liquid:open": {
+          "5": {
+            "signals": 5,
+            "closed": 5,
+            "missing": 0,
+            "winRate": 0,
+            "gross": -0.2689094113957338,
+            "net": -0.38603115849428804,
+            "pf": 0
+          },
+          "15": {
+            "signals": 5,
+            "closed": 5,
+            "missing": 0,
+            "winRate": 80,
+            "gross": 0.17126491340680686,
+            "net": 0.05464549258161626,
+            "pf": 1.3926590570893722
+          },
+          "30": {
+            "signals": 5,
+            "closed": 5,
+            "missing": 0,
+            "winRate": 20,
+            "gross": -0.3179312428842439,
+            "net": -0.4351801184455447,
+            "pf": 0.058551547539915025
+          },
+          "60": {
+            "signals": 5,
+            "closed": 5,
+            "missing": 0,
+            "winRate": 80,
+            "gross": 0.6594166640832497,
+            "net": 0.5433659482853546,
+            "pf": 11.417850879899218
+          }
+        },
+        "liquid:midday": {
+          "5": {
+            "signals": 31,
+            "closed": 31,
+            "missing": 0,
+            "winRate": 19.35483870967742,
+            "gross": -0.07265871314077736,
+            "net": -0.17745668252806468,
+            "pf": 0.1973815971842502
+          },
+          "15": {
+            "signals": 31,
+            "closed": 31,
+            "missing": 0,
+            "winRate": 38.70967741935484,
+            "gross": 0.1034078477253699,
+            "net": -0.0003647407352695115,
+            "pf": 0.9981376954738146
+          },
+          "30": {
+            "signals": 31,
+            "closed": 31,
+            "missing": 0,
+            "winRate": 38.70967741935484,
+            "gross": -0.006764589667007374,
+            "net": -0.10827987722610974,
+            "pf": 0.6268088655597694
+          },
+          "60": {
+            "signals": 31,
+            "closed": 31,
+            "missing": 0,
+            "winRate": 51.61290322580645,
+            "gross": 0.2596890781270487,
+            "net": 0.16129050072143192,
+            "pf": 1.7854942127544429
+          }
+        },
+        "liquid:close": {
+          "5": {
+            "signals": 14,
+            "closed": 11,
+            "missing": 3,
+            "winRate": 18.181818181818183,
+            "gross": -0.1795898788353505,
+            "net": -0.2558275461962231,
+            "pf": 0.06909208561681883
+          },
+          "15": {
+            "signals": 14,
+            "closed": 10,
+            "missing": 4,
+            "winRate": 50,
+            "gross": 0.04119543415932176,
+            "net": -0.03645072672074912,
+            "pf": 0.612346354998561
+          },
+          "30": {
+            "signals": 14,
+            "closed": 8,
+            "missing": 6,
+            "winRate": 50,
+            "gross": -0.08806096980032371,
+            "net": -0.16525450967416289,
+            "pf": 0.44676152816296855
+          },
+          "60": {
+            "signals": 14,
+            "closed": 4,
+            "missing": 10,
+            "winRate": 50,
+            "gross": 0.09601426044896602,
+            "net": 0.028525504971357224,
+            "pf": 1.1446621504144585
+          }
+        },
+        "speculative-proxy:open": {
+          "5": {
+            "signals": 2,
+            "closed": 2,
+            "missing": 0,
+            "winRate": 0,
+            "gross": 0.2951333145186302,
+            "net": -0.18964282582838707,
+            "pf": 0
+          },
+          "15": {
+            "signals": 2,
+            "closed": 2,
+            "missing": 0,
+            "winRate": 0,
+            "gross": 0.2270765187861791,
+            "net": -0.25746450195757803,
+            "pf": 0
+          },
+          "30": {
+            "signals": 2,
+            "closed": 2,
+            "missing": 0,
+            "winRate": 0,
+            "gross": -0.9146722308841839,
+            "net": -1.4048616162273346,
+            "pf": 0
+          },
+          "60": {
+            "signals": 2,
+            "closed": 2,
+            "missing": 0,
+            "winRate": 100,
+            "gross": 1.2217282077143374,
+            "net": 0.7423524064405482,
+            "pf": null
+          }
+        },
+        "speculative-proxy:midday": {
+          "5": {
+            "signals": 14,
+            "closed": 14,
+            "missing": 0,
+            "winRate": 21.428571428571427,
+            "gross": 0.0720871613124366,
+            "net": -0.37559175119237376,
+            "pf": 0.17596084602445305
+          },
+          "15": {
+            "signals": 14,
+            "closed": 14,
+            "missing": 0,
+            "winRate": 21.428571428571427,
+            "gross": 0.23519088142266717,
+            "net": -0.2114921522731437,
+            "pf": 0.4576958428108259
+          },
+          "30": {
+            "signals": 14,
+            "closed": 14,
+            "missing": 0,
+            "winRate": 14.285714285714286,
+            "gross": 0.20841659244559832,
+            "net": -0.23736685068830282,
+            "pf": 0.3744725178488371
+          },
+          "60": {
+            "signals": 14,
+            "closed": 14,
+            "missing": 0,
+            "winRate": 28.571428571428573,
+            "gross": 0.3550931479614827,
+            "net": -0.09281423901229599,
+            "pf": 0.80716056316505
+          }
+        },
+        "speculative-proxy:close": {
+          "5": {
+            "signals": 6,
+            "closed": 6,
+            "missing": 0,
+            "winRate": 0,
+            "gross": -0.2614775925339558,
+            "net": -0.7226676958457743,
+            "pf": 0
+          },
+          "15": {
+            "signals": 6,
+            "closed": 5,
+            "missing": 1,
+            "winRate": 0,
+            "gross": -0.3374064474574542,
+            "net": -0.7775095716770297,
+            "pf": 0
+          },
+          "30": {
+            "signals": 6,
+            "closed": 2,
+            "missing": 4,
+            "winRate": 0,
+            "gross": -0.07147198561578771,
+            "net": -0.5762941946728504,
+            "pf": 0
+          },
+          "60": {
+            "signals": 6,
+            "closed": 1,
+            "missing": 5,
+            "winRate": 0,
+            "gross": 0.0062889126470026405,
+            "net": -0.6609233140718924,
+            "pf": 0
+          }
+        },
+        "unknown:open": {
+          "5": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "15": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "30": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "60": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          }
+        },
+        "unknown:midday": {
+          "5": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "15": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "30": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "60": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          }
+        },
+        "unknown:close": {
+          "5": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "15": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "30": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "60": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          }
+        }
+      }
+    },
+    "draft-episode": {
+      "directions": {
+        "long": {
+          "signals": 7,
+          "closed": 7,
+          "missing": 0,
+          "winRate": 14.285714285714286,
+          "gross": -0.11364372193586883,
+          "net": -0.22241383340993637,
+          "pf": 0.20318848789469512
+        },
+        "short": {
+          "signals": 30,
+          "closed": 27,
+          "missing": 3,
+          "winRate": 44.44444444444444,
+          "gross": 0.06083999948582549,
+          "net": -0.12214712892356523,
+          "pf": 0.6553323400497029
+        }
+      },
+      "all": {
+        "signals": 37,
+        "closed": 34,
+        "missing": 3,
+        "winRate": 38.23529411764706,
+        "gross": 0.024916880369594333,
+        "net": -0.1427902739648769,
+        "pf": 0.5786605839256086
+      },
+      "random": {
+        "direction": {
+          "median": -0.16919489955734776,
+          "meanClosed": 34,
+          "meanUnmatched": 0,
+          "replicates": 1000
+        },
+        "timing": {
+          "median": -0.06432448744862788,
+          "meanClosed": 34,
+          "meanUnmatched": 0,
+          "replicates": 1000
+        }
+      },
+      "horizons": {
+        "5": {
+          "signals": 37,
+          "closed": 35,
+          "missing": 2,
+          "winRate": 28.571428571428573,
+          "gross": 0.0005120878199038011,
+          "net": -0.17890273118291483,
+          "pf": 0.18995934475742715
+        },
+        "15": {
+          "signals": 37,
+          "closed": 34,
+          "missing": 3,
+          "winRate": 44.11764705882353,
+          "gross": 0.11717587496090125,
+          "net": -0.05051509814230065,
+          "pf": 0.7250394995948758
+        },
+        "30": {
+          "signals": 37,
+          "closed": 34,
+          "missing": 3,
+          "winRate": 38.23529411764706,
+          "gross": 0.024916880369594333,
+          "net": -0.1427902739648769,
+          "pf": 0.5786605839256086
+        },
+        "60": {
+          "signals": 37,
+          "closed": 31,
+          "missing": 6,
+          "winRate": 51.61290322580645,
+          "gross": 0.30275785305467684,
+          "net": 0.12532470768163548,
+          "pf": 1.5133754143768159
+        }
+      },
+      "strata": {
+        "liquid:open": {
+          "5": {
+            "signals": 1,
+            "closed": 1,
+            "missing": 0,
+            "winRate": 0,
+            "gross": -0.021888945376486005,
+            "net": -0.06612144076662373,
+            "pf": 0
+          },
+          "15": {
+            "signals": 1,
+            "closed": 1,
+            "missing": 0,
+            "winRate": 100,
+            "gross": 0.4631983279670074,
+            "net": 0.4191803518266908,
+            "pf": null
+          },
+          "30": {
+            "signals": 1,
+            "closed": 1,
+            "missing": 0,
+            "winRate": 100,
+            "gross": 0.19770660340055038,
+            "net": 0.15357121934475151,
+            "pf": null
+          },
+          "60": {
+            "signals": 1,
+            "closed": 1,
+            "missing": 0,
+            "winRate": 100,
+            "gross": 0.8176580240637129,
+            "net": 0.7737967999807509,
+            "pf": null
+          }
+        },
+        "liquid:midday": {
+          "5": {
+            "signals": 19,
+            "closed": 19,
+            "missing": 0,
+            "winRate": 31.57894736842105,
+            "gross": -0.01316853423802489,
+            "net": -0.10300751925333175,
+            "pf": 0.3135813259742644
+          },
+          "15": {
+            "signals": 19,
+            "closed": 19,
+            "missing": 0,
+            "winRate": 42.10526315789474,
+            "gross": 0.012350055441549096,
+            "net": -0.07737916060723178,
+            "pf": 0.5225846427548402
+          },
+          "30": {
+            "signals": 19,
+            "closed": 19,
+            "missing": 0,
+            "winRate": 31.57894736842105,
+            "gross": -0.06496348377006049,
+            "net": -0.15479562353028456,
+            "pf": 0.3072612609976884
+          },
+          "60": {
+            "signals": 19,
+            "closed": 19,
+            "missing": 0,
+            "winRate": 47.36842105263158,
+            "gross": 0.10166579672113216,
+            "net": 0.015714781758781902,
+            "pf": 1.1044999311260746
+          }
+        },
+        "liquid:close": {
+          "5": {
+            "signals": 6,
+            "closed": 5,
+            "missing": 1,
+            "winRate": 20,
+            "gross": -0.12206413220763154,
+            "net": -0.18493853655991815,
+            "pf": 0.24312325151474798
+          },
+          "15": {
+            "signals": 6,
+            "closed": 5,
+            "missing": 1,
+            "winRate": 40,
+            "gross": 0.08265666624338108,
+            "net": 0.019070826403281033,
+            "pf": 1.3534749849447596
+          },
+          "30": {
+            "signals": 6,
+            "closed": 5,
+            "missing": 1,
+            "winRate": 60,
+            "gross": -0.010344593143792435,
+            "net": -0.0740524926525842,
+            "pf": 0.7787828216232204
+          },
+          "60": {
+            "signals": 6,
+            "closed": 2,
+            "missing": 4,
+            "winRate": 100,
+            "gross": 0.654910376879839,
+            "net": 0.5718020258093202,
+            "pf": null
+          }
+        },
+        "speculative-proxy:open": {
+          "5": {
+            "signals": 1,
+            "closed": 1,
+            "missing": 0,
+            "winRate": 0,
+            "gross": 0,
+            "net": -0.34042854830079683,
+            "pf": 0
+          },
+          "15": {
+            "signals": 1,
+            "closed": 1,
+            "missing": 0,
+            "winRate": 0,
+            "gross": -0.30721966205837886,
+            "net": -0.6486940737948146,
+            "pf": 0
+          },
+          "30": {
+            "signals": 1,
+            "closed": 1,
+            "missing": 0,
+            "winRate": 0,
+            "gross": -1.3855606758832608,
+            "net": -1.7307060682787927,
+            "pf": 0
+          },
+          "60": {
+            "signals": 1,
+            "closed": 1,
+            "missing": 0,
+            "winRate": 0,
+            "gross": 0.3072196620583652,
+            "net": -0.03216302280679272,
+            "pf": 0
+          }
+        },
+        "speculative-proxy:midday": {
+          "5": {
+            "signals": 8,
+            "closed": 8,
+            "missing": 0,
+            "winRate": 37.5,
+            "gross": 0.14561063689800258,
+            "net": -0.2675782953120434,
+            "pf": 0.1146694848594609
+          },
+          "15": {
+            "signals": 8,
+            "closed": 8,
+            "missing": 0,
+            "winRate": 50,
+            "gross": 0.3975083372694594,
+            "net": -0.014143711918637397,
+            "pf": 0.9496762858013478
+          },
+          "30": {
+            "signals": 8,
+            "closed": 8,
+            "missing": 0,
+            "winRate": 37.5,
+            "gross": 0.41513214529987863,
+            "net": 0.0042056055583194404,
+            "pf": 1.008688430618372
+          },
+          "60": {
+            "signals": 8,
+            "closed": 8,
+            "missing": 0,
+            "winRate": 50,
+            "gross": 0.6273931083889643,
+            "net": 0.21265590699015569,
+            "pf": 1.3636470907134586
+          }
+        },
+        "speculative-proxy:close": {
+          "5": {
+            "signals": 2,
+            "closed": 1,
+            "missing": 1,
+            "winRate": 0,
+            "gross": -0.2645502645502707,
+            "net": -0.8325836912253566,
+            "pf": 0
+          },
+          "15": {
+            "signals": 2,
+            "closed": 0,
+            "missing": 2,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "30": {
+            "signals": 2,
+            "closed": 0,
+            "missing": 2,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "60": {
+            "signals": 2,
+            "closed": 0,
+            "missing": 2,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          }
+        },
+        "unknown:open": {
+          "5": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "15": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "30": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "60": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          }
+        },
+        "unknown:midday": {
+          "5": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "15": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "30": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "60": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          }
+        },
+        "unknown:close": {
+          "5": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "15": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "30": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "60": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          }
+        }
+      }
+    },
+    "main-momentum": {
+      "directions": {
+        "long": {
+          "signals": 0,
+          "closed": 0,
+          "missing": 0,
+          "winRate": null,
+          "gross": null,
+          "net": null,
+          "pf": null
+        },
+        "short": {
+          "signals": 0,
+          "closed": 0,
+          "missing": 0,
+          "winRate": null,
+          "gross": null,
+          "net": null,
+          "pf": null
+        }
+      },
+      "all": {
+        "signals": 0,
+        "closed": 0,
+        "missing": 0,
+        "winRate": null,
+        "gross": null,
+        "net": null,
+        "pf": null
+      },
+      "random": {
+        "direction": {
+          "median": null,
+          "meanClosed": 0,
+          "meanUnmatched": 0,
+          "replicates": 0
+        },
+        "timing": {
+          "median": null,
+          "meanClosed": 0,
+          "meanUnmatched": 0,
+          "replicates": 0
+        }
+      },
+      "horizons": {
+        "5": {
+          "signals": 0,
+          "closed": 0,
+          "missing": 0,
+          "winRate": null,
+          "gross": null,
+          "net": null,
+          "pf": null
+        },
+        "15": {
+          "signals": 0,
+          "closed": 0,
+          "missing": 0,
+          "winRate": null,
+          "gross": null,
+          "net": null,
+          "pf": null
+        },
+        "30": {
+          "signals": 0,
+          "closed": 0,
+          "missing": 0,
+          "winRate": null,
+          "gross": null,
+          "net": null,
+          "pf": null
+        },
+        "60": {
+          "signals": 0,
+          "closed": 0,
+          "missing": 0,
+          "winRate": null,
+          "gross": null,
+          "net": null,
+          "pf": null
+        }
+      },
+      "strata": {
+        "liquid:open": {
+          "5": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "15": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "30": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "60": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          }
+        },
+        "liquid:midday": {
+          "5": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "15": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "30": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "60": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          }
+        },
+        "liquid:close": {
+          "5": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "15": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "30": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "60": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          }
+        },
+        "speculative-proxy:open": {
+          "5": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "15": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "30": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "60": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          }
+        },
+        "speculative-proxy:midday": {
+          "5": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "15": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "30": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "60": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          }
+        },
+        "speculative-proxy:close": {
+          "5": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "15": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "30": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "60": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          }
+        },
+        "unknown:open": {
+          "5": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "15": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "30": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "60": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          }
+        },
+        "unknown:midday": {
+          "5": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "15": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "30": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "60": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          }
+        },
+        "unknown:close": {
+          "5": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "15": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "30": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          },
+          "60": {
+            "signals": 0,
+            "closed": 0,
+            "missing": 0,
+            "winRate": null,
+            "gross": null,
+            "net": null,
+            "pf": null
+          }
+        }
+      }
+    }
+  },
+  "observedBars": 38604,
+  "stockSessions": 99,
+  "costModel": "Half sampled spread at entry/exit plus 2bps each side. No quote matched actual fills.",
+  "scope": "Original main functions and branch technical funcs, closed regular-session prefix, fixed-horizon diagnostic, 15m Momentum observations, prior baseline derived from regular minute data; not production deploy verification."
+}
