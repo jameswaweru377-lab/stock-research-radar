@@ -44,7 +44,7 @@ export function ResearchTreemap({ranked,quotes={}}:{companies?:CompanyResearch[]
       const quote=quotes[company.symbol];
       const change=changeFor(company.symbol);
       const trend=change===undefined||change===0?"neutral":change>0?"positive":"negative";
-      return <Link className={styles.mapTile} key={company.symbol} href={"/stocks/"+encodeURIComponent(company.symbol)} data-tone={trend} data-size={researchTileSize(change,max)} title={quote?company.name+" · "+(quote.feed??"market data")+" · "+quote.asOf:company.name+" · Market quote unavailable"} style={{backgroundColor:`color-mix(in srgb, var(--heat-color) ${change===undefined?8:Math.round(25+50*Math.abs(change)/Math.max(max,0.01))}%, var(--panel))`}}>
+      return <Link className={styles.mapTile} key={company.symbol} href={"/stocks/"+encodeURIComponent(company.symbol)} data-tone={trend} data-size={researchTileSize(change,max)} title={quote?company.name+" · "+(quote.feed??"market data")+" · "+quote.asOf+(quote.status==="stale"?" · Stale":quote.session?" · "+quote.session:""):company.name+" · Market quote unavailable"} style={{backgroundColor:`color-mix(in srgb, var(--heat-color) ${change===undefined?8:Math.round(25+50*Math.abs(change)/Math.max(max,0.01))}%, var(--panel))`}}>
         <div className={styles.tileHeading}><strong>{company.symbol}</strong><CompanyLogo symbol={company.symbol} size={24}/></div><span className={styles.mapName}>#{index+1} · {company.name}</span><span className={styles.mapChange}>{change===undefined?"Unavailable":`${change>0?"+":""}${change.toFixed(2)}%`}</span>
       </Link>;
     })}</div>:<p className={styles.mapEmpty}>No ranked research profiles available.</p>}
