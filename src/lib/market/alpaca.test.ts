@@ -164,7 +164,7 @@ describe("extended and overnight stock snapshots",()=>{
    expect(input.searchParams.get("symbols")).toBe("NVDA");
    return Response.json({NVDA:{latestTrade:{p:100,s:10,t:"2026-12-07T01:10:00Z"},latestQuote:{t:"2026-12-07T01:29:00Z",bp:99.9,ap:100.1}}});
   }));
-  vi.setSystemTime(new Date("2026-12-07T01:30:00Z"));
+  vi.useFakeTimers();vi.setSystemTime(new Date("2026-12-07T01:30:00Z"));
   try{
    const quotes=await getAlpacaSnapshots(["NVDA"]);
    expect(quotes.NVDA.price).toBe(100);
@@ -188,6 +188,7 @@ it("calculates overnight indicative movement against the last regular-session cl
   dailyBar:{t:"2026-12-07T05:00:00Z",o:88,h:92,l:87,c:90,v:100000},
   latestQuote:{t:"2026-12-08T01:29:00Z",bp:99.9,ap:100.1,bs:3,as:4}
  }},new Date("2026-12-08T01:30:00Z"),"overnight").NVDA;
- expect(quote).toMatchObject({price:100,previousClose:90,changePercent:expect.closeTo(11.111111,5),priceKind:"indicative-midpoint"});
+ expect(quote).toMatchObject({price:100,previousClose:90,priceKind:"indicative-midpoint"});
+ expect(quote.changePercent).toBeCloseTo(11.111111,5);
  expect(quote.previousCloseAsOf).toBe("2026-12-07T05:00:00Z");
 });
