@@ -93,7 +93,8 @@ it("requests only the existing IEX snapshot, pins USD and excludes unexpected st
   vi.stubEnv("ALPACA_API_KEY", "example-key");
   vi.stubEnv("ALPACA_API_SECRET", "example-secret");
   const trade = { p: 19, t: "2026-11-27T16:00:00Z" };
-  const fetcher = vi.fn(async (input: URL) => {
+  const fetcher = vi.fn(async (input: URL, init: RequestInit) => {
+    expect(init.redirect).toBe("manual");
     expect(input.origin + input.pathname).toBe("https://data.alpaca.markets/v2/stocks/snapshots");
     expect(Object.fromEntries(input.searchParams)).toEqual({ symbols: "AAPL,MSFT", feed: "iex", currency: "USD" });
     return new Response(JSON.stringify({
@@ -110,4 +111,14 @@ it("requests only the existing IEX snapshot, pins USD and excludes unexpected st
     await expect(getAlpacaSnapshots(["AAPL,MSFT"])).rejects.toThrow("Invalid");
     expect(fetcher).toHaveBeenCalledTimes(1);
   } finally { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); }
+});
+
+it("rejects upstream snapshot redirects without forwarding the credentials",async()=>{
+  vi.stubEnv("ALPACA_API_KEY","test-key");vi.stubEnv("ALPACA_API_SECRET","test-secret");
+  const fetcher=vi.fn(async()=>new Response(null,{status:307,headers:{location:"https://other.test/"}}));
+  vi.stubGlobal("fetch",fetcher);
+  try{
+    await expect(getAlpacaSnapshots(["NVDA"])).rejects.toThrow("Upstream redirects are not accepted.");
+    expect(fetcher).toHaveBeenCalledExactlyOnceWith(expect.any(URL),expect.objectContaining({redirect:"manual"}));
+  }finally{vi.unstubAllEnvs();vi.unstubAllGlobals();}
 });

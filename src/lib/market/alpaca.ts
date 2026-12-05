@@ -1,4 +1,5 @@
 import { marketSessionDate, marketSessionOpen } from "../studio/market-session";
+import { fetchWithoutRedirect } from "../fetch-without-redirect";
 
 export type AlpacaObservationSession = "regular" | "pre-market" | "after-hours" | "outside";
 type ObservationStatus = "current" | "stale";
@@ -158,9 +159,9 @@ export async function getAlpacaSnapshots(symbols: string[]): Promise<Record<stri
   url.searchParams.set("symbols", requested.join(","));
   url.searchParams.set("feed", "iex");
   url.searchParams.set("currency", "USD");
-  const response = await fetch(url, {
+  const response = await fetchWithoutRedirect(url, {
     headers: { "APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret, Accept: "application/json" },
-    cache: "no-store", redirect: "error",
+    cache: "no-store",
     signal: AbortSignal.timeout(8000),
   });
   if (!response.ok) throw new Error(response.status === 401 || response.status === 403

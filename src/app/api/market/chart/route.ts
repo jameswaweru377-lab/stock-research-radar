@@ -1,8 +1,9 @@
 
 import { unstable_cache } from "next/cache";
+import { fetchWithoutRedirect } from "../../../../lib/fetch-without-redirect";
 import { accessCookie, ownerFor, privateEnabled } from "@/lib/private-session";
-import { aggregateTrades, rangeTradeBars, parseBars, twoDayBars, validInterval, type ChartTrade } from "@/lib/market/chart-intervals";
-import { marketSessionOpen, marketSessionDate, previousMarketSessionDate } from "@/lib/studio/market-session";
+import { aggregateTrades, rangeTradeBars, parseBars, twoDayBars, validInterval, type ChartTrade } from "../../../../lib/market/chart-intervals";
+import { marketSessionOpen, marketSessionDate, previousMarketSessionDate } from "../../../../lib/studio/market-session";
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
 const headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};
@@ -17,7 +18,7 @@ async function read(symbol:string,interval:string,range:string){
  const url=new URL("https://data.alpaca.markets/v2/stocks/"+encodeURIComponent(symbol)+"/"+(fast?"trades":"bars"));
  const params={feed:"iex",start:new Date(now.valueOf()-days*86400000).toISOString(),end:now.toISOString(),limit:fast?"10000":"2000",sort:"desc",...(!fast?{timeframe,adjustment:"split"}:{})};
  for(const [k,v] of Object.entries(params))url.searchParams.set(k,v);
- const response=await fetch(url,{headers:{"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret,Accept:"application/json"},signal:AbortSignal.timeout(10000),cache:"no-store",redirect:"error"});
+ const response=await fetchWithoutRedirect(url,{headers:{"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret,Accept:"application/json"},signal:AbortSignal.timeout(10000),cache:"no-store"});
  if(!response.ok)throw Error(response.status===429?"Provider rate limit reached. Try later.":"Provider chart data unavailable.");
  const payload=await response.json();
  const inSession=(t:string)=>marketSessionDate(new Date(t))===sessionDate&&marketSessionOpen(new Date(t));
