@@ -1,5 +1,5 @@
 import { unstable_cache } from "next/cache";
-import { marketSessionOpen, marketSessionDate, previousMarketSessionDate } from "../studio/market-session";
+import { marketSessionOpen, marketSessionDate, marketSessionState, marketSessionTradingDate, previousMarketSessionDate } from "../studio/market-session";
 
 export type MarketMover = {
   symbol: string;
@@ -33,7 +33,7 @@ export type MarketMoversResult = {
   status: "ok" | "unavailable";
   source: "IEX snapshots across active US common-stock universe" | "Alpaca consolidated SIP market-movers screener";
   feed: "IEX" | "SIP";
-  session: "regular" | "last-completed";
+  session: "pre-market" | "regular" | "after-hours" | "overnight" | "last-completed";
   sessionDate: string | null;
   lastUpdated: string | null;
   checkedAt: string;
@@ -52,8 +52,8 @@ const MAX_TRADE_AGE_MS = 3 * 60_000;
 const SNAPSHOT_BATCH_SIZE = 300;
 const SNAPSHOT_CONCURRENCY = 4;
 const EXCHANGES = new Set(["NASDAQ", "NYSE", "AMEX", "NYSEAMERICAN", "NYSEARCA", "ARCA", "BATS", "CBOE"]);
-const COMMON_SECURITY = /\b(common stock|ordinary shares?|common shares?|american depositary shares?|american depositary receipts?)\b|\bclass\s+[a-z]\s+shares?\s*$/i;
-const NON_COMMON_SECURITY = /\b(warrants?|units?|rights?|preferred(?: stock| shares?)?|depositary shares?|etf|etn|exchange[- ]traded|fund|trust|notes?|bonds?|debentures?|2x|3x|ultra(?:short)?|inverse|leveraged|proshares|direxion|graniteshares|tradr)\b/i;
+const COMMON_SECURITY = /\b(common stock|ordinary shares?|common shares?|american depositary shares?|american depositary receipts?)\b|\bclass\s+[a-z]\s+(?:common\s+)?(?:stock|shares?|ordinary shares?)\s*$/i;
+const NON_COMMON_SECURITY = /\b(warrants?|units?|rights?|preferred(?: stock| shares?)?|etf|etn|exchange[- ]traded|fund|trust|notes?|bonds?|debentures?|2x|3x|ultra(?:short)?|inverse|leveraged|proshares|direxion|graniteshares|tradr)\b/i;
 const source = "IEX snapshots across active US common-stock universe" as const;
 
 const emptyCoverage = (): MarketMoverCoverage => ({
@@ -61,18 +61,21 @@ const emptyCoverage = (): MarketMoverCoverage => ({
   freshTrades: 0, staleOrInvalid: 0, missingSnapshots: 0, excludedAssets: 0,
   splitAdjustedStocks: 0, corporateActionsVerified: false,
 });
-function sessionFor(now: Date): { session: "regular" | "last-completed"; date: string | null } {
-  if (marketSessionOpen(now)) return { session: "regular", date: marketSessionDate(now) };
-  const today = marketSessionDate(now);
-  // After the closing bell, today's session is the last completed session.
-  // Before the open, on holidays and on weekends, use the prior exchange session.
-  if (today) {
-    for (let hours = 1; hours <= 12; hours++) {
-      const probe = new Date(now.valueOf() - hours * 60 * 60_000);
-      if (marketSessionDate(probe) === today && marketSessionOpen(probe)) return { session: "last-completed", date: today };
-    }
-  }
-  return { session: "last-completed", date: previousMarketSessionDate(now) };
+type ExpectedSession={session:"pre-market"|"regular"|"after-hours"|"overnight"|"last-completed";date:string|null;fallbackDate:string|null};
+function lastCompletedSessionDate(now:Date):string|null{
+ const today=marketSessionDate(now);
+ if(today)for(let hours=1;hours<=12;hours++){
+  const probe=new Date(now.valueOf()-hours*60*60_000);
+  if(marketSessionDate(probe)===today&&marketSessionOpen(probe))return today;
+ }
+ return previousMarketSessionDate(now);
+}
+function sessionFor(now:Date):ExpectedSession{
+ const state=marketSessionState(now),last=lastCompletedSessionDate(now);
+ if(state==="regular"||state==="pre-market"||state==="after-hours")
+  return {session:state,date:marketSessionDate(now),fallbackDate:state==="regular"?null:last};
+ if(state==="overnight")return {session:"overnight",date:marketSessionTradingDate(now),fallbackDate:last};
+ return {session:"last-completed",date:last,fallbackDate:null};
 }
 function unavailable(now: Date, reason: string, coverage = emptyCoverage()): MarketMoversResult {
   const expected = sessionFor(now);
@@ -418,16 +421,31 @@ function unavailableSip(now: Date, reason: string): MarketMoversResult {
 
 /** Preserve the actual provider ranking. Do not rerank with single-venue quotes,
  * invent volume, or silently drop securities for missing metadata. */
-export function normalizeSipMarketMovers(payload: unknown, now = new Date(), maxResults=10): MarketMoversResult {
+export const MAX_SIP_EXTENDED_RANK_AGE_MS = 20 * 60_000;
+const MAX_SIP_LAST_RANK_AGE_MS = 7 * 24 * 60 * 60_000;
+export function normalizeSipMarketMovers(payload: unknown, now = new Date(), maxResults=50): MarketMoversResult {
   const data = record(payload);
   const expected = sessionFor(now);
   const stamp = typeof data?.last_updated === "string" ? Date.parse(data.last_updated) : NaN;
   const age = now.valueOf() - stamp;
-  if (data?.market_type !== "stocks" || !expected.date || !Number.isFinite(stamp) ||
-      sessionDateOf(data.last_updated) !== expected.date || age < -5000 ||
-      (expected.session === "regular" && (age > MAX_SIP_RANK_AGE_MS || !marketSessionOpen(new Date(stamp))))) {
-    return unavailableSip(now, "No fresh consolidated screener ranking for the expected US session.");
+  const observed=Number.isFinite(stamp)?marketSessionState(new Date(stamp)):"closed";
+  const observedDate=Number.isFinite(stamp)?marketSessionTradingDate(new Date(stamp)):null;
+  let resultSession:ExpectedSession["session"]=expected.session,resultDate=expected.date,valid=false;
+  if(data?.market_type==="stocks"&&expected.date&&Number.isFinite(stamp)&&age>=-5000){
+    if(expected.session==="regular"){
+      valid=observed==="regular"&&observedDate===expected.date&&age<=MAX_SIP_RANK_AGE_MS;
+    }else if(expected.session==="pre-market"||expected.session==="after-hours"||expected.session==="overnight"){
+      if(observed===expected.session&&observedDate===expected.date&&age<=MAX_SIP_EXTENDED_RANK_AGE_MS)valid=true;
+      else if(expected.fallbackDate&&observedDate===expected.fallbackDate&&
+        (observed==="regular"||observed==="after-hours")&&age<=MAX_SIP_LAST_RANK_AGE_MS){
+        valid=true;resultSession="last-completed";resultDate=expected.fallbackDate;
+      }
+    }else{
+      valid=observedDate===expected.date&&age<=MAX_SIP_LAST_RANK_AGE_MS;
+      resultSession="last-completed";
+    }
   }
+  if(!valid)return unavailableSip(now,"No fresh consolidated or last-available SIP ranking for the expected US session.");
   const seen = new Set<string>();
   function parseSide(values: unknown, direction: 1 | -1): MarketMover[] | null {
     if (!Array.isArray(values) || values.length > maxResults || maxResults>50) return null;
@@ -450,8 +468,8 @@ export function normalizeSipMarketMovers(payload: unknown, now = new Date(), max
   }
   const gainers = parseSide(data.gainers, 1), losers = parseSide(data.losers, -1);
   if (!gainers || !losers) return unavailableSip(now, "The consolidated screener returned invalid or incomplete ranking data.");
-  return { status: "ok", source: sipSource, feed: "SIP", session: expected.session,
-    sessionDate: expected.date, lastUpdated: new Date(stamp).toISOString(), checkedAt: now.toISOString(),
+  return { status: "ok", source: sipSource, feed: "SIP", session: resultSession,
+    sessionDate: resultDate, lastUpdated: new Date(stamp).toISOString(), checkedAt: now.toISOString(),
     coverage: emptyCoverage(), gainers, losers, reason: null };
 }
 
@@ -507,14 +525,14 @@ async function buildSipMarketMovers(now: Date, env: Env, fetcher: typeof fetch):
     }
     const commonStocks:CommonStockRanking={
       status:assets.status==="fulfilled"?"ready":"unavailable",
-      gainers:result.gainers.filter(row=>row.securityType==="common-stock").slice(0,10),
-      losers:result.losers.filter(row=>row.securityType==="common-stock").slice(0,10),
+      gainers:result.gainers.filter(row=>row.securityType==="common-stock").slice(0,50),
+      losers:result.losers.filter(row=>row.securityType==="common-stock").slice(0,50),
       gainerCandidates:result.gainers.length,loserCandidates:result.losers.length,
       unknownGainers:result.gainers.filter(row=>row.securityType==="unknown").length,
       unknownLosers:result.losers.filter(row=>row.securityType==="unknown").length,
       reason:assets.status==="fulfilled"?null:"The listing directory is unavailable; common stocks cannot be verified."
     };
-    return {...result,commonStocks,gainers:result.gainers.slice(0,10),losers:result.losers.slice(0,10)};
+    return {...result,commonStocks,gainers:result.gainers.slice(0,50),losers:result.losers.slice(0,50)};
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     return unavailableSip(now, message.includes("403") || message.includes("422")
@@ -532,9 +550,13 @@ export async function getAlpacaMarketMovers(now = new Date(), env: Env = process
   const result = await cachedSipMarketMovers();
   const current = new Date(), expected = sessionFor(current);
   const age = current.valueOf() - Date.parse(result.lastUpdated ?? "");
-  if (result.status === "ok" && (result.session !== expected.session || result.sessionDate !== expected.date ||
-      !Number.isFinite(age) || age < -5000 || (expected.session === "regular" && age > MAX_SIP_RANK_AGE_MS))) {
-    return unavailableSip(current, "Waiting for the consolidated screener to publish a current-session ranking.");
+  const currentMatch=result.session===expected.session&&result.sessionDate===expected.date;
+  const fallbackMatch=Boolean(expected.fallbackDate&&result.session==="last-completed"&&result.sessionDate===expected.fallbackDate);
+  const maxAge=result.session==="regular"?MAX_SIP_RANK_AGE_MS:
+    result.session==="pre-market"||result.session==="after-hours"||result.session==="overnight"?MAX_SIP_EXTENDED_RANK_AGE_MS:MAX_SIP_LAST_RANK_AGE_MS;
+  if (result.status === "ok" && ((!currentMatch&&!fallbackMatch) ||
+      !Number.isFinite(age) || age < -5000 || age > maxAge)) {
+    return unavailableSip(current, "Waiting for the consolidated screener to publish a current or last-available session ranking.");
   }
   return result;
 }

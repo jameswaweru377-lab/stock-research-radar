@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {marketSessionOpen} from './market-session';
+import {marketSessionOpen,marketSessionState,marketSessionTradingDate} from './market-session';
 describe('scheduled dashboard refresh',()=>{
  it('pauses weekends, holidays and early closes',()=>{
  for(const time of ['2026-11-29T16:00:00Z','2026-11-26T16:00:00Z','2026-11-27T18:00:00Z','2026-11-30T14:29:00Z','2026-11-30T21:00:00Z'])expect(marketSessionOpen(new Date(time))).toBe(false);

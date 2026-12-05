@@ -9,12 +9,12 @@ function market():MarketMoversResult{
  return {status:"ok",source:"IEX snapshots across active US common-stock universe",feed:"IEX",session:"regular",sessionDate:"2026-12-03",
   lastUpdated:iso(now.valueOf()),checkedAt:iso(now.valueOf()),reason:null,losers:[],
   coverage:{activeUsEquityAssets:100,eligibleCommonStocks:20,returnedSnapshots:20,freshTrades:20,staleOrInvalid:0,missingSnapshots:0,excludedAssets:80,splitAdjustedStocks:1,corporateActionsVerified:true},
-  gainers:Array.from({length:12},(_,i)=>({symbol:"ST"+i,name:"Fixture "+i,exchange:"NYSE",price:10,change:1,percentChange:20-i,volume:1000,turnover:10000,splitAdjusted:i===1}))};
+  gainers:Array.from({length:30},(_,i)=>({symbol:"ST"+i,name:"Fixture "+i,exchange:"NYSE",price:10,change:1,percentChange:30-i,volume:1000,turnover:10000,splitAdjusted:i===1}))};
 }
 function fetchFixture(input:RequestInfo|URL){
  const url=new URL(String(input)),symbols=url.searchParams.get("symbols")!.split(",");
  expect(url.searchParams.get("feed")).toBe("iex");
- expect(symbols.length).toBeLessThanOrEqual(10);
+ expect(symbols.length).toBeLessThanOrEqual(25);
  if(url.pathname.endsWith("/snapshots")){
   return Promise.resolve(Response.json(Object.fromEntries(symbols.map((s,i)=>[s,{latestTrade:{p:10,t:i===2?"2026-12-03T14:31:00Z":iso(now.valueOf())},latestQuote:{bp:9.99,ap:10.01,t:iso(now.valueOf())}}]))));
  }
@@ -23,13 +23,13 @@ function fetchFixture(input:RequestInfo|URL){
  return Promise.resolve(Response.json({bars,next_page_token:null}));
 }
 describe("bounded top mover paper feed",()=>{
- it("takes the actual top ten from the existing Market Movers result and never accepts arbitrary symbols",async()=>{
+ it("takes the actual top 25 from the consolidated Market Movers result",async()=>{
   const mover=vi.fn().mockResolvedValue(market());
   const fetcher=vi.fn(fetchFixture);
   const r=await getTopMoverPaperFeed({now,env,fetcher,getMovers:mover});
   expect(r.status).toBe("ready");
-  expect(r.rows).toHaveLength(10);
-  expect(r.rows.map(x=>x.symbol)).toEqual(Array.from({length:10},(_,i)=>"ST"+i));
+  expect(r.rows).toHaveLength(25);
+  expect(r.rows.map(x=>x.symbol)).toEqual(Array.from({length:25},(_,i)=>"ST"+i));
   expect(r.rows[0].features?.closedAt).toBe("2026-12-03T14:55:00.000Z");
   expect(r.rows[0].trade?.price).toBe(10);
   expect(r.rows[1].reason).toMatch(/split/i);
@@ -62,22 +62,41 @@ describe("bounded top mover paper feed",()=>{
   const r=await getTopMoverPaperFeed({now,env,fetcher:vi.fn(),getMovers:vi.fn().mockResolvedValue(source)});
   expect(r.status).toBe("unavailable");expect(r.rows).toEqual([]);
  });
- it("does not fetch data if the regular market session is closed",async()=>{
-  const getMovers=vi.fn(),fetcher=vi.fn();
-  const r=await getTopMoverPaperFeed({now:new Date("2026-12-03T22:00:00Z"),env,fetcher,getMovers});
-  expect(r.status).toBe("closed");
-  expect(r.refreshAfterSeconds).toBe(59_401); // next trading day 14:30 UTC + 1 second
-  expect(getMovers).not.toHaveBeenCalled();expect(fetcher).not.toHaveBeenCalled();
+ it("keeps the last verified ranking visible on weekends without requesting live IEX candles",async()=>{
+  const source=market();source.session="last-completed";source.sessionDate="2026-12-04";
+  source.lastUpdated="2026-12-04T20:59:00.000Z";source.checkedAt="2026-12-04T21:00:00.000Z";
+  const getMovers=vi.fn().mockResolvedValue(source),fetcher=vi.fn();
+  const r=await getTopMoverPaperFeed({now:new Date("2026-12-05T15:00:00Z"),env,fetcher,getMovers});
+  expect(r.status).toBe("closed");expect(r.marketState).toBe("closed");
+  expect(r.rows.length).toBeGreaterThan(0);expect(r.rows[0].trade).toBeNull();
+  expect(getMovers).toHaveBeenCalledOnce();expect(fetcher).not.toHaveBeenCalled();
  });
- it("rearms a pre-open page at today's opening bell without provider requests",async()=>{
-  const getMovers=vi.fn(),fetcher=vi.fn();
+ it("keeps a prior-session ranking visible before the opening bell",async()=>{
+  const source=market();source.session="last-completed";source.sessionDate="2026-12-02";
+  source.lastUpdated="2026-12-02T20:59:00.000Z";source.checkedAt="2026-12-02T21:00:00.000Z";
+  const getMovers=vi.fn().mockResolvedValue(source),fetcher=vi.fn();
   const r=await getTopMoverPaperFeed({now:new Date("2026-12-03T14:29:50Z"),env,fetcher,getMovers});
-  expect(r.status).toBe("closed");expect(r.refreshAfterSeconds).toBe(11);
-  expect(getMovers).not.toHaveBeenCalled();expect(fetcher).not.toHaveBeenCalled();
+  expect(r.status).toBe("closed");expect(r.marketState).toBe("pre-market");
+  expect(r.rows.length).toBeGreaterThan(0);expect(r.refreshAfterSeconds).toBe(10);
+  expect(getMovers).toHaveBeenCalledOnce();expect(fetcher).not.toHaveBeenCalled();
  });
- it("skips a holiday and weekend when scheduling the next session",async()=>{
-  const r=await getTopMoverPaperFeed({now:new Date("2026-12-24T18:00:00Z"),env,fetcher:vi.fn(),getMovers:vi.fn()});
-  expect(r.status).toBe("closed");expect(r.refreshAfterSeconds).toBe(333_001); // Dec 28 14:30 UTC + 1s
+ it("shows a fresh after-hours ranking but pauses live paper signals",async()=>{
+  const source=market();source.session="after-hours";source.lastUpdated="2026-12-03T21:55:00.000Z";
+  source.checkedAt="2026-12-03T22:00:00.000Z";
+  source.commonStocks={status:"ready",gainers:source.gainers.slice(0,25).map(m=>({...m,securityType:"common-stock" as const})),losers:[],gainerCandidates:25,loserCandidates:0,unknownGainers:0,unknownLosers:0,reason:null};
+  const getMovers=vi.fn().mockResolvedValue(source),fetcher=vi.fn();
+  const r=await getTopMoverPaperFeed({now:new Date("2026-12-03T22:00:00Z"),env,fetcher,getMovers});
+  expect(r.status).toBe("closed");expect(r.marketState).toBe("after-hours");
+  expect(r.rows).toHaveLength(25);expect(r.rows[0].rankPrice).toBe(10);expect(r.rows[0].trade).toBeNull();
+  expect(r.reason).toMatch(/After-hours/);expect(fetcher).not.toHaveBeenCalled();
+ });
+ it("keeps the last session ranking through the Christmas holiday and rearms for the next session",async()=>{
+  const source=market();source.session="last-completed";source.sessionDate="2026-12-24";
+  source.lastUpdated="2026-12-24T17:59:00.000Z";source.checkedAt="2026-12-24T18:00:00.000Z";
+  const getMovers=vi.fn().mockResolvedValue(source),fetcher=vi.fn();
+  const r=await getTopMoverPaperFeed({now:new Date("2026-12-25T15:00:00Z"),env,fetcher,getMovers});
+  expect(r.status).toBe("closed");expect(r.rows.length).toBeGreaterThan(0);
+  expect(r.refreshAfterSeconds).toBeGreaterThan(24*60*60);expect(fetcher).not.toHaveBeenCalled();
  });
  it("does not return previous rank as today's ranking",async()=>{
   const r=await getTopMoverPaperFeed({now,env,fetcher:vi.fn(),getMovers:vi.fn().mockResolvedValue({...market(),sessionDate:"2026-12-02"})});

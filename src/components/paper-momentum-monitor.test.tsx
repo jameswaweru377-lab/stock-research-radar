@@ -86,7 +86,7 @@ describe("paper monitor session recovery",()=>{
   }finally{vi.useRealTimers();}
  });
  const feed:TopMoverPaperFeed={status:"ready",feed:"IEX",mode:"sampled-rest",ruleVersion:"v1",checkedAt:new Date(now).toISOString(),
-  sessionDate:row.sessionDate,rankingAsOf:new Date(now).toISOString(),rows:[row],coverage:{eligible:100,fresh:50},refreshAfterSeconds:2,reason:null};
+  sessionDate:row.sessionDate,marketState:"regular",rankingAsOf:new Date(now).toISOString(),rows:[row],coverage:{eligible:100,fresh:50},refreshAfterSeconds:2,reason:null};
  it("retains a last verified same-session ranking but strips every live quote and feature after a transient outage",()=>{
   const incoming={...feed,status:"unavailable" as const,rankingAsOf:null,rows:[],reason:"Provider temporarily unavailable."};
   const r=preserveUnavailableRanking(incoming,feed,now+2000);
@@ -129,4 +129,21 @@ it("shows same-direction pattern agreement without changing WAIT into a confirme
  expect(html).toContain("Inverted Hammer");expect(html).toContain("Falling Wedge");expect(html).toContain("Bullish pattern agreement");expect(html).toContain("Cross-family");expect(html).toContain("WAIT");
  const conflict={...patternContext,patterns:[...patternContext.patterns,{id:"rising-wedge" as const,direction:"bearish" as const,minutes:1,closedAt:stamp,level:10}]};
  expect(renderToStaticMarkup(<PaperMoverRows rows={[{...row,patternContext:conflict}]} readings={{}} now={now}/>)).toContain("Conflicting pattern evidence");
+});
+
+it("preserves the last verified ranking through a weekend while stripping all live observations",()=>{
+ const prior={...feed,sessionDate:"2026-12-04",marketState:"closed" as const};
+ const incoming={...prior,status:"unavailable" as const,rows:[],rankingAsOf:null,reason:"Provider offline."};
+ const r=preserveUnavailableRanking(incoming,prior,Date.parse("2026-12-05T15:00:00Z"));
+ expect(r.rows).toHaveLength(1);
+ expect(r.rows[0]).toMatchObject({symbol:"TEST",trade:null,quote:null,features:null,patternContext:null});
+ expect(r.status).toBe("unavailable");
+});
+it("pauses the signal label when only an extended-hours ranking is available",()=>{
+ const html=renderToStaticMarkup(<PaperMoverRows rows={[{...row,trade:null,rankPrice:10.5,reason:"After-hours ranking only"}]} readings={{}} now={now} paused marketState="after-hours"/>);
+ expect(html).toContain("PAUSED");
+ expect(html).toContain("Last ranking price");
+ expect(html).toContain("Extended-hours move");
+ expect(html).toContain("After-hours ranking only");
+ expect(html).not.toContain("STRONG BUY");
 });

@@ -8,8 +8,8 @@ import {momentumScanSlot,regularSessionBounds} from "./momentum-scan-slot";
 import {claimMomentumScan,completeMomentumScan,type ScanMetrics,type ScanResult} from "./momentum-scan-status.server";
 import {DEFAULT_MOMENTUM_THRESHOLDS,type MomentumBar,type MomentumSessionContext} from "./momentum-engine";
 export {momentumScanSlot} from "./momentum-scan-slot";
-const MAX_UNIVERSE=4500,MINUTE=60000;
-export const MAX_CANDIDATES=6,MAX_DISCOVERY_CANDIDATES=18,MAX_HISTORY_CANDIDATES=12;
+const MAX_UNIVERSE=10000,MINUTE=60000;
+export const MAX_CANDIDATES=12,MAX_DISCOVERY_CANDIDATES=50,MAX_HISTORY_CANDIDATES=30;
 type Hist=Record<string,MomentumBar[]>;
 type Prior=Record<string,HistoricalMomentumSession[]>;
 type Daily=Record<string,HistoricalDailyBar[]>;
@@ -124,7 +124,7 @@ async function splitCheck(symbols:string[],earliest:string,date:string,auth:Auth
  }
  return [...flagged];
 }
-/** Up to 18 current-session candidates, twelve baseline candidates, six full assessments. At most eleven provider requests; the optional premarket context is separate from scoring. */
+/** Screen up to 50 fresh symbols, build baselines for up to 30, and fully assess 12. The active universe is scanned in bounded IEX batches. */
 export async function fetchMomentumObservations(symbols:string[],now:Date,deps:ProviderDeps={}):Promise<MomentumCandidateObservation[]>{
  const date=marketSessionDate(now),bounds=date?regularSessionBounds(date):null,env=deps.env??process.env,fetcher=deps.fetcher??fetch;
  if(!date||!bounds||!env.ALPACA_API_KEY||!env.ALPACA_API_SECRET||!symbols.length||symbols.length>MAX_DISCOVERY_CANDIDATES||symbols.some(s=>!symbolPattern.test(s))||new Set(symbols).size!==symbols.length)return [];
@@ -165,7 +165,7 @@ export async function runMarketMomentumScan(deps:Deps={}):Promise<ScanResult>{
   const directory=await (deps.loadUniverse??getCachedAlpacaMomentumUniverse)();
   if(directory.status==="ok"){
    metrics.universe=directory.symbols.length;
-   // Bound the provider calls; if universe grows, rotate the slice by slot and disclose coverage.
+   // Scan the full supported US common-equity universe. Rotate only if it exceeds the hard safety cap.
    const offset=Math.floor(Date.parse(slot)/(15*MINUTE))*MAX_UNIVERSE%Math.max(1,directory.symbols.length);
    const symbols=directory.symbols.length<=MAX_UNIVERSE?directory.symbols:[...directory.symbols.slice(offset),...directory.symbols.slice(0,offset)].slice(0,MAX_UNIVERSE);
    metrics.requested=symbols.length;
