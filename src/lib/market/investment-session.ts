@@ -15,7 +15,10 @@ export function parseInvestmentSession(raw:string|null,holdingsKey:string,now:Da
  let value:unknown;try{value=JSON.parse(raw);}catch{return null;}
  if(!value||typeof value!=="object"||Array.isArray(value))return null;
  const record=value as Record<string,unknown>,date=marketSessionDate(now);
- if(record.date!==date||record.holdingsKey!==holdingsKey||!Array.isArray(record.observations)||record.observations.length>400)return null;
+ const storedDate=typeof record.date==="string"?record.date:"";
+ const dayNumber=(value:string)=>/^\\d{4}-\\d{2}-\\d{2}$/.test(value)?Date.parse(value+"T00:00:00Z"):NaN;
+ const ageDays=(dayNumber(date)-dayNumber(storedDate))/86_400_000;
+ if(!Number.isFinite(ageDays)||ageDays<0||ageDays>7||record.holdingsKey!==holdingsKey||!Array.isArray(record.observations)||record.observations.length>400)return null;
  let previous=-Infinity;
  const observations:Observation[]=[];
  for(const item of record.observations){
@@ -28,7 +31,7 @@ export function parseInvestmentSession(raw:string|null,holdingsKey:string,now:Da
      typeof row.returnPercent!=="number"||!Number.isFinite(row.returnPercent))return null;
   previous=time;observations.push({date:new Date(time).toISOString(),value:row.value,change:row.change,returnPercent:row.returnPercent,oldestTradeAt:new Date(oldest).toISOString()});
  }
- return {date,holdingsKey,observations};
+ return {date:storedDate,holdingsKey,observations};
 }
 
 export function investmentSessionHoldingsKey(holdings: ActualInvestment["holdings"]) {
