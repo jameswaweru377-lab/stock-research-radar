@@ -759,3 +759,117 @@ body {
  .radar-chart-readout-time { flex-basis:auto; }
 }
 @media(max-width:640px){.radar-chart-drawing-deck button,.radar-chart-main-tools .radar-chart-toolgroup button,.radar-chart-range-deck button { min-height:40px; }}
+
+/* Radar Pro: approved chart-first workspace. Full bleed, responsive, honest provenance. */
+.radar-main.wrap:has(.radar-pro-page){width:100%;padding:0;max-width:none;}
+.radar-pro-page{--chart-tool:var(--accent);width:100%;min-width:0;background:var(--panel);}
+:root[data-theme="dark"] .radar-pro-page{--panel:#0d0e10;--soft:#111214;--surface:#191b1d;--line:#282a2d;--sub:#b1b5b9;--ink:#f4f5f6;--accent:#36e080;--accent-tint:#10281e;}
+:root:not([data-theme="dark"]) .radar-pro-page{--panel:#fff;--soft:#f7f8f8;--surface:#eef1f0;--line:#dedfe0;--sub:#62676c;--ink:#181b1e;--accent:#08794a;--accent-tint:#e6f4ec;}
+.radar-pro-instrument{display:flex;align-items:center;gap:12px;padding:12px 19px;min-height:62px;border-bottom:1px solid var(--line);flex-wrap:wrap;background:var(--panel);}
+.radar-pro-instrument-identity{display:flex;align-items:center;gap:10px;min-width:0;}
+.radar-pro-instrument h1{font-size:clamp(17px,1.55vw,24px);font-weight:730;letter-spacing:-.03em;line-height:1.15;}
+.radar-pro-name{font-size:11px;display:block;}
+.radar-crypto-mark{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:#df9c23;color:#fff;font-size:26px;font-weight:650;}
+.radar-instrument-ticker{padding-left:12px;border-left:1px solid var(--line);font-size:13px;}
+.radar-instrument-tag{font-size:11px;color:var(--sub);border:1px solid var(--line);border-radius:5px;padding:3px 7px;white-space:nowrap;}
+.radar-instrument-provider,.radar-instrument-market{font-size:12px;color:var(--sub);white-space:nowrap;padding-inline:10px;border-left:1px solid var(--line);}
+.radar-instrument-market{display:flex;align-items:center;gap:6px;max-width:100%;white-space:normal;}
+.radar-instrument-market i{width:7px;height:7px;flex:none;border-radius:50%;background:#8c9298;}
+.radar-instrument-market[data-open=true] i{background:var(--accent);}
+.radar-instrument-value,.radar-instrument-change{display:flex;flex-direction:column;white-space:nowrap;line-height:1.12;}
+.radar-instrument-value>strong{font-size:clamp(19px,1.75vw,26px);font-weight:750;color:var(--ink);}
+.radar-instrument-change>strong{font-size:14px;font-weight:640;}
+.radar-instrument-value small,.radar-instrument-change small{font-size:10px;color:var(--sub);margin-top:4px;}
+.radar-instrument-observation{font-size:11px;color:var(--sub);min-width:0;}
+.radar-instrument-actions{display:flex;gap:5px;margin-left:auto;}
+.radar-instrument-actions .control{min-height:32px;border-radius:5px;padding:5px 8px;font-size:11px;background:transparent;}
+.radar-pro-page .radar-chart-panel{overflow:visible;border:0;border-radius:0;}
+.radar-chart-surface{border:0;}
+.radar-chart-main-tools{display:flex;align-items:center;justify-content:flex-start;gap:5px 10px;padding:5px 12px;border-bottom:1px solid var(--line);background:var(--panel);}
+.radar-chart-command-leading{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0;}
+.radar-chart-command-actions{margin-left:auto;min-width:0;}
+.radar-chart-main-tools .radar-chart-toolgroup button,.radar-command-menu summary{color:var(--ink);font-weight:520;font-size:12px;padding:5px 7px;min-height:34px;border-radius:5px;white-space:nowrap;}
+.radar-chart-main-tools .radar-chart-toolgroup button[aria-pressed=true]{color:var(--accent);}
+.radar-chart-main-tools .radar-chart-toolgroup svg,.radar-command-menu svg,.radar-chart-select svg{width:16px;height:16px;flex:none;}
+.radar-chart-main-tools .radar-chart-select select{background:transparent;border-color:transparent;max-width:110px;}
+.radar-chart-main-tools .radar-chart-intervals{padding:0;border:0;background:transparent;gap:3px;}
+.radar-quick-intervals{display:flex;align-items:center;flex-wrap:wrap;gap:2px;}
+.radar-chart-main-tools .radar-chart-intervals :is(.action,.control){padding:4px 7px;min-height:32px;border-color:transparent;font-size:12px;white-space:nowrap;}
+.radar-chart-main-tools .radar-chart-intervals .action{border-color:var(--accent);}
+.radar-chart-main-tools .radar-chart-intervals .control:hover{border-color:var(--line);}
+.radar-chart-main-tools .radar-chart-intervals select{max-width:68px;border-color:var(--line);}
+.radar-command-menu{position:relative;}
+.radar-command-menu summary{list-style:none;display:flex;align-items:center;gap:4px;cursor:pointer;}
+.radar-command-menu summary::-webkit-details-marker{display:none;}
+.radar-command-menu summary:after{content:"⌄";color:var(--sub);font-size:12px;}
+.radar-command-menu[open] summary{background:var(--surface);}
+.radar-command-menu>div{position:absolute;z-index:20;right:0;top:calc(100% + 4px);display:flex;flex-direction:column;gap:7px;min-width:145px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;box-shadow:0 12px 30px #0003;}
+.radar-interval-menu>div{left:0;right:auto;min-width:180px;}
+.radar-symbol-search{padding:9px 10px;min-width:0;}
+.radar-symbol-search>div{margin:0;border:1px solid var(--line);background:var(--panel);border-radius:6px;gap:4px;padding-inline:7px;}
+.radar-symbol-search>div svg{width:16px;height:16px;flex:none;color:var(--sub);}
+.radar-symbol-search input{border:0;background:transparent;padding:5px 0;min-height:32px;border-radius:0;font-size:12px;}
+.radar-symbol-search input:focus{outline:none;}
+.radar-symbol-search>div:focus-within{outline:2px solid var(--accent);outline-offset:1px;}
+.radar-symbol-search button{min-width:26px;min-height:32px;color:var(--sub);font-size:16px;}
+.radar-symbol-search-compact{width:142px;padding:0;position:relative;}
+.radar-symbol-search-compact p{position:absolute;top:100%;background:var(--panel);border:1px solid var(--line);padding:6px;z-index:30;width:220px;}
+.radar-chart-workbench[data-side=true]{grid-template-columns:minmax(0,1fr) clamp(244px,22vw,340px);}
+.radar-chart-center{min-width:0;display:flex;flex-direction:column;}
+.radar-chart-readout{font-size:12px;padding:12px 10px 5px;gap:4px 12px;min-height:34px;}
+.radar-chart-readout strong{font-size:14px;}
+.radar-chart-feed{border:0;background:var(--soft);font-size:10px;}
+.radar-chart-graph{display:flex;align-items:stretch;min-width:0;flex:1;}
+.radar-chart-drawing-deck{flex:none;flex-direction:column;align-self:flex-start;align-items:center;gap:3px;margin:12px 0 0 10px;padding:4px;width:43px;max-height:calc(100dvh - 180px);overflow:auto;border:1px solid var(--line);border-radius:9px;background:var(--soft);}
+.radar-chart-drawing-deck button{display:grid;place-items:center;min-height:30px;width:32px;padding:3px;border-radius:5px;}
+.radar-chart-drawing-deck button svg{width:18px;height:18px;}
+.radar-chart-drawing-actions{flex-direction:column;align-items:center;margin:3px 0 0;border-top:1px solid var(--line);padding-top:4px;gap:3px;}
+.radar-chart-plot{flex:1;width:auto;height:max(390px,calc(100dvh - 240px));}
+.radar-chart-grid{stroke-opacity:.72;}
+.radar-chart-footer{background:var(--panel);gap:4px 10px;padding:5px 10px;justify-content:flex-start;}
+.radar-chart-range-deck{padding:0;border:none;gap:2px;}
+.radar-chart-range-deck button{font-size:11px;padding:4px 7px;min-height:32px;}
+.radar-chart-footer .radar-chart-toolgroup button{min-width:26px;min-height:30px;font-size:11px;padding:4px 6px;}
+.radar-chart-axis-controls{margin-left:auto;}
+.radar-chart-footer-meta{flex-basis:100%;font-size:10px;}
+.radar-chart-footer-status{display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;padding:7px 12px;border-top:1px solid var(--line);font-size:10px;color:var(--sub);overflow-wrap:anywhere;}
+.radar-chart-footer-source{margin-left:auto;}
+.radar-source-disclosure{font-size:11px;}
+.radar-source-disclosure summary{cursor:pointer;}
+.radar-source-disclosure[open]{flex-basis:100%;}
+.radar-source-disclosure p{padding:6px 0;max-width:900px;}
+.radar-feed-ok{color:var(--accent);}
+.radar-chart-side{background:var(--panel);max-height:calc(100dvh - 145px);overflow-y:auto;}
+.radar-chart-side-title{font-size:16px;padding:10px 13px;border-bottom:0;}
+.radar-chart-side-title button{font-size:18px;color:var(--sub);background:transparent;}
+.radar-watch-columns{display:grid;grid-template-columns:minmax(0,1fr) 80px 65px;gap:6px;padding:6px 13px;color:var(--sub);font-size:10px;border-bottom:1px solid var(--line);}
+.radar-watch-columns span:nth-child(n+2){text-align:right;}
+.radar-chart-side-group{gap:0;padding:7px 8px;border-top:0;}
+.radar-chart-side-group>.eyebrow{font-size:10px;padding:5px;color:var(--sub);letter-spacing:.05em;}
+.radar-chart-symbol{display:grid;grid-template-columns:minmax(0,1fr) 80px 65px;gap:6px;border:1px solid transparent;border-bottom-color:var(--line);border-radius:0;padding:10px 5px;font-size:12px;}
+.radar-chart-symbol[aria-current=page]{border:1px solid var(--accent);border-radius:6px;}
+.radar-chart-symbol[aria-current=page] .radar-watch-identity strong{color:var(--ink);}
+.radar-chart-symbol .radar-watch-identity{min-width:0;display:flex;flex-direction:column;gap:2px;color:var(--ink);}
+.radar-watch-identity strong{font-size:13px;font-weight:650;white-space:nowrap;}
+.radar-watch-identity small{font-size:10px;color:var(--sub);white-space:nowrap;text-overflow:ellipsis;overflow:hidden;}
+.radar-chart-symbol .radar-watch-price,.radar-chart-symbol .radar-watch-change{font-size:11px;color:var(--ink);font-weight:550;text-align:right;white-space:nowrap;overflow:visible;}
+.radar-watch-price small{display:block;color:var(--sub);font-size:9px;font-weight:400;}
+.radar-chart-symbol .radar-watch-change[data-move=up],.radar-instrument-change [data-move=up]{color:var(--accent);}
+.radar-chart-symbol .radar-watch-change[data-move=down],.radar-instrument-change [data-move=down]{color:#e45c69;}
+.radar-watch-manage{padding:9px 5px;color:var(--sub);font-size:11px;}
+.radar-watch-note{padding:8px 13px 15px;font-size:10px;color:var(--sub);line-height:1.55;}
+.radar-chart-focused .radar-chart-plot{height:max(390px,calc(100dvh - 160px));}
+.radar-chart-focused .radar-chart-side{max-height:calc(100dvh - 58px);}
+@media(min-width:1450px){.radar-chart-main-tools{gap:5px 16px;}.radar-chart-plot{height:max(450px,calc(100dvh - 215px));}}
+@media(max-width:1100px){.radar-chart-command-actions{margin-left:0;}.radar-chart-workbench[data-side=true]{grid-template-columns:minmax(0,1fr);}.radar-chart-side{display:block;border-top:1px solid var(--line);border-left:0;max-height:350px;}.radar-chart-plot{height:max(390px,60dvh);}.radar-chart-side-group{padding-inline:13px;}.radar-chart-symbol{grid-template-columns:minmax(0,1fr) 105px 90px;}.radar-watch-columns{grid-template-columns:minmax(0,1fr) 105px 90px;}}
+@media(max-width:640px){.radar-pro-instrument{padding:9px 10px;gap:8px;}.radar-instrument-provider,.radar-instrument-market{font-size:10px;padding-inline:5px;}.radar-instrument-actions{margin-left:0;}.radar-instrument-observation{flex-basis:100%;}.radar-chart-main-tools{padding:6px 8px;gap:6px;}.radar-chart-command-leading{width:100%;}.radar-symbol-search-compact{width:100%;}.radar-chart-main-tools .radar-chart-intervals :is(.action,.control){min-height:38px;}.radar-chart-main-tools .radar-chart-toolgroup button,.radar-command-menu summary{min-height:40px;}.radar-chart-graph{flex-direction:column;}.radar-chart-drawing-deck{flex-direction:row;align-self:stretch;width:auto;max-height:none;overflow:visible;flex-wrap:wrap;margin:4px 8px;padding:3px;}.radar-chart-drawing-deck button{min-height:40px;width:36px;}.radar-chart-drawing-actions{flex-direction:row;padding:0;margin:0;border-top:0;}.radar-chart-plot{width:100%;min-width:0;flex:none;height:max(350px,55dvh);}.radar-chart-footer{padding:6px 8px;}.radar-chart-range-deck button{min-height:40px;}.radar-chart-axis-controls{margin-left:0;}.radar-chart-footer-status{padding:8px;}.radar-chart-footer-source{margin-left:0;}.radar-chart-focused .radar-chart-plot{height:max(350px,calc(100dvh - 300px));}.radar-command-menu>div{right:auto;left:0;}.radar-chart-readout{padding:8px;font-size:11px;}.radar-chart-readout-time{flex-basis:auto;}}
+/* Take available vertical space on desktop; keep a usable minimum on short screens. */
+@media(min-width:1101px){
+ .radar-pro-page .radar-chart-surface:not(.radar-chart-focused){min-height:max(590px,calc(100dvh - 120px));display:flex;flex-direction:column;}
+ .radar-pro-page .radar-chart-workbench{flex:1;align-items:stretch;}
+ .radar-pro-page .radar-chart-plot{height:max(390px,calc(100dvh - 300px));}
+ .radar-pro-page .radar-chart-focused .radar-chart-plot{height:max(390px,calc(100dvh - 155px));}
+ .radar-pro-page .radar-chart-side{max-height:calc(100dvh - 200px);}
+ .radar-pro-page .radar-chart-focused .radar-chart-side{max-height:calc(100dvh - 75px);}
+}
+@media(max-width:390px){.radar-chart-symbol,.radar-watch-columns{grid-template-columns:minmax(0,1fr) 83px 72px;}}
