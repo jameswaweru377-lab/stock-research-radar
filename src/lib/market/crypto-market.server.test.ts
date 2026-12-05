@@ -37,6 +37,9 @@ describe("bounded crypto provider requests",()=>{
   const quoteCall=fetcher.mock.calls.find(([input])=>new URL(String(input)).pathname.endsWith("/quotes"));
   expect(quoteCall).toBeDefined();
   expect(new URL(String(quoteCall![0])).searchParams.get("limit")).toBe("10000");
+  const tradeCall=fetcher.mock.calls.find(([input])=>new URL(String(input)).pathname.endsWith("/trades"));
+  expect(tradeCall).toBeDefined();
+  expect(new URL(String(tradeCall![0])).searchParams.get("limit")).toBe("10000");
   expect(new URL(String(quoteCall![0])).searchParams.get("start")).toBe(new Date(now-15*60_000).toISOString());
  });
  it("falls back to genuine trade candles if historical quote data is unavailable",async()=>{
@@ -60,7 +63,7 @@ describe("bounded crypto provider requests",()=>{
   const r=await readCryptoMarket("BTC/USD","1s",fetcher,()=>now);
   expect(r).toMatchObject({status:"partial",rateLimited:true,chart:{bars:[],quotes:[],error:expect.stringContaining("rate limit")}});
   expect(new URL(String(fetcher.mock.calls[1][0])).pathname).toBe("/v1beta3/crypto/us/trades");
-  expect(new URL(String(fetcher.mock.calls[1][0])).searchParams.get("limit")).toBe("2000");
+  expect(new URL(String(fetcher.mock.calls[1][0])).searchParams.get("limit")).toBe("10000");
   expect(new URL(String(fetcher.mock.calls[2][0])).pathname).toBe("/v1beta3/crypto/us/quotes");
   expect(new URL(String(fetcher.mock.calls[2][0])).searchParams.get("limit")).toBe("10000");
  });
