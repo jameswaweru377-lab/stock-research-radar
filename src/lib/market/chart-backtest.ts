@@ -49,13 +49,13 @@ export function runChartBacktest(input:ChartBar[],options:{horizons?:readonly Ba
  for(let i=40;i<=bars.length-maxHorizon-1;i++)analyses.set(i,analyzeChart(bars.slice(0,i+1),true,false));
  const simulate=(strategy:BacktestStrategy,horizon:BacktestHorizon,startAt:number,period:"full-history"|"out-of-sample")=>{
   const trades:BacktestTrade[]=[],buyHold:number[]=[];let nextSignal=startAt;
-  const first=Math.max(40,startAt),last=bars.length-horizon-2,eligible=Math.max(0,last-first+1);
+  const first=Math.max(40,startAt),last=bars.length-horizon-1,eligible=Math.max(0,last-first+1);
   for(let i=first;i<=last;i++){
    if(i<nextSignal)continue;
    // Historical bars are closed. The signal is calculated only with data available through bar i.
    const analysis=analyses.get(i);if(!analysis)continue;const direction=directionFor(strategy,analysis);
    if(!direction)continue;
-   const entryBar=bars[i+1],exitBar=bars[i+horizon+1],slip=cost/10000;
+   const entryBar=bars[i+1],exitBar=bars[i+horizon],slip=cost/10000;
    const entry=direction==="long"?entryBar.open*(1+slip):entryBar.open*(1-slip);
    const exit=direction==="long"?exitBar.close*(1-slip):exitBar.close*(1+slip);
    if(!Number.isFinite(entry)||!Number.isFinite(exit)||entry<=0)continue;
@@ -63,7 +63,7 @@ export function runChartBacktest(input:ChartBar[],options:{horizons?:readonly Ba
    const benchmarkEntry=entryBar.open*(1+slip),benchmarkExit=exitBar.close*(1-slip);
    const marketReturn=(benchmarkExit/benchmarkEntry-1)*100;
    trades.push({signalAt:analysis.asOf??bars[i].timestamp,entryAt:entryBar.timestamp,exitAt:exitBar.timestamp,direction,entryPrice:entry,exitPrice:exit,netReturnPct});
-   buyHold.push(marketReturn);nextSignal=i+horizon+1;
+   buyHold.push(marketReturn);nextSignal=i+horizon;
   }
   return metrics(period,strategy,horizon,trades,eligible,buyHold);
  };
