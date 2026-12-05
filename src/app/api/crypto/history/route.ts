@@ -1,7 +1,7 @@
-import {fetchWithoutRedirect} from "@/lib/fetch-without-redirect";
-import {accessCookie,ownerFor,privateEnabled} from "@/lib/private-session";
-import {validCryptoPair} from "@/lib/market/crypto-market";
-import {parseBars,type ChartBar} from "@/lib/market/chart-intervals";
+import {fetchWithoutRedirect} from "../../../../lib/fetch-without-redirect";
+import {accessCookie,ownerFor,privateEnabled} from "../../../../lib/private-session";
+import {validCryptoPair} from "../../../../lib/market/crypto-market";
+import {parseBars,type ChartBar} from "../../../../lib/market/chart-intervals";
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
 const headers={"Cache-Control":"private, no-store, max-age=0","X-Content-Type-Options":"nosniff"};
