@@ -65,5 +65,43 @@ async function quotePlan(dir,eventsFile){
  console.log(JSON.stringify({plannedUniqueTimestamps:planned.size,sampled,seed:SPREAD_SAMPLE_SEED,eventRows:events.length,minRequests:planned.size,minHours:planned.size/180/60,quoteWindowSeconds:5}));
  let file=path.join(dir,"quote-plan.json.gz");await atomic(file,[...planned.values()]); 
 }
-async function selfTest(){let dates=Array.from({length:30},(_,i)=>"2022-01-"+String(i+1).padStart(2,"0"));let sampled=sampleSessions("SPY",2022,dates);assert.equal(sampled.length,20);assert.equal(new Set(sampled).size,20);assert.deepEqual(sampled,sampleSessions("SPY",2022,[...dates].reverse()));assert.notDeepEqual(sampled,sampleSessions("AAPL",2022,dates));console.log("PASS: seeded 20 distinct sessions, independent of input order");let now=0,delays=[],limit=createLimiter({limit:180,clock:()=>now,wait:async m=>{delays.push(m);now+=m}});for(let i=0;i<181;i++)await limit();assert.deepEqual(delays,[60000]);let t=Date.parse("2022-01-03T14:30:00Z"),q=minuteQuotes([t,t+60000,t+120000]);q.push({t:"2022-01-03T14:29:59.999999999Z",bp:99,ap:101});q.push({t:"2022-01-03T14:30:00.000000001Z",bp:100,ap:102});q.push({t:"2022-01-03T14:30:59Z",bp:101,ap:102});let out=q.finish();assert.equal(out[0].quote.bp,99);assert.equal(out[1].quote.bp,101);assert.equal(out[2].quote,null);assert.equal(executionCost(100,99,101,2),1.2);assert.equal(executionCost(100,99,101,2,true),2.4);assert.equal(new Date(utc("2022-01-03","09:30")).toISOString(),"2022-01-03T14:30:00.000Z");assert.equal(new Date(utc("2022-07-05","09:30")).toISOString(),"2022-07-05T13:30:00.000Z");console.log("PASS: 181st request waits 60s; strictly causal quote; stale quote null; base/stress cost; EST/EDT; "+symbols.length+" manifest symbols")}
-if(process.argv.includes("--self-test"))await selfTest();else if(process.argv.includes("--plan-quotes")){let i=process.argv.indexOf("--plan-quotes");assert(process.argv[i+1]);await quotePlan(path.resolve(process.argv[i+1]),process.argv[i+2]);}else if(process.argv.includes("--build-cache")){let d=process.argv[process.argv.indexOf("--build-cache")+1];assert(d,"Supply private cache directory");await build(path.resolve(d))}
+
+// Historical annual universe reconstruction; directory is retrospective, including inactive assets.
+export function rankAnnualRows(bars){
+ let valid=[...new Map(bars.filter(b=>Number.isFinite(b.c)&&b.c>0&&Number.isFinite(b.v)&&b.v>0).map(b=>[b.t.slice(0,10),b])).values()];
+ if(valid.length<40)return null;
+ let median=a=>{a.sort((x,y)=>x-y);return (a[Math.floor((a.length-1)/2)]+a[Math.floor(a.length/2)])/2};
+ let medianClose=median(valid.map(b=>b.c)),medianDollarVolume=median(valid.map(b=>b.c*b.v));
+ return medianClose>5&&medianDollarVolume>=1e8?{medianClose,medianDollarVolume,days:valid.length}:null;
+}
+async function rollingUniverse(dir){
+ assert(headers["APCA-API-KEY-ID"]&&headers["APCA-API-SECRET-KEY"],"Missing local Alpaca variables");
+ let catalogFile=path.join(dir,"rolling-catalog.json.gz"),catalog;
+ try{catalog=JSON.parse(gunzipSync(await fs.readFile(catalogFile)))}catch{
+  let all=[];
+  for(let status of ["active","inactive"])for(let exchange of ["NYSE","NASDAQ","AMEX"]){
+   let rows=await request("https://paper-api.alpaca.markets","/v2/assets",{status,exchange,asset_class:"us_equity"});
+   assert(Array.isArray(rows),"Invalid asset directory");all.push(...rows);
+  }
+  catalog={retrievedAt:new Date().toISOString(),symbols:[...new Set(all.map(x=>x.symbol).filter(s=>/^[A-Z][A-Z0-9.-]{0,14}$/.test(s)))].sort()};
+  assert(catalog.symbols.length>=150);await atomic(catalogFile,catalog);
+ }
+ let years={};
+ for(let year=2017;year<=2025;year++){
+  let prior=year-1,start=prior+"-10-01",end=prior+"-12-31",observed=0,missing=0,unresolved=[],rank=[];
+  for(let i=0;i<catalog.symbols.length;i+=50){
+   let batch=catalog.symbols.slice(i,i+50),file=path.join(dir,"rolling-q4",String(prior),String(i)+".json.gz"),data;
+   try{data=JSON.parse(gunzipSync(await fs.readFile(file)));assert(JSON.stringify(data.symbols)===JSON.stringify(batch))}catch{
+    try{let token=null,seen=new Set(),bars={};do{let r=await request("https://data.alpaca.markets","/v2/stocks/bars",{symbols:batch.join(","),feed:"sip",timeframe:"1Day",adjustment:"raw",asof:end,start,end,limit:10000,...(token?{page_token:token}:{})});assert(r.bars&&typeof r.bars==="object");for(let [s,a] of Object.entries(r.bars))(bars[s]??=[]).push(...a);token=r.next_page_token??null;if(token){assert(!seen.has(token));seen.add(token)}}while(token); data={symbols:batch,bars};await atomic(file,data)}catch(e){unresolved.push(...batch);console.error(JSON.stringify({year,batch:i,error:String(e)}));continue}
+   }
+   for(let symbol of batch){let b=data.bars[symbol]??[];if(!b.length){missing++;continue}observed++;let r=rankAnnualRows(b.filter(b=>b.t.slice(0,10)>=start&&b.t.slice(0,10)<=end));if(r)rank.push({symbol,...r})}
+  }
+  rank.sort((a,b)=>b.medianDollarVolume-a.medianDollarVolume||a.symbol.localeCompare(b.symbol));
+  years[year]={priorQ4:{start,end},observed,missing,unresolved,qualifying:rank.length,selection:rank.slice(0,190),frozen:true,complete:unresolved.length===0};
+  console.log(JSON.stringify({year,observed,missing,unresolved:unresolved.length,selected:years[year].selection.length}));
+  await atomic(path.join(dir,"rolling-universe.json.gz"),{catalogRetrievedAt:catalog.retrievedAt,limitation:"Retrospective directory; provider-omitted historical listings may be missing",years});
+ }
+}
+
+async function selfTest(){assert.equal(rankAnnualRows(Array.from({length:39},(_,i)=>({t:String(i),c:20,v:10000000}))),null);assert.equal(rankAnnualRows(Array.from({length:40},(_,i)=>({t:String(i).padStart(2,"0"),c:20,v:10000000}))).medianDollarVolume,200000000);let dates=Array.from({length:30},(_,i)=>"2022-01-"+String(i+1).padStart(2,"0"));let sampled=sampleSessions("SPY",2022,dates);assert.equal(sampled.length,20);assert.equal(new Set(sampled).size,20);assert.deepEqual(sampled,sampleSessions("SPY",2022,[...dates].reverse()));assert.notDeepEqual(sampled,sampleSessions("AAPL",2022,dates));console.log("PASS: seeded 20 distinct sessions, independent of input order");let now=0,delays=[],limit=createLimiter({limit:180,clock:()=>now,wait:async m=>{delays.push(m);now+=m}});for(let i=0;i<181;i++)await limit();assert.deepEqual(delays,[60000]);let t=Date.parse("2022-01-03T14:30:00Z"),q=minuteQuotes([t,t+60000,t+120000]);q.push({t:"2022-01-03T14:29:59.999999999Z",bp:99,ap:101});q.push({t:"2022-01-03T14:30:00.000000001Z",bp:100,ap:102});q.push({t:"2022-01-03T14:30:59Z",bp:101,ap:102});let out=q.finish();assert.equal(out[0].quote.bp,99);assert.equal(out[1].quote.bp,101);assert.equal(out[2].quote,null);assert.equal(executionCost(100,99,101,2),1.2);assert.equal(executionCost(100,99,101,2,true),2.4);assert.equal(new Date(utc("2022-01-03","09:30")).toISOString(),"2022-01-03T14:30:00.000Z");assert.equal(new Date(utc("2022-07-05","09:30")).toISOString(),"2022-07-05T13:30:00.000Z");console.log("PASS: 181st request waits 60s; strictly causal quote; stale quote null; base/stress cost; EST/EDT; "+symbols.length+" manifest symbols")}
+if(process.argv.includes("--self-test"))await selfTest();else if(process.argv.includes("--rolling-universe")){let i=process.argv.indexOf("--rolling-universe");assert(process.argv[i+1]);await rollingUniverse(path.resolve(process.argv[i+1]));}else if(process.argv.includes("--plan-quotes")){let i=process.argv.indexOf("--plan-quotes");assert(process.argv[i+1]);await quotePlan(path.resolve(process.argv[i+1]),process.argv[i+2]);}else if(process.argv.includes("--build-cache")){let d=process.argv[process.argv.indexOf("--build-cache")+1];assert(d,"Supply private cache directory");await build(path.resolve(d))}
