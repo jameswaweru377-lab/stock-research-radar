@@ -70,3 +70,5 @@
 .notices { gap: 0; }
 .notices li { border-radius: 0; border-width: 0 0 1px; background: var(--panel); }
 .notices li:last-child { border-bottom: 0; }
+
+.empty { border: 0; background: var(--soft); }

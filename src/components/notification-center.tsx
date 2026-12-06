@@ -69,9 +69,9 @@ function NoticeIcon({ kind }: { kind: InboxNotice["kind"] }) {
   </svg>;
 }
 
-export function NotificationCenter() {
+export function NotificationCenter({ settings = false }: { settings?: boolean } = {}) {
   const { state, riskStatus, nightlyStatus, notices }: Snapshot = JSON.parse(useSyncExternalStore(subscribe, getSnapshot, () => serverSnapshot));
-  const [filter, setFilter] = useState<"all" | InboxNotice["kind"]>("all");
+  const [filter, setFilter] = useState<"all" | "research" | InboxNotice["kind"]>("all");
   const [message, setMessage] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
   const editable = state.status === "ready";
@@ -87,55 +87,35 @@ export function NotificationCenter() {
   }
   function refresh() {
     window.dispatchEvent(new Event(notificationChangeEvent));
-    setMessage("Local notification sources checked. No remote feed was requested.");
+    setMessage("Inbox refreshed.");
   }
 
   return (
     <div className={styles.page}>
       <header className="radar-page-heading">
-        <div>
-          <p className="eyebrow">Research workspace / On device</p>
-          <h1 className="mt-2">Notification center</h1>
-          <p className="muted mt-2">Review research evidence changes, report notices and local paper-risk conditions. No continuous monitoring, buy alerts or personalized trade messages. Local notices and optional background delivery are separate.</p>
-        </div>
-        <button type="button" className="control" onClick={refresh}>Refresh local notices <span aria-hidden="true">↻</span></button>
+        <h1>{settings ? "Notification settings" : "Notifications"}</h1>
+        {settings ? <Link className="control" href="/notifications">Back to inbox</Link> : <div className="flex flex-wrap gap-2">
+          <button type="button" className="control" onClick={refresh}>Refresh</button>
+          <Link className="control" href="/notifications/settings">Alert &amp; notification settings</Link>
+        </div>}
       </header>
-
-      <section className={styles.stats} aria-label="Notification coverage">
-        <div className={styles.stat + " panel"}>
-          <p className="muted">Unread local notices</p>
-          <strong>{unread.length}</strong>
-          <span className="badge">On device</span>
-        </div>
-        <div className={styles.stat + " panel"}>
-          <p className="muted">Local risk conditions</p>
-          <strong>{state.preferences.risk && riskStatus === "ready" ? riskCount : "—"}</strong>
-          <span className="muted text-xs">{riskStatus === "off" ? "Off" : riskStatus === "empty" ? "No ledger" : riskStatus === "ready" ? "Hypothetical simulation" : "Ledger unavailable"}</span>
-        </div>
-        <div className={styles.stat + " panel"}>
-          <p className="muted">Background push</p>
-          <strong className={styles.statusValue}>Optional</strong>
-          <Link className={styles.noticeLink} href="#background-digest">Check device readiness below</Link>
-        </div>
-      </section>
-
       {!editable && (
         <p className={styles.notice + " panel"} role="status">{state.status === "invalid" ? "Stored notification preferences failed validation. They were not overwritten. Collection is disabled." : "Browser storage is unavailable. Local preferences and notice history cannot be saved."}</p>
       )}
       {message && <p className={styles.message} role="status">{message}</p>}
 
-      <div className={styles.workspace}>
+      {!settings ? <>
         <section className={styles.inbox + " panel"} aria-labelledby="notice-heading">
           <div className={styles.sectionHeading}>
-            <div><p className="eyebrow">Evidence inbox</p><h2 id="notice-heading">Research notices</h2></div>
+            <h2 id="notice-heading">Inbox <small className="muted font-normal">{unread.length} unread</small></h2>
             <button type="button" className="control" onClick={() => markRead(unread.map(notice => notice.id))} disabled={!editable || unread.length === 0}>Mark all read</button>
           </div>
           <div className={styles.filters} role="group" aria-label="Filter notices">
-            {([["all", "All"], ["report", "Reports"], ["risk", "Paper risk"], ["nightly", "Nightly"]] as const).map(([kind, label]) => (
+            {([["all", "All"], ["report", "Reports"], ["risk", "Paper risk"], ["nightly", "Nightly"], ["research", "Research changes"]] as const).map(([kind, label]) => (
               <button type="button" key={kind} aria-pressed={filter === kind} onClick={() => setFilter(kind)} className={styles.filter}>{label}</button>
             ))}
           </div>
-          {visible.length ? (
+          {filter === "research" ? <ResearchAlerts mode="history"/> : visible.length ? (
             <ul className={styles.notices}>
               {visible.map(notice => {
                 const read = state.readIds.includes(notice.id);
@@ -162,19 +142,21 @@ export function NotificationCenter() {
             <div className={styles.empty}>
               <span className={styles.emptyIcon}><NoticeIcon kind="report" /></span>
               <h3>No notices in this view</h3>
-              <p className="muted">Enable the relevant local preference, generate a report or open your paper portfolio. No alerts are inferred from missing data.</p>
+
             </div>
           )}
-          <div className={styles.statusNotes}>
+          </section>
+          {filter === "all" && <ResearchAlerts mode="history" hideEmpty/>}
+          </> : <>
+          <details className={styles.statusNotes}><summary>Notice sources &amp; status</summary>
             <p><strong>Paper risk:</strong> {riskStatus === "off" ? "Disabled." : riskStatus === "ready" ? riskCount ? "Active local simulation conditions are shown above. Marking one read does not change the underlying risk gate." : "No current configured paper-risk conditions were triggered in the latest validated hypothetical ledger." : riskStatus === "empty" ? "No browser-local paper ledger exists." : "The local ledger cannot be validated; no risk assessment or simulated alert is created."}</p>
             <p><strong>Nightly:</strong> {nightlyStatus === "off" ? "Disabled." : nightlyStatus === "empty" ? "No locally imported review is available." : nightlyStatus === "ready" ? "Local review status shown above." : "The local review could not be validated."} <Link href="/nightly" className={styles.noticeLink}>Open nightly reviews</Link></p>
             <p><strong>Reports:</strong> Stored summaries reflect the time they were generated. Disabling report notices stops new summaries; prior ones remain until cleared.</p>
-          </div>
-        </section>
+          </details>
 
         <section className={styles.preferences + " panel"} aria-labelledby="notification-preferences">
           <div className={styles.sectionHeading}>
-            <div><p className="eyebrow">Local consent</p><h2 id="notification-preferences">Notification preferences</h2></div>
+            <h2 id="notification-preferences">Inbox categories</h2>
           </div>
           <p className="muted text-sm">All categories start off. These switches never request operating-system access or create a push subscription.</p>
           <div className={styles.switches}>
@@ -193,12 +175,11 @@ export function NotificationCenter() {
           </div>
 
         </section>
-      </div>
+      <details className="panel terminal-content-card"><summary>Research alerts</summary><ResearchAlerts mode="settings"/></details>
+      <details className="panel terminal-content-card"><summary>Background push</summary><WebPushControls /></details>
+      <details className="panel terminal-content-card"><summary>App and device</summary><PwaControls /></details>
+      </>}
 
-      <ResearchAlerts />
-      <WebPushControls />
-      <PwaControls />
-      <p className="muted text-xs">Local notice history, consent and read markers stay in browser storage. Clearing browser data removes them. Background daily-digest delivery requires separate owner verification, expiry-limited consent and device support. Forecasts and trading recommendations are not generated.</p>
     </div>
   );
 }

@@ -17,7 +17,7 @@ export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
   return <div className="studio-grid" data-layout="main-aside">
     <div className="studio-stack">
       <div className="terminal-watchlist-toolbar">
-        <strong>{tracked.length} tracked · {symbols.length} saved</strong>
+        <span className="muted text-xs font-normal">{tracked.length} tracked · {symbols.length} saved</span>
         <Link href="/screener" className="action">+ Add company</Link>
       </div>
       {symbols.filter(symbol => !bySymbol.has(symbol)).length > 0 && <details className="terminal-research-details">

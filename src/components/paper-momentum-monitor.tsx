@@ -1,4 +1,5 @@
 "use client";
+import type { ReactNode } from "react";
 import {PATTERN_NAMES} from "../lib/market/classical-patterns";
 import {classifyPatternAgreement} from "../lib/market/pattern-agreement";
 import { useEffect, useState } from "react";
@@ -167,7 +168,9 @@ function MomentumCandles({bars}:{bars:NonNullable<PaperObservation["chartBars"]>
     {[0,Math.floor((bars.length-1)/2),bars.length-1].filter((i,j,a)=>a.indexOf(i)===j).map(i=><text key={i} x={x(i)} y="241" textAnchor="middle" fontSize="9" fill="var(--sub)">{new Date(bars[i].timestamp).toLocaleTimeString("en-KE",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"})}</text>)}
   </svg>;
 }
-export function PaperMomentumMonitor({ onStoredFilter }: { onStoredFilter?: (filter: "breakout" | "reversal") => void } = {}){
+export function PaperMomentumMonitor({ extraTabs, activeContent, onLiveView, research }: {
+  extraTabs?: ReactNode; activeContent?: ReactNode; onLiveView?: () => void; research?: ReactNode;
+} = {}){
   const [model,setModel]=useState<Model>(empty);
   const [refreshKey,setRefreshKey]=useState(0);
   const [selectedSymbol,setSelectedSymbol]=useState("");
@@ -224,9 +227,6 @@ export function PaperMomentumMonitor({ onStoredFilter }: { onStoredFilter?: (fil
     return()=>{disposed=true;poller.dispose();clearInterval(clock);controller?.abort();document.removeEventListener("visibilitychange",visibility);};
   },[refreshKey]);
   const feed=model.feed;
-  const selected=feed?.rows.find(row=>row.symbol===selectedSymbol)??feed?.rows[0];
-  const selectedReading=selected?model.readings[selected.symbol]:undefined;
-  const activeRows=feed?.status==="ready"?feed.rows:[];
   const [direction, setDirection] = useState<"all"|"long"|"short"|"patterns">("all");
   const rows = (feed?.rows ?? []).filter(row => {
     if (direction === "all") return true;
@@ -235,6 +235,10 @@ export function PaperMomentumMonitor({ onStoredFilter }: { onStoredFilter?: (fil
     const action = model.readings[row.symbol]?.action;
     return direction === "long" ? action === "BUY" || action === "STRONG BUY" : action === "SELL" || action === "STRONG SELL";
   });
+
+  const selected=rows.find(row=>row.symbol===selectedSymbol)??rows[0];
+  const selectedReading=selected?model.readings[selected.symbol]:undefined;
+  const activeRows=feed?.status==="ready"?rows:[];
 
   const label=!feed?"Connecting":feed.status==="closed"?(feed.marketState==="pre-market"?"Pre-market ranking":feed.marketState==="after-hours"?"After-hours ranking":feed.marketState==="overnight"?"Overnight ranking · signals paused":feed.rows.length?"Last session ranking":"Market closed"):feed.status==="unavailable"?(feed.rows.length?"Ranking available · signals paused":"Data unavailable"):feed.rows.length?"Paper monitoring":"Waiting for movers";
   return <section className="panel terminal-momentum overflow-hidden" id="live-signals" aria-labelledby="paper-momentum-title">
@@ -250,16 +254,15 @@ export function PaperMomentumMonitor({ onStoredFilter }: { onStoredFilter?: (fil
     </div>
     <div className="terminal-signal-toolbar">
     <div className="terminal-compact-tabs terminal-signal-views" role="group" aria-label="Signal views">
-      <button type="button" onClick={() => setDirection("all")} aria-pressed={direction === "all"}>Signals</button>
-      <button type="button" onClick={() => setDirection("long")} aria-pressed={direction === "long"}>Long setups</button>
-      <button type="button" onClick={() => setDirection("short")} aria-pressed={direction === "short"}>Sell signals</button>
-      <button type="button" onClick={() => setDirection("patterns")} aria-pressed={direction === "patterns"}>Patterns</button>
-      <a href="#stored-opportunities" onClick={() => onStoredFilter?.("breakout")}>Breakouts</a>
-      <a href="#stored-opportunities" onClick={() => onStoredFilter?.("reversal")}>Reversals</a>
-      <a href="#momentum-scan" onClick={()=>{const scanner=document.getElementById("momentum-scan");if(scanner instanceof HTMLDetailsElement)scanner.open=true;}}>Scan</a>
+      <button type="button" onClick={() => {setDirection("all");onLiveView?.();}} aria-pressed={!activeContent && direction === "all"}>Signals</button>
+      <button type="button" onClick={() => {setDirection("long");onLiveView?.();}} aria-pressed={!activeContent && direction === "long"}>Long setups</button>
+      <button type="button" onClick={() => {setDirection("short");onLiveView?.();}} aria-pressed={!activeContent && direction === "short"}>Sell signals</button>
+      <button type="button" onClick={() => {setDirection("patterns");onLiveView?.();}} aria-pressed={!activeContent && direction === "patterns"}>Patterns</button>
+      {extraTabs}
     </div>
       <span className="muted terminal-rank-time">{feed && feed.status!=="ready" && feed.rows.length>0?"Last available rank":"Rank scan"}: {feed?.rankingAsOf?new Date(feed.rankingAsOf).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"N/A"}</span>
     </div>
+    {activeContent ?? <>
     {feed && feed.status!=="ready" && feed.rows.length>0&&<p role="status" className="border-b border-[var(--line)] bg-amber-500/5 px-3 py-2 text-xs text-amber-600">Paper signals paused. Showing the most recent ranking.</p>}
     <div className="studio-scroll terminal-signal-table" tabIndex={0} role="region" aria-label="Scrollable live signals">
       <table className="data-table">
@@ -330,5 +333,7 @@ export function PaperMomentumMonitor({ onStoredFilter }: { onStoredFilter?: (fil
       Labels are unvalidated research scenarios, not real orders or personalized trade instructions. HOLD refers to a simulated signal reference on this page, not your actual holdings. The ranking is consolidated SIP; live signal inputs use free single-venue IEX REST snapshots and candles, not consolidated trades. The ranking excludes warrants and unverified listings. CAUTION flags weakening momentum without a confirmed sell; BLOCKED means required data or risk checks failed. RECOVERY WATCH is not a buy. Recovery and reversal rules are experimental, and repeated experimental episodes are suppressed for two minutes. Waiting for fresh quotes and closed candles may delay a signal. The top 25 verified common-stock gainers are monitored; stocks outside the provider&apos;s top 50 per side are not in this fast paper monitor. No automatic order is placed.
     </div>
     </details>
+    {research}
+    </>}
   </section>;
 }

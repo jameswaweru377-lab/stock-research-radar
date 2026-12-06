@@ -117,7 +117,7 @@ export function SiteHeader({title}: {title?: string} = {}) {
           {title && <div className="terminal-toolbar-heading">
             <span className="terminal-toolbar-title" aria-hidden="true">{title}</span>
             {(title==="Overview" || title==="Markets") && marketOpen !== null &&
-              <span className="terminal-toolbar-subtitle">US regular market {marketOpen ? "open" : "closed"}</span>}
+              <span className="terminal-toolbar-subtitle terminal-market-indicator" data-open={marketOpen}>US regular market {marketOpen ? "open" : "closed"}</span>}
           </div>}
           <Link href="/" className="radar-brand" onClick={() => setMobileOpen(false)}>
             <span aria-hidden="true" className="radar-brand-mark"><RadarIcon name="radar" /></span>

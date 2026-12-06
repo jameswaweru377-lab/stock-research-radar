@@ -1,0 +1,66 @@
+import { unstable_cache } from "next/cache";
+import { fetchWithoutRedirect } from "../fetch-without-redirect";
+import { marketSessionState, marketSessionTradingDate } from "../studio/market-session";
+import { parseBars } from "./chart-intervals";
+import { parseMarketSymbols } from "./alpaca";
+import { moverWindows, type MoverWindow } from "./mover-windows";
+import type { MarketMoversResult } from "./alpaca-movers";
+
+const fiveMinutes = 300_000;
+
+export function calculateMoverWindows(raw: unknown, end: number) {
+  const latestStart = end - fiveMinutes;
+  const latestDate = new Date(latestStart);
+  const phase = marketSessionState(latestDate);
+  const date = marketSessionTradingDate(latestDate);
+  const closes = new Map(parseBars(raw).map(bar => [Date.parse(bar.timestamp), bar.close]));
+  const current = closes.get(latestStart);
+  const moves: Partial<Record<MoverWindow, number>> = {};
+  if (!current || phase === "closed" || !date) return moves;
+  for (const [minutes] of moverWindows) {
+    const earlier = latestStart - minutes * 60_000;
+    const time = new Date(earlier);
+    const prior = closes.get(earlier);
+    if (prior && marketSessionState(time) === phase && marketSessionTradingDate(time) === date) {
+      moves[minutes] = (current / prior - 1) * 100;
+    }
+  }
+  return moves;
+}
+
+const loadWindows = unstable_cache(async (symbols: string[], end: number, feed: "iex" | "delayed_sip" | "boats") => {
+  const key = process.env.ALPACA_API_KEY, secret = process.env.ALPACA_API_SECRET;
+  if (!key || !secret) return {};
+  const batches = [];
+  for (let i=0; i<symbols.length; i+=25) {
+    const batch = symbols.slice(i,i+25);
+    batches.push((async () => {
+      const url = new URL("https://data.alpaca.markets/v2/stocks/bars");
+      url.search = new URLSearchParams({ symbols: batch.join(","), timeframe: "5Min", feed, limit: "1000",
+        start: new Date(end-125*60_000).toISOString(), end: new Date(end-1).toISOString(), adjustment: "split" }).toString();
+      const res = await fetchWithoutRedirect(url, { cache: "no-store", signal: AbortSignal.timeout(4500),
+        headers: {"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret,Accept:"application/json"} });
+      if (!res.ok) { await res.body?.cancel(); return []; }
+      const data = await res.json() as { bars?: Record<string, unknown> };
+      return batch.map(symbol => [symbol,calculateMoverWindows(data.bars?.[symbol],end)] as const);
+    })());
+  }
+  return Object.fromEntries((await Promise.allSettled(batches)).flatMap(result => result.status==="fulfilled" ? result.value : []));
+}, ["mover-window-bars-v1"], { revalidate: 300 });
+
+export async function withMoverWindows(ranking: MarketMoversResult, now = Date.now()): Promise<MarketMoversResult> {
+  const rankedAt = Date.parse(ranking.lastUpdated ?? "");
+  if (ranking.status !== "ok" || !Number.isFinite(rankedAt)) return ranking;
+  const feed = ranking.session === "overnight" ? "boats" : ranking.session === "regular" ? "iex" : "delayed_sip";
+  const latest = Math.min(rankedAt, now - (feed==="iex" ? 0 : 15*60_000));
+  const end = Math.floor(latest/fiveMinutes)*fiveMinutes;
+  const phase = marketSessionState(new Date(end-fiveMinutes));
+  if (ranking.session==="last-completed" ? phase!=="regular" : phase!==ranking.session) return ranking;
+  const symbols = [...new Set([...ranking.gainers,...ranking.losers].map(row=>row.symbol))]
+    .filter(symbol=>parseMarketSymbols(symbol)!==null).sort();
+  if (!symbols.length) return ranking;
+  const moves = await loadWindows(symbols,end,feed);
+  const enrich = (row: MarketMoversResult["gainers"][number]) => ({ ...row, windowMoves: moves[row.symbol] });
+  return { ...ranking, gainers: ranking.gainers.map(enrich), losers: ranking.losers.map(enrich),
+    windowAsOf: new Date(end).toISOString(), windowFeed: feed };
+}
