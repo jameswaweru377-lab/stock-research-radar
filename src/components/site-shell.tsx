@@ -7,9 +7,9 @@ import { WorkspaceFrame } from "./workspace-frame";
 
 const items = [
   { href: "/", label: "Overview", icon: "overview" },
-  { href: "/market-analysis", label: "Markets", icon: "markets" },
-  { href: "/momentum-radar", label: "Momentum Radar", icon: "momentum" },
-  { href: "/market-movers", label: "Market Movers", icon: "movers" },
+  { href: "/market-movers", label: "Movers", icon: "movers" },
+  { href: "/chart/NVDA", label: "Charts", icon: "markets" },
+  { href: "/momentum-radar", label: "Momentum", icon: "momentum" },
   { href: "/watchlist", label: "Watchlist", icon: "watchlist" },
 ] as const;
 
@@ -25,6 +25,7 @@ function SideIcon({name}:{name:string}) {
   </svg>;
 }
 function current(path:string,href:string) {
+  if (href==="/chart/NVDA") return path.startsWith("/chart/");
   return href==="/" ? path==="/" : path===href || path.startsWith(href+"/") || (href==="/market-analysis" && path==="/crypto-markets");
 }
 const sidebarKey = "radar.sidebar.collapsed";
@@ -52,7 +53,7 @@ export function SiteShell({children}:{children:React.ReactNode}) {
     window.dispatchEvent(new Event(sidebarEvent));
   };
   if(path==="/login") return <>{children}</>;
-  const title = items.find(item => current(path,item.href))?.label ?? (path === "/account" ? "Settings" : undefined);
+  const title = path==="/market-analysis" || path==="/crypto-markets" ? "Markets" : items.find(item => current(path,item.href))?.label ?? (path === "/account" ? "Settings" : undefined);
   return <div className="radar-shell" data-terminal-page={title} data-sidebar-collapsed={collapsed}>
     <aside id="terminal-sidebar" className="terminal-sidebar" aria-label="Main navigation" onDoubleClick={event => {
       if (collapsed && window.matchMedia("(min-width: 1101px)").matches &&

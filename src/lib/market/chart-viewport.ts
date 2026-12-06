@@ -8,11 +8,11 @@ export function chartGeometry(width:number,height:number,volume:boolean,indicato
   // oscillator panes available, but do not let them compress the candles.
   const indicatorHeight=fastInterval
     ? Math.max(42,Math.min(68,Math.round(height*.09)))
-    : Math.max(54,Math.min(115,Math.round(height*.17)));
+    : Math.max(46,Math.min(90,Math.round(height*.12)));
   const volumeBottom=finalBottom-indicatorHeight*indicatorPanels;
   const volumeHeight=fastInterval
     ? Math.max(38,Math.min(68,Math.round(height*.10)))
-    : Math.max(48,Math.min(100,Math.round(height*.15)));
+    : Math.max(48,Math.min(132,Math.round(height*.20)));
   const priceBottom=volume?volumeBottom-volumeHeight:volumeBottom;
   return {width,height,left,right,top,priceBottom,volumeBottom,finalBottom,indicatorHeight,capacity:Math.max(8,Math.floor((right-left)/7))};
  }
