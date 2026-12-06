@@ -17,8 +17,8 @@ describe("discovery UI", () => {
     const html = renderToStaticMarkup(<DiscoveryResults result={result} />);
     expect(html).toContain("43 matches");
     expect(html).toContain("70");
-    expect(html).toContain("/discover/NVDA");
-    expect(html).toContain("/discover/NVDQ");
+    expect(html).toContain("/stocks/NVDA");
+    expect(html).toContain("/stocks/NVDQ");
     expect(html).toContain("Curated research");
     expect(html).toContain("Discovery only");
     expect(html).toContain("not an investment ranking");

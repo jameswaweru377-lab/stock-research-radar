@@ -6,6 +6,7 @@ import { SiteHeader } from "./site-header";
 import { WorkspaceFrame } from "./workspace-frame";
 
 const momentum = { href: "/momentum-radar", label: "Momentum", icon: "momentum" } as const;
+const tools = { href: "/tools", label: "Tools", icon: "more" } as const;
 const items = [
   { href: "/", label: "Overview", icon: "overview" },
   { href: "/market-analysis", label: "Markets", icon: "markets" },
@@ -13,6 +14,7 @@ const items = [
   { href: "/chart/NVDA", label: "Charts", icon: "markets" },
   momentum,
   { href: "/watchlist", label: "Watchlist", icon: "watchlist" },
+  tools,
 ] as const;
 
 function SideIcon({name}:{name:string}) {
@@ -30,7 +32,7 @@ function SideIcon({name}:{name:string}) {
 }
 function current(path:string,href:string) {
   if (href==="/chart/NVDA") return path.startsWith("/chart/") ;
-  return href==="/" ? path==="/" : path===href || path.startsWith(href+"/") || (href==="/market-analysis" && path==="/crypto-markets");
+  return href==="/" ? path==="/" : path===href || path.startsWith(href+"/") || (href==="/market-analysis" && (path==="/crypto-markets" || path.startsWith("/stocks/") || path.startsWith("/crypto/")));
 }
 function PrimaryLink({item,path,onClick}:{item:typeof items[number];path:string;onClick?:React.MouseEventHandler<HTMLAnchorElement>}) {
  return <Link href={item.href} aria-label={item.label} aria-current={current(path,item.href)?"page":undefined} onClick={onClick}>
@@ -84,16 +86,16 @@ export function SiteShell({children}:{children:React.ReactNode}) {
         {items.map(item=><PrimaryLink key={item.href} item={item} path={path}/>)}
       </nav>
       <nav className="terminal-nav terminal-nav-mobile" aria-label="Mobile primary">
-        {items.filter(item=>item!==momentum).map(item=><PrimaryLink key={item.href} item={item} path={path}/>)}
+        {items.filter(item=>item!==momentum&&item!==tools).map(item=><PrimaryLink key={item.href} item={item} path={path}/>)}
         <details className="terminal-mobile-more" onKeyDown={event=>{
           if(event.key==="Escape"&&event.currentTarget.open){
             event.currentTarget.open=false;
             event.currentTarget.querySelector("summary")?.focus();
           }
         }}>
-          <summary data-active={current(path,momentum.href)||undefined}><SideIcon name="more"/><span>More</span></summary>
+          <summary data-active={(current(path,momentum.href)||current(path,tools.href))||undefined}><SideIcon name="more"/><span>More</span></summary>
           <div className="terminal-mobile-more-links">
-            <PrimaryLink item={momentum} path={path} onClick={event=>{const menu=event.currentTarget.closest("details");if(menu)menu.open=false;}}/>
+            {[momentum,tools].map(item=><PrimaryLink key={item.href} item={item} path={path} onClick={event=>{const menu=event.currentTarget.closest("details");if(menu)menu.open=false;}}/>)}
           </div>
         </details>
       </nav>
