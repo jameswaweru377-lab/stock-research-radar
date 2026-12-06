@@ -27,11 +27,17 @@ self.addEventListener("fetch", event => {
   })));
 });
 
-/* A background event is sent only by the consent-gated daily archive job. Never consume its payload. */
+/* Empty payload remains the existing daily digest; encrypted alert payload is schema validated. */
 self.addEventListener("push", event => {
   event.waitUntil((async () => {
     // Do not show a previously queued message after this browser subscription has been revoked.
     if (!self.registration.pushManager || !await self.registration.pushManager.getSubscription()) return;
+    if(event.data){
+      let data;try{data=event.data.json()}catch{return}
+      if(!data||typeof data.title!=="string"||data.title.length>120||typeof data.body!=="string"||data.body.length>500||typeof data.url!=="string"||!/^\/(notifications|market-analysis|stocks\/[A-Z][A-Z0-9.-]{0,9})$/.test(data.url))return;
+      await self.registration.showNotification(data.title,{body:data.body,icon:"/radar-192.png",data:{url:data.url}});
+      return;
+    }
     await self.registration.showNotification("Daily research report available", {
       body: "Open Stock Research Radar to review the latest archived US market session.",
       icon: "/radar-192.png", tag: "radar-daily-digest", renotify: false,
@@ -43,7 +49,8 @@ self.addEventListener("push", event => {
 self.addEventListener("notificationclick", event => {
   event.notification.close();
   event.waitUntil((async () => {
-    const url = new URL("/reports", self.location.origin).href;
+    const path=event.notification.data?.url;
+    const url = new URL(typeof path==="string"&&/^\/(notifications|market-analysis|stocks\/[A-Z][A-Z0-9.-]{0,9})$/.test(path)?path:"/reports", self.location.origin).href;
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const existing = windows.find(client => client.url === url);
     if (existing) await existing.focus();
