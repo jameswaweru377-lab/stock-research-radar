@@ -35,5 +35,5 @@ export async function insertAndDeliver(row:AlertRow,env:Env,fetcher:typeof fetch
  if(telegram==="Sent"){
   try{const saved=await notificationRpc(env,"telegram-delivered",{p_id:result.id},fetcher);if(saved?.recorded!==true)throw Error()}catch{reason="Telegram accepted the message; delivery timestamp could not be saved"}
  }
- return {inApp:"Sent",telegram,reason};
+ return {inApp:"Sent",telegram,reason,id:result.id};
 }
