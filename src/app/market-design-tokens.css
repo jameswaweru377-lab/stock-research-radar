@@ -1,0 +1,44 @@
+/* Shared Radar market and chart design tokens.
+   Use the active Radar theme; do not introduce a second palette. */
+:root {
+  --radar-market-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, sans-serif;
+  --radar-market-font-base: 14px;
+  --radar-market-font-h1: 36px;
+  --radar-market-font-h2: 28px;
+  --radar-market-font-h2-small: 20px;
+  --radar-market-font-tab: 16px;
+  --radar-market-font-body: 14px;
+  --radar-market-font-label: 12px;
+  --radar-market-font-label-large: 13px;
+  --radar-market-font-legend: 13px;
+  --radar-market-font-price: 36px;
+  --radar-market-font-panel-price: 28px;
+  --radar-market-weight-body: 400;
+  --radar-market-weight-heading: 600;
+
+  --radar-market-space-1: 4px;
+  --radar-market-space-2: 8px;
+  --radar-market-space-3: 12px;
+  --radar-market-space-4: 16px;
+  --radar-market-space-6: 24px;
+  --radar-market-space-8: 32px;
+  --radar-market-radius: 6px;
+  --radar-market-card-radius: 8px;
+  --radar-market-logo-radius: 50%;
+
+  --radar-chart-tool-size: 38px;
+  --radar-chart-tool-icon: 28px;
+  --radar-chart-chevron-width: 11px;
+  --radar-chart-chevron-height: 34px;
+  --radar-chart-separator: 1px;
+
+  --radar-market-background: var(--bg);
+  --radar-market-panel: var(--panel);
+  --radar-market-surface: var(--surface);
+  --radar-market-text: var(--ink);
+  --radar-market-muted: var(--sub);
+  --radar-market-border: var(--line);
+  --radar-market-accent: var(--accent);
+  --radar-market-up: var(--green);
+  --radar-market-down: var(--terracotta);
+}
