@@ -290,7 +290,6 @@ function PortfolioCard({ portfolio, status, market }: { portfolio: PaperSummary 
   </section>;
 }
 
-type StudioState = "loading" | "ready" | "error" | "refreshing";
 type DashboardViewProps = { benchmarkClose?:MarketListing["session"]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; portfolioStatus?: string; riskStatus?:string; sessionOpen?:boolean; quotes?:Record<string,SessionQuote>;paperMarket?:PaperMarketReading };
 export function StudioDashboardView({ benchmarkClose,snapshot, portfolio, portfolioStatus, riskStatus, sessionOpen=true, quotes,paperMarket }: DashboardViewProps) {
   return <div className={styles.dashboard} data-terminal-dashboard>
