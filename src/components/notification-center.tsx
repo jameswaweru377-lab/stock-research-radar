@@ -9,6 +9,9 @@ import {
 } from "@/lib/notification-preferences";
 import { portfolioStorageKey } from "@/lib/paper-portfolio";
 import { nightlyReportEvent, nightlyReportStorageKey, readNightlyReport } from "@/lib/nightly-report";
+import { ServerAlertSettings } from "./server-alert-settings";
+import { NotificationDeliverySettings } from "./notification-delivery-settings";
+import { ServerNotificationInbox } from "./server-notification-inbox";
 import { WebPushControls } from "./web-push-controls";
 import {ChartPriceAlertList} from "./chart-price-alerts";
 import { ResearchAlerts } from "./research-alerts";
@@ -105,6 +108,8 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
       )}
       {message && <p className={styles.message} role="status">{message}</p>}
 
+      {settings&&<><ServerAlertSettings/><NotificationDeliverySettings/></>}
+      {!settings&&<ServerNotificationInbox/>}
       {!settings&&<ChartPriceAlertList/>}
       {!settings ? <>
         <section className={styles.inbox + " panel"} aria-labelledby="notice-heading">
@@ -178,7 +183,7 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
 
         </section>
       <details className="panel terminal-content-card"><summary>Research alerts</summary><ResearchAlerts mode="settings"/></details>
-      <details className="panel terminal-content-card"><summary>Background push</summary><WebPushControls /></details>
+      <details className="panel terminal-content-card" open><summary>Phone push device consent</summary><WebPushControls /></details>
       <details className="panel terminal-content-card"><summary>App and device</summary><PwaControls /></details>
       </>}
 

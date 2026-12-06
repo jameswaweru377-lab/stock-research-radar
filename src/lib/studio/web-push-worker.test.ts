@@ -9,9 +9,10 @@ function worker(active=true){
  async function emit(type:string,event:Record<string,unknown>){const pending:Promise<unknown>[]=[];handlers.get(type)?.({...event,waitUntil:(p:Promise<unknown>)=>pending.push(p)});await Promise.all(pending);}
  return {showNotification,openWindow,emit};
 }
-describe("fixed-content Web Push worker",()=>{
- it("ignores arbitrary payload and renders a generic daily digest only",async()=>{
+describe("consent-gated Web Push worker",()=>{
+ it("rejects arbitrary payload and renders generic digest only for empty data",async()=>{
    const w=worker();await w.emit("push",{data:{text:()=>"buy NOW",json:()=>({body:"private",url:"https://evil.test"})}});
+   expect(w.showNotification).not.toHaveBeenCalled();await w.emit("push",{});
    expect(w.showNotification).toHaveBeenCalledWith("Daily research report available",expect.objectContaining({body:"Open Stock Research Radar to review the latest archived US market session.",tag:"radar-daily-digest"}));
    expect(JSON.stringify(w.showNotification.mock.calls)).not.toContain("evil.test");
  });
@@ -21,4 +22,11 @@ describe("fixed-content Web Push worker",()=>{
  it("uses a fixed reports route and never navigates to an untrusted payload URL",async()=>{
    const w=worker();const close=vi.fn();await w.emit("notificationclick",{notification:{close,data:{url:"https://evil.test"}}});expect(close).toHaveBeenCalled();expect(w.openWindow).toHaveBeenCalledWith("https://radar.example/reports");
  });
+});
+
+it("shows encrypted alert content and opens only its allowed same-origin stock path",async()=>{
+ const w=worker();await w.emit("push",{data:{json:()=>({title:"NVDA +3%",body:"Synthetic fixture",url:"/stocks/NVDA"})}});
+ expect(w.showNotification).toHaveBeenCalledWith("NVDA +3%",expect.objectContaining({body:"Synthetic fixture",data:{url:"/stocks/NVDA"}}));
+ await w.emit("notificationclick",{notification:{close:vi.fn(),data:{url:"/stocks/NVDA"}}});
+ expect(w.openWindow).toHaveBeenCalledWith("https://radar.example/stocks/NVDA");
 });

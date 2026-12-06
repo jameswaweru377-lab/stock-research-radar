@@ -1,6 +1,6 @@
 import { createECDH, createPublicKey, verify } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { pushConfiguration, validatePushEndpoint, signVapid, encryptEndpoint, decryptEndpoint, createPushHandlers, sendDailyReportPush } from "./web-push-server";
+import { pushConfiguration, validatePushEndpoint, signVapid, encryptEndpoint, decryptEndpoint, createPushHandlers, sendDailyReportPush, sendAlertPush } from "./web-push-server";
 const key=createECDH("prime256v1");key.generateKeys();
 const pk=key.getPublicKey().toString("base64url"),priv=Buffer.from(key.getPrivateKey().toString("hex").padStart(64,"0"),"hex").toString("base64url");
 const owner="11111111-1111-4111-8111-111111111111";
@@ -95,4 +95,26 @@ describe("owner push registration and daily delivery",()=>{
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
+});
+
+it("requires renewed consent keys, uses modern owner cookie, sends encrypted payload and expires 410",async()=>{
+ const modern={...env,RADAR_PRIVATE_SITE_ENABLED:"true",RADAR_INVESTMENT_OWNER_ID:owner};
+ const client=createECDH("prime256v1");client.generateKeys();const publicKey=client.getPublicKey().toString("base64url"),auth=Buffer.alloc(16,7).toString("base64url");
+ let saved:Record<string,string>|undefined;
+ const fetcher=vi.fn<typeof fetch>(async(input,init)=>{
+  const url=String(input);if(url.includes("/auth/"))return Response.json(verified);
+  if(url===endpoint){expect(new Headers(init?.headers).get("Content-Encoding")).toBe("aes128gcm");expect(Buffer.from(init?.body as Uint8Array).includes(Buffer.from("Synthetic"))).toBe(false);return new Response(null,{status:410})}
+  const p=JSON.parse(String(init?.body));
+  if(p.p_action==="renew"){saved=p;return Response.json({status:"registered",expiresAt:"2026-12-28T09:00:00Z"})}
+  if(p.p_action==="targets")return Response.json(saved?[{digest:saved.p_digest,ciphertext:saved.p_ciphertext,keys:saved.p_keys,consentedAt:"2026-11-27T09:00:00Z"}]:[]);
+  return Response.json("revoked");
+ });
+ const deps={env:modern,fetcher};const row={title:"Synthetic",body:"Test",url:"/stocks/NVDA",created_at:timestamp.toISOString()};
+ expect(await sendAlertPush(row,deps)).toBe("Not set up");
+ const handlers=createPushHandlers(deps);
+ const req=new Request("https://radar.example/api/account/push",{method:"POST",headers:{Origin:"https://radar.example",Cookie:"__Host-radar-access=aaa.bbb.ccc","Content-Type":"application/json"},body:JSON.stringify({action:"subscribe-alerts",endpoint,p256dh:publicKey,auth})});
+ expect((await handlers.POST(req)).status).toBe(200);
+ expect(saved?.p_keys).not.toContain(auth);expect(saved?.p_keys).not.toContain(publicKey);
+ expect(await sendAlertPush(row,deps)).toBe("Failed");
+ expect(fetcher.mock.calls.some(c=>String(c[0]).includes("radar_studio_push_expire"))).toBe(true);
 });

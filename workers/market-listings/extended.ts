@@ -1,22 +1,29 @@
-import {phaseWindow,finishedWindow,rankedOrders,extendedPage,isPhase,type ExtendedFile,type ExtendedRow,type Phase} from "../../src/lib/market/extended-listings";
+import {phaseWindow,finishedWindow,rankedOrders,extendedPage,isSnapshotPhase,type ExtendedFile,type ExtendedRow,type SnapshotPhase} from "../../src/lib/market/extended-listings";
 import {previousMarketSessionDate} from "../../src/lib/studio/market-session";
 import {boundedText,type Env} from "./snapshot";
 import {readRegularCatalog,readHead,type SnapshotBucket} from "./store";
 import {fetchWithoutRedirect} from "../../src/lib/fetch-without-redirect";
 const maxSize=12*1024*1024;
 const encoder=new TextEncoder();
-const key=(phase:Phase,date:string)=>"extended/"+date+"/"+phase+".json";
-const latest=(phase:Phase)=>"extended/latest/"+phase+".json";
+const key=(phase:SnapshotPhase,date:string)=>"extended/"+date+"/"+phase+".json";
+const latest=(phase:SnapshotPhase)=>"extended/latest/"+phase+".json";
 const sleep=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));
 async function readFile(bucket:SnapshotBucket,path:string):Promise<ExtendedFile|null>{
  const head=await bucket.head(path);if(!head||head.size<1||head.size>maxSize)return null;
  const body=await bucket.get(path,{range:{offset:0,length:head.size},onlyIf:{etagMatches:head.etag}});
  if(!body?.arrayBuffer)return null;
  const file=JSON.parse(new TextDecoder().decode(await body.arrayBuffer())) as ExtendedFile;
- return file.version===1&&isPhase(file.phase)&&Array.isArray(file.rows)&&file.rows.length<=25000?file:null;
+ return file.version===1&&isSnapshotPhase(file.phase)&&Array.isArray(file.rows)&&file.rows.length<=25000?file:null;
+}
+export async function readAlertSnapshot(bucket:SnapshotBucket,phase:SnapshotPhase,session:string){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(session))return null;
+ const file=await readFile(bucket,key(phase,session));
+ if(!file||file.session!==session||file.phase!==phase)return null;
+ const {orders,...snapshot}=file;void orders;
+ return snapshot;
 }
 export async function readExtended(bucket:SnapshotBucket,params:URLSearchParams){
- const phase=params.get("mode");if(!isPhase(phase))return null;
+ const phase=params.get("mode");if(!isSnapshotPhase(phase))return null;
  if(params.get("meta")==="1"){
   const m=(await bucket.head(latest(phase)))?.customMetadata;
   if(!m?.asOf||!m.session||!m.status)return null;
@@ -88,10 +95,12 @@ export async function buildExtended(env:Env,bucket:SnapshotBucket,now:Date,fetch
  }
  // Whole hourly bars plus 15-minute tail: never include a bucket straddling
  // the 09:30 regular open or the delayed cutoff.
- const hourlyEnd=start+Math.floor((end-start)/3600000)*3600000;
+ const hourlyStart=Math.min(end,Math.ceil(start/3600000)*3600000);
+ const hourlyEnd=hourlyStart+Math.floor((end-hourlyStart)/3600000)*3600000;
  for(let i=0;i<listings.length;i+=500){
   const symbols=listings.slice(i,i+500).map(r=>r.symbol);
-  await batch(symbols,start,hourlyEnd,"1Hour");if(unavailable)break;
+  await batch(symbols,start,hourlyStart,"15Min");if(unavailable)break;
+  await batch(symbols,hourlyStart,hourlyEnd,"1Hour");if(unavailable)break;
   await batch(symbols,hourlyEnd,end,"15Min");if(unavailable)break;
  }
  if(!unavailable)for(const listing of listings){

@@ -1,0 +1,60 @@
+import {notificationConfig,notificationRpc,sendTelegram,telegramConfigured,type AlertRow} from "./delivery";
+import {candidates,defaults,parseSettings,quiet,digestSlot,type Snapshot,type History} from "./engine";
+import {marketSessionState,marketSessionTradingDate,previousMarketSessionDate} from "../studio/market-session";
+import {sendAlertPush,pushConfiguration} from "../studio/web-push-server";
+import {fetchWithoutRedirect} from "../fetch-without-redirect";
+type Env=Record<string,string|undefined>;
+type Binding={fetch(request:Request):Promise<Response>};
+export async function engineRpc(env:Env,action:string,data:unknown=null,fetcher:typeof fetch=fetch,rpcName="radar_notification_engine"){
+ const cfg=notificationConfig(env);if(!cfg)throw Error("Notification storage unavailable");
+ const r=await fetchWithoutRedirect(cfg.base+"/rest/v1/rpc/"+rpcName,{method:"POST",headers:{apikey:cfg.key,"Content-Type":"application/json"},body:JSON.stringify({p_token:cfg.token,p_owner:cfg.owner,p_action:action,p_data:data}),signal:AbortSignal.timeout(6000),cache:"no-store"},fetcher);
+ if(!r.ok){await r.body?.cancel();throw Error("Notification engine storage unavailable")}
+ return r.json();
+}
+export async function runAlerts(now:Date,env:Env,binding:Binding|undefined,fetcher:typeof fetch=fetch,log=console.info){
+ if(!notificationConfig(env))return;
+ const start=Date.now();let requests=0;
+ const counted:typeof fetch=(input,init)=>{requests++;return fetcher(input,init)};
+ try{
+  const state=await engineRpc(env,"state",null,counted);
+  const settings=state.settings===null?defaults:parseSettings(state.settings);
+  if(!settings||!Array.isArray(state.watchlist)||!Array.isArray(state.history))throw Error("Invalid alert settings");
+  const phase=marketSessionState(now),session=marketSessionTradingDate(now),slot=digestSlot(now);
+  const snapshots:Snapshot[]=[];
+  const read=async(p:string,d:string|null)=>{
+   if(!binding||!d||p==="closed")return;
+   requests++;
+   try{
+    const r=await binding.fetch(new Request("https://listings.internal/alert-snapshot?phase="+p+"&session="+d,{signal:AbortSignal.timeout(5000)}));
+    if(!r.ok){await r.body?.cancel();return}
+    const reader=r.body?.getReader();if(!reader)return;
+    const decoder=new TextDecoder();let bytes=0,raw="";
+    try{while(true){const next=await reader.read();if(next.done)break;bytes+=next.value.byteLength;if(bytes>12*1024*1024){await reader.cancel();return}raw+=decoder.decode(next.value,{stream:true})}raw+=decoder.decode()}finally{reader.releaseLock()}
+    const s=JSON.parse(raw);if(s.phase===p&&s.session===d&&Array.isArray(s.rows)&&s.rows.length<=25000)snapshots.push(s);
+   }catch{/* Missing data produces no alert. */}
+  };
+  await read(phase,session);
+  if(slot&&slot.kind!==phase)await read(slot.kind,slot.date);
+  if(slot?.kind==="overnight")await read("after-hours",previousMarketSessionDate(new Date(slot.date+"T12:00:00Z")));
+  const alerts=candidates(now,settings,state.watchlist as string[],snapshots,state.history as History[]);
+  for(const row of alerts)await notificationRpc(env,"insert",{p_row:row},counted);
+  const blocked=quiet(now,settings)||!settings.telegram||!telegramConfigured(env);
+  const reason=quiet(now,settings)?"not pushed: quiet hours":!settings.telegram?"not pushed: channel disabled":"not pushed: Telegram not set up";
+  for(let i=0;i<15;i++){
+   const claim=await engineRpc(env,"claim",{limit:settings.dailyLimit,quiet:blocked,reason},counted) as (AlertRow&{id:string})|null;
+   if(!claim)break;
+   const result=await sendTelegram(claim,env,counted);
+   if(result==="Sent")await notificationRpc(env,"telegram-delivered",{p_id:claim.id},counted);
+   else await engineRpc(env,"failed",{id:claim.id},counted);
+  }
+  if(pushConfiguration(env)){
+   for(let i=0;i<15;i++){
+    const claim=await engineRpc(env,"claim",{limit:settings.dailyLimit,quiet:quiet(now,settings)||!settings.phonePush},counted,"radar_notification_push_claim") as (AlertRow&{id:string;created_at:string})|null;
+    if(!claim)break;
+    const status=await sendAlertPush(claim,{env,fetcher:counted});
+    await engineRpc(env,"result",{id:claim.id,status:status.toLowerCase()},counted,"radar_notification_push_claim");
+   }
+  }
+  return {alerts:alerts.length,requests};
+ }finally{log("Radar alerts cron",{durationMs:Date.now()-start,subrequests:requests})}
+}

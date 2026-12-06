@@ -1,3 +1,13 @@
+# Encrypted market alerts (notification phase 4)
+
+The legacy daily-report transport below remains supported. Its description of an empty payload is specific to daily reports, not the new alert transport. After applying migrations 0024 through 0027, the same existing device subscription can be explicitly renewed in Notification settings. This renews consent for market alert text and stores the browser p256dh/auth keys sealed at rest with the existing independent AES key. Legacy consent is not sufficient for market alerts. No permission is prompted on page load. The existing endpoint allowlist, VAPID identity, 30-day expiry, four-device maximum and 404/410 cleanup remain in effect.
+
+Alert content uses RFC 8291 / RFC 8188 aes128gcm single-record encryption; the service worker validates the alert schema and allowed same-origin paths. Empty payloads still display the daily report. The alert title/body may appear on the device lock screen. Phone push uses the existing RADAR_PUSH_* runtime configuration and the new notification RPC token; no new push provider or service-role credential. Both Telegram and phone channels have their own automated daily cap; explicit owner tests are deliberate manual sends. Provider acceptance is not a receipt from the OS.
+
+After deployment, visit /notifications/settings on your device, renew consent, then Send test notification and verify the inbox and phone. Existing iOS installation requirements below still apply. Production SQL and actual device delivery must be verified separately.
+
+## Original daily-report setup and transport
+
 # Mobile access and notification boundaries
 
 ## Working browser/mobile features

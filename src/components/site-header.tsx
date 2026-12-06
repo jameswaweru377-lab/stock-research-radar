@@ -1,5 +1,6 @@
 "use client";
 
+import { NotificationBadge } from "./server-notification-inbox";
 import { AccountProfile } from "./account-profile";
 import { CurrencySelector } from "./currency";
 import Link from "next/link";
@@ -118,8 +119,8 @@ export function SiteHeader({title}: {title?: string} = {}) {
               </form>
             </dialog>
             <CurrencySelector />
-            <Link href="/notifications" className="radar-icon-button" aria-label="Notifications" title="Notifications" aria-current={isCurrent(pathname,"/notifications") ? "page" : undefined}>
-              <RadarIcon name="bell" />
+            <Link href="/notifications" className="radar-icon-button relative" aria-label="Notifications" title="Notifications" aria-current={isCurrent(pathname,"/notifications") ? "page" : undefined}>
+              <RadarIcon name="bell" /><NotificationBadge />
             </Link>
             <button className="radar-icon-button" type="button" onClick={toggleTheme} aria-label="Toggle light or dark theme" title={darkTheme ? "Switch to light theme" : "Switch to dark theme"} aria-pressed={darkTheme}>
               <span className="radar-theme-moon"><RadarIcon name="moon" /></span>

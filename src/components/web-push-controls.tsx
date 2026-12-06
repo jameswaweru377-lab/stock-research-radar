@@ -11,8 +11,8 @@ const validKey=(value:unknown):value is string=>typeof value==="string"&&/^[A-Za
 function decodeKey(key:string){const binary=atob(key.replace(/-/g,"+").replace(/_/g,"/")+"=");const bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);if(bytes.length!==65||bytes[0]!==4)throw Error("Invalid key");return bytes;}
 function matches(sub:PushSubscription,key:string){try{if(!sub.options.applicationServerKey)return false;const actual=new Uint8Array(sub.options.applicationServerKey);const expected=decodeKey(key);return actual.length===expected.length&&actual.every((b,i)=>b===expected[i]);}catch{return false;}}
 const endpoint="/api/account/push";
-async function call(action:string,value?:string,signal?:AbortSignal):Promise<{ok:boolean;status:number;data:Record<string,unknown>|null}>{
-  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(value?{action,endpoint:value}:{action}),credentials:"same-origin",cache:"no-store",signal:signal??AbortSignal.timeout(12_000)});
+async function call(action:string,value?:string,signal?:AbortSignal,keys?:{p256dh:string;auth:string}):Promise<{ok:boolean;status:number;data:Record<string,unknown>|null}>{
+  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(value?{action,endpoint:value,...keys}:{action}),credentials:"same-origin",cache:"no-store",signal:signal??AbortSignal.timeout(12_000)});
   const raw=await response.text();if(raw.length>4096)throw Error("Invalid response");
   const data=JSON.parse(raw);return {ok:response.ok,status:response.status,data:data&&typeof data==="object"&&!Array.isArray(data)?data:null};
 }
@@ -21,7 +21,7 @@ export function WebPushControlsView({state,busy,message,confirmAll,preview,onPre
   const ready=state.secure===true&&state.owner==="ready"&&state.browser==="ready"&&state.publicKey!==null&&state.permission!=="unknown"&&state.permission!=="denied"&&(!state.local||state.keyMatches&&state.permission==="granted");
   const active=ready&&state.permission==="granted"&&state.local&&state.registered===true&&state.keyMatches&&expiry(state.expiresAt)!==null;
   return <section className={`${styles.root} panel`} id="background-digest" aria-labelledby="background-digest-heading">
-    <div className={styles.head}><div><p className="eyebrow">Optional · owner-only · separate consent</p><h2 id="background-digest-heading">Background daily digest</h2><p className="muted">Opt in on this browser to receive a generic daily report notification when a new completed US session is archived. No price targets, private portfolio data, buy alerts or continuous monitoring.</p></div><span className="badge" data-status={active?"ok":"unavailable"}>{active?"Consent active on this device":ready&&!state.registered?"Setup available":"Not verified"}</span></div>
+    <div className={styles.head}><div><p className="eyebrow">Optional · owner-only · separate consent</p><h2 id="background-digest-heading">Phone push</h2><p className="muted">Enable or renew this device to receive encrypted market alerts and daily reports. Alert text can appear on your lock screen.</p></div><span className="badge" data-status={active?"ok":"unavailable"}>{active?"Consent active on this device":ready&&!state.registered?"Setup available":"Not verified"}</span></div>
     <dl className={styles.grid}>
       <div><dt>Owner and storage</dt><dd>{state.owner==="ready"?"Verified for setup":state.owner==="sign-in"?"Owner sign-in required":state.owner==="checking"?"Checking…":state.owner==="disabled"?"Unavailable or not configured":"Unavailable"}</dd></div>
       <div><dt>Browser support</dt><dd>{state.browser==="ready"?"Ready to opt in":state.browser==="denied"?"Permission blocked":state.browser==="worker"?"Worker not ready":state.browser==="checking"?"Checking…":"Unsupported here"}</dd></div>
@@ -70,7 +70,7 @@ export function WebPushControls(){
       }
       if(owner==="ready"&&current.current&&publicKey){
         keyMatches=matches(current.current,publicKey);
-        const result=await call("status",current.current.endpoint,controller.signal);
+        const result=await call("alert-status",current.current.endpoint,controller.signal);
         if(result.ok&&result.data?.status==="registered"){expiresAt=expiry(result.data.expiresAt);registered=expiresAt!==null;}
         else if(result.ok&&result.data?.status==="not-registered")registered=false;
       }else if(owner==="ready")registered=false;
@@ -88,11 +88,12 @@ export function WebPushControls(){
       sub=previous??await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodeKey(key)});
       current.current=sub;
       if(Notification.permission!=="granted"||!matches(sub,key))throw Error("Browser consent not verified");
-      const result=await call("subscribe",sub.endpoint);
+      const keys=sub.toJSON().keys;if(!keys?.p256dh||!keys.auth)throw Error("Missing browser encryption keys");
+      const result=await call("subscribe-alerts",sub.endpoint,undefined,{p256dh:keys.p256dh,auth:keys.auth});
       const expiresAt=expiry(result.data?.expiresAt);
       if(!result.ok||result.data?.status!=="registered"||!expiresAt)throw Error("Consent storage failed");
       setState(s=>({...s,local:true,keyMatches:true,permission:"granted",registered:true,expiresAt,count:s.count===null?null:Math.min(4,s.count+(s.registered?0:1))}));
-      setMessage("Device consent registered for future daily reports. Actual notification delivery has not been verified.");
+      setMessage("Device consent registered for encrypted alerts and daily reports. Actual notification delivery has not been verified.");
     }catch{
       let rolledBack=true;
       if(sub&&!previous){try{rolledBack=await sub.unsubscribe();}catch{rolledBack=false;}if(rolledBack)current.current=null;}
