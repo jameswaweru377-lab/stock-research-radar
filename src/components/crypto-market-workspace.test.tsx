@@ -13,11 +13,11 @@ describe("cryptocurrencies navigation",()=>{
  });
  it("renders the selected pair in the shared full chart workspace with the interval menu",()=>{
   const html=renderToStaticMarkup(<CryptoMarketWorkspace chartSymbol="ETH/USD"/>);
-  expect(html).toContain("Ethereum · 1m · Alpaca US crypto");
-  expect(html).toContain('href="/crypto-markets"');expect(html).toContain('data-full-workspace="true"');
+  expect(html).toContain("ETHUSD · 1 · Crypto");
+  expect(html).toContain('aria-label="Chart toolbar"');expect(html).toContain('data-full-workspace="true"');
   expect(html).toContain('aria-label="Watchlist and details"');
   expect(html).toContain('aria-label="Chart interval: 1m"');expect(html).not.toContain('aria-label="Cryptocurrency markets"');
-  expect(cryptoIntervals).toEqual(["1T","1s","2s","5s","10s","15s","1m","5m","15m","1h"]);
+  expect(cryptoIntervals).toEqual(["1T","1s","2s","5s","10s","15s","1m","5m","15m","1h","4h","1d","1w","1mo"]);
  });
  it("renders a crypto overview with a dedicated chart and stock-only risk disclosure",()=>{
   const html=renderToStaticMarkup(<CryptoMarketWorkspace overviewSymbol="ETH/USD"/>);

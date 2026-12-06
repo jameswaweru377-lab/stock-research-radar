@@ -43,3 +43,10 @@ describe("drawing safety and export",()=>{
   expect(chartCsv(bars.slice(0,1))).toBe("timestamp,open,high,low,close,volume\n"+bars[0].timestamp+",10,13,9,12,1");
  });
 });
+
+it("persists a bounded literal text annotation without altering existing drawing types",()=>{
+ const point={timestamp:"2026-12-04T15:30:00Z",price:12.15};
+ const note={kind:"text",a:point,b:point,text:"Session note"};
+ expect(parseDrawings([note])).toEqual([note]);
+ expect(parseDrawings([{...note,text:"x".repeat(121)}])).toEqual([]);
+});

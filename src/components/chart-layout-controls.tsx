@@ -3,16 +3,16 @@ import {useEffect,useRef,useState} from "react";
 import {ChartCommandIcon} from "./chart-command-icon";
 import {activeLayoutKey,arrangements,autosaveKey,chartLayoutHref,defaultAppearance,layoutsKey,palettes,preferencesKey,readLayouts,type Arrangement,type ChartAppearance,type ChartSettings,type ChartView,type SavedChartLayout} from "../lib/market/chart-layouts";
 
-export function ChartAppearanceMenu({appearance,onChange}:{appearance:ChartAppearance;onChange:(value:ChartAppearance)=>void}){
+export function ChartAppearanceMenu({appearance,onChange,compact=false,children}:{appearance:ChartAppearance;onChange:(value:ChartAppearance)=>void;compact?:boolean;children?:React.ReactNode}){
  const set=<K extends keyof ChartAppearance>(key:K,value:ChartAppearance[K])=>onChange({...appearance,[key]:value});
  const colors=[["background","Background","#0b0e13"],["grid","Grid","#64748b"],["up","Up candles",defaultAppearance.up],["down","Down candles",defaultAppearance.down],["line","Line / area",defaultAppearance.line],["crosshair","Crosshair","#94a3b8"]] as const;
- return <details className="radar-command-menu radar-appearance-menu"><summary><ChartCommandIcon name="appearance"/>Appearance</summary><div className="radar-chart-popover">
+ return <details className="radar-command-menu radar-appearance-menu"><summary aria-label="Chart appearance settings" title="Chart settings"><ChartCommandIcon name="appearance"/>{!compact&&"Appearance"}</summary><div className="radar-chart-popover">
   <strong>Chart appearance</strong><span className="muted text-xs">Choose a palette or fine-tune your chart.</span>
   <div className="radar-palette-grid">{palettes.map(([name,palette])=><button key={name} onClick={()=>onChange({...palette})} aria-pressed={JSON.stringify(palette)===JSON.stringify(appearance)}><span className="radar-palette-preview" style={{background:palette.background==="auto"?"var(--surface)":palette.background}}><i style={{background:palette.up}}/><i style={{background:palette.down}}/><i style={{background:palette.line}}/></span>{name}</button>)}</div>
   <label className="radar-layout-field">Grid intensity <span>{appearance.gridOpacity}%</span><input aria-label="Grid intensity" type="range" min={0} max={100} value={appearance.gridOpacity} onChange={e=>set("gridOpacity",Number(e.target.value))}/></label>
   <label className="radar-layout-field">Grid lines<select aria-label="Grid lines" value={appearance.gridLines} onChange={e=>set("gridLines",e.target.value as ChartAppearance["gridLines"])}><option value="both">Both</option><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option><option value="none">None</option></select></label>
   <div className="radar-color-list">{colors.map(([key,label,fallback])=><label key={key}>{label}<span>{["background","grid","crosshair"].includes(key)&&<button type="button" className="radar-auto-color" aria-pressed={appearance[key]==="auto"} onClick={()=>set(key,"auto")}>Auto</button>}<input type="color" aria-label={label+" color"} value={appearance[key]==="auto"?fallback:appearance[key]} onChange={e=>set(key,e.target.value)}/></span></label>)}</div>
-  <button onClick={()=>onChange({...defaultAppearance})}>Reset appearance</button>
+  <button onClick={()=>onChange({...defaultAppearance})}>Reset appearance</button>{children}
  </div></details>;
 }
 
@@ -20,7 +20,7 @@ export function ChartArrangementMenu({value,onChange,appearance}:{value:Arrangem
  return <details className="radar-command-menu radar-arrangement-menu"><summary><ChartCommandIcon name="layout"/>Layout</summary><div className="radar-chart-popover"><strong>Chart layout</strong><span className="muted text-xs">Choose an arrangement. Each panel can pan and zoom independently.</span><div className="radar-layout-grid">{arrangements.map(([key,label,count])=><button key={key} aria-pressed={value===key} onClick={()=>onChange(key)}><span className="radar-layout-thumbnail" data-layout={key} style={{background:appearance.background==="auto"?"var(--surface)":appearance.background}}>{Array.from({length:count},(_,i)=><span key={i}><i style={{background:appearance.up}}/><i style={{background:appearance.down}}/><i style={{background:appearance.up}}/></span>)}</span>{label}</button>)}</div></div></details>;
 }
 
-export function ChartSaveMenu({settings,view,ready}:{settings:ChartSettings;view:ChartView;ready:boolean}){
+export function ChartSaveMenu({settings,view,ready,compact=false,children}:{settings:ChartSettings;view:ChartView;ready:boolean;compact?:boolean;children?:React.ReactNode}){
  const [layouts,setLayouts]=useState<SavedChartLayout[]>([]),[active,setActive]=useState<string|null>(null),[name,setName]=useState(""),[auto,setAuto]=useState(false),[message,setMessage]=useState("");
  const menu=useRef<HTMLDetailsElement>(null);
  const activeLayout=layouts.find(l=>l.id===active);
@@ -43,8 +43,8 @@ export function ChartSaveMenu({settings,view,ready}:{settings:ChartSettings;view
  },[settingsJson,viewJson,ready,auto,active]);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();menu.current?.setAttribute("open","");menu.current?.querySelector("input")?.focus();}};window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);},[]);
  const open=(layout:SavedChartLayout)=>{try{localStorage.setItem(preferencesKey,JSON.stringify(layout.settings));localStorage.setItem(activeLayoutKey,layout.id);window.location.assign(chartLayoutHref(layout.view,layout.id));}catch{setMessage("Could not open this layout.");}};
- return <details className="radar-command-menu radar-save-menu" ref={menu}><summary><ChartCommandIcon name="save"/>Save{activeLayout&&<span className="radar-saved-name">{activeLayout.name}</span>}<span className="radar-save-dot" data-saved={!!activeLayout}/></summary><div className="radar-chart-popover">
-  <strong>Saved workspaces</strong><span className="muted text-xs">Save the symbol, interval, chart style, indicators, colors and panel arrangement on this device.</span>
+ return <details className="radar-command-menu radar-save-menu" ref={menu}><summary aria-label="Manage layouts" title="Save and manage layouts">{compact?<span className="radar-layout-name">{activeLayout?.name??"Unnamed"}</span>:<><ChartCommandIcon name="save"/>Save{activeLayout&&<span className="radar-saved-name">{activeLayout.name}</span>}<span className="radar-save-dot" data-saved={!!activeLayout}/></>}</summary><div className="radar-chart-popover">
+  {children}<strong>Saved workspaces</strong><span className="muted text-xs">Save the symbol, interval, chart style, indicators, colors and panel arrangement on this device.</span>
   <label className="radar-layout-field">Workspace name<input aria-label="Workspace name" maxLength={60} placeholder={view.symbol+" workspace"} value={name} onChange={e=>setName(e.target.value)}/></label>
   <div className="radar-save-actions"><button disabled={!ready} onClick={()=>save(false)}>{activeLayout?"Save changes":"Save layout"}</button><button disabled={!ready} onClick={()=>save(true)}>Save as new</button></div>
   <label className="radar-autosave"><input type="checkbox" checked={auto} onChange={e=>{setAuto(e.target.checked);try{localStorage.setItem(autosaveKey,String(e.target.checked));}catch{setMessage("Browser storage is unavailable.");}}}/>Autosave active layout</label>

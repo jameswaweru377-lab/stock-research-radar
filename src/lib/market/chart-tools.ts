@@ -46,17 +46,17 @@ export function rangeCount(bars:ChartBar[],range:ChartRange):number{
  const latest=bars.at(-1);if(!latest)return 0;const cutoff=rangeCutoff(latest.timestamp,range);return bars.filter(bar=>Date.parse(bar.timestamp)>cutoff).length;
 }
 
-export const drawingKinds=["trend","horizontal","vertical","rectangle","measure","fib"] as const;
+export const drawingKinds=["trend","horizontal","vertical","rectangle","measure","fib","text"] as const;
 export type DrawingKind=typeof drawingKinds[number];
 export type ChartPoint={timestamp:string;price:number};
-export type Drawing={kind:DrawingKind;a:ChartPoint;b:ChartPoint};
+export type Drawing={kind:DrawingKind;a:ChartPoint;b:ChartPoint;text?:string};
 function point(v:unknown):v is ChartPoint{
  if(!v||typeof v!=="object")return false;const p=v as Partial<ChartPoint>;
  return typeof p.timestamp==="string"&&p.timestamp.length<=40&&Number.isFinite(Date.parse(p.timestamp))&&typeof p.price==="number"&&Number.isFinite(p.price)&&p.price>=0;
 }
 export function parseDrawings(value:unknown):Drawing[]{
  if(!Array.isArray(value))return [];
- return value.slice(-100).flatMap(d=>d&&typeof d==="object"&&drawingKinds.includes(d.kind)&&point(d.a)&&point(d.b)?[{kind:d.kind,a:{timestamp:d.a.timestamp,price:d.a.price},b:{timestamp:d.b.timestamp,price:d.b.price}}]:[]);
+ return value.slice(-100).flatMap(d=>d&&typeof d==="object"&&drawingKinds.includes(d.kind)&&point(d.a)&&point(d.b)&&(d.kind!=="text"||typeof d.text==="string"&&d.text.trim().length>0&&d.text.length<=120)?[{kind:d.kind,a:{timestamp:d.a.timestamp,price:d.a.price},b:{timestamp:d.b.timestamp,price:d.b.price},...(d.kind==="text"?{text:d.text}: {})}]:[]);
 }
 export function drawingChange(a:number,b:number){return {difference:b-a,percent:a===0?null:(b-a)/a*100};}
 export function chartCsv(bars:ChartBar[]){
