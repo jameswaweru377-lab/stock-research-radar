@@ -1,6 +1,10 @@
+import {MarketFactsStrip} from "@/components/market-facts-strip";
+import {fact} from "@/lib/facts";
 import {ExtendedListings,SessionTabs} from "../market-analysis/session-tabs";
 import {TerminalMarketTabs} from "@/components/terminal-market-tabs";
 import type {ExtendedPage} from "@/lib/market/extended-listings";
 const names=["Example Technologies","Example Industrials","Example Energy","Example Finance","Example Healthcare","Example Consumer"];
 const data:ExtendedPage={version:1,phase:"after-hours",session:"2026-12-04",source:"Synthetic QA fixture",asOf:"2026-12-04T23:15:00Z",retrievedAt:"2026-12-04T23:30:00Z",symbolsWithTrades:6,total:6,coverage:1,status:"ok",page:1,pages:1,matches:6,rows:names.map((name,i)=>({symbol:"DEMO"+(i+1),name,price:12-i,high:13-i,low:11-i,volume:10000+i*2000,dollarVolume:(12-i)*(10000+i*2000),trades:60+i*3,firstBar:"2026-12-04T21:00:00Z",lastBar:"2026-12-04T23:00:00Z",regularClose:10,change:(12-i-10)*10,gap:(12-i-10)*10}))};
-export default function Page(){return <div className="terminal-markets space-y-3"><p>LOCAL QA · SYNTHETIC FIXTURE · NOT LIVE MARKET DATA</p><TerminalMarketTabs market="stocks"/><SessionTabs mode="after-hours"/><ExtendedListings phase="after-hours" data={data} raw={{}}/></div>;}
+data.marketContext={spy:fact(.5,"percent",data.source,data.asOf),qqq:fact(-.25,"percent",data.source,data.asOf),sectors:{}};
+for(const r of data.rows)r.facts={change:fact(r.change,"percent",data.source,data.asOf),volume:fact(r.volume,"shares",data.source,data.asOf),relativeVolume:fact(null,"multiple",data.source,data.asOf),normalDayVolume:fact(35,"percent of normal day",data.source,data.asOf),dollarVolume:fact(r.dollarVolume,"USD",data.source,data.asOf)};
+export default function Page(){return <div className="terminal-markets space-y-3"><p>LOCAL QA · SYNTHETIC FIXTURE · NOT LIVE MARKET DATA</p><TerminalMarketTabs market="stocks"/><SessionTabs mode="after-hours"/><MarketFactsStrip context={data.marketContext}/><ExtendedListings phase="after-hours" data={data} raw={{}}/></div>;}

@@ -1,3 +1,4 @@
+import {relativeVolume as volumeRatio} from "../facts";
 /** Reproducible research-only indicators from chronological completed daily split-adjusted OHLCV. */
 export type TechnicalBar = { date: string; open: number; high: number; low: number; close: number; volume: number };
 export type TechnicalEvidence = {
@@ -102,7 +103,7 @@ export function calculateTechnicals(rows: TechnicalBar[], context: TechnicalCont
   const support20 = data.length >= 20 ? Math.min(...data.slice(-20).map(row => row.low)) : null;
   const resistance20 = data.length >= 20 ? Math.max(...data.slice(-20).map(row => row.high)) : null;
   const baselineVolume = data.length >= 21 ? avg(data.slice(-21, -1).map(row => row.volume)) : null;
-  const relativeVolume = baselineVolume !== null && baselineVolume > 0 ? finite(latest.volume / baselineVolume) : null;
+  const relativeVolume = volumeRatio(latest.volume,baselineVolume);
   const sma50 = data.length >= 50 ? finite(avg(closes.slice(-50))) : null;
   const sma200 = data.length >= 200 ? finite(avg(closes.slice(-200))) : null;
   const trend = sma50 === null || sma200 === null ? "unavailable" : latest.close > sma50 && sma50 > sma200 ? "uptrend"

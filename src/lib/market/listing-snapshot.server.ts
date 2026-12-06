@@ -37,3 +37,11 @@ export const readListingSymbols=(symbols:readonly string[],binding=serviceBindin
  return read<SnapshotLookup>(new URLSearchParams({symbols:unique.join(",")}),binding);
 };
 export const readListingDetails=(symbol:string,binding=serviceBinding())=>validSymbol(symbol)?read<SnapshotLookup>(new URLSearchParams({peer:symbol}),binding):Promise.resolve(null);
+
+/** Stable bounded reader for facts shared by symbol views and future notifications. */
+export async function readListingFacts(symbols:readonly string[]){
+ const snapshot=await readListingSymbols(symbols);
+ return snapshot?{session:snapshot.session,source:snapshot.source,asOf:snapshot.generatedAt,marketContext:snapshot.marketContext,rows:snapshot.rows.map(({symbol,facts})=>({symbol,facts}))}:null;
+}
+
+export const readListingMovers=(side:"gainers"|"losers",binding=serviceBinding())=>read<SnapshotPage>(new URLSearchParams({mode:"movers",side}),binding);

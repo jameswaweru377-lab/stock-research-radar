@@ -1,11 +1,12 @@
+import type {SessionFacts,MarketContext} from "../facts";
 import {marketSessionState,marketSessionTradingDate} from "../studio/market-session";
 export const phases=["pre-market","after-hours","overnight"] as const;
 export type Phase=typeof phases[number];
 export const isPhase=(value:unknown):value is Phase=>phases.some(p=>p===value);
 export const phaseLabels={regular:"Regular","pre-market":"Pre-market","after-hours":"After hours",overnight:"Overnight"} as const;
-export type ExtendedRow={symbol:string;name:string;price:number;high:number;low:number;volume:number;dollarVolume:number;trades:number;firstBar:string;lastBar:string;regularClose:number|null;change:number|null;gap:number|null};
-export type ExtendedFile={version:1;phase:Phase;session:string;source:string;asOf:string;retrievedAt:string;symbolsWithTrades:number;total:number;coverage:number;status:"ok"|"unavailable";reason?:string;rows:ExtendedRow[];orders:Record<Sort,number[]>};
-export type Sort="change"|"volume"|"dollarVolume";
+export type ExtendedRow={symbol:string;name:string;facts?:SessionFacts;price:number;high:number;low:number;volume:number;dollarVolume:number;trades:number;firstBar:string;lastBar:string;regularClose:number|null;change:number|null;gap:number|null};
+export type ExtendedFile={version:1;marketContext?:MarketContext;phase:Phase;session:string;source:string;asOf:string;retrievedAt:string;symbolsWithTrades:number;total:number;coverage:number;status:"ok"|"unavailable";reason?:string;rows:ExtendedRow[];orders:Record<Exclude<Sort,"normalDayVolume">,number[]>&{normalDayVolume?:number[]}};
+export type Sort="change"|"volume"|"dollarVolume"|"normalDayVolume";
 export type ExtendedPage=Omit<ExtendedFile,"orders"|"rows">&{rows:ExtendedRow[];page:number;pages:number;matches:number};
 export const thin=(r:ExtendedRow)=>r.dollarVolume<50000||r.trades<20;
 export function phaseWindow(now:Date){
@@ -30,12 +31,13 @@ export function finishedWindow(phase:Phase,session:string,now:Date){
  return finish<=cutoff?{phase,session,start:t,end:finish,finished:true}:null;
 }
 export function rankedOrders(rows:ExtendedRow[]):ExtendedFile["orders"]{
- return Object.fromEntries((["change","volume","dollarVolume"] as const).map(key=>[key,rows.map((_,i)=>i).sort((a,b)=>(rows[b][key]??-Infinity)-(rows[a][key]??-Infinity)||rows[a].symbol.localeCompare(rows[b].symbol))])) as ExtendedFile["orders"];
+ const base=Object.fromEntries((["change","volume","dollarVolume"] as const).map(key=>[key,rows.map((_,i)=>i).sort((a,b)=>(rows[b][key]??-Infinity)-(rows[a][key]??-Infinity)||rows[a].symbol.localeCompare(rows[b].symbol))])) as ExtendedFile["orders"];
+ return {...base,normalDayVolume:rows.map((_,i)=>i).sort((a,b)=>(rows[b].facts?.normalDayVolume.value??-1)-(rows[a].facts?.normalDayVolume.value??-1)||rows[a].symbol.localeCompare(rows[b].symbol))};
 }
 export function extendedPage(file:ExtendedFile,params:URLSearchParams):ExtendedPage{
- const sort=params.get("sort")==="volume"?"volume":params.get("sort")==="dollarVolume"?"dollarVolume":"change";
+ const sort=params.get("sort")==="normalDayVolume"?"normalDayVolume":params.get("sort")==="volume"?"volume":params.get("sort")==="dollarVolume"?"dollarVolume":"change";
  const quick=params.get("quick"),q=(params.get("q")??"").trim().toLowerCase().slice(0,80);
- const order=file.orders[quick==="active"?"dollarVolume":sort];
+ const order=file.orders[quick==="active"?"dollarVolume":sort]??file.orders.change;
  const indexes=quick==="losers"&&sort==="change"?[...order].reverse():order;
  const matches=indexes.map(i=>file.rows[i]).filter(r=>(params.get("thin")==="1"||!thin(r))&&(!q||r.symbol.toLowerCase().includes(q)||r.name.toLowerCase().includes(q))&&(quick==="gainers"?r.change!==null&&r.change>0:quick==="losers"?r.change!==null&&r.change<0:true));
  const pages=Math.max(1,Math.ceil(matches.length/30)),requested=Number(params.get("page")),page=Math.max(1,Math.min(pages,Number.isSafeInteger(requested)?requested:1));

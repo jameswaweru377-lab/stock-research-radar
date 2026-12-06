@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import {formatFact,factProvenance} from "../lib/facts/format";
+import {MarketFactsStrip} from "./market-facts-strip";
 import { useCallback, useEffect, useState } from "react";
 import { useCurrency } from "./currency";
 import {formatSessionChange} from "../lib/market/display-session-change";
@@ -12,7 +14,6 @@ import type { MarketMover, MarketMoversResult } from "../lib/market/alpaca-mover
 
 type ViewState = { result: MarketMoversResult | null; loading: boolean; error: string | null };
 
-const compact = (value: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 const time = (value: string | null) => value ? new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Nairobi", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" }).format(new Date(value)) : "Unavailable";
 
 export function MoversControls({ query, showSpecial, onQueryChange, onShowSpecialChange, afterHours=false, onAfterHoursChange }: {
@@ -51,7 +52,7 @@ export function MoversControls({ query, showSpecial, onQueryChange, onShowSpecia
   </div>;
 }
 
-export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { title: string; rows: MarketMover[]; feed: "IEX" | "SIP"; windowAsOf?: string; windowFeed?: string }) {
+export function MoversTable({ title, rows, windowAsOf, windowFeed }: { title: string; rows: MarketMover[]; feed: "IEX" | "SIP"; windowAsOf?: string; windowFeed?: string }) {
   const { format } = useCurrency();
   const visibleWindows = moverWindows;
   return <section className="panel overflow-hidden" aria-label={title}>
@@ -63,7 +64,7 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { tit
       <table className="data-table market-movers-table text-xs">
         <thead><tr><th scope="col">#</th><th scope="col">Company</th><th scope="col">Price</th><th scope="col" title="Session change from the ranking feed’s previous close">Move</th>
           {visibleWindows.map(([minutes,label])=><th key={minutes} scope="col" className="text-right">{label}</th>)}
-          {feed==="IEX"&&<><th scope="col" className="text-right">IEX Vol.</th><th scope="col" className="text-right">Turnover</th></>}</tr></thead>
+          <th>Volume vs normal</th><th>Dollar volume</th></tr></thead>
         <tbody>{rows.map((row, index) => {
           const move=Number.isFinite(row.percentChange)?row.percentChange:null;
           const observationAt=row.observationAt;
@@ -81,8 +82,7 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { tit
             const move = row.windowMoves?.[minutes];
             return <td key={minutes} className="text-right tabular-nums whitespace-nowrap" data-tone={move===undefined||move===0?undefined:move>0?"positive":"negative"}>{move===undefined?"—":formatSessionChange(move)}</td>;
           })}
-          {feed==="IEX"&&<><td className="whitespace-nowrap text-right tabular-nums">{row.volume===null?"N/A":compact(row.volume)}</td>
-          <td className="whitespace-nowrap text-right tabular-nums">{row.turnover===null?"N/A":format(row.turnover)}</td></>}
+          <td title={factProvenance(row.facts?.normalDayVolume.status==="ok"?row.facts.normalDayVolume:row.facts?.relativeVolume)}>{formatFact(row.facts?.normalDayVolume.status==="ok"?row.facts.normalDayVolume:row.facts?.relativeVolume)}</td><td title={factProvenance(row.facts?.dollarVolume)}>{formatFact(row.facts?.dollarVolume)}</td>
 
         </tr>;})}</tbody>
       </table>
@@ -133,7 +133,7 @@ export function MarketMovers() {
   }, [refresh, extendedView,afterHours]);
 
   const result = afterHours ? state.result?.scope==="after-hours-snapshot"?state.result:null : Boolean(state.result?.scope) === extendedView && state.result?.scope!=="after-hours-snapshot" ? state.result : null;
-  const windowSlot = !afterHours && result?.status==="ok" && result.lastUpdated ? Math.floor(Date.parse(result.lastUpdated)/300_000) : null;
+  const windowSlot = result?.source!=="Saved session listings" && !afterHours && result?.status==="ok" && result.lastUpdated ? Math.floor(Date.parse(result.lastUpdated)/300_000) : null;
   useEffect(() => {
     if (windowSlot===null || !Number.isFinite(windowSlot)) return;
     const controller = new AbortController();
@@ -156,10 +156,11 @@ export function MarketMovers() {
     (row.securityType==="common-stock" || !/[.\-](W|WS|R|RT|U)$/.test(row.symbol)));
   const gainers=(result?.gainers??[]).filter(visibleSecurity);
   const losers=(result?.losers??[]).filter(visibleSecurity);
-  const rankingLabel=afterHours?"After hours · 15 min delay":currentSession==="regular"?(isLive?"Regular market open":"Regular market open · latest available data"):currentSession==="closed"?"Regular market closed":sessionLabel+" · regular market closed";
+  const rankingLabel=result?.source==="Saved session listings"?((result.session==="last-completed"?"Last completed regular session":result.session)+" · "+(result.sessionDate??"Unavailable")+" · as of "+time(result.lastUpdated)):afterHours?"After hours · 15 min delay":currentSession==="regular"?(isLive?"Regular market open":"Regular market open · latest available data"):currentSession==="closed"?"Regular market closed":sessionLabel+" · regular market closed";
   const displayed = extendedView||afterHours ? [...gainers, ...losers].sort((a, b) => Math.abs(b.percentChange)-Math.abs(a.percentChange)) : side==="gainer" ? gainers : losers;
   const selected=displayed.filter(row=>(row.symbol+" "+row.name).toLowerCase().includes(query.trim().toLowerCase()));
   return <div className="space-y-3">
+    <MarketFactsStrip context={result?.marketContext}/>
     <p className="terminal-toolbar-subtitle terminal-market-indicator" data-open={afterHours?currentSession==="after-hours":currentSession==="regular"}>{rankingLabel}</p>
     <div className="terminal-movers-toolbar">
       <div className="terminal-compact-tabs" role="group" aria-label="Mover direction">
@@ -170,7 +171,7 @@ export function MarketMovers() {
     </div>
     <MoversControls query={query} showSpecial={showSpecial} onQueryChange={setQuery} onShowSpecialChange={setShowSpecial} afterHours={afterHours} onAfterHoursChange={value=>setSide(value?"after-hours":"gainer")}/>
     {state.error && result?.status==="ok" && <p role="status" className="muted text-xs">Refresh failed. Showing the last retrieved ranking.</p>}
-    {extendedView && !isExtendedFresh ? <section className="panel p-4" role="status">
+    {extendedView && !isExtendedFresh && result?.status!=="ok" ? <section className="panel p-4" role="status">
       <p className="muted text-sm">{currentSession === "regular" || currentSession === "closed"
         ? "No extended-hours session open."
         : result?.reason ?? "Waiting for extended-hours observations."}</p>

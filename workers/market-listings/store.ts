@@ -10,7 +10,7 @@ type Head={etag:string;size:number;customMetadata?:Record<string,string>};
 type Body=Head&{arrayBuffer?:()=>Promise<ArrayBuffer>};
 export interface SnapshotBucket{head(key:string):Promise<Head|null>;get(key:string,options:{range:{offset:number;length:number};onlyIf:{etagMatches:string}}):Promise<Body|null>;put(key:string,body:Uint8Array,options:{customMetadata:Record<string,string>;onlyIf:{etagMatches:string}|{etagDoesNotMatch:string}}):Promise<Head|null>}
 type Range=[number,number];
-type Index={meta:SnapshotMeta;pages:Range[];all:Range;lookup?:Range[];peers?:Record<string,Range>};
+type Index={meta:SnapshotMeta;pages:Range[];all:Range;lookup?:Range[];peers?:Record<string,Range>;movers?:{gainers:Range;losers:Range}};
 const shardCount=256;
 export const snapshotIndexVersion="2";
 function shard(symbol:string){let h=2166136261;for(const c of symbol)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)%shardCount;}
@@ -37,7 +37,8 @@ export function encodeSnapshot(meta:SnapshotMeta,rows:SnapshotRow[]){
   }
  }
  const lookup=shards.map(add),peers=Object.fromEntries([...sectors].map(([sector,group])=>[sector,add(group)]));
- const index=compress({meta,pages,all,lookup,peers} satisfies Index);
+ const movers={gainers:add(rows.filter(r=>(r.session?.change??0)>0).sort((a,b)=>b.session!.change!-a.session!.change!||a.symbol.localeCompare(b.symbol)).slice(0,20).map(listing)),losers:add(rows.filter(r=>(r.session?.change??0)<0).sort((a,b)=>a.session!.change!-b.session!.change!||a.symbol.localeCompare(b.symbol)).slice(0,20).map(listing))};
+ const index=compress({meta,pages,all,lookup,peers,movers} satisfies Index);
  const bytes=Buffer.concat([index,...data]);if(bytes.length>maxObject)throw Error("Snapshot exceeds size limit");
  return {bytes,metadata:{session:meta.session,indexBytes:String(index.length),indexVersion:snapshotIndexVersion,generatedAt:meta.generatedAt,total:String(meta.total),covered:String(meta.covered)}};
 }
@@ -88,6 +89,10 @@ export async function repairSnapshotAssociations(bucket:SnapshotBucket,head:Head
 export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,secEnabled=true){
  const head=await readHead(bucket);if(!head)return null;
  const {index,read}=await readIndex(bucket,head),{meta,pages,all}=index;
+ if(params.get("mode")==="movers"){
+  const side=params.get("side");if(side!=="gainers"&&side!=="losers"||!index.movers)return null;
+  const rows=await read<SnapshotSymbolRow[]>(index.movers[side]);return {...meta,rows,page:1,pages:1,matches:rows.length};
+ }
  const symbolsParam=params.get("symbols"),peerSymbol=params.get("peer");
  if(symbolsParam!==null||peerSymbol!==null){
   if(symbolsParam!==null&&peerSymbol!==null||!index.lookup||index.lookup.length!==shardCount)return null;
