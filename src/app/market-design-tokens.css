@@ -473,3 +473,13 @@
  .radar-full-chart [data-full-workspace="true"] > .radar-indicator-picker { left:8px; width:calc(100% - 16px); }
  .radar-full-chart .radar-research-widget { bottom:98px; }
 }
+
+.radar-crosshair-alert { cursor:pointer; }
+.radar-crosshair-alert:focus-visible rect { stroke:var(--accent); stroke-width:2; }
+.radar-chart-alert-editor { position:absolute; top:46px; left:12px; z-index:20; display:grid; gap:10px; max-width:min(300px,calc(100% - 24px)); padding:16px; background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 6px 20px #0005; font-size:13px; }
+.radar-chart-alert-editor header { display:flex; justify-content:space-between; align-items:center; }
+.radar-chart-alert-editor label { display:grid; gap:4px; }
+.radar-chart-alert-editor input,.radar-chart-alert-editor select { min-width:0; padding:6px; border:1px solid var(--line); border-radius:6px; color:var(--ink); background:var(--surface); }
+.radar-chart-alert-status { position:absolute; bottom:28px; left:8px; z-index:3; padding:4px 8px; border-radius:6px; background:var(--panel); border:1px solid var(--line); font-size:12px; }
+.radar-alert-list { display:grid; gap:12px; padding:16px; }
+.radar-alert-list>div { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
