@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import type {CSSProperties} from "react";
+import {MarketSymbolRow} from "./market-symbol-row";
 import {CompanyLogo} from "./company-logo";
 import {useCurrency} from "./currency";
 import {useSessionQuoteReading} from "./use-session-quotes";
@@ -26,13 +27,13 @@ export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true
   <form action="/market-analysis" method="get" className="flex flex-wrap gap-2"><input type="hidden" name="mode" value={extended ? "extended" : "regular"}/><label className="flex-1 min-w-40"><span className="sr-only">Search all listings</span><input className="control terminal-theme-control w-full" defaultValue={query} name="q" maxLength={80} type="search" placeholder="Search ticker or company, e.g. MU"/></label><button type="submit" className="action">Search</button>{query&&<Link href={pageLink(1,"",extended)} prefetch={false} className="control">Clear</Link>}</form>
   {asOf&&<p className="studio-meta">Data as of <time dateTime={asOf}>{time(asOf)}</time> · SIP session {sessionDate}</p>}
   {reason&&<p role="status" className="muted">{reason}</p>}
-  {rows.length?<div className="studio-scroll" tabIndex={0} role="region" aria-label="US market listings and paper trades"><table className="data-table terminal-market-listings-table" style={{"--market-optional-columns":[showRelative,showCap,showSector,showTrend].filter(Boolean).length} as CSSProperties}>
+  {rows.length?<div className="studio-scroll radar-market-table-scroll" tabIndex={0} role="region" aria-label="US market listings"><table className="data-table terminal-market-listings-table radar-market-table" style={{"--market-optional-columns":[showRelative,showCap,showSector,showTrend].filter(Boolean).length} as CSSProperties}>
    <thead><tr>
     <th scope="col">Symbol</th><th scope="col">{extended?"Extended price":"Price"}</th>
     <th scope="col">Change % <details className="terminal-column-help"><summary aria-label="How change is calculated">ⓘ</summary><span>Completed-session SIP close compared with previous session close (split-adjusted).</span></details></th>
     <th scope="col" aria-sort={rows.some(row=>row.session)?"descending":undefined} title="Sorted by latest completed-session SIP volume">{rows.some(row=>row.session)?"Volume ↓":"Volume"}</th>
     {showRelative&&<th scope="col" title="Latest completed session versus the previous four completed sessions’ average volume">Relative volume</th>}
-    {showCap&&<th scope="col">Market cap</th>}{showSector&&<th scope="col">Sector</th>}{showTrend&&<th scope="col">5-day trend</th>}<th scope="col" aria-label="Paper trade"></th>
+    {showCap&&<th scope="col">Market cap</th>}{showSector&&<th scope="col">Sector</th>}{showTrend&&<th scope="col">5-day trend</th>}<th scope="col" aria-label="Full chart"></th>
    </tr></thead>
    <tbody>{rows.map(row=>{
     const q=quotes[row.symbol];
@@ -60,18 +61,18 @@ export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true
     const feedLabel=feed === "delayed_sip" ? "Delayed SIP" : feed === "overnight" ? "Overnight feed" : feed ? "IEX" : null;
     const indicative=!verified && extended && extendedQuote?.priceKind === "indicative-midpoint";
     const stale=extended ? observation?.status==="stale" : !sessionOpen || currentRegular?.status==="stale";
-    return <tr key={row.symbol}>
-      <th scope="row"><Link href={"/chart/"+encodeURIComponent(row.symbol)} prefetch={false} title={row.name} aria-label={row.symbol+" "+row.name} className="flex items-center gap-2"><CompanyLogo symbol={row.symbol} size={24}/><strong>{row.symbol}</strong></Link></th>
+    return <MarketSymbolRow key={row.symbol}>
+      <th scope="row"><Link href={"/stocks/"+encodeURIComponent(row.symbol)} prefetch={false} title={row.name} aria-label={row.symbol+" "+row.name} className="radar-market-identity"><CompanyLogo symbol={row.symbol} size={24}/><span><strong>{row.symbol}</strong><small>{row.name}</small></span></Link></th>
       <td className="tabular-nums">{completed?format(completed.close):verified?format(verified.close):observedPrice!=null?format(observedPrice):"Unavailable"}
        {completed?<small className="muted block market-session-label">Last session · {completed.date}</small>:observedAt?<small className="muted block">{[!sessionOpen&&!extended?"Last session":null,indicative?"Indicative":null,feedLabel,stale&&extended?"Stale":null,dailyOnly?observedAt.slice(0,10):time(observedAt)].filter(Boolean).join(" · ")}</small>:null}</td>
-      <td className="studio-numeric" data-tone={change===null?undefined:change>0?"positive":change<0?"negative":undefined}>{formatSessionChange(change)}</td>
+      <td className="studio-numeric" data-move={change===null||change===0?undefined:change>0?"up":"down"} data-tone={change===null?undefined:change>0?"positive":change<0?"negative":undefined}>{formatSessionChange(change)}</td>
       <td>{row.session?.volume!=null?volume.format(row.session.volume):daily?.volume!=null?volume.format(daily.volume):"Unavailable"}</td>
       {showRelative&&<td>{row.session?.relativeVolume!=null?row.session.relativeVolume.toFixed(2)+"×":"Unavailable"}</td>}
       {showCap&&<td title={row.marketCapAsOf?"Estimated from SEC shares reported "+row.marketCapAsOf:undefined}>{row.etf?"—":row.marketCap!=null&&(currency==="USD"||rate)?capFormat.format(currency==="USD"?row.marketCap:row.marketCap*rate!.rate):"Unavailable"}</td>}
       {showSector&&<td>{row.etf?"ETF":row.sector??"Unavailable"}</td>}
       {showTrend&&<td>{spark?<svg width="72" height="24" viewBox="0 0 72 24" role="img" aria-label={row.symbol+" five completed sessions"}><polyline points={spark} fill="none" stroke="var(--accent)" strokeWidth="1.5"/></svg>:"Unavailable"}</td>}
-      <td className="terminal-market-action-cell">{normalizeSymbol(row.symbol)?<Link href={"/portfolio?symbol="+encodeURIComponent(row.symbol)} prefetch={false} className="terminal-market-trade" aria-label={"Paper trade "+row.symbol} title="Paper trade"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V4h6v3M4 12h16m-8 0v4"/></svg></Link>:null}</td>
-    </tr>;
+      <td className="terminal-market-action-cell">{normalizeSymbol(row.symbol)?<Link href={"/chart/"+encodeURIComponent(row.symbol)} prefetch={false} className="terminal-market-trade radar-market-chart-link" aria-label={"Full chart "+row.symbol} title="Full chart"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M3 3v18h18M6 16l5-6 4 3 6-8"/></svg></Link>:null}</td>
+    </MarketSymbolRow>;
    })}</tbody>
   </table></div>:snapshotOnly&&!asOf?null:<p className="studio-empty">No matching listings available.</p>}
   {total>0&&<nav className="flex flex-wrap items-center justify-between gap-2" aria-label="Market listing pages"><span className="studio-meta">{(page-1)*MARKET_PAGE_SIZE+1}–{Math.min(page*MARKET_PAGE_SIZE,total)} of {total.toLocaleString("en-US")}</span><div className="flex items-center gap-2">{page>1&&<Link href={pageLink(page-1,query,extended)} prefetch={false} className="control">Previous</Link>}<span>Page {page} of {pages}</span>{page<pages&&<Link href={pageLink(page+1,query,extended)} prefetch={false} className="control">Next</Link>}</div></nav>}

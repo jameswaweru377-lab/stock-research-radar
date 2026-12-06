@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { TerminalMarketTabs } from "@/components/terminal-market-tabs";
 import { CompanyLogo } from "@/components/company-logo";
+import { MarketSymbolRow } from "@/components/market-symbol-row";
 import { MarketListingsView } from "@/components/market-listings";
 import { readListingPage,readListingScreen } from "@/lib/market/listing-snapshot.server";
 import { lastCompletedSipSession } from "@/lib/studio/market-session";
@@ -120,18 +121,18 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
           {view.financial && <p className={styles.message}>{snapshot?.financialAvailable
             ? "SEC financial evidence is available as issuers complete screening. Dates refer to the latest evidence period."
             : "Stored SEC financial evidence is unavailable."}</p>}
-          {table.rows.length > 0 ? <div className={styles.scroll}>
-            <table className={styles.table}>
+          {table.rows.length > 0 ? <div className={styles.scroll+" radar-market-table-scroll"}>
+            <table className={styles.table+" radar-market-table"}>
               <caption className="sr-only">{preset.label} · {view.label}</caption>
               <thead><tr>{sortable("symbol", "Symbol")}
                 {view.columns.map(key => sortable(key, columns[key].label))}
                 {view.financial && <th scope="col">Evidence period</th>}
               </tr></thead>
-              <tbody>{table.rows.map(row => <tr key={listingKey(row)}>
-                <th scope="row"><Link className="terminal-market-symbol" title={row.name} aria-label={row.symbol+" "+row.name} href={"/chart/" + encodeURIComponent(row.symbol)} prefetch={false}><CompanyLogo symbol={row.symbol} size={22}/>{row.symbol}</Link></th>
+              <tbody>{table.rows.map(row => <MarketSymbolRow key={listingKey(row)}>
+                <th scope="row"><Link className="radar-market-identity" title={row.name} aria-label={row.symbol+" "+row.name} href={"/stocks/" + encodeURIComponent(row.symbol)} prefetch={false}><CompanyLogo symbol={row.symbol} size={24}/><span><strong>{row.symbol}</strong><small>{row.name}</small></span></Link></th>
                 {view.columns.map(key => <td key={key}>{valueDisplay(key, columns[key].read(row))}</td>)}
                 {view.financial && <td>{row.financial?.asOf ?? "—"}</td>}
-              </tr>)}</tbody>
+              </MarketSymbolRow>)}</tbody>
             </table>
           </div> : <p className={styles.message} role="status">{!snapshot ? "Listings are being prepared." : "No covered listings match these filters."}</p>}
         </>}

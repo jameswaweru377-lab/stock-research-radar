@@ -344,3 +344,13 @@
 .radar-peer-cards{display:flex;gap:12px;overflow:auto;scroll-snap-type:x mandatory;scrollbar-width:thin}.radar-peer-cards>a{flex:0 0 176px;min-width:0;display:grid;gap:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:12px;scroll-snap-align:start}.radar-peer-cards>a>div{display:flex;gap:8px;align-items:center}.radar-peer-cards small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 
 .radar-overview-identity>[data-brand]>span{font-size:48px}@media(max-width:600px){.radar-overview-identity>[data-brand]>span{font-size:24px}}
+
+/* Both market tables share one density; preserve local snapshot paging and sticky columns. */
+.radar-market-symbol-row{cursor:pointer}
+.radar-market-main .radar-market-table .radar-market-identity,.radar-main .radar-market-table .radar-market-identity{min-width:0}
+.radar-main .radar-market-table .radar-market-chart-link{width:28px;height:28px;min-height:28px;padding:2px}
+.radar-main .radar-market-table .market-session-label{white-space:nowrap;font-size:11px;line-height:12px}
+.radar-main .radar-market-table thead th{position:sticky;top:0}
+.radar-market-table [data-move=up]{color:var(--green)}
+.radar-market-table [data-move=down]{color:var(--terracotta)}
+@media(max-width:700px){.radar-main .terminal-market-listings-table.radar-market-table{width:calc(535px + var(--market-optional-columns,0) * 108px)}.radar-main .terminal-market-listings-table.radar-market-table th:nth-child(1){width:138px}.radar-main .terminal-market-listings-table.radar-market-table th:nth-child(2){width:150px}}

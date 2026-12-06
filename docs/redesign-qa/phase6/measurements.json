@@ -1,0 +1,28 @@
+[
+  {
+    "width": 1440,
+    "height": 900,
+    "row": 40,
+    "font": "14px",
+    "sticky": "sticky",
+    "logo": 24,
+    "overview": "/stocks/NVDA",
+    "chart": "/chart/NVDA",
+    "pageWidth": 1440,
+    "clicked": "stocks/NVDA",
+    "errors": []
+  },
+  {
+    "width": 390,
+    "height": 844,
+    "row": 40,
+    "font": "14px",
+    "sticky": "sticky",
+    "logo": 24,
+    "overview": "/stocks/NVDA",
+    "chart": "/chart/NVDA",
+    "pageWidth": 390,
+    "clicked": "stocks/NVDA",
+    "errors": []
+  }
+]
