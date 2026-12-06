@@ -1,6 +1,6 @@
 # Stock Research Radar UI Polish Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax.
 
 **Goal:** Improve the Stock Research Radar navigation, overview density, mover filters and intervals, and stock-chart workspace without increasing unnecessary market-data requests.
 
@@ -45,10 +45,10 @@
 - The utility order is profile, Settings, theme, Notifications, with Notifications at the far right.
 - The Markets tabs use icon-only US flag and orange Bitcoin marks with accessible labels.
 
-- [ ] Write failing tests for removal of the Research menu, utility ordering, and absence of the Overview refresh/status strip.
-- [ ] Run the targeted tests and confirm they fail for the expected missing behavior.
-- [ ] Implement the header, overview and market-tab changes.
-- [ ] Run the targeted tests and confirm they pass.
+- [x] Write failing tests for removal of the Research menu, utility ordering, and absence of the Overview refresh/status strip.
+- [x] Run the targeted tests and confirm they fail for the expected missing behavior.
+- [x] Implement the header, overview and market-tab changes.
+- [x] Run the targeted tests and confirm they pass.
 
 ### Task 2: Movers controls and short-interval returns
 
@@ -68,10 +68,10 @@
 - Put the existing warrants/rights inclusion toggle inside a Filter dropdown. Keep search left and Filter right.
 - Keep opening-activity limitations concise and display active risk states with a red alert marker.
 
-- [ ] Add failing tests for exact 1m and 2m returns, missing baselines, visible window columns, and the Filter dropdown.
-- [ ] Run the targeted tests and confirm they fail for the expected missing behavior.
-- [ ] Implement the batched one-minute window calculation and the Movers UI changes without adding polling.
-- [ ] Run the targeted tests and confirm they pass.
+- [x] Add failing tests for exact 1m and 2m returns, missing baselines, visible window columns, and the Filter dropdown.
+- [x] Run the targeted tests and confirm they fail for the expected missing behavior.
+- [x] Implement the batched one-minute window calculation and the Movers UI changes without adding polling.
+- [x] Run the targeted tests and confirm they pass.
 
 ### Task 3: Chart workspace and drawing tools
 
@@ -95,14 +95,14 @@
 - Reduce desktop chart controls to compact sizing while preserving 44px mobile touch targets.
 - Increase default candle spacing modestly for normal intervals without changing OHLC values or loaded history.
 
-- [ ] Add failing tests for the analysis toolbar, risk-panel collapse control, default drawing visibility and normal-interval candle spacing.
-- [ ] Run the targeted tests and confirm they fail for the expected missing behavior.
-- [ ] Implement the chart layout, controls and responsive styles.
-- [ ] Run the targeted tests and confirm they pass.
+- [x] Add failing tests for the analysis toolbar, risk-panel collapse control, default drawing visibility and normal-interval candle spacing.
+- [x] Run the targeted tests and confirm they fail for the expected missing behavior.
+- [x] Implement the chart layout, controls and responsive styles.
+- [x] Run the targeted tests and confirm they pass.
 
 ### Task 4: Whole-branch verification
 
-- [ ] Run GitHub Actions `Radar CI` for the pull request.
-- [ ] Verify typecheck, lint, Vitest, Next.js build, Worker dry-run and Python unit tests.
-- [ ] Review the full branch diff and confirm no secrets, settings changes, new polling loops or deployment changes.
-- [ ] Report the PR and verification results. Leave merge and deployment to the owner.
+- [x] Run GitHub Actions `Radar CI` for the pull request.
+- [x] Verify typecheck, lint, Vitest, Next.js build, Worker dry-run and Python unit tests.
+- [x] Review the full branch diff and confirm no secrets, settings changes, new polling loops or deployment changes.
+- [x] Report the PR and verification results. Leave merge and deployment to the owner.
