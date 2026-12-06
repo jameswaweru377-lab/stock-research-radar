@@ -54,7 +54,10 @@ export function SiteShell({children}:{children:React.ReactNode}) {
   if(path==="/login") return <>{children}</>;
   const title = items.find(item => current(path,item.href))?.label ?? (path === "/account" ? "Settings" : undefined);
   return <div className="radar-shell" data-terminal-page={title} data-sidebar-collapsed={collapsed}>
-    <aside id="terminal-sidebar" className="terminal-sidebar" aria-label="Main navigation">
+    <aside id="terminal-sidebar" className="terminal-sidebar" aria-label="Main navigation" onDoubleClick={event => {
+      if (collapsed && window.matchMedia("(min-width: 1101px)").matches &&
+          event.target instanceof Element && !event.target.closest("a,button")) toggleSidebar();
+    }}>
       <Link href="/" className="terminal-brand">
         <span className="terminal-brand-mark"><svg viewBox="0 0 28 28" fill="currentColor" aria-hidden="true"><rect x="1" y="16" width="4" height="11" rx="1"/><rect x="8" y="9" width="4" height="18" rx="1"/><rect x="15" y="2" width="4" height="25" rx="1"/><rect x="22" y="12" width="4" height="15" rx="1"/></svg></span>
         <span className="terminal-brand-name">Stock<br/>Research Radar</span>

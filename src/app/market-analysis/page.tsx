@@ -63,15 +63,13 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
       catalog?.status === "ok" ? "SEC exchange directory" : undefined;
     const listings=pageMarketListings(records,q,Number(raw.page??1));
     return <div className="terminal-markets space-y-3">
-      <TerminalMarketTabs market="stocks"/>
       <h1 className="sr-only">Markets</h1>
-      <header className="terminal-market-status">
-        <strong data-open={isOpen}>{isOpen ? "Regular session open" : "Regular session closed"}</strong>
-        <Link className="control" href="/market-analysis?mode=history" prefetch={false}>Last completed session</Link>
+      <TerminalMarketTabs market="stocks" actions={<>
+        <Link href="/market-analysis?mode=history" prefetch={false}>Last completed session</Link>
         {extended
-          ? <Link className="control" href="/market-analysis?mode=regular" prefetch={false}>Regular-session listings</Link>
-          : <Link className="control" href="/market-analysis?mode=extended" prefetch={false}>Extended hours</Link>}
-      </header>
+          ? <Link href="/market-analysis" prefetch={false}>Regular listings</Link>
+          : <Link href="/market-analysis?mode=extended" prefetch={false}>Extended hours</Link>}
+      </>}/>
       <MarketListings {...listings} sessionOpen={isOpen} extended={extended} query={q} catalogCount={records.length}
         source={source} reason={source ? undefined : "The US listing directory is temporarily unavailable."}/>
     </div>;
@@ -111,17 +109,13 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
 
   return <div className={styles.screener + " terminal-markets"}>
     <h1 className="sr-only">Markets</h1>
-    <TerminalMarketTabs market="stocks"/>
-    <header className="terminal-market-status">
-      <strong data-open={isOpen}>{isOpen ? "Regular session open" : "Regular session closed"}</strong>
-      <span>{market.asOf ? <>Completed session <time dateTime={market.asOf}>{market.asOf}</time> · {market.source}</> : "No confirmed completed-session prices"}</span>
-      <Link className="control" href="/market-analysis?mode=regular" prefetch={false}>Regular-session listings</Link>
-      <Link className="control" href="/market-analysis?mode=extended" prefetch={false}>Extended hours</Link>
-    </header>
-
+    <TerminalMarketTabs market="stocks" actions={<>
+      <Link href="/market-analysis" prefetch={false}>Regular listings</Link>
+      <Link href="/market-analysis?mode=extended" prefetch={false}>Extended hours</Link>
+    </>}/>
     <section className="terminal-market-reference" aria-label="Market benchmark">
       <div><p>S&amp;P 500 tracker · {market.benchmark}</p><strong>{valueDisplay("change", market.benchmarkReturn)}</strong></div>
-      <span>{rows.size.toLocaleString("en-US")} listings · {market.coverage.aligned.toLocaleString("en-US")} with comparable prices</span>
+      <span>{market.asOf && <><time dateTime={market.asOf}>{market.asOf}</time> · </>}{rows.size.toLocaleString("en-US")} listings · {market.coverage.aligned.toLocaleString("en-US")} with comparable prices</span>
     </section>
 
     <nav className="terminal-tab-strip" aria-label="Screener table views">

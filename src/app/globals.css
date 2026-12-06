@@ -763,8 +763,6 @@ body {
 /* Radar Pro: approved chart-first workspace. Full bleed, responsive, honest provenance. */
 .radar-main.wrap:has(.radar-pro-page){width:100%;padding:0;max-width:none;}
 .radar-pro-page{--chart-tool:var(--accent);width:100%;min-width:0;background:var(--panel);}
-:root[data-theme="dark"] .radar-pro-page{--panel:#0d0e10;--soft:#111214;--surface:#191b1d;--line:#282a2d;--sub:#b1b5b9;--ink:#f4f5f6;--accent:#36e080;--accent-tint:#10281e;}
-:root:not([data-theme="dark"]) .radar-pro-page{--panel:#fff;--soft:#f7f8f8;--surface:#eef1f0;--line:#dedfe0;--sub:#62676c;--ink:#181b1e;--accent:#08794a;--accent-tint:#e6f4ec;}
 .radar-pro-instrument{display:flex;align-items:center;gap:12px;padding:12px 19px;min-height:62px;border-bottom:1px solid var(--line);flex-wrap:wrap;background:var(--panel);}
 .radar-pro-instrument-identity{display:flex;align-items:center;gap:10px;min-width:0;}
 .radar-pro-instrument h1{font-size:clamp(17px,1.55vw,24px);font-weight:730;letter-spacing:-.03em;line-height:1.15;}

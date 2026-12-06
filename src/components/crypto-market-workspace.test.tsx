@@ -20,6 +20,7 @@ describe("cryptocurrencies navigation",()=>{
     expect(html).toContain("Crypto one-minute strategy validation");
     expect(html).toContain("Load 1m validation history");
     expect(html).not.toContain('aria-label="Cryptocurrency markets"');
+    expect(html).toMatch(/aria-pressed="true"[^>]*>1m<\/button>/);
     for(const label of ["1 tick","1s","5s","15s","1m","5m","15m","1h"]) expect(html).toContain(">"+label+"</button>");
   });
 });

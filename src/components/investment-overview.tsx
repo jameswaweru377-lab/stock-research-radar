@@ -118,7 +118,7 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
       </details><Link href="/my-investment" className={styles.more}>Open My Investment →</Link>
     </section>
     {paper}
-    <section className={`${styles.panel} ${styles.investmentHeatmap}`} aria-label="My investment heatmap" data-terminal-heatmap style={{gridColumn:"1 / -1"}}>
+    <section className={`${styles.panel} ${styles.investmentHeatmap}`} aria-label="My investment heatmap" data-terminal-heatmap>
       <div className={heat.mapHeading}><h2>My Investment Heatmap <small>({sessionReading.isCurrentSession ? "Regular session" : "Last observation"})</small></h2><Link href="/my-investment">All holdings →</Link></div>
 
       {tiles.length?<div className={heat.investmentTreemapGrid}>{tileRows.map((row,rowIndex)=><div className={heat.investmentTreemapRow} key={rowIndex}>{row.map(({tile:{row,change,asOf,index},weight})=>{
