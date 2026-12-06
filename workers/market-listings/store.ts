@@ -2,6 +2,7 @@ import {gzipSync,gunzipSync} from "node:zlib";
 import {MARKET_PAGE_SIZE,pageMarketListings} from "../../src/lib/market/listing-browser";
 import {screenMarket,parseMarketQuery} from "../../src/lib/studio/market-screener";
 import type {SnapshotMeta,SnapshotRow,SnapshotSymbolRow} from "../../src/lib/market/listing-snapshot";
+import type {SecListingAssociation} from "../../src/lib/sec/discovery-catalog-data";
 const key="market-listings-v1";
 const maxObject=16*1024*1024;
 // Minimal structural interface permits deterministic tests without a cloud binding.
@@ -63,6 +64,26 @@ async function readIndex(bucket:SnapshotBucket,head:Head){
 export async function upgradeSnapshotIndex(bucket:SnapshotBucket,head:Head){
  const {index,read}=await readIndex(bucket,head);
  return {meta:index.meta,stored:await publishSnapshot(bucket,index.meta,await read<SnapshotRow[]>(index.all),head)};
+}
+/** Scheduled/admin repair only. Keep the same completed session and quote generation.
+ * Do not fetch SEC catalog again once the snapshot has verified associations. */
+export async function repairSnapshotAssociations(bucket:SnapshotBucket,head:Head,load:()=>Promise<SecListingAssociation[]>){
+ const {index,read}=await readIndex(bucket,head);
+ if(index.meta.source.includes("SEC associations"))return {meta:index.meta,stored:false};
+ const associations=await load();
+ if(!associations.length)return {meta:index.meta,stored:false};
+ const bySymbol=new Map(associations.map(row=>[row.symbol,row]));
+ const rows=await read<SnapshotRow[]>(index.all);
+ let attached=0;
+ const updated=rows.map(row=>{
+  const association=bySymbol.get(row.symbol);
+  if(!association||association.exchange.toUpperCase()!==row.exchange.toUpperCase()||!/^\d{10}$/.test(association.cik)||association.cik==="0000000000")return row;
+  attached++;return {...row,screen:{...row.screen,cik:association.cik}};
+ });
+ if(!attached)throw Error("SEC association repair matched no listings");
+ const meta={...index.meta,source:"Nasdaq Trader / SEC associations / Alpaca SIP split-adjusted daily"};
+ const {bytes,metadata}=encodeSnapshot(meta,updated);
+ return {meta,stored:!!await bucket.put(key,bytes,{customMetadata:metadata,onlyIf:{etagMatches:head.etag}})};
 }
 export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams){
  const head=await readHead(bucket);if(!head)return null;

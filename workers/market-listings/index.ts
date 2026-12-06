@@ -1,7 +1,8 @@
 import {WorkerEntrypoint} from "cloudflare:workers";
 import {timingSafeEqual} from "node:crypto";
-import {buildSnapshot,type Env} from "./snapshot";
-import {publishSnapshot,readHead,readSnapshot,upgradeSnapshotIndex,snapshotIndexVersion,type SnapshotBucket} from "./store";
+import {buildSnapshot,loadSecAssociations,type Env} from "./snapshot";
+import {publishSnapshot,readHead,readSnapshot,upgradeSnapshotIndex,repairSnapshotAssociations,snapshotIndexVersion,type SnapshotBucket} from "./store";
+import {sharedSecLimiterConfigured} from "../../src/lib/sec/shared-limiter";
 import {lastCompletedSipSession} from "../../src/lib/studio/market-session";
 type Bindings=Env & {LISTINGS:SnapshotBucket};
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
@@ -13,7 +14,11 @@ export async function refresh(env:Bindings,now=new Date()){
   const previous=await readHead(env.LISTINGS),session=lastCompletedSipSession(now);
   if(!session)return {status:"unchanged",session};
   if(previous?.customMetadata?.session&&previous.customMetadata.session>=session){
-   if(previous.customMetadata.indexVersion===snapshotIndexVersion)return {status:"unchanged",session};
+   if(previous.customMetadata.indexVersion===snapshotIndexVersion){
+    if(!sharedSecLimiterConfigured(env))return {status:"unchanged",session};
+    const repair=await repairSnapshotAssociations(env.LISTINGS,previous,()=>loadSecAssociations(env,fetch,now));
+    return {status:repair.stored?"reindexed":"unchanged",session};
+   }
    const {meta,stored}=await upgradeSnapshotIndex(env.LISTINGS,previous);
    return {status:stored?"reindexed":"unchanged",...meta,requests:0};
   }

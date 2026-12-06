@@ -1,5 +1,5 @@
 import {expect,it,vi} from "vitest";
-import {encodeSnapshot,publishSnapshot,readSnapshot,upgradeSnapshotIndex,type SnapshotBucket} from "./store";
+import {encodeSnapshot,publishSnapshot,readSnapshot,upgradeSnapshotIndex,repairSnapshotAssociations,type SnapshotBucket} from "./store";
 import {buildSnapshot} from "./snapshot";
 import type {SnapshotMeta,SnapshotRow} from "../../src/lib/market/listing-snapshot";
 import {gzipSync,gunzipSync} from "node:zlib";
@@ -54,4 +54,15 @@ it("upgrades the already-published v1 snapshot atomically without calling any pr
  expect(f.head().customMetadata?.indexVersion).toBe("2");
  expect(await readSnapshot(f.bucket,new URLSearchParams({page:"1"}))).toEqual(before);
  expect(await readSnapshot(f.bucket,new URLSearchParams({peer:"X0"}))).toMatchObject({rows:[{symbol:"X0",session:{close:100}}]});
+});
+
+it("repairs missing SEC associations on the existing snapshot without changing quote data or fetching twice",async()=>{
+ const f=bucketFixture(),before=await readSnapshot(f.bucket,new URLSearchParams({page:"1"}));
+ const catalog=vi.fn(async()=>[{symbol:"X1",name:"Example 1",exchange:"Nasdaq",cik:"0000123456"}]);
+ expect(await repairSnapshotAssociations(f.bucket,f.head(),catalog)).toMatchObject({stored:true});
+ expect(await readSnapshot(f.bucket,new URLSearchParams({symbols:"X1"}))).toMatchObject({rows:[{symbol:"X1",cik:"0000123456",session:rows[1].session}]});
+ const after=await readSnapshot(f.bucket,new URLSearchParams({page:"1"}));
+ expect(after).toMatchObject({rows:before&&"rows" in before?before.rows:[]});
+ expect(await repairSnapshotAssociations(f.bucket,f.head(),catalog)).toMatchObject({stored:false});
+ expect(catalog).toHaveBeenCalledTimes(1);
 });

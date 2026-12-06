@@ -15,8 +15,9 @@ it("requires NVDA with current session data in search, not a generic 200",()=>{
 it("verifies exact quote equality between search and the new bounded index",()=>{
  const row={symbol:"NVDA",sector:"Technology",session:{date:session,close:138.81,change:-7.81,volume:345830000}};
  const search={generatedAt:session+"T21:30:00Z",rows:[row]};
- const detail={lookupVersion:2,session,generatedAt:search.generatedAt,rows:[row],peers:[{symbol:"AMD",sector:"Technology"}]};
- expect(verifyLookup(detail,search,session)).toMatchObject({quoteParity:true,peerCount:1});
+ const detail={lookupVersion:2,session,generatedAt:search.generatedAt,rows:[{...row,cik:"0001045810"}],peers:[{symbol:"AMD",sector:"Technology"}]};
+ expect(verifyLookup(detail,search,session)).toMatchObject({quoteParity:true,secAssociation:true,peerCount:1});
  expect(()=>verifyLookup({...detail,rows:[{...row,session:{...row.session,close:136.52}}]},search,session)).toThrow();
+ expect(()=>verifyLookup({...detail,rows:[row]},search,session)).toThrow("NVDA SEC association");
  expect(()=>verifyLookup({...detail,lookupVersion:1},search,session)).toThrow();
 });

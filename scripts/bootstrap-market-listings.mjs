@@ -43,6 +43,8 @@ async function prepare(){
 }
 function deploy(){
  const names=["ALPACA_API_KEY","ALPACA_API_SECRET","MARKET_LISTINGS_REFRESH_TOKEN","MARKET_LISTINGS_HEALTH_TOKEN"];
+ const missingSec=["RADAR_SEC_LIMIT_TOKEN","SEC_USER_AGENT","SUPABASE_URL","SUPABASE_PUBLISHABLE_KEY"].filter(name=>!process.env[name]);
+ if(missingSec.length)throw Error("Missing SEC association configuration: "+missingSec.join(", "));
  const secrets={};for(const name of names){if(!process.env[name])throw Error("Missing "+name);secrets[name]=process.env[name];}
  for(const name of ["RADAR_SEC_LIMIT_TOKEN","SEC_USER_AGENT","SUPABASE_URL","SUPABASE_PUBLISHABLE_KEY","RADAR_STUDIO_REPORT_TOKEN"])if(process.env[name])secrets[name]=process.env[name];
  if(secrets.SUPABASE_URL&&secrets.SUPABASE_PUBLISHABLE_KEY&&secrets.RADAR_STUDIO_REPORT_TOKEN)secrets.RADAR_STUDIO_REPORT_ENABLED="true";
@@ -57,7 +59,8 @@ export function verifyPage(data,expected,{search=false}={}){
 export function verifyLookup(data,search,expected){
  const row=search?.rows?.find(row=>row.symbol==="NVDA"),found=data?.rows?.[0];
  if(data?.lookupVersion!==2||data.session!==expected||data.generatedAt!==search.generatedAt||!Array.isArray(data.rows)||data.rows.length!==1||found?.symbol!=="NVDA"||!row?.session||found.session?.date!==expected||found.session.close!==row.session.close||found.session.change!==row.session.change||found.session.volume!==row.session.volume||!Array.isArray(data.peers)||data.peers.length>8||data.peers.some(p=>p.symbol==="NVDA"||p.sector!==found.sector)||new Set(data.peers.map(p=>p.symbol)).size!==data.peers.length)throw Error("Snapshot symbol lookup or sector peer verification failed");
- return {lookupVersion:2,quoteParity:true,peerCount:data.peers.length};
+ if(found.cik!=="0001045810")throw Error("NVDA SEC association is missing or incorrect");
+ return {lookupVersion:2,quoteParity:true,secAssociation:true,peerCount:data.peers.length};
 }
 async function bootstrap(){
  const refresh=token("MARKET_LISTINGS_REFRESH_TOKEN"),health=token("MARKET_LISTINGS_HEALTH_TOKEN");
