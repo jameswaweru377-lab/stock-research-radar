@@ -7,6 +7,8 @@ import {lastCompletedSipSession} from "../src/lib/studio/market-session.ts";
 const origin="https://radar-market-listings.jameswaweru377.workers.dev";
 const bucket="radar-market-listings";
 const required=["CLOUDFLARE_API_TOKEN","CLOUDFLARE_ACCOUNT_ID","ALPACA_API_KEY","ALPACA_API_SECRET","MARKET_LISTINGS_REFRESH_TOKEN","MARKET_LISTINGS_HEALTH_TOKEN","RADAR_HEALTH_TOKEN"];
+const secNames=["RADAR_SEC_LIMIT_TOKEN","SEC_USER_AGENT","SUPABASE_URL","SUPABASE_PUBLISHABLE_KEY"];
+export const missingSecConfig=(env)=>secNames.filter(name=>!env[name]?.trim());
 const config="workers/market-listings/wrangler.toml";
 function token(name){const value=process.env[name];if(!value||! /^[A-Za-z0-9_-]{32,200}$/.test(value))throw Error("Missing or invalid "+name);return value;}
 function preflight(){for(const name of required)if(!process.env[name])throw Error("Missing GitHub secret: "+name);
@@ -16,7 +18,7 @@ function preflight(){for(const name of required)if(!process.env[name])throw Erro
 export function cloudflareFailure(operation,status,body){
  const redact=value=>{
   let out=String(value??"");
-  for(const name of required){const secret=process.env[name];if(secret)out=out.split(secret).join("[REDACTED]");}
+  for(const name of [...required,...secNames,"RADAR_STUDIO_REPORT_TOKEN"]){const secret=process.env[name];if(secret)out=out.split(secret).join("[REDACTED]");}
   return out.replace(/Bearer\s+[^\s,;]+/gi,"Bearer [REDACTED]").replace(/[\x00-\x1f\x7f]/g," ").slice(0,500);
  };
  const errors=Array.isArray(body?.errors)?body.errors.slice(0,5).map(error=>{
@@ -41,13 +43,22 @@ async function prepare(){
  const result=await verified.json();if(result.result?.name!==bucket||result.result?.storage_class!=="Standard")throw Error("Bucket is not verified Standard storage");
  console.log("R2 Standard bucket verified");
 }
-function deploy(){
+export function deploymentSecrets(env,warn=console.warn){
  const names=["ALPACA_API_KEY","ALPACA_API_SECRET","MARKET_LISTINGS_REFRESH_TOKEN","MARKET_LISTINGS_HEALTH_TOKEN"];
- const missingSec=["RADAR_SEC_LIMIT_TOKEN","SEC_USER_AGENT","SUPABASE_URL","SUPABASE_PUBLISHABLE_KEY"].filter(name=>!process.env[name]);
- if(missingSec.length)throw Error("Missing SEC association configuration: "+missingSec.join(", "));
- const secrets={};for(const name of names){if(!process.env[name])throw Error("Missing "+name);secrets[name]=process.env[name];}
- for(const name of ["RADAR_SEC_LIMIT_TOKEN","SEC_USER_AGENT","SUPABASE_URL","SUPABASE_PUBLISHABLE_KEY","RADAR_STUDIO_REPORT_TOKEN"])if(process.env[name])secrets[name]=process.env[name];
- if(secrets.SUPABASE_URL&&secrets.SUPABASE_PUBLISHABLE_KEY&&secrets.RADAR_STUDIO_REPORT_TOKEN)secrets.RADAR_STUDIO_REPORT_ENABLED="true";
+ const missingSec=missingSecConfig(env);
+ const secrets={};for(const name of names){if(!env[name])throw Error("Missing "+name);secrets[name]=env[name];}
+ // Explicit false overrides retained secrets from any previous Worker deployment.
+ secrets.RADAR_SEC_ASSOCIATIONS_ENABLED=String(!missingSec.length);
+ secrets.RADAR_STUDIO_REPORT_ENABLED="false";
+ if(missingSec.length)warn("::warning::SEC associations disabled; missing configuration: "+missingSec.join(", "));
+ else{
+  for(const name of secNames)secrets[name]=env[name];
+  if(env.RADAR_STUDIO_REPORT_TOKEN){secrets.RADAR_STUDIO_REPORT_TOKEN=env.RADAR_STUDIO_REPORT_TOKEN;secrets.RADAR_STUDIO_REPORT_ENABLED="true";}
+ }
+ return secrets;
+}
+function deploy(){
+ const secrets=deploymentSecrets(process.env);
  const dir=mkdtempSync(join(tmpdir(),"radar-listings-"));
  try{const path=join(dir,"secrets.json");writeFileSync(path,JSON.stringify(secrets),{mode:0o600});execFileSync("npx",["--no-install","wrangler","deploy","--config",config,"--secrets-file",path],{stdio:"inherit"});}
  finally{rmSync(dir,{recursive:true,force:true});}
@@ -56,11 +67,12 @@ export function verifyPage(data,expected,{search=false}={}){
  if(data?.version!==1||data.session!==expected||!Number.isFinite(Date.parse(data.generatedAt))||!Number.isSafeInteger(data.total)||data.total<10000||data.total>25000||!Number.isSafeInteger(data.covered)||data.covered>data.total||data.covered/data.total<0.4||data.page!==1||!Array.isArray(data.rows)||data.rows.length!==Math.min(30,data.matches)||(!search&&(data.matches!==data.total||data.pages!==Math.ceil(data.total/30)))||!data.rows.some(row=>row.session?.date===expected&&row.session?.close>0)||search&&!data.rows.some(row=>row.symbol==="NVDA"&&row.session?.date===expected))throw Error("Invalid snapshot date, coverage, or page/search rows");
  return {session:data.session,generatedAt:data.generatedAt,total:data.total,covered:data.covered,coveragePercent:100*data.covered/data.total,requests:data.requests,rows:data.rows.length};
 }
-export function verifyLookup(data,search,expected){
+export function verifyLookup(data,search,expected,{secEnabled=true}={}){
  const row=search?.rows?.find(row=>row.symbol==="NVDA"),found=data?.rows?.[0];
  if(data?.lookupVersion!==2||data.session!==expected||data.generatedAt!==search.generatedAt||!Array.isArray(data.rows)||data.rows.length!==1||found?.symbol!=="NVDA"||!row?.session||found.session?.date!==expected||found.session.close!==row.session.close||found.session.change!==row.session.change||found.session.volume!==row.session.volume||!Array.isArray(data.peers)||data.peers.length>8||data.peers.some(p=>p.symbol==="NVDA"||p.sector!==found.sector)||new Set(data.peers.map(p=>p.symbol)).size!==data.peers.length)throw Error("Snapshot symbol lookup or sector peer verification failed");
- if(found.cik!=="0001045810")throw Error("NVDA SEC association is missing or incorrect");
- return {lookupVersion:2,quoteParity:true,secAssociation:true,peerCount:data.peers.length};
+ if(secEnabled&&found.cik!=="0001045810")throw Error("NVDA SEC association is missing or incorrect");
+ if(!secEnabled&&(found.cik||data.peers.some(peer=>peer.cik)))throw Error("SEC association unexpectedly exposed in disabled mode");
+ return {lookupVersion:2,quoteParity:true,secAssociation:secEnabled,peerCount:data.peers.length};
 }
 async function bootstrap(){
  const refresh=token("MARKET_LISTINGS_REFRESH_TOKEN"),health=token("MARKET_LISTINGS_HEALTH_TOKEN");
@@ -82,7 +94,7 @@ async function bootstrap(){
   if(p.generatedAt!==s.generatedAt||p.total!==s.total||p.covered!==s.covered)throw Error("Snapshot changed during verification");
   const detail=await call("/listings?peer=NVDA",health);
   if(!detail.ok)throw Error("Symbol lookup verification HTTP "+detail.status);
-  const lookup=verifyLookup(await detail.json(),searchData,expected);
+  const lookup=verifyLookup(await detail.json(),searchData,expected,{secEnabled:missingSecConfig(process.env).length===0});
   console.log(JSON.stringify({status:"verified",...p,searchRows:s.rows,...lookup}));return;
  }
  throw Error("Snapshot never became ready");

@@ -44,3 +44,11 @@ it("keeps the complete full-chart toolbar, status tooltip and collapsed paper pa
  expect(html).not.toContain('radar-chart-footer-status');
  expect(html).not.toContain('Undo last drawing');
 });
+
+it("rounds candle change by closing price rather than the magnitude of the change",()=>{
+ for(const [close,delta,label] of [[139.03,-.096975,"−0.10"],[.87,-.000976,"−0.0010"],[1,.012345,"+0.01"]] as const){
+  const fixture=[{...bars[0],open:close-delta,close,high:Math.max(close,close-delta),low:Math.min(close,close-delta)}];
+  const html=renderToStaticMarkup(<RadarPriceChart bars={fixture} symbol="NVDA" interval="1m" fullWorkspace compactStock/>);
+  expect(html).toContain(label+" (");
+ }
+});

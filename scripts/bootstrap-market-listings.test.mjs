@@ -21,3 +21,26 @@ it("verifies exact quote equality between search and the new bounded index",()=>
  expect(()=>verifyLookup({...detail,rows:[row]},search,session)).toThrow("NVDA SEC association");
  expect(()=>verifyLookup({...detail,lookupVersion:1},search,session)).toThrow();
 });
+
+import {deploymentSecrets,missingSecConfig} from "./bootstrap-market-listings.mjs";
+it("deploys with no or partial SEC config, warns by name, and keeps required credentials mandatory",()=>{
+ const required={ALPACA_API_KEY:"test",ALPACA_API_SECRET:"test",MARKET_LISTINGS_REFRESH_TOKEN:"test",MARKET_LISTINGS_HEALTH_TOKEN:"test"};
+ const sec={RADAR_SEC_LIMIT_TOKEN:"test",SEC_USER_AGENT:"test",SUPABASE_URL:"test",SUPABASE_PUBLISHABLE_KEY:"test"};
+ for(const name of Object.keys(sec)){
+  const env={...required,...sec,[name]:" "};const warnings=[];
+  const result=deploymentSecrets(env,message=>warnings.push(message));
+  expect(result).toEqual({...required,RADAR_SEC_ASSOCIATIONS_ENABLED:"false",RADAR_STUDIO_REPORT_ENABLED:"false"});
+  expect(warnings).toEqual([expect.stringContaining(name)]);
+ }
+ expect(missingSecConfig({})).toHaveLength(4);
+ expect(deploymentSecrets({...required,...sec},()=>{})).toMatchObject({...sec,RADAR_SEC_ASSOCIATIONS_ENABLED:"true"});
+ expect(()=>deploymentSecrets({...sec},()=>{})).toThrow("Missing ALPACA_API_KEY");
+});
+it("verifies quote parity and peers without SEC only when explicitly disabled",()=>{
+ const row={symbol:"NVDA",sector:"Technology",session:{date:session,close:100,change:1,volume:1000}};
+ const search={generatedAt:session+"T21:30:00Z",rows:[row]};
+ const detail={lookupVersion:2,session,generatedAt:search.generatedAt,rows:[row],peers:[]};
+ expect(verifyLookup(detail,search,session,{secEnabled:false})).toMatchObject({quoteParity:true,secAssociation:false});
+ expect(()=>verifyLookup({...detail,rows:[{...row,cik:"0001045810"}]},search,session,{secEnabled:false})).toThrow("unexpectedly exposed");
+ expect(()=>verifyLookup({...detail,rows:[{...row,session:{...row.session,close:99}}]},search,session,{secEnabled:false})).toThrow("verification failed");
+});

@@ -22,8 +22,9 @@ export async function boundedText(response:Response,limit:number){
  try{for(;;){const item=await reader.read();if(item.done)return text+decoder.decode();bytes+=item.value.byteLength;if(bytes>limit){await reader.cancel();throw Error("Upstream size limit");}text+=decoder.decode(item.value,{stream:true});}}
  finally{reader.releaseLock();}
 }
+export const secAssociationsEnabled=(env:Env)=>env.RADAR_SEC_ASSOCIATIONS_ENABLED==="true"&&!!env.SEC_USER_AGENT?.trim()&&sharedSecLimiterConfigured(env);
 export async function loadSecAssociations(env:Env,fetcher:typeof fetch,now:Date):Promise<SecListingAssociation[]>{
- if(!sharedSecLimiterConfigured(env))return [];
+ if(!secAssociationsEnabled(env))return [];
  const agent=assertSecUserAgent(env.SEC_USER_AGENT);
  await createSharedSecLimiter(env,(url,init)=>fetchWithoutRedirect(url,init,fetcher))();
  const response=await fetchWithoutRedirect(SEC_DISCOVERY_URL,{headers:{"User-Agent":agent,Accept:"application/json"},signal:AbortSignal.timeout(10000)},fetcher);
@@ -32,7 +33,7 @@ export async function loadSecAssociations(env:Env,fetcher:typeof fetch,now:Date)
 async function metadata(env:Env,fetcher:typeof fetch,now:Date){
  const catalog=await loadSecAssociations(env,fetcher,now);const financial=new Map<string,IssuerScreenRecord>();let financialAvailable=false;
  const base=env.SUPABASE_URL?.replace(/\/$/,""),key=env.SUPABASE_PUBLISHABLE_KEY,token=env.RADAR_STUDIO_REPORT_TOKEN;
- if(env.RADAR_STUDIO_REPORT_ENABLED==="true"&&base&&/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(base)&&key&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)&&token&&/^[a-f0-9]{64}$/.test(token)){
+ if(secAssociationsEnabled(env)&&env.RADAR_STUDIO_REPORT_ENABLED==="true"&&base&&/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(base)&&key&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)&&token&&/^[a-f0-9]{64}$/.test(token)){
   const r=await fetchWithoutRedirect(base+"/rest/v1/rpc/radar_studio_issuer_screen_read",{method:"POST",headers:{apikey:key,"Content-Type":"application/json"},body:JSON.stringify({p_token:token}),signal:AbortSignal.timeout(10000)},fetcher);
   const values=JSON.parse(await boundedText(r,8*1024*1024));if(!Array.isArray(values)||values.length>30000)throw Error("Invalid issuer screen");
   for(const value of values){const row=validateIssuerScreenRecord(value,now);if(!row||financial.has(row.cik))throw Error("Invalid issuer record");financial.set(row.cik,row);}

@@ -23,7 +23,7 @@ export function ChartResearchPanel({symbol,watchlist,page,setPage,quotes,onClose
  useEffect(()=>{const id=requestAnimationFrame(()=>{try{const v=Number(localStorage.getItem("radar.chart.panel.split"));if(v>=20&&v<=80)setSplit(v);setWatchOpen(localStorage.getItem("radar.chart.watch.open")==="true");}catch{}});return()=>cancelAnimationFrame(id);},[]);
  const crypto=symbol.includes("/");
  const detail=useSymbolResearch(symbol,!crypto&&detailOpen,quotes[symbol]?.date);
- const quote=quotes[symbol],identity=symbolIdentity(symbol,detail?.sec);
+ const quote=quotes[symbol],identity=symbolIdentity(symbol,detail?.sec),facts=symbolFacts(detail?.sec,quote);
  const state=marketSessionState(new Date(now));
  const status=state==="closed"?"Market closed":state==="regular"?"Live session":state==="pre-market"?"Pre-market":state==="after-hours"?"After-hours":"Night session";
  const day=detail?.bars.at(-1);
@@ -53,7 +53,8 @@ export function ChartResearchPanel({symbol,watchlist,page,setPage,quotes,onClose
      <p>Volume: {quote?compactNumber(quote.volume):"Unavailable"}</p>
      <div title="Completed split-adjusted SIP daily range"><span>Day range ⓘ</span>{range&&marker!==null?<><div role="img" aria-label={"Day range "+displayPrice(range.low)+" to "+displayPrice(range.high)+", close "+displayPrice(quote?.price)} style={{position:"relative",height:5,background:"var(--line)",margin:"8px 0"}}><span style={{position:"absolute",height:11,width:3,top:-3,background:"var(--ink)",left:marker+"%"}}/></div><div style={{display:"flex",justifyContent:"space-between"}}><span>{displayPrice(range.low)}</span><span>{displayPrice(range.high)}</span></div></>:<p>Unavailable</p>}</div>
      <BeforeYouBuy symbol={symbol}/>
-     <section><h3>Key stats</h3><UpcomingEarnings symbol={symbol}/><SymbolFacts facts={symbolFacts(detail?.sec,quote)}/></section>
+     {!!facts.length&&<section><h3>Key stats</h3><SymbolFacts facts={facts}/></section>}
+     <UpcomingEarnings symbol={symbol}/>
      {!!detail?.bars.length&&<section><h3>Performance</h3><PerformanceChips bars={detail.bars} source={detail.source}/></section>}
      {stockResearch}{identity.cik&&<section><h3>Profile</h3><SymbolFacts facts={[{label:"SEC CIK",value:identity.cik}]}/></section>}
     </>}

@@ -85,7 +85,7 @@ export async function repairSnapshotAssociations(bucket:SnapshotBucket,head:Head
  const {bytes,metadata}=encodeSnapshot(meta,updated);
  return {meta,stored:!!await bucket.put(key,bytes,{customMetadata:metadata,onlyIf:{etagMatches:head.etag}})};
 }
-export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams){
+export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,secEnabled=true){
  const head=await readHead(bucket);if(!head)return null;
  const {index,read}=await readIndex(bucket,head),{meta,pages,all}=index;
  const symbolsParam=params.get("symbols"),peerSymbol=params.get("peer");
@@ -93,11 +93,12 @@ export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams)
   if(symbolsParam!==null&&peerSymbol!==null||!index.lookup||index.lookup.length!==shardCount)return null;
   const symbols=[...new Set((peerSymbol??symbolsParam??"").split(","))];
   if(!symbols.length||symbols.length>30||symbols.some(s=>!symbolPattern.test(s))||peerSymbol!==null&&symbols.length!==1)return null;
+  const visible=(row:SnapshotSymbolRow):SnapshotSymbolRow=>{if(secEnabled)return row;const {cik:_,...rest}=row;void _;return rest;};
   const target=new Set(symbols),shards=[...new Set(symbols.map(shard))];
-  const rows=(await Promise.all(shards.map(n=>read<SnapshotSymbolRow[]>(index.lookup![n])))).flat().filter(row=>target.has(row.symbol));
+  const rows=(await Promise.all(shards.map(n=>read<SnapshotSymbolRow[]>(index.lookup![n])))).flat().filter(row=>target.has(row.symbol)).map(visible);
   if(peerSymbol!==null){
    const issuer=rows[0],range=issuer?.sector&&index.peers&&Object.hasOwn(index.peers,issuer.sector)?index.peers[issuer.sector]:null;
-   const peers=range?(await read<SnapshotSymbolRow[]>(range)).filter(row=>row.symbol!==peerSymbol).slice(0,8):[];
+   const peers=range?(await read<SnapshotSymbolRow[]>(range)).filter(row=>row.symbol!==peerSymbol).slice(0,8).map(visible):[];
    return {...meta,lookupVersion:2 as const,rows,peers};
   }
   return {...meta,lookupVersion:2 as const,rows};

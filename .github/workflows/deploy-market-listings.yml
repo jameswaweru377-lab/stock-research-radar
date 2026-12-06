@@ -50,8 +50,13 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
           RADAR_STUDIO_REPORT_TOKEN: ${{ secrets.RADAR_STUDIO_REPORT_TOKEN }}
         run: node scripts/bootstrap-market-listings.mjs --deploy
+      # Match the deploy step: verify SEC only when all four settings are present.
       - name: Bootstrap and verify snapshot
         env:
           MARKET_LISTINGS_REFRESH_TOKEN: ${{ secrets.MARKET_LISTINGS_REFRESH_TOKEN }}
           MARKET_LISTINGS_HEALTH_TOKEN: ${{ secrets.MARKET_LISTINGS_HEALTH_TOKEN }}
+          RADAR_SEC_LIMIT_TOKEN: ${{ secrets.RADAR_SEC_LIMIT_TOKEN }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: node scripts/bootstrap-market-listings.mjs

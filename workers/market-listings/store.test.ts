@@ -66,3 +66,19 @@ it("repairs missing SEC associations on the existing snapshot without changing q
  expect(await repairSnapshotAssociations(f.bucket,f.head(),catalog)).toMatchObject({stored:false});
  expect(catalog).toHaveBeenCalledTimes(1);
 });
+
+import {loadSecAssociations} from "./snapshot";
+it("does not contact SEC or its limiter with incomplete or explicitly disabled configuration",async()=>{
+ const env={RADAR_SEC_ASSOCIATIONS_ENABLED:"true",RADAR_SEC_LIMIT_TOKEN:"a".repeat(43),SEC_USER_AGENT:"Example example@example.com",SUPABASE_URL:"https://abcdefghijklmnopqrst.supabase.co",SUPABASE_PUBLISHABLE_KEY:"sb_publishable_example"};
+ const fetcher=vi.fn<typeof fetch>();
+ for(const name of Object.keys(env))expect(await loadSecAssociations({...env,[name]:""},fetcher,new Date(meta.generatedAt))).toEqual([]);
+ expect(await loadSecAssociations({...env,RADAR_SEC_ASSOCIATIONS_ENABLED:"false"},fetcher,new Date(meta.generatedAt))).toEqual([]);
+ expect(fetcher).not.toHaveBeenCalled();
+});
+it("hides previously stored CIKs on bounded lookup when SEC is disabled",async()=>{
+ const f=bucketFixture();
+ const result=await readSnapshot(f.bucket,new URLSearchParams({peer:"X0"}),false);
+ expect(result).toMatchObject({rows:[{symbol:"X0",session:rows[0].session}]});
+ expect(result&&"rows" in result&&result.rows[0]).not.toHaveProperty("cik");
+ expect(f.bucket.get).toHaveBeenCalledTimes(3);
+});
