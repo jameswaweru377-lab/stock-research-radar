@@ -1,17 +1,19 @@
 import {marketSessionState,marketSessionTradingDate} from "../studio/market-session";
 export const phases=["pre-market","after-hours","overnight"] as const;
 export type Phase=typeof phases[number];
+export type SnapshotPhase=Phase|"regular";
+export const isSnapshotPhase=(v:unknown):v is SnapshotPhase=>v==="regular"||isPhase(v);
 export const isPhase=(value:unknown):value is Phase=>phases.some(p=>p===value);
 export const phaseLabels={regular:"Regular","pre-market":"Pre-market","after-hours":"After hours",overnight:"Overnight"} as const;
 export type ExtendedRow={symbol:string;name:string;price:number;high:number;low:number;volume:number;dollarVolume:number;trades:number;firstBar:string;lastBar:string;regularClose:number|null;change:number|null;gap:number|null};
-export type ExtendedFile={version:1;phase:Phase;session:string;source:string;asOf:string;retrievedAt:string;symbolsWithTrades:number;total:number;coverage:number;status:"ok"|"unavailable";reason?:string;rows:ExtendedRow[];orders:Record<Sort,number[]>};
+export type ExtendedFile={version:1;phase:SnapshotPhase;session:string;source:string;asOf:string;retrievedAt:string;symbolsWithTrades:number;total:number;coverage:number;status:"ok"|"unavailable";reason?:string;rows:ExtendedRow[];orders:Record<Sort,number[]>};
 export type Sort="change"|"volume"|"dollarVolume";
 export type ExtendedPage=Omit<ExtendedFile,"orders"|"rows">&{rows:ExtendedRow[];page:number;pages:number;matches:number};
 export const thin=(r:ExtendedRow)=>r.dollarVolume<50000||r.trades<20;
 export function phaseWindow(now:Date){
  const delayed=new Date(now.valueOf()-15*60000-1);
  const phase=marketSessionState(delayed),session=marketSessionTradingDate(delayed);
- if(!isPhase(phase)||!session)return null;
+ if(!isSnapshotPhase(phase)||!session)return null;
  const same=(t:number)=>marketSessionState(new Date(t))===phase&&marketSessionTradingDate(new Date(t))===session;
  let start=Math.floor(delayed.valueOf()/900000)*900000;
  while(same(start-900000))start-=900000;
