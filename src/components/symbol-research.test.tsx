@@ -23,6 +23,12 @@ it("fills every available multi-session range from the same verified chart endpo
  for(const range of ["5D","1M","3M","6M","YTD","1Y","5Y","All"] as ChartRange[]){
   const series=periodSeries(bars,range);expect(series.length).toBeGreaterThan(1);expect(periodReturn(bars,range)).toBeCloseTo((series.at(-1)!.close/series[0].close-1)*100);
  }
- expect(periodSeries(bars,"5D")).toHaveLength(6);
+ for(const [range,count] of Object.entries({"5D":5,"1M":21,"3M":63,"6M":126,"1Y":252,"2Y":504,"5Y":1260})){
+  expect(periodSeries(bars,range as ChartRange)).toHaveLength(count+1);
+  expect(periodReturn(bars,range as ChartRange)).toBeCloseTo((bars.at(-1)!.close/bars.at(-count-1)!.close-1)*100);
+  expect(periodReturn(bars.slice(-count),range as ChartRange)).toBeNull();
+ }
+ expect(periodSeries(bars,"YTD")[0].timestamp.slice(0,10)).toBe("2025-12-31");
+ expect(periodReturn(bars.filter(b=>b.timestamp.startsWith("2026")),"YTD")).toBeNull();
  expect(periodReturn(bars.slice(-2),"5Y")).toBeNull();
 });
