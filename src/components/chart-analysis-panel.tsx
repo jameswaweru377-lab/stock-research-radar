@@ -43,7 +43,7 @@ export function ChartAnalysisPanel({symbol,bars,historyBars,interval,feedFresh=t
   </div>
   <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
    {enabledFeatures.includes("EMA trend")&&<div className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs">EMA 9</p><strong>{value(analysis.indicators.ema9)}</strong></div>}
-   {enabled.includes("EMA trend")&&<div className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs">EMA 20</p><strong>{value(analysis.indicators.ema20)}</strong></div>}
+   {enabledFeatures.includes("EMA trend")&&<div className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs">EMA 20</p><strong>{value(analysis.indicators.ema20)}</strong></div>}
    {enabledFeatures.includes("RSI")&&<div className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs">RSI 14</p><strong>{value(analysis.indicators.rsi14)}</strong></div>}
    {enabledFeatures.includes("Relative volume")&&<div className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs">Relative volume</p><strong>{analysis.indicators.relativeVolume===null?(interval.endsWith("T")?"Unavailable on tick bars":"Needs data"):analysis.indicators.relativeVolume.toFixed(2)+"x"}</strong></div>}
   </div>
