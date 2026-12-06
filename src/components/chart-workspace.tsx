@@ -2,6 +2,8 @@
 "use client";
 import { formatSessionChange } from "../lib/market/display-session-change";
 import { useEffect, useState } from "react";
+import {useExtendedHours} from "./use-extended-hours";
+import {ExtendedHoursLabel} from "./extended-hours-label";
 import { useDisplayQuotes } from "./use-display-quotes";
 import { CompanyLogo } from "./company-logo";
 
@@ -42,9 +44,10 @@ export function ChartWorkspace({symbol,exchange}:{symbol:string;exchange?:string
  const [connection,setConnection]=useState<"connecting"|"live"|"fallback"|"extended"|"paused">("connecting"),[streamReason,setStreamReason]=useState<string|null>(null);
  const displayQuotes=useDisplayQuotes(panelOpen?[symbol,...visibleWatchSymbols(symbol,watchlist,watchPage)]:[symbol]);
  const displayQuote=displayQuotes[symbol];
+ const extended=useExtendedHours(symbol,displayQuote?.date??null);
  const [adjusted,setAdjusted]=useState(true);
  const [live,setLive]=useState<{symbol:string;trades:ChartTrade[]}>({symbol,trades:[]});
- const [quote,setQuote]=useState<{symbol:string;t:string;bp:number;ap:number}|null>(null);
+ const [quote,setQuote]=useState<{symbol:string;t:string;bp:number;ap:number;source:string}|null>(null);
  const [now,setNow]=useState(()=>Date.now());
  const requestKey=symbol+":"+interval+":"+range+":"+version+":"+adjusted;
  const result=reading?.key===requestKey?reading.result:null;
@@ -65,7 +68,7 @@ export function ChartWorkspace({symbol,exchange}:{symbol:string;exchange?:string
     if(!stopped&&response.ok&&data.status==="ok"&&q&&Number.isFinite(q.price)&&q.price>0&&typeof q.asOf==="string"){
      const latestQuote=q.marketEvidence?.latestQuote;
      if(latestQuote&&Number.isFinite(latestQuote.bid)&&Number.isFinite(latestQuote.ask)&&latestQuote.ask>=latestQuote.bid&&typeof latestQuote.asOf==="string")
-      setQuote({symbol,t:latestQuote.asOf,bp:latestQuote.bid,ap:latestQuote.ask});
+      setQuote(old=>old?.symbol===symbol&&Date.parse(old.t)>Date.parse(latestQuote.asOf)?old:{symbol,t:latestQuote.asOf,bp:latestQuote.bid,ap:latestQuote.ask,source:data.source??"Alpaca stock quote"});
     }
    }catch{}finally{busy=false;}
   };
@@ -101,7 +104,7 @@ export function ChartWorkspace({symbol,exchange}:{symbol:string;exchange?:string
      if(message.type==="ready"){return;}
      if(message.type==="stream-error"){if(message.source==="alpaca"&&[401,402,406,409].includes(Number(message.code)))upstreamPolicy=true;if(upstreamPolicy&&message.source!=="alpaca")return;setConnection("fallback");setStreamReason(String(message.reason??"Shared Alpaca stream reported an error."));return;}
      if(message.type==="trade"){const t=message.data as ChartTrade;if(!Number.isFinite(Date.parse(t.t))||!Number.isFinite(t.p)||t.p<=0||!Number.isFinite(t.s)||t.s<=0)return;if(Date.now()-Date.parse(t.t)<15000){lastFresh=Date.now();attempt=0;upstreamPolicy=false;setConnection("live");setStreamReason(null);}setLive(previous=>({symbol,trades:[...(previous.symbol===symbol?previous.trades:[]),t].slice(-10000)}));}
-     if(message.type==="quote"){const q=message.data;if(Number.isFinite(Date.parse(q.t))&&Number.isFinite(q.bp)&&Number.isFinite(q.ap)&&q.bp>0&&q.ap>=q.bp){if(Date.now()-Date.parse(q.t)<15000){lastFresh=Date.now();attempt=0;upstreamPolicy=false;setConnection("live");setStreamReason(null);}setQuote({symbol,t:q.t,bp:q.bp,ap:q.ap});}}
+     if(message.type==="quote"){const q=message.data;if(Number.isFinite(Date.parse(q.t))&&Number.isFinite(q.bp)&&Number.isFinite(q.ap)&&q.bp>0&&q.ap>=q.bp){if(Date.now()-Date.parse(q.t)<15000){lastFresh=Date.now();attempt=0;upstreamPolicy=false;setConnection("live");setStreamReason(null);}setQuote(old=>old?.symbol===symbol&&Date.parse(old.t)>Date.parse(q.t)?old:{symbol,t:q.t,bp:q.bp,ap:q.ap,source:"Alpaca IEX stream"});}}
     }catch{}};
     ws.onerror=()=>{if(!disposed&&stream===ws){schedule("Shared market stream transport error.");try{ws.close();}catch{}}};
     ws.onclose=event=>{if(!disposed&&stream===ws){stream=undefined;schedule("Shared market stream disconnected (code "+event.code+(event.reason?": "+event.reason:"")+").");}};
@@ -122,7 +125,7 @@ export function ChartWorkspace({symbol,exchange}:{symbol:string;exchange?:string
    const data=await response.json();
    if(!stopped&&response.ok&&data.status==="ok"){
     const q=data.latestQuote;
-    if(q&&q.bid!==null&&q.ask!==null&&q.ask>=q.bid&&typeof q.asOf==="string")setQuote({symbol,t:q.asOf,bp:q.bid,ap:q.ask});
+    if(q&&q.bid!==null&&q.ask!==null&&q.ask>=q.bid&&typeof q.asOf==="string")setQuote(old=>old?.symbol===symbol&&Date.parse(old.t)>Date.parse(q.asOf)?old:{symbol,t:q.asOf,bp:q.bid,ap:q.ask,source:"Alpaca IEX snapshot"});
     const trade=data.latestTrade;
     if(trade&&typeof trade.asOf==="string"&&Number.isFinite(trade.price)&&Number.isFinite(trade.size)&&trade.size>0)setLive(old=>{
      const list=old.symbol===symbol?old.trades:[];
@@ -142,7 +145,7 @@ export function ChartWorkspace({symbol,exchange}:{symbol:string;exchange?:string
    catch{if(!controller.signal.aborted)setReading(old=>old?.key===requestKey&&old.result.status==="ok"?old:{key:requestKey,result:{status:"unavailable",reason:"Chart connection unavailable.",bars:[]}});}finally{pending=false;}
   }
   const tick=()=>{const state=marketSessionState(new Date()),wait=state==="regular"?(fast?(connection==="live"?15000:10000):10000):60000;
-   if(state==="closed"&&lastLoad!==0)return;
+   if(state==="closed"&&lastLoad!==0&&marketSessionState(new Date(lastLoad-900000))==="closed")return;
    if(Date.now()-lastLoad>=wait)void load();
   };
   void load();const timer=window.setInterval(tick,5000);
@@ -201,7 +204,7 @@ export function ChartWorkspace({symbol,exchange}:{symbol:string;exchange?:string
  const footer=<><span>{sessionTip}{stateNow==="closed"&&last&&displayQuote&&Math.abs(last.close-displayQuote.price)>0.00001?" · Last observed intraday candle differs from the official session close.":""}</span><span role="status" className={connection==="live"?"radar-feed-ok":"muted"}>{connection==="paused"||connection==="extended"?null:status}{connection==="live"&&age!=null&&age>15?" · last trade "+age+"s ago":""}</span>{q&&<span className="tabular-nums">Bid {price(q.bp)} · ask {price(q.ap)} · quote {quoteAge}s ago</span>}{streamReason&&connection!=="live"&&<span className="text-amber-500">{streamReason}</span>}<span>{bars.length} bars · {range==="1d"?"US trading session":"Recent observations"}{result?.bounded?" · bounded history":""}</span>{result?.status==="unavailable"&&<span>{result.reason}</span>}<span className="radar-chart-footer-source">Source: {result?.source??"Alpaca stock feed"} · {result?.delay??"IEX venue feed"} · {last?"Candle: "+clock(last.timestamp)+" EAT":"Awaiting observations"}</span><details className="radar-source-disclosure"><summary>Data coverage</summary><p>Completed history uses consolidated SIP at least 15 minutes old, with IEX live recent regular-session bars replaced by SIP as the delay elapses. Pre-market and after-hours history uses delayed SIP. No artificial carry-forward candles. Overnight prices use indicative quotes and delayed BOATS chart history. Indicative midpoints are not executed trade prices. Closed weekends retain the last available provider observation and mark it stale. Seconds and ticks use observed trades; no bars are fabricated for empty intervals.</p></details></>;
  return <article className="radar-redesign-page radar-chart-page radar-pro-page radar-stock-chart">
  <section className="radar-chart-panel" aria-label="Stock price chart" data-side-open={panelOpen} style={{"--radar-widget-width":panelWidth+"px"} as CSSProperties}>
-  <RadarPriceChart key={symbol+":"+interval+":"+range+":"+(preset??"recent")} bars={displayBars} historyBars={displayHistory} symbol={symbol} interval={interval} preset={preset} viewConfig={{range:range==="1d"?"1d":"recent",count}} sourceStatus={status} clockLabel={new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(now)+" EAT"} intervalControls={intervalControls} rangeControls={ranges} footerStatus={footer} priceOnly={priceOnly} compactStock fullWorkspace externalPanelOpen={panelOpen} onToggleExternalPanel={()=>setPanelOpen(v=>!v)} onOpenRisk={()=>setPanelOpen(true)} adjusted={adjusted} onToggleAdjustment={()=>setAdjusted(v=>!v)} now={now} candleLive={stateNow==="regular"&&result?.feed==="sip+iex"&&connection==="live"} officialClose={stateNow==="closed"&&!!displayQuote} referenceQuote={displayQuote?.price} referenceLabel={sessionTip} legend={<><CompanyLogo symbol={symbol} size={18}/><strong>{symbol} · {interval==="1m"?"1":interval==="1d"?"1D":interval} · {exchange?.toUpperCase()??"US"}</strong><span className="radar-chart-market-chip" data-state={stateNow==="regular"&&connection==="live"?"open":stateNow==="closed"?"closed":"delayed"} title={status+" · "+(result?.source??"Awaiting observations")+" · "+sessionTip}><i/>{stateNow==="closed"?"Closed":stateNow==="regular"&&connection==="live"?"Open":"Delayed 15m"}</span></>} loading={!result} onRetry={()=>setVersion(v=>v+1)}/>
+  <RadarPriceChart key={symbol+":"+interval+":"+range+":"+(preset??"recent")+":"+adjusted} bars={displayBars} historyBars={displayHistory} symbol={symbol} interval={interval} preset={preset} viewConfig={{range:range==="1d"?"1d":"recent",count}} sourceStatus={status} clockLabel={new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(now)+" EAT"} intervalControls={intervalControls} rangeControls={ranges} footerStatus={footer} priceOnly={priceOnly} compactStock fullWorkspace externalPanelOpen={panelOpen} onToggleExternalPanel={()=>setPanelOpen(v=>!v)} onOpenRisk={()=>setPanelOpen(true)} quoteInfo={q?{bid:q.bp,ask:q.ap,asOf:q.t,source:q.source}:null} extendedHours={<ExtendedHoursLabel reading={extended} close={displayQuote?.price}/>} adjusted={adjusted} onToggleAdjustment={()=>setAdjusted(v=>!v)} now={now} candleLive={stateNow==="regular"&&result?.feed==="sip+iex"&&connection==="live"} officialClose={stateNow==="closed"&&!!displayQuote} referenceQuote={displayQuote?.price} referenceLabel={sessionTip} legend={<><CompanyLogo symbol={symbol} size={18}/><strong>{symbol} · {interval==="1m"?"1":interval==="1d"?"1D":interval} · {exchange?.toUpperCase()??"US"}</strong><span className="radar-chart-market-chip" data-state={stateNow==="regular"&&connection==="live"?"open":stateNow==="closed"?"closed":"delayed"} title={status+" · "+(result?.source??"Awaiting observations")+" · "+sessionTip}><i/>{stateNow==="closed"?"Closed":stateNow==="regular"&&connection==="live"?"Open":"Delayed 15m"}</span></>} loading={!result} onRetry={()=>setVersion(v=>v+1)}/>
   {panelOpen&&<ChartResearchPanel symbol={symbol} watchlist={watchlist} page={watchPage} setPage={setWatchPage} quotes={displayQuotes} onClose={()=>setPanelOpen(false)} width={panelWidth} setWidth={resizePanel} now={now} stockBidAsk={q?{bid:q.bp,ask:q.ap,asOf:q.t}:null} stockResearch={!priceOnly?<details><summary>Chart research tools</summary><ChartAnalysisControls enabledFeatures={enabledAnalysis} onToggle={toggleAnalysisFeature}/><ChartAnalysisPanel symbol={symbol} bars={bars} historyBars={combined} interval={interval} feedFresh={connection==="live"&&age!==null&&age<=15} enabledFeatures={enabledAnalysis}/></details>:undefined}/>}
  </section>
 

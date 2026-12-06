@@ -44,3 +44,13 @@ it("keeps the complete full-chart toolbar, status tooltip and collapsed paper pa
  expect(html).not.toContain('radar-chart-footer-status');
  expect(html).not.toContain('Undo last drawing');
 });
+
+it("draws actual extended observations in grey and keeps the official close separate",()=>{
+ const extended=[{...bars[0],timestamp:"2026-12-04T20:59:00Z",open:12,close:12.15,high:12.15,low:12},{...bars[1],timestamp:"2026-12-04T21:10:00Z",open:12.15,close:11.18,high:12.15,low:11.18}];
+ const html=renderToStaticMarkup(<RadarPriceChart bars={extended} symbol="CCTG" interval="1m" fullWorkspace compactStock officialClose referenceQuote={12.15} extendedHours={<span>After hours 11.18</span>}/>);
+ expect(html).toContain('data-session="extended"');
+ expect(html).toContain('data-session-band="extended"');
+ expect(html).toContain('fill="#8793a4"');
+ expect(html).toContain("After hours 11.18");
+ expect(html).toContain("official consolidated close");
+});

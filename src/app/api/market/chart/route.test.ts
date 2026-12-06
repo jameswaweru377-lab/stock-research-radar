@@ -33,17 +33,18 @@ describe("stock chart provider security and Worker compatibility",()=>{
  });
 });
 
-it("uses delayed BOATS history with an end time at least 15 minutes old in the overnight session",async()=>{
+it("combines delayed SIP extended hours and BOATS history with end times at least 15 minutes old in the overnight session",async()=>{
  vi.useFakeTimers();vi.setSystemTime(new Date("2026-12-07T01:30:00Z"));
  const fetcher=vi.fn(async(url:URL,init:RequestInit)=>{
-  expect(init.redirect).toBe("manual");expect(url.searchParams.get("feed")).toBe("boats");
+  expect(init.redirect).toBe("manual");
   expect(Date.parse(url.searchParams.get("end")!)).toBeLessThanOrEqual(Date.now()-15*60_000);
-  return Response.json({bars:[{t:"2026-12-07T01:00:00Z",o:100,h:102,l:99,c:101,v:10}]});
+  return Response.json({bars:url.searchParams.get("feed")==="sip"?[{t:"2026-12-05T00:30:00Z",o:100,h:102,l:99,c:100,v:10}]:[{t:"2026-12-07T01:00:00Z",o:100,h:102,l:99,c:101,v:10}]});
  });
  vi.stubGlobal("fetch",fetcher);
  try{
   const response=await GET(new Request(base,{headers:ownerCookie}));
   expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject({status:"ok",feed:"boats",sessionState:"overnight",delay:"15-minute delayed historical data"});
+  expect(await response.json()).toMatchObject({status:"ok",feed:"sip+boats",sessionState:"overnight",bars:[{close:100},{close:101}]});
+   expect(fetcher.mock.calls.map(([url])=>url.searchParams.get("feed"))).toEqual(["sip","boats"]);
  }finally{vi.useRealTimers();}
 });

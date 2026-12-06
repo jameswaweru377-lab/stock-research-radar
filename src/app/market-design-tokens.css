@@ -473,3 +473,19 @@
  .radar-full-chart [data-full-workspace="true"] > .radar-indicator-picker { left:8px; width:calc(100% - 16px); }
  .radar-full-chart .radar-research-widget { bottom:98px; }
 }
+
+/* Session observations and live quote information, not execution controls. */
+.radar-extended-hours-label { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 7px; margin:4px 0; color:var(--sub); font-size:13px; font-variant-numeric:tabular-nums; }
+.radar-extended-hours-label strong { color:var(--ink); font-weight:600; }
+.radar-extended-hours-label small { color:var(--sub); font-size:11px; }
+.radar-full-chart .radar-chart-overlay-legend .radar-extended-hours-label { width:max-content; max-width:100%; margin:0; padding:2px 4px; font-size:12px; border-radius:4px; background:color-mix(in srgb,var(--panel) 86%,transparent); pointer-events:auto; }
+.radar-full-chart .radar-chart-quote-strip { display:flex; width:max-content; align-items:center; gap:4px; margin:3px 0; font-size:12px; pointer-events:auto; font-variant-numeric:tabular-nums; }
+.radar-chart-quote-strip > span[data-side] { display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:70px; height:39px; padding:2px 6px; border:1px solid currentColor; border-radius:6px; color:#dc5360; background:color-mix(in srgb,#dc5360 9%,var(--panel)); }
+.radar-chart-quote-strip > span[data-side="ask"] { color:#5595e6; background:color-mix(in srgb,#5595e6 9%,var(--panel)); }
+.radar-chart-quote-strip small { font-size:10px; }
+.radar-chart-quote-strip strong { font-weight:600; }
+.radar-chart-quote-strip .radar-quote-spread { color:var(--sub); font-size:11px; padding:0 2px; }
+.radar-full-chart .radar-scroll-latest { position:absolute; z-index:5; right:91px; bottom:38px; width:30px; height:30px; border:1px solid var(--line); color:var(--ink); background:var(--panel); border-radius:6px; font-size:22px; line-height:1; cursor:pointer; }
+.radar-full-chart .radar-scroll-latest:hover,.radar-full-chart .radar-scroll-latest:focus-visible { background:var(--surface); color:var(--accent); }
+.radar-full-chart .radar-history-status { position:absolute; z-index:4; bottom:35px; left:12px; padding:4px 7px; color:var(--sub); font-size:11px; border-radius:4px; background:var(--panel); pointer-events:none; }
+@media(max-width:600px){ .radar-full-chart .radar-scroll-latest { right:78px; } }
