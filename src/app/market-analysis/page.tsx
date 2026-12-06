@@ -4,9 +4,10 @@ import { TerminalMarketTabs } from "@/components/terminal-market-tabs";
 import { CompanyLogo } from "@/components/company-logo";
 import { marketSessionOpen } from "@/lib/studio/market-session";
 import { MarketListings } from "@/components/market-listings";
+import { getListingSipSessions } from "@/lib/market/listing-sip";
 import { getExchangeDirectory } from "@/lib/market/exchange-directory.server";
 import { getActiveUsListings } from "@/lib/market/alpaca-movers";
-import { pageMarketListings } from "@/lib/market/listing-browser";
+import { pageMarketListings, type MarketListing } from "@/lib/market/listing-browser";
 import { collectBoundedEvidence } from "@/lib/studio/fundamental-batch";
 import { sharedSecLimiterConfigured } from "@/lib/sec/shared-limiter";
 import { getSecResearchByAssociation } from "@/lib/sec/service";
@@ -60,28 +61,25 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
   const hasScreen = raw.mode === "history" || raw.list || raw.view || raw.sort || raw.exchange;
   if (extended || !hasScreen) {
     const q=typeof raw.q==="string"?raw.q.trim().slice(0,80):"";
-    const [exchange,daily,issuers] = await Promise.all([getExchangeDirectory().catch(() => null),getDailyMarketDiscovery().catch(() => null),getIssuerScreen()]);
+    const [exchange,catalog,issuers] = await Promise.all([getExchangeDirectory().catch(() => null),getSecDiscoveryCatalog().catch(() => null),getIssuerScreen()]);
     const alpaca = exchange ? null : await getActiveUsListings().catch(() => null);
-    const catalog = exchange || alpaca ? null : await getSecDiscoveryCatalog();
-    const records = exchange ?? alpaca ?? (catalog?.status === "ok" ? catalog.catalog.records : []);
+    const records:MarketListing[] = exchange ?? alpaca ?? (catalog?.status === "ok" ? catalog.catalog.records : []);
     const source = exchange ? "Nasdaq Trader" : alpaca ? "Alpaca active US exchange listings" :
       catalog?.status === "ok" ? "SEC exchange directory" : undefined;
-    const observations=new Map(daily?.rows.map(row=>[row.symbol+"|"+row.exchange.toUpperCase(),row]));
+    const sessions=await getListingSipSessions(records.map(record=>record.symbol));
+    const associations=new Map(catalog?.status==="ok"?catalog.catalog.records.map(row=>[row.symbol,row]):[]);
     const sicByCik=new Map(issuers.records.map(issuer=>[issuer.cik,issuer.sic]));
     const sectors=new Map(researchProfiles.map(profile=>[profile.symbol,profile.sector]));
     const listings=pageMarketListings(records.map(record=>{
-      const row=observations.get(record.symbol+"|"+record.exchange.toUpperCase());
-      const metrics=row?.metrics;
-      return {...record,sector:sectors.get(record.symbol)??(row?discoveredSector(sicByCik.get(row.cik)??"")??undefined:undefined),
-        session:daily?.asOf&&row?.status==="ok"&&metrics&&row.latestClose!==null&&row.returnPercent!==null
-          ? {date:daily.asOf,close:row.latestClose,change:row.returnPercent,volume:metrics.volume,relativeVolume:metrics.relativeVolume,sparkline:metrics.sparkline}
-          : undefined};
+      const issuer=associations.get(record.symbol);
+      return {...record,sector:record.etf?"ETF":sectors.get(record.symbol)??(issuer?discoveredSector(sicByCik.get(issuer.cik)??"")??undefined:undefined),
+        session:sessions[record.symbol]};
     }),q,Number(raw.page??1));
-    const eligible=listings.rows.filter(row=>row.session&&observations.get(row.symbol+"|"+row.exchange.toUpperCase()));
-    const issuerEvidence=sharedSecLimiterConfigured()?await collectBoundedEvidence([...new Set(eligible.map(row=>row.symbol+"|"+row.exchange.toUpperCase()))],3,2200,
-      key=>getSecResearchByAssociation(observations.get(key)!)):null;
+    const eligible=listings.rows.filter(row=>!row.etf&&row.session&&associations.has(row.symbol));
+    const issuerEvidence=sharedSecLimiterConfigured()?await collectBoundedEvidence(eligible.map(row=>row.symbol),3,2200,
+      symbol=>getSecResearchByAssociation(associations.get(symbol)!)):null;
     const rows=listings.rows.map(row=>{
-      const evidence=issuerEvidence?.get(row.symbol+"|"+row.exchange.toUpperCase());
+      const evidence=issuerEvidence?.get(row.symbol);
       if(evidence?.status!=="ok"||!row.session)return row;
       const latest=evidence.ownership?.latest;
       const age=latest?(Date.parse(row.session.date)-Date.parse(latest.asOf))/86400000:Infinity;
@@ -98,7 +96,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
           : <Link href="/market-analysis?mode=extended" prefetch={false}>Extended hours</Link>}
       </>}/>
       <MarketListings {...listings} rows={rows} sessionOpen={isOpen} extended={extended} query={q} catalogCount={records.length}
-        source={source} reason={source ? undefined : "The US listing directory is temporarily unavailable."}/>
+        source={source} reason={!source?"The US listing directory is temporarily unavailable.":!Object.keys(sessions).length?"Completed-session SIP data is temporarily unavailable.":undefined}/>
     </div>;
   }
   const query = parseMarketQuery(raw);

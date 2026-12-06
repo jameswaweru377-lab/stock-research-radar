@@ -16,6 +16,7 @@ function readListings(text: string, nasdaq: boolean): MarketListing[] {
   const symbol = header?.indexOf(nasdaq ? "Symbol" : "ACT Symbol") ?? -1;
   const name = header?.indexOf("Security Name") ?? -1;
   const test = header?.indexOf("Test Issue") ?? -1;
+  const etf = header?.indexOf("ETF") ?? -1;
   const venue = header?.indexOf("Exchange") ?? -1;
   if (symbol < 0 || name < 0 || test < 0 || (!nasdaq && venue < 0) ||
       !/^File Creation Time:\s*\d{10}:\d{2}\|+$/.test(footer ?? "") || lines.length > 25_000) {
@@ -30,7 +31,7 @@ function readListings(text: string, nasdaq: boolean): MarketListing[] {
     const exchange = nasdaq ? "Nasdaq" : exchanges[cells[venue]] ?? (cells[venue] ? "Exchange " + cells[venue] : null);
     if (cells[test] !== "N" || !ticker || !/^[A-Z0-9][A-Z0-9./$^+!-]{0,19}$/.test(ticker) ||
         !label || label.length > 255 || !exchange) continue;
-    listings.push({ symbol: ticker, name: label, exchange });
+    listings.push({ symbol: ticker, name: label, exchange, ...(cells[etf] === "Y" ? {etf:true} : {}) });
   }
   if (!listings.length) throw new Error("Nasdaq Trader returned an empty directory.");
   return listings;
@@ -71,4 +72,4 @@ async function fetchDirectoryFile(file: string) {
 export const getExchangeDirectory = unstable_cache(async () => {
   const [nasdaq, other] = await Promise.all([fetchDirectoryFile("nasdaqlisted.txt"), fetchDirectoryFile("otherlisted.txt")]);
   return parseExchangeDirectory(nasdaq, other);
-}, ["nasdaq-trader-exchange-directory-v1"], { revalidate: 21_600 });
+}, ["nasdaq-trader-exchange-directory-v2"], { revalidate: 21_600 });

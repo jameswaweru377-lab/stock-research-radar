@@ -738,3 +738,14 @@ details.terminal-content-card { display: block; }
  .radar-shell .radar-utilities .radar-menu-toggle { min-width:0; padding-inline:6px; }
 }
 .terminal-market-listings-table .market-session-label { white-space:nowrap; }
+@media (max-width:640px) {
+ .terminal-market-listings-table th:nth-child(3),
+ .terminal-market-listings-table td:nth-child(3),
+ .market-movers-table th:nth-child(4),
+ .market-movers-table td:nth-child(4) { white-space:nowrap; min-width:90px; }
+ .terminal-market-listings-table .market-session-label { white-space:normal; }
+ .terminal-market-listings-table td:nth-child(2) { width:105px; max-width:105px; }
+ .market-movers-table td:nth-child(3) small { white-space:normal; }
+ .market-movers-table th:nth-child(2) { width:105px; min-width:105px; max-width:105px; }
+ .terminal-market-listings-table .terminal-market-action-cell { width:44px; min-width:44px; padding-inline:2px; }
+}
