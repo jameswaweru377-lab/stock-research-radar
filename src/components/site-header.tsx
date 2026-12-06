@@ -4,7 +4,7 @@ import { AccountProfile } from "./account-profile";
 import { CurrencySelector } from "./currency";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import { marketSessionOpen } from "../lib/studio/market-session";
 import { workspaceForPath } from "../lib/studio/workspace-navigation";
 
@@ -91,10 +91,8 @@ const readMarketStatus = () => marketSessionOpen(new Date());
 
 export function SiteHeader({title}: {title?: string} = {}) {
   const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
   const searchDialog = useRef<HTMLDialogElement>(null);
   const searchTrigger = useRef<HTMLButtonElement>(null);
-  const mobileTrigger = useRef<HTMLButtonElement>(null);
   const marketOpen = useSyncExternalStore(subscribeMarketStatus, readMarketStatus, () => null);
   const darkTheme = useSyncExternalStore(subscribeTheme, isDarkTheme, () => false);
 
@@ -106,12 +104,7 @@ export function SiteHeader({title}: {title?: string} = {}) {
   }
 
   return (
-    <header className="radar-topbar sticky top-0 z-40" onKeyDown={(event) => {
-      if (event.key === "Escape" && mobileOpen) {
-        setMobileOpen(false);
-        mobileTrigger.current?.focus();
-      }
-    }}>
+    <header className="radar-topbar sticky top-0 z-40">
       <div className="radar-topbar-line">
         <div className="wrap radar-topbar-inner">
           {title && <div className="terminal-toolbar-heading">
@@ -119,7 +112,7 @@ export function SiteHeader({title}: {title?: string} = {}) {
             {(title==="Overview" || title==="Markets" || title==="Charts") && marketOpen !== null &&
               <span className="terminal-toolbar-subtitle terminal-market-indicator" data-open={marketOpen}>US regular market {marketOpen ? "open" : "closed"}</span>}
           </div>}
-          <Link href="/" className="radar-brand" onClick={() => setMobileOpen(false)}>
+          <Link href="/" className="radar-brand">
             <span aria-hidden="true" className="radar-brand-mark"><RadarIcon name="radar" /></span>
             <span className="radar-brand-text">Stock Research Radar</span>
           </Link>
@@ -127,7 +120,7 @@ export function SiteHeader({title}: {title?: string} = {}) {
       <div className="radar-navigation-line">
         <nav aria-label="Main navigation" className="radar-topnav">
           {mainNavigation.map(({ href, label }) => (
-            <Link key={href} href={href} prefetch={href === "/market-movers" ? false : undefined} className="radar-nav-link" aria-current={isCurrent(pathname, href) ? "page" : undefined} data-workspace-active={!isCurrent(pathname, href) && workspaceForPath(pathname)?.primary === href ? "true" : undefined} onClick={() => setMobileOpen(false)}>
+            <Link key={href} href={href} prefetch={href === "/market-movers" ? false : undefined} className="radar-nav-link" aria-current={isCurrent(pathname, href) ? "page" : undefined} data-workspace-active={!isCurrent(pathname, href) && workspaceForPath(pathname)?.primary === href ? "true" : undefined}>
               {label}
             </Link>
           ))}
@@ -145,27 +138,16 @@ export function SiteHeader({title}: {title?: string} = {}) {
               </form>
             </dialog>
             <CurrencySelector />
-            <Link href="/notifications" className="radar-icon-button" aria-label="Notifications" title="Notifications" aria-current={isCurrent(pathname,"/notifications") ? "page" : undefined} onClick={() => setMobileOpen(false)}>
-              <RadarIcon name="bell" />
-            </Link>
             <AccountProfile />
             <Link href="/account" className="radar-icon-button radar-settings-button" aria-label="Settings" title="Settings"><RadarIcon name="menu"/></Link>
             <button className="radar-icon-button" type="button" onClick={toggleTheme} aria-label="Toggle light or dark theme" title={darkTheme ? "Switch to light theme" : "Switch to dark theme"} aria-pressed={darkTheme}>
               <span className="radar-theme-moon"><RadarIcon name="moon" /></span>
               <span className="radar-theme-sun"><RadarIcon name="sun" /></span>
             </button>
-            <button ref={mobileTrigger} className="radar-icon-button radar-menu-toggle" type="button" onClick={() => setMobileOpen(open => !open)} aria-label={mobileOpen ? "Close Research menu" : "Open Research menu"} aria-expanded={mobileOpen} aria-controls="mobile-navigation" title="More research tools and settings">
-              Research
-            </button>
+            <Link href="/notifications" className="radar-icon-button" aria-label="Notifications" title="Notifications" aria-current={isCurrent(pathname,"/notifications") ? "page" : undefined}>
+              <RadarIcon name="bell" />
+            </Link>
           </div>
-          <nav id="mobile-navigation" aria-label="Advanced navigation" className="radar-mobile-nav" hidden={!mobileOpen}>
-
-            {navigation.filter(({href}) => !["/","/market-movers","/momentum-radar","/watchlist","/notifications","/account"].includes(href)).map(({ href, label, icon }) => (
-              <Link key={href} href={href} prefetch={href === "/market-discovery" || href === "/calendar" ? false : undefined} className="radar-nav-link" aria-current={isCurrent(pathname, href) ? "page" : undefined} onClick={() => setMobileOpen(false)}>
-                <RadarIcon name={icon} /> {label}
-              </Link>
-            ))}
-          </nav>
         </div>
       </div>
     </header>
