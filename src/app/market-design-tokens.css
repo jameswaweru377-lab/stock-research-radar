@@ -551,3 +551,14 @@
 .radar-legend-glossary > summary { list-style:none; width:22px; height:22px; display:grid; place-items:center; border:1px solid var(--line); border-radius:50%; background:var(--panel); cursor:pointer; }
 .radar-legend-glossary > div { position:absolute; top:25px; right:0; width:min(480px,75vw); max-height:60vh; overflow:auto; background:var(--panel); box-shadow:0 6px 22px #0005; }
 .radar-context-terms { display:flex; flex-wrap:wrap; gap:5px; width:max-content; max-width:75%; pointer-events:auto; background:var(--panel); }
+
+/* Context-only chart map; never participates in candle autoscale. */
+.radar-map-volume-row { display:flex; flex-wrap:wrap; align-items:center; column-gap:8px; }
+.radar-map-legend { display:inline-flex; pointer-events:auto; gap:12px; align-items:center; font-size:11px; line-height:18px; font-variant-numeric:tabular-nums; }
+.radar-map-legend [data-rvol="low"] { color:var(--sub); }
+.radar-map-legend [data-rvol="medium"] { color:#dca34e; }
+.radar-map-legend [data-rvol="high"] { color:var(--ink); font-weight:650; }
+.radar-map-level { position:absolute; z-index:2; transform:translate(-100%,-50%); font-size:10px; white-space:nowrap; background:var(--chart-bg); color:var(--chart-axis-color); border:1px solid var(--line); border-radius:3px; padding:1px 4px; line-height:13px; }
+.radar-map-level:hover,.radar-map-level:focus-within { z-index:12; }
+.radar-full-chart .radar-volume-legend.radar-map-volume-row { height:auto; min-height:22px; }
+.radar-map-level [role="tooltip"] { left:auto; right:0; top:auto; bottom:100%; }

@@ -204,9 +204,9 @@ export function liveCryptoBars(interval: CryptoInterval, base: ChartBar[], histo
     if (existing && coveredBuckets.has(bucket) && at <= through) continue;
     if (existing) {
       existing.high=Math.max(existing.high,trade.p); existing.low=Math.min(existing.low,trade.p);
-      existing.close=trade.p; existing.volume+=trade.s;
+      existing.close=trade.p; if(existing.vwap!==undefined)existing.vwap=(existing.vwap*existing.volume+trade.p*trade.s)/(existing.volume+trade.s); existing.volume+=trade.s;
     } else {
-      merged.set(bucket,{timestamp:new Date(bucket).toISOString(),open:trade.p,high:trade.p,low:trade.p,close:trade.p,volume:trade.s});
+      merged.set(bucket,{timestamp:new Date(bucket).toISOString(),open:trade.p,high:trade.p,low:trade.p,close:trade.p,volume:trade.s,vwap:trade.p});
     }
   }
   return [...merged.values()].sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp)).slice(-cryptoBarLimit(interval));

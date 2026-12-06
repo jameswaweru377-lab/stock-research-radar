@@ -20,8 +20,8 @@ export const palettes=[
 export const chartModes=["candles","bars","line","area","heikin"] as const;
 export const chartIndicators=["sma20","ema20","ema50","bollinger","rsi","macd","smc","patterns"] as const;
 export type Comparison={symbol:string;interval:string};
-export type ChartSettings={mode:typeof chartModes[number];indicators:typeof chartIndicators[number][];volume:boolean;axis:"linear"|"log"|"percent";zone:"Africa/Nairobi"|"UTC"|"America/New_York";appearance:ChartAppearance;arrangement:Arrangement;comparisons:Comparison[];showSymbols:boolean};
-export const defaultChartSettings:ChartSettings={mode:"candles",indicators:[],volume:true,axis:"linear",zone:"Africa/Nairobi",appearance:defaultAppearance,arrangement:"single",comparisons:[],showSymbols:true};
+export type ChartSettings={mode:typeof chartModes[number];indicators:typeof chartIndicators[number][];volume:boolean;axis:"linear"|"log"|"percent";zone:"Africa/Nairobi"|"UTC"|"America/New_York";appearance:ChartAppearance;arrangement:Arrangement;comparisons:Comparison[];showSymbols:boolean;vwap:boolean;keyLevels:boolean};
+export const defaultChartSettings:ChartSettings={mode:"candles",indicators:[],volume:true,axis:"linear",zone:"Africa/Nairobi",appearance:defaultAppearance,arrangement:"single",comparisons:[],showSymbols:true,vwap:true,keyLevels:true};
 export type ChartView={symbol:string;interval:string;preset:ChartRange|null;range?:"recent"|"1d";count?:number};
 export type SavedChartLayout={id:string;name:string;view:ChartView;settings:ChartSettings;updatedAt:string};
 const object=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
@@ -42,7 +42,7 @@ export function parseComparison(value:unknown):Comparison{
 }
 export function parseChartSettings(value:unknown):ChartSettings{
  const s=object(value);
- return {mode:choice(s.mode,chartModes,"candles"),indicators:Array.isArray(s.indicators)?chartIndicators.filter(i=>(s.indicators as unknown[]).includes(i)):[],volume:typeof s.volume==="boolean"?s.volume:true,axis:choice(s.axis,["linear","log","percent"],"linear"),zone:choice(s.zone,["Africa/Nairobi","UTC","America/New_York"],"Africa/Nairobi"),appearance:parseAppearance(s.appearance),arrangement:choice(s.arrangement,arrangements.map(a=>a[0]),"single"),comparisons:Array.isArray(s.comparisons)?s.comparisons.slice(0,3).map(parseComparison):[],showSymbols:typeof s.showSymbols==="boolean"?s.showSymbols:true};
+ return {mode:choice(s.mode,chartModes,"candles"),indicators:Array.isArray(s.indicators)?chartIndicators.filter(i=>(s.indicators as unknown[]).includes(i)):[],volume:typeof s.volume==="boolean"?s.volume:true,axis:choice(s.axis,["linear","log","percent"],"linear"),zone:choice(s.zone,["Africa/Nairobi","UTC","America/New_York"],"Africa/Nairobi"),appearance:parseAppearance(s.appearance),arrangement:choice(s.arrangement,arrangements.map(a=>a[0]),"single"),comparisons:Array.isArray(s.comparisons)?s.comparisons.slice(0,3).map(parseComparison):[],showSymbols:typeof s.showSymbols==="boolean"?s.showSymbols:true,vwap:true,keyLevels:true};
 }
 export function parseChartView(value:unknown):ChartView|null{
  const v=object(value);

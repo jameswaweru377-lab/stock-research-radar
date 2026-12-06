@@ -166,8 +166,8 @@ export function ChartWorkspace({symbol,exchange}:{symbol:string;exchange?:string
   for(const t of streamed){const ms=Date.parse(t.t);if(ms<=cutoff||ms<(result.liveBoundary??0)||marketSessionTradingDate(new Date(ms))!==result.sessionDate)continue;
    const stamp=new Date(Math.floor(ms/step)*step).toISOString(),last=combined.at(-1);
    if(last&&Date.parse(last.timestamp)>Date.parse(stamp))continue;
-   if(last?.timestamp===stamp)combined[combined.length-1]={...last,high:Math.max(last.high,t.p),low:Math.min(last.low,t.p),close:t.p,volume:last.volume+t.s};
-   else combined.push({timestamp:stamp,open:t.p,high:t.p,low:t.p,close:t.p,volume:t.s});
+   if(last?.timestamp===stamp)combined[combined.length-1]={...last,high:Math.max(last.high,t.p),low:Math.min(last.low,t.p),close:t.p,volume:last.volume+t.s,...(last.vwap!==undefined?{vwap:(last.vwap*last.volume+t.p*t.s)/(last.volume+t.s)}:{})};
+   else combined.push({timestamp:stamp,open:t.p,high:t.p,low:t.p,close:t.p,volume:t.s,vwap:t.p});
   }
  }
  const bars=combined.slice(-(range==="1d"?1000:count));
