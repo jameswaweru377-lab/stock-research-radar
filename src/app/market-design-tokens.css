@@ -473,3 +473,25 @@
  .radar-full-chart [data-full-workspace="true"] > .radar-indicator-picker { left:8px; width:calc(100% - 16px); }
  .radar-full-chart .radar-research-widget { bottom:98px; }
 }
+
+.radar-full-chart .radar-chart-panel { --paper-ledger-height:clamp(112px,28dvh,240px); }
+.radar-full-chart .radar-chart-paper-ledger { height:var(--paper-ledger-height); overflow:auto; overscroll-behavior:contain; display:flex; flex-direction:column; gap:10px; padding:12px 16px; font-size:13px; }
+.radar-full-chart .radar-chart-paper-ledger header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.radar-full-chart .radar-chart-paper-ledger header a { margin-left:auto; color:var(--accent); }
+.radar-full-chart .radar-paper-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; font-variant-numeric:tabular-nums; }
+.radar-full-chart .radar-paper-metrics>div { display:flex; flex-direction:column; gap:2px; }
+.radar-full-chart .radar-paper-metrics span { color:var(--sub); font-size:12px; }
+.radar-full-chart .radar-paper-metrics strong { font-size:18px; }
+.radar-full-chart .radar-paper-tables { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.radar-full-chart .radar-paper-tables section { min-width:0; }
+.radar-full-chart .radar-paper-tables h3 { font-size:14px; font-weight:600; padding-bottom:4px; }
+.radar-full-chart .radar-paper-tables table { width:100%; font-size:12px; font-variant-numeric:tabular-nums; }
+.radar-full-chart .radar-paper-tables :is(th,td) { text-align:right; padding:4px; white-space:nowrap; }
+.radar-full-chart .radar-paper-tables :is(th,td):first-child { text-align:left; }
+.radar-full-chart .radar-paper-tables li { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:4px; border-bottom:1px solid var(--line); }
+.radar-full-chart .radar-chart-panel:has(.radar-paper-tab[aria-expanded="true"]) .radar-research-widget { bottom:calc(32px + var(--paper-ledger-height)); }
+@media(max-width:600px){
+ .radar-full-chart .radar-paper-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .radar-full-chart .radar-paper-tables { grid-template-columns:1fr; }
+ .radar-full-chart .radar-chart-panel:has(.radar-paper-tab[aria-expanded="true"]) .radar-research-widget { bottom:calc(98px + var(--paper-ledger-height)); }
+}

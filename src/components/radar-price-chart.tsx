@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import {ChartPaperLedger} from "./chart-paper-ledger";
 import {useEffect,useId,useMemo,useRef,useState} from "react";
 import type {PointerEvent as ReactPointerEvent,ReactNode,CSSProperties} from "react";
 import type {CryptoQuote} from "../lib/market/crypto-market";
@@ -312,7 +313,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
    {fullWorkspace&&externalPanelOpen&&<div className="radar-widget-spacer" aria-hidden="true"/>}
    {fullWorkspace&&<nav className="radar-chart-icon-rail" aria-label="Chart utilities"><button title="Watchlist and details" aria-label="Watchlist and details" aria-pressed={sideVisible} onClick={toggleSide}><ChartCommandIcon name="symbols"/></button><Link href="/notifications" title="Alerts" aria-label="Alerts"><ChartCommandIcon name="alert"/></Link>{onOpenRisk&&<button title="Risk observations" aria-label="Risk observations" onClick={onOpenRisk}><ChartCommandIcon name="risk"/></button>}<Link href="/calendar" title="Earnings calendar" aria-label="Earnings calendar"><ChartCommandIcon name="calendar"/></Link><Link href="/data-coverage" title="Data coverage and help" aria-label="Data coverage and help"><ChartCommandIcon name="help"/></Link></nav>}
   </div>
-  {fullWorkspace?<div className="radar-paper-panel"><button className="radar-paper-tab" aria-expanded={paperOpen} onClick={()=>setPaperOpen(v=>!v)}>Paper trading <span>{paperOpen?"⌄":"⌃"}</span></button>{paperOpen&&<div className="radar-paper-placeholder">Paper trading workspace is not connected. No orders are placed.</div>}</div>:footerStatus&&<div className="radar-chart-footer-status">{footerStatus}</div>}
+  {fullWorkspace?<div className="radar-paper-panel"><button className="radar-paper-tab" aria-expanded={paperOpen} onClick={()=>setPaperOpen(v=>!v)}>Paper trading <span>{paperOpen?"⌄":"⌃"}</span></button>{paperOpen&&<ChartPaperLedger/>}</div>:footerStatus&&<div className="radar-chart-footer-status">{footerStatus}</div>}
  </section>;
 }
 
