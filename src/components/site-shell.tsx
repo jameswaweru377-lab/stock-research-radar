@@ -63,7 +63,8 @@ export function SiteShell({children}:{children:React.ReactNode}) {
   };
   if(path==="/login") return <>{children}</>;
   const title = path==="/market-analysis" || path==="/crypto-markets" ? "Markets" : items.find(item => current(path,item.href))?.label ?? (path === "/account" ? "Settings" : undefined);
-  return <div className="radar-shell" data-terminal-page={title} data-sidebar-collapsed={collapsed}>
+  const marketUi = ["/market-analysis", "/crypto-markets"].includes(path) || /^\/(chart|stocks|crypto)\//.test(path);
+  return <div className="radar-shell" data-market-ui={marketUi || undefined} data-terminal-page={title} data-sidebar-collapsed={collapsed}>
     <aside id="terminal-sidebar" className="terminal-sidebar" aria-label="Main navigation" onDoubleClick={event => {
       if (collapsed && window.matchMedia("(min-width: 1101px)").matches &&
           event.target instanceof Element && !event.target.closest("a,button")) toggleSidebar();
