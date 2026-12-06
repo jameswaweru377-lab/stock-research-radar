@@ -675,8 +675,8 @@ details.terminal-content-card { display: block; }
   .radar-stock-chart .radar-pro-instrument-identity img { width:22px; height:22px; }
   .radar-stock-chart .radar-pro-instrument-identity h1 { font-size:14px; }
   .radar-stock-chart .radar-instrument-change > strong { font-size:12px; }
-  .studio-page-content .market-movers-table :is(th,td):first-child { display:none; }
-  .studio-page-content .market-movers-table th:nth-child(2) { position:sticky; left:0; z-index:1; background:var(--panel); width:116px; min-width:116px; max-width:116px; }
+  .market-movers-table :is(th,td):first-child { display:none; }
+  .market-movers-table th:nth-child(2) { position:sticky; left:0; z-index:1; background:var(--panel); width:116px; min-width:116px; max-width:116px; }
 }
 
 .radar-stock-chart .radar-instrument-change [data-move="up"] { color:#36c99a; }
