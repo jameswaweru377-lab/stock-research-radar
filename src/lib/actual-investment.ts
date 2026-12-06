@@ -1,4 +1,5 @@
 // Private server-side Google Sheets adapter. Never import from a client component.
+import { fetchWithoutRedirect } from "./fetch-without-redirect";
 const schemas = [
   ["portfolio_name","retrieved_at_utc","quote_as_of_utc","reporting_currency","portfolio_value","daily_change","daily_change_pct_points","holding_count","transaction_count","purchase_totals_usd","holding_gain_loss_sum_kes","source","status"],
   ["holding_key","ticker","company","exchange","share_price_usd","shares_displayed","day_change_kes","day_change_pct_points","gain_loss_kes","return_pct_points","market_value_kes","avg_purchase_price_usd","purchase_cost_usd","retrieved_at_utc"],
@@ -64,10 +65,10 @@ export async function readActualInvestment(): Promise<ActualInvestment> {
   if (!config.enabled || !config.sheetIdConfigured || !config.googleClientIdConfigured || !config.googleClientSecretConfigured || !config.googleRefreshTokenConfigured || !id || !clientId || !secret || !refresh) {
     throw new ActualInvestmentError("not_configured");
   }
-  const opts = {cache:"no-store",redirect:"error",signal:AbortSignal.timeout(9000)} as const;
+  const opts = {cache:"no-store",signal:AbortSignal.timeout(9000)} as const;
   let tokenPayload: unknown;
   try {
-    tokenPayload = await boundedJson(await fetch("https://oauth2.googleapis.com/token",{...opts,method:"POST",body:new URLSearchParams({client_id:clientId,client_secret:secret,refresh_token:refresh,grant_type:"refresh_token"})}));
+    tokenPayload = await boundedJson(await fetchWithoutRedirect("https://oauth2.googleapis.com/token",{...opts,method:"POST",body:new URLSearchParams({client_id:clientId,client_secret:secret,refresh_token:refresh,grant_type:"refresh_token"})}));
   } catch {
     throw new ActualInvestmentError("google_oauth");
   }

@@ -1,4 +1,6 @@
 import { unstable_cache } from "next/cache";
+import { fetchWithoutRedirect } from "../fetch-without-redirect";
+import type { MarketListing } from "./listing-browser";
 import { marketSessionOpen, marketSessionDate, marketSessionState, marketSessionTradingDate, previousMarketSessionDate } from "../studio/market-session";
 
 export type MarketMover = {
@@ -13,6 +15,8 @@ export type MarketMover = {
   securityType?: "common-stock" | "other" | "unknown";
   providerRank?: number;
   splitAdjusted: boolean;
+  observationKind?: "last-trade" | "indicative-midpoint";
+  observationAt?: string;
 };
 export type MarketMoverCoverage = {
   activeUsEquityAssets: number;
@@ -31,7 +35,8 @@ export type CommonStockRanking = {
 };
 export type MarketMoversResult = {
   status: "ok" | "unavailable";
-  source: "IEX snapshots across active US common-stock universe" | "Alpaca consolidated SIP market-movers screener";
+  source: "IEX snapshots across active US common-stock universe" | "Alpaca consolidated SIP market-movers screener" | "Alpaca extended-hours snapshots of ranked candidates";
+  scope?: "extended-candidates";
   feed: "IEX" | "SIP";
   session: "pre-market" | "regular" | "after-hours" | "overnight" | "last-completed";
   sessionDate: string | null;
@@ -235,10 +240,10 @@ async function loadActiveAssets(env: Env, fetcher: typeof fetch): Promise<unknow
   const url = new URL("https://paper-api.alpaca.markets/v2/assets");
   url.searchParams.set("status", "active");
   url.searchParams.set("asset_class", "us_equity");
-  const response = await fetcher(url, {
+  const response = await fetchWithoutRedirect(url, {
     headers: { "APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret, Accept: "application/json" },
-    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(12_000),
-  });
+    cache: "no-store", signal: AbortSignal.timeout(12_000),
+  }, fetcher);
   const payload = await boundedJson(response, MAX_ASSET_BYTES);
   if (!Array.isArray(payload)) throw new Error("Alpaca active-listings response had an invalid shape.");
   // Cache only the six fields used by ranking and classification. Alpaca
@@ -262,6 +267,22 @@ const cachedActiveAssets = unstable_cache(
   { revalidate: 21_600 },
 );
 
+/** The listing directory is independent of quote availability and market hours. */
+export async function getActiveUsListings() {
+  const assets = await cachedActiveAssets();
+  const listings = new Map<string, MarketListing>();
+  for (const raw of assets) {
+    const row = record(raw);
+    if (!row || row.status !== "active" || row.class !== "us_equity" ||
+        typeof row.symbol !== "string" || !/^[A-Z0-9][A-Z0-9./^-]{0,19}$/.test(row.symbol) ||
+        typeof row.name !== "string" || !row.name.trim() || typeof row.exchange !== "string" ||
+        !EXCHANGES.has(row.exchange.toUpperCase())) continue;
+    listings.set(row.symbol, { symbol: row.symbol, name: row.name.trim(), exchange: row.exchange });
+  }
+  if (!listings.size) throw new Error("Alpaca's US exchange-listed directory is empty.");
+  return [...listings.values()].sort((a, b) => a.symbol.localeCompare(b.symbol, "en-US"));
+}
+
 async function loadSnapshotBatch(symbols: string[], env: Env, fetcher: typeof fetch): Promise<Record<string, unknown>> {
   if (!symbols.length) return {};
   const key = env.ALPACA_API_KEY;
@@ -271,10 +292,10 @@ async function loadSnapshotBatch(symbols: string[], env: Env, fetcher: typeof fe
   url.searchParams.set("symbols", symbols.join(","));
   url.searchParams.set("feed", "iex");
   url.searchParams.set("currency", "USD");
-  const response = await fetcher(url, {
+  const response = await fetchWithoutRedirect(url, {
     headers: { "APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret, Accept: "application/json" },
-    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
-  });
+    cache: "no-store", signal: AbortSignal.timeout(10_000),
+  }, fetcher);
   const payload = record(await boundedJson(response, MAX_SNAPSHOT_BYTES));
   if (!payload) throw new Error("Alpaca returned an invalid IEX snapshot response.");
   return payload;
@@ -315,10 +336,10 @@ async function loadSplitAdjustmentBatch(symbols: string[], sessionDate: string, 
   url.searchParams.set("end", sessionDate);
   url.searchParams.set("limit", "1000");
   url.searchParams.set("sort", "asc");
-  const response = await fetcher(url, {
+  const response = await fetchWithoutRedirect(url, {
     headers: { "APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret, Accept: "application/json" },
-    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
-  });
+    cache: "no-store", signal: AbortSignal.timeout(10_000),
+  }, fetcher);
   const payload = record(await boundedJson(response, 1_048_576));
   const actions = record(payload?.corporate_actions);
   if (!payload || !actions || !Object.hasOwn(payload, "next_page_token") || payload.next_page_token !== null) {
@@ -512,10 +533,10 @@ async function buildSipMarketMovers(now: Date, env: Env, fetcher: typeof fetch):
   try {
     const url = new URL("https://data.alpaca.markets/v1beta1/screener/stocks/movers");
     url.searchParams.set("top", "50");
-    const response = await fetcher(url, {
+    const response = await fetchWithoutRedirect(url, {
       headers: { "APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret, Accept: "application/json" },
-      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(4000),
-    });
+      cache: "no-store", signal: AbortSignal.timeout(4000),
+    }, fetcher);
     const payload = await boundedJson(response, 128_000);
     const result = normalizeSipMarketMovers(payload, production ? new Date() : now, 50);
     if (result.status !== "ok" || !result.sessionDate) return result;

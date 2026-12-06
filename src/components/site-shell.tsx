@@ -1,4 +1,5 @@
 "use client";
+import { useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { SiteHeader } from "./site-header";
@@ -26,16 +27,44 @@ function SideIcon({name}:{name:string}) {
 function current(path:string,href:string) {
   return href==="/" ? path==="/" : path===href || path.startsWith(href+"/") || (href==="/market-analysis" && path==="/crypto-markets");
 }
+const sidebarKey = "radar.sidebar.collapsed";
+const sidebarEvent = "radar:sidebar";
+function subscribeSidebar(notify: () => void) {
+  window.addEventListener(sidebarEvent, notify);
+  window.addEventListener("storage", notify);
+  return () => {
+    window.removeEventListener(sidebarEvent, notify);
+    window.removeEventListener("storage", notify);
+  };
+}
+let sidebarOverride: boolean | undefined;
+function readSidebar() {
+  try { return localStorage.getItem(sidebarKey) === "true"; }
+  catch { return sidebarOverride ?? false; }
+}
+
 export function SiteShell({children}:{children:React.ReactNode}) {
   const path=usePathname();
+  const collapsed = useSyncExternalStore(subscribeSidebar, readSidebar, () => false);
+  const toggleSidebar = () => {
+    sidebarOverride = !collapsed;
+    try { localStorage.setItem(sidebarKey, String(sidebarOverride)); } catch {}
+    window.dispatchEvent(new Event(sidebarEvent));
+  };
   if(path==="/login") return <>{children}</>;
   const title = items.find(item => current(path,item.href))?.label ?? (path === "/account" ? "Settings" : undefined);
-  return <div className="radar-shell" data-terminal-page={title}>
-    <aside className="terminal-sidebar" aria-label="Main navigation">
+  return <div className="radar-shell" data-terminal-page={title} data-sidebar-collapsed={collapsed}>
+    <aside id="terminal-sidebar" className="terminal-sidebar" aria-label="Main navigation">
       <Link href="/" className="terminal-brand">
         <span className="terminal-brand-mark"><svg viewBox="0 0 28 28" fill="currentColor" aria-hidden="true"><rect x="1" y="16" width="4" height="11" rx="1"/><rect x="8" y="9" width="4" height="18" rx="1"/><rect x="15" y="2" width="4" height="25" rx="1"/><rect x="22" y="12" width="4" height="15" rx="1"/></svg></span>
         <span className="terminal-brand-name">Stock<br/>Research Radar</span>
       </Link>
+      <button type="button" className="terminal-sidebar-toggle" aria-controls="terminal-sidebar" aria-expanded={!collapsed}
+        aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={toggleSidebar}>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 5v14m4-14v14"/><path d={collapsed ? "M12 12h8m-3-3 3 3-3 3" : "M20 12h-8m3-3-3 3 3 3"}/>
+        </svg>
+      </button>
       <nav className="terminal-nav">
         {items.map(item=><Link key={item.href} href={item.href} aria-label={item.label} aria-current={current(path,item.href)?"page":undefined}>
           <SideIcon name={item.icon}/><span className="terminal-nav-label">{item.label}</span>
