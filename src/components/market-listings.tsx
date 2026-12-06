@@ -1,5 +1,5 @@
-import {formatFact,factProvenance,factLabels} from "../lib/facts/format";
 "use client";
+import {formatFact,factProvenance,factLabels} from "../lib/facts/format";
 import Link from "next/link";
 import type {CSSProperties} from "react";
 import {MarketSymbolRow} from "./market-symbol-row";
