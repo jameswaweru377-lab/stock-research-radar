@@ -44,6 +44,13 @@ describe("every symbol link and reviewed chart exception",()=>{
   "src/app/market-analysis/page.tsx": [
     "/stocks/"
   ],
+  "src/components/chart-price-alerts.tsx": [
+    "/crypto/",
+    "/stocks/"
+  ],
+  "src/components/chart-paper-ledger.tsx": [
+    "/stocks/"
+  ],
   "src/components/chart-research-panel.tsx": [
     "/chart/",
     "/crypto/",
