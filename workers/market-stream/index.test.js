@@ -51,9 +51,18 @@ describe("shared crypto stream",()=>{
    const socket=upstream[0];
    socket.message({T:"success",msg:"connected"});
    socket.message({T:"success",msg:"authenticated"});
-   expect(sent.at(-1)).toEqual({action:"subscribe",trades:["BTC/USD"],quotes:["BTC/USD"]});
+   expect(sent.at(-1)).toEqual({action:"subscribe",trades:["BTC/USD"],quotes:["BTC/USD"],bars:["BTC/USD"]});
    socket.message({T:"t",S:"BTC/USD",t:"2026-12-05T03:50:00.123Z",p:100,s:.012});
    expect(JSON.parse(client.send.mock.calls.at(-1)[0])).toEqual({type:"trade",data:{t:"2026-12-05T03:50:00.123Z",p:100,s:.012}});
   }finally{hub.shutdown();vi.unstubAllGlobals();}
+ });
+ it("reconnects after a drop, resubscribes both clients and preserves error codes",()=>{
+  vi.useFakeTimers();const sockets=[],sent=[];
+  class Socket{constructor(){this.readyState=1;this.handlers={};sockets.push(this)}addEventListener(t,f){this.handlers[t]=f}send(m){sent.push(JSON.parse(m))}close(){this.readyState=3;this.handlers.close?.({code:1006,reason:"test drop"})}message(m){this.handlers.message({data:JSON.stringify([m])})}}
+  vi.stubGlobal("WebSocket",Socket);
+  const clients=["BTC/USD","ETH/USD"].map(symbol=>({deserializeAttachment:()=>({symbol}),send:vi.fn()}));
+  const hub=new MarketHub({getWebSockets:()=>clients},{ALPACA_API_KEY:"key",ALPACA_API_SECRET:"secret"});
+  try{hub.ensureUpstream();hub.ensureUpstream();expect(sockets).toHaveLength(1);sockets[0].message({T:"success",msg:"authenticated"});expect(sent.at(-1).bars).toEqual(["BTC/USD","ETH/USD"]);sockets[0].message({T:"error",code:406,msg:"connection limit exceeded"});expect(clients[0].send.mock.calls.map(c=>JSON.parse(c[0]))).toContainEqual(expect.objectContaining({code:406,source:"alpaca"}));vi.advanceTimersByTime(999);expect(sockets).toHaveLength(1);vi.advanceTimersByTime(1);expect(sockets).toHaveLength(2);sockets[1].message({T:"success",msg:"authenticated"});expect(sent.at(-1).bars).toEqual(["BTC/USD","ETH/USD"]);sockets[1].message({T:"b",S:"BTC/USD",t:"2026-12-06T10:00:00Z",o:100,h:101,l:99,c:100,v:0});expect(JSON.parse(clients[0].send.mock.calls.at(-1)[0])).toMatchObject({type:"bar",data:{v:0}})}
+  finally{hub.shutdown();vi.unstubAllGlobals();vi.useRealTimers()}
  });
 });

@@ -11,6 +11,10 @@ on:
         description: "Run the 60-minute test-only crypto plumbing check"
         type: boolean
         default: false
+      deploy_stream_for_test:
+        description: "Deploy only the shared stream Worker before the test (never deploy the app)"
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -22,7 +26,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Deploy shared Durable Object market stream
-        if: ${{ !inputs.plumbing_test }}
+        if: ${{ !inputs.plumbing_test || inputs.deploy_stream_for_test }}
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -53,7 +57,7 @@ jobs:
         if: ${{ inputs.plumbing_test }}
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ac4fbd925c1ab52fe17db146b4e32dc8fd7f6d4f
+          ref: 16af8387c89b995949aac1a71518df2cfb68886a
           path: risk-test-source
           persist-credentials: false
       - name: Test-only BTC and ETH closed-minute plumbing (60 minutes)

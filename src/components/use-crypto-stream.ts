@@ -14,10 +14,11 @@ export function useCryptoStream(symbol:CryptoPair,enabled:boolean){
  useEffect(()=>{
   if(!enabled)return;
   let disposed=false,attempt=0,epoch=0,stream:WebSocket|undefined,controller:AbortController|undefined;
+  let freshness:ReturnType<typeof setTimeout>|undefined;
   let retry:ReturnType<typeof setTimeout>|undefined,timeout:ReturnType<typeof setTimeout>|undefined;
   const update=(patch:Partial<StreamState>)=>{if(!disposed)setState(old=>({...(old.symbol===symbol?old:initial(symbol)),...patch}));};
   function stop(){
-   epoch++;
+   epoch++;if(freshness)clearTimeout(freshness);freshness=undefined;
    if(retry)clearTimeout(retry);retry=undefined;
    if(timeout)clearTimeout(timeout);timeout=undefined;
    controller?.abort();controller=undefined;
@@ -28,10 +29,11 @@ export function useCryptoStream(symbol:CryptoPair,enabled:boolean){
    if(disposed)return;
    stop();update({connection:"fallback",reason});
    if(document.visibilityState==="visible"){
-    const delay=Math.min(30000,2000*2**Math.min(attempt++,4));
+    const delay=[1000,2000,5000,10000,30000][Math.min(attempt++,4)];
     retry=setTimeout(()=>{retry=undefined;void connect();},delay);
    }
   }
+  function armFreshness(){if(freshness)clearTimeout(freshness);freshness=setTimeout(()=>fallback("Feed stale: no fresh market update for 15 seconds."),15000);}
   async function connect(){
    if(disposed||document.visibilityState!=="visible")return;
    const generation=++epoch;
@@ -55,8 +57,8 @@ export function useCryptoStream(symbol:CryptoPair,enabled:boolean){
      try{
       const msg=JSON.parse(String(event.data));
       if(msg.type==="ready"&&msg.symbol===symbol){
-       if(timeout)clearTimeout(timeout);timeout=undefined;attempt=0;
-       update({connection:"ready",reason:null});return;
+       if(timeout)clearTimeout(timeout);timeout=undefined;
+       update({connection:"ready",reason:null});armFreshness();return;
       }
       if(msg.type==="stream-error"){fallback(typeof msg.reason==="string"?msg.reason:"Crypto stream unavailable.");return;}
       const t=msg.data;
@@ -64,6 +66,7 @@ export function useCryptoStream(symbol:CryptoPair,enabled:boolean){
       const receivedAt=Date.now();
       const observedAt=Date.parse(t.t);
       if(observedAt>receivedAt)return;
+      if(receivedAt-observedAt<15000&&((msg.type==="trade"&&positive(t.p)&&positive(t.s))||(msg.type==="quote"&&positive(t.bp)&&positive(t.ap)&&t.ap>=t.bp))){attempt=0;armFreshness();update({connection:"ready",reason:null});}
       if(msg.type==="trade"&&positive(t.p)&&positive(t.s))setState(old=>{
        const current=old.symbol===symbol?old:initial(symbol);
        return {...current,latestTradeAt:Math.max(current.latestTradeAt??0,observedAt),trades:[...current.trades,{t:t.t,p:t.p,s:t.s}].slice(-10000)};
