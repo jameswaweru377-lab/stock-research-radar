@@ -47,9 +47,9 @@ describe("research workspace navigation", () => {
     for(const nav of [desktop,mobile])expect(nav).toMatch(/aria-label="Markets" aria-current="page" href="\/market-analysis"/);
   });
 
-  it("keeps Markets selected while viewing a company profile", () => {
+  it("keeps the screener selected while viewing a company profile", () => {
     navigation.pathname = "/stocks/EXEL";
-    expect(renderToStaticMarkup(<SiteHeader />)).toMatch(/data-workspace-active="true"[^>]*href="\/market-analysis"/);
+    expect(renderToStaticMarkup(<SiteHeader />)).toMatch(/aria-current="page"[^>]*href="\/screener"/);
   });
 
   it("keeps Markets selected on the cryptocurrency tab and its dedicated chart", () => {
