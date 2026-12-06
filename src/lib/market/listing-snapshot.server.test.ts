@@ -1,5 +1,5 @@
 import {expect,it,vi} from "vitest";
-import {readListingPage,readListingScreen} from "./listing-snapshot.server";
+import {readListingPage,readListingScreen,readListingSymbols,readListingDetails} from "./listing-snapshot.server";
 import {parseMarketQuery} from "../studio/market-screener";
 
 const meta={version:1,session:"2026-12-04",generatedAt:"2026-12-04T21:30:00Z",total:13270,covered:10000,requests:54,source:"SIP",financialAvailable:false,exchanges:["NYSE"]};
@@ -10,4 +10,14 @@ it("reads a single snapshot slice from the trusted worker and never calls a prov
  expect((fetcher.mock.calls[0][0] as Request).url).toBe("https://market-listings.internal/listings?q=NVDA&page=1");
  expect((fetcher.mock.calls[0][0] as Request).headers.has("Authorization")).toBe(false);
  fetcher.mockResolvedValue(new Response("unavailable",{status:503}));expect(await readListingScreen(parseMarketQuery({mode:"history"}),{fetch:fetcher})).toBeNull();expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+it("accepts only the versioned exact-symbol response, not an older worker's page-one fallback",async()=>{
+ const fetcher=vi.fn<typeof fetch>(async()=>Response.json({...meta,rows:[{symbol:"AAPL"}],page:1}));
+ expect(await readListingSymbols(["NVDA"],{fetch:fetcher})).toBeNull();
+ fetcher.mockResolvedValue(new Response(JSON.stringify({...meta,lookupVersion:2,rows:[{symbol:"NVDA"}],peers:[{symbol:"AMD"}]})));
+ expect(await readListingDetails("NVDA",{fetch:fetcher})).toMatchObject({rows:[{symbol:"NVDA"}],peers:[{symbol:"AMD"}]});
+ expect((fetcher.mock.calls.at(-1)?.[0] as Request).url).toContain("peer=NVDA");
+ expect(await readListingSymbols(["NVDA","INVALID!"],{fetch:fetcher})).toBeNull();
+ expect(fetcher).toHaveBeenCalledTimes(2);
 });

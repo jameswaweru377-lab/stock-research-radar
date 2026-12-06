@@ -1,12 +1,13 @@
 import {expect,it,vi} from "vitest";
-import {encodeSnapshot,publishSnapshot,readSnapshot,type SnapshotBucket} from "./store";
+import {encodeSnapshot,publishSnapshot,readSnapshot,upgradeSnapshotIndex,type SnapshotBucket} from "./store";
 import {buildSnapshot} from "./snapshot";
 import type {SnapshotMeta,SnapshotRow} from "../../src/lib/market/listing-snapshot";
+import {gzipSync,gunzipSync} from "node:zlib";
 import {performance} from "node:perf_hooks";
 const meta:SnapshotMeta={version:1,session:"2026-12-04",generatedAt:"2026-12-04T21:30:00Z",total:13270,covered:13270,requests:54,source:"fixture",benchmarkReturn:0.1,financialAvailable:false,exchanges:["Nasdaq"]};
-const rows:SnapshotRow[]=Array.from({length:meta.total},(_,i)=>({symbol:`X${i}`,name:`Example ${i}`,exchange:"Nasdaq",session:{date:meta.session,close:100,change:1,volume:20000-i,relativeVolume:1.1,closes:[96,97,98,99,100],sparkline:[0,1,2,3,4]},screen:{symbol:`X${i}`,name:`Example ${i}`,exchange:"Nasdaq",cik:"",status:"ok",latestClose:100,retrievedAt:meta.generatedAt,returnPercent:1,relativePercentPoints:0.9,reason:null}}));
-function bucketFixture(){
- const encoded=encodeSnapshot(meta,rows);let bytes=encoded.bytes,metadata=encoded.metadata,etag="initial";let transferred=0;
+const rows:SnapshotRow[]=Array.from({length:meta.total},(_,i)=>({symbol:`X${i}`,name:`Example ${i}`,exchange:"Nasdaq",...(i<24?{sector:"Technology"}:{}),session:{date:meta.session,close:100,change:1,volume:20000-i,relativeVolume:1.1,closes:[96,97,98,99,100],sparkline:[0,1,2,3,4]},screen:{symbol:`X${i}`,name:`Example ${i}`,exchange:"Nasdaq",cik:i===0?"0001045810":"",status:"ok",latestClose:100,retrievedAt:meta.generatedAt,returnPercent:1,relativePercentPoints:0.9,reason:null}}));
+function bucketFixture(encoded=encodeSnapshot(meta,rows)){
+ let bytes=encoded.bytes,metadata:Record<string,string>=encoded.metadata,etag="initial";let transferred=0;
  const head=()=>({etag,size:bytes.length,customMetadata:metadata});
  const bucket:SnapshotBucket={head:vi.fn(async()=>head()),get:vi.fn(async(_,opts)=>{if(opts.onlyIf.etagMatches!==etag)return null;const slice=bytes.subarray(opts.range.offset,opts.range.offset+opts.range.length);transferred+=slice.length;return {...head(),arrayBuffer:async()=>Uint8Array.from(slice).buffer};}),put:vi.fn(async(_,body,opts)=>{if("etagMatches" in opts.onlyIf&&opts.onlyIf.etagMatches!==etag)return null;bytes=Buffer.from(body);metadata=opts.customMetadata as typeof metadata;etag="next";return head();})};
  return {bucket,head,bytes:()=>bytes.length,transferred:()=>transferred};
@@ -28,4 +29,29 @@ it("stops on a failed Alpaca batch without a retry or publication",async()=>{
  const other=`ACT Symbol|${common}|Exchange\nSPY|ETF|N|Y|P\nFile Creation Time: 1206202612:00|`;
  const fetcher=vi.fn<typeof fetch>(async url=>String(url).includes("nasdaqlisted")?new Response(nasdaq):String(url).includes("otherlisted")?new Response(other):new Response("rate limit",{status:429}));
  await expect(buildSnapshot({ALPACA_API_KEY:"test",ALPACA_API_SECRET:"test"},new Date(meta.generatedAt),fetcher,async()=>{})).rejects.toThrow("429");expect(fetcher).toHaveBeenCalledTimes(3);
+});
+
+it("serves an exact symbol and at most eight ranked sector peers without reading the full 13k-row object",async()=>{
+ const f=bucketFixture();
+ const result=await readSnapshot(f.bucket,new URLSearchParams({peer:"X0"}));
+ expect(result).toMatchObject({lookupVersion:2,session:meta.session,rows:[{symbol:"X0",cik:"0001045810",session:{close:100}}],peers:Array.from({length:8},(_,i)=>expect.objectContaining({symbol:"X"+(i+1),sector:"Technology"}))});
+ expect(f.bucket.get).toHaveBeenCalledTimes(3);expect(f.transferred()).toBeLessThan(24000);
+ const batch=await readSnapshot(f.bucket,new URLSearchParams({symbols:"X0,X13269"}));
+ expect(batch&&"rows" in batch&&batch.rows.map(r=>r.symbol).sort()).toEqual(["X0","X13269"]);
+ expect(await readSnapshot(f.bucket,new URLSearchParams({symbols:"X0,INVALID!"}))).toBeNull();
+});
+it("upgrades the already-published v1 snapshot atomically without calling any providers or changing quote rows",async()=>{
+ const encoded=encodeSnapshot(meta,rows),n=Number(encoded.metadata.indexBytes);
+ const original=JSON.parse(gunzipSync(encoded.bytes.subarray(0,n)).toString("utf8"));
+ const legacyIndex=gzipSync(JSON.stringify({meta:original.meta,pages:original.pages,all:original.all}));
+ // Real v1 index offsets are relative to the end of the compressed index.
+ const metadata={...encoded.metadata,indexBytes:String(legacyIndex.length),indexVersion:"1"};
+ const f=bucketFixture({bytes:Buffer.concat([legacyIndex,encoded.bytes.subarray(n)]),metadata});
+ expect(await readSnapshot(f.bucket,new URLSearchParams({peer:"X0"}))).toBeNull();
+ const before=await readSnapshot(f.bucket,new URLSearchParams({page:"1"}));
+ const upgraded=await upgradeSnapshotIndex(f.bucket,f.head());
+ expect(upgraded).toMatchObject({stored:true,meta:{session:meta.session,generatedAt:meta.generatedAt}});
+ expect(f.head().customMetadata?.indexVersion).toBe("2");
+ expect(await readSnapshot(f.bucket,new URLSearchParams({page:"1"}))).toEqual(before);
+ expect(await readSnapshot(f.bucket,new URLSearchParams({peer:"X0"}))).toMatchObject({rows:[{symbol:"X0",session:{close:100}}]});
 });
