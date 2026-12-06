@@ -1,0 +1,37 @@
+import {defaultWorkflow,parseWorkflowPolicy,dueWorkflowJobs,workflowCommand,processingOrigin,processingPath} from "../../src/lib/studio/research-workflow.ts";
+import {momentumScanSlot} from "../../src/lib/market/momentum-scan-slot.ts";
+
+// Restore the existing documented coordinator, using the scoped report token.
+// Disabled/invalid configuration must never start provider or AI work.
+export async function runScheduled(controller,env,fetcher=fetch,log=console.info){
+ if(controller.cron!=="*/15 * * * *"||env.RADAR_WORKFLOW_ENABLED!=="true"){
+  log("Radar scheduled: disabled or unexpected trigger");return {status:"skipped"};
+ }
+ const token=env.RADAR_STUDIO_REPORT_TOKEN;
+ if(!/^[a-f0-9]{64}$/.test(token??""))throw Error("Scheduled report token missing or invalid");
+ let policy=defaultWorkflow();
+ if(env.RADAR_WORKFLOW_POLICY){try{policy=parseWorkflowPolicy(JSON.parse(env.RADAR_WORKFLOW_POLICY));}catch{policy=null;}}
+ if(!policy)throw Error("Invalid scheduled workflow policy");
+ const when=new Date(controller.scheduledTime);
+ const jobs=dueWorkflowJobs(policy,when).map(job=>workflowCommand(policy,job));
+ if(momentumScanSlot(when))jobs.push({version:1,job:"momentum"});
+ if(!jobs.length)return {status:"skipped"};
+ // Keep heavy computation on the existing processing backend with durable claim safeguards.
+ const headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
+ const url=processingOrigin+processingPath;
+ const readiness=await fetcher(url,{headers,redirect:"manual",signal:AbortSignal.timeout(10000)});
+ if(!readiness.ok)throw Error("Scheduled backend readiness HTTP "+readiness.status);
+ const capabilities=await readiness.json();
+ if(capabilities.status!=="ready"||capabilities.version!==1)throw Error("Scheduled backend not ready");
+ const failed=[];
+ for(const command of jobs){
+  if((command.job==="issuer"&&!capabilities.issuerSlots)||(command.job==="momentum"&&!capabilities.momentumSlots)){failed.push(command.job);continue;}
+  try{
+   const response=await fetcher(url,{method:"POST",headers,body:JSON.stringify(command),redirect:"manual",signal:AbortSignal.timeout(240000)});
+   if(!response.ok)failed.push(command.job);
+   log("Radar scheduled",command.job,response.status);
+  }catch{failed.push(command.job);}
+ }
+ if(failed.length)throw Error("Scheduled jobs failed: "+failed.join(","));
+ return {status:"completed",jobs:jobs.map(job=>job.job)};
+}

@@ -1,0 +1,47 @@
+{
+  "name": "stock-research-radar",
+  "main": "workers/app/entry.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public"
+  ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "stock-research-radar"
+    },
+    {
+      "binding": "MARKET_LISTINGS",
+      "service": "radar-market-listings",
+      "entrypoint": "ListingsReader"
+    }
+  ],
+  "previews": {},
+  "keep_vars": true,
+  "images": {
+    "binding": "IMAGES"
+  },
+  "triggers": {
+    "crons": [
+      "*/15 * * * *"
+    ]
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "persist": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": false
+    }
+  },
+  "workers_dev": true
+}

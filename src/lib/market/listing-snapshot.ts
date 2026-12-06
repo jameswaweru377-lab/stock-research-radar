@@ -1,0 +1,6 @@
+import type {MarketListing} from "./listing-browser";
+import type {ScreenRow} from "../studio/market-screener";
+export type SnapshotRow=MarketListing & {screen:ScreenRow};
+export type SnapshotMeta={version:1;session:string;generatedAt:string;total:number;covered:number;requests:number;source:string;benchmarkReturn:number|null;financialAvailable:boolean;exchanges:string[]};
+export type SnapshotPage=SnapshotMeta & {rows:MarketListing[];page:number;pages:number;matches:number};
+export type SnapshotScreen=SnapshotMeta & {table:{rows:ScreenRow[];total:number;page:number;pages:number;sort:import("../studio/market-screener").ColumnKey|"symbol";asc:boolean}};

@@ -1,4 +1,6 @@
 /** Daily, split-adjusted IEX observations. No intraday or order endpoints. */
+import {normalizeDailyBars} from "./daily-bars";
+export {normalizeDailyBars} from "./daily-bars";
 import { unstable_cache } from "next/cache";
 import type { PerformanceEvidence, ReturnPeriod, LongReturnPeriod } from "./types";
 import { calculateTechnicals, unavailableTechnicals, type TechnicalBar } from "./technical";
@@ -10,16 +12,12 @@ const CACHE_MS = 3_600_000;
 const LOOKBACK_BUFFER = 10;
 const BOUNDARY_TOLERANCE = 7;
 const nyDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
-const nyTime = new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
 
 export type DailyBar = TechnicalBar;
 const emptyReturns = (): Record<ReturnPeriod, number | null> => ({ "1d": null, "1w": null, "1m": null, "3m": null, "6m": null, "1y": null });
 const dayMs = (day: string) => Date.parse(day + "T00:00:00Z");
 const shiftDays = (day: string, offset: number) => new Date(dayMs(day) + offset * DAY).toISOString().slice(0, 10);
 const weekday = (day: string) => ![0, 6].includes(new Date(dayMs(day)).getUTCDay());
-function validDay(day: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(dayMs(day)) && shiftDays(day, 0) === day;
-}
 function shiftMonths(day: string, offset: number): string {
   const value = new Date(dayMs(day));
   const target = new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth() + offset, 1));
@@ -42,27 +40,6 @@ export function unavailablePerformance(symbol: string, reason: string, retrieved
   };
 }
 
-export function normalizeDailyBars(raw: unknown, start: string, end: string): DailyBar[] {
-  if (!Array.isArray(raw) || raw.length > 280) throw new Error("Invalid daily bar count.");
-  const result: DailyBar[] = [];
-  let previous = "";
-  for (const bar of raw) {
-    if (!bar || typeof bar !== "object" || typeof bar.t !== "string" ||
-        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.0+)?(?:Z|[+-]\d{2}:\d{2})$/.test(bar.t) ||
-        !validDay(bar.t.slice(0, 10)) || !Number.isFinite(Date.parse(bar.t))) throw new Error("Invalid daily bar timestamp.");
-    const instant = new Date(bar.t);
-    const date = nyDate.format(instant);
-    const { o, h, l, c, v } = bar as { o: number; h: number; l: number; c: number; v: number };
-    if (date < start || date > end || date <= previous || !weekday(date) || nyTime.format(instant) !== "00:00:00" ||
-        ![o, h, l, c].every(n => typeof n === "number" && Number.isFinite(n) && n > 0) ||
-        h < Math.max(o, l, c) || l > Math.min(o, h, c) || typeof v !== "number" || !Number.isFinite(v) || v < 0) {
-      throw new Error("Invalid, duplicate or out-of-range daily IEX bar.");
-    }
-    result.push({ date, open: o, high: h, low: l, close: c, volume: v });
-    previous = date;
-  }
-  return result;
-}
 
 const avg = (values: number[]) => values.reduce((s, v) => s + v, 0) / values.length;
 const finite = (value: number): number | null => Number.isFinite(value) ? value : null;

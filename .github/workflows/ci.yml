@@ -24,10 +24,16 @@ jobs:
         run: node --check workers/market-stream/smoke-test.mjs
       - name: Validate shared market stream Worker
         run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/radar-market-stream --config workers/market-stream/wrangler.toml
+      - name: Validate listings snapshot Worker
+        run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/radar-market-listings --config workers/market-listings/wrangler.toml
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
       - run: npm run build
+        env:
+          WORKERS_CI: "1"
+      - name: Validate app Worker service binding
+        run: npx --no-install wrangler deploy --dry-run --outdir /tmp/radar-app-worker
       - run: python3 -m venv /tmp/radar-ci-venv
       - run: /tmp/radar-ci-venv/bin/pip install -r backend-requirements.txt
       - run: PYTHONDONTWRITEBYTECODE=1 /tmp/radar-ci-venv/bin/python -m unittest discover -s quant -t . -p 'test_*.py' -v

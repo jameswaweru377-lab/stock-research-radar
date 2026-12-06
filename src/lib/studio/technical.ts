@@ -20,7 +20,7 @@ export type TechnicalEvidence = {
   relativeVolume: number | null;
   trend: "uptrend" | "downtrend" | "mixed" | "unavailable";
 };
-export type TechnicalContext = { source: string; retrievedAt: string | null; stale: boolean; sessionAligned: boolean; truncated?: boolean };
+export type TechnicalContext = { source: string; retrievedAt: string | null; stale: boolean; sessionAligned: boolean; truncated?: boolean; completedSession?:string };
 const DAY = 86_400_000;
 const nyDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
 const valid = (value: number) => typeof value === "number" && Number.isFinite(value);
@@ -32,7 +32,7 @@ export function unavailableTechnicals(context: TechnicalContext, reason: string)
     observations: 0, rsi14: null, macdLine: null, macdSignal: null, macdHistogram: null,
     atr14: null, atrPercent: null, support20: null, resistance20: null, relativeVolume: null, trend: "unavailable" };
 }
-function validateBars(rows: TechnicalBar[], retrievedAt: string | null): boolean {
+function validateBars(rows: TechnicalBar[], retrievedAt: string | null, completedSession?:string): boolean {
   if (!rows.length || rows.length > 280 || !retrievedAt || !Number.isFinite(Date.parse(retrievedAt))) return false;
   const cutoff = nyDate.format(new Date(retrievedAt)); // Exclude the entire current US day; never use a possibly incomplete bar.
   let previous = "";
@@ -40,7 +40,7 @@ function validateBars(rows: TechnicalBar[], retrievedAt: string | null): boolean
     if (!row || typeof row.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(row.date)) return false;
     const day = new Date(row.date + "T00:00:00Z");
     if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== row.date ||
-      row.date <= previous || row.date >= cutoff || [0, 6].includes(day.getUTCDay()) ||
+      row.date <= previous || (row.date >= cutoff && !(row.date === cutoff && completedSession === cutoff)) || [0, 6].includes(day.getUTCDay()) ||
       ![row.open, row.high, row.low, row.close].every(value => valid(value) && value > 0) ||
       row.high < Math.max(row.open, row.close, row.low) || row.low > Math.min(row.open, row.close, row.high) ||
       !valid(row.volume) || row.volume < 0) return false;
@@ -73,7 +73,7 @@ function ema(values: number[], period: number): number[] {
  * not a reconstructed earlier price history.
  */
 export function calculateTechnicals(rows: TechnicalBar[], context: TechnicalContext): TechnicalEvidence {
-  if (!validateBars(rows, context.retrievedAt)) return unavailableTechnicals(context, "No eligible validated OHLCV series for technical analysis.");
+  if (!validateBars(rows, context.retrievedAt,context.completedSession)) return unavailableTechnicals(context, "No eligible validated OHLCV series for technical analysis.");
   let start = rows.length - 1;
   while (start > 0 && Date.parse(rows[start].date) - Date.parse(rows[start - 1].date) <= 4 * DAY) start--;
   const data = rows.slice(start);

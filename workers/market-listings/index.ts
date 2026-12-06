@@ -1,0 +1,45 @@
+import {WorkerEntrypoint} from "cloudflare:workers";
+import {timingSafeEqual} from "node:crypto";
+import {buildSnapshot,type Env} from "./snapshot";
+import {publishSnapshot,readHead,readSnapshot,type SnapshotBucket} from "./store";
+import {lastCompletedSipSession} from "../../src/lib/studio/market-session";
+type Bindings=Env & {LISTINGS:SnapshotBucket};
+const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+function authorized(request:Request,token:string|undefined){const header=request.headers.get("authorization");return !!token&&/^[A-Za-z0-9_-]{32,200}$/.test(token)&&!!header&&Buffer.byteLength(header)===token.length+7&&timingSafeEqual(Buffer.from(header),Buffer.from("Bearer "+token));}
+let pending:Promise<unknown>|undefined;
+export async function refresh(env:Bindings,now=new Date()){
+ if(pending)return pending;
+ pending=(async()=>{
+  const previous=await readHead(env.LISTINGS),session=lastCompletedSipSession(now);
+  if(!session||previous?.customMetadata?.session&&previous.customMetadata.session>=session)return {status:"unchanged",session};
+  const {meta,rows}=await buildSnapshot(env,now);
+  const oldCovered=Number(previous?.customMetadata?.covered??0),oldTotal=Number(previous?.customMetadata?.total??0);
+  if((oldCovered&&meta.covered<oldCovered*0.8)||(oldTotal&&meta.total<oldTotal*0.8))throw Error("Snapshot coverage materially regressed");
+  const stored=await publishSnapshot(env.LISTINGS,meta,rows,previous);console.info("market-listings snapshot",{session:meta.session,covered:meta.covered,total:meta.total,requests:meta.requests,stored});return {status:stored?"published":"unchanged",...meta};
+ })().finally(()=>{pending=undefined;});return pending;
+}
+const worker = {
+ async scheduled(controller:{scheduledTime:number},env:Bindings){await refresh(env,new Date(controller.scheduledTime));},
+ async fetch(request:Request,env:Bindings){
+  const url=new URL(request.url);
+  if(url.pathname==="/refresh"&&request.method==="POST"){
+   if(!authorized(request,env.MARKET_LISTINGS_REFRESH_TOKEN))return json({status:"unauthorized"},401);
+   try{return json(await refresh(env));}catch(error){console.error("market-listings refresh failed",error instanceof Error?error.message:"Unknown error");return json({status:"unavailable"},503);}
+  }
+  if(url.pathname!=="/listings"||request.method!=="GET")return json({status:"not found"},404);
+  if(!authorized(request,env.MARKET_LISTINGS_HEALTH_TOKEN))return json({status:"unauthorized"},401);
+  try{const result=await readSnapshot(env.LISTINGS,url.searchParams);return result?json(result):json({status:"unavailable"},503);}
+  catch{return json({status:"unavailable"},503);}
+ }
+};
+
+// Named entrypoint is reachable exclusively via service binding, not workers.dev.
+export class ListingsReader extends WorkerEntrypoint<Bindings>{
+ async fetch(request:Request){
+  const url=new URL(request.url);
+  if(url.pathname!=="/listings"||request.method!=="GET")return json({status:"not found"},404);
+  try{const result=await readSnapshot(this.env.LISTINGS,url.searchParams);return result?json(result):json({status:"preparing"},503);}
+  catch{return json({status:"preparing"},503);}
+ }
+}
+export default worker;
