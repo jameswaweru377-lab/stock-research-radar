@@ -38,4 +38,9 @@ describe("mover windows", () => {
     expect(calculateMoverWindows([bar("14:24",100),bar("14:34",110)],Date.parse("2026-12-07T14:35:00Z"))).toEqual({});
     expect(calculateMoverWindows([bar("14:40",100)],Date.parse("2026-12-07T14:50:00Z"))).toEqual({});
   });
+
+  it("does not calculate intraday returns on a closed market day", () => {
+    const weekendBar = (time: string, close: number) => ({ t: "2026-12-06T"+time+":00Z", o: close, h: close, l: close, c: close, v: 100 });
+    expect(calculateMoverWindows([weekendBar("15:58",180),weekendBar("15:59",200)],Date.parse("2026-12-06T16:00:00Z"))).toEqual({});
+  });
 });
