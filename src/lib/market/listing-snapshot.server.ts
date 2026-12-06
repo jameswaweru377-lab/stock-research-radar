@@ -7,8 +7,11 @@ function serviceBinding():ListingsService|undefined{
 }
 async function read<T extends SnapshotPage|SnapshotScreen|SnapshotLookup>(params:URLSearchParams,binding=serviceBinding()):Promise<T|null>{
  if(!binding)return null;
+ for(let attempt=0;attempt<2;attempt++){
+ const signal=AbortSignal.timeout(3000);
  try{
-  const response=await binding.fetch(new Request("https://market-listings.internal/listings?"+params,{signal:AbortSignal.timeout(1500)}));
+  const response=await binding.fetch(new Request("https://market-listings.internal/listings?"+params,{signal}));
+  if(response.status>=500){await response.body?.cancel();if(attempt===0)continue;return null;}
   if(!response.ok||Number(response.headers.get("content-length"))>256_000){await response.body?.cancel();return null;}
   const result=await response.json() as T;
   if(result.version!==1||!Number.isFinite(Date.parse(result.generatedAt))||!/^\d{4}-\d{2}-\d{2}$/.test(result.session)||!Number.isSafeInteger(result.total)||result.total<1)return null;
@@ -20,7 +23,9 @@ async function read<T extends SnapshotPage|SnapshotScreen|SnapshotLookup>(params
    if(params.has("peer")&&(!("peers" in result)||!Array.isArray(result.peers)||result.peers.length>8))return null;
   }
   return result;
- }catch{return null;}
+ }catch(error){if(attempt===0&&(signal.aborted|| (error instanceof Error && (error.name==="TimeoutError"||error.name==="AbortError"))))continue;return null;}
+ }
+ return null;
 }
 export const readListingPage=(q:string,page:number,binding=serviceBinding())=>read<SnapshotPage>(new URLSearchParams({q,page:String(page)}),binding);
 export const readListingScreen=(query:MarketQuery,binding=serviceBinding())=>read<SnapshotScreen>(new URLSearchParams({mode:"history",q:query.q,page:String(query.page),list:query.preset,view:query.view,exchange:query.exchange,...(query.sort?{sort:query.sort,dir:query.direction}:{})}),binding);
