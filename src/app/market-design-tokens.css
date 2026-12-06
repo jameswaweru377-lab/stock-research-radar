@@ -42,3 +42,61 @@
   --radar-market-up: var(--green);
   --radar-market-down: var(--terracotta);
 }
+
+/* Apply the density to market research routes without restyling the dashboard,
+   account, or other unrelated workspaces. Keep the existing theme toggle. */
+[data-market-ui="true"] {
+  font-family: var(--radar-market-font);
+  font-size: var(--radar-market-font-base);
+  font-weight: var(--radar-market-weight-body);
+  font-variant-numeric: tabular-nums;
+}
+[data-market-ui="true"] .radar-main h1:not(.sr-only) {
+  font-size: var(--radar-market-font-h1);
+  font-weight: var(--radar-market-weight-heading);
+  line-height: 1.2;
+  letter-spacing: normal;
+}
+[data-market-ui="true"] .radar-main h2 {
+  font-size: var(--radar-market-font-h2);
+  font-weight: var(--radar-market-weight-heading);
+  line-height: 1.25;
+  letter-spacing: normal;
+}
+[data-market-ui="true"] .radar-main :is(.studio-card-title, .radar-chart-analysis) h2 {
+  font-size: var(--radar-market-font-h2-small);
+}
+[data-market-ui="true"] .radar-main :is(.terminal-market-tabs a, .studio-subnav a, [role="tab"]) {
+  font-size: var(--radar-market-font-tab);
+  font-weight: var(--radar-market-weight-heading);
+}
+[data-market-ui="true"] .radar-main :is(table, .panel) {
+  font-size: var(--radar-market-font-body);
+}
+[data-market-ui="true"] .radar-main .panel {
+  border-radius: var(--radar-market-card-radius);
+}
+[data-market-ui="true"] .radar-main :is(.control, .action, input, select) {
+  border-radius: var(--radar-market-radius);
+}
+[data-market-ui="true"] :is(.radar-main, .radar-full-chart) [data-brand] {
+  border-radius: var(--radar-market-logo-radius);
+}
+[data-market-ui="true"] .radar-main [data-move="up"],
+[data-market-ui="true"] .radar-main [data-direction="up"] { color: var(--radar-market-up); }
+[data-market-ui="true"] .radar-main [data-move="down"],
+[data-market-ui="true"] .radar-main [data-direction="down"] { color: var(--radar-market-down); }
+/* The current chart header is a compact instrument label, not a page title. */
+[data-market-ui="true"] .radar-main .radar-pro-instrument h1:not(.sr-only) {
+  font-size: var(--radar-market-font-tab);
+}
+[data-market-ui="true"] .radar-instrument-value > strong {
+  font-size: var(--radar-market-font-panel-price);
+  font-weight: var(--radar-market-weight-heading);
+}
+[data-market-ui="true"] .radar-chart-plot .radar-chart-axis {
+  font-size: var(--radar-market-font-legend);
+}
+@media (max-width: 600px) {
+  [data-market-ui="true"] .radar-main h1:not(.sr-only) { overflow-wrap: anywhere; }
+}
