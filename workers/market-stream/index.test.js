@@ -62,7 +62,22 @@ describe("shared crypto stream",()=>{
   vi.stubGlobal("WebSocket",Socket);
   const clients=["BTC/USD","ETH/USD"].map(symbol=>({deserializeAttachment:()=>({symbol}),send:vi.fn()}));
   const hub=new MarketHub({getWebSockets:()=>clients},{ALPACA_API_KEY:"key",ALPACA_API_SECRET:"secret"});
-  try{hub.ensureUpstream();hub.ensureUpstream();expect(sockets).toHaveLength(1);sockets[0].message({T:"success",msg:"authenticated"});expect(sent.at(-1).bars).toEqual(["BTC/USD","ETH/USD"]);sockets[0].message({T:"error",code:406,msg:"connection limit exceeded"});expect(clients[0].send.mock.calls.map(c=>JSON.parse(c[0]))).toContainEqual(expect.objectContaining({code:406,source:"alpaca"}));vi.advanceTimersByTime(999);expect(sockets).toHaveLength(1);vi.advanceTimersByTime(1);expect(sockets).toHaveLength(2);sockets[1].message({T:"success",msg:"authenticated"});expect(sent.at(-1).bars).toEqual(["BTC/USD","ETH/USD"]);sockets[1].message({T:"b",S:"BTC/USD",t:"2026-12-06T10:00:00Z",o:100,h:101,l:99,c:100,v:0});expect(JSON.parse(clients[0].send.mock.calls.at(-1)[0])).toMatchObject({type:"bar",data:{v:0}})}
+  try{hub.ensureUpstream();hub.ensureUpstream();expect(sockets).toHaveLength(1);sockets[0].message({T:"success",msg:"authenticated"});expect(sent.at(-1).bars).toEqual(["BTC/USD","ETH/USD"]);sockets[0].close();expect(clients[0].send.mock.calls.map(c=>JSON.parse(c[0]))).toContainEqual(expect.objectContaining({code:1006,source:"upstream-close"}));vi.advanceTimersByTime(999);expect(sockets).toHaveLength(1);vi.advanceTimersByTime(1);expect(sockets).toHaveLength(2);sockets[1].message({T:"success",msg:"authenticated"});expect(sent.at(-1).bars).toEqual(["BTC/USD","ETH/USD"]);sockets[1].message({T:"b",S:"BTC/USD",t:"2026-12-06T10:00:00Z",o:100,h:101,l:99,c:100,v:0});expect(JSON.parse(clients[0].send.mock.calls.at(-1)[0])).toMatchObject({type:"bar",data:{v:0}})}
   finally{hub.shutdown();vi.unstubAllGlobals();vi.useRealTimers()}
  });
+ it.each([401,402,409])("stops upstream retries on authentication error %s",code=>{
+  vi.useFakeTimers();const sockets=[];
+  class Socket{constructor(){this.readyState=1;this.handlers={};sockets.push(this)}addEventListener(t,f){this.handlers[t]=f}send(){}close(){this.readyState=3;this.handlers.close?.({code:1006})}message(m){this.handlers.message({data:JSON.stringify([m])})}}
+  vi.stubGlobal("WebSocket",Socket);const client={deserializeAttachment:()=>({symbol:"BTC/USD"}),send:vi.fn()};
+  const hub=new MarketHub({getWebSockets:()=>[client]},{});
+  try{hub.ensureUpstream();sockets[0].message({T:"error",code,msg:"auth failed"});expect(hub.blocked).toBe(true);expect(client.send.mock.calls.map(c=>JSON.parse(c[0]))).toContainEqual(expect.objectContaining({code,message:"auth failed",reason:"Stream authentication failed: check keys",terminal:true}));vi.advanceTimersByTime(600000);hub.shutdown();hub.ensureUpstream();expect(sockets).toHaveLength(1);}finally{hub.shutdown();vi.unstubAllGlobals();vi.useRealTimers();}
+ });
+ it("backs off 406 at 60, 120, 300 and 300 seconds, even after subscriber churn",()=>{
+  vi.useFakeTimers();const sockets=[];
+  class Socket{constructor(){this.readyState=1;this.handlers={};sockets.push(this)}addEventListener(t,f){this.handlers[t]=f}send(){}close(){this.readyState=3;this.handlers.close?.({code:1006})}message(m){this.handlers.message({data:JSON.stringify([m])})}}
+  vi.stubGlobal("WebSocket",Socket);const client={deserializeAttachment:()=>({symbol:"BTC/USD"}),send:vi.fn()};
+  const hub=new MarketHub({getWebSockets:()=>[client]},{});
+  try{hub.ensureUpstream();for(const [i,delay] of [60000,120000,300000,300000].entries()){sockets[i].message({T:"error",code:406,msg:"connection limit exceeded"});expect(client.send.mock.calls.map(c=>JSON.parse(c[0]))).toContainEqual(expect.objectContaining({code:406,reason:"Alpaca connection limit: another connection is using these keys",retryAfterMs:delay}));hub.shutdown();hub.ensureUpstream();vi.advanceTimersByTime(delay-1);expect(sockets).toHaveLength(i+1);vi.advanceTimersByTime(1);expect(sockets).toHaveLength(i+2);}}finally{hub.shutdown();vi.unstubAllGlobals();vi.useRealTimers();}
+ });
+
 });
