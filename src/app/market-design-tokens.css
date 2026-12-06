@@ -544,3 +544,10 @@
 .radar-chart-quote-strip > span[data-side] { width:100px; flex:0 0 100px; }
 .radar-quote-spread { display:inline-block; width:8ch; text-align:center; }
 .radar-panel-watch-row .radar-calm-number { display:block; width:100%; text-align:right; }
+
+.radar-copilot-mount { margin:8px 0; border:1px solid var(--line); border-radius:6px; padding:8px; }
+.radar-copilot-mount summary { cursor:pointer; font-weight:600; }
+.radar-legend-glossary { position:absolute; top:0; right:8px; pointer-events:auto; z-index:20; }
+.radar-legend-glossary summary { list-style:none; width:22px; height:22px; display:grid; place-items:center; border:1px solid var(--line); border-radius:50%; background:var(--panel); cursor:pointer; }
+.radar-legend-glossary > div { position:absolute; top:25px; right:0; width:min(480px,75vw); max-height:60vh; overflow:auto; background:var(--panel); box-shadow:0 6px 22px #0005; }
+.radar-context-terms { display:flex; flex-wrap:wrap; gap:5px; width:max-content; max-width:75%; pointer-events:auto; background:var(--panel); }

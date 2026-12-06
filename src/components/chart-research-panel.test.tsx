@@ -36,3 +36,11 @@ it("shows a skeleton only while the quote request is pending",()=>{
  expect(renderToStaticMarkup(<WatchQuotePrice loading={false}/>)).toContain("Unavailable");
  expect(renderToStaticMarkup(<WatchQuotePrice loading quote={listingDisplayQuote("NVDA",{date:"2026-12-04",close:138.81,change:-7.81,volume:345830000,relativeVolume:1.2})!}/>)).toContain("138.81");
 });
+it("mounts the stock co-pilot below risk, collapsed by default, and excludes crypto",()=>{
+ const props={watchlist:[],page:0,setPage:()=>{},quotes:{},onClose:()=>{},width:320,setWidth:()=>{},now:Date.parse("2026-12-06T12:00:00Z")};
+ const stock=renderToStaticMarkup(<ChartResearchPanel {...props} symbol="NVDA"/>);
+ expect(stock).toContain('<details class="radar-copilot-mount"><summary>Stock co-pilot</summary>');
+ expect(stock.indexOf("Before you buy")).toBeLessThan(stock.indexOf("Stock co-pilot"));
+ const crypto=renderToStaticMarkup(<ChartResearchPanel {...props} symbol="BTC/USD"/>);
+ expect(crypto).toContain("Co-pilot: US stocks only");expect(crypto).not.toContain("Open co-pilot");
+});

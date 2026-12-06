@@ -5,6 +5,8 @@ import { CompanyLogo } from "./company-logo";
 import { ChartCommandIcon } from "./chart-command-icon";
 import { BeforeYouBuy } from "./confirmed-risk-observations";
 import { useSymbolResearch, symbolIdentity, displayPrice,movement,signedValue,compactNumber,SymbolFacts,symbolFacts,PerformanceChips,UpcomingEarnings } from "./symbol-research";
+import {StockCopilot} from "./copilot/report-card";
+import {ChartTerm} from "./copilot/glossary";
 import {CalmPrice} from "./calm-price";
 import {useCalmFields} from "./use-calm-fields";
 import type { DisplayQuote } from "../lib/market/display-quote";
@@ -56,15 +58,16 @@ export function ChartResearchPanel({symbol,watchlist,page,setPage,quotes,watchQu
    <div className="radar-widget-detail" data-expanded={detailOpen}>
     <header><button aria-expanded={detailOpen} onClick={()=>setDetailOpen(v=>!v)}>Details {detailOpen?"⌄":"›"}</button><Link href={crypto?"/crypto/"+symbol.replace("/","-"):"/stocks/"+encodeURIComponent(symbol)} title="Open symbol overview" aria-label="Open symbol overview">↗</Link></header>
     {detailOpen&&<div className="radar-widget-detail-body">
-    {crypto?cryptoDetails:<><div className="radar-widget-symbol"><CompanyLogo symbol={symbol} size={24}/><strong>{symbol}</strong></div>
+    {crypto?<>{cryptoDetails}<p className="muted">Co-pilot: US stocks only</p></>:<><div className="radar-widget-symbol"><CompanyLogo symbol={symbol} size={24}/><strong>{symbol}</strong></div>
      <p>{identity.name}{identity.exchange?" · "+identity.exchange:""}</p>
      {(identity.sector||identity.industry)&&<p className="muted"><Link href={"/market-analysis?q="+encodeURIComponent(identity.sector??identity.industry??"")}>{identity.sector??identity.industry}</Link>{identity.sector&&identity.industry?" · "+identity.industry:""}</p>}
      <div className="radar-widget-price"><strong><CalmPrice price={stable.price}/></strong><span>USD</span>{stable.change!=null&&<span data-move={movement(stable.change)}>{signedValue(stable.change)} {signedValue(stable.percent,"%")}</span>}</div>
      <p className="muted">{forming?"Provisional IEX "+forming.kind:chartPriceNow!==undefined?"Last observed chart candle":status} <span title={forming?"Provisional observation at "+new Date(forming.asOf).toISOString():chartPriceNow!==undefined?"Last chart candle":quote?"Completed SIP session "+quote.date:"SIP quote unavailable"} aria-label="Price source">ⓘ</span></p>
-     <p className="tabular-nums" title={stockBidAsk?"Latest observed Alpaca quote at "+stockBidAsk.asOf:"Quote unavailable"}>Bid × Ask · Spread: {stable.bid!==undefined&&stable.ask!==undefined?displayPrice(stable.bid)+" × "+displayPrice(stable.ask)+" · "+displayPrice(stable.ask-stable.bid)+(stockBidAsk?"":" (last observed)"):"Unavailable"}</p>
+     <p className="tabular-nums" title={stockBidAsk?"Latest observed Alpaca quote at "+stockBidAsk.asOf:"Quote unavailable"}>Bid × Ask · <ChartTerm term="Spread"/>: {stable.bid!==undefined&&stable.ask!==undefined?displayPrice(stable.bid)+" × "+displayPrice(stable.ask)+" · "+displayPrice(stable.ask-stable.bid)+(stockBidAsk?"":" (last observed)"):"Unavailable"}</p>
      <p>Volume: {quote?compactNumber(quote.volume):"Unavailable"}</p>
      <div title="Completed split-adjusted SIP daily range"><span>Day range ⓘ</span>{range&&marker!==null?<><div role="img" aria-label={"Day range "+displayPrice(range.low)+" to "+displayPrice(range.high)+", close "+displayPrice(quote?.price)} style={{position:"relative",height:5,background:"var(--line)",margin:"8px 0"}}><span style={{position:"absolute",height:11,width:3,top:-3,background:"var(--ink)",left:marker+"%"}}/></div><div style={{display:"flex",justifyContent:"space-between"}}><span>{displayPrice(range.low)}</span><span>{displayPrice(range.high)}</span></div></>:<p>Unavailable</p>}</div>
      <BeforeYouBuy symbol={symbol}/>
+     <details className="radar-copilot-mount"><summary>Stock co-pilot</summary><StockCopilot symbol={symbol}/></details>
      {!!facts.length&&<section><h3>Key stats</h3><SymbolFacts facts={facts}/></section>}
      <UpcomingEarnings symbol={symbol}/>
      {!!detail?.bars.length&&<section><h3>Performance</h3><PerformanceChips bars={detail.bars} source={detail.source}/></section>}

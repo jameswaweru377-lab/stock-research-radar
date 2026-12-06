@@ -1,4 +1,5 @@
 "use client";
+import {ChartLabel} from "./copilot/glossary";
 import { paperPatternReason } from "./pattern-copy";
 import {useMemo,useState} from "react";
 import type {ChartBar} from "../lib/market/chart-intervals";
@@ -42,13 +43,13 @@ export function ChartAnalysisPanel({symbol,bars,historyBars,interval,feedFresh=t
    <div className="rounded-lg border px-3 py-2 text-right" style={{borderColor:"var(--line)"}}><strong className="text-sm" style={{color:signalTone}}>{analysis.bias.toUpperCase()} BIAS</strong><p className="muted text-xs">Directional evidence score · {analysis.score===null?"No score":(analysis.score>0?"+":"")+analysis.score}. Not a trade instruction.</p></div>
   </div>
   <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-   {enabledFeatures.includes("EMA trend")&&<div className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs">EMA 9</p><strong>{value(analysis.indicators.ema9)}</strong></div>}
-   {enabledFeatures.includes("EMA trend")&&<div className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs">EMA 20</p><strong>{value(analysis.indicators.ema20)}</strong></div>}
-   {enabledFeatures.includes("RSI")&&<div className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs">RSI 14</p><strong>{value(analysis.indicators.rsi14)}</strong></div>}
-   {enabledFeatures.includes("Relative volume")&&<div className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs">Relative volume</p><strong>{analysis.indicators.relativeVolume===null?(interval.endsWith("T")?"Unavailable on tick bars":"Needs data"):analysis.indicators.relativeVolume.toFixed(2)+"x"}</strong></div>}
+   {enabledFeatures.includes("EMA trend")&&<div className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs"><ChartLabel label="EMA 9"/></p><strong>{value(analysis.indicators.ema9)}</strong></div>}
+   {enabledFeatures.includes("EMA trend")&&<div className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs"><ChartLabel label="EMA 20"/></p><strong>{value(analysis.indicators.ema20)}</strong></div>}
+   {enabledFeatures.includes("RSI")&&<div className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs"><ChartLabel label="RSI 14"/></p><strong>{value(analysis.indicators.rsi14)}</strong></div>}
+   {enabledFeatures.includes("Relative volume")&&<div className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs"><ChartLabel label="Relative volume"/></p><strong>{analysis.indicators.relativeVolume===null?(interval.endsWith("T")?"Unavailable on tick bars":"Needs data"):analysis.indicators.relativeVolume.toFixed(2)+"x"}</strong></div>}
   </div>
   <div className="mt-4 grid gap-4 md:grid-cols-2">
-   <div><h3 className="mb-2 text-sm font-semibold">Detected structure</h3>{shown.length?<ul className="space-y-2">{shown.map((event,i)=><li key={event.kind+event.index+i} className="rounded-lg p-3 text-sm" style={{background:"var(--surface)"}}><div className="flex justify-between gap-2"><strong>{event.kind}</strong><span style={{color:event.direction==="bullish"?"#16a36a":event.direction==="bearish"?"#dc5360":"var(--sub)"}}>{event.direction}</span></div><p className="muted mt-1 text-xs">{event.detail}</p><p className="mt-1 text-xs">Reference level: {value(event.level)}</p></li>)}</ul>:<p className="muted text-sm">No active structures in the selected observations.</p>}</div>
+   <div><h3 className="mb-2 text-sm font-semibold">Detected structure</h3>{shown.length?<ul className="space-y-2">{shown.map((event,i)=><li key={event.kind+event.index+i} className="rounded-lg p-3 text-sm" style={{background:"var(--surface)"}}><div className="flex justify-between gap-2"><strong><ChartLabel label={event.kind}/></strong><span style={{color:event.direction==="bullish"?"#16a36a":event.direction==="bearish"?"#dc5360":"var(--sub)"}}>{event.direction}</span></div><p className="muted mt-1 text-xs">{event.detail}</p><p className="mt-1 text-xs">Reference level: {value(event.level)}</p></li>)}</ul>:<p className="muted text-sm">No active structures in the selected observations.</p>}</div>
    <div><h3 className="mb-2 text-sm font-semibold">Pattern observations</h3><ul className="list-disc space-y-2 pl-5 text-sm">{analysis.reasons.map((reason,i)=><li key={i}>{paperPatternReason(reason)}</li>)}</ul><p className="muted mt-3 text-xs">{!feedFresh?"Data blocked for live observations. ":""}Interval: {interval}. Uses {Math.max(0,bars.length-1)} completed observations. Latest bar is excluded while it may still be forming.</p><p className="muted mt-1 text-xs">A setup is not an order instruction. Validate liquidity, spread, event risk and your own risk limits before acting.</p></div>
   </div>
   <div className="mt-6 border-t pt-5" style={{borderColor:"var(--line)"}}>
