@@ -1,0 +1,8 @@
+# Watchlist and crypto observations
+- No research seed is used as a watchlist. Existing cloud watchlist rows remain account-owned. The prior browser list is imported only through the explicit confirmation on /watchlist. Research notes and shortlist remain independent.
+- Cloud sync requires RADAR_CLOUD_SYNC_ENABLED and the existing 0002_research_workspace.sql table and RLS. No new schema needed. Missing sign-in or provider failure means no account watchlist is displayed, and changes fail visibly. Cache is owner-keyed; no cross-owner fallback.
+- Crypto seconds are midpoint OHLC (no inferred trades); 1T in the current implementation is actual executed trades, not midpoint ticks. Indicators are hidden below 1m without deleting preferences.
+- Owner-only risk-test endpoint uses one bounded request per visible chart minute, UTC midnight test anchor, frozen B/F and sparse-minute rules. C is not applicable. No historical stock effect is displayed as crypto evidence.
+- Forward collection is separate and test-only. Run on a trusted Node 24 host with existing Alpaca environment credentials (never commit secret values), optionally set BTC_FORWARD_R2_BUCKET=radar-market-listings to write bounded JSON checkpoints under btc-forward/. 
+  `node scripts/research-btc-forward.mjs /path/to/private/cache`
+  Collects eight hours of observations plus one hour for final outcomes, one request per minute; checkpoints locally each minute and to R2 every 30 minutes if configured. Exact timestamp outcomes only. JSON includes base rates, selected conditions and missing counts. Overlapping returns, short sample and multiple comparisons make this exploratory only. No trade or signal. No live collection started by this draft.

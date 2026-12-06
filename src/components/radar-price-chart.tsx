@@ -50,7 +50,8 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const appearance=sharedAppearance??localAppearance;
  const up=appearance.up,down=appearance.down,tone=(bar:ChartBar)=>bar.close>=bar.open?up:down;
  const mode=priceOnly?"candles":savedMode;
- const selected=priceOnly?[]:savedIndicators;
+ const hideStudies=validCryptoPair(symbol)&&(interval.endsWith("s")||interval.endsWith("T")||interval.toLowerCase().includes("tick"));
+ const selected=priceOnly||hideStudies?[]:savedIndicators;
  const volumeVisible=!priceOnly&&showVolume;
  const settings=useMemo<ChartSettings>(()=>({mode:savedMode,indicators:savedIndicators,volume:showVolume,axis,zone,appearance:localAppearance,arrangement,comparisons,showSymbols}),[savedMode,savedIndicators,showVolume,axis,zone,localAppearance,arrangement,comparisons,showSymbols]);
  const settingsKey=embedded?preferencesKey+":pane:"+paneId:preferencesKey;
@@ -102,7 +103,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const first=visible[0],last=visible.at(-1),visualLast=visual.at(-1);
  const selectedIndex=cursor?Math.min(cursor.index,visible.length-1):visible.length-1;
  const active=visible[selectedIndex],studyStart=view.start+sourceOffset,studyEnd=view.end+sourceOffset;
- const plottedEvents=visibleEvents.filter(event=>visible.some(bar=>bar.timestamp===event.timestamp));
+ const plottedEvents=visibleEvents.filter(event=>visible.some(bar=>bar.timestamp===event.timestamp)).sort((a,b)=>a.timestamp.localeCompare(b.timestamp)).slice(-3);
  const shift=(delta:number)=>{setCursor(null);setCount(old=>old??view.slots);setAnchor(old=>movePannableChartWindow(source,old,view.slots,delta));};
  const zoom=(direction:number)=>{setCursor(null);setCount(zoomChartWindow(view.slots,direction,source.length)||null);};
  const reset=()=>{setCount(null);setAnchor(null);setCursor(null);};
@@ -176,7 +177,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const styleCommands=<>
     <label className="radar-chart-select"><ChartCommandIcon name="candles"/><select aria-label="Chart style" disabled={priceOnly} value={mode} onChange={e=>setMode(e.target.value as Mode)}>{modes.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
     <button disabled={priceOnly} aria-pressed={volumeVisible} onClick={()=>setShowVolume(v=>!v)}><ChartCommandIcon name="volume"/><span className="radar-command-label">Volume</span></button>
-    <button disabled={priceOnly} aria-expanded={!priceOnly&&indicatorOpen} onClick={()=>setIndicatorOpen(v=>!v)}><ChartCommandIcon name="indicator"/><span className="radar-command-label">Indicators {selected.length?("("+selected.length+")"):""}</span></button>
+    <button disabled={priceOnly||hideStudies} aria-expanded={!priceOnly&&indicatorOpen} onClick={()=>setIndicatorOpen(v=>!v)}><ChartCommandIcon name="indicator"/><span className="radar-command-label">Indicators {selected.length?("("+selected.length+")"):""}</span></button>
  </>;
  const extraCommands=<>
     <button aria-pressed={!!replay} disabled={!replay&&bars.length<2} onClick={()=>replay?endReplay():startReplay()}><ChartCommandIcon name="replay"/><span className="radar-command-label">Replay</span></button>
@@ -197,7 +198,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
     </div></details>
    </div>
   </div>
-  {!priceOnly&&indicatorOpen&&<div className="radar-indicator-picker" role="group" aria-label="Indicators">{indicators.map(([key,label,color])=><button key={key} aria-pressed={selected.includes(key)} onClick={()=>toggleIndicator(key)}><span style={{background:color}}/>{label}</button>)}<button onClick={()=>setSelected([])}>Clear indicators</button><span className="muted">Calculated from available closes; insufficient history stays blank.</span></div>}
+  {hideStudies&&<p className="muted text-xs">Indicators hidden below 1 minute; select 1m or higher.</p>}{!priceOnly&&!hideStudies&&indicatorOpen&&<div className="radar-indicator-picker" role="group" aria-label="Indicators">{indicators.map(([key,label,color])=><button key={key} aria-pressed={selected.includes(key)} onClick={()=>toggleIndicator(key)}><span style={{background:color}}/>{label}</button>)}<button onClick={()=>setSelected([])}>Clear indicators</button><span className="muted">Calculated from available closes; insufficient history stays blank.</span></div>}
   {replay&&<div className="radar-replay" role="group" aria-label="Historical replay"><strong>HISTORICAL REPLAY</strong><button onClick={()=>setReplay(old=>old?{...old,playing:!old.playing&&old.position<old.bars.length}:old)} disabled={replay.position>=replay.bars.length}>{replay.playing?"Pause":"Play"}</button><button onClick={()=>setReplay(old=>old?{...old,position:Math.min(old.bars.length,old.position+1),playing:false}:old)} disabled={replay.position>=replay.bars.length}>Step</button><label>Bar <input type="range" min={1} max={replay.bars.length} value={replay.position} onChange={e=>{setReplay(old=>old?{...old,position:Number(e.target.value),playing:false}:old);reset();}}/></label><span>{replay.position}/{replay.bars.length} · {time.format(new Date(replay.bars[replay.position-1].timestamp))}</span><button onClick={endReplay}>Return to current chart</button></div>}
   <div className="radar-chart-workbench" data-side={sideVisible&&!embedded}>
    <div className="radar-chart-mosaic" data-layout={embedded||priceOnly?"single":arrangement}>
@@ -240,7 +241,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
       </g>)}
       {(mode==="line"||mode==="area")&&<>{mode==="area"&&<polygon points={x(0)+","+priceBottom+" "+visible.map((b,i)=>x(i)+","+y(b.close)).join(" ")+" "+x(visible.length-1)+","+priceBottom} fill={`url(#${id+"area"})`}/>}<polyline points={visible.map((b,i)=>x(i)+","+y(b.close)).join(" ")} fill="none" stroke="var(--chart-line)" strokeWidth="2"/>{visible.length===1&&<circle cx={x(0)} cy={y(last.close)} r="3" fill="var(--chart-line)"/>}</>}
       {overlaySeries.map(s=><path key={s.label} d={linePath(s.values,studyStart,studyEnd,x,y)} fill="none" stroke={s.color} strokeWidth="1.4" strokeDasharray={s.dash}/>)}
-      {plottedEvents.map((event,i)=><g key={event.kind+":"+event.index+":"+i} pointerEvents="none"><line x1={x(visible.findIndex(bar=>bar.timestamp===event.timestamp))} x2={right} y1={y(event.level)} y2={y(event.level)} stroke={event.direction==="bullish"?"#16a36a":event.direction==="bearish"?"#dc5360":"#94a3b8"} strokeDasharray="5 4" strokeWidth="1.3" opacity=".9"/><text x={left+6} y={y(event.level)-4} fontSize="10" fill={event.direction==="bullish"?"#16a36a":event.direction==="bearish"?"#dc5360":"#94a3b8"}>{event.kind}</text></g>)}
+      {plottedEvents.map((event,i)=>{const px=x(visible.findIndex(bar=>bar.timestamp===event.timestamp)),py=y(event.level),color=event.direction==="bullish"?"#16a36a":event.direction==="bearish"?"#dc5360":"#94a3b8",labelY=Math.max(top+14,Math.min(priceBottom-8,py-10-i*16)),labelX=Math.max(left+4,Math.min(right-4,px)),anchor=px>right-140?"end":"start";return <g key={event.kind+":"+event.index+":"+i}><title>{event.kind} context: {event.detail}</title>{structureKinds.includes(event.kind)&&<line x1={px} x2={right} y1={py} y2={py} stroke={color} strokeDasharray="5 4" opacity=".8"/>}<circle cx={px} cy={py} r="3" fill={color}/><line x1={px} y1={py} x2={labelX} y2={labelY} stroke={color}/><text x={labelX} y={labelY} fontSize="11" textAnchor={anchor} fill={color} stroke="var(--chart-bg)" strokeWidth="3" paintOrder="stroke">{event.kind} · context</text></g>;})}
       {showDrawings&&!replay&&drawings.map(drawingNode)}{draft&&drawingNode(draft,"draft")}
       </g>
       {volumeVisible&&visible.map((b,i)=><rect key={b.timestamp+":"+i} x={x(i)-candleWidth/2} y={volumeBottom-b.volume/maxVol*volumeHeight} width={candleWidth} height={b.volume/maxVol*volumeHeight} fill={tone(b)} opacity=".47"/>)}

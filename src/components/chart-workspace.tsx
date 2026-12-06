@@ -40,7 +40,7 @@ export function ChartWorkspace({symbol}:{symbol:string}){
  const toggleAnalysisFeature=(feature:ChartAnalysisFeature)=>setEnabledAnalysis(old=>old.includes(feature)?old.filter(item=>item!==feature):[...old,feature]);
  const [interval,setIntervalValue]=useState("1m"),[count,setCount]=useState(100),[range,setRange]=useState("recent"),[reading,setReading]=useState<{key:string;result:Reading}|null>(null),[version,setVersion]=useState(0);
  const [connection,setConnection]=useState<"connecting"|"live"|"fallback"|"extended"|"paused">("connecting"),[streamReason,setStreamReason]=useState<string|null>(null);
- const displayQuotes=useDisplayQuotes(panelOpen?visibleWatchSymbols(symbol,watchlist,watchPage):[symbol]);
+ const displayQuotes=useDisplayQuotes(panelOpen?[symbol,...visibleWatchSymbols(symbol,watchlist,watchPage)]:[symbol]);
  const displayQuote=displayQuotes[symbol];
  const [adjusted,setAdjusted]=useState(true);
  const [live,setLive]=useState<{symbol:string;trades:ChartTrade[]}>({symbol,trades:[]});

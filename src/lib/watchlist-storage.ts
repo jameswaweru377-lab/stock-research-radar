@@ -1,5 +1,4 @@
 import { normalizeSymbol } from "./data/symbol";
-import { researchSymbols } from "./data/seed";
 import { sortKeys, type ScreenFilters } from "./screener";
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
@@ -33,7 +32,7 @@ function cleanSymbols(values: unknown[]) {
 
 export function readWatchlist(storage?: StorageLike): string[] {
   const value = read(watchlistKey, storage);
-  return Array.isArray(value) ? cleanSymbols(value) : [...researchSymbols];
+  return Array.isArray(value) ? cleanSymbols(value) : [];
 }
 
 export function writeWatchlist(symbols: string[], storage?: StorageLike) {

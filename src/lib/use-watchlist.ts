@@ -1,32 +1,46 @@
 "use client";
-
-import { useSyncExternalStore } from "react";
-import { researchSymbols } from "./data/seed";
-import { readWatchlist, writeWatchlist } from "./watchlist-storage";
-
-const changeEvent = "radar:watchlist";
-const serverSnapshot = JSON.stringify(researchSymbols);
-function subscribe(listener: () => void) {
-  window.addEventListener(changeEvent, listener);
-  window.addEventListener("storage", listener);
-  return () => {
-    window.removeEventListener(changeEvent, listener);
-    window.removeEventListener("storage", listener);
-  };
+import {useEffect,useSyncExternalStore} from "react";
+import {readWatchlist} from "./watchlist-storage";
+const listeners=new Set<()=>void>();
+let accountId:string|null=null, snapshot="[]", pending:Promise<void>|null=null, last=0;
+const emit=()=>listeners.forEach(fn=>fn());
+function publish(id:string|null,symbols:string[]){
+ accountId=id;snapshot=JSON.stringify(symbols);
+ if(id)try{localStorage.setItem("radar.watchlist.cache:"+id,snapshot);}catch{}
+ emit();
 }
-const getSnapshot = () => JSON.stringify(readWatchlist());
-const getServerSnapshot = () => serverSnapshot;
-
-export function useWatchlist() {
-  const symbols: string[] = JSON.parse(useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot));
-  return symbols;
+async function refresh(force=false){
+ if(pending)return pending;
+ if(!force&&Date.now()-last<30000)return;
+ pending=(async()=>{try{
+  const res=await fetch("/api/account?view=watchlist",{cache:"no-store"});
+  const data=await res.json();
+  if(res.ok&&typeof data.accountId==="string"&&Array.isArray(data.symbols))publish(data.accountId,data.symbols);
+  else publish(null,[]);
+ }catch{publish(null,[]);}finally{last=Date.now();pending=null;}})();
+ return pending;
 }
-
-export function toggleWatchlist(symbol: string) {
-  const current = readWatchlist();
-  if (!current.includes(symbol) && current.length >= 200) return "Watchlist limit reached.";
-  const next = current.includes(symbol) ? current.filter(item => item !== symbol) : [...current, symbol];
-  if (!writeWatchlist(next)) return "Browser storage is unavailable. Your watchlist was not saved.";
-  window.dispatchEvent(new Event(changeEvent));
-  return "";
+function subscribe(fn:()=>void){listeners.add(fn);return()=>{listeners.delete(fn);};}
+export function useWatchlist(){
+ const value=useSyncExternalStore(subscribe,()=>snapshot,()=>"[]");
+ useEffect(()=>{void refresh();const focus=()=>{void refresh(true);};window.addEventListener("focus",focus);const interval=window.setInterval(()=>{if(document.visibilityState==="visible")void refresh();},60000);return()=>{window.removeEventListener("focus",focus);clearInterval(interval);};},[]);
+ return JSON.parse(value) as string[];
+}
+async function mutate(body:Record<string,unknown>){
+ await refresh(true);if(!accountId)return "Sign in to save your watchlist.";
+ try{const res=await fetch("/api/account",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,accountId})});const data=await res.json();
+ if(!res.ok)return data.error??"Watchlist could not be saved.";
+ if(data.accountId!==accountId||!Array.isArray(data.symbols))return "Account changed. Refresh and retry.";
+ publish(data.accountId,data.symbols);return "";
+ }catch{return "Watchlist could not be saved.";}
+}
+export async function toggleWatchlist(symbol:string){
+ return mutate({action:(JSON.parse(snapshot) as string[]).includes(symbol)?"watchlist-remove":"watchlist-add",symbol});
+}
+export async function importBrowserWatchlist(){
+ const symbols=readWatchlist();
+ if(!symbols.length)return "No saved browser symbols.";
+ const result=await mutate({action:"watchlist-import",symbols,confirmation:"import-browser-watchlist"});
+ if(!result)try{localStorage.removeItem("radar.watchlist.v1");}catch{}
+ return result;
 }

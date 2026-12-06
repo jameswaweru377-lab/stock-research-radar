@@ -176,3 +176,30 @@ describe("account API security boundary", () => {
     expect((await POST(post({ action: "preview-cloud", accountId: userId }))).status).toBe(409);
   });
 });
+
+describe("account watchlist live sync",()=>{
+ it("returns an empty owner watchlist without seeding notes or stocks",async()=>{
+  configure();const mock=vi.fn().mockResolvedValueOnce(json(verified)).mockResolvedValueOnce(list([]));vi.stubGlobal("fetch",mock);
+  const response=await GET(new Request(base+"/api/account?view=watchlist",{headers:{cookie}}));
+  expect(await response.json()).toEqual({accountId:userId,symbols:[]});
+  expect(mock.mock.calls[1][0]).toContain("user_id=eq."+userId);
+  expect(mock).toHaveBeenCalledTimes(2);
+ });
+ it("requires explicit migration consent and rejects a different owner",async()=>{
+  configure();const mock=vi.fn().mockResolvedValueOnce(json(verified)).mockResolvedValueOnce(list([])).mockResolvedValueOnce(json(verified));
+  vi.stubGlobal("fetch",mock);
+  expect((await POST(post({action:"watchlist-import",accountId:userId,symbols:["NVDA"]}))).status).toBe(400);
+  expect((await POST(post({action:"watchlist-add",accountId:differentId,symbol:"NVDA"}))).status).toBe(409);
+  expect(mock.mock.calls.every(c=>!c[1].method)).toBe(true);
+ });
+ it("adds and removes only the specified owner's symbol",async()=>{
+  configure();const mock=vi.fn().mockResolvedValueOnce(json(verified)).mockResolvedValueOnce(list([])).mockResolvedValueOnce(new Response(null,{status:201})).mockResolvedValueOnce(list([{user_id:userId,symbol:"NVDA"}]))
+   .mockResolvedValueOnce(json(verified)).mockResolvedValueOnce(list([{user_id:userId,symbol:"NVDA"}])).mockResolvedValueOnce(new Response(null,{status:204})).mockResolvedValueOnce(list([]));
+  vi.stubGlobal("fetch",mock);
+  expect(await (await POST(post({action:"watchlist-add",accountId:userId,symbol:"NVDA"}))).json()).toEqual({accountId:userId,symbols:["NVDA"]});
+  expect(JSON.parse(mock.mock.calls[2][1].body)).toEqual([{user_id:userId,symbol:"NVDA"}]);
+  expect(await (await POST(post({action:"watchlist-remove",accountId:userId,symbol:"NVDA"}))).json()).toEqual({accountId:userId,symbols:[]});
+  expect(mock.mock.calls[6][0]).toContain("user_id=eq."+userId+"&symbol=eq.NVDA");
+  expect(mock.mock.calls[6][1].method).toBe("DELETE");
+ });
+});
