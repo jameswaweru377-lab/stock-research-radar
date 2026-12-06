@@ -16,6 +16,21 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      - name: Check required market stream secrets
+        shell: bash
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          MARKET_STREAM_SIGNING_SECRET: ${{ secrets.MARKET_STREAM_SIGNING_SECRET }}
+        run: |
+          set -euo pipefail
+          : "${ALPACA_API_KEY:?ALPACA_API_KEY is required}"
+          : "${ALPACA_API_SECRET:?ALPACA_API_SECRET is required}"
+          : "${MARKET_STREAM_SIGNING_SECRET:?MARKET_STREAM_SIGNING_SECRET is required}"
+          if [[ "$MARKET_STREAM_SIGNING_SECRET" == "$ALPACA_API_SECRET" ]]; then
+            echo "::error::Use a dedicated MARKET_STREAM_SIGNING_SECRET."
+            exit 1
+          fi
       - name: Deploy shared Durable Object market stream
         uses: cloudflare/wrangler-action@v3
         with:
@@ -30,7 +45,7 @@ jobs:
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
-          MARKET_STREAM_SIGNING_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          MARKET_STREAM_SIGNING_SECRET: ${{ secrets.MARKET_STREAM_SIGNING_SECRET }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "24"
@@ -38,6 +53,5 @@ jobs:
         run: node smoke-test.mjs
         working-directory: workers/market-stream
         env:
-          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
-          MARKET_STREAM_SIGNING_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          MARKET_STREAM_SIGNING_SECRET: ${{ secrets.MARKET_STREAM_SIGNING_SECRET }}
           MARKET_STREAM_WORKER_URL: https://radar-market-stream.jameswaweru377.workers.dev/connect
