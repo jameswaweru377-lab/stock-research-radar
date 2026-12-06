@@ -22,6 +22,12 @@ describe("responsive chart geometry",()=>{
     expect(defaultChartSlots(120,false)).toBe(120);
     expect(defaultChartSlots(5,true)).toBe(8);
   });
+  it("gives normal-minute candles more horizontal spacing than fast intervals",()=>{
+    const minute=chartGeometry(1440,720,true,0,false);
+    const fast=chartGeometry(1440,720,true,0,true);
+    expect(minute.capacity).toBeLessThan(fast.capacity);
+    expect(minute.capacity).toBeGreaterThan(100);
+  });
   it("uses the volume space for prices when volume is disabled",()=>{
     expect(chartGeometry(800,500,false).priceBottom).toBeGreaterThan(chartGeometry(800,500,true).priceBottom);
   });
