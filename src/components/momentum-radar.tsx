@@ -187,7 +187,7 @@ export function MomentumRadar() {
         <h2 className="font-semibold">Stored signals</h2>
         <span className="muted text-xs">{feed.status === "ready" ? filtered.length + " signals" : "Signal data unavailable"}</span>
       </div>
-      <div className="terminal-tab-strip terminal-signal-filters mt-2" role="group" aria-label="Momentum signal filters">
+      <div className="terminal-compact-tabs terminal-signal-filters mt-2" role="group" aria-label="Momentum signal filters">
         {tabs.map(item => <button key={item.id} type="button" aria-pressed={tab === item.id} onClick={() => setTab(item.id)}>{item.label}</button>)}
       </div>
       {feed.status === "ready" && filtered.length > 0 ? <div>

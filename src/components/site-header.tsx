@@ -5,6 +5,7 @@ import { CurrencySelector } from "./currency";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef, useState, useSyncExternalStore } from "react";
+import { marketSessionOpen } from "../lib/studio/market-session";
 import { workspaceForPath } from "../lib/studio/workspace-navigation";
 
 const navigation = [
@@ -82,12 +83,19 @@ function isDarkTheme() {
   return document.documentElement.dataset.theme === "dark";
 }
 
+function subscribeMarketStatus(notify: () => void) {
+  const timer = window.setInterval(notify, 15_000);
+  return () => window.clearInterval(timer);
+}
+const readMarketStatus = () => marketSessionOpen(new Date());
+
 export function SiteHeader({title}: {title?: string} = {}) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const searchDialog = useRef<HTMLDialogElement>(null);
   const searchTrigger = useRef<HTMLButtonElement>(null);
   const mobileTrigger = useRef<HTMLButtonElement>(null);
+  const marketOpen = useSyncExternalStore(subscribeMarketStatus, readMarketStatus, () => null);
   const darkTheme = useSyncExternalStore(subscribeTheme, isDarkTheme, () => false);
 
   function toggleTheme() {
@@ -106,7 +114,11 @@ export function SiteHeader({title}: {title?: string} = {}) {
     }}>
       <div className="radar-topbar-line">
         <div className="wrap radar-topbar-inner">
-          {title && <span className="terminal-toolbar-title" aria-hidden="true">{title}</span>}
+          {title && <div className="terminal-toolbar-heading">
+            <span className="terminal-toolbar-title" aria-hidden="true">{title}</span>
+            {(title==="Overview" || title==="Markets") && marketOpen !== null &&
+              <span className="terminal-toolbar-subtitle">US regular market {marketOpen ? "open" : "closed"}</span>}
+          </div>}
           <Link href="/" className="radar-brand" onClick={() => setMobileOpen(false)}>
             <span aria-hidden="true" className="radar-brand-mark"><RadarIcon name="radar" /></span>
             <span className="radar-brand-text">Stock Research Radar</span>

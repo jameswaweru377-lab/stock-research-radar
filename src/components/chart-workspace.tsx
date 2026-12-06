@@ -15,7 +15,7 @@ const clock=(t:string)=>new Intl.DateTimeFormat("en-KE",{timeZone:"Africa/Nairob
 const price=(n:number)=>n.toLocaleString("en-US",{style:"currency",currency:"USD",minimumFractionDigits:n<1?4:2,maximumFractionDigits:n<1?6:2});
 export function ChartWorkspace({symbol}:{symbol:string}){
  const [preset,setPreset]=useState<ChartRange|null>(null);
- const [interval,setIntervalValue]=useState("1s"),[count,setCount]=useState(100),[range,setRange]=useState("recent"),[reading,setReading]=useState<{key:string;result:Reading}|null>(null),[version,setVersion]=useState(0);
+ const [interval,setIntervalValue]=useState("1m"),[count,setCount]=useState(100),[range,setRange]=useState("recent"),[reading,setReading]=useState<{key:string;result:Reading}|null>(null),[version,setVersion]=useState(0);
  const [connection,setConnection]=useState<"connecting"|"live"|"fallback"|"extended"|"paused">("connecting"),[streamReason,setStreamReason]=useState<string|null>(null);
  const [offHoursQuote,setOffHoursQuote]=useState<ExtendedQuote|null>(null);
  const [live,setLive]=useState<{symbol:string;trades:ChartTrade[]}>({symbol,trades:[]});

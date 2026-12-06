@@ -238,16 +238,7 @@ export function PaperMomentumMonitor({ onStoredFilter }: { onStoredFilter?: (fil
 
   const label=!feed?"Connecting":feed.status==="closed"?(feed.marketState==="pre-market"?"Pre-market ranking":feed.marketState==="after-hours"?"After-hours ranking":feed.marketState==="overnight"?"Overnight ranking · signals paused":feed.rows.length?"Last session ranking":"Market closed"):feed.status==="unavailable"?(feed.rows.length?"Ranking available · signals paused":"Data unavailable"):feed.rows.length?"Paper monitoring":"Waiting for movers";
   return <section className="panel terminal-momentum overflow-hidden" id="live-signals" aria-labelledby="paper-momentum-title">
-    <div className="terminal-tab-strip" role="group" aria-label="Signal views">
-      <button type="button" onClick={() => setDirection("all")} aria-pressed={direction === "all"}>Signals</button>
-      <button type="button" onClick={() => setDirection("long")} aria-pressed={direction === "long"}>Long setups</button>
-      <button type="button" onClick={() => setDirection("short")} aria-pressed={direction === "short"}>Sell signals</button>
-      <button type="button" onClick={() => setDirection("patterns")} aria-pressed={direction === "patterns"}>Patterns</button>
-      <a href="#stored-opportunities" onClick={() => onStoredFilter?.("breakout")}>Breakouts</a>
-      <a href="#stored-opportunities" onClick={() => onStoredFilter?.("reversal")}>Reversals</a>
-      <a href="#momentum-scan" onClick={()=>{const scanner=document.getElementById("momentum-scan");if(scanner instanceof HTMLDetailsElement)scanner.open=true;}}>Scan</a>
-    </div>
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] p-3 sm:p-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 px-3 pt-3 sm:px-4">
       <div>
         <h2 id="paper-momentum-title" className="font-semibold">Top 25 market movers</h2>
         <p className="muted mt-1 text-xs">Paper signals · SIP rankings · IEX charts</p>
@@ -257,9 +248,17 @@ export function PaperMomentumMonitor({ onStoredFilter }: { onStoredFilter?: (fil
         <button type="button" className="terminal-paper-trade" onClick={()=>setRefreshKey(n=>n+1)}>Refresh</button>
       </div>
     </div>
-    <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-[var(--line)] px-3 py-2 text-[11px] sm:px-4">
-      <span className="muted">{feed && feed.status!=="ready" && feed.rows.length>0?"Last available rank":"Rank scan"}: {feed?.rankingAsOf?new Date(feed.rankingAsOf).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"N/A"}</span>
-      <span className="muted">Ranking source: {feed?.rankFeed==="SIP"?"SIP screener":feed?.rankFeed==="IEX"?"IEX only":"Waiting"}</span>
+    <div className="terminal-signal-toolbar">
+    <div className="terminal-compact-tabs terminal-signal-views" role="group" aria-label="Signal views">
+      <button type="button" onClick={() => setDirection("all")} aria-pressed={direction === "all"}>Signals</button>
+      <button type="button" onClick={() => setDirection("long")} aria-pressed={direction === "long"}>Long setups</button>
+      <button type="button" onClick={() => setDirection("short")} aria-pressed={direction === "short"}>Sell signals</button>
+      <button type="button" onClick={() => setDirection("patterns")} aria-pressed={direction === "patterns"}>Patterns</button>
+      <a href="#stored-opportunities" onClick={() => onStoredFilter?.("breakout")}>Breakouts</a>
+      <a href="#stored-opportunities" onClick={() => onStoredFilter?.("reversal")}>Reversals</a>
+      <a href="#momentum-scan" onClick={()=>{const scanner=document.getElementById("momentum-scan");if(scanner instanceof HTMLDetailsElement)scanner.open=true;}}>Scan</a>
+    </div>
+      <span className="muted terminal-rank-time">{feed && feed.status!=="ready" && feed.rows.length>0?"Last available rank":"Rank scan"}: {feed?.rankingAsOf?new Date(feed.rankingAsOf).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"N/A"}</span>
     </div>
     {feed && feed.status!=="ready" && feed.rows.length>0&&<p role="status" className="border-b border-[var(--line)] bg-amber-500/5 px-3 py-2 text-xs text-amber-600">Paper signals paused. Showing the most recent ranking.</p>}
     <div className="studio-scroll terminal-signal-table" tabIndex={0} role="region" aria-label="Scrollable live signals">

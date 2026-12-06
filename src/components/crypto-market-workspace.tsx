@@ -21,7 +21,7 @@ export function CryptoMarketWorkspace({chartSymbol}: {chartSymbol?:CryptoPair} =
   const chartMode=chartSymbol!==undefined;
   const symbol=chartSymbol??"BTC/USD";
   const [preset,setPreset]=useState<ChartRange|null>(null);
-  const [interval,setIntervalValue] = useState<CryptoInterval>(chartMode?"1s":"1m");
+  const [interval,setIntervalValue] = useState<CryptoInterval>("1m");
   useEffect(()=>{const frame=requestAnimationFrame(()=>{const saved=requestedLayout(symbol);if(saved&&chartMode){setPreset(saved.view.preset);setIntervalValue(saved.view.interval as CryptoInterval);window.history.replaceState(window.history.state,"",location.pathname);}});return()=>cancelAnimationFrame(frame);},[symbol,chartMode]);
   const [state,setState] = useState<FetchState|null>(null);
   const [revision,setRevision] = useState(0);
