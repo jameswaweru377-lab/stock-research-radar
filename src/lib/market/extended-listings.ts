@@ -1,0 +1,34 @@
+import {marketSessionState,marketSessionTradingDate} from "../studio/market-session";
+export const phases=["pre-market","after-hours","overnight"] as const;
+export type Phase=typeof phases[number];
+export const isPhase=(value:unknown):value is Phase=>phases.some(p=>p===value);
+export const phaseLabels={regular:"Regular","pre-market":"Pre-market","after-hours":"After hours",overnight:"Overnight"} as const;
+export type ExtendedRow={symbol:string;name:string;price:number;high:number;low:number;volume:number;dollarVolume:number;trades:number;firstBar:string;lastBar:string;regularClose:number|null;change:number|null;gap:number|null};
+export type ExtendedFile={version:1;phase:Phase;session:string;source:string;asOf:string;retrievedAt:string;symbolsWithTrades:number;total:number;coverage:number;status:"ok"|"unavailable";reason?:string;rows:ExtendedRow[];orders:Record<Sort,number[]>};
+export type Sort="change"|"volume"|"dollarVolume";
+export type ExtendedPage=Omit<ExtendedFile,"orders"|"rows">&{rows:ExtendedRow[];page:number;pages:number;matches:number};
+export const thin=(r:ExtendedRow)=>r.dollarVolume<50000||r.trades<20;
+export function phaseWindow(now:Date){
+ const delayed=new Date(now.valueOf()-15*60000-1);
+ const phase=marketSessionState(delayed),session=marketSessionTradingDate(delayed);
+ if(!isPhase(phase)||!session)return null;
+ const same=(t:number)=>marketSessionState(new Date(t))===phase&&marketSessionTradingDate(new Date(t))===session;
+ let start=Math.floor(delayed.valueOf()/900000)*900000;
+ while(same(start-900000))start-=900000;
+ let finish=start;while(same(finish))finish+=900000;
+ const end=Math.min(finish,Math.floor((now.valueOf()-15*60000)/900000)*900000);
+ return end>start?{phase,session,start,end,finished:end===finish}:null;
+}
+export function rankedOrders(rows:ExtendedRow[]):ExtendedFile["orders"]{
+ return Object.fromEntries((["change","volume","dollarVolume"] as const).map(key=>[key,rows.map((_,i)=>i).sort((a,b)=>(rows[b][key]??-Infinity)-(rows[a][key]??-Infinity)||rows[a].symbol.localeCompare(rows[b].symbol))])) as ExtendedFile["orders"];
+}
+export function extendedPage(file:ExtendedFile,params:URLSearchParams):ExtendedPage{
+ const sort=params.get("sort")==="volume"?"volume":params.get("sort")==="dollarVolume"?"dollarVolume":"change";
+ const quick=params.get("quick"),q=(params.get("q")??"").trim().toLowerCase().slice(0,80);
+ const order=file.orders[quick==="active"?"dollarVolume":sort];
+ const indexes=quick==="losers"&&sort==="change"?[...order].reverse():order;
+ const matches=indexes.map(i=>file.rows[i]).filter(r=>(params.get("thin")==="1"||!thin(r))&&(!q||r.symbol.toLowerCase().includes(q)||r.name.toLowerCase().includes(q))&&(quick==="gainers"?r.change!==null&&r.change>0:quick==="losers"?r.change!==null&&r.change<0:true));
+ const pages=Math.max(1,Math.ceil(matches.length/30)),requested=Number(params.get("page")),page=Math.max(1,Math.min(pages,Number.isSafeInteger(requested)?requested:1));
+ const {rows:_,orders:__,...meta}=file;void _;void __;
+ return {...meta,rows:matches.slice((page-1)*30,page*30),page,pages,matches:matches.length};
+}

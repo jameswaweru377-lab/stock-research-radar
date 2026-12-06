@@ -112,3 +112,10 @@ export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,
  const page=Math.max(1,Math.min(pages.length,Number.isSafeInteger(requested)?requested:1));
  return {...meta,page,pages:pages.length,matches:meta.total,rows:await read<SnapshotRow[]>(pages[page-1])};
 }
+
+/** Cron only: read the completed regular close and directory from one generation. */
+export async function readRegularCatalog(bucket:SnapshotBucket){
+ const head=await readHead(bucket);if(!head)return null;
+ const {index,read}=await readIndex(bucket,head);
+ return {session:index.meta.session,rows:await read<SnapshotRow[]>(index.all)};
+}

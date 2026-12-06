@@ -1,0 +1,44 @@
+name: Market session visual QA
+on:
+  pull_request:
+    paths:
+      - "src/app/market-analysis/**"
+      - "docs/redesign-qa/market-sessions/**"
+      - ".github/workflows/market-session-qa.yml"
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm install --prefix /tmp/radar-qa --no-save playwright@1.56.1
+      - run: ln -s /tmp/radar-qa/node_modules/playwright node_modules/playwright
+      - run: /tmp/radar-qa/node_modules/.bin/playwright install --with-deps chromium
+      - name: Render isolated synthetic fixture
+        run: |
+          mkdir -p src/app/market-session-qa
+          cp docs/redesign-qa/market-sessions/fixture.tsx.txt src/app/market-session-qa/page.tsx
+          npm run dev -- --hostname 127.0.0.1 --port 3129 > /tmp/radar-session.log 2>&1 &
+          ready=0
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:3129/market-session-qa -o /tmp/radar-session.html && grep -q 'LOCAL QA' /tmp/radar-session.html; then ready=1; break; fi
+            sleep 2
+          done
+          if [ "$ready" != 1 ]; then cat /tmp/radar-session.log; exit 1; fi
+          node docs/redesign-qa/market-sessions/screenshot.mjs || { cat /tmp/radar-session.log; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: market-session-screenshots
+          path: market-session-screenshots/
+          if-no-files-found: error
