@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import {CompanyLogo} from "./company-logo";
 import {useRouter} from "next/navigation";
 import {useEffect,useId,useState} from "react";
 import {readWatchlist} from "../lib/watchlist-storage";
@@ -21,7 +22,7 @@ export function ChartSymbolSearch({symbol,compact=false}:{symbol:string;compact?
   setError("Enter a stock ticker or supported crypto pair.");
  };
  return <form onSubmit={e=>{e.preventDefault();submit();}} className={"radar-symbol-search"+(compact?" radar-symbol-search-compact":"")}>
-   <label className="sr-only" htmlFor={id}>Open symbol</label><div><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4 4"/></svg><input id={id} value={query} onChange={e=>{setQuery(e.target.value);setError("");}} placeholder={compact?symbol:"Find a symbol"} maxLength={20}/><button type="submit" aria-label="Open entered symbol" title="Open symbol">↗</button></div>
+   <label className="sr-only" htmlFor={id}>Open symbol</label><div>{compact&&<CompanyLogo symbol={symbol} size={18}/>}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4 4"/></svg><input id={id} value={query} onChange={e=>{setQuery(e.target.value);setError("");}} placeholder={compact?symbol:"Find a symbol"} maxLength={20}/><button type="submit" aria-label="Open entered symbol" title="Open symbol">↗</button></div>
    {error&&<p role="status">{error}</p>}
  </form>;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {useEffect,useId,useMemo,useRef,useState} from "react";
 import type {PointerEvent as ReactPointerEvent,ReactNode,CSSProperties} from "react";
 import type {CryptoQuote} from "../lib/market/crypto-market";
@@ -28,12 +29,12 @@ const toolNames:Record<Tool,string>={crosshair:"Pan / crosshair",trend:"Trend li
 const vol=(n:number)=>n.toLocaleString("en-US",{maximumFractionDigits:8});
 const linePath=(values:Value[],start:number,end:number,x:(i:number)=>number,y:(v:number)=>number)=>{let drawing=false;return values.slice(start,end).map((v,i)=>{if(v===null){drawing=false;return "";}const point=(drawing?"L":"M")+x(i)+" "+y(v);drawing=true;return point;}).join(" ");};
 
-export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volumeLabel="Volume",preset=null,sourceStatus,historyBars=bars,intervalControls,rangeControls,footerStatus,cryptoQuotes,quoteNow,embedded=false,sharedAppearance,paneId="",viewConfig,priceOnly=false,compactStock=false,loading=false,onRetry}:{bars:ChartBar[];symbol:string;interval:string;volumeUnit?:string;volumeLabel?:string;preset?:ChartRange|null;sourceStatus?:string;historyBars?:ChartBar[];intervalControls?:ReactNode;rangeControls?:ReactNode;footerStatus?:ReactNode;cryptoQuotes?:readonly CryptoQuote[];quoteNow?:number;embedded?:boolean;sharedAppearance?:ChartAppearance;paneId?:string;viewConfig?:Pick<ChartView,"range"|"count">;priceOnly?:boolean;compactStock?:boolean;loading?:boolean;onRetry?:()=>void}) {
+export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volumeLabel="Volume",preset=null,sourceStatus,historyBars=bars,intervalControls,rangeControls,footerStatus,cryptoQuotes,quoteNow,embedded=false,sharedAppearance,paneId="",viewConfig,priceOnly=false,compactStock=false,loading=false,onRetry,fullWorkspace=false,legend,adjusted,onToggleAdjustment,clockLabel}:{bars:ChartBar[];symbol:string;interval:string;volumeUnit?:string;volumeLabel?:string;preset?:ChartRange|null;sourceStatus?:string;historyBars?:ChartBar[];intervalControls?:ReactNode;rangeControls?:ReactNode;footerStatus?:ReactNode;cryptoQuotes?:readonly CryptoQuote[];quoteNow?:number;embedded?:boolean;sharedAppearance?:ChartAppearance;paneId?:string;viewConfig?:Pick<ChartView,"range"|"count">;priceOnly?:boolean;compactStock?:boolean;loading?:boolean;onRetry?:()=>void;fullWorkspace?:boolean;legend?:ReactNode;adjusted?:boolean;onToggleAdjustment?:()=>void;clockLabel?:string}) {
  const host=useRef<HTMLDivElement>(null),id=useId().replace(/:/g,"");
  const drag=useRef<{x:number;moved:boolean}|null>(null),drawingStart=useRef<ChartPoint|null>(null);
  const touchPoints=useRef(new Map<number,{x:number;y:number}>()),pinchDistance=useRef<number|null>(null);
  const [dimensions,setDimensions]=useState({width:640,height:460});
- const [mobileDrawings,setMobileDrawings]=useState(true);
+ const [mobileDrawings,setMobileDrawings]=useState(!fullWorkspace);
  const [savedMode,setMode]=useState<Mode>("candles"),[showVolume,setShowVolume]=useState(true);
  const [count,setCount]=useState<number|null>(null),[anchor,setAnchor]=useState<string|null>(null);
  const [cursor,setCursor]=useState<{index:number;y:number}|null>(null);
@@ -41,6 +42,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const [axis,setAxis]=useState<Axis>("linear"),[zone,setZone]=useState<Zone>("Africa/Nairobi");
  const [showSymbols,setShowSymbols]=useState(false),[focused,setFocused]=useState(false),[showDrawings,setShowDrawings]=useState(true);
  const [tool,setTool]=useState<Tool>("crosshair"),[drawings,setDrawings]=useState<Drawing[]>([]),[draft,setDraft]=useState<Drawing|null>(null),[storageReady,setStorageReady]=useState(false);
+ const [goTo,setGoTo]=useState("");
  const [redo,setRedo]=useState<Drawing[]>([]),[replay,setReplay]=useState<Replay|null>(null);
  const [localAppearance,setAppearance]=useState(defaultAppearance),[arrangement,setArrangement]=useState<Arrangement>("single"),[comparisons,setComparisons]=useState<Comparison[]>([]);
  const appearance=sharedAppearance??localAppearance;
@@ -171,20 +173,20 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
 
  const styleCommands=<>
     <label className="radar-chart-select"><ChartCommandIcon name="candles"/><select aria-label="Chart style" disabled={priceOnly} value={mode} onChange={e=>setMode(e.target.value as Mode)}>{modes.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
-    <button disabled={priceOnly} aria-pressed={volumeVisible} onClick={()=>setShowVolume(v=>!v)}><ChartCommandIcon name="volume"/>Volume</button>
-    <button disabled={priceOnly} aria-expanded={!priceOnly&&indicatorOpen} onClick={()=>setIndicatorOpen(v=>!v)}><ChartCommandIcon name="indicator"/>Indicators {selected.length?("("+selected.length+")"):""}</button>
+    <button disabled={priceOnly} aria-pressed={volumeVisible} onClick={()=>setShowVolume(v=>!v)}><ChartCommandIcon name="volume"/><span className="radar-command-label">Volume</span></button>
+    <button disabled={priceOnly} aria-expanded={!priceOnly&&indicatorOpen} onClick={()=>setIndicatorOpen(v=>!v)}><ChartCommandIcon name="indicator"/><span className="radar-command-label">Indicators {selected.length?("("+selected.length+")"):""}</span></button>
  </>;
  const extraCommands=<>
-    <button aria-pressed={!!replay} disabled={!replay&&bars.length<2} onClick={()=>replay?endReplay():startReplay()}><ChartCommandIcon name="replay"/>Replay</button>
+    <button aria-pressed={!!replay} disabled={!replay&&bars.length<2} onClick={()=>replay?endReplay():startReplay()}><ChartCommandIcon name="replay"/><span className="radar-command-label">Replay</span></button>
     {!embedded&&<><ChartArrangementMenu value={arrangement} onChange={setArrangement} appearance={appearance}/><ChartAppearanceMenu appearance={appearance} onChange={setAppearance}/><ChartSaveMenu settings={settings} view={chartView} ready={storageReady}/><button aria-pressed={showSymbols} onClick={()=>setShowSymbols(v=>!v)}><ChartCommandIcon name="symbols"/>Symbols</button></>}
     <details className="radar-command-menu"><summary><ChartCommandIcon name="export"/>Export</summary><div><button disabled={!source.length} onClick={exportCsv} title={volumeLabel==="Trade volume"?"Download quote-midpoint OHLC and executed trade volume":"Download actual loaded OHLCV data"}>CSV</button><button disabled={!source.length} onClick={exportSvg} title="Save chart as SVG image">Save image</button></div></details>
     <button aria-pressed={focused} aria-label={focused?"Exit focus":"Focus chart"} onClick={()=>setFocused(v=>!v)}><ChartCommandIcon name="focus"/>{focused?"Exit focus":"Focus"}</button>
  </>;
- return <section className={"radar-chart-surface"+(embedded?" radar-chart-embedded":"")+(focused?" radar-chart-focused":"")} aria-label={symbol+" chart workspace"} data-mobile-drawings={mobileDrawings}>
+ return <section data-full-workspace={fullWorkspace||undefined} className={"radar-chart-surface"+(embedded?" radar-chart-embedded":"")+(focused?" radar-chart-focused":"")} aria-label={symbol+" chart workspace"} data-mobile-drawings={mobileDrawings}>
   <div className="radar-chart-tools radar-chart-main-tools">
-   <div className="radar-chart-command-leading">{!embedded&&<ChartSymbolSearch symbol={symbol} compact/>}{intervalControls}</div>
+   <div className="radar-chart-command-leading">{fullWorkspace&&<Link href={symbol.includes("/")?"/crypto-markets":"/market-analysis"} aria-label="Back to markets" title="Back to markets" className="radar-chart-back">‹</Link>}{!embedded&&<ChartSymbolSearch symbol={symbol} compact/>}{fullWorkspace&&<button className="radar-compare" title="Compare symbols" aria-label="Compare symbols" onClick={()=>setArrangement(old=>old==="single"?"columns":"single")}>＋</button>}{intervalControls}</div>
    <div className="radar-chart-toolgroup radar-chart-command-actions" role="group" aria-label="Chart style">
-    <div className="radar-inline-styles">{styleCommands}</div>
+    <div className="radar-inline-styles">{styleCommands}</div>{fullWorkspace&&<div className="radar-chart-primary-actions"><Link href="/notifications" aria-label="Alerts" title="Alerts"><ChartCommandIcon name="alert"/><span className="radar-command-label">Alerts</span></Link><button aria-label="Undo drawing" title="Undo drawing" disabled={!drawings.length} onClick={undo}><ChartCommandIcon name="undo"/></button><button aria-label="Redo drawing" title="Redo drawing" disabled={!redo.length} onClick={redoDrawing}><ChartCommandIcon name="redo"/></button></div>}
     {compactStock&&<div className="radar-inline-tools">{extraCommands}</div>}
     <details className="radar-command-menu radar-more-tools"><summary aria-label="More chart tools">⋯</summary><div>
     {compactStock&&<div className="radar-mobile-styles">{styleCommands}</div>}
@@ -198,9 +200,10 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
   <div className="radar-chart-workbench" data-side={showSymbols&&!embedded}>
    <div className="radar-chart-mosaic" data-layout={embedded||priceOnly?"single":arrangement}>
    <div className="radar-chart-center">
+    {legend&&<div className="radar-chart-inset-legend">{legend}</div>}
     <div className="radar-chart-readout">
      {!compactStock&&<strong>{symbol} <span className="muted">/ {interval.endsWith("m")?interval+"in":interval==="1d"?"1D":interval}</span></strong>}
-     {sourceStatus&&(!compactStock||replay)&&<span className="radar-chart-feed">{replay?"Historical replay":sourceStatus}</span>}
+     {sourceStatus&&(!compactStock||replay||fullWorkspace)&&<span className="radar-chart-feed">{replay?"Historical replay":sourceStatus}</span>}
      {active?<>{!compactStock&&<span className="radar-chart-readout-time">{time.format(new Date(active.timestamp))} {tz}</span>}<span>O <b>{chartPrice(active.open)}</b></span><span>H <b>{chartPrice(active.high)}</b></span><span>L <b>{chartPrice(active.low)}</b></span><span>C <b style={{color:tone(active)}}>{chartPrice(active.close)}</b></span>{!priceOnly&&<span>{volumeLabel==="Trade volume"?"Trade vol":"Vol"} <b>{vol(active.volume)}</b> {volumeUnit}</span>}</>:<span className="muted">{loading?"":"Price observations unavailable"}</span>}
      {mode==="heikin"&&<span className="muted">Heikin-Ashi visual · actual OHLC above</span>}
     </div>
@@ -209,7 +212,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
     <div className="radar-chart-graph">
      <div className="radar-chart-drawing-deck" role="group" aria-label="Chart drawing tools">
       {(["crosshair",...drawingKinds] as Tool[]).map(t=><button key={t} aria-label={toolNames[t]} aria-pressed={tool===t} disabled={t!=="crosshair"&&(!source.length||!!replay)} title={toolNames[t]} onClick={()=>selectTool(t)}><ChartCommandIcon name={t}/></button>)}
-      <div className="radar-chart-drawing-actions"><button title="Undo last drawing" aria-label="Undo drawing" disabled={!drawings.length} onClick={undo}><ChartCommandIcon name="undo"/></button><button title="Redo drawing" aria-label="Redo drawing" disabled={!redo.length} onClick={redoDrawing}><ChartCommandIcon name="redo"/></button><button title={showDrawings?"Hide drawings":"Show drawings"} aria-label={showDrawings?"Hide drawings":"Show drawings"} onClick={()=>setShowDrawings(v=>!v)} aria-pressed={showDrawings}><ChartCommandIcon name={showDrawings?"eye":"hidden"}/></button><button title="Clear drawings" aria-label="Clear drawings" disabled={!drawings.length} onClick={()=>{setRedo([...redo,...drawings.slice().reverse()]);setDrawings([]);}}><ChartCommandIcon name="trash"/></button></div>
+      <div className="radar-chart-drawing-actions">{fullWorkspace&&<button title="Zoom in" aria-label="Zoom in" disabled={!source.length||view.slots<=8} onClick={()=>zoom(1)}>＋</button>}<button title="Undo last drawing" aria-label="Undo drawing" disabled={!drawings.length} onClick={undo}><ChartCommandIcon name="undo"/></button><button title="Redo drawing" aria-label="Redo drawing" disabled={!redo.length} onClick={redoDrawing}><ChartCommandIcon name="redo"/></button><button title={showDrawings?"Hide drawings":"Show drawings"} aria-label={showDrawings?"Hide drawings":"Show drawings"} onClick={()=>setShowDrawings(v=>!v)} aria-pressed={showDrawings}><ChartCommandIcon name={showDrawings?"eye":"hidden"}/></button><button title="Clear drawings" aria-label="Clear drawings" disabled={!drawings.length} onClick={()=>{setRedo([...redo,...drawings.slice().reverse()]);setDrawings([]);}}><ChartCommandIcon name="trash"/></button></div>
      </div>
     <div ref={host} className="radar-chart-plot" data-fast={fastInterval?"true":"false"} data-panels={Number(rsiOn)+Number(macdOn)} style={chartStyle}>
      {!last?<div className="radar-chart-empty" role="status">{loading?<div className="radar-skeleton" aria-label="Loading chart"/>:<>Chart data unavailable. {onRetry&&<button className="control" onClick={onRetry}>Retry</button>}</>}</div>:<svg className="radar-chart-svg" data-drawing={tool!=="crosshair"} data-grid={appearance.gridLines} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={symbol+" "+mode+" price chart; use arrow keys to pan and plus or minus to zoom"} tabIndex={0}
@@ -248,7 +251,10 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
     </div>
     <div className="radar-chart-footer">
      {rangeControls}
+     {fullWorkspace&&<details className="radar-command-menu radar-go-to"><summary>Go to</summary><div><label>Date <input type="date" value={goTo} onChange={e=>setGoTo(e.target.value)}/></label><button disabled={!goTo||!source.some(b=>b.timestamp.slice(0,10)===goTo)} onClick={()=>{setAnchor(source.findLast(b=>b.timestamp.slice(0,10)===goTo)?.timestamp??null);setCursor(null);}}>Go to loaded date</button><small className="muted">Dates within loaded history only.</small></div></details>}
+     {fullWorkspace&&onToggleAdjustment&&<button className="radar-adjustment-control" aria-pressed={adjusted} title="Split-adjusted historical bars" onClick={onToggleAdjustment}>ADJ</button>}
      <div className="radar-chart-toolgroup" aria-label="Chart navigation" role="group"><button aria-label="Pan to older candles" disabled={view.end<=1} onClick={()=>shift(-Math.max(1,Math.round(visible.length/3)))}>←</button><button aria-label="Pan to newer candles" disabled={view.end===source.length} onClick={()=>shift(Math.max(1,Math.round(visible.length/3)))}>→</button><button aria-label="Zoom out" disabled={view.slots>=source.length} onClick={()=>zoom(-1)}>−</button><button aria-label="Zoom in" disabled={view.slots<=8} onClick={()=>zoom(1)}>+</button><button disabled={!source.length} onClick={fit}>Fit all</button><button aria-pressed={anchor===null} disabled={!source.length} onClick={reset}>Latest</button></div>
+     {fullWorkspace&&clockLabel&&<span suppressHydrationWarning className="radar-chart-clock muted">{clockLabel}</span>}
      <div className="radar-chart-toolgroup radar-chart-axis-controls"><label className="radar-chart-select">Scale <select aria-label="Price scale" value={axis} onChange={e=>setAxis(e.target.value as Axis)}><option value="linear">Linear</option><option value="log">Log</option><option value="percent">Percent</option></select></label><label className="radar-chart-select"><select aria-label="Chart time zone" value={zone} onChange={e=>setZone(e.target.value as Zone)}><option value="Africa/Nairobi">EAT</option><option value="UTC">UTC</option><option value="America/New_York">New York</option></select></label></div>
      <span className="radar-chart-footer-meta muted">{visible.length}/{source.length} observed bars · {preset&&!replay?preset+" loaded range · ":""}{replay?"Historical replay · ":""}Gaps omitted · {tz}</span>
     </div>
@@ -256,6 +262,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
    {!embedded&&!priceOnly&&Array.from({length:(arrangements.find(a=>a[0]===arrangement)?.[2]??1)-1},(_,i)=><RadarComparisonPane key={i} index={i} configuration={comparisons[i]??{symbol:"",interval:""}} onChange={value=>setComparisons(old=>Array.from({length:Math.max(old.length,i+1)},(_,n)=>n===i?value:old[n]??{symbol:"",interval:""}))} primary={{symbol,interval:canonicalInterval(interval),bars,historyBars,sourceStatus,volumeUnit}} appearance={appearance}/>)}
    </div>
    {showSymbols&&!embedded&&<ChartSymbolPanel symbol={symbol} onClose={()=>setShowSymbols(false)} cryptoQuotes={cryptoQuotes} quoteNow={quoteNow}/>}
+   {fullWorkspace&&<nav className="radar-chart-icon-rail" aria-label="Chart utilities"><button title="Watchlist and details" aria-label="Watchlist and details" aria-pressed={showSymbols} onClick={()=>setShowSymbols(v=>!v)}><ChartCommandIcon name="symbols"/></button><Link href="/notifications" title="Alerts" aria-label="Alerts"><ChartCommandIcon name="alert"/></Link><Link href="/calendar" title="Earnings calendar" aria-label="Earnings calendar"><ChartCommandIcon name="calendar"/></Link><Link href="/data-coverage" title="Data coverage and help" aria-label="Data coverage and help"><ChartCommandIcon name="help"/></Link></nav>}
   </div>
   {footerStatus&&<div className="radar-chart-footer-status">{footerStatus}</div>}
  </section>;

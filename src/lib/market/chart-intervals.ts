@@ -4,7 +4,7 @@ export const chartGroups = [
  {label:"Seconds",items:["1s","2s","5s","10s","15s","30s","45s"]},
  {label:"Minutes",items:["1m","2m","3m","5m","10m","15m","30m","45m"]},
  {label:"Hours",items:["1h","2h","3h","4h"]},
- {label:"Days",items:["1d","2d"]},
+ {label:"Days",items:["1d","2d","1w","1mo"]},
  {label:"Price ranges (USD cents)",items:["1R","10R","100R","1000R"]},
 ] as const;
 export const validInterval=(v:string)=>chartGroups.some(g=>(g.items as readonly string[]).includes(v));

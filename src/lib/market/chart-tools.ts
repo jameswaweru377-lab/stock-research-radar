@@ -32,12 +32,13 @@ export function heikinAshi(bars:ChartBar[]):ChartBar[]{
  return bars.map(bar=>{const close=(bar.open+bar.high+bar.low+bar.close)/4,open=prev?(prev.open+prev.close)/2:(bar.open+bar.close)/2;
   const result={...bar,open,close,high:Math.max(bar.high,open,close),low:Math.min(bar.low,open,close)};prev=result;return result;});
 }
-export const chartRanges=["1H","1D","5D","1M","3M","6M","1Y","2Y","All"] as const;
+export const chartRanges=["1H","1D","5D","1M","3M","6M","YTD","1Y","2Y","5Y","All"] as const;
 export type ChartRange=typeof chartRanges[number];
 export function rangeCutoff(latest:string,range:ChartRange):number{
  const end=new Date(latest);if(range==="All")return -Infinity;
+ if(range==="YTD")return Date.UTC(end.getUTCFullYear(),0,1)-1;
  if(range==="1H"||range==="1D"||range==="5D")return end.getTime()-({"1H":3600000,"1D":86400000,"5D":432000000}[range]);
- const months=range==="1M"?1:range==="3M"?3:range==="6M"?6:range==="1Y"?12:24;
+ const months=range==="1M"?1:range==="3M"?3:range==="6M"?6:range==="1Y"?12:range==="5Y"?60:24;
  const day=end.getUTCDate();end.setUTCDate(1);end.setUTCMonth(end.getUTCMonth()-months);
  const last=new Date(Date.UTC(end.getUTCFullYear(),end.getUTCMonth()+1,0)).getUTCDate();end.setUTCDate(Math.min(day,last));return end.getTime();
 }
