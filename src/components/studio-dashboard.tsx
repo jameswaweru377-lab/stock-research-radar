@@ -198,7 +198,7 @@ export function FullResearchShortlist({ companies, sessionOpen }: { companies?: 
   return <section className="panel terminal-content-card" aria-labelledby="full-shortlist">
     <h1 id="full-shortlist" className="font-semibold">Research Shortlist</h1>
     {ranked.length ? <CompactResearchTable companies={ranked} quotes={quotes} sessionOpen={sessionOpen} ranked/> :
-      <p className="muted text-sm">{reading === undefined ? "Loading research…" : reading === null ? "Research data unavailable." : "No ranked companies yet."}</p>}
+      <p className="muted text-sm">{reading === undefined ? "Loading research…" : reading === null ? "No ranked companies yet." : "No ranked companies yet."}</p>}
     {attention.length>0&&<details className={styles.unrankedProfiles} id="unranked-research"><summary>Unranked companies ({attention.length})</summary>
       <CompactResearchTable companies={attention} quotes={quotes} sessionOpen={sessionOpen} ranked={false}/>
     </details>}
@@ -291,7 +291,7 @@ function PortfolioCard({ portfolio, status, market }: { portfolio: PaperSummary 
 }
 
 type StudioState = "loading" | "ready" | "error" | "refreshing";
-type DashboardViewProps = { benchmarkClose?:MarketListing["session"]; snapshot: StudioSnapshot | null; state?: StudioState; portfolio: PaperSummary | null; portfolioStatus?: string; onRefresh?: () => void; refreshDisabled?: boolean; riskStatus?:string; sessionOpen?:boolean; quotes?:Record<string,SessionQuote>;paperMarket?:PaperMarketReading };
+type DashboardViewProps = { benchmarkClose?:MarketListing["session"]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; portfolioStatus?: string; riskStatus?:string; sessionOpen?:boolean; quotes?:Record<string,SessionQuote>;paperMarket?:PaperMarketReading };
 export function StudioDashboardView({ benchmarkClose,snapshot, portfolio, portfolioStatus, riskStatus, sessionOpen=true, quotes,paperMarket }: DashboardViewProps) {
   return <div className={styles.dashboard} data-terminal-dashboard>
     <h1 className="sr-only">Overview</h1>
