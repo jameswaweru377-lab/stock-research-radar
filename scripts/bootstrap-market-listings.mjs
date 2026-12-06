@@ -12,6 +12,20 @@ function token(name){const value=process.env[name];if(!value||! /^[A-Za-z0-9_-]{
 function preflight(){for(const name of required)if(!process.env[name])throw Error("Missing GitHub secret: "+name);
  const tokens=["MARKET_LISTINGS_REFRESH_TOKEN","MARKET_LISTINGS_HEALTH_TOKEN","RADAR_HEALTH_TOKEN"].map(token);
  if(new Set(tokens).size!==tokens.length||tokens.includes(process.env.ALPACA_API_SECRET))throw Error("Tokens must be independent");}
+// Only report Cloudflare's structured error fields; never dump headers or response bodies.
+export function cloudflareFailure(operation,status,body){
+ const redact=value=>{
+  let out=String(value??"");
+  for(const name of required){const secret=process.env[name];if(secret)out=out.split(secret).join("[REDACTED]");}
+  return out.replace(/Bearer\s+[^\s,;]+/gi,"Bearer [REDACTED]").replace(/[\x00-\x1f\x7f]/g," ").slice(0,500);
+ };
+ const errors=Array.isArray(body?.errors)?body.errors.slice(0,5).map(error=>{
+  const code=Number.isSafeInteger(error?.code)?error.code:"unknown";
+  return "code "+code+": "+redact(error?.message??"No message");
+ }):[];
+ return Error(operation+" HTTP "+status+(errors.length?" | Cloudflare "+errors.join("; "):" | No structured Cloudflare error"));
+}
+async function cloudflareBody(response){try{return await response.json();}catch{return null;}}
 async function prepare(){
  preflight();
  const account=process.env.CLOUDFLARE_ACCOUNT_ID;if(!/^[a-f0-9]{32}$/i.test(account))throw Error("Invalid account ID");
@@ -19,11 +33,11 @@ async function prepare(){
  const options={headers:{Authorization:"Bearer "+process.env.CLOUDFLARE_API_TOKEN},redirect:"error",signal:AbortSignal.timeout(15000)};
  const r=await fetch(url,options);
  if(r.status===404){
-  const body=await r.json();if(!body.errors?.some(error=>error.code===10006))throw Error("Bucket lookup 404, not confirmed missing");
+  const body=await cloudflareBody(r);if(!body?.errors?.some(error=>error.code===10006))throw cloudflareFailure("R2 bucket lookup (not confirmed missing)",r.status,body);
   const created=await fetch(url.slice(0,url.lastIndexOf("/")),{...options,method:"POST",headers:{...options.headers,"Content-Type":"application/json"},body:JSON.stringify({name:bucket,storageClass:"Standard"})});
-  if(!created.ok)throw Error("R2 bucket create HTTP "+created.status);
- }else if(!r.ok)throw Error("R2 bucket lookup HTTP "+r.status);
- const verified=await fetch(url,options);if(!verified.ok)throw Error("R2 bucket verification HTTP "+verified.status);
+  if(!created.ok)throw cloudflareFailure("R2 bucket create",created.status,await cloudflareBody(created));
+ }else if(!r.ok)throw cloudflareFailure("R2 bucket lookup",r.status,await cloudflareBody(r));
+ const verified=await fetch(url,options);if(!verified.ok)throw cloudflareFailure("R2 bucket verification",verified.status,await cloudflareBody(verified));
  const result=await verified.json();if(result.result?.name!==bucket||result.result?.storage_class!=="Standard")throw Error("Bucket is not verified Standard storage");
  console.log("R2 Standard bucket verified");
 }
