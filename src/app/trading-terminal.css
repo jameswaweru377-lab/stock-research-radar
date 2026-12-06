@@ -755,3 +755,18 @@ details.terminal-content-card { display: block; }
  .market-movers-table th:nth-child(2) { width:105px; min-width:105px; max-width:105px; }
  .terminal-market-listings-table .terminal-market-action-cell { width:44px; min-width:44px; padding-inline:2px; }
 }
+
+.terminal-nav-mobile { display:none; }
+@media (max-width:760px) {
+ .terminal-sidebar > :is(.terminal-nav-desktop,.terminal-sidebar-footer) { display:none; }
+ .terminal-nav-mobile { display:flex; }
+ .terminal-nav-mobile > :is(a,.terminal-mobile-more) { flex:1 1 0; min-width:0; }
+ .terminal-mobile-more { position:relative; }
+ .terminal-mobile-more > summary { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:2px; min-height:48px; border-radius:7px; color:#b8c8d9; font-size:9px; cursor:pointer; list-style:none; }
+ .terminal-mobile-more > summary::-webkit-details-marker { display:none; }
+ .terminal-mobile-more > summary[data-active="true"],.terminal-mobile-more[open] > summary { background:#153b5d; color:#fff; }
+ .terminal-mobile-more-links { position:absolute; right:0; bottom:calc(100% + 8px); width:max-content; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:4px; }
+ .terminal-mobile-more-links a { flex-direction:row; gap:8px; padding-inline:12px; color:var(--ink); }
+ .terminal-mobile-more-links .terminal-nav-label { font-size:12px; }
+ .terminal-mobile-more-links a[aria-current="page"],.terminal-mobile-more-links a:hover { color:#fff; }
+}

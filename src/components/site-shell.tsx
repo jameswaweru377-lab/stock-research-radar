@@ -5,11 +5,13 @@ import Link from "next/link";
 import { SiteHeader } from "./site-header";
 import { WorkspaceFrame } from "./workspace-frame";
 
+const momentum = { href: "/momentum-radar", label: "Momentum", icon: "momentum" } as const;
 const items = [
   { href: "/", label: "Overview", icon: "overview" },
+  { href: "/market-analysis", label: "Markets", icon: "markets" },
   { href: "/market-movers", label: "Movers", icon: "movers" },
   { href: "/chart/NVDA", label: "Charts", icon: "markets" },
-  { href: "/momentum-radar", label: "Momentum", icon: "momentum" },
+  momentum,
   { href: "/watchlist", label: "Watchlist", icon: "watchlist" },
 ] as const;
 
@@ -22,12 +24,18 @@ function SideIcon({name}:{name:string}) {
     {name==="movers"&&<><path d="M4 19V5m0 14h16"/><path d="m7 15 4-5 3 2 5-7"/><path d="M15 5h4v4"/></>}
     {name==="watchlist"&&<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>}
     {name==="account"&&<><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2"/></>}
+    {name==="more"&&<><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></>}
     {name==="settings"&&<><circle cx="12" cy="12" r="3"/><path d="m19 13 2 1-2 4-2-1-2 1v2h-5v-2l-2-1-2 1-2-4 2-1v-2l-2-1 2-4 2 1 2-1V4h5v2l2 1 2-1 2 4-2 1v2Z"/></>}
   </svg>;
 }
 function current(path:string,href:string) {
-  if (href==="/chart/NVDA") return path.startsWith("/chart/");
+  if (href==="/chart/NVDA") return path.startsWith("/chart/") ;
   return href==="/" ? path==="/" : path===href || path.startsWith(href+"/") || (href==="/market-analysis" && path==="/crypto-markets");
+}
+function PrimaryLink({item,path,onClick}:{item:typeof items[number];path:string;onClick?:React.MouseEventHandler<HTMLAnchorElement>}) {
+ return <Link href={item.href} aria-label={item.label} aria-current={current(path,item.href)?"page":undefined} onClick={onClick}>
+   <SideIcon name={item.icon}/><span className="terminal-nav-label">{item.label}</span>
+ </Link>;
 }
 const sidebarKey = "radar.sidebar.collapsed";
 const sidebarEvent = "radar:sidebar";
@@ -70,10 +78,22 @@ export function SiteShell({children}:{children:React.ReactNode}) {
           <path d="M4 5v14m4-14v14"/><path d={collapsed ? "M12 12h8m-3-3 3 3-3 3" : "M20 12h-8m3-3-3 3 3 3"}/>
         </svg>
       </button>
-      <nav className="terminal-nav">
-        {items.map(item=><Link key={item.href} href={item.href} aria-label={item.label} aria-current={current(path,item.href)?"page":undefined}>
-          <SideIcon name={item.icon}/><span className="terminal-nav-label">{item.label}</span>
-        </Link>)}
+      <nav className="terminal-nav terminal-nav-desktop" aria-label="Desktop primary">
+        {items.map(item=><PrimaryLink key={item.href} item={item} path={path}/>)}
+      </nav>
+      <nav className="terminal-nav terminal-nav-mobile" aria-label="Mobile primary">
+        {items.filter(item=>item!==momentum).map(item=><PrimaryLink key={item.href} item={item} path={path}/>)}
+        <details className="terminal-mobile-more" onKeyDown={event=>{
+          if(event.key==="Escape"&&event.currentTarget.open){
+            event.currentTarget.open=false;
+            event.currentTarget.querySelector("summary")?.focus();
+          }
+        }}>
+          <summary data-active={current(path,momentum.href)||undefined}><SideIcon name="more"/><span>More</span></summary>
+          <div className="terminal-mobile-more-links">
+            <PrimaryLink item={momentum} path={path} onClick={event=>{const menu=event.currentTarget.closest("details");if(menu)menu.open=false;}}/>
+          </div>
+        </details>
       </nav>
       <div className="terminal-sidebar-spacer"/>
       <div className="terminal-sidebar-footer">
