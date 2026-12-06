@@ -11,8 +11,8 @@ export function ChartInstrumentHeader({symbol,crypto=false,price,priceLabel,stat
   <span className="radar-instrument-market" data-open={marketOpen}><i/>{crypto?status:marketState==="pre-market"?"Pre-market":marketState==="after-hours"?"After-hours":marketState==="overnight"?"Overnight session":marketState==="closed"?"Market closed":"Regular session open"}</span>
   <div className="radar-instrument-value"><strong>{price}</strong><small>{priceLabel}</small></div>{change&&<div className="radar-instrument-change">{change}</div>}{observation&&<div className="radar-instrument-observation">{observation}</div>}
   {crypto&&<div className="radar-instrument-quote-pair" aria-label="Live Bitcoin bid and ask quotes">
-   <div className="radar-quote-box radar-quote-sell" title="Sell at the current best bid. Display only, no order is placed."><span>SELL · BID</span><strong>{quote?.bid??"—"}</strong><small>Best available bid</small></div>
-   <div className="radar-quote-box radar-quote-buy" title="Buy at the current best ask. Display only, no order is placed."><span>BUY · ASK</span><strong>{quote?.ask??"—"}</strong><small>Best available ask</small></div>
+   <div className="radar-quote-box radar-quote-sell" title="Current best bid."><span>BID</span><strong>{quote?.bid??"—"}</strong><small>Best available bid</small></div>
+   <div className="radar-quote-box radar-quote-buy" title="Current best ask."><span>ASK</span><strong>{quote?.ask??"—"}</strong><small>Best available ask</small></div>
    <div className="radar-quote-meta"><strong data-status={quote?.status??"STALE"}>{quote?.status??"WAITING"}</strong><span>{quote?"Spread "+quote.spread:"Waiting for quote feed"}</span><span>{quote?.source??"Alpaca US crypto"}</span><time>{quote?.updatedAt??"No quote received"}</time></div>
   </div>}
   <div className="radar-instrument-actions">{actions}</div>

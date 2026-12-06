@@ -1,5 +1,7 @@
 "use client";
 import type { ReactNode } from "react";
+import { paperPatternReason } from "./pattern-copy";
+export { paperPatternReason } from "./pattern-copy";
 import {PATTERN_NAMES} from "../lib/market/classical-patterns";
 import {classifyPatternAgreement} from "../lib/market/pattern-agreement";
 import { useEffect, useState } from "react";
@@ -12,7 +14,6 @@ type Model={feed:TopMoverPaperFeed|null;readings:Record<string,PaperReading>;now
 const empty:Model={feed:null,readings:{},now:0,history:[]};
 const actionTone=(action:PaperAction)=>action==="BUY"||action==="STRONG BUY"?"green":action==="SELL"||action==="STRONG SELL"?"red":action==="HOLD"?"blue":"amber";
 export const paperPatternLabel=(action:string)=>({BUY:"BULLISH BIAS","STRONG BUY":"BULLISH BIAS",SELL:"BEARISH BIAS","STRONG SELL":"BEARISH BIAS",HOLD:"REFERENCE ACTIVE"} as Record<string,string>)[action]??action;
-export const paperPatternReason=(reason:string)=>reason.replace(/\b(?:strong )?buy\b/gi,"bullish pattern").replace(/\b(?:strong )?sell\b/gi,"bearish pattern").replace(/\bshort\b(?!-term)/gi,"bearish").replace(/\bcover\b/gi,"reference closure");
 const pct=(n:number|null)=>n===null||!Number.isFinite(n)?"N/A":(n>=0?"+":"")+n.toFixed(2)+"%";
 const money=(n:number|null)=>n===null||!Number.isFinite(n)||n<=0?"N/A":"$"+n.toFixed(n<1?4:2);
 const age=(stamp:string|null,now:number)=>stamp&&Number.isFinite(Date.parse(stamp))?Math.max(0,Math.floor((now-Date.parse(stamp))/1000))+"s":"N/A";

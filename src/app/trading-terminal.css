@@ -559,3 +559,93 @@ details.terminal-content-card { display: block; }
 @media (max-width:760px) {
   .terminal-portfolio-card { grid-row: auto; grid-template-rows: auto; }
 }
+
+/* Shared workspace controls and data states. */
+.radar-shell {
+  --radar-space: 8px;
+  --radar-radius: 8px;
+}
+.radar-shell .radar-main { font-size: 12px; }
+.radar-shell .radar-main :is(.text-xs,.text-\[10px\],.text-\[11px\],.studio-meta,.studio-chip) { font-size: 12px; }
+.radar-shell .radar-main .muted { color: var(--sub); }
+.radar-shell :is(.action,.control,.radar-icon-button,.terminal-paper-trade,.terminal-compact-tabs > button,.terminal-compact-tabs > a) {
+  min-height: 44px;
+  border-radius: var(--radar-radius);
+}
+.radar-shell .action { background: var(--action); color: var(--action-ink); }
+.radar-shell .control { background: var(--surface); color: var(--ink); border-color: var(--line); }
+.radar-shell .terminal-compact-tabs { gap: 4px; }
+.radar-shell .terminal-compact-tabs > :is(button,a) { padding-inline: 8px; font-size: 12px; }
+.radar-shell :is(button,a,summary,select,input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.radar-shell .radar-menu-toggle { width: auto; min-width: 44px; padding-inline: 8px; font-size: 12px; }
+.radar-skeleton {
+  min-height: 88px;
+  border-radius: var(--radar-radius);
+  background: repeating-linear-gradient(to bottom,var(--surface) 0 12px,transparent 12px 24px);
+  margin: 8px 16px;
+}
+.radar-empty-state { padding: 16px; color: var(--sub); }
+.radar-empty-state a { color: var(--accent); margin-inline-start: 8px; text-decoration: underline; }
+.radar-movers-toggle { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; }
+.radar-movers-toggle small { font-size: 12px; }
+.radar-chart-main-tools { align-items: center; }
+.radar-chart-main-tools .radar-chart-command-actions { flex-wrap: nowrap; }
+.radar-chart-main-tools .radar-chart-intervals :is(.control,.action),
+.radar-chart-main-tools .radar-chart-toolgroup button,
+.radar-chart-main-tools .radar-command-menu > summary { min-height: 44px; }
+.radar-chart-main-tools .radar-more-tools > div { gap: 4px; padding: 8px; min-width: 176px; }
+.radar-more-tools > summary { min-width: 44px; justify-content: center; }
+.radar-more-tools .radar-command-menu > div { position: static; box-shadow: none; border: 0; padding: 0 0 4px 8px; }
+.radar-chart-plot .radar-chart-axis { font-size: 11px; }
+.radar-pro-page .radar-chart-plot { height: max(460px,calc(100dvh - 250px)); }
+.radar-risk-box { background: var(--surface); }
+.radar-mobile-drawing-toggle { display: none!important; }
+@media (max-width:760px) {
+  .radar-mobile-drawing-toggle { display: inline-flex!important; }
+  .radar-shell .radar-utilities :is(.radar-icon-button,.control) { min-height: 44px; }
+  .radar-shell .radar-utilities .radar-icon-button:not(.radar-menu-toggle) { min-width: 44px; }
+  .radar-shell .radar-topbar-inner { flex-wrap: wrap; gap: 4px 8px; }
+  .radar-chart-command-leading { flex-wrap: wrap; min-width: 0; }
+  .radar-chart-main-tools .radar-chart-intervals { flex-wrap: wrap; }
+  .radar-chart-main-tools .radar-chart-intervals :is(.control,.action) { min-width: 44px; }
+  .radar-chart-main-tools .radar-chart-toolgroup { gap: 4px; }
+  .radar-chart-main-tools .radar-chart-command-actions :is(button,summary,select) { min-height: 44px; }
+  .radar-pro-page .radar-chart-workbench { display: block; }
+  .radar-pro-page .radar-chart-plot { width: 100%; height: max(360px,50dvh); }
+  .radar-pro-page .radar-chart-surface[data-mobile-drawings="false"] .radar-chart-drawing-deck { display: none; }
+}
+
+.radar-shell .radar-utilities .radar-menu-toggle { width: auto; min-width: 64px; }
+:root .radar-shell .radar-chart-main-tools .radar-chart-intervals .control {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: transparent;
+}
+.radar-chart-analysis { min-width: 0; }
+@media (min-width:1300px) {
+  .radar-pro-page .radar-chart-panel:has(> .radar-chart-analysis):not(:has(.radar-chart-focused)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 248px;
+    align-items: start;
+    gap: 8px;
+  }
+  .radar-chart-analysis section { padding: 8px; }
+  .radar-chart-analysis .radar-risk-box > .grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (max-width:760px) {
+  .radar-pro-page .radar-instrument-tag,
+  .radar-pro-page .radar-instrument-provider { display: none; }
+  .radar-pro-page .radar-instrument-actions > a { display: none; }
+  .radar-shell .radar-utilities { margin-inline-start: 0; max-width: 100%; flex-wrap: wrap; }
+}
+
+:root .radar-shell :is(
+  .action, .control, .radar-icon-button, .terminal-paper-trade,
+  .terminal-compact-tabs > button, .terminal-compact-tabs > a,
+  .radar-chart-toolgroup button, .radar-chart-drawing-deck button,
+  .radar-indicator-picker button, .radar-command-menu > summary,
+  .radar-chart-range-deck button
+) { min-height: 44px; min-width: 44px; }
+@media (max-width:760px) {
+  .radar-shell .radar-utilities { width: 100%; justify-content: flex-start; gap: 4px; }
+}

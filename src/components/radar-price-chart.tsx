@@ -28,17 +28,18 @@ const toolNames:Record<Tool,string>={crosshair:"Pan / crosshair",trend:"Trend li
 const vol=(n:number)=>n.toLocaleString("en-US",{maximumFractionDigits:8});
 const linePath=(values:Value[],start:number,end:number,x:(i:number)=>number,y:(v:number)=>number)=>{let drawing=false;return values.slice(start,end).map((v,i)=>{if(v===null){drawing=false;return "";}const point=(drawing?"L":"M")+x(i)+" "+y(v);drawing=true;return point;}).join(" ");};
 
-export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volumeLabel="Volume",preset=null,sourceStatus,historyBars=bars,intervalControls,rangeControls,footerStatus,cryptoQuotes,quoteNow,embedded=false,sharedAppearance,paneId="",viewConfig,priceOnly=false}:{bars:ChartBar[];symbol:string;interval:string;volumeUnit?:string;volumeLabel?:string;preset?:ChartRange|null;sourceStatus?:string;historyBars?:ChartBar[];intervalControls?:ReactNode;rangeControls?:ReactNode;footerStatus?:ReactNode;cryptoQuotes?:readonly CryptoQuote[];quoteNow?:number;embedded?:boolean;sharedAppearance?:ChartAppearance;paneId?:string;viewConfig?:Pick<ChartView,"range"|"count">;priceOnly?:boolean}) {
+export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volumeLabel="Volume",preset=null,sourceStatus,historyBars=bars,intervalControls,rangeControls,footerStatus,cryptoQuotes,quoteNow,embedded=false,sharedAppearance,paneId="",viewConfig,priceOnly=false,loading=false,onRetry}:{bars:ChartBar[];symbol:string;interval:string;volumeUnit?:string;volumeLabel?:string;preset?:ChartRange|null;sourceStatus?:string;historyBars?:ChartBar[];intervalControls?:ReactNode;rangeControls?:ReactNode;footerStatus?:ReactNode;cryptoQuotes?:readonly CryptoQuote[];quoteNow?:number;embedded?:boolean;sharedAppearance?:ChartAppearance;paneId?:string;viewConfig?:Pick<ChartView,"range"|"count">;priceOnly?:boolean;loading?:boolean;onRetry?:()=>void}) {
  const host=useRef<HTMLDivElement>(null),id=useId().replace(/:/g,"");
  const drag=useRef<{x:number;moved:boolean}|null>(null),drawingStart=useRef<ChartPoint|null>(null);
  const touchPoints=useRef(new Map<number,{x:number;y:number}>()),pinchDistance=useRef<number|null>(null);
  const [dimensions,setDimensions]=useState({width:640,height:460});
+ const [mobileDrawings,setMobileDrawings]=useState(false);
  const [savedMode,setMode]=useState<Mode>("candles"),[showVolume,setShowVolume]=useState(true);
  const [count,setCount]=useState<number|null>(null),[anchor,setAnchor]=useState<string|null>(null);
  const [cursor,setCursor]=useState<{index:number;y:number}|null>(null);
  const [savedIndicators,setSelected]=useState<Indicator[]>([]),[indicatorOpen,setIndicatorOpen]=useState(false);
  const [axis,setAxis]=useState<Axis>("linear"),[zone,setZone]=useState<Zone>("Africa/Nairobi");
- const [showSymbols,setShowSymbols]=useState(!embedded),[focused,setFocused]=useState(false),[showDrawings,setShowDrawings]=useState(true);
+ const [showSymbols,setShowSymbols]=useState(false),[focused,setFocused]=useState(false),[showDrawings,setShowDrawings]=useState(true);
  const [tool,setTool]=useState<Tool>("crosshair"),[drawings,setDrawings]=useState<Drawing[]>([]),[draft,setDraft]=useState<Drawing|null>(null),[storageReady,setStorageReady]=useState(false);
  const [redo,setRedo]=useState<Drawing[]>([]),[replay,setReplay]=useState<Replay|null>(null);
  const [localAppearance,setAppearance]=useState(defaultAppearance),[arrangement,setArrangement]=useState<Arrangement>("single"),[comparisons,setComparisons]=useState<Comparison[]>([]);
@@ -53,8 +54,8 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const chartView:ChartView={symbol,interval:canonicalInterval(interval),preset,range:viewConfig?.range??"recent",count:viewConfig?.count};
  const chartStyle={"--chart-bg":appearance.background==="auto"?"var(--panel)":appearance.background,"--chart-grid-color":appearance.grid==="auto"?"var(--line)":appearance.grid,"--chart-grid-opacity":appearance.gridOpacity/100,"--chart-axis-color":appearance.background==="auto"?"var(--sub)":isLightColor(appearance.background)?"#49556b":"#aab5c7","--chart-crosshair":appearance.crosshair==="auto"?"var(--chart-axis-color)":appearance.crosshair,"--chart-line":appearance.line,"--chart-label-bg":appearance.background==="auto"?"var(--ink)":isLightColor(appearance.background)?"#182131":"#e0e7f1","--chart-label-text":appearance.background==="auto"?"var(--panel)":isLightColor(appearance.background)?"#ffffff":"#111827"} as CSSProperties;
  useEffect(()=>{
-  const frame=requestAnimationFrame(()=>{try{setDrawings(parseDrawings(JSON.parse(localStorage.getItem(storageKey)??"[]")));const p=parseChartSettings(JSON.parse(localStorage.getItem(settingsKey)??"{}"));
-   setMode(p.mode);setSelected(p.indicators);setShowVolume(p.volume);setAxis(p.axis);setZone(p.zone);setAppearance(p.appearance);setArrangement(p.arrangement);setComparisons(p.comparisons);setShowSymbols(!embedded&&p.showSymbols);
+  const frame=requestAnimationFrame(()=>{try{setDrawings(parseDrawings(JSON.parse(localStorage.getItem(storageKey)??"[]")));const saved=localStorage.getItem(settingsKey);const p=parseChartSettings(JSON.parse(saved??"{}"));
+   setMode(p.mode);setSelected(p.indicators);setShowVolume(p.volume);setAxis(p.axis);setZone(p.zone);setAppearance(p.appearance);setArrangement(p.arrangement);setComparisons(p.comparisons);setShowSymbols(!embedded&&saved!==null&&p.showSymbols);
   }catch{}finally{setStorageReady(true);}});return()=>cancelAnimationFrame(frame);
  },[storageKey,settingsKey,embedded]);
  useEffect(()=>{if(storageReady)try{localStorage.setItem(storageKey,JSON.stringify(drawings));}catch{}},[drawings,storageReady,storageKey]);
@@ -164,7 +165,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const macdMax=Math.max(.0000001,...macdValues.map(Math.abs)),my=(v:number)=>macdTop+indicatorHeight/2-v/macdMax*(indicatorHeight/2-18);
  const plotRefId=id+"price";
 
- return <section className={"radar-chart-surface"+(embedded?" radar-chart-embedded":"")+(focused?" radar-chart-focused":"")} aria-label={symbol+" chart workspace"}>
+ return <section className={"radar-chart-surface"+(embedded?" radar-chart-embedded":"")+(focused?" radar-chart-focused":"")} aria-label={symbol+" chart workspace"} data-mobile-drawings={mobileDrawings}>
   <div className="radar-chart-tools radar-chart-main-tools">
    <div className="radar-chart-command-leading">{!embedded&&<ChartSymbolSearch symbol={symbol} compact/>}{intervalControls}</div>
    <div className="radar-chart-toolgroup radar-chart-command-actions" role="group" aria-label="Chart style">
@@ -175,6 +176,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
     <button aria-pressed={!!replay} disabled={!replay&&bars.length<2} onClick={()=>replay?endReplay():startReplay()}><ChartCommandIcon name="replay"/>Replay</button>
     {!embedded&&<><ChartArrangementMenu value={arrangement} onChange={setArrangement} appearance={appearance}/><ChartAppearanceMenu appearance={appearance} onChange={setAppearance}/><ChartSaveMenu settings={settings} view={chartView} ready={storageReady}/><button aria-pressed={showSymbols} onClick={()=>setShowSymbols(v=>!v)}><ChartCommandIcon name="symbols"/>Symbols</button></>}
     <details className="radar-command-menu"><summary><ChartCommandIcon name="export"/>Export</summary><div><button disabled={!source.length} onClick={exportCsv} title={volumeLabel==="Trade volume"?"Download quote-midpoint OHLC and executed trade volume":"Download actual loaded OHLCV data"}>CSV</button><button disabled={!source.length} onClick={exportSvg} title="Save chart as SVG image">Save image</button></div></details>
+    <button className="radar-mobile-drawing-toggle" aria-pressed={mobileDrawings} onClick={()=>setMobileDrawings(value=>!value)}>Drawing tools</button>
     <button aria-pressed={focused} onClick={()=>setFocused(v=>!v)}><ChartCommandIcon name="focus"/>{focused?"Exit focus":"Focus chart"}</button>
     </div></details>
    </div>
@@ -187,7 +189,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
     <div className="radar-chart-readout">
      <strong>{symbol} <span className="muted">/ {interval.endsWith("m")?interval+"in":interval==="1d"?"1D":interval}</span></strong>
      {sourceStatus&&<span className="radar-chart-feed">{replay?"Historical replay":sourceStatus}</span>}
-     {active?<><span className="radar-chart-readout-time">{time.format(new Date(active.timestamp))} {tz}</span><span>O <b>{chartPrice(active.open)}</b></span><span>H <b>{chartPrice(active.high)}</b></span><span>L <b>{chartPrice(active.low)}</b></span><span>C <b style={{color:tone(active)}}>{chartPrice(active.close)}</b></span>{!priceOnly&&<span>{volumeLabel==="Trade volume"?"Trade vol":"Vol"} <b>{vol(active.volume)}</b> {volumeUnit}</span>}</>:<span className="muted">Waiting for verified observations</span>}
+     {active?<><span className="radar-chart-readout-time">{time.format(new Date(active.timestamp))} {tz}</span><span>O <b>{chartPrice(active.open)}</b></span><span>H <b>{chartPrice(active.high)}</b></span><span>L <b>{chartPrice(active.low)}</b></span><span>C <b style={{color:tone(active)}}>{chartPrice(active.close)}</b></span>{!priceOnly&&<span>{volumeLabel==="Trade volume"?"Trade vol":"Vol"} <b>{vol(active.volume)}</b> {volumeUnit}</span>}</>:<span className="muted">{loading?"":"Price observations unavailable"}</span>}
      {mode==="heikin"&&<span className="muted">Heikin-Ashi visual · actual OHLC above</span>}
     </div>
     {selected.length>0&&<div className="radar-chart-studies">{overlaySeries.map(s=><span style={{color:s.color}} key={s.label}>{s.label} {s.values[studyStart+selectedIndex]==null?"Needs history":chartPrice(s.values[studyStart+selectedIndex]!)}</span>)}{rsiOn&&<span>RSI {studies.rsi[studyStart+selectedIndex]?.toFixed(2)??"Needs history"}</span>}{macdOn&&<span>MACD {studies.macd.line[studyStart+selectedIndex]?.toFixed(4)??"Needs history"}</span>}</div>}
@@ -198,7 +200,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
       <div className="radar-chart-drawing-actions"><button title="Undo last drawing" aria-label="Undo drawing" disabled={!drawings.length} onClick={undo}><ChartCommandIcon name="undo"/></button><button title="Redo drawing" aria-label="Redo drawing" disabled={!redo.length} onClick={redoDrawing}><ChartCommandIcon name="redo"/></button><button title={showDrawings?"Hide drawings":"Show drawings"} aria-label={showDrawings?"Hide drawings":"Show drawings"} onClick={()=>setShowDrawings(v=>!v)} aria-pressed={showDrawings}><ChartCommandIcon name={showDrawings?"eye":"hidden"}/></button><button title="Clear drawings" aria-label="Clear drawings" disabled={!drawings.length} onClick={()=>{setRedo([...redo,...drawings.slice().reverse()]);setDrawings([]);}}><ChartCommandIcon name="trash"/></button></div>
      </div>
     <div ref={host} className="radar-chart-plot" data-fast={fastInterval?"true":"false"} data-panels={Number(rsiOn)+Number(macdOn)} style={chartStyle}>
-     {!last?<div className="radar-chart-empty" role="status">No verified chart observations available.</div>:<svg className="radar-chart-svg" data-drawing={tool!=="crosshair"} data-grid={appearance.gridLines} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={symbol+" "+mode+" price chart; use arrow keys to pan and plus or minus to zoom"} tabIndex={0}
+     {!last?<div className="radar-chart-empty" role="status">{loading?<div className="radar-skeleton" aria-label="Loading chart"/>:<>Chart data unavailable. {onRetry&&<button className="control" onClick={onRetry}>Retry</button>}</>}</div>:<svg className="radar-chart-svg" data-drawing={tool!=="crosshair"} data-grid={appearance.gridLines} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={symbol+" "+mode+" price chart; use arrow keys to pan and plus or minus to zoom"} tabIndex={0}
       onKeyDown={e=>{switch(e.key){case"ArrowLeft":shift(-Math.max(1,Math.round(visible.length/8)));break;case"ArrowRight":shift(Math.max(1,Math.round(visible.length/8)));break;case"+":case"=":zoom(1);break;case"-":zoom(-1);break;case"Home":reset();break;case"Escape":selectTool("crosshair");break;default:return;}e.preventDefault();}}
       onPointerDown={e=>{if(e.button!==0)return;const {px,py}=position(e);if(px<left||px>=right||py<top||py>finalBottom)return;e.currentTarget.setPointerCapture(e.pointerId);
        if(tool==="crosshair"){if(e.pointerType==="touch"){touchPoints.current.set(e.pointerId,{x:e.clientX,y:e.clientY});if(touchPoints.current.size>1){pinchDistance.current=pinchGap();drag.current=null;setCursor(null);return;}}drag.current={x:e.clientX,moved:false};return;}if(py>priceBottom)return;const p=drawingPoint(px,py);if(!p)return;if(tool==="horizontal"||tool==="vertical"){addDrawing({kind:tool,a:p,b:p});return;}drawingStart.current=p;setDraft({kind:tool,a:p,b:p});}}

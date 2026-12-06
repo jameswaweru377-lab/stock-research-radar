@@ -7,7 +7,7 @@ const bars:ChartBar[]=Array.from({length:60},(_,i)=>({timestamp:new Date(Date.UT
 describe("advanced research chart",()=>{
  it("exposes the chart tools and data provenance without trade execution controls",()=>{
   const html=renderToStaticMarkup(<RadarPriceChart bars={bars} symbol="NVDA" interval="1d" preset="1M" sourceStatus="Market closed · Alpaca IEX" intervalControls={<button>1T</button>} rangeControls={<button>1Y</button>} footerStatus={<span>Source: Alpaca IEX</span>}/>);
-  for(const name of ["Chart drawing tools","Trend line","Horizontal level","Vertical marker","Price zone","Fibonacci","Measure","Undo drawing","Redo drawing","Indicators","OHLC bars","Heikin-Ashi","Price scale","Historical replay","Focus chart","Chart symbol navigator","Chart time zone","CSV"]) {
+  for(const name of ["Chart drawing tools","Trend line","Horizontal level","Vertical marker","Price zone","Fibonacci","Measure","Undo drawing","Redo drawing","Indicators","OHLC bars","Heikin-Ashi","Price scale","Historical replay","Focus chart","Symbols","Chart time zone","CSV"]) {
    if(name==="Historical replay")continue; // Replay panel opens only after intentional activation.
    expect(html).toContain(name);
   }
@@ -23,7 +23,7 @@ describe("advanced research chart",()=>{
  });
  it("shows a verified empty state instead of constructing fake chart data",()=>{
   const html=renderToStaticMarkup(<RadarPriceChart bars={[]} symbol="BTC/USD" interval="1s"/>);
-  expect(html).toContain("No verified chart observations available.");
+  expect(html).toContain("Chart data unavailable.");
   expect(html).not.toContain("BTC/USD candles price chart");
  });
 });

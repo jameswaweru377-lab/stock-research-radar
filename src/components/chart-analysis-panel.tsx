@@ -1,5 +1,5 @@
 "use client";
-import { paperPatternReason } from "./paper-momentum-monitor";
+import { paperPatternReason } from "./pattern-copy";
 import {useMemo,useState} from "react";
 import type {ChartBar} from "../lib/market/chart-intervals";
 import {analyzeChart} from "../lib/market/chart-analysis";
