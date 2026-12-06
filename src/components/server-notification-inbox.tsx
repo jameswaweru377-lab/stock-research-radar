@@ -1,7 +1,7 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
-type Row={id:string;title:string;body:string;url:string;created_at:string;read_at:string|null;data:{source:string;asOf:string}};
+type Row={id:string;title:string;body:string;url:string;created_at:string;read_at:string|null;telegram_status?:string|null;data:{source:string;asOf:string}};
 const event="radar:server-notifications";
 export function useServerNotifications(page=0){
  const [state,setState]=useState<{rows:Row[];unread:number}|null>(null);
@@ -30,7 +30,7 @@ export function ServerNotificationInbox(){
  return <section className="panel terminal-content-card p-4">
   <div className="flex justify-between gap-2"><h2>Account inbox {state? <small>{state.unread} unread</small>:null}</h2><button className="control" disabled={!state?.unread} onClick={()=>mark()}>Mark all read</button></div>
   {error&&<p role="status">{error}</p>}
-  {!state?<p>Account inbox unavailable or loading.</p>:state.rows.length===0?<p>No account notices.</p>:<ul>{state.rows.map(row=><li className="border-b border-[var(--line)] py-3" key={row.id}><strong>{row.title}</strong>{!row.read_at&&<span className="badge ml-2">Unread</span>}<p>{row.body}</p><p className="muted text-sm">{row.data.source} · {row.data.asOf}</p><div className="flex gap-2"><Link className="control" href={row.url}>Open</Link>{!row.read_at&&<button className="control" onClick={()=>mark(row.id)}>Read</button>}</div></li>)}</ul>}
+  {!state?<p>Account inbox unavailable or loading.</p>:state.rows.length===0?<p>No account notices.</p>:<ul>{state.rows.map(row=><li className="border-b border-[var(--line)] py-3" key={row.id}><strong>{row.title}</strong>{!row.read_at&&<span className="badge ml-2">Unread</span>}<p>{row.body}</p>{row.telegram_status&&row.telegram_status!=="claimed"&&<p className="muted text-sm">{row.telegram_status}</p>}<p className="muted text-sm">{row.data.source} · {row.data.asOf}</p><div className="flex gap-2"><Link className="control" href={row.url}>Open</Link>{!row.read_at&&<button className="control" onClick={()=>mark(row.id)}>Read</button>}</div></li>)}</ul>}
   <div className="flex gap-2"><button className="control" disabled={page===0} onClick={()=>setPage(p=>p-1)}>Previous</button><button className="control" disabled={state?.rows.length!==25} onClick={()=>setPage(p=>p+1)}>Next</button></div>
  </section>;
 }
