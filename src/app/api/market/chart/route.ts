@@ -8,7 +8,7 @@ export const dynamic="force-dynamic";
 export const runtime="nodejs";
 const headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};
 const unavailable=(reason:string,status=503)=>Response.json({status:"unavailable",reason,bars:[]},{status,headers});
-async function read(symbol:string,interval:string,range:string,adjustment:string){
+async function read(symbol:string,interval:string,range:string,adjustment:string,requestedFeed:string){
  const key=process.env.ALPACA_API_KEY,secret=process.env.ALPACA_API_SECRET;
  if(!key||!secret)throw Error("Market feed not configured.");
  const now=new Date(),fast=interval.endsWith("T")||interval.endsWith("s")||interval.endsWith("R");
@@ -16,7 +16,7 @@ async function read(symbol:string,interval:string,range:string,adjustment:string
  const days=fast?4:interval==="1mo"?365*30:interval==="1w"?365*5:interval.endsWith("d")?365*5:interval.endsWith("h")?200:interval==="30m"?45:7;
  const state=marketSessionState(now),today=marketSessionTradingDate(now);
  const sessionDate=today??previousMarketSessionDate(now);
- const feeds=["overnight"].includes(state)?["boats","delayed_sip","iex"]:
+ const feeds=requestedFeed==="delayed_sip"?["delayed_sip"]:["overnight"].includes(state)?["boats","delayed_sip","iex"]:
   state==="pre-market"||state==="after-hours"||state==="closed"?["delayed_sip","iex"]:["iex","delayed_sip"];
  let lastError:Error|null=null;
  for(const feed of feeds){
@@ -57,8 +57,8 @@ export async function GET(request:Request){
  const token=cookies.length===1?cookies[0].slice(accessCookie.length+1):null;
  try{
  if(!token||!await ownerFor(token))return unavailable("Sign in to view the private chart.",401);
- const symbol=url.searchParams.get("symbol")??"",interval=url.searchParams.get("interval")??"1m",range=url.searchParams.get("range")??"recent",adjustment=url.searchParams.get("adjustment")??"split";
- if(!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)||!validInterval(interval)||!["recent","1d"].includes(range)||!["raw","split"].includes(adjustment))return unavailable("Invalid symbol or interval.",400);
- return Response.json(await cached(symbol,interval,range,adjustment),{headers});
+ const symbol=url.searchParams.get("symbol")??"",interval=url.searchParams.get("interval")??"1m",range=url.searchParams.get("range")??"recent",adjustment=url.searchParams.get("adjustment")??"split",requestedFeed=url.searchParams.get("feed")??"auto";
+ if(!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)||!validInterval(interval)||!["recent","1d"].includes(range)||!["raw","split"].includes(adjustment)||!["auto","delayed_sip"].includes(requestedFeed))return unavailable("Invalid symbol or interval.",400);
+ return Response.json(await cached(symbol,interval,range,adjustment,requestedFeed),{headers});
  }catch(error){return unavailable(error instanceof Error?error.message:"Chart unavailable.");}
 }

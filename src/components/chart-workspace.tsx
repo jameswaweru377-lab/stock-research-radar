@@ -7,7 +7,9 @@ import { CompanyLogo } from "./company-logo";
 import { chartCompanyName } from "./chart-symbol-panel";
 import { requestedLayout } from "../lib/market/chart-layouts";
 import { RadarPriceChart } from "./radar-price-chart";
-import { RiskObservationPanel } from "./confirmed-risk-observations";
+import { ChartResearchPanel, visibleWatchSymbols } from "./chart-research-panel";
+import { useWatchlist } from "../lib/use-watchlist";
+import type { CSSProperties } from "react";
 import { ChartAnalysisControls, ChartAnalysisPanel, chartAnalysisFeatures, type ChartAnalysisFeature } from "./chart-analysis-panel";
 import { chartRanges, type ChartRange } from "@/lib/market/chart-tools";
 import { chartGroups, aggregateTrades, rangeTradeBars, type ChartBar, type ChartTrade } from "@/lib/market/chart-intervals";
@@ -31,11 +33,15 @@ export function ChartWorkspace({symbol}:{symbol:string}){
  }
  const [preset,setPreset]=useState<ChartRange|null>(null);
  const [enabledAnalysis,setEnabledAnalysis]=useState<ChartAnalysisFeature[]>([...chartAnalysisFeatures]);
- const [riskPanelCollapsed,setRiskPanelCollapsed]=useState(false);
+ const [panelOpen,setPanelOpen]=useState(false),[panelWidth,setPanelWidth]=useState(300),[watchPage,setWatchPage]=useState(0);
+ const watchlist=useWatchlist();
+ useEffect(()=>{const frame=requestAnimationFrame(()=>{try{const width=Number(localStorage.getItem("radar.chart.panel.width"));if(width>=260&&width<=480)setPanelWidth(width);setPanelOpen(window.matchMedia("(min-width:1024px)").matches);}catch{}});return()=>cancelAnimationFrame(frame);},[]);
+ const resizePanel=(width:number)=>{setPanelWidth(width);try{localStorage.setItem("radar.chart.panel.width",String(width));}catch{}};
  const toggleAnalysisFeature=(feature:ChartAnalysisFeature)=>setEnabledAnalysis(old=>old.includes(feature)?old.filter(item=>item!==feature):[...old,feature]);
  const [interval,setIntervalValue]=useState("1m"),[count,setCount]=useState(100),[range,setRange]=useState("recent"),[reading,setReading]=useState<{key:string;result:Reading}|null>(null),[version,setVersion]=useState(0);
  const [connection,setConnection]=useState<"connecting"|"live"|"fallback"|"extended"|"paused">("connecting"),[streamReason,setStreamReason]=useState<string|null>(null);
- const displayQuote=useDisplayQuotes([symbol])[symbol];
+ const displayQuotes=useDisplayQuotes(panelOpen?visibleWatchSymbols(symbol,watchlist,watchPage):[symbol]);
+ const displayQuote=displayQuotes[symbol];
  const [adjusted,setAdjusted]=useState(true);
  const [live,setLive]=useState<{symbol:string;trades:ChartTrade[]}>({symbol,trades:[]});
  const [quote,setQuote]=useState<{symbol:string;t:string;bp:number;ap:number}|null>(null);
@@ -193,9 +199,9 @@ export function ChartWorkspace({symbol}:{symbol:string}){
  const ranges=<div className="radar-chart-range-deck" role="group" aria-label="Historical time range">{chartRanges.filter(value=>value!=="1H"&&value!=="2Y").map(value=><button key={value} aria-pressed={preset===value} onClick={()=>quickRange(value)}>{value}</button>)}</div>;
  const footer=<><span role="status" className={connection==="live"?"radar-feed-ok":"muted"}>{connection==="paused"||connection==="extended"?null:status}{connection==="live"&&age!=null&&age>15?" · last trade "+age+"s ago":""}</span>{q&&<span className="tabular-nums">Bid {price(q.bp)} · ask {price(q.ap)} · quote {quoteAge}s ago</span>}{streamReason&&connection!=="live"&&<span className="text-amber-500">{streamReason}</span>}<span>{bars.length} bars · {range==="1d"?"US trading session":"Recent observations"}{result?.bounded?" · bounded history":""}</span>{result?.status==="unavailable"&&<span>{result.reason}</span>}<span className="radar-chart-footer-source">Source: {result?.source??"Alpaca stock feed"} · {result?.delay??"IEX venue feed"} · {last?"Candle: "+clock(last.timestamp)+" EAT":"Awaiting observations"}</span><details className="radar-source-disclosure"><summary>Data coverage</summary><p>Regular-session streaming uses IEX, a single-venue feed. Pre-market and after-hours prices use delayed consolidated SIP data. Overnight prices use indicative quotes and delayed BOATS chart history. Indicative midpoints are not executed trade prices. Closed weekends retain the last available provider observation and mark it stale. Seconds and ticks use observed trades; no bars are fabricated for empty intervals.</p></details></>;
  return <article className="radar-redesign-page radar-chart-page radar-pro-page radar-stock-chart">
- <section className="radar-chart-panel" aria-label="Stock price chart" data-risk-collapsed={riskPanelCollapsed}>
-  <RadarPriceChart key={symbol+":"+interval+":"+range+":"+(preset??"recent")} bars={displayBars} historyBars={displayHistory} symbol={symbol} interval={interval} preset={preset} viewConfig={{range:range==="1d"?"1d":"recent",count}} sourceStatus={status} clockLabel={new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(now)+" EAT"} intervalControls={intervalControls} rangeControls={ranges} footerStatus={footer} priceOnly={priceOnly} compactStock fullWorkspace adjusted={adjusted} onToggleAdjustment={()=>setAdjusted(v=>!v)} legend={<><CompanyLogo symbol={symbol} size={18}/><strong>{chartCompanyName(symbol)} · {interval} · US equity</strong><span className="radar-chart-market-chip">{stateNow==="closed"?"Market closed":stateNow==="regular"?"Regular session":stateNow}</span><strong>{displayQuote?price(displayQuote.price):"Unavailable"}</strong>{displayQuote&&<span data-move={(displayQuote.changePercent??0)>0?"up":(displayQuote.changePercent??0)<0?"down":undefined}>{displayQuote.change!==null?(displayQuote.change>=0?"+":"−")+price(Math.abs(displayQuote.change))+" ":""}{formatSessionChange(displayQuote.changePercent)} · SIP {displayQuote.date}</span>}<span className="muted">Chart: {result?.delay??"IEX venue feed"}</span></>} loading={!result} onRetry={()=>setVersion(v=>v+1)}/>
-  {!priceOnly&&<RiskObservationPanel symbol={symbol} collapsed={riskPanelCollapsed} onToggle={()=>setRiskPanelCollapsed(value=>!value)}/>}
+ <section className="radar-chart-panel" aria-label="Stock price chart" data-side-open={panelOpen} style={{"--radar-widget-width":panelWidth+"px"} as CSSProperties}>
+  <RadarPriceChart key={symbol+":"+interval+":"+range+":"+(preset??"recent")} bars={displayBars} historyBars={displayHistory} symbol={symbol} interval={interval} preset={preset} viewConfig={{range:range==="1d"?"1d":"recent",count}} sourceStatus={status} clockLabel={new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(now)+" EAT"} intervalControls={intervalControls} rangeControls={ranges} footerStatus={footer} priceOnly={priceOnly} compactStock fullWorkspace externalPanelOpen={panelOpen} onToggleExternalPanel={()=>setPanelOpen(v=>!v)} onOpenRisk={()=>setPanelOpen(true)} adjusted={adjusted} onToggleAdjustment={()=>setAdjusted(v=>!v)} legend={<><CompanyLogo symbol={symbol} size={18}/><strong>{chartCompanyName(symbol)} · {interval} · US equity</strong><span className="radar-chart-market-chip">{stateNow==="closed"?"Market closed":stateNow==="regular"?"Regular session":stateNow}</span><strong>{displayQuote?price(displayQuote.price):"Unavailable"}</strong>{displayQuote&&<span data-move={(displayQuote.changePercent??0)>0?"up":(displayQuote.changePercent??0)<0?"down":undefined}>{displayQuote.change!==null?(displayQuote.change>=0?"+":"−")+price(Math.abs(displayQuote.change))+" ":""}{formatSessionChange(displayQuote.changePercent)} · SIP {displayQuote.date}</span>}<span className="muted">Chart: {result?.delay??"IEX venue feed"}</span></>} loading={!result} onRetry={()=>setVersion(v=>v+1)}/>
+  {panelOpen&&<ChartResearchPanel symbol={symbol} watchlist={watchlist} page={watchPage} setPage={setWatchPage} quotes={displayQuotes} onClose={()=>setPanelOpen(false)} width={panelWidth} setWidth={resizePanel} now={now}/>}
  </section>
  {!priceOnly&&<ChartAnalysisControls enabledFeatures={enabledAnalysis} onToggle={toggleAnalysisFeature}/>}
  {!priceOnly&&<ChartAnalysisPanel symbol={symbol} bars={bars} historyBars={combined} interval={interval} feedFresh={connection==="live"&&age!==null&&age<=15} enabledFeatures={enabledAnalysis}/>}
