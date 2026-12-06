@@ -1,5 +1,5 @@
-export type EvidenceLabel="Tested on our data: no edge on its own"|"Confirmed risk warning"|"Not tested yet";
-const tested="Tested on our data: no edge on its own" as const, untested="Not tested yet" as const, risk="Confirmed risk warning" as const;
+export type EvidenceLabel="Drawing only. Tested on our data: no better than random."|"Confirmed risk warning"|"Not tested yet";
+const tested="Drawing only. Tested on our data: no better than random." as const, untested="Not tested yet" as const, risk="Confirmed risk warning" as const;
 export const glossary={
  "Morning Star": ["Three candles showing a fall, a pause, then a recovery. The recovery may not last.",tested],
  "Engulfing": ["A candle body covers the previous candle body. It shows a change in pressure, not a promise of a reversal.",tested],
@@ -13,7 +13,7 @@ export const glossary={
  "Bollinger Bands": ["A moving average with bands that widen when prices vary more. Touching a band does not predict a reversal.",untested],
  "SMA": ["The simple average of the last N closing prices. It smooths out short moves.",untested],
  "EMA": ["A moving average that gives recent prices more weight. It reacts faster, but still follows past prices.",untested],
- "VWAP": ["Average traded price weighted by volume since the session began. Being more than two ATR above it is our tested risk observation, not a direction forecast.",risk],
+ "VWAP": ["Average traded price weighted by volume since the session began. Distance from this average is neutral context, not a forecast.",untested],
  "ATR": ["Average true range measures how far prices typically swing per candle, including gaps. It does not measure direction.",untested],
  "Spread": ["The difference between the highest quoted bid and lowest quoted ask. A wider gap can make trading more expensive.",untested],
  "Prev high": ["Highest observed price in the previous regular session (or UTC day for crypto). Price can pause near it; this is not a forecast.",untested],

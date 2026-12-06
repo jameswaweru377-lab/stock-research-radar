@@ -1,6 +1,5 @@
 "use client";
 import {ChartLabel} from "./copilot/glossary";
-import { paperPatternReason } from "./pattern-copy";
 import {useMemo,useState} from "react";
 import type {ChartBar} from "../lib/market/chart-intervals";
 import {analyzeChart} from "../lib/market/chart-analysis";
@@ -8,12 +7,14 @@ import {runChartBacktest,type BacktestHorizon} from "../lib/market/chart-backtes
 const patternKinds:readonly string[]=["Morning Star","Evening Star","Bullish Engulfing","Bearish Engulfing","Hammer","Shooting Star","Doji"];
 export const chartAnalysisFeatures=["Candlestick patterns","Market structure","Liquidity sweeps","Fair Value Gaps","Order Blocks","EMA trend","RSI","Relative volume"] as const;
 export type ChartAnalysisFeature=typeof chartAnalysisFeatures[number];
+export const defaultChartAnalysisFeatures:ChartAnalysisFeature[]=["EMA trend","RSI","Relative volume"];
+export const patternDrawingNote="Drawing only. Tested on our data: no better than random.";
 
 export function ChartAnalysisControls({enabledFeatures,onToggle}:{enabledFeatures:ChartAnalysisFeature[];onToggle:(feature:ChartAnalysisFeature)=>void}){
  return <div className="radar-chart-feature-toolbar" role="group" aria-label="Technical analysis overlays">
-  <span className="radar-chart-feature-label">Signals</span>
-  {chartAnalysisFeatures.map(feature=><button key={feature} type="button" className="radar-chart-feature-toggle"
-    aria-pressed={enabledFeatures.includes(feature)} onClick={()=>onToggle(feature)}>{feature}</button>)}
+  <details><summary>Pattern drawings</summary>
+  {chartAnalysisFeatures.filter(feature=>!defaultChartAnalysisFeatures.includes(feature)).map(feature=><button key={feature} type="button" className="radar-chart-feature-toggle"
+    aria-pressed={enabledFeatures.includes(feature)} onClick={()=>onToggle(feature)}>{feature}<small>{["Candlestick patterns","Liquidity sweeps","Fair Value Gaps"].includes(feature)?patternDrawingNote:"Drawing only. Not tested yet."}</small></button>)}</details><details><summary>Indicators</summary><p>Describes the past, not the future.</p>{defaultChartAnalysisFeatures.map(feature=><button key={feature} type="button" className="radar-chart-feature-toggle" aria-pressed={enabledFeatures.includes(feature)} onClick={()=>onToggle(feature)}>{feature}</button>)}</details>
  </div>;
 }
 
@@ -35,12 +36,11 @@ export function ChartAnalysisPanel({symbol,bars,historyBars,interval,feedFresh=t
   return true;
  });
  const value=(n:number|null)=>n===null?"Needs more data":n.toFixed(2);
- const signalTone=analysis.bias==="bullish"?"#16a36a":analysis.bias==="bearish"?"#dc5360":"var(--sub)";
  return <section className="panel p-4 sm:p-5 radar-chart-analysis-details" aria-label={symbol+" technical analysis"}>
   <details className="mt-4"><summary>Chart analysis and validation</summary>
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div><p className="eyebrow">Chart intelligence</p><h2 className="text-lg font-semibold">{symbol} technical analysis</h2><p className="muted text-xs">Closed-candle analysis. Directional classifications are research hypotheses, not order instructions or guaranteed outcomes.</p></div>
-   <div className="rounded-lg border px-3 py-2 text-right" style={{borderColor:"var(--line)"}}><strong className="text-sm" style={{color:signalTone}}>{analysis.bias.toUpperCase()} BIAS</strong><p className="muted text-xs">Directional evidence score · {analysis.score===null?"No score":(analysis.score>0?"+":"")+analysis.score}. Not a trade instruction.</p></div>
+
   </div>
   <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
    {enabledFeatures.includes("EMA trend")&&<div className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs"><ChartLabel label="EMA 9"/></p><strong>{value(analysis.indicators.ema9)}</strong></div>}
@@ -48,10 +48,10 @@ export function ChartAnalysisPanel({symbol,bars,historyBars,interval,feedFresh=t
    {enabledFeatures.includes("RSI")&&<div className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs"><ChartLabel label="RSI 14"/></p><strong>{value(analysis.indicators.rsi14)}</strong></div>}
    {enabledFeatures.includes("Relative volume")&&<div className="rounded-lg p-3" style={{background:"var(--surface)"}}><p className="muted text-xs"><ChartLabel label="Relative volume"/></p><strong>{analysis.indicators.relativeVolume===null?(interval.endsWith("T")?"Unavailable on tick bars":"Needs data"):analysis.indicators.relativeVolume.toFixed(2)+"x"}</strong></div>}
   </div>
-  <div className="mt-4 grid gap-4 md:grid-cols-2">
+  <details className="mt-4"><summary>Pattern drawings</summary><p>{patternDrawingNote}</p><div className="grid gap-4 md:grid-cols-2">
    <div><h3 className="mb-2 text-sm font-semibold">Detected structure</h3>{shown.length?<ul className="space-y-2">{shown.map((event,i)=><li key={event.kind+event.index+i} className="rounded-lg p-3 text-sm" style={{background:"var(--surface)"}}><div className="flex justify-between gap-2"><strong><ChartLabel label={event.kind}/></strong><span style={{color:event.direction==="bullish"?"#16a36a":event.direction==="bearish"?"#dc5360":"var(--sub)"}}>{event.direction}</span></div><p className="muted mt-1 text-xs">{event.detail}</p><p className="mt-1 text-xs">Reference level: {value(event.level)}</p></li>)}</ul>:<p className="muted text-sm">No active structures in the selected observations.</p>}</div>
-   <div><h3 className="mb-2 text-sm font-semibold">Pattern observations</h3><ul className="list-disc space-y-2 pl-5 text-sm">{analysis.reasons.map((reason,i)=><li key={i}>{paperPatternReason(reason)}</li>)}</ul><p className="muted mt-3 text-xs">{!feedFresh?"Data blocked for live observations. ":""}Interval: {interval}. Uses {Math.max(0,bars.length-1)} completed observations. Latest bar is excluded while it may still be forming.</p><p className="muted mt-1 text-xs">A setup is not an order instruction. Validate liquidity, spread, event risk and your own risk limits before acting.</p></div>
-  </div>
+   <div><h3 className="mb-2 text-sm font-semibold">Drawing context</h3><p className="muted mt-3 text-xs">{!feedFresh?"Data blocked for live observations. ":""}Interval: {interval}. Uses {Math.max(0,bars.length-1)} completed observations. Latest bar is excluded while it may still be forming.</p><p className="muted mt-1 text-xs">A setup is not an order instruction. Validate liquidity, spread, event risk and your own risk limits before acting.</p></div>
+  </div></details>
   <div className="mt-6 border-t pt-5" style={{borderColor:"var(--line)"}}>
    <div className="flex flex-wrap items-start justify-between gap-3">
     <div><p className="eyebrow">Historical validation</p><h3 className="text-base font-semibold">Does this strategy hold up?</h3><p className="muted text-xs">Chronological replay. The final 30% is held out and not used to choose thresholds.</p></div>

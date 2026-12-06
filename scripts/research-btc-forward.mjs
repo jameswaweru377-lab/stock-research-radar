@@ -17,7 +17,7 @@ export function readings(rows,now){
  const position=v=>v==null?null:last>v?"above":last<v?"below":"equal";
  const bb=bollinger(closes),lo=bb.lower.at(-1),hi=bb.upper.at(-1);
  const risk=riskObservation(closed,Math.floor(now/day)*day,now,true);
- return {t:current.t,close:last,sma20:position(sma(closes,20).at(-1)),ema20:position(ema(closes,20).at(-1)),ema50:position(ema(closes,50).at(-1)),bbPercentB:lo!=null&&hi!=null&&hi>lo?(last-lo)/(hi-lo):null,rsi:rsi(closes).at(-1)??null,macdHist:macd(closes).histogram.at(-1)??null,context:analyzeChart(chart,true,false).events.map(e=>e.kind),risk:{B:risk.flags.B,C:null,F:risk.flags.F},coveragePct:risk.coveragePct,returns:{}};
+ return {t:current.t,close:last,sma20:position(sma(closes,20).at(-1)),ema20:position(ema(closes,20).at(-1)),ema50:position(ema(closes,50).at(-1)),bbPercentB:lo!=null&&hi!=null&&hi>lo?(last-lo)/(hi-lo):null,rsi:rsi(closes).at(-1)??null,macdHist:macd(closes).histogram.at(-1)??null,context:analyzeChart(chart,true,false).events.map(e=>e.kind),risk:{B:risk.researchB,C:null,F:risk.flags.F},coveragePct:risk.coveragePct,returns:{}};
 }
 export function resolveRows(observations,bars){
  const map=new Map(bars.map(b=>[Date.parse(b.t),b.c]));

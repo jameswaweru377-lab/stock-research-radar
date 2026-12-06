@@ -8,7 +8,7 @@ import {useFormingMinute} from "./use-forming-minute";
 import {useCryptoStream} from "./use-crypto-stream";
 import { requestedLayout } from "../lib/market/chart-layouts";
 import { RadarPriceChart } from "./radar-price-chart";
-import { ChartAnalysisControls, ChartAnalysisPanel, chartAnalysisFeatures, type ChartAnalysisFeature } from "./chart-analysis-panel";
+import { ChartAnalysisControls, ChartAnalysisPanel, defaultChartAnalysisFeatures, type ChartAnalysisFeature } from "./chart-analysis-panel";
 import { MarketSymbolRow } from "./market-symbol-row";
 import { CompanyLogo } from "./company-logo";
 import {CalmPrice} from "./calm-price";
@@ -38,7 +38,7 @@ export function CryptoMarketWorkspace({chartSymbol,overviewSymbol}: {chartSymbol
   useEffect(()=>{if(!chartMode)return;const frame=requestAnimationFrame(()=>{try{const w=Number(localStorage.getItem("radar.chart.panel.width"));if(w>=260&&w<=480)setPanelWidth(w);setPanelOpen(window.matchMedia("(min-width:1024px)").matches);}catch{}});return()=>cancelAnimationFrame(frame);},[chartMode]);
   const resizePanel=(w:number)=>{setPanelWidth(w);try{localStorage.setItem("radar.chart.panel.width",String(w));}catch{}};
   const [preset,setPreset]=useState<ChartRange|null>(null);
-  const [enabledAnalysis,setEnabledAnalysis]=useState<ChartAnalysisFeature[]>([...chartAnalysisFeatures]);
+  const [enabledAnalysis,setEnabledAnalysis]=useState<ChartAnalysisFeature[]>([...defaultChartAnalysisFeatures]);
   const toggleAnalysisFeature=(feature:ChartAnalysisFeature)=>setEnabledAnalysis(old=>old.includes(feature)?old.filter(item=>item!==feature):[...old,feature]);
   const [interval,setIntervalValue] = useState<CryptoInterval>(overviewSymbol?"1h":"1m");
   useEffect(()=>{const frame=requestAnimationFrame(()=>{const saved=requestedLayout(symbol);if(saved&&chartMode){setPreset(saved.view.preset);setIntervalValue(saved.view.interval as CryptoInterval);window.history.replaceState(window.history.state,"",location.pathname);}});return()=>cancelAnimationFrame(frame);},[symbol,chartMode]);
