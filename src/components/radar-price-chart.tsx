@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import {calmChartDomain,type Bounds} from "../lib/market/calm-chart-domain";
 import {useEffect,useId,useMemo,useRef,useState} from "react";
 import type {PointerEvent as ReactPointerEvent,ReactNode,CSSProperties} from "react";
 import type {CryptoQuote} from "../lib/market/crypto-market";
@@ -45,6 +46,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const toggleSide=()=>onToggleExternalPanel?onToggleExternalPanel():setShowSymbols(v=>!v);
  const [tool,setTool]=useState<Tool>("crosshair"),[drawings,setDrawings]=useState<Drawing[]>([]),[draft,setDraft]=useState<Drawing|null>(null),[storageReady,setStorageReady]=useState(false);
  const [goTo,setGoTo]=useState("");
+ const [liveDomain,setLiveDomain]=useState<{scope:string;bounds:Bounds}|null>(null);
  const [compactToolbar,setCompactToolbar]=useState(false);
  useEffect(()=>{const query=window.matchMedia("(max-width:1279px)"),update=()=>setCompactToolbar(query.matches);const id=requestAnimationFrame(update);query.addEventListener("change",update);return()=>{cancelAnimationFrame(id);query.removeEventListener("change",update);};},[]);
  const [paperOpen,setPaperOpen]=useState(false),[legendOpen,setLegendOpen]=useState(true),[magnet,setMagnet]=useState(false),[keepDrawing,setKeepDrawing]=useState(true),[locked,setLocked]=useState(false);
@@ -86,7 +88,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
   return()=>window.clearInterval(timer);
  },[replay?.playing]);
 
- const source=replay?replay.bars.slice(0,replay.position):historyBars;
+ const source=useMemo(()=>replay?replay.bars.slice(0,replay.position):historyBars,[replay,historyBars]);
  // Include loaded history preceding the visible selection for indicator warm-up.
  const studyBars=source;
  const sourceOffset=Math.max(0,studyBars.length-source.length);
@@ -110,7 +112,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const plottedEvents=visibleEvents.filter(event=>visible.some(bar=>bar.timestamp===event.timestamp)).sort((a,b)=>a.timestamp.localeCompare(b.timestamp)).slice(-3);
  const shift=(delta:number)=>{setCursor(null);setCount(old=>old??view.slots);setAnchor(old=>movePannableChartWindow(source,old,view.slots,delta));};
  const zoom=(direction:number)=>{setCursor(null);setCount(zoomChartWindow(view.slots,direction,source.length)||null);};
- const reset=()=>{setCount(null);setAnchor(null);setCursor(null);};
+ const reset=()=>{setLiveDomain(null);setCount(null);setAnchor(null);setCursor(null);};
  const fit=()=>{setCount(source.length||null);setAnchor(null);setCursor(null);};
  useEffect(()=>{const node=host.current;if(!node)return;const wheel=(event:WheelEvent)=>{if(!source.length)return;event.preventDefault();setCursor(null);if(event.shiftKey||Math.abs(event.deltaX)>Math.abs(event.deltaY)){setCount(old=>old??view.slots);setAnchor(old=>movePannableChartWindow(source,old,view.slots,Math.sign(event.deltaX||event.deltaY)*Math.max(1,Math.round(view.slots/12))));}else if(event.deltaY)setCount(old=>zoomChartWindow(old??view.slots,event.deltaY<0?1:-1,source.length)||null);};node.addEventListener("wheel",wheel,{passive:false});return()=>node.removeEventListener("wheel",wheel);},[source,view.slots]);
  const toggleIndicator=(value:Indicator)=>setSelected(old=>old.includes(value)?old.filter(v=>v!==value):[...old,value]);
@@ -139,7 +141,15 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
   if(key==="bollinger")overlaySeries.push({label:"BB upper",values:studies.bollinger.upper,color,dash:"4 3"},{label:"BB middle",values:studies.bollinger.middle,color},{label:"BB lower",values:studies.bollinger.lower,color,dash:"4 3"});
  }
  const sessionReference=fullWorkspace&&officialClose&&!replay&&anchor===null&&referenceQuote!==undefined&&visualLast&&Math.abs(referenceQuote-visualLast.close)>0.00001?referenceQuote:null;
- const domain=chartPriceDomain(visual,interval);
+ const requested=chartPriceDomain(visual,interval);
+ const calmScope=fullWorkspace&&!replay&&anchor===null&&!officialClose&&now!==undefined&&visual.length>0?[symbol,interval,mode,axis,preset,view.slots].join(":"):null;
+ const actual={low:visual.length?Math.min(...visual.map(b=>b.low)):requested.low,high:visual.length?Math.max(...visual.map(b=>b.high)):requested.high};
+ const domain=calmScope?calmChartDomain(liveDomain?.scope===calmScope?liveDomain.bounds:null,requested,actual):requested;
+ const domainLow=domain.low,domainHigh=domain.high;
+ useEffect(()=>{
+  const frame=requestAnimationFrame(()=>setLiveDomain(old=>!calmScope?null:old?.scope===calmScope&&old.bounds.low===domainLow&&old.bounds.high===domainHigh?old:{scope:calmScope,bounds:{low:domainLow,high:domainHigh}}));
+  return()=>cancelAnimationFrame(frame);
+ },[calmScope,domainLow,domainHigh]);
  const lo=visual.length?Math.min(...visual.map(b=>b.low)):0;
  const min=axis==="log"?Math.max(lo*.0001,Math.min(domain.low,sessionReference??domain.low),1e-12):Math.min(domain.low,sessionReference??domain.low),max=Math.max(domain.high,sessionReference??domain.high);
  const transform=(n:number)=>axis==="log"?Math.log(Math.max(n,1e-12)):n;
@@ -276,8 +286,8 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
       <path className="radar-chart-boundary" d={`M${right} 0 V${finalBottom+5} H${left}`}/>
       {volumeVisible&&!fullWorkspace&&<><line className="radar-chart-boundary" x1={left} x2={right} y1={priceBottom+5} y2={priceBottom+5}/><text x={left+4} y={priceBottom+19} className="radar-chart-axis">{volumeLabel}</text></>}
       <g clipPath={`url(#${plotRefId})`}>
-      {fullWorkspace&&volumeVisible&&visible.map((b,i)=><rect key={b.timestamp+":"+i} x={x(i)-candleWidth/2} y={volumeBottom-b.volume/maxVol*volumeHeight} width={candleWidth} height={b.volume/maxVol*volumeHeight} fill={tone(b)} opacity=".47"/>)}
-      {visual.map((b,i)=><g key={b.timestamp+":"+i}>
+      {fullWorkspace&&volumeVisible&&visible.map((b,i)=><rect key={b.timestamp+(fastInterval?":"+i:"")} x={x(i)-candleWidth/2} y={volumeBottom-b.volume/maxVol*volumeHeight} width={candleWidth} height={b.volume/maxVol*volumeHeight} fill={tone(b)} opacity=".47"/>)}
+      {visual.map((b,i)=><g key={b.timestamp+(fastInterval?":"+i:"")}>
        {(mode==="candles"||mode==="heikin")&&<><line x1={x(i)} x2={x(i)} y1={y(b.high)} y2={y(b.low)} stroke={tone(b)}/><rect x={x(i)-candleWidth/2} y={Math.min(y(b.open),y(b.close))} width={candleWidth} height={Math.max(1,Math.abs(y(b.open)-y(b.close)))} fill={tone(b)} rx=".5"/></>}
        {mode==="bars"&&<path d={`M${x(i)} ${y(b.high)} V${y(b.low)} M${x(i)-candleWidth/2} ${y(b.open)} H${x(i)} M${x(i)} ${y(b.close)} H${x(i)+candleWidth/2}`} stroke={tone(b)} fill="none"/>}
       </g>)}
@@ -286,7 +296,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
       {plottedEvents.map((event,i)=>{const px=x(visible.findIndex(bar=>bar.timestamp===event.timestamp)),py=y(event.level),color=event.direction==="bullish"?"#16a36a":event.direction==="bearish"?"#dc5360":"#94a3b8",labelY=Math.max(top+14,Math.min(priceBottom-8,py-10-i*16)),labelX=Math.max(left+4,Math.min(right-4,px)),anchor=px>right-140?"end":"start";return <g key={event.kind+":"+event.index+":"+i}><title>{event.kind} context: {event.detail}</title>{structureKinds.includes(event.kind)&&<line x1={px} x2={right} y1={py} y2={py} stroke={color} strokeDasharray="5 4" opacity=".8"/>}<circle cx={px} cy={py} r="3" fill={color}/><line x1={px} y1={py} x2={labelX} y2={labelY} stroke={color}/><text x={labelX} y={labelY} fontSize="11" textAnchor={anchor} fill={color} stroke="var(--chart-bg)" strokeWidth="3" paintOrder="stroke">{event.kind} · context</text></g>;})}
       {showDrawings&&!replay&&drawings.map(drawingNode)}{draft&&drawingNode(draft,"draft")}
       </g>
-      {!fullWorkspace&&volumeVisible&&visible.map((b,i)=><rect key={b.timestamp+":"+i} x={x(i)-candleWidth/2} y={volumeBottom-b.volume/maxVol*volumeHeight} width={candleWidth} height={b.volume/maxVol*volumeHeight} fill={tone(b)} opacity=".47"/>)}
+      {!fullWorkspace&&volumeVisible&&visible.map((b,i)=><rect key={b.timestamp+(fastInterval?":"+i:"")} x={x(i)-candleWidth/2} y={volumeBottom-b.volume/maxVol*volumeHeight} width={candleWidth} height={b.volume/maxVol*volumeHeight} fill={tone(b)} opacity=".47"/>)}
       {rsiOn&&<g><line className="radar-chart-boundary" x1={left} x2={right} y1={rsiTop} y2={rsiTop}/><text x={left+4} y={rsiTop+13} className="radar-chart-axis">RSI 14</text>{[30,50,70].map(n=><g key={n}><line className="radar-chart-grid radar-grid-horizontal" x1={left} x2={right} y1={ry(n)} y2={ry(n)} strokeDasharray="3 3"/><text x={right+8} y={ry(n)+4} className="radar-chart-axis">{n}</text></g>)}<path d={linePath(studies.rsi,studyStart,studyEnd,x,ry)} fill="none" stroke="#34c77d" strokeWidth="1.5"/></g>}
       {macdOn&&<g><line className="radar-chart-boundary" x1={left} x2={right} y1={macdTop} y2={macdTop}/><text x={left+4} y={macdTop+13} className="radar-chart-axis">MACD 12, 26, 9</text><line x1={left} x2={right} y1={my(0)} y2={my(0)} className="radar-chart-grid radar-grid-horizontal"/><text x={right+8} y={my(0)+4} className="radar-chart-axis">0</text>{studies.macd.histogram.slice(studyStart,studyEnd).map((v,i)=>v===null?null:<rect key={i} x={x(i)-candleWidth/2} y={Math.min(my(v),my(0))} width={candleWidth} height={Math.max(1,Math.abs(my(v)-my(0)))} fill={v>=0?up:down} opacity=".7"/>)}<path d={linePath(studies.macd.line,studyStart,studyEnd,x,my)} stroke="#60a5fa" fill="none"/><path d={linePath(studies.macd.signal,studyStart,studyEnd,x,my)} stroke="#f59e0b" fill="none"/></g>}
       {visualLast&&<><line x1={left} x2={right} y1={y(visualLast.close)} y2={y(visualLast.close)} stroke={tone(visualLast)} strokeDasharray="4 4" opacity=".8"/><rect x={right+2} y={y(visualLast.close)-10} width={width-right-4} height={countdown?34:21} rx="2" fill={tone(visualLast)}/><text x={right+7} y={y(visualLast.close)+4} fontSize="11" fontWeight="650" fill={isLightColor(tone(visualLast))?"#10141c":"#fff"}>{axisLabel(visualLast.close)}</text>{countdown&&<text x={right+7} y={y(visualLast.close)+17} fontSize="10" fill={isLightColor(tone(visualLast))?"#10141c":"#fff"}>{countdown}</text>}</>}

@@ -1,7 +1,7 @@
 
 "use client";
 import { formatSessionChange } from "../lib/market/display-session-change";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useDisplayQuotes } from "./use-display-quotes";
 import { CompanyLogo } from "./company-logo";
 
@@ -149,6 +149,7 @@ export function ChartWorkspace({symbol,exchange}:{symbol:string;exchange?:string
   const wake=()=>{if(document.visibilityState==="visible"){lastLoad=0;tick();}};document.addEventListener("visibilitychange",wake);
   return()=>{controller.abort();window.clearInterval(timer);document.removeEventListener("visibilitychange",wake);};
  },[symbol,interval,requestKey,range,fast,connection,adjusted]);
+ const {tradeList,bars,combined,displayHistory,displayBars}=useMemo(()=>{
  const streamed=live.symbol===symbol?live.trades:[];
  const historical=result?.trades??[];
  const merged=new Map<string,ChartTrade>();
@@ -170,6 +171,8 @@ export function ChartWorkspace({symbol,exchange}:{symbol:string;exchange?:string
  const displayHistory=chartFeed==="iex"||chartFeed==="sip+iex"||!streamed.length?combined:fast
   ? (interval.endsWith("R")?rangeTradeBars(historical,interval):aggregateTrades(historical,interval)) : base;
  const displayBars=displayHistory.slice(-(range==="1d"?1000:count));
+ return {tradeList,bars,combined,displayHistory,displayBars};
+ },[live,symbol,result,range,fast,interval,count]);
  const last=displayBars.at(-1);
  const latestTrade=tradeList.at(-1);
  const stateNow=marketSessionState(new Date(now));
