@@ -23,7 +23,7 @@
 - [x] Task 1 implementation: header, Overview and market identity.
 - [x] Task 2 implementation: Movers filters, 1m/2m windows, risk indicators and request batching.
 - [x] Task 3 implementation: chart toolbar, collapsible risk panel, drawing visibility and candle spacing.
-- [ ] Task 4 verification: latest GitHub Actions run is still in progress. Complete lint, Vitest, Next.js build and Python unit tests before marking done.
+- [x] Task 4 verification: GitHub Actions run 47659175407 passed TypeScript, lint, all unit tests, Next.js build, Python unit tests and Cloudflare Worker validation.
 
 ## Review focus
 
@@ -35,4 +35,4 @@
 
 ## Next action
 
-Review the latest CI run, fix any failures, update plan checkboxes, then request owner review. Do not merge or deploy.
+Request owner review and approval before merge or Cloudflare deployment. Production has not been changed.
