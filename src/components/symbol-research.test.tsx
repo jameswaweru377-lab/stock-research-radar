@@ -1,0 +1,28 @@
+import {expect,it} from "vitest";
+import {reportedEps,symbolFacts,periodReturn,periodSeries} from "./symbol-research";
+import type {SecResearchResult} from "../lib/sec/service";
+import type {SecFinancialFact} from "../lib/sec/types";
+import type {ChartBar} from "../lib/market/chart-intervals";
+import type {ChartRange} from "../lib/market/chart-tools";
+const date="2026-12-04";
+const fact=(metric:string,start:string,end:string,value:number,unit="USD/shares",filed="2026-11-20"):SecFinancialFact=>({metric,label:metric,taxonomy:"us-gaap",tag:"test",unit,value,start,end,filed,form:"10-Q",fiscalYear:2026,fiscalPeriod:"Q",accession:null,frame:null,sourceUrl:"https://www.sec.gov/"});
+const sec:Extract<SecResearchResult,{status:"ok"}>={status:"ok",source:"SEC",symbol:"NVDA",company:"NVIDIA",cik:"0001045810",retrievedAt:date+"T21:30:00Z",facts:[],ratios:[],filings:[],history:{dilutedEps:[fact("dilutedEps","2026-08-01","2026-10-31",2),fact("dilutedEps","2026-05-01","2026-07-31",1.5),fact("dilutedEps","2026-02-01","2026-04-30",1),fact("dilutedEps","2025-11-01","2026-01-31",0.5)],revenue:[fact("revenue","2025-02-01","2026-01-31",100e9,"USD")]},identity:{entityType:"operating",sic:"3674",sicDescription:"Semiconductors",listings:[{symbol:"NVDA",exchange:"Nasdaq"}]},ownership:{status:"ok",source:"SEC EDGAR Company Facts",checkedAt:date,latest:{shares:24e9,asOf:"2026-11-01",filed:"2026-11-20",form:"10-Q",accession:"test",taxonomy:"dei",tag:"EntityCommonStockSharesOutstanding",url:"https://www.sec.gov"},comparison:null,reason:"fixture"}};
+const quote={symbol:"NVDA",price:138.81,change:-11.76,changePercent:-7.81,date,volume:345830000,source:"Completed SIP session" as const};
+it("renders only reported market cap, trailing diluted EPS, P/E and FY revenue, each with date",()=>{
+ expect(reportedEps(sec,date)).toMatchObject({basis:"TTM",value:5});
+ expect(symbolFacts(sec,quote)).toEqual(expect.arrayContaining([expect.objectContaining({label:"Market cap (est.)"}),expect.objectContaining({label:"P/E (TTM)",value:"27.76×"}),expect.objectContaining({label:"EPS (TTM, diluted)",value:"5.00 USD"}),expect.objectContaining({label:"Revenue (FY)",value:"100B USD"})]));
+ expect(symbolFacts(sec,quote).some(f=>f.label.includes("Net income"))).toBe(false);
+});
+it("does not invent a trailing quarter or a positive ratio from a loss",()=>{
+ const incomplete={...sec,history:{dilutedEps:[...sec.history.dilutedEps.slice(0,3),fact("dilutedEps","2025-02-01","2026-01-31",-1)]}};
+ expect(reportedEps(incomplete,date)).toMatchObject({basis:"FY",value:-1});
+ expect(symbolFacts(incomplete,quote).some(f=>f.label.startsWith("P/E"))).toBe(false);
+});
+it("fills every available multi-session range from the same verified chart endpoints",()=>{
+ const bars:ChartBar[]=[];for(let t=Date.parse("2019-01-01");t<=Date.parse(date);t+=86400000){const d=new Date(t);if([0,6].includes(d.getUTCDay()))continue;const close=100+bars.length;bars.push({timestamp:d.toISOString(),close,open:close,high:close,low:close,volume:1});}
+ for(const range of ["5D","1M","3M","6M","YTD","1Y","5Y","All"] as ChartRange[]){
+  const series=periodSeries(bars,range);expect(series.length).toBeGreaterThan(1);expect(periodReturn(bars,range)).toBeCloseTo((series.at(-1)!.close/series[0].close-1)*100);
+ }
+ expect(periodSeries(bars,"5D")).toHaveLength(6);
+ expect(periodReturn(bars.slice(-2),"5Y")).toBeNull();
+});

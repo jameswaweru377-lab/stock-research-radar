@@ -9,3 +9,12 @@ describe("symbol overview evidence",()=>{
  expect(rows.map(r=>r.year)).toEqual(["2025"]);expect(rows[0].points[1].change).toBeCloseTo(10);
  });
 });
+
+import {renderToStaticMarkup} from "react-dom/server";
+import {SymbolOverview} from "./symbol-overview";
+import {listingDisplayQuote} from "../lib/market/display-quote";
+it("renders the SIP price and snapshot peers on the initial server markup without a client fetch",()=>{
+ const session={date:"2026-12-04",close:138.81,change:-7.81,volume:345830000,relativeVolume:1.2};
+ const html=renderToStaticMarkup(<SymbolOverview symbol="NVDA" initialQuote={listingDisplayQuote("NVDA",session)} listing={{symbol:"NVDA",name:"NVIDIA Corporation",exchange:"Nasdaq",sector:"Technology",session}} peerData={{session:session.date,peers:[{symbol:"AMD",name:"AMD",exchange:"Nasdaq",sector:"Technology",session:{...session,close:124}}]}}/>);
+ expect(html).toContain("138.81");expect(html).toContain("−7.81%");expect(html).toContain('href="/stocks/AMD"');expect(html).toContain('href="/chart/NVDA"');expect(html).not.toContain('No completed SIP quote available.');
+});
