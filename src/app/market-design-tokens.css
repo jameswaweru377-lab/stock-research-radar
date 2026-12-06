@@ -473,3 +473,7 @@
  .radar-full-chart [data-full-workspace="true"] > .radar-indicator-picker { left:8px; width:calc(100% - 16px); }
  .radar-full-chart .radar-research-widget { bottom:98px; }
 }
+
+/* Manual price-axis scaling is independent of horizontal chart gestures. */
+.radar-price-axis-drag { cursor:ns-resize; touch-action:none; }
+.radar-price-axis-drag:focus-visible { outline:none; stroke:var(--accent); stroke-width:1; stroke-dasharray:3 3; }
