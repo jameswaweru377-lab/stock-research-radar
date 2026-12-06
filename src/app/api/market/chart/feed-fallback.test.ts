@@ -56,11 +56,11 @@ it("takes old minutes from SIP, recent minutes from IEX, and refuses synthetic z
  expect(fetcher).toHaveBeenCalledTimes(2);
 });
 
-it("requests only historical SIP when closed, omitting after-hours and never modifying the observed close",async()=>{
+it("requests only historical SIP when closed, preserving verified after-hours and the regular candle",async()=>{
  vi.useFakeTimers({toFake:["Date"]});vi.setSystemTime(new Date("2026-12-06T12:00:00Z"));
  vi.stubEnv("ALPACA_API_KEY","test");vi.stubEnv("ALPACA_API_SECRET","test");
  const fetcher=vi.fn(async()=>Response.json({bars:[{t:"2026-12-04T20:59:00Z",o:12,h:12.15,l:12,c:12.15,v:400},{t:"2026-12-04T21:10:00Z",o:12.6,h:12.6,l:12.6,c:12.6,v:1}]}));
  vi.stubGlobal("fetch",fetcher);
- expect(await (await requestChart()).json()).toMatchObject({feed:"sip",bars:[{close:12.15,volume:400}]});
+ expect(await (await requestChart()).json()).toMatchObject({feed:"sip",bars:[{close:12.15,volume:400},{close:12.6,volume:1}]});
  expect(fetcher).toHaveBeenCalledTimes(1);
 });
