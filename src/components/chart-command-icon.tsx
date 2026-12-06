@@ -1,5 +1,8 @@
 import type {ReactNode} from "react";
 const paths:Record<string,ReactNode>={
+ alert:<><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></>,
+ calendar:<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18m-14 4h2m4 0h2"/></>,
+ help:<><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3l-1 1v2m0 3h.01"/></>,
  crosshair:<><path d="M12 3v6m0 6v6M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></>,
  trend:<><path d="m5 19 14-14"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/></>,
  horizontal:<><path d="M3 12h18"/><circle cx="12" cy="12" r="2" fill="var(--panel)"/></>,
