@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import type {CSSProperties} from "react";
 import {CompanyLogo} from "./company-logo";
 import {useCurrency} from "./currency";
 import {useSessionQuoteReading} from "./use-session-quotes";
@@ -24,7 +25,7 @@ export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true
   <div className="studio-card-title"><div><h2 id="market-listings">US market listings</h2><p className="studio-meta">{total.toLocaleString("en-US")} matching listings{catalogCount!==undefined?" · "+catalogCount.toLocaleString("en-US")+" in directory":""}{source&&<> · {source}</>}</p></div><span className="studio-chip">{extended ? "Extended hours · latest observations" : sessionOpen ? "Latest market data" : "Last session"}</span></div>
   <form action="/market-analysis" method="get" className="flex flex-wrap gap-2"><input type="hidden" name="mode" value={extended ? "extended" : "regular"}/><label className="flex-1 min-w-40"><span className="sr-only">Search all listings</span><input className="control terminal-theme-control w-full" defaultValue={query} name="q" maxLength={80} type="search" placeholder="Search ticker or company, e.g. MU"/></label><button type="submit" className="action">Search</button>{query&&<Link href={pageLink(1,"",extended)} prefetch={false} className="control">Clear</Link>}</form>
   {reason&&<p role="status" className="muted">{reason}</p>}
-  {rows.length?<div className="studio-scroll" tabIndex={0} role="region" aria-label="US market listings and paper trades"><table className="data-table terminal-market-listings-table">
+  {rows.length?<div className="studio-scroll" tabIndex={0} role="region" aria-label="US market listings and paper trades"><table className="data-table terminal-market-listings-table" style={{"--market-optional-columns":[showRelative,showCap,showSector,showTrend].filter(Boolean).length} as CSSProperties}>
    <thead><tr>
     <th scope="col">Symbol</th><th scope="col">{extended?"Extended price":"Price"}</th>
     <th scope="col">Change % <details className="terminal-column-help"><summary aria-label="How change is calculated">ⓘ</summary><span>Latest verified candle compared with the previous trading session’s close from the same feed.</span></details></th>

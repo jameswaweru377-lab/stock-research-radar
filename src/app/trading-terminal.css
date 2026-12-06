@@ -743,8 +743,14 @@ details.terminal-content-card { display: block; }
  .terminal-market-listings-table td:nth-child(3),
  .market-movers-table th:nth-child(4),
  .market-movers-table td:nth-child(4) { white-space:nowrap; min-width:90px; }
+ .terminal-market-listings-table { table-layout:fixed; min-width:0; width:calc(420px + var(--market-optional-columns,0) * 108px); }
+ .terminal-market-listings-table th:nth-child(1) { width:94px; }
+ .terminal-market-listings-table th:nth-child(2) { width:88px; }
+ .terminal-market-listings-table th:nth-child(3) { width:104px; }
+ .terminal-market-listings-table th:nth-child(4) { width:90px; }
+ .terminal-market-listings-table th:last-child { width:44px; }
  .terminal-market-listings-table .market-session-label { white-space:normal; }
- .terminal-market-listings-table td:nth-child(2) { width:105px; max-width:105px; }
+ .terminal-market-listings-table :is(th,td) { padding-inline:8px; }
  .market-movers-table td:nth-child(3) small { white-space:normal; }
  .market-movers-table th:nth-child(2) { width:105px; min-width:105px; max-width:105px; }
  .terminal-market-listings-table .terminal-market-action-cell { width:44px; min-width:44px; padding-inline:2px; }
