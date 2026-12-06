@@ -37,12 +37,22 @@ async function main(){
  const key=process.env.ALPACA_API_KEY,secret=process.env.ALPACA_API_SECRET;if(!key||!secret)throw Error("Set Alpaca credentials in environment.");
  await mkdir(root,{recursive:true});const path=join(root,"btc-forward-observations.json");
  let rows=[];try{rows=JSON.parse(await readFile(path,"utf8"));}catch{}
- const begin=Date.now(),stop=begin+8*3600000;
+ const metadataPath=join(root,"btc-forward-run.json");
+ let begin=Date.now();
+ if(process.env.BTC_FORWARD_PHASE==="resume"){
+  begin=JSON.parse(await readFile(metadataPath,"utf8")).begin;
+  if(!Number.isFinite(begin))throw Error("Invalid checkpoint");
+ }else{
+  if(rows.length)throw Error("Existing observations; use BTC_FORWARD_PHASE=resume");
+  await writeFile(metadataPath,JSON.stringify({begin}));
+ }
+ const stop=begin+8*3600000;
+ const phaseEnd=process.env.BTC_FORWARD_PHASE==="first"?begin+4*3600000:stop+3600000;
  let lastUpload=0;
  const bucket=process.env.BTC_FORWARD_R2_BUCKET;
  const prefix="btc-forward/"+new Date(begin).toISOString().replace(/[:.]/g,"-");
  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
- while(Date.now()<stop+3600000){
+ while(Date.now()<phaseEnd){
   const now=Date.now(),end=Math.floor(now/minute)*minute,open=Math.floor(now/day)*day;
   try{
    const url=new URL("https://data.alpaca.markets/v1beta3/crypto/us/bars");url.search=new URLSearchParams({symbols:"BTC/USD",timeframe:"1Min",start:new Date(Math.min(open,end-240*minute)).toISOString(),end:new Date(end-1).toISOString(),limit:"2000"}).toString();
@@ -51,7 +61,7 @@ async function main(){
    const data=await response.json();if(data.next_page_token)throw Error("Bounded provider history");
    const bars=data.bars?.["BTC/USD"]??[];
    if(now<stop){const observation=readings(bars,now);if(observation&&!rows.some(r=>r.t===observation.t))rows.push(observation);}
-   resolveRows(rows,bars);
+   resolveRows(rows,bars.filter(b=>Date.parse(b.t)<end));
    await writeFile(path+".tmp",JSON.stringify(rows));await rename(path+".tmp",path);
    await writeFile(join(root,"btc-forward-summary.json"),JSON.stringify(summarize(rows),null,2));
    if(bucket&&(now-lastUpload>=30*minute||now>=stop+59*minute)){
@@ -59,8 +69,9 @@ async function main(){
     lastUpload=now;
    }
    console.log(JSON.stringify({at:new Date(now).toISOString(),observations:rows.length}));
-  }catch(e){console.error(String(e.message));}
-  await sleep(Math.max(1000,(Math.floor(Date.now()/minute)+1)*minute+5000-Date.now()));
+  }catch(e){console.error(String(e.message));if(/Alpaca HTTP (401|403)/.test(String(e.message)))throw e;}
+  await sleep(Math.min(Math.max(0,phaseEnd-Date.now()),Math.max(1000,(Math.floor(Date.now()/minute)+1)*minute+5000-Date.now())));
  }
+ if(!rows.length)throw Error("No prospective observations collected");
 }
 if(process.argv[1]?.endsWith("research-btc-forward.mjs"))await main();
