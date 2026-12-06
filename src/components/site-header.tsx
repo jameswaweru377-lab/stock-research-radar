@@ -4,33 +4,15 @@ import { AccountProfile } from "./account-profile";
 import { CurrencySelector } from "./currency";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import { marketSessionOpen } from "../lib/studio/market-session";
 import { workspaceForPath } from "../lib/studio/workspace-navigation";
 
-const navigation = [
-  { href: "/", label: "Overview", icon: "overview" },
-  { href: "/market-discovery", label: "Daily market discovery", icon: "analysis" },
-  { href: "/market-movers", label: "Market Movers", icon: "analysis" },
-  { href: "/momentum-radar", label: "Momentum Radar", icon: "analysis" },
-  { href: "/calendar", label: "Earnings calendar", icon: "nightly" },
-  { href: "/discover", label: "Discover US listings", icon: "search" },
-  { href: "/research-board", label: "Research board", icon: "board" },
-  { href: "/screener", label: "Screener", icon: "screener" },
-  { href: "/history", label: "History", icon: "history" },
-  { href: "/market-data", label: "Market data", icon: "market-data" },
-  { href: "/market-analysis", label: "US stocks", icon: "analysis" },
-  { href: "/strategy-lab", label: "Strategy lab", icon: "lab" },
-  { href: "/portfolio", label: "Paper portfolio", icon: "portfolio" },
-  { href: "/my-investment", label: "My Investment", icon: "portfolio" },
-  { href: "/reports", label: "Reports", icon: "reports" },
-  { href: "/developments", label: "Latest developments", icon: "reports" },
-  { href: "/nightly", label: "Nightly review", icon: "nightly" },
-  { href: "/notifications", label: "Notifications", icon: "bell" },
-  { href: "/account", label: "Account & sync", icon: "account" },
-  { href: "/watchlist", label: "Watchlist", icon: "watchlist" },
-  { href: "/data-coverage", label: "Data coverage", icon: "coverage" },
-] as const;
+type IconName =
+  | "overview" | "board" | "screener" | "market-data" | "analysis"
+  | "nightly" | "bell" | "account" | "history" | "portfolio" | "reports"
+  | "lab" | "watchlist" | "coverage"
+  | "search" | "menu" | "close" | "sun" | "moon" | "radar";
 
 const mainNavigation = [
   { href: "/", label: "Overview" },
@@ -39,8 +21,6 @@ const mainNavigation = [
   { href: "/market-movers", label: "Market Movers" },
   { href: "/watchlist", label: "Watchlist" },
 ] as const;
-
-type IconName = typeof navigation[number]["icon"] | "search" | "menu" | "close" | "sun" | "moon" | "radar";
 
 function RadarIcon({ name }: { name: IconName }) {
   return (
