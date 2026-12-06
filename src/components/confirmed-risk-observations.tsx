@@ -171,7 +171,7 @@ export function InPlayToday({ symbols }: { symbols: string[] }) {
           <th>IEX-volume VWAP distance (approximation)</th><th>IEX coverage</th><th>Risk observations</th>
         </tr></thead>
         <tbody>{ranked.map(row => <tr key={row.symbol}>
-          <th><Link href={"/chart/" + encodeURIComponent(row.symbol)}>{row.symbol}</Link></th>
+          <th><Link href={"/stocks/" + encodeURIComponent(row.symbol)}>{row.symbol}</Link></th>
           <td>{row.relativeVolume!.toFixed(2)}×</td>
           <td>{row.openingLow === null || row.openingHigh === null ? "Unavailable" : row.openingLow.toFixed(2) + " / " + row.openingHigh.toFixed(2)}</td>
           <td>{pct(row.gap)}</td>

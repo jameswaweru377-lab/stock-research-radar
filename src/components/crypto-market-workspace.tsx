@@ -8,6 +8,7 @@ import {useCryptoStream} from "./use-crypto-stream";
 import { requestedLayout } from "../lib/market/chart-layouts";
 import { RadarPriceChart } from "./radar-price-chart";
 import { ChartAnalysisControls, ChartAnalysisPanel, chartAnalysisFeatures, type ChartAnalysisFeature } from "./chart-analysis-panel";
+import { MarketSymbolRow } from "./market-symbol-row";
 import { CompanyLogo } from "./company-logo";
 import { ChartResearchPanel,visibleWatchSymbols } from "./chart-research-panel";
 import { useDisplayQuotes } from "./use-display-quotes";
@@ -162,9 +163,9 @@ export function CryptoMarketWorkspace({chartSymbol,overviewSymbol}: {chartSymbol
       {(active?.error||reading?.quoteError)&&<p className="muted mb-2 text-xs" role="status">{active?.error??reading?.quoteError}</p>}
       <div className="radar-market-table-scroll">
         <table className="data-table radar-market-table"><thead><tr><th scope="col">Pair</th><th scope="col">Mid price</th><th scope="col">UTC day change</th><th scope="col">UTC day volume</th><th scope="col">Bid</th><th scope="col">Ask</th><th scope="col">Quote time</th></tr></thead>
-          <tbody aria-busy={!active}>{pairs.map(pair=>{const q=quoteMap.get(pair.symbol), old=q?stale(q.asOf):false, move=q&&!old?q.changePercent:null;return <tr key={pair.symbol}>
+          <tbody aria-busy={!active}>{pairs.map(pair=>{const q=quoteMap.get(pair.symbol), old=q?stale(q.asOf):false, move=q&&!old?q.changePercent:null;return <MarketSymbolRow key={pair.symbol}>
             <th scope="row"><Link href={cryptoOverviewHref(pair.symbol)} prefetch={false} className="radar-market-identity"><CompanyLogo symbol={pair.symbol} size={24}/><span><strong>{pair.symbol}</strong><small>{pair.name}</small></span></Link></th>
-            {!reading?.quotes.length&&!active?.error&&!reading?.quoteError&&!reading?.rateLimited&&reading?.status!=="unavailable"?Array.from({length:6},(_,cell)=><td key={cell} aria-hidden="true"><span className="crypto-quote-skeleton"/></td>):<>            <td className="font-semibold">{price(q?.midpoint)}{old&&<span className="badge ml-1" data-status="stale">Stale</span>}</td><td data-move={move===null||move===0?undefined:move>0?"up":"down"}>{signed(move)}</td><td>{q?.utcDay?compactNumber(q.utcDay.volume):"—"}</td><td>{price(q?.bid)}</td><td>{price(q?.ask)}</td><td className="text-xs muted">{q?time(q.asOf):"Unavailable"}</td></>}</tr>;})}</tbody>
+            {!reading?.quotes.length&&!active?.error&&!reading?.quoteError&&!reading?.rateLimited&&reading?.status!=="unavailable"?Array.from({length:6},(_,cell)=><td key={cell} aria-hidden="true"><span className="crypto-quote-skeleton"/></td>):<>            <td className="font-semibold">{price(q?.midpoint)}{old&&<span className="badge ml-1" data-status="stale">Stale</span>}</td><td data-move={move===null||move===0?undefined:move>0?"up":"down"}>{signed(move)}</td><td>{q?.utcDay?compactNumber(q.utcDay.volume):"—"}</td><td>{price(q?.bid)}</td><td>{price(q?.ask)}</td><td className="text-xs muted">{q?time(q.asOf):"Unavailable"}</td></>}</MarketSymbolRow>;})}</tbody>
         </table>
       </div>
     </section>}

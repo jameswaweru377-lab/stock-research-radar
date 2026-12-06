@@ -15,13 +15,13 @@ const result: MarketDiscoveryResult = {
 describe("market discovery UI", () => {
   it("shows source, coverage, SPY price comparisons, missing observations, and the full scan limitations", () => {
     const html = renderToStaticMarkup(<MarketDiscovery result={result}/>);
-    for (const label of ["7,655", "7,635", "2026-11-27", "2026-11-25", "2026-11-28", "+10.00%", "-5.00%", "+8.80 pp", "Unavailable", "Missing observations", "Alpaca SIP daily", "SEC EDGAR ticker and exchange associations", "not an investment ranking", "Every eligible SEC-listed association", "not verified as common shares", "no dividends", "SPY", "/discover/ALFA"]) expect(html).toContain(label);
+    for (const label of ["7,655", "7,635", "2026-11-27", "2026-11-25", "2026-11-28", "+10.00%", "-5.00%", "+8.80 pp", "Unavailable", "Missing observations", "Alpaca SIP daily", "SEC EDGAR ticker and exchange associations", "not an investment ranking", "Every eligible SEC-listed association", "not verified as common shares", "no dividends", "SPY", "/stocks/ALFA"]) expect(html).toContain(label);
   });
   it("paginates the already-scanned rows without dropping any from coverage", () => {
     const rows = Array.from({length: 101}, (_, i) => ({...result.rows[0], symbol: "X"+i}));
     const html = renderToStaticMarkup(<MarketDiscovery result={{...result, rows}} page={2}/>);
-    expect(html).toContain("/discover/X100");
-    expect(html).not.toContain("/discover/X0");
+    expect(html).toContain("/stocks/X100");
+    expect(html).not.toContain("/stocks/X0");
     expect(html).toContain("101–101 of 101");
   });
   it("clearly shows absent prices and reason rather than mock returns or a zero benchmark", () => {

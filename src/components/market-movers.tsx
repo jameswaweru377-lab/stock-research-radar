@@ -67,7 +67,7 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { tit
           return <tr key={row.symbol}>
           <td className="muted tabular-nums" title={row.providerRank? "Provider overall rank "+row.providerRank:undefined}>{title === "Extended-hours movers" ? index + 1 : row.providerRank ?? index + 1}</td>
           <th scope="row" className="min-w-0">
-            <Link href={`/chart/${encodeURIComponent(row.symbol)}`} className="flex items-center gap-2 no-underline hover:underline">
+            <Link href={`/stocks/${encodeURIComponent(row.symbol)}`} className="flex items-center gap-2 no-underline hover:underline">
               <CompanyLogo symbol={row.symbol} size={21}/>
               <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}</span><span className="block max-w-full truncate text-[10px] font-normal muted">{row.name===row.symbol?"Listing details unavailable":row.name}{row.splitAdjusted ? " · split check" : ""}</span></span>
             </Link>

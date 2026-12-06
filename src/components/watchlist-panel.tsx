@@ -22,7 +22,7 @@ export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
       </div>
       {symbols.filter(symbol => !bySymbol.has(symbol)).length > 0 && <details className="terminal-research-details">
         <summary>Saved symbols without research coverage</summary>
-        <ul>{symbols.filter(symbol => !bySymbol.has(symbol)).map(symbol => <li key={symbol}><Link href={"/chart/" + encodeURIComponent(symbol)} className="studio-link">{symbol}</Link></li>)}</ul>
+        <ul>{symbols.filter(symbol => !bySymbol.has(symbol)).map(symbol => <li key={symbol}><Link href={"/stocks/" + encodeURIComponent(symbol)} className="studio-link">{symbol}</Link></li>)}</ul>
       </details>}
       {tracked.length ? <ResearchEvidenceTable stocks={tracked} reading={reading} saved/> : <p className="panel studio-card" role="status">Your watchlist is empty. Open the screener to add a company.</p>}
       <details className="terminal-research-details"><summary>Research coverage &amp; sync</summary>

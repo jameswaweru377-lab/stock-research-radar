@@ -18,7 +18,7 @@ export const workspaceGroups = [
 ] as const;
 
 export function routeMatches(path: string, href: string): boolean {
-  return path === href || (href === "/market-analysis" && path.startsWith("/stocks/")) || (href === "/discover" && path.startsWith("/discover/")) || (href === "/crypto-markets" && path.startsWith("/chart/crypto/"));
+  return path === href || (href === "/market-analysis" && path.startsWith("/stocks/")) || (href === "/discover" && path.startsWith("/discover/")) || (href === "/crypto-markets" && (path.startsWith("/chart/crypto/") || path.startsWith("/crypto/")));
 }
 
 export function workspaceForPath(path: string) {

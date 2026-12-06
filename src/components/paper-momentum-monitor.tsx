@@ -111,7 +111,7 @@ export function PaperMoverRows({rows,readings,now,paused=false,marketState="regu
       const patterns=fresh&&context?context.patterns.filter(p=>now-Date.parse(p.closedAt)<=(p.minutes+2)*60000):[];
       return <article key={row.symbol} className="grid gap-2 px-3 py-3 sm:grid-cols-[minmax(95px,.75fr)_minmax(90px,.8fr)_minmax(105px,.8fr)_minmax(160px,2fr)] sm:items-center sm:px-4">
         <div className="min-w-0">
-          <div className="flex items-center gap-2"><span className="muted text-xs tabular-nums">#{row.rank}</span><a className="font-semibold hover:underline" href={"/chart/"+encodeURIComponent(row.symbol)}>{row.symbol}</a></div>
+          <div className="flex items-center gap-2"><span className="muted text-xs tabular-nums">#{row.rank}</span><a className="font-semibold hover:underline" href={"/stocks/"+encodeURIComponent(row.symbol)}>{row.symbol}</a></div>
           <p className="muted mt-0.5 truncate text-[11px]" title={row.name}>{row.name}</p>
         </div>
         <div className="flex flex-wrap items-baseline gap-2 sm:block">
@@ -317,7 +317,7 @@ export function PaperMomentumMonitor({ extraTabs, activeContent, onLiveView, res
           ["Paper invalidation",money(selectedReading?.paperEntry?.invalidation??null)],
           ["Risk / data status",selectedReading?.dataUnavailable?"Blocked":selectedReading?.warning?"Caution":"Not calibrated"]
         ].map(([key,value])=><div key={key} className="flex justify-between gap-2 py-2 text-xs"><dt className="muted">{key}</dt><dd className="text-right font-medium">{value}</dd></div>)}</dl>
-        <a className="mt-3 inline-block text-xs underline" href={"/chart/"+encodeURIComponent(selected.symbol)}>Open full chart &amp; indicators</a><p className="mt-3 text-xs font-semibold">Detected patterns</p><p className="muted mt-1 text-xs">{(selectedReading?.dataUnavailable?undefined:selected.patternContext)?.patterns.map(pattern=>PATTERN_NAMES[pattern.id]+" · "+pattern.minutes+"m").join(", ")||"No confirmed pattern available"}</p>
+        <a className="mt-3 inline-block text-xs underline" href={"/stocks/"+encodeURIComponent(selected.symbol)}>Open symbol overview</a><p className="mt-3 text-xs font-semibold">Detected patterns</p><p className="muted mt-1 text-xs">{(selectedReading?.dataUnavailable?undefined:selected.patternContext)?.patterns.map(pattern=>PATTERN_NAMES[pattern.id]+" · "+pattern.minutes+"m").join(", ")||"No confirmed pattern available"}</p>
       </div>
     </div>}
     {feed?.rows.length?<details className="terminal-research-details"><summary>Pattern explanations &amp; source details</summary><PaperMoverRows rows={rows} readings={model.readings} now={model.now} paused={feed.status!=="ready"} marketState={feed.marketState}/></details>:null}
