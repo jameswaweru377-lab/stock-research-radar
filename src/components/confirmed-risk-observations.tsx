@@ -142,7 +142,7 @@ export function RiskObservationPanel({ symbol, collapsed, onToggle }: {
     {collapsed
       ? <button type="button" className="radar-risk-expand" aria-label="Expand risk observations"
           aria-expanded={false} title="Expand risk observations" onClick={onToggle}>
-          <span aria-hidden="true">!</span>
+          <span aria-hidden="true">›</span>
           <span>Risk</span>
         </button>
       : <BeforeYouBuy symbol={symbol} onCollapse={onToggle}/>}
