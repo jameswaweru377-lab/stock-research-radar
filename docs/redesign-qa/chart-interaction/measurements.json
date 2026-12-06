@@ -1,0 +1,176 @@
+{
+  "measurements": [
+    {
+      "symbol": "CCTG",
+      "chart": true,
+      "width": 1353,
+      "height": 680,
+      "scrollWidth": 1353,
+      "scrollHeight": 680,
+      "extended": "After hours\n11.11\n−8.52%\n5 Dec, 03:56 EAT · delayed SIP",
+      "shaded": 1,
+      "bidAsk": null,
+      "orders": 0,
+      "legend": "O 11.08 H 11.11 L 11.08 C 11.11 +0.0448 (+0.40%)",
+      "latest": false,
+      "status": null
+    },
+    {
+      "symbol": "BTC",
+      "chart": true,
+      "width": 1353,
+      "height": 680,
+      "scrollWidth": 1353,
+      "scrollHeight": 680,
+      "extended": null,
+      "shaded": 0,
+      "bidAsk": "Bid\n46,478.10\n8.922\nAsk\n46,487.02",
+      "orders": 0,
+      "legend": "O 46,602.85 H 46,685.26 L 46,474.29 C 46,479.11 −120.55 (−0.26%)",
+      "latest": false,
+      "status": null
+    },
+    {
+      "symbol": "CCTG",
+      "chart": true,
+      "width": 1366,
+      "height": 768,
+      "scrollWidth": 1366,
+      "scrollHeight": 768,
+      "extended": "After hours\n11.11\n−8.52%\n5 Dec, 03:56 EAT · delayed SIP",
+      "shaded": 1,
+      "bidAsk": null,
+      "orders": 0,
+      "legend": "O 11.08 H 11.11 L 11.08 C 11.11 +0.0448 (+0.40%)",
+      "latest": false,
+      "status": null
+    },
+    {
+      "symbol": "CCTG",
+      "historyRequests": 1,
+      "future": {
+        "chart": true,
+        "width": 1366,
+        "height": 768,
+        "scrollWidth": 1366,
+        "scrollHeight": 768,
+        "extended": "After hours\n11.11\n−8.52%\n5 Dec, 03:56 EAT · delayed SIP",
+        "shaded": 0,
+        "bidAsk": null,
+        "orders": 0,
+        "legend": null,
+        "latest": true,
+        "status": "Empty future space · no observations"
+      },
+      "returnedLatest": true
+    },
+    {
+      "symbol": "BTC",
+      "chart": true,
+      "width": 1366,
+      "height": 768,
+      "scrollWidth": 1366,
+      "scrollHeight": 768,
+      "extended": null,
+      "shaded": 0,
+      "bidAsk": "Bid\n46,478.10\n8.922\nAsk\n46,487.02",
+      "orders": 0,
+      "legend": "O 46,602.85 H 46,685.26 L 46,474.29 C 46,479.11 −120.55 (−0.26%)",
+      "latest": false,
+      "status": null
+    },
+    {
+      "symbol": "BTC",
+      "historyRequests": 1,
+      "future": {
+        "chart": true,
+        "width": 1366,
+        "height": 768,
+        "scrollWidth": 1366,
+        "scrollHeight": 768,
+        "extended": null,
+        "shaded": 0,
+        "bidAsk": "Bid\n46,478.10\n8.922\nAsk\n46,487.02",
+        "orders": 0,
+        "legend": null,
+        "latest": true,
+        "status": "Empty future space · no observations"
+      },
+      "returnedLatest": true,
+      "quoteExpiry": true
+    },
+    {
+      "symbol": "CCTG",
+      "chart": true,
+      "width": 1440,
+      "height": 900,
+      "scrollWidth": 1440,
+      "scrollHeight": 900,
+      "extended": "After hours\n11.11\n−8.52%\n5 Dec, 03:56 EAT · delayed SIP",
+      "shaded": 1,
+      "bidAsk": null,
+      "orders": 0,
+      "legend": "O 11.08 H 11.11 L 11.08 C 11.11 +0.0448 (+0.40%)",
+      "latest": false,
+      "status": null
+    },
+    {
+      "symbol": "BTC",
+      "chart": true,
+      "width": 1440,
+      "height": 900,
+      "scrollWidth": 1440,
+      "scrollHeight": 900,
+      "extended": null,
+      "shaded": 0,
+      "bidAsk": "Bid\n46,478.10\n8.922\nAsk\n46,487.02",
+      "orders": 0,
+      "legend": "O 46,602.85 H 46,685.26 L 46,474.29 C 46,479.11 −120.55 (−0.26%)",
+      "latest": false,
+      "status": null
+    },
+    {
+      "symbol": "CCTG",
+      "chart": true,
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 844,
+      "extended": "After hours\n11.11\n−8.52%\n5 Dec, 03:56 EAT · delayed SIP",
+      "shaded": 1,
+      "bidAsk": null,
+      "orders": 0,
+      "legend": "O 11.08 H 11.11 L 11.08 C 11.11 +0.0448 (+0.40%)",
+      "latest": false,
+      "status": null
+    },
+    {
+      "symbol": "BTC",
+      "chart": true,
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "scrollHeight": 844,
+      "extended": null,
+      "shaded": 0,
+      "bidAsk": "Bid\n46,478.10\n8.922\nAsk\n46,487.02",
+      "orders": 0,
+      "legend": "O 46,602.85 H 46,685.26 L 46,474.29 C 46,479.11 −120.55 (−0.26%)",
+      "latest": false,
+      "status": null
+    },
+    {
+      "overview": "After hours\n11.11\n−8.52%\n5 Dec, 03:56 EAT · delayed SIP"
+    }
+  ],
+  "history": [
+    {
+      "symbol": "CCTG",
+      "before": "2026-12-04T18:13:00Z"
+    },
+    {
+      "symbol": "BTC/USD",
+      "before": "2026-12-06T15:24:00Z"
+    }
+  ]
+}

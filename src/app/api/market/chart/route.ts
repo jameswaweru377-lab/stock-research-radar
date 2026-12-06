@@ -3,7 +3,8 @@ import { unstable_cache } from "next/cache";
 import { fetchWithoutRedirect } from "../../../../lib/fetch-without-redirect";
 import { accessCookie, ownerFor, privateEnabled } from "@/lib/private-session";
 import { aggregateTrades, rangeTradeBars, parseBars, twoDayBars, validInterval, type ChartTrade, type ChartBar } from "../../../../lib/market/chart-intervals";
-import { marketSessionOpen, marketSessionState, marketSessionTradingDate, previousMarketSessionDate, lastCompletedSipSession, marketSessionDate } from "../../../../lib/studio/market-session";
+import { marketSessionOpen, marketSessionState, marketSessionTradingDate, previousMarketSessionDate, lastCompletedSipSession } from "../../../../lib/studio/market-session";
+import {stockBarDate,stockBarSession} from "../../../../lib/market/stock-chart-session";
 import {delayedBarBoundary,reconcileStockBars,stockBarMilliseconds,verifiedStockBars} from "../../../../lib/market/stock-chart-feed";
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
@@ -30,19 +31,30 @@ async function readConsolidated(symbol:string,interval:string,range:string,adjus
  const end=step?new Date(boundary-1).toISOString():completed?completed+"T12:00:00Z":new Date(now.valueOf()-900_000).toISOString();
  // Stable day-based start helps the shared historical cache across tabs.
  const start=new Date(Date.parse(end.slice(0,10)+"T00:00:00Z")-days*86400000).toISOString();
- const sip=await cachedSip(symbol,timeframe,adjustment,start,end);
+ let sip:{bars:ChartBar[];bounded:boolean};
+ try{sip=await cachedSip(symbol,timeframe,adjustment,start,end);}
+ catch(error){if(state!=="overnight"||error instanceof Error&&error.message==="Upstream redirects are not accepted.")throw error;sip={bars:[],bounded:false};}
  let live:{bars:ChartBar[];bounded:boolean}={bars:[],bounded:false},liveUnavailable=false;
  if(step&&open){
   try{live=await providerBars(symbol,timeframe,adjustment,"iex",new Date(boundary).toISOString(),now.toISOString(),1000);}
   catch(error){if(error instanceof Error&&error.message==="Upstream redirects are not accepted.")throw error;liveUnavailable=true;}
  }
  let bars=step?reconcileStockBars(sip.bars,live.bars,boundary,now.valueOf(),open):sip.bars;
- if(step&&state==="closed")bars=bars.filter(b=>marketSessionOpen(new Date(b.timestamp)));
- if(step&&range==="1d")bars=bars.filter(b=>marketSessionDate(new Date(b.timestamp))===sessionDate&&(state!=="closed"||marketSessionOpen(new Date(b.timestamp))));
+ if(step)bars=bars.filter(b=>["regular","pre-market","after-hours"].includes(stockBarSession(b.timestamp)));
+ // Keep SIP pre-/after-hours during the closed window and the overnight session.
+ if(step&&range==="1d")bars=bars.filter(b=>stockBarDate(b.timestamp)===sessionDate||(state==="overnight"&&stockBarDate(b.timestamp)===completed));
+ let night=false,onlyNight=false;
+ if(step&&state==="overnight"){
+  try{
+   const boats=await providerBars(symbol,timeframe,adjustment,"boats",new Date(now.valueOf()-86400000).toISOString(),new Date(boundary-1).toISOString(),1000);
+   const overnight=boats.bars.filter(b=>stockBarSession(b.timestamp)==="overnight"&&marketSessionTradingDate(new Date(b.timestamp))===sessionDate);
+   if(overnight.length){onlyNight=bars.length===0;bars=[...bars,...overnight].sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp));night=true;}
+  }catch(error){if(error instanceof Error&&error.message==="Upstream redirects are not accepted.")throw error;}
+ }
  if(interval==="2d")bars=twoDayBars(bars);
  if(!bars.length)throw Error("No verified consolidated chart candles available.");
  const hybrid=step!==null&&open;
- return {status:"ok",bars:bars.slice(-1000),sessionDate,sessionState:state,feed:hybrid?"sip+iex":"sip",source:hybrid?"Alpaca SIP history · IEX live":"Alpaca consolidated SIP",delay:hybrid?(liveUnavailable?"SIP delayed · IEX live unavailable":"SIP ≥15 min delayed · IEX live recent bars"):"Consolidated SIP · completed delayed bars",adjustment:adjustment==="split"?"split-adjusted provider bars":"raw provider bars",bounded:sip.bounded||live.bounded,asOf:now.toISOString(),sessionOpen:open,liveBoundary:step?boundary:undefined};
+ return {status:"ok",bars:bars.slice(-1000),sessionDate,sessionState:state,feed:hybrid?"sip+iex":night?(onlyNight?"boats":"sip+boats"):"sip",source:hybrid?"Alpaca SIP history · IEX live":night?(onlyNight?"Alpaca BOATS overnight · 15-minute delay":"Alpaca SIP history · delayed BOATS overnight"):"Alpaca consolidated SIP",delay:hybrid?(liveUnavailable?"SIP delayed · IEX live unavailable":"SIP ≥15 min delayed · IEX live recent bars"):onlyNight?"15-minute delayed historical data":"Consolidated SIP · completed delayed bars",adjustment:adjustment==="split"?"split-adjusted provider bars":"raw provider bars",bounded:sip.bounded||live.bounded,asOf:now.toISOString(),sessionOpen:open,liveBoundary:step?boundary:undefined};
 }
 async function read(symbol:string,interval:string,range:string,adjustment:string,requestedFeed:string){
  const key=process.env.ALPACA_API_KEY,secret=process.env.ALPACA_API_SECRET;
@@ -51,7 +63,7 @@ async function read(symbol:string,interval:string,range:string,adjustment:string
  const timeframe=interval==="1w"?"1Week":interval==="1mo"?"1Month":interval.endsWith("m")?interval.slice(0,-1)+"Min":interval.endsWith("h")?interval.slice(0,-1)+"Hour":"1Day";
  const days=fast?4:interval==="1mo"?365*30:interval==="1w"?365*5:interval.endsWith("d")?365*5:interval.endsWith("h")?200:interval==="30m"?45:7;
  // Explicit delayed_sip remains unchanged for its existing consumers.
- if(!fast&&requestedFeed==="auto"&&marketSessionState(now)!=="overnight")return readConsolidated(symbol,interval,range,adjustment,timeframe,days,now);
+ if(!fast&&requestedFeed==="auto")return readConsolidated(symbol,interval,range,adjustment,timeframe,days,now);
  const state=marketSessionState(now),today=marketSessionTradingDate(now);
  const sessionDate=today??previousMarketSessionDate(now);
  const feeds=requestedFeed==="delayed_sip"?["delayed_sip"]:["overnight"].includes(state)?["boats","delayed_sip","iex"]:
@@ -87,7 +99,7 @@ async function read(symbol:string,interval:string,range:string,adjustment:string
  }
  throw lastError??new Error("Provider chart data unavailable.");
 }
-const cached=unstable_cache(read,["owner-chart-v4"],{revalidate:2});
+const cached=unstable_cache(read,["owner-chart-v5"],{revalidate:2});
 export async function GET(request:Request){
  const url=new URL(request.url),site=request.headers.get("sec-fetch-site"),origin=request.headers.get("origin");
  if(!privateEnabled()||(site!==null&&site!=="same-origin"&&site!=="none")||(origin&&origin!==url.origin))return unavailable("Chart access is not authorized.",403);
