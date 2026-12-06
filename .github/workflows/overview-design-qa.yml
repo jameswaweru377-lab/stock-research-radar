@@ -1,0 +1,43 @@
+name: Stock overview visual QA
+on:
+  pull_request:
+    paths:
+      - "src/components/copilot/overview-copilot*"
+      - "src/components/overview-area-chart.tsx"
+      - "src/components/symbol-overview.tsx"
+      - "docs/redesign-qa/overview-design/**"
+      - ".github/workflows/overview-design-qa.yml"
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Render isolated synthetic fixture
+        run: |
+          mkdir -p src/app/overview-design-qa
+          cp docs/redesign-qa/overview-design/fixture.tsx.txt src/app/overview-design-qa/page.tsx
+          npm run dev -- --hostname 127.0.0.1 --port 3129 --webpack > /tmp/radar-overview.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:3129/overview-design-qa > /dev/null; then break; fi
+            sleep 2
+          done
+          node docs/redesign-qa/overview-design/screenshot.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: overview-design-screenshots
+          path: overview-design-screenshots/
+          if-no-files-found: error
