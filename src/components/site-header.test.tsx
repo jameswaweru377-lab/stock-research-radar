@@ -15,7 +15,7 @@ describe("research workspace navigation", () => {
     expect(markup).not.toContain(">Research</button>");
   });
 
-  it("orders profile, Settings, theme and Notifications from left to right", () => {
+  it("orders profile, Settings, theme and Notifications from right to left", () => {
     const markup = renderToStaticMarkup(<SiteHeader />);
     const positions = [
       markup.indexOf('aria-label="Sign in"'),
@@ -24,7 +24,7 @@ describe("research workspace navigation", () => {
       markup.indexOf('aria-label="Notifications"'),
     ];
     expect(positions.every(position => position >= 0)).toBe(true);
-    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(positions).toEqual([...positions].sort((a, b) => b - a));
   });
 
   it("exposes Account & sync through the sidebar and Settings in the header", () => {

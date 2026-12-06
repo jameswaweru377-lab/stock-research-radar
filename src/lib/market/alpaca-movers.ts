@@ -37,8 +37,8 @@ export type CommonStockRanking = {
 };
 export type MarketMoversResult = {
   status: "ok" | "unavailable";
-  source: "IEX snapshots across active US common-stock universe" | "Alpaca consolidated SIP market-movers screener" | "Alpaca extended-hours snapshots of ranked candidates";
-  scope?: "extended-candidates";
+  source: "IEX snapshots across active US common-stock universe" | "Alpaca consolidated SIP market-movers screener" | "Alpaca extended-hours snapshots of ranked candidates" | "Precomputed delayed SIP after-hours listings";
+  scope?: "extended-candidates" | "after-hours-snapshot";
   windowAsOf?: string;
   windowFeed?: "iex" | "delayed_sip" | "boats";
   feed: "IEX" | "SIP";

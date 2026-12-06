@@ -43,6 +43,6 @@ export function OverviewCopilotReading({reading}:{reading:CopilotReading}){
  </>;
 }
 export function OverviewCopilot({symbol}:{symbol:string}){
- const {reading,pending,error,refresh}=useCopilotReading(symbol);
- return <div className={styles.root}><header className={styles.header}><h2>Check this trade · {symbol}</h2><div className={styles.headerActions}>{reading&&<small>Updated {eatTime(reading.asOf)}</small>}<button type="button" onClick={refresh} disabled={pending} aria-label={reading?"Refresh co-pilot":"Load co-pilot"} title={reading?"Refresh co-pilot":"Load co-pilot"}><ChartCommandIcon name="replay"/>{!reading&&(pending?"Loading…":"Load")}</button></div></header>{error&&<p role="status">{error}</p>}{reading&&<OverviewCopilotReading reading={reading}/>}</div>;
+ const {reading,pending,error,refresh}=useCopilotReading(symbol,true);
+ return <div className={styles.root}><header className={styles.header}><h2>Check this trade · {symbol}</h2><div className={styles.headerActions}>{reading&&<small>Updated {eatTime(reading.asOf)}</small>}<button type="button" onClick={refresh} disabled={pending} aria-label={reading?"Refresh co-pilot":pending?"Loading co-pilot":"Retry co-pilot"} title={reading?"Refresh co-pilot":pending?"Loading co-pilot":"Retry co-pilot"}><ChartCommandIcon name="replay"/>{!reading&&(pending?"Loading…":"Retry")}</button></div></header>{error&&<p role="status">{error}</p>}{reading&&<OverviewCopilotReading reading={reading}/>}</div>;
 }

@@ -1,5 +1,5 @@
 "use client";
-import {useRef,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import {hypotheticalExit,moment,type CopilotReading} from "../../lib/copilot/trade";
 import {eatTime,scheduleChecked,scheduleThrough} from "../../lib/copilot/events";
 import {riskEvidence} from "../../lib/market/confirmed-risk";
@@ -15,11 +15,31 @@ export function TradeCheckReading({reading}:{reading:CopilotReading}){
  <h3>Safety-exit example</h3><div className={styles.grid}><label>Shares<input inputMode="decimal" value={shares} onChange={e=>setShares(e.target.value)}/></label><label>Hypothetical entry price ($)<input inputMode="decimal" value={price} onChange={e=>setPrice(e.target.value)}/></label></div><p>Illustrative exit at 1.5× the observed hourly range: {money(example?.exit)}. Estimated loss at that exact exit: {money(example?.loss)}.</p><small>Educational only. Not an order or a maximum loss. Gaps, fees and slippage can make losses larger.</small>
  <h3>Scheduled events</h3>{reading.eventWarning&&<p role="status">⚠ {reading.eventWarning}</p>}{reading.events.length?reading.events.map(e=><p key={e.at+e.title}><a href={e.url} target="_blank" rel="noreferrer">{e.title}</a> · {eatTime(e.at)}{e.tentative&&" (tentative)"}</p>):<p>No listed upcoming events in the next 45 days; coverage may be incomplete.</p>}<small>Official BLS/Fed schedule checked {scheduleChecked}, through {scheduleThrough}; dates may change. Issuer earnings shown only when known. Unscheduled news can occur.</small></section>;
 }
-export function useCopilotReading(symbol:string){
- const [state,setState]=useState<{symbol:string;reading:CopilotReading|null;pending:boolean;error:string|null}>({symbol,reading:null,pending:false,error:null});
- const generation=useRef(0);
- async function refresh(){const id=++generation.current;setState({symbol,reading:null,pending:true,error:null});try{const response=await fetch("/api/market/copilot?"+new URLSearchParams({symbol}),{cache:"no-store",signal:AbortSignal.timeout(20000)});const data=await response.json();if(!response.ok||data.status!=="ok"||data.reading?.symbol!==symbol)throw Error();if(generation.current===id)setState({symbol,reading:data.reading,pending:false,error:null});}catch{if(generation.current===id)setState({symbol,reading:null,pending:false,error:"Context unavailable. Try again."});}}
- return {...(state.symbol===symbol?state:{symbol,reading:null,pending:false,error:null}),refresh};
+export function useCopilotReading(symbol:string,autoRefresh=false){
+ const [state,setState]=useState<{symbol:string;reading:CopilotReading|null;pending:boolean;error:string|null}>({symbol,reading:null,pending:autoRefresh,error:null});
+ const request=useRef<{symbol:string;controller:AbortController}|null>(null);
+ const refresh=useCallback(async()=>{
+  if(request.current?.symbol===symbol)return;
+  request.current?.controller.abort();
+  const controller=new AbortController();request.current={symbol,controller};
+  setState(old=>({symbol,reading:old.symbol===symbol?old.reading:null,pending:true,error:null}));
+  try{
+   const response=await fetch("/api/market/copilot?"+new URLSearchParams({symbol}),{cache:"no-store",signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])});
+   const data=await response.json();
+   if(!response.ok||data.status!=="ok"||data.reading?.symbol!==symbol)throw Error();
+   if(!controller.signal.aborted&&request.current?.controller===controller)setState({symbol,reading:data.reading,pending:false,error:null});
+  }catch{if(!controller.signal.aborted&&request.current?.controller===controller)setState(old=>({...old,pending:false,error:"Refresh unavailable. Showing last reading if available."}));}
+  finally{if(request.current?.controller===controller)request.current=null;}
+ },[symbol]);
+ useEffect(()=>{
+  if(!autoRefresh)return ()=>{request.current?.controller.abort();request.current=null;};
+  let last=0;
+  const tick=()=>{if(document.visibilityState!=="visible"||Date.now()-last<30000)return;last=Date.now();void refresh();};
+  tick();const timer=window.setInterval(tick,30000);
+  document.addEventListener("visibilitychange",tick);
+  return()=>{window.clearInterval(timer);document.removeEventListener("visibilitychange",tick);request.current?.controller.abort();request.current=null;};
+ },[autoRefresh,refresh]);
+ return {...(state.symbol===symbol?state:{symbol,reading:null,pending:autoRefresh,error:null}),refresh};
 }
 export function CheckThisTrade({symbol}:{symbol:string}){
  const {reading,pending,error,refresh}=useCopilotReading(symbol);
