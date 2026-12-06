@@ -39,7 +39,6 @@ const pct = (value: number | null) => value !== null && Number.isFinite(value) ?
 const tone = (value: number | null) => value === null || !Number.isFinite(value) ? "muted" : value > 0 ? "positive" : value < 0 ? "negative" : "neutral";
 
 const AUTOMATIC_REFRESH = STUDIO_REFRESH_MS;
-const MANUAL_REFRESH = 60_000;
 
 type StudioIcon = "report" | "target" | "news" | "alert" | "bars" | "layers" | "trend" | "check" | "arrow" | "refresh" | "info" | "clock";
 const iconPaths: Record<StudioIcon, ReactNode> = {
@@ -291,11 +290,10 @@ function PortfolioCard({ portfolio, status, market }: { portfolio: PaperSummary 
   </section>;
 }
 
-type StudioState = "loading" | "ready" | "error" | "refreshing";
-type DashboardViewProps = { benchmarkClose?:MarketListing["session"]; snapshot: StudioSnapshot | null; state: StudioState; portfolio: PaperSummary | null; portfolioStatus?: string; onRefresh: () => void; refreshDisabled: boolean; riskStatus?:string; sessionOpen?:boolean; quotes?:Record<string,SessionQuote>;paperMarket?:PaperMarketReading };
-export function StudioDashboardView({ benchmarkClose,snapshot, state, portfolio, portfolioStatus, onRefresh, refreshDisabled, riskStatus, sessionOpen=true, quotes,paperMarket }: DashboardViewProps) {
+type DashboardViewProps = { benchmarkClose?:MarketListing["session"]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; portfolioStatus?: string; riskStatus?:string; sessionOpen?:boolean; quotes?:Record<string,SessionQuote>;paperMarket?:PaperMarketReading };
+export function StudioDashboardView({ benchmarkClose,snapshot, portfolio, portfolioStatus, riskStatus, sessionOpen=true, quotes,paperMarket }: DashboardViewProps) {
   return <div className={styles.dashboard} data-terminal-dashboard>
-    <header className={styles.workspaceMeta}><h1 className="sr-only">Overview</h1><div className={styles.workspaceStatus}><span className={styles.statusLabel} role="status" data-tone={state === "error" || (state === "ready" && snapshot?.report.status === "partial") ? "caution" : state === "ready" ? "positive" : "neutral"}><span aria-hidden="true"/>{state === "loading" ? "Gathering data…" : state === "refreshing" ? "Refreshing evidence…" : state === "error" ? (snapshot ? "Refresh unavailable · last verified snapshot" : "Research data unavailable") : snapshot?.report.status === "partial" ? "Partial evidence" : "Research snapshot ready"}</span>{snapshot && <time dateTime={snapshot.generatedAt}>Updated {timestamp(snapshot.generatedAt)}</time>}<button className={styles.refreshButton} type="button" aria-label="Refresh research snapshot" title={refreshDisabled ? "Refreshes are bounded to prevent excessive provider requests" : "Refresh evidence"} onClick={onRefresh} disabled={refreshDisabled}><Icon name="refresh" size={16}/><span>Refresh</span></button></div></header>
+    <h1 className="sr-only">Overview</h1>
     <InvestmentOverview paper={<PortfolioCard portfolio={portfolio} status={portfolioStatus} market={paperMarket}/>}/>
     <div className={styles.overviewGrid} data-terminal-overview-grid>
       <Shortlist companies={snapshot?.companies ?? []} quotes={quotes} sessionOpen={sessionOpen}/>
@@ -319,8 +317,6 @@ function isSnapshot(value: unknown): value is StudioSnapshot {
 
 export function StudioDashboard({benchmarkClose}:{benchmarkClose?:MarketListing["session"]}={}) {
   const [snapshot, setSnapshot] = useState<StudioSnapshot | null>(null);
-  const [state, setState] = useState<StudioState>("loading");
-  const [refreshDisabled, setRefreshDisabled] = useState(true);
   const [requestVersion, setRequestVersion] = useState(0);
   const lastRequested = useRef(0);
   const inFlight = useRef(false);
@@ -337,26 +333,28 @@ export function StudioDashboard({benchmarkClose}:{benchmarkClose?:MarketListing[
     async function load() {
       inFlight.current = true;
       lastRequested.current = Date.now();
-      setRefreshDisabled(true);
-      setState(requestVersion === 0 ? "loading" : "refreshing");
       try {
         const response = await fetch("/api/studio", { signal: controller.signal, cache: "no-store" });
-        const payload: unknown = response.ok ? await response.json() : null;
-        const data = payload && typeof payload === "object" && "snapshot" in payload ? payload.snapshot : payload;
-        if (!controller.signal.aborted) {
-          if (isSnapshot(data)) { setSnapshot(data); setState("ready"); observeResearchSnapshot(data); }
-          else { if(response.status===401||response.status===403)setSnapshot(null); setState("error"); }
+        if (!response.ok) {
+          if (!controller.signal.aborted && (response.status === 401 || response.status === 403)) setSnapshot(null);
+          return;
         }
-      } catch { if (!controller.signal.aborted) setState("error"); }
-      finally { if (!controller.signal.aborted) inFlight.current=false; }
+        const data: unknown = await response.json();
+        if (!controller.signal.aborted && isSnapshot(data)) {
+          setSnapshot(data);
+          observeResearchSnapshot(data);
+        }
+      } catch {
+        // Keep the last verified snapshot visible when a refresh fails.
+      } finally {
+        if (!controller.signal.aborted) inFlight.current = false;
+      }
     }
     void load();
-    const cooldown = window.setTimeout(() => setRefreshDisabled(false), MANUAL_REFRESH);
     const check=()=>{if(studioRefreshDue(Date.now(),lastRequested.current,document.visibilityState==="visible",inFlight.current))setRequestVersion(version=>version+1);};
     const refresh = window.setInterval(check, Math.min(60_000,AUTOMATIC_REFRESH));
     document.addEventListener("visibilitychange",check);
-    return () => { controller.abort(); inFlight.current=false; window.clearTimeout(cooldown); window.clearInterval(refresh); document.removeEventListener("visibilitychange",check); };
+    return () => { controller.abort(); inFlight.current=false; window.clearInterval(refresh); document.removeEventListener("visibilitychange",check); };
   }, [requestVersion]);
-  return <><StudioDashboardView benchmarkClose={benchmarkClose} sessionOpen={marketSessionOpen(new Date(risk.now))} paperMarket={paperMarket} quotes={quotes} snapshot={displayedSnapshot} riskStatus={[marketSessionOpen(new Date(risk.now))?risk.label:null,!monitor.enabled?"News monitoring off":monitor.reading.state==="failed"?"":monitor.reading.checkedAt!==null?"News checked "+timestamp(new Date(monitor.reading.checkedAt).toISOString()):"Checking material news"].filter(Boolean).join(" · ")} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (!inFlight.current && Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/></>
+  return <StudioDashboardView benchmarkClose={benchmarkClose} sessionOpen={marketSessionOpen(new Date(risk.now))} paperMarket={paperMarket} quotes={quotes} snapshot={displayedSnapshot} riskStatus={[marketSessionOpen(new Date(risk.now))?risk.label:null,!monitor.enabled?"News monitoring off":monitor.reading.state==="failed"?"":monitor.reading.checkedAt!==null?"News checked "+timestamp(new Date(monitor.reading.checkedAt).toISOString()):"Checking material news"].filter(Boolean).join(" · ")} portfolio={portfolio} portfolioStatus={portfolioStatus}/>;
 }
-
