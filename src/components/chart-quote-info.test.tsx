@@ -14,3 +14,10 @@ it("shades and segments the overview chart without replacing regular prices",()=
  expect(html).toContain('data-session-band="extended"');expect(html).toContain('stroke="#8793a4"');
  expect(html).toContain('stroke="var(--radar-area-color)"');
 });
+it("labels real extended observations and pins a distant previous close without a dashed line",()=>{
+ const bars=["2026-12-04T13:30:00Z","2026-12-04T15:30:00Z","2026-12-04T22:00:00Z"].map(timestamp=>({timestamp,open:100,high:101,low:99,close:100,volume:100}));
+ const html=renderToStaticMarkup(<OverviewAreaChart symbol="NVDA" bars={bars} fullHref="/chart/NVDA" source="SIP" extendedHours previousClose={120} previousCloseDate="2026-12-03"/>);
+ expect(html).toContain("Pre-market");expect(html).toContain("After hours");expect(html).toContain("Prev close (Thu) 120.00");expect(html).not.toContain('stroke-dasharray="4 4"');
+ const near=renderToStaticMarkup(<OverviewAreaChart symbol="NVDA" bars={bars} fullHref="/chart/NVDA" source="SIP" previousClose={102}/>);
+ expect(near).toContain('stroke-dasharray="4 4"');
+});

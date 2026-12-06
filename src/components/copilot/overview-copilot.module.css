@@ -1,0 +1,60 @@
+.root{container-type:inline-size;min-width:0;display:grid;gap:12px;font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums;color:var(--ink);overflow-wrap:anywhere}
+.header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.root .header h2{font-size:20px;font-weight:600;margin:0}
+.headerActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--sub)}
+.headerActions button{display:flex;align-items:center;gap:6px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);cursor:pointer;min-height:36px}
+.headerActions svg,.cardHeading svg,.info svg{width:18px;height:18px;flex:none}
+.summaries{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.card,.fold{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.card{display:flex;flex-direction:column;gap:8px}
+.cardHeading{display:flex;align-items:center;gap:7px;color:var(--sub)}
+.root h3{font-size:16px;font-weight:600;line-height:1.3;margin:0;color:var(--ink)}
+.cardHeading h3{flex:1;font-size:14px}
+.big{font-size:22px;font-weight:600;line-height:1.25}
+.big small{font-size:14px;font-weight:400;color:var(--sub)}
+.root p{margin:0}
+.card p,.muted,.footer{color:var(--sub)}
+.pill{display:inline-flex;align-items:center;gap:4px;width:fit-content;max-width:100%;padding:3px 8px;background:var(--surface,var(--panel));border:1px solid var(--line);border-radius:99px;color:var(--sub);font-size:12px;font-weight:600;line-height:1.4}
+.pill[data-tone=red]{color:var(--red,#ef616c);background:color-mix(in srgb,var(--red,#ef616c) 10%,transparent)}
+.pill[data-tone=green]{color:var(--green,#38b98b);background:color-mix(in srgb,var(--green,#38b98b) 10%,transparent)}
+.pill[data-tone=amber]{color:var(--amber,#dbb455);background:color-mix(in srgb,var(--amber,#dbb455) 10%,transparent)}
+.big .pill{font-size:18px;padding:5px 10px}
+.info{position:relative;display:inline-flex;align-items:center;cursor:help;color:var(--sub);flex:none}
+.info>span{display:none;position:absolute;z-index:15;right:0;top:calc(100% + 6px);width:min(260px,calc(100cqw - 36px));padding:12px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0005;font-size:13px;font-weight:400;white-space:normal}
+.info:hover>span,.info:focus>span,.info:focus-within>span{display:block}
+.inline{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px}
+.folds{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.fold{grid-column:1/-1}
+.fold:nth-child(-n+2){grid-column:auto}
+.fold summary,.study summary{display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer}
+.fold summary::-webkit-details-marker,.study summary::-webkit-details-marker{display:none}
+.fold summary h3{flex:1}
+.chevron{font-size:18px;color:var(--sub)}
+.fold[open]>summary .chevron{transform:rotate(180deg)}
+.foldBody{margin-top:12px;display:grid;gap:8px;min-width:0}
+.line{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+.line:last-child{border-bottom:0}
+.line strong{text-align:right}
+.inputs,.result{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.inputs label{display:grid;gap:4px;color:var(--sub)}
+.inputs input{width:100%;min-width:0;background:var(--surface,var(--panel));border:1px solid var(--line);border-radius:6px;padding:8px;color:var(--ink);font:inherit}
+.result{padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface,var(--panel))}
+.result div{display:grid;gap:3px;min-width:0}
+.result span{color:var(--sub);font-size:12px}
+.result strong{font-size:18px;font-weight:600}
+.tableWrap{overflow-x:auto;min-width:0}
+.root table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
+.root th,.root td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+.study{border:1px solid var(--line);padding:10px;border-radius:8px}
+.study summary{justify-content:space-between}
+.study p{margin:8px 0}
+.contextTitle{padding-top:12px}
+.footer{font-size:12px}
+@container (max-width:700px){.summaries{grid-template-columns:repeat(2,minmax(0,1fr))}.folds{grid-template-columns:1fr}.fold:nth-child(-n+2){grid-column:1/-1}.card:nth-child(odd) .info>span{right:auto;left:-80px}.card{padding:16px}.big{font-size:22px}}
+@container (min-width:701px){.card:first-child .info>span{right:auto;left:-40px}}
+@container (max-width:380px){.cardHeading{gap:4px}.cardHeading>svg{width:14px;height:14px}.cardHeading h3{font-size:13px}.big{font-size:20px}.card .big small{display:block}.card{padding:16px}.card:nth-child(odd) .info>span{left:-60px}.line .pill{flex-shrink:0}}
+
+/* Override generic stock overview disclosure styling inside this panel only. */
+.root .fold{padding:16px;border:1px solid var(--line)}
+.root .study{padding:10px;border:1px solid var(--line)}
+.root .fold p{padding:0}
