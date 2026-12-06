@@ -4,7 +4,7 @@ import { AccountProfile } from "./account-profile";
 import { CurrencySelector } from "./currency";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { marketSessionOpen } from "../lib/studio/market-session";
 import { workspaceForPath } from "../lib/studio/workspace-navigation";
 
