@@ -70,3 +70,13 @@ export function marketSessionTradingDate(now:Date):string|null{
  const p=Object.fromEntries(ny.formatToParts(now).map(x=>[x.type,x.value]));
  return Number(p.hour)*60+Number(p.minute)>=1200?addCalendarDays(date,1):date;
 }
+
+/** Most recent completed regular session whose SIP daily bar may be read without live entitlement. */
+export function lastCompletedSipSession(now:Date):string|null {
+ const delayed=new Date(now.valueOf()-15*60_000);
+ const date=marketSessionDate(delayed);
+ if(!date)return null;
+ const parts=Object.fromEntries(ny.formatToParts(delayed).map(part=>[part.type,part.value]));
+ const minute=Number(parts.hour)*60+Number(parts.minute);
+ return isTradingDate(date)&&minute>=(early.has(date)?780:960)?date:previousMarketSessionDate(delayed);
+}

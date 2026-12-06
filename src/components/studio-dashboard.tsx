@@ -23,6 +23,7 @@ import { observeResearchSnapshot } from "../lib/studio/research-alerts";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { ClosePoint, CompanyResearch, MarketResearch, PerformanceEvidence, StudioSnapshot } from "../lib/studio/types";
 import { portfolioMetrics, portfolioStorageKey, readPortfolio, type Portfolio } from "../lib/paper-portfolio";
+import type {MarketListing} from "../lib/market/listing-browser";
 import styles from "./studio-dashboard.module.css";
 import { chartPeriods, chartSeries, selectChartPeriod, chartReturn, type StockChartPeriod } from "../lib/studio/stock-chart";
 
@@ -124,18 +125,18 @@ export function sortResearchEvidence(companies: CompanyResearch[]) {
   const attention = companies.filter(company => !rankedSymbols.has(company.symbol)).sort((a, b) => Number(b.status === "under-review") - Number(a.status === "under-review") || a.symbol.localeCompare(b.symbol));
   return { ranked, attention };
 }
-function MarketCard({ market }: { market: MarketResearch | null }) {
+function MarketCard({ market, benchmarkClose }: { market: MarketResearch | null; benchmarkClose?:MarketListing["session"] }) {
   const { format: formatMoney } = useCurrency();
   const price = (value: number | null) => value === null ? "Unavailable" : formatMoney(value);
   const evidence = market?.performance;
   const [period, setPeriod] = useState<StockChartPeriod>("1d");
   const points = selectChartPeriod(chartSeries(evidence ?? null).points, period);
-  const change = chartReturn(evidence ?? null, period);
+  const change = period==="1d"&&benchmarkClose ? benchmarkClose.change : chartReturn(evidence ?? null, period);
   const regime = market?.regime ?? "Unavailable";
   const regimeTone = regime === "Bullish trend" ? "positive" : ["High volatility", "Crisis conditions", "Bearish trend"].includes(regime) ? "caution" : "neutral";
   return <section className={`${styles.panel} ${styles.market}`} aria-labelledby="studio-market" data-terminal-market-overview>
     <div className={styles.marketTop}><div><div className={styles.marketHeading}><h2 id="studio-market">Market overview</h2><span>{market ? `${market.benchmark} · US market tracker` : "SPY · US market tracker"}</span></div>
-      <div className={styles.marketMetrics}><strong><CompanyLogo symbol={market?.benchmark ?? "SPY"} size={27}/> {market?.benchmark ?? "SPY"} {price(evidence?.latestClose ?? null)}</strong><span data-tone={tone(change)}>{pct(change)}<small> {period==="1d"?"Last session":period.toUpperCase()}</small></span></div></div>
+      <div className={styles.marketMetrics}><strong><CompanyLogo symbol={market?.benchmark ?? "SPY"} size={27}/> {market?.benchmark ?? "SPY"} {price(benchmarkClose?.close ?? evidence?.latestClose ?? null)}</strong><span data-tone={tone(change)}>{pct(change)}<small> {period==="1d"?"Last session":period.toUpperCase()}</small></span></div></div>
       <Chip kind={regimeTone}><Icon name="trend" size={13}/>{regime}</Chip></div>
     <details className={styles.detailNotes}><summary>Market chart &amp; historical returns</summary><div className={styles.periods} role="group" aria-label="Market chart period">{chartPeriods.map(item => <button key={item.key} type="button" aria-pressed={period === item.key} title={item.name} onClick={() => setPeriod(item.key)}>{item.label}</button>)}</div>
     {evidence ? <PerformanceChart evidence={{...evidence, points}}/> : <div className={styles.chartEmpty}>Historical market evidence unavailable</div>}
@@ -291,8 +292,8 @@ function PortfolioCard({ portfolio, status, market }: { portfolio: PaperSummary 
 }
 
 type StudioState = "loading" | "ready" | "error" | "refreshing";
-type DashboardViewProps = { snapshot: StudioSnapshot | null; state: StudioState; portfolio: PaperSummary | null; portfolioStatus?: string; onRefresh: () => void; refreshDisabled: boolean; riskStatus?:string; sessionOpen?:boolean; quotes?:Record<string,SessionQuote>;paperMarket?:PaperMarketReading };
-export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatus, onRefresh, refreshDisabled, riskStatus, sessionOpen=true, quotes,paperMarket }: DashboardViewProps) {
+type DashboardViewProps = { benchmarkClose?:MarketListing["session"]; snapshot: StudioSnapshot | null; state: StudioState; portfolio: PaperSummary | null; portfolioStatus?: string; onRefresh: () => void; refreshDisabled: boolean; riskStatus?:string; sessionOpen?:boolean; quotes?:Record<string,SessionQuote>;paperMarket?:PaperMarketReading };
+export function StudioDashboardView({ benchmarkClose,snapshot, state, portfolio, portfolioStatus, onRefresh, refreshDisabled, riskStatus, sessionOpen=true, quotes,paperMarket }: DashboardViewProps) {
   return <div className={styles.dashboard} data-terminal-dashboard>
     <header className={styles.workspaceMeta}><h1 className="sr-only">Overview</h1><div className={styles.workspaceStatus}><span className={styles.statusLabel} role="status" data-tone={state === "error" || (state === "ready" && snapshot?.report.status === "partial") ? "caution" : state === "ready" ? "positive" : "neutral"}><span aria-hidden="true"/>{state === "loading" ? "Gathering data…" : state === "refreshing" ? "Refreshing evidence…" : state === "error" ? (snapshot ? "Refresh unavailable · last verified snapshot" : "Research data unavailable") : snapshot?.report.status === "partial" ? "Partial evidence" : "Research snapshot ready"}</span>{snapshot && <time dateTime={snapshot.generatedAt}>Updated {timestamp(snapshot.generatedAt)}</time>}<button className={styles.refreshButton} type="button" aria-label="Refresh research snapshot" title={refreshDisabled ? "Refreshes are bounded to prevent excessive provider requests" : "Refresh evidence"} onClick={onRefresh} disabled={refreshDisabled}><Icon name="refresh" size={16}/><span>Refresh</span></button></div></header>
     <InvestmentOverview paper={<PortfolioCard portfolio={portfolio} status={portfolioStatus} market={paperMarket}/>}/>
@@ -302,7 +303,7 @@ export function StudioDashboardView({ snapshot, state, portfolio, portfolioStatu
       {riskStatus && <p className={styles.source} role="status">{riskStatus}</p>}
     </div>
     <div className={styles.postComparisonGrid} data-terminal-post-comparison>
-      <MarketCard market={snapshot?.market ?? null}/>
+      <MarketCard market={snapshot?.market ?? null} benchmarkClose={benchmarkClose}/>
       <NeedsAttention companies={snapshot?.companies ?? []}/>
     </div>
   </div>;
@@ -316,7 +317,7 @@ function isSnapshot(value: unknown): value is StudioSnapshot {
     !!data.news && Array.isArray(data.news.items) && data.news.items.every(item => Array.isArray(item.symbols)) && !!data.report && Array.isArray(data.report.bullets);
 }
 
-export function StudioDashboard() {
+export function StudioDashboard({benchmarkClose}:{benchmarkClose?:MarketListing["session"]}={}) {
   const [snapshot, setSnapshot] = useState<StudioSnapshot | null>(null);
   const [state, setState] = useState<StudioState>("loading");
   const [refreshDisabled, setRefreshDisabled] = useState(true);
@@ -356,6 +357,6 @@ export function StudioDashboard() {
     document.addEventListener("visibilitychange",check);
     return () => { controller.abort(); inFlight.current=false; window.clearTimeout(cooldown); window.clearInterval(refresh); document.removeEventListener("visibilitychange",check); };
   }, [requestVersion]);
-  return <><StudioDashboardView sessionOpen={marketSessionOpen(new Date(risk.now))} paperMarket={paperMarket} quotes={quotes} snapshot={displayedSnapshot} riskStatus={[marketSessionOpen(new Date(risk.now))?risk.label:null,!monitor.enabled?"News monitoring off":monitor.reading.state==="failed"?"":monitor.reading.checkedAt!==null?"News checked "+timestamp(new Date(monitor.reading.checkedAt).toISOString()):"Checking material news"].filter(Boolean).join(" · ")} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (!inFlight.current && Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/></>
+  return <><StudioDashboardView benchmarkClose={benchmarkClose} sessionOpen={marketSessionOpen(new Date(risk.now))} paperMarket={paperMarket} quotes={quotes} snapshot={displayedSnapshot} riskStatus={[marketSessionOpen(new Date(risk.now))?risk.label:null,!monitor.enabled?"News monitoring off":monitor.reading.state==="failed"?"":monitor.reading.checkedAt!==null?"News checked "+timestamp(new Date(monitor.reading.checkedAt).toISOString()):"Checking material news"].filter(Boolean).join(" · ")} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (!inFlight.current && Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/></>
 }
 

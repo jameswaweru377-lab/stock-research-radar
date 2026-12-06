@@ -31,6 +31,19 @@ describe("research workspace navigation", () => {
       .toMatch(/aria-label="Account &amp; sync"[^>]*aria-current="page" href="\/account"/);
   });
 
+  it("restores Markets in the desktop and mobile primary navigation", () => {
+    navigation.pathname="/market-analysis";
+    const markup=renderToStaticMarkup(<SiteShell><p>Markets content</p></SiteShell>);
+    const desktop=markup.split('aria-label="Desktop primary"')[1].split("</nav>")[0];
+    const mobile=markup.split('aria-label="Mobile primary"')[1].split("</nav>")[0];
+    const labels=(nav:string)=>[...nav.matchAll(/aria-label="([^"]+)"/g)].map(match=>match[1]);
+    expect(labels(desktop)).toEqual(["Overview","Markets","Movers","Charts","Momentum","Watchlist"]);
+    expect(labels(mobile.split("<details")[0])).toEqual(["Overview","Markets","Movers","Charts","Watchlist"]);
+    expect(labels(mobile.split("<details")[1])).toEqual(["Momentum"]);
+    expect(mobile).toContain(">More</span>");
+    for(const nav of [desktop,mobile])expect(nav).toMatch(/aria-label="Markets" aria-current="page" href="\/market-analysis"/);
+  });
+
   it("keeps the screener active while viewing a company profile", () => {
     navigation.pathname = "/stocks/EXEL";
     expect(renderToStaticMarkup(<SiteHeader />)).toMatch(/aria-current="page"[^>]*href="\/screener"/);

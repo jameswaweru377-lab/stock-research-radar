@@ -1,7 +1,7 @@
 import type {SecListingAssociation} from "../sec/discovery-catalog";
 export type MarketListing = Pick<SecListingAssociation,"symbol"|"name"|"exchange"> & {
- session?: {date:string;close:number;change:number;volume:number;relativeVolume:number|null;sparkline?:number[]};
- sector?:string;marketCap?:number;marketCapAsOf?:string;
+ session?: {date:string;close:number;change:number|null;volume:number;relativeVolume:number|null;sparkline?:number[]};
+ etf?:boolean;sector?:string;marketCap?:number;marketCapAsOf?:string;
 };
 export const MARKET_PAGE_SIZE=30;
 /** Search the full cached catalog; quote requests are limited to the resulting page. */
