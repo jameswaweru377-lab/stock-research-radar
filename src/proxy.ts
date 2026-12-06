@@ -1,9 +1,11 @@
+import {healthShellAuthorized} from "./lib/health-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { accessCookie, refreshCookie, privateEnabled, ownerFor, validRefresh, authRequest, validSession, setSession, clearSessionCookies, noCache } from "./lib/private-session";
 const cronPaths = new Set(["/api/studio/cron","/api/studio/discovery-cron","/api/studio/push-cron","/api/studio/issuer-screen-cron","/api/studio/luna-cron","/api/studio/momentum-cron","/api/studio/workflow"]);
 export async function proxy(request: NextRequest) {
   const path=request.nextUrl.pathname;
   if (!privateEnabled() || path === "/login" || path === "/api/auth/google" || path === "/api/auth/callback" || cronPaths.has(path)) return NextResponse.next();
+  if(healthShellAuthorized(request))return noCache(NextResponse.next());
   const api=path.startsWith("/api/");
   const accountApi=path==="/api/account";
   const denied=()=>noCache(clearSessionCookies(api?NextResponse.json({error:"Sign in to continue."},{status:401}):NextResponse.redirect(new URL("/login",request.url))));

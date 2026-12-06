@@ -18,7 +18,7 @@ const finite = (value: number): number | null => Number.isFinite(value) ? value 
 const average = (values: number[]) => values.reduce((sum, x) => sum + x, 0) / values.length;
 
 export function dailyMarketMetrics(rows: TechnicalBar[], reference: TechnicalBar[], retrievedAt: string,
-    week: string | undefined, month: string | undefined): DailyMarketMetrics {
+    week: string | undefined, month: string | undefined, completedSession?:string): DailyMarketMetrics {
   const latest = rows.at(-1)!;
   const byDay = new Map(rows.map(row => [row.date, row]));
   const anchoredReturn = (date: string | undefined) => {
@@ -34,7 +34,7 @@ export function dailyMarketMetrics(rows: TechnicalBar[], reference: TechnicalBar
     aligned.push(row);
   }
   aligned.reverse();
-  const technical = calculateTechnicals(aligned, { source: "Alpaca SIP daily", retrievedAt, stale: false, sessionAligned: true });
+  const technical = calculateTechnicals(aligned, { source: "Alpaca SIP daily", retrievedAt, stale: false, sessionAligned: true, completedSession });
   let beta20: number | null = null;
   if (aligned.length >= 21) {
     const stock = aligned.slice(-21);

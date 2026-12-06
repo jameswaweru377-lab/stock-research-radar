@@ -1,3 +1,5 @@
+import {discoveredSector} from "./discovered-sector";
+export {discoveredSector} from "./discovered-sector";
 import { MARKET_DISCOVERY_SOURCE, MAX_DISCOVERY_ASSOCIATIONS, type MarketDiscoveryResult, type MarketDiscoveryRow } from "./market-discovery";
 import type { SecResearchResult } from "../sec/service";
 import type { CompanyResearch, PerformanceEvidence } from "./types";
@@ -62,21 +64,6 @@ export function selectResearchCandidates(result: MarketDiscoveryResult, now = ne
   return {sampleDate:result.sampleDate,asOf:result.asOf,sampled:result.rows.length,candidates,reason:candidates.length?(result.status==="partial"?`Partial price coverage: ${result.rows.filter(row=>row.status==="ok").length} of ${result.rows.length} listings comparable.`:null):"No discovery associations met the multi-period price, volatility and exchange screen."};
 }
 /** SEC SIC divisions, not inferred GICS sectors. Financial institutions require a separate rubric. */
-export function discoveredSector(sic:string):string|null {
-  if(!/^\d{4}$/.test(sic))return null;
-  const n=Number(sic);
-  if(n>=100&&n<=999)return "Agriculture";
-  if(n>=1000&&n<=1499)return "Mining";
-  if(n>=1500&&n<=1799)return "Construction";
-  if(n>=2000&&n<=3999)return "Manufacturing";
-  if(n>=4000&&n<=4799)return "Transportation";
-  if(n>=4800&&n<=4899)return "Communications";
-  if(n>=4900&&n<=4999)return "Utilities";
-  if(n>=5000&&n<=5199)return "Wholesale trade";
-  if(n>=5200&&n<=5999)return "Retail trade";
-  if(n>=7000&&n<=8999)return "Services";
-  return null;
-}
 export function discoveryProfile(row:MarketDiscoveryRow,pool:CandidatePool,sec?:SecResearchResult): DiscoveryProfile {
   const verified=sec?.status==="ok"&&sec.cik===row.cik&&sec.symbol===row.symbol&&sec.identity?.entityType==="operating"&&
     sec.identity.listings.some(item=>item.symbol===row.symbol&&exchange(item.exchange)===exchange(row.exchange));

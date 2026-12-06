@@ -11,9 +11,9 @@ import type {SessionQuote} from "../lib/market/session-quote";
 const time=(value:string)=>new Date(value).toLocaleString("en-KE",{timeZone:"Africa/Nairobi",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})+" EAT";
 const volume = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
 import {formatSessionChange,snapshotCandleChange} from "../lib/market/display-session-change";
-type Props={rows:MarketListing[];page:number;pages:number;total:number;query:string;sessionOpen?:boolean;extended?:boolean;catalogCount?:number;source?:string;reason?:string};
+type Props={rows:MarketListing[];page:number;pages:number;total:number;query:string;sessionOpen?:boolean;extended?:boolean;catalogCount?:number;source?:string;reason?:string;snapshotOnly?:boolean;asOf?:string;sessionDate?:string};
 function pageLink(page:number,query:string,extended:boolean){return "/market-analysis?"+new URLSearchParams({mode:extended?"extended":"regular",page:String(page),...(query?{q:query}:{})}).toString();}
-export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true,extended=false,catalogCount,source,reason,quotes,snapshots={},candleChanges={}}:{candleChanges?:Record<string,NonNullable<ReturnType<typeof snapshotCandleChange>>>;quotes:Record<string,SessionQuote>;snapshots?:Record<string,AlpacaMarketEvidence>}&Props){
+export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true,extended=false,catalogCount,source,reason,snapshotOnly=false,asOf,sessionDate,quotes,snapshots={},candleChanges={}}:{candleChanges?:Record<string,NonNullable<ReturnType<typeof snapshotCandleChange>>>;quotes:Record<string,SessionQuote>;snapshots?:Record<string,AlpacaMarketEvidence>}&Props){
  const {format,currency,rate}=useCurrency();
  const covered=(available:(row:MarketListing)=>boolean)=>rows.length>0&&rows.filter(available).length/rows.length>=0.2;
  const showRelative=covered(row=>row.session?.relativeVolume!=null);
@@ -22,13 +22,14 @@ export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true
  const showTrend=covered(row=>row.session?.sparkline?.length===5);
  const capFormat=new Intl.NumberFormat("en-US",{style:"currency",currency,notation:"compact",maximumFractionDigits:2});
  return <section className="panel studio-card" aria-labelledby="market-listings">
-  <div className="studio-card-title"><div><h2 id="market-listings">US market listings</h2><p className="studio-meta">{total.toLocaleString("en-US")} matching listings{catalogCount!==undefined?" · "+catalogCount.toLocaleString("en-US")+" in directory":""}{source&&<> · {source}</>}</p></div><span className="studio-chip">{extended ? "Extended hours · latest observations" : sessionOpen ? "Latest market data" : "Last session"}</span></div>
+  <div className="studio-card-title"><div><h2 id="market-listings">US market listings</h2><p className="studio-meta">{total.toLocaleString("en-US")} matching listings{catalogCount!==undefined?" · "+catalogCount.toLocaleString("en-US")+" in directory":""}{source&&<> · {source}</>}</p></div><span className="studio-chip">{extended ? snapshotOnly?"Extended prices unavailable":"Extended hours · latest observations" : sessionOpen ? "Latest market data" : "Last session"}</span></div>
   <form action="/market-analysis" method="get" className="flex flex-wrap gap-2"><input type="hidden" name="mode" value={extended ? "extended" : "regular"}/><label className="flex-1 min-w-40"><span className="sr-only">Search all listings</span><input className="control terminal-theme-control w-full" defaultValue={query} name="q" maxLength={80} type="search" placeholder="Search ticker or company, e.g. MU"/></label><button type="submit" className="action">Search</button>{query&&<Link href={pageLink(1,"",extended)} prefetch={false} className="control">Clear</Link>}</form>
+  {asOf&&<p className="studio-meta">Data as of <time dateTime={asOf}>{time(asOf)}</time> · SIP session {sessionDate}</p>}
   {reason&&<p role="status" className="muted">{reason}</p>}
   {rows.length?<div className="studio-scroll" tabIndex={0} role="region" aria-label="US market listings and paper trades"><table className="data-table terminal-market-listings-table" style={{"--market-optional-columns":[showRelative,showCap,showSector,showTrend].filter(Boolean).length} as CSSProperties}>
    <thead><tr>
     <th scope="col">Symbol</th><th scope="col">{extended?"Extended price":"Price"}</th>
-    <th scope="col">Change % <details className="terminal-column-help"><summary aria-label="How change is calculated">ⓘ</summary><span>Latest verified candle compared with the previous trading session’s close from the same feed.</span></details></th>
+    <th scope="col">Change % <details className="terminal-column-help"><summary aria-label="How change is calculated">ⓘ</summary><span>Completed-session SIP close compared with previous session close (split-adjusted).</span></details></th>
     <th scope="col" aria-sort={rows.some(row=>row.session)?"descending":undefined} title="Sorted by latest completed-session SIP volume">{rows.some(row=>row.session)?"Volume ↓":"Volume"}</th>
     {showRelative&&<th scope="col" title="Latest completed session versus the previous four completed sessions’ average volume">Relative volume</th>}
     {showCap&&<th scope="col">Market cap</th>}{showSector&&<th scope="col">Sector</th>}{showTrend&&<th scope="col">5-day trend</th>}<th scope="col" aria-label="Paper trade"></th>
@@ -46,7 +47,7 @@ export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true
     const candle=candleChanges[row.symbol];
     const verified=candle && snapshot?.minuteBar && (extended ? ["pre-market","after-hours"].includes(snapshot.minuteBar.session) : snapshot.minuteBar.session==="regular") ? candle : null;
     const observedPrice = extended ? observation?.price : currentRegular?.price ?? daily?.close ?? lastRegularTrade?.price;
-    const completed=!extended&&!sessionOpen?row.session:undefined;
+    const completed=!extended&&(!sessionOpen||snapshotOnly)?row.session:undefined;
     const change=completed?completed.change:verified?.percent??null;
     const points=row.session?.sparkline;
     const spark=points?.length===5?points.map((point,index)=>{
