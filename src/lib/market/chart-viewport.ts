@@ -30,6 +30,9 @@ export const chartPrice=(value:number)=>value.toLocaleString("en-US",{
   maximumFractionDigits: value<.01?10:value<1?6:value<10?4:2,
 });
 
+/** Change precision follows the instrument price, not the size of its delta. */
+export const chartChange=(delta:number,price:number)=>{const digits=Math.abs(price)>=1?2:4;return Math.abs(delta).toLocaleString("en-US",{minimumFractionDigits:digits,maximumFractionDigits:digits});};
+
 /** Keep fast candles legible without changing any observed OHLC values.
  * Price overlays are intentionally excluded from the autoscale domain so a
  * distant study level cannot compress the actual candle bodies. */

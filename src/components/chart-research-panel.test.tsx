@@ -25,6 +25,7 @@ it("renders stock quote spread and volume before risk without inventing a day ra
  expect(html).toContain("138.80 × 138.82 · 0.02");
  expect(html).toContain("345.83M");
  expect(html).toContain("Day range");
+ expect(html).not.toContain("Key stats");
  expect(html).not.toContain('role="img" aria-label="Day range');
  expect(html.indexOf("Day range")).toBeLessThan(html.indexOf("Before you buy"));
 });
