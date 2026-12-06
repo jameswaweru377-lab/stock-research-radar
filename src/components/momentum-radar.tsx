@@ -34,7 +34,7 @@ const tabs: { id: SignalTab; label: string }[] = [
 const stages = [
   { number: "01", title: "Unusual activity", detail: "Price or volume moves outside its normal range.", tone: "blue" },
   { number: "02", title: "Early momentum", detail: "Short-term price acceleration and relative volume agree.", tone: "green" },
-  { number: "03", title: "Confirmed breakout", detail: "Price clears a recent intraday high with strong participation.", tone: "green" },
+  { number: "03", title: "Observed breakout pattern", detail: "Price clears a recent intraday high with strong participation.", tone: "green" },
   { number: "04", title: "Overextended", detail: "Distance from VWAP or RSI indicates elevated entry risk.", tone: "amber" },
   { number: "05", title: "Momentum reversal", detail: "Short-term momentum weakens and price loses its VWAP.", tone: "red" },
 ];
@@ -46,7 +46,7 @@ const percent = (value: unknown) => {
 };
 const stageLabel = (stage: SignalStage) => ({
   "unusual-activity": "Unusual activity", "early-momentum": "Early momentum",
-  "confirmed-breakout": "Confirmed breakout", overextended: "Overextended", "momentum-reversal": "Momentum reversal",
+  "confirmed-breakout": "Observed breakout pattern", overextended: "Overextended", "momentum-reversal": "Momentum reversal",
 }[stage]);
 const stageTone = (stage: SignalStage) => stage === "momentum-reversal" ? "red" : stage === "overextended" ? "amber" : stage === "unusual-activity" ? "blue" : "green";
 function StatusDot({ tone = "muted" }: { tone?: string }) {
@@ -67,7 +67,7 @@ function SignalRow({ signal }: { signal: Signal }) {
       <p className="muted mt-1 text-[11px]">Updated {new Date(signal.asOf).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
     </div>
     <div>
-      <p className="text-sm font-semibold tabular-nums">{signal.score.toFixed(1)}<span className="muted text-xs"> / 100</span></p>
+      <p className="text-sm font-semibold tabular-nums">{signal.score.toFixed(1)}<span className="muted text-xs"> / 100 · unvalidated score</span></p>
       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[var(--surface)]">
         <span className="block h-full rounded-full bg-[var(--accent)]" style={{ width: Math.max(0, Math.min(100, signal.score)) + "%" }}/>
       </div>
@@ -231,7 +231,7 @@ export function MomentumRadar() {
         {feed.status === "ready" && feed.events.length ? <div className="mt-3 space-y-3">
           {feed.events.slice(0, 8).map(event => {const outcome=outcomes.get(event.id);return <div key={event.id} className="flex items-start justify-between gap-3 border-b border-[var(--line)] pb-2 last:border-0">
             <div className="min-w-0">
-              <p className="text-sm font-medium">{event.symbol} <span className="muted font-normal">· {event.previousStage ? stageLabel(event.previousStage) : "New signal"} to {stageLabel(event.stage)}</span></p>
+              <p className="text-sm font-medium">{event.symbol} <span className="muted font-normal">· {event.previousStage ? stageLabel(event.previousStage) : "New pattern observation"} to {stageLabel(event.stage)}</span></p>
               <p className="muted mt-1 text-[11px]">{new Date(event.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · Score {event.score.toFixed(1)}</p>
               <p className="muted mt-1 text-[11px]">{feed.outcomeReadStatus !== "ready" ? "Outcome data unavailable" : outcome ? "Delayed SIP · 5m " + percent(outcome.mark5) + " · 15m " + percent(outcome.mark15) : "Awaiting delayed outcome (at least 32 min)"}</p>
             </div>
