@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { calculateMoverWindows } from "./mover-windows.server";
+import { calculateMoverWindows, moverWindowCacheKey } from "./mover-windows.server";
 import { moverWindows } from "./mover-windows";
 
 const bar = (time: string, close: number) => ({ t: "2026-12-07T"+time+":00Z", o: close, h: close, l: close, c: close, v: 100 });
 
 describe("mover windows", () => {
+  it("keys mover-window batches only by five-minute slot and feed", () => {
+    const slot = Date.parse("2026-12-07T18:30:00Z");
+    expect(moverWindowCacheKey(slot, "iex")).toEqual(["mover-window-bars-1m-v1", String(slot), "iex"]);
+    expect(moverWindowCacheKey(slot, "delayed_sip")).not.toEqual(moverWindowCacheKey(slot, "iex"));
+    expect(moverWindowCacheKey(slot + 300_000, "iex")).not.toEqual(moverWindowCacheKey(slot, "iex"));
+  });
+
   it("exposes the requested intraday windows in chronological order", () => {
     expect(moverWindows).toEqual([[1,"1m"],[2,"2m"],[5,"5m"],[10,"10m"],[15,"15m"],[30,"30m"],[45,"45m"],[60,"1h"],[120,"2h"]]);
   });
