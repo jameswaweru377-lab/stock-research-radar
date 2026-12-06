@@ -161,18 +161,18 @@ function ResearchRow({ company, ranked, rank, quote, sessionOpen }: { company: C
   return <tr aria-label={`Research profile ${company.symbol}`}>
     <td>{ranked ? rank : "—"}</td>
     <td><Link className={styles.compactTicker} href={`/chart/${company.symbol}`} title={ranked?`Rank ${rank} · ${company.score}/100`:company.status==="under-review"?"Under review":"Evidence incomplete"}><CompanyLogo symbol={company.symbol} size={20}/><strong>{company.symbol}</strong></Link></td>
-    <td title={company.name} className={styles.compactText}>{company.name}</td>
+    <td title={company.name} className={styles.compactText}>{ranked?company.name:<Link href={`/stocks/${company.symbol}`}>{company.name}</Link>}</td>
     <td title={quote ? timestamp(quote.asOf)+" · "+quoteSource : displayedAt ? dayLabel(displayedAt) : undefined}>{price === null ? "N/A" : format(price)}</td>
     <td data-tone={tone(change)} title={(quote?timestamp(quote.asOf)+" · "+quoteSource:historical?"Completed daily price · "+performance.source:"Current-session price unavailable")+"; Last session: "+pct(performance.returns["1d"])+" · "+dayLabel(performance.asOf)}><strong>{change === null ? "N/A" : pct(change)}</strong></td>
     <td title={technicals?.asOf ?? undefined}>{technicals?.rsi14?.toFixed(1) ?? "—"}</td>
     <td><Chip kind={healthTone}>{health}</Chip></td>
     <td>{company.methodology?.confidence ?? "—"}</td>
-    <td className={styles.compactText} title={note??"Evidence unavailable"}>{note??"Evidence unavailable"}</td>
-    <td><Link href={`/stocks/${company.symbol}`} aria-label={`View research ${company.symbol}`}>↗</Link></td>
+    {ranked&&<><td className={styles.compactText} title={note??"Evidence unavailable"}>{note??"Evidence unavailable"}</td>
+    <td><Link href={`/stocks/${company.symbol}`} aria-label={`View research ${company.symbol}`}>↗</Link></td></>}
   </tr>;
 }
 function CompactResearchTable({companies,quotes,ranked,sessionOpen}:{companies:CompanyResearch[];quotes:Record<string,SessionQuote>;ranked:boolean;sessionOpen:boolean}){
-  return <div className={styles.compactTableWrap}><table className={styles.compactTable}><thead><tr>{["#","Symbol","Name","Price","Change %","RSI (14)","Financial Health","Evidence confidence","Research Note",""].map((label,i)=><th key={i} scope="col">{label}</th>)}</tr></thead><tbody>{companies.map((company,index)=><ResearchRow key={company.symbol} company={company} ranked={ranked} rank={index+1} quote={sessionOpen && quotes[company.symbol]?.status !== "stale" && (quotes[company.symbol]?.session === "regular" || !quotes[company.symbol]?.session) ? quotes[company.symbol] : undefined} sessionOpen={sessionOpen}/>)}</tbody></table></div>;
+  return <div className={styles.compactTableWrap}><table className={styles.compactTable}><thead><tr>{["#","Symbol","Name","Price","Change %","RSI (14)","Financial Health","Evidence confidence",...(ranked?["Research Note",""]:[])].map((label,i)=><th key={i} scope="col">{label}</th>)}</tr></thead><tbody>{companies.map((company,index)=><ResearchRow key={company.symbol} company={company} ranked={ranked} rank={index+1} quote={sessionOpen && quotes[company.symbol]?.status !== "stale" && (quotes[company.symbol]?.session === "regular" || !quotes[company.symbol]?.session) ? quotes[company.symbol] : undefined} sessionOpen={sessionOpen}/>)}</tbody></table></div>;
 }
 function Shortlist({ companies,discovery,quotes={},sessionOpen }: { companies: CompanyResearch[];discovery?:StudioSnapshot["discovery"];quotes?:Record<string,SessionQuote>;sessionOpen:boolean }) {
   const { ranked, attention } = sortResearchEvidence(companies);
@@ -181,7 +181,7 @@ function Shortlist({ companies,discovery,quotes={},sessionOpen }: { companies: C
     <p className={styles.description}>{ranked.length}/{RESEARCH_POOL_LIMIT} ranked · {sessionOpen ? "Today’s US session" : "Last available close"} · <Link href="/methodology">Methodology</Link></p><div className={styles.detailNotes}><details><summary>Research coverage & methodology</summary><p className={styles.source} role="status">{ranked.length}/{RESEARCH_POOL_LIMIT} ranked · {companies.length}/{RESEARCH_POOL_LIMIT} research profiles. Ranked highest research score first. Long-term research priority considers financial health, durable growth, valuation, trend and risk, not price gains alone. It is not a buy recommendation or a prediction of today’s price. Current-session returns use IEX trades versus the prior IEX close; completed-session history is separate. <Link href="/methodology" className="underline">Durable v2.2 methodology</Link>. {discovery && <>{discovery.sampled.toLocaleString("en-US")} listings scanned · {discovery.selected} daily discoveries · {discovery.sampleDate}. {discovery.reason ?? ""} <Link href="/market-discovery" className="underline">View daily discovery</Link></>}</p>
     {discovery?.issuerScreen&&<p className={styles.source}>{discovery.issuerScreen.attempted.toLocaleString("en-US")} of {discovery.issuerScreen.issuers.toLocaleString("en-US")} issuers financially screened · {discovery.issuerScreen.verified.toLocaleString("en-US")} verified health and growth · {discovery.issuerScreen.pending.toLocaleString("en-US")} awaiting first financial screen. A scan is not a completed research score. Screening runs in batches of up to {ISSUER_SLOT_LIMIT} per 30-minute market slot, subject to resource limits.</p>}
     </details></div>{ranked.length ? <CompactResearchTable companies={ranked} quotes={quotes} sessionOpen={sessionOpen} ranked/> : <div className={`${styles.panel} ${styles.shortlistEmpty}`}><Empty>{companies.length?"No company currently meets all evidence requirements.":"Company research is not available yet."}</Empty></div>}
-    {attention.length>0&&<details className={styles.unrankedProfiles} id="unranked-research" open={ranked.length===0||undefined}><summary>{attention.length} unranked companies · review or incomplete evidence</summary><CompactResearchTable companies={attention} quotes={quotes} sessionOpen={sessionOpen} ranked={false}/></details>}
+    {attention.length>0&&<details className={styles.unrankedProfiles} id="unranked-research"><summary>{attention.length} unranked companies · review or incomplete evidence</summary><CompactResearchTable companies={attention} quotes={quotes} sessionOpen={sessionOpen} ranked={false}/></details>}
   </section>;
 }
 function NeedsAttention({ companies }: { companies: CompanyResearch[] }) {
@@ -191,8 +191,7 @@ function NeedsAttention({ companies }: { companies: CompanyResearch[] }) {
     <div className={styles.attentionHead}><SectionTitle id="studio-attention" icon="alert" warning>Needs attention</SectionTitle>{attention.length > 1 && <span className={styles.source}>{attention.length} profiles</span>}</div>
     {company ? <div className={styles.attentionBody}>
       <div className={styles.attentionCompany}><Link href={`/stocks/${company.symbol}`} className={styles.companyMark} data-color="slate" aria-label={`Research ${company.symbol}`}><CompanyLogo symbol={company.symbol} size={33}/></Link><div><Link href={`/stocks/${company.symbol}`} className={styles.attentionName}>{company.name}</Link><p>{company.symbol} · {company.industry}</p></div><Chip kind={company.status === "under-review" ? "caution" : "neutral"}>{company.status === "under-review" ? "Under review" : "Incomplete"}</Chip></div>
-      <div className={styles.attentionDetails}><div><PerformanceChart evidence={company.performance} spark/><strong data-tone={company.performance.status === "stale" ? "muted" : tone(company.performance.returns["1y"])}>{pct(company.performance.returns["1y"])}</strong><small>1Y price return{company.performance.status === "stale" ? " · Stale" : ""}</small></div><p><strong>Review: </strong>{company.cautions[0] ?? company.reasons[0] ?? "Not enough validated evidence to compute a research score."}</p></div>
-      {attention.length > 1 && <More href="#unranked-research">Review other companies</More>}
+      <p className={styles.source}><strong>Evidence</strong> · {company.cautions[0] ?? company.reasons[0] ?? "Not enough verified evidence to score."}</p>
     </div> : <Empty>{companies.length ? "No review flags identified." : "Review data unavailable."}</Empty>}
   </section>;
 }

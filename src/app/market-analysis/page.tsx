@@ -4,6 +4,8 @@ import { TerminalMarketTabs } from "@/components/terminal-market-tabs";
 import { CompanyLogo } from "@/components/company-logo";
 import { marketSessionOpen } from "@/lib/studio/market-session";
 import { MarketListings } from "@/components/market-listings";
+import { getExchangeDirectory } from "@/lib/market/exchange-directory.server";
+import { getActiveUsListings } from "@/lib/market/alpaca-movers";
 import { pageMarketListings } from "@/lib/market/listing-browser";
 import { CurrencyAmount } from "@/components/currency";
 import { getSecDiscoveryCatalog } from "@/lib/sec/discovery-catalog";
@@ -53,16 +55,12 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
   const hasScreen = raw.mode === "history" || raw.list || raw.view || raw.sort || raw.exchange;
   if (extended || !hasScreen) {
     const q=typeof raw.q==="string"?raw.q.trim().slice(0,80):"";
-    const catalog=await getSecDiscoveryCatalog();
-    const savedProfiles = [
-      ["AAPL","Apple"],["AMD","Advanced Micro Devices"],["ANF","Abercrombie & Fitch"],
-      ["BBIO","BridgeBio Pharma"],["CGON","CG Oncology"],["CHKP","Check Point Software Technologies"],
-      ["COST","Costco Wholesale"],["EPAM","EPAM Systems"],["EXEL","Exelixis"],
-      ["JPM","JPMorgan Chase"],["KNSA","Kiniksa Pharmaceuticals"],["MRNA","Moderna"],
-      ["MSFT","Microsoft"],["NVDA","NVIDIA"],["SN","SharkNinja"],["SNDK","SanDisk"],
-      ["TGTX","TG Therapeutics"],["VNT","Vontier"],["WMT","Walmart"],["XOM","Exxon Mobil"],
-    ].map(([symbol,name])=>({symbol,name,exchange:"Saved research profile"}));
-    const records=catalog.status==="ok"?catalog.catalog.records:savedProfiles;
+    const exchange = await getExchangeDirectory().catch(() => null);
+    const alpaca = exchange ? null : await getActiveUsListings().catch(() => null);
+    const catalog = exchange || alpaca ? null : await getSecDiscoveryCatalog();
+    const records = exchange ?? alpaca ?? (catalog?.status === "ok" ? catalog.catalog.records : []);
+    const source = exchange ? "Nasdaq Trader" : alpaca ? "Alpaca active US exchange listings" :
+      catalog?.status === "ok" ? "SEC exchange directory" : undefined;
     const listings=pageMarketListings(records,q,Number(raw.page??1));
     return <div className="terminal-markets space-y-3">
       <TerminalMarketTabs market="stocks"/>
@@ -74,7 +72,8 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
           ? <Link className="control" href="/market-analysis?mode=regular" prefetch={false}>Regular-session listings</Link>
           : <Link className="control" href="/market-analysis?mode=extended" prefetch={false}>Extended hours</Link>}
       </header>
-      <MarketListings {...listings} sessionOpen={isOpen} extended={extended} query={q} catalogCount={catalog.status==="ok"?catalog.catalog.records.length:undefined} reason={catalog.status==="unavailable"?(catalog.reason+" Showing saved research profiles until the full SEC listing directory is available."):undefined}/>
+      <MarketListings {...listings} sessionOpen={isOpen} extended={extended} query={q} catalogCount={records.length}
+        source={source} reason={source ? undefined : "The US listing directory is temporarily unavailable."}/>
     </div>;
   }
   const query = parseMarketQuery(raw);

@@ -128,7 +128,7 @@ export function SiteHeader({title}: {title?: string} = {}) {
               <div className="mb-3 flex items-center justify-between"><strong>Search stocks</strong><button type="button" className="radar-icon-button" aria-label="Close search" onClick={() => searchDialog.current?.close()}><RadarIcon name="close" /></button></div>
               <form action="/screener" role="search" className="flex gap-2" onSubmit={() => searchDialog.current?.close()}>
                 <label htmlFor="global-search" className="sr-only">Find a symbol or company</label>
-                <input className="control min-w-0 flex-1" id="global-search" name="q" type="search" placeholder="Company or ticker..." maxLength={80} required />
+                <input className="control terminal-theme-control min-w-0 flex-1" id="global-search" name="q" type="search" placeholder="Company or ticker..." maxLength={80} required />
                 <button className="action" type="submit">Search</button>
               </form>
             </dialog>

@@ -182,60 +182,13 @@ export function MomentumRadar() {
   const connectionTone = feed.status === "ready" ? scan?.status === "completed" && !scanStale ? "green" : "amber" : "muted";
   return <div className="space-y-4">
     <PaperMomentumMonitor onStoredFilter={setTab}/>
-    <details className="panel overflow-hidden"><summary className="cursor-pointer font-semibold text-sm">Market-wide scanner · {connectionLabel}</summary><section id="momentum-scan" className="overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] p-4 sm:p-5">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-500/10 text-sky-500">
-            <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 17h3l3-8 4 11 3-7h5"/><path d="M17 5h4v4"/></svg>
-          </div>
-          <div>
-            <h2 className="font-semibold">Market-wide stored-signal scanner</h2>
-            <p className="muted text-xs">Bounded IEX discovery, every 15 minutes during regular trading</p>
-          </div>
-        </div>
-        <span className="badge" data-status={connectionTone}><StatusDot tone={connectionTone}/>{connectionLabel}</span>
-      </div>
-      <div className="grid grid-cols-2 gap-px bg-[var(--line)] sm:grid-cols-4">
-        {[
-          ["Discovery coverage", scan ? scan.requested.toLocaleString() + " / " + scan.universe.toLocaleString() : "Awaiting scan", "Eligible directory; free IEX venue"],
-          ["Fresh bars", scan ? scan.fresh.toLocaleString()+" / "+scan.requested.toLocaleString() : "N/A", "Recent completed IEX bars; not full market coverage"],
-          ["Candidates assessed", scan ? scan.assessed + " / " + scan.candidates : "N/A", "Up to 50 screened; 12 assessed"],
-          ["Signals stored", scan ? scan.stored + " / " + scan.detected : "N/A", "Detected in last scan"],
-        ].map(([label, value, detail]) => <div key={label} className="bg-[var(--panel)] p-3 sm:p-4">
-          <p className="muted text-xs">{label}</p><p className="mt-1 font-semibold text-sm">{value}</p><p className="muted mt-1 text-[11px]">{detail}</p>
-        </div>)}
-      </div>
-      <div className="flex flex-wrap items-start gap-3 bg-sky-500/5 p-4">
-        <StatusDot tone={scan && !scanStale && scan.status === "completed" ? "green" : "amber"}/>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">{feed.status === "ready" && feed.signals.length ? feed.signals.length + " persisted signals from " + (feed.sessionDate ?? "the latest session") : feed.status === "ready" ? scanLabel : feed.status === "loading" ? "Loading the latest persisted signal state" : "Cannot load persisted momentum signals"}</p>
-          <p className="muted mt-1 text-xs leading-relaxed">{feed.status === "unavailable" ? feed.reason : "The scheduled scanner checks the supported active US common-equity directory in bounded IEX batches every 15 minutes, screens up to 50 candidates and fully assesses up to 12. IEX is a single-venue feed, not consolidated US volume. The faster top-25 mover monitor above is separate and uses the consolidated SIP ranking when available. No orders are placed."}</p>
-          <p className="muted mt-1 text-xs">{scanLabel}{scan ? " · Last slot " + new Date(scan.slot).toLocaleString() + (scan.completedAt ? " · Completed " + new Date(scan.completedAt).toLocaleTimeString() : "") : ""}{feed.status === "ready" && !feed.marketOpen ? " · Regular session closed" : ""}</p>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-3 border-t border-[var(--line)] p-4">
-        <button type="button" onClick={() => void checkFeed()} disabled={checkingFeed} className="rounded-lg border border-[var(--line)] px-3 py-2 text-xs font-medium disabled:opacity-50">
-          {checkingFeed ? "Checking server feed..." : "Check Alpaca feed access"}
-        </button>
-        <p className="muted min-w-0 flex-1 text-xs">
-          {feedHealth?.status === "ready"
-            ? "Production server · IEX: " + (feedHealth.iex?.status ?? "unknown") + " · SIP: " + (feedHealth.sip?.status ?? "unknown") + " · Corporate actions: " + (feedHealth.corporateActions?.status ?? "unknown") + (feedHealth.iex?.ageSeconds !== null && feedHealth.iex?.ageSeconds !== undefined ? " · IEX bar age " + Math.floor(feedHealth.iex.ageSeconds / 60) + "m" : "")
-            : feedHealth?.status === "not-configured"
-              ? "Alpaca API credentials are not configured on the deployed server."
-              : feedHealth?.status === "unavailable"
-                ? feedHealth.reason ?? "Feed diagnostic unavailable."
-                : "Checks the Alpaca credentials configured on the production server. It does not expose API keys or change subscriptions."}
-        </p>
-      </div>
-    </section></details>
-
     <section id="stored-opportunities" className="panel p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div><h2 className="font-semibold">Detected opportunities</h2><p className="muted mt-1 text-xs">Stored observations, not live orders. Check each timestamp and session date before interpreting a signal.</p></div>
+        <h2 className="font-semibold">Stored signals</h2>
         <span className="muted text-xs">{feed.status === "ready" ? filtered.length + " signals" : "Signal data unavailable"}</span>
       </div>
-      <div className="mt-3 flex gap-1 overflow-x-auto border-b border-[var(--line)]" role="tablist" aria-label="Momentum signal filters">
-        {tabs.map(item => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)} className={"whitespace-nowrap border-b-2 px-3 py-2 text-xs font-medium " + (tab === item.id ? "border-[var(--accent)] text-[var(--ink)]" : "border-transparent muted")}>{item.label}</button>)}
+      <div className="terminal-tab-strip terminal-signal-filters mt-2" role="group" aria-label="Momentum signal filters">
+        {tabs.map(item => <button key={item.id} type="button" aria-pressed={tab === item.id} onClick={() => setTab(item.id)}>{item.label}</button>)}
       </div>
       {feed.status === "ready" && filtered.length > 0 ? <div>
         {filtered.map(signal => <SignalRow key={signal.symbol} signal={signal}/>)}
@@ -248,6 +201,7 @@ export function MomentumRadar() {
       </div>}
     </section>
 
+    <details className="panel terminal-momentum-disclosure"><summary>Signal research &amp; validation</summary>
     <StrategyCalibration rows={feed.researchSummary} status={feed.researchStatus}/>
     <MomentumValidation events={feed.events} outcomes={feed.outcomes} ready={feed.outcomeReadStatus==="ready"}/>
     <details className="panel p-4">
@@ -296,5 +250,53 @@ export function MomentumRadar() {
         </div>
       </section>
     </div>
+    </details>
+    <details className="panel terminal-momentum-disclosure" id="momentum-scan"><summary className="cursor-pointer font-semibold text-sm">Market-wide scanner · {connectionLabel}</summary><section className="overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] p-4 sm:p-5">
+        <div className="flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-500/10 text-sky-500">
+            <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 17h3l3-8 4 11 3-7h5"/><path d="M17 5h4v4"/></svg>
+          </div>
+          <div>
+            <h2 className="font-semibold">Market-wide stored-signal scanner</h2>
+            <p className="muted text-xs">Bounded IEX discovery, every 15 minutes during regular trading</p>
+          </div>
+        </div>
+        <span className="badge" data-status={connectionTone}><StatusDot tone={connectionTone}/>{connectionLabel}</span>
+      </div>
+      <div className="grid grid-cols-2 gap-px bg-[var(--line)] sm:grid-cols-4">
+        {[
+          ["Discovery coverage", scan ? scan.requested.toLocaleString() + " / " + scan.universe.toLocaleString() : "Awaiting scan", "Eligible directory; free IEX venue"],
+          ["Fresh bars", scan ? scan.fresh.toLocaleString()+" / "+scan.requested.toLocaleString() : "N/A", "Recent completed IEX bars; not full market coverage"],
+          ["Candidates assessed", scan ? scan.assessed + " / " + scan.candidates : "N/A", "Up to 50 screened; 12 assessed"],
+          ["Signals stored", scan ? scan.stored + " / " + scan.detected : "N/A", "Detected in last scan"],
+        ].map(([label, value, detail]) => <div key={label} className="bg-[var(--panel)] p-3 sm:p-4">
+          <p className="muted text-xs">{label}</p><p className="mt-1 font-semibold text-sm">{value}</p><p className="muted mt-1 text-[11px]">{detail}</p>
+        </div>)}
+      </div>
+      <div className="flex flex-wrap items-start gap-3 bg-sky-500/5 p-4">
+        <StatusDot tone={scan && !scanStale && scan.status === "completed" ? "green" : "amber"}/>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium">{feed.status === "ready" && feed.signals.length ? feed.signals.length + " persisted signals from " + (feed.sessionDate ?? "the latest session") : feed.status === "ready" ? scanLabel : feed.status === "loading" ? "Loading the latest persisted signal state" : "Cannot load persisted momentum signals"}</p>
+          <p className="muted mt-1 text-xs leading-relaxed">{feed.status === "unavailable" ? feed.reason : "The scheduled scanner checks the supported active US common-equity directory in bounded IEX batches every 15 minutes, screens up to 50 candidates and fully assesses up to 12. IEX is a single-venue feed, not consolidated US volume. The faster top-25 mover monitor above is separate and uses the consolidated SIP ranking when available. No orders are placed."}</p>
+          <p className="muted mt-1 text-xs">{scanLabel}{scan ? " · Last slot " + new Date(scan.slot).toLocaleString() + (scan.completedAt ? " · Completed " + new Date(scan.completedAt).toLocaleTimeString() : "") : ""}{feed.status === "ready" && !feed.marketOpen ? " · Regular session closed" : ""}</p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-3 border-t border-[var(--line)] p-4">
+        <button type="button" onClick={() => void checkFeed()} disabled={checkingFeed} className="rounded-lg border border-[var(--line)] px-3 py-2 text-xs font-medium disabled:opacity-50">
+          {checkingFeed ? "Checking server feed..." : "Check Alpaca feed access"}
+        </button>
+        <p className="muted min-w-0 flex-1 text-xs">
+          {feedHealth?.status === "ready"
+            ? "Production server · IEX: " + (feedHealth.iex?.status ?? "unknown") + " · SIP: " + (feedHealth.sip?.status ?? "unknown") + " · Corporate actions: " + (feedHealth.corporateActions?.status ?? "unknown") + (feedHealth.iex?.ageSeconds !== null && feedHealth.iex?.ageSeconds !== undefined ? " · IEX bar age " + Math.floor(feedHealth.iex.ageSeconds / 60) + "m" : "")
+            : feedHealth?.status === "not-configured"
+              ? "Alpaca API credentials are not configured on the deployed server."
+              : feedHealth?.status === "unavailable"
+                ? feedHealth.reason ?? "Feed diagnostic unavailable."
+                : "Checks the Alpaca credentials configured on the production server. It does not expose API keys or change subscriptions."}
+        </p>
+      </div>
+    </section></details>
+
   </div>;
 }
