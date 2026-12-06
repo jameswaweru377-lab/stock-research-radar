@@ -22,14 +22,15 @@ export async function boundedText(response:Response,limit:number){
  try{for(;;){const item=await reader.read();if(item.done)return text+decoder.decode();bytes+=item.value.byteLength;if(bytes>limit){await reader.cancel();throw Error("Upstream size limit");}text+=decoder.decode(item.value,{stream:true});}}
  finally{reader.releaseLock();}
 }
+export async function loadSecAssociations(env:Env,fetcher:typeof fetch,now:Date):Promise<SecListingAssociation[]>{
+ if(!sharedSecLimiterConfigured(env))return [];
+ const agent=assertSecUserAgent(env.SEC_USER_AGENT);
+ await createSharedSecLimiter(env,(url,init)=>fetchWithoutRedirect(url,init,fetcher))();
+ const response=await fetchWithoutRedirect(SEC_DISCOVERY_URL,{headers:{"User-Agent":agent,Accept:"application/json"},signal:AbortSignal.timeout(10000)},fetcher);
+ return normalizeSecCatalog(JSON.parse(await boundedText(response,2*1024*1024)),now.toISOString()).records;
+}
 async function metadata(env:Env,fetcher:typeof fetch,now:Date){
- let catalog:SecListingAssociation[]=[];const financial=new Map<string,IssuerScreenRecord>();let financialAvailable=false;
- if(sharedSecLimiterConfigured(env)){
-  const agent=assertSecUserAgent(env.SEC_USER_AGENT);
-  await createSharedSecLimiter(env,(url,init)=>fetchWithoutRedirect(url,init,fetcher))();
-  const response=await fetchWithoutRedirect(SEC_DISCOVERY_URL,{headers:{"User-Agent":agent,Accept:"application/json"},signal:AbortSignal.timeout(10000)},fetcher);
-  catalog=normalizeSecCatalog(JSON.parse(await boundedText(response,2*1024*1024)),now.toISOString()).records;
- }
+ const catalog=await loadSecAssociations(env,fetcher,now);const financial=new Map<string,IssuerScreenRecord>();let financialAvailable=false;
  const base=env.SUPABASE_URL?.replace(/\/$/,""),key=env.SUPABASE_PUBLISHABLE_KEY,token=env.RADAR_STUDIO_REPORT_TOKEN;
  if(env.RADAR_STUDIO_REPORT_ENABLED==="true"&&base&&/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(base)&&key&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)&&token&&/^[a-f0-9]{64}$/.test(token)){
   const r=await fetchWithoutRedirect(base+"/rest/v1/rpc/radar_studio_issuer_screen_read",{method:"POST",headers:{apikey:key,"Content-Type":"application/json"},body:JSON.stringify({p_token:token}),signal:AbortSignal.timeout(10000)},fetcher);
