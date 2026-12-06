@@ -27,16 +27,16 @@ type Feed = {
 type FeedProbe = { status: string; latestBarAt: string | null; ageSeconds: number | null };
 type FeedHealth = { status: "ready" | "not-configured" | "unavailable"; checkedAt?: string; iex?: FeedProbe; sip?: FeedProbe; corporateActions?: FeedProbe; reason?: string };
 const tabs: { id: SignalTab; label: string }[] = [
-  { id: "all", label: "All signals" }, { id: "early", label: "Early momentum" },
-  { id: "breakout", label: "Breakouts" }, { id: "extended", label: "Overextended" },
+  { id: "all", label: "All observations" }, { id: "early", label: "Price acceleration observed" },
+  { id: "breakout", label: "Breakouts" }, { id: "extended", label: "Price extension observed" },
   { id: "reversal", label: "Reversals" },
 ];
 const stages = [
-  { number: "01", title: "Unusual activity", detail: "Price or volume moves outside its normal range.", tone: "blue" },
-  { number: "02", title: "Early momentum", detail: "Short-term price acceleration and relative volume agree.", tone: "green" },
-  { number: "03", title: "Observed breakout pattern", detail: "Price clears a recent intraday high with strong participation.", tone: "green" },
-  { number: "04", title: "Overextended", detail: "Distance from VWAP or RSI indicates elevated entry risk.", tone: "amber" },
-  { number: "05", title: "Momentum reversal", detail: "Short-term momentum weakens and price loses its VWAP.", tone: "red" },
+  { number: "01", title: "Volume expansion observed", detail: "Price or volume moves outside its normal range.", tone: "blue" },
+  { number: "02", title: "Price acceleration observed", detail: "Short-term price acceleration and relative volume agree.", tone: "green" },
+  { number: "03", title: "Range crossed", detail: "Price clears a recent intraday high with strong participation.", tone: "green" },
+  { number: "04", title: "Price extension observed", detail: "Distance from VWAP or RSI indicates elevated entry risk.", tone: "amber" },
+  { number: "05", title: "Momentum weakening observed", detail: "Short-term momentum weakens and price loses its VWAP.", tone: "red" },
 ];
 const initialFeed: Feed = { status: "loading", sessionDate: null, researchSummary:[],researchStatus:"loading",outcomes: [], outcomeReadStatus: "loading", scan: null, scanStoreStatus: "loading", scanOverdue: false, marketOpen: false, signals: [], events: [], reason: null, refreshAfterSeconds: 60 };
 const numeric = (value: unknown): number | null => typeof value === "number" && Number.isFinite(value) ? value : null;
@@ -45,8 +45,8 @@ const percent = (value: unknown) => {
   return number === null ? "N/A" : (number >= 0 ? "+" : "") + (number * 100).toFixed(2) + "%";
 };
 const stageLabel = (stage: SignalStage) => ({
-  "unusual-activity": "Unusual activity", "early-momentum": "Early momentum",
-  "confirmed-breakout": "Observed breakout pattern", overextended: "Overextended", "momentum-reversal": "Momentum reversal",
+  "unusual-activity": "Volume expansion observed", "early-momentum": "Price acceleration observed",
+  "confirmed-breakout": "Range crossed", overextended: "Price extension observed", "momentum-reversal": "Momentum weakening observed",
 }[stage]);
 const stageTone = (stage: SignalStage) => stage === "momentum-reversal" ? "red" : stage === "overextended" ? "amber" : stage === "unusual-activity" ? "blue" : "green";
 function StatusDot({ tone = "muted" }: { tone?: string }) {
@@ -208,7 +208,7 @@ export function MomentumRadar() {
       <summary className="cursor-pointer font-semibold text-sm">Historical validation · experimental signals</summary>
       <p className="muted mt-2 text-xs">20 fixed US stocks, Nov 9 to Dec 2, 2026; 17 sessions, 123,520 IEX minute bars. Ten later sessions evaluated against 74,400 delayed consolidated SIP bars. No future data used to score signals.</p>
       <p className="mt-2 text-sm">Assessment coverage: 1,299 / 1,428 → 1,428 / 1,428 in the fixed cohort.</p>
-      <p className="muted mt-2 text-xs">At 15 minutes: 6 of 13 unusual/early observations increased; 1 of 6 reversals decreased, 1 flat; 22 of 34 overextended observations decreased. No confirmed breakouts were observed. This is a small descriptive sample, not a win rate or validated trading strategy. Formulas remain unchanged.</p>
+      <p className="muted mt-2 text-xs">At 15 minutes: 6 of 13 unusual/early observations increased; 1 of 6 reversals decreased, 1 flat; 22 of 34 overextended observations decreased. No range crossings were observed. This is a small descriptive sample, not a win rate or validated trading strategy. Formulas remain unchanged.</p>
     </details>
 
     <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
@@ -227,7 +227,7 @@ export function MomentumRadar() {
 
       <section className="panel p-4">
         <div className="flex items-center justify-between gap-2">
-          <div><h2 className="font-semibold">Recent signal transitions</h2><p className="muted mt-1 text-xs">Duplicate transitions are suppressed within each session. Delayed consolidated 5- and 15-minute marks measure price movement after recording, not executions.</p></div>
+          <div><h2 className="font-semibold">Recent observation transitions</h2><p className="muted mt-1 text-xs">Duplicate transitions are suppressed within each session. Delayed consolidated 5- and 15-minute marks measure price movement after recording, not executions.</p></div>
           <span className="muted text-xs">{alertEvents.length} alert-eligible</span>
         </div>
         {feed.status === "ready" && feed.events.length ? <div className="mt-3 space-y-3">

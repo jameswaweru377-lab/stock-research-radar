@@ -1,0 +1,22 @@
+import {unstable_cache} from "next/cache";
+import {fetchWithoutRedirect} from "@/lib/fetch-without-redirect";
+import {marketSessionOpen,marketSessionDate} from "@/lib/studio/market-session";
+import {riskObservation,openingVolume,type RiskBar} from "./confirmed-risk";
+type Session={date:string;open:string;close:string};
+const ny=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+function utc(date:string,clock:string){let t=Date.parse(date+"T"+clock+":00Z");for(let i=0;i<2;i++){const parts=Object.fromEntries(ny.formatToParts(new Date(t)).map(p=>[p.type,p.value]));const delta=Number(clock.slice(0,2))*60+Number(clock.slice(3))-Number(parts.hour)*60-Number(parts.minute);t+=delta*60000}return t}
+async function request(base:string,pathname:string,params:Record<string,string>){const key=process.env.ALPACA_API_KEY,secret=process.env.ALPACA_API_SECRET;if(!key||!secret)throw Error("Feed unavailable");const url=new URL(pathname,base);for(const [k,v] of Object.entries(params))url.searchParams.set(k,v);const r=await fetchWithoutRedirect(url,{headers:{"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret,Accept:"application/json"},signal:AbortSignal.timeout(8000),cache:"no-store"});if(!r.ok)throw Error("Feed unavailable");return r.json()}
+const calendar=unstable_cache(async(date:string)=>{const start=new Date(Date.parse(date+"T00:00:00Z")-35*86400000).toISOString().slice(0,10);const rows=await request("https://paper-api.alpaca.markets","/v2/calendar",{start,end:date}) as Session[];if(!Array.isArray(rows))throw Error("Calendar unavailable");return rows.sort((a,b)=>a.date.localeCompare(b.date))},["confirmed-risk-calendar-v1"],{revalidate:3600});
+async function bars(symbols:string[],start:number,end:number){const r=await request("https://data.alpaca.markets","/v2/stocks/bars",{symbols:symbols.join(","),feed:"iex",timeframe:"1Min",adjustment:"split",start:new Date(start).toISOString(),end:new Date(end).toISOString(),limit:"10000",sort:"asc"});if(r.next_page_token||!r.bars||typeof r.bars!=="object")throw Error("Incomplete bars");return r.bars as Record<string,RiskBar[]>}
+const historical=unstable_cache(async(symbols:string[],date:string)=>{const sessions=(await calendar(date)).filter(s=>s.date<date).slice(-14);if(sessions.length!==14)throw Error("Insufficient calendar");const values:Record<string,(number|null)[]>={};for(const symbol of symbols)values[symbol]=[];for(const s of sessions){const open=utc(s.date,s.open),data=await bars(symbols,open,open+300000-1);for(const symbol of symbols)values[symbol].push(openingVolume(data[symbol]??[],open))}
+ const prev=sessions.at(-1)!,close=utc(prev.date,prev.close),prior=await bars(symbols,close-60000,close-1);
+ return Object.fromEntries(symbols.map(symbol=>{const v=values[symbol],b=prior[symbol]?.find(x=>Date.parse(x.t)===close-60000);return [symbol,{average:v.every(x=>x!==null)?v.reduce<number>((s,x)=>s+(x??0),0)/14:null,previousClose:b&&Number.isFinite(b.c)&&b.c>0?b.c:null}]}))
+},["confirmed-risk-opening-history-v1"],{revalidate:3600});
+const current=unstable_cache(async(symbols:string[],date:string,minute:number)=>{const session=(await calendar(date)).find(s=>s.date===date);if(!session)throw Error("Calendar unavailable");const open=utc(date,session.open),data=await bars(symbols,open,minute-1);return Object.fromEntries(symbols.map(s=>[s,riskObservation(data[s]??[],open,minute,true)]))},["confirmed-risk-current-v1"],{revalidate:60});
+export async function readRiskObservations(symbols:string[],includeHistory:boolean,now=new Date()){
+ const date=marketSessionDate(now),minute=Math.floor(now.valueOf()/60000)*60000;
+ if(!date||!marketSessionOpen(now))return {status:"unavailable",reason:"Regular session is not live",rows:[],feed:"IEX",asOf:null};
+ const observations=await current(symbols,date,minute),history=includeHistory?await historical(symbols,date).catch(()=>null):null;
+ const rows=symbols.map(symbol=>{const x=observations[symbol],h=history?.[symbol];return {symbol,...x,relativeVolume:x.openingVolume!==null&&h?.average!=null&&h.average>0?x.openingVolume/h.average:null,gap:x.openPrice!==null&&h?.previousClose!=null?100*(x.openPrice/h.previousClose-1):null}});
+ return {status:"ok",rows,feed:"IEX",asOf:new Date(minute).toISOString(),reason:null};
+}
