@@ -11,6 +11,10 @@ try{
   await page.evaluate(()=>document.fonts.ready);
   if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth))throw Error("Horizontal page overflow at "+width);
   await page.screenshot({path:`market-session-screenshots/${width}x${height}.png`});
+  await page.getByText("Filters").click();
+  await page.getByText("Sort by").waitFor();
+  if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth))throw Error("Filter panel overflow at "+width);
+  await page.screenshot({path:`market-session-screenshots/${width}x${height}-filters.png`});
   await page.close();
  }
 }finally{await browser.close();}
