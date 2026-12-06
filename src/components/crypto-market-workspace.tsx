@@ -109,7 +109,7 @@ export function CryptoMarketWorkspace({chartSymbol}: {chartSymbol?:CryptoPair} =
   const liveTrade=streamReady&&isFreshCryptoStreamObservation(stream.latestTradeAt,now);
   const liveQuote=streamReady&&stream.quote!==null&&isFreshCryptoStreamObservation(Date.parse(stream.quote.t),now);
   const liveRecent=liveTrade||liveQuote;
-  const streamLabel=liveRecent?"LIVE · Alpaca US crypto stream":streamReady?"Connected · waiting for fresh observations":stream.connection==="paused"?"Stream paused":stream.connection==="fallback"?"Reconnecting · REST fallback": "Connecting to live stream";
+  const streamLabel=liveRecent?"LIVE · Alpaca US crypto stream":streamReady?"Connected · waiting for fresh observations":stream.connection==="paused"?"Stream paused":stream.connection==="fallback"?"Feed stale · Reconnecting… (REST fallback)": "Connecting to live stream";
   const quoteChange=selected&&!stale(selected.asOf)?selected.changePercent:null;
   async function loadValidationHistory(){
     if(!chartMode||interval!=="1m"||historyLoading)return;

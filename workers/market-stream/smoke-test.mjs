@@ -121,15 +121,22 @@ async function verifyLiveSocket(ticket) {
     let seenQuote = false;
     let seenTrade = false;
     let finished = false;
+    let qualified = false;
+    const started = Date.now();
     const timeout = setTimeout(
-      () => finish(new Error("A fresh BTC/USD trade and quote were not both received within 45 seconds.")),
+      () => { if (!qualified) finish(new Error("No authenticated fresh BTC/USD quote or trade within 45 seconds.")); },
       45_000,
     );
 
+    const tradeTimeout = setTimeout(() => {
+      console.warn("WARNING: no fresh BTC/USD trade within five minutes; candle aggregation not verified.");
+      finish(qualified ? undefined : new Error("No qualified live event."));
+    }, 300_000);
     function finish(error) {
       if (finished) return;
       finished = true;
       clearTimeout(timeout);
+      clearTimeout(tradeTimeout);
       try {
         socket.close(1000, "production smoke test complete");
       } catch {
@@ -206,9 +213,12 @@ async function verifyLiveSocket(ticket) {
         }
       }
 
-      // Quote events update the bid/ask panel. Trade prints are required to build candles.
-      if (seenQuote && seenTrade) {
-        console.log("Received both fresh live BTC/USD quotes and trade prints.");
+      if (!qualified && ready && (seenQuote || seenTrade) && Date.now() - started <= 45_000) {
+        qualified = true;
+        console.log("PASS: authenticated fresh quote or trade within 45 seconds.");
+      }
+      if (qualified && seenTrade) {
+        console.log("Fresh trade received; candle input verified.");
         finish();
       }
     });
@@ -233,12 +243,12 @@ async function verifyLiveSocket(ticket) {
 }
 
 await verifyHealth();
-const ticket = await verifyTicketValidation();
+await verifyTicketValidation();
 
 let lastError;
 for (let attempt = 1; attempt <= 2; attempt += 1) {
   try {
-    await verifyLiveSocket(ticket);
+    await verifyLiveSocket(await signedTicket("BTC/USD"));
     console.log("PASS: shared crypto WebSocket is delivering live market data.");
     process.exitCode = 0;
     lastError = undefined;

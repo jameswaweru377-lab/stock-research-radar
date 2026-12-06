@@ -14,10 +14,12 @@ export function useCryptoStream(symbol:CryptoPair,enabled:boolean){
  useEffect(()=>{
   if(!enabled)return;
   let disposed=false,attempt=0,epoch=0,stream:WebSocket|undefined,controller:AbortController|undefined;
+  let upstreamPolicy=false;
+  let freshness:ReturnType<typeof setTimeout>|undefined;
   let retry:ReturnType<typeof setTimeout>|undefined,timeout:ReturnType<typeof setTimeout>|undefined;
   const update=(patch:Partial<StreamState>)=>{if(!disposed)setState(old=>({...(old.symbol===symbol?old:initial(symbol)),...patch}));};
   function stop(){
-   epoch++;
+   epoch++;if(freshness)clearTimeout(freshness);freshness=undefined;
    if(retry)clearTimeout(retry);retry=undefined;
    if(timeout)clearTimeout(timeout);timeout=undefined;
    controller?.abort();controller=undefined;
@@ -28,10 +30,11 @@ export function useCryptoStream(symbol:CryptoPair,enabled:boolean){
    if(disposed)return;
    stop();update({connection:"fallback",reason});
    if(document.visibilityState==="visible"){
-    const delay=Math.min(30000,2000*2**Math.min(attempt++,4));
+    const delay=[1000,2000,5000,10000,30000][Math.min(attempt++,4)];
     retry=setTimeout(()=>{retry=undefined;void connect();},delay);
    }
   }
+  function armFreshness(){if(freshness)clearTimeout(freshness);freshness=setTimeout(()=>{if(!upstreamPolicy)update({connection:"fallback",reason:"Feed stale: no fresh market update for 15 seconds."});},15000);}
   async function connect(){
    if(disposed||document.visibilityState!=="visible")return;
    const generation=++epoch;
@@ -55,15 +58,16 @@ export function useCryptoStream(symbol:CryptoPair,enabled:boolean){
      try{
       const msg=JSON.parse(String(event.data));
       if(msg.type==="ready"&&msg.symbol===symbol){
-       if(timeout)clearTimeout(timeout);timeout=undefined;attempt=0;
-       update({connection:"ready",reason:null});return;
+       if(timeout)clearTimeout(timeout);timeout=undefined;
+       if(!upstreamPolicy)update({connection:"ready",reason:null});armFreshness();return;
       }
-      if(msg.type==="stream-error"){fallback(typeof msg.reason==="string"?msg.reason:"Crypto stream unavailable.");return;}
+      if(msg.type==="stream-error"){if(timeout)clearTimeout(timeout);timeout=undefined;if(msg.source==="alpaca"&&[401,402,406,409].includes(Number(msg.code)))upstreamPolicy=true;if(!upstreamPolicy||msg.source==="alpaca")update({connection:"fallback",reason:typeof msg.reason==="string"?msg.reason:"Crypto stream unavailable."});return;}
       const t=msg.data;
       if(!t||typeof t.t!=="string"||!Number.isFinite(Date.parse(t.t)))return;
       const receivedAt=Date.now();
       const observedAt=Date.parse(t.t);
       if(observedAt>receivedAt)return;
+      if(receivedAt-observedAt<15000&&((msg.type==="trade"&&positive(t.p)&&positive(t.s))||(msg.type==="quote"&&positive(t.bp)&&positive(t.ap)&&t.ap>=t.bp))){attempt=0;upstreamPolicy=false;armFreshness();update({connection:"ready",reason:null});}
       if(msg.type==="trade"&&positive(t.p)&&positive(t.s))setState(old=>{
        const current=old.symbol===symbol?old:initial(symbol);
        return {...current,latestTradeAt:Math.max(current.latestTradeAt??0,observedAt),trades:[...current.trades,{t:t.t,p:t.p,s:t.s}].slice(-10000)};

@@ -6,17 +6,27 @@ on:
       - "workers/market-stream/**"
       - ".github/workflows/deploy-market-stream.yml"
   workflow_dispatch:
+    inputs:
+      plumbing_test:
+        description: "Run the 60-minute test-only crypto plumbing check"
+        type: boolean
+        default: false
+      deploy_stream_for_test:
+        description: "Deploy only the shared stream Worker before the test (never deploy the app)"
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
       - name: Deploy shared Durable Object market stream
+        if: ${{ !inputs.plumbing_test || inputs.deploy_stream_for_test }}
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -35,9 +45,32 @@ jobs:
         with:
           node-version: "24"
       - name: Verify deployed BTC/USD crypto WebSocket
+        if: ${{ !inputs.plumbing_test }}
         run: node smoke-test.mjs
         working-directory: workers/market-stream
         env:
           ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
           MARKET_STREAM_SIGNING_SECRET: ${{ secrets.ALPACA_API_SECRET }}
           MARKET_STREAM_WORKER_URL: https://radar-market-stream.jameswaweru377.workers.dev/connect
+
+      - name: Checkout exact risk calculation from draft PR 161
+        if: ${{ inputs.plumbing_test }}
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 16af8387c89b995949aac1a71518df2cfb68886a
+          path: risk-test-source
+          persist-credentials: false
+      - name: Test-only BTC and ETH closed-minute plumbing (60 minutes)
+        if: ${{ inputs.plumbing_test }}
+        run: |
+          set -o pipefail
+          node workers/market-stream/crypto-plumbing-test.mjs | tee crypto-plumbing-test.jsonl
+        env:
+          MARKET_STREAM_SIGNING_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          MARKET_STREAM_WORKER_URL: https://radar-market-stream.jameswaweru377.workers.dev/connect
+      - name: Attach test log
+        if: ${{ always() && inputs.plumbing_test }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: crypto-plumbing-test
+          path: crypto-plumbing-test.jsonl
