@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useEffect,useRef,useState } from "react";
+import { memo,useEffect,useState } from "react";
 import { CompanyLogo } from "./company-logo";
 import { ChartCommandIcon } from "./chart-command-icon";
 import { BeforeYouBuy } from "./confirmed-risk-observations";
 import { useSymbolResearch, symbolIdentity, displayPrice,movement,signedValue,compactNumber,SymbolFacts,symbolFacts,PerformanceChips,UpcomingEarnings } from "./symbol-research";
-import {watchPriceFlash} from "../lib/market/watchlist-quote-feedback";
+import {CalmPrice} from "./calm-price";
+import {useCalmFields} from "./use-calm-fields";
 import type { DisplayQuote } from "../lib/market/display-quote";
 import { type CryptoQuote } from "../lib/market/crypto-market";
 import { toggleWatchlist } from "../lib/use-watchlist";
@@ -18,19 +19,12 @@ export function visibleWatchSymbols(_symbol:string,watchlist:readonly string[],p
  return watchlist.slice(page*watchPageSize,(page+1)*watchPageSize);
 }
 export function WatchQuotePrice({quote,loading}:{quote?:DisplayQuote;loading:boolean}){
- const previous=useRef<Pick<DisplayQuote,"date"|"price">|undefined>(undefined);
- const [flash,setFlash]=useState<{direction:"up"|"down";key:string}|null>(null);
- const date=quote?.date,price=quote?.price;
- useEffect(()=>{
-  const next=date&&price!==undefined?{date,price}:undefined;
-  const direction=watchPriceFlash(previous.current,next);previous.current=next;
-  if(!direction)return;
-  const frame=requestAnimationFrame(()=>setFlash({direction,key:date+":"+price}));
-  return()=>cancelAnimationFrame(frame);
- },[date,price]);
- if(!quote&&loading)return <span className="radar-watch-skeleton" role="status" aria-label="Loading quote"/>;
- return <span title={quote?"SIP session "+quote.date:"Unavailable"}><span key={date+":"+price} data-watch-flash={flash?.key===date+":"+price?flash.direction:undefined}>{quote?displayPrice(quote.price):"—"}</span></span>;
+ return <CalmPrice price={quote?.price} asOf={quote?.date} loading={loading}/>;
 }
+const WatchRow=memo(function WatchRow({symbol,active,price,date,change,percent,loading}:{symbol:string;active:boolean;price?:number;date?:string;change?:number|null;percent?:number|null;loading:boolean}){
+ const value=useCalmFields({price,date,change,percent});
+ return <Link href={"/chart/"+encodeURIComponent(symbol)} prefetch={false} className="radar-panel-watch-row" aria-current={active?"page":undefined}><span><CompanyLogo symbol={symbol} size={18}/><b>{symbol}</b></span><CalmPrice price={value.price} asOf={value.date} loading={loading}/><span data-move={movement(value.change)}>{signedValue(value.change)}</span><span data-move={movement(value.percent)}>{signedValue(value.percent,"%")}</span></Link>;
+});
 export function ChartResearchPanel({symbol,watchlist,page,setPage,quotes,watchQuoteStatus="ready",onClose,width,setWidth,now,cryptoDetails,stockResearch,stockBidAsk,forming,chartPriceNow}:{
  symbol:string;watchlist:readonly string[];page:number;setPage:(n:number)=>void;quotes:Record<string,DisplayQuote>;watchQuoteStatus?:"ready"|"loading"|"unavailable";onClose:()=>void;width:number;setWidth:(n:number)=>void;cryptoQuotes?:readonly CryptoQuote[];now:number;cryptoDetails?:React.ReactNode;stockResearch?:React.ReactNode;chartPriceNow?:number;forming?:import("../lib/market/forming-minute").FormingMinute|null;stockBidAsk?:{bid:number;ask:number;asOf:string}|null;
 }){
@@ -45,7 +39,9 @@ export function ChartResearchPanel({symbol,watchlist,page,setPage,quotes,watchQu
  const range=quote&&day?.timestamp.slice(0,10)===quote.date&&day.high>=day.low&&day.low>0?day:null;
  const marker=range&&quote?(range.high===range.low?50:Math.max(0,Math.min(100,100*(quote.price-range.low)/(range.high-range.low)))):null;
  const currentList=watchlist.slice(page*watchPageSize,(page+1)*watchPageSize);
- const row=(s:string)=>{const q=quotes[s];return <Link key={s} href={"/chart/"+encodeURIComponent(s)} prefetch={false} className="radar-panel-watch-row" aria-current={s===symbol?"page":undefined}><span><CompanyLogo symbol={s} size={18}/><b>{s}</b></span><WatchQuotePrice quote={q} loading={watchQuoteStatus==="loading"}/>{!q&&watchQuoteStatus==="loading"?<><span className="radar-watch-skeleton" aria-hidden="true"/><span className="radar-watch-skeleton" aria-hidden="true"/></>:<><span data-move={movement(q?.change)}>{signedValue(q?.change)}</span><span data-move={movement(q?.changePercent)}>{signedValue(q?.changePercent,"%")}</span></>}</Link>;};
+ const row=(s:string)=>{const q=quotes[s];return <WatchRow key={s} symbol={s} active={s===symbol} price={q?.price} date={q?.date} change={q?.change} percent={q?.changePercent} loading={watchQuoteStatus==="loading"}/>;};
+ const stable=useCalmFields({price:chartPriceNow??quote?.price,bid:stockBidAsk?.bid,ask:stockBidAsk?.ask,asOf:stockBidAsk?.asOf,change:quote?.change,percent:quote?.changePercent});
+
  return <aside className="radar-research-widget" aria-label="Watchlist and symbol details" style={{width}}>
    <div className="radar-widget-width-handle" role="separator" aria-label="Resize details panel" aria-orientation="vertical" tabIndex={0} onKeyDown={e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();setWidth(Math.max(260,Math.min(480,width+(e.key==="ArrowLeft"?10:-10))));}}} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))setWidth(Math.max(260,Math.min(480,window.innerWidth-e.clientX-45)));}}/>
    <div className="radar-widget-watch" style={{flexBasis:watchOpen?(detailOpen?split+"%":"100%"):"38px",flexGrow:watchOpen&&!detailOpen?1:0}}>
@@ -63,9 +59,9 @@ export function ChartResearchPanel({symbol,watchlist,page,setPage,quotes,watchQu
     {crypto?cryptoDetails:<><div className="radar-widget-symbol"><CompanyLogo symbol={symbol} size={24}/><strong>{symbol}</strong></div>
      <p>{identity.name}{identity.exchange?" · "+identity.exchange:""}</p>
      {(identity.sector||identity.industry)&&<p className="muted"><Link href={"/market-analysis?q="+encodeURIComponent(identity.sector??identity.industry??"")}>{identity.sector??identity.industry}</Link>{identity.sector&&identity.industry?" · "+identity.industry:""}</p>}
-     <div className="radar-widget-price"><strong>{chartPriceNow!==undefined?displayPrice(chartPriceNow):quote?displayPrice(quote.price):"Unavailable"}</strong><span>USD</span>{quote&&<span data-move={movement(quote.change)}>{signedValue(quote.change)} {signedValue(quote.changePercent,"%")}</span>}</div>
+     <div className="radar-widget-price"><strong><CalmPrice price={stable.price}/></strong><span>USD</span>{stable.change!=null&&<span data-move={movement(stable.change)}>{signedValue(stable.change)} {signedValue(stable.percent,"%")}</span>}</div>
      <p className="muted">{forming?"Provisional IEX "+forming.kind:chartPriceNow!==undefined?"Last observed chart candle":status} <span title={forming?"Provisional observation at "+new Date(forming.asOf).toISOString():chartPriceNow!==undefined?"Last chart candle":quote?"Completed SIP session "+quote.date:"SIP quote unavailable"} aria-label="Price source">ⓘ</span></p>
-     <p className="tabular-nums" title={stockBidAsk?"Latest observed Alpaca quote at "+stockBidAsk.asOf:"Quote unavailable"}>Bid × Ask · Spread: {stockBidAsk?displayPrice(stockBidAsk.bid)+" × "+displayPrice(stockBidAsk.ask)+" · "+displayPrice(stockBidAsk.ask-stockBidAsk.bid):"Unavailable"}</p>
+     <p className="tabular-nums" title={stockBidAsk?"Latest observed Alpaca quote at "+stockBidAsk.asOf:"Quote unavailable"}>Bid × Ask · Spread: {stable.bid!==undefined&&stable.ask!==undefined?displayPrice(stable.bid)+" × "+displayPrice(stable.ask)+" · "+displayPrice(stable.ask-stable.bid)+(stockBidAsk?"":" (last observed)"):"Unavailable"}</p>
      <p>Volume: {quote?compactNumber(quote.volume):"Unavailable"}</p>
      <div title="Completed split-adjusted SIP daily range"><span>Day range ⓘ</span>{range&&marker!==null?<><div role="img" aria-label={"Day range "+displayPrice(range.low)+" to "+displayPrice(range.high)+", close "+displayPrice(quote?.price)} style={{position:"relative",height:5,background:"var(--line)",margin:"8px 0"}}><span style={{position:"absolute",height:11,width:3,top:-3,background:"var(--ink)",left:marker+"%"}}/></div><div style={{display:"flex",justifyContent:"space-between"}}><span>{displayPrice(range.low)}</span><span>{displayPrice(range.high)}</span></div></>:<p>Unavailable</p>}</div>
      <BeforeYouBuy symbol={symbol}/>
