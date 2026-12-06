@@ -15,9 +15,42 @@ type ViewState = { result: MarketMoversResult | null; loading: boolean; error: s
 const compact = (value: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 const time = (value: string | null) => value ? new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Nairobi", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" }).format(new Date(value)) : "Unavailable";
 
+export function MoversControls({ query, showSpecial, onQueryChange, onShowSpecialChange }: {
+  query: string;
+  showSpecial: boolean;
+  onQueryChange: (value: string) => void;
+  onShowSpecialChange: (value: boolean) => void;
+}) {
+  return <div className="terminal-movers-controls">
+    <label className="terminal-movers-search">
+      <span className="sr-only">Search movers</span>
+      <input type="search" aria-label="Filter ranked securities" placeholder="Filter ticker or company"
+        className="control terminal-theme-control" value={query} onChange={event => onQueryChange(event.target.value)}/>
+    </label>
+    <details className="terminal-movers-filter">
+      <summary className="terminal-movers-filter-trigger" aria-label="Mover filters" title="Mover filters">
+        <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 4h14l-5.5 6.2v4.3l-3 1.5v-5.8L3 4z"/>
+        </svg>
+        <span>Filter</span>
+        <span className="terminal-movers-filter-chevron" aria-hidden="true">⌄</span>
+      </summary>
+      <div className="terminal-movers-filter-panel">
+        <label className="terminal-movers-filter-option">
+          <input type="checkbox" checked={showSpecial} onChange={event => onShowSpecialChange(event.target.checked)}/>
+          <span>
+            <strong>Show warrants and rights</strong>
+            <small>Also includes units and securities under $1.</small>
+          </span>
+        </label>
+      </div>
+    </details>
+  </div>;
+}
+
 export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { title: string; rows: MarketMover[]; feed: "IEX" | "SIP"; windowAsOf?: string; windowFeed?: string }) {
   const { format } = useCurrency();
-  const visibleWindows=moverWindows.filter(([minutes])=>rows.some(row=>Number.isFinite(row.windowMoves?.[minutes])));
+  const visibleWindows = moverWindows;
   return <section className="panel overflow-hidden" aria-label={title}>
     <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-3 py-3 sm:px-4">
       <h2 className="font-semibold text-sm">{title}</h2>
@@ -135,7 +168,6 @@ export function MarketMovers() {
       {result?.status === "ok" && (!extendedView || isExtendedFresh) &&
         <p className="muted text-xs">Session {sessionLabel.toLowerCase()} · {gainers.length} gainers · {losers.length} losers</p>}
     </div>
-    <label className="radar-movers-toggle"><input type="checkbox" checked={showSpecial} onChange={event=>setShowSpecial(event.target.checked)}/> Show warrants/rights <small className="muted">(also units and under $1)</small></label>
     {state.error && result?.status==="ok" && <p role="status" className="muted text-xs">Refresh failed. Showing the last retrieved ranking.</p>}
     {extendedView && !isExtendedFresh ? <section className="panel p-4" role="status">
       <p className="muted text-sm">{currentSession === "regular" || currentSession === "closed"
@@ -143,7 +175,7 @@ export function MarketMovers() {
         : result?.reason ?? "Waiting for extended-hours observations."}</p>
       <Link className="terminal-paper-trade mt-3" href="/market-analysis?mode=extended">Browse extended-hours listings</Link>
     </section> : result?.status === "ok" ? <>
-      <input type="search" aria-label="Filter ranked securities" placeholder="Filter ticker or company" className="control terminal-theme-control w-full sm:w-64" value={query} onChange={event=>setQuery(event.target.value)}/>
+      <MoversControls query={query} showSpecial={showSpecial} onQueryChange={setQuery} onShowSpecialChange={setShowSpecial}/>
       <MoversTable title={extendedView?"Extended-hours movers":side==="gainer"?"Top gainers":"Top losers"} rows={selected.map(row=>({...row,windowMoves:movesBySymbol.get(row.symbol)}))} feed={result.feed} windowAsOf={matchingWindows?.windowAsOf} windowFeed={matchingWindows?.windowFeed}/>
     </> : <section className="panel p-4" role="status">
       {state.loading ? <div className="radar-skeleton" aria-label="Loading market movers"/> : <p className="font-semibold text-sm">Market movers unavailable</p>}
