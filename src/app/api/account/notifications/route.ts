@@ -35,7 +35,7 @@ async function handle(request:Request,write:boolean){
   const raw=new URL(request.url).searchParams.get("page")??"0";
   if(!/^\d{1,4}$/.test(raw))return json({error:"Invalid page"},400);
   const countQuery=new URLSearchParams(query);countQuery.set("read_at","is.null");countQuery.set("select","id");
-  query.set("select","id,kind,symbol,title,body,url,created_at,read_at,delivered_push_at,delivered_telegram_at,data");
+  query.set("select","id,kind,symbol,title,body,url,created_at,read_at,delivered_push_at,delivered_telegram_at,telegram_status,data");
   query.set("order","created_at.desc,id.desc");query.set("limit","25");query.set("offset",String(Number(raw)*25));
   const [rows,count]=await Promise.all([call(query),call(countQuery,{method:"HEAD",headers:{Prefer:"count=exact",Range:"0-0"}})]);
   const unread=count.headers.get("content-range")?.split("/").at(-1);
