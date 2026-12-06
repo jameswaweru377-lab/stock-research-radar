@@ -32,3 +32,15 @@ describe("advanced research chart",()=>{
   expect(html).not.toContain("BTC/USD candles price chart");
  });
 });
+
+it("keeps the complete full-chart toolbar, status tooltip and collapsed paper panel in the workspace",()=>{
+ const html=renderToStaticMarkup(<RadarPriceChart bars={bars} symbol="CCTG" interval="1m" fullWorkspace compactStock sourceStatus="Alpaca SIP history" legend={<strong>CCTG · 1 · NASDAQ</strong>} footerStatus={<span>Verified feed coverage</span>}/>);
+ expect(html).toContain('aria-label="Chart toolbar"');
+ expect(html).toContain('radar-chart-overlay-legend');
+ expect(html).toContain('CCTG · 1 · NASDAQ');
+ expect(html).toContain('aria-label="Data status and coverage"');
+ expect(html).toContain('radar-paper-tab');
+ expect(html).toContain('Verified feed coverage');
+ expect(html).not.toContain('radar-chart-footer-status');
+ expect(html).not.toContain('Undo last drawing');
+});

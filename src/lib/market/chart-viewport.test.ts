@@ -119,3 +119,9 @@ describe("pannable chart history",()=>{
   expect(pannableChartWindow(bars,movePannableChartWindow(bars,null,240,-9999),240).bars).toEqual(bars.slice(0,1));
  });
 });
+
+it("overlays volume on the main price pane of a full workspace",()=>{
+ const geometry=chartGeometry(750,520,true,0,false,true);
+ expect(geometry.priceBottom).toBe(geometry.volumeBottom);
+ expect(geometry.finalBottom).toBe(494);
+});

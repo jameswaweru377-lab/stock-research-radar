@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { fetchWithoutRedirect } from "../fetch-without-redirect";
-import { cryptoPairs, cryptoSource, cryptoChartWindow, isFastCryptoInterval, normalizeCryptoSnapshots, normalizeCryptoChart, normalizeCryptoQuotes, type CryptoPair, type CryptoInterval, type CryptoReading } from "./crypto-market";
+import { cryptoPairs, cryptoSource, cryptoChartWindow, cryptoBarLimit, cryptoTimeframe, completedCryptoBoundary, longCryptoInterval, isFastCryptoInterval, normalizeCryptoSnapshots, normalizeCryptoChart, normalizeCryptoQuotes, type CryptoPair, type CryptoInterval, type CryptoReading } from "./crypto-market";
 
 const base = "https://data.alpaca.markets/v1beta3/crypto/us/";
 class CryptoProviderError extends Error {
@@ -85,18 +85,19 @@ async function readCryptoQuoteHistory(symbol:CryptoPair,interval:CryptoInterval,
  const bounded=historyMs<15*60_000||baseData.bounded||recentData.bounded;
  return {quotes:{[symbol]:[...baseData.items,...recentData.items]},...(bounded?{next_page_token:"bounded"}:{}),rateLimited:baseData.rateLimited||recentData.rateLimited};
 }
+const cachedLongBars=unstable_cache((symbol:CryptoPair,interval:CryptoInterval,boundary:number)=>provider("bars",{symbols:symbol,...cryptoChartWindow(interval,boundary+1),end:new Date(boundary).toISOString(),sort:"desc",limit:String(cryptoBarLimit(interval)+5),timeframe:cryptoTimeframe(interval)},fetch),["crypto-long-chart-v1"],{revalidate:300});
 export async function readCryptoMarket(symbol: CryptoPair, interval: CryptoInterval, fetcher: typeof fetch = fetch, clock: () => number = Date.now, includeChart = true): Promise<CryptoReading> {
   const start = clock();
   const fast = isFastCryptoInterval(interval);
-  const through = fast ? start : Math.floor(start / 60_000) * 60_000 - 1;
-  const timeframe = interval === "1h" ? "1Hour" : interval.slice(0,-1)+"Min";
+  const through = fast ? start : interval==="4h"&&fetcher===fetch?Math.floor(start/300_000)*300_000-1:completedCryptoBoundary(interval,start);
+  const timeframe = cryptoTimeframe(interval);
   const quoteCandles=interval.endsWith("s");
   const [snapshotResult, chartResult, historyQuoteResult] = await Promise.allSettled([
     provider("snapshots", {symbols:cryptoPairs.map(p=>p.symbol).join(",")}, fetcher),
-    includeChart ? provider(fast ? "trades" : "bars", {
-      symbols:symbol, ...cryptoChartWindow(interval, start), end:new Date(through).toISOString(), sort:"desc", limit:fast?(quoteCandles?"10000":"2000"):"125",
+    includeChart ? (longCryptoInterval(interval)&&fetcher===fetch?cachedLongBars(symbol,interval,through):provider(fast ? "trades" : "bars", {
+      symbols:symbol, ...cryptoChartWindow(interval, start), end:new Date(through).toISOString(), sort:"desc", limit:fast?(quoteCandles?"10000":"2000"):String(cryptoBarLimit(interval)+5),
       ...(!fast ? {timeframe} : {}),
-    }, fetcher) : Promise.resolve(null),
+    }, fetcher)) : Promise.resolve(null),
     includeChart && quoteCandles ? readCryptoQuoteHistory(symbol,interval,start,fetcher) : Promise.resolve(null),
   ]);
   const now = clock();

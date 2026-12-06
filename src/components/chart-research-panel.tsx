@@ -16,8 +16,8 @@ export const watchPageSize=24;
 export function visibleWatchSymbols(_symbol:string,watchlist:readonly string[],page:number){
  return watchlist.slice(page*watchPageSize,(page+1)*watchPageSize);
 }
-export function ChartResearchPanel({symbol,watchlist,page,setPage,quotes,onClose,width,setWidth,now,cryptoDetails}:{
- symbol:string;watchlist:readonly string[];page:number;setPage:(n:number)=>void;quotes:Record<string,DisplayQuote>;onClose:()=>void;width:number;setWidth:(n:number)=>void;cryptoQuotes?:readonly CryptoQuote[];now:number;cryptoDetails?:React.ReactNode;
+export function ChartResearchPanel({symbol,watchlist,page,setPage,quotes,onClose,width,setWidth,now,cryptoDetails,stockResearch}:{
+ symbol:string;watchlist:readonly string[];page:number;setPage:(n:number)=>void;quotes:Record<string,DisplayQuote>;onClose:()=>void;width:number;setWidth:(n:number)=>void;cryptoQuotes?:readonly CryptoQuote[];now:number;cryptoDetails?:React.ReactNode;stockResearch?:React.ReactNode;
 }){
  const [split,setSplit]=useState(48),[watchOpen,setWatchOpen]=useState(false),[detailOpen,setDetailOpen]=useState(true),[add,setAdd]=useState(""),[message,setMessage]=useState("");
  useEffect(()=>{const id=requestAnimationFrame(()=>{try{const v=Number(localStorage.getItem("radar.chart.panel.split"));if(v>=20&&v<=80)setSplit(v);setWatchOpen(localStorage.getItem("radar.chart.watch.open")==="true");}catch{}});return()=>cancelAnimationFrame(id);},[]);
@@ -51,7 +51,7 @@ export function ChartResearchPanel({symbol,watchlist,page,setPage,quotes,onClose
      <BeforeYouBuy symbol={symbol}/>
      <section><h3>Key stats</h3><UpcomingEarnings symbol={symbol}/><SymbolFacts facts={symbolFacts(detail?.sec,quote)}/></section>
      {!!detail?.bars.length&&<section><h3>Performance</h3><PerformanceChips bars={detail.bars} source={detail.source}/></section>}
-     {identity.cik&&<section><h3>Profile</h3><SymbolFacts facts={[{label:"SEC CIK",value:identity.cik}]}/></section>}
+     {stockResearch}{identity.cik&&<section><h3>Profile</h3><SymbolFacts facts={[{label:"SEC CIK",value:identity.cik}]}/></section>}
     </>}
     </div>}
    </div>

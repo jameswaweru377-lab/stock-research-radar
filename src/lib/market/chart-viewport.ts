@@ -1,9 +1,9 @@
 import type { ChartBar } from "./chart-intervals";
 
 /** Work in CSS pixels, not a scaled desktop canvas. */
-export function chartGeometry(width:number,height:number,volume:boolean,indicatorPanels=0,fastInterval=false) {
-  const left=10, right=Math.max(left+1,width-(width<480?86:104)), top=16;
-  const finalBottom=height-34;
+export function chartGeometry(width:number,height:number,volume:boolean,indicatorPanels=0,fastInterval=false,overlayVolume=false) {
+  const left=10, right=Math.max(left+1,width-(overlayVolume?(width<480?72:82):(width<480?86:104))), top=16;
+  const finalBottom=height-(overlayVolume?26:34);
   // Second/tick charts need the price pane to dominate. Keep volume and
   // oscillator panes available, but do not let them compress the candles.
   const indicatorHeight=fastInterval
@@ -13,7 +13,7 @@ export function chartGeometry(width:number,height:number,volume:boolean,indicato
   const volumeHeight=fastInterval
     ? Math.max(38,Math.min(68,Math.round(height*.10)))
     : Math.max(48,Math.min(132,Math.round(height*.20)));
-  const priceBottom=volume?volumeBottom-volumeHeight:volumeBottom;
+  const priceBottom=volume&&!overlayVolume?volumeBottom-volumeHeight:volumeBottom;
   const candleSpacing = fastInterval ? 8 : 8.5;
   return {width,height,left,right,top,priceBottom,volumeBottom,finalBottom,indicatorHeight,capacity:Math.max(8,Math.floor((right-left)/candleSpacing))};
  }

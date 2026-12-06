@@ -354,3 +354,122 @@
 .radar-market-table [data-move=up]{color:var(--green)}
 .radar-market-table [data-move=down]{color:var(--terracotta)}
 @media(max-width:700px){.radar-main .terminal-market-listings-table.radar-market-table{width:calc(535px + var(--market-optional-columns,0) * 108px)}.radar-main .terminal-market-listings-table.radar-market-table th:nth-child(1){width:138px}.radar-main .terminal-market-listings-table.radar-market-table th:nth-child(2){width:150px}}
+
+/* Full chart: fixed viewport budget, with the Radar navigation retained.
+   The plot and the panels own their available space; nothing adds page height. */
+.radar-shell[data-chart-shell="true"] { height:100dvh; min-height:0; overflow:hidden; }
+.radar-shell[data-chart-shell="true"] > .sage-content { height:100dvh; min-height:0; overflow:hidden; }
+.radar-full-chart { height:100%; min-height:0; overflow:hidden; }
+.radar-full-chart :is(.radar-redesign-page,.radar-chart-panel) { height:100%; min-height:0; margin:0; padding:0; gap:0; border:0; }
+.radar-full-chart .radar-chart-panel { overflow:hidden; }
+.radar-full-chart [data-full-workspace="true"] { height:100%; min-height:0!important; overflow:hidden; border:0; display:flex; flex-direction:column; }
+.radar-full-chart [data-full-workspace="true"] > .radar-chart-main-tools { flex:0 0 38px; min-height:38px; height:38px; padding:0 4px; margin:0; background:var(--panel); align-items:center; justify-content:space-between; gap:0; flex-wrap:nowrap; }
+.radar-full-chart .radar-compact-toolbar :is(.radar-chart-command-leading,.radar-compact-right) { display:flex; align-items:center; flex-wrap:nowrap; gap:0; flex:none; width:auto; min-width:0; }
+.radar-full-chart .radar-compact-toolbar .radar-compact-right { margin-left:auto; }
+.radar-full-chart .radar-compact-toolbar :is(button,summary,a,.radar-icon-style-control) { border:0; box-shadow:none; background:transparent; min-width:0; min-height:34px; height:34px; padding:0 7px; gap:4px; border-radius:6px; font-weight:500; align-items:center; display:inline-flex; justify-content:center; flex:none; font-size:13px; white-space:nowrap; }
+.radar-full-chart .radar-compact-toolbar :is(button,summary,a):is(:hover,:focus-visible,[aria-pressed="true"]) { background:var(--surface); color:var(--ink); }
+.radar-full-chart .radar-compact-toolbar :is(button,summary,a,.radar-icon-style-control)>svg { width:20px; height:20px; flex:none; }
+.radar-full-chart .radar-compact-toolbar .radar-command-label { display:inline-block; white-space:nowrap; }
+.radar-full-chart .radar-tool-separator { display:block; flex:0 0 1px; align-self:center; width:1px; height:22px; background:var(--line); margin:0 4px; }
+.radar-full-chart .radar-compact-toolbar .radar-symbol-search-compact { width:128px; margin:0; }
+.radar-full-chart .radar-compact-toolbar .radar-symbol-search-compact > div { display:flex; align-items:center; min-height:28px!important; height:28px; border:0!important; border-radius:16px!important; background:var(--surface)!important; padding:0 6px; }
+.radar-full-chart .radar-compact-toolbar .radar-symbol-search-compact input { min-width:0; width:100%; height:26px; padding:0 4px; font-weight:650; }
+.radar-full-chart .radar-compact-toolbar .radar-symbol-search-compact button { min-height:24px; height:24px; padding:0 2px; }
+.radar-full-chart .radar-compact-toolbar .radar-chart-intervals { display:flex; gap:0; align-items:center; flex:none; }
+.radar-full-chart .radar-compact-toolbar .radar-chart-intervals select { appearance:none; background:transparent; color:var(--ink); border:0!important; padding:0 5px!important; height:34px!important; min-height:34px!important; width:auto; max-width:62px; font-size:13px; }
+.radar-full-chart .radar-compact-toolbar .radar-chart-intervals .radar-interval-menu > summary { padding:0 2px; }
+.radar-full-chart .radar-compact-toolbar .radar-interval-menu > summary:after,.radar-full-chart .radar-compact-toolbar .radar-snapshot-menu > summary:after,.radar-full-chart .radar-compact-toolbar .radar-appearance-menu > summary:after { display:none; }
+.radar-full-chart .radar-icon-style-control { position:relative; width:36px; cursor:pointer; }
+.radar-full-chart .radar-icon-style-control select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.radar-full-chart .radar-icon-style-control:hover,.radar-full-chart .radar-icon-style-control:focus-within { background:var(--surface); }
+.radar-full-chart .radar-compact-toolbar .radar-indicator-chevron { padding:0 3px; width:15px; }
+.radar-full-chart .radar-layout-name { max-width:90px; overflow:hidden; text-overflow:ellipsis; }
+.radar-full-chart .radar-compact-toolbar .radar-compact-overflow { display:none; }
+.radar-full-chart [data-full-workspace="true"] > .radar-indicator-picker { flex:none; max-height:120px; overflow:auto; font-size:12px; position:absolute; top:38px; left:135px; right:auto; width:min(540px,calc(100% - 155px)); background:var(--panel); z-index:25; border:1px solid var(--line); border-radius:6px; padding:8px; box-shadow:0 6px 18px #0004; }
+.radar-full-chart [data-full-workspace="true"] > .radar-replay { flex:none; min-height:32px; font-size:12px; padding:2px 8px; }
+.radar-full-chart [data-full-workspace="true"] .radar-chart-workbench { flex:1 1 0; min-height:0; overflow:hidden; grid-template-rows:minmax(0,1fr); }
+.radar-full-chart [data-full-workspace="true"] .radar-chart-mosaic { height:100%; min-height:0; grid-auto-rows:minmax(0,1fr); align-content:stretch; overflow:hidden; }
+.radar-full-chart [data-full-workspace="true"] .radar-chart-center { display:flex; flex-direction:column; min-height:0; overflow:hidden; }
+.radar-full-chart [data-full-workspace="true"] .radar-chart-graph { flex:1 1 0; min-height:0; height:auto; }
+.radar-full-chart [data-full-workspace="true"] .radar-chart-plot,
+.radar-full-chart [data-full-workspace="true"] .radar-chart-mosaic:not([data-layout="single"]) .radar-chart-plot { flex:1 1 0; height:auto!important; min-height:0!important; width:auto; align-self:stretch; overflow:hidden; }
+.radar-full-chart .radar-chart-svg { width:100%; height:100%; display:block; }
+.radar-full-chart [data-full-workspace="true"] .radar-chart-overlay-legend { position:absolute; z-index:4; left:60px; right:2px; top:6px; pointer-events:none; font-size:12px; font-variant-numeric:tabular-nums; min-width:0; }
+.radar-full-chart .radar-chart-overlay-legend .radar-chart-inset-legend { display:flex; align-items:center; flex-wrap:nowrap; padding:0; gap:5px; white-space:nowrap; min-height:20px; font-size:12px; overflow:hidden; }
+.radar-full-chart .radar-chart-inset-legend > strong { flex:none; font-size:13px; }
+.radar-full-chart .radar-candle-readout { font-size:11px; flex:none; white-space:nowrap; }
+.radar-full-chart .radar-chart-market-chip { display:inline-flex; align-items:center; gap:4px; flex:none; pointer-events:auto; padding:2px 5px; font-size:11px; }
+.radar-full-chart .radar-chart-market-chip i { width:6px; height:6px; border-radius:50%; background:var(--sub); }
+.radar-full-chart .radar-chart-market-chip[data-state="open"] i { background:var(--green); }
+.radar-full-chart .radar-chart-market-chip[data-state="delayed"] i { background:var(--gold); }
+.radar-full-chart .radar-volume-legend,.radar-full-chart .radar-indicator-lines > div { display:flex; align-items:center; gap:5px; height:22px; width:max-content; max-width:100%; pointer-events:auto; border-radius:4px; padding:0 4px; background:color-mix(in srgb,var(--panel) 78%,transparent); }
+.radar-full-chart .radar-indicator-lines > div { font-size:12px; gap:4px; }
+.radar-full-chart .radar-indicator-actions { display:flex; align-items:center; gap:1px; opacity:0; }
+.radar-full-chart .radar-indicator-lines > div:is(:hover,:focus-within) .radar-indicator-actions { opacity:1; }
+.radar-full-chart .radar-volume-legend button { opacity:0; }
+.radar-full-chart .radar-volume-legend:is(:hover,:focus-within) button { opacity:1; }
+.radar-full-chart .radar-indicator-actions button,.radar-full-chart .radar-volume-legend button,.radar-full-chart .radar-collapse-studies { border:0; background:transparent; width:22px; height:20px; display:inline-grid; place-items:center; color:var(--sub); pointer-events:auto; }
+.radar-full-chart .radar-indicator-actions svg,.radar-full-chart .radar-volume-legend svg { width:15px; height:15px; }
+.radar-full-chart .radar-collapse-studies:hover,.radar-full-chart .radar-indicator-actions button:hover { background:var(--surface); border-radius:4px; }
+.radar-full-chart .radar-chart-grid { stroke-dasharray:1 4; stroke-opacity:min(var(--chart-grid-opacity,.35),.42); }
+.radar-full-chart .radar-chart-crosshair { stroke-dasharray:5 4; }
+.radar-full-chart .radar-scale-buttons { position:absolute; bottom:3px; right:5px; display:flex; gap:2px; }
+.radar-full-chart .radar-scale-buttons button,.radar-full-chart .radar-range-right button { font-size:11px; font-weight:500; color:var(--sub); background:none; border:0; border-radius:4px; width:22px; height:24px; }
+.radar-full-chart .radar-scale-buttons button[aria-pressed="true"],.radar-full-chart .radar-range-right button[aria-pressed="true"] { color:var(--accent); }
+.radar-full-chart [data-full-workspace="true"] .radar-chart-drawing-deck { flex:0 0 52px; width:52px; min-height:0; height:auto; flex-wrap:nowrap; overflow-y:auto; overflow-x:hidden; scrollbar-width:none; }
+.radar-full-chart [data-full-workspace="true"] .radar-chart-drawing-deck button { flex:0 0 34px; width:44px; min-height:34px; height:34px; margin:0 3px; border:0; background:transparent; box-shadow:none; color:var(--ink); border-radius:6px; }
+.radar-full-chart [data-full-workspace="true"] .radar-chart-drawing-deck button[aria-pressed="true"],.radar-full-chart [data-full-workspace="true"] .radar-chart-drawing-deck button:hover { background:var(--surface); color:var(--accent); }
+.radar-full-chart [data-full-workspace="true"] .radar-chart-drawing-deck button svg { width:23px; height:23px; }
+.radar-full-chart .radar-chart-drawing-actions { display:flex; flex-direction:column; gap:0; padding:0; margin:0; border:0; width:100%; }
+.radar-full-chart .radar-chart-drawing-actions .radar-tool-separator { height:1px; width:34px; flex:0 0 1px; margin:4px 0; }
+.radar-full-chart [data-full-workspace="true"] .radar-chart-footer { flex:0 0 32px; height:32px; min-height:32px; overflow:visible; padding:0 4px; gap:2px; display:flex; justify-content:flex-start; align-items:center; background:var(--panel); }
+.radar-full-chart .radar-chart-range-deck { gap:0; min-width:0; }
+.radar-full-chart .radar-chart-range-deck button { height:28px; min-height:28px; border:0; background:transparent; padding:0 6px; font-size:12px; border-radius:4px; }
+.radar-full-chart .radar-chart-range-deck button:is([aria-pressed="true"],:hover) { background:var(--surface); color:var(--ink); }
+.radar-full-chart .radar-range-right { min-width:0; display:flex; flex:none; align-items:center; gap:1px; margin-left:auto; }
+.radar-full-chart .radar-range-right :is(summary,button),.radar-full-chart .radar-go-to > summary { min-height:26px; height:26px; padding:0 4px; border:0; background:none; font-size:11px; }
+.radar-full-chart .radar-range-right summary svg,.radar-full-chart .radar-go-to summary svg { width:16px; height:16px; }
+.radar-full-chart :is(.radar-clock-menu,.radar-status-popover,.radar-go-to)>summary:after { display:none; }
+.radar-full-chart .radar-range-right .radar-command-menu>div { position:absolute; top:auto; bottom:calc(100% + 3px); right:0; left:auto; z-index:32; max-height:min(50dvh,300px); overflow:auto; }
+.radar-full-chart .radar-status-popover>div { width:min(360px,75vw); font-size:12px; line-height:1.45; white-space:normal; }
+.radar-full-chart .radar-status-popover .radar-chart-footer-source { margin:0; }
+.radar-full-chart .radar-go-to > div { position:fixed; bottom:70px; left:auto; right:50%; }
+.radar-full-chart .radar-chart-icon-rail :is(a,button) { border:0; background:transparent; box-shadow:none; }
+.radar-full-chart .radar-chart-icon-rail :is(a,button):is(:hover,[aria-pressed="true"]) { background:var(--surface); }
+.radar-full-chart .radar-research-widget { top:38px; bottom:32px; height:auto; min-height:0; }
+.radar-full-chart .radar-research-widget .radar-widget-detail { min-height:0; }
+.radar-full-chart .radar-research-widget .radar-widget-detail-body { flex:1; overflow-y:auto; }
+.radar-full-chart .radar-paper-panel { display:flex; flex-direction:column-reverse; flex:none; background:var(--panel); border-top:1px solid var(--line); z-index:16; }
+.radar-full-chart .radar-paper-tab { height:31px; min-height:31px; font-size:13px; font-weight:600; display:flex; align-items:center; gap:10px; padding:0 12px; text-align:left; }
+.radar-full-chart .radar-paper-placeholder { height:96px; display:grid; place-content:center; color:var(--sub); font-size:13px; }
+.radar-full-chart .radar-chart-panel:has(.radar-paper-tab[aria-expanded="true"]) .radar-research-widget { bottom:128px; }
+.radar-full-chart .radar-chart-focused { height:100dvh!important; overflow:hidden; z-index:100; }
+.radar-full-chart .radar-chart-mosaic .radar-comparison-pane { min-height:0; overflow:hidden; display:flex; flex-direction:column; }
+.radar-full-chart .radar-comparison-pane .radar-chart-surface { min-height:0!important; display:flex; flex-direction:column; flex:1; overflow:hidden; }
+.radar-full-chart .radar-comparison-pane .radar-chart-workbench,.radar-full-chart .radar-comparison-pane .radar-chart-graph { flex:1; min-height:0; }
+.radar-full-chart .radar-comparison-pane .radar-chart-plot { flex:1; min-height:0!important; height:auto!important; }
+@media(max-width:1400px){
+ .radar-full-chart .radar-compact-toolbar :is(button,summary,a) { padding-inline:5px; }
+ .radar-full-chart .radar-compact-toolbar .radar-favourites { display:none; }
+ .radar-full-chart .radar-tool-separator { margin-inline:2px; }
+}
+@media(max-width:1279px){
+ .radar-full-chart .radar-compact-toolbar .radar-command-label { display:none; }
+ .radar-full-chart .radar-compact-toolbar .radar-compact-right { display:none; }
+ .radar-full-chart .radar-compact-toolbar .radar-compact-overflow { display:block; margin-left:auto; }
+}
+@media(max-width:1023px){
+ .radar-full-chart .radar-research-widget { position:fixed; bottom:32px; top:38px; height:auto; }
+ .radar-full-chart .radar-chart-footer { overflow-x:auto!important; }
+}
+@media(max-width:600px){
+ .radar-shell[data-chart-shell="true"] > .sage-content { height:calc(100dvh - 66px - env(safe-area-inset-bottom)); padding:0; }
+ .radar-full-chart [data-full-workspace="true"] .radar-chart-overlay-legend { left:6px; right:2px; }
+ .radar-full-chart .radar-chart-overlay-legend .radar-chart-inset-legend { overflow-x:auto; scrollbar-width:none; }
+ .radar-full-chart [data-full-workspace="true"] .radar-chart-drawing-deck { width:100%; height:auto; flex:none; overflow:auto; max-height:100px; flex-direction:row; bottom:66px; }
+ .radar-full-chart .radar-chart-drawing-actions { width:auto; flex-direction:row; }
+ .radar-full-chart .radar-compact-toolbar .radar-symbol-search-compact { width:100px; }
+ .radar-full-chart .radar-compact-toolbar .radar-chart-command-leading > :is(button,a,i):not(.radar-compare) { display:none; }
+ .radar-full-chart [data-full-workspace="true"] > .radar-indicator-picker { left:8px; width:calc(100% - 16px); }
+ .radar-full-chart .radar-research-widget { bottom:98px; }
+}

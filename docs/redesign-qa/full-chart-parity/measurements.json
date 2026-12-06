@@ -1,0 +1,458 @@
+[
+  {
+    "symbol": "cctg",
+    "viewport": [
+      1353,
+      680
+    ],
+    "page": [
+      1353,
+      680
+    ],
+    "toolbar": {
+      "x": 216,
+      "y": 0,
+      "w": 1137,
+      "h": 38,
+      "scrollWidth": 1137,
+      "clientWidth": 1137
+    },
+    "drawing": {
+      "x": 216,
+      "y": 38,
+      "w": 52,
+      "h": 578,
+      "scrollWidth": 51,
+      "clientWidth": 51
+    },
+    "rail": {
+      "x": 1308,
+      "y": 38,
+      "w": 45,
+      "h": 610,
+      "scrollWidth": 44,
+      "clientWidth": 44
+    },
+    "panel": {
+      "x": 1008,
+      "y": 38,
+      "w": 300,
+      "h": 610,
+      "scrollWidth": 298,
+      "clientWidth": 298
+    },
+    "plot": {
+      "x": 268,
+      "y": 38,
+      "w": 740,
+      "h": 578,
+      "scrollWidth": 740,
+      "clientWidth": 740
+    },
+    "range": {
+      "x": 216,
+      "y": 616,
+      "w": 792,
+      "h": 32,
+      "scrollWidth": 792,
+      "clientWidth": 792
+    },
+    "paper": {
+      "x": 216,
+      "y": 649,
+      "w": 1137,
+      "h": 31,
+      "scrollWidth": 1137,
+      "clientWidth": 1137
+    },
+    "legend": {
+      "x": 276,
+      "y": 44,
+      "w": 730,
+      "h": 20.5,
+      "scrollWidth": 730,
+      "clientWidth": 730
+    },
+    "legendText": "CC\nCCTG · 1 · US\nClosed\nO 12.49 H 12.76 L 12.15 C 12.76 +0.26 (+2.08%)"
+  },
+  {
+    "symbol": "cctg",
+    "viewport": [
+      1366,
+      768
+    ],
+    "page": [
+      1366,
+      768
+    ],
+    "toolbar": {
+      "x": 216,
+      "y": 0,
+      "w": 1150,
+      "h": 38,
+      "scrollWidth": 1150,
+      "clientWidth": 1150
+    },
+    "drawing": {
+      "x": 216,
+      "y": 38,
+      "w": 52,
+      "h": 666,
+      "scrollWidth": 51,
+      "clientWidth": 51
+    },
+    "rail": {
+      "x": 1321,
+      "y": 38,
+      "w": 45,
+      "h": 698,
+      "scrollWidth": 44,
+      "clientWidth": 44
+    },
+    "panel": {
+      "x": 1021,
+      "y": 38,
+      "w": 300,
+      "h": 698,
+      "scrollWidth": 298,
+      "clientWidth": 298
+    },
+    "plot": {
+      "x": 268,
+      "y": 38,
+      "w": 753,
+      "h": 666,
+      "scrollWidth": 753,
+      "clientWidth": 753
+    },
+    "range": {
+      "x": 216,
+      "y": 704,
+      "w": 805,
+      "h": 32,
+      "scrollWidth": 805,
+      "clientWidth": 805
+    },
+    "paper": {
+      "x": 216,
+      "y": 737,
+      "w": 1150,
+      "h": 31,
+      "scrollWidth": 1150,
+      "clientWidth": 1150
+    },
+    "legend": {
+      "x": 276,
+      "y": 44,
+      "w": 743,
+      "h": 20.5,
+      "scrollWidth": 743,
+      "clientWidth": 743
+    },
+    "legendText": "CC\nCCTG · 1 · US\nClosed\nO 12.49 H 12.76 L 12.15 C 12.76 +0.26 (+2.08%)"
+  },
+  {
+    "symbol": "cctg",
+    "viewport": [
+      1440,
+      900
+    ],
+    "page": [
+      1440,
+      900
+    ],
+    "toolbar": {
+      "x": 216,
+      "y": 0,
+      "w": 1224,
+      "h": 38,
+      "scrollWidth": 1224,
+      "clientWidth": 1224
+    },
+    "drawing": {
+      "x": 216,
+      "y": 38,
+      "w": 52,
+      "h": 798,
+      "scrollWidth": 51,
+      "clientWidth": 51
+    },
+    "rail": {
+      "x": 1395,
+      "y": 38,
+      "w": 45,
+      "h": 830,
+      "scrollWidth": 44,
+      "clientWidth": 44
+    },
+    "panel": {
+      "x": 1095,
+      "y": 38,
+      "w": 300,
+      "h": 830,
+      "scrollWidth": 298,
+      "clientWidth": 298
+    },
+    "plot": {
+      "x": 268,
+      "y": 38,
+      "w": 827,
+      "h": 798,
+      "scrollWidth": 827,
+      "clientWidth": 827
+    },
+    "range": {
+      "x": 216,
+      "y": 836,
+      "w": 879,
+      "h": 32,
+      "scrollWidth": 879,
+      "clientWidth": 879
+    },
+    "paper": {
+      "x": 216,
+      "y": 869,
+      "w": 1224,
+      "h": 31,
+      "scrollWidth": 1224,
+      "clientWidth": 1224
+    },
+    "legend": {
+      "x": 276,
+      "y": 44,
+      "w": 817,
+      "h": 20.5,
+      "scrollWidth": 817,
+      "clientWidth": 817
+    },
+    "legendText": "CC\nCCTG · 1 · US\nClosed\nO 12.49 H 12.76 L 12.15 C 12.76 +0.26 (+2.08%)"
+  },
+  {
+    "symbol": "btc",
+    "viewport": [
+      1353,
+      680
+    ],
+    "page": [
+      1353,
+      680
+    ],
+    "toolbar": {
+      "x": 216,
+      "y": 0,
+      "w": 1137,
+      "h": 38,
+      "scrollWidth": 1137,
+      "clientWidth": 1137
+    },
+    "drawing": {
+      "x": 216,
+      "y": 38,
+      "w": 52,
+      "h": 578,
+      "scrollWidth": 51,
+      "clientWidth": 51
+    },
+    "rail": {
+      "x": 1308,
+      "y": 38,
+      "w": 45,
+      "h": 610,
+      "scrollWidth": 44,
+      "clientWidth": 44
+    },
+    "panel": {
+      "x": 1008,
+      "y": 38,
+      "w": 300,
+      "h": 610,
+      "scrollWidth": 298,
+      "clientWidth": 298
+    },
+    "plot": {
+      "x": 268,
+      "y": 38,
+      "w": 740,
+      "h": 578,
+      "scrollWidth": 740,
+      "clientWidth": 740
+    },
+    "range": {
+      "x": 216,
+      "y": 616,
+      "w": 792,
+      "h": 32,
+      "scrollWidth": 792,
+      "clientWidth": 792
+    },
+    "paper": {
+      "x": 216,
+      "y": 649,
+      "w": 1137,
+      "h": 31,
+      "scrollWidth": 1137,
+      "clientWidth": 1137
+    },
+    "legend": {
+      "x": 276,
+      "y": 44,
+      "w": 730,
+      "h": 20.5,
+      "scrollWidth": 730,
+      "clientWidth": 730
+    },
+    "legendText": "BT\nBTCUSD · 1 · Crypto\nStale\nO 46,776.97 H 46,823.00 L 46,750.79 C 46,772.44 −11.20 (−0.02%)"
+  },
+  {
+    "symbol": "btc",
+    "viewport": [
+      1366,
+      768
+    ],
+    "page": [
+      1366,
+      768
+    ],
+    "toolbar": {
+      "x": 216,
+      "y": 0,
+      "w": 1150,
+      "h": 38,
+      "scrollWidth": 1150,
+      "clientWidth": 1150
+    },
+    "drawing": {
+      "x": 216,
+      "y": 38,
+      "w": 52,
+      "h": 666,
+      "scrollWidth": 51,
+      "clientWidth": 51
+    },
+    "rail": {
+      "x": 1321,
+      "y": 38,
+      "w": 45,
+      "h": 698,
+      "scrollWidth": 44,
+      "clientWidth": 44
+    },
+    "panel": {
+      "x": 1021,
+      "y": 38,
+      "w": 300,
+      "h": 698,
+      "scrollWidth": 298,
+      "clientWidth": 298
+    },
+    "plot": {
+      "x": 268,
+      "y": 38,
+      "w": 753,
+      "h": 666,
+      "scrollWidth": 753,
+      "clientWidth": 753
+    },
+    "range": {
+      "x": 216,
+      "y": 704,
+      "w": 805,
+      "h": 32,
+      "scrollWidth": 805,
+      "clientWidth": 805
+    },
+    "paper": {
+      "x": 216,
+      "y": 737,
+      "w": 1150,
+      "h": 31,
+      "scrollWidth": 1150,
+      "clientWidth": 1150
+    },
+    "legend": {
+      "x": 276,
+      "y": 44,
+      "w": 743,
+      "h": 20.5,
+      "scrollWidth": 743,
+      "clientWidth": 743
+    },
+    "legendText": "BT\nBTCUSD · 1 · Crypto\nStale\nO 46,776.97 H 46,823.00 L 46,750.79 C 46,772.44 −11.20 (−0.02%)"
+  },
+  {
+    "symbol": "btc",
+    "viewport": [
+      1440,
+      900
+    ],
+    "page": [
+      1440,
+      900
+    ],
+    "toolbar": {
+      "x": 216,
+      "y": 0,
+      "w": 1224,
+      "h": 38,
+      "scrollWidth": 1224,
+      "clientWidth": 1224
+    },
+    "drawing": {
+      "x": 216,
+      "y": 38,
+      "w": 52,
+      "h": 798,
+      "scrollWidth": 51,
+      "clientWidth": 51
+    },
+    "rail": {
+      "x": 1395,
+      "y": 38,
+      "w": 45,
+      "h": 830,
+      "scrollWidth": 44,
+      "clientWidth": 44
+    },
+    "panel": {
+      "x": 1095,
+      "y": 38,
+      "w": 300,
+      "h": 830,
+      "scrollWidth": 298,
+      "clientWidth": 298
+    },
+    "plot": {
+      "x": 268,
+      "y": 38,
+      "w": 827,
+      "h": 798,
+      "scrollWidth": 827,
+      "clientWidth": 827
+    },
+    "range": {
+      "x": 216,
+      "y": 836,
+      "w": 879,
+      "h": 32,
+      "scrollWidth": 879,
+      "clientWidth": 879
+    },
+    "paper": {
+      "x": 216,
+      "y": 869,
+      "w": 1224,
+      "h": 31,
+      "scrollWidth": 1224,
+      "clientWidth": 1224
+    },
+    "legend": {
+      "x": 276,
+      "y": 44,
+      "w": 817,
+      "h": 20.5,
+      "scrollWidth": 817,
+      "clientWidth": 817
+    },
+    "legendText": "BT\nBTCUSD · 1 · Crypto\nStale\nO 46,776.97 H 46,823.00 L 46,750.79 C 46,772.44 −11.20 (−0.02%)"
+  }
+]

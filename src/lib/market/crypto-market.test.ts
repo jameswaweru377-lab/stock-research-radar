@@ -147,3 +147,14 @@ describe("live crypto candles",()=>{
   expect(liveCryptoBars("15m",[{...base[0],timestamp:"2026-12-05T03:45:00.000Z"}],[],trades,now,now-1000)[0]).toMatchObject({open:100,high:105,low:99,close:105,volume:.7});
  });
 });
+
+it("supports bounded longer crypto range histories with provider-aligned closed periods",async()=>{
+ const {cryptoChartWindow,cryptoTimeframe,completedCryptoBoundary,cryptoBarLimit}=await import("./crypto-market");
+ const clock=Date.parse("2026-12-06T13:30:00Z");
+ expect(validCryptoInterval("1w")).toBe(true);
+ expect(cryptoTimeframe("1mo")).toBe("1Month");
+ expect(cryptoTimeframe("4h")).toBe("4Hour");
+ expect(cryptoBarLimit("1d")).toBe(400);
+ expect(Date.parse(cryptoChartWindow("1w",clock).start)).toBeLessThan(Date.parse("2021-12-06"));
+ expect(completedCryptoBoundary("1mo",clock)).toBe(Date.parse("2026-11-30T23:59:59.999Z"));
+});

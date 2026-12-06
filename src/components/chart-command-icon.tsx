@@ -1,5 +1,13 @@
 import type {ReactNode} from "react";
 const paths:Record<string,ReactNode>={
+ info:<><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/></>,
+ search:<><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></>,
+ snapshot:<><rect x="3" y="6" width="18" height="14" rx="2"/><path d="m8 6 2-3h4l2 3"/><circle cx="12" cy="13" r="3"/></>,
+ plus:<path d="M12 4v16M4 12h16"/>,
+ magnet:<path d="M4 4h5v9a3 3 0 0 0 6 0V4h5v9a8 8 0 0 1-16 0zM4 8h5m6 0h5"/>,
+ lock:<><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></>,
+ keep:<path d="m4 20 4-1 12-12-3-3L5 16zM14 7l3 3M4 20h16"/>,
+ text:<path d="M4 5h16M12 5v14M8 19h8"/>,
  risk:<><path d="m12 3 10 18H2zM12 9v5m0 3h.01"/></>,
  alert:<><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></>,
  calendar:<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18m-14 4h2m4 0h2"/></>,

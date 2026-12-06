@@ -64,10 +64,10 @@ export function SiteShell({children}:{children:React.ReactNode}) {
     window.dispatchEvent(new Event(sidebarEvent));
   };
   if(path==="/login") return <>{children}</>;
-  if(/^\/chart\/(?:crypto\/)?[^/]+$/.test(path)) return <main id="content" data-market-ui="true" className="radar-full-chart">{children}</main>;
+  const fullChart=/^\/chart\/(?:crypto\/)?[^/]+$/.test(path);
   const title = path==="/market-analysis" || path==="/crypto-markets" ? "Markets" : items.find(item => current(path,item.href))?.label ?? (path === "/account" ? "Settings" : undefined);
   const marketUi = ["/market-analysis", "/crypto-markets"].includes(path) || /^\/(chart|stocks|crypto)\//.test(path);
-  return <div className="radar-shell" data-market-ui={marketUi || undefined} data-terminal-page={title} data-sidebar-collapsed={collapsed}>
+  return <div className="radar-shell" data-market-ui={marketUi || undefined} data-terminal-page={title} data-sidebar-collapsed={collapsed} data-chart-shell={fullChart||undefined}>
     <aside id="terminal-sidebar" className="terminal-sidebar" aria-label="Main navigation" onDoubleClick={event => {
       if (collapsed && window.matchMedia("(min-width: 1101px)").matches &&
           event.target instanceof Element && !event.target.closest("a,button")) toggleSidebar();
@@ -106,9 +106,9 @@ export function SiteShell({children}:{children:React.ReactNode}) {
     </aside>
     <div className="sage-content">
       <a className="radar-skip-link" href="#content">Skip to content</a>
-      <SiteHeader title={title}/>
+      {fullChart?<main id="content" tabIndex={-1} className="radar-full-chart">{children}</main>:<><SiteHeader title={title}/>
       <main id="content" tabIndex={-1} className="wrap radar-main"><WorkspaceFrame>{children}</WorkspaceFrame></main>
-      <footer className="wrap radar-footer"><div><p className="radar-footer-brand">Stock Research Radar</p></div><Link href="/data-coverage" className="radar-footer-link">Sources &amp; coverage <span aria-hidden="true">↗</span></Link></footer>
+      <footer className="wrap radar-footer"><div><p className="radar-footer-brand">Stock Research Radar</p></div><Link href="/data-coverage" className="radar-footer-link">Sources &amp; coverage <span aria-hidden="true">↗</span></Link></footer></>}
     </div>
   </div>;
 }

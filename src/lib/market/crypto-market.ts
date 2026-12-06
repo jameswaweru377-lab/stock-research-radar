@@ -5,7 +5,7 @@ export const cryptoPairs = [
   { symbol: "SOL/USD", name: "Solana" }, { symbol: "AVAX/USD", name: "Avalanche" },
 ] as const;
 export type CryptoPair = typeof cryptoPairs[number]["symbol"];
-export const cryptoIntervals = ["1T", "1s", "2s", "5s", "10s", "15s", "1m", "5m", "15m", "1h"] as const;
+export const cryptoIntervals = ["1T", "1s", "2s", "5s", "10s", "15s", "1m", "5m", "15m", "1h", "4h", "1d", "1w", "1mo"] as const;
 export type CryptoInterval = typeof cryptoIntervals[number];
 export const validCryptoPair = (v: string): v is CryptoPair => cryptoPairs.some(p => p.symbol === v);
 export const cryptoChartHref = (pair: CryptoPair) => "/chart/crypto/" + pair.replace("/", "-");
@@ -78,9 +78,21 @@ export function normalizeCryptoSnapshots(payload: unknown, now: number): CryptoQ
   });
 }
 
+export const longCryptoInterval=(interval:CryptoInterval)=>["4h","1d","1w","1mo"].includes(interval);
+export const cryptoBarLimit=(interval:CryptoInterval)=>longCryptoInterval(interval)?400:120;
+export const cryptoTimeframe=(interval:CryptoInterval)=>interval==="1mo"?"1Month":interval==="1w"?"1Week":interval==="1d"?"1Day":interval.endsWith("h")?interval.slice(0,-1)+"Hour":interval.slice(0,-1)+"Min";
+/** For multi-day bars the provider remains authoritative; never synthesize an
+ * unfinished week/month by merging a handful of streamed observations. */
+export function completedCryptoBoundary(interval:CryptoInterval,now:number){
+ const date=new Date(now);
+ if(interval==="1mo")return Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),1)-1;
+ if(interval==="1w")return Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),date.getUTCDate()-(date.getUTCDay()+6)%7)-1;
+ if(interval==="1d")return Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),date.getUTCDate())-1;
+ return Math.floor(now/60_000)*60_000-1;
+}
 export function cryptoChartWindow(interval: CryptoInterval, now: number) {
   const seconds = interval.endsWith("s") ? Number(interval.slice(0,-1)) : 0;
-  const minutes = seconds ? Math.max(15,seconds*2) : isFastCryptoInterval(interval) ? 15 : interval === "1h" ? 120 * 60 : Number(interval.slice(0, -1)) * 120;
+  const minutes = interval==="1mo"?365*12*1440:interval==="1w"?366*5*1440:interval==="1d"?370*1440:interval==="4h"?32*1440:seconds ? Math.max(15,seconds*2) : isFastCryptoInterval(interval) ? 15 : interval === "1h" ? 120 * 60 : Number(interval.slice(0, -1)) * 120;
   return {start: new Date(now - minutes * MINUTE).toISOString(), end: new Date(now).toISOString()};
 }
 
@@ -151,12 +163,13 @@ export function normalizeCryptoChart(payload: unknown, symbol: CryptoPair, inter
     const seen = new Set<number>();
     bars = parseBars(items).filter(b => {
       const time = Date.parse(b.timestamp);
-      if (time < start || time > now || seen.has(time)) return false;
+      if (time < start || time > now || (["1d","1w","1mo"].includes(interval)&&time>completedCryptoBoundary(interval,now)) || seen.has(time)) return false;
       seen.add(time);
       return true;
     });
   }
-  return {bars: bars.slice(-120), ...(trades ? {trades} : {}), bounded: Boolean(raw?.next_page_token) || bars.length > 120, asOf: bars.at(-1)?.timestamp ?? null};
+  const limit=cryptoBarLimit(interval);
+  return {bars: bars.slice(-limit), ...(trades ? {trades} : {}), bounded: Boolean(raw?.next_page_token) || bars.length > limit, asOf: bars.at(-1)?.timestamp ?? null};
 }
 
 // Merge the historical trade window with stream/snapshot observations by exact trade identity.
@@ -178,7 +191,8 @@ export function liveCryptoBars(interval: CryptoInterval, base: ChartBar[], histo
     if(quoteBars.length)return quoteBars.slice(-120);
   }
   if (isFastCryptoInterval(interval)) return sorted.length ? aggregateTrades(sorted,interval).slice(-120) : base;
-  const step = interval === "1h" ? 60 * MINUTE : Number(interval.slice(0,-1)) * MINUTE;
+  if(interval==="1d"||interval==="1w"||interval==="1mo")return base;
+  const step = interval.endsWith("h") ? Number(interval.slice(0,-1))*60*MINUTE : Number(interval.slice(0,-1)) * MINUTE;
   const merged = new Map(base.map(b=>[Date.parse(b.timestamp),{...b}]));
   const coveredBuckets = new Set(merged.keys());
   const lastBase = base.at(-1);
@@ -195,5 +209,5 @@ export function liveCryptoBars(interval: CryptoInterval, base: ChartBar[], histo
       merged.set(bucket,{timestamp:new Date(bucket).toISOString(),open:trade.p,high:trade.p,low:trade.p,close:trade.p,volume:trade.s});
     }
   }
-  return [...merged.values()].sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp)).slice(-120);
+  return [...merged.values()].sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp)).slice(-cryptoBarLimit(interval));
 }

@@ -6,11 +6,11 @@ describe("chart layouts",()=>{
   expect(defaultAppearance.gridOpacity).toBeLessThan(30);
  });
  it("validates colors, opacity, panel counts and intervals",()=>{
-  expect(parseChartSettings({appearance:{background:"url(bad)",gridOpacity:900,up:"#ab1234"},arrangement:"invalid",comparisons:[{symbol:"BTC/USD",interval:"1d"},{symbol:"NVDA",interval:"1d"}]})).toMatchObject({appearance:{background:"auto",gridOpacity:100,up:"#ab1234"},arrangement:"single",comparisons:[{symbol:"BTC/USD",interval:""},{symbol:"NVDA",interval:"1d"}]});
+  expect(parseChartSettings({appearance:{background:"url(bad)",gridOpacity:900,up:"#ab1234"},arrangement:"invalid",comparisons:[{symbol:"BTC/USD",interval:"1d"},{symbol:"NVDA",interval:"1d"}]})).toMatchObject({appearance:{background:"auto",gridOpacity:100,up:"#ab1234"},arrangement:"single",comparisons:[{symbol:"BTC/USD",interval:"1d"},{symbol:"NVDA",interval:"1d"}]});
  });
  it("restores a named chart with its palette and comparison selections",()=>{
   const entry={id:"test-1",name:"Crypto setup",view:{symbol:"BTC/USD",interval:"1T",preset:null,range:"recent"},settings:{...defaultChartSettings,arrangement:"four",appearance:{...defaultAppearance,up:"#00ff88"},comparisons:[{symbol:"NVDA",interval:"1d"}]},updatedAt:"2026-12-05T00:00:00.000Z"};
-  expect(parseLayouts(JSON.parse(JSON.stringify([entry,entry,{...entry,id:"bad",view:{symbol:"BTC/USD",interval:"1d"}}])))).toEqual([entry]);
+  expect(parseLayouts(JSON.parse(JSON.stringify([entry,entry,{...entry,id:"bad",view:{symbol:"BTC/USD",interval:"2d"}}])))).toEqual([entry]);
   expect(chartLayoutHref(entry.view as Parameters<typeof chartLayoutHref>[0],entry.id)).toBe("/chart/crypto/BTC-USD?layout=test-1");
  });
  it("chooses readable axis text on a custom background",()=>{expect(isLightColor("#ffffff")).toBe(true);expect(isLightColor("#111111")).toBe(false);});
