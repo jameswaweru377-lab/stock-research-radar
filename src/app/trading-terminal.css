@@ -729,3 +729,7 @@ details.terminal-content-card { display: block; }
 @media (max-width:640px) {
  .terminal-market-listings-table .terminal-market-action-cell { position:sticky; right:0; background:var(--panel); z-index:1; padding-inline:4px; }
 }
+.terminal-market-listings-table th { position:relative; }
+@media (max-width:640px) {
+ .radar-shell { overflow-x:clip; }
+}
