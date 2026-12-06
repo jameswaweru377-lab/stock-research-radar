@@ -1,0 +1,5 @@
+# Co-pilot 3: historical evidence, indicator readouts and market context
+
+Mount `<StockCopilot symbol={symbol} />` from `src/components/copilot/report-card.tsx` for the complete checker, historical evidence and indicator context. It shares one explicit API load; do not mount CheckThisTrade separately alongside it. Alternatively consume `useCopilotReading` once, then render `TradeCheckReading`, `HistoricalOdds flags={reading.flags}` and `IndicatorReportCard reading={reading}`. Absolute 2022–2025 conditional probabilities, sample sizes and worst-drop distributions are not present in the checked-in frozen aggregate; all unavailable fields remain null. Known B/C/F comparison effects are shown, not inferred odds. No signal or gauge. One-minute readouts use contiguous closed delayed SIP bars; risk flags use IEX, labels separate them.
+
+Local Chromium screenshots at 1366×768, 1440×900, 390×844; source is a clearly marked synthetic fixture (not live market data). No horizontal overflow. Temporary preview route excluded from commits.
