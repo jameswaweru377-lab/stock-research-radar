@@ -13,7 +13,7 @@ import { RadarPriceChart } from "./radar-price-chart";
 import { ChartResearchPanel, visibleWatchSymbols } from "./chart-research-panel";
 import { useWatchlist } from "../lib/use-watchlist";
 import type { CSSProperties } from "react";
-import { ChartAnalysisControls, ChartAnalysisPanel, chartAnalysisFeatures, type ChartAnalysisFeature } from "./chart-analysis-panel";
+import { ChartAnalysisControls, ChartAnalysisPanel, defaultChartAnalysisFeatures, type ChartAnalysisFeature } from "./chart-analysis-panel";
 import { chartRanges, type ChartRange } from "@/lib/market/chart-tools";
 import { chartGroups, aggregateTrades, rangeTradeBars, type ChartBar, type ChartTrade } from "@/lib/market/chart-intervals";
 import { marketSessionState, marketSessionTradingDate } from "@/lib/studio/market-session";
@@ -35,7 +35,7 @@ export function ChartWorkspace({symbol,exchange}:{symbol:string;exchange?:string
   try{localStorage.setItem("radar.chart-favourites",JSON.stringify(next));}catch{}
  }
  const [preset,setPreset]=useState<ChartRange|null>(null);
- const [enabledAnalysis,setEnabledAnalysis]=useState<ChartAnalysisFeature[]>([...chartAnalysisFeatures]);
+ const [enabledAnalysis,setEnabledAnalysis]=useState<ChartAnalysisFeature[]>([...defaultChartAnalysisFeatures]);
  const [panelOpen,setPanelOpen]=useState(false),[panelWidth,setPanelWidth]=useState(300),[watchPage,setWatchPage]=useState(0);
  const watchlist=useWatchlist();
  useEffect(()=>{const frame=requestAnimationFrame(()=>{try{const width=Number(localStorage.getItem("radar.chart.panel.width"));if(width>=260&&width<=480)setPanelWidth(width);setPanelOpen(window.matchMedia("(min-width:1024px)").matches);}catch{}});return()=>cancelAnimationFrame(frame);},[]);

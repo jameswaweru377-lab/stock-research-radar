@@ -8,10 +8,12 @@ it("renders the technical-analysis controls as a separate compact toolbar", () =
     enabledFeatures={["Candlestick patterns","Market structure"]}
     onToggle={()=>{}}
   />);
+  expect(markup).toContain("<details><summary>Pattern drawings</summary>");
+  expect(markup).toContain("Drawing only. Tested on our data: no better than random.");
   expect(markup).toContain('aria-label="Technical analysis overlays"');
-  expect(markup).toContain('aria-pressed="true">Candlestick patterns</button>');
-  expect(markup).toContain('aria-pressed="true">Market structure</button>');
-  expect(markup).toContain('aria-pressed="false">Liquidity sweeps</button>');
+  expect(markup).toContain('aria-pressed="true">Candlestick patterns<small>');
+  expect(markup).toContain('aria-pressed="true">Market structure<small>');
+  expect(markup).toContain('aria-pressed="false">Liquidity sweeps<small>');
 });
 
 it("supports expanding and collapsing the right-hand risk panel", () => {

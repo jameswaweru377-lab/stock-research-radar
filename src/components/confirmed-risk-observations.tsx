@@ -81,7 +81,7 @@ function useObservations(symbols: string[], history: boolean) {
 
 const coverage = (value: number | null | undefined) =>
   value == null ? "IEX coverage unavailable" : value < 100 ? "Low IEX coverage (" + value.toFixed(1) + "%)" : "IEX coverage 100%";
-const keys = ["B", "C", "F"] as const;
+const keys = ["C", "F"] as const;
 const pct = (value: number | null) => value === null ? "Unavailable" : value.toFixed(2) + "%";
 
 export function RiskState({ value }: { value: boolean | null }) {
@@ -100,7 +100,6 @@ export function BeforeYouBuy({ symbol, onCollapse }: { symbol: string; onCollaps
   const { rows, clockC } = useObservations([symbol], false);
   const row = rows[0];
   const flags: RiskFlags = {
-    B: row?.flags.B ?? null,
     C: clockC,
     F: row?.flags.F ?? null,
   };

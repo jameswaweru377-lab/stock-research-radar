@@ -23,9 +23,9 @@ export function spreadReading(evidence:AlpacaMarketEvidence|undefined){
  return {dollars:q.spread,percent:q.spreadPercent,asOf:q.asOf,source:evidence!.source,status:q.status};
 }
 export function moment(flags:RiskFlags,session:string,event:string|null){
- if(event||Object.values(flags).some(x=>x===true))return {tone:"🔴",label:"Extra caution",reason:event??"At least one confirmed risk observation is active."};
- if(session!=="regular"||Object.values(flags).some(x=>x===null))return {tone:"🟡",label:"Unclear",reason:session!=="regular"?"Outside the regular US session. Risk study does not apply here.":"Some risk readings are unavailable."};
- return {tone:"🟢",label:"No measured warning",reason:"None of the three risk observations is active. This does not make the moment safe."};
+ if(event||[flags.C,flags.F].some(x=>x===true))return {tone:"🔴",label:"Extra caution",reason:event??"At least one confirmed risk observation is active."};
+ if(session!=="regular"||[flags.C,flags.F].some(x=>x===null))return {tone:"🟡",label:"Unclear",reason:session!=="regular"?"Outside the regular US session. Risk study does not apply here.":"Some risk readings are unavailable."};
+ return {tone:"🟢",label:"No measured warning",reason:"None of the two risk observations is active. This does not make the moment safe."};
 }
 export function hypotheticalExit(shares:number,price:number,typicalMove:number|null){
  if(!Number.isFinite(shares)||shares<=0||shares>1e9||!Number.isFinite(price)||price<=0||price>1e9||typicalMove===null||!Number.isFinite(typicalMove)||typicalMove<=0||typicalMove*1.5>=price)return null;

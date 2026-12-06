@@ -2,8 +2,10 @@ import {expect,it} from "vitest";
 import {historicalRisk} from "./history";
 import {indicatorReadings} from "./indicator-readout";
 it("never invents unavailable absolute statistics",()=>{
- expect(historicalRisk.B.horizons[2]).toMatchObject({meanDifferencePoints:-.05,higherPercent:null,sampleSize:null});
- expect(historicalRisk.F.horizons[2].adverseDifferencePoints).toBe(1.04);
+ expect(Object.keys(historicalRisk)).toEqual(["C","F"]);
+ expect(historicalRisk.C.horizons[0]).toMatchObject({typicalWorstDropPercent:.62,higherPercent:null,sampleSize:null});
+ expect(historicalRisk.F.horizons[0].typicalWorstDropPercent).toBe(1.03);
+ expect(historicalRisk.F.horizons[2].adverseDifferencePoints).toBeNull();
 });
 it("labels indicators without a directional recommendation or fabricated track record",()=>{
  expect(indicatorReadings([]).every(i=>i.value===null)).toBe(true);

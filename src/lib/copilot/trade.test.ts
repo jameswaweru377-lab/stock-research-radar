@@ -8,10 +8,10 @@ it("uses observed complete minutes and honest ATR/hour range",()=>{
  expect(completeMinutes(bars.filter((_,i)=>i!==55),Infinity)).toHaveLength(4);
 });
 it("never calls a missing risk observation safe and flags scheduled news",()=>{
- expect(moment({B:null,C:false,F:false},"regular",null).tone).toBe("🟡");
- expect(moment({B:false,C:false,F:false},"closed",null).tone).toBe("🟡");
- expect(moment({B:false,C:false,F:false},"regular","News").tone).toBe("🔴");
- expect(moment({B:true,C:false,F:false},"regular",null).tone).toBe("🔴");
+ expect(moment({C:null,F:false},"regular",null).tone).toBe("🟡");
+ expect(moment({C:false,F:false},"closed",null).tone).toBe("🟡");
+ expect(moment({C:false,F:false},"regular","News").tone).toBe("🔴");
+ expect(moment({C:true,F:false},"regular",null).tone).toBe("🔴");
 });
 it("calculates hypothetical loss without promising a bound",()=>{
  expect(hypotheticalExit(10,100,2)).toEqual({exit:97,loss:30});expect(hypotheticalExit(10,1,2)).toBeNull();expect(hypotheticalExit(0,100,2)).toBeNull();
@@ -22,4 +22,8 @@ it("converts official Eastern dates, including DST, and raises a ten-minute warn
  const now=new Date("2026-12-09T18:50:00Z");const events=upcomingEvents("NVDA",now);
  expect(eventWarning(events,now.valueOf())).toBe("Big news in 10 min, swings likely");
  expect(upcomingEvents("NVDA",new Date("2027-10-27T12:00:00Z")).some(e=>e.title.includes("Fed")&&e.at.startsWith("2027-10-27"))).toBe(false);
+});
+it("ignores legacy VWAP flag from cached responses",()=>{
+ const legacy={B:true,C:false,F:false};
+ expect(moment(legacy,"regular",null).label).toBe("No measured warning");
 });
