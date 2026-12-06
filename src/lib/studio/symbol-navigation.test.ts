@@ -46,14 +46,12 @@ describe("every symbol link and reviewed chart exception",()=>{
   ],
   "src/components/chart-research-panel.tsx": [
     "/chart/",
-    "/chart/crypto/",
     "/crypto/",
     "/stocks/"
   ],
   "src/components/chart-symbol-panel.tsx": [
     "/chart/",
     "/chart/",
-    "/chart/crypto/",
     "/chart/crypto/"
   ],
   "src/components/confirmed-risk-observations.tsx": [
