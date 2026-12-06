@@ -78,7 +78,9 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
   const sessionTime=sessionReading.latest?.date;
   const oldestTradeTime=sessionReading.latest?.oldestTradeAt;
   const checkedTime=sessionTime?sessionClock.format(new Date(sessionTime))+" EAT":null;
-  const historyMoney=(v:number)=>new Intl.NumberFormat("en-KE",{style:"currency",currency:native}).format(v);
+  const historyMoney=(v:number)=>native==="USD" ? format(v) : currency==="KES"
+    ? new Intl.NumberFormat("en-KE",{style:"currency",currency:"KES"}).format(v)
+    : rate ? format(v/rate.rate) : "Unavailable";
   const canCompare=Boolean(data?.holdings.length)&&valuation?.total!=null&&valuation.dailyChange!==null;
   const prior=canCompare?valuation!.total!-valuation!.dailyChange!:null;
   const holdings=data?.holdings??[];
@@ -114,7 +116,7 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
       <p className={styles.provenance}>Alpaca IEX · {sessionReading.open?"Quotes checked every minute while visible.":"Automatic checks pause outside the US session."} {checkedTime?"Last complete session observation: "+checkedTime+". ":""}{oldestTradeTime?"Oldest trade used: "+sessionClock.format(new Date(oldestTradeTime))+" EAT. ":""}Session change compares the same share quantities with the prior close.</p>
       {series&&<p className={styles.provenance}>{series.kind==="recorded"?"Historical chart: recorded Google Finance snapshots in "+native+". Purchases and sales can affect value.":series.kind==="estimate"||prior!==null?"Not enough recorded history for the selected period. Showing a current-holdings comparison using Alpaca IEX prices.":"Recorded portfolio history unavailable or incomplete."}</p>}
       <p className={styles.provenance}>Last holdings sync: {String(data?.overview.retrieved_at_utc??"Unavailable")}. {priceMessage}{currency==="KES"&&!rate?" Exchange rate unavailable.":""}</p>
-      {valuation?.total == null && savedClose && savedValueUsd == null && <p className={styles.description}>Recorded in {native} · {historyMoney(savedClose.value)}</p>}
+      {valuation?.total == null && savedClose && savedValueUsd == null && <p className={styles.description}>Recorded value · {historyMoney(savedClose.value)}</p>}
       </details></div><div className="terminal-portfolio-footer"><Link href="/my-investment" className={styles.more}>Open My Investment →</Link></div>
     </section>
     {paper}

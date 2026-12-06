@@ -15,6 +15,7 @@ const time = (value: string | null) => value ? new Intl.DateTimeFormat("en-US", 
 
 function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { title: string; rows: MarketMover[]; feed: "IEX" | "SIP"; windowAsOf?: string; windowFeed?: string }) {
   const { format } = useCurrency();
+  const visibleWindows=moverWindows.filter(([minutes])=>rows.some(row=>Number.isFinite(row.windowMoves?.[minutes])));
   return <section className="panel overflow-hidden" aria-label={title}>
     <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-3 py-3 sm:px-4">
       <h2 className="font-semibold text-sm">{title}</h2>
@@ -23,7 +24,7 @@ function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { title: str
     {rows.length ? <div className="studio-scroll" role="region" aria-label={title + " table"} tabIndex={0}>
       <table className="data-table market-movers-table text-xs">
         <thead><tr><th scope="col">#</th><th scope="col">Company</th><th scope="col">Price</th><th scope="col">Move</th>
-          {moverWindows.map(([minutes,label])=><th key={minutes} scope="col" className="text-right">{label}</th>)}
+          {visibleWindows.map(([minutes,label])=><th key={minutes} scope="col" className="text-right">{label}</th>)}
           {feed==="IEX"&&<><th scope="col" className="text-right">IEX Vol.</th><th scope="col" className="text-right">Turnover</th></>}</tr></thead>
         <tbody>{rows.map((row, index) => <tr key={row.symbol}>
           <td className="muted tabular-nums" title={row.providerRank? "Provider overall rank "+row.providerRank:undefined}>{title === "Extended-hours movers" ? index + 1 : row.providerRank ?? index + 1}</td>
@@ -35,7 +36,7 @@ function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { title: str
           </th>
           <td className="whitespace-nowrap tabular-nums">{format(row.price)}{row.observationKind==="indicative-midpoint"&&<small className="muted block">Indicative</small>}{row.observationAt&&<small className="muted block">{time(row.observationAt)}</small>}</td>
           <td className="whitespace-nowrap font-semibold tabular-nums" data-tone={row.percentChange > 0 ? "positive" : row.percentChange < 0 ? "negative" : undefined}>{percent(row.percentChange)}</td>
-          {moverWindows.map(([minutes]) => {
+          {visibleWindows.map(([minutes]) => {
             const move = row.windowMoves?.[minutes];
             return <td key={minutes} className="text-right tabular-nums whitespace-nowrap" data-tone={move===undefined||move===0?undefined:move>0?"positive":"negative"}>{move===undefined?"—":percent(move)}</td>;
           })}
@@ -44,13 +45,14 @@ function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { title: str
 
         </tr>)}</tbody>
       </table>
-    </div> : <p className="muted p-4 text-sm">No verified movers for this side of the market.</p>}
+    </div> : <p className="muted p-4 text-sm">No movers match this view. <Link href="/market-analysis">Browse Markets</Link></p>}
   </section>;
 }
 
 export function MarketMovers() {
   const [side,setSide]=useState<"gainer"|"loser"|"extended">("gainer");
   const [query,setQuery]=useState("");
+  const [showSpecial,setShowSpecial]=useState(false);
   const extendedView = side === "extended";
   const [state, setState] = useState<ViewState>({ result: null, loading: true, error: null });
   const [windows,setWindows]=useState<MarketMoversResult|null>(null);
@@ -107,8 +109,11 @@ export function MarketMovers() {
   const currentSession=marketSessionState(new Date());
   const isExtendedFresh=(result?.session==="pre-market"||result?.session==="after-hours"||result?.session==="overnight")&&result.session===currentSession&&result.status==="ok"&&!state.error&&!!result.lastUpdated&&resultAge>=-5000&&resultAge<=20*60_000;
   const sessionLabel=currentSession==="regular"?"Regular":currentSession==="pre-market"?"Pre-market":currentSession==="after-hours"?"After-hours":currentSession==="overnight"?"Overnight":"Closed";
-  const gainers=result?.gainers??[];
-  const losers=result?.losers??[];
+  const visibleSecurity=(row: MarketMover)=>showSpecial || (row.price>=1 &&
+    !/\b(warrants?|rights?|units?)\b/i.test(row.name) &&
+    (row.securityType==="common-stock" || !/[.\-](W|WS|R|RT|U)$/.test(row.symbol)));
+  const gainers=(result?.gainers??[]).filter(visibleSecurity);
+  const losers=(result?.losers??[]).filter(visibleSecurity);
   const rankingLabel = isLive ? "Today’s regular session" : isExtendedFresh ? sessionLabel + " ranking"
     : result?.status === "ok" ? result.session === "last-completed" ? "Last completed US session" : "Last available ranking" : null;
   const displayed = extendedView ? [...gainers, ...losers].sort((a, b) => Math.abs(b.percentChange)-Math.abs(a.percentChange)) : side==="gainer" ? gainers : losers;
@@ -124,6 +129,7 @@ export function MarketMovers() {
       {result?.status === "ok" && (!extendedView || isExtendedFresh) &&
         <p className="muted text-xs">Session {sessionLabel.toLowerCase()} · {gainers.length} gainers · {losers.length} losers</p>}
     </div>
+    <label className="radar-movers-toggle"><input type="checkbox" checked={showSpecial} onChange={event=>setShowSpecial(event.target.checked)}/> Show warrants/rights <small className="muted">(also units and under $1)</small></label>
     {state.error && result?.status==="ok" && <p role="status" className="muted text-xs">Refresh failed. Showing the last retrieved ranking.</p>}
     {extendedView && !isExtendedFresh ? <section className="panel p-4" role="status">
       <p className="muted text-sm">{currentSession === "regular" || currentSession === "closed"
