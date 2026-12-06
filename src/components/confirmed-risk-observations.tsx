@@ -1,8 +1,8 @@
 "use client";
 import {useEffect,useState} from "react";
 import Link from "next/link";
-import {riskEvidence,openingVolatility,type RiskFlags} from "@/lib/market/confirmed-risk";
-import {marketSessionOpen} from "@/lib/studio/market-session";
+import {riskEvidence,openingVolatility,type RiskFlags} from "../lib/market/confirmed-risk";
+import {marketSessionOpen} from "../lib/studio/market-session";
 type Row={coveragePct:number|null;symbol:string;flags:RiskFlags;asOf:string|null;relativeVolume:number|null;gap:number|null;openingHigh:number|null;openingLow:number|null;vwapDistance:number|null};
 type Payload={status:string;rows:Row[];asOf:string|null};
 function useObservations(symbols:string[],history:boolean){
