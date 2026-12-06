@@ -45,7 +45,7 @@ const loadWindows = unstable_cache(async (symbols: string[], end: number, feed: 
       let pageToken: string | null = null;
       for (let page = 0; page < 3; page++) {
         const params = new URLSearchParams({ symbols: batch.join(","), timeframe: "1Min", feed, limit: "10000",
-          start, end: endTime, adjustment: "split" });
+          start, end: endTime, adjustment: "split", sort: "asc" });
         if (pageToken) params.set("page_token", pageToken);
         const url = new URL("https://data.alpaca.markets/v2/stocks/bars");
         url.search = params.toString();
