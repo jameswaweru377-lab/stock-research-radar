@@ -1,5 +1,5 @@
 import {expect,it} from "vitest";
-import {phaseWindow,rankedOrders,extendedPage,thin,type ExtendedRow,type ExtendedFile} from "./extended-listings";
+import {phaseWindow,finishedWindow,rankedOrders,extendedPage,thin,type ExtendedRow,type ExtendedFile} from "./extended-listings";
 it("uses delayed windows, early close and next-date overnight",()=>{
  const w=(t:string)=>phaseWindow(new Date(t));
  expect(w("2026-12-07T14:45:00Z")).toMatchObject({phase:"pre-market",session:"2026-12-07",finished:true,end:Date.parse("2026-12-07T14:30:00Z")});
@@ -14,4 +14,11 @@ it("ranks stored rows and applies inclusive thin thresholds, search and quick fi
  expect(thin(rows[0])).toBe(false);
  const get=(q:string)=>extendedPage(f,new URLSearchParams(q)).rows.map(r=>r.symbol);
  expect(get("")).toEqual(["A","C"]);expect(get("thin=1")).toEqual(["D","B","A","C"]);expect(get("quick=losers")).toEqual(["C"]);expect(get("quick=active")).toEqual(["C","A"]);expect(get("q=a")).toEqual(["A"]);
+});
+
+it("finds a finished after-hours window for weekend backfill, and none while it is still running",()=>{
+ expect(finishedWindow("after-hours","2026-12-04",new Date("2026-12-06T19:00:00Z"))).toEqual({phase:"after-hours",session:"2026-12-04",start:Date.parse("2026-12-04T21:00:00Z"),end:Date.parse("2026-12-05T01:00:00Z"),finished:true});
+ expect(finishedWindow("after-hours","2026-11-27",new Date("2026-11-29T12:00:00Z"))).toMatchObject({start:Date.parse("2026-11-27T18:00:00Z"),end:Date.parse("2026-11-28T01:00:00Z")});
+ expect(finishedWindow("after-hours","2026-12-04",new Date("2026-12-05T01:10:00Z"))).toBeNull();
+ expect(finishedWindow("after-hours","2026-12-05",new Date("2026-12-06T19:00:00Z"))).toBeNull();
 });

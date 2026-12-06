@@ -1,5 +1,5 @@
 import {expect,it,vi} from "vitest";
-import {buildExtended,readExtended} from "./extended";
+import {buildExtended,backfillExtended,readExtended} from "./extended";
 import {encodeSnapshot,type SnapshotBucket} from "./store";
 import type {SnapshotMeta,SnapshotRow} from "../../src/lib/market/listing-snapshot";
 const date="2026-12-04",now=new Date("2026-12-07T10:15:00Z");
@@ -34,4 +34,22 @@ it("records explicit overnight entitlement denial without fabricating prices",as
  const bucket=fixture();
  await buildExtended(env,bucket,new Date("2026-12-07T02:15:00Z"),async()=>new Response("forbidden",{status:403}),async()=>{});
  expect(await readExtended(bucket,new URLSearchParams({mode:"overnight"}))).toMatchObject({status:"unavailable",reason:"Unavailable on current data plan",rows:[]});
+});
+it("backfills the last finished after-hours session on a weekend once, then skips it",async()=>{
+ const bucket=fixture();const sunday=new Date("2026-12-06T19:00:00Z");
+ const fetcher=vi.fn<typeof fetch>(async input=>{
+  const u=new URL(String(input)),symbols=u.searchParams.get("symbols")!.split(",");
+  expect(u.searchParams.get("feed")).toBe("sip");
+  expect(u.searchParams.get("start")).toBe("2026-12-04T21:00:00.000Z");
+  return Response.json({bars:{[symbols[0]]:[{t:"2026-12-05T00:00:00Z",c:9.5,h:10,l:9,v:8000,n:40,vw:9.6}]},next_page_token:null});
+ });
+ await expect(backfillExtended(env,bucket,sunday,fetcher,async()=>{})).resolves.toMatchObject({phase:"after-hours",session:"2026-12-04"});
+ const saved=await readExtended(bucket,new URLSearchParams({mode:"after-hours"}));
+ expect(saved).toMatchObject({session:"2026-12-04",asOf:"2026-12-05T01:00:00.000Z",status:"ok"});
+ expect(saved?.rows[0]).toMatchObject({symbol:"X0",price:9.5,regularClose:10});
+ expect(saved?.rows[0].change).toBeCloseTo(-5);
+ const calls=fetcher.mock.calls.length;
+ await expect(backfillExtended(env,bucket,new Date("2026-12-06T19:15:00Z"),fetcher,async()=>{})).resolves.toBeNull();
+ expect(fetcher.mock.calls.length).toBe(calls);
+ await expect(backfillExtended(env,bucket,new Date("2026-12-07T10:15:00Z"),fetcher,async()=>{})).resolves.toBeNull();
 });

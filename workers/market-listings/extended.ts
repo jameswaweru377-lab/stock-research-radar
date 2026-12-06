@@ -1,7 +1,7 @@
-import {phaseWindow,rankedOrders,extendedPage,isPhase,type ExtendedFile,type ExtendedRow,type Phase} from "../../src/lib/market/extended-listings";
+import {phaseWindow,finishedWindow,rankedOrders,extendedPage,isPhase,type ExtendedFile,type ExtendedRow,type Phase} from "../../src/lib/market/extended-listings";
 import {previousMarketSessionDate} from "../../src/lib/studio/market-session";
 import {boundedText,type Env} from "./snapshot";
-import {readRegularCatalog,type SnapshotBucket} from "./store";
+import {readRegularCatalog,readHead,type SnapshotBucket} from "./store";
 import {fetchWithoutRedirect} from "../../src/lib/fetch-without-redirect";
 const maxSize=12*1024*1024;
 const encoder=new TextEncoder();
@@ -33,8 +33,21 @@ async function publish(bucket:SnapshotBucket,path:string,file:ExtendedFile){
  if(!stored)throw Error("Concurrent extended snapshot publication");
 }
 type Bar={t:string;c:number;h:number;l:number;v:number;n:number;vw:number};
-export async function buildExtended(env:Env,bucket:SnapshotBucket,now:Date,fetcher:typeof fetch=fetch,wait=sleep){
- const window=phaseWindow(now);if(!window)return null;
+type Window=NonNullable<ReturnType<typeof phaseWindow>>;
+/** Outside a live extended phase: make sure the after-hours session that followed the latest
+ * saved regular close exists, so the tab is never empty on nights and weekends (Google-style
+ * "last after-hours price"). At most one build per cron run; skipped once saved. */
+export async function backfillExtended(env:Env,bucket:SnapshotBucket,now:Date,fetcher:typeof fetch=fetch,wait=sleep){
+ if(phaseWindow(now))return null;
+ const session=(await readHead(bucket))?.customMetadata?.session;
+ if(!session||!/^\d{4}-\d{2}-\d{2}$/.test(session))return null;
+ const window=finishedWindow("after-hours",session,now);if(!window)return null;
+ const saved=await bucket.head(key("after-hours",session));
+ if(saved?.customMetadata?.asOf&&saved.customMetadata.asOf>=new Date(window.end).toISOString()&&saved.customMetadata.status==="ok")return null;
+ return buildExtended(env,bucket,now,fetcher,wait,window);
+}
+export async function buildExtended(env:Env,bucket:SnapshotBucket,now:Date,fetcher:typeof fetch=fetch,wait=sleep,override?:Window){
+ const window=override??phaseWindow(now);if(!window)return null;
  const {phase,session,start,end}=window,asOf=new Date(end).toISOString();
  const existing=await bucket.head(key(phase,session));
  if(existing?.customMetadata?.asOf&&existing.customMetadata.asOf>=asOf){

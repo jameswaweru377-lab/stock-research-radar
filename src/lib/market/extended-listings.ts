@@ -19,6 +19,16 @@ export function phaseWindow(now:Date){
  const end=Math.min(finish,Math.floor((now.valueOf()-15*60000)/900000)*900000);
  return end>start?{phase,session,start,end,finished:end===finish}:null;
 }
+/** Full window of one phase for one trading date (15-minute grid), if it has finished by now−15 min. */
+export function finishedWindow(phase:Phase,session:string,now:Date){
+ const step=900000,cutoff=now.valueOf()-step;
+ const inPhase=(t:number)=>marketSessionState(new Date(t))===phase&&marketSessionTradingDate(new Date(t))===session;
+ const last=Date.parse(session+"T00:00:00Z")+36*3600000;let t=last-48*3600000;
+ while(t<last&&!inPhase(t))t+=step;
+ if(t>=last)return null;
+ let finish=t;while(inPhase(finish))finish+=step;
+ return finish<=cutoff?{phase,session,start:t,end:finish,finished:true}:null;
+}
 export function rankedOrders(rows:ExtendedRow[]):ExtendedFile["orders"]{
  return Object.fromEntries((["change","volume","dollarVolume"] as const).map(key=>[key,rows.map((_,i)=>i).sort((a,b)=>(rows[b][key]??-Infinity)-(rows[a][key]??-Infinity)||rows[a].symbol.localeCompare(rows[b].symbol))])) as ExtendedFile["orders"];
 }
