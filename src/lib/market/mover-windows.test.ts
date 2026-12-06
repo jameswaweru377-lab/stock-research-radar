@@ -10,11 +10,11 @@ describe("mover windows", () => {
   });
 
   it("calculates exact lookbacks from completed one-minute closes", () => {
-    const end = Date.parse("2026-12-07T16:00:00Z");
+    const end = Date.parse("2026-12-07T18:30:00Z");
     const moves = calculateMoverWindows([
-      bar("13:59",100), bar("14:59",110), bar("15:14",120), bar("15:29",130),
-      bar("15:44",140), bar("15:49",150), bar("15:54",160), bar("15:57",170),
-      bar("15:58",180), bar("15:59",200),
+      bar("16:29",100), bar("17:29",110), bar("17:44",120), bar("17:59",130),
+      bar("18:14",140), bar("18:19",150), bar("18:24",160), bar("18:27",170),
+      bar("18:28",180), bar("18:29",200),
     ], end);
     expect(moves[1]).toBeCloseTo(100*(200/180-1));
     expect(moves[2]).toBeCloseTo(100*(200/170-1));
@@ -28,8 +28,8 @@ describe("mover windows", () => {
   });
 
   it("leaves only the missing one-minute baseline blank", () => {
-    const end = Date.parse("2026-12-07T16:00:00Z");
-    const moves = calculateMoverWindows([bar("15:57",100),bar("15:59",110)],end);
+    const end = Date.parse("2026-12-07T18:30:00Z");
+    const moves = calculateMoverWindows([bar("18:27",100),bar("18:29",110)],end);
     expect(moves[2]).toBeCloseTo(10);
     expect(moves[1]).toBeUndefined();
   });
