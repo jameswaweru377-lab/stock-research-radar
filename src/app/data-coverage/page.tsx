@@ -12,7 +12,7 @@ const tone={supported:"positive",partial:"warning",remaining:undefined} as const
 export default function CoveragePage() {
   const coverage=providerCoverage();
   return (
-    <div className="space-y-5">
+    <div className="terminal-coverage space-y-5">
       <h1 className="font-semibold tracking-tight">Data coverage &amp; health</h1>
       <p className="muted">Stock Research Radar scans the supported US-listed universe and progressively screens issuers under a fixed free-tier workload. The research shortlist contains up to 40 profiles requiring verified evidence, not every listing. Check actual observations, timestamps and issuer-screen progress before interpreting coverage.</p>
       <ConnectionStatus initial={systemStatus()} />

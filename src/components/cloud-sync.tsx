@@ -152,15 +152,15 @@ export function CloudSync() {
   return (
     <section className={styles.workspace}>
       <header className={styles.header}>
-        <div><p className="eyebrow">Personal workspace</p><h1>Account &amp; sync</h1><p>Optional, manual copying of watchlists and research cards between your browser and a private account.</p></div>
+        <h1>Account &amp; sync</h1>
         <span className={styles.badge}>{busy ? "Checking / working…" : account ? "Signed in" : status?.configured ? "Sign-in available" : "Local only"}</span>
       </header>
-      <div className={styles.privacy}>
-        <h2>Private by default</h2>
+      <details className={styles.privacy}>
+        <summary>What gets backed up?</summary>
         <p>Research remains on this device until you explicitly prepare and confirm an upload. Historical CSV files, indicators, strategy results, paper balances, transactions and saved screens are excluded. Both directions add missing records only; an existing value at the destination wins and is never deleted or overwritten.</p>
         <p>Default demo symbols and empty research cards are not uploaded. This is manual backup and import, not automatic or live synchronization.</p>
-      </div>
-      <p className={styles.message} role="status" aria-live="polite">{message || (busy ? "Working…" : "No account operation in progress.")}</p>
+      </details>
+      {(message || busy) && <p className={styles.message} role="status" aria-live="polite">{message || "Working…"}</p>}
 
       {status === null && !busy && <section className="panel"><div className={styles.card}><h2>Account service unavailable</h2><p>Keep using Radar locally. No workspace data has been sent.</p><button className="control" onClick={refresh}>Check account status</button></div></section>}
       {status && !status.configured && <section className="panel"><div className={styles.card}>
@@ -189,7 +189,7 @@ export function CloudSync() {
         </div></section>
         <div className={styles.grid}>
           <section className="panel"><div className={styles.card}>
-            <p className="eyebrow">Browser to account</p><h2>Back up local additions</h2><p>Review exactly what will be sent. Existing cloud symbols and cards remain unchanged.</p>
+            <h2>Back up to account</h2>
             <button className="control" onClick={prepareUpload} disabled={busy}>Prepare local upload</button>
             {local && <>
               <Preview data={local}/>
@@ -200,7 +200,7 @@ export function CloudSync() {
             </>}
           </div></section>
           <section className="panel"><div className={styles.card}>
-            <p className="eyebrow">Account to browser</p><h2>Restore missing records</h2><p>Fetch a private cloud preview. Nothing changes locally until you confirm the import.</p>
+            <h2>Restore to this device</h2>
             <button className="control" onClick={previewCloud} disabled={busy}>Preview cloud data</button>
             {cloud && <>
               <Preview data={cloud.snapshot}/>

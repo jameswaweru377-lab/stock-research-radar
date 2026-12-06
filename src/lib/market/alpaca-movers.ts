@@ -1,3 +1,4 @@
+import type { MoverWindow } from "./mover-windows";
 import { unstable_cache } from "next/cache";
 import { fetchWithoutRedirect } from "../fetch-without-redirect";
 import type { MarketListing } from "./listing-browser";
@@ -17,6 +18,7 @@ export type MarketMover = {
   splitAdjusted: boolean;
   observationKind?: "last-trade" | "indicative-midpoint";
   observationAt?: string;
+  windowMoves?: Partial<Record<MoverWindow, number>>;
 };
 export type MarketMoverCoverage = {
   activeUsEquityAssets: number;
@@ -37,6 +39,8 @@ export type MarketMoversResult = {
   status: "ok" | "unavailable";
   source: "IEX snapshots across active US common-stock universe" | "Alpaca consolidated SIP market-movers screener" | "Alpaca extended-hours snapshots of ranked candidates";
   scope?: "extended-candidates";
+  windowAsOf?: string;
+  windowFeed?: "iex" | "delayed_sip" | "boats";
   feed: "IEX" | "SIP";
   session: "pre-market" | "regular" | "after-hours" | "overnight" | "last-completed";
   sessionDate: string | null;

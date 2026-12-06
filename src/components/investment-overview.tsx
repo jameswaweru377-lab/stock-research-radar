@@ -91,31 +91,31 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
   const sizedTiles=sizeInvestmentTiles(tiles);
   const tileRows=splitInvestmentTilesIntoRows(sizedTiles);
   return <div className={styles.investmentGrid} data-terminal-investment-grid>
-    <section className={styles.panel} aria-label="My investment overview">
-      <div className={heat.mapHeading}><h2>My Investment Overview</h2><button type="button" className={styles.refreshButton} onClick={refresh}>Refresh</button></div>
+    <section className={`${styles.panel} terminal-portfolio-card`} aria-label="My investment overview">
+      <div className={heat.mapHeading+" terminal-portfolio-heading"}><h2>My Investment Overview</h2><button type="button" className={styles.refreshButton} onClick={refresh}>Refresh</button></div>
       <p className={styles.description}>Actual holdings · {currency}</p>
       <PortfolioOverviewValues valueLabel={valuation?.total != null ? sessionReading.open ? "Estimated current value" : "Latest quoted value" : savedClose ? "Last recorded value" : "Portfolio value"} value={valuation?.total ?? savedValueUsd ?? null}
         totalReturn={valuation?.totalReturn??null} profitLoss={valuation?.profitLoss??null}
         formatMoney={format} formatPercent={pct}/>
-      {valuation?.total == null && savedClose && savedValueUsd == null && <p className={styles.description}>Recorded in {native} · {historyMoney(savedClose.value)}</p>}
       <p className={styles.description}>{sessionLabel}: <strong data-tone={sessionChange===null?"muted":sessionChange>0?"positive":sessionChange<0?"negative":"neutral"}>
         {money(sessionChange)} · {pct(sessionReading.latest?.returnPercent??null)}
       </strong>{checkedTime && <small className="terminal-observation-time"> · {checkedTime}</small>}
         {!checkedTime && savedClose && <small className="terminal-observation-time"> · Recorded <time dateTime={savedClose.date}>{sessionClock.format(new Date(savedClose.date))} EAT</time></small>}</p>
-      {period==="1d"?(sessionReading.points.length
+      <div className="terminal-portfolio-chart">{period==="1d"?(sessionReading.points.length
         ? <WorkspaceChart points={sessionReading.points} label={"Observed investment value · " + sessionLabel} intraday={sessionReading.isCurrentSession} format={format}/>
         : savedClose
           ? <WorkspaceChart points={portfolioHistoryInRange(history, "1d")} label="Last recorded actual portfolio values" format={historyMoney}/>
           : comparison.length >= 2
             ? <WorkspaceChart points={comparison} label="Current holdings estimated value at previous close and latest observed trades" format={format}/>
             : <WorkspaceChart points={[]} label="Actual portfolio value" emptyMessage={message || "No complete portfolio observation available for this session."}/>)
-        :series?.kind==="recorded"?<WorkspaceChart points={series.points} label="Recorded actual portfolio values" format={historyMoney}/>:series?.kind==="estimate"?<WorkspaceChart points={series.points} label="Current holdings estimated value at previous close and latest observed trades" format={format}/>:prior!==null&&valuation?.total!=null?<PriceComparison prior={prior} current={valuation.total} format={format}/>:<WorkspaceChart points={series?.points ?? []} label="Actual portfolio value" format={historyMoney} emptyMessage={message || "No portfolio observations in this range."}/> }
+        :series?.kind==="recorded"?<WorkspaceChart points={series.points} label="Recorded actual portfolio values" format={historyMoney}/>:series?.kind==="estimate"?<WorkspaceChart points={series.points} label="Current holdings estimated value at previous close and latest observed trades" format={format}/>:prior!==null&&valuation?.total!=null?<PriceComparison prior={prior} current={valuation.total} format={format}/>:<WorkspaceChart points={series?.points ?? []} label="Actual portfolio value" format={historyMoney} emptyMessage={message || "No portfolio observations in this range."}/> }</div>
       <PortfolioChartRanges label="Investment history period" range={period} onChange={setPeriod}/>
-      <details className={styles.detailNotes}><summary>Portfolio information & data source</summary><p className={styles.provenance}>Total return and profit / loss are estimates for open holdings, based on their recorded purchase costs.</p>
+      <div><details className={styles.detailNotes}><summary>Portfolio information & data source</summary><p className={styles.provenance}>Total return and profit / loss are estimates for open holdings, based on their recorded purchase costs.</p>
       <p className={styles.provenance}>Alpaca IEX · {sessionReading.open?"Quotes checked every minute while visible.":"Automatic checks pause outside the US session."} {checkedTime?"Last complete session observation: "+checkedTime+". ":""}{oldestTradeTime?"Oldest trade used: "+sessionClock.format(new Date(oldestTradeTime))+" EAT. ":""}Session change compares the same share quantities with the prior close.</p>
       {series&&<p className={styles.provenance}>{series.kind==="recorded"?"Historical chart: recorded Google Finance snapshots in "+native+". Purchases and sales can affect value.":series.kind==="estimate"||prior!==null?"Not enough recorded history for the selected period. Showing a current-holdings comparison using Alpaca IEX prices.":"Recorded portfolio history unavailable or incomplete."}</p>}
       <p className={styles.provenance}>Last holdings sync: {String(data?.overview.retrieved_at_utc??"Unavailable")}. {priceMessage}{currency==="KES"&&!rate?" Exchange rate unavailable.":""}</p>
-      </details><Link href="/my-investment" className={styles.more}>Open My Investment →</Link>
+      {valuation?.total == null && savedClose && savedValueUsd == null && <p className={styles.description}>Recorded in {native} · {historyMoney(savedClose.value)}</p>}
+      </details></div><div className="terminal-portfolio-footer"><Link href="/my-investment" className={styles.more}>Open My Investment →</Link></div>
     </section>
     {paper}
     <section className={`${styles.panel} ${styles.investmentHeatmap}`} aria-label="My investment heatmap" data-terminal-heatmap>

@@ -5,24 +5,26 @@ import { useCallback, useEffect, useState } from "react";
 import { useCurrency } from "./currency";
 import { CompanyLogo } from "./company-logo";
 import { marketSessionState } from "../lib/studio/market-session";
+import { moverWindows } from "../lib/market/mover-windows";
 import type { MarketMover, MarketMoversResult } from "../lib/market/alpaca-movers";
 
 type ViewState = { result: MarketMoversResult | null; loading: boolean; error: string | null };
-const percent = (value: number) => `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
+const percent = (value: number) => `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
 const compact = (value: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 const time = (value: string | null) => value ? new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Nairobi", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" }).format(new Date(value)) : "Unavailable";
 
-function MoversTable({ title, rows, feed }: { title: string; rows: MarketMover[]; feed: "IEX" | "SIP" }) {
+function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { title: string; rows: MarketMover[]; feed: "IEX" | "SIP"; windowAsOf?: string; windowFeed?: string }) {
   const { format } = useCurrency();
   return <section className="panel overflow-hidden" aria-label={title}>
     <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-3 py-3 sm:px-4">
       <h2 className="font-semibold text-sm">{title}</h2>
-      <span className="muted text-xs">{rows.length} securities</span>
+      {windowAsOf && <span className="muted text-xs">Windows · {windowFeed==="iex"?"IEX":windowFeed==="boats"?"Delayed overnight":"Delayed SIP"} · {time(windowAsOf)}</span>}
     </div>
     {rows.length ? <div className="studio-scroll" role="region" aria-label={title + " table"} tabIndex={0}>
       <table className="data-table market-movers-table text-xs">
-        <colgroup><col style={{width:"7%"}}/><col style={{width:feed==="SIP"?"48%":"32%"}}/><col style={{width:"20%"}}/>{feed==="IEX"&&<><col style={{width:"13%"}}/><col style={{width:"15%"}}/></>}<col style={{width:feed==="SIP"?"25%":"13%"}}/></colgroup>
-        <thead><tr><th scope="col">#</th><th scope="col">Company</th><th scope="col" className="text-right">Price</th>{feed==="IEX"&&<><th scope="col" className="text-right">IEX Vol.</th><th scope="col" className="text-right">Turnover</th></>}<th scope="col" className="text-right">Move</th></tr></thead>
+        <thead><tr><th scope="col">#</th><th scope="col">Company</th><th scope="col">Price</th><th scope="col">Move</th>
+          {moverWindows.map(([minutes,label])=><th key={minutes} scope="col" className="text-right">{label}</th>)}
+          {feed==="IEX"&&<><th scope="col" className="text-right">IEX Vol.</th><th scope="col" className="text-right">Turnover</th></>}</tr></thead>
         <tbody>{rows.map((row, index) => <tr key={row.symbol}>
           <td className="muted tabular-nums" title={row.providerRank? "Provider overall rank "+row.providerRank:undefined}>{title === "Extended-hours movers" ? index + 1 : row.providerRank ?? index + 1}</td>
           <th scope="row" className="min-w-0">
@@ -31,10 +33,15 @@ function MoversTable({ title, rows, feed }: { title: string; rows: MarketMover[]
               <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}</span><span className="block max-w-full truncate text-[10px] font-normal muted">{row.name===row.symbol?"Listing details unavailable":row.name}{row.splitAdjusted ? " · split check" : ""}</span></span>
             </Link>
           </th>
-          <td className="whitespace-nowrap text-right tabular-nums">{format(row.price)}{row.observationKind==="indicative-midpoint"&&<small className="muted block">Indicative</small>}{row.observationAt&&<small className="muted block">{time(row.observationAt)}</small>}</td>
+          <td className="whitespace-nowrap tabular-nums">{format(row.price)}{row.observationKind==="indicative-midpoint"&&<small className="muted block">Indicative</small>}{row.observationAt&&<small className="muted block">{time(row.observationAt)}</small>}</td>
+          <td className="whitespace-nowrap font-semibold tabular-nums" data-tone={row.percentChange > 0 ? "positive" : row.percentChange < 0 ? "negative" : undefined}>{percent(row.percentChange)}</td>
+          {moverWindows.map(([minutes]) => {
+            const move = row.windowMoves?.[minutes];
+            return <td key={minutes} className="text-right tabular-nums whitespace-nowrap" data-tone={move===undefined||move===0?undefined:move>0?"positive":"negative"}>{move===undefined?"—":percent(move)}</td>;
+          })}
           {feed==="IEX"&&<><td className="whitespace-nowrap text-right tabular-nums">{row.volume===null?"N/A":compact(row.volume)}</td>
           <td className="whitespace-nowrap text-right tabular-nums">{row.turnover===null?"N/A":format(row.turnover)}</td></>}
-          <td className="whitespace-nowrap text-right font-semibold tabular-nums" data-tone={row.percentChange >= 0 ? "positive" : "negative"}>{percent(row.percentChange)}</td>
+
         </tr>)}</tbody>
       </table>
     </div> : <p className="muted p-4 text-sm">No verified movers for this side of the market.</p>}
@@ -46,6 +53,7 @@ export function MarketMovers() {
   const [query,setQuery]=useState("");
   const extendedView = side === "extended";
   const [state, setState] = useState<ViewState>({ result: null, loading: true, error: null });
+  const [windows,setWindows]=useState<MarketMoversResult|null>(null);
   const refresh = useCallback(async (signal?: AbortSignal) => {
     try {
       const response = await fetch("/api/market-movers" + (extendedView ? "?session=extended" : ""), { cache: "no-store", credentials: "same-origin", signal });
@@ -81,6 +89,19 @@ export function MarketMovers() {
   }, [refresh, extendedView]);
 
   const result = Boolean(state.result?.scope) === extendedView ? state.result : null;
+  const windowSlot = result?.status==="ok" && result.lastUpdated ? Math.floor(Date.parse(result.lastUpdated)/300_000) : null;
+  useEffect(() => {
+    if (windowSlot===null || !Number.isFinite(windowSlot)) return;
+    const controller = new AbortController();
+    const path = "/api/market-movers?" + (extendedView ? "session=extended&" : "") + "view=windows";
+    void fetch(path,{signal:controller.signal,cache:"no-store"})
+      .then(response => response.ok ? response.json() as Promise<MarketMoversResult> : null)
+      .then(data => { if (data && !controller.signal.aborted) setWindows(data); }).catch(() => {});
+    return () => controller.abort();
+  },[extendedView,windowSlot]);
+  const matchingWindows = windows && Boolean(windows.scope)===extendedView && windows.lastUpdated &&
+    Math.floor(Date.parse(windows.lastUpdated)/300_000)===windowSlot ? windows : null;
+  const movesBySymbol = new Map([...(matchingWindows?.gainers??[]),...(matchingWindows?.losers??[])].map(row=>[row.symbol,row.windowMoves]));
   const resultAge=Date.now()-Date.parse(result?.lastUpdated??"");
   const isLive = result?.session === "regular" && result.status === "ok" && !state.error && !!result.lastUpdated && resultAge >= -5000 && resultAge <= 180_000;
   const currentSession=marketSessionState(new Date());
@@ -111,7 +132,7 @@ export function MarketMovers() {
       <Link className="terminal-paper-trade mt-3" href="/market-analysis?mode=extended">Browse extended-hours listings</Link>
     </section> : result?.status === "ok" ? <>
       <input type="search" aria-label="Filter ranked securities" placeholder="Filter ticker or company" className="control terminal-theme-control w-full sm:w-64" value={query} onChange={event=>setQuery(event.target.value)}/>
-      <MoversTable title={extendedView?"Extended-hours movers":side==="gainer"?"Top gainers":"Top losers"} rows={selected} feed={result.feed}/>
+      <MoversTable title={extendedView?"Extended-hours movers":side==="gainer"?"Top gainers":"Top losers"} rows={selected.map(row=>({...row,windowMoves:movesBySymbol.get(row.symbol)}))} feed={result.feed} windowAsOf={matchingWindows?.windowAsOf} windowFeed={matchingWindows?.windowFeed}/>
     </> : <section className="panel p-4" role="status">
       <p className="font-semibold text-sm">{state.loading ? "Loading market movers…" : "Market movers unavailable"}</p>
       {!state.loading && <p className="muted mt-1 text-sm">{result?.reason ?? state.error}</p>}

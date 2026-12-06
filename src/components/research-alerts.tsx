@@ -16,14 +16,14 @@ function subscribe(listener:()=>void){
 }
 function getSnapshot(){return JSON.stringify(readResearchAlerts());}
 
-export function ResearchAlertsView({state,busy,message,confirmClear,onToggle,onCompare,onClear,onReset,onCancel}:{state:ResearchAlertsState;busy:boolean;message:string;confirmClear:boolean;onToggle:()=>void;onCompare:()=>void;onClear:()=>void;onReset:()=>void;onCancel:()=>void}){
+export function ResearchAlertsView({state,busy,message,confirmClear,onToggle,onCompare,onClear,onReset,onCancel,mode="both"}:{mode?:"both"|"history"|"settings";state:ResearchAlertsState;busy:boolean;message:string;confirmClear:boolean;onToggle:()=>void;onCompare:()=>void;onClear:()=>void;onReset:()=>void;onCancel:()=>void}){
   const available=state.status==="ready";
   return <section id="research-change-alerts" className={`${styles.root} panel`} aria-labelledby="research-alerts-heading">
     <div className={styles.head}>
-      <div><p className="eyebrow">Evidence watch · On this device</p><h2 id="research-alerts-heading">Research-change alerts</h2><p className="muted">See new material events, research eligibility changes, missing or restored evidence, and broad-market classification changes across checks. No background push or individualized buy/sell alerts.</p></div>
-      <span className="badge" data-status={state.enabled&&available?"ok":"unavailable"}>{!available?"Unavailable":state.enabled?"Enabled on this browser":"Off"}</span>
+<h2 id="research-alerts-heading">Research-change alerts</h2>
+      {mode!=="history"&&<span className="badge" data-status={state.enabled&&available?"ok":"unavailable"}>{!available?"Unavailable":state.enabled?"Enabled on this browser":"Off"}</span>}
     </div>
-    <div className={styles.actions}>
+    {mode!=="history"&&<><div className={styles.actions}>
       <button className={state.enabled?"control":"action"} type="button" disabled={!available} aria-pressed={state.enabled} onClick={onToggle}>{state.enabled?"Disable research alerts":"Enable research alerts"}</button>
       <button className="control" type="button" disabled={!available||!state.enabled||busy} onClick={onCompare}>{busy?"Checking evidence…":"Check for changes"}</button>
       {confirmClear ? <><button className="control" type="button" onClick={onClear}>Confirm clear alert history</button><button className="control" type="button" onClick={onCancel}>Cancel</button></> : <button type="button" className="control" onClick={onClear} disabled={!available||state.alerts.length===0}>Clear alert history</button>}
@@ -31,21 +31,23 @@ export function ResearchAlertsView({state,busy,message,confirmClear,onToggle,onC
     </div>
     <p className={styles.info}>{!available?"Local alert data is unavailable or invalid. No evidence changes will be collected.":!state.enabled?"Alerts are off. Enabling saves a first comparison baseline on this browser; it does not create historical notifications.":state.baseline?<>Latest validated snapshot: <time dateTime={state.baseline.generatedAt}>{display(state.baseline.generatedAt)}</time>. Checks occur when you use the workspace, not while it is closed.</>:"Waiting for the first valid fresh snapshot. It will establish a baseline without generating alerts."}</p>
     {message&&<p role="status" className={styles.info}>{message}</p>}
-    {state.alerts.length ? <ul className={styles.list} aria-label="Observed research change history">{state.alerts.map(a=>{const notice=describeResearchAlert(a);return <li key={a.id}>
+    <details className={styles.info}><summary>How research alerts work</summary><p>Evidence changes are checked on this device. No background push is sent for this category.</p></details>
+    </>}
+    {mode!=="settings"&&(state.alerts.length ? <ul className={styles.list} aria-label="Observed research change history">{state.alerts.map(a=>{const notice=describeResearchAlert(a);return <li key={a.id}>
       <div className={styles.meta}><span className="badge" data-status={notice.attention?"stale":"ok"}>{notice.attention?"Review":"Information"}</span><span>{notice.source}</span></div>
       <h3>{notice.title}</h3><p>{notice.detail}</p>
       <div className={styles.meta}>Observed <time dateTime={a.observedAt}>{display(a.observedAt)}</time></div>
       {a.kind==="material"&&<div className={styles.meta}>Published <time dateTime={a.publishedAt}>{display(a.publishedAt)}</time></div>}
       <Link href={notice.href} className={styles.source}>Review source evidence ↗</Link>
-    </li>;})}</ul> : <p className={styles.empty}>{state.enabled?"No research changes have been recorded on this device yet. This does not establish that nothing happened.":"No stored research-change alerts."}</p>}
-    <p className={styles.foot}>Only compact public research status and event identifiers stay in browser storage, up to 40 notices. The first check, stale snapshots, older or uncertain article mentions, and unavailable feeds cannot generate a material-event alert. Disabling stops new collection immediately; clearing removes the local history only.</p>
+    </li>;})}</ul> : <p className={styles.empty}>{state.enabled?"No research changes have been recorded on this device yet. This does not establish that nothing happened.":"No stored research-change alerts."}</p>)}
+    {mode==="both"&&<p className={styles.foot}>Only compact public research status and event identifiers stay in browser storage, up to 40 notices. The first check, stale snapshots, older or uncertain article mentions, and unavailable feeds cannot generate a material-event alert. Disabling stops new collection immediately; clearing removes the local history only.</p>}
   </section>;
 }
 
 const messages:Record<Observation["status"],(count:number)=>string>={
   off:()=>"Research alert collection is off.",unavailable:()=>"Alert storage or research evidence could not be checked. No alerts were added.",rejected:()=>"The snapshot was stale or failed validation. The baseline and prior alerts are unchanged.",unchanged:()=>"No newer validated snapshot was available. Sources may be cached.",baseline:()=>"A fresh baseline was saved. No alerts were inferred from initial or old data.",compared:(count)=>count===0?"No newly observed eligible changes in this comparison. Feed coverage is limited.":`${count} new evidence-change ${count===1?"notice":"notices"} saved on this device.`,
 };
-export function ResearchAlerts(){
+export function ResearchAlerts({mode="both",hideEmpty=false}:{mode?:"both"|"history"|"settings";hideEmpty?:boolean}={}){
   const state:ResearchAlertsState=JSON.parse(useSyncExternalStore(subscribe,getSnapshot,()=>serverSnapshot));
   const [busy,setBusy]=useState(false);const [message,setMessage]=useState("");const [confirmClear,setConfirmClear]=useState(false);
   const active=useRef<AbortController|null>(null);
@@ -82,5 +84,6 @@ export function ResearchAlerts(){
     setMessage(clearResearchAlerts()?"Stored research-change alert history cleared.":"Alert history could not be cleared.");setConfirmClear(false);
   }
   function reset(){setMessage(resetResearchAlerts()?"Invalid local alert data reset. Collection is off.":"Unable to reset local data.");setConfirmClear(false);}
-  return <ResearchAlertsView state={state} busy={busy} message={message} confirmClear={confirmClear} onToggle={toggle} onCompare={()=>void check()} onClear={clear} onReset={reset} onCancel={()=>setConfirmClear(false)}/>;
+  if (hideEmpty && !state.alerts.length) return null;
+  return <ResearchAlertsView mode={mode} state={state} busy={busy} message={message} confirmClear={confirmClear} onToggle={toggle} onCompare={()=>void check()} onClear={clear} onReset={reset} onCancel={()=>setConfirmClear(false)}/>;
 }

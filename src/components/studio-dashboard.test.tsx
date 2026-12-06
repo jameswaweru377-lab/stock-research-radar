@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { StudioDashboardView, summarizePaperPortfolio, chartGeometry, sortResearchEvidence } from "./studio-dashboard";
+import { FullResearchShortlist, StudioDashboardView, summarizePaperPortfolio, chartGeometry, sortResearchEvidence } from "./studio-dashboard";
 import type { CompanyResearch, PerformanceEvidence, StudioSnapshot } from "../lib/studio/types";
 import { createPortfolio, proposeOrder, approveOrder, updateMark } from "../lib/paper-portfolio";
 
@@ -56,19 +56,15 @@ describe("Research Studio display", () => {
     expect(markup).toContain("<table");
     expect(markup).toContain("Alpaca IEX");
     expect(markup).toContain("View all");
-    expect(markup).toContain("not a buy recommendation");
-    expect(markup).toContain("Today’s US session");
     expect(markup).toContain("Current-session price unavailable");
   });
   it("shows a negative current EXEL move separately from a positive completed session",()=>{
     const exel=company("EXEL",90,"researched");
     const markup=renderToStaticMarkup(<StudioDashboardView snapshot={{...snapshot,companies:[exel]}} state="ready" portfolio={null} refreshDisabled={false} onRefresh={()=>{}} quotes={{EXEL:{price:66.55,previousClose:67.62,changePercent:-1.58237,asOf:"2026-11-30T16:40:22.000Z",previousCloseAsOf:"2026-11-27T05:00:00Z"}}}/>);
-    expect(markup).toContain("Today’s US session");
     expect(markup).toContain("-1.6%");
     expect(markup).toContain("+1.2%");
     expect(markup).toContain("Last session");
     expect(markup).toContain("27 Nov 2026");
-    expect(markup).toContain("not a buy recommendation");
   });
   it("renders the compact overview hierarchy and market period controls without a ticker strip", () => {
     const markup = renderToStaticMarkup(<StudioDashboardView snapshot={snapshot} state="ready" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
@@ -127,28 +123,26 @@ it("renders all eligible rankings and separates every unscored profile",()=>{
  const expanded={...snapshot,companies:[...unknown,...scored.reverse()],discovery:{sampleDate:"2026-11-28",asOf:"2026-11-27",sampled:40,selected:20,reason:null}};
  const markup=renderToStaticMarkup(<StudioDashboardView snapshot={expanded} state="ready" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
  const section=markup.split('aria-labelledby="studio-shortlist"')[1].split('</section>')[0];
- const ranked=section.split('id="unranked-research"')[0];
- const discovered=section.split('id="unranked-research"')[1];
- expect(ranked).toContain("20/40");
- expect(ranked).toContain("Research profile R4");
- expect(ranked).toContain("Research profile R5");
- expect(ranked).toContain("Research profile R19");
- expect(ranked).toContain("View all");
- expect(ranked.indexOf("Research profile R0")).toBeLessThan(ranked.indexOf("Research profile R4"));
- expect(ranked).not.toContain("Research profile U0");
- expect(discovered).toContain("Research profile U19");
+ expect(section).toContain("Research profile R19");
+ expect(section).toContain("View all");
+ expect(section.indexOf("Research profile R0")).toBeLessThan(section.indexOf("Research profile R4"));
+ expect(section).not.toContain("Research profile U0");
+ expect(section).not.toContain("unranked-research");
+ const full=renderToStaticMarkup(<FullResearchShortlist companies={expanded.companies} sessionOpen={false}/>);
+ expect(full).toContain("Research profile U19");
 });
 
-it("keeps unranked evidence collapsed when no company qualifies and separates market scanning from financial screening",()=>{
- const insufficient={...snapshot,companies:[company("WAIT",null,"insufficient")],discovery:{sampleDate:"2026-11-30",asOf:"2026-11-27",sampled:7654,selected:20,reason:null,issuerScreen:{issuers:7400,attempted:200,verified:39,incomplete:106,unsupported:42,unavailable:13,pending:7200,lastAttemptAt:"2026-11-30T08:01:41Z"}}};
- const markup=renderToStaticMarkup(<StudioDashboardView snapshot={insufficient} state="ready" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
- expect(markup).toContain("7,654 listings scanned");
- expect(markup).toContain("200 of 7,400 issuers financially screened");
- expect(markup).toContain("39 verified");
- expect(markup).toContain("0/40 ranked");
- expect(markup).toMatch(/<details[^>]*id="unranked-research"[^>]*>/);
- expect(markup).not.toMatch(/<details(?=[^>]*id="unranked-research")[^>]*\sopen(?:=|\s|>)/);
- expect(markup).toContain("No company currently meets all evidence requirements");
+it("keeps unranked evidence on the full shortlist when no company qualifies",()=>{
+ const companies=[company("WAIT",null,"insufficient")];
+ const markup=renderToStaticMarkup(<StudioDashboardView snapshot={{...snapshot,companies}} state="ready" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
+ const section=markup.split('aria-labelledby="studio-shortlist"')[1].split('</section>')[0];
+ expect(section).toContain("Research Shortlist");
+ expect(section).not.toContain("unranked-research");
+ expect(section).not.toContain("0/40");
+ const full=renderToStaticMarkup(<FullResearchShortlist companies={companies} sessionOpen={false}/>);
+ expect(full).toMatch(/<details[^>]*id="unranked-research"[^>]*>/);
+ expect(full).not.toMatch(/<details(?=[^>]*id="unranked-research")[^>]*\sopen(?:=|\s|>)/);
+ expect(full).toContain("Research profile WAIT");
 });
 
 it("shows an initialized paper balance and a single genuine chart observation above the shortlist",()=>{

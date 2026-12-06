@@ -522,3 +522,40 @@ body { font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
   color: var(--ink);
   border-color: var(--line);
 }
+
+.terminal-market-indicator { display: inline-flex; align-items: center; gap: 5px; }
+.terminal-market-indicator::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--terracotta);
+}
+.terminal-market-indicator[data-open="true"]::before { background: var(--green); }
+.radar-shell [data-terminal-dashboard] [class*="workspaceMeta"],
+.radar-shell [data-terminal-overview-grid] { border-top: 0; border-bottom: 0; }
+.radar-shell [data-terminal-investment-grid] > :is(.terminal-portfolio-card,[data-terminal-heatmap]) {
+  background: var(--soft)!important;
+  border: 0!important;
+  border-radius: 8px!important;
+  padding: 14px;
+}
+.radar-shell [data-terminal-investment-grid] > .terminal-portfolio-card:nth-child(2) { border-inline-start: 0!important; }
+.radar-shell [data-terminal-investment-grid] [class*="portfolioValues"] > div + div { border-inline-start: 0!important; }
+.terminal-portfolio-card { display: grid; gap: 6px; grid-template-rows: subgrid; grid-row: span 8; }
+.terminal-portfolio-heading, .terminal-portfolio-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.terminal-portfolio-heading { min-height: 32px; }
+.terminal-portfolio-heading h2 { font-size: 16px; font-weight: 650; line-height: 1.25; }
+.terminal-portfolio-heading [class*="titleIcon"] { display: none; }
+.terminal-portfolio-chart { min-width: 0; }
+.terminal-portfolio-chart :is(.terminal-chart-empty, .studio-chart) { height: 154px; }
+.terminal-content-card { display: grid; gap: 10px; padding: 16px; }
+details.terminal-content-card { display: block; }
+.terminal-content-card summary { cursor: pointer; font-weight: 600; }
+.terminal-content-card[open] > :not(summary) { margin-top: 12px; }
+.terminal-coverage :is(.panel,.studio-card) { padding: clamp(14px,2vw,22px); }
+.market-movers-table { table-layout: auto; }
+.studio-page-content .market-movers-table th:nth-child(2) { min-width: 145px; }
+@media (max-width:760px) {
+  .terminal-portfolio-card { grid-row: auto; grid-template-rows: auto; }
+}
