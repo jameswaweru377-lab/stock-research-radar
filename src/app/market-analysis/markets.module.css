@@ -41,7 +41,7 @@
 .table tbody tr:hover { background: var(--accent-tint); }
 .sessionTabs { display:flex; flex-wrap:wrap; gap:6px; align-items:center; min-width:0; }
 .sessionTabs a { border:1px solid var(--line); border-radius:7px; padding:7px 10px; font-size:.8rem; }
-.sessionTabs a[aria-current], .sessionTabs a[aria-checked="true"] { border-color:var(--accent); background:var(--accent-tint,var(--soft)); }
+.sessionTabs a[aria-current], .sessionTabs a[aria-checked="true"] { border-color:var(--line); background:var(--surface,var(--soft)); }
 .extendedScroll { min-width:0; max-width:100%; overflow:auto; }
 .thin { opacity:.55; }
 @media(max-width:600px){
@@ -53,12 +53,14 @@
  .extendedTable td::before { content:attr(data-label); display:block; font-size:.68rem; color:var(--muted,var(--sub)); }
 }
 
-.searchRow { display:flex; gap:8px; align-items:stretch; position:relative; }
-.filters { position:relative; }
-.filters > summary { list-style:none; cursor:pointer; height:100%; display:flex; align-items:center; white-space:nowrap; }
-.filters > summary::-webkit-details-marker { display:none; }
+.searchRow { display:flex; gap:8px; align-items:center; position:relative; min-width:0; }
+.searchRow label{min-width:0;flex:1;}
+.searchRow :is(input,button,summary){height:36px;min-height:36px;box-sizing:border-box;padding:0 10px;}
+.dropdown { position:relative; flex:none; }
+.dropdown > summary { list-style:none; cursor:pointer; height:100%; display:flex; align-items:center; white-space:nowrap; }
+.dropdown > summary::-webkit-details-marker { display:none; }
 .filterPanel { position:absolute; right:0; top:calc(100% + 6px); z-index:20; width:min(300px,86vw); background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; box-shadow:0 8px 24px #0006; display:grid; gap:6px; }
 .filterPanel p { margin:4px 0 0; font-size:.72rem; color:var(--muted,var(--sub)); text-transform:uppercase; letter-spacing:.04em; }
 .filterPanel div { display:flex; flex-wrap:wrap; gap:6px; }
 .filterPanel a { border:1px solid var(--line); border-radius:7px; padding:6px 10px; font-size:.8rem; }
-.filterPanel a[aria-current] { border-color:var(--accent); background:var(--accent-tint,var(--soft)); }
+.filterPanel a[aria-current] { border-color:var(--line); background:var(--surface,var(--soft)); }

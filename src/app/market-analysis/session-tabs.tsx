@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {DismissibleDetails} from "@/components/dismissible-details";
 import {phaseLabels,type Phase,type ExtendedPage,thin} from "@/lib/market/extended-listings";
 import {marketSessionState,marketSessionTradingDate} from "@/lib/studio/market-session";
 import {CompanyLogo} from "@/components/company-logo";
@@ -28,14 +29,14 @@ export function ExtendedListings({phase,data,raw}:{phase:Phase;data:ExtendedPage
   <h2 className="sr-only">{phaseLabels[phase]}</h2>
   <form action={base} className={styles.searchRow}><input type="hidden" name="mode" value={phase}/><input type="hidden" name="sort" value={sort}/><input type="hidden" name="quick" value={quick}/><input type="hidden" name="thin" value={showThin?"1":"0"}/>
    <label className="flex-1 min-w-0"><span className="sr-only">Search {phaseLabels[phase]}</span><input className="control w-full" name="q" type="search" defaultValue={q} maxLength={80} placeholder="Search ticker or company"/></label>
-   <details className={styles.filters}><summary className="control">Filters{active?" · "+active:""} ▾</summary><div className={styles.filterPanel}>
+   <DismissibleDetails className={styles.dropdown}><summary className="control">Filters{active?" · "+active:""} ▾</summary><div className={styles.filterPanel}>
     <p>Sort by</p><div>{(Object.keys(sortLabels) as (keyof typeof sortLabels)[]).map(key=><Link key={key} prefetch={false} aria-current={sort===key?"true":undefined} href={link({sort:key,quick:quick==="active"?"":quick})}>{sortLabels[key]}</Link>)}</div>
     <p>Show</p><div>{showLabels.map(([key,label])=><Link key={label} prefetch={false} aria-current={quick===key?"true":undefined} href={link({quick:key,sort:key==="active"?"dollarVolume":key?"change":sort})}>{label}</Link>)}</div>
     <p>Tiny trades</p><div><Link prefetch={false} aria-current={!showThin?"true":undefined} href={link({thin:"0"})}>Hide</Link><Link prefetch={false} aria-current={showThin?"true":undefined} href={link({thin:"1"})}>Show</Link></div>
-   </div></details>
-   <button className="action">Search</button>
+   </div></DismissibleDetails>
+   <button className="control market-search-submit">Search</button>
   </form>
-  <p className="studio-meta">{data?.status==="ok"?"Session "+data.session+" · as of "+time(data.asOf)+" · 15 min delayed · "+data.symbolsWithTrades.toLocaleString()+" stocks traded":""}{stale?" · not updated recently":""}</p>
+  {data?.status==="ok"&&<p className="studio-meta"><span className="market-delay-tag" title={data.source+" · session "+data.session+" · as of "+time(data.asOf)}>15 min delay</span> · {time(data.asOf)}{stale?" · not updated recently":""}</p>}
   {!data||data.status==="unavailable"?<p role="status">{data?.reason??"Unavailable"}</p>:!data.rows.length?<p role="status">No matching session trades.</p>:<div className={styles.extendedScroll}><table className={styles.table+" "+styles.extendedTable}><thead><tr><th>Symbol</th><th>Price</th><th>{sortLink("change","Change %")}</th><th>{sortLink("volume","Session volume")}</th><th>{sortLink("dollarVolume","Dollar volume")}</th><th>Trades</th><th>Regular close</th></tr></thead><tbody>{data.rows.map(row=><tr key={row.symbol} className={thin(row)?styles.thin:undefined}><th scope="row"><Link className="radar-market-identity" prefetch={false} href={"/stocks/"+encodeURIComponent(row.symbol)}><CompanyLogo symbol={row.symbol} size={24}/><span><strong>{row.symbol}</strong><small>{row.name}</small></span></Link></th><td data-label="Price">{price(row.price)}</td><td data-label="Change %" data-move={row.change==null?undefined:row.change>0?"up":row.change<0?"down":undefined}>{row.change===null?"Unavailable":(row.change>0?"+":"")+row.change.toFixed(2)+"%"}</td><td data-label="Session volume">{compact.format(row.volume)}</td><td data-label="Dollar volume">${compact.format(row.dollarVolume)}</td><td data-label="Trades">{compact.format(row.trades)}</td><td data-label="Regular close">{price(row.regularClose)}</td></tr>)}</tbody></table></div>}
   {data&&<footer className={styles.footer}><span>{data.matches.toLocaleString()} stocks · Page {data.page} of {data.pages}</span><nav className={styles.pagination}>{data.page>1&&<Link className="control" prefetch={false} href={link({page:String(data.page-1)})}>Previous</Link>}{data.page<data.pages&&<Link className="control" prefetch={false} href={link({page:String(data.page+1)})}>Next</Link>}</nav></footer>}
  </section>;

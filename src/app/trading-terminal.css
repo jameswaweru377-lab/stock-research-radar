@@ -1061,3 +1061,15 @@ details.terminal-content-card { display: block; }
 .terminal-market-flag { font-size: 20px; }
 .terminal-bitcoin-mark,
 .terminal-bitcoin-mark svg { width: 24px; height: 24px; }
+
+/* Compact Markets controls: neutral, equal-height, keyboard-visible focus. */
+.radar-shell .terminal-markets .market-search-submit,
+.radar-shell .terminal-markets .market-search-submit:hover{background:var(--surface,var(--panel));border:1px solid var(--line);color:var(--ink);font-weight:500}
+.radar-shell .terminal-markets :is(input[type=search],button,summary):focus-visible{outline:1px solid var(--sub);outline-offset:1px;box-shadow:none}
+.radar-shell .terminal-markets input[type=search]:focus{border-color:var(--line);box-shadow:none}
+.market-search-row{display:flex;align-items:center;gap:8px;min-width:0}
+.market-search-row label{flex:1;min-width:0}
+.radar-shell .terminal-markets .market-search-row :is(input,button,a){height:36px;min-height:36px;box-sizing:border-box;padding:0 10px;display:flex;align-items:center}
+.market-delay-tag{display:inline-flex;font-size:11px;font-weight:400;color:var(--sub);border:1px solid var(--line);border-radius:5px;padding:2px 6px}
+.radar-full-chart .radar-chart-market-chip{box-sizing:border-box;min-width:86px;width:86px;min-height:19px;justify-content:center;white-space:nowrap}
+.radar-full-chart .radar-chart-feed{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

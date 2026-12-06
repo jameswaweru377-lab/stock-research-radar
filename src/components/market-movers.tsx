@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useCurrency } from "./currency";
 import {formatSessionChange} from "../lib/market/display-session-change";
-import { InPlayToday } from "./confirmed-risk-observations";
+import {DismissibleDetails} from "./dismissible-details";
 import { CompanyLogo } from "./company-logo";
 import { marketSessionState } from "../lib/studio/market-session";
 import { moverWindows } from "../lib/market/mover-windows";
@@ -15,11 +15,13 @@ type ViewState = { result: MarketMoversResult | null; loading: boolean; error: s
 const compact = (value: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 const time = (value: string | null) => value ? new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Nairobi", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" }).format(new Date(value)) : "Unavailable";
 
-export function MoversControls({ query, showSpecial, onQueryChange, onShowSpecialChange }: {
+export function MoversControls({ query, showSpecial, onQueryChange, onShowSpecialChange, afterHours=false, onAfterHoursChange }: {
   query: string;
   showSpecial: boolean;
   onQueryChange: (value: string) => void;
   onShowSpecialChange: (value: boolean) => void;
+  afterHours?:boolean;
+  onAfterHoursChange?:(value:boolean)=>void;
 }) {
   return <div className="terminal-movers-controls">
     <label className="terminal-movers-search">
@@ -27,7 +29,7 @@ export function MoversControls({ query, showSpecial, onQueryChange, onShowSpecia
       <input type="search" aria-label="Filter ranked securities" placeholder="Filter ticker or company"
         className="control terminal-theme-control" value={query} onChange={event => onQueryChange(event.target.value)}/>
     </label>
-    <details className="terminal-movers-filter">
+    <DismissibleDetails className="terminal-movers-filter">
       <summary className="terminal-movers-filter-trigger" aria-label="Mover filters" title="Mover filters">
         <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
           <path d="M3 4h14l-5.5 6.2v4.3l-3 1.5v-5.8L3 4z"/>
@@ -36,6 +38,7 @@ export function MoversControls({ query, showSpecial, onQueryChange, onShowSpecia
         <span className="terminal-movers-filter-chevron" aria-hidden="true">⌄</span>
       </summary>
       <div className="terminal-movers-filter-panel">
+        {onAfterHoursChange&&<label className="terminal-movers-filter-option"><input type="checkbox" checked={afterHours} onChange={event=>onAfterHoursChange(event.target.checked)}/><span><strong>After hours</strong><small>Latest available delayed SIP after-hours ranking.</small></span></label>}
         <label className="terminal-movers-filter-option">
           <input type="checkbox" checked={showSpecial} onChange={event => onShowSpecialChange(event.target.checked)}/>
           <span>
@@ -44,7 +47,7 @@ export function MoversControls({ query, showSpecial, onQueryChange, onShowSpecia
           </span>
         </label>
       </div>
-    </details>
+    </DismissibleDetails>
   </div>;
 }
 
@@ -65,7 +68,7 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { tit
           const move=Number.isFinite(row.percentChange)?row.percentChange:null;
           const observationAt=row.observationAt;
           return <tr key={row.symbol}>
-          <td className="muted tabular-nums" title={row.providerRank? "Provider overall rank "+row.providerRank:undefined}>{title === "Extended-hours movers" ? index + 1 : row.providerRank ?? index + 1}</td>
+          <td className="muted tabular-nums" title={row.providerRank? "Provider overall rank "+row.providerRank:undefined}>{(title === "Extended-hours movers" || title === "After-hours movers") ? index + 1 : row.providerRank ?? index + 1}</td>
           <th scope="row" className="min-w-0">
             <Link href={`/stocks/${encodeURIComponent(row.symbol)}`} className="flex items-center gap-2 no-underline hover:underline">
               <CompanyLogo symbol={row.symbol} size={21}/>
@@ -88,15 +91,16 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { tit
 }
 
 export function MarketMovers() {
-  const [side,setSide]=useState<"gainer"|"loser"|"extended">("gainer");
+  const [side,setSide]=useState<"gainer"|"loser"|"extended"|"after-hours">("gainer");
   const [query,setQuery]=useState("");
   const [showSpecial,setShowSpecial]=useState(false);
+  const afterHours=side==="after-hours";
   const extendedView = side === "extended";
   const [state, setState] = useState<ViewState>({ result: null, loading: true, error: null });
   const [windows,setWindows]=useState<MarketMoversResult|null>(null);
   const refresh = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await fetch("/api/market-movers" + (extendedView ? "?session=extended" : ""), { cache: "no-store", credentials: "same-origin", signal });
+      const response = await fetch("/api/market-movers" + (afterHours ? "?session=after-hours" : extendedView ? "?session=extended" : ""), { cache: "no-store", credentials: "same-origin", signal });
       const payload = await response.json() as MarketMoversResult;
       if (!response.ok && payload.status !== "unavailable") throw new Error("Market movers request failed.");
       if (signal?.aborted) return;
@@ -105,7 +109,7 @@ export function MarketMovers() {
       if (signal?.aborted) return;
       setState(previous => ({ ...previous, loading: false, error: error instanceof Error ? error.message : "Market movers could not refresh." }));
     }
-  }, [extendedView]);
+  }, [extendedView,afterHours]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -116,7 +120,7 @@ export function MarketMovers() {
       const now = Date.now();
       const sessionState=marketSessionState(new Date(now));
       if (sessionState==="closed" && lastRequest !== 0) return;
-      if (lastRequest !== 0 && ((extendedView && now-lastRequest<90_000) || (sessionState==="overnight" && now-lastRequest<30_000))) return;
+      if (lastRequest !== 0 && (((extendedView||afterHours) && now-lastRequest<90_000) || (sessionState==="overnight" && now-lastRequest<30_000))) return;
       lastRequest = now;
       busy = true;
       try { await refresh(controller.signal); } finally { busy = false; }
@@ -126,10 +130,10 @@ export function MarketMovers() {
     const onVisibility = () => { if (document.visibilityState === "visible") void tick(); };
     document.addEventListener("visibilitychange", onVisibility);
     return () => { controller.abort(); window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisibility); };
-  }, [refresh, extendedView]);
+  }, [refresh, extendedView,afterHours]);
 
-  const result = Boolean(state.result?.scope) === extendedView ? state.result : null;
-  const windowSlot = result?.status==="ok" && result.lastUpdated ? Math.floor(Date.parse(result.lastUpdated)/300_000) : null;
+  const result = afterHours ? state.result?.scope==="after-hours-snapshot"?state.result:null : Boolean(state.result?.scope) === extendedView && state.result?.scope!=="after-hours-snapshot" ? state.result : null;
+  const windowSlot = !afterHours && result?.status==="ok" && result.lastUpdated ? Math.floor(Date.parse(result.lastUpdated)/300_000) : null;
   useEffect(() => {
     if (windowSlot===null || !Number.isFinite(windowSlot)) return;
     const controller = new AbortController();
@@ -152,22 +156,19 @@ export function MarketMovers() {
     (row.securityType==="common-stock" || !/[.\-](W|WS|R|RT|U)$/.test(row.symbol)));
   const gainers=(result?.gainers??[]).filter(visibleSecurity);
   const losers=(result?.losers??[]).filter(visibleSecurity);
-  const rankingLabel = isLive ? "Today’s regular session" : isExtendedFresh ? sessionLabel + " ranking"
-    : result?.status === "ok" ? result.session === "last-completed" ? "Last completed US session" : "Last available ranking" : null;
-  const displayed = extendedView ? [...gainers, ...losers].sort((a, b) => Math.abs(b.percentChange)-Math.abs(a.percentChange)) : side==="gainer" ? gainers : losers;
+  const rankingLabel=afterHours?"After hours · 15 min delay":currentSession==="regular"?(isLive?"Regular market open":"Regular market open · latest available data"):currentSession==="closed"?"Regular market closed":sessionLabel+" · regular market closed";
+  const displayed = extendedView||afterHours ? [...gainers, ...losers].sort((a, b) => Math.abs(b.percentChange)-Math.abs(a.percentChange)) : side==="gainer" ? gainers : losers;
   const selected=displayed.filter(row=>(row.symbol+" "+row.name).toLowerCase().includes(query.trim().toLowerCase()));
   return <div className="space-y-3">
-    {!extendedView && <InPlayToday symbols={[...new Set([...(result?.commonStocks?.gainers??[]).slice(0,10),...(result?.commonStocks?.losers??[]).slice(0,10)].map(r=>r.symbol))]}/>}
-    {rankingLabel && <p className="terminal-toolbar-subtitle">{rankingLabel}</p>}
+    <p className="terminal-toolbar-subtitle terminal-market-indicator" data-open={afterHours?currentSession==="after-hours":currentSession==="regular"}>{rankingLabel}</p>
     <div className="terminal-movers-toolbar">
       <div className="terminal-compact-tabs" role="group" aria-label="Mover direction">
         <button type="button" aria-pressed={side==="gainer"} onClick={()=>setSide("gainer")}>Top gainers</button>
         <button type="button" aria-pressed={side==="loser"} onClick={()=>setSide("loser")}>Top losers</button>
         <button type="button" aria-pressed={extendedView} onClick={()=>setSide("extended")}>Extended-hours movers</button>
       </div>
-      {result?.status === "ok" && (!extendedView || isExtendedFresh) &&
-        <p className="muted text-xs">Session {sessionLabel.toLowerCase()} · {gainers.length} gainers · {losers.length} losers</p>}
     </div>
+    <MoversControls query={query} showSpecial={showSpecial} onQueryChange={setQuery} onShowSpecialChange={setShowSpecial} afterHours={afterHours} onAfterHoursChange={value=>setSide(value?"after-hours":"gainer")}/>
     {state.error && result?.status==="ok" && <p role="status" className="muted text-xs">Refresh failed. Showing the last retrieved ranking.</p>}
     {extendedView && !isExtendedFresh ? <section className="panel p-4" role="status">
       <p className="muted text-sm">{currentSession === "regular" || currentSession === "closed"
@@ -175,8 +176,7 @@ export function MarketMovers() {
         : result?.reason ?? "Waiting for extended-hours observations."}</p>
       <Link className="terminal-paper-trade mt-3" href="/market-analysis?mode=extended">Browse extended-hours listings</Link>
     </section> : result?.status === "ok" ? <>
-      <MoversControls query={query} showSpecial={showSpecial} onQueryChange={setQuery} onShowSpecialChange={setShowSpecial}/>
-      <MoversTable title={extendedView?"Extended-hours movers":side==="gainer"?"Top gainers":"Top losers"} rows={selected.map(row=>({...row,windowMoves:movesBySymbol.get(row.symbol)}))} feed={result.feed} windowAsOf={matchingWindows?.windowAsOf} windowFeed={matchingWindows?.windowFeed}/>
+      <MoversTable title={afterHours?"After-hours movers":extendedView?"Extended-hours movers":side==="gainer"?"Top gainers":"Top losers"} rows={selected.map(row=>({...row,windowMoves:movesBySymbol.get(row.symbol)}))} feed={result.feed} windowAsOf={matchingWindows?.windowAsOf} windowFeed={matchingWindows?.windowFeed}/>
     </> : <section className="panel p-4" role="status">
       {state.loading ? <div className="radar-skeleton" aria-label="Loading market movers"/> : <p className="font-semibold text-sm">Market movers unavailable</p>}
       {!state.loading && <p className="muted mt-1 text-sm">{result?.reason ?? state.error}</p>}
