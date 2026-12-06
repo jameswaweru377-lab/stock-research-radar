@@ -4,7 +4,7 @@
 
 **Goal:** Improve the Stock Research Radar navigation, overview density, mover filters and intervals, and stock-chart workspace without increasing unnecessary market-data requests.
 
-**Architecture:** Keep the current Next.js, React, TypeScript and CSS architecture. Use existing client state and the existing cached mover-window endpoint. Compute 1m and 2m returns from one batched 1-minute Alpaca bars response, retaining the current five-minute cache/refresh cadence. Do not add per-interval polling.
+**Architecture:** Keep the current Next.js, React, TypeScript and CSS architecture. Use existing client state and the existing cached mover-window endpoint. Compute all requested windows from one-minute Alpaca bars in bounded symbol batches, retaining the current five-minute cache/refresh cadence. Keep each request below Alpaca’s 10,000-point limit and follow pagination only when a page token is returned. Do not add per-interval polling.
 
 **Tech Stack:** Next.js 16, React 19, TypeScript, Vitest, existing CSS modules and global styles.
 
@@ -43,7 +43,7 @@
 **Interfaces:**
 - Preserve the existing primary navigation routes and `AccountProfile`, `CurrencySelector`, Settings and theme behavior.
 - The utility order is profile, Settings, theme, Notifications, with Notifications at the far right.
-- The Markets tabs retain the US flag and use a distinct orange Bitcoin mark.
+- The Markets tabs use icon-only US flag and orange Bitcoin marks with accessible labels.
 
 - [ ] Write failing tests for removal of the Research menu, utility ordering, and absence of the Overview refresh/status strip.
 - [ ] Run the targeted tests and confirm they fail for the expected missing behavior.
@@ -64,7 +64,7 @@
 **Interfaces:**
 - Keep the session-level `Move` column separate from intraday windows.
 - Add windows in this order: 1m, 2m, 5m, 10m, 15m, 30m, 45m, 1h, 2h.
-- Keep `view=windows` cached and refreshed on the existing five-minute slot. Use one-minute bars with a 10,000-point response limit for the existing symbol batches.
+- Keep `view=windows` cached and refreshed on the existing five-minute slot. Use one-minute bars in 75-symbol batches. At most 121 bars per symbol means 9,075 points per request, below Alpaca’s 10,000-point limit.
 - Put the existing warrants/rights inclusion toggle inside a Filter dropdown. Keep search left and Filter right.
 - Keep opening-activity limitations concise and display active risk states with a red alert marker.
 
@@ -84,7 +84,6 @@
 - Test: `src/components/radar-price-chart.test.tsx`
 - Modify: `src/lib/market/chart-viewport.ts`
 - Test: `src/lib/market/chart-viewport.test.ts`
-- Modify: `src/app/globals.css`
 - Modify: `src/app/trading-terminal.css`
 
 **Interfaces:**
