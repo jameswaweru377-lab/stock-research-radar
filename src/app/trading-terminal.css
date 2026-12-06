@@ -733,3 +733,8 @@ details.terminal-content-card { display: block; }
 @media (max-width:640px) {
  .radar-shell { overflow-x:clip; }
 }
+@media (max-width:420px) {
+ .radar-shell .radar-utilities { gap:0; }
+ .radar-shell .radar-utilities .radar-menu-toggle { min-width:0; padding-inline:6px; }
+}
+.terminal-market-listings-table .market-session-label { white-space:nowrap; }
