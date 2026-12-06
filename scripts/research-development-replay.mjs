@@ -9,7 +9,7 @@ const market=new URL("../src/lib/market/",import.meta.url);
 const patched=new Set(["momentum-engine.ts","momentum-input.ts","momentum-baseline.ts"]);
 registerHooks({
  resolve(spec,context,next){if(context.parentURL?.startsWith(market.href)&&spec.startsWith(".")&&!path.extname(spec))return {url:new URL(spec+".ts",context.parentURL).href,shortCircuit:true};return next(spec,context)},
- load(url,context,next){if(url.startsWith(market.href)&&url.endsWith(".ts")){let source= requireSource(url);return {format:"module",source:stripTypeScriptTypes(source,{mode:"transform"}),shortCircuit:true}}return next(url,context)}
+ load(url,context,next){if(url.startsWith(market.href)&&url.endsWith(".ts")){let source= requireSource(url);return {format:"module",source:stripTypeScriptTypes(source,{mode:"strip"}),shortCircuit:true}}return next(url,context)}
 });
 function requireSource(url){let source=readFileSync(fileURLToPath(url),"utf8");if(patched.has(path.basename(fileURLToPath(url)))){let from="Number.isSafeInteger(bar.volume) && bar.volume > 0";assert(source.includes(from),"Research adapter source drift");source=source.replace(from,'Number.isFinite(bar.volume) && (bar.volume > 0 || (bar.volume === 0 && (bar as MomentumBar & {synthetic?:boolean}).synthetic === true))')}return source}
 import {readFileSync} from "node:fs";
