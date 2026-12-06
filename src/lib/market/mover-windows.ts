@@ -1,5 +1,4 @@
 export const moverWindows = [
-  [
   [1, "1m"],
   [2, "2m"],
   [5, "5m"],
