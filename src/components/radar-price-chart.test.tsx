@@ -16,6 +16,11 @@ describe("advanced research chart",()=>{
   expect(html).toContain("radar-chart-command-leading");expect(html).toContain("radar-chart-graph");expect(html).toContain("Source: Alpaca IEX");
   expect(html).not.toContain("Buy now");expect(html).not.toContain("Place order");
  });
+ it("shows drawing tools by default and exposes a hide control on compact layouts",()=>{
+  const html=renderToStaticMarkup(<RadarPriceChart bars={bars} symbol="NVDA" interval="1m" compactStock/>);
+  expect(html).toContain('data-mobile-drawings="true"');
+  expect(html).toContain('aria-label="Hide drawing tools"');
+ });
  it("labels midpoint chart volume as executed trade volume",()=>{
   const html=renderToStaticMarkup(<RadarPriceChart bars={bars} symbol="BTC/USD" interval="1s" volumeLabel="Trade volume"/>);
   expect(html).toContain("Trade volume");

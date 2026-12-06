@@ -7,7 +7,7 @@ import { cryptoPairs, cryptoChartHref, cryptoIntervals, cryptoObservationStatus,
 import {useCryptoStream} from "./use-crypto-stream";
 import { requestedLayout } from "../lib/market/chart-layouts";
 import { RadarPriceChart } from "./radar-price-chart";
-import { ChartAnalysisPanel } from "./chart-analysis-panel";
+import { ChartAnalysisControls, ChartAnalysisPanel, chartAnalysisFeatures, type ChartAnalysisFeature } from "./chart-analysis-panel";
 import { ChartInstrumentHeader } from "./chart-instrument-header";
 import type { ChartRange } from "../lib/market/chart-tools";
 import type { ChartTrade, ChartBar } from "../lib/market/chart-intervals";
@@ -22,6 +22,8 @@ export function CryptoMarketWorkspace({chartSymbol}: {chartSymbol?:CryptoPair} =
   const chartMode=chartSymbol!==undefined;
   const symbol=chartSymbol??"BTC/USD";
   const [preset,setPreset]=useState<ChartRange|null>(null);
+  const [enabledAnalysis,setEnabledAnalysis]=useState<ChartAnalysisFeature[]>([...chartAnalysisFeatures]);
+  const toggleAnalysisFeature=(feature:ChartAnalysisFeature)=>setEnabledAnalysis(old=>old.includes(feature)?old.filter(item=>item!==feature):[...old,feature]);
   const [interval,setIntervalValue] = useState<CryptoInterval>("1m");
   useEffect(()=>{const frame=requestAnimationFrame(()=>{const saved=requestedLayout(symbol);if(saved&&chartMode){setPreset(saved.view.preset);setIntervalValue(saved.view.interval as CryptoInterval);window.history.replaceState(window.history.state,"",location.pathname);}});return()=>cancelAnimationFrame(frame);},[symbol,chartMode]);
   const [state,setState] = useState<FetchState|null>(null);
@@ -134,6 +136,7 @@ export function CryptoMarketWorkspace({chartSymbol}: {chartSymbol?:CryptoPair} =
       <div className="flex items-center gap-2"><TerminalDropdown label="Sort crypto pairs" value={sort} options={[{value:"default",label:"Default"},{value:"gainers",label:"Top gainers"},{value:"losers",label:"Top losers"}]} onChange={setSort}>{sort==="default"?"Sort":sort==="gainers"?"Top gainers":"Top losers"}</TerminalDropdown>
       <button type="button" className="terminal-refresh" disabled={!active||Boolean(reading?.rateLimited)} onClick={()=>setRevision(n=>n+1)}>Refresh</button></div>
     </header>}
+     {chartMode&&<ChartAnalysisControls enabledFeatures={enabledAnalysis} onToggle={toggleAnalysisFeature}/>}
     {!chartMode&&<section className="panel p-4" aria-label="Cryptocurrency markets">
       {(active?.error||reading?.quoteError)&&<p className="muted mb-2 text-xs" role="status">{active?.error??reading?.quoteError}</p>}
       <div className="overflow-x-auto">
@@ -152,7 +155,7 @@ export function CryptoMarketWorkspace({chartSymbol}: {chartSymbol?:CryptoPair} =
         {historyError&&<p role="alert" className="text-sm">{historyError}</p>}
         {validationHistory?.symbol===symbol&&<p className="muted text-xs">{validationHistory.bars.length.toLocaleString()} historical one-minute bars loaded · {time(validationHistory.bars[0]?.timestamp??validationHistory.asOf)} to {time(validationHistory.bars.at(-1)?.timestamp??validationHistory.asOf)} · {validationHistory.bounded?"Provider history is bounded.":"Provider history complete for the requested window."}</p>}
       </section>
-      {Boolean(bars.length)&&<div className="mt-4"><ChartAnalysisPanel symbol={symbol} bars={bars} historyBars={interval==="1m"&&validationHistory?.symbol===symbol?validationHistory.bars:bars} interval={interval} feedFresh={liveTrade}/></div>}
+      {Boolean(bars.length)&&<div className="mt-4"><ChartAnalysisPanel symbol={symbol} bars={bars} historyBars={interval==="1m"&&validationHistory?.symbol===symbol?validationHistory.bars:bars} interval={interval} feedFresh={liveTrade} enabledFeatures={enabledAnalysis}/></div>}
       {Boolean(bars.length)&&<details className="radar-chart-source"><summary className="cursor-pointer text-xs muted">Recent OHLC and fractional volume</summary><div className="overflow-x-auto mt-2"><table className="data-table"><thead><tr><th scope="col">Time</th><th scope="col">Open</th><th scope="col">High</th><th scope="col">Low</th><th scope="col">Close</th><th scope="col">Volume</th></tr></thead><tbody>{bars.slice(-8).reverse().map((b,i)=><tr key={b.timestamp+":"+i}><td>{time(b.timestamp)}</td><td>{price(b.open)}</td><td>{price(b.high)}</td><td>{price(b.low)}</td><td>{price(b.close)}</td><td>{volume(b.volume)}</td></tr>)}</tbody></table></div></details>}
     </section>}
   </div>;

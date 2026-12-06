@@ -22,7 +22,7 @@ describe("Research Studio display", () => {
       forwardEvidence:"unassessed",catalysts:[],confidence:"limited",
     };
     const view = {...snapshot,companies:snapshot.companies.map(c=>c.symbol==="HIGH"?{...c,methodology:limited}:c)};
-    const markup = renderToStaticMarkup(<StudioDashboardView snapshot={view} state="ready" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
+    const markup = renderToStaticMarkup(<StudioDashboardView snapshot={view} portfolio={null}/>);
     expect(markup).toContain("Market overview");
     expect(markup.indexOf("Investment Heatmap")).toBeLessThan(markup.indexOf("How companies compare"));
     expect(markup.indexOf("My investment overview")).toBeLessThan(markup.indexOf("Needs attention"));
@@ -60,14 +60,14 @@ describe("Research Studio display", () => {
   });
   it("shows a negative current EXEL move separately from a positive completed session",()=>{
     const exel=company("EXEL",90,"researched");
-    const markup=renderToStaticMarkup(<StudioDashboardView snapshot={{...snapshot,companies:[exel]}} state="ready" portfolio={null} refreshDisabled={false} onRefresh={()=>{}} quotes={{EXEL:{price:66.55,previousClose:67.62,changePercent:-1.58237,asOf:"2026-11-30T16:40:22.000Z",previousCloseAsOf:"2026-11-27T05:00:00Z"}}}/>);
+    const markup=renderToStaticMarkup(<StudioDashboardView snapshot={{...snapshot,companies:[exel]}} portfolio={null} quotes={{EXEL:{price:66.55,previousClose:67.62,changePercent:-1.58237,asOf:"2026-11-30T16:40:22.000Z",previousCloseAsOf:"2026-11-27T05:00:00Z"}}}/>);
     expect(markup).toContain("-1.6%");
     expect(markup).toContain("+1.2%");
     expect(markup).toContain("Last session");
     expect(markup).toContain("27 Nov 2026");
   });
   it("renders the compact overview hierarchy and market period controls without a ticker strip", () => {
-    const markup = renderToStaticMarkup(<StudioDashboardView snapshot={snapshot} state="ready" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
+    const markup = renderToStaticMarkup(<StudioDashboardView snapshot={snapshot} portfolio={null}/>);
     expect(markup).toContain("Overview");
     expect(markup).toContain("My investment overview");
     expect(markup).toContain("Paper Portfolio");
@@ -88,8 +88,9 @@ describe("Research Studio display", () => {
     expect(markup).not.toContain("News monitoring");
   });
   it("leaves data unavailable instead of rendering fabricated values or charts", () => {
-    const markup = renderToStaticMarkup(<StudioDashboardView snapshot={null} state="error" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
-    expect(markup).toContain("Research data unavailable");
+    const markup = renderToStaticMarkup(<StudioDashboardView snapshot={null} portfolio={null}/>);
+    expect(markup).not.toContain("Research data unavailable");
+    expect(markup).not.toContain('aria-label="Refresh research snapshot"');
     expect(markup).toContain("No paper portfolio yet");
     expect(markup).not.toContain("$0.00");
     expect(markup).not.toContain("<polyline");
@@ -121,7 +122,7 @@ it("renders all eligible rankings and separates every unscored profile",()=>{
  const scored=Array.from({length:20},(_,i)=>company("R"+i,100-i,"researched"));
  const unknown=Array.from({length:20},(_,i)=>company("U"+i,null,"insufficient"));
  const expanded={...snapshot,companies:[...unknown,...scored.reverse()],discovery:{sampleDate:"2026-11-28",asOf:"2026-11-27",sampled:40,selected:20,reason:null}};
- const markup=renderToStaticMarkup(<StudioDashboardView snapshot={expanded} state="ready" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
+ const markup=renderToStaticMarkup(<StudioDashboardView snapshot={expanded} portfolio={null}/>);
  const section=markup.split('aria-labelledby="studio-shortlist"')[1].split('</section>')[0];
  expect(section).toContain("Research profile R19");
  expect(section).toContain("View all");
@@ -134,7 +135,7 @@ it("renders all eligible rankings and separates every unscored profile",()=>{
 
 it("keeps unranked evidence on the full shortlist when no company qualifies",()=>{
  const companies=[company("WAIT",null,"insufficient")];
- const markup=renderToStaticMarkup(<StudioDashboardView snapshot={{...snapshot,companies}} state="ready" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
+ const markup=renderToStaticMarkup(<StudioDashboardView snapshot={{...snapshot,companies}} portfolio={null}/>);
  expect(markup).toContain("No ranked research yet.");
  expect(markup).toContain('href="/screener"');
  expect(markup).not.toContain("How companies compare");
@@ -148,7 +149,7 @@ it("keeps unranked evidence on the full shortlist when no company qualifies",()=
 it("shows an initialized paper balance and a single genuine chart observation above the shortlist",()=>{
  const ledger=createPortfolio(13000000,at);
  if(!ledger.ok)throw Error(ledger.error);
- const markup=renderToStaticMarkup(<StudioDashboardView snapshot={null} state="ready" portfolio={summarizePaperPortfolio(ledger.value)} refreshDisabled={false} onRefresh={()=>{}}/>);
+ const markup=renderToStaticMarkup(<StudioDashboardView snapshot={null} portfolio={summarizePaperPortfolio(ledger.value)}/>);
  expect(markup).toContain("130,000");
  expect(markup).toContain("one observation");
  expect(markup).toContain("No trend yet");
@@ -165,7 +166,7 @@ it("renders current paper valuations and today's profit on the overview independ
  if(!fill.ok)throw Error(fill.error);
  const reading={equityCents:100400,gainCents:400,returnPercent:0.4,dayChangeCents:400,dayReturnPercent:0.4,at:"2026-11-30T17:20:00.000Z",kind:"current" as const};
  const value={...reading,marketValueCents:14400,startingCents:100000,dayBaseCents:100000,covered:1,total:1,positions:[],checkedAt:reading.at,sessionOpen:true};
- const markup=renderToStaticMarkup(<StudioDashboardView snapshot={null} state="ready" portfolio={summarizePaperPortfolio(fill.value)} paperMarket={{display:reading,value,points:[{date:reading.at,value:1004}]}} refreshDisabled={false} onRefresh={()=>{}}/>);
+ const markup=renderToStaticMarkup(<StudioDashboardView snapshot={null} portfolio={summarizePaperPortfolio(fill.value)} paperMarket={{display:reading,value,points:[{date:reading.at,value:1004}]}}/>);
  expect(markup).toContain("Current equity");
  expect(markup).toContain("$1,004.00");
  expect(markup).toContain("Today’s US session");

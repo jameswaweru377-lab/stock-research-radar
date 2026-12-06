@@ -5,8 +5,8 @@ import { useEffect, useState } from "react";
 import { ChartInstrumentHeader } from "./chart-instrument-header";
 import { requestedLayout } from "../lib/market/chart-layouts";
 import { RadarPriceChart } from "./radar-price-chart";
-import { BeforeYouBuy } from "./confirmed-risk-observations";
-import { ChartAnalysisPanel } from "./chart-analysis-panel";
+import { RiskObservationPanel } from "./confirmed-risk-observations";
+import { ChartAnalysisControls, ChartAnalysisPanel, chartAnalysisFeatures, type ChartAnalysisFeature } from "./chart-analysis-panel";
 import { chartRanges, type ChartRange } from "@/lib/market/chart-tools";
 import { chartGroups, aggregateTrades, rangeTradeBars, type ChartBar, type ChartTrade } from "@/lib/market/chart-intervals";
 import { marketSessionOpen, marketSessionState, marketSessionTradingDate } from "@/lib/studio/market-session";
@@ -30,6 +30,9 @@ export function ChartWorkspace({symbol}:{symbol:string}){
   try{localStorage.setItem("radar.chart-favourites",JSON.stringify(next));}catch{}
  }
  const [preset,setPreset]=useState<ChartRange|null>(null);
+ const [enabledAnalysis,setEnabledAnalysis]=useState<ChartAnalysisFeature[]>([...chartAnalysisFeatures]);
+ const [riskPanelCollapsed,setRiskPanelCollapsed]=useState(false);
+ const toggleAnalysisFeature=(feature:ChartAnalysisFeature)=>setEnabledAnalysis(old=>old.includes(feature)?old.filter(item=>item!==feature):[...old,feature]);
  const [interval,setIntervalValue]=useState("1m"),[count,setCount]=useState(100),[range,setRange]=useState("recent"),[reading,setReading]=useState<{key:string;result:Reading}|null>(null),[version,setVersion]=useState(0);
  const [connection,setConnection]=useState<"connecting"|"live"|"fallback"|"extended"|"paused">("connecting"),[streamReason,setStreamReason]=useState<string|null>(null);
  const [offHoursQuote,setOffHoursQuote]=useState<ExtendedQuote|null>(null);
@@ -198,11 +201,13 @@ export function ChartWorkspace({symbol}:{symbol:string}){
  </div>;
  const ranges=<div className="radar-chart-range-deck" role="group" aria-label="Historical time range">{chartRanges.map(value=><button key={value} aria-pressed={preset===value} onClick={()=>quickRange(value)}>{value}</button>)}</div>;
  const footer=<><span role="status" className={connection==="live"?"radar-feed-ok":"muted"}>{connection==="paused"||connection==="extended"?null:status}{connection==="live"&&age!=null&&age>15?" · last trade "+age+"s ago":""}</span>{q&&<span className="tabular-nums">Bid {price(q.bp)} · ask {price(q.ap)} · quote {quoteAge}s ago</span>}{streamReason&&connection!=="live"&&<span className="text-amber-500">{streamReason}</span>}<span>{bars.length} bars · {range==="1d"?"US trading session":"Recent observations"}{result?.bounded?" · bounded history":""}</span>{result?.status==="unavailable"&&<span>{result.reason}</span>}<span className="radar-chart-footer-source">Source: {result?.source??"Alpaca stock feed"} · {result?.delay??"IEX venue feed"} · {last?"Candle: "+clock(last.timestamp)+" EAT":"Awaiting observations"}</span><details className="radar-source-disclosure"><summary>Data coverage</summary><p>Regular-session streaming uses IEX, a single-venue feed. Pre-market and after-hours prices use delayed consolidated SIP data. Overnight prices use indicative quotes and delayed BOATS chart history. Indicative midpoints are not executed trade prices. Closed weekends retain the last available provider observation and mark it stale. Seconds and ticks use observed trades; no bars are fabricated for empty intervals.</p></details></>;
- return <article className="radar-redesign-page radar-chart-page radar-pro-page radar-stock-chart"><ChartInstrumentHeader symbol={symbol} price={current!=null?price(current):"Unavailable"} priceLabel="" status={status} marketOpen={marketSessionOpen(new Date(now))} marketState={stateNow} change={change?<strong data-move={change.delta>=0?"up":"down"}>{change.delta>=0?"+":"−"}{price(Math.abs(change.delta))} ({formatSessionChange(change.percent)})</strong>:<small>Change unavailable</small>} observation={last&&chartSource?<>{chartSource}<span className="radar-instrument-observed-at"> · <time dateTime={last.timestamp}>{observationClock.format(new Date(last.timestamp)).replace(",","")} EAT</time></span>{stateNow==="closed"||now-Date.parse(last.timestamp)>(chartFeed==="iex"?15:20)*60_000?<span className="radar-instrument-stale"> · stale</span>:null}</>:null} actions={<button className="control" aria-label="Refresh chart" title="Refresh chart" onClick={()=>setVersion(v=>v+1)}><span aria-hidden="true">↻</span></button>}/>
-
- <section className="radar-chart-panel" aria-label="Stock price chart">
- <RadarPriceChart key={symbol+":"+interval+":"+range+":"+(preset??"recent")} bars={displayBars} historyBars={displayHistory} symbol={symbol} interval={interval} preset={preset} viewConfig={{range:range==="1d"?"1d":"recent",count}} sourceStatus={status} intervalControls={intervalControls} rangeControls={ranges} footerStatus={footer} priceOnly={priceOnly} compactStock loading={!result} onRetry={()=>setVersion(v=>v+1)}/>
- {!priceOnly&&<div className="radar-chart-analysis"><div id="chart-risk-observations-slot"><BeforeYouBuy symbol={symbol}/></div>
-   <ChartAnalysisPanel symbol={symbol} bars={bars} historyBars={combined} interval={interval} feedFresh={connection==="live"&&age!==null&&age<=15}/></div>}
- </section></article>;
+ return <article className="radar-redesign-page radar-chart-page radar-pro-page radar-stock-chart">
+ <ChartInstrumentHeader symbol={symbol} price={current!=null?price(current):"Unavailable"} priceLabel="" status={status} marketOpen={marketSessionOpen(new Date(now))} marketState={stateNow} change={change?<strong data-move={change.delta>=0?"up":"down"}>{change.delta>=0?"+":"−"}{price(Math.abs(change.delta))} ({formatSessionChange(change.percent)})</strong>:<small>Change unavailable</small>} observation={last&&chartSource?<>{chartSource}<span className="radar-instrument-observed-at"> · <time dateTime={last.timestamp}>{observationClock.format(new Date(last.timestamp)).replace(",","")} EAT</time></span>{stateNow==="closed"||now-Date.parse(last.timestamp)>(chartFeed==="iex"?15:20)*60_000?<span className="radar-instrument-stale"> · stale</span>:null}</>:null} actions={<button className="control" aria-label="Refresh chart" title="Refresh chart" onClick={()=>setVersion(v=>v+1)}><span aria-hidden="true">↻</span></button>}/>
+ {!priceOnly&&<ChartAnalysisControls enabledFeatures={enabledAnalysis} onToggle={toggleAnalysisFeature}/>}
+ <section className="radar-chart-panel" aria-label="Stock price chart" data-risk-collapsed={riskPanelCollapsed}>
+  <RadarPriceChart key={symbol+":"+interval+":"+range+":"+(preset??"recent")} bars={displayBars} historyBars={displayHistory} symbol={symbol} interval={interval} preset={preset} viewConfig={{range:range==="1d"?"1d":"recent",count}} sourceStatus={status} intervalControls={intervalControls} rangeControls={ranges} footerStatus={footer} priceOnly={priceOnly} compactStock loading={!result} onRetry={()=>setVersion(v=>v+1)}/>
+  {!priceOnly&&<RiskObservationPanel symbol={symbol} collapsed={riskPanelCollapsed} onToggle={()=>setRiskPanelCollapsed(value=>!value)}/>}
+ </section>
+ {!priceOnly&&<ChartAnalysisPanel symbol={symbol} bars={bars} historyBars={combined} interval={interval} feedFresh={connection==="live"&&age!==null&&age<=15} enabledFeatures={enabledAnalysis}/>}
+ </article>;
 }

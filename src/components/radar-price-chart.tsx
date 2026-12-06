@@ -33,7 +33,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const drag=useRef<{x:number;moved:boolean}|null>(null),drawingStart=useRef<ChartPoint|null>(null);
  const touchPoints=useRef(new Map<number,{x:number;y:number}>()),pinchDistance=useRef<number|null>(null);
  const [dimensions,setDimensions]=useState({width:640,height:460});
- const [mobileDrawings,setMobileDrawings]=useState(false);
+ const [mobileDrawings,setMobileDrawings]=useState(true);
  const [savedMode,setMode]=useState<Mode>("candles"),[showVolume,setShowVolume]=useState(true);
  const [count,setCount]=useState<number|null>(null),[anchor,setAnchor]=useState<string|null>(null);
  const [cursor,setCursor]=useState<{index:number;y:number}|null>(null);
@@ -189,7 +189,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
     <details className="radar-command-menu radar-more-tools"><summary aria-label="More chart tools">⋯</summary><div>
     {compactStock&&<div className="radar-mobile-styles">{styleCommands}</div>}
     <div className="radar-overflow-tools">{extraCommands}</div>
-    <button className="radar-mobile-drawing-toggle" aria-pressed={mobileDrawings} onClick={()=>setMobileDrawings(value=>!value)}>Drawing tools</button>
+    <button className="radar-mobile-drawing-toggle" aria-label={mobileDrawings?"Hide drawing tools":"Show drawing tools"} title={mobileDrawings?"Hide drawing tools":"Show drawing tools"} aria-pressed={mobileDrawings} onClick={()=>setMobileDrawings(value=>!value)}>{mobileDrawings?"Hide drawing tools":"Show drawing tools"}</button>
     </div></details>
    </div>
   </div>

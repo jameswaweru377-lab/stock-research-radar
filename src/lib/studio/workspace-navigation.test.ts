@@ -5,7 +5,7 @@ describe("research studio workspace navigation", () => {
     expect(workspaceForPath("/")).toBeUndefined();
   });
   it.each([
-    ["/screener", "research"], ["/stocks/ANF", "research"], ["/discover/ANF", "research"],
+    ["/screener", "research"], ["/stocks/ANF", "market"], ["/discover/ANF", "research"],
     ["/calendar", "research"], ["/developments", "research"], ["/research-board", "research"],
     ["/history", "research"], ["/market-analysis", "market"], ["/crypto-markets", "market"], ["/chart/crypto/BTC-USD", "market"], ["/market-discovery", "market"],
     ["/market-data", "market"], ["/data-coverage", "market"], ["/watchlist", "watchlist"],

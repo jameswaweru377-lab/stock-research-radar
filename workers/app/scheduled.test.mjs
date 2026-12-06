@@ -1,0 +1,23 @@
+import {expect,it,vi} from "vitest";
+import {runScheduled} from "./scheduled.mjs";
+const tick=when=>({cron:"*/15 * * * *",scheduledTime:Date.parse(when)});
+const env={RADAR_WORKFLOW_ENABLED:"true",RADAR_STUDIO_REPORT_TOKEN:"a".repeat(64)};
+const log=()=>{};
+it("does not dispatch on disabled configuration or weekend without due jobs",async()=>{
+ const fetcher=vi.fn();
+ expect(await runScheduled(tick("2026-12-07T15:00:00Z"),{},fetcher,log)).toEqual({status:"skipped"});
+ expect(await runScheduled(tick("2026-12-06T15:00:00Z"),env,fetcher,log)).toEqual({status:"skipped"});
+ expect(fetcher).not.toHaveBeenCalled();
+});
+it("dispatches only due issuer and momentum jobs after authenticated readiness",async()=>{
+ const fetcher=vi.fn().mockResolvedValueOnce(Response.json({status:"ready",version:1,issuerSlots:true,momentumSlots:true})).mockResolvedValueOnce(Response.json({status:"completed"})).mockResolvedValueOnce(Response.json({status:"completed"}));
+ expect(await runScheduled(tick("2026-12-07T15:00:00Z"),env,fetcher,log)).toEqual({status:"completed",jobs:["issuer","momentum"]});
+ expect(fetcher.mock.calls.slice(1).map(c=>JSON.parse(c[1].body).job)).toEqual(["issuer","momentum"]);
+ expect(fetcher.mock.calls.every(c=>c[0]==="https://stock-research-radar.vercel.app/api/studio/workflow")).toBe(true);
+});
+it("keeps AI at existing due time, does not retry failed jobs, rejects failed readiness",async()=>{
+ const f=vi.fn().mockResolvedValueOnce(new Response("",{status:503}));
+ await expect(runScheduled(tick("2026-12-07T13:00:00Z"),env,f,log)).rejects.toThrow("readiness");expect(f).toHaveBeenCalledTimes(1);
+ const g=vi.fn().mockResolvedValueOnce(Response.json({status:"ready",version:1})).mockResolvedValueOnce(new Response("",{status:503}));
+ await expect(runScheduled(tick("2026-12-07T13:00:00Z"),env,g,log)).rejects.toThrow("luna");expect(g).toHaveBeenCalledTimes(2);
+});
