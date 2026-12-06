@@ -16,8 +16,8 @@ export const watchPageSize=24;
 export function visibleWatchSymbols(_symbol:string,watchlist:readonly string[],page:number){
  return watchlist.slice(page*watchPageSize,(page+1)*watchPageSize);
 }
-export function ChartResearchPanel({symbol,watchlist,page,setPage,quotes,onClose,width,setWidth,now,cryptoDetails,stockResearch}:{
- symbol:string;watchlist:readonly string[];page:number;setPage:(n:number)=>void;quotes:Record<string,DisplayQuote>;onClose:()=>void;width:number;setWidth:(n:number)=>void;cryptoQuotes?:readonly CryptoQuote[];now:number;cryptoDetails?:React.ReactNode;stockResearch?:React.ReactNode;
+export function ChartResearchPanel({symbol,watchlist,page,setPage,quotes,onClose,width,setWidth,now,cryptoDetails,stockResearch,stockBidAsk}:{
+ symbol:string;watchlist:readonly string[];page:number;setPage:(n:number)=>void;quotes:Record<string,DisplayQuote>;onClose:()=>void;width:number;setWidth:(n:number)=>void;cryptoQuotes?:readonly CryptoQuote[];now:number;cryptoDetails?:React.ReactNode;stockResearch?:React.ReactNode;stockBidAsk?:{bid:number;ask:number;asOf:string}|null;
 }){
  const [split,setSplit]=useState(48),[watchOpen,setWatchOpen]=useState(false),[detailOpen,setDetailOpen]=useState(true),[add,setAdd]=useState(""),[message,setMessage]=useState("");
  useEffect(()=>{const id=requestAnimationFrame(()=>{try{const v=Number(localStorage.getItem("radar.chart.panel.split"));if(v>=20&&v<=80)setSplit(v);setWatchOpen(localStorage.getItem("radar.chart.watch.open")==="true");}catch{}});return()=>cancelAnimationFrame(id);},[]);
@@ -26,7 +26,9 @@ export function ChartResearchPanel({symbol,watchlist,page,setPage,quotes,onClose
  const quote=quotes[symbol],identity=symbolIdentity(symbol,detail?.sec);
  const state=marketSessionState(new Date(now));
  const status=state==="closed"?"Market closed":state==="regular"?"Live session":state==="pre-market"?"Pre-market":state==="after-hours"?"After-hours":"Night session";
- const average=detail?.bars.length&&detail.bars.length>=31?detail.bars.slice(-31,-1).reduce((sum,b)=>sum+b.volume,0)/30:null;
+ const day=detail?.bars.at(-1);
+ const range=quote&&day?.timestamp.slice(0,10)===quote.date&&day.high>=day.low&&day.low>0?day:null;
+ const marker=range&&quote?(range.high===range.low?50:Math.max(0,Math.min(100,100*(quote.price-range.low)/(range.high-range.low)))):null;
  const currentList=watchlist.slice(page*watchPageSize,(page+1)*watchPageSize);
  const row=(s:string)=>{const q=quotes[s];return <Link key={s} href={"/chart/"+encodeURIComponent(s)} prefetch={false} className="radar-panel-watch-row" aria-current={s===symbol?"page":undefined}><span><CompanyLogo symbol={s} size={18}/><b>{s}</b></span><span title={q?"SIP session "+q.date:"Unavailable"}>{q?displayPrice(q.price):"—"}</span><span data-move={movement(q?.change)}>{signedValue(q?.change)}</span><span data-move={movement(q?.changePercent)}>{signedValue(q?.changePercent,"%")}</span></Link>;};
  return <aside className="radar-research-widget" aria-label="Watchlist and symbol details" style={{width}}>
@@ -46,8 +48,10 @@ export function ChartResearchPanel({symbol,watchlist,page,setPage,quotes,onClose
      <p>{identity.name}{identity.exchange?" · "+identity.exchange:""}</p>
      {(identity.sector||identity.industry)&&<p className="muted"><Link href={"/market-analysis?q="+encodeURIComponent(identity.sector??identity.industry??"")}>{identity.sector??identity.industry}</Link>{identity.sector&&identity.industry?" · "+identity.industry:""}</p>}
      <div className="radar-widget-price"><strong>{quote?displayPrice(quote.price):"Unavailable"}</strong><span>USD</span>{quote&&<span data-move={movement(quote.change)}>{signedValue(quote.change)} {signedValue(quote.changePercent,"%")}</span>}</div>
-     <p className="muted">{status}<br/>{quote?"Completed SIP session "+quote.date:"SIP quote unavailable"}</p>
-     {quote&&<SymbolFacts facts={[{label:"Volume",value:compactNumber(quote.volume)},...(average!=null?[{label:"Avg volume (30D)",value:compactNumber(average)}]:[])]}/>}
+     <p className="muted">{status} <span title={quote?"Completed SIP session "+quote.date:"SIP quote unavailable"} aria-label="Price source">ⓘ</span></p>
+     <p className="tabular-nums" title={stockBidAsk?"Latest observed Alpaca quote at "+stockBidAsk.asOf:"Quote unavailable"}>Bid × Ask · Spread: {stockBidAsk?displayPrice(stockBidAsk.bid)+" × "+displayPrice(stockBidAsk.ask)+" · "+displayPrice(stockBidAsk.ask-stockBidAsk.bid):"Unavailable"}</p>
+     <p>Volume: {quote?compactNumber(quote.volume):"Unavailable"}</p>
+     <div title="Completed split-adjusted SIP daily range"><span>Day range ⓘ</span>{range&&marker!==null?<><div role="img" aria-label={"Day range "+displayPrice(range.low)+" to "+displayPrice(range.high)+", close "+displayPrice(quote?.price)} style={{position:"relative",height:5,background:"var(--line)",margin:"8px 0"}}><span style={{position:"absolute",height:11,width:3,top:-3,background:"var(--ink)",left:marker+"%"}}/></div><div style={{display:"flex",justifyContent:"space-between"}}><span>{displayPrice(range.low)}</span><span>{displayPrice(range.high)}</span></div></>:<p>Unavailable</p>}</div>
      <BeforeYouBuy symbol={symbol}/>
      <section><h3>Key stats</h3><UpcomingEarnings symbol={symbol}/><SymbolFacts facts={symbolFacts(detail?.sec,quote)}/></section>
      {!!detail?.bars.length&&<section><h3>Performance</h3><PerformanceChips bars={detail.bars} source={detail.source}/></section>}
