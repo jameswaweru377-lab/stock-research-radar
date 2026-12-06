@@ -9,7 +9,7 @@ it("reads a single snapshot slice from the trusted worker and never calls a prov
  expect(await readListingPage("NVDA",1,{fetch:fetcher})).toMatchObject({total:13270});expect(fetcher).toHaveBeenCalledTimes(1);
  expect((fetcher.mock.calls[0][0] as Request).url).toBe("https://market-listings.internal/listings?q=NVDA&page=1");
  expect((fetcher.mock.calls[0][0] as Request).headers.has("Authorization")).toBe(false);
- fetcher.mockResolvedValue(new Response("unavailable",{status:503}));expect(await readListingScreen(parseMarketQuery({mode:"history"}),{fetch:fetcher})).toBeNull();expect(fetcher).toHaveBeenCalledTimes(2);
+ fetcher.mockResolvedValue(new Response("unavailable",{status:503}));expect(await readListingScreen(parseMarketQuery({mode:"history"}),{fetch:fetcher})).toBeNull();expect(fetcher).toHaveBeenCalledTimes(3);
 });
 
 it("accepts only the versioned exact-symbol response, not an older worker's page-one fallback",async()=>{
@@ -20,4 +20,18 @@ it("accepts only the versioned exact-symbol response, not an older worker's page
  expect((fetcher.mock.calls.at(-1)?.[0] as Request).url).toContain("peer=NVDA");
  expect(await readListingSymbols(["NVDA","INVALID!"],{fetch:fetcher})).toBeNull();
  expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+it("retries a cold 5xx or timeout once with a fresh signal, not a 4xx or oversized body",async()=>{
+ const good=()=>Response.json({...meta,rows:[]});
+ for(const failure of [()=>new Response("cold",{status:503}),()=>{throw new DOMException("timed out","TimeoutError");}]){
+  const fetcher=vi.fn<typeof fetch>().mockImplementationOnce(async()=>failure()).mockImplementationOnce(async()=>good());
+  expect(await readListingPage("NVDA",1,{fetch:fetcher})).toMatchObject({total:13270});
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect((fetcher.mock.calls[0][0] as Request).signal).not.toBe((fetcher.mock.calls[1][0] as Request).signal);
+ }
+ for(const response of [new Response("bad",{status:404}),new Response("large",{headers:{"content-length":"256001"}})]){
+  const fetcher=vi.fn<typeof fetch>().mockResolvedValue(response);
+  expect(await readListingPage("NVDA",1,{fetch:fetcher})).toBeNull();expect(fetcher).toHaveBeenCalledTimes(1);
+ }
 });
