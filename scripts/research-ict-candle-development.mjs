@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {fileURLToPath} from "node:url";
 import {runSymbolPool,workerRoot,isMainThread} from "./research-symbol-pool.mjs";
+import {compact} from "./research-dashboard-data.mjs";
 
 // Imported modules have their own CLI self-tests, which include holdout fixtures.
 // Isolate our flag so this job never executes those unrelated CLI branches.
@@ -180,6 +181,24 @@ async function downloadQuotes(root){
   }
  }console.log(JSON.stringify({done,total:count,newMissingQuotes:missing}));
 }
+// Keep display-only calculations out of the research gate. One compact atomic
+// snapshot every five seconds; checkpoints remain the source of truth.
+async function dashboardProgress(root,symbols){
+ const dir=path.join(root,"runs","research-ict-candle-development");
+ await fs.mkdir(dir,{recursive:true});const file=path.join(dir,"progress.json");
+ const started=Date.now(),series=[],costed=new Map();let quotes=new Map(),state={total:symbols.length,done:0,resumed:0,active:[],results:new Map()},phase="loading",error=null,finished=null,writing=Promise.resolve();
+ const snapshot=()=>{
+  const now=Date.now();for(const [symbol,p] of state.results)if(!costed.has(symbol))costed.set(symbol,p.output.map(r=>({...r,...withCost(r,symbol,quotes),random:withCost(r.random,symbol,quotes)})));
+  const previous=series.at(-1);if(!previous||previous.done!==state.done)series.push({time:now,done:state.done});while(series.length>2&&series[1].time<now-120000)series.shift();
+  const first=series[0],last=series.at(-1),rate=last&&first&&last.time>first.time?(last.done-first.done)/Math.max(now-first.time,1):0;
+  const view={version:1,phase,startedAt:started,updatedAt:now,elapsedSeconds:Math.floor((now-started)/1000),etaSeconds:state.done===state.total?0:rate>0?Math.ceil((state.total-state.done)/rate/1000):null,total:state.total,done:state.done,resumed:state.resumed,active:state.active,error,...compact(finished?.events??[...costed.values()].flat(),finished?.summary??null)};
+  writing=writing.catch(()=>{}).then(()=>atomic(file,view));return writing;
+ };
+ await snapshot();
+ const timer=setInterval(()=>{snapshot().catch(e=>console.warn("Dashboard progress:",e.message))},5000);
+ try{quotes=await loadQuotes(root,symbols);phase="running"}catch(e){clearInterval(timer);phase="failed";error=String(e.message??e);await snapshot();throw e}
+ return {onProgress:p=>{state=p;if(series.length===1&&p.resumed){series[0]={time:Date.now(),done:p.resumed}}},async finish(events,summary){clearInterval(timer);phase="complete";finished={events,summary};state.active=[];await snapshot()},async fail(e){clearInterval(timer);phase="failed";error=String(e.message??e);state.active=[];await snapshot()}};
+}
 function assertRoot(root){assert(root,"Supply private cache root");let p=path.resolve(root),repo=path.resolve(fileURLToPath(new URL("..",import.meta.url)));assert(p!==repo&&!p.startsWith(repo+path.sep),"Cache must be outside repo");return p}
 if(selfTest){
  let bar=(i,o=100,h=101,l=99,c=100,v=10)=>({t:new Date(Date.parse("2022-01-03T14:30:00Z")+i*MIN).toISOString(),o,h,l,c,v});
@@ -204,14 +223,15 @@ if(selfTest){
   assert(!isMainThread||process.argv.length===3,"Unknown option");
   let manifest=await json("./sip-four-year-pit-manifest.json"),symbols=manifest.selection.map(x=>x.symbol).filter(s=>!RESEARCH_EXCLUDED.has(s)&&s!=="SPY");assert(manifest.frozen&&symbols.length===189);
   if(isMainThread)assert((await fs.stat(path.join(root,"bars-v2"))).isDirectory(),"Missing SIP bar cache");
-  let parts=await runSymbolPool(import.meta.url,root,symbols,processSymbol);
+  let progress=isMainThread?await dashboardProgress(root,symbols):null;
+  try{let parts=await runSymbolPool(import.meta.url,root,symbols,processSymbol,{onProgress:progress?.onProgress});
   if(isMainThread){let quotes=await loadQuotes(root,symbols),events=parts.flatMap(p=>p.output).map(r=>({...r,...withCost(r,r.symbol,quotes),random:withCost(r.random,r.symbol,quotes)})),results={};
    for(let id of ids)for(let side of ["long","short"])results[id+"-"+side]=report(events.filter(r=>r.strategy===id&&r.side===side));
    let trials=Object.entries(results).map(([id,r])=>({id,dailySharpe:r.dailySharpe})),complete=trials.every(x=>finite(x.dailySharpe));
    for(let r of Object.values(results)){r.deflatedSharpe=null;r.deflatedSharpeReason="Historical trial Sharpe variance unavailable; full DSR cannot be estimated honestly";r.provisionalDSR=complete?deflatedSharpe(r.daily,{complete:true,trialCount:N,trials}):null;r.provisionalDSR2x=complete?deflatedSharpe(r.daily,{complete:true,trialCount:N,trials},2):null;delete r.daily}
    let dataComplete=parts.every(p=>p.coverage.months===24);if(!dataComplete)for(let r of Object.values(results)){r.checks.dataComplete=false;r.qualifies=false}
    let summary={scope:[START,END],universe:symbols.length,trialN:N,sensitivityN:N*2,dataComplete,quoteObservations:quotes.size,coverage:parts.map(({symbol,coverage})=>({symbol,...coverage})),costModel:"strictly prior <=5s SIP boundary quotes plus 0.1 prior Wilder 1m ATR per fill; 2x stress; intrabar exit quote is a minute-start proxy",dsrNote:"Provisional six-trial variance only; not full historical DSR",results};
-   await atomic(path.join(root,"development-ict-candle-events.json"),events);await atomic(path.join(root,"development-ict-candle-summary.json"),summary);console.log(JSON.stringify({...summary,coverage:undefined},null,2));
-  }
+   await atomic(path.join(root,"development-ict-candle-events.json"),events);await atomic(path.join(root,"development-ict-candle-summary.json"),summary);await progress.finish(events,summary);console.log(JSON.stringify({...summary,coverage:undefined},null,2));
+  }}catch(e){if(progress)await progress.fail(e);throw e}
  }
 }
