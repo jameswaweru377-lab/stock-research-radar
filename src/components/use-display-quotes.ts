@@ -24,7 +24,7 @@ export function useDisplayQuotes(symbols: readonly string[]) {
         const response = await fetch("/api/market/display-quotes?symbols="+encodeURIComponent(key),{signal:controller.signal,cache:"no-store"});
         const data = await response.json();
         if(response.ok && data.status==="ok" && data.quotes && !controller.signal.aborted){
-          if(Object.keys(data.quotes).length){if(cache.size>=16)cache.clear();cache.set(key,{day,quotes:data.quotes});}
+          if(Object.keys(data.quotes).length&&Object.values(data.quotes as Record<string,DisplayQuote>).every(q=>q.date===day)){if(cache.size>=16)cache.clear();cache.set(key,{day,quotes:data.quotes});}
           setState({key,quotes:data.quotes});
         }
       } catch {} finally {pending=false;}

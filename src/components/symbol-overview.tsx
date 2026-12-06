@@ -1,0 +1,82 @@
+"use client";
+import Link from "next/link";
+import { useEffect,useRef,useState } from "react";
+import { CompanyLogo } from "./company-logo";
+import { BeforeYouBuy } from "./confirmed-risk-observations";
+import { useDisplayQuotes } from "./use-display-quotes";
+import { useSymbolResearch,displayPrice,signedValue,movement,symbolIdentity,symbolFacts,SymbolFacts,periodReturn,compactNumber,UpcomingEarnings } from "./symbol-research";
+import { OverviewAreaChart } from "./overview-area-chart";
+import { rangeCutoff,rsi,ema,type ChartRange } from "../lib/market/chart-tools";
+import { marketSessionState } from "../lib/studio/market-session";
+import { officialCalendar } from "../lib/calendar/earnings";
+import type { ChartBar } from "../lib/market/chart-intervals";
+import type { MarketListing } from "../lib/market/listing-browser";
+import type { NewsItem } from "../lib/studio/types";
+import type { SecFinancialFact } from "../lib/sec/types";
+
+export const overviewRanges:readonly [ChartRange,string][]=[["1D","1 day"],["5D","5 days"],["1M","1 month"],["3M","3 months"],["6M","6 months"],["YTD","Year to date"],["1Y","1 year"],["5Y","5 years"],["All","All covered"]];
+type History=Record<string,SecFinancialFact[]>;
+export function financialSeries(history:History,quarterly:boolean){
+ const duration=(f:SecFinancialFact)=>f.start?(Date.parse(f.end)-Date.parse(f.start))/86400000:-1;
+ const values=new Map<string,{date:string;revenue?:number;netIncome?:number}>();
+ for(const metric of ["revenue","netIncome"] as const)for(const f of history[metric]??[]){
+  if(f.unit!=="USD"||!Number.isFinite(f.value)||!(quarterly?duration(f)>=70&&duration(f)<=110:f.fiscalPeriod==="FY"&&duration(f)>=330&&duration(f)<=380))continue;
+  const row=values.get(f.end)??{date:f.end};if(row[metric]===undefined)row[metric]=f.value;values.set(f.end,row);
+ }
+ return [...values.values()].sort((a,b)=>a.date.localeCompare(b.date)).slice(-6);
+}
+export function seasonalSeries(bars:ChartBar[]){
+ const groups=new Map<string,ChartBar[]>();
+ for(const b of bars)if(b.close>0&&Number.isFinite(b.close)){const year=b.timestamp.slice(0,4);const records=groups.get(year)??[];records.push(b);groups.set(year,records);}
+ return [...groups].sort(([a],[b])=>a.localeCompare(b)).slice(-3).flatMap(([year,list])=>list.length>=2&&list[0].timestamp.slice(5,7)==="01"&&Number(list[0].timestamp.slice(8,10))<=7?[{year,points:list.map(b=>({day:(Date.parse("2000-"+b.timestamp.slice(5,10))-Date.parse("2000-01-01"))/86400000,change:(b.close/list[0].close-1)*100}))}]:[]);
+}
+function FinancialBars({history}:{history:History}){
+ const [quarterly,setQuarterly]=useState(false),rows=financialSeries(history,quarterly),max=Math.max(1,...rows.flatMap(r=>[Math.abs(r.revenue??0),Math.abs(r.netIncome??0)]));
+ return <section id="financials" className="radar-overview-section"><div className="radar-overview-section-title"><h2>Financials</h2><div role="group" aria-label="Reporting frequency"><button aria-pressed={!quarterly} onClick={()=>setQuarterly(false)}>Annual</button><button aria-pressed={quarterly} onClick={()=>setQuarterly(true)}>Quarterly</button></div></div>
+ {rows.length?<><div className="radar-financial-bars">{rows.map(row=><div key={row.date}><small>{row.date}</small>{(["revenue","netIncome"] as const).map(key=>row[key]===undefined?null:<div key={key} className="radar-financial-row"><span>{key==="netIncome"?"Net income":"Revenue"}</span><div className="radar-financial-track"><i data-metric={key} data-move={movement(row[key])} style={{width:Math.abs(row[key]!)/max*100+"%"}}/></div><strong>{compactNumber(row[key]!)} USD</strong></div>)}</div>)}</div><p className="muted">Reported SEC EDGAR periods. Negative income is labelled as a loss; no estimates.</p></>:<p className="muted">No comparable reported periods.</p>}</section>;
+}
+function Seasonals({bars}:{bars:ChartBar[]}){
+ const series=seasonalSeries(bars),values=series.flatMap(s=>s.points.map(p=>p.change)),min=Math.min(0,...values),max=Math.max(1,...values),h=200,y=(v:number)=>h-16-(v-min)/(max-min)*(h-32);
+ if(!series.length)return null;
+ return <section id="seasonals" className="radar-overview-section"><h2>Seasonals</h2><svg className="radar-seasonal-chart" viewBox="0 0 700 220" role="img" aria-label="Returns from each year's first observed trading session"><line x1="36" x2="688" y1={y(0)} y2={y(0)} stroke="var(--line)" strokeDasharray="4 4"/>{series.map((s,i)=><polyline key={s.year} stroke={["var(--sub)","var(--accent)","var(--green)"][i]} strokeWidth="2" fill="none" points={s.points.map(p=>36+p.day/365*652+","+y(p.change)).join(" ")}/>)}{["Jan","Apr","Jul","Oct","Dec"].map((v,i)=><text key={v} x={36+i*163} y="214" fontSize="12" fill="var(--sub)" textAnchor={i===4?"end":"start"}>{v}</text>)}<text x="2" y="15" fontSize="12" fill="var(--sub)">{max.toFixed(0)}%</text><text x="2" y={h-8} fontSize="12" fill="var(--sub)">{min.toFixed(0)}%</text></svg><div className="radar-seasonal-legend">{series.map((s,i)=><span key={s.year} style={{color:["var(--sub)","var(--accent)","var(--green)"][i]}}>{s.year}</span>)}</div><p className="muted">Split-adjusted daily closes, normalized to the first observed trading session of each year. Historical context only.</p></section>;
+}
+function useOverviewNews(symbol:string){
+ const [state,setState]=useState<{symbol:string;items:NewsItem[]}|null>(null);
+ useEffect(()=>{const c=new AbortController();void fetch("/api/market/symbol-news?symbol="+encodeURIComponent(symbol),{signal:c.signal,cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d?.status==="ok"&&!c.signal.aborted)setState({symbol,items:d.items});}).catch(()=>{});return()=>c.abort();},[symbol]);
+ return state?.symbol===symbol?state.items:[];
+}
+function SymbolPeers({symbol}:{symbol:string}){
+ const [data,setData]=useState<{symbol:string;peers:MarketListing[];session:string}|null>(null),scroll=useRef<HTMLDivElement>(null);
+ useEffect(()=>{const c=new AbortController();void fetch("/api/market/peers?symbol="+encodeURIComponent(symbol),{signal:c.signal,cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d?.status==="ok"&&Array.isArray(d.peers)&&!c.signal.aborted)setData({symbol,peers:d.peers,session:d.session});}).catch(()=>{});return()=>c.abort();},[symbol]);
+ if(data?.symbol!==symbol||!data.peers.length)return null;
+ return <section className="radar-overview-section" aria-label="Peers for comparison"><div className="radar-overview-section-title"><h2>Peers for comparison</h2><div><button aria-label="Previous peers" onClick={()=>scroll.current?.scrollBy({left:-400,behavior:"smooth"})}>‹</button><button aria-label="Next peers" onClick={()=>scroll.current?.scrollBy({left:400,behavior:"smooth"})}>›</button></div></div><p className="muted">Same sector · completed SIP session {data.session} · ranked by volume</p><div ref={scroll} className="radar-peer-cards">{data.peers.map(p=><Link key={p.symbol} href={"/stocks/"+encodeURIComponent(p.symbol)} prefetch={false}><div><CompanyLogo symbol={p.symbol} size={32}/><strong>{p.symbol}</strong></div><small className="muted">{p.name}</small><strong>{displayPrice(p.session?.close)} USD</strong><span data-move={movement(p.session?.change)}>{signedValue(p.session?.change,"%")}</span></Link>)}</div></section>;
+}
+export function SymbolOverview({symbol}:{symbol:string}){
+ const quote=useDisplayQuotes([symbol])[symbol],research=useSymbolResearch(symbol),news=useOverviewNews(symbol),identity=symbolIdentity(symbol,research?.sec);
+ const [range,setRange]=useState<ChartRange>("1D"),[mini,setMini]=useState(false),[intraday,setIntraday]=useState<{symbol:string;bars:ChartBar[];source:string}|null>(null);
+ const header=useRef<HTMLElement>(null);
+ useEffect(()=>{if(!header.current)return;const io=new IntersectionObserver(([entry])=>setMini(!entry.isIntersecting),{threshold:0});io.observe(header.current);return()=>io.disconnect();},[]);
+ useEffect(()=>{if(range!=="1D")return;const c=new AbortController();void fetch("/api/market/chart?"+new URLSearchParams({symbol,interval:"1m",range:"1d",feed:"delayed_sip"}),{signal:c.signal,cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(!c.signal.aborted)setIntraday({symbol,bars:d?.status==="ok"?d.bars:[],source:d?.source??"Delayed SIP"});}).catch(()=>{});return()=>c.abort();},[range,symbol]);
+ const daily=research?.bars??[],latest=daily.at(-1),series=range==="1D"?(intraday?.symbol===symbol?intraday.bars:[]):latest?daily.filter(b=>Date.parse(b.timestamp)>=rangeCutoff(latest.timestamp,range)):[];
+ const prev=quote?.change!=null?quote.price-quote.change:null,performance=(r:ChartRange)=>r==="1D"?quote?.changePercent??null:periodReturn(daily,r);
+ const facts=symbolFacts(research?.sec,quote),profile=[...(identity.sector?[{label:"Sector",value:identity.sector}]:[]),...(identity.industry?[{label:"Industry",value:identity.industry}]:[]),...(identity.cik?[{label:"SEC CIK",value:identity.cik}]:[])];
+ const financial=!!research?.sec&&(financialSeries(research.sec.history,false).length>0||financialSeries(research.sec.history,true).length>0);
+ const seasonal=seasonalSeries(daily).length>0,earnings=officialCalendar(new Date()).some(r=>r.symbol===symbol&&r.kind.toLowerCase().includes("earnings"));
+ const close=daily.map(b=>b.close),rsiValue=rsi(close).at(-1),emaValue=ema(close,20).at(-1);
+ const state=marketSessionState(new Date()),status=state==="closed"?"Market closed":state==="regular"?"Delayed":state==="pre-market"?"Pre-market":state==="after-hours"?"After-hours":"Night session";
+ return <article className="radar-symbol-overview" id="overview">
+ <nav className="radar-overview-breadcrumb" aria-label="Breadcrumb"><Link href="/market-analysis">Markets</Link><span>›</span><span>USA</span><span>›</span><Link href="/market-analysis">Stocks</Link>{identity.sector&&<><span>›</span><Link href={"/market-analysis?q="+encodeURIComponent(identity.sector)}>{identity.sector}</Link></>}{identity.industry&&<><span>›</span><Link href={"/market-analysis?q="+encodeURIComponent(identity.industry)}>{identity.industry}</Link></>}<span>›</span><strong>{symbol}</strong></nav>
+ <header className="radar-overview-identity" ref={header}><CompanyLogo symbol={symbol} size={150}/><div><h1>{identity.name}</h1><div className="radar-overview-status"><strong>{symbol}</strong>{identity.exchange&&<span>· {identity.exchange}</span>}<span className="radar-status-chip">{status}</span><span className="radar-status-chip">Completed SIP session</span></div><div className="radar-overview-price"><strong>{quote?displayPrice(quote.price):"Unavailable"}</strong><span>USD</span>{quote&&<span data-move={movement(quote.change)}>{signedValue(quote.change)} ({signedValue(quote.changePercent,"%")})</span>}</div><p className="muted">{quote?"At close on "+quote.date+" · US regular session":"No completed SIP quote available."}</p></div></header>
+ <div className="radar-overview-sticky"><div className="radar-overview-mini" hidden={!mini}><CompanyLogo symbol={symbol} size={18}/><strong>{symbol}</strong>{quote&&<><b>{displayPrice(quote.price)} USD</b><span data-move={movement(quote.change)}>{signedValue(quote.changePercent,"%")}</span></>}</div><nav aria-label="Symbol sections" className="radar-overview-tabs"><a href="#overview">Overview</a>{financial&&<a href="#financials">Financials</a>}{news.length>0&&<a href="#news">News</a>}<a href="#technicals">Technicals</a>{seasonal&&<a href="#seasonals">Seasonals</a>}</nav></div>
+ <section className="radar-overview-price-card"><OverviewAreaChart symbol={symbol} bars={series} source={range==="1D"?intraday?.source:research?.source} previousClose={range==="1D"?prev:null} change={performance(range)} fullHref={"/chart/"+encodeURIComponent(symbol)} loading={range==="1D"?intraday?.symbol!==symbol:!research}/><div className="radar-overview-ranges" role="group" aria-label="Chart period">{overviewRanges.map(([r,label])=><button key={r} aria-pressed={r===range} onClick={()=>setRange(r)}><span>{label}</span>{performance(r)!=null&&<strong data-move={movement(performance(r))}>{signedValue(performance(r),"%")}</strong>}</button>)}</div></section>
+ <SymbolPeers symbol={symbol}/>
+ {!!facts.length&&<section className="radar-overview-section" id="key-stats"><h2>Key stats</h2><SymbolFacts facts={facts}/></section>}
+ {earnings&&<section className="radar-overview-section"><h2>Upcoming earnings</h2><UpcomingEarnings symbol={symbol}/></section>}
+ {!!profile.length&&<section className="radar-overview-section"><h2>Company info</h2><SymbolFacts facts={profile}/>{identity.cik&&<a href={"https://www.sec.gov/edgar/browse/?CIK="+identity.cik} target="_blank" rel="noreferrer">SEC filings and company record ↗</a>}</section>}
+ {financial&&<FinancialBars history={research!.sec!.history}/>}
+ {!!news.length&&<section id="news" className="radar-overview-section"><h2>Latest developments</h2><div className="radar-overview-news">{news.map(n=><article key={n.id}><small className="muted">{n.source} · {new Date(n.publishedAt).toLocaleDateString("en-KE",{timeZone:"Africa/Nairobi"})}{n.unconfirmedSymbols?.includes(symbol)?" · Association unconfirmed":""}</small>{n.url?<a href={n.url} target="_blank" rel="noreferrer">{n.headline}</a>:<strong>{n.headline}</strong>}{n.material&&<small>Review flagged</small>}</article>)}</div></section>}
+ <section id="technicals" className="radar-overview-section"><h2>Risk observations</h2><p>Research: no validated buy/sell signal.</p><BeforeYouBuy symbol={symbol}/>{(rsiValue!=null||emaValue!=null)&&<><h3>Indicator readings</h3><SymbolFacts facts={[...(rsiValue!=null?[{label:"Daily RSI (14)",value:rsiValue.toFixed(2)}]:[]),...(emaValue!=null?[{label:"Daily EMA (20)",value:displayPrice(emaValue)+" USD"}]:[])]}/><p className="muted">Historical readings from completed SIP daily bars, not trade recommendations.</p></>}</section>
+ <Seasonals bars={daily}/>
+ <section className="radar-overview-section"><h2>Frequently asked questions</h2><details><summary>What is {symbol}?</summary><p>{identity.name}{identity.exchange?" is listed on "+identity.exchange:"."}{identity.sector?" Sector: "+identity.sector+".":""}</p></details><details><summary>What price does the overview show?</summary><p>The last completed consolidated SIP regular-session close. The full chart can use a different, labelled candle feed.</p></details>{quote&&<details><summary>How did {symbol} change in its last session?</summary><p>{displayPrice(quote.price)} USD at the close on {quote.date}{quote.changePercent!=null?", "+signedValue(quote.changePercent,"%")+" from the previous close":""}.</p></details>}</section>
+ </article>;
+}

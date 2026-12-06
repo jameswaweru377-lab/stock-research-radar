@@ -271,3 +271,59 @@
  .radar-full-chart [data-full-workspace="true"] .radar-chart-workbench[data-side="true"] { grid-template-columns:minmax(0,1fr) 38px; }
  .radar-research-widget { right:38px; width:calc(100vw - 38px) !important; }
 }
+
+/* Symbol overview and the shared compact area chart. */
+.radar-symbol-overview{max-width:1280px;margin:0 auto;min-width:0;display:grid;gap:var(--radar-market-space-6)}
+.radar-overview-breadcrumb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--radar-market-muted);font-size:13px}
+.radar-overview-breadcrumb a:hover,.radar-overview-section a:hover{text-decoration:underline;color:var(--radar-market-accent)}
+.radar-overview-identity{display:flex;align-items:center;gap:24px;min-width:0}
+.radar-overview-identity>div{min-width:0}
+.radar-overview-identity h1{margin:0 0 8px;overflow-wrap:anywhere}
+.radar-overview-status,.radar-overview-price{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px}
+.radar-overview-price{margin:12px 0 4px}
+.radar-overview-price>strong{font-size:var(--radar-market-font-price);font-weight:600;line-height:1.15}
+.radar-status-chip{font-size:12px;border:1px solid var(--radar-market-border);border-radius:6px;padding:3px 8px;color:var(--radar-market-muted)}
+.radar-overview-sticky{position:sticky;top:0;z-index:8;background:var(--radar-market-background);border-bottom:1px solid var(--radar-market-border)}
+.radar-overview-mini{align-items:center;gap:8px;padding:8px 0;display:flex;font-size:14px}
+.radar-overview-mini[hidden]{display:none}
+.radar-overview-tabs{display:flex;overflow:auto;gap:24px;scrollbar-width:thin}
+.radar-overview-tabs>a{white-space:nowrap;padding:12px 0;font-size:16px;font-weight:600}
+.radar-overview-tabs>a:first-child{border-bottom:2px solid var(--radar-market-accent)}
+.radar-overview-price-card{border:1px solid var(--radar-market-border);border-radius:8px;overflow:hidden;background:var(--radar-market-panel)}
+.radar-overview-chart{padding:12px 12px 0;--radar-area-color:var(--radar-market-muted)}
+.radar-overview-chart[data-move=up]{--radar-area-color:var(--radar-market-up)}
+.radar-overview-chart[data-move=down]{--radar-area-color:var(--radar-market-down)}
+.radar-overview-chart-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.radar-overview-chart-tools>span:first-child{flex:1;min-width:100px;font-size:12px}
+.radar-overview-chart-tools svg{width:18px;height:18px}
+.radar-overview-chart>svg{display:block;width:100%;min-height:210px}
+.radar-overview-chart-empty{height:280px;display:grid;place-items:center;color:var(--radar-market-muted);text-align:center;padding:16px}
+.radar-overview-ranges{display:flex;overflow:auto;scrollbar-width:thin;border-top:1px solid var(--radar-market-border);padding:8px;gap:4px}
+.radar-overview-ranges button{white-space:nowrap;flex:1;display:grid;gap:4px;justify-content:center;padding:8px 12px;border-radius:6px}
+.radar-overview-ranges button[aria-pressed=true]{background:var(--radar-market-surface);outline:1px solid var(--radar-market-accent)}
+.radar-overview-section{display:grid;gap:16px;padding:24px 0;border-bottom:1px solid var(--radar-market-border);scroll-margin-top:90px;min-width:0}
+.radar-overview-section h2{margin:0;font-size:28px}
+.radar-overview-section h3{font-size:20px;font-weight:600}
+.radar-overview-section .radar-symbol-facts{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 24px}
+.radar-overview-section .radar-symbol-facts dt{font-size:13px}
+.radar-overview-section .radar-symbol-facts dd{font-size:16px;font-weight:600}
+.radar-overview-section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.radar-overview-section-title button{padding:8px 12px;border-radius:6px}
+.radar-overview-section-title button[aria-pressed=true]{background:var(--radar-market-surface);border:1px solid var(--radar-market-accent)}
+.radar-financial-bars{display:grid;gap:16px}
+.radar-financial-bars>div{display:grid;gap:8px}
+.radar-financial-row{display:grid;grid-template-columns:90px minmax(60px,1fr) 100px;align-items:center;gap:12px;font-size:13px}
+.radar-financial-track{height:16px;background:var(--radar-market-surface);border-radius:3px;overflow:hidden}
+.radar-financial-track i{display:block;height:100%;background:var(--radar-market-accent)}
+.radar-financial-track i[data-metric=netIncome]{background:var(--radar-market-up)}
+.radar-financial-track i[data-move=down]{background:var(--radar-market-down)}
+.radar-overview-news{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.radar-overview-news article{display:grid;gap:8px;align-content:start;border:1px solid var(--radar-market-border);border-radius:8px;padding:16px}
+.radar-overview-news a{font-weight:600}
+.radar-seasonal-chart{width:100%;max-height:320px}
+.radar-seasonal-legend{display:flex;gap:16px}
+.radar-overview-section details{border-bottom:1px solid var(--radar-market-border);padding:12px 0}
+.radar-overview-section details p{padding:12px 0 0}
+@media(max-width:600px){.radar-symbol-overview{gap:16px}.radar-overview-identity{align-items:flex-start;gap:12px}.radar-overview-identity>span{width:64px!important;height:64px!important;flex-basis:64px!important;font-size:20px}.radar-overview-identity h1{font-size:var(--radar-market-font-h1);overflow-wrap:anywhere}.radar-overview-status{gap:4px}.radar-overview-section .radar-symbol-facts,.radar-overview-news{grid-template-columns:1fr}.radar-overview-chart>svg{min-height:180px}.radar-overview-chart-tools>span:first-child{flex-basis:100%}.radar-overview-ranges button{flex:0 0 auto}.radar-overview-tabs{gap:16px}.radar-financial-row{grid-template-columns:65px minmax(30px,1fr) 84px;gap:8px}}
+
+.radar-peer-cards{display:flex;gap:12px;overflow:auto;scroll-snap-type:x mandatory;scrollbar-width:thin}.radar-peer-cards>a{flex:0 0 176px;min-width:0;display:grid;gap:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:12px;scroll-snap-align:start}.radar-peer-cards>a>div{display:flex;gap:8px;align-items:center}.radar-peer-cards small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
