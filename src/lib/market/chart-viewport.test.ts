@@ -125,3 +125,10 @@ it("overlays volume on the main price pane of a full workspace",()=>{
  expect(geometry.priceBottom).toBe(geometry.volumeBottom);
  expect(geometry.finalBottom).toBe(494);
 });
+
+import {futureChartWindow,latestChartViewport} from "./chart-viewport";
+it("keeps requested minute slots stable as incoming history grows",()=>{
+ const first={timestamp:"2026-12-06T12:00:00Z",open:1,high:1,low:1,close:1,volume:1};
+ expect(futureChartWindow([first],latestChartViewport,100,true).slots).toBe(100);
+ expect(futureChartWindow([first,{...first,timestamp:"2026-12-06T12:01:00Z"}],latestChartViewport,100,true).leadingBlank).toBe(98);
+});

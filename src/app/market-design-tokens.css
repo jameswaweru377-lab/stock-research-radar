@@ -531,3 +531,8 @@
  .radar-full-chart .radar-paper-tables { grid-template-columns:1fr; }
  .radar-full-chart .radar-chart-panel:has(.radar-paper-tab[aria-expanded="true"]) .radar-research-widget { bottom:calc(98px + var(--paper-ledger-height)); }
 }
+
+.radar-pane-resize { cursor:ns-resize; touch-action:none; }
+.radar-pane-resize:focus-visible { fill:var(--accent); opacity:.4; }
+.radar-full-chart .radar-indicator-lines { background:color-mix(in srgb,var(--panel) 65%,transparent); width:max-content; max-width:75%; }
+.radar-full-chart .radar-collapse-studies { width:auto; min-width:20px; padding:2px 5px; }

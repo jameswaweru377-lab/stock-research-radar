@@ -91,8 +91,8 @@ export function movePannableChartWindow(bars:ChartBar[],anchor:string|null,count
  * cells are geometry only (no OHLC, volume, or synthetic timestamps). */
 export type ChartViewport={anchor:string|null;future:number};
 export const latestChartViewport:ChartViewport={anchor:null,future:0};
-export function futureChartWindow(bars:ChartBar[],viewport:ChartViewport,count:number){
- const slots=Math.max(1,Math.min(Math.max(1,bars.length),Math.round(count)));
+export function futureChartWindow(bars:ChartBar[],viewport:ChartViewport,count:number,preserveSlots=false){
+ const slots=Math.max(1,preserveSlots?Math.round(count):Math.min(Math.max(1,bars.length),Math.round(count)));
  if(!bars.length)return {start:0,end:0,bars:[] as ChartBar[],slots,leadingBlank:0,trailingBlank:0,virtualEnd:0};
  const anchored=viewport.anchor===null?bars.length:Math.max(1,bars.findLastIndex(b=>Date.parse(b.timestamp)<=Date.parse(viewport.anchor!))+1);
  const virtualEnd=anchored+Math.max(0,viewport.future),end=Math.min(bars.length,virtualEnd),start=Math.min(end,Math.max(0,virtualEnd-slots));
@@ -101,7 +101,7 @@ export function futureChartWindow(bars:ChartBar[],viewport:ChartViewport,count:n
 }
 export function moveFutureChartWindow(bars:ChartBar[],viewport:ChartViewport,count:number,delta:number,allowFuture:boolean):ChartViewport{
  if(!bars.length)return latestChartViewport;
- const window=futureChartWindow(bars,viewport,count);
+ const window=futureChartWindow(bars,viewport,count,true);
  // Cap the virtual space, not the data. Panning may show a completely
  // empty future viewport, without allocating fake bars.
  const target=Math.max(1,Math.min(bars.length+(allowFuture?10_000:0),window.virtualEnd+Math.round(delta)));
