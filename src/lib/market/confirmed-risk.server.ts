@@ -12,7 +12,11 @@ const historical=unstable_cache(async(symbols:string[],date:string)=>{const sess
  const prev=sessions.at(-1)!,close=utc(prev.date,prev.close),prior=await bars(symbols,close-60000,close-1);
  return Object.fromEntries(symbols.map(symbol=>{const v=values[symbol],b=prior[symbol]?.find(x=>Date.parse(x.t)===close-60000);return [symbol,{average:v.every(x=>x!==null)?v.reduce<number>((s,x)=>s+(x??0),0)/14:null,previousClose:b&&Number.isFinite(b.c)&&b.c>0?b.c:null}]}))
 },["confirmed-risk-opening-history-v1"],{revalidate:3600});
-const current=unstable_cache(async(symbols:string[],date:string,minute:number)=>{const session=(await calendar(date)).find(s=>s.date===date);if(!session)throw Error("Calendar unavailable");const open=utc(date,session.open),data=await bars(symbols,open,minute-1);return Object.fromEntries(symbols.map(s=>[s,riskObservation(data[s]??[],open,minute,true)]))},["confirmed-risk-current-v1"],{revalidate:60});
+const current=unstable_cache(async(symbols:string[],date:string,minute:number)=>{
+ const open=utc(date,"09:30");let data:Record<string,RiskBar[]>={},live=true;
+ if(minute>open)try{data=await bars(symbols,open,minute-1)}catch{live=false}
+ return Object.fromEntries(symbols.map(symbol=>{const x=riskObservation(data[symbol]??[],open,minute,live);console.info(JSON.stringify({event:"risk-iex-coverage",symbol,asOf:x.asOf,coveragePct:x.coveragePct,expectedMinutes:x.expectedMinutes,observedMinutes:x.observedMinutes,flags:x.flags,live}));return [symbol,x]}))
+},["confirmed-risk-current-v2"],{revalidate:60});
 export async function readRiskObservations(symbols:string[],includeHistory:boolean,now=new Date()){
  const date=marketSessionDate(now),minute=Math.floor(now.valueOf()/60000)*60000;
  if(!date||!marketSessionOpen(now))return {status:"unavailable",reason:"Regular session is not live",rows:[],feed:"IEX",asOf:null};
