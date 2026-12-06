@@ -14,7 +14,8 @@ export function chartGeometry(width:number,height:number,volume:boolean,indicato
     ? Math.max(38,Math.min(68,Math.round(height*.10)))
     : Math.max(48,Math.min(132,Math.round(height*.20)));
   const priceBottom=volume?volumeBottom-volumeHeight:volumeBottom;
-  return {width,height,left,right,top,priceBottom,volumeBottom,finalBottom,indicatorHeight,capacity:Math.max(8,Math.floor((right-left)/7))};
+  const candleSpacing = fastInterval ? 8 : 8.5;
+  return {width,height,left,right,top,priceBottom,volumeBottom,finalBottom,indicatorHeight,capacity:Math.max(8,Math.floor((right-left)/candleSpacing))};
  }
 
 /** Show a tighter, readable sample on second/tick charts by default.
