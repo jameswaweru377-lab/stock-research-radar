@@ -1030,10 +1030,12 @@ details.terminal-content-card { display: block; }
 @media (max-width: 760px) {
   .terminal-movers-controls { align-items: stretch; flex-wrap: wrap; }
   .terminal-movers-search { flex: 1 1 100%; max-width: none; }
+  .terminal-movers-search input { min-height: 44px; }
   .terminal-movers-filter { align-self: flex-end; }
+  .terminal-movers-filter-trigger { min-height: 44px; }
   .terminal-movers-filter-panel { min-width: min(270px,calc(100vw - 36px)); }
   .radar-chart-feature-toolbar { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
-  .radar-chart-feature-toggle { min-height: 38px; flex: 0 0 auto; }
+  .radar-chart-feature-toggle { min-height: 44px; flex: 0 0 auto; }
   .radar-stock-chart .radar-chart-intervals select { min-height: 44px; height: 44px; }
   .radar-stock-chart .radar-chart-main-tools .radar-chart-toolgroup button,
   .radar-stock-chart .radar-chart-main-tools .radar-chart-intervals :is(.control,.action),
