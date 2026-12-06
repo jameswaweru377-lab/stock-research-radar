@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useCurrency } from "./currency";
 import {formatSessionChange} from "../lib/market/display-session-change";
+import { InPlayToday } from "./confirmed-risk-observations";
 import { CompanyLogo } from "./company-logo";
 import { marketSessionState } from "../lib/studio/market-session";
 import { moverWindows } from "../lib/market/mover-windows";
@@ -123,6 +124,7 @@ export function MarketMovers() {
   const displayed = extendedView ? [...gainers, ...losers].sort((a, b) => Math.abs(b.percentChange)-Math.abs(a.percentChange)) : side==="gainer" ? gainers : losers;
   const selected=displayed.filter(row=>(row.symbol+" "+row.name).toLowerCase().includes(query.trim().toLowerCase()));
   return <div className="space-y-3">
+    {!extendedView && <InPlayToday symbols={[...new Set([...(result?.commonStocks?.gainers??[]).slice(0,10),...(result?.commonStocks?.losers??[]).slice(0,10)].map(r=>r.symbol))]}/>}
     {rankingLabel && <p className="terminal-toolbar-subtitle">{rankingLabel}</p>}
     <div className="terminal-movers-toolbar">
       <div className="terminal-compact-tabs" role="group" aria-label="Mover direction">

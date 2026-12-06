@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ChartInstrumentHeader } from "./chart-instrument-header";
 import { requestedLayout } from "../lib/market/chart-layouts";
 import { RadarPriceChart } from "./radar-price-chart";
+import { BeforeYouBuy } from "./confirmed-risk-observations";
 import { ChartAnalysisPanel } from "./chart-analysis-panel";
 import { chartRanges, type ChartRange } from "@/lib/market/chart-tools";
 import { chartGroups, aggregateTrades, rangeTradeBars, type ChartBar, type ChartTrade } from "@/lib/market/chart-intervals";
@@ -201,7 +202,7 @@ export function ChartWorkspace({symbol}:{symbol:string}){
 
  <section className="radar-chart-panel" aria-label="Stock price chart">
  <RadarPriceChart key={symbol+":"+interval+":"+range+":"+(preset??"recent")} bars={displayBars} historyBars={displayHistory} symbol={symbol} interval={interval} preset={preset} viewConfig={{range:range==="1d"?"1d":"recent",count}} sourceStatus={status} intervalControls={intervalControls} rangeControls={ranges} footerStatus={footer} priceOnly={priceOnly} compactStock loading={!result} onRetry={()=>setVersion(v=>v+1)}/>
- {!priceOnly&&<div className="radar-chart-analysis"><div id="chart-risk-observations-slot" className="radar-risk-box p-4">Risk observations: pending live validation</div>
+ {!priceOnly&&<div className="radar-chart-analysis"><div id="chart-risk-observations-slot"><BeforeYouBuy symbol={symbol}/></div>
    <ChartAnalysisPanel symbol={symbol} bars={bars} historyBars={combined} interval={interval} feedFresh={connection==="live"&&age!==null&&age<=15}/></div>}
  </section></article>;
 }
