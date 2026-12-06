@@ -7,7 +7,7 @@ it("shows a clear US flag and a distinct Bitcoin logo in the market tabs", () =>
   expect(markup).toContain('class="terminal-market-flag"');
   expect(markup).toContain('role="img" aria-label="Bitcoin"');
   expect(markup).toContain('class="terminal-bitcoin-mark"');
-  expect(markup).toContain("US Stocks");
-  expect(markup).toContain("Cryptocurrencies");
+  expect(markup).toContain('class="sr-only">US Stocks</span>');
+  expect(markup).toContain('class="sr-only">Cryptocurrencies</span>');
   expect(markup).not.toContain(">₿ Cryptocurrencies</a>");
 });
