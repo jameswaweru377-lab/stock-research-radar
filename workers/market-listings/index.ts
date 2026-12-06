@@ -1,7 +1,7 @@
 import {WorkerEntrypoint} from "cloudflare:workers";
 import {timingSafeEqual} from "node:crypto";
 import {buildSnapshot,type Env} from "./snapshot";
-import {publishSnapshot,readHead,readSnapshot,type SnapshotBucket} from "./store";
+import {publishSnapshot,readHead,readSnapshot,upgradeSnapshotIndex,snapshotIndexVersion,type SnapshotBucket} from "./store";
 import {lastCompletedSipSession} from "../../src/lib/studio/market-session";
 type Bindings=Env & {LISTINGS:SnapshotBucket};
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
@@ -11,7 +11,12 @@ export async function refresh(env:Bindings,now=new Date()){
  if(pending)return pending;
  pending=(async()=>{
   const previous=await readHead(env.LISTINGS),session=lastCompletedSipSession(now);
-  if(!session||previous?.customMetadata?.session&&previous.customMetadata.session>=session)return {status:"unchanged",session};
+  if(!session)return {status:"unchanged",session};
+  if(previous?.customMetadata?.session&&previous.customMetadata.session>=session){
+   if(previous.customMetadata.indexVersion===snapshotIndexVersion)return {status:"unchanged",session};
+   const {meta,stored}=await upgradeSnapshotIndex(env.LISTINGS,previous);
+   return {status:stored?"reindexed":"unchanged",...meta,requests:0};
+  }
   const {meta,rows}=await buildSnapshot(env,now);
   const oldCovered=Number(previous?.customMetadata?.covered??0),oldTotal=Number(previous?.customMetadata?.total??0);
   if((oldCovered&&meta.covered<oldCovered*0.8)||(oldTotal&&meta.total<oldTotal*0.8))throw Error("Snapshot coverage materially regressed");

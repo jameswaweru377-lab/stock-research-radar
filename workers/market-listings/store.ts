@@ -1,7 +1,7 @@
 import {gzipSync,gunzipSync} from "node:zlib";
 import {MARKET_PAGE_SIZE,pageMarketListings} from "../../src/lib/market/listing-browser";
 import {screenMarket,parseMarketQuery} from "../../src/lib/studio/market-screener";
-import type {SnapshotMeta,SnapshotRow} from "../../src/lib/market/listing-snapshot";
+import type {SnapshotMeta,SnapshotRow,SnapshotSymbolRow} from "../../src/lib/market/listing-snapshot";
 const key="market-listings-v1";
 const maxObject=16*1024*1024;
 // Minimal structural interface permits deterministic tests without a cloud binding.
@@ -9,7 +9,11 @@ type Head={etag:string;size:number;customMetadata?:Record<string,string>};
 type Body=Head&{arrayBuffer?:()=>Promise<ArrayBuffer>};
 export interface SnapshotBucket{head(key:string):Promise<Head|null>;get(key:string,options:{range:{offset:number;length:number};onlyIf:{etagMatches:string}}):Promise<Body|null>;put(key:string,body:Uint8Array,options:{customMetadata:Record<string,string>;onlyIf:{etagMatches:string}|{etagDoesNotMatch:string}}):Promise<Head|null>}
 type Range=[number,number];
-type Index={meta:SnapshotMeta;pages:Range[];all:Range};
+type Index={meta:SnapshotMeta;pages:Range[];all:Range;lookup?:Range[];peers?:Record<string,Range>};
+const shardCount=256;
+export const snapshotIndexVersion="2";
+function shard(symbol:string){let h=2166136261;for(const c of symbol)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)%shardCount;}
+const symbolPattern=/^[A-Z][A-Z0-9.-]{0,14}$/;
 const compress=(data:unknown)=>gzipSync(JSON.stringify(data));
 const decompress=<T>(data:ArrayBuffer)=>JSON.parse(gunzipSync(new Uint8Array(data),{maxOutputLength:32*1024*1024}).toString("utf8")) as T;
 const listing=(row:SnapshotRow)=>{const {screen:_,...rest}=row;void _;return rest;};
@@ -18,12 +22,26 @@ export function encodeSnapshot(meta:SnapshotMeta,rows:SnapshotRow[]){
  let offset=0;const data:Uint8Array[]=[];
  const add=(value:unknown):Range=>{const bytes=compress(value),range:Range=[offset,bytes.length];data.push(bytes);offset+=bytes.length;return range;};
  const pages:Range[]=[];for(let i=0;i<rows.length;i+=MARKET_PAGE_SIZE)pages.push(add(rows.slice(i,i+MARKET_PAGE_SIZE).map(listing)));
- const all=add(rows);const index=compress({meta,pages,all} satisfies Index);
+ const all=add(rows);
+ // Construct during publication, not on a symbol request. Each shard contains
+ // at most a fraction of the catalog; sector cards contain at most 9 records.
+ const shards=Array.from({length:shardCount},()=>[] as SnapshotSymbolRow[]);
+ const sectors=new Map<string,SnapshotSymbolRow[]>();
+ for(const row of rows){
+  if(!symbolPattern.test(row.symbol))continue;
+  const item:SnapshotSymbolRow={...listing(row),...(/^\d{10}$/.test(row.screen.cik)&&row.screen.cik!=="0000000000"?{cik:row.screen.cik}:{})};
+  shards[shard(row.symbol)].push(item);
+  if(row.sector&&!row.etf&&row.session){
+   const group=sectors.get(row.sector)??[];group.push(item);group.sort((a,b)=>b.session!.volume-a.session!.volume||a.symbol.localeCompare(b.symbol));if(group.length>9)group.pop();sectors.set(row.sector,group);
+  }
+ }
+ const lookup=shards.map(add),peers=Object.fromEntries([...sectors].map(([sector,group])=>[sector,add(group)]));
+ const index=compress({meta,pages,all,lookup,peers} satisfies Index);
  const bytes=Buffer.concat([index,...data]);if(bytes.length>maxObject)throw Error("Snapshot exceeds size limit");
- return {bytes,metadata:{session:meta.session,indexBytes:String(index.length),generatedAt:meta.generatedAt,total:String(meta.total),covered:String(meta.covered)}};
+ return {bytes,metadata:{session:meta.session,indexBytes:String(index.length),indexVersion:snapshotIndexVersion,generatedAt:meta.generatedAt,total:String(meta.total),covered:String(meta.covered)}};
 }
 export async function publishSnapshot(bucket:SnapshotBucket,meta:SnapshotMeta,rows:SnapshotRow[],previous:Head|null){
- if(previous?.customMetadata?.session&&previous.customMetadata.session>=meta.session)return false;
+ if(previous?.customMetadata?.session&&(previous.customMetadata.session>meta.session||previous.customMetadata.session===meta.session&&previous.customMetadata.indexVersion===snapshotIndexVersion))return false;
  // One conditional atomic R2 write, no pointer race or partially published generation.
  const {bytes,metadata}=encodeSnapshot(meta,rows);
  return !!await bucket.put(key,bytes,{customMetadata:metadata,onlyIf:previous?{etagMatches:previous.etag}:{etagDoesNotMatch:"*"}});
@@ -33,12 +51,36 @@ async function readRange(bucket:SnapshotBucket,head:Head,offset:number,length:nu
  if(!Number.isSafeInteger(offset)||!Number.isSafeInteger(length)||offset<0||length<1||offset+length>head.size||head.size>maxObject)throw Error("Invalid snapshot range");
  const body=await bucket.get(key,{range:{offset,length},onlyIf:{etagMatches:head.etag}});if(!body?.arrayBuffer)throw Error("Snapshot changed while reading");return body.arrayBuffer();
 }
-export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams){
- const head=await readHead(bucket);if(!head)return null;
- const indexBytes=Number(head.customMetadata?.indexBytes);if(indexBytes>128*1024)throw Error("Invalid snapshot index");
- const index=decompress<Index>(await readRange(bucket,head,0,indexBytes));const {meta,pages,all}=index;
+async function readIndex(bucket:SnapshotBucket,head:Head){
+ const indexBytes=Number(head.customMetadata?.indexBytes);if(!Number.isSafeInteger(indexBytes)||indexBytes<1||indexBytes>128*1024)throw Error("Invalid snapshot index");
+ const index=decompress<Index>(await readRange(bucket,head,0,indexBytes));const {meta,pages}=index;
  if(meta.version!==1||meta.session!==head.customMetadata?.session||pages.length!==Math.ceil(meta.total/MARKET_PAGE_SIZE))throw Error("Invalid snapshot index");
  const read=<T>(range:Range)=>readRange(bucket,head,indexBytes+range[0],range[1]).then(decompress<T>);
+ return {index,read};
+}
+/** Upgrade an existing generation on the scheduled/admin refresh path only.
+ * No Alpaca re-download and no request-path catalog inflation. */
+export async function upgradeSnapshotIndex(bucket:SnapshotBucket,head:Head){
+ const {index,read}=await readIndex(bucket,head);
+ return {meta:index.meta,stored:await publishSnapshot(bucket,index.meta,await read<SnapshotRow[]>(index.all),head)};
+}
+export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams){
+ const head=await readHead(bucket);if(!head)return null;
+ const {index,read}=await readIndex(bucket,head),{meta,pages,all}=index;
+ const symbolsParam=params.get("symbols"),peerSymbol=params.get("peer");
+ if(symbolsParam!==null||peerSymbol!==null){
+  if(symbolsParam!==null&&peerSymbol!==null||!index.lookup||index.lookup.length!==shardCount)return null;
+  const symbols=[...new Set((peerSymbol??symbolsParam??"").split(","))];
+  if(!symbols.length||symbols.length>30||symbols.some(s=>!symbolPattern.test(s))||peerSymbol!==null&&symbols.length!==1)return null;
+  const target=new Set(symbols),shards=[...new Set(symbols.map(shard))];
+  const rows=(await Promise.all(shards.map(n=>read<SnapshotSymbolRow[]>(index.lookup![n])))).flat().filter(row=>target.has(row.symbol));
+  if(peerSymbol!==null){
+   const issuer=rows[0],range=issuer?.sector&&index.peers&&Object.hasOwn(index.peers,issuer.sector)?index.peers[issuer.sector]:null;
+   const peers=range?(await read<SnapshotSymbolRow[]>(range)).filter(row=>row.symbol!==peerSymbol).slice(0,8):[];
+   return {...meta,lookupVersion:2 as const,rows,peers};
+  }
+  return {...meta,lookupVersion:2 as const,rows};
+ }
  const q=(params.get("q")??"").trim().slice(0,80);const requested=Number(params.get("page")??1);
  if(params.get("mode")==="history"){
   const raw=Object.fromEntries(params);const rows=await read<SnapshotRow[]>(all);

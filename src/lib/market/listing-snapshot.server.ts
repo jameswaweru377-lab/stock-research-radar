@@ -1,11 +1,11 @@
 import {getCloudflareContext} from "@opennextjs/cloudflare";
-import type {SnapshotPage,SnapshotScreen} from "./listing-snapshot";
+import type {SnapshotPage,SnapshotScreen,SnapshotLookup} from "./listing-snapshot";
 import type {MarketQuery} from "../studio/market-screener";
 type ListingsService={fetch(request:Request):Promise<Response>};
 function serviceBinding():ListingsService|undefined{
  try{return (getCloudflareContext().env as unknown as {MARKET_LISTINGS?:ListingsService}).MARKET_LISTINGS;}catch{return undefined;}
 }
-async function read<T extends SnapshotPage|SnapshotScreen>(params:URLSearchParams,binding=serviceBinding()):Promise<T|null>{
+async function read<T extends SnapshotPage|SnapshotScreen|SnapshotLookup>(params:URLSearchParams,binding=serviceBinding()):Promise<T|null>{
  if(!binding)return null;
  try{
   const response=await binding.fetch(new Request("https://market-listings.internal/listings?"+params,{signal:AbortSignal.timeout(1500)}));
@@ -14,8 +14,21 @@ async function read<T extends SnapshotPage|SnapshotScreen>(params:URLSearchParam
   if(result.version!==1||!Number.isFinite(Date.parse(result.generatedAt))||!/^\d{4}-\d{2}-\d{2}$/.test(result.session)||!Number.isSafeInteger(result.total)||result.total<1)return null;
   if(params.get("mode")==="history"){if(!("table" in result)||!Array.isArray(result.table?.rows)||result.table.rows.length>50)return null;}
   else if(!("rows" in result)||!Array.isArray(result.rows)||result.rows.length>30)return null;
+  if(params.has("symbols")||params.has("peer")){
+   const requested=new Set((params.get("peer")??params.get("symbols")??"").split(","));
+   if(!("lookupVersion" in result)||result.lookupVersion!==2||!("rows" in result)||result.rows.some(row=>!requested.has(row.symbol)))return null;
+   if(params.has("peer")&&(!("peers" in result)||!Array.isArray(result.peers)||result.peers.length>8))return null;
+  }
   return result;
  }catch{return null;}
 }
 export const readListingPage=(q:string,page:number,binding=serviceBinding())=>read<SnapshotPage>(new URLSearchParams({q,page:String(page)}),binding);
 export const readListingScreen=(query:MarketQuery,binding=serviceBinding())=>read<SnapshotScreen>(new URLSearchParams({mode:"history",q:query.q,page:String(query.page),list:query.preset,view:query.view,exchange:query.exchange,...(query.sort?{sort:query.sort,dir:query.direction}:{})}),binding);
+
+const validSymbol=(s:string)=>/^[A-Z][A-Z0-9.-]{0,14}$/.test(s);
+export const readListingSymbols=(symbols:readonly string[],binding=serviceBinding())=>{
+ const unique=[...new Set(symbols)];
+ if(!unique.length||unique.length>30||unique.some(s=>!validSymbol(s)))return Promise.resolve(null);
+ return read<SnapshotLookup>(new URLSearchParams({symbols:unique.join(",")}),binding);
+};
+export const readListingDetails=(symbol:string,binding=serviceBinding())=>validSymbol(symbol)?read<SnapshotLookup>(new URLSearchParams({peer:symbol}),binding):Promise.resolve(null);

@@ -54,13 +54,18 @@ export function verifyPage(data,expected,{search=false}={}){
  if(data?.version!==1||data.session!==expected||!Number.isFinite(Date.parse(data.generatedAt))||!Number.isSafeInteger(data.total)||data.total<10000||data.total>25000||!Number.isSafeInteger(data.covered)||data.covered>data.total||data.covered/data.total<0.4||data.page!==1||!Array.isArray(data.rows)||data.rows.length!==Math.min(30,data.matches)||(!search&&(data.matches!==data.total||data.pages!==Math.ceil(data.total/30)))||!data.rows.some(row=>row.session?.date===expected&&row.session?.close>0)||search&&!data.rows.some(row=>row.symbol==="NVDA"&&row.session?.date===expected))throw Error("Invalid snapshot date, coverage, or page/search rows");
  return {session:data.session,generatedAt:data.generatedAt,total:data.total,covered:data.covered,coveragePercent:100*data.covered/data.total,requests:data.requests,rows:data.rows.length};
 }
+export function verifyLookup(data,search,expected){
+ const row=search?.rows?.find(row=>row.symbol==="NVDA"),found=data?.rows?.[0];
+ if(data?.lookupVersion!==2||data.session!==expected||data.generatedAt!==search.generatedAt||!Array.isArray(data.rows)||data.rows.length!==1||found?.symbol!=="NVDA"||!row?.session||found.session?.date!==expected||found.session.close!==row.session.close||found.session.change!==row.session.change||found.session.volume!==row.session.volume||!Array.isArray(data.peers)||data.peers.length>8||data.peers.some(p=>p.symbol==="NVDA"||p.sector!==found.sector)||new Set(data.peers.map(p=>p.symbol)).size!==data.peers.length)throw Error("Snapshot symbol lookup or sector peer verification failed");
+ return {lookupVersion:2,quoteParity:true,peerCount:data.peers.length};
+}
 async function bootstrap(){
  const refresh=token("MARKET_LISTINGS_REFRESH_TOKEN"),health=token("MARKET_LISTINGS_HEALTH_TOKEN");
  const expected=lastCompletedSipSession(new Date());if(!expected)throw Error("Expected session unavailable");
  const call=(path,credential,method="GET",timeout=15000)=>fetch(origin+path,{method,headers:{Authorization:"Bearer "+credential},redirect:"error",signal:AbortSignal.timeout(timeout)});
  const r=await call("/refresh",refresh,"POST",180000);
  if(!r.ok)throw Error("Refresh HTTP "+r.status);
- const result=await r.json();if(!["published","unchanged"].includes(result.status)||result.session!==expected)throw Error("Refresh did not publish current completed session");
+ const result=await r.json();if(!["published","unchanged","reindexed"].includes(result.status)||result.session!==expected)throw Error("Refresh did not publish current completed session");
  console.log(JSON.stringify({refresh:result.status,session:result.session}));
  // A conditional publication is synchronous, but allow a bounded read readiness check.
  for(let attempt=1;attempt<=6;attempt++){
@@ -70,9 +75,12 @@ async function bootstrap(){
   const p=verifyPage(await page.json(),expected);
   const search=await call("/listings?q=NVDA&page=1",health);
   if(!search.ok)throw Error("Search verification HTTP "+search.status);
-  const s=verifyPage(await search.json(),expected,{search:true});
+  const searchData=await search.json(),s=verifyPage(searchData,expected,{search:true});
   if(p.generatedAt!==s.generatedAt||p.total!==s.total||p.covered!==s.covered)throw Error("Snapshot changed during verification");
-  console.log(JSON.stringify({status:"verified",...p,searchRows:s.rows}));return;
+  const detail=await call("/listings?peer=NVDA",health);
+  if(!detail.ok)throw Error("Symbol lookup verification HTTP "+detail.status);
+  const lookup=verifyLookup(await detail.json(),searchData,expected);
+  console.log(JSON.stringify({status:"verified",...p,searchRows:s.rows,...lookup}));return;
  }
  throw Error("Snapshot never became ready");
 }
