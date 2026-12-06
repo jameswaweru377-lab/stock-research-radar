@@ -6,8 +6,8 @@ import type { SecFinancialFact } from "../lib/sec/types";
 import type { SnapshotSymbolRow } from "../lib/market/listing-snapshot";
 import type { DisplayQuote } from "../lib/market/display-quote";
 import { researchProfiles } from "../lib/data/seed";
-import { chartRanges, rangeCutoff, type ChartRange } from "../lib/market/chart-tools";
-import { lastCompletedSipSession,previousMarketSessionDate } from "../lib/studio/market-session";
+import { chartRanges, type ChartRange } from "../lib/market/chart-tools";
+import { lastCompletedSipSession } from "../lib/studio/market-session";
 import { officialCalendar } from "../lib/calendar/earnings";
 
 type Research = Extract<SecResearchResult,{status:"ok"}>;
@@ -79,14 +79,17 @@ export function symbolFacts(sec:Research|null|undefined,quote:DisplayQuote|null|
 export function periodSeries(bars:readonly ChartBar[],range:ChartRange):ChartBar[]{
  const last=bars.at(-1);if(!last||bars.length<2)return [];
  if(range==="All")return [...bars];
- if(range==="5D"){
-  let day=last.timestamp.slice(0,10);
-  for(let i=0;i<5;i++){const prior=previousMarketSessionDate(new Date(day+"T12:00:00Z"));if(!prior)return [];day=prior;}
-  const first=bars.findIndex(bar=>bar.timestamp.slice(0,10)===day);
+ const sessions:Partial<Record<ChartRange,number>>={"1D":1,"5D":5,"1M":21,"3M":63,"6M":126,"1Y":252,"2Y":504,"5Y":1260};
+ // The provider returns one verified daily close per observed trading session.
+ // Include the baseline close, so N sessions requires N+1 daily closes.
+ const count=sessions[range];
+ if(count!==undefined)return bars.length>count?bars.slice(-(count+1)):[];
+ if(range==="YTD"){
+  const priorYear=String(Number(last.timestamp.slice(0,4))-1);
+  const first=bars.findLastIndex(bar=>bar.timestamp.slice(0,4)===priorYear);
   return first>=0&&first<bars.length-1?bars.slice(first):[];
  }
- const cutoff=rangeCutoff(last.timestamp,range),first=bars.findLastIndex(bar=>Date.parse(bar.timestamp)<=cutoff);
- return first>=0&&first<bars.length-1&&cutoff-Date.parse(bars[first].timestamp)<=7*86400000?bars.slice(first):[];
+ return [];
 }
 export function periodReturn(bars:readonly ChartBar[],range:ChartRange):number|null {
  const series=periodSeries(bars,range),first=series[0],last=series.at(-1);
