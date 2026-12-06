@@ -4,7 +4,7 @@ import { formatSessionChange } from "../lib/market/display-session-change";
 import { useEffect, useMemo, useState } from "react";
 import {useExtendedHours} from "./use-extended-hours";
 import {ExtendedHoursLabel} from "./extended-hours-label";
-import { useDisplayQuotes } from "./use-display-quotes";
+import { useDisplayQuoteReading } from "./use-display-quotes";
 import { CompanyLogo } from "./company-logo";
 
 import { requestedLayout } from "../lib/market/chart-layouts";
