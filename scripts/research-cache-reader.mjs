@@ -24,15 +24,31 @@ export async function readRawMonth(file,symbol,month){
  assert(x.adjustment===undefined||x.adjustment==="raw","Non-raw cache");
  return {...x,provenance:{feed:"sip",adjustment:"raw",adjustmentSource:x.adjustment?"file metadata":"v2 downloader requested adjustment=raw"}};
 }
+export const RESEARCH_EXCLUDED=new Set(["BRK.A"]);
+export const canFill=bar=>Boolean(bar&&!bar.synthetic&&Number.isFinite(bar.v)&&bar.v>0);
+export function fillRegularMinutes(real,session,seed=null){
+ if(!real.length)return {bars:[],synthetic:0,unseeded:0,accepted:false};
+ let byMinute=new Map(); for(let b of real){let t=localTime(b.t);assert(t.date===session.date&&t.clock>=session.open&&t.clock<session.close&&t.second==="00");assert(!byMinute.has(t.clock),"Duplicate minute");byMinute.set(t.clock,b)}
+ let first=real[0],firstClock=minutes(localTime(first.t).clock),base=Date.parse(first.t)-(firstClock-minutes(session.open))*60000;
+ let bars=[],prev=seed,synthetic=0,unseeded=0;
+ for(let i=0;i<minutes(session.close)-minutes(session.open);i++){let m=minutes(session.open)+i,clock=String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"),b=byMinute.get(clock);if(b){bars.push({...b,synthetic:false});prev=b.c}else if(Number.isFinite(prev)&&prev>0){bars.push({t:new Date(base+i*60000).toISOString(),o:prev,h:prev,l:prev,c:prev,v:0,vw:prev,n:0,synthetic:true});synthetic++}else unseeded++}
+ return {bars,synthetic,unseeded,accepted:true};
+}
 export async function readResearchSession(file,symbol,month,{asOf,premarket=false}={}){
  let x=await readRawMonth(file,symbol,month);
- let bars=x.bars.filter(b=>{if(regularSession(b))return true;if(!premarket)return false;let t=localTime(b.t),s=sessions.get(t.date);return Boolean(s&&t.clock>="04:00"&&t.clock<s.open&&t.second==="00")});
- return {provenance:x.provenance,bars:bars.map(b=>adjustBar(symbol,b,asOf))};
+ assert(!RESEARCH_EXCLUDED.has(symbol),"BRK.A excluded from research");
+ let byDay=new Map(),pre=[];for(let b of x.bars){if(regularSession(b)){let date=localTime(b.t).date;let arr=byDay.get(date)??[];arr.push(b);byDay.set(date,arr)}else if(premarket){let t=localTime(b.t),s=sessions.get(t.date);if(s&&t.clock>="04:00"&&t.clock<s.open&&t.second==="00")pre.push(b)}}
+ let prior=null,prevMonth=new Date(Date.parse(month+"-01T00:00:00Z")-86400000).toISOString().slice(0,7);
+ if(prevMonth>="2022-01"){try{let previous=await readRawMonth(path.join(path.dirname(file),prevMonth+".json.gz"),symbol,prevMonth);let lastSession=calendar.sessions.filter(s=>s.date.startsWith(prevMonth)).at(-1);prior=previous.bars.findLast(b=>regularSession(b)&&localTime(b.t).date===lastSession?.date)??null}catch(e){if(e.code!=="ENOENT")throw e}}
+ let bars=[],dayCoverage=[];
+ for(let session of calendar.sessions.filter(s=>s.date.startsWith(month)&&s.date<=asOf)){let real=byDay.get(session.date)??[];let seed=prior?adjustBar(symbol,prior,session.date).adjusted.c:null;let row=fillRegularMinutes(real,session,seed);bars.push(...row.bars);dayCoverage.push({date:session.date,accepted:row.accepted,real:real.length,synthetic:row.synthetic,unseeded:row.unseeded});prior=real.at(-1)??null}
+ if(premarket)bars.push(...pre.filter(b=>localTime(b.t).date<=asOf));bars.sort((a,b)=>Date.parse(a.t)-Date.parse(b.t));
+ return {provenance:x.provenance,dayCoverage,bars:bars.map(b=>adjustBar(symbol,b,asOf))};
 }
 export async function coverage(root){
  let manifest=await readJson("./sip-four-year-pit-manifest.json"),rows=[],totalBytes=0;
  let months=Array.from({length:48},(_,i)=>new Date(Date.UTC(2022,i,1)).toISOString().slice(0,7));
- for(let {symbol} of manifest.selection){
+ for(let symbol of [...new Set([...manifest.selection.map(x=>x.symbol),"SPY"])]){
   let present=0,bytes=0,invalid=[],missing=[],counts=new Map(),duplicates=0;
   for(let month of months){let file=path.join(root,"bars-v2",symbol,month+".json.gz");
    try{let stat=await fs.stat(file);bytes+=stat.size;let x=await readRawMonth(file,symbol,month);present++;
@@ -48,6 +64,7 @@ export async function coverage(root){
  await fs.writeFile(path.join(root,"coverage-report.json"),JSON.stringify(summary,null,2));console.log(JSON.stringify({symbols:summary.symbols,totalBytes,completeSymbols:summary.completeSymbols,report:path.join(root,"coverage-report.json")}));return summary;
 }
 if(process.argv.includes("--self-test")){
+ let session={date:"2022-01-03",open:"09:30",close:"09:34"};let f=fillRegularMinutes([{t:"2022-01-03T14:31:00Z",c:10,v:5},{t:"2022-01-03T14:33:00Z",c:11,v:7}],session,9);assert.equal(f.bars.length,4);assert.equal(f.synthetic,2);assert.equal(f.bars[0].c,9);assert.equal(f.bars[2].c,10);assert.equal(f.bars[2].v,0);assert.equal(canFill(f.bars[2]),false);assert.equal(canFill(f.bars[1]),true);assert.equal(fillRegularMinutes([],session,9).accepted,false);assert.equal(fillRegularMinutes([{t:"2022-01-03T14:31:00Z",c:10,v:5}],session).unseeded,1);console.log("PASS: gap carry forward, causal seed, no synthetic fills, missing day rejected, leading unseeded gap not backfilled");
  let old={t:"2024-06-07T14:00:00Z",o:1197.7,h:1216.9171,l:1180.22,c:1208.88,v:41238580,vw:1200.53606};
  let a=adjustBar("NVDA",old,"2024-06-10");assert.equal(a.factor,10);assert.equal(a.adjusted.c,120.888);assert.equal(a.adjusted.v,412385800);assert.equal(a.raw.c,1208.88);assert.equal(adjustBar("NVDA",old,"2024-06-07").factor,1);assert.equal(adjustBar("NVDA",{...old,t:"2024-06-10T14:00:00Z",c:121.79},"2024-06-10").factor,1);
  let rev=actions.events.find(x=>x.newRate<x.oldRate&&x.exDate>"2016-01-02");assert(rev);let prev=new Date(Date.parse(rev.exDate)-86400000).toISOString().slice(0,10);let b=adjustBar(rev.symbol,{t:prev+"T15:00:00Z",c:10,v:1000},rev.exDate);assert(b.adjusted.c>10&&b.adjusted.v<1000);
