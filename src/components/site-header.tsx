@@ -153,13 +153,13 @@ export function SiteHeader({title}: {title?: string} = {}) {
               <span className="radar-theme-moon"><RadarIcon name="moon" /></span>
               <span className="radar-theme-sun"><RadarIcon name="sun" /></span>
             </button>
-            <button ref={mobileTrigger} className="radar-icon-button radar-menu-toggle" type="button" onClick={() => setMobileOpen(open => !open)} aria-label={mobileOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileOpen} aria-controls="mobile-navigation" title="More research tools and settings">
-              <RadarIcon name={mobileOpen ? "close" : "menu"} />
+            <button ref={mobileTrigger} className="radar-icon-button radar-menu-toggle" type="button" onClick={() => setMobileOpen(open => !open)} aria-label={mobileOpen ? "Close Research menu" : "Open Research menu"} aria-expanded={mobileOpen} aria-controls="mobile-navigation" title="More research tools and settings">
+              Research
             </button>
           </div>
           <nav id="mobile-navigation" aria-label="Advanced navigation" className="radar-mobile-nav" hidden={!mobileOpen}>
-            <p>Research tools &amp; settings</p>
-            {navigation.filter(({href}) => !mainNavigation.some(item => item.href === href) && href !== "/notifications" && href !== "/account").map(({ href, label, icon }) => (
+            
+            {navigation.filter(({href}) => !["/","/market-movers","/momentum-radar","/watchlist","/notifications","/account"].includes(href)).map(({ href, label, icon }) => (
               <Link key={href} href={href} prefetch={href === "/market-discovery" || href === "/calendar" ? false : undefined} className="radar-nav-link" aria-current={isCurrent(pathname, href) ? "page" : undefined} onClick={() => setMobileOpen(false)}>
                 <RadarIcon name={icon} /> {label}
               </Link>

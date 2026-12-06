@@ -7,24 +7,24 @@ const now=Date.parse("2026-12-03T15:00:10Z");
 const row:PaperObservation={symbol:"TEST",name:"Test equity",rank:1,dailyChangePct:12.3,sessionDate:"2026-12-03",trade:{price:10.1,at:"2026-12-03T15:00:09Z"},quote:{bid:10.09,ask:10.11,at:"2026-12-03T15:00:09Z"},features:null,reason:null};
 const reading:PaperReading={symbol:"TEST",sessionDate:"2026-12-03",action:"STRONG BUY",reason:"Closed bullish setup",changedAt:now,asOf:row.trade!.at,ticks:[],candidate:null,candidateCount:0,candidateAt:null,paperEntry:null,return10s:.01,spreadBps:20};
 describe("paper signal rows",()=>{
- it("shows a clear paper action, reason, price age and current ranked return",()=>{
+ it("shows a neutral observation, reason, price age and current ranked return",()=>{
   const html=renderToStaticMarkup(<PaperMoverRows rows={[row]} readings={{TEST:reading}} now={now}/>);
-  expect(html).toContain("BULLISH BIAS");expect(html).toContain("Paper");expect(html).toContain("Closed bullish setup");expect(html).toContain("+12.30%");expect(html).toContain("1s");
+  expect(html).not.toContain("STRONG BUY");expect(html).toContain("BULLISH BIAS");expect(html).toContain("Pattern agreement");expect(html).toContain("Closed bullish setup");expect(html).toContain("+12.30%");expect(html).toContain("1s");
  });
- it("shows WAIT and never substitutes the ranked price for missing live trade data",()=>{
+ it("shows an observation and never substitutes the ranked price for missing live trade data",()=>{
   const html=renderToStaticMarkup(<PaperMoverRows rows={[{...row,trade:null,reason:"IEX data unavailable"}]} readings={{}} now={now}/>);
-  expect(html).toContain("WAIT");expect(html).toContain("IEX data unavailable");expect(html).not.toContain("$10.10");
+  expect(html).not.toContain(">WAIT<");expect(html).toContain("IEX data unavailable");expect(html).not.toContain("$10.10");
  });
 });
 
 it("shows caution separately from WAIT and identifies a blocked reading",()=>{
  const warning={...reading,action:"WAIT" as const,warning:"Weakening momentum",warningAt:now};
  const html=renderToStaticMarkup(<PaperMoverRows rows={[row]} readings={{TEST:warning}} now={now}/>);
- expect(html).toContain("CAUTION");expect(html).toContain("WAIT");expect(html).toContain("Weakening momentum");
+ expect(html).toContain("CAUTION");expect(html).not.toContain(">WAIT<");expect(html).toContain("Weakening momentum");
  const blocked=renderToStaticMarkup(<PaperMoverRows rows={[row]} readings={{TEST:{...reading,action:"WAIT",dataUnavailable:true}}} now={now}/>);
- expect(blocked).toContain("BLOCKED");
+ expect(blocked).toContain("Data blocked");
  const recovery=renderToStaticMarkup(<PaperMoverRows rows={[row]} readings={{TEST:{...reading,action:"WAIT",recoveryWatch:"Bullish recovery watch",recoveryWatchAt:now}}} now={now}/>);
- expect(recovery).toContain("RECOVERY WATCH");expect(recovery).toContain("WAIT");
+ expect(recovery).toContain("RECOVERY WATCH");expect(recovery).toContain("Recovery observed");
 });
 describe("paper signal transition history",()=>{
  it("records one caution event per warning episode, even across a temporary clear",()=>{
@@ -107,7 +107,7 @@ it("shows only fresh research patterns and separates observed horizons from pape
  const patternContext={version:"classical-patterns-v1",closedAt:stamp,horizons:{return5m:.02,return15m:null,return60m:null},frames:[{minutes:1,closedBars:10}],patterns:[{id:"hammer" as const,direction:"bullish" as const,minutes:1,closedAt:stamp,level:9.5}]};
  const observed={...row,patternContext};
  const html=renderToStaticMarkup(<PaperMoverRows rows={[observed]} readings={{}} now={now}/>);
- expect(html).toContain("Hammer");expect(html).toContain("WAIT");expect(html).toContain("not a paper entry");expect(html).toContain("+2.00%");
+ expect(html).toContain("Hammer");expect(html).not.toContain(">WAIT<");expect(html).toContain("not a paper entry");expect(html).toContain("+2.00%");
  const stale=renderToStaticMarkup(<PaperMoverRows rows={[observed]} readings={{}} now={now+180000}/>);
  expect(stale).not.toContain("Hammer");expect(stale).toContain("unavailable or stale");
 });
@@ -126,7 +126,7 @@ it("shows same-direction pattern agreement without changing WAIT into a confirme
  const stamp=new Date(now-10000).toISOString();
  const patternContext={version:"classical-patterns-v2",closedAt:stamp,horizons:{return5m:null,return15m:null,return60m:null},frames:[{minutes:1,closedBars:25}],patterns:[{id:"inverted-hammer" as const,direction:"bullish" as const,minutes:1,closedAt:stamp,level:9.5},{id:"falling-wedge" as const,direction:"bullish" as const,minutes:1,closedAt:stamp,level:10}]};
  const html=renderToStaticMarkup(<PaperMoverRows rows={[{...row,patternContext}]} readings={{}} now={now}/>);
- expect(html).toContain("Inverted Hammer");expect(html).toContain("Falling Wedge");expect(html).toContain("Bullish pattern agreement");expect(html).toContain("Cross-family");expect(html).toContain("WAIT");
+ expect(html).toContain("Inverted Hammer");expect(html).toContain("Falling Wedge");expect(html).toContain("Bullish pattern agreement");expect(html).toContain("Cross-family");expect(html).not.toContain(">WAIT<");
  const conflict={...patternContext,patterns:[...patternContext.patterns,{id:"rising-wedge" as const,direction:"bearish" as const,minutes:1,closedAt:stamp,level:10}]};
  expect(renderToStaticMarkup(<PaperMoverRows rows={[{...row,patternContext:conflict}]} readings={{}} now={now}/>)).toContain("Conflicting pattern evidence");
 });
@@ -141,7 +141,7 @@ it("preserves the last verified ranking through a weekend while stripping all li
 });
 it("pauses the signal label when only an extended-hours ranking is available",()=>{
  const html=renderToStaticMarkup(<PaperMoverRows rows={[{...row,trade:null,rankPrice:10.5,reason:"After-hours ranking only"}]} readings={{}} now={now} paused marketState="after-hours"/>);
- expect(html).toContain("PAUSED");
+ expect(html).toContain("Paused");
  expect(html).toContain("Last ranking price");
  expect(html).toContain("Extended-hours move");
  expect(html).toContain("After-hours ranking only");

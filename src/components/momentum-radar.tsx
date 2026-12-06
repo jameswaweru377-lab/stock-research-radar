@@ -94,7 +94,7 @@ export function MomentumRadar() {
   const checkFeed = useCallback(async () => {
     setCheckingFeed(true);
     try {
-      const response = await fetch("/api/momentum-radar/feed-health", { method: "GET", cache: "no-store", credentials: "same-origin", headers: { Accept: "application/json" } });
+      const response = await fetch("/api/momentum-radar/feed-health", { method: "GET", cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(4500), headers: { Accept: "application/json" } });
       const payload: unknown = await response.json();
       if (!response.ok || typeof payload !== "object" || payload === null || Array.isArray(payload) ||
           !("status" in payload) || !["ready", "not-configured", "unavailable"].includes(String((payload as Record<string, unknown>).status))) {
@@ -125,7 +125,7 @@ export function MomentumRadar() {
     const load = async () => {
       if (disposed || document.visibilityState !== "visible") return;
       try {
-        const response = await fetch("/api/momentum-radar", { method: "GET", cache: "no-store", credentials: "same-origin", headers: { Accept: "application/json" } });
+        const response = await fetch("/api/momentum-radar", { method: "GET", cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(4500), headers: { Accept: "application/json" } });
         const payload: unknown = await response.json();
         if (!response.ok || typeof payload !== "object" || payload === null || Array.isArray(payload) ||
             (payload as Record<string, unknown>).status !== "ready" ||
@@ -183,17 +183,19 @@ export function MomentumRadar() {
   const stored = (
     <section id="stored-opportunities" className="p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">{tabs.find(item => item.id === tab)?.label ?? "Stored signals"}</h3>
+        <label className="muted">Stored observations <select className="control" value={tab} onChange={e=>setTab(e.target.value as SignalTab)}>
+        {tabs.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
+      </select></label>
         <span className="muted text-xs">{feed.status === "ready" ? filtered.length + " signals" : "Signal data unavailable"}</span>
       </div>
-      {feed.status === "ready" && filtered.length > 0 ? <div>
+      {feed.status === "loading" ? <div className="radar-skeleton" role="status" aria-label="Loading stored observations"/> : feed.status === "ready" && filtered.length > 0 ? <div>
         {filtered.map(signal => <SignalRow key={signal.symbol} signal={signal}/>)}
       </div> : <div className="flex min-h-40 flex-col items-center justify-center py-8 text-center">
         <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--surface)]">
           <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2M3 12h2m14 0h2"/></svg>
         </div>
-        <p className="font-medium text-sm">{feed.status === "loading" ? "Loading persisted signals" : feed.status === "unavailable" ? "Signal storage unavailable" : "No signals recorded for this session"}</p>
-        <p className="muted mt-1 max-w-md text-xs">{feed.status === "unavailable" ? feed.reason : feed.status === "loading" ? "The page is checking the private signal store." : "No qualifying signal is currently stored. Open Scan to distinguish a completed scan from missing or partial data."}</p>
+        <p className="font-medium text-sm">{feed.status === "unavailable" ? "Signal storage unavailable" : "No signals recorded for this session"}</p>
+        <p className="muted mt-1 max-w-md text-xs">{feed.status === "unavailable" ? feed.reason : "No qualifying signal is currently stored. Open Scan to distinguish a completed scan from missing or partial data."}</p>
       </div>}
     </section>
 
@@ -298,8 +300,7 @@ export function MomentumRadar() {
     </section>;
   return <PaperMomentumMonitor onLiveView={() => setTab("live")} research={research}
     extraTabs={<>
-      {tabs.map(item => <button key={item.id} type="button" aria-pressed={tab === item.id}
-        onClick={() => setTab(item.id)}>{item.id === "all" ? "Stored signals" : item.label}</button>)}
+      <button type="button" aria-pressed={tab!=="live"&&tab!=="scan"} onClick={()=>setTab("all")}>Stored observations</button>
       <button type="button" aria-pressed={tab === "scan"} onClick={() => setTab("scan")}>Scan</button>
     </>}
     activeContent={tab === "live" ? undefined : tab === "scan" ? scanContent : <div key={tab}>{stored}{research}</div>}
