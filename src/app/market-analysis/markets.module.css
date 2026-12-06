@@ -52,3 +52,13 @@
  .extendedTable td { min-width:0; white-space:normal; overflow-wrap:anywhere; text-align:left; border:0; padding:5px 8px; }
  .extendedTable td::before { content:attr(data-label); display:block; font-size:.68rem; color:var(--muted,var(--sub)); }
 }
+
+.searchRow { display:flex; gap:8px; align-items:stretch; position:relative; }
+.filters { position:relative; }
+.filters > summary { list-style:none; cursor:pointer; height:100%; display:flex; align-items:center; white-space:nowrap; }
+.filters > summary::-webkit-details-marker { display:none; }
+.filterPanel { position:absolute; right:0; top:calc(100% + 6px); z-index:20; width:min(300px,86vw); background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; box-shadow:0 8px 24px #0006; display:grid; gap:6px; }
+.filterPanel p { margin:4px 0 0; font-size:.72rem; color:var(--muted,var(--sub)); text-transform:uppercase; letter-spacing:.04em; }
+.filterPanel div { display:flex; flex-wrap:wrap; gap:6px; }
+.filterPanel a { border:1px solid var(--line); border-radius:7px; padding:6px 10px; font-size:.8rem; }
+.filterPanel a[aria-current] { border-color:var(--accent); background:var(--accent-tint,var(--soft)); }

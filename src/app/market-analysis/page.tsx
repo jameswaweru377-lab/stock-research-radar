@@ -76,7 +76,6 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
       <h1 className="sr-only">Markets</h1>
       <TerminalMarketTabs market="stocks" actions={<Link href="/market-analysis?mode=history" prefetch={false}>Last completed session</Link>}/>
       <SessionTabs mode="regular" q={q}/>
-      <details className="studio-meta"><summary>ⓘ Regular session · {snapshot?new Date(snapshot.generatedAt).toLocaleString("en-KE",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",hour12:false})+" EAT":"Unavailable"} · SIP ≥15 min delayed</summary>Regular trading is 09:30–16:00 ET, or until the scheduled early close. This tab shows the last completed regular session, not live prices. Thin trading can exaggerate moves.</details>
       <MarketListingsView {...listings} sessionOpen={false} snapshotOnly query={q} catalogCount={snapshot?.total} quotes={{}}
         source={snapshot?.source} reason={reason} asOf={snapshot?.generatedAt} sessionDate={snapshot?.session}/>
     </div>;
