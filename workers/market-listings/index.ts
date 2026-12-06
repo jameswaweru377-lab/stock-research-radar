@@ -23,7 +23,7 @@ export async function refresh(env:Bindings,now=new Date()){
    const {meta,stored}=await upgradeSnapshotIndex(env.LISTINGS,previous);
    return {status:stored?"reindexed":"unchanged",...meta,requests:0};
   }
-  const {meta,rows}=await buildSnapshot(env,now);
+  const {meta,rows}=await buildSnapshot(env,now,fetch,undefined,env.LISTINGS);
   const oldCovered=Number(previous?.customMetadata?.covered??0),oldTotal=Number(previous?.customMetadata?.total??0);
   if((oldCovered&&meta.covered<oldCovered*0.8)||(oldTotal&&meta.total<oldTotal*0.8))throw Error("Snapshot coverage materially regressed");
   const stored=await publishSnapshot(env.LISTINGS,meta,rows,previous);console.info("market-listings snapshot",{session:meta.session,covered:meta.covered,total:meta.total,requests:meta.requests,stored});return {status:stored?"published":"unchanged",...meta};

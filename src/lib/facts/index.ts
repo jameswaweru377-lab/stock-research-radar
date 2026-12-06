@@ -6,7 +6,7 @@ export type RelativeVolumeFact=Fact<"multiple">;
 export type NormalDayVolumeFact=Fact<"percent of normal day">;
 export type DollarVolumeFact=Fact<"USD">;
 export type VolumeFact=Fact<"shares">;
-export type SessionFacts={change:ChangeFact;volume:VolumeFact;relativeVolume:RelativeVolumeFact;normalDayVolume:NormalDayVolumeFact;dollarVolume:DollarVolumeFact};
+export type SessionFacts={sharesOutstanding?:import("./issuer").SharesOutstandingFact;news?:import("./issuer").NewsFact;change:ChangeFact;volume:VolumeFact;relativeVolume:RelativeVolumeFact;normalDayVolume:NormalDayVolumeFact;dollarVolume:DollarVolumeFact};
 export type MarketContext={spy:ChangeFact;qqq:ChangeFact;sectors:Record<string,ChangeFact>};
 export function fact<U extends string>(value:number|null|undefined,unit:U,source:string,asOf:string|null,stale=false):Fact<U>{
  const valid=typeof value==="number"&&Number.isFinite(value)&&!!asOf&&Number.isFinite(Date.parse(asOf));

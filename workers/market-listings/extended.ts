@@ -1,4 +1,4 @@
-import {enrichRows} from "./enrich";
+import {enrichSavedRows} from "./enrich";
 import {phaseWindow,finishedWindow,rankedOrders,extendedPage,isPhase,type ExtendedFile,type ExtendedRow,type Phase} from "../../src/lib/market/extended-listings";
 import {previousMarketSessionDate} from "../../src/lib/studio/market-session";
 import {boundedText,type Env} from "./snapshot";
@@ -102,7 +102,8 @@ export async function buildExtended(env:Env,bucket:SnapshotBucket,now:Date,fetch
   const change=regularClose&&regularClose>0?(last.c/regularClose-1)*100:null;
   rows.push({symbol:listing.symbol,name:listing.name,price:last.c,high:Math.max(...bars.map(b=>b.h)),low:Math.min(...bars.map(b=>b.l)),volume:bars.reduce((s,b)=>s+b.v,0),dollarVolume:bars.reduce((s,b)=>s+b.v*b.vw,0),trades:bars.reduce((s,b)=>s+b.n,0),firstBar:first.t,lastBar:last.t,regularClose,change,gap:change});
  }
- const marketContext=enrichRows(rows,{source,asOf,regularRows:catalog.rows});
+ const enrichment=await enrichSavedRows(rows,{source,asOf,regularRows:catalog.rows,session,env,bucket,now,fetcher,wait,budget:Math.max(0,140-requests)});
+ const marketContext=enrichment.marketContext;requests+=enrichment.requests;
  const file:ExtendedFile={marketContext,version:1,phase,session,source,asOf,retrievedAt:now.toISOString(),symbolsWithTrades:rows.length,total:listings.length,coverage:listings.length?rows.length/listings.length:0,status:unavailable?"unavailable":"ok",...(unavailable?{reason:"Unavailable on current data plan"}:{}),rows,orders:rankedOrders(rows)};
  // Do not replace a successful observation with a failed or empty build.
  const prior=await readFile(bucket,key(phase,session));
