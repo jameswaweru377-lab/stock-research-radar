@@ -8,6 +8,8 @@ const logoDevToken=process.env.NEXT_PUBLIC_LOGODEV_PUBLISHABLE_KEY;
 
 export function companyLogoUrls(symbol:string,clientId=brandfetchId,backupKey=logoDevToken):string[] {
  const ticker=symbol.trim().toUpperCase();
+ const crypto=/^(BTC|ETH|SOL|AVAX)\/USD$/.exec(ticker);
+ if(crypto)return clientId?[`https://cdn.brandfetch.io/crypto/${crypto[1]}?c=${encodeURIComponent(clientId)}`]:[];
  if(!/^[A-Z][A-Z0-9.-]{0,14}$/.test(ticker))return [];
  const encoded=encodeURIComponent(ticker);
  return [

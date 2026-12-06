@@ -9,6 +9,7 @@ export const cryptoIntervals = ["1T", "1s", "2s", "5s", "10s", "15s", "1m", "5m"
 export type CryptoInterval = typeof cryptoIntervals[number];
 export const validCryptoPair = (v: string): v is CryptoPair => cryptoPairs.some(p => p.symbol === v);
 export const cryptoChartHref = (pair: CryptoPair) => "/chart/crypto/" + pair.replace("/", "-");
+export const cryptoOverviewHref = (pair: CryptoPair) => "/crypto/" + pair.replace("/", "-");
 export const cryptoPairFromSlug = (slug: string): CryptoPair | null => cryptoPairs.find(p => p.symbol.replace("/", "-") === slug.toUpperCase())?.symbol ?? null;
 export const validCryptoInterval = (v: string): v is CryptoInterval => (cryptoIntervals as readonly string[]).includes(v);
 export const isFastCryptoInterval = (v: CryptoInterval) => v.endsWith("s") || v === "1T";
@@ -30,6 +31,7 @@ export type CryptoQuote = {
   symbol: CryptoPair; bid: number; ask: number; midpoint: number; asOf: string;
   status: "current" | "stale"; changePercent: number | null;
   previousClose: number | null; previousCloseAsOf: string | null;
+  utcDay?: {volume:number;high:number;low:number};
   trade: { price: number; size: number; asOf: string } | null;
 };
 export type DisplayCryptoQuote = {bid:number;ask:number;asOf:string;source:"stream"|"snapshot"};
@@ -66,11 +68,13 @@ export function normalizeCryptoSnapshots(payload: unknown, now: number): CryptoQ
     const previousClose = priorValid && positive(prev?.c) ? prev.c : null;
     const status = cryptoObservationStatus(q.t, now);
     const change = status === "current" && quoteDay === Math.floor(now / DAY) && previousClose !== null ? (midpoint / previousClose - 1) * 100 : null;
+    const day = obj(row?.dailyBar);
+    const utcDay=day&&validStamp(day.t,now)&&Date.parse(day.t)===quoteDay*DAY&&positive(day.h)&&positive(day.l)&&day.h>=day.l&&typeof day.v==="number"&&Number.isFinite(day.v)&&day.v>=0?{volume:day.v,high:day.h,low:day.l}:undefined;
     const t = obj(row?.latestTrade);
     const trade = t && positive(t.p) && positive(t.s) && validStamp(t.t, now) ? { price: t.p, size: t.s, asOf: t.t } : null;
     return [{symbol, bid: q.bp, ask: q.ap, midpoint, asOf: q.t, status,
       changePercent: change !== null && Number.isFinite(change) ? change : null,
-      previousClose, previousCloseAsOf: previousClose !== null ? new Date(priorTime).toISOString() : null, trade}];
+      previousClose, previousCloseAsOf: previousClose !== null ? new Date(priorTime).toISOString() : null, trade, ...(utcDay?{utcDay}:{})}];
   });
 }
 
