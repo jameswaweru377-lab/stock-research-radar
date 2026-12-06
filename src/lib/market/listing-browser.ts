@@ -2,7 +2,7 @@ import type {SessionFacts} from "../facts";
 import type {SecListingAssociation} from "../sec/discovery-catalog";
 export type MarketListing = Pick<SecListingAssociation,"symbol"|"name"|"exchange"> & {
  facts?:SessionFacts;
- session?: {date:string;close:number;change:number|null;volume:number;relativeVolume:number|null;averageDailyVolume?:number|null;sparkline?:number[];closes?:number[]};
+ session?: {date:string;close:number;change:number|null;volume:number;relativeVolume:number|null;averageDailyVolume?:number|null;gap?:number|null;sparkline?:number[];closes?:number[]};
  etf?:boolean;sector?:string;marketCap?:number;marketCapAsOf?:string;
 };
 export const MARKET_PAGE_SIZE=30;

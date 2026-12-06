@@ -64,7 +64,7 @@ export function MoversTable({ title, rows, windowAsOf, windowFeed }: { title: st
       <table className="data-table market-movers-table text-xs">
         <thead><tr><th scope="col">#</th><th scope="col">Company</th><th scope="col">Price</th><th scope="col" title="Session change from the ranking feed’s previous close">Move</th>
           {visibleWindows.map(([minutes,label])=><th key={minutes} scope="col" className="text-right">{label}</th>)}
-          <th>Volume vs normal</th><th>Dollar volume</th><th>Shares outstanding</th><th>News today</th></tr></thead>
+          <th>Volume vs normal</th><th>Dollar volume</th><th>Shares outstanding</th><th>News today</th><th>Gap</th><th>Spread</th><th>Sharp drop</th><th>Opening volatility</th></tr></thead>
         <tbody>{rows.map((row, index) => {
           const move=Number.isFinite(row.percentChange)?row.percentChange:null;
           const observationAt=row.observationAt;
@@ -84,6 +84,7 @@ export function MoversTable({ title, rows, windowAsOf, windowFeed }: { title: st
           })}
           <td title={factProvenance(row.facts?.normalDayVolume.status==="ok"?row.facts.normalDayVolume:row.facts?.relativeVolume)}>{formatFact(row.facts?.normalDayVolume.status==="ok"?row.facts.normalDayVolume:row.facts?.relativeVolume)}</td><td title={factProvenance(row.facts?.dollarVolume)}>{formatFact(row.facts?.dollarVolume)}</td><td title={factProvenance(row.facts?.sharesOutstanding)}>{formatFact(row.facts?.sharesOutstanding)}{row.facts?.sharesOutstanding?.status==="ok"&&row.facts.sharesOutstanding.value!<10_000_000&&<small className="muted block">Small reported share count; moves can be extreme. Not float.</small>}</td><td title={factProvenance(row.facts?.news)}>{row.facts?.news?.status==="ok"?(row.facts.news.value===0?"No news found":row.facts.news.value+" matching stories"):"Unavailable"}{row.facts?.news?.links.map(item=><a className="block" key={item.url} href={item.url} target="_blank" rel="noreferrer">{item.title}</a>)}</td>
 
+          <td title={factProvenance(row.facts?.gap)}>{formatFact(row.facts?.gap)}</td><td title={factProvenance(row.facts?.spread)}>{formatFact(row.facts?.spread)}</td>{[row.facts?.sharpDrop,row.facts?.opening].map((f,i)=><td key={i} title={factProvenance(f)}>{f?.value==null?"Unavailable":f.value?"Active":"Not seen"}</td>)}
         </tr>;})}</tbody>
       </table>
     </div> : <p className="muted p-4 text-sm">No movers match this view. <Link href="/market-analysis">Browse Markets</Link></p>}

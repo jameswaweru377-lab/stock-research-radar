@@ -1,5 +1,6 @@
 import { accessCookie, ownerFor, privateEnabled } from "../../../../lib/private-session";
-import { getTopMoverPaperFeed } from "../../../../lib/market/alpaca-paper-momentum.server";
+import { GET as savedMovers } from "../../market-movers/route";
+import {marketSessionState} from "../../../../lib/studio/market-session";
 
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
@@ -13,7 +14,12 @@ export async function GET(request:Request){
     const cookies=request.headers.get("cookie")?.split(";").map(v=>v.trim()).filter(v=>v.startsWith(accessCookie+"="))??[];
     const token=cookies.length===1?cookies[0].slice(accessCookie.length+1):null;
     if(!token||!await ownerFor(token))return failure(401,"Sign in to view the private paper monitor.");
-    const result=await getTopMoverPaperFeed();
-    return Response.json(result,{status:result.status==="unavailable"?503:200,headers});
+    const phase=marketSessionState(new Date());
+    const savedUrl=new URL("/api/market-movers",url);
+    if(["pre-market","after-hours","overnight"].includes(phase))savedUrl.search="?session=extended";
+    const saved=await savedMovers(new Request(savedUrl,{headers:request.headers}));
+    if(!saved.ok)return failure(503,"Saved session rankings unavailable.");
+    const data=await saved.json();
+    return Response.json({status:"closed",feed:data.feed,mode:"saved-listings",ruleVersion:"research-paused",checkedAt:data.checkedAt,sessionDate:data.sessionDate,marketState:phase,rankingAsOf:data.lastUpdated,rows:data.gainers.map((m:{symbol:string;name:string;percentChange:number;price:number;facts:unknown},i:number)=>({symbol:m.symbol,name:m.name,rank:i+1,dailyChangePct:m.percentChange,rankPrice:m.price,sessionDate:data.sessionDate,trade:null,quote:null,features:null,facts:m.facts,reason:"Saved session observations; paper signals paused."})),coverage:null,refreshAfterSeconds:900,reason:"Saved session observations; paper signals paused."},{headers});
   }catch{return failure(503,"The paper momentum data source is temporarily unavailable.");}
 }

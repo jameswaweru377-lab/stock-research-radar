@@ -7,7 +7,7 @@ import {StrategyCalibration} from "./strategy-calibration";
 import {validResearchSummary,type ResearchSummary} from "../lib/market/momentum-research";
 import {MomentumValidation} from "./momentum-validation";
 import {PATTERN_NAMES,type PatternId} from "../lib/market/classical-patterns";
-import { PaperMomentumMonitor } from "./paper-momentum-monitor";
+import { MarketMovers } from "./market-movers";
 
 type SignalTab = "all" | "early" | "breakout" | "extended" | "reversal";
 type SignalStage = "unusual-activity" | "early-momentum" | "confirmed-breakout" | "overextended" | "momentum-reversal";
@@ -35,7 +35,7 @@ const stages = [
   { number: "01", title: "Volume expansion observed", detail: "Price or volume moves outside its normal range.", tone: "blue" },
   { number: "02", title: "Price acceleration observed", detail: "Short-term price acceleration and relative volume agree.", tone: "green" },
   { number: "03", title: "Range crossed", detail: "Price clears a recent intraday high with strong participation.", tone: "green" },
-  { number: "04", title: "Price extension observed", detail: "Distance from VWAP or RSI indicates elevated entry risk.", tone: "amber" },
+  { number: "04", title: "Price extension observed", detail: "Distance from VWAP or RSI describes recent price extension, not risk or direction.", tone: "amber" },
   { number: "05", title: "Momentum weakening observed", detail: "Short-term momentum weakens and price loses its VWAP.", tone: "red" },
 ];
 const initialFeed: Feed = { status: "loading", sessionDate: null, researchSummary:[],researchStatus:"loading",outcomes: [], outcomeReadStatus: "loading", scan: null, scanStoreStatus: "loading", scanOverdue: false, marketOpen: false, signals: [], events: [], reason: null, refreshAfterSeconds: 60 };
@@ -110,9 +110,10 @@ export function MomentumRadar() {
   }, []);
 
   useEffect(() => {
+    if(tab!=="scan")return;
     const timer = window.setTimeout(() => { void checkFeed(); }, 0);
     return () => window.clearTimeout(timer);
-  }, [checkFeed]);
+  }, [checkFeed,tab]);
 
   useEffect(() => {
     let disposed = false;
@@ -298,11 +299,8 @@ export function MomentumRadar() {
         </p>
       </div>
     </section>;
-  return <PaperMomentumMonitor onLiveView={() => setTab("live")} research={research}
-    extraTabs={<>
+  return <div className="space-y-3"><nav className="flex flex-wrap gap-3"><button type="button" aria-pressed={tab==="live"} onClick={()=>setTab("live")}>Session facts</button>
       <button type="button" aria-pressed={tab!=="live"&&tab!=="scan"} onClick={()=>setTab("all")}>Stored observations</button>
       <button type="button" aria-pressed={tab === "scan"} onClick={() => setTab("scan")}>Scan</button>
-    </>}
-    activeContent={tab === "live" ? undefined : tab === "scan" ? scanContent : <div key={tab}>{stored}{research}</div>}
-  />;
+    </nav>{tab==="live"?<MarketMovers/>:<details><summary>Research only. Description, not prediction.</summary>{tab==="scan"?scanContent:<div key={tab}>{stored}{research}</div>}</details>}</div>;
 }

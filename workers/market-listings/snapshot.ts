@@ -80,7 +80,7 @@ export async function buildSnapshot(env:Env,now=new Date(),fetcher:typeof fetch=
    const latest=bars.at(-1);if(latest?.date!==session){rows.push(makeRow(listing));continue;}
    const five=dates.map(date=>bars.find(b=>b.date===date)),previous=five[3],complete=five.every(x=>x!==undefined),baseline=complete?five.slice(0,4).reduce((sum,b)=>sum+b!.volume,0)/4:0;
    const normalDays=reference.slice(-20).map(r=>bars.find(b=>b.date===r.date)?.volume);
-   const sessionData={averageDailyVolume:normalDays.length===20&&normalDays.every(v=>v!=null)?averageDailyVolume(normalDays as number[]):null,date:session,close:latest.close,volume:latest.volume,change:previous?(latest.close/previous.close-1)*100:null,relativeVolume:relativeVolume(latest.volume,baseline),sparkline:complete?five.map(b=>(b!.close/five[0]!.close-1)*100):undefined,closes:complete?five.map(b=>b!.close):undefined};
+   const sessionData={gap:previous?(latest.open/previous.close-1)*100:null,averageDailyVolume:normalDays.length===20&&normalDays.every(v=>v!=null)?averageDailyVolume(normalDays as number[]):null,date:session,close:latest.close,volume:latest.volume,change:previous?(latest.close/previous.close-1)*100:null,relativeVolume:relativeVolume(latest.volume,baseline),sparkline:complete?five.map(b=>(b!.close/five[0]!.close-1)*100):undefined,closes:complete?five.map(b=>b!.close):undefined};
    covered++;const metrics=dailyMarketMetrics(bars,reference,nowIso,anchor(7),anchor(31),session);
    rows.push(makeRow(listing,sessionData,metrics));
   }

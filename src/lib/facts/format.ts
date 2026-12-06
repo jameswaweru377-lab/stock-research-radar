@@ -7,3 +7,6 @@ export function formatFact(f:Fact<string>|null|undefined){
  return result+(f.status==="stale"?" · Stale":"");
 }
 export const factProvenance=(f:Fact<string>|null|undefined)=>f?f.source+" · "+(f.asOf??"Time unavailable"):"Saved listings · Time unavailable";
+export function formatTrend(f:Fact<"percent">|undefined,days:number){
+ return !f||f.value===null||f.status==="unavailable"?days+"-day average: Unavailable":(f.value>0?"Above":f.value<0?"Below":"At")+" "+days+"-day average · "+formatFact(f);
+}

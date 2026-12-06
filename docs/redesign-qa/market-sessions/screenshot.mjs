@@ -19,6 +19,8 @@ try{
   await page.screenshot({path:`market-session-screenshots/${width}x${height}-filters.png`});
   await page.getByText("LOCAL QA · SYNTHETIC FIXTURE · NOT LIVE MARKET DATA", {exact:true}).click();
   await page.getByText("Sort by",{exact:true}).waitFor({state:"hidden",timeout:3000});
+  await page.getByRole("region",{name:"LOCAL QA Movers table"}).scrollIntoViewIfNeeded();
+  await page.screenshot({path:`market-session-screenshots/${width}x${height}-movers.png`});
   await page.close();
  }
 }finally{await browser.close();}

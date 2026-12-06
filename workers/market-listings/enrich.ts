@@ -10,7 +10,7 @@ export function enrichRows(rows:readonly (SnapshotRow|ExtendedRow)[],context:Enr
   const extended="price" in row,regular=extended?normal.get(row.symbol):row;
   const change=extended?row.change:row.session?.change,volume=extended?row.volume:row.session?.volume;
   const dollars=extended?row.dollarVolume:estimateDollarVolume(row.session?.close,volume);
-  const facts:SessionFacts={change:fact(change,"percent",context.source,context.asOf),volume:fact(volume,"shares",context.source,context.asOf),
+  const facts:SessionFacts={gap:fact(extended?row.gap:row.session?.gap,"percent",context.source,context.asOf),spread:fact(null,"percent","No saved bid/ask quote",context.asOf),sharpDrop:fact(null,"observed","Closed one-minute regular bars not saved",context.asOf),opening:fact(null,"observed","No current regular opening-minute snapshot",context.asOf),change:fact(change,"percent",context.source,context.asOf),volume:fact(volume,"shares",context.source,context.asOf),
    relativeVolume:fact(extended?null:row.session?.relativeVolume,"multiple",context.source+" / previous 4 completed sessions",context.asOf),
    normalDayVolume:fact(extended?normalDayVolume(volume,regular?.session?.averageDailyVolume):null,"percent of normal day",context.source+" / 20 completed SIP sessions",context.asOf),
    dollarVolume:fact(dollars,"USD",context.source+(extended?"":" (close × volume estimate)"),context.asOf)};
