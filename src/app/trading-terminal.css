@@ -879,9 +879,9 @@ details.terminal-content-card { display: block; }
   line-height: 1;
 }
 
-.terminal-market-flag { display: inline-block; font-size: 19px; line-height: 1; }
-.terminal-bitcoin-mark { display: inline-grid; place-items: center; width: 21px; height: 21px; flex: 0 0 21px; }
-.terminal-bitcoin-mark svg { display: block; width: 21px; height: 21px; }
+.terminal-market-flag { display: inline-block; font-size: 22px; line-height: 1; }
+.terminal-bitcoin-mark { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: 0 0 24px; }
+.terminal-bitcoin-mark svg { display: block; width: 24px; height: 24px; }
 
 .radar-chart-feature-toolbar {
   display: flex;
