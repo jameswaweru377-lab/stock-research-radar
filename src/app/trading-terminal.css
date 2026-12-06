@@ -726,3 +726,6 @@ details.terminal-content-card { display: block; }
  .terminal-market-trade { opacity:0; }
  tr:is(:hover,:focus-within) .terminal-market-trade { opacity:1; }
 }
+@media (max-width:640px) {
+ .terminal-market-listings-table .terminal-market-action-cell { position:sticky; right:0; background:var(--panel); z-index:1; padding-inline:4px; }
+}

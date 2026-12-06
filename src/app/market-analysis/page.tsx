@@ -174,13 +174,12 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
           {table.rows.length > 0 ? <div className={styles.scroll}>
             <table className={styles.table}>
               <caption className="sr-only">{preset.label} · {view.label}</caption>
-              <thead><tr>{sortable("symbol", "Symbol")}<th scope="col">Name</th>
+              <thead><tr>{sortable("symbol", "Symbol")}
                 {view.columns.map(key => sortable(key, columns[key].label))}
                 {view.financial && <th scope="col">Evidence period</th>}
               </tr></thead>
               <tbody>{table.rows.map(row => <tr key={listingKey(row)}>
-                <th scope="row"><Link className="terminal-market-symbol" href={"/chart/" + encodeURIComponent(row.symbol)} prefetch={false}><CompanyLogo symbol={row.symbol} size={22}/>{row.symbol}</Link></th>
-                <td className={styles.name} title={row.exchange}>{row.name}</td>
+                <th scope="row"><Link className="terminal-market-symbol" title={row.name} aria-label={row.symbol+" "+row.name} href={"/chart/" + encodeURIComponent(row.symbol)} prefetch={false}><CompanyLogo symbol={row.symbol} size={22}/>{row.symbol}</Link></th>
                 {view.columns.map(key => <td key={key}>{valueDisplay(key, columns[key].read(row))}</td>)}
                 {view.financial && <td>{row.financial?.asOf ?? "—"}</td>}
               </tr>)}</tbody>
