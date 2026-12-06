@@ -53,3 +53,16 @@ it("backfills the last finished after-hours session on a weekend once, then skip
  expect(fetcher.mock.calls.length).toBe(calls);
  await expect(backfillExtended(env,bucket,new Date("2026-12-07T10:15:00Z"),fetcher,async()=>{})).resolves.toBeNull();
 });
+it("builds regular-live using prior close and a 15-minute initial bucket",async()=>{
+ const bucket=fixture();
+ const fetcher=vi.fn<typeof fetch>(async input=>{
+  const u=new URL(String(input)),symbols=u.searchParams.get("symbols")!.split(",");
+  expect(u.searchParams.get("feed")).toBe("sip");
+  expect(u.searchParams.get("timeframe")).toBe("15Min");
+  expect(u.searchParams.get("start")).toBe("2026-12-07T14:30:00.000Z");
+  return Response.json({bars:{[symbols[0]]:[{t:"2026-12-07T14:30:00Z",c:12,h:13,l:11,v:5000,n:200,vw:12}]},next_page_token:null});
+ });
+ await expect(buildExtended(env,bucket,new Date("2026-12-07T15:00:00Z"),fetcher,async()=>{})).resolves.toMatchObject({phase:"regular",session:"2026-12-07",requests:2});
+ const saved=await readExtended(bucket,new URLSearchParams({mode:"regular"}));
+ expect(saved?.rows[0].change).toBeCloseTo(20);
+});
