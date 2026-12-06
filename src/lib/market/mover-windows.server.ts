@@ -36,14 +36,30 @@ const loadWindows = unstable_cache(async (symbols: string[], end: number, feed: 
   for (let i=0; i<symbols.length; i+=25) {
     const batch = symbols.slice(i,i+25);
     batches.push((async () => {
-      const url = new URL("https://data.alpaca.markets/v2/stocks/bars");
-      url.search = new URLSearchParams({ symbols: batch.join(","), timeframe: "1Min", feed, limit: "10000",
-        start: new Date(end-125*oneMinute).toISOString(), end: new Date(end-1).toISOString(), adjustment: "split" }).toString();
-      const res = await fetchWithoutRedirect(url, { cache: "no-store", signal: AbortSignal.timeout(4500),
-        headers: {"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret,Accept:"application/json"} });
-      if (!res.ok) { await res.body?.cancel(); return []; }
-      const data = await res.json() as { bars?: Record<string, unknown> };
-      return batch.map(symbol => [symbol,calculateMoverWindows(data.bars?.[symbol],end)] as const);
+      // 121 one-minute bars cover the current completed minute plus the full 120-minute lookback.
+      // The existing five-minute cache means these bars are fetched once per window slot, not per interval.
+      const start = new Date(end-121*oneMinute).toISOString();
+      const endTime = new Date(end-1).toISOString();
+      const bars: Record<string, unknown[]> = {};
+      let pageToken: string | null = null;
+      for (let page = 0; page < 3; page++) {
+        const params = new URLSearchParams({ symbols: batch.join(","), timeframe: "1Min", feed, limit: "10000",
+          start, end: endTime, adjustment: "split" });
+        if (pageToken) params.set("page_token", pageToken);
+        const url = new URL("https://data.alpaca.markets/v2/stocks/bars");
+        url.search = params.toString();
+        const res = await fetchWithoutRedirect(url, { cache: "no-store", signal: AbortSignal.timeout(4500),
+          headers: {"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret,Accept:"application/json"} });
+        if (!res.ok) { await res.body?.cancel(); return []; }
+        const data = await res.json() as { bars?: Record<string, unknown[]>; next_page_token?: string | null };
+        for (const [symbol, values] of Object.entries(data.bars ?? {})) {
+          if (Array.isArray(values)) bars[symbol] = [...(bars[symbol] ?? []), ...values];
+        }
+        pageToken = data.next_page_token ?? null;
+        if (!pageToken) break;
+      }
+      if (pageToken) return [];
+      return batch.map(symbol => [symbol,calculateMoverWindows(bars[symbol],end)] as const);
     })());
   }
   return Object.fromEntries((await Promise.allSettled(batches)).flatMap(result => result.status==="fulfilled" ? result.value : []));
