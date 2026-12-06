@@ -6,7 +6,7 @@ import { lastCompletedSipSession } from "../lib/studio/market-session";
 const cache = new Map<string, {day:string|null; quotes:Record<string,DisplayQuote>}>();
 /** One bounded request for visible symbols on each completed-session change.
  * Reuse the successful batch across mounts and keep missing observations null. */
-export function useDisplayQuotes(symbols: readonly string[]) {
+export function useDisplayQuotes(symbols: readonly string[], seed?:DisplayQuote|null) {
   const key = [...new Set(symbols)].filter(s=>/^[A-Z][A-Z0-9.-]{0,14}$/.test(s)).slice(0,30).sort().join(",");
   const [state,setState] = useState<{key:string;quotes:Record<string,DisplayQuote>}>({key:"",quotes:{}});
   useEffect(()=>{
@@ -16,6 +16,9 @@ export function useDisplayQuotes(symbols: readonly string[]) {
     async function refresh() {
       if(pending || controller.signal.aborted || document.visibilityState !== "visible") return;
       const day = lastCompletedSipSession(new Date());
+      // The server has already read this exact snapshot quote. Reuse it for
+      // the completed session, then recheck only when that session changes.
+      if(seed?.symbol===key&&seed.date===day){setState({key,quotes:{[key]:seed}});return;}
       const stored = cache.get(key);
       if(stored?.day === day && stored){setState({key,quotes:stored.quotes});return;}
       if(Date.now()-last < 60_000)return;
@@ -33,6 +36,6 @@ export function useDisplayQuotes(symbols: readonly string[]) {
     const timer=window.setInterval(()=>void refresh(),60_000);
     document.addEventListener("visibilitychange",refresh);
     return()=>{controller.abort();window.clearInterval(timer);document.removeEventListener("visibilitychange",refresh);};
-  },[key]);
-  return state.key===key?state.quotes:{};
+  },[key,seed]);
+  return state.key===key?state.quotes:seed?.symbol===key?{[key]:seed}:{};
 }

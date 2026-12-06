@@ -35,7 +35,7 @@ export function ChartResearchPanel({symbol,watchlist,page,setPage,quotes,onClose
  const [split,setSplit]=useState(48),[watchOpen,setWatchOpen]=useState(true),[detailOpen,setDetailOpen]=useState(true),[add,setAdd]=useState(""),[message,setMessage]=useState("");
  useEffect(()=>{const id=requestAnimationFrame(()=>{try{const v=Number(localStorage.getItem("radar.chart.panel.split"));if(v>=20&&v<=80)setSplit(v);}catch{}});return()=>cancelAnimationFrame(id);},[]);
  const crypto=symbol.includes("/");
- const detail=useSymbolResearch(symbol,!crypto&&detailOpen);
+ const detail=useSymbolResearch(symbol,!crypto&&detailOpen,quotes[symbol]?.date);
  const activeCrypto=usePanelCrypto(cryptoQuotes),quote=quotes[symbol],identity=symbolIdentity(symbol,detail?.sec);
  const state=marketSessionState(new Date(now));
  const status=state==="closed"?"Market closed":state==="regular"?"Live session":state==="pre-market"?"Pre-market":state==="after-hours"?"After-hours":"Night session";
