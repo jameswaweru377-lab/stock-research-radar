@@ -33,8 +33,9 @@ const loadWindows = unstable_cache(async (symbols: string[], end: number, feed: 
   const key = process.env.ALPACA_API_KEY, secret = process.env.ALPACA_API_SECRET;
   if (!key || !secret) return {};
   const batches = [];
-  for (let i=0; i<symbols.length; i+=25) {
-    const batch = symbols.slice(i,i+25);
+  // 75 symbols × 121 one-minute bars = 9,075 points, below Alpaca's 10,000-point page limit.
+  for (let i=0; i<symbols.length; i+=75) {
+    const batch = symbols.slice(i,i+75);
     batches.push((async () => {
       // 121 one-minute bars cover the current completed minute plus the full 120-minute lookback.
       // The existing five-minute cache means these bars are fetched once per window slot, not per interval.
