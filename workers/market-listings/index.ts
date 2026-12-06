@@ -2,8 +2,8 @@ import {WorkerEntrypoint} from "cloudflare:workers";
 import {timingSafeEqual} from "node:crypto";
 import {buildSnapshot,loadSecAssociations,secAssociationsEnabled,type Env} from "./snapshot";
 import {publishSnapshot,readHead,readSnapshot,upgradeSnapshotIndex,repairSnapshotAssociations,snapshotIndexVersion,type SnapshotBucket} from "./store";
-import {buildExtended,backfillExtended,readExtended} from "./extended";
-import {isPhase} from "../../src/lib/market/extended-listings";
+import {buildExtended,backfillExtended,readExtended,readAlertSnapshot} from "./extended";
+import {isPhase,isSnapshotPhase} from "../../src/lib/market/extended-listings";
 import {lastCompletedSipSession} from "../../src/lib/studio/market-session";
 type Bindings=Env & {LISTINGS:SnapshotBucket};
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
@@ -48,6 +48,11 @@ const worker = {
 export class ListingsReader extends WorkerEntrypoint<Bindings>{
  async fetch(request:Request){
   const url=new URL(request.url);
+  if(url.pathname==="/alert-snapshot"&&request.method==="GET"){
+   const phase=url.searchParams.get("phase"),session=url.searchParams.get("session");
+   if(!isSnapshotPhase(phase)||!session)return json({status:"unavailable"},400);
+   try{const result=await readAlertSnapshot(this.env.LISTINGS,phase,session);return result?json(result):json({status:"unavailable"},503)}catch{return json({status:"unavailable"},503)}
+  }
   if(url.pathname!=="/listings"||request.method!=="GET")return json({status:"not found"},404);
   try{const result=(isPhase(url.searchParams.get("mode"))?await readExtended(this.env.LISTINGS,url.searchParams):await readSnapshot(this.env.LISTINGS,url.searchParams,secAssociationsEnabled(this.env)));return result?json(result):json({status:"preparing"},503);}
   catch{return json({status:"preparing"},503);}
