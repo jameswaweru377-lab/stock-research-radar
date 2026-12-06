@@ -89,7 +89,8 @@ describe("Research Studio display", () => {
   });
   it("leaves data unavailable instead of rendering fabricated values or charts", () => {
     const markup = renderToStaticMarkup(<StudioDashboardView snapshot={null} state="error" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
-    expect(markup).toContain("Research data unavailable");
+    expect(markup).not.toContain("Research data unavailable");
+    expect(markup).not.toContain('aria-label="Refresh research snapshot"');
     expect(markup).toContain("No paper portfolio yet");
     expect(markup).not.toContain("$0.00");
     expect(markup).not.toContain("<polyline");
