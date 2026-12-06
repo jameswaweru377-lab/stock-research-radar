@@ -473,3 +473,13 @@
  .radar-full-chart [data-full-workspace="true"] > .radar-indicator-picker { left:8px; width:calc(100% - 16px); }
  .radar-full-chart .radar-research-widget { bottom:98px; }
 }
+
+/* Watchlist keeps its row height and uses only observed completed-session changes. */
+.radar-watch-skeleton { display:block; width:76%; justify-self:end; height:11px; border-radius:4px; background:var(--line); opacity:.65; animation:radar-watch-pulse 1.2s ease-in-out infinite alternate; }
+.radar-watch-error { padding:4px 8px; font-size:12px; }
+[data-watch-flash="up"] { animation:radar-watch-up .65s ease-out; border-radius:4px; }
+[data-watch-flash="down"] { animation:radar-watch-down .65s ease-out; border-radius:4px; }
+@keyframes radar-watch-pulse { to { opacity:.3; } }
+@keyframes radar-watch-up { from { background:color-mix(in srgb,var(--up,#16a36a) 32%,transparent); } to {background:transparent;} }
+@keyframes radar-watch-down { from { background:color-mix(in srgb,var(--down,#dc5360) 32%,transparent); } to {background:transparent;} }
+@media(prefers-reduced-motion:reduce){.radar-watch-skeleton,[data-watch-flash]{animation:none;}}

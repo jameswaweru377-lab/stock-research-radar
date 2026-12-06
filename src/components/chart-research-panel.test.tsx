@@ -29,3 +29,10 @@ it("renders stock quote spread and volume before risk without inventing a day ra
  expect(html).not.toContain('role="img" aria-label="Day range');
  expect(html.indexOf("Day range")).toBeLessThan(html.indexOf("Before you buy"));
 });
+
+import {WatchQuotePrice} from "./chart-research-panel";
+it("shows a skeleton only while the quote request is pending",()=>{
+ expect(renderToStaticMarkup(<WatchQuotePrice loading/>)).toContain("Loading quote");
+ expect(renderToStaticMarkup(<WatchQuotePrice loading={false}/>)).toContain("Unavailable");
+ expect(renderToStaticMarkup(<WatchQuotePrice loading quote={listingDisplayQuote("NVDA",{date:"2026-12-04",close:138.81,change:-7.81,volume:345830000,relativeVolume:1.2})!}/>)).toContain("138.81");
+});

@@ -2,7 +2,7 @@
 "use client";
 import { formatSessionChange } from "../lib/market/display-session-change";
 import { useEffect, useState } from "react";
-import { useDisplayQuotes } from "./use-display-quotes";
+import { useDisplayQuoteReading } from "./use-display-quotes";
 import { CompanyLogo } from "./company-logo";
 
 import { requestedLayout } from "../lib/market/chart-layouts";
@@ -40,7 +40,7 @@ export function ChartWorkspace({symbol,exchange}:{symbol:string;exchange?:string
  const toggleAnalysisFeature=(feature:ChartAnalysisFeature)=>setEnabledAnalysis(old=>old.includes(feature)?old.filter(item=>item!==feature):[...old,feature]);
  const [interval,setIntervalValue]=useState("1m"),[count,setCount]=useState(1000),[range,setRange]=useState("1d"),[reading,setReading]=useState<{key:string;result:Reading}|null>(null),[version,setVersion]=useState(0);
  const [connection,setConnection]=useState<"connecting"|"live"|"fallback"|"extended"|"paused">("connecting"),[streamReason,setStreamReason]=useState<string|null>(null);
- const displayQuotes=useDisplayQuotes(panelOpen?[symbol,...visibleWatchSymbols(symbol,watchlist,watchPage)]:[symbol]);
+ const {quotes:displayQuotes,status:watchQuoteStatus}=useDisplayQuoteReading(panelOpen?[symbol,...visibleWatchSymbols(symbol,watchlist,watchPage)]:[symbol]);
  const displayQuote=displayQuotes[symbol];
  const [adjusted,setAdjusted]=useState(true);
  const [live,setLive]=useState<{symbol:string;trades:ChartTrade[]}>({symbol,trades:[]});
@@ -202,7 +202,7 @@ export function ChartWorkspace({symbol,exchange}:{symbol:string;exchange?:string
  return <article className="radar-redesign-page radar-chart-page radar-pro-page radar-stock-chart">
  <section className="radar-chart-panel" aria-label="Stock price chart" data-side-open={panelOpen} style={{"--radar-widget-width":panelWidth+"px"} as CSSProperties}>
   <RadarPriceChart key={symbol+":"+interval+":"+range+":"+(preset??"recent")} bars={displayBars} historyBars={displayHistory} symbol={symbol} interval={interval} preset={preset} viewConfig={{range:range==="1d"?"1d":"recent",count}} sourceStatus={status} clockLabel={new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(now)+" EAT"} intervalControls={intervalControls} rangeControls={ranges} footerStatus={footer} priceOnly={priceOnly} compactStock fullWorkspace externalPanelOpen={panelOpen} onToggleExternalPanel={()=>setPanelOpen(v=>!v)} onOpenRisk={()=>setPanelOpen(true)} adjusted={adjusted} onToggleAdjustment={()=>setAdjusted(v=>!v)} now={now} candleLive={stateNow==="regular"&&result?.feed==="sip+iex"&&connection==="live"} officialClose={stateNow==="closed"&&!!displayQuote} referenceQuote={displayQuote?.price} referenceLabel={sessionTip} legend={<><CompanyLogo symbol={symbol} size={18}/><strong>{symbol} · {interval==="1m"?"1":interval==="1d"?"1D":interval} · {exchange?.toUpperCase()??"US"}</strong><span className="radar-chart-market-chip" data-state={stateNow==="regular"&&connection==="live"?"open":stateNow==="closed"?"closed":"delayed"} title={status+" · "+(result?.source??"Awaiting observations")+" · "+sessionTip}><i/>{stateNow==="closed"?"Closed":stateNow==="regular"&&connection==="live"?"Open":"Delayed 15m"}</span></>} loading={!result} onRetry={()=>setVersion(v=>v+1)}/>
-  {panelOpen&&<ChartResearchPanel symbol={symbol} watchlist={watchlist} page={watchPage} setPage={setWatchPage} quotes={displayQuotes} onClose={()=>setPanelOpen(false)} width={panelWidth} setWidth={resizePanel} now={now} stockBidAsk={q?{bid:q.bp,ask:q.ap,asOf:q.t}:null} stockResearch={!priceOnly?<details><summary>Chart research tools</summary><ChartAnalysisControls enabledFeatures={enabledAnalysis} onToggle={toggleAnalysisFeature}/><ChartAnalysisPanel symbol={symbol} bars={bars} historyBars={combined} interval={interval} feedFresh={connection==="live"&&age!==null&&age<=15} enabledFeatures={enabledAnalysis}/></details>:undefined}/>}
+  {panelOpen&&<ChartResearchPanel symbol={symbol} watchlist={watchlist} page={watchPage} setPage={setWatchPage} quotes={displayQuotes} watchQuoteStatus={watchQuoteStatus} onClose={()=>setPanelOpen(false)} width={panelWidth} setWidth={resizePanel} now={now} stockBidAsk={q?{bid:q.bp,ask:q.ap,asOf:q.t}:null} stockResearch={!priceOnly?<details><summary>Chart research tools</summary><ChartAnalysisControls enabledFeatures={enabledAnalysis} onToggle={toggleAnalysisFeature}/><ChartAnalysisPanel symbol={symbol} bars={bars} historyBars={combined} interval={interval} feedFresh={connection==="live"&&age!==null&&age<=15} enabledFeatures={enabledAnalysis}/></details>:undefined}/>}
  </section>
 
  </article>;

@@ -11,7 +11,7 @@ import { ChartAnalysisControls, ChartAnalysisPanel, chartAnalysisFeatures, type 
 import { MarketSymbolRow } from "./market-symbol-row";
 import { CompanyLogo } from "./company-logo";
 import { ChartResearchPanel,visibleWatchSymbols } from "./chart-research-panel";
-import { useDisplayQuotes } from "./use-display-quotes";
+import { useDisplayQuoteReading } from "./use-display-quotes";
 import { useWatchlist } from "../lib/use-watchlist";
 import { CryptoOverview } from "./crypto-symbol-overview";
 import { displayPrice,movement,signedValue,compactNumber } from "./symbol-research";
@@ -31,7 +31,7 @@ export function CryptoMarketWorkspace({chartSymbol,overviewSymbol}: {chartSymbol
   const symbol=chartSymbol??overviewSymbol??"BTC/USD";
   const [panelOpen,setPanelOpen]=useState(false),[panelWidth,setPanelWidth]=useState(300),[watchPage,setWatchPage]=useState(0);
   const watchlist=useWatchlist();
-  const displayQuotes=useDisplayQuotes(chartMode&&panelOpen?visibleWatchSymbols(symbol,watchlist,watchPage):[]);
+  const {quotes:displayQuotes,status:watchQuoteStatus}=useDisplayQuoteReading(chartMode&&panelOpen?visibleWatchSymbols(symbol,watchlist,watchPage):[]);
   useEffect(()=>{if(!chartMode)return;const frame=requestAnimationFrame(()=>{try{const w=Number(localStorage.getItem("radar.chart.panel.width"));if(w>=260&&w<=480)setPanelWidth(w);setPanelOpen(window.matchMedia("(min-width:1024px)").matches);}catch{}});return()=>cancelAnimationFrame(frame);},[chartMode]);
   const resizePanel=(w:number)=>{setPanelWidth(w);try{localStorage.setItem("radar.chart.panel.width",String(w));}catch{}};
   const [preset,setPreset]=useState<ChartRange|null>(null);
@@ -173,7 +173,7 @@ const details=<><div className="radar-widget-symbol"><CompanyLogo symbol={symbol
     </section>}
     {chartMode&&<section className="radar-chart-panel" aria-label="Crypto price chart" data-side-open={panelOpen} style={{"--radar-widget-width":panelWidth+"px"} as CSSProperties}>
       <RadarPriceChart key={symbol+interval+(preset??"recent")} bars={bars} symbol={symbol} interval={interval==="1T"?"1 tick":interval} volumeUnit={symbol.split("/")[0]} preset={preset} sourceStatus={streamLabel} intervalControls={intervalControls} rangeControls={ranges} footerStatus={footer} cryptoQuotes={reading?.quotes??[]} quoteNow={now} fullWorkspace externalPanelOpen={panelOpen} onToggleExternalPanel={()=>setPanelOpen(v=>!v)} onOpenRisk={()=>setPanelOpen(true)} clockLabel={new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(now)+" EAT"} now={now} candleLive={liveRecent} referenceQuote={quoteFresh?quoteMidpoint??undefined:undefined} referenceLabel={quotePanel?quotePanel.status+" · "+quotePanel.updatedAt:"Quote unavailable"} legend={<><CompanyLogo symbol={symbol} size={18}/><strong>{symbol.replace("/","")} · {interval==="1m"?"1":interval} · Crypto</strong><span className="radar-chart-market-chip" data-state={liveRecent?"open":"delayed"} title={streamLabel+" · "+(quotePanel?quotePanel.updatedAt:"Quote unavailable")}><i/>{liveRecent?"Open":"Stale"}</span></>} loading={!active} onRetry={()=>setRevision(v=>v+1)}/>
-      {panelOpen&&<ChartResearchPanel symbol={symbol} watchlist={watchlist} page={watchPage} setPage={setWatchPage} quotes={displayQuotes} cryptoQuotes={reading?.quotes??[]} onClose={()=>setPanelOpen(false)} width={panelWidth} setWidth={resizePanel} now={now} cryptoDetails={detailsWithResearch}/>}
+      {panelOpen&&<ChartResearchPanel symbol={symbol} watchlist={watchlist} page={watchPage} setPage={setWatchPage} quotes={displayQuotes} watchQuoteStatus={watchQuoteStatus} cryptoQuotes={reading?.quotes??[]} onClose={()=>setPanelOpen(false)} width={panelWidth} setWidth={resizePanel} now={now} cryptoDetails={detailsWithResearch}/>}
     </section>}
   </div>;
 }
