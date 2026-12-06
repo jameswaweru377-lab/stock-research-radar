@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
-      - name: Verify production (48 page loads)
+      - name: Verify production (54 page loads)
         env:
           RADAR_HEALTH_TOKEN: ${{ secrets.RADAR_HEALTH_TOKEN }}
         run: |

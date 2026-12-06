@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {ChartGlossary,ChartLabel,chartGlossaryExplanation} from "./copilot/glossary";
+import {ChartGlossary,ChartLabel,ChartTerm,chartGlossaryExplanation} from "./copilot/glossary";
 import {ChartAlertEditor,useChartPriceAlerts} from "./chart-price-alerts";
 import type {FormingMinute} from "../lib/market/forming-minute";
 import type {Observation} from "../lib/market/chart-price-alerts";
@@ -12,6 +12,8 @@ import type {PointerEvent as ReactPointerEvent,ReactNode,CSSProperties} from "re
 import type {CryptoQuote} from "../lib/market/crypto-market";
 import {useChartHistory} from "./use-chart-history";
 import {extendedBar,sessionBands,sessionLineRuns} from "../lib/market/stock-chart-session";
+import {useChartMap} from "./use-chart-map";
+import {mapInterval,mapDate,mergeMapBars,sessionVwap,currentLevels,visibleMapLevels} from "../lib/market/chart-map";
 import {ChartQuoteStrip} from "./chart-quote-info";
 import type {ChartQuoteInfo} from "../lib/market/chart-quote-info";
 import {dragPriceAxis,type PriceAxisBounds} from "../lib/market/price-axis-drag";
@@ -64,6 +66,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const [compactToolbar,setCompactToolbar]=useState(false);
  useEffect(()=>{const query=window.matchMedia("(max-width:1279px)"),update=()=>setCompactToolbar(query.matches);const id=requestAnimationFrame(update);query.addEventListener("change",update);return()=>{cancelAnimationFrame(id);query.removeEventListener("change",update);};},[]);
  const [paperOpen,setPaperOpen]=useState(false),[legendOpen,setLegendOpen]=useState(false),[magnet,setMagnet]=useState(false),[keepDrawing,setKeepDrawing]=useState(true),[locked,setLocked]=useState(false);
+ const [vwapOn,setVwapOn]=useState(true),[levelsOn,setLevelsOn]=useState(true);
  const [hiddenIndicators,setHiddenIndicators]=useState<Indicator[]>([]);
  const [redo,setRedo]=useState<Drawing[]>([]),[replay,setReplay]=useState<Replay|null>(null);
  const [localAppearance,setAppearance]=useState(defaultAppearance),[arrangement,setArrangement]=useState<Arrangement>("single"),[comparisons,setComparisons]=useState<Comparison[]>([]);
@@ -77,14 +80,14 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const hideStudies=validCryptoPair(symbol)&&(interval.endsWith("s")||interval.endsWith("T")||interval.toLowerCase().includes("tick"));
  const selected=priceOnly||hideStudies?[]:savedIndicators.filter(key=>!hiddenIndicators.includes(key));
  const volumeVisible=!priceOnly&&showVolume;
- const settings=useMemo<ChartSettings>(()=>({mode:savedMode,indicators:savedIndicators,volume:showVolume,axis,zone,appearance:localAppearance,arrangement,comparisons,showSymbols}),[savedMode,savedIndicators,showVolume,axis,zone,localAppearance,arrangement,comparisons,showSymbols]);
+ const settings=useMemo<ChartSettings>(()=>({mode:savedMode,indicators:savedIndicators,volume:showVolume,axis,zone,appearance:localAppearance,arrangement,comparisons,showSymbols,vwap:vwapOn,keyLevels:levelsOn}),[savedMode,savedIndicators,showVolume,axis,zone,localAppearance,arrangement,comparisons,showSymbols,vwapOn,levelsOn]);
  const settingsKey=embedded?preferencesKey+":pane:"+paneId:preferencesKey;
  const storageKey="radar.chart.drawings.v1:"+symbol+":"+interval+(embedded?":"+paneId:"");
  const chartView:ChartView={symbol,interval:canonicalInterval(interval),preset,range:viewConfig?.range??"recent",count:viewConfig?.count};
  const chartStyle={"--chart-bg":appearance.background==="auto"?"var(--panel)":appearance.background,"--chart-grid-color":appearance.grid==="auto"?"var(--line)":appearance.grid,"--chart-grid-opacity":appearance.gridOpacity/100,"--chart-axis-color":appearance.background==="auto"?"var(--sub)":isLightColor(appearance.background)?"#49556b":"#aab5c7","--chart-crosshair":appearance.crosshair==="auto"?"var(--chart-axis-color)":appearance.crosshair,"--chart-line":appearance.line,"--chart-label-bg":appearance.background==="auto"?"var(--ink)":isLightColor(appearance.background)?"#182131":"#e0e7f1","--chart-label-text":appearance.background==="auto"?"var(--panel)":isLightColor(appearance.background)?"#ffffff":"#111827"} as CSSProperties;
  useEffect(()=>{
   const frame=requestAnimationFrame(()=>{try{setDrawings(parseDrawings(JSON.parse(localStorage.getItem(storageKey)??"[]")));const saved=localStorage.getItem(settingsKey);const p=parseChartSettings(JSON.parse(saved??"{}"));
-   setMode(p.mode);setSelected(p.indicators);setShowVolume(p.volume);setAxis(p.axis);setZone(p.zone);setAppearance(p.appearance);setArrangement(p.arrangement);setComparisons(p.comparisons);setShowSymbols(!embedded&&saved!==null&&p.showSymbols);
+   setMode(p.mode);setSelected(p.indicators);setVwapOn(p.vwap);setLevelsOn(p.keyLevels);setShowVolume(p.volume);setAxis(p.axis);setZone(p.zone);setAppearance(p.appearance);setArrangement(p.arrangement);setComparisons(p.comparisons);setShowSymbols(!embedded&&saved!==null&&p.showSymbols);
   }catch{}finally{setStorageReady(true);}});return()=>cancelAnimationFrame(frame);
  },[storageKey,settingsKey,embedded]);
  useEffect(()=>{if(storageReady)try{localStorage.setItem(storageKey,JSON.stringify(drawings));}catch{}},[drawings,storageReady,storageKey]);
@@ -113,6 +116,12 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const completedKey=fullWorkspace&&!replay&&interval==="1m"&&now!==undefined?JSON.stringify(source.filter(bar=>Date.parse(bar.timestamp)<Math.floor(now/60000)*60000)):null;
  const completed=useMemo(()=>completedKey===null?null:JSON.parse(completedKey) as ChartBar[],[completedKey]);
  const studyBars=completed??source;
+ const mapEnabled=fullWorkspace&&!priceOnly&&!replay&&mapInterval(interval);
+ const mapReading=useChartMap(symbol,interval,adjusted===false?"raw":"split",mapEnabled);
+ const mapStep=Number(interval.slice(0,-1))*60000;
+ const mapThrough=now===undefined?undefined:Math.floor(now/mapStep)*mapStep;
+ const mapBars=useMemo(()=>mapReading?mergeMapBars(mapReading.bars,studyBars.filter(b=>mapDate(b.timestamp,!stock)===mapReading.date&&(mapThrough===undefined||Date.parse(b.timestamp)+mapStep<=mapThrough))):[],[mapReading,studyBars,stock,mapThrough,mapStep]);
+ const vwap=useMemo(()=>mapReading?sessionVwap(mapBars,mapReading.date,!stock):null,[mapBars,mapReading,stock]);
  const sourceOffset=Math.max(0,studyBars.length-source.length);
  const closes=useMemo(()=>studyBars.map(b=>b.close),[studyBars]);
  const studies=useMemo(()=>({sma20:sma(closes,20),ema20:ema(closes,20),ema50:ema(closes,50),bollinger:bollinger(closes),rsi:rsi(closes),macd:macd(closes)}),[closes]);
@@ -201,6 +210,11 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
   const digits=compactStock && n<1?4:2;
   return compactStock?n.toLocaleString("en-US",{minimumFractionDigits:digits,maximumFractionDigits:digits}):chartPrice(n);
  };
+ const mapCurrent=mapReading&&last&&mapDate(last.timestamp,!stock)===mapReading.date;
+ const mapLevels=useMemo(()=>mapReading?[...mapReading.previous,...currentLevels(mapBars,mapReading.date,!stock,mapThrough??Date.parse(mapReading.asOf),mapStep)]:[],[mapReading,mapBars,stock,mapThrough,mapStep]);
+ const plottedLevels=mapEnabled&&levelsOn&&mapCurrent?mapLevels.filter(level=>inPricePane(level.price)):[];
+ const shownLevels=visualLast?visibleMapLevels(plottedLevels,visualLast.close,y,top,priceBottom,sessionReference!==null?[y(sessionReference)]:[]):[];
+ const vwapValue=mapCurrent&&active&&vwap?vwap.values.get(Date.parse(active.timestamp))??(active===last&&vwap.values.size&&Math.max(...vwap.values.keys())<=Date.parse(active.timestamp)?vwap.value:null):null;
  const step=(right-left)/(view.slots+(fullWorkspace?5:0)),x=(i:number)=>left+(i+view.leadingBlank+.5)*step;
  const indexAt=(px:number)=>Math.floor((px-left)/step)-view.leadingBlank;
  const candleWidth=Math.min(18,Math.max(1,step*(fullWorkspace?.78:.9)));
@@ -282,7 +296,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
     </div></details>
    </div>
   </div>}
-  {hideStudies&&!fullWorkspace&&<p className="muted text-xs">Indicators hidden below 1 minute; select 1m or higher.</p>}{!priceOnly&&!hideStudies&&indicatorOpen&&<div className="radar-indicator-picker" role="group" aria-label="Indicators"><button aria-pressed={volumeVisible} onClick={()=>setShowVolume(v=>!v)}><ChartCommandIcon name="volume"/>Volume</button>{indicators.map(([key,label,color])=><button key={key} aria-pressed={selected.includes(key)} onClick={()=>toggleIndicator(key)}><span style={{background:color}}/>{label}</button>)}<button onClick={()=>setSelected([])}>Clear indicators</button><span className="muted">Calculated from available closes; insufficient history stays blank.</span></div>}
+  {hideStudies&&!fullWorkspace&&<p className="muted text-xs">Indicators hidden below 1 minute; select 1m or higher.</p>}{!priceOnly&&!hideStudies&&indicatorOpen&&<div className="radar-indicator-picker" role="group" aria-label="Indicators"><button aria-pressed={volumeVisible} onClick={()=>setShowVolume(v=>!v)}><ChartCommandIcon name="volume"/>Volume</button>{indicators.map(([key,label,color])=><button key={key} aria-pressed={selected.includes(key)} onClick={()=>toggleIndicator(key)}><span style={{background:color}}/>{label}</button>)}{mapEnabled&&<><button aria-pressed={vwapOn} onClick={()=>setVwapOn(v=>!v)}><span style={{background:"#36b9d2"}}/>VWAP</button><button aria-pressed={levelsOn} onClick={()=>setLevelsOn(v=>!v)}><span style={{background:"#94a3b8"}}/>Key levels</button></>}<button onClick={()=>{setSelected([]);setVwapOn(false);setLevelsOn(false);}}>Clear indicators</button><span className="muted">Calculated from available closes; insufficient history stays blank.</span></div>}
   {replay&&<div className="radar-replay" role="group" aria-label="Historical replay"><strong>HISTORICAL REPLAY</strong><button onClick={()=>setReplay(old=>old?{...old,playing:!old.playing&&old.position<old.bars.length}:old)} disabled={replay.position>=replay.bars.length}>{replay.playing?"Pause":"Play"}</button><button onClick={()=>setReplay(old=>old?{...old,position:Math.min(old.bars.length,old.position+1),playing:false}:old)} disabled={replay.position>=replay.bars.length}>Step</button><label>Bar <input type="range" min={1} max={replay.bars.length} value={replay.position} onChange={e=>{setReplay(old=>old?{...old,position:Number(e.target.value),playing:false}:old);reset();}}/></label><span>{replay.position}/{replay.bars.length} · {time.format(new Date(replay.bars[replay.position-1].timestamp))}</span><button onClick={endReplay}>Return to current chart</button></div>}
   <div className="radar-chart-workbench" data-side={sideVisible&&!embedded}>
    <div className="radar-chart-mosaic" data-layout={embedded||priceOnly?"single":arrangement}>
@@ -290,7 +304,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
     {fullWorkspace?<div className="radar-chart-overlay-legend">
      <details className="radar-legend-glossary"><summary aria-label="Chart glossary" title="Chart glossary">?</summary><div><ChartGlossary/></div></details>
      <div className="radar-chart-inset-legend">{legend??<strong>{symbol} · {interval}</strong>}{active&&<span className="radar-candle-readout" style={{color:tone(active)}} title={forming&&active.timestamp===forming.bar.timestamp?"Provisional "+forming.kind+" OHLC; provider history replaces at minute close":"Observed candle OHLC; change from preceding observation"}>{forming&&active.timestamp===forming.bar.timestamp?"Indicative · ":""}O {chartPrice(active.open)} H {chartPrice(active.high)} L {chartPrice(active.low)} C {chartPrice(active.close)}{activeDelta!==null&&basePrice&&<span> {activeDelta>=0?"+":"−"}{chartChange(activeDelta,active.close)} ({activeDelta>=0?"+":"−"}{Math.abs(activeDelta/basePrice*100).toFixed(2)}%)</span>}</span>}{!active&&!loading&&<span className="muted">Unavailable</span>}</div>
-     {!replay&&<>{extendedHours}<ChartQuoteStrip quote={quoteInfo} now={now}/></>}{volumeVisible&&active&&<div className="radar-volume-legend">Vol · {volumeUnit} <span style={{color:tone(active)}}>{vol(active.volume)}</span><button aria-label="Hide volume" title="Hide volume" onClick={()=>setShowVolume(false)}><ChartCommandIcon name="eye"/></button></div>}
+     {!replay&&<>{extendedHours}<ChartQuoteStrip quote={quoteInfo} now={now}/></>}{((volumeVisible&&active)||mapEnabled)&&<div className="radar-volume-legend radar-map-volume-row">{volumeVisible&&active&&<>Vol · {volumeUnit} <span style={{color:tone(active)}}>{vol(active.volume)}</span><button aria-label="Hide volume" title="Hide volume" onClick={()=>setShowVolume(false)}><ChartCommandIcon name="eye"/></button></>}{mapEnabled&&<span className="radar-map-legend">{vwapOn&&<span style={{color:"#36b9d2"}} title={vwap?.approximate?"Approximate: some bars lack provider VWAP":"Volume-weighted provider bars"}><ChartTerm term="VWAP">{stock?"VWAP":"VWAP (UTC day)"}</ChartTerm> {vwapValue==null?"—":(vwap?.approximate?"≈ ":"")+chartPrice(vwapValue)}</span>}<span data-rvol={mapReading?.rvol==null||mapReading.rvol<1.5?"low":mapReading.rvol<=3?"medium":"high"} title={mapReading?.volumeAsOf?mapReading.source+" · cumulative through "+mapReading.volumeAsOf+" · 10 sessions at the same completed five-minute time":"Waiting for comparable session volume"}><ChartTerm term="Relative volume">RVol</ChartTerm> {mapCurrent&&mapReading?.rvol!=null?mapReading.rvol.toFixed(1)+"×"+(stock?" · delayed":""):"—"}</span></span>}</div>}
      {legendOpen&&savedIndicators.length>0&&!hideStudies&&!priceOnly&&<div className="radar-indicator-lines">{indicators.filter(([key])=>savedIndicators.includes(key)).map(([key,label,color])=><div key={key} style={{color}}><span><ChartLabel label={label}/> {hiddenIndicators.includes(key)?"Hidden":key==="bollinger"?[studies.bollinger.upper,studies.bollinger.middle,studies.bollinger.lower].map(v=>v[studyStart+selectedIndex]==null?"—":chartPrice(v[studyStart+selectedIndex]!)).join(" / "):key==="macd"?[studies.macd.line,studies.macd.signal,studies.macd.histogram].map(v=>v[studyStart+selectedIndex]==null?"—":v[studyStart+selectedIndex]!.toFixed(4)).join(" / "):chosenValue(key)==null?"":chartPrice(chosenValue(key)!)}</span><div className="radar-indicator-actions"><button aria-label={(hiddenIndicators.includes(key)?"Show ":"Hide ")+label} title="Toggle visibility" onClick={()=>setHiddenIndicators(old=>old.includes(key)?old.filter(k=>k!==key):[...old,key])}><ChartCommandIcon name={hiddenIndicators.includes(key)?"hidden":"eye"}/></button><button aria-label={label+" settings"} title="Indicator selection" onClick={()=>setIndicatorOpen(true)}><ChartCommandIcon name="appearance"/></button><button aria-label={"Remove "+label} title="Remove" onClick={()=>toggleIndicator(key)}>×</button></div></div>)}</div>}
      {!!savedIndicators.length&&!hideStudies&&!priceOnly&&<button className="radar-collapse-studies" title="Toggle indicator legend" aria-label="Toggle indicator legend" aria-expanded={legendOpen} onClick={()=>setLegendOpen(v=>!v)}>{savedIndicators.length} indicators {legendOpen?"▴":"▾"}</button>}
      {plottedEvents.length>0&&!hideStudies&&<div className="radar-context-terms">{[...new Set(plottedEvents.map(e=>e.kind))].map(label=><ChartLabel key={label} label={label}/>)}</div>}
@@ -338,6 +352,8 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
        const points=visible.slice(run.start,run.end).map((b,i)=>x(i+run.start)+","+y(b.close)).join(" "),color=run.extended?"#8793a4":"var(--chart-line)";
        return <g key={run.start} data-session={run.extended?"extended":undefined}>{mode==="area"&&run.end-run.start>1&&<polygon points={x(run.start)+","+priceBottom+" "+points+" "+x(run.end-1)+","+priceBottom} fill={run.extended?"#8793a4":`url(#${id+"area"})`} opacity={run.extended?.14:1}/>}<polyline points={points} fill="none" stroke={color} strokeWidth="2"/>{run.end-run.start===1&&<circle cx={x(run.start)} cy={y(visible[run.start].close)} r="3" fill={color}/>}</g>;
       })}
+      {mapEnabled&&vwapOn&&vwap&&<path d={linePath(visible.map(b=>vwap.values.get(Date.parse(b.timestamp))??null),0,visible.length,x,y)} fill="none" stroke="#36b9d2" strokeWidth="1.2" pointerEvents="none"/>}
+      {plottedLevels.map(level=><line key={level.label} x1={left} x2={right} y1={y(level.price)} y2={y(level.price)} stroke="#94a3b8" strokeWidth="1" strokeDasharray="4 5" opacity=".65" pointerEvents="none"/>)}
       {overlaySeries.map(s=><path key={s.label} d={linePath(s.values,studyStart,studyEnd,x,y)} fill="none" stroke={s.color} strokeWidth="1.4" strokeDasharray={s.dash}/>)}
       {plottedEvents.map((event,i)=>{const px=x(visible.findIndex(bar=>bar.timestamp===event.timestamp)),py=y(event.level),color=event.direction==="bullish"?"#16a36a":event.direction==="bearish"?"#dc5360":"#94a3b8",labelY=Math.max(top+14,Math.min(priceBottom-8,py-10-i*16)),labelX=Math.max(left+4,Math.min(right-4,px)),anchor=px>right-140?"end":"start";return <g key={event.kind+":"+event.index+":"+i}><title>{event.kind} context: {event.detail} {chartGlossaryExplanation(event.kind)}</title>{structureKinds.includes(event.kind)&&<line x1={px} x2={right} y1={py} y2={py} stroke={color} strokeDasharray="5 4" opacity=".8"/>}<circle cx={px} cy={py} r="3" fill={color}/><line x1={px} y1={py} x2={labelX} y2={labelY} stroke={color}/><text x={labelX} y={labelY} fontSize="11" textAnchor={anchor} fill={color} stroke="var(--chart-bg)" strokeWidth="3" paintOrder="stroke">{event.kind} · context</text></g>;})}
       {showDrawings&&!replay&&drawings.map(drawingNode)}{draft&&drawingNode(draft,"draft")}
@@ -353,6 +369,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
 
       {fullWorkspace&&!replay&&tool==="crosshair"&&cursor&&active&&cursor.y<=priceBottom&&yPrice(cursor.y)>0&&<g className="radar-crosshair-alert" role="button" tabIndex={0} aria-label="Create price alert at crosshair" onPointerMove={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();setAlertLevel(yPrice(cursor.y));}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();setAlertLevel(yPrice(cursor.y));}}}><title>Create price alert at crosshair</title><rect x={right-24} y={cursor.y-10} width="22" height="21" rx="4" fill="var(--chart-label-bg)"/><path d={`M${right-18} ${cursor.y}h10m-5 -5v10`} stroke="var(--chart-label-text)" strokeWidth="1.6"/></g>}
      </svg>}
+     {shownLevels.map(level=><div key={level.label} className="radar-map-level" style={{left:right-5,top:y(level.price)}}><ChartTerm term={level.label}>{level.label}</ChartTerm></div>)}
      {fullWorkspace&&alertLevel!==null&&<ChartAlertEditor symbol={symbol} price={alertLevel} onClose={()=>setAlertLevel(null)}/>}
      {fullWorkspace&&alerts.length>0&&<Link className="radar-chart-alert-status" role="status" href="/notifications">{triggered.length?triggered.length+" triggered":alerts.length+" active"} price alert{(triggered.length||alerts.length)===1?"":"s"} · View</Link>}
      {fullWorkspace&&!replay&&anchor!==null&&<button className="radar-scroll-latest" onClick={()=>{setViewport(latestChartViewport);setCursor(null);}} title="Scroll to latest" aria-label="Scroll to latest">»</button>}

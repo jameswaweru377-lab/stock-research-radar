@@ -29,6 +29,8 @@ function profile(day:number,offset:number){
  const close=inCalendar&&regular&&marketSessionState(new Date(day-offset+13*3600000))==="after-hours"?780:960;
  return remember(profiles,day,{date,open:regular,close});
 }
+export function stockSessionDuration(timestamp:string){const clock=localClock(timestamp);return clock?profile(clock.day,clock.offset).close-570:0;}
+export function stockSessionMinute(timestamp:string){return (localClock(timestamp)?.minute??-1)-570;}
 export function stockBarDate(timestamp:string){
  const clock=localClock(timestamp);return clock?profile(clock.day,clock.offset).date:null;
 }

@@ -137,7 +137,7 @@ describe("live crypto candles",()=>{
   const base=[{timestamp:"2026-12-05T03:49:00.000Z",open:100,high:102,low:99,close:101,volume:.5}];
   const live=[{t:"2026-12-05T03:49:45Z",p:101,s:.1},{t:"2026-12-05T03:50:00.100Z",p:103,s:.2},{t:"2026-12-05T03:50:01.100Z",p:98,s:.3}];
   expect(liveCryptoBars("1m",base,[],live,now+2000,now)).toEqual([...base,
-   {timestamp:"2026-12-05T03:50:00.000Z",open:103,high:103,low:98,close:98,volume:.5}
+   {timestamp:"2026-12-05T03:50:00.000Z",open:103,high:103,low:98,close:98,volume:.5,vwap:100}
   ]);
  });
  it("does not double-count a trade already covered by a partial longer bar",async()=>{

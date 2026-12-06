@@ -8,7 +8,7 @@ export const chartGroups = [
  {label:"Price ranges (USD cents)",items:["1R","10R","100R","1000R"]},
 ] as const;
 export const validInterval=(v:string)=>chartGroups.some(g=>(g.items as readonly string[]).includes(v));
-export type ChartBar={timestamp:string;open:number;high:number;low:number;close:number;volume:number;quoteUpdates?:number};
+export type ChartBar={timestamp:string;open:number;high:number;low:number;close:number;volume:number;quoteUpdates?:number;vwap?:number};
 export type ChartTrade={t:string;p:number;s:number};
 export type ChartQuote={t:string;bp:number;ap:number};
 export const positive=(n:unknown):n is number=>typeof n==="number"&&Number.isFinite(n)&&n>0;
@@ -30,9 +30,9 @@ export function parseBars(raw:unknown):ChartBar[]{
  if(!Array.isArray(raw))return [];
  return raw.flatMap(item=>{
   if(!item||typeof item!=="object")return [];
-  const {t,o,h,l,c,v}=item;
+  const {t,o,h,l,c,v,vw}=item;
   if(typeof t!=="string"||!Number.isFinite(Date.parse(t))||![o,h,l,c].every(positive)||typeof v!=="number"||!Number.isFinite(v)||v<0||l>Math.min(o,c)||h<Math.max(o,c)||h<l)return [];
-  return [{timestamp:t,open:o,high:h,low:l,close:c,volume:v}];
+  return [{timestamp:t,open:o,high:h,low:l,close:c,volume:v,...(positive(vw)?{vwap:vw}:{})}];
  }).sort((a,b)=>a.timestamp.localeCompare(b.timestamp));
 }
 export function twoDayBars(bars:ChartBar[]):ChartBar[]{

@@ -1,6 +1,6 @@
 import {performance} from "node:perf_hooks";
 import {pathToFileURL} from "node:url";
-export const routes=["/",...Array.from({length:10},(_,i)=>`/market-analysis?page=${i+1}`),"/market-analysis?q=NVDA","/market-movers","/chart/NVDA","/portfolio","/crypto-markets"];
+export const routes=["/",...Array.from({length:10},(_,i)=>`/market-analysis?page=${i+1}`),"/market-analysis?q=NVDA","/market-movers","/chart/NVDA","/stocks/NVDA","/chart/crypto/BTC-USD","/portfolio","/crypto-markets"];
 const limit=2000;
 export async function runHealth({base="https://stock-research-radar.jameswaweru377.workers.dev",cookie="",token="",fetcher=fetch,clock=()=>performance.now(),log=console.log}={}){
  const origin=new URL(base);if(origin.pathname!=="/"||origin.search||origin.hash||origin.username||origin.password||!(origin.origin==="https://stock-research-radar.jameswaweru377.workers.dev"||["localhost","127.0.0.1"].includes(origin.hostname)))throw Error("Invalid health target");

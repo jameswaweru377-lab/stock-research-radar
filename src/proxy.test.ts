@@ -24,11 +24,11 @@ it("allows a synthetic HTML health check only for fixed page shells, never owner
  const secret="health-only-token-abcdefghijklmnopqrstuvwxyz";vi.stubEnv("RADAR_PRIVATE_SITE_ENABLED","true");vi.stubEnv("RADAR_HEALTH_TOKEN",secret);
  const base="https://stock-research-radar.jameswaweru377.workers.dev",headers={"x-radar-health-token":secret,accept:"text/html"};
  try{
-  for(const path of ["/","/market-analysis?page=10","/market-analysis?q=NVDA","/portfolio","/chart/NVDA","/crypto-markets","/market-movers"]){
+  for(const path of ["/","/market-analysis?page=10","/market-analysis?q=NVDA","/portfolio","/chart/NVDA","/stocks/NVDA","/chart/crypto/BTC-USD","/crypto-markets","/market-movers"]){
    const response=await proxy(new NextRequest(base+path,{headers}));expect(response.headers.get("x-middleware-next")).toBe("1");expect(response.headers.get("cache-control")).toContain("no-store");
   }
   expect(healthShellAuthorized(new Request(base+"/api/account",{headers}))).toBe(false);
-  for(const path of ["/api/market-movers","/api/studio","/account","/portfolio?symbol=NVDA","/chart/AAPL","/market-analysis?q=NVDA&extra=1","/market-analysis?page=11"]){
+  for(const path of ["/api/market-movers","/api/studio","/account","/portfolio?symbol=NVDA","/chart/AAPL","/stocks/AAPL","/chart/crypto/ETH-USD","/api/market/chart-map","/market-analysis?q=NVDA&extra=1","/market-analysis?page=11"]){
    expect((await proxy(new NextRequest(base+path,{headers}))).headers.get("x-middleware-next")).not.toBe("1");
   }
   expect((await proxy(new NextRequest(base+"/portfolio",{headers,method:"POST"}))).headers.get("x-middleware-next")).not.toBe("1");
