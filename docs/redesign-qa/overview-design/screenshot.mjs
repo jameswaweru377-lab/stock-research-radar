@@ -10,7 +10,7 @@ try{
   await page.getByText("LOCAL QA",{exact:false}).waitFor();
   await page.getByRole("textbox",{name:"Entry price ($)"}).fill("138.81");
   await page.getByText("What usually happens next",{exact:true}).click();
-  await page.getByText("Indicator readings",{exact:true}).click();
+  await page.getByText("Indicators",{exact:true}).click();
   await page.getByText("Upcoming events",{exact:true}).click();
   const size=await page.evaluate(()=>({client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
   if(size.scroll>size.client+1)throw Error("Page overflow: "+JSON.stringify(size));
