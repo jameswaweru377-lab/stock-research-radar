@@ -13,7 +13,7 @@ export async function GET(request:Request){
  const cookies=request.headers.get("cookie")?.split(";").map(v=>v.trim()).filter(v=>v.startsWith(accessCookie+"="))??[];
  const token=cookies.length===1?cookies[0].slice(accessCookie.length+1):null;
  if(!token||!await ownerFor(token))return json({reason:"Sign in to view the live chart."},401);
- const secret=process.env.MARKET_STREAM_SIGNING_SECRET||process.env.ALPACA_API_SECRET;
+ const secret=process.env.MARKET_STREAM_SIGNING_SECRET;
  if(!secret)return json({reason:"Shared market-stream signing key is not configured."},503);
  const payload=b64(enc.encode(JSON.stringify({sub:"radar-authenticated-user",symbol,exp:Date.now()+90_000})));
  const key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
