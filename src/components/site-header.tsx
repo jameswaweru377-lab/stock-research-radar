@@ -158,7 +158,7 @@ export function SiteHeader({title}: {title?: string} = {}) {
             </button>
           </div>
           <nav id="mobile-navigation" aria-label="Advanced navigation" className="radar-mobile-nav" hidden={!mobileOpen}>
-            
+
             {navigation.filter(({href}) => !["/","/market-movers","/momentum-radar","/watchlist","/notifications","/account"].includes(href)).map(({ href, label, icon }) => (
               <Link key={href} href={href} prefetch={href === "/market-discovery" || href === "/calendar" ? false : undefined} className="radar-nav-link" aria-current={isCurrent(pathname, href) ? "page" : undefined} onClick={() => setMobileOpen(false)}>
                 <RadarIcon name={icon} /> {label}

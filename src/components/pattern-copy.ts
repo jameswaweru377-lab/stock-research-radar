@@ -1,0 +1,1 @@
+export const paperPatternReason=(reason:string)=>reason.replace(/\b(?:strong )?buy\b/gi,"bullish pattern").replace(/\b(?:strong )?sell\b/gi,"bearish pattern").replace(/\bshort\b(?!-term)/gi,"bearish").replace(/\bcover\b/gi,"reference closure");

@@ -140,9 +140,9 @@ export function MarketMovers() {
       <input type="search" aria-label="Filter ranked securities" placeholder="Filter ticker or company" className="control terminal-theme-control w-full sm:w-64" value={query} onChange={event=>setQuery(event.target.value)}/>
       <MoversTable title={extendedView?"Extended-hours movers":side==="gainer"?"Top gainers":"Top losers"} rows={selected.map(row=>({...row,windowMoves:movesBySymbol.get(row.symbol)}))} feed={result.feed} windowAsOf={matchingWindows?.windowAsOf} windowFeed={matchingWindows?.windowFeed}/>
     </> : <section className="panel p-4" role="status">
-      <p className="font-semibold text-sm">{state.loading ? "Loading market movers…" : "Market movers unavailable"}</p>
+      {state.loading ? <div className="radar-skeleton" aria-label="Loading market movers"/> : <p className="font-semibold text-sm">Market movers unavailable</p>}
       {!state.loading && <p className="muted mt-1 text-sm">{result?.reason ?? state.error}</p>}
-      {state.error && <button type="button" className="control mt-3" onClick={() => void refresh()}>Retry now</button>}
+      {!state.loading && <button type="button" className="control mt-3" onClick={() => void refresh()}>Retry</button>}
     </section>}
   </div>;
 }
