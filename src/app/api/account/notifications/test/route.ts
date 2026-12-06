@@ -1,4 +1,7 @@
 import {accessCookie,ownerFor,validAccess} from "@/lib/private-session";
+import {sendAlertPush,pushConfiguration} from "@/lib/studio/web-push-server";
+import {engineRpc} from "@/lib/alerts/cron";
+import {defaults,parseSettings} from "../../../../../lib/alerts/engine";
 import {insertAndDeliver,notificationRpc,telegramConfigured} from "@/lib/alerts/delivery";
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
@@ -14,11 +17,19 @@ async function handle(request:Request,write:boolean){
   const env=process.env;
   if(!write){
    let inApp="Unavailable";try{if((await notificationRpc(env,"status"))?.ready===true)inApp="Ready"}catch{}
-   return json({inApp,telegram:telegramConfigured(env)?"Configured":"Not set up",webPush:"Daily report only"});
+   return json({inApp,telegram:telegramConfigured(env)?"Configured":"Not set up",webPush:pushConfiguration(env)?"Configured · renew device consent":"Not set up"});
   }
   const now=new Date();
-  const result=await insertAndDeliver({kind:"test",title:"Radar test notification",body:"Your notification inbox is connected. This is a test, not a market alert.",url:"/notifications",dedupe_key:"test:"+user.id+":"+Math.floor(now.valueOf()/60000),data:{source:"Owner test",asOf:now.toISOString()}},env);
-  return json({...result,webPush:"Not used"});
+  const raw=await engineRpc(env,"settings"),settings=raw===null?defaults:parseSettings(raw);
+  if(!settings)throw Error("Invalid settings");
+  const row={kind:"test" as const,title:"Radar test notification",body:"Your notification inbox is connected. This is a test, not a market alert.",url:"/notifications",dedupe_key:"test:"+user.id+":"+Math.floor(now.valueOf()/60000),data:{source:"Owner test",asOf:now.toISOString()}};
+  const result=await insertAndDeliver(row,settings.telegram?env:{...env,TELEGRAM_BOT_TOKEN:undefined});
+  let webPush="Skipped";
+  if(result.id&&settings.phonePush){
+   webPush=await sendAlertPush({...row,created_at:now.toISOString()},{env});
+   try{await engineRpc(env,"result",{id:result.id,status:webPush.toLowerCase()},fetch,"radar_notification_push_claim")}catch{}
+  }
+  return json({inApp:result.inApp,telegram:settings.telegram?result.telegram:"Disabled",reason:result.reason,webPush});
  }catch{return json({inApp:"Failed",telegram:"Not attempted",reason:"Notification storage unavailable",webPush:"Not used"},503)}
 }
 export const GET=(request:Request)=>handle(request,false);
