@@ -2,6 +2,8 @@ import {WorkerEntrypoint} from "cloudflare:workers";
 import {timingSafeEqual} from "node:crypto";
 import {buildSnapshot,loadSecAssociations,secAssociationsEnabled,type Env} from "./snapshot";
 import {publishSnapshot,readHead,readSnapshot,upgradeSnapshotIndex,repairSnapshotAssociations,snapshotIndexVersion,type SnapshotBucket} from "./store";
+import {buildExtended,readExtended} from "./extended";
+import {isPhase} from "../../src/lib/market/extended-listings";
 import {lastCompletedSipSession} from "../../src/lib/studio/market-session";
 type Bindings=Env & {LISTINGS:SnapshotBucket};
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
@@ -28,7 +30,7 @@ export async function refresh(env:Bindings,now=new Date()){
  })().finally(()=>{pending=undefined;});return pending;
 }
 const worker = {
- async scheduled(controller:{scheduledTime:number},env:Bindings){await refresh(env,new Date(controller.scheduledTime));},
+ async scheduled(controller:{scheduledTime:number},env:Bindings){const now=new Date(controller.scheduledTime);await refresh(env,now);try{const result=await buildExtended(env,env.LISTINGS,now);if(result)console.info("extended listings",result);}catch(error){console.error("extended listings refresh failed",error instanceof Error?error.message:"Unknown error");}},
  async fetch(request:Request,env:Bindings){
   const url=new URL(request.url);
   if(url.pathname==="/refresh"&&request.method==="POST"){
@@ -37,7 +39,7 @@ const worker = {
   }
   if(url.pathname!=="/listings"||request.method!=="GET")return json({status:"not found"},404);
   if(!authorized(request,env.MARKET_LISTINGS_HEALTH_TOKEN))return json({status:"unauthorized"},401);
-  try{const result=await readSnapshot(env.LISTINGS,url.searchParams,secAssociationsEnabled(env));return result?json(result):json({status:"unavailable"},503);}
+  try{const result=(isPhase(url.searchParams.get("mode"))?await readExtended(env.LISTINGS,url.searchParams):await readSnapshot(env.LISTINGS,url.searchParams,secAssociationsEnabled(env)));return result?json(result):json({status:"unavailable"},503);}
   catch{return json({status:"unavailable"},503);}
  }
 };
@@ -47,7 +49,7 @@ export class ListingsReader extends WorkerEntrypoint<Bindings>{
  async fetch(request:Request){
   const url=new URL(request.url);
   if(url.pathname!=="/listings"||request.method!=="GET")return json({status:"not found"},404);
-  try{const result=await readSnapshot(this.env.LISTINGS,url.searchParams,secAssociationsEnabled(this.env));return result?json(result):json({status:"preparing"},503);}
+  try{const result=(isPhase(url.searchParams.get("mode"))?await readExtended(this.env.LISTINGS,url.searchParams):await readSnapshot(this.env.LISTINGS,url.searchParams,secAssociationsEnabled(this.env)));return result?json(result):json({status:"preparing"},503);}
   catch{return json({status:"preparing"},503);}
  }
 }

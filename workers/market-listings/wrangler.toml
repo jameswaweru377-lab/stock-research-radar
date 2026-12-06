@@ -5,7 +5,7 @@ compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 workers_dev = true
 [triggers]
 # Covers summer/winter and early closes; jobs skip before a new completed SIP date.
-crons = ["30 17-23 * * 1-5"]
+crons = ["*/15 * * * *"]
 [limits]
 cpu_ms = 30000
 [[r2_buckets]]

@@ -5,7 +5,10 @@ import { CompanyLogo } from "@/components/company-logo";
 import { MarketSymbolRow } from "@/components/market-symbol-row";
 import { MarketListingsView } from "@/components/market-listings";
 import { readListingPage,readListingScreen } from "@/lib/market/listing-snapshot.server";
-import { lastCompletedSipSession } from "@/lib/studio/market-session";
+import { readExtendedPage } from "@/lib/market/extended-listings.server";
+import { isPhase, phases, type Phase } from "@/lib/market/extended-listings";
+import { SessionTabs,ExtendedListings } from "./session-tabs";
+import { lastCompletedSipSession, marketSessionState } from "@/lib/studio/market-session";
 import { CurrencyAmount } from "@/components/currency";
 import {
   columns, getPreset, getView, parseMarketQuery, presets, screenMarket, views,
@@ -47,23 +50,34 @@ function valueDisplay(key: ColumnKey, value: number | null | undefined) {
 export default async function MarketAnalysisPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const raw=await searchParams;
   const expected=lastCompletedSipSession(new Date());
-  const extended = raw.mode === "extended";
+  const now=new Date(),live=marketSessionState(now);
+  const q=typeof raw.q==="string"?raw.q.trim().slice(0,80):"";
+  let mode:Phase|"regular"=isPhase(raw.mode)?raw.mode:raw.mode==="extended"?"after-hours":"regular";
+  if(!raw.mode&&!raw.page&&!raw.q&&!raw.list&&!raw.view&&!raw.sort&&!raw.exchange){
+    if(isPhase(live))mode=live;
+    else if(live==="closed"){
+      const candidates=await Promise.all(phases.map(p=>readExtendedPage(p,{meta:"1"})));
+      const newest=candidates.filter(p=>p?.status==="ok"&&p.symbolsWithTrades>0).sort((a,b)=>Date.parse(b!.asOf)-Date.parse(a!.asOf))[0];
+      if(newest&&(!expected||newest.session>expected||newest.session===expected&&newest.phase==="after-hours")){mode=newest.phase;}
+    }
+  }
+  if(isPhase(mode)){
+    const data=await readExtendedPage(mode,raw);
+    return <div className="terminal-markets space-y-3"><h1 className="sr-only">Markets</h1><TerminalMarketTabs market="stocks"/><SessionTabs mode={mode} q={q}/><ExtendedListings phase={mode} data={data} raw={raw}/></div>;
+  }
   const hasScreen = raw.mode === "history" || raw.list || raw.view || raw.sort || raw.exchange;
-  if (extended || !hasScreen) {
+  if (!hasScreen) {
     const q=typeof raw.q==="string"?raw.q.trim().slice(0,80):"";
     const snapshot=await readListingPage(q,Number(raw.page??1));
     const listings={rows:snapshot?.rows??[],page:snapshot?.page??1,pages:snapshot?.pages??1,total:snapshot?.matches??0};
     const reason=!snapshot?"Listings are being prepared. Please check again shortly.":
-      extended?"Extended-hours prices are unavailable in the completed-session snapshot. Use individual charts or Market Movers for extended observations.":snapshot.session!==expected?"Latest completed-session snapshot is pending; showing the previous successful session.":undefined;
+      snapshot.session!==expected?"Latest completed-session snapshot is pending; showing the previous successful session.":undefined;
     return <div className="terminal-markets space-y-3">
       <h1 className="sr-only">Markets</h1>
-      <TerminalMarketTabs market="stocks" actions={<>
-        <Link href="/market-analysis?mode=history" prefetch={false}>Last completed session</Link>
-        {extended
-          ? <Link href="/market-analysis" prefetch={false}>Regular listings</Link>
-          : <Link href="/market-analysis?mode=extended" prefetch={false}>Extended hours</Link>}
-      </>}/>
-      <MarketListingsView {...listings} sessionOpen={false} snapshotOnly extended={extended} query={q} catalogCount={snapshot?.total} quotes={{}}
+      <TerminalMarketTabs market="stocks" actions={<Link href="/market-analysis?mode=history" prefetch={false}>Last completed session</Link>}/>
+      <SessionTabs mode="regular" q={q}/>
+      <details className="studio-meta"><summary>ⓘ Regular session · {snapshot?new Date(snapshot.generatedAt).toLocaleString("en-KE",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",hour12:false})+" EAT":"Unavailable"} · SIP ≥15 min delayed</summary>Regular trading is 09:30–16:00 ET, or until the scheduled early close. This tab shows the last completed regular session, not live prices. Thin trading can exaggerate moves.</details>
+      <MarketListingsView {...listings} sessionOpen={false} snapshotOnly query={q} catalogCount={snapshot?.total} quotes={{}}
         source={snapshot?.source} reason={reason} asOf={snapshot?.generatedAt} sessionDate={snapshot?.session}/>
     </div>;
   }
@@ -86,10 +100,8 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
 
   return <div className={styles.screener + " terminal-markets"}>
     <h1 className="sr-only">Markets</h1>
-    <TerminalMarketTabs market="stocks" actions={<>
-      <Link href="/market-analysis" prefetch={false}>Regular listings</Link>
-      <Link href="/market-analysis?mode=extended" prefetch={false}>Extended hours</Link>
-    </>}/>
+    <TerminalMarketTabs market="stocks"/>
+    <SessionTabs mode="regular" q={query.q}/>
     <section className="terminal-market-reference" aria-label="Market benchmark">
       <div><p>S&amp;P 500 tracker · SPY</p><strong>{valueDisplay("change", snapshot?.benchmarkReturn)}</strong></div>
       <span>{snapshot && <>Data as of <time dateTime={snapshot.generatedAt}>{snapshot.generatedAt}</time> · Session {snapshot.session} · </>}{(snapshot?.total??0).toLocaleString("en-US")} listings · {(snapshot?.covered??0).toLocaleString("en-US")} with completed prices</span>
