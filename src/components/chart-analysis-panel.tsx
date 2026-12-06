@@ -27,23 +27,7 @@ export function ChartAnalysisPanel({symbol,bars,historyBars,interval,feedFresh=t
  const value=(n:number|null)=>n===null?"Needs more data":n.toFixed(2);
  const toggle=(feature:Feature)=>setEnabled(old=>old.includes(feature)?old.filter(x=>x!==feature):[...old,feature]);
  const signalTone=analysis.bias==="bullish"?"#16a36a":analysis.bias==="bearish"?"#dc5360":"var(--sub)";
- const plan=analysis.tradePlan;
- const planTone=signalTone;
- const planLabel=!feedFresh?"Data blocked":plan.stage==="confirmed"?"Pattern agreement":plan.stage==="watch"?"Partial pattern agreement":"Observation only";
- const planPrice=(n:number|null)=>n===null?"Not available":n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:6});
  return <section className="panel p-4 sm:p-5" aria-label={symbol+" technical analysis"}>
-  <div className="radar-risk-box rounded-xl p-4" style={{borderColor:"var(--line)",background:"var(--surface)"}} aria-label="Intraday risk observations">
-   <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-base font-semibold">Intraday risk observations</h3></div><strong className="text-sm" style={{color:feedFresh?planTone:"var(--sub)"}}>{planLabel}</strong></div>
-   <p className="muted mt-1 text-xs">Unvalidated pattern summary · completed candles</p>
-   <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-    <div><p className="muted text-xs">Pattern reference</p><strong className="tabular-nums">{planPrice(plan.entryReference)}</strong></div>
-    <div><p className="muted text-xs">Invalidation / stop reference</p><strong className="tabular-nums">{planPrice(plan.invalidation)}</strong></div>
-    <div><p className="muted text-xs">Target 1</p><strong className="tabular-nums">{planPrice(plan.target1)}</strong></div>
-    <div><p className="muted text-xs">Target 2</p><strong className="tabular-nums">{planPrice(plan.target2)}</strong></div>
-   </div>
-   <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs"><span>{plan.confirmations}/4 confirmation groups</span><span>Risk/reward target: {plan.riskReward===null?"Not set":"1:"+plan.riskReward.toFixed(1)}</span><span>Validation: not established</span></div>
-   <details className="mt-3"><summary>ⓘ Risk details</summary><ul className="mt-2 grid gap-2 text-xs sm:grid-cols-2">{plan.reasons.map((reason,i)=><li key={i} className="muted">{paperPatternReason(reason)}</li>)}</ul></details>
-  </div>
   <details className="mt-4"><summary>Chart analysis and validation</summary>
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div><p className="eyebrow">Chart intelligence</p><h2 className="text-lg font-semibold">{symbol} technical analysis</h2><p className="muted text-xs">Closed-candle analysis. Directional classifications are research hypotheses, not order instructions or guaranteed outcomes.</p></div>
@@ -60,7 +44,7 @@ export function ChartAnalysisPanel({symbol,bars,historyBars,interval,feedFresh=t
   </div>
   <div className="mt-4 grid gap-4 md:grid-cols-2">
    <div><h3 className="mb-2 text-sm font-semibold">Detected structure</h3>{shown.length?<ul className="space-y-2">{shown.map((event,i)=><li key={event.kind+event.index+i} className="rounded-lg p-3 text-sm" style={{background:"var(--surface)"}}><div className="flex justify-between gap-2"><strong>{event.kind}</strong><span style={{color:event.direction==="bullish"?"#16a36a":event.direction==="bearish"?"#dc5360":"var(--sub)"}}>{event.direction}</span></div><p className="muted mt-1 text-xs">{event.detail}</p><p className="mt-1 text-xs">Reference level: {value(event.level)}</p></li>)}</ul>:<p className="muted text-sm">No active structures in the selected observations.</p>}</div>
-   <div><h3 className="mb-2 text-sm font-semibold">Why this signal?</h3><ul className="list-disc space-y-2 pl-5 text-sm">{analysis.reasons.map((reason,i)=><li key={i}>{paperPatternReason(reason)}</li>)}</ul><p className="muted mt-3 text-xs">Interval: {interval}. Uses {Math.max(0,bars.length-1)} completed observations. Latest bar is excluded while it may still be forming.</p><p className="muted mt-1 text-xs">A setup is not an order instruction. Validate liquidity, spread, event risk and your own risk limits before acting.</p></div>
+   <div><h3 className="mb-2 text-sm font-semibold">Pattern observations</h3><ul className="list-disc space-y-2 pl-5 text-sm">{analysis.reasons.map((reason,i)=><li key={i}>{paperPatternReason(reason)}</li>)}</ul><p className="muted mt-3 text-xs">{!feedFresh?"Data blocked for live observations. ":""}Interval: {interval}. Uses {Math.max(0,bars.length-1)} completed observations. Latest bar is excluded while it may still be forming.</p><p className="muted mt-1 text-xs">A setup is not an order instruction. Validate liquidity, spread, event risk and your own risk limits before acting.</p></div>
   </div>
   <div className="mt-6 border-t pt-5" style={{borderColor:"var(--line)"}}>
    <div className="flex flex-wrap items-start justify-between gap-3">

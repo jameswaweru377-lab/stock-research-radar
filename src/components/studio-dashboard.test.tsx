@@ -135,10 +135,10 @@ it("renders all eligible rankings and separates every unscored profile",()=>{
 it("keeps unranked evidence on the full shortlist when no company qualifies",()=>{
  const companies=[company("WAIT",null,"insufficient")];
  const markup=renderToStaticMarkup(<StudioDashboardView snapshot={{...snapshot,companies}} state="ready" portfolio={null} onRefresh={()=>{}} refreshDisabled={false}/>);
- const section=markup.split('aria-labelledby="studio-shortlist"')[1].split('</section>')[0];
- expect(section).toContain("Research Shortlist");
- expect(section).not.toContain("unranked-research");
- expect(section).not.toContain("0/40");
+ expect(markup).toContain("No ranked research yet.");
+ expect(markup).toContain('href="/screener"');
+ expect(markup).not.toContain("How companies compare");
+ expect(markup).not.toContain("unranked-research");
  const full=renderToStaticMarkup(<FullResearchShortlist companies={companies} sessionOpen={false}/>);
  expect(full).toMatch(/<details[^>]*id="unranked-research"[^>]*>/);
  expect(full).not.toMatch(/<details(?=[^>]*id="unranked-research")[^>]*\sopen(?:=|\s|>)/);
@@ -152,7 +152,7 @@ it("shows an initialized paper balance and a single genuine chart observation ab
  expect(markup).toContain("130,000");
  expect(markup).toContain("one observation");
  expect(markup).toContain("No trend yet");
- expect(markup.indexOf("Paper Portfolio")).toBeLessThan(markup.indexOf("Research Shortlist"));
+ expect(markup.indexOf("Paper Portfolio")).toBeLessThan(markup.indexOf("No ranked research yet."));
 });
 
 

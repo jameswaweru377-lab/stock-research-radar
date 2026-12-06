@@ -12,3 +12,10 @@ describe("browse all catalog listings",()=>{
   expect(pageMarketListings(catalog,"missing",NaN)).toMatchObject({total:0,page:1,pages:1,rows:[]});
  });
 });
+
+it("sorts the full result by completed-session volume before paginating",()=>{
+ const session={date:"2026-12-04",close:14,change:2,volume:900,relativeVolume:1.2};
+ const rows=pageMarketListings(catalog.map(row=>row.symbol==="X74"?{...row,session}:row),"",1).rows;
+ expect(rows[0].symbol).toBe("X74");
+ expect(rows[1].symbol).toBe("X00");
+});

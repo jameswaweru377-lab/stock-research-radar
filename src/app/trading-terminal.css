@@ -329,8 +329,8 @@ body { font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
 [data-saved="true"] .studio-company-name { gap:7px; }
 [data-saved="true"] .studio-company-name > div { display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:7px; align-items:baseline; }
 [data-saved="true"] .studio-company-name p { grid-column:1/-1; }
-[data-terminal-page="Market Movers"] [data-tone="positive"] { color:var(--green); }
-[data-terminal-page="Market Movers"] [data-tone="negative"] { color:var(--terracotta); }
+.market-movers-table td[data-tone="positive"] { color:var(--green); }
+.market-movers-table td[data-tone="negative"] { color:var(--terracotta); }
 @media(max-width:370px) {
   .radar-shell .radar-topbar-inner.wrap { flex-wrap:wrap; gap:4px; }
   .radar-shell .radar-utilities { margin-inline-start:0; }
@@ -649,3 +649,92 @@ details.terminal-content-card { display: block; }
 @media (max-width:760px) {
   .radar-shell .radar-utilities { width: 100%; justify-content: flex-start; gap: 4px; }
 }
+
+.radar-inline-styles,.radar-inline-tools { display:flex; align-items:center; gap:4px; }
+.radar-mobile-styles { display:none; }
+.radar-stock-chart .radar-pro-instrument,.radar-stock-chart .radar-chart-main-tools,.radar-stock-chart .radar-chart-command-leading,.radar-stock-chart .radar-chart-intervals { flex-wrap:nowrap; }
+.radar-stock-chart .radar-chart-command-leading { width:auto; min-width:0; }
+.radar-stock-chart .radar-chart-intervals,.radar-stock-chart .radar-favourites { display:flex; align-items:center; flex:none; }
+.radar-stock-chart .radar-chart-intervals select { max-width:none; min-height:44px; }
+.radar-stock-chart .radar-pro-instrument { gap:8px; }
+.radar-stock-chart .radar-instrument-observation { flex:0 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.radar-stock-chart :is(.radar-pro-instrument-identity,.radar-instrument-tag,.radar-instrument-value,.radar-instrument-change,.radar-instrument-actions) { flex:none; white-space:nowrap; }
+.radar-stock-chart .radar-instrument-actions button { min-height:44px; min-width:44px; }
+.radar-stock-chart .radar-chart-panel { container-type:inline-size; }
+.radar-stock-chart .radar-inline-tools { display:none; }
+@media (max-width: 880px) {
+  .radar-stock-chart .radar-inline-styles { display:none; }
+  .radar-stock-chart .radar-mobile-styles { display:contents; }
+  .radar-stock-chart .radar-more-tools > div { right:0; left:auto; }
+}
+@media (max-width: 640px) {
+  .radar-stock-chart .radar-symbol-search-compact { width:clamp(74px, 25vw, 118px); min-width:0; }
+  .radar-stock-chart .radar-favourites { display:none; }
+  .radar-stock-chart .radar-pro-instrument { gap:4px; font-size:12px; }
+  .radar-stock-chart .radar-instrument-value > strong { font-size:14px; }
+  .radar-stock-chart .radar-pro-instrument-identity img { width:22px; height:22px; }
+  .radar-stock-chart .radar-pro-instrument-identity h1 { font-size:14px; }
+  .radar-stock-chart .radar-instrument-change > strong { font-size:12px; }
+  .market-movers-table :is(th,td):first-child { display:none; }
+  .market-movers-table th:nth-child(2) { position:sticky; left:0; z-index:1; background:var(--panel); width:116px; min-width:116px; max-width:116px; }
+}
+
+.radar-stock-chart .radar-instrument-change [data-move="up"] { color:#36c99a; }
+.radar-stock-chart .radar-instrument-change [data-move="down"] { color:#f47782; }
+@container (min-width: 1190px) and (max-width: 1329px) {
+  .radar-stock-chart .radar-inline-tools > :nth-child(n+4) { display:none; }
+  .radar-stock-chart .radar-overflow-tools > :nth-child(-n+3) { display:none; }
+}
+.radar-overflow-tools { display:contents; }
+@container (min-width: 1330px) {
+  .radar-stock-chart .radar-more-tools { display:none; }
+}
+@container (min-width: 1190px) {
+  .radar-stock-chart .radar-chart-main-tools { justify-content:flex-start; gap:4px; }
+  .radar-stock-chart .radar-inline-tools { display:flex; }
+  .radar-stock-chart .radar-inline-tools :is(button,summary) { padding-inline:4px; }
+  .radar-stock-chart .radar-inline-tools :is(button,summary) > svg { display:none; }
+  .radar-stock-chart .radar-symbol-search-compact { width:120px; }
+}
+@media (max-width: 640px) {
+  .radar-stock-chart .radar-instrument-observation { font-size:10px; }
+  .radar-stock-chart .radar-instrument-observed-at,.radar-stock-chart .radar-instrument-stale { display:none; }
+  .radar-stock-chart .radar-pro-instrument-identity { gap:4px; }
+  .radar-stock-chart .radar-instrument-actions button { padding-inline:0; }
+}
+
+.radar-stock-chart .radar-chart-main-tools { justify-content:flex-start; }
+.radar-stock-chart .radar-chart-command-actions { margin-left:0; }
+
+.radar-shell .radar-footer { flex-wrap:nowrap; padding:8px 24px; min-height:36px; }
+.radar-shell .radar-footer :is(.radar-footer-brand,.radar-footer-link) { font-size:12px; line-height:18px; margin:0; white-space:nowrap; }
+.terminal-dropdown { position:relative; display:inline-flex; }
+.terminal-dropdown-trigger,.terminal-dropdown-menu button,.terminal-refresh { display:inline-flex; align-items:center; gap:7px; padding:6px 9px; min-height:40px; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:7px; font-size:12px; white-space:nowrap; }
+.terminal-dropdown-menu { position:absolute; right:0; top:calc(100% + 4px); z-index:70; padding:4px; border:1px solid var(--line); background:var(--panel); border-radius:8px; box-shadow:0 8px 18px #0003; }
+.terminal-dropdown-menu button { display:flex; width:100%; border-color:transparent; background:transparent; justify-content:flex-start; }
+.terminal-dropdown-menu button:is(:hover,[aria-checked="true"]) { background:var(--accent-tint); }
+:is(.terminal-dropdown-trigger,.terminal-dropdown-menu button,.terminal-refresh):focus:not(:focus-visible) { outline:none; box-shadow:none; }
+:is(.terminal-dropdown-trigger,.terminal-dropdown-menu button,.terminal-refresh):focus-visible { outline:1px solid var(--accent); outline-offset:2px; }
+.crypto-quote-skeleton { display:block; height:12px; min-width:44px; border-radius:4px; background:var(--line); animation:pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion:reduce) { .crypto-quote-skeleton { animation:none; } }
+@media (max-width:420px) { .radar-shell .radar-utilities { gap:2px; } .radar-shell .radar-settings-button { width:32px; } }
+.terminal-market-listings-table { min-width:840px; }
+.terminal-market-listings-table th[scope="row"] { white-space:nowrap; }
+.terminal-market-trade { display:inline-grid; place-items:center; width:40px; height:40px; border-radius:7px; color:var(--accent); }
+.terminal-market-trade:is(:hover,:focus-visible) { background:var(--accent-tint); }
+@media (hover:hover) and (min-width:641px) {
+ .terminal-market-trade { opacity:0; }
+ tr:is(:hover,:focus-within) .terminal-market-trade { opacity:1; }
+}
+@media (max-width:640px) {
+ .terminal-market-listings-table .terminal-market-action-cell { position:sticky; right:0; background:var(--panel); z-index:1; padding-inline:4px; }
+}
+.terminal-market-listings-table th { position:relative; }
+@media (max-width:640px) {
+ .radar-shell { overflow-x:clip; }
+}
+@media (max-width:420px) {
+ .radar-shell .radar-utilities { gap:0; }
+ .radar-shell .radar-utilities .radar-menu-toggle { min-width:0; padding-inline:6px; }
+}
+.terminal-market-listings-table .market-session-label { white-space:nowrap; }

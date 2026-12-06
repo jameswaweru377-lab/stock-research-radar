@@ -160,14 +160,14 @@ export function parseMarketSymbols(value: string | null): string[] | null {
   return symbols;
 }
 
-export async function getAlpacaSnapshots(symbols: string[]): Promise<Record<string, AlpacaQuote>> {
+export async function getAlpacaSnapshots(symbols: string[], requestedFeed?: "iex" | "delayed_sip"): Promise<Record<string, AlpacaQuote>> {
   const requested = parseMarketSymbols(symbols.join(","));
   if (!requested || requested.length !== new Set(symbols).size || symbols.some(symbol => !symbolPattern.test(symbol))) throw new Error("Invalid market data symbol batch.");
   const key = process.env.ALPACA_API_KEY;
   const secret = process.env.ALPACA_API_SECRET;
   if (!key || !secret) throw new Error("Market data is not configured. Add ALPACA_API_KEY and ALPACA_API_SECRET on the server.");
   const state=marketSessionState(new Date());
-  const feeds:AlpacaDataFeed[]=state==="regular"?["iex"]:state==="overnight"?["overnight","delayed_sip","iex"]:["delayed_sip","iex"];
+  const feeds:AlpacaDataFeed[]=requestedFeed?[requestedFeed]:state==="regular"?["iex"]:state==="overnight"?["overnight","delayed_sip","iex"]:["delayed_sip","iex"];
   const quotes:Record<string,AlpacaQuote>={};
   let remaining=requested.slice(),lastError:Error|null=null;
   for(const feed of feeds){

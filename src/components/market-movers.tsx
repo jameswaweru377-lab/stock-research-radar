@@ -3,17 +3,18 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useCurrency } from "./currency";
+import {formatSessionChange} from "../lib/market/display-session-change";
 import { CompanyLogo } from "./company-logo";
 import { marketSessionState } from "../lib/studio/market-session";
 import { moverWindows } from "../lib/market/mover-windows";
 import type { MarketMover, MarketMoversResult } from "../lib/market/alpaca-movers";
 
 type ViewState = { result: MarketMoversResult | null; loading: boolean; error: string | null };
-const percent = (value: number) => `${value >= 0 ? "+" : ""}${value.toFixed(2)}%`;
+
 const compact = (value: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 const time = (value: string | null) => value ? new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Nairobi", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" }).format(new Date(value)) : "Unavailable";
 
-function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { title: string; rows: MarketMover[]; feed: "IEX" | "SIP"; windowAsOf?: string; windowFeed?: string }) {
+export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { title: string; rows: MarketMover[]; feed: "IEX" | "SIP"; windowAsOf?: string; windowFeed?: string }) {
   const { format } = useCurrency();
   const visibleWindows=moverWindows.filter(([minutes])=>rows.some(row=>Number.isFinite(row.windowMoves?.[minutes])));
   return <section className="panel overflow-hidden" aria-label={title}>
@@ -23,10 +24,13 @@ function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { title: str
     </div>
     {rows.length ? <div className="studio-scroll" role="region" aria-label={title + " table"} tabIndex={0}>
       <table className="data-table market-movers-table text-xs">
-        <thead><tr><th scope="col">#</th><th scope="col">Company</th><th scope="col">Price</th><th scope="col">Move</th>
+        <thead><tr><th scope="col">#</th><th scope="col">Company</th><th scope="col">Price</th><th scope="col" title="Session change from the ranking feed’s previous close">Move</th>
           {visibleWindows.map(([minutes,label])=><th key={minutes} scope="col" className="text-right">{label}</th>)}
           {feed==="IEX"&&<><th scope="col" className="text-right">IEX Vol.</th><th scope="col" className="text-right">Turnover</th></>}</tr></thead>
-        <tbody>{rows.map((row, index) => <tr key={row.symbol}>
+        <tbody>{rows.map((row, index) => {
+          const move=Number.isFinite(row.percentChange)?row.percentChange:null;
+          const observationAt=row.observationAt;
+          return <tr key={row.symbol}>
           <td className="muted tabular-nums" title={row.providerRank? "Provider overall rank "+row.providerRank:undefined}>{title === "Extended-hours movers" ? index + 1 : row.providerRank ?? index + 1}</td>
           <th scope="row" className="min-w-0">
             <Link href={`/chart/${encodeURIComponent(row.symbol)}`} className="flex items-center gap-2 no-underline hover:underline">
@@ -34,16 +38,16 @@ function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { title: str
               <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}</span><span className="block max-w-full truncate text-[10px] font-normal muted">{row.name===row.symbol?"Listing details unavailable":row.name}{row.splitAdjusted ? " · split check" : ""}</span></span>
             </Link>
           </th>
-          <td className="whitespace-nowrap tabular-nums">{format(row.price)}{row.observationKind==="indicative-midpoint"&&<small className="muted block">Indicative</small>}{row.observationAt&&<small className="muted block">{time(row.observationAt)}</small>}</td>
-          <td className="whitespace-nowrap font-semibold tabular-nums" data-tone={row.percentChange > 0 ? "positive" : row.percentChange < 0 ? "negative" : undefined}>{percent(row.percentChange)}</td>
+          <td className="whitespace-nowrap tabular-nums">{format(row.price)}{row.observationKind==="indicative-midpoint"&&<small className="muted block">Indicative</small>}{observationAt&&<small className="muted block">{time(observationAt)}</small>}</td>
+          <td className="whitespace-nowrap font-semibold tabular-nums" data-tone={move===null?undefined:move>0?"positive":move<0?"negative":undefined}>{formatSessionChange(move)}</td>
           {visibleWindows.map(([minutes]) => {
             const move = row.windowMoves?.[minutes];
-            return <td key={minutes} className="text-right tabular-nums whitespace-nowrap" data-tone={move===undefined||move===0?undefined:move>0?"positive":"negative"}>{move===undefined?"—":percent(move)}</td>;
+            return <td key={minutes} className="text-right tabular-nums whitespace-nowrap" data-tone={move===undefined||move===0?undefined:move>0?"positive":"negative"}>{move===undefined?"—":formatSessionChange(move)}</td>;
           })}
           {feed==="IEX"&&<><td className="whitespace-nowrap text-right tabular-nums">{row.volume===null?"N/A":compact(row.volume)}</td>
           <td className="whitespace-nowrap text-right tabular-nums">{row.turnover===null?"N/A":format(row.turnover)}</td></>}
 
-        </tr>)}</tbody>
+        </tr>;})}</tbody>
       </table>
     </div> : <p className="muted p-4 text-sm">No movers match this view. <Link href="/market-analysis">Browse Markets</Link></p>}
   </section>;

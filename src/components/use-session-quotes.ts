@@ -1,6 +1,8 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
 import {currentSessionQuote,type SessionQuote} from "../lib/market/session-quote";
+import {snapshotCandleChange} from "../lib/market/display-session-change";
+import type {AlpacaQuote} from "../lib/market/alpaca";
 import {marketSnapshotEvidence} from "../lib/market/snapshot-display";
 import {marketSessionState} from "../lib/studio/market-session";
 
@@ -44,14 +46,19 @@ export function useSessionQuoteReading(symbols:readonly string[],interval=600_00
  const reading=useMemo(()=>{
   const result:Record<string,SessionQuote>={};
   const snapshots:Record<string,NonNullable<ReturnType<typeof marketSnapshotEvidence>>>={};
-  if(state.key!==key)return {quotes:result,snapshots};
+  const candleChanges: Record<string,NonNullable<ReturnType<typeof snapshotCandleChange>>>={};
+  if(state.key!==key)return {quotes:result,snapshots,candleChanges};
   for(const symbol of key.split(",")){
    const quote=currentSessionQuote(state.quotes[symbol],symbol,new Date(state.now));
    if(quote)result[symbol]=quote;
    const snapshot=marketSnapshotEvidence(state.quotes[symbol],symbol);
-   if(snapshot)snapshots[symbol]=snapshot;
+   if(snapshot){
+    snapshots[symbol]=snapshot;
+    const change=snapshotCandleChange(state.quotes[symbol] as AlpacaQuote);
+    if(change)candleChanges[symbol]=change;
+   }
   }
-  return {quotes:result,snapshots};
+  return {quotes:result,snapshots,candleChanges};
  },[state,key]);
  return {...reading,checkedAt:state.now};
 }

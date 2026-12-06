@@ -11,6 +11,7 @@ import type {AlpacaQuote} from "../lib/market/alpaca";
 import type {ChartPoint} from "../lib/studio/workspace-evidence";
 import type {ActualInvestment} from "../lib/actual-investment";
 import styles from "./studio-dashboard.module.css";
+import {formatSessionChange,snapshotCandleChange} from "../lib/market/display-session-change";
 import heat from "./market-heatmap.module.css";
 
 const sessionClock = new Intl.DateTimeFormat("en-KE", {timeZone:"Africa/Nairobi",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
@@ -86,8 +87,9 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
   const holdings=data?.holdings??[];
   const tiles=holdings.map((row,i)=>{
     const p=valuation?.positions[i];
-    const change=p&&p.value!==null&&p.prior!==null&&p.prior>0?(p.value/p.prior-1)*100:null;
-    return {row,change:change!==null&&Number.isFinite(change)?change:null,value:p?.value??null,asOf:p?.asOf??null,index:i};
+    const candle=snapshotCandleChange(quotes[String(row.ticker??"").trim().toUpperCase()]);
+    const change=candle?.percent??null;
+    return {row,change:change!==null&&Number.isFinite(change)?change:null,value:p?.value??null,asOf:candle?.asOf??null,feed:candle?.feed,index:i};
   });
   const max=Math.max(1,...tiles.map(t=>Math.abs(t.change??0)));
   const sizedTiles=sizeInvestmentTiles(tiles);
@@ -123,11 +125,11 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
     <section className={`${styles.panel} ${styles.investmentHeatmap}`} aria-label="My investment heatmap" data-terminal-heatmap>
       <div className={heat.mapHeading}><h2>My Investment Heatmap <small>({sessionReading.isCurrentSession ? "Regular session" : "Last observation"})</small></h2><Link href="/my-investment">All holdings →</Link></div>
 
-      {tiles.length?<div className={heat.investmentTreemapGrid}>{tileRows.map((row,rowIndex)=><div className={heat.investmentTreemapRow} key={rowIndex}>{row.map(({tile:{row,change,asOf,index},weight})=>{
+      {tiles.length?<div className={heat.investmentTreemapGrid}>{tileRows.map((row,rowIndex)=><div className={heat.investmentTreemapRow} key={rowIndex}>{row.map(({tile:{row,change,asOf,feed,index},weight})=>{
         const symbol=String(row.ticker??"").trim().toUpperCase();
-        return <Link key={String(row.holding_key??index)} href={"/chart/"+encodeURIComponent(symbol)} className={heat.mapTile} data-tone={change===null||change===0?"neutral":change>0?"positive":"negative"} style={{flexGrow:weight,flexBasis:0,backgroundColor:"color-mix(in srgb, var(--heat-color) "+(change===null?8:Math.round(25+50*Math.abs(change)/max))+"%, var(--panel))"}} title={asOf?"Alpaca IEX · "+asOf+" · Daily price return · Tile width reflects daily percentage movement":"Independent quote unavailable"}>
+        return <Link key={String(row.holding_key??index)} href={"/chart/"+encodeURIComponent(symbol)} className={heat.mapTile} data-tone={change===null||change===0?"neutral":change>0?"positive":"negative"} style={{flexGrow:weight,flexBasis:0,backgroundColor:"color-mix(in srgb, var(--heat-color) "+(change===null?8:Math.round(25+50*Math.abs(change)/max))+"%, var(--panel))"}} title={asOf?(feed==="IEX"?"IEX":"15-min delayed SIP")+" · "+asOf+" · Daily price return · Tile width reflects daily percentage movement":"Independent quote unavailable"}>
           <div className={heat.tileHeading}><strong>{symbol}</strong></div>
-          <span className={heat.mapChange}>{change === null ? <abbr title="Price change unavailable">—</abbr> : pct(change)}</span>
+          <span className={heat.mapChange}>{formatSessionChange(change)}</span>
         </Link>;
       })}</div>)}</div>:<p className={styles.empty} role="status">{data?"No actual holdings.":message||"Private portfolio unavailable."}</p>}
       <p className={styles.provenance}>Alpaca IEX · {valuation?.covered??0}/{holdings.length} prices covered · Last request: {priceTime ? sessionClock.format(new Date(priceTime)) + " EAT" : "Unavailable"}</p>

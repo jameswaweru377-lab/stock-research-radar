@@ -116,7 +116,7 @@ export function SiteHeader({title}: {title?: string} = {}) {
         <div className="wrap radar-topbar-inner">
           {title && <div className="terminal-toolbar-heading">
             <span className="terminal-toolbar-title" aria-hidden="true">{title}</span>
-            {(title==="Overview" || title==="Markets") && marketOpen !== null &&
+            {(title==="Overview" || title==="Markets" || title==="Charts") && marketOpen !== null &&
               <span className="terminal-toolbar-subtitle terminal-market-indicator" data-open={marketOpen}>US regular market {marketOpen ? "open" : "closed"}</span>}
           </div>}
           <Link href="/" className="radar-brand" onClick={() => setMobileOpen(false)}>
@@ -149,6 +149,7 @@ export function SiteHeader({title}: {title?: string} = {}) {
               <RadarIcon name="bell" />
             </Link>
             <AccountProfile />
+            <Link href="/account" className="radar-icon-button radar-settings-button" aria-label="Settings" title="Settings"><RadarIcon name="menu"/></Link>
             <button className="radar-icon-button" type="button" onClick={toggleTheme} aria-label="Toggle light or dark theme" title={darkTheme ? "Switch to light theme" : "Switch to dark theme"} aria-pressed={darkTheme}>
               <span className="radar-theme-moon"><RadarIcon name="moon" /></span>
               <span className="radar-theme-sun"><RadarIcon name="sun" /></span>

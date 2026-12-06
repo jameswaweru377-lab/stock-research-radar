@@ -25,10 +25,10 @@ describe("research workspace navigation", () => {
     }
   });
 
-  it("exposes Settings through the sidebar", () => {
+  it("exposes Account & sync through the sidebar and Settings in the header", () => {
     navigation.pathname = "/account";
     expect(renderToStaticMarkup(<SiteShell><p>Settings content</p></SiteShell>))
-      .toMatch(/aria-label="Settings" aria-current="page" href="\/account"/);
+      .toMatch(/aria-label="Account &amp; sync"[^>]*aria-current="page" href="\/account"/);
   });
 
   it("keeps the screener active while viewing a company profile", () => {
