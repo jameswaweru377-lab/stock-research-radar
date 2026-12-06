@@ -705,3 +705,24 @@ details.terminal-content-card { display: block; }
 
 .radar-stock-chart .radar-chart-main-tools { justify-content:flex-start; }
 .radar-stock-chart .radar-chart-command-actions { margin-left:0; }
+
+.radar-shell .radar-footer { flex-wrap:nowrap; padding:8px 24px; min-height:36px; }
+.radar-shell .radar-footer :is(.radar-footer-brand,.radar-footer-link) { font-size:12px; line-height:18px; margin:0; white-space:nowrap; }
+.terminal-dropdown { position:relative; display:inline-flex; }
+.terminal-dropdown-trigger,.terminal-dropdown-menu button,.terminal-refresh { display:inline-flex; align-items:center; gap:7px; padding:6px 9px; min-height:40px; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:7px; font-size:12px; white-space:nowrap; }
+.terminal-dropdown-menu { position:absolute; right:0; top:calc(100% + 4px); z-index:70; padding:4px; border:1px solid var(--line); background:var(--panel); border-radius:8px; box-shadow:0 8px 18px #0003; }
+.terminal-dropdown-menu button { display:flex; width:100%; border-color:transparent; background:transparent; justify-content:flex-start; }
+.terminal-dropdown-menu button:is(:hover,[aria-checked="true"]) { background:var(--accent-tint); }
+:is(.terminal-dropdown-trigger,.terminal-dropdown-menu button,.terminal-refresh):focus:not(:focus-visible) { outline:none; box-shadow:none; }
+:is(.terminal-dropdown-trigger,.terminal-dropdown-menu button,.terminal-refresh):focus-visible { outline:1px solid var(--accent); outline-offset:2px; }
+.crypto-quote-skeleton { display:block; height:12px; min-width:44px; border-radius:4px; background:var(--line); animation:pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion:reduce) { .crypto-quote-skeleton { animation:none; } }
+@media (max-width:420px) { .radar-shell .radar-utilities { gap:2px; } .radar-shell .radar-settings-button { width:32px; } }
+.terminal-market-listings-table { min-width:840px; }
+.terminal-market-listings-table th[scope="row"] { white-space:nowrap; }
+.terminal-market-trade { display:inline-grid; place-items:center; width:40px; height:40px; border-radius:7px; color:var(--accent); }
+.terminal-market-trade:is(:hover,:focus-visible) { background:var(--accent-tint); }
+@media (hover:hover) and (min-width:641px) {
+ .terminal-market-trade { opacity:0; }
+ tr:is(:hover,:focus-within) .terminal-market-trade { opacity:1; }
+}

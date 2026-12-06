@@ -299,7 +299,7 @@ const load = createDailyMarketDiscoveryLoader(async date => {
       const snapshot = await buildMarketDiscovery(date);
       if (snapshot.status === "unavailable") throw new UnavailableScan(snapshot);
       return gzipSync(JSON.stringify(snapshot)).toString("base64");
-    }, ["market-discovery-full-sip-v4", NY_DATE.format(date)], { revalidate: 86400 })();
+    }, ["market-discovery-full-sip-v5", NY_DATE.format(date)], { revalidate: 86400 })();
     return JSON.parse(gunzipSync(Buffer.from(compressed, "base64")).toString("utf8")) as MarketDiscoveryResult;
   } catch (error) {
     if (error instanceof UnavailableScan) return error.snapshot;

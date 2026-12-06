@@ -1,0 +1,32 @@
+"use client";
+import {useEffect,useRef,useState,type ReactNode} from "react";
+
+export function TerminalDropdown<T extends string>({label,value,options,onChange,children,title}:{label:string;value:T;options:readonly {value:T;label:string;icon?:ReactNode}[];onChange:(value:T)=>void;children:ReactNode;title?:string}) {
+ const [open,setOpen]=useState(false);
+ const root=useRef<HTMLDivElement>(null);
+ const trigger=useRef<HTMLButtonElement>(null);
+ const items=useRef<(HTMLButtonElement|null)[]>([]);
+ useEffect(()=>{
+  if(!open)return;
+  const close=(event:PointerEvent)=>{if(!root.current?.contains(event.target as Node))setOpen(false);};
+  document.addEventListener("pointerdown",close);
+  return()=>document.removeEventListener("pointerdown",close);
+ },[open]);
+ function show(){setOpen(true);requestAnimationFrame(()=>items.current[options.findIndex(option=>option.value===value)]?.focus());}
+ return <div ref={root} className="terminal-dropdown" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setOpen(false);}}
+  onKeyDown={event=>{
+   if(event.key==="Escape"&&open){event.preventDefault();event.stopPropagation();trigger.current?.focus();setOpen(false);}
+   if(!["ArrowDown","ArrowUp","Home","End"].includes(event.key))return;
+   event.preventDefault();
+   if(!open){show();return;}
+   const index=items.current.indexOf(document.activeElement as HTMLButtonElement);
+   const next=event.key==="Home"?0:event.key==="End"?options.length-1:(index+(event.key==="ArrowDown"?1:-1)+options.length)%options.length;
+   items.current[next]?.focus();
+  }}>
+  <button ref={trigger} type="button" className="terminal-dropdown-trigger" aria-label={label+": "+(options.find(option=>option.value===value)?.label??value)} aria-haspopup="menu" aria-expanded={open} title={title} onClick={()=>open?setOpen(false):show()}>{children}<span aria-hidden="true">⌄</span></button>
+  {open&&<div className="terminal-dropdown-menu" role="menu" aria-label={label}>
+   {options.map((option,index)=><button key={option.value} ref={element=>{items.current[index]=element;}} type="button" role="menuitemradio" aria-checked={value===option.value}
+    onClick={()=>{onChange(option.value);trigger.current?.focus();setOpen(false);}}>{option.icon}{option.label}</button>)}
+  </div>}
+ </div>;
+}

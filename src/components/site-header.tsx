@@ -149,6 +149,7 @@ export function SiteHeader({title}: {title?: string} = {}) {
               <RadarIcon name="bell" />
             </Link>
             <AccountProfile />
+            <Link href="/account" className="radar-icon-button radar-settings-button" aria-label="Settings" title="Settings"><RadarIcon name="menu"/></Link>
             <button className="radar-icon-button" type="button" onClick={toggleTheme} aria-label="Toggle light or dark theme" title={darkTheme ? "Switch to light theme" : "Switch to dark theme"} aria-pressed={darkTheme}>
               <span className="radar-theme-moon"><RadarIcon name="moon" /></span>
               <span className="radar-theme-sun"><RadarIcon name="sun" /></span>

@@ -21,6 +21,7 @@ function SideIcon({name}:{name:string}) {
     {name==="momentum"&&<><path d="M3 17h4l3-9 4 12 3-7h4"/><path d="M17 5h4v4"/></>}
     {name==="movers"&&<><path d="M4 19V5m0 14h16"/><path d="m7 15 4-5 3 2 5-7"/><path d="M15 5h4v4"/></>}
     {name==="watchlist"&&<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>}
+    {name==="account"&&<><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2"/></>}
     {name==="settings"&&<><circle cx="12" cy="12" r="3"/><path d="m19 13 2 1-2 4-2-1-2 1v2h-5v-2l-2-1-2 1-2-4 2-1v-2l-2-1 2-4 2 1 2-1V4h5v2l2 1 2-1 2 4-2 1v2Z"/></>}
   </svg>;
 }
@@ -76,7 +77,7 @@ export function SiteShell({children}:{children:React.ReactNode}) {
       </nav>
       <div className="terminal-sidebar-spacer"/>
       <div className="terminal-sidebar-footer">
-        <Link className="terminal-settings-link" href="/account" aria-label="Settings" aria-current={path === "/account" ? "page" : undefined}><SideIcon name="settings"/><span className="terminal-settings-label">Settings</span></Link>
+        <Link className="terminal-settings-link" href="/account" aria-label="Account & sync" title={collapsed?"Account & sync":undefined} aria-current={path === "/account" ? "page" : undefined}><SideIcon name="account"/><span className="terminal-settings-label">Account &amp; sync</span></Link>
       </div>
     </aside>
     <div className="sage-content">

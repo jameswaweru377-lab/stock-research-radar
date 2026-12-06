@@ -15,14 +15,14 @@ function pageLink(page:number,query:string,extended:boolean){return "/market-ana
 export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true,extended=false,catalogCount,source,reason,quotes,snapshots={},candleChanges={}}:{candleChanges?:Record<string,NonNullable<ReturnType<typeof snapshotCandleChange>>>;quotes:Record<string,SessionQuote>;snapshots?:Record<string,AlpacaMarketEvidence>}&Props){
  const {format}=useCurrency();
  return <section className="panel studio-card" aria-labelledby="market-listings">
-  <div className="studio-card-title"><div><h2 id="market-listings">US market listings</h2><p className="studio-meta">{total.toLocaleString("en-US")} matching listings{catalogCount!==undefined?" · "+catalogCount.toLocaleString("en-US")+" in directory":""}{source&&<> · {source}</>}</p></div><span className="studio-chip">{extended ? "Extended hours · latest observations" : sessionOpen ? "Latest market data" : "Last available market data"}</span></div>
+  <div className="studio-card-title"><div><h2 id="market-listings">US market listings</h2><p className="studio-meta">{total.toLocaleString("en-US")} matching listings{catalogCount!==undefined?" · "+catalogCount.toLocaleString("en-US")+" in directory":""}{source&&<> · {source}</>}</p></div><span className="studio-chip">{extended ? "Extended hours · latest observations" : sessionOpen ? "Latest market data" : "Last session"}</span></div>
   <form action="/market-analysis" method="get" className="flex flex-wrap gap-2"><input type="hidden" name="mode" value={extended ? "extended" : "regular"}/><label className="flex-1 min-w-40"><span className="sr-only">Search all listings</span><input className="control terminal-theme-control w-full" defaultValue={query} name="q" maxLength={80} type="search" placeholder="Search ticker or company, e.g. MU"/></label><button type="submit" className="action">Search</button>{query&&<Link href={pageLink(1,"",extended)} prefetch={false} className="control">Clear</Link>}</form>
   {reason&&<p role="status" className="muted">{reason}</p>}
-  {rows.length?<div className="studio-scroll" tabIndex={0} role="region" aria-label="US market listings and paper trades"><table className="data-table">
+  {rows.length?<div className="studio-scroll" tabIndex={0} role="region" aria-label="US market listings and paper trades"><table className="data-table terminal-market-listings-table">
    <thead><tr>
-    <th scope="col">Symbol</th><th scope="col">Name</th><th scope="col">{extended?"Extended price":"Price"}</th>
+    <th scope="col">Symbol</th><th scope="col">{extended?"Extended price":"Price"}</th>
     <th scope="col">Change % <details className="terminal-column-help"><summary aria-label="How change is calculated">ⓘ</summary><span>Latest verified candle compared with the previous trading session’s close from the same feed.</span></details></th>
-    {!extended&&<th scope="col">Daily volume</th>}<th scope="col">Observed</th><th scope="col">Paper portfolio</th>
+    <th scope="col" aria-sort="descending" title="Sorted by latest completed-session volume">Volume ↓</th><th scope="col" title="Latest completed session versus its historical volume baseline">Relative volume</th><th scope="col">Market cap</th><th scope="col">Sector</th><th scope="col">5-day trend</th><th scope="col"><span className="sr-only">Paper trade</span></th>
    </tr></thead>
    <tbody>{rows.map(row=>{
     const q=quotes[row.symbol];
@@ -37,7 +37,13 @@ export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true
     const candle=candleChanges[row.symbol];
     const verified=candle && snapshot?.minuteBar && (extended ? ["pre-market","after-hours"].includes(snapshot.minuteBar.session) : snapshot.minuteBar.session==="regular") ? candle : null;
     const observedPrice = extended ? observation?.price : currentRegular?.price ?? daily?.close ?? lastRegularTrade?.price;
-    const change=verified?.percent??null;
+    const completed=!extended&&!sessionOpen?row.session:undefined;
+    const change=completed?.change??verified?.percent??null;
+    const points=row.session?.sparkline;
+    const spark=points?.length===5?points.map((point,index)=>{
+      const low=Math.min(...points),range=Math.max(...points)-low;
+      return `${2+index*17},${range?21-(point-low)*18/range:12}`;
+    }).join(" "):null;
     const observedAt = verified?.asOf ?? (extended ? observation?.asOf : currentRegular?.asOf ?? daily?.asOf ?? lastRegularTrade?.asOf);
     const dailyOnly = !verified && !extended && !currentRegular && Boolean(daily);
     const feed=extendedQuote?.feed ?? snapshot?.feed ?? q?.feed;
@@ -45,14 +51,16 @@ export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true
     const indicative=!verified && extended && extendedQuote?.priceKind === "indicative-midpoint";
     const stale=extended ? observation?.status==="stale" : !sessionOpen || currentRegular?.status==="stale";
     return <tr key={row.symbol}>
-      <th scope="row"><Link href={"/chart/"+encodeURIComponent(row.symbol)} prefetch={false} className="flex items-center gap-2"><CompanyLogo symbol={row.symbol} size={26}/><strong>{row.symbol}</strong></Link></th>
-      <td title={row.exchange}>{row.name}</td>
-      <td className="tabular-nums">{verified ? format(verified.close) : observedPrice!=null?format(observedPrice):"—"}{indicative&&<small className="muted block">Indicative midpoint</small>}</td>
+      <th scope="row"><Link href={"/chart/"+encodeURIComponent(row.symbol)} prefetch={false} title={row.name} aria-label={row.symbol+" "+row.name} className="flex items-center gap-2"><CompanyLogo symbol={row.symbol} size={24}/><strong>{row.symbol}</strong></Link></th>
+      <td className="tabular-nums">{completed?format(completed.close):verified?format(verified.close):observedPrice!=null?format(observedPrice):"Unavailable"}
+       {completed?<small className="muted block">Last session · {completed.date}</small>:observedAt?<small className="muted block">{[!sessionOpen&&!extended?"Last session":null,indicative?"Indicative":null,feedLabel,stale&&extended?"Stale":null,dailyOnly?observedAt.slice(0,10):time(observedAt)].filter(Boolean).join(" · ")}</small>:null}</td>
       <td className="studio-numeric" data-tone={change===null?undefined:change>0?"positive":change<0?"negative":undefined}>{formatSessionChange(change)}</td>
-      {!extended&&<td>{daily?.volume!=null?volume.format(daily.volume):"—"}</td>}
-      <td>{observedAt?<><time dateTime={observedAt}>{dailyOnly?new Date(observedAt).toLocaleDateString("en-KE",{timeZone:"America/New_York",month:"short",day:"numeric"}):time(observedAt)}</time>
-        <small className="muted block">{[extended?observation?.session:null,feedLabel,stale?"Last known":null].filter(Boolean).join(" · ")}</small></>:"—"}</td>
-      <td>{normalizeSymbol(row.symbol)?<Link href={"/portfolio?symbol="+encodeURIComponent(row.symbol)} prefetch={false} className="terminal-paper-trade" aria-label={"Paper trade "+row.symbol}>Paper trade</Link>:<small className="muted">Unsupported symbol</small>}</td>
+      <td>{row.session?.volume!=null?volume.format(row.session.volume):daily?.volume!=null?volume.format(daily.volume):"Unavailable"}</td>
+      <td>{row.session?.relativeVolume!=null?row.session.relativeVolume.toFixed(2)+"×":"Unavailable"}</td>
+      <td title={row.marketCapAsOf?"Estimated from SEC shares reported "+row.marketCapAsOf:undefined}>{row.marketCap!=null?format(row.marketCap):"Unavailable"}</td>
+      <td>{row.sector??"Unavailable"}</td>
+      <td>{spark?<svg width="72" height="24" viewBox="0 0 72 24" role="img" aria-label={row.symbol+" five completed sessions"}><polyline points={spark} fill="none" stroke="var(--accent)" strokeWidth="1.5"/></svg>:"Unavailable"}</td>
+      <td>{normalizeSymbol(row.symbol)?<Link href={"/portfolio?symbol="+encodeURIComponent(row.symbol)} prefetch={false} className="terminal-market-trade" aria-label={"Paper trade "+row.symbol} title="Paper trade"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V4h6v3M4 12h16m-8 0v4"/></svg></Link>:null}</td>
     </tr>;
    })}</tbody>
   </table></div>:<p className="studio-empty">No matching listings available.</p>}

@@ -7,6 +7,11 @@ import { MarketListings } from "@/components/market-listings";
 import { getExchangeDirectory } from "@/lib/market/exchange-directory.server";
 import { getActiveUsListings } from "@/lib/market/alpaca-movers";
 import { pageMarketListings } from "@/lib/market/listing-browser";
+import { collectBoundedEvidence } from "@/lib/studio/fundamental-batch";
+import { sharedSecLimiterConfigured } from "@/lib/sec/shared-limiter";
+import { getSecResearchByAssociation } from "@/lib/sec/service";
+import { discoveredSector } from "@/lib/studio/research-candidates";
+import { researchProfiles } from "@/lib/data/seed";
 import { CurrencyAmount } from "@/components/currency";
 import { getSecDiscoveryCatalog } from "@/lib/sec/discovery-catalog";
 import { getDailyMarketDiscovery, type MarketDiscoveryRow } from "@/lib/studio/market-discovery";
@@ -55,13 +60,35 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
   const hasScreen = raw.mode === "history" || raw.list || raw.view || raw.sort || raw.exchange;
   if (extended || !hasScreen) {
     const q=typeof raw.q==="string"?raw.q.trim().slice(0,80):"";
-    const exchange = await getExchangeDirectory().catch(() => null);
+    const [exchange,daily,issuers] = await Promise.all([getExchangeDirectory().catch(() => null),getDailyMarketDiscovery().catch(() => null),getIssuerScreen()]);
     const alpaca = exchange ? null : await getActiveUsListings().catch(() => null);
     const catalog = exchange || alpaca ? null : await getSecDiscoveryCatalog();
     const records = exchange ?? alpaca ?? (catalog?.status === "ok" ? catalog.catalog.records : []);
     const source = exchange ? "Nasdaq Trader" : alpaca ? "Alpaca active US exchange listings" :
       catalog?.status === "ok" ? "SEC exchange directory" : undefined;
-    const listings=pageMarketListings(records,q,Number(raw.page??1));
+    const observations=new Map(daily?.rows.map(row=>[row.symbol+"|"+row.exchange.toUpperCase(),row]));
+    const sicByCik=new Map(issuers.records.map(issuer=>[issuer.cik,issuer.sic]));
+    const sectors=new Map(researchProfiles.map(profile=>[profile.symbol,profile.sector]));
+    const listings=pageMarketListings(records.map(record=>{
+      const row=observations.get(record.symbol+"|"+record.exchange.toUpperCase());
+      const metrics=row?.metrics;
+      return {...record,sector:sectors.get(record.symbol)??(row?discoveredSector(sicByCik.get(row.cik)??"")??undefined:undefined),
+        session:daily?.asOf&&row?.status==="ok"&&metrics&&row.latestClose!==null&&row.returnPercent!==null
+          ? {date:daily.asOf,close:row.latestClose,change:row.returnPercent,volume:metrics.volume,relativeVolume:metrics.relativeVolume,sparkline:metrics.sparkline}
+          : undefined};
+    }),q,Number(raw.page??1));
+    const eligible=listings.rows.filter(row=>row.session&&observations.get(row.symbol+"|"+row.exchange.toUpperCase()));
+    const issuerEvidence=sharedSecLimiterConfigured()?await collectBoundedEvidence([...new Set(eligible.map(row=>row.symbol+"|"+row.exchange.toUpperCase()))],3,2200,
+      key=>getSecResearchByAssociation(observations.get(key)!)):null;
+    const rows=listings.rows.map(row=>{
+      const evidence=issuerEvidence?.get(row.symbol+"|"+row.exchange.toUpperCase());
+      if(evidence?.status!=="ok"||!row.session)return row;
+      const latest=evidence.ownership?.latest;
+      const age=latest?(Date.parse(row.session.date)-Date.parse(latest.asOf))/86400000:Infinity;
+      const marketCap=latest&&evidence.identity?.entityType==="operating"&&evidence.identity.listings.length===1&&age>=0&&age<=120&&latest.filed<=row.session.date
+        ? row.session.close*latest.shares:undefined;
+      return {...row,sector:row.sector??discoveredSector(evidence.identity?.sic??"")??undefined,marketCap,marketCapAsOf:latest?.asOf};
+    });
     return <div className="terminal-markets space-y-3">
       <h1 className="sr-only">Markets</h1>
       <TerminalMarketTabs market="stocks" actions={<>
@@ -70,7 +97,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
           ? <Link href="/market-analysis" prefetch={false}>Regular listings</Link>
           : <Link href="/market-analysis?mode=extended" prefetch={false}>Extended hours</Link>}
       </>}/>
-      <MarketListings {...listings} sessionOpen={isOpen} extended={extended} query={q} catalogCount={records.length}
+      <MarketListings {...listings} rows={rows} sessionOpen={isOpen} extended={extended} query={q} catalogCount={records.length}
         source={source} reason={source ? undefined : "The US listing directory is temporarily unavailable."}/>
     </div>;
   }

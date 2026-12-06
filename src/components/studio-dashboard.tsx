@@ -174,6 +174,7 @@ function CompactResearchTable({companies,quotes,ranked,sessionOpen}:{companies:C
 }
 function Shortlist({ companies, quotes={}, sessionOpen }: { companies: CompanyResearch[]; quotes?:Record<string,SessionQuote>; sessionOpen:boolean }) {
   const { ranked } = sortResearchEvidence(companies);
+  if(!ranked.length)return <p className={styles.source}>No ranked research yet. <More href="/screener">Open screener</More></p>;
   return <section className={styles.shortlist} aria-labelledby="studio-shortlist">
     <div className={styles.sectionHeading}><SectionTitle id="studio-shortlist" icon="target">Research Shortlist</SectionTitle><More href="/screener">View all</More></div>
     {ranked.length>0&&<CompactResearchTable companies={ranked} quotes={quotes} sessionOpen={sessionOpen} ranked/>}
@@ -219,6 +220,7 @@ function NeedsAttention({ companies }: { companies: CompanyResearch[] }) {
 }
 function ScoreComparison({ companies }: { companies: CompanyResearch[] }) {
   const { ranked } = sortResearchEvidence(companies);
+  if(!ranked.length)return null;
   return <section className={`${styles.panel} ${styles.comparison}`} aria-labelledby="studio-comparison">
     <SectionTitle id="studio-comparison" icon="bars">How companies compare</SectionTitle>
     <p className={styles.description}>Research scores (0–100)</p>
@@ -354,6 +356,6 @@ export function StudioDashboard() {
     document.addEventListener("visibilitychange",check);
     return () => { controller.abort(); inFlight.current=false; window.clearTimeout(cooldown); window.clearInterval(refresh); document.removeEventListener("visibilitychange",check); };
   }, [requestVersion]);
-  return <><StudioDashboardView sessionOpen={marketSessionOpen(new Date(risk.now))} paperMarket={paperMarket} quotes={quotes} snapshot={displayedSnapshot} riskStatus={(marketSessionOpen(new Date(risk.now))?risk.label+" · ":"")+(!monitor.enabled?"News monitoring off":monitor.reading.state==="failed"?"News check unavailable":monitor.reading.checkedAt!==null?"News checked "+timestamp(new Date(monitor.reading.checkedAt).toISOString()):"Checking material news")} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (!inFlight.current && Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/></>
+  return <><StudioDashboardView sessionOpen={marketSessionOpen(new Date(risk.now))} paperMarket={paperMarket} quotes={quotes} snapshot={displayedSnapshot} riskStatus={[marketSessionOpen(new Date(risk.now))?risk.label:null,!monitor.enabled?"News monitoring off":monitor.reading.state==="failed"?"":monitor.reading.checkedAt!==null?"News checked "+timestamp(new Date(monitor.reading.checkedAt).toISOString()):"Checking material news"].filter(Boolean).join(" · ")} state={state} portfolio={portfolio} portfolioStatus={portfolioStatus} refreshDisabled={refreshDisabled || state === "loading" || state === "refreshing"} onRefresh={() => { if (!inFlight.current && Date.now() - lastRequested.current >= MANUAL_REFRESH) setRequestVersion(version => version + 1); }}/></>
 }
 

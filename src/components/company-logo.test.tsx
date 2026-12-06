@@ -1,28 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { CompanyLogo, companyLogoUrl } from "./company-logo";
-import { researchSymbols } from "../lib/data/seed";
+import { CompanyLogo, companyLogoUrls } from "./company-logo";
 
-describe("company logo coverage", () => {
-  it("maps every tracked stock to a public company-domain favicon", () => {
-    for (const symbol of researchSymbols) {
-      const url = companyLogoUrl(symbol);
-      expect(url).toMatch(/^https:\/\/www\.google\.com\/s2\/favicons\?domain=/);
-    }
-    expect(companyLogoUrl("googl")).toContain("domain=google.com");
-    expect(companyLogoUrl("GOOG")).toBe(companyLogoUrl("GOOGL"));
-  });
-  it("never guesses unknown domains", () => {
-    expect(companyLogoUrl("UNKNOWN-SYMBOL")).toBeNull();
-    expect(companyLogoUrl("__proto__")).toBeNull();
-    const html = renderToStaticMarkup(<CompanyLogo symbol="XYZ" />);
-    expect(html).toContain('data-brand="fallback"');
-    expect(html).not.toContain("<img");
-  });
-  it("renders an accessible decorative image and fallback", () => {
-    const html = renderToStaticMarkup(<CompanyLogo symbol="AAPL" size={32}/>);
-    expect(html).toContain('aria-hidden="true"');
-    expect(html).toContain('alt=""');
-    expect(html).toContain("apple.com");
-  });
+it("uses ticker URLs in provider order for stocks and ETFs", () => {
+  expect(companyLogoUrls(" spy ", "client", "backup")).toEqual([
+    "https://cdn.brandfetch.io/ticker/SPY/w/64/h/64/fallback/lettermark?c=client",
+    "https://img.logo.dev/ticker/SPY?token=backup&size=64&fallback=404",
+  ]);
+  expect(companyLogoUrls("__proto__", "client", "backup")).toEqual([]);
+});
+
+it("starts with the decorative letter badge", () => {
+  const html=renderToStaticMarkup(<CompanyLogo symbol="AAPL" size={24}/>);
+  expect(html).toContain('aria-hidden="true"');
+  expect(html).toContain('data-brand="fallback"');
+  expect(html).toContain(">AA<");
 });
