@@ -1046,3 +1046,14 @@ details.terminal-content-card { display: block; }
 @media (max-width: 640px) {
   .studio-page-content .market-movers-table :is(th,td):first-child { padding-inline: 8px; min-width: 36px; }
 }
+
+.terminal-market-tabs.terminal-compact-tabs a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  padding-inline: 10px;
+}
+.terminal-market-flag { font-size: 20px; }
+.terminal-bitcoin-mark,
+.terminal-bitcoin-mark svg { width: 24px; height: 24px; }
