@@ -16,3 +16,14 @@ it("starts with the decorative letter badge", () => {
   expect(html).toContain('data-brand="fallback"');
   expect(html).toContain(">AA<");
 });
+
+it("defers external logo requests until client visibility is observed", async () => {
+  const { vi }=await import("vitest");
+  vi.stubEnv("NEXT_PUBLIC_BRANDFETCH_CLIENT_ID","test-client");
+  vi.resetModules();
+  try {
+    const {CompanyLogo,companyLogoUrls}=await import("./company-logo");
+    expect(companyLogoUrls("NVDA")[0]).toContain("c=test-client");
+    expect(renderToStaticMarkup(<CompanyLogo symbol="NVDA"/>)).not.toContain("<img");
+  } finally {vi.unstubAllEnvs();vi.resetModules();}
+});
