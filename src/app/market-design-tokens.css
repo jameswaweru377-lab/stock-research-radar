@@ -325,6 +325,21 @@
 .radar-overview-section details{border-bottom:1px solid var(--radar-market-border);padding:12px 0}
 .radar-overview-section details p{padding:12px 0 0}
 @media(max-width:600px){.radar-symbol-overview{gap:16px}.radar-overview-identity{align-items:flex-start;gap:12px}.radar-overview-identity>span{width:64px!important;height:64px!important;flex-basis:64px!important;font-size:20px}.radar-overview-identity h1{font-size:var(--radar-market-font-h1);overflow-wrap:anywhere}.radar-overview-status{gap:4px}.radar-overview-section .radar-symbol-facts,.radar-overview-news{grid-template-columns:1fr}.radar-overview-chart>svg{min-height:180px}.radar-overview-chart-tools>span:first-child{flex-basis:100%}.radar-overview-ranges button{flex:0 0 auto}.radar-overview-tabs{gap:16px}.radar-financial-row{grid-template-columns:65px minmax(30px,1fr) 84px;gap:8px}}
+/* Shared stock/crypto listings density. */
+.radar-market-table-scroll{overflow:auto;max-width:100%;max-height:72vh;scrollbar-width:thin}
+.radar-market-table{font-size:14px;font-variant-numeric:tabular-nums}
+.radar-market-table thead th{position:sticky;top:0;z-index:1;background:var(--panel);font-size:13px;text-align:right;white-space:nowrap}
+.radar-market-table thead th:first-child{text-align:left}
+.radar-market-table tbody tr{height:40px}
+.radar-main .radar-market-table tbody :is(th,td){padding:3px 8px;white-space:nowrap;line-height:16px}
+.radar-market-table tbody td{text-align:right}
+.radar-market-identity{display:flex;align-items:center;gap:8px;min-width:100px}
+.radar-market-identity>span:last-child{display:grid;gap:0;line-height:1.1;max-width:220px;min-width:0;text-align:left}
+.radar-market-identity strong{font-weight:600}
+.radar-market-identity small{font-size:12px;color:var(--sub);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.radar-market-table tbody tr:hover{background:var(--surface)}
+.radar-widget-detail-body>details{border-top:1px solid var(--line);padding:8px 0}
+.radar-widget-detail-body>details summary{cursor:pointer}
 
 .radar-peer-cards{display:flex;gap:12px;overflow:auto;scroll-snap-type:x mandatory;scrollbar-width:thin}.radar-peer-cards>a{flex:0 0 176px;min-width:0;display:grid;gap:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:12px;scroll-snap-align:start}.radar-peer-cards>a>div{display:flex;gap:8px;align-items:center}.radar-peer-cards small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 

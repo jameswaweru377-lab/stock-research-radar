@@ -62,7 +62,7 @@ export function SiteShell({children}:{children:React.ReactNode}) {
     window.dispatchEvent(new Event(sidebarEvent));
   };
   if(path==="/login") return <>{children}</>;
-  if(/^\/chart\/[^/]+$/.test(path)) return <main id="content" data-market-ui="true" className="radar-full-chart">{children}</main>;
+  if(/^\/chart\/(?:crypto\/)?[^/]+$/.test(path)) return <main id="content" data-market-ui="true" className="radar-full-chart">{children}</main>;
   const title = path==="/market-analysis" || path==="/crypto-markets" ? "Markets" : items.find(item => current(path,item.href))?.label ?? (path === "/account" ? "Settings" : undefined);
   const marketUi = ["/market-analysis", "/crypto-markets"].includes(path) || /^\/(chart|stocks|crypto)\//.test(path);
   return <div className="radar-shell" data-market-ui={marketUi || undefined} data-terminal-page={title} data-sidebar-collapsed={collapsed}>
