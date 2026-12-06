@@ -31,7 +31,7 @@ export function useSymbolResearch(symbol:string,enabled=true) {
 }
 export const compactNumber=(n:number)=>new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:2}).format(n);
 export const displayPrice=(n:number|null|undefined)=>n==null?"Unavailable":n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:n<1?6:2});
-export const signedValue=(n:number|null|undefined,suffix="")=>n==null||!Number.isFinite(n)?"—":(n>0?"+":n<0?"−":"")+displayPrice(Math.abs(n))+suffix;
+export const signedValue=(n:number|null|undefined,suffix="")=>n==null||!Number.isFinite(n)?"—":(n>0?"+":n<0?"−":"")+(suffix==="%"?Math.abs(n).toFixed(2):displayPrice(Math.abs(n)))+suffix;
 export const movement=(n:number|null|undefined)=>n==null||n===0?undefined:n>0?"up":"down";
 export function symbolIdentity(symbol:string,sec:Research|null|undefined){
   const profile=researchProfiles.find(p=>p.symbol===symbol);
