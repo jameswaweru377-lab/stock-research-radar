@@ -1028,6 +1028,7 @@ details.terminal-content-card { display: block; }
 .radar-stock-chart .radar-chart-drawing-deck { gap: 5px; padding: 6px; }
 
 @media (max-width: 760px) {
+  .radar-risk-collapse { width: 44px; height: 44px; }
   .terminal-movers-controls { align-items: stretch; flex-wrap: wrap; }
   .terminal-movers-search { flex: 1 1 100%; max-width: none; }
   .terminal-movers-search input { min-height: 44px; }
