@@ -183,7 +183,7 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
 
         </section>
       <details className="panel terminal-content-card"><summary>Research alerts</summary><ResearchAlerts mode="settings"/></details>
-      <details className="panel terminal-content-card"><summary>Background push</summary><WebPushControls /></details>
+      <details className="panel terminal-content-card" open><summary>Phone push device consent</summary><WebPushControls /></details>
       <details className="panel terminal-content-card"><summary>App and device</summary><PwaControls /></details>
       </>}
 
