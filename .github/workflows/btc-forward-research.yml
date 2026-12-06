@@ -1,0 +1,61 @@
+name: BTC forward research
+on:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: btc-forward-research
+  cancel-in-progress: false
+jobs:
+  collect-first:
+    runs-on: ubuntu-latest
+    timeout-minutes: 250
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Collect prospective BTC readings (first four hours)
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          BTC_FORWARD_PHASE: first
+        run: node scripts/research-btc-forward.mjs /tmp/btc-forward
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: btc-forward-checkpoint
+          path: /tmp/btc-forward/*.json
+          retention-days: 7
+          if-no-files-found: error
+  collect-rest:
+    needs: collect-first
+    runs-on: ubuntu-latest
+    timeout-minutes: 320
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: btc-forward-checkpoint
+          path: /tmp/btc-forward
+      - name: Complete eight-hour observations and outcome tail
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          BTC_FORWARD_PHASE: resume
+        run: node scripts/research-btc-forward.mjs /tmp/btc-forward
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: btc-forward-final
+          path: /tmp/btc-forward/*.json
+          retention-days: 7
+          if-no-files-found: error
