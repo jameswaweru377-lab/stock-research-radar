@@ -1,3 +1,4 @@
+param([switch]$SpyOnly)
 $ErrorActionPreference = 'Stop'
 foreach ($name in @('ALPACA_API_KEY','ALPACA_API_SECRET')) {
     $value = [Environment]::GetEnvironmentVariable($name,'User')
@@ -11,6 +12,11 @@ try {
     & node (Join-Path $PSScriptRoot 'research-sip-broad-develop.mjs') --self-test
     if ($LASTEXITCODE -ne 0) { throw 'Downloader self-test failed.' }
     $cache = Join-Path $env:USERPROFILE 'radar-research-cache'
+    if ($SpyOnly) {
+        & node (Join-Path $PSScriptRoot 'sip-four-year-cache.mjs') --build-spy $cache
+        if ($LASTEXITCODE -ne 0) { throw "SPY downloader exited with code $LASTEXITCODE" }
+        return
+    }
     & node (Join-Path $PSScriptRoot 'research-sip-broad-develop.mjs') --build-cache $cache
     if ($LASTEXITCODE -ne 0) { throw "Downloader exited with code $LASTEXITCODE" }
     & node (Join-Path $PSScriptRoot 'sip-four-year-cache.mjs') --rolling-universe $cache
