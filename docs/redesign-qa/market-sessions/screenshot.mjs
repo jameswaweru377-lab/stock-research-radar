@@ -17,7 +17,7 @@ try{
   await page.getByText("Sort by",{exact:true}).waitFor();
   if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth))throw Error("Filter panel overflow at "+width);
   await page.screenshot({path:`market-session-screenshots/${width}x${height}-filters.png`});
-  await page.getByText("LOCAL QA", {exact:false}).click();
+  await page.getByText("LOCAL QA · SYNTHETIC FIXTURE · NOT LIVE MARKET DATA", {exact:true}).click();
   await page.getByText("Sort by",{exact:true}).waitFor({state:"hidden",timeout:3000});
   await page.close();
  }
