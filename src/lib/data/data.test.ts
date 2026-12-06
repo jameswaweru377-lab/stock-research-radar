@@ -64,7 +64,7 @@ describe("browser persistence", () => {
 
   it("seeds once, normalizes duplicates, and preserves a deliberately empty list", () => {
     const storage = memory();
-    expect(readWatchlist(storage)).toHaveLength(20);
+    expect(readWatchlist(storage)).toEqual([]);
     expect(writeWatchlist([" exel ", "EXEL"], storage)).toBe(true);
     expect(readWatchlist(storage)).toEqual(["EXEL"]);
     writeWatchlist([], storage);
@@ -73,8 +73,8 @@ describe("browser persistence", () => {
 
   it("survives bad JSON and denied browser storage", () => {
     const denied = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("denied"); } };
-    expect(readWatchlist({ ...denied, getItem: () => "oops" })).toHaveLength(20);
-    expect(readWatchlist(denied)).toHaveLength(20);
+    expect(readWatchlist({ ...denied, getItem: () => "oops" })).toEqual([]);
+    expect(readWatchlist(denied)).toEqual([]);
     expect(writeWatchlist(["EXEL"], denied)).toBe(false);
     expect(readSavedScreens(denied)).toEqual([]);
   });

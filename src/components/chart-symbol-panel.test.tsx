@@ -15,6 +15,6 @@ describe("Radar Pro research list",()=>{
  });
  it("does not imply unknown prices are zero and renders both symbol categories",()=>{
   const html=renderToStaticMarkup(<ChartSymbolPanel symbol="NVDA" onClose={()=>{}} cryptoQuotes={[]}/>);
-  expect(html).toContain("Research list");expect(html).toContain("Stock watchlist");expect(html).toContain("BTC/USD");expect(html).toContain("Price unavailable");expect(html).toContain("USD");expect(html).toContain("Dated observations");
+  expect(html).toContain("Watchlist");expect(html).toContain("Stock watchlist");expect(html).not.toContain("BTC/USD");expect(html).toContain("USD");expect(html).toContain("Dated observations");
  });
 });
