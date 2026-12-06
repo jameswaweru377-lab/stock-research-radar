@@ -1,3 +1,4 @@
+"use client";
 import styles from "../../components/copilot/overview-copilot.module.css";
 import {OverviewCopilotReading} from "../../components/copilot/overview-copilot";
 import {OverviewAreaChart} from "../../components/overview-area-chart";
