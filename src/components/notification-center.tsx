@@ -9,6 +9,7 @@ import {
 } from "@/lib/notification-preferences";
 import { portfolioStorageKey } from "@/lib/paper-portfolio";
 import { nightlyReportEvent, nightlyReportStorageKey, readNightlyReport } from "@/lib/nightly-report";
+import { ServerNotificationInbox } from "./server-notification-inbox";
 import { WebPushControls } from "./web-push-controls";
 import {ChartPriceAlertList} from "./chart-price-alerts";
 import { ResearchAlerts } from "./research-alerts";
@@ -105,6 +106,7 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
       )}
       {message && <p className={styles.message} role="status">{message}</p>}
 
+      {!settings&&<ServerNotificationInbox/>}
       {!settings&&<ChartPriceAlertList/>}
       {!settings ? <>
         <section className={styles.inbox + " panel"} aria-labelledby="notice-heading">
