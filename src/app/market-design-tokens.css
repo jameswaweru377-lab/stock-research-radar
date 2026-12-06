@@ -219,3 +219,55 @@
 @media (max-width:1279px) {
  .radar-full-chart [data-full-workspace="true"] .radar-overflow-tools > * { display:block; }
 }
+
+/* Resizable Radar research widget. The widget is outside the interval-keyed plot,
+   so its one-minute risk reading does not remount on an interval change. */
+.radar-full-chart .radar-chart-panel { position:relative; }
+.radar-full-chart [data-full-workspace="true"] .radar-chart-workbench[data-side="true"] { grid-template-columns:minmax(0,1fr) var(--radar-widget-width,300px) 45px; }
+.radar-research-widget { position:absolute; top:38px; right:45px; height:calc(100dvh - 38px); z-index:12; background:var(--panel); border-inline:1px solid var(--line); display:flex; flex-direction:column; min-width:0; font-size:14px; }
+.radar-widget-width-handle { position:absolute; top:0; bottom:0; left:-4px; width:8px; cursor:ew-resize; z-index:2; touch-action:none; }
+.radar-widget-divider { height:5px; flex:none; background:var(--line); cursor:ns-resize; touch-action:none; }
+.radar-widget-watch,.radar-widget-detail { display:flex; flex-direction:column; min-height:38px; min-width:0; overflow:hidden; }
+.radar-widget-detail { flex:1; }
+.radar-widget-watch > header,.radar-widget-detail > header { flex:none; display:flex; align-items:center; justify-content:space-between; min-height:38px; padding:0 8px; border-bottom:1px solid var(--line); font-weight:600; }
+.radar-widget-watch > header > div { display:flex; align-items:center; gap:8px; }
+.radar-widget-watch > header :is(button,a,summary),.radar-widget-detail > header :is(button,a) { display:inline-flex; min-height:30px; align-items:center; gap:4px; padding:0 4px; border-radius:6px; }
+.radar-widget-watch > header svg { width:20px;height:20px; }
+.radar-widget-watch > header details > form { position:absolute; top:38px; right:8px; z-index:5; background:var(--panel); border:1px solid var(--line); padding:12px; display:grid; gap:8px; border-radius:8px; }
+.radar-widget-watch > header input { border:1px solid var(--line); background:var(--surface); width:100%; padding:4px; }
+.radar-widget-watch-scroll,.radar-widget-detail-body { overflow:auto; min-height:0; scrollbar-width:thin; }
+.radar-panel-watch-row { display:grid; grid-template-columns:minmax(66px,1fr) minmax(56px, .9fr) minmax(40px,.68fr) minmax(47px,.76fr); gap:3px; align-items:center; min-height:31px; padding:0 6px; border-bottom:1px solid var(--line); font-size:14px; font-variant-numeric:tabular-nums; text-align:right; }
+.radar-panel-watch-row > :first-child { display:flex; min-width:0; align-items:center; text-align:left; gap:4px; }
+.radar-panel-watch-row > :not(:first-child) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.radar-panel-watch-row b { font-weight:600; }
+.radar-panel-watch-row[aria-current="page"] { background:var(--accent-tint); box-shadow:inset 2px 0 var(--accent); }
+.radar-panel-watch-row:hover { background:var(--surface); }
+.radar-watch-col-head { position:sticky;top:0;z-index:1;background:var(--panel);color:var(--sub);font-size:12px; }
+.radar-widget-watch-scroll details > summary { padding:6px 8px; font-size:12px; color:var(--sub); cursor:pointer; }
+.radar-widget-pages { display:flex; align-items:center; justify-content:center; gap:12px; padding:4px; }
+.radar-mini-crypto { display:inline-grid; place-items:center; flex:0 0 18px; height:18px; border-radius:50%; background:var(--accent-tint); color:var(--accent); }
+.radar-widget-detail-body { display:grid; align-content:start; gap:8px; padding:12px; }
+.radar-widget-symbol { display:flex; align-items:center; gap:8px; font-weight:600; }
+.radar-widget-detail-body > section { padding-top:8px; border-top:1px solid var(--line); }
+.radar-widget-detail-body h3 { font-size:16px; font-weight:600; margin-bottom:8px; }
+.radar-widget-price { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px; font-size:13px; }
+.radar-widget-price strong { font-size:28px; font-weight:600; line-height:1.2; }
+.radar-symbol-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.radar-symbol-facts dt { font-size:12px; color:var(--sub); }
+.radar-symbol-facts dd { font-size:14px; font-weight:600; overflow-wrap:anywhere; }
+.radar-performance-chips { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
+.radar-performance-chips > div { display:grid; text-align:center; padding:6px; border:1px solid var(--line); border-radius:6px; }
+.radar-performance-chips > small { grid-column:1/-1; font-size:12px; }
+.radar-widget-detail-body .radar-before-you-buy { padding:10px; border-radius:8px; background:var(--surface); }
+.radar-widget-detail-body .radar-before-you-buy-header h2 { font-size:16px; }
+.radar-research-widget [data-brand] { border-radius:50%; }
+@media(max-width:1023px){
+ .radar-full-chart [data-full-workspace="true"] .radar-chart-workbench[data-side="true"] { grid-template-columns:minmax(0,1fr) 45px; }
+ .radar-widget-spacer { display:none; }
+ .radar-research-widget { position:fixed; width:min(370px,calc(100vw - 45px)) !important; height:calc(100dvh - 38px); right:45px; top:38px; z-index:40; box-shadow:0 0 24px #0005; }
+ .radar-widget-width-handle { display:none; }
+}
+@media(max-width:600px) {
+ .radar-full-chart [data-full-workspace="true"] .radar-chart-workbench[data-side="true"] { grid-template-columns:minmax(0,1fr) 38px; }
+ .radar-research-widget { right:38px; width:calc(100vw - 38px) !important; }
+}
