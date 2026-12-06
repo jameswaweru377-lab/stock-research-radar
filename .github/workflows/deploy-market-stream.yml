@@ -7,6 +7,10 @@ on:
       - ".github/workflows/deploy-market-stream.yml"
   workflow_dispatch:
     inputs:
+      deploy_listings_for_bootstrap:
+        description: "Deploy listings Worker only (draft #172 bootstrap)"
+        type: boolean
+        default: false
       plumbing_test:
         description: "Run the 60-minute test-only crypto plumbing check"
         type: boolean
@@ -18,7 +22,12 @@ on:
 permissions:
   contents: read
 jobs:
+  listings-bootstrap:
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy_listings_for_bootstrap && github.ref == 'refs/heads/fix/market-listings-snapshot'
+    uses: ./.github/workflows/deploy-market-listings.yml
+    secrets: inherit
   deploy:
+    if: ${{ !inputs.deploy_listings_for_bootstrap }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:

@@ -73,7 +73,7 @@ export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true
       <td className="terminal-market-action-cell">{normalizeSymbol(row.symbol)?<Link href={"/portfolio?symbol="+encodeURIComponent(row.symbol)} prefetch={false} className="terminal-market-trade" aria-label={"Paper trade "+row.symbol} title="Paper trade"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V4h6v3M4 12h16m-8 0v4"/></svg></Link>:null}</td>
     </tr>;
    })}</tbody>
-  </table></div>:<p className="studio-empty">No matching listings available.</p>}
+  </table></div>:snapshotOnly&&!asOf?null:<p className="studio-empty">No matching listings available.</p>}
   {total>0&&<nav className="flex flex-wrap items-center justify-between gap-2" aria-label="Market listing pages"><span className="studio-meta">{(page-1)*MARKET_PAGE_SIZE+1}–{Math.min(page*MARKET_PAGE_SIZE,total)} of {total.toLocaleString("en-US")}</span><div className="flex items-center gap-2">{page>1&&<Link href={pageLink(page-1,query,extended)} prefetch={false} className="control">Previous</Link>}<span>Page {page} of {pages}</span>{page<pages&&<Link href={pageLink(page+1,query,extended)} prefetch={false} className="control">Next</Link>}</div></nav>}
  </section>;
 }

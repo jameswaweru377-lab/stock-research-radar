@@ -52,7 +52,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
     const q=typeof raw.q==="string"?raw.q.trim().slice(0,80):"";
     const snapshot=await readListingPage(q,Number(raw.page??1));
     const listings={rows:snapshot?.rows??[],page:snapshot?.page??1,pages:snapshot?.pages??1,total:snapshot?.matches??0};
-    const reason=!snapshot?"Completed-session snapshot unavailable. No live provider fallback is used.":
+    const reason=!snapshot?"Listings are being prepared. Please check again shortly.":
       extended?"Extended-hours prices are unavailable in the completed-session snapshot. Use individual charts or Market Movers for extended observations.":snapshot.session!==expected?"Latest completed-session snapshot is pending; showing the previous successful session.":undefined;
     return <div className="terminal-markets space-y-3">
       <h1 className="sr-only">Markets</h1>
@@ -115,7 +115,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
 
       {preset.unavailable ? <p className={styles.message} role="status">{preset.unavailable}</p> :
         <>
-          {(!snapshot||snapshot.session!==expected) && <p className={styles.message} role="status">{snapshot?"Latest snapshot pending; showing previous successful session.":"Completed-session snapshot unavailable."}</p>}
+          {(!snapshot||snapshot.session!==expected) && <p className={styles.message} role="status">{snapshot?"Latest snapshot pending; showing previous successful session.":"Listings are being prepared."}</p>}
           {view.note && <p className={styles.message}>{view.note}</p>}
           {view.financial && <p className={styles.message}>{snapshot?.financialAvailable
             ? "SEC financial evidence is available as issuers complete screening. Dates refer to the latest evidence period."
@@ -133,7 +133,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
                 {view.financial && <td>{row.financial?.asOf ?? "—"}</td>}
               </tr>)}</tbody>
             </table>
-          </div> : <p className={styles.message} role="status">{!snapshot ? "Listing data is unavailable." : "No covered listings match these filters."}</p>}
+          </div> : <p className={styles.message} role="status">{!snapshot ? "Listings are being prepared." : "No covered listings match these filters."}</p>}
         </>}
 
       <footer className={styles.footer}>

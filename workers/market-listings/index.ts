@@ -1,3 +1,4 @@
+import {WorkerEntrypoint} from "cloudflare:workers";
 import {timingSafeEqual} from "node:crypto";
 import {buildSnapshot,type Env} from "./snapshot";
 import {publishSnapshot,readHead,readSnapshot,type SnapshotBucket} from "./store";
@@ -26,10 +27,19 @@ const worker = {
    try{return json(await refresh(env));}catch(error){console.error("market-listings refresh failed",error instanceof Error?error.message:"Unknown error");return json({status:"unavailable"},503);}
   }
   if(url.pathname!=="/listings"||request.method!=="GET")return json({status:"not found"},404);
-  if(!authorized(request,env.MARKET_LISTINGS_SNAPSHOT_TOKEN))return json({status:"unauthorized"},401);
+  if(!authorized(request,env.MARKET_LISTINGS_HEALTH_TOKEN))return json({status:"unauthorized"},401);
   try{const result=await readSnapshot(env.LISTINGS,url.searchParams);return result?json(result):json({status:"unavailable"},503);}
   catch{return json({status:"unavailable"},503);}
  }
 };
 
+// Named entrypoint is reachable exclusively via service binding, not workers.dev.
+export class ListingsReader extends WorkerEntrypoint<Bindings>{
+ async fetch(request:Request){
+  const url=new URL(request.url);
+  if(url.pathname!=="/listings"||request.method!=="GET")return json({status:"not found"},404);
+  try{const result=await readSnapshot(this.env.LISTINGS,url.searchParams);return result?json(result):json({status:"preparing"},503);}
+  catch{return json({status:"preparing"},503);}
+ }
+}
 export default worker;

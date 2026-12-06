@@ -18,7 +18,7 @@ export async function runHealth({base="https://stock-research-radar.jameswaweru3
    }
    if(status!==200)reason=`HTTP ${status}`;
    if(/(?:Error\s*1102|Worker exceeded resource limits|exceeded resource limits)/i.test(body))reason="Cloudflare 1102/resource limits";
-   if(path.startsWith("/market-analysis")&&/Completed-session snapshot unavailable|Listing data is unavailable\./i.test(body))reason="Listing snapshot unavailable";
+   if(path.startsWith("/market-analysis")&&/Listings are being prepared|Completed-session snapshot unavailable|Listing data is unavailable\./i.test(body))reason="Listing snapshot unavailable";
   }catch(error){reason=error?.name==="TimeoutError"||error?.name==="AbortError"?"Timeout >2s":"Request failure";}
   const ms=Math.round(clock()-started);if(ms>limit&&!reason)reason="Latency >2s";
   const result={pass,path,status,ms,ok:!reason,reason};results.push(result);log(JSON.stringify(result));
