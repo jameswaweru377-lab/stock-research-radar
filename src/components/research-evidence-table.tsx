@@ -6,6 +6,8 @@ import { CompanyLogo } from "./company-logo";
 import type { StockSummary } from "../lib/data/types";
 import type { CompanyResearch, StudioSnapshot } from "../lib/studio/types";
 import { researchPriority } from "../lib/studio/workspace-evidence";
+import {formatSessionChange} from "../lib/market/display-session-change";
+import {useSessionQuoteReading} from "./use-session-quotes";
 import { percent, usd } from "../lib/data/format";
 import { WatchlistButton } from "./watchlist-button";
 import { WorkspaceChart } from "./workspace-chart";
@@ -43,10 +45,11 @@ export function EvidenceSummary({ stocks, reading, title }: { stocks: StockSumma
 export function ResearchEvidenceTable({ stocks, reading, filter="all", rankFirst=false, saved=false }: { stocks: StockSummary[]; reading: EvidenceReading; filter?: EvidenceFilter; rankFirst?: boolean; saved?: boolean }) {
   const rows = evidenceRows(stocks, reading, filter, rankFirst);
   const {currency, format} = useCurrency();
+  const {candleChanges}=useSessionQuoteReading(saved ? rows.map(row=>row.stock.symbol) : []);
   if (!rows.length) return <p className="panel studio-card" role="status">No companies match these filters.</p>;
   return <div className="panel studio-scroll" tabIndex={0} role="region" aria-label={saved ? "Saved company evidence" : "Company research evidence"} data-saved={saved || undefined}>
     <table className="data-table studio-evidence-table">
-      <thead><tr>{["Company", "Research priority", saved ? `Price (${currency})` : "Price (USD)", "1Y price return", "Financial health", "Valuation", "Evidence / what to review", "Watchlist"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+      <thead><tr>{["Company", "Research priority", saved ? `Price (${currency})` : "Price (USD)", ...(saved?["Session change"]:[]), "1Y price return", "Financial health", "Valuation", "Evidence / what to review", "Watchlist"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
       <tbody>{rows.map(({ stock, company, score, status }) => {
         const p = company?.performance;
         const returnEvidence = stock.return1y.data !== null ? stock.return1y : null;
@@ -54,11 +57,13 @@ export function ResearchEvidenceTable({ stocks, reading, filter="all", rankFirst
         const returnStatus = returnEvidence?.status ?? p?.status;
         const quote = stock.price.data !== null ? stock.price : null;
         const f = company?.fundamentals;
-        const price = quote?.data ?? p?.latestClose ?? null;
+        const candle=candleChanges[stock.symbol];
+        const price = candle?.close ?? quote?.data ?? p?.latestClose ?? null;
         return <tr key={stock.symbol}>
           <th scope="row"><div className="studio-company-name"><CompanyLogo symbol={stock.symbol} size={saved ? 24 : 36}/><div><Link href={"/stocks/" + stock.symbol} className="studio-link">{stock.symbol}</Link><strong>{stock.name}</strong><p>{stock.sector} · {stock.industry}</p></div></div></th>
           <td><span className="studio-chip" data-tone={score !== null ? "positive" : status === "review" ? "warning" : undefined}>{score !== null ? Math.round(score) + " / 100" : status === "review" ? "Paused" : "Not scored"}</span></td>
-          <td><span className="studio-numeric">{saved && price !== null ? format(price) : usd(price)}</span><p className="studio-meta">{quote ? "IEX trade · "+(quote.asOf ? new Date(quote.asOf).toLocaleString("en-KE",{timeZone:"Africa/Nairobi",dateStyle:"short",timeStyle:"short"})+" EAT" : "Date unavailable") : p?.asOf ? "Daily close · "+p.asOf : "No completed close"}{(quote?.status ?? p?.status) === "stale" ? " · Stale" : ""}</p></td>
+          <td><span className="studio-numeric">{saved && price !== null ? format(price) : usd(price)}</span><p className="studio-meta">{candle ? (candle.feed==="IEX"?"IEX candle":"15-min delayed SIP candle")+" · "+new Date(candle.asOf).toLocaleString("en-KE",{timeZone:"Africa/Nairobi",dateStyle:"short",timeStyle:"short"})+" EAT" : quote ? "IEX trade · "+(quote.asOf ? new Date(quote.asOf).toLocaleString("en-KE",{timeZone:"Africa/Nairobi",dateStyle:"short",timeStyle:"short"})+" EAT" : "Date unavailable") : p?.asOf ? "Daily close · "+p.asOf : "No completed close"}{(quote?.status ?? p?.status) === "stale" ? " · Stale" : ""}</p></td>
+          {saved&&<td className="studio-numeric" data-tone={candle ? candle.percent>0?"positive":candle.percent<0?"negative":undefined : undefined}>{formatSessionChange(candle?.percent)}</td>}
           <td><span className="studio-numeric" data-tone={returnStatus === "ok" && change !== null ? change > 0 ? "positive" : change < 0 ? "negative" : undefined : undefined}>{percent(change)}</span>{p && <WorkspaceChart spark label={stock.symbol + " dated closes"} points={p.points.map(point => ({ date: point.date, value: point.close }))}/>}<p className="studio-meta">{returnStatus === "stale" ? "Stale · " : ""}Split-adjusted · {returnEvidence?.asOf ?? p?.asOf ?? "No session"}</p></td>
           <td><span className="studio-chip" data-tone={f?.financialHealth === "Strong" || f?.financialHealth === "Healthy" ? "positive" : f?.financialHealth === "Weak" ? "negative" : f?.financialHealth === "Mixed" ? "warning" : undefined}>{f?.financialHealth ?? "Unassessed"}</span></td>
           <td><span className="studio-chip">{f?.valuation ?? "Unassessed"}</span></td>

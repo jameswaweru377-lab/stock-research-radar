@@ -8,8 +8,10 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const symbols = parseMarketSymbols(url.searchParams.get("symbols"));
   if (!symbols) return NextResponse.json({ status: "error", reason: "Provide 1–30 valid comma-separated stock symbols." }, { status: 400 });
+  const feedParam = url.searchParams.get("chartFeed");
+  const chartFeed = privateEnabled() && symbols.length === 1 && (feedParam === "iex" || feedParam === "delayed_sip") ? feedParam : undefined;
   try {
-    const snapshots = await getAlpacaSnapshots(symbols);
+    const snapshots = chartFeed ? await getAlpacaSnapshots(symbols, chartFeed) : await getAlpacaSnapshots(symbols);
     // Enriched market observations are personal-use only; the private proxy authorizes the owner.
     const feeds=[...new Set(Object.values(snapshots).map(quote=>quote.marketEvidence?.feed??"unknown"))];
     const feed=feeds.length===1?feeds[0]:"mixed";

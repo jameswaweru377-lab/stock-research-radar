@@ -37,10 +37,12 @@ export function companyLogoUrl(symbol: string): string | null {
 export function CompanyLogo({symbol,size=28,className=""}:{symbol:string;size?:number;className?:string}) {
   const url = companyLogoUrl(symbol);
   const [failedUrl,setFailedUrl] = useState<string|null>(null);
-  const visible = !!url && failedUrl !== url;
+  const [loadedUrl,setLoadedUrl] = useState<string|null>(null);
+  const canLoad = !!url && failedUrl !== url;
+  const visible = canLoad && loadedUrl === url;
   return <span className={`${styles.logo} ${className}`} style={{width:size,height:size,flexBasis:size}} aria-hidden="true" data-brand={visible ? "image" : "fallback"}>
     <span className={styles.initial}>{symbol.trim().slice(0,2).toUpperCase()}</span>
     {/* eslint-disable-next-line @next/next/no-img-element -- public external favicon, no image optimization or server proxy */}
-    {visible && <img src={url} alt="" width={size} height={size} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setFailedUrl(url)}/>}
+    {canLoad && <img src={url} alt="" width={size} height={size} loading="lazy" decoding="async" referrerPolicy="no-referrer" ref={img=>{if(img?.complete && img.naturalWidth>0)setLoadedUrl(url);}} onLoad={()=>setLoadedUrl(url)} onError={()=>setFailedUrl(url)}/>}
   </span>;
 }

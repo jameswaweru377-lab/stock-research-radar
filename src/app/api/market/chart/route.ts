@@ -18,11 +18,11 @@ async function read(symbol:string,interval:string,range:string){
  const sessionDate=today??previousMarketSessionDate(now);
  const feeds=["overnight"].includes(state)?["boats","delayed_sip","iex"]:
   state==="pre-market"||state==="after-hours"||state==="closed"?["delayed_sip","iex"]:["iex","delayed_sip"];
- const endTime=feeds[0]==="boats"?new Date(now.valueOf()-15*60_000):now;
  let lastError:Error|null=null;
  for(const feed of feeds){
   try{
    const url=new URL("https://data.alpaca.markets/v2/stocks/"+encodeURIComponent(symbol)+"/"+(fast?"trades":"bars"));
+   const endTime=feed==="boats"||feed==="delayed_sip"?new Date(now.valueOf()-15*60_000):now;
    const params={feed,start:new Date(now.valueOf()-days*86400000).toISOString(),end:endTime.toISOString(),limit:fast?"10000":"2000",sort:"desc",...(!fast?{timeframe,adjustment:"split"}:{})};
    for(const [k,v] of Object.entries(params))url.searchParams.set(k,v);
    const response=await fetchWithoutRedirect(url,{headers:{"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret,Accept:"application/json"},signal:AbortSignal.timeout(10000),cache:"no-store"});
@@ -37,6 +37,7 @@ async function read(symbol:string,interval:string,range:string){
    let bars=interval.endsWith("R")?rangeTradeBars(trades,interval):fast?aggregateTrades(trades,interval):parseBars(payload.bars);
    if(interval==="2d")bars=twoDayBars(bars);
    if(range==="1d"&&!fast&&!interval.endsWith("d"))bars=bars.filter(b=>inSession(b.timestamp));
+   if (!bars.length) { lastError = Error("No chart candles available from "+feed+"."); continue; }
    return {status:"ok",bars:bars.slice(-1000),...(fast?{trades}:{}),sessionDate,sessionState:state,feed,
     source:feed==="iex"?"Alpaca IEX":feed==="delayed_sip"?"Alpaca consolidated SIP · up to 15-minute delay":"Alpaca BOATS overnight · 15-minute delayed history",
     delay:feed==="iex"?"IEX venue feed":feed==="delayed_sip"?"up to 15 minutes":"15-minute delayed historical data",
@@ -48,7 +49,7 @@ async function read(symbol:string,interval:string,range:string){
  }
  throw lastError??new Error("Provider chart data unavailable.");
 }
-const cached=unstable_cache(read,["owner-chart-v2"],{revalidate:2});
+const cached=unstable_cache(read,["owner-chart-v3"],{revalidate:2});
 export async function GET(request:Request){
  const url=new URL(request.url),site=request.headers.get("sec-fetch-site"),origin=request.headers.get("origin");
  if(!privateEnabled()||(site!==null&&site!=="same-origin"&&site!=="none")||(origin&&origin!==url.origin))return unavailable("Chart access is not authorized.",403);

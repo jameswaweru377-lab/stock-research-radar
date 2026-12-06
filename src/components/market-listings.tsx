@@ -9,10 +9,10 @@ import type {AlpacaMarketEvidence} from "../lib/market/alpaca";
 import type {SessionQuote} from "../lib/market/session-quote";
 const time=(value:string)=>new Date(value).toLocaleString("en-KE",{timeZone:"Africa/Nairobi",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})+" EAT";
 const volume = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
-const pct=(value:number)=> (value>0?"+":"")+value.toFixed(2)+"%";
+import {formatSessionChange,snapshotCandleChange} from "../lib/market/display-session-change";
 type Props={rows:MarketListing[];page:number;pages:number;total:number;query:string;sessionOpen?:boolean;extended?:boolean;catalogCount?:number;source?:string;reason?:string};
 function pageLink(page:number,query:string,extended:boolean){return "/market-analysis?"+new URLSearchParams({mode:extended?"extended":"regular",page:String(page),...(query?{q:query}:{})}).toString();}
-export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true,extended=false,catalogCount,source,reason,quotes,snapshots={}}:{quotes:Record<string,SessionQuote>;snapshots?:Record<string,AlpacaMarketEvidence>}&Props){
+export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true,extended=false,catalogCount,source,reason,quotes,snapshots={},candleChanges={}}:{candleChanges?:Record<string,NonNullable<ReturnType<typeof snapshotCandleChange>>>;quotes:Record<string,SessionQuote>;snapshots?:Record<string,AlpacaMarketEvidence>}&Props){
  const {format}=useCurrency();
  return <section className="panel studio-card" aria-labelledby="market-listings">
   <div className="studio-card-title"><div><h2 id="market-listings">US market listings</h2><p className="studio-meta">{total.toLocaleString("en-US")} matching listings{catalogCount!==undefined?" · "+catalogCount.toLocaleString("en-US")+" in directory":""}{source&&<> · {source}</>}</p></div><span className="studio-chip">{extended ? "Extended hours · latest observations" : sessionOpen ? "Latest market data" : "Last available market data"}</span></div>
@@ -21,9 +21,7 @@ export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true
   {rows.length?<div className="studio-scroll" tabIndex={0} role="region" aria-label="US market listings and paper trades"><table className="data-table">
    <thead><tr>
     <th scope="col">Symbol</th><th scope="col">Name</th><th scope="col">{extended?"Extended price":"Price"}</th>
-    <th scope="col">Change % <details className="terminal-column-help"><summary aria-label="How change is calculated">ⓘ</summary><span>{extended
-      ? "Change from the provider’s reference close. Pre-market and after-hours SIP data may be delayed. Overnight midpoints are indicative."
-      : "Regular-session price versus the provider’s previous daily close. When closed, the latest observed daily close is compared with the preceding close where available."}</span></details></th>
+    <th scope="col">Change % <details className="terminal-column-help"><summary aria-label="How change is calculated">ⓘ</summary><span>Latest verified candle compared with the previous trading session’s close from the same feed.</span></details></th>
     {!extended&&<th scope="col">Daily volume</th>}<th scope="col">Observed</th><th scope="col">Paper portfolio</th>
    </tr></thead>
    <tbody>{rows.map(row=>{
@@ -34,24 +32,23 @@ export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true
     const extendedQuote=q && (q.session === "pre-market" || q.session === "after-hours" || q.session === "overnight") ? q : null;
     const observation=extendedQuote ?? extendedTrade;
     const daily=snapshot?.feed!=="overnight"?snapshot?.dailyBar:null;
-    const previous=snapshot?.previousDailyBar;
     const currentRegular = sessionOpen && (!q?.session || q.session==="regular") ? q : null;
     const lastRegularTrade = !sessionOpen && (!q?.session || q.session==="regular") ? q : null;
-    const completedChange = daily && previous && previous.close>0 ? (daily.close/previous.close-1)*100 : null;
+    const candle=candleChanges[row.symbol];
+    const verified=candle && snapshot?.minuteBar && (extended ? ["pre-market","after-hours"].includes(snapshot.minuteBar.session) : snapshot.minuteBar.session==="regular") ? candle : null;
     const observedPrice = extended ? observation?.price : currentRegular?.price ?? daily?.close ?? lastRegularTrade?.price;
-    const change = extended ? extendedQuote?.changePercent ?? null
-      : currentRegular ? currentRegular.changePercent : daily ? completedChange : lastRegularTrade?.changePercent ?? null;
-    const observedAt = extended ? observation?.asOf : currentRegular?.asOf ?? daily?.asOf ?? lastRegularTrade?.asOf;
-    const dailyOnly = !extended && !currentRegular && Boolean(daily);
+    const change=verified?.percent??null;
+    const observedAt = verified?.asOf ?? (extended ? observation?.asOf : currentRegular?.asOf ?? daily?.asOf ?? lastRegularTrade?.asOf);
+    const dailyOnly = !verified && !extended && !currentRegular && Boolean(daily);
     const feed=extendedQuote?.feed ?? snapshot?.feed ?? q?.feed;
     const feedLabel=feed === "delayed_sip" ? "Delayed SIP" : feed === "overnight" ? "Overnight feed" : feed ? "IEX" : null;
-    const indicative=extended && extendedQuote?.priceKind === "indicative-midpoint";
+    const indicative=!verified && extended && extendedQuote?.priceKind === "indicative-midpoint";
     const stale=extended ? observation?.status==="stale" : !sessionOpen || currentRegular?.status==="stale";
     return <tr key={row.symbol}>
       <th scope="row"><Link href={"/chart/"+encodeURIComponent(row.symbol)} prefetch={false} className="flex items-center gap-2"><CompanyLogo symbol={row.symbol} size={26}/><strong>{row.symbol}</strong></Link></th>
       <td title={row.exchange}>{row.name}</td>
-      <td className="tabular-nums">{observedPrice!=null?format(observedPrice):"—"}{indicative&&<small className="muted block">Indicative midpoint</small>}</td>
-      <td className="studio-numeric" data-tone={change===null?undefined:change>0?"positive":change<0?"negative":undefined}>{change!==null?pct(change):"—"}</td>
+      <td className="tabular-nums">{verified ? format(verified.close) : observedPrice!=null?format(observedPrice):"—"}{indicative&&<small className="muted block">Indicative midpoint</small>}</td>
+      <td className="studio-numeric" data-tone={change===null?undefined:change>0?"positive":change<0?"negative":undefined}>{formatSessionChange(change)}</td>
       {!extended&&<td>{daily?.volume!=null?volume.format(daily.volume):"—"}</td>}
       <td>{observedAt?<><time dateTime={observedAt}>{dailyOnly?new Date(observedAt).toLocaleDateString("en-KE",{timeZone:"America/New_York",month:"short",day:"numeric"}):time(observedAt)}</time>
         <small className="muted block">{[extended?observation?.session:null,feedLabel,stale?"Last known":null].filter(Boolean).join(" · ")}</small></>:"—"}</td>
@@ -63,6 +60,6 @@ export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true
  </section>;
 }
 export function MarketListings(props:Props){
- const {quotes,snapshots}=useSessionQuoteReading(props.rows.map(row=>row.symbol),60_000);
- return <MarketListingsView {...props} quotes={quotes} snapshots={snapshots}/>;
+ const {quotes,snapshots,candleChanges}=useSessionQuoteReading(props.rows.map(row=>row.symbol),60_000);
+ return <MarketListingsView {...props} quotes={quotes} snapshots={snapshots} candleChanges={candleChanges}/>;
 }
