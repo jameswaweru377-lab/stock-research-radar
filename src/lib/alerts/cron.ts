@@ -1,12 +1,13 @@
 import {notificationConfig,notificationRpc,sendTelegram,telegramConfigured,type AlertRow} from "./delivery";
 import {candidates,defaults,parseSettings,quiet,digestSlot,type Snapshot,type History} from "./engine";
 import {marketSessionState,marketSessionTradingDate,previousMarketSessionDate} from "../studio/market-session";
+import {sendAlertPush,pushConfiguration} from "../studio/web-push-server";
 import {fetchWithoutRedirect} from "../fetch-without-redirect";
 type Env=Record<string,string|undefined>;
 type Binding={fetch(request:Request):Promise<Response>};
-export async function engineRpc(env:Env,action:string,data:unknown=null,fetcher:typeof fetch=fetch){
+export async function engineRpc(env:Env,action:string,data:unknown=null,fetcher:typeof fetch=fetch,rpcName="radar_notification_engine"){
  const cfg=notificationConfig(env);if(!cfg)throw Error("Notification storage unavailable");
- const r=await fetchWithoutRedirect(cfg.base+"/rest/v1/rpc/radar_notification_engine",{method:"POST",headers:{apikey:cfg.key,"Content-Type":"application/json"},body:JSON.stringify({p_token:cfg.token,p_owner:cfg.owner,p_action:action,p_data:data}),signal:AbortSignal.timeout(6000),cache:"no-store"},fetcher);
+ const r=await fetchWithoutRedirect(cfg.base+"/rest/v1/rpc/"+rpcName,{method:"POST",headers:{apikey:cfg.key,"Content-Type":"application/json"},body:JSON.stringify({p_token:cfg.token,p_owner:cfg.owner,p_action:action,p_data:data}),signal:AbortSignal.timeout(6000),cache:"no-store"},fetcher);
  if(!r.ok){await r.body?.cancel();throw Error("Notification engine storage unavailable")}
  return r.json();
 }
@@ -45,6 +46,14 @@ export async function runAlerts(now:Date,env:Env,binding:Binding|undefined,fetch
    const result=await sendTelegram(claim,env,counted);
    if(result==="Sent")await notificationRpc(env,"telegram-delivered",{p_id:claim.id},counted);
    else await engineRpc(env,"failed",{id:claim.id},counted);
+  }
+  if(pushConfiguration(env)){
+   for(let i=0;i<15;i++){
+    const claim=await engineRpc(env,"claim",{limit:settings.dailyLimit,quiet:quiet(now,settings)||!settings.phonePush},counted,"radar_notification_push_claim") as (AlertRow&{id:string;created_at:string})|null;
+    if(!claim)break;
+    const status=await sendAlertPush(claim,{env,fetcher:counted});
+    await engineRpc(env,"result",{id:claim.id,status:status.toLowerCase()},counted,"radar_notification_push_claim");
+   }
   }
   return {alerts:alerts.length,requests};
  }finally{log("Radar alerts cron",{durationMs:Date.now()-start,subrequests:requests})}
