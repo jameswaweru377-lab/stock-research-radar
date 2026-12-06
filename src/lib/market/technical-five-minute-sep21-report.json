@@ -1,0 +1,1951 @@
+{
+  "version": "five-minute-research-v1",
+  "feed": "Alpaca native IEX 5-minute bars, split adjusted",
+  "dates": [
+    "2026-09-21",
+    "2026-09-22",
+    "2026-09-23",
+    "2026-09-24",
+    "2026-09-25",
+    "2026-09-28",
+    "2026-09-29",
+    "2026-09-30",
+    "2026-10-01",
+    "2026-10-02"
+  ],
+  "holdout": [
+    "2026-09-28",
+    "2026-09-29",
+    "2026-09-30",
+    "2026-10-01",
+    "2026-10-02"
+  ],
+  "symbols": [
+    "AFRM",
+    "ARM",
+    "AVGO",
+    "BAC",
+    "BILI",
+    "C",
+    "COIN",
+    "CVNA",
+    "CVX",
+    "DIS",
+    "DKNG",
+    "HOOD",
+    "INTC",
+    "JD",
+    "JPM",
+    "LYFT",
+    "MSTR",
+    "MU",
+    "NIO",
+    "PDD",
+    "PYPL",
+    "RDDT",
+    "SHOP",
+    "SMCI",
+    "TGT",
+    "TSM",
+    "UBER",
+    "WMT",
+    "XOM",
+    "XYZ"
+  ],
+  "stockSessions": 300,
+  "observedBars": 23228,
+  "expectedBars": 23400,
+  "horizonMinutes": 60,
+  "assumedSpreadBps": 20,
+  "results": [
+    {
+      "model": "momentum-baseline",
+      "set": "development",
+      "costBpsPerSide": 12,
+      "entries": 278,
+      "observations": 234,
+      "winRatePct": 26.923076923076923,
+      "expectancyPct": -0.34336661503892024,
+      "profitFactor": 0.2966471743026739,
+      "fast": {
+        "entries": 210,
+        "observations": 188,
+        "winRatePct": 25,
+        "expectancyPct": -0.37534835453116705,
+        "profitFactor": 0.29086920371994374
+      },
+      "other": {
+        "entries": 68,
+        "observations": 46,
+        "winRatePct": 34.78260869565217,
+        "expectancyPct": -0.2126586362445193,
+        "profitFactor": 0.33569255054107433
+      },
+      "byDirection": {
+        "bullish": {
+          "entries": 127,
+          "observations": 107,
+          "winRatePct": 29.906542056074766,
+          "expectancyPct": -0.29870431603194186,
+          "profitFactor": 0.3691040159392788
+        },
+        "bearish": {
+          "entries": 151,
+          "observations": 127,
+          "winRatePct": 24.409448818897637,
+          "expectancyPct": -0.38099548113141335,
+          "profitFactor": 0.23890944517492246
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 158,
+          "observations": 137,
+          "winRatePct": 25.547445255474454,
+          "expectancyPct": -0.36744887716245644,
+          "profitFactor": 0.2727662321604541
+        },
+        "thin": {
+          "entries": 120,
+          "observations": 97,
+          "winRatePct": 28.8659793814433,
+          "expectancyPct": -0.30935352317371906,
+          "profitFactor": 0.3333713523360036
+        }
+      },
+      "byDate": {
+        "2026-09-21": {
+          "entries": 51,
+          "observations": 43,
+          "winRatePct": 32.55813953488372,
+          "expectancyPct": -0.31478000299044473,
+          "profitFactor": 0.34716217993671866
+        },
+        "2026-09-22": {
+          "entries": 60,
+          "observations": 50,
+          "winRatePct": 30,
+          "expectancyPct": -0.3182112918997097,
+          "profitFactor": 0.3250589872497578
+        },
+        "2026-09-23": {
+          "entries": 56,
+          "observations": 49,
+          "winRatePct": 22.448979591836736,
+          "expectancyPct": -0.42711116688369893,
+          "profitFactor": 0.18751601631157933
+        },
+        "2026-09-24": {
+          "entries": 64,
+          "observations": 52,
+          "winRatePct": 28.846153846153847,
+          "expectancyPct": -0.2245958012011432,
+          "profitFactor": 0.5002321598769947
+        },
+        "2026-09-25": {
+          "entries": 47,
+          "observations": 40,
+          "winRatePct": 20,
+          "expectancyPct": -0.45735635889429976,
+          "profitFactor": 0.12052474425302008
+        }
+      }
+    },
+    {
+      "model": "momentum-baseline",
+      "set": "holdout",
+      "costBpsPerSide": 12,
+      "entries": 260,
+      "observations": 220,
+      "winRatePct": 34.09090909090909,
+      "expectancyPct": -0.22471989269997764,
+      "profitFactor": 0.4484591558072347,
+      "fast": {
+        "entries": 195,
+        "observations": 171,
+        "winRatePct": 33.333333333333336,
+        "expectancyPct": -0.22906725077968107,
+        "profitFactor": 0.4656529838288687
+      },
+      "other": {
+        "entries": 65,
+        "observations": 49,
+        "winRatePct": 36.734693877551024,
+        "expectancyPct": -0.2095485002177472,
+        "profitFactor": 0.3712830550771931
+      },
+      "byDirection": {
+        "bullish": {
+          "entries": 106,
+          "observations": 85,
+          "winRatePct": 31.764705882352942,
+          "expectancyPct": -0.26623727331707114,
+          "profitFactor": 0.37257980879276553
+        },
+        "bearish": {
+          "entries": 154,
+          "observations": 135,
+          "winRatePct": 35.55555555555556,
+          "expectancyPct": -0.1985793197188446,
+          "profitFactor": 0.4995502886761718
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 137,
+          "observations": 124,
+          "winRatePct": 35.483870967741936,
+          "expectancyPct": -0.21109206680653486,
+          "profitFactor": 0.46731869251176883
+        },
+        "thin": {
+          "entries": 123,
+          "observations": 96,
+          "winRatePct": 32.291666666666664,
+          "expectancyPct": -0.2423225011456744,
+          "profitFactor": 0.42557551470654315
+        }
+      },
+      "byDate": {
+        "2026-09-28": {
+          "entries": 54,
+          "observations": 45,
+          "winRatePct": 37.77777777777778,
+          "expectancyPct": -0.2078000224231182,
+          "profitFactor": 0.5306575337992038
+        },
+        "2026-09-29": {
+          "entries": 47,
+          "observations": 40,
+          "winRatePct": 40,
+          "expectancyPct": -0.09305566785398182,
+          "profitFactor": 0.6815055490267935
+        },
+        "2026-09-30": {
+          "entries": 39,
+          "observations": 32,
+          "winRatePct": 34.375,
+          "expectancyPct": -0.23684065424643522,
+          "profitFactor": 0.2810036743584773
+        },
+        "2026-10-01": {
+          "entries": 66,
+          "observations": 55,
+          "winRatePct": 30.90909090909091,
+          "expectancyPct": -0.2431020126876899,
+          "profitFactor": 0.39295914234280815
+        },
+        "2026-10-02": {
+          "entries": 54,
+          "observations": 48,
+          "winRatePct": 29.166666666666668,
+          "expectancyPct": -0.3211591049393041,
+          "profitFactor": 0.39450222537081825
+        }
+      }
+    },
+    {
+      "model": "momentum-baseline",
+      "set": "development",
+      "costBpsPerSide": 25,
+      "entries": 278,
+      "observations": 234,
+      "winRatePct": 18.376068376068375,
+      "expectancyPct": -0.6035803857153164,
+      "profitFactor": 0.12546788136981046,
+      "fast": {
+        "entries": 210,
+        "observations": 188,
+        "winRatePct": 17.5531914893617,
+        "expectancyPct": -0.6356964078255741,
+        "profitFactor": 0.13395171453671625
+      },
+      "other": {
+        "entries": 68,
+        "observations": 46,
+        "winRatePct": 21.73913043478261,
+        "expectancyPct": -0.47232359969947846,
+        "profitFactor": 0.07566074903087697
+      },
+      "byDirection": {
+        "bullish": {
+          "entries": 127,
+          "observations": 107,
+          "winRatePct": 24.299065420560748,
+          "expectancyPct": -0.5575919076039719,
+          "profitFactor": 0.15755110099457095
+        },
+        "bearish": {
+          "entries": 151,
+          "observations": 127,
+          "winRatePct": 13.385826771653543,
+          "expectancyPct": -0.6423265838091259,
+          "profitFactor": 0.1004114677134209
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 158,
+          "observations": 137,
+          "winRatePct": 15.328467153284672,
+          "expectancyPct": -0.6278058096374938,
+          "profitFactor": 0.11883051344385803
+        },
+        "thin": {
+          "entries": 120,
+          "observations": 97,
+          "winRatePct": 22.68041237113402,
+          "expectancyPct": -0.5693650962582195,
+          "profitFactor": 0.1356077108052179
+        }
+      },
+      "byDate": {
+        "2026-09-21": {
+          "entries": 51,
+          "observations": 43,
+          "winRatePct": 20.930232558139537,
+          "expectancyPct": -0.5748491846531496,
+          "profitFactor": 0.14566618104804857
+        },
+        "2026-09-22": {
+          "entries": 60,
+          "observations": 50,
+          "winRatePct": 18,
+          "expectancyPct": -0.5782369647685747,
+          "profitFactor": 0.13672117295338007
+        },
+        "2026-09-23": {
+          "entries": 56,
+          "observations": 49,
+          "winRatePct": 16.3265306122449,
+          "expectancyPct": -0.6878691142209511,
+          "profitFactor": 0.06546125716962638
+        },
+        "2026-09-24": {
+          "entries": 64,
+          "observations": 52,
+          "winRatePct": 25,
+          "expectancyPct": -0.4842662800422618,
+          "profitFactor": 0.24288827808496238
+        },
+        "2026-09-25": {
+          "entries": 47,
+          "observations": 40,
+          "winRatePct": 10,
+          "expectancyPct": -0.7180003479961401,
+          "profitFactor": 0.034628221679159674
+        }
+      }
+    },
+    {
+      "model": "momentum-baseline",
+      "set": "holdout",
+      "costBpsPerSide": 25,
+      "entries": 260,
+      "observations": 220,
+      "winRatePct": 24.09090909090909,
+      "expectancyPct": -0.48484806750574444,
+      "profitFactor": 0.18193043080015278,
+      "fast": {
+        "entries": 195,
+        "observations": 171,
+        "winRatePct": 25.146198830409357,
+        "expectancyPct": -0.4892629824473401,
+        "profitFactor": 0.2003466647012783
+      },
+      "other": {
+        "entries": 65,
+        "observations": 49,
+        "winRatePct": 20.408163265306122,
+        "expectancyPct": -0.4694409153626251,
+        "profitFactor": 0.10714040387666066
+      },
+      "byDirection": {
+        "bullish": {
+          "entries": 106,
+          "observations": 85,
+          "winRatePct": 22.352941176470587,
+          "expectancyPct": -0.5252091698566156,
+          "profitFactor": 0.14337143088943305
+        },
+        "bearish": {
+          "entries": 154,
+          "observations": 135,
+          "winRatePct": 25.185185185185187,
+          "expectancyPct": -0.4594355215811216,
+          "profitFactor": 0.20760297616517012
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 137,
+          "observations": 124,
+          "winRatePct": 22.580645161290324,
+          "expectancyPct": -0.4711334511710688,
+          "profitFactor": 0.1890104089581944
+        },
+        "thin": {
+          "entries": 123,
+          "observations": 96,
+          "winRatePct": 26.041666666666668,
+          "expectancyPct": -0.5025627802713668,
+          "profitFactor": 0.17319013036242234
+        }
+      },
+      "byDate": {
+        "2026-09-28": {
+          "entries": 54,
+          "observations": 45,
+          "winRatePct": 28.88888888888889,
+          "expectancyPct": -0.4686089085803007,
+          "profitFactor": 0.2385926464073839
+        },
+        "2026-09-29": {
+          "entries": 47,
+          "observations": 40,
+          "winRatePct": 25,
+          "expectancyPct": -0.35291798912515443,
+          "profitFactor": 0.24448784530469236
+        },
+        "2026-09-30": {
+          "entries": 39,
+          "observations": 32,
+          "winRatePct": 18.75,
+          "expectancyPct": -0.49680483184437885,
+          "profitFactor": 0.05167890123998904
+        },
+        "2026-10-01": {
+          "entries": 66,
+          "observations": 55,
+          "winRatePct": 23.636363636363637,
+          "expectancyPct": -0.5039130289456107,
+          "profitFactor": 0.15061407873288246
+        },
+        "2026-10-02": {
+          "entries": 54,
+          "observations": 48,
+          "winRatePct": 22.916666666666668,
+          "expectancyPct": -0.5801975664399027,
+          "profitFactor": 0.19542881096238313
+        }
+      }
+    },
+    {
+      "model": "structure-breakout",
+      "set": "development",
+      "costBpsPerSide": 12,
+      "entries": 78,
+      "observations": 50,
+      "winRatePct": 24,
+      "expectancyPct": -0.42484065431315465,
+      "profitFactor": 0.25447502910516023,
+      "fast": {
+        "entries": 60,
+        "observations": 43,
+        "winRatePct": 27.906976744186046,
+        "expectancyPct": -0.40498432876566287,
+        "profitFactor": 0.29396642558652425
+      },
+      "other": {
+        "entries": 18,
+        "observations": 7,
+        "winRatePct": 0,
+        "expectancyPct": -0.5468152255334615,
+        "profitFactor": 0
+      },
+      "byDirection": {
+        "bullish": {
+          "entries": 40,
+          "observations": 24,
+          "winRatePct": 33.333333333333336,
+          "expectancyPct": -0.3646942935228117,
+          "profitFactor": 0.2795745503754036
+        },
+        "bearish": {
+          "entries": 38,
+          "observations": 26,
+          "winRatePct": 15.384615384615385,
+          "expectancyPct": -0.48036037196577913,
+          "profitFactor": 0.23581666148566877
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 40,
+          "observations": 27,
+          "winRatePct": 18.51851851851852,
+          "expectancyPct": -0.5443703544412271,
+          "profitFactor": 0.13903696982880942
+        },
+        "thin": {
+          "entries": 38,
+          "observations": 23,
+          "winRatePct": 30.434782608695652,
+          "expectancyPct": -0.2845231802497655,
+          "profitFactor": 0.427024400441585
+        }
+      },
+      "byDate": {
+        "2026-09-21": {
+          "entries": 12,
+          "observations": 7,
+          "winRatePct": 42.857142857142854,
+          "expectancyPct": -0.420765759327652,
+          "profitFactor": 0.15160596199512205
+        },
+        "2026-09-22": {
+          "entries": 15,
+          "observations": 12,
+          "winRatePct": 8.333333333333334,
+          "expectancyPct": -0.3688235986536184,
+          "profitFactor": 0.3329980928754878
+        },
+        "2026-09-23": {
+          "entries": 15,
+          "observations": 9,
+          "winRatePct": 44.44444444444444,
+          "expectancyPct": -0.22303347554147543,
+          "profitFactor": 0.29757711946438525
+        },
+        "2026-09-24": {
+          "entries": 26,
+          "observations": 16,
+          "winRatePct": 18.75,
+          "expectancyPct": -0.5544292881532346,
+          "profitFactor": 0.24698142603684028
+        },
+        "2026-09-25": {
+          "entries": 10,
+          "observations": 6,
+          "winRatePct": 16.666666666666668,
+          "expectancyPct": -0.49876988769928615,
+          "profitFactor": 0.20142457577022768
+        }
+      }
+    },
+    {
+      "model": "structure-breakout",
+      "set": "holdout",
+      "costBpsPerSide": 12,
+      "entries": 64,
+      "observations": 46,
+      "winRatePct": 41.30434782608695,
+      "expectancyPct": -0.13036037894721872,
+      "profitFactor": 0.6794730204360954,
+      "fast": {
+        "entries": 44,
+        "observations": 35,
+        "winRatePct": 42.857142857142854,
+        "expectancyPct": -0.11999154288439523,
+        "profitFactor": 0.722598144712963
+      },
+      "other": {
+        "entries": 20,
+        "observations": 11,
+        "winRatePct": 36.36363636363637,
+        "expectancyPct": -0.16335213005620242,
+        "profitFactor": 0.4965432686587374
+      },
+      "byDirection": {
+        "bullish": {
+          "entries": 32,
+          "observations": 21,
+          "winRatePct": 47.61904761904762,
+          "expectancyPct": -0.15084589808023496,
+          "profitFactor": 0.6121089842468701
+        },
+        "bearish": {
+          "entries": 32,
+          "observations": 25,
+          "winRatePct": 36,
+          "expectancyPct": -0.11315254287548512,
+          "profitFactor": 0.7316590046877925
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 31,
+          "observations": 23,
+          "winRatePct": 47.82608695652174,
+          "expectancyPct": -0.02850272371797002,
+          "profitFactor": 0.9260379078746953
+        },
+        "thin": {
+          "entries": 33,
+          "observations": 23,
+          "winRatePct": 34.78260869565217,
+          "expectancyPct": -0.23221803417646747,
+          "profitFactor": 0.45748960795177457
+        }
+      },
+      "byDate": {
+        "2026-09-28": {
+          "entries": 8,
+          "observations": 5,
+          "winRatePct": 60,
+          "expectancyPct": -0.06044663569058602,
+          "profitFactor": 0.7999612527874386
+        },
+        "2026-09-29": {
+          "entries": 12,
+          "observations": 10,
+          "winRatePct": 30,
+          "expectancyPct": -0.4250999269612378,
+          "profitFactor": 0.08592963599066408
+        },
+        "2026-09-30": {
+          "entries": 7,
+          "observations": 2,
+          "winRatePct": 50,
+          "expectancyPct": -0.15834871341316464,
+          "profitFactor": 0.5928575570144098
+        },
+        "2026-10-01": {
+          "entries": 21,
+          "observations": 15,
+          "winRatePct": 46.666666666666664,
+          "expectancyPct": -0.0643805738952366,
+          "profitFactor": 0.8502498606532762
+        },
+        "2026-10-02": {
+          "entries": 16,
+          "observations": 14,
+          "winRatePct": 35.714285714285715,
+          "expectancyPct": -0.011495639160848328,
+          "profitFactor": 0.9697502658036027
+        }
+      }
+    },
+    {
+      "model": "structure-breakout",
+      "set": "development",
+      "costBpsPerSide": 25,
+      "entries": 78,
+      "observations": 50,
+      "winRatePct": 14,
+      "expectancyPct": -0.685051139452492,
+      "profitFactor": 0.12005841698271925,
+      "fast": {
+        "entries": 60,
+        "observations": 43,
+        "winRatePct": 16.27906976744186,
+        "expectancyPct": -0.665400747778904,
+        "profitFactor": 0.1404025920712978
+      },
+      "other": {
+        "entries": 18,
+        "observations": 7,
+        "winRatePct": 0,
+        "expectancyPct": -0.805760688304533,
+        "profitFactor": 0
+      },
+      "byDirection": {
+        "bullish": {
+          "entries": 40,
+          "observations": 24,
+          "winRatePct": 20.833333333333332,
+          "expectancyPct": -0.6234105333965178,
+          "profitFactor": 0.09938129600055354
+        },
+        "bearish": {
+          "entries": 38,
+          "observations": 26,
+          "winRatePct": 7.6923076923076925,
+          "expectancyPct": -0.7419501604272376,
+          "profitFactor": 0.1354532466323884
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 40,
+          "observations": 27,
+          "winRatePct": 11.11111111111111,
+          "expectancyPct": -0.8048013850176564,
+          "profitFactor": 0.050815528712351954
+        },
+        "thin": {
+          "entries": 38,
+          "observations": 23,
+          "winRatePct": 17.391304347826086,
+          "expectancyPct": -0.5444747642238211,
+          "profitFactor": 0.2189279606075442
+        }
+      },
+      "byDate": {
+        "2026-09-21": {
+          "entries": 12,
+          "observations": 7,
+          "winRatePct": 14.285714285714286,
+          "expectancyPct": -0.6800391253104449,
+          "profitFactor": 0.016486842831910722
+        },
+        "2026-09-22": {
+          "entries": 15,
+          "observations": 12,
+          "winRatePct": 8.333333333333334,
+          "expectancyPct": -0.628321907460316,
+          "profitFactor": 0.20590232901817662
+        },
+        "2026-09-23": {
+          "entries": 15,
+          "observations": 9,
+          "winRatePct": 11.11111111111111,
+          "expectancyPct": -0.4836535096040915,
+          "profitFactor": 0.0036984286037369156
+        },
+        "2026-09-24": {
+          "entries": 26,
+          "observations": 16,
+          "winRatePct": 18.75,
+          "expectancyPct": -0.8151386373714815,
+          "profitFactor": 0.14034331541883605
+        },
+        "2026-09-25": {
+          "entries": 10,
+          "observations": 6,
+          "winRatePct": 16.666666666666668,
+          "expectancyPct": -0.7595534035911946,
+          "profitFactor": 0.09765415277371277
+        }
+      }
+    },
+    {
+      "model": "structure-breakout",
+      "set": "holdout",
+      "costBpsPerSide": 25,
+      "entries": 64,
+      "observations": 46,
+      "winRatePct": 26.08695652173913,
+      "expectancyPct": -0.3903722723564801,
+      "profitFactor": 0.3214961549758182,
+      "fast": {
+        "entries": 44,
+        "observations": 35,
+        "winRatePct": 25.714285714285715,
+        "expectancyPct": -0.3799752822475554,
+        "profitFactor": 0.3643325650196175
+      },
+      "other": {
+        "entries": 20,
+        "observations": 11,
+        "winRatePct": 27.272727272727273,
+        "expectancyPct": -0.4234536045212405,
+        "profitFactor": 0.15985026344245118
+      },
+      "byDirection": {
+        "bullish": {
+          "entries": 32,
+          "observations": 21,
+          "winRatePct": 23.80952380952381,
+          "expectancyPct": -0.41011742357664055,
+          "profitFactor": 0.25220105868093645
+        },
+        "bearish": {
+          "entries": 32,
+          "observations": 25,
+          "winRatePct": 28,
+          "expectancyPct": -0.37378634533154537,
+          "profitFactor": 0.37488399486368423
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 31,
+          "observations": 23,
+          "winRatePct": 34.78260869565217,
+          "expectancyPct": -0.2885971411513399,
+          "profitFactor": 0.4647780145134288
+        },
+        "thin": {
+          "entries": 33,
+          "observations": 23,
+          "winRatePct": 17.391304347826086,
+          "expectancyPct": -0.4921474035616203,
+          "profitFactor": 0.19514758103652016
+        }
+      },
+      "byDate": {
+        "2026-09-28": {
+          "entries": 8,
+          "observations": 5,
+          "winRatePct": 20,
+          "expectancyPct": -0.31909377580712767,
+          "profitFactor": 0.3044098986272973
+        },
+        "2026-09-29": {
+          "entries": 12,
+          "observations": 10,
+          "winRatePct": 0,
+          "expectancyPct": -0.6863768343352014,
+          "profitFactor": 0
+        },
+        "2026-09-30": {
+          "entries": 7,
+          "observations": 2,
+          "winRatePct": 50,
+          "expectancyPct": -0.41673974643074346,
+          "profitFactor": 0.1950927319274377
+        },
+        "2026-10-01": {
+          "entries": 21,
+          "observations": 15,
+          "winRatePct": 40,
+          "expectancyPct": -0.3244395389222077,
+          "profitFactor": 0.43033993920391406
+        },
+        "2026-10-02": {
+          "entries": 16,
+          "observations": 14,
+          "winRatePct": 28.571428571428573,
+          "expectancyPct": -0.27127248066541654,
+          "profitFactor": 0.5086808333338521
+        }
+      }
+    },
+    {
+      "model": "trend-pullback",
+      "set": "development",
+      "costBpsPerSide": 12,
+      "entries": 62,
+      "observations": 45,
+      "winRatePct": 26.666666666666668,
+      "expectancyPct": -0.40501271118882665,
+      "profitFactor": 0.1835615826716723,
+      "fast": {
+        "entries": 44,
+        "observations": 34,
+        "winRatePct": 26.470588235294116,
+        "expectancyPct": -0.42753177525848657,
+        "profitFactor": 0.1631427754241537
+      },
+      "other": {
+        "entries": 18,
+        "observations": 11,
+        "winRatePct": 27.272727272727273,
+        "expectancyPct": -0.33540833133715003,
+        "profitFactor": 0.25516291077867237
+      },
+      "byDirection": {
+        "bullish": {
+          "entries": 36,
+          "observations": 26,
+          "winRatePct": 38.46153846153846,
+          "expectancyPct": -0.31817868370738517,
+          "profitFactor": 0.2721562092379136
+        },
+        "bearish": {
+          "entries": 26,
+          "observations": 19,
+          "winRatePct": 10.526315789473685,
+          "expectancyPct": -0.5238382224792201,
+          "profitFactor": 0.09166275612742454
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 30,
+          "observations": 19,
+          "winRatePct": 26.31578947368421,
+          "expectancyPct": -0.33413827528718154,
+          "profitFactor": 0.22725009294300944
+        },
+        "thin": {
+          "entries": 32,
+          "observations": 26,
+          "winRatePct": 26.923076923076923,
+          "expectancyPct": -0.4568055681938749,
+          "profitFactor": 0.15811943017682814
+        }
+      },
+      "byDate": {
+        "2026-09-21": {
+          "entries": 13,
+          "observations": 8,
+          "winRatePct": 50,
+          "expectancyPct": -0.12537312412321833,
+          "profitFactor": 0.4861429200481806
+        },
+        "2026-09-22": {
+          "entries": 11,
+          "observations": 8,
+          "winRatePct": 0,
+          "expectancyPct": -0.5779846097518476,
+          "profitFactor": 0
+        },
+        "2026-09-23": {
+          "entries": 13,
+          "observations": 12,
+          "winRatePct": 33.333333333333336,
+          "expectancyPct": -0.4284710628966369,
+          "profitFactor": 0.10948316306809014
+        },
+        "2026-09-24": {
+          "entries": 15,
+          "observations": 10,
+          "winRatePct": 20,
+          "expectancyPct": -0.5162485554852093,
+          "profitFactor": 0.21943051074198372
+        },
+        "2026-09-25": {
+          "entries": 10,
+          "observations": 7,
+          "winRatePct": 28.571428571428573,
+          "expectancyPct": -0.3277959746978475,
+          "profitFactor": 0.31708894266618187
+        }
+      }
+    },
+    {
+      "model": "trend-pullback",
+      "set": "holdout",
+      "costBpsPerSide": 12,
+      "entries": 59,
+      "observations": 43,
+      "winRatePct": 34.883720930232556,
+      "expectancyPct": -0.19947793037965098,
+      "profitFactor": 0.49104252048496283,
+      "fast": {
+        "entries": 45,
+        "observations": 37,
+        "winRatePct": 32.432432432432435,
+        "expectancyPct": -0.20811277302690984,
+        "profitFactor": 0.49228398842950827
+      },
+      "other": {
+        "entries": 14,
+        "observations": 6,
+        "winRatePct": 50,
+        "expectancyPct": -0.14622973405488812,
+        "profitFactor": 0.4798808022730943
+      },
+      "byDirection": {
+        "bullish": {
+          "entries": 26,
+          "observations": 19,
+          "winRatePct": 42.10526315789474,
+          "expectancyPct": -0.10546972171214808,
+          "profitFactor": 0.6622116902697982
+        },
+        "bearish": {
+          "entries": 33,
+          "observations": 24,
+          "winRatePct": 29.166666666666668,
+          "expectancyPct": -0.27390109557475745,
+          "profitFactor": 0.398057668279168
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 25,
+          "observations": 19,
+          "winRatePct": 31.57894736842105,
+          "expectancyPct": -0.19583583264376536,
+          "profitFactor": 0.563856517829389
+        },
+        "thin": {
+          "entries": 34,
+          "observations": 24,
+          "winRatePct": 37.5,
+          "expectancyPct": -0.20236125775389377,
+          "profitFactor": 0.41639573862302026
+        }
+      },
+      "byDate": {
+        "2026-09-28": {
+          "entries": 11,
+          "observations": 7,
+          "winRatePct": 42.857142857142854,
+          "expectancyPct": -0.21184960662500402,
+          "profitFactor": 0.2373629551728825
+        },
+        "2026-09-29": {
+          "entries": 13,
+          "observations": 10,
+          "winRatePct": 40,
+          "expectancyPct": -0.1630405158118325,
+          "profitFactor": 0.40529790865382
+        },
+        "2026-09-30": {
+          "entries": 11,
+          "observations": 7,
+          "winRatePct": 14.285714285714286,
+          "expectancyPct": -0.5036472478165789,
+          "profitFactor": 0.033611375969497356
+        },
+        "2026-10-01": {
+          "entries": 17,
+          "observations": 12,
+          "winRatePct": 41.666666666666664,
+          "expectancyPct": -0.008948636300479679,
+          "profitFactor": 0.976153189431543
+        },
+        "2026-10-02": {
+          "entries": 7,
+          "observations": 7,
+          "winRatePct": 28.571428571428573,
+          "expectancyPct": -0.26161203307283293,
+          "profitFactor": 0.543993674074484
+        }
+      }
+    },
+    {
+      "model": "trend-pullback",
+      "set": "development",
+      "costBpsPerSide": 25,
+      "entries": 62,
+      "observations": 45,
+      "winRatePct": 11.11111111111111,
+      "expectancyPct": -0.6650598046930408,
+      "profitFactor": 0.0551114280183037,
+      "fast": {
+        "entries": 44,
+        "observations": 34,
+        "winRatePct": 8.823529411764707,
+        "expectancyPct": -0.6875603637389184,
+        "profitFactor": 0.04891257891243092
+      },
+      "other": {
+        "entries": 18,
+        "observations": 11,
+        "winRatePct": 18.181818181818183,
+        "expectancyPct": -0.5955126221876008,
+        "profitFactor": 0.07658931805961075
+      },
+      "byDirection": {
+        "bullish": {
+          "entries": 36,
+          "observations": 26,
+          "winRatePct": 15.384615384615385,
+          "expectancyPct": -0.5770157075098582,
+          "profitFactor": 0.07066009896973051
+        },
+        "bearish": {
+          "entries": 26,
+          "observations": 19,
+          "winRatePct": 5.2631578947368425,
+          "expectancyPct": -0.7855412008384481,
+          "profitFactor": 0.03894911602866397
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 30,
+          "observations": 19,
+          "winRatePct": 10.526315789473685,
+          "expectancyPct": -0.5942410335420335,
+          "profitFactor": 0.0719356153983718
+        },
+        "thin": {
+          "entries": 32,
+          "observations": 26,
+          "winRatePct": 11.538461538461538,
+          "expectancyPct": -0.7168119836110846,
+          "profitFactor": 0.0446191410723924
+        }
+      },
+      "byDate": {
+        "2026-09-21": {
+          "entries": 13,
+          "observations": 8,
+          "winRatePct": 12.5,
+          "expectancyPct": -0.3852165002710521,
+          "profitFactor": 0.08062745987587318
+        },
+        "2026-09-22": {
+          "entries": 11,
+          "observations": 8,
+          "winRatePct": 0,
+          "expectancyPct": -0.8388438160999687,
+          "profitFactor": 0
+        },
+        "2026-09-23": {
+          "entries": 13,
+          "observations": 12,
+          "winRatePct": 0,
+          "expectancyPct": -0.6884178016689978,
+          "profitFactor": 0
+        },
+        "2026-09-24": {
+          "entries": 15,
+          "observations": 10,
+          "winRatePct": 20,
+          "expectancyPct": -0.7762711732881614,
+          "profitFactor": 0.1071888791844119
+        },
+        "2026-09-25": {
+          "entries": 10,
+          "observations": 7,
+          "winRatePct": 28.571428571428573,
+          "expectancyPct": -0.5873547610441541,
+          "profitFactor": 0.11672274167282044
+        }
+      }
+    },
+    {
+      "model": "trend-pullback",
+      "set": "holdout",
+      "costBpsPerSide": 25,
+      "entries": 59,
+      "observations": 43,
+      "winRatePct": 20.930232558139537,
+      "expectancyPct": -0.4597954354884401,
+      "profitFactor": 0.20650286373102808,
+      "fast": {
+        "entries": 45,
+        "observations": 37,
+        "winRatePct": 21.62162162162162,
+        "expectancyPct": -0.4684424800296379,
+        "profitFactor": 0.21773498874015332
+      },
+      "other": {
+        "entries": 14,
+        "observations": 6,
+        "winRatePct": 16.666666666666668,
+        "expectancyPct": -0.40647199415105373,
+        "profitFactor": 0.11633037260481018
+      },
+      "byDirection": {
+        "bullish": {
+          "entries": 26,
+          "observations": 19,
+          "winRatePct": 21.05263157894737,
+          "expectancyPct": -0.3648590724477742,
+          "profitFactor": 0.25065563316895845
+        },
+        "bearish": {
+          "entries": 33,
+          "observations": 24,
+          "winRatePct": 20.833333333333332,
+          "expectancyPct": -0.5349533895623005,
+          "profitFactor": 0.18042842582788152
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 25,
+          "observations": 19,
+          "winRatePct": 21.05263157894737,
+          "expectancyPct": -0.4559516939503824,
+          "profitFactor": 0.2937863114045579
+        },
+        "thin": {
+          "entries": 34,
+          "observations": 24,
+          "winRatePct": 20.833333333333332,
+          "expectancyPct": -0.46283839753940254,
+          "profitFactor": 0.12185978770603335
+        }
+      },
+      "byDate": {
+        "2026-09-28": {
+          "entries": 11,
+          "observations": 7,
+          "winRatePct": 0,
+          "expectancyPct": -0.4719696849594234,
+          "profitFactor": 0
+        },
+        "2026-09-29": {
+          "entries": 13,
+          "observations": 10,
+          "winRatePct": 20,
+          "expectancyPct": -0.4236721532335732,
+          "profitFactor": 0.08331611923524945
+        },
+        "2026-09-30": {
+          "entries": 11,
+          "observations": 7,
+          "winRatePct": 0,
+          "expectancyPct": -0.76419899918245,
+          "profitFactor": 0
+        },
+        "2026-10-01": {
+          "entries": 17,
+          "observations": 12,
+          "winRatePct": 41.666666666666664,
+          "expectancyPct": -0.26921963979150054,
+          "profitFactor": 0.48892533760335466
+        },
+        "2026-10-02": {
+          "entries": 7,
+          "observations": 7,
+          "winRatePct": 28.571428571428573,
+          "expectancyPct": -0.5215236753108673,
+          "profitFactor": 0.3138244916430405
+        }
+      }
+    },
+    {
+      "model": "range-reversal",
+      "set": "development",
+      "costBpsPerSide": 12,
+      "entries": 24,
+      "observations": 18,
+      "winRatePct": 44.44444444444444,
+      "expectancyPct": 0.08848192178677852,
+      "profitFactor": 1.3538788067303724,
+      "fast": {
+        "entries": 19,
+        "observations": 14,
+        "winRatePct": 42.857142857142854,
+        "expectancyPct": 0.06279783112022057,
+        "profitFactor": 1.219833243586544
+      },
+      "other": {
+        "entries": 5,
+        "observations": 4,
+        "winRatePct": 50,
+        "expectancyPct": 0.17837623911973136,
+        "profitFactor": 2.423125958329777
+      },
+      "byDirection": {
+        "bullish": {
+          "entries": 13,
+          "observations": 11,
+          "winRatePct": 45.45454545454545,
+          "expectancyPct": 0.10438478075689478,
+          "profitFactor": 1.3604023094060937
+        },
+        "bearish": {
+          "entries": 11,
+          "observations": 7,
+          "winRatePct": 42.857142857142854,
+          "expectancyPct": 0.06349171483373874,
+          "profitFactor": 1.3380694576844718
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 14,
+          "observations": 11,
+          "winRatePct": 45.45454545454545,
+          "expectancyPct": 0.014017427113809072,
+          "profitFactor": 1.0431471857904924
+        },
+        "thin": {
+          "entries": 10,
+          "observations": 7,
+          "winRatePct": 42.857142857142854,
+          "expectancyPct": 0.20549755627287333,
+          "profitFactor": 2.551760871151861
+        }
+      },
+      "byDate": {
+        "2026-09-21": {
+          "entries": 3,
+          "observations": 2,
+          "winRatePct": 50,
+          "expectancyPct": 0.005778739976222358,
+          "profitFactor": 1.0136437722024443
+        },
+        "2026-09-22": {
+          "entries": 4,
+          "observations": 3,
+          "winRatePct": 33.333333333333336,
+          "expectancyPct": -0.23604535315002909,
+          "profitFactor": 0.4725194997590819
+        },
+        "2026-09-23": {
+          "entries": 5,
+          "observations": 4,
+          "winRatePct": 50,
+          "expectancyPct": 0.15994166576314495,
+          "profitFactor": 2.2760507648849644
+        },
+        "2026-09-24": {
+          "entries": 7,
+          "observations": 4,
+          "winRatePct": 75,
+          "expectancyPct": 0.8003726027773763,
+          "profitFactor": 150.4731444101358
+        },
+        "2026-09-25": {
+          "entries": 5,
+          "observations": 5,
+          "winRatePct": 20,
+          "expectancyPct": -0.31040078050048586,
+          "profitFactor": 0.13211629621505636
+        }
+      }
+    },
+    {
+      "model": "range-reversal",
+      "set": "holdout",
+      "costBpsPerSide": 12,
+      "entries": 21,
+      "observations": 12,
+      "winRatePct": 33.333333333333336,
+      "expectancyPct": -0.23185666888129308,
+      "profitFactor": 0.37234818898069927,
+      "fast": {
+        "entries": 14,
+        "observations": 8,
+        "winRatePct": 37.5,
+        "expectancyPct": -0.17828450039215812,
+        "profitFactor": 0.42282133145202866
+      },
+      "other": {
+        "entries": 7,
+        "observations": 4,
+        "winRatePct": 25,
+        "expectancyPct": -0.339001005859563,
+        "profitFactor": 0.3087688559818436
+      },
+      "byDirection": {
+        "bullish": {
+          "entries": 9,
+          "observations": 4,
+          "winRatePct": 75,
+          "expectancyPct": 0.15558765799332225,
+          "profitFactor": 2.363062717598288
+        },
+        "bearish": {
+          "entries": 12,
+          "observations": 8,
+          "winRatePct": 12.5,
+          "expectancyPct": -0.4255788323186008,
+          "profitFactor": 0.14375999881629034
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 11,
+          "observations": 8,
+          "winRatePct": 37.5,
+          "expectancyPct": -0.09202408892783401,
+          "profitFactor": 0.6833125461085179
+        },
+        "thin": {
+          "entries": 10,
+          "observations": 4,
+          "winRatePct": 25,
+          "expectancyPct": -0.5115218287882112,
+          "profitFactor": 0.029450210604019977
+        }
+      },
+      "byDate": {
+        "2026-09-28": {
+          "entries": 2,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        },
+        "2026-09-29": {
+          "entries": 5,
+          "observations": 2,
+          "winRatePct": 50,
+          "expectancyPct": 0.057522113171815825,
+          "profitFactor": 1.2519680831796334
+        },
+        "2026-09-30": {
+          "entries": 3,
+          "observations": 2,
+          "winRatePct": 50,
+          "expectancyPct": -0.29215217608488275,
+          "profitFactor": 0.09605053316215469
+        },
+        "2026-10-01": {
+          "entries": 8,
+          "observations": 6,
+          "winRatePct": 0,
+          "expectancyPct": -0.5549778193077993,
+          "profitFactor": 0
+        },
+        "2026-10-02": {
+          "entries": 3,
+          "observations": 2,
+          "winRatePct": 100,
+          "expectancyPct": 0.5084235075487067,
+          "profitFactor": null
+        }
+      }
+    },
+    {
+      "model": "range-reversal",
+      "set": "development",
+      "costBpsPerSide": 25,
+      "entries": 24,
+      "observations": 18,
+      "winRatePct": 38.888888888888886,
+      "expectancyPct": -0.1715455459770862,
+      "profitFactor": 0.5662641716379754,
+      "fast": {
+        "entries": 19,
+        "observations": 14,
+        "winRatePct": 35.714285714285715,
+        "expectancyPct": -0.19722447060049214,
+        "profitFactor": 0.5471634200107186
+      },
+      "other": {
+        "entries": 5,
+        "observations": 4,
+        "winRatePct": 50,
+        "expectancyPct": -0.08166930979516551,
+        "profitFactor": 0.6802574701281722
+      },
+      "byDirection": {
+        "bullish": {
+          "entries": 13,
+          "observations": 11,
+          "winRatePct": 36.36363636363637,
+          "expectancyPct": -0.15554948493045606,
+          "profitFactor": 0.640514181958897
+        },
+        "bearish": {
+          "entries": 11,
+          "observations": 7,
+          "winRatePct": 42.857142857142854,
+          "expectancyPct": -0.19668221333607644,
+          "profitFactor": 0.41647873972756916
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 14,
+          "observations": 11,
+          "winRatePct": 36.36363636363637,
+          "expectancyPct": -0.24584586418204823,
+          "profitFactor": 0.475160994959956
+        },
+        "thin": {
+          "entries": 10,
+          "observations": 7,
+          "winRatePct": 42.857142857142854,
+          "expectancyPct": -0.05478790308357452,
+          "profitFactor": 0.8049746186051516
+        }
+      },
+      "byDate": {
+        "2026-09-21": {
+          "entries": 3,
+          "observations": 2,
+          "winRatePct": 50,
+          "expectancyPct": -0.2520049951656998,
+          "profitFactor": 0.5436973428077542
+        },
+        "2026-09-22": {
+          "entries": 4,
+          "observations": 3,
+          "winRatePct": 33.333333333333336,
+          "expectancyPct": -0.4955693233210705,
+          "profitFactor": 0.20171258878680104
+        },
+        "2026-09-23": {
+          "entries": 5,
+          "observations": 4,
+          "winRatePct": 50,
+          "expectancyPct": -0.100534755539719,
+          "profitFactor": 0.6063975910052521
+        },
+        "2026-09-24": {
+          "entries": 7,
+          "observations": 4,
+          "winRatePct": 75,
+          "expectancyPct": 0.5386311127227743,
+          "profitFactor": 8.666634704795404
+        },
+        "2026-09-25": {
+          "entries": 5,
+          "observations": 5,
+          "winRatePct": 0,
+          "expectancyPct": -0.5698974592050325,
+          "profitFactor": 0
+        }
+      }
+    },
+    {
+      "model": "range-reversal",
+      "set": "holdout",
+      "costBpsPerSide": 25,
+      "entries": 21,
+      "observations": 12,
+      "winRatePct": 25,
+      "expectancyPct": -0.4928438562080117,
+      "profitFactor": 0.12015502586659665,
+      "fast": {
+        "entries": 14,
+        "observations": 8,
+        "winRatePct": 25,
+        "expectancyPct": -0.4388451755664824,
+        "profitFactor": 0.11655275351349244
+      },
+      "other": {
+        "entries": 7,
+        "observations": 4,
+        "winRatePct": 25,
+        "expectancyPct": -0.6008412174910701,
+        "profitFactor": 0.12536462812365728
+      },
+      "byDirection": {
+        "bullish": {
+          "entries": 9,
+          "observations": 4,
+          "winRatePct": 50,
+          "expectancyPct": -0.1044795627321569,
+          "profitFactor": 0.542157144594235
+        },
+        "bearish": {
+          "entries": 12,
+          "observations": 8,
+          "winRatePct": 12.5,
+          "expectancyPct": -0.6870260029459391,
+          "profitFactor": 0.053843447176930355
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 11,
+          "observations": 8,
+          "winRatePct": 37.5,
+          "expectancyPct": -0.35271355740139165,
+          "profitFactor": 0.2225337083368574
+        },
+        "thin": {
+          "entries": 10,
+          "observations": 4,
+          "winRatePct": 0,
+          "expectancyPct": -0.7731044538212518,
+          "profitFactor": 0
+        }
+      },
+      "byDate": {
+        "2026-09-28": {
+          "entries": 2,
+          "observations": 0,
+          "winRatePct": null,
+          "expectancyPct": null,
+          "profitFactor": null
+        },
+        "2026-09-29": {
+          "entries": 5,
+          "observations": 2,
+          "winRatePct": 50,
+          "expectancyPct": -0.20114223345277119,
+          "profitFactor": 0.43741173036088743
+        },
+        "2026-09-30": {
+          "entries": 3,
+          "observations": 2,
+          "winRatePct": 0,
+          "expectancyPct": -0.553075406948079,
+          "profitFactor": 0
+        },
+        "2026-10-01": {
+          "entries": 8,
+          "observations": 6,
+          "winRatePct": 0,
+          "expectancyPct": -0.8167618662511492,
+          "profitFactor": 0
+        },
+        "2026-10-02": {
+          "entries": 3,
+          "observations": 2,
+          "winRatePct": 100,
+          "expectancyPct": 0.24744010190622795,
+          "profitFactor": null
+        }
+      }
+    },
+    {
+      "model": "opening-range-breakout",
+      "set": "development",
+      "costBpsPerSide": 12,
+      "entries": 15,
+      "observations": 15,
+      "winRatePct": 26.666666666666668,
+      "expectancyPct": -0.48010198135075915,
+      "profitFactor": 0.24658200980791667,
+      "fast": {
+        "entries": 12,
+        "observations": 12,
+        "winRatePct": 33.333333333333336,
+        "expectancyPct": -0.4376004139625292,
+        "profitFactor": 0.3097924821884562
+      },
+      "other": {
+        "entries": 3,
+        "observations": 3,
+        "winRatePct": 0,
+        "expectancyPct": -0.6501082509036785,
+        "profitFactor": 0
+      },
+      "byDirection": {
+        "bullish": {
+          "entries": 6,
+          "observations": 6,
+          "winRatePct": 50,
+          "expectancyPct": -0.12233980114329611,
+          "profitFactor": 0.6705404297718796
+        },
+        "bearish": {
+          "entries": 9,
+          "observations": 9,
+          "winRatePct": 11.11111111111111,
+          "expectancyPct": -0.7186101014890678,
+          "profitFactor": 0.11772491141270999
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 9,
+          "observations": 9,
+          "winRatePct": 33.333333333333336,
+          "expectancyPct": -0.4254813122600486,
+          "profitFactor": 0.29497097130577243
+        },
+        "thin": {
+          "entries": 6,
+          "observations": 6,
+          "winRatePct": 16.666666666666668,
+          "expectancyPct": -0.5620329849868249,
+          "profitFactor": 0.18289877604233598
+        }
+      },
+      "byDate": {
+        "2026-09-21": {
+          "entries": 1,
+          "observations": 1,
+          "winRatePct": 0,
+          "expectancyPct": -0.536025036343962,
+          "profitFactor": 0
+        },
+        "2026-09-22": {
+          "entries": 3,
+          "observations": 3,
+          "winRatePct": 33.333333333333336,
+          "expectancyPct": -0.9467791464125699,
+          "profitFactor": 0.030186935639331693
+        },
+        "2026-09-23": {
+          "entries": 2,
+          "observations": 2,
+          "winRatePct": 0,
+          "expectancyPct": -0.4039151618168356,
+          "profitFactor": 0
+        },
+        "2026-09-24": {
+          "entries": 6,
+          "observations": 6,
+          "winRatePct": 33.333333333333336,
+          "expectancyPct": -0.43817013273197986,
+          "profitFactor": 0.3653895673056697
+        },
+        "2026-09-25": {
+          "entries": 3,
+          "observations": 3,
+          "winRatePct": 33.333333333333336,
+          "expectancyPct": -0.1294387082180549,
+          "profitFactor": 0.6603086859948358
+        }
+      }
+    },
+    {
+      "model": "opening-range-breakout",
+      "set": "holdout",
+      "costBpsPerSide": 12,
+      "entries": 6,
+      "observations": 5,
+      "winRatePct": 20,
+      "expectancyPct": -0.1755498135156802,
+      "profitFactor": 0.6787994063956695,
+      "fast": {
+        "entries": 5,
+        "observations": 4,
+        "winRatePct": 25,
+        "expectancyPct": -0.05478770271701611,
+        "profitFactor": 0.894340078452736
+      },
+      "other": {
+        "entries": 1,
+        "observations": 1,
+        "winRatePct": 0,
+        "expectancyPct": -0.6585982567103366,
+        "profitFactor": 0
+      },
+      "byDirection": {
+        "bullish": {
+          "entries": 2,
+          "observations": 2,
+          "winRatePct": 0,
+          "expectancyPct": -0.8522508739628504,
+          "profitFactor": 0
+        },
+        "bearish": {
+          "entries": 4,
+          "observations": 3,
+          "winRatePct": 33.333333333333336,
+          "expectancyPct": 0.27558422678243333,
+          "profitFactor": 1.8040688175800237
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 1,
+          "observations": 1,
+          "winRatePct": 0,
+          "expectancyPct": -0.6585982567103366,
+          "profitFactor": 0
+        },
+        "thin": {
+          "entries": 5,
+          "observations": 4,
+          "winRatePct": 25,
+          "expectancyPct": -0.05478770271701611,
+          "profitFactor": 0.894340078452736
+        }
+      },
+      "byDate": {
+        "2026-09-28": {
+          "entries": 2,
+          "observations": 2,
+          "winRatePct": 0,
+          "expectancyPct": -0.6372362889728436,
+          "profitFactor": 0
+        },
+        "2026-09-29": {
+          "entries": 1,
+          "observations": 1,
+          "winRatePct": 0,
+          "expectancyPct": -0.7996422582084687,
+          "profitFactor": 0
+        },
+        "2026-10-02": {
+          "entries": 3,
+          "observations": 2,
+          "winRatePct": 50,
+          "expectancyPct": 0.5981828842878775,
+          "profitFactor": 2.816533457819246
+        }
+      }
+    },
+    {
+      "model": "opening-range-breakout",
+      "set": "development",
+      "costBpsPerSide": 25,
+      "entries": 15,
+      "observations": 15,
+      "winRatePct": 20,
+      "expectancyPct": -0.7411662270608742,
+      "profitFactor": 0.11800670646213508,
+      "fast": {
+        "entries": 12,
+        "observations": 12,
+        "winRatePct": 25,
+        "expectancyPct": -0.6991031030661161,
+        "profitFactor": 0.15060385743345978
+      },
+      "other": {
+        "entries": 3,
+        "observations": 3,
+        "winRatePct": 0,
+        "expectancyPct": -0.9094187230399061,
+        "profitFactor": 0
+      },
+      "byDirection": {
+        "bullish": {
+          "entries": 6,
+          "observations": 6,
+          "winRatePct": 33.333333333333336,
+          "expectancyPct": -0.3816853464879924,
+          "profitFactor": 0.27818104683670336
+        },
+        "bearish": {
+          "entries": 9,
+          "observations": 9,
+          "winRatePct": 11.11111111111111,
+          "expectancyPct": -0.9808201474427953,
+          "profitFactor": 0.06412947354980884
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 9,
+          "observations": 9,
+          "winRatePct": 22.22222222222222,
+          "expectancyPct": -0.6872050674308732,
+          "profitFactor": 0.13849423347969667
+        },
+        "thin": {
+          "entries": 6,
+          "observations": 6,
+          "winRatePct": 16.666666666666668,
+          "expectancyPct": -0.8221079665058753,
+          "profitFactor": 0.09089903425914593
+        }
+      },
+      "byDate": {
+        "2026-09-21": {
+          "entries": 1,
+          "observations": 1,
+          "winRatePct": 0,
+          "expectancyPct": -0.7977597417595959,
+          "profitFactor": 0
+        },
+        "2026-09-22": {
+          "entries": 3,
+          "observations": 3,
+          "winRatePct": 0,
+          "expectancyPct": -1.2095111153752243,
+          "profitFactor": 0
+        },
+        "2026-09-23": {
+          "entries": 2,
+          "observations": 2,
+          "winRatePct": 0,
+          "expectancyPct": -0.6632542013216356,
+          "profitFactor": 0
+        },
+        "2026-09-24": {
+          "entries": 6,
+          "observations": 6,
+          "winRatePct": 33.333333333333336,
+          "expectancyPct": -0.6985163444670356,
+          "profitFactor": 0.1917446052978449
+        },
+        "2026-09-25": {
+          "entries": 3,
+          "observations": 3,
+          "winRatePct": 33.333333333333336,
+          "expectancyPct": -0.3911979495274525,
+          "profitFactor": 0.2958994299848173
+        }
+      }
+    },
+    {
+      "model": "opening-range-breakout",
+      "set": "holdout",
+      "costBpsPerSide": 25,
+      "entries": 6,
+      "observations": 5,
+      "winRatePct": 20,
+      "expectancyPct": -0.4343029683295255,
+      "profitFactor": 0.42414935482820726,
+      "fast": {
+        "entries": 5,
+        "observations": 4,
+        "winRatePct": 25,
+        "expectancyPct": -0.31271569333834237,
+        "profitFactor": 0.5611495592049942
+      },
+      "other": {
+        "entries": 1,
+        "observations": 1,
+        "winRatePct": 0,
+        "expectancyPct": -0.9206520682942578,
+        "profitFactor": 0
+      },
+      "byDirection": {
+        "bullish": {
+          "entries": 2,
+          "observations": 2,
+          "winRatePct": 0,
+          "expectancyPct": -1.1097011087360338,
+          "profitFactor": 0
+        },
+        "bearish": {
+          "entries": 4,
+          "observations": 3,
+          "winRatePct": 33.333333333333336,
+          "expectancyPct": 0.01596245860814675,
+          "profitFactor": 1.0308638862235389
+        }
+      },
+      "byProfile": {
+        "liquid": {
+          "entries": 1,
+          "observations": 1,
+          "winRatePct": 0,
+          "expectancyPct": -0.9206520682942578,
+          "profitFactor": 0
+        },
+        "thin": {
+          "entries": 5,
+          "observations": 4,
+          "winRatePct": 25,
+          "expectancyPct": -0.31271569333834237,
+          "profitFactor": 0.5611495592049942
+        }
+      },
+      "byDate": {
+        "2026-09-28": {
+          "entries": 2,
+          "observations": 2,
+          "winRatePct": 0,
+          "expectancyPct": -0.8965438386697366,
+          "profitFactor": 0
+        },
+        "2026-09-29": {
+          "entries": 1,
+          "observations": 1,
+          "winRatePct": 0,
+          "expectancyPct": -1.0572290982056332,
+          "profitFactor": 0
+        },
+        "2026-10-02": {
+          "entries": 3,
+          "observations": 2,
+          "winRatePct": 50,
+          "expectancyPct": 0.33940096694873967,
+          "profitFactor": 1.737305609007247
+        }
+      }
+    }
+  ],
+  "qualifications": [
+    {
+      "model": "momentum-baseline",
+      "sessions": 5,
+      "symbols": 30,
+      "observations": 220,
+      "expectancyPct": -0.22471989269997764,
+      "profitFactor": 0.4484591558072347,
+      "stressExpectancyPct": -0.48484806750574444,
+      "qualified": false
+    },
+    {
+      "model": "structure-breakout",
+      "sessions": 5,
+      "symbols": 30,
+      "observations": 46,
+      "expectancyPct": -0.13036037894721872,
+      "profitFactor": 0.6794730204360954,
+      "stressExpectancyPct": -0.3903722723564801,
+      "qualified": false
+    },
+    {
+      "model": "trend-pullback",
+      "sessions": 5,
+      "symbols": 30,
+      "observations": 43,
+      "expectancyPct": -0.19947793037965098,
+      "profitFactor": 0.49104252048496283,
+      "stressExpectancyPct": -0.4597954354884401,
+      "qualified": false
+    },
+    {
+      "model": "range-reversal",
+      "sessions": 5,
+      "symbols": 30,
+      "observations": 12,
+      "expectancyPct": -0.23185666888129308,
+      "profitFactor": 0.37234818898069927,
+      "stressExpectancyPct": -0.4928438562080117,
+      "qualified": false
+    },
+    {
+      "model": "opening-range-breakout",
+      "sessions": 5,
+      "symbols": 30,
+      "observations": 5,
+      "expectancyPct": -0.1755498135156802,
+      "profitFactor": 0.6787994063956695,
+      "stressExpectancyPct": -0.4343029683295255,
+      "qualified": false
+    }
+  ],
+  "limitations": [
+    "Only observed IEX venue bars, not NBBO or consolidated data; historical spreads, borrow, halts, and fees not observed. Modeled adverse costs include spread/friction; no guaranteed execution.",
+    "Nonoverlapping planned horizons per symbol, but cross-symbol correlation remains. Per-episode returns are not portfolio performance.",
+    "Fixed thresholds and models chosen before this cohort; no holdout optimization."
+  ]
+}

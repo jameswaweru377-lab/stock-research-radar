@@ -43,3 +43,9 @@ describe("drawing safety and export",()=>{
   expect(chartCsv(bars.slice(0,1))).toBe("timestamp,open,high,low,close,volume\n"+bars[0].timestamp+",10,13,9,12,1");
  });
 });
+
+it("computes Wilder ATR using the previous close and recursive smoothing",async()=>{
+ const {atr}=await import("./chart-tools");
+ const bars=[{open:10,high:11,low:9,close:10},{open:13,high:14,low:12,close:13},{open:13,high:14,low:12,close:13},{open:13,high:16,low:12,close:15}].map((b,i)=>({...b,timestamp:new Date(i*60000).toISOString(),volume:100}));
+ expect(atr(bars,2)).toEqual([null,null,3,3.5]);
+});

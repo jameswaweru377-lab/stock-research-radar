@@ -19,6 +19,7 @@ export type MomentumBaseline = {
   volumeSampleSessions: number;
   dollarVolumeSampleSessions: number;
   liquidityCoverage: LiquidityCoverage;
+  priorDailyCloses?: {sessionDate:string;close:number}[];
 };
 type Options = { lookbackSessions?: number; minimumSamples?: number };
 const unavailable = (reason: string): MomentumBaseline => ({
@@ -106,6 +107,7 @@ export function computeMomentumBaseline(
     averageDailyDollarVolume: dollarSamples.reduce((sum, value) => sum + value, 0) / dollarSamples.length,
     volumeSampleSessions: volumeSamples.length,
     dollarVolumeSampleSessions: dollarSamples.length,
+    ...(process.env.RADAR_TECHNICAL_SIGNALS_ENABLED==="true"?{priorDailyCloses:daily.filter(b=>Number.isFinite(b.close)&&b.close>0).map(({sessionDate,close})=>({sessionDate,close}))}:{}),
     liquidityCoverage: "single-venue",
   };
 }

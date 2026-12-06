@@ -1,0 +1,1287 @@
+{
+  "complete": false,
+  "selectionRule": "Q4 2021 median raw close > $5, median dollar volume >= $100m, >=40 observations, rank descending by median dollar volume then symbol, top 190",
+  "catalogCount": 10539,
+  "observed": 5455,
+  "missing": 4959,
+  "unresolved": [
+    "C.PRN",
+    "C.PRR",
+    "C.PRS",
+    "C016626",
+    "C032597",
+    "AZYY",
+    "AZZ",
+    "B",
+    "B002455",
+    "B042000",
+    "B042019",
+    "BA",
+    "BA.PRA",
+    "BABA",
+    "BABU",
+    "FYC",
+    "FYT",
+    "FYX",
+    "G",
+    "G05RGT025",
+    "G57990478",
+    "G59123425",
+    "G63RGT024",
+    "G7TZER014",
+    "G8651P110",
+    "G2007L139",
+    "G2007L147",
+    "G2007L154",
+    "G2071T109",
+    "G29CVR019",
+    "G88CVR017",
+    "GAB",
+    "GAB.PRG",
+    "GAB.PRH",
+    "GAB.PRJ",
+    "CZZ",
+    "CZZL",
+    "D",
+    "D012219",
+    "DAAQ",
+    "F.PRD",
+    "F011876",
+    "F017956",
+    "FA",
+    "FAAA",
+    "GYRE",
+    "GYRO",
+    "H",
+    "H011806",
+    "H015802",
+    "H024400",
+    "H025983",
+    "H037108",
+    "H040527",
+    "H33990013",
+    "H57CVR013",
+    "H57CVR021",
+    "H5835A117",
+    "HABT",
+    "HACQ",
+    "JYNT",
+    "JZ",
+    "JZXN",
+    "K002679",
+    "K442505",
+    "IZEA",
+    "IZM",
+    "J",
+    "J010799",
+    "JAAC",
+    "L0164E108",
+    "LAB",
+    "LABL",
+    "LAC",
+    "LAD",
+    "M",
+    "M26CNT069",
+    "M26ZER070",
+    "M53RGT011",
+    "M97ZER066",
+    "OZKAP",
+    "P",
+    "P027445",
+    "PAA",
+    "PAAC",
+    "MZYX.U",
+    "MZYX.WS",
+    "N07990059",
+    "N51CVR012",
+    "N70ESC012",
+    "R002986",
+    "R004277",
+    "RA",
+    "RAA",
+    "RAACU",
+    "OPLN",
+    "OPP",
+    "OPP-C",
+    "OPP.PRA",
+    "OPP.PRB",
+    "S019582",
+    "SA",
+    "SAAQ",
+    "SAAQU",
+    "SAAQW",
+    "UZF",
+    "UZX",
+    "V",
+    "V004167",
+    "V005840",
+    "T.PRA",
+    "T.PRC",
+    "T.WD",
+    "T017605",
+    "T021735",
+    "W",
+    "W004759",
+    "WAAS",
+    "WAB",
+    "WABC",
+    "XZO",
+    "Y11RGT027",
+    "YAAS",
+    "YAC.U",
+    "YALA"
+  ],
+  "qualifying": 601,
+  "selection": [
+    {
+      "symbol": "TSLA",
+      "medianClose": 1029.1399999999999,
+      "medianDollarVolume": 25470040743.42,
+      "days": 64
+    },
+    {
+      "symbol": "QQQ",
+      "medianClose": 389.71000000000004,
+      "medianDollarVolume": 16212619505.61,
+      "days": 64
+    },
+    {
+      "symbol": "AAPL",
+      "medianClose": 152.03,
+      "medianDollarVolume": 12761884466.31,
+      "days": 64
+    },
+    {
+      "symbol": "NVDA",
+      "medianClose": 294.055,
+      "medianDollarVolume": 12315700401.9,
+      "days": 64
+    },
+    {
+      "symbol": "AMZN",
+      "medianClose": 3417.8999999999996,
+      "medianDollarVolume": 10824150972.064999,
+      "days": 64
+    },
+    {
+      "symbol": "MSFT",
+      "medianClose": 330.695,
+      "medianDollarVolume": 9126210387.760002,
+      "days": 64
+    },
+    {
+      "symbol": "AMD",
+      "medianClose": 138.595,
+      "medianDollarVolume": 7369761474.085001,
+      "days": 64
+    },
+    {
+      "symbol": "TQQQ",
+      "medianClose": 158.925,
+      "medianDollarVolume": 6085996276.34,
+      "days": 64
+    },
+    {
+      "symbol": "GOOGL",
+      "medianClose": 2909.63,
+      "medianDollarVolume": 4679679521.43,
+      "days": 64
+    },
+    {
+      "symbol": "GOOG",
+      "medianClose": 2918.655,
+      "medianDollarVolume": 3296717806.7799997,
+      "days": 64
+    },
+    {
+      "symbol": "PYPL",
+      "medianClose": 205.02999999999997,
+      "medianDollarVolume": 3086303394.0249996,
+      "days": 64
+    },
+    {
+      "symbol": "MRNA",
+      "medianClose": 283.71,
+      "medianDollarVolume": 2960589959.455,
+      "days": 64
+    },
+    {
+      "symbol": "TLT",
+      "medianClose": 147.51,
+      "medianDollarVolume": 2463231773.7799997,
+      "days": 64
+    },
+    {
+      "symbol": "LCID",
+      "medianClose": 38.035,
+      "medianDollarVolume": 2263695069.565,
+      "days": 64
+    },
+    {
+      "symbol": "NFLX",
+      "medianClose": 634.305,
+      "medianDollarVolume": 2077266117.4650002,
+      "days": 64
+    },
+    {
+      "symbol": "BAC",
+      "medianClose": 45.035,
+      "medianDollarVolume": 1983539184.4699998,
+      "days": 64
+    },
+    {
+      "symbol": "JPM",
+      "medianClose": 165.36,
+      "medianDollarVolume": 1888829360.38,
+      "days": 64
+    },
+    {
+      "symbol": "DIS",
+      "medianClose": 158.63,
+      "medianDollarVolume": 1783348109.805,
+      "days": 64
+    },
+    {
+      "symbol": "MA",
+      "medianClose": 347.685,
+      "medianDollarVolume": 1757795429.04,
+      "days": 64
+    },
+    {
+      "symbol": "PFE",
+      "medianClose": 49.955,
+      "medianDollarVolume": 1746916493.97,
+      "days": 64
+    },
+    {
+      "symbol": "INTC",
+      "medianClose": 50.644999999999996,
+      "medianDollarVolume": 1646904479.3600001,
+      "days": 64
+    },
+    {
+      "symbol": "F",
+      "medianClose": 19.46,
+      "medianDollarVolume": 1571992251.66,
+      "days": 64
+    },
+    {
+      "symbol": "ADBE",
+      "medianClose": 639.6800000000001,
+      "medianDollarVolume": 1569186150.8600001,
+      "days": 64
+    },
+    {
+      "symbol": "NIO",
+      "medianClose": 38.010000000000005,
+      "medianDollarVolume": 1492229514.53,
+      "days": 64
+    },
+    {
+      "symbol": "C",
+      "medianClose": 67.50999999999999,
+      "medianDollarVolume": 1449414119.8,
+      "days": 64
+    },
+    {
+      "symbol": "QCOM",
+      "medianClose": 171.98,
+      "medianDollarVolume": 1437939503.21,
+      "days": 64
+    },
+    {
+      "symbol": "UNH",
+      "medianClose": 452.76,
+      "medianDollarVolume": 1424034346.4850001,
+      "days": 64
+    },
+    {
+      "symbol": "CRM",
+      "medianClose": 284.685,
+      "medianDollarVolume": 1412147558.915,
+      "days": 64
+    },
+    {
+      "symbol": "SHOP",
+      "medianClose": 1452.075,
+      "medianDollarVolume": 1397149635.065,
+      "days": 64
+    },
+    {
+      "symbol": "JNJ",
+      "medianClose": 163.32,
+      "medianDollarVolume": 1372230381.5700002,
+      "days": 64
+    },
+    {
+      "symbol": "MU",
+      "medianClose": 76.795,
+      "medianDollarVolume": 1350927597.5149999,
+      "days": 64
+    },
+    {
+      "symbol": "AFRM",
+      "medianClose": 133.8,
+      "medianDollarVolume": 1345722853.22,
+      "days": 64
+    },
+    {
+      "symbol": "COIN",
+      "medianClose": 290.40999999999997,
+      "medianDollarVolume": 1340164910.98,
+      "days": 64
+    },
+    {
+      "symbol": "AMC",
+      "medianClose": 36.835,
+      "medianDollarVolume": 1311750873.19,
+      "days": 64
+    },
+    {
+      "symbol": "XOM",
+      "medianClose": 62.09,
+      "medianDollarVolume": 1304829788.1549997,
+      "days": 64
+    },
+    {
+      "symbol": "T",
+      "medianClose": 24.8,
+      "medianDollarVolume": 1300216664.5500002,
+      "days": 64
+    },
+    {
+      "symbol": "RBLX",
+      "medianClose": 98.405,
+      "medianDollarVolume": 1294526254.9699998,
+      "days": 64
+    },
+    {
+      "symbol": "HD",
+      "medianClose": 380.305,
+      "medianDollarVolume": 1269374650.42,
+      "days": 64
+    },
+    {
+      "symbol": "CVX",
+      "medianClose": 114.32,
+      "medianDollarVolume": 1251712720.905,
+      "days": 64
+    },
+    {
+      "symbol": "BRK.B",
+      "medianClose": 286.115,
+      "medianDollarVolume": 1228174097.01,
+      "days": 64
+    },
+    {
+      "symbol": "UBER",
+      "medianClose": 43.864999999999995,
+      "medianDollarVolume": 1213698663.85,
+      "days": 64
+    },
+    {
+      "symbol": "WFC",
+      "medianClose": 49.285,
+      "medianDollarVolume": 1174508555.55,
+      "days": 64
+    },
+    {
+      "symbol": "CSCO",
+      "medianClose": 56.235,
+      "medianDollarVolume": 1154839743.275,
+      "days": 64
+    },
+    {
+      "symbol": "AVGO",
+      "medianClose": 555.26,
+      "medianDollarVolume": 1135325033.525,
+      "days": 64
+    },
+    {
+      "symbol": "COST",
+      "medianClose": 522.11,
+      "medianDollarVolume": 1129529009.6,
+      "days": 64
+    },
+    {
+      "symbol": "PG",
+      "medianClose": 146.69,
+      "medianDollarVolume": 1118417894.17,
+      "days": 64
+    },
+    {
+      "symbol": "IEF",
+      "medianClose": 114.985,
+      "medianDollarVolume": 1118194137.48,
+      "days": 64
+    },
+    {
+      "symbol": "MRK",
+      "medianClose": 80.28,
+      "medianDollarVolume": 1102840556.27,
+      "days": 64
+    },
+    {
+      "symbol": "VZ",
+      "medianClose": 52.3,
+      "medianDollarVolume": 1093038833.05,
+      "days": 64
+    },
+    {
+      "symbol": "SE",
+      "medianClose": 315.705,
+      "medianDollarVolume": 1083259056.0100002,
+      "days": 64
+    },
+    {
+      "symbol": "CMCSA",
+      "medianClose": 52.295,
+      "medianDollarVolume": 1076530783.745,
+      "days": 64
+    },
+    {
+      "symbol": "UPST",
+      "medianClose": 234.89499999999998,
+      "medianDollarVolume": 1056598977.49,
+      "days": 64
+    },
+    {
+      "symbol": "AMAT",
+      "medianClose": 147.285,
+      "medianDollarVolume": 1055601511.21,
+      "days": 64
+    },
+    {
+      "symbol": "WMT",
+      "medianClose": 142.97,
+      "medianDollarVolume": 1053821183.3600001,
+      "days": 64
+    },
+    {
+      "symbol": "NKE",
+      "medianClose": 166.76999999999998,
+      "medianDollarVolume": 1045302843.4449999,
+      "days": 64
+    },
+    {
+      "symbol": "GS",
+      "medianClose": 391.46000000000004,
+      "medianDollarVolume": 1026384378.965,
+      "days": 64
+    },
+    {
+      "symbol": "GM",
+      "medianClose": 58.260000000000005,
+      "medianDollarVolume": 1018139260.76,
+      "days": 64
+    },
+    {
+      "symbol": "SMH",
+      "medianClose": 298.735,
+      "medianDollarVolume": 1010431212.75,
+      "days": 64
+    },
+    {
+      "symbol": "SNAP",
+      "medianClose": 52.730000000000004,
+      "medianDollarVolume": 952321566.3199999,
+      "days": 64
+    },
+    {
+      "symbol": "TXN",
+      "medianClose": 192.365,
+      "medianDollarVolume": 918718681.285,
+      "days": 64
+    },
+    {
+      "symbol": "MS",
+      "medianClose": 99.385,
+      "medianDollarVolume": 917041487.55,
+      "days": 64
+    },
+    {
+      "symbol": "KO",
+      "medianClose": 55.495000000000005,
+      "medianDollarVolume": 889187374.31,
+      "days": 64
+    },
+    {
+      "symbol": "TGT",
+      "medianClose": 245.565,
+      "medianDollarVolume": 883622287.7249999,
+      "days": 64
+    },
+    {
+      "symbol": "INTU",
+      "medianClose": 625.835,
+      "medianDollarVolume": 881774176.485,
+      "days": 64
+    },
+    {
+      "symbol": "SNOW",
+      "medianClose": 348.61,
+      "medianDollarVolume": 873496630.3900001,
+      "days": 64
+    },
+    {
+      "symbol": "SQQQ",
+      "medianClose": 6.49,
+      "medianDollarVolume": 873050764.9300001,
+      "days": 64
+    },
+    {
+      "symbol": "TMO",
+      "medianClose": 632.7950000000001,
+      "medianDollarVolume": 856311129.6300001,
+      "days": 64
+    },
+    {
+      "symbol": "LRCX",
+      "medianClose": 630.4449999999999,
+      "medianDollarVolume": 856005055.73,
+      "days": 64
+    },
+    {
+      "symbol": "TSM",
+      "medianClose": 117.61500000000001,
+      "medianDollarVolume": 852208429.8,
+      "days": 64
+    },
+    {
+      "symbol": "BKNG",
+      "medianClose": 2397.575,
+      "medianDollarVolume": 837637658.92,
+      "days": 64
+    },
+    {
+      "symbol": "DHR",
+      "medianClose": 311.31,
+      "medianDollarVolume": 832980823.5899999,
+      "days": 64
+    },
+    {
+      "symbol": "ABNB",
+      "medianClose": 171.495,
+      "medianDollarVolume": 832673519.325,
+      "days": 64
+    },
+    {
+      "symbol": "ZM",
+      "medianClose": 253.81,
+      "medianDollarVolume": 832168613.29,
+      "days": 64
+    },
+    {
+      "symbol": "ACN",
+      "medianClose": 364.02,
+      "medianDollarVolume": 820956289.7149999,
+      "days": 64
+    },
+    {
+      "symbol": "NVAX",
+      "medianClose": 169.56,
+      "medianDollarVolume": 810544199.225,
+      "days": 64
+    },
+    {
+      "symbol": "ORCL",
+      "medianClose": 94.38499999999999,
+      "medianDollarVolume": 801438061.195,
+      "days": 64
+    },
+    {
+      "symbol": "BMY",
+      "medianClose": 58.655,
+      "medianDollarVolume": 788001626.22,
+      "days": 64
+    },
+    {
+      "symbol": "ABBV",
+      "medianClose": 116.69,
+      "medianDollarVolume": 772250110.24,
+      "days": 64
+    },
+    {
+      "symbol": "SBUX",
+      "medianClose": 112.565,
+      "medianDollarVolume": 771890186.745,
+      "days": 64
+    },
+    {
+      "symbol": "LLY",
+      "medianClose": 254.055,
+      "medianDollarVolume": 758277295.6700001,
+      "days": 64
+    },
+    {
+      "symbol": "CCL",
+      "medianClose": 21.615000000000002,
+      "medianDollarVolume": 754770894.8900001,
+      "days": 64
+    },
+    {
+      "symbol": "BNTX",
+      "medianClose": 272.97,
+      "medianDollarVolume": 752946476.48,
+      "days": 64
+    },
+    {
+      "symbol": "NOW",
+      "medianClose": 655.26,
+      "medianDollarVolume": 739616949.21,
+      "days": 64
+    },
+    {
+      "symbol": "CRWD",
+      "medianClose": 246.6,
+      "medianDollarVolume": 738588223.215,
+      "days": 64
+    },
+    {
+      "symbol": "LOW",
+      "medianClose": 241.185,
+      "medianDollarVolume": 736307642.935,
+      "days": 64
+    },
+    {
+      "symbol": "PLUG",
+      "medianClose": 33.86,
+      "medianDollarVolume": 732726324.565,
+      "days": 64
+    },
+    {
+      "symbol": "PEP",
+      "medianClose": 163.39499999999998,
+      "medianDollarVolume": 729153093.0250001,
+      "days": 64
+    },
+    {
+      "symbol": "JD",
+      "medianClose": 79.63999999999999,
+      "medianDollarVolume": 727505159.28,
+      "days": 64
+    },
+    {
+      "symbol": "MDT",
+      "medianClose": 117.91,
+      "medianDollarVolume": 725901267.56,
+      "days": 64
+    },
+    {
+      "symbol": "MELI",
+      "medianClose": 1471.135,
+      "medianDollarVolume": 725542962.1500001,
+      "days": 64
+    },
+    {
+      "symbol": "ABT",
+      "medianClose": 127.76499999999999,
+      "medianDollarVolume": 721490312.71,
+      "days": 64
+    },
+    {
+      "symbol": "MCD",
+      "medianClose": 251.31,
+      "medianDollarVolume": 721207548.725,
+      "days": 64
+    },
+    {
+      "symbol": "PLTR",
+      "medianClose": 22.674999999999997,
+      "medianDollarVolume": 720327121.92,
+      "days": 64
+    },
+    {
+      "symbol": "IBM",
+      "medianClose": 125.885,
+      "medianDollarVolume": 705774042.55,
+      "days": 64
+    },
+    {
+      "symbol": "FCX",
+      "medianClose": 38.28,
+      "medianDollarVolume": 703023548.585,
+      "days": 64
+    },
+    {
+      "symbol": "ASML",
+      "medianClose": 798.1800000000001,
+      "medianDollarVolume": 692862782.935,
+      "days": 64
+    },
+    {
+      "symbol": "BRK.A",
+      "medianClose": 431259.505,
+      "medianDollarVolume": 690882863.75,
+      "days": 64
+    },
+    {
+      "symbol": "CAT",
+      "medianClose": 202.18,
+      "medianDollarVolume": 688362158.61,
+      "days": 64
+    },
+    {
+      "symbol": "GE",
+      "medianClose": 102.53999999999999,
+      "medianDollarVolume": 685845493.96,
+      "days": 64
+    },
+    {
+      "symbol": "AMGN",
+      "medianClose": 209.725,
+      "medianDollarVolume": 676211470.785,
+      "days": 64
+    },
+    {
+      "symbol": "AXP",
+      "medianClose": 172.635,
+      "medianDollarVolume": 671901942.475,
+      "days": 64
+    },
+    {
+      "symbol": "NET",
+      "medianClose": 167.03,
+      "medianDollarVolume": 669238020.22,
+      "days": 64
+    },
+    {
+      "symbol": "PTON",
+      "medianClose": 49.085,
+      "medianDollarVolume": 659045225.5,
+      "days": 64
+    },
+    {
+      "symbol": "EMB",
+      "medianClose": 109.16,
+      "medianDollarVolume": 657352166.2,
+      "days": 64
+    },
+    {
+      "symbol": "TWLO",
+      "medianClose": 295.255,
+      "medianDollarVolume": 655936070.03,
+      "days": 64
+    },
+    {
+      "symbol": "UNP",
+      "medianClose": 240.5,
+      "medianDollarVolume": 649353835.72,
+      "days": 64
+    },
+    {
+      "symbol": "CHTR",
+      "medianClose": 684.11,
+      "medianDollarVolume": 636196555.3,
+      "days": 64
+    },
+    {
+      "symbol": "TMUS",
+      "medianClose": 117.25,
+      "medianDollarVolume": 626441763.44,
+      "days": 64
+    },
+    {
+      "symbol": "SPGI",
+      "medianClose": 461.07500000000005,
+      "medianDollarVolume": 617666703.5699999,
+      "days": 64
+    },
+    {
+      "symbol": "PANW",
+      "medianClose": 515.175,
+      "medianDollarVolume": 615102653.9449999,
+      "days": 64
+    },
+    {
+      "symbol": "AAL",
+      "medianClose": 19.39,
+      "medianDollarVolume": 610001806.035,
+      "days": 64
+    },
+    {
+      "symbol": "COP",
+      "medianClose": 72.775,
+      "medianDollarVolume": 608276882.31,
+      "days": 64
+    },
+    {
+      "symbol": "XLNX",
+      "medianClose": 207.22,
+      "medianDollarVolume": 594959717.305,
+      "days": 64
+    },
+    {
+      "symbol": "NEE",
+      "medianClose": 86.6,
+      "medianDollarVolume": 590357970.0699999,
+      "days": 64
+    },
+    {
+      "symbol": "HON",
+      "medianClose": 215.72,
+      "medianDollarVolume": 587935690.55,
+      "days": 64
+    },
+    {
+      "symbol": "ADI",
+      "medianClose": 178.20999999999998,
+      "medianDollarVolume": 586615373.99,
+      "days": 64
+    },
+    {
+      "symbol": "MARA",
+      "medianClose": 49.135000000000005,
+      "medianDollarVolume": 582324868.585,
+      "days": 64
+    },
+    {
+      "symbol": "DE",
+      "medianClose": 348.42,
+      "medianDollarVolume": 571106436.53,
+      "days": 64
+    },
+    {
+      "symbol": "ISRG",
+      "medianClose": 341.15999999999997,
+      "medianDollarVolume": 570936671.435,
+      "days": 64
+    },
+    {
+      "symbol": "ZS",
+      "medianClose": 317.275,
+      "medianDollarVolume": 563973446.9549999,
+      "days": 64
+    },
+    {
+      "symbol": "FDX",
+      "medianClose": 240.81,
+      "medianDollarVolume": 560699885.925,
+      "days": 64
+    },
+    {
+      "symbol": "BIDU",
+      "medianClose": 152.41500000000002,
+      "medianDollarVolume": 560688023.785,
+      "days": 64
+    },
+    {
+      "symbol": "UPS",
+      "medianClose": 206.845,
+      "medianDollarVolume": 552716993.3299999,
+      "days": 64
+    },
+    {
+      "symbol": "DOCU",
+      "medianClose": 255.93,
+      "medianDollarVolume": 552060774.38,
+      "days": 64
+    },
+    {
+      "symbol": "DKNG",
+      "medianClose": 39.32,
+      "medianDollarVolume": 545711829.685,
+      "days": 64
+    },
+    {
+      "symbol": "PDD",
+      "medianClose": 84.375,
+      "medianDollarVolume": 541375136.4,
+      "days": 64
+    },
+    {
+      "symbol": "CVS",
+      "medianClose": 92.745,
+      "medianDollarVolume": 533960161.13,
+      "days": 64
+    },
+    {
+      "symbol": "SOFI",
+      "medianClose": 18.36,
+      "medianDollarVolume": 529324851.03499997,
+      "days": 64
+    },
+    {
+      "symbol": "UAL",
+      "medianClose": 46.565,
+      "medianDollarVolume": 527785151.42999995,
+      "days": 64
+    },
+    {
+      "symbol": "GILD",
+      "medianClose": 68.11,
+      "medianDollarVolume": 524119626.03,
+      "days": 64
+    },
+    {
+      "symbol": "DASH",
+      "medianClose": 196.84,
+      "medianDollarVolume": 522049101.03,
+      "days": 64
+    },
+    {
+      "symbol": "DDOG",
+      "medianClose": 169.8,
+      "medianDollarVolume": 515015276.35499996,
+      "days": 64
+    },
+    {
+      "symbol": "OXY",
+      "medianClose": 31.814999999999998,
+      "medianDollarVolume": 507587288.64,
+      "days": 64
+    },
+    {
+      "symbol": "BND",
+      "medianClose": 85.205,
+      "medianDollarVolume": 507125607.125,
+      "days": 64
+    },
+    {
+      "symbol": "NXPI",
+      "medianClose": 218.905,
+      "medianDollarVolume": 506710693.91999996,
+      "days": 64
+    },
+    {
+      "symbol": "FIS",
+      "medianClose": 110.59,
+      "medianDollarVolume": 503721596.1,
+      "days": 64
+    },
+    {
+      "symbol": "ETSY",
+      "medianClose": 235.19,
+      "medianDollarVolume": 500500753.04999995,
+      "days": 64
+    },
+    {
+      "symbol": "REGN",
+      "medianClose": 630.895,
+      "medianDollarVolume": 498050913.6,
+      "days": 64
+    },
+    {
+      "symbol": "BX",
+      "medianClose": 135.175,
+      "medianDollarVolume": 490871375.775,
+      "days": 64
+    },
+    {
+      "symbol": "TJX",
+      "medianClose": 69.59,
+      "medianDollarVolume": 489172253.78999996,
+      "days": 64
+    },
+    {
+      "symbol": "LIN",
+      "medianClose": 329.07500000000005,
+      "medianDollarVolume": 486004240.92,
+      "days": 64
+    },
+    {
+      "symbol": "MRVL",
+      "medianClose": 72.83500000000001,
+      "medianDollarVolume": 483161470.71000004,
+      "days": 64
+    },
+    {
+      "symbol": "PM",
+      "medianClose": 93.94,
+      "medianDollarVolume": 481333331.96500003,
+      "days": 64
+    },
+    {
+      "symbol": "EBAY",
+      "medianClose": 72.945,
+      "medianDollarVolume": 481146048.405,
+      "days": 64
+    },
+    {
+      "symbol": "DAL",
+      "medianClose": 39.7,
+      "medianDollarVolume": 474381846.305,
+      "days": 64
+    },
+    {
+      "symbol": "KLAC",
+      "medianClose": 401.605,
+      "medianDollarVolume": 471292037.52,
+      "days": 64
+    },
+    {
+      "symbol": "LMT",
+      "medianClose": 343.59000000000003,
+      "medianDollarVolume": 468767662.745,
+      "days": 64
+    },
+    {
+      "symbol": "AMT",
+      "medianClose": 273.155,
+      "medianDollarVolume": 466757756.65,
+      "days": 64
+    },
+    {
+      "symbol": "BLK",
+      "medianClose": 916.415,
+      "medianDollarVolume": 466105391.885,
+      "days": 64
+    },
+    {
+      "symbol": "U",
+      "medianClose": 146.44,
+      "medianDollarVolume": 462468381.275,
+      "days": 64
+    },
+    {
+      "symbol": "SCHW",
+      "medianClose": 81.41,
+      "medianDollarVolume": 454329499.71500003,
+      "days": 64
+    },
+    {
+      "symbol": "FISV",
+      "medianClose": 103.59,
+      "medianDollarVolume": 448371926.54499996,
+      "days": 64
+    },
+    {
+      "symbol": "CSX",
+      "medianClose": 35.65,
+      "medianDollarVolume": 448058327.525,
+      "days": 64
+    },
+    {
+      "symbol": "DLTR",
+      "medianClose": 130.39999999999998,
+      "medianDollarVolume": 445531351.93000007,
+      "days": 64
+    },
+    {
+      "symbol": "PINS",
+      "medianClose": 44.72,
+      "medianDollarVolume": 442499978.405,
+      "days": 64
+    },
+    {
+      "symbol": "VALE",
+      "medianClose": 13.524999999999999,
+      "medianDollarVolume": 437811978.99,
+      "days": 64
+    },
+    {
+      "symbol": "RTX",
+      "medianClose": 87.58500000000001,
+      "medianDollarVolume": 435801952.25,
+      "days": 64
+    },
+    {
+      "symbol": "ENPH",
+      "medianClose": 213.23000000000002,
+      "medianDollarVolume": 432843553.19,
+      "days": 64
+    },
+    {
+      "symbol": "MMM",
+      "medianClose": 178.06,
+      "medianDollarVolume": 432475546.91999996,
+      "days": 64
+    },
+    {
+      "symbol": "EL",
+      "medianClose": 342.98,
+      "medianDollarVolume": 431760725.28,
+      "days": 64
+    },
+    {
+      "symbol": "COF",
+      "medianClose": 153,
+      "medianDollarVolume": 429685852.475,
+      "days": 64
+    },
+    {
+      "symbol": "MPC",
+      "medianClose": 63.97,
+      "medianDollarVolume": 428822083.05,
+      "days": 64
+    },
+    {
+      "symbol": "XPEV",
+      "medianClose": 46.08,
+      "medianDollarVolume": 424410892.09000003,
+      "days": 64
+    },
+    {
+      "symbol": "DVN",
+      "medianClose": 41.68000000000001,
+      "medianDollarVolume": 421593999.38,
+      "days": 64
+    },
+    {
+      "symbol": "BILL",
+      "medianClose": 288.23,
+      "medianDollarVolume": 420944384.65999997,
+      "days": 64
+    },
+    {
+      "symbol": "MDLZ",
+      "medianClose": 61.155,
+      "medianDollarVolume": 419576673.375,
+      "days": 64
+    },
+    {
+      "symbol": "CI",
+      "medianClose": 214.735,
+      "medianDollarVolume": 415352953.855,
+      "days": 64
+    },
+    {
+      "symbol": "AON",
+      "medianClose": 297.39,
+      "medianDollarVolume": 414878115.005,
+      "days": 64
+    },
+    {
+      "symbol": "TEAM",
+      "medianClose": 394.81,
+      "medianDollarVolume": 406443900.75,
+      "days": 64
+    },
+    {
+      "symbol": "HUBS",
+      "medianClose": 784.8,
+      "medianDollarVolume": 400778854.92,
+      "days": 64
+    },
+    {
+      "symbol": "TDOC",
+      "medianClose": 125.315,
+      "medianDollarVolume": 399838887.17999995,
+      "days": 64
+    },
+    {
+      "symbol": "SOXX",
+      "medianClose": 520.05,
+      "medianDollarVolume": 399788303.95000005,
+      "days": 64
+    },
+    {
+      "symbol": "EOG",
+      "medianClose": 90.08,
+      "medianDollarVolume": 396210845.115,
+      "days": 64
+    },
+    {
+      "symbol": "WDAY",
+      "medianClose": 277.96500000000003,
+      "medianDollarVolume": 393983518.76,
+      "days": 64
+    },
+    {
+      "symbol": "NCLH",
+      "medianClose": 24.740000000000002,
+      "medianDollarVolume": 391865689.395,
+      "days": 64
+    },
+    {
+      "symbol": "CLF",
+      "medianClose": 21.4,
+      "medianDollarVolume": 390953275.955,
+      "days": 64
+    },
+    {
+      "symbol": "LUV",
+      "medianClose": 47.34,
+      "medianDollarVolume": 389016023.945,
+      "days": 64
+    },
+    {
+      "symbol": "LULU",
+      "medianClose": 423.79,
+      "medianDollarVolume": 388858550.92,
+      "days": 64
+    },
+    {
+      "symbol": "MTCH",
+      "medianClose": 147.28,
+      "medianDollarVolume": 388656360.97,
+      "days": 64
+    },
+    {
+      "symbol": "SHW",
+      "medianClose": 327.755,
+      "medianDollarVolume": 384062511.70500004,
+      "days": 64
+    },
+    {
+      "symbol": "CMG",
+      "medianClose": 1776.045,
+      "medianDollarVolume": 380110795.735,
+      "days": 64
+    },
+    {
+      "symbol": "Z",
+      "medianClose": 63.795,
+      "medianDollarVolume": 379640207.735,
+      "days": 64
+    },
+    {
+      "symbol": "ADSK",
+      "medianClose": 283.235,
+      "medianDollarVolume": 376371788.3,
+      "days": 64
+    },
+    {
+      "symbol": "SLB",
+      "medianClose": 31.119999999999997,
+      "medianDollarVolume": 375344899.58,
+      "days": 64
+    },
+    {
+      "symbol": "ILMN",
+      "medianClose": 384.79,
+      "medianDollarVolume": 373440390.53,
+      "days": 64
+    },
+    {
+      "symbol": "ACWI",
+      "medianClose": 104.985,
+      "medianDollarVolume": 371579734.21500003,
+      "days": 64
+    },
+    {
+      "symbol": "EQIX",
+      "medianClose": 798.3050000000001,
+      "medianDollarVolume": 368130939.90999997,
+      "days": 64
+    },
+    {
+      "symbol": "EXPE",
+      "medianClose": 169.325,
+      "medianDollarVolume": 366920964.475,
+      "days": 64
+    },
+    {
+      "symbol": "AA",
+      "medianClose": 48.83,
+      "medianDollarVolume": 364525242.69,
+      "days": 64
+    },
+    {
+      "symbol": "ON",
+      "medianClose": 60.08,
+      "medianDollarVolume": 364050774.31,
+      "days": 64
+    }
+  ],
+  "limitation": "Frozen by user instruction despite unresolved requests; retrospective provider inventory, not full historical security master; no qualification while coverage incomplete.",
+  "frozen": true,
+  "retry": {
+    "requests": 100,
+    "symbols": 500,
+    "observed": 179,
+    "missing": 196,
+    "unresolved": 125,
+    "qualifying": 21
+  }
+}

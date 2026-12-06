@@ -1,4 +1,5 @@
 import {describe,it,expect} from "vitest";
+import {rsi} from "./chart-tools";
 import {analyzeChart} from "./chart-analysis";
 import type {ChartBar} from "./chart-intervals";
 describe("per-chart technical analysis",()=>{
@@ -25,4 +26,9 @@ describe("per-chart technical analysis",()=>{
   const bars:ChartBar[]=Array.from({length:20},(_,i)=>({timestamp:new Date(Date.UTC(2026,11,1,14,i)).toISOString(),open:10,high:11,low:9,close:10,volume:100}));
   expect(analyzeChart(bars)).toMatchObject({label:"WAIT",confidence:"insufficient",score:null});
  });
+});
+
+it("uses the same Wilder RSI as the chart on completed candles",()=>{
+ const bars:ChartBar[]=Array.from({length:60},(_,i)=>{const close=100+(i<45?i:90-i)*.2;return {timestamp:new Date(Date.UTC(2026,11,1,14,i)).toISOString(),open:close,high:close+.1,low:close-.1,close,volume:100};});
+ expect(analyzeChart(bars,true,false).indicators.rsi14).toBeCloseTo(rsi(bars.map(b=>b.close)).at(-1)!);
 });

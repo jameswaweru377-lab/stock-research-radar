@@ -1,0 +1,991 @@
+{
+  "version": "technical-v1",
+  "feed": "Alpaca IEX historical minute bars (split adjusted)",
+  "symbols": [
+    "AAPL",
+    "AMD",
+    "NVDA",
+    "RETO",
+    "TSLA"
+  ],
+  "dates": [
+    "2026-11-30",
+    "2026-12-01",
+    "2026-12-02",
+    "2026-12-03",
+    "2026-12-04"
+  ],
+  "developmentDates": [
+    "2026-11-30",
+    "2026-12-01",
+    "2026-12-02"
+  ],
+  "holdoutDates": [
+    "2026-12-03",
+    "2026-12-04"
+  ],
+  "sessionCount": 25,
+  "observedMinutes": 8344,
+  "expectedMinutes": 9750,
+  "assumedSpreadBps": 20,
+  "summaries": [
+    {
+      "costBpsPerSide": 12,
+      "set": "development",
+      "events": 1947,
+      "stages": {
+        "early": 648,
+        "developing": 832,
+        "confirmed": 344,
+        "strong": 123
+      },
+      "groups": [
+        {
+          "stage": "all",
+          "metrics": [
+            {
+              "horizon": 5,
+              "events": 1947,
+              "observations": 1875,
+              "winRatePct": 6.239999999999999,
+              "expectancyPct": -0.25588231612072854,
+              "profitFactor": 0.024758783978774485
+            },
+            {
+              "horizon": 15,
+              "events": 1947,
+              "observations": 1817,
+              "winRatePct": 10.401761144744084,
+              "expectancyPct": -0.2531202140142687,
+              "profitFactor": 0.04797777150026016
+            },
+            {
+              "horizon": 30,
+              "events": 1947,
+              "observations": 1726,
+              "winRatePct": 12.456546929316339,
+              "expectancyPct": -0.25279550674509255,
+              "profitFactor": 0.06223931721948228
+            },
+            {
+              "horizon": 60,
+              "events": 1947,
+              "observations": 1559,
+              "winRatePct": 13.726747915330339,
+              "expectancyPct": -0.2518065934841445,
+              "profitFactor": 0.07209570379563385
+            },
+            {
+              "horizon": 120,
+              "events": 1947,
+              "observations": 1216,
+              "winRatePct": 16.11842105263158,
+              "expectancyPct": -0.24931217278738416,
+              "profitFactor": 0.08994162282017372
+            }
+          ]
+        },
+        {
+          "stage": "early",
+          "metrics": [
+            {
+              "horizon": 5,
+              "events": 648,
+              "observations": 619,
+              "winRatePct": 6.138933764135703,
+              "expectancyPct": -0.2590596316403947,
+              "profitFactor": 0.0224066773088278
+            },
+            {
+              "horizon": 15,
+              "events": 648,
+              "observations": 607,
+              "winRatePct": 9.71993410214168,
+              "expectancyPct": -0.24840938693541953,
+              "profitFactor": 0.044043491368229035
+            },
+            {
+              "horizon": 30,
+              "events": 648,
+              "observations": 579,
+              "winRatePct": 12.953367875647666,
+              "expectancyPct": -0.24400324661856634,
+              "profitFactor": 0.06702410833498984
+            },
+            {
+              "horizon": 60,
+              "events": 648,
+              "observations": 528,
+              "winRatePct": 14.204545454545455,
+              "expectancyPct": -0.2465767383944505,
+              "profitFactor": 0.07163023301755933
+            },
+            {
+              "horizon": 120,
+              "events": 648,
+              "observations": 404,
+              "winRatePct": 16.584158415841586,
+              "expectancyPct": -0.24561524093238948,
+              "profitFactor": 0.0904917876374035
+            }
+          ]
+        },
+        {
+          "stage": "developing",
+          "metrics": [
+            {
+              "horizon": 5,
+              "events": 832,
+              "observations": 802,
+              "winRatePct": 6.234413965087282,
+              "expectancyPct": -0.25068715943912867,
+              "profitFactor": 0.028329011657765545
+            },
+            {
+              "horizon": 15,
+              "events": 832,
+              "observations": 768,
+              "winRatePct": 11.588541666666668,
+              "expectancyPct": -0.248472286045209,
+              "profitFactor": 0.0571190276499229
+            },
+            {
+              "horizon": 30,
+              "events": 832,
+              "observations": 727,
+              "winRatePct": 13.342503438789546,
+              "expectancyPct": -0.2487724160306515,
+              "profitFactor": 0.07154788139928853
+            },
+            {
+              "horizon": 60,
+              "events": 832,
+              "observations": 651,
+              "winRatePct": 14.592933947772657,
+              "expectancyPct": -0.24723043254237662,
+              "profitFactor": 0.08378342860688431
+            },
+            {
+              "horizon": 120,
+              "events": 832,
+              "observations": 508,
+              "winRatePct": 17.913385826771652,
+              "expectancyPct": -0.23746472099616836,
+              "profitFactor": 0.10764853293543103
+            }
+          ]
+        },
+        {
+          "stage": "confirmed",
+          "metrics": [
+            {
+              "horizon": 5,
+              "events": 344,
+              "observations": 335,
+              "winRatePct": 6.26865671641791,
+              "expectancyPct": -0.25634878710987735,
+              "profitFactor": 0.019929660882860512
+            },
+            {
+              "horizon": 15,
+              "events": 344,
+              "observations": 328,
+              "winRatePct": 9.75609756097561,
+              "expectancyPct": -0.2615849638199162,
+              "profitFactor": 0.03741372410834357
+            },
+            {
+              "horizon": 30,
+              "events": 344,
+              "observations": 310,
+              "winRatePct": 11.29032258064516,
+              "expectancyPct": -0.26522664176069366,
+              "profitFactor": 0.04176040592996429
+            },
+            {
+              "horizon": 60,
+              "events": 344,
+              "observations": 277,
+              "winRatePct": 12.63537906137184,
+              "expectancyPct": -0.2595524655313602,
+              "profitFactor": 0.05529285790769988
+            },
+            {
+              "horizon": 120,
+              "events": 344,
+              "observations": 216,
+              "winRatePct": 13.88888888888889,
+              "expectancyPct": -0.26376970138494726,
+              "profitFactor": 0.06637512328489384
+            }
+          ]
+        },
+        {
+          "stage": "strong",
+          "metrics": [
+            {
+              "horizon": 5,
+              "events": 123,
+              "observations": 119,
+              "winRatePct": 6.722689075630252,
+              "expectancyPct": -0.27305449738631576,
+              "profitFactor": 0.02686241999375449
+            },
+            {
+              "horizon": 15,
+              "events": 123,
+              "observations": 114,
+              "winRatePct": 7.894736842105263,
+              "expectancyPct": -0.2851609401620473,
+              "profitFactor": 0.039471551157077074
+            },
+            {
+              "horizon": 30,
+              "events": 123,
+              "observations": 110,
+              "winRatePct": 7.2727272727272725,
+              "expectancyPct": -0.29063054045255443,
+              "profitFactor": 0.03876742236884857
+            },
+            {
+              "horizon": 60,
+              "events": 123,
+              "observations": 103,
+              "winRatePct": 8.737864077669903,
+              "expectancyPct": -0.2867079304100724,
+              "profitFactor": 0.04926720669738125
+            },
+            {
+              "horizon": 120,
+              "events": 123,
+              "observations": 88,
+              "winRatePct": 9.090909090909092,
+              "expectancyPct": -0.29918989781331223,
+              "profitFactor": 0.05342935772257694
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "costBpsPerSide": 12,
+      "set": "holdout",
+      "events": 1249,
+      "stages": {
+        "early": 412,
+        "developing": 536,
+        "confirmed": 215,
+        "strong": 86
+      },
+      "groups": [
+        {
+          "stage": "all",
+          "metrics": [
+            {
+              "horizon": 5,
+              "events": 1249,
+              "observations": 1177,
+              "winRatePct": 13.763806287170773,
+              "expectancyPct": -0.22668734458070441,
+              "profitFactor": 0.11258267801241091
+            },
+            {
+              "horizon": 15,
+              "events": 1249,
+              "observations": 1123,
+              "winRatePct": 18.788958147818345,
+              "expectancyPct": -0.2350854642814417,
+              "profitFactor": 0.12243600553539191
+            },
+            {
+              "horizon": 30,
+              "events": 1249,
+              "observations": 1063,
+              "winRatePct": 20.41392285983067,
+              "expectancyPct": -0.23034692701361145,
+              "profitFactor": 0.1428182324635963
+            },
+            {
+              "horizon": 60,
+              "events": 1249,
+              "observations": 910,
+              "winRatePct": 20.32967032967033,
+              "expectancyPct": -0.23491221251671218,
+              "profitFactor": 0.14306507670538585
+            },
+            {
+              "horizon": 120,
+              "events": 1249,
+              "observations": 660,
+              "winRatePct": 20.454545454545457,
+              "expectancyPct": -0.2421267204793104,
+              "profitFactor": 0.14434009382420693
+            }
+          ]
+        },
+        {
+          "stage": "early",
+          "metrics": [
+            {
+              "horizon": 5,
+              "events": 412,
+              "observations": 377,
+              "winRatePct": 13.262599469496022,
+              "expectancyPct": -0.2082889716454647,
+              "profitFactor": 0.1907028844030828
+            },
+            {
+              "horizon": 15,
+              "events": 412,
+              "observations": 355,
+              "winRatePct": 19.718309859154928,
+              "expectancyPct": -0.23019405524061987,
+              "profitFactor": 0.12915331903073834
+            },
+            {
+              "horizon": 30,
+              "events": 412,
+              "observations": 332,
+              "winRatePct": 21.385542168674696,
+              "expectancyPct": -0.22367737379297664,
+              "profitFactor": 0.15303624498290994
+            },
+            {
+              "horizon": 60,
+              "events": 412,
+              "observations": 290,
+              "winRatePct": 22.413793103448278,
+              "expectancyPct": -0.22301331451421358,
+              "profitFactor": 0.15935033590013647
+            },
+            {
+              "horizon": 120,
+              "events": 412,
+              "observations": 197,
+              "winRatePct": 21.31979695431472,
+              "expectancyPct": -0.23865776779232112,
+              "profitFactor": 0.12755262293687417
+            }
+          ]
+        },
+        {
+          "stage": "developing",
+          "metrics": [
+            {
+              "horizon": 5,
+              "events": 536,
+              "observations": 505,
+              "winRatePct": 13.861386138613863,
+              "expectancyPct": -0.2284445283835624,
+              "profitFactor": 0.07391097961130898
+            },
+            {
+              "horizon": 15,
+              "events": 536,
+              "observations": 481,
+              "winRatePct": 19.334719334719335,
+              "expectancyPct": -0.22925733399523432,
+              "profitFactor": 0.12146960236958775
+            },
+            {
+              "horizon": 30,
+              "events": 536,
+              "observations": 454,
+              "winRatePct": 21.365638766519822,
+              "expectancyPct": -0.22396119750351123,
+              "profitFactor": 0.14356584423341145
+            },
+            {
+              "horizon": 60,
+              "events": 536,
+              "observations": 394,
+              "winRatePct": 20.812182741116754,
+              "expectancyPct": -0.23305184449268676,
+              "profitFactor": 0.1391140823318737
+            },
+            {
+              "horizon": 120,
+              "events": 536,
+              "observations": 289,
+              "winRatePct": 21.10726643598616,
+              "expectancyPct": -0.23814235804146372,
+              "profitFactor": 0.14428139884581243
+            }
+          ]
+        },
+        {
+          "stage": "confirmed",
+          "metrics": [
+            {
+              "horizon": 5,
+              "events": 215,
+              "observations": 212,
+              "winRatePct": 14.150943396226415,
+              "expectancyPct": -0.24679818040561913,
+              "profitFactor": 0.06777172072810857
+            },
+            {
+              "horizon": 15,
+              "events": 215,
+              "observations": 208,
+              "winRatePct": 17.307692307692307,
+              "expectancyPct": -0.2396239638978179,
+              "profitFactor": 0.1250668929949208
+            },
+            {
+              "horizon": 30,
+              "events": 215,
+              "observations": 202,
+              "winRatePct": 18.316831683168317,
+              "expectancyPct": -0.23646180160716895,
+              "profitFactor": 0.14333992929267048
+            },
+            {
+              "horizon": 60,
+              "events": 215,
+              "observations": 171,
+              "winRatePct": 16.95906432748538,
+              "expectancyPct": -0.2457071046400323,
+              "profitFactor": 0.13571938068379158
+            },
+            {
+              "horizon": 120,
+              "events": 215,
+              "observations": 129,
+              "winRatePct": 19.379844961240313,
+              "expectancyPct": -0.2404837446641241,
+              "profitFactor": 0.1750905471022702
+            }
+          ]
+        },
+        {
+          "stage": "strong",
+          "metrics": [
+            {
+              "horizon": 5,
+              "events": 86,
+              "observations": 83,
+              "winRatePct": 14.457831325301203,
+              "expectancyPct": -0.24819712266817126,
+              "profitFactor": 0.10179206107192877
+            },
+            {
+              "horizon": 15,
+              "events": 86,
+              "observations": 79,
+              "winRatePct": 15.18987341772152,
+              "expectancyPct": -0.2806015776605703,
+              "profitFactor": 0.09555201726810136
+            },
+            {
+              "horizon": 30,
+              "events": 86,
+              "observations": 75,
+              "winRatePct": 16,
+              "expectancyPct": -0.2820563696661113,
+              "profitFactor": 0.09967280054136443
+            },
+            {
+              "horizon": 60,
+              "events": 86,
+              "observations": 55,
+              "winRatePct": 16.363636363636363,
+              "expectancyPct": -0.27741655559130546,
+              "profitFactor": 0.1155685581216361
+            },
+            {
+              "horizon": 120,
+              "events": 86,
+              "observations": 45,
+              "winRatePct": 15.555555555555555,
+              "expectancyPct": -0.2876113494578326,
+              "profitFactor": 0.12768935249956076
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "costBpsPerSide": 25,
+      "set": "development",
+      "events": 1947,
+      "stages": {
+        "early": 648,
+        "developing": 832,
+        "confirmed": 344,
+        "strong": 123
+      },
+      "groups": [
+        {
+          "stage": "all",
+          "metrics": [
+            {
+              "horizon": 5,
+              "events": 1947,
+              "observations": 1875,
+              "winRatePct": 0.4266666666666667,
+              "expectancyPct": -0.515660780557944,
+              "profitFactor": 0.0011184255049811365
+            },
+            {
+              "horizon": 15,
+              "events": 1947,
+              "observations": 1817,
+              "winRatePct": 1.1557512383048982,
+              "expectancyPct": -0.5129463162317485,
+              "profitFactor": 0.0024450846213138174
+            },
+            {
+              "horizon": 30,
+              "events": 1947,
+              "observations": 1726,
+              "winRatePct": 1.5643105446118193,
+              "expectancyPct": -0.512636073834544,
+              "profitFactor": 0.0030857273611921603
+            },
+            {
+              "horizon": 60,
+              "events": 1947,
+              "observations": 1559,
+              "winRatePct": 2.052597819114817,
+              "expectancyPct": -0.5116569599641858,
+              "profitFactor": 0.004005498025920771
+            },
+            {
+              "horizon": 120,
+              "events": 1947,
+              "observations": 1216,
+              "winRatePct": 2.631578947368421,
+              "expectancyPct": -0.5091679403696191,
+              "profitFactor": 0.0051544888137667185
+            }
+          ]
+        },
+        {
+          "stage": "early",
+          "metrics": [
+            {
+              "horizon": 5,
+              "events": 648,
+              "observations": 619,
+              "winRatePct": 0.16155088852988692,
+              "expectancyPct": -0.5189692523610889,
+              "profitFactor": 0.0005618719817516136
+            },
+            {
+              "horizon": 15,
+              "events": 648,
+              "observations": 607,
+              "winRatePct": 0.9884678747940692,
+              "expectancyPct": -0.5084074408836784,
+              "profitFactor": 0.0012925074514173263
+            },
+            {
+              "horizon": 30,
+              "events": 648,
+              "observations": 579,
+              "winRatePct": 1.5544041450777202,
+              "expectancyPct": -0.5040144939607965,
+              "profitFactor": 0.0022797628594486484
+            },
+            {
+              "horizon": 60,
+              "events": 648,
+              "observations": 528,
+              "winRatePct": 1.893939393939394,
+              "expectancyPct": -0.506594587851075,
+              "profitFactor": 0.00250723200570657
+            },
+            {
+              "horizon": 120,
+              "events": 648,
+              "observations": 404,
+              "winRatePct": 2.4752475247524752,
+              "expectancyPct": -0.5056496311872898,
+              "profitFactor": 0.003280357622338156
+            }
+          ]
+        },
+        {
+          "stage": "developing",
+          "metrics": [
+            {
+              "horizon": 5,
+              "events": 832,
+              "observations": 802,
+              "winRatePct": 0.4987531172069825,
+              "expectancyPct": -0.5105175718198997,
+              "profitFactor": 0.0017217332672551386
+            },
+            {
+              "horizon": 15,
+              "events": 832,
+              "observations": 768,
+              "winRatePct": 1.3020833333333335,
+              "expectancyPct": -0.5083413238151896,
+              "profitFactor": 0.0038441418630846724
+            },
+            {
+              "horizon": 30,
+              "events": 832,
+              "observations": 727,
+              "winRatePct": 1.7881705639614855,
+              "expectancyPct": -0.5086567102915066,
+              "profitFactor": 0.00455848394170196
+            },
+            {
+              "horizon": 60,
+              "events": 832,
+              "observations": 651,
+              "winRatePct": 2.3041474654377883,
+              "expectancyPct": -0.5071267447435605,
+              "profitFactor": 0.006015408714499144
+            },
+            {
+              "horizon": 120,
+              "events": 832,
+              "observations": 508,
+              "winRatePct": 2.952755905511811,
+              "expectancyPct": -0.4973683408039713,
+              "profitFactor": 0.007845496810619688
+            }
+          ]
+        },
+        {
+          "stage": "confirmed",
+          "metrics": [
+            {
+              "horizon": 5,
+              "events": 344,
+              "observations": 335,
+              "winRatePct": 0.5970149253731344,
+              "expectancyPct": -0.515874649944206,
+              "profitFactor": 0.0009726833494258047
+            },
+            {
+              "horizon": 15,
+              "events": 344,
+              "observations": 328,
+              "winRatePct": 1.2195121951219512,
+              "expectancyPct": -0.5211207385201653,
+              "profitFactor": 0.00204895784233438
+            },
+            {
+              "horizon": 30,
+              "events": 344,
+              "observations": 310,
+              "winRatePct": 1.2903225806451613,
+              "expectancyPct": -0.5247781496496605,
+              "profitFactor": 0.0021525967534025635
+            },
+            {
+              "horizon": 60,
+              "events": 344,
+              "observations": 277,
+              "winRatePct": 2.166064981949458,
+              "expectancyPct": -0.5190999426194789,
+              "profitFactor": 0.003534958085180328
+            },
+            {
+              "horizon": 120,
+              "events": 344,
+              "observations": 216,
+              "winRatePct": 2.7777777777777777,
+              "expectancyPct": -0.5232993401126615,
+              "profitFactor": 0.004492556262784036
+            }
+          ]
+        },
+        {
+          "stage": "strong",
+          "metrics": [
+            {
+              "horizon": 5,
+              "events": 123,
+              "observations": 119,
+              "winRatePct": 0.8403361344537815,
+              "expectancyPct": -0.5325117311240646,
+              "profitFactor": 0.0004347730539734194
+            },
+            {
+              "horizon": 15,
+              "events": 123,
+              "observations": 114,
+              "winRatePct": 0.8771929824561403,
+              "expectancyPct": -0.5446175530878566,
+              "profitFactor": 0.00044375000874904107
+            },
+            {
+              "horizon": 30,
+              "events": 123,
+              "observations": 110,
+              "winRatePct": 0.9090909090909091,
+              "expectancyPct": -0.5500983332891065,
+              "profitFactor": 0.0004552991382436729
+            },
+            {
+              "horizon": 60,
+              "events": 123,
+              "observations": 103,
+              "winRatePct": 0.9708737864077669,
+              "expectancyPct": -0.5462239151955769,
+              "profitFactor": 0.0004896739166874151
+            },
+            {
+              "horizon": 120,
+              "events": 123,
+              "observations": 88,
+              "winRatePct": 1.1363636363636365,
+              "expectancyPct": -0.5587498851936259,
+              "profitFactor": 0.0005602529081233193
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "costBpsPerSide": 25,
+      "set": "holdout",
+      "events": 1249,
+      "stages": {
+        "early": 412,
+        "developing": 536,
+        "confirmed": 215,
+        "strong": 86
+      },
+      "groups": [
+        {
+          "stage": "all",
+          "metrics": [
+            {
+              "horizon": 5,
+              "events": 1249,
+              "observations": 1177,
+              "winRatePct": 2.2090059473237043,
+              "expectancyPct": -0.48665630678896454,
+              "profitFactor": 0.02312557572746044
+            },
+            {
+              "horizon": 15,
+              "events": 1249,
+              "observations": 1123,
+              "winRatePct": 4.363312555654497,
+              "expectancyPct": -0.49509687614075454,
+              "profitFactor": 0.010913614552583143
+            },
+            {
+              "horizon": 30,
+              "events": 1249,
+              "observations": 1063,
+              "winRatePct": 5.644402634054563,
+              "expectancyPct": -0.4903795777682987,
+              "profitFactor": 0.014466308584923433
+            },
+            {
+              "horizon": 60,
+              "events": 1249,
+              "observations": 910,
+              "winRatePct": 6.043956043956044,
+              "expectancyPct": -0.49494096873324506,
+              "profitFactor": 0.016096428379108012
+            },
+            {
+              "horizon": 120,
+              "events": 1249,
+              "observations": 660,
+              "winRatePct": 6.363636363636363,
+              "expectancyPct": -0.5021178333620737,
+              "profitFactor": 0.014866483492700264
+            }
+          ]
+        },
+        {
+          "stage": "early",
+          "metrics": [
+            {
+              "horizon": 5,
+              "events": 412,
+              "observations": 377,
+              "winRatePct": 2.122015915119363,
+              "expectancyPct": -0.46820853887107755,
+              "profitFactor": 0.06276595595442228
+            },
+            {
+              "horizon": 15,
+              "events": 412,
+              "observations": 355,
+              "winRatePct": 5.070422535211268,
+              "expectancyPct": -0.4901980238597851,
+              "profitFactor": 0.012268644560733045
+            },
+            {
+              "horizon": 30,
+              "events": 412,
+              "observations": 332,
+              "winRatePct": 6.024096385542169,
+              "expectancyPct": -0.48370233999155804,
+              "profitFactor": 0.016415151649474713
+            },
+            {
+              "horizon": 60,
+              "events": 412,
+              "observations": 290,
+              "winRatePct": 6.206896551724138,
+              "expectancyPct": -0.4830285693221698,
+              "profitFactor": 0.01796531260198426
+            },
+            {
+              "horizon": 120,
+              "events": 412,
+              "observations": 197,
+              "winRatePct": 4.060913705583756,
+              "expectancyPct": -0.4987500917610718,
+              "profitFactor": 0.008599013437983293
+            }
+          ]
+        },
+        {
+          "stage": "developing",
+          "metrics": [
+            {
+              "horizon": 5,
+              "events": 536,
+              "observations": 505,
+              "winRatePct": 1.9801980198019802,
+              "expectancyPct": -0.48843050019199563,
+              "profitFactor": 0.004381795242290943
+            },
+            {
+              "horizon": 15,
+              "events": 536,
+              "observations": 481,
+              "winRatePct": 3.5343035343035343,
+              "expectancyPct": -0.48927491396203443,
+              "profitFactor": 0.009298431246228502
+            },
+            {
+              "horizon": 30,
+              "events": 536,
+              "observations": 454,
+              "winRatePct": 5.066079295154185,
+              "expectancyPct": -0.4839996733968608,
+              "profitFactor": 0.012477070519734896
+            },
+            {
+              "horizon": 60,
+              "events": 536,
+              "observations": 394,
+              "winRatePct": 5.583756345177665,
+              "expectancyPct": -0.4930777488184191,
+              "profitFactor": 0.014058830662789592
+            },
+            {
+              "horizon": 120,
+              "events": 536,
+              "observations": 289,
+              "winRatePct": 6.228373702422145,
+              "expectancyPct": -0.49812891166415435,
+              "profitFactor": 0.014276468317648635
+            }
+          ]
+        },
+        {
+          "stage": "confirmed",
+          "metrics": [
+            {
+              "horizon": 5,
+              "events": 215,
+              "observations": 212,
+              "winRatePct": 1.8867924528301887,
+              "expectancyPct": -0.5068318849970085,
+              "profitFactor": 0.001953730534659739
+            },
+            {
+              "horizon": 15,
+              "events": 215,
+              "observations": 208,
+              "winRatePct": 5.288461538461538,
+              "expectancyPct": -0.49968986047378405,
+              "profitFactor": 0.013660720028404849
+            },
+            {
+              "horizon": 30,
+              "events": 215,
+              "observations": 202,
+              "winRatePct": 6.9306930693069315,
+              "expectancyPct": -0.4965513364185786,
+              "profitFactor": 0.018304164070374204
+            },
+            {
+              "horizon": 60,
+              "events": 215,
+              "observations": 171,
+              "winRatePct": 7.017543859649122,
+              "expectancyPct": -0.5058069333000624,
+              "profitFactor": 0.01939370661915868
+            },
+            {
+              "horizon": 120,
+              "events": 215,
+              "observations": 129,
+              "winRatePct": 10.077519379844961,
+              "expectancyPct": -0.5004266036153122,
+              "profitFactor": 0.026229505233616925
+            }
+          ]
+        },
+        {
+          "stage": "strong",
+          "metrics": [
+            {
+              "horizon": 5,
+              "events": 86,
+              "observations": 83,
+              "winRatePct": 4.819277108433735,
+              "expectancyPct": -0.5081215869866414,
+              "profitFactor": 0.010390597434264435
+            },
+            {
+              "horizon": 15,
+              "events": 86,
+              "observations": 79,
+              "winRatePct": 3.79746835443038,
+              "expectancyPct": -0.5404654283741429,
+              "profitFactor": 0.007554363444483473
+            },
+            {
+              "horizon": 30,
+              "events": 86,
+              "observations": 75,
+              "winRatePct": 4,
+              "expectancyPct": -0.5419345681570146,
+              "profitFactor": 0.007932666399885588
+            },
+            {
+              "horizon": 60,
+              "events": 86,
+              "observations": 55,
+              "winRatePct": 5.454545454545454,
+              "expectancyPct": -0.5373159602737329,
+              "profitFactor": 0.01087786461406242
+            },
+            {
+              "horizon": 120,
+              "events": 86,
+              "observations": 45,
+              "winRatePct": 6.666666666666667,
+              "expectancyPct": -0.5473269912160208,
+              "profitFactor": 0.01302367394501331
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Historical quote spreads, halts, borrow, fees and market impact not observed; spread and friction are modeled.",
+    "Overlapping stage-transition events are not independent trades or portfolio P&L.",
+    "Contiguous full-session data required for technical confirmation; partial IEX coverage can block the stage.",
+    "Small fixed cohort and short sample; no tuning, promotion or predictive probability claim."
+  ]
+}

@@ -1,0 +1,5711 @@
+{
+  "data": {
+    "symbols": 191,
+    "bars": 451110,
+    "failed": 0
+  },
+  "results": {
+    "development": {
+      "months": 24,
+      "active": 13,
+      "closed": 247,
+      "missing": 1,
+      "uniqueSymbols": 84,
+      "entryDates": 13,
+      "grossMeanPct": -2.8969610752514994,
+      "winRatePct": 37.24696356275304,
+      "grossPF": 0.5359159206934959,
+      "grossMonthlyPortfolioPct": -33.946280699860786,
+      "monthlyDrawdownPct": 33.946280699860786,
+      "net": null,
+      "stress": null,
+      "randomCI": null,
+      "dsr": null,
+      "qualified": false
+    },
+    "test": {
+      "months": 24,
+      "active": 21,
+      "closed": 397,
+      "missing": 1,
+      "uniqueSymbols": 79,
+      "entryDates": 21,
+      "grossMeanPct": 1.796984736727258,
+      "winRatePct": 49.622166246851386,
+      "grossPF": 1.4061050461240432,
+      "grossMonthlyPortfolioPct": 37.374215882848326,
+      "monthlyDrawdownPct": 15.334256406022018,
+      "net": null,
+      "stress": null,
+      "randomCI": null,
+      "dsr": null,
+      "qualified": false
+    }
+  },
+  "entriesBelowSMA": 0,
+  "entries2022": 76,
+  "blocked2022": 8,
+  "rebalanceLog": [
+    {
+      "split": "development",
+      "date": "2022-01-03",
+      "priorDate": "2021-12-31",
+      "priorClose": 445.77,
+      "sma": 407.77244999999994,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2022-02-01",
+      "priorDate": "2022-01-31",
+      "priorClose": 422.26,
+      "sma": 413.19809999999995,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2022-03-01",
+      "priorDate": "2022-02-28",
+      "priorClose": 409.8,
+      "sma": 415.9463999999999,
+      "allowed": false,
+      "entries": 0,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2022-04-01",
+      "priorDate": "2022-03-31",
+      "priorClose": 425.2,
+      "sma": 418.47619999999966,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2022-05-02",
+      "priorDate": "2022-04-29",
+      "priorClose": 387.88,
+      "sma": 419.70774999999986,
+      "allowed": false,
+      "entries": 0,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2022-06-01",
+      "priorDate": "2022-05-31",
+      "priorClose": 388.76,
+      "sma": 416.6163999999998,
+      "allowed": false,
+      "entries": 0,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2022-07-01",
+      "priorDate": "2022-06-30",
+      "priorClose": 356.7,
+      "sma": 411.32349999999974,
+      "allowed": false,
+      "entries": 0,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2022-08-01",
+      "priorDate": "2022-07-29",
+      "priorClose": 389.55,
+      "sma": 407.31705,
+      "allowed": false,
+      "entries": 0,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2022-09-01",
+      "priorDate": "2022-08-31",
+      "priorClose": 373.65,
+      "sma": 403.27725000000027,
+      "allowed": false,
+      "entries": 0,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2022-10-03",
+      "priorDate": "2022-09-30",
+      "priorClose": 339.11,
+      "sma": 395.8974500000002,
+      "allowed": false,
+      "entries": 0,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2022-11-01",
+      "priorDate": "2022-10-31",
+      "priorClose": 366.67,
+      "sma": 386.66185000000036,
+      "allowed": false,
+      "entries": 0,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2022-12-01",
+      "priorDate": "2022-11-30",
+      "priorClose": 387.06,
+      "sma": 381.64020000000033,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2023-01-03",
+      "priorDate": "2022-12-30",
+      "priorClose": 364.75,
+      "sma": 378.2118500000002,
+      "allowed": false,
+      "entries": 0,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2023-02-01",
+      "priorDate": "2023-01-31",
+      "priorClose": 387.69,
+      "sma": 373.5942,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2023-03-01",
+      "priorDate": "2023-02-28",
+      "priorClose": 377.94,
+      "sma": 372.7899499999996,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2023-04-03",
+      "priorDate": "2023-03-31",
+      "priorClose": 391.95,
+      "sma": 372.9459499999997,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2023-05-01",
+      "priorDate": "2023-04-28",
+      "priorClose": 398.22,
+      "sma": 376.1830999999997,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2023-06-01",
+      "priorDate": "2023-05-31",
+      "priorClose": 400.05,
+      "sma": 377.7719499999997,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2023-07-03",
+      "priorDate": "2023-06-30",
+      "priorClose": 425.98,
+      "sma": 380.86664999999977,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2023-08-01",
+      "priorDate": "2023-07-31",
+      "priorClose": 439.92,
+      "sma": 388.6782999999998,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2023-09-01",
+      "priorDate": "2023-08-31",
+      "priorClose": 432.77,
+      "sma": 396.7214999999999,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2023-10-02",
+      "priorDate": "2023-09-29",
+      "priorClose": 412.24,
+      "sma": 401.2600500000001,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2023-11-01",
+      "priorDate": "2023-10-31",
+      "priorClose": 403.29,
+      "sma": 405.8561,
+      "allowed": false,
+      "entries": 0,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "development",
+      "date": "2023-12-01",
+      "priorDate": "2023-11-30",
+      "priorClose": 440.13,
+      "sma": 410.3648500000004,
+      "allowed": true,
+      "entries": 0,
+      "boundaryExcluded": true
+    },
+    {
+      "split": "test",
+      "date": "2024-01-02",
+      "priorDate": "2023-12-29",
+      "priorClose": 460.23,
+      "sma": 417.5747000000003,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2024-02-01",
+      "priorDate": "2024-01-31",
+      "priorClose": 467.56,
+      "sma": 425.78205,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2024-03-01",
+      "priorDate": "2024-02-29",
+      "priorClose": 491.96,
+      "sma": 434.7944999999997,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2024-04-01",
+      "priorDate": "2024-03-28",
+      "priorClose": 508.05,
+      "sma": 444.51564999999994,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2024-05-01",
+      "priorDate": "2024-04-30",
+      "priorClose": 487.56,
+      "sma": 452.49455000000023,
+      "allowed": true,
+      "entries": 18,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2024-06-03",
+      "priorDate": "2024-05-31",
+      "priorClose": 512.22,
+      "sma": 460.61265000000026,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2024-07-01",
+      "priorDate": "2024-06-28",
+      "priorClose": 530.29,
+      "sma": 470.0097500000003,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2024-08-01",
+      "priorDate": "2024-07-31",
+      "priorClose": 536.72,
+      "sma": 483.23395000000056,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2024-09-03",
+      "priorDate": "2024-08-30",
+      "priorClose": 549.26,
+      "sma": 496.4301500000003,
+      "allowed": true,
+      "entries": 18,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2024-10-01",
+      "priorDate": "2024-09-30",
+      "priorClose": 560.79,
+      "sma": 507.2250000000002,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2024-11-01",
+      "priorDate": "2024-10-31",
+      "priorClose": 555.79,
+      "sma": 519.4718499999998,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2024-12-02",
+      "priorDate": "2024-11-29",
+      "priorClose": 588.93,
+      "sma": 529.7798999999997,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2025-01-02",
+      "priorDate": "2024-12-31",
+      "priorClose": 574.76,
+      "sma": 539.7054499999997,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2025-02-03",
+      "priorDate": "2025-01-31",
+      "priorClose": 590.2,
+      "sma": 547.8482499999997,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2025-03-03",
+      "priorDate": "2025-02-28",
+      "priorClose": 582.7,
+      "sma": 557.1372499999997,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2025-04-01",
+      "priorDate": "2025-03-31",
+      "priorClose": 550.24,
+      "sma": 561.5933999999999,
+      "allowed": false,
+      "entries": 0,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2025-05-01",
+      "priorDate": "2025-04-30",
+      "priorClose": 545.47,
+      "sma": 560.7556999999998,
+      "allowed": false,
+      "entries": 0,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2025-06-02",
+      "priorDate": "2025-05-30",
+      "priorClose": 579.75,
+      "sma": 565.1427,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2025-07-01",
+      "priorDate": "2025-06-30",
+      "priorClose": 609.54,
+      "sma": 570.39325,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2025-08-01",
+      "priorDate": "2025-07-31",
+      "priorClose": 623.58,
+      "sma": 577.4546999999999,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2025-09-02",
+      "priorDate": "2025-08-29",
+      "priorClose": 636.37,
+      "sma": 584.0086499999999,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2025-10-01",
+      "priorDate": "2025-09-30",
+      "priorClose": 659.04,
+      "sma": 590.70805,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2025-11-03",
+      "priorDate": "2025-10-31",
+      "priorClose": 674.75,
+      "sma": 600.2528500000001,
+      "allowed": true,
+      "entries": 19,
+      "boundaryExcluded": false
+    },
+    {
+      "split": "test",
+      "date": "2025-12-01",
+      "priorDate": "2025-11-28",
+      "priorClose": 676.06,
+      "sma": 607.28695,
+      "allowed": true,
+      "entries": 0,
+      "boundaryExcluded": true
+    }
+  ],
+  "entryLog": [
+    {
+      "symbol": "AMC",
+      "date": "2022-01-03",
+      "exitDate": "2022-02-01",
+      "split": "development",
+      "priorClose": 445.77,
+      "sma": 407.77244999999994
+    },
+    {
+      "symbol": "LCID",
+      "date": "2022-01-03",
+      "exitDate": "2022-02-01",
+      "split": "development",
+      "priorClose": 445.77,
+      "sma": 407.77244999999994
+    },
+    {
+      "symbol": "MARA",
+      "date": "2022-01-03",
+      "exitDate": "2022-02-01",
+      "split": "development",
+      "priorClose": 445.77,
+      "sma": 407.77244999999994
+    },
+    {
+      "symbol": "UPST",
+      "date": "2022-01-03",
+      "exitDate": "2022-02-01",
+      "split": "development",
+      "priorClose": 445.77,
+      "sma": 407.77244999999994
+    },
+    {
+      "symbol": "BNTX",
+      "date": "2022-01-03",
+      "exitDate": "2022-02-01",
+      "split": "development",
+      "priorClose": 445.77,
+      "sma": 407.77244999999994
+    },
+    {
+      "symbol": "MRNA",
+      "date": "2022-01-03",
+      "exitDate": "2022-02-01",
+      "split": "development",
+      "priorClose": 445.77,
+      "sma": 407.77244999999994
+    },
+    {
+      "symbol": "DVN",
+      "date": "2022-01-03",
+      "exitDate": "2022-02-01",
+      "split": "development",
+      "priorClose": 445.77,
+      "sma": 407.77244999999994
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2022-01-03",
+      "exitDate": "2022-02-01",
+      "split": "development",
+      "priorClose": 445.77,
+      "sma": 407.77244999999994
+    },
+    {
+      "symbol": "F",
+      "date": "2022-01-03",
+      "exitDate": "2022-02-01",
+      "split": "development",
+      "priorClose": 445.77,
+      "sma": 407.77244999999994
+    },
+    {
+      "symbol": "BX",
+      "date": "2022-01-03",
+      "exitDate": "2022-02-01",
+      "split": "development",
+      "priorClose": 445.77,
+      "sma": 407.77244999999994
+    },
+    {
+      "symbol": "NET",
+      "date": "2022-01-03",
+      "exitDate": "2022-02-01",
+      "split": "development",
+      "priorClose": 445.77,
+      "sma": 407.77244999999994
+    },
+    {
+      "symbol": "HUBS",
+      "date": "2022-01-03",
+      "exitDate": "2022-02-01",
+      "split": "development",
+      "priorClose": 445.77,
+      "sma": 407.77244999999994
+    },
+    {
+      "symbol": "AA",
+      "date": "2022-01-03",
+      "exitDate": "2022-02-01",
+      "split": "development",
+      "priorClose": 445.77,
+      "sma": 407.77244999999994
+    },
+    {
+      "symbol": "ON",
+      "date": "2022-01-03",
+      "exitDate": "2022-02-01",
+      "split": "development",
+      "priorClose": 445.77,
+      "sma": 407.77244999999994
+    },
+    {
+      "symbol": "DDOG",
+      "date": "2022-01-03",
+      "exitDate": "2022-02-01",
+      "split": "development",
+      "priorClose": 445.77,
+      "sma": 407.77244999999994
+    },
+    {
+      "symbol": "COP",
+      "date": "2022-01-03",
+      "exitDate": "2022-02-01",
+      "split": "development",
+      "priorClose": 445.77,
+      "sma": 407.77244999999994
+    },
+    {
+      "symbol": "BILL",
+      "date": "2022-01-03",
+      "exitDate": "2022-02-01",
+      "split": "development",
+      "priorClose": 445.77,
+      "sma": 407.77244999999994
+    },
+    {
+      "symbol": "INTU",
+      "date": "2022-01-03",
+      "exitDate": "2022-02-01",
+      "split": "development",
+      "priorClose": 445.77,
+      "sma": 407.77244999999994
+    },
+    {
+      "symbol": "TQQQ",
+      "date": "2022-01-03",
+      "exitDate": "2022-02-01",
+      "split": "development",
+      "priorClose": 445.77,
+      "sma": 407.77244999999994
+    },
+    {
+      "symbol": "AMC",
+      "date": "2022-02-01",
+      "exitDate": "2022-03-01",
+      "split": "development",
+      "priorClose": 422.26,
+      "sma": 413.19809999999995
+    },
+    {
+      "symbol": "AA",
+      "date": "2022-02-01",
+      "exitDate": "2022-03-01",
+      "split": "development",
+      "priorClose": 422.26,
+      "sma": 413.19809999999995
+    },
+    {
+      "symbol": "DVN",
+      "date": "2022-02-01",
+      "exitDate": "2022-03-01",
+      "split": "development",
+      "priorClose": 422.26,
+      "sma": 413.19809999999995
+    },
+    {
+      "symbol": "BNTX",
+      "date": "2022-02-01",
+      "exitDate": "2022-03-01",
+      "split": "development",
+      "priorClose": 422.26,
+      "sma": 413.19809999999995
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2022-02-01",
+      "exitDate": "2022-03-01",
+      "split": "development",
+      "priorClose": 422.26,
+      "sma": 413.19809999999995
+    },
+    {
+      "symbol": "UPST",
+      "date": "2022-02-01",
+      "exitDate": "2022-03-01",
+      "split": "development",
+      "priorClose": 422.26,
+      "sma": 413.19809999999995
+    },
+    {
+      "symbol": "F",
+      "date": "2022-02-01",
+      "exitDate": "2022-03-01",
+      "split": "development",
+      "priorClose": 422.26,
+      "sma": 413.19809999999995
+    },
+    {
+      "symbol": "BX",
+      "date": "2022-02-01",
+      "exitDate": "2022-03-01",
+      "split": "development",
+      "priorClose": 422.26,
+      "sma": 413.19809999999995
+    },
+    {
+      "symbol": "ON",
+      "date": "2022-02-01",
+      "exitDate": "2022-03-01",
+      "split": "development",
+      "priorClose": 422.26,
+      "sma": 413.19809999999995
+    },
+    {
+      "symbol": "EOG",
+      "date": "2022-02-01",
+      "exitDate": "2022-03-01",
+      "split": "development",
+      "priorClose": 422.26,
+      "sma": 413.19809999999995
+    },
+    {
+      "symbol": "COP",
+      "date": "2022-02-01",
+      "exitDate": "2022-03-01",
+      "split": "development",
+      "priorClose": 422.26,
+      "sma": 413.19809999999995
+    },
+    {
+      "symbol": "BILL",
+      "date": "2022-02-01",
+      "exitDate": "2022-03-01",
+      "split": "development",
+      "priorClose": 422.26,
+      "sma": 413.19809999999995
+    },
+    {
+      "symbol": "PFE",
+      "date": "2022-02-01",
+      "exitDate": "2022-03-01",
+      "split": "development",
+      "priorClose": 422.26,
+      "sma": 413.19809999999995
+    },
+    {
+      "symbol": "ACN",
+      "date": "2022-02-01",
+      "exitDate": "2022-03-01",
+      "split": "development",
+      "priorClose": 422.26,
+      "sma": 413.19809999999995
+    },
+    {
+      "symbol": "INTU",
+      "date": "2022-02-01",
+      "exitDate": "2022-03-01",
+      "split": "development",
+      "priorClose": 422.26,
+      "sma": 413.19809999999995
+    },
+    {
+      "symbol": "DDOG",
+      "date": "2022-02-01",
+      "exitDate": "2022-03-01",
+      "split": "development",
+      "priorClose": 422.26,
+      "sma": 413.19809999999995
+    },
+    {
+      "symbol": "HUBS",
+      "date": "2022-02-01",
+      "exitDate": "2022-03-01",
+      "split": "development",
+      "priorClose": 422.26,
+      "sma": 413.19809999999995
+    },
+    {
+      "symbol": "MRVL",
+      "date": "2022-02-01",
+      "exitDate": "2022-03-01",
+      "split": "development",
+      "priorClose": 422.26,
+      "sma": 413.19809999999995
+    },
+    {
+      "symbol": "TQQQ",
+      "date": "2022-02-01",
+      "exitDate": "2022-03-01",
+      "split": "development",
+      "priorClose": 422.26,
+      "sma": 413.19809999999995
+    },
+    {
+      "symbol": "DVN",
+      "date": "2022-04-01",
+      "exitDate": "2022-05-02",
+      "split": "development",
+      "priorClose": 425.2,
+      "sma": 418.47619999999966
+    },
+    {
+      "symbol": "AA",
+      "date": "2022-04-01",
+      "exitDate": "2022-05-02",
+      "split": "development",
+      "priorClose": 425.2,
+      "sma": 418.47619999999966
+    },
+    {
+      "symbol": "COP",
+      "date": "2022-04-01",
+      "exitDate": "2022-05-02",
+      "split": "development",
+      "priorClose": 425.2,
+      "sma": 418.47619999999966
+    },
+    {
+      "symbol": "OXY",
+      "date": "2022-04-01",
+      "exitDate": "2022-05-02",
+      "split": "development",
+      "priorClose": 425.2,
+      "sma": 418.47619999999966
+    },
+    {
+      "symbol": "DDOG",
+      "date": "2022-04-01",
+      "exitDate": "2022-05-02",
+      "split": "development",
+      "priorClose": 425.2,
+      "sma": 418.47619999999966
+    },
+    {
+      "symbol": "BX",
+      "date": "2022-04-01",
+      "exitDate": "2022-05-02",
+      "split": "development",
+      "priorClose": 425.2,
+      "sma": 418.47619999999966
+    },
+    {
+      "symbol": "PANW",
+      "date": "2022-04-01",
+      "exitDate": "2022-05-02",
+      "split": "development",
+      "priorClose": 425.2,
+      "sma": 418.47619999999966
+    },
+    {
+      "symbol": "EOG",
+      "date": "2022-04-01",
+      "exitDate": "2022-05-02",
+      "split": "development",
+      "priorClose": 425.2,
+      "sma": 418.47619999999966
+    },
+    {
+      "symbol": "AMC",
+      "date": "2022-04-01",
+      "exitDate": "2022-05-02",
+      "split": "development",
+      "priorClose": 425.2,
+      "sma": 418.47619999999966
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2022-04-01",
+      "exitDate": "2022-05-02",
+      "split": "development",
+      "priorClose": 425.2,
+      "sma": 418.47619999999966
+    },
+    {
+      "symbol": "CVX",
+      "date": "2022-04-01",
+      "exitDate": "2022-05-02",
+      "split": "development",
+      "priorClose": 425.2,
+      "sma": 418.47619999999966
+    },
+    {
+      "symbol": "XOM",
+      "date": "2022-04-01",
+      "exitDate": "2022-05-02",
+      "split": "development",
+      "priorClose": 425.2,
+      "sma": 418.47619999999966
+    },
+    {
+      "symbol": "COST",
+      "date": "2022-04-01",
+      "exitDate": "2022-05-02",
+      "split": "development",
+      "priorClose": 425.2,
+      "sma": 418.47619999999966
+    },
+    {
+      "symbol": "MPC",
+      "date": "2022-04-01",
+      "exitDate": "2022-05-02",
+      "split": "development",
+      "priorClose": 425.2,
+      "sma": 418.47619999999966
+    },
+    {
+      "symbol": "BILL",
+      "date": "2022-04-01",
+      "exitDate": "2022-05-02",
+      "split": "development",
+      "priorClose": 425.2,
+      "sma": 418.47619999999966
+    },
+    {
+      "symbol": "ABBV",
+      "date": "2022-04-01",
+      "exitDate": "2022-05-02",
+      "split": "development",
+      "priorClose": 425.2,
+      "sma": 418.47619999999966
+    },
+    {
+      "symbol": "NET",
+      "date": "2022-04-01",
+      "exitDate": "2022-05-02",
+      "split": "development",
+      "priorClose": 425.2,
+      "sma": 418.47619999999966
+    },
+    {
+      "symbol": "CVS",
+      "date": "2022-04-01",
+      "exitDate": "2022-05-02",
+      "split": "development",
+      "priorClose": 425.2,
+      "sma": 418.47619999999966
+    },
+    {
+      "symbol": "SLB",
+      "date": "2022-04-01",
+      "exitDate": "2022-05-02",
+      "split": "development",
+      "priorClose": 425.2,
+      "sma": 418.47619999999966
+    },
+    {
+      "symbol": "OXY",
+      "date": "2022-12-01",
+      "exitDate": "2023-01-03",
+      "split": "development",
+      "priorClose": 387.06,
+      "sma": 381.64020000000033
+    },
+    {
+      "symbol": "DVN",
+      "date": "2022-12-01",
+      "exitDate": "2023-01-03",
+      "split": "development",
+      "priorClose": 387.06,
+      "sma": 381.64020000000033
+    },
+    {
+      "symbol": "MPC",
+      "date": "2022-12-01",
+      "exitDate": "2023-01-03",
+      "split": "development",
+      "priorClose": 387.06,
+      "sma": 381.64020000000033
+    },
+    {
+      "symbol": "XOM",
+      "date": "2022-12-01",
+      "exitDate": "2023-01-03",
+      "split": "development",
+      "priorClose": 387.06,
+      "sma": 381.64020000000033
+    },
+    {
+      "symbol": "COP",
+      "date": "2022-12-01",
+      "exitDate": "2023-01-03",
+      "split": "development",
+      "priorClose": 387.06,
+      "sma": 381.64020000000033
+    },
+    {
+      "symbol": "SLB",
+      "date": "2022-12-01",
+      "exitDate": "2023-01-03",
+      "split": "development",
+      "priorClose": 387.06,
+      "sma": 381.64020000000033
+    },
+    {
+      "symbol": "EOG",
+      "date": "2022-12-01",
+      "exitDate": "2023-01-03",
+      "split": "development",
+      "priorClose": 387.06,
+      "sma": 381.64020000000033
+    },
+    {
+      "symbol": "CI",
+      "date": "2022-12-01",
+      "exitDate": "2023-01-03",
+      "split": "development",
+      "priorClose": 387.06,
+      "sma": 381.64020000000033
+    },
+    {
+      "symbol": "CVX",
+      "date": "2022-12-01",
+      "exitDate": "2023-01-03",
+      "split": "development",
+      "priorClose": 387.06,
+      "sma": 381.64020000000033
+    },
+    {
+      "symbol": "SQQQ",
+      "date": "2022-12-01",
+      "exitDate": "2023-01-03",
+      "split": "development",
+      "priorClose": 387.06,
+      "sma": 381.64020000000033
+    },
+    {
+      "symbol": "LMT",
+      "date": "2022-12-01",
+      "exitDate": "2023-01-03",
+      "split": "development",
+      "priorClose": 387.06,
+      "sma": 381.64020000000033
+    },
+    {
+      "symbol": "BMY",
+      "date": "2022-12-01",
+      "exitDate": "2023-01-03",
+      "split": "development",
+      "priorClose": 387.06,
+      "sma": 381.64020000000033
+    },
+    {
+      "symbol": "LLY",
+      "date": "2022-12-01",
+      "exitDate": "2023-01-03",
+      "split": "development",
+      "priorClose": 387.06,
+      "sma": 381.64020000000033
+    },
+    {
+      "symbol": "TMUS",
+      "date": "2022-12-01",
+      "exitDate": "2023-01-03",
+      "split": "development",
+      "priorClose": 387.06,
+      "sma": 381.64020000000033
+    },
+    {
+      "symbol": "AMGN",
+      "date": "2022-12-01",
+      "exitDate": "2023-01-03",
+      "split": "development",
+      "priorClose": 387.06,
+      "sma": 381.64020000000033
+    },
+    {
+      "symbol": "MRK",
+      "date": "2022-12-01",
+      "exitDate": "2023-01-03",
+      "split": "development",
+      "priorClose": 387.06,
+      "sma": 381.64020000000033
+    },
+    {
+      "symbol": "ABBV",
+      "date": "2022-12-01",
+      "exitDate": "2023-01-03",
+      "split": "development",
+      "priorClose": 387.06,
+      "sma": 381.64020000000033
+    },
+    {
+      "symbol": "ENPH",
+      "date": "2022-12-01",
+      "exitDate": "2023-01-03",
+      "split": "development",
+      "priorClose": 387.06,
+      "sma": 381.64020000000033
+    },
+    {
+      "symbol": "UNH",
+      "date": "2022-12-01",
+      "exitDate": "2023-01-03",
+      "split": "development",
+      "priorClose": 387.06,
+      "sma": 381.64020000000033
+    },
+    {
+      "symbol": "ENPH",
+      "date": "2023-02-01",
+      "exitDate": "2023-03-01",
+      "split": "development",
+      "priorClose": 387.69,
+      "sma": 373.5942
+    },
+    {
+      "symbol": "OXY",
+      "date": "2023-02-01",
+      "exitDate": "2023-03-01",
+      "split": "development",
+      "priorClose": 387.69,
+      "sma": 373.5942
+    },
+    {
+      "symbol": "MPC",
+      "date": "2023-02-01",
+      "exitDate": "2023-03-01",
+      "split": "development",
+      "priorClose": 387.69,
+      "sma": 373.5942
+    },
+    {
+      "symbol": "LLY",
+      "date": "2023-02-01",
+      "exitDate": "2023-03-01",
+      "split": "development",
+      "priorClose": 387.69,
+      "sma": 373.5942
+    },
+    {
+      "symbol": "XOM",
+      "date": "2023-02-01",
+      "exitDate": "2023-03-01",
+      "split": "development",
+      "priorClose": 387.69,
+      "sma": 373.5942
+    },
+    {
+      "symbol": "CI",
+      "date": "2023-02-01",
+      "exitDate": "2023-03-01",
+      "split": "development",
+      "priorClose": 387.69,
+      "sma": 373.5942
+    },
+    {
+      "symbol": "SQQQ",
+      "date": "2023-02-01",
+      "exitDate": "2023-03-01",
+      "split": "development",
+      "priorClose": 387.69,
+      "sma": 373.5942
+    },
+    {
+      "symbol": "CVX",
+      "date": "2023-02-01",
+      "exitDate": "2023-03-01",
+      "split": "development",
+      "priorClose": 387.69,
+      "sma": 373.5942
+    },
+    {
+      "symbol": "MRK",
+      "date": "2023-02-01",
+      "exitDate": "2023-03-01",
+      "split": "development",
+      "priorClose": 387.69,
+      "sma": 373.5942
+    },
+    {
+      "symbol": "COP",
+      "date": "2023-02-01",
+      "exitDate": "2023-03-01",
+      "split": "development",
+      "priorClose": 387.69,
+      "sma": 373.5942
+    },
+    {
+      "symbol": "SLB",
+      "date": "2023-02-01",
+      "exitDate": "2023-03-01",
+      "split": "development",
+      "priorClose": 387.69,
+      "sma": 373.5942
+    },
+    {
+      "symbol": "PDD",
+      "date": "2023-02-01",
+      "exitDate": "2023-03-01",
+      "split": "development",
+      "priorClose": 387.69,
+      "sma": 373.5942
+    },
+    {
+      "symbol": "DVN",
+      "date": "2023-02-01",
+      "exitDate": "2023-03-01",
+      "split": "development",
+      "priorClose": 387.69,
+      "sma": 373.5942
+    },
+    {
+      "symbol": "GILD",
+      "date": "2023-02-01",
+      "exitDate": "2023-03-01",
+      "split": "development",
+      "priorClose": 387.69,
+      "sma": 373.5942
+    },
+    {
+      "symbol": "TMUS",
+      "date": "2023-02-01",
+      "exitDate": "2023-03-01",
+      "split": "development",
+      "priorClose": 387.69,
+      "sma": 373.5942
+    },
+    {
+      "symbol": "LMT",
+      "date": "2023-02-01",
+      "exitDate": "2023-03-01",
+      "split": "development",
+      "priorClose": 387.69,
+      "sma": 373.5942
+    },
+    {
+      "symbol": "EOG",
+      "date": "2023-02-01",
+      "exitDate": "2023-03-01",
+      "split": "development",
+      "priorClose": 387.69,
+      "sma": 373.5942
+    },
+    {
+      "symbol": "VALE",
+      "date": "2023-02-01",
+      "exitDate": "2023-03-01",
+      "split": "development",
+      "priorClose": 387.69,
+      "sma": 373.5942
+    },
+    {
+      "symbol": "ABBV",
+      "date": "2023-02-01",
+      "exitDate": "2023-03-01",
+      "split": "development",
+      "priorClose": 387.69,
+      "sma": 373.5942
+    },
+    {
+      "symbol": "PDD",
+      "date": "2023-03-01",
+      "exitDate": "2023-04-03",
+      "split": "development",
+      "priorClose": 377.94,
+      "sma": 372.7899499999996
+    },
+    {
+      "symbol": "MPC",
+      "date": "2023-03-01",
+      "exitDate": "2023-04-03",
+      "split": "development",
+      "priorClose": 377.94,
+      "sma": 372.7899499999996
+    },
+    {
+      "symbol": "XOM",
+      "date": "2023-03-01",
+      "exitDate": "2023-04-03",
+      "split": "development",
+      "priorClose": 377.94,
+      "sma": 372.7899499999996
+    },
+    {
+      "symbol": "OXY",
+      "date": "2023-03-01",
+      "exitDate": "2023-04-03",
+      "split": "development",
+      "priorClose": 377.94,
+      "sma": 372.7899499999996
+    },
+    {
+      "symbol": "SLB",
+      "date": "2023-03-01",
+      "exitDate": "2023-04-03",
+      "split": "development",
+      "priorClose": 377.94,
+      "sma": 372.7899499999996
+    },
+    {
+      "symbol": "GILD",
+      "date": "2023-03-01",
+      "exitDate": "2023-04-03",
+      "split": "development",
+      "priorClose": 377.94,
+      "sma": 372.7899499999996
+    },
+    {
+      "symbol": "MRK",
+      "date": "2023-03-01",
+      "exitDate": "2023-04-03",
+      "split": "development",
+      "priorClose": 377.94,
+      "sma": 372.7899499999996
+    },
+    {
+      "symbol": "CAT",
+      "date": "2023-03-01",
+      "exitDate": "2023-04-03",
+      "split": "development",
+      "priorClose": 377.94,
+      "sma": 372.7899499999996
+    },
+    {
+      "symbol": "LLY",
+      "date": "2023-03-01",
+      "exitDate": "2023-04-03",
+      "split": "development",
+      "priorClose": 377.94,
+      "sma": 372.7899499999996
+    },
+    {
+      "symbol": "COP",
+      "date": "2023-03-01",
+      "exitDate": "2023-04-03",
+      "split": "development",
+      "priorClose": 377.94,
+      "sma": 372.7899499999996
+    },
+    {
+      "symbol": "CI",
+      "date": "2023-03-01",
+      "exitDate": "2023-04-03",
+      "split": "development",
+      "priorClose": 377.94,
+      "sma": 372.7899499999996
+    },
+    {
+      "symbol": "ENPH",
+      "date": "2023-03-01",
+      "exitDate": "2023-04-03",
+      "split": "development",
+      "priorClose": 377.94,
+      "sma": 372.7899499999996
+    },
+    {
+      "symbol": "TJX",
+      "date": "2023-03-01",
+      "exitDate": "2023-04-03",
+      "split": "development",
+      "priorClose": 377.94,
+      "sma": 372.7899499999996
+    },
+    {
+      "symbol": "CVX",
+      "date": "2023-03-01",
+      "exitDate": "2023-04-03",
+      "split": "development",
+      "priorClose": 377.94,
+      "sma": 372.7899499999996
+    },
+    {
+      "symbol": "EOG",
+      "date": "2023-03-01",
+      "exitDate": "2023-04-03",
+      "split": "development",
+      "priorClose": 377.94,
+      "sma": 372.7899499999996
+    },
+    {
+      "symbol": "SBUX",
+      "date": "2023-03-01",
+      "exitDate": "2023-04-03",
+      "split": "development",
+      "priorClose": 377.94,
+      "sma": 372.7899499999996
+    },
+    {
+      "symbol": "TMUS",
+      "date": "2023-03-01",
+      "exitDate": "2023-04-03",
+      "split": "development",
+      "priorClose": 377.94,
+      "sma": 372.7899499999996
+    },
+    {
+      "symbol": "REGN",
+      "date": "2023-03-01",
+      "exitDate": "2023-04-03",
+      "split": "development",
+      "priorClose": 377.94,
+      "sma": 372.7899499999996
+    },
+    {
+      "symbol": "DE",
+      "date": "2023-03-01",
+      "exitDate": "2023-04-03",
+      "split": "development",
+      "priorClose": 377.94,
+      "sma": 372.7899499999996
+    },
+    {
+      "symbol": "PDD",
+      "date": "2023-04-03",
+      "exitDate": "2023-05-01",
+      "split": "development",
+      "priorClose": 391.95,
+      "sma": 372.9459499999997
+    },
+    {
+      "symbol": "MPC",
+      "date": "2023-04-03",
+      "exitDate": "2023-05-01",
+      "split": "development",
+      "priorClose": 391.95,
+      "sma": 372.9459499999997
+    },
+    {
+      "symbol": "XOM",
+      "date": "2023-04-03",
+      "exitDate": "2023-05-01",
+      "split": "development",
+      "priorClose": 391.95,
+      "sma": 372.9459499999997
+    },
+    {
+      "symbol": "GILD",
+      "date": "2023-04-03",
+      "exitDate": "2023-05-01",
+      "split": "development",
+      "priorClose": 391.95,
+      "sma": 372.9459499999997
+    },
+    {
+      "symbol": "SLB",
+      "date": "2023-04-03",
+      "exitDate": "2023-05-01",
+      "split": "development",
+      "priorClose": 391.95,
+      "sma": 372.9459499999997
+    },
+    {
+      "symbol": "MRK",
+      "date": "2023-04-03",
+      "exitDate": "2023-05-01",
+      "split": "development",
+      "priorClose": 391.95,
+      "sma": 372.9459499999997
+    },
+    {
+      "symbol": "TJX",
+      "date": "2023-04-03",
+      "exitDate": "2023-05-01",
+      "split": "development",
+      "priorClose": 391.95,
+      "sma": 372.9459499999997
+    },
+    {
+      "symbol": "ON",
+      "date": "2023-04-03",
+      "exitDate": "2023-05-01",
+      "split": "development",
+      "priorClose": 391.95,
+      "sma": 372.9459499999997
+    },
+    {
+      "symbol": "CI",
+      "date": "2023-04-03",
+      "exitDate": "2023-05-01",
+      "split": "development",
+      "priorClose": 391.95,
+      "sma": 372.9459499999997
+    },
+    {
+      "symbol": "SBUX",
+      "date": "2023-04-03",
+      "exitDate": "2023-05-01",
+      "split": "development",
+      "priorClose": 391.95,
+      "sma": 372.9459499999997
+    },
+    {
+      "symbol": "CAT",
+      "date": "2023-04-03",
+      "exitDate": "2023-05-01",
+      "split": "development",
+      "priorClose": 391.95,
+      "sma": 372.9459499999997
+    },
+    {
+      "symbol": "FISV",
+      "date": "2023-04-03",
+      "exitDate": "2023-05-01",
+      "split": "development",
+      "priorClose": 391.95,
+      "sma": 372.9459499999997
+    },
+    {
+      "symbol": "MS",
+      "date": "2023-04-03",
+      "exitDate": "2023-05-01",
+      "split": "development",
+      "priorClose": 391.95,
+      "sma": 372.9459499999997
+    },
+    {
+      "symbol": "BIDU",
+      "date": "2023-04-03",
+      "exitDate": "2023-05-01",
+      "split": "development",
+      "priorClose": 391.95,
+      "sma": 372.9459499999997
+    },
+    {
+      "symbol": "ADI",
+      "date": "2023-04-03",
+      "exitDate": "2023-05-01",
+      "split": "development",
+      "priorClose": 391.95,
+      "sma": 372.9459499999997
+    },
+    {
+      "symbol": "LIN",
+      "date": "2023-04-03",
+      "exitDate": "2023-05-01",
+      "split": "development",
+      "priorClose": 391.95,
+      "sma": 372.9459499999997
+    },
+    {
+      "symbol": "UAL",
+      "date": "2023-04-03",
+      "exitDate": "2023-05-01",
+      "split": "development",
+      "priorClose": 391.95,
+      "sma": 372.9459499999997
+    },
+    {
+      "symbol": "COP",
+      "date": "2023-04-03",
+      "exitDate": "2023-05-01",
+      "split": "development",
+      "priorClose": 391.95,
+      "sma": 372.9459499999997
+    },
+    {
+      "symbol": "LLY",
+      "date": "2023-04-03",
+      "exitDate": "2023-05-01",
+      "split": "development",
+      "priorClose": 391.95,
+      "sma": 372.9459499999997
+    },
+    {
+      "symbol": "PDD",
+      "date": "2023-05-01",
+      "exitDate": "2023-06-01",
+      "split": "development",
+      "priorClose": 398.22,
+      "sma": 376.1830999999997
+    },
+    {
+      "symbol": "NFLX",
+      "date": "2023-05-01",
+      "exitDate": "2023-06-01",
+      "split": "development",
+      "priorClose": 398.22,
+      "sma": 376.1830999999997
+    },
+    {
+      "symbol": "MPC",
+      "date": "2023-05-01",
+      "exitDate": "2023-06-01",
+      "split": "development",
+      "priorClose": 398.22,
+      "sma": 376.1830999999997
+    },
+    {
+      "symbol": "ON",
+      "date": "2023-05-01",
+      "exitDate": "2023-06-01",
+      "split": "development",
+      "priorClose": 398.22,
+      "sma": 376.1830999999997
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2023-05-01",
+      "exitDate": "2023-06-01",
+      "split": "development",
+      "priorClose": 398.22,
+      "sma": 376.1830999999997
+    },
+    {
+      "symbol": "GILD",
+      "date": "2023-05-01",
+      "exitDate": "2023-06-01",
+      "split": "development",
+      "priorClose": 398.22,
+      "sma": 376.1830999999997
+    },
+    {
+      "symbol": "SBUX",
+      "date": "2023-05-01",
+      "exitDate": "2023-06-01",
+      "split": "development",
+      "priorClose": 398.22,
+      "sma": 376.1830999999997
+    },
+    {
+      "symbol": "RBLX",
+      "date": "2023-05-01",
+      "exitDate": "2023-06-01",
+      "split": "development",
+      "priorClose": 398.22,
+      "sma": 376.1830999999997
+    },
+    {
+      "symbol": "DKNG",
+      "date": "2023-05-01",
+      "exitDate": "2023-06-01",
+      "split": "development",
+      "priorClose": 398.22,
+      "sma": 376.1830999999997
+    },
+    {
+      "symbol": "XOM",
+      "date": "2023-05-01",
+      "exitDate": "2023-06-01",
+      "split": "development",
+      "priorClose": 398.22,
+      "sma": 376.1830999999997
+    },
+    {
+      "symbol": "BIDU",
+      "date": "2023-05-01",
+      "exitDate": "2023-06-01",
+      "split": "development",
+      "priorClose": 398.22,
+      "sma": 376.1830999999997
+    },
+    {
+      "symbol": "ENPH",
+      "date": "2023-05-01",
+      "exitDate": "2023-06-01",
+      "split": "development",
+      "priorClose": 398.22,
+      "sma": 376.1830999999997
+    },
+    {
+      "symbol": "PINS",
+      "date": "2023-05-01",
+      "exitDate": "2023-06-01",
+      "split": "development",
+      "priorClose": 398.22,
+      "sma": 376.1830999999997
+    },
+    {
+      "symbol": "TJX",
+      "date": "2023-05-01",
+      "exitDate": "2023-06-01",
+      "split": "development",
+      "priorClose": 398.22,
+      "sma": 376.1830999999997
+    },
+    {
+      "symbol": "SLB",
+      "date": "2023-05-01",
+      "exitDate": "2023-06-01",
+      "split": "development",
+      "priorClose": 398.22,
+      "sma": 376.1830999999997
+    },
+    {
+      "symbol": "ADI",
+      "date": "2023-05-01",
+      "exitDate": "2023-06-01",
+      "split": "development",
+      "priorClose": 398.22,
+      "sma": 376.1830999999997
+    },
+    {
+      "symbol": "MRK",
+      "date": "2023-05-01",
+      "exitDate": "2023-06-01",
+      "split": "development",
+      "priorClose": 398.22,
+      "sma": 376.1830999999997
+    },
+    {
+      "symbol": "MELI",
+      "date": "2023-05-01",
+      "exitDate": "2023-06-01",
+      "split": "development",
+      "priorClose": 398.22,
+      "sma": 376.1830999999997
+    },
+    {
+      "symbol": "GE",
+      "date": "2023-05-01",
+      "exitDate": "2023-06-01",
+      "split": "development",
+      "priorClose": 398.22,
+      "sma": 376.1830999999997
+    },
+    {
+      "symbol": "DKNG",
+      "date": "2023-06-01",
+      "exitDate": "2023-07-03",
+      "split": "development",
+      "priorClose": 400.05,
+      "sma": 377.7719499999997
+    },
+    {
+      "symbol": "NFLX",
+      "date": "2023-06-01",
+      "exitDate": "2023-07-03",
+      "split": "development",
+      "priorClose": 400.05,
+      "sma": 377.7719499999997
+    },
+    {
+      "symbol": "MELI",
+      "date": "2023-06-01",
+      "exitDate": "2023-07-03",
+      "split": "development",
+      "priorClose": 400.05,
+      "sma": 377.7719499999997
+    },
+    {
+      "symbol": "UBER",
+      "date": "2023-06-01",
+      "exitDate": "2023-07-03",
+      "split": "development",
+      "priorClose": 400.05,
+      "sma": 377.7719499999997
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2023-06-01",
+      "exitDate": "2023-07-03",
+      "split": "development",
+      "priorClose": 400.05,
+      "sma": 377.7719499999997
+    },
+    {
+      "symbol": "SBUX",
+      "date": "2023-06-01",
+      "exitDate": "2023-07-03",
+      "split": "development",
+      "priorClose": 400.05,
+      "sma": 377.7719499999997
+    },
+    {
+      "symbol": "CMG",
+      "date": "2023-06-01",
+      "exitDate": "2023-07-03",
+      "split": "development",
+      "priorClose": 400.05,
+      "sma": 377.7719499999997
+    },
+    {
+      "symbol": "ORCL",
+      "date": "2023-06-01",
+      "exitDate": "2023-07-03",
+      "split": "development",
+      "priorClose": 400.05,
+      "sma": 377.7719499999997
+    },
+    {
+      "symbol": "ISRG",
+      "date": "2023-06-01",
+      "exitDate": "2023-07-03",
+      "split": "development",
+      "priorClose": 400.05,
+      "sma": 377.7719499999997
+    },
+    {
+      "symbol": "MRK",
+      "date": "2023-06-01",
+      "exitDate": "2023-07-03",
+      "split": "development",
+      "priorClose": 400.05,
+      "sma": 377.7719499999997
+    },
+    {
+      "symbol": "ON",
+      "date": "2023-06-01",
+      "exitDate": "2023-07-03",
+      "split": "development",
+      "priorClose": 400.05,
+      "sma": 377.7719499999997
+    },
+    {
+      "symbol": "GE",
+      "date": "2023-06-01",
+      "exitDate": "2023-07-03",
+      "split": "development",
+      "priorClose": 400.05,
+      "sma": 377.7719499999997
+    },
+    {
+      "symbol": "LLY",
+      "date": "2023-06-01",
+      "exitDate": "2023-07-03",
+      "split": "development",
+      "priorClose": 400.05,
+      "sma": 377.7719499999997
+    },
+    {
+      "symbol": "LULU",
+      "date": "2023-06-01",
+      "exitDate": "2023-07-03",
+      "split": "development",
+      "priorClose": 400.05,
+      "sma": 377.7719499999997
+    },
+    {
+      "symbol": "GILD",
+      "date": "2023-06-01",
+      "exitDate": "2023-07-03",
+      "split": "development",
+      "priorClose": 400.05,
+      "sma": 377.7719499999997
+    },
+    {
+      "symbol": "PDD",
+      "date": "2023-06-01",
+      "exitDate": "2023-07-03",
+      "split": "development",
+      "priorClose": 400.05,
+      "sma": 377.7719499999997
+    },
+    {
+      "symbol": "MDLZ",
+      "date": "2023-06-01",
+      "exitDate": "2023-07-03",
+      "split": "development",
+      "priorClose": 400.05,
+      "sma": 377.7719499999997
+    },
+    {
+      "symbol": "SHOP",
+      "date": "2023-06-01",
+      "exitDate": "2023-07-03",
+      "split": "development",
+      "priorClose": 400.05,
+      "sma": 377.7719499999997
+    },
+    {
+      "symbol": "TJX",
+      "date": "2023-06-01",
+      "exitDate": "2023-07-03",
+      "split": "development",
+      "priorClose": 400.05,
+      "sma": 377.7719499999997
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2023-07-03",
+      "exitDate": "2023-08-01",
+      "split": "development",
+      "priorClose": 425.98,
+      "sma": 380.86664999999977
+    },
+    {
+      "symbol": "NFLX",
+      "date": "2023-07-03",
+      "exitDate": "2023-08-01",
+      "split": "development",
+      "priorClose": 425.98,
+      "sma": 380.86664999999977
+    },
+    {
+      "symbol": "DKNG",
+      "date": "2023-07-03",
+      "exitDate": "2023-08-01",
+      "split": "development",
+      "priorClose": 425.98,
+      "sma": 380.86664999999977
+    },
+    {
+      "symbol": "MELI",
+      "date": "2023-07-03",
+      "exitDate": "2023-08-01",
+      "split": "development",
+      "priorClose": 425.98,
+      "sma": 380.86664999999977
+    },
+    {
+      "symbol": "UBER",
+      "date": "2023-07-03",
+      "exitDate": "2023-08-01",
+      "split": "development",
+      "priorClose": 425.98,
+      "sma": 380.86664999999977
+    },
+    {
+      "symbol": "MARA",
+      "date": "2023-07-03",
+      "exitDate": "2023-08-01",
+      "split": "development",
+      "priorClose": 425.98,
+      "sma": 380.86664999999977
+    },
+    {
+      "symbol": "SHOP",
+      "date": "2023-07-03",
+      "exitDate": "2023-08-01",
+      "split": "development",
+      "priorClose": 425.98,
+      "sma": 380.86664999999977
+    },
+    {
+      "symbol": "ON",
+      "date": "2023-07-03",
+      "exitDate": "2023-08-01",
+      "split": "development",
+      "priorClose": 425.98,
+      "sma": 380.86664999999977
+    },
+    {
+      "symbol": "HUBS",
+      "date": "2023-07-03",
+      "exitDate": "2023-08-01",
+      "split": "development",
+      "priorClose": 425.98,
+      "sma": 380.86664999999977
+    },
+    {
+      "symbol": "AVGO",
+      "date": "2023-07-03",
+      "exitDate": "2023-08-01",
+      "split": "development",
+      "priorClose": 425.98,
+      "sma": 380.86664999999977
+    },
+    {
+      "symbol": "GE",
+      "date": "2023-07-03",
+      "exitDate": "2023-08-01",
+      "split": "development",
+      "priorClose": 425.98,
+      "sma": 380.86664999999977
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2023-07-03",
+      "exitDate": "2023-08-01",
+      "split": "development",
+      "priorClose": 425.98,
+      "sma": 380.86664999999977
+    },
+    {
+      "symbol": "CMG",
+      "date": "2023-07-03",
+      "exitDate": "2023-08-01",
+      "split": "development",
+      "priorClose": 425.98,
+      "sma": 380.86664999999977
+    },
+    {
+      "symbol": "NET",
+      "date": "2023-07-03",
+      "exitDate": "2023-08-01",
+      "split": "development",
+      "priorClose": 425.98,
+      "sma": 380.86664999999977
+    },
+    {
+      "symbol": "AMD",
+      "date": "2023-07-03",
+      "exitDate": "2023-08-01",
+      "split": "development",
+      "priorClose": 425.98,
+      "sma": 380.86664999999977
+    },
+    {
+      "symbol": "ISRG",
+      "date": "2023-07-03",
+      "exitDate": "2023-08-01",
+      "split": "development",
+      "priorClose": 425.98,
+      "sma": 380.86664999999977
+    },
+    {
+      "symbol": "ORCL",
+      "date": "2023-07-03",
+      "exitDate": "2023-08-01",
+      "split": "development",
+      "priorClose": 425.98,
+      "sma": 380.86664999999977
+    },
+    {
+      "symbol": "WDAY",
+      "date": "2023-07-03",
+      "exitDate": "2023-08-01",
+      "split": "development",
+      "priorClose": 425.98,
+      "sma": 380.86664999999977
+    },
+    {
+      "symbol": "ASML",
+      "date": "2023-07-03",
+      "exitDate": "2023-08-01",
+      "split": "development",
+      "priorClose": 425.98,
+      "sma": 380.86664999999977
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2023-08-01",
+      "exitDate": "2023-09-01",
+      "split": "development",
+      "priorClose": 439.92,
+      "sma": 388.6782999999998
+    },
+    {
+      "symbol": "CCL",
+      "date": "2023-08-01",
+      "exitDate": "2023-09-01",
+      "split": "development",
+      "priorClose": 439.92,
+      "sma": 388.6782999999998
+    },
+    {
+      "symbol": "NFLX",
+      "date": "2023-08-01",
+      "exitDate": "2023-09-01",
+      "split": "development",
+      "priorClose": 439.92,
+      "sma": 388.6782999999998
+    },
+    {
+      "symbol": "DKNG",
+      "date": "2023-08-01",
+      "exitDate": "2023-09-01",
+      "split": "development",
+      "priorClose": 439.92,
+      "sma": 388.6782999999998
+    },
+    {
+      "symbol": "SHOP",
+      "date": "2023-08-01",
+      "exitDate": "2023-09-01",
+      "split": "development",
+      "priorClose": 439.92,
+      "sma": 388.6782999999998
+    },
+    {
+      "symbol": "UBER",
+      "date": "2023-08-01",
+      "exitDate": "2023-09-01",
+      "split": "development",
+      "priorClose": 439.92,
+      "sma": 388.6782999999998
+    },
+    {
+      "symbol": "NCLH",
+      "date": "2023-08-01",
+      "exitDate": "2023-09-01",
+      "split": "development",
+      "priorClose": 439.92,
+      "sma": 388.6782999999998
+    },
+    {
+      "symbol": "HUBS",
+      "date": "2023-08-01",
+      "exitDate": "2023-09-01",
+      "split": "development",
+      "priorClose": 439.92,
+      "sma": 388.6782999999998
+    },
+    {
+      "symbol": "AVGO",
+      "date": "2023-08-01",
+      "exitDate": "2023-09-01",
+      "split": "development",
+      "priorClose": 439.92,
+      "sma": 388.6782999999998
+    },
+    {
+      "symbol": "ORCL",
+      "date": "2023-08-01",
+      "exitDate": "2023-09-01",
+      "split": "development",
+      "priorClose": 439.92,
+      "sma": 388.6782999999998
+    },
+    {
+      "symbol": "PANW",
+      "date": "2023-08-01",
+      "exitDate": "2023-09-01",
+      "split": "development",
+      "priorClose": 439.92,
+      "sma": 388.6782999999998
+    },
+    {
+      "symbol": "DAL",
+      "date": "2023-08-01",
+      "exitDate": "2023-09-01",
+      "split": "development",
+      "priorClose": 439.92,
+      "sma": 388.6782999999998
+    },
+    {
+      "symbol": "UAL",
+      "date": "2023-08-01",
+      "exitDate": "2023-09-01",
+      "split": "development",
+      "priorClose": 439.92,
+      "sma": 388.6782999999998
+    },
+    {
+      "symbol": "GE",
+      "date": "2023-08-01",
+      "exitDate": "2023-09-01",
+      "split": "development",
+      "priorClose": 439.92,
+      "sma": 388.6782999999998
+    },
+    {
+      "symbol": "ISRG",
+      "date": "2023-08-01",
+      "exitDate": "2023-09-01",
+      "split": "development",
+      "priorClose": 439.92,
+      "sma": 388.6782999999998
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2023-08-01",
+      "exitDate": "2023-09-01",
+      "split": "development",
+      "priorClose": 439.92,
+      "sma": 388.6782999999998
+    },
+    {
+      "symbol": "UPST",
+      "date": "2023-08-01",
+      "exitDate": "2023-09-01",
+      "split": "development",
+      "priorClose": 439.92,
+      "sma": 388.6782999999998
+    },
+    {
+      "symbol": "WDAY",
+      "date": "2023-08-01",
+      "exitDate": "2023-09-01",
+      "split": "development",
+      "priorClose": 439.92,
+      "sma": 388.6782999999998
+    },
+    {
+      "symbol": "MELI",
+      "date": "2023-08-01",
+      "exitDate": "2023-09-01",
+      "split": "development",
+      "priorClose": 439.92,
+      "sma": 388.6782999999998
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2023-09-01",
+      "exitDate": "2023-10-02",
+      "split": "development",
+      "priorClose": 432.77,
+      "sma": 396.7214999999999
+    },
+    {
+      "symbol": "UPST",
+      "date": "2023-09-01",
+      "exitDate": "2023-10-02",
+      "split": "development",
+      "priorClose": 432.77,
+      "sma": 396.7214999999999
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2023-09-01",
+      "exitDate": "2023-10-02",
+      "split": "development",
+      "priorClose": 432.77,
+      "sma": 396.7214999999999
+    },
+    {
+      "symbol": "NFLX",
+      "date": "2023-09-01",
+      "exitDate": "2023-10-02",
+      "split": "development",
+      "priorClose": 432.77,
+      "sma": 396.7214999999999
+    },
+    {
+      "symbol": "DKNG",
+      "date": "2023-09-01",
+      "exitDate": "2023-10-02",
+      "split": "development",
+      "priorClose": 432.77,
+      "sma": 396.7214999999999
+    },
+    {
+      "symbol": "SHOP",
+      "date": "2023-09-01",
+      "exitDate": "2023-10-02",
+      "split": "development",
+      "priorClose": 432.77,
+      "sma": 396.7214999999999
+    },
+    {
+      "symbol": "CCL",
+      "date": "2023-09-01",
+      "exitDate": "2023-10-02",
+      "split": "development",
+      "priorClose": 432.77,
+      "sma": 396.7214999999999
+    },
+    {
+      "symbol": "AVGO",
+      "date": "2023-09-01",
+      "exitDate": "2023-10-02",
+      "split": "development",
+      "priorClose": 432.77,
+      "sma": 396.7214999999999
+    },
+    {
+      "symbol": "SOFI",
+      "date": "2023-09-01",
+      "exitDate": "2023-10-02",
+      "split": "development",
+      "priorClose": 432.77,
+      "sma": 396.7214999999999
+    },
+    {
+      "symbol": "Z",
+      "date": "2023-09-01",
+      "exitDate": "2023-10-02",
+      "split": "development",
+      "priorClose": 432.77,
+      "sma": 396.7214999999999
+    },
+    {
+      "symbol": "LRCX",
+      "date": "2023-09-01",
+      "exitDate": "2023-10-02",
+      "split": "development",
+      "priorClose": 432.77,
+      "sma": 396.7214999999999
+    },
+    {
+      "symbol": "UBER",
+      "date": "2023-09-01",
+      "exitDate": "2023-10-02",
+      "split": "development",
+      "priorClose": 432.77,
+      "sma": 396.7214999999999
+    },
+    {
+      "symbol": "AMAT",
+      "date": "2023-09-01",
+      "exitDate": "2023-10-02",
+      "split": "development",
+      "priorClose": 432.77,
+      "sma": 396.7214999999999
+    },
+    {
+      "symbol": "ORCL",
+      "date": "2023-09-01",
+      "exitDate": "2023-10-02",
+      "split": "development",
+      "priorClose": 432.77,
+      "sma": 396.7214999999999
+    },
+    {
+      "symbol": "CAT",
+      "date": "2023-09-01",
+      "exitDate": "2023-10-02",
+      "split": "development",
+      "priorClose": 432.77,
+      "sma": 396.7214999999999
+    },
+    {
+      "symbol": "SLB",
+      "date": "2023-09-01",
+      "exitDate": "2023-10-02",
+      "split": "development",
+      "priorClose": 432.77,
+      "sma": 396.7214999999999
+    },
+    {
+      "symbol": "MELI",
+      "date": "2023-09-01",
+      "exitDate": "2023-10-02",
+      "split": "development",
+      "priorClose": 432.77,
+      "sma": 396.7214999999999
+    },
+    {
+      "symbol": "GE",
+      "date": "2023-09-01",
+      "exitDate": "2023-10-02",
+      "split": "development",
+      "priorClose": 432.77,
+      "sma": 396.7214999999999
+    },
+    {
+      "symbol": "TQQQ",
+      "date": "2023-09-01",
+      "exitDate": "2023-10-02",
+      "split": "development",
+      "priorClose": 432.77,
+      "sma": 396.7214999999999
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2023-10-02",
+      "exitDate": "2023-11-01",
+      "split": "development",
+      "priorClose": 412.24,
+      "sma": 401.2600500000001
+    },
+    {
+      "symbol": "SHOP",
+      "date": "2023-10-02",
+      "exitDate": "2023-11-01",
+      "split": "development",
+      "priorClose": 412.24,
+      "sma": 401.2600500000001
+    },
+    {
+      "symbol": "TQQQ",
+      "date": "2023-10-02",
+      "exitDate": "2023-11-01",
+      "split": "development",
+      "priorClose": 412.24,
+      "sma": 401.2600500000001
+    },
+    {
+      "symbol": "AVGO",
+      "date": "2023-10-02",
+      "exitDate": "2023-11-01",
+      "split": "development",
+      "priorClose": 412.24,
+      "sma": 401.2600500000001
+    },
+    {
+      "symbol": "ADBE",
+      "date": "2023-10-02",
+      "exitDate": "2023-11-01",
+      "split": "development",
+      "priorClose": 412.24,
+      "sma": 401.2600500000001
+    },
+    {
+      "symbol": "ORCL",
+      "date": "2023-10-02",
+      "exitDate": "2023-11-01",
+      "split": "development",
+      "priorClose": 412.24,
+      "sma": 401.2600500000001
+    },
+    {
+      "symbol": "HUBS",
+      "date": "2023-10-02",
+      "exitDate": "2023-11-01",
+      "split": "development",
+      "priorClose": 412.24,
+      "sma": 401.2600500000001
+    },
+    {
+      "symbol": "DKNG",
+      "date": "2023-10-02",
+      "exitDate": "2023-11-01",
+      "split": "development",
+      "priorClose": 412.24,
+      "sma": 401.2600500000001
+    },
+    {
+      "symbol": "LRCX",
+      "date": "2023-10-02",
+      "exitDate": "2023-11-01",
+      "split": "development",
+      "priorClose": 412.24,
+      "sma": 401.2600500000001
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2023-10-02",
+      "exitDate": "2023-11-01",
+      "split": "development",
+      "priorClose": 412.24,
+      "sma": 401.2600500000001
+    },
+    {
+      "symbol": "BKNG",
+      "date": "2023-10-02",
+      "exitDate": "2023-11-01",
+      "split": "development",
+      "priorClose": 412.24,
+      "sma": 401.2600500000001
+    },
+    {
+      "symbol": "GE",
+      "date": "2023-10-02",
+      "exitDate": "2023-11-01",
+      "split": "development",
+      "priorClose": 412.24,
+      "sma": 401.2600500000001
+    },
+    {
+      "symbol": "AMAT",
+      "date": "2023-10-02",
+      "exitDate": "2023-11-01",
+      "split": "development",
+      "priorClose": 412.24,
+      "sma": 401.2600500000001
+    },
+    {
+      "symbol": "NFLX",
+      "date": "2023-10-02",
+      "exitDate": "2023-11-01",
+      "split": "development",
+      "priorClose": 412.24,
+      "sma": 401.2600500000001
+    },
+    {
+      "symbol": "SOFI",
+      "date": "2023-10-02",
+      "exitDate": "2023-11-01",
+      "split": "development",
+      "priorClose": 412.24,
+      "sma": 401.2600500000001
+    },
+    {
+      "symbol": "UBER",
+      "date": "2023-10-02",
+      "exitDate": "2023-11-01",
+      "split": "development",
+      "priorClose": 412.24,
+      "sma": 401.2600500000001
+    },
+    {
+      "symbol": "FDX",
+      "date": "2023-10-02",
+      "exitDate": "2023-11-01",
+      "split": "development",
+      "priorClose": 412.24,
+      "sma": 401.2600500000001
+    },
+    {
+      "symbol": "CAT",
+      "date": "2023-10-02",
+      "exitDate": "2023-11-01",
+      "split": "development",
+      "priorClose": 412.24,
+      "sma": 401.2600500000001
+    },
+    {
+      "symbol": "CCL",
+      "date": "2023-10-02",
+      "exitDate": "2023-11-01",
+      "split": "development",
+      "priorClose": 412.24,
+      "sma": 401.2600500000001
+    },
+    {
+      "symbol": "COIN",
+      "date": "2024-01-02",
+      "exitDate": "2024-02-01",
+      "split": "test",
+      "priorClose": 460.23,
+      "sma": 417.5747000000003
+    },
+    {
+      "symbol": "AFRM",
+      "date": "2024-01-02",
+      "exitDate": "2024-02-01",
+      "split": "test",
+      "priorClose": 460.23,
+      "sma": 417.5747000000003
+    },
+    {
+      "symbol": "MARA",
+      "date": "2024-01-02",
+      "exitDate": "2024-02-01",
+      "split": "test",
+      "priorClose": 460.23,
+      "sma": 417.5747000000003
+    },
+    {
+      "symbol": "DKNG",
+      "date": "2024-01-02",
+      "exitDate": "2024-02-01",
+      "split": "test",
+      "priorClose": 460.23,
+      "sma": 417.5747000000003
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2024-01-02",
+      "exitDate": "2024-02-01",
+      "split": "test",
+      "priorClose": 460.23,
+      "sma": 417.5747000000003
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2024-01-02",
+      "exitDate": "2024-02-01",
+      "split": "test",
+      "priorClose": 460.23,
+      "sma": 417.5747000000003
+    },
+    {
+      "symbol": "TQQQ",
+      "date": "2024-01-02",
+      "exitDate": "2024-02-01",
+      "split": "test",
+      "priorClose": 460.23,
+      "sma": 417.5747000000003
+    },
+    {
+      "symbol": "CRWD",
+      "date": "2024-01-02",
+      "exitDate": "2024-02-01",
+      "split": "test",
+      "priorClose": 460.23,
+      "sma": 417.5747000000003
+    },
+    {
+      "symbol": "UBER",
+      "date": "2024-01-02",
+      "exitDate": "2024-02-01",
+      "split": "test",
+      "priorClose": 460.23,
+      "sma": 417.5747000000003
+    },
+    {
+      "symbol": "PANW",
+      "date": "2024-01-02",
+      "exitDate": "2024-02-01",
+      "split": "test",
+      "priorClose": 460.23,
+      "sma": 417.5747000000003
+    },
+    {
+      "symbol": "SHOP",
+      "date": "2024-01-02",
+      "exitDate": "2024-02-01",
+      "split": "test",
+      "priorClose": 460.23,
+      "sma": 417.5747000000003
+    },
+    {
+      "symbol": "UPST",
+      "date": "2024-01-02",
+      "exitDate": "2024-02-01",
+      "split": "test",
+      "priorClose": 460.23,
+      "sma": 417.5747000000003
+    },
+    {
+      "symbol": "TSLA",
+      "date": "2024-01-02",
+      "exitDate": "2024-02-01",
+      "split": "test",
+      "priorClose": 460.23,
+      "sma": 417.5747000000003
+    },
+    {
+      "symbol": "CRM",
+      "date": "2024-01-02",
+      "exitDate": "2024-02-01",
+      "split": "test",
+      "priorClose": 460.23,
+      "sma": 417.5747000000003
+    },
+    {
+      "symbol": "DASH",
+      "date": "2024-01-02",
+      "exitDate": "2024-02-01",
+      "split": "test",
+      "priorClose": 460.23,
+      "sma": 417.5747000000003
+    },
+    {
+      "symbol": "MELI",
+      "date": "2024-01-02",
+      "exitDate": "2024-02-01",
+      "split": "test",
+      "priorClose": 460.23,
+      "sma": 417.5747000000003
+    },
+    {
+      "symbol": "AMD",
+      "date": "2024-01-02",
+      "exitDate": "2024-02-01",
+      "split": "test",
+      "priorClose": 460.23,
+      "sma": 417.5747000000003
+    },
+    {
+      "symbol": "CCL",
+      "date": "2024-01-02",
+      "exitDate": "2024-02-01",
+      "split": "test",
+      "priorClose": 460.23,
+      "sma": 417.5747000000003
+    },
+    {
+      "symbol": "ADBE",
+      "date": "2024-01-02",
+      "exitDate": "2024-02-01",
+      "split": "test",
+      "priorClose": 460.23,
+      "sma": 417.5747000000003
+    },
+    {
+      "symbol": "MARA",
+      "date": "2024-02-01",
+      "exitDate": "2024-03-01",
+      "split": "test",
+      "priorClose": 467.56,
+      "sma": 425.78205
+    },
+    {
+      "symbol": "AFRM",
+      "date": "2024-02-01",
+      "exitDate": "2024-03-01",
+      "split": "test",
+      "priorClose": 467.56,
+      "sma": 425.78205
+    },
+    {
+      "symbol": "COIN",
+      "date": "2024-02-01",
+      "exitDate": "2024-03-01",
+      "split": "test",
+      "priorClose": 467.56,
+      "sma": 425.78205
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2024-02-01",
+      "exitDate": "2024-03-01",
+      "split": "test",
+      "priorClose": 467.56,
+      "sma": 425.78205
+    },
+    {
+      "symbol": "CRWD",
+      "date": "2024-02-01",
+      "exitDate": "2024-03-01",
+      "split": "test",
+      "priorClose": 467.56,
+      "sma": 425.78205
+    },
+    {
+      "symbol": "DKNG",
+      "date": "2024-02-01",
+      "exitDate": "2024-03-01",
+      "split": "test",
+      "priorClose": 467.56,
+      "sma": 425.78205
+    },
+    {
+      "symbol": "TQQQ",
+      "date": "2024-02-01",
+      "exitDate": "2024-03-01",
+      "split": "test",
+      "priorClose": 467.56,
+      "sma": 425.78205
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2024-02-01",
+      "exitDate": "2024-03-01",
+      "split": "test",
+      "priorClose": 467.56,
+      "sma": 425.78205
+    },
+    {
+      "symbol": "UPST",
+      "date": "2024-02-01",
+      "exitDate": "2024-03-01",
+      "split": "test",
+      "priorClose": 467.56,
+      "sma": 425.78205
+    },
+    {
+      "symbol": "AVGO",
+      "date": "2024-02-01",
+      "exitDate": "2024-03-01",
+      "split": "test",
+      "priorClose": 467.56,
+      "sma": 425.78205
+    },
+    {
+      "symbol": "UBER",
+      "date": "2024-02-01",
+      "exitDate": "2024-03-01",
+      "split": "test",
+      "priorClose": 467.56,
+      "sma": 425.78205
+    },
+    {
+      "symbol": "AMD",
+      "date": "2024-02-01",
+      "exitDate": "2024-03-01",
+      "split": "test",
+      "priorClose": 467.56,
+      "sma": 425.78205
+    },
+    {
+      "symbol": "PANW",
+      "date": "2024-02-01",
+      "exitDate": "2024-03-01",
+      "split": "test",
+      "priorClose": 467.56,
+      "sma": 425.78205
+    },
+    {
+      "symbol": "LLY",
+      "date": "2024-02-01",
+      "exitDate": "2024-03-01",
+      "split": "test",
+      "priorClose": 467.56,
+      "sma": 425.78205
+    },
+    {
+      "symbol": "INTC",
+      "date": "2024-02-01",
+      "exitDate": "2024-03-01",
+      "split": "test",
+      "priorClose": 467.56,
+      "sma": 425.78205
+    },
+    {
+      "symbol": "ZS",
+      "date": "2024-02-01",
+      "exitDate": "2024-03-01",
+      "split": "test",
+      "priorClose": 467.56,
+      "sma": 425.78205
+    },
+    {
+      "symbol": "DASH",
+      "date": "2024-02-01",
+      "exitDate": "2024-03-01",
+      "split": "test",
+      "priorClose": 467.56,
+      "sma": 425.78205
+    },
+    {
+      "symbol": "LULU",
+      "date": "2024-02-01",
+      "exitDate": "2024-03-01",
+      "split": "test",
+      "priorClose": 467.56,
+      "sma": 425.78205
+    },
+    {
+      "symbol": "CCL",
+      "date": "2024-02-01",
+      "exitDate": "2024-03-01",
+      "split": "test",
+      "priorClose": 467.56,
+      "sma": 425.78205
+    },
+    {
+      "symbol": "AFRM",
+      "date": "2024-03-01",
+      "exitDate": "2024-04-01",
+      "split": "test",
+      "priorClose": 491.96,
+      "sma": 434.7944999999997
+    },
+    {
+      "symbol": "MARA",
+      "date": "2024-03-01",
+      "exitDate": "2024-04-01",
+      "split": "test",
+      "priorClose": 491.96,
+      "sma": 434.7944999999997
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2024-03-01",
+      "exitDate": "2024-04-01",
+      "split": "test",
+      "priorClose": 491.96,
+      "sma": 434.7944999999997
+    },
+    {
+      "symbol": "TQQQ",
+      "date": "2024-03-01",
+      "exitDate": "2024-04-01",
+      "split": "test",
+      "priorClose": 491.96,
+      "sma": 434.7944999999997
+    },
+    {
+      "symbol": "CRWD",
+      "date": "2024-03-01",
+      "exitDate": "2024-04-01",
+      "split": "test",
+      "priorClose": 491.96,
+      "sma": 434.7944999999997
+    },
+    {
+      "symbol": "AMD",
+      "date": "2024-03-01",
+      "exitDate": "2024-04-01",
+      "split": "test",
+      "priorClose": 491.96,
+      "sma": 434.7944999999997
+    },
+    {
+      "symbol": "DKNG",
+      "date": "2024-03-01",
+      "exitDate": "2024-04-01",
+      "split": "test",
+      "priorClose": 491.96,
+      "sma": 434.7944999999997
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2024-03-01",
+      "exitDate": "2024-04-01",
+      "split": "test",
+      "priorClose": 491.96,
+      "sma": 434.7944999999997
+    },
+    {
+      "symbol": "LLY",
+      "date": "2024-03-01",
+      "exitDate": "2024-04-01",
+      "split": "test",
+      "priorClose": 491.96,
+      "sma": 434.7944999999997
+    },
+    {
+      "symbol": "AVGO",
+      "date": "2024-03-01",
+      "exitDate": "2024-04-01",
+      "split": "test",
+      "priorClose": 491.96,
+      "sma": 434.7944999999997
+    },
+    {
+      "symbol": "SHOP",
+      "date": "2024-03-01",
+      "exitDate": "2024-04-01",
+      "split": "test",
+      "priorClose": 491.96,
+      "sma": 434.7944999999997
+    },
+    {
+      "symbol": "COIN",
+      "date": "2024-03-01",
+      "exitDate": "2024-04-01",
+      "split": "test",
+      "priorClose": 491.96,
+      "sma": 434.7944999999997
+    },
+    {
+      "symbol": "UBER",
+      "date": "2024-03-01",
+      "exitDate": "2024-04-01",
+      "split": "test",
+      "priorClose": 491.96,
+      "sma": 434.7944999999997
+    },
+    {
+      "symbol": "DASH",
+      "date": "2024-03-01",
+      "exitDate": "2024-04-01",
+      "split": "test",
+      "priorClose": 491.96,
+      "sma": 434.7944999999997
+    },
+    {
+      "symbol": "ADBE",
+      "date": "2024-03-01",
+      "exitDate": "2024-04-01",
+      "split": "test",
+      "priorClose": 491.96,
+      "sma": 434.7944999999997
+    },
+    {
+      "symbol": "ZS",
+      "date": "2024-03-01",
+      "exitDate": "2024-04-01",
+      "split": "test",
+      "priorClose": 491.96,
+      "sma": 434.7944999999997
+    },
+    {
+      "symbol": "PANW",
+      "date": "2024-03-01",
+      "exitDate": "2024-04-01",
+      "split": "test",
+      "priorClose": 491.96,
+      "sma": 434.7944999999997
+    },
+    {
+      "symbol": "NFLX",
+      "date": "2024-03-01",
+      "exitDate": "2024-04-01",
+      "split": "test",
+      "priorClose": 491.96,
+      "sma": 434.7944999999997
+    },
+    {
+      "symbol": "NOW",
+      "date": "2024-03-01",
+      "exitDate": "2024-04-01",
+      "split": "test",
+      "priorClose": 491.96,
+      "sma": 434.7944999999997
+    },
+    {
+      "symbol": "AFRM",
+      "date": "2024-04-01",
+      "exitDate": "2024-05-01",
+      "split": "test",
+      "priorClose": 508.05,
+      "sma": 444.51564999999994
+    },
+    {
+      "symbol": "MARA",
+      "date": "2024-04-01",
+      "exitDate": "2024-05-01",
+      "split": "test",
+      "priorClose": 508.05,
+      "sma": 444.51564999999994
+    },
+    {
+      "symbol": "COIN",
+      "date": "2024-04-01",
+      "exitDate": "2024-05-01",
+      "split": "test",
+      "priorClose": 508.05,
+      "sma": 444.51564999999994
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2024-04-01",
+      "exitDate": "2024-05-01",
+      "split": "test",
+      "priorClose": 508.05,
+      "sma": 444.51564999999994
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2024-04-01",
+      "exitDate": "2024-05-01",
+      "split": "test",
+      "priorClose": 508.05,
+      "sma": 444.51564999999994
+    },
+    {
+      "symbol": "UBER",
+      "date": "2024-04-01",
+      "exitDate": "2024-05-01",
+      "split": "test",
+      "priorClose": 508.05,
+      "sma": 444.51564999999994
+    },
+    {
+      "symbol": "CRWD",
+      "date": "2024-04-01",
+      "exitDate": "2024-05-01",
+      "split": "test",
+      "priorClose": 508.05,
+      "sma": 444.51564999999994
+    },
+    {
+      "symbol": "TQQQ",
+      "date": "2024-04-01",
+      "exitDate": "2024-05-01",
+      "split": "test",
+      "priorClose": 508.05,
+      "sma": 444.51564999999994
+    },
+    {
+      "symbol": "DKNG",
+      "date": "2024-04-01",
+      "exitDate": "2024-05-01",
+      "split": "test",
+      "priorClose": 508.05,
+      "sma": 444.51564999999994
+    },
+    {
+      "symbol": "LLY",
+      "date": "2024-04-01",
+      "exitDate": "2024-05-01",
+      "split": "test",
+      "priorClose": 508.05,
+      "sma": 444.51564999999994
+    },
+    {
+      "symbol": "ZS",
+      "date": "2024-04-01",
+      "exitDate": "2024-05-01",
+      "split": "test",
+      "priorClose": 508.05,
+      "sma": 444.51564999999994
+    },
+    {
+      "symbol": "AVGO",
+      "date": "2024-04-01",
+      "exitDate": "2024-05-01",
+      "split": "test",
+      "priorClose": 508.05,
+      "sma": 444.51564999999994
+    },
+    {
+      "symbol": "DASH",
+      "date": "2024-04-01",
+      "exitDate": "2024-05-01",
+      "split": "test",
+      "priorClose": 508.05,
+      "sma": 444.51564999999994
+    },
+    {
+      "symbol": "AMD",
+      "date": "2024-04-01",
+      "exitDate": "2024-05-01",
+      "split": "test",
+      "priorClose": 508.05,
+      "sma": 444.51564999999994
+    },
+    {
+      "symbol": "DDOG",
+      "date": "2024-04-01",
+      "exitDate": "2024-05-01",
+      "split": "test",
+      "priorClose": 508.05,
+      "sma": 444.51564999999994
+    },
+    {
+      "symbol": "UPST",
+      "date": "2024-04-01",
+      "exitDate": "2024-05-01",
+      "split": "test",
+      "priorClose": 508.05,
+      "sma": 444.51564999999994
+    },
+    {
+      "symbol": "LRCX",
+      "date": "2024-04-01",
+      "exitDate": "2024-05-01",
+      "split": "test",
+      "priorClose": 508.05,
+      "sma": 444.51564999999994
+    },
+    {
+      "symbol": "NFLX",
+      "date": "2024-04-01",
+      "exitDate": "2024-05-01",
+      "split": "test",
+      "priorClose": 508.05,
+      "sma": 444.51564999999994
+    },
+    {
+      "symbol": "KLAC",
+      "date": "2024-04-01",
+      "exitDate": "2024-05-01",
+      "split": "test",
+      "priorClose": 508.05,
+      "sma": 444.51564999999994
+    },
+    {
+      "symbol": "COIN",
+      "date": "2024-05-01",
+      "exitDate": "2024-06-03",
+      "split": "test",
+      "priorClose": 487.56,
+      "sma": 452.49455000000023
+    },
+    {
+      "symbol": "AFRM",
+      "date": "2024-05-01",
+      "exitDate": "2024-06-03",
+      "split": "test",
+      "priorClose": 487.56,
+      "sma": 452.49455000000023
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2024-05-01",
+      "exitDate": "2024-06-03",
+      "split": "test",
+      "priorClose": 487.56,
+      "sma": 452.49455000000023
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2024-05-01",
+      "exitDate": "2024-06-03",
+      "split": "test",
+      "priorClose": 487.56,
+      "sma": 452.49455000000023
+    },
+    {
+      "symbol": "CRWD",
+      "date": "2024-05-01",
+      "exitDate": "2024-06-03",
+      "split": "test",
+      "priorClose": 487.56,
+      "sma": 452.49455000000023
+    },
+    {
+      "symbol": "UBER",
+      "date": "2024-05-01",
+      "exitDate": "2024-06-03",
+      "split": "test",
+      "priorClose": 487.56,
+      "sma": 452.49455000000023
+    },
+    {
+      "symbol": "MARA",
+      "date": "2024-05-01",
+      "exitDate": "2024-06-03",
+      "split": "test",
+      "priorClose": 487.56,
+      "sma": 452.49455000000023
+    },
+    {
+      "symbol": "DASH",
+      "date": "2024-05-01",
+      "exitDate": "2024-06-03",
+      "split": "test",
+      "priorClose": 487.56,
+      "sma": 452.49455000000023
+    },
+    {
+      "symbol": "TQQQ",
+      "date": "2024-05-01",
+      "exitDate": "2024-06-03",
+      "split": "test",
+      "priorClose": 487.56,
+      "sma": 452.49455000000023
+    },
+    {
+      "symbol": "AVGO",
+      "date": "2024-05-01",
+      "exitDate": "2024-06-03",
+      "split": "test",
+      "priorClose": 487.56,
+      "sma": 452.49455000000023
+    },
+    {
+      "symbol": "ZS",
+      "date": "2024-05-01",
+      "exitDate": "2024-06-03",
+      "split": "test",
+      "priorClose": 487.56,
+      "sma": 452.49455000000023
+    },
+    {
+      "symbol": "NET",
+      "date": "2024-05-01",
+      "exitDate": "2024-06-03",
+      "split": "test",
+      "priorClose": 487.56,
+      "sma": 452.49455000000023
+    },
+    {
+      "symbol": "AMD",
+      "date": "2024-05-01",
+      "exitDate": "2024-06-03",
+      "split": "test",
+      "priorClose": 487.56,
+      "sma": 452.49455000000023
+    },
+    {
+      "symbol": "MU",
+      "date": "2024-05-01",
+      "exitDate": "2024-06-03",
+      "split": "test",
+      "priorClose": 487.56,
+      "sma": 452.49455000000023
+    },
+    {
+      "symbol": "DKNG",
+      "date": "2024-05-01",
+      "exitDate": "2024-06-03",
+      "split": "test",
+      "priorClose": 487.56,
+      "sma": 452.49455000000023
+    },
+    {
+      "symbol": "DDOG",
+      "date": "2024-05-01",
+      "exitDate": "2024-06-03",
+      "split": "test",
+      "priorClose": 487.56,
+      "sma": 452.49455000000023
+    },
+    {
+      "symbol": "LLY",
+      "date": "2024-05-01",
+      "exitDate": "2024-06-03",
+      "split": "test",
+      "priorClose": 487.56,
+      "sma": 452.49455000000023
+    },
+    {
+      "symbol": "NFLX",
+      "date": "2024-05-01",
+      "exitDate": "2024-06-03",
+      "split": "test",
+      "priorClose": 487.56,
+      "sma": 452.49455000000023
+    },
+    {
+      "symbol": "COIN",
+      "date": "2024-06-03",
+      "exitDate": "2024-07-01",
+      "split": "test",
+      "priorClose": 512.22,
+      "sma": 460.61265000000026
+    },
+    {
+      "symbol": "AFRM",
+      "date": "2024-06-03",
+      "exitDate": "2024-07-01",
+      "split": "test",
+      "priorClose": 512.22,
+      "sma": 460.61265000000026
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2024-06-03",
+      "exitDate": "2024-07-01",
+      "split": "test",
+      "priorClose": 512.22,
+      "sma": 460.61265000000026
+    },
+    {
+      "symbol": "PDD",
+      "date": "2024-06-03",
+      "exitDate": "2024-07-01",
+      "split": "test",
+      "priorClose": 512.22,
+      "sma": 460.61265000000026
+    },
+    {
+      "symbol": "CRWD",
+      "date": "2024-06-03",
+      "exitDate": "2024-07-01",
+      "split": "test",
+      "priorClose": 512.22,
+      "sma": 460.61265000000026
+    },
+    {
+      "symbol": "UBER",
+      "date": "2024-06-03",
+      "exitDate": "2024-07-01",
+      "split": "test",
+      "priorClose": 512.22,
+      "sma": 460.61265000000026
+    },
+    {
+      "symbol": "DKNG",
+      "date": "2024-06-03",
+      "exitDate": "2024-07-01",
+      "split": "test",
+      "priorClose": 512.22,
+      "sma": 460.61265000000026
+    },
+    {
+      "symbol": "MPC",
+      "date": "2024-06-03",
+      "exitDate": "2024-07-01",
+      "split": "test",
+      "priorClose": 512.22,
+      "sma": 460.61265000000026
+    },
+    {
+      "symbol": "LLY",
+      "date": "2024-06-03",
+      "exitDate": "2024-07-01",
+      "split": "test",
+      "priorClose": 512.22,
+      "sma": 460.61265000000026
+    },
+    {
+      "symbol": "PINS",
+      "date": "2024-06-03",
+      "exitDate": "2024-07-01",
+      "split": "test",
+      "priorClose": 512.22,
+      "sma": 460.61265000000026
+    },
+    {
+      "symbol": "MARA",
+      "date": "2024-06-03",
+      "exitDate": "2024-07-01",
+      "split": "test",
+      "priorClose": 512.22,
+      "sma": 460.61265000000026
+    },
+    {
+      "symbol": "DASH",
+      "date": "2024-06-03",
+      "exitDate": "2024-07-01",
+      "split": "test",
+      "priorClose": 512.22,
+      "sma": 460.61265000000026
+    },
+    {
+      "symbol": "MU",
+      "date": "2024-06-03",
+      "exitDate": "2024-07-01",
+      "split": "test",
+      "priorClose": 512.22,
+      "sma": 460.61265000000026
+    },
+    {
+      "symbol": "CAT",
+      "date": "2024-06-03",
+      "exitDate": "2024-07-01",
+      "split": "test",
+      "priorClose": 512.22,
+      "sma": 460.61265000000026
+    },
+    {
+      "symbol": "AVGO",
+      "date": "2024-06-03",
+      "exitDate": "2024-07-01",
+      "split": "test",
+      "priorClose": 512.22,
+      "sma": 460.61265000000026
+    },
+    {
+      "symbol": "QCOM",
+      "date": "2024-06-03",
+      "exitDate": "2024-07-01",
+      "split": "test",
+      "priorClose": 512.22,
+      "sma": 460.61265000000026
+    },
+    {
+      "symbol": "SNAP",
+      "date": "2024-06-03",
+      "exitDate": "2024-07-01",
+      "split": "test",
+      "priorClose": 512.22,
+      "sma": 460.61265000000026
+    },
+    {
+      "symbol": "GE",
+      "date": "2024-06-03",
+      "exitDate": "2024-07-01",
+      "split": "test",
+      "priorClose": 512.22,
+      "sma": 460.61265000000026
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2024-06-03",
+      "exitDate": "2024-07-01",
+      "split": "test",
+      "priorClose": 512.22,
+      "sma": 460.61265000000026
+    },
+    {
+      "symbol": "COIN",
+      "date": "2024-07-01",
+      "exitDate": "2024-08-01",
+      "split": "test",
+      "priorClose": 530.29,
+      "sma": 470.0097500000003
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2024-07-01",
+      "exitDate": "2024-08-01",
+      "split": "test",
+      "priorClose": 530.29,
+      "sma": 470.0097500000003
+    },
+    {
+      "symbol": "PDD",
+      "date": "2024-07-01",
+      "exitDate": "2024-08-01",
+      "split": "test",
+      "priorClose": 530.29,
+      "sma": 470.0097500000003
+    },
+    {
+      "symbol": "CRWD",
+      "date": "2024-07-01",
+      "exitDate": "2024-08-01",
+      "split": "test",
+      "priorClose": 530.29,
+      "sma": 470.0097500000003
+    },
+    {
+      "symbol": "NVAX",
+      "date": "2024-07-01",
+      "exitDate": "2024-08-01",
+      "split": "test",
+      "priorClose": 530.29,
+      "sma": 470.0097500000003
+    },
+    {
+      "symbol": "MU",
+      "date": "2024-07-01",
+      "exitDate": "2024-08-01",
+      "split": "test",
+      "priorClose": 530.29,
+      "sma": 470.0097500000003
+    },
+    {
+      "symbol": "AFRM",
+      "date": "2024-07-01",
+      "exitDate": "2024-08-01",
+      "split": "test",
+      "priorClose": 530.29,
+      "sma": 470.0097500000003
+    },
+    {
+      "symbol": "QCOM",
+      "date": "2024-07-01",
+      "exitDate": "2024-08-01",
+      "split": "test",
+      "priorClose": 530.29,
+      "sma": 470.0097500000003
+    },
+    {
+      "symbol": "LLY",
+      "date": "2024-07-01",
+      "exitDate": "2024-08-01",
+      "split": "test",
+      "priorClose": 530.29,
+      "sma": 470.0097500000003
+    },
+    {
+      "symbol": "KLAC",
+      "date": "2024-07-01",
+      "exitDate": "2024-08-01",
+      "split": "test",
+      "priorClose": 530.29,
+      "sma": 470.0097500000003
+    },
+    {
+      "symbol": "SMH",
+      "date": "2024-07-01",
+      "exitDate": "2024-08-01",
+      "split": "test",
+      "priorClose": 530.29,
+      "sma": 470.0097500000003
+    },
+    {
+      "symbol": "TQQQ",
+      "date": "2024-07-01",
+      "exitDate": "2024-08-01",
+      "split": "test",
+      "priorClose": 530.29,
+      "sma": 470.0097500000003
+    },
+    {
+      "symbol": "AVGO",
+      "date": "2024-07-01",
+      "exitDate": "2024-08-01",
+      "split": "test",
+      "priorClose": 530.29,
+      "sma": 470.0097500000003
+    },
+    {
+      "symbol": "COST",
+      "date": "2024-07-01",
+      "exitDate": "2024-08-01",
+      "split": "test",
+      "priorClose": 530.29,
+      "sma": 470.0097500000003
+    },
+    {
+      "symbol": "TSM",
+      "date": "2024-07-01",
+      "exitDate": "2024-08-01",
+      "split": "test",
+      "priorClose": 530.29,
+      "sma": 470.0097500000003
+    },
+    {
+      "symbol": "GE",
+      "date": "2024-07-01",
+      "exitDate": "2024-08-01",
+      "split": "test",
+      "priorClose": 530.29,
+      "sma": 470.0097500000003
+    },
+    {
+      "symbol": "AMAT",
+      "date": "2024-07-01",
+      "exitDate": "2024-08-01",
+      "split": "test",
+      "priorClose": 530.29,
+      "sma": 470.0097500000003
+    },
+    {
+      "symbol": "NFLX",
+      "date": "2024-07-01",
+      "exitDate": "2024-08-01",
+      "split": "test",
+      "priorClose": 530.29,
+      "sma": 470.0097500000003
+    },
+    {
+      "symbol": "MPC",
+      "date": "2024-07-01",
+      "exitDate": "2024-08-01",
+      "split": "test",
+      "priorClose": 530.29,
+      "sma": 470.0097500000003
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2024-08-01",
+      "exitDate": "2024-09-03",
+      "split": "test",
+      "priorClose": 536.72,
+      "sma": 483.23395000000056
+    },
+    {
+      "symbol": "COIN",
+      "date": "2024-08-01",
+      "exitDate": "2024-09-03",
+      "split": "test",
+      "priorClose": 536.72,
+      "sma": 483.23395000000056
+    },
+    {
+      "symbol": "CRWD",
+      "date": "2024-08-01",
+      "exitDate": "2024-09-03",
+      "split": "test",
+      "priorClose": 536.72,
+      "sma": 483.23395000000056
+    },
+    {
+      "symbol": "LLY",
+      "date": "2024-08-01",
+      "exitDate": "2024-09-03",
+      "split": "test",
+      "priorClose": 536.72,
+      "sma": 483.23395000000056
+    },
+    {
+      "symbol": "MU",
+      "date": "2024-08-01",
+      "exitDate": "2024-09-03",
+      "split": "test",
+      "priorClose": 536.72,
+      "sma": 483.23395000000056
+    },
+    {
+      "symbol": "AVGO",
+      "date": "2024-08-01",
+      "exitDate": "2024-09-03",
+      "split": "test",
+      "priorClose": 536.72,
+      "sma": 483.23395000000056
+    },
+    {
+      "symbol": "TSM",
+      "date": "2024-08-01",
+      "exitDate": "2024-09-03",
+      "split": "test",
+      "priorClose": 536.72,
+      "sma": 483.23395000000056
+    },
+    {
+      "symbol": "TQQQ",
+      "date": "2024-08-01",
+      "exitDate": "2024-09-03",
+      "split": "test",
+      "priorClose": 536.72,
+      "sma": 483.23395000000056
+    },
+    {
+      "symbol": "SMH",
+      "date": "2024-08-01",
+      "exitDate": "2024-09-03",
+      "split": "test",
+      "priorClose": 536.72,
+      "sma": 483.23395000000056
+    },
+    {
+      "symbol": "KLAC",
+      "date": "2024-08-01",
+      "exitDate": "2024-09-03",
+      "split": "test",
+      "priorClose": 536.72,
+      "sma": 483.23395000000056
+    },
+    {
+      "symbol": "COST",
+      "date": "2024-08-01",
+      "exitDate": "2024-09-03",
+      "split": "test",
+      "priorClose": 536.72,
+      "sma": 483.23395000000056
+    },
+    {
+      "symbol": "AMAT",
+      "date": "2024-08-01",
+      "exitDate": "2024-09-03",
+      "split": "test",
+      "priorClose": 536.72,
+      "sma": 483.23395000000056
+    },
+    {
+      "symbol": "CMG",
+      "date": "2024-08-01",
+      "exitDate": "2024-09-03",
+      "split": "test",
+      "priorClose": 536.72,
+      "sma": 483.23395000000056
+    },
+    {
+      "symbol": "QCOM",
+      "date": "2024-08-01",
+      "exitDate": "2024-09-03",
+      "split": "test",
+      "priorClose": 536.72,
+      "sma": 483.23395000000056
+    },
+    {
+      "symbol": "NFLX",
+      "date": "2024-08-01",
+      "exitDate": "2024-09-03",
+      "split": "test",
+      "priorClose": 536.72,
+      "sma": 483.23395000000056
+    },
+    {
+      "symbol": "AMZN",
+      "date": "2024-08-01",
+      "exitDate": "2024-09-03",
+      "split": "test",
+      "priorClose": 536.72,
+      "sma": 483.23395000000056
+    },
+    {
+      "symbol": "UBER",
+      "date": "2024-08-01",
+      "exitDate": "2024-09-03",
+      "split": "test",
+      "priorClose": 536.72,
+      "sma": 483.23395000000056
+    },
+    {
+      "symbol": "LRCX",
+      "date": "2024-08-01",
+      "exitDate": "2024-09-03",
+      "split": "test",
+      "priorClose": 536.72,
+      "sma": 483.23395000000056
+    },
+    {
+      "symbol": "AFRM",
+      "date": "2024-08-01",
+      "exitDate": "2024-09-03",
+      "split": "test",
+      "priorClose": 536.72,
+      "sma": 483.23395000000056
+    },
+    {
+      "symbol": "COIN",
+      "date": "2024-09-03",
+      "exitDate": "2024-10-01",
+      "split": "test",
+      "priorClose": 549.26,
+      "sma": 496.4301500000003
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2024-09-03",
+      "exitDate": "2024-10-01",
+      "split": "test",
+      "priorClose": 549.26,
+      "sma": 496.4301500000003
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2024-09-03",
+      "exitDate": "2024-10-01",
+      "split": "test",
+      "priorClose": 549.26,
+      "sma": 496.4301500000003
+    },
+    {
+      "symbol": "TSM",
+      "date": "2024-09-03",
+      "exitDate": "2024-10-01",
+      "split": "test",
+      "priorClose": 549.26,
+      "sma": 496.4301500000003
+    },
+    {
+      "symbol": "SE",
+      "date": "2024-09-03",
+      "exitDate": "2024-10-01",
+      "split": "test",
+      "priorClose": 549.26,
+      "sma": 496.4301500000003
+    },
+    {
+      "symbol": "AVGO",
+      "date": "2024-09-03",
+      "exitDate": "2024-10-01",
+      "split": "test",
+      "priorClose": 549.26,
+      "sma": 496.4301500000003
+    },
+    {
+      "symbol": "COST",
+      "date": "2024-09-03",
+      "exitDate": "2024-10-01",
+      "split": "test",
+      "priorClose": 549.26,
+      "sma": 496.4301500000003
+    },
+    {
+      "symbol": "AXP",
+      "date": "2024-09-03",
+      "exitDate": "2024-10-01",
+      "split": "test",
+      "priorClose": 549.26,
+      "sma": 496.4301500000003
+    },
+    {
+      "symbol": "C",
+      "date": "2024-09-03",
+      "exitDate": "2024-10-01",
+      "split": "test",
+      "priorClose": 549.26,
+      "sma": 496.4301500000003
+    },
+    {
+      "symbol": "GS",
+      "date": "2024-09-03",
+      "exitDate": "2024-10-01",
+      "split": "test",
+      "priorClose": 549.26,
+      "sma": 496.4301500000003
+    },
+    {
+      "symbol": "LLY",
+      "date": "2024-09-03",
+      "exitDate": "2024-10-01",
+      "split": "test",
+      "priorClose": 549.26,
+      "sma": 496.4301500000003
+    },
+    {
+      "symbol": "ISRG",
+      "date": "2024-09-03",
+      "exitDate": "2024-10-01",
+      "split": "test",
+      "priorClose": 549.26,
+      "sma": 496.4301500000003
+    },
+    {
+      "symbol": "NFLX",
+      "date": "2024-09-03",
+      "exitDate": "2024-10-01",
+      "split": "test",
+      "priorClose": 549.26,
+      "sma": 496.4301500000003
+    },
+    {
+      "symbol": "QCOM",
+      "date": "2024-09-03",
+      "exitDate": "2024-10-01",
+      "split": "test",
+      "priorClose": 549.26,
+      "sma": 496.4301500000003
+    },
+    {
+      "symbol": "GE",
+      "date": "2024-09-03",
+      "exitDate": "2024-10-01",
+      "split": "test",
+      "priorClose": 549.26,
+      "sma": 496.4301500000003
+    },
+    {
+      "symbol": "SMH",
+      "date": "2024-09-03",
+      "exitDate": "2024-10-01",
+      "split": "test",
+      "priorClose": 549.26,
+      "sma": 496.4301500000003
+    },
+    {
+      "symbol": "TQQQ",
+      "date": "2024-09-03",
+      "exitDate": "2024-10-01",
+      "split": "test",
+      "priorClose": 549.26,
+      "sma": 496.4301500000003
+    },
+    {
+      "symbol": "TMUS",
+      "date": "2024-09-03",
+      "exitDate": "2024-10-01",
+      "split": "test",
+      "priorClose": 549.26,
+      "sma": 496.4301500000003
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2024-10-01",
+      "exitDate": "2024-11-01",
+      "split": "test",
+      "priorClose": 560.79,
+      "sma": 507.2250000000002
+    },
+    {
+      "symbol": "COIN",
+      "date": "2024-10-01",
+      "exitDate": "2024-11-01",
+      "split": "test",
+      "priorClose": 560.79,
+      "sma": 507.2250000000002
+    },
+    {
+      "symbol": "AFRM",
+      "date": "2024-10-01",
+      "exitDate": "2024-11-01",
+      "split": "test",
+      "priorClose": 560.79,
+      "sma": 507.2250000000002
+    },
+    {
+      "symbol": "TSM",
+      "date": "2024-10-01",
+      "exitDate": "2024-11-01",
+      "split": "test",
+      "priorClose": 560.79,
+      "sma": 507.2250000000002
+    },
+    {
+      "symbol": "AVGO",
+      "date": "2024-10-01",
+      "exitDate": "2024-11-01",
+      "split": "test",
+      "priorClose": 560.79,
+      "sma": 507.2250000000002
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2024-10-01",
+      "exitDate": "2024-11-01",
+      "split": "test",
+      "priorClose": 560.79,
+      "sma": 507.2250000000002
+    },
+    {
+      "symbol": "MARA",
+      "date": "2024-10-01",
+      "exitDate": "2024-11-01",
+      "split": "test",
+      "priorClose": 560.79,
+      "sma": 507.2250000000002
+    },
+    {
+      "symbol": "TQQQ",
+      "date": "2024-10-01",
+      "exitDate": "2024-11-01",
+      "split": "test",
+      "priorClose": 560.79,
+      "sma": 507.2250000000002
+    },
+    {
+      "symbol": "NFLX",
+      "date": "2024-10-01",
+      "exitDate": "2024-11-01",
+      "split": "test",
+      "priorClose": 560.79,
+      "sma": 507.2250000000002
+    },
+    {
+      "symbol": "KLAC",
+      "date": "2024-10-01",
+      "exitDate": "2024-11-01",
+      "split": "test",
+      "priorClose": 560.79,
+      "sma": 507.2250000000002
+    },
+    {
+      "symbol": "LLY",
+      "date": "2024-10-01",
+      "exitDate": "2024-11-01",
+      "split": "test",
+      "priorClose": 560.79,
+      "sma": 507.2250000000002
+    },
+    {
+      "symbol": "SE",
+      "date": "2024-10-01",
+      "exitDate": "2024-11-01",
+      "split": "test",
+      "priorClose": 560.79,
+      "sma": 507.2250000000002
+    },
+    {
+      "symbol": "RTX",
+      "date": "2024-10-01",
+      "exitDate": "2024-11-01",
+      "split": "test",
+      "priorClose": 560.79,
+      "sma": 507.2250000000002
+    },
+    {
+      "symbol": "AXP",
+      "date": "2024-10-01",
+      "exitDate": "2024-11-01",
+      "split": "test",
+      "priorClose": 560.79,
+      "sma": 507.2250000000002
+    },
+    {
+      "symbol": "SMH",
+      "date": "2024-10-01",
+      "exitDate": "2024-11-01",
+      "split": "test",
+      "priorClose": 560.79,
+      "sma": 507.2250000000002
+    },
+    {
+      "symbol": "ISRG",
+      "date": "2024-10-01",
+      "exitDate": "2024-11-01",
+      "split": "test",
+      "priorClose": 560.79,
+      "sma": 507.2250000000002
+    },
+    {
+      "symbol": "CRWD",
+      "date": "2024-10-01",
+      "exitDate": "2024-11-01",
+      "split": "test",
+      "priorClose": 560.79,
+      "sma": 507.2250000000002
+    },
+    {
+      "symbol": "MELI",
+      "date": "2024-10-01",
+      "exitDate": "2024-11-01",
+      "split": "test",
+      "priorClose": 560.79,
+      "sma": 507.2250000000002
+    },
+    {
+      "symbol": "COST",
+      "date": "2024-10-01",
+      "exitDate": "2024-11-01",
+      "split": "test",
+      "priorClose": 560.79,
+      "sma": 507.2250000000002
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2024-11-01",
+      "exitDate": "2024-12-02",
+      "split": "test",
+      "priorClose": 555.79,
+      "sma": 519.4718499999998
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2024-11-01",
+      "exitDate": "2024-12-02",
+      "split": "test",
+      "priorClose": 555.79,
+      "sma": 519.4718499999998
+    },
+    {
+      "symbol": "SE",
+      "date": "2024-11-01",
+      "exitDate": "2024-12-02",
+      "split": "test",
+      "priorClose": 555.79,
+      "sma": 519.4718499999998
+    },
+    {
+      "symbol": "AFRM",
+      "date": "2024-11-01",
+      "exitDate": "2024-12-02",
+      "split": "test",
+      "priorClose": 555.79,
+      "sma": 519.4718499999998
+    },
+    {
+      "symbol": "COIN",
+      "date": "2024-11-01",
+      "exitDate": "2024-12-02",
+      "split": "test",
+      "priorClose": 555.79,
+      "sma": 519.4718499999998
+    },
+    {
+      "symbol": "TSM",
+      "date": "2024-11-01",
+      "exitDate": "2024-12-02",
+      "split": "test",
+      "priorClose": 555.79,
+      "sma": 519.4718499999998
+    },
+    {
+      "symbol": "TQQQ",
+      "date": "2024-11-01",
+      "exitDate": "2024-12-02",
+      "split": "test",
+      "priorClose": 555.79,
+      "sma": 519.4718499999998
+    },
+    {
+      "symbol": "AVGO",
+      "date": "2024-11-01",
+      "exitDate": "2024-12-02",
+      "split": "test",
+      "priorClose": 555.79,
+      "sma": 519.4718499999998
+    },
+    {
+      "symbol": "DASH",
+      "date": "2024-11-01",
+      "exitDate": "2024-12-02",
+      "split": "test",
+      "priorClose": 555.79,
+      "sma": 519.4718499999998
+    },
+    {
+      "symbol": "AXP",
+      "date": "2024-11-01",
+      "exitDate": "2024-12-02",
+      "split": "test",
+      "priorClose": 555.79,
+      "sma": 519.4718499999998
+    },
+    {
+      "symbol": "JD",
+      "date": "2024-11-01",
+      "exitDate": "2024-12-02",
+      "split": "test",
+      "priorClose": 555.79,
+      "sma": 519.4718499999998
+    },
+    {
+      "symbol": "ISRG",
+      "date": "2024-11-01",
+      "exitDate": "2024-12-02",
+      "split": "test",
+      "priorClose": 555.79,
+      "sma": 519.4718499999998
+    },
+    {
+      "symbol": "Z",
+      "date": "2024-11-01",
+      "exitDate": "2024-12-02",
+      "split": "test",
+      "priorClose": 555.79,
+      "sma": 519.4718499999998
+    },
+    {
+      "symbol": "FIS",
+      "date": "2024-11-01",
+      "exitDate": "2024-12-02",
+      "split": "test",
+      "priorClose": 555.79,
+      "sma": 519.4718499999998
+    },
+    {
+      "symbol": "MARA",
+      "date": "2024-11-01",
+      "exitDate": "2024-12-02",
+      "split": "test",
+      "priorClose": 555.79,
+      "sma": 519.4718499999998
+    },
+    {
+      "symbol": "SMH",
+      "date": "2024-11-01",
+      "exitDate": "2024-12-02",
+      "split": "test",
+      "priorClose": 555.79,
+      "sma": 519.4718499999998
+    },
+    {
+      "symbol": "EBAY",
+      "date": "2024-11-01",
+      "exitDate": "2024-12-02",
+      "split": "test",
+      "priorClose": 555.79,
+      "sma": 519.4718499999998
+    },
+    {
+      "symbol": "GE",
+      "date": "2024-11-01",
+      "exitDate": "2024-12-02",
+      "split": "test",
+      "priorClose": 555.79,
+      "sma": 519.4718499999998
+    },
+    {
+      "symbol": "CAT",
+      "date": "2024-11-01",
+      "exitDate": "2024-12-02",
+      "split": "test",
+      "priorClose": 555.79,
+      "sma": 519.4718499999998
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2024-12-02",
+      "exitDate": "2025-01-02",
+      "split": "test",
+      "priorClose": 588.93,
+      "sma": 529.7798999999997
+    },
+    {
+      "symbol": "SE",
+      "date": "2024-12-02",
+      "exitDate": "2025-01-02",
+      "split": "test",
+      "priorClose": 588.93,
+      "sma": 529.7798999999997
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2024-12-02",
+      "exitDate": "2025-01-02",
+      "split": "test",
+      "priorClose": 588.93,
+      "sma": 529.7798999999997
+    },
+    {
+      "symbol": "UAL",
+      "date": "2024-12-02",
+      "exitDate": "2025-01-02",
+      "split": "test",
+      "priorClose": 588.93,
+      "sma": 529.7798999999997
+    },
+    {
+      "symbol": "TSM",
+      "date": "2024-12-02",
+      "exitDate": "2025-01-02",
+      "split": "test",
+      "priorClose": 588.93,
+      "sma": 529.7798999999997
+    },
+    {
+      "symbol": "AVGO",
+      "date": "2024-12-02",
+      "exitDate": "2025-01-02",
+      "split": "test",
+      "priorClose": 588.93,
+      "sma": 529.7798999999997
+    },
+    {
+      "symbol": "UPST",
+      "date": "2024-12-02",
+      "exitDate": "2025-01-02",
+      "split": "test",
+      "priorClose": 588.93,
+      "sma": 529.7798999999997
+    },
+    {
+      "symbol": "DASH",
+      "date": "2024-12-02",
+      "exitDate": "2025-01-02",
+      "split": "test",
+      "priorClose": 588.93,
+      "sma": 529.7798999999997
+    },
+    {
+      "symbol": "NCLH",
+      "date": "2024-12-02",
+      "exitDate": "2025-01-02",
+      "split": "test",
+      "priorClose": 588.93,
+      "sma": 529.7798999999997
+    },
+    {
+      "symbol": "ISRG",
+      "date": "2024-12-02",
+      "exitDate": "2025-01-02",
+      "split": "test",
+      "priorClose": 588.93,
+      "sma": 529.7798999999997
+    },
+    {
+      "symbol": "GM",
+      "date": "2024-12-02",
+      "exitDate": "2025-01-02",
+      "split": "test",
+      "priorClose": 588.93,
+      "sma": 529.7798999999997
+    },
+    {
+      "symbol": "DOCU",
+      "date": "2024-12-02",
+      "exitDate": "2025-01-02",
+      "split": "test",
+      "priorClose": 588.93,
+      "sma": 529.7798999999997
+    },
+    {
+      "symbol": "TQQQ",
+      "date": "2024-12-02",
+      "exitDate": "2025-01-02",
+      "split": "test",
+      "priorClose": 588.93,
+      "sma": 529.7798999999997
+    },
+    {
+      "symbol": "AXP",
+      "date": "2024-12-02",
+      "exitDate": "2025-01-02",
+      "split": "test",
+      "priorClose": 588.93,
+      "sma": 529.7798999999997
+    },
+    {
+      "symbol": "WMT",
+      "date": "2024-12-02",
+      "exitDate": "2025-01-02",
+      "split": "test",
+      "priorClose": 588.93,
+      "sma": 529.7798999999997
+    },
+    {
+      "symbol": "NFLX",
+      "date": "2024-12-02",
+      "exitDate": "2025-01-02",
+      "split": "test",
+      "priorClose": 588.93,
+      "sma": 529.7798999999997
+    },
+    {
+      "symbol": "DAL",
+      "date": "2024-12-02",
+      "exitDate": "2025-01-02",
+      "split": "test",
+      "priorClose": 588.93,
+      "sma": 529.7798999999997
+    },
+    {
+      "symbol": "FIS",
+      "date": "2024-12-02",
+      "exitDate": "2025-01-02",
+      "split": "test",
+      "priorClose": 588.93,
+      "sma": 529.7798999999997
+    },
+    {
+      "symbol": "GS",
+      "date": "2024-12-02",
+      "exitDate": "2025-01-02",
+      "split": "test",
+      "priorClose": 588.93,
+      "sma": 529.7798999999997
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2025-01-02",
+      "exitDate": "2025-02-03",
+      "split": "test",
+      "priorClose": 574.76,
+      "sma": 539.7054499999997
+    },
+    {
+      "symbol": "SE",
+      "date": "2025-01-02",
+      "exitDate": "2025-02-03",
+      "split": "test",
+      "priorClose": 574.76,
+      "sma": 539.7054499999997
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2025-01-02",
+      "exitDate": "2025-02-03",
+      "split": "test",
+      "priorClose": 574.76,
+      "sma": 539.7054499999997
+    },
+    {
+      "symbol": "UAL",
+      "date": "2025-01-02",
+      "exitDate": "2025-02-03",
+      "split": "test",
+      "priorClose": 574.76,
+      "sma": 539.7054499999997
+    },
+    {
+      "symbol": "TSM",
+      "date": "2025-01-02",
+      "exitDate": "2025-02-03",
+      "split": "test",
+      "priorClose": 574.76,
+      "sma": 539.7054499999997
+    },
+    {
+      "symbol": "COIN",
+      "date": "2025-01-02",
+      "exitDate": "2025-02-03",
+      "split": "test",
+      "priorClose": 574.76,
+      "sma": 539.7054499999997
+    },
+    {
+      "symbol": "NFLX",
+      "date": "2025-01-02",
+      "exitDate": "2025-02-03",
+      "split": "test",
+      "priorClose": 574.76,
+      "sma": 539.7054499999997
+    },
+    {
+      "symbol": "DASH",
+      "date": "2025-01-02",
+      "exitDate": "2025-02-03",
+      "split": "test",
+      "priorClose": 574.76,
+      "sma": 539.7054499999997
+    },
+    {
+      "symbol": "ORCL",
+      "date": "2025-01-02",
+      "exitDate": "2025-02-03",
+      "split": "test",
+      "priorClose": 574.76,
+      "sma": 539.7054499999997
+    },
+    {
+      "symbol": "WMT",
+      "date": "2025-01-02",
+      "exitDate": "2025-02-03",
+      "split": "test",
+      "priorClose": 574.76,
+      "sma": 539.7054499999997
+    },
+    {
+      "symbol": "UPST",
+      "date": "2025-01-02",
+      "exitDate": "2025-02-03",
+      "split": "test",
+      "priorClose": 574.76,
+      "sma": 539.7054499999997
+    },
+    {
+      "symbol": "TQQQ",
+      "date": "2025-01-02",
+      "exitDate": "2025-02-03",
+      "split": "test",
+      "priorClose": 574.76,
+      "sma": 539.7054499999997
+    },
+    {
+      "symbol": "MRVL",
+      "date": "2025-01-02",
+      "exitDate": "2025-02-03",
+      "split": "test",
+      "priorClose": 574.76,
+      "sma": 539.7054499999997
+    },
+    {
+      "symbol": "SOFI",
+      "date": "2025-01-02",
+      "exitDate": "2025-02-03",
+      "split": "test",
+      "priorClose": 574.76,
+      "sma": 539.7054499999997
+    },
+    {
+      "symbol": "FISV",
+      "date": "2025-01-02",
+      "exitDate": "2025-02-03",
+      "split": "test",
+      "priorClose": 574.76,
+      "sma": 539.7054499999997
+    },
+    {
+      "symbol": "PTON",
+      "date": "2025-01-02",
+      "exitDate": "2025-02-03",
+      "split": "test",
+      "priorClose": 574.76,
+      "sma": 539.7054499999997
+    },
+    {
+      "symbol": "ISRG",
+      "date": "2025-01-02",
+      "exitDate": "2025-02-03",
+      "split": "test",
+      "priorClose": 574.76,
+      "sma": 539.7054499999997
+    },
+    {
+      "symbol": "AXP",
+      "date": "2025-01-02",
+      "exitDate": "2025-02-03",
+      "split": "test",
+      "priorClose": 574.76,
+      "sma": 539.7054499999997
+    },
+    {
+      "symbol": "GS",
+      "date": "2025-01-02",
+      "exitDate": "2025-02-03",
+      "split": "test",
+      "priorClose": 574.76,
+      "sma": 539.7054499999997
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2025-02-03",
+      "exitDate": "2025-03-03",
+      "split": "test",
+      "priorClose": 590.2,
+      "sma": 547.8482499999997
+    },
+    {
+      "symbol": "SE",
+      "date": "2025-02-03",
+      "exitDate": "2025-03-03",
+      "split": "test",
+      "priorClose": 590.2,
+      "sma": 547.8482499999997
+    },
+    {
+      "symbol": "UAL",
+      "date": "2025-02-03",
+      "exitDate": "2025-03-03",
+      "split": "test",
+      "priorClose": 590.2,
+      "sma": 547.8482499999997
+    },
+    {
+      "symbol": "NVDA",
+      "date": "2025-02-03",
+      "exitDate": "2025-03-03",
+      "split": "test",
+      "priorClose": 590.2,
+      "sma": 547.8482499999997
+    },
+    {
+      "symbol": "TSLA",
+      "date": "2025-02-03",
+      "exitDate": "2025-03-03",
+      "split": "test",
+      "priorClose": 590.2,
+      "sma": 547.8482499999997
+    },
+    {
+      "symbol": "AVGO",
+      "date": "2025-02-03",
+      "exitDate": "2025-03-03",
+      "split": "test",
+      "priorClose": 590.2,
+      "sma": 547.8482499999997
+    },
+    {
+      "symbol": "SOFI",
+      "date": "2025-02-03",
+      "exitDate": "2025-03-03",
+      "split": "test",
+      "priorClose": 590.2,
+      "sma": 547.8482499999997
+    },
+    {
+      "symbol": "UPST",
+      "date": "2025-02-03",
+      "exitDate": "2025-03-03",
+      "split": "test",
+      "priorClose": 590.2,
+      "sma": 547.8482499999997
+    },
+    {
+      "symbol": "COIN",
+      "date": "2025-02-03",
+      "exitDate": "2025-03-03",
+      "split": "test",
+      "priorClose": 590.2,
+      "sma": 547.8482499999997
+    },
+    {
+      "symbol": "TSM",
+      "date": "2025-02-03",
+      "exitDate": "2025-03-03",
+      "split": "test",
+      "priorClose": 590.2,
+      "sma": 547.8482499999997
+    },
+    {
+      "symbol": "WMT",
+      "date": "2025-02-03",
+      "exitDate": "2025-03-03",
+      "split": "test",
+      "priorClose": 590.2,
+      "sma": 547.8482499999997
+    },
+    {
+      "symbol": "MRVL",
+      "date": "2025-02-03",
+      "exitDate": "2025-03-03",
+      "split": "test",
+      "priorClose": 590.2,
+      "sma": 547.8482499999997
+    },
+    {
+      "symbol": "DASH",
+      "date": "2025-02-03",
+      "exitDate": "2025-03-03",
+      "split": "test",
+      "priorClose": 590.2,
+      "sma": 547.8482499999997
+    },
+    {
+      "symbol": "NFLX",
+      "date": "2025-02-03",
+      "exitDate": "2025-03-03",
+      "split": "test",
+      "priorClose": 590.2,
+      "sma": 547.8482499999997
+    },
+    {
+      "symbol": "JD",
+      "date": "2025-02-03",
+      "exitDate": "2025-03-03",
+      "split": "test",
+      "priorClose": 590.2,
+      "sma": 547.8482499999997
+    },
+    {
+      "symbol": "DAL",
+      "date": "2025-02-03",
+      "exitDate": "2025-03-03",
+      "split": "test",
+      "priorClose": 590.2,
+      "sma": 547.8482499999997
+    },
+    {
+      "symbol": "EBAY",
+      "date": "2025-02-03",
+      "exitDate": "2025-03-03",
+      "split": "test",
+      "priorClose": 590.2,
+      "sma": 547.8482499999997
+    },
+    {
+      "symbol": "TWLO",
+      "date": "2025-02-03",
+      "exitDate": "2025-03-03",
+      "split": "test",
+      "priorClose": 590.2,
+      "sma": 547.8482499999997
+    },
+    {
+      "symbol": "GS",
+      "date": "2025-02-03",
+      "exitDate": "2025-03-03",
+      "split": "test",
+      "priorClose": 590.2,
+      "sma": 547.8482499999997
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2025-03-03",
+      "exitDate": "2025-04-01",
+      "split": "test",
+      "priorClose": 582.7,
+      "sma": 557.1372499999997
+    },
+    {
+      "symbol": "UPST",
+      "date": "2025-03-03",
+      "exitDate": "2025-04-01",
+      "split": "test",
+      "priorClose": 582.7,
+      "sma": 557.1372499999997
+    },
+    {
+      "symbol": "SE",
+      "date": "2025-03-03",
+      "exitDate": "2025-04-01",
+      "split": "test",
+      "priorClose": 582.7,
+      "sma": 557.1372499999997
+    },
+    {
+      "symbol": "TWLO",
+      "date": "2025-03-03",
+      "exitDate": "2025-04-01",
+      "split": "test",
+      "priorClose": 582.7,
+      "sma": 557.1372499999997
+    },
+    {
+      "symbol": "UAL",
+      "date": "2025-03-03",
+      "exitDate": "2025-04-01",
+      "split": "test",
+      "priorClose": 582.7,
+      "sma": 557.1372499999997
+    },
+    {
+      "symbol": "TSLA",
+      "date": "2025-03-03",
+      "exitDate": "2025-04-01",
+      "split": "test",
+      "priorClose": 582.7,
+      "sma": 557.1372499999997
+    },
+    {
+      "symbol": "JD",
+      "date": "2025-03-03",
+      "exitDate": "2025-04-01",
+      "split": "test",
+      "priorClose": 582.7,
+      "sma": 557.1372499999997
+    },
+    {
+      "symbol": "SOFI",
+      "date": "2025-03-03",
+      "exitDate": "2025-04-01",
+      "split": "test",
+      "priorClose": 582.7,
+      "sma": 557.1372499999997
+    },
+    {
+      "symbol": "CCL",
+      "date": "2025-03-03",
+      "exitDate": "2025-04-01",
+      "split": "test",
+      "priorClose": 582.7,
+      "sma": 557.1372499999997
+    },
+    {
+      "symbol": "DOCU",
+      "date": "2025-03-03",
+      "exitDate": "2025-04-01",
+      "split": "test",
+      "priorClose": 582.7,
+      "sma": 557.1372499999997
+    },
+    {
+      "symbol": "XPEV",
+      "date": "2025-03-03",
+      "exitDate": "2025-04-01",
+      "split": "test",
+      "priorClose": 582.7,
+      "sma": 557.1372499999997
+    },
+    {
+      "symbol": "RBLX",
+      "date": "2025-03-03",
+      "exitDate": "2025-04-01",
+      "split": "test",
+      "priorClose": 582.7,
+      "sma": 557.1372499999997
+    },
+    {
+      "symbol": "PTON",
+      "date": "2025-03-03",
+      "exitDate": "2025-04-01",
+      "split": "test",
+      "priorClose": 582.7,
+      "sma": 557.1372499999997
+    },
+    {
+      "symbol": "MMM",
+      "date": "2025-03-03",
+      "exitDate": "2025-04-01",
+      "split": "test",
+      "priorClose": 582.7,
+      "sma": 557.1372499999997
+    },
+    {
+      "symbol": "AVGO",
+      "date": "2025-03-03",
+      "exitDate": "2025-04-01",
+      "split": "test",
+      "priorClose": 582.7,
+      "sma": 557.1372499999997
+    },
+    {
+      "symbol": "WMT",
+      "date": "2025-03-03",
+      "exitDate": "2025-04-01",
+      "split": "test",
+      "priorClose": 582.7,
+      "sma": 557.1372499999997
+    },
+    {
+      "symbol": "GS",
+      "date": "2025-03-03",
+      "exitDate": "2025-04-01",
+      "split": "test",
+      "priorClose": 582.7,
+      "sma": 557.1372499999997
+    },
+    {
+      "symbol": "MS",
+      "date": "2025-03-03",
+      "exitDate": "2025-04-01",
+      "split": "test",
+      "priorClose": 582.7,
+      "sma": 557.1372499999997
+    },
+    {
+      "symbol": "AFRM",
+      "date": "2025-03-03",
+      "exitDate": "2025-04-01",
+      "split": "test",
+      "priorClose": 582.7,
+      "sma": 557.1372499999997
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2025-06-02",
+      "exitDate": "2025-07-01",
+      "split": "test",
+      "priorClose": 579.75,
+      "sma": 565.1427
+    },
+    {
+      "symbol": "XPEV",
+      "date": "2025-06-02",
+      "exitDate": "2025-07-01",
+      "split": "test",
+      "priorClose": 579.75,
+      "sma": 565.1427
+    },
+    {
+      "symbol": "PTON",
+      "date": "2025-06-02",
+      "exitDate": "2025-07-01",
+      "split": "test",
+      "priorClose": 579.75,
+      "sma": 565.1427
+    },
+    {
+      "symbol": "RBLX",
+      "date": "2025-06-02",
+      "exitDate": "2025-07-01",
+      "split": "test",
+      "priorClose": 579.75,
+      "sma": 565.1427
+    },
+    {
+      "symbol": "UPST",
+      "date": "2025-06-02",
+      "exitDate": "2025-07-01",
+      "split": "test",
+      "priorClose": 579.75,
+      "sma": 565.1427
+    },
+    {
+      "symbol": "SE",
+      "date": "2025-06-02",
+      "exitDate": "2025-07-01",
+      "split": "test",
+      "priorClose": 579.75,
+      "sma": 565.1427
+    },
+    {
+      "symbol": "SOFI",
+      "date": "2025-06-02",
+      "exitDate": "2025-07-01",
+      "split": "test",
+      "priorClose": 579.75,
+      "sma": 565.1427
+    },
+    {
+      "symbol": "PM",
+      "date": "2025-06-02",
+      "exitDate": "2025-07-01",
+      "split": "test",
+      "priorClose": 579.75,
+      "sma": 565.1427
+    },
+    {
+      "symbol": "DASH",
+      "date": "2025-06-02",
+      "exitDate": "2025-07-01",
+      "split": "test",
+      "priorClose": 579.75,
+      "sma": 565.1427
+    },
+    {
+      "symbol": "AFRM",
+      "date": "2025-06-02",
+      "exitDate": "2025-07-01",
+      "split": "test",
+      "priorClose": 579.75,
+      "sma": 565.1427
+    },
+    {
+      "symbol": "NFLX",
+      "date": "2025-06-02",
+      "exitDate": "2025-07-01",
+      "split": "test",
+      "priorClose": 579.75,
+      "sma": 565.1427
+    },
+    {
+      "symbol": "Z",
+      "date": "2025-06-02",
+      "exitDate": "2025-07-01",
+      "split": "test",
+      "priorClose": 579.75,
+      "sma": 565.1427
+    },
+    {
+      "symbol": "T",
+      "date": "2025-06-02",
+      "exitDate": "2025-07-01",
+      "split": "test",
+      "priorClose": 579.75,
+      "sma": 565.1427
+    },
+    {
+      "symbol": "TWLO",
+      "date": "2025-06-02",
+      "exitDate": "2025-07-01",
+      "split": "test",
+      "priorClose": 579.75,
+      "sma": 565.1427
+    },
+    {
+      "symbol": "GILD",
+      "date": "2025-06-02",
+      "exitDate": "2025-07-01",
+      "split": "test",
+      "priorClose": 579.75,
+      "sma": 565.1427
+    },
+    {
+      "symbol": "SHOP",
+      "date": "2025-06-02",
+      "exitDate": "2025-07-01",
+      "split": "test",
+      "priorClose": 579.75,
+      "sma": 565.1427
+    },
+    {
+      "symbol": "NET",
+      "date": "2025-06-02",
+      "exitDate": "2025-07-01",
+      "split": "test",
+      "priorClose": 579.75,
+      "sma": 565.1427
+    },
+    {
+      "symbol": "TSLA",
+      "date": "2025-06-02",
+      "exitDate": "2025-07-01",
+      "split": "test",
+      "priorClose": 579.75,
+      "sma": 565.1427
+    },
+    {
+      "symbol": "WMT",
+      "date": "2025-06-02",
+      "exitDate": "2025-07-01",
+      "split": "test",
+      "priorClose": 579.75,
+      "sma": 565.1427
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2025-07-01",
+      "exitDate": "2025-08-01",
+      "split": "test",
+      "priorClose": 609.54,
+      "sma": 570.39325
+    },
+    {
+      "symbol": "XPEV",
+      "date": "2025-07-01",
+      "exitDate": "2025-08-01",
+      "split": "test",
+      "priorClose": 609.54,
+      "sma": 570.39325
+    },
+    {
+      "symbol": "RBLX",
+      "date": "2025-07-01",
+      "exitDate": "2025-08-01",
+      "split": "test",
+      "priorClose": 609.54,
+      "sma": 570.39325
+    },
+    {
+      "symbol": "SE",
+      "date": "2025-07-01",
+      "exitDate": "2025-08-01",
+      "split": "test",
+      "priorClose": 609.54,
+      "sma": 570.39325
+    },
+    {
+      "symbol": "TWLO",
+      "date": "2025-07-01",
+      "exitDate": "2025-08-01",
+      "split": "test",
+      "priorClose": 609.54,
+      "sma": 570.39325
+    },
+    {
+      "symbol": "SOFI",
+      "date": "2025-07-01",
+      "exitDate": "2025-08-01",
+      "split": "test",
+      "priorClose": 609.54,
+      "sma": 570.39325
+    },
+    {
+      "symbol": "NET",
+      "date": "2025-07-01",
+      "exitDate": "2025-08-01",
+      "split": "test",
+      "priorClose": 609.54,
+      "sma": 570.39325
+    },
+    {
+      "symbol": "UPST",
+      "date": "2025-07-01",
+      "exitDate": "2025-08-01",
+      "split": "test",
+      "priorClose": 609.54,
+      "sma": 570.39325
+    },
+    {
+      "symbol": "DASH",
+      "date": "2025-07-01",
+      "exitDate": "2025-08-01",
+      "split": "test",
+      "priorClose": 609.54,
+      "sma": 570.39325
+    },
+    {
+      "symbol": "PM",
+      "date": "2025-07-01",
+      "exitDate": "2025-08-01",
+      "split": "test",
+      "priorClose": 609.54,
+      "sma": 570.39325
+    },
+    {
+      "symbol": "NFLX",
+      "date": "2025-07-01",
+      "exitDate": "2025-08-01",
+      "split": "test",
+      "priorClose": 609.54,
+      "sma": 570.39325
+    },
+    {
+      "symbol": "TSLA",
+      "date": "2025-07-01",
+      "exitDate": "2025-08-01",
+      "split": "test",
+      "priorClose": 609.54,
+      "sma": 570.39325
+    },
+    {
+      "symbol": "AFRM",
+      "date": "2025-07-01",
+      "exitDate": "2025-08-01",
+      "split": "test",
+      "priorClose": 609.54,
+      "sma": 570.39325
+    },
+    {
+      "symbol": "DOCU",
+      "date": "2025-07-01",
+      "exitDate": "2025-08-01",
+      "split": "test",
+      "priorClose": 609.54,
+      "sma": 570.39325
+    },
+    {
+      "symbol": "UAL",
+      "date": "2025-07-01",
+      "exitDate": "2025-08-01",
+      "split": "test",
+      "priorClose": 609.54,
+      "sma": 570.39325
+    },
+    {
+      "symbol": "GILD",
+      "date": "2025-07-01",
+      "exitDate": "2025-08-01",
+      "split": "test",
+      "priorClose": 609.54,
+      "sma": 570.39325
+    },
+    {
+      "symbol": "SHOP",
+      "date": "2025-07-01",
+      "exitDate": "2025-08-01",
+      "split": "test",
+      "priorClose": 609.54,
+      "sma": 570.39325
+    },
+    {
+      "symbol": "U",
+      "date": "2025-07-01",
+      "exitDate": "2025-08-01",
+      "split": "test",
+      "priorClose": 609.54,
+      "sma": 570.39325
+    },
+    {
+      "symbol": "IBM",
+      "date": "2025-07-01",
+      "exitDate": "2025-08-01",
+      "split": "test",
+      "priorClose": 609.54,
+      "sma": 570.39325
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2025-08-01",
+      "exitDate": "2025-09-02",
+      "split": "test",
+      "priorClose": 623.58,
+      "sma": 577.4546999999999
+    },
+    {
+      "symbol": "UPST",
+      "date": "2025-08-01",
+      "exitDate": "2025-09-02",
+      "split": "test",
+      "priorClose": 623.58,
+      "sma": 577.4546999999999
+    },
+    {
+      "symbol": "RBLX",
+      "date": "2025-08-01",
+      "exitDate": "2025-09-02",
+      "split": "test",
+      "priorClose": 623.58,
+      "sma": 577.4546999999999
+    },
+    {
+      "symbol": "AFRM",
+      "date": "2025-08-01",
+      "exitDate": "2025-09-02",
+      "split": "test",
+      "priorClose": 623.58,
+      "sma": 577.4546999999999
+    },
+    {
+      "symbol": "SOFI",
+      "date": "2025-08-01",
+      "exitDate": "2025-09-02",
+      "split": "test",
+      "priorClose": 623.58,
+      "sma": 577.4546999999999
+    },
+    {
+      "symbol": "NET",
+      "date": "2025-08-01",
+      "exitDate": "2025-09-02",
+      "split": "test",
+      "priorClose": 623.58,
+      "sma": 577.4546999999999
+    },
+    {
+      "symbol": "SE",
+      "date": "2025-08-01",
+      "exitDate": "2025-09-02",
+      "split": "test",
+      "priorClose": 623.58,
+      "sma": 577.4546999999999
+    },
+    {
+      "symbol": "DASH",
+      "date": "2025-08-01",
+      "exitDate": "2025-09-02",
+      "split": "test",
+      "priorClose": 623.58,
+      "sma": 577.4546999999999
+    },
+    {
+      "symbol": "CRWD",
+      "date": "2025-08-01",
+      "exitDate": "2025-09-02",
+      "split": "test",
+      "priorClose": 623.58,
+      "sma": 577.4546999999999
+    },
+    {
+      "symbol": "NFLX",
+      "date": "2025-08-01",
+      "exitDate": "2025-09-02",
+      "split": "test",
+      "priorClose": 623.58,
+      "sma": 577.4546999999999
+    },
+    {
+      "symbol": "TWLO",
+      "date": "2025-08-01",
+      "exitDate": "2025-09-02",
+      "split": "test",
+      "priorClose": 623.58,
+      "sma": 577.4546999999999
+    },
+    {
+      "symbol": "SHOP",
+      "date": "2025-08-01",
+      "exitDate": "2025-09-02",
+      "split": "test",
+      "priorClose": 623.58,
+      "sma": 577.4546999999999
+    },
+    {
+      "symbol": "AVGO",
+      "date": "2025-08-01",
+      "exitDate": "2025-09-02",
+      "split": "test",
+      "priorClose": 623.58,
+      "sma": 577.4546999999999
+    },
+    {
+      "symbol": "ZS",
+      "date": "2025-08-01",
+      "exitDate": "2025-09-02",
+      "split": "test",
+      "priorClose": 623.58,
+      "sma": 577.4546999999999
+    },
+    {
+      "symbol": "UAL",
+      "date": "2025-08-01",
+      "exitDate": "2025-09-02",
+      "split": "test",
+      "priorClose": 623.58,
+      "sma": 577.4546999999999
+    },
+    {
+      "symbol": "CCL",
+      "date": "2025-08-01",
+      "exitDate": "2025-09-02",
+      "split": "test",
+      "priorClose": 623.58,
+      "sma": 577.4546999999999
+    },
+    {
+      "symbol": "ORCL",
+      "date": "2025-08-01",
+      "exitDate": "2025-09-02",
+      "split": "test",
+      "priorClose": 623.58,
+      "sma": 577.4546999999999
+    },
+    {
+      "symbol": "SNOW",
+      "date": "2025-08-01",
+      "exitDate": "2025-09-02",
+      "split": "test",
+      "priorClose": 623.58,
+      "sma": 577.4546999999999
+    },
+    {
+      "symbol": "PM",
+      "date": "2025-08-01",
+      "exitDate": "2025-09-02",
+      "split": "test",
+      "priorClose": 623.58,
+      "sma": 577.4546999999999
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2025-09-02",
+      "exitDate": "2025-10-01",
+      "split": "test",
+      "priorClose": 636.37,
+      "sma": 584.0086499999999
+    },
+    {
+      "symbol": "SOFI",
+      "date": "2025-09-02",
+      "exitDate": "2025-10-01",
+      "split": "test",
+      "priorClose": 636.37,
+      "sma": 584.0086499999999
+    },
+    {
+      "symbol": "RBLX",
+      "date": "2025-09-02",
+      "exitDate": "2025-10-01",
+      "split": "test",
+      "priorClose": 636.37,
+      "sma": 584.0086499999999
+    },
+    {
+      "symbol": "NET",
+      "date": "2025-09-02",
+      "exitDate": "2025-10-01",
+      "split": "test",
+      "priorClose": 636.37,
+      "sma": 584.0086499999999
+    },
+    {
+      "symbol": "XPEV",
+      "date": "2025-09-02",
+      "exitDate": "2025-10-01",
+      "split": "test",
+      "priorClose": 636.37,
+      "sma": 584.0086499999999
+    },
+    {
+      "symbol": "AFRM",
+      "date": "2025-09-02",
+      "exitDate": "2025-10-01",
+      "split": "test",
+      "priorClose": 636.37,
+      "sma": 584.0086499999999
+    },
+    {
+      "symbol": "UAL",
+      "date": "2025-09-02",
+      "exitDate": "2025-10-01",
+      "split": "test",
+      "priorClose": 636.37,
+      "sma": 584.0086499999999
+    },
+    {
+      "symbol": "TWLO",
+      "date": "2025-09-02",
+      "exitDate": "2025-10-01",
+      "split": "test",
+      "priorClose": 636.37,
+      "sma": 584.0086499999999
+    },
+    {
+      "symbol": "DASH",
+      "date": "2025-09-02",
+      "exitDate": "2025-10-01",
+      "split": "test",
+      "priorClose": 636.37,
+      "sma": 584.0086499999999
+    },
+    {
+      "symbol": "U",
+      "date": "2025-09-02",
+      "exitDate": "2025-10-01",
+      "split": "test",
+      "priorClose": 636.37,
+      "sma": 584.0086499999999
+    },
+    {
+      "symbol": "SE",
+      "date": "2025-09-02",
+      "exitDate": "2025-10-01",
+      "split": "test",
+      "priorClose": 636.37,
+      "sma": 584.0086499999999
+    },
+    {
+      "symbol": "UPST",
+      "date": "2025-09-02",
+      "exitDate": "2025-10-01",
+      "split": "test",
+      "priorClose": 636.37,
+      "sma": 584.0086499999999
+    },
+    {
+      "symbol": "AVGO",
+      "date": "2025-09-02",
+      "exitDate": "2025-10-01",
+      "split": "test",
+      "priorClose": 636.37,
+      "sma": 584.0086499999999
+    },
+    {
+      "symbol": "SNOW",
+      "date": "2025-09-02",
+      "exitDate": "2025-10-01",
+      "split": "test",
+      "priorClose": 636.37,
+      "sma": 584.0086499999999
+    },
+    {
+      "symbol": "ORCL",
+      "date": "2025-09-02",
+      "exitDate": "2025-10-01",
+      "split": "test",
+      "priorClose": 636.37,
+      "sma": 584.0086499999999
+    },
+    {
+      "symbol": "CCL",
+      "date": "2025-09-02",
+      "exitDate": "2025-10-01",
+      "split": "test",
+      "priorClose": 636.37,
+      "sma": 584.0086499999999
+    },
+    {
+      "symbol": "NFLX",
+      "date": "2025-09-02",
+      "exitDate": "2025-10-01",
+      "split": "test",
+      "priorClose": 636.37,
+      "sma": 584.0086499999999
+    },
+    {
+      "symbol": "CRWD",
+      "date": "2025-09-02",
+      "exitDate": "2025-10-01",
+      "split": "test",
+      "priorClose": 636.37,
+      "sma": 584.0086499999999
+    },
+    {
+      "symbol": "COIN",
+      "date": "2025-09-02",
+      "exitDate": "2025-10-01",
+      "split": "test",
+      "priorClose": 636.37,
+      "sma": 584.0086499999999
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2025-10-01",
+      "exitDate": "2025-11-03",
+      "split": "test",
+      "priorClose": 659.04,
+      "sma": 590.70805
+    },
+    {
+      "symbol": "SOFI",
+      "date": "2025-10-01",
+      "exitDate": "2025-11-03",
+      "split": "test",
+      "priorClose": 659.04,
+      "sma": 590.70805
+    },
+    {
+      "symbol": "RBLX",
+      "date": "2025-10-01",
+      "exitDate": "2025-11-03",
+      "split": "test",
+      "priorClose": 659.04,
+      "sma": 590.70805
+    },
+    {
+      "symbol": "NET",
+      "date": "2025-10-01",
+      "exitDate": "2025-11-03",
+      "split": "test",
+      "priorClose": 659.04,
+      "sma": 590.70805
+    },
+    {
+      "symbol": "SNOW",
+      "date": "2025-10-01",
+      "exitDate": "2025-11-03",
+      "split": "test",
+      "priorClose": 659.04,
+      "sma": 590.70805
+    },
+    {
+      "symbol": "AFRM",
+      "date": "2025-10-01",
+      "exitDate": "2025-11-03",
+      "split": "test",
+      "priorClose": 659.04,
+      "sma": 590.70805
+    },
+    {
+      "symbol": "SE",
+      "date": "2025-10-01",
+      "exitDate": "2025-11-03",
+      "split": "test",
+      "priorClose": 659.04,
+      "sma": 590.70805
+    },
+    {
+      "symbol": "UAL",
+      "date": "2025-10-01",
+      "exitDate": "2025-11-03",
+      "split": "test",
+      "priorClose": 659.04,
+      "sma": 590.70805
+    },
+    {
+      "symbol": "SHOP",
+      "date": "2025-10-01",
+      "exitDate": "2025-11-03",
+      "split": "test",
+      "priorClose": 659.04,
+      "sma": 590.70805
+    },
+    {
+      "symbol": "U",
+      "date": "2025-10-01",
+      "exitDate": "2025-11-03",
+      "split": "test",
+      "priorClose": 659.04,
+      "sma": 590.70805
+    },
+    {
+      "symbol": "AVGO",
+      "date": "2025-10-01",
+      "exitDate": "2025-11-03",
+      "split": "test",
+      "priorClose": 659.04,
+      "sma": 590.70805
+    },
+    {
+      "symbol": "NFLX",
+      "date": "2025-10-01",
+      "exitDate": "2025-11-03",
+      "split": "test",
+      "priorClose": 659.04,
+      "sma": 590.70805
+    },
+    {
+      "symbol": "DASH",
+      "date": "2025-10-01",
+      "exitDate": "2025-11-03",
+      "split": "test",
+      "priorClose": 659.04,
+      "sma": 590.70805
+    },
+    {
+      "symbol": "UPST",
+      "date": "2025-10-01",
+      "exitDate": "2025-11-03",
+      "split": "test",
+      "priorClose": 659.04,
+      "sma": 590.70805
+    },
+    {
+      "symbol": "CCL",
+      "date": "2025-10-01",
+      "exitDate": "2025-11-03",
+      "split": "test",
+      "priorClose": 659.04,
+      "sma": 590.70805
+    },
+    {
+      "symbol": "XPEV",
+      "date": "2025-10-01",
+      "exitDate": "2025-11-03",
+      "split": "test",
+      "priorClose": 659.04,
+      "sma": 590.70805
+    },
+    {
+      "symbol": "TWLO",
+      "date": "2025-10-01",
+      "exitDate": "2025-11-03",
+      "split": "test",
+      "priorClose": 659.04,
+      "sma": 590.70805
+    },
+    {
+      "symbol": "ZS",
+      "date": "2025-10-01",
+      "exitDate": "2025-11-03",
+      "split": "test",
+      "priorClose": 659.04,
+      "sma": 590.70805
+    },
+    {
+      "symbol": "COIN",
+      "date": "2025-10-01",
+      "exitDate": "2025-11-03",
+      "split": "test",
+      "priorClose": 659.04,
+      "sma": 590.70805
+    },
+    {
+      "symbol": "PLTR",
+      "date": "2025-11-03",
+      "exitDate": "2025-12-01",
+      "split": "test",
+      "priorClose": 674.75,
+      "sma": 600.2528500000001
+    },
+    {
+      "symbol": "RBLX",
+      "date": "2025-11-03",
+      "exitDate": "2025-12-01",
+      "split": "test",
+      "priorClose": 674.75,
+      "sma": 600.2528500000001
+    },
+    {
+      "symbol": "NET",
+      "date": "2025-11-03",
+      "exitDate": "2025-12-01",
+      "split": "test",
+      "priorClose": 674.75,
+      "sma": 600.2528500000001
+    },
+    {
+      "symbol": "SOFI",
+      "date": "2025-11-03",
+      "exitDate": "2025-12-01",
+      "split": "test",
+      "priorClose": 674.75,
+      "sma": 600.2528500000001
+    },
+    {
+      "symbol": "XPEV",
+      "date": "2025-11-03",
+      "exitDate": "2025-12-01",
+      "split": "test",
+      "priorClose": 674.75,
+      "sma": 600.2528500000001
+    },
+    {
+      "symbol": "SHOP",
+      "date": "2025-11-03",
+      "exitDate": "2025-12-01",
+      "split": "test",
+      "priorClose": 674.75,
+      "sma": 600.2528500000001
+    },
+    {
+      "symbol": "SNOW",
+      "date": "2025-11-03",
+      "exitDate": "2025-12-01",
+      "split": "test",
+      "priorClose": 674.75,
+      "sma": 600.2528500000001
+    },
+    {
+      "symbol": "SE",
+      "date": "2025-11-03",
+      "exitDate": "2025-12-01",
+      "split": "test",
+      "priorClose": 674.75,
+      "sma": 600.2528500000001
+    },
+    {
+      "symbol": "AVGO",
+      "date": "2025-11-03",
+      "exitDate": "2025-12-01",
+      "split": "test",
+      "priorClose": 674.75,
+      "sma": 600.2528500000001
+    },
+    {
+      "symbol": "LRCX",
+      "date": "2025-11-03",
+      "exitDate": "2025-12-01",
+      "split": "test",
+      "priorClose": 674.75,
+      "sma": 600.2528500000001
+    },
+    {
+      "symbol": "PLUG",
+      "date": "2025-11-03",
+      "exitDate": "2025-12-01",
+      "split": "test",
+      "priorClose": 674.75,
+      "sma": 600.2528500000001
+    },
+    {
+      "symbol": "U",
+      "date": "2025-11-03",
+      "exitDate": "2025-12-01",
+      "split": "test",
+      "priorClose": 674.75,
+      "sma": 600.2528500000001
+    },
+    {
+      "symbol": "MU",
+      "date": "2025-11-03",
+      "exitDate": "2025-12-01",
+      "split": "test",
+      "priorClose": 674.75,
+      "sma": 600.2528500000001
+    },
+    {
+      "symbol": "COIN",
+      "date": "2025-11-03",
+      "exitDate": "2025-12-01",
+      "split": "test",
+      "priorClose": 674.75,
+      "sma": 600.2528500000001
+    },
+    {
+      "symbol": "DASH",
+      "date": "2025-11-03",
+      "exitDate": "2025-12-01",
+      "split": "test",
+      "priorClose": 674.75,
+      "sma": 600.2528500000001
+    },
+    {
+      "symbol": "GE",
+      "date": "2025-11-03",
+      "exitDate": "2025-12-01",
+      "split": "test",
+      "priorClose": 674.75,
+      "sma": 600.2528500000001
+    },
+    {
+      "symbol": "TSLA",
+      "date": "2025-11-03",
+      "exitDate": "2025-12-01",
+      "split": "test",
+      "priorClose": 674.75,
+      "sma": 600.2528500000001
+    },
+    {
+      "symbol": "AFRM",
+      "date": "2025-11-03",
+      "exitDate": "2025-12-01",
+      "split": "test",
+      "priorClose": 674.75,
+      "sma": 600.2528500000001
+    },
+    {
+      "symbol": "ORCL",
+      "date": "2025-11-03",
+      "exitDate": "2025-12-01",
+      "split": "test",
+      "priorClose": 674.75,
+      "sma": 600.2528500000001
+    }
+  ],
+  "limitations": [
+    "Fixed frozen 2022 universe; not rolling annual reconstruction",
+    "Adjusted close times volume liquidity proxy; not raw dollar volume",
+    "No quote or minute ATR costs; gross only",
+    "Monthly marks only; period boundary excluded",
+    "This replay uses the updated frozen universe, not exact prior provisional membership"
+  ],
+  "gate": {
+    "dataComplete": false,
+    "observedLiquidSymbols": null,
+    "net": null,
+    "pf": null,
+    "stress": null,
+    "portfolio": null,
+    "drawdown": null,
+    "sessions": 21,
+    "symbols": 79,
+    "closed": 397,
+    "folds": null,
+    "unresolved": 1,
+    "randomCoverage": false,
+    "randomCI": null,
+    "dsr": null,
+    "forward": 0,
+    "review": false,
+    "qualified": false
+  }
+}

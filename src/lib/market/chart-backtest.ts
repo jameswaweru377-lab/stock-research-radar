@@ -45,8 +45,8 @@ export function runChartBacktest(input:ChartBar[],options:{horizons?:readonly Ba
  if(!Number.isFinite(cost)||cost<0||cost>100)return empty("Execution friction must be between 0 and 100 basis points per side.");
  if(!horizons.length||horizons.some(h=>![5,15,30].includes(h)))return empty("Unsupported backtest horizon.");
  const collected:BacktestMetrics[]=[];
- const maxHorizon=Math.max(...horizons),analyses=new Map<number,ChartSignal>();
- for(let i=40;i<=bars.length-maxHorizon-1;i++)analyses.set(i,analyzeChart(bars.slice(0,i+1),true,false));
+ const minHorizon=Math.min(...horizons),analyses=new Map<number,ChartSignal>();
+ for(let i=40;i<=bars.length-minHorizon-1;i++)analyses.set(i,analyzeChart(bars.slice(0,i+1),true,false));
  const simulate=(strategy:BacktestStrategy,horizon:BacktestHorizon,startAt:number,period:"full-history"|"out-of-sample")=>{
   const trades:BacktestTrade[]=[],buyHold:number[]=[];let nextSignal=startAt;
   const first=Math.max(40,startAt),last=bars.length-horizon-1,eligible=Math.max(0,last-first+1);
@@ -59,7 +59,7 @@ export function runChartBacktest(input:ChartBar[],options:{horizons?:readonly Ba
    const entry=direction==="long"?entryBar.open*(1+slip):entryBar.open*(1-slip);
    const exit=direction==="long"?exitBar.close*(1-slip):exitBar.close*(1+slip);
    if(!Number.isFinite(entry)||!Number.isFinite(exit)||entry<=0)continue;
-   const netReturnPct=(direction==="long"?(exit/entry-1):(entry/exit-1))*100;
+   const netReturnPct=(direction==="long"?(exit/entry-1):((entry-exit)/entry))*100;
    const benchmarkEntry=entryBar.open*(1+slip),benchmarkExit=exitBar.close*(1-slip);
    const marketReturn=(benchmarkExit/benchmarkEntry-1)*100;
    trades.push({signalAt:analysis.asOf??bars[i].timestamp,entryAt:entryBar.timestamp,exitAt:exitBar.timestamp,direction,entryPrice:entry,exitPrice:exit,netReturnPct});
