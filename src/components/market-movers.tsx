@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useCurrency } from "./currency";
 import {formatSessionChange} from "../lib/market/display-session-change";
 import {DismissibleDetails} from "./dismissible-details";
 import { CompanyLogo } from "./company-logo";
 import { marketSessionState } from "../lib/studio/market-session";
-import { moverWindows } from "../lib/market/mover-windows";
+import { moverWindows, type MoverWindow } from "../lib/market/mover-windows";
 import type { MarketMover, MarketMoversResult } from "../lib/market/alpaca-movers";
 
 type ViewState = { result: MarketMoversResult | null; loading: boolean; error: string | null };
@@ -51,9 +51,33 @@ export function MoversControls({ query, showSpecial, onQueryChange, onShowSpecia
   </div>;
 }
 
+type SortKey="symbol"|"price"|"move"|"volume"|"turnover"|MoverWindow;
+/** Click-to-sort for every column; rows without a value always go last. */
+export function sortMoverRows(rows:MarketMover[],sort:{key:SortKey;dir:"asc"|"desc"}|null){
+  if(!sort)return rows;
+  const value=(row:MarketMover):number|string|null=>{
+    const k=sort.key;
+    if(k==="symbol")return row.symbol;
+    const v=k==="price"?row.price:k==="move"?row.percentChange:k==="volume"?row.volume:k==="turnover"?row.turnover:row.windowMoves?.[k];
+    return typeof v==="number"&&Number.isFinite(v)?v:null;
+  };
+  const sign=sort.dir==="asc"?1:-1;
+  return [...rows].sort((a,b)=>{const x=value(a),y=value(b);if(x===null)return y===null?0:1;if(y===null)return -1;
+    return (typeof x==="string"?x.localeCompare(String(y)):x-(y as number))*sign;});
+}
+
 export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { title: string; rows: MarketMover[]; feed: "IEX" | "SIP"; windowAsOf?: string; windowFeed?: string }) {
   const { format } = useCurrency();
   const visibleWindows = moverWindows;
+  const [sort,setSort]=useState<{key:SortKey;dir:"asc"|"desc"}|null>(null);
+  const sorted=useMemo(()=>sortMoverRows(rows,sort),[rows,sort]);
+  const header=(key:SortKey,label:string,extra="",title?:string)=>{
+    const active=sort?.key===key;
+    return <th scope="col" className={extra} title={title} aria-sort={active?(sort!.dir==="asc"?"ascending":"descending"):"none"}>
+      <button type="button" className="movers-sort" onClick={()=>setSort(active&&sort!.dir==="desc"?{key,dir:"asc"}:active&&sort!.dir==="asc"?null:{key,dir:"desc"})}>
+        {label}<span aria-hidden="true">{active?(sort!.dir==="desc"?" ↓":" ↑"):""}</span>
+      </button></th>;
+  };
   return <section className="panel overflow-hidden" aria-label={title}>
     <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-3 py-3 sm:px-4">
       <h2 className="font-semibold text-sm">{title}</h2>
@@ -61,10 +85,10 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { tit
     </div>
     {rows.length ? <div className="studio-scroll" role="region" aria-label={title + " table"} tabIndex={0}>
       <table className="data-table market-movers-table text-xs">
-        <thead><tr><th scope="col">#</th><th scope="col">Company</th><th scope="col">Price</th><th scope="col" title="Session change from the ranking feed’s previous close">Move</th>
-          {visibleWindows.map(([minutes,label])=><th key={minutes} scope="col" className="text-right">{label}</th>)}
-          {feed==="IEX"&&<><th scope="col" className="text-right">IEX Vol.</th><th scope="col" className="text-right">Turnover</th></>}</tr></thead>
-        <tbody>{rows.map((row, index) => {
+        <thead><tr><th scope="col">#</th>{header("symbol","Company")}{header("price","Price")}{header("move","Move","","Session change from the ranking feed’s previous close")}
+          {visibleWindows.map(([minutes,label])=><Fragment key={minutes}>{header(minutes,label,"text-right")}</Fragment>)}
+          {feed==="IEX"&&<>{header("volume","IEX Vol.","text-right")}{header("turnover","Turnover","text-right")}</>}</tr></thead>
+        <tbody>{sorted.map((row, index) => {
           const move=Number.isFinite(row.percentChange)?row.percentChange:null;
           const observationAt=row.observationAt;
           return <tr key={row.symbol}>

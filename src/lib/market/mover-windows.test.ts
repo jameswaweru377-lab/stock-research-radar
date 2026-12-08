@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateMoverWindows, moverWindowCacheKey } from "./mover-windows.server";
+import { calculateMoverWindows, moverWindowCacheKey, regularSessionEnd } from "./mover-windows.server";
 import { moverWindows } from "./mover-windows";
 
 const bar = (time: string, close: number) => ({ t: "2026-12-07T"+time+":00Z", o: close, h: close, l: close, c: close, v: 100 });
@@ -7,7 +7,7 @@ const bar = (time: string, close: number) => ({ t: "2026-12-07T"+time+":00Z", o:
 describe("mover windows", () => {
   it("keys mover-window batches only by five-minute slot and feed", () => {
     const slot = Date.parse("2026-12-07T18:30:00Z");
-    expect(moverWindowCacheKey(slot, "iex")).toEqual(["mover-window-bars-1m-v1", String(slot), "iex"]);
+    expect(moverWindowCacheKey(slot, "iex")).toEqual(["mover-window-bars-1m-v2", String(slot), "iex"]);
     expect(moverWindowCacheKey(slot, "delayed_sip")).not.toEqual(moverWindowCacheKey(slot, "iex"));
     expect(moverWindowCacheKey(slot + 300_000, "iex")).not.toEqual(moverWindowCacheKey(slot, "iex"));
   });
@@ -34,16 +34,29 @@ describe("mover windows", () => {
     expect(moves[120]).toBeCloseTo(100);
   });
 
-  it("leaves only the missing one-minute baseline blank", () => {
+  it("uses the last traded close when a minute had no trade (sparse IEX small caps)", () => {
     const end = Date.parse("2026-12-07T18:30:00Z");
-    const moves = calculateMoverWindows([bar("18:27",100),bar("18:29",110)],end);
+    const moves = calculateMoverWindows([bar("16:50",80),bar("18:27",100),bar("18:29",110)],end);
+    expect(moves[1]).toBeCloseTo(10);
     expect(moves[2]).toBeCloseTo(10);
-    expect(moves[1]).toBeUndefined();
+    expect(moves[60]).toBeCloseTo(100*(110/80-1));
+    expect(moves[120]).toBeUndefined(); // 16:29 is before the first bar of the session window
+  });
+
+  it("uses a latest close up to 10 minutes old, but not older", () => {
+    expect(calculateMoverWindows([bar("18:00",100),bar("18:21",120)],Date.parse("2026-12-07T18:30:00Z"))[15]).toBeCloseTo(20);
+    expect(calculateMoverWindows([bar("18:00",100),bar("18:18",120)],Date.parse("2026-12-07T18:30:00Z"))).toEqual({});
+  });
+
+  it("finds the regular-session end for normal and early-close days", () => {
+    expect(new Date(regularSessionEnd("2026-12-07")!).toISOString()).toBe("2026-12-07T21:00:00.000Z");
+    expect(new Date(regularSessionEnd("2026-11-27")!).toISOString()).toBe("2026-11-27T18:00:00.000Z");
+    expect(regularSessionEnd("2026-12-06")).toBeNull();
   });
 
   it("excludes baselines from a different session and requires the latest completed close", () => {
     expect(calculateMoverWindows([bar("14:24",100),bar("14:34",110)],Date.parse("2026-12-07T14:35:00Z"))).toEqual({});
-    expect(calculateMoverWindows([bar("14:40",100)],Date.parse("2026-12-07T14:50:00Z"))).toEqual({});
+    expect(calculateMoverWindows([bar("14:30",100)],Date.parse("2026-12-07T14:50:00Z"))).toEqual({});
   });
 
   it("does not calculate intraday returns on a closed market day", () => {
