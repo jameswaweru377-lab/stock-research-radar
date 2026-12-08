@@ -24,7 +24,7 @@ it("keeps every movement window visible while data is unavailable", () => {
     { ...row, windowMoves: undefined },
   ]}/>);
   for (const label of ["1m","2m","5m","10m","15m","30m","45m","1h","2h"]) {
-    expect(markup).toContain(">"+label+"</th>");
+    expect(markup).toContain(">"+label+"<span aria-hidden=\"true\"></span></button></th>");
   }
 });
 
