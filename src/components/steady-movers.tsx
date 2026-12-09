@@ -52,7 +52,7 @@ export function SteadyMovers(){
   return <th scope="col" title={title} aria-sort={active?(sort.asc?"ascending":"descending"):"none"}><button type="button" className="movers-sort" onClick={()=>setSort(active?{key,asc:!sort.asc}:{key,asc:false})}>{label}{active?(sort.asc?" ↑":" ↓"):""}</button></th>;};
  return <section className="space-y-3">
   <div className="steady-head">
-   <div><h2>Momentum</h2><p className="muted text-xs">{data?.status==="ok"?<>{data.session==="regular"?"Today":"Last session "+data.sessionDate} · moves through {eat(data.barsAsOf)} EAT (15-min delay) · price {eat(data.rankedAt)}</>:loading?"Loading…":error??data?.reason}</p></div>
+   <div><p className="muted text-xs">{data?.status==="ok"?<>{data.session==="regular"?"Today":"Last session "+data.sessionDate} · moves through {eat(data.barsAsOf)} EAT (15-min delay) · price {eat(data.rankedAt)}</>:loading?"Loading…":error??data?.reason}</p></div>
    <div className="terminal-compact-tabs" role="group" aria-label="Direction">
     <button type="button" aria-pressed={view==="up"} onClick={()=>setView("up")}>Steady up <small>{counts.up}</small></button>
     <button type="button" aria-pressed={view==="down"} onClick={()=>setView("down")}>Steady down <small>{counts.down}</small></button>
