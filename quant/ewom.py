@@ -229,3 +229,14 @@ def _compound(rs):
     for r in rs:
         p *= 1 + r
     return p - 1
+
+
+def live_demotion(live_ics, min_months=12):
+    """Phase 6 rule: a feature is demoted once it has `min_months` of live IC and its t-stat is below 0.
+
+    Automatic, with no manual override. Returns (demote, t); fewer months than required never demotes.
+    """
+    if len(live_ics) < min_months:
+        return False, None
+    t = t_stat(list(live_ics))
+    return (t is not None and t < 0), t

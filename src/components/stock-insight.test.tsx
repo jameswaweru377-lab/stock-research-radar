@@ -21,6 +21,7 @@ describe("company research insight", () => {
   it("renders the supported research priority, reasons, cautions and evidence dates", () => {
     const markup = renderToStaticMarkup(<CompanyInsightView company={company} generatedAt={at} newsCheckedAt={at} state="done" />);
     expect(markup).toContain("81/100");
+    expect(markup).toContain("Evidence: Exploratory");
     expect(markup).toContain("Healthy");
     expect(markup).toContain("Mid-range multiple");
     expect(markup).toContain("Positive cash flow");
