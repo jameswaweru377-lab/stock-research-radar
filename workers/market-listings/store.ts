@@ -1,5 +1,5 @@
 import {gzipSync,gunzipSync} from "node:zlib";
-import {MARKET_PAGE_SIZE,pageMarketListings} from "../../src/lib/market/listing-browser";
+import {MARKET_PAGE_SIZE,pageMarketListings,parseListingSort,defaultListingSort} from "../../src/lib/market/listing-browser";
 import {screenMarket,parseMarketQuery} from "../../src/lib/studio/market-screener";
 import type {SnapshotMeta,SnapshotRow,SnapshotSymbolRow} from "../../src/lib/market/listing-snapshot";
 import type {SecListingAssociation} from "../../src/lib/sec/discovery-catalog-data";
@@ -108,7 +108,8 @@ export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,
   const raw=Object.fromEntries(params);const rows=await read<SnapshotRow[]>(all);
   return {...meta,table:screenMarket(rows.map(r=>r.screen),parseMarketQuery(raw))};
  }
- if(q){const rows=await read<SnapshotRow[]>(all);const result=pageMarketListings(rows.map(listing),q,requested);return {...meta,rows:result.rows,page:result.page,pages:result.pages,matches:result.total};}
+ const sort=parseListingSort(params.get("by"),params.get("dir")),custom=sort.key!==defaultListingSort.key||sort.asc!==defaultListingSort.asc;
+ if(q||custom){const rows=await read<SnapshotRow[]>(all);const result=pageMarketListings(rows.map(listing),q,requested,sort);return {...meta,rows:result.rows,page:result.page,pages:result.pages,matches:result.total,sort};}
  const page=Math.max(1,Math.min(pages.length,Number.isSafeInteger(requested)?requested:1));
  return {...meta,page,pages:pages.length,matches:meta.total,rows:await read<SnapshotRow[]>(pages[page-1])};
 }

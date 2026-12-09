@@ -19,3 +19,12 @@ it("sorts the full result by completed-session volume before paginating",()=>{
  expect(rows[0].symbol).toBe("X74");
  expect(rows[1].symbol).toBe("X00");
 });
+
+import {pageMarketListings as pageSorted,parseListingSort} from "./listing-browser";
+it("sorts listings by any column, missing values last, both directions",()=>{
+ const r=(symbol:string,change:number|null,volume=1)=>({symbol,name:symbol,exchange:"N",session:change===null?undefined:{date:"d",close:1,change,volume,relativeVolume:null}});
+ const rows=[r("A",5),r("B",null),r("C",-3),r("D",12)];
+ expect(pageSorted(rows,"",1,parseListingSort("change","desc")).rows.map(x=>x.symbol)).toEqual(["D","A","C","B"]);
+ expect(pageSorted(rows,"",1,parseListingSort("change","asc")).rows.map(x=>x.symbol)).toEqual(["C","A","D","B"]);
+ expect(parseListingSort("nope","asc")).toEqual({key:"volume",asc:false});
+});
