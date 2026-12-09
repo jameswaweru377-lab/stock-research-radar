@@ -7,7 +7,7 @@ export function useServerNotifications(page=0){
  const [state,setState]=useState<{rows:Row[];unread:number}|null>(null);
  const refresh=useCallback(async()=>{
   if(document.hidden)return;
-  try{const r=await fetch("/api/account/notifications?page="+page,{cache:"no-store"});if(!r.ok)throw Error();const data=await r.json();if(!Array.isArray(data.rows)||!Number.isInteger(data.unread))throw Error();setState(data)}catch{setState(null)}
+  try{const r=await fetch("/api/account/notifications?page="+page,{cache:"no-store"});if(!r.ok){await r.body?.cancel().catch(()=>{});throw Error();}const data=await r.json();if(!Array.isArray(data.rows)||!Number.isInteger(data.unread))throw Error();setState(data)}catch{setState(null)}
  },[page]);
  useEffect(()=>{
   const timer=window.setInterval(refresh,60_000);
