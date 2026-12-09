@@ -124,6 +124,9 @@ describe("every symbol link and reviewed chart exception",()=>{
   "src/components/site-shell.tsx": [
     "/chart/"
   ],
+  "src/components/steady-movers.tsx": [
+    "/stocks/"
+  ],
   "src/components/stock-cards.tsx": [
     "/stocks/",
     "/stocks/"
