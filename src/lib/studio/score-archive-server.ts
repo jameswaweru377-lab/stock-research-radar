@@ -8,7 +8,7 @@ type ArchiveRead={status:"stored"|"empty"|"unavailable";records:ScoreArchive[]};
 
 const maxBytes=4_000_000;
 async function rpc(name:"radar_studio_score_read"|"radar_studio_score_record"|"radar_studio_durable_score_read"|"radar_studio_durable_score_record",params:Record<string,unknown>,config:Config,fetcher:typeof fetch):Promise<unknown>{
- const response=await fetcher(config.url+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:config.publishableKey,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({...params,p_token:config.token}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(6000)});
+ const response=await fetcher(config.url+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:config.publishableKey,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({...params,p_token:config.token}),cache:"no-store",redirect: "manual",signal:AbortSignal.timeout(6000)});
  if(!response.ok||!response.body||Number(response.headers.get("content-length"))>maxBytes)throw Error("Score store unavailable");
  const reader=response.body.getReader(),decoder=new TextDecoder();
  let bytes=0,value="";

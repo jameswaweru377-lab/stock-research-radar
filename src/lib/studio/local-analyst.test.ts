@@ -25,7 +25,7 @@ describe("optional local model", () => {
   it("uses a fixed loopback request, strips arbitrary text and only returns valid selected evidence references", async () => {
     const fetcher = vi.fn(async (url: URL | RequestInfo, init?: RequestInit) => {
       expect(String(url)).toBe("http://127.0.0.1:11434/api/generate");
-      expect(init?.redirect).toBe("error");
+      expect(init?.redirect).toBe("manual");
       expect(init?.method).toBe("POST");
       const request = JSON.parse(String(init?.body));
       expect(request.model).toBe("llama3.2:3b");

@@ -25,7 +25,7 @@ describe("optional earnings provider", () => {
     const url = new URL(raw);
     expect(url.origin + url.pathname).toBe("https://www.alphavantage.co/query");
     expect(Object.fromEntries(url.searchParams)).toEqual({ function: "EARNINGS_CALENDAR", horizon: "3month", apikey: env.ALPHA_VANTAGE_API_KEY });
-    expect(init).toMatchObject({ cache: "no-store", redirect: "error" });
+    expect(init).toMatchObject({ cache: "no-store", redirect: "manual" });
     expect(JSON.stringify(result)).not.toContain(env.ALPHA_VANTAGE_API_KEY);
   });
 

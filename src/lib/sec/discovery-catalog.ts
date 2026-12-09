@@ -74,7 +74,7 @@ export async function fetchSecDiscoveryCatalog(env: Env = process.env, fetcher: 
   await createSharedSecLimiter(env, fetcher)();
   const response = await fetcher(SEC_DISCOVERY_URL, {
     headers: { "User-Agent": userAgent, Accept: "application/json" },
-    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8_000),
+    cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(8_000),
   });
   if (!response.ok) { await response.body?.cancel(); throw Error("SEC discovery catalog temporarily unavailable."); }
   const catalog = normalizeSecCatalog(await boundedJson(response), new Date().toISOString());

@@ -33,7 +33,7 @@ describe("private research backend health probe", () => {
     expect(request).toHaveBeenCalledOnce();
     const [url, init] = request.mock.calls[0];
     expect(String(url)).toBe(`${origin}/health`);
-    expect(init).toMatchObject({method: "GET", redirect: "error", credentials: "omit", cache: "no-store", headers: {Accept: "application/json"}});
+    expect(init).toMatchObject({method: "GET", redirect: "manual", credentials: "omit", cache: "no-store", headers: {Accept: "application/json"}});
     expect(init?.signal).toBeInstanceOf(AbortSignal);
   });
 

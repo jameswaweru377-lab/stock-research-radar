@@ -104,7 +104,7 @@ export async function runLocalAnalyst(
     ].join("\n");
     const response = await fetcher(endpoint, {
       method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
-      redirect: "error", cache: "no-store", signal: AbortSignal.timeout(30_000),
+      redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(30_000),
       body: JSON.stringify({
         model, stream: false, keep_alive: 0, prompt,
         format: { type: "object", properties: { focusIds: { type: "array", items: { type: "string", enum: normalized.signals.map(signal => signal.id) }, minItems: 1, maxItems: 5, uniqueItems: true } }, required: ["focusIds"], additionalProperties: false },

@@ -148,7 +148,7 @@ export async function fetchAlpacaCorporateActions(symbol: string, now = new Date
     const url = new URL("https://data.alpaca.markets/v1/corporate-actions");
     for (const [k, v] of Object.entries({ symbols: symbol, ...window, region: "us", limit: String(LIMIT), data_quality: "complete", sort: "desc" })) url.searchParams.set(k, v);
     const response = await fetcher(url, {
-      method: "GET", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000),
+      method: "GET", cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(8000),
       headers: { "APCA-API-KEY-ID": env.ALPACA_API_KEY!, "APCA-API-SECRET-KEY": env.ALPACA_API_SECRET!, Accept: "application/json" },
     });
     if (!response.ok) return result(symbol, window, "unavailable", [401,403].includes(response.status)

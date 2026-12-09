@@ -18,7 +18,7 @@ describe("bounded SEC filing document retrieval",()=>{
   const reserve=vi.fn(async()=>{}),fetcher=vi.fn(async()=>new Response("<html>data</html>",{headers:{"Content-Type":"text/html"}}));
   expect(await fetchSecResearchDocument(annual,{env:cfg,fetcher,reserve})).toBe("<html>data</html>");
   expect(reserve).toHaveBeenCalledOnce();expect(fetcher).toHaveBeenCalledOnce();
-  expect(fetcher).toHaveBeenCalledWith(annual,expect.objectContaining({method:"GET",redirect:"error",cache:"no-store",headers:expect.objectContaining({"User-Agent":cfg.SEC_USER_AGENT})}));
+  expect(fetcher).toHaveBeenCalledWith(annual,expect.objectContaining({method:"GET",redirect: "manual",cache:"no-store",headers:expect.objectContaining({"User-Agent":cfg.SEC_USER_AGENT})}));
   const denied=vi.fn(async()=>new Response("error",{status:429}));
   await expect(fetchSecResearchDocument(annual,{env:cfg,fetcher:denied,reserve})).rejects.toThrow();expect(denied).toHaveBeenCalledOnce();
   const huge=vi.fn(async()=>new Response("oversize",{headers:{"Content-Type":"text/html","Content-Length":"20000000"}}));

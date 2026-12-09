@@ -15,7 +15,7 @@ export async function fetchSecResearchDocument(url:string,{env=process.env,fetch
  await reserve();
  const json=url.endsWith(".json"),xml=url.endsWith(".xml");
  const limit=json?16_000_000:xml?1_000_000:12_000_000;
- const response=await fetcher(url,{method:"GET",headers:{"User-Agent":assertSecUserAgent(env.SEC_USER_AGENT),Accept:json?"application/json":xml?"application/xml,text/xml":"text/html"},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12_000)});
+ const response=await fetcher(url,{method:"GET",headers:{"User-Agent":assertSecUserAgent(env.SEC_USER_AGENT),Accept:json?"application/json":xml?"application/xml,text/xml":"text/html"},cache:"no-store",redirect: "manual",signal:AbortSignal.timeout(12_000)});
  const contentType=response.headers.get("content-type")?.toLowerCase()??"";
  if(!response.ok||!response.body||Number(response.headers.get("content-length"))>limit||
    !(json?contentType.includes("json"):xml?/xml|octet-stream/.test(contentType):/html|xhtml/.test(contentType))){await response.body?.cancel();throw Error("SEC evidence unavailable or exceeded its size limit.");}

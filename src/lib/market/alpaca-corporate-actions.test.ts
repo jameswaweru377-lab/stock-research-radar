@@ -55,7 +55,7 @@ describe("Alpaca corporate action evidence", () => {
     const [url, init] = fetcher.mock.calls[0];
     expect(url.origin+url.pathname).toBe("https://data.alpaca.markets/v1/corporate-actions");
     expect(Object.fromEntries(url.searchParams)).toMatchObject({symbols:"AAPL",...window,limit:"100",region:"us",data_quality:"complete"});
-    expect(init).toMatchObject({cache:"no-store",redirect:"error",method:"GET"});
+    expect(init).toMatchObject({cache:"no-store",redirect: "manual",method:"GET"});
     for(const status of [401,403,429,500]) {
       const failed = vi.fn(async()=>new Response("secret details",{status}));
       const result = await fetchAlpacaCorporateActions("AAPL",now,env,failed);

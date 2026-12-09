@@ -73,7 +73,7 @@ const pos=(v:unknown):v is number=>typeof v==="number"&&Number.isFinite(v)&&v>0;
 async function ask(path:string,params:Record<string,string>,auth:Auth,fetcher:typeof fetch,maxBytes=2_000_000){
  const url=new URL("https://data.alpaca.markets"+path);
  for(const [k,v] of Object.entries(params))url.searchParams.set(k,v);
- const response=await fetcher(url,{headers:{"APCA-API-KEY-ID":auth.key,"APCA-API-SECRET-KEY":auth.secret,Accept:"application/json"},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(8000)});
+ const response=await fetcher(url,{headers:{"APCA-API-KEY-ID":auth.key,"APCA-API-SECRET-KEY":auth.secret,Accept:"application/json"},cache:"no-store",redirect: "manual",signal:AbortSignal.timeout(8000)});
  if(!response.ok||!response.body){await response.body?.cancel();throw new Error("Provider unavailable");}
  const reader=response.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});let size=0,body="";
  try{for(;;){const r=await reader.read();if(r.done)break;size+=r.value.byteLength;if(size>maxBytes){await reader.cancel();throw Error("Response too large");}body+=decoder.decode(r.value,{stream:true});}return record(JSON.parse(body+decoder.decode()));}finally{reader.releaseLock();}

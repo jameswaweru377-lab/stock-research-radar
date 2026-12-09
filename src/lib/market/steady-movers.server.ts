@@ -62,7 +62,10 @@ export async function loadSteadyMovers(now=new Date()):Promise<SteadyMoversResul
  const top=scored.filter(r=>r.label!=="Faded").sort((a,b)=>b.steadyScore-a.steadyScore).slice(0,30);
  if(top.length){
   try{
-   const news=await getNewsEvidence(top.map(r=>r.symbol),now);
+   // The news adapter accepts at most 15 symbols per request.
+   const groups=[top.slice(0,15),top.slice(15,30)].filter(g=>g.length);
+   const parts=await Promise.all(groups.map(g=>getNewsEvidence(g.map(r=>r.symbol),now).catch(()=>null)));
+   const news={items:parts.flatMap(p=>p?.status==="ok"?p.items:[])};
    const since=open-17.5*3600_000;
    for(const r of top){
     const items=news.items.filter(n=>n.symbols.includes(r.symbol)&&Date.parse(n.publishedAt)>=since).sort((a,b)=>b.publishedAt.localeCompare(a.publishedAt));

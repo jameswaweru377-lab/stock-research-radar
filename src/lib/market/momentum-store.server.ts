@@ -57,7 +57,7 @@ export async function momentumStoreRpc(name: "radar_momentum_read" | "radar_mome
     headers: { apikey: config.publishableKey, "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({ ...params, p_token: config.token }),
     cache: "no-store",
-    redirect: "error",
+    redirect: "manual",
     signal: AbortSignal.timeout(6000),
   });
   if (!response.ok || !response.body) {

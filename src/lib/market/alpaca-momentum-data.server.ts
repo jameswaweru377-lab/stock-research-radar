@@ -105,7 +105,7 @@ export async function loadAlpacaMomentumUniverse(deps: Dependencies = {}): Promi
     const response = await (deps.fetcher ?? fetch)(url, {
       method: "GET",
       headers: { "APCA-API-KEY-ID": auth.key, "APCA-API-SECRET-KEY": auth.secret, Accept: "application/json" },
-      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
+      cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) {
       await response.body?.cancel().catch(() => undefined);
@@ -143,7 +143,7 @@ async function fetchBarBatch(symbols: string[], auth: { key: string; secret: str
   const response = await fetcher(url, {
     method: "GET",
     headers: { "APCA-API-KEY-ID": auth.key, "APCA-API-SECRET-KEY": auth.secret, Accept: "application/json" },
-    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000),
+    cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(8000),
   });
   if (!response.ok) {
     await response.body?.cancel().catch(() => undefined);

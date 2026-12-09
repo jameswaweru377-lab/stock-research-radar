@@ -24,7 +24,7 @@ export function cronAuthorized(authorization: string | null, secret = process.en
 async function rpc(name: "radar_studio_report_read" | "radar_studio_report_write", params: Record<string, unknown>, config: ReportConfig): Promise<unknown> {
   const response = await fetch(`${config.url}/rest/v1/rpc/${name}`, {
     method: "POST", headers: { apikey: config.publishableKey, "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ ...params, p_token: config.token }), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(6000),
+    body: JSON.stringify({ ...params, p_token: config.token }), cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(6000),
   });
   if (!response.ok) throw new Error("Report store unavailable");
   const text = await response.text();

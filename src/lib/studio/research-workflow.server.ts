@@ -8,7 +8,7 @@ const json=(data:object,status=200)=>Response.json(data,{status,headers:{"Cache-
 function credential(request:Request){const raw=request.headers.get("authorization")??"";return /^Bearer [a-f0-9]{64}$/.test(raw)?raw.slice(7):null;}
 async function rpc(cfg:Config,token:string,name:"radar_studio_workflow_claim"|"radar_studio_workflow_status",body:object={}):Promise<unknown>{
  try{
-  const r=await fetch(cfg.url+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:cfg.publishableKey,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({...body,p_token:token}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(6000)});
+  const r=await fetch(cfg.url+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:cfg.publishableKey,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({...body,p_token:token}),cache:"no-store",redirect: "manual",signal:AbortSignal.timeout(6000)});
   if(r.status===401||r.status===403)return "unauthorized";
   if(!r.ok)return "unavailable";
   const value=await r.text();if(value.length>100)return "unavailable";
@@ -21,7 +21,7 @@ async function claim(job:WorkflowJob,cfg:Config,token:string):Promise<Claim>{
 }
 async function readPolicy():Promise<WorkflowPolicy|null>{
  try{
-  const r=await fetch(workflowOrigin+"/workflowz",{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(3000)});
+  const r=await fetch(workflowOrigin+"/workflowz",{cache:"no-store",redirect: "manual",signal:AbortSignal.timeout(3000)});
   if(!r.ok)return null;
   const body=await r.text();if(body.length>4096)return null;
   const data=JSON.parse(body) as {version?:unknown;configured?:unknown;policy?:unknown};
