@@ -18,6 +18,9 @@ it("falls back to IEX minute bars when SIP is unavailable and excludes extended 
  const fetcher=vi.fn<typeof fetch>(async input=>new URL(String(input)).searchParams.get("feed")==="sip"?new Response("unavailable",{status:403}):Response.json({bars:[bar("2026-12-04T13:00:00Z"),bar("2026-12-04T15:30:00Z"),bar("2026-12-04T20:59:00Z"),bar("2026-12-04T22:00:00Z")]}));
  expect(await loadOverviewHistory("NVDA","intraday",session,fetcher,now)).toMatchObject({feed:"iex",bars:[{timestamp:"2026-12-04T15:30:00Z"},{timestamp:"2026-12-04T20:59:00Z"}]});
  expect(fetcher).toHaveBeenCalledTimes(2);
+ const u=new URL(String(fetcher.mock.calls[0][0]));
+ expect(u.searchParams.get("start")).toBe("2026-12-04T13:00:00Z");
+ expect(u.searchParams.get("end")).toBe("2026-12-04T21:30:00.000Z");
 });
 it("rejects empty or partial daily history, future sessions, and provider redirects",async()=>{
  const fetcher=vi.fn<typeof fetch>(async()=>Response.json({bars:[bar("2026-12-03T05:00:00Z")]}));
