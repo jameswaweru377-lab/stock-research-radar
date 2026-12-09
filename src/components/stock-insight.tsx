@@ -1,5 +1,6 @@
 "use client";
 
+import { RESEARCH_PRIORITY_TIER } from "../lib/studio/evidence-tier";
 import type { CompanyResearch } from "../lib/studio/types";
 import styles from "./stock-performance.module.css";
 
@@ -24,7 +25,7 @@ export function CompanyInsightView({ company, generatedAt, newsCheckedAt, state 
       <span className="badge" data-status={eligible ? "ok" : company.status === "under-review" ? "stale" : "unavailable"}>{label}</span>
     </div>
     <dl className={styles.metrics}>
-      <div className={styles.metric}><dt className="muted text-xs">Research priority</dt><dd className="text-xl font-semibold tabular-nums">{eligible ? `${company.score}/100` : "Not scored"}</dd></div>
+      <div className={styles.metric}><dt className="muted text-xs">Research priority</dt><dd className="text-xl font-semibold tabular-nums">{eligible ? `${company.score}/100` : "Not scored"}</dd>{eligible && <dd><span className="badge" data-status="stale" title={RESEARCH_PRIORITY_TIER.note}>Evidence: {RESEARCH_PRIORITY_TIER.tier}</span></dd>}</div>
       <div className={styles.metric}><dt className="muted text-xs">Financial health</dt><dd className="text-xl font-semibold">{f.financialHealth}</dd></div>
       <div className={styles.metric}><dt className="muted text-xs">Valuation assessment</dt><dd className="text-xl font-semibold">{f.valuation}</dd></div>
     </dl>
