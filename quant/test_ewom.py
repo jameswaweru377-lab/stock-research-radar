@@ -106,6 +106,12 @@ class EwomTests(unittest.TestCase):
         sticky = [0.1] * 30 + [-0.1] * 30
         self.assertGreater(ewom.mean_and_se(sticky)[1], ewom.mean_and_se(iid)[1])
 
+    def test_live_demotion_needs_twelve_months_and_negative_t(self):
+        bad = [-0.02, -0.03, -0.01, -0.04, -0.02, -0.03, -0.01, -0.02, -0.03, -0.02, -0.01, -0.04]
+        self.assertEqual(ewom.live_demotion(bad[:11]), (False, None))
+        self.assertTrue(ewom.live_demotion(bad)[0])
+        self.assertFalse(ewom.live_demotion([0.02, 0.03, 0.01, 0.04] * 3)[0])
+
 
 if __name__ == "__main__":
     unittest.main()
