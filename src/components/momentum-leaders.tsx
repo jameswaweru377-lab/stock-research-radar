@@ -5,7 +5,6 @@ import {CompanyLogo} from "./company-logo";
 import {useCurrency} from "./currency";
 import {DismissibleDetails} from "./dismissible-details";
 import type {MomentumLeader,MomentumLeadersFile} from "../lib/market/momentum-leaders";
-import type {SteadyMover,SteadyMoversResult} from "../lib/market/steady-movers";
 
 type SortKey="score"|"r12_1"|"r6"|"r3"|"r1"|"fromHigh"|"change1d"|"upMonths"|"dollarVolume"|"revenueGrowth";
 const pct=(n:number|null|undefined,d=0)=>n==null||!Number.isFinite(n)?"—":(n>0?"+":"")+(n*100).toFixed(d)+"%";
@@ -33,14 +32,15 @@ export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){
  const [tab,setTab]=useState<"leaders"|"today">("leaders");
  const [sort,setSort]=useState<{key:SortKey;asc:boolean}>({key:"score",asc:false});
  const [q,setQ]=useState(""),[profitOnly,setProfitOnly]=useState(false),[sector,setSector]=useState("");
- const [today,setToday]=useState<SteadyMoversResult|null>(null);
- useEffect(()=>{if(tab!=="today"||today)return;const c=new AbortController();
-  fetch("/api/momentum/steady",{cache:"no-store",signal:c.signal}).then(r=>r.json()).then((d:SteadyMoversResult)=>setToday(d)).catch(()=>{});
-  return()=>c.abort();},[tab,today]);
+ type Today={status:string;reason?:string;quotes:Record<string,{price:number;changePercent:number|null;asOf:string;feed:string|null}>};
+ const [today,setToday]=useState<Today|null>(null),[upOnly,setUpOnly]=useState(true);
+ useEffect(()=>{if(tab!=="today")return;const c=new AbortController();
+  const pull=()=>{if(!document.hidden)fetch("/api/momentum/today",{cache:"no-store",signal:c.signal}).then(r=>r.json()).then((d:Today)=>setToday(d)).catch(()=>{});};
+  const first=window.setTimeout(pull,0),t=window.setInterval(pull,60_000);
+  return()=>{c.abort();clearTimeout(first);clearInterval(t);};},[tab]);
  const sectors=useMemo(()=>[...new Set((file?.rows??[]).map(r=>r.sector).filter((s):s is string=>!!s))].sort(),[file]);
  const rows=useMemo(()=>sortLeaders((file?.rows??[]).filter(r=>(!profitOnly||r.quality.profitable===true)&&(!sector||r.sector===sector)&&(r.symbol+" "+r.name).toLowerCase().includes(q.trim().toLowerCase())),sort.key,sort.asc),[file,profitOnly,sector,q,sort]);
- const leaderSet=useMemo(()=>new Map((file?.rows??[]).map(r=>[r.symbol,r])),[file]);
- const todayRows=useMemo(()=>(today?.rows??[]).filter((r:SteadyMover)=>r.direction==="up"&&r.label!=="Faded"&&leaderSet.has(r.symbol)).sort((a,b)=>b.changePercent-a.changePercent),[today,leaderSet]);
+ const todayRows=useMemo(()=>(file?.rows??[]).map(r=>({r,q:today?.quotes[r.symbol]})).filter((x):x is {r:MomentumLeader;q:NonNullable<typeof x.q>}=>!!x.q&&x.q.changePercent!=null&&(!upOnly||x.q.changePercent>0)).sort((a,b)=>(b.q.changePercent??0)-(a.q.changePercent??0)),[file,today,upOnly]);
  const head=(key:SortKey,label:string,title?:string)=>{const active=sort.key===key;
   return <th scope="col" title={title} aria-sort={active?(sort.asc?"ascending":"descending"):"none"}><button type="button" className="movers-sort" onClick={()=>setSort(active?{key,asc:!sort.asc}:{key,asc:false})}>{label}{active?(sort.asc?" ↑":" ↓"):""}</button></th>;};
  const company=(symbol:string,name:string)=><th scope="row"><Link href={"/stocks/"+encodeURIComponent(symbol)} prefetch={false} className="flex items-center gap-2 no-underline hover:underline"><CompanyLogo symbol={symbol} size={21}/><span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{symbol}</span><span className="block max-w-[16rem] truncate text-[10px] font-normal muted">{name}</span></span></Link></th>;
@@ -49,7 +49,7 @@ export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){
    <p className="muted text-xs">{file?<>Stocks rising steadily for months · {file.passed} of {file.universe.toLocaleString("en-US")} liquid stocks pass · close of {file.session}</>:"Preparing the first momentum list (built once per trading day)."}</p>
    <div className="terminal-compact-tabs" role="group" aria-label="Momentum view">
     <button type="button" aria-pressed={tab==="leaders"} onClick={()=>setTab("leaders")}>Momentum leaders</button>
-    <button type="button" aria-pressed={tab==="today"} onClick={()=>setTab("today")}>Leaders rising today</button>
+    <button type="button" aria-pressed={tab==="today"} onClick={()=>setTab("today")}>Leaders today</button>
    </div>
   </div>
   {tab==="leaders"?<>
@@ -69,7 +69,7 @@ export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){
     <tbody>{rows.map(r=><tr key={r.symbol}>
      {company(r.symbol,r.name)}
      <td className="tabular-nums whitespace-nowrap">{format(r.price)}</td>
-     <td className="tabular-nums" data-tone={r.change1d==null?undefined:r.change1d>=0?"positive":"negative"}>{r.change1d==null?"—":(r.change1d>0?"+":"")+r.change1d.toFixed(1)+"%"}</td>
+     <td className="tabular-nums" data-tone={r.change1d==null?undefined:r.change1d>=0?"positive":"negative"}>{r.change1d==null?"—":(r.change1d>=0.05?"+":"")+(Math.abs(r.change1d)<0.05?"0.0":r.change1d.toFixed(1))+"%"}</td>
      <td className="tabular-nums" data-tone={r.r1>=0?"positive":"negative"}>{pct(r.r1)}</td>
      <td className="tabular-nums" data-tone="positive">{pct(r.r3)}</td>
      <td className="tabular-nums" data-tone="positive">{pct(r.r6)}</td>
@@ -83,21 +83,21 @@ export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){
     </tr>)}</tbody></table></div>
    :<p className="muted p-4 text-sm">{file?"No stock matches these filters.":"The list is built after each completed trading day. Check back after the next close."}</p>}
   </section></>
-  :<section className="panel overflow-hidden" aria-label="Leaders rising today">
-   {todayRows.length?<div className="studio-scroll" tabIndex={0} role="region" aria-label="Leaders rising today table"><table className="data-table market-movers-table steady-table text-xs">
-    <thead><tr><th scope="col">Company</th><th scope="col">Price</th><th scope="col">Today</th><th scope="col">How today went</th><th scope="col">12 months</th><th scope="col">$ traded</th><th scope="col">Volume pace</th><th scope="col">News</th></tr></thead>
-    <tbody>{todayRows.map(r=>{const l=leaderSet.get(r.symbol)!;return <tr key={r.symbol}>
+  :<><div className="terminal-movers-controls"><label className="terminal-movers-filter-option"><input type="checkbox" checked={upOnly} onChange={e=>setUpOnly(e.target.checked)}/><span><strong>Only leaders up today</strong></span></label></div>
+  <section className="panel overflow-hidden" aria-label="Leaders today">
+   {todayRows.length?<div className="studio-scroll" tabIndex={0} role="region" aria-label="Leaders today table"><table className="data-table market-movers-table steady-table text-xs">
+    <thead><tr><th scope="col">Company</th><th scope="col">Price now</th><th scope="col">Today</th><th scope="col">6 months</th><th scope="col">12 months</th><th scope="col">From 52w high</th><th scope="col">Score</th></tr></thead>
+    <tbody>{todayRows.map(({r,q})=><tr key={r.symbol}>
      {company(r.symbol,r.name)}
-     <td className="tabular-nums">{format(r.price)}</td>
-     <td className="tabular-nums font-semibold" data-tone="positive">+{r.changePercent.toFixed(1)}%</td>
-     <td>{r.label==="Steady"?"Steady climb":"Up, but choppy"} · holding {Math.round(r.hold*100)}% of day range</td>
-     <td className="tabular-nums" data-tone="positive">{pct(l.r12_1)}</td>
-     <td className="tabular-nums">${compact(r.dollarVolume)}</td>
-     <td className="tabular-nums">{r.volumePace==null?"—":r.volumePace.toFixed(1)+"×"}</td>
-     <td>{r.news.count?(r.news.url?<a href={r.news.url} target="_blank" rel="noreferrer" title={r.news.headline??undefined}>{r.news.count} ↗</a>:r.news.count):<span className="muted">—</span>}</td>
-    </tr>;})}</tbody></table></div>
-   :<p className="muted p-4 text-sm">{today?today.status==="ok"?"No momentum leader is up 5% or more today.":today.reason??"Unavailable.":"Loading…"}</p>}
-  </section>}
-  <details className="muted text-xs"><summary>How this works</summary><p>Momentum leaders are stocks that have <b>risen steadily for months</b>: up at least 15% over 12 months (skipping the latest month), up over 6 months, price above its 50-day and 200-day averages with the 200-day still rising, within 20% of the 52-week high, no fall worse than 35% in the last 6 months, and at least 7 of the last 12 months ending higher. Price $5 or more and at least $10M traded a day. Companies the SEC filings show losing money over the last 4 quarters are left out. “Leaders rising today” shows only those leaders that are up 5%+ today. This ranks the past; it is not a prediction. {file?.source}{file?.qualitySource?" · "+file.qualitySource:" · Profit data: not set up yet."}</p></details>
+     <td className="tabular-nums">{format(q.price)}</td>
+     <td className="tabular-nums font-semibold" data-tone={(q.changePercent??0)>=0?"positive":"negative"}>{(q.changePercent??0)>0?"+":""}{(q.changePercent??0).toFixed(2)}%</td>
+     <td className="tabular-nums" data-tone="positive">{pct(r.r6)}</td>
+     <td className="tabular-nums" data-tone="positive">{pct(r.r12_1)}</td>
+     <td className="tabular-nums">{pct(r.fromHigh)}</td>
+     <td><span className="steady-score" data-tone="positive"><span className="steady-bar"><i style={{width:r.score+"%"}}/></span><b>{r.score}</b></span></td>
+    </tr>)}</tbody></table></div>
+   :<p className="muted p-4 text-sm">{today?today.status==="ok"?"No momentum leader is up today yet.":today.reason??"Unavailable.":"Loading live prices…"}</p>}
+  </section></>}
+  <details className="muted text-xs"><summary>How this works</summary><p>Momentum leaders are stocks that have <b>risen steadily for months</b>: up at least 15% over 12 months (skipping the latest month), up over 6 months, price above its 50-day and 200-day averages with the 200-day still rising, within 20% of the 52-week high, no fall worse than 35% in the last 6 months, and at least 7 of the last 12 months ending higher. Price $5 or more and at least $10M traded a day. Companies the SEC filings show losing money over the last 4 quarters are left out. “Leaders today” shows the same leaders with today’s price (live in the regular session, refreshed every minute), biggest gain first. This ranks the past; it is not a prediction. {file?.source}{file?.qualitySource?" · "+file.qualitySource:" · Profit data: not set up yet."}</p></details>
  </section>;
 }
