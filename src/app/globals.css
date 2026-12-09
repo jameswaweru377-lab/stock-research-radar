@@ -984,3 +984,5 @@ th[aria-sort="ascending"] .radar-sort-head, th[aria-sort="descending"] .radar-so
 .steady-score[data-tone="positive"] .steady-bar i { background: var(--positive, #22c55e); }
 .steady-score[data-tone="negative"] .steady-bar i { background: var(--negative, #ef4444); }
 .steady-score small { opacity: .75; }
+.steady-table tbody th { text-align: left; }
+.steady-table thead th:first-child { text-align: left; }
