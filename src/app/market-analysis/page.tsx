@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { parseListingSort } from "../../lib/market/listing-browser";
 import Link from "next/link";
 import { TerminalMarketTabs } from "@/components/terminal-market-tabs";
 import { CompanyLogo } from "@/components/company-logo";
@@ -53,7 +54,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
   const now=new Date(),live=marketSessionState(now);
   const q=typeof raw.q==="string"?raw.q.trim().slice(0,80):"";
   let mode:Phase|"regular"=isPhase(raw.mode)?raw.mode:raw.mode==="extended"?"after-hours":"regular";
-  if(!raw.mode&&!raw.page&&!raw.q&&!raw.list&&!raw.view&&!raw.sort&&!raw.exchange){
+  if(!raw.mode&&!raw.page&&!raw.q&&!raw.list&&!raw.view&&!raw.sort&&!raw.by&&!raw.exchange){
     if(isPhase(live))mode=live;
     else if(live==="closed"){
       const candidates=await Promise.all(phases.map(p=>readExtendedPage(p,{meta:"1"})));
@@ -68,7 +69,8 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
   const hasScreen = raw.mode === "history" || raw.list || raw.view || raw.sort || raw.exchange;
   if (!hasScreen) {
     const q=typeof raw.q==="string"?raw.q.trim().slice(0,80):"";
-    const snapshot=await readListingPage(q,Number(raw.page??1));
+    const listSort=parseListingSort(raw.by,raw.dir);
+    const snapshot=await readListingPage(q,Number(raw.page??1),undefined,{by:listSort.key,dir:listSort.asc?"asc":"desc"});
     const listings={rows:snapshot?.rows??[],page:snapshot?.page??1,pages:snapshot?.pages??1,total:snapshot?.matches??0};
     const reason=!snapshot?"Listings are being prepared. Please check again shortly.":
       snapshot.session!==expected?"Latest completed-session snapshot is pending; showing the previous successful session.":undefined;
@@ -76,7 +78,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
       <h1 className="sr-only">Markets</h1>
       <TerminalMarketTabs market="stocks" actions={<Link href="/market-analysis?mode=history" prefetch={false}>Last completed session</Link>}/>
       <SessionTabs mode="regular" q={q}/>
-      <MarketListingsView {...listings} sessionOpen={false} snapshotOnly query={q} catalogCount={snapshot?.total} quotes={{}}
+      <MarketListingsView {...listings} sort={listSort} sessionOpen={false} snapshotOnly query={q} catalogCount={snapshot?.total} quotes={{}}
         source={snapshot?.source} reason={reason} asOf={snapshot?.generatedAt} sessionDate={snapshot?.session}/>
     </div>;
   }

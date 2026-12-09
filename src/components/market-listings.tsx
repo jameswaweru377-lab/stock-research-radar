@@ -1,26 +1,31 @@
 "use client";
 import Link from "next/link";
-import type {CSSProperties} from "react";
+import type {CSSProperties,ReactNode} from "react";
 import {MarketSymbolRow} from "./market-symbol-row";
 import {CompanyLogo} from "./company-logo";
 import {useCurrency} from "./currency";
 import {useSessionQuoteReading} from "./use-session-quotes";
-import {MARKET_PAGE_SIZE, type MarketListing} from "../lib/market/listing-browser";
+import {MARKET_PAGE_SIZE,defaultListingSort,type ListingSort,type ListingSortKey,type MarketListing} from "../lib/market/listing-browser";
 import {normalizeSymbol} from "../lib/data/symbol";
 import type {AlpacaMarketEvidence} from "../lib/market/alpaca";
 import type {SessionQuote} from "../lib/market/session-quote";
 const time=(value:string)=>new Date(value).toLocaleString("en-KE",{timeZone:"Africa/Nairobi",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})+" EAT";
 const volume = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
 import {formatSessionChange,snapshotCandleChange} from "../lib/market/display-session-change";
-type Props={rows:MarketListing[];page:number;pages:number;total:number;query:string;sessionOpen?:boolean;extended?:boolean;catalogCount?:number;source?:string;reason?:string;snapshotOnly?:boolean;asOf?:string;sessionDate?:string};
-function pageLink(page:number,query:string,extended:boolean){return "/market-analysis?"+new URLSearchParams({mode:extended?"extended":"regular",page:String(page),...(query?{q:query}:{})}).toString();}
-export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true,extended=false,catalogCount,source,reason,snapshotOnly=false,asOf,sessionDate,quotes,snapshots={},candleChanges={}}:{candleChanges?:Record<string,NonNullable<ReturnType<typeof snapshotCandleChange>>>;quotes:Record<string,SessionQuote>;snapshots?:Record<string,AlpacaMarketEvidence>}&Props){
+type Props={sort?:ListingSort;rows:MarketListing[];page:number;pages:number;total:number;query:string;sessionOpen?:boolean;extended?:boolean;catalogCount?:number;source?:string;reason?:string;snapshotOnly?:boolean;asOf?:string;sessionDate?:string};
+function pageLink(page:number,query:string,extended:boolean,sort?:ListingSort){return "/market-analysis?"+new URLSearchParams({mode:extended?"extended":"regular",page:String(page),...(query?{q:query}:{}),...(sort&&(sort.key!==defaultListingSort.key||sort.asc!==defaultListingSort.asc)?{by:sort.key,dir:sort.asc?"asc":"desc"}:{})}).toString();}
+export function MarketListingsView({sort,rows,page,pages,total,query,sessionOpen=true,extended=false,catalogCount,source,reason,snapshotOnly=false,asOf,sessionDate,quotes,snapshots={},candleChanges={}}:{candleChanges?:Record<string,NonNullable<ReturnType<typeof snapshotCandleChange>>>;quotes:Record<string,SessionQuote>;snapshots?:Record<string,AlpacaMarketEvidence>}&Props){
  const {format,currency,rate}=useCurrency();
  const covered=(available:(row:MarketListing)=>boolean)=>rows.length>0&&rows.filter(available).length/rows.length>=0.2;
  const showRelative=covered(row=>row.session?.relativeVolume!=null);
  const showCap=covered(row=>!row.etf&&row.marketCap!=null&&(currency==="USD"||Boolean(rate)));
  const showSector=covered(row=>Boolean(row.sector||row.etf));
  const showTrend=covered(row=>row.session?.sparkline?.length===5);
+ const current=sort??defaultListingSort,sortable=!extended&&rows.some(row=>row.session);
+ const head=(key:ListingSortKey,label:string,title?:string,extra?:ReactNode)=>{
+  const active=current.key===key,next:ListingSort=active?{key,asc:!current.asc}:{key,asc:key==="symbol"};
+  return <th scope="col" title={title} aria-sort={active&&sortable?(current.asc?"ascending":"descending"):undefined}>{sortable?<Link className="radar-sort-head" prefetch={false} href={pageLink(1,query,extended,next)}>{label}{active&&<span aria-hidden="true">{current.asc?" ↑":" ↓"}</span>}</Link>:label}{extra}</th>;
+ };
  const capFormat=new Intl.NumberFormat("en-US",{style:"currency",currency,notation:"compact",maximumFractionDigits:2});
  return <section className="panel studio-card" aria-labelledby="market-listings">
   <div className="studio-card-title"><div><h2 id="market-listings">US market listings</h2><p className="studio-meta">{total.toLocaleString("en-US")} matching listings{catalogCount!==undefined?" · "+catalogCount.toLocaleString("en-US")+" in directory":""}{source&&<> · {source}</>}</p></div><span className="studio-chip">{extended ? snapshotOnly?"Extended prices unavailable":"Extended hours · latest observations" : sessionOpen ? "Latest market data" : "Last session"}</span></div>
@@ -29,10 +34,10 @@ export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true
   {reason&&<p role="status" className="muted">{reason}</p>}
   {rows.length?<div className="studio-scroll radar-market-table-scroll" tabIndex={0} role="region" aria-label="US market listings"><table className="data-table terminal-market-listings-table radar-market-table" style={{"--market-optional-columns":[showRelative,showCap,showSector,showTrend].filter(Boolean).length} as CSSProperties}>
    <thead><tr>
-    <th scope="col">Symbol</th><th scope="col">{extended?"Extended price":"Price"}</th>
-    <th scope="col">Change % <details className="terminal-column-help"><summary aria-label="How change is calculated">ⓘ</summary><span>Completed-session SIP close compared with previous session close (split-adjusted).</span></details></th>
-    <th scope="col" aria-sort={rows.some(row=>row.session)?"descending":undefined} title="Sorted by latest completed-session SIP volume">{rows.some(row=>row.session)?"Volume ↓":"Volume"}</th>
-    {showRelative&&<th scope="col" title="Latest completed session versus the previous four completed sessions’ average volume">Relative volume</th>}
+    {head("symbol","Symbol")}{extended?<th scope="col">Extended price</th>:head("price","Price")}
+    {head("change","Change %",undefined,<details className="terminal-column-help"><summary aria-label="How change is calculated">ⓘ</summary><span>Completed-session SIP close compared with previous session close (split-adjusted).</span></details>)}
+    {head("volume","Volume","Completed-session SIP volume")}
+    {showRelative&&head("relativeVolume","Relative volume","Latest completed session versus the previous four completed sessions’ average volume")}
     {showCap&&<th scope="col">Market cap</th>}{showSector&&<th scope="col">Sector</th>}{showTrend&&<th scope="col">5-day trend</th>}<th scope="col" aria-label="Full chart"></th>
    </tr></thead>
    <tbody>{rows.map(row=>{
@@ -75,7 +80,7 @@ export function MarketListingsView({rows,page,pages,total,query,sessionOpen=true
     </MarketSymbolRow>;
    })}</tbody>
   </table></div>:snapshotOnly&&!asOf?null:<p className="studio-empty">No matching listings available.</p>}
-  {total>0&&<nav className="flex flex-wrap items-center justify-between gap-2" aria-label="Market listing pages"><span className="studio-meta">{(page-1)*MARKET_PAGE_SIZE+1}–{Math.min(page*MARKET_PAGE_SIZE,total)} of {total.toLocaleString("en-US")}</span><div className="flex items-center gap-2">{page>1&&<Link href={pageLink(page-1,query,extended)} prefetch={false} className="control">Previous</Link>}<span>Page {page} of {pages}</span>{page<pages&&<Link href={pageLink(page+1,query,extended)} prefetch={false} className="control">Next</Link>}</div></nav>}
+  {total>0&&<nav className="flex flex-wrap items-center justify-between gap-2" aria-label="Market listing pages"><span className="studio-meta">{(page-1)*MARKET_PAGE_SIZE+1}–{Math.min(page*MARKET_PAGE_SIZE,total)} of {total.toLocaleString("en-US")}</span><div className="flex items-center gap-2">{page>1&&<Link href={pageLink(page-1,query,extended,sort)} prefetch={false} className="control">Previous</Link>}<span>Page {page} of {pages}</span>{page<pages&&<Link href={pageLink(page+1,query,extended,sort)} prefetch={false} className="control">Next</Link>}</div></nav>}
  </section>;
 }
 export function MarketListings(props:Props){
