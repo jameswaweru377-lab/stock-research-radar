@@ -3,9 +3,10 @@ import {historicalRisk} from "./history";
 import {indicatorReadings} from "./indicator-readout";
 it("never invents unavailable absolute statistics",()=>{
  expect(Object.keys(historicalRisk)).toEqual(["C","F"]);
- expect(historicalRisk.C.horizons[0]).toMatchObject({typicalWorstDropPercent:.62,higherPercent:null,sampleSize:null});
- expect(historicalRisk.F.horizons[0].typicalWorstDropPercent).toBe(1.03);
- expect(historicalRisk.F.horizons[2].adverseDifferencePoints).toBeNull();
+ expect(historicalRisk.C.horizons[0]).toMatchObject({typicalWorstDropPercent:.6167,higherPercent:null,sampleSize:1381559});
+ expect(historicalRisk.F.horizons[1]).toMatchObject({minutes:30,typicalWorstDropPercent:1.3933,adverseDifferencePoints:1.0372});
+ expect(historicalRisk.F.horizons[2]).toMatchObject({minutes:60,meanMovePercent:null,typicalWorstDropPercent:null,sampleSize:null,adverseDifferencePoints:null});
+ expect(Object.values(historicalRisk).every(r=>r.horizons.every(h=>h.higherPercent===null))).toBe(true);
 });
 it("labels indicators without a directional recommendation or fabricated track record",()=>{
  expect(indicatorReadings([]).every(i=>i.value===null)).toBe(true);

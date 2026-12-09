@@ -2,10 +2,18 @@ import {expect,it} from "vitest";
 import {atr14,averageHourRange,completeMinutes,hypotheticalExit,moment} from "./trade";
 import {easternInstant,eventWarning,upcomingEvents} from "./events";
 const bars=Array.from({length:60},(_,i)=>({timestamp:new Date(Date.UTC(2026,11,7,14,30+i)).toISOString(),open:100,high:101,low:99,close:100,volume:10}));
-it("uses observed complete minutes and honest ATR/hour range",()=>{
+it("uses observed closed minutes and honest ATR/hour range",()=>{
  expect(atr14(bars)).toBeCloseTo(2);expect(atr14(bars.slice(0,14))).toBeNull();expect(averageHourRange(bars)).toBe(2);
  expect(completeMinutes(bars,Date.parse(bars[59].timestamp))).toHaveLength(59);
- expect(completeMinutes(bars.filter((_,i)=>i!==55),Infinity)).toHaveLength(4);
+});
+it("keeps thin stocks usable: minutes without a trade are skipped, not a reset",()=>{
+ const thin=bars.filter((_,i)=>i%3!==1);
+ expect(completeMinutes(thin,Infinity)).toHaveLength(40);
+ expect(atr14(completeMinutes(thin,Infinity))).toBeCloseTo(2);
+ expect(averageHourRange(thin)).toBe(2);
+ expect(averageHourRange(bars.slice(0,30))).toBeNull();
+ const late=[...bars,{...bars[0],timestamp:new Date(Date.UTC(2026,11,7,15,40)).toISOString(),high:110}];
+ expect(averageHourRange(late)).toBe(11);
 });
 it("never calls a missing risk observation safe and flags scheduled news",()=>{
  expect(moment({C:null,F:false},"regular",null).tone).toBe("🟡");

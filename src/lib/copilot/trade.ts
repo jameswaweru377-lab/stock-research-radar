@@ -9,13 +9,21 @@ export function atr14(bars:readonly ChartBar[]){
  for(let i=1;i<bars.length;i++){const b=bars[i],p=bars[i-1].close,tr=Math.max(b.high-b.low,Math.abs(b.high-p),Math.abs(b.low-p));if(!Number.isFinite(tr)||tr<0)return null;if(i<=14){value+=tr;if(i===14)value/=14;}else value=(value*13+tr)/14;}
  return value;
 }
+/** Closed, valid regular-session minutes that actually traded, oldest first.
+ * Thin stocks skip minutes with no trade (as on any 1-minute chart); requiring an
+ * unbroken run of minutes left most small caps with no data at all. */
 export function completeMinutes(bars:readonly ChartBar[],now:number){
- const sorted=bars.filter(b=>Date.parse(b.timestamp)+60000<=now&&b.volume>0&&[b.open,b.high,b.low,b.close].every(n=>Number.isFinite(n)&&n>0)).slice(-1000);
- let start=sorted.length-1;while(start>0&&Date.parse(sorted[start].timestamp)-Date.parse(sorted[start-1].timestamp)===60000)start--;
- return sorted.slice(Math.max(0,start));
+ return bars.filter(b=>Date.parse(b.timestamp)+60000<=now&&b.volume>0&&[b.open,b.high,b.low,b.close].every(n=>Number.isFinite(n)&&n>0))
+  .sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp)).slice(-1000);
 }
+/** Average high-to-low range over whole clock hours, counted back from the latest closed minute. */
 export function averageHourRange(bars:readonly ChartBar[]){
- const ranges:number[]=[];for(let end=bars.length;end>=60;end-=60){const rows=bars.slice(end-60,end);ranges.push(Math.max(...rows.map(b=>b.high))-Math.min(...rows.map(b=>b.low)));}
+ if(!bars.length)return null;
+ const times=bars.map(b=>Date.parse(b.timestamp)),first=times[0],end=times.at(-1)!+60000,ranges:number[]=[];
+ for(let stop=end;stop-3600000>=first;stop-=3600000){
+  const rows=bars.filter((_,i)=>times[i]>=stop-3600000&&times[i]<stop);
+  if(rows.length)ranges.push(Math.max(...rows.map(b=>b.high))-Math.min(...rows.map(b=>b.low)));
+ }
  return ranges.length?ranges.reduce((a,b)=>a+b,0)/ranges.length:null;
 }
 export function spreadReading(evidence:AlpacaMarketEvidence|undefined){
