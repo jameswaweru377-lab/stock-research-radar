@@ -1,0 +1,84 @@
+import type {SnapshotBucket} from "./store";
+import {readRegularCatalog} from "./store";
+import type {Env} from "./snapshot";
+import {momentumMetrics,momentumUniverse,passesMomentum,scoreLeaders,type DailyBar,type MomentumLeadersFile,type MomentumQuality} from "../../src/lib/market/momentum-leaders";
+import {fetchSecQuality,type SecQualityFile} from "../../src/lib/market/sec-quality";
+
+const sleep=(ms:number)=>new Promise<void>(r=>setTimeout(r,ms));
+const latestKey="momentum/latest.json",qualityKey="momentum/sec-quality.json";
+const unknownQuality:MomentumQuality={profitable:null,netIncomeTtm:null,revenueGrowth:null,asOf:null};
+const source="Alpaca SIP daily bars, split-adjusted (1 year) · universe: completed-session listings, common stocks ≥ $5 with ≥ $10M traded";
+
+const maxSize=12*1024*1024,encoder=new TextEncoder();
+async function readJson<T>(bucket:SnapshotBucket,key:string):Promise<T|null>{
+ const head=await bucket.head(key);if(!head||head.size<1||head.size>maxSize)return null;
+ const body=await bucket.get(key,{range:{offset:0,length:head.size},onlyIf:{etagMatches:head.etag}});
+ return body?.arrayBuffer?JSON.parse(new TextDecoder().decode(await body.arrayBuffer())) as T:null;
+}
+async function writeJson(bucket:SnapshotBucket,key:string,value:unknown,meta:Record<string,string>){
+ const bytes=encoder.encode(JSON.stringify(value));if(bytes.length>maxSize)throw Error("Momentum file size limit");
+ const previous=await bucket.head(key);
+ await bucket.put(key,bytes,{customMetadata:meta,onlyIf:previous?{etagMatches:previous.etag}:{etagDoesNotMatch:"*"}});
+}
+
+/** Weekly SEC profitability cache. Needs SEC_USER_AGENT (descriptive, with contact). */
+async function quality(env:Env,bucket:SnapshotBucket,now:Date,fetcher:typeof fetch){
+ const cached=await readJson<SecQualityFile>(bucket,qualityKey).catch(()=>null);
+ if(cached&&now.valueOf()-Date.parse(cached.fetchedAt)<7*86400000)return cached;
+ const agent=env.SEC_USER_AGENT?.trim();
+ if(!agent||!/@/.test(agent))return cached;
+ try{const fresh=await fetchSecQuality(agent,fetcher,now,sleep);await writeJson(bucket,qualityKey,fresh,{fetchedAt:fresh.fetchedAt});return fresh;}
+ catch(e){console.error("sec quality refresh failed",e instanceof Error?e.message:"unknown");return cached;}
+}
+
+/** Streams batches of 200 symbols so only one batch of bars is in memory at a time. */
+async function dailyBars(env:Env,symbols:string[],start:string,end:string,fetcher:typeof fetch,onBatch:(bars:Map<string,DailyBar[]>)=>void){
+ const key=env.ALPACA_API_KEY,secret=env.ALPACA_API_SECRET;if(!key||!secret)throw Error("Alpaca not configured");
+ let requests=0,seen=0;
+ for(let i=0;i<symbols.length;i+=200){
+  const batch=symbols.slice(i,i+200),out=new Map<string,DailyBar[]>();let token:string|null=null;
+  do{
+   const url=new URL("https://data.alpaca.markets/v2/stocks/bars");
+   url.search=new URLSearchParams({symbols:batch.join(","),timeframe:"1Day",feed:"sip",adjustment:"split",sort:"asc",limit:"10000",start,end,...(token?{page_token:token}:{})}).toString();
+   await sleep(320);requests++;
+   const r=await fetcher(url,{headers:{"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret,Accept:"application/json"},redirect:"manual",signal:AbortSignal.timeout(20000)});
+   if(!r.ok){await r.body?.cancel().catch(()=>{});throw Error("Alpaca daily bars HTTP "+r.status);}
+   const data=await r.json() as {bars?:Record<string,DailyBar[]>;next_page_token?:string|null};
+   for(const [s,rows] of Object.entries(data.bars??{})){const list=out.get(s)??[];for(const b of rows)list.push({t:b.t,o:b.o,h:b.h,l:b.l,c:b.c,v:b.v});out.set(s,list);}
+   token=data.next_page_token??null;
+   if(requests>400)throw Error("Momentum request budget exceeded");
+  }while(token);
+  seen+=out.size;onBatch(out);
+ }
+ return {requests,seen};
+}
+
+/** Once per completed session: rank long-term momentum leaders and save them to R2. */
+export async function buildMomentum(env:Env,bucket:SnapshotBucket,now:Date,fetcher:typeof fetch=fetch){
+ const catalog=await readRegularCatalog(bucket);if(!catalog)return null;
+ const previous=await bucket.head(latestKey);
+ if(previous?.customMetadata?.session===catalog.session)return null;
+ const universe=momentumUniverse(catalog.rows);
+ const sessionEnd=new Date(Date.parse(catalog.session+"T23:59:00Z")).toISOString();
+ const start=new Date(Date.parse(catalog.session+"T00:00:00Z")-380*86400000).toISOString();
+ const q=await quality(env,bucket,now,fetcher);
+ const evaluated:{row:(typeof universe)[number];m:NonNullable<ReturnType<typeof momentumMetrics>>;quality:MomentumQuality}[]=[];
+ const bySymbol=new Map(universe.map(r=>[r.symbol,r]));
+ const {requests,seen}=await dailyBars(env,universe.map(r=>r.symbol),start,sessionEnd,fetcher,bars=>{
+  for(const [symbol,list] of bars){
+   const row=bySymbol.get(symbol);if(!row)continue;
+   const m=momentumMetrics(list);if(!m)continue;
+   const quality=q?.byTicker[symbol]??unknownQuality;
+   if(passesMomentum(m,row.session!.close,quality))evaluated.push({row,m,quality});
+  }
+ });
+ const scored=scoreLeaders(evaluated).sort((a,b)=>b.score-a.score).slice(0,250);
+ const file:MomentumLeadersFile={version:1,session:catalog.session,generatedAt:now.toISOString(),universe:universe.length,evaluated:seen,passed:evaluated.length,
+  qualitySource:q?q.source+" · quarters "+q.quarters.join(", "):null,source,
+  rows:scored.map(({row,m,quality,score})=>({symbol:row.symbol,name:row.name,sector:row.sector??null,price:row.session!.close,change1d:row.session!.change,dollarVolume:row.session!.close*row.session!.volume,
+   r12_1:m.r12_1,r6:m.r6,r3:m.r3,r1:m.r1,fromHigh:m.fromHigh,drawdown6m:m.drawdown6m,upMonths:m.upMonths,smoothness:m.smoothness,volatility:m.volatility,aboveTrend:m.aboveTrend,score,quality,sparkline:m.sparkline.map(x=>Math.round(x*100)/100)}))};
+ await writeJson(bucket,latestKey,file,{session:catalog.session});
+ return {session:catalog.session,universe:universe.length,evaluated:seen,passed:evaluated.length,requests,quality:!!q};
+}
+
+export async function readMomentum(bucket:SnapshotBucket){return readJson<MomentumLeadersFile>(bucket,latestKey);}

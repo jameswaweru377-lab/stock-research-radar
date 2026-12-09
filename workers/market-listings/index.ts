@@ -3,6 +3,7 @@ import {timingSafeEqual} from "node:crypto";
 import {buildSnapshot,loadSecAssociations,secAssociationsEnabled,type Env} from "./snapshot";
 import {publishSnapshot,readHead,readSnapshot,upgradeSnapshotIndex,repairSnapshotAssociations,snapshotIndexVersion,type SnapshotBucket} from "./store";
 import {buildExtended,backfillExtended,readExtended,readAlertSnapshot} from "./extended";
+import {buildMomentum,readMomentum} from "./momentum";
 import {isPhase,isSnapshotPhase} from "../../src/lib/market/extended-listings";
 import {lastCompletedSipSession} from "../../src/lib/studio/market-session";
 type Bindings=Env & {LISTINGS:SnapshotBucket};
@@ -30,7 +31,8 @@ export async function refresh(env:Bindings,now=new Date()){
  })().finally(()=>{pending=undefined;});return pending;
 }
 const worker = {
- async scheduled(controller:{scheduledTime:number},env:Bindings){const now=new Date(controller.scheduledTime);await refresh(env,now);try{const result=await buildExtended(env,env.LISTINGS,now)??await backfillExtended(env,env.LISTINGS,now);if(result)console.info("extended listings",result);}catch(error){console.error("extended listings refresh failed",error instanceof Error?error.message:"Unknown error");}},
+ async scheduled(controller:{scheduledTime:number},env:Bindings){const now=new Date(controller.scheduledTime);await refresh(env,now);try{const result=await buildExtended(env,env.LISTINGS,now)??await backfillExtended(env,env.LISTINGS,now);if(result)console.info("extended listings",result);}catch(error){console.error("extended listings refresh failed",error instanceof Error?error.message:"Unknown error");}
+  try{const result=await buildMomentum(env,env.LISTINGS,now);if(result)console.info("momentum leaders",result);}catch(error){console.error("momentum leaders failed",error instanceof Error?error.message:"Unknown error");}},
  async fetch(request:Request,env:Bindings){
   const url=new URL(request.url);
   if(url.pathname==="/refresh"&&request.method==="POST"){
@@ -53,6 +55,7 @@ export class ListingsReader extends WorkerEntrypoint<Bindings>{
    if(!isSnapshotPhase(phase)||!session)return json({status:"unavailable"},400);
    try{const result=await readAlertSnapshot(this.env.LISTINGS,phase,session);return result?json(result):json({status:"unavailable"},503)}catch{return json({status:"unavailable"},503)}
   }
+  if(url.pathname==="/momentum"&&request.method==="GET"){try{const result=await readMomentum(this.env.LISTINGS);return result?json(result):json({status:"preparing"},503);}catch{return json({status:"preparing"},503);}}
   if(url.pathname!=="/listings"||request.method!=="GET")return json({status:"not found"},404);
   try{const result=(isPhase(url.searchParams.get("mode"))?await readExtended(this.env.LISTINGS,url.searchParams):await readSnapshot(this.env.LISTINGS,url.searchParams,secAssociationsEnabled(this.env)));return result?json(result):json({status:"preparing"},503);}
   catch{return json({status:"preparing"},503);}

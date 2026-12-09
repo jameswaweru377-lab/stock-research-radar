@@ -29,7 +29,8 @@ it("deploys with no or partial SEC config, warns by name, and keeps required cre
  for(const name of Object.keys(sec)){
   const env={...required,...sec,[name]:" "};const warnings=[];
   const result=deploymentSecrets(env,message=>warnings.push(message));
-  expect(result).toEqual({...required,RADAR_SEC_ASSOCIATIONS_ENABLED:"false",RADAR_STUDIO_REPORT_ENABLED:"false"});
+  // A usable SEC_USER_AGENT is still passed on alone: momentum profitability needs only that.
+  expect(result).toEqual({...required,RADAR_SEC_ASSOCIATIONS_ENABLED:"false",RADAR_STUDIO_REPORT_ENABLED:"false",...(name==="SEC_USER_AGENT"?{}:{SEC_USER_AGENT:"test"})});
   expect(warnings).toEqual([expect.stringContaining(name)]);
  }
  expect(missingSecConfig({})).toHaveLength(4);

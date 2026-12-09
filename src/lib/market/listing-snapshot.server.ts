@@ -37,3 +37,14 @@ export const readListingSymbols=(symbols:readonly string[],binding=serviceBindin
  return read<SnapshotLookup>(new URLSearchParams({symbols:unique.join(",")}),binding);
 };
 export const readListingDetails=(symbol:string,binding=serviceBinding())=>validSymbol(symbol)?read<SnapshotLookup>(new URLSearchParams({peer:symbol}),binding):Promise.resolve(null);
+
+/** Long-term momentum leaders saved by the listings worker once per completed session. */
+export async function readMomentumLeaders(binding=serviceBinding()):Promise<import("./momentum-leaders").MomentumLeadersFile|null>{
+ if(!binding)return null;
+ try{
+  const response=await binding.fetch(new Request("https://market-listings.internal/momentum",{signal:AbortSignal.timeout(4000)}));
+  if(!response.ok||Number(response.headers.get("content-length"))>2_000_000){await response.body?.cancel();return null;}
+  const file=await response.json() as import("./momentum-leaders").MomentumLeadersFile;
+  return file?.version===1&&/^\d{4}-\d{2}-\d{2}$/.test(file.session)&&Array.isArray(file.rows)&&file.rows.length<=500?file:null;
+ }catch{return null;}
+}
