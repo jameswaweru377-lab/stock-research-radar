@@ -11,7 +11,8 @@ import styles from "./overview-copilot.module.css";
 
 const dollars=(n:number|null|undefined)=>n==null?"Unavailable":"$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:Math.abs(n)>0&&Math.abs(n)<.01?4:2});
 const measured=(n:number|null,suffix="")=>n===null?<span className={styles.muted}>Not measured yet</span>:n.toFixed(3)+suffix;
-const date=(at:string)=>new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(at));
+// Built from parts so server (Node ICU) and browser print the same text ("Wed 9 Dec, 22:00"); avoids hydration mismatch.
+const date=(at:string)=>{const p=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(at)).map(x=>[x.type,x.value]));return p.weekday+" "+p.day+" "+p.month+", "+p.hour+":"+p.minute;};
 function Info({children}:{children:ReactNode}){return <span className={styles.info} tabIndex={0} aria-label="More information"><ChartCommandIcon name="info"/><span role="tooltip">{children}</span></span>;}
 function Pill({tone="neutral",children}:{tone?:string;children:ReactNode}){return <span className={styles.pill} data-tone={tone}>{children}</span>;}
 function RiskPill({value}:{value:boolean|null}){return <Pill tone={value===true?"red":value===false?"green":"neutral"}>{value===true?"Active":value===false?"Not seen":"Unavailable"}</Pill>;}
