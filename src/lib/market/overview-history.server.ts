@@ -25,8 +25,11 @@ export async function loadOverviewHistory(symbol:string,kind:OverviewHistoryKind
  for(const feed of kind==="daily"?["sip"]:["sip","iex"]){
   const url=new URL("https://data.alpaca.markets/v2/stocks/"+encodeURIComponent(symbol)+"/bars");
   const limit=kind==="daily"?maxBars:1000;
-  const end=kind==="daily"?session+"T12:00:00Z":new Date(Math.min(Date.parse(session+"T23:59:59Z"),now.valueOf()-(feed==="sip"?900000:0))).toISOString();
-  url.search=new URLSearchParams({feed,timeframe:kind==="daily"?"1Day":"1Min",adjustment:"split",sort:"asc",limit:String(limit),start:(kind==="daily"?historyStart:session)+"T00:00:00Z",end}).toString();
+  // Intraday asks only for the regular-session hours (13:00–21:30 UTC covers 9:30–16:00 ET in summer and
+  // winter). Since the 23/5 overnight session, a whole UTC day has more than 1,000 minute bars, which
+  // hit the page limit and made every 1D overview chart "unavailable".
+  const end=kind==="daily"?session+"T12:00:00Z":new Date(Math.min(Date.parse(session+"T21:30:00Z"),now.valueOf()-(feed==="sip"?900000:0))).toISOString();
+  url.search=new URLSearchParams({feed,timeframe:kind==="daily"?"1Day":"1Min",adjustment:"split",sort:"asc",limit:String(limit),start:kind==="daily"?historyStart+"T00:00:00Z":session+"T13:00:00Z",end}).toString();
   const res=await fetchWithoutRedirect(url,{headers:{"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret},signal:AbortSignal.timeout(7500),cache:"no-store"},fetcher);
   if(!res.ok){await res.body?.cancel().catch(()=>{});if(feed==="sip"&&kind==="intraday"&&[403,404,422].includes(res.status))continue;throw Error("Provider history HTTP "+res.status);}
   const payload=await boundedJson(res);
@@ -45,4 +48,4 @@ export async function loadOverviewHistory(symbol:string,kind:OverviewHistoryKind
  throw Error("No verified "+kind+" price history.");
 }
 // Completed sessions do not need the two-second full-chart polling cache.
-export const getOverviewHistory=unstable_cache((symbol:string,kind:OverviewHistoryKind,session:string)=>loadOverviewHistory(symbol,kind,session),["symbol-overview-history-v1"],{revalidate:21600});
+export const getOverviewHistory=unstable_cache((symbol:string,kind:OverviewHistoryKind,session:string)=>loadOverviewHistory(symbol,kind,session),["symbol-overview-history-v2"],{revalidate:21600});
