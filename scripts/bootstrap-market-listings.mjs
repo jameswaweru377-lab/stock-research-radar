@@ -50,6 +50,8 @@ export function deploymentSecrets(env,warn=console.warn){
  // Explicit false overrides retained secrets from any previous Worker deployment.
  secrets.RADAR_SEC_ASSOCIATIONS_ENABLED=String(!missingSec.length);
  secrets.RADAR_STUDIO_REPORT_ENABLED="false";
+ // Momentum profitability uses public SEC frames and needs only a descriptive User-Agent.
+ if(env.SEC_USER_AGENT?.trim())secrets.SEC_USER_AGENT=env.SEC_USER_AGENT.trim();
  if(missingSec.length)warn("::warning::SEC associations disabled; missing configuration: "+missingSec.join(", "));
  else{
   for(const name of secNames)secrets[name]=env[name];
