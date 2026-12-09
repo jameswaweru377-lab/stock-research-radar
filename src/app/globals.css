@@ -972,3 +972,15 @@ body {
 .radar-sort-head { color: inherit; text-decoration: none; white-space: nowrap; }
 .radar-sort-head:hover { color: var(--ink); text-decoration: underline; }
 th[aria-sort="ascending"] .radar-sort-head, th[aria-sort="descending"] .radar-sort-head { color: var(--accent); }
+
+.steady-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px; }
+.steady-head h2 { font-size: 1.15rem; font-weight: 700; margin: 0; }
+.steady-head small { opacity: .7; margin-left: 4px; }
+.steady-table { table-layout: auto; }
+.steady-table th, .steady-table td { white-space: nowrap; }
+.steady-score { display: inline-flex; align-items: center; gap: 6px; }
+.steady-score .steady-bar { width: 46px; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.steady-score .steady-bar i { display: block; height: 100%; background: var(--muted, #8d9aab); }
+.steady-score[data-tone="positive"] .steady-bar i { background: var(--positive, #22c55e); }
+.steady-score[data-tone="negative"] .steady-bar i { background: var(--negative, #ef4444); }
+.steady-score small { opacity: .75; }
