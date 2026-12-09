@@ -80,7 +80,7 @@ describe("bounded SEC catalog retrieval", () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(String(fetcher.mock.calls[0][0])).toContain("/rpc/radar_reserve_sec_slot");
     expect(fetcher.mock.calls[1][0]).toBe(SEC_DISCOVERY_URL);
-    expect(fetcher.mock.calls[1][1]).toMatchObject({ cache: "no-store", redirect: "error", headers: { "User-Agent": config.SEC_USER_AGENT, Accept: "application/json" } });
+    expect(fetcher.mock.calls[1][1]).toMatchObject({ cache: "no-store", redirect: "manual", headers: { "User-Agent": config.SEC_USER_AGENT, Accept: "application/json" } });
     expect(catalog.records[0].symbol).toBe("ALPH");
     expect(Date.parse(catalog.retrievedAt)).toBeGreaterThan(0);
   });

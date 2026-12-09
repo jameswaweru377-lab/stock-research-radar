@@ -31,7 +31,7 @@ export async function getCompanyEventArchive(cik: string, config = dailyReportCo
       method: "POST",
       headers: { apikey: config.publishableKey, "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ p_token: config.token, p_cik: cik }),
-      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(4000),
+      cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(4000),
     });
     if (!response.ok || !response.body) return unavailable;
     const reader = response.body.getReader();

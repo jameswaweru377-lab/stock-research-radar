@@ -119,7 +119,7 @@ describe("bounded authenticated feed", () => {
       expect(requestUrl.searchParams.get("include_content")).toBe("false");
       expect(new Headers(init?.headers).get("APCA-API-KEY-ID")).toBe("test-key");
       expect(new Headers(init?.headers).get("APCA-API-SECRET-KEY")).toBe("test-secret");
-      expect(init?.redirect).toBe("error");
+      expect(init?.redirect).toBe("manual");
       return Response.json(payload([rawArticle(42, "Company CEO resigns")]));
     });
     const provider = createNewsProvider(fetcher, fakeCredentials);

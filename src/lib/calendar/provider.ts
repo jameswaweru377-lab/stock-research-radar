@@ -53,7 +53,7 @@ export async function fetchEarningsCalendar(env: Env = process.env, fetcher: Fet
     url.searchParams.set("horizon", "3month");
     url.searchParams.set("apikey", key);
     const response = await fetcher(url.toString(), {
-      headers: { Accept: "text/csv" }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8_000),
+      headers: { Accept: "text/csv" }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(8_000),
     });
     const csv = await boundedCsv(response);
     if (csv.includes(key)) throw Error("Unexpected provider response.");

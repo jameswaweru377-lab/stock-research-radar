@@ -155,7 +155,7 @@ describe("authenticated online historical research", () => {
     const [url, init] = fetcher.mock.calls[1];
     expect(String(url)).toBe(origin + "/v1/research/walk-forward");
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer " + env.RADAR_RESEARCH_API_TOKEN);
-    expect(init).toMatchObject({redirect:"error",credentials:"omit",cache:"no-store"});
+    expect(init).toMatchObject({redirect: "manual",credentials:"omit",cache:"no-store"});
     expect(String(init?.body)).not.toContain(env.RADAR_RESEARCH_API_TOKEN);
     expect((await handlers.POST(post())).status).toBe(429);
     expect(history).toHaveBeenCalledTimes(2);

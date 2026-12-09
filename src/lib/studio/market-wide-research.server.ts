@@ -17,7 +17,7 @@ type ClaimResult="claimed"|"already-run"|"unavailable";
 const MAX_BYTES=8*1024*1024;
 const unavailableRead=():ReadResult=>({status:"unavailable",records:[]});
 async function rpc(name:"radar_studio_issuer_screen_read"|"radar_studio_issuer_screen_claim"|"radar_studio_issuer_screen_write"|"radar_studio_archive_issuer_batch"|"radar_studio_issuer_slot_claim"|"radar_studio_issuer_slot_write"|"radar_studio_archive_issuer_slot",params:Record<string,unknown>,config:Config,fetcher=fetch):Promise<unknown>{
- const response=await fetcher(config.url+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:config.publishableKey,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({...params,p_token:config.token}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(8000)});
+ const response=await fetcher(config.url+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:config.publishableKey,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({...params,p_token:config.token}),cache:"no-store",redirect: "manual",signal:AbortSignal.timeout(8000)});
  if(!response.ok||!response.body||Number(response.headers.get("content-length"))>MAX_BYTES)throw Error("Issuer screen store unavailable");
  const reader=response.body.getReader(),decoder=new TextDecoder();let bytes=0,value="";
  try{for(;;){const next=await reader.read();if(next.done)break;bytes+=next.value.byteLength;if(bytes>MAX_BYTES){await reader.cancel();throw Error("Oversized issuer screen response")}value+=decoder.decode(next.value,{stream:true})}return JSON.parse(value+decoder.decode())}

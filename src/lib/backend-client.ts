@@ -57,7 +57,7 @@ export async function getBackendHealth(
     const response = await fetcher(endpoint, {
       method: "GET",
       headers: { Accept: "application/json" },
-      redirect: "error",
+      redirect: "manual",
       credentials: "omit",
       cache: "no-store",
       signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),

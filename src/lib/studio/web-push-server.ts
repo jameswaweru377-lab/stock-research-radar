@@ -171,7 +171,7 @@ export async function sendDailyReportPush(session:string,deps:Dependencies={}):P
     const results=await Promise.all(targets.map(async(row)=>{
       try{
         // No data => no stored subscription p256dh/auth keys and no encryption content-encoding needed.
-        const endpoint=row.endpoint!;const response=await fetcher(endpoint,{method:"POST",headers:{Authorization:signVapid(endpoint,config,now),TTL:"3600",Urgency:"normal",Topic:"radar-daily-report","Content-Length":"0"},body:new Uint8Array(0),redirect:"error",cache:"no-store",signal:AbortSignal.timeout(5000)});
+        const endpoint=row.endpoint!;const response=await fetcher(endpoint,{method:"POST",headers:{Authorization:signVapid(endpoint,config,now),TTL:"3600",Urgency:"normal",Topic:"radar-daily-report","Content-Length":"0"},body:new Uint8Array(0),redirect: "manual",cache:"no-store",signal:AbortSignal.timeout(5000)});
         const expired=response.status===404||response.status===410;const accepted=response.ok;await response.body?.cancel();
         if(expired)try{await rpc(config,"radar_studio_push_expire",{p_endpoint_digest:row.digest,p_consented_at:row.consentedAt},fetcher);}catch{/* No retry and no provider details. */}
         return {accepted,expired};

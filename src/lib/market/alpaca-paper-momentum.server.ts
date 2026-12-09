@@ -61,7 +61,7 @@ async function ask(path:string,params:Record<string,string>,auth:Auth,fetcher:ty
   for(const [k,v] of Object.entries(params))url.searchParams.set(k,v);
   return boundedJson(await fetcher(url,{
     headers:{"APCA-API-KEY-ID":auth.key,"APCA-API-SECRET-KEY":auth.secret,Accept:"application/json"},
-    cache:"no-store",redirect:"error",signal:AbortSignal.timeout(7000),
+    cache:"no-store",redirect: "manual",signal:AbortSignal.timeout(7000),
   }),maxBytes);
 }
 function parseBar(raw:unknown,start:number,end:number):MomentumBar|null{

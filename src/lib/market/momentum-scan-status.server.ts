@@ -9,7 +9,7 @@ type Deps={config?:Config|null;fetcher?:typeof fetch};
 async function rpc(name:"radar_momentum_scan_claim"|"radar_momentum_scan_complete"|"radar_momentum_scan_latest",params:Record<string,unknown>,deps:Deps={}):Promise<unknown>{
  const config=deps.config===undefined?dailyReportConfig():deps.config;
  if(!config)throw Error("Scan store unavailable");
- const r=await (deps.fetcher??fetch)(config.url+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:config.publishableKey,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({...params,p_token:config.token}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(6000)});
+ const r=await (deps.fetcher??fetch)(config.url+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:config.publishableKey,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({...params,p_token:config.token}),cache:"no-store",redirect: "manual",signal:AbortSignal.timeout(6000)});
  if(!r.ok){await r.body?.cancel();throw Error("Scan store unavailable");}
  const body=await r.text();if(body.length>4096)throw Error("Invalid scan store response");return JSON.parse(body);
 }
