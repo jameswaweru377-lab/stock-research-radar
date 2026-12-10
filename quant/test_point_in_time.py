@@ -1,7 +1,7 @@
 from datetime import date, datetime, timezone
 import unittest
 
-from quant.point_in_time import FEATURES, Panel, fact_rows, filings_from_submissions, usable_from
+from quant.point_in_time import FEATURES, Panel, new_york_date, fact_rows, filings_from_submissions, usable_from
 
 CIK = "0000000001"
 
@@ -108,6 +108,58 @@ class PointInTimeTests(unittest.TestCase):
         self.assertEqual(list(fact_rows(CIK, payload, filings)), [])
         with self.assertRaisesRegex(ValueError, "identity"):
             list(fact_rows("0000000002", payload, filings))
+
+    def test_interest_fallback_tag_and_inputs_report_sources(self):
+        extra = [("InterestExpenseNonoperating", [usd(accn(3), "10-K", "2022-12-31", 30, "2022-01-01")])]
+        out = build(extra).features(date(2023, 3, 1))
+        self.assertAlmostEqual(out["interest_burden"], 30 / 150)
+        inputs = build(extra).inputs(date(2023, 3, 1))
+        self.assertEqual(inputs["Assets"]["accession"], accn(3))
+        self.assertEqual(inputs["InterestExpenseNonoperating"]["period"], "2022-01-01 to 2022-12-31")
+
+    def test_submission_partitions_can_come_from_a_callable(self):
+        payload = submissions([(1, "10-K", "2022-02-10T21:30:00.000Z")])
+        payload["filings"]["files"] = [{"name": f"CIK{CIK}-submissions-001.json"}]
+        older = submissions([(2, "10-Q", "2015-05-05T20:00:00.000Z")])["filings"]["recent"]
+        got = filings_from_submissions(CIK, payload, lambda name: older)
+        self.assertEqual(sorted(got), [accn(1), accn(2)])
+
+    def test_new_york_date_follows_daylight_saving_without_a_timezone_database(self):
+        # 03:30 UTC is 23:30 the previous evening in summer (UTC-4) and 22:30 in winter (UTC-5).
+        self.assertEqual(new_york_date(datetime(2022, 7, 15, 3, 30, tzinfo=timezone.utc)), date(2022, 7, 14))
+        self.assertEqual(new_york_date(datetime(2022, 1, 15, 3, 30, tzinfo=timezone.utc)), date(2022, 1, 14))
+        # 2022 daylight time began 13 March at 07:00 UTC and ended 6 November at 06:00 UTC.
+        self.assertEqual(new_york_date(datetime(2022, 3, 13, 6, 59, tzinfo=timezone.utc)), date(2022, 3, 13))
+        self.assertEqual(new_york_date(datetime(2022, 3, 13, 7, 0, tzinfo=timezone.utc)), date(2022, 3, 13))
+        self.assertEqual(new_york_date(datetime(2022, 11, 6, 4, 30, tzinfo=timezone.utc)), date(2022, 11, 6))
+        self.assertEqual(new_york_date(datetime(2022, 11, 6, 5, 30, tzinfo=timezone.utc)), date(2022, 11, 6))
+
+    def test_stale_tag_is_ignored_and_newer_fallback_tag_wins(self):
+        # Net income last reported under the old tag in 2011; a newer ProfitLoss tag is current.
+        extra = [
+            ("NetIncomeLoss", [usd(accn(1), "10-K", "2011-12-31", 5, "2011-01-01")]),
+            ("ProfitLoss", [usd(accn(3), "10-K", "2022-12-31", 120, "2022-01-01")]),
+            ("NetCashProvidedByUsedInOperatingActivities", [usd(accn(3), "10-K", "2022-12-31", 140, "2022-01-01")]),
+        ]
+        base = build()
+        out = build(extra).features(date(2023, 3, 1))
+        self.assertAlmostEqual(out["accruals"], (120 - 140) / 1200)
+        # Only a stale value exists: no number, not a wrong one.
+        stale = Panel(fact_rows(CIK, {"cik": 1, "facts": {"us-gaap": {
+            "Assets": {"units": {"USD": [usd(accn(3), "10-K", "2022-12-31", 1200)]}},
+            "OperatingIncomeLoss": {"units": {"USD": [usd(accn(1), "10-K", "2011-12-31", 100, "2011-01-01")]}},
+        }}}, filings_from_submissions(CIK, submissions([(1, "10-K", "2012-02-10T21:30:00.000Z"),
+                                                         (3, "10-K", "2023-02-09T14:00:00.000Z")]))))
+        self.assertIsNone(stale.features(date(2023, 3, 1))["operating_profitability"])
+        self.assertIsNotNone(base.features(date(2023, 3, 1)))
+
+    def test_leverage_is_derived_when_total_liabilities_is_not_reported(self):
+        extra = [("LiabilitiesAndStockholdersEquity", [usd(accn(3), "10-K", "2022-12-31", 1200)]),
+                 ("StockholdersEquity", [usd(accn(3), "10-K", "2022-12-31", 500)])]
+        panel = build(extra)
+        panel.rows = [r for r in panel.rows if r["concept"] != "Liabilities"]
+        panel = Panel(panel.rows)
+        self.assertAlmostEqual(panel.features(date(2023, 3, 1))["leverage"], 700 / 1200)
 
 
 if __name__ == "__main__":
