@@ -43,3 +43,27 @@ describe("market structure",()=>{
   expect(marketStructure(bars,{breakBy:"wick"}).drawings[0]).toEqual(expect.objectContaining({kind:"BOS"}));
  });
 });
+
+import {liquidityHunts} from "./market-structure";
+describe("liquidity hunt",()=>{
+ // swing low 9 at index 5 (5 candles each side), known at index 10
+ const base:[number,number,number?][]=[[14,13],[13,12],[12,11],[11,10],[10.5,9.5],[10,9],[10.5,9.6],[11,10],[11.5,10.5],[12,11],[12.5,11.5]];
+ it("marks a sweep below a confirmed swing low that closes back above it on a later candle",()=>{
+  const bars=series([...base,[12,8.5,8.8],[10,8.6,9.4]]);
+  const hunts=liquidityHunts(bars);
+  expect(hunts).toEqual([expect.objectContaining({direction:"up",level:9,extreme:8.5,sweep:expect.objectContaining({index:11}),reclaim:expect.objectContaining({index:12})})]);
+ });
+ it("drops the setup if price does not reclaim within the wait window",()=>{
+  const below:[number,number,number][]=Array.from({length:11},()=>[8.9,8,8.5]);
+  const bars=series([...base,...below,[10,8.6,9.4]]);
+  expect(liquidityHunts(bars,{maxWait:10})).toEqual([]);
+ });
+ it("never uses a swing before it is confirmed",()=>{
+  const bars=series([...base.slice(0,8),[12,8.5,9.5]]);
+  expect(liquidityHunts(bars)).toEqual([]);
+ });
+ it("marks only one hunt per swing",()=>{
+  const bars=series([...base,[12,8.5,9.4],[12,8.4,9.5]]);
+  expect(liquidityHunts(bars)).toHaveLength(1);
+ });
+});

@@ -68,3 +68,40 @@ export function marketStructure(bars:readonly ChartBar[],{swing=3,breakBy="close
  }
  return {swings,drawings};
 }
+
+/**
+ * Liquidity hunt (sweep and reclaim), after the idea in "Liquidity Hunter | Clean Signals":
+ * price runs below the latest confirmed swing low (or above the swing high) and a later
+ * CLOSED candle closes back above it (or below it). Written from the published description, not copied.
+ *
+ * Accuracy changes compared with that idea:
+ * - swings are used only once confirmed (`swing` candles each side), so marks never repaint;
+ * - the reclaim must happen within `maxWait` candles of the first poke through, otherwise it is dropped;
+ * - one mark per swing; a newer swing replaces the older one;
+ * - it is a description of what price did, not a BUY/SELL instruction.
+ */
+export type LiquidityHunt={direction:"up"|"down";level:number;extreme:number;swing:{index:number;timestamp:string};sweep:{index:number;timestamp:string};reclaim:{index:number;timestamp:string}};
+export function liquidityHunts(bars:readonly ChartBar[],{swing=5,maxWait=10}:{swing?:number;maxWait?:number}={}):LiquidityHunt[]{
+ const swings=findSwings(bars,swing),out:LiquidityHunt[]=[];
+ type Watch={s:Swing;sweptAt:number|null;extreme:number;done:boolean};
+ let next=0,low:Watch|null=null,high:Watch|null=null;
+ for(let t=0;t<bars.length;t++){
+  while(next<swings.length&&swings[next].known<=t){
+   const s=swings[next++],w={s,sweptAt:null,extreme:s.price,done:false};
+   if(s.kind==="low")low=w;else high=w;
+  }
+  const b=bars[t];if(!ok(b))continue;
+  for(const w of [low,high]){
+   if(!w||w.done||t<=w.s.index)continue;
+   const isLow=w.s.kind==="low",through=isLow?b.low<w.s.price:b.high>w.s.price;
+   if(w.sweptAt===null){if(!through)continue;w.sweptAt=t;}
+   w.extreme=isLow?Math.min(w.extreme,b.low):Math.max(w.extreme,b.high);
+   const back=isLow?b.close>w.s.price:b.close<w.s.price;
+   if(back){
+    out.push({direction:isLow?"up":"down",level:w.s.price,extreme:w.extreme,swing:{index:w.s.index,timestamp:w.s.timestamp},sweep:{index:w.sweptAt,timestamp:bars[w.sweptAt].timestamp},reclaim:{index:t,timestamp:b.timestamp}});
+    w.done=true;
+   }else if(t-w.sweptAt>=maxWait)w.done=true;
+  }
+ }
+ return out;
+}
