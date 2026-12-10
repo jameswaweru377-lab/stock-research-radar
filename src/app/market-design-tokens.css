@@ -682,3 +682,12 @@
   .radar-study-content h2 { font-size:17px; }
   .radar-study-results { height:min(290px,44dvh); scrollbar-width:thin; }
 }
+
+@media(max-width:600px) {
+  .radar-full-chart [data-full-workspace="true"] > .radar-compact-toolbar { z-index:41; }
+  .radar-full-chart .radar-compact-overflow > div {
+    left:auto;
+    right:0;
+    min-width:172px;
+  }
+}

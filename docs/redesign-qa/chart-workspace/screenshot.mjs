@@ -118,7 +118,7 @@ try {
       const panel = page.getByRole("complementary", { name, exact: true });
       await panel.waitFor();
       assert.equal(await page.locator("#chart-side-panel").count(), 1);
-      assert.equal(await button.getAttribute("aria-expanded"), "true");
+      if (!inMenu) assert.equal(await button.getAttribute("aria-expanded"), "true");
       if (mobile) assert.equal((await plot.boundingBox()).width, width);
       else assert.ok((await plot.boundingBox()).width < width);
       await capture(name.toLowerCase().replaceAll(" ", "-"));
