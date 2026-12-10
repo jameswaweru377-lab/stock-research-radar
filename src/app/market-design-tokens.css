@@ -325,6 +325,18 @@
 .radar-overview-section details{border-bottom:1px solid var(--radar-market-border);padding:12px 0}
 .radar-overview-section details p{padding:12px 0 0}
 @media(max-width:600px){.radar-symbol-overview{gap:16px}.radar-overview-identity{align-items:flex-start;gap:12px}.radar-overview-identity>span{width:64px!important;height:64px!important;flex-basis:64px!important;font-size:20px}.radar-overview-identity h1{font-size:var(--radar-market-font-h1);overflow-wrap:anywhere}.radar-overview-status{gap:4px}.radar-overview-section .radar-symbol-facts,.radar-overview-news{grid-template-columns:1fr}.radar-overview-chart>svg{min-height:180px}.radar-overview-chart-tools>span:first-child{flex-basis:100%}.radar-overview-ranges button{flex:0 0 auto}.radar-overview-tabs{gap:16px}.radar-financial-row{grid-template-columns:65px minmax(30px,1fr) 84px;gap:8px}}
+/* Stock page: one card style, price chart beside the calculator, three cards below. */
+.radar-symbol-overview:not([data-crypto]) .radar-overview-section{border:1px solid var(--radar-market-border);border-radius:12px;padding:20px;background:var(--radar-market-panel);align-content:start}
+.radar-symbol-overview:not([data-crypto]) .radar-overview-section h2{font-size:18px}
+.radar-trade-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:16px;align-items:stretch}
+.radar-trade-row[data-single]{grid-template-columns:minmax(0,1fr)}
+.radar-trade-columns{display:flex;flex-wrap:wrap;gap:16px}
+.radar-trade-columns>*{flex:1 1 280px;min-width:0}
+.radar-trend-rows{display:grid;margin:0}
+.radar-trend-rows>div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--radar-market-border)}
+.radar-trend-rows dd{margin:0;font-weight:600;text-align:right}
+@media(max-width:1100px){.radar-trade-row{grid-template-columns:minmax(0,1fr)}}
+
 /* Shared stock/crypto listings density. */
 .radar-market-table-scroll{overflow:auto;max-width:100%;max-height:72vh;scrollbar-width:thin}
 .radar-market-table{font-size:14px;font-variant-numeric:tabular-nums}
