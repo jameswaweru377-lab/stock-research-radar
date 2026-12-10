@@ -1,6 +1,6 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
-import {hypotheticalExit,moment,type CopilotReading} from "../../lib/copilot/trade";
+import {hypotheticalExit,keepMinutes,moment,type CopilotReading} from "../../lib/copilot/trade";
 import {eatTime,scheduleChecked,scheduleThrough} from "../../lib/copilot/events";
 import {riskEvidence} from "../../lib/market/confirmed-risk";
 import {pollWhileVisible} from "../../lib/copilot/poll";
@@ -28,7 +28,7 @@ export function useCopilotReading(symbol:string,autoRefresh=false){
    const response=await fetch("/api/market/copilot?"+new URLSearchParams({symbol}),{cache:"no-store",signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])});
    const data=await response.json();
    if(!response.ok||data.status!=="ok"||data.reading?.symbol!==symbol)throw Error();
-   if(!controller.signal.aborted&&request.current?.controller===controller)setState({symbol,reading:data.reading,pending:false,error:null});
+   if(!controller.signal.aborted&&request.current?.controller===controller)setState(old=>({symbol,reading:keepMinutes(old.reading,data.reading),pending:false,error:null}));
   }catch{if(!controller.signal.aborted&&request.current?.controller===controller)setState(old=>({...old,pending:false,error:"Refresh unavailable. Showing last reading if available."}));}
   finally{if(request.current?.controller===controller)request.current=null;}
  },[symbol]);

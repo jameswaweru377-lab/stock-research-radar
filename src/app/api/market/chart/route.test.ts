@@ -2,6 +2,7 @@ import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 const {privateEnabled,ownerFor}=vi.hoisted(()=>({privateEnabled:vi.fn(),ownerFor:vi.fn()}));
 vi.mock("@/lib/private-session",()=>({privateEnabled,ownerFor,accessCookie:"radar-access"}));
 vi.mock("next/cache",()=>({unstable_cache:<T,>(read:T)=>read}));
+vi.mock("../../../../lib/market/memory-cache",()=>({memoryCache:<T,>(load:T)=>load}));
 import {GET} from "./route";
 const base="https://example.test/api/market/chart?symbol=NVDA&interval=1m";
 const ownerCookie={cookie:"radar-access=owner-token"};

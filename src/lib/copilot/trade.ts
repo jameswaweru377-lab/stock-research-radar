@@ -30,6 +30,13 @@ export function spreadReading(evidence:AlpacaMarketEvidence|undefined){
  const q=evidence?.latestQuote;if(!q||q.bid===null||q.ask===null||q.ask<q.bid||q.bid<=0||q.spread===null||q.spreadPercent===null)return null;
  return {dollars:q.spread,percent:q.spreadPercent,asOf:q.asOf,source:evidence!.source,status:q.status};
 }
+/** One slow download leaves a refresh without minute data. Keep the previous figures, which carry
+ * their own time, for up to 30 minutes after that time. */
+export function keepMinutes(previous:CopilotReading|null,next:CopilotReading):CopilotReading{
+ if(next.minuteBars.length||!previous?.minuteBars.length||previous.symbol!==next.symbol||!previous.minuteAsOf||Date.parse(next.asOf)-Date.parse(previous.minuteAsOf)>30*60_000)return next;
+ const {minuteBars,minuteAtr,hourRange,minuteSource,minuteAsOf,premarket}=previous;
+ return {...next,minuteBars,minuteAtr,hourRange,minuteSource,minuteAsOf,premarket};
+}
 /** Latest real-time trade from IEX, one exchange. Null for delayed feeds or an old trade. */
 export function liveTrade(evidence:AlpacaMarketEvidence|undefined){
  const t=evidence?.feed==="IEX"?evidence.latestTrade:null;
