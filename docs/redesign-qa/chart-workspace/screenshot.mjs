@@ -97,6 +97,11 @@ try {
       await page.waitForFunction(() => document.fullscreenElement === null);
     }
 
+    await page.getByRole("button", { name: "Alert", exact: true }).click();
+    const alert = page.getByRole("dialog", { name: "Create price alert" });
+    await alert.getByRole("button", { name: "Close alert editor" }).click();
+    assert.equal(await alert.count(), 0);
+
     const plot = page.locator(".radar-chart-plot").first();
     const width = (await plot.boundingBox()).width;
     const initialSockets = fixture.sockets;

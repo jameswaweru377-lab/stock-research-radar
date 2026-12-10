@@ -469,7 +469,7 @@
  .radar-full-chart [data-full-workspace="true"] .radar-chart-drawing-deck { width:100%; height:auto; flex:none; overflow:auto; max-height:100px; flex-direction:row; bottom:66px; }
  .radar-full-chart .radar-chart-drawing-actions { width:auto; flex-direction:row; }
  .radar-full-chart .radar-compact-toolbar .radar-symbol-search-compact { width:100px; }
- .radar-full-chart .radar-compact-toolbar .radar-chart-command-leading > :is(button,a,i):not(.radar-compare,.radar-exit-chart,[aria-label="Indicators"]) { display:none; }
+ .radar-full-chart .radar-compact-toolbar .radar-chart-command-leading > :is(button,a,i):not(.radar-compare,.radar-exit-chart,[aria-label="Indicators"],[aria-label="Alert"]) { display:none; }
  .radar-full-chart [data-full-workspace="true"] > .radar-indicator-picker { left:8px; width:calc(100% - 16px); }
  .radar-full-chart .radar-research-widget { bottom:98px; }
 }
