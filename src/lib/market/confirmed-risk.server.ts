@@ -1,3 +1,4 @@
+import {relativeVolume as volumeRatio} from "../facts";
 import {unstable_cache} from "next/cache";
 import {fetchWithoutRedirect} from "@/lib/fetch-without-redirect";
 import {marketSessionOpen,marketSessionDate} from "@/lib/studio/market-session";
@@ -21,6 +22,6 @@ export async function readRiskObservations(symbols:string[],includeHistory:boole
  const date=marketSessionDate(now),minute=Math.floor(now.valueOf()/60000)*60000;
  if(!date||!marketSessionOpen(now))return {status:"unavailable",reason:"Regular session is not live",rows:[],feed:"IEX",asOf:null};
  const observations=await current(symbols,date,minute),history=includeHistory?await historical(symbols,date).catch(()=>null):null;
- const rows=symbols.map(symbol=>{const x=observations[symbol],h=history?.[symbol];return {symbol,...x,relativeVolume:x.openingVolume!==null&&h?.average!=null&&h.average>0?x.openingVolume/h.average:null,gap:x.openPrice!==null&&h?.previousClose!=null?100*(x.openPrice/h.previousClose-1):null}});
+ const rows=symbols.map(symbol=>{const x=observations[symbol],h=history?.[symbol];return {symbol,...x,relativeVolume:volumeRatio(x.openingVolume,h?.average),gap:x.openPrice!==null&&h?.previousClose!=null?100*(x.openPrice/h.previousClose-1):null}});
  return {status:"ok",rows,feed:"IEX",asOf:new Date(minute).toISOString(),reason:null};
 }

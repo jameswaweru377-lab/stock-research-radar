@@ -82,3 +82,11 @@ it("hides previously stored CIKs on bounded lookup when SEC is disabled",async()
  expect(result&&"rows" in result&&result.rows[0]).not.toHaveProperty("cik");
  expect(f.bucket.get).toHaveBeenCalledTimes(3);
 });
+
+it("reads the background-ranked movers from one bounded slice",async()=>{
+ const f=bucketFixture();
+ const result=await readSnapshot(f.bucket,new URLSearchParams({mode:"movers",side:"gainers"}));
+ expect(result&&"rows" in result&&result.rows).toHaveLength(20);
+ expect(f.bucket.get).toHaveBeenCalledTimes(2);
+ expect(f.transferred()).toBeLessThan(24000);
+});

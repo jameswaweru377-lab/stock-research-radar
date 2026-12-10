@@ -1,3 +1,4 @@
+import {estimateDollarVolume} from "../facts";
 import { calculateTechnicals, type TechnicalBar } from "./technical";
 
 export type DailyMarketMetrics = {
@@ -45,7 +46,7 @@ export function dailyMarketMetrics(rows: TechnicalBar[], reference: TechnicalBar
     if (variance > 0) beta20 = finite(x.reduce((sum, value, i) => sum + (value - xMean) * (y[i] - yMean), 0) / variance);
   }
   return {
-    volume: latest.volume, estimatedDollarVolume: finite(latest.volume * latest.close),
+    volume: latest.volume, estimatedDollarVolume: estimateDollarVolume(latest.close,latest.volume),
     weekReturn: anchoredReturn(week), monthReturn: anchoredReturn(month), relativeVolume: technical.relativeVolume,
     sparkline: aligned.length>=5 ? aligned.slice(-5).map(bar=>(bar.close/aligned.at(-5)!.close-1)*100) : undefined,
     rsi: technical.rsi14, atrPercent: technical.atrPercent, high20: technical.resistance20, low20: technical.support20, beta20,

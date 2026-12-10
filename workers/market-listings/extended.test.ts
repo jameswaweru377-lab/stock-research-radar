@@ -16,17 +16,17 @@ const env={ALPACA_API_KEY:"fixture",ALPACA_API_SECRET:"fixture"};
 it("chunks, follows pagination, calculates change and reads only R2; failed refresh preserves previous file",async()=>{
  const bucket=fixture();let count=0;
  const fetcher=vi.fn<typeof fetch>(async input=>{
-  const u=new URL(String(input));count++;
+  const u=new URL(String(input));if(u.pathname.endsWith("/news"))return Response.json({news:[]});count++;
   const symbols=u.searchParams.get("symbols")!.split(",");
   expect(symbols.length).toBeLessThanOrEqual(500);
   return Response.json({bars:{[symbols[0]]:[{t:"2026-12-07T09:00:00Z",c:12,h:13,l:11,v:5000,n:20,vw:12}]},next_page_token:count===1?"next":null});
  });
- await expect(buildExtended(env,bucket,now,fetcher,async()=>{})).resolves.toMatchObject({requests:3});
+ await expect(buildExtended(env,bucket,now,fetcher,async()=>{})).resolves.toMatchObject({requests:4});
  const params=new URLSearchParams({mode:"pre-market"});
  const saved=await readExtended(bucket,params);
  expect(saved?.rows[0]).toMatchObject({price:12,regularClose:10,volume:5000,dollarVolume:60000,trades:20});
  expect(saved?.rows[0].change).toBeCloseTo(20);
- expect(fetcher).toHaveBeenCalledTimes(3);
+ expect(fetcher).toHaveBeenCalledTimes(4);
  await expect(buildExtended(env,bucket,new Date("2026-12-07T10:30:00Z"),async()=>new Response("error",{status:500}),async()=>{})).rejects.toThrow();
  expect(await readExtended(bucket,params)).toEqual(saved);
 });
@@ -38,7 +38,7 @@ it("records explicit overnight entitlement denial without fabricating prices",as
 it("backfills the last finished after-hours session on a weekend once, then skips it",async()=>{
  const bucket=fixture();const sunday=new Date("2026-12-06T19:00:00Z");
  const fetcher=vi.fn<typeof fetch>(async input=>{
-  const u=new URL(String(input)),symbols=u.searchParams.get("symbols")!.split(",");
+  const u=new URL(String(input));if(u.pathname.endsWith("/news"))return Response.json({news:[]});const symbols=u.searchParams.get("symbols")!.split(",");
   expect(u.searchParams.get("feed")).toBe("sip");
   expect(u.searchParams.get("start")).toBe("2026-12-04T21:00:00.000Z");
   return Response.json({bars:{[symbols[0]]:[{t:"2026-12-05T00:00:00Z",c:9.5,h:10,l:9,v:8000,n:40,vw:9.6}]},next_page_token:null});

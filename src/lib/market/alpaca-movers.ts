@@ -1,3 +1,4 @@
+import type {SessionFacts,MarketContext} from "../facts";
 import type { MoverWindow } from "./mover-windows";
 import { unstable_cache } from "next/cache";
 import { fetchWithoutRedirect } from "../fetch-without-redirect";
@@ -5,6 +6,7 @@ import type { MarketListing } from "./listing-browser";
 import { marketSessionOpen, marketSessionDate, marketSessionState, marketSessionTradingDate, previousMarketSessionDate } from "../studio/market-session";
 
 export type MarketMover = {
+  facts?:SessionFacts;
   symbol: string;
   name: string;
   exchange: string;
@@ -36,8 +38,9 @@ export type CommonStockRanking = {
   gainerCandidates:number; loserCandidates:number; unknownGainers:number; unknownLosers:number; reason:string|null;
 };
 export type MarketMoversResult = {
+  marketContext?:MarketContext;
   status: "ok" | "unavailable";
-  source: "IEX snapshots across active US common-stock universe" | "Alpaca consolidated SIP market-movers screener" | "Alpaca extended-hours snapshots of ranked candidates" | "Precomputed delayed SIP after-hours listings";
+  source: "IEX snapshots across active US common-stock universe" | "Alpaca consolidated SIP market-movers screener" | "Alpaca extended-hours snapshots of ranked candidates" | "Precomputed delayed SIP after-hours listings" | "Saved session listings";
   scope?: "extended-candidates" | "after-hours-snapshot";
   windowAsOf?: string;
   windowFeed?: "iex" | "delayed_sip" | "boats";

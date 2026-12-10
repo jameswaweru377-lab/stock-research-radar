@@ -1,3 +1,4 @@
+import {MarketFactsStrip} from "@/components/market-facts-strip";
 import type { Metadata } from "next";
 import { parseListingSort } from "../../lib/market/listing-browser";
 import Link from "next/link";
@@ -64,7 +65,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
   }
   if(isPhase(mode)){
     const data=await readExtendedPage(mode,raw);
-    return <div className="terminal-markets space-y-3"><h1 className="sr-only">Markets</h1><TerminalMarketTabs market="stocks"/><SessionTabs mode={mode} q={q}/><ExtendedListings phase={mode} data={data} raw={raw}/></div>;
+    return <div className="terminal-markets space-y-3"><h1 className="sr-only">Markets</h1><TerminalMarketTabs market="stocks"/><SessionTabs mode={mode} q={q}/><MarketFactsStrip context={data?.marketContext}/><ExtendedListings phase={mode} data={data} raw={raw}/></div>;
   }
   const hasScreen = raw.mode === "history" || raw.list || raw.view || raw.sort || raw.exchange;
   if (!hasScreen) {
@@ -78,6 +79,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
       <h1 className="sr-only">Markets</h1>
       <TerminalMarketTabs market="stocks" actions={<Link href="/market-analysis?mode=history" prefetch={false}>Last completed session</Link>}/>
       <SessionTabs mode="regular" q={q}/>
+      <MarketFactsStrip context={snapshot?.marketContext}/>
       <MarketListingsView {...listings} sort={listSort} sessionOpen={false} snapshotOnly query={q} catalogCount={snapshot?.total} quotes={{}}
         source={snapshot?.source} reason={reason} asOf={snapshot?.generatedAt} sessionDate={snapshot?.session}/>
     </div>;
@@ -103,8 +105,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
     <h1 className="sr-only">Markets</h1>
     <TerminalMarketTabs market="stocks"/>
     <SessionTabs mode="regular" q={query.q}/>
-    <section className="terminal-market-reference" aria-label="Market benchmark">
-      <div><p>S&amp;P 500 tracker · SPY</p><strong>{valueDisplay("change", snapshot?.benchmarkReturn)}</strong></div>
+    <MarketFactsStrip context={snapshot?.marketContext}/><section className="terminal-market-reference" aria-label="Snapshot coverage">
       <span>{snapshot && <>Data as of <time dateTime={snapshot.generatedAt}>{snapshot.generatedAt}</time> · Session {snapshot.session} · </>}{(snapshot?.total??0).toLocaleString("en-US")} listings · {(snapshot?.covered??0).toLocaleString("en-US")} with completed prices</span>
     </section>
 
