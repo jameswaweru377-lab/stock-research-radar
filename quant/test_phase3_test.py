@@ -55,3 +55,26 @@ class Phase3TestPieces(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FetchBarsSplit(unittest.TestCase):
+    def test_bad_symbol_is_isolated(self):
+        from urllib.error import HTTPError
+        from urllib.parse import parse_qs, urlparse
+        calls = []
+
+        def fake(url, headers, tries=6):
+            syms = parse_qs(urlparse(url).query)["symbols"][0].split(",")
+            calls.append(syms)
+            if "BAD" in syms:
+                raise HTTPError(url, 400, "Bad Request", {}, None)
+            return {"bars": {s: [{"t": "2024-01-02T05:00:00Z", "c": 1, "v": 1}] for s in syms}}
+        original, sleep = t.get_json, t.time.sleep
+        t.get_json, t.time.sleep = fake, (lambda s: None)
+        try:
+            counter = {"requests": 0, "rejected": []}
+            rows = t.fetch_bars(["AAA", "BAD", "CCC", "DDD"], {}, counter)
+        finally:
+            t.get_json, t.time.sleep = original, sleep
+        self.assertEqual(sorted(rows), ["AAA", "CCC", "DDD"])
+        self.assertEqual(counter["rejected"], ["BAD"])
