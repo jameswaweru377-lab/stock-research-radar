@@ -89,6 +89,13 @@ try {
     assert.equal(await page.locator("#chart-side-panel").count(), 0);
     assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]), [viewport.width, viewport.height]);
     await capture("default");
+    if (viewport.width > 600) {
+      const fullscreen = page.getByRole("button", { name: "Toggle browser fullscreen" });
+      await fullscreen.click();
+      await page.waitForFunction(() => document.fullscreenElement?.classList.contains("radar-chart-panel"));
+      await fullscreen.click();
+      await page.waitForFunction(() => document.fullscreenElement === null);
+    }
 
     const plot = page.locator(".radar-chart-plot").first();
     const width = (await plot.boundingBox()).width;
@@ -139,14 +146,18 @@ try {
     await page.getByRole("button", { name: "Watchlist", exact: true }).click();
     await page.getByRole("link", { name: /^MSFT/ }).click();
     await page.waitForURL("**/chart/MSFT");
+    await page.getByRole("img", { name: /MSFT line price chart/ }).waitFor();
     await page.getByRole("link", { name: "Exit chart" }).click();
     await page.waitForURL("**/stocks/MSFT");
 
+    await page.goto(base + "/chart/SNES");
+    await page.getByRole("img", { name: /SNES line price chart/ }).waitFor();
+    await page.getByRole("button", { name: "Chart type: Line" }).click();
+    await page.getByRole("menuitemradio", { name: "Candles", exact: true }).click();
+    await page.getByRole("img", { name: /SNES candles price chart/ }).waitFor();
     await page.goto(base + "/chart/crypto/BTC-USD");
     await page.getByRole("img", { name: /BTC\/USD candles price chart/ }).waitFor();
     await capture("crypto");
-    await page.goto(base + "/chart/SNES");
-    await page.getByRole("img", { name: /SNES candles price chart/ }).waitFor();
     await page.close();
     console.log(stem + " chart interaction checks passed");
   }
