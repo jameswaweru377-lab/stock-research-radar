@@ -16,6 +16,7 @@ from datetime import date, datetime, timedelta, timezone
 import json
 from multiprocessing import Pool
 import os
+import re
 import subprocess
 import time
 
@@ -25,6 +26,14 @@ from .industry import industry_of, momentum_12_1, parse_monthly_returns, parse_s
 from .phase3_universe import SUBMISSIONS_URL, alpaca_assets, download, match_assets, read_companies
 
 FORWARD_FIRST = "2025-12"
+# Funds and trusts that hold crypto, commodities or other securities file SEC reports too, but their
+# "profit" and "share growth" say nothing about a business. They are left out of the ranking.
+FUND_SIC = {"6221", "6722", "6726"}
+FUND_NAME = re.compile(r"\b(ETF|ETN|ETP|fund|bitcoin|ethereum|ether|crypto|solana|xrp)\b", re.I)
+
+
+def is_fund(row):
+    return str(row.get("sic") or "") in FUND_SIC or bool(FUND_NAME.search(row.get("name") or ""))
 FOCUSED = ("gross_profitability", "operating_profitability", "share_growth")
 SIGNAL_LABELS = {"gross_profitability": "Gross profit vs assets", "operating_profitability": "Operating profit vs assets",
                  "accruals": "Profit backed by cash (low accruals)", "asset_growth": "Slow asset growth",
@@ -96,7 +105,7 @@ def main():
     rows, coverage = match_assets(read_companies(sub_path), alpaca_assets(alpaca))
     linked = [r for r in rows if r["symbol"]]
     industry = {r["cik"]: industry_of(r["sic"], table) for r in linked}
-    linked = [r for r in linked if industry[r["cik"]]]
+    linked = [r for r in linked if industry[r["cik"]] and not is_fund(r)]
 
     last = last_complete_month(date.today())
     months = p3.month_list(FORWARD_FIRST, last)
