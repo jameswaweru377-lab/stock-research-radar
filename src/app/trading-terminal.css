@@ -1090,3 +1090,8 @@ details.terminal-content-card { display: block; }
 /* Secondary buttons are outlined, so the one blue primary button stands out */
 .radar-shell :is(a.control,button.control) { background: transparent; }
 .radar-shell :is(a.control,button.control):not(:disabled):hover { background: var(--surface); }
+/* Momentum: market trend and industry mix line */
+.momentum-context { display:flex; flex-wrap:wrap; gap:4px 16px; width:100%; color:var(--sub); }
+.momentum-context p { margin:0; }
+.momentum-context [data-tone="positive"] strong, .momentum-context [data-tone="negative"] strong { color:var(--ink); }
+.momentum-context [data-tone="negative"] { color:var(--red); }

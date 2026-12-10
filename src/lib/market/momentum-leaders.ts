@@ -9,9 +9,11 @@ export type MomentumLeader={
  symbol:string;name:string;sector:string|null;price:number;change1d:number|null;dollarVolume:number;
  r12_1:number;r6:number;r3:number;r1:number;fromHigh:number;drawdown6m:number;upMonths:number;smoothness:number;volatility:number;
  aboveTrend:boolean;score:number;quality:MomentumQuality;sparkline:number[];
+ earnings?:import("./earnings-estimate").EarningsEstimate|null;
 };
 export type MomentumLeadersFile={version:1;session:string;generatedAt:string;universe:number;evaluated:number;passed:number;
- qualitySource:string|null;qualityError?:string|null;source:string;rows:MomentumLeader[]};
+ qualitySource:string|null;qualityError?:string|null;source:string;
+ market?:{asOf:string;close:number;sma200:number;above:boolean;rising:boolean}|null;earningsSource?:string;rows:MomentumLeader[]};
 
 export const momentumRules={minPrice:5,minDollarVolume:10_000_000,minR12_1:0.15,minR6:0,minR3:-0.05,maxFromHigh:-0.2,minDrawdown6m:-0.35,minUpMonths:7,minBars:200};
 
