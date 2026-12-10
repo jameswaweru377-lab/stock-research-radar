@@ -40,9 +40,9 @@ describe("research workspace navigation", () => {
     const desktop=markup.split('aria-label="Desktop primary"')[1].split("</nav>")[0];
     const mobile=markup.split('aria-label="Mobile primary"')[1].split("</nav>")[0];
     const labels=(nav:string)=>[...nav.matchAll(/aria-label="([^"]+)"/g)].map(match=>match[1]);
-    expect(labels(desktop)).toEqual(["Overview","Markets","Movers","Charts","Momentum","Watchlist","Tools"]);
+    expect(labels(desktop)).toEqual(["Overview","Ranked","Markets","Movers","Charts","Momentum","Watchlist","Tools"]);
     expect(labels(mobile.split("<details")[0])).toEqual(["Overview","Markets","Movers","Charts","Watchlist"]);
-    expect(labels(mobile.split("<details")[1])).toEqual(["Momentum","Tools"]);
+    expect(labels(mobile.split("<details")[1])).toEqual(["Ranked","Momentum","Tools"]);
     expect(mobile).toContain(">More</span>");
     for(const nav of [desktop,mobile])expect(nav).toMatch(/aria-label="Markets" aria-current="page" href="\/market-analysis"/);
   });

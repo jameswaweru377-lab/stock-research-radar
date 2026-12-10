@@ -1104,3 +1104,10 @@ details.terminal-content-card { display: block; }
 .quality-rank-signals li { display:grid; grid-template-columns:minmax(0,1fr) 140px; align-items:center; gap:10px; font-size:13px; }
 .quality-rank-bar { display:block; height:8px; border-radius:4px; background:var(--surface); overflow:hidden; }
 .quality-rank-bar i { display:block; height:100%; background:var(--accent); border-radius:4px; }
+/* Ranked page */
+.ranked-filters { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.ranked-filters select { max-width:15rem; }
+.ranked-table .ranked-industry { max-width:12rem; white-space:normal; line-height:1.25; }
+.ranked-bar { display:block; width:64px; height:6px; border-radius:3px; background:var(--surface); overflow:hidden; }
+.ranked-bar i { display:block; height:100%; background:var(--accent); }
+.ranked-footer { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 12px; border-top:1px solid var(--line); }

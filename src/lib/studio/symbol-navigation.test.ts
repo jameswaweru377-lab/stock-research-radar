@@ -129,6 +129,9 @@ describe("every symbol link and reviewed chart exception",()=>{
   "src/components/momentum-leaders.tsx": [
     "/stocks/"
   ],
+  "src/app/ranked/page.tsx": [
+    "/stocks/"
+  ],
   "src/components/steady-movers.tsx": [
     "/stocks/"
   ],

@@ -1,4 +1,5 @@
 import type {SnapshotBucket} from "./store";
+import {readRegularCatalog} from "./store";
 
 /** Monthly EWOM quality rank (published by the ewom-monthly workflow). Parsed once per object version. */
 const key="ewom/latest.json";
@@ -20,4 +21,29 @@ export async function readEwom(bucket:SnapshotBucket):Promise<EwomFile|null>{
 export function ewomFor(file:EwomFile,symbol:string){
  const {rows,...meta}=file;
  return {...meta,row:Object.hasOwn(rows,symbol)?rows[symbol]:null};
+}
+
+export type EwomListRow={symbol:string;name:string;score:number;industry:string;price:number|null;change:number|null;signals:Record<string,number>};
+/** Every ranked stock, best first, joined with the last completed session's name, close and change. */
+export function ewomList(file:EwomFile,catalog:{session:string;rows:{symbol:string;name:string;session?:{close:number;change:number|null}}[]}|null){
+ const listing=new Map((catalog?.rows??[]).map(r=>[r.symbol,r]));
+ const rows:EwomListRow[]=[];
+ for(const [symbol,r] of Object.entries(file.rows)){
+  if(r.score==null)continue;
+  const l=listing.get(symbol);
+  rows.push({symbol,name:l?.name??symbol,score:r.score,industry:r.industry,price:l?.session?.close??null,change:l?.session?.change??null,signals:r.signals});
+ }
+ rows.sort((a,b)=>b.score-a.score||a.symbol.localeCompare(b.symbol));
+ const {rows:_ignored,...meta}=file;void _ignored;
+ return {...meta,session:catalog?.session??null,rows};
+}
+
+let listCache:{at:number;etag:string;data:ReturnType<typeof ewomList>}|null=null;
+/** Cached for 15 minutes per published file: joining with the full catalog is the expensive part. */
+export async function readEwomList(bucket:SnapshotBucket,now=Date.now()){
+ const file=await readEwom(bucket);if(!file)return null;
+ const etag=cached?.etag??"";
+ if(listCache&&listCache.etag===etag&&now-listCache.at<15*60000)return listCache.data;
+ const data=ewomList(file,await readRegularCatalog(bucket).catch(()=>null));
+ listCache={at:now,etag,data};return data;
 }

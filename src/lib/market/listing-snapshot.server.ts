@@ -70,3 +70,17 @@ export async function readQualityRank(symbol:string,binding=serviceBinding()):Pr
   return data?.status==="ok"&&/^\d{4}-\d{2}-\d{2}$/.test(data.asof)?data:null;
  }catch{return null;}
 }
+
+export type QualityListRow={symbol:string;name:string;score:number;industry:string;price:number|null;change:number|null;signals:Record<string,number>};
+export type QualityList={asof:string;month:string;stocks:number;tier:string;session:string|null;signalLabels:Record<string,string>;
+ forward:{score:{n:number;mean:number|null;t:number|null;right_direction?:number};spread?:{n:number;mean:number|null}};rows:QualityListRow[]};
+/** Every ranked stock (monthly EWOM quality rank), best first. */
+export async function readQualityList(binding=serviceBinding()):Promise<QualityList|null>{
+ if(!binding)return null;
+ try{
+  const response=await binding.fetch(new Request("https://market-listings.internal/ewom/list",{signal:AbortSignal.timeout(8000)}));
+  if(!response.ok||Number(response.headers.get("content-length"))>6_000_000){await response.body?.cancel();return null;}
+  const data=await response.json() as QualityList&{status?:string};
+  return data?.status==="ok"&&Array.isArray(data.rows)&&data.rows.length<=20000?data:null;
+ }catch{return null;}
+}

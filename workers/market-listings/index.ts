@@ -5,7 +5,7 @@ import {publishSnapshot,readHead,readSnapshot,upgradeSnapshotIndex,repairSnapsho
 import {buildExtended,backfillExtended,readExtended,readAlertSnapshot} from "./extended";
 import {buildMomentum,readMomentum} from "./momentum";
 import {readEarnings,refreshEarnings} from "./momentum-earnings";
-import {ewomFor,readEwom} from "./ewom";
+import {ewomFor,readEwom,readEwomList} from "./ewom";
 import {isPhase,isSnapshotPhase} from "../../src/lib/market/extended-listings";
 import {lastCompletedSipSession} from "../../src/lib/studio/market-session";
 type Bindings=Env & {LISTINGS:SnapshotBucket};
@@ -65,6 +65,9 @@ export class ListingsReader extends WorkerEntrypoint<Bindings>{
    const phase=url.searchParams.get("phase"),session=url.searchParams.get("session");
    if(!isSnapshotPhase(phase)||!session)return json({status:"unavailable"},400);
    try{const result=await readAlertSnapshot(this.env.LISTINGS,phase,session);return result?json(result):json({status:"unavailable"},503)}catch{return json({status:"unavailable"},503)}
+  }
+  if(url.pathname==="/ewom/list"&&request.method==="GET"){
+   try{const list=await readEwomList(this.env.LISTINGS);return list?json({status:"ok",...list}):json({status:"preparing"},503);}catch{return json({status:"preparing"},503);}
   }
   if(url.pathname==="/ewom"&&request.method==="GET"){
    const symbol=url.searchParams.get("symbol")??"";

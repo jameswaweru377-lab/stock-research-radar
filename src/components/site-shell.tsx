@@ -7,8 +7,10 @@ import { WorkspaceFrame } from "./workspace-frame";
 
 const momentum = { href: "/momentum-radar", label: "Momentum", icon: "momentum" } as const;
 const tools = { href: "/tools", label: "Tools", icon: "more" } as const;
+const ranked = { href: "/ranked", label: "Ranked", icon: "ranked" } as const;
 const items = [
   { href: "/", label: "Overview", icon: "overview" },
+  ranked,
   { href: "/market-analysis", label: "Markets", icon: "markets" },
   { href: "/market-movers", label: "Movers", icon: "movers" },
   { href: "/chart/NVDA", label: "Charts", icon: "markets" },
@@ -24,6 +26,7 @@ function SideIcon({name}:{name:string}) {
     {name==="markets"&&<><path d="M3 20h18M5 16l4-5 4 3 6-8"/><path d="M15 6h4v4"/></>}
     {name==="momentum"&&<><path d="M3 17h4l3-9 4 12 3-7h4"/><path d="M17 5h4v4"/></>}
     {name==="movers"&&<><path d="M4 19V5m0 14h16"/><path d="m7 15 4-5 3 2 5-7"/><path d="M15 5h4v4"/></>}
+    {name==="ranked"&&<><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></>}
     {name==="watchlist"&&<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>}
     {name==="account"&&<><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2"/></>}
     {name==="more"&&<><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></>}
@@ -93,16 +96,16 @@ export function SiteShell({children}:{children:React.ReactNode}) {
         {items.map(item=><PrimaryLink key={item.href} item={item} path={path}/>)}
       </nav>
       <nav className="terminal-nav terminal-nav-mobile" aria-label="Mobile primary">
-        {items.filter(item=>item!==momentum&&item!==tools).map(item=><PrimaryLink key={item.href} item={item} path={path}/>)}
+        {items.filter(item=>item!==momentum&&item!==tools&&item!==ranked).map(item=><PrimaryLink key={item.href} item={item} path={path}/>)}
         <details className="terminal-mobile-more" onKeyDown={event=>{
           if(event.key==="Escape"&&event.currentTarget.open){
             event.currentTarget.open=false;
             event.currentTarget.querySelector("summary")?.focus();
           }
         }}>
-          <summary data-active={(current(path,momentum.href)||current(path,tools.href))||undefined}><SideIcon name="more"/><span>More</span></summary>
+          <summary data-active={(current(path,momentum.href)||current(path,tools.href)||current(path,ranked.href))||undefined}><SideIcon name="more"/><span>More</span></summary>
           <div className="terminal-mobile-more-links">
-            {[momentum,tools].map(item=><PrimaryLink key={item.href} item={item} path={path} onClick={event=>{const menu=event.currentTarget.closest("details");if(menu)menu.open=false;}}/>)}
+            {[ranked,momentum,tools].map(item=><PrimaryLink key={item.href} item={item} path={path} onClick={event=>{const menu=event.currentTarget.closest("details");if(menu)menu.open=false;}}/>)}
           </div>
         </details>
       </nav>
