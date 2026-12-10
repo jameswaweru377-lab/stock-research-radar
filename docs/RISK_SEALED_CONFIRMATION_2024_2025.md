@@ -52,3 +52,15 @@ node scripts/research-risk-sealed-confirmation.mjs "%USERPROFILE%\radar-research
 ```
 
 Result: `<cache>\risk-sealed-2024-2025\summary.json`.
+
+## Result (run once on 10 Dec 2026, grid d634ae03, 189 stocks, 502 days)
+
+| Rule | Fires (% of minutes) | Worst dip next 15 min, ON vs OFF | Extra dip, corrected lower bound | Return gap 15 min (corrected CI) | Verdict |
+|---|---|---|---|---|---|
+| F-decline-4pct-10m | 0.008% | 2.25% vs 0.22% | +1.59 | −0.22 (−0.55 to +0.19) | CONFIRMED |
+| F-decline-2pct-10m | 0.089% | 1.26% vs 0.22% | +0.93 | +0.03 (−0.05 to +0.10) | CONFIRMED |
+| C-opening-5m | 1.36% | 0.57% vs 0.23% | +0.33 | +0.01 (−0.02 to +0.03) | CONFIRMED |
+
+All three also passed at 5, 10 and 30 minutes. None shows a reliable up or down move, so they are
+risk (size of dip) warnings, not direction signals. As pre-registered, the website uses
+F-decline-2pct-10m and C-opening-5m (main PR #238).
