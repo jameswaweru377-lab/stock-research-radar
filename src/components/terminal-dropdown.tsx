@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useRef,useState,type ReactNode} from "react";
 
-export function TerminalDropdown<T extends string>({label,value,options,onChange,children,title,disabled}:{label:string;value:T;options:readonly {value:T;label:string;icon?:ReactNode;group?:string}[];onChange:(value:T)=>void;children:ReactNode;title?:string;disabled?:boolean}) {
+export function TerminalDropdown<T extends string>({label,value,options,onChange,children,title,disabled,showChevron=true}:{label:string;value:T;options:readonly {value:T;label:string;icon?:ReactNode;group?:string}[];onChange:(value:T)=>void;children:ReactNode;title?:string;disabled?:boolean;showChevron?:boolean}) {
  const [open,setOpen]=useState(false);
  const root=useRef<HTMLDivElement>(null);
  const trigger=useRef<HTMLButtonElement>(null);
@@ -24,7 +24,7 @@ export function TerminalDropdown<T extends string>({label,value,options,onChange
    const next=event.key==="Home"?0:event.key==="End"?options.length-1:(index+(event.key==="ArrowDown"?1:-1)+options.length)%options.length;
    items.current[next]?.focus();
   }}>
-  <button ref={trigger} type="button" className="terminal-dropdown-trigger" aria-label={label+": "+(options.find(option=>option.value===value)?.label??value)} aria-haspopup="menu" aria-expanded={open} title={title} disabled={disabled} onClick={()=>open?setOpen(false):show()}>{children}<span aria-hidden="true">⌄</span></button>
+  <button ref={trigger} type="button" className="terminal-dropdown-trigger" aria-label={label+": "+(options.find(option=>option.value===value)?.label??value)} aria-haspopup="menu" aria-expanded={open} title={title} disabled={disabled} onClick={()=>open?setOpen(false):show()}>{children}{showChevron&&<span aria-hidden="true">⌄</span>}</button>
   {open&&<div className="terminal-dropdown-menu" role="menu" aria-label={label}>
    {options.map((option,index)=><div key={option.value} role="none">
     {option.group&&option.group!==options[index-1]?.group&&<div className="terminal-dropdown-group" aria-hidden="true">{option.group}</div>}

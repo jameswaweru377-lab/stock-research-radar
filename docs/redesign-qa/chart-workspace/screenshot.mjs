@@ -74,7 +74,7 @@ async function setup(page) {
 
 try {
   for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
-    const page = await browser.newPage({ viewport });
+    const page = await browser.newPage({ viewport, hasTouch: viewport.width < 600 });
     const fixture = await setup(page);
     const stem = viewport.width + "x" + viewport.height;
     const capture = name => page.screenshot({ path: output + "/" + stem + "-" + name + ".png" });
@@ -107,18 +107,23 @@ try {
     const initialSockets = fixture.sockets;
     const initialFetches = fixture.stockFetches;
     assert.ok(initialSockets > 0, "Expected a connected mock WebSocket");
-    for (const name of panels) {
-      const button = page.getByRole("navigation", { name: "Chart panels" }).getByRole("button", { name, exact: true });
+    const panelRail = page.getByRole("navigation", { name: "Chart panels" });
+    const mobile = viewport.width < 600;
+    if (mobile) assert.equal(await panelRail.getByRole("button").count(), 2);
+    for (const [index, name] of panels.entries()) {
+      const inMenu = mobile && index >= 2;
+      if (inMenu) await page.getByLabel("More chart tools", { exact: true }).click();
+      const button = (inMenu ? page.getByLabel("Research panels") : panelRail).getByRole("button", { name, exact: true });
       await button.click();
       const panel = page.getByRole("complementary", { name, exact: true });
       await panel.waitFor();
       assert.equal(await page.locator("#chart-side-panel").count(), 1);
       assert.equal(await button.getAttribute("aria-expanded"), "true");
-      if (viewport.width < 600) assert.equal((await plot.boundingBox()).width, width);
+      if (mobile) assert.equal((await plot.boundingBox()).width, width);
       else assert.ok((await plot.boundingBox()).width < width);
       await capture(name.toLowerCase().replaceAll(" ", "-"));
     }
-    await page.getByRole("navigation", { name: "Chart panels" }).getByRole("button", { name: "Performance" }).click();
+    await page.getByRole("button", { name: "Close panel", exact: true }).click();
     assert.equal(await page.locator("#chart-side-panel").count(), 0);
     assert.equal((await plot.boundingBox()).width, width);
     assert.equal(fixture.sockets, initialSockets);
@@ -126,21 +131,41 @@ try {
     fixture.trade(115.7);
     await page.getByText("115.70", { exact: true }).first().waitFor();
 
-    await page.getByRole("button", { name: "Timeframe: 1 minute" }).click();
+    if (mobile) {
+      const svg = page.getByRole("img", { name: /NVDA candles price chart/ });
+      await svg.press("+");
+      await svg.press("ArrowLeft");
+      const latest = page.getByRole("button", { name: "Scroll to latest" });
+      await latest.waitFor();
+      const bounds = await svg.boundingBox();
+      const cdp = await page.context().newCDPSession(page);
+      for (let i = 0; i < 2; i++) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{x: bounds.x + 90, y: bounds.y + 180}] });
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      }
+      await latest.waitFor({ state: "hidden" });
+    }
+
+    const timeframe = page.getByRole("button", { name: "Timeframe: 1 minute" });
+    assert.equal(await timeframe.innerText(), "1m");
+    await timeframe.click();
+    assert.equal(await page.getByRole("menu", { name: "Timeframe" }).evaluate(menu => getComputedStyle(menu).scrollbarWidth), "thin");
     await capture("timeframe");
     await page.getByRole("menuitemradio", { name: "5 minutes", exact: true }).click();
     await page.getByRole("button", { name: "Timeframe: 5 minutes" }).click();
     await page.keyboard.press("Escape");
     assert.equal(await page.getByRole("menu", { name: "Timeframe" }).count(), 0);
 
-    await page.getByRole("button", { name: "Chart type: Candles" }).click();
+    const candles = page.getByRole("button", { name: "Chart type: Candles" });
+    assert.equal(await candles.innerText(), "");
+    await candles.click();
     await capture("chart-type");
     await page.getByRole("menuitemradio", { name: "Line", exact: true }).click();
     await page.getByRole("img", { name: /NVDA line price chart/ }).waitFor();
 
     await page.getByRole("button", { name: "Indicators", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Chart indicators" });
-    await dialog.getByRole("searchbox").fill("RSI");
+    await dialog.getByRole("searchbox").fill("relative strength");
     await capture("indicators");
     await dialog.getByRole("button", { name: "RSI 14" }).click();
     assert.equal(await dialog.getByRole("button", { name: "RSI 14" }).getAttribute("aria-pressed"), "true");
