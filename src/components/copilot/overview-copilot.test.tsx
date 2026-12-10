@@ -1,6 +1,6 @@
 import {renderToStaticMarkup} from "react-dom/server";
 import {describe,expect,it} from "vitest";
-import {OverviewCopilotReading} from "./overview-copilot";
+import {KeyNumbers,SafetyExit} from "./overview-copilot";
 import {liveTrade,type CopilotReading} from "../../lib/copilot/trade";
 import {normalizeAlpacaSnapshots} from "../../lib/market/alpaca";
 
@@ -15,17 +15,17 @@ describe("live IEX price",()=>{
   expect(liveTrade(evidence("2026-12-10T18:57:00Z","delayed_sip"))).toBeNull();
   expect(liveTrade(undefined)).toBeNull();
  });
- it("shows it with its trade time and uses it as the calculator entry",()=>{
-  const html=renderToStaticMarkup(<OverviewCopilotReading reading={{...reading,live:{price:251.4,asOf:"2026-12-10T19:13:05Z"}}}/>);
-  expect(html).toContain("Live price (IEX)");
-  expect(html).toContain("$251.40");
-  expect(html).toContain("22:13:05 EAT");
+ it("uses the live trade as the calculator entry",()=>{
+  const html=renderToStaticMarkup(<SafetyExit reading={{...reading,live:{price:251.4,asOf:"2026-12-10T19:13:05Z"}}}/>);
   expect(html).toContain('placeholder="251.40 (live IEX)"');
   expect(html).toContain("$248.40");
  });
  it("labels the fallback price as delayed",()=>{
-  const html=renderToStaticMarkup(<OverviewCopilotReading reading={{...reading,live:null}}/>);
-  expect(html).toContain("Unavailable right now");
+  const html=renderToStaticMarkup(<SafetyExit reading={{...reading,live:null}}/>);
   expect(html).toContain('placeholder="240.00 (delayed)"');
+ });
+ it("puts the four key answers together and says the spread is IEX only",()=>{
+  const html=renderToStaticMarkup(<KeyNumbers reading={{...reading,spread:{dollars:.74,percent:.853,asOf:now.toISOString(),source:"Alpaca IEX snapshot",status:"current"}}}/>);
+  for(const text of ["Is now a bad moment?","Cheap to trade?","Typical move","Next big event","$0.74","IEX only"])expect(html).toContain(text);
  });
 });
