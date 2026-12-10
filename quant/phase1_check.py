@@ -14,6 +14,8 @@ from urllib.request import Request, urlopen
 
 from .point_in_time import Panel, diagnose, fact_rows, filings_from_submissions
 
+# SEC maps these tickers to a new holding-company CIK with almost no history; pin the long-lived filer.
+SUCCESSOR_PINS = {"XOM": "0000034088"}
 TICKERS = ["AAPL", "MSFT", "JPM", "XOM", "KO", "PG", "JNJ", "WMT", "HD", "NKE",
            "F", "GE", "INTC", "CSCO", "PEP", "T", "VZ", "MCD", "COST", "CAT"]
 DATES = ["2019-06-14", "2021-06-14", "2023-06-14"]
@@ -44,7 +46,7 @@ def main():
     cik_of = {row["ticker"]: str(row["cik_str"]).zfill(10) for row in tickers.values()}
     result = {}
     for ticker in TICKERS:
-        cik = cik_of.get(ticker)
+        cik = SUCCESSOR_PINS.get(ticker) or cik_of.get(ticker)
         if cik is None:
             result[ticker] = "ticker not found"
             continue
