@@ -50,13 +50,23 @@ async function getJson(url, headers, tries = 6) {
   }
   throw Error("Gave up " + new URL(url).pathname);
 }
+/** Listings: Alpaca active + inactive (paper or live endpoint, whichever the keys open);
+ * otherwise today's Nasdaq Trader directory (active only, so delisted stocks are missing — reported). */
 async function loadAssets(headers) {
-  const all = [];
-  for (const status of ["active", "inactive"]) {
-    const list = await getJson("https://paper-api.alpaca.markets/v2/assets?" + new URLSearchParams({status, asset_class: "us_equity"}), headers);
-    for (const a of list ?? []) if (EXCHANGES.has(a.exchange) && SYMBOL.test(a.symbol) && !NOT_COMMON.test(a.name ?? "") && !FUND.test(a.name ?? "")) all.push({symbol: a.symbol, name: a.name ?? a.symbol, status});
+  for (const host of ["https://paper-api.alpaca.markets", "https://api.alpaca.markets"]) {
+    try {
+      const all = [];
+      for (const status of ["active", "inactive"]) {
+        const list = await getJson(host + "/v2/assets?" + new URLSearchParams({status, asset_class: "us_equity"}), headers);
+        for (const a of list ?? []) if (EXCHANGES.has(a.exchange) && SYMBOL.test(a.symbol) && !NOT_COMMON.test(a.name ?? "") && !FUND.test(a.name ?? "")) all.push({symbol: a.symbol, name: a.name ?? a.symbol, status});
+      }
+      const seen = new Set(); return {source: "Alpaca assets (active + inactive)", assets: all.filter(a => !seen.has(a.symbol) && seen.add(a.symbol))};
+    } catch (e) { console.error("assets via " + new URL(host).hostname + " unavailable: " + e.message); }
   }
-  const seen = new Set(); return all.filter(a => !seen.has(a.symbol) && seen.add(a.symbol));
+  const {parseExchangeDirectory} = await import("../src/lib/market/exchange-directory.ts");
+  const text = async f => { const r = await fetch("https://www.nasdaqtrader.com/dynamic/SymDir/" + f, {signal: AbortSignal.timeout(60000)}); if (!r.ok) throw Error("Nasdaq Trader HTTP " + r.status); return r.text(); };
+  const rows = parseExchangeDirectory(await text("nasdaqlisted.txt"), await text("otherlisted.txt"));
+  return {source: "Nasdaq Trader directory (active only; delisted stocks missing)", assets: rows.filter(r => !r.etf && SYMBOL.test(r.symbol) && !NOT_COMMON.test(r.name) && !FUND.test(r.name)).map(r => ({symbol: r.symbol, name: r.name, status: "active"}))};
 }
 async function loadBars(symbols, headers, onBatch) {
   let requests = 0;
@@ -153,8 +163,8 @@ if (process.argv.includes("--self-test")) {
   assert(key && secret, "ALPACA_API_KEY and ALPACA_API_SECRET required");
   const headers = {"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret, Accept: "application/json"};
   const started = Date.now();
-  const assets = await loadAssets(headers);
-  console.error(JSON.stringify({assets: assets.length, inactive: assets.filter(a => a.status === "inactive").length}));
+  const {source: assetSource, assets} = await loadAssets(headers);
+  console.error(JSON.stringify({assetSource, assets: assets.length, inactive: assets.filter(a => a.status === "inactive").length}));
   const spyRows = []; await loadBars(["SPY"], headers, m => spyRows.push(...(m.get("SPY") ?? [])));
   const dates = spyRows.map(b => b.t.slice(0, 10)), at = new Map(dates.map((d, i) => [d, i])), spy = new Float64Array(spyRows.map(b => b.c));
   const series = new Map(); let kept = 0;
@@ -171,7 +181,7 @@ if (process.argv.includes("--self-test")) {
   if (process.env.SEC_USER_AGENT?.includes("@")) { try { sec = await loadSec(process.env.SEC_USER_AGENT.trim()); } catch (e) { console.error("SEC unavailable: " + e.message); } }
   console.error(JSON.stringify({kept, requests, secTickers: sec?.tickerCount ?? 0, secQuarters: sec?.quarters ?? 0}));
   const result = runBacktest({dates, series, spy, quality: sec ? date => qualityAt(sec, date) : null});
-  const report = {preregistration: "docs/MOMENTUM_LEADERS_BACKTEST_PREREGISTRATION.md", data: {assets: assets.length, keptLiquid: kept, barRequests: requests, profitData: !!sec, secQuarters: sec?.quarters ?? 0, minutes: Math.round((Date.now() - started) / 60000)}, ...result};
+  const report = {preregistration: "docs/MOMENTUM_LEADERS_BACKTEST_PREREGISTRATION.md", data: {assetSource, assets: assets.length, inactive: assets.filter(a => a.status === "inactive").length, keptLiquid: kept, barRequests: requests, profitData: !!sec, secQuarters: sec?.quarters ?? 0, minutes: Math.round((Date.now() - started) / 60000)}, ...result};
   await fs.mkdir(outDir, {recursive: true}); await fs.writeFile(path.join(outDir, "momentum-backtest.json"), JSON.stringify(report, null, 1));
   const pct = x => x == null ? "—" : (100 * x).toFixed(2) + "%";
   console.log("VERDICT " + report.verdict + ": Top 20 minus universe, mean per month " + pct(result.primary.mean) + " (95% " + pct(result.primary.low) + " to " + pct(result.primary.high) + "), " + result.months + " months");

@@ -14,7 +14,8 @@ would they have done better over the next month than an ordinary stock of the sa
 
 - Alpaca consolidated SIP daily bars, split-adjusted, Nov 2020 – Dec 2025.
 - Universe each month: every US common stock Alpaca lists as **active or inactive** (so stocks
-  that were later delisted are included as far as Alpaca still has them), symbol and name filters as
+  that were later delisted are included as far as Alpaca still has them; if the listings endpoint is
+  closed to our data keys, today's Nasdaq Trader directory is used instead and the report says so), symbol and name filters as
   on the site, ETFs/funds removed by name, price ≥ $5 and average daily dollar volume over the last
   20 trading days ≥ $10M. (The live page uses one day's dollar volume; 20 days is steadier for a backtest.)
 - Profit (point in time): SEC XBRL frames, using only quarters that ended ≥ 45 days before the
