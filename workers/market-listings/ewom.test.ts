@@ -1,6 +1,6 @@
 import {expect,it} from "vitest";
 import {ewomFor,ewomList,type EwomFile} from "./ewom";
-const file:EwomFile={version:1,asof:"2026-11-30",month:"2026-11",generatedAt:"",stocks:3,tier:"Supported by our data",test:{},signalLabels:{},forward:{score:{},focused:{},spread:{},months:[]},
+const file:EwomFile={version:1,asof:"2026-11-30",month:"2026-11",generatedAt:"",stocks:3,tier:"Supported by our data",test:{},signalLabels:{},forward:{},
  rows:{AAA:{score:40,focused:null,industry:"Banking",signals:{}},BBB:{score:90,focused:null,industry:"Retail",signals:{}},CCC:{score:null,focused:null,industry:"Retail",signals:{}}}};
 it("lists ranked stocks best first with names and last close, skipping unranked",()=>{
  const out=ewomList(file,{session:"2026-12-09",rows:[{symbol:"BBB",name:"Bee Corp",session:{close:12,change:1.5}}]});
