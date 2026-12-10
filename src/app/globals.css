@@ -1013,3 +1013,4 @@ th[aria-sort="ascending"] .radar-sort-head, th[aria-sort="descending"] .radar-so
 .steady-table td, .steady-table th { padding-block: 9px; vertical-align: middle; }
 .steady-table td[data-tone="positive"], .steady-table [data-tone="positive"]:not(.steady-score) { color: var(--green, #22c55e); }
 .steady-table td[data-tone="negative"], .steady-table [data-tone="negative"]:not(.steady-score) { color: var(--red, #ef4444); }
+

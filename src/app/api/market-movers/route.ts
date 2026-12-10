@@ -12,7 +12,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const origin = request.headers.get("origin");
   const site = request.headers.get("sec-fetch-site");
-  const fail = (status: number) => Response.json({ status: "unavailable", reason: status === 401 ? "Sign in to view private market movers." : "Market movers request is not authorized." }, { status, headers });
+  const fail = (status: number) => Response.json({ status: "unavailable", reason: status === 401 ? "Sign in to view private market movers." : "Please refresh the page and sign in again to see movers." }, { status, headers });
   const afterHours=url.searchParams.get("session")==="after-hours";
   const extended = url.searchParams.get("session") === "extended";
   const windowView = url.searchParams.get("view") === "windows";
