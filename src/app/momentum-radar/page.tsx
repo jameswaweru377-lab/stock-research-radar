@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Momentum" };
 export default async function MomentumRadarPage() {
   const file = await readMomentumLeaders();
   return <div className="radar-redesign-page space-y-3">
-    <h1 className="text-xl font-bold">Momentum</h1>
+    <h1 className="sr-only">Momentum</h1>
     <MomentumLeaders file={file}/>
   </div>;
 }

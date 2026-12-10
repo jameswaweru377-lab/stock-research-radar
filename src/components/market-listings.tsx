@@ -30,7 +30,7 @@ export function MarketListingsView({sort,rows,page,pages,total,query,sessionOpen
  return <section className="panel studio-card" aria-labelledby="market-listings">
   <div className="studio-card-title"><div><h2 id="market-listings">US market listings</h2><p className="studio-meta">{total.toLocaleString("en-US")} matching listings{catalogCount!==undefined?" · "+catalogCount.toLocaleString("en-US")+" in directory":""}{source&&<> · {source}</>}</p></div><span className="studio-chip">{extended ? snapshotOnly?"Extended prices unavailable":"Extended hours · latest observations" : sessionOpen ? "Latest market data" : "Last session"}</span></div>
   <form action="/market-analysis" method="get" className="market-search-row"><input type="hidden" name="mode" value={extended ? "extended" : "regular"}/><label className="flex-1 min-w-40"><span className="sr-only">Search all listings</span><input className="control terminal-theme-control w-full" defaultValue={query} name="q" maxLength={80} type="search" placeholder="Search ticker or company, e.g. MU"/></label><button type="submit" className="control market-search-submit">Search</button>{query&&<Link href={pageLink(1,"",extended)} prefetch={false} className="control">Clear</Link>}</form>
-  {asOf&&<p className="studio-meta"><span className="market-delay-tag" title={"Completed SIP session "+(sessionDate??"Unavailable")}>Completed SIP</span> · <time dateTime={asOf}>{time(asOf)}</time></p>}
+  {asOf&&<p className="studio-meta"><span className="market-delay-tag" title={"Completed SIP session "+(sessionDate??"Unavailable")}>Last close</span> · <time dateTime={asOf}>{time(asOf)}</time></p>}
   {reason&&<p role="status" className="muted">{reason}</p>}
   {rows.length?<div className="studio-scroll radar-market-table-scroll" tabIndex={0} role="region" aria-label="US market listings"><table className="data-table terminal-market-listings-table radar-market-table" style={{"--market-optional-columns":[showRelative,showCap,showSector,showTrend].filter(Boolean).length} as CSSProperties}>
    <thead><tr>
@@ -63,7 +63,7 @@ export function MarketListingsView({sort,rows,page,pages,total,query,sessionOpen
     const observedAt = verified?.asOf ?? (extended ? observation?.asOf : currentRegular?.asOf ?? daily?.asOf ?? lastRegularTrade?.asOf);
     const dailyOnly = !verified && !extended && !currentRegular && Boolean(daily);
     const feed=extendedQuote?.feed ?? snapshot?.feed ?? q?.feed;
-    const feedLabel=feed === "delayed_sip" ? "Delayed SIP" : feed === "overnight" ? "Overnight feed" : feed ? "IEX" : null;
+    const feedLabel=feed === "delayed_sip" ? "15-min delayed" : feed === "overnight" ? "Overnight" : feed ? "Live" : null;
     const indicative=!verified && extended && extendedQuote?.priceKind === "indicative-midpoint";
     const stale=extended ? observation?.status==="stale" : !sessionOpen || currentRegular?.status==="stale";
     return <MarketSymbolRow key={row.symbol}>

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import {LoadingSkeleton} from "./loading-skeleton";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {CompanyLogo} from "./company-logo";
 import {useCurrency} from "./currency";
@@ -76,17 +77,17 @@ export function SteadyMovers(){
     <tbody>{rows.map(r=><tr key={r.symbol}>
      <th scope="row"><Link href={"/stocks/"+encodeURIComponent(r.symbol)} prefetch={false} className="flex items-center gap-2 no-underline hover:underline"><CompanyLogo symbol={r.symbol} size={21}/><span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{r.symbol}</span><span className="block max-w-full truncate text-[10px] font-normal muted">{r.name}</span></span></Link></th>
      <td className="tabular-nums whitespace-nowrap">{format(r.price)}</td>
-     <td className="tabular-nums font-semibold" data-tone={r.changePercent>0?"positive":"negative"}>{pct(r.changePercent)}</td>
+     <td className="tabular-nums font-semibold" data-tone={r.changePercent>0?"positive":r.changePercent<0?"negative":undefined}>{pct(r.changePercent,2)}</td>
      <td><Score row={r}/></td>
      <td><Spark values={r.sparkline} up={r.direction==="up"}/></td>
      <td className="tabular-nums">{Math.round(r.hold*100)}%</td>
      <td className="tabular-nums">${compact(r.dollarVolume)}</td>
      <td className="tabular-nums">{r.volumePace===null?"—":r.volumePace.toFixed(1)+"×"}</td>
-     <td className="tabular-nums" data-tone={r.change5d===null?undefined:r.change5d>0?"positive":"negative"}>{pct(r.change5d,0)}</td>
+     <td className="tabular-nums" data-tone={r.change5d===null||r.change5d===0?undefined:r.change5d>0?"positive":"negative"}>{pct(r.change5d,0)}</td>
      <td className="tabular-nums" data-tone={r.pastSpikesFaded>0?"negative":undefined}>{r.pastSpikes?`${r.pastSpikesFaded} of ${r.pastSpikes} faded`:"None"}</td>
      <td>{r.news.count?(r.news.url?<a href={r.news.url} target="_blank" rel="noreferrer" title={r.news.headline??undefined}>{r.news.count} ↗</a>:<span title={r.news.headline??undefined}>{r.news.count}</span>):<span className="muted">—</span>}</td>
     </tr>)}</tbody></table></div>
-   :<p className="muted p-4 text-sm">{loading?"Loading…":data?.status==="ok"?"No stock matches. Try “Include choppy and faded” or a lower minimum.":error??data?.reason??"Unavailable."}</p>}
+   :loading?<LoadingSkeleton label="Loading stocks"/>:<p className="muted p-4 text-sm">{data?.status==="ok"?"No stock matches. Try “Include choppy and faded” or a lower minimum.":error??data?.reason??"Unavailable."}</p>}
   </section>
   <details className="muted text-xs"><summary>How this works</summary><p>Starts from the biggest movers (price $1+, at least 5% move, at least $2M traded today) and keeps the ones moving <b>steadily</b>: a smooth trend through the day, still near the day&apos;s high (or low), mostly on the right side of the average price (VWAP), not given back more than a third of the move, and not made in one sudden jump. “Past spikes” shows how often this stock&apos;s earlier big one-day jumps faded the next day. This describes today so far; it has not been tested as a prediction. {data?.source}</p></details>
  </section>;

@@ -65,7 +65,9 @@ export function SiteShell({children}:{children:React.ReactNode}) {
   };
   if(path==="/login") return <>{children}</>;
   const fullChart=/^\/chart\/(?:crypto\/)?[^/]+$/.test(path);
-  const title = path==="/market-analysis" || path==="/crypto-markets" ? "Markets" : items.find(item => current(path,item.href))?.label ?? (path === "/account" ? "Settings" : undefined);
+  const extraTitles:Record<string,string>={"/account":"Settings","/notifications":"Notifications","/notifications/settings":"Notification settings","/calendar":"Calendar","/watchlist":"Watchlist"};
+  // Every page shows its name in the same place: the top bar.
+  const title = path==="/market-analysis" || path==="/crypto-markets" ? "Markets" : extraTitles[path] ?? items.find(item => current(path,item.href))?.label;
   const marketUi = ["/market-analysis", "/crypto-markets"].includes(path) || /^\/(chart|stocks|crypto)\//.test(path);
   return <div className="radar-shell" data-market-ui={marketUi || undefined} data-terminal-page={title} data-sidebar-collapsed={collapsed} data-chart-shell={fullChart||undefined}>
     <aside id="terminal-sidebar" className="terminal-sidebar" aria-label="Main navigation" onDoubleClick={event => {

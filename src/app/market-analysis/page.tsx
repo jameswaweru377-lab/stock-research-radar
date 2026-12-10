@@ -108,7 +108,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
       <span>{snapshot && <>Data as of <time dateTime={snapshot.generatedAt}>{snapshot.generatedAt}</time> · Session {snapshot.session} · </>}{(snapshot?.total??0).toLocaleString("en-US")} listings · {(snapshot?.covered??0).toLocaleString("en-US")} with completed prices</span>
     </section>
 
-    <nav className="terminal-tab-strip" aria-label="Screener table views">
+    <nav className="terminal-compact-tabs terminal-view-tabs" aria-label="Screener table views">
       {Object.entries(views).map(([key, item]) => <Link key={key} prefetch={false} aria-current={key === query.view ? "page" : undefined}
         href={link(query, { view: key as MarketQuery["view"], sort: undefined })}>{item.label}</Link>)}
     </nav>

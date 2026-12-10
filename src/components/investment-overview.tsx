@@ -94,6 +94,17 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
   const max=Math.max(1,...tiles.map(t=>Math.abs(t.change??0)));
   const sizedTiles=sizeInvestmentTiles(tiles);
   const tileRows=splitInvestmentTilesIntoRows(sizedTiles);
+  const checking=!data&&message==="Checking private connection…";
+  if(!data&&!checking) return <div className={styles.investmentGrid} data-terminal-investment-grid data-investment-empty>
+    <section className={`${styles.panel} terminal-portfolio-card`} aria-label="My investment overview" data-empty-card>
+      <div className={heat.mapHeading+" terminal-portfolio-heading"}><h2>My Investment</h2></div>
+      <div className="radar-empty-card"><p><strong>Your real portfolio isn’t connected right now</strong></p>
+        <p className="muted">We couldn’t load your private holdings. Nothing is wrong with your account; the connection may be switched off or busy.</p>
+        <button type="button" className="action" onClick={refresh}>Try again</button>
+        <details className={styles.detailNotes}><summary>Details</summary><p className={styles.provenance}>{message}</p></details></div>
+    </section>
+    {paper}
+  </div>;
   return <div className={styles.investmentGrid} data-terminal-investment-grid>
     <section className={`${styles.panel} terminal-portfolio-card`} aria-label="My investment overview">
       <div className={heat.mapHeading+" terminal-portfolio-heading"}><h2>My Investment Overview</h2><button type="button" className={styles.refreshButton} onClick={refresh}>Refresh</button></div>

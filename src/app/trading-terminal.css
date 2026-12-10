@@ -1073,3 +1073,20 @@ details.terminal-content-card { display: block; }
 .market-delay-tag{display:inline-flex;font-size:11px;font-weight:400;color:var(--sub);border:1px solid var(--line);border-radius:5px;padding:2px 6px}
 .radar-full-chart .radar-chart-market-chip{box-sizing:border-box;min-width:86px;width:86px;min-height:19px;justify-content:center;white-space:nowrap}
 .radar-full-chart .radar-chart-feed{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Shared loading skeleton and empty-state card (UX audit) */
+.radar-skeleton-rows { display:grid; gap:10px; padding:14px 16px; }
+.radar-skeleton-row { display:block; height:12px; border-radius:6px; background:linear-gradient(90deg,var(--surface) 0%,color-mix(in srgb,var(--line) 70%,var(--surface)) 50%,var(--surface) 100%); background-size:200% 100%; animation:radar-shimmer 1.4s ease-in-out infinite; }
+@keyframes radar-shimmer { from { background-position:100% 0; } to { background-position:-100% 0; } }
+@media (prefers-reduced-motion: reduce) { .radar-skeleton-row { animation:none; } }
+.radar-empty-card { display:grid; justify-items:start; gap:8px; padding:12px 0 4px; }
+.radar-empty-card p { margin:0; }
+.radar-empty-card .action { margin-top:4px; }
+.radar-empty-card details { width:100%; }
+.terminal-market-label { font-size:12px; font-weight:600; margin-inline-start:6px; }
+.terminal-market-tabs.terminal-compact-tabs a { gap:2px; }
+/* Same tab look everywhere: Markets table views use the compact tabs */
+.terminal-view-tabs { margin-block:6px; }
+/* Secondary buttons are outlined, so the one blue primary button stands out */
+.radar-shell :is(a.control,button.control) { background: transparent; }
+.radar-shell :is(a.control,button.control):not(:disabled):hover { background: var(--surface); }
