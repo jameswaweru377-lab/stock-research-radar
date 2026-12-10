@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+import type { ChartBar } from "./chart-intervals";
+import { autoHtf, computeHtfSweepCisd } from "./htf-sweep-cisd";
+
+// Labelled synthetic data: a seeded random walk with swings, so the engine has sweeps to find.
+function walk(count: number, seed = 11): ChartBar[] {
+  let s = seed, p = 100;
+  const rnd = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
+  const out: ChartBar[] = [];
+  for (let i = 0; i < count; i++) {
+    const drift = Math.sin(i / 37) * 0.12, open = p, close = open + drift + (rnd() - 0.5) * 0.9;
+    const high = Math.max(open, close) + rnd() * 0.35, low = Math.min(open, close) - rnd() * 0.35;
+    out.push({ timestamp: new Date(Date.UTC(2026, 0, 5, 14, 30) + i * 60_000).toISOString(), open, high, low, close, volume: 1000 });
+    p = close;
+  }
+  return out;
+}
+
+describe("HTF sweep + CISD engine", () => {
+  const bars = walk(4000);
+  const full = computeHtfSweepCisd(bars, 60);
+
+  it("pairs the HTF with the chart timeframe as the original does", () => {
+    expect([autoHtf(30), autoHtf(60), autoHtf(180), autoHtf(300), autoHtf(900), autoHtf(3600), autoHtf(14400), autoHtf(86400)]).toEqual([5, 15, 30, 60, 240, "D", "W", "M"]);
+    expect(full.htfMinutes).toBe(15);
+  });
+
+  it("finds setups on a long series and keeps the level order valid for longs and shorts", () => {
+    expect(full.setups.length).toBeGreaterThan(3);
+    for (const s of full.setups) {
+      if (s.dir === 1) expect(s.stop < s.entry && s.entry < s.tp1 && s.tp1 < s.tp2 && s.tp2 < s.tp3).toBe(true);
+      else expect(s.stop > s.entry && s.entry > s.tp1 && s.tp1 > s.tp2 && s.tp2 > s.tp3).toBe(true);
+      expect(s.score).toBeGreaterThanOrEqual(0);
+      expect(s.score).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it("marks BUY and SELL only at real entries, and every entry has a matching order or market setup", () => {
+    const entries = full.events.filter(e => e.type === "buy" || e.type === "sell");
+    expect(entries.length).toBeGreaterThan(0);
+    for (const e of entries) expect(full.setups.some(s => s.id === e.id && s.dir === e.dir)).toBe(true);
+    expect(entries.every(e => (e.type === "buy") === (e.dir === 1))).toBe(true);
+  });
+
+  it("does not look ahead: a prefix of the bars reproduces the same earlier events", () => {
+    const cut = 2500, part = computeHtfSweepCisd(bars.slice(0, cut), 60);
+    const early = full.events.filter(e => e.index < cut - 1).map(e => [e.type, e.index, e.id, e.price]);
+    expect(part.events.filter(e => e.index < cut - 1).map(e => [e.type, e.index, e.id, e.price])).toEqual(early);
+  });
+
+  it("keeps statistics consistent with the closed trades", () => {
+    const closes = full.events.filter(e => e.r !== undefined);
+    expect(full.stats.trades).toBe(closes.length);
+    expect(full.stats.netR).toBeCloseTo(closes.reduce((s, e) => s + (e.r ?? 0), 0), 9);
+    expect(full.stats.wins + full.stats.losses).toBe(full.stats.trades);
+  });
+
+  it("is deterministic and survives empty and tiny inputs", () => {
+    expect(computeHtfSweepCisd(bars, 60).events).toEqual(full.events);
+    expect(computeHtfSweepCisd([], 60).stage).toBe("Waiting for an HTF trigger");
+    expect(computeHtfSweepCisd(bars.slice(0, 5), 60).events).toEqual([]);
+  });
+
+  it("market entry mode enters on the signal bar", () => {
+    const market = computeHtfSweepCisd(bars, 60, { entryMode: "Market" });
+    expect(market.events.some(e => e.type === "order")).toBe(false);
+    expect(market.events.some(e => e.type === "buy" || e.type === "sell")).toBe(true);
+  });
+});
