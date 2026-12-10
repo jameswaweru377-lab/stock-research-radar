@@ -38,6 +38,7 @@ CONCEPTS = {
     "InterestAndDebtExpense": ("us-gaap", "USD", "flow"),
     "NetCashProvidedByUsedInOperatingActivities": ("us-gaap", "USD", "flow"),
     "RevenueFromContractWithCustomerExcludingAssessedTax": ("us-gaap", "USD", "flow"),
+    "RevenueFromContractWithCustomerIncludingAssessedTax": ("us-gaap", "USD", "flow"),
     "Revenues": ("us-gaap", "USD", "flow"),
     "SalesRevenueNet": ("us-gaap", "USD", "flow"),
     "EntityCommonStockSharesOutstanding": ("dei", "shares", "instant"),
@@ -49,7 +50,8 @@ CONCEPTS = {
 STALE_DAYS = 460  # a value whose period ended more than ~15 months before the as-of date is not "current"
 NET_INCOME_TAGS = ("NetIncomeLoss", "ProfitLoss")
 CFO_TAGS = ("NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations")
-REVENUE_TAGS = ("RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet")
+REVENUE_TAGS = ("RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet",
+                "RevenueFromContractWithCustomerIncludingAssessedTax")  # refiners report revenue including excise taxes
 COST_TAGS = ("CostOfRevenue", "CostOfGoodsAndServicesSold")
 INTEREST_TAGS = ("InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt", "InterestAndDebtExpense")
 FEATURES = (
