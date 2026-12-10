@@ -14,6 +14,12 @@ class EwomLive(unittest.TestCase):
         self.assertAlmostEqual(live.focused_score({"gross_profitability": 0.2, "share_growth": 0.6, "accruals": 0.9}), 0.4)
         self.assertIsNone(live.focused_score({"gross_profitability": 0.2, "accruals": 0.9}))
 
+    def test_funds_are_left_out(self):
+        self.assertTrue(live.is_fund({"sic": "6221", "name": "Grayscale Bitcoin Trust"}))
+        self.assertTrue(live.is_fund({"sic": "1311", "name": "Bitwise Ethereum ETF"}))
+        self.assertFalse(live.is_fund({"sic": "6022", "name": "Northern Trust Corp"}))
+        self.assertFalse(live.is_fund({"sic": "1311", "name": "APA Corp"}))
+
     def test_percentiles(self):
         self.assertEqual(live.percentiles({"A": 1.0, "B": 2.0, "C": None, "D": 3.0}), {"A": 0, "B": 50, "C": None, "D": 100})
 
