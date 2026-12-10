@@ -41,7 +41,14 @@ CONCEPTS = {
     "Revenues": ("us-gaap", "USD", "flow"),
     "SalesRevenueNet": ("us-gaap", "USD", "flow"),
     "EntityCommonStockSharesOutstanding": ("dei", "shares", "instant"),
+    "ProfitLoss": ("us-gaap", "USD", "flow"),
+    "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations": ("us-gaap", "USD", "flow"),
+    "LiabilitiesAndStockholdersEquity": ("us-gaap", "USD", "instant"),
+    "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest": ("us-gaap", "USD", "instant"),
 }
+STALE_DAYS = 460  # a value whose period ended more than ~15 months before the as-of date is not "current"
+NET_INCOME_TAGS = ("NetIncomeLoss", "ProfitLoss")
+CFO_TAGS = ("NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations")
 REVENUE_TAGS = ("RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet")
 COST_TAGS = ("CostOfRevenue", "CostOfGoodsAndServicesSold")
 INTEREST_TAGS = ("InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt", "InterestAndDebtExpense")
@@ -155,34 +162,32 @@ class Panel:
             latest[(row["concept"], row["start"], row["end"])] = row
         return latest
 
-    def _duration_facts(self, known, tags):
-        for tag in tags:
-            found = {(k[1], k[2]): r for k, r in known.items() if k[0] == tag}
-            if found:
-                return found
-        return {}
-
-    def ttm(self, known, tags):
+    def ttm(self, known, tags, asof):
         """Trailing-twelve-month flow: annual value, rolled forward with year-to-date figures.
 
         TTM = FY + YTD(current) - YTD(prior year), using the newest period the filings support.
+        Each tag is tried and the one with the newest period wins, so a company that switched tags
+        is not read from a stale old tag. Periods ending over STALE_DAYS before `asof` are ignored.
         Returns (value, period_end) or None.
         """
-        facts = self._duration_facts(known, tags)
-        annual = {k: r for k, r in facts.items() if 350 <= (k[1] - k[0]).days <= 380}
-        if not annual:
-            return None
-        (a_start, a_end), a_row = max(annual.items(), key=lambda kv: kv[0][1])
-        best = (a_row["value"], a_end)
-        for (s, e), row in facts.items():
-            if e <= a_end or not (60 <= (e - s).days < 350) or abs((s - a_end).days) > 7:
+        candidates = []
+        for tag in tags:
+            facts = {(k[1], k[2]): r for k, r in known.items() if k[0] == tag}
+            annual = {k: r for k, r in facts.items() if 350 <= (k[1] - k[0]).days <= 380}
+            if not annual:
                 continue
-            for (ps, pe), prior in facts.items():
-                if (abs((pe - e).days - -365) <= 7 and abs((ps - a_start).days) <= 7
-                        and abs((pe - ps).days - (e - s).days) <= 7):
-                    if e > best[1]:
+            (a_start, a_end), a_row = max(annual.items(), key=lambda kv: kv[0][1])
+            best = (a_row["value"], a_end)
+            for (s, e), row in facts.items():
+                if e <= a_end or not (60 <= (e - s).days < 350) or abs((s - a_end).days) > 7:
+                    continue
+                for (ps, pe), prior in facts.items():
+                    if (abs((pe - e).days + 365) <= 7 and abs((ps - a_start).days) <= 7
+                            and abs((pe - ps).days - (e - s).days) <= 7 and e > best[1]):
                         best = (a_row["value"] + row["value"] - prior["value"], e)
-        return best
+            if (asof - best[1]).days <= STALE_DAYS:
+                candidates.append(best)
+        return max(candidates, key=lambda c: c[1]) if candidates else None
 
     def instant(self, known, concept, on_or_before=None):
         rows = [(k[2], r) for k, r in known.items() if k[0] == concept
@@ -213,33 +218,61 @@ class Panel:
         if assets is None or assets[0] <= 0:
             return out
         a_now, a_end = assets
-        gross = self.ttm(known, ("GrossProfit",))
+        if (asof - a_end).days > STALE_DAYS:
+            return out
+        gross = self.ttm(known, ("GrossProfit",), asof)
         if gross is None:
-            rev, cost = self.ttm(known, REVENUE_TAGS), self.ttm(known, COST_TAGS)
+            rev, cost = self.ttm(known, REVENUE_TAGS, asof), self.ttm(known, COST_TAGS, asof)
             gross = (rev[0] - cost[0], rev[1]) if rev and cost and rev[1] == cost[1] else None
         if gross is not None:
             out["gross_profitability"] = float(gross[0] / a_now)
-        op = self.ttm(known, ("OperatingIncomeLoss",))
+        op = self.ttm(known, ("OperatingIncomeLoss",), asof)
         if op is not None:
             out["operating_profitability"] = float(op[0] / a_now)
-        ni, cfo = self.ttm(known, ("NetIncomeLoss",)), self.ttm(known, ("NetCashProvidedByUsedInOperatingActivities",))
+        ni, cfo = self.ttm(known, NET_INCOME_TAGS, asof), self.ttm(known, CFO_TAGS, asof)
         if ni is not None and cfo is not None and ni[1] == cfo[1]:
             out["accruals"] = float((ni[0] - cfo[0]) / a_now)
         year_ago = self.instant(known, "Assets", a_end - timedelta(days=358))
         if year_ago is not None and year_ago[0] > 0 and 340 <= (a_end - year_ago[1]).days <= 390:
             out["asset_growth"] = float(a_now / year_ago[0] - 1)
         liabilities = self.instant(known, "Liabilities")
-        if liabilities is not None:
-            out["leverage"] = float(liabilities[0] / a_now)
+        if liabilities is not None and liabilities[1] == a_end:
+            liab = liabilities[0]
+        else:  # some filers (e.g. Coca-Cola) report no total: derive it from the balance-sheet identity
+            total = self.instant(known, "LiabilitiesAndStockholdersEquity")
+            equity = (self.instant(known, "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest")
+                      or self.instant(known, "StockholdersEquity"))
+            liab = total[0] - equity[0] if total and equity and total[1] == equity[1] == a_end else None
+        if liab is not None:
+            out["leverage"] = float(liab / a_now)
         shares = self.instant(known, "EntityCommonStockSharesOutstanding")
         old_shares = self.instant(known, "EntityCommonStockSharesOutstanding",
                                   shares[1] - timedelta(days=330)) if shares else None
         if shares and old_shares and old_shares[0] > 0 and 300 <= (shares[1] - old_shares[1]).days <= 460:
             out["share_growth"] = float(shares[0] / old_shares[0] - 1)
-        interest = self.ttm(known, INTEREST_TAGS)
+        interest = self.ttm(known, INTEREST_TAGS, asof)
         if interest is not None and op is not None and op[0] > 0:
             out["interest_burden"] = float(abs(interest[0]) / op[0])
         return out
+
+
+def diagnose(cik, payload, filings):
+    """Why a company produced no facts: counts of raw items and how many were dropped, and why."""
+    counts = {"filings": len(filings), "raw_items": 0, "no_matching_filing": 0, "form_mismatch": 0, "kept": 0}
+    sample = []
+    for concept, (taxonomy, unit, _) in CONCEPTS.items():
+        for item in payload.get("facts", {}).get(taxonomy, {}).get(concept, {}).get("units", {}).get(unit, []):
+            counts["raw_items"] += 1
+            filing = filings.get(item.get("accn"))
+            if filing is None:
+                counts["no_matching_filing"] += 1
+                if len(sample) < 3:
+                    sample.append({"concept": concept, "accn": item.get("accn"), "form": item.get("form")})
+            elif item.get("form") != filing["form"]:
+                counts["form_mismatch"] += 1
+            else:
+                counts["kept"] += 1
+    return {**counts, "unmatched_sample": sample, "submission_forms_sample": sorted({f["form"] for f in filings.values()})[:8]}
 
 
 def panel_for(cik, submissions_zip, facts_zip):

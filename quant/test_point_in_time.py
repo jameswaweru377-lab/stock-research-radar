@@ -134,6 +134,33 @@ class PointInTimeTests(unittest.TestCase):
         self.assertEqual(new_york_date(datetime(2022, 11, 6, 4, 30, tzinfo=timezone.utc)), date(2022, 11, 6))
         self.assertEqual(new_york_date(datetime(2022, 11, 6, 5, 30, tzinfo=timezone.utc)), date(2022, 11, 6))
 
+    def test_stale_tag_is_ignored_and_newer_fallback_tag_wins(self):
+        # Net income last reported under the old tag in 2011; a newer ProfitLoss tag is current.
+        extra = [
+            ("NetIncomeLoss", [usd(accn(1), "10-K", "2011-12-31", 5, "2011-01-01")]),
+            ("ProfitLoss", [usd(accn(3), "10-K", "2022-12-31", 120, "2022-01-01")]),
+            ("NetCashProvidedByUsedInOperatingActivities", [usd(accn(3), "10-K", "2022-12-31", 140, "2022-01-01")]),
+        ]
+        base = build()
+        out = build(extra).features(date(2023, 3, 1))
+        self.assertAlmostEqual(out["accruals"], (120 - 140) / 1200)
+        # Only a stale value exists: no number, not a wrong one.
+        stale = Panel(fact_rows(CIK, {"cik": 1, "facts": {"us-gaap": {
+            "Assets": {"units": {"USD": [usd(accn(3), "10-K", "2022-12-31", 1200)]}},
+            "OperatingIncomeLoss": {"units": {"USD": [usd(accn(1), "10-K", "2011-12-31", 100, "2011-01-01")]}},
+        }}}, filings_from_submissions(CIK, submissions([(1, "10-K", "2012-02-10T21:30:00.000Z"),
+                                                         (3, "10-K", "2023-02-09T14:00:00.000Z")]))))
+        self.assertIsNone(stale.features(date(2023, 3, 1))["operating_profitability"])
+        self.assertIsNotNone(base.features(date(2023, 3, 1)))
+
+    def test_leverage_is_derived_when_total_liabilities_is_not_reported(self):
+        extra = [("LiabilitiesAndStockholdersEquity", [usd(accn(3), "10-K", "2022-12-31", 1200)]),
+                 ("StockholdersEquity", [usd(accn(3), "10-K", "2022-12-31", 500)])]
+        panel = build(extra)
+        panel.rows = [r for r in panel.rows if r["concept"] != "Liabilities"]
+        panel = Panel(panel.rows)
+        self.assertAlmostEqual(panel.features(date(2023, 3, 1))["leverage"], 700 / 1200)
+
 
 if __name__ == "__main__":
     unittest.main()

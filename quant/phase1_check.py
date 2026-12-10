@@ -12,7 +12,7 @@ import os
 import time
 from urllib.request import Request, urlopen
 
-from .point_in_time import Panel, fact_rows, filings_from_submissions
+from .point_in_time import Panel, diagnose, fact_rows, filings_from_submissions
 
 TICKERS = ["AAPL", "MSFT", "JPM", "XOM", "KO", "PG", "JNJ", "WMT", "HD", "NKE",
            "F", "GE", "INTC", "CSCO", "PEP", "T", "VZ", "MCD", "COST", "CAT"]
@@ -25,10 +25,12 @@ def fetch(url, agent):
         return json.loads(response.read())
 
 
-def build_panel(cik, agent, get=fetch):
+def build_panel(cik, agent, get=fetch, with_diagnosis=False):
     submissions = get(f"https://data.sec.gov/submissions/CIK{cik}.json", agent)
     filings = filings_from_submissions(cik, submissions, lambda name: get(f"https://data.sec.gov/submissions/{name}", agent))
-    return Panel(fact_rows(cik, get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json", agent), filings))
+    payload = get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json", agent)
+    panel = Panel(fact_rows(cik, payload, filings))
+    return (panel, diagnose(cik, payload, filings)) if with_diagnosis else panel
 
 
 def main():
@@ -47,11 +49,11 @@ def main():
             result[ticker] = "ticker not found"
             continue
         try:
-            panel = build_panel(cik, agent)
+            panel, why = build_panel(cik, agent, with_diagnosis=True)
         except Exception as error:  # report and carry on; one bad company must not stop the run
             result[ticker] = f"failed: {type(error).__name__}"
             continue
-        result[ticker] = {"cik": cik, "dates": {d: {"features": panel.features(date.fromisoformat(d)),
+        result[ticker] = {"cik": cik, "diagnosis": why, "dates": {d: {"features": panel.features(date.fromisoformat(d)),
                                                     "inputs": panel.inputs(date.fromisoformat(d))} for d in DATES}}
         f = result[ticker]["dates"][DATES[-1]]["features"]
         print(ticker, {k: (None if v is None else round(v, 3)) for k, v in f.items() if k != "asof"})
