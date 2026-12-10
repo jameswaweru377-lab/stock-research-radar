@@ -11,7 +11,7 @@ import { portfolioStorageKey } from "@/lib/paper-portfolio";
 import { nightlyReportEvent, nightlyReportStorageKey, readNightlyReport } from "@/lib/nightly-report";
 import { ServerAlertSettings } from "./server-alert-settings";
 import { NotificationDeliverySettings } from "./notification-delivery-settings";
-import { ServerNotificationInbox } from "./server-notification-inbox";
+import { markServerNotifications, useServerNotifications } from "./server-notification-inbox";
 import { WebPushControls } from "./web-push-controls";
 import {ChartPriceAlertList} from "./chart-price-alerts";
 import { ResearchAlerts } from "./research-alerts";
@@ -75,12 +75,25 @@ function NoticeIcon({ kind }: { kind: InboxNotice["kind"] }) {
 
 export function NotificationCenter({ settings = false }: { settings?: boolean } = {}) {
   const { state, riskStatus, nightlyStatus, notices }: Snapshot = JSON.parse(useSyncExternalStore(subscribe, getSnapshot, () => serverSnapshot));
-  const [filter, setFilter] = useState<"all" | "research" | InboxNotice["kind"]>("all");
+  const [filter, setFilter] = useState<"all" | "alerts" | "prices" | "reports" | "research">("all");
+  const [page, setPage] = useState(0);
+  const { state: server } = useServerNotifications(page);
   const [message, setMessage] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
   const editable = state.status === "ready";
   const unread = notices.filter(notice => !state.readIds.includes(notice.id));
-  const visible = filter === "all" ? notices : notices.filter(notice => notice.kind === filter);
+  const serverUnread = server?.unread ?? 0;
+  type Item = { id: string; title: string; body: string; time: string; href: string; open: string; unread: boolean; label: string; tone: "ok" | "stale" | "error"; source: string; read: () => void };
+  const serverItems: Item[] = (server?.rows ?? []).map(row => ({ id: "s:" + row.id, title: row.title, body: row.body, time: row.created_at, href: row.url, open: "Open", unread: !row.read_at, label: "Alert", tone: "stale", source: row.data.source,
+    read: () => { void markServerNotifications(row.id).catch(() => setMessage("Read status could not be saved.")); } }));
+  const localItems: Item[] = notices.map(notice => ({ id: notice.id, title: notice.title, body: notice.detail, time: notice.asOf, href: notice.href, open: notice.kind === "risk" ? "Open paper portfolio" : notice.kind === "nightly" ? "Open nightly review" : "Open reports",
+    unread: !state.readIds.includes(notice.id), label: notice.severity === "critical" ? "Risk" : notice.severity === "attention" ? "Review" : "Report", tone: notice.severity === "critical" ? "error" : notice.severity === "attention" ? "stale" : "ok", source: notice.source, read: () => markRead([notice.id]) }));
+  const items = (filter === "alerts" ? serverItems : filter === "reports" ? localItems : [...serverItems, ...localItems]).sort((a, b) => b.time.localeCompare(a.time));
+  const totalUnread = serverUnread + unread.length;
+  function markAll() {
+    if (unread.length) markRead(unread.map(notice => notice.id));
+    if (serverUnread) void markServerNotifications().catch(() => setMessage("Read status could not be saved."));
+  }
   const riskCount = notices.filter(notice => notice.kind === "risk").length;
 
   function toggle(category: NotificationCategory, enabled: boolean) {
@@ -89,69 +102,53 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
   function markRead(ids: string[]) {
     setMessage(markNoticesRead(ids) ? "Notices marked as read." : "Read status could not be saved.");
   }
-  function refresh() {
-    window.dispatchEvent(new Event(notificationChangeEvent));
-    setMessage("Inbox refreshed.");
-  }
 
   return (
     <div className={styles.page}>
       <header className="radar-page-heading">
-        <h1>{settings ? "Notification settings" : "Notifications"}</h1>
-        {settings ? <Link className="control" href="/notifications">Back to inbox</Link> : <div className="flex flex-wrap gap-2">
-          <button type="button" className="control" onClick={refresh}>Refresh</button>
-          <Link className="control" href="/notifications/settings">Alert &amp; notification settings</Link>
+        <h1>{settings ? "Notification settings" : <>Notifications {totalUnread > 0 && <small className="muted font-normal">{totalUnread} unread</small>}</>}</h1>
+        {settings ? <Link className="control" href="/notifications">Back to notifications</Link> : <div className="flex flex-wrap gap-2">
+          <button type="button" className="control" onClick={markAll} disabled={totalUnread === 0}>Mark all read</button>
+          <Link className="control" href="/notifications/settings" aria-label="Notification settings" title="Notification settings">⚙ Settings</Link>
         </div>}
       </header>
-      {!editable && (
-        <p className={styles.notice + " panel"} role="status">{state.status === "invalid" ? "Stored notification preferences failed validation. They were not overwritten. Collection is disabled." : "Browser storage is unavailable. Local preferences and notice history cannot be saved."}</p>
+      {!editable && !settings && (
+        <p className={styles.notice + " panel"} role="status">{state.status === "invalid" ? "Saved notification preferences on this device could not be read, so they were left unchanged." : "This browser cannot save notification history on this device."}</p>
       )}
       {message && <p className={styles.message} role="status">{message}</p>}
 
       {settings&&<><ServerAlertSettings/><NotificationDeliverySettings/></>}
-      {!settings&&<ServerNotificationInbox/>}
-      {!settings&&<ChartPriceAlertList/>}
       {!settings ? <>
-        <section className={styles.inbox + " panel"} aria-labelledby="notice-heading">
-          <div className={styles.sectionHeading}>
-            <h2 id="notice-heading">Inbox <small className="muted font-normal">{unread.length} unread</small></h2>
-            <button type="button" className="control" onClick={() => markRead(unread.map(notice => notice.id))} disabled={!editable || unread.length === 0}>Mark all read</button>
-          </div>
-          <div className={styles.filters} role="group" aria-label="Filter notices">
-            {([["all", "All"], ["report", "Reports"], ["risk", "Paper risk"], ["nightly", "Nightly"], ["research", "Research changes"]] as const).map(([kind, label]) => (
+        <section className={styles.inbox + " panel"} aria-label="Notifications">
+          <div className={styles.filters} role="group" aria-label="Filter notifications">
+            {([["all", "All"], ["alerts", "Market alerts"], ["prices", "Price alerts"], ["reports", "Reports"], ["research", "Research changes"]] as const).map(([kind, label]) => (
               <button type="button" key={kind} aria-pressed={filter === kind} onClick={() => setFilter(kind)} className={styles.filter}>{label}</button>
             ))}
           </div>
-          {filter === "research" ? <ResearchAlerts mode="history"/> : visible.length ? (
+          {filter === "prices" ? <ChartPriceAlertList embedded/> : filter === "research" ? <ResearchAlerts mode="history"/> : items.length ? (
             <ul className={styles.notices}>
-              {visible.map(notice => {
-                const read = state.readIds.includes(notice.id);
-                return <li key={notice.id} data-read={read} data-severity={notice.severity}>
-                  <div className={styles.noticeIcon}><NoticeIcon kind={notice.kind} /></div>
+              {items.map(item => <li key={item.id} data-read={!item.unread} data-severity={item.tone === "error" ? "critical" : item.tone === "stale" ? "attention" : "info"}>
                   <div className={styles.noticeBody}>
                     <div className={styles.noticeMeta}>
-                      <span className="badge" data-status={notice.severity === "critical" ? "error" : notice.severity === "attention" ? "stale" : "ok"}>{notice.severity === "critical" ? "Risk control" : notice.severity === "attention" ? "Review" : "Information"}</span>
-                      {!read && <span className={styles.unread}>Unread</span>}
+                      <span className="badge" data-status={item.tone}>{item.label}</span>
+                      {item.unread && <span className={styles.unread}>Unread</span>}
+                      <time className="muted" dateTime={item.time}>{UTC.format(new Date(item.time))} UTC</time>
                     </div>
-                    <h3>{notice.title}</h3>
-                    <p>{notice.detail}</p>
-                    <div className={styles.provenance}>
-                      <span>{notice.source}</span>
-                      <time dateTime={notice.asOf}>{UTC.format(new Date(notice.asOf))} UTC</time>
-                    </div>
-                    <Link href={notice.href} className={styles.noticeLink}>Open {notice.kind === "risk" ? "paper portfolio" : notice.kind === "nightly" ? "nightly review" : "reports"} ↗</Link>
+                    <h3>{item.title}</h3>
+                    <p>{item.body}</p>
+                    <Link href={item.href} className={styles.noticeLink}>{item.open} ↗</Link>
                   </div>
-                  {!read && <button className="control" type="button" onClick={() => markRead([notice.id])} disabled={!editable} aria-label={"Mark " + notice.title + " read"}>Read</button>}
-                </li>;
-              })}
+                  {item.unread && <button className="control" type="button" onClick={item.read} aria-label={"Mark " + item.title + " read"}>Read</button>}
+                </li>)}
             </ul>
           ) : (
             <div className={styles.empty}>
               <span className={styles.emptyIcon}><NoticeIcon kind="report" /></span>
-              <h3>No notices in this view</h3>
-
+              <h3>{server === undefined && filter !== "reports" ? "Loading notifications…" : "You're all caught up"}</h3>
+              <p className="muted">Alerts about your watchlist, big movers and upcoming events will show up here.</p>
             </div>
           )}
+          {filter !== "prices" && filter !== "research" && filter !== "reports" && server?.rows.length === 25 && <div className="flex gap-2 pt-3"><button className="control" type="button" onClick={() => setPage(p => p + 1)}>Older</button>{page > 0 && <button className="control" type="button" onClick={() => setPage(p => p - 1)}>Newer</button>}</div>}
           </section>
           {filter === "all" && <ResearchAlerts mode="history" hideEmpty/>}
           </> : <>

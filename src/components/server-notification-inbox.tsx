@@ -1,10 +1,11 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
-type Row={id:string;title:string;body:string;url:string;created_at:string;read_at:string|null;telegram_status?:string|null;push_status?:string|null;data:{source:string;asOf:string}};
-const event="radar:server-notifications";
+export type ServerRow={id:string;title:string;body:string;url:string;created_at:string;read_at:string|null;telegram_status?:string|null;push_status?:string|null;data:{source:string;asOf:string}};
+export const serverNotificationEvent="radar:server-notifications";
+const event=serverNotificationEvent;
 export function useServerNotifications(page=0){
- const [state,setState]=useState<{rows:Row[];unread:number}|null>(null);
+ const [state,setState]=useState<{rows:ServerRow[];unread:number}|null|undefined>(undefined);
  const refresh=useCallback(async()=>{
   if(document.hidden)return;
   try{const r=await fetch("/api/account/notifications?page="+page,{cache:"no-store"});if(!r.ok){await r.body?.cancel().catch(()=>{});throw Error();}const data=await r.json();if(!Array.isArray(data.rows)||!Number.isInteger(data.unread))throw Error();setState(data)}catch{setState(null)}
@@ -20,6 +21,12 @@ export function useServerNotifications(page=0){
 export function NotificationBadge(){
  const {state}=useServerNotifications();
  return state&&state.unread>0?<span aria-label={state.unread+" unread"} style={{position:"absolute",top:0,right:0,minWidth:16,height:16,borderRadius:12,background:"#dc2626",color:"white",fontSize:10,textAlign:"center",lineHeight:"16px"}}>{state.unread>99?"99+":state.unread}</span>:null;
+}
+/** Mark one server notification (or all of them) read. */
+export async function markServerNotifications(id?:string){
+ const r=await fetch("/api/account/notifications",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(id?{action:"read",id}:{action:"read-all"})});
+ if(!r.ok){await r.body?.cancel().catch(()=>{});throw Error("Read status unavailable");}
+ window.dispatchEvent(new Event(event));
 }
 export function ServerNotificationInbox(){
  const [page,setPage]=useState(0),[error,setError]=useState("");
