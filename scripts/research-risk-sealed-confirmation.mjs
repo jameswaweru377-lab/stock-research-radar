@@ -215,7 +215,8 @@ if (process.argv.includes("--self-test")) {
   console.log(`PASS: 3 frozen rules, primary = extra dip at 15 min, Bonferroni over ${TESTS} (grid ${GRID_HASH})`);
 } else {
   let root = workerRoot(); assert(root, "Supply cache root, e.g. node scripts/research-risk-variant-sweep.mjs \"%USERPROFILE%\\radar-research-cache\"");
-  assert(process.argv.includes("--unseal"), "This reads the sealed 2024–2025 years. Run once, on purpose, with --unseal");
+  // Worker threads do not receive command-line flags; the main thread checks --unseal before starting them.
+  assert(!isMainThread || process.argv.includes("--unseal"), "This reads the sealed 2024–2025 years. Run once, on purpose, with --unseal");
   let manifest = JSON.parse(await fs.readFile(new URL("./sip-four-year-pit-manifest.json", import.meta.url)));
   let symbols = manifest.selection.map(x => x.symbol).filter(s => !RESEARCH_EXCLUDED.has(s) && s !== "SPY");
   let only = process.argv.find(a => a.startsWith("--only="));
