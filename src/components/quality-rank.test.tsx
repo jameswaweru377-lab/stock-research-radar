@@ -1,16 +1,17 @@
 import {expect,it} from "vitest";
 import {renderToStaticMarkup} from "react-dom/server";
 import {QualityRankCard} from "./quality-rank";
-const base={asof:"2026-11-30",month:"2026-11",stocks:1950,tier:"Supported by our data",signalLabels:{gross_profitability:"Gross profit vs assets",accruals:"Profit backed by cash (low accruals)"},forward:{score:{n:11,mean:0.03,t:2.1,right_direction:8},months:[]}};
+const base={asof:"2026-11-30",month:"2026-11",stocks:1950,tier:"Supported by our data",signalLabels:{profitability:"Profit vs assets",value:"Value (earnings vs price)",growth:"Revenue growth"},forward:{top20:{n:11,mean:0.014,t:1.2,right_direction:8},months:[]}};
 it("shows the rank, its parts, the evidence tier and the forward check",()=>{
- const html=renderToStaticMarkup(<QualityRankCard data={{...base,row:{score:78,industry:"Pharmaceutical Products",signals:{gross_profitability:0.9}}}}/>);
+ const html=renderToStaticMarkup(<QualityRankCard data={{...base,row:{score:78,industry:"Pharmaceutical Products",signals:{profitability:0.9,value:0.5},raw:{pe:14.2,revenue_growth:0.12,trend_12_1:0.3,op_margin_on_assets:0.1}}}}/>);
  expect(html).toContain(">78</strong>");
- expect(html).toContain("Better than 78% of 1,950 US stocks");
+ expect(html).toContain("Better than 78% of 1,950 profitable US companies");
+ expect(html).toContain("P/E 14.2");expect(html).toContain("+12%");
  expect(html).toContain("Evidence: Supported by our data");
  expect(html).toContain("Not available");
- expect(html).toContain("right direction in 8 of 11");
+ expect(html).toContain("beat the average stock in 8 of 11 months");
  expect(html).not.toMatch(/\bBUY\b|\bSELL\b/);
 });
 it("explains when a stock is not ranked",()=>{
- expect(renderToStaticMarkup(<QualityRankCard data={{...base,row:null}}/>)).toContain("Not ranked this month");
+ expect(renderToStaticMarkup(<QualityRankCard data={{...base,row:null,reason:"Loss-making over the last 12 months"}}/>)).toContain("Not ranked this month: loss-making over the last 12 months.");
 });

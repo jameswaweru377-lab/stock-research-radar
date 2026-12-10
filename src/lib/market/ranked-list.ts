@@ -1,9 +1,9 @@
 import type {QualityListRow} from "./listing-snapshot.server";
 
 export const RANKED_PAGE_SIZE=50;
-export type RankedSort="score"|"change"|"price"|"profit"|"shares"|"trend"|"symbol";
+export type RankedSort="score"|"change"|"price"|"profit"|"growth"|"pe"|"trend"|"shares"|"symbol";
 export type RankedQuery={q:string;industry:string;min:number;sort:RankedSort;dir:"asc"|"desc";page:number};
-const sorts:readonly RankedSort[]=["score","change","price","profit","shares","trend","symbol"];
+const sorts:readonly RankedSort[]=["score","change","price","profit","growth","pe","trend","shares","symbol"];
 const one=(v:string|string[]|undefined)=>Array.isArray(v)?v[0]:v;
 
 export function parseRankedQuery(raw:Record<string,string|string[]|undefined>):RankedQuery{
@@ -12,9 +12,9 @@ export function parseRankedQuery(raw:Record<string,string|string[]|undefined>):R
   sort:sorts.includes(sort as RankedSort)?sort as RankedSort:"score",dir:one(raw.dir)==="asc"?"asc":"desc",page:Number.isInteger(page)&&page>0&&page<10000?page:1};
 }
 
-/** Profit = average of gross and operating profitability ranks (within industry). */
-export const profitRank=(r:QualityListRow)=>{const v=[r.signals.gross_profitability,r.signals.operating_profitability].filter((x):x is number=>typeof x==="number");return v.length?v.reduce((a,b)=>a+b,0)/v.length:null;};
-const value=(r:QualityListRow,sort:RankedSort):number|string|null=>sort==="score"?r.score:sort==="change"?r.change:sort==="price"?r.price:sort==="profit"?profitRank(r):sort==="shares"?r.signals.share_growth??null:sort==="trend"?r.signals.industry_momentum??null:r.symbol;
+const value=(r:QualityListRow,sort:RankedSort):number|string|null=>sort==="score"?r.score:sort==="change"?r.change:sort==="price"?r.price
+ :sort==="profit"?r.signals.profitability??null:sort==="growth"?r.raw?.revenue_growth??null:sort==="pe"?r.raw?.pe??null
+ :sort==="trend"?r.raw?.trend_12_1??null:sort==="shares"?r.signals.shares??null:r.symbol;
 
 /** Filter, sort and page; the overall position (#) always comes from the quality rank. */
 export function rankedPage(rows:QualityListRow[],q:RankedQuery){
