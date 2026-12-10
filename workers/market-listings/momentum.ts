@@ -71,14 +71,15 @@ export async function buildMomentum(env:Env,bucket:SnapshotBucket,now:Date,fetch
  const sessionEnd=new Date(Date.parse(catalog.session+"T23:59:00Z")).toISOString();
  const start=new Date(Date.parse(catalog.session+"T00:00:00Z")-380*86400000).toISOString();
  const {file:q,error:qualityError}=await quality(env,bucket,now,fetcher);
- const evaluated:{row:(typeof universe)[number];m:NonNullable<ReturnType<typeof momentumMetrics>>;quality:MomentumQuality}[]=[];
+ const evaluated:{row:(typeof universe)[number];m:NonNullable<ReturnType<typeof momentumMetrics>>;quality:MomentumQuality;avgVolume20:number|null}[]=[];
  const bySymbol=new Map(universe.map(r=>[r.symbol,r]));
  const {requests,seen}=await dailyBars(env,universe.map(r=>r.symbol),start,sessionEnd,fetcher,bars=>{
   for(const [symbol,list] of bars){
    const row=bySymbol.get(symbol);if(!row)continue;
    const m=momentumMetrics(list);if(!m)continue;
    const quality=q?.byTicker[symbol]??unknownQuality;
-   if(passesMomentum(m,row.session!.close,quality))evaluated.push({row,m,quality});
+   const v=list.slice(-20).map(b=>b.v),avgVolume20=v.length===20&&v.every(x=>Number.isFinite(x)&&x>=0)?v.reduce((s,x)=>s+x,0)/20:null;
+   if(passesMomentum(m,row.session!.close,quality))evaluated.push({row,m,quality,avgVolume20});
   }
  });
  // Market trend: S&P 500 (SPY) against its 200-day average, from the same daily bars.
@@ -87,8 +88,8 @@ export async function buildMomentum(env:Env,bucket:SnapshotBucket,now:Date,fetch
  const scored=scoreLeaders(evaluated).sort((a,b)=>b.score-a.score).slice(0,250);
  const file:MomentumLeadersFile={version:1,session:catalog.session,generatedAt:now.toISOString(),universe:universe.length,evaluated:seen,passed:evaluated.length,
   qualitySource:q?q.source+" · quarters "+q.quarters.join(", "):null,qualityError:q?null:qualityError,source,market,
-  rows:scored.map(({row,m,quality,score})=>({symbol:row.symbol,name:row.name,sector:row.sector??null,price:row.session!.close,change1d:row.session!.change,dollarVolume:row.session!.close*row.session!.volume,
-   r12_1:m.r12_1,r6:m.r6,r3:m.r3,r1:m.r1,fromHigh:m.fromHigh,drawdown6m:m.drawdown6m,upMonths:m.upMonths,smoothness:m.smoothness,volatility:m.volatility,aboveTrend:m.aboveTrend,jumpShare:m.jumpShare==null?null:Math.round(m.jumpShare*100)/100,score,quality,sparkline:m.sparkline.map(x=>Math.round(x*100)/100)}))};
+  rows:scored.map(({row,m,quality,score,avgVolume20})=>({symbol:row.symbol,name:row.name,sector:row.sector??null,price:row.session!.close,change1d:row.session!.change,dollarVolume:row.session!.close*row.session!.volume,
+   r12_1:m.r12_1,r6:m.r6,r3:m.r3,r1:m.r1,fromHigh:m.fromHigh,drawdown6m:m.drawdown6m,upMonths:m.upMonths,smoothness:m.smoothness,volatility:m.volatility,aboveTrend:m.aboveTrend,jumpShare:m.jumpShare==null?null:Math.round(m.jumpShare*100)/100,avgVolume20:avgVolume20==null?null:Math.round(avgVolume20),score,quality,sparkline:m.sparkline.map(x=>Math.round(x*100)/100)}))};
  await writeJson(bucket,latestKey,file,{session:catalog.session,quality:q?"2":"0",builtAt:now.toISOString()});
  return {session:catalog.session,universe:universe.length,evaluated:seen,passed:evaluated.length,requests,quality:!!q};
 }
