@@ -76,6 +76,13 @@ export function verifyLookup(data,search,expected,{secEnabled=true}={}){
  if(!secEnabled&&(found.cik||data.peers.some(peer=>peer.cik)))throw Error("SEC association unexpectedly exposed in disabled mode");
  return {lookupVersion:2,quoteParity:true,secAssociation:secEnabled,peerCount:data.peers.length};
 }
+/** Rebuild today's momentum list now and print what came out (no secrets printed). */
+async function rebuildMomentum(){
+ const r=await fetch(origin+"/momentum/rebuild",{method:"POST",headers:{Authorization:"Bearer "+token("MARKET_LISTINGS_REFRESH_TOKEN")},redirect:"error",signal:AbortSignal.timeout(300000)});
+ const body=await r.json().catch(()=>({status:"unreadable"}));
+ console.log(JSON.stringify({momentum:body}));
+ if(!r.ok||body.status!=="built")throw Error("Momentum rebuild did not complete");
+}
 async function bootstrap(){
  const refresh=token("MARKET_LISTINGS_REFRESH_TOKEN"),health=token("MARKET_LISTINGS_HEALTH_TOKEN");
  const expected=lastCompletedSipSession(new Date());if(!expected)throw Error("Expected session unavailable");
@@ -102,6 +109,6 @@ async function bootstrap(){
  throw Error("Snapshot never became ready");
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- try{if(process.argv.includes("--prepare"))await prepare();else if(process.argv.includes("--deploy"))deploy();else await bootstrap();}
+ try{if(process.argv.includes("--momentum"))await rebuildMomentum();else if(process.argv.includes("--prepare"))await prepare();else if(process.argv.includes("--deploy"))deploy();else await bootstrap();}
  catch(error){console.error(error.message);process.exitCode=1;}
 }

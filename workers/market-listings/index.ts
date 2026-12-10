@@ -39,6 +39,13 @@ const worker = {
    if(!authorized(request,env.MARKET_LISTINGS_REFRESH_TOKEN))return json({status:"unauthorized"},401);
    try{return json(await refresh(env));}catch(error){console.error("market-listings refresh failed",error instanceof Error?error.message:"Unknown error");return json({status:"unavailable"},503);}
   }
+  // Owner-triggered rebuild of today's momentum list (same token as /refresh), used by the deploy workflow.
+  if(url.pathname==="/momentum/rebuild"&&request.method==="POST"){
+   if(!authorized(request,env.MARKET_LISTINGS_REFRESH_TOKEN))return json({status:"unauthorized"},401);
+   try{const result=await buildMomentum(env,env.LISTINGS,new Date(),fetch,true);const file=await readMomentum(env.LISTINGS);
+    return json({status:result?"built":"unavailable",...result,qualitySource:file?.qualitySource??null,qualityError:file?.qualityError??null,profitable:file?.rows.filter(r=>r.quality.profitable===true).length??0,loss:file?.rows.filter(r=>r.quality.profitable===false).length??0,unknown:file?.rows.filter(r=>r.quality.profitable===null).length??0});}
+   catch(error){return json({status:"failed",reason:error instanceof Error?error.message.slice(0,160):"Unknown error"},500);}
+  }
   if(url.pathname!=="/listings"||request.method!=="GET")return json({status:"not found"},404);
   if(!authorized(request,env.MARKET_LISTINGS_HEALTH_TOKEN))return json({status:"unauthorized"},401);
   try{const result=(isPhase(url.searchParams.get("mode"))?await readExtended(env.LISTINGS,url.searchParams):await readSnapshot(env.LISTINGS,url.searchParams,secAssociationsEnabled(env)));return result?json(result):json({status:"unavailable"},503);}

@@ -63,10 +63,10 @@ export function needsProfitRebuild(env:{SEC_USER_AGENT?:string},meta:Record<stri
 }
 
 /** Once per completed session: rank long-term momentum leaders and save them to R2. */
-export async function buildMomentum(env:Env,bucket:SnapshotBucket,now:Date,fetcher:typeof fetch=fetch){
+export async function buildMomentum(env:Env,bucket:SnapshotBucket,now:Date,fetcher:typeof fetch=fetch,force=false){
  const catalog=await readRegularCatalog(bucket);if(!catalog)return null;
  const previous=await bucket.head(latestKey);
- if(previous?.customMetadata?.session===catalog.session&&!needsProfitRebuild(env,previous.customMetadata,now))return null;
+ if(!force&&previous?.customMetadata?.session===catalog.session&&!needsProfitRebuild(env,previous.customMetadata,now))return null;
  const universe=momentumUniverse(catalog.rows);
  const sessionEnd=new Date(Date.parse(catalog.session+"T23:59:00Z")).toISOString();
  const start=new Date(Date.parse(catalog.session+"T00:00:00Z")-380*86400000).toISOString();
