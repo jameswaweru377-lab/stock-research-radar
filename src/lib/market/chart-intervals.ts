@@ -7,6 +7,13 @@ export const chartGroups = [
  {label:"Days",items:["1d","2d","1w","1mo"]},
  {label:"Price ranges (USD cents)",items:["1R","10R","100R","1000R"]},
 ] as const;
+export function chartIntervalLabel(interval: string) {
+ const match = /^(\d+)(mo|[smhdwTR])$/.exec(interval);
+ if (!match) return interval;
+ const [, count, unit] = match;
+ const labels: Record<string,string> = { s:"second", m:"minute", h:"hour", d:"day", w:"week", mo:"month", T:"tick", R:"cent range" };
+ return count + " " + labels[unit] + (count === "1" ? "" : "s");
+}
 export const validInterval=(v:string)=>chartGroups.some(g=>(g.items as readonly string[]).includes(v));
 export type ChartBar={timestamp:string;open:number;high:number;low:number;close:number;volume:number;quoteUpdates?:number;vwap?:number};
 export type ChartTrade={t:string;p:number;s:number};

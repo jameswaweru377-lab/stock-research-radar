@@ -562,3 +562,91 @@
 .radar-map-level:hover,.radar-map-level:focus-within { z-index:12; }
 .radar-full-chart .radar-volume-legend.radar-map-volume-row { height:auto; min-height:22px; }
 .radar-map-level [role="tooltip"] { left:auto; right:0; top:auto; bottom:100%; }
+
+.radar-shell[data-chart-shell="true"] > .sage-content {
+  margin:0;
+  padding:0;
+  height:100dvh;
+}
+.radar-full-chart .radar-chart-panel:fullscreen { background:var(--panel); }
+.radar-full-chart .radar-compact-toolbar .terminal-dropdown-menu {
+  inset:calc(100% + 3px) auto auto 0;
+  min-width:158px;
+  max-height:min(70dvh,520px);
+  overflow-y:auto;
+  border-radius:5px;
+  box-shadow:none;
+  overscroll-behavior:contain;
+}
+.radar-full-chart .radar-compact-toolbar .terminal-dropdown-menu button { justify-content:flex-start; }
+.radar-full-chart .terminal-dropdown-menu button[aria-checked="true"],
+.radar-full-chart .radar-chart-icon-rail button[aria-expanded="true"] {
+  background:var(--surface);
+  color:var(--ink);
+  box-shadow:inset 2px 0 var(--ink);
+}
+.radar-full-chart .terminal-dropdown-group { padding:10px 8px 4px; color:var(--sub); font-size:11px; }
+.radar-full-chart .radar-exit-chart { font-size:22px; }
+.radar-active-panel-header {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  min-height:42px;
+  padding:0 10px;
+  border-bottom:1px solid var(--line);
+}
+.radar-active-panel-header h2 { font-size:14px; font-weight:650; }
+.radar-active-panel-header button { min-width:38px; height:38px; font-size:21px; }
+.radar-full-chart .radar-research-widget > .radar-widget-watch { flex:1; min-height:0; }
+.radar-full-chart .radar-research-widget > .radar-widget-detail-body { min-height:0; overscroll-behavior:contain; }
+
+.radar-study-dialog {
+  inset:0;
+  margin:auto;
+  padding:0;
+  width:min(610px,calc(100vw - 24px));
+  max-height:calc(100dvh - 24px);
+  color:var(--ink);
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:8px;
+}
+.radar-study-dialog::backdrop { background:#0008; }
+.radar-study-content { padding:16px; }
+.radar-study-content header { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.radar-study-content h2 { font-size:18px; font-weight:650; }
+.radar-study-content header button { min-width:40px; min-height:40px; font-size:22px; }
+.radar-study-content input { width:100%; height:40px; margin:8px 0 12px; border:1px solid var(--line); background:var(--surface); padding:0 10px; border-radius:5px; }
+.radar-study-browser { display:grid; grid-template-columns:140px minmax(0,1fr); min-height:0; }
+.radar-study-browser nav { display:flex; flex-direction:column; border-right:1px solid var(--line); padding-right:8px; }
+.radar-study-results { height:min(330px,48dvh); overflow:auto; padding-left:8px; overscroll-behavior:contain; }
+.radar-study-results p { padding:10px; color:var(--sub); }
+.radar-study-browser button { display:flex; align-items:center; text-align:left; gap:8px; width:100%; min-height:38px; padding:6px 8px; border-radius:4px; font-size:13px; }
+.radar-study-browser button:is(:hover,[aria-pressed="true"]) { background:var(--surface); }
+.radar-study-browser button[aria-pressed="true"] { box-shadow:inset 2px 0 var(--ink); }
+.radar-study-results button > span:nth-child(2) { flex:1; }
+.radar-study-results small { display:block; color:var(--sub); }
+.radar-study-dot { width:8px; height:8px; flex:none; border-radius:50%; background:var(--sub); }
+.radar-full-chart :is(button,a,summary,input):focus-visible { outline:1px solid var(--ink); outline-offset:-2px; }
+
+@media(max-width:600px) {
+  .radar-full-chart .radar-compact-toolbar .radar-chart-command-leading > .radar-exit-chart,
+  .radar-full-chart .radar-compact-toolbar .radar-chart-command-leading > button[aria-label="Indicators"] { display:inline-flex; }
+  .radar-full-chart .radar-research-widget { bottom:32px; }
+  .radar-full-chart .radar-chart-panel:has(.radar-paper-tab[aria-expanded="true"]) .radar-research-widget { bottom:calc(32px + var(--paper-ledger-height)); }
+  .radar-full-chart [data-full-workspace="true"] .radar-chart-workbench[data-side="true"] { grid-template-columns:minmax(0,1fr) 38px; }
+  .radar-full-chart [data-full-workspace="true"] .radar-chart-drawing-deck { bottom:32px; }
+  .radar-study-browser { grid-template-columns:minmax(0,1fr); }
+  .radar-study-browser nav { flex-direction:row; overflow:auto; border:0; padding:0 0 6px; }
+  .radar-study-browser nav button { width:auto; flex:none; }
+  .radar-study-results { padding-left:0; }
+}
+.radar-study-content footer { display:flex; justify-content:flex-end; padding-top:8px; border-top:1px solid var(--line); }
+.radar-study-content footer button { min-height:36px; padding:0 8px; font-size:13px; }
+.radar-study-content footer button:hover { background:var(--surface); }
+@media(min-width:601px) {
+  .radar-full-chart [data-full-workspace="true"] .radar-chart-drawing-deck { width:42px; flex-basis:42px; }
+  .radar-full-chart [data-full-workspace="true"] .radar-chart-drawing-deck button { width:41px; }
+  .radar-full-chart [data-full-workspace="true"] .radar-chart-drawing-deck button svg { width:22px; height:22px; }
+  .radar-full-chart [data-full-workspace="true"] .radar-chart-overlay-legend { left:50px; }
+}

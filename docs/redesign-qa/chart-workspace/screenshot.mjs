@@ -1,0 +1,155 @@
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { chromium } from "playwright";
+
+const output = process.env.RADAR_CHART_SCREENSHOTS ?? "chart-workspace-screenshots";
+const base = process.env.RADAR_CHART_QA_URL ?? "http://127.0.0.1:3129";
+const before = process.env.RADAR_CHART_QA_BEFORE;
+const fixedNow = new Date("2026-12-09T18:00:18Z");
+const panels = ["Watchlist", "Details", "Before you buy", "Stock Copilot", "Performance"];
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_EXECUTABLE,
+  args: ["--no-sandbox"],
+});
+await mkdir(output, { recursive: true });
+
+function fixtureBars(interval) {
+  const step = interval === "5m" ? 300_000 : 60_000;
+  const boundary = Math.floor(+fixedNow / step) * step;
+  return Array.from({ length: 90 }, (_, index) => {
+    const open = 100 + index * 0.12 + Math.sin(index / 4) * 1.4;
+    const close = open + Math.sin(index * 4) * 0.7;
+    return { timestamp: new Date(boundary - (90 - index) * step).toISOString(),
+      open, close, high: Math.max(open, close) + 0.25, low: Math.min(open, close) - 0.25,
+      volume: 1000 + index * 37 % 1600 };
+  });
+}
+
+async function setup(page) {
+  let sockets = 0;
+  let stockFetches = 0;
+  let stockSocket;
+  await page.clock.setFixedTime(fixedNow);
+  await page.routeWebSocket("wss://chart-fixture.invalid/**", socket => {
+    sockets++;
+    stockSocket = socket;
+    socket.send(JSON.stringify({ type: "trade", data: { p: 112.1, s: 1, t: fixedNow.toISOString() } }));
+  });
+  await page.route("**/api/**", route => {
+    const url = new URL(route.request().url());
+    const interval = url.searchParams.get("interval");
+    const source = "Synthetic fixture";
+    const bars = fixtureBars(interval);
+    const retrievedAt = fixedNow.toISOString();
+
+    switch (url.pathname) {
+      case "/api/account":
+        return route.fulfill({ json: { accountId: "chart-fixture", symbols: ["MSFT"] } });
+      case "/api/market/chart":
+        stockFetches++;
+        return route.fulfill({ json: { status: "ok", bars, source, feed: "sip+iex", sessionDate: "2026-12-09" } });
+      case "/api/market/stream-ticket":
+        return route.fulfill({ json: { ticket: "fixture", url: "wss://chart-fixture.invalid/stock" } });
+      case "/api/crypto/market":
+        return route.fulfill({ json: { quotes: [], chart: { bars, source, status: "ok" }, retrievedAt } });
+      default:
+        return route.fulfill({ status: 503, json: { status: "unavailable", source } });
+    }
+  });
+  await page.addInitScript(() => {
+    document.addEventListener("DOMContentLoaded", () => {
+      const label = document.createElement("div");
+      label.textContent = "SYNTHETIC QA FIXTURE";
+      label.style.cssText = "position:fixed;bottom:40px;left:9px;z-index:1000;pointer-events:none;background:#191919;color:white;padding:4px 7px;font:11px sans-serif";
+      document.body.append(label);
+    });
+  });
+  return { get sockets() { return sockets; }, get stockFetches() { return stockFetches; },
+    trade(price) {
+      assert.ok(stockSocket);
+      stockSocket.send(JSON.stringify({ type: "trade", data: { p: price, s: 2, t: new Date(+fixedNow + 1000).toISOString() } }));
+    },
+  };
+}
+
+try {
+  for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+    const page = await browser.newPage({ viewport });
+    const fixture = await setup(page);
+    const stem = viewport.width + "x" + viewport.height;
+    const capture = name => page.screenshot({ path: output + "/" + stem + "-" + name + ".png" });
+    if (before) {
+      await page.goto(before + "/chart/NVDA");
+      await page.locator(".radar-chart-svg").waitFor();
+      await capture("before");
+    }
+    await page.goto(base + "/chart/NVDA");
+    await page.getByRole("img", { name: /NVDA candles price chart/ }).waitFor();
+    assert.equal(await page.getByLabel("Main navigation", { exact: true }).count(), 0);
+    assert.equal(await page.locator("#chart-side-panel").count(), 0);
+    assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]), [viewport.width, viewport.height]);
+    await capture("default");
+
+    const plot = page.locator(".radar-chart-plot").first();
+    const width = (await plot.boundingBox()).width;
+    const initialSockets = fixture.sockets;
+    const initialFetches = fixture.stockFetches;
+    assert.ok(initialSockets > 0, "Expected a connected mock WebSocket");
+    for (const name of panels) {
+      const button = page.getByRole("navigation", { name: "Chart panels" }).getByRole("button", { name, exact: true });
+      await button.click();
+      const panel = page.getByRole("complementary", { name, exact: true });
+      await panel.waitFor();
+      assert.equal(await page.locator("#chart-side-panel").count(), 1);
+      assert.equal(await button.getAttribute("aria-expanded"), "true");
+      if (viewport.width < 600) assert.equal((await plot.boundingBox()).width, width);
+      else assert.ok((await plot.boundingBox()).width < width);
+      await capture(name.toLowerCase().replaceAll(" ", "-"));
+    }
+    await page.getByRole("navigation", { name: "Chart panels" }).getByRole("button", { name: "Performance" }).click();
+    assert.equal(await page.locator("#chart-side-panel").count(), 0);
+    assert.equal((await plot.boundingBox()).width, width);
+    assert.equal(fixture.sockets, initialSockets);
+    assert.equal(fixture.stockFetches, initialFetches);
+    fixture.trade(115.7);
+    await page.getByText("115.70", { exact: true }).first().waitFor();
+
+    await page.getByRole("button", { name: "Timeframe: 1 minute" }).click();
+    await capture("timeframe");
+    await page.getByRole("menuitemradio", { name: "5 minutes", exact: true }).click();
+    await page.getByRole("button", { name: "Timeframe: 5 minutes" }).click();
+    await page.keyboard.press("Escape");
+    assert.equal(await page.getByRole("menu", { name: "Timeframe" }).count(), 0);
+
+    await page.getByRole("button", { name: "Chart type: Candles" }).click();
+    await capture("chart-type");
+    await page.getByRole("menuitemradio", { name: "Line", exact: true }).click();
+    await page.getByRole("img", { name: /NVDA line price chart/ }).waitFor();
+
+    await page.getByRole("button", { name: "Indicators", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Chart indicators" });
+    await dialog.getByRole("searchbox").fill("RSI");
+    await capture("indicators");
+    await dialog.getByRole("button", { name: "RSI 14" }).click();
+    assert.equal(await dialog.getByRole("button", { name: "RSI 14" }).getAttribute("aria-pressed"), "true");
+    await page.keyboard.press("Escape");
+    assert.equal(await dialog.count(), 0);
+    assert.equal(await plot.getAttribute("data-panels"), "1");
+
+    await page.getByRole("button", { name: "Watchlist", exact: true }).click();
+    await page.getByRole("link", { name: /^MSFT/ }).click();
+    await page.waitForURL("**/chart/MSFT");
+    await page.getByRole("link", { name: "Exit chart" }).click();
+    await page.waitForURL("**/stocks/MSFT");
+
+    await page.goto(base + "/chart/crypto/BTC-USD");
+    await page.getByRole("img", { name: /BTC\/USD candles price chart/ }).waitFor();
+    await capture("crypto");
+    await page.goto(base + "/chart/SNES");
+    await page.getByRole("img", { name: /SNES candles price chart/ }).waitFor();
+    await page.close();
+    console.log(stem + " chart interaction checks passed");
+  }
+} finally {
+  await browser.close();
+}
