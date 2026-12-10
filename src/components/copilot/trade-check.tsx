@@ -3,6 +3,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {hypotheticalExit,moment,type CopilotReading} from "../../lib/copilot/trade";
 import {eatTime,scheduleChecked,scheduleThrough} from "../../lib/copilot/events";
 import {riskEvidence} from "../../lib/market/confirmed-risk";
+import {pollWhileVisible} from "../../lib/copilot/poll";
 import styles from "./copilot.module.css";
 export const money=(v:number|null|undefined)=>v==null?"Unavailable":"$"+v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:Math.abs(v)<1?4:2});
 export function TradeCheckReading({reading}:{reading:CopilotReading}){
@@ -33,11 +34,8 @@ export function useCopilotReading(symbol:string,autoRefresh=false){
  },[symbol]);
  useEffect(()=>{
   if(!autoRefresh)return ()=>{request.current?.controller.abort();request.current=null;};
-  let last=0;
-  const tick=()=>{if(document.visibilityState!=="visible"||Date.now()-last<30000)return;last=Date.now();void refresh();};
-  tick();const timer=window.setInterval(tick,30000);
-  document.addEventListener("visibilitychange",tick);
-  return()=>{window.clearInterval(timer);document.removeEventListener("visibilitychange",tick);request.current?.controller.abort();request.current=null;};
+  const stop=pollWhileVisible(()=>void refresh(),document);
+  return()=>{stop();request.current?.controller.abort();request.current=null;};
  },[autoRefresh,refresh]);
  return {...(state.symbol===symbol?state:{symbol,reading:null,pending:autoRefresh,error:null}),refresh};
 }

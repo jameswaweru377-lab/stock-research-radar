@@ -14,6 +14,8 @@ const dollars=(n:number|null|undefined)=>n==null?"Unavailable":"$"+n.toLocaleStr
 const measured=(n:number|null,suffix="")=>n===null?<span className={styles.muted}>Not measured yet</span>:n.toFixed(3)+suffix;
 // Built from parts so server (Node ICU) and browser print the same text ("Wed 9 Dec, 22:00"); avoids hydration mismatch.
 const date=(at:string)=>{const p=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(at)).map(x=>[x.type,x.value]));return p.weekday+" "+p.day+" "+p.month+", "+p.hour+":"+p.minute;};
+// Seconds included so each automatic refresh is visible.
+const clock=(at:string)=>new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",dateStyle:"medium",timeStyle:"medium"}).format(new Date(at))+" EAT";
 function Info({children}:{children:ReactNode}){return <span className={styles.info} tabIndex={0} aria-label="More information"><ChartCommandIcon name="info"/><span role="tooltip">{children}</span></span>;}
 function Pill({tone="neutral",children}:{tone?:string;children:ReactNode}){return <span className={styles.pill} data-tone={tone}>{children}</span>;}
 function RiskPill({value}:{value:boolean|null}){return <Pill tone={value===true?"red":value===false?"green":"neutral"}>{value===true?"Active":value===false?"Not seen":"Unavailable"}</Pill>;}
@@ -53,5 +55,5 @@ export function OverviewCopilotReading({reading}:{reading:CopilotReading}){
 }
 export function OverviewCopilot({symbol}:{symbol:string}){
  const {reading,pending,error,refresh}=useCopilotReading(symbol,true);
- return <div className={styles.root}><header className={styles.header}><h2>Check this trade · {symbol}</h2><div className={styles.headerActions}>{reading&&<small>Updated {eatTime(reading.asOf)}</small>}<button type="button" onClick={refresh} disabled={pending} aria-label={reading?"Refresh co-pilot":pending?"Loading co-pilot":"Retry co-pilot"} title={reading?"Refresh co-pilot":pending?"Loading co-pilot":"Retry co-pilot"}><ChartCommandIcon name="replay"/>{!reading&&(pending?"Loading…":"Retry")}</button></div></header>{error&&<p role="status">{error}</p>}{reading&&<OverviewCopilotReading reading={reading}/>}</div>;
+ return <div className={styles.root}><header className={styles.header}><h2>Check this trade · {symbol}</h2><div className={styles.headerActions}>{reading&&<small>Updated {clock(reading.asOf)}</small>}<button type="button" onClick={refresh} disabled={pending} aria-label={reading?"Refresh co-pilot":pending?"Loading co-pilot":"Retry co-pilot"} title={reading?"Refresh co-pilot":pending?"Loading co-pilot":"Retry co-pilot"}><ChartCommandIcon name="replay"/>{!reading&&(pending?"Loading…":"Retry")}</button></div></header>{error&&<p role="status">{error}</p>}{reading&&<OverviewCopilotReading reading={reading}/>}</div>;
 }
