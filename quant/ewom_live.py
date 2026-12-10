@@ -102,7 +102,7 @@ def main():
     months = p3.month_list(FORWARD_FIRST, last)
     y, m = map(int, FORWARD_FIRST.split("-"))
     p3.PRICE_START = (date(y, m, 1) - timedelta(days=45)).isoformat()  # 20 trading days before the first month-end
-    p3.PRICE_END = date.today().isoformat()
+    p3.PRICE_END = (date.today() - timedelta(days=1)).isoformat()  # free SIP data refuses the latest 15 minutes (HTTP 403)
     end_caps = {r["symbol"]: (date.fromisoformat(r["last_report"]) + timedelta(days=365)).isoformat()
                 for r in linked if r["status"] == "inactive" and r["last_report"]}
     prices, requests = p3.load_prices(sorted({r["symbol"] for r in linked}), alpaca, end_caps)
