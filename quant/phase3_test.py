@@ -11,6 +11,7 @@ from datetime import date, timedelta
 import json
 from multiprocessing import Pool
 import os
+import re
 import time
 from urllib.error import HTTPError
 from urllib.parse import urlencode
@@ -127,29 +128,49 @@ def get_json(url, headers, tries=6):
     raise RuntimeError("gave up after retries")
 
 
-def load_prices(symbols, headers, end_caps):
-    """{symbol: month summary}. Bars with splits and dividends adjusted (adjustment=all)."""
-    out, requests = {}, 0
-    for i in range(0, len(symbols), 100):
-        batch, token, rows = symbols[i:i + 100], None, {}
+SYMBOL = re.compile(r"^[A-Z]{1,5}(\.[A-Z]{1,2})?$")
+
+
+def fetch_bars(batch, headers, counter):
+    """All daily bars for a batch; a batch Alpaca rejects (HTTP 400) is split to drop the bad symbol(s)."""
+    rows, token = {}, None
+    try:
         while True:
             query = {"symbols": ",".join(batch), "timeframe": "1Day", "feed": "sip", "adjustment": "all",
                      "start": PRICE_START, "end": PRICE_END, "limit": 10000, "sort": "asc"}
             if token:
                 query["page_token"] = token
             time.sleep(0.31)
-            requests += 1
+            counter["requests"] += 1
             data = get_json("https://data.alpaca.markets/v2/stocks/bars?" + urlencode(query), headers)
             for s, bars in (data.get("bars") or {}).items():
                 rows.setdefault(s, []).extend(bars)
             token = data.get("next_page_token")
             if not token:
-                break
+                return rows
+    except HTTPError as error:
+        if error.code != 400:
+            raise
+        if len(batch) == 1:
+            counter["rejected"].append(batch[0])
+            return {}
+        half = len(batch) // 2
+        return {**fetch_bars(batch[:half], headers, counter), **fetch_bars(batch[half:], headers, counter)}
+
+
+def load_prices(symbols, headers, end_caps):
+    """{symbol: month summary}. Bars with splits and dividends adjusted (adjustment=all)."""
+    out, counter = {}, {"requests": 0, "rejected": []}
+    symbols = [s for s in symbols if SYMBOL.fullmatch(s)]
+    for i in range(0, len(symbols), 100):
+        rows = fetch_bars(symbols[i:i + 100], headers, counter)
         for s, bars in rows.items():
             out[s] = summarise_bars(bars, end_caps.get(s))
         if i % 2000 == 0:
-            print(json.dumps({"progress": "prices", "done": min(i + 100, len(symbols)), "of": len(symbols), "requests": requests}), flush=True)
-    return out, requests
+            print(json.dumps({"progress": "prices", "done": min(i + 100, len(symbols)), "of": len(symbols), "requests": counter["requests"]}), flush=True)
+    if counter["rejected"]:
+        print(json.dumps({"rejected_symbols": counter["rejected"][:50], "count": len(counter["rejected"])}), flush=True)
+    return out, counter["requests"]
 
 
 # ---------------------------------------------------------------- evaluation
