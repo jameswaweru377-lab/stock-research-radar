@@ -52,3 +52,24 @@ PASS → v2 replaces v1 on the site (Ranked page and stock pages). FAIL → v1 s
 plainly that its top is not a buy list.
 
 Reported: top 20 vs average stock and vs SPY, each part's IC, coverage, yearly results.
+
+## Result (run once, 10 Dec 2026, workflow run 48633295654, 43 minutes) — PASS
+
+| | Development 2017–21 | Holdout 2022–25 | Forward Dec 2025–Oct 2026 |
+|---|---|---|---|
+| Ranked / eligible per month | 832 / 1,769 | 947 / 2,023 | 1,064 / 2,400 |
+| IC (ranked stocks) | +0.004 (t 0.4) | **+0.024 (t 2.65)** | +0.010 (t 0.6) |
+| Top 10% vs average stock, per month | +0.15% | **+0.75% (t 3.46)** | **+1.36% (t 1.70)** |
+| Top 20 vs average stock, per month | +0.39% | +1.30% (t 3.24) | +1.42% (t 1.17) |
+| Top 20 total / average stock / SPY | 142% / 91% / 127% | 75% / −2% / 52% | 20% / 4% / 8% |
+
+All four checks hold. Development years were weak, as for v1. Parts: few new shares and value helped most in
+holdout and forward; revenue growth did not help.
+
+### Changes after the test (data quality only, before going live)
+- Revenue also read from `RevenueFromContractWithCustomerIncludingAssessedTax` (refiners report revenue
+  including excise taxes; their growth was missing).
+- Earnings above half the market value (P/E under 2) is treated as missing value — in practice a wrong share
+  count or a one-off gain (first live list showed SanDisk at P/E 0.7). Such a stock is not ranked and the stock
+  page says why.
+These do not change the rule; they will be judged with everything else on the forward months.

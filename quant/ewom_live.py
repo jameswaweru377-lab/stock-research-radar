@@ -47,6 +47,8 @@ def unranked_reason(gated_row, fundamentals_value):
         return "Loss-making over the last 12 months"
     if not (v["op"] and v["op"] > 0):
         return "Operating loss over the last 12 months"
+    if gated_row and gated_row["parts"].get("value") is None and v.get("shares"):
+        return "Earnings and share price do not add up (P/E under 2 or share count unclear)"
     missing = [SIGNAL_LABELS[p] for p in p4.REQUIRED if gated_row and gated_row["parts"].get(p) is None]
     return "Missing data: " + ", ".join(missing) if missing else "Not enough parts reported"
 

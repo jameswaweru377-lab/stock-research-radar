@@ -61,3 +61,12 @@ class V2Pieces(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DataQuality(unittest.TestCase):
+    def test_impossible_pe_is_treated_as_missing(self):
+        by_symbol = {"ODD": {"cik": "1"}}
+        price = {"2024-01": ("2024-01-31", 10.0, 1e7), "2024-02": ("2024-02-29", 11.0, 1e7), "2023-12": ("2023-12-29", 9.0, 1e7), "2023-01": ("2023-01-31", 5.0, 1e7)}
+        fundamentals = {"1": {"2024-01-31": {"op_prof": 0.1, "share_growth": 0.0, "ni": 900.0, "op": 5.0, "rev_growth": 0.1, "shares": 100.0}}}
+        _, gated = t.month_rows("2024-01", by_symbol, {"ODD": price}, {"ODD": price}, fundamentals, {"1": (1, "A", "A")}, "2024-01-31")
+        self.assertIsNone(gated["ODD"]["parts"]["value"])  # P/E 1.1

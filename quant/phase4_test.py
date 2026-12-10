@@ -143,8 +143,11 @@ def month_rows(m, by_symbol, adj, raw, fundamentals, industry, day):
         raw_now = pr.get(m)
         cap = raw_now[1] * v["shares"] if raw_now and v["shares"] else None
         a, b = p.get(prev_month(m, 1)), p.get(prev_month(m, 12))
+        # Earnings above half the market value (P/E under 2) is almost always a wrong share count or a
+        # one-off gain, not a real bargain: treated as missing (data-quality rule added after the test).
+        value = v["ni"] / cap if cap else None
         gated[symbol] = {"industry": industry[r["cik"]][1], "ret": ret, "parts": {
-            "profitability": v["op_prof"], "growth": v["rev_growth"], "value": v["ni"] / cap if cap else None,
+            "profitability": v["op_prof"], "growth": v["rev_growth"], "value": value if value is not None and value <= 0.5 else None,
             "trend": a[1] / b[1] - 1 if a and b and b[1] > 0 else None, "shares": v["share_growth"]}}
     return eligible, gated
 
