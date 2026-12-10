@@ -22,8 +22,8 @@ function Fold({title,note,children,initial=false}:{title:string;note:ReactNode;c
 const countdown=(at:string,asOf:string)=>{const mins=Math.ceil((Date.parse(at)-Date.parse(asOf))/60000);if(mins<=0)return "Recently released";if(mins<60)return "in "+mins+" min";if(mins<1440)return "in "+Math.floor(mins/60)+" hr";const days=Math.floor(mins/1440);return "in "+days+(days===1?" day":" days");};
 const eventName=(s:string)=>s.replace("Fed interest rate decision","Fed decision");
 const plainRisk:Record<keyof RiskFlags,string>={
- C:"First minutes after the 9:30 ET open (17:30 EAT). Prices swing about twice as much as usual.",
- F:"Price fell 3% or more in the last 30 minutes. The next 15 minutes usually swing 3–4× more than normal, up or down.",
+ C:"First 5 minutes after the 9:30 ET open (17:30 EAT). Dips are about 2.5× deeper than usual, with no usual direction.",
+ F:"Price fell more than 2% in the last 10 minutes. The next 15 minutes usually dip about 5–6× deeper than normal, with no usual direction.",
 };
 export function OverviewCopilotReading({reading}:{reading:CopilotReading}){
  const [shares,setShares]=useState("1"),[price,setPrice]=useState("");
