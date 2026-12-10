@@ -469,7 +469,7 @@
  .radar-full-chart [data-full-workspace="true"] .radar-chart-drawing-deck { width:100%; height:auto; flex:none; overflow:auto; max-height:100px; flex-direction:row; bottom:66px; }
  .radar-full-chart .radar-chart-drawing-actions { width:auto; flex-direction:row; }
  .radar-full-chart .radar-compact-toolbar .radar-symbol-search-compact { width:100px; }
- .radar-full-chart .radar-compact-toolbar .radar-chart-command-leading > :is(button,a,i):not(.radar-compare) { display:none; }
+ .radar-full-chart .radar-compact-toolbar .radar-chart-command-leading > :is(button,a,i):not(.radar-compare,.radar-exit-chart,[aria-label="Indicators"]) { display:none; }
  .radar-full-chart [data-full-workspace="true"] > .radar-indicator-picker { left:8px; width:calc(100% - 16px); }
  .radar-full-chart .radar-research-widget { bottom:98px; }
 }
@@ -586,7 +586,7 @@
   box-shadow:inset 2px 0 var(--ink);
 }
 .radar-full-chart .terminal-dropdown-group { padding:10px 8px 4px; color:var(--sub); font-size:11px; }
-.radar-full-chart .radar-exit-chart { font-size:22px; }
+.radar-full-chart .radar-compact-toolbar .radar-exit-chart { width:34px; font-size:24px; }
 .radar-active-panel-header {
   display:flex;
   justify-content:space-between;
@@ -630,8 +630,6 @@
 .radar-full-chart :is(button,a,summary,input):focus-visible { outline:1px solid var(--ink); outline-offset:-2px; }
 
 @media(max-width:600px) {
-  .radar-full-chart .radar-compact-toolbar .radar-chart-command-leading > .radar-exit-chart,
-  .radar-full-chart .radar-compact-toolbar .radar-chart-command-leading > button[aria-label="Indicators"] { display:inline-flex; }
   .radar-full-chart .radar-research-widget { bottom:32px; }
   .radar-full-chart .radar-chart-panel:has(.radar-paper-tab[aria-expanded="true"]) .radar-research-widget { bottom:calc(32px + var(--paper-ledger-height)); }
   .radar-full-chart [data-full-workspace="true"] .radar-chart-workbench[data-side="true"] { grid-template-columns:minmax(0,1fr) 38px; }
@@ -650,3 +648,7 @@
   .radar-full-chart [data-full-workspace="true"] .radar-chart-drawing-deck button svg { width:22px; height:22px; }
   .radar-full-chart [data-full-workspace="true"] .radar-chart-overlay-legend { left:50px; }
 }
+
+.radar-full-chart [data-full-workspace="true"] .radar-chart-drawing-deck button[aria-pressed="true"],
+.radar-full-chart .radar-scale-buttons button[aria-pressed="true"],
+.radar-full-chart .radar-range-right button[aria-pressed="true"] { color:var(--ink); background:var(--surface); }

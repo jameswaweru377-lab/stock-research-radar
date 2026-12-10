@@ -160,7 +160,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const resizePane=(key:"rsi"|"macd",ratio:number)=>setPaneRatios(old=>{const other=key==="rsi"?"macd":"rsi";const next={...old,[key]:Math.max(.08,Math.min(.3-old[other],ratio))};try{localStorage.setItem("radar.chart.pane-ratios",JSON.stringify(next));}catch{}return next;});
  const [paneGesture,setPaneGesture]=useState<{key:"rsi"|"macd";start:number;ratio:number}|null>(null);
  const defaultSlots=defaultChartSlots(area.capacity,fastInterval);
- const visibleCount=count??(fullWorkspace&&!replay&&interval==="1m"?Math.max(8,Math.floor((right-left)/7)-5):preset&&!replay?Math.max(1,rangeCount(source,preset)):Math.min(defaultSlots,replay?source.length:bars.length||source.length));
+ const visibleCount=count??(fullWorkspace&&!replay&&interval==="1m"?Math.min(Math.max(8,rendered.length),Math.max(8,Math.floor((right-left)/8)-5)):preset&&!replay?Math.max(1,rangeCount(source,preset)):Math.min(defaultSlots,replay?source.length:bars.length||source.length));
  const view=futureChartWindow(rendered,viewport,visibleCount,fullWorkspace&&!replay),visible=view.bars,visual=renderedVisual.slice(view.start,view.end);
  const first=visible[0],last=visible.at(-1),visualLast=visual.at(-1);
  const selectedIndex=cursor?Math.min(cursor.index,visible.length-1):visible.length-1;
