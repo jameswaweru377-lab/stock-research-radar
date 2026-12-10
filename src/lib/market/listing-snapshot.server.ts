@@ -59,8 +59,9 @@ export const readListingMovers=(side:"gainers"|"losers",binding=serviceBinding()
 
 /** EWOM quality rank for one stock (monthly; pre-registered and tested, see docs/EWOM_FULL_MARKET_TEST_PREREGISTRATION.md). */
 export type QualityRank={asof:string;month:string;stocks:number;tier:string;signalLabels:Record<string,string>;
- forward:{score:{n:number;mean:number|null;t:number|null;right_direction?:number};months:unknown[]};
- row:{score:number|null;industry:string;signals:Record<string,number>}|null};
+ forward:{score?:{n:number;mean:number|null;t:number|null;right_direction?:number};top20?:{n:number;mean:number|null;t:number|null;right_direction?:number};months:unknown[]};
+ row:{score:number|null;industry:string;signals:Record<string,number>;raw?:QualityRaw|null}|null;reason?:string|null;eligible?:number};
+export type QualityRaw={pe:number|null;revenue_growth:number|null;trend_12_1:number|null;op_margin_on_assets:number|null};
 export async function readQualityRank(symbol:string,binding=serviceBinding()):Promise<QualityRank|null>{
  if(!binding||!validSymbol(symbol))return null;
  try{
@@ -71,9 +72,9 @@ export async function readQualityRank(symbol:string,binding=serviceBinding()):Pr
  }catch{return null;}
 }
 
-export type QualityListRow={symbol:string;name:string;score:number;industry:string;price:number|null;change:number|null;signals:Record<string,number>};
+export type QualityListRow={symbol:string;name:string;score:number;industry:string;price:number|null;change:number|null;signals:Record<string,number>;raw:QualityRaw|null};
 export type QualityList={asof:string;month:string;stocks:number;tier:string;session:string|null;signalLabels:Record<string,string>;
- forward:{score:{n:number;mean:number|null;t:number|null;right_direction?:number};spread?:{n:number;mean:number|null}};rows:QualityListRow[]};
+ forward:{score?:{n:number;mean:number|null;t:number|null;right_direction?:number};top20?:{n:number;mean:number|null;t:number|null;right_direction?:number}};eligible?:number;rows:QualityListRow[]};
 /** Every ranked stock (monthly EWOM quality rank), best first. */
 export async function readQualityList(binding=serviceBinding()):Promise<QualityList|null>{
  if(!binding)return null;
