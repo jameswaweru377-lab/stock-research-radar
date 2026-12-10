@@ -88,7 +88,7 @@ export async function buildMomentum(env:Env,bucket:SnapshotBucket,now:Date,fetch
  const file:MomentumLeadersFile={version:1,session:catalog.session,generatedAt:now.toISOString(),universe:universe.length,evaluated:seen,passed:evaluated.length,
   qualitySource:q?q.source+" · quarters "+q.quarters.join(", "):null,qualityError:q?null:qualityError,source,market,
   rows:scored.map(({row,m,quality,score})=>({symbol:row.symbol,name:row.name,sector:row.sector??null,price:row.session!.close,change1d:row.session!.change,dollarVolume:row.session!.close*row.session!.volume,
-   r12_1:m.r12_1,r6:m.r6,r3:m.r3,r1:m.r1,fromHigh:m.fromHigh,drawdown6m:m.drawdown6m,upMonths:m.upMonths,smoothness:m.smoothness,volatility:m.volatility,aboveTrend:m.aboveTrend,score,quality,sparkline:m.sparkline.map(x=>Math.round(x*100)/100)}))};
+   r12_1:m.r12_1,r6:m.r6,r3:m.r3,r1:m.r1,fromHigh:m.fromHigh,drawdown6m:m.drawdown6m,upMonths:m.upMonths,smoothness:m.smoothness,volatility:m.volatility,aboveTrend:m.aboveTrend,jumpShare:m.jumpShare==null?null:Math.round(m.jumpShare*100)/100,score,quality,sparkline:m.sparkline.map(x=>Math.round(x*100)/100)}))};
  await writeJson(bucket,latestKey,file,{session:catalog.session,quality:q?"2":"0",builtAt:now.toISOString()});
  return {session:catalog.session,universe:universe.length,evaluated:seen,passed:evaluated.length,requests,quality:!!q};
 }

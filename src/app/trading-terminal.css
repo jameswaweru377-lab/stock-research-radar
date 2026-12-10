@@ -1095,3 +1095,4 @@ details.terminal-content-card { display: block; }
 .momentum-context p { margin:0; }
 .momentum-context [data-tone="positive"] strong, .momentum-context [data-tone="negative"] strong { color:var(--ink); }
 .momentum-context [data-tone="negative"] { color:var(--red); }
+.momentum-jump { color:var(--amber, #d29922); font-weight:600; cursor:help; }
