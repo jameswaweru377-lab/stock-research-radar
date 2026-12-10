@@ -1,0 +1,181 @@
+// Momentum leaders backtest, 2022–2025. Pre-registered in docs/MOMENTUM_LEADERS_BACKTEST_PREREGISTRATION.md.
+// Uses the live rules unchanged (src/lib/market/momentum-leaders.ts, src/lib/market/sec-quality.ts).
+//
+//   node --experimental-strip-types scripts/research-momentum-backtest.mjs --self-test
+//   ALPACA_API_KEY=… ALPACA_API_SECRET=… SEC_USER_AGENT="…" node --experimental-strip-types scripts/research-momentum-backtest.mjs [outDir]
+//
+// Prints a summary and writes <outDir>/momentum-backtest.json. No secrets are printed.
+import fs from "node:fs/promises";
+import path from "node:path";
+import assert from "node:assert/strict";
+import {momentumMetrics,passesMomentum,scoreLeaders} from "../src/lib/market/momentum-leaders.ts";
+import {buildQuality,parseFrame,parseTickers,recentQuarters} from "../src/lib/market/sec-quality.ts";
+
+const START = "2020-11-01", END = "2025-12-31", FIRST_REBALANCE = "2021-12", LAST_REBALANCE = "2025-11";
+const TOP = 20, JUMP_SHARE = 0.4, DRAWS = 20000, BLOCK = 3, SEED = 10122026, MIN_PRICE = 5, MIN_DOLLARS = 10_000_000;
+const SYMBOL = /^[A-Z]{1,5}(\.[A-Z])?$/;
+const NOT_COMMON = /\b(warrants?|rights?|units?|notes?|preferred|debentures?|acquisition corp)\b/i;
+const FUND = /\b(ETF|ETN|ETP|fund|index|proshares|ishares|spdr|direxion|vanguard|wisdomtree|vaneck|invesco qqq|global x|leveraged|inverse|2x|3x|bull|bear)\b/i;
+const EXCHANGES = new Set(["NYSE", "NASDAQ", "AMEX", "ARCA", "BATS"]);
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/** Moving-block bootstrap of the mean of a monthly series. */
+export function bootstrapMean(xs, draws = DRAWS, block = BLOCK, seed = SEED) {
+  const n = xs.length, random = rng(seed), dist = new Float64Array(draws);
+  for (let d = 0; d < draws; d++) { let s = 0, k = 0; while (k < n) { const i = Math.floor(random() * (n - block + 1)); for (let j = 0; j < block && k < n; j++, k++) s += xs[i + j]; } dist[d] = s / n; }
+  dist.sort(); const q = p => dist[Math.min(draws - 1, Math.max(0, Math.floor((draws - 1) * p)))];
+  return {mean: mean(xs), low: q(0.025), high: q(0.975)};
+}
+/** Share of the 12-month log gain made by the single best day. */
+export function jumpShare(closes) {
+  const c = closes.slice(-253); if (c.length < 200) return null;
+  const total = Math.log(c.at(-1) / c[0]); if (!(total > 0)) return null;
+  let best = 0; for (let i = 1; i < c.length; i++) best = Math.max(best, Math.log(c[i] / c[i - 1]));
+  return best / total;
+}
+export function monthEnds(dates) { const out = []; for (let i = 0; i < dates.length; i++) if (i === dates.length - 1 || dates[i + 1].slice(0, 7) !== dates[i].slice(0, 7)) out.push(i); return out; }
+function maxDrawdown(rets) { let v = 1, peak = 1, dd = 0; for (const r of rets) { v *= 1 + r; peak = Math.max(peak, v); dd = Math.min(dd, v / peak - 1); } return dd; }
+
+// ---------------- data ----------------
+async function getJson(url, headers, tries = 6) {
+  for (let a = 0; a < tries; a++) {
+    const r = await fetch(url, {headers, redirect: "manual", signal: AbortSignal.timeout(60000)}).catch(() => null);
+    if (r?.ok) return r.json();
+    const status = r?.status ?? 0; await r?.body?.cancel().catch(() => {});
+    if (status && status !== 429 && status < 500) { if (status === 404) return null; throw Error("HTTP " + status + " " + new URL(url).pathname); }
+    await sleep(2000 * (a + 1));
+  }
+  throw Error("Gave up " + new URL(url).pathname);
+}
+async function loadAssets(headers) {
+  const all = [];
+  for (const status of ["active", "inactive"]) {
+    const list = await getJson("https://paper-api.alpaca.markets/v2/assets?" + new URLSearchParams({status, asset_class: "us_equity"}), headers);
+    for (const a of list ?? []) if (EXCHANGES.has(a.exchange) && SYMBOL.test(a.symbol) && !NOT_COMMON.test(a.name ?? "") && !FUND.test(a.name ?? "")) all.push({symbol: a.symbol, name: a.name ?? a.symbol, status});
+  }
+  const seen = new Set(); return all.filter(a => !seen.has(a.symbol) && seen.add(a.symbol));
+}
+async function loadBars(symbols, headers, onBatch) {
+  let requests = 0;
+  for (let i = 0; i < symbols.length; i += 100) {
+    const batch = symbols.slice(i, i + 100), out = new Map(); let token = null;
+    do {
+      const url = "https://data.alpaca.markets/v2/stocks/bars?" + new URLSearchParams({symbols: batch.join(","), timeframe: "1Day", feed: "sip", adjustment: "split", sort: "asc", limit: "10000", start: START, end: END, ...(token ? {page_token: token} : {})});
+      await sleep(310); requests++;
+      const data = await getJson(url, headers);
+      for (const [s, rows] of Object.entries(data?.bars ?? {})) { const l = out.get(s) ?? []; for (const b of rows) l.push(b); out.set(s, l); }
+      token = data?.next_page_token ?? null;
+    } while (token);
+    onBatch(out);
+    if (i % 2000 === 0) console.error(JSON.stringify({progress: "bars", done: Math.min(i + 100, symbols.length), total: symbols.length, requests}));
+  }
+  return requests;
+}
+async function loadSec(agent) {
+  const headers = {"User-Agent": agent, Accept: "application/json"}, get = async url => { await sleep(150); return getJson(url, headers).catch(() => null); };
+  const tickers = parseTickers(await get("https://www.sec.gov/files/company_tickers.json"));
+  const quarterly = {}, annual = {};
+  for (let y = 2019; y <= 2025; y++) for (let q = 1; q <= 4; q++) { const k = `CY${y}Q${q}`; if (k > "CY2025Q3") continue; quarterly[k] = parseFrame(await get(`https://data.sec.gov/api/xbrl/frames/us-gaap/NetIncomeLoss/USD/${k}.json`)); }
+  for (let y = 2018; y <= 2024; y++) annual["CY" + y] = parseFrame(await get(`https://data.sec.gov/api/xbrl/frames/us-gaap/NetIncomeLoss/USD/CY${y}.json`));
+  return {tickers, quarterly, annual, tickerCount: Object.keys(tickers).length, quarters: Object.values(quarterly).filter(f => f && f.size > 1500).length};
+}
+/** Profit as known at `date`: quarters ended ≥45 days before (recentQuarters), years ≥90 days after year end. */
+function qualityAt(sec, date) {
+  if (!sec) return null;
+  const quarters = recentQuarters(new Date(date + "T21:00:00Z"), 8), ni = {}, annual = {};
+  for (const q of quarters) ni[q] = sec.quarterly[q] ?? null;
+  for (const [k, f] of Object.entries(sec.annual)) if (Date.parse(String(Number(k.slice(2)) + 1) + "-03-31T00:00:00Z") <= Date.parse(date)) annual[k] = f;
+  return buildQuality(sec.tickers, quarters, {NetIncomeLoss: ni, "NetIncomeLoss:annual": annual}).byTicker;
+}
+
+// ---------------- backtest ----------------
+export function runBacktest({dates, series, spy, quality}) {
+  const ends = monthEnds(dates).filter(i => dates[i].slice(0, 7) >= FIRST_REBALANCE && dates[i].slice(0, 7) <= LAST_REBALANCE);
+  const allEnds = monthEnds(dates);
+  const names = ["top20", "allLeaders", "top20NoProfit", "top20NoJumps", "universe", "spy"], months = [];
+  for (const i of ends) {
+    const next = allEnds.find(j => j > i); if (next === undefined) continue;
+    const date = dates[i], q = quality ? quality(date) : null, eligible = [], forward = new Map();
+    for (const [symbol, s] of series) {
+      const c = s.c[i]; if (!(c >= MIN_PRICE)) continue;
+      let dollars = 0, n = 0; for (let k = i; k > i - 20 && k >= 0; k--) if (s.c[k] > 0) { dollars += s.c[k] * s.v[k]; n++; }
+      if (n < 15 || dollars / n < MIN_DOLLARS) continue;
+      let last = c; for (let k = i + 1; k <= next; k++) if (s.c[k] > 0) last = s.c[k];
+      forward.set(symbol, last / c - 1);
+      const bars = []; for (let k = Math.max(0, i - 300); k <= i; k++) if (s.c[k] > 0) bars.push({t: dates[k], o: s.c[k], h: s.h[k], l: s.l[k], c: s.c[k], v: s.v[k]});
+      const m = momentumMetrics(bars); if (!m) { eligible.push({symbol, m: null}); continue; }
+      eligible.push({symbol, m, jump: jumpShare(bars.map(b => b.c)), quality: q?.[symbol] ?? {profitable: null, netIncomeTtm: null, revenueGrowth: null, asOf: null}});
+    }
+    const ranked = list => scoreLeaders(list).sort((a, b) => b.score - a.score || a.symbol.localeCompare(b.symbol));
+    const withM = eligible.filter(e => e.m), pass = withM.filter(e => passesMomentum(e.m, 1e9, e.quality)), passNoProfit = withM.filter(e => passesMomentum(e.m, 1e9, {profitable: null}));
+    const top20 = ranked(pass).slice(0, TOP), top20NoProfit = ranked(passNoProfit).slice(0, TOP), top20NoJumps = ranked(pass.filter(e => !(e.jump > JUMP_SHARE))).slice(0, TOP);
+    const avg = list => list.length ? mean(list.map(e => forward.get(e.symbol))) : null;
+    const spyRet = spy[next] / spy[i] - 1;
+    months.push({date, eligible: eligible.length, passed: pass.length, profitKnown: pass.filter(e => e.quality.profitable !== null).length,
+      top20: avg(top20), allLeaders: avg(pass), top20NoProfit: avg(top20NoProfit), top20NoJumps: avg(top20NoJumps), universe: avg(eligible), spy: spyRet,
+      holdings: top20.map(e => e.symbol)});
+  }
+  const usable = months.filter(m => names.every(k => m[k] !== null));
+  const series_ = k => usable.map(m => m[k]);
+  const excess = k => usable.map(m => m[k] - m.universe);
+  const summary = {};
+  for (const k of names) {
+    const r = series_(k);
+    summary[k] = {meanMonthly: mean(r), compounded: r.reduce((v, x) => v * (1 + x), 1) - 1, maxDrawdown: maxDrawdown(r), worstMonth: Math.min(...r)};
+    if (k !== "universe") { const e = excess(k); summary[k].vsUniverse = bootstrapMean(e); summary[k].hitRate = e.filter(x => x > 0).length / e.length; summary[k].vsSpy = mean(r.map((x, i) => x - usable[i].spy)); }
+  }
+  const byYear = {};
+  for (const m of usable) { const y = m.date.slice(0, 4); (byYear[y] ??= {months: 0, top20: [], universe: [], spy: []}); byYear[y].months++; byYear[y].top20.push(m.top20); byYear[y].universe.push(m.universe); byYear[y].spy.push(m.spy); }
+  for (const y of Object.keys(byYear)) { const b = byYear[y], c = a => a.reduce((v, x) => v * (1 + x), 1) - 1; byYear[y] = {months: b.months, top20: c(b.top20), universe: c(b.universe), spy: c(b.spy)}; }
+  const primary = summary.top20.vsUniverse;
+  return {months: usable.length, verdict: primary.low > 0 ? "PASS" : "FAIL", primary, summary, byYear, monthly: usable};
+}
+
+// ---------------- main ----------------
+if (process.argv.includes("--self-test")) {
+  assert.deepEqual(monthEnds(["2024-01-30", "2024-01-31", "2024-02-01", "2024-02-29"]), [1, 3]);
+  assert.equal(Math.round(jumpShare(Array.from({length: 253}, (_, i) => i < 100 ? 10 : 20)) * 100), 100);
+  assert.equal(jumpShare(Array.from({length: 253}, (_, i) => 10 * Math.exp(i * 0.002))) < 0.05, true);
+  const b = bootstrapMean(Array(48).fill(0.01)); assert.ok(Math.abs(b.low - 0.01) < 1e-12 && Math.abs(b.high - 0.01) < 1e-12);
+  // Tiny synthetic market: a steady climber, a flat stock, a one-day jumper. No look-ahead: forward uses only later closes.
+  const days = []; for (let d = Date.UTC(2020, 10, 2); days.length < 1300; d += 86400000) { const w = new Date(d).getUTCDay(); if (w && w < 6) days.push(new Date(d).toISOString().slice(0, 10)); }
+  const mk = f => { const c = new Float64Array(days.length).map((_, i) => f(i)); return {c, h: c.map(x => x * 1.01), l: c.map(x => x * 0.99), v: new Float64Array(days.length).fill(1e7)}; };
+  const series = new Map([["UP", mk(i => 20 * Math.exp(0.0015 * i) * (1 + 0.01 * Math.sin(i)))], ["FLAT", mk(i => 20 + Math.sin(i / 5))], ["JUMP", mk(i => (i % 400 < 200 ? 20 : 40) * Math.exp(0.0002 * i))]]);
+  const out = runBacktest({dates: days, series, spy: mk(i => 400 + i * 0.1).c, quality: null});
+  assert.ok(out.months > 40); assert.ok(out.monthly.every(m => m.holdings.every(s => s !== "FLAT")));
+  console.log(`PASS: month ends, jump share, bootstrap, ${out.months} synthetic months, no flat stock picked`);
+} else {
+  const outDir = process.argv[2] ?? ".";
+  const key = process.env.ALPACA_API_KEY, secret = process.env.ALPACA_API_SECRET;
+  assert(key && secret, "ALPACA_API_KEY and ALPACA_API_SECRET required");
+  const headers = {"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret, Accept: "application/json"};
+  const started = Date.now();
+  const assets = await loadAssets(headers);
+  console.error(JSON.stringify({assets: assets.length, inactive: assets.filter(a => a.status === "inactive").length}));
+  const spyRows = []; await loadBars(["SPY"], headers, m => spyRows.push(...(m.get("SPY") ?? [])));
+  const dates = spyRows.map(b => b.t.slice(0, 10)), at = new Map(dates.map((d, i) => [d, i])), spy = new Float64Array(spyRows.map(b => b.c));
+  const series = new Map(); let kept = 0;
+  const requests = await loadBars(assets.map(a => a.symbol), headers, batch => {
+    for (const [symbol, rows] of batch) {
+      const c = new Float64Array(dates.length), h = new Float64Array(dates.length), l = new Float64Array(dates.length), v = new Float64Array(dates.length);
+      for (const b of rows) { const i = at.get(b.t.slice(0, 10)); if (i === undefined) continue; c[i] = b.c; h[i] = b.h; l[i] = b.l; v[i] = b.v; }
+      // Keep only stocks that were ever liquid enough to be eligible.
+      let ever = false; for (let i = 19; i < dates.length && !ever; i += 5) { let s = 0, n = 0; for (let k = i - 19; k <= i; k++) if (c[k] > 0) { s += c[k] * v[k]; n++; } if (n >= 15 && s / n >= MIN_DOLLARS && c[i] >= MIN_PRICE) ever = true; }
+      if (ever) { series.set(symbol, {c, h, l, v}); kept++; }
+    }
+  });
+  let sec = null;
+  if (process.env.SEC_USER_AGENT?.includes("@")) { try { sec = await loadSec(process.env.SEC_USER_AGENT.trim()); } catch (e) { console.error("SEC unavailable: " + e.message); } }
+  console.error(JSON.stringify({kept, requests, secTickers: sec?.tickerCount ?? 0, secQuarters: sec?.quarters ?? 0}));
+  const result = runBacktest({dates, series, spy, quality: sec ? date => qualityAt(sec, date) : null});
+  const report = {preregistration: "docs/MOMENTUM_LEADERS_BACKTEST_PREREGISTRATION.md", data: {assets: assets.length, keptLiquid: kept, barRequests: requests, profitData: !!sec, secQuarters: sec?.quarters ?? 0, minutes: Math.round((Date.now() - started) / 60000)}, ...result};
+  await fs.mkdir(outDir, {recursive: true}); await fs.writeFile(path.join(outDir, "momentum-backtest.json"), JSON.stringify(report, null, 1));
+  const pct = x => x == null ? "—" : (100 * x).toFixed(2) + "%";
+  console.log("VERDICT " + report.verdict + ": Top 20 minus universe, mean per month " + pct(result.primary.mean) + " (95% " + pct(result.primary.low) + " to " + pct(result.primary.high) + "), " + result.months + " months");
+  console.table(Object.fromEntries(Object.entries(result.summary).map(([k, s]) => [k, {perMonth: pct(s.meanMonthly), total: pct(s.compounded), maxDrawdown: pct(s.maxDrawdown), worstMonth: pct(s.worstMonth), vsUniverse: s.vsUniverse ? pct(s.vsUniverse.mean) + " [" + pct(s.vsUniverse.low) + ", " + pct(s.vsUniverse.high) + "]" : "", hitRate: s.hitRate == null ? "" : pct(s.hitRate)}])));
+  console.table(Object.fromEntries(Object.entries(result.byYear).map(([y, b]) => [y, {months: b.months, top20: pct(b.top20), universe: pct(b.universe), spy: pct(b.spy)}])));
+  console.log("SUMMARY_JSON " + JSON.stringify({verdict: report.verdict, data: report.data, primary: result.primary, summary: result.summary, byYear: result.byYear, avgPassed: mean(result.monthly.map(m => m.passed)), avgEligible: mean(result.monthly.map(m => m.eligible)), avgProfitKnown: mean(result.monthly.map(m => m.profitKnown))}));
+}
