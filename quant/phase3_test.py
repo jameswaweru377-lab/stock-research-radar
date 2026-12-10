@@ -34,6 +34,7 @@ FIRST, DEV_LAST, HOLD_FIRST, LAST = "2016-12", "2021-11", "2021-12", "2025-11"
 PRICE_START, PRICE_END = "2016-01-01", "2025-12-31"
 MIN_PRICE, MIN_DOLLARS, MIN_SIGNALS, MIN_STOCKS = 5.0, 5_000_000.0, 3, 30
 RECENT_DAYS = 800  # facts whose period ended earlier cannot affect any feature (speed only)
+ADJUSTMENT = "all"  # prices adjusted for splits and dividends; "raw" for market value
 
 
 # ---------------------------------------------------------------- fundamentals (one company)
@@ -136,7 +137,7 @@ def fetch_bars(batch, headers, counter):
     rows, token = {}, None
     try:
         while True:
-            query = {"symbols": ",".join(batch), "timeframe": "1Day", "feed": "sip", "adjustment": "all",
+            query = {"symbols": ",".join(batch), "timeframe": "1Day", "feed": "sip", "adjustment": ADJUSTMENT,
                      "start": PRICE_START, "end": PRICE_END, "limit": 10000, "sort": "asc"}
             if token:
                 query["page_token"] = token
