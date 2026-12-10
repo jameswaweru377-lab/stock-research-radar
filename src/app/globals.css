@@ -986,3 +986,30 @@ th[aria-sort="ascending"] .radar-sort-head, th[aria-sort="descending"] .radar-so
 .steady-score small { opacity: .75; }
 .steady-table tbody th { text-align: left; }
 .steady-table thead th:first-child { text-align: left; }
+
+/* Large monitors (27" 1440p at 100%, 32" 4K at 100–150%): scale the whole interface the way
+   operating-system display scaling would, so text and controls stay readable instead of tiny.
+   The full chart page keeps 1:1 pixels because its canvas maps mouse positions itself. */
+@media (min-width: 2200px) { html:not(:has(.radar-chart-page)) { zoom: 1.15; } }
+@media (min-width: 2500px) { html:not(:has(.radar-chart-page)) { zoom: 1.25; } }
+@media (min-width: 3200px) { html:not(:has(.radar-chart-page)) { zoom: 1.5; } }
+@media (min-width: 3700px) { html:not(:has(.radar-chart-page)) { zoom: 1.65; } }
+
+/* Status pills never break a word over two lines. */
+[class*="pill"], [class*="Pill"], .radar-status-chip { white-space: nowrap; }
+
+/* Phones and tablets: wide tables scroll sideways, the company/symbol column stays pinned on the
+   left so you always know which row you are reading; the header row matches the pinned cells. */
+@media (max-width: 1100px) {
+  .steady-table thead th:first-child, .steady-table tbody th { position: sticky; left: 0; z-index: 2; background: var(--panel); box-shadow: 1px 0 0 var(--line); }
+  .steady-table tbody th .max-w-\[16rem\] { max-width: 9rem; }
+}
+@media (max-width: 640px) {
+  .terminal-market-listings-table thead th:first-child, .terminal-market-listings-table tbody th:first-child { position: sticky; left: 0; z-index: 2; background: var(--panel); box-shadow: 1px 0 0 var(--line); }
+  .terminal-market-listings-table thead th:last-child { position: sticky; right: 0; z-index: 2; background: var(--panel); }
+}
+.steady-table .movers-sort { all: unset; cursor: pointer; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; white-space: nowrap; }
+.steady-table th[aria-sort="ascending"], .steady-table th[aria-sort="descending"] { color: var(--accent); }
+.steady-table td, .steady-table th { padding-block: 9px; vertical-align: middle; }
+.steady-table td[data-tone="positive"], .steady-table [data-tone="positive"]:not(.steady-score) { color: var(--green, #22c55e); }
+.steady-table td[data-tone="negative"], .steady-table [data-tone="negative"]:not(.steady-score) { color: var(--red, #ef4444); }

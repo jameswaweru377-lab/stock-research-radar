@@ -64,7 +64,7 @@ export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){
    </DismissibleDetails>
   </div>
   <section className="panel overflow-hidden" aria-label="Momentum leaders">
-   {rows.length?<div className="studio-scroll" tabIndex={0} role="region" aria-label="Momentum leaders table"><table className="data-table market-movers-table steady-table text-xs">
+   {rows.length?<div className="studio-scroll" tabIndex={0} role="region" aria-label="Momentum leaders table"><table className="data-table steady-table text-xs">
     <thead><tr><th scope="col">Company</th><th scope="col">Price</th>{head("change1d","Last day")}{head("r1","1 month")}{head("r3","3 months")}{head("r6","6 months")}{head("r12_1","12 months","12-month return, skipping the latest month (the standard momentum measure)")}<th scope="col">1-year path</th>{head("fromHigh","From 52w high")}{head("upMonths","Up months","Months that ended higher, out of the last 12")}<th scope="col">Profit</th>{head("revenueGrowth","Revenue growth","Latest quarter vs the same quarter a year earlier (SEC)")}{head("score","Score","0–100 among leaders: risk-adjusted 12-month gain, 6-month gain, smoothness of the climb, closeness to the high")}</tr></thead>
     <tbody>{rows.map(r=><tr key={r.symbol}>
      {company(r.symbol,r.name)}
@@ -85,7 +85,7 @@ export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){
   </section></>
   :<><div className="terminal-movers-controls"><label className="terminal-movers-filter-option"><input type="checkbox" checked={upOnly} onChange={e=>setUpOnly(e.target.checked)}/><span><strong>Only leaders up today</strong></span></label></div>
   <section className="panel overflow-hidden" aria-label="Leaders today">
-   {todayRows.length?<div className="studio-scroll" tabIndex={0} role="region" aria-label="Leaders today table"><table className="data-table market-movers-table steady-table text-xs">
+   {todayRows.length?<div className="studio-scroll" tabIndex={0} role="region" aria-label="Leaders today table"><table className="data-table steady-table text-xs">
     <thead><tr><th scope="col">Company</th><th scope="col">Price now</th><th scope="col">Today</th><th scope="col">6 months</th><th scope="col">12 months</th><th scope="col">From 52w high</th><th scope="col">Score</th></tr></thead>
     <tbody>{todayRows.map(({r,q})=><tr key={r.symbol}>
      {company(r.symbol,r.name)}

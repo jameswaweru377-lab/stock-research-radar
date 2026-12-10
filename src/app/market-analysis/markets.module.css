@@ -56,10 +56,10 @@
 .searchRow { display:flex; gap:8px; align-items:center; position:relative; min-width:0; }
 .searchRow label{min-width:0;flex:1;}
 .searchRow :is(input,button,summary){height:36px;min-height:36px;box-sizing:border-box;padding:0 10px;}
-.dropdown { position:relative; flex:none; }
+.dropdown { position:static; flex:none; }
 .dropdown > summary { list-style:none; cursor:pointer; height:100%; display:flex; align-items:center; white-space:nowrap; }
 .dropdown > summary::-webkit-details-marker { display:none; }
-.filterPanel { position:absolute; right:0; top:calc(100% + 6px); z-index:20; width:min(300px,86vw); background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; box-shadow:0 8px 24px #0006; display:grid; gap:6px; }
+.filterPanel { position:absolute; right:0; top:calc(100% + 6px); z-index:20; width:min(300px,100%); background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; box-shadow:0 8px 24px #0006; display:grid; gap:6px; }
 .filterPanel p { margin:4px 0 0; font-size:.72rem; color:var(--muted,var(--sub)); text-transform:uppercase; letter-spacing:.04em; }
 .filterPanel div { display:flex; flex-wrap:wrap; gap:6px; }
 .filterPanel a { border:1px solid var(--line); border-radius:7px; padding:6px 10px; font-size:.8rem; }
