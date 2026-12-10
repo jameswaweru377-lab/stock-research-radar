@@ -81,9 +81,12 @@ export async function buildMomentum(env:Env,bucket:SnapshotBucket,now:Date,fetch
    if(passesMomentum(m,row.session!.close,quality))evaluated.push({row,m,quality});
   }
  });
+ // Market trend: S&P 500 (SPY) against its 200-day average, from the same daily bars.
+ let market:MomentumLeadersFile["market"]=null;
+ try{await dailyBars(env,["SPY"],start,sessionEnd,fetcher,bars=>{const c=(bars.get("SPY")??[]).map(b=>b.c);if(c.length>=220){const avg=(e:number)=>c.slice(e-200,e).reduce((s,x)=>s+x,0)/200,sma200=avg(c.length),before=avg(c.length-20);market={asOf:catalog.session,close:c.at(-1)!,sma200,above:c.at(-1)!>sma200,rising:sma200>before};}});}catch{market=null;}
  const scored=scoreLeaders(evaluated).sort((a,b)=>b.score-a.score).slice(0,250);
  const file:MomentumLeadersFile={version:1,session:catalog.session,generatedAt:now.toISOString(),universe:universe.length,evaluated:seen,passed:evaluated.length,
-  qualitySource:q?q.source+" · quarters "+q.quarters.join(", "):null,qualityError:q?null:qualityError,source,
+  qualitySource:q?q.source+" · quarters "+q.quarters.join(", "):null,qualityError:q?null:qualityError,source,market,
   rows:scored.map(({row,m,quality,score})=>({symbol:row.symbol,name:row.name,sector:row.sector??null,price:row.session!.close,change1d:row.session!.change,dollarVolume:row.session!.close*row.session!.volume,
    r12_1:m.r12_1,r6:m.r6,r3:m.r3,r1:m.r1,fromHigh:m.fromHigh,drawdown6m:m.drawdown6m,upMonths:m.upMonths,smoothness:m.smoothness,volatility:m.volatility,aboveTrend:m.aboveTrend,score,quality,sparkline:m.sparkline.map(x=>Math.round(x*100)/100)}))};
  await writeJson(bucket,latestKey,file,{session:catalog.session,quality:q?"2":"0",builtAt:now.toISOString()});
