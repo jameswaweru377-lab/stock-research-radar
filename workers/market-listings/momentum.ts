@@ -21,14 +21,15 @@ async function writeJson(bucket:SnapshotBucket,key:string,value:unknown,meta:Rec
  await bucket.put(key,bytes,{customMetadata:meta,onlyIf:previous?{etagMatches:previous.etag}:{etagDoesNotMatch:"*"}});
 }
 
-/** Weekly SEC profitability cache. Needs SEC_USER_AGENT (descriptive, with contact). */
-async function quality(env:Env,bucket:SnapshotBucket,now:Date,fetcher:typeof fetch){
+/** Weekly SEC profitability cache. Needs SEC_USER_AGENT (descriptive, with contact).
+ * Returns the reason when a fresh download fails, so the page can say so. */
+async function quality(env:Env,bucket:SnapshotBucket,now:Date,fetcher:typeof fetch):Promise<{file:SecQualityFile|null;error:string|null}>{
  const cached=await readJson<SecQualityFile>(bucket,qualityKey).catch(()=>null);
- if(cached&&now.valueOf()-Date.parse(cached.fetchedAt)<7*86400000)return cached;
+ if(cached&&now.valueOf()-Date.parse(cached.fetchedAt)<7*86400000)return {file:cached,error:null};
  const agent=env.SEC_USER_AGENT?.trim();
- if(!agent||!/@/.test(agent))return cached;
- try{const fresh=await fetchSecQuality(agent,fetcher,now,sleep);await writeJson(bucket,qualityKey,fresh,{fetchedAt:fresh.fetchedAt});return fresh;}
- catch(e){console.error("sec quality refresh failed",e instanceof Error?e.message:"unknown");return cached;}
+ if(!agent||!/@/.test(agent))return {file:cached,error:null};
+ try{const fresh=await fetchSecQuality(agent,fetcher,now,sleep);await writeJson(bucket,qualityKey,fresh,{fetchedAt:fresh.fetchedAt});return {file:fresh,error:null};}
+ catch(e){const reason=(e instanceof Error?e.message:"unknown").slice(0,120);console.error("sec quality refresh failed",reason);return {file:cached,error:reason};}
 }
 
 /** Streams batches of 200 symbols so only one batch of bars is in memory at a time. */
@@ -54,11 +55,11 @@ async function dailyBars(env:Env,symbols:string[],start:string,end:string,fetche
 }
 
 /** A list built without SEC profit data is rebuilt once SEC_USER_AGENT is set,
- * at most every 6 hours, so adding the setting takes effect the same day. */
+ * at most once an hour, so adding the setting takes effect the same day. */
 export function needsProfitRebuild(env:{SEC_USER_AGENT?:string},meta:Record<string,string>|undefined,now:Date){
  if(meta?.quality==="1"||!/@/.test(env.SEC_USER_AGENT?.trim()??""))return false;
  const built=Date.parse(meta?.builtAt??"");
- return !Number.isFinite(built)||now.valueOf()-built>=6*3600000;
+ return !Number.isFinite(built)||now.valueOf()-built>=3600000;
 }
 
 /** Once per completed session: rank long-term momentum leaders and save them to R2. */
@@ -69,7 +70,7 @@ export async function buildMomentum(env:Env,bucket:SnapshotBucket,now:Date,fetch
  const universe=momentumUniverse(catalog.rows);
  const sessionEnd=new Date(Date.parse(catalog.session+"T23:59:00Z")).toISOString();
  const start=new Date(Date.parse(catalog.session+"T00:00:00Z")-380*86400000).toISOString();
- const q=await quality(env,bucket,now,fetcher);
+ const {file:q,error:qualityError}=await quality(env,bucket,now,fetcher);
  const evaluated:{row:(typeof universe)[number];m:NonNullable<ReturnType<typeof momentumMetrics>>;quality:MomentumQuality}[]=[];
  const bySymbol=new Map(universe.map(r=>[r.symbol,r]));
  const {requests,seen}=await dailyBars(env,universe.map(r=>r.symbol),start,sessionEnd,fetcher,bars=>{
@@ -82,7 +83,7 @@ export async function buildMomentum(env:Env,bucket:SnapshotBucket,now:Date,fetch
  });
  const scored=scoreLeaders(evaluated).sort((a,b)=>b.score-a.score).slice(0,250);
  const file:MomentumLeadersFile={version:1,session:catalog.session,generatedAt:now.toISOString(),universe:universe.length,evaluated:seen,passed:evaluated.length,
-  qualitySource:q?q.source+" · quarters "+q.quarters.join(", "):null,source,
+  qualitySource:q?q.source+" · quarters "+q.quarters.join(", "):null,qualityError:q?null:qualityError,source,
   rows:scored.map(({row,m,quality,score})=>({symbol:row.symbol,name:row.name,sector:row.sector??null,price:row.session!.close,change1d:row.session!.change,dollarVolume:row.session!.close*row.session!.volume,
    r12_1:m.r12_1,r6:m.r6,r3:m.r3,r1:m.r1,fromHigh:m.fromHigh,drawdown6m:m.drawdown6m,upMonths:m.upMonths,smoothness:m.smoothness,volatility:m.volatility,aboveTrend:m.aboveTrend,score,quality,sparkline:m.sparkline.map(x=>Math.round(x*100)/100)}))};
  await writeJson(bucket,latestKey,file,{session:catalog.session,quality:q?"1":"0",builtAt:now.toISOString()});

@@ -48,12 +48,14 @@ export function parseTickers(raw:unknown){
 
 const tags=["NetIncomeLoss","Revenues","RevenueFromContractWithCustomerExcludingAssessedTax"] as const;
 export async function fetchSecQuality(agent:string,fetcher:typeof fetch,now:Date,sleep:(ms:number)=>Promise<void>):Promise<SecQualityFile>{
+ let lastStatus=0;
  const get=async(url:string)=>{await sleep(150);const r=await fetcher(url,{headers:{"User-Agent":agent,Accept:"application/json"},redirect:"manual",signal:AbortSignal.timeout(20000)});
-  if(!r.ok){await r.body?.cancel().catch(()=>{});return null;}return r.json() as Promise<unknown>;};
+  if(!r.ok){await r.body?.cancel().catch(()=>{});lastStatus=r.status;return null;}return r.json() as Promise<unknown>;};
  const tickers=parseTickers(await get("https://www.sec.gov/files/company_tickers.json"));
- if(Object.keys(tickers).length<1000)throw Error("SEC ticker map unavailable");
+ if(Object.keys(tickers).length<1000)throw Error("SEC ticker list download failed"+(lastStatus?", HTTP "+lastStatus:""));
  const quarters=recentQuarters(now),frames:Record<string,Record<string,Frame|null>>={};
  for(const tag of tags){frames[tag]={};for(const q of quarters)frames[tag][q]=parseFrame(await get(`https://data.sec.gov/api/xbrl/frames/us-gaap/${tag}/USD/${q}.json`));}
  const {byTicker,used}=buildQuality(tickers,quarters,frames);
+ if(!used.length)throw Error("SEC profit figures download failed"+(lastStatus?", HTTP "+lastStatus:""));
  return {version:1,fetchedAt:now.toISOString(),quarters:used,source:"SEC EDGAR XBRL frames (NetIncomeLoss, Revenues), quarterly; TTM = last 4 complete calendar quarters",byTicker};
 }

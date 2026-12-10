@@ -11,7 +11,7 @@ export type MomentumLeader={
  aboveTrend:boolean;score:number;quality:MomentumQuality;sparkline:number[];
 };
 export type MomentumLeadersFile={version:1;session:string;generatedAt:string;universe:number;evaluated:number;passed:number;
- qualitySource:string|null;source:string;rows:MomentumLeader[]};
+ qualitySource:string|null;qualityError?:string|null;source:string;rows:MomentumLeader[]};
 
 export const momentumRules={minPrice:5,minDollarVolume:10_000_000,minR12_1:0.15,minR6:0,minR3:-0.05,maxFromHigh:-0.2,minDrawdown6m:-0.35,minUpMonths:7,minBars:200};
 
