@@ -35,6 +35,9 @@ CONCEPTS = {
     "CostOfRevenue": ("us-gaap", "USD", "flow"),
     "CostOfGoodsAndServicesSold": ("us-gaap", "USD", "flow"),
     "InterestExpense": ("us-gaap", "USD", "flow"),
+    "InterestExpenseNonoperating": ("us-gaap", "USD", "flow"),
+    "InterestExpenseDebt": ("us-gaap", "USD", "flow"),
+    "InterestAndDebtExpense": ("us-gaap", "USD", "flow"),
     "NetCashProvidedByUsedInOperatingActivities": ("us-gaap", "USD", "flow"),
     "RevenueFromContractWithCustomerExcludingAssessedTax": ("us-gaap", "USD", "flow"),
     "Revenues": ("us-gaap", "USD", "flow"),
@@ -43,6 +46,7 @@ CONCEPTS = {
 }
 REVENUE_TAGS = ("RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet")
 COST_TAGS = ("CostOfRevenue", "CostOfGoodsAndServicesSold")
+INTEREST_TAGS = ("InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt", "InterestAndDebtExpense")
 FEATURES = (
     "gross_profitability", "operating_profitability", "accruals", "asset_growth",
     "leverage", "share_growth", "interest_burden",
@@ -67,6 +71,9 @@ def filings_from_submissions(cik, payload, archive=None):
         for partition in payload["filings"].get("files", [])[:64]:
             name = partition["name"]
             if not re.fullmatch(fr"CIK{cik}-submissions-[0-9]+\.json", name):
+                continue
+            if callable(archive):  # live API: archive(name) returns the parsed partition
+                parts.append(archive(name))
                 continue
             info = archive.getinfo(name)
             if info.file_size > MAX_MEMBER_BYTES:
@@ -171,6 +178,18 @@ class Panel:
         end, row = max(rows, key=lambda x: x[0])
         return row["value"], end
 
+    def inputs(self, asof):
+        """The newest known value of each raw concept with its source filing, for hand-checking."""
+        known = self.known(asof)
+        latest = {}
+        for (concept, start, end), row in known.items():
+            current = latest.get(concept)
+            if current is None or (end, (end - start).days) > (current["end"], (current["end"] - current["start"]).days):
+                latest[concept] = row
+        return {c: {"value": str(r["value"]), "period": f"{r['start']} to {r['end']}", "form": r["form"],
+                    "accession": r["accession"], "usable_from": r["usable_from"].isoformat()}
+                for c, r in sorted(latest.items())}
+
     def features(self, asof):
         """Feature dict for `asof`; a missing input gives None, never a guess."""
         known = self.known(asof)
@@ -203,7 +222,7 @@ class Panel:
                                   shares[1] - timedelta(days=330)) if shares else None
         if shares and old_shares and old_shares[0] > 0 and 300 <= (shares[1] - old_shares[1]).days <= 460:
             out["share_growth"] = float(shares[0] / old_shares[0] - 1)
-        interest = self.ttm(known, ("InterestExpense",))
+        interest = self.ttm(known, INTEREST_TAGS)
         if interest is not None and op is not None and op[0] > 0:
             out["interest_burden"] = float(abs(interest[0]) / op[0])
         return out

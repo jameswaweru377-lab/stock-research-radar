@@ -109,6 +109,21 @@ class PointInTimeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "identity"):
             list(fact_rows("0000000002", payload, filings))
 
+    def test_interest_fallback_tag_and_inputs_report_sources(self):
+        extra = [("InterestExpenseNonoperating", [usd(accn(3), "10-K", "2022-12-31", 30, "2022-01-01")])]
+        out = build(extra).features(date(2023, 3, 1))
+        self.assertAlmostEqual(out["interest_burden"], 30 / 150)
+        inputs = build(extra).inputs(date(2023, 3, 1))
+        self.assertEqual(inputs["Assets"]["accession"], accn(3))
+        self.assertEqual(inputs["InterestExpenseNonoperating"]["period"], "2022-01-01 to 2022-12-31")
+
+    def test_submission_partitions_can_come_from_a_callable(self):
+        payload = submissions([(1, "10-K", "2022-02-10T21:30:00.000Z")])
+        payload["filings"]["files"] = [{"name": f"CIK{CIK}-submissions-001.json"}]
+        older = submissions([(2, "10-Q", "2015-05-05T20:00:00.000Z")])["filings"]["recent"]
+        got = filings_from_submissions(CIK, payload, lambda name: older)
+        self.assertEqual(sorted(got), [accn(1), accn(2)])
+
 
 if __name__ == "__main__":
     unittest.main()
