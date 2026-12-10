@@ -58,3 +58,6 @@
 .root .fold{padding:16px;border:1px solid var(--line)}
 .root .study{padding:10px;border:1px solid var(--line)}
 .root .fold p{padding:0}
+
+/* Phones: one card per row so card titles never wrap awkwardly. */
+@container (max-width:460px){.summaries{grid-template-columns:1fr}.inputs,.result{grid-template-columns:1fr}.card:nth-child(odd) .info>span{left:auto;right:0}}
