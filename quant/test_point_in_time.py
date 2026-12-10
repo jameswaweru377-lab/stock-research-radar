@@ -1,7 +1,7 @@
 from datetime import date, datetime, timezone
 import unittest
 
-from quant.point_in_time import FEATURES, Panel, fact_rows, filings_from_submissions, usable_from
+from quant.point_in_time import FEATURES, Panel, new_york_date, fact_rows, filings_from_submissions, usable_from
 
 CIK = "0000000001"
 
@@ -123,6 +123,16 @@ class PointInTimeTests(unittest.TestCase):
         older = submissions([(2, "10-Q", "2015-05-05T20:00:00.000Z")])["filings"]["recent"]
         got = filings_from_submissions(CIK, payload, lambda name: older)
         self.assertEqual(sorted(got), [accn(1), accn(2)])
+
+    def test_new_york_date_follows_daylight_saving_without_a_timezone_database(self):
+        # 03:30 UTC is 23:30 the previous evening in summer (UTC-4) and 22:30 in winter (UTC-5).
+        self.assertEqual(new_york_date(datetime(2022, 7, 15, 3, 30, tzinfo=timezone.utc)), date(2022, 7, 14))
+        self.assertEqual(new_york_date(datetime(2022, 1, 15, 3, 30, tzinfo=timezone.utc)), date(2022, 1, 14))
+        # 2022 daylight time began 13 March at 07:00 UTC and ended 6 November at 06:00 UTC.
+        self.assertEqual(new_york_date(datetime(2022, 3, 13, 6, 59, tzinfo=timezone.utc)), date(2022, 3, 13))
+        self.assertEqual(new_york_date(datetime(2022, 3, 13, 7, 0, tzinfo=timezone.utc)), date(2022, 3, 13))
+        self.assertEqual(new_york_date(datetime(2022, 11, 6, 4, 30, tzinfo=timezone.utc)), date(2022, 11, 6))
+        self.assertEqual(new_york_date(datetime(2022, 11, 6, 5, 30, tzinfo=timezone.utc)), date(2022, 11, 6))
 
 
 if __name__ == "__main__":

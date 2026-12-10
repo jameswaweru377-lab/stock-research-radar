@@ -12,16 +12,14 @@ Rules that make the answer honest:
 """
 import argparse
 from bisect import bisect_right
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 import json
 import re
 from zipfile import ZipFile
-from zoneinfo import ZoneInfo
 
 from .historical_sec_facts import MAX_MEMBER_BYTES, read_company_facts
 
-NEW_YORK = ZoneInfo("America/New_York")
 FORMS = {"10-K", "10-Q", "20-F", "40-F"}
 ANNUAL_FORMS = {"10-K", "20-F", "40-F"}
 # concept -> (taxonomy, unit, kind). "flow" facts cover a period; "instant" facts are balances.
@@ -53,10 +51,26 @@ FEATURES = (
 )
 
 
+def _nth_sunday(year, month, n):
+    day = date(year, month, 1)
+    day += timedelta(days=(6 - day.weekday()) % 7 + 7 * (n - 1))
+    return day
+
+
+def new_york_date(moment):
+    """Calendar date in New York at `moment` (an aware datetime). US daylight-saving rules built in,
+    so it works on Windows machines that ship no time-zone database."""
+    utc = moment.astimezone(timezone.utc)
+    year = utc.year
+    start = datetime.combine(_nth_sunday(year, 3, 2), datetime.min.time(), timezone.utc) + timedelta(hours=7)
+    end = datetime.combine(_nth_sunday(year, 11, 1), datetime.min.time(), timezone.utc) + timedelta(hours=6)
+    offset = -4 if start <= utc < end else -5
+    return (utc + timedelta(hours=offset)).date()
+
+
 def usable_from(accepted_at):
     """First calendar date a filing accepted at `accepted_at` may be used: next weekday, New York time."""
-    local = accepted_at.astimezone(NEW_YORK).date()
-    day = local + timedelta(days=1)
+    day = new_york_date(accepted_at) + timedelta(days=1)
     while day.weekday() >= 5:
         day += timedelta(days=1)
     return day
