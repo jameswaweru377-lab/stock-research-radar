@@ -12,6 +12,7 @@ import json
 import os
 import re
 import shutil
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 import zipfile
 
@@ -101,11 +102,21 @@ def read_companies(path):
 
 
 def alpaca_assets(headers):
-    assets = []
-    for status in ("active", "inactive"):
-        with urlopen(Request(ALPACA_ASSETS + status, headers=headers), timeout=120) as response:
-            assets += json.loads(response.read())
-    return assets
+    """Active + inactive US equities. Paper-account keys open paper-api; live keys open api.alpaca.markets."""
+    last = None
+    for base in (ALPACA_ASSETS, ALPACA_ASSETS.replace("paper-api.", "api.")):
+        try:
+            assets = []
+            for status in ("active", "inactive"):
+                with urlopen(Request(base + status, headers=headers), timeout=120) as response:
+                    assets += json.loads(response.read())
+            return assets
+        except HTTPError as error:
+            if error.code not in (401, 403):
+                raise
+            last = error
+            print(f"Alpaca assets: {base.split('/')[2]} refused these keys (HTTP {error.code}); trying the other endpoint")
+    raise last
 
 
 def main():
