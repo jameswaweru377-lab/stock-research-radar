@@ -652,3 +652,42 @@
 .radar-full-chart [data-full-workspace="true"] .radar-chart-drawing-deck button[aria-pressed="true"],
 .radar-full-chart .radar-scale-buttons button[aria-pressed="true"],
 .radar-full-chart .radar-range-right button[aria-pressed="true"] { color:var(--ink); background:var(--surface); }
+
+.radar-full-chart .radar-compact-toolbar .terminal-dropdown-menu {
+  scrollbar-width:thin;
+  scrollbar-color:var(--sub) transparent;
+}
+.radar-full-chart .radar-compact-toolbar .terminal-dropdown-group {
+  border-top:1px solid var(--line);
+  margin-top:4px;
+  padding-block:8px 4px;
+}
+.radar-chart-history-settings { display:grid; gap:8px; padding-top:8px; border-top:1px solid var(--line); }
+.radar-chart-history-settings select { appearance:none; text-align:center; min-width:54px; border:1px solid var(--line); border-radius:4px; }
+.radar-mobile-panel-actions { display:none; }
+.radar-full-chart :is(.radar-chart-svg,.radar-price-axis-drag) {
+  -webkit-tap-highlight-color:transparent;
+}
+.radar-full-chart [data-full-workspace="true"] .radar-chart-svg { touch-action:none; }
+.radar-full-chart .radar-chart-svg:focus:not(:focus-visible) { outline:none; }
+.radar-full-chart .radar-chart-svg:focus-visible { outline:1px solid var(--sub); outline-offset:-2px; }
+
+@media(max-width:600px) {
+  .radar-full-chart .radar-chart-icon-rail button[data-research-panel] { display:none; }
+  .radar-mobile-panel-actions { display:grid; gap:2px; border-top:1px solid var(--line); padding-top:4px; }
+  .radar-mobile-panel-actions button { justify-content:flex-start; }
+  .radar-full-chart [data-full-workspace="true"] .radar-chart-overlay-legend { right:76px; }
+  .radar-study-dialog { width:calc(100vw - 20px); }
+  .radar-study-content { padding:12px; }
+  .radar-study-content h2 { font-size:17px; }
+  .radar-study-results { height:min(290px,44dvh); scrollbar-width:thin; }
+}
+
+@media(max-width:600px) {
+  .radar-full-chart [data-full-workspace="true"] > .radar-compact-toolbar { z-index:41; }
+  .radar-full-chart .radar-compact-overflow > div {
+    left:auto;
+    right:0;
+    min-width:172px;
+  }
+}
