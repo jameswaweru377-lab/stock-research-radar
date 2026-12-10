@@ -8,7 +8,7 @@ export type MomentumQuality={profitable:boolean|null;netIncomeTtm:number|null;re
 export type MomentumLeader={
  symbol:string;name:string;sector:string|null;price:number;change1d:number|null;dollarVolume:number;
  r12_1:number;r6:number;r3:number;r1:number;fromHigh:number;drawdown6m:number;upMonths:number;smoothness:number;volatility:number;
- aboveTrend:boolean;score:number;quality:MomentumQuality;sparkline:number[];
+ aboveTrend:boolean;score:number;quality:MomentumQuality;sparkline:number[];jumpShare?:number|null;
  earnings?:import("./earnings-estimate").EarningsEstimate|null;
 };
 export type MomentumLeadersFile={version:1;session:string;generatedAt:string;universe:number;evaluated:number;passed:number;
@@ -25,6 +25,14 @@ export function trendFit(closes:readonly number[]){
 }
 
 /** Metrics from split-adjusted daily bars, oldest first. Null when there is not enough history. */
+/** Share of the 12-month (log) gain made by the single best day; above 0.4 = "one-day jump" (news-driven). */
+export const JUMP_SHARE_LIMIT=0.4;
+export function jumpShare(closes:readonly number[]){
+ const c=closes.slice(-253);if(c.length<200)return null;
+ const total=Math.log(c[c.length-1]/c[0]);if(!(total>0))return null;
+ let best=0;for(let i=1;i<c.length;i++)best=Math.max(best,Math.log(c[i]/c[i-1]));
+ return best/total;
+}
 export function momentumMetrics(bars:readonly DailyBar[]){
  const ok=bars.filter(b=>b.c>0&&b.h>0&&b.l>0);
  if(ok.length<momentumRules.minBars)return null;
@@ -41,7 +49,7 @@ export function momentumMetrics(bars:readonly DailyBar[]){
  const volatility=Math.sqrt(mean(rets.map(r=>(r-mu)**2)))*Math.sqrt(252);
  const smoothness=trendFit(c.slice(-252));
  const weekly=c.slice(-252).filter((_,i,a)=>(a.length-1-i)%5===0);
- return {r12_1,r6,r3,r1,fromHigh,drawdown6m:dd,upMonths,smoothness,volatility,aboveTrend,sparkline:weekly};
+ return {r12_1,r6,r3,r1,fromHigh,drawdown6m:dd,upMonths,smoothness,volatility,aboveTrend,sparkline:weekly,jumpShare:jumpShare(c)};
 }
 
 export type Metrics=NonNullable<ReturnType<typeof momentumMetrics>>;

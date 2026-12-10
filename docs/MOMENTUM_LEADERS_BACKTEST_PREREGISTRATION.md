@@ -53,3 +53,26 @@ universe), worst month, largest fall from a peak, versus SPY, and each year sepa
 - 48 months is short; one bad regime can dominate.
 - Some delisted stocks are missing from Alpaca's list, so results are likely a little flattering.
 - Any later change to the rules counts as new development and needs a new, fresh test period.
+
+## Result (run once, 10 Dec 2026, workflow run 48604175484)
+
+Data: Alpaca listings 6,544 stocks (1,041 inactive/delisted), 4,072 ever liquid enough, SEC profit
+point-in-time for 24 quarters. On average 1,954 eligible stocks and 234 passing leaders per month.
+
+| Portfolio | Per month | Total, 48 months | vs universe per month (95%) | Months beating universe | Worst month | Largest fall |
+|---|---|---|---|---|---|---|
+| **Top 20 (primary)** | +1.47% | +82% | **+1.34% (+0.09% to +2.75%)** | 58% | −16.1% | −16.7% |
+| All leaders | +0.69% | +31% | +0.55% (−0.21% to +1.26%) | 65% | −12.3% | −20.8% |
+| Top 20, no profit filter | +1.91% | +123% | +1.78% (+0.43% to +3.24%) | 65% | −15.7% | −15.7% |
+| Top 20, no one-day jumps | +1.62% | +94% | +1.49% (+0.19% to +2.96%) | 60% | −17.5% | −18.9% |
+| Universe (equal weight) | +0.13% | −1% | — | — | −10.7% | −28.7% |
+| SPY | +0.86% | +44% | +0.73% | 65% | −9.6% | −24.8% |
+
+By year (rebalanced Dec of the year before): 2022 Top 20 +5.5% vs universe −7.1% vs SPY −9.7%;
+2023 +18.4% vs +0.2% vs +18.8%; 2024 +43.2% vs +13.7% vs +24.6%; 2025 (11 months) +17.6% vs +2.1% vs +13.3%.
+The very first month (Jan 2022) was −13.3%.
+
+**Verdict: PASS** (lower bound +0.09% > 0), but only just. The ranking adds value (Top 20 ≫ all
+leaders). Secondary, not decided by this test: leaving out loss-makers did not improve returns in
+this period; leaving out one-day jumps was slightly better. Any change made because of these
+secondary numbers is new development and needs a fresh test period (2026 onward, forward).

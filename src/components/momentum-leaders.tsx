@@ -5,7 +5,7 @@ import {useEffect,useMemo,useState} from "react";
 import {CompanyLogo} from "./company-logo";
 import {useCurrency} from "./currency";
 import {DismissibleDetails} from "./dismissible-details";
-import type {MomentumLeader,MomentumLeadersFile} from "../lib/market/momentum-leaders";
+import {JUMP_SHARE_LIMIT,type MomentumLeader,type MomentumLeadersFile} from "../lib/market/momentum-leaders";
 import {earningsLabel} from "../lib/market/earnings-estimate";
 
 type SortKey="score"|"r12_1"|"r6"|"r3"|"r1"|"fromHigh"|"change1d"|"upMonths"|"dollarVolume"|"revenueGrowth";
@@ -54,7 +54,7 @@ export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){
  const {format}=useCurrency();
  const [tab,setTab]=useState<"leaders"|"today">("leaders");
  const [sort,setSort]=useState<{key:SortKey;asc:boolean}>({key:"score",asc:false});
- const [q,setQ]=useState(""),[profitOnly,setProfitOnly]=useState(false),[sector,setSector]=useState("");
+ const [q,setQ]=useState(""),[profitOnly,setProfitOnly]=useState(false),[sector,setSector]=useState(""),[noJumps,setNoJumps]=useState(false);
  type Today={status:string;reason?:string;quotes:Record<string,{price:number;changePercent:number|null;asOf:string;feed:string|null}>};
  const [today,setToday]=useState<Today|null>(null),[upOnly,setUpOnly]=useState(true);
  useEffect(()=>{if(tab!=="today")return;const c=new AbortController();
@@ -62,7 +62,7 @@ export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){
   const first=window.setTimeout(pull,0),t=window.setInterval(pull,60_000);
   return()=>{c.abort();clearTimeout(first);clearInterval(t);};},[tab]);
  const sectors=useMemo(()=>[...new Set((file?.rows??[]).map(r=>r.sector).filter((s):s is string=>!!s))].sort(),[file]);
- const rows=useMemo(()=>sortLeaders((file?.rows??[]).filter(r=>(!profitOnly||r.quality.profitable===true)&&(!sector||r.sector===sector)&&(r.symbol+" "+r.name).toLowerCase().includes(q.trim().toLowerCase())),sort.key,sort.asc),[file,profitOnly,sector,q,sort]);
+ const rows=useMemo(()=>sortLeaders((file?.rows??[]).filter(r=>(!profitOnly||r.quality.profitable===true)&&(!noJumps||!((r.jumpShare??0)>JUMP_SHARE_LIMIT))&&(!sector||r.sector===sector)&&(r.symbol+" "+r.name).toLowerCase().includes(q.trim().toLowerCase())),sort.key,sort.asc),[file,profitOnly,sector,q,sort,noJumps]);
  const todayRows=useMemo(()=>(file?.rows??[]).map(r=>({r,q:today?.quotes[r.symbol]})).filter((x):x is {r:MomentumLeader;q:NonNullable<typeof x.q>}=>!!x.q&&x.q.changePercent!=null&&(!upOnly||x.q.changePercent>0)).sort((a,b)=>(b.q.changePercent??0)-(a.q.changePercent??0)),[file,today,upOnly]);
  const head=(key:SortKey,label:string,title?:string)=>{const active=sort.key===key;
   return <th scope="col" title={title} aria-sort={active?(sort.asc?"ascending":"descending"):"none"}><button type="button" className="movers-sort" onClick={()=>setSort(active?{key,asc:!sort.asc}:{key,asc:false})}>{label}{active?(sort.asc?" ↑":" ↓"):""}</button></th>;};
@@ -83,6 +83,7 @@ export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){
     <summary className="terminal-movers-filter-trigger" aria-label="Momentum filters"><span>Filter</span><span className="terminal-movers-filter-chevron" aria-hidden="true">⌄</span></summary>
     <div className="terminal-movers-filter-panel">
      <label className="terminal-movers-filter-option"><input type="checkbox" checked={profitOnly} onChange={e=>setProfitOnly(e.target.checked)}/><span><strong>Profitable only</strong><small>Positive net income over the last 4 quarters (SEC filings).</small></span></label>
+     <label className="terminal-movers-filter-option"><input type="checkbox" checked={noJumps} onChange={e=>setNoJumps(e.target.checked)}/><span><strong>Hide one-day jumps</strong><small>Leaves out stocks where one single day made over 40% of the year&apos;s gain (usually news).</small></span></label>
      <label className="terminal-movers-filter-option"><span><strong>Sector</strong><select className="control" value={sector} onChange={e=>setSector(e.target.value)}><option value="">All sectors</option>{sectors.map(s=><option key={s}>{s}</option>)}</select></span></label>
     </div>
    </DismissibleDetails>
@@ -97,7 +98,7 @@ export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){
      <td className="tabular-nums" data-tone={tone(r.r1)}>{pct(r.r1)}</td>
      <td className="tabular-nums" data-tone={tone(r.r3)}>{pct(r.r3)}</td>
      <td className="tabular-nums" data-tone={tone(r.r6)}>{pct(r.r6)}</td>
-     <td className="tabular-nums font-semibold" data-tone={tone(r.r12_1)}>{pct(r.r12_1)}</td>
+     <td className="tabular-nums font-semibold whitespace-nowrap" data-tone={tone(r.r12_1)}>{pct(r.r12_1)}{(r.jumpShare??0)>JUMP_SHARE_LIMIT&&<span className="momentum-jump" title={"One day made "+Math.round((r.jumpShare??0)*100)+"% of this year's gain, usually a news jump rather than a steady climb."}> ⚡</span>}</td>
      <td><Spark values={r.sparkline}/></td>
      <td className="tabular-nums">{pct(r.fromHigh)}</td>
      <td className="tabular-nums">{r.upMonths}/12</td>
@@ -124,6 +125,6 @@ export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){
     </tr>)}</tbody></table></div>
    :!today?<LoadingSkeleton label="Loading live prices"/>:<p className="muted p-4 text-sm">{today.status==="ok"?"No momentum leader is up today yet.":today.reason??"Unavailable."}</p>}
   </section></>}
-  <details className="muted text-xs"><summary>How this works</summary><p>Momentum leaders are stocks that have <b>risen steadily for months</b>: up at least 15% over 12 months (skipping the latest month), up over 6 months, price above its 50-day and 200-day averages with the 200-day still rising, within 20% of the 52-week high, no fall worse than 35% in the last 6 months, and at least 7 of the last 12 months ending higher. Price $5 or more and at least $10M traded a day. Companies the SEC filings show losing money over the last 4 quarters are left out. “Leaders today” shows the same leaders with today’s price (live in the regular session, refreshed every minute), biggest gain first. This ranks the past; it is not a prediction. {file?.source}{file?.qualitySource?" · "+file.qualitySource:file?.qualityError?" · Profit data: SEC download failed ("+file.qualityError+"); retrying automatically.":" · Profit data: not set up yet."}{file&&" · List built "+new Date(file.generatedAt).toLocaleString("en-KE",{timeZone:"Africa/Nairobi",dateStyle:"medium",timeStyle:"short"})+" EAT."}</p></details>
+  <details className="muted text-xs"><summary>How this works</summary><p>Momentum leaders are stocks that have <b>risen steadily for months</b>: up at least 15% over 12 months (skipping the latest month), up over 6 months, price above its 50-day and 200-day averages with the 200-day still rising, within 20% of the 52-week high, no fall worse than 35% in the last 6 months, and at least 7 of the last 12 months ending higher. Price $5 or more and at least $10M traded a day. Companies the SEC filings show losing money over the last 4 quarters are left out. “Leaders today” shows the same leaders with today’s price (live in the regular session, refreshed every minute), biggest gain first. This ranks the past; it is not a prediction. <b>Tested on 2022–2025</b> (48 months, delisted stocks included where available): the top 20 by score beat the average eligible stock by about 1.3% a month (likely range 0.1% to 2.8%) and the S&amp;P 500 by about 0.6% a month, with a worst month of −16%. Past results can differ from the future; momentum can fall sharply when markets turn. ⚡ marks a stock where one day made over 40% of the year&apos;s gain. {file?.source}{file?.qualitySource?" · "+file.qualitySource:file?.qualityError?" · Profit data: SEC download failed ("+file.qualityError+"); retrying automatically.":" · Profit data: not set up yet."}{file&&" · List built "+new Date(file.generatedAt).toLocaleString("en-KE",{timeZone:"Africa/Nairobi",dateStyle:"medium",timeStyle:"short"})+" EAT."}</p></details>
  </section>;
 }

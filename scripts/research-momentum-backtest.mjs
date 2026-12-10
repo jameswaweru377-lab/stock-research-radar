@@ -8,7 +8,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import assert from "node:assert/strict";
-import {momentumMetrics,passesMomentum,scoreLeaders} from "../src/lib/market/momentum-leaders.ts";
+import {momentumMetrics,passesMomentum,scoreLeaders,jumpShare as liveJumpShare} from "../src/lib/market/momentum-leaders.ts";
 import {buildQuality,parseFrame,parseTickers,recentQuarters} from "../src/lib/market/sec-quality.ts";
 
 const START = "2020-11-01", END = "2025-12-31", FIRST_REBALANCE = "2021-12", LAST_REBALANCE = "2025-11";
@@ -149,6 +149,7 @@ if (process.argv.includes("--self-test")) {
   assert.deepEqual(monthEnds(["2024-01-30", "2024-01-31", "2024-02-01", "2024-02-29"]), [1, 3]);
   assert.equal(Math.round(jumpShare(Array.from({length: 253}, (_, i) => i < 100 ? 10 : 20)) * 100), 100);
   assert.equal(jumpShare(Array.from({length: 253}, (_, i) => 10 * Math.exp(i * 0.002))) < 0.05, true);
+  const sample = Array.from({length: 260}, (_, i) => (i < 120 ? 10 : 18) * Math.exp(i * 0.001)); assert.equal(liveJumpShare(sample), jumpShare(sample)); // site and test agree
   const b = bootstrapMean(Array(48).fill(0.01)); assert.ok(Math.abs(b.low - 0.01) < 1e-12 && Math.abs(b.high - 0.01) < 1e-12);
   // Tiny synthetic market: a steady climber, a flat stock, a one-day jumper. No look-ahead: forward uses only later closes.
   const days = []; for (let d = Date.UTC(2020, 10, 2); days.length < 1300; d += 86400000) { const w = new Date(d).getUTCDay(); if (w && w < 6) days.push(new Date(d).toISOString().slice(0, 10)); }
