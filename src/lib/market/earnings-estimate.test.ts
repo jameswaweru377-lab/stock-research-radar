@@ -12,7 +12,8 @@ it("falls back to 10-Q/10-K filing dates and to a 91-day gap",()=>{
 });
 it("says nothing when the estimate is long overdue or there is no history",()=>{
  expect(estimateNextEarnings(subs([["8-K","2026-06-01","2.02"]]),now).next).toBeNull();
- expect(estimateNextEarnings({},now)).toMatchObject({last:null,next:null,basis:null});
+ expect(estimateNextEarnings({},now)).toMatchObject({last:null,next:null,basis:null,industry:null});
+ expect(estimateNextEarnings({sicDescription:"Pharmaceutical Preparations",...subs([["10-Q","2026-11-05"]])},now).industry).toBe("Pharmaceutical Preparations");
 });
 it("labels near dates plainly",()=>{
  expect(earningsLabel({next:"2026-12-14"},now)).toEqual({text:"~14 Dec · in 4 days",soon:true});

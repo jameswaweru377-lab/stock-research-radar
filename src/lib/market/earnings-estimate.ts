@@ -2,7 +2,7 @@
  * US companies file an 8-K with item 2.02 ("Results of Operations") when they release earnings.
  * The next date is estimated as the last release plus the company's usual gap (about 3 months).
  * It is an estimate, shown with "~", not an announced date. */
-export type EarningsEstimate={last:string|null;next:string|null;basis:"8-K item 2.02"|"10-Q/10-K filings"|null;checkedAt:string};
+export type EarningsEstimate={last:string|null;next:string|null;basis:"8-K item 2.02"|"10-Q/10-K filings"|null;checkedAt:string;industry?:string|null};
 
 const day=86400000;
 const iso=(t:number)=>new Date(t).toISOString().slice(0,10);
@@ -27,16 +27,17 @@ export function earningsDates(submissions:unknown):{dates:string[];basis:Earning
 
 export function estimateNextEarnings(submissions:unknown,now:Date):EarningsEstimate{
  const {dates,basis}=earningsDates(submissions),checkedAt=now.toISOString();
- if(!dates.length)return {last:null,next:null,basis:null,checkedAt};
+ const sic=(submissions as {sicDescription?:unknown})?.sicDescription,industry=typeof sic==="string"&&sic.trim()?sic.trim().slice(0,80):null;
+ if(!dates.length)return {last:null,next:null,basis:null,checkedAt,industry};
  const last=dates[0],gaps:number[]=[];
  for(let i=0;i+1<dates.length&&gaps.length<4;i++)gaps.push((Date.parse(dates[i])-Date.parse(dates[i+1]))/day);
  const sorted=gaps.filter(g=>g>=75&&g<=105).sort((a,b)=>a-b);
  const gap=sorted.length?sorted[Math.floor(sorted.length/2)]:91;
  let next=Date.parse(last)+gap*day;
  // Already past and nothing new filed: still "due" for 3 weeks, then unknown.
- if(next<now.valueOf()-21*day)return {last,next:null,basis,checkedAt};
+ if(next<now.valueOf()-21*day)return {last,next:null,basis,checkedAt,industry};
  if(Date.parse(last)>now.valueOf())next=Date.parse(last);
- return {last,next:iso(next),basis,checkedAt};
+ return {last,next:iso(next),basis,checkedAt,industry};
 }
 
 /** Plain words for the table. */

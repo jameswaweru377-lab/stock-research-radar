@@ -40,12 +40,13 @@ function Earnings({row}:{row:MomentumLeader}){
 
 /** Market trend and industry mix: momentum tends to struggle when the whole market is falling. */
 function Context({file}:{file:MomentumLeadersFile}){
- const groups=new Map<string,number>();for(const r of file.rows)if(r.sector)groups.set(r.sector,(groups.get(r.sector)??0)+1);
- const top=[...groups].sort((a,b)=>b[1]-a[1]).slice(0,3),m=file.market;
+ // Industry from the company's SEC filing (SIC description), else the listing's sector.
+ const groups=new Map<string,number>();let known=0;for(const r of file.rows){const g=r.earnings?.industry??r.sector;if(g){known++;groups.set(g,(groups.get(g)??0)+1);}}
+ const top=known>=file.rows.length*0.6?[...groups].sort((a,b)=>b[1]-a[1]).slice(0,3):[],m=file.market;
  return <div className="momentum-context text-xs">
   {m&&<p data-tone={m.above&&m.rising?"positive":!m.above?"negative":undefined} title={"S&P 500 (SPY) close "+m.close.toFixed(2)+" vs 200-day average "+m.sma200.toFixed(2)+" · "+m.asOf}>
-   <strong>Market:</strong> {m.above?"S&P 500 above its 200-day average":"S&P 500 below its 200-day average"}{m.rising?" (average rising)":" (average falling)"}.{!m.above&&" Momentum stocks often do poorly in falling markets."}</p>}
-  {top.length>0&&<p title="How many of the leaders are in each industry. Many in one industry means they can fall together."><strong>Most leaders in:</strong> {top.map(([g,n])=>g+" "+n).join(" · ")} (of {file.rows.length})</p>}
+   <strong>Market:</strong> {m.above?"S&P 500 above its 200-day average":"S&P 500 below its 200-day average"}{m.rising?" (average rising)":" (average falling)"}.{!m.above&&" Momentum stocks often struggle when the market is weak."}</p>}
+  {top.length>0&&<p title="Industry from each company's SEC filing. Many leaders in one industry can fall together."><strong>Most leaders in:</strong> {top.map(([g,n])=>g+" "+n).join(" · ")} (of {file.rows.length})</p>}
  </div>;
 }
 

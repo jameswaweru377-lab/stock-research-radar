@@ -22,7 +22,7 @@ export const readEarnings=(bucket:SnapshotBucket)=>readJson<EarningsCache>(bucke
 
 /** Which symbols to (re)check: missing, a week old, or an estimate that has passed (checked at most daily). */
 export function staleSymbols(symbols:readonly string[],cache:EarningsCache|null,now:Date){
- return symbols.filter(s=>{const e=cache?.bySymbol[s];if(!e)return true;const age=now.valueOf()-Date.parse(e.checkedAt);
+ return symbols.filter(s=>{const e=cache?.bySymbol[s];if(!e||e.industry===undefined)return true;const age=now.valueOf()-Date.parse(e.checkedAt);
   return age>=7*day||(!!e.next&&Date.parse(e.next+"T23:59:59Z")<now.valueOf()&&age>=day);});
 }
 
@@ -42,7 +42,7 @@ export async function refreshEarnings(env:Env,bucket:SnapshotBucket,symbols:read
  for(const symbol of todo){
   if(requests>=budget)break;
   const cik=tickers.map[symbol];
-  if(!cik){cache.bySymbol[symbol]={last:null,next:null,basis:null,checkedAt:now.toISOString()};updated++;continue;}
+  if(!cik){cache.bySymbol[symbol]={last:null,next:null,basis:null,checkedAt:now.toISOString(),industry:null};updated++;continue;}
   const subs=await get(`https://data.sec.gov/submissions/CIK${String(cik).padStart(10,"0")}.json`);
   if(subs){cache.bySymbol[symbol]=estimateNextEarnings(subs,now);updated++;}
  }
