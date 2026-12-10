@@ -1,4 +1,5 @@
 import {unstable_cache} from "next/cache";
+import {memoryCache} from "./memory-cache";
 import {fetchWithoutRedirect} from "../fetch-without-redirect";
 import {parseBars,type ChartBar} from "./chart-intervals";
 import {lastCompletedSipSession,marketSessionDate,marketSessionOpen} from "../studio/market-session";
@@ -48,4 +49,4 @@ export async function loadOverviewHistory(symbol:string,kind:OverviewHistoryKind
  throw Error("No verified "+kind+" price history.");
 }
 // Completed sessions do not need the two-second full-chart polling cache.
-export const getOverviewHistory=unstable_cache((symbol:string,kind:OverviewHistoryKind,session:string)=>loadOverviewHistory(symbol,kind,session),["symbol-overview-history-v2"],{revalidate:21600});
+export const getOverviewHistory=memoryCache(unstable_cache((symbol:string,kind:OverviewHistoryKind,session:string)=>loadOverviewHistory(symbol,kind,session),["symbol-overview-history-v2"],{revalidate:21600}),21600);

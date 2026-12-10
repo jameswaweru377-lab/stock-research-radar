@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET } from "./route";
 
 vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
+vi.mock("../../../../lib/market/memory-cache", () => ({ memoryCache: (fn: unknown) => fn }));
 vi.mock("@/lib/private-session", () => ({ accessCookie: "owner", privateEnabled: () => true, ownerFor: () => true }));
 
 afterEach(() => {

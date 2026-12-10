@@ -5,6 +5,7 @@ import { accessCookie, ownerFor, privateEnabled } from "@/lib/private-session";
 import { aggregateTrades, rangeTradeBars, parseBars, twoDayBars, validInterval, type ChartTrade, type ChartBar } from "../../../../lib/market/chart-intervals";
 import { marketSessionOpen, marketSessionState, marketSessionTradingDate, previousMarketSessionDate, lastCompletedSipSession } from "../../../../lib/studio/market-session";
 import {stockBarDate,stockBarSession} from "../../../../lib/market/stock-chart-session";
+import {memoryCache} from "../../../../lib/market/memory-cache";
 import {delayedBarBoundary,reconcileStockBars,stockBarMilliseconds,verifiedStockBars} from "../../../../lib/market/stock-chart-feed";
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
@@ -23,7 +24,7 @@ async function providerBars(symbol:string,timeframe:string,adjustment:string,fee
  const data=await response.json();
  return {bars:verifiedStockBars(parseBars(data.bars)).slice(-limit),bounded:Boolean(data.next_page_token)};
 }
-const cachedSip=unstable_cache((symbol:string,timeframe:string,adjustment:string,start:string,end:string)=>providerBars(symbol,timeframe,adjustment,"sip",start,end),["stock-chart-delayed-consolidated-v1"],{revalidate:60});
+const cachedSip=memoryCache(unstable_cache((symbol:string,timeframe:string,adjustment:string,start:string,end:string)=>providerBars(symbol,timeframe,adjustment,"sip",start,end),["stock-chart-delayed-consolidated-v1"],{revalidate:60}),60);
 async function readConsolidated(symbol:string,interval:string,range:string,adjustment:string,timeframe:string,days:number,now:Date){
  const state=marketSessionState(now),open=marketSessionOpen(now),sessionDate=state==="closed"?lastCompletedSipSession(now):marketSessionTradingDate(now)??previousMarketSessionDate(now);
  const step=stockBarMilliseconds(interval),boundary=delayedBarBoundary(now.valueOf(),interval);
