@@ -20,6 +20,7 @@ import {dragPriceAxis,type PriceAxisBounds} from "../lib/market/price-axis-drag"
 import {ChartCommandIcon} from "./chart-command-icon";
 import type {ChartBar} from "../lib/market/chart-intervals";
 import {analyzeChart} from "../lib/market/chart-analysis";
+import {marketStructure} from "../lib/market/market-structure";
 import {chartGeometry,chartPrice,chartChange,chartPriceDomain,defaultChartSlots,futureChartWindow,moveFutureChartWindow,latestChartViewport,zoomChartWindow,type ChartViewport} from "../lib/market/chart-viewport";
 import {sma,ema,rsi,bollinger,macd,heikinAshi,rangeCount,drawingChange,parseDrawings,chartCsv,drawingKinds,type Drawing,type DrawingKind,type ChartPoint,type ChartRange,type Value} from "../lib/market/chart-tools";
 import {ChartSymbolPanel,ChartSymbolSearch} from "./chart-symbol-panel";
@@ -30,9 +31,9 @@ import {chartGroups,parseBars} from "../lib/market/chart-intervals";
 
 const modes=[["candles","Candles"],["bars","OHLC bars"],["line","Line"],["area","Area"],["heikin","Heikin-Ashi"]] as const;
 type Mode=typeof modes[number][0];
-const structureKinds:readonly string[]=["BOS","CHoCH","Liquidity sweep","Bullish FVG","Bearish FVG","Bullish order block","Bearish order block"];
+const structureKinds:readonly string[]=["Bullish FVG","Bearish FVG","Bullish order block","Bearish order block"];
 const patternKinds:readonly string[]=["Morning Star","Evening Star","Bullish Engulfing","Bearish Engulfing","Hammer","Shooting Star","Doji"];
-const indicators=[["sma20","SMA 20","#60a5fa"],["ema20","EMA 20","#34c77d"],["ema50","EMA 50","#dca34e"],["bollinger","Bollinger 20, 2","#34d399"],["rsi","RSI 14","#34c77d"],["macd","MACD 12, 26, 9","#60a5fa"],["smc","SMC structure","#a78bfa"],["patterns","Candlestick patterns","#f59e0b"]] as const;
+const indicators=[["sma20","SMA 20","#60a5fa"],["ema20","EMA 20","#34c77d"],["ema50","EMA 50","#dca34e"],["bollinger","Bollinger 20, 2","#34d399"],["rsi","RSI 14","#34c77d"],["macd","MACD 12, 26, 9","#60a5fa"],["smc","Structure: BoS, CHoCH, sweeps","#a78bfa"],["patterns","Candlestick patterns","#f59e0b"]] as const;
 type Indicator=typeof indicators[number][0];
 type Tool="crosshair"|DrawingKind;
 type Axis="linear"|"log"|"percent";
@@ -126,6 +127,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const closes=useMemo(()=>studyBars.map(b=>b.close),[studyBars]);
  const studies=useMemo(()=>({sma20:sma(closes,20),ema20:ema(closes,20),ema50:ema(closes,50),bollinger:bollinger(closes),rsi:rsi(closes),macd:macd(closes)}),[closes]);
  const smc=useMemo(()=>analyzeChart(studyBars,!interval.endsWith("T")),[studyBars,interval]);
+ const structure=useMemo(()=>marketStructure(studyBars).drawings,[studyBars]);
  const display=useMemo(()=>mode==="heikin"?heikinAshi(source):source,[mode,source]);
  const liveBar=!replay&&forming&&mode!=="heikin"?forming.bar:null;
  const rendered=useMemo(()=>liveBar?(source.at(-1)?.timestamp===liveBar.timestamp?[...source.slice(0,-1),liveBar]:Date.parse(source.at(-1)?.timestamp??"")<Date.parse(liveBar.timestamp)||!source.length?[...source,liveBar]:source):source,[source,liveBar]);
@@ -151,6 +153,12 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const first=visible[0],last=visible.at(-1),visualLast=visual.at(-1);
  const selectedIndex=cursor?Math.min(cursor.index,visible.length-1):visible.length-1;
  const active=visible[selectedIndex],studyStart=view.start+sourceOffset,studyEnd=view.end+sourceOffset;
+ const structureLines=(()=>{
+  if(!smcOn||!visible.length)return [];
+  const first=Date.parse(visible[0].timestamp),last=Date.parse(visible.at(-1)!.timestamp);
+  const position=new Map(visible.map((bar,i)=>[bar.timestamp,i]));
+  return structure.filter(d=>Date.parse(d.to.timestamp)>=first&&Date.parse(d.from.timestamp)<=last).slice(-14).map(d=>({...d,fromAt:position.get(d.from.timestamp)??(Date.parse(d.from.timestamp)<first?-1:visible.length),toAt:position.get(d.to.timestamp)??(Date.parse(d.to.timestamp)>last?visible.length:-1)}));
+ })();
  const plottedEvents=visibleEvents.filter(event=>visible.some(bar=>bar.timestamp===event.timestamp)).sort((a,b)=>a.timestamp.localeCompare(b.timestamp)).slice(-3);
  const shift=(delta:number)=>{
   setCursor(null);setCount(old=>old??view.slots);
@@ -355,6 +363,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
       {mapEnabled&&vwapOn&&vwap&&<path d={linePath(visible.map(b=>vwap.values.get(Date.parse(b.timestamp))??null),0,visible.length,x,y)} fill="none" stroke="#36b9d2" strokeWidth="1.2" pointerEvents="none"/>}
       {plottedLevels.map(level=><line key={level.label} x1={left} x2={right} y1={y(level.price)} y2={y(level.price)} stroke="#94a3b8" strokeWidth="1" strokeDasharray="4 5" opacity=".65" pointerEvents="none"/>)}
       {overlaySeries.map(s=><path key={s.label} d={linePath(s.values,studyStart,studyEnd,x,y)} fill="none" stroke={s.color} strokeWidth="1.4" strokeDasharray={s.dash}/>)}
+      {structureLines.map(d=>{const x1=d.fromAt<0?left:x(d.fromAt),x2=d.toAt>=visible.length?right:x(d.toAt),py=y(d.price),color=d.kind==="Sweep"?"#94a3b8":d.direction==="bullish"?"#16a36a":"#dc5360",label=d.kind==="Sweep"?"Sweep":d.kind;return <g key={d.kind+d.from.timestamp+d.to.timestamp} pointerEvents="none"><title>{label}: {d.kind==="Sweep"?"price poked through an earlier "+(d.direction==="bearish"?"high":"low")+" and closed back inside.":"price closed through an earlier swing "+(d.direction==="bullish"?"high":"low")+"."} Description only — on our tests it did not predict the next move.</title><line x1={x1} x2={x2} y1={py} y2={py} stroke={color} strokeWidth="1.2" strokeDasharray={d.kind==="Sweep"?"2 3":d.kind==="CHoCH"?"6 3":undefined}/>{d.toAt<visible.length&&<circle cx={x2} cy={py} r="2.5" fill={color}/>}{x2-x1>26&&<text x={(x1+x2)/2} y={py+(d.direction==="bullish"?-4:11)} fontSize="10" textAnchor="middle" fill={color} stroke="var(--chart-bg)" strokeWidth="3" paintOrder="stroke">{label}</text>}</g>;})}
       {plottedEvents.map((event,i)=>{const px=x(visible.findIndex(bar=>bar.timestamp===event.timestamp)),py=y(event.level),color=event.direction==="bullish"?"#16a36a":event.direction==="bearish"?"#dc5360":"#94a3b8",labelY=Math.max(top+14,Math.min(priceBottom-8,py-10-i*16)),labelX=Math.max(left+4,Math.min(right-4,px)),anchor=px>right-140?"end":"start";return <g key={event.kind+":"+event.index+":"+i}><title>{event.kind} context: {event.detail} {chartGlossaryExplanation(event.kind)}</title>{structureKinds.includes(event.kind)&&<line x1={px} x2={right} y1={py} y2={py} stroke={color} strokeDasharray="5 4" opacity=".8"/>}<circle cx={px} cy={py} r="3" fill={color}/><line x1={px} y1={py} x2={labelX} y2={labelY} stroke={color}/><text x={labelX} y={labelY} fontSize="11" textAnchor={anchor} fill={color} stroke="var(--chart-bg)" strokeWidth="3" paintOrder="stroke">{event.kind} · context</text></g>;})}
       {showDrawings&&!replay&&drawings.map(drawingNode)}{draft&&drawingNode(draft,"draft")}
       </g>
