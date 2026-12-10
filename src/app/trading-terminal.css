@@ -1096,3 +1096,11 @@ details.terminal-content-card { display: block; }
 .momentum-context [data-tone="positive"] strong, .momentum-context [data-tone="negative"] strong { color:var(--ink); }
 .momentum-context [data-tone="negative"] { color:var(--red); }
 .momentum-jump { color:var(--amber, #d29922); font-weight:600; cursor:help; }
+/* Quality rank (EWOM) on the stock page */
+.quality-rank-head { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 8px; margin:4px 0 10px; }
+.quality-rank-head strong { font-size:2rem; line-height:1; }
+.quality-rank-head small { flex-basis:100%; }
+.quality-rank-signals { display:grid; gap:6px; margin:0 0 10px; padding:0; list-style:none; max-width:560px; }
+.quality-rank-signals li { display:grid; grid-template-columns:minmax(0,1fr) 140px; align-items:center; gap:10px; font-size:13px; }
+.quality-rank-bar { display:block; height:8px; border-radius:4px; background:var(--surface); overflow:hidden; }
+.quality-rank-bar i { display:block; height:100%; background:var(--accent); border-radius:4px; }

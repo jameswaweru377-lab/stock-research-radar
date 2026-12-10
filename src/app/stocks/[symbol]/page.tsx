@@ -1,12 +1,12 @@
 import { notFound } from "next/navigation";
-import { readListingDetails } from "@/lib/market/listing-snapshot.server";
+import { readListingDetails, readQualityRank } from "@/lib/market/listing-snapshot.server";
 import { listingDisplayQuote } from "@/lib/market/display-quote";
 import { SymbolOverview } from "@/components/symbol-overview";
 export const dynamic="force-dynamic";
 export default async function StockPage({params}:{params:Promise<{symbol:string}>}){
  const symbol=(await params).symbol.toUpperCase();
  if(!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol))notFound();
- const snapshot=await readListingDetails(symbol),listing=snapshot?.rows[0];
+ const [snapshot,quality]=await Promise.all([readListingDetails(symbol),readQualityRank(symbol)]),listing=snapshot?.rows[0];
  const quote=listingDisplayQuote(symbol,listing?.session);
- return <SymbolOverview symbol={symbol} initialQuote={quote?.date===snapshot?.session?quote:null} listing={listing} peerData={snapshot?{peers:snapshot.peers??[],session:snapshot.session}:undefined}/>;
+ return <SymbolOverview symbol={symbol} initialQuote={quote?.date===snapshot?.session?quote:null} listing={listing} peerData={snapshot?{peers:snapshot.peers??[],session:snapshot.session}:undefined} quality={quality}/>;
 }
