@@ -38,3 +38,14 @@ it("SEC quality: TTM profit from 4 complete quarters and YoY revenue",()=>{
  expect(byTicker.AAA).toMatchObject({profitable:true,netIncomeTtm:14});expect(byTicker.AAA.revenueGrowth).toBeCloseTo(0.2);
  expect(byTicker["BRK.B"]).toMatchObject({profitable:null,revenueGrowth:null});
 });
+it("SEC quality: derives Q4 from the annual report and falls back to the full year",()=>{
+ const quarters=["CY2026Q3","CY2026Q2","CY2026Q1","CY2025Q4","CY2025Q3","CY2025Q2","CY2025Q1"];
+ const f=(pairs:[number,number][])=>parseFrame({data:pairs.map(([cik,val])=>({cik,val}))});
+ const frames={NetIncomeLoss:{CY2026Q3:f([[1,5],[3,-2]]),CY2026Q2:f([[1,5],[3,-2]]),CY2026Q1:f([[1,5],[3,-2]]),CY2025Q4:f([]),CY2025Q3:f([[1,2]]),CY2025Q2:f([[1,2]]),CY2025Q1:f([[1,2]])},
+  "NetIncomeLoss:annual":{CY2025:f([[1,10],[3,-50],[4,7]])}};
+ const {byTicker,used}=buildQuality(parseTickers({"0":{cik_str:1,ticker:"AAA"},"1":{cik_str:3,ticker:"LOSS"},"2":{cik_str:4,ticker:"YEAR"}}),quarters,frames,1);
+ expect(used).toEqual(["CY2026Q3","CY2026Q2","CY2026Q1","CY2025Q4"]);
+ expect(byTicker.AAA).toMatchObject({profitable:true,netIncomeTtm:19,asOf:"CY2026Q3"}); // 5+5+5+(10-2-2-2)
+ expect(byTicker.LOSS).toMatchObject({profitable:false,netIncomeTtm:-50,asOf:"CY2025"}); // no 2025 Q1–Q3, so full year
+ expect(byTicker.YEAR).toMatchObject({profitable:true,netIncomeTtm:7,asOf:"CY2025"});
+});
