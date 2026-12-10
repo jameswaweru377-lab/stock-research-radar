@@ -185,7 +185,7 @@ export function ChartWorkspace({symbol,exchange}:{symbol:string;exchange?:string
  const q=quote?.symbol===symbol?quote:null;
  const forming=useFormingMinute(symbol+":1m",interval==="1m"&&stateNow==="regular"&&connection==="live"&&(result?.feed==="iex"||result?.feed==="sip+iex"),last,q?{bid:q.bp,ask:q.ap,asOf:q.t}:null,latestTrade?{price:latestTrade.p,asOf:latestTrade.t}:null,now);
  const quoteAge=q?Math.max(0,Math.floor((now-Date.parse(q.t))/1000)):null;
- const status=connection==="live"?(age!==null&&age>30?"CONNECTED · no recent IEX trade":"LIVE · Alpaca IEX stream"):connection==="fallback"?"Feed stale · Reconnecting… (snapshot fallback)":connection==="extended"?(stateNow==="overnight"?"OVERNIGHT · indicative quotes / delayed history":"EXTENDED · delayed SIP data"):connection==="paused"?"Market closed · last available data":"Connecting to Alpaca";
+ const status=connection==="live"?(age!==null&&age>30?"LIVE · no trade in the last 30s":"LIVE"):connection==="fallback"?"Feed stale · Reconnecting… (snapshot fallback)":connection==="extended"?(stateNow==="overnight"?"OVERNIGHT · indicative quotes / delayed history":"EXTENDED HOURS · 15-min delayed"):connection==="paused"?"Market closed · last available data":"Connecting to Alpaca";
  function oneDay(){setPreset(null);setRange("1d");setIntervalValue("1m");setCount(1000);}
  function quickRange(value:ChartRange){setPreset(value);setRange(value==="1D"?"1d":"recent");setCount(1000);setIntervalValue(value==="1H"||value==="1D"?"1m":value==="5D"?"5m":value==="1M"?"30m":value==="3M"?"1h":value==="6M"?"2h":value==="5Y"?"1w":value==="All"?"1mo":"1d");}
  function changeInterval(value:string){setPreset(null);setIntervalValue(value);}

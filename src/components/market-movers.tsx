@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import {LoadingSkeleton} from "./loading-skeleton";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useCurrency } from "./currency";
 import {formatSessionChange} from "../lib/market/display-session-change";
@@ -81,7 +82,7 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { tit
   return <section className="panel overflow-hidden" aria-label={title}>
     <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-3 py-3 sm:px-4">
       <h2 className="font-semibold text-sm">{title}</h2>
-      {windowAsOf && <span className="muted text-xs">Windows · {windowFeed==="iex"?"IEX":windowFeed==="boats"?"Delayed overnight":"Delayed SIP"} · {time(windowAsOf)}</span>}
+      {windowAsOf && <span className="muted text-xs">Windows · {windowFeed==="iex"?"Live":windowFeed==="boats"?"Delayed overnight":"15-min delayed"} · {time(windowAsOf)}</span>}
     </div>
     {rows.length ? <div className="studio-scroll" role="region" aria-label={title + " table"} tabIndex={0}>
       <table className="data-table market-movers-table text-xs">
@@ -202,9 +203,9 @@ export function MarketMovers() {
     </section> : result?.status === "ok" ? <>
       <MoversTable title={afterHours?"After-hours movers":extendedView?"Extended-hours movers":side==="gainer"?"Top gainers":"Top losers"} rows={selected.map(row=>({...row,windowMoves:movesBySymbol.get(row.symbol)}))} feed={result.feed} windowAsOf={matchingWindows?.windowAsOf} windowFeed={matchingWindows?.windowFeed}/>
     </> : <section className="panel p-4" role="status">
-      {state.loading ? <div className="radar-skeleton" aria-label="Loading market movers"/> : <p className="font-semibold text-sm">Market movers unavailable</p>}
+      {state.loading ? <LoadingSkeleton rows={6} label="Loading market movers"/> : <p className="font-semibold text-sm">Market movers unavailable</p>}
       {!state.loading && <p className="muted mt-1 text-sm">{result?.reason ?? state.error}</p>}
-      {!state.loading && <button type="button" className="control mt-3" onClick={() => void refresh()}>Retry</button>}
+      {!state.loading && <button type="button" className="action mt-3" onClick={() => void refresh()}>Try again</button>}
     </section>}
   </div>;
 }

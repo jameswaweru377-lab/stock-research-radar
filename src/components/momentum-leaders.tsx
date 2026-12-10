@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import {LoadingSkeleton} from "./loading-skeleton";
 import {useEffect,useMemo,useState} from "react";
 import {CompanyLogo} from "./company-logo";
 import {useCurrency} from "./currency";
@@ -7,6 +8,9 @@ import {DismissibleDetails} from "./dismissible-details";
 import type {MomentumLeader,MomentumLeadersFile} from "../lib/market/momentum-leaders";
 
 type SortKey="score"|"r12_1"|"r6"|"r3"|"r1"|"fromHigh"|"change1d"|"upMonths"|"dollarVolume"|"revenueGrowth";
+/** Same colour rule as Markets and Movers: green above 0, red below 0, plain at 0 or unknown. */
+const tone=(n:number|null|undefined)=>n==null||!Number.isFinite(n)||n===0?undefined:n>0?"positive":"negative";
+const dayPct=(n:number|null|undefined)=>n==null||!Number.isFinite(n)?"—":(n>0?"+":n<0?"−":"")+Math.abs(n).toFixed(2)+"%";
 const pct=(n:number|null|undefined,d=0)=>n==null||!Number.isFinite(n)?"—":(n>0?"+":"")+(n*100).toFixed(d)+"%";
 const compact=(n:number)=>new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:1}).format(n);
 const read=(r:MomentumLeader,k:SortKey)=>k==="revenueGrowth"?r.quality.revenueGrowth:k==="change1d"?(r.change1d==null?null:r.change1d/100):r[k] as number;
@@ -69,16 +73,16 @@ export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){
     <tbody>{rows.map(r=><tr key={r.symbol}>
      {company(r.symbol,r.name)}
      <td className="tabular-nums whitespace-nowrap">{format(r.price)}</td>
-     <td className="tabular-nums" data-tone={r.change1d==null?undefined:r.change1d>=0?"positive":"negative"}>{r.change1d==null?"—":(r.change1d>=0.05?"+":"")+(Math.abs(r.change1d)<0.05?"0.0":r.change1d.toFixed(1))+"%"}</td>
-     <td className="tabular-nums" data-tone={r.r1>=0?"positive":"negative"}>{pct(r.r1)}</td>
-     <td className="tabular-nums" data-tone="positive">{pct(r.r3)}</td>
-     <td className="tabular-nums" data-tone="positive">{pct(r.r6)}</td>
-     <td className="tabular-nums font-semibold" data-tone="positive">{pct(r.r12_1)}</td>
+     <td className="tabular-nums" data-tone={tone(r.change1d)}>{dayPct(r.change1d)}</td>
+     <td className="tabular-nums" data-tone={tone(r.r1)}>{pct(r.r1)}</td>
+     <td className="tabular-nums" data-tone={tone(r.r3)}>{pct(r.r3)}</td>
+     <td className="tabular-nums" data-tone={tone(r.r6)}>{pct(r.r6)}</td>
+     <td className="tabular-nums font-semibold" data-tone={tone(r.r12_1)}>{pct(r.r12_1)}</td>
      <td><Spark values={r.sparkline}/></td>
      <td className="tabular-nums">{pct(r.fromHigh)}</td>
      <td className="tabular-nums">{r.upMonths}/12</td>
      <td><Profit row={r}/></td>
-     <td className="tabular-nums" data-tone={r.quality.revenueGrowth==null?undefined:r.quality.revenueGrowth>=0?"positive":"negative"}>{pct(r.quality.revenueGrowth)}</td>
+     <td className="tabular-nums" data-tone={tone(r.quality.revenueGrowth)}>{pct(r.quality.revenueGrowth)}</td>
      <td><span className="steady-score" data-tone="positive"><span className="steady-bar"><i style={{width:r.score+"%"}}/></span><b>{r.score}</b></span></td>
     </tr>)}</tbody></table></div>
    :<p className="muted p-4 text-sm">{file?"No stock matches these filters.":"The list is built after each completed trading day. Check back after the next close."}</p>}
@@ -90,13 +94,13 @@ export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){
     <tbody>{todayRows.map(({r,q})=><tr key={r.symbol}>
      {company(r.symbol,r.name)}
      <td className="tabular-nums">{format(q.price)}</td>
-     <td className="tabular-nums font-semibold" data-tone={(q.changePercent??0)>=0?"positive":"negative"}>{(q.changePercent??0)>0?"+":""}{(q.changePercent??0).toFixed(2)}%</td>
-     <td className="tabular-nums" data-tone="positive">{pct(r.r6)}</td>
-     <td className="tabular-nums" data-tone="positive">{pct(r.r12_1)}</td>
+     <td className="tabular-nums font-semibold" data-tone={tone(q.changePercent)}>{dayPct(q.changePercent)}</td>
+     <td className="tabular-nums" data-tone={tone(r.r6)}>{pct(r.r6)}</td>
+     <td className="tabular-nums" data-tone={tone(r.r12_1)}>{pct(r.r12_1)}</td>
      <td className="tabular-nums">{pct(r.fromHigh)}</td>
      <td><span className="steady-score" data-tone="positive"><span className="steady-bar"><i style={{width:r.score+"%"}}/></span><b>{r.score}</b></span></td>
     </tr>)}</tbody></table></div>
-   :<p className="muted p-4 text-sm">{today?today.status==="ok"?"No momentum leader is up today yet.":today.reason??"Unavailable.":"Loading live prices…"}</p>}
+   :!today?<LoadingSkeleton label="Loading live prices"/>:<p className="muted p-4 text-sm">{today.status==="ok"?"No momentum leader is up today yet.":today.reason??"Unavailable."}</p>}
   </section></>}
   <details className="muted text-xs"><summary>How this works</summary><p>Momentum leaders are stocks that have <b>risen steadily for months</b>: up at least 15% over 12 months (skipping the latest month), up over 6 months, price above its 50-day and 200-day averages with the 200-day still rising, within 20% of the 52-week high, no fall worse than 35% in the last 6 months, and at least 7 of the last 12 months ending higher. Price $5 or more and at least $10M traded a day. Companies the SEC filings show losing money over the last 4 quarters are left out. “Leaders today” shows the same leaders with today’s price (live in the regular session, refreshed every minute), biggest gain first. This ranks the past; it is not a prediction. {file?.source}{file?.qualitySource?" · "+file.qualitySource:" · Profit data: not set up yet."}</p></details>
  </section>;

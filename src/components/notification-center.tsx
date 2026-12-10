@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import {LoadingSkeleton} from "./loading-skeleton";
 import { useState, useSyncExternalStore } from "react";
 import {
   clearReportNotices, deriveRiskNotices, emptyNotificationState,
@@ -106,7 +107,8 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
   return (
     <div className={styles.page}>
       <header className="radar-page-heading">
-        <h1>{settings ? "Notification settings" : <>Notifications {totalUnread > 0 && <small className="muted font-normal">{totalUnread} unread</small>}</>}</h1>
+        <h1 className="sr-only">{settings ? "Notification settings" : "Notifications"}</h1>
+        <p className="muted">{settings ? "Choose which alerts you get and where they are sent." : totalUnread > 0 ? `${totalUnread} unread` : "Everything is read."}</p>
         {settings ? <Link className="control" href="/notifications">Back to notifications</Link> : <div className="flex flex-wrap gap-2">
           <button type="button" className="control" onClick={markAll} disabled={totalUnread === 0}>Mark all read</button>
           <Link className="control" href="/notifications/settings" aria-label="Notification settings" title="Notification settings">⚙ Settings</Link>
@@ -141,10 +143,10 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
                   {item.unread && <button className="control" type="button" onClick={item.read} aria-label={"Mark " + item.title + " read"}>Read</button>}
                 </li>)}
             </ul>
-          ) : (
+          ) : server === undefined && filter !== "reports" ? <LoadingSkeleton rows={4} label="Loading notifications"/> : (
             <div className={styles.empty}>
               <span className={styles.emptyIcon}><NoticeIcon kind="report" /></span>
-              <h3>{server === undefined && filter !== "reports" ? "Loading notifications…" : "You're all caught up"}</h3>
+              <h3>You&apos;re all caught up</h3>
               <p className="muted">Alerts about your watchlist, big movers and upcoming events will show up here.</p>
             </div>
           )}

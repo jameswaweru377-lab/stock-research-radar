@@ -155,7 +155,7 @@ function ResearchRow({ company, ranked, rank, quote, sessionOpen }: { company: C
   const change = quote?.changePercent ?? (historical ? performance.returns["1d"] : null);
   const price = quote?.price ?? (historical ? performance.latestClose : null);
   const displayedAt = quote?.asOf ?? (historical || null);
-  const quoteSource = quote?.feed === "delayed_sip" ? "Delayed SIP" : quote?.feed === "overnight" ? "Overnight feed" : "IEX";
+  const quoteSource = quote?.feed === "delayed_sip" ? "15-min delayed" : quote?.feed === "overnight" ? "Overnight" : "Live";
   return <tr aria-label={`Research profile ${company.symbol}`}>
     <td>{ranked ? rank : "—"}</td>
     <td><Link className={styles.compactTicker} href={`/stocks/${company.symbol}`} title={ranked?`Rank ${rank} · ${company.score}/100`:company.status==="under-review"?"Under review":"Evidence incomplete"}><CompanyLogo symbol={company.symbol} size={20}/><strong>{company.symbol}</strong></Link></td>
@@ -269,6 +269,12 @@ function PortfolioCard({ portfolio, status, market }: { portfolio: PaperSummary 
   const rangedHistory = portfolioHistoryInRange(history, range);
   const points = showSession ? market?.points ?? [] : rangedHistory.length ? rangedHistory : range === "1d" ? history : [];
   const chartLabel = showSession ? market?.value?.sessionOpen ? "Observed paper equity this US session" : "Last observed paper equity session" : "Recorded paper portfolio equity";
+  if(!portfolio && (status==="empty"||status==="ready"||status==="invalid"||status==="unavailable")) return <section className={`${styles.panel} ${styles.portfolio} terminal-portfolio-card`} aria-labelledby="studio-portfolio" data-empty-card>
+    <div className="terminal-portfolio-heading"><SectionTitle id="studio-portfolio" icon="layers">Paper Portfolio</SectionTitle></div>
+    <div className="radar-empty-card"><p><strong>{status==="empty"||status==="ready"?"No paper portfolio yet":"Paper portfolio can’t be read on this browser"}</strong></p>
+      <p className="muted">{status==="empty"||status==="ready"?"Practise buying and selling with virtual cash. No real money is used.":"This browser is blocking saved data, so practice trades can’t be kept here."}</p>
+      {(status==="empty"||status==="ready")&&<Link className="action" href="/market-analysis">Start paper trading</Link>}</div>
+  </section>;
   return <section className={`${styles.panel} ${styles.portfolio} terminal-portfolio-card`} aria-labelledby="studio-portfolio">
     <div className="terminal-portfolio-heading"><SectionTitle id="studio-portfolio" icon="layers">Paper Portfolio</SectionTitle></div>
     <p className={styles.description}>Virtual cash · Browser-local simulation</p>
