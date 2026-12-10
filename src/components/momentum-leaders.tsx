@@ -50,20 +50,23 @@ function Context({file}:{file:MomentumLeadersFile}){
  </div>;
 }
 
+/** Today's volume so far as a share of a normal full day (20-day average, consolidated volume). */
+const volRatio=(r:MomentumLeader,volume:number|null|undefined)=>volume!=null&&r.avgVolume20?volume/r.avgVolume20:null;
+
 export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){
  const {format}=useCurrency();
  const [tab,setTab]=useState<"leaders"|"today">("leaders");
  const [sort,setSort]=useState<{key:SortKey;asc:boolean}>({key:"score",asc:false});
  const [q,setQ]=useState(""),[profitOnly,setProfitOnly]=useState(false),[sector,setSector]=useState(""),[noJumps,setNoJumps]=useState(false);
- type Today={status:string;reason?:string;quotes:Record<string,{price:number;changePercent:number|null;asOf:string;feed:string|null}>};
- const [today,setToday]=useState<Today|null>(null),[upOnly,setUpOnly]=useState(true);
+ type Today={status:string;reason?:string;quotes:Record<string,{price:number;changePercent:number|null;asOf:string;feed:string|null;volume?:number|null}>};
+ const [today,setToday]=useState<Today|null>(null),[upOnly,setUpOnly]=useState(true),[todaySort,setTodaySort]=useState<"gain"|"volume">("gain");
  useEffect(()=>{if(tab!=="today")return;const c=new AbortController();
   const pull=()=>{if(!document.hidden)fetch("/api/momentum/today",{cache:"no-store",signal:c.signal}).then(r=>r.json()).then((d:Today)=>setToday(d)).catch(()=>{});};
   const first=window.setTimeout(pull,0),t=window.setInterval(pull,60_000);
   return()=>{c.abort();clearTimeout(first);clearInterval(t);};},[tab]);
  const sectors=useMemo(()=>[...new Set((file?.rows??[]).map(r=>r.sector).filter((s):s is string=>!!s))].sort(),[file]);
  const rows=useMemo(()=>sortLeaders((file?.rows??[]).filter(r=>(!profitOnly||r.quality.profitable===true)&&(!noJumps||!((r.jumpShare??0)>JUMP_SHARE_LIMIT))&&(!sector||r.sector===sector)&&(r.symbol+" "+r.name).toLowerCase().includes(q.trim().toLowerCase())),sort.key,sort.asc),[file,profitOnly,sector,q,sort,noJumps]);
- const todayRows=useMemo(()=>(file?.rows??[]).map(r=>({r,q:today?.quotes[r.symbol]})).filter((x):x is {r:MomentumLeader;q:NonNullable<typeof x.q>}=>!!x.q&&x.q.changePercent!=null&&(!upOnly||x.q.changePercent>0)).sort((a,b)=>(b.q.changePercent??0)-(a.q.changePercent??0)),[file,today,upOnly]);
+ const todayRows=useMemo(()=>(file?.rows??[]).map(r=>({r,q:today?.quotes[r.symbol]})).filter((x):x is {r:MomentumLeader;q:NonNullable<typeof x.q>}=>!!x.q&&x.q.changePercent!=null&&(!upOnly||x.q.changePercent>0)).sort((a,b)=>todaySort==="volume"?(volRatio(b.r,b.q.volume)??-1)-(volRatio(a.r,a.q.volume)??-1):(b.q.changePercent??0)-(a.q.changePercent??0)),[file,today,upOnly,todaySort]);
  const head=(key:SortKey,label:string,title?:string)=>{const active=sort.key===key;
   return <th scope="col" title={title} aria-sort={active?(sort.asc?"ascending":"descending"):"none"}><button type="button" className="movers-sort" onClick={()=>setSort(active?{key,asc:!sort.asc}:{key,asc:false})}>{label}{active?(sort.asc?" ↑":" ↓"):""}</button></th>;};
  const company=(symbol:string,name:string)=><th scope="row"><Link href={"/stocks/"+encodeURIComponent(symbol)} prefetch={false} className="flex items-center gap-2 no-underline hover:underline"><CompanyLogo symbol={symbol} size={21}/><span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{symbol}</span><span className="block max-w-[16rem] truncate text-[10px] font-normal muted">{name}</span></span></Link></th>;
@@ -109,14 +112,16 @@ export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){
     </tr>)}</tbody></table></div>
    :<p className="muted p-4 text-sm">{file?"No stock matches these filters.":"The list is built after each completed trading day. Check back after the next close."}</p>}
   </section></>
-  :<><div className="terminal-movers-controls"><label className="terminal-movers-filter-option"><input type="checkbox" checked={upOnly} onChange={e=>setUpOnly(e.target.checked)}/><span><strong>Only leaders up today</strong></span></label></div>
+  :<><div className="terminal-movers-controls"><label className="terminal-movers-filter-option"><input type="checkbox" checked={upOnly} onChange={e=>setUpOnly(e.target.checked)}/><span><strong>Only leaders up today</strong></span></label>
+   <div className="terminal-compact-tabs" role="group" aria-label="Sort leaders today"><button type="button" aria-pressed={todaySort==="gain"} onClick={()=>setTodaySort("gain")}>Biggest gain</button><button type="button" aria-pressed={todaySort==="volume"} onClick={()=>setTodaySort("volume")}>Heaviest trading</button></div></div>
   <section className="panel overflow-hidden" aria-label="Leaders today">
    {todayRows.length?<div className="studio-scroll" tabIndex={0} role="region" aria-label="Leaders today table"><table className="data-table steady-table text-xs">
-    <thead><tr><th scope="col">Company</th><th scope="col">Price now</th><th scope="col">Today</th><th scope="col">6 months</th><th scope="col">12 months</th><th scope="col">From 52w high</th><th scope="col">Earnings</th><th scope="col">Score</th></tr></thead>
+    <thead><tr><th scope="col">Company</th><th scope="col">Price now</th><th scope="col">Today</th><th scope="col" title="Shares traded so far today compared with a normal full day (20-day average). All exchanges, 15 minutes delayed. Big moves on heavy trading are more meaningful than on light trading.">Volume so far</th><th scope="col">6 months</th><th scope="col">12 months</th><th scope="col">From 52w high</th><th scope="col">Earnings</th><th scope="col">Score</th></tr></thead>
     <tbody>{todayRows.map(({r,q})=><tr key={r.symbol}>
      {company(r.symbol,r.name)}
      <td className="tabular-nums">{format(q.price)}</td>
      <td className="tabular-nums font-semibold" data-tone={tone(q.changePercent)}>{dayPct(q.changePercent)}</td>
+     <td className="tabular-nums whitespace-nowrap">{(()=>{const v=volRatio(r,q.volume);return v==null?"—":<span data-tone={v>=1?"positive":undefined} title={(q.volume??0).toLocaleString("en-US")+" shares vs normal "+Math.round(r.avgVolume20??0).toLocaleString("en-US")}>{v.toFixed(1)}× a normal day</span>;})()}</td>
      <td className="tabular-nums" data-tone={tone(r.r6)}>{pct(r.r6)}</td>
      <td className="tabular-nums" data-tone={tone(r.r12_1)}>{pct(r.r12_1)}</td>
      <td className="tabular-nums">{pct(r.fromHigh)}</td>

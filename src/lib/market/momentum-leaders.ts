@@ -8,7 +8,7 @@ export type MomentumQuality={profitable:boolean|null;netIncomeTtm:number|null;re
 export type MomentumLeader={
  symbol:string;name:string;sector:string|null;price:number;change1d:number|null;dollarVolume:number;
  r12_1:number;r6:number;r3:number;r1:number;fromHigh:number;drawdown6m:number;upMonths:number;smoothness:number;volatility:number;
- aboveTrend:boolean;score:number;quality:MomentumQuality;sparkline:number[];jumpShare?:number|null;
+ aboveTrend:boolean;score:number;quality:MomentumQuality;sparkline:number[];jumpShare?:number|null;avgVolume20?:number|null;
  earnings?:import("./earnings-estimate").EarningsEstimate|null;
 };
 export type MomentumLeadersFile={version:1;session:string;generatedAt:string;universe:number;evaluated:number;passed:number;
