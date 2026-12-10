@@ -628,8 +628,9 @@
 .radar-study-browser nav button { justify-content:space-between; font-size:14px; font-weight:550; }
 .radar-study-main { min-width:0; padding:12px 0 0 16px; }
 .radar-study-pills { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
-.radar-study-pills button { width:auto; min-height:32px; padding:0 14px; border-radius:16px; background:var(--surface); font-size:13px; font-weight:600; }
-.radar-study-pills button[aria-pressed="true"] { background:var(--ink); color:var(--panel); box-shadow:none; }
+.radar-study-browser .radar-study-pills button { width:auto; min-height:32px; padding:0 14px; border-radius:16px; background:var(--surface); font-size:13px; font-weight:600; box-shadow:none; }
+.radar-study-browser .radar-study-pills button:hover { background:color-mix(in srgb,var(--surface) 70%,var(--ink)); }
+.radar-study-browser .radar-study-pills button[aria-pressed="true"] { background:var(--ink); color:var(--panel); }
 .radar-study-column { padding:6px 8px; font-size:11px; font-weight:650; letter-spacing:.04em; text-transform:uppercase; color:var(--sub); border-bottom:1px solid var(--line); }
 .radar-study-results { height:min(360px,46dvh); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
 .radar-study-results > p { padding:12px 8px; color:var(--sub); }
