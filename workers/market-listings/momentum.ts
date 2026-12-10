@@ -53,11 +53,19 @@ async function dailyBars(env:Env,symbols:string[],start:string,end:string,fetche
  return {requests,seen};
 }
 
+/** A list built without SEC profit data is rebuilt once SEC_USER_AGENT is set,
+ * at most every 6 hours, so adding the setting takes effect the same day. */
+export function needsProfitRebuild(env:{SEC_USER_AGENT?:string},meta:Record<string,string>|undefined,now:Date){
+ if(meta?.quality==="1"||!/@/.test(env.SEC_USER_AGENT?.trim()??""))return false;
+ const built=Date.parse(meta?.builtAt??"");
+ return !Number.isFinite(built)||now.valueOf()-built>=6*3600000;
+}
+
 /** Once per completed session: rank long-term momentum leaders and save them to R2. */
 export async function buildMomentum(env:Env,bucket:SnapshotBucket,now:Date,fetcher:typeof fetch=fetch){
  const catalog=await readRegularCatalog(bucket);if(!catalog)return null;
  const previous=await bucket.head(latestKey);
- if(previous?.customMetadata?.session===catalog.session)return null;
+ if(previous?.customMetadata?.session===catalog.session&&!needsProfitRebuild(env,previous.customMetadata,now))return null;
  const universe=momentumUniverse(catalog.rows);
  const sessionEnd=new Date(Date.parse(catalog.session+"T23:59:00Z")).toISOString();
  const start=new Date(Date.parse(catalog.session+"T00:00:00Z")-380*86400000).toISOString();
@@ -77,7 +85,7 @@ export async function buildMomentum(env:Env,bucket:SnapshotBucket,now:Date,fetch
   qualitySource:q?q.source+" · quarters "+q.quarters.join(", "):null,source,
   rows:scored.map(({row,m,quality,score})=>({symbol:row.symbol,name:row.name,sector:row.sector??null,price:row.session!.close,change1d:row.session!.change,dollarVolume:row.session!.close*row.session!.volume,
    r12_1:m.r12_1,r6:m.r6,r3:m.r3,r1:m.r1,fromHigh:m.fromHigh,drawdown6m:m.drawdown6m,upMonths:m.upMonths,smoothness:m.smoothness,volatility:m.volatility,aboveTrend:m.aboveTrend,score,quality,sparkline:m.sparkline.map(x=>Math.round(x*100)/100)}))};
- await writeJson(bucket,latestKey,file,{session:catalog.session});
+ await writeJson(bucket,latestKey,file,{session:catalog.session,quality:q?"1":"0",builtAt:now.toISOString()});
  return {session:catalog.session,universe:universe.length,evaluated:seen,passed:evaluated.length,requests,quality:!!q};
 }
 
