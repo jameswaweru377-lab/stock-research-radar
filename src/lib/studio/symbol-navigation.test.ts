@@ -55,9 +55,7 @@ describe("every symbol link and reviewed chart exception",()=>{
     "/stocks/"
   ],
   "src/components/chart-research-panel.tsx": [
-    "/chart/",
-    "/crypto/",
-    "/stocks/"
+    "/chart/"
   ],
   "src/components/chart-symbol-panel.tsx": [
     "/chart/",
@@ -108,6 +106,10 @@ describe("every symbol link and reviewed chart exception",()=>{
   ],
   "src/components/paper-momentum-monitor.tsx": [
     "/stocks/",
+    "/stocks/"
+  ],
+  "src/components/radar-price-chart.tsx": [
+    "/crypto/",
     "/stocks/"
   ],
   "src/components/research-board.tsx": [

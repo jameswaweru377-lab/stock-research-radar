@@ -15,8 +15,9 @@ describe("cryptocurrencies navigation",()=>{
   const html=renderToStaticMarkup(<CryptoMarketWorkspace chartSymbol="ETH/USD"/>);
   expect(html).toContain("ETHUSD · 1 · Crypto");
   expect(html).toContain('aria-label="Chart toolbar"');expect(html).toContain('data-full-workspace="true"');
-  expect(html).toContain('aria-label="Watchlist and details"');
-  expect(html).toContain('aria-label="Chart interval: 1m"');expect(html).not.toContain('aria-label="Cryptocurrency markets"');
+  for(const label of ["Watchlist","Details","Before you buy","Stock Copilot","Performance"]) expect(html).toContain('aria-label="'+label+'" aria-expanded="false"');
+  expect(html).not.toContain('id="chart-side-panel"');
+  expect(html).toContain('aria-label="Chart interval: 1 minute"');expect(html).not.toContain('aria-label="Cryptocurrency markets"');
   expect(cryptoIntervals).toEqual(["1T","1s","2s","5s","10s","15s","1m","5m","15m","1h","4h","1d","1w","1mo"]);
  });
  it("renders a crypto overview with a dedicated chart and stock-only risk disclosure",()=>{

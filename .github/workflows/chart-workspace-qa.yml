@@ -1,0 +1,51 @@
+name: Full chart workspace QA
+on:
+  pull_request:
+    paths:
+      - "src/components/*chart*"
+      - "src/components/crypto-market-workspace.tsx"
+      - "src/components/site-shell.tsx"
+      - "src/components/terminal-dropdown.tsx"
+      - "src/app/market-design-tokens.css"
+      - "docs/redesign-qa/chart-workspace/**"
+      - ".github/workflows/chart-workspace-qa.yml"
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm install --prefix /tmp/radar-chart-qa --no-save playwright@1.56.1
+      - run: ln -s /tmp/radar-chart-qa/node_modules/playwright node_modules/playwright
+      - run: /tmp/radar-chart-qa/node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify chart interactions and capture desktop and mobile views
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RADAR_CHART_QA_BEFORE: http://127.0.0.1:3130
+        run: |
+          git worktree add --detach /tmp/radar-chart-before "$BASE_SHA"
+          ln -s "$PWD/node_modules" /tmp/radar-chart-before/node_modules
+          npm run dev -- --webpack --hostname 127.0.0.1 --port 3129 > /tmp/radar-chart-after.log 2>&1 &
+          (cd /tmp/radar-chart-before && npm run dev -- --webpack --hostname 127.0.0.1 --port 3130) > /tmp/radar-chart-before.log 2>&1 &
+          for port in 3129 3130; do
+            curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$port/chart/NVDA" -o /dev/null
+          done
+          node docs/redesign-qa/chart-workspace/screenshot.mjs || { cat /tmp/radar-chart-{after,before}.log; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chart-workspace-screenshots
+          path: chart-workspace-screenshots/
+          if-no-files-found: error

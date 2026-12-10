@@ -1,5 +1,10 @@
 import type {ReactNode} from "react";
 const paths:Record<string,ReactNode>={
+ copilot:<><rect x="4" y="5" width="16" height="12" rx="3"/><path d="M8 17v4l5-4M8 11h8"/></>,
+ bars:<path d="M5 4v16m-3-10h3m0 4h3m5-11v16m-3-12h3m0 7h3m5-8v15m-3-10h3m0 4h2"/>,
+ line:<path d="m3 17 6-7 5 3 7-8"/>,
+ area:<path d="m3 17 6-7 5 3 7-8v15H3z"/>,
+ heikin:<><path d="M7 3v18m10-18v18"/><rect x="4" y="7" width="6" height="8" fill="var(--panel)"/><rect x="14" y="10" width="6" height="7" fill="currentColor"/></>,
  info:<><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/></>,
  search:<><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></>,
  snapshot:<><rect x="3" y="6" width="18" height="14" rx="2"/><path d="m8 6 2-3h4l2 3"/><circle cx="12" cy="13" r="3"/></>,
