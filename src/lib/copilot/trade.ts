@@ -2,7 +2,7 @@ import type {ChartBar} from "../market/chart-intervals";
 import type {RiskFlags} from "../market/confirmed-risk";
 import type {AlpacaMarketEvidence} from "../market/alpaca";
 import type {CopilotEvent} from "./events";
-export type CopilotReading={trend?:{ma50:import("../facts/trend").TrendFact;ma200:import("../facts/trend").TrendFact};earnings?:CopilotEvent|null;symbol:string;asOf:string;session:string;flags:RiskFlags;coverage:number|null;spread:{dollars:number;percent:number;asOf:string;source:string;status:string}|null;minuteAtr:number|null;dailyAtr:number|null;hourRange:number|null;minuteSource:string|null;dailySource:string|null;minuteAsOf:string|null;dailyAsOf:string|null;events:CopilotEvent[];eventWarning:string|null;relativeVolume:number|null;openingHigh:number|null;openingLow:number|null;vwapDistance:number|null;vwap:number|null;previous:{high:number;low:number;close:number;date:string}|null;premarket:{high:number;low:number;asOf:string}|null;minuteBars:ChartBar[]};
+export type CopilotReading={live?:{price:number;asOf:string}|null;trend?:{ma50:import("../facts/trend").TrendFact;ma200:import("../facts/trend").TrendFact};earnings?:CopilotEvent|null;symbol:string;asOf:string;session:string;flags:RiskFlags;coverage:number|null;spread:{dollars:number;percent:number;asOf:string;source:string;status:string}|null;minuteAtr:number|null;dailyAtr:number|null;hourRange:number|null;minuteSource:string|null;dailySource:string|null;minuteAsOf:string|null;dailyAsOf:string|null;events:CopilotEvent[];eventWarning:string|null;relativeVolume:number|null;openingHigh:number|null;openingLow:number|null;vwapDistance:number|null;vwap:number|null;previous:{high:number;low:number;close:number;date:string}|null;premarket:{high:number;low:number;asOf:string}|null;minuteBars:ChartBar[]};
 export function atr14(bars:readonly ChartBar[]){
  if(bars.length<15)return null;
  let value=0;
@@ -29,6 +29,11 @@ export function averageHourRange(bars:readonly ChartBar[]){
 export function spreadReading(evidence:AlpacaMarketEvidence|undefined){
  const q=evidence?.latestQuote;if(!q||q.bid===null||q.ask===null||q.ask<q.bid||q.bid<=0||q.spread===null||q.spreadPercent===null)return null;
  return {dollars:q.spread,percent:q.spreadPercent,asOf:q.asOf,source:evidence!.source,status:q.status};
+}
+/** Latest real-time trade from IEX, one exchange. Null for delayed feeds or an old trade. */
+export function liveTrade(evidence:AlpacaMarketEvidence|undefined){
+ const t=evidence?.feed==="IEX"?evidence.latestTrade:null;
+ return t?.status==="current"?{price:t.price,asOf:t.asOf}:null;
 }
 export function moment(flags:RiskFlags,session:string,event:string|null){
  if(event||[flags.C,flags.F].some(x=>x===true))return {tone:"🔴",label:"Extra caution",reason:event??"At least one confirmed risk observation is active."};
