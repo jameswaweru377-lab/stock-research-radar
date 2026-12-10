@@ -1,3 +1,4 @@
+import {relativeVolume as volumeRatio} from "../facts";
 import type {ChartBar} from "./chart-intervals";
 import {stockBarDate,stockBarSession,stockSessionMinute,stockSessionDuration} from "./stock-chart-session";
 
@@ -77,5 +78,7 @@ export function relativeVolume(current:readonly ChartBar[],baseline:readonly (nu
  const completedSlots=Math.min(crypto?288:stockSessionDuration(first)/5,Math.floor((through-origin)/300000));
  const expected=baseline[completedSlots-1];
  if(!expected)return null;
- return {ratio:eligible.reduce((sum,b)=>sum+b.volume,0)/expected,asOf:new Date(origin+completedSlots*300000).toISOString()};
+ const ratio=volumeRatio(eligible.reduce((sum,b)=>sum+b.volume,0),expected);
+ if(ratio===null)return null;
+ return {ratio,asOf:new Date(origin+completedSlots*300000).toISOString()};
 }

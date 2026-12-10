@@ -1,3 +1,4 @@
+import {relativeVolume as volumeRatio} from "../facts";
 import type {ChartBar} from "./chart-intervals";
 
 export type StructureEvent={kind:"BOS"|"CHoCH"|"Liquidity sweep"|"Bullish FVG"|"Bearish FVG"|"Bullish order block"|"Bearish order block"|"Morning Star"|"Evening Star"|"Bullish Engulfing"|"Bearish Engulfing"|"Hammer"|"Shooting Star"|"Doji";direction:"bullish"|"bearish"|"neutral";level:number;index:number;timestamp:string;detail:string};
@@ -17,7 +18,7 @@ export function analyzeChart(bars:ChartBar[],includeRelativeVolume=true,excludeL
  const b=completed.slice(-240),last=b.at(-1)!,prev=b.at(-2)!;
  if(b.length<25)return empty;
  const closes=b.map(x=>x.close),volumes=b.slice(-21,-1).map(x=>x.volume),baseVolume=avg(volumes);
- const e9=ema(closes,9),e20=ema(closes,20),r=rsi(closes),rv=includeRelativeVolume&&baseVolume&&baseVolume>0?last.volume/baseVolume:null;
+ const e9=ema(closes,9),e20=ema(closes,20),r=rsi(closes),rv=includeRelativeVolume?volumeRatio(last.volume,baseVolume):null;
  const highs=pivots(b,true),lows=pivots(b,false),lastHigh=highs.at(-1),lastLow=lows.at(-1);
  const events:StructureEvent[]=[];
  // Basic completed-bar candlestick formations. These are descriptive evidence, not standalone signals.

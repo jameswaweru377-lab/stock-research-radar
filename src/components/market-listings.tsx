@@ -1,4 +1,5 @@
 "use client";
+import {formatFact,factProvenance,factLabels} from "../lib/facts/format";
 import Link from "next/link";
 import type {CSSProperties,ReactNode} from "react";
 import {MarketSymbolRow} from "./market-symbol-row";
@@ -38,7 +39,7 @@ export function MarketListingsView({sort,rows,page,pages,total,query,sessionOpen
     {head("change","Change %",undefined,<details className="terminal-column-help"><summary aria-label="How change is calculated">ⓘ</summary><span>Completed-session SIP close compared with previous session close (split-adjusted).</span></details>)}
     {head("volume","Volume","Completed-session SIP volume")}
     {showRelative&&head("relativeVolume","Relative volume","Latest completed session versus the previous four completed sessions’ average volume")}
-    {showCap&&<th scope="col">Market cap</th>}{showSector&&<th scope="col">Sector</th>}{showTrend&&<th scope="col">5-day trend</th>}<th scope="col" aria-label="Full chart"></th>
+    <th scope="col" title="Price × volume in the last completed session">{factLabels.dollarVolume}</th>{showCap&&<th scope="col">Market cap</th>}{showSector&&<th scope="col">Sector</th>}{showTrend&&<th scope="col">5-day trend</th>}<th scope="col" aria-label="Full chart"></th>
    </tr></thead>
    <tbody>{rows.map(row=>{
     const q=quotes[row.symbol];
@@ -72,8 +73,8 @@ export function MarketListingsView({sort,rows,page,pages,total,query,sessionOpen
        {completed?<small className="muted block market-session-label">Last session · {completed.date}</small>:observedAt?<small className="muted block">{[!sessionOpen&&!extended?"Last session":null,indicative?"Indicative":null,feedLabel,stale&&extended?"Stale":null,dailyOnly?observedAt.slice(0,10):time(observedAt)].filter(Boolean).join(" · ")}</small>:null}</td>
       <td className="studio-numeric" data-move={change===null||change===0?undefined:change>0?"up":"down"} data-tone={change===null?undefined:change>0?"positive":change<0?"negative":undefined}>{formatSessionChange(change)}</td>
       <td>{row.session?.volume!=null?volume.format(row.session.volume):daily?.volume!=null?volume.format(daily.volume):"Unavailable"}</td>
-      {showRelative&&<td>{row.session?.relativeVolume!=null?row.session.relativeVolume.toFixed(2)+"×":"Unavailable"}</td>}
-      {showCap&&<td title={row.marketCapAsOf?"Estimated from SEC shares reported "+row.marketCapAsOf:undefined}>{row.etf?"—":row.marketCap!=null&&(currency==="USD"||rate)?capFormat.format(currency==="USD"?row.marketCap:row.marketCap*rate!.rate):"Unavailable"}</td>}
+      {showRelative&&<td>{row.facts?.relativeVolume?formatFact(row.facts.relativeVolume):row.session?.relativeVolume!=null?row.session.relativeVolume.toFixed(2)+"×":"Unavailable"}</td>}
+      <td title={factProvenance(row.facts?.dollarVolume)}>{formatFact(row.facts?.dollarVolume)}</td>{showCap&&<td title={row.marketCapAsOf?"Estimated from SEC shares reported "+row.marketCapAsOf:undefined}>{row.etf?"—":row.marketCap!=null&&(currency==="USD"||rate)?capFormat.format(currency==="USD"?row.marketCap:row.marketCap*rate!.rate):"Unavailable"}</td>}
       {showSector&&<td>{row.etf?"ETF":row.sector??"Unavailable"}</td>}
       {showTrend&&<td>{spark?<svg width="72" height="24" viewBox="0 0 72 24" role="img" aria-label={row.symbol+" five completed sessions"}><polyline points={spark} fill="none" stroke="var(--accent)" strokeWidth="1.5"/></svg>:"Unavailable"}</td>}
       <td className="terminal-market-action-cell">{normalizeSymbol(row.symbol)?<Link href={"/chart/"+encodeURIComponent(row.symbol)} prefetch={false} className="terminal-market-trade radar-market-chart-link" aria-label={"Full chart "+row.symbol} title="Full chart"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M3 3v18h18M6 16l5-6 4 3 6-8"/></svg></Link>:null}</td>

@@ -1,3 +1,4 @@
+import {relativeVolume as volumeRatio} from "../facts";
 import type {PatternContext} from "./classical-patterns";
 import {analyzeChart,type ChartSignal} from "./chart-analysis";
 /**
@@ -100,10 +101,10 @@ function features(input: MomentumInput): MomentumFeatures | null {
   if (input.sessionCumulativeVolume < recentVolume || input.sessionCumulativeTypicalDollarVolume < recentDollarVolume) return null;
   const vwap = input.sessionCumulativeTypicalDollarVolume / input.sessionCumulativeVolume;
   const previous15mHigh = bars.length >= 16 ? Math.max(...bars.slice(-16, -1).map(bar => bar.high)) : null;
-  const relativeVolume = input.sessionCumulativeVolume / input.sameTimeOfDayMedianVolume;
+  const relativeVolume = volumeRatio(input.sessionCumulativeVolume,input.sameTimeOfDayMedianVolume);
   const distanceFromVwap = last.close / vwap - 1;
   const acceleration5m = return15m === null ? 0 : return5m - return15m / 3;
-  if (![vwap, relativeVolume, distanceFromVwap, acceleration5m].every(validNumber) || vwap <= 0 || (previous15mHigh !== null && !validNumber(previous15mHigh))) return null;
+  if (relativeVolume===null||![vwap, relativeVolume, distanceFromVwap, acceleration5m].every(validNumber) || vwap <= 0 || (previous15mHigh !== null && !validNumber(previous15mHigh))) return null;
   const chartSignal=analyzeChart(bars.map(bar=>({...bar})));
   return {
     chartSignal,

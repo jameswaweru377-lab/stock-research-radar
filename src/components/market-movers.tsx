@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import {formatFact,factProvenance} from "../lib/facts/format";
+import {MarketFactsStrip} from "./market-facts-strip";
 import { useCurrency } from "./currency";
 import {formatSessionChange} from "../lib/market/display-session-change";
 import {DismissibleDetails} from "./dismissible-details";
@@ -10,9 +12,9 @@ import { marketSessionState } from "../lib/studio/market-session";
 import { moverWindows, type MoverWindow } from "../lib/market/mover-windows";
 import type { MarketMover, MarketMoversResult } from "../lib/market/alpaca-movers";
 
+const compact = (value: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 type ViewState = { result: MarketMoversResult | null; loading: boolean; error: string | null };
 
-const compact = (value: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 const time = (value: string | null) => value ? new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Nairobi", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" }).format(new Date(value)) : "Unavailable";
 
 export function MoversControls({ query, showSpecial, onQueryChange, onShowSpecialChange, afterHours=false, onAfterHoursChange }: {
@@ -87,7 +89,7 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { tit
       <table className="data-table market-movers-table text-xs">
         <thead><tr><th scope="col">#</th>{header("symbol","Company")}{header("price","Price")}{header("move","Move","","Session change from the ranking feed’s previous close")}
           {visibleWindows.map(([minutes,label])=><Fragment key={minutes}>{header(minutes,label,"text-right")}</Fragment>)}
-          {feed==="IEX"&&<>{header("volume","IEX Vol.","text-right")}{header("turnover","Turnover","text-right")}</>}</tr></thead>
+          {feed==="IEX"&&<>{header("volume","IEX Vol.","text-right")}{header("turnover","Turnover","text-right")}</>}<th scope="col" title="Shares the company reported to the SEC (not float)">Shares out.</th><th scope="col">News today</th></tr></thead>
         <tbody>{sorted.map((row, index) => {
           const move=Number.isFinite(row.percentChange)?row.percentChange:null;
           const observationAt=row.observationAt;
@@ -107,7 +109,8 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { tit
           })}
           {feed==="IEX"&&<><td className="whitespace-nowrap text-right tabular-nums">{row.volume===null?"N/A":compact(row.volume)}</td>
           <td className="whitespace-nowrap text-right tabular-nums">{row.turnover===null?"N/A":format(row.turnover)}</td></>}
-
+          <td className="whitespace-nowrap tabular-nums" title={factProvenance(row.facts?.sharesOutstanding)}>{row.facts?.sharesOutstanding?.status==="ok"?formatFact(row.facts.sharesOutstanding):"—"}{row.facts?.sharesOutstanding?.status==="ok"&&row.facts.sharesOutstanding.value!<10_000_000&&<small className="muted block">Few shares · big swings possible</small>}</td>
+          <td className="min-w-[10rem]" title={factProvenance(row.facts?.news)}>{row.facts?.news?.status!=="ok"?"—":row.facts.news.links.length?row.facts.news.links.slice(0,1).map(item=><a className="block truncate max-w-[16rem]" key={item.url} href={item.url} target="_blank" rel="noreferrer">{item.title}</a>):row.facts.news.value===0?"No news":row.facts.news.value+" stories"}</td>
         </tr>;})}</tbody>
       </table>
     </div> : <p className="muted p-4 text-sm">No movers match this view. <Link href="/market-analysis">Browse Markets</Link></p>}
@@ -157,7 +160,7 @@ export function MarketMovers() {
   }, [refresh, extendedView,afterHours]);
 
   const result = afterHours ? state.result?.scope==="after-hours-snapshot"?state.result:null : Boolean(state.result?.scope) === extendedView && state.result?.scope!=="after-hours-snapshot" ? state.result : null;
-  const windowSlot = !afterHours && result?.status==="ok" && result.lastUpdated ? Math.floor(Date.parse(result.lastUpdated)/300_000) : null;
+  const windowSlot = result?.source!=="Saved session listings" && !afterHours && result?.status==="ok" && result.lastUpdated ? Math.floor(Date.parse(result.lastUpdated)/300_000) : null;
   useEffect(() => {
     if (windowSlot===null || !Number.isFinite(windowSlot)) return;
     const controller = new AbortController();
@@ -180,10 +183,11 @@ export function MarketMovers() {
     (row.securityType==="common-stock" || !/[.\-](W|WS|R|RT|U)$/.test(row.symbol)));
   const gainers=(result?.gainers??[]).filter(visibleSecurity);
   const losers=(result?.losers??[]).filter(visibleSecurity);
-  const rankingLabel=afterHours?"After hours · 15 min delay":currentSession==="regular"?(isLive?"Regular market open":"Regular market open · latest available data"):currentSession==="closed"?"Regular market closed":sessionLabel+" · regular market closed";
+  const rankingLabel=result?.source==="Saved session listings"?((result.session==="last-completed"?"Last completed regular session":result.session)+" · "+(result.sessionDate??"Unavailable")+" · as of "+time(result.lastUpdated)):afterHours?"After hours · 15 min delay":currentSession==="regular"?(isLive?"Regular market open":"Regular market open · latest available data"):currentSession==="closed"?"Regular market closed":sessionLabel+" · regular market closed";
   const displayed = extendedView||afterHours ? [...gainers, ...losers].sort((a, b) => Math.abs(b.percentChange)-Math.abs(a.percentChange)) : side==="gainer" ? gainers : losers;
   const selected=displayed.filter(row=>(row.symbol+" "+row.name).toLowerCase().includes(query.trim().toLowerCase()));
   return <div className="space-y-3">
+    <MarketFactsStrip context={result?.marketContext}/>
     <p className="terminal-toolbar-subtitle terminal-market-indicator" data-open={afterHours?currentSession==="after-hours":currentSession==="regular"}>{rankingLabel}</p>
     <div className="terminal-movers-toolbar">
       <div className="terminal-compact-tabs" role="group" aria-label="Mover direction">
@@ -194,7 +198,7 @@ export function MarketMovers() {
     </div>
     <MoversControls query={query} showSpecial={showSpecial} onQueryChange={setQuery} onShowSpecialChange={setShowSpecial} afterHours={afterHours} onAfterHoursChange={value=>setSide(value?"after-hours":"gainer")}/>
     {state.error && result?.status==="ok" && <p role="status" className="muted text-xs">Refresh failed. Showing the last retrieved ranking.</p>}
-    {extendedView && !isExtendedFresh ? <section className="panel p-4" role="status">
+    {extendedView && !isExtendedFresh && result?.status!=="ok" ? <section className="panel p-4" role="status">
       <p className="muted text-sm">{currentSession === "regular" || currentSession === "closed"
         ? "No extended-hours session open."
         : result?.reason ?? "Waiting for extended-hours observations."}</p>

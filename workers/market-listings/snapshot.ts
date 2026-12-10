@@ -1,3 +1,5 @@
+import {averageDailyVolume,relativeVolume} from "../../src/lib/facts";
+import {enrichSavedRows} from "./enrich";
 import {parseExchangeDirectory} from "../../src/lib/market/exchange-directory";
 import {normalizeDailyBars} from "../../src/lib/studio/daily-bars";
 import {lastCompletedSipSession,previousMarketSessionDate} from "../../src/lib/studio/market-session";
@@ -41,7 +43,7 @@ async function metadata(env:Env,fetcher:typeof fetch,now:Date){
  }
  return {catalog,financial,financialAvailable};
 }
-export async function buildSnapshot(env:Env,now=new Date(),fetcher:typeof fetch=fetch,wait=sleep){
+export async function buildSnapshot(env:Env,now=new Date(),fetcher:typeof fetch=fetch,wait=sleep,bucket?:import("./store").SnapshotBucket){
  if(!env.ALPACA_API_KEY||!env.ALPACA_API_SECRET)throw Error("Alpaca credentials not configured");
  const session=lastCompletedSipSession(now);if(!session)throw Error("Unsupported exchange calendar");
  const dates=[session];while(dates.length<5){const p=previousMarketSessionDate(new Date(dates[0]+"T12:00:00Z"));if(!p)throw Error("Missing calendar");dates.unshift(p);}
@@ -77,7 +79,8 @@ export async function buildSnapshot(env:Env,now=new Date(),fetcher:typeof fetch=
    let bars;try{bars=normalizeDailyBars(Object.hasOwn(payload.bars,listing.symbol)?payload.bars[listing.symbol]:[],start,session);}catch{rows.push(makeRow(listing));continue;}
    const latest=bars.at(-1);if(latest?.date!==session){rows.push(makeRow(listing));continue;}
    const five=dates.map(date=>bars.find(b=>b.date===date)),previous=five[3],complete=five.every(x=>x!==undefined),baseline=complete?five.slice(0,4).reduce((sum,b)=>sum+b!.volume,0)/4:0;
-   const sessionData={date:session,close:latest.close,volume:latest.volume,change:previous?(latest.close/previous.close-1)*100:null,relativeVolume:baseline>0?latest.volume/baseline:null,sparkline:complete?five.map(b=>(b!.close/five[0]!.close-1)*100):undefined,closes:complete?five.map(b=>b!.close):undefined};
+   const normalDays=reference.slice(-20).map(r=>bars.find(b=>b.date===r.date)?.volume);
+   const sessionData={gap:previous?(latest.open/previous.close-1)*100:null,averageDailyVolume:normalDays.length===20&&normalDays.every(v=>v!=null)?averageDailyVolume(normalDays as number[]):null,date:session,close:latest.close,volume:latest.volume,change:previous?(latest.close/previous.close-1)*100:null,relativeVolume:relativeVolume(latest.volume,baseline),sparkline:complete?five.map(b=>(b!.close/five[0]!.close-1)*100):undefined,closes:complete?five.map(b=>b!.close):undefined};
    covered++;const metrics=dailyMarketMetrics(bars,reference,nowIso,anchor(7),anchor(31),session);
    rows.push(makeRow(listing,sessionData,metrics));
   }
@@ -86,5 +89,7 @@ export async function buildSnapshot(env:Env,now=new Date(),fetcher:typeof fetch=
  if(!covered||covered<eligible.length*0.4)throw Error("SIP snapshot coverage below 40%");
  rows.sort((a,b)=>(b.session?.volume??-1)-(a.session?.volume??-1)||a.symbol.localeCompare(b.symbol));
  const meta:SnapshotMeta={version:1,session,generatedAt:nowIso,total:rows.length,covered,requests,source:catalog.length?"Nasdaq Trader / SEC associations / Alpaca SIP split-adjusted daily":"Nasdaq Trader / Alpaca SIP split-adjusted daily",benchmarkReturn,financialAvailable,exchanges:[...new Set(rows.map(r=>r.exchange))].sort()};
+ const enrichment=await enrichSavedRows(rows,{source:meta.source,asOf:session,session,env,bucket,now,fetcher,wait,budget:7});
+ meta.marketContext=enrichment.marketContext;meta.requests+=enrichment.requests;
  return {meta,rows};
 }

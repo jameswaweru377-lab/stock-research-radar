@@ -1,4 +1,5 @@
 "use client";
+import {formatTrend,factProvenance} from "../../lib/facts/format";
 import {useState,type ReactNode} from "react";
 import {ChartCommandIcon} from "../chart-command-icon";
 import {useCopilotReading} from "./trade-check";
@@ -39,6 +40,8 @@ export function OverviewCopilotReading({reading}:{reading:CopilotReading}){
  <Card title="Typical move" icon="trend" note={"1-minute ATR(14): "+dollars(reading.minuteAtr)+". "+(reading.minuteSource??"Minute data unavailable")+(reading.minuteAsOf?" · "+eatTime(reading.minuteAsOf):"")+". "+(reading.dailySource??"Daily data unavailable")+(reading.dailyAsOf?" · "+reading.dailyAsOf.slice(0,10):"")+". Hourly range is the observed high-to-low span of complete hours; daily value is ATR(14). Neither is a forecast."}><div className={styles.big}>{reading.hourRange==null?"Unavailable":"≈ "+dollars(reading.hourRange)}{reading.hourRange!=null&&<small> per hour</small>}</div><p>{reading.dailyAtr==null?"Daily move unavailable":"≈ "+dollars(reading.dailyAtr)+" per day"}</p></Card>
  <Card title="Next big event" icon="calendar" note={eventNote}><div className={styles.big}>{next?eventName(next.title):"No listed event"}</div>{next&&<><p>{date(next.at)} EAT</p><Pill>{countdown(next.at,reading.asOf)}</Pill></>}</Card>
  </div>
+ <div className={styles.line}><span>Completed daily close vs averages</span><span title={factProvenance(reading.trend?.ma200)}>{formatTrend(reading.trend?.ma50,50)} · {formatTrend(reading.trend?.ma200,200)}</span></div>
+ <div className={styles.line}><span>Earnings date</span>{reading.earnings?<a href={reading.earnings.url}>{date(reading.earnings.at)} EAT · official issuer</a>:<span title={"Curated issuer calendar · "+reading.asOf}>Not covered</span>}</div>
  <div className={styles.folds}>
  <Fold title="Risk checks" note={riskNote} initial>{(Object.keys(riskEvidence) as (keyof RiskFlags)[]).map(k=><div className={styles.line} key={k}><span>{riskEvidence[k].label}<small className={styles.muted} style={{display:"block"}}>{plainRisk[k]}</small></span><RiskPill value={reading.flags[k]}/></div>)}</Fold>
  <Fold title="Safety-exit calculator" note="Illustration using 1.5× the observed hourly range. Not an order or maximum loss; gaps, fees and slippage can make losses larger." initial><div className={styles.inputs}><label>Shares<input inputMode="decimal" value={shares} onChange={e=>setShares(e.target.value)}/></label><label>Entry price ($)<input inputMode="decimal" value={price} placeholder={lastPrice?lastPrice.toFixed(2)+" (latest)":""} onChange={e=>setPrice(e.target.value)}/></label></div><p className={styles.muted}>If you bought at this price, a stop about 1.5 typical hourly moves below would sit here, and this is what it would cost you.</p><div className={styles.result}><div><span>Example exit</span><strong>{dollars(example?.exit)}</strong></div><div><span>Loss at that exit</span><strong>{dollars(example?.loss)}</strong></div></div></Fold>
