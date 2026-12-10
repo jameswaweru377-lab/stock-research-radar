@@ -1,0 +1,32 @@
+name: Research - phase 3 EWOM full-market test
+# Manual only. Pre-registered in docs/EWOM_FULL_MARKET_TEST_PREREGISTRATION.md.
+# Downloads SEC bulk files (~3 GB) and Alpaca daily prices on GitHub's runner. Deploys nothing.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unit tests
+        run: python -m pip install -q pytest && python -m pytest -q quant/test_phase3_test.py quant/test_phase3_universe.py quant/test_point_in_time.py quant/test_industry.py
+      - name: Full-market test
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+        run: python -m quant.phase3_test --cache cache --out research-output
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase3-test
+          path: research-output/
+          if-no-files-found: ignore
