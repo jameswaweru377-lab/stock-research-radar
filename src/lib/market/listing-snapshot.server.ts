@@ -56,3 +56,17 @@ export async function readListingFacts(symbols:readonly string[]){
 }
 
 export const readListingMovers=(side:"gainers"|"losers",binding=serviceBinding())=>read<SnapshotPage>(new URLSearchParams({mode:"movers",side}),binding);
+
+/** EWOM quality rank for one stock (monthly; pre-registered and tested, see docs/EWOM_FULL_MARKET_TEST_PREREGISTRATION.md). */
+export type QualityRank={asof:string;month:string;stocks:number;tier:string;signalLabels:Record<string,string>;
+ forward:{score:{n:number;mean:number|null;t:number|null;right_direction?:number};months:unknown[]};
+ row:{score:number|null;industry:string;signals:Record<string,number>}|null};
+export async function readQualityRank(symbol:string,binding=serviceBinding()):Promise<QualityRank|null>{
+ if(!binding||!validSymbol(symbol))return null;
+ try{
+  const response=await binding.fetch(new Request("https://market-listings.internal/ewom?symbol="+encodeURIComponent(symbol),{signal:AbortSignal.timeout(4000)}));
+  if(!response.ok){await response.body?.cancel();return null;}
+  const data=await response.json() as QualityRank&{status?:string};
+  return data?.status==="ok"&&/^\d{4}-\d{2}-\d{2}$/.test(data.asof)?data:null;
+ }catch{return null;}
+}

@@ -1,0 +1,50 @@
+name: EWOM monthly quality rank and forward check
+# Scores every eligible US stock with the pre-registered, tested EWOM score (frozen code) and
+# re-checks it on months after the test. Publishes ewom/latest.json to the listings R2 bucket.
+on:
+  schedule:
+    - cron: "23 7 3 * *"   # 3rd of each month, 07:23 UTC (after month-end prices settle)
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ewom-monthly
+  cancel-in-progress: false
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: Unit tests
+        run: python -m pip install -q pytest && python -m pytest -q quant/test_ewom_live.py quant/test_phase3_test.py quant/test_point_in_time.py quant/test_industry.py
+      - name: Score and forward check
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+        run: python -m quant.ewom_live --cache cache --out research-output
+      - name: Publish to R2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          month=$(python -c "import json;print(json.load(open('research-output/ewom-latest.json'))['month'])")
+          npx --no-install wrangler r2 object put "radar-market-listings/ewom/latest.json" --file research-output/ewom-latest.json --content-type application/json --remote
+          npx --no-install wrangler r2 object put "radar-market-listings/ewom/history/$month.json" --file research-output/ewom-latest.json --content-type application/json --remote
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ewom-monthly
+          path: research-output/
+          if-no-files-found: ignore
