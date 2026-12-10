@@ -164,7 +164,7 @@ try {
     await page.getByRole("img", { name: /NVDA line price chart/ }).waitFor();
 
     await page.getByRole("button", { name: "Indicators", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Chart indicators" });
+    const dialog = page.getByRole("dialog", { name: "Indicators, metrics, and strategies" });
     await dialog.getByRole("searchbox").fill("relative strength");
     await capture("indicators");
     await dialog.getByRole("button", { name: "RSI 14" }).click();
