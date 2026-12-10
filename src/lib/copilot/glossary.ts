@@ -27,7 +27,7 @@ export const glossary={
  "Relative volume": ["Volume compared with a usual volume baseline. Always check the time window and feed used.",untested],
  "Pre-market": ["Trading before the normal US session. Fewer trades and wider spreads are possible.",untested],
  "After-hours": ["Trading after the normal US session. Prices can move with fewer trades.",untested],
- "Opening volatility": ["The first 15 closed minutes of the regular US session. Our research found larger adverse moves in this period.",risk],
- "Recent sharp decline": ["Price fell more than 3% over 30 minutes. Our research found larger adverse moves afterwards.",risk],
+ "Opening volatility": ["The first 5 minutes of the regular US session. Tested on 2022–2025: dips in the next 15 minutes are about 2.5× deeper than normal; no usual direction.",risk],
+ "Recent sharp decline": ["Price fell more than 2% over 10 minutes. Tested on 2022–2025: dips in the next 15 minutes are about 5–6× deeper than normal; no usual direction.",risk],
 } satisfies Record<string,readonly [string,EvidenceLabel]>;
 export type GlossaryTerm=keyof typeof glossary;

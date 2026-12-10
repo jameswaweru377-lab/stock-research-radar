@@ -1,13 +1,14 @@
-/** Frozen C/F warning definitions from the SIP risk study. No direction or order logic. */
+/** C/F warning definitions chosen on 2022–2023 and confirmed once on sealed 2024–2025 data
+ * (docs/RISK_SEALED_CONFIRMATION_2024_2025.md, grid d634ae03). No direction or order logic. */
 export type RiskBar={t:string;o:number;h:number;l:number;c:number;v:number;vw?:number; synthetic?:boolean};
 export type RiskFlags={C:boolean|null;F:boolean|null};
 export const unavailableFlags=():RiskFlags=>({C:null,F:null});
-export const SHARP_DROP_PCT=3;
-export const SHARP_DROP_MINUTES=30;
-export const OPENING_MINUTES=15;
+export const SHARP_DROP_PCT=2;
+export const SHARP_DROP_MINUTES=10;
+export const OPENING_MINUTES=5;
 export const riskEvidence={
- C:{label:"Opening volatility",effect:"Typical worst dip in the next 15 minutes: 0.62% vs 0.27% normally; no measured direction. 2022–2023 practice years; final check on 2024–2025 pending."},
- F:{label:"Recent sharp decline",effect:"Typical worst dip in the next 15 minutes: 1.03% vs 0.25% normally; no statistically significant average bounce or fall. 2022–2023 practice years; final check on 2024–2025 pending."}
+ C:{label:"Opening volatility",effect:"First 5 minutes of the session. Typical worst dip in the next 15 minutes: 0.57% vs 0.23% normally; no measured direction. Chosen on 2022–2023, confirmed on unseen 2024–2025 data."},
+ F:{label:"Recent sharp decline",effect:"Price fell more than 2% in 10 minutes. Typical worst dip in the next 15 minutes: 1.26% vs 0.22% normally; no measured bounce or fall on average. Chosen on 2022–2023, confirmed on unseen 2024–2025 data."}
 } as const;
 export function validRiskBar(b:RiskBar){return Number.isFinite(Date.parse(b.t))&&Date.parse(b.t)%60000===0&&[b.o,b.h,b.l,b.c].every(x=>Number.isFinite(x)&&x>0)&&Number.isFinite(b.v)&&b.v>=0&&b.h>=Math.max(b.o,b.c)&&b.l<=Math.min(b.o,b.c);}
 export function openingVolatility(open:number,now:number):boolean|null {
