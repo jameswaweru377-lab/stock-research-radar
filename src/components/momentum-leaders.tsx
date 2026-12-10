@@ -28,7 +28,7 @@ function Spark({values}:{values:number[]}){
 function Profit({row}:{row:MomentumLeader}){
  const q=row.quality;
  if(q.profitable===null)return <span className="muted" title="SEC profit data not available for this company">—</span>;
- return <span data-tone={q.profitable?"positive":"negative"} title={q.netIncomeTtm!=null?"Net income, last 4 quarters: $"+compact(q.netIncomeTtm):undefined}>{q.profitable?"Profitable":"Loss"}</span>;
+ return <span data-tone={q.profitable?"positive":"negative"} title={q.netIncomeTtm!=null?(q.asOf&&/^CY\d{4}$/.test(q.asOf)?"Net income, year "+q.asOf.slice(2):"Net income, last 4 quarters")+": $"+compact(q.netIncomeTtm)+" (SEC filings)":undefined}>{q.profitable?"Profitable":"Loss"}</span>;
 }
 
 export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){

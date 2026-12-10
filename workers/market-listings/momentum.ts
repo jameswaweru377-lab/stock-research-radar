@@ -5,7 +5,7 @@ import {momentumMetrics,momentumUniverse,passesMomentum,scoreLeaders,type DailyB
 import {fetchSecQuality,type SecQualityFile} from "../../src/lib/market/sec-quality";
 
 const sleep=(ms:number)=>new Promise<void>(r=>setTimeout(r,ms));
-const latestKey="momentum/latest.json",qualityKey="momentum/sec-quality.json";
+const latestKey="momentum/latest.json",qualityKey="momentum/sec-quality-v2.json";
 const unknownQuality:MomentumQuality={profitable:null,netIncomeTtm:null,revenueGrowth:null,asOf:null};
 const source="Alpaca SIP daily bars, split-adjusted (1 year) · universe: completed-session listings, common stocks ≥ $5 with ≥ $10M traded";
 
@@ -25,7 +25,7 @@ async function writeJson(bucket:SnapshotBucket,key:string,value:unknown,meta:Rec
  * Returns the reason when a fresh download fails, so the page can say so. */
 async function quality(env:Env,bucket:SnapshotBucket,now:Date,fetcher:typeof fetch):Promise<{file:SecQualityFile|null;error:string|null}>{
  const cached=await readJson<SecQualityFile>(bucket,qualityKey).catch(()=>null);
- if(cached&&now.valueOf()-Date.parse(cached.fetchedAt)<7*86400000)return {file:cached,error:null};
+ if(cached&&cached.version===2&&now.valueOf()-Date.parse(cached.fetchedAt)<7*86400000)return {file:cached,error:null};
  const agent=env.SEC_USER_AGENT?.trim();
  if(!agent||!/@/.test(agent))return {file:cached,error:null};
  try{const fresh=await fetchSecQuality(agent,fetcher,now,sleep);await writeJson(bucket,qualityKey,fresh,{fetchedAt:fresh.fetchedAt});return {file:fresh,error:null};}
@@ -57,7 +57,7 @@ async function dailyBars(env:Env,symbols:string[],start:string,end:string,fetche
 /** A list built without SEC profit data is rebuilt once SEC_USER_AGENT is set,
  * at most once an hour, so adding the setting takes effect the same day. */
 export function needsProfitRebuild(env:{SEC_USER_AGENT?:string},meta:Record<string,string>|undefined,now:Date){
- if(meta?.quality==="1"||!/@/.test(env.SEC_USER_AGENT?.trim()??""))return false;
+ if(meta?.quality==="2"||!/@/.test(env.SEC_USER_AGENT?.trim()??""))return false;
  const built=Date.parse(meta?.builtAt??"");
  return !Number.isFinite(built)||now.valueOf()-built>=3600000;
 }
@@ -86,7 +86,7 @@ export async function buildMomentum(env:Env,bucket:SnapshotBucket,now:Date,fetch
   qualitySource:q?q.source+" · quarters "+q.quarters.join(", "):null,qualityError:q?null:qualityError,source,
   rows:scored.map(({row,m,quality,score})=>({symbol:row.symbol,name:row.name,sector:row.sector??null,price:row.session!.close,change1d:row.session!.change,dollarVolume:row.session!.close*row.session!.volume,
    r12_1:m.r12_1,r6:m.r6,r3:m.r3,r1:m.r1,fromHigh:m.fromHigh,drawdown6m:m.drawdown6m,upMonths:m.upMonths,smoothness:m.smoothness,volatility:m.volatility,aboveTrend:m.aboveTrend,score,quality,sparkline:m.sparkline.map(x=>Math.round(x*100)/100)}))};
- await writeJson(bucket,latestKey,file,{session:catalog.session,quality:q?"1":"0",builtAt:now.toISOString()});
+ await writeJson(bucket,latestKey,file,{session:catalog.session,quality:q?"2":"0",builtAt:now.toISOString()});
  return {session:catalog.session,universe:universe.length,evaluated:seen,passed:evaluated.length,requests,quality:!!q};
 }
 
