@@ -50,7 +50,8 @@ describe("liquidity hunt",()=>{
  const base:[number,number,number?][]=[[14,13],[13,12],[12,11],[11,10],[10.5,9.5],[10,9],[10.5,9.6],[11,10],[11.5,10.5],[12,11],[12.5,11.5]];
  it("marks a sweep below a confirmed swing low that closes back above it on a later candle",()=>{
   const bars=series([...base,[12,8.5,8.8],[10,8.6,9.4]]);
-  const hunts=liquidityHunts(bars);
+  expect(liquidityHunts(bars)).toEqual([]); // original rule: the close back must be on the same candle
+  const hunts=liquidityHunts(bars,{maxWait:3});
   expect(hunts).toEqual([expect.objectContaining({direction:"up",level:9,extreme:8.5,sweep:expect.objectContaining({index:11}),reclaim:expect.objectContaining({index:12})})]);
  });
  it("drops the setup if price does not reclaim within the wait window",()=>{
@@ -61,6 +62,10 @@ describe("liquidity hunt",()=>{
  it("never uses a swing before it is confirmed",()=>{
   const bars=series([...base.slice(0,8),[12,8.5,9.5]]);
   expect(liquidityHunts(bars)).toEqual([]);
+ });
+ it("matches the original same-candle rule",()=>{
+  const bars=series([...base,[12,8.5,9.4]]);
+  expect(liquidityHunts(bars)).toEqual([expect.objectContaining({direction:"up",level:9,sweep:expect.objectContaining({index:11}),reclaim:expect.objectContaining({index:11})})]);
  });
  it("marks only one hunt per swing",()=>{
   const bars=series([...base,[12,8.5,9.4],[12,8.4,9.5]]);

@@ -70,18 +70,18 @@ export function marketStructure(bars:readonly ChartBar[],{swing=3,breakBy="close
 }
 
 /**
- * Liquidity hunt (sweep and reclaim), after the idea in "Liquidity Hunter | Clean Signals":
- * price runs below the latest confirmed swing low (or above the swing high) and a later
- * CLOSED candle closes back above it (or below it). Written from the published description, not copied.
+ * Liquidity hunt (sweep and reclaim), matching "Liquidity Hunter | Clean Signals" by ReubenMiles
+ * (Pine v6, MPL 2.0, https://www.tradingview.com/script/W7ShWSPB-Liquidity-Hunter-Clean-Signals/):
+ * the latest confirmed pivot low (pivothigh/pivotlow, `swing` candles each side, default 5);
+ * a CLOSED candle whose low goes below it and whose close is back above it (mirror for highs).
  *
- * Accuracy changes compared with that idea:
- * - swings are used only once confirmed (`swing` candles each side), so marks never repaint;
- * - the reclaim must happen within `maxWait` candles of the first poke through, otherwise it is dropped;
- * - one mark per swing; a newer swing replaces the older one;
- * - it is a description of what price did, not a BUY/SELL instruction.
+ * Differences from the original, on purpose:
+ * - one mark per swing: the original prints again on every later candle that wicks through the same old level;
+ * - `maxWait` (default 0 = same candle, as the original) can allow the close back to come a few candles later;
+ * - the forming candle is never used, and the marks are descriptions, not BUY/SELL labels.
  */
 export type LiquidityHunt={direction:"up"|"down";level:number;extreme:number;swing:{index:number;timestamp:string};sweep:{index:number;timestamp:string};reclaim:{index:number;timestamp:string}};
-export function liquidityHunts(bars:readonly ChartBar[],{swing=5,maxWait=10}:{swing?:number;maxWait?:number}={}):LiquidityHunt[]{
+export function liquidityHunts(bars:readonly ChartBar[],{swing=5,maxWait=0}:{swing?:number;maxWait?:number}={}):LiquidityHunt[]{
  const swings=findSwings(bars,swing),out:LiquidityHunt[]=[];
  type Watch={s:Swing;sweptAt:number|null;extreme:number;done:boolean};
  let next=0,low:Watch|null=null,high:Watch|null=null;
