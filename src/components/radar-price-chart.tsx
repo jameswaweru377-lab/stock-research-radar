@@ -248,11 +248,6 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const minT=manual?.minT??transform(min),maxT=manual?.maxT??transform(max);
  const inPricePane=(value:number)=>y(value)>=top&&y(value)<=priceBottom;
  const y=(n:number)=>top+(maxT-transform(n))/(maxT-minT)*(priceBottom-top);
- // Structure and liquidity-hunt words collide on busy charts: newest labels win, older overlapping words are hidden (lines stay).
- const shownLabels=placeLabels([
-  ...huntMarks.slice().reverse().map(h=>{const bar=visible[h.at],up=h.direction==="up",tip=up?y(bar.low)+8:y(bar.high)-8;return {key:"hunt"+h.reclaim.timestamp,x:x(h.at),y:Math.max(top+10,Math.min(priceBottom-4,up?tip+20:tip-12)),width:textWidth("Sweep ↑")};}),
-  ...structureLines.slice().reverse().map(d=>{const x1=d.fromAt<0?left:x(d.fromAt),x2=d.toAt>=visible.length?right:x(d.toAt);return {key:"st"+d.kind+d.from.timestamp+d.to.timestamp,x:(x1+x2)/2,y:y(d.price)+(d.direction==="bullish"?-4:11),width:textWidth(d.kind)};}),
- ]);
  const yPrice=(py:number)=>{const v=maxT-(py-top)/(priceBottom-top)*(maxT-minT);return axis==="log"?Math.exp(v):v;};
  const axisLabel=(n:number)=>{
   if(axis==="percent"&&first)return (n/first.close*100-100).toFixed(2)+"%";
@@ -265,6 +260,11 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const shownLevels=visualLast?visibleMapLevels(plottedLevels,visualLast.close,y,top,priceBottom,sessionReference!==null?[y(sessionReference)]:[]):[];
  const vwapValue=mapCurrent&&active&&vwap?vwap.values.get(Date.parse(active.timestamp))??(active===last&&vwap.values.size&&Math.max(...vwap.values.keys())<=Date.parse(active.timestamp)?vwap.value:null):null;
  const step=(right-left)/(view.slots+(fullWorkspace?5:0)),x=(i:number)=>left+(i+view.leadingBlank+.5)*step;
+ // Structure and liquidity-hunt words collide on busy charts: newest labels win, older overlapping words are hidden (lines stay).
+ const shownLabels=placeLabels([
+  ...huntMarks.slice().reverse().map(h=>{const bar=visible[h.at],up=h.direction==="up",tip=up?y(bar.low)+8:y(bar.high)-8;return {key:"hunt"+h.reclaim.timestamp,x:x(h.at),y:Math.max(top+10,Math.min(priceBottom-4,up?tip+20:tip-12)),width:textWidth("Sweep ↑")};}),
+  ...structureLines.slice().reverse().map(d=>{const x1=d.fromAt<0?left:x(d.fromAt),x2=d.toAt>=visible.length?right:x(d.toAt);return {key:"st"+d.kind+d.from.timestamp+d.to.timestamp,x:(x1+x2)/2,y:y(d.price)+(d.direction==="bullish"?-4:11),width:textWidth(d.kind)};}),
+ ]);
  const indexAt=(px:number)=>Math.floor((px-left)/step)-view.leadingBlank;
  const candleWidth=Math.min(18,Math.max(1,step*(fullWorkspace?.72:.9)));
  const maxVol=Math.max(1e-12,...visible.map(b=>b.volume)),volumeHeight=Math.max(1,fullWorkspace?(priceBottom-top)*.15:volumeBottom-priceBottom-20);
