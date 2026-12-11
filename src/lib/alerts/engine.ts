@@ -3,12 +3,12 @@ import {marketSessionTradingDate,marketSessionState,previousMarketSessionDate} f
 import {easternInstant,upcomingEvents,scheduleChecked} from "../copilot/events";
 import type {ExtendedFile,ExtendedRow,SnapshotPhase} from "../market/extended-listings";
 import {thin} from "../market/extended-listings";
-export type Settings={watchlist:boolean;runners:boolean;events:boolean;digests:boolean;watchlistPct:number;runnerPct:number;minDollarVolume:number;quietStart:string;quietEnd:string;dailyLimit:number;telegram:boolean;phonePush:boolean};
-export const defaults:Settings={watchlist:true,runners:true,events:true,digests:true,watchlistPct:3,runnerPct:10,minDollarVolume:1000000,quietStart:"00:30",quietEnd:"06:30",dailyLimit:15,telegram:true,phonePush:true};
+export type Settings={watchlist:boolean;runners:boolean;momentum:boolean;events:boolean;digests:boolean;watchlistPct:number;runnerPct:number;minDollarVolume:number;quietStart:string;quietEnd:string;dailyLimit:number;telegram:boolean;phonePush:boolean};
+export const defaults:Settings={watchlist:true,runners:true,momentum:true,events:true,digests:true,watchlistPct:3,runnerPct:10,minDollarVolume:1000000,quietStart:"00:30",quietEnd:"06:30",dailyLimit:15,telegram:true,phonePush:true};
 export function parseSettings(input:unknown):Settings|null{
  if(!input||typeof input!=="object")return null;
- const s={phonePush:true,...input} as Settings;
- if(!(["watchlist","runners","events","digests","telegram","phonePush"] as const).every(k=>typeof s[k]==="boolean"))return null;
+ const s={phonePush:true,momentum:true,...input} as Settings;
+ if(!(["watchlist","runners","momentum","events","digests","telegram","phonePush"] as const).every(k=>typeof s[k]==="boolean"))return null;
  if(![s.watchlistPct,s.runnerPct].every(n=>Number.isFinite(n)&&n>=1&&n<=100)||!Number.isFinite(s.minDollarVolume)||s.minDollarVolume<1000000||s.minDollarVolume>1e12||!Number.isInteger(s.dailyLimit)||s.dailyLimit<0||s.dailyLimit>15||![s.quietStart,s.quietEnd].every(x=>typeof x==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(x)))return null;
  return Object.fromEntries(Object.keys(defaults).map(k=>[k,s[k as keyof Settings]])) as Settings;
 }
