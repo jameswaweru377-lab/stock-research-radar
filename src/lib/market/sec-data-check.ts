@@ -43,7 +43,7 @@ export function checkRequest(rows:{ticker:string;f:SecFundamentals;reasons:strin
 }
 
 export function parseCheck(raw:unknown,count:number):Map<number,0|1|2>|null{
- const text=typeof raw==="string"?raw:raw&&typeof raw==="object"&&"response" in raw?(raw as {response:unknown}).response:null;
+ const text=typeof raw==="string"?raw:raw&&typeof raw==="object"&&"response" in raw?(raw as {response:unknown}).response:raw;
  let value:unknown=text;
  if(typeof text==="string"){const a=text.indexOf("{"),b=text.lastIndexOf("}");if(a<0||b<=a||b-a>6000)return null;try{value=JSON.parse(text.slice(a,b+1));}catch{return null;}}
  const rows=(value as {v?:unknown})?.v;if(!Array.isArray(rows))return null;
