@@ -109,13 +109,24 @@
 }
 .studio-evidence-table { min-width: 620px; }
 .studio-evidence-table td, .studio-evidence-table tbody th { vertical-align: middle; }
-/* Ticker and name share a line; the industry sits under both. */
-.studio-evidence-table .studio-company-name > div { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 7px; }
-.studio-evidence-table .studio-company-name p { flex-basis: 100%; }
-.studio-evidence-table .studio-company-name strong { display: block; max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Ticker and name share a line; the industry sits under both. Block layout so the column is as wide as its text. */
+table.studio-evidence-table .studio-company-name > div { display: block; white-space: nowrap; }
+table.studio-evidence-table .studio-company-name > div > a { margin-right: 7px; }
+table.studio-evidence-table .studio-company-name strong { display: inline-block; max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .studio-evidence-table .studio-year { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 .studio-evidence-table .studio-year svg { width: 64px; height: 30px; flex: none; }
-@media (max-width: 1200px) { .studio-evidence-table :is(th, td) { padding-inline: 6px; } }
+@media (max-width: 1200px) {
+  table.studio-evidence-table tr > * { padding-inline: 6px; }
+  table.studio-evidence-table .studio-company-name strong { max-width: 9rem; }
+  table.studio-evidence-table .studio-year > :not(.studio-numeric) { display: none; }
+}
+@media (max-width: 640px) {
+  /* Phones: name, price and today's move without sideways scrolling. */
+  .studio-page-content table.studio-evidence-table.data-table { min-width: 0; }
+  table.studio-evidence-table .studio-company-name > :first-child, table.studio-evidence-table .studio-priority { display: none; }
+  table.studio-evidence-table .studio-company-name strong { display: block; max-width: 7.5rem; }
+  table.studio-evidence-table .studio-company-name p { max-width: 7.5rem; overflow: hidden; text-overflow: ellipsis; }
+}
 .studio-why summary { cursor: pointer; white-space: nowrap; }
 .studio-why p { max-width: 22rem; }
 .studio-sector-list { display: grid; gap: 9px; }
