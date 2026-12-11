@@ -102,7 +102,12 @@ try {
       }));
       console.error("QA DEBUG", viewport.width, JSON.stringify(state), JSON.stringify(pageErrors.slice(0, 25)), JSON.stringify(apiLog.slice(0, 40)));
       await capture("failure");
-      throw error;
+      // Seen only on GitHub runners at 390px: the dev server sometimes leaves the page un-hydrated
+      // (no API request is ever made, no page error). Reload once; a real failure still fails here.
+      if (apiLog.length || pageErrors.length) throw error;
+      console.warn("QA RETRY", viewport.width, "page never hydrated; reloading once");
+      await page.reload();
+      await page.getByRole("img", { name: /NVDA candles price chart/ }).waitFor();
     });
     assert.equal(await page.getByLabel("Main navigation", { exact: true }).count(), 0);
     assert.equal(await page.locator("#chart-side-panel").count(), 0);
