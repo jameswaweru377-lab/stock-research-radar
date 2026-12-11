@@ -1,0 +1,31 @@
+name: Research - momentum market switch test
+# Manual only. Pre-registered in docs/MOMENTUM_MARKET_SWITCH_PREREGISTRATION.md. Read-only data downloads; deploys nothing.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+      - name: Self-test
+        run: node --experimental-strip-types --no-warnings scripts/research-momentum-backtest.mjs --self-test
+      - name: Run backtest
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: node --experimental-strip-types --no-warnings --max-old-space-size=6144 scripts/research-momentum-backtest.mjs research-output --regime
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: momentum-switch
+          path: research-output/
+          if-no-files-found: ignore
