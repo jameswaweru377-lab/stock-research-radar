@@ -66,4 +66,31 @@ describe("HTF sweep + CISD engine", () => {
     expect(market.events.some(e => e.type === "order")).toBe(false);
     expect(market.events.some(e => e.type === "buy" || e.type === "sell")).toBe(true);
   });
+
+  it("reports the TradingView panel data: HTF candles, close time, pair, setup anchors", () => {
+    expect(full.size).toBe(4000);
+    expect(full.htfCandles.length).toBe(9);
+    expect(full.htfCandles.at(-1)?.live).toBe(true);
+    expect(full.htfCandles.slice(0, -1).every(c => !c.live)).toBe(true);
+    // 4000 one-minute bars from 14:30 UTC end at 09:09 on 8 Jan (UTC); that 15m candle closes at 09:15.
+    expect(new Date(full.htfCloseAt!).toISOString()).toBe("2026-01-08T09:15:00.000Z");
+    expect(full.config.pair).toBe("1m → 15m");
+    expect(full.config.model).toBe("Breaker - Breaker Close");
+    expect(full.prevHtf).not.toBeNull();
+    const s = full.setups.at(-1)!;
+    expect(s.swept && Number.isFinite(s.swept.price)).toBe(true);
+    expect(s.extreme && s.extreme.bar <= s.index).toBe(true);
+    if (s.zone) expect(s.zone.top).toBeGreaterThanOrEqual(s.zone.bottom);
+    // The sweep extreme sits beyond the entry: below it for a long, above it for a short.
+    expect(s.dir * (s.entry - s.extreme!.price)).toBeGreaterThan(0);
+    expect(full.detail.lastEvent).toMatch(/\(\d+\)$/);
+    expect(full.liquidity.every(q => q.side === "buy" || q.side === "sell")).toBe(true);
+  });
+  it("finds the HTF CISD: an HTF close through the open of the last opposite run", () => {
+    const mk = (k: number, o: number, c: number) => Array.from({ length: 15 }, (_, j) => ({ timestamp: new Date(Date.UTC(2026, 0, 5, 14, 30) + (k * 15 + j) * 60_000).toISOString(), open: j === 0 ? o : c, high: Math.max(o, c) + .1, low: Math.min(o, c) - .1, close: j === 14 ? c : (j === 0 ? o : c), volume: 1 }));
+    const series = [...mk(0, 100, 101), ...mk(1, 101, 99), ...mk(2, 99, 98), ...mk(3, 98, 101.5), ...mk(4, 101.5, 101.6)];
+    const r = computeHtfSweepCisd(series, 60);
+    expect(r.htfCisd?.dir).toBe(1);
+    expect(r.htfCisd?.price).toBe(101);
+  });
 });
