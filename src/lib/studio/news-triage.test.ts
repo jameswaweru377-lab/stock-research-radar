@@ -37,7 +37,7 @@ describe('free AI news triage for Luna',()=>{
    {id:'a',headline:'AAA reports results',summary:'',publishedAt:'2026-12-11T11:00:00Z',source:'Wire',symbols:['AAA'],category:'earnings',material:true},
    {id:'b',headline:'BBB files for chapter 11',summary:'',publishedAt:'2026-12-11T10:00:00Z',source:'Wire',symbols:['BBB'],category:'corporate',material:true}]};
   let offered:string[]=[];const headlines:string[]=[];
-  await runLuna(feed,now,async keys=>{offered=keys;return null;},async()=>null,async()=>{},'manual',[],async news=>{const out=await triageNews(news,{run});headlines.push(...out.map(e=>e.headline));return out;});
+  await runLuna(feed,now,async keys=>{offered=keys;return null;},async()=>null,async()=>{},'manual',[],[],async news=>{const out=await triageNews(news,{run});headlines.push(...out.map(e=>e.headline));return out;});
   expect(run).toHaveBeenCalledTimes(1);
   expect(headlines[0]).toBe('BBB files for chapter 11');
   expect(offered).toHaveLength(2);

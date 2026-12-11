@@ -83,7 +83,13 @@ try {
       await page.locator(".radar-chart-svg").waitFor();
       await capture("before");
     }
-    const pageErrors = [];
+    const pageErrors = [], apiLog = [];
+    page.on("request", request => { if (request.url().includes("/api/")) apiLog.push("> " + new URL(request.url()).pathname + new URL(request.url()).search.slice(0, 60)); });
+    page.on("requestfinished", request => { if (request.url().includes("/api/")) apiLog.push("< " + new URL(request.url()).pathname); });
+    const pending = new Set();
+    page.on("request", request => pending.add(request.url()));
+    page.on("requestfinished", request => pending.delete(request.url()));
+    page.on("requestfailed", request => pending.delete(request.url()));
     page.on("pageerror", error => pageErrors.push(String(error)));
     page.on("console", message => { if (message.type() === "error" || message.type() === "warning") pageErrors.push(message.type() + ": " + message.text().slice(0, 300)); });
     page.on("requestfailed", request => pageErrors.push("failed " + request.url().slice(0, 160) + " " + request.failure()?.errorText));
@@ -98,7 +104,7 @@ try {
         plot: document.querySelector(".radar-chart-plot")?.getBoundingClientRect().toJSON() ?? null,
         text: document.body.innerText.slice(0, 600),
       }));
-      console.error("QA DEBUG", viewport.width, JSON.stringify(state), JSON.stringify(pageErrors.slice(0, 25)));
+      console.error("QA DEBUG", viewport.width, JSON.stringify(state), JSON.stringify(pageErrors.slice(0, 25)), JSON.stringify(apiLog.slice(0, 40)), "PENDING", JSON.stringify([...pending].map(u => u.slice(0, 140)).slice(0, 20)));
       await capture("failure");
       throw error;
     });
@@ -207,6 +213,25 @@ try {
     await capture("crypto");
     await page.close();
     console.log(stem + " chart interaction checks passed");
+  }
+  // Every indicator and pattern layer on at once: the chart must draw without a page error.
+  for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+    const page = await browser.newPage({ viewport, hasTouch: viewport.width < 600 });
+    const errors = [];
+    page.on("pageerror", error => errors.push(String(error)));
+    await setup(page);
+    await page.addInitScript(() => localStorage.setItem("radar.chart.preferences.v1", JSON.stringify({
+      mode: "candles", volume: true,
+      indicators: ["sma20", "ema20", "ema50", "bollinger", "rsi", "macd", "smc", "hunt", "patterns", "htfcisd"],
+    })));
+    await page.goto(base + "/chart/NVDA");
+    await page.getByRole("img", { name: /NVDA candles price chart/ }).waitFor();
+    await page.waitForTimeout(1000);
+    assert.deepEqual(errors, []);
+    assert.equal(await page.getByText("Research could not load").count(), 0);
+    await page.screenshot({ path: output + "/" + viewport.width + "x" + viewport.height + "-all-indicators.png" });
+    await page.close();
+    console.log(viewport.width + "x" + viewport.height + " all-indicators check passed");
   }
 } finally {
   await browser.close();

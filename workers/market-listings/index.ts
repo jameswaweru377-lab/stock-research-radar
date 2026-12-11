@@ -7,6 +7,7 @@ import {buildMomentum,readMomentum} from "./momentum";
 import {readEarnings,refreshEarnings} from "./momentum-earnings";
 import {ewomFor,readEwom,readEwomList} from "./ewom";
 import {readFundamentals,refreshFundamentals} from "./fundamentals";
+import type {AiBinding} from "../../src/lib/market/sec-data-check";
 import {isPhase,isSnapshotPhase} from "../../src/lib/market/extended-listings";
 import {lastCompletedSipSession} from "../../src/lib/studio/market-session";
 type Bindings=Env & {LISTINGS:SnapshotBucket};
@@ -37,7 +38,7 @@ const worker = {
  async scheduled(controller:{scheduledTime:number},env:Bindings){const now=new Date(controller.scheduledTime);await refresh(env,now);try{const result=await buildExtended(env,env.LISTINGS,now)??await backfillExtended(env,env.LISTINGS,now);if(result)console.info("extended listings",result);}catch(error){console.error("extended listings refresh failed",error instanceof Error?error.message:"Unknown error");}
   try{const result=await buildMomentum(env,env.LISTINGS,now);if(result)console.info("momentum leaders",result);}catch(error){console.error("momentum leaders failed",error instanceof Error?error.message:"Unknown error");}
   try{const file=await readMomentum(env.LISTINGS);if(file){const result=await refreshEarnings(env,env.LISTINGS,file.rows.map(r=>r.symbol),now);if(result?.updated)console.info("momentum earnings",result);}}catch(error){console.error("momentum earnings failed",error instanceof Error?error.message:"Unknown error");}
-  try{const result=await refreshFundamentals(env,env.LISTINGS,now);if(result)console.info("sec fundamentals",result);}catch(error){console.error("sec fundamentals failed",error instanceof Error?error.message:"Unknown error");}},
+  try{const result=await refreshFundamentals(env,env.LISTINGS,now,fetch,undefined,(env as unknown as {AI?:AiBinding}).AI);if(result)console.info("sec fundamentals",result);}catch(error){console.error("sec fundamentals failed",error instanceof Error?error.message:"Unknown error");}},
  async fetch(request:Request,env:Bindings){
   const url=new URL(request.url);
   if(url.pathname==="/refresh"&&request.method==="POST"){

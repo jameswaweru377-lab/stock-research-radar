@@ -1,6 +1,7 @@
 import type {SnapshotBucket} from "./store";
 import type {Env} from "./snapshot";
 import {fetchSecFundamentals,type SecFundamentalsFile} from "../../src/lib/market/sec-fundamentals";
+import {runDataCheck,type AiBinding} from "../../src/lib/market/sec-data-check";
 
 const key="fundamentals/sec-frames-v1.json",maxSize=12*1024*1024,week=7*86400000,retryAfter=6*3600000;
 const sleep=(ms:number)=>new Promise<void>(r=>setTimeout(r,ms));
@@ -19,7 +20,7 @@ export async function readFundamentals(bucket:SnapshotBucket):Promise<SecFundame
 
 /** Weekly refresh from the scheduled handler only. A failed download keeps the last good
  * file and waits six hours before trying again, so SEC is not asked every 15 minutes. */
-export async function refreshFundamentals(env:Env,bucket:SnapshotBucket,now:Date,fetcher:typeof fetch=fetch,wait=sleep){
+export async function refreshFundamentals(env:Env,bucket:SnapshotBucket,now:Date,fetcher:typeof fetch=fetch,wait=sleep,ai?:AiBinding){
  const agent=env.SEC_USER_AGENT?.trim();if(!agent||!/@/.test(agent))return null;
  const head=await bucket.head(key);
  const fetchedAt=Date.parse(head?.customMetadata?.fetchedAt??"");
@@ -27,9 +28,11 @@ export async function refreshFundamentals(env:Env,bucket:SnapshotBucket,now:Date
  if(now.valueOf()-lastFailure<retryAfter)return null;
  try{
   const file=await fetchSecFundamentals(agent,fetcher,now,wait);
+  file.checks=await runDataCheck(file.byTicker,ai);
   const bytes=new TextEncoder().encode(JSON.stringify(file));if(bytes.length>maxSize)throw Error("Fundamentals file size limit");
   await bucket.put(key,bytes,{customMetadata:{fetchedAt:file.fetchedAt,fiscalYear:file.fiscalYear},onlyIf:head?{etagMatches:head.etag}:{etagDoesNotMatch:"*"}});
-  return {fiscalYear:file.fiscalYear,companies:Object.keys(file.byTicker).length};
+  const held=Object.values(file.checks).filter(c=>c.verdict==="likely-error").length;
+  return {fiscalYear:file.fiscalYear,companies:Object.keys(file.byTicker).length,heldBack:held};
  }catch(error){
   // Keep the last good file; wait before asking SEC again (per isolate).
   lastFailure=now.valueOf();
