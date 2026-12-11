@@ -34,6 +34,21 @@ def is_fund(row):
 
 
 # ---------------------------------------------------------------- fundamentals
+def share_count(panel, known):
+    """Shares outstanding as (value, date). The cover-page count is used when SEC publishes one; companies with
+    several share classes (e.g. Cricut) publish it per class, so it is missing. They fall back to the latest
+    weighted-average diluted share count, which covers all classes (shortest period when several share an end)."""
+    cover = panel.instant(known, "EntityCommonStockSharesOutstanding")
+    if cover and cover[0] > 0:
+        return cover
+    rows = [(k[2], k[2] - k[1], r["value"]) for k, r in known.items()
+            if k[0] == "WeightedAverageNumberOfDilutedSharesOutstanding" and r["value"] > 0]
+    if not rows:
+        return None
+    end, _, value = max(rows, key=lambda x: (x[0], -x[1].days))
+    return value, end
+
+
 def snapshots_v2(rows):
     """[(day, assets_end, values)] at each filing date: TTM net income, operating income, revenue (with
     period end), shares outstanding (with date) and the Phase 1 features."""
@@ -51,7 +66,7 @@ def snapshots_v2(rows):
             continue
         feats = panel.features(day)
         ni, op = panel.ttm(known, NET_INCOME_TAGS, day), panel.ttm(known, ("OperatingIncomeLoss",), day)
-        rev, shares = panel.ttm(known, REVENUE_TAGS, day), panel.instant(known, "EntityCommonStockSharesOutstanding")
+        rev, shares = panel.ttm(known, REVENUE_TAGS, day), share_count(panel, known)
         out.append((day, assets[1], {
             "op_prof": feats.get("operating_profitability"), "share_growth": feats.get("share_growth"),
             "ni": float(ni[0]) if ni else None, "op": float(op[0]) if op else None,

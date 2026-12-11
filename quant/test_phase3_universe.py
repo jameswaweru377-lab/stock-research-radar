@@ -22,6 +22,14 @@ class UniverseTests(unittest.TestCase):
         self.assertEqual(row["cik"], "0000000005")
         self.assertEqual((row["periodic_reports"], row["first_report"], row["last_report"]), (2, "2020-02-01", "2021-05-01"))
 
+    def test_assets_that_cannot_be_traded_are_not_linked(self):
+        rows, _ = match_assets([company("1", "Apple Inc.", ["AAPL"]), company("2", "Blocked Corp", ["BLK"])],
+                               [{"symbol": "AAPL", "name": "Apple Inc.", "status": "active", "tradable": True},
+                                {"symbol": "BLK", "name": "Blocked Corp", "status": "active", "tradable": False}])
+        by_cik = {r["cik"]: r for r in rows}
+        self.assertEqual(by_cik["1"]["symbol"], "AAPL")
+        self.assertIsNone(by_cik["2"]["symbol"])
+
     def test_matching_ticker_name_ambiguous_and_unmatched(self):
         companies = [company("1", "Apple Inc.", ["AAPL"]),
                      company("2", "Old Bank Corp", former=["Silicon Bancorp"]),

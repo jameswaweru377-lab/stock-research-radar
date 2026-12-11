@@ -42,6 +42,7 @@ CONCEPTS = {
     "Revenues": ("us-gaap", "USD", "flow"),
     "SalesRevenueNet": ("us-gaap", "USD", "flow"),
     "EntityCommonStockSharesOutstanding": ("dei", "shares", "instant"),
+    "WeightedAverageNumberOfDilutedSharesOutstanding": ("us-gaap", "shares", "flow"),
     "ProfitLoss": ("us-gaap", "USD", "flow"),
     "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations": ("us-gaap", "USD", "flow"),
     "LiabilitiesAndStockholdersEquity": ("us-gaap", "USD", "instant"),
