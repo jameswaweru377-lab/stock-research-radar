@@ -83,8 +83,20 @@ try {
       await page.locator(".radar-chart-svg").waitFor();
       await capture("before");
     }
+    const pageErrors = [];
+    page.on("pageerror", error => pageErrors.push(String(error)));
+    page.on("console", message => { if (message.type() === "error") pageErrors.push(message.text()); });
     await page.goto(base + "/chart/NVDA");
-    await page.getByRole("img", { name: /NVDA candles price chart/ }).waitFor();
+    await page.getByRole("img", { name: /NVDA candles price chart/ }).waitFor().catch(async error => {
+      const state = await page.evaluate(() => ({
+        images: [...document.querySelectorAll("[role=img]")].map(node => node.getAttribute("aria-label")),
+        svg: document.querySelectorAll(".radar-chart-svg").length,
+        text: document.body.innerText.slice(0, 600),
+      }));
+      console.error("QA DEBUG", viewport.width, JSON.stringify(state), JSON.stringify(pageErrors.slice(0, 10)));
+      await capture("failure");
+      throw error;
+    });
     assert.equal(await page.getByLabel("Main navigation", { exact: true }).count(), 0);
     assert.equal(await page.locator("#chart-side-panel").count(), 0);
     assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]), [viewport.width, viewport.height]);
