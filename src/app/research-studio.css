@@ -110,7 +110,7 @@
 .studio-evidence-table { min-width: 620px; }
 .studio-evidence-table th:first-child { min-width: 200px; }
 .studio-evidence-table td, .studio-evidence-table tbody th { vertical-align: middle; }
-.studio-evidence-table .studio-company-name strong { display: block; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.studio-evidence-table .studio-company-name strong { display: block; min-width: 11rem; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .studio-evidence-table .studio-year { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 .studio-evidence-table .studio-year svg { width: 90px; height: 30px; flex: none; }
 .studio-why summary { cursor: pointer; white-space: nowrap; }
