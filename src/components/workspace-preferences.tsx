@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { LunaEventPanel } from "./luna-event-panel";
+import { LunaScorecard } from "./luna-scorecard";
 import { useNewsMonitor } from "./news-monitor";
 import type { PeerVerificationRun } from "../lib/studio/types";
 
@@ -52,5 +53,6 @@ function ResearchDiagnostics() {
   return <section aria-labelledby="ai-research-settings" className="studio-stack">
     <h2 id="ai-research-settings" className="font-semibold">AI &amp; research diagnostics</h2>
     <LunaEventPanel peerVerification={peerVerification} checkedAt={monitor.reading.checkedAt} active={monitor.enabled && monitor.reading.state === "ready"}/>
+    <LunaScorecard/>
   </section>;
 }

@@ -20,6 +20,13 @@ export async function readLuna(){
  return {...data,status:'ready'};
  }catch{return {status:'unavailable',dayUsed:null,monthUsed:null,reports:[]}}
 }
+/** Up to 200 saved reviews for the scorecard; falls back to the latest 20 if the history function is not installed yet. */
+export async function readLunaHistory():Promise<{status:'ready'|'disabled'|'unavailable';reports:LunaReport[];history:'full'|'recent'}>{
+ if(!lunaEnabled())return {status:'disabled',reports:[],history:'recent'};
+ try{const rows=await rpc('history',{p_limit:200});if(Array.isArray(rows))return {status:'ready',reports:rows as LunaReport[],history:'full'};}catch{}
+ const recent=await readLuna();
+ return {status:recent.status==='ready'?'ready':'unavailable',reports:recent.reports as LunaReport[],history:'recent'};
+}
 export async function diagnoseLunaModel(){
  if(!lunaEnabled())return {status:'disabled'};
  return {status:await checkModel(process.env.OPENAI_API_KEY!)};
