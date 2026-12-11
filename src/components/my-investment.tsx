@@ -2,6 +2,7 @@
 import { useCurrency } from "./currency";
 import { useActualInvestment } from "./use-actual-investment";
 import { valueInvestment } from "@/lib/investment-valuation";
+import { syncFreshness } from "@/lib/investment-sync";
 import styles from "./paper-portfolio.module.css";
 const show = (v:unknown) => v === null || v === undefined || v === "" ? "Unavailable" : String(v);
 function originalCurrency(v:unknown,c:unknown) { const n = Number(v); return v != null && v !== "" && Number.isFinite(n) && (c === "KES" || c === "USD") ? new Intl.NumberFormat("en-KE",{style:"currency",currency:c}).format(n) : show(v); }
@@ -13,11 +14,13 @@ export function MyInvestment() {
   const {data,message,quotes,priceTime,priceMessage,refresh}=useActualInvestment();
   const valuation = data ? valueInvestment(data.holdings,quotes) : null;
   const o = data?.overview;
+  const sync = o ? syncFreshness(o.retrieved_at_utc, new Date()) : null;
   return <div className={styles.page}>
     <header className={styles.heading}><div><p className="eyebrow">Actual investments · Private</p><h1>My Investment</h1><p className="muted">Your Google Finance portfolio, separate from paper trading.</p></div><span className="studio-chip" data-tone="info">Read only</span></header>
     <div className="flex flex-wrap gap-2"><button className="control" onClick={refresh}>Refresh</button></div>
     {message && <section className={styles.startCard}><div><h2>Private portfolio connection</h2><p role="status">{message}</p><p className="muted">Your holdings remain private. No simulated balances or sample holdings are displayed here.</p></div></section>}
     {data && o && valuation && <>
+      {sync?.stale && <p className={styles.notice} data-tone="error" role="status">{sync.message}</p>}
       <div className={styles.summary}>{[["Estimated current value",currency(valuation.total,"USD")],["Estimated daily change",currency(valuation.dailyChange,"USD")],["Estimated daily return",percent(valuation.dailyReturn)],["Original purchases",currency(o.purchase_totals_usd,"USD")]].map(([label,value],i)=><div key={label} className={styles.total} data-emphasis={i===0}><p>{label}</p><strong>{value}</strong></div>)}</div>
       <p className="muted text-sm">Independent prices: Alpaca IEX · Refresh: every minute while visible · Last request: {show(priceTime)} · Covered positions: {valuation.covered}/{data.holdings.length}. {priceMessage} Estimates use displayed quantities, which may be rounded. An uncovered holding prevents a full valuation.</p>
       <p className="muted text-sm">Google snapshot value: {currency(o.portfolio_value,o.reporting_currency)} · Source: {show(o.source)} · Last sync: {show(o.retrieved_at_utc)} · Quote time: {show(o.quote_as_of_utc)} · Status: {show(o.status)}</p>
