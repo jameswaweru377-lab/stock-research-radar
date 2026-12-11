@@ -1,4 +1,5 @@
 "use client";
+import {companyName} from "../lib/market/company-name";
 import {formatFact,factProvenance,factLabels} from "../lib/facts/format";
 import Link from "next/link";
 import type {CSSProperties,ReactNode} from "react";
@@ -68,7 +69,7 @@ export function MarketListingsView({sort,rows,page,pages,total,query,sessionOpen
     const indicative=!verified && extended && extendedQuote?.priceKind === "indicative-midpoint";
     const stale=extended ? observation?.status==="stale" : !sessionOpen || currentRegular?.status==="stale";
     return <MarketSymbolRow key={row.symbol}>
-      <th scope="row"><Link href={"/stocks/"+encodeURIComponent(row.symbol)} prefetch={false} title={row.name} aria-label={row.symbol+" "+row.name} className="radar-market-identity"><CompanyLogo symbol={row.symbol} size={24}/><span><strong>{row.symbol}</strong><small>{row.name}</small></span></Link></th>
+      <th scope="row"><Link href={"/stocks/"+encodeURIComponent(row.symbol)} prefetch={false} title={row.name} aria-label={row.symbol+" "+row.name} className="radar-market-identity"><CompanyLogo symbol={row.symbol} size={24}/><span><strong>{row.symbol}</strong><small>{companyName(row.name)}</small></span></Link></th>
       <td className="tabular-nums">{completed?format(completed.close):verified?format(verified.close):observedPrice!=null?format(observedPrice):"Unavailable"}
        {completed?<small className="muted block market-session-label">Last session · {completed.date}</small>:observedAt?<small className="muted block">{[!sessionOpen&&!extended?"Last session":null,indicative?"Indicative":null,feedLabel,stale&&extended?"Stale":null,dailyOnly?observedAt.slice(0,10):time(observedAt)].filter(Boolean).join(" · ")}</small>:null}</td>
       <td className="studio-numeric" data-move={change===null||change===0?undefined:change>0?"up":"down"} data-tone={change===null?undefined:change>0?"positive":change<0?"negative":undefined}>{formatSessionChange(change)}</td>

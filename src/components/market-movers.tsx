@@ -1,10 +1,11 @@
 "use client";
 
+import {companyName} from "../lib/market/company-name";
 import Link from "next/link";
 import {LoadingSkeleton} from "./loading-skeleton";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {formatFact,factProvenance} from "../lib/facts/format";
-import {MarketFactsStrip} from "./market-facts-strip";
+import {MarketFactsStrip,readableAsOf} from "./market-facts-strip";
 import { useCurrency } from "./currency";
 import {formatSessionChange} from "../lib/market/display-session-change";
 import {DismissibleDetails} from "./dismissible-details";
@@ -54,6 +55,9 @@ export function MoversControls({ query, showSpecial, onQueryChange, onShowSpecia
   </div>;
 }
 
+// Under each price only the clock time is needed; the date is added when it is not today (Nairobi).
+const rowTime = (value: string) => { const at=new Date(value),day=(d:Date)=>new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",day:"numeric",month:"short"}).format(d); return (day(at)===day(new Date())?"":day(at)+" ")+new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(at); };
+
 type SortKey="symbol"|"price"|"move"|"volume"|"turnover"|MoverWindow;
 /** Click-to-sort for every column; rows without a value always go last. */
 export function sortMoverRows(rows:MarketMover[],sort:{key:SortKey;dir:"asc"|"desc"}|null){
@@ -70,8 +74,11 @@ export function sortMoverRows(rows:MarketMover[],sort:{key:SortKey;dir:"asc"|"de
 }
 
 export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { title: string; rows: MarketMover[]; feed: "IEX" | "SIP"; windowAsOf?: string; windowFeed?: string }) {
-  const { format } = useCurrency();
+  const { format, currency, rate } = useCurrency();
+  const shortMoney=(value:number)=>currency!=="KES"?"$"+compact(value):rate?"KSh "+compact(value*rate.rate):format(value);
   const visibleWindows = moverWindows;
+  // Filings and news are often not there yet: those two columns appear only once they have something to show.
+  const showShares=rows.some(row=>row.facts?.sharesOutstanding?.status==="ok"),showNews=rows.some(row=>row.facts?.news?.status==="ok");
   const [sort,setSort]=useState<{key:SortKey;dir:"asc"|"desc"}|null>(null);
   const sorted=useMemo(()=>sortMoverRows(rows,sort),[rows,sort]);
   const header=(key:SortKey,label:string,extra="",title?:string)=>{
@@ -84,13 +91,13 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { tit
   return <section className="panel overflow-hidden" aria-label={title}>
     <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-3 py-3 sm:px-4">
       <h2 className="font-semibold text-sm">{title}</h2>
-      {windowAsOf && <span className="muted text-xs">Windows · {windowFeed==="iex"?"Live":windowFeed==="boats"?"Delayed overnight":"15-min delayed"} · {time(windowAsOf)}</span>}
+      {windowAsOf && <span className="muted text-xs">Windows · {windowFeed==="iex"?"Live":windowFeed==="boats"?"Delayed overnight":"15-min delayed"} · {readableAsOf(windowAsOf)}</span>}
     </div>
     {rows.length ? <div className="studio-scroll" role="region" aria-label={title + " table"} tabIndex={0}>
       <table className="data-table market-movers-table text-xs">
         <thead><tr><th scope="col">#</th>{header("symbol","Company")}{header("price","Price")}{header("move","Move","","Session change from the ranking feed’s previous close")}
           {visibleWindows.map(([minutes,label])=><Fragment key={minutes}>{header(minutes,label,"text-right")}</Fragment>)}
-          {feed==="IEX"&&<>{header("volume","IEX Vol.","text-right")}{header("turnover","Turnover","text-right")}</>}<th scope="col" title="Shares the company reported to the SEC (not float)">Shares out.</th><th scope="col">News today</th></tr></thead>
+          {feed==="IEX"&&<>{header("volume","Vol.","text-right","Shares traded on IEX only")}{header("turnover","Turnover","text-right")}</>}{showShares&&<th scope="col" title="Shares the company reported to the SEC (not float)">Shares</th>}{showNews&&<th scope="col">News</th>}</tr></thead>
         <tbody>{sorted.map((row, index) => {
           const move=Number.isFinite(row.percentChange)?row.percentChange:null;
           const observationAt=row.observationAt;
@@ -99,19 +106,19 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { tit
           <th scope="row" className="min-w-0">
             <Link href={`/stocks/${encodeURIComponent(row.symbol)}`} className="flex items-center gap-2 no-underline hover:underline">
               <CompanyLogo symbol={row.symbol} size={21}/>
-              <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}</span><span className="block max-w-full truncate text-[10px] font-normal muted">{row.name===row.symbol?"Listing details unavailable":row.name}{row.splitAdjusted ? " · split check" : ""}</span></span>
+              <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}</span><span className="block max-w-[10rem] truncate text-[10px] font-normal muted" title={row.name}>{row.name===row.symbol?"Listing details unavailable":companyName(row.name)}{row.splitAdjusted ? " · split check" : ""}</span></span>
             </Link>
           </th>
-          <td className="whitespace-nowrap tabular-nums">{format(row.price)}{row.observationKind==="indicative-midpoint"&&<small className="muted block">Indicative</small>}{observationAt&&<small className="muted block">{time(observationAt)}</small>}</td>
+          <td className="whitespace-nowrap tabular-nums">{format(row.price)}{row.observationKind==="indicative-midpoint"&&<small className="muted block">Indicative</small>}{observationAt&&<small className="muted block" title={time(observationAt)}>{rowTime(observationAt)}</small>}</td>
           <td className="whitespace-nowrap font-semibold tabular-nums" data-tone={move===null?undefined:move>0?"positive":move<0?"negative":undefined}>{formatSessionChange(move)}</td>
           {visibleWindows.map(([minutes]) => {
             const move = row.windowMoves?.[minutes];
             return <td key={minutes} className="text-right tabular-nums whitespace-nowrap" data-tone={move===undefined||move===0?undefined:move>0?"positive":"negative"}>{move===undefined?"—":formatSessionChange(move)}</td>;
           })}
           {feed==="IEX"&&<><td className="whitespace-nowrap text-right tabular-nums">{row.volume===null?"N/A":compact(row.volume)}</td>
-          <td className="whitespace-nowrap text-right tabular-nums">{row.turnover===null?"N/A":format(row.turnover)}</td></>}
-          <td className="whitespace-nowrap tabular-nums" title={factProvenance(row.facts?.sharesOutstanding)}>{row.facts?.sharesOutstanding?.status==="ok"?formatFact(row.facts.sharesOutstanding):"—"}{row.facts?.sharesOutstanding?.status==="ok"&&row.facts.sharesOutstanding.value!<10_000_000&&<small className="muted block">Few shares · big swings possible</small>}</td>
-          <td className="min-w-[10rem]" title={factProvenance(row.facts?.news)}>{row.facts?.news?.status!=="ok"?"—":row.facts.news.links.length?row.facts.news.links.slice(0,1).map(item=><a className="block truncate max-w-[16rem]" key={item.url} href={item.url} target="_blank" rel="noreferrer">{item.title}</a>):row.facts.news.value===0?"No news":row.facts.news.value+" stories"}</td>
+          <td className="whitespace-nowrap text-right tabular-nums" title={row.turnover===null?undefined:format(row.turnover)}>{row.turnover===null?"N/A":shortMoney(row.turnover)}</td></>}
+          {showShares&&<td className="whitespace-nowrap tabular-nums" title={factProvenance(row.facts?.sharesOutstanding)}>{row.facts?.sharesOutstanding?.status==="ok"?formatFact(row.facts.sharesOutstanding):"—"}{row.facts?.sharesOutstanding?.status==="ok"&&row.facts.sharesOutstanding.value!<10_000_000&&<small className="muted block">Few shares</small>}</td>}
+          {showNews&&<td className="whitespace-nowrap" title={factProvenance(row.facts?.news)}>{row.facts?.news?.status!=="ok"?"—":row.facts.news.links.length?row.facts.news.links.slice(0,1).map(item=><a className="studio-link" key={item.url} href={item.url} target="_blank" rel="noreferrer" title={item.title} aria-label={row.symbol+" news: "+item.title}>Read ↗</a>):row.facts.news.value===0?"No news":row.facts.news.value+" stories"}</td>}
         </tr>;})}</tbody>
       </table>
     </div> : <p className="muted p-4 text-sm">No movers match this view. <Link href="/market-analysis">Browse Markets</Link></p>}

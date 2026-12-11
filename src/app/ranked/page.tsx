@@ -1,4 +1,5 @@
 import type {Metadata} from "next";
+import {companyName} from "../../lib/market/company-name";
 import Link from "next/link";
 import {CompanyLogo} from "@/components/company-logo";
 import {WatchlistButton} from "@/components/watchlist-button";
@@ -55,7 +56,7 @@ export default async function RankedPage({searchParams}:{searchParams:Promise<Re
      {head("score","Quality rank","0–100: better than this share of all ranked US stocks")}<th scope="col"><span className="sr-only">Watchlist</span></th></tr></thead>
     <tbody>{view.rows.map(r=><tr key={r.symbol}>
      <td className="muted tabular-nums">{r.position}</td>
-     <th scope="row"><Link href={"/stocks/"+encodeURIComponent(r.symbol)+"#quality-rank"} prefetch={false} className="flex items-center gap-2 no-underline hover:underline"><CompanyLogo symbol={r.symbol} size={21}/><span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{r.symbol}</span><span className="block max-w-[16rem] truncate text-[10px] font-normal muted">{r.name}</span></span></Link></th>
+     <th scope="row"><Link href={"/stocks/"+encodeURIComponent(r.symbol)+"#quality-rank"} prefetch={false} className="flex items-center gap-2 no-underline hover:underline"><CompanyLogo symbol={r.symbol} size={21}/><span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{r.symbol}</span><span className="block max-w-[16rem] truncate text-[10px] font-normal muted">{companyName(r.name)}</span></span></Link></th>
      <td className="ranked-industry">{r.industry}</td>
      <td className="tabular-nums">{usd(r.price)}</td>
      <td className="tabular-nums" data-tone={tone(r.change)}>{pct(r.change)}</td>

@@ -1,4 +1,5 @@
 "use client";
+import {companyName} from "../lib/market/company-name";
 import Link from "next/link";
 import {LoadingSkeleton} from "./loading-skeleton";
 import {useCallback,useEffect,useMemo,useState} from "react";
@@ -75,7 +76,7 @@ export function SteadyMovers(){
    {rows.length?<div className="studio-scroll" tabIndex={0} role="region" aria-label="Momentum table"><table className="data-table steady-table text-xs">
     <thead><tr><th scope="col">Company</th><th scope="col">Price</th>{head("change","Change")}{head("steady","Steadiness","0–100: smooth trend + holding near the day's high (low for decliners) + staying on the right side of VWAP")}<th scope="col">Today</th>{head("hold","Holding","Where the price sits in today's range: 100% = at the high (for decliners: at the low)")}{head("dollarVolume","$ traded")}{head("pace","Volume pace","Today's volume so far vs a normal day at this point")}{head("change5d","5 days","Change over the 5 sessions before today")}<th scope="col" title="Earlier one-day jumps of 20%+ in the last ~6 months, and how many fell 10%+ the next day">Past spikes</th>{head("news","News","Stories since yesterday's close")}</tr></thead>
     <tbody>{rows.map(r=><tr key={r.symbol}>
-     <th scope="row"><Link href={"/stocks/"+encodeURIComponent(r.symbol)} prefetch={false} className="flex items-center gap-2 no-underline hover:underline"><CompanyLogo symbol={r.symbol} size={21}/><span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{r.symbol}</span><span className="block max-w-full truncate text-[10px] font-normal muted">{r.name}</span></span></Link></th>
+     <th scope="row"><Link href={"/stocks/"+encodeURIComponent(r.symbol)} prefetch={false} className="flex items-center gap-2 no-underline hover:underline"><CompanyLogo symbol={r.symbol} size={21}/><span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{r.symbol}</span><span className="block max-w-full truncate text-[10px] font-normal muted">{companyName(r.name)}</span></span></Link></th>
      <td className="tabular-nums whitespace-nowrap">{format(r.price)}</td>
      <td className="tabular-nums font-semibold" data-tone={r.changePercent>0?"positive":r.changePercent<0?"negative":undefined}>{pct(r.changePercent,2)}</td>
      <td><Score row={r}/></td>
