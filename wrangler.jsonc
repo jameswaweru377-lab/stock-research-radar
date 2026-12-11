@@ -26,6 +26,9 @@
   "images": {
     "binding": "IMAGES"
   },
+  "ai": {
+    "binding": "AI"
+  },
   "triggers": {
     "crons": [
       "*/15 * * * *"

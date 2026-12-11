@@ -2,6 +2,8 @@ import {dailyReportConfig} from './daily-report-server';
 import {runLuna,makeRequest,type LunaReport} from './luna';
 import {checkModel,providerFailure} from './luna-diagnostics';
 import {readProviderUsage,type TokenPeriod} from './luna-usage';
+import {triageNews} from './news-triage';
+import {triageBinding} from './news-triage.server';
 import {secFilingEvents} from './luna-sec-events';
 import {verificationCandidates,rankedVerificationScope,groupVerificationCandidates} from './luna-verification';
 import type {StudioSnapshot,NewsEvidence} from './types';
@@ -54,7 +56,8 @@ export async function contributeLuna(getNews:()=>Promise<NewsEvidence>,mode:'man
   let status='no-events';
   async function runOne(kind:'manual'|'automatic'|'verification',events:typeof groups=[]){
    reservedKey=undefined;
-   const result=await runLuna(feed,now,reserve,infer,save,kind,events,kind==='verification'?[]:official);
+   // Free Workers AI ranks headlines only after the Luna budget check passed, so it runs at most once per Luna attempt.
+   const result=await runLuna(feed,now,reserve,infer,save,kind,events,kind==='verification'?[]:official,news=>triageNews(news,triageBinding()));
    if(reservedKey){scan.requests++;}
    if(result==='completed'&&events.length){scan.reviewed+=events[0].symbols.length;scan.deferred-=events[0].symbols.length;}
    return result;
