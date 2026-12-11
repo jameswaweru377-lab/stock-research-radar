@@ -58,5 +58,5 @@
 .root .study{padding:10px;border:1px solid var(--line)}
 .root .fold p{padding:0}
 
-/* Phones: one card per row so card titles never wrap awkwardly. */
-@container (max-width:460px){.summaries{grid-template-columns:1fr}.inputs,.result{grid-template-columns:1fr}.card:nth-child(odd) .info>span{left:auto;right:0}}
+/* Phones: two compact cards per row, so all four are seen with little scrolling. */
+@container (max-width:460px){.summaries{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.summaries .card{padding:10px;gap:6px}.summaries .cardHeading{gap:4px;align-items:flex-start}.summaries .cardHeading>svg{display:none}.summaries .cardHeading h3{font-size:13px}.summaries .big{font-size:17px}.summaries .big small{display:block;font-size:12px}.summaries .big .pill{font-size:14px;padding:3px 8px}.summaries .card p{font-size:12px}.inputs,.result{grid-template-columns:1fr}.summaries .card:nth-child(odd) .info>span{left:-8px;right:auto}.summaries .card:nth-child(even) .info>span{left:auto;right:-8px}}
