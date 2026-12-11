@@ -73,6 +73,9 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const sideVisible=onTogglePanel ? activePanel != null : showSymbols;
  const toggleSide=()=>setShowSymbols(v=>!v);
  const [tool,setTool]=useState<Tool>("crosshair"),[drawings,setDrawings]=useState<Drawing[]>([]),[draft,setDraft]=useState<Drawing|null>(null),[textDraft,setTextDraft]=useState<{point:ChartPoint;x:number;y:number}|null>(null),[storageReady,setStorageReady]=useState(false);
+ const textInput=useRef<HTMLInputElement>(null);
+ // The chart grabs focus on the same click that opens the note box, so focus the box just after that click.
+ useEffect(()=>{if(!textDraft)return;const timer=setTimeout(()=>textInput.current?.focus(),80);return()=>clearTimeout(timer);},[textDraft]);
  const [goTo,setGoTo]=useState("");
  const [alertLevel,setAlertLevel]=useState<number|null>(null);
  const [liveDomain,setLiveDomain]=useState<{scope:string;bounds:Bounds}|null>(null);
@@ -445,7 +448,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
 
       {fullWorkspace&&!replay&&tool==="crosshair"&&cursor&&active&&cursor.y<=priceBottom&&yPrice(cursor.y)>0&&<g className="radar-crosshair-alert" role="button" tabIndex={0} aria-label="Create price alert at crosshair" onPointerMove={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();setAlertLevel(yPrice(cursor.y));}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();setAlertLevel(yPrice(cursor.y));}}}><title>Create price alert at crosshair</title><rect x={right-24} y={cursor.y-10} width="22" height="21" rx="4" fill="var(--chart-label-bg)"/><path d={`M${right-18} ${cursor.y}h10m-5 -5v10`} stroke="var(--chart-label-text)" strokeWidth="1.6"/></g>}
      </svg>}
-     {textDraft&&<form className="radar-text-draft" style={{left:Math.max(4,Math.min(textDraft.x,width-214)),top:Math.max(4,textDraft.y-15)}} onSubmit={e=>{e.preventDefault();const text=String(new FormData(e.currentTarget).get("note")??"").trim().slice(0,120);const at=textDraft.point;setTextDraft(null);if(text)addDrawing({kind:"text",a:at,b:at,text});}}><input name="note" autoFocus maxLength={120} aria-label="Chart note text" placeholder="Type a note, then press Enter" onKeyDown={e=>{e.stopPropagation();if(e.key==="Escape")setTextDraft(null);}} onBlur={e=>e.currentTarget.form?.requestSubmit()}/></form>}
+     {textDraft&&<form className="radar-text-draft" style={{left:Math.max(4,Math.min(textDraft.x,width-262)),top:Math.max(4,textDraft.y-15)}} onSubmit={e=>{e.preventDefault();const text=String(new FormData(e.currentTarget).get("note")??"").trim().slice(0,120);const at=textDraft.point;setTextDraft(null);if(text)addDrawing({kind:"text",a:at,b:at,text});}}><input ref={textInput} name="note" maxLength={120} aria-label="Chart note text" placeholder="Type a note, then press Enter" onKeyDown={e=>{e.stopPropagation();if(e.key==="Escape")setTextDraft(null);}}/><button type="submit">Add</button><button type="button" aria-label="Cancel note" onClick={()=>setTextDraft(null)}>×</button></form>}
      {shownLevels.map(level=><div key={level.label} className="radar-map-level" style={{left:right-5,top:y(level.price)}}><ChartTerm term={level.label}>{level.label}</ChartTerm></div>)}
      {fullWorkspace&&alertLevel!==null&&<ChartAlertEditor symbol={symbol} price={alertLevel} onClose={()=>setAlertLevel(null)}/>}
      {fullWorkspace&&alerts.length>0&&<Link className="radar-chart-alert-status" role="status" href="/notifications">{triggered.length?triggered.length+" triggered":alerts.length+" active"} price alert{(triggered.length||alerts.length)===1?"":"s"} · View</Link>}
