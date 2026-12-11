@@ -2,6 +2,7 @@ import {dailyReportConfig} from './daily-report-server';
 import {runLuna,makeRequest,type LunaReport} from './luna';
 import {checkModel,providerFailure} from './luna-diagnostics';
 import {readProviderUsage,type TokenPeriod} from './luna-usage';
+import {secFilingEvents} from './luna-sec-events';
 import {verificationCandidates,rankedVerificationScope,groupVerificationCandidates} from './luna-verification';
 import type {StudioSnapshot,NewsEvidence} from './types';
 export function lunaEnabled(){return process.env.RADAR_PRIVATE_SITE_ENABLED==='true'&&process.env.RADAR_LUNA_ENABLED==='true'&&!!process.env.OPENAI_API_KEY}
@@ -52,6 +53,7 @@ export async function contributeLuna(getNews:()=>Promise<NewsEvidence>,mode:'man
    }catch{reason='network-or-response-error';return null;}
   };
   const save=async(report:LunaReport)=>{reason='report-save-failed';if(await rpc('save',{p_key:report.key,p_report:report})!==true)throw Error('Report not saved')};
+  const official=snapshot&&mode!=='verification'?secFilingEvents(snapshot,now):[];
   const candidates=snapshot?verificationCandidates(snapshot,now,scopeLimit):[];
   const scope=snapshot?rankedVerificationScope(snapshot,now,scopeLimit):[];
   const groups=groupVerificationCandidates(candidates,ledger.reports,now);
@@ -59,7 +61,7 @@ export async function contributeLuna(getNews:()=>Promise<NewsEvidence>,mode:'man
   let status='no-events';
   async function runOne(kind:'manual'|'automatic'|'verification',events:typeof groups=[]){
    reservedKey=undefined;
-   const result=await runLuna(feed,now,reserve,infer,save,kind,events);
+   const result=await runLuna(feed,now,reserve,infer,save,kind,events,kind==='verification'?[]:official);
    if(reservedKey){scan.requests++;}
    if(result==='completed'&&events.length){scan.reviewed+=events[0].symbols.length;scan.deferred-=events[0].symbols.length;}
    return result;

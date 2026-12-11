@@ -34,6 +34,8 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           RADAR_CHART_QA_BEFORE: http://127.0.0.1:3130
+          # Screenshots must live outside the project: the dev server watches it and rebuilds mid-test otherwise.
+          RADAR_CHART_SCREENSHOTS: ${{ runner.temp }}/chart-workspace-screenshots
         run: |
           git worktree add --detach /tmp/radar-chart-before "$BASE_SHA"
           ln -s "$PWD/node_modules" /tmp/radar-chart-before/node_modules
@@ -47,5 +49,5 @@ jobs:
         if: always()
         with:
           name: chart-workspace-screenshots
-          path: chart-workspace-screenshots/
+          path: ${{ runner.temp }}/chart-workspace-screenshots/
           if-no-files-found: error
