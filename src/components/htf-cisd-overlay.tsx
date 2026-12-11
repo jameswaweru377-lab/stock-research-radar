@@ -24,6 +24,7 @@ export function HtfCisdMarks({ result, offset, count, x, y, left, right, top, bo
   const events = result.events.filter(e => e.index - offset >= 0 && e.index - offset < count);
   const lines = result.setups.slice(-3);
   const live = result.open ?? result.pending;
+  const exitAt = setupExitIndex(result);
   return (
     <g data-htfcisd="marks" pointerEvents="none">
       {[...result.levels.highs, ...result.levels.lows].filter(inside).map((p, i) =>
@@ -31,12 +32,16 @@ export function HtfCisdMarks({ result, offset, count, x, y, left, right, top, bo
       {lines.map(s => {
         const from = Math.max(0, s.index - offset);
         if (s.index - offset >= count) return null;
+        const exit = exitAt.get(s.id);
+        // A finished trade's levels stop at the bar where it ended; only a live one runs to the right edge.
+        if (exit !== undefined && exit - offset < 0) return null;
+        const end = exit === undefined ? right : Math.min(right, Math.max(x(from) + 24, x(exit - offset)));
         const col = s.dir > 0 ? UP : DOWN;
         const rows: [string, number, string][] = [["ENTRY", s.entry, col], ["SL", s.stop, DOWN], ["TP1", s.tp1, UP], ["TP2", s.tp2, UP], ["TP3", s.tp3, UP]];
         return <g key={"s" + s.id}><title>{(s.dir > 0 ? "Long" : "Short") + " setup, score " + s.score + ", " + s.tags + ". Entry at " + entryNames[s.entrySource as keyof typeof entryNames]}</title>
           {rows.filter(r => inside(r[1])).map(([label, p, c]) => <g key={label}>
-            <line x1={x(from)} x2={Math.min(right, x(from) + 140)} y1={y(p)} y2={y(p)} stroke={c} strokeWidth="1.2" strokeDasharray={label === "ENTRY" ? undefined : "4 3"} opacity=".85" />
-            <text x={Math.min(right - 4, x(from) + 144)} y={y(p) + 3} fontSize="9.5" fill={c}>{label} {p.toFixed(p < 1 ? 4 : 2)}</text></g>)}
+            <line x1={x(from)} x2={end} y1={y(p)} y2={y(p)} stroke={c} strokeWidth="1.2" strokeDasharray={label === "ENTRY" ? undefined : "4 3"} opacity=".85" />
+            <text x={Math.min(right - 4, end + 4)} y={y(p) + 3} fontSize="9.5" fill={c} textAnchor={end + 60 > right ? "end" : "start"}>{label} {p.toFixed(p < 1 ? 4 : 2)}</text></g>)}
         </g>;
       })}
       {events.map((e, k) => {
@@ -60,14 +65,23 @@ export function HtfCisdMarks({ result, offset, count, x, y, left, right, top, bo
   );
 }
 
+const exitTypes = new Set(["stop", "tp3", "cancel", "reversal"]);
+/** Bar index where each finished setup ended (stopped, final target, cancelled or reversed). Live setups are absent. */
+export function setupExitIndex(result: Result): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const e of result.events) if (exitTypes.has(e.type)) out.set(e.id, e.index);
+  return out;
+}
+
 export function HtfCisdDashboard({ result, x, y }: { result: Result; x: number; y: number }) {
-  const s = result.stats, setup = result.open ?? (result.last ? result.setups.at(-1) ?? null : null), pend = result.pending;
+  // Only a live trade or a waiting limit is shown as the trade; an old, finished setup is not current.
+  const s = result.stats, setup = result.open, pend = result.pending;
   const fmt = (p: number) => p.toFixed(p < 1 ? 4 : 2);
   const rows: [string, string, string?][] = [
     ["Now", result.stage],
     ["Market", biasName(result.bias) + " · HTF " + htfName(result.htfMinutes)],
-    ["Setup", result.last ? (result.last.dir > 0 ? "▲ BUY" : "▼ SELL") + " · score " + result.last.score : "None yet", result.last ? (result.last.dir > 0 ? UP : DOWN) : undefined],
-    ["Trade", setup ? "In " + fmt(setup.entry) + " · SL " + fmt(setup.stop) : pend ? "Limit " + fmt(pend.entry) + " · SL " + fmt(pend.stop) : "—"],
+    ["Last", result.last ? (result.last.dir > 0 ? "▲ BUY" : "▼ SELL") + " · score " + result.last.score + (setup || pend ? "" : " · ended") : "None yet", result.last ? (result.last.dir > 0 ? UP : DOWN) : undefined],
+    ["Trade", setup ? "In " + fmt(setup.entry) + " · SL " + fmt(setup.stop) : pend ? "Limit " + fmt(pend.entry) + " · SL " + fmt(pend.stop) : "None open"],
     ["Targets", setup ? fmt(setup.tp1) + " / " + fmt(setup.tp2) + " / " + fmt(setup.tp3) : "—"],
     ["Stats", s.trades ? s.trades + " trades · " + s.wins + "W/" + s.losses + "L · " + s.avgR.toFixed(2) + "R avg" : "No closed trades"],
     ["Next", result.next],
