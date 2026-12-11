@@ -11,7 +11,11 @@ import assert from "node:assert/strict";
 import {momentumMetrics,passesMomentum,scoreLeaders,jumpShare as liveJumpShare} from "../src/lib/market/momentum-leaders.ts";
 import {buildQuality,parseFrame,parseTickers,recentQuarters} from "../src/lib/market/sec-quality.ts";
 
-const START = "2020-11-01", END = "2025-12-31", FIRST_REBALANCE = "2021-12", LAST_REBALANCE = "2025-11";
+const THRESHOLD_MODE = process.argv.includes("--thresholds");
+// --thresholds: pre-registered comparison of minimum 12-month gains (docs/MOMENTUM_MIN_GAIN_PREREGISTRATION.md),
+// adding the forward months Dec 2025 - Oct 2026 that no momentum test has used.
+const START = "2020-11-01", END = THRESHOLD_MODE ? new Date(Date.now() - 86400000).toISOString().slice(0, 10) : "2025-12-31", FIRST_REBALANCE = "2021-12", LAST_REBALANCE = THRESHOLD_MODE ? "2026-10" : "2025-11";
+export const THRESHOLDS = [0.15, 0.25, 0.30, 0.40], TEST_LAST = "2025-11", FORWARD_FIRST = "2025-12";
 const TOP = 20, JUMP_SHARE = 0.4, DRAWS = 20000, BLOCK = 3, SEED = 10122026, MIN_PRICE = 5, MIN_DOLLARS = 10_000_000;
 const SYMBOL = /^[A-Z]{1,5}(\.[A-Z])?$/;
 const NOT_COMMON = /\b(warrants?|rights?|units?|notes?|preferred|debentures?|acquisition corp)\b/i;
@@ -88,8 +92,8 @@ async function loadSec(agent) {
   const headers = {"User-Agent": agent, Accept: "application/json"}, get = async url => { await sleep(150); return getJson(url, headers).catch(() => null); };
   const tickers = parseTickers(await get("https://www.sec.gov/files/company_tickers.json"));
   const quarterly = {}, annual = {};
-  for (let y = 2019; y <= 2025; y++) for (let q = 1; q <= 4; q++) { const k = `CY${y}Q${q}`; if (k > "CY2025Q3") continue; quarterly[k] = parseFrame(await get(`https://data.sec.gov/api/xbrl/frames/us-gaap/NetIncomeLoss/USD/${k}.json`)); }
-  for (let y = 2018; y <= 2024; y++) annual["CY" + y] = parseFrame(await get(`https://data.sec.gov/api/xbrl/frames/us-gaap/NetIncomeLoss/USD/CY${y}.json`));
+  for (let y = 2019; y <= 2026; y++) for (let q = 1; q <= 4; q++) { const k = `CY${y}Q${q}`; if (k > (THRESHOLD_MODE ? "CY2026Q3" : "CY2025Q3")) continue; quarterly[k] = parseFrame(await get(`https://data.sec.gov/api/xbrl/frames/us-gaap/NetIncomeLoss/USD/${k}.json`)); }
+  for (let y = 2018; y <= (THRESHOLD_MODE ? 2025 : 2024); y++) annual["CY" + y] = parseFrame(await get(`https://data.sec.gov/api/xbrl/frames/us-gaap/NetIncomeLoss/USD/CY${y}.json`));
   return {tickers, quarterly, annual, tickerCount: Object.keys(tickers).length, quarters: Object.values(quarterly).filter(f => f && f.size > 1500).length};
 }
 /** Profit as known at `date`: quarters ended ≥45 days before (recentQuarters), years ≥90 days after year end. */
@@ -124,7 +128,9 @@ export function runBacktest({dates, series, spy, quality}) {
     const top20 = ranked(pass).slice(0, TOP), top20NoProfit = ranked(passNoProfit).slice(0, TOP), top20NoJumps = ranked(pass.filter(e => !(e.jump > JUMP_SHARE))).slice(0, TOP);
     const avg = list => list.length ? mean(list.map(e => forward.get(e.symbol))) : null;
     const spyRet = spy[next] / spy[i] - 1;
-    months.push({date, eligible: eligible.length, passed: pass.length, profitKnown: pass.filter(e => e.quality.profitable !== null).length,
+    const byThreshold = {};
+    for (const t of THRESHOLDS) { const p = pass.filter(e => e.m.r12_1 >= t); byThreshold[t] = {n: p.length, top20: avg(ranked(p).slice(0, TOP)), all: avg(p)}; }
+    months.push({date, byThreshold, eligible: eligible.length, passed: pass.length, profitKnown: pass.filter(e => e.quality.profitable !== null).length,
       top20: avg(top20), allLeaders: avg(pass), top20NoProfit: avg(top20NoProfit), top20NoJumps: avg(top20NoJumps), universe: avg(eligible), spy: spyRet,
       holdings: top20.map(e => e.symbol)});
   }
@@ -144,6 +150,30 @@ export function runBacktest({dates, series, spy, quality}) {
   return {months: usable.length, verdict: primary.low > 0 ? "PASS" : "FAIL", primary, summary, byYear, monthly: usable};
 }
 
+/** Minimum-gain comparison: each candidate vs the current 15% rule, month by month (paired). */
+export function thresholdReport(monthly) {
+  const period = (from, to) => {
+    const ms = monthly.filter(m => m.date.slice(0, 7) >= from && m.date.slice(0, 7) <= to && THRESHOLDS.every(t => m.byThreshold[t].all !== null && m.byThreshold[t].top20 !== null));
+    const out = {months: ms.length};
+    for (const t of THRESHOLDS) {
+      const all = ms.map(m => m.byThreshold[t].all), top = ms.map(m => m.byThreshold[t].top20);
+      out[t] = {avgLeaders: mean(ms.map(m => m.byThreshold[t].n)), allPerMonth: mean(all), top20PerMonth: mean(top),
+        allTotal: all.reduce((v, x) => v * (1 + x), 1) - 1, top20Total: top.reduce((v, x) => v * (1 + x), 1) - 1,
+        allMaxDrawdown: maxDrawdown(all), top20MaxDrawdown: maxDrawdown(top), vsUniverseAll: mean(ms.map(m => m.byThreshold[t].all - m.universe)),
+        allVsCurrent: t === THRESHOLDS[0] ? null : bootstrapMean(ms.map(m => m.byThreshold[t].all - m.byThreshold[THRESHOLDS[0]].all)),
+        top20VsCurrent: t === THRESHOLDS[0] ? null : bootstrapMean(ms.map(m => m.byThreshold[t].top20 - m.byThreshold[THRESHOLDS[0]].top20))};
+    }
+    return out;
+  };
+  const test = period(FIRST_REBALANCE, TEST_LAST), forward = period(FORWARD_FIRST, LAST_REBALANCE);
+  // Pre-registered decision: best candidate on 2022-2025 by the whole list (all leaders) vs current; it must also
+  // beat current on the forward months, and the top 20 must not get worse by more than 0.10% a month in either period.
+  const ok = t => test[t].allVsCurrent.mean > 0 && forward[t].allVsCurrent.mean > 0 && test[t].top20VsCurrent.mean > -0.001 && forward[t].top20VsCurrent.mean > -0.001;
+  const candidates = THRESHOLDS.slice(1).sort((a, b) => test[b].allVsCurrent.mean - test[a].allVsCurrent.mean);
+  const best = candidates[0];
+  return {test, forward, best, decision: ok(best) ? best : THRESHOLDS[0], reason: ok(best) ? `raise the minimum to ${best * 100}%` : `keep 15%: the best candidate (${best * 100}%) did not beat the current rule in both periods`};
+}
+
 // ---------------- main ----------------
 if (process.argv.includes("--self-test")) {
   assert.deepEqual(monthEnds(["2024-01-30", "2024-01-31", "2024-02-01", "2024-02-29"]), [1, 3]);
@@ -157,6 +187,8 @@ if (process.argv.includes("--self-test")) {
   const series = new Map([["UP", mk(i => 20 * Math.exp(0.0015 * i) * (1 + 0.01 * Math.sin(i)))], ["FLAT", mk(i => 20 + Math.sin(i / 5))], ["JUMP", mk(i => (i % 400 < 200 ? 20 : 40) * Math.exp(0.0002 * i))]]);
   const out = runBacktest({dates: days, series, spy: mk(i => 400 + i * 0.1).c, quality: null});
   assert.ok(out.months > 40); assert.ok(out.monthly.every(m => m.holdings.every(s => s !== "FLAT")));
+  const tr = thresholdReport(out.monthly.map(m => ({...m, date: m.date})));
+  assert.ok(THRESHOLDS.every(t => t in tr.test));
   console.log(`PASS: month ends, jump share, bootstrap, ${out.months} synthetic months, no flat stock picked`);
 } else {
   const outDir = process.argv[2] ?? ".";
@@ -182,6 +214,12 @@ if (process.argv.includes("--self-test")) {
   if (process.env.SEC_USER_AGENT?.includes("@")) { try { sec = await loadSec(process.env.SEC_USER_AGENT.trim()); } catch (e) { console.error("SEC unavailable: " + e.message); } }
   console.error(JSON.stringify({kept, requests, secTickers: sec?.tickerCount ?? 0, secQuarters: sec?.quarters ?? 0}));
   const result = runBacktest({dates, series, spy, quality: sec ? date => qualityAt(sec, date) : null});
+  if (THRESHOLD_MODE) {
+    const tr = thresholdReport(result.monthly);
+    await fs.mkdir(outDir, {recursive: true}); await fs.writeFile(path.join(outDir, "momentum-thresholds.json"), JSON.stringify({preregistration: "docs/MOMENTUM_MIN_GAIN_PREREGISTRATION.md", ...tr, monthly: result.monthly.map(m => ({date: m.date, universe: m.universe, spy: m.spy, byThreshold: m.byThreshold}))}, null, 1));
+    console.log("THRESHOLDS_JSON " + JSON.stringify(tr));
+    process.exit(0);
+  }
   const report = {preregistration: "docs/MOMENTUM_LEADERS_BACKTEST_PREREGISTRATION.md", data: {assetSource, assets: assets.length, inactive: assets.filter(a => a.status === "inactive").length, keptLiquid: kept, barRequests: requests, profitData: !!sec, secQuarters: sec?.quarters ?? 0, minutes: Math.round((Date.now() - started) / 60000)}, ...result};
   await fs.mkdir(outDir, {recursive: true}); await fs.writeFile(path.join(outDir, "momentum-backtest.json"), JSON.stringify(report, null, 1));
   const pct = x => x == null ? "—" : (100 * x).toFixed(2) + "%";
