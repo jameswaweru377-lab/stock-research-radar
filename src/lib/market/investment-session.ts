@@ -1,5 +1,5 @@
 import type { ActualInvestment } from "../actual-investment";
-import { valueInvestment } from "../investment-valuation";
+import { holdingShares, valueInvestment } from "../investment-valuation";
 import { marketSessionDate, marketSessionOpen } from "../studio/market-session";
 import type { ChartPoint } from "../studio/workspace-evidence";
 import type { AlpacaQuote } from "./alpaca";
@@ -36,7 +36,7 @@ export function parseInvestmentSession(raw:string|null,holdingsKey:string,now:Da
 }
 
 export function investmentSessionHoldingsKey(holdings: ActualInvestment["holdings"]) {
-  return JSON.stringify(holdings.map(row => [row.ticker, row.shares_displayed]).sort((a, b) =>
+  return JSON.stringify(holdings.map(row => [row.ticker, holdingShares(row)]).sort((a, b) =>
     JSON.stringify(a).localeCompare(JSON.stringify(b))));
 }
 

@@ -5,9 +5,25 @@ function positive(value:unknown):number|null {
   const n=Number(value);
   return Number.isFinite(n)&&n>0?n:null;
 }
+type Holding=ActualInvestment["holdings"][number];
+/** Google Finance shows rounded share counts (0.005 for 0.00534 shares), and the
+ * data contract forbids valuing a holding from that rounded figure alone. When the
+ * holding's own purchase cost and average price imply a count that rounds to the
+ * displayed one, use the implied count; otherwise keep the displayed count. */
+export function holdingShares(row:Holding):number|null{
+  const displayed=positive(row.shares_displayed);
+  if(displayed===null)return null;
+  const decimals=/\.(\d+)$/.exec(String(row.shares_displayed).trim())?.[1].length??0;
+  const cost=positive(row.purchase_cost_usd),average=positive(row.avg_purchase_price_usd);
+  if(decimals===0||cost===null||average===null)return displayed;
+  const implied=cost/average;
+  // Allow half a display step plus the cent rounding in cost and average price.
+  const slack=0.5*10**-decimals+0.005*(1+displayed)/average;
+  return Math.abs(implied-displayed)<=slack?implied:displayed;
+}
 export function valueInvestment(holdings:ActualInvestment["holdings"],quotes:Record<string,AlpacaQuote>){
   const positions=holdings.map(row=>{
-    const shares=positive(row.shares_displayed);
+    const shares=holdingShares(row);
     const ticker=typeof row.ticker==="string"?row.ticker.toUpperCase().trim():"";
     const q=Object.hasOwn(quotes,ticker)?quotes[ticker]:undefined;
     const price=positive(q?.price);
