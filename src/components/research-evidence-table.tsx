@@ -54,7 +54,7 @@ export function ResearchEvidenceTable({ stocks, reading, filter="all", rankFirst
   const when=(at:string)=>new Date(at).toLocaleString("en-KE",{timeZone:"Africa/Nairobi",dateStyle:"medium",timeStyle:"short"})+" EAT";
   return <div className="panel studio-scroll" tabIndex={0} role="region" aria-label={saved ? "Saved company evidence" : "Company research evidence"} data-saved={saved || undefined}>
     <table className="data-table studio-evidence-table">
-      <thead><tr>{["Company", ...(scored?["Research priority"]:[]), saved ? `Price (${currency})` : "Price (USD)", ...(saved?["Today"]:[]), "1 year", ...(healthy?["Financial health"]:[]), ...(valued?["Valuation"]:[]), "Evidence", "Watchlist"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+      <thead><tr>{["Company", ...(scored?["Priority"]:[]), saved ? `Price (${currency})` : "Price (USD)", ...(saved?["Today"]:[]), "1 year", ...(healthy?["Financial health"]:[]), ...(valued?["Valuation"]:[]), "Evidence", "Watchlist"].map(label => <th key={label} scope="col" className={label==="Priority"?"studio-priority":undefined}>{label}</th>)}</tr></thead>
       <tbody>{rows.map(({ stock, company, score, status }) => {
         const p = company?.performance;
         const returnEvidence = stock.return1y.data !== null ? stock.return1y : null;
@@ -68,7 +68,7 @@ export function ResearchEvidenceTable({ stocks, reading, filter="all", rankFirst
         const stale = (quote?.status ?? p?.status) === "stale";
         return <tr key={stock.symbol}>
           <th scope="row"><div className="studio-company-name"><CompanyLogo symbol={stock.symbol} size={24}/><div><Link href={"/stocks/" + stock.symbol} className="studio-link">{stock.symbol}</Link><strong title={stock.name}>{companyName(stock.name)}</strong><p>{stock.industry}</p></div></div></th>
-          {scored&&<td><span className="studio-chip" data-tone={score !== null ? "positive" : status === "review" ? "warning" : undefined}>{score !== null ? Math.round(score) + " / 100" : status === "review" ? "Paused" : "Not scored"}</span></td>}
+          {scored&&<td className="studio-priority"><span className="studio-chip" data-tone={score !== null ? "positive" : status === "review" ? "warning" : undefined}>{score !== null ? Math.round(score) + " / 100" : status === "review" ? "Paused" : "Not scored"}</span></td>}
           <td title={source}><span className="studio-numeric">{saved && price !== null ? format(price) : usd(price)}</span>{stale&&<p className="studio-meta">Old price</p>}</td>
           {saved&&<td className="studio-numeric" title={candle?undefined:"No current-session price"} data-tone={candle ? candle.percent>0?"positive":candle.percent<0?"negative":undefined : undefined}>{candle?formatSessionChange(candle.percent):"—"}</td>}
           <td title={(returnStatus === "stale" ? "Stale · " : "")+"Split-adjusted · "+(returnEvidence?.asOf ?? p?.asOf ?? "No session")}><div className="studio-year"><span className="studio-numeric" data-tone={returnStatus === "ok" && change !== null ? change > 0 ? "positive" : change < 0 ? "negative" : undefined : undefined}>{percent(change)}</span>{p && <WorkspaceChart spark label={stock.symbol + " dated closes"} points={p.points.map(point => ({ date: point.date, value: point.close }))}/>}</div></td>
