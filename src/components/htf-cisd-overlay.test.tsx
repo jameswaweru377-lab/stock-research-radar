@@ -32,8 +32,8 @@ describe("HTF Sweep + CISD overlay", () => {
   });
   it("shows the dashboard with the buy signal and stats", () => {
     const html = renderToStaticMarkup(<svg><HtfCisdDashboard result={result} x={300} y={10} /></svg>);
-    expect(html).toContain("Sweep CISD - Bullish");
-    expect(html).toContain("Long - 70 (14)");
+    expect(html).toContain("Sweep CISD · Bullish");
+    expect(html).toContain("Long · 70 (14)");
     expect(html).toContain("Modelled research display");
   });
   it("does not show a finished setup as the current trade", () => {
@@ -41,7 +41,7 @@ describe("HTF Sweep + CISD overlay", () => {
       events: [...result.events, { type: "stop", index: 9, timestamp: "t", dir: 1, id: 1, price: 98, note: "Stopped out", r: -1 }] };
     const html = renderToStaticMarkup(<svg><HtfCisdDashboard result={ended} x={300} y={10} /></svg>);
     expect(html).not.toContain("224.58");
-    expect(html).toContain("Flat - waiting for signal");
+    expect(html).toContain("Flat · waiting for signal");
   });
   it("stops a finished setup's lines at the bar where it ended", () => {
     const ended: Result = { ...result, events: [...result.events, { type: "stop", index: 9, timestamp: "t", dir: 1, id: 1, price: 98, note: "Stopped out", r: -1 }] };
@@ -53,17 +53,19 @@ describe("HTF Sweep + CISD overlay", () => {
   });
   it("lists the dashboard rows TradingView's Sweep CISD shows", () => {
     const rows = dashboardRows({ ...result, htfMinutes: 15, htfCloseAt: 1_000_000 + 252_000 }, 1_000_000);
-    const keys = rows.map(r => r.section ?? r.k);
-    for (const k of ["Now", "Stage", "Next", "Last", "Market", "HTF Bias", "Pair", "HTF Close", "Last Signal", "Setup", "Model", "Entry", "Stop", "Filters", "Trade", "Stats · All-Time", "Trades", "Wins", "Losses", "Win Rate", "Net R", "Profit F.", "Form"]) expect(keys).toContain(k);
-    expect(rows.find(r => r.k === "HTF Close")?.v).toBe("4:12");
-    expect(rows.find(r => r.k === "Last Signal")?.v).toBe("Long - 70 (14)");
-    expect(rows.find(r => r.k === "Win Rate")?.v).toBe("66.7%");
-    expect(rows.some(r => r.v === "Flat - waiting for signal")).toBe(true);
+    const keys = rows.map(r => r.section?.replace(/^— | —$/g, "") ?? r.k);
+    for (const k of ["Now", "Stage", "Next", "Last", "Market", "HTF Bias", "Pair", "HTF Close", "Last Signal", "Setup", "Model", "Entry", "Stop", "Filters", "Trade", "Stats · All-Time", "Trades", "Wins", "Losses", "Win Rate", "Net R", "Profit F.", "Form", "HTF Close"]) expect(keys).toContain(k);
+    expect(rows.find(r => r.k === "HTF Close")?.v).toBe("04:12");
+    expect(rows.find(r => r.k === "Last Signal")?.v).toBe("Long · 70 (14)");
+    expect(rows.find(r => r.k === "Win Rate")?.v).toBe("66.7%  ▰▰▰▰▰▱▱▱");
+    expect(rows.find(r => r.k === "Net R")?.v).toBe("+2R · avg +0.67R");
+    expect(rows.find(r => r.k === "Form")?.v).toBe("▰▰▱");
+    expect(rows.some(r => r.v === "Flat · waiting for signal")).toBe(true);
   });
   it("shows the open trade's levels with targets reached", () => {
     const rows = dashboardRows({ ...result, trade: { dir: 1, entry: 100, stop: 100, tp1: 102, tp2: 104, tp3: 106, be: true, hit1: true, hit2: false, rr1: 1, slPct: 2 } });
-    expect(rows.find(r => r.k === "SL")?.v).toBe("100.00 (BE)");
-    expect(rows.find(r => r.k === "TP1")?.v).toBe("102.00 ✓");
+    expect(rows.find(r => r.k === "SL")?.v).toBe("BE @ 100.00");
+    expect(rows.find(r => r.k === "TP1")?.v).toBe("✓ 102.00");
   });
   it("draws HTF candles with sweep marks, the HTF CISD and the close countdown", () => {
     const candles = [
@@ -73,8 +75,9 @@ describe("HTF Sweep + CISD overlay", () => {
     ];
     const html = renderToStaticMarkup(<svg><HtfCandlePanel result={{ ...result, htfMinutes: 15, htfCandles: candles, htfCisd: { dir: 1, price: 103, candle: -1 }, htfCloseAt: 90_000 }} x0={300} step={4} y={p => 300 - p} top={0} bottom={300} now={0} /></svg>);
     expect(html.match(/<rect/g)?.length).toBe(3);
+    expect(html.match(/stroke="#16a36a"/g)?.length).toBe(1);
     expect(html).toContain("+CISD");
-    expect(html).toContain("15m closes in 1:30");
+    expect(html).toContain("(01:30)");
   });
   it("draws limit orders with their cancel reason and trade outcomes in R", () => {
     const r: Result = { ...result,
@@ -92,7 +95,7 @@ describe("HTF Sweep + CISD overlay", () => {
   });
   it("shows the HTF countdown only while the candle is forming now", () => {
     const r = { ...result, htfMinutes: 15 as const, htfCloseAt: 900_000 };
-    expect(dashboardRows(r, 900_000 - 61_000).find(x => x.k === "HTF Close")?.v).toBe("1:01");
+    expect(dashboardRows(r, 900_000 - 61_000).find(x => x.k === "HTF Close")?.v).toBe("01:01");
     expect(dashboardRows(r, 900_000).find(x => x.k === "HTF Close")?.v).toBe("n/a");
     expect(dashboardRows(r, 900_000 - 20 * 60_000).find(x => x.k === "HTF Close")?.v).toBe("n/a");
     expect(dashboardRows(r).find(x => x.k === "HTF Close")?.v).toBe("n/a");
