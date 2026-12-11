@@ -13,7 +13,7 @@ import {momentumMetrics,passesMomentum as livePasses,momentumRules,scoreLeaders,
 const passesMomentum = (m, price, quality) => livePasses(m, price, quality, {...momentumRules, minR12_1: 0.15});
 import {buildQuality,parseFrame,parseTickers,recentQuarters} from "../src/lib/market/sec-quality.ts";
 
-const THRESHOLD_MODE = process.argv.includes("--thresholds"), COST_MODE = process.argv.includes("--costs") || process.argv.includes("--regime"), REGIME_MODE = process.argv.includes("--regime"), EXTENDED = THRESHOLD_MODE || COST_MODE;
+const THRESHOLD_MODE = process.argv.includes("--thresholds"), COST_MODE = process.argv.includes("--costs") || process.argv.includes("--regime"), REGIME_MODE = process.argv.includes("--regime"), HUNTER_MODE = process.argv.includes("--hunter"), EXTENDED = THRESHOLD_MODE || COST_MODE || HUNTER_MODE;
 // --thresholds: pre-registered comparison of minimum 12-month gains (docs/MOMENTUM_MIN_GAIN_PREREGISTRATION.md),
 // adding the forward months Dec 2025 - Oct 2026 that no momentum test has used.
 const START = "2020-11-01", END = EXTENDED ? new Date(Date.now() - 86400000).toISOString().slice(0, 10) : "2025-12-31", FIRST_REBALANCE = "2021-12", LAST_REBALANCE = EXTENDED ? "2026-10" : "2025-11";
@@ -225,6 +225,56 @@ export function switchReport(monthly) {
     currentMarketUp: monthly.at(-1)?.marketUp ?? null};
 }
 
+// ---------------- Liquidity Hunter (docs/LIQUIDITY_HUNTER_TEST_PREREGISTRATION.md) ----------------
+/** Signals of the original Pine rule on daily bars: latest confirmed pivot low/high (len each side);
+ * BUY when a bar's low < pivot low and close > pivot low; SELL mirror. Every qualifying bar (as the original);
+ * firstOnly=true keeps one per pivot (our chart's version). Returns [{i, side}] on bar indexes with data. */
+export function hunterSignals(s, len = 5, firstOnly = false) {
+  const idx = []; for (let i = 0; i < s.c.length; i++) if (s.c[i] > 0 && s.h[i] > 0 && s.l[i] > 0) idx.push(i);
+  const out = []; let lastLow = null, lastHigh = null, usedLow = false, usedHigh = false;
+  for (let k = 2 * len; k < idx.length; k++) {
+    const p = k - len, pi = idx[p];
+    let isLow = true, isHigh = true;
+    for (let j = p - len; j <= p + len; j++) { if (j === p) continue; const q = idx[j]; if (s.l[q] <= s.l[pi]) isLow = false; if (s.h[q] >= s.h[pi]) isHigh = false; }
+    if (isLow) { lastLow = s.l[pi]; usedLow = false; } if (isHigh) { lastHigh = s.h[pi]; usedHigh = false; }
+    const i = idx[k];
+    if (lastLow !== null && s.l[i] < lastLow && s.c[i] > lastLow && !(firstOnly && usedLow)) { out.push({i, side: "buy"}); usedLow = true; }
+    if (lastHigh !== null && s.h[i] > lastHigh && s.c[i] < lastHigh && !(firstOnly && usedHigh)) { out.push({i, side: "sell"}); usedHigh = true; }
+  }
+  return out;
+}
+export function hunterReport(dates, series) {
+  const H = [5, 10, 20], ROUND_TRIP = 0.005, periods = {test: ["2022-01-01", "2025-11-30"], forward: ["2025-12-01", "2026-11-30"]};
+  const fwd = (s, i, h) => { let e = -1, x = -1, n = 0; for (let k = i + 1; k < s.c.length; k++) { if (!(s.c[k] > 0)) continue; n++; if (n === 1) e = k; if (n === h) { x = k; break; } } return e >= 0 && x >= 0 && s.o[e] > 0 ? s.c[x] / s.o[e] - 1 : null; };
+  const eligible = (s, i) => { if (!(s.c[i] >= 5)) return false; let d = 0, n = 0; for (let k = i; k > i - 20 && k >= 0; k--) if (s.c[k] > 0) { d += s.c[k] * s.v[k]; n++; } return n >= 15 && d / n >= 10e6; };
+  // Baseline: average forward return of all eligible stocks entered on the same day (sampled every stock-day).
+  const base = H.map(() => new Map());
+  for (const s of series.values()) for (let i = 20; i < s.c.length; i++) { if (!eligible(s, i)) continue; H.forEach((h, hi) => { const r = fwd(s, i, h); if (r === null) return; const m = base[hi].get(i) ?? [0, 0]; m[0] += r; m[1]++; base[hi].set(i, m); }); }
+  const report = {};
+  for (const firstOnly of [false, true]) {
+    const key = firstOnly ? "once_per_swing" : "original_every_bar", byDay = {buy: H.map(() => new Map()), sell: H.map(() => new Map())}, counts = {buy: 0, sell: 0};
+    for (const s of series.values()) for (const {i, side} of hunterSignals(s, 5, firstOnly)) {
+      if (!eligible(s, i)) continue; counts[side]++;
+      H.forEach((h, hi) => { const r = fwd(s, i, h), b = base[hi].get(i); if (r === null || !b) return; const m = byDay[side][hi].get(i) ?? [0, 0]; m[0] += r - b[0] / b[1]; m[1]++; byDay[side][hi].set(i, m); });
+    }
+    report[key] = {signals: counts};
+    for (const [name, [a, b]] of Object.entries(periods)) {
+      report[key][name] = {};
+      for (const side of ["buy", "sell"]) H.forEach((h, hi) => {
+        const days = [...byDay[side][hi].entries()].filter(([i]) => dates[i] >= a && dates[i] <= b).sort((x, y) => x[0] - y[0]);
+        const n = days.reduce((t, [, m]) => t + m[1], 0), dayMeans = days.map(([, m]) => m[0] / m[1]);
+        const pooled = n ? days.reduce((t, [, m]) => t + m[0], 0) / n : null;
+        report[key][name][side + "_" + h + "d"] = {trades: n, days: days.length, excess_vs_average: pooled, excess_after_costs: pooled === null ? null : side === "buy" ? pooled - ROUND_TRIP : pooled + ROUND_TRIP,
+          by_day: days.length >= 20 ? bootstrapMean(dayMeans, 5000, 5, SEED) : null};
+      });
+    }
+  }
+  const t = report.original_every_bar, buy = p => t[p].buy_10d, sell = p => t[p].sell_10d;
+  const buyWorks = buy("test").by_day && buy("test").by_day.low > 0 && buy("test").excess_after_costs > 0 && buy("forward").excess_after_costs > 0;
+  const sellWorks = sell("test").by_day && sell("test").by_day.high < 0 && sell("test").excess_after_costs < 0 && sell("forward").excess_after_costs < 0;
+  return {report, buy_signal_works: !!buyWorks, sell_signal_works: !!sellWorks};
+}
+
 export function costReport(monthly) {
   const periods = {test: ["2021-12", "2025-11"], forward: ["2025-12", "2026-10"]}, variants = ["monthly", "buffer", "quarterly"], summary = {};
   for (const v of variants) {
@@ -295,6 +345,11 @@ if (process.argv.includes("--self-test")) {
     assert.deepEqual(sw.map(r => r.on), [true, false, true]);
     assert.ok(Math.abs(sw[1].net - ((1 + 0.01) * (1 - 0.0015 - 0.001) - 1)) < 1e-9);  // sold 20 names, bought SPY
     assert.ok(Math.abs(sw[2].net - ((1 + 0.05) * (1 - 0.0015 - 0.001) - 1)) < 1e-9); }
+  { // Liquidity Hunter: pivot low 9 at bar 5 (5 bars each side), confirmed at bar 10; bar 11 dips to 8.5 and closes 9.5 -> BUY
+    const lows = [14, 13, 12, 11, 10, 9, 10, 11, 12, 13, 14, 8.5, 8.6], closes = lows.map(x => x + 1); closes[11] = 9.5; closes[12] = 9.6;
+    const mkS = () => ({c: Float64Array.from(closes), h: Float64Array.from(lows.map(x => x + 2)), l: Float64Array.from(lows), o: Float64Array.from(closes), v: new Float64Array(lows.length).fill(1)});
+    assert.deepEqual(hunterSignals(mkS()).filter(x => x.side === "buy").map(x => x.i), [11, 12]);  // original fires again
+    assert.deepEqual(hunterSignals(mkS(), 5, true).filter(x => x.side === "buy").map(x => x.i), [11]); }
   console.log(`PASS: month ends, jump share, bootstrap, ${out.months} synthetic months, no flat stock picked`);
 } else {
   const outDir = process.argv[2] ?? ".";
@@ -309,17 +364,23 @@ if (process.argv.includes("--self-test")) {
   const series = new Map(); let kept = 0;
   const requests = await loadBars(assets.map(a => a.symbol), headers, batch => {
     for (const [symbol, rows] of batch) {
-      const c = new Float64Array(dates.length), h = new Float64Array(dates.length), l = new Float64Array(dates.length), v = new Float64Array(dates.length);
-      for (const b of rows) { const i = at.get(b.t.slice(0, 10)); if (i === undefined) continue; c[i] = b.c; h[i] = b.h; l[i] = b.l; v[i] = b.v; }
+      const c = new Float64Array(dates.length), h = new Float64Array(dates.length), l = new Float64Array(dates.length), v = new Float64Array(dates.length), o = new Float64Array(dates.length);
+      for (const b of rows) { const i = at.get(b.t.slice(0, 10)); if (i === undefined) continue; c[i] = b.c; h[i] = b.h; l[i] = b.l; v[i] = b.v; o[i] = b.o; }
       // Keep only stocks that were ever liquid enough to be eligible.
       let ever = false; for (let i = 19; i < dates.length && !ever; i += 5) { let s = 0, n = 0; for (let k = i - 19; k <= i; k++) if (c[k] > 0) { s += c[k] * v[k]; n++; } if (n >= 15 && s / n >= MIN_DOLLARS && c[i] >= MIN_PRICE) ever = true; }
-      if (ever) { series.set(symbol, {c, h, l, v}); kept++; }
+      if (ever) { series.set(symbol, {c, h, l, v, o}); kept++; }
     }
   });
   let sec = null;
   if (process.env.SEC_USER_AGENT?.includes("@")) { try { sec = await loadSec(process.env.SEC_USER_AGENT.trim()); } catch (e) { console.error("SEC unavailable: " + e.message); } }
   console.error(JSON.stringify({kept, requests, secTickers: sec?.tickerCount ?? 0, secQuarters: sec?.quarters ?? 0}));
   const result = runBacktest({dates, series, spy, quality: sec ? date => qualityAt(sec, date) : null});
+  if (HUNTER_MODE) {
+    const hr = hunterReport(dates, series);
+    await fs.mkdir(outDir, {recursive: true}); await fs.writeFile(path.join(outDir, "liquidity-hunter.json"), JSON.stringify({preregistration: "docs/LIQUIDITY_HUNTER_TEST_PREREGISTRATION.md", ...hr}, null, 1));
+    console.log("HUNTER_JSON " + JSON.stringify(hr));
+    process.exit(0);
+  }
   if (REGIME_MODE) {
     const sr = switchReport(result.monthly);
     await fs.mkdir(outDir, {recursive: true}); await fs.writeFile(path.join(outDir, "momentum-switch.json"), JSON.stringify({preregistration: "docs/MOMENTUM_MARKET_SWITCH_PREREGISTRATION.md", ...sr}, null, 1));
