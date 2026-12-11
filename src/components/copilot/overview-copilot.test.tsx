@@ -24,8 +24,15 @@ describe("live IEX price",()=>{
   const html=renderToStaticMarkup(<SafetyExit reading={{...reading,live:null}}/>);
   expect(html).toContain('placeholder="240.00 (delayed)"');
  });
- it("puts the four key answers together and says the spread is IEX only",()=>{
+ it("puts the four key answers together and gives no verdict on a one-exchange spread",()=>{
   const html=renderToStaticMarkup(<KeyNumbers reading={{...reading,spread:{dollars:.74,percent:.853,asOf:now.toISOString(),source:"Alpaca IEX snapshot",status:"current"}}}/>);
-  for(const text of ["Is now a bad moment?","Cheap to trade?","Typical move","Next big event","$0.74","IEX only"])expect(html).toContain(text);
+  for(const text of ["Is now a bad moment?","Cheap to trade?","Typical move","Next big event","$0.74","IEX, one exchange","broker"])expect(html).toContain(text);
+  expect(html).not.toContain("Expensive</span>");
+ });
+ it("says when the hourly move comes from an earlier session and starts from the last price",()=>{
+  const early={...reading,live:null,minuteBars:[],hourRangeSession:"2026-12-09",lastPrice:{price:87,kind:"delayed" as const}};
+  const exit=renderToStaticMarkup(<SafetyExit reading={early}/>);
+  expect(exit).toContain('placeholder="87.00 (delayed)"');expect(exit).toContain("$84.00");expect(exit).toContain("Wed 9 Dec");
+  expect(renderToStaticMarkup(<KeyNumbers reading={early}/>)).toContain("Per hour: from Wed 9 Dec");
  });
 });

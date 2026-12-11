@@ -2,7 +2,11 @@ import type {ChartBar} from "../market/chart-intervals";
 import type {RiskFlags} from "../market/confirmed-risk";
 import type {AlpacaMarketEvidence} from "../market/alpaca";
 import type {CopilotEvent} from "./events";
-export type CopilotReading={live?:{price:number;asOf:string}|null;trend?:{ma50:import("../facts/trend").TrendFact;ma200:import("../facts/trend").TrendFact};earnings?:CopilotEvent|null;symbol:string;asOf:string;session:string;flags:RiskFlags;coverage:number|null;spread:{dollars:number;percent:number;asOf:string;source:string;status:string}|null;minuteAtr:number|null;dailyAtr:number|null;hourRange:number|null;minuteSource:string|null;dailySource:string|null;minuteAsOf:string|null;dailyAsOf:string|null;events:CopilotEvent[];eventWarning:string|null;relativeVolume:number|null;openingHigh:number|null;openingLow:number|null;vwapDistance:number|null;vwap:number|null;previous:{high:number;low:number;close:number;date:string}|null;premarket:{high:number;low:number;asOf:string}|null;minuteBars:ChartBar[]};
+export type CopilotReading={live?:{price:number;asOf:string}|null;trend?:{ma50:import("../facts/trend").TrendFact;ma200:import("../facts/trend").TrendFact};earnings?:CopilotEvent|null;symbol:string;asOf:string;session:string;flags:RiskFlags;coverage:number|null;spread:{dollars:number;percent:number;asOf:string;source:string;status:string}|null;minuteAtr:number|null;dailyAtr:number|null;hourRange:number|null;minuteSource:string|null;dailySource:string|null;minuteAsOf:string|null;dailyAsOf:string|null;events:CopilotEvent[];eventWarning:string|null;relativeVolume:number|null;openingHigh:number|null;openingLow:number|null;vwapDistance:number|null;vwap:number|null;previous:{high:number;low:number;close:number;date:string}|null;premarket:{high:number;low:number;asOf:string}|null;minuteBars:ChartBar[];
+ /** Set when the typical hourly move comes from an earlier, completed session (YYYY-MM-DD). */
+ hourRangeSession?:string|null;
+ /** Price to start the calculator with when there is no live or minute price. */
+ lastPrice?:{price:number;kind:"delayed"|"close"}|null};
 export function atr14(bars:readonly ChartBar[]){
  if(bars.length<15)return null;
  let value=0;
@@ -30,12 +34,20 @@ export function spreadReading(evidence:AlpacaMarketEvidence|undefined){
  const q=evidence?.latestQuote;if(!q||q.bid===null||q.ask===null||q.ask<q.bid||q.bid<=0||q.spread===null||q.spreadPercent===null)return null;
  return {dollars:q.spread,percent:q.spreadPercent,asOf:q.asOf,source:evidence!.source,status:q.status};
 }
+/** Which exchanges a spread covers. A cheap/expensive verdict needs all of them: one exchange's quote can swing widely. */
+export function spreadView(spread:NonNullable<CopilotReading["spread"]>){
+ const all=spread.source.includes("consolidated"),current=spread.status==="current";
+ const coverage=all?"All exchanges, 15 min delayed":spread.source.includes("IEX")?"IEX, one exchange":"Overnight, indicative";
+ const verdict=!all||!current?null:spread.percent<=.05?"Very cheap":spread.percent<=.25?"OK":"Expensive";
+ return {coverage:coverage+(current?"":" · old quote"),verdict};
+}
+export const sessionDay=(date:string)=>new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",weekday:"short",day:"numeric",month:"short"}).format(new Date(date+"T12:00:00Z")).replace(",","");
 /** One slow download leaves a refresh without minute data. Keep the previous figures, which carry
  * their own time, for up to 30 minutes after that time. */
 export function keepMinutes(previous:CopilotReading|null,next:CopilotReading):CopilotReading{
  if(next.minuteBars.length||!previous?.minuteBars.length||previous.symbol!==next.symbol||!previous.minuteAsOf||Date.parse(next.asOf)-Date.parse(previous.minuteAsOf)>30*60_000)return next;
- const {minuteBars,minuteAtr,hourRange,minuteSource,minuteAsOf,premarket}=previous;
- return {...next,minuteBars,minuteAtr,hourRange,minuteSource,minuteAsOf,premarket};
+ const {minuteBars,minuteAtr,hourRange,hourRangeSession,minuteSource,minuteAsOf,premarket}=previous;
+ return {...next,minuteBars,minuteAtr,hourRange,hourRangeSession,minuteSource,minuteAsOf,premarket};
 }
 /** Latest real-time trade from IEX, one exchange. Null for delayed feeds or an old trade. */
 export function liveTrade(evidence:AlpacaMarketEvidence|undefined){
