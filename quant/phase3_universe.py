@@ -47,7 +47,7 @@ def scan_submission(payload):
 
 def match_assets(companies, assets):
     """Link companies to Alpaca assets. Returns (rows, summary). Active: by ticker. Inactive: by unique normalised name."""
-    by_ticker = {a["symbol"]: a for a in assets if a.get("status") == "active"}
+    by_ticker = {a["symbol"]: a for a in assets if a.get("status") == "active" and a.get("tradable", True)}
     inactive = {}
     for a in assets:
         if a.get("status") == "inactive":

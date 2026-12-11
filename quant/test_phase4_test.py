@@ -29,6 +29,17 @@ class V2Pieces(unittest.TestCase):
         self.assertEqual(v["ni"], -5.0)  # the newer loss is what an investor knew
         self.assertIsNone(t.values_at(snaps, date(2023, 2, 14)))
 
+    def test_share_count_falls_back_to_weighted_average_for_multi_class_companies(self):
+        base = [row("Assets", "2023-12-31", "2023-12-31", 1000, "2024-02-15"),
+                row("Revenues", "2023-01-01", "2023-12-31", 500, "2024-02-15"),
+                row("WeightedAverageNumberOfDilutedSharesOutstanding", "2023-10-01", "2023-12-31", 210, "2024-02-15"),
+                row("WeightedAverageNumberOfDilutedSharesOutstanding", "2023-01-01", "2023-12-31", 205, "2024-02-15")]
+        v = t.values_at(t.snapshots_v2(base), date(2024, 3, 31))
+        self.assertEqual(v["shares"], 210.0)  # latest period, shortest span, when no cover-page count exists
+        cover = base + [row("EntityCommonStockSharesOutstanding", "2024-02-01", "2024-02-01", 300, "2024-02-15")]
+        v = t.values_at(t.snapshots_v2(cover), date(2024, 3, 31))
+        self.assertEqual(v["shares"], 300.0)  # the cover-page count wins when it exists
+
     def test_prev_month(self):
         self.assertEqual(t.prev_month("2024-01"), "2023-12")
         self.assertEqual(t.prev_month("2024-03", 12), "2023-03")

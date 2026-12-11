@@ -72,4 +72,9 @@ holdout and forward; revenue growth did not help.
 - Earnings above half the market value (P/E under 2) is treated as missing value — in practice a wrong share
   count or a one-off gain (first live list showed SanDisk at P/E 0.7). Such a stock is not ranked and the stock
   page says why.
+- Companies with several share classes (e.g. Cricut) have no cover-page share count in SEC's company data, so
+  their value (P/E) part was missing and they were left unranked. They now use the latest weighted-average
+  diluted share count, which covers all classes (checked against SEC for Cricut). The cover-page count is still
+  used whenever it exists.
+- Assets that Alpaca marks as not tradable are no longer linked to a company, so they cannot be ranked.
 These do not change the rule; they will be judged with everything else on the forward months.
