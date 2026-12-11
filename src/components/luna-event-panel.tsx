@@ -30,7 +30,7 @@ export function LunaEventPanel({checkedAt,active,peerVerification}:{checkedAt:nu
  }
  return <section id="ai-verification" className="panel space-y-3 p-4" aria-label="Optional AI research contributor">
  <div className="flex flex-wrap justify-between gap-2"><h2 className="font-semibold">GPT-6 Luna · Research contributor</h2><span className="badge">{reading.status==='disabled'?'Disabled':reading.status==='waiting'?'Waiting':reading.status==='unavailable'?'Unavailable':'Optional AI'}</span></div>
- <p className="muted text-sm">Interprets selected publisher reports, not verified events or price predictions. No private portfolio information is sent. AI suggestions do not directly set scores; independently verified evidence can update valuation.</p>
+ <p className="muted text-sm">Interprets selected publisher reports and the item lists of recent official SEC 8-K filings, not verified events or price predictions. No private portfolio information is sent. AI suggestions do not directly set scores; independently verified evidence can update valuation.</p>
  <p className="muted text-sm">Automatic daily screening checks the top 15 ranked companies, prioritizes material news, and groups unresolved evidence gaps. Refreshing does not use OpenAI.</p>
  <button type="button" className="control" disabled={busy||reading.status!=='ready'||!active||checkedAt===null||hasAttempted} onClick={()=>run('manual')}>{busy?'Analyzing…':'Analyze one news event'}</button>
  <button type="button" className="control" disabled={busy||reading.status!=='ready'||hasAttempted} onClick={()=>run('verification')}>{busy?'Analyzing…':'Review top 15 shortlist stocks'}</button>
