@@ -3,6 +3,9 @@ import {candidates,defaults,parseSettings,quiet,digestSlot,type Snapshot,type Hi
 import {marketSessionState,marketSessionTradingDate,previousMarketSessionDate} from "../studio/market-session";
 import {sendAlertPush,pushConfiguration} from "../studio/web-push-server";
 import {fetchWithoutRedirect} from "../fetch-without-redirect";
+import {momentumAlerts} from "./momentum";
+import {readMomentumSignals} from "../market/momentum-store.server";
+import {dailyReportConfig} from "../studio/daily-report-server";
 type Env=Record<string,string|undefined>;
 type Binding={fetch(request:Request):Promise<Response>};
 export async function engineRpc(env:Env,action:string,data:unknown=null,fetcher:typeof fetch=fetch,rpcName="radar_notification_engine"){
@@ -37,6 +40,12 @@ export async function runAlerts(now:Date,env:Env,binding:Binding|undefined,fetch
   if(slot&&slot.kind!==phase)await read(slot.kind,slot.date);
   if(slot?.kind==="overnight")await read("after-hours",previousMarketSessionDate(new Date(slot.date+"T12:00:00Z")));
   const alerts=candidates(now,settings,state.watchlist as string[],snapshots,state.history as History[]);
+  // Momentum Radar stage changes; missing storage or a failed read produces no alert.
+  if(settings.momentum&&phase!=="closed"){
+   const config=dailyReportConfig(env);
+   if(config){requests++;const feed=await readMomentumSignals({config,fetcher:counted,clock:()=>now});
+    for(const row of momentumAlerts(now,feed.events,state.history as History[]))if(!alerts.some(a=>a.dedupe_key===row.dedupe_key))alerts.push(row);}
+  }
   for(const row of alerts)await notificationRpc(env,"insert",{p_row:row},counted);
   const blocked=quiet(now,settings)||!settings.telegram||!telegramConfigured(env);
   const reason=quiet(now,settings)?"not pushed: quiet hours":!settings.telegram?"not pushed: channel disabled":"not pushed: Telegram not set up";
