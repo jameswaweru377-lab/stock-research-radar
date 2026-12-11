@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FullResearchShortlist, StudioDashboardView, summarizePaperPortfolio, chartGeometry, sortResearchEvidence } from "./studio-dashboard";
 import type { CompanyResearch, PerformanceEvidence, StudioSnapshot } from "../lib/studio/types";
@@ -23,14 +22,9 @@ describe("Research Studio display", () => {
     };
     const view = {...snapshot,companies:snapshot.companies.map(c=>c.symbol==="HIGH"?{...c,methodology:limited}:c)};
     const markup = renderToStaticMarkup(<StudioDashboardView snapshot={view} portfolio={null}/>);
-    expect(markup).toContain("Market overview");
-    expect(markup.indexOf("Investment Heatmap")).toBeLessThan(markup.indexOf("How companies compare"));
-    expect(markup.indexOf("My investment overview")).toBeLessThan(markup.indexOf("Needs attention"));
-    expect(markup.indexOf("Research Shortlist")).toBeLessThan(markup.indexOf("How companies compare"));
-    expect(markup.indexOf("How companies compare")).toBeLessThan(markup.indexOf("Market overview"));
-    expect(markup.indexOf("Market overview")).toBeLessThan(markup.indexOf("Needs attention"));
-    expect(markup.indexOf("Research Shortlist")).toBeLessThan(markup.indexOf("How companies compare"));
-    expect(markup.indexOf("How companies compare")).toBeLessThan(markup.indexOf("Market overview"));
+    const order=["Paper practice","My investment overview","Market overview","My investment heatmap","Needs attention","Top ranked this month","Research Shortlist","How companies compare"].map(text=>markup.indexOf(text));
+    expect(order.every(i=>i>=0)).toBe(true);
+    expect([...order].sort((a,b)=>a-b)).toEqual(order);
     expect(markup).not.toContain("Research shortlist heatmap");
     expect(markup).not.toContain("Your research summary");
     expect(markup).not.toContain("Latest developments");
@@ -46,9 +40,6 @@ describe("Research Studio display", () => {
     expect(row).toContain("Rank 1 · 90/100");
     expect(row).not.toContain(">Valuation<");
     expect(row).not.toContain("AI review");
-    expect(markup.indexOf("My investment overview")).toBeLessThan(markup.indexOf("Paper Portfolio"));
-    expect(markup.indexOf("Paper Portfolio")).toBeLessThan(markup.indexOf("Investment Heatmap"));
-    expect(markup.indexOf("Investment Heatmap")).toBeLessThan(markup.indexOf("Research Shortlist"));
     expect(markup).toContain("Under review");
     expect(markup).toContain("Last session: +1.2%");
     expect(markup).toContain("Financial Health");
@@ -69,19 +60,10 @@ describe("Research Studio display", () => {
   it("renders the compact overview hierarchy and market period controls without a ticker strip", () => {
     const markup = renderToStaticMarkup(<StudioDashboardView snapshot={snapshot} portfolio={null}/>);
     expect(markup).toContain("Overview");
-    expect(markup).toContain("My investment overview");
-    expect(markup).toContain("Paper Portfolio");
-    expect(markup).toContain("Investment Heatmap");
-    expect(markup).toContain("Research Shortlist");
-    expect(markup).toContain("Needs attention");
-    expect(markup).toContain("Market overview");
-    expect(markup).toContain("How companies compare");
-    expect(markup.indexOf("Investment Heatmap")).toBeLessThan(markup.indexOf("Research Shortlist"));
-    expect(markup.indexOf("Research Shortlist")).toBeLessThan(markup.indexOf("How companies compare"));
-    expect(markup.indexOf("How companies compare")).toBeLessThan(markup.indexOf("Market overview"));
-    expect(markup.indexOf("Market overview")).toBeLessThan(markup.indexOf("Needs attention"));
-    expect(markup.indexOf("Research Shortlist")).toBeLessThan(markup.indexOf("How companies compare"));
-    expect(markup.indexOf("How companies compare")).toBeLessThan(markup.indexOf("Market overview"));
+    const order=["Paper practice","My investment overview","Market overview","My investment heatmap","Needs attention","Top ranked this month","Research Shortlist","How companies compare"].map(text=>markup.indexOf(text));
+    expect(order.every(i=>i>=0)).toBe(true);
+    expect([...order].sort((a,b)=>a-b)).toEqual(order);
+    expect(markup).toContain("Nasdaq (QQQ)");
     expect(markup).not.toContain("Tracked stocks and today’s US session returns");
     expect(markup).toContain('aria-label="Market chart period"');
     expect(markup).toContain('aria-pressed="true" title="1 completed session"');
@@ -91,7 +73,8 @@ describe("Research Studio display", () => {
     const markup = renderToStaticMarkup(<StudioDashboardView snapshot={null} portfolio={null}/>);
     expect(markup).not.toContain("Research data unavailable");
     expect(markup).not.toContain('aria-label="Refresh research snapshot"');
-    expect(markup).toContain("No paper portfolio yet");
+    expect(markup).toContain("Not started");
+    expect(markup).toContain("Start paper trading");
     expect(markup).not.toContain("$0.00");
     expect(markup).not.toContain("<polyline");
   });
@@ -136,8 +119,8 @@ it("renders all eligible rankings and separates every unscored profile",()=>{
 it("keeps unranked evidence on the full shortlist when no company qualifies",()=>{
  const companies=[company("WAIT",null,"insufficient")];
  const markup=renderToStaticMarkup(<StudioDashboardView snapshot={{...snapshot,companies}} portfolio={null}/>);
- expect(markup).toContain("No ranked research yet.");
- expect(markup).toContain('href="/screener"');
+ expect(markup).not.toContain("Research Shortlist");
+ expect(markup).toContain("Top ranked this month");
  expect(markup).not.toContain("How companies compare");
  expect(markup).not.toContain("unranked-research");
  const full=renderToStaticMarkup(<FullResearchShortlist companies={companies} sessionOpen={false}/>);
@@ -153,7 +136,7 @@ it("shows an initialized paper balance and a single genuine chart observation ab
  expect(markup).toContain("130,000");
  expect(markup).toContain("one observation");
  expect(markup).toContain("No trend yet");
- expect(markup.indexOf("Paper Portfolio")).toBeLessThan(markup.indexOf("No ranked research yet."));
+ expect(markup.indexOf("Paper practice")).toBeLessThan(markup.indexOf("Paper Portfolio"));
 });
 
 
@@ -176,8 +159,9 @@ it("renders current paper valuations and today's profit on the overview independ
  expect(markup).toContain(">1W</button>");
 });
 
-it("makes the investment heatmap span the full width below both portfolio cards",()=>{
- const css=readFileSync(new URL("./studio-dashboard.module.css",import.meta.url),"utf8");
- const rule=css.match(/\.investmentHeatmap\s*\{([^}]*)\}/);
- expect(rule?.[1]).toMatch(/grid-column:\s*1\s*\/\s*-1/);
+it("shows the top ranked companies in the order given",()=>{
+ const markup=renderToStaticMarkup(<StudioDashboardView snapshot={null} portfolio={null} topRanked={[{symbol:"APA",price:43.58,position:1},{symbol:"CF",price:null,position:2}]}/>);
+ expect(markup.indexOf("APA")).toBeLessThan(markup.indexOf("CF"));
+ expect(markup).toContain('href="/stocks/APA"');
+ expect(markup).toContain("$43.58");
 });

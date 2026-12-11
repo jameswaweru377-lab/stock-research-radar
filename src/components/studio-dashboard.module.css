@@ -410,7 +410,7 @@
 }
 
 /* Responsive investment mosaic: area indicates magnitude, hue indicates direction. */
-.investmentHeatmap { grid-column: 1 / -1; container-type: inline-size; container-name: investment-heatmap; }
+.investmentHeatmap { container-type: inline-size; container-name: investment-heatmap; }
 .investmentTiles {
   display: grid;
   grid-template-columns: repeat(8,minmax(0,1fr));
