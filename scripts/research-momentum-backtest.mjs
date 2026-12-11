@@ -13,7 +13,7 @@ import {momentumMetrics,passesMomentum as livePasses,momentumRules,scoreLeaders,
 const passesMomentum = (m, price, quality) => livePasses(m, price, quality, {...momentumRules, minR12_1: 0.15});
 import {buildQuality,parseFrame,parseTickers,recentQuarters} from "../src/lib/market/sec-quality.ts";
 
-const THRESHOLD_MODE = process.argv.includes("--thresholds"), COST_MODE = process.argv.includes("--costs"), EXTENDED = THRESHOLD_MODE || COST_MODE;
+const THRESHOLD_MODE = process.argv.includes("--thresholds"), COST_MODE = process.argv.includes("--costs") || process.argv.includes("--regime"), REGIME_MODE = process.argv.includes("--regime"), EXTENDED = THRESHOLD_MODE || COST_MODE;
 // --thresholds: pre-registered comparison of minimum 12-month gains (docs/MOMENTUM_MIN_GAIN_PREREGISTRATION.md),
 // adding the forward months Dec 2025 - Oct 2026 that no momentum test has used.
 const START = "2020-11-01", END = EXTENDED ? new Date(Date.now() - 86400000).toISOString().slice(0, 10) : "2025-12-31", FIRST_REBALANCE = "2021-12", LAST_REBALANCE = EXTENDED ? "2026-10" : "2025-11";
@@ -130,6 +130,8 @@ export function runBacktest({dates, series, spy, quality}) {
     const top20 = ranked(pass).slice(0, TOP), top20NoProfit = ranked(passNoProfit).slice(0, TOP), top20NoJumps = ranked(pass.filter(e => !(e.jump > JUMP_SHARE))).slice(0, TOP);
     const avg = list => list.length ? mean(list.map(e => forward.get(e.symbol))) : null;
     const spyRet = spy[next] / spy[i] - 1;
+    let sma = 0, smaN = 0; for (let k = i; k > i - 200 && k >= 0; k--) if (spy[k] > 0) { sma += spy[k]; smaN++; }
+    const marketUp = smaN >= 190 ? spy[i] > sma / smaN : null;  // S&P 500 (SPY) above its 200-day average at this month-end
     let costData = null;
     if (COST_MODE) {  // live rule: 40% minimum; returns and dollar volume for every priced stock
       const live = ranked(pass.filter(e => e.m.r12_1 >= 0.40)).map(e => e.symbol), ret = {}, dv = {};
@@ -139,7 +141,7 @@ export function runBacktest({dates, series, spy, quality}) {
     }
     const byThreshold = {};
     for (const t of THRESHOLDS) { const p = pass.filter(e => e.m.r12_1 >= t); byThreshold[t] = {n: p.length, top20: avg(ranked(p).slice(0, TOP)), all: avg(p)}; }
-    months.push({date, costData, byThreshold, eligible: eligible.length, passed: pass.length, profitKnown: pass.filter(e => e.quality.profitable !== null).length,
+    months.push({date, costData, marketUp, byThreshold, eligible: eligible.length, passed: pass.length, profitKnown: pass.filter(e => e.quality.profitable !== null).length,
       top20: avg(top20), allLeaders: avg(pass), top20NoProfit: avg(top20NoProfit), top20NoJumps: avg(top20NoJumps), universe: avg(eligible), spy: spyRet,
       holdings: top20.map(e => e.symbol)});
   }
@@ -175,11 +177,54 @@ export function simulateCosts(monthly, variant) {
     const w = 1 / next.length, sells = held.filter(s => !next.includes(s)), buys = next.filter(s => !held.includes(s));
     const cost = [...sells, ...buys].reduce((a, s) => a + w * oneWayCost(d.dv[s] ?? 0), 0);
     const gross = next.reduce((a, s) => a + (d.ret[s] ?? 0), 0) / next.length;
-    out.push({month, gross, cost, net: (1 + gross) * (1 - cost) - 1, swaps: buys.length, spy: mo.spy});
+    out.push({month, gross, cost, net: (1 + gross) * (1 - cost) - 1, swaps: buys.length, spy: mo.spy, holdings: next});
     held = next;
   }
   return out;
 }
+/** Market switch (docs/MOMENTUM_MARKET_SWITCH_PREREGISTRATION.md): buffer portfolio while SPY > 200-day average;
+ * otherwise hold SPY ("spy") or cash ("cash"). Every switch pays costs. */
+export function simulateSwitch(monthly, mode) {
+  const base = simulateCosts(monthly, "buffer"), byMonth = new Map(base.map(r => [r.month, r]));
+  let state = "momentum", out = [], held = [];
+  for (const mo of monthly) {
+    const month = mo.date.slice(0, 7), r = byMonth.get(month); if (!r) continue;
+    const on = mo.marketUp !== false;
+    if (mode === "always" || on) {
+      let cost = r.cost;
+      if (state !== "momentum") cost = (state === "spy" ? 0.001 : 0) + r.holdings.reduce((a, s) => a + oneWayCost(mo.costData.dv[s] ?? 0) / r.holdings.length, 0);
+      out.push({month, net: (1 + r.gross) * (1 - cost) - 1, spy: mo.spy, on: true}); state = "momentum"; held = r.holdings;
+    } else {
+      let cost = 0;
+      if (state === "momentum" && held.length) cost = held.reduce((a, s) => a + oneWayCost(mo.costData.dv[s] ?? 0) / held.length, 0) + (mode === "spy" ? 0.001 : 0);
+      const gross = mode === "spy" ? mo.spy : 0;
+      out.push({month, net: (1 + gross) * (1 - cost) - 1, spy: mo.spy, on: false}); state = mode; held = [];
+    }
+  }
+  return out;
+}
+export function switchReport(monthly) {
+  const periods = {test: ["2021-12", "2025-11"], forward: ["2025-12", "2026-10"]}, modes = ["always", "spy", "cash"], summary = {};
+  const c = xs => xs.reduce((v, x) => v * (1 + x), 1) - 1;
+  for (const m of modes) {
+    const sim = simulateSwitch(monthly, m); summary[m] = {};
+    for (const [name, [a, b]] of Object.entries(periods)) {
+      const rows = sim.filter(r => r.month >= a && r.month <= b); if (!rows.length) { summary[m][name] = null; continue; }
+      const net = rows.map(r => r.net), spy = rows.map((r, i) => i ? r.spy : (1 + r.spy) * 0.999 - 1);
+      summary[m][name] = {months: rows.length, monthsInMomentum: rows.filter(r => r.on).length, net_per_month: mean(net), net_total: c(net), spy_total: c(spy), max_drawdown: maxDrawdown(net), vs_spy: bootstrapMean(net.map((x, i) => x - spy[i]))};
+    }
+  }
+  // How momentum did in each market state (buffer, after costs, minus SPY), all months.
+  const base = simulateCosts(monthly, "buffer"), state = new Map(monthly.map(mo => [mo.date.slice(0, 7), mo.marketUp]));
+  const split = up => { const d = base.filter(r => state.get(r.month) === up).map(r => r.net - r.spy); return {months: d.length, vs_spy_per_month: mean(d), beat_share: d.length ? d.filter(x => x > 0).length / d.length : null}; };
+  const better = name => summary.spy[name] && summary.always[name] && summary.spy[name].net_per_month > summary.always[name].net_per_month;
+  const shallower = name => summary.spy[name] && summary.always[name] && summary.spy[name].max_drawdown >= summary.always[name].max_drawdown;
+  const helps = better("test") && better("forward") && shallower("test") && shallower("forward");
+  return {summary, byMarket: {marketUp: split(true), marketDown: split(false)}, switch_helps: helps,
+    decision: helps ? "show a clear warning on Momentum when the S&P 500 is below its 200-day average" : "no switch: it did not improve both return and largest fall in both periods",
+    currentMarketUp: monthly.at(-1)?.marketUp ?? null};
+}
+
 export function costReport(monthly) {
   const periods = {test: ["2021-12", "2025-11"], forward: ["2025-12", "2026-10"]}, variants = ["monthly", "buffer", "quarterly"], summary = {};
   for (const v of variants) {
@@ -244,6 +289,12 @@ if (process.argv.includes("--self-test")) {
     const b = [...order.slice(10, 30), ...order.slice(0, 10), ...order.slice(30)];
     assert.deepEqual(simulateCosts([mk("2024-01-31", order), mk("2024-02-29", b)], "monthly").map(r => r.swaps), [20, 10]);
     assert.deepEqual(simulateCosts([mk("2024-01-31", order), mk("2024-02-29", b)], "buffer").map(r => r.swaps), [20, 0]); }
+  { const order = Array.from({length: 30}, (_, i) => "S" + i), ret = Object.fromEntries(order.map(s => [s, 0.05])), dv = Object.fromEntries(order.map(s => [s, 200e6]));
+    const mk = (date, up) => ({date, spy: 0.01, marketUp: up, costData: {order, ret, dv}});
+    const sw = simulateSwitch([mk("2024-01-31", true), mk("2024-02-29", false), mk("2024-03-31", true)], "spy");
+    assert.deepEqual(sw.map(r => r.on), [true, false, true]);
+    assert.ok(Math.abs(sw[1].net - ((1 + 0.01) * (1 - 0.0015 - 0.001) - 1)) < 1e-9);  // sold 20 names, bought SPY
+    assert.ok(Math.abs(sw[2].net - ((1 + 0.05) * (1 - 0.0015 - 0.001) - 1)) < 1e-9); }
   console.log(`PASS: month ends, jump share, bootstrap, ${out.months} synthetic months, no flat stock picked`);
 } else {
   const outDir = process.argv[2] ?? ".";
@@ -269,6 +320,12 @@ if (process.argv.includes("--self-test")) {
   if (process.env.SEC_USER_AGENT?.includes("@")) { try { sec = await loadSec(process.env.SEC_USER_AGENT.trim()); } catch (e) { console.error("SEC unavailable: " + e.message); } }
   console.error(JSON.stringify({kept, requests, secTickers: sec?.tickerCount ?? 0, secQuarters: sec?.quarters ?? 0}));
   const result = runBacktest({dates, series, spy, quality: sec ? date => qualityAt(sec, date) : null});
+  if (REGIME_MODE) {
+    const sr = switchReport(result.monthly);
+    await fs.mkdir(outDir, {recursive: true}); await fs.writeFile(path.join(outDir, "momentum-switch.json"), JSON.stringify({preregistration: "docs/MOMENTUM_MARKET_SWITCH_PREREGISTRATION.md", ...sr}, null, 1));
+    console.log("SWITCH_JSON " + JSON.stringify(sr));
+    process.exit(0);
+  }
   if (COST_MODE) {
     const cr = costReport(result.monthly);
     await fs.mkdir(outDir, {recursive: true}); await fs.writeFile(path.join(outDir, "momentum-costs.json"), JSON.stringify({preregistration: "docs/TRADING_COSTS_TEST_PREREGISTRATION.md", ...cr}, null, 1));
