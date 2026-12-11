@@ -1109,7 +1109,11 @@ details.terminal-content-card { display: block; }
 /* Ranked page */
 .ranked-filters { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 .ranked-filters select { max-width:15rem; }
-.ranked-table .ranked-industry { max-width:12rem; white-space:normal; line-height:1.25; }
-.ranked-bar { display:block; width:64px; height:6px; border-radius:3px; background:var(--surface); overflow:hidden; }
+.ranked-table .ranked-industry { max-width:7.5rem; white-space:normal; line-height:1.25; }
+/* All columns fit a 1440px window: tighter cells, two-line headings, shorter company names. */
+.ranked-table th, .ranked-table td { padding-inline:7px; }
+.ranked-table thead th { white-space:normal; vertical-align:bottom; line-height:1.25; }
+.ranked-table .max-w-\[16rem\] { max-width:11rem; }
+.ranked-bar { display:block; width:44px; height:6px; border-radius:3px; background:var(--surface); overflow:hidden; }
 .ranked-bar i { display:block; height:100%; background:var(--accent); }
 .ranked-footer { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 12px; border-top:1px solid var(--line); }
