@@ -208,6 +208,25 @@ try {
     await page.close();
     console.log(stem + " chart interaction checks passed");
   }
+  // Every indicator and pattern layer on at once: the chart must draw without a page error.
+  for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+    const page = await browser.newPage({ viewport, hasTouch: viewport.width < 600 });
+    const errors = [];
+    page.on("pageerror", error => errors.push(String(error)));
+    await setup(page);
+    await page.addInitScript(() => localStorage.setItem("radar.chart.preferences.v1", JSON.stringify({
+      mode: "candles", volume: true,
+      indicators: ["sma20", "ema20", "ema50", "bollinger", "rsi", "macd", "smc", "hunt", "patterns", "htfcisd"],
+    })));
+    await page.goto(base + "/chart/NVDA");
+    await page.getByRole("img", { name: /NVDA candles price chart/ }).waitFor();
+    await page.waitForTimeout(1000);
+    assert.deepEqual(errors, []);
+    assert.equal(await page.getByText("Research could not load").count(), 0);
+    await page.screenshot({ path: output + "/" + viewport.width + "x" + viewport.height + "-all-indicators.png" });
+    await page.close();
+    console.log(viewport.width + "x" + viewport.height + " all-indicators check passed");
+  }
 } finally {
   await browser.close();
 }
