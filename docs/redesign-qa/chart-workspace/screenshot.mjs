@@ -106,12 +106,7 @@ try {
       }));
       console.error("QA DEBUG", viewport.width, JSON.stringify(state), JSON.stringify(pageErrors.slice(0, 25)), JSON.stringify(apiLog.slice(0, 40)), "PENDING", JSON.stringify([...pending].map(u => u.slice(0, 140)).slice(0, 20)));
       await capture("failure");
-      // Seen only on GitHub runners at 390px: the dev server sometimes leaves the page un-hydrated
-      // (no API request is ever made, no page error). Reload once; a real failure still fails here.
-      if (apiLog.length || pageErrors.length) throw error;
-      console.warn("QA RETRY", viewport.width, "page never hydrated; reloading once");
-      await page.reload();
-      await page.getByRole("img", { name: /NVDA candles price chart/ }).waitFor();
+      throw error;
     });
     assert.equal(await page.getByLabel("Main navigation", { exact: true }).count(), 0);
     assert.equal(await page.locator("#chart-side-panel").count(), 0);
@@ -230,13 +225,7 @@ try {
       indicators: ["sma20", "ema20", "ema50", "bollinger", "rsi", "macd", "smc", "hunt", "patterns", "htfcisd"],
     })));
     await page.goto(base + "/chart/NVDA");
-    await page.getByRole("img", { name: /NVDA candles price chart/ }).waitFor().catch(async error => {
-      // Same GitHub-runner dev-server stall as above: reload once only when nothing errored.
-      if (errors.length) throw error;
-      console.warn("QA RETRY all-indicators", viewport.width, "page never hydrated; reloading once");
-      await page.reload();
-      await page.getByRole("img", { name: /NVDA candles price chart/ }).waitFor();
-    });
+    await page.getByRole("img", { name: /NVDA candles price chart/ }).waitFor();
     await page.waitForTimeout(1000);
     assert.deepEqual(errors, []);
     assert.equal(await page.getByText("Research could not load").count(), 0);
