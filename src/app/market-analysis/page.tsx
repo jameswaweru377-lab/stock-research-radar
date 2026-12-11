@@ -136,7 +136,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
             ? "SEC financial evidence is available as issuers complete screening. Dates refer to the latest evidence period."
             : "Stored SEC financial evidence is unavailable."}</p>}
           {view.sec && <p className={styles.message}>{snapshot?.fundamentalsSource
-            ? <>Company figures: {snapshot.fundamentalsSource}{snapshot.fundamentalsFetchedAt && <> · checked <time dateTime={snapshot.fundamentalsFetchedAt}>{snapshot.fundamentalsFetchedAt.slice(0, 10)}</time></>}. These are reported accounting facts, not advice.</>
+            ? <>Company figures: {snapshot.fundamentalsSource}{snapshot.fundamentalsFetchedAt && <> · checked <time dateTime={snapshot.fundamentalsFetchedAt}>{snapshot.fundamentalsFetchedAt.slice(0, 10)}</time></>}. These are reported accounting facts, not advice.{!!snapshot.fundamentalsWithheld&&<> {snapshot.fundamentalsWithheld.toLocaleString("en-US")} {snapshot.fundamentalsWithheld===1?"company is":"companies are"} left out of these screens because {snapshot.fundamentalsWithheld===1?"its":"their"} SEC figures look wrong this week.</>}</>
             : "SEC company figures are being prepared and refresh weekly."}</p>}
           {table.rows.length > 0 ? <div className={styles.scroll+" radar-market-table-scroll"}>
             <table className={styles.table+" radar-market-table"}>

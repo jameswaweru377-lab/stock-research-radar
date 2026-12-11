@@ -47,3 +47,7 @@ and waits six hours before trying again.
 The screener at `/market-analysis?mode=history` joins the file by ticker and adds the
 Fundamentals, Valuation and Balance sheet views and six SEC-based presets. `/screener` now
 links into these screens; the bundled 20-company filter list was removed.
+
+## Weekly data check
+
+After each weekly SEC frames download, `src/lib/market/sec-data-check.ts` checks every company's figures. Rows that break an accounting identity (negative revenue, a zero share count, current assets above total assets, current liabilities above total liabilities) are held back from SEC screens outright. Rows that are unusual but possible (revenue changing more than 20 times in a year, net income or operating cash flow more than 20 times revenue, assets far from liabilities plus equity, an unusual share count) go to one free Cloudflare Workers AI call (`@cf/meta/llama-3.1-8b-instruct-fp8-fast`, largest 25 companies, 200 output tokens) that returns a verdict code only: likely error, unsure or plausible. Only "likely error" rows are held back; if the model is unavailable they stay visible. The screener says how many companies were held back. The call runs once per weekly file, a few dozen neurons against the free 10,000 a day.

@@ -12,7 +12,9 @@ export type SecFundamentals={
  assets:number|null;liabilities:number|null;equity:number|null;
  currentAssets:number|null;currentLiabilities:number|null;
 };
-export type SecFundamentalsFile={version:1;fetchedAt:string;fiscalYear:string;balanceSheet:string;source:string;byTicker:Record<string,SecFundamentals>};
+export type SecFundamentalsFile={version:1;fetchedAt:string;fiscalYear:string;balanceSheet:string;source:string;byTicker:Record<string,SecFundamentals>;
+ /** Weekly data check (sec-data-check.ts); absent in files written before it existed. */
+ checks?:Record<string,import("./sec-data-check").DataCheck>};
 /** Values shown in the screener. Percentages are percentage points. */
 export type ScreenFundamentals={
  fiscalYear:string;revenue:number|null;netIncome:number|null;freeCashFlow:number|null;

@@ -25,7 +25,7 @@ describe("weekly SEC fundamentals file", () => {
   it("stores one file, reads it back and waits a week before refreshing", async () => {
     const { b, puts } = bucket(), env = { SEC_USER_AGENT: "Radar admin@example.com" };
     const now = new Date("2026-12-11T00:00:00Z");
-    expect(await refreshFundamentals(env, b, now, okFetch, async () => {})).toEqual({ fiscalYear: "CY2025", companies: 1200 });
+    expect(await refreshFundamentals(env, b, now, okFetch, async () => {})).toEqual({ fiscalYear: "CY2025", companies: 1200, heldBack: 0 });
     const file = await readFundamentals(b);
     expect(file?.byTicker.T0).toMatchObject({ revenue: 100, netIncome: 100 });
     expect(await refreshFundamentals(env, b, new Date("2026-12-15T00:00:00Z"), okFetch, async () => {})).toBeNull();
