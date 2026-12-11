@@ -13,10 +13,10 @@ import {momentumMetrics,passesMomentum as livePasses,momentumRules,scoreLeaders,
 const passesMomentum = (m, price, quality) => livePasses(m, price, quality, {...momentumRules, minR12_1: 0.15});
 import {buildQuality,parseFrame,parseTickers,recentQuarters} from "../src/lib/market/sec-quality.ts";
 
-const THRESHOLD_MODE = process.argv.includes("--thresholds");
+const THRESHOLD_MODE = process.argv.includes("--thresholds"), COST_MODE = process.argv.includes("--costs"), EXTENDED = THRESHOLD_MODE || COST_MODE;
 // --thresholds: pre-registered comparison of minimum 12-month gains (docs/MOMENTUM_MIN_GAIN_PREREGISTRATION.md),
 // adding the forward months Dec 2025 - Oct 2026 that no momentum test has used.
-const START = "2020-11-01", END = THRESHOLD_MODE ? new Date(Date.now() - 86400000).toISOString().slice(0, 10) : "2025-12-31", FIRST_REBALANCE = "2021-12", LAST_REBALANCE = THRESHOLD_MODE ? "2026-10" : "2025-11";
+const START = "2020-11-01", END = EXTENDED ? new Date(Date.now() - 86400000).toISOString().slice(0, 10) : "2025-12-31", FIRST_REBALANCE = "2021-12", LAST_REBALANCE = EXTENDED ? "2026-10" : "2025-11";
 export const THRESHOLDS = [0.15, 0.25, 0.30, 0.40], TEST_LAST = "2025-11", FORWARD_FIRST = "2025-12";
 const TOP = 20, JUMP_SHARE = 0.4, DRAWS = 20000, BLOCK = 3, SEED = 10122026, MIN_PRICE = 5, MIN_DOLLARS = 10_000_000;
 const SYMBOL = /^[A-Z]{1,5}(\.[A-Z])?$/;
@@ -94,8 +94,8 @@ async function loadSec(agent) {
   const headers = {"User-Agent": agent, Accept: "application/json"}, get = async url => { await sleep(150); return getJson(url, headers).catch(() => null); };
   const tickers = parseTickers(await get("https://www.sec.gov/files/company_tickers.json"));
   const quarterly = {}, annual = {};
-  for (let y = 2019; y <= 2026; y++) for (let q = 1; q <= 4; q++) { const k = `CY${y}Q${q}`; if (k > (THRESHOLD_MODE ? "CY2026Q3" : "CY2025Q3")) continue; quarterly[k] = parseFrame(await get(`https://data.sec.gov/api/xbrl/frames/us-gaap/NetIncomeLoss/USD/${k}.json`)); }
-  for (let y = 2018; y <= (THRESHOLD_MODE ? 2025 : 2024); y++) annual["CY" + y] = parseFrame(await get(`https://data.sec.gov/api/xbrl/frames/us-gaap/NetIncomeLoss/USD/CY${y}.json`));
+  for (let y = 2019; y <= 2026; y++) for (let q = 1; q <= 4; q++) { const k = `CY${y}Q${q}`; if (k > (EXTENDED ? "CY2026Q3" : "CY2025Q3")) continue; quarterly[k] = parseFrame(await get(`https://data.sec.gov/api/xbrl/frames/us-gaap/NetIncomeLoss/USD/${k}.json`)); }
+  for (let y = 2018; y <= (EXTENDED ? 2025 : 2024); y++) annual["CY" + y] = parseFrame(await get(`https://data.sec.gov/api/xbrl/frames/us-gaap/NetIncomeLoss/USD/CY${y}.json`));
   return {tickers, quarterly, annual, tickerCount: Object.keys(tickers).length, quarters: Object.values(quarterly).filter(f => f && f.size > 1500).length};
 }
 /** Profit as known at `date`: quarters ended ≥45 days before (recentQuarters), years ≥90 days after year end. */
@@ -130,9 +130,16 @@ export function runBacktest({dates, series, spy, quality}) {
     const top20 = ranked(pass).slice(0, TOP), top20NoProfit = ranked(passNoProfit).slice(0, TOP), top20NoJumps = ranked(pass.filter(e => !(e.jump > JUMP_SHARE))).slice(0, TOP);
     const avg = list => list.length ? mean(list.map(e => forward.get(e.symbol))) : null;
     const spyRet = spy[next] / spy[i] - 1;
+    let costData = null;
+    if (COST_MODE) {  // live rule: 40% minimum; returns and dollar volume for every priced stock
+      const live = ranked(pass.filter(e => e.m.r12_1 >= 0.40)).map(e => e.symbol), ret = {}, dv = {};
+      for (const [symbol, s] of series) { const c = s.c[i]; if (!(c > 0)) continue; let last = c; for (let k = i + 1; k <= next; k++) if (s.c[k] > 0) last = s.c[k]; ret[symbol] = last / c - 1;
+        let d = 0, n = 0; for (let k = i; k > i - 20 && k >= 0; k--) if (s.c[k] > 0) { d += s.c[k] * s.v[k]; n++; } dv[symbol] = n ? d / n : 0; }
+      costData = {order: live, ret, dv};
+    }
     const byThreshold = {};
     for (const t of THRESHOLDS) { const p = pass.filter(e => e.m.r12_1 >= t); byThreshold[t] = {n: p.length, top20: avg(ranked(p).slice(0, TOP)), all: avg(p)}; }
-    months.push({date, byThreshold, eligible: eligible.length, passed: pass.length, profitKnown: pass.filter(e => e.quality.profitable !== null).length,
+    months.push({date, costData, byThreshold, eligible: eligible.length, passed: pass.length, profitKnown: pass.filter(e => e.quality.profitable !== null).length,
       top20: avg(top20), allLeaders: avg(pass), top20NoProfit: avg(top20NoProfit), top20NoJumps: avg(top20NoJumps), universe: avg(eligible), spy: spyRet,
       holdings: top20.map(e => e.symbol)});
   }
@@ -150,6 +157,46 @@ export function runBacktest({dates, series, spy, quality}) {
   for (const y of Object.keys(byYear)) { const b = byYear[y], c = a => a.reduce((v, x) => v * (1 + x), 1) - 1; byYear[y] = {months: b.months, top20: c(b.top20), universe: c(b.universe), spy: c(b.spy)}; }
   const primary = summary.top20.vsUniverse;
   return {months: usable.length, verdict: primary.low > 0 ? "PASS" : "FAIL", primary, summary, byYear, monthly: usable};
+}
+
+// ---------------- trading costs (docs/TRADING_COSTS_TEST_PREREGISTRATION.md; same rules as quant/costs.py) ----------------
+export const oneWayCost = dv => (dv >= 100e6 ? 0.0005 : dv >= 20e6 ? 0.0015 : dv >= 5e6 ? 0.0030 : 0.0060) + 0.0010;
+const isRebalance = (month, variant) => variant !== "quarterly" || ["03", "06", "09", "12"].includes(month.slice(5, 7));
+export function simulateCosts(monthly, variant) {
+  let held = []; const out = [];
+  for (const mo of monthly) {
+    const d = mo.costData, month = mo.date.slice(0, 7); if (!d || d.order.length < TOP) continue;
+    const alive = held.filter(s => s in d.ret);
+    let next;
+    if (!alive.length || variant === "monthly" || (variant === "quarterly" && isRebalance(month, variant))) next = d.order.slice(0, TOP);
+    else if (variant === "quarterly") next = [...alive];
+    else { next = alive.filter(s => d.order.slice(0, 40).includes(s)); for (const s of d.order) { if (next.length >= TOP) break; if (!next.includes(s)) next.push(s); } }
+    for (const s of d.order) { if (next.length >= TOP) break; if (!next.includes(s)) next.push(s); }
+    const w = 1 / next.length, sells = held.filter(s => !next.includes(s)), buys = next.filter(s => !held.includes(s));
+    const cost = [...sells, ...buys].reduce((a, s) => a + w * oneWayCost(d.dv[s] ?? 0), 0);
+    const gross = next.reduce((a, s) => a + (d.ret[s] ?? 0), 0) / next.length;
+    out.push({month, gross, cost, net: (1 + gross) * (1 - cost) - 1, swaps: buys.length, spy: mo.spy});
+    held = next;
+  }
+  return out;
+}
+export function costReport(monthly) {
+  const periods = {test: ["2021-12", "2025-11"], forward: ["2025-12", "2026-10"]}, variants = ["monthly", "buffer", "quarterly"], summary = {};
+  for (const v of variants) {
+    const sim = simulateCosts(monthly, v); summary[v] = {};
+    for (const [name, [a, b]] of Object.entries(periods)) {
+      const rows = sim.filter(r => r.month >= a && r.month <= b); if (!rows.length) { summary[v][name] = null; continue; }
+      const net = rows.map(r => r.net), spy = rows.map((r, i) => i ? r.spy : (1 + r.spy) * 0.999 - 1), diff = net.map((x, i) => x - spy[i]);
+      const c = xs => xs.reduce((v2, x) => v2 * (1 + x), 1) - 1;
+      summary[v][name] = {months: rows.length, gross_per_month: mean(rows.map(r => r.gross)), cost_per_month: mean(rows.map(r => r.cost)), net_per_month: mean(net),
+        net_total: c(net), gross_total: c(rows.map(r => r.gross)), spy_total: c(spy), swaps_per_month: mean(rows.map(r => r.swaps)), max_drawdown: maxDrawdown(net),
+        net_vs_spy: bootstrapMean(diff), months_beating_spy: diff.filter(x => x > 0).length};
+    }
+  }
+  const beats = (v, p) => summary[v][p] && summary[v][p].net_vs_spy.mean > 0;
+  const ok = variants.filter(v => beats(v, "forward") && summary[v].test);
+  return {list: "Momentum (40% rule)", summary, real_edge_after_costs: beats("buffer", "test") && beats("buffer", "forward"),
+    recommended: ok.length ? ok.sort((a, b) => summary[b].test.net_per_month - summary[a].test.net_per_month)[0] : null};
 }
 
 /** Minimum-gain comparison: each candidate vs the current 15% rule, month by month (paired). */
@@ -191,6 +238,12 @@ if (process.argv.includes("--self-test")) {
   assert.ok(out.months > 40); assert.ok(out.monthly.every(m => m.holdings.every(s => s !== "FLAT")));
   const tr = thresholdReport(out.monthly.map(m => ({...m, date: m.date})));
   assert.ok(THRESHOLDS.every(t => t in tr.test));
+  assert.equal(oneWayCost(200e6).toFixed(4), "0.0015"); assert.equal(oneWayCost(1e6).toFixed(4), "0.0070");
+  { const order = Array.from({length: 60}, (_, i) => "S" + i), ret = Object.fromEntries(order.map(s => [s, 0.01])), dv = Object.fromEntries(order.map(s => [s, 50e6]));
+    const mk = (date, o) => ({date, spy: 0, costData: {order: o, ret, dv}});
+    const b = [...order.slice(10, 30), ...order.slice(0, 10), ...order.slice(30)];
+    assert.deepEqual(simulateCosts([mk("2024-01-31", order), mk("2024-02-29", b)], "monthly").map(r => r.swaps), [20, 10]);
+    assert.deepEqual(simulateCosts([mk("2024-01-31", order), mk("2024-02-29", b)], "buffer").map(r => r.swaps), [20, 0]); }
   console.log(`PASS: month ends, jump share, bootstrap, ${out.months} synthetic months, no flat stock picked`);
 } else {
   const outDir = process.argv[2] ?? ".";
@@ -216,6 +269,12 @@ if (process.argv.includes("--self-test")) {
   if (process.env.SEC_USER_AGENT?.includes("@")) { try { sec = await loadSec(process.env.SEC_USER_AGENT.trim()); } catch (e) { console.error("SEC unavailable: " + e.message); } }
   console.error(JSON.stringify({kept, requests, secTickers: sec?.tickerCount ?? 0, secQuarters: sec?.quarters ?? 0}));
   const result = runBacktest({dates, series, spy, quality: sec ? date => qualityAt(sec, date) : null});
+  if (COST_MODE) {
+    const cr = costReport(result.monthly);
+    await fs.mkdir(outDir, {recursive: true}); await fs.writeFile(path.join(outDir, "momentum-costs.json"), JSON.stringify({preregistration: "docs/TRADING_COSTS_TEST_PREREGISTRATION.md", ...cr}, null, 1));
+    console.log("COSTS_JSON " + JSON.stringify(cr));
+    process.exit(0);
+  }
   if (THRESHOLD_MODE) {
     const tr = thresholdReport(result.monthly);
     await fs.mkdir(outDir, {recursive: true}); await fs.writeFile(path.join(outDir, "momentum-thresholds.json"), JSON.stringify({preregistration: "docs/MOMENTUM_MIN_GAIN_PREREGISTRATION.md", ...tr, monthly: result.monthly.map(m => ({date: m.date, universe: m.universe, spy: m.spy, byThreshold: m.byThreshold}))}, null, 1));

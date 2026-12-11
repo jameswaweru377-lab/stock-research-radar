@@ -1,0 +1,43 @@
+name: Research - trading costs test
+# Manual only. Pre-registered in docs/TRADING_COSTS_TEST_PREREGISTRATION.md. Read-only downloads; deploys nothing.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ranked:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unit tests
+        run: python -m pip install -q pytest && python -m pytest -q quant/test_costs.py quant/test_phase4_test.py quant/test_phase3_test.py
+      - name: Ranked v2 after costs
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+        run: python -m quant.phase5_costs --cache cache --out research-output
+  momentum:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+      - name: Self-test
+        run: node --experimental-strip-types --no-warnings scripts/research-momentum-backtest.mjs --self-test
+      - name: Momentum after costs
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: node --experimental-strip-types --no-warnings --max-old-space-size=6144 scripts/research-momentum-backtest.mjs research-output --costs
