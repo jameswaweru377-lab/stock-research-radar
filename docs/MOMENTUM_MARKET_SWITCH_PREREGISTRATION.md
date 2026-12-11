@@ -28,3 +28,13 @@ Reported: both switch versions, months spent in Momentum, and how Momentum did v
 
 `python -m quant.phase5_costs --regime` applies the identical switch and decision rule to the Ranked v2 top 20
 (top-40 buffer, same costs), periods 2017–21 (reported), 2022–25 and Dec 2025 – Oct 2026.
+
+## Results (run once each, 11 Dec 2026)
+
+**Momentum** (run 48766943271): switching to SPY when the S&P 500 was below its 200-day average gave +52% vs +49%
+(always) in 2022–25 but −15% vs −13% in the forward months, with the same largest fall (−32%). Cash was worse.
+→ **Does not help; no switch.** Momentum vs SPY: +0.31%/month in up markets, −0.21% in down markets.
+
+**Ranked v2** (run 48767562313): switching hurt — 2022–25 +39% vs +69% (always), forward +24% vs +24%.
+Ranked actually did **better** than SPY in weak markets (+1.15%/month, beat SPY in 65% of 20 such months)
+than in strong ones (≈0). → **No switch.**

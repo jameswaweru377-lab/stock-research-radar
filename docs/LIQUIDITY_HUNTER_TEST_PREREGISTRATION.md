@@ -24,3 +24,17 @@ such bar; our chart shows one mark per pivot — both are reported, the original
   interval above zero (before costs), **and** still beat it after costs in the forward months.
 - SELL works if SELL trades do worse than the average stock in the same way (interval below zero).
 - Otherwise the chart keeps saying the marks are descriptions only, not trading signals.
+
+## Result (run once, 11 Dec 2026, run 48768620703) — the rule does not work
+
+Original rule (every bar), 10 days, vs the average stock entered the same day:
+
+| | Trades | Before costs | After 0.5% costs | 95% interval (before costs) |
+|---|---|---|---|---|
+| BUY, 2022–25 | 81,189 | +0.01% | −0.49% | −0.23% to +0.08% |
+| BUY, Dec 2025–Nov 2026 | 26,563 | −0.05% | −0.55% | −0.36% to +0.16% |
+| SELL, 2022–25 | 85,888 | −0.00% | (+0.50% worse for a seller) | −0.25% to +0.03% |
+| SELL, Dec 2025–Nov 2026 | 28,453 | +0.02% | | −0.37% to +0.27% |
+
+5- and 20-day results and the one-mark-per-swing version are the same: no edge before costs, a loss after.
+**BUY works: no. SELL works: no.** The chart keeps calling the marks descriptions, not signals.
