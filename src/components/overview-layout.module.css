@@ -1,0 +1,29 @@
+/* Overview page: four key figures, then the chart beside today's market, then holdings, attention and ranking. */
+.kpis,.main,.trio{display:grid;gap:16px;min-width:0}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
+.kpis[data-single]{grid-template-columns:minmax(0,340px)}
+.main{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:stretch}
+.main[data-single]{grid-template-columns:minmax(0,1fr)}
+.trio{display:flex;flex-wrap:wrap}
+.trio>*{flex:1 1 300px}
+.stack{display:grid;gap:16px;min-width:0}
+.body{display:grid;gap:10px;min-width:0}
+.card{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+.kpi{display:grid;gap:4px;align-content:start}
+.kpi>span,.note{color:var(--sub);font-size:13px}
+.kpi>strong{font-size:28px;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kpi a,.head a{color:var(--accent);font-size:13px}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px}
+.card h2,.head h2{font-size:17px;font-weight:600;margin:0}
+.rows{margin:0;display:grid}
+.rows>div,.rows>li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.rows dt,.rows>li>a{color:var(--sub)}
+.rows dd{margin:0;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.banner{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 14px}
+.banner p{margin:0;flex:1 1 220px}
+/* Compact period buttons under the investment chart. */
+.card :global(.studio-range){justify-content:center}
+.card :global(.studio-range) button{min-height:28px;padding:3px 9px;border:0;border-radius:6px;font-size:12px}
+.card :global(.studio-range) button[aria-pressed="false"]{background:transparent;color:var(--sub)}
+@media(max-width:1100px){.main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kpis .card{padding:12px}.kpi>strong{font-size:20px}}
