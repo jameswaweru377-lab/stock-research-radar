@@ -49,3 +49,28 @@ it("uses aligned completed observations for volume, returns and technicals", () 
   const missing = dailyMarketMetrics(bars.filter((_, i) => i !== bars.length - 3), bars, asOf, undefined, undefined);
   expect(missing).toMatchObject({ relativeVolume: null, rsi: null, beta20: null });
 });
+
+describe("SEC fundamentals screens", () => {
+  const withFacts = (symbol: string, facts: Partial<NonNullable<ScreenRow["fundamentals"]>>): ScreenRow => ({
+    ...row(symbol, 1),
+    fundamentals: { fiscalYear: "CY2025", revenue: null, netIncome: null, freeCashFlow: null, revenueGrowth: null, netMargin: null,
+      fcfMargin: null, roe: null, liabilitiesToEquity: null, currentRatio: null, marketCap: null, pe: null, ps: null, pfcf: null, ...facts },
+  });
+  it("ranks low P/E only among profitable companies with a usable market cap", () => {
+    const rows = [withFacts("CHEAP", { pe: 8, marketCap: 1e9 }), withFacts("TINY", { pe: 5, marketCap: 50e6 }),
+      withFacts("PRICY", { pe: 40, marketCap: 5e9 }), withFacts("LOSS", { pe: null, marketCap: 2e9 }), withFacts("FAIR", { pe: 12, marketCap: 2e9 })];
+    const query = parseMarketQuery({ list: "value" });
+    expect(query.view).toBe("valuation");
+    expect(screenMarket(rows, query).rows.map(r => r.symbol)).toEqual(["CHEAP", "FAIR"]);
+  });
+  it("requires growth, profit and cash flow together for profitable growth", () => {
+    const rows = [withFacts("GROW", { revenueGrowth: 30, netMargin: 10, freeCashFlow: 5e6 }),
+      withFacts("BURN", { revenueGrowth: 80, netMargin: -20, freeCashFlow: -5e6 }),
+      withFacts("SLOW", { revenueGrowth: 3, netMargin: 25, freeCashFlow: 9e6 }), row("NONE", 2)];
+    expect(screenMarket(rows, parseMarketQuery({ list: "profitable-growth" })).rows.map(r => r.symbol)).toEqual(["GROW"]);
+  });
+  it("sorts valuation columns with missing filings last", () => {
+    const rows = [withFacts("B", { marketCap: 2e9 }), row("Z", 1), withFacts("A", { marketCap: 9e9 })];
+    expect(screenMarket(rows, parseMarketQuery({ view: "valuation", sort: "cap" })).rows.map(r => r.symbol)).toEqual(["A", "B", "Z"]);
+  });
+});

@@ -1,7 +1,9 @@
 import type { MarketDiscoveryRow } from "./market-discovery";
 import type { IssuerScreenRecord } from "./market-wide-research";
+import type { ScreenFundamentals } from "../market/sec-fundamentals";
 
-export type ScreenRow = MarketDiscoveryRow & { financial?: IssuerScreenRecord };
+/** `fundamentals` holds SEC annual facts joined by ticker (see sec-fundamentals.ts). */
+export type ScreenRow = MarketDiscoveryRow & { financial?: IssuerScreenRecord; fundamentals?: ScreenFundamentals };
 type Metric = (row: ScreenRow) => number | null | undefined;
 type Format = "money" | "compact-money" | "number" | "percent" | "multiple";
 type Column = { label: string; format: Format; read: Metric };
@@ -25,9 +27,19 @@ export const columns = {
   earnings: { label: "Annual earnings growth", format: "percent", read: row => row.financial?.profitGrowth },
   fcf: { label: "Free cash flow", format: "compact-money", read: row => row.financial?.freeCashFlow },
   debt: { label: "Debt / assets", format: "percent", read: row => row.financial?.debtToAssets },
-  cap: { label: "Market cap", format: "compact-money", read: missing },
-  pe: { label: "P/E", format: "multiple", read: missing },
-  ps: { label: "P/S", format: "multiple", read: missing },
+  cap: { label: "Market cap (est.)", format: "compact-money", read: row => row.fundamentals?.marketCap },
+  pe: { label: "P/E", format: "multiple", read: row => row.fundamentals?.pe },
+  ps: { label: "P/S", format: "multiple", read: row => row.fundamentals?.ps },
+  pfcf: { label: "P/FCF", format: "multiple", read: row => row.fundamentals?.pfcf },
+  sales: { label: "Annual revenue", format: "compact-money", read: row => row.fundamentals?.revenue },
+  salesGrowth: { label: "Revenue growth", format: "percent", read: row => row.fundamentals?.revenueGrowth },
+  profit: { label: "Net income", format: "compact-money", read: row => row.fundamentals?.netIncome },
+  netMargin: { label: "Net margin", format: "percent", read: row => row.fundamentals?.netMargin },
+  secFcf: { label: "Free cash flow", format: "compact-money", read: row => row.fundamentals?.freeCashFlow },
+  fcfMargin: { label: "FCF margin", format: "percent", read: row => row.fundamentals?.fcfMargin },
+  roe: { label: "Return on equity", format: "percent", read: row => row.fundamentals?.roe },
+  leverage: { label: "Liabilities / equity", format: "multiple", read: row => row.fundamentals?.liabilitiesToEquity },
+  current: { label: "Current ratio", format: "multiple", read: row => row.fundamentals?.currentRatio },
   yield: { label: "Dividend yield", format: "percent", read: missing },
   payout: { label: "Payout ratio", format: "percent", read: missing },
   extended: { label: "Extended price", format: "money", read: missing },
@@ -36,12 +48,14 @@ export const columns = {
 } satisfies Record<string, Column>;
 
 export type ColumnKey = keyof typeof columns;
-type View = { label: string; columns: readonly ColumnKey[]; note?: string; financial?: boolean };
+type View = { label: string; columns: readonly ColumnKey[]; note?: string; financial?: boolean; sec?: boolean };
 export const views = {
   overview: { label: "Overview", columns: ["price", "change", "volume", "relvol", "dollars", "spy"] },
   performance: { label: "Performance", columns: ["price", "change", "week", "month", "spy"] },
   technicals: { label: "Technicals", columns: ["price", "rsi", "atr", "high", "low", "beta"] },
-  valuation: { label: "Valuation", columns: ["price", "cap", "pe", "ps"], note: "Comparable share counts and valuation multiples are unavailable in the daily market feed." },
+  fundamentals: { label: "Fundamentals", columns: ["price", "sales", "salesGrowth", "netMargin", "fcfMargin", "roe"], sec: true },
+  valuation: { label: "Valuation", columns: ["price", "cap", "pe", "ps", "pfcf"], sec: true, note: "Multiples use the last completed close and the company's latest full-year SEC filing. Market cap is an estimate from diluted weighted-average shares. A loss or negative cash flow leaves the multiple blank." },
+  health: { label: "Balance sheet", columns: ["price", "leverage", "current", "secFcf", "profit"], sec: true },
   dividends: { label: "Dividends", columns: ["price", "yield", "payout"], note: "Verified market-wide dividends and payout ratios are unavailable." },
   profitability: { label: "Profitability", columns: ["revenue", "earnings", "fcf", "debt"], financial: true },
   statements: { label: "Financial statements", columns: ["revenue", "earnings", "debt", "fcf"], financial: true },
@@ -59,6 +73,17 @@ export const presets = {
   beta: { label: "High beta", preferred: "technicals", metric: "beta", include: row => (row.metrics?.beta20 ?? 0) > 1 },
   overbought: { label: "Overbought", preferred: "technicals", metric: "rsi", include: row => (row.metrics?.rsi ?? 0) >= 70 },
   oversold: { label: "Oversold", preferred: "technicals", metric: "rsi", asc: true, include: row => (row.metrics?.rsi ?? 100) <= 30 },
+  "profitable-growth": { label: "Profitable growth", preferred: "fundamentals", metric: "salesGrowth",
+    include: row => (row.fundamentals?.revenueGrowth ?? 0) >= 15 && (row.fundamentals?.netMargin ?? 0) > 0 && (row.fundamentals?.freeCashFlow ?? 0) > 0 },
+  value: { label: "Low P/E", preferred: "valuation", metric: "pe", asc: true,
+    include: row => (row.fundamentals?.pe ?? 0) > 0 && (row.fundamentals?.pe ?? 0) <= 15 && (row.fundamentals?.marketCap ?? 0) >= 300e6 },
+  "cash-machines": { label: "High free-cash-flow margin", preferred: "fundamentals", metric: "fcfMargin",
+    include: row => (row.fundamentals?.fcfMargin ?? 0) >= 20 && (row.fundamentals?.revenue ?? 0) >= 100e6 },
+  quality: { label: "High return on equity", preferred: "fundamentals", metric: "roe",
+    include: row => (row.fundamentals?.roe ?? 0) >= 20 && (row.fundamentals?.liabilitiesToEquity ?? Infinity) <= 2 },
+  "low-debt": { label: "Strong balance sheet", preferred: "health", metric: "current",
+    include: row => (row.fundamentals?.currentRatio ?? 0) >= 2 && (row.fundamentals?.liabilitiesToEquity ?? Infinity) <= 0.5 },
+  "large-cap": { label: "Largest companies", preferred: "valuation", metric: "cap" },
   penny: { label: "Under $5", metric: "price", asc: true, include: row => row.latestClose !== null && row.latestClose < 5 },
   "pre-gainers": { label: "Pre-market gainers", preferred: "hours", unavailable: "Verified pre-market rankings are unavailable." },
   "pre-losers": { label: "Pre-market losers", preferred: "hours", unavailable: "Verified pre-market rankings are unavailable." },

@@ -3,6 +3,7 @@ import {MARKET_PAGE_SIZE,pageMarketListings,parseListingSort,defaultListingSort}
 import {screenMarket,parseMarketQuery} from "../../src/lib/studio/market-screener";
 import type {SnapshotMeta,SnapshotRow,SnapshotSymbolRow} from "../../src/lib/market/listing-snapshot";
 import type {SecListingAssociation} from "../../src/lib/sec/discovery-catalog-data";
+import {screenFundamentals,type SecFundamentalsFile} from "../../src/lib/market/sec-fundamentals";
 const key="market-listings-v1";
 const maxObject=16*1024*1024;
 // Minimal structural interface permits deterministic tests without a cloud binding.
@@ -86,7 +87,7 @@ export async function repairSnapshotAssociations(bucket:SnapshotBucket,head:Head
  const {bytes,metadata}=encodeSnapshot(meta,updated);
  return {meta,stored:!!await bucket.put(key,bytes,{customMetadata:metadata,onlyIf:{etagMatches:head.etag}})};
 }
-export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,secEnabled=true){
+export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,secEnabled=true,fundamentals:SecFundamentalsFile|null=null){
  const head=await readHead(bucket);if(!head)return null;
  const {index,read}=await readIndex(bucket,head),{meta,pages,all}=index;
  if(params.get("mode")==="movers"){
@@ -111,7 +112,9 @@ export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,
  const q=(params.get("q")??"").trim().slice(0,80);const requested=Number(params.get("page")??1);
  if(params.get("mode")==="history"){
   const raw=Object.fromEntries(params);const rows=await read<SnapshotRow[]>(all);
-  return {...meta,table:screenMarket(rows.map(r=>r.screen),parseMarketQuery(raw))};
+  // SEC annual facts join by ticker; multiples use this generation's completed close.
+  const screen=fundamentals?rows.map(r=>({...r.screen,fundamentals:screenFundamentals(fundamentals.byTicker[r.symbol],fundamentals.fiscalYear,r.screen.latestClose)})):rows.map(r=>r.screen);
+  return {...meta,...(fundamentals?{fundamentalsSource:fundamentals.source,fundamentalsFetchedAt:fundamentals.fetchedAt}:{}),table:screenMarket(screen,parseMarketQuery(raw))};
  }
  const sort=parseListingSort(params.get("by"),params.get("dir")),custom=sort.key!==defaultListingSort.key||sort.asc!==defaultListingSort.asc;
  if(q||custom){const rows=await read<SnapshotRow[]>(all);const result=pageMarketListings(rows.map(listing),q,requested,sort);return {...meta,rows:result.rows,page:result.page,pages:result.pages,matches:result.total,sort};}

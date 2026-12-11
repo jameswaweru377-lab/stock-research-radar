@@ -6,6 +6,7 @@ import {buildExtended,backfillExtended,readExtended,readAlertSnapshot} from "./e
 import {buildMomentum,readMomentum} from "./momentum";
 import {readEarnings,refreshEarnings} from "./momentum-earnings";
 import {ewomFor,readEwom,readEwomList} from "./ewom";
+import {readFundamentals,refreshFundamentals} from "./fundamentals";
 import {isPhase,isSnapshotPhase} from "../../src/lib/market/extended-listings";
 import {lastCompletedSipSession} from "../../src/lib/studio/market-session";
 type Bindings=Env & {LISTINGS:SnapshotBucket};
@@ -35,7 +36,8 @@ export async function refresh(env:Bindings,now=new Date()){
 const worker = {
  async scheduled(controller:{scheduledTime:number},env:Bindings){const now=new Date(controller.scheduledTime);await refresh(env,now);try{const result=await buildExtended(env,env.LISTINGS,now)??await backfillExtended(env,env.LISTINGS,now);if(result)console.info("extended listings",result);}catch(error){console.error("extended listings refresh failed",error instanceof Error?error.message:"Unknown error");}
   try{const result=await buildMomentum(env,env.LISTINGS,now);if(result)console.info("momentum leaders",result);}catch(error){console.error("momentum leaders failed",error instanceof Error?error.message:"Unknown error");}
-  try{const file=await readMomentum(env.LISTINGS);if(file){const result=await refreshEarnings(env,env.LISTINGS,file.rows.map(r=>r.symbol),now);if(result?.updated)console.info("momentum earnings",result);}}catch(error){console.error("momentum earnings failed",error instanceof Error?error.message:"Unknown error");}},
+  try{const file=await readMomentum(env.LISTINGS);if(file){const result=await refreshEarnings(env,env.LISTINGS,file.rows.map(r=>r.symbol),now);if(result?.updated)console.info("momentum earnings",result);}}catch(error){console.error("momentum earnings failed",error instanceof Error?error.message:"Unknown error");}
+  try{const result=await refreshFundamentals(env,env.LISTINGS,now);if(result)console.info("sec fundamentals",result);}catch(error){console.error("sec fundamentals failed",error instanceof Error?error.message:"Unknown error");}},
  async fetch(request:Request,env:Bindings){
   const url=new URL(request.url);
   if(url.pathname==="/refresh"&&request.method==="POST"){
@@ -52,7 +54,7 @@ const worker = {
   }
   if(url.pathname!=="/listings"||request.method!=="GET")return json({status:"not found"},404);
   if(!authorized(request,env.MARKET_LISTINGS_HEALTH_TOKEN))return json({status:"unauthorized"},401);
-  try{const result=(isPhase(url.searchParams.get("mode"))?await readExtended(env.LISTINGS,url.searchParams):await readSnapshot(env.LISTINGS,url.searchParams,secAssociationsEnabled(env)));return result?json(result):json({status:"unavailable"},503);}
+  try{const result=(isPhase(url.searchParams.get("mode"))?await readExtended(env.LISTINGS,url.searchParams):await readSnapshot(env.LISTINGS,url.searchParams,secAssociationsEnabled(env),url.searchParams.get("mode")==="history"?await readFundamentals(env.LISTINGS).catch(()=>null):null));return result?json(result):json({status:"unavailable"},503);}
   catch{return json({status:"unavailable"},503);}
  }
 };
@@ -77,7 +79,9 @@ export class ListingsReader extends WorkerEntrypoint<Bindings>{
   if(url.pathname==="/momentum"&&request.method==="GET"){try{const result=await readMomentum(this.env.LISTINGS);if(!result)return json({status:"preparing"},503);const earnings=await readEarnings(this.env.LISTINGS);
    return json(earnings?{...result,earningsSource:"Estimated from each company's past earnings releases (SEC 8-K item 2.02), checked weekly",rows:result.rows.map(r=>({...r,earnings:earnings.bySymbol[r.symbol]??null}))}:result);}catch{return json({status:"preparing"},503);}}
   if(url.pathname!=="/listings"||request.method!=="GET")return json({status:"not found"},404);
-  try{const result=(isPhase(url.searchParams.get("mode"))?await readExtended(this.env.LISTINGS,url.searchParams):await readSnapshot(this.env.LISTINGS,url.searchParams,secAssociationsEnabled(this.env)));return result?json(result):json({status:"preparing"},503);}
+  try{
+   const history=url.searchParams.get("mode")==="history",fundamentals=history?await readFundamentals(this.env.LISTINGS).catch(()=>null):null;
+   const result=(isPhase(url.searchParams.get("mode"))?await readExtended(this.env.LISTINGS,url.searchParams):await readSnapshot(this.env.LISTINGS,url.searchParams,secAssociationsEnabled(this.env),fundamentals));return result?json(result):json({status:"preparing"},503);}
   catch{return json({status:"preparing"},503);}
  }
 }
