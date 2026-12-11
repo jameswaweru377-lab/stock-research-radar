@@ -52,7 +52,14 @@ export type SignalEvent = {
   type: "order" | "buy" | "sell" | "tp1" | "tp2" | "tp3" | "stop" | "breakeven" | "cancel" | "reversal";
   index: number; timestamp: string; dir: 1 | -1; id: number; price: number; note: string; r?: number;
 };
-export type Setup = { id: number; dir: 1 | -1; index: number; entry: number; stop: number; tp1: number; tp2: number; tp3: number; score: number; tags: string; market: boolean; entrySource: string; stopSource: string; tp3Source: string };
+export type Zone = { top: number; bottom: number; from: number; kind: string };
+export type Setup = {
+  id: number; dir: 1 | -1; index: number; entry: number; stop: number; tp1: number; tp2: number; tp3: number; score: number; tags: string; market: boolean; entrySource: string; stopSource: string; tp3Source: string;
+  /** The HTF level that was swept and the bar it was formed on. */ swept?: { price: number; bar: number };
+  /** The extreme printed after the sweep (the structure anchor). */ extreme?: { price: number; bar: number };
+  /** The PD array the entry comes from, and other arrays found. */ zone?: Zone | null; cisd?: { price: number; bar: number } | null;
+};
+export type HtfCandle = { o: number; h: number; l: number; c: number; start: number; startTime: string; sweptHigh: boolean; sweptLow: boolean; live: boolean };
 export type Stage = "Waiting for an HTF trigger" | "Building a setup" | "Limit order waiting" | "Position open";
 export type Result = {
   events: SignalEvent[]; setups: Setup[]; htfMinutes: number | "D" | "W" | "M"; bias: 1 | 0 | -1; stage: Stage; next: string;
@@ -61,9 +68,30 @@ export type Result = {
   open: { dir: 1 | -1; entry: number; stop: number; tp1: number; tp2: number; tp3: number; be: boolean } | null;
   pending: { dir: 1 | -1; entry: number; stop: number } | null;
   stats: { trades: number; wins: number; losses: number; netR: number; avgR: number; profitFactor: number | null; last10: boolean[] };
+  /** Recent HTF candles (oldest first); the last one is still forming. */
+  htfCandles: HtfCandle[];
+  /** Latest HTF change in state of delivery: an HTF close through the open of the last opposite run. */
+  htfCisd: { dir: 1 | -1; price: number; candle: number } | null;
+  /** When the forming HTF candle closes (ms since epoch), when it can be known. */
+  htfCloseAt: number | null;
+  /** High and low of the last closed HTF candle. */
+  prevHtf: { h: number; l: number; hb: number; lb: number } | null;
+  /** Plain-English panel lines, as TradingView's Sweep CISD dashboard shows them. */
+  detail: { stage: string; next: string; lastEvent: string };
+  config: { model: string; entry: string; stop: string; filters: string; pair: string };
+  trade: { dir: 1 | -1; entry: number; stop: number; tp1: number; tp2: number; tp3: number; be: boolean; hit1: boolean; hit2: boolean; rr1: number; slPct: number } | null;
+  pendingDetail: { dir: 1 | -1; entry: number; stop: number; tp1: number; barsLeft: number; since: number } | null;
+  /** Bars the engine ran on, so bar indexes can be turned into "bars ago". */
+  size: number;
+  /** Untaken HTF highs (buy-side) and lows (sell-side) with the bar that formed them. */
+  liquidity: { price: number; bar: number; side: "buy" | "sell" }[];
+  /** Swept extremes, drawn while intact: `to` is the bar that traded through, or null while it holds. Up to 30. */
+  sweptExtremes: { price: number; from: number; to: number | null; dir: 1 | -1 }[];
 };
 
 type Htf = { o: number; h: number; l: number; c: number; b: number; hb: number; lb: number };
+const familyName: Record<string, string> = { ob: "Order Block", fvg: "FVG", ifvg: "IFVG", brk: "Breaker", uni: "Unicorn" };
+const stopName: Record<StopAt, string> = { piv: "Sweep extreme", ob: "Order Block", cross: "Crossed candle", fvg: "FVG", ifvg: "IFVG", brk: "Breaker" };
 type Liq = { p: number; b: number; idx: number };
 type Trig = { on: boolean; lvl: number; lvlBar: number; anchor: number };
 type Ctx = {
@@ -366,7 +394,13 @@ export function computeHtfSweepCisd(bars: readonly ChartBar[], seconds: number, 
       const score = (t.obX ? 15 : 0) + (t.fvg ? 15 : 0) + (t.ifvg ? 15 : 0) + (t.brk ? 15 : 0) + (uni ? 10 : 0) + (bias === d ? 10 : 0) + (pdGood ? 10 : 0);
       const fresh = tr.dir === -d && tr.bar === i, acc = d !== tr.dir && d !== pendDir && !fresh;
       t.active = false;
-      return { d, en: d * en, sl: d * sl, tp1: d * tp1, tp2: d * tp2, tp3: d * tp3, score, tags, market, acc, entrySource: market ? (o.entryMode === "Market" ? "Market" : "Market (limit already traded)") : entryNames[o.entryAt], stopSource, tp3Source };
+      const real = (v: number) => d * v;
+      const box = (top: number, bot: number, from: number, kind: string): Zone | null => na(top) || na(bot) || na(from) ? null : { top: Math.max(real(top), real(bot)), bottom: Math.min(real(top), real(bot)), from, kind };
+      const zone = entryFam === "ob" ? (t.obX ? box(t.kHigh, t.kLow, t.kStart, "Order Block") : null) : entryFam === "fvg" ? (t.fvg ? box(t.fvgTop, t.fvgBot, t.fvgBar - 1, "FVG") : null)
+        : entryFam === "ifvg" ? (t.ifvg ? box(t.ifTop, t.ifBot, t.ifBar, "IFVG") : null) : entryFam === "brk" ? (t.brk ? box(t.brTop, t.brBot, t.brBar, "Breaker") : null)
+        : (uni ? box(uTop, Math.max(t.brBot, t.fvgBot), Math.min(t.brBar, t.fvgBar - 1), "Unicorn") : null);
+      const place = { swept: { price: real(t.level), bar: t.levelBar }, extreme: { price: real(t.ext), bar: t.extBar }, zone, cisd: !na(t.kOpen) && !na(t.kStart) ? { price: real(t.kOpen), bar: t.kStart } : null };
+      return { d, en: d * en, sl: d * sl, tp1: d * tp1, tp2: d * tp2, tp3: d * tp3, score, tags, market, acc, entrySource: market ? (o.entryMode === "Market" ? "Market" : "Market (limit already traded)") : entryNames[o.entryAt], stopSource, tp3Source, place };
     };
     const bp = tryCtx(bull), sp = tryCtx(bear);
     if (bp?.acc && sp?.acc) {
@@ -384,7 +418,7 @@ export function computeHtfSweepCisd(bars: readonly ChartBar[], seconds: number, 
       if (tr.dir === 0) {
         const id = ++orderSeq; last = { dir: d, index: i, score: sig.score };
         const risk = d * (sig.en - sig.sl);
-        const setup: Setup = { id, dir: d, index: i, entry: sig.en, stop: sig.sl, tp1: sig.tp1, tp2: sig.tp2, tp3: sig.tp3, score: sig.score, tags: sig.tags, market: sig.market, entrySource: sig.entrySource, stopSource: sig.stopSource, tp3Source: sig.tp3Source };
+        const setup: Setup = { id, dir: d, index: i, entry: sig.en, stop: sig.sl, tp1: sig.tp1, tp2: sig.tp2, tp3: sig.tp3, score: sig.score, tags: sig.tags, market: sig.market, entrySource: sig.entrySource, stopSource: sig.stopSource, tp3Source: sig.tp3Source, ...sig.place };
         if (sig.market && risk > 0) {
           tr.dir = d; tr.entry = sig.en; tr.sl = sig.sl; tr.tp1 = sig.tp1; tr.tp2 = sig.tp2; tr.tp3 = sig.tp3; tr.risk = Math.abs(sig.en - sig.sl); tr.bar = i; tr.id = id; tr.hit1 = tr.hit2 = tr.hit3 = tr.be = false;
           emit(d === 1 ? "buy" : "sell", i, d, id, sig.en, sig.entrySource); setups.push(setup);
@@ -400,7 +434,56 @@ export function computeHtfSweepCisd(bars: readonly ChartBar[], seconds: number, 
   const active = bull.active || bear.active;
   const stage: Stage = tr.dir !== 0 ? "Position open" : pendDir !== 0 ? "Limit order waiting" : active ? "Building a setup" : "Waiting for an HTF trigger";
   const c0 = bull.active ? bull : bear.active ? bear : null;
+  const fmtP = (p: number) => (Math.abs(p) < 1 ? p.toFixed(4) : p.toFixed(2));
+  const htfLabel = typeof htfSpec === "number" ? (htfSpec >= 60 ? htfSpec / 60 + "h" : htfSpec + "m") : htfSpec;
+  const ltfLabel = seconds < 60 ? seconds + "s" : seconds < 3600 ? seconds / 60 + "m" : seconds < 86400 ? seconds / 3600 + "h" : seconds < 604800 ? "D" : seconds < 2592000 ? "W" : "M";
+  // HTF candles (closed + forming) with sweep flags, and the latest HTF CISD across them.
+  const all: Htf[] = cur ? [...htfs, cur] : [...htfs];
+  const htfCandles: HtfCandle[] = all.slice(-9).map((q, k, arr) => {
+    const gi = all.length - arr.length + k, prev = all[gi - 1];
+    return { o: q.o, h: q.h, l: q.l, c: q.c, start: q.b, startTime: bars[q.b]?.timestamp ?? "", sweptHigh: !!prev && q.h > prev.h, sweptLow: !!prev && q.l < prev.l, live: q === cur };
+  });
+  let htfCisd: Result["htfCisd"] = null, downOpen = NA, upOpen = NA;
+  all.forEach((q, k) => {
+    if (q.c < q.o) { if (k === 0 || !(all[k - 1].c < all[k - 1].o)) downOpen = q.o; }
+    else if (q.c > q.o) { if (k === 0 || !(all[k - 1].c > all[k - 1].o)) upOpen = q.o; }
+    if (!na(downOpen) && q.c > downOpen && q.c > q.o) { htfCisd = { dir: 1, price: downOpen, candle: k - all.length }; downOpen = NA; }
+    else if (!na(upOpen) && q.c < upOpen && q.c < q.o) { htfCisd = { dir: -1, price: upOpen, candle: k - all.length }; upOpen = NA; }
+  });
+  const lastTs = n ? ts[n - 1] : NaN;
+  const htfCloseAt = !n ? null : typeof htfSpec === "number" ? (bucket(lastTs, htfSpec) + 1) * htfSpec * 60_000 : htfSpec === "D" ? (Math.floor(lastTs / DAY) + 1) * DAY : null;
+  const prevHtfC = htfs.at(-1);
+  const evName = (e: SignalEvent) => e.type === "order" ? e.note : e.type === "buy" ? "Long filled" : e.type === "sell" ? "Short filled" : e.type === "tp1" || e.type === "tp2" ? e.note + " hit"
+    : e.type === "tp3" ? "TP3 hit " + (e.r ?? 0).toFixed(1) + "R" : e.type === "stop" ? e.note + " " + (e.r ?? 0).toFixed(1) + "R" : e.type === "breakeven" ? "Stop moved to entry"
+    : e.type === "cancel" ? "Order cancelled · " + e.note : "Reversed " + (e.r ?? 0).toFixed(1) + "R";
+  const lastE = events.at(-1);
+  const waitingFor = familyName[entryFam];
+  const stageText = tr.dir !== 0 ? (tr.dir === 1 ? "Long open @ " : "Short open @ ") + fmtP(tr.entry)
+    : pendDir !== 0 ? (pendDir === 1 ? "Buy" : "Sell") + " limit @ " + fmtP(pendEntry)
+    : c0 ? (c0.dir === 1 ? "Sell-side swept @ " : "Buy-side swept @ ") + fmtP(c0.dir * c0.level) + " → " + (c0.dir === 1 ? "long" : "short") + " setup"
+    : "Waiting for an HTF sweep";
+  const nextText = tr.dir !== 0 ? (!tr.hit1 ? "TP1 @ " + fmtP(tr.tp1) + " or SL @ " + fmtP(tr.sl) : !tr.hit2 ? "TP2 @ " + fmtP(tr.tp2) : "TP3 @ " + fmtP(tr.tp3))
+    : pendDir !== 0 ? "Fill, or cancel in " + Math.max(0, o.pendExpiry - (n - 1 - pendBar)) + " bars"
+    : c0 ? "Waiting: " + waitingFor : "Sweep of an HTF high or low";
+  const sweptExtremes: Result["sweptExtremes"] = [];
+  for (const st of setups.slice(-30)) {
+    if (!st.extreme || na(st.extreme.price) || na(st.extreme.bar)) continue;
+    let to: number | null = null;
+    for (let q = st.extreme.bar + 1; q < n; q++) if (st.dir === 1 ? L[q] < st.extreme.price : H[q] > st.extreme.price) { to = q; break; }
+    sweptExtremes.push({ price: st.extreme.price, from: st.extreme.bar, to, dir: st.dir });
+  }
   return {
+    size: n, sweptExtremes,
+    liquidity: [...liqH.map(q => ({ price: q.p, bar: q.b, side: "buy" as const })), ...liqL.map(q => ({ price: q.p, bar: q.b, side: "sell" as const }))],
+    htfCandles, htfCisd, htfCloseAt,
+    prevHtf: prevHtfC ? { h: prevHtfC.h, l: prevHtfC.l, hb: prevHtfC.hb, lb: prevHtfC.lb } : null,
+    detail: { stage: stageText, next: nextText, lastEvent: lastE ? evName(lastE) + " (" + (n - 1 - lastE.index) + ")" : "None yet" },
+    config: {
+      model: waitingFor + " - " + entryNames[o.entryAt], entry: o.entryMode, stop: o.slMode + " - " + stopName[o.stopAt],
+      filters: o.biasOnly || o.pdMode !== "Off" || o.maxPerDay > 0 || o.firstSweepPerDay ? "On" : "Open", pair: ltfLabel + " → " + htfLabel,
+    },
+    trade: tr.dir === 0 ? null : { dir: tr.dir, entry: tr.entry, stop: tr.sl, tp1: tr.tp1, tp2: tr.tp2, tp3: tr.tp3, be: tr.be, hit1: tr.hit1, hit2: tr.hit2, rr1: safeDiv(Math.abs(tr.tp1 - tr.entry), tr.risk), slPct: safeDiv(Math.abs(tr.entry - tr.sl), tr.entry) * 100 },
+    pendingDetail: pendDir === 0 ? null : { dir: pendDir, entry: pendEntry, stop: pendSL, tp1: pendTP1, barsLeft: Math.max(0, o.pendExpiry - (n - 1 - pendBar)), since: pendBar },
     events, setups, htfMinutes: htfSpec, bias, stage, last,
     next: stage === "Position open" ? "Manage the open trade (TP1, stop, break-even)" : stage === "Limit order waiting" ? "Wait for the limit to fill or cancel" : c0 ? (c0.dir === 1 ? "Sell-side swept: looking for a long setup" : "Buy-side swept: looking for a short setup") : "Wait for a sweep of an HTF high or low",
     levels: { highs: liqH.map(q => q.p), lows: liqL.map(q => q.p) },

@@ -33,7 +33,8 @@ import {arrangements,canonicalInterval,defaultAppearance,isLightColor,parseChart
 import {validCryptoPair,cryptoIntervals} from "../lib/market/crypto-market";
 import {chartGroups,parseBars} from "../lib/market/chart-intervals";
 import {computeHtfSweepCisd} from "../lib/market/htf-sweep-cisd";
-import {HtfCisdMarks,HtfCisdDashboard,intervalSeconds} from "./htf-cisd-overlay";
+import {HtfCisdMarks,HtfCisdDashboard,HtfCandlePanel,intervalSeconds} from "./htf-cisd-overlay";
+import {useEngineHistory} from "./use-engine-history";
 
 const patternCode:Record<string,string>={"Doji":"D","Hammer":"H","Shooting Star":"SS","Bullish Engulfing":"BE","Bearish Engulfing":"BE","Morning Star":"MS","Evening Star":"ES"};
 const modes=[["candles","Candles"],["bars","OHLC bars"],["line","Line"],["area","Area"],["heikin","Heikin-Ashi"]] as const;
@@ -75,6 +76,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const toggleSide=()=>setShowSymbols(v=>!v);
  const [tool,setTool]=useState<Tool>("crosshair"),[drawings,setDrawings]=useState<Drawing[]>([]),[draft,setDraft]=useState<Drawing|null>(null),[textDraft,setTextDraft]=useState<{point:ChartPoint;x:number;y:number}|null>(null),[storageReady,setStorageReady]=useState(false);
  const textInput=useRef<HTMLInputElement>(null);
+ const [htfCollapsed,setHtfCollapsed]=useState<boolean|null>(null);
  // The chart grabs focus on the same click that opens the note box, so focus the box just after that click.
  useEffect(()=>{if(!textDraft)return;const timer=setTimeout(()=>textInput.current?.focus(),80);return()=>clearTimeout(timer);},[textDraft]);
  const [goTo,setGoTo]=useState("");
@@ -149,7 +151,8 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const patternHistory=useMemo(()=>candlePatternHistory(patternBars),[patternBars]);
  const htfOn=selected.includes("htfcisd");
  const htfSeconds=intervalSeconds(interval);
- const htfBars=htfOn?studyBars:noBars;
+ const engineHistory=useEngineHistory(symbol,canonicalInterval(interval),adjusted===false?"raw":"split",studyBars,htfOn&&fullWorkspace&&!replay);
+ const htfBars=htfOn?engineHistory.bars:noBars,htfPrefix=htfOn?engineHistory.prefix:0;
  const htfRaw=useMemo(()=>computeHtfSweepCisd(htfBars,htfSeconds),[htfBars,htfSeconds]);
  const htf=htfOn?htfRaw:null;
  const hunts=useMemo(()=>liquidityHunts(studyBars),[studyBars]);
@@ -259,7 +262,9 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const plottedLevels=mapEnabled&&levelsOn&&mapCurrent?mapLevels.filter(level=>inPricePane(level.price)):[];
  const shownLevels=visualLast?visibleMapLevels(plottedLevels,visualLast.close,y,top,priceBottom,sessionReference!==null?[y(sessionReference)]:[]):[];
  const vwapValue=mapCurrent&&active&&vwap?vwap.values.get(Date.parse(active.timestamp))??(active===last&&vwap.values.size&&Math.max(...vwap.values.keys())<=Date.parse(active.timestamp)?vwap.value:null):null;
- const step=(right-left)/(view.slots+(fullWorkspace?5:0)),x=(i:number)=>left+(i+view.leadingBlank+.5)*step;
+ // The Sweep CISD HTF candle panel sits in empty space right of the last bar, as on TradingView.
+ const htfPanel=Boolean(htf&&fullWorkspace&&width>=700&&visible.length&&visible[visible.length-1]?.timestamp===rendered[rendered.length-1]?.timestamp);
+ const step=(right-left)/(view.slots+(fullWorkspace?(htfPanel?22:5):0)),x=(i:number)=>left+(i+view.leadingBlank+.5)*step;
  // Structure and liquidity-hunt words collide on busy charts: newest labels win, older overlapping words are hidden (lines stay).
  const shownLabels=placeLabels([
   ...huntMarks.slice().reverse().map(h=>{const bar=visible[h.at],up=h.direction==="up",tip=up?y(bar.low)+8:y(bar.high)-8;return {key:"hunt"+h.reclaim.timestamp,x:x(h.at),y:Math.max(top+10,Math.min(priceBottom-4,up?tip+20:tip-12)),width:textWidth("Sweep ↑")};}),
@@ -435,8 +440,9 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
       {mapEnabled&&vwapOn&&vwap&&<path d={linePath(visible.map(b=>vwap.values.get(Date.parse(b.timestamp))??null),0,visible.length,x,y)} fill="none" stroke="#36b9d2" strokeWidth="1.2" pointerEvents="none"/>}
       {plottedLevels.map(level=><line key={level.label} x1={left} x2={right} y1={y(level.price)} y2={y(level.price)} stroke="#94a3b8" strokeWidth="1" strokeDasharray="4 5" opacity=".65" pointerEvents="none"/>)}
       {overlaySeries.map(s=><path key={s.label} d={linePath(s.values,studyStart,studyEnd,x,y)} fill="none" stroke={s.color} strokeWidth="1.4" strokeDasharray={s.dash}/>)}
-      {htf&&<HtfCisdMarks result={htf} offset={studyStart} count={visible.length} x={x} y={y} left={left} right={right} top={top} bottom={priceBottom}/>}
-      {htf&&<HtfCisdDashboard result={htf} x={right-8} y={top+8}/>}
+      {htf&&<HtfCisdMarks result={htf} offset={studyStart+htfPrefix} count={visible.length} x={x} y={y} left={left} right={right} top={top} bottom={priceBottom}/>}
+      {htf&&htfPanel&&<HtfCandlePanel result={htf} x0={x(visible.length-1)+step*2.5} step={step} y={y} top={top} bottom={priceBottom} now={now??quoteNow}/>}
+      {htf&&<HtfCisdDashboard result={htf} x={right-8} y={width<700?priceBottom-6:top+8} anchor={width<700?"bottom":"top"} maxWidth={right-left-16} now={now??quoteNow} collapsed={htfCollapsed??width<700} onToggle={()=>setHtfCollapsed(v=>!(v??width<700))}/>}
       {huntMarks.map(h=>{const px=x(h.at),x1=h.fromAt<0?left:x(h.fromAt),py=y(h.level),bar=visible[h.at],up=h.direction==="up",color=up?"#16a36a":"#dc5360",tip=up?y(bar.low)+8:y(bar.high)-8,label=up?"Sweep ↑":"Sweep ↓";return <g key={"hunt"+h.reclaim.timestamp} pointerEvents="none"><title>{up?"Liquidity hunt: price dipped below the earlier low at "+h.level.toFixed(2)+" (to "+h.extreme.toFixed(2)+"), then closed back above it on the same candle.":"Liquidity hunt: price rose above the earlier high at "+h.level.toFixed(2)+" (to "+h.extreme.toFixed(2)+"), then closed back below it on the same candle."} Description only, not a buy or sell signal; sweeps did not beat random times in our tests.</title><line x1={x1} x2={px} y1={py} y2={py} stroke="#38bdf8" strokeWidth="1" strokeDasharray="2 3" opacity=".8"/><path d={up?`M${px} ${tip} l-5 9 h10 z`:`M${px} ${tip} l-5 -9 h10 z`} fill={color}/>{shownLabels.has("hunt"+h.reclaim.timestamp)&&<text x={px} y={Math.max(top+10,Math.min(priceBottom-4,up?tip+20:tip-12))} fontSize="10" textAnchor="middle" fill={color} stroke="var(--chart-bg)" strokeWidth="3" paintOrder="stroke">{label}</text>}</g>;})}
       {structureLines.map(d=>{const x1=d.fromAt<0?left:x(d.fromAt),x2=d.toAt>=visible.length?right:x(d.toAt),py=y(d.price),color=d.kind==="Sweep"?"#94a3b8":d.direction==="bullish"?"#16a36a":"#dc5360",label=d.kind==="Sweep"?"Sweep":d.kind;return <g key={d.kind+d.from.timestamp+d.to.timestamp} pointerEvents="none"><title>{label}: {d.kind==="Sweep"?"price poked through an earlier "+(d.direction==="bearish"?"high":"low")+" and closed back inside.":"price closed through an earlier swing "+(d.direction==="bullish"?"high":"low")+"."} Description only — on our tests it did not predict the next move.</title><line x1={x1} x2={x2} y1={py} y2={py} stroke={color} strokeWidth="1.2" strokeDasharray={d.kind==="Sweep"?"2 3":d.kind==="CHoCH"?"6 3":undefined}/>{d.toAt<visible.length&&<circle cx={x2} cy={py} r="2.5" fill={color}/>}{x2-x1>26&&shownLabels.has("st"+d.kind+d.from.timestamp+d.to.timestamp)&&<text x={(x1+x2)/2} y={py+(d.direction==="bullish"?-4:11)} fontSize="10" textAnchor="middle" fill={color} stroke="var(--chart-bg)" strokeWidth="3" paintOrder="stroke">{label}</text>}</g>;})}
       {patternMarks.map(({at,event,bar})=>{const px=x(at),up=event.direction==="bullish",color=up?"#16a36a":event.direction==="bearish"?"#dc5360":"#94a3b8",py=up?Math.min(priceBottom-3,y(bar.low)+13):Math.max(top+9,y(bar.high)-5);return <text key={"pt:"+event.timestamp} data-pattern={event.kind} x={px} y={py} fontSize="9" fontWeight="600" textAnchor="middle" fill={color} stroke="var(--chart-bg)" strokeWidth="2.5" paintOrder="stroke"><title>{event.kind}: {event.detail}</title>{patternCode[event.kind]??event.kind}</text>;})}
