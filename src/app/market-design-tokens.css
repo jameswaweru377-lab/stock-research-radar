@@ -726,4 +726,6 @@
 .radar-study-content footer .radar-legend-glossary > summary:hover { background:var(--surface); }
 .radar-study-content footer .radar-legend-glossary > div { top:auto; bottom:40px; right:auto; left:0; z-index:30; }
 .radar-text-draft { position:absolute; z-index:4; }
-.radar-text-draft input { width:210px; height:30px; padding:0 8px; font-size:12px; color:var(--chart-text,#d7dde8); background:var(--chart-bg,#10141c); border:1px solid #38bdf8; border-radius:4px; outline:none; }
+.radar-text-draft input { width:170px; height:30px; padding:0 8px; font-size:12px; color:var(--chart-text,#d7dde8); background:var(--chart-bg,#10141c); border:1px solid #38bdf8; border-radius:4px; outline:none; }
+.radar-text-draft { display:flex; gap:4px; }
+.radar-text-draft button { height:30px; padding:0 8px; font-size:12px; color:var(--chart-text,#d7dde8); background:var(--chart-bg,#10141c); border:1px solid #38bdf8; border-radius:4px; }
