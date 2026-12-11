@@ -58,6 +58,8 @@ export function parseDrawings(value:unknown):Drawing[]{
  if(!Array.isArray(value))return [];
  return value.slice(-100).flatMap(d=>d&&typeof d==="object"&&drawingKinds.includes(d.kind)&&point(d.a)&&point(d.b)&&(d.kind!=="text"||typeof d.text==="string"&&d.text.trim().length>0&&d.text.length<=120)?[{kind:d.kind,a:{timestamp:d.a.timestamp,price:d.a.price},b:{timestamp:d.b.timestamp,price:d.b.price},...(d.kind==="text"?{text:d.text}: {})}]:[]);
 }
+/** Fibonacci retracement: 0% sits at the second click (the end of the move), 100% at the first, as on TradingView. */
+export const fibLevelPrice=(start:number,end:number,level:number)=>end+(start-end)*level;
 export function drawingChange(a:number,b:number){return {difference:b-a,percent:a===0?null:(b-a)/a*100};}
 export function chartCsv(bars:ChartBar[]){
  const quoteBased=bars.some(bar=>typeof bar.quoteUpdates==="number");

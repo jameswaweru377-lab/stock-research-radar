@@ -50,3 +50,13 @@ it("persists a bounded literal text annotation without altering existing drawing
  expect(parseDrawings([note])).toEqual([note]);
  expect(parseDrawings([{...note,text:"x".repeat(121)}])).toEqual([]);
 });
+
+import {fibLevelPrice} from "./chart-tools";
+describe("fibonacci retracement levels",()=>{
+ it("puts 0% at the end of the move and 61.8% retracement near the start, as TradingView does",()=>{
+  expect(fibLevelPrice(100,200,0)).toBe(200);
+  expect(fibLevelPrice(100,200,1)).toBe(100);
+  expect(fibLevelPrice(100,200,.618)).toBeCloseTo(138.2,6);
+  expect(fibLevelPrice(200,100,.382)).toBeCloseTo(138.2,6);
+ });
+});

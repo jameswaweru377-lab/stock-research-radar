@@ -10,6 +10,26 @@ function rsi(values:number[],period=14){if(values.length<=period)return null;let
 function valid(b:ChartBar){return Number.isFinite(Date.parse(b.timestamp))&&[b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite)&&b.open>0&&b.high>=Math.max(b.open,b.close)&&b.low<=Math.min(b.open,b.close)&&b.low>0&&b.volume>=0;}
 type Pivot={index:number;price:number};
 function pivots(bars:ChartBar[],high:boolean):Pivot[]{const out:Pivot[]=[];for(let i=2;i<bars.length-2;i++){const p=high?bars[i].high:bars[i].low;const around=[bars[i-2],bars[i-1],bars[i+1],bars[i+2]].map(b=>high?b.high:b.low);if(around.every(v=>high?p>v:p<v))out.push({index:i,price:p});}return out;}
+/** Candlestick formations on the completed bar at index i (uses bars i-2..i). Descriptive only, not signals. */
+export function candlePatternsAt(b:readonly ChartBar[],i:number):StructureEvent[]{
+ const events:StructureEvent[]=[];const last=b[i],prev=b[i-1];if(!last||!prev)return events;
+ const body=(v:ChartBar)=>Math.abs(v.close-v.open),upper=(v:ChartBar)=>v.high-Math.max(v.open,v.close),lower=(v:ChartBar)=>Math.min(v.open,v.close)-v.low,range=(v:ChartBar)=>v.high-v.low;
+ if(range(last)>0&&body(last)<=range(last)*.1)events.push({kind:"Doji",direction:"neutral",level:last.close,index:i,timestamp:last.timestamp,detail:"Small real body indicates indecision; direction needs confirmation."});
+ if(range(last)>0&&body(last)<=range(last)*.35&&lower(last)>=Math.max(body(last)*2,range(last)*.45)&&upper(last)<=range(last)*.2)events.push({kind:"Hammer",direction:"bullish",level:last.low,index:i,timestamp:last.timestamp,detail:"Long lower shadow with a compact real body; stronger after a decline."});
+ if(range(last)>0&&body(last)<=range(last)*.35&&upper(last)>=Math.max(body(last)*2,range(last)*.45)&&lower(last)<=range(last)*.2)events.push({kind:"Shooting Star",direction:"bearish",level:last.high,index:i,timestamp:last.timestamp,detail:"Long upper shadow with a compact real body; stronger after an advance."});
+ if(prev.close<prev.open&&last.close>last.open&&last.open<=prev.close&&last.close>=prev.open&&body(last)>body(prev))events.push({kind:"Bullish Engulfing",direction:"bullish",level:last.low,index:i,timestamp:last.timestamp,detail:"Bullish real body engulfs the previous bearish real body."});
+ if(prev.close>prev.open&&last.close<last.open&&last.open>=prev.close&&last.close<=prev.open&&body(last)>body(prev))events.push({kind:"Bearish Engulfing",direction:"bearish",level:last.high,index:i,timestamp:last.timestamp,detail:"Bearish real body engulfs the previous bullish real body."});
+ if(i<2)return events;const first=b[i-2],middle=prev;
+ if(first.close<first.open&&body(first)>(first.high-first.low)*.5&&body(middle)<body(first)*.35&&last.close>last.open&&last.close>=(first.open+first.close)/2)events.push({kind:"Morning Star",direction:"bullish",level:Math.min(first.low,middle.low,last.low),index:i,timestamp:last.timestamp,detail:"Three-candle bullish reversal formation; context and follow-through matter."});
+ if(first.close>first.open&&body(first)>(first.high-first.low)*.5&&body(middle)<body(first)*.35&&last.close<last.open&&last.close<=(first.open+first.close)/2)events.push({kind:"Evening Star",direction:"bearish",level:Math.max(first.high,middle.high,last.high),index:i,timestamp:last.timestamp,detail:"Three-candle bearish reversal formation; context and follow-through matter."});
+ return events;
+}
+/** Every candlestick formation across completed bars (the newest bar is excluded while it may still be forming). */
+export function candlePatternHistory(bars:readonly ChartBar[],excludeLatest=true):StructureEvent[]{
+ const completed=excludeLatest?bars.slice(0,-1):bars;const out:StructureEvent[]=[];
+ for(let i=1;i<completed.length;i++)if(valid(completed[i])&&valid(completed[i-1])&&(i<2||valid(completed[i-2])))out.push(...candlePatternsAt(completed,i));
+ return out;
+}
 export function analyzeChart(bars:ChartBar[],includeRelativeVolume=true,excludeLatest=true):ChartSignal{
  const empty:ChartSignal={tradePlan:{action:"WAIT",stage:"none",confidence:"insufficient",entryReference:null,invalidation:null,target1:null,target2:null,riskReward:null,confirmations:0,required:4,reasons:["At least 60 valid completed candles are required for a trade plan."]},label:"WAIT",bias:"neutral",score:null,confidence:"insufficient",asOf:bars.at(-1)?.timestamp??null,reasons:["Not enough verified OHLCV observations."],events:[],indicators:{ema9:null,ema20:null,rsi14:null,relativeVolume:null}};
  if(!Array.isArray(bars)||bars.length<25||!bars.every(valid))return empty;
@@ -21,16 +41,7 @@ export function analyzeChart(bars:ChartBar[],includeRelativeVolume=true,excludeL
  const e9=ema(closes,9),e20=ema(closes,20),r=rsi(closes),rv=includeRelativeVolume?volumeRatio(last.volume,baseVolume):null;
  const highs=pivots(b,true),lows=pivots(b,false),lastHigh=highs.at(-1),lastLow=lows.at(-1);
  const events:StructureEvent[]=[];
- // Basic completed-bar candlestick formations. These are descriptive evidence, not standalone signals.
- const body=(v:ChartBar)=>Math.abs(v.close-v.open),upper=(v:ChartBar)=>v.high-Math.max(v.open,v.close),lower=(v:ChartBar)=>Math.min(v.open,v.close)-v.low,range=(v:ChartBar)=>v.high-v.low;
- if(range(last)>0&&body(last)<=range(last)*.1)events.push({kind:"Doji",direction:"neutral",level:last.close,index:b.length-1,timestamp:last.timestamp,detail:"Small real body indicates indecision; direction needs confirmation."});
- if(range(last)>0&&body(last)<=range(last)*.35&&lower(last)>=Math.max(body(last)*2,range(last)*.45)&&upper(last)<=range(last)*.2)events.push({kind:"Hammer",direction:"bullish",level:last.low,index:b.length-1,timestamp:last.timestamp,detail:"Long lower shadow with a compact real body; stronger after a decline."});
- if(range(last)>0&&body(last)<=range(last)*.35&&upper(last)>=Math.max(body(last)*2,range(last)*.45)&&lower(last)<=range(last)*.2)events.push({kind:"Shooting Star",direction:"bearish",level:last.high,index:b.length-1,timestamp:last.timestamp,detail:"Long upper shadow with a compact real body; stronger after an advance."});
- if(prev.close<prev.open&&last.close>last.open&&last.open<=prev.close&&last.close>=prev.open&&body(last)>body(prev))events.push({kind:"Bullish Engulfing",direction:"bullish",level:last.low,index:b.length-1,timestamp:last.timestamp,detail:"Bullish real body engulfs the previous bearish real body."});
- if(prev.close>prev.open&&last.close<last.open&&last.open>=prev.close&&last.close<=prev.open&&body(last)>body(prev))events.push({kind:"Bearish Engulfing",direction:"bearish",level:last.high,index:b.length-1,timestamp:last.timestamp,detail:"Bearish real body engulfs the previous bullish real body."});
- const first=b.at(-3)!,middle=prev;
- if(first.close<first.open&&body(first)>(first.high-first.low)*.5&&body(middle)<body(first)*.35&&last.close>last.open&&last.close>=(first.open+first.close)/2)events.push({kind:"Morning Star",direction:"bullish",level:Math.min(first.low,middle.low,last.low),index:b.length-1,timestamp:last.timestamp,detail:"Three-candle bullish reversal formation; context and follow-through matter."});
- if(first.close>first.open&&body(first)>(first.high-first.low)*.5&&body(middle)<body(first)*.35&&last.close<last.open&&last.close<=(first.open+first.close)/2)events.push({kind:"Evening Star",direction:"bearish",level:Math.max(first.high,middle.high,last.high),index:b.length-1,timestamp:last.timestamp,detail:"Three-candle bearish reversal formation; context and follow-through matter."});
+ events.push(...candlePatternsAt(b,b.length-1));
  if(lastHigh&&last.close>lastHigh.price&&prev.close<=lastHigh.price)events.push({kind:"BOS",direction:"bullish",level:lastHigh.price,index:b.length-1,timestamp:last.timestamp,detail:"Closed above the latest confirmed swing high."});
  if(lastLow&&last.close<lastLow.price&&prev.close>=lastLow.price)events.push({kind:"BOS",direction:"bearish",level:lastLow.price,index:b.length-1,timestamp:last.timestamp,detail:"Closed below the latest confirmed swing low."});
  if(highs.length>=2&&lows.length>=2){const h=highs.slice(-2),l=lows.slice(-2);const up=h[1].price>h[0].price&&l[1].price>l[0].price;const down=h[1].price<h[0].price&&l[1].price<l[0].price;

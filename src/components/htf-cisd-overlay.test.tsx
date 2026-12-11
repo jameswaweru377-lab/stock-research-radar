@@ -31,4 +31,20 @@ describe("HTF Sweep + CISD overlay", () => {
     expect(html).toContain("3 trades");
     expect(html).toContain("Modelled research display");
   });
+  it("does not show a finished setup as the current trade", () => {
+    const ended: Result = { ...result, open: null, pending: null, setups: [{ ...result.setups[0], entry: 224.58, stop: 243.37 }],
+      events: [...result.events, { type: "stop", index: 9, timestamp: "t", dir: 1, id: 1, price: 98, note: "Stopped out", r: -1 }] };
+    const html = renderToStaticMarkup(<svg><HtfCisdDashboard result={ended} x={300} y={10} /></svg>);
+    expect(html).not.toContain("224.58");
+    expect(html).toContain("None open");
+    expect(html).toContain("ended");
+  });
+  it("stops a finished setup's lines at the bar where it ended", () => {
+    const ended: Result = { ...result, events: [...result.events, { type: "stop", index: 9, timestamp: "t", dir: 1, id: 1, price: 98, note: "Stopped out", r: -1 }] };
+    const html = renderToStaticMarkup(<svg><HtfCisdMarks result={ended} offset={0} count={40} x={i => i * 10} y={p => 200 - p} left={0} right={400} top={0} bottom={200} /></svg>);
+    expect(html).toContain('x2="90"');
+    expect(html).not.toMatch(/x2="400" y1="100"/);
+    const gone = renderToStaticMarkup(<svg><HtfCisdMarks result={ended} offset={20} count={20} x={i => i * 10} y={p => 200 - p} left={0} right={400} top={0} bottom={200} /></svg>);
+    expect(gone).not.toContain("ENTRY");
+  });
 });
