@@ -169,7 +169,8 @@ body { font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
 .studio-page-content .radar-redesign-page > header { padding-bottom:10px; border-bottom:1px solid var(--line); }
 .studio-page-content .radar-redesign-page > header h1 { font-size:26px; font-weight:700; }
 .studio-page-content .radar-redesign-page > header p { max-width:unset; }
-.studio-page-content .market-movers-table th,.studio-page-content .market-movers-table td { padding:9px 10px; }
+.studio-page-content .market-movers-table th,.studio-page-content .market-movers-table td { padding:9px 6px; }
+@media (min-width:1025px) { .studio-page-content .market-movers-table :is(th,td) { padding-inline:4px; font-size:.68rem; } .studio-page-content .market-movers-table :is(th,td):nth-child(2) { padding-inline-start:8px; } }
 .studio-page-content .studio-grid { grid-template-columns:minmax(0,1fr); }
 .studio-page-content .studio-grid > .studio-stack { gap:0; }
 .studio-page-content .studio-grid .studio-card { padding:12px 0; border-bottom:1px solid var(--line); }

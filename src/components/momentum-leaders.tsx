@@ -1,4 +1,5 @@
 "use client";
+import {companyName} from "../lib/market/company-name";
 import Link from "next/link";
 import {LoadingSkeleton} from "./loading-skeleton";
 import {useEffect,useMemo,useState} from "react";
@@ -69,7 +70,7 @@ export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){
  const todayRows=useMemo(()=>(file?.rows??[]).map(r=>({r,q:today?.quotes[r.symbol]})).filter((x):x is {r:MomentumLeader;q:NonNullable<typeof x.q>}=>!!x.q&&x.q.changePercent!=null&&(!upOnly||x.q.changePercent>0)).sort((a,b)=>todaySort==="volume"?(volRatio(b.r,b.q.volume)??-1)-(volRatio(a.r,a.q.volume)??-1):(b.q.changePercent??0)-(a.q.changePercent??0)),[file,today,upOnly,todaySort]);
  const head=(key:SortKey,label:string,title?:string)=>{const active=sort.key===key;
   return <th scope="col" title={title} aria-sort={active?(sort.asc?"ascending":"descending"):"none"}><button type="button" className="movers-sort" onClick={()=>setSort(active?{key,asc:!sort.asc}:{key,asc:false})}>{label}{active?(sort.asc?" ↑":" ↓"):""}</button></th>;};
- const company=(symbol:string,name:string)=><th scope="row"><Link href={"/stocks/"+encodeURIComponent(symbol)} prefetch={false} className="flex items-center gap-2 no-underline hover:underline"><CompanyLogo symbol={symbol} size={21}/><span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{symbol}</span><span className="block max-w-[16rem] truncate text-[10px] font-normal muted">{name}</span></span></Link></th>;
+ const company=(symbol:string,name:string)=><th scope="row"><Link href={"/stocks/"+encodeURIComponent(symbol)} prefetch={false} className="flex items-center gap-2 no-underline hover:underline"><CompanyLogo symbol={symbol} size={21}/><span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{symbol}</span><span className="block max-w-[16rem] truncate text-[10px] font-normal muted">{companyName(name)}</span></span></Link></th>;
  return <section className="space-y-3">
   <div className="steady-head">
    <p className="muted text-xs">{file?<>Stocks rising steadily for months · {file.passed} of {file.universe.toLocaleString("en-US")} liquid stocks pass · close of {file.session}</>:"Preparing the first momentum list (built once per trading day)."}</p>

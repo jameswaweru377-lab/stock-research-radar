@@ -1,4 +1,5 @@
 import {MarketFactsStrip} from "@/components/market-facts-strip";
+import {companyName} from "../../lib/market/company-name";
 import type { Metadata } from "next";
 import { parseListingSort } from "../../lib/market/listing-browser";
 import Link from "next/link";
@@ -147,7 +148,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
                 {view.sec && <th scope="col">Fiscal year</th>}
               </tr></thead>
               <tbody>{table.rows.map(row => <MarketSymbolRow key={listingKey(row)}>
-                <th scope="row"><Link className="radar-market-identity" title={row.name} aria-label={row.symbol+" "+row.name} href={"/stocks/" + encodeURIComponent(row.symbol)} prefetch={false}><CompanyLogo symbol={row.symbol} size={24}/><span><strong>{row.symbol}</strong><small>{row.name}</small></span></Link></th>
+                <th scope="row"><Link className="radar-market-identity" title={row.name} aria-label={row.symbol+" "+row.name} href={"/stocks/" + encodeURIComponent(row.symbol)} prefetch={false}><CompanyLogo symbol={row.symbol} size={24}/><span><strong>{row.symbol}</strong><small>{companyName(row.name)}</small></span></Link></th>
                 {view.columns.map(key => <td key={key}>{valueDisplay(key, columns[key].read(row))}</td>)}
                 {view.financial && <td>{row.financial?.asOf ?? "—"}</td>}
                 {view.sec && <td>{row.fundamentals?.fiscalYear ?? "—"}</td>}

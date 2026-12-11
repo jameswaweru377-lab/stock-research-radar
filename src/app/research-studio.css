@@ -107,10 +107,14 @@
   .studio-page .data-table :is(th, td) { padding: .6rem; }
   .studio-subnav a { min-height: 44px; }
 }
-.studio-evidence-table { min-width: 830px; }
-.studio-evidence-table th:first-child { min-width: 180px; }
-.studio-evidence-table td:nth-child(7) { min-width: 166px; max-width: 240px; }
-.studio-evidence-table td { vertical-align: top; }
+.studio-evidence-table { min-width: 620px; }
+.studio-evidence-table th:first-child { min-width: 200px; }
+.studio-evidence-table td, .studio-evidence-table tbody th { vertical-align: middle; }
+.studio-evidence-table .studio-company-name strong { display: block; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.studio-evidence-table .studio-year { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.studio-evidence-table .studio-year svg { width: 90px; height: 30px; flex: none; }
+.studio-why summary { cursor: pointer; white-space: nowrap; }
+.studio-why p { max-width: 22rem; }
 .studio-sector-list { display: grid; gap: 9px; }
 .studio-sector-list li { display: grid; grid-template-columns: minmax(100px,1fr) minmax(60px,2fr) auto; gap: 8px; align-items: center; font-size: .8rem; }
 .studio-sector-track { height: 12px; border-radius: 3px; background: var(--surface); overflow: hidden; }
