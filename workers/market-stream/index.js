@@ -13,7 +13,7 @@ async function verifyTicket(ticket,secret){
 }
 export default {async fetch(request,env){
  const url=new URL(request.url);
- const signingSecret=env.MARKET_STREAM_SIGNING_SECRET||env.ALPACA_API_SECRET;
+ const signingSecret=env.MARKET_STREAM_SIGNING_SECRET;
  if(url.pathname==="/health")return json({status:"ok",service:"shared-market-stream",feed:"Alpaca IEX",cryptoFeed:"Alpaca US crypto"});
  if(url.pathname==="/validate-ticket"){
   if(request.method!=="POST")return json({ok:false,reason:"POST required."},405);
