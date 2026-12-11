@@ -5,6 +5,7 @@ import type {QualityRank} from "../lib/market/listing-snapshot.server";
 import { useEffect,useRef,useState } from "react";
 import { CompanyLogo } from "./company-logo";
 import { useDisplayQuotes } from "./use-display-quotes";
+import { FairValueEstimate } from "./fair-value-estimate";
 import { useSymbolResearch,displayPrice,signedValue,movement,symbolIdentity,symbolFacts,SymbolFacts,periodReturn,periodSeries,compactNumber,UpcomingEarnings } from "./symbol-research";
 import {useExtendedHours} from "./use-extended-hours";
 import {useLiveIntraday} from "./use-live-intraday";
@@ -100,6 +101,7 @@ export function SymbolOverview({symbol,initialQuote,listing,peerData,quality}:{s
  {reading&&<section className="radar-overview-section"><h2>More detail</h2><MoreDetail reading={reading}/></section>}
  <SymbolPeers data={peerData}/>
  {!!facts.length&&<section className="radar-overview-section" id="key-stats"><h2>Key stats</h2><SymbolFacts facts={facts}/><p className="muted">SEC reported periods; estimated market cap and P/E use the completed SIP price. Reported per-share figures are not independently split-adjusted.</p></section>}
+ {research?.sec&&research.sec.identity?.entityType==="operating"&&!research.sec.identity.sic.startsWith("6")&&<FairValueEstimate history={research.sec.history} price={quote?.price??null} asOf={quote?.date??research.sec.retrievedAt.slice(0,10)}/>}
  {earnings&&<section className="radar-overview-section"><h2>Upcoming earnings</h2><UpcomingEarnings symbol={symbol}/></section>}
  {!!profile.length&&<section className="radar-overview-section"><h2>Company info</h2><SymbolFacts facts={profile}/>{identity.cik&&<a href={"https://www.sec.gov/edgar/browse/?CIK="+identity.cik} target="_blank" rel="noreferrer">SEC filings and company record ↗</a>}</section>}
  {financial&&<FinancialBars history={research!.sec!.history}/>}
