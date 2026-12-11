@@ -41,7 +41,7 @@ function valueDisplay(key: ColumnKey, value: number | null | undefined) {
   const kind = columns[key].format;
   if (kind === "money" || kind === "compact-money") return <CurrencyAmount value={value} />;
   if (kind === "percent") {
-    const moving = key === "change" || key === "week" || key === "month" || key === "revenue" || key === "earnings";
+    const moving = key === "change" || key === "week" || key === "month" || key === "revenue" || key === "earnings" || key === "salesGrowth";
     return <span data-move={moving && value !== 0 ? (value > 0 ? "up" : "down") : undefined}>
       {moving && value > 0 ? "+" : ""}{decimals.format(value)}%
     </span>;
@@ -135,17 +135,22 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
           {view.financial && <p className={styles.message}>{snapshot?.financialAvailable
             ? "SEC financial evidence is available as issuers complete screening. Dates refer to the latest evidence period."
             : "Stored SEC financial evidence is unavailable."}</p>}
+          {view.sec && <p className={styles.message}>{snapshot?.fundamentalsSource
+            ? <>Company figures: {snapshot.fundamentalsSource}{snapshot.fundamentalsFetchedAt && <> · checked <time dateTime={snapshot.fundamentalsFetchedAt}>{snapshot.fundamentalsFetchedAt.slice(0, 10)}</time></>}. These are reported accounting facts, not advice.</>
+            : "SEC company figures are being prepared and refresh weekly."}</p>}
           {table.rows.length > 0 ? <div className={styles.scroll+" radar-market-table-scroll"}>
             <table className={styles.table+" radar-market-table"}>
               <caption className="sr-only">{preset.label} · {view.label}</caption>
               <thead><tr>{sortable("symbol", "Symbol")}
                 {view.columns.map(key => sortable(key, columns[key].label))}
                 {view.financial && <th scope="col">Evidence period</th>}
+                {view.sec && <th scope="col">Fiscal year</th>}
               </tr></thead>
               <tbody>{table.rows.map(row => <MarketSymbolRow key={listingKey(row)}>
                 <th scope="row"><Link className="radar-market-identity" title={row.name} aria-label={row.symbol+" "+row.name} href={"/stocks/" + encodeURIComponent(row.symbol)} prefetch={false}><CompanyLogo symbol={row.symbol} size={24}/><span><strong>{row.symbol}</strong><small>{row.name}</small></span></Link></th>
                 {view.columns.map(key => <td key={key}>{valueDisplay(key, columns[key].read(row))}</td>)}
                 {view.financial && <td>{row.financial?.asOf ?? "—"}</td>}
+                {view.sec && <td>{row.fundamentals?.fiscalYear ?? "—"}</td>}
               </MarketSymbolRow>)}</tbody>
             </table>
           </div> : <p className={styles.message} role="status">{!snapshot ? "Listings are being prepared." : "No covered listings match these filters."}</p>}

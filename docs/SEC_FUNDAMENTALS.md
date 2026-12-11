@@ -29,3 +29,21 @@ Do not commit a real contact address or expose this variable to client-side code
 ## Manual smoke check
 
 After setting the server-only variable, request `/api/sec/AAPL`. Verify issuer name, padded CIK, fact periods, calculated ratio bases, and SEC archive links. Unknown ticker returns 404; missing configuration returns 503. Never interpret SEC facts as current prices.
+
+## Market-wide fundamentals screener
+
+The listings worker downloads one weekly file of annual facts for every SEC filer from the
+official XBRL frames API (`src/lib/market/sec-fundamentals.ts`, stored in R2 at
+`fundamentals/sec-frames-v1.json`). About sixteen sequential requests cover the whole market,
+sent with `SEC_USER_AGENT` and spaced 150 ms apart. A failed download keeps the last good file
+and waits six hours before trying again.
+
+- Year: the latest calendar year whose 10-Ks are mostly filed (falls back one year while thin).
+- Revenue uses `Revenues`, then `RevenueFromContractWithCustomerExcludingAssessedTax`.
+- Free cash flow is operating cash flow minus capital spending, only when both are reported.
+- Market cap is an estimate: completed close × diluted weighted-average shares for the year.
+- P/E, P/S, P/FCF, ROE and liabilities/equity are shown only when their base is positive.
+
+The screener at `/market-analysis?mode=history` joins the file by ticker and adds the
+Fundamentals, Valuation and Balance sheet views and six SEC-based presets. `/screener` now
+links into these screens; the bundled 20-company filter list was removed.
