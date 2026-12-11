@@ -90,8 +90,10 @@ export type Result = {
 };
 
 type Htf = { o: number; h: number; l: number; c: number; b: number; hb: number; lb: number };
-const familyName: Record<string, string> = { ob: "Order Block", fvg: "FVG", ifvg: "IFVG", brk: "Breaker", uni: "Unicorn" };
-const stopName: Record<StopAt, string> = { piv: "Sweep extreme", ob: "Order Block", cross: "Crossed candle", fvg: "FVG", ifvg: "IFVG", brk: "Breaker" };
+const familyName: Record<string, string> = { ob: "OB / CISD", fvg: "FVG", ifvg: "IFVG", brk: "Breaker", uni: "Unicorn" };
+const stopName: Record<StopAt, string> = { piv: "Sweep extreme", ob: "Order Block High/Low", cross: "Crossed Candle High/Low", fvg: "FVG Open", ifvg: "IFVG Close", brk: "Breaker High/Low" };
+/** R in the original's format: sign, up to two decimals. */
+export const fmtR = (r: number) => (Number.isNaN(r) ? "—" : (r >= 0 ? "+" : "") + String(Math.round(r * 100) / 100) + "R");
 type Liq = { p: number; b: number; idx: number };
 type Trig = { on: boolean; lvl: number; lvlBar: number; anchor: number };
 type Ctx = {
@@ -102,6 +104,7 @@ type Ctx = {
   ifvg: boolean; ifTop: number; ifBot: number; ixL: number; ixC: number; ifBar: number; ifXBar: number;
   brk: boolean; brBar: number; brXBar: number; brTop: number; brBot: number; brC: number; bxL: number; bxC: number;
   oTop: number[]; oBot: number[]; oBar: number[]; pvP: number[]; pvB: number[]; pvL: number[]; pvC: number[];
+  /** Why no setup formed yet, in the original's words ("" when one formed). */ why: string;
 };
 const NA = Number.NaN, na = Number.isNaN;
 const newCtx = (dir: 1 | -1): Ctx => ({
@@ -111,7 +114,7 @@ const newCtx = (dir: 1 | -1): Ctx => ({
   obX: false, obBar: NA, xL: NA, xC: NA, fvg: false, fvgTop: NA, fvgBot: NA, fvgBar: NA,
   ifvg: false, ifTop: NA, ifBot: NA, ixL: NA, ixC: NA, ifBar: NA, ifXBar: NA,
   brk: false, brBar: NA, brXBar: NA, brTop: NA, brBot: NA, brC: NA, bxL: NA, bxC: NA,
-  oTop: [], oBot: [], oBar: [], pvP: [], pvB: [], pvL: [], pvC: [],
+  oTop: [], oBot: [], oBar: [], pvP: [], pvB: [], pvL: [], pvC: [], why: "",
 });
 const resetFound = (t: Ctx) => { t.obX = false; t.fvg = false; t.ifvg = false; t.brk = false; };
 
@@ -279,7 +282,7 @@ export function computeHtfSweepCisd(bars: readonly ChartBar[], seconds: number, 
       const lvT = t.dir * tg.lvl;
       if (!t.active) {
         Object.assign(t, { active: true, trigBar: i, createdBar: i, truncated: false, level: lvT, levelBar: tg.lvlBar, anchor: tg.anchor, ext: NA, extBar: NA, inRun: false, rOpen: NA, rStart: NA, kOpen: NA, kHigh: NA, kLow: NA, kMinC: NA, kStart: NA, kPH: NA, kPL: NA, kPC: NA, kPBar: NA });
-        t.oTop.length = 0; t.oBot.length = 0; t.oBar.length = 0; resetFound(t); return true;
+        t.oTop.length = 0; t.oBot.length = 0; t.oBar.length = 0; resetFound(t); t.why = ""; return true;
       }
       t.trigBar = i; if (lvT < t.level) { t.level = lvT; t.levelBar = tg.lvlBar; }
       return false;
@@ -343,7 +346,10 @@ export function computeHtfSweepCisd(bars: readonly ChartBar[], seconds: number, 
     // ── signals ──
     const canForm = i >= warm && (o.maxPerDay === 0 || setupsDay < o.maxPerDay);
     const tryCtx = (t: Ctx) => {
-      if (!t.active || !canForm || (o.biasOnly && bias !== t.dir) || na(t.extBar)) return null;
+      if (!t.active) return null;
+      if (!canForm) { t.why = i < warm ? "Warming up" : "Blocked: daily signal cap reached"; return null; }
+      if (o.biasOnly && bias !== t.dir) { t.why = "Blocked: against HTF bias"; return null; }
+      if (na(t.extBar)) { t.why = "Tracking structure"; return null; }
       const d = t.dir, a = atrS(i), cT = d * C[i], lT = d === 1 ? L[i] : -H[i];
       let uni = false, uTop = NA;
       if (t.brk && t.fvg) { const ovT = Math.min(t.brTop, t.fvgTop), ovB = Math.max(t.brBot, t.fvgBot); if (ovT > ovB) { uni = true; uTop = ovT; } }
@@ -354,7 +360,7 @@ export function computeHtfSweepCisd(bars: readonly ChartBar[], seconds: number, 
         brHL: t.brk ? t.brTop : NA, brC: t.brk ? t.brC : NA, brXHL: t.brk ? t.bxL : NA, brXC: t.brk ? t.bxC : NA, uni: uni ? uTop : NA,
       };
       const e = entries[o.entryAt];
-      if (na(e)) return null;
+      if (na(e)) { t.why = "Waiting: " + familyName[entryFam]; return null; }
       const xl = entryFam === "ifvg" ? (t.ifvg ? t.ixL : NA) : entryFam === "brk" ? (t.brk ? t.bxL : NA) : (t.obX ? t.xL : NA);
       const stops: Record<StopAt, number> = { piv: t.ext, ob: t.obX ? t.kLow : NA, cross: xl, fvg: t.fvg ? t.fvgBot : NA, ifvg: t.ifvg ? t.ifBot : NA, brk: t.brk ? t.brBot : NA };
       let s = stops[o.stopAt], stopSource = o.stopAt === "piv" ? "Sweep extreme" : o.stopAt;
@@ -363,20 +369,24 @@ export function computeHtfSweepCisd(bars: readonly ChartBar[], seconds: number, 
       const cb = entryFam === "ob" ? t.obBar : entryFam === "fvg" ? (t.fvg ? t.fvgBar + 1 : NA) : entryFam === "ifvg" ? t.ifXBar : entryFam === "brk" ? t.brXBar : (t.brk && t.fvg ? Math.max(t.brXBar, t.fvgBar + 1) : NA);
       if (o.skipStale && o.entryMode === "Limit" && !na(cb)) {
         const nb = Math.min(i - cb - 1, 400);
-        for (let q = 1; q <= nb; q++) if ((d === 1 ? L[i - q] : -H[i - q]) <= e) return null;
+        for (let q = 1; q <= nb; q++) if ((d === 1 ? L[i - q] : -H[i - q]) <= e) { t.why = "Skipped: entry already traded"; return null; }
       }
-      if (o.slMode === "Structure" && !(!na(s) && e > s && cT > s)) return null;
+      if (o.slMode === "Structure" && !(!na(s) && e > s && cT > s)) { t.why = "Blocked: price beyond structure stop"; return null; }
       const market = o.entryMode === "Market" || cT <= e, en0 = market ? cT : e;
       const sl0 = o.slMode === "Wick-Anchored" ? Math.min(lT - a * 0.25, en0 - a * 0.5) : o.slMode === "ATR" ? en0 - a * slMult : s;
       const risk = en0 - sl0, riskA = safeDiv(risk, a);
-      if (!(risk > 0 && cT > sl0) || a <= 0 || (o.minRiskAtr > 0 && riskA < o.minRiskAtr) || (o.maxRiskAtr > 0 && riskA > o.maxRiskAtr)) return null;
+      if (!(risk > 0 && cT > sl0) || a <= 0 || (o.minRiskAtr > 0 && riskA < o.minRiskAtr) || (o.maxRiskAtr > 0 && riskA > o.maxRiskAtr)) {
+        t.why = !(risk > 0 && cT > sl0) ? "Blocked: price beyond stop" : a <= 0 ? "No data: ATR unavailable"
+          : o.minRiskAtr > 0 && riskA < o.minRiskAtr ? "Blocked: risk " + (Math.round(riskA * 100) / 100) + " ATR < min " + o.minRiskAtr : "Blocked: risk " + (Math.round(riskA * 100) / 100) + " ATR > max " + o.maxRiskAtr;
+        return null;
+      }
       let tp1 = en0 + risk * tp1m, tp2 = en0 + risk * tp2m, tp3 = en0 + risk * tp3m, tp3Source = tp3m + "R", tags = "";
       let rH = NA, rL = NA;
       if (o.pdMode === "Previous day") { rH = pdH; rL = pdL; }
       else if (cur) { rH = cur.h; rL = cur.l; const m = Math.min(o.pdCandles - 1, htfs.length); for (let q = htfs.length - m; q < htfs.length; q++) { rH = Math.max(rH, htfs[q].h); rL = Math.min(rL, htfs[q].l); } }
       let pdGood = false;
       if (!na(rH) && !na(rL)) { pdGood = en0 < d * (rH + rL) / 2; if (pdGood) tags = d === 1 ? "Discount" : "Premium"; }
-      if (o.pdMode !== "Off" && !pdGood) return null;
+      if (o.pdMode !== "Off" && !pdGood) { t.why = "Blocked: entry not in " + (d === 1 ? "discount" : "premium"); return null; }
       if (o.tpMode !== "Fixed R") {
         const cands: [number, string][] = [];
         for (const q of d === 1 ? liqH : liqL) { const v = d * q.p; if (v > en0) cands.push([v, d === 1 ? "HTF high" : "HTF low"]); }
@@ -385,14 +395,16 @@ export function computeHtfSweepCisd(bars: readonly ChartBar[], seconds: number, 
         const pick = cands.find(([v]) => o.tpMode === "Nearest HTF liquidity" || (safeDiv(v - en0, risk) >= o.minRR && v > tp1));
         const rr = pick ? safeDiv(pick[0] - en0, risk) : NA;
         if (pick && rr >= o.minRR && pick[0] > tp1) { tp3 = pick[0]; tp2 = (tp1 + tp3) / 2; tp3Source = `${pick[1]} ${rr.toFixed(1)}R`; tags += (tags ? " · " : "") + `DOL ${rr.toFixed(1)}R`; }
-        else if (cands.length === 0 && o.noLiqFallback) tp3Source = `${tp3m}R (no liquidity)`; else return null;
+        else if (cands.length === 0 && o.noLiqFallback) tp3Source = `${tp3m}R (no liquidity)`;
+        else { t.why = !pick ? "Blocked: no liquidity ≥ " + o.minRR + "R beyond TP1" : "Blocked: DOL " + rr.toFixed(1) + "R < min " + o.minRR + "R or inside TP1"; return null; }
       }
       if (t.truncated) tags += (tags ? " · " : "") + "partial history";
       const en = roundT(en0, en0), sl = roundT(sl0, en0);
       tp1 = roundT(tp1, en0); tp2 = roundT(tp2, en0); tp3 = roundT(tp3, en0);
-      if (!(sl < en && en < tp1 && tp1 < tp2 && tp2 < tp3)) return null;
+      if (!(sl < en && en < tp1 && tp1 < tp2 && tp2 < tp3)) { t.why = "Blocked: levels collapse after tick rounding"; return null; }
       const score = (t.obX ? 15 : 0) + (t.fvg ? 15 : 0) + (t.ifvg ? 15 : 0) + (t.brk ? 15 : 0) + (uni ? 10 : 0) + (bias === d ? 10 : 0) + (pdGood ? 10 : 0);
       const fresh = tr.dir === -d && tr.bar === i, acc = d !== tr.dir && d !== pendDir && !fresh;
+      t.why = acc ? "" : fresh ? "Ignored: opposite trade opened this bar" : "Ignored: same-direction trade or order open";
       t.active = false;
       const real = (v: number) => d * v;
       const box = (top: number, bot: number, from: number, kind: string): Zone | null => na(top) || na(bot) || na(from) ? null : { top: Math.max(real(top), real(bot)), bottom: Math.min(real(top), real(bot)), from, kind };
@@ -404,7 +416,7 @@ export function computeHtfSweepCisd(bars: readonly ChartBar[], seconds: number, 
     };
     const bp = tryCtx(bull), sp = tryCtx(bear);
     if (bp?.acc && sp?.acc) {
-      if (o.conflict === "Follow HTF bias" && bias === 1) sp.acc = false; else if (o.conflict === "Follow HTF bias" && bias === -1) bp.acc = false; else { bp.acc = false; sp.acc = false; }
+      if (o.conflict === "Follow HTF bias" && bias === 1) sp.acc = false; else if (o.conflict === "Follow HTF bias" && bias === -1) bp.acc = false; else { bp.acc = false; sp.acc = false; bull.why = bear.why = "Skipped: long & short on the same bar"; }
     }
     const sig = bp?.acc ? bp : sp?.acc ? sp : null;
     if (sig) {
@@ -453,18 +465,22 @@ export function computeHtfSweepCisd(bars: readonly ChartBar[], seconds: number, 
   const lastTs = n ? ts[n - 1] : NaN;
   const htfCloseAt = !n ? null : typeof htfSpec === "number" ? (bucket(lastTs, htfSpec) + 1) * htfSpec * 60_000 : htfSpec === "D" ? (Math.floor(lastTs / DAY) + 1) * DAY : null;
   const prevHtfC = htfs.at(-1);
-  const evName = (e: SignalEvent) => e.type === "order" ? e.note : e.type === "buy" ? "Long filled" : e.type === "sell" ? "Short filled" : e.type === "tp1" || e.type === "tp2" ? e.note + " hit"
-    : e.type === "tp3" ? "TP3 hit " + (e.r ?? 0).toFixed(1) + "R" : e.type === "stop" ? e.note + " " + (e.r ?? 0).toFixed(1) + "R" : e.type === "breakeven" ? "Stop moved to entry"
-    : e.type === "cancel" ? "Order cancelled · " + e.note : "Reversed " + (e.r ?? 0).toFixed(1) + "R";
-  const lastE = events.at(-1);
+  // Last event, worded as the original's dashboard (TP1 / TP2 / break-even moves are not "last events" there).
+  const evName = (e: SignalEvent) => e.type === "order" ? (e.dir === 1 ? "Long" : "Short") + " limit placed @ " + fmtP(e.price)
+    : e.type === "buy" || e.type === "sell" ? (e.note.startsWith("Limit") ? "Limit filled @ " + fmtP(e.price) : (e.dir === 1 ? "Long" : "Short") + " market @ " + fmtP(e.price))
+    : e.type === "tp3" ? "TP3 " + fmtR(e.r ?? 0) : e.type === "stop" ? (e.note === "Stopped on the fill bar" ? "Stopped on the fill bar " : e.note === "Stopped at break-even" ? "BE stop " : "SL ") + fmtR(e.r ?? 0)
+    : e.type === "cancel" ? "Order cancelled · " + e.note : e.type === "reversal" ? "Reversal close " + fmtR(e.r ?? 0) : "";
+  const lastE = [...events].reverse().find(e => e.type !== "tp1" && e.type !== "tp2" && e.type !== "breakeven");
   const waitingFor = familyName[entryFam];
-  const stageText = tr.dir !== 0 ? (tr.dir === 1 ? "Long open @ " : "Short open @ ") + fmtP(tr.entry)
-    : pendDir !== 0 ? (pendDir === 1 ? "Buy" : "Sell") + " limit @ " + fmtP(pendEntry)
-    : c0 ? (c0.dir === 1 ? "Sell-side swept @ " : "Buy-side swept @ ") + fmtP(c0.dir * c0.level) + " → " + (c0.dir === 1 ? "long" : "short") + " setup"
-    : "Waiting for an HTF sweep";
-  const nextText = tr.dir !== 0 ? (!tr.hit1 ? "TP1 @ " + fmtP(tr.tp1) + " or SL @ " + fmtP(tr.sl) : !tr.hit2 ? "TP2 @ " + fmtP(tr.tp2) : "TP3 @ " + fmtP(tr.tp3))
-    : pendDir !== 0 ? "Fill, or cancel in " + Math.max(0, o.pendExpiry - (n - 1 - pendBar)) + " bars"
-    : c0 ? "Waiting: " + waitingFor : "Sweep of an HTF high or low";
+  const cc = bull.active && (!bear.active || bull.trigBar >= bear.trigBar) ? bull : bear.active ? bear : null;
+  const stageText = tr.dir !== 0 ? (tr.dir === 1 ? "LONG" : "SHORT") + " · position open" + (tr.hit2 ? " · TP2 ✓" : tr.hit1 ? " · TP1 ✓" : "")
+    : pendDir !== 0 ? (pendDir === 1 ? "LONG" : "SHORT") + " LIMIT · waiting for entry"
+    : cc ? (cc.dir === 1 ? "Sell-side swept @ " : "Buy-side swept @ ") + fmtP(cc.dir * cc.level) + " → " + (cc.dir === 1 ? "long" : "short") + " setup"
+    : "Waiting for HTF trigger";
+  const filterState = "Open";
+  const nextText = tr.dir !== 0 ? "Next: " + (!tr.hit1 ? "TP1 " + fmtP(tr.tp1) + (o.breakEven ? " (then stop → entry)" : "") : !tr.hit2 ? "TP2 " + fmtP(tr.tp2) : "TP3 " + fmtP(tr.tp3)) + " · stop " + fmtP(tr.sl) + (tr.be ? " (BE)" : "")
+    : pendDir !== 0 ? "Entry " + fmtP(pendEntry) + " · " + Math.max(0, o.pendExpiry - (n - 1 - pendBar)) + " bars left · cancels at TP1 " + fmtP(pendTP1)
+    : cc ? (cc.why === "" ? "Tracking structure" : cc.why) : "Filters: " + filterState;
   const sweptExtremes: Result["sweptExtremes"] = [];
   for (const st of setups.slice(-30)) {
     if (!st.extreme || na(st.extreme.price) || na(st.extreme.bar)) continue;
@@ -477,13 +493,13 @@ export function computeHtfSweepCisd(bars: readonly ChartBar[], seconds: number, 
     liquidity: [...liqH.map(q => ({ price: q.p, bar: q.b, side: "buy" as const })), ...liqL.map(q => ({ price: q.p, bar: q.b, side: "sell" as const }))],
     htfCandles, htfCisd, htfCloseAt,
     prevHtf: prevHtfC ? { h: prevHtfC.h, l: prevHtfC.l, hb: prevHtfC.hb, lb: prevHtfC.lb } : null,
-    detail: { stage: stageText, next: nextText, lastEvent: lastE ? evName(lastE) + " (" + (n - 1 - lastE.index) + ")" : "None yet" },
+    detail: { stage: stageText, next: nextText, lastEvent: lastE ? evName(lastE) + " (" + (n - 1 - lastE.index) + ")" : "—" },
     config: {
-      model: waitingFor + " - " + entryNames[o.entryAt], entry: o.entryMode, stop: o.slMode + " - " + stopName[o.stopAt],
-      filters: o.biasOnly || o.pdMode !== "Off" || o.maxPerDay > 0 || o.firstSweepPerDay ? "On" : "Open", pair: ltfLabel + " → " + htfLabel,
+      model: waitingFor + " · " + entryNames[o.entryAt], entry: o.entryMode, stop: o.slMode === "Structure" ? "Structure · " + stopName[o.stopAt] : o.slMode,
+      filters: filterState, pair: ltfLabel + " → " + htfLabel,
     },
     trade: tr.dir === 0 ? null : { dir: tr.dir, entry: tr.entry, stop: tr.sl, tp1: tr.tp1, tp2: tr.tp2, tp3: tr.tp3, be: tr.be, hit1: tr.hit1, hit2: tr.hit2, rr1: safeDiv(Math.abs(tr.tp1 - tr.entry), tr.risk), slPct: safeDiv(Math.abs(tr.entry - tr.sl), tr.entry) * 100 },
-    pendingDetail: pendDir === 0 ? null : { dir: pendDir, entry: pendEntry, stop: pendSL, tp1: pendTP1, barsLeft: Math.max(0, o.pendExpiry - (n - 1 - pendBar)), since: pendBar },
+    pendingDetail: pendDir === 0 ? null : { dir: pendDir, entry: pendEntry, stop: pendSL, tp1: pendTP1, barsLeft: Math.max(0, o.pendExpiry - (n - 1 - pendBar)), since: n - 1 - pendBar },
     events, setups, htfMinutes: htfSpec, bias, stage, last,
     next: stage === "Position open" ? "Manage the open trade (TP1, stop, break-even)" : stage === "Limit order waiting" ? "Wait for the limit to fill or cancel" : c0 ? (c0.dir === 1 ? "Sell-side swept: looking for a long setup" : "Buy-side swept: looking for a short setup") : "Wait for a sweep of an HTF high or low",
     levels: { highs: liqH.map(q => q.p), lows: liqL.map(q => q.p) },

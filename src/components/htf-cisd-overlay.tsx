@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import type { Result } from "../lib/market/htf-sweep-cisd";
+import { fmtR } from "../lib/market/htf-sweep-cisd";
 
 export const intervalSeconds = (interval: string): number => {
   const m = /^(\d+)\s*([smhdwM])/.exec(interval.trim());
@@ -19,7 +20,8 @@ export function htfCountdown(result: Result, now?: number): string | null {
   if (!result.htfCloseAt || now === undefined || span === null) return null;
   const left = result.htfCloseAt - now;
   if (left <= 0 || left > span) return null;
-  return left >= 3_600_000 ? Math.floor(left / 3_600_000) + "h " + String(Math.floor(left / 60_000) % 60).padStart(2, "0") + "m" : Math.floor(left / 60_000) + ":" + String(Math.floor(left / 1000) % 60).padStart(2, "0");
+  const secs = Math.floor(left / 1000), hh = Math.floor(secs / 3600), mm = Math.floor((secs % 3600) / 60), ss = secs % 60, pad = (v: number) => String(v).padStart(2, "0");
+  return (hh > 0 ? hh + ":" + pad(mm) : pad(mm)) + ":" + pad(ss);
 }
 
 type Props = {
@@ -106,9 +108,9 @@ export function HtfCisdMarks({ result, offset, count, x, y, left, right, top, bo
 
 /** HTF candles in the empty space right of the last bar, on the chart's own price scale, like TradingView's HTF panel. */
 export function HtfCandlePanel({ result, x0, step, y, top, bottom, now }: { result: Result; x0: number; step: number; y: (p: number) => number; top: number; bottom: number; now?: number }) {
-  const candles = result.htfCandles.slice(-6);
+  const candles = result.htfCandles.slice(-8);
   if (!candles.length || step <= 0) return null;
-  const pitch = step * 2.8, body = Math.max(3, step * 1.6), cy = (p: number) => Math.max(top, Math.min(bottom, y(p)));
+  const pitch = step * 2.4, body = Math.max(3, step * 1.5), cy = (p: number) => Math.max(top, Math.min(bottom, y(p)));
   const label = htfName(result.htfMinutes), first = x0 + body / 2;
   const cisd = result.htfCisd && result.htfCisd.candle >= -candles.length ? result.htfCisd : null;
   const left = Math.min(...candles.map(c => cy(c.h))), low = Math.max(...candles.map(c => cy(c.l)));
@@ -116,19 +118,20 @@ export function HtfCandlePanel({ result, x0, step, y, top, bottom, now }: { resu
   return (
     <g data-htfcisd="htf-panel" pointerEvents="none">
       <title>{"Last " + candles.length + " " + label + " candles. Teal/red ticks: the candle swept the previous high/low."}</title>
-      <text x={first + (candles.length - 1) * pitch / 2} y={Math.max(top + 10, left - 8)} fontSize="10" textAnchor="middle" fill="#9aa4b2">{label}</text>
+      <text x={first + (candles.length - 1) * pitch / 2} y={Math.max(top + 10, left - (clock ? 20 : 8))} fontSize="10" textAnchor="middle" fill="#9aa4b2">{label}{clock && <tspan x={first + (candles.length - 1) * pitch / 2} dy="11">({clock})</tspan>}</text>
       {candles.map((c, k) => {
         const cx = first + k * pitch, up = c.c >= c.o, col = up ? "#26a69a" : "#ef5350", bt = cy(Math.max(c.o, c.c)), bb = cy(Math.min(c.o, c.c));
         return <g key={c.startTime || k} opacity={c.live ? .8 : 1}>
           <line x1={cx} x2={cx} y1={cy(c.h)} y2={cy(c.l)} stroke={col} strokeWidth="1" />
           <rect x={cx - body / 2} y={bt} width={body} height={Math.max(1, bb - bt)} fill={col} stroke={col} />
-          {c.sweptHigh && <line x1={cx - body} x2={cx + body} y1={cy(c.h)} y2={cy(c.h)} stroke={UP} strokeWidth="1.5" />}
-          {c.sweptLow && <line x1={cx - body} x2={cx + body} y1={cy(c.l)} y2={cy(c.l)} stroke={DOWN} strokeWidth="1.5" />}
+          {/* As the original: a swept previous high/low is marked from the previous candle to this one, at that level. */}
+          {k > 0 && c.sweptHigh && <line x1={cx - pitch} x2={cx + body / 2} y1={cy(candles[k - 1].h)} y2={cy(candles[k - 1].h)} stroke={UP} strokeWidth="1.3" />}
+          {k > 0 && c.sweptLow && <line x1={cx - pitch} x2={cx + body / 2} y1={cy(candles[k - 1].l)} y2={cy(candles[k - 1].l)} stroke={DOWN} strokeWidth="1.3" />}
         </g>;
       })}
       {cisd && <g><line x1={first + (candles.length + cisd.candle) * pitch - body} x2={first + (candles.length - 1) * pitch + body} y1={cy(cisd.price)} y2={cy(cisd.price)} stroke="#d7dde8" strokeWidth="1" opacity=".7" />
         <text x={first + (candles.length + cisd.candle) * pitch - body} y={cy(cisd.price) + (cisd.dir > 0 ? 11 : -4)} fontSize="9" fill="#d7dde8">{cisd.dir > 0 ? "+CISD" : "−CISD"}</text></g>}
-      {clock && <text x={first + (candles.length - 1) * pitch / 2} y={Math.min(bottom - 2, low + 14)} fontSize="9.5" textAnchor="middle" fill="#9aa4b2">{`${label} closes in ${clock}`}</text>}
+      <text x={first + (candles.length - 1) * pitch / 2} y={Math.min(bottom - 14, low + 14)} fontSize="10" textAnchor="middle" fill="#9aa4b2">{clock ? `(${clock})` : label}{clock && <tspan x={first + (candles.length - 1) * pitch / 2} dy="11">{label}</tspan>}</text>
     </g>
   );
 }
@@ -141,38 +144,45 @@ export function setupExitIndex(result: Result): Map<number, number> {
   return out;
 }
 
-type Row = { k?: string; v?: string; c?: string; section?: string; bar?: number; form?: boolean[] };
-/** The dashboard rows, in TradingView's order: Now, Market, Setup, Trade, Stats. Exported for tests. */
+type Row = { k?: string; v?: string; c?: string; section?: string };
+const MUTED = "#8793a4", NEUTRAL = "#e0a33a";
+const gauge = (value: number, width = 8) => { const f = Math.round(Math.min(width, Math.max(0, value * width))); return "▰".repeat(f) + "▱".repeat(width - f); };
+/** The dashboard rows, worded and ordered as TradingView's "HTF Sweep CISD Setups" v1.7.1. Exported for tests. */
 export function dashboardRows(result: Result, now?: number): Row[] {
   const s = result.stats, fmt = (p: number) => p.toFixed(Math.abs(p) < 1 ? 4 : 2), t = result.trade, pend = result.pendingDetail;
-  const dirCol = (d: number) => d > 0 ? UP : d < 0 ? DOWN : undefined;
-  const ctxCol = /Sell-side swept|Long open|Buy limit/.test(result.detail.stage) ? UP : /Buy-side swept|Short open|Sell limit/.test(result.detail.stage) ? DOWN : undefined;
-  const clock = htfCountdown(result, now) ?? "n/a";
-  const winRate = s.trades ? s.wins / s.trades : 0;
+  const dirCol = (d: number) => d > 0 ? UP : d < 0 ? DOWN : MUTED;
+  const st = result.detail.stage;
+  const stageCol = /^LONG ·|Sell-side swept/.test(st) ? UP : /^SHORT ·|Buy-side swept/.test(st) ? DOWN : / LIMIT /.test(st) ? NEUTRAL : MUTED;
+  const nextCol = /^(Blocked|No data)/.test(result.detail.next) ? NEUTRAL : undefined;
+  const total = s.trades, winRate = total ? s.wins / total : 0;
   const rows: Row[] = [
-    { section: "Now" },
-    { k: "Stage", v: result.detail.stage, c: ctxCol }, { k: "Next", v: result.detail.next }, { k: "Last", v: result.detail.lastEvent },
-    { section: "Market" },
-    { k: "HTF Bias", v: biasName(result.bias), c: dirCol(result.bias) }, { k: "Pair", v: result.config.pair }, { k: "HTF Close", v: clock },
-    { k: "Last Signal", v: result.last ? (result.last.dir > 0 ? "Long" : "Short") + " - " + result.last.score + " (" + (result.size - 1 - result.last.index) + ")" : "None yet", c: result.last ? dirCol(result.last.dir) : undefined },
-    { section: "Setup" },
-    { k: "Model", v: result.config.model }, { k: "Entry", v: result.config.entry }, { k: "Stop", v: result.config.stop }, { k: "Filters", v: result.config.filters, c: result.config.filters === "Open" ? UP : undefined },
-    { section: "Trade" },
+    { section: "— Now —" },
+    { k: "Stage", v: st, c: stageCol }, { k: "Next", v: result.detail.next, c: nextCol }, { k: "Last", v: result.detail.lastEvent, c: MUTED },
+    { section: "— Market —" },
+    { k: "HTF Bias", v: biasName(result.bias), c: result.bias ? dirCol(result.bias) : MUTED }, { k: "Pair", v: result.config.pair }, { k: "HTF Close", v: htfCountdown(result, now) ?? "n/a" },
+    { k: "Last Signal", v: result.last ? (result.last.dir > 0 ? "Long" : "Short") + " · " + result.last.score + " (" + (result.size - 1 - result.last.index) + ")" : "—", c: result.last ? dirCol(result.last.dir) : MUTED },
+    { section: "— Setup —" },
+    { k: "Model", v: result.config.model }, { k: "Entry", v: result.config.entry }, { k: "Stop", v: result.config.stop }, { k: "Filters", v: result.config.filters, c: result.config.filters === "Open" ? UP : NEUTRAL },
+    { section: "— Trade —" },
   ];
-  if (t) rows.push(
-    { k: "Entry", v: (t.dir > 0 ? "Long @ " : "Short @ ") + fmt(t.entry), c: dirCol(t.dir) },
-    { k: "SL", v: t.be ? fmt(t.stop) + " (BE)" : fmt(t.stop), c: DOWN },
-    { k: "TP1", v: fmt(t.tp1) + (t.hit1 ? " ✓" : ""), c: UP }, { k: "TP2", v: fmt(t.tp2) + (t.hit2 ? " ✓" : ""), c: UP }, { k: "TP3", v: fmt(t.tp3), c: UP },
-    { k: "R:R TP1", v: t.rr1.toFixed(2) }, { k: "SL dist", v: t.slPct.toFixed(2) + "%" });
-  else if (pend) rows.push({ v: "Pending " + (pend.dir > 0 ? "long" : "short") + " @ " + fmt(pend.entry) + " · " + pend.barsLeft + " bars", c: dirCol(pend.dir) });
-  else rows.push({ v: "Flat - waiting for signal" });
+  if (t) {
+    const rr = t.rr1, pct = t.slPct;
+    rows.push(
+      { k: "Entry", v: (t.dir > 0 ? "Long @ " : "Short @ ") + fmt(t.entry), c: dirCol(t.dir) },
+      { k: "SL", v: t.be ? "BE @ " + fmt(t.stop) : fmt(t.stop), c: t.be ? NEUTRAL : DOWN },
+      { k: "TP1", v: (t.hit1 ? "✓ " : "") + fmt(t.tp1), c: t.hit1 ? "#14b8a6" : UP }, { k: "TP2", v: (t.hit2 ? "✓ " : "") + fmt(t.tp2), c: t.hit2 ? "#14b8a6" : UP }, { k: "TP3", v: fmt(t.tp3), c: UP },
+      { k: "R:R", v: (Math.round(rr * 10) / 10) + "R", c: rr >= 1.5 ? UP : rr >= 1 ? NEUTRAL : DOWN },
+      { k: "SL Dist", v: (Math.round(pct * 100) / 100) + "%", c: pct > 3 ? DOWN : pct > 1 ? NEUTRAL : UP });
+  } else rows.push({ v: pend ? "Pending " + (pend.dir > 0 ? "long" : "short") + " @ " + fmt(pend.entry) + " · " + pend.since + " bars" : "Flat · waiting for signal", c: pend ? NEUTRAL : MUTED });
+  const pf = s.profitFactor;
   rows.push(
-    { section: "Stats · All-Time" },
-    { k: "Trades", v: String(s.trades) }, { k: "Wins", v: String(s.wins), c: UP }, { k: "Losses", v: String(s.losses), c: DOWN },
-    { k: "Win Rate", v: (winRate * 100).toFixed(1) + "%", c: winRate >= .5 ? UP : DOWN, bar: winRate },
-    { k: "Net R", v: (s.netR >= 0 ? "+" : "") + s.netR.toFixed(2) + "R - avg " + (s.avgR >= 0 ? "+" : "") + s.avgR.toFixed(2) + "R", c: s.netR >= 0 ? UP : DOWN },
-    { k: "Profit F.", v: s.profitFactor === null ? (s.trades ? "∞" : "—") : s.profitFactor.toFixed(2), c: s.profitFactor !== null && s.profitFactor < 1 ? DOWN : UP },
-    { k: "Form", v: s.last10.length ? "" : "—", form: s.last10 },
+    { section: "— Stats · All-Time —" },
+    { k: "Trades", v: total ? String(total) : "—", c: total ? undefined : MUTED },
+    { k: "Wins", v: total ? String(s.wins) : "—", c: total ? UP : MUTED }, { k: "Losses", v: total ? String(s.losses) : "—", c: total ? DOWN : MUTED },
+    { k: "Win Rate", v: total ? (Math.round(winRate * 1000) / 10) + "%  " + gauge(winRate) : "—", c: !total ? MUTED : winRate >= .55 ? UP : winRate >= .45 ? NEUTRAL : DOWN },
+    { k: "Net R", v: total ? fmtR(s.netR) + " · avg " + fmtR(s.avgR) : "—", c: !total ? MUTED : s.netR > 0 ? UP : s.netR < 0 ? DOWN : NEUTRAL },
+    { k: "Profit F.", v: !total ? "—" : pf === null ? (s.wins ? "∞" : "—") : String(Math.round(pf * 100) / 100), c: !total || pf === null ? MUTED : pf >= 1.5 ? UP : pf >= 1 ? NEUTRAL : DOWN },
+    { k: "Form", v: s.last10.length ? s.last10.map(w => w ? "▰" : "▱").join("") : "—", c: s.last10.length ? undefined : MUTED },
   );
   return rows;
 }
@@ -185,26 +195,23 @@ export function HtfCisdDashboard({ result, x, y, now, collapsed = false, onToggl
   return (
     <g data-htfcisd="dashboard" transform={`translate(${x - w},${anchor === "bottom" ? y - h : y})`}>
       <title>Sweep CISD, adapted from HTF Sweep CISD Setups by WillyAlgoTrader (v1.7.1). Modelled research display, not advice or an order.</title>
-      <rect width={w} height={h} rx="3" fill="var(--panel, #10141c)" opacity=".92" stroke="#334155" pointerEvents="none" />
+      <rect width={w} height={h} rx="3" fill="var(--panel, #10141c)" opacity=".96" stroke="#334155" pointerEvents="none" />
       <g style={{ cursor: onToggle ? "pointer" : undefined }} pointerEvents={onToggle ? "all" : "none"} onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); onToggle?.(); }}>
         <rect width={w} height={head} rx="3" fill={color} />
-        <text x={w / 2} y="14" fontSize="10.5" fontWeight="700" textAnchor="middle" fill="#fff">◆ Sweep CISD - {biasName(result.bias)}</text>
-        <text x={w - 10} y="14" fontSize="11" textAnchor="end" fill="#fff" aria-label={collapsed ? "Expand panel" : "Collapse panel"}>{collapsed ? "+" : "–"}</text>
+        <text x={w / 2} y="14" fontSize="10.5" fontWeight="700" textAnchor="middle" fill="#fff">◆ Sweep CISD · {biasName(result.bias)}</text>
+        <text x={w - 10} y="14" fontSize="11" textAnchor="end" fill="#fff">{collapsed ? "+" : "–"}</text>
       </g>
       <g pointerEvents="none">
         {shown.map((r, i) => {
           const ty = head + 11 + i * rh;
-          if (r.section) return <text key={"sec" + i} x={w / 2} y={ty} fontSize="8.5" textAnchor="middle" fill="#64748b">— {r.section} —</text>;
+          if (r.section) return <text key={"sec" + i} x={w / 2} y={ty} fontSize="8.5" textAnchor="middle" fill="#64748b">{r.section}</text>;
           return <g key={i}>
             {i % 2 === 0 && <rect x="1" y={ty - 10} width={w - 2} height={rh} fill="#ffffff" opacity=".025" />}
-            {r.k && <text x="6" y={ty} fontSize="9.5" fill="#8793a4">{r.k}</text>}
-            {r.form ? r.form.map((win, k) => <rect key={k} x={w - 6 - (r.form!.length - k) * 9} y={ty - 8} width="7" height="8" fill={win ? UP : DOWN} opacity=".9" />)
-              : r.bar !== undefined ? <g><text x={w - 76} y={ty} fontSize="9.5" textAnchor="end" fill={r.c ?? "var(--chart-text, #d7dde8)"}>{r.v ?? ""}</text>
-                {Array.from({ length: 10 }, (_, k) => <rect key={k} x={w - 72 + k * 6.6} y={ty - 7} width="5.6" height="6" fill={k < Math.round(r.bar! * 10) ? (r.c ?? UP) : "#334155"} />)}</g>
-              : <text x={r.k ? w - 6 : w / 2} y={ty} fontSize="9.5" textAnchor={r.k ? "end" : "middle"} fill={r.c ?? "var(--chart-text, #d7dde8)"}>{fit(r.v ?? "", Math.floor((r.k ? 46 : 56) * w / 300))}</text>}
+            {r.k && <text x="6" y={ty} fontSize="9.5" fill={MUTED}>{r.k}</text>}
+            <text x={r.k ? w - 6 : w / 2} y={ty} fontSize="9.5" textAnchor={r.k ? "end" : "middle"} fill={r.c ?? "var(--chart-text, #d7dde8)"}>{fit(r.v ?? "", Math.floor((r.k ? 46 : 56) * w / 300))}</text>
           </g>;
         })}
-        {!collapsed && <text x={w / 2} y={h - 5} fontSize="8" textAnchor="middle" fill="#64748b">Sweep CISD · v1.7.1 port · model output, not advice</text>}
+        {!collapsed && <text x={w / 2} y={h - 5} fontSize="8" textAnchor="middle" fill="#64748b">Sweep CISD · v1.7.1 · model output, not advice</text>}
       </g>
     </g>
   );

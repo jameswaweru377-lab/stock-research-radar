@@ -75,7 +75,8 @@ describe("HTF sweep + CISD engine", () => {
     // 4000 one-minute bars from 14:30 UTC end at 09:09 on 8 Jan (UTC); that 15m candle closes at 09:15.
     expect(new Date(full.htfCloseAt!).toISOString()).toBe("2026-01-08T09:15:00.000Z");
     expect(full.config.pair).toBe("1m → 15m");
-    expect(full.config.model).toBe("Breaker - Breaker Close");
+    expect(full.config.model).toBe("Breaker · Breaker Close");
+    expect(full.config.stop).toBe("Structure · Sweep extreme");
     expect(full.prevHtf).not.toBeNull();
     const s = full.setups.at(-1)!;
     expect(s.swept && Number.isFinite(s.swept.price)).toBe(true);
@@ -83,7 +84,10 @@ describe("HTF sweep + CISD engine", () => {
     if (s.zone) expect(s.zone.top).toBeGreaterThanOrEqual(s.zone.bottom);
     // The sweep extreme sits beyond the entry: below it for a long, above it for a short.
     expect(s.dir * (s.entry - s.extreme!.price)).toBeGreaterThan(0);
+    expect(full.detail.lastEvent).toMatch(/^(Long|Short) limit placed @ |^Limit filled @ |^(TP3|SL|BE stop|Reversal close|Stopped on the fill bar) [+-]|^Order cancelled · /);
     expect(full.detail.lastEvent).toMatch(/\(\d+\)$/);
+    expect(full.detail.next).toMatch(/^(Filters: Open|Tracking structure|Waiting: |Skipped: |Blocked: |Ignored: |Warming up|Next: |Entry )/);
+    expect(full.detail.stage).toMatch(/^(Waiting for HTF trigger|(Sell|Buy)-side swept @ |(LONG|SHORT)( LIMIT · waiting for entry| · position open))/);
     expect(full.liquidity.every(q => q.side === "buy" || q.side === "sell")).toBe(true);
   });
   it("finds the HTF CISD: an HTF close through the open of the last opposite run", () => {
