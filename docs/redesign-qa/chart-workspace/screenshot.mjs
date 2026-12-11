@@ -86,6 +86,10 @@ try {
     const pageErrors = [], apiLog = [];
     page.on("request", request => { if (request.url().includes("/api/")) apiLog.push("> " + new URL(request.url()).pathname + new URL(request.url()).search.slice(0, 60)); });
     page.on("requestfinished", request => { if (request.url().includes("/api/")) apiLog.push("< " + new URL(request.url()).pathname); });
+    const pending = new Set();
+    page.on("request", request => pending.add(request.url()));
+    page.on("requestfinished", request => pending.delete(request.url()));
+    page.on("requestfailed", request => pending.delete(request.url()));
     page.on("pageerror", error => pageErrors.push(String(error)));
     page.on("console", message => { if (message.type() === "error" || message.type() === "warning") pageErrors.push(message.type() + ": " + message.text().slice(0, 300)); });
     page.on("requestfailed", request => pageErrors.push("failed " + request.url().slice(0, 160) + " " + request.failure()?.errorText));
@@ -100,7 +104,7 @@ try {
         plot: document.querySelector(".radar-chart-plot")?.getBoundingClientRect().toJSON() ?? null,
         text: document.body.innerText.slice(0, 600),
       }));
-      console.error("QA DEBUG", viewport.width, JSON.stringify(state), JSON.stringify(pageErrors.slice(0, 25)), JSON.stringify(apiLog.slice(0, 40)));
+      console.error("QA DEBUG", viewport.width, JSON.stringify(state), JSON.stringify(pageErrors.slice(0, 25)), JSON.stringify(apiLog.slice(0, 40)), "PENDING", JSON.stringify([...pending].map(u => u.slice(0, 140)).slice(0, 20)));
       await capture("failure");
       // Seen only on GitHub runners at 390px: the dev server sometimes leaves the page un-hydrated
       // (no API request is ever made, no page error). Reload once; a real failure still fails here.
