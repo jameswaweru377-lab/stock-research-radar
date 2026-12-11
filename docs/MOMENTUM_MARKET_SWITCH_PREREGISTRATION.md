@@ -23,3 +23,8 @@ Momentum* in **both** periods. Then the Momentum page shows a clear warning when
 200-day average. Otherwise no switch, and the page keeps its general warning.
 
 Reported: both switch versions, months spent in Momentum, and how Momentum did vs SPY in up and down markets.
+
+## Same rule for the Ranked list (added before either result was seen)
+
+`python -m quant.phase5_costs --regime` applies the identical switch and decision rule to the Ranked v2 top 20
+(top-40 buffer, same costs), periods 2017–21 (reported), 2022–25 and Dec 2025 – Oct 2026.

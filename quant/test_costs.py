@@ -38,6 +38,15 @@ class Costs(unittest.TestCase):
         out = costs.simulate(["2024-01", "2024-02", "2024-03"], data, "quarterly")
         self.assertEqual([r["swaps"] for r in out], [20, 0, 20])
 
+    def test_switch_to_spy_when_market_is_down(self):
+        order = [f"S{i}" for i in range(60)]
+        data = {m: month_data(order, ret=0.05, dv=200e6) for m in ("2024-01", "2024-02", "2024-03")}
+        spy = {"2024-01": 0.01, "2024-02": 0.01, "2024-03": 0.01}
+        out = costs.simulate_switch(["2024-01", "2024-02", "2024-03"], data, {"2024-01": True, "2024-02": False, "2024-03": True}, spy, "spy")
+        self.assertEqual([r["on"] for r in out], [True, False, True])
+        self.assertAlmostEqual(out[1]["net"], 1.01 * (1 - 0.0015 - 0.001) - 1)
+        self.assertAlmostEqual(out[2]["net"], 1.05 * (1 - 0.001 - 0.0015) - 1)
+
     def test_net_and_compound(self):
         self.assertAlmostEqual(costs.compound([0.1, -0.1]), -0.01)
         self.assertAlmostEqual(costs.max_drawdown([0.1, -0.5, 0.2]), -0.5)

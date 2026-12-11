@@ -74,3 +74,25 @@ def max_drawdown(xs):
         peak = max(peak, v)
         dd = min(dd, v / peak - 1)
     return dd
+
+
+def simulate_switch(months, data, market_up, spy, mode):
+    """Buffer portfolio while the market is up; otherwise hold SPY ("spy") or cash ("cash"). Switches pay costs.
+    market_up[m] -> bool or None (unknown counts as up); spy[m] -> SPY return for month m."""
+    base = {r["month"]: r for r in simulate(months, data, "buffer")}
+    out, state, held = [], "stocks", []
+    for m in months:
+        r = base.get(m)
+        if not r or m not in spy:
+            continue
+        dv = data[m]["dv"]
+        if mode == "always" or market_up.get(m) is not False:
+            cost = r["cost"] if state == "stocks" else (0.001 if state == "spy" else 0.0) + sum(one_way_cost(dv.get(s)) for s in r["holdings"]) / len(r["holdings"])
+            out.append({"month": m, "net": (1 + r["gross"]) * (1 - cost) - 1, "spy": spy[m], "on": True})
+            state, held = "stocks", r["holdings"]
+        else:
+            cost = (sum(one_way_cost(dv.get(s)) for s in held) / len(held) + (0.001 if mode == "spy" else 0.0)) if state == "stocks" and held else 0.0
+            gross = spy[m] if mode == "spy" else 0.0
+            out.append({"month": m, "net": (1 + gross) * (1 - cost) - 1, "spy": spy[m], "on": False})
+            state, held = mode, []
+    return out
