@@ -46,9 +46,12 @@ async function withSavedFacts(result:MarketMoversResult):Promise<MarketMoversRes
     const symbols=[...new Set([...result.gainers,...result.losers].map(row=>row.symbol))];
     const chunks:string[][]=[];for(let i=0;i<symbols.length;i+=30)chunks.push(symbols.slice(i,i+30));
     const reads=await Promise.all(chunks.map(chunk=>readListingFacts(chunk).catch(()=>null)));
-    const facts=new Map(reads.flatMap(read=>read?.rows??[]).filter(row=>row.facts).map(row=>[row.symbol,row.facts!]));
+    const saved=reads.flatMap(read=>read?.rows??[]);
+    const facts=new Map(saved.filter(row=>row.facts).map(row=>[row.symbol,row.facts!]));
+    // The consolidated screener sends tickers only; names come from the saved listings.
+    const names=new Map(saved.filter(row=>row.name).map(row=>[row.symbol,row.name]));
     const context=reads.find(read=>read?.marketContext)?.marketContext;
-    const add=(rows:MarketMover[])=>rows.map(row=>facts.has(row.symbol)?{...row,facts:facts.get(row.symbol)}:row);
+    const add=(rows:MarketMover[])=>rows.map(row=>({...row,name:row.name===row.symbol?names.get(row.symbol)??row.name:row.name,...(facts.has(row.symbol)?{facts:facts.get(row.symbol)}:{})}));
     return {...result,marketContext:result.marketContext??context,gainers:add(result.gainers),losers:add(result.losers)};
   }catch{return result;}
 }

@@ -49,7 +49,8 @@ export function ResearchEvidenceTable({ stocks, reading, filter="all", rankFirst
   const {candleChanges}=useSessionQuoteReading(saved ? rows.map(row=>row.stock.symbol) : []);
   if (!rows.length) return <p className="panel studio-card" role="status">No companies match these filters.</p>;
   // A column with nothing to say for any company is left out rather than filled with "Unassessed".
-  const scored=rows.some(row=>row.score!==null||row.status==="review"), healthy=rows.some(row=>row.company?.fundamentals.financialHealth), valued=rows.some(row=>row.company?.fundamentals.valuation);
+  const scored=rows.some(row=>row.score!==null||row.status==="review"), assessed=(value:string|undefined)=>!!value&&value!=="Unassessed";
+  const healthy=rows.some(row=>assessed(row.company?.fundamentals.financialHealth)), valued=rows.some(row=>assessed(row.company?.fundamentals.valuation));
   const when=(at:string)=>new Date(at).toLocaleString("en-KE",{timeZone:"Africa/Nairobi",dateStyle:"medium",timeStyle:"short"})+" EAT";
   return <div className="panel studio-scroll" tabIndex={0} role="region" aria-label={saved ? "Saved company evidence" : "Company research evidence"} data-saved={saved || undefined}>
     <table className="data-table studio-evidence-table">

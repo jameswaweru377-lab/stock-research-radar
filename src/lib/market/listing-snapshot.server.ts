@@ -52,7 +52,7 @@ export async function readMomentumLeaders(binding=serviceBinding()):Promise<impo
 /** Stable bounded reader for facts shared by symbol views and future notifications. */
 export async function readListingFacts(symbols:readonly string[]){
  const snapshot=await readListingSymbols(symbols);
- return snapshot?{session:snapshot.session,source:snapshot.source,asOf:snapshot.generatedAt,marketContext:snapshot.marketContext,rows:snapshot.rows.map(({symbol,facts})=>({symbol,facts}))}:null;
+ return snapshot?{session:snapshot.session,source:snapshot.source,asOf:snapshot.generatedAt,marketContext:snapshot.marketContext,rows:snapshot.rows.map(({symbol,name,facts})=>({symbol,name,facts}))}:null;
 }
 
 export const readListingMovers=(side:"gainers"|"losers",binding=serviceBinding())=>read<SnapshotPage>(new URLSearchParams({mode:"movers",side}),binding);
