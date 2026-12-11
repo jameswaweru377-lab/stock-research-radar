@@ -4,7 +4,7 @@ import {useState,type ReactNode} from "react";
 import {useActualInvestment} from "./use-actual-investment";
 import {useCurrency} from "./currency";
 import {WorkspaceChart} from "./workspace-chart";
-import {PortfolioChartRanges, PortfolioOverviewValues, portfolioHistoryInRange, type PortfolioRange} from "./portfolio-overview-controls";
+import {PortfolioChartRanges, portfolioHistoryInRange, type PortfolioRange} from "./portfolio-overview-controls";
 import {valueInvestment} from "../lib/investment-valuation";
 import {sizeInvestmentTiles} from "../lib/studio/investment-tiles";
 import type {AlpacaQuote} from "../lib/market/alpaca";
@@ -13,6 +13,7 @@ import type {ActualInvestment} from "../lib/actual-investment";
 import styles from "./studio-dashboard.module.css";
 import {formatSessionChange,snapshotCandleChange} from "../lib/market/display-session-change";
 import heat from "./market-heatmap.module.css";
+import layout from "./overview-layout.module.css";
 
 const sessionClock = new Intl.DateTimeFormat("en-KE", {timeZone:"Africa/Nairobi",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const pct=(n:number|null)=>n===null?"—":(n>0?"+":"")+n.toFixed(2)+"%";
@@ -61,7 +62,9 @@ export function splitInvestmentTilesIntoRows<T>(tiles:readonly T[]):T[][]{
   return [tiles.filter((_,index)=>index%2===0),tiles.filter((_,index)=>index%2===1)].filter(row=>row.length>0);
 }
 
-export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
+export type OverviewSlots={paper?:ReactNode;market?:ReactNode;attention?:ReactNode;ranked?:ReactNode};
+const sign=(n:number|null|undefined)=>n==null||n===0?"neutral":n>0?"positive":"negative";
+export function InvestmentOverview({paper,market,attention,ranked}:OverviewSlots={}){
   const {data,message,quotes,priceTime,priceMessage,refresh,sessionReading}=useActualInvestment(true);
   const {format,currency,rate}=useCurrency();
   const [period,setPeriod]=useState<PortfolioRange>("1d");
@@ -95,27 +98,31 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
   const sizedTiles=sizeInvestmentTiles(tiles);
   const tileRows=splitInvestmentTilesIntoRows(sizedTiles);
   const checking=!data&&message==="Checking private connection…";
-  if(!data&&!checking) return <div className={styles.investmentGrid} data-terminal-investment-grid data-investment-empty>
-    <section className={`${styles.panel} terminal-portfolio-card`} aria-label="My investment overview" data-empty-card>
-      <div className={heat.mapHeading+" terminal-portfolio-heading"}><h2>My Investment</h2></div>
-      <div className="radar-empty-card"><p><strong>Your real portfolio isn’t connected right now</strong></p>
-        <p className="muted">We couldn’t load your private holdings. Nothing is wrong with your account; the connection may be switched off or busy.</p>
-        <button type="button" className="action" onClick={refresh}>Try again</button>
-        <details className={styles.detailNotes}><summary>Details</summary><p className={styles.provenance}>{message}</p></details></div>
+  const trio=(holdingsCard:ReactNode)=><div className={layout.trio}>{holdingsCard}{attention}{ranked}</div>;
+  if(!data&&!checking) return <div className={layout.stack} data-investment-empty>
+    <section className={`${layout.card} ${layout.banner}`} aria-label="My investment overview">
+      <p><strong>Your real portfolio isn’t connected right now.</strong> <span className={layout.note}>Nothing is wrong with your account; the connection may be switched off or busy.</span></p>
+      <button type="button" className="action" onClick={refresh}>Try again</button>
+      <details className={styles.detailNotes}><summary>Details</summary><p className={styles.provenance}>{message}</p></details>
     </section>
-    {paper}
+    <div className={layout.kpis} data-single>{paper}</div>
+    {market&&<div className={layout.main} data-single>{market}</div>}
+    {trio(null)}
   </div>;
-  return <div className={styles.investmentGrid} data-terminal-investment-grid>
-    <section className={`${styles.panel} terminal-portfolio-card`} aria-label="My investment overview">
-      <div className={heat.mapHeading+" terminal-portfolio-heading"}><h2>My Investment Overview</h2><button type="button" className={styles.refreshButton} onClick={refresh}>Refresh</button></div>
-      <p className={styles.description}>Actual holdings · {currency}</p>
-      <PortfolioOverviewValues valueLabel={valuation?.total != null ? sessionReading.open ? "Estimated current value" : "Latest quoted value" : savedClose ? "Last recorded value" : "Portfolio value"} value={valuation?.total ?? savedValueUsd ?? null}
-        totalReturn={valuation?.totalReturn??null} profitLoss={valuation?.profitLoss??null}
-        formatMoney={format} formatPercent={pct}/>
-      <p className={styles.description}>{sessionLabel}: <strong data-tone={sessionChange===null?"muted":sessionChange>0?"positive":sessionChange<0?"negative":"neutral"}>
-        {money(sessionChange)} · {pct(sessionReading.latest?.returnPercent??null)}
-      </strong>{checkedTime && <small className="terminal-observation-time"> · {checkedTime}</small>}
-        {!checkedTime && savedClose && <small className="terminal-observation-time"> · Recorded <time dateTime={savedClose.date}>{sessionClock.format(new Date(savedClose.date))} EAT</time></small>}</p>
+  const shownValue=valuation?.total ?? savedValueUsd ?? null;
+  const valueLabel=valuation?.total != null ? sessionReading.open ? "Estimated current value" : "Latest quoted value" : savedClose ? "Last recorded value" : "Portfolio value";
+  const returnPercent=sessionReading.latest?.returnPercent??null;
+  return <div className={layout.stack}>
+    <div className={layout.kpis}>
+      <div className={`${layout.card} ${layout.kpi}`}><span>My investment</span><strong>{money(shownValue)}</strong><span>{valueLabel}</span></div>
+      <div className={`${layout.card} ${layout.kpi}`}><span>{sessionReading.isCurrentSession?"Today":"Last session"}</span><strong data-tone={sign(sessionChange)}>{sessionChange!==null&&sessionChange>0?"+":""}{money(sessionChange)}</strong><span>{pct(returnPercent)}{checkedTime?" · "+checkedTime:savedClose?" · Recorded "+sessionClock.format(new Date(savedClose.date))+" EAT":""}</span></div>
+      <div className={`${layout.card} ${layout.kpi}`}><span>Total return</span><strong data-tone={sign(valuation?.totalReturn)}>{pct(valuation?.totalReturn??null)}</strong><span>{valuation?.profitLoss==null?"Open holdings":(valuation.profitLoss>0?"+":"")+money(valuation.profitLoss)+" on what you paid"}</span></div>
+      {paper}
+    </div>
+    <div className={layout.main}>
+    <section className={layout.card} aria-label="My investment overview">
+      <div className={layout.head}><h2>My investment</h2><button type="button" className={styles.refreshButton} onClick={refresh}>Refresh</button></div>
+      <p className={styles.description}>Actual holdings · {currency} · {sessionLabel}</p>
       <div className="terminal-portfolio-chart">{period==="1d"?(sessionReading.points.length
         ? <WorkspaceChart points={sessionReading.points} label={"Observed investment value · " + sessionLabel} intraday={sessionReading.isCurrentSession} format={format}/>
         : savedClose
@@ -132,9 +139,10 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
       {valuation?.total == null && savedClose && savedValueUsd == null && <p className={styles.description}>Recorded value · {historyMoney(savedClose.value)}</p>}
       </details></div><div className="terminal-portfolio-footer"><Link href="/my-investment" className={styles.more}>Open My Investment →</Link></div>
     </section>
-    {paper}
-    <section className={`${styles.panel} ${styles.investmentHeatmap}`} aria-label="My investment heatmap" data-terminal-heatmap>
-      <div className={heat.mapHeading}><h2>My Investment Heatmap <small>({sessionReading.isCurrentSession ? "Regular session" : "Last observation"})</small></h2><Link href="/my-investment">All holdings →</Link></div>
+    {market}
+    </div>
+    {trio(<section className={layout.card} aria-label="My investment heatmap">
+      <div className={layout.head}><h2>My holdings <small className={layout.note}>({sessionReading.isCurrentSession ? "Regular session" : "Last observation"})</small></h2><Link href="/my-investment">All holdings →</Link></div>
 
       {tiles.length?<div className={heat.investmentTreemapGrid}>{tileRows.map((row,rowIndex)=><div className={heat.investmentTreemapRow} key={rowIndex}>{row.map(({tile:{row,change,asOf,feed,index},weight})=>{
         const symbol=String(row.ticker??"").trim().toUpperCase();
@@ -144,6 +152,6 @@ export function InvestmentOverview({paper}:{paper?:ReactNode}={}){
         </Link>;
       })}</div>)}</div>:<p className={styles.empty} role="status">{data?"No actual holdings.":message||"Private portfolio unavailable."}</p>}
       <p className={styles.provenance}>Alpaca IEX · {valuation?.covered??0}/{holdings.length} prices covered · Last request: {priceTime ? sessionClock.format(new Date(priceTime)) + " EAT" : "Unavailable"}</p>
-    </section>
+    </section>)}
 </div>;
 }

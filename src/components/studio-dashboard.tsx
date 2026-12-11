@@ -4,6 +4,8 @@
 import { WorkspaceChart } from "./workspace-chart";
 import { PortfolioChartRanges, PortfolioOverviewValues, portfolioHistoryInRange, type PortfolioRange } from "./portfolio-overview-controls";
 import { InvestmentOverview } from "./investment-overview";
+import { MarketTiming } from "./market-today";
+import layout from "./overview-layout.module.css";
 import { useCurrency } from "./currency";
 import Link from "next/link";
 import { MultiYearReturns } from "./multi-year-returns";
@@ -124,7 +126,7 @@ export function sortResearchEvidence(companies: CompanyResearch[]) {
   const attention = companies.filter(company => !rankedSymbols.has(company.symbol)).sort((a, b) => Number(b.status === "under-review") - Number(a.status === "under-review") || a.symbol.localeCompare(b.symbol));
   return { ranked, attention };
 }
-function MarketCard({ market, benchmarkClose }: { market: MarketResearch | null; benchmarkClose?:MarketListing["session"] }) {
+function MarketCard({ market, benchmarkClose, nasdaqClose }: { market: MarketResearch | null; benchmarkClose?:MarketListing["session"]; nasdaqClose?:MarketListing["session"] }) {
   const { format: formatMoney } = useCurrency();
   const price = (value: number | null) => value === null ? "Unavailable" : formatMoney(value);
   const evidence = market?.performance;
@@ -133,10 +135,15 @@ function MarketCard({ market, benchmarkClose }: { market: MarketResearch | null;
   const change = period==="1d"&&benchmarkClose ? benchmarkClose.change : chartReturn(evidence ?? null, period);
   const regime = market?.regime ?? "Unavailable";
   const regimeTone = regime === "Bullish trend" ? "positive" : ["High volatility", "Crisis conditions", "Bearish trend"].includes(regime) ? "caution" : "neutral";
-  return <section className={`${styles.panel} ${styles.market}`} aria-labelledby="studio-market" data-terminal-market-overview>
-    <div className={styles.marketTop}><div><div className={styles.marketHeading}><h2 id="studio-market">Market overview</h2><span>{market ? `${market.benchmark} · US market tracker` : "SPY · US market tracker"}</span></div>
-      <div className={styles.marketMetrics}><strong><CompanyLogo symbol={market?.benchmark ?? "SPY"} size={27}/> {market?.benchmark ?? "SPY"} {price(benchmarkClose?.close ?? evidence?.latestClose ?? null)}</strong><span data-tone={tone(change)}>{pct(change)}<small> {period==="1d"?"Last session":period.toUpperCase()}</small></span></div></div>
-      <Chip kind={regimeTone}><Icon name="trend" size={13}/>{regime}</Chip></div>
+  const nasdaq=nasdaqClose?.change??null;
+  return <section className={layout.card} aria-labelledby="studio-market">
+    <div className={layout.head}><h2 id="studio-market">Market overview</h2><span className={layout.note}>Last session</span></div>
+    <dl className={layout.rows}>
+      <div><dt>S&amp;P 500 ({market?.benchmark ?? "SPY"})</dt><dd data-tone={tone(change)}>{price(benchmarkClose?.close ?? evidence?.latestClose ?? null)} {pct(change)}{period!=="1d"&&<small> {period.toUpperCase()}</small>}</dd></div>
+      <div><dt>Nasdaq (QQQ)</dt><dd data-tone={tone(nasdaq)}>{nasdaqClose?price(nasdaqClose.close)+" "+pct(nasdaq):"Unavailable"}</dd></div>
+      <div><dt>Market mood</dt><dd data-tone={regimeTone==="neutral"?undefined:regimeTone}>{regime}</dd></div>
+    </dl>
+    <MarketTiming/>
     <details className={styles.detailNotes}><summary>Market chart &amp; historical returns</summary><div className={styles.periods} role="group" aria-label="Market chart period">{chartPeriods.map(item => <button key={item.key} type="button" aria-pressed={period === item.key} title={item.name} onClick={() => setPeriod(item.key)}>{item.label}</button>)}</div>
     {evidence ? <PerformanceChart evidence={{...evidence, points}}/> : <div className={styles.chartEmpty}>Historical market evidence unavailable</div>}
     {evidence && <div className={styles.closeMeta}><time dateTime={evidence.asOf ?? undefined} title={`${evidence.source} · Split-adjusted daily close, excludes dividends`}>{evidence.status === "stale" ? "Stale · " : ""}{dayLabel(evidence.asOf)}</time><Link href="/data-coverage" title="Data source and coverage">Data source</Link></div>}
@@ -210,9 +217,9 @@ export function FullResearchShortlist({ companies, sessionOpen }: { companies?: 
 function NeedsAttention({ companies }: { companies: CompanyResearch[] }) {
   const { attention } = sortResearchEvidence(companies);
   const company = attention[0];
-  return <section className={`${styles.panel} ${styles.attention}`} aria-labelledby="studio-attention" data-terminal-attention>
-    <div className={styles.attentionHead}><SectionTitle id="studio-attention" icon="alert" warning>Needs attention</SectionTitle>{attention.length > 1 && <span className={styles.source}>{attention.length} profiles</span>}</div>
-    {company ? <div className={styles.attentionBody}>
+  return <section className={layout.card} aria-labelledby="studio-attention">
+    <div className={layout.head}><SectionTitle id="studio-attention" icon="alert" warning>Needs attention</SectionTitle>{attention.length > 1 && <span className={styles.source}>{attention.length} companies</span>}</div>
+    {company ? <div className={layout.body}>
       <div className={styles.attentionCompany}><Link href={`/stocks/${company.symbol}`} className={styles.companyMark} data-color="slate" aria-label={`Research ${company.symbol}`}><CompanyLogo symbol={company.symbol} size={33}/></Link><div><Link href={`/stocks/${company.symbol}`} className={styles.attentionName}>{company.name}</Link><p>{company.symbol} · {company.industry}</p></div><Chip kind={company.status === "under-review" ? "caution" : "neutral"}>{company.status === "under-review" ? "Under review" : "Incomplete"}</Chip></div>
       <p className={styles.source}><strong>Evidence</strong> · {company.cautions[0] ?? company.reasons[0] ?? "Not enough verified evidence to score."}</p>
     </div> : <Empty>{companies.length ? "No review flags identified." : "Review data unavailable."}</Empty>}
@@ -296,20 +303,41 @@ function PortfolioCard({ portfolio, status, market }: { portfolio: PaperSummary 
   </section>;
 }
 
-type DashboardViewProps = { benchmarkClose?:MarketListing["session"]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; portfolioStatus?: string; riskStatus?:string; sessionOpen?:boolean; quotes?:Record<string,SessionQuote>;paperMarket?:PaperMarketReading };
-export function StudioDashboardView({ benchmarkClose,snapshot, portfolio, portfolioStatus, riskStatus, sessionOpen=true, quotes,paperMarket }: DashboardViewProps) {
+export type TopRanked={symbol:string;price:number|null;position:number};
+function TopRankedCard({rows}:{rows:TopRanked[]}){
+  const {format}=useCurrency();
+  return <section className={layout.card} aria-label="Top ranked this month">
+    <div className={layout.head}><h2>Top ranked this month</h2><Link href="/ranked">See all →</Link></div>
+    {rows.length?<ol className={layout.rows}>{rows.map(row=><li key={row.symbol}><Link href={"/stocks/"+encodeURIComponent(row.symbol)}>{row.position}. {row.symbol}</Link><strong>{row.price===null?"—":format(row.price)}</strong></li>)}</ol>:<p className={layout.note}>Ranked list unavailable right now.</p>}
+    <p className={layout.note}>Last close. Not a buy or sell signal.</p>
+  </section>;
+}
+function PaperFigure({portfolio,status,market}:{portfolio:PaperSummary|null;status?:string;market?:PaperMarketReading}){
+  const {format}=useCurrency();
+  const live=market?.display,equity=market?live?.equityCents??null:portfolio?.equityCents??null,returned=market?live?.returnPercent??null:portfolio?.returnPercent??null;
+  const unreadable=status==="invalid"||status==="unavailable";
+  return <div className={`${layout.card} ${layout.kpi}`}><span>Paper practice</span>
+    <strong>{portfolio?equity===null?"—":format(equity/100):unreadable?"Unavailable":status==="loading"?"…":"Not started"}</strong>
+    {portfolio?<><span data-tone={tone(returned)}>{pct(returned)} · virtual cash</span><Link href="/portfolio">Open paper portfolio</Link></>:unreadable?<span>This browser is blocking saved data.</span>:<><span>Practise with virtual cash.</span><Link href="/market-analysis">Start paper trading</Link></>}
+  </div>;
+}
+
+type DashboardViewProps = { nasdaqClose?:MarketListing["session"]; topRanked?:TopRanked[]; benchmarkClose?:MarketListing["session"]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; portfolioStatus?: string; riskStatus?:string; sessionOpen?:boolean; quotes?:Record<string,SessionQuote>;paperMarket?:PaperMarketReading };
+export function StudioDashboardView({ benchmarkClose,nasdaqClose,topRanked=[],snapshot, portfolio, portfolioStatus, riskStatus, sessionOpen=true, quotes,paperMarket }: DashboardViewProps) {
+  const companies=snapshot?.companies ?? [], hasRanked=sortResearchEvidence(companies).ranked.length>0;
   return <div className={styles.dashboard} data-terminal-dashboard>
     <h1 className="sr-only">Overview</h1>
-    <InvestmentOverview paper={<PortfolioCard portfolio={portfolio} status={portfolioStatus} market={paperMarket}/>}/>
-    <div className={styles.overviewGrid} data-terminal-overview-grid>
-      <Shortlist companies={snapshot?.companies ?? []} quotes={quotes} sessionOpen={sessionOpen}/>
-      <ScoreComparison companies={snapshot?.companies ?? []}/>
-      {riskStatus && <p className={styles.source} role="status">{riskStatus}</p>}
-    </div>
-    <div className={styles.postComparisonGrid} data-terminal-post-comparison>
-      <MarketCard market={snapshot?.market ?? null} benchmarkClose={benchmarkClose}/>
-      <NeedsAttention companies={snapshot?.companies ?? []}/>
-    </div>
+    <InvestmentOverview
+      paper={<PaperFigure portfolio={portfolio} status={portfolioStatus} market={paperMarket}/>}
+      market={<MarketCard market={snapshot?.market ?? null} benchmarkClose={benchmarkClose} nasdaqClose={nasdaqClose}/>}
+      attention={<NeedsAttention companies={companies}/>}
+      ranked={<TopRankedCard rows={topRanked}/>}/>
+    {portfolio&&<PortfolioCard portfolio={portfolio} status={portfolioStatus} market={paperMarket}/>}
+    {hasRanked&&<div className={styles.overviewGrid}>
+      <Shortlist companies={companies} quotes={quotes} sessionOpen={sessionOpen}/>
+      <ScoreComparison companies={companies}/>
+    </div>}
+    {riskStatus && <p className={styles.source} role="status">{riskStatus}</p>}
   </div>;
 }
 function isSnapshot(value: unknown): value is StudioSnapshot {
@@ -321,7 +349,7 @@ function isSnapshot(value: unknown): value is StudioSnapshot {
     !!data.news && Array.isArray(data.news.items) && data.news.items.every(item => Array.isArray(item.symbols)) && !!data.report && Array.isArray(data.report.bullets);
 }
 
-export function StudioDashboard({benchmarkClose}:{benchmarkClose?:MarketListing["session"]}={}) {
+export function StudioDashboard({benchmarkClose,nasdaqClose,topRanked}:{benchmarkClose?:MarketListing["session"];nasdaqClose?:MarketListing["session"];topRanked?:TopRanked[]}={}) {
   const [snapshot, setSnapshot] = useState<StudioSnapshot | null>(null);
   const [requestVersion, setRequestVersion] = useState(0);
   const lastRequested = useRef(0);
@@ -362,5 +390,5 @@ export function StudioDashboard({benchmarkClose}:{benchmarkClose?:MarketListing[
     document.addEventListener("visibilitychange",check);
     return () => { controller.abort(); inFlight.current=false; window.clearInterval(refresh); document.removeEventListener("visibilitychange",check); };
   }, [requestVersion]);
-  return <StudioDashboardView benchmarkClose={benchmarkClose} sessionOpen={marketSessionOpen(new Date(risk.now))} paperMarket={paperMarket} quotes={quotes} snapshot={displayedSnapshot} riskStatus={[marketSessionOpen(new Date(risk.now))?risk.label:null,!monitor.enabled?"News monitoring off":monitor.reading.state==="failed"?"":monitor.reading.checkedAt!==null?"News checked "+timestamp(new Date(monitor.reading.checkedAt).toISOString()):"Checking material news"].filter(Boolean).join(" · ")} portfolio={portfolio} portfolioStatus={portfolioStatus}/>;
+  return <StudioDashboardView benchmarkClose={benchmarkClose} nasdaqClose={nasdaqClose} topRanked={topRanked} sessionOpen={marketSessionOpen(new Date(risk.now))} paperMarket={paperMarket} quotes={quotes} snapshot={displayedSnapshot} riskStatus={[marketSessionOpen(new Date(risk.now))?risk.label:null,!monitor.enabled?"News monitoring off":monitor.reading.state==="failed"?"":monitor.reading.checkedAt!==null?"News checked "+timestamp(new Date(monitor.reading.checkedAt).toISOString()):"Checking material news"].filter(Boolean).join(" · ")} portfolio={portfolio} portfolioStatus={portfolioStatus}/>;
 }
