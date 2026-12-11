@@ -226,7 +226,13 @@ try {
       indicators: ["sma20", "ema20", "ema50", "bollinger", "rsi", "macd", "smc", "hunt", "patterns", "htfcisd"],
     })));
     await page.goto(base + "/chart/NVDA");
-    await page.getByRole("img", { name: /NVDA candles price chart/ }).waitFor();
+    await page.getByRole("img", { name: /NVDA candles price chart/ }).waitFor().catch(async error => {
+      // Same GitHub-runner dev-server stall as above: reload once only when nothing errored.
+      if (errors.length) throw error;
+      console.warn("QA RETRY all-indicators", viewport.width, "page never hydrated; reloading once");
+      await page.reload();
+      await page.getByRole("img", { name: /NVDA candles price chart/ }).waitFor();
+    });
     await page.waitForTimeout(1000);
     assert.deepEqual(errors, []);
     assert.equal(await page.getByText("Research could not load").count(), 0);
