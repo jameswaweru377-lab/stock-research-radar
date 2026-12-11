@@ -83,8 +83,25 @@ try {
       await page.locator(".radar-chart-svg").waitFor();
       await capture("before");
     }
+    const pageErrors = [];
+    page.on("pageerror", error => pageErrors.push(String(error)));
+    page.on("console", message => { if (message.type() === "error" || message.type() === "warning") pageErrors.push(message.type() + ": " + message.text().slice(0, 300)); });
+    page.on("requestfailed", request => pageErrors.push("failed " + request.url().slice(0, 160) + " " + request.failure()?.errorText));
+    page.on("response", response => { if (response.status() >= 400 && !response.url().includes("/api/")) pageErrors.push(response.status() + " " + response.url().slice(0, 160)); });
     await page.goto(base + "/chart/NVDA");
-    await page.getByRole("img", { name: /NVDA candles price chart/ }).waitFor();
+    await page.getByRole("img", { name: /NVDA candles price chart/ }).waitFor().catch(async error => {
+      const state = await page.evaluate(() => ({
+        images: [...document.querySelectorAll("[role=img]")].map(node => node.getAttribute("aria-label")),
+        svg: document.querySelectorAll(".radar-chart-svg").length,
+        now: new Date().toISOString(),
+        empty: document.querySelector(".radar-chart-empty")?.outerHTML.slice(0, 200) ?? null,
+        plot: document.querySelector(".radar-chart-plot")?.getBoundingClientRect().toJSON() ?? null,
+        text: document.body.innerText.slice(0, 600),
+      }));
+      console.error("QA DEBUG", viewport.width, JSON.stringify(state), JSON.stringify(pageErrors.slice(0, 25)));
+      await capture("failure");
+      throw error;
+    });
     assert.equal(await page.getByLabel("Main navigation", { exact: true }).count(), 0);
     assert.equal(await page.locator("#chart-side-panel").count(), 0);
     assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]), [viewport.width, viewport.height]);
