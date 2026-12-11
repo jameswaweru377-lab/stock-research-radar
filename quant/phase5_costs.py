@@ -43,11 +43,38 @@ def verdict(summary):
     return {"real_edge_after_costs": real, "recommended": best}
 
 
+def regime_report(months, data, market_up, spy):
+    """Pre-registered in docs/MOMENTUM_MARKET_SWITCH_PREREGISTRATION.md (same rule, applied to Ranked v2)."""
+    summary = {}
+    for mode in ("always", "spy", "cash"):
+        sim = costs.simulate_switch(months, data, market_up, spy, mode)
+        summary[mode] = {}
+        for name, (a, b) in PERIODS.items():
+            rows = [r for r in sim if a <= r["month"] <= b]
+            if not rows:
+                summary[mode][name] = None
+                continue
+            net, s = [r["net"] for r in rows], [r["spy"] for r in rows]
+            s[0] = (1 + s[0]) * (1 - costs.BROKER_FX) - 1
+            summary[mode][name] = {"months": len(rows), "months_in_stocks": sum(r["on"] for r in rows), "net_per_month": mean(net),
+                                   "net_total": costs.compound(net), "spy_total": costs.compound(s), "max_drawdown": costs.max_drawdown(net),
+                                   "vs_spy": p3.stat([x - y for x, y in zip(net, s)])}
+    base = {r["month"]: r for r in costs.simulate(months, data, "buffer")}
+    def split(up):
+        d = [base[m]["net"] - spy[m] for m in months if m in base and m in spy and market_up.get(m) is up]
+        return {"months": len(d), "vs_spy_per_month": mean(d) if d else None, "beat_share": sum(x > 0 for x in d) / len(d) if d else None}
+    better = lambda p: summary["spy"][p] and summary["always"][p] and summary["spy"][p]["net_per_month"] > summary["always"][p]["net_per_month"]
+    shallower = lambda p: summary["spy"][p] and summary["always"][p] and summary["spy"][p]["max_drawdown"] >= summary["always"][p]["max_drawdown"]
+    helps = all(better(p) and shallower(p) for p in ("test", "forward"))
+    return {"list": "Ranked v2", "summary": summary, "byMarket": {"marketUp": split(True), "marketDown": split(False)}, "switch_helps": bool(helps)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 2)
+    parser.add_argument("--regime", action="store_true", help="market-switch test instead of the cost test")
     args = parser.parse_args()
     agent = os.environ.get("SEC_USER_AGENT", "")
     key, secret = os.environ.get("ALPACA_API_KEY", ""), os.environ.get("ALPACA_API_SECRET", "")
@@ -106,6 +133,21 @@ def main():
                 dv[s] = now[2]
         data[m] = {"order": order, "ret": ret, "dv": dv}
 
+    if args.regime:
+        spy_daily = p3.get_json("https://data.alpaca.markets/v2/stocks/bars?" + __import__("urllib.parse").parse.urlencode(
+            {"symbols": "SPY", "timeframe": "1Day", "feed": "sip", "adjustment": "all", "start": p3.PRICE_START, "end": p3.PRICE_END, "limit": 10000}), alpaca)["bars"]["SPY"]
+        closes = [(b["t"][:10], b["c"]) for b in spy_daily]
+        market_up = {}
+        for m in months:
+            idx = [i for i, (d, _) in enumerate(closes) if d <= month_end_day[m]]
+            if idx and idx[-1] >= 199:
+                i = idx[-1]
+                market_up[m] = closes[i][1] > sum(c for _, c in closes[i - 199:i + 1]) / 200
+        report = regime_report(months, data, market_up, spy)
+        with open(os.path.join(args.out, "phase5-regime.json"), "w") as handle:
+            json.dump(report, handle, indent=1)
+        print("SWITCH_JSON " + json.dumps(report))
+        return
     summary = {}
     for v in VARIANTS:
         sim = costs.simulate(months, data, v)

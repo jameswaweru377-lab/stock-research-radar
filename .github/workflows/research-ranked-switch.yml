@@ -1,0 +1,25 @@
+name: Research - ranked market switch test
+# Manual only. Pre-registered in docs/MOMENTUM_MARKET_SWITCH_PREREGISTRATION.md (Ranked section). Deploys nothing.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ranked:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unit tests
+        run: python -m pip install -q pytest && python -m pytest -q quant/test_costs.py quant/test_phase4_test.py
+      - name: Ranked v2 market switch
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+        run: python -m quant.phase5_costs --cache cache --out research-output --regime
