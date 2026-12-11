@@ -15,7 +15,8 @@ export type MomentumLeadersFile={version:1;session:string;generatedAt:string;uni
  qualitySource:string|null;qualityError?:string|null;source:string;
  market?:{asOf:string;close:number;sma200:number;above:boolean;rising:boolean}|null;earningsSource?:string;rows:MomentumLeader[]};
 
-export const momentumRules={minPrice:5,minDollarVolume:10_000_000,minR12_1:0.15,minR6:0,minR3:-0.05,maxFromHigh:-0.2,minDrawdown6m:-0.35,minUpMonths:7,minBars:200};
+/** minR12_1 raised from 15% to 40% after a pre-registered test (docs/MOMENTUM_MIN_GAIN_PREREGISTRATION.md). */
+export const momentumRules={minPrice:5,minDollarVolume:10_000_000,minR12_1:0.40,minR6:0,minR3:-0.05,maxFromHigh:-0.2,minDrawdown6m:-0.35,minUpMonths:7,minBars:200};
 
 const mean=(a:number[])=>a.reduce((s,x)=>s+x,0)/a.length;
 export function trendFit(closes:readonly number[]){
@@ -53,8 +54,7 @@ export function momentumMetrics(bars:readonly DailyBar[]){
 }
 
 export type Metrics=NonNullable<ReturnType<typeof momentumMetrics>>;
-export function passesMomentum(m:Metrics,price:number,quality:MomentumQuality){
- const r=momentumRules;
+export function passesMomentum(m:Metrics,price:number,quality:MomentumQuality,r=momentumRules){
  return price>=r.minPrice&&m.r12_1>=r.minR12_1&&m.r6>r.minR6&&m.r3>r.minR3&&m.aboveTrend&&m.fromHigh>=r.maxFromHigh&&m.drawdown6m>=r.minDrawdown6m&&m.upMonths>=r.minUpMonths&&quality.profitable!==false;
 }
 

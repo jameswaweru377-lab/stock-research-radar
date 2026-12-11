@@ -8,7 +8,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import assert from "node:assert/strict";
-import {momentumMetrics,passesMomentum,scoreLeaders,jumpShare as liveJumpShare} from "../src/lib/market/momentum-leaders.ts";
+import {momentumMetrics,passesMomentum as livePasses,momentumRules,scoreLeaders,jumpShare as liveJumpShare} from "../src/lib/market/momentum-leaders.ts";
+// The tests compare minimum gains from 15% up, so the gate here starts at 15% (the live rule is now 40%).
+const passesMomentum = (m, price, quality) => livePasses(m, price, quality, {...momentumRules, minR12_1: 0.15});
 import {buildQuality,parseFrame,parseTickers,recentQuarters} from "../src/lib/market/sec-quality.ts";
 
 const THRESHOLD_MODE = process.argv.includes("--thresholds");
