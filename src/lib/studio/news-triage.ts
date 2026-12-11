@@ -25,7 +25,8 @@ export function triageRequest(events:LunaEvent[]){
 
 /** Accepts only {"scores":[{"i":n,"s":0-3}]}; anything else gives null. */
 export function parseTriage(raw:unknown,count:number):Map<number,number>|null{
- const text=typeof raw==='string'?raw:raw&&typeof raw==='object'&&'response' in raw?(raw as {response:unknown}).response:null;
+ // Workers AI returns {response:"..."} (text) or, for JSON-mode models, {response:{...}}; tests may pass the object itself.
+ const text=typeof raw==='string'?raw:raw&&typeof raw==='object'&&'response' in raw?(raw as {response:unknown}).response:raw;
  let value:unknown=text;
  if(typeof text==='string'){
   const start=text.indexOf('{'),end=text.lastIndexOf('}');
