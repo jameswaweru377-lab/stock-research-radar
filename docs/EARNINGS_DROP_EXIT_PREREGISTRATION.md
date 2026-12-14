@@ -38,3 +38,29 @@ number of events and sales per period; portfolio totals, largest fall, months be
 **Known limits, stated now.** Item 2.02 8-Ks are the formal record of a results release; a few companies file
 them a day late, which makes the measured reaction day late too. SEC acceptance times are New York time.
 Stocks that stop trading after a sale count from their last close.
+
+## Results (run 49290907225, 14 Dec 2026, 28 minutes) — verdict: FAIL
+
+Baseline matches the trading-costs test (test period +69% vs SPY +52%; forward +24% vs SPY +8%).
+535 symbols ever in the top 40; 41,341 results 8-Ks found for 517 companies.
+
+| Rule | Period | Sales | Mean benefit per sale | t | Sales that helped | Portfolio per month (base) |
+|---|---|---|---|---|---|---|
+| −10%, same-day close (primary) | 2017–21 | 26 | +1.72% | 0.88 | 69% | 1.29% (1.31%) |
+| | **2022–25** | 15 | **−2.98%** | −1.06 | 33% | **1.33% (1.36%)** |
+| | **forward** | 8 | **−1.04%** | −0.80 | 38% | 2.21% (2.09%) |
+| −5% | 2022–25 / fwd | 51 / 20 | −0.69% / −0.82% | −0.51 / −0.72 | 43% / 35% | 1.24% / 1.71% |
+| −15% | 2022–25 / fwd | 7 / 4 | +0.03% / −3.84% | 0.01 / −2.71 | 43% / 25% | 1.38% / 2.04% |
+| −10%, next-day close | 2022–25 / fwd | 14 / 7 | −0.31% / +2.82% | −0.12 / 2.97 | 50% / 71% | 1.37% / 2.30% |
+| −10%, park in SPY | 2022–25 / fwd | 15 / 8 | as primary | | | 1.33% / 2.17% |
+
+Pass bar: test benefit t ≥ 2 — no; forward benefit > 0 — no; portfolio not worse in the test period — no.
+
+What happened after a results day, all held stocks (mean return from the reaction-day close to month-end):
+2022–25: fell 15%+ → −0.3% (7); fell 10–15% → +5.4% (8); fell 5–10% → −0.7% (34); 0 to −5% → +1.8% (96).
+2017–21: fell 10–15% → −2.4% (19), fell 15%+ → −0.7% (7). Big drops kept falling a little in 2017–21, then
+mostly bounced in 2022–25 and in the forward months.
+
+Conclusion: selling a Ranked stock right after a bad results day did not help after costs; on average the
+stock recovered part of the drop by the monthly update. The Ranked list stays monthly. Per this document,
+results warnings (no sell signal) are added to the Ranked and stock pages instead.
