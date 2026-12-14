@@ -4,7 +4,7 @@ import type {Env} from "./snapshot";
 import {readEwom} from "./ewom";
 import {dailyBars} from "./momentum";
 import {parseTickers} from "../../src/lib/market/sec-quality";
-import {emptySince,parseCurrentFeed,priceSince,resultsAfter,type SinceFile} from "../../src/lib/market/ewom-since";
+import {BIG_FALL,emptySince,parseCurrentFeed,priceSince,resultsAfter,type SinceFile} from "../../src/lib/market/ewom-since";
 
 /** What happened to each ranked stock since the monthly ranking date (see src/lib/market/ewom-since.ts).
  * Prices: once per completed session (a few Alpaca batch requests). Results: the SEC latest-8-K feed every run,
@@ -25,7 +25,7 @@ async function writeJson(bucket:SnapshotBucket,k:string,value:unknown){
 }
 export const readSince=(bucket:SnapshotBucket)=>readJson<SinceFile>(bucket,key).catch(()=>null);
 
-export async function refreshSince(env:Env,bucket:SnapshotBucket,now:Date,fetcher:typeof fetch=fetch,sweepBudget=12){
+export async function refreshSince(env:Env,bucket:SnapshotBucket,now:Date,fetcher:typeof fetch=fetch,sweepBudget=25){
  const ewom=await readEwom(bucket);if(!ewom)return null;
  const ranked=Object.entries(ewom.rows).filter(([,r])=>r.score!=null).map(([s])=>s).sort();
  let file=await readSince(bucket);
@@ -68,7 +68,10 @@ export async function refreshSince(env:Env,bucket:SnapshotBucket,now:Date,fetche
     file.feedAt=now.toISOString();
    }
    // 2b. Sweep: never checked since this ranking first, then anything not checked for 3 days.
-   const order=ranked.filter(s=>tickers!.map[s]).sort((a,b)=>(file!.bySymbol[a].checkedAt??"").localeCompare(file!.bySymbol[b].checkedAt??""));
+   // Stocks that already fell 10%+ (in a day or since the ranking) come first: a results release is the likely reason.
+   const fell=(x:string)=>{const r=file!.bySymbol[x];return (r.change!=null&&r.change<=BIG_FALL)||(!!r.worst&&r.worst.change<=BIG_FALL)?0:1;};
+   const order=ranked.filter(s=>tickers!.map[s]).sort((a,b)=>{const ca=file!.bySymbol[a].checkedAt,cb=file!.bySymbol[b].checkedAt;
+    return Number(!!ca)-Number(!!cb)||(!ca&&!cb?fell(a)-fell(b):0)||(ca??"").localeCompare(cb??"");});
    for(const s of order){
     if(stats.sweep>=sweepBudget)break;const at=file.bySymbol[s].checkedAt;
     if(at&&now.valueOf()-Date.parse(at)<3*day)break;
