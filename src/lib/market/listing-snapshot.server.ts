@@ -1,3 +1,4 @@
+import type {SinceRow} from "./ewom-since";
 import {getCloudflareContext} from "@opennextjs/cloudflare";
 import type {SnapshotPage,SnapshotScreen,SnapshotLookup} from "./listing-snapshot";
 import {encodeFilters,type MarketQuery} from "../studio/market-screener";
@@ -60,7 +61,7 @@ export const readListingMovers=(side:"gainers"|"losers",binding=serviceBinding()
 /** EWOM quality rank for one stock (monthly; pre-registered and tested, see docs/EWOM_FULL_MARKET_TEST_PREREGISTRATION.md). */
 export type QualityRank={asof:string;month:string;stocks:number;tier:string;signalLabels:Record<string,string>;
  forward:{score?:{n:number;mean:number|null;t:number|null;right_direction?:number};top20?:{n:number;mean:number|null;t:number|null;right_direction?:number};months:unknown[]};
- row:{score:number|null;industry:string;signals:Record<string,number>;raw?:QualityRaw|null}|null;reason?:string|null;eligible?:number};
+ row:{score:number|null;industry:string;signals:Record<string,number>;raw?:QualityRaw|null}|null;reason?:string|null;eligible?:number;since?:SinceRow|null;sinceUpdatedAt?:string|null};
 export type QualityRaw={pe:number|null;revenue_growth:number|null;trend_12_1:number|null;op_margin_on_assets:number|null};
 export async function readQualityRank(symbol:string,binding=serviceBinding()):Promise<QualityRank|null>{
  if(!binding||!validSymbol(symbol))return null;
@@ -72,7 +73,7 @@ export async function readQualityRank(symbol:string,binding=serviceBinding()):Pr
  }catch{return null;}
 }
 
-export type QualityListRow={symbol:string;name:string;score:number;industry:string;price:number|null;change:number|null;signals:Record<string,number>;raw:QualityRaw|null};
+export type QualityListRow={symbol:string;name:string;score:number;industry:string;price:number|null;change:number|null;signals:Record<string,number>;raw:QualityRaw|null;since?:SinceRow|null};
 export type QualityList={asof:string;month:string;stocks:number;tier:string;session:string|null;signalLabels:Record<string,string>;
  forward:{score?:{n:number;mean:number|null;t:number|null;right_direction?:number};top20?:{n:number;mean:number|null;t:number|null;right_direction?:number}};eligible?:number;rows:QualityListRow[]};
 /** Every ranked stock (monthly EWOM quality rank), best first. */

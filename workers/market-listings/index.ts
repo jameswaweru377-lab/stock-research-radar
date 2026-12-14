@@ -6,6 +6,7 @@ import {buildExtended,backfillExtended,readExtended,readAlertSnapshot} from "./e
 import {buildMomentum,readMomentum} from "./momentum";
 import {readEarnings,refreshEarnings} from "./momentum-earnings";
 import {ewomFor,readEwom,readEwomList} from "./ewom";
+import {readSince,refreshSince} from "./ewom-since";
 import {readFundamentals,refreshFundamentals} from "./fundamentals";
 import type {AiBinding} from "../../src/lib/market/sec-data-check";
 import {isPhase,isSnapshotPhase} from "../../src/lib/market/extended-listings";
@@ -37,6 +38,7 @@ export async function refresh(env:Bindings,now=new Date()){
 const worker = {
  async scheduled(controller:{scheduledTime:number},env:Bindings){const now=new Date(controller.scheduledTime);await refresh(env,now);try{const result=await buildExtended(env,env.LISTINGS,now)??await backfillExtended(env,env.LISTINGS,now);if(result)console.info("extended listings",result);}catch(error){console.error("extended listings refresh failed",error instanceof Error?error.message:"Unknown error");}
   try{const result=await buildMomentum(env,env.LISTINGS,now);if(result)console.info("momentum leaders",result);}catch(error){console.error("momentum leaders failed",error instanceof Error?error.message:"Unknown error");}
+  try{const result=await refreshSince(env,env.LISTINGS,now);if(result)console.info("ranked since",result);}catch(error){console.error("ranked since failed",error instanceof Error?error.message:"Unknown error");}
   try{const file=await readMomentum(env.LISTINGS);if(file){const result=await refreshEarnings(env,env.LISTINGS,file.rows.map(r=>r.symbol),now);if(result?.updated)console.info("momentum earnings",result);}}catch(error){console.error("momentum earnings failed",error instanceof Error?error.message:"Unknown error");}
   try{const result=await refreshFundamentals(env,env.LISTINGS,now,fetch,undefined,(env as unknown as {AI?:AiBinding}).AI);if(result)console.info("sec fundamentals",result);}catch(error){console.error("sec fundamentals failed",error instanceof Error?error.message:"Unknown error");}},
  async fetch(request:Request,env:Bindings){
@@ -75,7 +77,7 @@ export class ListingsReader extends WorkerEntrypoint<Bindings>{
   if(url.pathname==="/ewom"&&request.method==="GET"){
    const symbol=url.searchParams.get("symbol")??"";
    if(!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol))return json({status:"unavailable"},400);
-   try{const file=await readEwom(this.env.LISTINGS);return file?json({status:"ok",...ewomFor(file,symbol)}):json({status:"preparing"},503);}catch{return json({status:"preparing"},503);}
+   try{const file=await readEwom(this.env.LISTINGS);return file?json({status:"ok",...ewomFor(file,symbol,await readSince(this.env.LISTINGS))}):json({status:"preparing"},503);}catch{return json({status:"preparing"},503);}
   }
   if(url.pathname==="/momentum"&&request.method==="GET"){try{const result=await readMomentum(this.env.LISTINGS);if(!result)return json({status:"preparing"},503);const earnings=await readEarnings(this.env.LISTINGS);
    return json(earnings?{...result,earningsSource:"Estimated from each company's past earnings releases (SEC 8-K item 2.02), checked weekly",rows:result.rows.map(r=>({...r,earnings:earnings.bySymbol[r.symbol]??null}))}:result);}catch{return json({status:"preparing"},503);}}

@@ -729,3 +729,8 @@
 .radar-text-draft input { width:170px; height:30px; padding:0 8px; font-size:12px; color:var(--chart-text,#d7dde8); background:var(--chart-bg,#10141c); border:1px solid #38bdf8; border-radius:4px; outline:none; }
 .radar-text-draft { display:flex; gap:4px; }
 .radar-text-draft button { height:30px; padding:0 8px; font-size:12px; color:var(--chart-text,#d7dde8); background:var(--chart-bg,#10141c); border:1px solid #38bdf8; border-radius:4px; }
+.since-notes { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; }
+.since-flag { display:inline-block; padding:1px 6px; border-radius:9px; font-size:10.5px; line-height:16px; white-space:nowrap; border:1px solid currentColor; text-decoration:none; }
+.since-flag[data-kind="results"] { color:#d29922; }
+.since-flag[data-kind="day"], .since-flag[data-kind="fall"] { color:#e5534b; }
+a.since-flag:hover { text-decoration:underline; }

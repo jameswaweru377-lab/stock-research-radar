@@ -33,7 +33,7 @@ async function quality(env:Env,bucket:SnapshotBucket,now:Date,fetcher:typeof fet
 }
 
 /** Streams batches of 200 symbols so only one batch of bars is in memory at a time. */
-async function dailyBars(env:Env,symbols:string[],start:string,end:string,fetcher:typeof fetch,onBatch:(bars:Map<string,DailyBar[]>)=>void){
+export async function dailyBars(env:Env,symbols:string[],start:string,end:string,fetcher:typeof fetch,onBatch:(bars:Map<string,DailyBar[]>)=>void){
  const key=env.ALPACA_API_KEY,secret=env.ALPACA_API_SECRET;if(!key||!secret)throw Error("Alpaca not configured");
  let requests=0,seen=0;
  for(let i=0;i<symbols.length;i+=200){

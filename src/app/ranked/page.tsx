@@ -3,6 +3,7 @@ import {companyName} from "../../lib/market/company-name";
 import Link from "next/link";
 import {CompanyLogo} from "@/components/company-logo";
 import {WatchlistButton} from "@/components/watchlist-button";
+import {SinceNotes} from "@/components/since-notes";
 import {readQualityList} from "@/lib/market/listing-snapshot.server";
 import {parseRankedQuery,rankedPage,type RankedQuery,type RankedSort} from "@/lib/market/ranked-list";
 
@@ -18,7 +19,7 @@ const ratio=(n:number|null|undefined)=>n==null?"—":(n>0?"+":n<0?"−":"")+Math
 function href(q:RankedQuery,changes:Partial<RankedQuery>){
  const next={...q,...changes},p=new URLSearchParams();
  if(next.q)p.set("q",next.q);if(next.industry)p.set("industry",next.industry);if(next.min)p.set("min",String(next.min));
- if(next.sort!=="score")p.set("sort",next.sort);if(next.dir!=="desc")p.set("dir",next.dir);if(next.page>1)p.set("page",String(next.page));
+ if(next.flagged)p.set("flagged","1");if(next.sort!=="score")p.set("sort",next.sort);if(next.dir!=="desc")p.set("dir",next.dir);if(next.page>1)p.set("page",String(next.page));
  const s=p.toString();return "/ranked"+(s?"?"+s:"");
 }
 /** 0–1 rank within the industry as a small bar; "—" when the company did not report it. */
@@ -39,17 +40,21 @@ export default async function RankedPage({searchParams}:{searchParams:Promise<Re
   {data&&<p className="text-xs" title="Tested after trading costs on 2022-2026. Fewer swaps kept more of the gain.">Tip: if you follow the top 20, replace a stock only when it falls out of the top 40. In our cost test this kept more of the gain than swapping every month.</p>}
   {data?<p className="muted text-xs">{data.stocks.toLocaleString("en-US")} profitable US companies ranked{data.eligible?" (of "+data.eligible.toLocaleString("en-US")+" liquid stocks; loss-makers are not ranked)":""} · as of {day(data.asof)} · updated monthly · <span className="studio-chip" data-tone="positive">Evidence: {data.tier}</span>{fwd&&fwd.n>0?<> · later months: top 20 beat the average stock in {fwd.right_direction??0} of {fwd.n}</>:null}</p>
    :<p className="muted text-xs">The ranked list is being prepared. It is published once a month.</p>}
+  {data&&view&&<p className="text-xs ranked-since-note" title="Pre-registered test: selling a ranked stock right after a bad results day, 2022–2026, after costs, did worse than waiting for the monthly update (docs/EARNINGS_DROP_EXIT_PREREGISTRATION.md).">
+   The rank changes once a month (that is how it was tested). <b>Since rank</b> shows what happened after {day(data.asof)}: results filed with the SEC and falls of 10% or more. These are notes, not sell signals: in our test, selling right after a bad results day did worse than waiting for the monthly update.
+   {view.flagged>0&&!q.flagged?<> <Link prefetch={false} href={href(q,{flagged:true,page:1})}>{view.flagged.toLocaleString("en-US")} {view.flagged===1?"stock has":"stocks have"} notes</Link></>:null}</p>}
   <form className="terminal-movers-controls ranked-filters" action="/ranked" method="get">
    <label className="terminal-movers-search"><span className="sr-only">Search</span><input type="search" name="q" className="control terminal-theme-control" placeholder="Search ticker or company" defaultValue={q.q}/></label>
    <label><span className="sr-only">Industry</span><select name="industry" className="control" defaultValue={q.industry}><option value="">All industries</option>{view?.industries.map(i=><option key={i}>{i}</option>)}</select></label>
    <label><span className="sr-only">Minimum rank</span><select name="min" className="control" defaultValue={String(q.min)}><option value="0">Any rank</option><option value="50">Top half (50+)</option><option value="70">70 and above</option><option value="80">80 and above</option><option value="90">Top 10% (90+)</option></select></label>
    {q.sort!=="score"&&<input type="hidden" name="sort" value={q.sort}/>}{q.dir!=="desc"&&<input type="hidden" name="dir" value={q.dir}/>}
    <button className="action" type="submit">Show</button>
-   {(q.q||q.industry||q.min)?<Link className="control" prefetch={false} href="/ranked">Clear</Link>:null}
+   <label className="flex items-center gap-1 text-xs"><input type="checkbox" name="flagged" value="1" defaultChecked={q.flagged}/>Only stocks with notes</label>
+   {(q.q||q.industry||q.min||q.flagged)?<Link className="control" prefetch={false} href="/ranked">Clear</Link>:null}
   </form>
   <section className="panel overflow-hidden" aria-label="Ranked stocks">
    {view&&view.rows.length?<div className="studio-scroll" tabIndex={0} role="region" aria-label="Ranked stocks table"><table className="data-table steady-table ranked-table text-xs">
-    <thead><tr><th scope="col" title="Position among all ranked stocks">#</th>{head("symbol","Company")}<th scope="col">Industry</th>{head("price","Last close")}{head("change","Last day")}
+    <thead><tr><th scope="col" title="Position among all ranked stocks">#</th>{head("symbol","Company")}<th scope="col">Industry</th>{head("price","Last close")}{head("change","Last day")}{head("since","Since rank","Price change since the ranking date's close, plus notes: results filed with the SEC since then, and falls of 10% or more. Notes, not sell signals.")}
      {head("profit","Profit","Operating profit vs assets, ranked within the industry")}{head("growth","Revenue growth","Last 12 months vs the 12 months before")}
      {head("pe","P/E","Price ÷ earnings over the last 12 months. Lower is cheaper; ranked within the industry")}{head("trend","12-month trend","Share price change over 12 months, skipping the latest month")}
      {head("shares","Few new shares","Little or no new shares issued in the last year, within the industry")}
@@ -60,6 +65,7 @@ export default async function RankedPage({searchParams}:{searchParams:Promise<Re
      <td className="ranked-industry">{r.industry}</td>
      <td className="tabular-nums">{usd(r.price)}</td>
      <td className="tabular-nums" data-tone={tone(r.change)}>{pct(r.change)}</td>
+     <td className="ranked-since"><SinceNotes row={r.since}/></td>
      <td><Bar v={r.signals.profitability} label="Profit"/></td>
      <td className="tabular-nums" data-tone={tone(r.raw?.revenue_growth)}>{ratio(r.raw?.revenue_growth)}</td>
      <td className="tabular-nums">{r.raw?.pe!=null?r.raw.pe.toFixed(1):"—"}</td>
