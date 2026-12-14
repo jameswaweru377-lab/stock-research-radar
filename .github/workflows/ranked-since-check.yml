@@ -1,0 +1,41 @@
+name: Ops - check Ranked "since rank" notes
+# Manual only. Reads the listings worker's ewom/since-v1.json from R2 (read-only) and prints a summary.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: Read and summarise
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx wrangler r2 object get radar-market-listings/ewom/since-v1.json --file since.json --remote >/dev/null
+          python3 - <<'PY'
+          import json
+          f = json.load(open("since.json"))
+          rows = f["bySymbol"]
+          checked = sum(1 for r in rows.values() if r.get("checkedAt"))
+          res = {s: r for s, r in rows.items() if r.get("results")}
+          fall = {s: r for s, r in rows.items() if r.get("change") is not None and r["change"] <= -0.10}
+          day = {s: r for s, r in rows.items() if r.get("worst") and r["worst"]["change"] <= -0.10}
+          print("SINCE_SUMMARY " + json.dumps({"asof": f["asof"], "priceSession": f.get("priceSession"), "updatedAt": f["updatedAt"], "feedAt": f.get("feedAt"),
+              "ranked": len(rows), "with_price": sum(1 for r in rows.values() if r.get("change") is not None), "sec_checked": checked,
+              "with_results": len(res), "down_10_since": len(fall), "day_fall_10": len(day)}))
+          ex = sorted(rows.items(), key=lambda kv: (kv[1].get("change") if kv[1].get("change") is not None else 9))[:8]
+          print("SINCE_WORST " + json.dumps([[s, r.get("change"), r.get("worst"), [x["date"] for x in r.get("results", [])]] for s, r in ex]))
+          print("SINCE_RESULTS " + json.dumps([[s, r["results"][0]["date"], r["results"][0]["url"], r.get("change")] for s, r in list(res.items())[:10]]))
+          PY
