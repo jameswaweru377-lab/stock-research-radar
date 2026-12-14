@@ -1,6 +1,6 @@
 // Test-only harness. Uses shared Worker tickets; never opens a direct Alpaca socket.
 import {createHmac} from "node:crypto";
-import {riskObservation} from "../../risk-test-source/src/lib/market/confirmed-risk.ts";
+import {riskObservation} from "../../src/lib/market/confirmed-risk.ts";
 const secret=process.env.MARKET_STREAM_SIGNING_SECRET,endpoint=process.env.MARKET_STREAM_WORKER_URL;
 if(!secret||!endpoint)throw Error("Missing stream configuration");
 const anchor=Math.ceil(Date.now()/60000)*60000,log=data=>console.log(JSON.stringify({time:new Date().toISOString(),...data}));
