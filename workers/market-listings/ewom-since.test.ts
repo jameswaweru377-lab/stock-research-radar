@@ -55,3 +55,16 @@ it("works without SEC or Alpaca settings: nothing fetched, empty notes",async()=
  expect(calls).toEqual([]);
  expect((await readSince(b as never))!.bySymbol.AAA.results).toEqual([]);
 });
+it("checks stocks that already fell 10%+ before the others",async()=>{
+ const b=bucket();await b.put("momentum/sec-tickers-v1.json",new TextEncoder().encode(JSON.stringify(tickers)));
+ const env={ALPACA_API_KEY:"k",ALPACA_API_SECRET:"s",SEC_USER_AGENT:"Radar test@example.com"};
+ const seen:string[]=[];
+ // BBB fell 20% in a day, AAA did not: with one sweep request, BBB is checked first despite the alphabet.
+ const f=(async(input:RequestInfo|URL)=>{const url=String(input);seen.push(url);
+  if(url.includes("data.alpaca.markets"))return new Response(JSON.stringify({bars:{AAA:[{t:"2026-11-30T05:00:00Z",c:100},{t:"2026-12-11T05:00:00Z",c:101}],BBB:[{t:"2026-11-30T05:00:00Z",c:50},{t:"2026-12-01T05:00:00Z",c:40}]},next_page_token:null}));
+  if(url.includes("getcurrent"))return new Response("<feed></feed>");
+  if(url.includes("submissions"))return new Response(JSON.stringify(subs(2222,[])));
+  return new Response("no",{status:404});}) as unknown as typeof fetch;
+ await refreshSince(env,b as never,new Date("2026-12-12T12:00:00Z"),f,1);
+ expect(seen.filter(u=>u.includes("submissions"))).toEqual(["https://data.sec.gov/submissions/CIK0000002222.json"]);
+});
