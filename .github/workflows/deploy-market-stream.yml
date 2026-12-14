@@ -53,13 +53,6 @@ jobs:
           MARKET_STREAM_SIGNING_SECRET: ${{ secrets.ALPACA_API_SECRET }}
           MARKET_STREAM_WORKER_URL: https://radar-market-stream.jameswaweru377.workers.dev/connect
 
-      - name: Checkout exact risk calculation from draft PR 161
-        if: ${{ inputs.plumbing_test }}
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: 16af8387c89b995949aac1a71518df2cfb68886a
-          path: risk-test-source
-          persist-credentials: false
       - name: Test-only BTC and ETH closed-minute plumbing (60 minutes)
         if: ${{ inputs.plumbing_test }}
         run: |
