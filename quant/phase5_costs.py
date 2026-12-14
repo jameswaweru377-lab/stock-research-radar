@@ -69,20 +69,15 @@ def regime_report(months, data, market_up, spy):
     return {"list": "Ranked v2", "summary": summary, "byMarket": {"marketUp": split(True), "marketDown": split(False)}, "switch_helps": bool(helps)}
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cache", required=True)
-    parser.add_argument("--out", required=True)
-    parser.add_argument("--workers", type=int, default=os.cpu_count() or 2)
-    parser.add_argument("--regime", action="store_true", help="market-switch test instead of the cost test")
-    args = parser.parse_args()
+def prepare(args, parser):
+    """Shared by the cost, market-switch and results-exit tests: the Ranked v2 list at every month-end,
+    each stock's next-month return and dollar volume, SPY, prices and the SEC submissions archive."""
     agent = os.environ.get("SEC_USER_AGENT", "")
     key, secret = os.environ.get("ALPACA_API_KEY", ""), os.environ.get("ALPACA_API_SECRET", "")
     if "@" not in agent or not key or not secret:
         parser.error("Set SEC_USER_AGENT, ALPACA_API_KEY and ALPACA_API_SECRET first")
     os.makedirs(args.cache, exist_ok=True)
     os.makedirs(args.out, exist_ok=True)
-    started = time.time()
     alpaca, sec = {"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret}, {"User-Agent": agent}
 
     sub_path = download(SUBMISSIONS_URL, os.path.join(args.cache, "submissions.zip"), agent)
@@ -133,6 +128,20 @@ def main():
                 dv[s] = now[2]
         data[m] = {"order": order, "ret": ret, "dv": dv}
 
+    return {"months": months, "data": data, "spy": spy, "adj": adj, "by_symbol": by_symbol, "month_end_day": month_end_day,
+            "sub_path": sub_path, "alpaca": alpaca}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cache", required=True)
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--workers", type=int, default=os.cpu_count() or 2)
+    parser.add_argument("--regime", action="store_true", help="market-switch test instead of the cost test")
+    args = parser.parse_args()
+    started = time.time()
+    ctx = prepare(args, parser)
+    months, data, spy, alpaca, month_end_day = ctx["months"], ctx["data"], ctx["spy"], ctx["alpaca"], ctx["month_end_day"]
     if args.regime:
         spy_daily = p3.get_json("https://data.alpaca.markets/v2/stocks/bars?" + __import__("urllib.parse").parse.urlencode(
             {"symbols": "SPY", "timeframe": "1Day", "feed": "sip", "adjustment": "all", "start": p3.PRICE_START, "end": p3.PRICE_END, "limit": 10000}), alpaca)["bars"]["SPY"]
