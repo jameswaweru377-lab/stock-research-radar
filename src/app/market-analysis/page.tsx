@@ -42,7 +42,7 @@ function valueDisplay(key: ColumnKey, value: number | null | undefined) {
   const kind = columns[key].format;
   if (kind === "money" || kind === "compact-money") return <CurrencyAmount value={value} />;
   if (kind === "percent") {
-    const moving = key === "change" || key === "week" || key === "month" || key === "revenue" || key === "earnings" || key === "salesGrowth";
+    const moving = key === "change" || key === "week" || key === "month" || key === "revenue" || key === "earnings" || key === "salesGrowth" || key === "qRevenueGrowth" || key === "qEarningsGrowth";
     return <span data-move={moving && value !== 0 ? (value > 0 ? "up" : "down") : undefined}>
       {moving && value > 0 ? "+" : ""}{decimals.format(value)}%
     </span>;
@@ -145,13 +145,13 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
               <thead><tr>{sortable("symbol", "Symbol")}
                 {view.columns.map(key => sortable(key, columns[key].label))}
                 {view.financial && <th scope="col">Evidence period</th>}
-                {view.sec && <th scope="col">Fiscal year</th>}
+                {view.sec && <th scope="col">{view.quarter ? "Quarter" : "Fiscal year"}</th>}
               </tr></thead>
               <tbody>{table.rows.map(row => <MarketSymbolRow key={listingKey(row)}>
                 <th scope="row"><Link className="radar-market-identity" title={row.name} aria-label={row.symbol+" "+row.name} href={"/stocks/" + encodeURIComponent(row.symbol)} prefetch={false}><CompanyLogo symbol={row.symbol} size={24}/><span><strong>{row.symbol}</strong><small>{companyName(row.name)}</small></span></Link></th>
                 {view.columns.map(key => <td key={key}>{valueDisplay(key, columns[key].read(row))}</td>)}
                 {view.financial && <td>{row.financial?.asOf ?? "—"}</td>}
-                {view.sec && <td>{row.fundamentals?.fiscalYear ?? "—"}</td>}
+                {view.sec && <td>{(view.quarter ? row.fundamentals?.quarter : row.fundamentals?.fiscalYear) ?? "—"}</td>}
               </MarketSymbolRow>)}</tbody>
             </table>
           </div> : <p className={styles.message} role="status">{!snapshot ? "Listings are being prepared." : "No covered listings match these filters."}</p>}

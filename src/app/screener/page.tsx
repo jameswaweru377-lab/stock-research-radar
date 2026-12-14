@@ -16,6 +16,8 @@ const screens: { key: keyof typeof presets; detail: string }[] = [
   { key: "cash-machines", detail: "At least 20% of revenue turned into free cash flow." },
   { key: "quality", detail: "Return on equity of 20% or more without heavy liabilities." },
   { key: "low-debt", detail: "Current assets twice current liabilities, and low total liabilities." },
+  { key: "dividend", detail: "Dividend yield of 2% or more, paying out no more than 80% of profit." },
+  { key: "quarter-growth", detail: "Latest quarter's revenue up 15% or more on a year ago, with earnings growing." },
   { key: "large-cap", detail: "Ranked by estimated market value." },
   { key: "gainers", detail: "Biggest rises in the last completed session." },
   { key: "unusual", detail: "Volume at least twice its recent average." },

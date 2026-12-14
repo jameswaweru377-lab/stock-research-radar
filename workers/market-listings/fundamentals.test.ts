@@ -31,4 +31,12 @@ describe("weekly SEC fundamentals file", () => {
     expect(await refreshFundamentals(env, b, new Date("2026-12-15T00:00:00Z"), okFetch, async () => {})).toBeNull();
     expect(puts()).toBe(1);
   });
+  it("refreshes a recent file once when it was written before dividends and quarters existed", async () => {
+    const { b, puts } = bucket(), env = { SEC_USER_AGENT: "Radar admin@example.com" };
+    await b.put("fundamentals/sec-frames-v1.json", new TextEncoder().encode("{}"), { customMetadata: { fetchedAt: "2026-12-10T00:00:00Z", fiscalYear: "CY2025" }, onlyIf: { etagDoesNotMatch: "*" } });
+    expect(await refreshFundamentals(env, b, new Date("2026-12-11T00:00:00Z"), okFetch, async () => {})).toMatchObject({ companies: 1200 });
+    expect((await readFundamentals(b))?.quarter).toBe("CY2026Q3");
+    expect(await refreshFundamentals(env, b, new Date("2026-12-12T00:00:00Z"), okFetch, async () => {})).toBeNull();
+    expect(puts()).toBe(2);
+  });
 });
