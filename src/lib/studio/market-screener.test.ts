@@ -79,7 +79,7 @@ describe("your own screener filters", () => {
   const priced = (symbol: string, close: number | null, change: number | null): ScreenRow => ({ ...row(symbol, change), latestClose: close });
   it("reads link and form filters, ignores unknown or blank columns, and caps the count", () => {
     expect(parseFilters({ f: "roe:min:20,pe:max:15,yield:min:2,bogus:min:1,price:between:3" })).toEqual([
-      { key: "roe", op: "min", value: 20 }, { key: "pe", op: "max", value: 15 }]);
+      { key: "roe", op: "min", value: 20 }, { key: "pe", op: "max", value: 15 }, { key: "yield", op: "min", value: 2 }]);
     expect(parseFilters({ fk1: "cap", fo1: "min", fv1: "500", fk2: "", fo2: "min", fv2: "3", fk3: "rsi", fo3: "max", fv3: "abc" }))
       .toEqual([{ key: "cap", op: "min", value: 500 }]);
     // A later limit on the same column and side replaces the earlier one.
