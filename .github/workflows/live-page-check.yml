@@ -1,0 +1,34 @@
+name: Ops - read a live page
+# Manual only. Fetches one public page of the production site and prints its visible text (first 6,000 characters).
+on:
+  workflow_dispatch:
+    inputs:
+      path:
+        description: "Path on the site, e.g. /ranked?flagged=1"
+        required: true
+        default: "/ranked?flagged=1"
+permissions:
+  contents: read
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch and print
+        env:
+          PAGE_PATH: ${{ inputs.path }}
+        run: |
+          set -euo pipefail
+          case "$PAGE_PATH" in /*) ;; *) echo "Path must start with /"; exit 1;; esac
+          if printf '%s' "$PAGE_PATH" | grep -q '[^A-Za-z0-9/_.?=&%-]'; then echo "Unexpected character in path"; exit 1; fi
+          url="https://stock-research-radar.jameswaweru377.workers.dev$PAGE_PATH"
+          code=$(curl -sS -m 30 -o page.html -w '%{http_code}' "$url")
+          echo "HTTP $code $url"
+          python3 - <<'PY'
+          import html, re
+          s = open("page.html", encoding="utf-8", errors="replace").read()
+          s = re.sub(r"(?s)<(script|style)[^>]*>.*?</\1>", " ", s)
+          s = re.sub(r"<[^>]+>", " ", s)
+          s = re.sub(r"\s+", " ", html.unescape(s)).strip()
+          print("PAGE_TEXT " + s[:6000])
+          PY
