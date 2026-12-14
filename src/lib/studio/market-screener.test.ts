@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseMarketQuery, screenMarket, type ScreenRow } from "./market-screener";
+import { describeFilter, encodeFilters, parseFilters, parseMarketQuery, screenMarket, type ScreenRow } from "./market-screener";
 import { dailyMarketMetrics } from "./market-table-metrics";
 import type { TechnicalBar } from "./technical";
 
@@ -72,5 +72,37 @@ describe("SEC fundamentals screens", () => {
   it("sorts valuation columns with missing filings last", () => {
     const rows = [withFacts("B", { marketCap: 2e9 }), row("Z", 1), withFacts("A", { marketCap: 9e9 })];
     expect(screenMarket(rows, parseMarketQuery({ view: "valuation", sort: "cap" })).rows.map(r => r.symbol)).toEqual(["A", "B", "Z"]);
+  });
+});
+
+describe("your own screener filters", () => {
+  const priced = (symbol: string, close: number | null, change: number | null): ScreenRow => ({ ...row(symbol, change), latestClose: close });
+  it("reads link and form filters, ignores unknown or blank columns, and caps the count", () => {
+    expect(parseFilters({ f: "roe:min:20,pe:max:15,yield:min:2,bogus:min:1,price:between:3" })).toEqual([
+      { key: "roe", op: "min", value: 20 }, { key: "pe", op: "max", value: 15 }]);
+    expect(parseFilters({ fk1: "cap", fo1: "min", fv1: "500", fk2: "", fo2: "min", fv2: "3", fk3: "rsi", fo3: "max", fv3: "abc" }))
+      .toEqual([{ key: "cap", op: "min", value: 500 }]);
+    // A later limit on the same column and side replaces the earlier one.
+    expect(parseFilters({ f: "pe:max:15", fk1: "pe", fo1: "max", fv1: "12" })).toEqual([{ key: "pe", op: "max", value: 12 }]);
+    const many = parseFilters({ f: "price:min:1,change:min:1,volume:min:1,rsi:min:1,atr:min:1,beta:min:1,week:min:1" });
+    expect(many).toHaveLength(6);
+    expect(parseFilters({ f: encodeFilters(many) })).toEqual(many);
+  });
+  it("keeps only rows inside every limit and never lets a missing figure through", () => {
+    const rows = [priced("A", 4, 2), priced("B", 12, -1), priced("C", 30, 5), priced("D", null, null)];
+    const pick = (raw: Record<string, string>) => screenMarket(rows, parseMarketQuery(raw)).rows.map(r => r.symbol);
+    expect(pick({ f: "price:min:10" })).toEqual(["B", "C"]);
+    expect(pick({ f: "price:min:10,change:min:0" })).toEqual(["C"]);
+    expect(pick({ f: "price:max:100" })).toEqual(["A", "B", "C"]);
+    expect(pick({ list: "gainers", f: "price:max:10" })).toEqual(["A"]);
+  });
+  it("reads money limits in millions and describes filters in the table's units", () => {
+    const big: ScreenRow = { ...row("BIG", 1), fundamentals: { fiscalYear: "CY2025", revenue: null, netIncome: null, freeCashFlow: null,
+      revenueGrowth: null, netMargin: null, fcfMargin: null, roe: null, liabilitiesToEquity: null, currentRatio: null, marketCap: 2e9, pe: null, ps: null, pfcf: null } };
+    const small: ScreenRow = { ...big, symbol: "SMALL", fundamentals: { ...big.fundamentals!, marketCap: 2e8 } };
+    expect(screenMarket([big, small], parseMarketQuery({ f: "cap:min:500" })).rows.map(r => r.symbol)).toEqual(["BIG"]);
+    expect(describeFilter({ key: "cap", op: "min", value: 500 })).toBe("Market cap (est.) ≥ 500 USD millions");
+    expect(describeFilter({ key: "roe", op: "min", value: 20 })).toBe("Return on equity ≥ 20%");
+    expect(describeFilter({ key: "pe", op: "max", value: 15 })).toBe("P/E ≤ 15×");
   });
 });

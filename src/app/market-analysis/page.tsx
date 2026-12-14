@@ -14,7 +14,7 @@ import { SessionTabs,ExtendedListings } from "./session-tabs";
 import { lastCompletedSipSession, marketSessionState } from "@/lib/studio/market-session";
 import { CurrencyAmount } from "@/components/currency";
 import {
-  columns, getPreset, getView, parseMarketQuery, presets, screenMarket, views,
+  columns, describeFilter, encodeFilters, filterableColumns, filterUnit, getPreset, getView, MAX_FILTERS, parseMarketQuery, presets, views,
   type ColumnKey, type MarketQuery,
 } from "@/lib/studio/market-screener";
 import styles from "./markets.module.css";
@@ -33,6 +33,7 @@ function link(query: MarketQuery, updates: Partial<MarketQuery>) {
   if (next.q) params.set("q", next.q);
   if (next.exchange) params.set("exchange", next.exchange);
   if (next.sort) { params.set("sort", next.sort); params.set("dir", next.direction); }
+  if (next.filters.length) params.set("f", encodeFilters(next.filters));
   if (next.page > 1) params.set("page", String(next.page));
   return base + "?" + params.toString();
 }
@@ -126,8 +127,29 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
           <option value="">All exchanges</option>{exchanges.map(exchange => <option key={exchange}>{exchange}</option>)}
         </select></label>
         <label className={styles.search}>Find a stock<input type="search" name="q" placeholder="Ticker or company" defaultValue={query.q} key={query.q} maxLength={80} /></label>
+        <details className={styles.custom} open={query.filters.length > 0 || raw.custom === "1"}>
+          <summary>Your filters{query.filters.length > 0 && <> ({query.filters.length})</>}</summary>
+          <p className="muted text-xs">Set a lower or upper limit on any column. Percent columns use percentage points; money columns marked “USD millions” use millions. A stock with no figure for a filtered column is left out.</p>
+          {Array.from({ length: Math.min(MAX_FILTERS, query.filters.length + 2) }, (_, index) => {
+            const current = query.filters[index], n = index + 1;
+            return <fieldset key={n + ":" + (current ? encodeFilters([current]) : "")} className={styles.filterRow}>
+              <legend className="sr-only">Filter {n}</legend>
+              <label>Column<select name={"fk" + n} defaultValue={current?.key ?? ""}>
+                <option value="">None</option>
+                {filterableColumns.map(key => <option key={key} value={key}>{columns[key].label}{filterUnit(key) ? " (" + filterUnit(key) + ")" : ""}</option>)}
+              </select></label>
+              <label>Limit<select name={"fo" + n} defaultValue={current?.op ?? "min"}>
+                <option value="min">At least</option><option value="max">At most</option>
+              </select></label>
+              <label>Value<input type="number" inputMode="decimal" step="any" name={"fv" + n} defaultValue={current?.value ?? ""} /></label>
+            </fieldset>;
+          })}
+        </details>
         <button type="submit" className="action">Apply</button>
       </form>
+      {query.filters.length > 0 && <p className={styles.message} role="status">
+        Your filters: {query.filters.map(describeFilter).join(" · ")} · <Link prefetch={false} href={link(query, { filters: [] })}>Clear filters</Link>
+      </p>}
 
       {preset.unavailable ? <p className={styles.message} role="status">{preset.unavailable}</p> :
         <>
