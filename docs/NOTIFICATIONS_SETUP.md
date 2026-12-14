@@ -271,3 +271,15 @@ Use this only if you want to remove the new notification feature's database setu
 4. Refresh the app. The new notification controls will be unavailable until you set them up again. Your older daily-report setup remains. To restore notifications later, begin at Step 1, reinstall and renew device consent.
 
 Official help: [Supabase users](https://supabase.com/docs/guides/auth/users), [Cloudflare secrets](https://developers.cloudflare.com/workers/configuration/secrets/), [Cloudflare logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/), [Telegram bot setup](https://core.telegram.org/bots/tutorial), [Telegram getUpdates](https://core.telegram.org/bots/api#getupdates), [iPhone Home Screen notification support](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
+
+## Price levels
+
+Background alerts (Notifications → Background alerts) take up to 10 price levels: a ticker,
+"at or above" or "at or below", and a price. The 15-minute alert run checks each level against the
+fresh completed-trade snapshot for the current session (Alpaca SIP, 15 minutes delayed; BOATS
+overnight). When a stock is at or beyond its level, one alert is stored and sent to Telegram and
+phone push under the usual quiet hours and daily limit, and the level is saved as reached with
+the session date so it never repeats. "Set again" re-arms it. Levels are kept in the existing
+server settings (no database change); alerts use the existing `watchlist-move` kind with a
+`level:` dedupe key, so no migration is needed. They are the owner's own levels, never buy or
+sell instructions.
