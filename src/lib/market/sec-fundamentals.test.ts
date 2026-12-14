@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildFundamentals, fetchSecFundamentals, fundamentalYear, MIN_FILERS, screenFundamentals, type SecFundamentals } from "./sec-fundamentals";
+import { buildFundamentals, fetchSecFundamentals, fundamentalYear, latestQuarter, MIN_FILERS, screenFundamentals, type SecFundamentals } from "./sec-fundamentals";
 
 const facts = (over: Partial<SecFundamentals> = {}): SecFundamentals => ({
   revenue: 1000, revenuePrior: 800, netIncome: 100, operatingCashFlow: 180, capex: 30, dilutedShares: 50,
@@ -16,6 +16,7 @@ describe("SEC fundamentals", () => {
     expect(screenFundamentals(facts(), "CY2025", 40)).toEqual({
       fiscalYear: "CY2025", revenue: 1000, netIncome: 100, freeCashFlow: 150, revenueGrowth: 25, netMargin: 10, fcfMargin: 15,
       roe: 12.5, liabilitiesToEquity: 1.5, currentRatio: 2, marketCap: 2000, pe: 20, ps: 2, pfcf: 13.33,
+      dividendYield: null, payoutRatio: null, quarter: null, quarterRevenue: null, quarterRevenueGrowth: null, quarterNetIncome: null, quarterEarningsGrowth: null,
     });
   });
   it("leaves numbers unavailable instead of inventing them", () => {
@@ -51,8 +52,37 @@ describe("SEC fundamentals", () => {
     expect(urls.some(u => u.endsWith("/WeightedAverageNumberOfDilutedSharesOutstanding/shares/CY2024.json"))).toBe(true);
     expect([...agents]).toEqual(["Radar research admin@example.com"]);
     expect(waits).toBe(urls.length);
-    expect(urls.length).toBeLessThanOrEqual(16);
+    // 16 annual requests, 4 dividend frames, and up to 7 for the latest quarter.
+    expect(urls.length).toBeLessThanOrEqual(27);
+    expect(file.quarter).toBe("CY2026Q3");
+    expect(urls.some(u => u.endsWith("/CommonStockDividendsPerShareDeclared/USD-per-shares/CY2024.json"))).toBe(true);
+    expect(urls.some(u => u.endsWith("/NetIncomeLoss/USD/CY2025Q3.json"))).toBe(true);
     expect(Object.keys(file.byTicker)).toHaveLength(1200);
+  });
+  it("picks the latest calendar quarter whose 10-Qs are mostly filed", () => {
+    expect(latestQuarter(new Date("2026-12-14T00:00:00Z"))).toEqual({ year: 2026, q: 3 });
+    expect(latestQuarter(new Date("2026-08-20T00:00:00Z"))).toEqual({ year: 2026, q: 2 });
+    expect(latestQuarter(new Date("2026-02-01T00:00:00Z"))).toEqual({ year: 2025, q: 3 });
+    expect(latestQuarter(new Date("2026-04-01T00:00:00Z"))).toEqual({ year: 2025, q: 4 });
+  });
+  it("derives dividend yield, payout and latest-quarter growth without inventing figures", () => {
+    const paid = screenFundamentals(facts({ dividendsPerShare: 1.2, dividendsPaid: 40, quarterRevenue: 300, quarterRevenuePrior: 250,
+      quarterNetIncome: 30, quarterNetIncomePrior: 20 }), "CY2025", 40, "CY2026Q3")!;
+    expect(paid).toMatchObject({ dividendYield: 3, payoutRatio: 40, quarter: "CY2026Q3", quarterRevenue: 300, quarterRevenueGrowth: 20, quarterEarningsGrowth: 50 });
+    // Loss now, loss a year ago, a 50% "yield" and no quarter figures all stay blank.
+    const odd = screenFundamentals(facts({ netIncome: -5, dividendsPerShare: 20, dividendsPaid: 40, quarterNetIncome: 10, quarterNetIncomePrior: -4 }), "CY2025", 40, "CY2026Q3")!;
+    expect(odd).toMatchObject({ dividendYield: null, payoutRatio: null, quarterEarningsGrowth: null, quarterRevenueGrowth: null, quarter: "CY2026Q3" });
+    expect(screenFundamentals(facts(), "CY2025", 40, "CY2026Q3")).toMatchObject({ quarter: null, dividendYield: null });
+  });
+  it("joins dividend and quarter frames by CIK", () => {
+    const frame = (entries: [number, number][]) => new Map(entries);
+    const out = buildFundamentals({ AAA: 1, BBB: 2 }, {
+      year: 2025, current: {}, prior: {}, balance: {},
+      dividends: { CommonStockDividendsPerShareCashPaid: frame([[1, 0.5]]), PaymentsOfDividends: frame([[1, 9], [2, 3]]) },
+      quarter: { period: "CY2026Q3", current: { RevenueFromContractWithCustomerExcludingAssessedTax: frame([[2, 70]]) }, prior: { NetIncomeLoss: frame([[2, 4]]) } },
+    });
+    expect(out.AAA).toMatchObject({ dividendsPerShare: 0.5, dividendsPaid: 9, quarterRevenue: null });
+    expect(out.BBB).toMatchObject({ dividendsPerShare: null, dividendsPaid: 3, quarterRevenue: 70, quarterNetIncomePrior: 4 });
   });
   it("fails instead of publishing a half-empty file", async () => {
     const fetcher = (async (url: string) => url.endsWith("company_tickers.json")

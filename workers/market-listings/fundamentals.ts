@@ -3,7 +3,7 @@ import type {Env} from "./snapshot";
 import {fetchSecFundamentals,type SecFundamentalsFile} from "../../src/lib/market/sec-fundamentals";
 import {runDataCheck,type AiBinding} from "../../src/lib/market/sec-data-check";
 
-const key="fundamentals/sec-frames-v1.json",maxSize=12*1024*1024,week=7*86400000,retryAfter=6*3600000;
+const schema="2",key="fundamentals/sec-frames-v1.json",maxSize=12*1024*1024,week=7*86400000,retryAfter=6*3600000;
 const sleep=(ms:number)=>new Promise<void>(r=>setTimeout(r,ms));
 let memo:{etag:string;file:SecFundamentalsFile}|undefined,lastFailure=0;
 
@@ -24,13 +24,14 @@ export async function refreshFundamentals(env:Env,bucket:SnapshotBucket,now:Date
  const agent=env.SEC_USER_AGENT?.trim();if(!agent||!/@/.test(agent))return null;
  const head=await bucket.head(key);
  const fetchedAt=Date.parse(head?.customMetadata?.fetchedAt??"");
- if(Number.isFinite(fetchedAt)&&now.valueOf()-fetchedAt<week)return null;
+ // A file written before dividends and quarters existed is refreshed on the next run.
+ if(Number.isFinite(fetchedAt)&&now.valueOf()-fetchedAt<week&&head?.customMetadata?.schema===schema)return null;
  if(now.valueOf()-lastFailure<retryAfter)return null;
  try{
   const file=await fetchSecFundamentals(agent,fetcher,now,wait);
   file.checks=await runDataCheck(file.byTicker,ai);
   const bytes=new TextEncoder().encode(JSON.stringify(file));if(bytes.length>maxSize)throw Error("Fundamentals file size limit");
-  await bucket.put(key,bytes,{customMetadata:{fetchedAt:file.fetchedAt,fiscalYear:file.fiscalYear},onlyIf:head?{etagMatches:head.etag}:{etagDoesNotMatch:"*"}});
+  await bucket.put(key,bytes,{customMetadata:{fetchedAt:file.fetchedAt,fiscalYear:file.fiscalYear,schema},onlyIf:head?{etagMatches:head.etag}:{etagDoesNotMatch:"*"}});
   const held=Object.values(file.checks).filter(c=>c.verdict==="likely-error").length;
   return {fiscalYear:file.fiscalYear,companies:Object.keys(file.byTicker).length,heldBack:held};
  }catch(error){

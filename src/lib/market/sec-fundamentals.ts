@@ -11,8 +11,14 @@ export type SecFundamentals={
  operatingCashFlow:number|null;capex:number|null;dilutedShares:number|null;
  assets:number|null;liabilities:number|null;equity:number|null;
  currentAssets:number|null;currentLiabilities:number|null;
+ /** Full-year dividends (per share declared or paid, and cash paid). Absent in older files. */
+ dividendsPerShare?:number|null;dividendsPaid?:number|null;
+ /** Latest calendar quarter from 10-Qs and the same quarter a year earlier. Absent in older files. */
+ quarterRevenue?:number|null;quarterRevenuePrior?:number|null;quarterNetIncome?:number|null;quarterNetIncomePrior?:number|null;
 };
 export type SecFundamentalsFile={version:1;fetchedAt:string;fiscalYear:string;balanceSheet:string;source:string;byTicker:Record<string,SecFundamentals>;
+ /** Calendar quarter of the quarter figures, such as CY2026Q3; absent when SEC had too few filers. */
+ quarter?:string;
  /** Weekly data check (sec-data-check.ts); absent in files written before it existed. */
  checks?:Record<string,import("./sec-data-check").DataCheck>};
 /** Values shown in the screener. Percentages are percentage points. */
@@ -21,6 +27,9 @@ export type ScreenFundamentals={
  revenueGrowth:number|null;netMargin:number|null;fcfMargin:number|null;roe:number|null;
  liabilitiesToEquity:number|null;currentRatio:number|null;
  marketCap:number|null;pe:number|null;ps:number|null;pfcf:number|null;
+ /** Percentage points. Optional so older callers and fixtures still type-check. */
+ dividendYield?:number|null;payoutRatio?:number|null;
+ quarter?:string|null;quarterRevenue?:number|null;quarterRevenueGrowth?:number|null;quarterNetIncome?:number|null;quarterEarningsGrowth?:number|null;
 };
 
 type Frame=Map<number,number>;
@@ -30,7 +39,19 @@ export function fundamentalYear(now:Date){return new Date(now.valueOf()-105*DAY)
 
 const duration=["Revenues","RevenueFromContractWithCustomerExcludingAssessedTax","NetIncomeLoss","NetCashProvidedByUsedInOperatingActivities","PaymentsToAcquirePropertyPlantAndEquipment"] as const;
 const instant=["Assets","Liabilities","StockholdersEquity","AssetsCurrent","LiabilitiesCurrent"] as const;
-export type FundamentalFrames={year:number;current:Partial<Record<typeof duration[number]|"WeightedAverageNumberOfDilutedSharesOutstanding",Frame|null>>;prior:Partial<Record<"Revenues"|"RevenueFromContractWithCustomerExcludingAssessedTax",Frame|null>>;balance:Partial<Record<typeof instant[number],Frame|null>>};
+const dividendTags=[["CommonStockDividendsPerShareDeclared","USD-per-shares"],["CommonStockDividendsPerShareCashPaid","USD-per-shares"],["PaymentsOfDividendsCommonStock","USD"],["PaymentsOfDividends","USD"]] as const;
+const quarterTags=["Revenues","RevenueFromContractWithCustomerExcludingAssessedTax","NetIncomeLoss"] as const;
+type QuarterFrames=Partial<Record<typeof quarterTags[number],Frame|null>>;
+export type FundamentalFrames={year:number;current:Partial<Record<typeof duration[number]|"WeightedAverageNumberOfDilutedSharesOutstanding",Frame|null>>;prior:Partial<Record<"Revenues"|"RevenueFromContractWithCustomerExcludingAssessedTax",Frame|null>>;balance:Partial<Record<typeof instant[number],Frame|null>>;
+ dividends?:Partial<Record<typeof dividendTags[number][0],Frame|null>>;quarter?:{period:string;current:QuarterFrames;prior:QuarterFrames}};
+
+/** Latest calendar quarter whose 10-Qs are mostly filed (due 40 to 45 days after quarter end). */
+export function latestQuarter(now:Date){
+ const d=new Date(now.valueOf()-45*DAY),q=Math.floor(d.getUTCMonth()/3);
+ return q===0?{year:d.getUTCFullYear()-1,q:4}:{year:d.getUTCFullYear(),q};
+}
+const previousQuarter=(p:{year:number;q:number})=>p.q===1?{year:p.year-1,q:4}:{year:p.year,q:p.q-1};
+const quarterPeriod=(p:{year:number;q:number})=>`CY${p.year}Q${p.q}`;
 
 const pick=(...values:(number|undefined)[])=>{for(const v of values)if(v!==undefined&&Number.isFinite(v))return v;return null;};
 /** Join frames to tickers. Revenue uses the general tag first, then the ASC 606 tag. */
@@ -45,16 +66,29 @@ export function buildFundamentals(tickers:Record<string,number>,frames:Fundament
    assets:pick(b.Assets?.get(cik)),liabilities:pick(b.Liabilities?.get(cik)),equity:pick(b.StockholdersEquity?.get(cik)),
    currentAssets:pick(b.AssetsCurrent?.get(cik)),currentLiabilities:pick(b.LiabilitiesCurrent?.get(cik)),
   };
-  if(Object.values(row).some(v=>v!==null))out[ticker]=row;
+  const d=frames.dividends,q=frames.quarter;
+  if(d){
+   row.dividendsPerShare=pick(d.CommonStockDividendsPerShareDeclared?.get(cik),d.CommonStockDividendsPerShareCashPaid?.get(cik));
+   row.dividendsPaid=pick(d.PaymentsOfDividendsCommonStock?.get(cik),d.PaymentsOfDividends?.get(cik));
+  }
+  if(q){
+   row.quarterRevenue=pick(q.current.Revenues?.get(cik),q.current.RevenueFromContractWithCustomerExcludingAssessedTax?.get(cik));
+   row.quarterRevenuePrior=pick(q.prior.Revenues?.get(cik),q.prior.RevenueFromContractWithCustomerExcludingAssessedTax?.get(cik));
+   row.quarterNetIncome=pick(q.current.NetIncomeLoss?.get(cik));row.quarterNetIncomePrior=pick(q.prior.NetIncomeLoss?.get(cik));
+  }
+  if(Object.values(row).some(v=>v!==null&&v!==undefined))out[ticker]=row;
  }
  return out;
 }
 
 const round=(n:number,places=2)=>{const f=10**places;return Math.round(n*f)/f;};
 const ratio=(a:number|null,b:number|null,scale=1)=>a!==null&&b!==null&&b>0?round(a/b*scale):null;
+/** A yield above this is almost always a special payout, a split after the filing or a unit slip. */
+export const MAX_DIVIDEND_YIELD=40;
+const growth=(now:number|null|undefined,before:number|null|undefined)=>now!=null&&before!=null&&before>0?round((now/before-1)*100):null;
 /** Derive margins, growth and valuation. A multiple is only shown when its base is positive:
  * a P/E on a loss or a ratio on negative equity is not meaningful, so it stays unavailable. */
-export function screenFundamentals(f:SecFundamentals|undefined,fiscalYear:string,price:number|null):ScreenFundamentals|undefined{
+export function screenFundamentals(f:SecFundamentals|undefined,fiscalYear:string,price:number|null,quarter:string|null=null):ScreenFundamentals|undefined{
  if(!f)return undefined;
  // Free cash flow needs both parts: a missing capital-spending fact is not zero.
  const fcf=f.operatingCashFlow!==null&&f.capex!==null?f.operatingCashFlow-f.capex:null;
@@ -69,7 +103,18 @@ export function screenFundamentals(f:SecFundamentals|undefined,fiscalYear:string
   liabilitiesToEquity:ratio(f.liabilities,positive(f.equity)),
   currentRatio:ratio(f.currentAssets,positive(f.currentLiabilities)),
   marketCap:cap,pe:ratio(cap,positive(f.netIncome)),ps:ratio(cap,positive(f.revenue)),pfcf:ratio(cap,positive(fcf)),
+  dividendYield:dividendYield(f.dividendsPerShare,price),
+  // Payout only against a profit: dividends over a loss is not a ratio anyone can use.
+  payoutRatio:f.dividendsPaid!=null&&f.dividendsPaid>0?ratio(f.dividendsPaid,positive(f.netIncome),100):null,
+  quarter:f.quarterRevenue!=null||f.quarterNetIncome!=null?quarter:null,
+  quarterRevenue:f.quarterRevenue??null,quarterRevenueGrowth:growth(f.quarterRevenue,f.quarterRevenuePrior),
+  quarterNetIncome:f.quarterNetIncome??null,quarterEarningsGrowth:growth(f.quarterNetIncome,f.quarterNetIncomePrior),
  };
+}
+function dividendYield(perShare:number|null|undefined,price:number|null){
+ if(perShare==null||perShare<=0||price===null||price<=0)return null;
+ const y=round(perShare/price*100);
+ return y<=MAX_DIVIDEND_YIELD?y:null;
 }
 
 const FRAMES="https://data.sec.gov/api/xbrl/frames/us-gaap/";
@@ -92,7 +137,21 @@ export async function fetchSecFundamentals(agent:string,fetcher:typeof fetch,now
  for(const tag of ["Revenues","RevenueFromContractWithCustomerExcludingAssessedTax"] as const)frames.prior[tag]=await frame(tag,"CY"+(year-1));
  for(const tag of instant)frames.balance[tag]=await frame(tag,`CY${year}Q4I`);
  if(!frames.current.NetIncomeLoss||frames.current.NetIncomeLoss.size<MIN_FILERS)throw Error("SEC profit figures download incomplete"+(lastStatus?", HTTP "+lastStatus:""));
- return {version:1,fetchedAt:now.toISOString(),fiscalYear:"CY"+year,balanceSheet:`CY${year}Q4I`,
-  source:`SEC EDGAR XBRL frames: calendar ${year} annual facts, balance sheet at the end of ${year}; market cap = completed close × diluted weighted-average shares`,
+ // Optional extras: a missing frame leaves those columns blank, it never fails the file.
+ frames.dividends={};
+ for(const [tag,unit] of dividendTags)frames.dividends[tag]=await frame(tag,"CY"+year,unit);
+ let latest=latestQuarter(now),income=await frame("NetIncomeLoss",quarterPeriod(latest));
+ // Few companies file a separate fourth-quarter figure, so a thin quarter falls back one.
+ if(!income||income.size<MIN_FILERS){latest=previousQuarter(latest);income=await frame("NetIncomeLoss",quarterPeriod(latest));}
+ if(income&&income.size>=MIN_FILERS){
+  const before=quarterPeriod({year:latest.year-1,q:latest.q}),period=quarterPeriod(latest);
+  frames.quarter={period,current:{NetIncomeLoss:income},prior:{NetIncomeLoss:await frame("NetIncomeLoss",before)}};
+  for(const tag of ["Revenues","RevenueFromContractWithCustomerExcludingAssessedTax"] as const){
+   frames.quarter.current[tag]=await frame(tag,period);frames.quarter.prior[tag]=await frame(tag,before);
+  }
+ }
+ const quarter=frames.quarter?.period;
+ return {version:1,fetchedAt:now.toISOString(),fiscalYear:"CY"+year,balanceSheet:`CY${year}Q4I`,...(quarter?{quarter}:{}),
+  source:`SEC EDGAR XBRL frames: calendar ${year} annual facts, balance sheet at the end of ${year}${quarter?`, latest quarter ${quarter} against a year earlier`:""}; market cap = completed close × diluted weighted-average shares`,
   byTicker:buildFundamentals(tickers,frames)};
 }

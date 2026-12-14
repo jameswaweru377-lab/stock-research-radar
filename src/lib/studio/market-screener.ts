@@ -40,15 +40,19 @@ export const columns = {
   roe: { label: "Return on equity", format: "percent", read: row => row.fundamentals?.roe },
   leverage: { label: "Liabilities / equity", format: "multiple", read: row => row.fundamentals?.liabilitiesToEquity },
   current: { label: "Current ratio", format: "multiple", read: row => row.fundamentals?.currentRatio },
-  yield: { label: "Dividend yield", format: "percent", read: missing },
-  payout: { label: "Payout ratio", format: "percent", read: missing },
+  yield: { label: "Dividend yield", format: "percent", read: row => row.fundamentals?.dividendYield },
+  payout: { label: "Payout ratio", format: "percent", read: row => row.fundamentals?.payoutRatio },
+  qRevenue: { label: "Quarter revenue", format: "compact-money", read: row => row.fundamentals?.quarterRevenue },
+  qRevenueGrowth: { label: "Quarter revenue growth (YoY)", format: "percent", read: row => row.fundamentals?.quarterRevenueGrowth },
+  qProfit: { label: "Quarter net income", format: "compact-money", read: row => row.fundamentals?.quarterNetIncome },
+  qEarningsGrowth: { label: "Quarter earnings growth (YoY)", format: "percent", read: row => row.fundamentals?.quarterEarningsGrowth },
   extended: { label: "Extended price", format: "money", read: missing },
   extendedChange: { label: "Extended change", format: "percent", read: missing },
   extendedVolume: { label: "Extended volume", format: "number", read: missing },
 } satisfies Record<string, Column>;
 
 export type ColumnKey = keyof typeof columns;
-type View = { label: string; columns: readonly ColumnKey[]; note?: string; financial?: boolean; sec?: boolean };
+type View = { label: string; columns: readonly ColumnKey[]; note?: string; financial?: boolean; sec?: boolean; quarter?: boolean };
 export const views = {
   overview: { label: "Overview", columns: ["price", "change", "volume", "relvol", "dollars", "spy"] },
   performance: { label: "Performance", columns: ["price", "change", "week", "month", "spy"] },
@@ -56,7 +60,10 @@ export const views = {
   fundamentals: { label: "Fundamentals", columns: ["price", "sales", "salesGrowth", "netMargin", "fcfMargin", "roe"], sec: true },
   valuation: { label: "Valuation", columns: ["price", "cap", "pe", "ps", "pfcf"], sec: true, note: "Multiples use the last completed close and the company's latest full-year SEC filing. Market cap is an estimate from diluted weighted-average shares. A loss or negative cash flow leaves the multiple blank." },
   health: { label: "Balance sheet", columns: ["price", "leverage", "current", "secFcf", "profit"], sec: true },
-  dividends: { label: "Dividends", columns: ["price", "yield", "payout"], note: "Verified market-wide dividends and payout ratios are unavailable." },
+  quarterly: { label: "Latest quarter", columns: ["price", "qRevenue", "qRevenueGrowth", "qProfit", "qEarningsGrowth"], sec: true, quarter: true,
+    note: "Each company's latest calendar quarter from its 10-Q, compared with the same quarter a year earlier. Earnings growth is blank when the year-earlier quarter was a loss." },
+  dividends: { label: "Dividends", columns: ["price", "yield", "payout", "profit"], sec: true,
+    note: "Dividend yield is the latest full year's dividends per share from SEC filings divided by the last completed close. Payout ratio is cash dividends paid divided by net income, blank on a loss. A stock split after the filing can distort the yield, and yields above 40% are left blank as likely special payouts or data slips." },
   profitability: { label: "Profitability", columns: ["revenue", "earnings", "fcf", "debt"], financial: true },
   statements: { label: "Financial statements", columns: ["revenue", "earnings", "debt", "fcf"], financial: true },
   hours: { label: "Extended hours", columns: ["price", "extended", "extendedChange", "extendedVolume"], note: "Pre-market and after-hours prices and volume are unavailable from this completed daily feed." },
@@ -84,6 +91,10 @@ export const presets = {
   "low-debt": { label: "Strong balance sheet", preferred: "health", metric: "current",
     include: row => (row.fundamentals?.currentRatio ?? 0) >= 2 && (row.fundamentals?.liabilitiesToEquity ?? Infinity) <= 0.5 },
   "large-cap": { label: "Largest companies", preferred: "valuation", metric: "cap" },
+  dividend: { label: "Dividend payers", preferred: "dividends", metric: "yield",
+    include: row => (row.fundamentals?.dividendYield ?? 0) >= 2 && (row.fundamentals?.payoutRatio ?? 0) > 0 && (row.fundamentals?.payoutRatio ?? Infinity) <= 80 },
+  "quarter-growth": { label: "Growing this quarter", preferred: "quarterly", metric: "qRevenueGrowth",
+    include: row => (row.fundamentals?.quarterRevenueGrowth ?? 0) >= 15 && (row.fundamentals?.quarterEarningsGrowth ?? 0) > 0 },
   penny: { label: "Under $5", metric: "price", asc: true, include: row => row.latestClose !== null && row.latestClose < 5 },
   "pre-gainers": { label: "Pre-market gainers", preferred: "hours", unavailable: "Verified pre-market rankings are unavailable." },
   "pre-losers": { label: "Pre-market losers", preferred: "hours", unavailable: "Verified pre-market rankings are unavailable." },

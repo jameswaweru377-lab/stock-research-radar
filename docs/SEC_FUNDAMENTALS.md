@@ -51,3 +51,20 @@ links into these screens; the bundled 20-company filter list was removed.
 ## Weekly data check
 
 After each weekly SEC frames download, `src/lib/market/sec-data-check.ts` checks every company's figures. Rows that break an accounting identity (negative revenue, a zero share count, current assets above total assets, current liabilities above total liabilities) are held back from SEC screens outright. Rows that are unusual but possible (revenue changing more than 20 times in a year, net income or operating cash flow more than 20 times revenue, assets far from liabilities plus equity, an unusual share count) go to one free Cloudflare Workers AI call (`@cf/meta/llama-3.1-8b-instruct-fp8-fast`, largest 25 companies, 200 output tokens) that returns a verdict code only: likely error, unsure or plausible. Only "likely error" rows are held back; if the model is unavailable they stay visible. The screener says how many companies were held back. The call runs once per weekly file, a few dozen neurons against the free 10,000 a day.
+
+## Dividends and the latest quarter
+
+The same weekly download adds four dividend frames for the year (`CommonStockDividendsPerShareDeclared`,
+then `CommonStockDividendsPerShareCashPaid`, in `USD-per-shares`; `PaymentsOfDividendsCommonStock`, then
+`PaymentsOfDividends`) and the latest calendar quarter whose 10-Qs are mostly filed (45 days after the
+quarter ends; a thin quarter, usually Q4, falls back one) against the same quarter a year earlier
+(`NetIncomeLoss` and both revenue tags). That is up to 11 more requests a week. Missing frames leave
+those columns blank; they never fail the file.
+
+- Dividend yield = dividends per share for the year ÷ completed close. Yields above 40% are left blank.
+- Payout ratio = cash dividends paid ÷ net income, only on a profit.
+- Quarter growth compares the same calendar quarter a year apart; earnings growth needs a profit a year ago.
+
+The screener gains the Latest quarter view, a working Dividends view, and the Dividend payers and
+Growing this quarter presets. Files written before this carry no `schema: 2` metadata and are refreshed
+on the next scheduled run.
