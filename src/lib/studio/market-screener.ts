@@ -104,6 +104,40 @@ export const getView = (key: keyof typeof views): View => views[key];
 const member = <T extends object>(options: T, key: string | undefined): key is Extract<keyof T, string> => !!key && Object.hasOwn(options, key);
 const field = (raw: Record<string, string | string[] | undefined>, key: string) => typeof raw[key] === "string" ? raw[key] : undefined;
 
+/** Your own filters: a lower or upper limit on any column that has data. Limits use the units
+ * the table shows (percent columns in percentage points, compact money in millions of USD). */
+export type FilterOp = "min" | "max";
+export type ScreenFilter = { key: ColumnKey; op: FilterOp; value: number };
+export const MAX_FILTERS = 6;
+export const filterableColumns = (Object.keys(columns) as ColumnKey[]).filter(key => (columns[key] as Column).read !== missing);
+export const filterScale = (key: ColumnKey) => columns[key].format === "compact-money" ? 1e6 : 1;
+export const filterUnit = (key: ColumnKey) => ({ money: "USD", "compact-money": "USD millions", number: "", percent: "%", multiple: "×" } as const)[columns[key].format];
+const filterPattern = /^([A-Za-z]{1,20}):(min|max):(-?\d{1,12}(?:\.\d{1,6})?)$/;
+const filterable = new Set<string>(filterableColumns);
+function oneFilter(key: string | undefined, op: string | undefined, value: string | undefined): ScreenFilter | null {
+  const trimmed = (value ?? "").trim();
+  if (!key || !filterable.has(key) || (op !== "min" && op !== "max") || !/^-?\d{1,12}(?:\.\d{1,6})?$/.test(trimmed)) return null;
+  const number = Number(trimmed);
+  return Number.isFinite(number) ? { key: key as ColumnKey, op, value: number } : null;
+}
+/** Reads `f=roe:min:20,pe:max:15` (links) and the form rows `fk1`/`fo1`/`fv1` … `fk6`. */
+export function parseFilters(raw: Record<string, string | string[] | undefined>): ScreenFilter[] {
+  const out: ScreenFilter[] = [];
+  const add = (filter: ScreenFilter | null) => {
+    if (!filter || out.length >= MAX_FILTERS) return;
+    const same = out.findIndex(f => f.key === filter.key && f.op === filter.op);
+    if (same >= 0) out[same] = filter; else out.push(filter);
+  };
+  for (const part of (field(raw, "f") ?? "").slice(0, 400).split(",")) {
+    const match = filterPattern.exec(part.trim());
+    if (match) add(oneFilter(match[1], match[2], match[3]));
+  }
+  for (let i = 1; i <= MAX_FILTERS; i++) add(oneFilter(field(raw, "fk" + i), field(raw, "fo" + i), field(raw, "fv" + i)));
+  return out;
+}
+export const encodeFilters = (filters: readonly ScreenFilter[]) => filters.map(f => f.key + ":" + f.op + ":" + f.value).join(",");
+export const describeFilter = (f: ScreenFilter) => columns[f.key].label + (f.op === "min" ? " ≥ " : " ≤ ") + f.value + (filterUnit(f.key) === "%" ? "%" : filterUnit(f.key) === "×" ? "×" : filterUnit(f.key) ? " " + filterUnit(f.key) : "");
+
 export function parseMarketQuery(raw: Record<string, string | string[] | undefined>) {
   const p = field(raw, "list"), s = field(raw, "sort");
   const v = field(raw, "view") ?? (field(raw, "fromList") === p ? field(raw, "fromView") : undefined);
@@ -113,7 +147,8 @@ export function parseMarketQuery(raw: Record<string, string | string[] | undefin
   const direction = field(raw, "dir") === "asc" ? "asc" : "desc";
   const pageRaw = field(raw, "page");
   return { preset, view, sort, direction, q: (field(raw, "q") ?? "").trim().slice(0, 80),
-    exchange: (field(raw, "exchange") ?? "").slice(0, 60), page: pageRaw && /^\d{1,6}$/.test(pageRaw) ? Math.max(1, Number(pageRaw)) : 1 };
+    exchange: (field(raw, "exchange") ?? "").slice(0, 60), page: pageRaw && /^\d{1,6}$/.test(pageRaw) ? Math.max(1, Number(pageRaw)) : 1,
+    filters: parseFilters(raw) };
 }
 
 export type MarketQuery = ReturnType<typeof parseMarketQuery>;
@@ -123,6 +158,15 @@ function value(row: ScreenRow, key: ColumnKey) {
   const result = (columns[key] as Column).read(row);
   return typeof result === "number" && Number.isFinite(result) ? result : null;
 }
+/** A row with no figure for a filtered column is left out: missing evidence never passes a limit. */
+function passes(row: ScreenRow, filters: readonly ScreenFilter[]) {
+  return filters.every(f => {
+    const v = value(row, f.key);
+    if (v === null) return false;
+    const limit = f.value * filterScale(f.key);
+    return f.op === "min" ? v >= limit : v <= limit;
+  });
+}
 
 export function screenMarket(rows: ScreenRow[], query: MarketQuery) {
   const preset = getPreset(query.preset);
@@ -130,7 +174,8 @@ export function screenMarket(rows: ScreenRow[], query: MarketQuery) {
   const visible = preset.unavailable ? [] : rows.filter(row =>
     (!query.exchange || row.exchange === query.exchange) &&
     (!term || row.symbol.toLowerCase().includes(term) || row.name.toLowerCase().includes(term)) &&
-    (!preset.include || preset.include(row)) && (!preset.metric || value(row, preset.metric) !== null));
+    (!preset.include || preset.include(row)) && (!preset.metric || value(row, preset.metric) !== null) &&
+    passes(row, query.filters ?? []));
   const sort: ColumnKey | "symbol" = query.sort ?? preset.metric ?? "symbol";
   const asc = query.sort ? query.direction === "asc" : preset.asc ?? sort === "symbol";
   const compareIdentity = (a: ScreenRow, b: ScreenRow) => a.symbol.localeCompare(b.symbol) || a.exchange.localeCompare(b.exchange) || a.cik.localeCompare(b.cik);

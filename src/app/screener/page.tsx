@@ -39,6 +39,7 @@ export default async function ScreenerPage({ searchParams }: { searchParams: Pro
       </ul>
       <div className="flex flex-wrap gap-2">
         <Link className="action" prefetch={false} href="/market-analysis?mode=history&list=all&view=fundamentals">Screen all companies</Link>
+        <Link className="control" prefetch={false} href="/market-analysis?mode=history&list=all&view=valuation&custom=1">Build your own screen</Link>
         <Link className="control" href="/discover">Search the SEC directory</Link>
       </div>
     </section>

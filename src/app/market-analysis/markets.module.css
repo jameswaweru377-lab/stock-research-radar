@@ -64,3 +64,9 @@
 .filterPanel div { display:flex; flex-wrap:wrap; gap:6px; }
 .filterPanel a { border:1px solid var(--line); border-radius:7px; padding:6px 10px; font-size:.8rem; }
 .filterPanel a[aria-current] { border-color:var(--line); background:var(--surface,var(--soft)); }
+
+.custom { flex: 1 1 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.custom summary { cursor: pointer; font-size: .8rem; font-weight: 650; }
+.custom p { margin: 6px 0; }
+.filterRow { display: flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 6px 0 0; padding: 0; min-width: 0; }
+.filterRow label { flex: 1 1 140px; }

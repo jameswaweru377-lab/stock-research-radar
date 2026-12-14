@@ -20,6 +20,14 @@ it("serves 30-ranked rows, paginates 13,270 listings, and searches globally usin
  const screen=await readSnapshot(f.bucket,new URLSearchParams({mode:"history",list:"gainers",q:"X13269"}));expect(screen&&"table" in screen&&screen.table.rows[0].symbol).toBe("X13269");
  console.info(JSON.stringify({fixtureRows:meta.total,objectBytes:f.bytes(),pageReads,msPerPage:elapsed/pageReads,bytesPerPage:transferred/pageReads,providerRequests:0}));
 });
+it("applies your own screener filters from the link, and leaves rows without the figure out",async()=>{
+ const f=bucketFixture();
+ const table=async(params:Record<string,string>)=>{const r=await readSnapshot(f.bucket,new URLSearchParams({mode:"history",...params}));return r&&"table" in r?r.table:null;};
+ expect((await table({f:"price:min:50"}))?.total).toBe(meta.total);
+ expect((await table({f:"price:max:50"}))?.total).toBe(0);
+ // No SEC file: every row lacks P/E, so a P/E limit matches nothing rather than everything.
+ expect((await table({f:"pe:max:15"}))?.total).toBe(0);
+});
 it("never overwrites the existing snapshot on an older date or failed conditional write",async()=>{
  const f=bucketFixture();const old=f.head();expect(await publishSnapshot(f.bucket,meta,rows,old)).toBe(false);expect(f.bucket.put).not.toHaveBeenCalled();
  expect(await publishSnapshot(f.bucket,{...meta,session:"2026-12-07"},rows,{...old,etag:"wrong"})).toBe(false);expect(f.head().etag).toBe("initial");

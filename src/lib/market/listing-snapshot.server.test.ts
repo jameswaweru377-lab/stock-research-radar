@@ -35,3 +35,11 @@ it("retries a cold 5xx or timeout once with a fresh signal, not a 4xx or oversiz
   expect(await readListingPage("NVDA",1,{fetch:fetcher})).toBeNull();expect(fetcher).toHaveBeenCalledTimes(1);
  }
 });
+
+it("forwards your own screener filters to the listings worker",async()=>{
+ const fetcher=vi.fn<typeof fetch>(async()=>new Response("unavailable",{status:404}));
+ await readListingScreen(parseMarketQuery({mode:"history",fk1:"roe",fo1:"min",fv1:"20"}),{fetch:fetcher});
+ expect(new URL((fetcher.mock.calls[0][0] as Request).url).searchParams.get("f")).toBe("roe:min:20");
+ await readListingScreen(parseMarketQuery({mode:"history"}),{fetch:fetcher});
+ expect(new URL((fetcher.mock.calls[1][0] as Request).url).searchParams.has("f")).toBe(false);
+});
