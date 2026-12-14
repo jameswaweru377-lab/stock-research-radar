@@ -1,5 +1,6 @@
 import {notificationConfig,notificationRpc,sendTelegram,telegramConfigured,type AlertRow} from "./delivery";
-import {candidates,defaults,parseSettings,quiet,digestSlot,type Snapshot,type History} from "./engine";
+import {candidates,defaults,fresh,parseSettings,quiet,digestSlot,type Snapshot,type History} from "./engine";
+import {levelAlerts,markReached} from "./levels";
 import {marketSessionState,marketSessionTradingDate,previousMarketSessionDate} from "../studio/market-session";
 import {sendAlertPush,pushConfiguration} from "../studio/web-push-server";
 import {fetchWithoutRedirect} from "../fetch-without-redirect";
@@ -46,7 +47,12 @@ export async function runAlerts(now:Date,env:Env,binding:Binding|undefined,fetch
    if(config){requests++;const feed=await readMomentumSignals({config,fetcher:counted,clock:()=>now});
     for(const row of momentumAlerts(now,feed.events,state.history as History[]))if(!alerts.some(a=>a.dedupe_key===row.dedupe_key))alerts.push(row);}
   }
+  // Your own price levels: each fires once, then is marked reached in your saved settings.
+  const current=snapshots.find(s=>s.phase===phase&&s.session===session&&fresh(s,now));
+  const levels=levelAlerts(settings.levels,current,state.history as History[]);
+  for(const row of levels.alerts)if(!alerts.some(a=>a.dedupe_key===row.dedupe_key))alerts.push(row);
   for(const row of alerts)await notificationRpc(env,"insert",{p_row:row},counted);
+  if(levels.reached.length&&current)await engineRpc(env,"save-settings",{...settings,levels:markReached(settings.levels,levels.reached,current.session)},counted);
   const blocked=quiet(now,settings)||!settings.telegram||!telegramConfigured(env);
   const reason=quiet(now,settings)?"not pushed: quiet hours":!settings.telegram?"not pushed: channel disabled":"not pushed: Telegram not set up";
   for(let i=0;i<15;i++){
