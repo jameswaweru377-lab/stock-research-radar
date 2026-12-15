@@ -5,7 +5,8 @@ import {CompanyLogo} from "@/components/company-logo";
 import {WatchlistButton} from "@/components/watchlist-button";
 import {SinceNotes} from "@/components/since-notes";
 import {PagePurpose,purposes} from "@/components/page-purpose";
-import {readQualityList} from "@/lib/market/listing-snapshot.server";
+import {readQualityList,readRankedTrack} from "@/lib/market/listing-snapshot.server";
+import {RankedTrackCard} from "@/components/ranked-track-card";
 import {parseRankedQuery,rankedPage,type RankedQuery,type RankedSort} from "@/lib/market/ranked-list";
 
 export const dynamic="force-dynamic";
@@ -31,13 +32,14 @@ function Bar({v,label}:{v:number|null|undefined;label:string}){
 
 export default async function RankedPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
  const q=parseRankedQuery(await searchParams);
- const data=await readQualityList();
+ const [data,track]=await Promise.all([readQualityList(),readRankedTrack()]);
  const view=data?rankedPage(data.rows,q):null;
  const head=(sort:RankedSort,label:string,title?:string)=>{const active=q.sort===sort;
   return <th scope="col" title={title} aria-sort={active?(q.dir==="asc"?"ascending":"descending"):"none"}><Link prefetch={false} href={href(q,{sort,dir:active&&q.dir==="desc"?"asc":"desc",page:1})}>{label}{active?(q.dir==="asc"?" ↑":" ↓"):""}</Link></th>;};
  const fwd=data?.forward?.top20;
  return <div className="radar-redesign-page space-y-3">
   <PagePurpose purpose={purposes.ranked}/>
+  <RankedTrackCard view={track}/>
   {data&&<p className="text-xs" title="Tested after trading costs on 2022-2026. Fewer swaps kept more of the gain.">Tip: if you follow the top 20, replace a stock only when it falls out of the top 40. In our cost test this kept more of the gain than swapping every month.</p>}
   {data?<p className="muted text-xs">{data.stocks.toLocaleString("en-US")} profitable US companies ranked{data.eligible?" (of "+data.eligible.toLocaleString("en-US")+" liquid stocks; loss-makers are not ranked)":""} · as of {day(data.asof)} · updated monthly · <span className="studio-chip" data-tone="positive">Evidence: {data.tier}</span>{fwd&&fwd.n>0?<> · later months: top 20 beat the average stock in {fwd.right_direction??0} of {fwd.n}</>:null}</p>
    :<p className="muted text-xs">The ranked list is being prepared. It is published once a month.</p>}
