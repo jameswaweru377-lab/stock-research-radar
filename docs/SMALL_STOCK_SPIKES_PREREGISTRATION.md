@@ -45,3 +45,30 @@ price under $5 vs $5+; share of jumps followed by a down day; events missing a n
 **Known limits.** Alpaca's list of delisted stocks may be incomplete, and a reused ticker can still join two series
 despite the gap rule. Halts within the day are not visible in daily bars. Daily bars cannot show what price
 was actually available at the close of a halted or fast-moving day.
+
+## Results (run 49486148454, 15 Dec 2026, 10 minutes) — verdict: FALLS BACK
+
+6,492 symbols with bars (5,503 active, 1,041 delisted in Alpaca's list — likely incomplete), 1,224 requests.
+Mean excess = event minus the same-day average of other small stocks. Costs averaged 0.8% round trip (model; real
+spreads are likely wider).
+
+| Period | Jumps | Days | Mean jump | Next day vs others | After costs | 5 days | 20 days | Down next day |
+|---|---|---|---|---|---|---|---|---|
+| 2016–2021 | 8,243 | 1,425 | +41% | −1.44% (t −4.6) | −2.21% (t −7.0) | −3.81% (t −7.4) | −5.52% (t −5.9) | 62% |
+| **2022–2025** | 12,056 | 1,003 | +45% | **−1.79% (t −6.4)** | −2.59% (t −9.2) | −3.73% (t −6.4) | −8.67% (t −10.6) | 61% |
+| **2026** | 3,793 | 239 | +48% | **−1.24% (t −1.9)** | −2.00% (t −3.0) | −5.45% (t −5.5) | −14.01% (t −10.4) | 60% |
+
+Verdict rule: test-period next-day excess before costs < 0 with t ≤ −2 (−1.79%, t −6.4) and forward < 0 (−1.24%) →
+**Falls back.**
+
+Not part of the verdict:
+- Bigger jumps fell back more. 2022–25 next day: +20–50% → −0.8%; +50–100% → −5.0%; +100%+ → −6.5%; 5 days: −2.2%, −6.9%, −14.3%.
+- "Fell 30%+ over 20 days, then jumped" (the ESYN pattern) also fell back: −3.0% next day and −5.7% over 5 days in
+  2022–25; −3.0% and −9.6% in 2026.
+- Jumps from under $5: about flat the next day in 2022–25 (+0.2%, t 0.4) and 2026 (+0.2%), but still down after costs.
+- Buying at the next open instead: 2022–25 −0.35% that day (t −1.6), 2026 +0.94% (t 2.3); 5 days later still
+  −2.2% and −3.3%. Not tested as a rule.
+- The largest "jumps" include likely data artifacts (e.g. a +3,661% day), so the 100%+ band is the least reliable;
+  the 20–50% band, which holds most events, still falls back.
+
+What changes: Movers adds a historical note to jumps of 20%+ in small or thinly traded stocks. No sell signal.
