@@ -436,3 +436,30 @@
  [data-ranked-ref] .rk-sort-menu .terminal-dropdown-menu{left:0;right:auto}
  [data-ranked-ref] .rk-menu-wrap .terminal-dropdown-menu{min-width:min(100%,260px)}
 }
+
+/* Reclaim the unused gap after Industry. Keep the full label available on hover. */
+[data-ranked-ref] .rk-table:not(.rk-etf-table) thead th:nth-child(3){width:12%}
+[data-ranked-ref] .rk-table:not(.rk-etf-table) thead th:nth-child(4){width:8.5%}
+[data-ranked-ref] .rk-table:not(.rk-etf-table) thead th:nth-child(5){width:8%}
+[data-ranked-ref] .rk-table:not(.rk-etf-table) thead th:nth-child(6){width:11%}
+[data-ranked-ref] .rk-table:not(.rk-etf-table) thead th:nth-child(8){width:9.5%}
+[data-ranked-ref] .rk-table:not(.rk-etf-table) thead th:nth-child(10){width:9.5%}
+[data-ranked-ref] .rk-table:not(.rk-etf-table) thead th:nth-child(11){width:7%}
+[data-ranked-ref] .rk-table:not(.rk-etf-table) thead th:nth-child(12){width:7.5%}
+[data-ranked-ref] .rk-table .rk-industry{font-weight:400;font-size:clamp(11px,.75vw,13px);line-height:1.2;padding-right:2px}
+[data-ranked-ref] .rk-table:not(.rk-etf-table) :is(th,td):nth-child(4){padding-left:2px}
+[data-ranked-ref] .rk-etf-filter{display:flex;align-items:center;gap:8px;min-width:0}
+[data-ranked-ref] .rk-etf-filter input{min-width:0;width:min(320px,100%);height:35px;border:1px solid #33404d;border-radius:8px;background:#101923;color:var(--rk-ink);padding:0 12px;font-size:13px}
+[data-ranked-ref] .rk-etf-table{min-width:760px}
+[data-ranked-ref] .rk-etf-table thead th:nth-child(1){width:5%}
+[data-ranked-ref] .rk-etf-table thead th:nth-child(2){width:12%}
+[data-ranked-ref] .rk-etf-table thead th:nth-child(3){width:28%}
+[data-ranked-ref] .rk-etf-table thead th:nth-child(4){width:12%}
+[data-ranked-ref] .rk-etf-table thead th:nth-child(5){width:12%}
+[data-ranked-ref] .rk-etf-table thead th:nth-child(6){width:10%}
+[data-ranked-ref] .rk-etf-table thead th:nth-child(7){width:10%}
+[data-ranked-ref] .rk-etf-table thead th:nth-child(8){width:8%}
+[data-ranked-ref] .rk-etf-table thead th:nth-child(9){width:3%}
+[data-ranked-ref] .rk-etf-table :is(th,td):nth-child(n+5):nth-child(-n+8){text-align:right}
+[data-ranked-ref] .rk-etf-table thead th:nth-child(n+5):nth-child(-n+8) a{justify-content:flex-end}
+[data-ranked-ref] .rk-etf-name{font-weight:400;white-space:normal;overflow-wrap:anywhere}

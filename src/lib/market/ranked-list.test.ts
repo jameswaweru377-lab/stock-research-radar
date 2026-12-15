@@ -1,5 +1,5 @@
 import {expect,it} from "vitest";
-import {parseRankedQuery,rankedPage} from "./ranked-list";
+import {parseRankedQuery,rankedPage,rankedIndustryLabel} from "./ranked-list";
 const row=(symbol:string,score:number,industry="Retail",change:number|null=0)=>({symbol,name:symbol+" Inc",score,industry,price:10,change,signals:{profitability:score/100},raw:{pe:100-score,revenue_growth:0.1,trend_12_1:0.2,op_margin_on_assets:0.1}});
 const rows=[row("AAA",95),row("BBB",80,"Banking",3),row("CCC",60,"Retail",null),row("DDD",20,"Banking",-2)];
 it("defaults safely and rejects odd input",()=>{
@@ -25,3 +25,5 @@ it("shows only stocks with notes when asked, and sorts by change since the ranki
  expect(all.flagged).toBe(2);
  expect(rankedPage(rows,parseRankedQuery({flagged:"1"})).rows.map(r=>[r.symbol,r.position])).toEqual([["B",2],["C",3]]);
 });
+
+it("shortens petroleum only for display, without changing the source classification",()=>{expect(rankedIndustryLabel("Petroleum and Natural Gas")).toBe("Petroleum and Gas");for(const name of ["Electronic Equipment","Medical Equipment","Construction Materials","Construction"])expect(rankedIndustryLabel(name)).toBe(name);});

@@ -1,6 +1,6 @@
 import type {SinceRow} from "./ewom-since";
 import {getCloudflareContext} from "@opennextjs/cloudflare";
-import type {SnapshotPage,SnapshotScreen,SnapshotLookup} from "./listing-snapshot";
+import type {SnapshotPage,SnapshotScreen,SnapshotLookup,EtfSnapshotPage} from "./listing-snapshot";
 import {encodeFilters,type MarketQuery} from "../studio/market-screener";
 type ListingsService={fetch(request:Request):Promise<Response>};
 function serviceBinding():ListingsService|undefined{
@@ -18,6 +18,7 @@ async function read<T extends SnapshotPage|SnapshotScreen|SnapshotLookup>(params
   if(result.version!==1||!Number.isFinite(Date.parse(result.generatedAt))||!/^\d{4}-\d{2}-\d{2}$/.test(result.session)||!Number.isSafeInteger(result.total)||result.total<1)return null;
   if(params.get("mode")==="history"){if(!("table" in result)||!Array.isArray(result.table?.rows)||result.table.rows.length>50)return null;}
   else if(!("rows" in result)||!Array.isArray(result.rows)||result.rows.length>30)return null;
+  if(params.get("mode")==="etfs"&&(!("etfVersion" in result)||result.etfVersion!==1||!("etfTotal" in result)||!Number.isSafeInteger(result.etfTotal)||result.etfTotal<0||!("rows" in result)||result.rows.some(row=>row.etf!==true)))return null;
   if(params.has("symbols")||params.has("peer")){
    const requested=new Set((params.get("peer")??params.get("symbols")??"").split(","));
    if(!("lookupVersion" in result)||result.lookupVersion!==2||!("rows" in result)||result.rows.some(row=>!requested.has(row.symbol)))return null;
@@ -29,6 +30,7 @@ async function read<T extends SnapshotPage|SnapshotScreen|SnapshotLookup>(params
  return null;
 }
 export const readListingPage=(q:string,page:number,binding=serviceBinding(),sort?:{by:string;dir:string})=>read<SnapshotPage>(new URLSearchParams({q,page:String(page),...(sort?{by:sort.by,dir:sort.dir}:{})}),binding);
+export const readEtfListings=(q:string,page:number,sort:import("./listing-browser").ListingSort,binding=serviceBinding())=>read<EtfSnapshotPage>(new URLSearchParams({mode:"etfs",q,page:String(page),by:sort.key,dir:sort.asc?"asc":"desc"}),binding);
 export const readListingScreen=(query:MarketQuery,binding=serviceBinding())=>read<SnapshotScreen>(new URLSearchParams({mode:"history",q:query.q,page:String(query.page),list:query.preset,view:query.view,exchange:query.exchange,...(query.sort?{sort:query.sort,dir:query.direction}:{}),...(query.filters?.length?{f:encodeFilters(query.filters)}:{})}),binding);
 
 const validSymbol=(s:string)=>/^[A-Z][A-Z0-9.-]{0,14}$/.test(s);

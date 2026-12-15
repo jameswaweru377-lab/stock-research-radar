@@ -29,3 +29,6 @@ export function rankedPage(rows:QualityListRow[],q:RankedQuery){
  return {rows:sorted.slice((page-1)*RANKED_PAGE_SIZE,page*RANKED_PAGE_SIZE).map(r=>({...r,position:position.get(r.symbol)!})),matches:matched.length,page,pages,
   industries:[...new Set(rows.map(r=>r.industry))].sort(),flagged:rows.filter(r=>sinceFlags(r.since).length>0).length};
 }
+
+/** Display aliases only; filtering and ranking retain the exact source industry. */
+export function rankedIndustryLabel(industry:string){return industry==="Petroleum and Natural Gas"?"Petroleum and Gas":industry;}

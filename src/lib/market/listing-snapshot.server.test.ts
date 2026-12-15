@@ -1,5 +1,5 @@
 import {expect,it,vi} from "vitest";
-import {readListingPage,readListingScreen,readListingSymbols,readListingDetails} from "./listing-snapshot.server";
+import {readListingPage,readEtfListings,readListingScreen,readListingSymbols,readListingDetails} from "./listing-snapshot.server";
 import {parseMarketQuery} from "../studio/market-screener";
 
 const meta={version:1,session:"2026-12-04",generatedAt:"2026-12-04T21:30:00Z",total:13270,covered:10000,requests:54,source:"SIP",financialAvailable:false,exchanges:["NYSE"]};
@@ -42,4 +42,11 @@ it("forwards your own screener filters to the listings worker",async()=>{
  expect(new URL((fetcher.mock.calls[0][0] as Request).url).searchParams.get("f")).toBe("roe:min:20");
  await readListingScreen(parseMarketQuery({mode:"history"}),{fetch:fetcher});
  expect(new URL((fetcher.mock.calls[1][0] as Request).url).searchParams.has("f")).toBe(false);
+});
+
+it("rejects a stale listings service that returns unfiltered stocks for the ETF route",async()=>{
+ const fetcher=vi.fn<typeof fetch>(async()=>Response.json({...meta,rows:[{symbol:"NVDA"}],page:1,pages:1,matches:1}));
+ expect(await readEtfListings("",1,{key:"change",asc:false},{fetch:fetcher})).toBeNull();
+ fetcher.mockResolvedValue(Response.json({...meta,etfVersion:1,etfTotal:1,rows:[{symbol:"SPY",etf:true}],page:1,pages:1,matches:1}));
+ expect(await readEtfListings("",1,{key:"change",asc:false},{fetch:fetcher})).toMatchObject({etfTotal:1,rows:[{symbol:"SPY",etf:true}]});
 });

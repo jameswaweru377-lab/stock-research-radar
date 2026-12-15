@@ -9,3 +9,6 @@ export type SnapshotScreen=SnapshotMeta & {fundamentalsSource?:string;fundamenta
 /** Lightweight issuer identity and completed quote from the same published generation. */
 export type SnapshotSymbolRow=MarketListing & {cik?:string};
 export type SnapshotLookup=SnapshotMeta & {lookupVersion:2;rows:SnapshotSymbolRow[];peers?:SnapshotSymbolRow[]};
+
+/** Classified ETFs only; no corporate quality score. */
+export type EtfSnapshotPage=SnapshotPage & {etfVersion:1;etfTotal:number};
