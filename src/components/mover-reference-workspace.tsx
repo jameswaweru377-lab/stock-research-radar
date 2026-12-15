@@ -33,18 +33,27 @@ export function previewWindowMoves(bars:readonly ChartBar[],asOf:string|null|und
  for(const [n] of moverWindows){const prior=valid.findLast(b=>Date.parse(b.timestamp)<=latestStart-n*60000);if(prior)out[n]=(latest.close/prior.close-1)*100;}
  return out;
 }
-const intervals=[["1m","1m"],["5m","5m"],["15m","15m"],["1h","1h"],["4h","4h"],["1d","D"],["1w","W"],["1mo","M"]] as const;
+/** One row of periods. Each says which bars to load and how many to show. */
+const periods=[
+ {key:"1D",interval:"1m",range:"1d",count:100},
+ {key:"5m",interval:"5m",range:"1d",count:100},
+ {key:"15m",interval:"15m",range:"1d",count:100},
+ {key:"4h",interval:"4h",range:"recent",count:100},
+ {key:"1M",interval:"1d",range:"recent",count:22},
+ {key:"1Y",interval:"1d",range:"recent",count:252},
+] as const;
 const chartReading=(raw:unknown):raw is {status:"ok";bars:ChartBar[];source:string;delay?:string}=>!!raw&&typeof raw==="object"&&(raw as {status?:string}).status==="ok"&&Array.isArray((raw as {bars?:unknown}).bars)&&typeof (raw as {source?:unknown}).source==="string";
 function MoverChart({symbol}:{symbol:string}){
- const [interval,setInterval]=useState("1m");
+ const [periodKey,setPeriodKey]=useState<(typeof periods)[number]["key"]>("1D");
+ const period=periods.find(p=>p.key===periodKey)??periods[0],interval=period.interval;
  const [reading,setReading]=useState<{key:string;bars:ChartBar[];source:string;delay?:string}|null>(null);
- const key=symbol+":"+interval;
+ const key=symbol+":"+periodKey;
  useEffect(()=>{
   const controller=new AbortController();let busy=false,last=0;
   async function read(){
    if(busy||document.hidden||controller.signal.aborted||(last!==0&&marketSessionState(new Date())==="closed"))return;
    busy=true;last=Date.now();
-   try{const r=await fetch("/api/market/chart?"+new URLSearchParams({symbol,interval,range:interval.endsWith("m")?"1d":"recent",adjustment:"split"}),{signal:controller.signal,cache:"no-store"});const data:unknown=await r.json();
+   try{const r=await fetch("/api/market/chart?"+new URLSearchParams({symbol,interval,range:period.range,adjustment:"split"}),{signal:controller.signal,cache:"no-store"});const data:unknown=await r.json();
    if(!controller.signal.aborted&&r.ok&&chartReading(data))setReading({key,bars:data.bars,source:data.source,delay:data.delay});
    else if(!controller.signal.aborted)setReading(old=>old?.key===key?old:{key,bars:[],source:"Chart data unavailable"});}
    catch{if(!controller.signal.aborted)setReading(old=>old?.key===key?old:{key,bars:[],source:"Chart data unavailable"});}
@@ -52,11 +61,11 @@ function MoverChart({symbol}:{symbol:string}){
   }
   void read();const timer=window.setInterval(read,30_000);document.addEventListener("visibilitychange",read);
   return()=>{controller.abort();window.clearInterval(timer);document.removeEventListener("visibilitychange",read);};
- },[symbol,interval,key]);
+ },[symbol,interval,key,period.range]);
  const current=reading?.key===key?reading:null;
  return <div className="mover-chart-panel">
   <nav className="mover-chart-tabs" aria-label="Selected company research"><span aria-current="page">Chart</span><Link href={"/stocks/"+encodeURIComponent(symbol)}>Overview</Link><Link href={"/stocks/"+encodeURIComponent(symbol)+"#financials"}>Financials</Link><Link href="/calendar">Events</Link><Link href="/developments">News</Link><Link href={"/chart/"+encodeURIComponent(symbol)} className="mover-full-chart">Full chart ↗</Link></nav>
-  <RadarPriceChart key={key} bars={current?.bars??[]} symbol={symbol} interval={interval} embedded compactStock viewConfig={{range:interval.endsWith("m")?"1d":"recent",count:100}} sourceStatus={current?.source} loading={!current} intervalControls={<div className="mover-chart-intervals" role="group" aria-label="Mover chart interval">{intervals.map(([value,label])=><button key={value} type="button" aria-pressed={interval===value} onClick={()=>setInterval(value)}>{label}</button>)}</div>} footerStatus={<span>{current?.delay??current?.source??"Loading sourced chart"}</span>}/>
+  <RadarPriceChart key={key} bars={current?.bars??[]} symbol={symbol} interval={interval} embedded compactStock viewConfig={{range:period.range,count:period.count}} minimal sourceStatus={current?.source} loading={!current} intervalControls={<div className="mover-chart-intervals" role="group" aria-label="Mover chart interval">{periods.map(p=>{const label=p.key;return <button key={p.key} type="button" aria-pressed={periodKey===p.key} onClick={()=>setPeriodKey(p.key)}>{label}</button>;})}</div>} footerStatus={<span>{current?.delay??current?.source??"Loading sourced chart"}</span>}/>
  </div>;
 }
 export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt}:{symbol:string;row?:MarketMover;windows?:Partial<Record<MoverWindow,number>>;rankingSource?:string;rankingAt?:string|null}){
