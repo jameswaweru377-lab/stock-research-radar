@@ -54,6 +54,9 @@ describe("every symbol link and reviewed chart exception",()=>{
   "src/components/chart-paper-ledger.tsx": [
     "/stocks/"
   ],
+  "src/components/chart-reference-header.tsx": [
+    "/stocks/"
+  ],
   "src/components/chart-research-panel.tsx": [
     "/chart/"
   ],
