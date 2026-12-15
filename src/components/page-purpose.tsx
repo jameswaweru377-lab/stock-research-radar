@@ -15,8 +15,8 @@ export const purposes={
   others:[{href:"/market-movers",label:"Movers",hint:"today's moves"},{href:"/ranked",label:"Ranked",hint:"tested monthly list"}]},
  ranked:{title:"Ranked",question:"Which profitable companies look best on profit, growth, value and trend?",timeframe:"Updated monthly; held for months",
   entry:"Profitable US companies with enough trading, ranked on 5 parts",
-  evidence:"Tested: the top 20 beat SPY after trading costs in 2022–2025 and in the months since.",evidenceTone:"positive",
-  others:[{href:"/market-movers",label:"Movers",hint:"today's moves"},{href:"/momentum-radar",label:"Momentum",hint:"months-long risers"}]},
+  evidence:"Tested: ahead of the average stock in 2022–2025 and, less surely, in the 11 months since. After costs it beat SPY, but not by enough to be certain. Not advice. See the track record.",evidenceTone:"neutral",
+  others:[{href:"/market-movers",label:"Movers",hint:"today's moves"},{href:"/momentum-radar",label:"Momentum",hint:"months-long risers"},{href:"/track-record",label:"Track record",hint:"what our tests found"}]},
 } satisfies Record<string,Purpose>;
 
 export function PagePurpose({purpose}:{purpose:Purpose}){
