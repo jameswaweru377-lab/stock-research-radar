@@ -76,5 +76,8 @@ describe("Movers: why it moves and risk notes", () => {
     expect(markup).toContain('href="https://www.sec.gov/Archives/edgar/data/1/2/a.htm"');
     expect(markup).toContain("Agreement ↗");
     for (const label of ["Loss-making", "Share sale filed 14 Dec", "Reverse split 24 Feb", "Few shares", "Tiny company"]) expect(markup).toContain(label);
+    expect(markup).not.toContain("Jumps like this often fade"); // +13.9% is under the tested 20%
+    const jumped = renderToStaticMarkup(<MoversTable title="Top gainers" feed="SIP" rows={[{ ...row, symbol: "ESYN", price: 2, percentChange: 40, facts }]}/>);
+    expect(jumped).toContain("Jumps like this often fade");
   });
 });

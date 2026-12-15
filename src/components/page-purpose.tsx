@@ -7,7 +7,7 @@ export type Purpose={title:string;question:string;timeframe:string;entry:string;
 export const purposes={
  movers:{title:"Movers",question:"What is moving right now?",timeframe:"Today, including pre-market and after-hours",
   entry:"Any US stock that moved (warrants, rights and stocks under $1 hidden unless you show them)",
-  evidence:"A live list, not tested as a strategy. One-day jumps in small, loss-making stocks often fall back: check Why and Risks first.",evidenceTone:"neutral",
+  evidence:"A live list, not a buy list. Tested on 2016–2026: small stocks that jumped 20%+ in a day did worse than similar stocks afterwards (about −1.8% the next day, −8.7% over 20 days in 2022–25). Check Why and Risks first.",evidenceTone:"negative",
   others:[{href:"/momentum-radar",label:"Momentum",hint:"months-long risers"},{href:"/ranked",label:"Ranked",hint:"tested monthly list"}]},
  momentum:{title:"Momentum",question:"Which strong stocks have risen steadily for months?",timeframe:"3–12 months",
   entry:"Price $5+, $10M+ traded a day, up 40%+ over 12 months, steady trend, profitable",

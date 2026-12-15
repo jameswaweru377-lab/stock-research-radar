@@ -99,7 +99,7 @@ export function reverseSplits(payload:unknown,now:Date):Record<string,{date:stri
  return out;
 }
 
-export type RiskNote={kind:"loss"|"sale"|"delisting"|"reverse-split"|"few-shares"|"tiny";label:string;detail:string;url?:string};
+export type RiskNote={kind:"loss"|"sale"|"delisting"|"reverse-split"|"few-shares"|"tiny"|"fade";label:string;detail:string;url?:string};
 const pretty=(iso:string)=>new Date(iso+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
 /** Plain-English risk notes for one stock. sharesOutstanding and marketCap are optional. */
 export function riskNotes(risk:MoverRisk|null|undefined,shares?:number|null,marketCap?:number|null):RiskNote[]{
@@ -111,4 +111,17 @@ export function riskNotes(risk:MoverRisk|null|undefined,shares?:number|null,mark
  if(shares!=null&&shares>0&&shares<10_000_000)out.push({kind:"few-shares",label:"Few shares",detail:"Only about "+(shares/1e6).toFixed(1)+" million shares: a little buying or selling moves the price a lot."});
  if(marketCap!=null&&marketCap>0&&marketCap<50_000_000)out.push({kind:"tiny",label:"Tiny company",detail:"Worth about $"+(marketCap/1e6).toFixed(0)+" million in total."});
  return out;
+}
+
+/** Pre-registered test (docs/SMALL_STOCK_SPIKES_PREREGISTRATION.md): small or thinly traded US stocks that jumped
+ * 20%+ in a day did worse than similar stocks afterwards in 2016–21, 2022–25 and 2026. */
+export const JUMP_FADE={minJump:20,maxNormalDollars:25_000_000,nextDay:-0.0179,twentyDays:-0.0867,downNextDay:0.61};
+/** A note for a 20%+ jump in a small or thinly traded stock. move is in percent (e.g. 35 for +35%).
+ * normalDollars: usual traded value per day; marketCap is the fallback when it is unknown. */
+export function jumpFadeNote(move:number|null|undefined,normalDollars:number|null|undefined,marketCap?:number|null):RiskNote|null{
+ if(move==null||!Number.isFinite(move)||move<JUMP_FADE.minJump)return null;
+ const small=normalDollars!=null&&Number.isFinite(normalDollars)&&normalDollars>0?normalDollars<JUMP_FADE.maxNormalDollars:marketCap!=null&&marketCap>0&&marketCap<300_000_000;
+ if(!small)return null;
+ return {kind:"fade",label:"Jumps like this often fade",detail:"In our test of small US stocks that jumped 20% or more in a day (2016–2026), they did worse than similar stocks afterwards: "+
+  "about "+(JUMP_FADE.nextDay*100).toFixed(1)+"% the next day and "+(JUMP_FADE.twentyDays*100).toFixed(1)+"% over 20 days in 2022–2025, and "+Math.round(JUMP_FADE.downNextDay*100)+"% were down the next day. Bigger jumps fell back more. A historical average, not a forecast for this stock."};
 }

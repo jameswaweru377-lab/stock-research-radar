@@ -5,7 +5,7 @@ import Link from "next/link";
 import {LoadingSkeleton} from "./loading-skeleton";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {formatFact,factProvenance} from "../lib/facts/format";
-import {riskNotes} from "../lib/facts/mover-risk";
+import {jumpFadeNote,riskNotes} from "../lib/facts/mover-risk";
 import {MarketFactsStrip,readableAsOf} from "./market-facts-strip";
 import { useCurrency } from "./currency";
 import {formatSessionChange} from "../lib/market/display-session-change";
@@ -77,6 +77,15 @@ export function sortMoverRows(rows:MarketMover[],sort:{key:SortKey;dir:"asc"|"de
     return (typeof x==="string"?x.localeCompare(String(y)):x-(y as number))*sign;});
 }
 
+/** Usual traded value per day: today's volume ÷ its share of a normal day, × price (extended sessions),
+ * else today's volume ÷ volume-vs-normal × price. Null when neither is known. */
+const normalDollars=(row:MarketMover)=>{
+  const f=row.facts,vol=f?.volume?.status==="ok"?f.volume.value:row.volume;
+  if(vol==null||!(vol>0)||!(row.price>0))return null;
+  if(f?.normalDayVolume?.status==="ok"&&f.normalDayVolume.value)return vol/(f.normalDayVolume.value/100)*row.price;
+  if(f?.relativeVolume?.status==="ok"&&f.relativeVolume.value)return vol/f.relativeVolume.value*row.price;
+  return null;
+};
 const rvol=(row:MarketMover)=>row.facts?.relativeVolume?.status==="ok"&&row.facts.relativeVolume.value!=null?row.facts.relativeVolume.value:null;
 function whyCell(row:MarketMover){
   const filings=row.facts?.risk?.recent??[],news=row.facts?.news?.status==="ok"?row.facts.news.links:[];
@@ -133,7 +142,7 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { tit
           {showFacts&&<><td className="whitespace-nowrap text-right tabular-nums" title={factProvenance(row.facts?.relativeVolume)} data-tone={rvol(row)!==null&&rvol(row)!>=3?"positive":undefined}>{rvol(row)===null?"—":rvol(row)!.toFixed(rvol(row)!<10?1:0)+"×"}</td>
           <td className="whitespace-nowrap tabular-nums" title={row.facts?.sharesOutstanding?.status==="ok"?formatFact(row.facts.sharesOutstanding)+" · "+factProvenance(row.facts.sharesOutstanding):undefined}>{(()=>{const cap=marketCap(row);return cap===null?"—":<>{shortMoney(cap)}<small className="muted block">{sizeWord(cap)}</small></>;})()}</td>
           <td className="mover-why">{whyCell(row)}</td>
-          <td className="mover-risks">{(()=>{const notes=riskNotes(row.facts?.risk,row.facts?.sharesOutstanding?.status==="ok"?row.facts.sharesOutstanding.value:null,marketCap(row));
+          <td className="mover-risks">{(()=>{const fade=jumpFadeNote(move,normalDollars(row),marketCap(row));const notes=[...(fade?[fade]:[]),...riskNotes(row.facts?.risk,row.facts?.sharesOutstanding?.status==="ok"?row.facts.sharesOutstanding.value:null,marketCap(row))];
             return notes.length?notes.map(n=>n.url?<a key={n.kind} className="risk-chip" data-kind={n.kind} href={n.url} target="_blank" rel="noopener noreferrer" title={n.detail}>{n.label}</a>:<span key={n.kind} className="risk-chip" data-kind={n.kind} title={n.detail}>{n.label}</span>):row.facts?.risk?<span className="muted">None found</span>:"—";})()}</td></>}
         </tr>;})}</tbody>
       </table>

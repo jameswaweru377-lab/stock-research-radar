@@ -747,3 +747,4 @@ a.since-flag:hover { text-decoration:underline; }
 .risk-chip { display:inline-block; margin:1px 3px 1px 0; padding:0 6px; border-radius:9px; font-size:10.5px; line-height:16px; border:1px solid currentColor; white-space:nowrap; text-decoration:none; color:#d29922; }
 .risk-chip[data-kind="loss"], .risk-chip[data-kind="sale"], .risk-chip[data-kind="delisting"] { color:#e5534b; }
 a.risk-chip:hover { text-decoration:underline; }
+.risk-chip[data-kind="fade"] { color:#e5534b; font-weight:600; }
