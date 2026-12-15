@@ -72,14 +72,14 @@ export default async function RankedPage({searchParams}:{searchParams:Promise<Re
   <RankedControls query={q} industries={view?.industries??[]}/>
   <section className="rk-panel" aria-label="Ranked stocks">
    {view&&view.rows.length?<div className="studio-scroll rk-scroll" tabIndex={0} role="region" aria-label="Ranked stocks table"><table className="rk-table">
-    <thead><tr>{head("symbol","#","Position among all ranked stocks")}{head("symbol","Company")}<th scope="col">Industry</th>{head("price","Last Close",undefined,"right")}{head("change","Last Day",undefined,"right")}{head("since","Since Rank","Price change since the ranking date's close, plus notes: results filed with the SEC since then, and falls of 10% or more",  "right")}
+    <thead><tr>{head("symbol","#","Position among all ranked stocks")}{head("symbol","Symbol")}<th scope="col">Industry</th>{head("price","Last Close",undefined,"right")}{head("change","Last Day",undefined,"right")}{head("since","Since Rank","Price change since the ranking date's close, plus notes: results filed with the SEC since then, and falls of 10% or more",  "right")}
      {head("profit","Profit","Operating profit vs assets, ranked within the industry (0–100)","right")}{head("growth","Revenue Growth","Last 12 months vs the 12 months before","right")}
      {head("pe","P/E","Price ÷ earnings over the last 12 months. Lower is cheaper; ranked within the industry","right")}{head("trend","12 Month Trend","Share price change over 12 months, skipping the latest month","right")}
      {head("shares","New Shares","Little or no new shares issued in the last year, within the industry (0–100, higher means fewer new shares)","right")}
      {head("score","Quality Rank","0–100: better than this share of all ranked US stocks","right")}<th scope="col"><span className="sr-only">Watchlist</span></th></tr></thead>
     <tbody>{view.rows.map(r=><tr key={r.symbol}>
      <td><span className="rk-rank" data-top={r.position===1||undefined}>{r.position}</span></td>
-     <th scope="row"><Link href={"/stocks/"+encodeURIComponent(r.symbol)+"#quality-rank"} prefetch={false} className="rk-company" title={companyName(r.name)}><CompanyLogo symbol={r.symbol} size={36}/><span><b>{companyName(r.name)}</b><span className="rk-ticker">{r.symbol}</span>{steady.has(r.symbol)&&<span className="rk-ticker rk-rising" title="Also on the Rising steadily list: up 40%+ over 12 months with a steady trend">Rising</span>}</span></Link></th>
+     <th scope="row"><Link href={"/stocks/"+encodeURIComponent(r.symbol)+"#quality-rank"} prefetch={false} className="rk-company" title={companyName(r.name)} aria-label={r.symbol+" · "+companyName(r.name)}><CompanyLogo symbol={r.symbol} size={30}/><span className="rk-symbol-stack"><b>{r.symbol}</b>{steady.has(r.symbol)&&<span className="rk-ticker rk-rising" title="Also on the Rising steadily list: up 40%+ over 12 months with a steady trend">Rising</span>}</span></Link></th>
      <td className="rk-industry" title={r.industry}>{r.industry}</td>
      <td className="rk-num rk-strong">{r.price===null?"—":<CurrencyAmount value={r.price}/>}</td>
      <td className="rk-num" data-tone={tone(r.change)}>{pct(r.change)}</td>
