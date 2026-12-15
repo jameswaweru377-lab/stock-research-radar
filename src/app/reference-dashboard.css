@@ -289,3 +289,20 @@
 .price-flash{position:absolute;inset:0;pointer-events:none;animation:priceflash 1.2s ease-out forwards}
 .price-flash[data-dir="up"]{background:rgba(35,200,120,.35)}.price-flash[data-dir="down"]{background:rgba(240,80,80,.35)}
 @keyframes priceflash{to{opacity:0}}
+/* Movers: quiet hidden-rows note with a link-style action */
+.mover-hidden-note{font-size:11.5px;font-weight:400;color:var(--sub);margin:0}
+.mover-hidden-show{background:none;border:0;padding:0;margin:0;font:inherit;font-size:11.5px;font-weight:500;color:var(--accent);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.mover-hidden-show:hover{filter:brightness(1.2)}.mover-hidden-show:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+/* Movers: smaller type inside Check this trade (cards keep their size) */
+section.mover-trade-check [class*="header"] h2{font-size:15px;font-weight:600}
+section.mover-trade-check [class*="cardHeading"] h3{font-size:12px;font-weight:600}
+section.mover-trade-check [class*="big"]{font-size:15px;line-height:1.3;font-weight:600}
+section.mover-trade-check [class*="big"] small{font-size:11px}
+section.mover-trade-check [class*="big"] [class*="pill"]{font-size:12px;padding:3px 8px}
+section.mover-trade-check [class*="card"] p,section.mover-trade-check [class*="card"] small,section.mover-trade-check [class*="card"] span{font-size:12px}
+/* Movers: steady/faded tag with a soft background */
+.mover-shape-tag{padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--sub,#8d9aab) 16%,transparent);color:var(--sub)}
+.mover-shape-tag small{opacity:1;font-size:11.5px;font-weight:600}
+.mover-shape-tag[data-tone="positive"]{background:color-mix(in srgb,#22c55e 18%,transparent);color:#4ade80}
+.mover-shape-tag[data-tone="negative"]{background:color-mix(in srgb,#ef4444 18%,transparent);color:#f87171}
+.mover-shape-tag:not([data-tone]){background:color-mix(in srgb,#f59e0b 18%,transparent);color:#fbbf24}
