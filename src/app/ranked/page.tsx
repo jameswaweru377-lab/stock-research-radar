@@ -5,7 +5,8 @@ import {CompanyLogo} from "@/components/company-logo";
 import {WatchlistButton} from "@/components/watchlist-button";
 import {SinceNotes} from "@/components/since-notes";
 import {PagePurpose,purposes} from "@/components/page-purpose";
-import {readQualityList,readRankedTrack} from "@/lib/market/listing-snapshot.server";
+import {readMomentumLeaders,readQualityList,readRankedTrack} from "@/lib/market/listing-snapshot.server";
+import {MomentumLeaders} from "@/components/momentum-leaders";
 import {RankedTrackCard} from "@/components/ranked-track-card";
 import {parseRankedQuery,rankedPage,type RankedQuery,type RankedSort} from "@/lib/market/ranked-list";
 
@@ -31,13 +32,23 @@ function Bar({v,label}:{v:number|null|undefined;label:string}){
 }
 
 export default async function RankedPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
- const q=parseRankedQuery(await searchParams);
- const [data,track]=await Promise.all([readQualityList(),readRankedTrack()]);
+ const raw=await searchParams;
+ const rising=(Array.isArray(raw.view)?raw.view[0]:raw.view)==="rising";
+ const q=parseRankedQuery(raw);
+ const [data,track,leaders]=await Promise.all([rising?null:readQualityList(),rising?null:readRankedTrack(),readMomentumLeaders()]);
+ const steady=new Set(leaders?.rows.map(r=>r.symbol)??[]);
+ const tabs=<nav className="flex gap-2" aria-label="Ranked views"><Link prefetch={false} className="control" href="/ranked" aria-current={rising?undefined:"page"}>Quality rank</Link><Link prefetch={false} className="control" href="/ranked?view=rising" aria-current={rising?"page":undefined}>Rising steadily</Link></nav>;
+ if(rising)return <div className="radar-redesign-page space-y-3">
+  {tabs}
+  <PagePurpose purpose={purposes.momentum}/>
+  <MomentumLeaders file={leaders}/>
+ </div>;
  const view=data?rankedPage(data.rows,q):null;
  const head=(sort:RankedSort,label:string,title?:string)=>{const active=q.sort===sort;
   return <th scope="col" title={title} aria-sort={active?(q.dir==="asc"?"ascending":"descending"):"none"}><Link prefetch={false} href={href(q,{sort,dir:active&&q.dir==="desc"?"asc":"desc",page:1})}>{label}{active?(q.dir==="asc"?" ↑":" ↓"):""}</Link></th>;};
  const fwd=data?.forward?.top20;
  return <div className="radar-redesign-page space-y-3">
+  {tabs}
   <PagePurpose purpose={purposes.ranked}/>
   <RankedTrackCard view={track}/>
   {data&&<p className="text-xs" title="Tested after trading costs on 2022-2026. Fewer swaps kept more of the gain.">Tip: if you follow the top 20, replace a stock only when it falls out of the top 40. In our cost test this kept more of the gain than swapping every month.</p>}
@@ -64,7 +75,7 @@ export default async function RankedPage({searchParams}:{searchParams:Promise<Re
      {head("score","Quality rank","0–100: better than this share of all ranked US stocks")}<th scope="col"><span className="sr-only">Watchlist</span></th></tr></thead>
     <tbody>{view.rows.map(r=><tr key={r.symbol}>
      <td className="muted tabular-nums">{r.position}</td>
-     <th scope="row"><Link href={"/stocks/"+encodeURIComponent(r.symbol)+"#quality-rank"} prefetch={false} className="flex items-center gap-2 no-underline hover:underline"><CompanyLogo symbol={r.symbol} size={21}/><span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{r.symbol}</span><span className="block max-w-[16rem] truncate text-[10px] font-normal muted">{companyName(r.name)}</span></span></Link></th>
+     <th scope="row"><Link href={"/stocks/"+encodeURIComponent(r.symbol)+"#quality-rank"} prefetch={false} className="flex items-center gap-2 no-underline hover:underline"><CompanyLogo symbol={r.symbol} size={21}/><span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{r.symbol}{steady.has(r.symbol)&&<span className="studio-chip ml-1" data-tone="positive" title="Also on the Rising steadily list: up 40%+ over 12 months with a steady trend">Rising</span>}</span><span className="block max-w-[16rem] truncate text-[10px] font-normal muted">{companyName(r.name)}</span></span></Link></th>
      <td className="ranked-industry">{r.industry}</td>
      <td className="tabular-nums">{usd(r.price)}</td>
      <td className="tabular-nums" data-tone={tone(r.change)}>{pct(r.change)}</td>

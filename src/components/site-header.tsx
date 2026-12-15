@@ -18,7 +18,6 @@ type IconName =
 const mainNavigation = [
   { href: "/", label: "Overview" },
   { href: "/market-analysis", label: "Markets" },
-  { href: "/momentum-radar", label: "Momentum Radar" },
   { href: "/market-movers", label: "Market Movers" },
   { href: "/watchlist", label: "Watchlist" },
 ] as const;
