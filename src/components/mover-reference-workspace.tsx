@@ -72,13 +72,17 @@ export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt}:{sy
  const source=current?snap?.source??current.feed:row?rankingSource:close?"Completed session":q?"Last observed quote":null;
  const at=current?.asOf??row?.observationAt??(row?rankingAt:null)??close?.date??q?.asOf;
  const name=row?.name&&row.name!==symbol?row.name:identity.name==="NVIDIA"&&symbol==="NVDA"?"NVIDIA Corporation":identity.name;
- const volume=snap?.dailyBar?.volume??row?.volume??close?.volume;
+ const volume=current?snap?.dailyBar?.volume:row?.volume??close?.volume;
  const averageBars=(research?.bars??[]).slice(-30);
  const avg=averageBars.length===30&&averageBars.every(b=>Number.isFinite(b.volume)&&b.volume>=0)?averageBars.reduce((sum,b)=>sum+b.volume,0)/30:null;
  const relative=row?.facts?.relativeVolume?.status==="ok"?row.facts.relativeVolume.value:risk?.relativeVolume??null;
- const fallbackWindows=previewWindowMoves(risk?.minuteBars??[],risk?.minuteAsOf);
+ const minuteEnd=risk?.minuteAsOf&&Number.isFinite(Date.parse(risk.minuteAsOf))?new Date(Date.parse(risk.minuteAsOf)+60000).toISOString():null;
+ const fallbackWindows=previewWindowMoves(risk?.minuteBars??[],minuteEnd);
  const windowValues={...fallbackWindows,...windows};
- const cap=row?.facts?.sharesOutstanding?.status==="ok"&&row.facts.sharesOutstanding.value!=null&&price!==null?row.facts.sharesOutstanding.value*price:null;
+ const shares=research?.sec?.ownership?.latest,sec=research?.sec;
+ const shareAge=shares&&close?(Date.parse(close.date)-Date.parse(shares.asOf))/86400000:-1;
+ const verifiedShares=shares&&close&&shares.shares>0&&shareAge>=0&&shareAge<=120&&shares.filed<=close.date&&sec?.identity?.entityType==="operating"&&sec.identity.listings.length===1?shares.shares:null;
+ const cap=row?.facts?.sharesOutstanding?.status==="ok"&&row.facts.sharesOutstanding.value!=null&&price!==null?row.facts.sharesOutstanding.value*price:verifiedShares!==null&&close?verifiedShares*close.price:null;
  const size=cap===null?"—":cap<50e6?"Tiny":cap<300e6?"Micro":cap<2e9?"Small":cap<10e9?"Mid":"Large";
  const money=(v:number|null|undefined)=>v==null||!Number.isFinite(v)?"—":format(v);
  const activeBook=book?.status==="current"?book:null;
@@ -91,7 +95,7 @@ export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt}:{sy
  </section>
  <section className="mover-metrics" aria-label="Selected company movement and risk">
   {moverWindows.filter(([n])=>![5,30,60].includes(n)).map(([n,label])=><div key={n} className="mover-metric" data-tone={tone(windowValues[n])} title={windows?.[n]!==undefined?"Mover ranking window":fallbackWindows[n]!==undefined?(risk?.minuteSource??"Closed minute observations")+" · "+timestamp(risk?.minuteAsOf):"Same-session minute data unavailable"}><span>{label}</span><strong>{percent(windowValues[n])}</strong></div>)}
-  <div className="mover-metric"><span>Vol vs Normal</span><strong>{relative===null?"—":relative.toFixed(2)+"×"}</strong></div><div className="mover-metric"><span>Size</span><strong>{size}</strong></div><div className="mover-metric" title="No validated relative-strength Y metric"><span>Y (Rel. Strength)</span><strong>—</strong></div><div className="mover-metric mover-risk-metric" title="Only C and F are confirmed warnings; B is not used"><span>Risks ⓘ</span><small>C: {riskLabel(risk?.flags.C)} · F: {riskLabel(risk?.flags.F)}</small></div>
+  <div className="mover-metric"><span>Vol vs Normal</span><strong>{relative===null?"—":relative.toFixed(2)+"×"}</strong></div><div className="mover-metric"><span>Size</span><strong>{size}</strong></div><div className="mover-metric" title="No validated relative-strength Y metric"><span>Y (Rel. Strength)</span><strong>—</strong></div><div className="mover-metric mover-risk-metric" title="Only C and F are confirmed warnings; B is not used"><span>Risks ⓘ</span><small>B: Research only<br/>C: {riskLabel(risk?.flags.C)} · F: {riskLabel(risk?.flags.F)}</small></div>
  </section>
  <div className="mover-chart-slot"><MoverChart symbol={symbol}/></div>
  </>;

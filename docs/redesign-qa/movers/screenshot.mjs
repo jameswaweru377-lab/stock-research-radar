@@ -14,7 +14,7 @@ try{
   const page=await browser.newPage({viewport,hasTouch:viewport.width<600});
   await page.clock.setFixedTime(now);
   await page.route("**/api/**",route=>{
-   const u=new URL(route.request().url()),symbol=u.searchParams.get("symbol")??"NVDA";
+   const u=new URL(route.request().url());
    if(u.pathname==="/api/market-movers")return route.fulfill({json:result});
    if(u.pathname==="/api/market/chart")return route.fulfill({json:{status:"ok",bars,source:"Synthetic QA fixture",delay:"Synthetic QA fixture"}});
    if(u.pathname==="/api/market/display-quotes")return route.fulfill({json:{status:"ok",quotes:{NVDA:{symbol:"NVDA",price:143.35,change:2,changePercent:1.41,date:"2026-12-14",volume:90000000,source:"Completed SIP session"}}}});

@@ -10,6 +10,7 @@ import {likelyDataError} from "../lib/market/mover-data-check";
 import {readableAsOf} from "./market-facts-strip";
 import {MoverInstrument, MoverSessionContext, MoverLeaderCard} from "./mover-reference-workspace";
 import {PagePurpose,purposes} from "./page-purpose";
+import {useWatchlist,toggleWatchlist} from "../lib/use-watchlist";
 import { useCurrency } from "./currency";
 import {formatSessionChange} from "../lib/market/display-session-change";
 import {DismissibleDetails} from "./dismissible-details";
@@ -27,9 +28,10 @@ type ViewState = { result: MarketMoversResult | null; loading: boolean; error: s
 
 const time = (value: string | null) => value ? new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Nairobi", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" }).format(new Date(value)) : "Unavailable";
 
-export function MoversControls({ query, showSpecial, onQueryChange, onShowSpecialChange, afterHours=false, onAfterHoursChange, showSuspect=false, onShowSuspectChange }: {
+export function MoversControls({ query, showSpecial, onQueryChange, onShowSpecialChange, afterHours=false, onAfterHoursChange, showSuspect=false, onShowSuspectChange, hideSearch=false }: {
   query: string;
   showSpecial: boolean;
+  hideSearch?:boolean;
   showSuspect?: boolean;
   onShowSuspectChange?: (value: boolean) => void;
   onQueryChange: (value: string) => void;
@@ -38,17 +40,17 @@ export function MoversControls({ query, showSpecial, onQueryChange, onShowSpecia
   onAfterHoursChange?:(value:boolean)=>void;
 }) {
   return <div className="terminal-movers-controls">
-    <label className="terminal-movers-search">
+    {!hideSearch&&<label className="terminal-movers-search">
       <span className="sr-only">Search movers</span>
       <input type="search" aria-label="Filter ranked securities" placeholder="Filter ticker or company"
         className="control terminal-theme-control" value={query} onChange={event => onQueryChange(event.target.value)}/>
-    </label>
+    </label>}
     <DismissibleDetails className="terminal-movers-filter">
       <summary className="terminal-movers-filter-trigger" aria-label="Mover filters" title="Mover filters">
         <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
           <path d="M3 4h14l-5.5 6.2v4.3l-3 1.5v-5.8L3 4z"/>
         </svg>
-        <span>Filter</span>
+        <span>Filters</span>
         <span className="terminal-movers-filter-chevron" aria-hidden="true">⌄</span>
       </summary>
       <div className="terminal-movers-filter-panel">
@@ -111,10 +113,12 @@ function whyCell(row:MarketMover){
 export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selectedSymbol, onSelect }: { title: string; rows: MarketMover[]; feed: "IEX" | "SIP"; windowAsOf?: string; windowFeed?: string; selectedSymbol?: string; onSelect?: (symbol:string)=>void }) {
   const { format, currency, rate } = useCurrency();
   const shapes = useMoveShapes();
+  const savedSymbols=useWatchlist();
+  const [watchlistMessage,setWatchlistMessage]=useState("");
   const shortMoney=(value:number)=>currency!=="KES"?"$"+compact(value):rate?"KSh "+compact(value*rate.rate):format(value);
   const visibleWindows = moverWindows.filter(([minutes]) => ![5, 30, 60].includes(minutes));
   // Filings and news are often not there yet: those two columns appear only once they have something to show.
-  const showFacts=rows.some(row=>row.facts);
+  const showFacts=!!onSelect||rows.some(row=>row.facts);
   const [sort,setSort]=useState<{key:SortKey;dir:"asc"|"desc"}|null>(null);
   const sorted=useMemo(()=>sortMoverRows(rows,sort),[rows,sort]);
   const header=(key:SortKey,label:string,extra="",title?:string)=>{
@@ -133,7 +137,7 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
       <table className="data-table market-movers-table text-xs">
         <thead><tr><th scope="col">#</th>{header("symbol","Company")}{header("price","Price")}{header("move","Move","","Session change from the ranking feed’s previous close")}
           {visibleWindows.map(([minutes,label])=><Fragment key={minutes}>{header(minutes,label,"text-right")}</Fragment>)}
-          {feed==="IEX"&&<>{header("volume","Vol.","text-right","Shares traded on IEX only")}{header("turnover","Turnover","text-right")}</>}{showFacts&&<>{header("rvol","Vol. vs normal","text-right","Today's volume compared with the usual volume by this time of day")}{header("size","Size","","Company value: price × shares reported to the SEC (estimate)")}<th scope="col" title="SEC filings since the previous trading day, and today's news">Why</th><th scope="col" title="Warnings from SEC filings and corporate actions. Notes, not advice.">Risks</th></>}</tr></thead>
+          {feed==="IEX"&&<>{header("volume","Vol.","text-right","Shares traded on IEX only")}{header("turnover","Turnover","text-right")}</>}{showFacts&&<>{header("rvol","Vol. vs normal","text-right","Today's volume compared with the usual volume by this time of day")}{header("size","Size","","Company value: price × shares reported to the SEC (estimate)")}<th scope="col" title="SEC filings since the previous trading day, and today's news">Why</th><th scope="col" title="Warnings from SEC filings and corporate actions. Notes, not advice.">Risks</th></>}{onSelect&&<th scope="col" title="No validated relative-strength Y metric">Y</th>}{onSelect&&<th scope="col"><span className="sr-only">Watchlist</span></th>}</tr></thead>
         <tbody>{sorted.map((row, index) => {
           const move=Number.isFinite(row.percentChange)?row.percentChange:null;
           const observationAt=row.observationAt;
@@ -159,9 +163,10 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
           <td className="mover-why">{whyCell(row)}</td>
           <td className="mover-risks">{(()=>{const fade=jumpFadeNote(move,normalDollars(row),marketCap(row));const dataIssue=likelyDataError(row);const notes=[...(dataIssue?[{kind:"data" as const,label:"Check: likely data error",detail:"This move is probably not real: "+dataIssue+"."}]:[]),...(fade?[fade]:[]),...riskNotes(row.facts?.risk,row.facts?.sharesOutstanding?.status==="ok"?row.facts.sharesOutstanding.value:null,marketCap(row))];
             return notes.length?notes.map(n=>n.url?<a key={n.kind} className="risk-chip" data-kind={n.kind} href={n.url} target="_blank" rel="noopener noreferrer" title={n.detail}>{n.label}</a>:<span key={n.kind} className="risk-chip" data-kind={n.kind} title={n.detail}>{n.label}</span>):row.facts?.risk?<span className="muted">None found</span>:"—";})()}</td></>}
+          {onSelect&&<td className="muted">—</td>}{onSelect&&<td><button type="button" className="mover-table-star" aria-pressed={savedSymbols.includes(row.symbol)} aria-label={(savedSymbols.includes(row.symbol)?"Remove ":"Add ")+row.symbol+(savedSymbols.includes(row.symbol)?" from":" to")+" watchlist"} onClick={async()=>setWatchlistMessage(await toggleWatchlist(row.symbol))}>{savedSymbols.includes(row.symbol)?"★":"☆"}</button></td>}
         </tr>;})}</tbody>
       </table>
-    </div> : <p className="muted p-4 text-sm">No movers match this view. <Link href="/market-analysis">Browse Markets</Link></p>}
+    </div> : <p className="muted p-4 text-sm">No movers match this view. <Link href="/market-analysis">Browse Markets</Link></p>}{watchlistMessage&&<p role="alert" className="muted p-2">{watchlistMessage}</p>}
   </section>;
 }
 
@@ -169,6 +174,7 @@ export function MarketMovers() {
   const [side,setSide]=useState<"gainer"|"loser"|"extended"|"after-hours">("gainer");
   const [query,setQuery]=useState("");
   const [symbol,setSymbol]=useState("NVDA");
+  const [listView,setListView]=useState<"movers"|"active"|"volume"|"unusual">("movers");
   const [showSpecial,setShowSpecial]=useState(false);
   const [showSuspect,setShowSuspect]=useState(false);
   const afterHours=side==="after-hours";
@@ -192,12 +198,13 @@ export function MarketMovers() {
     const controller = new AbortController();
     let busy = false;
     let lastRequest = 0;
-    const tick = async () => {
+    const tick = async (manual=false) => {
       if (controller.signal.aborted || document.visibilityState !== "visible" || busy) return;
       const now = Date.now();
       const sessionState=marketSessionState(new Date(now));
-      if (sessionState==="closed" && lastRequest !== 0) return;
-      if (lastRequest !== 0 && (((extendedView||afterHours) && now-lastRequest<90_000) || (sessionState==="overnight" && now-lastRequest<30_000))) return;
+      if(manual&&lastRequest!==0&&now-lastRequest<5000)return;
+      if (!manual&&sessionState==="closed" && lastRequest !== 0) return;
+      if (!manual&&lastRequest !== 0 && (((extendedView||afterHours) && now-lastRequest<90_000) || (sessionState==="overnight" && now-lastRequest<30_000))) return;
       lastRequest = now;
       busy = true;
       try { await refresh(controller.signal); } finally { busy = false; }
@@ -205,8 +212,9 @@ export function MarketMovers() {
     void tick();
     const timer = window.setInterval(() => { void tick(); }, 10_000);
     const onVisibility = () => { if (document.visibilityState === "visible") void tick(); };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => { controller.abort(); window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisibility); };
+    const onManualRefresh=()=>void tick(true);
+    document.addEventListener("visibilitychange", onVisibility);window.addEventListener("radar:refresh-movers",onManualRefresh);
+    return () => { controller.abort(); window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisibility);window.removeEventListener("radar:refresh-movers",onManualRefresh); };
   }, [refresh, extendedView,afterHours]);
 
   const result = afterHours ? state.result?.scope==="after-hours-snapshot"?state.result:null : Boolean(state.result?.scope) === extendedView && state.result?.scope!=="after-hours-snapshot" ? state.result : null;
@@ -238,24 +246,27 @@ export function MarketMovers() {
   const losers=shown(result?.losers??[]).filter(row=>!suspect(row));
   const rankingLabel=result?.source==="Saved session listings"?((result.session==="last-completed"?"Last completed regular session":result.session)+" · "+(result.sessionDate??"Unavailable")+" · as of "+time(result.lastUpdated)):afterHours?"After hours · 15 min delay":currentSession==="regular"?(isLive?"Regular market open":"Regular market open · latest available data"):currentSession==="closed"?"Regular market closed":sessionLabel+" · regular market closed";
   const displayed = extendedView||afterHours ? [...gainers, ...losers].sort((a, b) => Math.abs(b.percentChange)-Math.abs(a.percentChange)) : side==="gainer" ? gainers : losers;
-  const selected=displayed.filter(row=>(row.symbol+" "+row.name).toLowerCase().includes(query.trim().toLowerCase()));
+  const candidates=listView==="movers"?displayed:[...new Map([...gainers,...losers].map(row=>[row.symbol,row])).values()];
+  const metric=(row:MarketMover)=>listView==="active"?row.turnover:listView==="volume"?row.volume:rvol(row);
+  const ordered=listView==="movers"?candidates:candidates.filter(row=>metric(row)!==null&&Number.isFinite(metric(row))).sort((a,b)=>metric(b)!-metric(a)!);
+  const selected=ordered.filter(row=>(row.symbol+" "+row.name).toLowerCase().includes(query.trim().toLowerCase()));
   const currentRow=[...gainers,...losers].find(row=>row.symbol===symbol);
   return <div className="mover-reference-root">
     <header className="mover-reference-heading">
       <div><h1><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="m13 1-11 14h8l-1 8 13-15h-9l1-7Z"/></svg>Movers</h1><p>Stocks with the biggest price and volume moves today</p></div>
-      <div className="mover-heading-actions"><span className="mover-market-badge" data-open={currentSession==="regular"}><i/>{currentSession==="regular"?"US Market Open":sessionLabel+" · Regular market closed"}</span><span className="mover-heading-time">{result?.lastUpdated?time(result.lastUpdated):"Time unavailable"}</span><details className="mover-about"><summary aria-label="About Movers" title="About Movers">ⓘ</summary><PagePurpose purpose={purposes.movers}/></details></div>
+      <div className="mover-heading-actions"><span className="mover-market-badge" data-open={currentSession==="regular"}><i/>{currentSession==="regular"?"US Market Open":sessionLabel+" · Regular market closed"}</span><span className="mover-heading-time">{result?.lastUpdated?time(result.lastUpdated):"Time unavailable"}</span><DismissibleDetails className="mover-about"><summary aria-label="About Movers" title="About Movers">ⓘ</summary><PagePurpose purpose={purposes.movers}/></DismissibleDetails><MoversControls query={query} showSpecial={showSpecial} onQueryChange={setQuery} onShowSpecialChange={setShowSpecial} showSuspect={showSuspect} onShowSuspectChange={setShowSuspect} afterHours={afterHours} onAfterHoursChange={value=>setSide(value?"after-hours":"gainer")} hideSearch/></div>
     </header>
     <MoverInstrument key={symbol} symbol={symbol} row={currentRow} windows={movesBySymbol.get(symbol)} rankingSource={result?.source} rankingAt={result?.lastUpdated}/>
     <div className="mover-reference-columns">
       <div className="mover-reference-main">
         <section className="mover-table-controls panel">
-          <div className="terminal-compact-tabs" role="group" aria-label="Mover direction">
-            <button type="button" aria-pressed={side==="gainer"} onClick={()=>setSide("gainer")}>Movers · Gainers</button>
-            <button type="button" aria-pressed={side==="loser"} onClick={()=>setSide("loser")}>Losers</button>
-            <button type="button" aria-pressed={extendedView} onClick={()=>setSide("extended")}>Extended hours</button>
+          <div className="terminal-compact-tabs" role="group" aria-label="Mover list view">
+            {([["movers","Movers"],["active","Most Active"],["volume","High Volume"],["unusual","Unusual Volume"]] as const).map(([value,label])=><button key={value} type="button" aria-pressed={listView===value} onClick={()=>setListView(value)} title={value==="movers"?"Provider ranking":"Sort the available mover candidates, not the entire market"}>{label}</button>)}
+            <button type="button" disabled title="Comparable realized volatility is not available from the current ranking feed">High Volatility</button>
           </div>
-          <MoversControls query={query} showSpecial={showSpecial} onQueryChange={setQuery} onShowSpecialChange={setShowSpecial} showSuspect={showSuspect} onShowSuspectChange={setShowSuspect} afterHours={afterHours} onAfterHoursChange={value=>setSide(value?"after-hours":"gainer")}/>
+          <div className="mover-table-search"><input className="control terminal-theme-control" type="search" aria-label="Filter ranked securities" placeholder="Filter ticker or company" value={query} onChange={event=>setQuery(event.target.value)}/><select aria-label="Mover direction" className="control" value={side} onChange={event=>setSide(event.target.value as typeof side)}><option value="gainer">Top gainers</option><option value="loser">Top losers</option><option value="extended">Extended hours</option><option value="after-hours">After hours</option></select></div>
         </section>
+        {listView!=="movers"&&<p className="muted text-xs">Sorted available mover candidates only; not a market-wide ranking.</p>}
         <p className="terminal-toolbar-subtitle terminal-market-indicator" data-open={afterHours?currentSession==="after-hours":currentSession==="regular"}>{rankingLabel}</p>
         {hiddenSuspect.length>0&&<p className="muted text-xs" title={hiddenSuspect.map(row=>row.symbol+": "+likelyDataError(row)).join("\n")}>Hidden likely data errors: {hiddenSuspect.length} · <button type="button" className="link-button" onClick={()=>setShowSuspect(true)}>Show</button></p>}
         {state.error && result?.status==="ok" && <p role="status" className="muted text-xs">Refresh failed. Showing the last retrieved ranking.</p>}
@@ -263,8 +274,8 @@ export function MarketMovers() {
       </div>
       <aside className="mover-reference-aside" aria-label="Market context and leaders">
         <MoverSessionContext context={result?.marketContext} />
-        <MoverLeaderCard title="Top Gainers" rows={gainers} onSelect={setSymbol} onViewAll={()=>setSide("gainer")}/>
-        <MoverLeaderCard title="Top Losers" rows={losers} onSelect={setSymbol} onViewAll={()=>setSide("loser")}/>
+        <MoverLeaderCard title="Top Gainers" rows={gainers} onSelect={setSymbol} onViewAll={()=>{setListView("movers");setSide("gainer");}}/>
+        <MoverLeaderCard title="Top Losers" rows={losers} onSelect={setSymbol} onViewAll={()=>{setListView("movers");setSide("loser");}}/>
       </aside>
     </div>
   </div>;

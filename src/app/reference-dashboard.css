@@ -215,3 +215,46 @@
 .mover-reference-main .market-movers-table .mover-risks{max-width:150px}
 .mover-reference-main .market-movers-table .risk-chip{white-space:normal;line-height:1.2}
 @media(max-width:640px){.mover-chart-panel .radar-chart-drawing-deck{width:auto;max-width:none;max-height:none}.mover-chart-panel .radar-chart-plot{height:300px}}
+
+/* Reference toolbar and sidebar refinements are scoped to Movers. */
+[data-terminal-page="Movers"] .terminal-sidebar{gap:10px;padding-top:12px}
+[data-terminal-page="Movers"] .terminal-brand-name{font-size:15px;line-height:1.12}
+[data-terminal-page="Movers"] .terminal-nav{gap:3px}
+[data-terminal-page="Movers"] .terminal-nav a{min-height:40px;font-size:13px;gap:11px}
+[data-terminal-page="Movers"] .terminal-nav a svg{width:19px;height:19px;flex-basis:19px}
+.mover-sidebar-divider{height:1px;background:#303a46;margin:8px 2px}
+.mover-sidebar-cards{display:grid;gap:9px;margin-top:auto}
+.mover-sync-card,.mover-workspace-card{border:1px solid #36434e;border-radius:9px;padding:10px 9px;color:#eef4f8;background:#171e28;text-decoration:none}
+.mover-sync-card{display:flex;gap:7px;align-items:flex-start}.mover-sync-card svg,.mover-workspace-card svg{width:18px;height:18px;flex:none}
+.mover-sync-card small{display:block;color:#b4c3ce;font-size:10px;line-height:1.5;margin-top:3px}
+.mover-workspace-card{background:linear-gradient(145deg,#073936,#14232e);border-color:#14605e}
+.mover-workspace-card strong{font-size:15px}.mover-workspace-card p{font-size:11px;line-height:1.45;margin:6px 0 8px}
+.mover-workspace-card a{display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid #3b7276;border-radius:6px;padding:6px;font-size:11px;color:#e7f7f7;text-decoration:none}
+[data-terminal-page="Movers"] .radar-topbar-inner.wrap{min-height:60px;padding-block:7px}
+[data-terminal-page="Movers"] .radar-utilities{gap:8px}
+.mover-currency-switch{display:inline-flex;flex:none;border:1px solid var(--line);background:var(--surface);border-radius:9px;overflow:hidden;align-items:center}
+.mover-currency-switch button{font-size:12px;font-weight:650;padding:7px 13px;color:var(--ink);min-width:44px}
+.mover-currency-switch button[aria-pressed="true"]{background:#008d82;color:#fff;box-shadow:inset 0 0 0 1px #16c6b3}
+.mover-search-shortcut{font-size:10px;color:var(--sub);background:var(--soft);border-radius:4px;padding:2px 5px;margin-left:auto;white-space:nowrap}
+.mover-profile-trigger{display:flex;align-items:center;gap:9px;cursor:pointer;list-style:none;min-width:0}.mover-profile-trigger::-webkit-details-marker{display:none}
+.mover-profile-name{display:grid;gap:2px;min-width:0;max-width:110px;font-size:12px;text-align:left}
+.mover-profile-name strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.mover-profile-name small{color:var(--sub);font-size:11px}
+.mover-heading-actions .terminal-movers-controls{margin:0;padding:0;min-width:0;display:flex;flex:none}
+.mover-heading-actions .terminal-movers-filter{margin:0}
+.mover-heading-actions .terminal-movers-filter-trigger{min-height:34px;border-color:var(--line);background:var(--surface)}
+.mover-table-search{display:flex;gap:5px;flex:1 1 180px;min-width:0;justify-content:flex-end;align-items:center}
+.mover-table-search input{min-width:85px;max-width:170px;width:100%;font-size:11px}
+.mover-table-search select{max-width:145px;min-width:90px;font-size:11px}
+.mover-table-controls .terminal-compact-tabs{min-width:0;overflow-x:auto;gap:2px}
+.mover-table-controls .terminal-compact-tabs button{font-size:11px;white-space:nowrap;padding:5px 7px}
+.mover-table-controls .terminal-compact-tabs button:disabled{opacity:.45;cursor:not-allowed}
+.mover-table-star{font-size:17px;line-height:1;padding:3px;color:var(--sub)}
+.mover-table-star[aria-pressed="true"]{color:#f7cb35}
+@media(min-width:1101px){
+ [data-terminal-page="Movers"] .terminal-sidebar-footer{display:none}
+ [data-terminal-page="Movers"] .terminal-sidebar-spacer{flex:1}
+ [data-terminal-page="Movers"] .radar-utilities .radar-icon-button[aria-label="Search stocks"]{max-width:600px;min-width:180px}
+ [data-terminal-page="Movers"] .radar-utilities .mover-header-refresh{margin-left:9px}
+}
+@media(max-width:1100px){.mover-sidebar-cards,.mover-sidebar-divider,.mover-profile-name,.mover-search-shortcut{display:none}}
+@media(max-width:760px){.mover-currency-switch button{padding:6px 8px}.mover-heading-actions{gap:5px}.mover-table-search{justify-content:flex-start}.mover-profile-trigger>span:last-child{display:none}}

@@ -28,7 +28,7 @@ jobs:
       - run: npm ci
       - run: npm install --prefix /tmp/radar-movers-qa --no-save playwright@1.56.1
       - run: ln -s /tmp/radar-movers-qa/node_modules/playwright node_modules/playwright
-      - run: /tmp/radar-movers-qa/node_modules/.bin/playwright install --with-deps chromium
+      - run: /tmp/radar-movers-qa/node_modules/.bin/playwright install chromium
       - name: Verify Movers layout and capture reference-size and large-screen views
         run: |
           npm run dev -- --webpack --hostname 127.0.0.1 --port 3129 > /tmp/radar-movers.log 2>&1 &

@@ -41,7 +41,8 @@ function Flag({currency}:{currency:Currency}){
  return currency==="KES"?<svg width="21" height="14" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#fff"/><path d="M0 0h30v6H0z" fill="#111"/><path d="M0 7h30v6H0z" fill="#b00"/><path d="M0 14h30v6H0z" fill="#060"/><path d="M10 3l10 14M20 3L10 17" stroke="#fff" strokeWidth=".7"/><ellipse cx="15" cy="10" rx="3.2" ry="7" fill="#b00" stroke="#111" strokeWidth=".6"/><path d="M15 4v12" stroke="#fff" strokeWidth=".7"/></svg>:<svg width="21" height="14" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#fff"/>{Array.from({length:7},(_,i)=><rect key={i} y={i*40/13} width="30" height={20/13} fill="#b22234"/>)}<rect width="13" height={20*7/13} fill="#3c3b6e"/>{Array.from({length:50},(_,i)=>{const row=Math.floor(i/6);return <circle key={i} cx={1+(i%6)*2.15} cy={.8+row*1.13} r=".36" fill="#fff"/>})}</svg>;
 }
 const currencyOptions=[{value:"USD",label:"USD — US dollar",icon:<Flag currency="USD"/>},{value:"KES",label:"KES — Kenyan shilling",icon:<Flag currency="KES"/>}] as const;
-export function CurrencySelector(){
+export function CurrencySelector({segmented=false}:{segmented?:boolean}={}){
  const {currency,select,rate}=useCurrency();
+ if(segmented)return <div className="mover-currency-switch" role="group" aria-label="Display currency" title={rate?"1 USD = "+rate.rate+" KES · "+rate.updatedAt:"Exchange rate unavailable"}>{(["USD","KES"] as const).map(value=><button key={value} type="button" aria-pressed={currency===value} onClick={()=>select(value)}>{value}</button>)}</div>;
  return <TerminalDropdown label="Display currency" value={currency} options={currencyOptions} onChange={select} title={rate?"1 USD = "+rate.rate+" KES · "+rate.updatedAt:"Exchange rate unavailable"}><Flag currency={currency}/>{currency}</TerminalDropdown>;
 }
