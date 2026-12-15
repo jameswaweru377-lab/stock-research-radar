@@ -1,3 +1,4 @@
+import {listingFilterParams,defaultListingFilters,type ListingFilters} from "./listing-browser";
 import type {SinceRow} from "./ewom-since";
 import {getCloudflareContext} from "@opennextjs/cloudflare";
 import type {SnapshotPage,SnapshotScreen,SnapshotLookup} from "./listing-snapshot";
@@ -28,7 +29,7 @@ async function read<T extends SnapshotPage|SnapshotScreen|SnapshotLookup>(params
  }
  return null;
 }
-export const readListingPage=(q:string,page:number,binding=serviceBinding(),sort?:{by:string;dir:string})=>read<SnapshotPage>(new URLSearchParams({q,page:String(page),...(sort?{by:sort.by,dir:sort.dir}:{})}),binding);
+export const readListingPage=(q:string,page:number,binding=serviceBinding(),sort?:{by:string;dir:string},filters:ListingFilters=defaultListingFilters)=>read<SnapshotPage>(new URLSearchParams({q,page:String(page),...(sort?{by:sort.by,dir:sort.dir}:{}),...listingFilterParams(filters)}),binding);
 export const readListingScreen=(query:MarketQuery,binding=serviceBinding())=>read<SnapshotScreen>(new URLSearchParams({mode:"history",q:query.q,page:String(query.page),list:query.preset,view:query.view,exchange:query.exchange,...(query.sort?{sort:query.sort,dir:query.direction}:{}),...(query.filters?.length?{f:encodeFilters(query.filters)}:{})}),binding);
 
 const validSymbol=(s:string)=>/^[A-Z][A-Z0-9.-]{0,14}$/.test(s);
