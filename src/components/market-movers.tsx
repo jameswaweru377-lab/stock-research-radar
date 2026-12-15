@@ -89,7 +89,7 @@ function whyCell(row:MarketMover){
 export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { title: string; rows: MarketMover[]; feed: "IEX" | "SIP"; windowAsOf?: string; windowFeed?: string }) {
   const { format, currency, rate } = useCurrency();
   const shortMoney=(value:number)=>currency!=="KES"?"$"+compact(value):rate?"KSh "+compact(value*rate.rate):format(value);
-  const visibleWindows = moverWindows;
+  const visibleWindows = moverWindows.filter(([minutes]) => ![5, 30, 60].includes(minutes));
   // Filings and news are often not there yet: those two columns appear only once they have something to show.
   const showFacts=rows.some(row=>row.facts);
   const [sort,setSort]=useState<{key:SortKey;dir:"asc"|"desc"}|null>(null);
