@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {filingLabel,filingNotes,latestAnnualNetIncome,reverseSplits,riskNotes,type MoverRisk} from "./mover-risk";
+import {filingLabel,filingNotes,jumpFadeNote,latestAnnualNetIncome,reverseSplits,riskNotes,type MoverRisk} from "./mover-risk";
 
 const now=new Date("2026-12-15T12:00:00Z");
 const subs={cik:"0001234567",filings:{recent:{
@@ -46,5 +46,14 @@ describe("why a stock may be moving, and its risks",()=>{
   expect(notes.map(n=>n.label)).toEqual(["Loss-making","Share sale filed 14 Dec","Reverse split 24 Feb","Few shares","Tiny company"]);
   expect(notes.every(n=>!/\b(buy|sell)\b/i.test(n.label))).toBe(true);
   expect(riskNotes(null,50_000_000,2e9)).toEqual([]);
+ });
+ it("adds the tested 'often fades' note only to 20%+ jumps in small or thinly traded stocks",()=>{
+  expect(jumpFadeNote(35,3_000_000)?.label).toBe("Jumps like this often fade");
+  expect(jumpFadeNote(35,3_000_000)?.detail).toMatch(/-1\.8% the next day and -8\.7% over 20 days/);
+  expect(jumpFadeNote(15,3_000_000)).toBeNull();
+  expect(jumpFadeNote(35,80_000_000)).toBeNull();
+  expect(jumpFadeNote(35,null,150_000_000)?.kind).toBe("fade");
+  expect(jumpFadeNote(35,null,5e9)).toBeNull();
+  expect(jumpFadeNote(35,null,null)).toBeNull();
  });
 });
