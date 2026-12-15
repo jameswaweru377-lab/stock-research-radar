@@ -13,6 +13,7 @@ import {formatSessionChange} from "../lib/market/display-session-change";
 import {DismissibleDetails} from "./dismissible-details";
 import { CompanyLogo } from "./company-logo";
 import { marketSessionState } from "../lib/studio/market-session";
+import { useMoveShapes } from "./use-move-shapes";
 import { moverWindows, type MoverWindow } from "../lib/market/mover-windows";
 import type { MarketMover, MarketMoversResult } from "../lib/market/alpaca-movers";
 
@@ -107,6 +108,7 @@ function whyCell(row:MarketMover){
 }
 export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { title: string; rows: MarketMover[]; feed: "IEX" | "SIP"; windowAsOf?: string; windowFeed?: string }) {
   const { format, currency, rate } = useCurrency();
+  const shapes = useMoveShapes();
   const shortMoney=(value:number)=>currency!=="KES"?"$"+compact(value):rate?"KSh "+compact(value*rate.rate):format(value);
   const visibleWindows = moverWindows.filter(([minutes]) => ![5, 30, 60].includes(minutes));
   // Filings and news are often not there yet: those two columns appear only once they have something to show.
@@ -138,7 +140,7 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { tit
           <th scope="row" className="min-w-0">
             <Link href={`/stocks/${encodeURIComponent(row.symbol)}`} className="flex items-center gap-2 no-underline hover:underline">
               <CompanyLogo symbol={row.symbol} size={21}/>
-              <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}</span><span className="block max-w-[10rem] truncate text-[10px] font-normal muted" title={row.name}>{row.name===row.symbol?"Listing details unavailable":companyName(row.name)}{row.splitAdjusted ? " · split check" : ""}</span></span>
+              <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}{shapes[row.symbol]&&<span className="steady-score ml-1" data-tone={shapes[row.symbol].tone} title={shapes[row.symbol].note}><small>{shapes[row.symbol].label}</small></span>}</span><span className="block max-w-[10rem] truncate text-[10px] font-normal muted" title={row.name}>{row.name===row.symbol?"Listing details unavailable":companyName(row.name)}{row.splitAdjusted ? " · split check" : ""}</span></span>
             </Link>
           </th>
           <td className="whitespace-nowrap tabular-nums">{format(row.price)}{row.observationKind==="indicative-midpoint"&&<small className="muted block">Indicative</small>}{observationAt&&<small className="muted block" title={time(observationAt)}>{rowTime(observationAt)}</small>}</td>
