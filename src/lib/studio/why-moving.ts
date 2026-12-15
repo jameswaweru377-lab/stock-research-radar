@@ -55,7 +55,7 @@ export function buildEvidence(input:WhyInput):WhyEvidence{
   const from=ms(bars[0].timestamp),to=ms(bars.at(-1)!.timestamp)+60_000;move={percent,from:et(from),to:et(to)};
   const burst=biggestBurst(bars),big=burst&&burst.share>=0.5&&Math.abs(percent)>=1?burst:null;
   if(big){t0=big.start;t1=big.end;}
-  add({kind:'price',text:'Price: '+pct(percent)+' from '+move.from+' to '+move.to+' ET (last 60 minutes).'+(big?' About '+Math.round(big.share*100)+'% of the move came between '+et(big.start)+' and '+et(big.end)+' ET.':' The move was spread through the hour.')});
+  add({kind:'price',text:'Price: '+pct(percent)+' from '+move.from+' to '+move.to+' ET (inside the last hour; minutes with no trades have no candle).'+(big?' About '+Math.round(big.share*100)+'% of the move came between '+et(big.start)+' and '+et(big.end)+' ET.':' The move was spread through the hour.')});
   const hourVolume=bars.reduce((s,b)=>s+b.volume,0);
   const before=input.bars.filter(b=>ms(b.timestamp)<windowStart);
   const priorPerHour=before.length>=30?before.reduce((s,b)=>s+b.volume,0)/before.length*60:null;
@@ -109,8 +109,9 @@ export function moveLine(ev:WhyEvidence){
 }
 /** Used when there is no candidate cause (no AI call at all) or when Luna's answer fails the checks. */
 export function refusal(ev:WhyEvidence,extra?:string){
+ const failed=ev.items.filter(e=>e.kind==='note'&&/could not|not enough/.test(e.text)).map(e=>e.text.split(':')[0].replace(/^Market$/,'S&P 500'));
  const checked=ev.items.filter(e=>e.kind!=='note').map(e=>e.kind==='sec'?'SEC filings':e.kind==='news'?'news':e.kind==='price'?'price':e.kind==='volume'?'volume':'the S&P 500');
- return [moveLine(ev),'Reason: No verified reason found.','Missing: Checked '+[...new Set(checked)].join(', ')+'. Not checked: trading halts, similar stocks.'+(extra?' '+extra:'')].join('\n');
+ return [moveLine(ev),'Reason: No verified reason found.','Missing: Checked '+[...new Set(checked)].join(', ')+'. '+(failed.length?'Could not check: '+failed.join(', ')+'. ':'')+'Not checked: trading halts, similar stocks.'+(extra?' '+extra:'')].join('\n');
 }
 
 const citeRe=/\[(E\d+(?:\s*,\s*E\d+)*)\]/g;
