@@ -8,6 +8,7 @@ import {useDisplayQuotes} from "./use-display-quotes";
 import {useSymbolResearch,symbolIdentity,symbolFacts,SymbolFacts,PerformanceChips,UpcomingEarnings} from "./symbol-research";
 import {useCopilotReading} from "./copilot/trade-check";
 import {RadarPriceChart} from "./radar-price-chart";
+import {withLiveTick} from "../lib/market/live-tick";
 import {formatFact} from "../lib/facts/format";
 import {useMoveShapes} from "./use-move-shapes";
 import {TradeHeader,KeyNumbers} from "./copilot/overview-copilot";
@@ -55,7 +56,7 @@ function MoverNews({symbol}:{symbol:string}){
  if(!state.items.length)return <p className="muted">No news found for {symbol}.</p>;
  return <ul className="mover-card-list">{state.items.slice(0,6).map(n=><li key={n.id}><small className="muted">{n.source?n.source+" · ":""}{new Date(n.publishedAt).toLocaleDateString("en-GB",{timeZone:"Africa/Nairobi",day:"numeric",month:"short"})}</small>{n.url?<a href={n.url} target="_blank" rel="noreferrer">{n.headline}</a>:<span>{n.headline}</span>}</li>)}</ul>;
 }
-function MoverChart({symbol,panels}:{symbol:string;panels:Record<Exclude<CardTab,"chart">,React.ReactNode>}){
+function MoverChart({symbol,panels,live}:{symbol:string;panels:Record<Exclude<CardTab,"chart">,React.ReactNode>;live?:{price:number;at:string}|null}){
  const [tab,setTab]=useState<CardTab>("chart");
  const [height,setHeight]=useState<number|null>(null);
  const body=useRef<HTMLDivElement>(null);
@@ -79,10 +80,12 @@ function MoverChart({symbol,panels}:{symbol:string;panels:Record<Exclude<CardTab
   return()=>{controller.abort();window.clearInterval(timer);document.removeEventListener("visibilitychange",read);};
  },[symbol,interval,key,period.range]);
  const current=reading?.key===key?reading:null;
+ const stepMinutes=period.range==="1d"&&/^\d+m$/.test(interval)?Number.parseInt(interval,10):0;
+ const shownBars=current&&stepMinutes&&live?withLiveTick(current.bars,live.price,live.at,stepMinutes):current?.bars??[];
  return <div className="mover-chart-panel">
   <nav className="mover-chart-tabs" aria-label="Selected company research">{cardTabs.map(([value,label])=><button key={value} type="button" aria-current={tab===value?"page":undefined} onClick={()=>choose(value)}>{label}</button>)}<Link href={"/chart/"+encodeURIComponent(symbol)} className="mover-full-chart">Full chart ↗</Link></nav>
   <div ref={body} hidden={tab!=="chart"}>
-  <RadarPriceChart key={key} bars={current?.bars??[]} symbol={symbol} interval={interval} embedded compactStock viewConfig={{range:period.range,count:period.count}} minimal sourceStatus={current?.source} loading={!current} intervalControls={<div className="mover-chart-intervals" role="group" aria-label="Mover chart interval">{periods.map(p=>{const label=p.key;return <button key={p.key} type="button" aria-pressed={periodKey===p.key} onClick={()=>setPeriodKey(p.key)}>{label}</button>;})}</div>} footerStatus={<span>{current?.delay??current?.source??"Loading sourced chart"}</span>}/>
+  <RadarPriceChart key={key} bars={shownBars} symbol={symbol} interval={interval} embedded compactStock viewConfig={{range:period.range,count:period.count}} minimal sourceStatus={current?.source} loading={!current} intervalControls={<div className="mover-chart-intervals" role="group" aria-label="Mover chart interval">{periods.map(p=>{const label=p.key;return <button key={p.key} type="button" aria-pressed={periodKey===p.key} onClick={()=>setPeriodKey(p.key)}>{label}</button>;})}</div>} footerStatus={<span>{current?.delay??current?.source??"Loading sourced chart"}</span>}/>
   </div>
   {tab!=="chart"&&<div className="mover-card-panel" style={height?{height}:undefined}>{panels[tab]}</div>}
  </div>;
@@ -134,7 +137,7 @@ export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt}:{sy
   {moverWindows.filter(([n])=>![5,30,60].includes(n)).map(([n,label])=><div key={n} className="mover-metric" data-tone={tone(windowValues[n])} title={windows?.[n]!==undefined?"Mover ranking window":fallbackWindows[n]!==undefined?(risk?.minuteSource??"Closed minute observations")+" · "+timestamp(risk?.minuteAsOf):"Same-session minute data unavailable"}><span>{label}</span><strong>{percent(windowValues[n])}</strong></div>)}
   <div className="mover-metric mover-metric-center"><span>Vol vs Normal</span><strong>{relative===null?"—":relative.toFixed(2)+"×"}</strong></div><div className="mover-metric"><span>Size</span><strong>{size}</strong></div><div className="mover-metric" title="No validated relative-strength Y metric"><span>Y (Rel. Strength)</span><strong>—</strong></div><div className="mover-metric mover-risk-metric" title="Only C and F are confirmed warnings; B is not used"><span>Risks ⓘ</span><small>B: Research only<br/>C: {riskLabel(risk?.flags.C)} · F: {riskLabel(risk?.flags.F)}</small></div>
  </section>
- <div className="mover-left-col"><div className="mover-chart-slot"><MoverChart symbol={symbol} panels={panels}/></div>
+ <div className="mover-left-col"><div className="mover-chart-slot"><MoverChart symbol={symbol} panels={panels} live={current&&current.priceKind!=="indicative-midpoint"&&current.asOf?{price:current.price,at:current.asOf}:null}/></div>
   <section className="panel mover-trade-check" aria-label="Check this trade"><TradeHeader symbol={symbol} state={copilot}/>{risk?<KeyNumbers reading={risk}/>:<p className="muted p-3 text-sm">{copilot.pending?"Checking this trade…":copilot.error??"Trade check unavailable."}</p>}</section></div>
  </>;
 }
