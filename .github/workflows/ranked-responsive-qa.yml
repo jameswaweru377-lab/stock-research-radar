@@ -1,0 +1,39 @@
+name: Ranked responsive QA
+on:
+  pull_request:
+    paths:
+      - "src/app/ranked/**"
+      - "src/components/site-header.tsx"
+      - "docs/redesign-qa/ranked/**"
+      - ".github/workflows/ranked-responsive-qa.yml"
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm install --prefix /tmp/radar-qa --no-save playwright@1.56.1
+      - run: ln -s /tmp/radar-qa/node_modules/playwright node_modules/playwright
+      - run: /tmp/radar-qa/node_modules/.bin/playwright install chromium
+      - name: Verify Ranked responsiveness and sidebar controls
+        run: |
+          npm run dev -- --webpack --hostname 127.0.0.1 --port 3129 > /tmp/radar-ranked.log 2>&1 &
+          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:3129/ranked -o /dev/null
+          node docs/redesign-qa/ranked/screenshot.mjs || { cat /tmp/radar-ranked.log; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ranked-responsive-screenshots
+          path: /tmp/ranked-screenshots/
+          if-no-files-found: error

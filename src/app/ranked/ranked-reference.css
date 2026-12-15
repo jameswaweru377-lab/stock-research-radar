@@ -356,13 +356,13 @@
  [data-ranked-ref] .rk-kpi-icon{width:36px;height:36px}
  [data-ranked-ref] .rk-kpi em{font-size:11px;margin-bottom:6px}
 }
-@media(min-width:701px) and (max-width:1100px){
+@media(min-width:761px) and (max-width:1100px){
  [data-ranked-ref] .sage-content{max-width:calc(100% - 84px)}
  [data-ranked-ref] .radar-utilities{gap:7px;flex-wrap:nowrap}
  [data-ranked-ref] .mover-profile-name{display:grid}
  [data-ranked-ref] .mover-profile-name strong{max-width:120px}
 }
-@media(max-width:700px){
+@media(max-width:760px){
  [data-ranked-ref] .sage-content{max-width:100%}
  [data-ranked-ref] .radar-utilities{flex-wrap:wrap;gap:7px}
  [data-ranked-ref] .radar-utilities .radar-icon-button[aria-label="Search stocks"]{flex:1 1 100%!important;max-width:100%!important}
@@ -372,3 +372,13 @@
  [data-ranked-ref] .rk-filters .rk-select select{max-width:100%}
  [data-ranked-ref] .rk-periods{max-width:100%;min-width:0}
 }
+
+[data-ranked-ref] .rk-table td.rk-num{white-space:normal;overflow-wrap:anywhere}
+[data-ranked-ref] .rk-table .since-notes{flex-wrap:wrap;white-space:normal}
+[data-ranked-ref] .rk-table .since-flag{white-space:normal;overflow-wrap:anywhere}
+[data-ranked-ref] .rk-table th:nth-child(13),[data-ranked-ref] .rk-table td:nth-child(13){padding-inline:1px;text-align:center}
+[data-ranked-ref] .rk-table .rk-company .rk-ticker{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+[data-ranked-ref] .radar-utilities .mover-currency-switch{order:1;flex:none}
+[data-ranked-ref] .radar-utilities .mover-currency-switch button{padding:7px 11px}
+[data-ranked-ref] .radar-utilities .mover-currency-switch button[aria-pressed="true"]{background:#0aa874;box-shadow:none}
+@media(max-width:760px){[data-ranked-ref] .radar-utilities .sage-search-label{display:block}[data-ranked-ref] .radar-utilities .radar-icon-button[aria-label="Search stocks"]{justify-content:flex-start}}

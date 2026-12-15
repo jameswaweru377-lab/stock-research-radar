@@ -63,3 +63,12 @@ describe("research workspace navigation", () => {
     expect(markup).not.toContain('aria-label="Open Research menu"');
   });
 });
+
+it("Ranked keeps the sidebar toggle and two synced currency selectors",()=>{
+ navigation.pathname="/ranked";
+ const markup=renderToStaticMarkup(<SiteShell><p>Ranked</p></SiteShell>);
+ expect(markup).toContain('aria-label="Collapse sidebar"');
+ expect(markup.match(/aria-label="Display currency"/g)).toHaveLength(2);
+ expect(markup.match(/>KES<\/button>/g)).toHaveLength(2);
+ navigation.pathname="/";
+});
