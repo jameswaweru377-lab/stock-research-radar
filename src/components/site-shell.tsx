@@ -111,7 +111,6 @@ export function SiteShell({children}:{children:React.ReactNode}) {
       </nav>
       {referencePage && <nav className="radar-reference-account" aria-label="Portfolio and account">
         <span>Portfolio &amp; account</span>
-        <Link href="/my-investment"><SideIcon name="ranked"/><span>Real portfolio</span></Link>
         <Link href="/portfolio"><SideIcon name="overview"/><span>Paper portfolio</span></Link>
         <Link href="/account"><SideIcon name="account"/><span>Profile &amp; sync</span></Link>
         <Link href="/notifications/settings"><SideIcon name="settings"/><span>Notification settings</span></Link>
