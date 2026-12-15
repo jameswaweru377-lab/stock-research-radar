@@ -15,17 +15,20 @@ it("shows session Move separately from short intraday windows", () => {
   expect(markup).toContain('data-tone="positive">+13.89%</td>');
   expect(markup).toContain("+1.10%");
   expect(markup).toContain("+1.20%");
-  expect(markup).toContain("+1.25%");
-  expect(markup).toContain("+3.45%");
+  expect(markup).not.toContain("+1.25%");
+  expect(markup).not.toContain("+3.45%");
   expect(markup.match(/Change unavailable/g)).toHaveLength(1);
 });
 
-it("keeps every movement window visible while data is unavailable", () => {
+it("keeps the remaining movement windows visible while data is unavailable", () => {
   const markup = renderToStaticMarkup(<MoversTable title="Top gainers" feed="SIP" rows={[
     { ...row, windowMoves: undefined },
   ]}/>);
-  for (const label of ["1m","2m","5m","10m","15m","30m","45m","1h","2h"]) {
+  for (const label of ["1m","2m","10m","15m","45m","2h"]) {
     expect(markup).toContain(">"+label+"<span aria-hidden=\"true\"></span></button></th>");
+  }
+  for (const label of ["5m","30m","1h"]) {
+    expect(markup).not.toContain(">"+label+"<span aria-hidden=\"true\"></span></button></th>");
   }
 });
 
