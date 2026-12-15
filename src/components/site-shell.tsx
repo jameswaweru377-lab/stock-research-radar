@@ -5,7 +5,6 @@ import Link from "next/link";
 import { SiteHeader } from "./site-header";
 import { WorkspaceFrame } from "./workspace-frame";
 
-const momentum = { href: "/momentum-radar", label: "Momentum", icon: "momentum" } as const;
 const tools = { href: "/tools", label: "Tools", icon: "more" } as const;
 const ranked = { href: "/ranked", label: "Ranked", icon: "ranked" } as const;
 const items = [
@@ -14,7 +13,6 @@ const items = [
   { href: "/market-analysis", label: "Markets", icon: "markets" },
   { href: "/market-movers", label: "Movers", icon: "movers" },
   { href: "/chart/NVDA", label: "Charts", icon: "markets" },
-  momentum,
   { href: "/watchlist", label: "Watchlist", icon: "watchlist" },
   tools,
 ] as const;
@@ -96,16 +94,16 @@ export function SiteShell({children}:{children:React.ReactNode}) {
         {items.map(item=><PrimaryLink key={item.href} item={item} path={path}/>)}
       </nav>
       <nav className="terminal-nav terminal-nav-mobile" aria-label="Mobile primary">
-        {items.filter(item=>item!==momentum&&item!==tools&&item!==ranked).map(item=><PrimaryLink key={item.href} item={item} path={path}/>)}
+        {items.filter(item=>item!==tools&&item!==ranked).map(item=><PrimaryLink key={item.href} item={item} path={path}/>)}
         <details className="terminal-mobile-more" onKeyDown={event=>{
           if(event.key==="Escape"&&event.currentTarget.open){
             event.currentTarget.open=false;
             event.currentTarget.querySelector("summary")?.focus();
           }
         }}>
-          <summary data-active={(current(path,momentum.href)||current(path,tools.href)||current(path,ranked.href))||undefined}><SideIcon name="more"/><span>More</span></summary>
+          <summary data-active={(current(path,tools.href)||current(path,ranked.href))||undefined}><SideIcon name="more"/><span>More</span></summary>
           <div className="terminal-mobile-more-links">
-            {[ranked,momentum,tools].map(item=><PrimaryLink key={item.href} item={item} path={path} onClick={event=>{const menu=event.currentTarget.closest("details");if(menu)menu.open=false;}}/>)}
+            {[ranked,tools].map(item=><PrimaryLink key={item.href} item={item} path={path} onClick={event=>{const menu=event.currentTarget.closest("details");if(menu)menu.open=false;}}/>)}
           </div>
         </details>
       </nav>
