@@ -33,6 +33,7 @@ import {arrangements,canonicalInterval,defaultAppearance,isLightColor,parseChart
 import {validCryptoPair,cryptoIntervals} from "../lib/market/crypto-market";
 import {chartGroups,parseBars} from "../lib/market/chart-intervals";
 import {computeHtfSweepCisd} from "../lib/market/htf-sweep-cisd";
+import {useClosedBars} from "./use-closed-bars";
 import {HtfCisdMarks,HtfCisdDashboard,HtfCandlePanel,intervalSeconds} from "./htf-cisd-overlay";
 import {useEngineHistory} from "./use-engine-history";
 
@@ -152,7 +153,8 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const htfOn=selected.includes("htfcisd");
  const htfSeconds=intervalSeconds(interval);
  const engineHistory=useEngineHistory(symbol,canonicalInterval(interval),adjusted===false?"raw":"split",studyBars,htfOn&&fullWorkspace&&!replay);
- const htfBars=htfOn?engineHistory.bars:noBars,htfPrefix=htfOn?engineHistory.prefix:0;
+ // The strategy judges finished candles only: the newest intraday candle is still moving with every trade.
+ const htfBars=useClosedBars(htfOn?engineHistory.bars:noBars,htfSeconds*1000,htfOn&&now!==undefined&&htfSeconds<86400&&!interval.endsWith("T")?now:undefined),htfPrefix=htfOn?engineHistory.prefix:0;
  const htfRaw=useMemo(()=>computeHtfSweepCisd(htfBars,htfSeconds),[htfBars,htfSeconds]);
  const htf=htfOn?htfRaw:null;
  const hunts=useMemo(()=>liquidityHunts(studyBars),[studyBars]);
