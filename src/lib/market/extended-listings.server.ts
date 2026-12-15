@@ -8,7 +8,7 @@ export async function readExtendedPage(phase:Phase,raw:Record<string,string|stri
   binding??=(getCloudflareContext().env as unknown as {MARKET_LISTINGS?:Binding}).MARKET_LISTINGS;
   if(!binding)return null;
   const params=new URLSearchParams({mode:phase});
-  for(const key of ["q","page","sort","quick","thin","meta"])if(typeof raw[key]==="string")params.set(key,raw[key]);
+  for(const key of ["q","page","sort","quick","thin","meta","kind","sector","cap"])if(typeof raw[key]==="string")params.set(key,raw[key]);
   const response=await binding.fetch(new Request("https://market-listings.internal/listings?"+params,{signal:AbortSignal.timeout(3000)}));
   if(!response.ok||Number(response.headers.get("content-length"))>256000){await response.body?.cancel();return null;}
   const data=await response.json() as ExtendedPage;

@@ -31,7 +31,13 @@ export async function readExtended(bucket:SnapshotBucket,params:URLSearchParams)
   return {version:1,phase,session:m.session,source:m.source,asOf:m.asOf,retrievedAt:m.retrievedAt,status:m.status,symbolsWithTrades:Number(m.symbolsWithTrades),total:Number(m.total),coverage:Number(m.coverage),rows:[],page:1,pages:1,matches:0};
  }
  const file=await readFile(bucket,latest(phase));
- return file?extendedPage(file,params):null;
+ if(!file)return null;
+ // Join only the saved bounded catalog, never request market-wide provider data here. Older phase files did not store listing metadata.
+ if(params.has("kind")||params.has("sector")||params.has("cap")){
+  const catalog=await readRegularCatalog(bucket);
+  if(catalog){const bySymbol=new Map(catalog.rows.map(row=>[row.symbol,row]));file.rows=file.rows.flatMap(row=>{const known=bySymbol.get(row.symbol);return known?[{...row,etf:known.etf===true,sector:known.sector,marketCap:known.marketCap,sparkline:known.session?.sparkline}]:[]});file.orders=rankedOrders(file.rows);file.sectors=[...new Set(catalog.rows.flatMap(row=>row.sector&&!row.etf?[row.sector]:[]))].sort();}
+ }
+ return extendedPage(file,params);
 }
 async function publish(bucket:SnapshotBucket,path:string,file:ExtendedFile){
  const previous=await bucket.head(path);
@@ -109,11 +115,11 @@ export async function buildExtended(env:Env,bucket:SnapshotBucket,now:Date,fetch
   if(!bars.length)continue;
   const first=bars[0],last=bars[bars.length-1],regularClose=listing.session?.date===baseline?listing.session.close:null;
   const change=regularClose&&regularClose>0?(last.c/regularClose-1)*100:null;
-  rows.push({symbol:listing.symbol,name:listing.name,price:last.c,high:Math.max(...bars.map(b=>b.h)),low:Math.min(...bars.map(b=>b.l)),volume:bars.reduce((s,b)=>s+b.v,0),dollarVolume:bars.reduce((s,b)=>s+b.v*b.vw,0),trades:bars.reduce((s,b)=>s+b.n,0),firstBar:first.t,lastBar:last.t,regularClose,change,gap:change});
+  rows.push({symbol:listing.symbol,name:listing.name,etf:listing.etf===true,sector:listing.sector,marketCap:listing.marketCap,sparkline:listing.session?.sparkline,price:last.c,high:Math.max(...bars.map(b=>b.h)),low:Math.min(...bars.map(b=>b.l)),volume:bars.reduce((s,b)=>s+b.v,0),dollarVolume:bars.reduce((s,b)=>s+b.v*b.vw,0),trades:bars.reduce((s,b)=>s+b.n,0),firstBar:first.t,lastBar:last.t,regularClose,change,gap:change});
  }
  const enrichment=await enrichSavedRows(rows,{source,asOf,regularRows:catalog.rows,session,env,bucket,now,fetcher,wait,budget:phase==="regular"?0:Math.max(0,140-requests)});
  const marketContext=enrichment.marketContext;requests+=enrichment.requests;
- const file:ExtendedFile={marketContext,version:1,phase,session,source,asOf,retrievedAt:now.toISOString(),symbolsWithTrades:rows.length,total:listings.length,coverage:listings.length?rows.length/listings.length:0,status:unavailable?"unavailable":"ok",...(unavailable?{reason:"Unavailable on current data plan"}:{}),rows,orders:rankedOrders(rows)};
+ const file:ExtendedFile={marketContext,sectors:[...new Set(catalog.rows.flatMap(row=>row.sector&&!row.etf?[row.sector]:[]))].sort(),version:1,phase,session,source,asOf,retrievedAt:now.toISOString(),symbolsWithTrades:rows.length,total:listings.length,coverage:listings.length?rows.length/listings.length:0,status:unavailable?"unavailable":"ok",...(unavailable?{reason:"Unavailable on current data plan"}:{}),rows,orders:rankedOrders(rows)};
  // Do not replace a successful observation with a failed or empty build.
  const prior=await readFile(bucket,key(phase,session));
  if(prior?.rows.length&&rows.length<prior.rows.length*.8)throw Error("Extended coverage disappeared");
