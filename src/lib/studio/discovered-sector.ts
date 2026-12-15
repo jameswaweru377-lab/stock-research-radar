@@ -10,6 +10,7 @@ export function discoveredSector(sic:string):string|null {
   if(n>=4900&&n<=4999)return "Utilities";
   if(n>=5000&&n<=5199)return "Wholesale trade";
   if(n>=5200&&n<=5999)return "Retail trade";
+  if(n>=6000&&n<=6799)return "Financial services";
   if(n>=7000&&n<=8999)return "Services";
   return null;
 }

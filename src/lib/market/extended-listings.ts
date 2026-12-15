@@ -1,3 +1,4 @@
+import {matchesListingFilters,parseListingFilters,listingFilterParams} from "./listing-browser";
 import type {SessionFacts,MarketContext} from "../facts";
 import {marketSessionState,marketSessionTradingDate} from "../studio/market-session";
 export const phases=["pre-market","after-hours","overnight"] as const;
@@ -6,8 +7,8 @@ export type SnapshotPhase=Phase|"regular";
 export const isSnapshotPhase=(v:unknown):v is SnapshotPhase=>v==="regular"||isPhase(v);
 export const isPhase=(value:unknown):value is Phase=>phases.some(p=>p===value);
 export const phaseLabels={regular:"Regular","pre-market":"Pre-market","after-hours":"After hours",overnight:"Overnight"} as const;
-export type ExtendedRow={symbol:string;name:string;facts?:SessionFacts;price:number;high:number;low:number;volume:number;dollarVolume:number;trades:number;firstBar:string;lastBar:string;regularClose:number|null;change:number|null;gap:number|null};
-export type ExtendedFile={version:1;marketContext?:MarketContext;phase:SnapshotPhase;session:string;source:string;asOf:string;retrievedAt:string;symbolsWithTrades:number;total:number;coverage:number;status:"ok"|"unavailable";reason?:string;rows:ExtendedRow[];orders:Record<Exclude<Sort,"normalDayVolume">,number[]>&{normalDayVolume?:number[]}};
+export type ExtendedRow={symbol:string;name:string;etf?:boolean;sector?:string;marketCap?:number;sparkline?:number[];facts?:SessionFacts;price:number;high:number;low:number;volume:number;dollarVolume:number;trades:number;firstBar:string;lastBar:string;regularClose:number|null;change:number|null;gap:number|null};
+export type ExtendedFile={version:1;marketContext?:MarketContext;sectors?:string[];phase:SnapshotPhase;session:string;source:string;asOf:string;retrievedAt:string;symbolsWithTrades:number;total:number;coverage:number;status:"ok"|"unavailable";reason?:string;rows:ExtendedRow[];orders:Record<Exclude<Sort,"normalDayVolume">,number[]>&{normalDayVolume?:number[]}};
 export type Sort="change"|"volume"|"dollarVolume"|"normalDayVolume";
 export type ExtendedPage=Omit<ExtendedFile,"orders"|"rows">&{rows:ExtendedRow[];page:number;pages:number;matches:number};
 export const thin=(r:ExtendedRow)=>r.dollarVolume<50000||r.trades<20;
@@ -41,7 +42,8 @@ export function extendedPage(file:ExtendedFile,params:URLSearchParams):ExtendedP
  const quick=params.get("quick"),q=(params.get("q")??"").trim().toLowerCase().slice(0,80);
  const order=file.orders[quick==="active"?"dollarVolume":sort]??file.orders.change;
  const indexes=quick==="losers"&&sort==="change"?[...order].reverse():order;
- const matches=indexes.map(i=>file.rows[i]).filter(r=>(params.get("thin")==="1"||!thin(r))&&(!q||r.symbol.toLowerCase().includes(q)||r.name.toLowerCase().includes(q))&&(quick==="gainers"?r.change!==null&&r.change>0:quick==="losers"?r.change!==null&&r.change<0:true));
+ const filters=parseListingFilters(Object.fromEntries(params));
+ const matches=indexes.map(i=>file.rows[i]).filter(r=>(!Object.keys(listingFilterParams(filters)).length||matchesListingFilters(r,filters))&&(params.get("thin")==="1"||!thin(r))&&(!q||r.symbol.toLowerCase().includes(q)||r.name.toLowerCase().includes(q))&&(quick==="gainers"?r.change!==null&&r.change>0:quick==="losers"?r.change!==null&&r.change<0:true));
  const pages=Math.max(1,Math.ceil(matches.length/30)),requested=Number(params.get("page")),page=Math.max(1,Math.min(pages,Number.isSafeInteger(requested)?requested:1));
  const {rows:_,orders:__,...meta}=file;void _;void __;
  return {...meta,rows:matches.slice((page-1)*30,page*30),page,pages,matches:matches.length};

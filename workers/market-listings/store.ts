@@ -43,7 +43,7 @@ export function encodeSnapshot(meta:SnapshotMeta,rows:SnapshotRow[]){
  }
  const lookup=shards.map(add),peers=Object.fromEntries([...sectors].map(([sector,group])=>[sector,add(group)]));
  const movers={gainers:add(rows.filter(r=>(r.session?.change??0)>0).sort((a,b)=>b.session!.change!-a.session!.change!||a.symbol.localeCompare(b.symbol)).slice(0,20).map(listing)),losers:add(rows.filter(r=>(r.session?.change??0)<0).sort((a,b)=>a.session!.change!-b.session!.change!||a.symbol.localeCompare(b.symbol)).slice(0,20).map(listing))};
- const index=compress({meta,pages,all,etfs,lookup,peers,movers} satisfies Index);
+ const index=compress({meta:{...meta,sectors:[...new Set(rows.flatMap(row=>row.sector&&!row.etf?[row.sector]:[]))].sort()},pages,all,etfs,lookup,peers,movers} satisfies Index);
  const bytes=Buffer.concat([index,...data]);if(bytes.length>maxObject)throw Error("Snapshot exceeds size limit");
  return {bytes,metadata:{session:meta.session,indexBytes:String(index.length),indexVersion:snapshotIndexVersion,generatedAt:meta.generatedAt,total:String(meta.total),covered:String(meta.covered)}};
 }
@@ -93,7 +93,8 @@ export async function repairSnapshotAssociations(bucket:SnapshotBucket,head:Head
 }
 export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,secEnabled=true,fundamentals:SecFundamentalsFile|null=null){
  const head=await readHead(bucket);if(!head)return null;
- const {index,read}=await readIndex(bucket,head),{meta,pages,all}=index;
+ const {index,read}=await readIndex(bucket,head),{pages,all}=index;
+ const meta={...index.meta,sectors:index.meta.sectors??[...new Set([...Object.keys(index.peers??{}),...Object.keys(index.meta.marketContext?.sectors??{})])].sort()};
  if(params.get("mode")==="etfs"){
   if(!index.etfs)return null;
   const rows=await read<MarketListing[]>(index.etfs);

@@ -13,7 +13,7 @@ export function parseListingFilters(raw:Record<string,unknown>):ListingFilters{
  return {kind:raw.kind==="stocks"||raw.kind==="etfs"?raw.kind:"all",sector:typeof raw.sector==="string"?raw.sector.trim().slice(0,80):"",cap:marketCaps.find(([key])=>key===raw.cap)?.[0]??"all"};
 }
 export function listingFilterParams(filters:ListingFilters){return {...(filters.kind!=="all"?{kind:filters.kind}:{}),...(filters.sector?{sector:filters.sector}:{}),...(filters.cap!=="all"?{cap:filters.cap}:{})};}
-function matchesFilters(row:MarketListing,f:ListingFilters){
+export function matchesListingFilters(row:Pick<MarketListing,"etf"|"sector"|"marketCap">,f:ListingFilters){
  if(f.kind==="stocks"&&row.etf===true||f.kind==="etfs"&&row.etf!==true)return false;
  if(f.sector&&row.sector!==f.sector)return false;
  if(f.cap==="all")return true;
@@ -36,7 +36,7 @@ const sortValue=(row:MarketListing,key:ListingSortKey):number|string|null=>key==
  * Sorting by any column keeps rows without a value at the end in both directions. */
 export function pageMarketListings(records:readonly MarketListing[],query:string,requestedPage:number,sort:ListingSort=defaultListingSort,filters:ListingFilters=defaultListingFilters){
  const needle=query.trim().slice(0,80).toUpperCase();
- const eligible=Object.keys(listingFilterParams(filters)).length?records.filter(row=>matchesFilters(row,filters)):records;
+ const eligible=Object.keys(listingFilterParams(filters)).length?records.filter(row=>matchesListingFilters(row,filters)):records;
  const matches=needle?eligible.filter(row=>row.symbol.includes(needle)||row.name.toUpperCase().includes(needle)||row.exchange.toUpperCase().includes(needle)):eligible;
  const matched=needle?[...matches].sort((a,b)=>Number(b.symbol===needle)-Number(a.symbol===needle)||Number(b.symbol.startsWith(needle))-Number(a.symbol.startsWith(needle))||a.symbol.localeCompare(b.symbol)):matches;
  const sign=sort.asc?1:-1;

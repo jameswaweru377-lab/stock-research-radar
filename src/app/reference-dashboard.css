@@ -365,3 +365,23 @@ section.mover-trade-check [class*="card"] p,section.mover-trade-check [class*="c
 [data-markets-ref] .markets-sector-chip{color:var(--ink);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
 @media(max-width:1150px){[data-markets-ref] .markets-benchmark-card{flex-wrap:wrap}[data-markets-ref] .markets-benchmark-card>svg{display:none}}
 @media(max-width:700px){[data-markets-ref] .markets-benchmark-grid{grid-template-columns:1fr}[data-markets-ref] .markets-benchmark-card>svg{display:block}[data-markets-ref] .markets-session-clock{font-size:11px}[data-markets-ref] .radar-utilities{gap:4px}[data-markets-ref] .markets-search-field{flex-basis:65%}}
+
+/* Approved Markets compact follow-up, scoped to the Markets route. */
+[data-markets-ref] .markets-benchmark-grid{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(132px,.56fr)}
+[data-markets-ref] .markets-listing-count{justify-content:center;gap:10px}
+[data-markets-ref] .markets-listing-count>svg{color:var(--accent);flex:none;width:27px;display:block}
+[data-markets-ref] .markets-listing-count strong{font-size:22px}
+[data-markets-ref] .markets-listing-count h2{font-size:12px;color:var(--sub)}
+[data-markets-ref] .markets-listings-panel .market-search-row{gap:7px;align-items:center;padding:9px 10px}
+[data-markets-ref] .markets-listings-panel .market-search-row .markets-select-label{height:34px;min-height:34px}
+[data-markets-ref] .markets-listings-panel .market-search-row .markets-kind-tabs a{padding:7px 9px}
+[data-markets-ref] .markets-listings-panel .radar-market-table{min-width:790px;table-layout:auto}
+[data-markets-ref] .markets-listings-panel .radar-market-table :is(th,td){padding-block:5px;vertical-align:middle}
+[data-markets-ref] .markets-listings-panel .radar-market-table :is(th,td):nth-child(4){text-align:right}
+[data-markets-ref] .markets-listings-panel .radar-market-table :is(th,td):nth-child(3){text-align:left}
+[data-markets-ref] .markets-trend{display:block;width:144px;max-width:100%;height:32px;color:var(--sub)}
+[data-markets-ref] .markets-trend[data-direction="up"]{color:var(--studio-positive)}
+[data-markets-ref] .markets-trend[data-direction="down"]{color:var(--studio-negative)}
+[data-markets-ref] .markets-search-field{margin-left:auto}
+@media(max-width:1050px){[data-markets-ref] .markets-benchmark-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){[data-markets-ref] .markets-benchmark-grid{grid-template-columns:1fr}}
