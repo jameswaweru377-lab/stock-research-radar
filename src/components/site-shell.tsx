@@ -80,16 +80,17 @@ export function SiteShell({children}:{children:React.ReactNode}) {
   const title = path==="/market-analysis" || path==="/crypto-markets" ? "Markets" : extraTitles[path] ?? items.find(item => current(path,item.href))?.label;
   const marketUi = ["/market-analysis", "/crypto-markets"].includes(path) || /^\/(chart|stocks|crypto)\//.test(path);
   const rankedRef = path==="/ranked";
+  const marketsRef = path==="/market-analysis";
   const referencePage = ["/", "/ranked", "/market-analysis", "/market-movers", "/watchlist"].includes(path);
-  const intro = path==="/" ? ["Overview","Your market research and portfolio workspace."] : path==="/market-analysis" ? ["Markets","US stocks and ETFs, prices, volume and session performance."] : path==="/watchlist" ? ["Watchlist","Your saved companies and research evidence."] : null;
-  return <div className="radar-shell" data-reference-dashboard={referencePage || undefined} data-ranked-ref={rankedRef || undefined} data-market-ui={marketUi || undefined} data-terminal-page={title} data-sidebar-collapsed={collapsed}>
+  const intro = path==="/" ? ["Overview","Your market research and portfolio workspace."] : path==="/watchlist" ? ["Watchlist","Your saved companies and research evidence."] : null;
+  return <div className="radar-shell" data-reference-dashboard={referencePage || undefined} data-ranked-ref={rankedRef || undefined} data-markets-ref={marketsRef||undefined} data-market-ui={marketUi || undefined} data-terminal-page={title} data-sidebar-collapsed={collapsed}>
     <aside id="terminal-sidebar" className="terminal-sidebar" aria-label="Main navigation" onDoubleClick={event => {
       if (collapsed && window.matchMedia("(min-width: 1101px)").matches &&
           event.target instanceof Element && !event.target.closest("a,button")) toggleSidebar();
     }}>
       <Link href="/" className="terminal-brand">
-        <span className="terminal-brand-mark"><svg viewBox="0 0 28 28" fill="currentColor" aria-hidden="true"><rect x="1" y="16" width="4" height="11" rx="1"/><rect x="8" y="9" width="4" height="18" rx="1"/><rect x="15" y="2" width="4" height="25" rx="1"/><rect x="22" y="12" width="4" height="15" rx="1"/></svg></span>
-        <span className="terminal-brand-name">{path==="/market-movers"?<>Stock Research<br/><b>Radar</b></>:<>Stock Research Radar<small>Private · Research · Markets</small></>}</span>
+        <span className="terminal-brand-mark">{marketsRef?<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="14" cy="14" r="12"/><circle cx="14" cy="14" r="8"/><circle cx="14" cy="14" r="4"/><path d="m14 14 8-8"/></svg>:<svg viewBox="0 0 28 28" fill="currentColor" aria-hidden="true"><rect x="1" y="16" width="4" height="11" rx="1"/><rect x="8" y="9" width="4" height="18" rx="1"/><rect x="15" y="2" width="4" height="25" rx="1"/><rect x="22" y="12" width="4" height="15" rx="1"/></svg>}</span>
+        <span className="terminal-brand-name">{(path==="/market-movers"||marketsRef)?<>Stock Research<br/><b>Radar</b></>:<>Stock Research Radar<small>Private · Research · Markets</small></>}</span>
       </Link>
       <button type="button" className="terminal-sidebar-toggle" aria-controls="terminal-sidebar" aria-expanded={!collapsed}
         aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={toggleSidebar}>
@@ -98,10 +99,11 @@ export function SiteShell({children}:{children:React.ReactNode}) {
         </svg>
       </button>
       <nav className="terminal-nav terminal-nav-desktop" aria-label="Desktop primary">
-        {rankedRef
-          ? items.filter(item=>!["Charts","Tools"].includes(item.label)).map(item=><Link key={item.href} href={item.href} aria-label={item.label} aria-current={current(path,item.href)?"page":undefined}><RankedIcon name={rankedNavIcons[item.icon]??"home"}/><span className="terminal-nav-label">{item.label}</span></Link>)
+        {rankedRef || marketsRef
+          ? items.filter(item=>!["Charts","Tools"].includes(item.label)).map(item=><Link key={item.href} href={item.href} aria-label={item.label} aria-current={current(path,item.href)?"page":undefined}>{marketsRef&&item.icon==="ranked"?<SideIcon name="ranked"/>:<RankedIcon name={rankedNavIcons[item.icon]??"home"}/>}<span className="terminal-nav-label">{item.label}</span></Link>)
           : items.filter(item=>path!=="/market-movers"||!["Charts","Tools"].includes(item.label)).map(item=><PrimaryLink key={item.href} item={item} path={path}/>)}
         {rankedRef&&!collapsed&&<RankedSidebarExtras/>}
+        {marketsRef&&<><div className="markets-sidebar-divider"/><Link href="/account" aria-label="Account Sync"><SideIcon name="sync"/><span className="terminal-nav-label">Account Sync</span></Link><div className="markets-sidebar-divider"/><Link href="/portfolio" aria-label="Portfolio"><SideIcon name="tools"/><span className="terminal-nav-label">Portfolio</span></Link><Link href="/reports" aria-label="Reports"><SideIcon name="reports"/><span className="terminal-nav-label">Reports</span></Link><Link href="/tools" aria-label="Research tools"><SideIcon name="tools"/><span className="terminal-nav-label">Research Tools</span></Link><Link href="/chart/NVDA" aria-label="Charts"><SideIcon name="markets"/><span className="terminal-nav-label">Charts</span></Link><Link href="/notifications" aria-label="Alerts"><RankedIcon name="cloud"/><span className="terminal-nav-label">Alerts</span></Link><div className="markets-sidebar-divider"/><Link href="/account" aria-label="Settings"><SideIcon name="settings"/><span className="terminal-nav-label">Settings</span></Link><Link href="/data-coverage" aria-label="Sources and coverage"><RankedIcon name="db"/><span className="terminal-nav-label">Sources &amp; coverage</span></Link></>}
         {path==="/market-movers"&&<><Link href="/account" aria-label="Account Sync"><SideIcon name="sync"/><span className="terminal-nav-label">Account Sync</span></Link><div className="mover-sidebar-divider"/><Link href="/reports" aria-label="Reports"><SideIcon name="reports"/><span className="terminal-nav-label">Reports</span></Link><Link href="/tools" aria-label="Research Tools"><SideIcon name="tools"/><span className="terminal-nav-label">Research Tools</span></Link><Link href="/account" aria-label="Settings"><SideIcon name="settings"/><span className="terminal-nav-label">Settings</span></Link></>}
       </nav>
       <nav className="terminal-nav terminal-nav-mobile" aria-label="Mobile primary">
@@ -118,7 +120,7 @@ export function SiteShell({children}:{children:React.ReactNode}) {
           </div>
         </details>
       </nav>
-      {referencePage && path!=="/market-movers" && !rankedRef && <nav className="radar-reference-account" aria-label="Portfolio and account">
+      {referencePage && path!=="/market-movers" && !rankedRef && !marketsRef && <nav className="radar-reference-account" aria-label="Portfolio and account">
         <span>Portfolio &amp; account</span>
         <Link href="/portfolio"><SideIcon name="overview"/><span>Paper portfolio</span></Link>
         <Link href="/account"><SideIcon name="account"/><span>Profile &amp; sync</span></Link>
@@ -127,7 +129,7 @@ export function SiteShell({children}:{children:React.ReactNode}) {
       <div className="terminal-sidebar-spacer"/>
       {path==="/market-movers"&&!collapsed&&<div className="mover-sidebar-cards"><Link href="/account" className="mover-sync-card"><SideIcon name="sync"/><div><strong>Account Sync</strong><small>Portfolio and watchlist connections</small><small>Manage connection status →</small></div></Link><div className="mover-workspace-card"><strong>◇ Radar workspace</strong><p>Private research, market data, alerts and portfolio tracking.</p><Link href="/account"><SideIcon name="settings"/>Manage Settings</Link></div></div>}
       {rankedRef&&!collapsed&&<RankedMarketCard/>}
-      <div className="terminal-sidebar-footer" hidden={rankedRef||undefined}>
+      <div className="terminal-sidebar-footer" hidden={rankedRef||marketsRef||undefined}>
         <Link className="terminal-settings-link" href="/account" aria-label="Account & sync" title={collapsed?"Account & sync":undefined} aria-current={path === "/account" ? "page" : undefined}><SideIcon name="account"/><span className="terminal-settings-label">Account &amp; sync</span></Link>
       </div>
     </aside>
