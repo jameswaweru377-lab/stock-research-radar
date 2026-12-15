@@ -59,7 +59,7 @@ it("upgrades the already-published v1 snapshot atomically without calling any pr
  const before=await readSnapshot(f.bucket,new URLSearchParams({page:"1"}));
  const upgraded=await upgradeSnapshotIndex(f.bucket,f.head());
  expect(upgraded).toMatchObject({stored:true,meta:{session:meta.session,generatedAt:meta.generatedAt}});
- expect(f.head().customMetadata?.indexVersion).toBe("3");
+ expect(f.head().customMetadata?.indexVersion).toBe("4");
  expect(await readSnapshot(f.bucket,new URLSearchParams({page:"1"}))).toEqual(before);
  expect(await readSnapshot(f.bucket,new URLSearchParams({peer:"X0"}))).toMatchObject({rows:[{symbol:"X0",session:{close:100}}]});
 });
