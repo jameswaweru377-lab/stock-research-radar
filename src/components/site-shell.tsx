@@ -23,7 +23,7 @@ function SideIcon({name}:{name:string}) {
     {name==="overview"&&<><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></>}
     {name==="markets"&&<><path d="M3 20h18M5 16l4-5 4 3 6-8"/><path d="M15 6h4v4"/></>}
     {name==="momentum"&&<><path d="M3 17h4l3-9 4 12 3-7h4"/><path d="M17 5h4v4"/></>}
-    {name==="movers"&&<><path d="M4 19V5m0 14h16"/><path d="m7 15 4-5 3 2 5-7"/><path d="M15 5h4v4"/></>}
+    {name==="movers"&&<path d="m13 2-9 12h7l-1 8 10-13h-7l1-7Z"/>}
     {name==="ranked"&&<><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></>}
     {name==="watchlist"&&<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>}
     {name==="account"&&<><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2"/></>}
@@ -84,7 +84,7 @@ export function SiteShell({children}:{children:React.ReactNode}) {
     }}>
       <Link href="/" className="terminal-brand">
         <span className="terminal-brand-mark"><svg viewBox="0 0 28 28" fill="currentColor" aria-hidden="true"><rect x="1" y="16" width="4" height="11" rx="1"/><rect x="8" y="9" width="4" height="18" rx="1"/><rect x="15" y="2" width="4" height="25" rx="1"/><rect x="22" y="12" width="4" height="15" rx="1"/></svg></span>
-        <span className="terminal-brand-name">Stock Research Radar<small>Private · Research · Markets</small></span>
+        <span className="terminal-brand-name">{path==="/market-movers"?<>Stock Research<br/><b>Radar</b></>:<>Stock Research Radar<small>Private · Research · Markets</small></>}</span>
       </Link>
       <button type="button" className="terminal-sidebar-toggle" aria-controls="terminal-sidebar" aria-expanded={!collapsed}
         aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={toggleSidebar}>
