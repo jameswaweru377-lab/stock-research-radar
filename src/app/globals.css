@@ -1014,3 +1014,11 @@ th[aria-sort="ascending"] .radar-sort-head, th[aria-sort="descending"] .radar-so
 .steady-table td[data-tone="positive"], .steady-table [data-tone="positive"]:not(.steady-score) { color: var(--green, #22c55e); }
 .steady-table td[data-tone="negative"], .steady-table [data-tone="negative"]:not(.steady-score) { color: var(--red, #ef4444); }
 
+
+/* Ranked live track record */
+.ranked-track{border:1px solid var(--border,#d9dce1);border-radius:8px;padding:.6rem .8rem;display:grid;gap:.5rem}
+.ranked-track-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.5rem}
+.ranked-track-grid>div{display:grid;gap:.1rem}
+.ranked-track-grid strong{font-size:1.25rem;font-variant-numeric:tabular-nums}
+.ranked-track-table{border-collapse:collapse;font-variant-numeric:tabular-nums}
+.ranked-track-table th,.ranked-track-table td{padding:.15rem .6rem .15rem 0;text-align:left}
