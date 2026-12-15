@@ -99,7 +99,7 @@ export function reverseSplits(payload:unknown,now:Date):Record<string,{date:stri
  return out;
 }
 
-export type RiskNote={kind:"loss"|"sale"|"delisting"|"reverse-split"|"few-shares"|"tiny"|"fade";label:string;detail:string;url?:string};
+export type RiskNote={kind:"loss"|"sale"|"delisting"|"reverse-split"|"few-shares"|"tiny"|"fade"|"data";label:string;detail:string;url?:string};
 const pretty=(iso:string)=>new Date(iso+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
 /** Plain-English risk notes for one stock. sharesOutstanding and marketCap are optional. */
 export function riskNotes(risk:MoverRisk|null|undefined,shares?:number|null,marketCap?:number|null):RiskNote[]{

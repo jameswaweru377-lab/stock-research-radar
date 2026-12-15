@@ -31,3 +31,13 @@ export function filterExtendedBars(bars:readonly ChartBar[],session:string,prema
 }
 export const shouldRefreshExtended=(now=new Date())=>[now,new Date(now.valueOf()-900000)].some(t=>["pre-market","after-hours"].includes(marketSessionState(t)));
 export type ExtendedHoursReading={status:"ok";symbol:string;session:string;bars:ChartBar[];observation:ExtendedObservation|null;source:string};
+
+/** Whether an extended-hours reading is still news. Once the regular session has run past the 15-minute data
+ * delay, the live regular price is the price: a morning pre-market quote (or last night's after-hours one) is
+ * then stale and must not be shown as the current pre-market move. */
+export function extendedReadingIsCurrent(obs:Pick<ExtendedObservation,"phase">,now=new Date()){
+ const state=marketSessionState(now),settled=marketSessionState(new Date(now.valueOf()-20*minute));
+ if(state==="regular"&&settled==="regular")return false;
+ if(obs.phase==="pre-market")return state==="pre-market"||state==="regular";
+ return true;
+}
