@@ -1,0 +1,42 @@
+name: Movers visual QA
+on:
+  pull_request:
+    paths:
+      - "src/app/market-movers/**"
+      - "src/components/market-movers.tsx"
+      - "src/components/mover-reference-workspace*"
+      - "src/app/reference-dashboard.css"
+      - "docs/redesign-qa/movers/**"
+      - ".github/workflows/movers-visual-qa.yml"
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      RADAR_MOVERS_SCREENSHOTS: ${{ runner.temp }}/movers-screenshots
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm install --prefix /tmp/radar-movers-qa --no-save playwright@1.56.1
+      - run: ln -s /tmp/radar-movers-qa/node_modules/playwright node_modules/playwright
+      - run: /tmp/radar-movers-qa/node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify Movers layout and capture reference-size and large-screen views
+        run: |
+          npm run dev -- --webpack --hostname 127.0.0.1 --port 3129 > /tmp/radar-movers.log 2>&1 &
+          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:3129/market-movers -o /dev/null
+          node docs/redesign-qa/movers/screenshot.mjs || { cat /tmp/radar-movers.log; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: movers-screenshots
+          path: ${{ runner.temp }}/movers-screenshots/
+          if-no-files-found: error

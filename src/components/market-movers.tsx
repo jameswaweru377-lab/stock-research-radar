@@ -247,7 +247,7 @@ export function MarketMovers() {
     </header>
     <MoverInstrument key={symbol} symbol={symbol} row={currentRow} windows={movesBySymbol.get(symbol)} rankingSource={result?.source} rankingAt={result?.lastUpdated}/>
     <div className="mover-reference-columns">
-      <main className="mover-reference-main">
+      <div className="mover-reference-main">
         <section className="mover-table-controls panel">
           <div className="terminal-compact-tabs" role="group" aria-label="Mover direction">
             <button type="button" aria-pressed={side==="gainer"} onClick={()=>setSide("gainer")}>Movers · Gainers</button>
@@ -260,7 +260,7 @@ export function MarketMovers() {
         {hiddenSuspect.length>0&&<p className="muted text-xs" title={hiddenSuspect.map(row=>row.symbol+": "+likelyDataError(row)).join("\n")}>Hidden likely data errors: {hiddenSuspect.length} · <button type="button" className="link-button" onClick={()=>setShowSuspect(true)}>Show</button></p>}
         {state.error && result?.status==="ok" && <p role="status" className="muted text-xs">Refresh failed. Showing the last retrieved ranking.</p>}
         {extendedView && !isExtendedFresh && result?.status!=="ok" ? <section className="panel p-4" role="status"><p className="muted text-sm">{currentSession === "regular" || currentSession === "closed" ? "No extended-hours session open." : result?.reason ?? "Waiting for extended-hours observations."}</p><Link className="terminal-paper-trade mt-3" href="/market-analysis?mode=extended">Browse extended-hours listings</Link></section> : result?.status === "ok" ? <MoversTable title={afterHours?"After-hours movers":extendedView?"Extended-hours movers":side==="gainer"?"Top gainers":"Top losers"} rows={selected.map(row=>({...row,windowMoves:movesBySymbol.get(row.symbol)}))} feed={result.feed} windowAsOf={matchingWindows?.windowAsOf} windowFeed={matchingWindows?.windowFeed} selectedSymbol={symbol} onSelect={setSymbol}/> : <section className="panel p-4" role="status">{state.loading ? <LoadingSkeleton rows={6} label="Loading market movers"/> : <p className="font-semibold text-sm">Market movers unavailable</p>}{!state.loading&&<p className="muted mt-1 text-sm">{result?.reason??state.error}</p>}{!state.loading&&<button type="button" className="action mt-3" onClick={()=>void refresh()}>Try again</button>}</section>}
-      </main>
+      </div>
       <aside className="mover-reference-aside" aria-label="Market context and leaders">
         <MoverSessionContext context={result?.marketContext} />
         <MoverLeaderCard title="Top Gainers" rows={gainers} onSelect={setSymbol} onViewAll={()=>setSide("gainer")}/>

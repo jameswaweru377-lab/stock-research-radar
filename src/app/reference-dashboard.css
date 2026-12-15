@@ -202,3 +202,16 @@
 @media(max-width:1300px){.mover-instrument{grid-template-columns:minmax(200px,1fr) minmax(210px,1fr)}.mover-quote-stats{grid-column:1/-1}.mover-instrument-price{border:0}.mover-metrics{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(max-width:950px){.mover-reference-root{grid-template-columns:minmax(0,1fr)}.mover-chart-slot,.mover-reference-main,.mover-reference-aside{grid-column:1;grid-row:auto}.mover-reference-aside{grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr))}.mover-metrics{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(max-width:560px){.mover-instrument{grid-template-columns:minmax(0,1fr)}.mover-quote-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.mover-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.mover-reference-heading h1{font-size:22px}.mover-heading-time{display:none}}
+
+/* Keep the reference frame compact without changing the existing chart renderer. */
+.mover-chart-panel .radar-chart-plot{height:clamp(245px,33vh,380px);max-height:none;min-height:0}
+.mover-chart-panel .radar-chart-drawing-deck{margin:4px 0 0 4px;padding:2px;gap:1px;width:33px;max-height:clamp(245px,33vh,380px)}
+.mover-chart-panel .radar-chart-drawing-deck button{min-height:26px;width:26px;padding:2px}
+.mover-chart-panel .radar-chart-readout{font-size:11px;padding:4px 9px}
+.mover-chart-panel .radar-chart-footer{padding:4px 7px}
+.mover-chart-panel .radar-chart-footer-status{padding:4px 8px}
+.mover-reference-main .market-movers-table th:nth-child(2){min-width:116px}
+.mover-reference-main .market-movers-table .mover-why{max-width:90px}
+.mover-reference-main .market-movers-table .mover-risks{max-width:150px}
+.mover-reference-main .market-movers-table .risk-chip{white-space:normal;line-height:1.2}
+@media(max-width:640px){.mover-chart-panel .radar-chart-drawing-deck{width:auto;max-width:none;max-height:none}.mover-chart-panel .radar-chart-plot{height:300px}}

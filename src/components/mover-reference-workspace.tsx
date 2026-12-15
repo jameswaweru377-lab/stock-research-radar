@@ -10,7 +10,7 @@ import {useCopilotReading} from "./copilot/trade-check";
 import {RadarPriceChart} from "./radar-price-chart";
 import {MarketFactsStrip} from "./market-facts-strip";
 import {useWatchlist,toggleWatchlist} from "../lib/use-watchlist";
-import {marketSessionState,marketSessionDate,marketSessionOpen} from "../lib/studio/market-session";
+import {marketSessionState,marketSessionDate,marketSessionOpen,marketSessionTradingDate} from "../lib/studio/market-session";
 import {easternInstant} from "../lib/copilot/events";
 import {companyName} from "../lib/market/company-name";
 import {formatSessionChange} from "../lib/market/display-session-change";
@@ -23,6 +23,16 @@ const compact=(n:number|null|undefined)=>n==null||!Number.isFinite(n)?"—":new 
 const percent=(n:number|null|undefined)=>n==null||!Number.isFinite(n)?"—":formatSessionChange(n);
 const tone=(n:number|null|undefined)=>n==null||!Number.isFinite(n)||n===0?undefined:n>0?"positive":"negative";
 const timestamp=(at:string|null|undefined)=>at&&Number.isFinite(Date.parse(at))?new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}).format(new Date(at))+" EAT":"Time unavailable";
+/** Same-session closed-minute change; no interpolated or cross-session values. */
+export function previewWindowMoves(bars:readonly ChartBar[],asOf:string|null|undefined){
+ const end=Date.parse(asOf??"");if(!Number.isFinite(end))return {};
+ const latestStart=Math.floor(end/60000)*60000-60000,phase=marketSessionState(new Date(latestStart)),date=marketSessionTradingDate(new Date(latestStart));
+ if(phase==="closed"||!date)return {};
+ const valid=bars.filter(b=>Number.isFinite(Date.parse(b.timestamp))&&b.close>0&&Number.isFinite(b.close)&&Date.parse(b.timestamp)<=latestStart&&marketSessionState(new Date(b.timestamp))===phase&&marketSessionTradingDate(new Date(b.timestamp))===date).sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp));
+ const latest=valid.at(-1),out:Partial<Record<MoverWindow,number>>={};if(!latest||latestStart-Date.parse(latest.timestamp)>600000)return out;
+ for(const [n] of moverWindows){const prior=valid.findLast(b=>Date.parse(b.timestamp)<=latestStart-n*60000);if(prior)out[n]=(latest.close/prior.close-1)*100;}
+ return out;
+}
 const intervals=[["1m","1m"],["5m","5m"],["15m","15m"],["1h","1h"],["4h","4h"],["1d","D"],["1w","W"],["1mo","M"]] as const;
 const chartReading=(raw:unknown):raw is {status:"ok";bars:ChartBar[];source:string;delay?:string}=>!!raw&&typeof raw==="object"&&(raw as {status?:string}).status==="ok"&&Array.isArray((raw as {bars?:unknown}).bars)&&typeof (raw as {source?:unknown}).source==="string";
 function MoverChart({symbol}:{symbol:string}){
@@ -57,15 +67,17 @@ export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt}:{sy
  const saved=useWatchlist().includes(symbol),[message,setMessage]=useState("");
  const current=q?.status==="current"?q:null;
  const price=current?.price??row?.price??close?.price??q?.price??null;
- const change=current&&current.previousClose!==null?current.price-current.previousClose:row?.change??close?.change??null;
- const move=current?.changePercent??row?.percentChange??close?.changePercent??null;
+ const change=current?(current.previousClose===null?null:current.price-current.previousClose):row?.change??close?.change??null;
+ const move=current?current.changePercent:row?.percentChange??close?.changePercent??null;
  const source=current?snap?.source??current.feed:row?rankingSource:close?"Completed session":q?"Last observed quote":null;
  const at=current?.asOf??row?.observationAt??(row?rankingAt:null)??close?.date??q?.asOf;
- const name=row?.name&&row.name!==symbol?row.name:identity.name;
- const volume=snap?.dailyBar?.volume??row?.volume;
+ const name=row?.name&&row.name!==symbol?row.name:identity.name==="NVIDIA"&&symbol==="NVDA"?"NVIDIA Corporation":identity.name;
+ const volume=snap?.dailyBar?.volume??row?.volume??close?.volume;
  const averageBars=(research?.bars??[]).slice(-30);
  const avg=averageBars.length===30&&averageBars.every(b=>Number.isFinite(b.volume)&&b.volume>=0)?averageBars.reduce((sum,b)=>sum+b.volume,0)/30:null;
  const relative=row?.facts?.relativeVolume?.status==="ok"?row.facts.relativeVolume.value:risk?.relativeVolume??null;
+ const fallbackWindows=previewWindowMoves(risk?.minuteBars??[],risk?.minuteAsOf);
+ const windowValues={...fallbackWindows,...windows};
  const cap=row?.facts?.sharesOutstanding?.status==="ok"&&row.facts.sharesOutstanding.value!=null&&price!==null?row.facts.sharesOutstanding.value*price:null;
  const size=cap===null?"—":cap<50e6?"Tiny":cap<300e6?"Micro":cap<2e9?"Small":cap<10e9?"Mid":"Large";
  const money=(v:number|null|undefined)=>v==null||!Number.isFinite(v)?"—":format(v);
@@ -78,7 +90,7 @@ export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt}:{sy
   <dl className="mover-quote-stats"><div title={activeBook?.asOf??"Current quote unavailable"}><dt>Bid × Ask</dt><dd>{money(activeBook?.bid)} × {money(activeBook?.ask)}</dd></div><div><dt>Spread</dt><dd>{money(activeBook?.spread)}{activeBook?.spreadPercent!=null?" ("+activeBook.spreadPercent.toFixed(2)+"%)":""}</dd></div><div><dt>Volume</dt><dd>{compact(volume)}</dd></div><div title="Average of 30 completed daily bars, if available"><dt>Avg Vol (30D)</dt><dd>{compact(avg)}</dd></div></dl>
  </section>
  <section className="mover-metrics" aria-label="Selected company movement and risk">
-  {moverWindows.filter(([n])=>![5,30,60].includes(n)).map(([n,label])=><div key={n} className="mover-metric" data-tone={tone(windows?.[n])}><span>{label}</span><strong>{percent(windows?.[n])}</strong></div>)}
+  {moverWindows.filter(([n])=>![5,30,60].includes(n)).map(([n,label])=><div key={n} className="mover-metric" data-tone={tone(windowValues[n])} title={windows?.[n]!==undefined?"Mover ranking window":fallbackWindows[n]!==undefined?(risk?.minuteSource??"Closed minute observations")+" · "+timestamp(risk?.minuteAsOf):"Same-session minute data unavailable"}><span>{label}</span><strong>{percent(windowValues[n])}</strong></div>)}
   <div className="mover-metric"><span>Vol vs Normal</span><strong>{relative===null?"—":relative.toFixed(2)+"×"}</strong></div><div className="mover-metric"><span>Size</span><strong>{size}</strong></div><div className="mover-metric" title="No validated relative-strength Y metric"><span>Y (Rel. Strength)</span><strong>—</strong></div><div className="mover-metric mover-risk-metric" title="Only C and F are confirmed warnings; B is not used"><span>Risks ⓘ</span><small>C: {riskLabel(risk?.flags.C)} · F: {riskLabel(risk?.flags.F)}</small></div>
  </section>
  <div className="mover-chart-slot"><MoverChart symbol={symbol}/></div>
