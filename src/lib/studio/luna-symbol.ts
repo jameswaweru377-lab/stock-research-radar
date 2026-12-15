@@ -22,7 +22,7 @@ export function lunaNotesFor(reports:unknown,symbol:string,limit=3):LunaStockNot
  if(!Array.isArray(reports)||!symbolPattern.test(symbol))return [];
  const out:LunaStockNote[]=[];
  for(const raw of reports as Partial<LunaReport>[]){
-  if(!raw||typeof raw!=='object'||!Array.isArray(raw.symbols)||!raw.symbols.includes(symbol)||typeof raw.key!=='string'||!stamp(raw.publishedAt)||!stamp(raw.generatedAt))continue;
+  if(!raw||typeof raw!=='object'||raw.source==='why-moving'||!Array.isArray(raw.symbols)||!raw.symbols.includes(symbol)||typeof raw.key!=='string'||!stamp(raw.publishedAt)||!stamp(raw.generatedAt))continue;
   const grouped=raw.symbols.length>1&&(raw.kind==='verification'||Array.isArray(raw.memberKeys));
   const impact=lineFor(raw.impact,symbol,grouped),risk=lineFor(raw.risk,symbol,grouped),question=lineFor(raw.question,symbol,grouped);
   if(!impact&&!risk&&!question)continue;

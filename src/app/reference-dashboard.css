@@ -435,3 +435,11 @@ section.mover-trade-check [data-spread-tone] small{color:inherit;font-size:12px;
 /* Check this trade: small print sits at the bottom of its card */
 section.mover-trade-check [class*="tiny"]{font-size:10.5px!important;line-height:1.2;margin:auto 0 0;white-space:nowrap;color:var(--sub)}
 section.mover-trade-check [class*="summaries"]>[class*="card"]>[class*="big"]{margin-top:2px}
+/* Why is it moving */
+.mover-why{grid-column:1/-1;padding:10px 14px}
+.mover-why-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px}
+.mover-why-bar .muted{flex:1;min-width:160px;font-size:12px}
+.mover-why-bar button{padding:5px 14px;border-radius:6px;border:1px solid var(--accent);background:transparent;color:var(--accent);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.mover-why-bar button:disabled{opacity:.6;cursor:progress}
+.mover-why-answer{margin-top:8px;display:grid;gap:4px;font-size:13px}.mover-why-answer p{margin:0}
+.mover-why-answer details{font-size:12px}.mover-why-answer ul{margin:6px 0 0;padding-left:16px;display:grid;gap:3px}

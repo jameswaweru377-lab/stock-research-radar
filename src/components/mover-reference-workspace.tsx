@@ -8,6 +8,7 @@ import {useDisplayQuotes} from "./use-display-quotes";
 import {useSymbolResearch,symbolIdentity,symbolFacts,SymbolFacts,PerformanceChips,UpcomingEarnings} from "./symbol-research";
 import {useCopilotReading} from "./copilot/trade-check";
 import {RadarPriceChart} from "./radar-price-chart";
+import {WhyMovingCard} from "./why-moving-card";
 import {withLiveTick} from "../lib/market/live-tick";
 import {formatFact} from "../lib/facts/format";
 import {useMoveShapes} from "./use-move-shapes";
@@ -134,6 +135,7 @@ export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt}:{sy
   <div className="mover-instrument-price"><div><strong>{money(price)}</strong><span className="mover-price-change" data-tone={tone(move)}>{change===null?"":(change>0?"+":change<0?"−":"")+money(Math.abs(change))+" "}{percent(move)}</span></div><small>{timestamp(at)} · {source??"Price unavailable"}{current?.priceKind==="indicative-midpoint"?" · Indicative":""}</small>{shape&&<span className="steady-score shape-box mover-shape-tag" data-kind={shape.kind} title={shape.note}><small>{shape.label}</small></span>}</div>
   <dl className="mover-quote-stats"><div title={activeBook?.asOf??"Current quote unavailable"}><dt>Bid × Ask</dt><dd>{money(activeBook?.bid)} × {money(activeBook?.ask)}</dd></div><div><dt>Spread</dt><dd data-spread={activeBook?.spreadPercent!=null&&activeBook.spreadPercent>=2?"wide":undefined}>{money(activeBook?.spread)}{activeBook?.spreadPercent!=null?" ("+activeBook.spreadPercent.toFixed(2)+"%)":""}{activeBook?.spreadPercent!=null&&activeBook.spreadPercent>=2&&<small className="mover-wide-spread" title="The gap between the buy and sell price is large, so you would likely pay or lose a lot just to get in and out.">Wide spread</small>}</dd></div><div><dt>Volume</dt><dd>{compact(volume)}</dd></div><div title="Average of 30 completed daily bars, if available"><dt>Avg Vol (30D)</dt><dd>{compact(avg)}</dd></div></dl>
  </section>
+ <WhyMovingCard symbol={symbol}/>
  <section className="mover-metrics" aria-label="Selected company movement and risk" data-vs-market={yValue===null?undefined:yValue.toFixed(2)}>
   {moverWindows.filter(([n])=>![5,30,60].includes(n)).map(([n,label])=><div key={n} className="mover-metric" data-tone={tone(windowValues[n])} title={windows?.[n]!==undefined?"Mover ranking window":fallbackWindows[n]!==undefined?(risk?.minuteSource??"Closed minute observations")+" · "+timestamp(risk?.minuteAsOf):"Same-session minute data unavailable"}><span>{label}</span><strong>{percent(windowValues[n])}</strong></div>)}
   <div className="mover-metric mover-metric-center"><span>Vol vs Normal</span><strong>{relative===null?"—":relative.toFixed(2)+"×"}</strong></div><div className="mover-metric"><span>Size</span><strong>{size}</strong></div><div className="mover-metric mover-risk-metric" title="Only C and F are confirmed warnings; B is not used"><span>Risks ⓘ</span><small>B: Research only<br/>C: {riskLabel(risk?.flags.C)} · F: {riskLabel(risk?.flags.F)}</small></div>

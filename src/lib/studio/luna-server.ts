@@ -8,7 +8,7 @@ import {secFilingEvents} from './luna-sec-events';
 import {verificationCandidates,rankedVerificationScope,groupVerificationCandidates} from './luna-verification';
 import type {StudioSnapshot,NewsEvidence} from './types';
 export function lunaEnabled(){return process.env.RADAR_PRIVATE_SITE_ENABLED==='true'&&process.env.RADAR_LUNA_ENABLED==='true'&&!!process.env.OPENAI_API_KEY}
-async function rpc(name:string,body:Record<string,unknown>={}){
+export async function rpc(name:string,body:Record<string,unknown>={}){
   const cfg=dailyReportConfig();if(!cfg)throw Error('AI budget store unavailable');
   const r=await fetch(cfg.url+'/rest/v1/rpc/radar_luna_'+name,{method:'POST',headers:{apikey:cfg.publishableKey,'Content-Type':'application/json'},body:JSON.stringify({...body,p_token:cfg.token}),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)});
   if(!r.ok)throw Error('AI budget store unavailable');const text=await r.text();if(text.length>250000)throw Error('Oversized response');return JSON.parse(text) as unknown;

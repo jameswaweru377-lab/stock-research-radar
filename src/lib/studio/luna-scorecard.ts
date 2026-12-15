@@ -33,7 +33,7 @@ export function gradeLunaReviews(reviews:ScoredReview[],bars:Record<string,Daily
  const spy=new Map((bars.SPY??[]).map(b=>[b.date,b.close]));
  const seen=new Set<string>(),rows:GradedRow[]=[];
  let observations=0,pending=0,noData=0;
- const unique=reviews.filter(r=>r&&typeof r.key==='string'&&Array.isArray(r.symbols)&&!seen.has(r.key)&&(seen.add(r.key),true));
+ const unique=reviews.filter(r=>r&&r.source!=='why-moving'&&typeof r.key==='string'&&Array.isArray(r.symbols)&&!seen.has(r.key)&&(seen.add(r.key),true));
  for(const r of unique){
   const day=eventDate(r.publishedAt);if(!day)continue;
   for(const symbol of r.symbols.slice(0,5)){

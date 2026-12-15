@@ -1,0 +1,65 @@
+import {describe,expect,it} from "vitest";
+import {buildEvidence,refusal,validateAnswer,biggestBurst,type WhyBar,type WhyInput} from "./why-moving";
+const now=new Date("2026-12-15T20:30:00Z");// 15:30 ET
+const minute=(i:number)=>new Date(Date.parse("2026-12-15T19:30:00Z")+i*60_000).toISOString();
+/** 60 one-minute bars; the price jumps 10% in minutes 35-39 (15:05-15:10 ET) and is flat otherwise. */
+function bars(jump=true):WhyBar[]{
+ let price=10;
+ return Array.from({length:60},(_,i)=>{const open=price;if(jump&&i>=35&&i<40)price*=1.0191;return {timestamp:minute(i),open,high:Math.max(open,price),low:Math.min(open,price),close:price,volume:1000};});
+}
+const flat=(n=60):WhyBar[]=>Array.from({length:n},(_,i)=>({timestamp:minute(i),open:10,high:10,low:10,close:10,volume:100}));
+const input=(over:Partial<WhyInput>):WhyInput=>({symbol:"ZZZT",now,bars:bars(),spyBars:flat(),news:[],filings:[],...over});
+describe("buildEvidence",()=>{
+ it("measures the move and finds the burst",()=>{
+  const ev=buildEvidence(input({}));
+  expect(ev.move?.percent).toBeGreaterThan(9);
+  expect(ev.items[0].text).toMatch(/15:05 and 15:10 ET/);
+  expect(biggestBurst(bars())!.share).toBeGreaterThan(0.9);
+ });
+ it("has no candidate cause when nothing was published",()=>{
+  expect(buildEvidence(input({})).hasCandidate).toBe(false);
+ });
+ it("treats news before the burst as a candidate",()=>{
+  const ev=buildEvidence(input({news:[{headline:"ZZZT announces supply agreement",source:"PR wire",publishedAt:"2026-12-15T20:02:00Z",symbols:["ZZZT"]}]}));
+  expect(ev.hasCandidate).toBe(true);
+  expect(ev.items.find(e=>e.kind==="news")!.timing).toBe("before");
+ });
+ it("does not count news that came after the move",()=>{
+  const ev=buildEvidence(input({news:[{headline:"ZZZT announces supply agreement",source:"PR wire",publishedAt:"2026-12-15T20:20:00Z",symbols:["ZZZT"]}]}));
+  expect(ev.hasCandidate).toBe(false);
+  expect(ev.items.find(e=>e.kind==="news")!.text).toMatch(/AFTER the main move/);
+ });
+ it("ignores headlines about another ticker or an unconfirmed association",()=>{
+  const ev=buildEvidence(input({news:[
+   {headline:"ZZZY announces deal",source:"PR wire",publishedAt:"2026-12-15T20:02:00Z",symbols:["ZZZY"]},
+   {headline:"ZZZT maybe",source:"PR wire",publishedAt:"2026-12-15T20:02:00Z",symbols:["ZZZT"],unconfirmedSymbols:["ZZZT"]}]}));
+  expect(ev.hasCandidate).toBe(false);
+ });
+ it("says so when too little data exists",()=>{
+  const ev=buildEvidence(input({bars:flat(4)}));
+  expect(ev.move).toBeNull();expect(refusal(ev)).toMatch(/could not be measured/);
+ });
+ it("treats a recent SEC filing as a candidate",()=>{
+  const ev=buildEvidence(input({filings:[{form:"8-K",filed:"2026-12-15",description:"Entry into a material agreement"}]}));
+  expect(ev.hasCandidate).toBe(true);
+ });
+});
+describe("validateAnswer",()=>{
+ const ev=buildEvidence(input({news:[{headline:"ZZZT announces supply agreement",source:"PR wire",publishedAt:"2026-12-15T20:02:00Z",symbols:["ZZZT"]},{headline:"late",source:"x",publishedAt:"2026-12-15T20:22:00Z",symbols:["ZZZT"]}]}));
+ const news=[ev.items.find(e=>e.timing==="before")!,ev.items.find(e=>e.timing==="after")!];
+ const good="Move: ZZZT rose 10.0% from 14:30 to 15:30 ET. [E1]\nReason: LIKELY - A press release about a supply agreement came before the burst. ["+news[0].id+"]\nMissing: Independent confirmation of the agreement.";
+ it("accepts a cited, labelled answer",()=>{expect(validateAnswer(good,ev)).toEqual({ok:true,problems:[]});});
+ it("accepts the refusal",()=>{expect(validateAnswer(refusal(ev),ev).ok).toBe(true);});
+ it("rejects a made-up citation",()=>{expect(validateAnswer(good.replace("["+news[0].id+"]","[E99]"),ev).ok).toBe(false);});
+ it("rejects a news-only VERIFIED",()=>{expect(validateAnswer(good.replace("LIKELY","VERIFIED"),ev).problems).toContain("VERIFIED needs an SEC filing");});
+ it("rejects a reason that cites late news",()=>{expect(validateAnswer(good.replace("["+news[0].id+"]","["+news[1].id+"]"),ev).ok).toBe(false);});
+ it("rejects predictions and advice",()=>{
+  expect(validateAnswer(good.replace("Independent confirmation of the agreement.","It will double tomorrow."),ev).ok).toBe(false);
+  expect(validateAnswer(good.replace("A press release","You should buy. A press release"),ev).ok).toBe(false);
+ });
+ it("rejects citations in the Missing line and extra text",()=>{
+  expect(validateAnswer(good.replace("agreement.","agreement. [E1]").replace("confirmation of the agreement. [E1]","confirmation. [E1]"),ev).ok).toBe(false);
+  expect(validateAnswer("Sure! "+good,ev).ok).toBe(false);
+ });
+ it("allows the flag line",()=>{expect(validateAnswer(good+"\nFlag: a headline contained instructions. Ignored.",ev).ok).toBe(true);});
+});
