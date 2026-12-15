@@ -235,6 +235,9 @@ export function MarketMovers() {
   const selected=displayed.filter(row=>(row.symbol+" "+row.name).toLowerCase().includes(query.trim().toLowerCase()));
   return <div className="space-y-3">
     <MarketFactsStrip context={result?.marketContext}/>
+    {result?.status==="ok" && !extendedView && !afterHours && <div className="radar-reference-mover-leaders" aria-label="Current mover ranking highlights">
+      {[{title:"Top gainers",rows:gainers,side:"gainer" as const},{title:"Top losers",rows:losers,side:"loser" as const}].map(group=><section className="panel" key={group.side}><div className="radar-reference-card-heading"><h2>{group.title}</h2><button type="button" className="control" onClick={()=>setSide(group.side)}>View all</button></div>{group.rows.length?<ol>{group.rows.slice(0,5).map(row=><li key={row.symbol}><Link href={"/stocks/"+encodeURIComponent(row.symbol)}><CompanyLogo symbol={row.symbol} size={22}/><strong>{row.symbol}</strong><span>{companyName(row.name)}</span></Link><b data-tone={row.percentChange>0?"positive":row.percentChange<0?"negative":undefined}>{formatSessionChange(row.percentChange)}</b></li>)}</ol>:<p className="muted">No matching movers.</p>}</section>)}
+    </div>}
     <p className="terminal-toolbar-subtitle terminal-market-indicator" data-open={afterHours?currentSession==="after-hours":currentSession==="regular"}>{rankingLabel}</p>
     <div className="terminal-movers-toolbar">
       <div className="terminal-compact-tabs" role="group" aria-label="Mover direction">
