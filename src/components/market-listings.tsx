@@ -70,7 +70,7 @@ export function MarketListingsView({sort,filters=defaultListingFilters,sectors=[
       <td>{row.session?.volume!=null?volume.format(row.session.volume):daily?.volume!=null?volume.format(daily.volume):"Unavailable"}</td>
       {showRelative&&<td>{row.facts?.relativeVolume?formatFact(row.facts.relativeVolume):row.session?.relativeVolume!=null?row.session.relativeVolume.toFixed(2)+"×":"Unavailable"}</td>}
       <td title={factProvenance(row.facts?.dollarVolume)}>{formatFact(row.facts?.dollarVolume)}</td>{showCap&&<td title={row.marketCapAsOf?"Estimated from SEC shares reported "+row.marketCapAsOf:undefined}>{row.etf?"—":row.marketCap!=null&&(currency==="USD"||rate)?capFormat.format(currency==="USD"?row.marketCap:row.marketCap*rate!.rate):"Unavailable"}</td>}
-      {showSector&&<td><span className="markets-sector-chip">{row.etf?"ETF":row.sector??"Unavailable"}</span></td>}
+      {showSector&&<td><span className="markets-sector-chip" title={row.etf?"Exchange directory ETF classification":row.sector?"Saved issuer sector classification":"Verified sector classification unavailable"}>{row.etf?"ETF":row.sector??"Unavailable"}</span></td>}
       {showTrend&&<td><MarketsTrend symbol={row.symbol} points={row.session?.sparkline}/></td>}
       <td className="terminal-market-action-cell">{normalizeSymbol(row.symbol)?<Link href={"/chart/"+encodeURIComponent(row.symbol)} prefetch={false} className="terminal-market-trade radar-market-chart-link" aria-label={"Full chart "+row.symbol} title="Full chart"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M3 3v18h18M6 16l5-6 4 3 6-8"/></svg></Link>:null}</td>
     </MarketSymbolRow>;

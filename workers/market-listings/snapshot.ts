@@ -1,5 +1,8 @@
 import {averageDailyVolume,relativeVolume} from "../../src/lib/facts";
 import {enrichSavedRows} from "./enrich";
+import {readFundamentals} from "./fundamentals";
+import {screenFundamentals} from "../../src/lib/market/sec-fundamentals";
+import {heldBack} from "../../src/lib/market/sec-data-check";
 import {parseExchangeDirectory} from "../../src/lib/market/exchange-directory";
 import {normalizeDailyBars} from "../../src/lib/studio/daily-bars";
 import {lastCompletedSipSession,previousMarketSessionDate} from "../../src/lib/studio/market-session";
@@ -53,6 +56,7 @@ export async function buildSnapshot(env:Env,now=new Date(),fetcher:typeof fetch=
  const directory=parseExchangeDirectory(await file("nasdaqlisted.txt"),await file("otherlisted.txt"));
  if(directory.length>maxRows)throw Error("Directory exceeds safe size");
  const {catalog,financial,financialAvailable}=await metadata(env,fetcher,now);
+ const fundamentals=bucket?await readFundamentals(bucket).catch(()=>null):null;
  const associations=new Map(catalog.map(r=>[r.symbol,r]));const sectors=new Map(researchProfiles.map(r=>[r.symbol,r.sector]));
  const directoryMap=new Map(directory.map(r=>[r.symbol,r]));
  if(directoryMap.size>maxRows)throw Error("Combined directory exceeds safe size");
@@ -61,7 +65,9 @@ export async function buildSnapshot(env:Env,now=new Date(),fetcher:typeof fetch=
  const makeRow=(listing:MarketListing,sessionData?:MarketListing["session"],metrics?:SnapshotRow["screen"]["metrics"]):SnapshotRow=>{
   const assoc=associations.get(listing.symbol);const issuer=assoc?financial.get(assoc.cik):undefined;
   const sector=listing.etf?"ETF":sectors.get(listing.symbol)??discoveredSector(issuer?.sic??"")??undefined;
-  return {...listing,sector,session:sessionData,screen:{symbol:listing.symbol,name:listing.name,exchange:listing.exchange,cik:assoc?.cik??"",status:sessionData?.change!=null?"ok":"unavailable",latestClose:sessionData?.close??null,retrievedAt:sessionData?nowIso:null,returnPercent:sessionData?.change??null,relativePercentPoints:sessionData?.change!=null&&benchmarkReturn!==null?sessionData.change-benchmarkReturn:null,reason:sessionData?null:"No completed-session SIP observation",metrics,financial:issuer?.status==="verified"||issuer?.status==="incomplete"?issuer:undefined}};
+  const facts=fundamentals&&!listing.etf&&!heldBack(fundamentals.checks?.[listing.symbol])?screenFundamentals(fundamentals.byTicker[listing.symbol],fundamentals.fiscalYear,sessionData?.close??null,fundamentals.quarter??null):undefined;
+  const cap=facts?.marketCap;
+  return {...listing,sector,...(cap!=null&&Number.isFinite(cap)&&cap>0?{marketCap:cap,marketCapAsOf:fundamentals?.fiscalYear}:{}),session:sessionData,screen:{symbol:listing.symbol,name:listing.name,exchange:listing.exchange,cik:assoc?.cik??"",status:sessionData?.change!=null?"ok":"unavailable",latestClose:sessionData?.close??null,retrievedAt:sessionData?nowIso:null,returnPercent:sessionData?.change??null,relativePercentPoints:sessionData?.change!=null&&benchmarkReturn!==null?sessionData.change-benchmarkReturn:null,reason:sessionData?null:"No completed-session SIP observation",metrics,financial:issuer?.status==="verified"||issuer?.status==="incomplete"?issuer:undefined}};
  };
  const eligible=[...directoryMap.values()].filter(r=>/^[A-Z][A-Z0-9.-]{0,14}$/.test(r.symbol));
  const batchSize=250;

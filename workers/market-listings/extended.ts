@@ -35,6 +35,7 @@ export async function readExtended(bucket:SnapshotBucket,params:URLSearchParams)
  // Join only the saved bounded catalog, never request market-wide provider data here. Older phase files did not store listing metadata.
  if(params.has("kind")||params.has("sector")||params.has("cap")){
   const catalog=await readRegularCatalog(bucket);
+  if(!catalog)return null;
   if(catalog){const bySymbol=new Map(catalog.rows.map(row=>[row.symbol,row]));file.rows=file.rows.flatMap(row=>{const known=bySymbol.get(row.symbol);return known?[{...row,etf:known.etf===true,sector:known.sector,marketCap:known.marketCap,sparkline:known.session?.sparkline}]:[]});file.orders=rankedOrders(file.rows);file.sectors=[...new Set(catalog.rows.flatMap(row=>row.sector&&!row.etf?[row.sector]:[]))].sort();}
  }
  return extendedPage(file,params);

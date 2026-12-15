@@ -66,7 +66,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
   }
   if(isPhase(mode)){
     const data=await readExtendedPage(mode,raw);
-    return <div className="terminal-markets space-y-3"><MarketsReferenceHeading initialTime={now.valueOf()}/><MarketsReferenceBenchmarks total={data?.total}/><ExtendedListings phase={mode} data={data} raw={raw}/></div>;
+    return <div className="terminal-markets space-y-3"><MarketsReferenceHeading initialTime={now.valueOf()}/><MarketsReferenceBenchmarks/><ExtendedListings phase={mode} data={data} raw={raw}/></div>;
   }
   const hasScreen = raw.mode === "history" || raw.list || raw.view || raw.sort || raw.exchange;
   if (!hasScreen) {
