@@ -59,7 +59,7 @@ it("upgrades the already-published v1 snapshot atomically without calling any pr
  const before=await readSnapshot(f.bucket,new URLSearchParams({page:"1"}));
  const upgraded=await upgradeSnapshotIndex(f.bucket,f.head());
  expect(upgraded).toMatchObject({stored:true,meta:{session:meta.session,generatedAt:meta.generatedAt}});
- expect(f.head().customMetadata?.indexVersion).toBe("2");
+ expect(f.head().customMetadata?.indexVersion).toBe("3");
  expect(await readSnapshot(f.bucket,new URLSearchParams({page:"1"}))).toEqual(before);
  expect(await readSnapshot(f.bucket,new URLSearchParams({peer:"X0"}))).toMatchObject({rows:[{symbol:"X0",session:{close:100}}]});
 });
@@ -97,4 +97,13 @@ it("reads the background-ranked movers from one bounded slice",async()=>{
  expect(result&&"rows" in result&&result.rows).toHaveLength(20);
  expect(f.bucket.get).toHaveBeenCalledTimes(2);
  expect(f.transferred()).toBeLessThan(24000);
+});
+
+it("serves only explicitly classified ETFs from a dedicated bounded subset",async()=>{
+ const sample=rows.map((row,i)=>i<32?{...row,etf:true,session:{...row.session!,change:i}}:row);
+ const f=bucketFixture(encodeSnapshot(meta,sample));
+ expect(await readSnapshot(f.bucket,new URLSearchParams({mode:"etfs"}))).toMatchObject({etfVersion:1,etfTotal:32,matches:32,pages:2,rows:[...Array.from({length:30},(_,i)=>expect.objectContaining({symbol:"X"+(31-i),etf:true}))]});
+ expect(f.bucket.get).toHaveBeenCalledTimes(2);expect(f.transferred()).toBeLessThan(24000);
+ expect(await readSnapshot(f.bucket,new URLSearchParams({mode:"etfs",q:"X31"}))).toMatchObject({matches:1,rows:[{symbol:"X31",etf:true}]});
+ expect(await readSnapshot(f.bucket,new URLSearchParams({mode:"etfs",q:"X100"}))).toMatchObject({matches:0,rows:[]});
 });

@@ -1,6 +1,7 @@
 import {gzipSync,gunzipSync} from "node:zlib";
 import {MARKET_PAGE_SIZE,pageMarketListings,parseListingSort,defaultListingSort,parseListingFilters,listingFilterParams} from "../../src/lib/market/listing-browser";
 import {screenMarket,parseMarketQuery} from "../../src/lib/studio/market-screener";
+import type {MarketListing} from "../../src/lib/market/listing-browser";
 import type {SnapshotMeta,SnapshotRow,SnapshotSymbolRow} from "../../src/lib/market/listing-snapshot";
 import type {SecListingAssociation} from "../../src/lib/sec/discovery-catalog-data";
 import {screenFundamentals,type SecFundamentalsFile} from "../../src/lib/market/sec-fundamentals";
@@ -12,9 +13,9 @@ type Head={etag:string;size:number;customMetadata?:Record<string,string>};
 type Body=Head&{arrayBuffer?:()=>Promise<ArrayBuffer>};
 export interface SnapshotBucket{head(key:string):Promise<Head|null>;get(key:string,options:{range:{offset:number;length:number};onlyIf:{etagMatches:string}}):Promise<Body|null>;put(key:string,body:Uint8Array,options:{customMetadata:Record<string,string>;onlyIf:{etagMatches:string}|{etagDoesNotMatch:string}}):Promise<Head|null>}
 type Range=[number,number];
-type Index={meta:SnapshotMeta;pages:Range[];all:Range;lookup?:Range[];peers?:Record<string,Range>;movers?:{gainers:Range;losers:Range}};
+type Index={meta:SnapshotMeta;pages:Range[];all:Range;etfs?:Range;lookup?:Range[];peers?:Record<string,Range>;movers?:{gainers:Range;losers:Range}};
 const shardCount=256;
-export const snapshotIndexVersion="2";
+export const snapshotIndexVersion="3";
 function shard(symbol:string){let h=2166136261;for(const c of symbol)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)%shardCount;}
 const symbolPattern=/^[A-Z][A-Z0-9.-]{0,14}$/;
 const compress=(data:unknown)=>gzipSync(JSON.stringify(data));
@@ -26,6 +27,8 @@ export function encodeSnapshot(meta:SnapshotMeta,rows:SnapshotRow[]){
  const add=(value:unknown):Range=>{const bytes=compress(value),range:Range=[offset,bytes.length];data.push(bytes);offset+=bytes.length;return range;};
  const pages:Range[]=[];for(let i=0;i<rows.length;i+=MARKET_PAGE_SIZE)pages.push(add(rows.slice(i,i+MARKET_PAGE_SIZE).map(listing)));
  const all=add(rows);
+ // Dedicated compact ETF subset, built during publication. Never inflate the full catalog for ETF queries.
+ const etfs=add(rows.filter(row=>row.etf===true).map(({symbol,name,exchange,session})=>({symbol,name,exchange,etf:true,session:session?{date:session.date,close:session.close,change:session.change,volume:session.volume,relativeVolume:session.relativeVolume}:undefined} satisfies MarketListing)));
  // Construct during publication, not on a symbol request. Each shard contains
  // at most a fraction of the catalog; sector cards contain at most 9 records.
  const shards=Array.from({length:shardCount},()=>[] as SnapshotSymbolRow[]);
@@ -40,7 +43,7 @@ export function encodeSnapshot(meta:SnapshotMeta,rows:SnapshotRow[]){
  }
  const lookup=shards.map(add),peers=Object.fromEntries([...sectors].map(([sector,group])=>[sector,add(group)]));
  const movers={gainers:add(rows.filter(r=>(r.session?.change??0)>0).sort((a,b)=>b.session!.change!-a.session!.change!||a.symbol.localeCompare(b.symbol)).slice(0,20).map(listing)),losers:add(rows.filter(r=>(r.session?.change??0)<0).sort((a,b)=>a.session!.change!-b.session!.change!||a.symbol.localeCompare(b.symbol)).slice(0,20).map(listing))};
- const index=compress({meta,pages,all,lookup,peers,movers} satisfies Index);
+ const index=compress({meta,pages,all,etfs,lookup,peers,movers} satisfies Index);
  const bytes=Buffer.concat([index,...data]);if(bytes.length>maxObject)throw Error("Snapshot exceeds size limit");
  return {bytes,metadata:{session:meta.session,indexBytes:String(index.length),indexVersion:snapshotIndexVersion,generatedAt:meta.generatedAt,total:String(meta.total),covered:String(meta.covered)}};
 }
@@ -91,6 +94,13 @@ export async function repairSnapshotAssociations(bucket:SnapshotBucket,head:Head
 export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,secEnabled=true,fundamentals:SecFundamentalsFile|null=null){
  const head=await readHead(bucket);if(!head)return null;
  const {index,read}=await readIndex(bucket,head),{meta,pages,all}=index;
+ if(params.get("mode")==="etfs"){
+  if(!index.etfs)return null;
+  const rows=await read<MarketListing[]>(index.etfs);
+  const sort=parseListingSort(params.get("by")??"change",params.get("dir"));
+  const result=pageMarketListings(rows,params.get("q")??"",Number(params.get("page")??1),sort);
+  return {...meta,etfVersion:1 as const,etfTotal:rows.length,rows:result.rows,page:result.page,pages:result.pages,matches:result.total};
+ }
  if(params.get("mode")==="movers"){
   const side=params.get("side");if(side!=="gainers"&&side!=="losers"||!index.movers)return null;
   const rows=await read<SnapshotSymbolRow[]>(index.movers[side]);return {...meta,rows,page:1,pages:1,matches:rows.length};

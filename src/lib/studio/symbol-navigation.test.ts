@@ -112,6 +112,9 @@ describe("every symbol link and reviewed chart exception",()=>{
   "src/components/paper-results.tsx": [
     "/stocks/"
   ],
+  "src/components/ranked-etfs.tsx": [
+    "/stocks/"
+  ],
   "src/components/ranked-sidebar.tsx": [
     "/chart/"
   ],
@@ -131,6 +134,7 @@ describe("every symbol link and reviewed chart exception",()=>{
     "/stocks/"
   ],
   "src/components/site-shell.tsx": [
+    "/chart/",
     "/chart/"
   ],
   "src/components/momentum-leaders.tsx": [

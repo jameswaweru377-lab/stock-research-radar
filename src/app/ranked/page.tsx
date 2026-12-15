@@ -6,10 +6,11 @@ import {CurrencyAmount} from "@/components/currency";
 import {WatchlistButton} from "@/components/watchlist-button";
 import {SinceNotes} from "@/components/since-notes";
 import {PagePurpose,purposes} from "@/components/page-purpose";
-import {readMomentumLeaders,readQualityList,readRankedTrack} from "@/lib/market/listing-snapshot.server";
+import {readMomentumLeaders,readQualityList,readRankedTrack,readEtfListings} from "@/lib/market/listing-snapshot.server";
 import {MomentumLeaders} from "@/components/momentum-leaders";
 import {RankedTrackCard} from "@/components/ranked-track-card";
-import {RANKED_PAGE_SIZE,parseRankedQuery,rankedPage,type RankedQuery,type RankedSort} from "@/lib/market/ranked-list";
+import {RANKED_PAGE_SIZE,parseRankedQuery,rankedPage,rankedIndustryLabel,type RankedQuery,type RankedSort} from "@/lib/market/ranked-list";
+import {RankedEtfs,parseEtfQuery} from "@/components/ranked-etfs";
 import {RankedControls} from "@/components/ranked-controls";
 import "./ranked-reference.css";
 
@@ -29,7 +30,9 @@ function href(q:RankedQuery,changes:Partial<RankedQuery>){
 }
 export default async function RankedPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
  const raw=await searchParams;
- const rising=(Array.isArray(raw.view)?raw.view[0]:raw.view)==="rising";
+ const selectedView=Array.isArray(raw.view)?raw.view[0]:raw.view;
+ if(selectedView==="etfs"){const query=parseEtfQuery(raw);return <RankedEtfs query={query} snapshot={await readEtfListings(query.q,query.page,query.sort)}/>;}
+ const rising=selectedView==="rising";
  const q=parseRankedQuery(raw);
  const [data,track,leaders]=await Promise.all([rising?null:readQualityList(),rising?null:readRankedTrack(),readMomentumLeaders()]);
  const steady=new Set(leaders?.rows.map(r=>r.symbol)??[]);
@@ -66,7 +69,7 @@ export default async function RankedPage({searchParams}:{searchParams:Promise<Re
     <div><small>Avg. Quality Rank</small><strong>{avgScore===null?"—":Math.round(avgScore)}/100</strong></div><em className="rk-kpi-note">as of {day(data.asof)}</em></div>
   </div>}
   <div className="rk-tabs-row">
-   <div className="rk-tabs" role="tablist" aria-label="Ranked views"><Link prefetch={false} role="tab" aria-selected="true" href="/ranked">Companies</Link><span role="tab" aria-selected="false" aria-disabled="true" title="ETFs are not ranked yet">ETFs</span></div>
+   <div className="rk-tabs" role="tablist" aria-label="Ranked views"><Link prefetch={false} role="tab" aria-selected="true" href="/ranked">Companies</Link><Link prefetch={false} role="tab" aria-selected="false" href="/ranked?view=etfs">ETFs</Link></div>
    <div className="rk-periods" role="group" aria-label="Period" title="The list shows the last day. More periods come later.">{["1D","1W","1M","3M","YTD","1Y"].map(l=><button key={l} type="button" aria-pressed={l==="1D"} aria-disabled={l!=="1D"||undefined} tabIndex={l==="1D"?0:-1}>{l}</button>)}</div>
   </div>
   <RankedControls query={q} industries={view?.industries??[]}/>
@@ -80,7 +83,7 @@ export default async function RankedPage({searchParams}:{searchParams:Promise<Re
     <tbody>{view.rows.map(r=><tr key={r.symbol}>
      <td><span className="rk-rank" data-top={r.position===1||undefined}>{r.position}</span></td>
      <th scope="row"><Link href={"/stocks/"+encodeURIComponent(r.symbol)+"#quality-rank"} prefetch={false} className="rk-company" title={companyName(r.name)} aria-label={r.symbol+" · "+companyName(r.name)}><CompanyLogo symbol={r.symbol} size={30}/><span className="rk-symbol-stack"><b>{r.symbol}</b>{steady.has(r.symbol)&&<span className="rk-ticker rk-rising" title="Also on the Rising steadily list: up 40%+ over 12 months with a steady trend">Rising</span>}</span></Link></th>
-     <td className="rk-industry" title={r.industry}>{r.industry}</td>
+     <td className="rk-industry" title={r.industry}>{rankedIndustryLabel(r.industry)}</td>
      <td className="rk-num rk-strong">{r.price===null?"—":<CurrencyAmount value={r.price}/>}</td>
      <td className="rk-num" data-tone={tone(r.change)}>{pct(r.change)}</td>
      <td className="rk-num"><SinceNotes row={r.since}/></td>
