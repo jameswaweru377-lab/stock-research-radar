@@ -122,7 +122,7 @@ try {
       const drawings=page.getByLabel("Drawing tools menu");
       await drawings.click();await page.getByRole("button",{name:/Select .*trend/i}).click();
       assert.equal(await drawings.evaluate(el=>el.closest("details").open),false);
-      await page.getByRole("button",{name:"Crosshair",exact:true}).click();
+      await page.getByRole("button",{name:"Pan / crosshair",exact:true}).click();
     }
     await capture("default");
     if (viewport.width > 600) {
