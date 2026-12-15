@@ -111,6 +111,19 @@ try {
     assert.equal(await page.getByLabel("Main navigation", { exact: true }).count(), 0);
     assert.equal(await page.locator("#chart-side-panel").count(), 0);
     assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]), [viewport.width, viewport.height]);
+    if(viewport.width>=1101){
+      await page.getByRole("navigation",{name:"Workspace destinations"}).waitFor();
+      const header=page.getByRole("region",{name:"Instrument quote summary"});
+      await header.waitFor();
+      assert.ok(await header.getByText("Last Close",{exact:true}).isVisible());
+      assert.ok(await page.getByRole("button",{name:"Add NVDA to watchlist"}).isVisible());
+      const chartBounds=await page.locator(".radar-chart-plot").first().boundingBox();
+      assert.ok(chartBounds.width>viewport.width*.75&&chartBounds.height>viewport.height*.5,"Chart must remain the dominant workspace");
+      const drawings=page.getByLabel("Drawing tools menu");
+      await drawings.click();await page.getByRole("button",{name:/Select .*trend/i}).click();
+      assert.equal(await drawings.evaluate(el=>el.closest("details").open),false);
+      await page.getByRole("button",{name:"Pan / crosshair",exact:true}).click();
+    }
     await capture("default");
     if (viewport.width > 600) {
       const fullscreen = page.getByRole("button", { name: "Toggle browser fullscreen" });

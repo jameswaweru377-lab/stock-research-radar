@@ -72,11 +72,12 @@ export function SiteShell({children}:{children:React.ReactNode}) {
   };
   if(path==="/login") return <>{children}</>;
   const fullChart=/^\/chart\/(?:crypto\/)?[^/]+$/.test(path);
-  if(fullChart) return <div className="radar-shell" data-market-ui data-chart-shell="true">
+  if(fullChart) {const stockChart=!path.startsWith("/chart/crypto/");return <div className="radar-shell" data-market-ui data-chart-shell="true" data-chart-reference={stockChart||undefined}>
+    {stockChart&&<aside className="chart-reference-nav" aria-label="Chart workspace navigation"><Link href="/" className="chart-reference-brand" aria-label="Stock Research Radar"><svg viewBox="0 0 28 28" fill="currentColor" aria-hidden="true"><rect x="2" y="15" width="5" height="11" rx="1"/><rect x="11" y="8" width="5" height="18" rx="1"/><rect x="20" y="2" width="5" height="24" rx="1"/></svg></Link><nav aria-label="Workspace destinations">{[items[0],items[2],items[3],items[4],{href:"/momentum-radar",label:"Momentum",icon:"momentum"} as const,items[5],items[1]].map(item=><Link key={item.href} href={item.href} aria-current={current(path,item.href)?"page":undefined} title={item.label} prefetch={false}><SideIcon name={item.icon}/><span>{item.label}</span></Link>)}</nav><Link href="/account" className="chart-reference-settings" aria-label="Workspace settings" title="Settings"><SideIcon name="settings"/></Link></aside>}
     <div className="sage-content">
       <main id="content" tabIndex={-1} className="radar-full-chart">{children}</main>
     </div>
-  </div>;
+  </div>;}
   const extraTitles:Record<string,string>={"/account":"Settings","/notifications":"Notifications","/notifications/settings":"Notification settings","/calendar":"Calendar","/watchlist":"Watchlist"};
   // Every page shows its name in the same place: the top bar.
   const title = path==="/market-analysis" || path==="/crypto-markets" ? "Markets" : extraTitles[path] ?? items.find(item => current(path,item.href))?.label;
