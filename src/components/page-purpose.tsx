@@ -1,0 +1,29 @@
+import Link from "next/link";
+
+/** One plain line at the top of a list page: what question it answers, its time frame, who gets in,
+ * and what our pre-registered tests found. Keeps Movers, Momentum and Ranked from looking alike. */
+export type Purpose={title:string;question:string;timeframe:string;entry:string;evidence:string;evidenceTone:"positive"|"neutral"|"negative";others:{href:string;label:string;hint:string}[]};
+
+export const purposes={
+ movers:{title:"Movers",question:"What is moving right now?",timeframe:"Today, including pre-market and after-hours",
+  entry:"Any US stock that moved (warrants, rights and stocks under $1 hidden unless you show them)",
+  evidence:"A live list, not tested as a strategy. One-day jumps in small, loss-making stocks often fall back: check Why and Risks first.",evidenceTone:"neutral",
+  others:[{href:"/momentum-radar",label:"Momentum",hint:"months-long risers"},{href:"/ranked",label:"Ranked",hint:"tested monthly list"}]},
+ momentum:{title:"Momentum",question:"Which strong stocks have risen steadily for months?",timeframe:"3–12 months",
+  entry:"Price $5+, $10M+ traded a day, up 40%+ over 12 months, steady trend, profitable",
+  evidence:"Tested: no advantage after trading costs (2022–2026). A watch list, not a buy list.",evidenceTone:"negative",
+  others:[{href:"/market-movers",label:"Movers",hint:"today's moves"},{href:"/ranked",label:"Ranked",hint:"tested monthly list"}]},
+ ranked:{title:"Ranked",question:"Which profitable companies look best on profit, growth, value and trend?",timeframe:"Updated monthly; held for months",
+  entry:"Profitable US companies with enough trading, ranked on 5 parts",
+  evidence:"Tested: the top 20 beat SPY after trading costs in 2022–2025 and in the months since.",evidenceTone:"positive",
+  others:[{href:"/market-movers",label:"Movers",hint:"today's moves"},{href:"/momentum-radar",label:"Momentum",hint:"months-long risers"}]},
+} satisfies Record<string,Purpose>;
+
+export function PagePurpose({purpose}:{purpose:Purpose}){
+ return <section className="page-purpose" aria-label={"About "+purpose.title}>
+  <h1 className="page-purpose-title">{purpose.title} <span className="page-purpose-question">{purpose.question}</span></h1>
+  <p className="page-purpose-facts"><span><b>Time frame:</b> {purpose.timeframe}</span><span><b>Who gets in:</b> {purpose.entry}</span></p>
+  <p className="page-purpose-evidence" data-tone={purpose.evidenceTone}>{purpose.evidence}</p>
+  <p className="page-purpose-others muted">Other lists: {purpose.others.map((o,i)=><span key={o.href}>{i?" · ":""}<Link prefetch={false} href={o.href}>{o.label}</Link> ({o.hint})</span>)}</p>
+ </section>;
+}

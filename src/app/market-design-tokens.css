@@ -734,3 +734,16 @@
 .since-flag[data-kind="results"] { color:#d29922; }
 .since-flag[data-kind="day"], .since-flag[data-kind="fall"] { color:#e5534b; }
 a.since-flag:hover { text-decoration:underline; }
+.page-purpose { border:1px solid var(--line); border-radius:8px; padding:10px 12px; display:grid; gap:4px; font-size:12px; }
+.page-purpose-title { font-size:15px; font-weight:700; margin:0; }
+.page-purpose-question { font-weight:500; color:var(--muted, #8793a4); margin-left:6px; }
+.page-purpose-facts { display:flex; flex-wrap:wrap; gap:4px 16px; margin:0; }
+.page-purpose-evidence { margin:0; }
+.page-purpose-evidence[data-tone="positive"] { color:var(--positive, #16a36a); }
+.page-purpose-evidence[data-tone="negative"] { color:var(--negative, #dc5360); }
+.page-purpose-others { margin:0; }
+.mover-risks { min-width:9rem; }
+.mover-risks, .mover-why { white-space:normal; }
+.risk-chip { display:inline-block; margin:1px 3px 1px 0; padding:0 6px; border-radius:9px; font-size:10.5px; line-height:16px; border:1px solid currentColor; white-space:nowrap; text-decoration:none; color:#d29922; }
+.risk-chip[data-kind="loss"], .risk-chip[data-kind="sale"], .risk-chip[data-kind="delisting"] { color:#e5534b; }
+a.risk-chip:hover { text-decoration:underline; }

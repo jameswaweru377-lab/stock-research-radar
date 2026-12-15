@@ -89,7 +89,7 @@ export async function buildSnapshot(env:Env,now=new Date(),fetcher:typeof fetch=
  if(!covered||covered<eligible.length*0.4)throw Error("SIP snapshot coverage below 40%");
  rows.sort((a,b)=>(b.session?.volume??-1)-(a.session?.volume??-1)||a.symbol.localeCompare(b.symbol));
  const meta:SnapshotMeta={version:1,session,generatedAt:nowIso,total:rows.length,covered,requests,source:catalog.length?"Nasdaq Trader / SEC associations / Alpaca SIP split-adjusted daily":"Nasdaq Trader / Alpaca SIP split-adjusted daily",benchmarkReturn,financialAvailable,exchanges:[...new Set(rows.map(r=>r.exchange))].sort()};
- const enrichment=await enrichSavedRows(rows,{source:meta.source,asOf:session,session,env,bucket,now,fetcher,wait,budget:7});
+ const enrichment=await enrichSavedRows(rows,{source:meta.source,asOf:session,session,env,bucket,now,fetcher,wait,budget:13});
  meta.marketContext=enrichment.marketContext;meta.requests+=enrichment.requests;
  return {meta,rows};
 }

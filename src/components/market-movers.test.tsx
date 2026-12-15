@@ -1,4 +1,5 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { fact, type SessionFacts } from "../lib/facts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MoversControls, MoversTable } from "./market-movers";
 import { InPlayToday, RiskState } from "./confirmed-risk-observations";
@@ -51,4 +52,26 @@ it("marks active risk observations with a red alert indicator", () => {
   const markup = renderToStaticMarkup(<RiskState value={true}/>);
   expect(markup).toContain('data-state="active"');
   expect(markup).toContain('class="terminal-risk-alert"');
+});
+
+describe("Movers: why it moves and risk notes", () => {
+  it("shows volume versus normal, size, the SEC filing behind the move and risk notes", () => {
+    const stamp = "2026-12-15T15:00:00Z";
+    const facts = {
+      change: fact(40, "percent", "SIP", stamp), volume: fact(900000, "shares", "SIP", stamp), relativeVolume: fact(12.4, "multiple", "SIP", stamp),
+      normalDayVolume: fact(1240, "percent", "SIP", stamp), dollarVolume: fact(2e6, "USD", "SIP", stamp),
+      sharesOutstanding: fact(7_700_000, "shares", "SEC", stamp),
+      risk: { checkedAt: stamp, source: "SEC", lossMaking: true, lossYear: "2025-12-31", delisting: null, reverseSplit: { date: "2026-02-24", ratio: "1-for-5" },
+        recent: [{ form: "8-K", date: "2026-12-15", items: ["1.01"], label: "Agreement", url: "https://www.sec.gov/Archives/edgar/data/1/2/a.htm" }],
+        shareSale: { form: "424B5", date: "2026-12-14", items: [], label: "Share offering prospectus", url: "https://www.sec.gov/b" } },
+    } as unknown as SessionFacts;
+    const markup = renderToStaticMarkup(<MoversTable title="Top gainers" feed="SIP" rows={[{ ...row, symbol: "ESYN", price: 2, facts }]}/>);
+    expect(markup).toContain("Vol. vs normal");
+    expect(markup).toContain("12×");
+    expect(markup).toContain("$15.4M");
+    expect(markup).toContain("tiny");
+    expect(markup).toContain('href="https://www.sec.gov/Archives/edgar/data/1/2/a.htm"');
+    expect(markup).toContain("Agreement ↗");
+    for (const label of ["Loss-making", "Share sale filed 14 Dec", "Reverse split 24 Feb", "Few shares", "Tiny company"]) expect(markup).toContain(label);
+  });
 });

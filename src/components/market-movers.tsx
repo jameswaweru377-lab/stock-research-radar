@@ -5,6 +5,7 @@ import Link from "next/link";
 import {LoadingSkeleton} from "./loading-skeleton";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {formatFact,factProvenance} from "../lib/facts/format";
+import {riskNotes} from "../lib/facts/mover-risk";
 import {MarketFactsStrip,readableAsOf} from "./market-facts-strip";
 import { useCurrency } from "./currency";
 import {formatSessionChange} from "../lib/market/display-session-change";
@@ -15,6 +16,9 @@ import { moverWindows, type MoverWindow } from "../lib/market/mover-windows";
 import type { MarketMover, MarketMoversResult } from "../lib/market/alpaca-movers";
 
 const compact = (value: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
+/** Company size: price × shares the company reported to the SEC (an estimate, not float-adjusted). */
+export const marketCap=(row:MarketMover)=>row.facts?.sharesOutstanding?.status==="ok"&&row.facts.sharesOutstanding.value&&row.price>0?row.facts.sharesOutstanding.value*row.price:null;
+const sizeWord=(cap:number)=>cap<50e6?"tiny":cap<300e6?"micro":cap<2e9?"small":cap<10e9?"mid":"large";
 type ViewState = { result: MarketMoversResult | null; loading: boolean; error: string | null };
 
 const time = (value: string | null) => value ? new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Nairobi", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" }).format(new Date(value)) : "Unavailable";
@@ -58,14 +62,14 @@ export function MoversControls({ query, showSpecial, onQueryChange, onShowSpecia
 // Under each price only the clock time is needed; the date is added when it is not today (Nairobi).
 const rowTime = (value: string) => { const at=new Date(value),day=(d:Date)=>new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",day:"numeric",month:"short"}).format(d); return (day(at)===day(new Date())?"":day(at)+" ")+new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(at); };
 
-type SortKey="symbol"|"price"|"move"|"volume"|"turnover"|MoverWindow;
+type SortKey="symbol"|"price"|"move"|"volume"|"turnover"|"rvol"|"size"|MoverWindow;
 /** Click-to-sort for every column; rows without a value always go last. */
 export function sortMoverRows(rows:MarketMover[],sort:{key:SortKey;dir:"asc"|"desc"}|null){
   if(!sort)return rows;
   const value=(row:MarketMover):number|string|null=>{
     const k=sort.key;
     if(k==="symbol")return row.symbol;
-    const v=k==="price"?row.price:k==="move"?row.percentChange:k==="volume"?row.volume:k==="turnover"?row.turnover:row.windowMoves?.[k];
+    const v=k==="price"?row.price:k==="move"?row.percentChange:k==="volume"?row.volume:k==="turnover"?row.turnover:k==="rvol"?(row.facts?.relativeVolume?.status==="ok"?row.facts.relativeVolume.value:null):k==="size"?marketCap(row):row.windowMoves?.[k];
     return typeof v==="number"&&Number.isFinite(v)?v:null;
   };
   const sign=sort.dir==="asc"?1:-1;
@@ -73,12 +77,21 @@ export function sortMoverRows(rows:MarketMover[],sort:{key:SortKey;dir:"asc"|"de
     return (typeof x==="string"?x.localeCompare(String(y)):x-(y as number))*sign;});
 }
 
+const rvol=(row:MarketMover)=>row.facts?.relativeVolume?.status==="ok"&&row.facts.relativeVolume.value!=null?row.facts.relativeVolume.value:null;
+function whyCell(row:MarketMover){
+  const filings=row.facts?.risk?.recent??[],news=row.facts?.news?.status==="ok"?row.facts.news.links:[];
+  if(!filings.length&&!news.length)return row.facts?.risk||row.facts?.news?.status==="ok"?<span className="muted" title="No SEC filing since the previous trading day and no news found today">No reason found</span>:"—";
+  return <span className="flex flex-col gap-0.5">
+    {filings.slice(0,2).map(f=>f.url?<a key={f.url} className="studio-link" href={f.url} target="_blank" rel="noopener noreferrer" title={f.form+" filed "+f.date+" (SEC)"}>{f.label} ↗</a>:<span key={f.form+f.date}>{f.label}</span>)}
+    {news.slice(0,1).map(item=><a className="studio-link" key={item.url} href={item.url} target="_blank" rel="noreferrer" title={item.title} aria-label={row.symbol+" news: "+item.title}>News ↗</a>)}
+  </span>;
+}
 export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { title: string; rows: MarketMover[]; feed: "IEX" | "SIP"; windowAsOf?: string; windowFeed?: string }) {
   const { format, currency, rate } = useCurrency();
   const shortMoney=(value:number)=>currency!=="KES"?"$"+compact(value):rate?"KSh "+compact(value*rate.rate):format(value);
   const visibleWindows = moverWindows;
   // Filings and news are often not there yet: those two columns appear only once they have something to show.
-  const showShares=rows.some(row=>row.facts?.sharesOutstanding?.status==="ok"),showNews=rows.some(row=>row.facts?.news?.status==="ok");
+  const showFacts=rows.some(row=>row.facts);
   const [sort,setSort]=useState<{key:SortKey;dir:"asc"|"desc"}|null>(null);
   const sorted=useMemo(()=>sortMoverRows(rows,sort),[rows,sort]);
   const header=(key:SortKey,label:string,extra="",title?:string)=>{
@@ -97,7 +110,7 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { tit
       <table className="data-table market-movers-table text-xs">
         <thead><tr><th scope="col">#</th>{header("symbol","Company")}{header("price","Price")}{header("move","Move","","Session change from the ranking feed’s previous close")}
           {visibleWindows.map(([minutes,label])=><Fragment key={minutes}>{header(minutes,label,"text-right")}</Fragment>)}
-          {feed==="IEX"&&<>{header("volume","Vol.","text-right","Shares traded on IEX only")}{header("turnover","Turnover","text-right")}</>}{showShares&&<th scope="col" title="Shares the company reported to the SEC (not float)">Shares</th>}{showNews&&<th scope="col">News</th>}</tr></thead>
+          {feed==="IEX"&&<>{header("volume","Vol.","text-right","Shares traded on IEX only")}{header("turnover","Turnover","text-right")}</>}{showFacts&&<>{header("rvol","Vol. vs normal","text-right","Today's volume compared with the usual volume by this time of day")}{header("size","Size","","Company value: price × shares reported to the SEC (estimate)")}<th scope="col" title="SEC filings since the previous trading day, and today's news">Why</th><th scope="col" title="Warnings from SEC filings and corporate actions. Notes, not advice.">Risks</th></>}</tr></thead>
         <tbody>{sorted.map((row, index) => {
           const move=Number.isFinite(row.percentChange)?row.percentChange:null;
           const observationAt=row.observationAt;
@@ -117,8 +130,11 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { tit
           })}
           {feed==="IEX"&&<><td className="whitespace-nowrap text-right tabular-nums">{row.volume===null?"N/A":compact(row.volume)}</td>
           <td className="whitespace-nowrap text-right tabular-nums" title={row.turnover===null?undefined:format(row.turnover)}>{row.turnover===null?"N/A":shortMoney(row.turnover)}</td></>}
-          {showShares&&<td className="whitespace-nowrap tabular-nums" title={factProvenance(row.facts?.sharesOutstanding)}>{row.facts?.sharesOutstanding?.status==="ok"?formatFact(row.facts.sharesOutstanding):"—"}{row.facts?.sharesOutstanding?.status==="ok"&&row.facts.sharesOutstanding.value!<10_000_000&&<small className="muted block">Few shares</small>}</td>}
-          {showNews&&<td className="whitespace-nowrap" title={factProvenance(row.facts?.news)}>{row.facts?.news?.status!=="ok"?"—":row.facts.news.links.length?row.facts.news.links.slice(0,1).map(item=><a className="studio-link" key={item.url} href={item.url} target="_blank" rel="noreferrer" title={item.title} aria-label={row.symbol+" news: "+item.title}>Read ↗</a>):row.facts.news.value===0?"No news":row.facts.news.value+" stories"}</td>}
+          {showFacts&&<><td className="whitespace-nowrap text-right tabular-nums" title={factProvenance(row.facts?.relativeVolume)} data-tone={rvol(row)!==null&&rvol(row)!>=3?"positive":undefined}>{rvol(row)===null?"—":rvol(row)!.toFixed(rvol(row)!<10?1:0)+"×"}</td>
+          <td className="whitespace-nowrap tabular-nums" title={row.facts?.sharesOutstanding?.status==="ok"?formatFact(row.facts.sharesOutstanding)+" · "+factProvenance(row.facts.sharesOutstanding):undefined}>{(()=>{const cap=marketCap(row);return cap===null?"—":<>{shortMoney(cap)}<small className="muted block">{sizeWord(cap)}</small></>;})()}</td>
+          <td className="mover-why">{whyCell(row)}</td>
+          <td className="mover-risks">{(()=>{const notes=riskNotes(row.facts?.risk,row.facts?.sharesOutstanding?.status==="ok"?row.facts.sharesOutstanding.value:null,marketCap(row));
+            return notes.length?notes.map(n=>n.url?<a key={n.kind} className="risk-chip" data-kind={n.kind} href={n.url} target="_blank" rel="noopener noreferrer" title={n.detail}>{n.label}</a>:<span key={n.kind} className="risk-chip" data-kind={n.kind} title={n.detail}>{n.label}</span>):row.facts?.risk?<span className="muted">None found</span>:"—";})()}</td></>}
         </tr>;})}</tbody>
       </table>
     </div> : <p className="muted p-4 text-sm">No movers match this view. <Link href="/market-analysis">Browse Markets</Link></p>}
