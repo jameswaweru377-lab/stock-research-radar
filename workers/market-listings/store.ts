@@ -15,7 +15,7 @@ export interface SnapshotBucket{head(key:string):Promise<Head|null>;get(key:stri
 type Range=[number,number];
 type Index={meta:SnapshotMeta;pages:Range[];all:Range;etfs?:Range;lookup?:Range[];peers?:Record<string,Range>;movers?:{gainers:Range;losers:Range}};
 const shardCount=256;
-export const snapshotIndexVersion="3";
+export const snapshotIndexVersion="4";
 function shard(symbol:string){let h=2166136261;for(const c of symbol)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)%shardCount;}
 const symbolPattern=/^[A-Z][A-Z0-9.-]{0,14}$/;
 const compress=(data:unknown)=>gzipSync(JSON.stringify(data));
@@ -35,7 +35,7 @@ export function encodeSnapshot(meta:SnapshotMeta,rows:SnapshotRow[]){
  const sectors=new Map<string,SnapshotSymbolRow[]>();
  for(const row of rows){
   if(!symbolPattern.test(row.symbol))continue;
-  const item:SnapshotSymbolRow={...listing(row),...(/^\d{10}$/.test(row.screen.cik)&&row.screen.cik!=="0000000000"?{cik:row.screen.cik}:{})};
+  const item:SnapshotSymbolRow={...listing(row),monthReturn:row.screen.metrics?.monthReturn??null,...(/^\d{10}$/.test(row.screen.cik)&&row.screen.cik!=="0000000000"?{cik:row.screen.cik}:{})};
   shards[shard(row.symbol)].push(item);
   if(row.sector&&!row.etf&&row.session){
    const group=sectors.get(row.sector)??[];group.push(item);group.sort((a,b)=>b.session!.volume-a.session!.volume||a.symbol.localeCompare(b.symbol));if(group.length>9)group.pop();sectors.set(row.sector,group);
@@ -43,7 +43,9 @@ export function encodeSnapshot(meta:SnapshotMeta,rows:SnapshotRow[]){
  }
  const lookup=shards.map(add),peers=Object.fromEntries([...sectors].map(([sector,group])=>[sector,add(group)]));
  const movers={gainers:add(rows.filter(r=>(r.session?.change??0)>0).sort((a,b)=>b.session!.change!-a.session!.change!||a.symbol.localeCompare(b.symbol)).slice(0,20).map(listing)),losers:add(rows.filter(r=>(r.session?.change??0)<0).sort((a,b)=>a.session!.change!-b.session!.change!||a.symbol.localeCompare(b.symbol)).slice(0,20).map(listing))};
- const index=compress({meta:{...meta,sectors:[...new Set(rows.flatMap(row=>row.sector&&!row.etf?[row.sector]:[]))].sort()},pages,all,etfs,lookup,peers,movers} satisfies Index);
+ const breadth={session:meta.session,advancing:0,declining:0,unchanged:0};
+ for(const row of rows){const change=row.session?.change;if(row.etf||row.session?.date!==meta.session||change==null||!Number.isFinite(change))continue;if(change>0)breadth.advancing++;else if(change<0)breadth.declining++;else breadth.unchanged++;}
+ const index=compress({meta:{...meta,breadth,sectors:[...new Set(rows.flatMap(row=>row.sector&&!row.etf?[row.sector]:[]))].sort()},pages,all,etfs,lookup,peers,movers} satisfies Index);
  const bytes=Buffer.concat([index,...data]);if(bytes.length>maxObject)throw Error("Snapshot exceeds size limit");
  return {bytes,metadata:{session:meta.session,indexBytes:String(index.length),indexVersion:snapshotIndexVersion,generatedAt:meta.generatedAt,total:String(meta.total),covered:String(meta.covered)}};
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { NotificationBadge } from "./server-notification-inbox";
+import {OverviewAccountSync} from "./overview-reference";
 import { AccountProfile } from "./account-profile";
 import { CurrencySelector } from "./currency";
 import Link from "next/link";
@@ -74,7 +75,8 @@ export function SiteHeader({title}: {title?: string} = {}) {
   const movers = pathname === "/market-movers";
   const ranked = pathname === "/ranked";
   const markets = pathname === "/market-analysis";
-  const reference = movers || ranked || markets;
+  const overview=pathname==="/";
+  const reference = movers || ranked || markets || overview;
   const searchDialog = useRef<HTMLDialogElement>(null);
   const searchTrigger = useRef<HTMLButtonElement>(null);
   const marketOpen = useSyncExternalStore(subscribeMarketStatus, readMarketStatus, () => null);
@@ -97,7 +99,7 @@ export function SiteHeader({title}: {title?: string} = {}) {
     <header className="radar-topbar sticky top-0 z-40">
       <div className="radar-topbar-line">
         <div className="wrap radar-topbar-inner">
-          {title && !markets && <div className="terminal-toolbar-heading">
+          {title && !markets && !overview && <div className="terminal-toolbar-heading">
             <span className="terminal-toolbar-title" aria-hidden="true">{title}</span>
             {(title==="Overview" || title==="Markets" || title==="Charts") && marketOpen !== null &&
               <span className="terminal-toolbar-subtitle terminal-market-indicator" data-open={marketOpen}>US regular market {marketOpen ? "open" : "closed"}</span>}
@@ -107,7 +109,7 @@ export function SiteHeader({title}: {title?: string} = {}) {
             <span className="radar-brand-text">Stock Research Radar</span>
           </Link>
           <span className="radar-brand-note">Personal US Stocks Research</span>
-      {!markets&&<div className="radar-navigation-line">
+      {!markets&&!overview&&<div className="radar-navigation-line">
         <nav aria-label="Main navigation" className="radar-topnav">
           {mainNavigation.map(({ href, label }) => (
             <Link key={href} href={href} prefetch={href === "/market-movers" ? false : undefined} className="radar-nav-link" aria-current={isCurrent(pathname, href) ? "page" : undefined} data-workspace-active={!isCurrent(pathname, href) && workspaceForPath(pathname)?.primary === href ? "true" : undefined}>
@@ -118,7 +120,7 @@ export function SiteHeader({title}: {title?: string} = {}) {
         <span className="radar-nav-note">Research Studio <span aria-hidden="true">/</span> No live trading</span>
       </div>}
           <div className="radar-utilities">
-            <button ref={searchTrigger} type="button" className="radar-icon-button" aria-label="Search stocks" title="Search stocks" onClick={openSearch}><RadarIcon name="search" /><span className="sage-search-label">{movers?"Search symbol, company, or keyword…":(ranked||markets)?"Search stocks, companies, ETFs... (e.g. NVDA, AAPL)":"Search symbol or company…"}</span>{movers&&<kbd className="mover-search-shortcut">Ctrl + K</kbd>}{ranked&&<kbd className="rk-search-shortcut">Ctrl K</kbd>}</button>
+            <button ref={searchTrigger} type="button" className="radar-icon-button" aria-label="Search stocks" title="Search stocks" onClick={openSearch}><RadarIcon name="search" /><span className="sage-search-label">{movers?"Search symbol, company, or keyword…":overview?"Search stocks, ETFs, crypto… (e.g. NVDA, SPY, BTC)":(ranked||markets)?"Search stocks, companies, ETFs... (e.g. NVDA, AAPL)":"Search symbol or company…"}</span>{(movers||overview)&&<kbd className="mover-search-shortcut">Ctrl + K</kbd>}{ranked&&<kbd className="rk-search-shortcut">Ctrl K</kbd>}</button>
             <dialog ref={searchDialog} aria-label="Search stocks" onClose={() => searchTrigger.current?.focus()} className="m-auto w-[min(92vw,32rem)] rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4 text-[var(--ink)] backdrop:bg-black/50">
               <div className="mb-3 flex items-center justify-between"><strong>Search stocks</strong><button type="button" className="radar-icon-button" aria-label="Close search" onClick={() => searchDialog.current?.close()}><RadarIcon name="close" /></button></div>
               <form action="/screener" role="search" className="flex gap-2" onSubmit={() => searchDialog.current?.close()}>
@@ -127,7 +129,7 @@ export function SiteHeader({title}: {title?: string} = {}) {
                 <button className="action" type="submit">Search</button>
               </form>
             </dialog>
-            <CurrencySelector segmented={reference}/>
+            <CurrencySelector segmented={reference}/>{overview&&<OverviewAccountSync/>}
             {ranked&&<button type="button" className="radar-icon-button rk-header-refresh" title="Refresh" aria-label="Refresh ranked list" onClick={()=>window.location.reload()}><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 8a7.5 7.5 0 0 1 13-2L20 8M4 16l1.4 2a7.5 7.5 0 0 0 13-2"/></svg></button>}
             {movers&&<><button type="button" className="radar-icon-button mover-header-refresh" title="Refresh movers" aria-label="Refresh movers" onClick={()=>window.dispatchEvent(new Event("radar:refresh-movers"))}><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 8a7.5 7.5 0 0 1 13-2L20 8M4 16l1.4 2a7.5 7.5 0 0 0 13-2"/></svg></button><Link href="/screener" className="radar-icon-button" aria-label="Find companies" title="Find companies to research"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8m-4-4v8"/></svg></Link></>}
             <Link href="/notifications" className="radar-icon-button relative" aria-label="Notifications" title="Notifications" aria-current={isCurrent(pathname,"/notifications") ? "page" : undefined}>

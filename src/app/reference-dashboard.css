@@ -403,3 +403,27 @@ section.mover-trade-check [class*="summaries"]>[class*="card"]{padding:9px 12px;
 section.mover-trade-check [data-spread-tone] small{color:inherit;font-size:12px;font-weight:600}
 .mover-wide-spread{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;font-size:10.5px;font-weight:700;color:#ef6a4a;background:color-mix(in srgb,#ef6a4a 14%,var(--panel));cursor:help}
 .mover-metric[data-tone="positive"] strong{color:var(--green)}.mover-metric[data-tone="negative"] strong{color:var(--terracotta)}
+
+/* Approved Overview reference, independent of Markets and Ranked. */
+[data-overview-ref] .radar-topbar-inner.wrap{min-height:64px;padding-block:7px}
+[data-overview-ref] .radar-utilities{margin:0;width:100%;gap:12px;align-items:center}
+[data-overview-ref] .radar-utilities .radar-icon-button[aria-label="Search stocks"]{margin-right:auto;flex:1 1 360px;max-width:610px;justify-content:flex-start}
+[data-overview-ref] .radar-utilities .sage-search-label{overflow:hidden;text-overflow:ellipsis;flex:1}
+[data-overview-ref] .radar-utilities .radar-settings-button{display:none}
+[data-overview-ref] .radar-main.wrap{padding-top:12px}
+[data-overview-ref] .terminal-nav-desktop>a{min-height:43px}
+[data-overview-ref] .terminal-brand-name{font-size:17px}
+[data-overview-ref] .terminal-sidebar-footer{display:none}
+[data-overview-ref] .overview-account-nav{gap:3px}
+[data-overview-ref] .overview-account-nav a{font-size:13px}
+[data-overview-ref] .overview-currency-row,[data-overview-ref] .overview-theme-row{display:flex;align-items:center;gap:9px;padding:5px 10px;font-size:13px;color:#dce5ed;min-height:39px}
+[data-overview-ref] .overview-currency-row>svg{width:19px;height:19px}
+[data-overview-ref] .overview-currency-row>span{flex:1}
+[data-overview-ref] .overview-theme-row{border:0;background:none;text-align:left;width:100%}
+[data-overview-ref] .overview-theme-row>span:first-child{font-size:23px}
+[data-overview-ref] .overview-theme-row i{margin-left:auto;width:38px;height:21px;background:#596674;border-radius:20px;position:relative}
+[data-theme="dark"] [data-overview-ref] .overview-theme-row i{background:#0dbb80}
+[data-overview-ref] .overview-theme-row i:after{content:"";position:absolute;left:3px;top:3px;background:#fff;width:15px;height:15px;border-radius:50%}
+[data-theme="dark"] [data-overview-ref] .overview-theme-row i:after{left:20px}
+@media(min-width:1101px){[data-overview-ref][data-sidebar-collapsed="false"] .terminal-sidebar{width:270px;padding-inline:12px}[data-overview-ref][data-sidebar-collapsed="false"] .sage-content{margin-left:270px}}
+@media(max-width:1100px){[data-overview-ref] .radar-utilities{gap:5px}[data-overview-ref] .radar-utilities .radar-icon-button[aria-label="Search stocks"]{flex:0 1 auto}}
