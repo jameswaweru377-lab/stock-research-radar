@@ -77,14 +77,14 @@ export function MoversControls({ query, showSpecial, onQueryChange, onShowSpecia
 // Under each price only the clock time is needed; the date is added when it is not today (Nairobi).
 const rowTime = (value: string) => { const at=new Date(value),day=(d:Date)=>new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",day:"numeric",month:"short"}).format(d); return (day(at)===day(new Date())?"":day(at)+" ")+new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(at); };
 
-type SortKey="symbol"|"price"|"move"|"volume"|"turnover"|"rvol"|"size"|MoverWindow;
+type SortKey="symbol"|"price"|"change"|"move"|"volume"|"turnover"|"rvol"|"size"|MoverWindow;
 /** Click-to-sort for every column; rows without a value always go last. */
 export function sortMoverRows(rows:MarketMover[],sort:{key:SortKey;dir:"asc"|"desc"}|null){
   if(!sort)return rows;
   const value=(row:MarketMover):number|string|null=>{
     const k=sort.key;
     if(k==="symbol")return row.symbol;
-    const v=k==="price"?row.price:k==="move"?row.percentChange:k==="volume"?row.volume:k==="turnover"?row.turnover:k==="rvol"?(row.facts?.relativeVolume?.status==="ok"?row.facts.relativeVolume.value:null):k==="size"?marketCap(row):row.windowMoves?.[k];
+    const v=k==="price"?row.price:k==="change"?row.change:k==="move"?row.percentChange:k==="volume"?row.volume:k==="turnover"?row.turnover:k==="rvol"?(row.facts?.relativeVolume?.status==="ok"?row.facts.relativeVolume.value:null):k==="size"?marketCap(row):row.windowMoves?.[k];
     return typeof v==="number"&&Number.isFinite(v)?v:null;
   };
   const sign=sort.dir==="asc"?1:-1;
@@ -120,6 +120,8 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
   // Filings and news are often not there yet: those two columns appear only once they have something to show.
   const showFacts=!!onSelect||rows.some(row=>row.facts);
   const [sort,setSort]=useState<{key:SortKey;dir:"asc"|"desc"}|null>(null);
+  const [expanded,setExpanded]=useState(false);
+  const reference=!!onSelect&&!expanded;
   const sorted=useMemo(()=>sortMoverRows(rows,sort),[rows,sort]);
   const header=(key:SortKey,label:string,extra="",title?:string)=>{
     const active=sort?.key===key;
@@ -128,16 +130,16 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
         {label}<span aria-hidden="true">{active?(sort!.dir==="desc"?" ↓":" ↑"):""}</span>
       </button></th>;
   };
-  return <section className="panel overflow-hidden" aria-label={title}>
-    <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-3 py-3 sm:px-4">
-      <h2 className="font-semibold text-sm">{title}</h2>
+  return <section className="panel overflow-hidden" data-mover-compact={reference||undefined} aria-label={title}>
+    <div className="mover-table-caption flex items-center justify-between gap-2 border-b border-[var(--line)] px-3 py-3 sm:px-4">
+      <h2 className="font-semibold text-sm">{title}</h2>{onSelect&&<button type="button" className="mover-columns-toggle" aria-pressed={expanded} onClick={()=>{setExpanded(v=>!v);setSort(null);}}>{expanded?"Compact columns":"More columns"}</button>}
       {windowAsOf && <span className="muted text-xs">Windows · {windowFeed==="iex"?"Live":windowFeed==="boats"?"Delayed overnight":"15-min delayed"} · {readableAsOf(windowAsOf)}</span>}
     </div>
     {rows.length ? <div className="studio-scroll" role="region" aria-label={title + " table"} tabIndex={0}>
       <table className="data-table market-movers-table text-xs">
-        <thead><tr><th scope="col">#</th>{header("symbol","Company")}{header("price","Price")}{header("move","Move","","Session change from the ranking feed’s previous close")}
-          {visibleWindows.map(([minutes,label])=><Fragment key={minutes}>{header(minutes,label,"text-right")}</Fragment>)}
-          {feed==="IEX"&&<>{header("volume","Vol.","text-right","Shares traded on IEX only")}{header("turnover","Turnover","text-right")}</>}{showFacts&&<>{header("rvol","Vol. vs normal","text-right","Today's volume compared with the usual volume by this time of day")}{header("size","Size","","Company value: price × shares reported to the SEC (estimate)")}<th scope="col" title="SEC filings since the previous trading day, and today's news">Why</th><th scope="col" title="Warnings from SEC filings and corporate actions. Notes, not advice.">Risks</th></>}{onSelect&&<th scope="col" title="No validated relative-strength Y metric">Y</th>}{onSelect&&<th scope="col"><span className="sr-only">Watchlist</span></th>}</tr></thead>
+        <thead><tr><th scope="col">#</th>{header("symbol",reference?"Symbol":"Company")}{reference&&<th scope="col">Company</th>}{header("price","Price")}{reference&&header("change","Change")}{header("move",reference?"% Change":"Move","","Session change from the ranking feed’s previous close")}
+          {!reference&&visibleWindows.map(([minutes,label])=><Fragment key={minutes}>{header(minutes,label,"text-right")}</Fragment>)}
+          {!reference&&feed==="IEX"&&<>{header("volume","Vol.","text-right","Shares traded on IEX only")}{header("turnover","Turnover","text-right")}</>}{showFacts&&<>{header("rvol","Vol. vs normal","text-right","Today's volume compared with the usual volume by this time of day")}{header("size","Size","","Company value: price × shares reported to the SEC (estimate)")}{!reference&&<th scope="col" title="SEC filings since the previous trading day, and today\'s news">Why</th>}{reference&&<th scope="col" title="No validated relative-strength Y metric">Y</th>}<th scope="col" title="Warnings from SEC filings and corporate actions. Notes, not advice.">Risks</th></>}{onSelect&&!reference&&<th scope="col" title="No validated relative-strength Y metric">Y</th>}{onSelect&&<th scope="col"><span className="sr-only">Watchlist</span></th>}</tr></thead>
         <tbody>{sorted.map((row, index) => {
           const move=Number.isFinite(row.percentChange)?row.percentChange:null;
           const observationAt=row.observationAt;
@@ -146,24 +148,26 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
           <th scope="row" className="min-w-0"><div className="mover-row-identity">
             <Link href={`/stocks/${encodeURIComponent(row.symbol)}`} className="flex items-center gap-2 no-underline hover:underline">
               <CompanyLogo symbol={row.symbol} size={21}/>
-              <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}{shapes[row.symbol]&&<span className="steady-score ml-1" data-tone={shapes[row.symbol].tone} title={shapes[row.symbol].note}><small>{shapes[row.symbol].label}</small></span>}</span><span className="block max-w-[10rem] truncate text-[10px] font-normal muted" title={row.name}>{row.name===row.symbol?"Listing details unavailable":companyName(row.name)}{row.splitAdjusted ? " · split check" : ""}</span></span>
+              <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}{!reference&&shapes[row.symbol]&&<span className="steady-score ml-1" data-tone={shapes[row.symbol].tone} title={shapes[row.symbol].note}><small>{shapes[row.symbol].label}</small></span>}</span>{!reference&&<span className="block max-w-[10rem] truncate text-[10px] font-normal muted" title={row.name}>{row.name===row.symbol?"Listing details unavailable":companyName(row.name)}{row.splitAdjusted ? " · split check" : ""}</span>}</span>
             </Link>
             {onSelect&&<button className="mover-row-preview" type="button" aria-label={"Preview "+row.symbol+" chart"} title={"Preview "+row.symbol} onClick={()=>onSelect(row.symbol)}><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 16V4m0 12h14M5 12l4-5 3 3 5-6"/></svg></button>}</div>
           </th>
-          <td className="whitespace-nowrap tabular-nums">{format(row.price)}{row.observationKind==="indicative-midpoint"&&<small className="muted block">Indicative</small>}{observationAt&&<small className="muted block" title={time(observationAt)}>{rowTime(observationAt)}</small>}</td>
-          <td className="whitespace-nowrap font-semibold tabular-nums" data-tone={move===null?undefined:move>0?"positive":move<0?"negative":undefined}>{formatSessionChange(move)}</td>
-          {visibleWindows.map(([minutes]) => {
+          {reference&&<td className="mover-compact-company" title={row.name}>{row.name===row.symbol?"Unavailable":companyName(row.name)}</td>}
+          <td className="whitespace-nowrap tabular-nums">{format(row.price)}{row.observationKind==="indicative-midpoint"&&<small className="muted block">Indicative</small>}{!reference&&observationAt&&<small className="muted block" title={time(observationAt)}>{rowTime(observationAt)}</small>}</td>
+          {reference&&<td className="whitespace-nowrap tabular-nums" data-tone={row.change>0?"positive":row.change<0?"negative":undefined}>{Number.isFinite(row.change)?(row.change>0?"+":row.change<0?"−":"")+format(Math.abs(row.change)):"—"}</td>}
+          <td className="whitespace-nowrap font-semibold tabular-nums" data-tone={move===null?undefined:move>0?"positive":move<0?"negative":undefined}>{reference?<span className="mover-price-change" data-tone={move===null?undefined:move>0?"positive":move<0?"negative":undefined}>{formatSessionChange(move)}</span>:formatSessionChange(move)}</td>
+          {!reference&&visibleWindows.map(([minutes]) => {
             const move = row.windowMoves?.[minutes];
             return <td key={minutes} className="text-right tabular-nums whitespace-nowrap" data-tone={move===undefined||move===0?undefined:move>0?"positive":"negative"}>{move===undefined?"—":formatSessionChange(move)}</td>;
           })}
-          {feed==="IEX"&&<><td className="whitespace-nowrap text-right tabular-nums">{row.volume===null?"N/A":compact(row.volume)}</td>
+          {!reference&&feed==="IEX"&&<><td className="whitespace-nowrap text-right tabular-nums">{row.volume===null?"N/A":compact(row.volume)}</td>
           <td className="whitespace-nowrap text-right tabular-nums" title={row.turnover===null?undefined:format(row.turnover)}>{row.turnover===null?"N/A":shortMoney(row.turnover)}</td></>}
           {showFacts&&<><td className="whitespace-nowrap text-right tabular-nums" title={factProvenance(row.facts?.relativeVolume)} data-tone={rvol(row)!==null&&rvol(row)!>=3?"positive":undefined}>{rvol(row)===null?"—":rvol(row)!.toFixed(rvol(row)!<10?1:0)+"×"}</td>
-          <td className="whitespace-nowrap tabular-nums" title={row.facts?.sharesOutstanding?.status==="ok"?formatFact(row.facts.sharesOutstanding)+" · "+factProvenance(row.facts.sharesOutstanding):undefined}>{(()=>{const cap=marketCap(row);return cap===null?"—":<>{shortMoney(cap)}<small className="muted block">{sizeWord(cap)}</small></>;})()}</td>
-          <td className="mover-why">{whyCell(row)}</td>
+          <td className="whitespace-nowrap tabular-nums" title={row.facts?.sharesOutstanding?.status==="ok"?formatFact(row.facts.sharesOutstanding)+" · "+factProvenance(row.facts.sharesOutstanding):undefined}>{(()=>{const cap=marketCap(row);return cap===null?"—":<>{!reference&&shortMoney(cap)}<small className={reference?"mover-size-word":"muted block"}>{sizeWord(cap)}</small></>;})()}</td>
+          {!reference&&<td className="mover-why">{whyCell(row)}</td>}{reference&&<td className="muted">—</td>}
           <td className="mover-risks">{(()=>{const fade=jumpFadeNote(move,normalDollars(row),marketCap(row));const dataIssue=likelyDataError(row);const notes=[...(dataIssue?[{kind:"data" as const,label:"Check: likely data error",detail:"This move is probably not real: "+dataIssue+"."}]:[]),...(fade?[fade]:[]),...riskNotes(row.facts?.risk,row.facts?.sharesOutstanding?.status==="ok"?row.facts.sharesOutstanding.value:null,marketCap(row))];
             return notes.length?notes.map(n=>n.url?<a key={n.kind} className="risk-chip" data-kind={n.kind} href={n.url} target="_blank" rel="noopener noreferrer" title={n.detail}>{n.label}</a>:<span key={n.kind} className="risk-chip" data-kind={n.kind} title={n.detail}>{n.label}</span>):row.facts?.risk?<span className="muted">None found</span>:"—";})()}</td></>}
-          {onSelect&&<td className="muted">—</td>}{onSelect&&<td><button type="button" className="mover-table-star" aria-pressed={savedSymbols.includes(row.symbol)} aria-label={(savedSymbols.includes(row.symbol)?"Remove ":"Add ")+row.symbol+(savedSymbols.includes(row.symbol)?" from":" to")+" watchlist"} onClick={async()=>setWatchlistMessage(await toggleWatchlist(row.symbol))}>{savedSymbols.includes(row.symbol)?"★":"☆"}</button></td>}
+          {onSelect&&!reference&&<td className="muted">—</td>}{onSelect&&<td><button type="button" className="mover-table-star" aria-pressed={savedSymbols.includes(row.symbol)} aria-label={(savedSymbols.includes(row.symbol)?"Remove ":"Add ")+row.symbol+(savedSymbols.includes(row.symbol)?" from":" to")+" watchlist"} onClick={async()=>setWatchlistMessage(await toggleWatchlist(row.symbol))}>{savedSymbols.includes(row.symbol)?"★":"☆"}</button></td>}
         </tr>;})}</tbody>
       </table>
     </div> : <p className="muted p-4 text-sm">No movers match this view. <Link href="/market-analysis">Browse Markets</Link></p>}{watchlistMessage&&<p role="alert" className="muted p-2">{watchlistMessage}</p>}
@@ -254,15 +258,15 @@ export function MarketMovers() {
   return <div className="mover-reference-root">
     <header className="mover-reference-heading">
       <div><h1><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="m13 1-11 14h8l-1 8 13-15h-9l1-7Z"/></svg>Movers</h1><p>Stocks with the biggest price and volume moves today</p></div>
-      <div className="mover-heading-actions"><span className="mover-market-badge" data-open={currentSession==="regular"}><i/>{currentSession==="regular"?"US Market Open":sessionLabel+" · Regular market closed"}</span><span className="mover-heading-time">{result?.lastUpdated?time(result.lastUpdated):"Time unavailable"}</span><DismissibleDetails className="mover-about"><summary aria-label="About Movers" title="About Movers">ⓘ</summary><PagePurpose purpose={purposes.movers}/></DismissibleDetails><MoversControls query={query} showSpecial={showSpecial} onQueryChange={setQuery} onShowSpecialChange={setShowSpecial} showSuspect={showSuspect} onShowSuspectChange={setShowSuspect} afterHours={afterHours} onAfterHoursChange={value=>setSide(value?"after-hours":"gainer")} hideSearch/></div>
+      <div className="mover-heading-actions"><span className="mover-market-badge" data-open={currentSession==="regular"}><i/>{currentSession==="regular"?"US Market Open":sessionLabel+" · Regular market closed"}</span><span className="mover-heading-time">{result?.lastUpdated?time(result.lastUpdated):"Time unavailable"}</span><DismissibleDetails className="mover-about"><summary aria-label="About Movers" title="About Movers"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></svg></summary><PagePurpose purpose={purposes.movers}/></DismissibleDetails><MoversControls query={query} showSpecial={showSpecial} onQueryChange={setQuery} onShowSpecialChange={setShowSpecial} showSuspect={showSuspect} onShowSuspectChange={setShowSuspect} afterHours={afterHours} onAfterHoursChange={value=>setSide(value?"after-hours":"gainer")} hideSearch/></div>
     </header>
     <MoverInstrument key={symbol} symbol={symbol} row={currentRow} windows={movesBySymbol.get(symbol)} rankingSource={result?.source} rankingAt={result?.lastUpdated}/>
     <div className="mover-reference-columns">
       <div className="mover-reference-main">
         <section className="mover-table-controls panel">
           <div className="terminal-compact-tabs" role="group" aria-label="Mover list view">
-            {([["movers","Movers"],["active","Most Active"],["volume","High Volume"],["unusual","Unusual Volume"]] as const).map(([value,label])=><button key={value} type="button" aria-pressed={listView===value} onClick={()=>setListView(value)} title={value==="movers"?"Provider ranking":"Sort the available mover candidates, not the entire market"}>{label}</button>)}
-            <button type="button" disabled title="Comparable realized volatility is not available from the current ranking feed">High Volatility</button>
+            {([["movers","Movers"],["active","Most Active"],["volume","High Volume"]] as const).map(([value,label])=><button key={value} type="button" aria-pressed={listView===value} onClick={()=>setListView(value)} title={value==="movers"?"Provider ranking":"Sort the available mover candidates, not the entire market"}>{label}</button>)}
+            <button type="button" disabled title="Comparable realized volatility is not available from the current ranking feed">High Volatility</button><button type="button" aria-pressed={listView==="unusual"} onClick={()=>setListView("unusual")} title="Sort available mover candidates by relative volume">Unusual Volume</button>
           </div>
           <div className="mover-table-search"><input className="control terminal-theme-control" type="search" aria-label="Filter ranked securities" placeholder="Filter ticker or company" value={query} onChange={event=>setQuery(event.target.value)}/><select aria-label="Mover direction" className="control" value={side} onChange={event=>setSide(event.target.value as typeof side)}><option value="gainer">Top gainers</option><option value="loser">Top losers</option><option value="extended">Extended hours</option><option value="after-hours">After hours</option></select></div>
         </section>

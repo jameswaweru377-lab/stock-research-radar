@@ -258,3 +258,124 @@
 }
 @media(max-width:1100px){.mover-sidebar-cards,.mover-sidebar-divider,.mover-profile-name,.mover-search-shortcut{display:none}}
 @media(max-width:760px){.mover-currency-switch button{padding:6px 8px}.mover-heading-actions{gap:5px}.mover-table-search{justify-content:flex-start}.mover-profile-trigger>span:last-child{display:none}}
+
+/* Pixel-layout correction against the 1648 × 928 approved reference.
+   Maintain original chart controls and data, with compact geometry only on Movers. */
+[data-terminal-page="Movers"] .mover-heading-actions .terminal-movers-controls{width:auto;flex:0 0 auto}
+[data-terminal-page="Movers"] .mover-about summary{list-style:none;line-height:1;display:grid;place-items:center}
+[data-terminal-page="Movers"] .mover-about summary::-webkit-details-marker{display:none}
+[data-terminal-page="Movers"] .mover-heading-actions{gap:10px}
+[data-terminal-page="Movers"] .mover-reference-heading{min-height:45px}
+[data-terminal-page="Movers"] .mover-reference-heading h1{font-size:26px;letter-spacing:-.025em}
+[data-terminal-page="Movers"] .mover-instrument{padding:10px 12px!important;min-height:86px}
+[data-terminal-page="Movers"] .mover-metric{padding:6px 10px;min-height:59px}
+[data-terminal-page="Movers"] .mover-metric strong{font-size:19px}
+[data-terminal-page="Movers"] .mover-chart-panel .radar-chart-plot{height:clamp(205px,25vh,320px);min-height:0}
+[data-terminal-page="Movers"] .mover-chart-panel .radar-chart-drawing-deck{max-height:clamp(205px,25vh,320px)}
+[data-terminal-page="Movers"] .mover-chart-panel .radar-chart-main-tools{padding:2px 6px;min-height:32px;gap:3px}
+[data-terminal-page="Movers"] .mover-chart-panel .radar-chart-main-tools button{min-height:28px;padding:3px 6px}
+[data-terminal-page="Movers"] .mover-chart-panel .radar-chart-readout{padding:3px 8px;min-height:25px}
+[data-terminal-page="Movers"] .mover-chart-panel .radar-chart-footer{gap:2px 5px;padding:2px 5px;min-height:28px}
+[data-terminal-page="Movers"] .mover-chart-panel .radar-chart-footer .radar-chart-toolgroup button{min-height:23px;padding:2px 4px}
+[data-terminal-page="Movers"] .mover-chart-panel .radar-chart-footer-meta{flex-basis:auto;margin-left:auto}
+[data-terminal-page="Movers"] .mover-chart-panel .radar-chart-footer-status{padding:2px 6px;font-size:9px}
+[data-terminal-page="Movers"] .mover-chart-tabs :is(a,span){padding:7px 12px;font-size:13px}
+[data-terminal-page="Movers"] .mover-session-context .mover-context-details{font-size:10px;color:var(--sub);margin-top:3px}
+.mover-context-details summary{cursor:pointer}
+[data-terminal-page="Movers"] .mover-session-context,.mover-leader-card{padding:9px 11px!important}
+[data-terminal-page="Movers"] .mover-leader-card :is(th,td){padding:3px 3px;font-size:12px}
+[data-terminal-page="Movers"] .mover-leader-card .mover-price-change{padding:2px 5px}
+.mover-leader-today{font-size:12px}
+[data-terminal-page="Movers"] .mover-table-controls{padding:3px 6px!important;gap:3px}
+[data-terminal-page="Movers"] .mover-table-controls .terminal-compact-tabs{flex:1 1 auto}
+[data-terminal-page="Movers"] .mover-table-controls .terminal-compact-tabs button{background:transparent;border:0;border-radius:6px 6px 0 0;padding:6px 9px;font-size:12px;min-height:29px}
+[data-terminal-page="Movers"] .mover-table-controls .terminal-compact-tabs button[aria-pressed="true"]{color:var(--ink);background:var(--surface);box-shadow:inset 0 -2px var(--accent)}
+[data-terminal-page="Movers"] .mover-table-search{flex:0 1 auto}
+[data-terminal-page="Movers"] .mover-table-search :is(input,select){min-height:29px;padding-block:3px}
+[data-terminal-page="Movers"] .mover-table-caption{padding:3px 8px!important;min-height:25px;font-size:11px}
+[data-terminal-page="Movers"] .mover-table-caption h2{font-size:11px}
+.mover-columns-toggle{font-size:10px;color:var(--sub);margin-left:auto;white-space:nowrap;padding:2px 4px}
+[data-terminal-page="Movers"] [data-mover-compact] .market-movers-table{min-width:690px;width:100%;font-size:12px}
+[data-terminal-page="Movers"] [data-mover-compact] .market-movers-table :is(th,td){padding:4px 5px;font-size:12px;line-height:1.15}
+[data-terminal-page="Movers"] [data-mover-compact] .market-movers-table th:nth-child(2){min-width:85px}
+.mover-compact-company{max-width:175px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mover-size-word{text-transform:capitalize;font-size:12px}
+[data-terminal-page="Movers"] [data-mover-compact] .mover-row-identity{gap:0}
+[data-terminal-page="Movers"] [data-mover-compact] .mover-row-identity a{gap:4px}
+[data-terminal-page="Movers"] [data-mover-compact] .mover-row-preview{padding:2px}
+[data-terminal-page="Movers"] .mover-reference-main>.terminal-market-indicator{font-size:10px;margin:0;line-height:1.15}
+[data-terminal-page="Movers"] :is(.sage-content,.radar-main,.studio-page,.studio-page-content,.radar-movers-reference,.mover-reference-root,.mover-reference-main,.mover-reference-aside){min-width:0;max-width:100%}
+[data-terminal-page="Movers"] .studio-scroll{max-width:100%;overflow-x:auto}
+@media(min-width:1101px){
+ [data-terminal-page="Movers"][data-sidebar-collapsed="false"] .terminal-sidebar{width:224px}
+ [data-terminal-page="Movers"][data-sidebar-collapsed="false"] .sage-content{margin-left:224px;max-width:calc(100% - 224px)}
+ [data-terminal-page="Movers"] .mover-reference-heading{flex-wrap:nowrap}
+ [data-terminal-page="Movers"] .mover-heading-actions{flex-wrap:nowrap;white-space:nowrap}
+ [data-terminal-page="Movers"] .mover-reference-root{gap:9px 12px}
+ [data-terminal-page="Movers"] .mover-reference-main{gap:4px}
+}
+@media(max-width:640px){
+ [data-terminal-page="Movers"] .radar-main.wrap{padding:8px 9px}
+ [data-terminal-page="Movers"] .mover-instrument{grid-template-columns:minmax(0,1fr)}
+ [data-terminal-page="Movers"] .mover-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+ [data-terminal-page="Movers"] .mover-heading-actions{max-width:100%}
+ [data-terminal-page="Movers"] .mover-reference-root{grid-template-columns:minmax(0,1fr)}
+ [data-terminal-page="Movers"] .mover-chart-panel .radar-chart-command-leading{min-width:0;width:100%}
+ [data-terminal-page="Movers"] .mover-chart-panel .radar-chart-tools{overflow-x:auto;max-width:100%}
+ [data-terminal-page="Movers"] .mover-chart-panel .radar-chart-plot{height:270px;max-width:100%;width:100%}
+ [data-terminal-page="Movers"] .mover-chart-panel .radar-chart-drawing-deck{max-height:none;max-width:100%;width:auto}
+ [data-terminal-page="Movers"] .mover-leader-card{overflow-x:auto}
+ [data-terminal-page="Movers"] .mover-table-controls .terminal-compact-tabs{flex:1 1 100%;max-width:100%}
+ [data-terminal-page="Movers"] .mover-table-search{flex:1 1 100%;justify-content:space-between}
+ [data-terminal-page="Movers"] .mover-table-caption{flex-wrap:wrap}
+ [data-terminal-page="Movers"] .radar-utilities{max-width:100%;flex-wrap:wrap}
+ [data-terminal-page="Movers"] .mover-chart-intervals{max-width:100%;overflow-x:auto}
+}
+
+/* Match the reference frame without affecting the Ranked or full-chart pages. */
+[data-terminal-page="Movers"] .mover-chart-panel .radar-chart-surface,
+[data-terminal-page="Movers"] .mover-chart-panel :is(.radar-chart-mosaic,.radar-chart-center,.radar-chart-workbench,.radar-chart-main-tools,.radar-chart-command-actions,.radar-chart-command-leading,.radar-chart-graph){min-width:0;max-width:100%}
+[data-terminal-page="Movers"] .mover-chart-panel .radar-chart-main-tools{flex-wrap:wrap}
+[data-terminal-page="Movers"] .mover-reference-heading p{font-size:14px}
+[data-terminal-page="Movers"] .terminal-nav-desktop>a{font-size:15px;font-weight:550;min-height:40px;gap:15px}
+[data-terminal-page="Movers"] .mover-instrument-company .mover-company-name{font-size:clamp(19px,1.55vw,27px)}
+[data-terminal-page="Movers"] .mover-quote-stats dd{font-size:15px}
+[data-terminal-page="Movers"] .mover-quote-stats dt{font-size:12px}
+[data-terminal-page="Movers"] .mover-leader-card h2{font-size:16px}
+[data-terminal-page="Movers"] .mover-leader-card th{font-size:11px}
+[data-terminal-page="Movers"] .mover-chart-panel .radar-chart-readout{font-size:12px}
+[data-terminal-page="Movers"] .mover-chart-panel .radar-chart-inset-legend{padding-left:8px}
+[data-terminal-page="Movers"] .mover-chart-panel .radar-chart-main-tools .radar-chart-toolgroup{gap:4px}
+[data-terminal-page="Movers"] .mover-chart-panel .radar-chart-main-tools .radar-chart-toolgroup button{font-size:12px}
+@media(min-width:1301px) and (max-height:1100px){
+ [data-terminal-page="Movers"] .mover-chart-panel .radar-chart-plot{height:clamp(180px,22vh,250px)}
+ [data-terminal-page="Movers"] .mover-chart-panel .radar-chart-drawing-deck{max-height:clamp(180px,22vh,250px)}
+ [data-terminal-page="Movers"] .mover-reference-root{gap:8px 12px}
+ [data-terminal-page="Movers"] .mover-instrument{min-height:83px}
+ [data-terminal-page="Movers"] .mover-session-tabs{margin:6px 0}
+ [data-terminal-page="Movers"] .mover-session-progress{margin:6px 2px 5px}
+}
+@media(max-width:950px){
+ [data-terminal-page="Movers"] .mover-chart-panel .radar-chart-command-actions{flex:1 1 100%;display:flex;flex-wrap:wrap;justify-content:flex-start;margin-left:0}
+ [data-terminal-page="Movers"] .mover-chart-panel .radar-inline-tools{display:none}
+ [data-terminal-page="Movers"] .mover-chart-panel .radar-inline-styles{display:flex;flex-wrap:wrap;min-width:0;max-width:100%}
+ [data-terminal-page="Movers"] .mover-chart-panel .radar-more-tools{display:block;flex:none}
+ [data-terminal-page="Movers"] .mover-chart-panel .radar-more-tools>div{max-width:calc(100vw - 36px)}
+ [data-terminal-page="Movers"] .mover-chart-panel .radar-chart-footer{flex-wrap:wrap}
+ [data-terminal-page="Movers"] .mover-chart-panel .radar-chart-axis-controls{margin-left:0;flex-wrap:wrap;min-width:0}
+ [data-terminal-page="Movers"] .mover-chart-panel .radar-chart-footer-meta{flex-basis:100%}
+ [data-terminal-page="Movers"] .mover-chart-panel .radar-chart-intervals{flex-wrap:wrap}
+ [data-terminal-page="Movers"] .mover-reference-main>section{min-width:0;max-width:100%}
+}
+@media(max-width:640px){
+ [data-terminal-page="Movers"] .mover-chart-panel .radar-chart-command-actions{flex-basis:100%;width:100%}
+ [data-terminal-page="Movers"] .mover-chart-panel .radar-inline-styles{flex:1 1 auto}
+ [data-terminal-page="Movers"] .mover-chart-panel .radar-chart-main-tools{overflow:visible}
+ [data-terminal-page="Movers"] .mover-chart-panel .radar-chart-plot{height:270px}
+ [data-terminal-page="Movers"] .mover-chart-panel .radar-chart-drawing-deck{overflow-x:auto}
+ [data-terminal-page="Movers"] .mover-chart-panel .radar-chart-graph{min-height:0}
+ [data-terminal-page="Movers"] .mover-instrument-company{flex-wrap:wrap}
+ [data-terminal-page="Movers"] .mover-instrument-company>div{flex:1 1 150px}
+ [data-terminal-page="Movers"] .mover-heading-actions{flex-wrap:wrap;white-space:normal}
+ [data-terminal-page="Movers"] .mover-leader-card table{min-width:280px}
+}
