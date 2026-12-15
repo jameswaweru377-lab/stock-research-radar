@@ -1,13 +1,11 @@
-import { getListingSipSessions } from "@/lib/market/listing-sip";
-import { readQualityList } from "@/lib/market/listing-snapshot.server";
+import { readListingSymbols,readQualityList } from "@/lib/market/listing-snapshot.server";
 import { parseRankedQuery, rankedPage } from "@/lib/market/ranked-list";
 import { StudioDashboard } from "@/components/studio-dashboard";
-
 export const dynamic = "force-dynamic";
-
 export default async function Home() {
-  const [{ SPY, QQQ }, ranked] = await Promise.all([getListingSipSessions(["SPY", "QQQ"]), readQualityList()]);
-  // Same order as the Ranked page.
-  const top = ranked ? rankedPage(ranked.rows, parseRankedQuery({})).rows.slice(0, 5).map(({ symbol, price, position }) => ({ symbol, price, position })) : [];
-  return <StudioDashboard benchmarkClose={SPY} nasdaqClose={QQQ} topRanked={top} />;
+ const ranked=await readQualityList();
+ const top=ranked?rankedPage(ranked.rows,parseRankedQuery({})).rows.slice(0,5):[];
+ const snapshot=await readListingSymbols([...new Set(["SPY","QQQ","DIA",...top.map(row=>row.symbol)])]);
+ const session=(symbol:string)=>snapshot?.rows.find(row=>row.symbol===symbol)?.session;
+ return <StudioDashboard benchmarkClose={session("SPY")} nasdaqClose={session("QQQ")} dowClose={session("DIA")} breadth={snapshot?.breadth} topRanked={top.map(({symbol,price,position,name,score})=>({symbol,price,position,name,score,monthReturn:snapshot?.rows.find(row=>row.symbol===symbol)?.monthReturn??null}))} initialTime={Date.now()}/>;
 }

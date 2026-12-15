@@ -2,12 +2,13 @@ import type {MarketContext} from "../facts";
 import type {MarketListing} from "./listing-browser";
 import type {ScreenRow} from "../studio/market-screener";
 export type SnapshotRow=MarketListing & {screen:ScreenRow};
-export type SnapshotMeta={version:1;marketContext?:MarketContext;sectors?:string[];session:string;generatedAt:string;total:number;covered:number;requests:number;source:string;benchmarkReturn:number|null;financialAvailable:boolean;exchanges:string[]};
+export type MarketBreadth={session:string;advancing:number;declining:number;unchanged:number};
+export type SnapshotMeta={breadth?:MarketBreadth;version:1;marketContext?:MarketContext;sectors?:string[];session:string;generatedAt:string;total:number;covered:number;requests:number;source:string;benchmarkReturn:number|null;financialAvailable:boolean;exchanges:string[]};
 export type SnapshotPage=SnapshotMeta & {rows:MarketListing[];page:number;pages:number;matches:number};
 export type SnapshotScreen=SnapshotMeta & {fundamentalsSource?:string;fundamentalsFetchedAt?:string;fundamentalsWithheld?:number;table:{rows:ScreenRow[];total:number;page:number;pages:number;sort:import("../studio/market-screener").ColumnKey|"symbol";asc:boolean}};
 
 /** Lightweight issuer identity and completed quote from the same published generation. */
-export type SnapshotSymbolRow=MarketListing & {cik?:string};
+export type SnapshotSymbolRow=MarketListing & {cik?:string;monthReturn?:number|null};
 export type SnapshotLookup=SnapshotMeta & {lookupVersion:2;rows:SnapshotSymbolRow[];peers?:SnapshotSymbolRow[]};
 
 /** Classified ETFs only; no corporate quality score. */

@@ -1,6 +1,8 @@
 "use client";
 
 
+import {OverviewReference} from "./overview-reference";
+import type {MarketBreadth} from "@/lib/market/listing-snapshot";
 import { WorkspaceChart } from "./workspace-chart";
 import { PortfolioChartRanges, PortfolioOverviewValues, portfolioHistoryInRange, type PortfolioRange } from "./portfolio-overview-controls";
 import { InvestmentOverview } from "./investment-overview";
@@ -303,7 +305,7 @@ function PortfolioCard({ portfolio, status, market }: { portfolio: PaperSummary 
   </section>;
 }
 
-export type TopRanked={symbol:string;price:number|null;position:number};
+export type TopRanked={symbol:string;price:number|null;position:number;name?:string;score?:number;monthReturn?:number|null};
 function TopRankedCard({rows}:{rows:TopRanked[]}){
   const {format}=useCurrency();
   return <section className={layout.card} aria-label="Top ranked this month">
@@ -348,7 +350,7 @@ function isSnapshot(value: unknown): value is StudioSnapshot {
     !!data.news && Array.isArray(data.news.items) && data.news.items.every(item => Array.isArray(item.symbols)) && !!data.report && Array.isArray(data.report.bullets);
 }
 
-export function StudioDashboard({benchmarkClose,nasdaqClose,topRanked}:{benchmarkClose?:MarketListing["session"];nasdaqClose?:MarketListing["session"];topRanked?:TopRanked[]}={}) {
+export function StudioDashboard({benchmarkClose,nasdaqClose,dowClose,breadth,topRanked,initialTime=0}:{benchmarkClose?:MarketListing["session"];nasdaqClose?:MarketListing["session"];dowClose?:MarketListing["session"];breadth?:MarketBreadth;topRanked?:TopRanked[];initialTime?:number}={}) {
   const [snapshot, setSnapshot] = useState<StudioSnapshot | null>(null);
   const [requestVersion, setRequestVersion] = useState(0);
   const lastRequested = useRef(0);
@@ -359,7 +361,6 @@ export function StudioDashboard({benchmarkClose,nasdaqClose,topRanked}:{benchmar
   const paperMarket=usePaperMarket(ledger,paperQuotes.quotes,paperQuotes.checkedAt);
   const monitor=useNewsMonitor();
   const risk=useIntradayRisk();
-  const quotes=useSessionQuotes((snapshot?.companies??[]).map(c=>c.symbol));
   const displayedSnapshot=useMemo(()=>snapshot?expireStudioRankings(applyIntradayRisk(applyNewsMonitor(snapshot,monitor.reading),risk.reading,new Date(risk.now),risk.holds),risk.now):null,[snapshot,monitor.reading,risk]);
   useEffect(() => {
     const controller = new AbortController();
@@ -389,5 +390,5 @@ export function StudioDashboard({benchmarkClose,nasdaqClose,topRanked}:{benchmar
     document.addEventListener("visibilitychange",check);
     return () => { controller.abort(); inFlight.current=false; window.clearInterval(refresh); document.removeEventListener("visibilitychange",check); };
   }, [requestVersion]);
-  return <StudioDashboardView benchmarkClose={benchmarkClose} nasdaqClose={nasdaqClose} topRanked={topRanked} sessionOpen={marketSessionOpen(new Date(risk.now))} paperMarket={paperMarket} quotes={quotes} snapshot={displayedSnapshot} riskStatus={[marketSessionOpen(new Date(risk.now))?risk.label:null,!monitor.enabled?"News monitoring off":monitor.reading.state==="failed"?"":monitor.reading.checkedAt!==null?"News checked "+timestamp(new Date(monitor.reading.checkedAt).toISOString()):"Checking material news"].filter(Boolean).join(" · ")} portfolio={portfolio} portfolioStatus={portfolioStatus}/>;
+  return <OverviewReference benchmarkClose={benchmarkClose} nasdaqClose={nasdaqClose} dowClose={dowClose} breadth={breadth} topRanked={topRanked} initialTime={initialTime} paperMarket={paperMarket} snapshot={displayedSnapshot} portfolio={portfolio} portfolioStatus={portfolioStatus} ledger={ledger}/>;
 }
