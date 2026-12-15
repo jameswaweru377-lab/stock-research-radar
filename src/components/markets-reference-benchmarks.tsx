@@ -1,0 +1,14 @@
+import {readListingSymbols} from "@/lib/market/listing-snapshot.server";
+import {CurrencyAmount} from "./currency";
+export async function MarketsReferenceBenchmarks(){
+ const data=await readListingSymbols(["SPY","QQQ","DIA"]);
+ const benchmarks=[["SPY","S&P 500"],["QQQ","Nasdaq 100"],["DIA","Dow Jones"]] as const;
+ return <section className="markets-benchmark-grid" aria-label="Completed session benchmark ETF prices">{benchmarks.map(([symbol,name])=>{
+  const session=data?.rows.find(row=>row.symbol===symbol)?.session;
+  const change=session?.change;const points=session?.sparkline;
+  const valid=points?.length===5&&points.every(Number.isFinite);
+  const min=valid?Math.min(...points!):0,range=valid?Math.max(...points!)-min:0;
+  const line=valid?points!.map((p,i)=>(i*24+2)+","+(range?29-(p-min)*24/range:16)).join(" "):null;
+  return <article className="markets-benchmark-card" key={symbol} data-tone={change==null?undefined:change>0?"positive":change<0?"negative":undefined}><span className="markets-benchmark-symbol" data-symbol={symbol}>{symbol}</span><div><h2>{name} ETF</h2><strong>{session?<CurrencyAmount value={session.close}/>:"Unavailable"}</strong><small>{session?.date??"Time unavailable"} · {data?.source??"Saved listings"}</small></div><span className="markets-benchmark-change">{change==null?"Unavailable":(change>0?"+":"")+change.toFixed(2)+"%"}</span>{line&&<svg viewBox="0 0 100 32" width="92" height="32" role="img" aria-label={symbol+" five completed sessions"}><polygon points={"2,32 "+line+" 98,32"} fill="currentColor" opacity=".10"/><polyline points={line} fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>}</article>;
+ })}</section>;
+}

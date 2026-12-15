@@ -28,3 +28,12 @@ it("renders completed-session metrics beside a compact full chart shortcut",()=>
  expect(html).toContain('aria-label="Full chart EXEL"');
  expect(html).toContain("five completed sessions");
 });
+
+it("renders real catalog filters and preserves them in sort and page links",()=>{
+ const html=renderToStaticMarkup(<MarketListingsView rows={[{...rows[0],session:{date:"2026-12-04",close:42,change:2,volume:45000,relativeVolume:1.2}}]} page={1} pages={2} total={31} query="" sessionOpen={false} snapshotOnly filters={{kind:"stocks",sector:"Healthcare",cap:"large"}} sectors={["Healthcare","Technology"]} quotes={{}}/>);
+ expect(html).toContain('aria-label="Sector"');
+ expect(html).toContain('aria-label="Market cap (USD)"');
+ expect(html).toContain('kind=stocks&amp;sector=Healthcare&amp;cap=large');
+ expect(html).toContain('>Logo</th>');
+ expect(html).toContain('>Name</th>');
+});

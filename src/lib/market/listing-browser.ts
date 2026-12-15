@@ -6,6 +6,21 @@ export type MarketListing = Pick<SecListingAssociation,"symbol"|"name"|"exchange
  etf?:boolean;sector?:string;marketCap?:number;marketCapAsOf?:string;
 };
 export const MARKET_PAGE_SIZE=30;
+export type ListingFilters={kind:"all"|"stocks"|"etfs";sector:string;cap:"all"|"mega"|"large"|"mid"|"small"|"micro"};
+export const defaultListingFilters:ListingFilters={kind:"all",sector:"",cap:"all"};
+export const marketCaps=[["all","All"],["mega","$200B+"],["large","$10B–$200B"],["mid","$2B–$10B"],["small","$300M–$2B"],["micro","Below $300M"]] as const;
+export function parseListingFilters(raw:Record<string,unknown>):ListingFilters{
+ return {kind:raw.kind==="stocks"||raw.kind==="etfs"?raw.kind:"all",sector:typeof raw.sector==="string"?raw.sector.trim().slice(0,80):"",cap:marketCaps.find(([key])=>key===raw.cap)?.[0]??"all"};
+}
+export function listingFilterParams(filters:ListingFilters){return {...(filters.kind!=="all"?{kind:filters.kind}:{}),...(filters.sector?{sector:filters.sector}:{}),...(filters.cap!=="all"?{cap:filters.cap}:{})};}
+function matchesFilters(row:MarketListing,f:ListingFilters){
+ if(f.kind==="stocks"&&row.etf===true||f.kind==="etfs"&&row.etf!==true)return false;
+ if(f.sector&&row.sector!==f.sector)return false;
+ if(f.cap==="all")return true;
+ const v=row.marketCap;
+ if(row.etf||v==null||!Number.isFinite(v)||v<=0)return false;
+ return f.cap===(v>=200e9?"mega":v>=10e9?"large":v>=2e9?"mid":v>=300e6?"small":"micro");
+}
 /** Search the full cached catalog; quote requests are limited to the resulting page. */
 export const listingSortKeys=["volume","change","relativeVolume","price","symbol"] as const;
 export type ListingSortKey=typeof listingSortKeys[number];
@@ -19,9 +34,10 @@ const sortValue=(row:MarketListing,key:ListingSortKey):number|string|null=>key==
  key==="volume"?row.session?.volume??null:key==="change"?row.session?.change??null:key==="relativeVolume"?row.session?.relativeVolume??null:row.session?.close??null;
 /** Search the full cached catalog; quote requests are limited to the resulting page.
  * Sorting by any column keeps rows without a value at the end in both directions. */
-export function pageMarketListings(records:readonly MarketListing[],query:string,requestedPage:number,sort:ListingSort=defaultListingSort){
+export function pageMarketListings(records:readonly MarketListing[],query:string,requestedPage:number,sort:ListingSort=defaultListingSort,filters:ListingFilters=defaultListingFilters){
  const needle=query.trim().slice(0,80).toUpperCase();
- const matches=needle?records.filter(row=>row.symbol.includes(needle)||row.name.toUpperCase().includes(needle)||row.exchange.toUpperCase().includes(needle)):records;
+ const eligible=Object.keys(listingFilterParams(filters)).length?records.filter(row=>matchesFilters(row,filters)):records;
+ const matches=needle?eligible.filter(row=>row.symbol.includes(needle)||row.name.toUpperCase().includes(needle)||row.exchange.toUpperCase().includes(needle)):eligible;
  const matched=needle?[...matches].sort((a,b)=>Number(b.symbol===needle)-Number(a.symbol===needle)||Number(b.symbol.startsWith(needle))-Number(a.symbol.startsWith(needle))||a.symbol.localeCompare(b.symbol)):matches;
  const sign=sort.asc?1:-1;
  const ordered=[...matched].sort((a,b)=>{const x=sortValue(a,sort.key),y=sortValue(b,sort.key);
