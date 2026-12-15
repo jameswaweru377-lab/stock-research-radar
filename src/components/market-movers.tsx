@@ -144,9 +144,9 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
           return <tr key={row.symbol} data-selected={selectedSymbol===row.symbol||undefined}>
           <td className="muted tabular-nums" title={row.providerRank? "Provider overall rank "+row.providerRank:undefined}>{(title === "Extended-hours movers" || title === "After-hours movers") ? index + 1 : row.providerRank ?? index + 1}</td>
           <th scope="row" className="min-w-0"><div className="mover-row-identity">
-            <Link href={`/stocks/${encodeURIComponent(row.symbol)}`} className="flex items-center gap-2 no-underline hover:underline">
+            <Link href={`/stocks/${encodeURIComponent(row.symbol)}`} title={row.name} className="flex items-center gap-2 no-underline hover:underline">
               <CompanyLogo symbol={row.symbol} size={21}/>
-              <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}{shapes[row.symbol]&&<span className="steady-score ml-1" data-tone={shapes[row.symbol].tone} title={shapes[row.symbol].note}><small>{shapes[row.symbol].label}</small></span>}</span><span className="block max-w-[10rem] truncate text-[10px] font-normal muted" title={row.name}>{row.name===row.symbol?"Listing details unavailable":companyName(row.name)}{row.splitAdjusted ? " · split check" : ""}</span></span>
+              <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}{shapes[row.symbol]&&<span className="steady-score ml-1" data-tone={shapes[row.symbol].tone} title={shapes[row.symbol].note}><small>{shapes[row.symbol].label}</small></span>}</span></span>
             </Link>
             {onSelect&&<button className="mover-row-preview" type="button" aria-label={"Preview "+row.symbol+" chart"} title={"Preview "+row.symbol} onClick={()=>onSelect(row.symbol)}><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 16V4m0 12h14M5 12l4-5 3 3 5-6"/></svg></button>}</div>
           </th>
@@ -173,7 +173,7 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
 export function MarketMovers() {
   const [side,setSide]=useState<"gainer"|"loser"|"extended"|"after-hours">("gainer");
   const [query,setQuery]=useState("");
-  const [symbol,setSymbol]=useState("NVDA");
+  const [picked,setSymbol]=useState<string|null>(null);
   const [listView,setListView]=useState<"movers"|"active"|"volume"|"unusual">("movers");
   const [showSpecial,setShowSpecial]=useState(false);
   const [showSuspect,setShowSuspect]=useState(false);
@@ -250,13 +250,14 @@ export function MarketMovers() {
   const metric=(row:MarketMover)=>listView==="active"?row.turnover:listView==="volume"?row.volume:rvol(row);
   const ordered=listView==="movers"?candidates:candidates.filter(row=>metric(row)!==null&&Number.isFinite(metric(row))).sort((a,b)=>metric(b)!-metric(a)!);
   const selected=ordered.filter(row=>(row.symbol+" "+row.name).toLowerCase().includes(query.trim().toLowerCase()));
+  const symbol=picked??gainers[0]?.symbol??displayed[0]?.symbol??null;
   const currentRow=[...gainers,...losers].find(row=>row.symbol===symbol);
   return <div className="mover-reference-root">
     <header className="mover-reference-heading">
-      <div><h1><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="m13 1-11 14h8l-1 8 13-15h-9l1-7Z"/></svg>Movers</h1><p>Stocks with the biggest price and volume moves today</p></div>
-      <div className="mover-heading-actions"><span className="mover-market-badge" data-open={currentSession==="regular"}><i/>{currentSession==="regular"?"US Market Open":sessionLabel+" · Regular market closed"}</span><span className="mover-heading-time">{result?.lastUpdated?time(result.lastUpdated):"Time unavailable"}</span><DismissibleDetails className="mover-about"><summary aria-label="About Movers" title="About Movers">ⓘ</summary><PagePurpose purpose={purposes.movers}/></DismissibleDetails><MoversControls query={query} showSpecial={showSpecial} onQueryChange={setQuery} onShowSpecialChange={setShowSpecial} showSuspect={showSuspect} onShowSuspectChange={setShowSuspect} afterHours={afterHours} onAfterHoursChange={value=>setSide(value?"after-hours":"gainer")} hideSearch/></div>
+      <div><h1><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="m13 1-11 14h8l-1 8 13-15h-9l1-7Z"/></svg>Movers<DismissibleDetails className="mover-about"><summary aria-label="About Movers" title="About Movers">ⓘ</summary><PagePurpose purpose={purposes.movers}/></DismissibleDetails></h1><p>Stocks with the biggest price and volume moves today</p></div>
+      <div className="mover-heading-actions"><MoversControls query={query} showSpecial={showSpecial} onQueryChange={setQuery} onShowSpecialChange={setShowSpecial} showSuspect={showSuspect} onShowSuspectChange={setShowSuspect} afterHours={afterHours} onAfterHoursChange={value=>setSide(value?"after-hours":"gainer")} hideSearch/></div>
     </header>
-    <MoverInstrument key={symbol} symbol={symbol} row={currentRow} windows={movesBySymbol.get(symbol)} rankingSource={result?.source} rankingAt={result?.lastUpdated}/>
+    {symbol?<MoverInstrument key={symbol} symbol={symbol} row={currentRow} windows={movesBySymbol.get(symbol)} rankingSource={result?.source} rankingAt={result?.lastUpdated}/>:<section className="panel p-4 muted" role="status">{state.loading?"Loading the top gainer…":"No mover to show yet."}</section>}
     <div className="mover-reference-columns">
       <div className="mover-reference-main">
         <section className="mover-table-controls panel">

@@ -1,11 +1,11 @@
 "use client";
 import Link from "next/link";
-import {useEffect,useState,useSyncExternalStore} from "react";
+import {useEffect,useRef,useState,useSyncExternalStore} from "react";
 import {CompanyLogo} from "./company-logo";
 import {useCurrency} from "./currency";
 import {useSessionQuoteReading} from "./use-session-quotes";
 import {useDisplayQuotes} from "./use-display-quotes";
-import {useSymbolResearch,symbolIdentity} from "./symbol-research";
+import {useSymbolResearch,symbolIdentity,symbolFacts,SymbolFacts,PerformanceChips,UpcomingEarnings} from "./symbol-research";
 import {useCopilotReading} from "./copilot/trade-check";
 import {RadarPriceChart} from "./radar-price-chart";
 import {MarketFactsStrip} from "./market-facts-strip";
@@ -43,7 +43,21 @@ const periods=[
  {key:"1Y",interval:"1d",range:"recent",count:252},
 ] as const;
 const chartReading=(raw:unknown):raw is {status:"ok";bars:ChartBar[];source:string;delay?:string}=>!!raw&&typeof raw==="object"&&(raw as {status?:string}).status==="ok"&&Array.isArray((raw as {bars?:unknown}).bars)&&typeof (raw as {source?:unknown}).source==="string";
-function MoverChart({symbol}:{symbol:string}){
+type CardTab="chart"|"overview"|"financials"|"events"|"news";
+const cardTabs:[CardTab,string][]=[["chart","Chart"],["overview","Overview"],["financials","Financials"],["events","Events"],["news","News"]];
+type CardNews={id:string;headline:string;url?:string;source?:string;publishedAt:string};
+function MoverNews({symbol}:{symbol:string}){
+ const [state,setState]=useState<{symbol:string;items:CardNews[]}|null>(null);
+ useEffect(()=>{const c=new AbortController();void fetch("/api/market/symbol-news?symbol="+encodeURIComponent(symbol),{signal:c.signal,cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d?.status==="ok"&&Array.isArray(d.items)&&!c.signal.aborted)setState({symbol,items:d.items});else if(!c.signal.aborted)setState({symbol,items:[]});}).catch(()=>{if(!c.signal.aborted)setState({symbol,items:[]});});return()=>c.abort();},[symbol]);
+ if(state?.symbol!==symbol)return <p className="muted">Loading news…</p>;
+ if(!state.items.length)return <p className="muted">No news found for {symbol}.</p>;
+ return <ul className="mover-card-list">{state.items.slice(0,6).map(n=><li key={n.id}><small className="muted">{n.source?n.source+" · ":""}{new Date(n.publishedAt).toLocaleDateString("en-GB",{timeZone:"Africa/Nairobi",day:"numeric",month:"short"})}</small>{n.url?<a href={n.url} target="_blank" rel="noreferrer">{n.headline}</a>:<span>{n.headline}</span>}</li>)}</ul>;
+}
+function MoverChart({symbol,panels}:{symbol:string;panels:Record<Exclude<CardTab,"chart">,React.ReactNode>}){
+ const [tab,setTab]=useState<CardTab>("chart");
+ const [height,setHeight]=useState<number|null>(null);
+ const body=useRef<HTMLDivElement>(null);
+ const choose=(next:CardTab)=>{if(tab==="chart"&&next!=="chart"&&body.current)setHeight(body.current.offsetHeight);setTab(next);};
  const [periodKey,setPeriodKey]=useState<(typeof periods)[number]["key"]>("1D");
  const period=periods.find(p=>p.key===periodKey)??periods[0],interval=period.interval;
  const [reading,setReading]=useState<{key:string;bars:ChartBar[];source:string;delay?:string}|null>(null);
@@ -64,8 +78,11 @@ function MoverChart({symbol}:{symbol:string}){
  },[symbol,interval,key,period.range]);
  const current=reading?.key===key?reading:null;
  return <div className="mover-chart-panel">
-  <nav className="mover-chart-tabs" aria-label="Selected company research"><span aria-current="page">Chart</span><Link href={"/stocks/"+encodeURIComponent(symbol)}>Overview</Link><Link href={"/stocks/"+encodeURIComponent(symbol)+"#financials"}>Financials</Link><Link href="/calendar">Events</Link><Link href="/developments">News</Link><Link href={"/chart/"+encodeURIComponent(symbol)} className="mover-full-chart">Full chart ↗</Link></nav>
+  <nav className="mover-chart-tabs" aria-label="Selected company research">{cardTabs.map(([value,label])=><button key={value} type="button" aria-current={tab===value?"page":undefined} onClick={()=>choose(value)}>{label}</button>)}<Link href={"/chart/"+encodeURIComponent(symbol)} className="mover-full-chart">Full chart ↗</Link></nav>
+  <div ref={body} hidden={tab!=="chart"}>
   <RadarPriceChart key={key} bars={current?.bars??[]} symbol={symbol} interval={interval} embedded compactStock viewConfig={{range:period.range,count:period.count}} minimal sourceStatus={current?.source} loading={!current} intervalControls={<div className="mover-chart-intervals" role="group" aria-label="Mover chart interval">{periods.map(p=>{const label=p.key;return <button key={p.key} type="button" aria-pressed={periodKey===p.key} onClick={()=>setPeriodKey(p.key)}>{label}</button>;})}</div>} footerStatus={<span>{current?.delay??current?.source??"Loading sourced chart"}</span>}/>
+  </div>
+  {tab!=="chart"&&<div className="mover-card-panel" style={height?{height}:undefined}>{panels[tab]}</div>}
  </div>;
 }
 export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt}:{symbol:string;row?:MarketMover;windows?:Partial<Record<MoverWindow,number>>;rankingSource?:string;rankingAt?:string|null}){
@@ -96,6 +113,14 @@ export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt}:{sy
  const money=(v:number|null|undefined)=>v==null||!Number.isFinite(v)?"—":format(v);
  const activeBook=book?.status==="current"?book:null;
  const riskLabel=(v:boolean|null|undefined)=>v===true?"Active":v===false?"Not observed":"Unavailable";
+ const facts=symbolFacts(sec,close),filings=(sec?.filings??[]).slice(0,5);
+ const kv=(label:string,value:string)=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>;
+ const panels={
+  overview:<div className="mover-card-overview"><dl className="mover-card-facts">{[kv("Sector",identity.sector??"—"),kv("Industry",identity.industry??"—"),kv("Exchange",identity.exchange??"—"),kv("Size",size),kv("Volume",compact(volume)),kv("Avg volume (30D)",compact(avg)),kv("Vol vs normal",relative===null?"—":relative.toFixed(2)+"×")]}</dl>{research?.bars.length?<PerformanceChips bars={research.bars} source={research.source}/>:null}</div>,
+  financials:facts.length?<SymbolFacts facts={facts}/>:<p className="muted">No SEC financial figures for {symbol}. Funds and some new listings have none.</p>,
+  events:<div><UpcomingEarnings symbol={symbol}/>{filings.length?<ul className="mover-card-list">{filings.map(f=><li key={f.accession}><small className="muted">{f.filed}</small><a href={f.url} target="_blank" rel="noreferrer">{f.form}{f.description?" · "+f.description:""}</a></li>)}</ul>:<p className="muted">No recent SEC filings found.</p>}</div>,
+  news:<MoverNews symbol={symbol}/>
+ };
  return <>
  <section className="mover-instrument panel" aria-label="Selected company">
   <div className="mover-instrument-company"><CompanyLogo symbol={symbol} size={62}/><div><Link href={"/stocks/"+encodeURIComponent(symbol)} className="mover-company-name">{companyName(name)}</Link><div className="mover-company-meta"><span className="mover-ticker">{symbol}</span>{(row?.exchange||identity.exchange)&&<span>🇺🇸 {row?.exchange||identity.exchange}</span>}{identity.sector&&<span>{identity.sector}{identity.industry?" · "+identity.industry:""}</span>}</div></div><button type="button" className="mover-star" aria-pressed={saved} aria-label={(saved?"Remove ":"Add ")+symbol+(saved?" from":" to")+" watchlist"} onClick={async()=>setMessage(await toggleWatchlist(symbol))}>{saved?"★":"☆"}</button>{message&&<small role="alert">{message}</small>}</div>
@@ -106,7 +131,7 @@ export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt}:{sy
   {moverWindows.filter(([n])=>![5,30,60].includes(n)).map(([n,label])=><div key={n} className="mover-metric" data-tone={tone(windowValues[n])} title={windows?.[n]!==undefined?"Mover ranking window":fallbackWindows[n]!==undefined?(risk?.minuteSource??"Closed minute observations")+" · "+timestamp(risk?.minuteAsOf):"Same-session minute data unavailable"}><span>{label}</span><strong>{percent(windowValues[n])}</strong></div>)}
   <div className="mover-metric"><span>Vol vs Normal</span><strong>{relative===null?"—":relative.toFixed(2)+"×"}</strong></div><div className="mover-metric"><span>Size</span><strong>{size}</strong></div><div className="mover-metric" title="No validated relative-strength Y metric"><span>Y (Rel. Strength)</span><strong>—</strong></div><div className="mover-metric mover-risk-metric" title="Only C and F are confirmed warnings; B is not used"><span>Risks ⓘ</span><small>B: Research only<br/>C: {riskLabel(risk?.flags.C)} · F: {riskLabel(risk?.flags.F)}</small></div>
  </section>
- <div className="mover-chart-slot"><MoverChart symbol={symbol}/></div>
+ <div className="mover-chart-slot"><MoverChart symbol={symbol} panels={panels}/></div>
  </>;
 }
 const subscribe=(cb:()=>void)=>{const id=window.setInterval(cb,15_000);return()=>window.clearInterval(id);};

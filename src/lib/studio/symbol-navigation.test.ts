@@ -96,8 +96,6 @@ describe("every symbol link and reviewed chart exception",()=>{
   ],
   "src/components/mover-reference-workspace.tsx": [
     "/chart/",
-    "/stocks/",
-    "/stocks/",
     "/stocks/"
   ],
   "src/components/news-monitor.tsx": [
