@@ -3,7 +3,7 @@
 import {companyName} from "../lib/market/company-name";
 import Link from "next/link";
 import {LoadingSkeleton} from "./loading-skeleton";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {formatFact,factProvenance} from "../lib/facts/format";
 import {jumpFadeNote,riskNotes} from "../lib/facts/mover-risk";
 import {likelyDataError} from "../lib/market/mover-data-check";
@@ -110,6 +110,17 @@ function whyCell(row:MarketMover){
     {news.slice(0,1).map(item=><a className="studio-link" key={item.url} href={item.url} target="_blank" rel="noreferrer" title={item.title} aria-label={row.symbol+" news: "+item.title}>News ↗</a>)}
   </span>;
 }
+/** Briefly tints the cell green or red when its price changes, so a live list visibly moves. */
+function FlashOnChange({value}:{value:number}){
+  const [dir,setDir]=useState<"up"|"down"|null>(null);
+  const last=useRef(value);
+  useEffect(()=>{
+    if(last.current===value)return;
+    const next=value>last.current?"up":"down";last.current=value;
+    setDir(next);const t=window.setTimeout(()=>setDir(null),1200);return()=>window.clearTimeout(t);
+  },[value]);
+  return dir?<i className="price-flash" data-dir={dir} aria-hidden="true"/>:null;
+}
 export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selectedSymbol, onSelect }: { title: string; rows: MarketMover[]; feed: "IEX" | "SIP"; windowAsOf?: string; windowFeed?: string; selectedSymbol?: string; onSelect?: (symbol:string)=>void }) {
   const { format, currency, rate } = useCurrency();
   const shapes = useMoveShapes();
@@ -150,7 +161,7 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
             </Link>
             {onSelect&&<button className="mover-row-preview" type="button" aria-label={"Preview "+row.symbol+" chart"} title={"Preview "+row.symbol} onClick={()=>onSelect(row.symbol)}><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 16V4m0 12h14M5 12l4-5 3 3 5-6"/></svg></button>}</div>
           </th>
-          <td className="whitespace-nowrap tabular-nums">{format(row.price)}{row.observationKind==="indicative-midpoint"&&<small className="muted block">Indicative</small>}{observationAt&&<small className="muted block" title={time(observationAt)}>{rowTime(observationAt)}</small>}</td>
+          <td className="whitespace-nowrap tabular-nums"><FlashOnChange value={row.price}/>{format(row.price)}{row.observationKind==="indicative-midpoint"&&<small className="muted block">Indicative</small>}{observationAt&&<small className="muted block" title={time(observationAt)}>{rowTime(observationAt)}</small>}</td>
           <td className="whitespace-nowrap font-semibold tabular-nums" data-tone={move===null?undefined:move>0?"positive":move<0?"negative":undefined}>{formatSessionChange(move)}</td>
           {visibleWindows.map(([minutes]) => {
             const move = row.windowMoves?.[minutes];
@@ -162,7 +173,7 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
           <td className="whitespace-nowrap tabular-nums" title={row.facts?.sharesOutstanding?.status==="ok"?formatFact(row.facts.sharesOutstanding)+" · "+factProvenance(row.facts.sharesOutstanding):undefined}>{(()=>{const cap=marketCap(row);return cap===null?"—":<>{shortMoney(cap)}<small className="muted block">{sizeWord(cap)}</small></>;})()}</td>
           <td className="mover-why">{whyCell(row)}</td>
           <td className="mover-risks">{(()=>{const fade=jumpFadeNote(move,normalDollars(row),marketCap(row));const dataIssue=likelyDataError(row);const notes=[...(dataIssue?[{kind:"data" as const,label:"Check: likely data error",detail:"This move is probably not real: "+dataIssue+"."}]:[]),...(fade?[fade]:[]),...riskNotes(row.facts?.risk,row.facts?.sharesOutstanding?.status==="ok"?row.facts.sharesOutstanding.value:null,marketCap(row))];
-            return notes.length?notes.map(n=>n.url?<a key={n.kind} className="risk-chip" data-kind={n.kind} href={n.url} target="_blank" rel="noopener noreferrer" title={n.detail}>{n.label}</a>:<span key={n.kind} className="risk-chip" data-kind={n.kind} title={n.detail}>{n.label}</span>):row.facts?.risk?<span className="muted">None found</span>:"—";})()}</td></>}
+            return notes.length?notes.map(n=>n.url?<a key={n.kind} className="risk-chip" data-kind={n.kind} href={n.url} target="_blank" rel="noopener noreferrer" title={n.detail}>{n.label}</a>:<span key={n.kind} className={n.kind==="fade"?"risk-chip risk-chip-icon":"risk-chip"} data-kind={n.kind} title={n.label+". "+n.detail} aria-label={n.label}>{n.kind==="fade"?"⚠":n.label}</span>):row.facts?.risk?<span className="muted">None found</span>:"—";})()}</td></>}
           {onSelect&&<td className="muted">—</td>}{onSelect&&<td><button type="button" className="mover-table-star" aria-pressed={savedSymbols.includes(row.symbol)} aria-label={(savedSymbols.includes(row.symbol)?"Remove ":"Add ")+row.symbol+(savedSymbols.includes(row.symbol)?" from":" to")+" watchlist"} onClick={async()=>setWatchlistMessage(await toggleWatchlist(row.symbol))}>{savedSymbols.includes(row.symbol)?"★":"☆"}</button></td>}
         </tr>;})}</tbody>
       </table>
@@ -202,7 +213,7 @@ export function MarketMovers() {
       if (controller.signal.aborted || document.visibilityState !== "visible" || busy) return;
       const now = Date.now();
       const sessionState=marketSessionState(new Date(now));
-      if(manual&&lastRequest!==0&&now-lastRequest<5000)return;
+      if(manual&&lastRequest!==0&&now-lastRequest<2000)return;
       if (!manual&&sessionState==="closed" && lastRequest !== 0) return;
       if (!manual&&lastRequest !== 0 && (((extendedView||afterHours) && now-lastRequest<90_000) || (sessionState==="overnight" && now-lastRequest<30_000))) return;
       lastRequest = now;
@@ -210,7 +221,7 @@ export function MarketMovers() {
       try { await refresh(controller.signal); } finally { busy = false; }
     };
     void tick();
-    const timer = window.setInterval(() => { void tick(); }, 10_000);
+    const timer = window.setInterval(() => { void tick(); }, 5_000);
     const onVisibility = () => { if (document.visibilityState === "visible") void tick(); };
     const onManualRefresh=()=>void tick(true);
     document.addEventListener("visibilitychange", onVisibility);window.addEventListener("radar:refresh-movers",onManualRefresh);

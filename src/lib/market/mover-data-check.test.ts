@@ -17,3 +17,9 @@ describe("likely data errors on Movers",()=>{
   expect(likelyDataError({percentChange:-60,price:2,turnover:1e6})).toBeNull();
  });
 });
+
+import {describe as d2,it as i2,expect as e2} from "vitest";
+d2("plain ETF jump",()=>{
+ i2("flags a plain ETF up 150% on little trading",()=>{e2(likelyDataError({percentChange:157,price:25.02,turnover:20_000,name:"Corgi Bloomberg 500 ETF"})).toMatch(/plain fund/);});
+ i2("leaves a leveraged ETF alone",()=>{e2(likelyDataError({percentChange:70,price:25,turnover:2e6,name:"Tradr 2X Long XNDU Daily ETF"})).toBeNull();});
+});

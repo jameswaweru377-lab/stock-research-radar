@@ -8,7 +8,9 @@ import {useDisplayQuotes} from "./use-display-quotes";
 import {useSymbolResearch,symbolIdentity,symbolFacts,SymbolFacts,PerformanceChips,UpcomingEarnings} from "./symbol-research";
 import {useCopilotReading} from "./copilot/trade-check";
 import {RadarPriceChart} from "./radar-price-chart";
-import {MarketFactsStrip} from "./market-facts-strip";
+import {formatFact} from "../lib/facts/format";
+import {useMoveShapes} from "./use-move-shapes";
+import {TradeHeader,KeyNumbers} from "./copilot/overview-copilot";
 import {useWatchlist,toggleWatchlist} from "../lib/use-watchlist";
 import {marketSessionState,marketSessionDate,marketSessionOpen,marketSessionTradingDate} from "../lib/studio/market-session";
 import {easternInstant} from "../lib/copilot/events";
@@ -73,7 +75,7 @@ function MoverChart({symbol,panels}:{symbol:string;panels:Record<Exclude<CardTab
    catch{if(!controller.signal.aborted)setReading(old=>old?.key===key?old:{key,bars:[],source:"Chart data unavailable"});}
    finally{busy=false;}
   }
-  void read();const timer=window.setInterval(read,30_000);document.addEventListener("visibilitychange",read);
+  void read();const timer=window.setInterval(read,10_000);document.addEventListener("visibilitychange",read);
   return()=>{controller.abort();window.clearInterval(timer);document.removeEventListener("visibilitychange",read);};
  },[symbol,interval,key,period.range]);
  const current=reading?.key===key?reading:null;
@@ -86,9 +88,10 @@ function MoverChart({symbol,panels}:{symbol:string;panels:Record<Exclude<CardTab
  </div>;
 }
 export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt}:{symbol:string;row?:MarketMover;windows?:Partial<Record<MoverWindow,number>>;rankingSource?:string;rankingAt?:string|null}){
- const {format}=useCurrency(),{quotes,snapshots}=useSessionQuoteReading([symbol],60_000);
+ const {format}=useCurrency(),{quotes,snapshots}=useSessionQuoteReading([symbol],5_000);
  const close=useDisplayQuotes([symbol])[symbol],research=useSymbolResearch(symbol,true,close?.date),identity=symbolIdentity(symbol,research?.sec);
- const risk=useCopilotReading(symbol,true).reading;
+ const copilot=useCopilotReading(symbol,true),risk=copilot.reading;
+ const shape=useMoveShapes()[symbol];
  const q=quotes[symbol],snap=snapshots[symbol],book=snap?.latestQuote;
  const saved=useWatchlist().includes(symbol),[message,setMessage]=useState("");
  const current=q?.status==="current"?q:null;
@@ -124,17 +127,25 @@ export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt}:{sy
  return <>
  <section className="mover-instrument panel" aria-label="Selected company">
   <div className="mover-instrument-company"><CompanyLogo symbol={symbol} size={62}/><div><Link href={"/stocks/"+encodeURIComponent(symbol)} className="mover-company-name">{companyName(name)}</Link><div className="mover-company-meta"><span className="mover-ticker">{symbol}</span>{(row?.exchange||identity.exchange)&&<span>🇺🇸 {row?.exchange||identity.exchange}</span>}{identity.sector&&<span>{identity.sector}{identity.industry?" · "+identity.industry:""}</span>}</div></div><button type="button" className="mover-star" aria-pressed={saved} aria-label={(saved?"Remove ":"Add ")+symbol+(saved?" from":" to")+" watchlist"} onClick={async()=>setMessage(await toggleWatchlist(symbol))}>{saved?"★":"☆"}</button>{message&&<small role="alert">{message}</small>}</div>
-  <div className="mover-instrument-price"><div><strong>{money(price)}</strong><span className="mover-price-change" data-tone={tone(move)}>{change===null?"":(change>0?"+":change<0?"−":"")+money(Math.abs(change))+" "}{percent(move)}</span></div><small>{timestamp(at)} · {source??"Price unavailable"}{current?.priceKind==="indicative-midpoint"?" · Indicative":""}</small></div>
+  <div className="mover-instrument-price"><div><strong>{money(price)}</strong><span className="mover-price-change" data-tone={tone(move)}>{change===null?"":(change>0?"+":change<0?"−":"")+money(Math.abs(change))+" "}{percent(move)}</span></div><small>{timestamp(at)} · {source??"Price unavailable"}{current?.priceKind==="indicative-midpoint"?" · Indicative":""}</small>{shape&&<span className="steady-score mover-shape-tag" data-tone={shape.tone} title={shape.note}><small>{shape.label}</small></span>}</div>
   <dl className="mover-quote-stats"><div title={activeBook?.asOf??"Current quote unavailable"}><dt>Bid × Ask</dt><dd>{money(activeBook?.bid)} × {money(activeBook?.ask)}</dd></div><div><dt>Spread</dt><dd>{money(activeBook?.spread)}{activeBook?.spreadPercent!=null?" ("+activeBook.spreadPercent.toFixed(2)+"%)":""}</dd></div><div><dt>Volume</dt><dd>{compact(volume)}</dd></div><div title="Average of 30 completed daily bars, if available"><dt>Avg Vol (30D)</dt><dd>{compact(avg)}</dd></div></dl>
  </section>
  <section className="mover-metrics" aria-label="Selected company movement and risk">
   {moverWindows.filter(([n])=>![5,30,60].includes(n)).map(([n,label])=><div key={n} className="mover-metric" data-tone={tone(windowValues[n])} title={windows?.[n]!==undefined?"Mover ranking window":fallbackWindows[n]!==undefined?(risk?.minuteSource??"Closed minute observations")+" · "+timestamp(risk?.minuteAsOf):"Same-session minute data unavailable"}><span>{label}</span><strong>{percent(windowValues[n])}</strong></div>)}
-  <div className="mover-metric"><span>Vol vs Normal</span><strong>{relative===null?"—":relative.toFixed(2)+"×"}</strong></div><div className="mover-metric"><span>Size</span><strong>{size}</strong></div><div className="mover-metric" title="No validated relative-strength Y metric"><span>Y (Rel. Strength)</span><strong>—</strong></div><div className="mover-metric mover-risk-metric" title="Only C and F are confirmed warnings; B is not used"><span>Risks ⓘ</span><small>B: Research only<br/>C: {riskLabel(risk?.flags.C)} · F: {riskLabel(risk?.flags.F)}</small></div>
+  <div className="mover-metric mover-metric-center"><span>Vol vs Normal</span><strong>{relative===null?"—":relative.toFixed(2)+"×"}</strong></div><div className="mover-metric"><span>Size</span><strong>{size}</strong></div><div className="mover-metric" title="No validated relative-strength Y metric"><span>Y (Rel. Strength)</span><strong>—</strong></div><div className="mover-metric mover-risk-metric" title="Only C and F are confirmed warnings; B is not used"><span>Risks ⓘ</span><small>B: Research only<br/>C: {riskLabel(risk?.flags.C)} · F: {riskLabel(risk?.flags.F)}</small></div>
  </section>
- <div className="mover-chart-slot"><MoverChart symbol={symbol} panels={panels}/></div>
+ <div className="mover-left-col"><div className="mover-chart-slot"><MoverChart symbol={symbol} panels={panels}/></div>
+  <section className="panel mover-trade-check" aria-label="Check this trade"><TradeHeader symbol={symbol} state={copilot}/>{risk?<KeyNumbers reading={risk}/>:<p className="muted p-3 text-sm">{copilot.pending?"Checking this trade…":copilot.error??"Trade check unavailable."}</p>}</section></div>
  </>;
 }
 const subscribe=(cb:()=>void)=>{const id=window.setInterval(cb,15_000);return()=>window.clearInterval(id);};
+function MoverIndexStrip({context}:{context?:MarketContext}){
+ const {quotes}=useSessionQuoteReading(["SPY","QQQ"],5_000);
+ const rows=[["S&P 500 · SPY","SPY",context?.spy],["Nasdaq · QQQ","QQQ",context?.qqq]] as const;
+ return <section aria-label="Market direction" className="terminal-market-reference">{rows.map(([label,sym,fact])=>{
+  const live=quotes[sym]?.changePercent,value=live!==undefined&&Number.isFinite(live)?live:fact?.value??null;
+  return <div key={sym}><p>{label}</p><strong data-tone={tone(value)}>{live!==undefined&&Number.isFinite(live)?percent(live):formatFact(fact)}</strong></div>;})}</section>;
+}
 export function MoverSessionContext({context}:{context?:MarketContext}){
  const minute=useSyncExternalStore(subscribe,()=>Math.floor(Date.now()/60000),()=>null);
  const now=minute===null?null:new Date(minute*60000),phase=now?marketSessionState(now):null,date=now?marketSessionDate(now):null;
@@ -144,7 +155,7 @@ export function MoverSessionContext({context}:{context?:MarketContext}){
  const remaining=progress!==null&&close!==null&&minute!==null?Math.max(0,Math.ceil((close-minute*60000)/60000)):null;
  const clock=(t:number|null)=>t===null?"—":new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(t));
  return <section className="panel mover-session-context"><h2>Session &amp; Market Context</h2><div className="mover-session-tabs">{[["regular","Regular"],["pre-market","Pre-market"],["after-hours","After-hours"],["overnight","Overnight"]].map(([value,label])=><span key={value} data-active={phase===value}>{label}</span>)}</div>
- {progress!==null&&<div className="mover-session-progress" role="progressbar" aria-label="Regular session elapsed" aria-valuenow={Math.round(progress)}><i style={{width:progress+"%"}}/></div>}<div className="mover-session-status"><span data-tone={phase==="regular"?"positive":undefined}>● {phase==="regular"?"Regular Session (Open)":phase??"Checking session"}</span>{remaining!==null&&<small>{Math.floor(remaining/60)}h {remaining%60}m left</small>}</div>{phase==="regular"&&<p>{clock(open)} – {clock(close)} EAT</p>}<MarketFactsStrip context={context}/></section>;
+ {progress!==null&&<div className="mover-session-progress" role="progressbar" aria-label="Regular session elapsed" aria-valuenow={Math.round(progress)}><i style={{width:progress+"%"}}/></div>}<div className="mover-session-status"><span data-tone={phase==="regular"?"positive":undefined}>● {phase==="regular"?"Regular Session (Open)":phase??"Checking session"}</span>{remaining!==null&&<small>{Math.floor(remaining/60)}h {remaining%60}m left</small>}</div>{phase==="regular"&&<p>{clock(open)} – {clock(close)} EAT</p>}<MoverIndexStrip context={context}/></section>;
 }
 export function MoverLeaderCard({title,rows,onSelect,onViewAll}:{title:string;rows:MarketMover[];onSelect:(symbol:string)=>void;onViewAll:()=>void}){
  const {format}=useCurrency();
