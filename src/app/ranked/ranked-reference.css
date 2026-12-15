@@ -225,7 +225,7 @@
 .rk-sort select{width:212px;padding:0 30px 0 0;}
 .rk-company{min-width:240px;gap:14px;}
 /* ---------- tuning pass 3 ---------- */
-[data-ranked-ref] .terminal-nav-desktop{width:234px;}
+@media(min-width:1101px){[data-ranked-ref] .terminal-nav-desktop{width:234px;}}
 .rk-side-extra{gap:8px;}
 [data-ranked-ref] .rk-side-row{min-height:48px;}
 .rk-market-card svg{height:42px;}
@@ -235,7 +235,7 @@
 .rk-company{min-width:200px;}
 .rk-sort select{width:222px;font-size:14px;}
 /* ---------- tuning pass 4 ---------- */
-[data-ranked-ref] .terminal-nav-desktop>a{box-sizing:border-box;width:100%;max-width:100%;}
+@media(min-width:1101px){[data-ranked-ref] .terminal-nav-desktop>a{box-sizing:border-box;width:100%;max-width:100%;}}
 .rk-side-extra{margin-top:1px;}
 @media(min-width:1101px){
  [data-ranked-ref] .radar-utilities{gap:22px;}
@@ -246,7 +246,7 @@
  [data-ranked-ref] .radar-utilities a[aria-label="Notifications"]{order:4;}
  [data-ranked-ref] .radar-utilities details{order:5;}
 }
-[data-ranked-ref] .terminal-nav-desktop>a{width:100%!important;max-width:234px!important;}
+@media(min-width:1101px){[data-ranked-ref] .terminal-nav-desktop>a{width:100%!important;max-width:234px!important;}}
 
 .rk-notes>section,.rk-notes>div,.rk-notes .panel{border:1px solid var(--rk-line)!important;background:var(--rk-card)!important;border-radius:12px!important;color:#c4cfdd;}
 /* ---------- responsive ---------- */
@@ -256,7 +256,6 @@
  .rk-side-extra,.rk-market-card{display:none!important;}
  [data-ranked-ref] .radar-utilities .radar-icon-button[aria-label="Search stocks"]{flex:1 1 200px!important;width:auto!important;max-width:none!important;}
  [data-ranked-ref] .radar-utilities{gap:12px;flex-wrap:wrap;}
- [data-ranked-ref] .terminal-nav-desktop>a{max-width:none!important;}
  [data-ranked-ref] .radar-main.wrap{padding-inline:14px;}
  .rk-search-shortcut{display:none;}
 }
@@ -274,4 +273,10 @@
  .rk-kpi-icon{width:44px;height:44px;}
  .rk-kpi small{white-space:normal;}
  .rk-kpi em{font-size:13px;}
+}
+
+@media(max-width:1100px){
+ [data-ranked-ref] .terminal-nav-desktop>a{padding:4px 0;gap:3px;min-height:48px;font-size:10px;}
+ [data-ranked-ref] .terminal-nav-desktop>a svg{width:20px!important;height:20px!important;}
+ [data-ranked-ref] .terminal-nav-desktop{margin-top:10px;}
 }
