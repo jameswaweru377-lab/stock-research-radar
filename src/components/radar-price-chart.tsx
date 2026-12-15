@@ -495,7 +495,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
     {chartPanels.map(([key,label,icon])=><button key={key} data-research-panel={key!=="watchlist"&&key!=="details"||undefined} title={label} aria-label={label} aria-expanded={activePanel===key} aria-controls={activePanel===key?"chart-side-panel":undefined} onClick={()=>onTogglePanel(key)}><ChartCommandIcon name={icon}/></button>)}
    </nav>}
   </div>
-  {fullWorkspace?<div className="radar-paper-panel"><div className={referenceWorkspace?"chart-reference-paper-bar":undefined}><button className="radar-paper-tab" aria-expanded={paperOpen} onClick={()=>setPaperOpen(v=>!v)}>Paper trading <span>{paperOpen?"⌄":"⌃"}</span></button>{referenceWorkspace&&<Link className="chart-reference-paper-link" href="/portfolio">Open paper portfolio ↗</Link>}</div>{paperOpen&&<ChartPaperLedger/>}</div>:footerStatus&&<div className="radar-chart-footer-status">{footerStatus}</div>}
+  {fullWorkspace?(!referenceWorkspace&&<div className="radar-paper-panel"><button className="radar-paper-tab" aria-expanded={paperOpen} onClick={()=>setPaperOpen(v=>!v)}>Paper trading <span>{paperOpen?"⌄":"⌃"}</span></button>{paperOpen&&<ChartPaperLedger/>}</div>):footerStatus&&<div className="radar-chart-footer-status">{footerStatus}</div>}
  </section>;
 }
 

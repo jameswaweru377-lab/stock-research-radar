@@ -1,2 +1,31 @@
 .panel{border:1px solid var(--line,#334155);border-radius:10px;padding:12px;min-width:0;color:var(--ink,inherit);background:var(--panel,transparent);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
 .panel h2{font-size:16px;margin:0 0 8px;font-weight:650}.panel h3{font-size:14px;margin:12px 0 5px}.panel p{margin:5px 0}.panel small{display:block;opacity:.8}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px}.grid details,.item{border:1px solid var(--line,#334155);border-radius:6px;padding:8px;min-width:0}.grid summary{cursor:pointer;font-weight:600}.term{position:relative;cursor:help;text-decoration:underline dotted;text-underline-offset:3px}.tip{display:none;position:absolute;z-index:10;top:100%;left:0;width:min(250px,75vw);background:#142332;color:#f1f5f9;border:1px solid #52677c;border-radius:6px;padding:9px;white-space:normal;line-height:1.5;text-decoration:none}.tip>span,.tip>small{display:block;margin-top:4px}.term:hover .tip,.term:focus .tip,.term:focus-within .tip{display:block}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.panel input{width:100%;min-width:0;padding:6px;border:1px solid var(--line,#334155);border-radius:5px;background:transparent;color:inherit}.panel button{border:1px solid var(--line,#334155);border-radius:5px;padding:6px 10px;color:inherit;background:transparent;cursor:pointer}.panel a{text-decoration:underline}.panel dl{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:7px 0}.panel dd{margin:0;text-align:right}.panel table{width:100%;font-size:12px;border-collapse:collapse}.panel th,.panel td{text-align:left;padding:5px;border-bottom:1px solid var(--line,#334155)}.scroll{overflow-x:auto}.status{font-weight:650}.panel label{display:block}
+
+/* Narrow chart rail: independent, readable sections without changing the underlying report. */
+.compactReport{display:grid;gap:10px;min-width:0;color:var(--ink);font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.reportHeader{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.reportHeader strong{display:block;font-size:15px;font-weight:650}
+.reportHeader small{display:block;color:var(--sub);font-size:11px}
+.reportHeader button{border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer}
+.reportNotice{padding:10px;border:1px solid var(--line);border-radius:8px;color:var(--sub);background:var(--surface)}
+.compactReading{display:grid;gap:10px;min-width:0}
+.reportSection{min-width:0;border:1px solid var(--line);border-radius:9px;padding:12px;background:var(--panel);overflow-wrap:anywhere}
+.reportSection h2,.reportSection h3{font-size:14px;font-weight:650;line-height:1.35;margin:0 0 8px}
+.reportSection p{margin:6px 0}
+.reportSection small{display:block;margin-top:6px;color:var(--sub);font-size:11px;line-height:1.5}
+.reportSection ul{display:grid;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+.reportSection li{border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:12px}
+.reportSection .status{padding:8px;border-radius:6px;background:var(--surface);font-size:13px}
+.reportSection dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;margin:8px 0;font-size:12px}
+.reportSection dt{color:var(--sub)}
+.reportSection dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.reportSection label{font-size:12px;color:var(--sub)}
+.reportSection input{display:block;width:100%;min-width:0;padding:8px;margin-top:4px;border:1px solid var(--line);border-radius:6px;color:var(--ink);background:var(--surface)}
+.reportSection a{text-decoration:underline;text-underline-offset:3px}
+.compactReport>.panel{padding:12px}
+.compactReport>.panel h2{font-size:14px}
+.compactReport>.panel details{margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:6px}
+.compactReport>.panel summary{cursor:pointer;font-size:12px;font-weight:600}
+.compactReport>.panel p{font-size:12px;line-height:1.55}
+.compactReport>.panel small{color:var(--sub);font-size:11px}
+.compactReport .scroll{scrollbar-width:thin;overscroll-behavior-inline:contain}

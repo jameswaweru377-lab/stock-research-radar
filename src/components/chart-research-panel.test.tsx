@@ -5,10 +5,12 @@ describe("bounded research panel",()=>{
  it("includes only explicitly saved symbols on the requested page",()=>{
   const symbols=Array.from({length:60},(_,i)=>"S"+i);
   const visible=visibleWatchSymbols("NVDA",symbols,1);
-  expect(visible.length).toBeLessThanOrEqual(30);
+  expect(visible).toHaveLength(10);
   expect(visible).not.toContain("NVDA");
   expect(visible).not.toContain("SPY");
-  expect(visible).toContain("S24");
+  expect(visible).toContain("S10");
+  expect(visible).toContain("S19");
+  expect(visible).not.toContain("S20");
   expect(visible).not.toContain("S0");
  });
  it("does not invent historical performance without sufficient history",()=>{
@@ -22,7 +24,9 @@ import { listingDisplayQuote } from "../lib/market/display-quote";
 it("renders stock quote spread and volume without inventing a day range",()=>{
  const quote=listingDisplayQuote("NVDA",{date:"2026-12-04",close:138.81,change:-7.81,volume:345830000,relativeVolume:1.2})!;
  const html=renderToStaticMarkup(<ChartResearchPanel panel="details" symbol="NVDA" watchlist={[]} page={0} setPage={()=>{}} quotes={{NVDA:quote}} onClose={()=>{}} width={320} setWidth={()=>{}} now={Date.parse("2026-12-06T12:00:00Z")} stockBidAsk={{bid:138.8,ask:138.82,asOf:"2026-12-04T21:00:00Z"}}/>);
- expect(html).toContain("138.80 × 138.82 · 0.02");
+ expect(html).toContain("138.80 × 138.82");
+ expect(html).toContain(">0.02</dd>");
+ expect(html).toContain("Quote data");
  expect(html).toContain("345.83M");
  expect(html).toContain("Day range");
  expect(html).not.toContain("Key stats");

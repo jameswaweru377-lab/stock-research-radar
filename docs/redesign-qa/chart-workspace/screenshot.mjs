@@ -44,7 +44,7 @@ async function setup(page) {
 
     switch (url.pathname) {
       case "/api/account":
-        return route.fulfill({ json: { accountId: "chart-fixture", symbols: ["MSFT"] } });
+        return route.fulfill({ json: { accountId: "chart-fixture", symbols: ["MSFT","AAPL","AMD","META","TSLA","IBM","INTC","ORCL","MU","AMZN","GOOG","SPY"] } });
       case "/api/market/chart":
         stockFetches++;
         return route.fulfill({ json: { status: "ok", bars, source, feed: "sip+iex", sessionDate: "2026-12-09" } });
@@ -124,6 +124,8 @@ try {
       assert.equal(await drawings.evaluate(el=>el.closest("details").open),false);
       await page.getByRole("button",{name:"Pan / crosshair",exact:true}).click();
     }
+    assert.equal(await page.getByRole("button",{name:"Paper trading",exact:true}).count(),0);
+    if(viewport.width>=1101){const g=await page.locator(".radar-chart-command-leading").evaluate(el=>{const children=[...el.children].filter(e=>e.getBoundingClientRect().width>0);return {width:el.getBoundingClientRect().width,used:children.at(-1).getBoundingClientRect().right-children[0].getBoundingClientRect().left};});assert.ok(g.used>=g.width*.95,"Toolbar must span its available width: "+JSON.stringify(g));}
     await capture("default");
     if (viewport.width > 600) {
       const fullscreen = page.getByRole("button", { name: "Toggle browser fullscreen" });
@@ -157,6 +159,8 @@ try {
       if (!inMenu) assert.equal(await button.getAttribute("aria-expanded"), "true");
       if (mobile) assert.equal((await plot.boundingBox()).width, width);
       else assert.ok((await plot.boundingBox()).width < width);
+      if(name==="Watchlist"){const rows=panel.locator("a.radar-panel-watch-row");await rows.first().waitFor();assert.equal(await rows.count(),10);await panel.getByRole("button",{name:"Next watchlist page"}).click();assert.equal(await rows.count(),2);await panel.getByRole("button",{name:"Previous watchlist page"}).click();assert.equal(await rows.count(),10);}
+      if(name==="Details")await panel.getByRole("heading",{name:"Quote data"}).waitFor();
       await capture(name.toLowerCase().replaceAll(" ", "-"));
     }
     await page.getByRole("button", { name: "Close panel", exact: true }).click();
