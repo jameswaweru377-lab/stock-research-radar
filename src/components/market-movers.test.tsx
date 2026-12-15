@@ -81,3 +81,14 @@ describe("Movers: why it moves and risk notes", () => {
     expect(jumped).toContain("Jumps like this often fade");
   });
 });
+
+it("uses the reference column order for the selected instrument workspace without losing the full view",()=>{
+ const markup=renderToStaticMarkup(<MoversTable title="Top gainers" feed="SIP" rows={[row]} selectedSymbol="EVRL" onSelect={()=>{}}/>);
+ expect(markup).toContain('data-mover-compact="true"');
+ expect(markup).toContain("More columns");
+ expect(markup).toContain("% Change");
+ expect(markup).toContain("Preview EVRL chart");
+ expect(markup).not.toContain(">1m<span");
+ expect(markup).toContain("+13.89%");
+ expect(markup).toContain("+$0.50");
+});
