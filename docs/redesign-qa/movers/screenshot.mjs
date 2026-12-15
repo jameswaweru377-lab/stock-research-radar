@@ -30,7 +30,7 @@ try{
   await page.evaluate(()=>{const label=document.createElement("div");label.textContent="SYNTHETIC QA FIXTURE";label.style.cssText="position:fixed;bottom:5px;left:8px;z-index:1000;background:#111;color:white;padding:3px;font:11px sans-serif";document.body.append(label);});
   await page.screenshot({path:out+"/"+viewport.width+"x"+viewport.height+".png",fullPage:true});
   if(viewport.width===1672){const jpeg=await page.screenshot({type:"jpeg",quality:45});const encoded=jpeg.toString("base64");for(let offset=0;offset<encoded.length;offset+=6000)console.log("MOVERS_QA_IMAGE:"+encoded.slice(offset,offset+6000));}
-  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Page must not overflow viewport "+viewport.width);
+  const overflow=await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth,offenders:[...document.querySelectorAll("body *")].filter(e=>e.getBoundingClientRect().right>innerWidth+2&&getComputedStyle(e).position!=="absolute"&&!e.closest(".studio-scroll,.mover-chart-tabs,.terminal-compact-tabs")).slice(0,12).map(e=>[e.tagName,e.className?.baseVal??String(e.className),Math.round(e.getBoundingClientRect().right)])}));assert.ok(overflow.width<=overflow.viewport+1,"Page overflow "+JSON.stringify(overflow));
   if(viewport.width>=1000){await page.getByRole("button",{name:"Preview MU chart"}).click();await page.locator('.mover-instrument .mover-ticker').filter({hasText:"MU"}).waitFor();}
   assert.deepEqual(errors,[]);
   await page.close();
