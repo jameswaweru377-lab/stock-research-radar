@@ -23,9 +23,12 @@ function SideIcon({name}:{name:string}) {
     {name==="overview"&&<><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></>}
     {name==="markets"&&<><path d="M3 20h18M5 16l4-5 4 3 6-8"/><path d="M15 6h4v4"/></>}
     {name==="momentum"&&<><path d="M3 17h4l3-9 4 12 3-7h4"/><path d="M17 5h4v4"/></>}
-    {name==="movers"&&<><path d="M4 19V5m0 14h16"/><path d="m7 15 4-5 3 2 5-7"/><path d="M15 5h4v4"/></>}
+    {name==="movers"&&<path d="m13 2-9 12h7l-1 8 10-13h-7l1-7Z"/>}
     {name==="ranked"&&<><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></>}
     {name==="watchlist"&&<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>}
+    {name==="sync"&&<><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 8a7.5 7.5 0 0 1 13-2L20 8M4 16l1.4 2a7.5 7.5 0 0 0 13-2"/></>}
+    {name==="reports"&&<><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></>}
+    {name==="tools"&&<><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 8h8M8 12h3m3 0h2M8 16h3m3 0h2"/></>}
     {name==="account"&&<><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2"/></>}
     {name==="more"&&<><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></>}
     {name==="settings"&&<><circle cx="12" cy="12" r="3"/><path d="m19 13 2 1-2 4-2-1-2 1v2h-5v-2l-2-1-2 1-2-4 2-1v-2l-2-1 2-4 2 1 2-1V4h5v2l2 1 2-1 2 4-2 1v2Z"/></>}
@@ -84,7 +87,7 @@ export function SiteShell({children}:{children:React.ReactNode}) {
     }}>
       <Link href="/" className="terminal-brand">
         <span className="terminal-brand-mark"><svg viewBox="0 0 28 28" fill="currentColor" aria-hidden="true"><rect x="1" y="16" width="4" height="11" rx="1"/><rect x="8" y="9" width="4" height="18" rx="1"/><rect x="15" y="2" width="4" height="25" rx="1"/><rect x="22" y="12" width="4" height="15" rx="1"/></svg></span>
-        <span className="terminal-brand-name">Stock Research Radar<small>Private · Research · Markets</small></span>
+        <span className="terminal-brand-name">{path==="/market-movers"?<>Stock Research<br/><b>Radar</b></>:<>Stock Research Radar<small>Private · Research · Markets</small></>}</span>
       </Link>
       <button type="button" className="terminal-sidebar-toggle" aria-controls="terminal-sidebar" aria-expanded={!collapsed}
         aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={toggleSidebar}>
@@ -93,7 +96,8 @@ export function SiteShell({children}:{children:React.ReactNode}) {
         </svg>
       </button>
       <nav className="terminal-nav terminal-nav-desktop" aria-label="Desktop primary">
-        {items.map(item=><PrimaryLink key={item.href} item={item} path={path}/>)}
+        {items.filter(item=>path!=="/market-movers"||!["Charts","Tools"].includes(item.label)).map(item=><PrimaryLink key={item.href} item={item} path={path}/>)}
+        {path==="/market-movers"&&<><Link href="/account" aria-label="Account Sync"><SideIcon name="sync"/><span className="terminal-nav-label">Account Sync</span></Link><div className="mover-sidebar-divider"/><Link href="/reports" aria-label="Reports"><SideIcon name="reports"/><span className="terminal-nav-label">Reports</span></Link><Link href="/tools" aria-label="Research Tools"><SideIcon name="tools"/><span className="terminal-nav-label">Research Tools</span></Link><Link href="/account" aria-label="Settings"><SideIcon name="settings"/><span className="terminal-nav-label">Settings</span></Link></>}
       </nav>
       <nav className="terminal-nav terminal-nav-mobile" aria-label="Mobile primary">
         {items.filter(item=>item!==tools&&item!==ranked).map(item=><PrimaryLink key={item.href} item={item} path={path}/>)}
@@ -109,13 +113,14 @@ export function SiteShell({children}:{children:React.ReactNode}) {
           </div>
         </details>
       </nav>
-      {referencePage && <nav className="radar-reference-account" aria-label="Portfolio and account">
+      {referencePage && path!=="/market-movers" && <nav className="radar-reference-account" aria-label="Portfolio and account">
         <span>Portfolio &amp; account</span>
         <Link href="/portfolio"><SideIcon name="overview"/><span>Paper portfolio</span></Link>
         <Link href="/account"><SideIcon name="account"/><span>Profile &amp; sync</span></Link>
         <Link href="/notifications/settings"><SideIcon name="settings"/><span>Notification settings</span></Link>
       </nav>}
       <div className="terminal-sidebar-spacer"/>
+      {path==="/market-movers"&&!collapsed&&<div className="mover-sidebar-cards"><Link href="/account" className="mover-sync-card"><SideIcon name="sync"/><div><strong>Account Sync</strong><small>Portfolio and watchlist connections</small><small>Manage connection status →</small></div></Link><div className="mover-workspace-card"><strong>◇ Radar workspace</strong><p>Private research, market data, alerts and portfolio tracking.</p><Link href="/account"><SideIcon name="settings"/>Manage Settings</Link></div></div>}
       <div className="terminal-sidebar-footer">
         <Link className="terminal-settings-link" href="/account" aria-label="Account & sync" title={collapsed?"Account & sync":undefined} aria-current={path === "/account" ? "page" : undefined}><SideIcon name="account"/><span className="terminal-settings-label">Account &amp; sync</span></Link>
       </div>

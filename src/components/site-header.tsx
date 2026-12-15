@@ -5,7 +5,7 @@ import { AccountProfile } from "./account-profile";
 import { CurrencySelector } from "./currency";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { marketSessionOpen } from "../lib/studio/market-session";
 import { workspaceForPath } from "../lib/studio/workspace-navigation";
 
@@ -71,11 +71,18 @@ const readMarketStatus = () => marketSessionOpen(new Date());
 
 export function SiteHeader({title}: {title?: string} = {}) {
   const pathname = usePathname();
+  const movers = pathname === "/market-movers";
   const searchDialog = useRef<HTMLDialogElement>(null);
   const searchTrigger = useRef<HTMLButtonElement>(null);
   const marketOpen = useSyncExternalStore(subscribeMarketStatus, readMarketStatus, () => null);
   const darkTheme = useSyncExternalStore(subscribeTheme, isDarkTheme, () => false);
 
+  function openSearch(){searchDialog.current?.showModal();searchDialog.current?.querySelector("input")?.focus();}
+  useEffect(()=>{
+    if(!movers)return;
+    const listener=(event:KeyboardEvent)=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){event.preventDefault();if(!searchDialog.current?.open)openSearch();}};
+    window.addEventListener("keydown",listener);return()=>window.removeEventListener("keydown",listener);
+  },[movers]);
   function toggleTheme() {
     const root = document.documentElement;
     const nextTheme = root.dataset.theme === "dark" ? "light" : "dark";
@@ -108,7 +115,7 @@ export function SiteHeader({title}: {title?: string} = {}) {
         <span className="radar-nav-note">Research Studio <span aria-hidden="true">/</span> No live trading</span>
       </div>
           <div className="radar-utilities">
-            <button ref={searchTrigger} type="button" className="radar-icon-button" aria-label="Search stocks" title="Search stocks" onClick={() => { searchDialog.current?.showModal(); searchDialog.current?.querySelector("input")?.focus(); }}><RadarIcon name="search" /><span className="sage-search-label">Search symbol or company…</span></button>
+            <button ref={searchTrigger} type="button" className="radar-icon-button" aria-label="Search stocks" title="Search stocks" onClick={openSearch}><RadarIcon name="search" /><span className="sage-search-label">{movers?"Search symbol, company, or keyword…":"Search symbol or company…"}</span>{movers&&<kbd className="mover-search-shortcut">Ctrl + K</kbd>}</button>
             <dialog ref={searchDialog} aria-label="Search stocks" onClose={() => searchTrigger.current?.focus()} className="m-auto w-[min(92vw,32rem)] rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4 text-[var(--ink)] backdrop:bg-black/50">
               <div className="mb-3 flex items-center justify-between"><strong>Search stocks</strong><button type="button" className="radar-icon-button" aria-label="Close search" onClick={() => searchDialog.current?.close()}><RadarIcon name="close" /></button></div>
               <form action="/screener" role="search" className="flex gap-2" onSubmit={() => searchDialog.current?.close()}>
@@ -117,7 +124,8 @@ export function SiteHeader({title}: {title?: string} = {}) {
                 <button className="action" type="submit">Search</button>
               </form>
             </dialog>
-            <CurrencySelector />
+            <CurrencySelector segmented={movers}/>
+            {movers&&<><button type="button" className="radar-icon-button mover-header-refresh" title="Refresh movers" aria-label="Refresh movers" onClick={()=>window.dispatchEvent(new Event("radar:refresh-movers"))}><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 8a7.5 7.5 0 0 1 13-2L20 8M4 16l1.4 2a7.5 7.5 0 0 0 13-2"/></svg></button><Link href="/screener" className="radar-icon-button" aria-label="Find companies" title="Find companies to research"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8m-4-4v8"/></svg></Link></>}
             <Link href="/notifications" className="radar-icon-button relative" aria-label="Notifications" title="Notifications" aria-current={isCurrent(pathname,"/notifications") ? "page" : undefined}>
               <RadarIcon name="bell" /><NotificationBadge />
             </Link>
@@ -126,7 +134,7 @@ export function SiteHeader({title}: {title?: string} = {}) {
               <span className="radar-theme-sun"><RadarIcon name="sun" /></span>
             </button>
             <Link href="/account" className="radar-icon-button radar-settings-button" aria-label="Settings" title="Settings"><RadarIcon name="menu"/></Link>
-            <AccountProfile />
+            <AccountProfile expanded={movers}/>
           </div>
         </div>
       </div>
