@@ -145,7 +145,7 @@
 .mover-quote-stats>div{min-width:0;padding-left:7px;border-left:1px solid var(--line)}
 .mover-quote-stats dt{color:var(--sub);font-size:11px;margin-bottom:6px}
 .mover-quote-stats dd{font-weight:650;font-size:13px;margin:0;overflow-wrap:anywhere}
-.mover-metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) minmax(100px,1.1fr) minmax(55px,.65fr) minmax(96px,1fr) minmax(130px,1.4fr);gap:7px}
+.mover-metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) minmax(100px,1.1fr) minmax(55px,.65fr) minmax(130px,1.4fr);gap:7px}
 .mover-metric{min-width:0;border:1px solid var(--line);border-radius:9px;padding:7px 10px;background:var(--panel);display:grid;gap:4px;align-content:center}
 .mover-metric[data-tone="positive"]{background:linear-gradient(150deg,var(--panel),color-mix(in srgb,var(--green) 9%,var(--panel)))}
 .mover-metric[data-tone="negative"]{background:linear-gradient(150deg,var(--panel),color-mix(in srgb,var(--terracotta) 9%,var(--panel)))}
@@ -427,3 +427,11 @@ section.mover-trade-check [data-spread-tone] small{color:inherit;font-size:12px;
 [data-theme="dark"] [data-overview-ref] .overview-theme-row i:after{left:20px}
 @media(min-width:1101px){[data-overview-ref][data-sidebar-collapsed="false"] .terminal-sidebar{width:270px;padding-inline:12px}[data-overview-ref][data-sidebar-collapsed="false"] .sage-content{margin-left:270px}}
 @media(max-width:1100px){[data-overview-ref] .radar-utilities{gap:5px}[data-overview-ref] .radar-utilities .radar-icon-button[aria-label="Search stocks"]{flex:0 1 auto}}
+
+/* Tag text sits in the middle of its box */
+.shape-box{line-height:1!important;font-size:11px!important;padding:4px 9px!important;margin-top:6px}
+.shape-box small{display:block;line-height:1!important}
+.market-movers-table .shape-box{margin-top:0;padding:3px 5px!important}
+/* Check this trade: small print sits at the bottom of its card */
+section.mover-trade-check [class*="tiny"]{font-size:10.5px!important;line-height:1.2;margin:auto 0 0;white-space:nowrap;color:var(--sub)}
+section.mover-trade-check [class*="summaries"]>[class*="card"]>[class*="big"]{margin-top:2px}
