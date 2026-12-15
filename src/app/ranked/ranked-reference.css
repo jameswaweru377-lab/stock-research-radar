@@ -463,3 +463,38 @@
 [data-ranked-ref] .rk-etf-table :is(th,td):nth-child(n+5):nth-child(-n+8){text-align:right}
 [data-ranked-ref] .rk-etf-table thead th:nth-child(n+5):nth-child(-n+8) a{justify-content:flex-end}
 [data-ranked-ref] .rk-etf-name{font-weight:400;white-space:normal;overflow-wrap:anywhere}
+
+/* Match Markets' compact desktop sidebar footprint without changing Ranked navigation. */
+@media(min-width:1101px){
+ [data-ranked-ref][data-sidebar-collapsed="false"] .terminal-sidebar{width:196px;padding-inline:10px}
+ [data-ranked-ref][data-sidebar-collapsed="false"] .sage-content{margin-left:196px;max-width:calc(100% - 196px)}
+ [data-ranked-ref] .terminal-brand{margin-top:0;padding:2px 9px 12px;gap:9px}
+ [data-ranked-ref] .terminal-brand-mark{flex:0 0 32px}
+ [data-ranked-ref] .terminal-brand-name{font-size:14px;line-height:1.2;min-width:0;white-space:normal}
+ [data-ranked-ref] .terminal-brand-name small{font-size:10px;line-height:1.3;white-space:normal}
+ [data-ranked-ref] .terminal-nav-desktop{gap:5px;margin-top:0}
+ [data-ranked-ref] .terminal-nav-desktop>a,[data-ranked-ref] .rk-side-row{min-height:42px;font-size:13px;font-weight:570;border-radius:7px;gap:12px;padding:0 11px}
+ [data-ranked-ref] .terminal-nav-desktop>a>svg,[data-ranked-ref] .rk-side-row>svg:first-child{width:18px!important;height:18px!important;flex:0 0 18px}
+ [data-ranked-ref] .rk-side-extra{gap:5px;margin-top:0;min-width:0}
+ [data-ranked-ref] .rk-side-divider{margin:5px 2px}
+ [data-ranked-ref] .rk-side-row{gap:8px;padding-inline:9px;min-width:0}
+ [data-ranked-ref] .rk-side-row span{min-width:0;white-space:normal;line-height:1.2}
+ [data-ranked-ref] .rk-side-check{width:16px;height:16px;flex:0 0 16px}
+ [data-ranked-ref] .rk-side-check svg{width:10px;height:10px}
+ [data-ranked-ref] .rk-side-chevron{width:14px;height:14px;flex:0 0 14px}
+ [data-ranked-ref] .rk-side-menu{margin:2px 0 4px 24px}
+ [data-ranked-ref] .rk-side-menu a{font-size:12px;padding:6px 7px}
+ [data-ranked-ref] .rk-side-currency{width:100%;height:36px;padding:3px 7px;gap:6px;border-radius:8px;box-sizing:border-box}
+ [data-ranked-ref] .rk-side-currency>svg{width:18px;height:18px;flex:0 0 18px}
+ [data-ranked-ref] .rk-side-currency .mover-currency-switch button{padding:4px 7px;font-size:12px}
+ [data-ranked-ref] .rk-market-card{min-height:0;margin:4px 0 0;padding:10px 9px 0;border-radius:10px}
+ [data-ranked-ref] .rk-market-head{gap:5px}
+ [data-ranked-ref] .rk-market-head i{width:8px;height:8px;flex:none}
+ [data-ranked-ref] .rk-market-head strong{font-size:13px}
+ [data-ranked-ref] .rk-market-head span{font-size:11px;padding:2px 5px}
+ [data-ranked-ref] .rk-market-card p{font-size:11px;margin:6px 0 0}
+ [data-ranked-ref] .rk-market-card p+p{margin-top:3px}
+ [data-ranked-ref] .rk-market-card svg{width:calc(100% + 18px);height:32px;margin:4px -9px 0}
+ [data-ranked-ref][data-sidebar-collapsed="true"] .terminal-brand{padding-inline:0}
+ [data-ranked-ref][data-sidebar-collapsed="true"] .terminal-nav-desktop>a{padding:0;gap:0}
+}

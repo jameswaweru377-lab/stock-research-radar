@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import {defaultListingFilters,listingFilterParams,marketCaps,type ListingFilters} from "@/lib/market/listing-browser";
-import {phaseLabels,type SnapshotPhase} from "@/lib/market/extended-listings";
+import {defaultListingFilters,listingFilterParams,marketCaps,type ListingFilters} from "../lib/market/listing-browser";
+import {phaseLabels,type SnapshotPhase} from "../lib/market/extended-listings";
 export function MarketsFilterControls({mode,filters=defaultListingFilters,sectors=[],query}:{mode:SnapshotPhase;filters?:ListingFilters;sectors?:string[];query:string}){
  const href=(next:SnapshotPhase,f:ListingFilters)=>"/market-analysis?"+new URLSearchParams({mode:next,...listingFilterParams(f),...(query?{q:query}:{})});
  function switchSession(next:SnapshotPhase){window.location.assign(href(next,filters));}

@@ -9,8 +9,12 @@ try{
   const page=await browser.newPage({viewport:{width,height:941}});
   await page.route("**/api/account",route=>route.fulfill({json:{account:{id:"test",email:"example@example.com",name:"James Example"}}}));
   await page.route("**/api/exchange-rate",route=>route.fulfill({json:{rate:130,updatedAt:"2026-12-15T00:00:00Z"}}));
+  const sidebarGeometry=()=>page.evaluate(()=>{const sidebar=document.querySelector(".terminal-sidebar"),link=sidebar.querySelector(".terminal-nav-desktop > a"),icon=link.querySelector("svg");return {width:Math.round(sidebar.getBoundingClientRect().width),font:getComputedStyle(link).fontSize,icon:Math.round(icon.getBoundingClientRect().width),row:Math.round(link.getBoundingClientRect().height)};});
+  let marketSidebar=null;
+  if(width>=1101){await page.goto("http://127.0.0.1:3129/market-analysis?mode=regular&page=1");await page.locator("[data-markets-ref] .terminal-sidebar").waitFor();marketSidebar=await sidebarGeometry();}
   await page.goto("http://127.0.0.1:3129/ranked");
   await page.locator(".mover-profile-trigger").waitFor();
+  if(marketSidebar){const rankedSidebar=await sidebarGeometry();assert.deepEqual(rankedSidebar,marketSidebar,"Ranked sidebar must match Markets dimensions");console.log("Sidebar geometry "+JSON.stringify({width,rankedSidebar,marketSidebar}));}
   // The local environment has no listings Worker. Inject synthetic table geometry for CSS-only verification.
   await page.locator(".rk-panel").evaluate(panel=>{
    panel.innerHTML='<div class="rk-scroll studio-scroll" role="region" aria-label="Synthetic table"><table class="rk-table"><thead><tr>'+["#","Company","Industry","Last Close","Last Day","Since Rank","Profit","Revenue Growth","P/E","12 Month Trend","New Shares","Quality Rank","Watchlist"].map(v=>'<th>'+v+'</th>').join("")+'</tr></thead><tbody>'+Array.from({length:10},(_,i)=>'<tr><td><span class="rk-rank">'+(i+1)+'</span></td><th><a class="rk-company"><span style="width:36px;flex:none">QA</span><span class="rk-symbol-stack"><b>TEST</b><span class="rk-ticker rk-rising">Rising</span></span></a></th><td class="rk-industry" title="Petroleum and Natural Gas">Petroleum and Gas</td><td class="rk-num">KSh 123,456.78</td><td class="rk-num">+1.23%</td><td class="rk-num"><span class="since-notes"><span>−12.1%</span><span class="since-flag">Since rank</span></span></td>'+["96","+12%","13.2","+45%","98","100","☆"].map(v=>'<td class="rk-num">'+v+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
