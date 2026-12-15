@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChartBar } from "./chart-intervals";
-import { autoHtf, computeHtfSweepCisd } from "./htf-sweep-cisd";
+import { autoHtf, computeHtfSweepCisd, htfChoicesFor, validHtfChoice } from "./htf-sweep-cisd";
 
 // Labelled synthetic data: a seeded random walk with swings, so the engine has sweeps to find.
 function walk(count: number, seed = 11): ChartBar[] {
@@ -96,5 +96,23 @@ describe("HTF sweep + CISD engine", () => {
     const r = computeHtfSweepCisd(series, 60);
     expect(r.htfCisd?.dir).toBe(1);
     expect(r.htfCisd?.price).toBe(101);
+  });
+});
+
+describe("higher timeframe choices", () => {
+  it("offers 5m and 15m on a 1-minute chart, only 15m on 3 minutes, none from 15 minutes", () => {
+    expect(htfChoicesFor(60).map(c => c.minutes)).toEqual([5, 15]);
+    expect(htfChoicesFor(180).map(c => c.minutes)).toEqual([15]);
+    expect(htfChoicesFor(900)).toEqual([]);
+  });
+  it("falls back to automatic when a saved choice does not fit the chart", () => {
+    expect(validHtfChoice(5, 60)).toBe(5);
+    expect(validHtfChoice(5, 300)).toBeNull();
+    expect(validHtfChoice(null, 60)).toBeNull();
+  });
+  it("a chosen higher timeframe is used by the model", () => {
+    const bars = Array.from({ length: 400 }, (_, i) => { const t = Date.parse("2026-12-11T14:30:00Z") + i * 60_000, p = 100 + Math.sin(i / 9) * 2; return { timestamp: new Date(t).toISOString(), open: p, high: p + 0.5, low: p - 0.5, close: p + 0.1, volume: 100 }; });
+    expect(computeHtfSweepCisd(bars, 60, { htfMinutes: 5 }).htfMinutes).toBe(5);
+    expect(computeHtfSweepCisd(bars, 60).htfMinutes).toBe(15);
   });
 });

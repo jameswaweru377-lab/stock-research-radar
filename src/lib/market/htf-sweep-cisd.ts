@@ -508,3 +508,17 @@ export function computeHtfSweepCisd(bars: readonly ChartBar[], seconds: number, 
     stats: { trades: closed.length, wins, losses: closed.length - wins, netR, avgR: closed.length ? netR / closed.length : 0, profitFactor: gl > 0 ? gw / gl : null, last10: closed.slice(-10).map(c => c.win) },
   };
 }
+
+/** Higher-timeframe choices offered on the chart, in minutes. Fast stocks: 5. Calm stocks: 15. Anything
+ * shorter mostly shows noise. A choice is only offered when it is at least 3x the chart candle. */
+export const htfChoices = [
+  { minutes: 5, label: "Fast stock · 5m" },
+  { minutes: 15, label: "Calm stock · 15m" },
+] as const;
+export function htfChoicesFor(seconds: number) {
+  return htfChoices.filter(choice => choice.minutes * 60 >= seconds * 3);
+}
+/** The saved choice if it still fits this chart, otherwise null (automatic). */
+export function validHtfChoice(minutes: number | null, seconds: number): number | null {
+  return minutes !== null && htfChoicesFor(seconds).some(choice => choice.minutes === minutes) ? minutes : null;
+}

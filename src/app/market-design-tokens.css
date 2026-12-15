@@ -416,6 +416,8 @@
 .radar-full-chart .radar-chart-market-chip[data-state="delayed"] i { background:var(--gold); }
 .radar-full-chart .radar-volume-legend,.radar-full-chart .radar-indicator-lines > div { display:flex; align-items:center; gap:5px; height:22px; width:max-content; max-width:100%; pointer-events:auto; border-radius:4px; padding:0 4px; background:color-mix(in srgb,var(--panel) 78%,transparent); }
 .radar-full-chart .radar-indicator-lines > div { font-size:12px; gap:4px; }
+.radar-htf-choice { display:inline-flex; align-items:center; gap:4px; font-size:11px; color:var(--muted,#94a3b8); }
+.radar-htf-choice select { font-size:11px; padding:1px 4px; border:1px solid var(--chart-border,#334155); border-radius:4px; background:var(--panel,#10141c); color:inherit; }
 .radar-full-chart .radar-indicator-actions { display:flex; align-items:center; gap:1px; opacity:0; }
 .radar-full-chart .radar-indicator-lines > div:is(:hover,:focus-within) .radar-indicator-actions { opacity:1; }
 .radar-full-chart .radar-volume-legend button { opacity:0; }
