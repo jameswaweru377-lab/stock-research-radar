@@ -126,7 +126,7 @@ export function SiteHeader({title}: {title?: string} = {}) {
                 <button className="action" type="submit">Search</button>
               </form>
             </dialog>
-            <CurrencySelector segmented={movers}/>
+            <CurrencySelector segmented={reference}/>
             {ranked&&<button type="button" className="radar-icon-button rk-header-refresh" title="Refresh" aria-label="Refresh ranked list" onClick={()=>window.location.reload()}><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 8a7.5 7.5 0 0 1 13-2L20 8M4 16l1.4 2a7.5 7.5 0 0 0 13-2"/></svg></button>}
             {movers&&<><button type="button" className="radar-icon-button mover-header-refresh" title="Refresh movers" aria-label="Refresh movers" onClick={()=>window.dispatchEvent(new Event("radar:refresh-movers"))}><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 8a7.5 7.5 0 0 1 13-2L20 8M4 16l1.4 2a7.5 7.5 0 0 0 13-2"/></svg></button><Link href="/screener" className="radar-icon-button" aria-label="Find companies" title="Find companies to research"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8m-4-4v8"/></svg></Link></>}
             <Link href="/notifications" className="radar-icon-button relative" aria-label="Notifications" title="Notifications" aria-current={isCurrent(pathname,"/notifications") ? "page" : undefined}>

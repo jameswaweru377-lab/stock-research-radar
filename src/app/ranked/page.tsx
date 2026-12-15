@@ -79,8 +79,8 @@ export default async function RankedPage({searchParams}:{searchParams:Promise<Re
      {head("score","Quality Rank","0–100: better than this share of all ranked US stocks","right")}<th scope="col"><span className="sr-only">Watchlist</span></th></tr></thead>
     <tbody>{view.rows.map(r=><tr key={r.symbol}>
      <td><span className="rk-rank" data-top={r.position===1||undefined}>{r.position}</span></td>
-     <th scope="row"><Link href={"/stocks/"+encodeURIComponent(r.symbol)+"#quality-rank"} prefetch={false} className="rk-company"><CompanyLogo symbol={r.symbol} size={36}/><span><b>{companyName(r.name)}</b><span className="rk-ticker">{r.symbol}</span>{steady.has(r.symbol)&&<span className="rk-ticker rk-rising" title="Also on the Rising steadily list: up 40%+ over 12 months with a steady trend">Rising</span>}</span></Link></th>
-     <td className="rk-industry">{r.industry}</td>
+     <th scope="row"><Link href={"/stocks/"+encodeURIComponent(r.symbol)+"#quality-rank"} prefetch={false} className="rk-company" title={companyName(r.name)}><CompanyLogo symbol={r.symbol} size={36}/><span><b>{companyName(r.name)}</b><span className="rk-ticker">{r.symbol}</span>{steady.has(r.symbol)&&<span className="rk-ticker rk-rising" title="Also on the Rising steadily list: up 40%+ over 12 months with a steady trend">Rising</span>}</span></Link></th>
+     <td className="rk-industry" title={r.industry}>{r.industry}</td>
      <td className="rk-num rk-strong">{r.price===null?"—":<CurrencyAmount value={r.price}/>}</td>
      <td className="rk-num" data-tone={tone(r.change)}>{pct(r.change)}</td>
      <td className="rk-num"><SinceNotes row={r.since}/></td>
