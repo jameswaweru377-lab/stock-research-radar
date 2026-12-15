@@ -137,7 +137,7 @@ function MarketCard({ market, benchmarkClose, nasdaqClose }: { market: MarketRes
   const regimeTone = regime === "Bullish trend" ? "positive" : ["High volatility", "Crisis conditions", "Bearish trend"].includes(regime) ? "caution" : "neutral";
   const nasdaq=nasdaqClose?.change??null;
   return <section className={layout.card} aria-labelledby="studio-market">
-    <div className={layout.head}><h2 id="studio-market">Market overview</h2><span className={layout.note}>Last session</span></div>
+    <div className={layout.head}><h2 id="studio-market">Market overview</h2><Link href="/market-analysis">View markets →</Link></div>
     <dl className={layout.rows}>
       <div><dt>S&amp;P 500 ({market?.benchmark ?? "SPY"})</dt><dd data-tone={tone(change)}>{price(benchmarkClose?.close ?? evidence?.latestClose ?? null)} {pct(change)}{period!=="1d"&&<small> {period.toUpperCase()}</small>}</dd></div>
       <div><dt>Nasdaq (QQQ)</dt><dd data-tone={tone(nasdaq)}>{nasdaqClose?price(nasdaqClose.close)+" "+pct(nasdaq):"Unavailable"}</dd></div>
@@ -308,7 +308,7 @@ function TopRankedCard({rows}:{rows:TopRanked[]}){
   const {format}=useCurrency();
   return <section className={layout.card} aria-label="Top ranked this month">
     <div className={layout.head}><h2>Top ranked this month</h2><Link href="/ranked">See all →</Link></div>
-    {rows.length?<ol className={layout.rows}>{rows.map(row=><li key={row.symbol}><Link href={"/stocks/"+encodeURIComponent(row.symbol)}>{row.position}. {row.symbol}</Link><strong>{row.price===null?"—":format(row.price)}</strong></li>)}</ol>:<p className={layout.note}>Ranked list unavailable right now.</p>}
+    {rows.length?<ol className={layout.rows}>{rows.map(row=><li key={row.symbol}><Link className="radar-reference-ranked-symbol" href={"/stocks/"+encodeURIComponent(row.symbol)}><span>{row.position}.</span><CompanyLogo symbol={row.symbol} size={22}/><b>{row.symbol}</b></Link><strong>{row.price===null?"—":format(row.price)}</strong></li>)}</ol>:<p className={layout.note}>Ranked list unavailable right now.</p>}
     <p className={layout.note}>Last close. Not a buy or sell signal.</p>
   </section>;
 }
@@ -328,11 +328,10 @@ export function StudioDashboardView({ benchmarkClose,nasdaqClose,topRanked=[],sn
   return <div className={styles.dashboard} data-terminal-dashboard>
     <h1 className="sr-only">Overview</h1>
     <InvestmentOverview
-      paper={<PaperFigure portfolio={portfolio} status={portfolioStatus} market={paperMarket}/>}
+      paper={portfolio ? <div aria-label="Paper practice" className="radar-paper-overview"><PortfolioCard portfolio={portfolio} status={portfolioStatus} market={paperMarket}/></div> : <PaperFigure portfolio={portfolio} status={portfolioStatus} market={paperMarket}/>} 
       market={<MarketCard market={snapshot?.market ?? null} benchmarkClose={benchmarkClose} nasdaqClose={nasdaqClose}/>}
       attention={<NeedsAttention companies={companies}/>}
       ranked={<TopRankedCard rows={topRanked}/>}/>
-    {portfolio&&<PortfolioCard portfolio={portfolio} status={portfolioStatus} market={paperMarket}/>}
     {hasRanked&&<div className={styles.overviewGrid}>
       <Shortlist companies={companies} quotes={quotes} sessionOpen={sessionOpen}/>
       <ScoreComparison companies={companies}/>
