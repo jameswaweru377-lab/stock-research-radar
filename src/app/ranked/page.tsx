@@ -2,6 +2,7 @@ import type {Metadata} from "next";
 import {companyName} from "../../lib/market/company-name";
 import Link from "next/link";
 import {CompanyLogo} from "@/components/company-logo";
+import {CurrencyAmount} from "@/components/currency";
 import {WatchlistButton} from "@/components/watchlist-button";
 import {SinceNotes} from "@/components/since-notes";
 import {PagePurpose,purposes} from "@/components/page-purpose";
@@ -14,7 +15,6 @@ export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Ranked"};
 
 const day=(iso:string)=>new Date(iso+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
-const usd=(n:number|null)=>n==null?"—":"$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const pct=(n:number|null)=>n==null||!Number.isFinite(n)?"—":(n>0?"+":n<0?"−":"")+Math.abs(n).toFixed(2)+"%";
 const tone=(n:number|null|undefined)=>n==null||n===0?undefined:n>0?"positive":"negative";
 const ratio=(n:number|null|undefined)=>n==null?"—":(n>0?"+":n<0?"−":"")+Math.abs(n*100).toFixed(0)+"%";
@@ -50,6 +50,7 @@ export default async function RankedPage({searchParams}:{searchParams:Promise<Re
  return <div className="radar-redesign-page space-y-3">
   {tabs}
   <PagePurpose purpose={purposes.ranked}/>
+  {data&&view&&<div className="radar-reference-kpis" aria-label="Ranking summary"><div><span>Total ranked</span><strong>{data.stocks.toLocaleString("en-US")}</strong><small>Monthly quality ranking</small></div><div><span>Matching stocks</span><strong>{view.matches.toLocaleString("en-US")}</strong><small>Current filters</small></div><div><span>Stocks with notes</span><strong>{view.flagged.toLocaleString("en-US")}</strong><small>Since ranking date</small></div><div><span>Ranking date</span><strong className="radar-kpi-date">{day(data.asof)}</strong><small>{data.tier}</small></div></div>}
   <RankedTrackCard view={track}/>
   {data&&<p className="text-xs" title="Tested after trading costs on 2022-2026. Fewer swaps kept more of the gain.">Tip: if you follow the top 20, replace a stock only when it falls out of the top 40. In our cost test this kept more of the gain than swapping every month.</p>}
   {data?<p className="muted text-xs">{data.stocks.toLocaleString("en-US")} profitable US companies ranked{data.eligible?" (of "+data.eligible.toLocaleString("en-US")+" liquid stocks; loss-makers are not ranked)":""} · as of {day(data.asof)} · updated monthly · <span className="studio-chip" data-tone="positive">Evidence: {data.tier}</span>{fwd&&fwd.n>0?<> · later months: top 20 beat the average stock in {fwd.right_direction??0} of {fwd.n}</>:null}</p>
@@ -77,7 +78,7 @@ export default async function RankedPage({searchParams}:{searchParams:Promise<Re
      <td className="muted tabular-nums">{r.position}</td>
      <th scope="row"><Link href={"/stocks/"+encodeURIComponent(r.symbol)+"#quality-rank"} prefetch={false} className="flex items-center gap-2 no-underline hover:underline"><CompanyLogo symbol={r.symbol} size={21}/><span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{r.symbol}{steady.has(r.symbol)&&<span className="studio-chip ml-1" data-tone="positive" title="Also on the Rising steadily list: up 40%+ over 12 months with a steady trend">Rising</span>}</span><span className="block max-w-[16rem] truncate text-[10px] font-normal muted">{companyName(r.name)}</span></span></Link></th>
      <td className="ranked-industry">{r.industry}</td>
-     <td className="tabular-nums">{usd(r.price)}</td>
+     <td className="tabular-nums">{r.price===null?"—":<CurrencyAmount value={r.price}/>}</td>
      <td className="tabular-nums" data-tone={tone(r.change)}>{pct(r.change)}</td>
      <td className="ranked-since"><SinceNotes row={r.since}/></td>
      <td><Bar v={r.signals.profitability} label="Profit"/></td>

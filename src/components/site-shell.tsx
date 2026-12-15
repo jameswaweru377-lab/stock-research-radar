@@ -75,14 +75,16 @@ export function SiteShell({children}:{children:React.ReactNode}) {
   // Every page shows its name in the same place: the top bar.
   const title = path==="/market-analysis" || path==="/crypto-markets" ? "Markets" : extraTitles[path] ?? items.find(item => current(path,item.href))?.label;
   const marketUi = ["/market-analysis", "/crypto-markets"].includes(path) || /^\/(chart|stocks|crypto)\//.test(path);
-  return <div className="radar-shell" data-market-ui={marketUi || undefined} data-terminal-page={title} data-sidebar-collapsed={collapsed}>
+  const referencePage = ["/", "/ranked", "/market-analysis", "/market-movers", "/watchlist"].includes(path);
+  const intro = path==="/" ? ["Overview","Your market research and portfolio workspace."] : path==="/market-analysis" ? ["Markets","US stocks and ETFs, prices, volume and session performance."] : path==="/watchlist" ? ["Watchlist","Your saved companies and research evidence."] : null;
+  return <div className="radar-shell" data-reference-dashboard={referencePage || undefined} data-market-ui={marketUi || undefined} data-terminal-page={title} data-sidebar-collapsed={collapsed}>
     <aside id="terminal-sidebar" className="terminal-sidebar" aria-label="Main navigation" onDoubleClick={event => {
       if (collapsed && window.matchMedia("(min-width: 1101px)").matches &&
           event.target instanceof Element && !event.target.closest("a,button")) toggleSidebar();
     }}>
       <Link href="/" className="terminal-brand">
         <span className="terminal-brand-mark"><svg viewBox="0 0 28 28" fill="currentColor" aria-hidden="true"><rect x="1" y="16" width="4" height="11" rx="1"/><rect x="8" y="9" width="4" height="18" rx="1"/><rect x="15" y="2" width="4" height="25" rx="1"/><rect x="22" y="12" width="4" height="15" rx="1"/></svg></span>
-        <span className="terminal-brand-name">Stock<br/>Research Radar</span>
+        <span className="terminal-brand-name">Stock Research Radar<small>Private · Research · Markets</small></span>
       </Link>
       <button type="button" className="terminal-sidebar-toggle" aria-controls="terminal-sidebar" aria-expanded={!collapsed}
         aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={toggleSidebar}>
@@ -107,6 +109,13 @@ export function SiteShell({children}:{children:React.ReactNode}) {
           </div>
         </details>
       </nav>
+      {referencePage && <nav className="radar-reference-account" aria-label="Portfolio and account">
+        <span>Portfolio &amp; account</span>
+        <Link href="/my-investment"><SideIcon name="ranked"/><span>Real portfolio</span></Link>
+        <Link href="/portfolio"><SideIcon name="overview"/><span>Paper portfolio</span></Link>
+        <Link href="/account"><SideIcon name="account"/><span>Profile &amp; sync</span></Link>
+        <Link href="/notifications/settings"><SideIcon name="settings"/><span>Notification settings</span></Link>
+      </nav>}
       <div className="terminal-sidebar-spacer"/>
       <div className="terminal-sidebar-footer">
         <Link className="terminal-settings-link" href="/account" aria-label="Account & sync" title={collapsed?"Account & sync":undefined} aria-current={path === "/account" ? "page" : undefined}><SideIcon name="account"/><span className="terminal-settings-label">Account &amp; sync</span></Link>
@@ -115,7 +124,7 @@ export function SiteShell({children}:{children:React.ReactNode}) {
     <div className="sage-content">
       <a className="radar-skip-link" href="#content">Skip to content</a>
       <SiteHeader title={title}/>
-      <main id="content" tabIndex={-1} className="wrap radar-main"><WorkspaceFrame>{children}</WorkspaceFrame></main>
+      <main id="content" tabIndex={-1} className="wrap radar-main">{intro && <div className="radar-reference-intro"><div><p className="radar-reference-title" aria-hidden="true">{intro[0]}</p><p>{intro[1]}</p></div>{path==="/watchlist" && <Link className="control" href="/notifications/settings">Alert settings</Link>}</div>}<WorkspaceFrame>{children}</WorkspaceFrame></main>
       <footer className="wrap radar-footer"><div><p className="radar-footer-brand">Stock Research Radar</p></div><Link href="/data-coverage" className="radar-footer-link">Sources &amp; coverage <span aria-hidden="true">↗</span></Link></footer>
     </div>
   </div>;

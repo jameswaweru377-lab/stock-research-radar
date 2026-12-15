@@ -16,7 +16,9 @@ export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
     const stock = bySymbol.get(symbol);
     return stock ? [stock] : [];
   });
-  return <div className="studio-grid" data-layout="main-aside">
+  return <div className="radar-reference-watchlist">
+    <div className="radar-reference-kpis" aria-label="Watchlist summary"><div><span>Saved symbols</span><strong>{symbols.length}</strong><small>Your account watchlist</small></div><div><span>Research coverage</span><strong>{tracked.length}</strong><small>Saved companies in the research directory</small></div><div><span>Coverage pending</span><strong>{symbols.length-tracked.length}</strong><small>Saved symbols without a research profile</small></div></div>
+    <div className="studio-grid" data-layout="main-aside">
     <div className="studio-stack">
       <div className="terminal-watchlist-toolbar">
         <span className="muted text-xs font-normal">{tracked.length} tracked · {symbols.length} saved</span>
@@ -35,5 +37,5 @@ export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
       </details>
     </div>
     <WatchlistNews stocks={tracked} reading={reading}/>
-  </div>;
+  </div></div>;
 }
