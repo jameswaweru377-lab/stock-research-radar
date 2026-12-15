@@ -266,3 +266,12 @@
  .rk-sort select{width:auto!important;}
 }
 .rk-scroll,.rk-panel{position:relative;}
+/* narrower desktops: keep the stat cards from overlapping */
+.rk-kpi strong{font-size:clamp(21px,1.65vw,27px);}
+.rk-kpi{gap:12px;padding-inline:16px;}
+@media(max-width:1500px){
+ .rk-kpi .rk-kpi-note{display:none;}
+ .rk-kpi-icon{width:44px;height:44px;}
+ .rk-kpi small{white-space:normal;}
+ .rk-kpi em{font-size:13px;}
+}
