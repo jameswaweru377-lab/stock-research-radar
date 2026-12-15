@@ -22,7 +22,7 @@ describe("Research Studio display", () => {
     };
     const view = {...snapshot,companies:snapshot.companies.map(c=>c.symbol==="HIGH"?{...c,methodology:limited}:c)};
     const markup = renderToStaticMarkup(<StudioDashboardView snapshot={view} portfolio={null}/>);
-    const order=["Paper practice","My investment overview","Market overview","My investment heatmap","Needs attention","Top ranked this month","Research Shortlist","How companies compare"].map(text=>markup.indexOf(text));
+    const order=["Paper practice","Market overview","Needs attention","Top ranked this month","Research Shortlist","How companies compare"].map(text=>markup.indexOf(text));
     expect(order.every(i=>i>=0)).toBe(true);
     expect([...order].sort((a,b)=>a-b)).toEqual(order);
     expect(markup).not.toContain("Research shortlist heatmap");
@@ -60,7 +60,7 @@ describe("Research Studio display", () => {
   it("renders the compact overview hierarchy and market period controls without a ticker strip", () => {
     const markup = renderToStaticMarkup(<StudioDashboardView snapshot={snapshot} portfolio={null}/>);
     expect(markup).toContain("Overview");
-    const order=["Paper practice","My investment overview","Market overview","My investment heatmap","Needs attention","Top ranked this month","Research Shortlist","How companies compare"].map(text=>markup.indexOf(text));
+    const order=["Paper practice","Market overview","Needs attention","Top ranked this month","Research Shortlist","How companies compare"].map(text=>markup.indexOf(text));
     expect(order.every(i=>i>=0)).toBe(true);
     expect([...order].sort((a,b)=>a-b)).toEqual(order);
     expect(markup).toContain("Nasdaq (QQQ)");

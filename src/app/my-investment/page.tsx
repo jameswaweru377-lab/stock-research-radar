@@ -1,4 +1,6 @@
-import type { Metadata } from "next";
-import { MyInvestment } from "@/components/my-investment";
-export const metadata: Metadata = { title: "My Investment", robots: { index: false, follow: false } };
-export default function MyInvestmentPage() { return <MyInvestment />; }
+import { redirect } from "next/navigation";
+
+/** The connected portfolio was removed; the paper portfolio is the only one now. */
+export default function MyInvestmentPage(): never {
+  redirect("/portfolio");
+}
