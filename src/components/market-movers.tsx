@@ -6,6 +6,7 @@ import {LoadingSkeleton} from "./loading-skeleton";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {formatFact,factProvenance} from "../lib/facts/format";
 import {jumpFadeNote,riskNotes} from "../lib/facts/mover-risk";
+import {likelyDataError} from "../lib/market/mover-data-check";
 import {MarketFactsStrip,readableAsOf} from "./market-facts-strip";
 import { useCurrency } from "./currency";
 import {formatSessionChange} from "../lib/market/display-session-change";
@@ -23,9 +24,11 @@ type ViewState = { result: MarketMoversResult | null; loading: boolean; error: s
 
 const time = (value: string | null) => value ? new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Nairobi", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" }).format(new Date(value)) : "Unavailable";
 
-export function MoversControls({ query, showSpecial, onQueryChange, onShowSpecialChange, afterHours=false, onAfterHoursChange }: {
+export function MoversControls({ query, showSpecial, onQueryChange, onShowSpecialChange, afterHours=false, onAfterHoursChange, showSuspect=false, onShowSuspectChange }: {
   query: string;
   showSpecial: boolean;
+  showSuspect?: boolean;
+  onShowSuspectChange?: (value: boolean) => void;
   onQueryChange: (value: string) => void;
   onShowSpecialChange: (value: boolean) => void;
   afterHours?:boolean;
@@ -54,6 +57,13 @@ export function MoversControls({ query, showSpecial, onQueryChange, onShowSpecia
             <small>Also includes units and securities under $1.</small>
           </span>
         </label>
+        {onShowSuspectChange&&<label className="terminal-movers-filter-option">
+          <input type="checkbox" checked={showSuspect} onChange={event => onShowSuspectChange(event.target.checked)}/>
+          <span>
+            <strong>Show likely data errors</strong>
+            <small>Huge moves on little money traded, or over 10× in a day. Usually a split the feed missed.</small>
+          </span>
+        </label>}
       </div>
     </DismissibleDetails>
   </div>;
@@ -142,7 +152,7 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed }: { tit
           {showFacts&&<><td className="whitespace-nowrap text-right tabular-nums" title={factProvenance(row.facts?.relativeVolume)} data-tone={rvol(row)!==null&&rvol(row)!>=3?"positive":undefined}>{rvol(row)===null?"—":rvol(row)!.toFixed(rvol(row)!<10?1:0)+"×"}</td>
           <td className="whitespace-nowrap tabular-nums" title={row.facts?.sharesOutstanding?.status==="ok"?formatFact(row.facts.sharesOutstanding)+" · "+factProvenance(row.facts.sharesOutstanding):undefined}>{(()=>{const cap=marketCap(row);return cap===null?"—":<>{shortMoney(cap)}<small className="muted block">{sizeWord(cap)}</small></>;})()}</td>
           <td className="mover-why">{whyCell(row)}</td>
-          <td className="mover-risks">{(()=>{const fade=jumpFadeNote(move,normalDollars(row),marketCap(row));const notes=[...(fade?[fade]:[]),...riskNotes(row.facts?.risk,row.facts?.sharesOutstanding?.status==="ok"?row.facts.sharesOutstanding.value:null,marketCap(row))];
+          <td className="mover-risks">{(()=>{const fade=jumpFadeNote(move,normalDollars(row),marketCap(row));const dataIssue=likelyDataError(row);const notes=[...(dataIssue?[{kind:"data" as const,label:"Check: likely data error",detail:"This move is probably not real: "+dataIssue+"."}]:[]),...(fade?[fade]:[]),...riskNotes(row.facts?.risk,row.facts?.sharesOutstanding?.status==="ok"?row.facts.sharesOutstanding.value:null,marketCap(row))];
             return notes.length?notes.map(n=>n.url?<a key={n.kind} className="risk-chip" data-kind={n.kind} href={n.url} target="_blank" rel="noopener noreferrer" title={n.detail}>{n.label}</a>:<span key={n.kind} className="risk-chip" data-kind={n.kind} title={n.detail}>{n.label}</span>):row.facts?.risk?<span className="muted">None found</span>:"—";})()}</td></>}
         </tr>;})}</tbody>
       </table>
@@ -154,6 +164,7 @@ export function MarketMovers() {
   const [side,setSide]=useState<"gainer"|"loser"|"extended"|"after-hours">("gainer");
   const [query,setQuery]=useState("");
   const [showSpecial,setShowSpecial]=useState(false);
+  const [showSuspect,setShowSuspect]=useState(false);
   const afterHours=side==="after-hours";
   const extendedView = side === "extended";
   const [state, setState] = useState<ViewState>({ result: null, loading: true, error: null });
@@ -214,8 +225,11 @@ export function MarketMovers() {
   const visibleSecurity=(row: MarketMover)=>showSpecial || (row.price>=1 &&
     !/\b(warrants?|rights?|units?)\b/i.test(row.name) &&
     (row.securityType==="common-stock" || !/[.\-](W|WS|R|RT|U)$/.test(row.symbol)));
-  const gainers=(result?.gainers??[]).filter(visibleSecurity);
-  const losers=(result?.losers??[]).filter(visibleSecurity);
+  const suspect=(row:MarketMover)=>!showSuspect&&likelyDataError(row)!==null;
+  const shown=(rows:MarketMover[])=>rows.filter(visibleSecurity);
+  const hiddenSuspect=[...shown(result?.gainers??[]),...shown(result?.losers??[])].filter(suspect);
+  const gainers=shown(result?.gainers??[]).filter(row=>!suspect(row));
+  const losers=shown(result?.losers??[]).filter(row=>!suspect(row));
   const rankingLabel=result?.source==="Saved session listings"?((result.session==="last-completed"?"Last completed regular session":result.session)+" · "+(result.sessionDate??"Unavailable")+" · as of "+time(result.lastUpdated)):afterHours?"After hours · 15 min delay":currentSession==="regular"?(isLive?"Regular market open":"Regular market open · latest available data"):currentSession==="closed"?"Regular market closed":sessionLabel+" · regular market closed";
   const displayed = extendedView||afterHours ? [...gainers, ...losers].sort((a, b) => Math.abs(b.percentChange)-Math.abs(a.percentChange)) : side==="gainer" ? gainers : losers;
   const selected=displayed.filter(row=>(row.symbol+" "+row.name).toLowerCase().includes(query.trim().toLowerCase()));
@@ -229,7 +243,8 @@ export function MarketMovers() {
         <button type="button" aria-pressed={extendedView} onClick={()=>setSide("extended")}>Extended-hours movers</button>
       </div>
     </div>
-    <MoversControls query={query} showSpecial={showSpecial} onQueryChange={setQuery} onShowSpecialChange={setShowSpecial} afterHours={afterHours} onAfterHoursChange={value=>setSide(value?"after-hours":"gainer")}/>
+    <MoversControls query={query} showSpecial={showSpecial} onQueryChange={setQuery} onShowSpecialChange={setShowSpecial} showSuspect={showSuspect} onShowSuspectChange={setShowSuspect} afterHours={afterHours} onAfterHoursChange={value=>setSide(value?"after-hours":"gainer")}/>
+    {hiddenSuspect.length>0&&<p className="muted text-xs" title={hiddenSuspect.map(row=>row.symbol+": "+likelyDataError(row)).join("\n")}>Hidden as likely data errors: {hiddenSuspect.map(row=>row.symbol).join(", ")} · <button type="button" className="link-button" onClick={()=>setShowSuspect(true)}>show them</button></p>}
     {state.error && result?.status==="ok" && <p role="status" className="muted text-xs">Refresh failed. Showing the last retrieved ranking.</p>}
     {extendedView && !isExtendedFresh && result?.status!=="ok" ? <section className="panel p-4" role="status">
       <p className="muted text-sm">{currentSession === "regular" || currentSession === "closed"
