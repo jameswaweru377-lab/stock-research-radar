@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { SiteHeader } from "./site-header";
 import { WorkspaceFrame } from "./workspace-frame";
+import { RankedIcon, RankedMarketCard, RankedSidebarExtras, rankedNavIcons } from "./ranked-sidebar";
 
 const tools = { href: "/tools", label: "Tools", icon: "more" } as const;
 const ranked = { href: "/ranked", label: "Ranked", icon: "ranked" } as const;
@@ -78,9 +79,10 @@ export function SiteShell({children}:{children:React.ReactNode}) {
   // Every page shows its name in the same place: the top bar.
   const title = path==="/market-analysis" || path==="/crypto-markets" ? "Markets" : extraTitles[path] ?? items.find(item => current(path,item.href))?.label;
   const marketUi = ["/market-analysis", "/crypto-markets"].includes(path) || /^\/(chart|stocks|crypto)\//.test(path);
+  const rankedRef = path==="/ranked";
   const referencePage = ["/", "/ranked", "/market-analysis", "/market-movers", "/watchlist"].includes(path);
   const intro = path==="/" ? ["Overview","Your market research and portfolio workspace."] : path==="/market-analysis" ? ["Markets","US stocks and ETFs, prices, volume and session performance."] : path==="/watchlist" ? ["Watchlist","Your saved companies and research evidence."] : null;
-  return <div className="radar-shell" data-reference-dashboard={referencePage || undefined} data-market-ui={marketUi || undefined} data-terminal-page={title} data-sidebar-collapsed={collapsed}>
+  return <div className="radar-shell" data-reference-dashboard={referencePage || undefined} data-ranked-ref={rankedRef || undefined} data-market-ui={marketUi || undefined} data-terminal-page={title} data-sidebar-collapsed={collapsed}>
     <aside id="terminal-sidebar" className="terminal-sidebar" aria-label="Main navigation" onDoubleClick={event => {
       if (collapsed && window.matchMedia("(min-width: 1101px)").matches &&
           event.target instanceof Element && !event.target.closest("a,button")) toggleSidebar();
@@ -96,7 +98,10 @@ export function SiteShell({children}:{children:React.ReactNode}) {
         </svg>
       </button>
       <nav className="terminal-nav terminal-nav-desktop" aria-label="Desktop primary">
-        {items.filter(item=>path!=="/market-movers"||!["Charts","Tools"].includes(item.label)).map(item=><PrimaryLink key={item.href} item={item} path={path}/>)}
+        {rankedRef
+          ? items.filter(item=>!["Charts","Tools"].includes(item.label)).map(item=><Link key={item.href} href={item.href} aria-label={item.label} aria-current={current(path,item.href)?"page":undefined}><RankedIcon name={rankedNavIcons[item.icon]??"home"}/><span className="terminal-nav-label">{item.label}</span></Link>)
+          : items.filter(item=>path!=="/market-movers"||!["Charts","Tools"].includes(item.label)).map(item=><PrimaryLink key={item.href} item={item} path={path}/>)}
+        {rankedRef&&!collapsed&&<RankedSidebarExtras/>}
         {path==="/market-movers"&&<><Link href="/account" aria-label="Account Sync"><SideIcon name="sync"/><span className="terminal-nav-label">Account Sync</span></Link><div className="mover-sidebar-divider"/><Link href="/reports" aria-label="Reports"><SideIcon name="reports"/><span className="terminal-nav-label">Reports</span></Link><Link href="/tools" aria-label="Research Tools"><SideIcon name="tools"/><span className="terminal-nav-label">Research Tools</span></Link><Link href="/account" aria-label="Settings"><SideIcon name="settings"/><span className="terminal-nav-label">Settings</span></Link></>}
       </nav>
       <nav className="terminal-nav terminal-nav-mobile" aria-label="Mobile primary">
@@ -113,7 +118,7 @@ export function SiteShell({children}:{children:React.ReactNode}) {
           </div>
         </details>
       </nav>
-      {referencePage && path!=="/market-movers" && <nav className="radar-reference-account" aria-label="Portfolio and account">
+      {referencePage && path!=="/market-movers" && !rankedRef && <nav className="radar-reference-account" aria-label="Portfolio and account">
         <span>Portfolio &amp; account</span>
         <Link href="/portfolio"><SideIcon name="overview"/><span>Paper portfolio</span></Link>
         <Link href="/account"><SideIcon name="account"/><span>Profile &amp; sync</span></Link>
@@ -121,7 +126,8 @@ export function SiteShell({children}:{children:React.ReactNode}) {
       </nav>}
       <div className="terminal-sidebar-spacer"/>
       {path==="/market-movers"&&!collapsed&&<div className="mover-sidebar-cards"><Link href="/account" className="mover-sync-card"><SideIcon name="sync"/><div><strong>Account Sync</strong><small>Portfolio and watchlist connections</small><small>Manage connection status →</small></div></Link><div className="mover-workspace-card"><strong>◇ Radar workspace</strong><p>Private research, market data, alerts and portfolio tracking.</p><Link href="/account"><SideIcon name="settings"/>Manage Settings</Link></div></div>}
-      <div className="terminal-sidebar-footer">
+      {rankedRef&&!collapsed&&<RankedMarketCard/>}
+      <div className="terminal-sidebar-footer" hidden={rankedRef||undefined}>
         <Link className="terminal-settings-link" href="/account" aria-label="Account & sync" title={collapsed?"Account & sync":undefined} aria-current={path === "/account" ? "page" : undefined}><SideIcon name="account"/><span className="terminal-settings-label">Account &amp; sync</span></Link>
       </div>
     </aside>
