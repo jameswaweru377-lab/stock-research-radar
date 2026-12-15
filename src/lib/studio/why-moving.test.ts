@@ -39,6 +39,10 @@ describe("buildEvidence",()=>{
   const ev=buildEvidence(input({bars:flat(4)}));
   expect(ev.move).toBeNull();expect(refusal(ev)).toMatch(/could not be measured/);
  });
+ it("says which source could not be checked",()=>{
+  const ev=buildEvidence(input({filings:null}));
+  expect(refusal(ev)).toMatch(/Could not check: SEC filings/);
+ });
  it("treats a recent SEC filing as a candidate",()=>{
   const ev=buildEvidence(input({filings:[{form:"8-K",filed:"2026-12-15",description:"Entry into a material agreement"}]}));
   expect(ev.hasCandidate).toBe(true);
