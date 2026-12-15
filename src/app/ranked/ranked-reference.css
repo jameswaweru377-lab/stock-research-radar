@@ -382,3 +382,13 @@
 [data-ranked-ref] .radar-utilities .mover-currency-switch button{padding:7px 11px}
 [data-ranked-ref] .radar-utilities .mover-currency-switch button[aria-pressed="true"]{background:#0aa874;box-shadow:none}
 @media(max-width:760px){[data-ranked-ref] .radar-utilities .sage-search-label{display:block}[data-ranked-ref] .radar-utilities .radar-icon-button[aria-label="Search stocks"]{justify-content:flex-start}}
+
+/* Percentage tracks include cell padding. Keep intrinsic content from widening the scroll area. */
+[data-ranked-ref] .rk-table,[data-ranked-ref] .rk-table :is(th,td){box-sizing:border-box}
+[data-ranked-ref] .rk-table :is(th,td){min-width:0;overflow:hidden}
+[data-ranked-ref] .rk-table thead th a{display:flex;min-width:0;max-width:100%;overflow-wrap:anywhere}
+[data-ranked-ref] .rk-table .rk-sort-icon{flex:none}
+[data-ranked-ref] .rk-table .rk-company>span:last-child{flex:1 1 0;min-width:0}
+[data-ranked-ref] .rk-table .rk-company>span:first-child{flex-shrink:0}
+[data-ranked-ref] .rk-table .rk-ticker{box-sizing:border-box}
+[data-ranked-ref] .rk-scroll{padding:0;box-sizing:border-box}
