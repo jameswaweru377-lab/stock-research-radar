@@ -276,3 +276,16 @@
 .mover-reference-main .studio-scroll{overflow-x:auto;max-width:100%}
 .mover-reference-main .market-movers-table{min-width:960px}
 .mover-reference-heading h1 .mover-about{font-weight:400}.mover-reference-heading h1 .mover-about .page-purpose{left:0;right:auto;font-size:13px}
+.risk-chip-icon{padding:1px 6px;cursor:help;font-size:13px;line-height:1.2}
+/* Movers: left column = chart + trade check */
+.mover-left-col{grid-column:1;grid-row:4;display:flex;flex-direction:column;gap:12px;min-width:0}
+.mover-left-col .mover-chart-slot{grid-column:auto;grid-row:auto}
+.mover-trade-check{padding:0;overflow:hidden;flex:1}
+.mover-trade-check>div{padding:10px 12px}
+.mover-shape-tag{display:inline-block;margin-top:5px}
+.mover-metric-center{text-align:center}
+@media(max-width:950px){.mover-left-col{grid-column:1;grid-row:auto}}
+.market-movers-table td{position:relative}
+.price-flash{position:absolute;inset:0;pointer-events:none;animation:priceflash 1.2s ease-out forwards}
+.price-flash[data-dir="up"]{background:rgba(35,200,120,.35)}.price-flash[data-dir="down"]{background:rgba(240,80,80,.35)}
+@keyframes priceflash{to{opacity:0}}

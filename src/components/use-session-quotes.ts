@@ -39,7 +39,7 @@ export function useSessionQuoteReading(symbols:readonly string[],interval=600_00
    }
   }
   void tick();
-  const timer=window.setInterval(tick,60_000);
+  const timer=window.setInterval(tick,Math.min(interval,60_000));
   document.addEventListener("visibilitychange",tick);
   return ()=>{controller.abort();window.clearInterval(timer);document.removeEventListener("visibilitychange",tick);};
  },[key,interval]);
