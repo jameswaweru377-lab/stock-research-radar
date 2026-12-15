@@ -2,6 +2,11 @@ name: Ops - check Ranked "since rank" notes
 # Manual only. Reads the listings worker's ewom/since-v1.json from R2 (read-only) and prints a summary.
 on:
   workflow_dispatch:
+    inputs:
+      key:
+        description: "Other R2 key to summarise (facts/... or ewom/...); leave empty for the since-rank summary"
+        required: false
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -17,7 +22,20 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
+      - name: Read another key
+        if: ${{ inputs.key != '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          KEY: ${{ inputs.key }}
+        run: |
+          set -euo pipefail
+          case "$KEY" in facts/*|ewom/*) ;; *) echo "Only facts/ or ewom/ keys"; exit 1;; esac
+          if printf '%s' "$KEY" | grep -q '[^A-Za-z0-9/_.-]'; then echo "Unexpected character"; exit 1; fi
+          npx wrangler r2 object get "radar-market-listings/$KEY" --file key.json --remote >/dev/null
+          python3 -c "import json;d=json.load(open('key.json'));v=d.get('value',d);print('KEY_SUMMARY',json.dumps({'checkedAt':d.get('checkedAt'),'entries':len(v) if isinstance(v,(dict,list)) else None}));items=list(v.items())[:6] if isinstance(v,dict) else [];print('KEY_SAMPLE',json.dumps(items)[:3000])"
       - name: Read and summarise
+        if: ${{ inputs.key == '' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
