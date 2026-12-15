@@ -13,7 +13,7 @@ try{
   await page.locator(".mover-profile-trigger").waitFor();
   // The local environment has no listings Worker. Inject synthetic table geometry for CSS-only verification.
   await page.locator(".rk-panel").evaluate(panel=>{
-   panel.innerHTML='<div class="rk-scroll studio-scroll" role="region" aria-label="Synthetic table"><table class="rk-table"><thead><tr>'+["#","Company","Industry","Last Close","Last Day","Since Rank","Profit","Revenue Growth","P/E","12 Month Trend","New Shares","Quality Rank","Watchlist"].map(v=>'<th>'+v+'</th>').join("")+'</tr></thead><tbody>'+Array.from({length:10},(_,i)=>'<tr><td><span class="rk-rank">'+(i+1)+'</span></td><th><a class="rk-company"><span style="width:36px;flex:none">QA</span><span><b>Long Synthetic Company Name</b><span class="rk-ticker">TEST</span></span></a></th><td class="rk-industry">Petroleum and Natural Gas</td><td class="rk-num">KSh 123,456.78</td><td class="rk-num">+1.23%</td><td class="rk-num"><span class="since-notes"><span>−12.1%</span><span class="since-flag">Since rank</span></span></td>'+["96","+12%","13.2","+45%","98","100","☆"].map(v=>'<td class="rk-num">'+v+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
+   panel.innerHTML='<div class="rk-scroll studio-scroll" role="region" aria-label="Synthetic table"><table class="rk-table"><thead><tr>'+["#","Company","Industry","Last Close","Last Day","Since Rank","Profit","Revenue Growth","P/E","12 Month Trend","New Shares","Quality Rank","Watchlist"].map(v=>'<th>'+v+'</th>').join("")+'</tr></thead><tbody>'+Array.from({length:10},(_,i)=>'<tr><td><span class="rk-rank">'+(i+1)+'</span></td><th><a class="rk-company"><span style="width:36px;flex:none">QA</span><span class="rk-symbol-stack"><b>TEST</b><span class="rk-ticker rk-rising">Rising</span></span></a></th><td class="rk-industry">Petroleum and Natural Gas</td><td class="rk-num">KSh 123,456.78</td><td class="rk-num">+1.23%</td><td class="rk-num"><span class="since-notes"><span>−12.1%</span><span class="since-flag">Since rank</span></span></td>'+["96","+12%","13.2","+45%","98","100","☆"].map(v=>'<td class="rk-num">'+v+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
   });
   const geometry=()=>page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,table:document.querySelector(".rk-scroll").clientWidth,tableScroll:document.querySelector(".rk-scroll").scrollWidth}));
   const g=await geometry();
@@ -21,6 +21,18 @@ try{
   assert.ok(g.document<=g.viewport+1,JSON.stringify(g));
   if(width>=1280)assert.ok(g.tableScroll<=g.table+1,"Unnecessary table scrolling at "+width+": "+JSON.stringify(g));
   if(width>=1101){const toggle=page.getByRole("button",{name:"Collapse sidebar"});await toggle.click();await page.getByRole("button",{name:"Expand sidebar"}).waitFor({state:"visible"});const collapsed=await geometry();assert.ok(collapsed.table>g.table,"Collapsing sidebar must create usable table space");await page.getByRole("button",{name:"Expand sidebar"}).click();}
+  const size=page.getByRole("button",{name:"Company size: All Sizes"});
+  await size.click();await page.getByRole("menu",{name:"Company size"}).waitFor();
+  assert.ok(await page.getByText("Market-cap data is not available",{exact:false}).isVisible());
+  await page.keyboard.press("Escape");
+  const rank=page.getByRole("button",{name:"Minimum rank: All Ranks"});
+  await rank.click();await page.getByRole("menu",{name:"Minimum rank"}).waitFor();
+  const bounds=await page.getByRole("menu",{name:"Minimum rank"}).boundingBox();
+  assert.ok(bounds.x>=0&&bounds.x+bounds.width<=width+1,"Menu must stay inside viewport");
+  await page.screenshot({path:out+"/"+width+"-menu.png"});
+  await page.keyboard.press("Escape");
+  assert.equal(await rank.getAttribute("aria-expanded"),"false");
+  if(width===1672){await rank.click();await page.getByRole("menuitemradio",{name:"70 and above"}).click();await page.waitForURL("**/ranked?min=70");}
   await page.close();
  }
 }finally{await browser.close();}

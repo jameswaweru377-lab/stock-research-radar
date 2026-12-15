@@ -392,3 +392,47 @@
 [data-ranked-ref] .rk-table .rk-company>span:first-child{flex-shrink:0}
 [data-ranked-ref] .rk-table .rk-ticker{box-sizing:border-box}
 [data-ranked-ref] .rk-scroll{padding:0;box-sizing:border-box}
+
+/* Ticker-first rows and compact, keyboard-accessible filter cards. */
+[data-ranked-ref] .rk-table thead th:nth-child(2){width:10%}
+[data-ranked-ref] .rk-table thead th:nth-child(3){width:17%}
+[data-ranked-ref] .rk-table thead th:nth-child(4){width:10%}
+[data-ranked-ref] .rk-table thead th:nth-child(6){width:10%}
+[data-ranked-ref] .rk-table thead th:nth-child(12){width:7%}
+[data-ranked-ref] .rk-table{min-width:900px}
+[data-ranked-ref] .rk-table tbody tr{height:38px}
+[data-ranked-ref] .rk-company{gap:8px}
+[data-ranked-ref] .rk-company .rk-symbol-stack{display:flex;flex-direction:column;align-items:flex-start;gap:2px;line-height:1.1}
+[data-ranked-ref] .rk-company .rk-symbol-stack b{font-weight:650;font-size:13px}
+[data-ranked-ref] .rk-company .rk-rising{font-weight:400;font-size:9px;line-height:12px;margin:0;padding:0 4px;border-radius:4px}
+[data-ranked-ref] .rk-menu-wrap{min-width:0;max-width:100%}
+[data-ranked-ref] .rk-menu-wrap .terminal-dropdown{display:flex;max-width:100%}
+[data-ranked-ref] .rk-menu-wrap .terminal-dropdown-trigger{min-height:35px;height:35px;padding:0 12px;gap:12px;justify-content:space-between;background:#101923;border:1px solid #33404d;border-radius:8px;color:var(--rk-ink);font-size:13px;font-weight:500;width:100%;max-width:100%}
+[data-ranked-ref] .rk-menu-wrap .terminal-dropdown-trigger[aria-expanded=true]{border-color:var(--rk-green-d);background:#14232a}
+[data-ranked-ref] .rk-menu-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;text-align:left}
+[data-ranked-ref] .rk-menu-wrap .terminal-dropdown-trigger>span:last-child{flex:none;color:#a9b7c8;font-size:17px;line-height:1}
+[data-ranked-ref] .rk-industry-menu{width:178px}
+[data-ranked-ref] .rk-size-menu{width:121px}
+[data-ranked-ref] .rk-rank-menu{width:140px}
+[data-ranked-ref] .rk-sort-menu{width:285px}
+[data-ranked-ref] .rk-sort-prefix{color:var(--rk-sub);font-weight:400;margin-right:5px}
+[data-ranked-ref] .rk-menu-wrap .terminal-dropdown-menu{left:0;right:auto;top:calc(100% + 6px);width:max-content;min-width:100%;max-width:min(290px,calc(100vw - 32px));max-height:min(310px,45vh);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#465868 transparent;background:#141e29;border:1px solid #334150;border-radius:10px;padding:5px;box-shadow:0 12px 30px #0006;z-index:80}
+[data-ranked-ref] .rk-menu-wrap .terminal-dropdown-menu::-webkit-scrollbar{width:5px}
+[data-ranked-ref] .rk-menu-wrap .terminal-dropdown-menu::-webkit-scrollbar-track{background:transparent}
+[data-ranked-ref] .rk-menu-wrap .terminal-dropdown-menu::-webkit-scrollbar-thumb{background:#465868;border-radius:8px}
+[data-ranked-ref] .rk-menu-wrap .terminal-dropdown-menu button{position:relative;display:flex;align-items:center;min-height:33px;padding:7px 24px 7px 10px;border:0;border-radius:6px;font-size:13px;line-height:1.25;font-weight:450;color:#e2eaf2;white-space:normal;text-align:left;overflow-wrap:anywhere}
+[data-ranked-ref] .rk-menu-wrap .terminal-dropdown-menu button:hover{background:#23313e}
+[data-ranked-ref] .rk-menu-wrap .terminal-dropdown-menu button[aria-checked=true]{background:#10392d;color:#4ce1a0}
+[data-ranked-ref] .rk-menu-wrap .terminal-dropdown-menu button[aria-checked=true]::after{content:"✓";position:absolute;right:9px;font-weight:650;color:#4ce1a0}
+[data-ranked-ref] .rk-menu-wrap .terminal-dropdown-menu button:focus-visible{outline:1px solid var(--rk-green-d);outline-offset:-1px}
+[data-ranked-ref] .terminal-dropdown-description{max-width:245px;padding:8px 10px 5px;color:var(--rk-sub);font-size:11px;white-space:normal;line-height:1.4;margin:0}
+[data-ranked-ref] .rk-sort-menu .terminal-dropdown-menu{left:auto;right:0}
+@media(max-width:760px){
+ [data-ranked-ref] .rk-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px}
+ [data-ranked-ref] .rk-menu-wrap{width:100%;min-width:0}
+ [data-ranked-ref] .rk-filter-gap{display:none}
+ [data-ranked-ref] .rk-sort-menu{grid-column:1/-1}
+ [data-ranked-ref] .rk-size-menu .terminal-dropdown-menu{left:auto;right:0}
+ [data-ranked-ref] .rk-sort-menu .terminal-dropdown-menu{left:0;right:auto}
+ [data-ranked-ref] .rk-menu-wrap .terminal-dropdown-menu{min-width:min(100%,260px)}
+}

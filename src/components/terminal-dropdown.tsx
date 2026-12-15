@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useRef,useState,type ReactNode} from "react";
 
-export function TerminalDropdown<T extends string>({label,value,options,onChange,children,title,disabled,showChevron=true}:{label:string;value:T;options:readonly {value:T;label:string;icon?:ReactNode;group?:string}[];onChange:(value:T)=>void;children:ReactNode;title?:string;disabled?:boolean;showChevron?:boolean}) {
+export function TerminalDropdown<T extends string>({label,value,options,onChange,children,title,disabled,showChevron=true,menuDescription}:{label:string;value:T;options:readonly {value:T;label:string;icon?:ReactNode;group?:string}[];onChange:(value:T)=>void;children:ReactNode;title?:string;disabled?:boolean;showChevron?:boolean;menuDescription?:ReactNode}) {
  const [open,setOpen]=useState(false);
  const root=useRef<HTMLDivElement>(null);
  const trigger=useRef<HTMLButtonElement>(null);
@@ -30,6 +30,7 @@ export function TerminalDropdown<T extends string>({label,value,options,onChange
     {option.group&&option.group!==options[index-1]?.group&&<div className="terminal-dropdown-group" aria-hidden="true">{option.group}</div>}
     <button key={option.value} ref={element=>{items.current[index]=element;}} type="button" role="menuitemradio" aria-checked={value===option.value}
     onClick={()=>{onChange(option.value);trigger.current?.focus();setOpen(false);}}>{option.icon}{option.label}</button></div>)}
+   {menuDescription&&<p className="terminal-dropdown-description" role="note">{menuDescription}</p>}
   </div>}
  </div>;
 }
