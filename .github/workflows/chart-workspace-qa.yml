@@ -8,6 +8,10 @@ on:
       - "src/components/terminal-dropdown.tsx"
       - "src/app/market-design-tokens.css"
       - "docs/redesign-qa/chart-workspace/**"
+      - "docs/redesign-qa/movers/**"
+      - "src/components/market-movers.tsx"
+      - "src/components/mover-reference-workspace*"
+      - "src/app/reference-dashboard.css"
       - ".github/workflows/chart-workspace-qa.yml"
 permissions:
   contents: read
@@ -36,6 +40,7 @@ jobs:
           RADAR_CHART_QA_BEFORE: http://127.0.0.1:3130
           # Screenshots must live outside the project: the dev server watches it and rebuilds mid-test otherwise.
           RADAR_CHART_SCREENSHOTS: ${{ runner.temp }}/chart-workspace-screenshots
+          RADAR_MOVERS_SCREENSHOTS: ${{ runner.temp }}/movers-screenshots
         run: |
           git worktree add --detach /tmp/radar-chart-before "$BASE_SHA"
           ln -s "$PWD/node_modules" /tmp/radar-chart-before/node_modules
@@ -44,6 +49,9 @@ jobs:
           for port in 3129 3130; do
             curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$port/chart/NVDA" -o /dev/null
           done
+          if git diff --name-only "$BASE_SHA" HEAD | grep -E '^(src/app/market-movers/|src/components/(market-movers\.tsx|mover-reference-workspace)|src/app/reference-dashboard\.css|docs/redesign-qa/movers/)' > /dev/null; then
+            node docs/redesign-qa/movers/screenshot.mjs || { cat /tmp/radar-chart-after.log; exit 1; }
+          fi
           node docs/redesign-qa/chart-workspace/screenshot.mjs || { cat /tmp/radar-chart-{after,before}.log; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
@@ -51,3 +59,9 @@ jobs:
           name: chart-workspace-screenshots
           path: ${{ runner.temp }}/chart-workspace-screenshots/
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: movers-reference-screenshots
+          path: ${{ runner.temp }}/movers-screenshots/
+          if-no-files-found: ignore
