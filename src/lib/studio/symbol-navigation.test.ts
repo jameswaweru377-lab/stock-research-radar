@@ -80,9 +80,6 @@ describe("every symbol link and reviewed chart exception",()=>{
     "/stocks/",
     "/stocks/"
   ],
-  "src/components/investment-overview.tsx": [
-    "/stocks/"
-  ],
   "src/components/market-discovery.tsx": [
     "/stocks/"
   ],

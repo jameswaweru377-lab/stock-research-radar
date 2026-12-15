@@ -1,11 +1,7 @@
 import { NextResponse } from "next/server";
 import { fetchWithoutRedirect } from "../../../lib/fetch-without-redirect";
 import { accessCookie, privateEnabled, isOwner, validSession, setSession, clearSessionCookies } from "../../../lib/private-session";
-import { readActualInvestment } from "../../../lib/actual-investment";
-import { getAlpacaSnapshots } from "../../../lib/market/alpaca";
-import { parseHoldingTickerRequest } from "../../../lib/holding-quote-request";
 import { normalizeSymbol } from "../../../lib/data/symbol";
-import { researchSymbols } from "../../../lib/data/seed";
 import { cloudRowLimit, parseCloudSnapshot, planWorkspaceImport, type WorkspaceSnapshot } from "../../../lib/cloud-sync";
 
 export const dynamic = "force-dynamic";
@@ -202,24 +198,11 @@ function failure(error: unknown) {
 export async function GET(request: Request) {
   if (!sameOrigin(request, false)) return json({ error: "Cross-origin requests are not accepted." }, 403);
   const view = new URL(request.url).searchParams.get("view");
-  const investment = view === "investment" || view === "investment-quotes";
   const cfg = config();
-  if (!cfg) return investment ? json({ error: "Private investment connection is not configured." }, 503) : clearSession(json({ configured: false, account: null }));
+  if (!cfg) return clearSession(json({ configured: false, account: null }));
   try {
     const token = requestToken(request);
     const user = await verifyAccount(cfg, token);
-    if (investment) {
-      if (!user) return clearSession(json({ error: "Sign in to view your investments." }, 401));
-      if (!process.env.RADAR_INVESTMENT_OWNER_ID || user.id !== process.env.RADAR_INVESTMENT_OWNER_ID) return json({ error: "Private investment access is unavailable for this account." }, 403);
-      if (view === "investment-quotes") {
-        if (process.env.RADAR_INVESTMENT_ENABLED !== "true") return json({ error: "Private investment connection is not configured." }, 503);
-        // Fixed public research universe, independent of personal portfolio contents.
-        try { return json({ quotes: await getAlpacaSnapshots([...researchSymbols]), retrievedAt: new Date().toISOString(), source: "Alpaca IEX" }); }
-        catch { return json({ error: "Independent market prices are unavailable." }, 503); }
-      }
-      try { return json(await readActualInvestment()); }
-      catch { return json({ error: "Private investment source is unavailable or not configured." }, 503); }
-    }
     if(view==="watchlist"){if(!user)return json({error:"Sign in to access your watchlist."},401);return json({accountId:user.id,symbols:await readWatchlistOnly(cfg,user)});}
     const output = json({ configured: true, account: accountInfo(user) });
     return user ? output : clearSession(output);
@@ -247,20 +230,6 @@ export async function POST(request: Request) {
     }
     const user = await verifyAccount(cfg, token);
     if (!user) return clearSession(json({ error: "Sign in again before syncing your workspace." }, 401));
-    if (body.action === "investment-quotes") {
-      if (!process.env.RADAR_INVESTMENT_OWNER_ID || user.id !== process.env.RADAR_INVESTMENT_OWNER_ID) return json({ error: "Private investment access is unavailable for this account." }, 403);
-      if (process.env.RADAR_INVESTMENT_ENABLED !== "true") return json({ error: "Private investment connection is not configured." }, 503);
-      const symbols = parseHoldingTickerRequest(body.symbols);
-      if (!symbols) return json({ error: "Unsupported ticker list." }, 400);
-      try {
-        // Owner-authorized ticker-only requests. No quantities, balances or transaction details go upstream.
-        const batches: string[][] = [];
-        for (let i=0;i<symbols.length;i+=30) batches.push(symbols.slice(i,i+30));
-        const results = await Promise.all(batches.map(batch=>getAlpacaSnapshots(batch).catch(()=>({}))));
-        const quotes = Object.assign({},...results);
-        return json({ quotes, retrievedAt: new Date().toISOString(), source: "Alpaca IEX" });
-      } catch { return json({ error: "Independent market prices are unavailable." }, 503); }
-    }
     if (body.accountId !== user.id) throw new AccountError("Account changed. Reload account status before syncing.", 409);
     if (["watchlist-add","watchlist-remove","watchlist-import"].includes(String(body.action))) return json({accountId:user.id,symbols:await changeWatchlist(cfg,user,body)});
     if (body.action === "preview-cloud") return json({ snapshot: await readCloud(cfg, user) });
