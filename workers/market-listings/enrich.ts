@@ -27,7 +27,7 @@ import type {Env} from "./snapshot";
 import type {SnapshotBucket} from "./store";
 export async function enrichSavedRows(rows:readonly (SnapshotRow|ExtendedRow)[],context:EnrichContext&{session:string;env:Env;bucket?:SnapshotBucket;now:Date;fetcher:typeof fetch;wait:(ms:number)=>Promise<void>;budget:number}){
  const marketContext=enrichRows(rows,context);
- const counts=context.bucket&&context.budget>0?await enrichIssuerFacts(rows,context.session,context.env,context.bucket,context.now,context.fetcher,context.wait,Math.min(7,context.budget)):{requests:0,secRequests:0,newsRequests:0};
+ const counts=context.bucket&&context.budget>0?await enrichIssuerFacts(rows,context.session,context.env,context.bucket,context.now,context.fetcher,context.wait,Math.min(13,context.budget)):{requests:0,secRequests:0,newsRequests:0};
  console.info("listing enrichment requests",counts);
  return {marketContext,...counts};
 }
