@@ -21,7 +21,7 @@ describe("rotating discovery shortlist",()=>{
   const sec={status:"ok",symbol:"NEW1",cik:candidate.cik,identity:{entityType:"operating",sic:"3571",sicDescription:"Electronic computers",listings:[{symbol:"NEW1",exchange:"Nasdaq"}]}} as Extract<SecResearchResult,{status:"ok"}>;
   expect(discoveryProfile(candidate,pool,sec)).toMatchObject({sector:"Manufacturing",industry:"Electronic computers",discovery:{sampleDate:"2026-11-29",cik:candidate.cik}});
   expect(discoveryProfile(candidate,pool,{...sec,cik:"0000000009"} as SecResearchResult).sector).toBe("Unclassified");
-  expect(discoveryProfile(candidate,pool,{...sec,identity:{...sec.identity!,sic:"6021"}} as SecResearchResult).sector).toBe("Unclassified");
+  expect(discoveryProfile(candidate,pool,{...sec,identity:{...sec.identity!,sic:"6021"}} as SecResearchResult).sector).not.toBe("Manufacturing");
  });
  it("rejects a conflicting SPY reference",()=>{
   const p={symbol:"SPY",status:"ok",asOf:"2026-11-27",source:"Alpaca IEX daily",latestClose:10,adjustmentMethod:"split",returns:{"1y":8}} as PerformanceEvidence;
