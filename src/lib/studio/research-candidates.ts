@@ -67,7 +67,9 @@ export function selectResearchCandidates(result: MarketDiscoveryResult, now = ne
 export function discoveryProfile(row:MarketDiscoveryRow,pool:CandidatePool,sec?:SecResearchResult): DiscoveryProfile {
   const verified=sec?.status==="ok"&&sec.cik===row.cik&&sec.symbol===row.symbol&&sec.identity?.entityType==="operating"&&
     sec.identity.listings.some(item=>item.symbol===row.symbol&&exchange(item.exchange)===exchange(row.exchange));
-  const sector=verified&&sec?.status==="ok"&&sec.identity?discoveredSector(sec.identity.sic):null;
+  const classification=verified&&sec?.status==="ok"&&sec.identity?discoveredSector(sec.identity.sic):null;
+  // Markets can label financial companies, but discovery still requires a separate financial rubric.
+  const sector=classification==="Financial services"?null:classification;
   return {symbol:row.symbol,name:row.name,sector:sector??"Unclassified",industry:sector&&sec?.status==="ok"&&sec.identity?sec.identity.sicDescription:"SEC discovery candidate",discovery:{sampleDate:pool.sampleDate,cik:row.cik,exchange:row.exchange}};
 }
 export function candidateBenchmarkMatches(reference:PerformanceEvidence|undefined,market:PerformanceEvidence):boolean{
