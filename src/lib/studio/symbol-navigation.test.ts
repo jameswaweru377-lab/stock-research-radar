@@ -108,6 +108,9 @@ describe("every symbol link and reviewed chart exception",()=>{
     "/stocks/",
     "/stocks/"
   ],
+  "src/components/paper-results.tsx": [
+    "/stocks/"
+  ],
   "src/components/radar-price-chart.tsx": [
     "/crypto/",
     "/stocks/"

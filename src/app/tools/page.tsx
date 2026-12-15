@@ -13,7 +13,7 @@ export default function ToolsPage() {
     <h2 className="text-lg font-semibold">{group.title}</h2>
     <ul className="space-y-2">{group.links.map(([href,label])=><li key={href}><Link href={href} prefetch={false} className="studio-link">{label}</Link></li>)}</ul>
    </section>)}
-   <section className="panel p-4 space-y-3"><h2 className="text-lg font-semibold">About the data</h2><ul className="space-y-2"><li><Link href="/track-record" prefetch={false} className="studio-link">Track record</Link></li><li><Link href="/methodology" prefetch={false} className="studio-link">Research methodology</Link></li></ul></section>
+   <section className="panel p-4 space-y-3"><h2 className="text-lg font-semibold">About the data</h2><ul className="space-y-2"><li><Link href="/track-record" prefetch={false} className="studio-link">Track record</Link></li><li><Link href="/paper-results" prefetch={false} className="studio-link">My practice results</Link></li><li><Link href="/methodology" prefetch={false} className="studio-link">Research methodology</Link></li></ul></section>
   </div>
  </section>;
 }
