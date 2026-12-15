@@ -19,10 +19,10 @@ function pageLink(page:number,query:string,extended:boolean,sort?:ListingSort,fi
 export function MarketListingsView({sort,filters=defaultListingFilters,sectors=[],rows,page,pages,total,query,sessionOpen=true,extended=false,catalogCount,source,reason,snapshotOnly=false,asOf,sessionDate,quotes,snapshots={},candleChanges={}}:{candleChanges?:Record<string,NonNullable<ReturnType<typeof snapshotCandleChange>>>;quotes:Record<string,SessionQuote>;snapshots?:Record<string,AlpacaMarketEvidence>}&Props){
  const {format,currency,rate}=useCurrency();
  const covered=(available:(row:MarketListing)=>boolean)=>rows.length>0&&rows.filter(available).length/rows.length>=0.2;
- const showRelative=covered(row=>row.session?.relativeVolume!=null);
+ const showRelative=snapshotOnly||covered(row=>row.session?.relativeVolume!=null);
  const showCap=covered(row=>!row.etf&&row.marketCap!=null&&(currency==="USD"||Boolean(rate)));
- const showSector=covered(row=>Boolean(row.sector||row.etf));
- const showTrend=covered(row=>row.session?.sparkline?.length===5);
+ const showSector=snapshotOnly||covered(row=>Boolean(row.sector||row.etf));
+ const showTrend=snapshotOnly||covered(row=>row.session?.sparkline?.length===5);
  const current=sort??defaultListingSort,sortable=!extended&&rows.some(row=>row.session);
  const head=(key:ListingSortKey,label:string,title?:string,extra?:ReactNode)=>{
   const active=current.key===key,next:ListingSort=active?{key,asc:!current.asc}:{key,asc:key==="symbol"};

@@ -9,12 +9,12 @@ export const MARKET_PAGE_SIZE=30;
 export type ListingFilters={kind:"all"|"stocks"|"etfs";sector:string;cap:"all"|"mega"|"large"|"mid"|"small"|"micro"};
 export const defaultListingFilters:ListingFilters={kind:"all",sector:"",cap:"all"};
 export const marketCaps=[["all","All"],["mega","$200B+"],["large","$10B–$200B"],["mid","$2B–$10B"],["small","$300M–$2B"],["micro","Below $300M"]] as const;
-export function parseListingFilters(raw:{kind?:unknown;sector?:unknown;cap?:unknown}):ListingFilters{
+export function parseListingFilters(raw:Record<string,unknown>):ListingFilters{
  return {kind:raw.kind==="stocks"||raw.kind==="etfs"?raw.kind:"all",sector:typeof raw.sector==="string"?raw.sector.trim().slice(0,80):"",cap:marketCaps.find(([key])=>key===raw.cap)?.[0]??"all"};
 }
 export function listingFilterParams(filters:ListingFilters){return {...(filters.kind!=="all"?{kind:filters.kind}:{}),...(filters.sector?{sector:filters.sector}:{}),...(filters.cap!=="all"?{cap:filters.cap}:{})};}
 function matchesFilters(row:MarketListing,f:ListingFilters){
- if(f.kind==="stocks"&&row.etf!==false||f.kind==="etfs"&&row.etf!==true)return false;
+ if(f.kind==="stocks"&&row.etf===true||f.kind==="etfs"&&row.etf!==true)return false;
  if(f.sector&&row.sector!==f.sector)return false;
  if(f.cap==="all")return true;
  const v=row.marketCap;

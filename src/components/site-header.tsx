@@ -107,8 +107,8 @@ export function SiteHeader({title}: {title?: string} = {}) {
             <span className="radar-brand-text">Stock Research Radar</span>
           </Link>
           <span className="radar-brand-note">Personal US Stocks Research</span>
-      <div className="radar-navigation-line">
-        <nav aria-label="Main navigation" className="radar-topnav" hidden={markets||undefined}>
+      {!markets&&<div className="radar-navigation-line">
+        <nav aria-label="Main navigation" className="radar-topnav">
           {mainNavigation.map(({ href, label }) => (
             <Link key={href} href={href} prefetch={href === "/market-movers" ? false : undefined} className="radar-nav-link" aria-current={isCurrent(pathname, href) ? "page" : undefined} data-workspace-active={!isCurrent(pathname, href) && workspaceForPath(pathname)?.primary === href ? "true" : undefined}>
               {label}
@@ -116,7 +116,7 @@ export function SiteHeader({title}: {title?: string} = {}) {
           ))}
         </nav>
         <span className="radar-nav-note">Research Studio <span aria-hidden="true">/</span> No live trading</span>
-      </div>
+      </div>}
           <div className="radar-utilities">
             <button ref={searchTrigger} type="button" className="radar-icon-button" aria-label="Search stocks" title="Search stocks" onClick={openSearch}><RadarIcon name="search" /><span className="sage-search-label">{movers?"Search symbol, company, or keyword…":(ranked||markets)?"Search stocks, companies, ETFs... (e.g. NVDA, AAPL)":"Search symbol or company…"}</span>{movers&&<kbd className="mover-search-shortcut">Ctrl + K</kbd>}{ranked&&<kbd className="rk-search-shortcut">Ctrl K</kbd>}</button>
             <dialog ref={searchDialog} aria-label="Search stocks" onClose={() => searchTrigger.current?.focus()} className="m-auto w-[min(92vw,32rem)] rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4 text-[var(--ink)] backdrop:bg-black/50">

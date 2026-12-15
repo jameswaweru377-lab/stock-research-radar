@@ -30,9 +30,9 @@ it("sorts listings by any column, missing values last, both directions",()=>{
 });
 
 import {parseListingFilters} from "./listing-browser";
-it("filters the whole catalog before pagination and excludes unknown classifications and caps",()=>{
+it("filters the whole catalog before pagination and excludes ETFs and unknown caps from filtered stock results",()=>{
  const entries=catalog.map((row,i)=>({...row,etf:i===72?true:i===73?undefined:false,sector:i>=70?"Technology":"Energy",marketCap:i===74?20e9:undefined}));
  expect(pageMarketListings(entries,"",1,undefined,parseListingFilters({kind:"etfs"})).rows.map(x=>x.symbol)).toEqual(["X72"]);
  expect(pageMarketListings(entries,"",1,undefined,parseListingFilters({kind:"stocks",sector:"Technology",cap:"large"})).rows.map(x=>x.symbol)).toEqual(["X74"]);
- expect(pageMarketListings(entries,"",1,undefined,parseListingFilters({kind:"stocks",sector:"Technology"})).rows.map(x=>x.symbol)).toEqual(["X70","X71","X74"]);
+ expect(pageMarketListings(entries,"",1,undefined,parseListingFilters({kind:"stocks",sector:"Technology"})).rows.map(x=>x.symbol)).toEqual(["X70","X71","X73","X74"]);
 });
