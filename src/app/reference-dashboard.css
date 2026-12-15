@@ -385,3 +385,21 @@ section.mover-trade-check [class*="card"] p,section.mover-trade-check [class*="c
 [data-markets-ref] .markets-search-field{margin-left:auto}
 @media(max-width:1050px){[data-markets-ref] .markets-benchmark-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){[data-markets-ref] .markets-benchmark-grid{grid-template-columns:1fr}}
+/* Boxy tags, same shape as the price-change box */
+.shape-box{display:inline-flex!important;align-items:center;justify-content:center;border-radius:6px!important;padding:3px 8px!important;font-weight:700;background:color-mix(in srgb,#4f9cf9 16%,var(--panel))!important;color:#6db0ff!important}
+.shape-box small{opacity:1!important;font-size:11px;font-weight:700;line-height:1.2}
+.shape-box[data-kind="steady"]{background:color-mix(in srgb,var(--green) 13%,var(--panel))!important;color:var(--green)!important}
+.shape-box[data-kind="faded"],.shape-box[data-kind="spike"]{background:color-mix(in srgb,var(--terracotta) 13%,var(--panel))!important;color:var(--terracotta)!important}
+.shape-box[data-kind="choppy"]{background:color-mix(in srgb,#4f9cf9 16%,var(--panel))!important;color:#6db0ff!important}
+.market-movers-table .shape-box{padding:1px 5px!important;margin-left:6px}
+.market-movers-table .shape-box small{font-size:10px}
+/* Graded risk icons: 3 deep red, 2 red-orange, 1 yellow */
+.risk-icon{display:inline-block;margin-right:3px;font-size:14px;line-height:1;cursor:help;text-decoration:none}
+.risk-icon[data-level="3"]{color:#c81e1e}.risk-icon[data-level="2"]{color:#ee6a4a}.risk-icon[data-level="1"]{color:#f5b72e}
+/* Check this trade: tighter inner cards, coloured spread */
+section.mover-trade-check [class*="summaries"]{gap:10px}
+section.mover-trade-check [class*="summaries"]>[class*="card"]{padding:9px 12px;gap:3px}
+[data-spread-tone="green"]{color:#4ade80}[data-spread-tone="blue"]{color:#6db0ff}[data-spread-tone="amber"]{color:#f5b72e}[data-spread-tone="red"]{color:#ef6a4a}
+section.mover-trade-check [data-spread-tone] small{color:inherit;font-size:12px;font-weight:600}
+.mover-wide-spread{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;font-size:10.5px;font-weight:700;color:#ef6a4a;background:color-mix(in srgb,#ef6a4a 14%,var(--panel));cursor:help}
+.mover-metric[data-tone="positive"] strong{color:var(--green)}.mover-metric[data-tone="negative"] strong{color:var(--terracotta)}
