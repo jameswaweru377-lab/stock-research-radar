@@ -10,6 +10,7 @@ import { LunaStockNotes } from "./luna-stock-notes";
 import { useSymbolResearch,displayPrice,signedValue,movement,symbolIdentity,symbolFacts,SymbolFacts,periodReturn,periodSeries,compactNumber,UpcomingEarnings } from "./symbol-research";
 import {useExtendedHours} from "./use-extended-hours";
 import {useLiveIntraday} from "./use-live-intraday";
+import {StockCarousel} from "./stock-carousel";
 import {MoverInstrument} from "./mover-reference-workspace";
 import {StockMoverAside} from "./stock-mover-aside";
 import {PaperPicksCard} from "./paper-picks-card";
@@ -85,12 +86,12 @@ export function SymbolOverview({symbol,initialQuote,listing,peerData,quality}:{s
  <div className="mover-reference-root"><MoverInstrument symbol={symbol} chart={<section className="radar-overview-price-card"><OverviewAreaChart symbol={symbol} bars={series} extendedHours={range==="1D"} source={range==="1D"?(live?live.source:(intraday?.source??"Price history")+(extended?.bars.length?" · extended hours (15-min delayed)":"")):research?.source} previousClose={range==="1D"?(live?quote?.price??null:prev):null} previousCloseDate={range==="1D"?(live?daily.at(-1)?.timestamp:daily.filter(b=>b.timestamp.slice(0,10)<(session??"")).at(-1)?.timestamp):null} change={performance(range)} fullHref={"/chart/"+encodeURIComponent(symbol)} loading={range==="1D"?!live&&Boolean(session)&&(intraday?.symbol!==symbol||intraday?.session!==session):!research?.historyLoaded}/><div className="radar-overview-ranges" role="group" aria-label="Chart period">{overviewRanges.map(([r,label])=><button key={r} aria-pressed={r===range} onClick={()=>setRange(r)}><span>{label}</span><strong data-move={movement(performance(r))} title={performance(r)==null?"Insufficient verified history":undefined}>{signedValue(performance(r),"%")}</strong></button>)}</div></section>}/><StockMoverAside/></div>
  <div className="stock-lower">
  <div className="stock-lower-main">
- <div className="stock-row" aria-label="Rank, trend and risk checks">
+ <StockCarousel label="Rank, trend and risk checks">
  {quality&&<QualityRankCard data={quality}/>}
  {(rsiValue!=null||emaValue!=null||reading?.trend)&&<section id="technicals" className="radar-overview-section"><h2>Trend and indicators</h2><dl className="radar-trend-rows">{reading?.trend&&<><div title={factProvenance(reading.trend.ma50)}><dt>50-day</dt><dd>{formatTrend(reading.trend.ma50,50)}</dd></div><div title={factProvenance(reading.trend.ma200)}><dt>200-day</dt><dd>{formatTrend(reading.trend.ma200,200)}</dd></div></>}{rsiValue!=null&&<div><dt>Daily RSI (14)</dt><dd>{rsiValue.toFixed(2)}</dd></div>}{emaValue!=null&&<div><dt>Daily EMA (20)</dt><dd>{displayPrice(emaValue)} USD</dd></div>}</dl><p className="muted">Completed days only. Describes the past.</p></section>}
  {reading&&<RiskChecks reading={reading}/>}
  {reading&&<SafetyExit key={symbol} reading={reading}/>}
- </div>
+ </StockCarousel>
  <SymbolPeers data={peerData}/>
  {!!facts.length&&<section className="radar-overview-section" id="key-stats"><h2>Key stats</h2><SymbolFacts facts={facts}/><p className="muted">SEC reported periods; estimated market cap and P/E use the completed SIP price. Reported per-share figures are not independently split-adjusted.</p></section>}
  {research?.sec&&research.sec.identity?.entityType==="operating"&&!research.sec.identity.sic.startsWith("6")&&<FairValueEstimate history={research.sec.history} price={quote?.price??null} asOf={quote?.date??research.sec.retrievedAt.slice(0,10)}/>}
