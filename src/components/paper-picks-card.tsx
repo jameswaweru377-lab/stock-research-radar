@@ -5,37 +5,45 @@ import {closeEndedDayPicks,closePick,markPicks,openPick,pickResultPct,pickWorstD
 import {usePaperPicks} from "./use-paper-picks";
 const money=(n:number)=>n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const pct=(n:number)=>(n>0?"+":"")+n.toFixed(2)+"%";
-const tone=(n:number)=>n>0?"var(--green)":n<0?"var(--red)":undefined;
+const tone=(n:number)=>n>0?"up":n<0?"down":"flat";
 
 /** Pretend buy and sell for one stock. Facts only: no prediction, no real order. */
 export function PaperPicksCard({symbol,price,live}:{symbol:string;price:number|null;live:boolean}){
  const {picks,update}=usePaperPicks();
- const [alert,setAlert]=useState("10");
+ const [alert,setAlert]=useState("10"),[tab,setTab]=useState<"buy"|"sell">("buy"),[mode,setMode]=useState<PickMode>("long");
  const mine=picks.filter(p=>p.symbol===symbol&&p.status==="open");
  useEffect(()=>{
   if(price===null||!live)return;
   update(current=>closeEndedDayPicks(markPicks(current,symbol,price,new Date()),new Date()));
  },[price,live,symbol,update]);
- const buy=(mode:PickMode)=>{if(price!==null)update(current=>openPick(current,{symbol,mode,price,now:new Date(),alertPct:alert==="none"?null:Number(alert)}));};
- return <section className="radar-overview-section" id="paper-picks" aria-label="Paper buy and sell">
-  <h2>Practice buy (paper money)</h2>
-  <p className="muted">Pretend you bought {symbol} now and watch what happens. No real money, nothing is ordered, and this is not a prediction.</p>
-  <div style={{display:"flex",flexWrap:"wrap",gap:8,alignItems:"center",margin:"8px 0"}}>
-   <button className="control" disabled={price===null} onClick={()=>buy("long")}>Paper buy · long term</button>
-   <button className="control" disabled={price===null} onClick={()=>buy("day")}>Paper buy · today only</button>
-   <label className="muted" style={{display:"inline-flex",gap:6,alignItems:"center"}}>Warn me if it falls
-    <select value={alert} onChange={e=>setAlert(e.target.value)} aria-label="Warn me if it falls by">
-     <option value="5">5%</option><option value="10">10%</option><option value="20">20%</option><option value="none">never</option>
-    </select></label>
+ const buy=()=>{if(price===null)return;update(current=>openPick(current,{symbol,mode,price,now:new Date(),alertPct:alert==="none"?null:Number(alert)}));setTab("sell");};
+ return <section className="radar-overview-section paper-ticket" id="paper-picks" aria-label="Paper buy and sell">
+  <header className="paper-ticket-head"><h2>Practice trade</h2><span className="paper-badge">Paper money</span></header>
+  <div className="paper-tabs" role="tablist" aria-label="Buy or sell">
+   <button type="button" role="tab" aria-selected={tab==="buy"} data-side="buy" onClick={()=>setTab("buy")}>Buy</button>
+   <button type="button" role="tab" aria-selected={tab==="sell"} data-side="sell" onClick={()=>setTab("sell")}>Sell{mine.length?" · "+mine.length:""}</button>
   </div>
-  <p className="muted">{price===null?"No price available yet.":"Entry price: "+money(price)+" USD"+(live?" (live, IEX one exchange)":" (last close, the market is not live)")+". Today-only picks close by themselves at the end of the US trading day, at the last price we saw."}</p>
-  {mine.map(p=>{const r=pickResultPct(p),w=pickWorstDropPct(p);return <div key={p.id} className="radar-pick-row" style={{display:"grid",gap:2,padding:"8px 0",borderTop:"1px solid var(--line)"}}>
-   <strong>{p.mode==="long"?"Long term":"Today only"} · bought at {money(p.entryPrice)}</strong>
-   <span>Now {money(p.lastPrice)} · <b style={{color:tone(r)}}>{pct(r)}</b> · biggest drop since entry {w===0?"none yet":pct(w)}</span>
-   {p.alerted&&<span role="status" style={{color:"var(--red)"}}>Fell {p.alertPct}% or more from your entry at some point.</span>}
-   <span><button className="control" onClick={()=>update(current=>closePick(current,p.id,p.lastPrice,new Date()))}>Paper sell at {money(p.lastPrice)}</button></span>
-  </div>;})}
-  <p className="muted">{mine.length?"":"No open practice buys for "+symbol+". "}<Link href="/paper-results" prefetch={false}>See all my practice results</Link></p>
-  <p className="muted">Our own test: small stocks that jumped 20%+ in a day fell back afterward on average. Today-only buys on those are risky even with paper money.</p>
+  {tab==="buy"?<div className="paper-body">
+   <div className="paper-price"><span>{symbol} price</span><strong>{price===null?"—":"$"+money(price)}</strong><small>{price===null?"No price available yet":live?"Live · IEX, one exchange":"Last close · market not live"}</small></div>
+   <div className="paper-field"><span>Hold it</span>
+    <div className="paper-seg" role="group" aria-label="How long to hold">
+     <button type="button" aria-pressed={mode==="long"} onClick={()=>setMode("long")}>Long term</button>
+     <button type="button" aria-pressed={mode==="day"} onClick={()=>setMode("day")}>Today only</button>
+    </div></div>
+   <label className="paper-field"><span>Warn me if it falls</span>
+    <select value={alert} onChange={e=>setAlert(e.target.value)} aria-label="Warn me if it falls by">
+     <option value="5">5%</option><option value="10">10%</option><option value="20">20%</option><option value="none">Never</option>
+    </select></label>
+   <button type="button" className="paper-go" data-side="buy" disabled={price===null} onClick={buy}>Practice buy {price===null?"":"at $"+money(price)}</button>
+   <p className="paper-note">{mode==="day"?"Today-only picks close by themselves at the end of the US trading day, at the last price we saw.":"Stays open until you sell it."} No real money and nothing is ordered.</p>
+  </div>:<div className="paper-body">
+   {mine.length?mine.map(p=>{const r=pickResultPct(p),w=pickWorstDropPct(p);return <article key={p.id} className="paper-position">
+    <div className="paper-position-top"><span className="paper-chip">{p.mode==="long"?"Long term":"Today only"}</span><b data-tone={tone(r)}>{pct(r)}</b></div>
+    <dl><div><dt>Bought at</dt><dd>${money(p.entryPrice)}</dd></div><div><dt>Now</dt><dd>${money(p.lastPrice)}</dd></div><div><dt>Biggest drop</dt><dd>{w===0?"None yet":pct(w)}</dd></div></dl>
+    {p.alerted&&<p role="status" className="paper-alert">Fell {p.alertPct}% or more from your entry at some point.</p>}
+    <button type="button" className="paper-go" data-side="sell" onClick={()=>update(current=>closePick(current,p.id,p.lastPrice,new Date()))}>Practice sell at ${money(p.lastPrice)}</button>
+   </article>;}):<p className="paper-empty">No open practice buys for {symbol}.<br/><button type="button" className="paper-link" onClick={()=>setTab("buy")}>Make one →</button></p>}
+  </div>}
+  <footer className="paper-foot"><Link href="/paper-results" prefetch={false}>See all my practice results</Link><p>Our own test: small stocks that jumped 20%+ in a day fell back afterward on average. Today-only buys on those are risky even with paper money.</p></footer>
  </section>;
 }
