@@ -454,3 +454,51 @@ section.mover-trade-check [class*="summaries"]>[class*="card"]{padding:6px 12px}
 /* Stock page uses the Movers instrument layout in a single column */
 .mover-stock-root .mover-chart-slot>.radar-overview-price-card{margin:0}
 .radar-shell[data-mover-look] .radar-main.wrap{padding:12px 18px 22px}
+
+/* Stock page lower half: main column + side column, same proportions as the Movers grid above */
+.stock-lower{display:grid;grid-template-columns:minmax(0,2.35fr) minmax(280px,1fr);gap:12px;align-items:start;min-width:0}
+.stock-lower-main,.stock-lower-side{display:grid;gap:12px;min-width:0;align-content:start}
+.stock-lower-side{position:sticky;top:76px}
+.stock-lower .radar-overview-section{margin:0;padding:16px!important;gap:12px}
+.stock-lower .radar-overview-section h2{font-size:16px!important}
+.stock-lower-side .radar-symbol-facts{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px 14px!important}
+.stock-lower-side .radar-symbol-facts dd{font-size:14px!important}
+@media(max-width:1100px){.stock-lower{grid-template-columns:minmax(0,1fr)}.stock-lower-side{position:static;order:-1}}
+/* Practice trade ticket */
+.paper-ticket{gap:12px}
+.paper-ticket-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.paper-badge{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:5px;background:color-mix(in srgb,var(--accent) 16%,var(--panel));color:var(--accent)}
+.paper-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:9px;background:var(--soft,#0e141c);border:1px solid var(--line)}
+.paper-tabs button{padding:8px;border-radius:6px;font:inherit;font-weight:700;font-size:13px;color:var(--sub);cursor:pointer;border:0;background:transparent}
+.paper-tabs button[aria-selected="true"][data-side="buy"]{background:#0f7a4d;color:#fff}
+.paper-tabs button[aria-selected="true"][data-side="sell"]{background:#b83a43;color:#fff}
+.paper-body{display:grid;gap:12px}
+.paper-price{display:grid;gap:2px}
+.paper-price span,.paper-field>span{font-size:11.5px;color:var(--sub)}
+.paper-price strong{font-size:26px;line-height:1.1;font-weight:700}
+.paper-price small{font-size:11px;color:var(--sub)}
+.paper-field{display:grid;gap:5px}
+.paper-field select{width:100%;padding:8px 10px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:13px}
+.paper-seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.paper-seg button{padding:8px;font:inherit;font-size:12.5px;font-weight:600;background:var(--surface);color:var(--sub);cursor:pointer;border:0}
+.paper-seg button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 20%,var(--surface));color:var(--ink)}
+.paper-go{width:100%;padding:11px;border-radius:8px;border:0;font:inherit;font-size:14px;font-weight:700;color:#fff;cursor:pointer}
+.paper-go[data-side="buy"]{background:#0f7a4d}.paper-go[data-side="sell"]{background:#b83a43}
+.paper-go:disabled{opacity:.45;cursor:not-allowed}
+.paper-note,.paper-foot p,.paper-empty{font-size:11.5px;line-height:1.45;color:var(--sub);margin:0}
+.paper-position{display:grid;gap:9px;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.paper-position-top{display:flex;align-items:center;justify-content:space-between}
+.paper-position-top b{font-size:18px}
+.paper-position-top b[data-tone="up"]{color:var(--green)}.paper-position-top b[data-tone="down"]{color:var(--terracotta,#ff646b)}
+.paper-chip{font-size:11px;font-weight:700;padding:2px 8px;border-radius:5px;background:var(--soft,#0e141c);color:var(--sub)}
+.paper-position dl{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0}
+.paper-position dt{font-size:10.5px;color:var(--sub)}.paper-position dd{margin:2px 0 0;font-size:13px;font-weight:600}
+.paper-alert{margin:0;font-size:12px;color:var(--terracotta,#ff646b)}
+.paper-empty{padding:6px 0}
+.paper-link{background:none;border:0;padding:0;font:inherit;font-size:12px;font-weight:600;color:var(--accent);cursor:pointer}
+.paper-foot{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.paper-foot a{font-size:12.5px;font-weight:600}
+/* Keep the side cards the same size as on Movers when they sit inside the stock page */
+.radar-symbol-overview .mover-reference-aside h2{font-size:15px;line-height:1.25;margin:0}
+.radar-symbol-overview .mover-reference-aside :is(table,td,th){font-size:12px}
+.radar-symbol-overview .mover-session-tabs button{font-size:11.5px}

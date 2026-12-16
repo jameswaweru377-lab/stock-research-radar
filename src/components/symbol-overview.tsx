@@ -83,25 +83,27 @@ export function SymbolOverview({symbol,initialQuote,listing,peerData,quality}:{s
   return <article className="radar-symbol-overview" id="overview">
  <nav className="radar-overview-breadcrumb" aria-label="Breadcrumb"><Link href="/market-analysis">Markets</Link><span>›</span><span>USA</span><span>›</span><Link href="/market-analysis">Stocks</Link>{identity.sector&&<><span>›</span><Link href={"/market-analysis?q="+encodeURIComponent(identity.sector)}>{identity.sector}</Link></>}{identity.industry&&<><span>›</span><Link href={"/market-analysis?q="+encodeURIComponent(identity.industry)}>{identity.industry}</Link></>}<span>›</span><strong>{symbol}</strong></nav>
  <div className="mover-reference-root"><MoverInstrument symbol={symbol} chart={<section className="radar-overview-price-card"><OverviewAreaChart symbol={symbol} bars={series} extendedHours={range==="1D"} source={range==="1D"?(live?live.source:(intraday?.source??"Price history")+(extended?.bars.length?" · extended hours (15-min delayed)":"")):research?.source} previousClose={range==="1D"?(live?quote?.price??null:prev):null} previousCloseDate={range==="1D"?(live?daily.at(-1)?.timestamp:daily.filter(b=>b.timestamp.slice(0,10)<(session??"")).at(-1)?.timestamp):null} change={performance(range)} fullHref={"/chart/"+encodeURIComponent(symbol)} loading={range==="1D"?!live&&Boolean(session)&&(intraday?.symbol!==symbol||intraday?.session!==session):!research?.historyLoaded}/><div className="radar-overview-ranges" role="group" aria-label="Chart period">{overviewRanges.map(([r,label])=><button key={r} aria-pressed={r===range} onClick={()=>setRange(r)}><span>{label}</span><strong data-move={movement(performance(r))} title={performance(r)==null?"Insufficient verified history":undefined}>{signedValue(performance(r),"%")}</strong></button>)}</div></section>}/><StockMoverAside/></div>
- <PaperPicksCard symbol={symbol} price={live&&livePrice!==null?livePrice:quote?.price??null} live={Boolean(live&&livePrice!==null)}/>
- <div className="radar-trade-row" data-single={!reading||undefined}>
- {reading&&<SafetyExit key={symbol} reading={reading}/>}
- </div>
- <div className="radar-trade-columns">
- {quality&&<QualityRankCard data={quality}/>}
- {(rsiValue!=null||emaValue!=null||reading?.trend)&&<section id="technicals" className="radar-overview-section"><h2>Trend and indicators</h2><dl className="radar-trend-rows">{reading?.trend&&<><div title={factProvenance(reading.trend.ma50)}><dt>50-day</dt><dd>{formatTrend(reading.trend.ma50,50)}</dd></div><div title={factProvenance(reading.trend.ma200)}><dt>200-day</dt><dd>{formatTrend(reading.trend.ma200,200)}</dd></div></>}{rsiValue!=null&&<div><dt>Daily RSI (14)</dt><dd>{rsiValue.toFixed(2)}</dd></div>}{emaValue!=null&&<div><dt>Daily EMA (20)</dt><dd>{displayPrice(emaValue)} USD</dd></div>}</dl><p className="muted">Completed days only. Describes the past.</p></section>}
- {reading&&<RiskChecks reading={reading}/>}
- </div>
+ <div className="stock-lower">
+ <div className="stock-lower-main">
  {reading&&<section className="radar-overview-section"><h2>More detail</h2><MoreDetail reading={reading}/></section>}
  <SymbolPeers data={peerData}/>
  {!!facts.length&&<section className="radar-overview-section" id="key-stats"><h2>Key stats</h2><SymbolFacts facts={facts}/><p className="muted">SEC reported periods; estimated market cap and P/E use the completed SIP price. Reported per-share figures are not independently split-adjusted.</p></section>}
  {research?.sec&&research.sec.identity?.entityType==="operating"&&!research.sec.identity.sic.startsWith("6")&&<FairValueEstimate history={research.sec.history} price={quote?.price??null} asOf={quote?.date??research.sec.retrievedAt.slice(0,10)}/>}
  <LunaStockNotes symbol={symbol}/>
- {earnings&&<section className="radar-overview-section"><h2>Upcoming earnings</h2><UpcomingEarnings symbol={symbol}/></section>}
- {!!profile.length&&<section className="radar-overview-section"><h2>Company info</h2><SymbolFacts facts={profile}/>{identity.cik&&<a href={"https://www.sec.gov/edgar/browse/?CIK="+identity.cik} target="_blank" rel="noreferrer">SEC filings and company record ↗</a>}</section>}
  {financial&&<FinancialBars history={research!.sec!.history}/>}
  {!!news.length&&<section id="news" className="radar-overview-section"><h2>Latest developments</h2><div className="radar-overview-news">{news.map(n=><article key={n.id}><small className="muted">{n.source} · {new Date(n.publishedAt).toLocaleDateString("en-KE",{timeZone:"Africa/Nairobi"})}{n.unconfirmedSymbols?.includes(symbol)?" · Association unconfirmed":""}</small>{n.url?<a href={n.url} target="_blank" rel="noreferrer">{n.headline}</a>:<strong>{n.headline}</strong>}{n.material&&<small>Review flagged</small>}</article>)}</div></section>}
  <Seasonals bars={daily}/>
  <section className="radar-overview-section"><h2>Frequently asked questions</h2><details><summary>What is {symbol}?</summary><p>{name}{identity.exchange?" is listed on "+identity.exchange:"."}{identity.sector?" Sector: "+identity.sector+".":""}</p></details><details><summary>What price does the overview show?</summary><p>While the market is open: in the regular session, the latest IEX trade (one exchange) when we have a current one, otherwise the latest one-minute price; pre-market, after hours and overnight use 15-minute delayed prices. Compared with the previous regular close. When closed: the last regular-session close.</p></details>{quote&&<details><summary>How did {symbol} change in its last session?</summary><p>{displayPrice(quote.price)} USD at the close on {quote.date}{quote.changePercent!=null?", "+signedValue(quote.changePercent,"%")+" from the previous close":""}.</p></details>}</section>
+ </div>
+ <div className="stock-lower-side">
+ <PaperPicksCard symbol={symbol} price={live&&livePrice!==null?livePrice:quote?.price??null} live={Boolean(live&&livePrice!==null)}/>
+ {reading&&<SafetyExit key={symbol} reading={reading}/>}
+ {quality&&<QualityRankCard data={quality}/>}
+ {(rsiValue!=null||emaValue!=null||reading?.trend)&&<section id="technicals" className="radar-overview-section"><h2>Trend and indicators</h2><dl className="radar-trend-rows">{reading?.trend&&<><div title={factProvenance(reading.trend.ma50)}><dt>50-day</dt><dd>{formatTrend(reading.trend.ma50,50)}</dd></div><div title={factProvenance(reading.trend.ma200)}><dt>200-day</dt><dd>{formatTrend(reading.trend.ma200,200)}</dd></div></>}{rsiValue!=null&&<div><dt>Daily RSI (14)</dt><dd>{rsiValue.toFixed(2)}</dd></div>}{emaValue!=null&&<div><dt>Daily EMA (20)</dt><dd>{displayPrice(emaValue)} USD</dd></div>}</dl><p className="muted">Completed days only. Describes the past.</p></section>}
+ {reading&&<RiskChecks reading={reading}/>}
+ {earnings&&<section className="radar-overview-section"><h2>Upcoming earnings</h2><UpcomingEarnings symbol={symbol}/></section>}
+ {!!profile.length&&<section className="radar-overview-section"><h2>Company info</h2><SymbolFacts facts={profile}/>{identity.cik&&<a href={"https://www.sec.gov/edgar/browse/?CIK="+identity.cik} target="_blank" rel="noreferrer">SEC filings and company record ↗</a>}</section>}
+ </div>
+ </div>
  </article>;
 }
