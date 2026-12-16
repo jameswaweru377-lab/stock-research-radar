@@ -280,8 +280,8 @@
 /* Movers: left column = chart + trade check */
 .mover-left-col{grid-column:1;grid-row:4;display:flex;flex-direction:column;gap:12px;min-width:0}
 .mover-left-col .mover-chart-slot{grid-column:auto;grid-row:auto}
-.mover-trade-check{padding:0;overflow:hidden;flex:1}
-.mover-trade-check>div{padding:10px 12px}
+.mover-trade-check{padding:0;overflow:hidden;flex:none}
+.mover-trade-check>div{padding:6px 12px}
 .mover-shape-tag{display:inline-block;margin-top:5px}
 .mover-metric-center{text-align:center}
 @media(max-width:950px){.mover-left-col{grid-column:1;grid-row:auto}}
@@ -450,3 +450,8 @@ section.mover-trade-check [class*="summaries"]>[class*="card"]>[class*="big"]{ma
 .mover-interesting{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px}
 .mover-interesting button{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
 .mover-interesting button:hover{border-color:var(--accent)}
+
+/* Trade check: tighter height; Why card sits below it */
+section.mover-trade-check [class*="header"]{padding-top:6px;padding-bottom:6px}
+section.mover-trade-check [class*="summaries"]>[class*="card"]{padding:6px 12px}
+.mover-left-col>.mover-why-card,.mover-left-col>section:last-child{margin:0}
