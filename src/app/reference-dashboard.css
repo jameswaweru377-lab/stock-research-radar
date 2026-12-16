@@ -32,10 +32,10 @@
 .radar-reference-account a { display:flex; gap:10px; align-items:center; color:#dce5ed; min-height:40px; padding:0 10px; text-decoration:none; border-radius:7px; font-size:12px; }
 .radar-reference-account a:hover { background:#19323a; }
 .radar-reference-account a svg { width:18px; height:18px; flex:none; }
-[data-reference-dashboard] .radar-topbar { background:var(--bg); border-bottom:1px solid var(--line); }
-[data-reference-dashboard] .radar-topbar-inner.wrap { min-height:64px; padding-block:8px; }
+.radar-shell[data-unified-nav] .radar-topbar { background:var(--bg); border-bottom:1px solid var(--line); }
+
 [data-reference-dashboard] .radar-main.wrap { padding-top:20px; }
-[data-reference-dashboard] .radar-utilities .radar-icon-button[aria-label="Search stocks"] { border:1px solid var(--line); border-radius:10px; }
+.radar-shell[data-unified-nav] .radar-utilities .radar-icon-button[aria-label="Search stocks"] { margin-right:auto;flex:1 1 360px;max-width:600px;justify-content:flex-start;border:1px solid var(--line); border-radius:10px; }
 .radar-reference-intro { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin:0 0 16px; color:var(--sub); }
 .radar-reference-title { font-size:28px; line-height:1.15; font-weight:750; color:var(--ink); letter-spacing:-.035em; margin:0 0 5px; }
 [data-reference-dashboard] .radar-main :is(.panel,[data-terminal-dashboard] [class*="panel"],[data-terminal-dashboard] [class*="shortlist"]) { border:1px solid transparent!important; border-radius:var(--reference-radius)!important; box-shadow:none!important; }
@@ -230,8 +230,8 @@
 .mover-workspace-card{background:linear-gradient(145deg,#073936,#14232e);border-color:#14605e}
 .mover-workspace-card strong{font-size:15px}.mover-workspace-card p{font-size:11px;line-height:1.45;margin:6px 0 8px}
 .mover-workspace-card a{display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid #3b7276;border-radius:6px;padding:6px;font-size:11px;color:#e7f7f7;text-decoration:none}
-[data-terminal-page="Movers"] .radar-topbar-inner.wrap{min-height:60px;padding-block:7px}
-[data-terminal-page="Movers"] .radar-utilities{gap:8px}
+.radar-shell[data-unified-nav] .radar-topbar-inner.wrap{min-height:60px;padding-block:7px}
+.radar-shell[data-unified-nav] .radar-utilities{gap:8px}
 .mover-currency-switch{display:inline-flex;flex:none;border:1px solid var(--line);background:var(--surface);border-radius:9px;overflow:hidden;align-items:center}
 .mover-currency-switch button{font-size:12px;font-weight:650;padding:7px 13px;color:var(--ink);min-width:44px}
 .mover-currency-switch button[aria-pressed="true"]{background:#008d82;color:#fff;box-shadow:inset 0 0 0 1px #16c6b3}
@@ -253,8 +253,8 @@
 @media(min-width:1101px){
  .radar-shell[data-unified-nav] .terminal-sidebar-footer{display:none}
  .radar-shell[data-unified-nav] .terminal-sidebar-spacer{flex:1}
- [data-terminal-page="Movers"] .radar-utilities .radar-icon-button[aria-label="Search stocks"]{max-width:600px;min-width:180px}
- [data-terminal-page="Movers"] .radar-utilities .mover-header-refresh{margin-left:9px}
+ .radar-shell[data-unified-nav] .radar-utilities .radar-icon-button[aria-label="Search stocks"]{max-width:600px;min-width:180px}
+ .radar-shell[data-unified-nav] .radar-utilities .mover-header-refresh{margin-left:9px}
 }
 @media(max-width:1100px){.mover-sidebar-cards,.mover-sidebar-divider,.mover-profile-name,.mover-search-shortcut{display:none}}
 @media(max-width:760px){.mover-currency-switch button{padding:6px 8px}.mover-heading-actions{gap:5px}.mover-table-search{justify-content:flex-start}.mover-profile-trigger>span:last-child{display:none}}
@@ -309,10 +309,6 @@ section.mover-trade-check [class*="card"] p,section.mover-trade-check [class*="c
 
 
 /* Markets reference. All selectors scoped to this route. */
-[data-markets-ref] .radar-topbar-inner.wrap{min-height:58px;padding-block:6px}
-[data-markets-ref] .radar-navigation-line,[data-markets-ref] .terminal-toolbar-heading{display:none!important}
-[data-markets-ref] .radar-utilities{width:100%;margin:0;gap:10px}
-[data-markets-ref] .radar-utilities .radar-icon-button[aria-label="Search stocks"]{margin-right:auto;max-width:380px}
 [data-markets-ref] .radar-main.wrap{padding-top:14px}
 [data-markets-ref] .markets-sidebar-divider{border-top:1px solid var(--line);margin:5px 2px}
 [data-markets-ref] .markets-reference-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 8px}
@@ -401,11 +397,6 @@ section.mover-trade-check [data-spread-tone] small{color:inherit;font-size:12px;
 .mover-metric[data-tone="positive"] strong{color:var(--green)}.mover-metric[data-tone="negative"] strong{color:var(--terracotta)}
 
 /* Approved Overview reference, independent of Markets and Ranked. */
-[data-overview-ref] .radar-topbar-inner.wrap{min-height:64px;padding-block:7px}
-[data-overview-ref] .radar-utilities{margin:0;width:100%;gap:12px;align-items:center}
-[data-overview-ref] .radar-utilities .radar-icon-button[aria-label="Search stocks"]{margin-right:auto;flex:1 1 360px;max-width:610px;justify-content:flex-start}
-[data-overview-ref] .radar-utilities .sage-search-label{overflow:hidden;text-overflow:ellipsis;flex:1}
-[data-overview-ref] .radar-utilities .radar-settings-button{display:none}
 [data-overview-ref] .radar-main.wrap{padding-top:12px}
 [data-overview-ref] .overview-account-nav{gap:3px}
 [data-overview-ref] .overview-account-nav a{font-size:13px}
@@ -590,3 +581,10 @@ section.mover-trade-check [class*="summaries"]>[class*="card"]{padding:6px 12px}
 .radar-shell :is(.panel, .studio-card):hover { box-shadow: none !important; border-color: transparent !important; }
 [data-reference-dashboard] .radar-main .radar-main :is(.panel),
 [data-reference-dashboard] .radar-main :is(.panel, .studio-card, [class*="panel"], [class*="Panel"], [class*="card"], [class*="Card"]):not(button, input, select, a, table, tr, td, th) { border-color: transparent !important; box-shadow: none !important; }
+
+/* Labels and table heads: plain sentence case, no tracking. */
+.radar-shell :is(.eyebrow,[class*="eyebrow"],[class*="kicker"],thead,thead th){text-transform:none!important;letter-spacing:0!important}
+.stock-carousel-arrow{opacity:.6}
+.stock-carousel:hover .stock-carousel-arrow,.stock-carousel:focus-within .stock-carousel-arrow{opacity:1}
+.radar-shell[data-unified-nav] .radar-topbar .radar-utilities{width:100%;margin-inline-start:0}
+.radar-shell[data-unified-nav] .radar-topbar .radar-utilities .radar-icon-button[aria-label="Search stocks"]{margin-right:auto;flex:1 1 360px;max-width:600px;justify-content:flex-start}

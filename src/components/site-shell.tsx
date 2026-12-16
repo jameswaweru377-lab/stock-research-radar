@@ -119,14 +119,13 @@ export function SiteShell({children}:{children:React.ReactNode}) {
         </details>
       </nav>
       <div className="terminal-sidebar-spacer"/>
-      {!collapsed&&<div className="mover-sidebar-cards"><Link href="/account" className="mover-sync-card"><SideIcon name="sync"/><div><strong>Account Sync</strong><small>Portfolio and watchlist connections</small><small>Manage connection status →</small></div></Link><div className="mover-workspace-card"><strong>◇ Radar workspace</strong><p>Private research, market data, alerts and portfolio tracking.</p><Link href="/account"><SideIcon name="settings"/>Manage Settings</Link></div></div>}
       <div className="terminal-sidebar-footer">
         <Link className="terminal-settings-link" href="/account" aria-label="Account & sync" title={collapsed?"Account & sync":undefined} aria-current={path === "/account" ? "page" : undefined}><SideIcon name="account"/><span className="terminal-settings-label">Account &amp; sync</span></Link>
       </div>
     </aside>
     <div className="sage-content">
       <a className="radar-skip-link" href="#content">Skip to content</a>
-      <SiteHeader title={title}/>
+      <SiteHeader/>
       <main id="content" tabIndex={-1} className="wrap radar-main">{intro && <div className="radar-reference-intro"><div><p className="radar-reference-title" aria-hidden="true">{intro[0]}</p><p>{intro[1]}</p></div>{path==="/watchlist" && <Link className="control" href="/notifications/settings">Alert settings</Link>}</div>}<WorkspaceFrame>{children}</WorkspaceFrame></main>
       <footer className="wrap radar-footer"><div><p className="radar-footer-brand">Stock Research Radar</p></div><Link href="/data-coverage" className="radar-footer-link">Sources &amp; coverage <span aria-hidden="true">↗</span></Link></footer>
     </div>

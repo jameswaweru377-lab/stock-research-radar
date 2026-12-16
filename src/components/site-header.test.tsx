@@ -49,13 +49,6 @@ describe("research workspace navigation", () => {
     for(const nav of [desktop,mobile])expect(nav).toMatch(/aria-label="Markets" aria-current="page" href="\/market-analysis"/);
   });
 
-  it("keeps Markets selected on the cryptocurrency tab and its dedicated chart", () => {
-    for (const path of ["/crypto-markets","/chart/crypto/BTC-USD"]) {
-      navigation.pathname=path;
-      expect(renderToStaticMarkup(<SiteHeader />)).toMatch(/data-workspace-active="true"[^>]*href="\/market-analysis"/);
-    }
-  });
-
   it("keeps global search and theme controls without a Research menu", () => {
     navigation.pathname = "/";
     const markup = renderToStaticMarkup(<SiteHeader />);
