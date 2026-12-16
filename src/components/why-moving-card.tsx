@@ -1,30 +1,48 @@
 "use client";
 import {useState} from "react";
-type Evidence={id:string;kind:string;text:string};
-type Answer={status:string;answer:string;by:"rules"|"luna"|"saved"|"fallback";evidence:Evidence[];note?:string};
-const byLabel:Record<Answer["by"],string>={rules:"Checked by the site's rules, no AI used",luna:"Written by Luna (AI) from the evidence below, then checked by the site",saved:"Saved answer for the same evidence",fallback:"Luna's answer was not used"};
+import {whyView,type WhyEvidence} from "../lib/studio/why-view";
+type Answer={status:string;answer:string;by:"rules"|"luna"|"saved"|"fallback";evidence:WhyEvidence[];note?:string};
+const byLabel:Record<Answer["by"],string>={rules:"Checked by the site's rules only. No AI was used.",luna:"Written by Luna (AI) from the evidence below, then checked by the site.",saved:"Saved answer for the same evidence.",fallback:"Luna's answer was not used. Checked by the site's rules only."};
+const Mark=({state}:{state:"ok"|"fail"|"skip"})=><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{state==="ok"?<path d="m5 12 5 5 9-10"/>:state==="fail"?<path d="M6 6l12 12M18 6 6 18"/>:<circle cx="12" cy="12" r="8" strokeWidth="2.2"/>}</svg>;
 /** "Why is it moving?": collects evidence on the server; the answer must cite it or it is refused. */
 export function WhyMovingCard({symbol}:{symbol:string}){
- const [state,setState]=useState<{symbol:string;answer:Answer|null;error:boolean}|null>(null);
+ const [state,setState]=useState<{symbol:string;answer:Answer|null;error:boolean;at:Date}|null>(null);
  const [busy,setBusy]=useState(false);
  async function ask(){
   setBusy(true);
   try{
    const r=await fetch("/api/account/research/why-moving",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol})});
    const data:unknown=r.ok?await r.json():null;
-   setState({symbol,answer:data&&typeof data==="object"&&typeof (data as Answer).answer==="string"?data as Answer:null,error:!data});
-  }catch{setState({symbol,answer:null,error:true});}
+   setState({symbol,answer:data&&typeof data==="object"&&typeof (data as Answer).answer==="string"?data as Answer:null,error:!data,at:new Date()});
+  }catch{setState({symbol,answer:null,error:true,at:new Date()});}
   finally{setBusy(false);}
  }
- const mine=state?.symbol===symbol?state:null;
- const lines=mine?.answer?.answer.split("\n")??[];
- return <section className="panel mover-why" aria-label="Why is it moving">
-  <div className="mover-why-bar"><strong>Why is {symbol} moving?</strong><span className="muted">Uses only checked evidence. No guessing.</span><button type="button" onClick={()=>void ask()} disabled={busy}>{busy?"Checking…":mine?"Check again":"Check"}</button></div>
-  {mine?.error&&<p className="muted" role="status">Could not run the check right now.</p>}
-  {mine?.answer&&<div className="mover-why-answer">
-   {lines.map(l=>{const [head,...rest]=l.split(": ");return <p key={l}><b>{head}:</b> {rest.join(": ")}</p>;})}
-   <small className="muted">{byLabel[mine.answer.by]}{mine.answer.note?" · "+mine.answer.note:""}</small>
-   <details><summary>Evidence checked</summary><ul>{mine.answer.evidence.map(e=><li key={e.id}><b>{e.id}</b> {e.text}</li>)}</ul></details>
-  </div>}
+ const mine=state?.symbol===symbol?state:null,answer=mine?.answer??null,view=answer?whyView(answer.answer,answer.evidence):null;
+ const time=mine?new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit"}).format(mine.at)+" EAT":null;
+ return <section className="panel mover-why why2" aria-label="Why is it moving">
+  <div className="why2-head">
+   <span className="why2-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span>
+   <div className="why2-title"><strong>Why is {symbol} moving?</strong><span>Built only from evidence we could check. No guessing.</span></div>
+   <div className="why2-action"><button type="button" onClick={()=>void ask()} disabled={busy}>{busy?"Checking…":mine?"Check again":"Check"}</button>{time&&<small>Checked {time}</small>}</div>
+  </div>
+  {mine?.error&&<p className="why2-error" role="status">Could not run the check right now.</p>}
+  {answer&&view&&<>
+   <div className="why2-panels">
+    <div className="why2-panel"><span className="why2-label">The move</span><span className="why2-tag" data-tone={view.move.tone}>{view.move.tag}</span><p>{view.move.body}</p></div>
+    <div className="why2-panel" data-tone={view.reason.tone}><span className="why2-label">The reason</span><span className="why2-tag" data-tone={view.reason.tone}>{view.reason.tag}</span><p>{view.reason.body}</p></div>
+    <div className="why2-panel"><span className="why2-label">The market</span><span className="why2-tag" data-tone="neutral">{view.market.tag}</span><p>{view.market.body}</p></div>
+   </div>
+   {view.flag&&<p className="why2-flag" role="status">{view.flag}</p>}
+   <div className="why2-block"><span className="why2-label">What we looked at</span>
+    <div className="why2-chips">{view.coverage.map(c=><span key={c.label} className="why2-chip" data-state={c.state}><Mark state={c.state}/>{c.label}</span>)}</div></div>
+   <details className="why2-evidence" open={view.timeline.length>0}>
+    <summary><strong>Evidence checked</strong><span>· {answer.evidence.length} items</span></summary>
+    {view.timeline.length>0&&<ol className="why2-timeline">{view.timeline.map(t=><li key={t.id} data-dim={t.dim||undefined}>
+     <span className="why2-time">{t.time}</span><i data-live={t.live||undefined} aria-hidden="true"/>
+     <div><b>{t.title}</b>{t.source&&<small>{t.source}</small>}</div><span className="why2-when">{t.chip}</span></li>)}</ol>}
+    <ul className="why2-raw">{answer.evidence.filter(e=>!view.timeline.some(t=>t.id===e.id)).map(e=><li key={e.id}><b>{e.id}</b> {e.text}</li>)}</ul>
+   </details>
+   <div className="why2-foot"><span>{byLabel[answer.by]}{answer.note?" "+answer.note:""}</span><span>Not advice or a prediction</span></div>
+  </>}
  </section>;
 }
