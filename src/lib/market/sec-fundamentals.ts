@@ -101,8 +101,8 @@ export function screenFundamentals(f:SecFundamentals|undefined,fiscalYear:string
  const fcf=f.operatingCashFlow!==null&&f.capex!==null?f.operatingCashFlow-f.capex:null;
  // A preferred share or second class has its own price, so its close times the filer's share count is not a market value.
  const cap=!f.otherClass&&price!==null&&price>0&&f.dilutedShares!==null&&f.dilutedShares>0?Math.round(price*f.dilutedShares):null;
- const pe=ratio(cap,positive(f.netIncome));
  const positive=(n:number|null)=>n!==null&&n>0?n:null;
+ const pe=ratio(cap,positive(f.netIncome));
  return {
   fiscalYear,revenue:f.revenue,netIncome:f.netIncome,freeCashFlow:fcf,
   revenueGrowth:f.revenue!==null&&f.revenuePrior!==null&&f.revenuePrior>0?round((f.revenue/f.revenuePrior-1)*100):null,
