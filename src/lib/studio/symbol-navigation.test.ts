@@ -158,6 +158,9 @@ describe("every symbol link and reviewed chart exception",()=>{
     "/stocks/",
     "/stocks/"
   ],
+  "src/components/top-story-card.tsx": [
+    "/stocks/"
+  ],
   "src/components/stock-table.tsx": [
     "/stocks/"
   ],
