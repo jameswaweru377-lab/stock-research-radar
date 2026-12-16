@@ -10,17 +10,16 @@ import { LunaStockNotes } from "./luna-stock-notes";
 import { useSymbolResearch,displayPrice,signedValue,movement,symbolIdentity,symbolFacts,SymbolFacts,periodReturn,periodSeries,compactNumber,UpcomingEarnings } from "./symbol-research";
 import {useExtendedHours} from "./use-extended-hours";
 import {useLiveIntraday} from "./use-live-intraday";
+import {MoverInstrument} from "./mover-reference-workspace";
 import {PaperPicksCard} from "./paper-picks-card";
 import {stockBarSession} from "../lib/market/stock-chart-session";
-import {ExtendedHoursLabel} from "./extended-hours-label";
 import {mergeHistoryBars} from "../lib/market/chart-history-page";
-import {TradeHeader,KeyNumbers,SafetyExit,RiskChecks,MoreDetail} from "./copilot/overview-copilot";
+import {SafetyExit,RiskChecks,MoreDetail} from "./copilot/overview-copilot";
 import {useCopilotReading} from "./copilot/trade-check";
 import {companyName} from "../lib/market/company-name";
 import {formatTrend,factProvenance} from "../lib/facts/format";
 import { OverviewAreaChart } from "./overview-area-chart";
 import { rsi,ema,type ChartRange } from "../lib/market/chart-tools";
-import { marketSessionState } from "../lib/studio/market-session";
 import { officialCalendar } from "../lib/calendar/earnings";
 import type { ChartBar } from "../lib/market/chart-intervals";
 import type { DisplayQuote } from "../lib/market/display-quote";
@@ -69,31 +68,23 @@ function SymbolPeers({data}:{data?:PeerData}){
 export function SymbolOverview({symbol,initialQuote,listing,peerData,quality}:{symbol:string;initialQuote?:DisplayQuote|null;listing?:SnapshotSymbolRow;peerData?:PeerData;quality?:QualityRank|null}){
  const updated=useDisplayQuotes([symbol],initialQuote)[symbol],quote=updated??initialQuote,research=useSymbolResearch(symbol,true,quote?.date),news=useOverviewNews(symbol),identity=symbolIdentity(symbol,research?.sec,listing),name=companyName(identity.name);
  const copilot=useCopilotReading(symbol,true),reading=copilot.reading;
- const [range,setRange]=useState<ChartRange>("1D"),[mini,setMini]=useState(false),[intraday,setIntraday]=useState<{symbol:string;session:string;bars:ChartBar[];source:string|null}|null>(null);
+ const [range,setRange]=useState<ChartRange>("1D"),[intraday,setIntraday]=useState<{symbol:string;session:string;bars:ChartBar[];source:string|null}|null>(null);
  const session=quote?.date??null;
  const extended=useExtendedHours(symbol,session);
  const live=useLiveIntraday(symbol,session),liveLast=live?.bars.at(-1)??null;
- const trade=reading?.live??null,livePrice=liveLast?trade?.price??liveLast.close:null,priceAt=trade?.asOf??liveLast?.timestamp??null,liveChange=livePrice!==null&&quote?livePrice-quote.price:null,livePct=liveChange!==null&&quote&&quote.price>0?100*liveChange/quote.price:null;
- const liveState=liveLast?stockBarSession(liveLast.timestamp):null,liveFresh=liveLast&&live?live.fetchedAt-Date.parse(liveLast.timestamp)<180000:false;
- const liveLabel=!live?null:liveState==="regular"&&(trade||live.feed.includes("iex")&&liveFresh)?"Live":liveState==="regular"?"Delayed":liveState==="pre-market"?"Pre-market · delayed 15 min":liveState==="after-hours"?"After hours · delayed 15 min":"Overnight · delayed";
- const header=useRef<HTMLElement>(null);
- useEffect(()=>{if(!header.current)return;const io=new IntersectionObserver(([entry])=>setMini(!entry.isIntersecting),{threshold:0});io.observe(header.current);return()=>io.disconnect();},[]);
+ const trade=reading?.live??null,livePrice=liveLast?trade?.price??liveLast.close:null,liveChange=livePrice!==null&&quote?livePrice-quote.price:null,livePct=liveChange!==null&&quote&&quote.price>0?100*liveChange/quote.price:null;
  useEffect(()=>{if(!session)return;const c=new AbortController();void fetch("/api/market/overview-history?"+new URLSearchParams({symbol,kind:"intraday",session}),{signal:c.signal,cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(!c.signal.aborted)setIntraday({symbol,session,bars:d?.status==="ok"&&d.session===session?d.bars:[],source:d?.source??null});}).catch(()=>{if(!c.signal.aborted)setIntraday({symbol,session,bars:[],source:null});});return()=>c.abort();},[symbol,session]);
  const daily=research?.bars??[],series=range==="1D"?(live?live.bars:intraday?.symbol===symbol&&intraday.session===session?mergeHistoryBars(extended?.bars??[],intraday.bars):[]):periodSeries(daily,range);
  const prev=quote?.change!=null?quote.price-quote.change:null,performance=(r:ChartRange)=>r==="1D"?(live?livePct:quote?.changePercent??null):periodReturn(daily,r);
  const facts=symbolFacts(research?.sec,quote),profile=[...(identity.sector?[{label:"Sector",value:identity.sector}]:[]),...(identity.industry?[{label:"Industry",value:identity.industry}]:[]),...(identity.cik?[{label:"SEC CIK",value:identity.cik}]:[])];
  const financial=!!research?.sec&&(financialSeries(research.sec.history,false).length>0||financialSeries(research.sec.history,true).length>0);
- const seasonal=seasonalSeries(daily).length>0,earnings=officialCalendar(new Date()).some(r=>r.symbol===symbol&&r.kind.toLowerCase().includes("earnings"));
+ const earnings=officialCalendar(new Date()).some(r=>r.symbol===symbol&&r.kind.toLowerCase().includes("earnings"));
  const close=daily.map(b=>b.close),rsiValue=rsi(close).at(-1),emaValue=ema(close,20).at(-1);
- const state=marketSessionState(new Date()),status=state==="closed"?"Market closed":state==="regular"?"Delayed":state==="pre-market"?"Pre-market":state==="after-hours"?"After-hours":"Night session";
- return <article className="radar-symbol-overview" id="overview">
+  return <article className="radar-symbol-overview" id="overview">
  <nav className="radar-overview-breadcrumb" aria-label="Breadcrumb"><Link href="/market-analysis">Markets</Link><span>›</span><span>USA</span><span>›</span><Link href="/market-analysis">Stocks</Link>{identity.sector&&<><span>›</span><Link href={"/market-analysis?q="+encodeURIComponent(identity.sector)}>{identity.sector}</Link></>}{identity.industry&&<><span>›</span><Link href={"/market-analysis?q="+encodeURIComponent(identity.industry)}>{identity.industry}</Link></>}<span>›</span><strong>{symbol}</strong></nav>
- <header className="radar-overview-identity" ref={header}><CompanyLogo symbol={symbol} size={150}/><div><h1>{name}</h1><div className="radar-overview-status"><strong>{symbol}</strong>{identity.exchange&&<span>· {identity.exchange}</span>}<span className="radar-status-chip" data-live={liveLabel==="Live"||undefined}>{liveLabel??status}</span></div>{live&&livePrice!==null?<><div className="radar-overview-price"><strong>{displayPrice(livePrice)}</strong><span>USD</span><span data-move={movement(liveChange)}>{signedValue(liveChange)} ({signedValue(livePct,"%")})</span></div><p className="muted">As of {new Date(priceAt!).toLocaleTimeString("en-KE",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",second:trade?"2-digit":undefined})} EAT{trade?" · IEX, one exchange":""} · vs previous close {quote?displayPrice(quote.price):"—"}</p></>:<><div className="radar-overview-price"><strong>{quote?displayPrice(quote.price):"Unavailable"}</strong><span>USD</span>{quote&&<span data-move={movement(quote.change)}>{signedValue(quote.change)} ({signedValue(quote.changePercent,"%")})</span>}</div><p className="muted">{quote?"At close on "+quote.date:"No completed quote available."}</p><ExtendedHoursLabel reading={extended} close={quote?.price} overview/></>}</div></header>
- <div className="radar-overview-sticky"><div className="radar-overview-mini" hidden={!mini}><CompanyLogo symbol={symbol} size={18}/><strong>{symbol}</strong>{live&&livePrice!==null?<><b>{displayPrice(livePrice)} USD</b><span data-move={movement(liveChange)}>{signedValue(livePct,"%")}</span></>:quote&&<><b>{displayPrice(quote.price)} USD</b><span data-move={movement(quote.change)}>{signedValue(quote.changePercent,"%")}</span></>}</div><nav aria-label="Symbol sections" className="radar-overview-tabs"><a href="#overview">Overview</a>{financial&&<a href="#financials">Financials</a>}{news.length>0&&<a href="#news">News</a>}{(rsiValue!=null||emaValue!=null)&&<a href="#technicals">Technicals</a>}{seasonal&&<a href="#seasonals">Seasonals</a>}</nav></div>
- <section className="radar-overview-section" id="stock-copilot"><TradeHeader symbol={symbol} state={copilot}/>{reading&&<KeyNumbers reading={reading}/>}</section>
+ <div className="mover-reference-root mover-stock-root"><MoverInstrument symbol={symbol} chart={<section className="radar-overview-price-card"><OverviewAreaChart symbol={symbol} bars={series} extendedHours={range==="1D"} source={range==="1D"?(live?live.source:(intraday?.source??"Price history")+(extended?.bars.length?" · extended hours (15-min delayed)":"")):research?.source} previousClose={range==="1D"?(live?quote?.price??null:prev):null} previousCloseDate={range==="1D"?(live?daily.at(-1)?.timestamp:daily.filter(b=>b.timestamp.slice(0,10)<(session??"")).at(-1)?.timestamp):null} change={performance(range)} fullHref={"/chart/"+encodeURIComponent(symbol)} loading={range==="1D"?!live&&Boolean(session)&&(intraday?.symbol!==symbol||intraday?.session!==session):!research?.historyLoaded}/><div className="radar-overview-ranges" role="group" aria-label="Chart period">{overviewRanges.map(([r,label])=><button key={r} aria-pressed={r===range} onClick={()=>setRange(r)}><span>{label}</span><strong data-move={movement(performance(r))} title={performance(r)==null?"Insufficient verified history":undefined}>{signedValue(performance(r),"%")}</strong></button>)}</div></section>}/></div>
  <PaperPicksCard symbol={symbol} price={live&&livePrice!==null?livePrice:quote?.price??null} live={Boolean(live&&livePrice!==null)}/>
  <div className="radar-trade-row" data-single={!reading||undefined}>
- <section className="radar-overview-price-card"><OverviewAreaChart symbol={symbol} bars={series} extendedHours={range==="1D"} source={range==="1D"?(live?live.source:(intraday?.source??"Price history")+(extended?.bars.length?" · extended hours (15-min delayed)":"")):research?.source} previousClose={range==="1D"?(live?quote?.price??null:prev):null} previousCloseDate={range==="1D"?(live?daily.at(-1)?.timestamp:daily.filter(b=>b.timestamp.slice(0,10)<(session??"")).at(-1)?.timestamp):null} change={performance(range)} fullHref={"/chart/"+encodeURIComponent(symbol)} loading={range==="1D"?!live&&Boolean(session)&&(intraday?.symbol!==symbol||intraday?.session!==session):!research?.historyLoaded}/><div className="radar-overview-ranges" role="group" aria-label="Chart period">{overviewRanges.map(([r,label])=><button key={r} aria-pressed={r===range} onClick={()=>setRange(r)}><span>{label}</span><strong data-move={movement(performance(r))} title={performance(r)==null?"Insufficient verified history":undefined}>{signedValue(performance(r),"%")}</strong></button>)}</div></section>
  {reading&&<SafetyExit key={symbol} reading={reading}/>}
  </div>
  <div className="radar-trade-columns">

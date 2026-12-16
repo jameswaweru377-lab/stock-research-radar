@@ -85,7 +85,7 @@ export function SiteShell({children}:{children:React.ReactNode}) {
   const marketsRef = path==="/market-analysis";
   const referencePage = ["/", "/ranked", "/market-analysis", "/market-movers", "/watchlist"].includes(path);
   const intro = path==="/watchlist" ? ["Watchlist","Your saved companies and research evidence."] : null;
-  return <div className="radar-shell" data-reference-dashboard={referencePage || undefined} data-ranked-ref={rankedRef || undefined} data-overview-ref={overviewRef||undefined} data-markets-ref={marketsRef||undefined} data-market-ui={marketUi || undefined} data-terminal-page={title} data-sidebar-collapsed={collapsed} data-unified-nav="true">
+  return <div className="radar-shell" data-reference-dashboard={referencePage || undefined} data-ranked-ref={rankedRef || undefined} data-overview-ref={overviewRef||undefined} data-markets-ref={marketsRef||undefined} data-market-ui={marketUi || undefined} data-terminal-page={title} data-sidebar-collapsed={collapsed} data-unified-nav="true" data-mover-look={/^\/stocks\/[^/]+$/.test(path)||undefined}>
     <aside id="terminal-sidebar" className="terminal-sidebar" aria-label="Main navigation" onDoubleClick={event => {
       if (collapsed && window.matchMedia("(min-width: 1101px)").matches &&
           event.target instanceof Element && !event.target.closest("a,button")) toggleSidebar();

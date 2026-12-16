@@ -91,7 +91,7 @@ function MoverChart({symbol,panels,live}:{symbol:string;panels:Record<Exclude<Ca
   {tab!=="chart"&&<div className="mover-card-panel" style={height?{height}:undefined}>{panels[tab]}</div>}
  </div>;
 }
-export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt}:{symbol:string;row?:MarketMover;windows?:Partial<Record<MoverWindow,number>>;rankingSource?:string;rankingAt?:string|null}){
+export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt,chart}:{chart?:React.ReactNode;symbol:string;row?:MarketMover;windows?:Partial<Record<MoverWindow,number>>;rankingSource?:string;rankingAt?:string|null}){
  const {format}=useCurrency(),{quotes,snapshots}=useSessionQuoteReading([symbol,"SPY"],5_000);
  const close=useDisplayQuotes([symbol])[symbol],research=useSymbolResearch(symbol,true,close?.date),identity=symbolIdentity(symbol,research?.sec);
  const copilot=useCopilotReading(symbol,true),risk=copilot.reading;
@@ -139,7 +139,7 @@ export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt}:{sy
   {moverWindows.filter(([n])=>![5,30,60].includes(n)).map(([n,label])=><div key={n} className="mover-metric" data-tone={tone(windowValues[n])} title={windows?.[n]!==undefined?"Mover ranking window":fallbackWindows[n]!==undefined?(risk?.minuteSource??"Closed minute observations")+" · "+timestamp(risk?.minuteAsOf):"Same-session minute data unavailable"}><span>{label}</span><strong>{percent(windowValues[n])}</strong></div>)}
   <div className="mover-metric mover-metric-center"><span>Vol vs Normal</span><strong>{relative===null?"—":relative.toFixed(2)+"×"}</strong></div><div className="mover-metric"><span>Size</span><strong>{size}</strong></div><div className="mover-metric mover-risk-metric" title="Only C and F are confirmed warnings; B is not used"><span>Risks ⓘ</span><small>B: Research only<br/>C: {riskLabel(risk?.flags.C)} · F: {riskLabel(risk?.flags.F)}</small></div>
  </section>
- <div className="mover-left-col"><div className="mover-chart-slot"><MoverChart symbol={symbol} panels={panels} live={current&&current.priceKind!=="indicative-midpoint"&&current.asOf?{price:current.price,at:current.asOf}:null}/></div>
+ <div className="mover-left-col"><div className="mover-chart-slot">{chart??<MoverChart symbol={symbol} panels={panels} live={current&&current.priceKind!=="indicative-midpoint"&&current.asOf?{price:current.price,at:current.asOf}:null}/>}</div>
   <section className="panel mover-trade-check" aria-label="Check this trade"><TradeHeader symbol={symbol} state={copilot}/>{risk?<KeyNumbers reading={risk} compact/>:<p className="muted p-3 text-sm">{copilot.pending?"Checking this trade…":copilot.error??"Trade check unavailable."}</p>}</section><WhyMovingCard symbol={symbol}/></div>
  </>;
 }
