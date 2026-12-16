@@ -1,3 +1,4 @@
+import { PageCover } from "../../components/page-cover";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DiscoverySearch } from "@/components/discovery";
@@ -7,12 +8,8 @@ export const metadata: Metadata = { title: "Discover US-listed securities" };
 export default async function DiscoverPage({searchParams}:{searchParams:Promise<{q?:string|string[]}>}) {
   const {q}=await searchParams;
   const initialQuery=typeof q==="string"?q.slice(0,80):"";
-  return <div className="space-y-5">
-    <header className="space-y-2">
-      <p className="eyebrow">Discovery · Broader SEC catalog</p>
-      <h1 className="font-semibold tracking-tight">SEC company directory</h1>
-      <p className="muted">Find issuer and ticker associations outside the tracked research universe. Search by company or symbol, inspect the SEC filer and optionally download historical data.</p>
-    </header>
+  return <div className="d-stack d-tight">
+    <PageCover kind="media" shape="wave" title="Find any US company" lede="Search every company and ticker that files with the US market regulator, the SEC."/>
     <div className="studio-grid" data-layout="main-aside">
     <div className="studio-stack"><DiscoverySearch key={initialQuery} initialQuery={initialQuery}/></div>
     <aside className="panel studio-card">

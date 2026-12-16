@@ -4,11 +4,9 @@ import { SiteShell } from "@/components/site-shell";
 import { PwaRegistration } from "@/components/pwa-controls";
 import { themeBootstrapScript } from "@/components/theme";
 import "./globals.css";
-import "./research-studio.css";
-import "./trading-terminal.css";
-import "./market-design-tokens.css";
-import "./reference-dashboard.css";
-import "./chart-reference.css";
+import "./design.css";
+import "./stock-pages.css";
+import "./desk-pages.css";
 
 export const metadata: Metadata = {
   title: { default: "Stock Research Radar", template: "%s | Stock Research Radar" },
@@ -21,7 +19,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" data-theme="dark" suppressHydrationWarning>
       <head>
-        <link rel="preload" href="/fonts/InterVariable.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/SchibstedGrotesk.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <script dangerouslySetInnerHTML={{ __html: themeBootstrapScript }} />
       </head>
       <body>

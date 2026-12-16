@@ -2,17 +2,16 @@
 .chart-reference-nav,.chart-reference-header,.chart-reference-tool-label,.chart-reference-drawings,.chart-reference-paper-link{display:none}
 @media(min-width:1101px){
  [data-chart-reference] {--chart-ref-rail:86px;--chart-ref-line:var(--line);--chart-ref-card:var(--panel)}
- :root[data-theme="dark"] [data-chart-reference]{--chart-ref-line:#263744;--chart-ref-card:#0d1c28;background:#081722}
  [data-chart-reference]>.sage-content{margin-left:var(--chart-ref-rail)!important;width:calc(100% - var(--chart-ref-rail));max-width:none;min-width:0}
  [data-chart-reference] .radar-full-chart{min-height:0;background:transparent;padding:0 8px 6px 4px;box-sizing:border-box}
  [data-chart-reference] .chart-reference-nav{position:fixed;inset:0 auto 0 0;width:var(--chart-ref-rail);display:flex;flex-direction:column;align-items:center;gap:9px;padding:9px 4px 10px;border-right:1px solid var(--chart-ref-line);background:var(--chart-ref-card);color:var(--sub);z-index:60;overflow-y:auto;scrollbar-width:thin}
- [data-chart-reference] .chart-reference-brand{display:grid;place-items:center;width:56px;min-height:46px;color:#52b7d4}
+ [data-chart-reference] .chart-reference-brand{display:grid;place-items:center;width:56px;min-height:46px;color:var(--accent)}
  [data-chart-reference] .chart-reference-brand svg{width:28px;height:28px}
  [data-chart-reference] .chart-reference-nav nav{display:flex;flex-direction:column;gap:3px;width:100%}
  [data-chart-reference] .chart-reference-nav nav a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:66px;width:100%;border-radius:7px;color:var(--sub);font-size:11px;font-weight:500;text-align:center;text-decoration:none}
  [data-chart-reference] .chart-reference-nav nav a svg{width:22px;height:22px;flex:none}
- [data-chart-reference] .chart-reference-nav nav a[aria-current]{background:color-mix(in srgb,#399cd9 15%,var(--chart-ref-card));color:var(--ink)}
- [data-chart-reference] .chart-reference-nav nav a[aria-current]::before{content:"";position:absolute;inset:3px auto 3px -4px;width:3px;background:#48a9e8;border-radius:0 3px 3px 0}
+ [data-chart-reference] .chart-reference-nav nav a[aria-current]{background:var(--surface);color:var(--ink)}
+ [data-chart-reference] .chart-reference-nav nav a[aria-current]::before{content:"";position:absolute;inset:3px auto 3px -4px;width:3px;background:var(--accent);border-radius:0 3px 3px 0}
  [data-chart-reference] .chart-reference-nav :is(a:hover,a:focus-visible){background:var(--surface);color:var(--ink)}
  [data-chart-reference] .chart-reference-settings{margin-top:auto;display:grid;place-items:center;min-height:44px;width:44px;color:var(--sub);border-radius:7px}
  [data-chart-reference] .chart-reference-settings svg{width:23px;height:23px}

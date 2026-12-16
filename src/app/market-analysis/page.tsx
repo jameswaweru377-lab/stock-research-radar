@@ -1,5 +1,6 @@
 import {MarketsReferenceHeading} from "@/components/markets-reference-heading";
-import {MarketsReferenceBenchmarks} from "@/components/markets-reference-benchmarks";
+import {MarketsTop} from "@/components/markets-reference-benchmarks";
+import {readMarketMap} from "@/lib/market/market-map.server";
 import type { Metadata } from "next";
 import { parseListingSort,parseListingFilters } from "../../lib/market/listing-browser";
 import Link from "next/link";
@@ -40,7 +41,7 @@ function link(query: MarketQuery, updates: Partial<MarketQuery>) {
 function valueDisplay(key: ColumnKey, value: number | null | undefined) {
   if (typeof value !== "number" || !Number.isFinite(value)) return <span className="muted" aria-label="Unavailable">—</span>;
   const kind = columns[key].format;
-  if (kind === "money" || kind === "compact-money") return <CurrencyAmount value={value} />;
+  if (kind === "money" || kind === "compact-money") return <CurrencyAmount value={value} compact={kind === "compact-money"} />;
   if (kind === "percent") {
     const moving = key === "change" || key === "week" || key === "month" || key === "revenue" || key === "earnings" || key === "salesGrowth" || key === "qRevenueGrowth" || key === "qEarningsGrowth";
     return <span data-move={moving && value !== 0 ? (value > 0 ? "up" : "down") : undefined}>
@@ -52,6 +53,8 @@ function valueDisplay(key: ColumnKey, value: number | null | undefined) {
 
 export default async function MarketAnalysisPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const raw=await searchParams;
+  // The big map belongs to the plain page; once you filter, sort or page, the list comes straight after the title.
+  const plain=!Object.keys(raw).length;
   const expected=lastCompletedSipSession(new Date());
   const now=new Date(),live=marketSessionState(now);
   const q=typeof raw.q==="string"?raw.q.trim().slice(0,80):"";
@@ -64,9 +67,11 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
       if(newest&&(!expected||newest.session>expected||newest.session===expected&&newest.phase==="after-hours")){mode=newest.phase;}
     }
   }
+  const top=plain?<MarketsTop map={await readMarketMap()} initialTime={now.valueOf()}/>:<MarketsReferenceHeading initialTime={now.valueOf()}/>;
+  const listTitle=<h2 className="d-h2">{plain?"All US stocks and funds":"Stocks and funds"}</h2>;
   if(isPhase(mode)){
     const data=await readExtendedPage(mode,raw);
-    return <div className="terminal-markets space-y-3"><MarketsReferenceHeading initialTime={now.valueOf()}/><MarketsReferenceBenchmarks/><ExtendedListings phase={mode} data={data} raw={raw}/></div>;
+    return <div className="d-stack terminal-markets">{top}<div className="d-col">{listTitle}<ExtendedListings phase={mode} data={data} raw={raw}/></div></div>;
   }
   const hasScreen = raw.mode === "history" || raw.list || raw.view || raw.sort || raw.exchange;
   if (!hasScreen) {
@@ -77,11 +82,9 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
     const listings={rows:snapshot?.rows??[],page:snapshot?.page??1,pages:snapshot?.pages??1,total:snapshot?.matches??0};
     const reason=!snapshot?"Listings are being prepared. Please check again shortly.":
       snapshot.session!==expected?"Latest completed-session snapshot is pending; showing the previous successful session.":undefined;
-    return <div className="terminal-markets space-y-3">
-      <MarketsReferenceHeading initialTime={now.valueOf()}/><MarketsReferenceBenchmarks total={snapshot?.total}/>
-      
-      <MarketListingsView {...listings} sort={listSort} filters={filters} sectors={snapshot?.sectors??[...new Set([...Object.keys(snapshot?.marketContext?.sectors??{}),...(snapshot?.rows.flatMap(row=>row.sector&&row.sector!=="ETF"?[row.sector]:[])??[])])].sort()} sessionOpen={false} snapshotOnly query={q} catalogCount={snapshot?.total} quotes={{}}
-        source={snapshot?.source} reason={reason} asOf={snapshot?.generatedAt} sessionDate={snapshot?.session}/>
+    return <div className="d-stack terminal-markets">{top}
+      <div className="d-col">{listTitle}<MarketListingsView {...listings} sort={listSort} filters={filters} sectors={snapshot?.sectors??[...new Set([...Object.keys(snapshot?.marketContext?.sectors??{}),...(snapshot?.rows.flatMap(row=>row.sector&&row.sector!=="ETF"?[row.sector]:[])??[])])].sort()} sessionOpen={false} snapshotOnly query={q} catalogCount={snapshot?.total} quotes={{}}
+        source={snapshot?.source} reason={reason} asOf={snapshot?.generatedAt} sessionDate={snapshot?.session}/></div>
     </div>;
   }
   const query = parseMarketQuery(raw);
@@ -102,10 +105,8 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
   };
 
   return <div className={styles.screener + " terminal-markets"}>
-    <MarketsReferenceHeading initialTime={now.valueOf()}/><MarketsReferenceBenchmarks total={snapshot?.total}/>
-    <section className="terminal-market-reference" aria-label="Snapshot coverage">
-      <span>{snapshot && <>Data as of <time dateTime={snapshot.generatedAt}>{snapshot.generatedAt}</time> · Session {snapshot.session} · </>}{(snapshot?.total??0).toLocaleString("en-US")} listings · {(snapshot?.covered??0).toLocaleString("en-US")} with completed prices</span>
-    </section>
+    <MarketsReferenceHeading initialTime={now.valueOf()} title={preset.label}/>
+    <p className="d-note">{snapshot && <>Session of <time dateTime={snapshot.generatedAt}>{snapshot.session}</time>. </>}{(snapshot?.total??0).toLocaleString("en-US")} listings, {(snapshot?.covered??0).toLocaleString("en-US")} with completed prices.</p>
 
     <nav className="terminal-compact-tabs terminal-view-tabs" aria-label="Screener table views">
       {Object.entries(views).map(([key, item]) => <Link key={key} prefetch={false} aria-current={key === query.view ? "page" : undefined}

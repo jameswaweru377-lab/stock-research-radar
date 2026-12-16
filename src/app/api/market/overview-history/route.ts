@@ -14,6 +14,8 @@ export async function GET(request:Request){
   if(!token||!await ownerFor(token))return unavailable("Sign in to view the private chart.",401);
   const symbol=url.searchParams.get("symbol")??"",kind=url.searchParams.get("kind")??"daily",session=url.searchParams.get("session")??lastCompletedSipSession(new Date());
   if(!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)||(kind!=="daily"&&kind!=="intraday")||!session||!validOverviewSession(session))return unavailable("Invalid symbol, history kind or completed session.",400);
-  return Response.json(await getOverviewHistory(symbol,kind,session),{headers});
+  const history=await getOverviewHistory(symbol,kind,session),days=Number(url.searchParams.get("days"));
+  // Small price tiles only need the latest closes, not ten years of bars.
+  return Response.json(kind==="daily"&&Number.isInteger(days)&&days>1&&days<=260?{...history,bars:history.bars.slice(-days)}:history,{headers});
  }catch(error){return unavailable(error instanceof Error?error.message:"Price history unavailable.");}
 }

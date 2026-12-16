@@ -1,0 +1,10 @@
+.session { width:100%; min-width:0; }
+.track { position:relative; display:flex; gap:3px; height:14px; }
+.track i { flex-basis:0; background:#5d6fd0; }
+.track i:first-child { border-radius:7px 0 0 7px; background:#5cbcf5; }
+.track i:nth-child(2) { background:#ffbe0b; }
+.track i:nth-child(3) { border-radius:0 7px 7px 0; }
+.track b { position:absolute; top:-7px; width:6px; height:28px; margin-left:-3px; border-radius:3px; background:currentColor; }
+.ticks { display:flex; gap:3px; padding-top:12px; font-size:14px; line-height:20px; }
+.ticks span { flex-basis:0; min-width:0; }
+.ticks small { display:block; font-size:inherit; opacity:.85; }

@@ -1,7 +1,7 @@
 import type { SecResearchResult } from "../lib/sec/service";
 import { deriveBankAnalysis, deriveFilingDiligence, type BankAnalysis, type BankMetric, type FilingDiligence } from "../lib/studio/bank-analysis";
 
-const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 2 });
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const percentage = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 2 });
 
 function metricValue(metric: BankMetric): string {

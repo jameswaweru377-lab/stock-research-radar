@@ -3,45 +3,23 @@
 import { NotificationBadge } from "./server-notification-inbox";
 import { AccountProfile } from "./account-profile";
 import { CurrencySelector } from "./currency";
+import { toggleTheme } from "./theme";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
-type IconName =
-  | "overview" | "board" | "screener" | "market-data" | "analysis"
-  | "nightly" | "bell" | "account" | "history" | "portfolio" | "reports"
-  | "lab" | "watchlist" | "coverage"
-  | "search" | "menu" | "close" | "sun" | "moon" | "radar";
+type IconName = "bell" | "search" | "close" | "sun" | "moon";
 
 function RadarIcon({ name }: { name: IconName }) {
   return (
-    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      {name === "radar" && <><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 12 19 5"/></>}
-      {name === "overview" && <><rect x="3.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.4"/></>}
-      {name === "board" && <><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.2 4.5v15M14.8 4.5v15M6.2 8.5v4M12 8.5v7M17.7 8.5v3"/></>}
-      {name === "screener" && <><path d="M4 19h16M5.5 15.5l4.4-5.2 4 2.8L19 6.5M15.4 6.5H19v3.6"/></>}
-      {name === "market-data" && <><ellipse cx="12" cy="5" rx="7" ry="3"/><path d="M5 5v7c0 1.7 3.1 3 7 3s7-1.3 7-3V5M5 12v7c0 1.7 3.1 3 7 3s7-1.3 7-3v-7"/></>}
-      {name === "analysis" && <><path d="M4 18h16M6 15l5-6 4 3 5-7M16 5h4v4"/></>}
-      {name === "nightly" && <><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2M4 4l2 2M20 4l-2 2"/></>}
-      {name === "bell" && <><path d="M6 10a6 6 0 0 1 12 0v3l2 3H4l2-3v-3M10 19a2 2 0 0 0 4 0"/></>}
-      {name === "account" && <><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-2a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5v2"/></>}
-      {name === "history" && <><path d="M4 19h16M6 16V6M10 13V8M14 16V4M18 10V5"/><path d="M3 4v16"/></>}
-      {name === "portfolio" && <><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v3h4v-3"/></>}
-      {name === "reports" && <><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></>}
-      {name === "lab" && <><path d="M9 3h6M10 3v7l-5.5 8.5a1.8 1.8 0 0 0 1.5 2.7h12a1.8 1.8 0 0 0 1.5-2.7L14 10V3M7.5 15h9"/><circle cx="11" cy="17.5" r=".5"/></>}
-      {name === "watchlist" && <path d="m12 3.5 2.5 5.3 5.8.7-4.2 4.2 1.1 5.8-5.2-2.8-5.2 2.8 1.1-5.8-4.2-4.2 5.8-.7L12 3.5Z"/>}
-      {name === "coverage" && <><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></>}
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {name === "bell" && <path d="M6 10a6 6 0 0 1 12 0v3l2 3H4l2-3v-3M10 19a2 2 0 0 0 4 0"/>}
       {name === "search" && <><circle cx="10.7" cy="10.7" r="6.6"/><path d="m16 16 4 4"/></>}
-      {name === "menu" && <><path d="M10 3h4l.5 2.5 2 .9 2.2-1.2 2.2 3.8-1.9 1.7.1 2.3 1.8 1.6-2.2 3.8-2.4-.8-2 .9-.5 2.5h-4l-.5-2.5-2-.9-2.4.8-2.2-3.8 1.8-1.6.1-2.3L3 9l2.2-3.8 2.2 1.2 2-.9L10 3Z"/><circle cx="12" cy="12" r="3.2"/></>}
       {name === "close" && <path d="m6 6 12 12M18 6 6 18"/>}
       {name === "sun" && <><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></>}
       {name === "moon" && <path d="M20.1 15.2A8.8 8.8 0 0 1 8.8 3.9 8.9 8.9 0 1 0 20.1 15.2Z"/>}
     </svg>
   );
-}
-
-function isCurrent(pathname: string, href: string): boolean {
-  return pathname === href || (href === "/discover" && pathname.startsWith("/discover/")) || (href === "/screener" && pathname.startsWith("/stocks/"));
 }
 
 function subscribeTheme(onChange: () => void) {
@@ -54,60 +32,61 @@ function isDarkTheme() {
   return document.documentElement.dataset.theme === "dark";
 }
 
+const nav = [
+  ["/", "Overview"], ["/market-analysis", "Markets"], ["/ranked", "Ranked"], ["/market-movers", "Movers"], ["/watchlist", "Watchlist"],
+  ["/portfolio", "Portfolio"], ["/crypto-markets", "Crypto"], ["/screener", "Screener"], ["/calendar", "Calendar"], ["/reports", "Reports"], ["/tools", "Tools"],
+] as const;
+/** Which menu item is lit. Pages with no item of their own belong to the nearest one. */
+export function activeNav(path: string): string | undefined {
+  if (path === "/") return "/";
+  const home: Record<string, string> = { "/stocks": "/market-analysis", "/crypto": "/crypto-markets", "/discover": "/screener", "/nightly": "/reports", "/paper-results": "/portfolio" };
+  const found = nav.find(([href]) => href !== "/" && (path === href || path.startsWith(href + "/")))?.[0];
+  return found ?? Object.entries(home).find(([prefix]) => path === prefix || path.startsWith(prefix + "/"))?.[1] ?? "/tools";
+}
+
+export function BrandMark({ size = 30 }: { size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#ffbe0b"/><path d="M15 0a15 15 0 0 0 0 30z" fill="#17235e"/></svg>;
+}
+
 export function SiteHeader() {
   const pathname = usePathname();
-  const movers = pathname === "/market-movers";
-  const ranked = pathname === "/ranked";
-  const reference = true;
   const searchDialog = useRef<HTMLDialogElement>(null);
   const searchTrigger = useRef<HTMLButtonElement>(null);
-  const darkTheme = useSyncExternalStore(subscribeTheme, isDarkTheme, () => false);
+  const darkTheme = useSyncExternalStore(subscribeTheme, isDarkTheme, () => true);
+  const active = activeNav(pathname);
 
   function openSearch(){searchDialog.current?.showModal();searchDialog.current?.querySelector("input")?.focus();}
   useEffect(()=>{
-    if(!reference)return;
     const listener=(event:KeyboardEvent)=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){event.preventDefault();if(!searchDialog.current?.open)openSearch();}};
     window.addEventListener("keydown",listener);return()=>window.removeEventListener("keydown",listener);
-  },[reference]);
-  function toggleTheme() {
-    const root = document.documentElement;
-    const nextTheme = root.dataset.theme === "dark" ? "light" : "dark";
-    root.dataset.theme = nextTheme;
-    try { localStorage.setItem("radar.theme", nextTheme); } catch { /* the current tab still updates */ }
-  }
-
+  },[]);
+  const list = useRef<HTMLElement>(null);
+  // On phones the menu scrolls sideways: bring the current page's name into view.
+  useEffect(()=>{const item=list.current?.querySelector<HTMLElement>("[aria-current]");if(item&&list.current)list.current.scrollLeft=item.offsetLeft-list.current.offsetLeft-16;},[active]);
   return (
-    <header className="radar-topbar sticky top-0 z-40">
-      <div className="radar-topbar-line">
-        <div className="wrap radar-topbar-inner">
-          <Link href="/" className="radar-brand">
-            <span aria-hidden="true" className="radar-brand-mark"><RadarIcon name="radar" /></span>
-            <span className="radar-brand-text">Stock Research Radar</span>
+    <header className="d-top">
+      <div className="d-wrap d-top-row">
+        <Link href="/" className="d-brand"><BrandMark/>Research Radar</Link>
+        <nav className="d-nav" aria-label="Main" ref={list}>{nav.map(([href, label]) => <Link key={href} href={href} prefetch={false} aria-current={active === href ? "page" : undefined}>{label}</Link>)}</nav>
+        <div className="d-tools">
+          <CurrencySelector segmented/>
+          <button ref={searchTrigger} type="button" className="radar-icon-button" aria-label="Search stocks" title="Search stocks (Ctrl K)" onClick={openSearch}><RadarIcon name="search" /></button>
+          <dialog ref={searchDialog} aria-label="Search stocks" onClose={() => searchTrigger.current?.focus()} className="d-search">
+            <div className="d-between"><h2 className="d-h2">Find a stock</h2><button type="button" className="radar-icon-button" aria-label="Close search" onClick={() => searchDialog.current?.close()}><RadarIcon name="close" /></button></div>
+            <form action="/screener" role="search" onSubmit={() => searchDialog.current?.close()}>
+              <label htmlFor="global-search" className="sr-only">Find a symbol or company</label>
+              <input id="global-search" name="q" type="search" placeholder="Company or ticker" maxLength={80} required />
+              <button className="d-btn" type="submit">Search</button>
+            </form>
+          </dialog>
+          <Link href="/notifications" className="radar-icon-button" aria-label="Notifications" title="Notifications" aria-current={pathname === "/notifications" ? "page" : undefined}>
+            <RadarIcon name="bell" /><NotificationBadge />
           </Link>
-          <span className="radar-brand-note">Personal US Stocks Research</span>
-          <div className="radar-utilities">
-            <button ref={searchTrigger} type="button" className="radar-icon-button" aria-label="Search stocks" title="Search stocks" onClick={openSearch}><RadarIcon name="search" /><span className="sage-search-label">Search symbol, company, or keyword…</span><kbd className="mover-search-shortcut">Ctrl + K</kbd></button>
-            <dialog ref={searchDialog} aria-label="Search stocks" onClose={() => searchTrigger.current?.focus()} className="m-auto w-[min(92vw,32rem)] rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4 text-[var(--ink)] backdrop:bg-black/50">
-              <div className="mb-3 flex items-center justify-between"><strong>Search stocks</strong><button type="button" className="radar-icon-button" aria-label="Close search" onClick={() => searchDialog.current?.close()}><RadarIcon name="close" /></button></div>
-              <form action="/screener" role="search" className="flex gap-2" onSubmit={() => searchDialog.current?.close()}>
-                <label htmlFor="global-search" className="sr-only">Find a symbol or company</label>
-                <input className="control terminal-theme-control min-w-0 flex-1" id="global-search" name="q" type="search" placeholder="Company or ticker..." maxLength={80} required />
-                <button className="action" type="submit">Search</button>
-              </form>
-            </dialog>
-            <CurrencySelector segmented={reference}/>
-            {ranked&&<button type="button" className="radar-icon-button rk-header-refresh" title="Refresh" aria-label="Refresh ranked list" onClick={()=>window.location.reload()}><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 8a7.5 7.5 0 0 1 13-2L20 8M4 16l1.4 2a7.5 7.5 0 0 0 13-2"/></svg></button>}
-            {movers&&<><button type="button" className="radar-icon-button mover-header-refresh" title="Refresh movers" aria-label="Refresh movers" onClick={()=>window.dispatchEvent(new Event("radar:refresh-movers"))}><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 8a7.5 7.5 0 0 1 13-2L20 8M4 16l1.4 2a7.5 7.5 0 0 0 13-2"/></svg></button><Link href="/screener" className="radar-icon-button" aria-label="Find companies" title="Find companies to research"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8m-4-4v8"/></svg></Link></>}
-            <Link href="/notifications" className="radar-icon-button relative" aria-label="Notifications" title="Notifications" aria-current={isCurrent(pathname,"/notifications") ? "page" : undefined}>
-              <RadarIcon name="bell" /><NotificationBadge />
-            </Link>
-            <button className="radar-icon-button" type="button" onClick={toggleTheme} aria-label="Toggle light or dark theme" title={darkTheme ? "Switch to light theme" : "Switch to dark theme"} aria-pressed={darkTheme}>
-              <span className="radar-theme-moon"><RadarIcon name="moon" /></span>
-              <span className="radar-theme-sun"><RadarIcon name="sun" /></span>
-            </button>
-            <Link href="/account" className="radar-icon-button radar-settings-button" aria-label="Settings" title="Settings"><RadarIcon name="menu"/></Link>
-            <AccountProfile expanded={reference}/>
-          </div>
+          <button className="radar-icon-button" type="button" onClick={toggleTheme} aria-label="Toggle light or dark theme" title={darkTheme ? "Switch to light theme" : "Switch to dark theme"} aria-pressed={darkTheme}>
+            <span className="radar-theme-moon"><RadarIcon name="moon" /></span>
+            <span className="radar-theme-sun"><RadarIcon name="sun" /></span>
+          </button>
+          <AccountProfile expanded/>
         </div>
       </div>
     </header>

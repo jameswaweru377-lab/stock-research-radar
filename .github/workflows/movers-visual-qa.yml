@@ -16,7 +16,6 @@ jobs:
     timeout-minutes: 10
     env:
       NEXT_TELEMETRY_DISABLED: "1"
-      RADAR_MOVERS_SCREENSHOTS: ${{ runner.temp }}/movers-screenshots
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -30,6 +29,8 @@ jobs:
       - run: ln -s /tmp/radar-movers-qa/node_modules/playwright node_modules/playwright
       - run: /tmp/radar-movers-qa/node_modules/.bin/playwright install chromium
       - name: Verify Movers layout and capture reference-size and large-screen views
+        env:
+          RADAR_MOVERS_SCREENSHOTS: ${{ runner.temp }}/movers-screenshots
         run: |
           npm run dev -- --webpack --hostname 127.0.0.1 --port 3129 > /tmp/radar-movers.log 2>&1 &
           curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:3129/market-movers -o /dev/null

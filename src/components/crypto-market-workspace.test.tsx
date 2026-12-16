@@ -7,7 +7,7 @@ import {cryptoPairs,cryptoChartHref,cryptoOverviewHref,cryptoIntervals} from "..
 describe("cryptocurrencies navigation",()=>{
  it("renders a list-only market tab with one overview link per supported pair",()=>{
   const html=renderToStaticMarkup(<CryptoMarketWorkspace/>);
-  expect(html).toContain("Cryptocurrencies");expect(html).toContain('aria-label="Cryptocurrency markets"');
+  expect(html).toContain("All coins");expect(html).toContain('aria-label="Cryptocurrency markets"');
   for(const {symbol} of cryptoPairs)expect(html).toContain('href="'+cryptoOverviewHref(symbol)+'"');
   expect(html).not.toContain('aria-label="Crypto price chart"');
  });

@@ -1,3 +1,4 @@
+import { PageCover } from "../../components/page-cover";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BacktestReport } from "../../components/backtest-report";
@@ -28,15 +29,8 @@ export default function StrategyLab() {
     ["Hypothetical fills", String(report.fills.length)],
   ];
   return (
-    <article className="space-y-5">
-      <header className="radar-page-heading">
-        <div className="space-y-2">
-          <p className="eyebrow">Quantitative research</p>
-          <h1>Strategy lab</h1>
-          <p className="muted">Run a historical evaluation with secure owner access, inspect offline research reports, or review the bundled synthetic demonstration. No real order submissions.</p>
-        </div>
-        <div className="flex flex-wrap gap-2"><Link href="/history" className="control inline-flex items-center">Import historical data</Link><Link href="/portfolio" className="control inline-flex items-center">Paper portfolio</Link><Link href="/data-coverage" className="control inline-flex items-center">Data coverage</Link></div>
-      </header>
+    <article className="d-stack d-tight">
+      <PageCover kind="coin" shape="map" title="Strategy lab" lede="Try an idea on past prices before you believe it. Nothing here sends a real order."><Link className="d-btn" href="/history">Load old prices</Link><Link className="d-btn" href="/portfolio">Practice portfolio</Link></PageCover>
       <ScoreValidation />
       <PriceReplay />
       <TechnicalValidationSummary />

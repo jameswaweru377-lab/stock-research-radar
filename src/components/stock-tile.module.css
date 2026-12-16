@@ -1,0 +1,14 @@
+.tile { flex:1 1 260px; min-width:0; min-height:250px; box-sizing:border-box; display:flex; flex-direction:column; justify-content:space-between; gap:12px; overflow:hidden; border-radius:28px; background:var(--k); color:var(--k-ink); text-decoration:none; transition:transform 160ms cubic-bezier(.22,1,.36,1); }
+.tile:hover { transform:translateY(-3px); }
+.text { display:flex; flex-direction:column; gap:4px; padding:22px 24px 0; }
+.head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; font-size:18px; line-height:26px; }
+.head b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; }
+.text small { font-size:14px; line-height:20px; color:var(--k-sub); }
+.price { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 12px; }
+.price strong { font-size:32px; line-height:1.2; font-weight:700; letter-spacing:-.02em; }
+.price em { font-style:normal; font-size:15px; line-height:22px; font-weight:600; }
+.tile[data-big] { flex-basis:420px; min-height:360px; }
+.tile[data-big] .price strong { font-size:clamp(38px,4vw,56px); line-height:1.1; }
+.tile[data-big] .price em { font-size:18px; }
+.tile[data-big] .head { font-size:20px; }
+.quiet { height:40px; }

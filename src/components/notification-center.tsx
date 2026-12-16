@@ -1,4 +1,5 @@
 "use client";
+import { PageCover } from "./page-cover";
 
 import Link from "next/link";
 import {LoadingSkeleton} from "./loading-skeleton";
@@ -105,15 +106,12 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
   }
 
   return (
-    <div className={styles.page}>
-      <header className="radar-page-heading">
-        <h1 className="sr-only">{settings ? "Notification settings" : "Notifications"}</h1>
-        <p className="muted">{settings ? "Choose which alerts you get and where they are sent." : totalUnread > 0 ? `${totalUnread} unread` : "Everything is read."}</p>
-        {settings ? <Link className="control" href="/notifications">Back to notifications</Link> : <div className="flex flex-wrap gap-2">
-          <button type="button" className="control" onClick={markAll} disabled={totalUnread === 0}>Mark all read</button>
-          <Link className="control" href="/notifications/settings" aria-label="Notification settings" title="Notification settings">⚙ Settings</Link>
-        </div>}
-      </header>
+    <div className="d-stack d-tight">
+      <PageCover kind={settings ? "good" : "shop"} shape="dots" title={settings ? "Choose your alerts" : "Notifications"} lede={settings ? "Pick what you want to hear about and where it should reach you." : totalUnread > 0 ? `${totalUnread} unread` : "Everything is read."}>
+        {settings ? <Link className="d-btn" href="/notifications">Back to notifications</Link> : <>
+          <button type="button" className="d-btn" onClick={markAll} disabled={totalUnread === 0}>Mark all read</button>
+          <Link className="d-btn" href="/notifications/settings" aria-label="Notification settings" title="Notification settings">Settings</Link></>}
+      </PageCover>
       {!editable && !settings && (
         <p className={styles.notice + " panel"} role="status">{state.status === "invalid" ? "Saved notification preferences on this device could not be read, so they were left unchanged." : "This browser cannot save notification history on this device."}</p>
       )}

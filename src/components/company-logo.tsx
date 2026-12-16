@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { businessKind } from "../lib/business-color";
 import styles from "./company-logo.module.css";
 
 const brandfetchId=process.env.NEXT_PUBLIC_BRANDFETCH_CLIENT_ID;
@@ -17,7 +18,7 @@ export function companyLogoUrls(symbol:string,clientId=brandfetchId,backupKey=lo
   ...(backupKey?[`https://img.logo.dev/ticker/${encoded}?token=${encodeURIComponent(backupKey)}&size=64&fallback=404`]:[]),
  ];
 }
-/** A decorative square brand badge; adjacent text remains the accessible company name. */
+/** A decorative round brand badge in the company's business color; adjacent text remains the accessible company name. */
 type LogoProps={symbol:string;size?:number;className?:string};
 export const CompanyLogo=memo(function CompanyLogo(props:LogoProps){
   return <LogoImage key={props.symbol.trim().toUpperCase()} {...props}/>;
@@ -46,7 +47,7 @@ function LogoImage({symbol,size=28,className=""}:LogoProps) {
     if(img?.complete && img.naturalWidth>0)setLoadedUrl(url??null);
   },[url]);
   const visible = canLoad && loadedUrl === url;
-  return <span ref={badge} className={`${styles.logo} ${className}`} style={{width:size,height:size,flexBasis:size}} aria-hidden="true" data-brand={visible ? "image" : "fallback"}>
+  return <span ref={badge} className={`${styles.logo} ${className}`} data-kind={businessKind(symbol)} style={{width:size,height:size,flexBasis:size,fontSize:Math.max(9,Math.round(size*.32))}} aria-hidden="true" data-brand={visible ? "image" : "fallback"}>
     <span className={styles.initial}>{symbol.trim().slice(0,2).toUpperCase()}</span>
     {/* eslint-disable-next-line @next/next/no-img-element -- public external favicon, no image optimization or server proxy */}
     {canLoad && <img src={url} alt="" width={size} height={size} loading="lazy" decoding="async" referrerPolicy="strict-origin-when-cross-origin" ref={onImageRef} onLoad={()=>setLoadedUrl(url)} onError={()=>setFailed(previous=>[...previous,url])}/>}

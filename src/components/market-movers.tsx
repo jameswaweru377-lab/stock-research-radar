@@ -1,6 +1,6 @@
 "use client";
 
-import {companyName} from "../lib/market/company-name";
+import {shortCompanyName} from "../lib/market/company-name";
 import Link from "next/link";
 import {LoadingSkeleton} from "./loading-skeleton";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -10,8 +10,8 @@ import {useSessionQuoteReading} from "./use-session-quotes";
 import {useWhyScan,type WhyTag} from "./use-why-scan";
 import {likelyDataError} from "../lib/market/mover-data-check";
 import {readableAsOf} from "./market-facts-strip";
-import {MoverInstrument, MoverSessionContext, MoverLeaderCard} from "./mover-reference-workspace";
-import {PagePurpose,purposes} from "./page-purpose";
+import {MoverInstrument, MoverSessionContext} from "./mover-reference-workspace";
+import {purposes} from "./page-purpose";
 import {useWatchlist,toggleWatchlist} from "../lib/use-watchlist";
 import { useCurrency } from "./currency";
 import {formatSessionChange} from "../lib/market/display-session-change";
@@ -285,32 +285,51 @@ export function MarketMovers() {
   const interesting=Object.values(whyTags).filter(t=>t.kind==="news"||t.kind==="sec").slice(0,10);
   const symbol=picked??gainers[0]?.symbol??displayed[0]?.symbol??null;
   const currentRow=[...gainers,...losers].find(row=>row.symbol===symbol);
-  return <div className="mover-reference-root">
-    <header className="mover-reference-heading">
-      <div><h1><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="m13 1-11 14h8l-1 8 13-15h-9l1-7Z"/></svg>Movers<DismissibleDetails className="mover-about"><summary aria-label="About Movers" title="About Movers">ⓘ</summary><PagePurpose purpose={purposes.movers}/></DismissibleDetails></h1><p>Stocks with the biggest price and volume moves today</p></div>
-      <div className="mover-heading-actions"><MoversControls query={query} showSpecial={showSpecial} onQueryChange={setQuery} onShowSpecialChange={setShowSpecial} showSuspect={showSuspect} onShowSuspectChange={setShowSuspect} afterHours={afterHours} onAfterHoursChange={value=>setSide(value?"after-hours":"gainer")} hideSearch/></div>
+  const choose=(next:string)=>{setSymbol(next);document.getElementById("closer-look")?.scrollIntoView({block:"start"});};
+  return <div className="d-stack movers-page">
+    <div className="d-col" style={{gap:28}}>
+    <header className="d-between" style={{alignItems:"center"}}>
+      <div className="d-col" style={{gap:10}}><h1 className="d-h1">Who jumped and who fell</h1><p className="d-lede">The biggest moves right now, and the reason when we found one. {rankingLabel.replace(/ · /g,", ")}.</p></div>
+      <div className="d-row" style={{gap:8,alignItems:"center"}}><div className="d-tabs" role="group" aria-label="Which hours">{([["gainer","Today"],["extended","Outside hours"],["after-hours","After hours"]] as const).map(([value,label])=><button key={value} type="button" aria-pressed={value==="gainer"?side==="gainer"||side==="loser":side===value} onClick={()=>setSide(value)}>{label}</button>)}</div>
+      <MoversControls query={query} showSpecial={showSpecial} onQueryChange={setQuery} onShowSpecialChange={setShowSpecial} showSuspect={showSuspect} onShowSuspectChange={setShowSuspect} hideSearch/></div>
     </header>
-    {symbol?<MoverInstrument key={symbol} symbol={symbol} row={currentRow} windows={movesBySymbol.get(symbol)} rankingSource={result?.source} rankingAt={result?.lastUpdated}/>:<section className="panel p-4 muted" role="status">{state.loading?"Loading the top gainer…":"No mover to show yet."}</section>}
-    <div className="mover-reference-columns">
-      <div className="mover-reference-main">
-        <section className="mover-table-controls panel">
-          <div className="terminal-compact-tabs" role="group" aria-label="Mover list view">
-            {([["movers","Movers"],["active","Most Active"],["volume","High Volume"],["unusual","Unusual Volume"]] as const).map(([value,label])=><button key={value} type="button" aria-pressed={listView===value} onClick={()=>setListView(value)} title={value==="movers"?"Provider ranking":"Sort the available mover candidates, not the entire market"}>{label}</button>)}
-            <button type="button" disabled title="Comparable realized volatility is not available from the current ranking feed">High Volatility</button>
-          </div>
-          <div className="mover-table-search"><input className="control terminal-theme-control" type="search" aria-label="Filter ranked securities" placeholder="Filter ticker or company" value={query} onChange={event=>setQuery(event.target.value)}/><select aria-label="Mover direction" className="control" value={side} onChange={event=>setSide(event.target.value as typeof side)}><option value="gainer">Top gainers</option><option value="loser">Top losers</option><option value="extended">Extended hours</option><option value="after-hours">After hours</option></select></div>
-        </section>
+    <MoverSides gainers={gainers} losers={losers} whyTags={whyTags} loading={state.loading} selected={symbol} onSelect={choose}/>
+    </div>
+    <div className="movers-notes">
+      <section className="d-block" data-kind="energy"><h2 className="d-h2">A big jump is a reason to wait, not to rush</h2><p>{purposes.movers.evidence}</p></section>
+      <MoverSessionContext context={result?.marketContext} />
+    </div>
+    <section id="closer-look" className="d-col" aria-label="A closer look">
+      <h2 className="d-h2">A closer look</h2>
+      {symbol?<div className="stock-top"><MoverInstrument key={symbol} symbol={symbol} row={currentRow} windows={movesBySymbol.get(symbol)} rankingSource={result?.source} rankingAt={result?.lastUpdated}/></div>:<p className="d-block d-note" role="status">{state.loading?"Loading the top riser…":"Nothing to show yet."}</p>}
+    </section>
+    <section className="d-col" aria-label="The full list">
+        <div className="d-between" style={{alignItems:"center"}}><h2 className="d-h2">The full list</h2>
+          <div className="d-tabs" role="group" aria-label="Mover list view">
+            {([["movers","Biggest moves"],["active","Most money traded"],["volume","Most shares traded"],["unusual","Busier than normal"]] as const).map(([value,label])=><button key={value} type="button" aria-pressed={listView===value} onClick={()=>setListView(value)} title={value==="movers"?"Provider ranking":"Sort the available mover candidates, not the entire market"}>{label}</button>)}
+          </div></div>
+        <div className="mover-table-search"><input className="control" type="search" aria-label="Filter ranked securities" placeholder="Filter by ticker or company" value={query} onChange={event=>setQuery(event.target.value)}/><select aria-label="Mover direction" className="control" value={side} onChange={event=>setSide(event.target.value as typeof side)}><option value="gainer">Rising</option><option value="loser">Falling</option><option value="extended">Outside regular hours</option><option value="after-hours">After hours</option></select></div>
         {interesting.length>0&&<div className="mover-interesting" aria-label="Interesting stocks with something to read"><span className="muted">Interesting now</span>{interesting.map(t=><button key={t.symbol} type="button" onClick={()=>setSymbol(t.symbol)} title={t.detail}>{t.symbol} <span className="why-box" data-kind={t.kind}>{t.label}</span></button>)}</div>}
         {listView!=="movers"&&<p className="muted text-xs">Sorted available mover candidates only; not a market-wide ranking.</p>}
         {hiddenSuspect.length>0&&<p className="mover-hidden-note" title={hiddenSuspect.map(row=>row.symbol+": "+likelyDataError(row)).join("\n")}>Hidden likely data errors: {hiddenSuspect.length} · <button type="button" className="mover-hidden-show" onClick={()=>setShowSuspect(true)}>Show</button></p>}
         {state.error && result?.status==="ok" && <p role="status" className="muted text-xs">Refresh failed. Showing the last retrieved ranking.</p>}
         {extendedView && !isExtendedFresh && result?.status!=="ok" ? <section className="panel p-4" role="status"><p className="muted text-sm">{currentSession === "regular" || currentSession === "closed" ? "No extended-hours session open." : result?.reason ?? "Waiting for extended-hours observations."}</p><Link className="terminal-paper-trade mt-3" href="/market-analysis?mode=extended">Browse extended-hours listings</Link></section> : result?.status === "ok" ? <MoversTable whyTags={whyTags} spyChange={spyChange} title={afterHours?"After-hours movers":autoExtended?(side==="gainer"?"Top gainers":"Top losers")+" ("+(currentSession==="after-hours"?"After hours":sessionLabel)+")":extendedView?"Extended-hours movers":side==="gainer"?"Top gainers":"Top losers"} rows={selected.map(row=>({...row,windowMoves:movesBySymbol.get(row.symbol)}))} feed={result.feed} windowAsOf={matchingWindows?.windowAsOf} windowFeed={matchingWindows?.windowFeed} selectedSymbol={symbol} onSelect={setSymbol}/> : <section className="panel p-4" role="status">{state.loading ? <LoadingSkeleton rows={6} label="Loading market movers"/> : <p className="font-semibold text-sm">Market movers unavailable</p>}{!state.loading&&<p className="muted mt-1 text-sm">{result?.reason??state.error}</p>}{!state.loading&&<button type="button" className="action mt-3" onClick={()=>void refresh()}>Try again</button>}</section>}
-      </div>
-      <aside className="mover-reference-aside" aria-label="Market context and leaders">
-        <MoverSessionContext context={result?.marketContext} />
-        <MoverLeaderCard title="Top Gainers" rows={gainers} onSelect={setSymbol} onViewAll={()=>{setListView("movers");setSide("gainer");}}/>
-        <MoverLeaderCard title="Top Losers" rows={losers} onSelect={setSymbol} onViewAll={()=>{setListView("movers");setSide("loser");}}/>
-      </aside>
-    </div>
+    </section>
   </div>;
+}
+
+const whyText=(tag:WhyTag|undefined,row:MarketMover)=>{
+  const filing=row.facts?.risk?.recent?.[0],news=row.facts?.news?.status==="ok"?row.facts.news.links[0]:undefined;
+  return news?.title??(filing?"New SEC filing: "+filing.label:tag&&tag.kind!=="unknown"?tag.label:"No clear reason found");
+};
+/** The five biggest falls and rises, side by side. Bar length follows the size of the move. */
+export function MoverSides({gainers,losers,whyTags={},loading=false,selected,onSelect}:{gainers:MarketMover[];losers:MarketMover[];whyTags?:Record<string,WhyTag>;loading?:boolean;selected?:string|null;onSelect:(symbol:string)=>void}){
+  const {format}=useCurrency();
+  const top=(rows:MarketMover[],up:boolean)=>rows.filter(row=>up?row.percentChange>0:row.percentChange<0).sort((a,b)=>Math.abs(b.percentChange)-Math.abs(a.percentChange)).slice(0,5);
+  const sides=[["down","Falling",top(losers,false)],["up","Rising",top(gainers,true)]] as const;
+  const max=Math.max(1,...sides.flatMap(([,,rows])=>rows.map(row=>Math.abs(row.percentChange))));
+  if(!sides.some(([,,rows])=>rows.length))return <p className="d-block d-note" role="status">{loading?"Loading today’s moves…":"No moves to show right now."}</p>;
+  return <div className="mover-sides">{sides.map(([side,title,rows])=><section key={side} data-side={side} aria-label={title}><h2>{title}</h2>
+    {rows.length?<ol>{rows.map(row=><li key={row.symbol}><div><button type="button" aria-pressed={selected===row.symbol} onClick={()=>onSelect(row.symbol)} title={row.symbol+", "+format(row.price)+". Show a closer look below"} style={{width:(30+Math.abs(row.percentChange)/max*50).toFixed(1)+"%"}}><span>{shortCompanyName(row.name)}</span><CompanyLogo symbol={row.symbol} size={42}/></button><strong>{(row.percentChange>0?"+":"−")+Math.abs(row.percentChange).toFixed(1)+"%"}</strong></div><p>{whyText(whyTags[row.symbol],row)}</p></li>)}</ol>:<p>Nothing here right now.</p>}
+  </section>)}</div>;
 }

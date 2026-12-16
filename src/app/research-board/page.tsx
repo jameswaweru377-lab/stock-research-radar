@@ -1,3 +1,4 @@
+import { PageCover } from "../../components/page-cover";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ResearchBoard } from "@/components/research-board";
@@ -9,15 +10,8 @@ export const metadata: Metadata = {
 
 export default function ResearchBoardPage() {
   return (
-    <div className="space-y-5">
-      <header className="radar-page-heading">
-        <div className="space-y-2">
-          <p className="eyebrow">Personal research</p>
-          <h1>Research board</h1>
-          <p className="muted max-w-2xl">Organize the 11 bundled company profiles, track what you want to investigate, and keep your own research notes.</p>
-        </div>
-        <Link href="/screener" className="control inline-flex items-center justify-center font-semibold">Browse screener</Link>
-      </header>
+    <div className="d-stack d-tight">
+      <PageCover kind="shop" shape="dots" title="Your research board" lede="Sort the companies we have studied, decide what to look into next, and keep your own notes."><Link className="d-btn" href="/screener">Find more companies</Link></PageCover>
       <ResearchBoard />
     </div>
   );

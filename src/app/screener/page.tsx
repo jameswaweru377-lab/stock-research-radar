@@ -3,48 +3,57 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { FullResearchShortlist } from "@/components/studio-dashboard";
 import { marketSessionOpen } from "@/lib/studio/market-session";
-import { getPreset, getView, presets } from "@/lib/studio/market-screener";
+import { getPreset, parseMarketQuery, presets } from "@/lib/studio/market-screener";
+import { CompanyLogo } from "@/components/company-logo";
+import { CurrencyAmount } from "@/components/currency";
+import { ScreenSentence } from "@/components/screen-sentence";
+import { shortCompanyName } from "@/lib/market/company-name";
+import { readListingScreen } from "@/lib/market/listing-snapshot.server";
+import { fullTableHref, orders, readOrder, readSentence, type Order } from "@/lib/studio/screen-sentence";
 
-export const metadata: Metadata = { title: "Stock Screener" };
+export const metadata: Metadata = { title: "Stock screener" };
 export const dynamic = "force-dynamic";
 
 /** Screens run over every listed US company in the daily snapshot, joined to SEC annual
  * filings. The old 20-company bundled filter list is gone: it only ever showed demo rows. */
-const screens: { key: keyof typeof presets; detail: string }[] = [
-  { key: "profitable-growth", detail: "Revenue up 15% or more, with a profit and positive free cash flow." },
-  { key: "value", detail: "Profitable companies above $300M trading at 15 times earnings or less." },
-  { key: "cash-machines", detail: "At least 20% of revenue turned into free cash flow." },
-  { key: "quality", detail: "Return on equity of 20% or more without heavy liabilities." },
-  { key: "low-debt", detail: "Current assets twice current liabilities, and low total liabilities." },
-  { key: "dividend", detail: "Dividend yield of 2% or more, paying out no more than 80% of profit." },
-  { key: "quarter-growth", detail: "Latest quarter's revenue up 15% or more on a year ago, with earnings growing." },
-  { key: "large-cap", detail: "Ranked by estimated market value." },
-  { key: "gainers", detail: "Biggest rises in the last completed session." },
-  { key: "unusual", detail: "Volume at least twice its recent average." },
-  { key: "oversold", detail: "RSI (14) at 30 or below." },
+const screens: { key: keyof typeof presets; kind: string; detail: string }[] = [
+  { key: "profitable-growth", kind: "tech", detail: "Revenue up 15% or more, with a profit and positive free cash flow." },
+  { key: "value", kind: "shop", detail: "Profitable companies above $300M trading at 15 times earnings or less." },
+  { key: "cash-machines", kind: "money", detail: "At least 20% of revenue turned into free cash flow." },
+  { key: "quality", kind: "coin", detail: "Return on equity of 20% or more without heavy liabilities." },
+  { key: "low-debt", kind: "media", detail: "Current assets twice current liabilities, and low total liabilities." },
+  { key: "dividend", kind: "good", detail: "Dividend yield of 2% or more, paying out no more than 80% of profit." },
+  { key: "quarter-growth", kind: "energy", detail: "Latest quarter's revenue up 15% or more on a year ago, with earnings growing." },
+  { key: "large-cap", kind: "rest", detail: "Ranked by estimated market value." },
+  { key: "gainers", kind: "health", detail: "Biggest rises in the last completed session." },
+  { key: "unusual", kind: "make", detail: "Volume at least twice its recent average." },
+  { key: "oversold", kind: "tech", detail: "RSI (14) at 30 or below." },
 ];
 const href = (key: keyof typeof presets) => "/market-analysis?" + new URLSearchParams({ mode: "history", list: key, view: getPreset(key).preferred ?? "overview" });
 
-export default async function ScreenerPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
-  const { q } = await searchParams;
-  const query = typeof q === "string" ? q.trim().slice(0, 80) : "";
+const number = (value: number | null | undefined, digits = 0) => value == null || !Number.isFinite(value) ? "—" : value.toLocaleString("en-US", { maximumFractionDigits: digits });
+const growth = (value: number | null | undefined) => value == null || !Number.isFinite(value) ? "—" : <span className={value > 0 ? "d-up" : value < 0 ? "d-down" : undefined}>{(value > 0 ? "+" : value < 0 ? "−" : "") + Math.abs(value).toFixed(0)}%</span>;
+
+export default async function ScreenerPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const raw = await searchParams;
+  const query = typeof raw.q === "string" ? raw.q.trim().slice(0, 80) : "";
   // Header search and sector breadcrumbs: search the whole SEC directory, not a bundled list.
   if (query) redirect("/discover?q=" + encodeURIComponent(query));
-  return <div className="space-y-4">
-    <section className="panel terminal-content-card space-y-3" aria-labelledby="screener-title">
-      <h1 id="screener-title" className="font-semibold">Stock Screener</h1>
-      <p className="muted text-sm">Every listed US company, using the last completed session from Alpaca SIP and each company&apos;s latest annual SEC filing. Blank cells mean the evidence is missing.</p>
-      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {screens.map(({ key, detail }) => <li key={key}><Link className="control block h-full" prefetch={false} href={href(key)}>
-          <strong>{getPreset(key).label}</strong><span className="muted block text-sm">{detail} · {getView(getPreset(key).preferred ?? "overview").label} view</span>
-        </Link></li>)}
-      </ul>
-      <div className="flex flex-wrap gap-2">
-        <Link className="action" prefetch={false} href="/market-analysis?mode=history&list=all&view=fundamentals">Screen all companies</Link>
-        <Link className="control" prefetch={false} href="/market-analysis?mode=history&list=all&view=valuation&custom=1">Build your own screen</Link>
-        <Link className="control" href="/discover">Search the SEC directory</Link>
-      </div>
+  const sentence = readSentence(raw), order = readOrder(raw.order), full = fullTableHref(sentence, order);
+  const snapshot = await readListingScreen(parseMarketQuery(Object.fromEntries(new URLSearchParams(full.split("?")[1]))));
+  const rows = snapshot?.table.rows.slice(0, 10) ?? [], total = snapshot?.table.total ?? null;
+  return <div className="d-stack">
+    <ScreenSentence sentence={sentence} order={order} total={total} fullHref={full} customHref={full + "&custom=1"}/>
+    <section className="d-col" aria-labelledby="matches"><div className="d-between" style={{ alignItems: "center" }}><h2 id="matches" className="d-h2">{total === null ? "Results are being prepared" : total === 1 ? "1 company matches" : total.toLocaleString("en-US") + " companies match"}</h2>
+      <nav className="d-tabs" aria-label="Order">{(Object.keys(orders) as Order[]).map(key => <Link key={key} prefetch={false} scroll={false} href={"/screener?" + new URLSearchParams({ ...sentence, order: key })} aria-current={key === order ? "page" : undefined}>{orders[key].label}</Link>)}</nav></div>
+      {rows.length ? <div className="d-scroll" tabIndex={0} role="region" aria-label="Matching companies"><table className="d-table"><thead><tr><th scope="col">Company</th><th scope="col">Last close</th><th scope="col">Company value</th><th scope="col">Sales growth</th><th scope="col">Profit per $100 sold</th><th scope="col">Price for $1 of profit</th><th scope="col">This month</th></tr></thead>
+        <tbody>{rows.map(row => <tr key={row.symbol + row.exchange}><th scope="row"><Link className="d-name" prefetch={false} href={"/stocks/" + encodeURIComponent(row.symbol)}><CompanyLogo symbol={row.symbol} size={40}/><span><b>{shortCompanyName(row.name)}</b><small>{row.symbol}</small></span></Link></th>
+          <td>{row.latestClose == null ? "—" : <CurrencyAmount value={row.latestClose}/>}</td><td>{row.fundamentals?.marketCap == null ? "—" : <CurrencyAmount value={row.fundamentals.marketCap} compact/>}</td><td>{growth(row.fundamentals?.revenueGrowth)}</td><td>{row.fundamentals?.netMargin == null ? "—" : "$" + number(row.fundamentals.netMargin)}</td><td>{row.fundamentals?.pe == null ? "—" : "$" + number(row.fundamentals.pe, 1)}</td><td>{growth(row.metrics?.monthReturn)}</td></tr>)}</tbody></table></div>
+        : <p className="d-block d-note" role="status">{snapshot ? "No company fits this sentence. Try changing one word." : "The daily list could not be read just now. Please try again in a few minutes."}</p>}
+      <p className="d-note">{snapshot ? <>Prices from {snapshot.session}, company figures from yearly SEC filings. A company with a missing figure is left out. </> : null}This is a starting point for research, not a buy list.</p>
     </section>
+    <section className="d-col" aria-labelledby="start-from"><h2 id="start-from" className="d-h2">Searches to start from</h2>
+      <ul className="screen-starts">{screens.map(({ key, kind, detail }) => <li key={key}><Link prefetch={false} href={href(key)} data-kind={kind}><strong>{getPreset(key).label}</strong><span>{detail}</span></Link></li>)}</ul></section>
     <FullResearchShortlist sessionOpen={marketSessionOpen(new Date())}/>
   </div>;
 }

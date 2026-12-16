@@ -7,14 +7,14 @@ const Pct=({v}:{v:number|null|undefined})=><span className={tone(v)}>{pct(v)}</s
 
 /** Live track record: what the Ranked top 20 has actually done since the record started, after costs, vs SPY. */
 export function RankedTrackCard({view}:{view:RankedTrackView|null}){
- if(!view)return <section className="ranked-track muted text-xs" aria-label="Live track record"><b>Live track record</b> · starting with the 30 Nov 2026 ranking. The first figures appear after the next completed trading day.</section>;
+ if(!view)return <section className="ranked-track" aria-label="Live track record"><h2 className="d-h2">How the top 20 is doing</h2><p>Starts with the 30 Nov 2026 ranking. The first figures appear after the next completed trading day.</p></section>;
  const {track,totals}=view,cur=track.current,mtd=cur.mtd;
  return <section className="ranked-track" aria-label="Live track record" title={track.method}>
-  <h2 className="text-sm"><b>Live track record</b> <span className="muted text-xs">· paper portfolio of the top 20, started {day(track.startedAt)} · after trading costs · not a test, real results as they happen</span></h2>
+  <h2 className="d-h2">How the top 20 is doing</h2><p>A practice portfolio of the top 20 since {day(track.startedAt)}, after trading costs. These are results as they happen, not a test.</p>
   <div className="ranked-track-grid">
-   <div><span className="muted text-xs">This month (since {day(cur.asof)}{mtd.asOf?" to "+day(mtd.asOf):""})</span><strong><Pct v={mtd.net}/></strong><span className="text-xs">SPY <Pct v={mtd.spy}/></span></div>
-   <div><span className="muted text-xs">Since start</span><strong><Pct v={totals.portfolio}/></strong><span className="text-xs">SPY <Pct v={totals.spy}/></span></div>
-   <div><span className="muted text-xs">Months beating SPY</span><strong>{totals.periods?totals.beatSpy+" of "+totals.periods:"—"}</strong><span className="text-xs muted">{totals.periods?"closed months":"first month still open"}</span></div>
+   <div><span className="muted text-xs">This month (since {day(cur.asof)}{mtd.asOf?" to "+day(mtd.asOf):""})</span><strong><Pct v={mtd.net}/></strong><span className="text-xs">S&amp;P 500 <Pct v={mtd.spy}/></span></div>
+   <div><span className="muted text-xs">Since start</span><strong><Pct v={totals.portfolio}/></strong><span className="text-xs">S&amp;P 500 <Pct v={totals.spy}/></span></div>
+   <div><span className="muted text-xs">Months ahead of the S&amp;P 500</span><strong>{totals.periods?totals.beatSpy+" of "+totals.periods:"—"}</strong><span className="text-xs muted">{totals.periods?"closed months":"first month still open"}</span></div>
   </div>
   {track.periods.length>0&&<table className="ranked-track-table text-xs"><thead><tr><th scope="col">Month</th><th scope="col">Top 20 after costs</th><th scope="col">SPY</th><th scope="col">Swaps</th></tr></thead>
    <tbody>{[...track.periods].reverse().map(p=><tr key={p.to}><td>{day(p.from)} → {day(p.to)}</td><td><Pct v={p.net}/></td><td><Pct v={p.spy}/></td><td>{p.bought.length}</td></tr>)}</tbody></table>}

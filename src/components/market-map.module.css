@@ -1,0 +1,21 @@
+.map { position:relative; height:580px; border-radius:32px; overflow:hidden; }
+.map[data-size="small"] { height:340px; border-radius:28px; }
+.box { position:absolute; left:var(--x); top:var(--y); width:var(--w); height:var(--h); box-sizing:border-box; display:flex; flex-direction:column; justify-content:space-between; gap:2px; overflow:hidden; padding:14px; background:var(--k); background-clip:padding-box; border:solid var(--bg); border-width:0 2px 2px 0; color:var(--k-ink); font-size:15px; line-height:1.2; font-weight:600; text-decoration:none; }
+.box:hover { background-color:color-mix(in srgb,var(--k) 88%,var(--k-ink)); }
+.box:focus-visible { outline-offset:-5px; z-index:1; }
+.box span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.box b { font-weight:700; }
+.box[data-size="l"] { font-size:22px; }
+.box[data-size="s"] { padding:8px; font-size:12px; justify-content:flex-start; }
+.map[data-size="small"] .box { padding:16px; }
+.map[data-size="small"] .box b { font-size:28px; letter-spacing:-.02em; }
+.map[data-size="small"] .box span { font-size:15px; }
+.map[data-size="small"] .box[data-size="l"] b { font-size:clamp(40px,4.6vw,64px); line-height:1; }
+.map[data-size="small"] .box[data-size="s"] { padding:10px 12px; } .map[data-size="small"] .box[data-size="s"] b { font-size:17px; }
+@media (max-width:700px) {
+  .map { height:1100px; border-radius:24px; } .map[data-size="small"] { height:480px; }
+  .map .box { left:var(--mx); top:var(--my); width:var(--mw); height:var(--mh); padding:10px; justify-content:space-between; font-size:14px; }
+  .map .box[data-phone="l"] { font-size:18px; } .map .box[data-phone="s"] { padding:6px; font-size:12px; justify-content:flex-start; }
+  .map[data-size="small"] .box { padding:12px; } .map[data-size="small"] .box b { font-size:22px; } .map[data-size="small"] .box span { font-size:14px; }
+  .map[data-size="small"] .box[data-phone="s"] { padding:7px; } .map[data-size="small"] .box[data-phone="s"] b { font-size:14px; } .map[data-size="small"] .box[data-phone="s"] span { font-size:12px; }
+}

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageCover } from "../../components/page-cover";
 import Link from "next/link";
 import { ConnectionStatus } from "@/components/connection-status";
 import { systemStatus } from "@/lib/system-status";
@@ -12,18 +13,17 @@ const tone={supported:"positive",partial:"warning",remaining:undefined} as const
 export default function CoveragePage() {
   const coverage=providerCoverage();
   return (
-    <div className="terminal-coverage space-y-5">
-      <h1 className="font-semibold tracking-tight">Data coverage &amp; health</h1>
-      <p className="muted">Stock Research Radar scans the supported US-listed universe and progressively screens issuers under a fixed free-tier workload. The research shortlist contains up to 40 profiles requiring verified evidence, not every listing. Check actual observations, timestamps and issuer-screen progress before interpreting coverage.</p>
+    <div className="terminal-coverage d-stack d-tight">
+      <PageCover kind="rest" shape="dots" title="Where the data comes from" lede="Every source this site uses, what it can give us, and what is still missing. We scan all supported US listings, and study up to 40 companies closely."/>
       <ConnectionStatus initial={systemStatus()} />
       <div className="grid gap-3 md:grid-cols-3" aria-label="Provider adapter coverage">
         {coverage.map(provider=><section key={provider.name} className="panel p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">{provider.name}</h2><span className="studio-chip" data-tone={provider.configured?"positive":"warning"}>{provider.configured?"Configured, unverified":"Configuration missing or disabled"}</span></div>
           <p className="text-3xl font-semibold tabular-nums">{provider.percent}% <span className="muted text-lg">({provider.supported}/{provider.groups.length})</span></p>
           <p className="muted text-sm">Supported capability groups · {provider.partial} partial · {provider.remaining} remaining</p>
-          <div className="flex h-2 w-full overflow-hidden rounded-full bg-[var(--line)]" aria-hidden="true">
-            <span style={{width:(100*provider.supported/provider.groups.length)+"%",background:"#16a34a"}}/>
-            <span style={{width:(100*provider.partial/provider.groups.length)+"%",background:"#ca8a04"}}/>
+          <div className="flex h-4 w-full overflow-hidden rounded-full bg-[var(--line)]" aria-hidden="true">
+            <span style={{width:(100*provider.supported/provider.groups.length)+"%",background:"#12a35c"}}/>
+            <span style={{width:(100*provider.partial/provider.groups.length)+"%",background:"#ffbe0b"}}/>
           </div>
           <p className="muted text-xs">{provider.note}</p>
           {provider.extendedLabel&&<p className="muted text-xs">{provider.extendedLabel}: {provider.extendedConfigured?"Configured, unverified":"Disabled or not configured"}</p>}

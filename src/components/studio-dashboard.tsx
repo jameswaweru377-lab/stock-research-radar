@@ -205,7 +205,7 @@ export function FullResearchShortlist({ companies, sessionOpen }: { companies?: 
   const { ranked, attention } = sortResearchEvidence(records);
   const quotes = useSessionQuotes(records.map(company => company.symbol));
   return <section className="panel terminal-content-card" aria-labelledby="full-shortlist">
-    <h1 id="full-shortlist" className="font-semibold">Research Shortlist</h1>
+    <h2 id="full-shortlist">Companies we have studied closely</h2>
     {ranked.length ? <CompactResearchTable companies={ranked} quotes={quotes} sessionOpen={sessionOpen} ranked/> :
       <p className="muted text-sm">{reading === undefined ? "Loading research…" : reading === null ? "Research data unavailable." : "No ranked companies yet."}</p>}
     {attention.length>0&&<details className={styles.unrankedProfiles} id="unranked-research"><summary>Unranked companies ({attention.length})</summary>
@@ -350,7 +350,7 @@ function isSnapshot(value: unknown): value is StudioSnapshot {
     !!data.news && Array.isArray(data.news.items) && data.news.items.every(item => Array.isArray(item.symbols)) && !!data.report && Array.isArray(data.report.bullets);
 }
 
-export function StudioDashboard({benchmarkClose,nasdaqClose,dowClose,breadth,topRanked,initialTime=0}:{benchmarkClose?:MarketListing["session"];nasdaqClose?:MarketListing["session"];dowClose?:MarketListing["session"];breadth?:MarketBreadth;topRanked?:TopRanked[];initialTime?:number}={}) {
+export function StudioDashboard({benchmarkClose,nasdaqClose,dowClose,breadth,topRanked,map,initialTime=0}:{map?:import("@/lib/market/market-map").MarketMapData|null;benchmarkClose?:MarketListing["session"];nasdaqClose?:MarketListing["session"];dowClose?:MarketListing["session"];breadth?:MarketBreadth;topRanked?:TopRanked[];initialTime?:number}={}) {
   const [snapshot, setSnapshot] = useState<StudioSnapshot | null>(null);
   const [requestVersion, setRequestVersion] = useState(0);
   const lastRequested = useRef(0);
@@ -390,5 +390,5 @@ export function StudioDashboard({benchmarkClose,nasdaqClose,dowClose,breadth,top
     document.addEventListener("visibilitychange",check);
     return () => { controller.abort(); inFlight.current=false; window.clearInterval(refresh); document.removeEventListener("visibilitychange",check); };
   }, [requestVersion]);
-  return <OverviewReference benchmarkClose={benchmarkClose} nasdaqClose={nasdaqClose} dowClose={dowClose} breadth={breadth} topRanked={topRanked} initialTime={initialTime} paperMarket={paperMarket} snapshot={displayedSnapshot} portfolio={portfolio} portfolioStatus={portfolioStatus} ledger={ledger}/>;
+  return <OverviewReference map={map} benchmarkClose={benchmarkClose} nasdaqClose={nasdaqClose} dowClose={dowClose} breadth={breadth} topRanked={topRanked} initialTime={initialTime} paperMarket={paperMarket} snapshot={displayedSnapshot} portfolio={portfolio} portfolioStatus={portfolioStatus} ledger={ledger}/>;
 }

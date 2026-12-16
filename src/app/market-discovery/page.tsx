@@ -1,3 +1,4 @@
+import { PageCover } from "../../components/page-cover";
 import type { Metadata } from "next";
 import { MarketDiscovery } from "@/components/market-discovery";
 import { getDailyMarketDiscovery } from "@/lib/studio/market-discovery";
@@ -11,12 +12,8 @@ export const metadata: Metadata = { title: "Daily market discovery" };
 
 export default async function MarketDiscoveryPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const [{ page }, result, screen] = await Promise.all([searchParams, getDailyMarketDiscovery(),getIssuerScreenCoverage().catch(()=>null)]);
-  return <div className="space-y-5">
-    <header className="space-y-2">
-      <p className="eyebrow">Discovery · Observed price changes</p>
-      <h1 className="font-semibold tracking-tight">Market discovery</h1>
-      <p className="muted">Scan every eligible US exchange listing in the SEC catalog daily, compare completed-session consolidated prices against SPY, and discover new research candidates.</p>
-    </header>
+  return <div className="d-stack d-tight">
+    <PageCover kind="energy" shape="map" title="What the daily scan found" lede="Every eligible US listing, compared with the S&P 500 after each full session, to find new names worth studying."/>
     <section className="panel p-5 space-y-3" aria-labelledby="issuer-screen-coverage">
       <h2 id="issuer-screen-coverage" className="font-semibold text-lg">Market-wide financial research coverage</h2>
       {screen ? <>

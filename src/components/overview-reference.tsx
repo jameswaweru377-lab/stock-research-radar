@@ -1,44 +1,158 @@
 "use client";
-import {useEffect,useId,useState,useSyncExternalStore,type ReactNode} from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import {CompanyLogo} from "./company-logo";
-import {useCurrency} from "./currency";
-import {useWatchlist} from "../lib/use-watchlist";
-import {useSessionQuotes} from "./use-session-quotes";
-import {TopStoryBody} from "./top-story-card";
-import {marketSessionOpen,marketSessionState,marketSessionDate} from "../lib/studio/market-session";
-import {easternInstant,upcomingEvents,eatTime,scheduleChecked} from "../lib/copilot/events";
-import type {MarketListing} from "../lib/market/listing-browser";
-import type {MarketBreadth} from "../lib/market/listing-snapshot";
-import type {StudioSnapshot} from "../lib/studio/types";
-import type {PaperSummary,TopRanked} from "./studio-dashboard";
-import type {PaperMarketReading} from "./use-paper-session";
-import type {Portfolio} from "../lib/paper-portfolio";
+import { useCurrency } from "./currency";
+import { useWatchlist } from "../lib/use-watchlist";
+import { useSessionQuotes } from "./use-session-quotes";
+import { useCloses } from "./use-closes";
+import { useCompanyNames } from "./use-company-names";
+import { TopStoryBody } from "./top-story-card";
+import { SessionLine, isDay, sessionLine } from "./session-line";
+import { TwoCities } from "./two-cities";
+import { BusinessMap } from "./market-map";
+import { StockTile } from "./stock-tile";
+import { CompanyLogo } from "./company-logo";
+import { AreaLine } from "./area-line";
+import { upcomingEvents, scheduleChecked } from "../lib/copilot/events";
+import { businessKind, type BusinessKind } from "../lib/business-color";
+import { shortCompanyName } from "../lib/market/company-name";
+import type { MarketMapData } from "../lib/market/market-map";
+import type { MarketListing } from "../lib/market/listing-browser";
+import type { MarketBreadth } from "../lib/market/listing-snapshot";
+import type { StudioSnapshot } from "../lib/studio/types";
+import type { PaperSummary, TopRanked } from "./studio-dashboard";
+import type { PaperMarketReading } from "./use-paper-session";
+import type { Portfolio } from "../lib/paper-portfolio";
 import styles from "./overview-reference.module.css";
-const subscribe=(fn:()=>void)=>{const t=window.setInterval(fn,15000);return()=>window.clearInterval(t)};
-const clock=()=>Math.floor(Date.now()/15000)*15000;
-const fmt=(n:number|null|undefined)=>n!=null&&Number.isFinite(n)?(n>0?"+":"")+n.toFixed(2)+"%":"Unavailable";
-const tone=(n:number|null|undefined)=>n==null?undefined:n>0?"positive":n<0?"negative":undefined;
-const money=(n:number|null|undefined,f:(v:number)=>string)=>n!=null&&Number.isFinite(n)?f(n):"Unavailable";
-const icons:Record<string,ReactNode>={layers:<><path d="m12 3 10 5-10 5L2 8Z M2 12l10 5 10-5M2 16l10 5 10-5"/></>,brief:<><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12h18"/></>,bars:<><rect x="3" y="13" width="4" height="8" rx=".5"/><rect x="10" y="8" width="4" height="13" rx=".5"/><rect x="17" y="3" width="4" height="18" rx=".5"/></>,sun:<><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></>,target:<><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="m12 12 9-9m-5 0h5v5"/></>,calendar:<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6M17 2v6M3 10h18M8 14h2m4 0h2m-8 4h2"/></>,trophy:<><path d="M7 3h10v6a5 5 0 0 1-10 0ZM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 14v6M7 21h10"/></>};
-function Icon({name}:{name:string}){return <svg className={styles.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icons[name]}</svg>}
-function Head({icon,title,href,link,accent}:{icon:string;title:string;href?:string;link?:string;accent?:string}){return <div className={styles.head}><h2><span data-accent={accent}><Icon name={icon}/></span>{title}</h2>{href&&<Link href={href}>{link} →</Link>}</div>}
-function Spark({values,label}:{values:number[];label:string}){const id=useId();const valid=values.length>=2&&values.every(Number.isFinite);if(!valid)return <div className={styles.noChart}>History unavailable</div>;const lo=Math.min(...values),hi=Math.max(...values);const line=values.map((v,i)=>(i*300/(values.length-1)).toFixed(2)+","+(hi===lo?33:62-(v-lo)*54/(hi-lo)).toFixed(2)).join(" ");return <svg className={styles.spark} data-tone={tone(values.at(-1)!-values[0])} viewBox="0 0 300 66" preserveAspectRatio="none" role="img" aria-label={label}><defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity=".45"/><stop offset="1" stopColor="currentColor" stopOpacity=".02"/></linearGradient></defs><polygon points={"0,66 "+line+" 300,66"} fill={ "url(#"+id+")"}/><polyline points={line} fill="none" stroke="currentColor" strokeWidth="1.7" vectorEffect="non-scaling-stroke" strokeLinejoin="round"/></svg>}
-function Flag(){return <svg className={styles.flag} viewBox="0 0 40 40" role="img" aria-label="United States flag"><defs><clipPath id="overview-us-flag"><circle cx="20" cy="20" r="19"/></clipPath></defs><g clipPath="url(#overview-us-flag)"><rect width="40" height="40" fill="#fff"/>{Array.from({length:7},(_,i)=><rect key={i} y={i*80/13} width="40" height={40/13} fill="#b22234"/>)}<rect width="22" height={40*7/13} fill="#35487b"/>{Array.from({length:30},(_,i)=><circle key={i} cx={2+(i%6)*3.5} cy={2+Math.floor(i/6)*4} r=".7" fill="#fff"/>)}</g><circle cx="20" cy="20" r="19" fill="none" stroke="#929aa6" strokeWidth=".5"/></svg>}
-export function useOverviewAccount(){const [account,setAccount]=useState<{name?:string;id:string}|null|undefined>(undefined);useEffect(()=>{const c=new AbortController();fetch("/api/account",{cache:"no-store",signal:c.signal}).then(r=>r.ok?r.json():null).then(v=>{if(!c.signal.aborted)setAccount(v?.account?.id?v.account:null)}).catch(()=>{if(!c.signal.aborted)setAccount(null)});return()=>c.abort()},[]);return account}
-export function OverviewAccountSync(){const account=useOverviewAccount();return <Link href="/account" className={styles.sync}><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5 8a8 8 0 0 1 15-1M4 17a8 8 0 0 0 15-1"/></svg><span><strong>Account Sync</strong><small>{account?"Workspace connected":account===undefined?"Checking connection":"Connection unavailable"}</small></span><i data-connected={Boolean(account)}/></Link>}
-export function OverviewSidebarStatus(){const account=useOverviewAccount();return <div className={styles.sideStatus}><div className={styles.sideBrand}><Icon name="bars"/><span><strong>Stock Research Radar</strong><small>Private · Owner only</small></span></div><div className={styles.sideState}><p><i/>Market data: <Link href="/data-coverage">Sources & coverage</Link></p><p><i data-connected={Boolean(account)}/>Sync: <strong>{account?"Connected":account===undefined?"Checking":"Unavailable"}</strong></p></div></div>}
-function PortfolioTile({paper,portfolio,market,status}:{paper?:boolean;portfolio:PaperSummary|null;market?:PaperMarketReading;status?:string}){const {format}=useCurrency();const live=paper?market?.display:null;const equity=paper?(market?live?.equityCents??null:portfolio?.equityCents??null):null;const pnl=paper?(market?live?.gainCents??null:portfolio?.gainCents??null):null;const ret=paper?(market?live?.returnPercent??null:portfolio?.returnPercent??null):null;const dayGain=live?.dayChangeCents??null;const points=paper?(market?.points.length?market.points:portfolio?.history??[]):[];return <section className={styles.card} aria-label={paper?"Paper Portfolio":"Real Portfolio"}><div className={styles.portfolioTop}><div><h2><Icon name={paper?"layers":"brief"}/>{paper?"Paper Portfolio":"Real Portfolio"} <span className={styles.info} title={paper?"Virtual ledger, no real funds.":"No verified real portfolio source connected."}>ⓘ</span></h2><strong className={styles.balance}>{equity==null?(paper&&status==="empty"?"Not started":"Unavailable"):format(equity/100)}</strong><p data-tone={tone(dayGain)}>{dayGain==null?"1D unavailable":(dayGain>0?"+":"")+format(dayGain/100)+" ("+fmt(live?.dayReturnPercent)+") · 1D"}</p><small>{paper?(live?.at?eatTime(live.at):"Virtual portfolio"):"Connect verified holdings data"}</small></div><div className={styles.portfolioChart}><Spark values={points.map(p=>p.value)} label="Recorded portfolio equity history"/></div></div><div className={styles.stats}>{[["Positions",paper&&portfolio?String(portfolio.symbols.length):"Unavailable"],["Win Rate","Unavailable"],["Total P/L",pnl==null?"Unavailable":(pnl>0?"+":"")+format(pnl/100)],["Total Return",fmt(ret)]].map(([label,value],i)=><div key={label}><small>{label}</small><strong data-tone={i===2?tone(pnl):i===3?tone(ret):undefined}>{value}</strong></div>)}</div><Link className={styles.cardLink} href={paper?"/portfolio":"/account"}>{paper?"Open paper portfolio":"Account sync"} →</Link></section>}
-function Benchmark({symbol,label,session}:{symbol:string;label:string;session?:MarketListing["session"]}){const {format}=useCurrency();return <Link href={"/stocks/"+symbol} className={styles.benchmark} title="Completed SIP session; ETF proxy, not index level"><div><CompanyLogo symbol={symbol} size={25}/><span><strong>{label}</strong><small>{symbol}</small></span></div><b>{money(session?.close,format)}</b><span data-tone={tone(session?.change)}>{fmt(session?.change)}</span><Spark values={session?.sparkline??[]} label={symbol+" five completed sessions"}/><small>{session?.date??"Date unavailable"}</small></Link>}
-function Mood({breadth}:{breadth?:MarketBreadth}){const total=breadth?breadth.advancing+breadth.declining+breadth.unchanged:0;const valid=total>0;const share=valid?breadth!.advancing/total:0;const label=!valid?"Unavailable":share>.55?"Bullish":share<.45?"Bearish":"Mixed";const angle=Math.PI*(1-share);return <section className={styles.card}><Head icon="sun" title="Market Mood" accent="gold"/><div className={styles.mood}><div><svg viewBox="0 0 150 92" role="img" aria-label={"Market breadth: "+label}><path d="M14 78 A61 61 0 0 1 136 78" fill="none" stroke="#f0525d" strokeWidth="14" strokeLinecap="round"/><path d="M30 36 A61 61 0 0 1 91 19" fill="none" stroke="#efbd48" strokeWidth="14"/><path d="M91 19 A61 61 0 0 1 136 78" fill="none" stroke="#22bb75" strokeWidth="14" strokeLinecap="round"/>{valid&&<><path d={"M75 78 L"+(75+55*Math.cos(angle))+" "+(78-55*Math.sin(angle))} stroke="currentColor" strokeWidth="4" strokeLinecap="round"/><circle cx="75" cy="78" r="5" fill="currentColor"/></>}</svg><strong data-tone={label==="Bullish"?"positive":label==="Bearish"?"negative":undefined}>{label}</strong></div><div className={styles.breadth}>{(["advancing","declining","unchanged"] as const).map(key=><div key={key}><i data-kind={key}/><span>{key}</span><b>{valid?breadth![key].toLocaleString("en-US")+" ("+(breadth![key]/total*100).toFixed(1)+"%)":"—"}</b></div>)}</div></div><small>{valid?"Completed session · "+breadth!.session:"Saved breadth not available yet"}</small></section>}
-function Attention({snapshot}:{snapshot:StudioSnapshot|null}){const {format}=useCurrency();const company=snapshot?.companies.find(c=>c.status==="under-review")??snapshot?.companies.find(c=>c.status==="insufficient");const change=company?.performance.status==="ok"?company.performance.returns["1d"]:null;return <section className={styles.card+" "+styles.attention}><Head icon="target" title="Attention" accent="gold"/><span className={styles.attentionBadge}>Research review</span>{company?<><div className={styles.attentionCompany}><CompanyLogo symbol={company.symbol} size={44}/><div><Link href={"/stocks/"+encodeURIComponent(company.symbol)}>{company.name} ({company.symbol})</Link><strong>{money(company.performance.status==="ok"?company.performance.latestClose:null,format)} <small data-tone={tone(change)}>{fmt(change)}</small></strong></div></div><p>{company.cautions[0]??company.reasons[0]??"Review available company evidence."}</p><div className={styles.tags}><span>{company.sector}</span><span>{company.status==="under-review"?"Under review":"Incomplete evidence"}</span></div></>:<p className={styles.empty}>No verified review item available.</p>}</section>}
-function Holdings({ledger}:{ledger?:Portfolio|null}){const {format}=useCurrency();const [tab,setTab]=useState<"real"|"watchlist"|"activity">("real");const symbols=useWatchlist();const quotes=useSessionQuotes(tab==="watchlist"?symbols.slice(0,20):[]);const events=ledger?.events.filter(e=>e.kind==="fill").slice(-5).reverse()??[];return <section className={styles.card}><div className={styles.head}><div className={styles.tabs} role="group" aria-label="Portfolio view">{([["real","My Holdings (Real)"],["watchlist","Watchlist"],["activity","Recent Activity"]] as const).map(([key,label])=><button type="button" key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</div><Link href={tab==="watchlist"?"/watchlist":tab==="activity"?"/portfolio":"/account"}>{tab==="watchlist"?"View Watchlist":"View Portfolio"} →</Link></div><div className={styles.scroll}>{tab==="real"?<table><thead><tr>{["Ticker","Company","Price","1D Change","Value","P/L","P/L %"].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody><tr><td colSpan={7} className={styles.empty}>Verified real holdings unavailable. <Link href="/account">Manage account connections</Link></td></tr></tbody></table>:tab==="watchlist"?<table><thead><tr><th>Ticker</th><th>Price</th><th>1D change</th></tr></thead><tbody>{symbols.slice(0,20).map(s=><tr key={s}><td><Link className={styles.symbol} href={"/stocks/"+encodeURIComponent(s)}><CompanyLogo symbol={s} size={20}/>{s}</Link></td><td title={quotes[s]?.asOf}>{money(quotes[s]?.price,format)}</td><td data-tone={tone(quotes[s]?.changePercent)}>{fmt(quotes[s]?.changePercent)}</td></tr>)}{!symbols.length&&<tr><td colSpan={3} className={styles.empty}>No saved watchlist symbols.</td></tr>}</tbody></table>:<table><thead><tr><th>Paper activity</th><th>Shares</th><th>Fill price</th><th>Time</th></tr></thead><tbody>{events.map((e,i)=>e.kind==="fill"&&<tr key={i}><td>{e.order.symbol} · Simulated {e.order.side}</td><td>{e.order.quantity}</td><td>{format(e.order.priceCents/100)}</td><td>{eatTime(e.at)}</td></tr>)}{!events.length&&<tr><td colSpan={4} className={styles.empty}>No recorded paper activity. Real activity unavailable.</td></tr>}</tbody></table>}</div></section>}
-function Ranked({rows}:{rows:TopRanked[]}){const {format}=useCurrency();return <section className={styles.card}><Head icon="trophy" title="Top Ranked Companies This Month" href="/ranked" link="View Ranked" accent="gold"/><div className={styles.scroll}><table><thead><tr>{["#","Ticker","Company","Price","1M Change","Rank"].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{rows.map(row=><tr key={row.symbol}><td>{row.position}</td><td><Link className={styles.symbol} href={"/stocks/"+encodeURIComponent(row.symbol)}><CompanyLogo symbol={row.symbol} size={20}/><strong>{row.symbol}</strong></Link></td><td title={row.name}>{row.name??"—"}</td><td>{money(row.price,format)}</td><td data-tone={tone(row.monthReturn)}>{fmt(row.monthReturn)}</td><td><span className={styles.rank}>{row.score?.toFixed(1)??"—"}</span></td></tr>)}{!rows.length&&<tr><td colSpan={6} className={styles.empty}>Ranked snapshot unavailable.</td></tr>}</tbody></table></div></section>}
-export function OverviewReference({snapshot,portfolio,paperMarket,portfolioStatus,ledger,benchmarkClose,nasdaqClose,dowClose,breadth,topRanked=[],initialTime}:{snapshot:StudioSnapshot|null;portfolio:PaperSummary|null;paperMarket?:PaperMarketReading;portfolioStatus?:string;ledger?:Portfolio|null;benchmarkClose?:MarketListing["session"];nasdaqClose?:MarketListing["session"];dowClose?:MarketListing["session"];breadth?:MarketBreadth;topRanked?:TopRanked[];initialTime:number}){
- const account=useOverviewAccount();const now=new Date(useSyncExternalStore(subscribe,clock,()=>initialTime));const open=marketSessionOpen(now);const phase=marketSessionState(now);const date=marketSessionDate(now)??now.toISOString().slice(0,10);const eat=(time:string)=>new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(easternInstant(date,time)));const hours=eat("09:30")+" – "+eat("16:00")+" EAT";const event=upcomingEvents("SPY",now).find(e=>Date.parse(e.at)>=now.valueOf());
- return <div className={styles.dashboard} data-overview-reference><div className={styles.welcome}><div><h1>Welcome back{account?.name?", "+account.name.split(" ")[0]:""}</h1><p>Your market research and portfolio command center.</p></div><div className={styles.welcomeMeta}><span><Icon name="calendar"/>{new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",weekday:"short",month:"short",day:"numeric",year:"numeric"}).format(now)}</span><span><i data-connected={open}/><div><strong>U.S. Market: <b data-tone={open?"positive":undefined}>{open?"OPEN":"CLOSED"}</b></strong><small>Regular session ({hours})</small></div></span></div></div>
- <div className={styles.portfolios}><PortfolioTile paper portfolio={portfolio} market={paperMarket} status={portfolioStatus}/><PortfolioTile portfolio={null}/></div>
- <div className={styles.middle}><section className={styles.card}><Head icon="bars" title="Market Overview" href="/market-analysis" link="View Markets"/><p className={styles.sub}>Key U.S. benchmark ETFs · completed session</p><div className={styles.benchmarks}><Benchmark symbol="SPY" label="S&P 500" session={benchmarkClose}/><Benchmark symbol="QQQ" label="NASDAQ 100" session={nasdaqClose}/><Benchmark symbol="DIA" label="Dow Jones" session={dowClose}/></div></section><Mood breadth={breadth}/><Attention snapshot={snapshot}/></div>
- <div className={styles.timing}><section className={styles.card+" "+styles.marketStatus}><Flag/><TopStoryBody badge={open?"OPEN":phase==="closed"?"CLOSED":phase.replace("-"," ").toUpperCase()} open={open} hours={hours} fallback={<><p>Typical regular session: {hours}</p><small>Pre-market: {eat("04:00")} – {eat("09:30")} · After-hours: {eat("16:00")} – {eat("20:00")} EAT</small></>}/></section><section className={styles.card+" "+styles.event}><Icon name="calendar"/><div><h2>Next Big Event</h2>{event?<><a href={event.url} target="_blank" rel="noreferrer">{event.title}</a><p>{eatTime(event.at)} · {"tentative" in event&&event.tentative?"Tentative":"Scheduled"}</p><small title={"Official schedules checked "+scheduleChecked}>{event.source} · <Link href="/calendar">Calendar</Link></small></>:<p>Upcoming event unavailable. <Link href="/calendar">View calendar</Link></p>}</div>{event&&<span className={styles.impact}>High impact</span>}</section></div>
- <div className={styles.bottom}><Holdings ledger={ledger}/><Ranked rows={topRanked}/></div></div>
+
+type Session = MarketListing["session"];
+const subscribe = (notify: () => void) => { const timer = window.setInterval(notify, 15000); return () => window.clearInterval(timer); };
+const clock = () => Math.floor(Date.now() / 15000) * 15000;
+const pct = (n: number | null | undefined) => n != null && Number.isFinite(n) ? (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(2) + "%" : "Unavailable";
+const tone = (n: number | null | undefined) => n == null || n === 0 ? "" : n > 0 ? "d-up" : "d-down";
+const nairobi = (at: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Nairobi", ...options }).format(new Date(at));
+const time = (now: Date, timeZone: string) => new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
+
+/** One plain sentence about the market, using only figures we have. */
+export function marketSentence(spy: Session, breadth: MarketBreadth | undefined) {
+  const move = spy?.change, parts: string[] = [];
+  if (move != null && Number.isFinite(move)) parts.push(`the S&P 500 ${move > 0 ? "rose" : move < 0 ? "fell" : "did not move"}${move ? " " + Math.abs(move).toFixed(2) + "%" : ""}`);
+  if (breadth && breadth.advancing + breadth.declining > 0) parts.push(breadth.advancing === breadth.declining ? "as many stocks rose as fell" : `more stocks ${breadth.advancing > breadth.declining ? "rose than fell" : "fell than rose"}`);
+  return parts.length ? "In the last full session, " + parts.join(", and ") + "." : "";
+}
+
+function Hero({ now, spy, breadth }: { now: Date; spy: Session; breadth?: MarketBreadth }) {
+  const { text } = sessionLine(now), [headline, detail] = text.split(", ");
+  return <section className={styles.hero} data-day={isDay(now, "Africa/Nairobi") || undefined} aria-label="Market hours">
+    <div className={styles.heroText}>
+      <h1 className="d-h1">{headline.replace(/\b00:00\b/, "midnight")}</h1>
+      <p>It is {time(now, "Africa/Nairobi")} in Nairobi and {time(now, "America/New_York")} in New York{detail ? ", " + detail : ""}. {marketSentence(spy, breadth)}</p>
+      <div className={styles.heroLine}><SessionLine now={now}/></div>
+    </div>
+    <div className={styles.heroScene}><TwoCities now={now}/></div>
+  </section>;
+}
+
+function Benchmark({ symbol, label, session }: { symbol: string; label: string; session?: Session }) {
+  const { format } = useCurrency();
+  return <li><Link href={"/stocks/" + symbol} title="A fund that follows this index, not the index level itself">
+    <span><b>{label}</b><small>{session ? format(session.close) + ", " + symbol : "Price unavailable"}</small></span>
+    <span className={tone(session?.change)}>{session?.sparkline && session.sparkline.length > 1 && <AreaLine values={session.sparkline} height={40} fill={false} width={2.5} label={symbol + " last five sessions"}/>}</span>
+    <strong className={tone(session?.change)}>{session ? pct(session.change) : "—"}</strong></Link></li>;
+}
+
+function Breadth({ breadth }: { breadth?: MarketBreadth }) {
+  if (!breadth || !(breadth.advancing + breadth.declining)) return <div className="d-block d-note" data-kind="shop" data-soft>How many stocks rose and fell is not available yet.</div>;
+  return <div className="d-block" data-kind="shop" data-soft>
+    <h3 className={styles.breadthTitle}>{breadth.advancing.toLocaleString("en-US")} rising, {breadth.declining.toLocaleString("en-US")} falling</h3>
+    <div className={styles.breadth} role="img" aria-label={`${breadth.advancing} rising, ${breadth.unchanged} unchanged, ${breadth.declining} falling on ${breadth.session}`}>
+      {(["advancing", "unchanged", "declining"] as const).map(key => <i key={key} data-move={key} style={{ flexGrow: breadth[key] }}/>)}</div>
+  </div>;
+}
+
+function Watchlist() {
+  const symbols = useWatchlist(), shown = symbols.slice(0, 4), quotes = useSessionQuotes(shown), closes = useCloses(shown), companies = useCompanyNames(shown);
+  return <section className="d-col" aria-labelledby="home-watchlist">
+    <div className="d-between"><h2 id="home-watchlist" className="d-h2">Your watchlist</h2><Link className="d-link" href="/watchlist">{symbols.length > 4 ? `See all ${symbols.length}` : "Open watchlist"}</Link></div>
+    {shown.length ? <div className="d-row">{shown.map(symbol => <StockTile key={symbol} symbol={symbol} name={companies[symbol]?.name} group={companies[symbol]?.sector ?? undefined} quote={quotes[symbol]} closes={closes[symbol]}/>)}</div>
+      : <div className={"d-block " + styles.empty}><p>Save the stocks you want to follow and they will show here.</p><Link className="d-btn" href="/screener">Find a stock</Link></div>}
+  </section>;
+}
+
+function Practice({ portfolio, market, status, ledger }: { portfolio: PaperSummary | null; market?: PaperMarketReading; status?: string; ledger?: Portfolio | null }) {
+  const { format } = useCurrency();
+  const live = market?.display, equity = market ? live?.equityCents ?? null : portfolio?.equityCents ?? null, gain = market ? live?.gainCents ?? null : portfolio?.gainCents ?? null;
+  const points = (portfolio?.history ?? []).map(point => point.value).filter(Number.isFinite), started = ledger?.events[0]?.at;
+  const line = equity !== null && points.length ? [...points, equity / 100] : points;
+  return <section className="d-col" aria-labelledby="home-practice">
+    <div className="d-between"><h2 id="home-practice" className="d-h2">Your practice money</h2>{portfolio && <Link className="d-link" href="/portfolio">Open portfolio</Link>}</div>
+    {portfolio ? <>
+      <strong className={styles.money}>{equity === null ? "Waiting for prices" : format(equity / 100)}</strong>
+      <p className={styles.gain}>{gain === null ? "Gain or loss unavailable" : <><b className={tone(gain)}>{gain > 0 ? "+" : ""}{format(gain / 100)}</b>{started && " since " + nairobi(started, { day: "numeric", month: "long" })}</>}</p>
+      <div className={gain !== null && gain < 0 ? "d-down" : "d-up"}><AreaLine values={line} height={150} label="Practice portfolio value after each recorded trade"/></div>
+      {live?.dayChangeCents != null && <p className="d-note">{market?.value?.sessionOpen ? "Today" : "Last session"}: {live.dayChangeCents > 0 ? "+" : ""}{format(live.dayChangeCents / 100)}</p>}
+    </> : <div className="d-block" data-kind="good" data-soft><p className={styles.gain}>{status === "empty" ? "Practise buying and selling with pretend cash. No real money is used." : status === "loading" ? "Reading the practice record saved in this browser." : "The practice record saved in this browser could not be read."}</p>{status === "empty" && <Link className="d-btn" href="/portfolio">Start with pretend cash</Link>}</div>}
+  </section>;
+}
+
+const eventKind = (title: string): BusinessKind => /fed/i.test(title) ? "energy" : /jobs/i.test(title) ? "shop" : "media";
+function ComingUp({ now }: { now: Date }) {
+  const events = upcomingEvents("SPY", now).filter(event => Date.parse(event.at) >= now.valueOf()).slice(0, 3);
+  return <section className="d-col" aria-labelledby="home-events">
+    <div className="d-between"><h2 id="home-events" className="d-h2">Coming up</h2><Link className="d-link" href="/calendar">Calendar</Link></div>
+    {events.length ? events.map(event => <a key={event.title + event.at} className="d-when" href={event.url} target="_blank" rel="noreferrer" title={`${event.source}. Official schedule checked ${scheduleChecked}`}>
+      <time dateTime={event.at} data-kind={eventKind(event.title)}><b>{nairobi(event.at, { day: "numeric" })}</b>{nairobi(event.at, { month: "short" })}</time>
+      <div><p>{event.title.replace(" (tentative)", "")}</p><p>{nairobi(event.at, { weekday: "long" })} at {nairobi(event.at, { hour: "2-digit", minute: "2-digit" })}{"tentative" in event && event.tentative ? ", not final" : ""}</p></div></a>)
+      : <p className="d-note">No scheduled events in the next 45 days.</p>}
+  </section>;
+}
+
+function BestScores({ rows }: { rows: TopRanked[] }) {
+  return <section className="d-col" aria-labelledby="home-ranked">
+    <div className="d-between"><h2 id="home-ranked" className="d-h2">Best scores</h2><Link className="d-link" href="/ranked">Full ranking</Link></div>
+    {rows.length ? <ol className={styles.scores}>{rows.slice(0, 5).map(row => <li key={row.symbol}><Link className="d-name" href={"/stocks/" + encodeURIComponent(row.symbol)}><CompanyLogo symbol={row.symbol} size={40}/><span><b>{row.name ? shortCompanyName(row.name) : row.symbol}</b><small>{row.symbol}</small></span></Link><strong>{row.score === undefined ? "—" : Math.round(row.score)}</strong></li>)}</ol>
+      : <p className="d-note">The ranking is being prepared.</p>}
+  </section>;
+}
+
+function Attention({ snapshot }: { snapshot: StudioSnapshot | null }) {
+  const company = snapshot?.companies.find(item => item.status === "under-review") ?? snapshot?.companies.find(item => item.status === "insufficient");
+  return <section className="d-block" data-kind={company ? businessKind(company.symbol, company.sector) : undefined} data-soft aria-labelledby="home-attention">
+    <h2 id="home-attention" className="d-h2">Needs a look</h2>
+    {company ? <><Link className="d-name" href={"/stocks/" + encodeURIComponent(company.symbol)}><CompanyLogo symbol={company.symbol} size={40}/><span><b>{shortCompanyName(company.name)}</b><small>{company.status === "under-review" ? "Under review" : "Not enough evidence yet"}</small></span></Link>
+      <p>{company.cautions[0] ?? company.reasons[0] ?? "Check the company’s latest evidence."}</p></> : <p>Nothing needs checking right now.</p>}
+  </section>;
+}
+
+function PracticeTrades({ ledger }: { ledger?: Portfolio | null }) {
+  const { format } = useCurrency(), [open, setOpen] = useState(false);
+  const fills = ledger?.events.filter(event => event.kind === "fill") ?? [];
+  if (!fills.length) return null;
+  return <details className={styles.trades} open={open} onToggle={event => setOpen(event.currentTarget.open)}><summary>Latest practice trades</summary>
+    <ul>{fills.slice(-5).reverse().map((event, i) => event.kind === "fill" && <li key={i}>{event.order.side === "buy" ? "Bought" : "Sold"} {event.order.quantity} {event.order.symbol} at {format(event.order.priceCents / 100)}, {nairobi(event.at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</li>)}</ul></details>;
+}
+
+export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, nasdaqClose, dowClose, breadth, topRanked = [], map = null, initialTime }: { snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; breadth?: MarketBreadth; topRanked?: TopRanked[]; map?: MarketMapData | null; initialTime: number }) {
+  const now = new Date(useSyncExternalStore(subscribe, clock, () => initialTime));
+  return <div className="d-stack" data-overview-reference>
+    <Hero now={now} spy={benchmarkClose} breadth={breadth}/>
+    <div className={styles.market}>
+      <section className="d-col" aria-labelledby="home-market">
+        <div className="d-between"><h2 id="home-market" className="d-h2">What is moving the market</h2><Link className="d-link" href="/market-analysis">Open markets</Link></div>
+        <BusinessMap data={map}/>
+        <p className="d-note">The 30 biggest US companies{benchmarkClose ? ", session of " + nairobi(benchmarkClose.date, { day: "numeric", month: "long" }) : ""}. Bigger blocks are worth more. Each kind of business keeps its color on every page.</p>
+      </section>
+      <section className="d-col" aria-labelledby="home-three">
+        <h2 id="home-three" className="d-h2">The big three</h2>
+        <ul className={styles.benchmarks}><Benchmark symbol="SPY" label="S&P 500" session={benchmarkClose}/><Benchmark symbol="QQQ" label="Nasdaq 100" session={nasdaqClose}/><Benchmark symbol="DIA" label="Dow Jones" session={dowClose}/></ul>
+        <Breadth breadth={breadth}/>
+      </section>
+    </div>
+    <Watchlist/>
+    <div className={styles.three}><div className="d-col"><Practice portfolio={portfolio} market={paperMarket} status={portfolioStatus} ledger={ledger}/><PracticeTrades ledger={ledger}/></div><ComingUp now={now}/><BestScores rows={topRanked}/></div>
+    <div className={styles.two}>
+      <section className="d-block" data-kind="tech" data-soft><TopStoryBody fallback={<p>No company headline right now. <Link className="d-link" href="/developments">See latest news</Link></p>}/></section>
+      <Attention snapshot={snapshot}/>
+    </div>
+  </div>;
 }

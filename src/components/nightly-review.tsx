@@ -1,4 +1,5 @@
 "use client";
+import { PageCover } from "./page-cover";
 
 import { useMemo, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
@@ -106,21 +107,14 @@ export function NightlyReview() {
   }
 
   return (
-    <div className={styles.page}>
-      <header className="radar-page-heading">
-        <div>
-          <p className="eyebrow">Post-session / Research operations</p>
-          <h1 className="mt-2">Nightly review</h1>
-          <p className="muted mt-2">Review dated session evidence, paper activity and strategy diagnostics after the US exchange close. No signals execute here.</p>
-        </div>
-        <span className="badge">Public research + private paper review</span>
-      </header>
+    <div className="d-stack d-tight">
+      <PageCover kind="tech" shape="map" title="Last night’s review" lede="What happened in the last New York session, what your practice trades did, and what our tests say."><Link className="d-btn" href="/reports">All reports</Link></PageCover>
 
       <AutomaticDailyReport autoGenerate={false} />
 
       <section className={styles.generator + " panel"} aria-labelledby="nightly-import">
         <div>
-          <p className="eyebrow">Offline review</p>
+          
           <h2 id="nightly-import">Import a session review</h2>
           <p className="muted">Generate the JSON locally with <code>python -m quant.nightly</code> and a user-authorized NYSE calendar, optional close-to-close evidence and walk-forward report. Import only the file you intend to review.</p>
           <p className={styles.gate}><strong>Private paper review remains local.</strong> The public session report above does not read your private ledger or schedule this offline workflow. No private review is inferred from weekdays.</p>
@@ -136,9 +130,8 @@ export function NightlyReview() {
 
       {!report && (
         <section className={styles.empty + " panel"} aria-labelledby="no-review">
-          <div className={styles.emptyIcon} aria-hidden="true">◷</div>
           <div>
-            <p className="eyebrow">No evidence yet</p>
+            
             <h2 id="no-review">{read.status === "loading" ? "Checking local review" : "Review unavailable"}</h2>
             <p className="muted">{read.status === "invalid" ? "The stored report failed validation. Import a valid local report to replace it." : read.status === "unavailable" ? "Browser storage is unavailable; the report cannot be restored." : read.status === "loading" ? "Loading this browser’s local review status." : "Import an authorized dated report. Missing files do not mean there were no fills, no market movement or a successful nightly run."}</p>
           </div>
@@ -149,7 +142,7 @@ export function NightlyReview() {
         <>
           <section className={styles.reportHead + " panel"} aria-labelledby="review-status">
             <div>
-              <p className="eyebrow">NYSE session · America/New_York</p>
+              
               <h2 id="review-status">{report.session}</h2>
               <p>Reviewed <time dateTime={report.reviewed_at}>{timestamp(report.reviewed_at)}</time></p>
               <p className="muted text-xs">Report identity {report.report_id.slice(0, 16)}… · Local import, not a scheduler confirmation</p>
@@ -161,7 +154,7 @@ export function NightlyReview() {
           </section>
 
           <section aria-labelledby="comparison-heading" className={styles.comparisonCard + " panel"}>
-            <div className={styles.sectionHeading}><div><p className="eyebrow">Aligned observations only</p><h2 id="comparison-heading">Session comparison</h2></div><SourceBadge status={report.comparison ? "imported" : "unavailable"} source="Hypothetical paper equity and user-supplied benchmark closes" /></div>
+            <div className={styles.sectionHeading}><div><h2 id="comparison-heading">Session comparison</h2></div><SourceBadge status={report.comparison ? "imported" : "unavailable"} source="Hypothetical paper equity and user-supplied benchmark closes" /></div>
             {report.comparison ? (
               <>
                 <dl className={styles.stats}>
@@ -175,7 +168,7 @@ export function NightlyReview() {
           </section>
 
           <section aria-labelledby="review-evidence">
-            <div className={styles.sectionHeading}><div><p className="eyebrow">Evidence and validation</p><h2 id="review-evidence">Source coverage</h2></div><Link href="/data-coverage" className="control">Coverage matrix ↗</Link></div>
+            <div className={styles.sectionHeading}><div><h2 id="review-evidence">Source coverage</h2></div><Link href="/data-coverage" className="control">Coverage matrix ↗</Link></div>
             <div className={styles.evidenceGrid}>
               <EvidenceCard label="Exchange calendar" evidence={report.calendar}>
                 {report.calendar.status === "supplied_unverified" && (
@@ -220,7 +213,7 @@ export function NightlyReview() {
           </section>
 
           <section className="panel" aria-labelledby="nightly-fills">
-            <div className={styles.fillHead}><div><p className="eyebrow">User-supplied simulation records</p><h2 id="nightly-fills">Paper fill review</h2></div><SourceBadge status={report.paper.status === "supplied_unverified" ? "imported" : "unavailable"} source="Local hypothetical ledger evidence" /></div>
+            <div className={styles.fillHead}><div><h2 id="nightly-fills">Paper fill review</h2></div><SourceBadge status={report.paper.status === "supplied_unverified" ? "imported" : "unavailable"} source="Local hypothetical ledger evidence" /></div>
             {report.paper.status === "supplied_unverified" ? report.paper.fills.length ? (
               <>
                 <div role="region" aria-label="Supplied paper fill records" tabIndex={0} className={styles.tableWrap}>
@@ -234,7 +227,7 @@ export function NightlyReview() {
           </section>
 
           <section className={styles.audit + " panel"} aria-labelledby="nightly-audit">
-            <p className="eyebrow">Reproducibility</p><h2 id="nightly-audit">Review identity</h2>
+            <h2 id="nightly-audit">Review identity</h2>
             <p className="muted">Content fingerprints are generated by the offline CLI. Browser import checks structure and internal consistency, not authenticity of the supplied files.</p>
             <dl className={styles.details}>
               <Detail label="Report ID">{report.report_id}</Detail>

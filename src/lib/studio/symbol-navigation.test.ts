@@ -47,11 +47,21 @@ describe("every symbol link and reviewed chart exception",()=>{
   "src/app/market-analysis/session-tabs.tsx": [
     "/stocks/"
   ],
-  "src/components/chart-price-alerts.tsx": [
-    "/crypto/",
+  "src/app/ranked/page.tsx": [
+    "/stocks/",
+    "/stocks/"
+  ],
+  "src/app/screener/page.tsx": [
+    "/stocks/"
+  ],
+  "src/components/calendar-month.tsx": [
     "/stocks/"
   ],
   "src/components/chart-paper-ledger.tsx": [
+    "/stocks/"
+  ],
+  "src/components/chart-price-alerts.tsx": [
+    "/crypto/",
     "/stocks/"
   ],
   "src/components/chart-reference-header.tsx": [
@@ -68,10 +78,13 @@ describe("every symbol link and reviewed chart exception",()=>{
   "src/components/confirmed-risk-observations.tsx": [
     "/stocks/"
   ],
-  "src/components/crypto-market-workspace.tsx": [
+  "src/components/crypto-coins.tsx": [
+    "/chart/crypto/",
+    "/crypto/",
     "/crypto/"
   ],
   "src/components/crypto-symbol-overview.tsx": [
+    "/chart/crypto/",
     "/chart/crypto/"
   ],
   "src/components/discovery.tsx": [
@@ -79,6 +92,7 @@ describe("every symbol link and reviewed chart exception",()=>{
     "/stocks/"
   ],
   "src/components/earnings-calendar.tsx": [
+    "/stocks/",
     "/stocks/",
     "/stocks/",
     "/stocks/"
@@ -94,11 +108,22 @@ describe("every symbol link and reviewed chart exception",()=>{
     "/chart/",
     "/stocks/"
   ],
+  "src/components/market-map.tsx": [
+    "/stocks/"
+  ],
   "src/components/market-movers.tsx": [
+    "/stocks/"
+  ],
+  "src/components/markets-reference-benchmarks.tsx": [
+    "/stocks/"
+  ],
+  "src/components/momentum-leaders.tsx": [
     "/stocks/"
   ],
   "src/components/mover-reference-workspace.tsx": [
     "/chart/",
+    "/chart/",
+    "/stocks/",
     "/stocks/"
   ],
   "src/components/news-monitor.tsx": [
@@ -108,11 +133,23 @@ describe("every symbol link and reviewed chart exception",()=>{
   "src/components/overview-market.tsx": [
     "/stocks/"
   ],
+  "src/components/overview-reference.tsx": [
+    "/stocks/",
+    "/stocks/",
+    "/stocks/"
+  ],
   "src/components/paper-momentum-monitor.tsx": [
     "/stocks/",
     "/stocks/"
   ],
+  "src/components/paper-portfolio.tsx": [
+    "/stocks/"
+  ],
   "src/components/paper-results.tsx": [
+    "/stocks/"
+  ],
+  "src/components/radar-price-chart.tsx": [
+    "/crypto/",
     "/stocks/"
   ],
   "src/components/ranked-etfs.tsx": [
@@ -120,10 +157,6 @@ describe("every symbol link and reviewed chart exception",()=>{
   ],
   "src/components/ranked-sidebar.tsx": [
     "/chart/"
-  ],
-  "src/components/radar-price-chart.tsx": [
-    "/crypto/",
-    "/stocks/"
   ],
   "src/components/research-board.tsx": [
     "/stocks/"
@@ -136,20 +169,8 @@ describe("every symbol link and reviewed chart exception",()=>{
     "/stocks/",
     "/stocks/"
   ],
-  "src/components/overview-reference.tsx": [
-    "/stocks/",
-    "/stocks/",
-    "/stocks/",
-    "/stocks/"
-  ],
   "src/components/site-shell.tsx": [
     "/chart/"
-  ],
-  "src/components/momentum-leaders.tsx": [
-    "/stocks/"
-  ],
-  "src/app/ranked/page.tsx": [
-    "/stocks/"
   ],
   "src/components/steady-movers.tsx": [
     "/stocks/"
@@ -158,10 +179,10 @@ describe("every symbol link and reviewed chart exception",()=>{
     "/stocks/",
     "/stocks/"
   ],
-  "src/components/top-story-card.tsx": [
+  "src/components/stock-table.tsx": [
     "/stocks/"
   ],
-  "src/components/stock-table.tsx": [
+  "src/components/stock-tile.tsx": [
     "/stocks/"
   ],
   "src/components/studio-dashboard.tsx": [
@@ -177,7 +198,11 @@ describe("every symbol link and reviewed chart exception",()=>{
     "/chart/",
     "/stocks/"
   ],
+  "src/components/top-story-card.tsx": [
+    "/stocks/"
+  ],
   "src/components/watchlist-panel.tsx": [
+    "/chart/",
     "/stocks/"
   ],
   "src/lib/studio/research-alerts.ts": [

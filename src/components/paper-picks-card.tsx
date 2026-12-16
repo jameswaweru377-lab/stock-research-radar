@@ -17,8 +17,8 @@ export function PaperPicksCard({symbol,price,live}:{symbol:string;price:number|n
   update(current=>closeEndedDayPicks(markPicks(current,symbol,price,new Date()),new Date()));
  },[price,live,symbol,update]);
  const buy=()=>{if(price===null)return;update(current=>openPick(current,{symbol,mode,price,now:new Date(),alertPct:alert==="none"?null:Number(alert)}));setTab("sell");};
- return <section className="radar-overview-section paper-ticket" id="paper-picks" aria-label="Paper buy and sell">
-  <header className="paper-ticket-head"><h2>Practice trade</h2><span className="paper-badge">Paper money</span></header>
+ return <section className="d-block paper-ticket" data-kind="shop" id="paper-picks" aria-label="Paper buy and sell">
+  <header className="paper-ticket-head"><h2>Try it with practice money</h2></header>
   <div className="paper-tabs" role="tablist" aria-label="Buy or sell">
    <button type="button" role="tab" aria-selected={tab==="buy"} data-side="buy" onClick={()=>setTab("buy")}>Buy</button>
    <button type="button" role="tab" aria-selected={tab==="sell"} data-side="sell" onClick={()=>setTab("sell")}>Sell{mine.length?" · "+mine.length:""}</button>

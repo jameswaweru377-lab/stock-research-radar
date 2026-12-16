@@ -17,7 +17,7 @@ const formatPercent = (value: number | null | undefined) =>
 const formatNumber = (value: number | null | undefined) =>
   value === null || value === undefined ? "Unavailable" : value.toFixed(1);
 const dollars = (value: number) => new Intl.NumberFormat("en-US", {
-  style: "currency", currency: "USD", notation: value >= 1_000_000 ? "compact" : "standard", maximumFractionDigits: 1,
+  style: "currency", currency: "USD", notation: value >= 1_000_000 ? "compact" : "standard", minimumFractionDigits: 0, maximumFractionDigits: 1,
 }).format(value);
 
 function RegimeCard({ result }: { result: RegimeResult }) {

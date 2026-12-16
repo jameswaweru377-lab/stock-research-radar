@@ -23,14 +23,15 @@ try{
   });
   const errors=[];page.on("pageerror",e=>errors.push(String(e)));
   await page.goto(base+"/market-movers");
-  await page.locator(".mover-instrument").waitFor();
+  const look=page.getByRole("region",{name:"Selected company",exact:true});
+  await look.waitFor();
   await page.locator(".radar-chart-svg").waitFor();
   await page.getByRole("button",{name:"Preview MU chart"}).waitFor();
-  assert.equal(await page.locator(".mover-about").evaluate(e=>e.open),false);
+  for(const [side,count] of [["Falling",2],["Rising",3]])assert.equal(await page.getByRole("region",{name:side,exact:true}).getByRole("button").count(),count,side+" side must list its movers");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Page must not overflow viewport");
   await page.evaluate(()=>{const label=document.createElement("div");label.textContent="SYNTHETIC QA FIXTURE";label.style.cssText="position:fixed;bottom:5px;left:8px;z-index:1000;background:#111;color:white;padding:3px;font:11px sans-serif";document.body.append(label);});
   await page.screenshot({path:out+"/"+viewport.width+"x"+viewport.height+".png",fullPage:true});
-  if(viewport.width>=1000){await page.getByRole("button",{name:"Preview MU chart"}).click();await page.locator('.mover-instrument .mover-ticker').filter({hasText:"MU"}).waitFor();}
+  if(viewport.width>=1000){await page.getByRole("button",{name:"Preview MU chart"}).click();await look.getByText("MU, NASDAQ").waitFor();}
   assert.deepEqual(errors,[]);
   await page.close();
  }

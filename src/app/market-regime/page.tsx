@@ -1,3 +1,4 @@
+import { PageCover } from "../../components/page-cover";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MarketAnalysis } from "../../components/market-analysis";
@@ -10,15 +11,8 @@ export const metadata: Metadata = {
 
 export default function MarketAnalysisPage() {
   return (
-    <div className="space-y-5">
-      <header className="radar-page-heading">
-        <div className="space-y-2">
-          <p className="eyebrow">Quantitative research</p>
-          <h1>Market regime</h1>
-          <p className="muted max-w-2xl">Understand the direction of the US market, review the evidence behind it, and explore advanced analysis when needed.</p>
-        </div>
-        <div className="flex flex-wrap gap-2"><Link className="control inline-flex items-center justify-center font-semibold" href="/market-discovery" prefetch={false}>Daily price screen</Link><Link className="control inline-flex items-center justify-center font-semibold" href="/calendar" prefetch={false}>Earnings calendar</Link><Link className="control inline-flex items-center justify-center font-semibold" href="/history">Historical CSV guide</Link></div>
-      </header>
+    <div className="d-stack d-tight">
+      <PageCover kind="energy" shape="arch" title="Is the market calm or stormy?" lede="Which way the US market is heading, how rough it has been, and the figures behind that."><Link className="d-btn" href="/market-discovery" prefetch={false}>Daily price screen</Link><Link className="d-btn" href="/calendar" prefetch={false}>Calendar</Link><Link className="d-btn" href="/history">Use your own prices</Link></PageCover>
       <MarketStudioSummary />
       <details className="studio-details"><summary>Advanced: analyze your own historical dataset</summary><MarketAnalysis /></details>
     </div>
