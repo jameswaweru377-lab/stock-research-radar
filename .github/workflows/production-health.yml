@@ -1,7 +1,8 @@
 name: Production page health
 on:
   schedule:
-    - cron: '0 */3 * * *'
+    # Off the hour: GitHub delays or skips many scheduled runs that start at minute 0.
+    - cron: '17 */3 * * *'
   deployment_status:
   repository_dispatch:
     types: [cloudflare-production-deployed]

@@ -15,6 +15,9 @@ export type SecFundamentals={
  dividendsPerShare?:number|null;dividendsPaid?:number|null;
  /** Latest calendar quarter from 10-Qs and the same quarter a year earlier. Absent in older files. */
  quarterRevenue?:number|null;quarterRevenuePrior?:number|null;quarterNetIncome?:number|null;quarterNetIncomePrior?:number|null;
+ /** Another ticker of the same SEC filer is listed first, usually because this one is a preferred share,
+  * a note or a second class. Its price does not go with the filer's common shares, so price-based figures stay blank. */
+ otherClass?:boolean;
 };
 export type SecFundamentalsFile={version:1;fetchedAt:string;fiscalYear:string;balanceSheet:string;source:string;byTicker:Record<string,SecFundamentals>;
  /** Calendar quarter of the quarter figures, such as CY2026Q3; absent when SEC had too few filers. */
@@ -56,8 +59,10 @@ const quarterPeriod=(p:{year:number;q:number})=>`CY${p.year}Q${p.q}`;
 const pick=(...values:(number|undefined)[])=>{for(const v of values)if(v!==undefined&&Number.isFinite(v))return v;return null;};
 /** Join frames to tickers. Revenue uses the general tag first, then the ASC 606 tag. */
 export function buildFundamentals(tickers:Record<string,number>,frames:FundamentalFrames):Record<string,SecFundamentals>{
- const {current:c,prior:p,balance:b}=frames,out:Record<string,SecFundamentals>={};
+ const {current:c,prior:p,balance:b}=frames,out:Record<string,SecFundamentals>={},seen=new Set<number>();
+ // SEC lists a filer's main ticker first; later tickers of the same filer are preferreds, notes or other classes.
  for(const [ticker,cik] of Object.entries(tickers)){
+  const otherClass=seen.has(cik);seen.add(cik);
   const row:SecFundamentals={
    revenue:pick(c.Revenues?.get(cik),c.RevenueFromContractWithCustomerExcludingAssessedTax?.get(cik)),
    revenuePrior:pick(p.Revenues?.get(cik),p.RevenueFromContractWithCustomerExcludingAssessedTax?.get(cik)),
@@ -76,7 +81,7 @@ export function buildFundamentals(tickers:Record<string,number>,frames:Fundament
    row.quarterRevenuePrior=pick(q.prior.Revenues?.get(cik),q.prior.RevenueFromContractWithCustomerExcludingAssessedTax?.get(cik));
    row.quarterNetIncome=pick(q.current.NetIncomeLoss?.get(cik));row.quarterNetIncomePrior=pick(q.prior.NetIncomeLoss?.get(cik));
   }
-  if(Object.values(row).some(v=>v!==null&&v!==undefined))out[ticker]=row;
+  if(Object.values(row).some(v=>v!==null&&v!==undefined)){if(otherClass)row.otherClass=true;out[ticker]=row;}
  }
  return out;
 }
@@ -85,6 +90,8 @@ const round=(n:number,places=2)=>{const f=10**places;return Math.round(n*f)/f;};
 const ratio=(a:number|null,b:number|null,scale=1)=>a!==null&&b!==null&&b>0?round(a/b*scale):null;
 /** A yield above this is almost always a special payout, a split after the filing or a unit slip. */
 export const MAX_DIVIDEND_YIELD=40;
+/** Earnings above the whole market value (P/E under 1) is almost always a unit slip or a mismatched share count. */
+export const MIN_PE=1;
 const growth=(now:number|null|undefined,before:number|null|undefined)=>now!=null&&before!=null&&before>0?round((now/before-1)*100):null;
 /** SEC share counts are in ordinary shares. A depositary receipt, preferred share, note or unit trades at a price for
  * something else, so multiplying the two gives a nonsense company size (Nomura once showed as $24,755 trillion). */
@@ -97,10 +104,12 @@ export function screenFundamentals(f:SecFundamentals|undefined,fiscalYear:string
  if(!f)return undefined;
  // Free cash flow needs both parts: a missing capital-spending fact is not zero.
  const fcf=f.operatingCashFlow!==null&&f.capex!==null?f.operatingCashFlow-f.capex:null;
+ // A depositary receipt, preferred share or second class has its own price, so its close times the filer's share count is not a market value.
  const price=pricedPerShare(name)?filedPrice:null;
- const size=price!==null&&price>0&&f.dilutedShares!==null&&f.dilutedShares>0?Math.round(price*f.dilutedShares):null;
+ const size=!f.otherClass&&price!==null&&price>0&&f.dilutedShares!==null&&f.dilutedShares>0?Math.round(price*f.dilutedShares):null;
  const cap=size!==null&&implausible(size,f)?null:size;
  const positive=(n:number|null)=>n!==null&&n>0?n:null;
+ const pe=ratio(cap,positive(f.netIncome));
  return {
   fiscalYear,revenue:f.revenue,netIncome:f.netIncome,freeCashFlow:fcf,
   revenueGrowth:f.revenue!==null&&f.revenuePrior!==null&&f.revenuePrior>0?round((f.revenue/f.revenuePrior-1)*100):null,
@@ -109,8 +118,8 @@ export function screenFundamentals(f:SecFundamentals|undefined,fiscalYear:string
   roe:f.netIncome!==null?ratio(f.netIncome,positive(f.equity),100):null,
   liabilitiesToEquity:ratio(f.liabilities,positive(f.equity)),
   currentRatio:ratio(f.currentAssets,positive(f.currentLiabilities)),
-  marketCap:cap,pe:ratio(cap,positive(f.netIncome)),ps:ratio(cap,positive(f.revenue)),pfcf:ratio(cap,positive(fcf)),
-  dividendYield:dividendYield(f.dividendsPerShare,price),
+  marketCap:cap,pe:pe!==null&&pe>=MIN_PE?pe:null,ps:ratio(cap,positive(f.revenue)),pfcf:ratio(cap,positive(fcf)),
+  dividendYield:f.otherClass?null:dividendYield(f.dividendsPerShare,price),
   // Payout only against a profit: dividends over a loss is not a ratio anyone can use.
   payoutRatio:f.dividendsPaid!=null&&f.dividendsPaid>0?ratio(f.dividendsPaid,positive(f.netIncome),100):null,
   quarter:f.quarterRevenue!=null||f.quarterNetIncome!=null?quarter:null,
