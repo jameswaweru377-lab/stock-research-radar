@@ -19,7 +19,7 @@ export function TwoCities({ now, tall = false }: { now: Date; tall?: boolean }) 
     <g fill={home ? "#17235e" : "#3f54c4"}><path d="M196 440V150h40v290zM180 150h72l-10-26h-52z"/><rect x="214" y="84" width="4" height="40"/></g>
     <g fill="#ffbe0b" opacity={home ? 0 : 1}>{windows.map(([x, y]) => <rect key={x + "-" + y} x={x} y={y} width="5" height="8"/>)}</g>
     <g fill={home ? "#0b5a3a" : "#0d1640"}><rect x="-1400" y="424" width="1800" height="16"/><path d="M146 426l5-46-26-22h6l22 16 4-20h5l1 22 24-20h6l-30 27 3 43z"/><ellipse cx="156" cy="352" rx="62" ry="12"/><ellipse cx="140" cy="342" rx="34" ry="9"/></g>
-    <path d="M549-600H1200V440H360z" fill={other}/>
+    <path d="M876-2400H1200V440H360z" fill={other}/>
     {away ? <><circle cx="640" cy="104" r="52" fill="#ffbe0b"/><Cloud x={452} y={62}/></> : <><Moon x={650} y={104} sky={other}/><g fill="#f4f1dc"><circle cx="520" cy="60" r="2.5"/><circle cx="740" cy="50" r="2"/><circle cx="480" cy="150" r="2"/></g></>}
     {blocks([[404, 34, 120], [470, 36, 170], [560, 40, 140], [640, 34, 190], [728, 40, 150], [770, 30, 110]], away ? "#2f8fd0" : "#2c3d96")}
     <g fill={away ? "#fff" : "#dbe3ff"}>{blocks([[388, 30, 70], [440, 40, 96], [596, 44, 110], [680, 50, 128], [748, 52, 84]], "inherit")}<path d="M502 440V230h10v-34h8v-30h6v-30h3v30h6v30h8v34h10v210zM646 440V262l17-50 17 50v178z"/></g>
