@@ -1,7 +1,7 @@
 /* Shared Radar market and chart design tokens.
    Use the active Radar theme; do not introduce a second palette. */
 :root {
-  --radar-market-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, sans-serif;
+  --radar-market-font: var(--font-sans);
   --radar-market-font-base: 14px;
   --radar-market-font-h1: 36px;
   --radar-market-font-h2: 28px;
@@ -190,7 +190,7 @@
  .radar-full-chart .radar-chart-main-tools { padding:0 2px; width:100%; }
  .radar-full-chart .radar-chart-command-leading { gap:2px; }
  .radar-full-chart .radar-chart-main-tools .radar-chart-back { width:24px; }
- .radar-full-chart .radar-compare { display:none !important; }
+ .radar-full-chart .radar-compare { display:none ; }
  .radar-full-chart .radar-symbol-search-compact { width:106px; }
  .radar-full-chart .radar-chart-main-tools .radar-chart-select select { max-width:68px; font-size:12px; }
  .radar-full-chart [data-full-workspace="true"] .radar-inline-styles > button { display:none; }
@@ -264,12 +264,12 @@
 @media(max-width:1023px){
  .radar-full-chart [data-full-workspace="true"] .radar-chart-workbench[data-side="true"] { grid-template-columns:minmax(0,1fr) 45px; }
  .radar-widget-spacer { display:none; }
- .radar-research-widget { position:fixed; width:min(370px,calc(100vw - 45px)) !important; height:calc(100dvh - 38px); right:45px; top:38px; z-index:40; box-shadow:0 0 24px #0005; }
+ .radar-research-widget { position:fixed; width:min(370px,calc(100vw - 45px)) ; height:calc(100dvh - 38px); right:45px; top:38px; z-index:40; box-shadow:0 0 24px #0005; }
  .radar-widget-width-handle { display:none; }
 }
 @media(max-width:600px) {
  .radar-full-chart [data-full-workspace="true"] .radar-chart-workbench[data-side="true"] { grid-template-columns:minmax(0,1fr) 38px; }
- .radar-research-widget { right:38px; width:calc(100vw - 38px) !important; }
+ .radar-research-widget { right:38px; width:calc(100vw - 38px) ; }
 }
 
 /* Symbol overview and the shared compact area chart. */
@@ -324,7 +324,7 @@
 .radar-seasonal-legend{display:flex;gap:16px}
 .radar-overview-section details{border-bottom:1px solid var(--radar-market-border);padding:12px 0}
 .radar-overview-section details p{padding:12px 0 0}
-@media(max-width:600px){.radar-symbol-overview{gap:16px}.radar-overview-identity{align-items:flex-start;gap:12px}.radar-overview-identity>span{width:64px!important;height:64px!important;flex-basis:64px!important;font-size:20px}.radar-overview-identity h1{font-size:var(--radar-market-font-h1);overflow-wrap:anywhere}.radar-overview-status{gap:4px}.radar-overview-section .radar-symbol-facts,.radar-overview-news{grid-template-columns:1fr}.radar-overview-chart>svg{min-height:180px}.radar-overview-chart-tools>span:first-child{flex-basis:100%}.radar-overview-ranges button{flex:0 0 auto}.radar-overview-tabs{gap:16px}.radar-financial-row{grid-template-columns:65px minmax(30px,1fr) 84px;gap:8px}}
+@media(max-width:600px){.radar-symbol-overview{gap:16px}.radar-overview-identity{align-items:flex-start;gap:12px}.radar-overview-identity>span{width:64px;height:64px;flex-basis:64px;font-size:20px}.radar-overview-identity h1{font-size:var(--radar-market-font-h1);overflow-wrap:anywhere}.radar-overview-status{gap:4px}.radar-overview-section .radar-symbol-facts,.radar-overview-news{grid-template-columns:1fr}.radar-overview-chart>svg{min-height:180px}.radar-overview-chart-tools>span:first-child{flex-basis:100%}.radar-overview-ranges button{flex:0 0 auto}.radar-overview-tabs{gap:16px}.radar-financial-row{grid-template-columns:65px minmax(30px,1fr) 84px;gap:8px}}
 /* Stock page: one card style, price chart beside the calculator, three cards below. */
 .radar-symbol-overview:not([data-crypto]) .radar-overview-section{border:1px solid var(--radar-market-border);border-radius:12px;padding:20px;background:var(--radar-market-panel);align-content:start}
 .radar-symbol-overview:not([data-crypto]) .radar-overview-section h2{font-size:18px}
@@ -374,7 +374,7 @@
 .radar-full-chart { height:100%; min-height:0; overflow:hidden; }
 .radar-full-chart :is(.radar-redesign-page,.radar-chart-panel) { height:100%; min-height:0; margin:0; padding:0; gap:0; border:0; }
 .radar-full-chart .radar-chart-panel { overflow:hidden; }
-.radar-full-chart [data-full-workspace="true"] { height:100%; min-height:0!important; overflow:hidden; border:0; display:flex; flex-direction:column; }
+.radar-full-chart [data-full-workspace="true"] { height:100%; min-height:0; overflow:hidden; border:0; display:flex; flex-direction:column; }
 .radar-full-chart [data-full-workspace="true"] > .radar-chart-main-tools { flex:0 0 38px; min-height:38px; height:38px; padding:0 4px; margin:0; background:var(--panel); align-items:center; justify-content:space-between; gap:0; flex-wrap:nowrap; }
 .radar-full-chart .radar-compact-toolbar :is(.radar-chart-command-leading,.radar-compact-right) { display:flex; align-items:center; flex-wrap:nowrap; gap:0; flex:none; width:auto; min-width:0; }
 .radar-full-chart .radar-compact-toolbar .radar-compact-right { margin-left:auto; }
@@ -384,7 +384,7 @@
 .radar-full-chart .radar-compact-toolbar .radar-command-label { display:inline-block; white-space:nowrap; }
 .radar-full-chart .radar-tool-separator { display:block; flex:0 0 1px; align-self:center; width:1px; height:22px; background:var(--line); margin:0 4px; }
 .radar-full-chart .radar-compact-toolbar .radar-symbol-search-compact { width:128px; margin:0; }
-.radar-full-chart .radar-compact-toolbar .radar-symbol-search-compact > div { display:flex; align-items:center; min-height:28px!important; height:28px; border:0!important; border-radius:16px!important; background:var(--surface)!important; padding:0 6px; }
+.radar-full-chart .radar-compact-toolbar .radar-symbol-search-compact > div { display:flex; align-items:center; min-height:28px; height:28px; border:0; border-radius:16px; background:var(--surface); padding:0 6px; }
 .radar-full-chart .radar-compact-toolbar .radar-symbol-search-compact input { min-width:0; width:100%; height:26px; padding:0 4px; font-weight:650; }
 .radar-full-chart .radar-compact-toolbar .radar-symbol-search-compact button { min-height:24px; height:24px; padding:0 2px; }
 .radar-full-chart .radar-compact-toolbar .radar-chart-intervals { display:flex; gap:0; align-items:center; flex:none; }

@@ -1,0 +1,11 @@
+.two { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:56px; }
+.kinds,.three { list-style:none; margin:0; padding:0; }
+.kinds li { display:grid; grid-template-columns:110px minmax(0,1fr) 72px; align-items:center; min-height:46px; font-size:15px; font-weight:600; }
+.kinds strong { text-align:right; font-weight:600; }
+.axis { position:relative; height:46px; } .axis::after { content:""; position:absolute; inset-block:0; left:50%; width:2px; margin-left:-1px; background:var(--ink); }
+.axis i { position:absolute; top:7px; left:50%; height:32px; border-radius:0 16px 16px 0; background:var(--k); } .axis[data-down] i { left:auto; right:50%; border-radius:16px 0 0 16px; }
+.three a { display:grid; grid-template-columns:minmax(0,1fr) 96px 84px; gap:16px; align-items:center; padding:18px 0; border-top:1px solid var(--line); color:var(--ink); text-decoration:none; }
+.three b { display:block; font-size:16px; font-weight:600; } .three a:hover b { text-decoration:underline; text-underline-offset:3px; } .three small { font-size:14px; line-height:20px; color:var(--sub); } .three strong { text-align:right; font-size:18px; font-weight:600; }
+.crypto { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; text-decoration:none; } .crypto b { font-size:20px; } .crypto span { font-weight:600; text-decoration:underline; text-underline-offset:4px; }
+@media (max-width:900px) { .two { grid-template-columns:minmax(0,1fr); gap:40px; } }
+@media (max-width:600px) { .kinds li { grid-template-columns:88px minmax(0,1fr) 62px; font-size:14px; } .three a { grid-template-columns:minmax(0,1fr) 76px 72px; gap:10px; } }

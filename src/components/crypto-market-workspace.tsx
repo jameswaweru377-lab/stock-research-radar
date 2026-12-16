@@ -1,15 +1,14 @@
 "use client";
 
 import {TerminalDropdown} from "./terminal-dropdown";
-import Link from "next/link";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { cryptoPairs, cryptoOverviewHref, cryptoIntervals, longCryptoInterval, cryptoObservationStatus, isFreshCryptoStreamObservation, liveCryptoBars, selectLatestCryptoQuote, type CryptoPair, type CryptoInterval, type CryptoReading } from "../lib/market/crypto-market";
+import { cryptoPairs, cryptoIntervals, longCryptoInterval, cryptoObservationStatus, isFreshCryptoStreamObservation, liveCryptoBars, selectLatestCryptoQuote, type CryptoPair, type CryptoInterval, type CryptoReading } from "../lib/market/crypto-market";
 import {useFormingMinute} from "./use-forming-minute";
 import {useCryptoStream} from "./use-crypto-stream";
 import { requestedLayout } from "../lib/market/chart-layouts";
 import { RadarPriceChart } from "./radar-price-chart";
 import { ChartAnalysisControls, ChartAnalysisPanel, defaultChartAnalysisFeatures, type ChartAnalysisFeature } from "./chart-analysis-panel";
-import { MarketSymbolRow } from "./market-symbol-row";
+import { CryptoCoins } from "./crypto-coins";
 import { CompanyLogo } from "./company-logo";
 import {CalmPrice} from "./calm-price";
 import {useCalmFields} from "./use-calm-fields";
@@ -25,7 +24,6 @@ import type { ChartTrade, ChartBar } from "../lib/market/chart-intervals";
 
 const price = (n: number | null | undefined) => n == null ? "Unavailable" : n.toLocaleString("en-US", {style:"currency",currency:"USD",minimumFractionDigits:n<10?4:2,maximumFractionDigits:n<10?6:2});
 const time = (t: string) => new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(new Date(t))+" EAT";
-const signed = (n: number | null) => n === null ? "Unavailable" : (n>0?"+":"")+n.toFixed(2)+"%";
 const volume = (v: number) => v.toLocaleString("en-US",{maximumFractionDigits:8});
 const intervalLabel = (v: CryptoInterval) => v==="1T"?"1 tick":v==="1d"?"1D":v;
 type FetchState = {key:string; reading:CryptoReading|null; error:string|null};
@@ -166,27 +164,11 @@ const details=<><div className="radar-widget-symbol"><CompanyLogo symbol={symbol
     <small>Alpaca US crypto{cryptoReturn?" · Completed bars through "+time(cryptoReturn.end):""}</small>
   </div>;
   if(overviewSymbol)return <CryptoOverview symbol={symbol} quote={selected} bars={reading?.chart.bars??[]} now={now} loading={!active}/>;
-  return <div className={"radar-redesign-page"+(chartMode?" radar-chart-page radar-pro-page":" space-y-4")}>
-    {!chartMode&&    <header className="flex flex-wrap items-center justify-between gap-2">
-      <div className="flex items-center gap-2"><h1 className="text-lg font-semibold">Cryptocurrencies</h1>
-      <details className="terminal-column-help"><summary aria-label="About crypto market data">ⓘ</summary><span>Alpaca US crypto runs 24/7. Mid price is the bid/ask midpoint. Day change uses the previous UTC close. Research only.</span></details></div>
-      <div className="flex items-center gap-2"><TerminalDropdown label="Sort crypto pairs" value={sort} options={[{value:"default",label:"Default"},{value:"gainers",label:"Top gainers"},{value:"losers",label:"Top losers"}]} onChange={setSort}>{sort==="default"?"Sort":sort==="gainers"?"Top gainers":"Top losers"}</TerminalDropdown>
-      <button type="button" className="terminal-refresh" disabled={!active||Boolean(reading?.rateLimited)} onClick={()=>setRevision(n=>n+1)}>Refresh</button></div>
-    </header>}
-
-    {!chartMode&&<section className="panel p-4" aria-label="Cryptocurrency markets">
-      {(active?.error||reading?.quoteError)&&<p className="muted mb-2 text-xs" role="status">{active?.error??reading?.quoteError}</p>}
-      <div className="radar-market-table-scroll">
-        <table className="data-table radar-market-table"><thead><tr><th scope="col">Pair</th><th scope="col">Mid price</th><th scope="col">UTC day change</th><th scope="col">UTC day volume</th><th scope="col">Bid</th><th scope="col">Ask</th><th scope="col">Quote time</th></tr></thead>
-          <tbody aria-busy={!active}>{pairs.map(pair=>{const q=quoteMap.get(pair.symbol), old=q?stale(q.asOf):false, move=q&&!old?q.changePercent:null;return <MarketSymbolRow key={pair.symbol}>
-            <th scope="row"><Link href={cryptoOverviewHref(pair.symbol)} prefetch={false} className="radar-market-identity"><CompanyLogo symbol={pair.symbol} size={24}/><span><strong>{pair.symbol}</strong><small>{pair.name}</small></span></Link></th>
-            {!reading?.quotes.length&&!active?.error&&!reading?.quoteError&&!reading?.rateLimited&&reading?.status!=="unavailable"?Array.from({length:6},(_,cell)=><td key={cell} aria-hidden="true"><span className="crypto-quote-skeleton"/></td>):<><td className="font-semibold">{price(q?.midpoint)}{old&&<span className="badge ml-1" data-status="stale">Stale</span>}</td><td data-move={move===null||move===0?undefined:move>0?"up":"down"}>{signed(move)}</td><td>{q?.utcDay?compactNumber(q.utcDay.volume):"—"}</td><td>{price(q?.bid)}</td><td>{price(q?.ask)}</td><td className="text-xs muted">{q?time(q.asOf):"Unavailable"}</td></>}</MarketSymbolRow>;})}</tbody>
-        </table>
-      </div>
-    </section>}
-    {chartMode&&<section className="radar-chart-panel" aria-label="Crypto price chart" data-side-open={panel!==null} style={{"--radar-widget-width":panelWidth+"px"} as CSSProperties}>
+  if(!chartMode)return <CryptoCoins rows={pairs.map(pair=>{const quote=quoteMap.get(pair.symbol),old=quote?stale(quote.asOf):false;return {...pair,quote,stale:old,move:quote&&!old?quote.changePercent:null};})} sort={sort} onSort={setSort} loading={!active} error={active?.error??reading?.quoteError} onRefresh={()=>setRevision(n=>n+1)} refreshDisabled={!active||Boolean(reading?.rateLimited)}/>;
+  return <div className="radar-redesign-page radar-chart-page radar-pro-page">
+    <section className="radar-chart-panel" aria-label="Crypto price chart" data-side-open={panel!==null} style={{"--radar-widget-width":panelWidth+"px"} as CSSProperties}>
       <RadarPriceChart key={symbol+interval+(preset??"recent")} bars={bars} symbol={symbol} interval={interval==="1T"?"1 tick":interval} volumeUnit={symbol.split("/")[0]} preset={preset} sourceStatus={streamLabel} intervalControls={intervalControls} rangeControls={ranges} footerStatus={footer} cryptoQuotes={reading?.quotes??[]} quoteNow={now} fullWorkspace activePanel={panel} onTogglePanel={key=>setPanel(current=>current===key?null:key)} clockLabel={new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(now)+" EAT"} now={now} forming={forming} alertObservation={liveTrade&&lastTrade?{price:lastTrade.p,asOf:lastTrade.t,source:"Alpaca US crypto executed trade"}:undefined} quoteInfo={quoteFresh&&quoteData?{bid:quoteData.bid,ask:quoteData.ask,asOf:quoteData.asOf,source:quotePanel?.source??"Alpaca US crypto"}:null} candleLive={liveRecent} referenceQuote={quoteFresh?quoteMidpoint??undefined:undefined} referenceLabel={quotePanel?quotePanel.status+" · "+quotePanel.updatedAt:"Quote unavailable"} legend={<><CompanyLogo symbol={symbol} size={18}/><strong>{symbol.replace("/","")} · {interval==="1m"?"1":interval} · Crypto</strong><span className="radar-chart-market-chip" data-state="open" title={streamLabel+" · "+(quotePanel?quotePanel.updatedAt:"Quote unavailable")}><i/>Open</span></>} loading={!active} onRetry={()=>setRevision(v=>v+1)}/>
       {panel&&<ChartResearchPanel panel={panel} symbol={symbol} watchlist={watchlist} page={watchPage} setPage={setWatchPage} quotes={displayQuotes} watchQuoteStatus={watchQuoteStatus} cryptoQuotes={reading?.quotes??[]} onClose={()=>setPanel(null)} width={panelWidth} setWidth={resizePanel} now={now} cryptoDetails={details} cryptoRisk={<CryptoRiskTest symbol={symbol} now={now}/>} cryptoPerformance={performance} stockResearch={research}/>}
-    </section>}
+    </section>
   </div>;
 }

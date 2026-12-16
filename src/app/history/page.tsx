@@ -1,3 +1,4 @@
+import { PageCover } from "../../components/page-cover";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { HistoricalResearch } from "@/components/historical-research";
@@ -9,15 +10,8 @@ export const metadata: Metadata = {
 
 export default function HistoryPage() {
   return (
-    <div className="space-y-5">
-      <header className="radar-page-heading">
-        <div className="space-y-2">
-          <p className="eyebrow">Historical prices &amp; technicals</p>
-          <h1>Historical data explorer</h1>
-          <p className="muted max-w-2xl">Inspect daily observations from a source you can document, without treating historical prices as live quotes.</p>
-        </div>
-        <Link className="control inline-flex items-center justify-center font-semibold" href="/data-coverage">Data coverage</Link>
-      </header>
+    <div className="d-stack d-tight">
+      <PageCover kind="make" shape="map" title="Look back at old prices" lede="Load daily prices from a source you can name. They are history, never live quotes."><Link className="d-btn" href="/data-coverage">Where data comes from</Link></PageCover>
       <HistoricalResearch />
     </div>
   );

@@ -1,3 +1,4 @@
+import { PageCover } from "../../components/page-cover";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MarketEvidence } from "@/components/market-evidence";
@@ -9,15 +10,8 @@ export const metadata: Metadata = {
 
 export default function MarketDataPage() {
   return (
-    <div className="space-y-5">
-      <header className="radar-page-heading">
-        <div className="space-y-2">
-          <p className="eyebrow">Source and adjustment checks</p>
-          <h1>Market data &amp; corporate actions</h1>
-          <p className="muted max-w-2xl">Document corporate actions before interpreting historical price changes. No live prices or event coverage are assumed.</p>
-        </div>
-        <Link href="/history" className="control inline-flex items-center font-semibold">Historical research</Link>
-      </header>
+    <div className="d-stack d-tight">
+      <PageCover kind="make" shape="stair" title="Splits, dividends and other changes" lede="Note what a company did to its shares before you compare old and new prices. Nothing is assumed."><Link className="d-btn" href="/history">Old prices</Link></PageCover>
       <MarketEvidence />
     </div>
   );

@@ -29,9 +29,11 @@ export function CurrencyProvider({children}:{children:ReactNode}) {
  function format(value:number){return !Number.isFinite(value)?"Unavailable":currency==="USD"?usd.format(value):rate?kes.format(value*rate.rate):"KES unavailable";}
  return <Context.Provider value={{currency,select,rate,format}}>{children}</Context.Provider>;
 }
-export function CurrencyAmount({value,unit="USD"}:{value:number;unit?:string}){
+const short=new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:2});
+export function CurrencyAmount({value,unit="USD",compact=false}:{value:number;unit?:string;compact?:boolean}){
  const {format,currency,rate}=useCurrency();
  if(!Number.isFinite(value)) return <>Unavailable</>;
+ if(unit==="USD"&&compact&&(currency==="USD"||rate)) return <>{value<0?"−":""}{currency==="USD"?"$":"KSh "}{short.format(Math.abs(currency==="USD"?value:value*rate!.rate))}</>;
  if(unit==="USD") return <>{format(value)}</>;
  if(unit==="KES") return <>{currency==="KES"?kes.format(value):rate?format(value/rate.rate):"USD unavailable"}</>;
  return <>{new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(value)} {unit}</>;
@@ -43,6 +45,6 @@ function Flag({currency}:{currency:Currency}){
 const currencyOptions=[{value:"USD",label:"USD — US dollar",icon:<Flag currency="USD"/>},{value:"KES",label:"KES — Kenyan shilling",icon:<Flag currency="KES"/>}] as const;
 export function CurrencySelector({segmented=false}:{segmented?:boolean}={}){
  const {currency,select,rate}=useCurrency();
- if(segmented)return <div className="mover-currency-switch" role="group" aria-label="Display currency" title={rate?"1 USD = "+rate.rate+" KES · "+rate.updatedAt:"Exchange rate unavailable"}>{(["USD","KES"] as const).map(value=><button key={value} type="button" aria-pressed={currency===value} onClick={()=>select(value)}>{value}</button>)}</div>;
+ if(segmented){const other:Currency=currency==="USD"?"KES":"USD";return <button type="button" className="d-currency" aria-label={"Prices in "+currency+". Show "+other} title={rate?"1 USD = "+rate.rate+" KES · "+rate.updatedAt:"Exchange rate unavailable"} onClick={()=>select(other)}><Flag currency={currency}/>{currency}</button>;}
  return <TerminalDropdown label="Display currency" value={currency} options={currencyOptions} onChange={select} title={rate?"1 USD = "+rate.rate+" KES · "+rate.updatedAt:"Exchange rate unavailable"}><Flag currency={currency}/>{currency}</TerminalDropdown>;
 }

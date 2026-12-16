@@ -9,5 +9,5 @@ import { normalizeSymbol } from "@/lib/data/symbol";
 export default async function PortfolioPage({searchParams}:{searchParams:Promise<{symbol?:string}>}) {
   const {symbol}=await searchParams;
   const selected=typeof symbol==="string"?normalizeSymbol(symbol)??"":"";
-  return <div className="space-y-5"><PaperPortfolio key={selected} initialSymbol={selected}/><details className="studio-details"><summary>Contribution calculator · KSh to USD</summary><ContributionCalculator/></details></div>;
+  return <div className="d-stack"><PaperPortfolio key={selected} initialSymbol={selected}/><details className="studio-details"><summary>How many dollars will my shillings buy?</summary><ContributionCalculator/></details></div>;
 }

@@ -1,20 +1,20 @@
-.root{container-type:inline-size;min-width:0;display:grid;gap:12px;font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums;color:var(--ink);overflow-wrap:anywhere}
+.root{container-type:inline-size;min-width:0;display:grid;gap:14px;font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums;color:var(--ink);overflow-wrap:anywhere}
 .header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.root .header h2{font-size:20px;font-weight:600;margin:0}
+
 .headerActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--sub)}
-.headerActions button{display:flex;align-items:center;gap:6px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);cursor:pointer;min-height:36px}
+.headerActions button{display:flex;align-items:center;gap:6px;padding:0 16px;border:0;border-radius:22px;background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px;font-weight:600}
 .headerActions svg,.cardHeading svg,.info svg{width:18px;height:18px;flex:none}
 .summaries{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.card,.fold{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.card,.fold{min-width:0;background:var(--bg);border-radius:20px;padding:20px}
 .card{display:flex;flex-direction:column;gap:8px}
 .cardHeading{display:flex;align-items:center;gap:7px;color:var(--sub)}
 .root h3{font-size:16px;font-weight:600;line-height:1.3;margin:0;color:var(--ink)}
 .cardHeading h3{flex:1;font-size:14px}
-.big{font-size:22px;font-weight:600;line-height:1.25}
+.big{font-size:24px;font-weight:700;line-height:1.25;letter-spacing:-.01em}
 .big small{font-size:14px;font-weight:400;color:var(--sub)}
 .root p{margin:0}
 .card p,.muted,.footer{color:var(--sub)}
-.pill{white-space:nowrap;display:inline-flex;align-items:center;gap:4px;width:fit-content;max-width:100%;padding:3px 8px;background:var(--surface,var(--panel));border:1px solid var(--line);border-radius:99px;color:var(--sub);font-size:12px;font-weight:600;line-height:1.4}
+.pill{white-space:nowrap;display:inline-flex;align-items:center;gap:4px;width:fit-content;max-width:100%;padding:3px 8px;background:var(--surface,var(--panel));border:0;border-radius:99px;color:var(--sub);font-size:12px;font-weight:600;line-height:1.4}
 .pill[data-tone=red]{color:var(--red,#ef616c);background:color-mix(in srgb,var(--red,#ef616c) 10%,transparent)}
 .pill[data-tone=green]{color:var(--green,#38b98b);background:color-mix(in srgb,var(--green,#38b98b) 10%,transparent)}
 .pill[data-tone=amber]{color:var(--amber,#dbb455);background:color-mix(in srgb,var(--amber,#dbb455) 10%,transparent)}
@@ -36,8 +36,8 @@
 .line strong{text-align:right}
 .inputs,.result{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .inputs label{display:grid;gap:4px;color:var(--sub)}
-.inputs input{width:100%;min-width:0;background:var(--surface,var(--panel));border:1px solid var(--line);border-radius:6px;padding:8px;color:var(--ink);font:inherit}
-.result{padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface,var(--panel))}
+.inputs input{box-sizing:border-box;width:100%;min-width:0;min-height:48px;background:var(--panel);border:0;border-radius:14px;padding:0 16px;font-weight:600;color:var(--ink);font:inherit}
+.result{padding:16px;border-radius:16px;background:var(--panel)}
 .result div{display:grid;gap:3px;min-width:0}
 .result span{color:var(--sub);font-size:12px}
 .result strong{font-size:18px;font-weight:600}
@@ -54,11 +54,11 @@
 @container (max-width:380px){.cardHeading{gap:4px}.cardHeading>svg{width:14px;height:14px}.cardHeading h3{font-size:13px}.big{font-size:20px}.card .big small{display:block}.card{padding:16px}.card:nth-child(odd) .info>span{left:-60px}.line .pill{flex-shrink:0}}
 
 /* Override generic stock overview disclosure styling inside this panel only. */
-.root .fold{padding:16px;border:1px solid var(--line)}
+.root .fold{padding:20px;border:0}
 .root .study{padding:10px;border:1px solid var(--line)}
 .root .fold p{padding:0}
 
 /* Phones: two compact cards per row, so all four are seen with little scrolling. */
 @container (max-width:460px){.summaries{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.summaries .card{padding:10px;gap:6px}.summaries .cardHeading{gap:4px;align-items:flex-start}.summaries .cardHeading>svg{display:none}.summaries .cardHeading h3{font-size:13px}.summaries .big{font-size:17px}.summaries .big small{display:block;font-size:12px}.summaries .big .pill{font-size:14px;padding:3px 8px}.summaries .card p{font-size:12px}.inputs,.result{grid-template-columns:1fr}.summaries .card:nth-child(odd) .info>span{left:-8px;right:auto}.summaries .card:nth-child(even) .info>span{left:auto;right:-8px}}
 
-.oneLine{white-space:nowrap}.tiny{font-size:10.5px}
+.oneLine{white-space:nowrap}.tiny{font-size:13px}

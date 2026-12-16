@@ -1,0 +1,6 @@
+import { expect, it } from "vitest";
+import { shortCompanyName } from "./company-name";
+it("shortens legal names without losing the company", () => {
+  const names = { "NVIDIA Corporation": "NVIDIA", "Costco Wholesale Corporation": "Costco Wholesale", "JPMorgan Chase & Co.": "JPMorgan Chase", "Amazon.com, Inc.": "Amazon.com", "Eli Lilly and Company": "Eli Lilly and", "ASML Holding N.V.": "ASML", "The Home Depot, Inc.": "Home Depot", "Apple Inc. Common Stock": "Apple", "Visa Inc.": "Visa", "Advanced Micro Devices, Inc.": "Advanced Micro Devices", "Co": "Co" };
+  for (const [full, short] of Object.entries(names)) expect(shortCompanyName(full)).toBe(short.replace(/ and$/, ""));
+});

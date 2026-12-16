@@ -2,3 +2,8 @@
 export function companyName(name:string){
  return name.replace(/\s+When[- ]Issued\s*$/i,"").replace(/\s*-?\s*(Common (Stock|Shares)|Ordinary Shares)\s*$/i,"").trim()||name;
 }
+/** "Costco Wholesale Corporation" becomes "Costco Wholesale": for headings and tiles where space is tight. */
+export function shortCompanyName(name:string){
+ const short=companyName(name).replace(/\s*(,?\s*\b(Incorporated|Inc|Corporation|Corp|Company|Co|Limited|Ltd|PLC|N\.?V|S\.?A|S\.?E|A\.?G|L\.?P|LLC|Holdings?|Class [A-C])\.?(?=\s|,|$)|\s*&\s*(Co|Company)\.?)+\s*$/i,"").replace(/(\s+and|[\s,&-])+$/i,"").replace(/^The\s+/i,"");
+ return short||name;
+}

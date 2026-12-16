@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import {useEffect,useRef,useState,useSyncExternalStore} from "react";
+import {useEffect,useRef,useState,useSyncExternalStore,type ReactNode} from "react";
 import {CompanyLogo} from "./company-logo";
 import {useCurrency} from "./currency";
 import {useSessionQuoteReading} from "./use-session-quotes";
@@ -16,7 +16,8 @@ import {TradeHeader,KeyNumbers} from "./copilot/overview-copilot";
 import {useWatchlist,toggleWatchlist} from "../lib/use-watchlist";
 import {marketSessionState,marketSessionDate,marketSessionOpen,marketSessionTradingDate} from "../lib/studio/market-session";
 import {easternInstant} from "../lib/copilot/events";
-import {companyName} from "../lib/market/company-name";
+import {companyName,shortCompanyName} from "../lib/market/company-name";
+import {businessKind} from "../lib/business-color";
 import {formatSessionChange} from "../lib/market/display-session-change";
 import {moverWindows,type MoverWindow} from "../lib/market/mover-windows";
 import type {MarketMover} from "../lib/market/alpaca-movers";
@@ -103,7 +104,7 @@ export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt,char
  const change=current?(current.previousClose===null?null:current.price-current.previousClose):row?.change??close?.change??null;
  const move=current?current.changePercent:row?.percentChange??close?.changePercent??null;
  const spyMove=quotes.SPY?.changePercent,yValue=move!==null&&spyMove!=null&&Number.isFinite(spyMove)?move-spyMove:null;
- const source=current?snap?.source??current.feed:row?rankingSource:close?"Completed session":q?"Last observed quote":null;
+ const source=current?snap?.source??(current.feed==="iex"?"IEX, one exchange":current.feed==="delayed_sip"?"15 minutes behind":current.feed):row?rankingSource:close?"Completed session":q?"Last observed quote":null;
  const at=current?.asOf??row?.observationAt??(row?rankingAt:null)??close?.date??q?.asOf;
  const name=row?.name&&row.name!==symbol?row.name:identity.name==="NVIDIA"&&symbol==="NVDA"?"NVIDIA Corporation":identity.name;
  const volume=current?snap?.dailyBar?.volume:row?.volume??close?.volume;
@@ -120,7 +121,6 @@ export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt,char
  const size=cap===null?"—":cap<50e6?"Tiny":cap<300e6?"Micro":cap<2e9?"Small":cap<10e9?"Mid":"Large";
  const money=(v:number|null|undefined)=>v==null||!Number.isFinite(v)?"—":format(v);
  const activeBook=book?.status==="current"?book:null;
- const riskLabel=(v:boolean|null|undefined)=>v===true?"Active":v===false?"Not observed":"Unavailable";
  const facts=symbolFacts(sec,close),filings=(sec?.filings??[]).slice(0,5);
  const kv=(label:string,value:string)=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>;
  const panels={
@@ -129,18 +129,32 @@ export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt,char
   events:<div><UpcomingEarnings symbol={symbol}/>{filings.length?<ul className="mover-card-list">{filings.map(f=><li key={f.accession}><small className="muted">{f.filed}</small><a href={f.url} target="_blank" rel="noreferrer">{f.form}{f.description?" · "+f.description:""}</a></li>)}</ul>:<p className="muted">No recent SEC filings found.</p>}</div>,
   news:<MoverNews symbol={symbol}/>
  };
+ const Title=chart?"h1":"h2",group=identity.sector?identity.sector+(identity.industry?", "+identity.industry.toLowerCase():""):row?.exchange||identity.exchange||"";
+ const direction=change===null||move===null?null:change>0?"Up":change<0?"Down":"No change";
+ const fact=(label:string,value:ReactNode,title?:string)=><div key={label} title={title}><dt>{label}</dt><dd>{value}</dd></div>;
  return <>
- <section className="mover-instrument panel" aria-label="Selected company">
-  <div className="mover-instrument-company"><CompanyLogo symbol={symbol} size={62}/><div><Link href={"/stocks/"+encodeURIComponent(symbol)} className="mover-company-name">{companyName(name)}</Link><div className="mover-company-meta"><span className="mover-ticker">{symbol}</span>{(row?.exchange||identity.exchange)&&<span>🇺🇸 {row?.exchange||identity.exchange}</span>}{identity.sector&&<span>{identity.sector}{identity.industry?" · "+identity.industry:""}</span>}</div></div><button type="button" className="mover-star" aria-pressed={saved} aria-label={(saved?"Remove ":"Add ")+symbol+(saved?" from":" to")+" watchlist"} onClick={async()=>setMessage(await toggleWatchlist(symbol))}>{saved?"★":"☆"}</button>{message&&<small role="alert">{message}</small>}</div>
-  <div className="mover-instrument-price"><div><strong>{money(price)}</strong><span className="mover-price-change" data-tone={tone(move)}>{change===null?"":(change>0?"+":change<0?"−":"")+money(Math.abs(change))+" "}{percent(move)}</span></div><small>{timestamp(at)} · {source??"Price unavailable"}{current?.priceKind==="indicative-midpoint"?" · Indicative":""}</small>{shape&&<span className="steady-score shape-box mover-shape-tag" data-kind={shape.kind} title={shape.note}><small>{shape.label}</small></span>}</div>
-  <dl className="mover-quote-stats"><div title={activeBook?.asOf??"Current quote unavailable"}><dt>Bid × Ask</dt><dd>{money(activeBook?.bid)} × {money(activeBook?.ask)}</dd></div><div><dt>Spread</dt><dd data-spread={activeBook?.spreadPercent!=null&&activeBook.spreadPercent>=2?"wide":undefined}>{money(activeBook?.spread)}{activeBook?.spreadPercent!=null?" ("+activeBook.spreadPercent.toFixed(2)+"%)":""}{activeBook?.spreadPercent!=null&&activeBook.spreadPercent>=2&&<small className="mover-wide-spread" title="The gap between the buy and sell price is large, so you would likely pay or lose a lot just to get in and out.">Wide spread</small>}</dd></div><div><dt>Volume</dt><dd>{compact(volume)}</dd></div><div title="Average of 30 completed daily bars, if available"><dt>Avg Vol (30D)</dt><dd>{compact(avg)}</dd></div></dl>
+ <section className="d-hero stock-hero" data-kind={businessKind(symbol,identity.industry??identity.sector)} aria-label="Selected company">
+  <div className="stock-hero-top">
+   <div className="stock-hero-name"><p>{symbol}{group&&", "+group}</p><Title>{chart?shortCompanyName(name):<Link href={"/stocks/"+encodeURIComponent(symbol)}>{shortCompanyName(name)}</Link>}</Title>
+    <strong className="d-big">{price===null?"Unavailable":money(price)}</strong>
+    {direction&&<p className="stock-hero-move">{direction==="No change"?direction:`${direction} ${money(Math.abs(change!))}, or ${Math.abs(move!).toFixed(2)}%`}</p>}
+    <small>{timestamp(at)}. {source??"Price unavailable"}{current?.priceKind==="indicative-midpoint"?", indicative":""}</small>{shape&&<span className="stock-hero-shape" title={shape.note}>{shape.label}</span>}</div>
+   <div className="stock-hero-actions"><button type="button" className="d-btn" aria-pressed={saved} aria-label={(saved?"Remove ":"Add ")+symbol+(saved?" from":" to")+" watchlist"} onClick={async()=>setMessage(await toggleWatchlist(symbol))}>{saved?"✓ Watching":"+ Watch"}</button><Link className="d-btn" data-second href={chart?"/chart/"+encodeURIComponent(symbol):"/stocks/"+encodeURIComponent(symbol)}>{chart?"Full chart":"Open its page"}</Link>{message&&<small role="alert">{message}</small>}</div>
+  </div>
+  {chart}
  </section>
- <section className="mover-metrics" aria-label="Selected company movement and risk" data-vs-market={yValue===null?undefined:yValue.toFixed(2)}>
-  {moverWindows.filter(([n])=>![5,30,60].includes(n)).map(([n,label])=><div key={n} className="mover-metric" data-tone={tone(windowValues[n])} title={windows?.[n]!==undefined?"Mover ranking window":fallbackWindows[n]!==undefined?(risk?.minuteSource??"Closed minute observations")+" · "+timestamp(risk?.minuteAsOf):"Same-session minute data unavailable"}><span>{label}</span><strong>{percent(windowValues[n])}</strong></div>)}
-  <div className="mover-metric mover-metric-center"><span>Vol vs Normal</span><strong>{relative===null?"—":relative.toFixed(2)+"×"}</strong></div><div className="mover-metric"><span>Size</span><strong>{size}</strong></div><div className="mover-metric mover-risk-metric" title="Only C and F are confirmed warnings; B is not used"><span>Risks ⓘ</span><small>B: Research only<br/>C: {riskLabel(risk?.flags.C)} · F: {riskLabel(risk?.flags.F)}</small></div>
- </section>
- <div className="mover-left-col"><div className="mover-chart-slot">{chart??<MoverChart symbol={symbol} panels={panels} live={current&&current.priceKind!=="indicative-midpoint"&&current.asOf?{price:current.price,at:current.asOf}:null}/>}</div>
-  <section className="panel mover-trade-check" aria-label="Check this trade"><TradeHeader symbol={symbol} state={copilot}/>{risk?<KeyNumbers reading={risk} compact/>:<p className="muted p-3 text-sm">{copilot.pending?"Checking this trade…":copilot.error?"":"Trade check unavailable."}</p>}</section><WhyMovingCard symbol={symbol}/></div>
+ <dl className="stock-facts" aria-label="Selected company movement and risk" data-vs-market={yValue===null?undefined:yValue.toFixed(2)}>
+  {fact("Bid and ask",activeBook?money(activeBook.bid)+" × "+money(activeBook.ask):"—",activeBook?.asOf??"Current quote unavailable")}
+  {fact("Spread",activeBook?.spread==null?"—":<>{money(activeBook.spread)}{activeBook.spreadPercent!=null&&activeBook.spreadPercent>=2&&<small className="mover-wide-spread" title="The gap between the buy and sell price is large, so you would likely pay or lose a lot just to get in and out.">Wide spread</small>}</>)}
+  {fact("Volume",compact(volume))}
+  {fact("Normal volume",compact(avg),"Average of 30 completed daily bars, if available")}
+  {fact("Against normal",relative===null?"—":relative.toFixed(2)+"×")}
+  {fact("Company size",size)}
+  {moverWindows.filter(([n])=>![5,30,60].includes(n)&&windowValues[n]!==undefined).map(([n,label])=>fact("Last "+label,<span data-tone={tone(windowValues[n])}>{percent(windowValues[n])}</span>,windows?.[n]!==undefined?"Mover ranking window":fallbackWindows[n]!==undefined?(risk?.minuteSource??"Closed minute observations")+", "+timestamp(risk?.minuteAsOf):"Same-session minute data unavailable"))}
+  {(risk?.flags.C===true||risk?.flags.F===true)&&fact("Warnings",<>{risk.flags.C===true&&"C active "}{risk.flags.F===true&&"F active"}</>,"Only C and F are confirmed warnings")}
+ </dl>
+ {!chart&&<MoverChart symbol={symbol} panels={panels} live={current&&current.priceKind!=="indicative-midpoint"&&current.asOf?{price:current.price,at:current.asOf}:null}/>}
+ <section className="d-block mover-trade-check" aria-label="Check this trade"><TradeHeader symbol={symbol} state={copilot}/>{risk?<KeyNumbers reading={risk} compact/>:<p className="muted">{copilot.pending?"Checking this trade…":copilot.error?"":"The trade check is not available right now."}</p>}</section><WhyMovingCard symbol={symbol}/>
  </>;
 }
 const subscribe=(cb:()=>void)=>{const id=window.setInterval(cb,15_000);return()=>window.clearInterval(id);};
@@ -159,10 +173,10 @@ export function MoverSessionContext({context}:{context?:MarketContext}){
  const progress=phase==="regular"&&open!==null&&close!==null&&minute!==null?Math.max(0,Math.min(100,(minute*60000-open)/(close-open)*100)):null;
  const remaining=progress!==null&&close!==null&&minute!==null?Math.max(0,Math.ceil((close-minute*60000)/60000)):null;
  const clock=(t:number|null)=>t===null?"—":new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(t));
- return <section className="panel mover-session-context"><h2>Session &amp; Market Context</h2><div className="mover-session-tabs">{[["regular","Regular"],["pre-market","Pre-market"],["after-hours","After-hours"],["overnight","Overnight"]].map(([value,label])=><span key={value} data-active={phase===value}>{label}</span>)}</div>
- {progress!==null&&<div className="mover-session-progress" role="progressbar" aria-label="Regular session elapsed" aria-valuenow={Math.round(progress)}><i style={{width:progress+"%"}}/></div>}<div className="mover-session-status"><span data-tone={phase==="regular"?"positive":undefined}>● {phase==="regular"?"Regular Session (Open)":phase??"Checking session"}</span>{remaining!==null&&<small>{Math.floor(remaining/60)}h {remaining%60}m left</small>}</div>{phase==="regular"&&<p>{clock(open)} – {clock(close)} EAT</p>}<MoverIndexStrip context={context}/></section>;
+ return <section className="panel mover-session-context"><h2>Where the day stands</h2><div className="mover-session-tabs">{[["regular","Regular"],["pre-market","Pre-market"],["after-hours","After-hours"],["overnight","Overnight"]].map(([value,label])=><span key={value} data-active={phase===value}>{label}</span>)}</div>
+ {progress!==null&&<div className="mover-session-progress" role="progressbar" aria-label="Regular session elapsed" aria-valuenow={Math.round(progress)}><i style={{width:progress+"%"}}/></div>}<div className="mover-session-status"><span data-tone={phase==="regular"?"positive":undefined}>● {phase==="regular"?"New York is open":phase??"Checking session"}</span>{remaining!==null&&<small>{Math.floor(remaining/60)}h {remaining%60}m left</small>}</div>{phase==="regular"&&<p>{clock(open)} – {clock(close)} EAT</p>}<MoverIndexStrip context={context}/></section>;
 }
 export function MoverLeaderCard({title,rows,onSelect,onViewAll}:{title:string;rows:MarketMover[];onSelect:(symbol:string)=>void;onViewAll:()=>void}){
  const {format}=useCurrency();
- return <section className="panel mover-leader-card"><header><h2>{title}</h2><button type="button" onClick={onViewAll}>View All ›</button></header><table><thead><tr><th>#</th><th>Symbol</th><th>Price</th><th>Change</th><th>Volume</th></tr></thead><tbody>{rows.slice(0,5).map((row,i)=><tr key={row.symbol}><td>{i+1}</td><th scope="row"><button type="button" onClick={()=>onSelect(row.symbol)} title={"Preview "+companyName(row.name)}><CompanyLogo symbol={row.symbol} size={20}/>{row.symbol}</button></th><td>{format(row.price)}</td><td><span className="mover-price-change" data-tone={tone(row.percentChange)}>{percent(row.percentChange)}</span></td><td>{compact(row.volume)}</td></tr>)}</tbody></table>{!rows.length&&<p className="muted">No matching observations.</p>}</section>;
+ return <section className="panel mover-leader-card"><header><h2>{title}</h2><button type="button" onClick={onViewAll}>See all</button></header><table><thead><tr><th>#</th><th>Symbol</th><th>Price</th><th>Change</th><th>Volume</th></tr></thead><tbody>{rows.slice(0,5).map((row,i)=><tr key={row.symbol}><td>{i+1}</td><th scope="row"><button type="button" onClick={()=>onSelect(row.symbol)} title={"Preview "+companyName(row.name)}><CompanyLogo symbol={row.symbol} size={32}/>{row.symbol}</button></th><td>{format(row.price)}</td><td><span className="mover-price-change" data-tone={tone(row.percentChange)}>{percent(row.percentChange)}</span></td><td>{compact(row.volume)}</td></tr>)}</tbody></table>{!rows.length&&<p className="muted">No matching observations.</p>}</section>;
 }

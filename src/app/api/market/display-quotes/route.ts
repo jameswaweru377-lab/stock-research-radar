@@ -17,5 +17,6 @@ export async function GET(request: Request) {
     const quote = listingDisplayQuote(row.symbol, row.session);
     return quote && quote.date === snapshot.session ? [[row.symbol,quote]] : [];
   }));
-  return NextResponse.json({status:"ok",quotes}, {headers:{"Cache-Control":"private, no-store"}});
+  const companies = Object.fromEntries(snapshot.rows.map(row => [row.symbol, {name: row.name, sector: row.sector ?? null}]));
+  return NextResponse.json({status:"ok",quotes,companies}, {headers:{"Cache-Control":"private, no-store"}});
 }

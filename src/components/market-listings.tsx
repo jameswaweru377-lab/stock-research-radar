@@ -29,7 +29,7 @@ export function MarketListingsView({sort,filters=defaultListingFilters,sectors=[
   const active=current.key===key,next:ListingSort=active?{key,asc:!current.asc}:{key,asc:key==="symbol"};
   return <th scope="col" title={title} aria-sort={active&&sortable?(current.asc?"ascending":"descending"):undefined}>{sortable?<Link className="radar-sort-head" prefetch={false} href={pageLink(1,query,extended,next,filters)}>{label}{active&&<span aria-hidden="true">{current.asc?" ↑":" ↓"}</span>}</Link>:label}{extra}</th>;
  };
- const capFormat=new Intl.NumberFormat("en-US",{style:"currency",currency,notation:"compact",maximumFractionDigits:2});
+ const capFormat=new Intl.NumberFormat("en-US",{style:"currency",currency,notation:"compact",minimumFractionDigits:0,maximumFractionDigits:2});
  return <section className="panel studio-card markets-listings-panel" aria-labelledby="market-listings">
   <h2 id="market-listings" className="sr-only">US market listings</h2>
   <form action="/market-analysis" method="get" className="market-search-row">{sort&&<><input type="hidden" name="by" value={sort.key}/><input type="hidden" name="dir" value={sort.asc?"asc":"desc"}/></>}<MarketsFilterControls mode={extended?"after-hours":"regular"} filters={filters} sectors={sectors} query={query}/><label className="flex-1 min-w-40 markets-search-field"><span className="sr-only">Search all listings</span><input className="control terminal-theme-control w-full" defaultValue={query} name="q" maxLength={80} type="search" placeholder="Search markets…"/></label><button type="submit" className="control market-search-submit">Search</button>{query&&<Link href={pageLink(1,"",extended,sort,filters)} prefetch={false} className="control">Clear</Link>}</form>

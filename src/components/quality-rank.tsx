@@ -10,12 +10,12 @@ export function QualityRankCard({data}:{data:QualityRank}){
  const test="Tested in advance on 2022–2025 and on the 11 months after: the top-ranked stocks beat the average stock. A small edge, not a promise. It ranks companies; it is not a buy or sell signal.";
  const raw=row?.raw,detail:Record<string,string|null>={growth:ratio(raw?.revenue_growth),value:raw?.pe!=null?"P/E "+raw.pe.toFixed(1):null,trend:ratio(raw?.trend_12_1)};
  return <section className="radar-overview-section" id="quality-rank" aria-label="Quality rank">
-  <div className="radar-overview-section-title"><h2>Quality rank</h2><span className="studio-chip" data-tone="positive" title={test}>Evidence: {data.tier}</span></div>
+  <h2>Quality score</h2>
   {row&&row.score!=null?<>
    <p className="quality-rank-head"><strong className="tabular-nums">{row.score}</strong><span>/100</span>
-    <small className="muted">Better than {row.score}% of {data.stocks.toLocaleString("en-US")} profitable US companies · {row.industry} · as of {day(data.asof)}</small></p>
-   <ul className="quality-rank-signals">{Object.entries(data.signalLabels).map(([key,label])=>{const v=row.signals[key];
-    return <li key={key}><span>{label}{detail[key]&&<small className="muted"> · {detail[key]}</small>}</span>{v==null?<em className="muted">Not available</em>:<span className="quality-rank-bar" title={Math.round(v*100)+" of 100 vs "+(key==="trend"?"all ranked stocks":row.industry+" peers")}><i style={{width:Math.round(v*100)+"%"}}/></span>}</li>;})}</ul>
+    <small>Better than {row.score}% of {data.stocks.toLocaleString("en-US")} profitable US companies. Updated {day(data.asof)}. <span title={test}>Evidence: {data.tier}.</span></small></p>
+   <ul className="quality-columns">{Object.entries(data.signalLabels).map(([key,label])=>{const v=row.signals[key];
+    return <li key={key} data-low={v!=null&&v<.6||undefined} title={v==null?"Not available":Math.round(v*100)+" of 100 against "+(key==="trend"?"all ranked stocks":row.industry+" companies")}><b>{v==null?"—":Math.round(v*100)}</b><span className="quality-column"><i style={{height:v==null?0:Math.round(v*100)+"%"}}/></span><span>{label}{detail[key]&&<small>{detail[key]}</small>}</span></li>;})}</ul>
    <p className="quality-rank-since text-xs"><span className="muted">Since {day(data.asof)}: </span><SinceNotes row={data.since}/>{!data.since||(!data.since.results.length&&data.since.change==null)?<span className="muted"> not measured yet</span>:null}
     <small className="muted"> · The rank updates monthly; results filed and big falls since then are shown here as notes, not sell signals.</small></p>
   </>:<p className="muted">Not ranked this month{data.reason?": "+data.reason.charAt(0).toLowerCase()+data.reason.slice(1)+".":"."} Only profitable companies priced at $5 or more and trading at least $5M a day are ranked.</p>}

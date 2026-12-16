@@ -1,4 +1,5 @@
 "use client";
+import { PageCover } from "./page-cover";
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -150,11 +151,8 @@ export function CloudSync() {
   }
 
   return (
-    <section className={styles.workspace}>
-      <header className={styles.header}>
-        <h1>Account &amp; sync</h1>
-        <span className={styles.badge}>{busy ? "Checking / working…" : account ? "Signed in" : status?.configured ? "Sign-in available" : "Local only"}</span>
-      </header>
+    <section className="d-stack d-tight">
+      <PageCover kind="good" shape="stair" title="Your account" lede="Backup, look and settings. Your research stays on this device until you choose to send it."><span className="page-cover-tag">{busy ? "Checking / working…" : account ? "Signed in" : status?.configured ? "Sign-in available" : "Local only"}</span></PageCover>
       <details className={styles.privacy}>
         <summary>What gets backed up?</summary>
         <p>Research remains on this device until you explicitly prepare and confirm an upload. Historical CSV files, indicators, strategy results, paper balances, transactions and saved screens are excluded. Both directions add missing records only; an existing value at the destination wins and is never deleted or overwritten.</p>

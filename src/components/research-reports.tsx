@@ -8,6 +8,8 @@ import { buildResearchDigest, digestSymbols, type DigestProfiles, type ResearchD
 import { usd } from "@/lib/data/format";
 import { PwaControls, notifyReportReady } from "./pwa-controls";
 import { SourceBadge } from "./source-badge";
+import type { BusinessKind } from "../lib/business-color";
+import { art } from "./page-cover";
 import styles from "./research-reports.module.css";
 
 const timestamp = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "medium", timeZone: "UTC" });
@@ -22,6 +24,10 @@ async function readSource(url: string, signal: AbortSignal): Promise<unknown> {
   } catch {
     return null;
   }
+}
+
+function Cover({ kind, art: name, href, title, note, wide }: { kind: BusinessKind; art: keyof typeof art; href: string; title: string; note: string; wide?: boolean }) {
+  return <Link href={href} prefetch={false} className={styles.cover} data-kind={kind} data-wide={wide || undefined}><span><strong>{title}</strong><small>{note}</small></span><svg viewBox="0 0 300 240" preserveAspectRatio={wide ? "xMaxYMax meet" : "xMidYMax meet"} aria-hidden="true">{art[name]}</svg></Link>;
 }
 
 export function ResearchReports({ profiles }: { profiles: DigestProfiles }) {
@@ -64,45 +70,26 @@ export function ResearchReports({ profiles }: { profiles: DigestProfiles }) {
   }
 
   return (
-    <div className={styles.page}>
-      <header className="radar-page-heading">
-        <div>
-          <p className="eyebrow">Research workspace / Evidence</p>
-          <h1 className="mt-2">Research reports</h1>
-          <p className="muted mt-2">Generate a dated, source-aware research digest on demand. Review observations, filings and missing coverage without inferring trade signals.</p>
+    <div className="d-stack">
+      <div className="d-col" style={{ gap: 28 }}>
+        <header className="d-between" style={{ alignItems: "center" }}><div className="d-col" style={{ gap: 10 }}><h1 className="d-h1">Something to read</h1><p className="d-lede">Written from SEC filings, news and price history, with every gap shown.</p></div>
+          <nav className="d-tabs" aria-label="Kind of report"><a href="#latest-session">Latest session</a><a href="#report-generator">One company</a><Link href="/methodology">How we test</Link></nav></header>
+        <div className={styles.covers}>
+          <Cover kind="tech" art="map" href="/nightly" wide title="Last night’s review: what changed and what it means" note="A private review after each New York session"/>
+          <Cover kind="energy" art="arch" href="/market-regime" title="Is the market calm or stormy?" note="How it has behaved before"/>
+          <Cover kind="money" art="stair" href="/track-record" title="Does our score work? Every result so far" note="Good months and bad ones"/>
+          <Cover kind="health" art="pill" href="/developments" title="News that could matter to a company" note="Checked against the source"/>
+          <Cover kind="media" art="wave" href="/paper-results" title="Your practice picks, and what came after" note="No real money"/>
         </div>
-        <Link href="/data-coverage" className="control">Source coverage ↗</Link>
-      </header>
-
-      <div className="studio-grid" data-layout="main-aside">
-        <AutomaticDailyReport />
-        <aside className="studio-stack">
-          <section className="panel studio-card"><h2 className="font-semibold">Session report archive</h2><p className="studio-callout">The latest saved session is displayed when available. Archive history is not inferred when the store is unavailable.</p><Link href="/nightly" className="studio-link">Open nightly review →</Link><p className="studio-meta">Private paper reviews require a locally imported, validated report.</p></section>
-          <section className="panel studio-card"><h2 className="font-semibold">Score validation</h2><p className="muted text-sm">Inspect the prospective score diagnostics and walk-forward checks before treating a research score as useful evidence.</p><Link href="/strategy-lab" className="studio-link">Open strategy lab →</Link></section>
-        </aside>
       </div>
-
-      <section className={styles.generator + " panel"} aria-labelledby="report-generator">
-        <div>
-          <div className={styles.headingRow}>
-            <p className="eyebrow">On-demand research</p>
-            <SourceBadge status={profiles.status} source={profiles.source} />
-          </div>
-          <h2 id="report-generator">Generate a research digest</h2>
-          <p className="muted">Check the latest eligible IEX trades for up to 30 public research profiles and, if selected, recent periodic SEC filings for one company.</p>
-          <p className={styles.limit}>Only the public research universe and the selected issuer are queried. No private watchlist or research notes leave your browser.</p>
-        </div>
-        <div className={styles.generatorControls}>
-          <label htmlFor="report-issuer">SEC filing spotlight</label>
-          <select className="control" id="report-issuer" value={issuer} onChange={event => setIssuer(event.target.value)} disabled={working}>
-            <option value="">Skip filing lookup</option>
-            {symbols.map(symbol => <option key={symbol} value={symbol}>{symbol} · {profiles.data?.find(profile => profile.symbol === symbol)?.name ?? symbol}</option>)}
-          </select>
-          <button className="action" type="button" onClick={generate} disabled={working}>{working ? "Checking sources…" : report ? "Refresh report" : "Generate report"} <span aria-hidden="true">↻</span></button>
-        </div>
+      <div id="latest-session"><AutomaticDailyReport/></div>
+      <section className={styles.generator + " d-block"} data-kind="shop" aria-labelledby="report-generator">
+        <div><h2 id="report-generator" className="d-h2">Want a fresh report on a company?</h2><p>We check the latest trades for up to 30 studied companies and, if you pick one, its recent SEC filings. Your watchlist and notes never leave this browser.</p></div>
+        <div className={styles.generatorControls}><label className="d-field" htmlFor="report-issuer">Company<select id="report-issuer" value={issuer} onChange={event => setIssuer(event.target.value)} disabled={working}><option value="">Prices only, no filings</option>{symbols.map(symbol => <option key={symbol} value={symbol}>{profiles.data?.find(profile => profile.symbol === symbol)?.name ?? symbol} ({symbol})</option>)}</select></label>
+          <button className="d-btn" type="button" onClick={generate} disabled={working}>{working ? "Checking sources…" : report ? "Write it again" : "Write the report"}</button></div>
       </section>
 
-      <section className={styles.stats} aria-label="Report coverage summary">
+      {(working || report) && <section className={styles.stats} aria-label="Report coverage summary">
         <div className={styles.stat + " panel"}>
           <p className={styles.statLabel}>Research profiles</p>
           <p className={styles.statValue}>{profiles.data?.length ?? 0}</p>
@@ -118,19 +105,19 @@ export function ResearchReports({ profiles }: { profiles: DigestProfiles }) {
           <p className={styles.statValue}>{report ? report.filings.rows.length : "—"}</p>
           <p className="muted">{working ? "Checking selected issuer" : report ? report.filings.issuer ? report.filings.issuer + " · " + (report.filings.rows.length ? "SEC EDGAR" : "Unavailable") : "Not requested" : "Not checked"}</p>
         </div>
-      </section>
+      </section>}
 
       <div aria-live="polite" role="status">
         {working ? <p className={styles.notice + " panel"}>Checking configured sources. Missing or failed responses remain unavailable.</p> :
           report ? <p className={styles.reportStamp}>Report generated <time dateTime={report.generatedAt}>{displayTime(report.generatedAt)}</time>. This is a point-in-time report, not a live feed.</p> :
-            <p className={styles.notice + " panel"}>No report generated yet. Select Generate report to make a bounded, manual source check.</p>}
+            null}
       </div>
 
       {report && (
         <div className={styles.reportGrid}>
           <section className={styles.evidence + " panel"} aria-labelledby="quote-evidence">
             <div className={styles.evidenceHeading}>
-              <div><p className="eyebrow">USD / Single-exchange feed</p><h2 id="quote-evidence">Price evidence</h2></div>
+              <div><h2 id="quote-evidence">Price evidence</h2></div>
               <SourceBadge status={report.market.status} source={report.market.source} />
             </div>
             <p className="muted">Source: {report.market.source}. Retrieval: {displayTime(report.market.retrievedAt)}. These are latest eligible IEX trades, not consolidated US market quotes.</p>
@@ -154,7 +141,7 @@ export function ResearchReports({ profiles }: { profiles: DigestProfiles }) {
 
           <section className={styles.evidence + " panel"} aria-labelledby="filing-evidence">
             <div className={styles.evidenceHeading}>
-              <div><p className="eyebrow">Primary issuer source</p><h2 id="filing-evidence">SEC filing spotlight</h2></div>
+              <div><h2 id="filing-evidence">SEC filing spotlight</h2></div>
               {report.filings.issuer ? <SourceBadge status={report.filings.status} source={report.filings.source} /> : <span className="badge">Not requested</span>}
             </div>
             {report.filings.issuer ? <>

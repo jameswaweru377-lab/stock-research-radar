@@ -152,7 +152,7 @@ export function ResearchBoard() {
           const total = cards.filter(card => card.stage === stage.id).length;
           return (
             <section key={stage.id} id={`lane-${stage.id}`} className={styles.lane}
-              aria-labelledby={`lane-title-${stage.id}`} data-stage={stage.id}
+              aria-labelledby={`lane-title-${stage.id}`} data-stage={stage.id} data-kind={stage.id === "inbox" ? "rest" : stage.id === "investigating" ? "shop" : stage.id === "shortlist" ? "good" : "health"}
               data-drop-target={dropStage === stage.id && dragging !== null}
               onDragOver={event => allowDrop(event, stage.id)}
               onDragLeave={event => {

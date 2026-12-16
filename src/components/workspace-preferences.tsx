@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { LunaEventPanel } from "./luna-event-panel";
 import { LunaScorecard } from "./luna-scorecard";
 import { useNewsMonitor } from "./news-monitor";
+import { themeKey } from "./theme";
 import type { PeerVerificationRun } from "../lib/studio/types";
 
 function subscribe(onChange: () => void) {
@@ -14,17 +15,17 @@ function subscribe(onChange: () => void) {
   return () => { observer.disconnect(); window.removeEventListener("storage", onChange); };
 }
 function getPreference() {
-  try { const value = localStorage.getItem("radar.theme"); return value === "light" || value === "system" ? value : "dark"; }
+  try { const value = localStorage.getItem(themeKey); return value === "dark" || value === "system" ? value : "light"; }
   catch { return document.documentElement.dataset.theme === "dark" ? "dark" : "light"; }
 }
 function select(theme: "light"|"dark"|"system") {
-    try { localStorage.setItem("radar.theme",theme); } catch {}
+    try { localStorage.setItem(themeKey,theme); } catch {}
     const root = document.documentElement;
     root.setAttribute("data-theme-preference",theme);
     root.setAttribute("data-theme",theme==="system" ? window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light" : theme);
   }
 export function WorkspacePreferences() {
-  const preference = useSyncExternalStore(subscribe,getPreference,()=>"dark");
+  const preference = useSyncExternalStore(subscribe,getPreference,()=>"light");
   return <><div className="studio-grid" data-layout="equal">
     <section className="panel studio-card"><h2 className="font-semibold">Personal display preferences</h2>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Preferred website theme">{(["light","dark","system"] as const).map(theme=><button key={theme} type="button" className={preference===theme?"action":"control"} aria-pressed={preference===theme} onClick={()=>select(theme)}>{theme==="light"?"Light":theme==="dark"?"Dark":"Use system"}</button>)}</div>
