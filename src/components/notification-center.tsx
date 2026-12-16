@@ -107,11 +107,13 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
   return (
     <div className={styles.page}>
       <header className="radar-page-heading">
-        <h1 className="sr-only">{settings ? "Notification settings" : "Notifications"}</h1>
+        <div>
+        <h1>{settings ? "Notification settings" : "Notifications"}</h1>
         <p className="muted">{settings ? "Choose which alerts you get and where they are sent." : totalUnread > 0 ? `${totalUnread} unread` : "Everything is read."}</p>
+        </div>
         {settings ? <Link className="control" href="/notifications">Back to notifications</Link> : <div className="flex flex-wrap gap-2">
           <button type="button" className="control" onClick={markAll} disabled={totalUnread === 0}>Mark all read</button>
-          <Link className="control" href="/notifications/settings" aria-label="Notification settings" title="Notification settings">⚙ Settings</Link>
+          <Link className="control" href="/notifications/settings" aria-label="Notification settings" title="Notification settings">Settings</Link>
         </div>}
       </header>
       {!editable && !settings && (

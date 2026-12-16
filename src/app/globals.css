@@ -4,7 +4,8 @@
   font-family: Inter;
   src: url("/fonts/InterVariable.woff2") format("woff2");
   font-style: normal;
-  font-weight: 100 900;
+  /* Capped: requests above 600 render at 600, so nothing on the site shouts. */
+  font-weight: 100 600;
   font-display: swap;
 }
 
@@ -90,11 +91,9 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .wrap { width: min(calc(100% - 1.5rem), var(--workspace-width)); margin-inline: auto; }
 .muted { color: var(--sub); }
 .eyebrow {
-  color: var(--accent);
-  font-weight: 720;
-  letter-spacing: .09em;
-  font-size: .69rem;
-  text-transform: uppercase;
+  color: var(--sub);
+  font-weight: 500;
+  font-size: .75rem;
 }
 .panel {
   min-width: 0;
@@ -589,9 +588,9 @@ body {
 }
 :root[data-theme="dark"] .control,
 :root[data-theme="dark"] .radar-search {
-  background: #080808;
-  border-color: #333333;
-  color: #f5f5f5;
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
 }
 :root[data-theme="dark"] .badge {
   background: #171717;
@@ -627,8 +626,6 @@ body {
 @media(max-width:999px){.sage-shell{display:block;}.sage-sidebar{display:none;}}
 
 /* Approved Radar design system */
-:root:not([data-theme="dark"]){--bg:#f8f9fa;--panel:#fff;--surface:#f1f3f4;--soft:#f7f8f8;--ink:#18181b;--sub:#52525b;--line:#dedee2;--accent:#08783c;--accent-tint:#e5f5eb;--shadow:none;}
-:root[data-theme="dark"]{--bg:#09090b;--panel:#141416;--surface:#1b1b1e;--soft:#18181b;--line:#303035;--ink:#f4f4f5;--sub:#b4b4bb;--accent:#32df78;--accent-tint:#10291c;}
 :root body,:root[data-theme="dark"] body{background:var(--bg);background-image:none;color:var(--ink);}
 :root .radar-topbar,:root[data-theme="dark"] .radar-topbar{background:var(--bg);box-shadow:none;border-bottom:1px solid var(--line);}
 .radar-main.wrap{width:100%;max-width:1800px;padding-inline:clamp(12px,1.6vw,28px);padding-top:16px;}

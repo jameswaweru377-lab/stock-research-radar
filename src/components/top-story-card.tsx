@@ -17,13 +17,13 @@ function useTopStory(){
  },[key]);
  return story;
 }
-/** The Overview status card: the most important company headline of the day, or the plain market status when there is none. */
-export function TopStoryBody({badge,open,hours,fallback}:{badge:string;open:boolean;hours:string;fallback:ReactNode}){
+/** The most important company headline of the day. */
+export function TopStoryBody({fallback}:{fallback:ReactNode}){
  const story=useTopStory(),quote=useSessionQuotes(story?[story.symbol]:[],60_000)[story?.symbol??""];
  const [now]=useState(()=>Date.now());
  const move=quote?.changePercent;
  return <div className="top-story">
-  <h2>{story?"Top story today":"U.S. Market Status"} <span data-open={open} title={"Typical regular session: "+hours}>{badge}</span></h2>
+  <h2>Top story today</h2>
   {story?<>
    <p className="top-story-headline">{story.url?<a href={story.url} target="_blank" rel="noreferrer">{story.headline}</a>:story.headline}</p>
    <small className="top-story-meta"><Link href={"/stocks/"+encodeURIComponent(story.symbol)} className="top-story-symbol">{story.symbol}</Link><b>{story.label}</b>{typeof move==="number"&&Number.isFinite(move)&&<em data-tone={move>0?"up":move<0?"down":undefined}>{(move>0?"+":"")+move.toFixed(2)+"% today"}</em>}<span>{story.source} · {ago(story.publishedAt,now)}</span></small>

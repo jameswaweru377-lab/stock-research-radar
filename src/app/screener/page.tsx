@@ -5,7 +5,7 @@ import { FullResearchShortlist } from "@/components/studio-dashboard";
 import { marketSessionOpen } from "@/lib/studio/market-session";
 import { getPreset, getView, presets } from "@/lib/studio/market-screener";
 
-export const metadata: Metadata = { title: "Stock Screener" };
+export const metadata: Metadata = { title: "Stock screener" };
 export const dynamic = "force-dynamic";
 
 /** Screens run over every listed US company in the daily snapshot, joined to SEC annual
@@ -32,10 +32,10 @@ export default async function ScreenerPage({ searchParams }: { searchParams: Pro
   if (query) redirect("/discover?q=" + encodeURIComponent(query));
   return <div className="space-y-4">
     <section className="panel terminal-content-card space-y-3" aria-labelledby="screener-title">
-      <h1 id="screener-title" className="font-semibold">Stock Screener</h1>
+      <h1 id="screener-title" className="font-semibold">Stock screener</h1>
       <p className="muted text-sm">Every listed US company, using the last completed session from Alpaca SIP and each company&apos;s latest annual SEC filing. Blank cells mean the evidence is missing.</p>
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {screens.map(({ key, detail }) => <li key={key}><Link className="control block h-full" prefetch={false} href={href(key)}>
+        {screens.map(({ key, detail }) => <li key={key}><Link className="control screen-preset h-full" prefetch={false} href={href(key)}>
           <strong>{getPreset(key).label}</strong><span className="muted block text-sm">{detail} · {getView(getPreset(key).preferred ?? "overview").label} view</span>
         </Link></li>)}
       </ul>

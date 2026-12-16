@@ -9,6 +9,9 @@ export function marketSessionOpen(now:Date):boolean{
  return Number(p.year)>=2026&&Number(p.year)<=2028&&!['Sat','Sun'].includes(p.weekday)&&!holidays.has(date)&&minute>=570&&minute<(early.has(date)?780:960);
 }
 
+/** Regular-session closing time in New York, 13:00 on published early-close days. */
+export const regularCloseTime=(date:string)=>early.has(date)?"13:00":"16:00";
+
 /** New York session dates, including exchange holidays and weekends. */
 export function marketSessionDate(now:Date):string|null{
  if(!Number.isFinite(now.valueOf()))return null;

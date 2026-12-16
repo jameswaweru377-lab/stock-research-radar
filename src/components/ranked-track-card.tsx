@@ -7,7 +7,7 @@ const Pct=({v}:{v:number|null|undefined})=><span className={tone(v)}>{pct(v)}</s
 
 /** Live track record: what the Ranked top 20 has actually done since the record started, after costs, vs SPY. */
 export function RankedTrackCard({view}:{view:RankedTrackView|null}){
- if(!view)return <section className="ranked-track muted text-xs" aria-label="Live track record"><b>Live track record</b> · starting with the 30 Nov 2026 ranking. The first figures appear after the next completed trading day.</section>;
+ if(!view)return <section className="ranked-track muted text-xs" aria-label="Live track record"><b>Live track record</b>Starts with the 30 Nov 2026 ranking. The first figures appear after the next completed trading day.</section>;
  const {track,totals}=view,cur=track.current,mtd=cur.mtd;
  return <section className="ranked-track" aria-label="Live track record" title={track.method}>
   <h2 className="text-sm"><b>Live track record</b> <span className="muted text-xs">· paper portfolio of the top 20, started {day(track.startedAt)} · after trading costs · not a test, real results as they happen</span></h2>

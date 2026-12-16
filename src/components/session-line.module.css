@@ -1,0 +1,12 @@
+.session { min-width: 0; width: 100%; }
+.session p { display: flex; justify-content: space-between; gap: 16px; margin: 0 0 12px; font-size: 14px; line-height: 20px; }
+.session strong { font-weight: 500; color: var(--ink); }
+.session p span { color: var(--sub); white-space: nowrap; }
+.track { position: relative; height: 4px; border-radius: 2px; background: var(--line); }
+.regular { position: absolute; inset-block: 0; border-radius: 2px; background: var(--sub); }
+.session[data-state="regular"] .regular { background: var(--accent); }
+.now { position: absolute; top: -4px; width: 2px; height: 12px; margin-left: -1px; border-radius: 1px; background: var(--ink); box-shadow: 0 0 0 2px var(--bg); }
+.ticks { position: relative; height: 16px; margin-top: 8px; font-size: 12px; line-height: 16px; color: var(--sub); font-variant-numeric: tabular-nums; }
+.ticks span { position: absolute; transform: translateX(-50%); }
+.ticks span:first-child { transform: none; }
+.ticks span:last-child { transform: translateX(-100%); }

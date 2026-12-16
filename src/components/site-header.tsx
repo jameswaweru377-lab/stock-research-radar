@@ -86,7 +86,7 @@ export function SiteHeader() {
           </Link>
           <span className="radar-brand-note">Personal US Stocks Research</span>
           <div className="radar-utilities">
-            <button ref={searchTrigger} type="button" className="radar-icon-button" aria-label="Search stocks" title="Search stocks" onClick={openSearch}><RadarIcon name="search" /><span className="sage-search-label">Search symbol, company, or keyword…</span><kbd className="mover-search-shortcut">Ctrl + K</kbd></button>
+            <button ref={searchTrigger} type="button" className="radar-icon-button" aria-label="Search stocks" title="Search stocks" onClick={openSearch}><RadarIcon name="search" /><span className="sage-search-label">Search stocks and companies</span><kbd className="mover-search-shortcut">Ctrl + K</kbd></button>
             <dialog ref={searchDialog} aria-label="Search stocks" onClose={() => searchTrigger.current?.focus()} className="m-auto w-[min(92vw,32rem)] rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4 text-[var(--ink)] backdrop:bg-black/50">
               <div className="mb-3 flex items-center justify-between"><strong>Search stocks</strong><button type="button" className="radar-icon-button" aria-label="Close search" onClick={() => searchDialog.current?.close()}><RadarIcon name="close" /></button></div>
               <form action="/screener" role="search" className="flex gap-2" onSubmit={() => searchDialog.current?.close()}>

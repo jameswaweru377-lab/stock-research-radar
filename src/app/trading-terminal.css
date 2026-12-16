@@ -1,21 +1,23 @@
 /* Stock Research Radar trading-terminal visual system.
    Presentation-only overrides. Financial providers and calculations remain untouched. */
+/* The one palette. Every page inherits it; do not redefine these per route. */
 :root {
-  --bg:#ffffff; --canvas-glow:#ffffff; --canvas-moss:#ffffff;
-  --panel:#ffffff; --surface:#edf3f9; --soft:#f5f8fc;
-  --ink:#10243a; --sub:#63768d; --line:#dce5ef;
-  --accent:#1769c2; --accent-tint:#e4efff; --dark:#17395d;
-  --green:#087b52; --gold:#a56a13; --terracotta:#b33c45;
-  --action:#1769c2; --action-ink:#fff; --shadow:none;
+  --bg:#fafafa; --canvas-glow:#fafafa; --canvas-moss:#fafafa;
+  --panel:#ffffff; --surface:#ebebed; --soft:#f6f6f7; --side:#f4f4f5;
+  --ink:#171717; --sub:#5c5c61; --muted:#5c5c61; --line:#e4e4e7;
+  --accent:#0b7a5f; --accent-tint:#e3f1ed; --dark:#171717;
+  --green:#12803c; --gold:#8a5a10; --terracotta:#c4282d; --red:var(--terracotta);
+  --studio-positive:var(--green); --studio-negative:var(--terracotta);
+  --action:#171717; --action-ink:#ffffff; --shadow:none;
 }
 :root[data-theme="dark"] {
   color-scheme:dark;
-  --bg:#06111b; --canvas-glow:#06111b; --canvas-moss:#06111b;
-  --panel:#091520; --surface:#101f2d; --soft:#0b1824;
-  --ink:#edf4fc; --sub:#8fa4bb; --line:#192a38;
-  --accent:#55aaff; --accent-tint:#102f4c; --dark:#143858;
-  --green:#00d68a; --gold:#f0bd62; --terracotta:#ff5968;
-  --action:#1769b3; --action-ink:#fff; --shadow:none;
+  --bg:#141415; --canvas-glow:#141415; --canvas-moss:#141415;
+  --panel:#1b1b1d; --surface:#272729; --soft:#1f1f21; --side:#0f0f10;
+  --ink:#ededed; --sub:#a1a1a6; --muted:#a1a1a6; --line:#2d2d30;
+  --accent:#35c9a5; --accent-tint:#1b302b; --dark:#272729;
+  --green:#4cc38a; --gold:#d9b25f; --terracotta:#f0666b; --red:var(--terracotta);
+  --action:#ededed; --action-ink:#171717; --shadow:none;
 }
 html,body { background:var(--bg); color:var(--ink); }
 body { font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
@@ -23,25 +25,24 @@ body { font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
 .terminal-sidebar {
   position:fixed; inset:0 auto 0 0; z-index:60; width:216px;
   display:flex; flex-direction:column; gap:13px; padding:22px 15px 16px;
-  background:#0a1622; color:#dce8f5; border-right:1px solid #142b40;
+  background:var(--side); color:var(--ink); border-right:1px solid var(--line);
 }
-:root[data-theme="light"] .terminal-sidebar { background:#102b46; color:#edf5ff; }
-.terminal-brand { display:flex; align-items:center; gap:11px; padding:2px 9px 15px; color:#f4f8fd; text-decoration:none; }
-.terminal-brand-mark { display:grid; place-items:center; width:32px; height:32px; color:#58b5ff; }
+.terminal-brand { display:flex; align-items:center; gap:11px; padding:2px 9px 15px; color:var(--ink); text-decoration:none; }
+.terminal-brand-mark { display:grid; place-items:center; width:32px; height:32px; color:var(--accent); }
 .terminal-brand-mark svg { width:32px; height:32px; }
-.terminal-brand-name { font-size:15px; line-height:1.15; font-weight:760; letter-spacing:-.035em; }
+.terminal-brand-name { font-size:15px; line-height:1.15; font-weight:600; }
 .terminal-nav { display:grid; gap:5px; }
 .terminal-nav a,.terminal-settings-link {
   display:flex; align-items:center; gap:12px; min-height:42px; padding:0 11px;
-  border-radius:7px; color:#b8c8d9; text-decoration:none; font-size:13px; font-weight:570;
+  border-radius:8px; color:var(--sub); text-decoration:none; font-size:14px; font-weight:400;
   transition:background .15s,color .15s;
 }
-.terminal-nav a:hover,.terminal-settings-link:hover { background:#122d46; color:#fff; }
-.terminal-nav a[aria-current="page"] { background:#153b5d; color:#fff; box-shadow:none; }
+.terminal-nav a:hover,.terminal-settings-link:hover { background:var(--surface); color:var(--ink); }
+.terminal-nav a[aria-current="page"] { background:var(--surface); color:var(--ink); font-weight:500; }
 .terminal-nav svg,.terminal-settings-link svg { width:18px; height:18px; flex:0 0 18px; }
 .terminal-nav-label { white-space:nowrap; }
 .terminal-sidebar-spacer { flex:1; }
-.terminal-sidebar-footer { border-top:1px solid #193149; padding-top:12px; }
+.terminal-sidebar-footer { border-top:1px solid var(--line); padding-top:12px; }
 .terminal-sidebar-footer .terminal-settings-link { width:100%; }
 .sage-content { min-width:0; margin-left:216px; min-height:100vh; display:flex; flex-direction:column; }
 .radar-topbar { position:sticky; top:0; z-index:45; background:color-mix(in srgb,var(--bg) 94%,transparent); border:0; border-bottom:1px solid var(--line); box-shadow:none; backdrop-filter:blur(16px); }
@@ -71,7 +72,7 @@ body { font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
 .studio-subnav a { border-radius:0; padding:10px 2px; }
 .studio-subnav a[aria-current="page"] { color:var(--accent); background:transparent; box-shadow:inset 0 -2px var(--accent); }
 .radar-page-heading h1,.studio-page h1 { letter-spacing:-.035em; }
-.eyebrow { color:var(--accent); }
+.eyebrow { color:var(--sub); }
 .badge { border-radius:5px; }
 :root[data-theme="dark"] .badge[data-status="ok"] { color:#00d68a; background:#0c3028; }
 :root[data-theme="dark"] .badge[data-status="demo"],:root[data-theme="dark"] .badge[data-status="stale"] { color:#f0bd62; background:#342a18; }
@@ -153,27 +154,24 @@ body { font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
 .terminal-observation-time { color:var(--sub); }
 
 /* Markets, Movers, Momentum and Watchlist share the same terminal table language. */
-.studio-page-content .panel { padding:0; }
-.studio-page-content .panel > :first-child { border-radius:8px 8px 0 0; }
+:where(.studio-page-content) :where(.panel,.studio-card) { padding:20px; }
+:where(.studio-page-content) :where(.panel:is(.overflow-hidden,.overflow-x-auto,.studio-scroll)) { padding:0; }
 .studio-page-content .data-table { min-width:780px; }
 .radar-main [class*="board"] { border:0!important; border-radius:8px!important; box-shadow:none!important; }
 .studio-page-content .data-table :is(th,td) { padding:10px 12px; }
 .studio-page-content .data-table tbody tr:nth-child(even) { background:color-mix(in srgb,var(--surface) 35%,transparent); }
 .studio-page-content .data-table tbody tr:hover { background:var(--accent-tint); }
-.studio-page-content .studio-card { padding:14px 16px; }
 .studio-page-content .studio-stat-grid { border:0; border-radius:0; background:var(--line); gap:1px; }
 .studio-page-content .studio-stat-grid > div { background:var(--panel); }
 .studio-page-content .studio-empty { border:0; background:var(--soft); }
 .studio-page-content .market-movers-table { min-width:720px; }
 .studio-page-content .radar-redesign-page { gap:12px; }
 .studio-page-content .radar-redesign-page > header { padding-bottom:10px; border-bottom:1px solid var(--line); }
-.studio-page-content .radar-redesign-page > header h1 { font-size:26px; font-weight:700; }
 .studio-page-content .radar-redesign-page > header p { max-width:unset; }
 .studio-page-content .market-movers-table th,.studio-page-content .market-movers-table td { padding:9px 6px; }
 @media (min-width:1025px) { .studio-page-content .market-movers-table :is(th,td) { padding-inline:4px; font-size:.68rem; } .studio-page-content .market-movers-table :is(th,td):nth-child(2) { padding-inline-start:8px; } }
 .studio-page-content .studio-grid { grid-template-columns:minmax(0,1fr); }
 .studio-page-content .studio-grid > .studio-stack { gap:0; }
-.studio-page-content .studio-grid .studio-card { padding:12px 0; border-bottom:1px solid var(--line); }
 .studio-page-content .studio-grid .data-table { min-width:760px; }
 .studio-page-content .studio-grid .studio-meta { font-size:11px; }
 @media(max-width:1100px) {
@@ -186,7 +184,7 @@ body { font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
   .sage-content { margin-left:84px; }
 }
 @media(max-width:760px) {
-  .terminal-sidebar { inset:auto 0 0; width:100%; height:62px; flex-direction:row; justify-content:center; padding:6px 8px; border-right:0; border-top:1px solid #193149; }
+  .terminal-sidebar { inset:auto 0 0; width:100%; height:62px; flex-direction:row; justify-content:center; padding:6px 8px; border-right:0; border-top:1px solid var(--line); }
   .terminal-brand,.terminal-sidebar-spacer,.terminal-sidebar-footer { display:none; }
   .terminal-nav { width:100%; display:flex; justify-content:space-around; gap:2px; }
   .terminal-nav a { width:auto; min-width:48px; min-height:48px; flex:1; flex-direction:column; justify-content:center; gap:2px; padding:3px; font-size:9px; }
@@ -202,19 +200,13 @@ body { font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
 }
 
 /* A single toolbar and shared table surfaces for the trading pages. */
-.radar-shell .studio-page {
+.radar-shell .studio-page,:root[data-theme="dark"] .radar-shell .studio-page {
   --panel:inherit;
   --surface:inherit;
   --soft:inherit;
   --line:inherit;
   --studio-positive:var(--green);
   --studio-negative:var(--terracotta);
-}
-:root[data-theme="dark"] .radar-shell .studio-page {
-  --panel:#091520;
-  --surface:#101f2d;
-  --soft:#0b1824;
-  --line:#192a38;
 }
 .radar-shell .radar-topbar-inner.wrap {
   max-width:none;
@@ -296,7 +288,6 @@ body { font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
 .terminal-research-details { padding:8px 12px; border-bottom:1px solid var(--line); }
 .terminal-research-details summary { cursor:pointer; font-size:12px; }
 .studio-page-content .terminal-momentum .terminal-tab-strip { border-radius:0; }
-.radar-shell[data-terminal-page="Watchlist"] .studio-page-content .studio-grid .studio-card { padding-block:8px; }
 .radar-shell[data-terminal-page="Market Movers"] .studio-stat-grid { margin-block:6px; }
 @media(max-width:1250px) {
   .radar-shell [data-terminal-investment-grid] > [data-terminal-market-overview],
@@ -396,8 +387,8 @@ body { font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
   justify-content: center;
   align-self: flex-end;
 }
-.terminal-sidebar-toggle:hover { background: #153b5d; }
-.terminal-sidebar-toggle:focus-visible { outline: 2px solid #58b5ff; outline-offset: 2px; }
+.terminal-sidebar-toggle:hover { background: var(--surface); }
+.terminal-sidebar-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (min-width: 1101px) {
   .terminal-sidebar-toggle {
     display: flex;
@@ -407,7 +398,7 @@ body { font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
     transform: translateY(-50%);
     width: 24px;
     border-radius: 6px 0 0 6px;
-    background: #153b5d;
+    background: var(--surface);
   }
   [data-sidebar-collapsed="true"] .terminal-sidebar { width: 76px; align-items: center; padding-inline: 8px; }
   [data-sidebar-collapsed="true"] .terminal-brand { padding-inline: 0; }
@@ -765,13 +756,13 @@ details.terminal-content-card { display: block; }
  .terminal-nav-mobile { display:flex; }
  .terminal-nav-mobile > :is(a,.terminal-mobile-more) { flex:1 1 0; min-width:0; }
  .terminal-mobile-more { position:relative; }
- .terminal-mobile-more > summary { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:2px; min-height:48px; border-radius:7px; color:#b8c8d9; font-size:9px; cursor:pointer; list-style:none; }
+ .terminal-mobile-more > summary { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:2px; min-height:48px; border-radius:7px; color:var(--sub); font-size:9px; cursor:pointer; list-style:none; }
  .terminal-mobile-more > summary::-webkit-details-marker { display:none; }
- .terminal-mobile-more > summary[data-active="true"],.terminal-mobile-more[open] > summary { background:#153b5d; color:#fff; }
+ .terminal-mobile-more > summary[data-active="true"],.terminal-mobile-more[open] > summary { background:var(--surface); color:var(--ink); }
  .terminal-mobile-more-links { position:absolute; right:0; bottom:calc(100% + 8px); width:max-content; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:4px; }
  .terminal-mobile-more-links a { flex-direction:row; gap:8px; padding-inline:12px; color:var(--ink); }
  .terminal-mobile-more-links .terminal-nav-label { font-size:12px; }
- .terminal-mobile-more-links a[aria-current="page"],.terminal-mobile-more-links a:hover { color:#fff; }
+ .terminal-mobile-more-links a[aria-current="page"],.terminal-mobile-more-links a:hover { color:var(--ink); }
 }
 
 

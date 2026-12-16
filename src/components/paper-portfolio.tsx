@@ -217,9 +217,8 @@ export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
     <div className={styles.page}>
       <header className={styles.heading}>
         <div>
-          <p className="eyebrow">Simulation workspace · USD</p>
           <h1>Paper portfolio</h1>
-          <p className="muted">Practice the mechanics of cash-funded, long-only portfolios using verified current-session IEX quotes and explicit simulated approvals.</p>
+          <p className="muted">Practise building a long-only US portfolio with virtual dollars and verified IEX prices. You approve every simulated order.</p>
         </div>
         <div className="flex flex-wrap gap-2"><span className="studio-chip" data-tone="warning">Live trading disabled</span><span className="studio-chip" data-tone="info">Long-only</span><span className="studio-chip" data-tone="info">{paperLimits.drawdownPercent}% drawdown threshold</span></div>
       </header>
@@ -241,13 +240,12 @@ export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
       {read.status === "empty" && (
         <section className={styles.startCard} aria-labelledby="initialize">
           <div>
-            <p className="eyebrow">Start with virtual cash</p>
-            <h2 id="initialize">Initialize your simulation</h2>
-            <p className="muted">Choose a hypothetical starting balance between $0.01 and $1,000,000. This initializes a new local ledger, not a deposit or transfer.</p>
+            <h2 id="initialize">Start with virtual cash</h2>
+            <p className="muted">Choose a starting balance between $0.01 and $1,000,000. Nothing is deposited or transferred.</p>
           </div>
           <form onSubmit={startLedger} className={styles.initForm}>
             <label className={styles.field}>Virtual starting cash (USD)<input className="control" inputMode="decimal" value={startingCash} onChange={e => setStartingCash(e.target.value)} maxLength={12} required /></label>
-            <button className="action" type="submit">Initialize virtual cash</button>
+            <button className="action" type="submit">Start paper portfolio</button>
           </form>
         </section>
       )}

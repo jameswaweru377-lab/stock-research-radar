@@ -136,7 +136,6 @@ export function NightlyReview() {
 
       {!report && (
         <section className={styles.empty + " panel"} aria-labelledby="no-review">
-          <div className={styles.emptyIcon} aria-hidden="true">◷</div>
           <div>
             <p className="eyebrow">No evidence yet</p>
             <h2 id="no-review">{read.status === "loading" ? "Checking local review" : "Review unavailable"}</h2>
