@@ -3,7 +3,7 @@ import type {Env} from "./snapshot";
 import {fetchSecFundamentals,type SecFundamentalsFile} from "../../src/lib/market/sec-fundamentals";
 import {runDataCheck,type AiBinding} from "../../src/lib/market/sec-data-check";
 
-const schema="2",key="fundamentals/sec-frames-v1.json",maxSize=12*1024*1024,week=7*86400000,retryAfter=6*3600000;
+const schema="3",key="fundamentals/sec-frames-v1.json",maxSize=12*1024*1024,week=7*86400000,retryAfter=6*3600000;
 const sleep=(ms:number)=>new Promise<void>(r=>setTimeout(r,ms));
 let memo:{etag:string;file:SecFundamentalsFile}|undefined,lastFailure=0;
 
@@ -24,7 +24,7 @@ export async function refreshFundamentals(env:Env,bucket:SnapshotBucket,now:Date
  const agent=env.SEC_USER_AGENT?.trim();if(!agent||!/@/.test(agent))return null;
  const head=await bucket.head(key);
  const fetchedAt=Date.parse(head?.customMetadata?.fetchedAt??"");
- // A file written before dividends and quarters existed is refreshed on the next run.
+ // A file written before the current schema (dividends, quarters, share-class marks) is refreshed on the next run.
  if(Number.isFinite(fetchedAt)&&now.valueOf()-fetchedAt<week&&head?.customMetadata?.schema===schema)return null;
  if(now.valueOf()-lastFailure<retryAfter)return null;
  try{

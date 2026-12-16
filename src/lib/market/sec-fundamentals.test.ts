@@ -84,6 +84,25 @@ describe("SEC fundamentals", () => {
     expect(out.AAA).toMatchObject({ dividendsPerShare: 0.5, dividendsPaid: 9, quarterRevenue: null });
     expect(out.BBB).toMatchObject({ dividendsPerShare: null, dividendsPaid: 3, quarterRevenue: 70, quarterNetIncomePrior: 4 });
   });
+  it("marks later tickers of the same filer and leaves their price-based figures blank", () => {
+    const frame = (entries: [number, number][]) => new Map(entries);
+    // SEC lists the common share first; the preferred share of the same filer follows.
+    const out = buildFundamentals({ BANK: 7, BANKP: 7, SOLO: 8 }, {
+      year: 2025, current: { NetIncomeLoss: frame([[7, 2000], [8, 50]]), WeightedAverageNumberOfDilutedSharesOutstanding: frame([[7, 100], [8, 10]]) },
+      prior: {}, balance: {}, dividends: { CommonStockDividendsPerShareDeclared: frame([[7, 4]]) },
+    });
+    expect(out.BANK.otherClass).toBeUndefined();
+    expect(out.SOLO.otherClass).toBeUndefined();
+    expect(out.BANKP.otherClass).toBe(true);
+    const common = screenFundamentals(out.BANK, "CY2025", 200)!, preferred = screenFundamentals(out.BANKP, "CY2025", 20)!;
+    expect(common).toMatchObject({ marketCap: 20000, pe: 10, dividendYield: 2 });
+    expect(preferred).toMatchObject({ marketCap: null, pe: null, ps: null, pfcf: null, dividendYield: null, netIncome: 2000 });
+  });
+  it("leaves a P/E under 1 blank as a likely unit slip", () => {
+    // Net income of 3,000 against a market value of 100: earnings above the whole company's value.
+    expect(screenFundamentals(facts({ netIncome: 3000, dilutedShares: 10 }), "CY2025", 10)).toMatchObject({ marketCap: 100, pe: null });
+    expect(screenFundamentals(facts({ netIncome: 100, dilutedShares: 10 }), "CY2025", 10)).toMatchObject({ pe: 1 });
+  });
   it("fails instead of publishing a half-empty file", async () => {
     const fetcher = (async (url: string) => url.endsWith("company_tickers.json")
       ? Response.json(Object.fromEntries(Array.from({ length: 1200 }, (_, i) => [String(i), { cik_str: i + 1, ticker: "T" + i }])))
