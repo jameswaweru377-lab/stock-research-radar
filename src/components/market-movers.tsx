@@ -18,7 +18,7 @@ import {formatSessionChange} from "../lib/market/display-session-change";
 import {DismissibleDetails} from "./dismissible-details";
 import { CompanyLogo } from "./company-logo";
 import { marketSessionState } from "../lib/studio/market-session";
-import { useMoveShapes } from "./use-move-shapes";
+import { useMoveShapesReading } from "./use-move-shapes";
 import { moverWindows, type MoverWindow } from "../lib/market/mover-windows";
 import type { MarketMover, MarketMoversResult } from "../lib/market/alpaca-movers";
 
@@ -133,7 +133,7 @@ function FlashOnChange({value}:{value:number}){
 const riskLevel=(kind:string)=>kind==="data"||kind==="delisting"?3:kind==="reverse-split"||kind==="sale"||kind==="few-shares"||kind==="loss"?2:1;
 export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selectedSymbol, onSelect, spyChange, whyTags }: { whyTags?: Record<string,WhyTag>; spyChange?: number | null; title: string; rows: MarketMover[]; feed: "IEX" | "SIP"; windowAsOf?: string; windowFeed?: string; selectedSymbol?: string; onSelect?: (symbol:string)=>void }) {
   const { format, currency, rate } = useCurrency();
-  const shapes = useMoveShapes();
+  const { shapes, waiting: shapesWaiting } = useMoveShapesReading();
   const savedSymbols=useWatchlist();
   const [watchlistMessage,setWatchlistMessage]=useState("");
   const shortMoney=(value:number)=>currency!=="KES"?"$"+compact(value):rate?"KSh "+compact(value*rate.rate):format(value);
@@ -154,6 +154,7 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
       <h2 className="font-semibold text-sm">{title}</h2>
       {windowAsOf && <span className="muted text-xs">Windows · {windowFeed==="iex"?"Live":windowFeed==="boats"?"Delayed overnight":"15-min delayed"} · {readableAsOf(windowAsOf)}</span>}
     </div>
+    {shapesWaiting&&rows.length>0&&<p className="muted text-xs mover-shape-wait" role="status" style={{margin:0,padding:"6px 16px"}}>Steady / Choppy / Spike / Faded tags start about 45 minutes after the open: they need 30 minutes of trading and the data is 15 minutes delayed.</p>}
     {rows.length ? <div className="studio-scroll" role="region" aria-label={title + " table"} tabIndex={0}>
       <table className="data-table market-movers-table text-xs">
         <thead><tr><th scope="col">#</th>{header("symbol","Company")}{header("price","Price")}{header("move","Move","","Session change from the ranking feed’s previous close")}
