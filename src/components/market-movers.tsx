@@ -320,7 +320,7 @@ export function MarketMovers() {
 
 const whyText=(tag:WhyTag|undefined,row:MarketMover)=>{
   const filing=row.facts?.risk?.recent?.[0],news=row.facts?.news?.status==="ok"?row.facts.news.links[0]:undefined;
-  return news?.title??(filing?"New SEC filing: "+filing.label:tag&&tag.kind!=="unknown"?tag.label:"No clear reason found");
+  return news?.title??(filing?"New SEC filing: "+filing.label:tag?.kind==="news"?tag.detail.replace(/ \([^()]*UTC\).*$/,""):tag?.kind==="sec"?tag.detail:"No clear reason found");
 };
 /** The five biggest falls and rises, side by side. Bar length follows the size of the move. */
 export function MoverSides({gainers,losers,whyTags={},loading=false,selected,onSelect}:{gainers:MarketMover[];losers:MarketMover[];whyTags?:Record<string,WhyTag>;loading?:boolean;selected?:string|null;onSelect:(symbol:string)=>void}){

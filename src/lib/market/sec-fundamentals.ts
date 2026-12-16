@@ -86,13 +86,20 @@ const ratio=(a:number|null,b:number|null,scale=1)=>a!==null&&b!==null&&b>0?round
 /** A yield above this is almost always a special payout, a split after the filing or a unit slip. */
 export const MAX_DIVIDEND_YIELD=40;
 const growth=(now:number|null|undefined,before:number|null|undefined)=>now!=null&&before!=null&&before>0?round((now/before-1)*100):null;
+/** SEC share counts are in ordinary shares. A depositary receipt, preferred share, note or unit trades at a price for
+ * something else, so multiplying the two gives a nonsense company size (Nomura once showed as $24,755 trillion). */
+export const pricedPerShare=(name:string)=>!/depositary|\bAD[RS]s?\b|preferred|\bnotes?\b|\bdebentures?\b|\bunits?\b|\bwarrants?\b|\brights?\b/i.test(name);
+/** Share counts filed in the wrong unit show up as a size far beyond both the assets and the equity of the company. */
+const implausible=(cap:number,f:SecFundamentals)=>f.assets!==null&&f.assets>0&&cap/f.assets>40&&f.equity!==null&&f.equity>0&&cap/f.equity>300;
 /** Derive margins, growth and valuation. A multiple is only shown when its base is positive:
  * a P/E on a loss or a ratio on negative equity is not meaningful, so it stays unavailable. */
-export function screenFundamentals(f:SecFundamentals|undefined,fiscalYear:string,price:number|null,quarter:string|null=null):ScreenFundamentals|undefined{
+export function screenFundamentals(f:SecFundamentals|undefined,fiscalYear:string,filedPrice:number|null,quarter:string|null=null,name=""):ScreenFundamentals|undefined{
  if(!f)return undefined;
  // Free cash flow needs both parts: a missing capital-spending fact is not zero.
  const fcf=f.operatingCashFlow!==null&&f.capex!==null?f.operatingCashFlow-f.capex:null;
- const cap=price!==null&&price>0&&f.dilutedShares!==null&&f.dilutedShares>0?Math.round(price*f.dilutedShares):null;
+ const price=pricedPerShare(name)?filedPrice:null;
+ const size=price!==null&&price>0&&f.dilutedShares!==null&&f.dilutedShares>0?Math.round(price*f.dilutedShares):null;
+ const cap=size!==null&&implausible(size,f)?null:size;
  const positive=(n:number|null)=>n!==null&&n>0?n:null;
  return {
   fiscalYear,revenue:f.revenue,netIncome:f.netIncome,freeCashFlow:fcf,

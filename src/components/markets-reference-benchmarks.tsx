@@ -13,7 +13,7 @@ const tone = (n: number | null | undefined) => n == null || n === 0 ? "" : n > 0
 
 /** A headline made only from the figures on the map. */
 export function marketHeadline(groups: readonly MapGroup[]): string {
-  const known = groups.filter(group => group.change !== null).sort((a, b) => b.change! - a.change!), best = known[0], worst = known.at(-1);
+  const known = groups.filter(group => group.change !== null && group.kind !== "rest").sort((a, b) => b.change! - a.change!), best = known[0], worst = known.at(-1);
   if (!best || !worst || best === worst) return "Markets";
   const name = (group: MapGroup) => businessKinds[group.kind], lower = (group: MapGroup) => name(group).toLowerCase();
   if (worst.change! >= 0) return `${name(best)} leads a rising market`;
@@ -34,7 +34,7 @@ export async function MarketsTop({ map, initialTime }: { map: MarketMapData | nu
   return <><div className="d-col" style={{ gap: 24 }}>
     <MarketsReferenceHeading initialTime={initialTime} title={marketHeadline(map?.groups ?? [])}/>
     <CompanyMap data={map}/>
-    {map && <p className="d-note">The 30 biggest US companies at the close on {new Date(map.session + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" })}. Bigger blocks are worth more. Pick one to open its page.</p>}
+    {map && <p className="d-note">{map.groups.reduce((sum, group) => sum + group.stocks.length, 0)} of the biggest US companies at the close on {new Date(map.session + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" })}. Bigger blocks are worth more. Pick one to open its page.</p>}
   </div>
   <div className={styles.two}>
     {map && <section className="d-col"><h2 className="d-h2">Which kinds of business did best</h2><Kinds groups={map.groups}/></section>}

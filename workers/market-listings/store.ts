@@ -129,7 +129,7 @@ export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,
   // SEC annual facts join by ticker; multiples use this generation's completed close.
   // Rows the weekly data check judged likely errors are held back from SEC screens.
   let withheld=0;
-  const screen=fundamentals?rows.map(r=>{if(heldBack(fundamentals.checks?.[r.symbol])){withheld++;return r.screen;}return {...r.screen,fundamentals:screenFundamentals(fundamentals.byTicker[r.symbol],fundamentals.fiscalYear,r.screen.latestClose,fundamentals.quarter??null)};}):rows.map(r=>r.screen);
+  const screen=fundamentals?rows.map(r=>{if(heldBack(fundamentals.checks?.[r.symbol])){withheld++;return r.screen;}return {...r.screen,fundamentals:screenFundamentals(fundamentals.byTicker[r.symbol],fundamentals.fiscalYear,r.screen.latestClose,fundamentals.quarter??null,r.screen.name)};}):rows.map(r=>r.screen);
   return {...meta,...(fundamentals?{fundamentalsSource:fundamentals.source,fundamentalsFetchedAt:fundamentals.fetchedAt,fundamentalsWithheld:withheld}:{}),table:screenMarket(screen,parseMarketQuery(raw))};
  }
  const sort=parseListingSort(params.get("by"),params.get("dir")),custom=sort.key!==defaultListingSort.key||sort.asc!==defaultListingSort.asc;

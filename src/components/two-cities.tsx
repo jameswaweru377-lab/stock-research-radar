@@ -12,7 +12,7 @@ export function TwoCities({ now, tall = false }: { now: Date; tall?: boolean }) 
   const sky = (day: boolean) => day ? "#5cbcf5" : "#17235e", left = sky(home), right = sky(away);
   // When both skies match, the New York half gets a slightly different tone so the line between the cities stays visible.
   const other = home === away ? (away ? "#86cff9" : "#22317a") : right;
-  return <svg viewBox="0 0 800 440" preserveAspectRatio={tall ? "xMidYMax meet" : "xMidYMax slice"} role="img" aria-label={`Nairobi ${home ? "by day" : "at night"} on the left, New York ${away ? "by day" : "at night"} on the right`} style={{ display: "block", width: "100%", height: "100%", minHeight: 260, overflow: tall ? "visible" : "hidden" }}>
+  return <svg viewBox="0 0 800 440" preserveAspectRatio={tall ? "xMidYMax meet" : "xMidYMax slice"} role="img" aria-label={`Nairobi ${home ? "by day" : "at night"} on the left, New York ${away ? "by day" : "at night"} on the right`} style={{ display: "block", width: "100%", height: "100%", minHeight: 260, overflow: "visible" }}>
     <rect width="800" height="440" fill={left}/>
     {home ? <><circle cx="120" cy="104" r="46" fill="#ffbe0b"/><Cloud x={250} y={60}/></> : <><Moon x={120} y={110} sky={left}/><g fill="#f4f1dc"><circle cx="230" cy="70" r="2.5"/><circle cx="290" cy="150" r="2"/><circle cx="60" cy="200" r="2"/><circle cx="340" cy="60" r="2"/><circle cx="30" cy="60" r="2"/></g></>}
     {blocks([[0, 42, 48], [40, 70, 90], [92, 40, 115], [250, 46, 110], [296, 50, 74], [340, 60, 55]], home ? "#2f8fd0" : "#2c3d96")}

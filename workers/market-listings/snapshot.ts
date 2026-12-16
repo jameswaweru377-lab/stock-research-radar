@@ -65,7 +65,7 @@ export async function buildSnapshot(env:Env,now=new Date(),fetcher:typeof fetch=
  const makeRow=(listing:MarketListing,sessionData?:MarketListing["session"],metrics?:SnapshotRow["screen"]["metrics"]):SnapshotRow=>{
   const assoc=associations.get(listing.symbol);const issuer=assoc?financial.get(assoc.cik):undefined;
   const sector=listing.etf?"ETF":sectors.get(listing.symbol)??discoveredSector(issuer?.sic??"")??undefined;
-  const facts=fundamentals&&!listing.etf&&!heldBack(fundamentals.checks?.[listing.symbol])?screenFundamentals(fundamentals.byTicker[listing.symbol],fundamentals.fiscalYear,sessionData?.close??null,fundamentals.quarter??null):undefined;
+  const facts=fundamentals&&!listing.etf&&!heldBack(fundamentals.checks?.[listing.symbol])?screenFundamentals(fundamentals.byTicker[listing.symbol],fundamentals.fiscalYear,sessionData?.close??null,fundamentals.quarter??null,listing.name):undefined;
   const cap=facts?.marketCap;
   return {...listing,sector,...(cap!=null&&Number.isFinite(cap)&&cap>0?{marketCap:cap,marketCapAsOf:fundamentals?.fiscalYear}:{}),session:sessionData,screen:{symbol:listing.symbol,name:listing.name,exchange:listing.exchange,cik:assoc?.cik??"",status:sessionData?.change!=null?"ok":"unavailable",latestClose:sessionData?.close??null,retrievedAt:sessionData?nowIso:null,returnPercent:sessionData?.change??null,relativePercentPoints:sessionData?.change!=null&&benchmarkReturn!==null?sessionData.change-benchmarkReturn:null,reason:sessionData?null:"No completed-session SIP observation",metrics,financial:issuer?.status==="verified"||issuer?.status==="incomplete"?issuer:undefined}};
  };
