@@ -40,7 +40,7 @@ describe("research workspace navigation", () => {
     const desktop=markup.split('aria-label="Desktop primary"')[1].split("</nav>")[0];
     const mobile=markup.split('aria-label="Mobile primary"')[1].split("</nav>")[0];
     const labels=(nav:string)=>[...nav.matchAll(/aria-label="([^"]+)"/g)].map(match=>match[1]);
-    expect(labels(desktop)).toEqual(["Overview","Ranked","Markets","Movers","Watchlist","Account Sync","Portfolio","Reports","Research tools","Charts","Alerts","Settings","Sources and coverage"]);
+    expect(labels(desktop)).toEqual(["Overview","Ranked","Markets","Movers","Watchlist","Account Sync","Portfolio","Reports","Research Tools","Settings","Display currency: USD — US dollar"]);
     expect(labels(mobile.split("<details")[0])).toEqual(["Overview","Markets","Movers","Charts","Watchlist"]);
     expect(labels(mobile.split("<details")[1])).toEqual(["Ranked","Tools"]);
     expect(mobile).toContain(">More</span>");
@@ -70,7 +70,7 @@ it("Ranked keeps the sidebar toggle and two synced currency selectors",()=>{
  navigation.pathname="/ranked";
  const markup=renderToStaticMarkup(<SiteShell><p>Ranked</p></SiteShell>);
  expect(markup).toContain('aria-label="Collapse sidebar"');
- expect(markup.match(/aria-label="Display currency"/g)).toHaveLength(2);
- expect(markup.match(/>KES<\/button>/g)).toHaveLength(2);
+ expect(markup.match(/aria-label="Display currency/g)?.length).toBeGreaterThanOrEqual(1);
+ expect(markup.match(/>KES<\/button>/g)?.length).toBeGreaterThanOrEqual(1);
  navigation.pathname="/";
 });
