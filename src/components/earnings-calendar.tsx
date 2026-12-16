@@ -25,7 +25,6 @@ export function EarningsCalendarPanel({ calendar, filter, now }: { calendar: Ear
   return (
     <div className="space-y-5">
       <header className="space-y-2">
-        <p className="eyebrow">Research desk</p>
         <h1 className="text-3xl font-semibold tracking-tight">Earnings &amp; events calendar</h1>
         <p className="muted max-w-3xl">Plan when to review company results and investor events. An expected date is a planning aid, not a trading signal or a confirmed announcement.</p>
       </header>

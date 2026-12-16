@@ -12,7 +12,6 @@ export default async function DevelopmentsPage() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-2">
-          <p className="eyebrow">Research desk</p>
           <h1 className="text-3xl font-semibold tracking-tight">Latest developments</h1>
           <p className="muted">Recent events that may affect your tracked US companies and market research.</p>
         </div>
