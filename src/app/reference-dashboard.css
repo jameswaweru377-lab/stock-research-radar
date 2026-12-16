@@ -502,3 +502,6 @@ section.mover-trade-check [class*="summaries"]>[class*="card"]{padding:6px 12px}
 .radar-symbol-overview .mover-reference-aside h2{font-size:15px;line-height:1.25;margin:0}
 .radar-symbol-overview .mover-reference-aside :is(table,td,th){font-size:12px}
 .radar-symbol-overview .mover-session-tabs button{font-size:11.5px}
+/* Rank, trend, risk and safety exit sit side by side where "More detail" used to be */
+.stock-row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:12px;overflow-x:auto;min-width:0;align-items:stretch}
+.stock-row>*{min-width:0}
