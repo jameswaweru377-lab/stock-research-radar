@@ -95,7 +95,9 @@ export const MIN_PE=1;
 const growth=(now:number|null|undefined,before:number|null|undefined)=>now!=null&&before!=null&&before>0?round((now/before-1)*100):null;
 /** SEC share counts are in ordinary shares. A depositary receipt, preferred share, note or unit trades at a price for
  * something else, so multiplying the two gives a nonsense company size (Nomura once showed as $24,755 trillion). */
-export const pricedPerShare=(name:string)=>!/depositary|\bAD[RS]s?\b|preferred|\bnotes?\b|\bdebentures?\b|\bunits?\b|\bwarrants?\b|\brights?\b/i.test(name);
+/** Foreign companies whose US listing is a receipt for several shares although its listed name does not say so. */
+const unnamedReceipts=/^(HDFC Bank|ICICI Bank|Infosys|Wipro|Mitsubishi UFJ|Sumitomo Mitsui|Mizuho|Toyota Motor|Honda Motor|Sony Group|Taiwan Semiconductor)\b/i;
+export const pricedPerShare=(name:string)=>!unnamedReceipts.test(name)&&!/depositary|\bAD[RS]s?\b|preferred|\bnotes?\b|\bdebentures?\b|\bunits?\b|\bwarrants?\b|\brights?\b/i.test(name);
 /** Share counts filed in the wrong unit show up as a size far beyond both the assets and the equity of the company. */
 const implausible=(cap:number,f:SecFundamentals)=>f.assets!==null&&f.assets>0&&cap/f.assets>40&&f.equity!==null&&f.equity>0&&cap/f.equity>300;
 /** Derive margins, growth and valuation. A multiple is only shown when its base is positive:

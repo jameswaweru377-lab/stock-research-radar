@@ -110,7 +110,7 @@ describe("SEC fundamentals", () => {
     await expect(fetchSecFundamentals("Radar admin@example.com", fetcher, new Date("2026-12-11T00:00:00Z"), async () => {})).rejects.toThrow(/HTTP 403/);
   });
   it("leaves company size blank when the price is not for one ordinary share", () => {
-    for (const name of ["Nomura Holdings Inc ADR American Depositary Shares", "PDD Holdings Inc. - American Depositary Shares", "Alphabet Inc. - Depositary Shares representing a 1/20th Interest in Preferred Stock"])
+    for (const name of ["HDFC Bank Limited Common Stock", "Nomura Holdings Inc ADR American Depositary Shares", "PDD Holdings Inc. - American Depositary Shares", "Alphabet Inc. - Depositary Shares representing a 1/20th Interest in Preferred Stock"])
       expect(screenFundamentals(facts(), "CY2025", 40, null, name)).toMatchObject({ marketCap: null, pe: null, dividendYield: null });
     expect(screenFundamentals(facts(), "CY2025", 40, null, "United Rentals, Inc. Common Stock")!.marketCap).not.toBeNull();
   });
