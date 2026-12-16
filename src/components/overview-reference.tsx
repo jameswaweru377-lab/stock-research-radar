@@ -140,7 +140,7 @@ export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioS
       <section className="d-col" aria-labelledby="home-market">
         <div className="d-between"><h2 id="home-market" className="d-h2">What is moving the market</h2><Link className="d-link" href="/market-analysis">Open markets</Link></div>
         <BusinessMap data={map}/>
-        <p className="d-note">The 30 biggest US companies{benchmarkClose ? ", session of " + nairobi(benchmarkClose.date, { day: "numeric", month: "long" }) : ""}. Bigger blocks are worth more. Each kind of business keeps its color on every page.</p>
+        <p className="d-note">30 of the biggest US companies{benchmarkClose ? ", session of " + nairobi(benchmarkClose.date, { day: "numeric", month: "long" }) : ""}. Bigger blocks are worth more. Each kind of business keeps its color on every page.</p>
       </section>
       <section className="d-col" aria-labelledby="home-three">
         <h2 id="home-three" className="d-h2">The big three</h2>

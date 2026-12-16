@@ -24,11 +24,13 @@ const bigMove = 5;
 export function watchReason(alert: PriceAlert | undefined, tag: WhyTag | undefined, quote: SessionQuote | undefined, format: (price: number) => string) {
   if (alert?.triggered) return `Reached the ${format(alert.level)} alert you set`;
   if (tag?.kind === "sec") return "New SEC filing: " + tag.label;
-  if (tag?.kind === "news") return tag.label;
   const move = quote?.changePercent;
   if (move != null && Math.abs(move) >= bigMove) return `${move > 0 ? "Jumped" : "Fell"} ${Math.abs(move).toFixed(1)}% ${quote!.status === "current" ? "today" : "in the last session"}`;
   return null;
 }
+
+/** Most big companies have some headline every day, so news alone is shown but does not push a stock to the top. */
+const newsLine = (tag: WhyTag | undefined) => tag?.kind === "news" ? tag.detail.replace(/ \([^()]*UTC\).*$/, "") : null;
 
 function Alerts({ alerts, quotes, names }: { alerts: PriceAlert[]; quotes: Record<string, SessionQuote>; names: (symbol: string) => string }) {
   const { format } = useCurrency();
@@ -70,12 +72,12 @@ export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
   return <div className="d-stack">
     <div className="d-col" style={{ gap: 28 }}>
       <header className="d-between" style={{ alignItems: "center" }}>
-        <div className="d-col" style={{ gap: 10 }}><h1 className="d-h1">{count === 0 ? "Nothing new on your stocks" : `${words[count] ?? count} of your stocks ${count === 1 ? "needs" : "need"} a look`}</h1><p className="d-lede">{count ? "The ones with something new come first and get more room." : `We checked prices, filings and news for your ${symbols.length} saved ${symbols.length === 1 ? "stock" : "stocks"}.`}</p></div>
+        <div className="d-col" style={{ gap: 10 }}><h1 className="d-h1">{count === 0 ? "No surprises on your stocks" : `${words[count] ?? count} of your stocks ${count === 1 ? "needs" : "need"} a look`}</h1><p className="d-lede">{count ? "The ones with something new come first and get more room." : `We checked prices, filings and news for your ${symbols.length} saved ${symbols.length === 1 ? "stock" : "stocks"}.`}</p></div>
         <Link href="/screener" className="d-btn">+ Add a stock</Link>
       </header>
       <div className="watch-tiles">
         {urgent.length > 0 && <div className="d-row">{urgent.map(({ symbol, reason }) => <StockTile key={symbol} big symbol={symbol} name={name(symbol)} group={group(symbol)} quote={quotes[symbol]} closes={closes[symbol]} note={reason!}/>)}</div>}
-        {calm.length > 0 && <div className="d-row">{calm.map(({ symbol }) => <StockTile key={symbol} symbol={symbol} name={name(symbol)} group={group(symbol)} quote={quotes[symbol]} closes={closes[symbol]} note="Nothing new"/>)}</div>}
+        {calm.length > 0 && <div className="d-row">{calm.map(({ symbol }) => <StockTile key={symbol} symbol={symbol} name={name(symbol)} group={group(symbol)} quote={quotes[symbol]} closes={closes[symbol]} note={newsLine(tags[symbol]) ?? "Nothing new"}/>)}</div>}
       </div>
     </div>
     <div className="watch-lower"><Alerts alerts={alerts} quotes={quotes} names={symbol => { const full = name(symbol); return full ? shortCompanyName(full) : symbol; }}/><Spread symbols={symbols} group={group}/></div>

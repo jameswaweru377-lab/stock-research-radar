@@ -34,6 +34,6 @@ export function PaperResults(){
     <td className={r>0?"d-up":r<0?"d-down":undefined}>{pct(r)}</td><td>{w===0?"none":pct(w)}{p.alerted?" ⚠":""}</td>
     <td>{p.status==="open"?<button className="control" onClick={()=>update(c=>closePick(c,p.id,p.lastPrice,new Date()))}>Paper sell</button>:"Closed"}</td></tr>;})}
   </tbody></table></div>}
-  {picks.some(p=>p.status==="closed")&&<button className="control" onClick={()=>update(c=>c.filter(p=>p.status==="open"))}>Clear finished picks</button>}
+  {picks.some(p=>p.status==="closed")&&<button className="control" style={{alignSelf:"flex-start"}} onClick={()=>update(c=>c.filter(p=>p.status==="open"))}>Clear finished picks</button>}
  </div>;
 }

@@ -109,4 +109,13 @@ describe("SEC fundamentals", () => {
       : new Response("blocked", { status: 403 })) as typeof fetch;
     await expect(fetchSecFundamentals("Radar admin@example.com", fetcher, new Date("2026-12-11T00:00:00Z"), async () => {})).rejects.toThrow(/HTTP 403/);
   });
+  it("leaves company size blank when the price is not for one ordinary share", () => {
+    for (const name of ["Nomura Holdings Inc ADR American Depositary Shares", "PDD Holdings Inc. - American Depositary Shares", "Alphabet Inc. - Depositary Shares representing a 1/20th Interest in Preferred Stock"])
+      expect(screenFundamentals(facts(), "CY2025", 40, null, name)).toMatchObject({ marketCap: null, pe: null, dividendYield: null });
+    expect(screenFundamentals(facts(), "CY2025", 40, null, "United Rentals, Inc. Common Stock")!.marketCap).not.toBeNull();
+  });
+  it("leaves company size blank when the share count was filed in the wrong unit", () => {
+    expect(screenFundamentals(facts({ dilutedShares: 5e9, assets: 5e8, equity: 4e8 }), "CY2025", 10 * 30)!.marketCap).toBeNull();
+    expect(screenFundamentals(facts({ dilutedShares: 24e9, assets: 160e9, equity: 120e9 }), "CY2025", 120)!.marketCap).toBe(2.88e12);
+  });
 });

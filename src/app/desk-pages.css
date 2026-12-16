@@ -37,3 +37,8 @@
 /* Theme choice in settings */
 .theme-choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); gap:16px; } .theme-choices button { display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:12px 12px 18px; border:0; border-radius:28px; background:var(--panel); color:var(--ink); text-align:left; } .theme-choices button[aria-pressed="true"] { box-shadow:0 0 0 3px var(--ink); } .theme-choices b { margin:12px 8px 0; font-size:18px; line-height:26px; } .theme-choices small { margin:0 8px; font-size:14px; line-height:20px; color:var(--sub); }
 .theme-choices span { box-sizing:border-box; display:flex; align-items:flex-end; gap:6px; width:100%; height:110px; padding:16px; border-radius:20px; background:#0e1526; } .theme-choices [data-look="light"] { background:#fff; } .theme-choices [data-look="black"] { background:#000; } .theme-choices [data-look="system"] { background:linear-gradient(105deg,#fff 50%,#0e1526 50%); } .theme-choices i { flex:1; height:70%; border-radius:10px; background:var(--k); } .theme-choices i:nth-child(2) { height:45%; } .theme-choices i:nth-child(3) { height:100%; }
+
+.coins-bubbles { --max:min(230px,18vw); } @media (max-width:800px) { .coins-bubbles { --max:200px; } }
+/* Long company names share the row with the figures instead of pushing them out. */
+.d-main .d-table .d-name>span { min-width:0; } .d-main .d-table .d-name b { display:block; max-width:min(300px,42vw); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.stock-facts div:first-child:has(dd) { grid-column:span 2; } .since-notes .since-flag[data-kind="fall"] { display:none; }
