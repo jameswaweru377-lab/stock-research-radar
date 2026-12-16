@@ -2,6 +2,7 @@
 "use client";
 import { formatSessionChange } from "../lib/market/display-session-change";
 import { useEffect, useMemo, useState } from "react";
+import { useReady } from "./use-ready";
 import {useFormingMinute} from "./use-forming-minute";
 import {useExtendedHours} from "./use-extended-hours";
 import {ExtendedHoursLabel} from "./extended-hours-label";
@@ -182,7 +183,7 @@ export function ChartWorkspace({symbol,exchange,companyName,averageVolume,volume
  },[live,symbol,result,range,fast,interval,count]);
  const last=displayBars.at(-1);
  const latestTrade=tradeList.at(-1);
- const stateNow=marketSessionState(new Date(now));
+ const ready=useReady(),stateNow=ready?marketSessionState(new Date(now)):"closed";
  const sessionTip=displayQuote?"Completed SIP session "+displayQuote.date+": "+price(displayQuote.price)+" · "+formatSessionChange(displayQuote.changePercent):"Completed SIP quote unavailable";
  const age=latestTrade?Math.max(0,Math.floor((now-Date.parse(latestTrade.t))/1000)):null;
  const q=quote?.symbol===symbol?quote:null;
