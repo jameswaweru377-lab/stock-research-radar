@@ -3,7 +3,7 @@
 import { NotificationBadge } from "./server-notification-inbox";
 import { AccountProfile } from "./account-profile";
 import { CurrencySelector } from "./currency";
-import { themeKey } from "./theme";
+import { toggleTheme } from "./theme";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useSyncExternalStore } from "react";
@@ -52,7 +52,7 @@ export function SiteHeader() {
   const pathname = usePathname();
   const searchDialog = useRef<HTMLDialogElement>(null);
   const searchTrigger = useRef<HTMLButtonElement>(null);
-  const darkTheme = useSyncExternalStore(subscribeTheme, isDarkTheme, () => false);
+  const darkTheme = useSyncExternalStore(subscribeTheme, isDarkTheme, () => true);
   const active = activeNav(pathname);
 
   function openSearch(){searchDialog.current?.showModal();searchDialog.current?.querySelector("input")?.focus();}
@@ -63,13 +63,6 @@ export function SiteHeader() {
   const list = useRef<HTMLElement>(null);
   // On phones the menu scrolls sideways: bring the current page's name into view.
   useEffect(()=>{const item=list.current?.querySelector<HTMLElement>("[aria-current]");if(item&&list.current)list.current.scrollLeft=item.offsetLeft-list.current.offsetLeft-16;},[active]);
-  function toggleTheme() {
-    const root = document.documentElement;
-    const nextTheme = root.dataset.theme === "dark" ? "light" : "dark";
-    root.dataset.theme = nextTheme;
-    try { localStorage.setItem(themeKey, nextTheme); } catch { /* the current tab still updates */ }
-  }
-
   return (
     <header className="d-top">
       <div className="d-wrap d-top-row">

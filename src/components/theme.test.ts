@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { themeBootstrapScript } from "./theme";
 
 function initialTheme(saved: string | null, darkSystem = false, blocked = false) {
-  const document = { documentElement: { dataset: {} as { theme?: string } } };
+  const document = { documentElement: { dataset: {} as { theme?: string; shade?: string } } };
   runInNewContext(themeBootstrapScript, {
     document,
     localStorage: { getItem: () => {
@@ -12,7 +12,7 @@ function initialTheme(saved: string | null, darkSystem = false, blocked = false)
     } },
     window: { matchMedia: () => ({ matches: darkSystem }) },
   });
-  return document.documentElement.dataset.theme;
+  return [document.documentElement.dataset.theme, document.documentElement.dataset.shade].filter(Boolean).join(" ");
 }
 
 describe("theme bootstrapping before the workspace paints", () => {
@@ -22,13 +22,16 @@ describe("theme bootstrapping before the workspace paints", () => {
   it("restores the user's dark selection even on a light system", () => {
     expect(initialTheme("dark", false)).toBe("dark");
   });
-  it("defaults to light when no valid preference is saved", () => {
-    expect(initialTheme(null, true)).toBe("light");
-    expect(initialTheme("unknown", false)).toBe("light");
-    expect(initialTheme(null, false)).toBe("light");
+  it("defaults to dark blue when no valid preference is saved", () => {
+    expect(initialTheme(null, true)).toBe("dark");
+    expect(initialTheme("unknown", false)).toBe("dark");
+    expect(initialTheme(null, false)).toBe("dark");
   });
-  it("uses light when storage access fails", () => {
-    expect(initialTheme(null, false, true)).toBe("light");
+  it("uses dark blue when storage access fails", () => {
+    expect(initialTheme(null, false, true)).toBe("dark");
+  });
+  it("keeps black as a shade of dark, so every dark rule still applies", () => {
+    expect(initialTheme("black", false)).toBe("dark black");
   });
   it("honors an explicit system setting", () => {
     expect(initialTheme("system", false)).toBe("light");
