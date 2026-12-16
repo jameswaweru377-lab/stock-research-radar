@@ -452,7 +452,5 @@ section.mover-trade-check [class*="summaries"]>[class*="card"]{padding:6px 12px}
 .radar-shell[data-unified-nav][data-sidebar-collapsed="true"] :is(.mover-sidebar-currency,.mover-sidebar-cards){display:none}
 
 /* Stock page uses the Movers instrument layout in a single column */
-.mover-stock-root{grid-template-columns:minmax(0,1fr)}
-.mover-stock-root .mover-left-col{grid-column:1;grid-row:auto}
 .mover-stock-root .mover-chart-slot>.radar-overview-price-card{margin:0}
 .radar-shell[data-mover-look] .radar-main.wrap{padding:12px 18px 22px}
