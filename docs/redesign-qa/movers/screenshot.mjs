@@ -27,7 +27,9 @@ try{
   await page.locator(".radar-chart-svg").waitFor();
   await page.getByRole("button",{name:"Preview MU chart"}).waitFor();
   assert.equal(await page.locator(".mover-about").evaluate(e=>e.open),false);
-  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Page must not overflow viewport");
+  // Name the widest elements that spill past the screen, so a failure says what to fix.
+  const wide=await page.evaluate(()=>[...document.querySelectorAll("body *")].map(e=>({e,r:e.getBoundingClientRect()})).filter(({e,r})=>r.right>innerWidth+1&&r.width>0&&!e.closest("[style*='overflow'],.studio-scroll")).map(({e,r})=>(e.tagName.toLowerCase()+"."+[...e.classList].join("."))+" right="+Math.round(r.right)+" width="+Math.round(r.width)).slice(0,15));
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Page must not overflow viewport at "+viewport.width+"px:\n"+wide.join("\n"));
   await page.evaluate(()=>{const label=document.createElement("div");label.textContent="SYNTHETIC QA FIXTURE";label.style.cssText="position:fixed;bottom:5px;left:8px;z-index:1000;background:#111;color:white;padding:3px;font:11px sans-serif";document.body.append(label);});
   await page.screenshot({path:out+"/"+viewport.width+"x"+viewport.height+".png",fullPage:true});
   if(viewport.width>=1000){await page.getByRole("button",{name:"Preview MU chart"}).click();await page.locator('.mover-instrument .mover-ticker').filter({hasText:"MU"}).waitFor();}
