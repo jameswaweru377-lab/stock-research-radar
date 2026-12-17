@@ -9,6 +9,7 @@ import { useDisplayQuotes } from "./use-display-quotes";
 import { FairValueEstimate } from "./fair-value-estimate";
 import { LunaStockNotes } from "./luna-stock-notes";
 import { InsiderActivity } from "./insider-activity";
+import { IndexComparison } from "./index-comparison";
 import { useSymbolResearch,displayPrice,signedValue,movement,symbolIdentity,symbolFacts,SymbolFacts,periodReturn,periodSeries,compactNumber,UpcomingEarnings } from "./symbol-research";
 import {useExtendedHours} from "./use-extended-hours";
 import {useLiveIntraday} from "./use-live-intraday";
@@ -88,6 +89,7 @@ export function SymbolOverview({symbol,initialQuote,listing,peerData,quality}:{s
  <div className="stock-lower">
  <div className="stock-lower-main">
  <div className="stock-cards">
+ <IndexComparison symbol={symbol} session={research?.historyLoaded?research.session:null} bars={daily}/>
  {(rsiValue!=null||emaValue!=null||reading?.trend)&&<section id="technicals" className="radar-overview-section"><h2>Trend and indicators</h2><dl className="radar-trend-rows">{reading?.trend&&<><div title={factProvenance(reading.trend.ma50)}><dt>50-day</dt><dd>{formatTrend(reading.trend.ma50,50)}</dd></div><div title={factProvenance(reading.trend.ma200)}><dt>200-day</dt><dd>{formatTrend(reading.trend.ma200,200)}</dd></div></>}{rsiValue!=null&&<div><dt>Daily RSI (14)</dt><dd>{rsiValue.toFixed(2)}</dd></div>}{emaValue!=null&&<div><dt>Daily EMA (20)</dt><dd>{displayPrice(emaValue)} USD</dd></div>}</dl><p className="muted">Completed days only. Describes the past.</p></section>}
  {reading&&<RiskChecks reading={reading}/>}
  {reading&&<SafetyExit key={symbol} reading={reading}/>}
