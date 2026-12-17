@@ -63,14 +63,6 @@ function Benchmark({ symbol, label, session }: { symbol: string; label: string; 
     <strong className={tone(session?.change)}>{session ? pct(session.change) : "—"}</strong></Link></li>;
 }
 
-function Breadth({ breadth }: { breadth?: MarketBreadth }) {
-  if (!breadth || !(breadth.advancing + breadth.declining)) return <div className="d-block d-note" data-kind="shop" data-soft>How many stocks rose and fell is not available yet.</div>;
-  return <div className="d-block" data-kind="shop" data-soft>
-    <h3 className={styles.breadthTitle}>{breadth.advancing.toLocaleString("en-US")} rising, {breadth.declining.toLocaleString("en-US")} falling</h3>
-    <div className={styles.breadth} role="img" aria-label={`${breadth.advancing} rising, ${breadth.unchanged} unchanged, ${breadth.declining} falling on ${breadth.session}`}>
-      {(["advancing", "unchanged", "declining"] as const).map(key => <i key={key} data-move={key} style={{ flexGrow: breadth[key] }}/>)}</div>
-  </div>;
-}
 
 function Watchlist() {
   const symbols = useWatchlist(), shown = symbols.slice(0, 4), quotes = useSessionQuotes(shown), closes = useCloses(shown), companies = useCompanyNames(shown);
@@ -165,7 +157,7 @@ function PracticeTrades({ ledger }: { ledger?: Portfolio | null }) {
     <ul>{fills.slice(-5).reverse().map((event, i) => event.kind === "fill" && <li key={i}>{event.order.side === "buy" ? "Bought" : "Sold"} {event.order.quantity} {event.order.symbol} at {format(event.order.priceCents / 100)}, {nairobi(event.at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</li>)}</ul></details>;
 }
 
-export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, nasdaqClose, dowClose, russellClose, breadth, topRanked = [], strongDown = [], map = null, initialTime }: { strongDown?: StrongButDownRow[]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; topRanked?: TopRanked[]; map?: MarketMapData | null; initialTime: number }) {
+export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, nasdaqClose, breadth, topRanked = [], strongDown = [], map = null, initialTime }: { strongDown?: StrongButDownRow[]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; topRanked?: TopRanked[]; map?: MarketMapData | null; initialTime: number }) {
   const now = new Date(useSyncExternalStore(subscribe, clock, () => initialTime));
   return <div className="d-stack" data-overview-reference>
     <Hero now={now} spy={benchmarkClose} breadth={breadth}/>
@@ -177,9 +169,7 @@ export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioS
       </section>
       <section className="d-col" aria-labelledby="home-three">
         <h2 id="home-three" className="d-h2">The main US indexes</h2>
-        <ul className={styles.benchmarks}><Benchmark symbol="SPY" label="S&P 500" session={benchmarkClose}/><Benchmark symbol="QQQ" label="Nasdaq 100" session={nasdaqClose}/><Benchmark symbol="DIA" label="Dow Jones" session={dowClose}/><Benchmark symbol="IWM" label="Russell 2000" session={russellClose}/></ul>
-        <p className="d-note">Prices are for the funds that follow each index, not the index level itself. The day&apos;s change tracks the index closely.</p>
-        <Breadth breadth={breadth}/>
+        <ul className={styles.benchmarks}><Benchmark symbol="SPY" label="S&P 500" session={benchmarkClose}/><Benchmark symbol="QQQ" label="Nasdaq 100" session={nasdaqClose}/></ul>
       </section>
     </div>
     <Watchlist/>

@@ -549,3 +549,20 @@ section.mover-trade-check [class*="summaries"]>[class*="card"]{padding:6px 12px}
 .radar-shell a.control.screen-preset > * { font-weight:400; }
 .radar-shell a.control.screen-preset strong { font-weight:500; }
 @media(max-width:600px){ .radar-shell .radar-main h1:not(.sr-only) { font-size:24px; line-height:30px; } }
+
+/* Movers card tabs: roomy text, tiles for numbers, rows for filings and news */
+.mover-card-panel{padding:8px 20px 24px;font-size:16px;line-height:24px}
+.mover-card-about{margin:0 0 18px;max-width:64ch;font-size:18px;line-height:28px}
+.mover-card-panel :is(.mover-card-facts,.radar-symbol-facts){grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin:0 0 16px}
+.mover-card-panel :is(.mover-card-facts,.radar-symbol-facts)>div{padding:12px 14px;border-radius:14px;background:var(--surface,color-mix(in srgb,var(--ink) 6%,transparent))}
+.mover-card-panel .mover-card-facts dt,.mover-card-panel .radar-symbol-facts dt{font-size:13px;line-height:18px;opacity:.75}
+.mover-card-panel .mover-card-facts dd,.mover-card-panel .radar-symbol-facts dd{margin:4px 0 0;font-size:20px;line-height:26px;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mover-card-panel .radar-symbol-facts small{font-size:12px;font-weight:400}
+.mover-card-panel .mover-card-list{gap:0;margin-top:4px}
+.mover-card-panel .mover-card-list li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:14px 0;border-top:1px solid var(--line)}
+.mover-card-panel .mover-card-list li:first-child{border-top:0}
+.mover-card-panel .mover-card-list a{flex:1 1 320px;color:var(--ink);font-weight:600;text-decoration:none}
+.mover-card-panel .mover-card-list a:hover{text-decoration:underline;text-underline-offset:3px}
+.mover-card-date{flex:0 0 auto;font-size:13px;color:var(--sub);min-width:64px}
+.mover-card-form{flex:0 0 auto;padding:2px 10px;border-radius:10px;background:color-mix(in srgb,var(--ink) 10%,transparent);font-size:13px;font-weight:700}
+.mover-card-panel>div>p:first-child:not(.muted){margin:0 0 12px}

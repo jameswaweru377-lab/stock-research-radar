@@ -1,4 +1,5 @@
 "use client";
+import {companyBlurb} from "../lib/market/company-blurb";
 import Link from "next/link";
 import {useEffect,useRef,useState,useSyncExternalStore,type ReactNode} from "react";
 import {CompanyLogo} from "./company-logo";
@@ -56,7 +57,7 @@ function MoverNews({symbol}:{symbol:string}){
  useEffect(()=>{const c=new AbortController();void fetch("/api/market/symbol-news?symbol="+encodeURIComponent(symbol),{signal:c.signal,cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d?.status==="ok"&&Array.isArray(d.items)&&!c.signal.aborted)setState({symbol,items:d.items});else if(!c.signal.aborted)setState({symbol,items:[]});}).catch(()=>{if(!c.signal.aborted)setState({symbol,items:[]});});return()=>c.abort();},[symbol]);
  if(state?.symbol!==symbol)return <p className="muted">Loading news…</p>;
  if(!state.items.length)return <p className="muted">No news found for {symbol}.</p>;
- return <ul className="mover-card-list">{state.items.slice(0,6).map(n=><li key={n.id}><small className="muted">{n.source?n.source+" · ":""}{new Date(n.publishedAt).toLocaleDateString("en-GB",{timeZone:"Africa/Nairobi",day:"numeric",month:"short"})}</small>{n.url?<a href={n.url} target="_blank" rel="noreferrer">{n.headline}</a>:<span>{n.headline}</span>}</li>)}</ul>;
+ return <ul className="mover-card-list">{state.items.slice(0,6).map(n=><li key={n.id}><small className="mover-card-date">{n.source?n.source+" · ":""}{new Date(n.publishedAt).toLocaleDateString("en-GB",{timeZone:"Africa/Nairobi",day:"numeric",month:"short"})}</small>{n.url?<a href={n.url} target="_blank" rel="noreferrer">{n.headline}</a>:<span>{n.headline}</span>}</li>)}</ul>;
 }
 function MoverChart({symbol,panels,live}:{symbol:string;panels:Record<Exclude<CardTab,"chart">,React.ReactNode>;live?:{price:number;at:string}|null}){
  const [tab,setTab]=useState<CardTab>("chart");
@@ -124,9 +125,9 @@ export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt,char
  const facts=symbolFacts(sec,close),filings=(sec?.filings??[]).slice(0,5);
  const kv=(label:string,value:string)=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>;
  const panels={
-  overview:<div className="mover-card-overview"><dl className="mover-card-facts">{[kv("Sector",identity.sector??"—"),kv("Industry",identity.industry??"—"),kv("Exchange",identity.exchange??"—"),kv("Size",size),kv("Volume",compact(volume)),kv("Avg volume (30D)",compact(avg)),kv("Vol vs normal",relative===null?"—":relative.toFixed(2)+"×")]}</dl>{research?.bars.length?<PerformanceChips bars={research.bars} source={research.source}/>:null}</div>,
+  overview:<div className="mover-card-overview"><p className="mover-card-about">{companyBlurb({name:shortCompanyName(name),sector:identity.sector,industry:identity.industry,exchange:identity.exchange,size,facts,move})}</p><dl className="mover-card-facts">{[kv("Sector",identity.sector??"—"),kv("Industry",identity.industry??"—"),kv("Exchange",identity.exchange??"—"),kv("Size",size),kv("Volume",compact(volume)),kv("Avg volume (30D)",compact(avg)),kv("Vol vs normal",relative===null?"—":relative.toFixed(2)+"×")]}</dl>{research?.bars.length?<PerformanceChips bars={research.bars} source={research.source}/>:null}</div>,
   financials:facts.length?<SymbolFacts facts={facts}/>:<p className="muted">No SEC financial figures for {symbol}. Funds and some new listings have none.</p>,
-  events:<div><UpcomingEarnings symbol={symbol}/>{filings.length?<ul className="mover-card-list">{filings.map(f=><li key={f.accession}><small className="muted">{f.filed}</small><a href={f.url} target="_blank" rel="noreferrer">{f.form}{f.description?" · "+f.description:""}</a></li>)}</ul>:<p className="muted">No recent SEC filings found.</p>}</div>,
+  events:<div><UpcomingEarnings symbol={symbol}/>{filings.length?<ul className="mover-card-list">{filings.map(f=><li key={f.accession}><small className="mover-card-date">{f.filed}</small><span className="mover-card-form">{f.form}</span><a href={f.url} target="_blank" rel="noreferrer">{f.description??"SEC filing"}</a></li>)}</ul>:<p className="muted">No recent SEC filings found.</p>}</div>,
   news:<MoverNews symbol={symbol}/>
  };
  const Title=chart?"h1":"h2",group=identity.sector?identity.sector+(identity.industry?", "+identity.industry.toLowerCase():""):row?.exchange||identity.exchange||"";

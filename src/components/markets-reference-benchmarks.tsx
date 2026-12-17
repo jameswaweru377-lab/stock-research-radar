@@ -30,7 +30,7 @@ function Kinds({ groups }: { groups: readonly MapGroup[] }) {
 
 /** The top of the plain Markets page: the map, the kinds of business and the main US indexes. */
 export async function MarketsTop({ map, initialTime }: { map: MarketMapData | null; initialTime: number }) {
-  const data = await readListingSymbols(["SPY", "QQQ", "DIA", "IWM"]);
+  const data = await readListingSymbols(["SPY", "QQQ"]);
   return <><div className="d-col" style={{ gap: 24 }}>
     <MarketsReferenceHeading initialTime={initialTime} title={marketHeadline(map?.groups ?? [])}/>
     <CompanyMap data={map}/>
@@ -38,12 +38,11 @@ export async function MarketsTop({ map, initialTime }: { map: MarketMapData | nu
   </div>
   <div className={styles.two}>
     {map && <section className="d-col"><h2 className="d-h2">Which kinds of business did best</h2><Kinds groups={map.groups}/></section>}
-    <section className="d-col"><h2 className="d-h2">The main US indexes</h2><ul className={styles.three}>{([["SPY", "S&P 500"], ["QQQ", "Nasdaq 100"], ["DIA", "Dow Jones"], ["IWM", "Russell 2000"]] as const).map(([symbol, name]) => {
+    <section className="d-col"><h2 className="d-h2">The main US indexes</h2><ul className={styles.three}>{([["SPY", "S&P 500"], ["QQQ", "Nasdaq 100"]] as const).map(([symbol, name]) => {
       const session = data?.rows.find(row => row.symbol === symbol)?.session;
       return <li key={symbol}><Link prefetch={false} href={"/stocks/" + symbol} title="A fund that follows this index, not the index level itself"><span><b>{name}</b><small>{session ? <>{symbol} fund, <CurrencyAmount value={session.close}/></> : "Price unavailable"}</small></span>
         <span className={tone(session?.change)}>{session?.sparkline && <AreaLine values={session.sparkline} height={40} fill={false} width={2.5} label={symbol + " last five sessions"}/>}</span><strong className={tone(session?.change)}>{pct(session?.change)}</strong></Link></li>;
     })}</ul>
-    <p className="d-note">Prices are for the funds that follow each index, not the index level itself. The day&apos;s change tracks the index closely.</p>
-    <Link className={"d-block " + styles.crypto} data-kind="coin" href="/crypto-markets"><b>Bitcoin never closes</b><span>See crypto prices</span></Link></section>
+    </section>
   </div></>;
 }
