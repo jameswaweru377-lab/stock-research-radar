@@ -3,16 +3,25 @@ import {useState} from "react";
 import {runAiStrategies,type AiStrategyReport} from "../lib/market/ai-strategies";
 const pct=(n:number|null,signed=false)=>n===null?"Unavailable":(signed&&n>0?"+":"")+(n*100).toFixed(1)+"%";
 const PRESETS=["NVDA","AAPL","MSFT","QQQ"];
+// These five have 15 years stored on the site; any other ticker uses the free feed (about six years).
+const STORED=["SPY","QQQ","NVDA","AAPL","MSFT"];
 export function AiStrategyPanel(){
  const [ticker,setTicker]=useState("NVDA");
  const [state,setState]=useState<"idle"|"loading"|"ok"|"error">("idle");
  const [report,setReport]=useState<AiStrategyReport|null>(null);
  const [message,setMessage]=useState("");
+ const [stored,setStored]=useState(false);
  async function run(raw:string){
   const symbol=raw.trim().toUpperCase();
   if(!/^[A-Z][A-Z0-9.-]{0,9}$/.test(symbol)){setMessage("Enter a US ticker such as NVDA.");setState("error");setReport(null);return;}
   setTicker(symbol);setState("loading");setReport(null);
   try{
+   if(STORED.includes(symbol)){
+    const response=await fetch("/api/market/long-history-test?symbol="+symbol,{credentials:"same-origin"});
+    const data=await response.json();
+    if(!response.ok||data.status!=="ok")throw new Error(typeof data.reason==="string"?data.reason:"Stored history could not be loaded.");
+    setReport(data.report);setStored(true);setState("ok");return;
+   }
    // The history route needs two symbols, and SPY is always the comparison.
    const symbols=symbol==="SPY"?["SPY","QQQ"]:[symbol,"SPY"];
    const response=await fetch("/api/market/cross-stock-history",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbols})});
@@ -20,7 +29,7 @@ export function AiStrategyPanel(){
    if(!response.ok||data.status!=="ok")throw new Error(typeof data.reason==="string"?data.reason:"Historical market data could not be loaded.");
    const bars=data.barsBySymbol[symbol];
    if(!Array.isArray(bars)||bars.length<225)throw new Error("Not enough price history for "+symbol+". It needs about a year and a bit of trading days.");
-   setReport(runAiStrategies(bars,data.barsBySymbol.SPY,symbol));setState("ok");
+   setReport(runAiStrategies(bars,data.barsBySymbol.SPY,symbol));setStored(false);setState("ok");
   }catch(e){setMessage(e instanceof Error?e.message:"Unavailable.");setState("error");}
  }
  return <section className="panel space-y-4 p-5" aria-labelledby="ai-strategy-title">
@@ -38,7 +47,7 @@ export function AiStrategyPanel(){
     {report.results.map(r=><tr key={r.id}><th>{r.label}</th><td>{pct(r.metrics.totalReturn,true)}</td><td>{pct(r.metrics.cagr,true)}</td><td>{pct(r.metrics.maxDrawdown)}</td><td>{r.metrics.calmar===null?"Unavailable":r.metrics.calmar.toFixed(2)}</td><td>{r.trades}</td></tr>)}
    </tbody></table></div>
    <ul className="space-y-1 text-sm">{report.verdicts.map(v=><li key={v.id}>{v.text}</li>)}</ul>
-   <p className="muted text-xs">{report.from} to {report.to}. Alpaca IEX daily bars, split-adjusted, modeled cost {report.costBps / 100}% each way, no dividends, taxes or slippage, no leverage. The rules were fixed in advance and not tuned on this window, but it is one short history, not a forecast or a recommendation to buy or sell. The contest&apos;s published results used leverage and a different 2021–2026 window.</p>
+   <p className="muted text-xs">{report.from} to {report.to}. {stored?"Stooq daily prices stored on this site, which include dividends,":"Alpaca IEX daily bars, split-adjusted,"} modeled cost {report.costBps / 100}% each way, no dividends, taxes or slippage, no leverage. The rules were fixed in advance and not tuned on this window, but it is one short history, not a forecast or a recommendation to buy or sell. The contest&apos;s published results used leverage and a different 2021–2026 window.</p>
   </>}
  </section>;
 }
