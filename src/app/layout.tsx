@@ -8,6 +8,7 @@ import "./globals.css";
 import "./design.css";
 import "./stock-pages.css";
 import "./desk-pages.css";
+import "./chart-tall.css";
 
 export const metadata: Metadata = {
   title: { default: "Stock Research Radar", template: "%s | Stock Research Radar" },

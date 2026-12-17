@@ -15,7 +15,7 @@ export function chartIntervalLabel(interval: string) {
  return count + " " + labels[unit] + (count === "1" ? "" : "s");
 }
 export const validInterval=(v:string)=>chartGroups.some(g=>(g.items as readonly string[]).includes(v));
-export type ChartBar={timestamp:string;open:number;high:number;low:number;close:number;volume:number;quoteUpdates?:number;vwap?:number};
+export type ChartBar={timestamp:string;open:number;high:number;low:number;close:number;volume:number;quoteUpdates?:number;vwap?:number;/** Last bar inside a joined candle. */through?:string};
 export type ChartTrade={t:string;p:number;s:number};
 export type ChartQuote={t:string;bp:number;ap:number};
 export const positive=(n:unknown):n is number=>typeof n==="number"&&Number.isFinite(n)&&n>0;
