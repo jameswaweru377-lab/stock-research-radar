@@ -8,6 +8,8 @@ import { businessKind } from "../lib/business-color";
 import { useDisplayQuotes } from "./use-display-quotes";
 import { FairValueEstimate } from "./fair-value-estimate";
 import { LunaStockNotes } from "./luna-stock-notes";
+import { InsiderActivity } from "./insider-activity";
+import { IndexComparison } from "./index-comparison";
 import { useSymbolResearch,displayPrice,signedValue,movement,symbolIdentity,symbolFacts,SymbolFacts,periodReturn,periodSeries,compactNumber,UpcomingEarnings } from "./symbol-research";
 import {useExtendedHours} from "./use-extended-hours";
 import {useLiveIntraday} from "./use-live-intraday";
@@ -38,7 +40,8 @@ export function financialSeries(history:History,quarterly:boolean){
   if(f.unit!=="USD"||!Number.isFinite(f.value)||!(quarterly?duration(f)>=70&&duration(f)<=110:f.fiscalPeriod==="FY"&&duration(f)>=330&&duration(f)<=380))continue;
   const row=values.get(f.end)??{date:f.end};if(row[metric]===undefined)row[metric]=f.value;values.set(f.end,row);
  }
- return [...values.values()].sort((a,b)=>a.date.localeCompare(b.date)).slice(-6);
+ // Five fiscal years, or the last six standalone quarters.
+ return [...values.values()].sort((a,b)=>a.date.localeCompare(b.date)).slice(quarterly?-6:-5);
 }
 export function seasonalSeries(bars:ChartBar[]){
  const groups=new Map<string,ChartBar[]>();
@@ -60,11 +63,13 @@ function useOverviewNews(symbol:string){
  useEffect(()=>{const c=new AbortController();void fetch("/api/market/symbol-news?symbol="+encodeURIComponent(symbol),{signal:c.signal,cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d?.status==="ok"&&!c.signal.aborted)setState({symbol,items:d.items});}).catch(()=>{});return()=>c.abort();},[symbol]);
  return state?.symbol===symbol?state.items:[];
 }
-type PeerData={peers:MarketListing[];session:string};
+type PeerData={peers:MarketListing[];session:string;basis?:"industry"|"sector";industry?:string};
+/** Say how the peers were picked: same SEC industry when enough companies share it, else the broad sector. */
+export const peerBasisLabel=(data:Pick<PeerData,"basis"|"industry">)=>data.basis==="industry"&&data.industry?"Same SEC industry: "+data.industry:"Same sector";
 function SymbolPeers({data}:{data?:PeerData}){
  const scroll=useRef<HTMLDivElement>(null);
  if(!data?.peers.length)return null;
- return <section className="radar-overview-section" aria-label="Peers for comparison"><div className="radar-overview-section-title"><h2>Similar companies</h2><div><button aria-label="Previous peers" onClick={()=>scroll.current?.scrollBy({left:-400,behavior:"smooth"})}>‹</button><button aria-label="Next peers" onClick={()=>scroll.current?.scrollBy({left:400,behavior:"smooth"})}>›</button></div></div><p className="muted">Same sector · completed SIP session {data.session} · ranked by volume</p><div ref={scroll} className="radar-peer-cards">{data.peers.map(p=><Link key={p.symbol} data-kind={businessKind(p.symbol,p.sector)} href={"/stocks/"+encodeURIComponent(p.symbol)} prefetch={false}><div><CompanyLogo symbol={p.symbol} size={32}/><strong>{p.symbol}</strong></div><small className="muted">{companyName(p.name)}</small><strong>{displayPrice(p.session?.close)} USD</strong><span data-move={movement(p.session?.change)}>{signedValue(p.session?.change,"%")}</span></Link>)}</div></section>;
+ return <section className="radar-overview-section" aria-label="Peers for comparison"><div className="radar-overview-section-title"><h2>Similar companies</h2><div><button aria-label="Previous peers" onClick={()=>scroll.current?.scrollBy({left:-400,behavior:"smooth"})}>‹</button><button aria-label="Next peers" onClick={()=>scroll.current?.scrollBy({left:400,behavior:"smooth"})}>›</button></div></div><p className="muted">{peerBasisLabel(data)} · completed SIP session {data.session} · ranked by volume</p><div ref={scroll} className="radar-peer-cards">{data.peers.map(p=><Link key={p.symbol} data-kind={businessKind(p.symbol,p.sector)} href={"/stocks/"+encodeURIComponent(p.symbol)} prefetch={false}><div><CompanyLogo symbol={p.symbol} size={32}/><strong>{p.symbol}</strong></div><small className="muted">{companyName(p.name)}</small><strong>{displayPrice(p.session?.close)} USD</strong><span data-move={movement(p.session?.change)}>{signedValue(p.session?.change,"%")}</span></Link>)}</div></section>;
 }
 export function SymbolOverview({symbol,initialQuote,listing,peerData,quality}:{symbol:string;initialQuote?:DisplayQuote|null;listing?:SnapshotSymbolRow;peerData?:PeerData;quality?:QualityRank|null}){
  const updated=useDisplayQuotes([symbol],initialQuote)[symbol],quote=updated??initialQuote,research=useSymbolResearch(symbol,true,quote?.date),news=useOverviewNews(symbol),identity=symbolIdentity(symbol,research?.sec,listing),name=companyName(identity.name);
@@ -86,6 +91,7 @@ export function SymbolOverview({symbol,initialQuote,listing,peerData,quality}:{s
  <div className="stock-lower">
  <div className="stock-lower-main">
  <div className="stock-cards">
+ <IndexComparison symbol={symbol} session={research?.historyLoaded?research.session:null} bars={daily}/>
  {(rsiValue!=null||emaValue!=null||reading?.trend)&&<section id="technicals" className="radar-overview-section"><h2>Trend and indicators</h2><dl className="radar-trend-rows">{reading?.trend&&<><div title={factProvenance(reading.trend.ma50)}><dt>50-day</dt><dd>{formatTrend(reading.trend.ma50,50)}</dd></div><div title={factProvenance(reading.trend.ma200)}><dt>200-day</dt><dd>{formatTrend(reading.trend.ma200,200)}</dd></div></>}{rsiValue!=null&&<div><dt>Daily RSI (14)</dt><dd>{rsiValue.toFixed(2)}</dd></div>}{emaValue!=null&&<div><dt>Daily EMA (20)</dt><dd>{displayPrice(emaValue)} USD</dd></div>}</dl><p className="muted">Completed days only. Describes the past.</p></section>}
  {reading&&<RiskChecks reading={reading}/>}
  {reading&&<SafetyExit key={symbol} reading={reading}/>}
@@ -95,12 +101,13 @@ export function SymbolOverview({symbol,initialQuote,listing,peerData,quality}:{s
  {research?.sec&&research.sec.identity?.entityType==="operating"&&!research.sec.identity.sic.startsWith("6")&&<FairValueEstimate history={research.sec.history} price={quote?.price??null} asOf={quote?.date??research.sec.retrievedAt.slice(0,10)}/>}
  <LunaStockNotes symbol={symbol}/>
  {financial&&<FinancialBars history={research!.sec!.history}/>}
+ {research?.sec?.identity?.entityType==="operating"&&<InsiderActivity symbol={symbol} ready={research.secLoaded}/>}
  {!!news.length&&<section id="news" className="radar-overview-section"><h2>Latest developments</h2><div className="radar-overview-news">{news.map(n=><article key={n.id}><small className="muted">{n.source} · {new Date(n.publishedAt).toLocaleDateString("en-KE",{timeZone:"Africa/Nairobi"})}{n.unconfirmedSymbols?.includes(symbol)?" · Association unconfirmed":""}</small>{n.url?<a href={n.url} target="_blank" rel="noreferrer">{n.headline}</a>:<strong>{n.headline}</strong>}{n.material&&<small>Review flagged</small>}</article>)}</div></section>}
  <Seasonals bars={daily}/>
  <section className="radar-overview-section"><h2>Frequently asked questions</h2><details><summary>What is {symbol}?</summary><p>{name}{identity.exchange?" is listed on "+identity.exchange:"."}{identity.sector?" Sector: "+identity.sector+".":""}</p></details><details><summary>What price does the overview show?</summary><p>While the market is open: in the regular session, the latest IEX trade (one exchange) when we have a current one, otherwise the latest one-minute price; pre-market, after hours and overnight use 15-minute delayed prices. Compared with the previous regular close. When closed: the last regular-session close.</p></details>{quote&&<details><summary>How did {symbol} change in its last session?</summary><p>{displayPrice(quote.price)} USD at the close on {quote.date}{quote.changePercent!=null?", "+signedValue(quote.changePercent,"%")+" from the previous close":""}.</p></details>}</section>
  </div>
  <div className="stock-lower-side">
- <PaperPicksCard symbol={symbol} price={live&&livePrice!==null?livePrice:quote?.price??null} live={Boolean(live&&livePrice!==null)}/>
+ <PaperPicksCard symbol={symbol} price={live&&livePrice!==null?livePrice:quote?.price??null} live={Boolean(live&&livePrice!==null)} feed={live?.feed}/>
  {quality&&<QualityRankCard data={quality}/>}
  {earnings&&<section className="radar-overview-section"><h2>Upcoming earnings</h2><UpcomingEarnings symbol={symbol}/></section>}
  {!!profile.length&&<section className="radar-overview-section"><h2>Company info</h2><SymbolFacts facts={profile}/>{identity.cik&&<a href={"https://www.sec.gov/edgar/browse/?CIK="+identity.cik} target="_blank" rel="noreferrer">SEC filings and company record ↗</a>}</section>}

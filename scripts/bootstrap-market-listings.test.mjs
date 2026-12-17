@@ -45,3 +45,22 @@ it("verifies quote parity and peers without SEC only when explicitly disabled",(
  expect(()=>verifyLookup({...detail,rows:[{...row,cik:"0001045810"}]},search,session,{secEnabled:false})).toThrow("unexpectedly exposed");
  expect(()=>verifyLookup({...detail,rows:[{...row,session:{...row.session,close:99}}]},search,session,{secEnabled:false})).toThrow("verification failed");
 });
+
+import {fillIndustries} from "./bootstrap-market-listings.mjs";
+it("accepts industry peers only when every peer shares the company's SEC industry code",()=>{
+ const storage={sic:"3572",description:"Computer Storage Devices"};
+ const row={symbol:"NVDA",sector:"Technology",industry:{sic:"3674",description:"Semiconductors"},session:{date:session,close:100,change:1,volume:1000}};
+ const search={generatedAt:session+"T21:30:00Z",rows:[row]};
+ const detail={lookupVersion:2,session,generatedAt:search.generatedAt,rows:[{...row,cik:"0001045810"}],peerBasis:"industry",peers:[{symbol:"AMD",sector:"Technology",industry:{sic:"3674",description:"Semiconductors"}}]};
+ expect(verifyLookup(detail,search,session)).toMatchObject({peerCount:1});
+ expect(()=>verifyLookup({...detail,peers:[{symbol:"WDC",sector:"Technology",industry:storage}]},search,session)).toThrow();
+});
+it("fills SEC industry codes in rounds, attaches once at the end, and skips when SEC links are off",async()=>{
+ const reply=(status,body)=>({ok:status<300,status,json:async()=>body});
+ const calls=[];let left=3;
+ const call=async attach=>{calls.push(attach);left=Math.max(0,left-1);return reply(200,{status:"ok",remaining:left,attached:attach});};
+ expect(await fillIndustries(call,{rounds:10,log:()=>{}})).toMatchObject({status:"ok",attached:true});
+ expect(calls).toEqual([false,false,false,true]);
+ expect(await fillIndustries(async()=>reply(409,{status:"disabled"}),{log:()=>{}})).toBeNull();
+ await expect(fillIndustries(async()=>reply(500,{status:"failed"}),{log:()=>{}})).rejects.toThrow("Industry lookup");
+});

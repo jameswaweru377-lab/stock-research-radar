@@ -57,7 +57,7 @@ function Hero({ now, spy, breadth }: { now: Date; spy: Session; breadth?: Market
 function Benchmark({ symbol, label, session }: { symbol: string; label: string; session?: Session }) {
   const { format } = useCurrency();
   return <li><Link href={"/stocks/" + symbol} title="A fund that follows this index, not the index level itself">
-    <span><b>{label}</b><small>{session ? format(session.close) + ", " + symbol : "Price unavailable"}</small></span>
+    <span><b>{label}</b><small>{session ? symbol + " fund, " + format(session.close) : "Price unavailable"}</small></span>
     <span className={tone(session?.change)}>{session?.sparkline && session.sparkline.length > 1 && <AreaLine values={session.sparkline} height={40} fill={false} width={2.5} label={symbol + " last five sessions"}/>}</span>
     <strong className={tone(session?.change)}>{session ? pct(session.change) : "—"}</strong></Link></li>;
 }
@@ -150,7 +150,7 @@ function PracticeTrades({ ledger }: { ledger?: Portfolio | null }) {
     <ul>{fills.slice(-5).reverse().map((event, i) => event.kind === "fill" && <li key={i}>{event.order.side === "buy" ? "Bought" : "Sold"} {event.order.quantity} {event.order.symbol} at {format(event.order.priceCents / 100)}, {nairobi(event.at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</li>)}</ul></details>;
 }
 
-export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, nasdaqClose, dowClose, breadth, topRanked = [], map = null, initialTime }: { snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; breadth?: MarketBreadth; topRanked?: TopRanked[]; map?: MarketMapData | null; initialTime: number }) {
+export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, nasdaqClose, dowClose, russellClose, breadth, topRanked = [], map = null, initialTime }: { snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; topRanked?: TopRanked[]; map?: MarketMapData | null; initialTime: number }) {
   const now = new Date(useSyncExternalStore(subscribe, clock, () => initialTime));
   return <div className="d-stack" data-overview-reference>
     <Hero now={now} spy={benchmarkClose} breadth={breadth}/>
@@ -161,8 +161,9 @@ export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioS
         <p className="d-note">30 of the biggest US companies{benchmarkClose ? ", session of " + nairobi(benchmarkClose.date, { day: "numeric", month: "long" }) : ""}. Bigger blocks are worth more. Each kind of business keeps its color on every page.</p>
       </section>
       <section className="d-col" aria-labelledby="home-three">
-        <h2 id="home-three" className="d-h2">The big three</h2>
-        <ul className={styles.benchmarks}><Benchmark symbol="SPY" label="S&P 500" session={benchmarkClose}/><Benchmark symbol="QQQ" label="Nasdaq 100" session={nasdaqClose}/><Benchmark symbol="DIA" label="Dow Jones" session={dowClose}/></ul>
+        <h2 id="home-three" className="d-h2">The main US indexes</h2>
+        <ul className={styles.benchmarks}><Benchmark symbol="SPY" label="S&P 500" session={benchmarkClose}/><Benchmark symbol="QQQ" label="Nasdaq 100" session={nasdaqClose}/><Benchmark symbol="DIA" label="Dow Jones" session={dowClose}/><Benchmark symbol="IWM" label="Russell 2000" session={russellClose}/></ul>
+        <p className="d-note">Prices are for the funds that follow each index, not the index level itself. The day&apos;s change tracks the index closely.</p>
         <Breadth breadth={breadth}/>
       </section>
     </div>

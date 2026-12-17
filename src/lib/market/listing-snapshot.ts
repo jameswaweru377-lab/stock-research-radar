@@ -9,7 +9,8 @@ export type SnapshotScreen=SnapshotMeta & {fundamentalsSource?:string;fundamenta
 
 /** Lightweight issuer identity and completed quote from the same published generation. */
 export type SnapshotSymbolRow=MarketListing & {cik?:string;monthReturn?:number|null};
-export type SnapshotLookup=SnapshotMeta & {lookupVersion:2;rows:SnapshotSymbolRow[];peers?:SnapshotSymbolRow[]};
+/** peerBasis says how peers were picked: same SEC industry code, or the broad sector when too few share it. */
+export type SnapshotLookup=SnapshotMeta & {lookupVersion:2;rows:SnapshotSymbolRow[];peers?:SnapshotSymbolRow[];peerBasis?:"industry"|"sector";peerIndustry?:string};
 
 /** Classified ETFs only; no corporate quality score. */
 export type EtfSnapshotPage=SnapshotPage & {etfVersion:1;etfTotal:number};

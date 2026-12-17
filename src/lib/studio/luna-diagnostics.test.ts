@@ -8,7 +8,7 @@ describe('Luna no-inference diagnostics',()=>{
  const request=vi.fn(async()=>new Response(JSON.stringify({id:'gpt-6-luna'})));
  expect(await checkModel('test',request as typeof fetch)).toBe('model-accessible');
  expect(request).toHaveBeenCalledTimes(1);
- expect(request).toHaveBeenCalledWith('https://api.openai.com/v1/models/gpt-6-luna',expect.objectContaining({method:'GET',redirect:'error'}));
+ expect(request).toHaveBeenCalledWith('https://api.openai.com/v1/models/gpt-6-luna',expect.objectContaining({method:'GET',redirect:'manual'}));
  });
  it('does not disclose provider errors',async()=>{
  expect(await checkModel('test',async()=>new Response('sensitive',{status:401}))).toBe('invalid-key');

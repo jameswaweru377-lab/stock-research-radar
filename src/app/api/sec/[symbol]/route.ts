@@ -8,11 +8,12 @@ export async function GET(request: Request, context: { params: Promise<{ symbol:
   const { symbol } = await context.params;
   const overview=new URL(request.url).searchParams.get("overview")==="1";
   const ticker=symbol.toUpperCase();
-  // Overview uses the trusted snapshot's association; never scans the full SEC ticker file.
+  // Overview prefers the trusted snapshot's association. When the snapshot carries none, one stock page
+  // falls back to SEC's own ticker file (cached six hours) instead of showing no key stats at all.
   const listing=overview?(await readListingSymbols([ticker]))?.rows[0]:undefined;
-  const result = overview
-    ? listing?.cik?await getSecResearchByAssociation({cik:listing.cik,symbol:ticker,name:listing.name,exchange:listing.exchange}):{status:"unavailable" as const,reason:"SEC association is not available in the current market snapshot."}
-    : await getSecResearch(symbol);
+  const result = overview&&listing?.cik
+    ? await getSecResearchByAssociation({cik:listing.cik,symbol:ticker,name:listing.name,exchange:listing.exchange})
+    : await getSecResearch(ticker);
   if (result.status === "unavailable") return NextResponse.json(result, { status: 503 });
   if (result.status === "error") return NextResponse.json(result, { status: 502 });
   return NextResponse.json({

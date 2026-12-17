@@ -1,3 +1,4 @@
+import {fetchWithoutRedirect} from '../fetch-without-redirect';
 /** Owner-only, one-page historical research: no streaming, order or trading APIs.
  * Free historical SIP must end at least 15 minutes in the past. We require
  * 16 minutes AND only completed 5-minute intervals for both data feeds.
@@ -146,7 +147,7 @@ export async function fetchAlpacaHistoricalResearch(q:HistoricalQuery,{env=proce
   // Alpaca end is inclusive; use one nanosecond before exclusive cutoff.
   const end=new Date(Date.parse(window.endExclusive)-1).toISOString().replace('Z','999999Z');
   for(const [key,value] of Object.entries({feed:q.feed,start:window.start,end,limit:String(LIMIT),currency:'USD',asof:'-',sort:q.kind==='bars'?'asc':'desc',...(q.kind==='bars'?{timeframe:'5Min',adjustment:'raw'}:{})}))url.searchParams.set(key,value);
-  const response=await fetcher(url,{headers:{'APCA-API-KEY-ID':env.ALPACA_API_KEY!,'APCA-API-SECRET-KEY':env.ALPACA_API_SECRET!,Accept:'application/json'},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)});
+  const response=await fetchWithoutRedirect(url,{headers:{'APCA-API-KEY-ID':env.ALPACA_API_KEY!,'APCA-API-SECRET-KEY':env.ALPACA_API_SECRET!,Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(8000)},fetcher);
   if(!response.ok)return result(q,window,'unavailable',[401,403].includes(response.status)?'The provider did not verify credentials or historical feed entitlement. No fallback or subscription upgrade.':response.status===429?'The provider rate limit was reached. No retry was sent.':'Historical market data is unavailable. No retry was sent.');
   const raw=await boundedJson(response);
   return normalizeHistoricalResearch(raw,q,window,clock());

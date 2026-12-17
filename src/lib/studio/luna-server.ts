@@ -1,3 +1,4 @@
+import {fetchWithoutRedirect} from '../fetch-without-redirect';
 import {dailyReportConfig} from './daily-report-server';
 import {runLuna,makeRequest,type LunaReport} from './luna';
 import {checkModel,providerFailure} from './luna-diagnostics';
@@ -10,7 +11,7 @@ import type {StudioSnapshot,NewsEvidence} from './types';
 export function lunaEnabled(){return process.env.RADAR_PRIVATE_SITE_ENABLED==='true'&&process.env.RADAR_LUNA_ENABLED==='true'&&!!process.env.OPENAI_API_KEY}
 export async function rpc(name:string,body:Record<string,unknown>={}){
   const cfg=dailyReportConfig();if(!cfg)throw Error('AI budget store unavailable');
-  const r=await fetch(cfg.url+'/rest/v1/rpc/radar_luna_'+name,{method:'POST',headers:{apikey:cfg.publishableKey,'Content-Type':'application/json'},body:JSON.stringify({...body,p_token:cfg.token}),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)});
+  const r=await fetchWithoutRedirect(cfg.url+'/rest/v1/rpc/radar_luna_'+name,{method:'POST',headers:{apikey:cfg.publishableKey,'Content-Type':'application/json'},body:JSON.stringify({...body,p_token:cfg.token}),cache:'no-store',signal:AbortSignal.timeout(6000)});
   if(!r.ok)throw Error('AI budget store unavailable');const text=await r.text();if(text.length>250000)throw Error('Oversized response');return JSON.parse(text) as unknown;
  }
 export async function readLuna(){
@@ -46,7 +47,7 @@ export async function contributeLuna(getNews:()=>Promise<NewsEvidence>,mode:'man
   };
   const infer=async(request:ReturnType<typeof makeRequest>)=>{
    try{
-   const response=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+process.env.OPENAI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify(request),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000)});
+   const response=await fetchWithoutRedirect('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+process.env.OPENAI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify(request),cache:'no-store',signal:AbortSignal.timeout(20000)});
    if(!response.ok){reason=providerFailure(response.status);return null;}
    const raw=await response.text();reason='unusable-model-response';if(raw.length>100000)return null;
    const parsed:unknown=JSON.parse(raw);const usage=readProviderUsage(parsed);

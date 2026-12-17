@@ -107,3 +107,36 @@ it("serves only explicitly classified ETFs from a dedicated bounded subset",asyn
  expect(await readSnapshot(f.bucket,new URLSearchParams({mode:"etfs",q:"X31"}))).toMatchObject({matches:1,rows:[{symbol:"X31",etf:true}]});
  expect(await readSnapshot(f.bucket,new URLSearchParams({mode:"etfs",q:"X100"}))).toMatchObject({matches:0,rows:[]});
 });
+it("merges one-year beta into screener rows, leaving rows outside the momentum universe empty",async()=>{
+ const metrics={volume:1,estimatedDollarVolume:null,weekReturn:null,monthReturn:null,relativeVolume:null,rsi:null,atrPercent:null,high20:null,low20:null,beta20:3};
+ const small=rows.slice(0,3).map(r=>({...r,screen:{...r.screen,metrics}}));
+ const f=bucketFixture(encodeSnapshot({...meta,total:3,covered:3},small));
+ const r=await readSnapshot(f.bucket,new URLSearchParams({mode:"history",list:"beta"}),true,null,{X0:1.4,X1:0.8});
+ const table=r&&"table" in r?r.table:null;
+ expect(table?.rows.map(row=>[row.symbol,row.metrics?.beta1y])).toEqual([["X0",1.4]]);
+});
+
+it("matches Similar companies on SEC industry code, so SanDisk sits with storage makers, and falls back to sector",async()=>{
+ const m={...meta,total:9,covered:9};
+ const storage={sic:"3572",description:"Computer Storage Devices"};
+ const make=(symbol:string,volume:number,industry?:{sic:string;description:string}):SnapshotRow=>({symbol,name:symbol+" Inc",exchange:"Nasdaq",sector:"Technology",...(industry?{industry}:{}),session:{date:m.session,close:100,change:1,volume,relativeVolume:1,closes:[96,97,98,99,100],sparkline:[0,1,2,3,4]},screen:{symbol,name:symbol+" Inc",exchange:"Nasdaq",cik:"",status:"ok",latestClose:100,retrievedAt:m.generatedAt,returnPercent:1,relativePercentPoints:0.9,reason:null}});
+ // The busiest Technology names are not storage companies: the old sector match put them first.
+ const sample=[make("NVDA",900,{sic:"3674",description:"Semiconductors & Related Devices"}),make("AAPL",800,{sic:"3571",description:"Electronic Computers"}),make("MSFT",700,{sic:"7372",description:"Services-Prepackaged Software"}),make("AMD",600,{sic:"3674",description:"Semiconductors & Related Devices"}),make("SNDK",500,storage),make("WDC",400,storage),make("STX",300,storage),make("NTAP",200,storage),make("PSTG",100,storage)];
+ const f=bucketFixture(encodeSnapshot(m,sample));
+ const sandisk=await readSnapshot(f.bucket,new URLSearchParams({peer:"SNDK"}));
+ const peers=sandisk&&"peers" in sandisk?sandisk.peers!.map(p=>p.symbol):[];
+ console.log("SanDisk Similar companies:",JSON.stringify({basis:sandisk&&"peerBasis" in sandisk?sandisk.peerBasis:null,industry:sandisk&&"peerIndustry" in sandisk?sandisk.peerIndustry:null,peers}));
+ expect(sandisk).toMatchObject({peerBasis:"industry",peerIndustry:"Computer Storage Devices"});
+ expect(peers).toEqual(["WDC","STX","NTAP","PSTG"]);
+ // Only one other semiconductor company: too few, so NVDA keeps the busiest Technology names.
+ const nvidia=await readSnapshot(f.bucket,new URLSearchParams({peer:"NVDA"}));
+ expect(nvidia).toMatchObject({peerBasis:"sector"});
+ expect(nvidia&&"peers" in nvidia&&nvidia.peers!.map(p=>p.symbol)).toEqual(["AAPL","MSFT","AMD","SNDK","WDC","STX","NTAP","PSTG"]);
+ expect(nvidia&&"peerIndustry" in nvidia?nvidia.peerIndustry:undefined).toBeUndefined();
+});
+it("leaves today's snapshot as it was when SEC industries are unknown",async()=>{
+ const f=bucketFixture();
+ const result=await readSnapshot(f.bucket,new URLSearchParams({peer:"X0"}));
+ expect(result).toMatchObject({peerBasis:"sector"});
+ expect(result&&"peerIndustry" in result?result.peerIndustry:undefined).toBeUndefined();
+});

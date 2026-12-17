@@ -18,7 +18,7 @@ it('requires explicit private personal-use opt-in and shared quota before one re
  expect(fetcher).toHaveBeenCalledOnce();
  const [url,options]=fetcher.mock.calls[0];
  expect(String(url)).toBe('https://finnhub.io/api/v1/stock/peers?symbol=AAPL&grouping=subIndustry');
- expect(options).toEqual(expect.objectContaining({cache:'no-store',redirect:'error',headers:{Accept:'application/json','X-Finnhub-Token':env.FINNHUB_API_KEY}}));
+ expect(options).toEqual(expect.objectContaining({cache:'no-store',redirect:'manual',headers:{Accept:'application/json','X-Finnhub-Token':env.FINNHUB_API_KEY}}));
  expect(reserve).toHaveBeenCalledWith('finnhub');
 });
 it('fails closed on no entitlement, rate limits, oversized bodies or malformed data with no retry',async()=>{

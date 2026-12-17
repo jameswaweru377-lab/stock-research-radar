@@ -56,7 +56,7 @@ describe('bounded historical Alpaca research',()=>{
   const [url,init]=fetcher.mock.calls[0] as unknown as [URL,RequestInit];
   expect(url.pathname).toBe('/v2/stocks/AAPL/bars');
   expect(Object.fromEntries(url.searchParams)).toMatchObject({feed:'sip',start:'2026-11-30T14:30:00.000Z',end:'2026-11-30T20:44:59.999999999Z',limit:'100',timeframe:'5Min',adjustment:'raw',currency:'USD',asof:'-',sort:'asc'});
-  expect(init).toMatchObject({cache:'no-store',redirect:'error'});
+  expect(init).toMatchObject({cache:'no-store',redirect:'manual'});
   expect((await fetchAlpacaHistoricalResearch(query,{env:{...env,ALPACA_RESEARCH_HISTORY_ENABLED:'false'},fetcher,now})).status).toBe('disabled');
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect((await fetchAlpacaHistoricalResearch(query,{env,fetcher:vi.fn(async()=>new Response('forbidden',{status:403})),now})).status).toBe('unavailable');

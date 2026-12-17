@@ -17,6 +17,7 @@ import { useCompanyNames } from "./use-company-names";
 import { useSessionQuoteReading } from "./use-session-quotes";
 import { useStudioEvidence } from "./use-studio-evidence";
 import { useWhyScan, type WhyTag } from "./use-why-scan";
+import { watchlistStocks } from "../lib/watchlist-stocks";
 
 const words = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
 const bigMove = 5;
@@ -62,7 +63,7 @@ export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
   const saved = useSyncExternalStore(subscribeAlerts, readAlertSnapshot, () => "[]");
   const alerts = useMemo(() => parsePriceAlerts(saved).sort((a, b) => Number(!!b.triggered) - Number(!!a.triggered)), [saved]);
   const bySymbol = new Map(stocks.map(stock => [stock.symbol, stock]));
-  const tracked = symbols.flatMap(symbol => bySymbol.get(symbol) ?? []);
+  const tracked = watchlistStocks(symbols, stocks, companies, quotes);
   const group = (symbol: string) => companies[symbol]?.sector ?? bySymbol.get(symbol)?.sector;
   const name = (symbol: string) => companies[symbol]?.name ?? bySymbol.get(symbol)?.name;
   const rows = symbols.map(symbol => ({ symbol, reason: watchReason(alerts.find(alert => alert.symbol === symbol && alert.triggered), tags[symbol], quotes[symbol], format) }));

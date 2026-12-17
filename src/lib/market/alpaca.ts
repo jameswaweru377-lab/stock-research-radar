@@ -45,6 +45,8 @@ const stampPattern = /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\
 const MAX_AGE = 15 * 60_000;
 const EXTENDED_MAX_AGE = 20 * 60_000;
 const OVERNIGHT_QUOTE_MAX_AGE = 5 * 60_000;
+/** The overnight feed keeps a symbol's last overnight print for weeks; only tonight's prints are a current price. */
+const OVERNIGHT_TRADE_MAX_AGE = 9 * 60 * 60_000;
 const nyClock = new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
 const record = (v: unknown): Record<string, unknown> | null => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null;
 const positive = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
@@ -115,7 +117,8 @@ export function normalizeAlpacaSnapshots(payload: unknown, retrievedAt = new Dat
     const trade = record(snapshot?.latestTrade);
     if (!symbolPattern.test(symbol) || !snapshot || (snapshot.symbol !== undefined && snapshot.symbol !== symbol) ||
       (snapshot.currency !== undefined && snapshot.currency !== "USD")) continue;
-    const validTrade=Boolean(trade&&positive(trade.p)&&stamp(trade.t,retrievedAt));
+    const validTrade=Boolean(trade&&positive(trade.p)&&stamp(trade.t,retrievedAt)&&
+      (feed!=="overnight"||retrievedAt.valueOf()-Date.parse(trade.t as string)<=OVERNIGHT_TRADE_MAX_AGE));
     const latestQuote=normalizeQuote(snapshot.latestQuote,retrievedAt,quoteAge);
     const quoteNewerThanTrade=!validTrade||Date.parse(latestQuote?.asOf??"")>=Date.parse(trade!.t as string);
     const midpoint=feed!=="iex"&&latestQuote?.status==="current"&&quoteNewerThanTrade&&latestQuote.bid!==null&&latestQuote.ask!==null&&latestQuote.ask>=latestQuote.bid

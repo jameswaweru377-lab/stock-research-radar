@@ -3,9 +3,10 @@ import {readRegularCatalog} from "./store";
 import type {Env} from "./snapshot";
 import {momentumMetrics,momentumUniverse,passesMomentum,scoreLeaders,type DailyBar,type MomentumLeadersFile,type MomentumQuality} from "../../src/lib/market/momentum-leaders";
 import {fetchSecQuality,type SecQualityFile} from "../../src/lib/market/sec-quality";
+import {betaOneYear,type BetaFile} from "../../src/lib/market/beta-one-year";
 
 const sleep=(ms:number)=>new Promise<void>(r=>setTimeout(r,ms));
-const latestKey="momentum/latest.json",qualityKey="momentum/sec-quality-v2.json";
+const latestKey="momentum/latest.json",betaKey="momentum/beta-1y.json",qualityKey="momentum/sec-quality-v2.json";
 const unknownQuality:MomentumQuality={profitable:null,netIncomeTtm:null,revenueGrowth:null,asOf:null};
 const source="Alpaca SIP daily bars, split-adjusted (1 year) · universe: completed-session listings, common stocks ≥ $5 with ≥ $10M traded";
 
@@ -73,25 +74,28 @@ export async function buildMomentum(env:Env,bucket:SnapshotBucket,now:Date,fetch
  const {file:q,error:qualityError}=await quality(env,bucket,now,fetcher);
  const evaluated:{row:(typeof universe)[number];m:NonNullable<ReturnType<typeof momentumMetrics>>;quality:MomentumQuality;avgVolume20:number|null}[]=[];
  const bySymbol=new Map(universe.map(r=>[r.symbol,r]));
+ // SPY first: its 200-day trend for the market line, and its closes for each stock's 1-year beta.
+ let market:MomentumLeadersFile["market"]=null;const spyByDay=new Map<string,number>(),betas:Record<string,number>={};
+ try{await dailyBars(env,["SPY"],start,sessionEnd,fetcher,bars=>{const list=bars.get("SPY")??[],c=list.map(b=>b.c);for(const b of list)spyByDay.set(b.t.slice(0,10),b.c);if(c.length>=220){const avg=(e:number)=>c.slice(e-200,e).reduce((s,x)=>s+x,0)/200,sma200=avg(c.length),before=avg(c.length-20);market={asOf:catalog.session,close:c.at(-1)!,sma200,above:c.at(-1)!>sma200,rising:sma200>before};}});}catch{market=null;}
  const {requests,seen}=await dailyBars(env,universe.map(r=>r.symbol),start,sessionEnd,fetcher,bars=>{
   for(const [symbol,list] of bars){
    const row=bySymbol.get(symbol);if(!row)continue;
+   if(spyByDay.size){const beta=betaOneYear(list,spyByDay);if(beta!==null)betas[symbol]=beta;}
    const m=momentumMetrics(list);if(!m)continue;
    const quality=q?.byTicker[symbol]??unknownQuality;
    const v=list.slice(-20).map(b=>b.v),avgVolume20=v.length===20&&v.every(x=>Number.isFinite(x)&&x>=0)?v.reduce((s,x)=>s+x,0)/20:null;
    if(passesMomentum(m,row.session!.close,quality))evaluated.push({row,m,quality,avgVolume20});
   }
  });
- // Market trend: S&P 500 (SPY) against its 200-day average, from the same daily bars.
- let market:MomentumLeadersFile["market"]=null;
- try{await dailyBars(env,["SPY"],start,sessionEnd,fetcher,bars=>{const c=(bars.get("SPY")??[]).map(b=>b.c);if(c.length>=220){const avg=(e:number)=>c.slice(e-200,e).reduce((s,x)=>s+x,0)/200,sma200=avg(c.length),before=avg(c.length-20);market={asOf:catalog.session,close:c.at(-1)!,sma200,above:c.at(-1)!>sma200,rising:sma200>before};}});}catch{market=null;}
  const scored=scoreLeaders(evaluated).sort((a,b)=>b.score-a.score).slice(0,250);
  const file:MomentumLeadersFile={version:1,session:catalog.session,generatedAt:now.toISOString(),universe:universe.length,evaluated:seen,passed:evaluated.length,
   qualitySource:q?q.source+" · quarters "+q.quarters.join(", "):null,qualityError:q?null:qualityError,source,market,
   rows:scored.map(({row,m,quality,score,avgVolume20})=>({symbol:row.symbol,name:row.name,sector:row.sector??null,price:row.session!.close,change1d:row.session!.change,dollarVolume:row.session!.close*row.session!.volume,
    r12_1:m.r12_1,r6:m.r6,r3:m.r3,r1:m.r1,fromHigh:m.fromHigh,drawdown6m:m.drawdown6m,upMonths:m.upMonths,smoothness:m.smoothness,volatility:m.volatility,aboveTrend:m.aboveTrend,jumpShare:m.jumpShare==null?null:Math.round(m.jumpShare*100)/100,avgVolume20:avgVolume20==null?null:Math.round(avgVolume20),score,quality,sparkline:m.sparkline.map(x=>Math.round(x*100)/100)}))};
  await writeJson(bucket,latestKey,file,{session:catalog.session,quality:q?"2":"0",builtAt:now.toISOString()});
- return {session:catalog.session,universe:universe.length,evaluated:seen,passed:evaluated.length,requests,quality:!!q};
+ if(Object.keys(betas).length)await writeJson(bucket,betaKey,{version:1,session:catalog.session,generatedAt:now.toISOString(),source:"Alpaca SIP daily bars, split-adjusted, against SPY (up to 252 daily returns)",bySymbol:betas} satisfies BetaFile,{session:catalog.session}).catch(error=>console.error("beta file failed",error instanceof Error?error.message:"Unknown error"));
+ return {session:catalog.session,universe:universe.length,evaluated:seen,passed:evaluated.length,requests,quality:!!q,betas:Object.keys(betas).length};
 }
 
 export async function readMomentum(bucket:SnapshotBucket){return readJson<MomentumLeadersFile>(bucket,latestKey);}
+export async function readBeta(bucket:SnapshotBucket){return readJson<BetaFile>(bucket,betaKey);}

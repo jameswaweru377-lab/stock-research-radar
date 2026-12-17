@@ -94,7 +94,9 @@ function validMetricUnit(metric: string, config: MetricDefinition, taxonomy: str
   return currencies.has(unit);
 }
 
-export function extractFinancialFactHistory(payload: SecCompanyFactsPayload, limit = 20, now = new Date()): Record<string, SecFinancialFact[]> {
+/** `longer` lets a caller keep more rows for a few metrics (for example five fiscal years of
+ * revenue) without growing every metric's history. */
+export function extractFinancialFactHistory(payload: SecCompanyFactsPayload, limit = 20, now = new Date(), longer: Readonly<Record<string, number>> = {}): Record<string, SecFinancialFact[]> {
   const history: Record<string, SecFinancialFact[]> = {};
   const cutoff = Number.isFinite(+now) ? now.toISOString().slice(0, 10) : null;
   const cik = normalizeCik(payload.cik);
@@ -144,7 +146,7 @@ export function extractFinancialFactHistory(payload: SecCompanyFactsPayload, lim
     }
     history[metric] = [...byPeriod].filter(([key,row]) => !row.conflict && !newestComparable.get(key.slice(0,key.lastIndexOf("|")))?.conflict).map(([,row]) => row.fact)
       .sort((a, b) => b.end.localeCompare(a.end) || b.filed.localeCompare(a.filed) || Number(b.unit === "USD") - Number(a.unit === "USD"))
-      .slice(0, Math.max(0, limit));
+      .slice(0, Math.max(0, Object.hasOwn(longer, metric) ? longer[metric] : limit));
   }
   return history;
 }

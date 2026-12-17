@@ -24,7 +24,6 @@ export const chartPanels = [
 ] as const;
 export type ChartPanel = typeof chartPanels[number][0];
 
-export const indexSymbols=["SPY","QQQ","DIA","IWM"] as const;
 export const watchPageSize=10;
 export function visibleWatchSymbols(_symbol:string,watchlist:readonly string[],page:number){
  return watchlist.slice(page*watchPageSize,(page+1)*watchPageSize);

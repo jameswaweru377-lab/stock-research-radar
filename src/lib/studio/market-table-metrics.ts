@@ -12,6 +12,8 @@ export type DailyMarketMetrics = {
   high20: number | null;
   low20: number | null;
   beta20: number | null;
+  /** One year of daily returns against SPY, merged in from the nightly momentum job. */
+  beta1y?: number | null;
   sparkline?: number[];
 };
 
