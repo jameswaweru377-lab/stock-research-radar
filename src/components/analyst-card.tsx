@@ -1,11 +1,45 @@
 "use client";
 import {useEffect,useState} from "react";
-import {recommendationCount,type Recommendation,type EarningsEstimate} from "../lib/studio/free-provider-data";
+import {ratingSplit,consensusLabel,type Recommendation,type EarningsEstimate} from "../lib/studio/free-provider-data";
 import type {TargetBand,Accuracy} from "../lib/studio/sentisense-data";
 
-type Data={recommendations:{status:string;data:Recommendation[]};earnings:{status:string;data:EarningsEstimate[]};priceTargets?:TargetBand|null};
+type Data={recommendations:{status:string;data:Recommendation[];reason?:string};earnings:{status:string;data:EarningsEstimate[]};priceTargets?:TargetBand|null};
 type Named={name:string;slug:string;accuracy:Accuracy;calls:number};
-const levels=[["Strong buy","strongBuy","#1f9d57"],["Buy","buy","#58c27d"],["Hold","hold","#e0b43a"],["Sell","sell","#ee8a6a"],["Strong sell","strongSell","#d2494f"]] as const;
+const split=[["Buy","buy","#1f9d57"],["Hold","hold","#e0b43a"],["Sell","sell","#d2494f"]] as const;
+const month=(period:string)=>new Date(period+"T00:00:00Z").toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"});
+const shortMonth=(period:string)=>new Date(period+"T00:00:00Z").toLocaleDateString("en-US",{month:"short",year:"numeric",timeZone:"UTC"});
+/** Plain reason when Finnhub gives nothing, so an empty card never hides a fault. */
+function noRatings(symbol:string,reason?:string){
+ if(reason==="none")return `Finnhub has no analyst ratings for ${symbol}.`;
+ if(reason==="disabled")return "Analyst ratings are switched off. They need the Finnhub key on the site.";
+ if(reason==="quota")return "Ratings couldn't load because the site's daily Finnhub request counter didn't answer. It tries again within 10 minutes.";
+ if(reason==="format")return "Finnhub answered, but its reply couldn't be read. It tries again within 10 minutes.";
+ if(reason==="provider")return "Finnhub didn't answer just now. It tries again within 10 minutes.";
+ return `No analyst ratings found for ${symbol}.`;
+}
+
+/** Google Finance style summary: one ring with the leading view, then buy, hold and sell bars and the last three months. */
+export function AnalystRating({symbol,months,reason}:{symbol:string;months:Recommendation[];reason?:string}){
+ const rec=months[0],s=rec?ratingSplit(rec):null;
+ if(!rec||!s||s.total===0)return <p className="muted">{noRatings(symbol,reason)}</p>;
+ const label=consensusLabel(rec),pct=(n:number)=>n/s.total*100,buyEnd=pct(s.buy),holdEnd=buyEnd+pct(s.hold);
+ const ring=`conic-gradient(${split[0][2]} 0 ${buyEnd}%, ${split[1][2]} ${buyEnd}% ${holdEnd}%, ${split[2][2]} ${holdEnd}% 100%)`;
+ const trend=months.slice(0,3);
+ return <>
+  <div className="analyst-rating">
+   <div className="analyst-ring" style={{background:ring}} role="img" aria-label={`${s.buy} buy, ${s.hold} hold, ${s.sell} sell`}><span><b>{label??"Mixed"}</b><small>{s.total} analysts</small></span></div>
+   <div className="analyst-rating-body">
+    <p className="analyst-rating-lead">Based on <b>{s.total}</b> analysts giving stock ratings to {symbol} in {month(rec.period)}</p>
+    <ul className="analyst-split">{split.map(([l,k,c])=><li key={k}><span>{l}</span><i><em style={{width:pct(s[k])+"%",background:c}}/></i><b>{s[k]}</b></li>)}</ul>
+   </div>
+  </div>
+  {trend.length>1&&<div className="analyst-trend" aria-label="Ratings in recent months">
+   <h4>Last {trend.length} months</h4>
+   <ul>{trend.map(m=>{const t=ratingSplit(m);return <li key={m.period}><small>{shortMonth(m.period)}</small><span className="analyst-mini" role="img" aria-label={`${t.buy} buy, ${t.hold} hold, ${t.sell} sell`}>{split.map(([l,k,c])=>t[k]>0&&<i key={k} style={{flexGrow:t[k],background:c}} title={l+": "+t[k]}/>)}</span><span>{t.buy} · {t.hold} · {t.sell}</span></li>})}</ul>
+  </div>}
+  <small className="muted">Finnhub monthly count of analysts with a current rating. Strong buy is counted as Buy and strong sell as Sell ({rec.strongBuy} strong buy, {rec.strongSell} strong sell). Opinions, not advice.</small>
+ </>;
+}
 const usd=(n:number)=>"$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 
 /** Analyst ratings, price targets and results against estimates. Provider figures only; nothing is filled in when a source is missing. */
@@ -25,17 +59,14 @@ export function AnalystCard({symbol,price}:{symbol:string;price:number|null}){
  if(state===null||state.symbol!==symbol)return <p className="muted" role="status">Checking analyst data…</p>;
  const data=state.data;
  if(!data)return <p className="muted">Analyst data is unavailable right now. It needs the owner sign-in and a connected provider.</p>;
- const rec=data.recommendations.data[0],total=rec?recommendationCount(rec):0,band=data.priceTargets??null,earn=data.earnings.data.slice(0,4);
- const positive=rec?rec.strongBuy+rec.buy:0,ref=price??band?.referencePrice??null;
+ const band=data.priceTargets??null,earn=data.earnings.data.slice(0,4);
+ const ref=price??band?.referencePrice??null;
  const lo=band?Math.min(band.low,ref??band.low):0,hi=band?Math.max(band.high,ref??band.high):0,at=(v:number)=>hi>lo?(v-lo)/(hi-lo)*100:50;
  const mine=named?.symbol===symbol?named:null;
  return <div className="analyst-card">
   <section aria-label="Analyst ratings">
-   <h3>What analysts say</h3>
-   {rec&&total>0?<><p className="analyst-lead"><b>{positive}</b> of {total} analysts rate it Buy or Strong buy</p>
-    <div className="analyst-bar" role="img" aria-label={levels.map(([l,k])=>rec[k]+" "+l).join(", ")}>{levels.map(([l,k,c])=>rec[k]>0&&<i key={k} style={{flexGrow:rec[k],background:c}} title={l+": "+rec[k]}/>)}</div>
-    <ul className="analyst-legend">{levels.map(([l,k,c])=><li key={k}><i style={{background:c}}/>{l} <b>{rec[k]}</b></li>)}</ul>
-    <small className="muted">Finnhub, month of {rec.period}. Opinions, not advice.</small></>:<p className="muted">No analyst ratings found for {symbol}.</p>}
+   <h3>Analyst rating</h3>
+   <AnalystRating symbol={symbol} months={data.recommendations.data} reason={data.recommendations.reason}/>
   </section>
   <section aria-label="Analyst price targets">
    <h3>Where they think it goes in 12 months</h3>

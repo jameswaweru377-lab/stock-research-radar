@@ -2,16 +2,28 @@ export type Recommendation = {period:string;strongBuy:number;buy:number;hold:num
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const integer=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0&&v<=10000;
 const date=(v:unknown):v is string=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
+/** Monthly rating snapshots. A bad row is skipped, not allowed to throw away the good months. */
 export function parseRecommendations(raw:unknown,symbol:string,now=new Date()):Recommendation[]{
  if(!Array.isArray(raw)||raw.length>120)return [];
- const out:Recommendation[]=[];const seen=new Set<string>();
+ const today=now.toISOString().slice(0,10),byPeriod=new Map<string,Recommendation|null>();
  for(const r of raw){
-  if(!record(r)||r.symbol!==symbol||!date(r.period)||r.period>now.toISOString().slice(0,10)||seen.has(r.period)||!integer(r.strongBuy)||!integer(r.buy)||!integer(r.hold)||!integer(r.sell)||!integer(r.strongSell))return [];
-  seen.add(r.period);out.push({period:r.period,strongBuy:r.strongBuy,buy:r.buy,hold:r.hold,sell:r.sell,strongSell:r.strongSell});
+  if(!record(r)||r.symbol!==symbol||!date(r.period)||r.period>today||!integer(r.strongBuy)||!integer(r.buy)||!integer(r.hold)||!integer(r.sell)||!integer(r.strongSell))continue;
+  const row={period:r.period,strongBuy:r.strongBuy,buy:r.buy,hold:r.hold,sell:r.sell,strongSell:r.strongSell};
+  const seen=byPeriod.get(row.period);
+  // A repeated month with different counts is ambiguous, so that month is dropped rather than guessed.
+  if(seen===undefined)byPeriod.set(row.period,row);else if(seen&&JSON.stringify(seen)!==JSON.stringify(row))byPeriod.set(row.period,null);
  }
- return out.sort((a,b)=>b.period.localeCompare(a.period)).slice(0,12);
+ return [...byPeriod.values()].filter((r):r is Recommendation=>r!==null).sort((a,b)=>b.period.localeCompare(a.period)).slice(0,12);
 }
 export const recommendationCount=(r:Recommendation)=>r.strongBuy+r.buy+r.hold+r.sell+r.strongSell;
+/** Google Finance style three-way split: strong buy counts as buy, strong sell as sell. */
+export const ratingSplit=(r:Recommendation)=>({buy:r.strongBuy+r.buy,hold:r.hold,sell:r.sell+r.strongSell,total:recommendationCount(r)});
+/** The plurality of buy, hold and sell; a tie gives no single label. */
+export function consensusLabel(r:Recommendation):'Buy'|'Hold'|'Sell'|null{
+ const {buy,hold,sell,total}=ratingSplit(r);if(!total)return null;
+ const top=Math.max(buy,hold,sell),winners=[buy===top&&'Buy',hold===top&&'Hold',sell===top&&'Sell'].filter(Boolean) as ('Buy'|'Hold'|'Sell')[];
+ return winners.length===1?winners[0]:null;
+}
 export type EarningsEstimate={fiscalDate:string;reportedDate:string|null;estimate:number|null;reported:number|null};
 const number=(v:unknown):number|null=>typeof v==='string'&&/^-?\d+(\.\d+)?$/.test(v)&&Number.isFinite(Number(v))?Number(v):null;
 export function parseEarnings(raw:unknown,symbol:string,now=new Date()):EarningsEstimate[]{
