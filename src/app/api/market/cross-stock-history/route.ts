@@ -13,13 +13,14 @@ export async function POST(request:Request){
  try{
   if(!token||!await ownerFor(token))return unavailable("Sign in with the research owner account to run cross-stock validation.",401);
   const length=Number(request.headers.get("content-length")??0);if(length>5000)return unavailable("The symbol request is too large.",413);
-  const body=await request.json() as {symbols?:unknown};
+  const body=await request.json() as {symbols?:unknown;years?:unknown};
+  const years=body.years===10?10:5;
   if(!Array.isArray(body.symbols)||body.symbols.length<2||body.symbols.length>25)return unavailable("Provide between 2 and 25 ticker symbols.",400);
   const symbols=[...new Set(body.symbols.map(value=>typeof value==="string"?value.trim().toUpperCase():""))];
   if(symbols.length<2||symbols.some(symbol=>!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)))return unavailable("Use 2 to 25 unique, valid US ticker symbols.",400);
   const key=process.env.ALPACA_API_KEY,secret=process.env.ALPACA_API_SECRET;
   if(!key||!secret)return unavailable("Alpaca market data is not configured.");
-  const start=new Date();start.setUTCFullYear(start.getUTCFullYear()-5);
+  const start=new Date();start.setUTCFullYear(start.getUTCFullYear()-years);
   const providerSymbols=[...new Set([...symbols,"SPY"])];
   const barsBySymbol:Record<string,ChartBar[]>={};for(const symbol of providerSymbols)barsBySymbol[symbol]=[];
   let pageToken:string|undefined,requests=0;
@@ -41,11 +42,11 @@ export async function POST(request:Request){
    for(const symbol of providerSymbols){const parsed=parseBars(payload.bars[symbol]);barsBySymbol[symbol].push(...parsed);}
    pageToken=typeof payload.next_page_token==="string"&&payload.next_page_token?payload.next_page_token:undefined;
    requests++;
-  }while(pageToken&&requests<4);
+  }while(pageToken&&requests<(years===10?10:4));
   for(const symbol of providerSymbols){const unique=new Map<string,ChartBar>();for(const bar of barsBySymbol[symbol])unique.set(bar.timestamp,bar);barsBySymbol[symbol]=[...unique.values()].sort((a,b)=>a.timestamp.localeCompare(b.timestamp));}
   const bounded=Boolean(pageToken);
   const marketProxy=barsBySymbol.SPY;
   if(!symbols.includes("SPY"))delete barsBySymbol.SPY;
-  return Response.json({status:"ok",source:"Alpaca IEX",timeframe:"1Day",adjustment:"split",symbols,barsBySymbol,marketProxy,asOf:new Date().toISOString(),bounded,pagesFetched:requests,historyYears:5},{headers});
+  return Response.json({status:"ok",source:"Alpaca IEX",timeframe:"1Day",adjustment:"split",symbols,barsBySymbol,marketProxy,asOf:new Date().toISOString(),bounded,pagesFetched:requests,historyYears:years},{headers});
  }catch(error){return unavailable(error instanceof Error?error.message:"Cross-stock historical data request failed.");}
 }
