@@ -180,7 +180,7 @@ try {
       const bounds = await svg.boundingBox();
       const cdp = await page.context().newCDPSession(page);
       for (let i = 0; i < 2; i++) {
-        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{x: bounds.x + 90, y: bounds.y + 180}] });
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{x: bounds.x + 90, y: bounds.y + 300}] });
         await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       }
       await latest.waitFor({ state: "hidden" });

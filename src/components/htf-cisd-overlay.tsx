@@ -27,13 +27,15 @@ export function htfCountdown(result: Result, now?: number): string | null {
 type Props = {
   result: Result; offset: number; count: number; x: (i: number) => number; y: (p: number) => number;
   left: number; right: number; top: number; bottom: number; labels?: boolean;
+  /** Place of an engine bar among the candles on screen, when several bars share one candle. */
+  at?: (index: number) => number;
 };
 
 /** Research display only: marks come from a modelled engine, not an order, advice or a personalised alert. */
-export function HtfCisdMarks({ result, offset, count, x, y, left, right, top, bottom }: Props) {
+export function HtfCisdMarks({ result, offset, count, x, y, left, right, top, bottom, at }: Props) {
   const inside = (p: number) => Number.isFinite(p) && y(p) >= top && y(p) <= bottom;
   const clampY = (p: number) => Math.max(top, Math.min(bottom, y(p)));
-  const vis = (i: number) => i - offset;
+  const vis = (i: number) => at ? at(i) : i - offset;
   const xAt = (i: number) => vis(i) < 0 ? left : vis(i) >= count ? right : x(vis(i));
   const shown = (from: number, to: number) => vis(to) >= 0 && vis(from) < count;
   const events = result.events.filter(e => vis(e.index) >= 0 && vis(e.index) < count);

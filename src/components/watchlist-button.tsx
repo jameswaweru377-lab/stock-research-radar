@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { toggleWatchlist, useWatchlist } from "@/lib/use-watchlist";
+import { toggleWatchlist, useWatchlist } from "../lib/use-watchlist";
 
 export function WatchlistButton({ symbol, compact = false, icon = false }: { symbol: string; compact?: boolean; icon?: boolean }) {
   const tracked = useWatchlist().includes(symbol);

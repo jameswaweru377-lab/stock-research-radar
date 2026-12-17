@@ -10,7 +10,7 @@ export const autosaveKey="radar.chart.autosave.v1";
 export const arrangements=[["single","Single",1],["columns","Two columns",2],["stacked","Two stacked",2],["three","Three charts",3],["four","Four charts",4]] as const;
 export type Arrangement=typeof arrangements[number][0];
 export type ChartAppearance={background:string;grid:string;gridOpacity:number;gridLines:"both"|"horizontal"|"vertical"|"none";up:string;down:string;line:string;crosshair:string};
-export const defaultAppearance:ChartAppearance={background:"auto",grid:"auto",gridOpacity:22,gridLines:"both",up:"#1ba879",down:"#e45c69",line:"#34c77d",crosshair:"auto"};
+export const defaultAppearance:ChartAppearance={background:"auto",grid:"auto",gridOpacity:22,gridLines:"both",up:"#2fd07f",down:"#ff6b6f",line:"#34c77d",crosshair:"auto"};
 export const palettes=[
  ["Radar",defaultAppearance],
  ["Graphite",{...defaultAppearance,background:"#11151c",grid:"#64748b",gridOpacity:14,up:"#36c9a0",down:"#f06b80",line:"#70b7ff",crosshair:"#9daac0"}],
@@ -20,16 +20,18 @@ export const palettes=[
 export const chartModes=["candles","bars","line","area","heikin"] as const;
 export const chartIndicators=["sma20","ema20","ema50","bollinger","rsi","macd","smc","hunt","patterns","htfcisd"] as const;
 export type Comparison={symbol:string;interval:string};
-export type ChartSettings={mode:typeof chartModes[number];indicators:typeof chartIndicators[number][];volume:boolean;axis:"linear"|"log"|"percent";zone:"Africa/Nairobi"|"UTC"|"America/New_York";appearance:ChartAppearance;arrangement:Arrangement;comparisons:Comparison[];showSymbols:boolean;vwap:boolean;keyLevels:boolean};
-export const defaultChartSettings:ChartSettings={mode:"candles",indicators:[],volume:true,axis:"linear",zone:"Africa/Nairobi",appearance:defaultAppearance,arrangement:"single",comparisons:[],showSymbols:true,vwap:true,keyLevels:true};
+export type ChartSettings={mode:typeof chartModes[number];indicators:typeof chartIndicators[number][];volume:boolean;axis:"linear"|"log"|"percent";zone:"Africa/Nairobi"|"UTC"|"America/New_York";appearance:ChartAppearance;arrangement:Arrangement;comparisons:Comparison[];showSymbols:boolean;vwap:boolean;keyLevels:boolean;/** Momentum steps above the candles. */momentum:boolean;/** Join quiet candles until their body can be seen. */joinFlat:boolean};
+export const defaultChartSettings:ChartSettings={mode:"candles",indicators:[],volume:true,axis:"linear",zone:"Africa/Nairobi",appearance:defaultAppearance,arrangement:"single",comparisons:[],showSymbols:true,vwap:true,keyLevels:true,momentum:true,joinFlat:true};
 export type ChartView={symbol:string;interval:string;preset:ChartRange|null;range?:"recent"|"1d";count?:number};
 export type SavedChartLayout={id:string;name:string;view:ChartView;settings:ChartSettings;updatedAt:string};
 const object=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const color=(v:unknown,fallback:string,auto=false)=>typeof v==="string"&&(/^#[0-9a-f]{6}$/i.test(v)||(auto&&v==="auto"))?v:fallback;
 const choice=<T extends string>(v:unknown,values:readonly T[],fallback:T):T=>values.includes(v as T)?v as T:fallback;
+/** Saved layouts that still hold the old standard color move to the new one; a color the person picked stays. */
+const restyled=(v:unknown,old:string,now:string)=>v===old?now:color(v,now);
 export function parseAppearance(value:unknown):ChartAppearance{
  const a=object(value);
- return {background:color(a.background,"auto",true),grid:color(a.grid,"auto",true),gridOpacity:typeof a.gridOpacity==="number"&&Number.isFinite(a.gridOpacity)?Math.min(100,Math.max(0,a.gridOpacity)):22,gridLines:choice(a.gridLines,["both","horizontal","vertical","none"],"both"),up:color(a.up,defaultAppearance.up),down:color(a.down,defaultAppearance.down),line:color(a.line,defaultAppearance.line),crosshair:color(a.crosshair,"auto",true)};
+ return {background:color(a.background,"auto",true),grid:color(a.grid,"auto",true),gridOpacity:typeof a.gridOpacity==="number"&&Number.isFinite(a.gridOpacity)?Math.min(100,Math.max(0,a.gridOpacity)):22,gridLines:choice(a.gridLines,["both","horizontal","vertical","none"],"both"),up:restyled(a.up,"#1ba879",defaultAppearance.up),down:restyled(a.down,"#e45c69",defaultAppearance.down),line:color(a.line,defaultAppearance.line),crosshair:color(a.crosshair,"auto",true)};
 }
 export const canonicalInterval=(v:string)=>v==="1 tick"?"1T":v;
 export function validChartSymbol(value:string){return validCryptoPair(value)||normalizeSymbol(value)===value;}
@@ -42,7 +44,7 @@ export function parseComparison(value:unknown):Comparison{
 }
 export function parseChartSettings(value:unknown):ChartSettings{
  const s=object(value);
- return {mode:choice(s.mode,chartModes,"candles"),indicators:Array.isArray(s.indicators)?chartIndicators.filter(i=>(s.indicators as unknown[]).includes(i)):[],volume:typeof s.volume==="boolean"?s.volume:true,axis:choice(s.axis,["linear","log","percent"],"linear"),zone:choice(s.zone,["Africa/Nairobi","UTC","America/New_York"],"Africa/Nairobi"),appearance:parseAppearance(s.appearance),arrangement:choice(s.arrangement,arrangements.map(a=>a[0]),"single"),comparisons:Array.isArray(s.comparisons)?s.comparisons.slice(0,3).map(parseComparison):[],showSymbols:typeof s.showSymbols==="boolean"?s.showSymbols:true,vwap:true,keyLevels:true};
+ return {mode:choice(s.mode,chartModes,"candles"),indicators:Array.isArray(s.indicators)?chartIndicators.filter(i=>(s.indicators as unknown[]).includes(i)):[],volume:typeof s.volume==="boolean"?s.volume:true,axis:choice(s.axis,["linear","log","percent"],"linear"),zone:choice(s.zone,["Africa/Nairobi","UTC","America/New_York"],"Africa/Nairobi"),appearance:parseAppearance(s.appearance),arrangement:choice(s.arrangement,arrangements.map(a=>a[0]),"single"),comparisons:Array.isArray(s.comparisons)?s.comparisons.slice(0,3).map(parseComparison):[],showSymbols:typeof s.showSymbols==="boolean"?s.showSymbols:true,vwap:true,keyLevels:true,momentum:s.momentum!==false,joinFlat:s.joinFlat!==false};
 }
 export function parseChartView(value:unknown):ChartView|null{
  const v=object(value);
