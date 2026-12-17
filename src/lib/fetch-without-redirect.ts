@@ -1,7 +1,7 @@
 /**
  * Reject upstream redirects without forwarding credentials.
  * Cloudflare Workers with compatibility dates before 2026-12-22 can reject
- * redirect: "error" before making a request. Manual mode plus an explicit
+ * the "error" redirect mode before making a request. Manual mode plus an explicit
  * redirect-status check preserves the same fail-closed behavior.
  */
 export async function fetchWithoutRedirect(input: RequestInfo | URL, init: RequestInit = {}, fetcher: typeof fetch = fetch): Promise<Response> {

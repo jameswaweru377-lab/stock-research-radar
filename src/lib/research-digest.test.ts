@@ -54,4 +54,25 @@ describe("evidence-based research report", () => {
   it("does not mistake the SEC result for a filing when no valid filings were returned", () => {
     expect(buildResearchDigest({ ...baseInput, sec: secPayload([]) }).filings).toMatchObject({ status: "unavailable", rows: [] });
   });
+  it("reports on any valid ticker, checks it first and keeps outside-hours prices with their real source", () => {
+    const report = buildResearchDigest({ ...baseInput, issuer: "WDC", market: { status: "ok", source: "Alpaca overnight indicative feed", feed: "overnight", retrievedAt: generatedAt,
+      quotes: { WDC: { symbol: "WDC", price: 70.25, asOf: "2026-11-28T11:58:00.000Z" } } }, sec: { ...secPayload([filing], "WDC"), company: "Western Digital",
+      facts: [
+        { metric: "revenue", label: "Revenue", value: 2.5e9, unit: "USD", start: "2026-07-01", end: "2026-09-30", form: "10-Q", filed: "2026-11-02", sourceUrl: "https://www.sec.gov/Archives/edgar/data/939767/000093976726000002/" },
+        { metric: "revenue", label: "Revenue", value: 1, unit: "USD", start: null, end: "2026-09-30", form: "10-Q", filed: "2026-11-02", sourceUrl: "https://www.sec.gov/Archives/edgar/data/939767/000093976726000002/" },
+        { metric: "netIncome", label: "Net income", value: 3e8, unit: "USD", start: "2026-07-01", end: "2026-09-30", form: "10-Q", filed: "2026-11-02", sourceUrl: "https://evil.example/" },
+        { metric: "unknownMetric", label: "Other", value: 5, unit: "USD", start: null, end: "2026-09-30", form: "10-Q", filed: "2026-11-02", sourceUrl: "https://www.sec.gov/edgar/browse/?CIK=939767" },
+      ], ratios: [{ label: "Gross margin", value: 41.2, unit: "percent", periodEnd: "2026-09-30" }, { label: "Bad", value: Number.NaN, unit: "x", periodEnd: "2026-09-30" }] } });
+    expect(report.market.rows[0]).toMatchObject({ symbol: "WDC", price: 70.25, status: "ok" });
+    expect(report.market.requested).toBe(21);
+    expect(report.market.source).toBe("Alpaca overnight indicative feed");
+    expect(report.filings).toMatchObject({ issuer: "WDC", company: "Western Digital", status: "ok", reason: null });
+    expect(report.filings.figures.map(figure => [figure.metric, figure.value])).toEqual([["revenue", 2.5e9]]);
+    expect(report.filings.ratios).toEqual([{ label: "Gross margin", value: 41.2, unit: "percent", periodEnd: "2026-09-30" }]);
+  });
+  it("says why SEC data is missing instead of only calling it unavailable", () => {
+    const report = buildResearchDigest({ ...baseInput, sec: { status: "error", reason: "SEC shared request gate is unreachable." } });
+    expect(report.filings).toMatchObject({ status: "unavailable", reason: "SEC shared request gate is unreachable." });
+    expect(buildResearchDigest({ ...baseInput, issuer: null }).filings.reason).toBeNull();
+  });
 });

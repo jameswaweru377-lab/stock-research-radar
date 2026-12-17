@@ -9,7 +9,11 @@ export function summarizeSectors(stocks: ReadonlyArray<{ sector: string }>) {
 export type QuoteSnapshot = {
   quotes: { symbol: string; price: number; asOf: string }[];
   retrievedAt: string;
+  source: string;
 };
+
+/** Every source the quotes route can name. Outside regular hours it returns delayed SIP or overnight prices, not IEX. */
+const quoteSources = new Set(["Alpaca IEX", "Alpaca consolidated delayed SIP", "Alpaca overnight indicative feed", "Alpaca mixed market-data feeds"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -20,13 +24,13 @@ function isTimestamp(value: unknown): value is string {
 }
 
 export function readQuoteSnapshot(payload: unknown, symbols: readonly string[]): QuoteSnapshot | null {
-  if (!isRecord(payload) || payload.status !== "ok" || payload.source !== "Alpaca IEX" ||
-    payload.feed !== "IEX" || !isTimestamp(payload.retrievedAt) || !isRecord(payload.quotes)) return null;
+  if (!isRecord(payload) || payload.status !== "ok" || typeof payload.source !== "string" || !quoteSources.has(payload.source) ||
+    typeof payload.feed !== "string" || !isTimestamp(payload.retrievedAt) || !isRecord(payload.quotes)) return null;
   const quotes = [...new Set(symbols)].flatMap(symbol => {
     const quote = (payload.quotes as Record<string, unknown>)[symbol];
     if (!isRecord(quote) || quote.symbol !== symbol ||
         typeof quote.price !== "number" || !Number.isFinite(quote.price) || quote.price <= 0 || !isTimestamp(quote.asOf)) return [];
     return [{ symbol, price: quote.price, asOf: quote.asOf }];
   });
-  return { quotes, retrievedAt: payload.retrievedAt };
+  return { quotes, retrievedAt: payload.retrievedAt, source: payload.source };
 }

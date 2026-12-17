@@ -1,3 +1,4 @@
+import {fetchWithoutRedirect} from '../fetch-without-redirect';
 import {createHash} from 'node:crypto';
 import {reserveFreeProvider} from './free-provider-quota';
 import {finnhubDay,finnhubDescriptions,finnhubGroups,isFinnhubGroup,normalizeFinnhub,validFinnhubSymbol,type FinnhubCategory,type FinnhubEvidence,type FinnhubEvidenceStatus,type FinnhubGroup} from './finnhub-evidence';
@@ -64,7 +65,7 @@ export async function fetchFinnhubCategory(category:FinnhubCategory,symbol:strin
   if(!await reserve('finnhub'))return unavailable(category,'quota');
  }catch{return unavailable(category,'quota')}
  try {
-  const response=await fetcher(endpoint(category,symbol,started),{headers:{Accept:'application/json','X-Finnhub-Token':key},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)});
+  const response=await fetchWithoutRedirect(endpoint(category,symbol,started),{headers:{Accept:'application/json','X-Finnhub-Token':key},cache:'no-store',signal:AbortSignal.timeout(8000)},fetcher);
   if(response.status===401||response.status===403)return unavailable(category,'denied',clock());
   if(response.status===429)return unavailable(category,'quota',clock());
   const payload=await readBoundedJson(response);

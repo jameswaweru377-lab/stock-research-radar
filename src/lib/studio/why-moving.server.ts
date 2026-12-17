@@ -1,3 +1,4 @@
+import {fetchWithoutRedirect} from '../fetch-without-redirect';
 import {createHash} from 'node:crypto';
 import {lunaEnabled,rpc} from './luna-server';
 import {readProviderUsage} from './luna-usage';
@@ -30,7 +31,7 @@ export async function answerWhy(input:WhyInput):Promise<WhyAnswer>{
   if(ledger.dayUsed>=20||ledger.monthUsed>=600)return {status:'no-permit',by:'fallback',answer:refusal(ev,'The daily Luna limit is used up.'),evidence:ev.items};
   const reserved=await rpc('reserve',{p_keys:[key]});
   if(reserved!==key)return {status:'no-permit',by:'fallback',answer:refusal(ev,'This check was already used.'),evidence:ev.items};
-  const response=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+process.env.OPENAI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify(whyRequest(evidenceBlock(ev))),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(25000)});
+  const response=await fetchWithoutRedirect('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+process.env.OPENAI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify(whyRequest(evidenceBlock(ev))),cache:'no-store',signal:AbortSignal.timeout(25000)});
   if(!response.ok)return {status:'unavailable',by:'fallback',answer:refusal(ev,'Luna could not be reached.'),evidence:ev.items};
   const raw:unknown=JSON.parse(await response.text());
   const usage=readProviderUsage(raw);

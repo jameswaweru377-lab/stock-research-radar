@@ -1,3 +1,4 @@
+import {fetchWithoutRedirect} from '../fetch-without-redirect';
 import {ownerPriceTargets} from './sentisense-server';
 import type {TargetBand} from './sentisense-data';
 import {unstable_cache} from 'next/cache';
@@ -26,7 +27,7 @@ export async function fetchProvider<T>(provider:FreeProvider,symbol:string,parse
  url.searchParams.set('symbol',symbol);
  const headers:Record<string,string>={Accept:'application/json'};
  if(provider==='finnhub')headers['X-Finnhub-Token']=key;else{url.searchParams.set('function','EARNINGS');url.searchParams.set('apikey',key)}
- const raw=await boundedJson(await fetcher(url,{headers,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)}));
+ const raw=await boundedJson(await fetchWithoutRedirect(url,{headers,cache:'no-store',signal:AbortSignal.timeout(8000)},fetcher));
  const data=parse(raw,symbol);return {status:data.length?'ok':'unavailable',data};
  }catch{return {status:'unavailable',data:[]}}
 }
