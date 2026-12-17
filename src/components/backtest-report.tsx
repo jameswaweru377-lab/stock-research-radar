@@ -34,7 +34,7 @@ export function BacktestReport() {
     <p className="muted text-sm">Run the offline Python research CLI on authorized daily OHLCV for an asset and benchmark. Import its version 1 JSON report below. The report stays in this tab, is cleared when you leave, and is not independently verified by the website.</p>
     <div className="flex flex-wrap items-center gap-3"><label htmlFor="backtest-report-file" className="text-sm font-semibold">Choose a report JSON</label><input ref={input} id="backtest-report-file" className="control max-w-full" type="file" accept=".json,application/json" onChange={e => void load(e.target.files?.[0])}/><button className="control" onClick={() => { version.current++; setReport(null); setError(""); if (input.current) input.current.value = ""; }}>Clear report</button></div>
     {error && <p role="alert" className="rounded-lg bg-[var(--surface)] p-3">Report not accepted: {error}</p>}
-    {!report && !error && <p className="muted text-sm">No report loaded. The example below remains synthetic-only.</p>}
+    {!report && !error && <p className="muted text-sm">No report loaded.</p>}
     {report && <ReportView report={report}/>}
   </section>;
 }
