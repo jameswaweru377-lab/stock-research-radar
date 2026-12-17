@@ -13,6 +13,7 @@ import { BusinessMap } from "./market-map";
 import { StockTile } from "./stock-tile";
 import { CompanyLogo } from "./company-logo";
 import { AreaLine } from "./area-line";
+import { useWhyScan, type WhyTag } from "./use-why-scan";
 import { upcomingEvents, scheduleChecked } from "../lib/copilot/events";
 import { businessKind, type BusinessKind } from "../lib/business-color";
 import { shortCompanyName } from "../lib/market/company-name";
@@ -74,8 +75,25 @@ function Watchlist() {
   const symbols = useWatchlist(), shown = symbols.slice(0, 4), quotes = useSessionQuotes(shown), closes = useCloses(shown), companies = useCompanyNames(shown);
   return <section className="d-col" aria-labelledby="home-watchlist">
     <div className="d-between"><h2 id="home-watchlist" className="d-h2">Your watchlist</h2><Link className="d-link" href="/watchlist">{symbols.length > 4 ? `See all ${symbols.length}` : "Open watchlist"}</Link></div>
-    {shown.length ? <div className="d-row">{shown.map(symbol => <StockTile key={symbol} symbol={symbol} name={companies[symbol]?.name} group={companies[symbol]?.sector ?? undefined} quote={quotes[symbol]} closes={closes[symbol]}/>)}</div>
+    {shown.length ? <div className={"d-row " + styles.tiles}>{shown.map(symbol => <StockTile key={symbol} symbol={symbol} name={companies[symbol]?.name} group={companies[symbol]?.sector ?? undefined} quote={quotes[symbol]} closes={closes[symbol]}/>)}</div>
       : <div className={"d-block " + styles.empty}><p>Save the stocks you want to follow and they will show here.</p><Link className="d-btn" href="/screener">Find a stock</Link></div>}
+  </section>;
+}
+
+/** Stocks with a fresh headline or SEC filing, newest first. `sec` tags carry a date only, so they sort as that day. */
+export const freshReasons = (tags: Record<string, WhyTag>) => Object.values(tags).filter(tag => tag.kind === "news" || tag.kind === "sec").sort((a, b) => (b.at ?? "").localeCompare(a.at ?? "")).slice(0, 6);
+const reasonText = (tag: WhyTag) => tag.kind === "news" ? tag.detail.replace(/ \([^()]*UTC\).*$/, "") : tag.detail;
+const none: string[] = [];
+function Interesting() {
+  const tags = freshReasons(useWhyScan(none, useWatchlist())), symbols = tags.map(tag => tag.symbol), quotes = useSessionQuotes(symbols), companies = useCompanyNames(symbols);
+  if (!tags.length) return null;
+  return <section className="d-col" aria-labelledby="home-interesting">
+    <div className="d-between"><h2 id="home-interesting" className="d-h2">Interesting now</h2><Link className="d-link" href="/market-movers">See who jumped</Link></div>
+    <ul className={styles.fresh}>{tags.map(tag => { const move = quotes[tag.symbol]?.changePercent, name = companies[tag.symbol]?.name; return <li key={tag.symbol} data-kind={businessKind(tag.symbol, companies[tag.symbol]?.sector)}><Link href={"/stocks/" + encodeURIComponent(tag.symbol)}>
+      <span className={styles.freshTop}><CompanyLogo symbol={tag.symbol} size={40}/><b>{name ? shortCompanyName(name) : tag.symbol}</b>{move != null && Number.isFinite(move) && <strong className={tone(move)}>{pct(move)}</strong>}</span>
+      <p>{reasonText(tag)}</p>
+      <small>{tag.kind === "news" ? "News" : "Company filing"}{tag.at && ", " + nairobi(tag.at, tag.at.length > 10 ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" } : { day: "numeric", month: "short" })}</small></Link></li>; })}</ul>
+    <p className="d-note">From your watchlist, the biggest companies and the top of Ranked. Something to read, not a reason to buy.</p>
   </section>;
 }
 
@@ -91,7 +109,7 @@ function Practice({ portfolio, market, status, ledger }: { portfolio: PaperSumma
       <p className={styles.gain}>{gain === null ? "Gain or loss unavailable" : <><b className={tone(gain)}>{gain > 0 ? "+" : ""}{format(gain / 100)}</b>{started && " since " + nairobi(started, { day: "numeric", month: "long" })}</>}</p>
       <div className={gain !== null && gain < 0 ? "d-down" : "d-up"}><AreaLine values={line} height={150} label="Practice portfolio value after each recorded trade"/></div>
       {live?.dayChangeCents != null && <p className="d-note">{market?.value?.sessionOpen ? "Today" : "Last session"}: {live.dayChangeCents > 0 ? "+" : ""}{format(live.dayChangeCents / 100)}</p>}
-    </> : <div className="d-block" data-kind="good" data-soft><p className={styles.gain}>{status === "empty" ? "Practise buying and selling with pretend cash. No real money is used." : status === "loading" ? "Reading the practice record saved in this browser." : "The practice record saved in this browser could not be read."}</p>{status === "empty" && <Link className="d-btn" href="/portfolio">Start with pretend cash</Link>}</div>}
+    </> : <div className="d-block" data-kind="good" data-soft><p className={styles.gain} style={{ marginBottom: 14 }}>{status === "empty" ? "Practise buying and selling with pretend cash. No real money is used." : status === "loading" ? "Reading the practice record saved in this browser." : "The practice record saved in this browser could not be read."}</p>{status === "empty" && <Link className="d-btn" href="/portfolio">Start with pretend cash</Link>}</div>}
   </section>;
 }
 
@@ -149,6 +167,7 @@ export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioS
       </section>
     </div>
     <Watchlist/>
+    <Interesting/>
     <div className={styles.three}><div className="d-col"><Practice portfolio={portfolio} market={paperMarket} status={portfolioStatus} ledger={ledger}/><PracticeTrades ledger={ledger}/></div><ComingUp now={now}/><BestScores rows={topRanked}/></div>
     <div className={styles.two}>
       <section className="d-block" data-kind="tech" data-soft><TopStoryBody fallback={<p>No company headline right now. <Link className="d-link" href="/developments">See latest news</Link></p>}/></section>

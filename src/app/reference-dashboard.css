@@ -393,9 +393,6 @@ section.mover-trade-check [class*="summaries"]>[class*="card"]>[class*="big"]{ma
 .why-box{display:inline-block;padding:2px 7px;border-radius:5px;font-size:10.5px;font-weight:700;line-height:1.2;cursor:help;background:color-mix(in srgb,var(--sub,#8d9aab) 16%,var(--panel));color:var(--sub)}
 .why-box[data-kind="news"]{background:color-mix(in srgb,#4f9cf9 16%,var(--panel));color:#6db0ff}
 .why-box[data-kind="sec"]{background:color-mix(in srgb,var(--green) 13%,var(--panel));color:var(--green)}
-.mover-interesting{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px}
-.mover-interesting button{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
-.mover-interesting button:hover{border-color:var(--accent)}
 
 /* Trade check: tighter height; Why card sits below it */
 section.mover-trade-check [class*="header"]{padding-top:6px;padding-bottom:6px}

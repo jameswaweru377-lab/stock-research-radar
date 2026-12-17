@@ -277,7 +277,8 @@ export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
         </header>
         <section className="d-col" aria-labelledby="money-map"><h2 id="money-map" className="d-h2">Where the money is</h2>
           <div className={styles.money}>{shares.map(({ position, percent: part }) => <div key={position.symbol} data-kind={businessKind(position.symbol, companies[position.symbol]?.sector ?? position.sector)} data-small={part < 8 || undefined} style={{ flexGrow: part }} title={named(position.symbol) + ", " + part.toFixed(1) + "%"}><span>{named(position.symbol)}</span><b>{part.toFixed(0)}%</b></div>)}
-            {cashPercent > 0 && <div data-kind="rest" data-small={cashPercent < 8 || undefined} style={{ flexGrow: cashPercent }} title={"Cash, " + usd(portfolio.cashCents)}><span>Cash</span><b>{cashPercent.toFixed(0)}%</b></div>}</div>
+            {cashPercent > 0 && <div data-kind="good" data-small={cashPercent < 8 || undefined} style={{ flexGrow: cashPercent }} title={"Cash, " + usd(portfolio.cashCents)}><span>Cash, ready to use</span><div><b>{cashPercent.toFixed(0)}%</b>{cashPercent >= 25 && <small>{usd(portfolio.cashCents)}</small>}</div></div>}
+            {!shares.length && <button type="button" className={styles.slot} onClick={openOrder}><span aria-hidden="true">+</span>Your first company goes here</button>}</div>
           <p className="d-note">{shares.length ? `${named(shares[0].position.symbol)} is the biggest holding, at ${shares[0].percent.toFixed(0)}% of the total. ` : "Everything is in cash. "}{usd(portfolio.cashCents)} is free to use.</p>
         </section>
         <div className={styles.columns}>

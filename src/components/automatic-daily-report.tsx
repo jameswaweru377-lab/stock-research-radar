@@ -11,6 +11,7 @@ type View = { report: DailyReport | null; origin: "stored" | "on-demand" | null;
 const initial: View = { report: null, origin: null, store: "checking", message: "Checking for an archived session report…" };
 const utc = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 const formatted = (date: string | null) => date ? utc.format(new Date(date)) + " UTC" : "Unavailable";
+const sessionDay = (day: string) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(day + "T12:00:00Z"));
 const pct = (value: number | null) => value === null ? "Unavailable" : `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
 
 async function readReport(mode: "stored" | "on-demand", signal: AbortSignal) {
@@ -92,26 +93,29 @@ export function AutomaticDailyReport({ autoGenerate = true }: { autoGenerate?: b
   const r = view.report;
   const candidate = r ? priorNySessionCandidate(new Date()) : null;
   const potentiallyDelayed = view.origin === "stored" && candidate !== null && r?.session != null && r.session < candidate;
-  return <section className={`${styles.card} panel`} aria-labelledby="automatic-daily-heading">
-    <div className={styles.heading}>
-      <div><p className="eyebrow">US market session research</p><h2 id="automatic-daily-heading">Latest session report</h2><p className="muted">Market, company evidence and material news coverage. No manual ticker or benchmark selection is needed.</p></div>
-      <button type="button" className="control" onClick={refresh} disabled={working}>{working ? "Checking sources…" : "Refresh research"}</button>
+  const move = r?.market.return1d ?? null, mood = move === null ? undefined : move > 0 ? "up" : move < 0 ? "down" : undefined;
+  return <section className={styles.card} aria-labelledby="automatic-daily-heading">
+    <div className="d-between" style={{ alignItems: "center" }}>
+      <div><h2 id="automatic-daily-heading" className="d-h2">Latest session report</h2><p className="d-note">{r?.session ? "New York session of " + sessionDay(r.session) : working ? "Looking for the last report" : "No confirmed session yet"}{potentiallyDelayed && ", may be out of date"}</p></div>
+      <button type="button" className="d-btn" data-soft onClick={refresh} disabled={working}>{working ? "Checking…" : "Refresh"}</button>
     </div>
-    <div className={styles.meta}>
-      <span className="badge" data-status={view.origin === "stored" && !potentiallyDelayed ? "ok" : "stale"}>{view.origin === "stored" ? potentiallyDelayed ? "Archive may be delayed" : "Archived session" : view.origin === "on-demand" ? "On demand, not archived" : "Not yet available"}</span>
-      {r && <span className="badge" data-status={r.status === "ready" ? "ok" : "stale"}>{r.status === "ready" ? "Evidence checked" : "Partial evidence"}</span>}
-      <p>{view.store === "stored" ? "Archive available; schedule not independently verified" : view.store === "empty" ? "No session archived yet" : view.store === "checking" ? "Checking archive" : "Archive unavailable or not configured"}</p>
-    </div>
-    {r && <>
-      <div className={styles.meta}><p>US session: <strong>{r.session ?? "Unconfirmed"}</strong></p><p>Generated: <time dateTime={r.generatedAt}>{formatted(r.generatedAt)}</time></p></div>
-      <dl className={styles.stats}>
-        <div className={styles.stat}><dt>Broad-market direction</dt><dd>{r.market.regime}</dd><p>SPY session proxy, split-adjusted IEX price change: {pct(r.market.return1d)}</p><p>Observation: {r.market.asOf ?? "Unavailable"} · {r.market.status}</p></div>
-        <div className={styles.stat}><dt>Company research</dt><dd>{r.coverage.researched} of {r.coverage.requested}</dd><p>Research evidence complete; {r.coverage.underReview} under review and {r.coverage.insufficient} insufficient.</p></div>
-        <div className={styles.stat}><dt>Material developments in available feed</dt><dd>{r.news.materialCount === null ? "Unavailable" : r.news.materialCount}</dd><p>Alpaca news coverage only. Zero is not proof nothing happened.</p></div>
-      </dl>
-      <ul className={styles.readout}><li>Benchmark data retrieved: {formatted(r.market.retrievedAt)}. Price return excludes dividends.</li><li>News feed retrieved: {formatted(r.news.retrievedAt)}. News can be delayed, incomplete, or require review.</li><li>Check the <Link href="/" className="underline">research overview</Link> for company-level reasoning and caution flags.</li></ul>
-    </>}
-    <p className={styles.message} role="status">{working ? "Checking report availability and eligible research sources…" : view.message}</p>
-    <p className={styles.foot}>Public research metadata only. Paper trading and your private notebook are separate. This report does not evaluate your private paper fills, approve strategy changes, or execute trades.</p>
+    {r && <div className={styles.stats}>
+      <div className={styles.market} data-mood={mood}><h3>The market</h3><strong>{r.market.regime}</strong><p><b>{pct(move)}</b> S&amp;P 500 fund (SPY), that day</p></div>
+      <div className={styles.stat} data-kind="tech" data-tint><h3>Companies checked</h3><strong>{r.coverage.researched} <small>of {r.coverage.requested}</small></strong>
+        <div className={styles.parts} aria-hidden="true">{([["done", r.coverage.researched], ["look", r.coverage.underReview], ["thin", r.coverage.insufficient]] as const).map(([part, size]) => size > 0 && <i key={part} data-part={part} style={{ flexGrow: size }}/>)}</div>
+        <p>{r.coverage.underReview} under review, {r.coverage.insufficient} without enough evidence</p></div>
+      <div className={styles.stat} data-kind="media" data-tint><h3>News that could matter</h3><strong>{r.news.materialCount ?? "Unavailable"}</strong><p>{r.news.materialCount === 0 ? "None found in our feed. That is not proof nothing happened." : "From the Alpaca news feed only"}</p></div>
+    </div>}
+    {(working || !r || view.message.startsWith("Could not")) && <p className={styles.message} role="status">{working ? "Checking report availability and eligible research sources…" : view.message}</p>}
+    <details className="d-fold"><summary>Times, sources and limits</summary>
+      {r && !working && <p>{view.message}</p>}
+      {r && <dl>
+        <div><dt>Report made</dt><dd><time dateTime={r.generatedAt}>{formatted(r.generatedAt)}</time></dd></div>
+        <div><dt>Market price</dt><dd>{r.market.asOf ?? "Unavailable"} session, {r.market.status}. Read {formatted(r.market.retrievedAt)}. Split-adjusted IEX price change, without dividends.</dd></div>
+        <div><dt>News</dt><dd>Read {formatted(r.news.retrievedAt)}. News can be late or incomplete.</dd></div>
+        <div><dt>Evidence</dt><dd>{r.status === "ready" ? "Evidence checked" : "Partial evidence"}. {view.origin === "stored" ? "Saved session report" : "Made on request, not saved"}. {view.store === "stored" ? "Archive available; its schedule is not independently verified." : view.store === "empty" ? "No session archived yet." : "Archive unavailable or not configured."}</dd></div>
+      </dl>}
+      <p>For the reasoning on each company, open the <Link href="/">overview</Link>. This report uses public research only. It does not look at your practice trades, change a strategy or place an order.</p>
+    </details>
   </section>;
 }

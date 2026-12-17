@@ -1,6 +1,7 @@
 import { CurrencyProvider } from "@/components/currency";
 import type { Metadata } from "next";
 import { SiteShell } from "@/components/site-shell";
+import { DragScroll } from "@/components/drag-scroll";
 import { PwaRegistration } from "@/components/pwa-controls";
 import { themeBootstrapScript } from "@/components/theme";
 import "./globals.css";
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <CurrencyProvider>
         <PwaRegistration />
+        <DragScroll />
         <SiteShell>{children}</SiteShell>
       </CurrencyProvider>
       </body>

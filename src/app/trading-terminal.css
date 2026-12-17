@@ -26,6 +26,42 @@
   --ink:#f5f5f5; --sub:#b4b6bb; --muted:#b4b6bb; --line:#2b2d33;
   --accent-tint:#1c2547; --action:#f5f5f5; --action-ink:#000000;
 }
+:root[data-theme="dark"][data-shade="plum"] {
+  --bg:#1a1026; --canvas-glow:#1a1026; --canvas-moss:#1a1026;
+  --panel:#291b3a; --surface:#392850; --soft:#291b3a; --side:#291b3a;
+  --ink:#f7f2fb; --sub:#c3b4d4; --muted:#c3b4d4; --line:#3d2c54;
+  --accent:#cdb0ff; --accent-tint:#3a2560; --action:#f7f2fb; --action-ink:#1a1026;
+}
+:root[data-theme="dark"][data-shade="forest"] {
+  --bg:#0b1b16; --canvas-glow:#0b1b16; --canvas-moss:#0b1b16;
+  --panel:#142a22; --surface:#1f3b30; --soft:#142a22; --side:#142a22;
+  --ink:#f0f7f3; --sub:#a9c2b6; --muted:#a9c2b6; --line:#254338;
+  --accent:#8fd9ff; --accent-tint:#173f46; --action:#f0f7f3; --action-ink:#0b1b16;
+}
+:root[data-theme="dark"][data-shade="mocha"] {
+  --bg:#1d1612; --canvas-glow:#1d1612; --canvas-moss:#1d1612;
+  --panel:#2c221c; --surface:#3e3129; --soft:#2c221c; --side:#2c221c;
+  --ink:#f8f2ec; --sub:#cbb9aa; --muted:#cbb9aa; --line:#43352c;
+  --accent:#ffc48a; --accent-tint:#4a3222; --action:#f8f2ec; --action-ink:#1d1612;
+}
+:root[data-theme="light"][data-shade="sand"] {
+  --bg:#fbf4e6; --canvas-glow:#fbf4e6; --canvas-moss:#fbf4e6;
+  --panel:#f2e8d3; --surface:#e7dabf; --soft:#f2e8d3; --side:#f2e8d3;
+  --ink:#2b2115; --sub:#6a5a44; --muted:#6a5a44; --line:#ddcfb2;
+  --accent:#2448e8; --accent-tint:#e2e3f3; --action:#2b2115; --action-ink:#ffffff;
+}
+:root[data-theme="light"][data-shade="mint"] {
+  --bg:#f1faf5; --canvas-glow:#f1faf5; --canvas-moss:#f1faf5;
+  --panel:#ddf0e6; --surface:#cbe5d7; --soft:#ddf0e6; --side:#ddf0e6;
+  --ink:#10261d; --sub:#486056; --muted:#486056; --line:#c3dccf;
+  --accent:#1d46c9; --accent-tint:#d6e6f5; --action:#10261d; --action-ink:#ffffff;
+}
+:root[data-theme="light"][data-shade="blush"] {
+  --bg:#fff5f7; --canvas-glow:#fff5f7; --canvas-moss:#fff5f7;
+  --panel:#fbe5ea; --surface:#f3d4dc; --soft:#fbe5ea; --side:#fbe5ea;
+  --ink:#2c1820; --sub:#6f5059; --muted:#6f5059; --line:#eecbd4;
+  --accent:#5a2bc4; --accent-tint:#eadffb; --action:#2c1820; --action-ink:#ffffff;
+}
 html,body { background:var(--bg); color:var(--ink); }
 body { font-family:var(--font-sans); }
 .radar-shell { min-height:100vh; background:var(--bg); }
