@@ -204,11 +204,11 @@ try {
     await page.getByRole("img", { name: /NVDA line price chart/ }).waitFor();
 
     await page.getByRole("button", { name: "Indicators", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Indicators, metrics, and strategies" });
-    await dialog.getByRole("searchbox").fill("relative strength");
+    const dialog = page.getByRole("dialog", { name: "Indicators" });
     await capture("indicators");
-    await dialog.getByRole("button", { name: "RSI 14" }).click();
-    assert.equal(await dialog.getByRole("button", { name: "RSI 14" }).getAttribute("aria-pressed"), "true");
+    const heat = dialog.getByRole("switch", { name: /Heat/ });
+    await heat.click();
+    assert.equal(await heat.getAttribute("aria-checked"), "true");
     await page.keyboard.press("Escape");
     assert.equal(await dialog.count(), 0);
     assert.equal(await plot.getAttribute("data-panels"), "1");
