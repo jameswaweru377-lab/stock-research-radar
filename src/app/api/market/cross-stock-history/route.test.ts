@@ -25,6 +25,14 @@ describe("cross-stock history endpoint",()=>{
   expect(data).toMatchObject({status:"ok",source:"Alpaca IEX",timeframe:"1Day",symbols:["AAA","BBB","CCC"],barsBySymbol:{AAA:[{close:101},{close:101}]},marketProxy:[{close:101}]});
   expect(Object.keys(data.barsBySymbol)).toEqual(["AAA","BBB","CCC"]);
  });
+ it("fetches ten years only when asked, and five by default",async()=>{
+  const starts:number[]=[];
+  vi.stubGlobal("fetch",vi.fn(async(input:URL)=>{starts.push(new Date(input.searchParams.get("start")!).getUTCFullYear());return Response.json({bars:{AAA:[bar(1)],BBB:[bar(1)],SPY:[bar(1)]}});}));
+  const post=(extra:object)=>POST(new Request(url,{method:"POST",headers,body:JSON.stringify({symbols:["AAA","BBB"],...extra})}));
+  const ten=await (await post({years:10})).json(),five=await (await post({years:7})).json();
+  expect(ten.historyYears).toBe(10);expect(five.historyYears).toBe(5);
+  expect(starts[0]).toBe(new Date().getUTCFullYear()-10);expect(starts[1]).toBe(new Date().getUTCFullYear()-5);
+ });
  it("rejects unauthenticated requests without contacting Alpaca",async()=>{
   const fetcher=vi.fn();vi.stubGlobal("fetch",fetcher);
   const response=await POST(new Request(url,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({symbols:["AAA","BBB","CCC"]})}));
