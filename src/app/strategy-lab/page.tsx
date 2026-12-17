@@ -5,6 +5,7 @@ import { BacktestReport } from "../../components/backtest-report";
 import { OnlineBacktest } from "../../components/online-backtest";
 import { CrossStockWalkForwardPanel } from "../../components/cross-stock-walk-forward-panel";
 import { TechnicalValidationSummary } from "../../components/technical-validation";
+import { AiStrategyPanel } from "../../components/ai-strategy-panel";
 import { ScoreValidation } from "../../components/score-validation-panel";
 import { PriceReplay } from "../../components/price-replay";
 import report from "../../../quant/demo_report.json";
@@ -34,6 +35,7 @@ export default function StrategyLab() {
       <ScoreValidation />
       <PriceReplay />
       <TechnicalValidationSummary />
+      <AiStrategyPanel />
       <OnlineBacktest />
       <CrossStockWalkForwardPanel />
       <BacktestReport />
