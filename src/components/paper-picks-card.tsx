@@ -8,7 +8,12 @@ const pct=(n:number)=>(n>0?"+":"")+n.toFixed(2)+"%";
 const tone=(n:number)=>n>0?"up":n<0?"down":"flat";
 
 /** Pretend buy and sell for one stock. Facts only: no prediction, no real order. */
-export function PaperPicksCard({symbol,price,live}:{symbol:string;price:number|null;live:boolean}){
+/** Name the feed behind a live practice price; outside the regular session it is not IEX. */
+export function livePriceLabel(feed:string|null|undefined){
+ const f=(feed??"").toLowerCase();
+ return f.includes("boats")||f==="overnight"?"Overnight · 15 min behind":f==="sip"||f==="delayed_sip"?"All exchanges · 15 min behind":"Live · IEX, one exchange";
+}
+export function PaperPicksCard({symbol,price,live,feed}:{symbol:string;price:number|null;live:boolean;feed?:string|null}){
  const {picks,update}=usePaperPicks();
  const [alert,setAlert]=useState("10"),[tab,setTab]=useState<"buy"|"sell">("buy"),[mode,setMode]=useState<PickMode>("long");
  const mine=picks.filter(p=>p.symbol===symbol&&p.status==="open");
@@ -24,7 +29,7 @@ export function PaperPicksCard({symbol,price,live}:{symbol:string;price:number|n
    <button type="button" role="tab" aria-selected={tab==="sell"} data-side="sell" onClick={()=>setTab("sell")}>Sell{mine.length?" · "+mine.length:""}</button>
   </div>
   {tab==="buy"?<div className="paper-body">
-   <div className="paper-price"><span>{symbol} price</span><strong>{price===null?"—":"$"+money(price)}</strong><small>{price===null?"No price available yet":live?"Live · IEX, one exchange":"Last close · market not live"}</small></div>
+   <div className="paper-price"><span>{symbol} price</span><strong>{price===null?"—":"$"+money(price)}</strong><small>{price===null?"No price available yet":live?livePriceLabel(feed):"Last close · market not live"}</small></div>
    <div className="paper-field"><span>Hold it</span>
     <div className="paper-seg" role="group" aria-label="How long to hold">
      <button type="button" aria-pressed={mode==="long"} onClick={()=>setMode("long")}>Long term</button>
