@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fact, type SessionFacts } from "../lib/facts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MoversControls, MoversTable, openingHours } from "./market-movers";
+import { MoversControls, MoversTable, hasReason, openingHours } from "./market-movers";
 import { InPlayToday, RiskState } from "./confirmed-risk-observations";
 
 const row = { symbol:"EVRL", name:"Example Common Stock", exchange:"Nasdaq", price:4.10, change:0.50,
@@ -84,4 +84,9 @@ describe("Movers: why it moves and risk notes", () => {
 
 it("opens on the tab that matches New York right now", () => {
   expect((["regular","closed","after-hours","pre-market","overnight"] as const).map(openingHours)).toEqual(["today","today","after-hours","extended","extended"]);
+});
+
+it("counts a filing, a news story or a tag as a known reason", () => {
+  const tag = (kind: "sec" | "news" | "none" | "unknown") => ({ symbol: "EVRL", kind, label: "", detail: "", at: null });
+  expect([undefined, tag("none"), tag("unknown"), tag("news"), tag("sec")].map(t => hasReason(row, t))).toEqual([false, false, false, true, true]);
 });

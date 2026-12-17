@@ -9,6 +9,7 @@ import {formatFact,factProvenance} from "../lib/facts/format";
 import {jumpFadeNote,riskNotes} from "../lib/facts/mover-risk";
 import {useSessionQuoteReading} from "./use-session-quotes";
 import {useWhyScan,type WhyTag} from "./use-why-scan";
+import {isMultipliedFund} from "../lib/market/multiplied-fund";
 import {likelyDataError} from "../lib/market/mover-data-check";
 import {readableAsOf} from "./market-facts-strip";
 import {MoverInstrument, MoverSessionContext} from "./mover-reference-workspace";
@@ -216,6 +217,8 @@ export function MarketMovers() {
   const [listView,setListView]=useState<"movers"|"active"|"volume"|"unusual">("movers");
   const [showSpecial,setShowSpecial]=useState(false);
   const [showSuspect,setShowSuspect]=useState(false);
+  const [hideMultiplied,setHideMultiplied]=useState(false);
+  const [reasonOnly,setReasonOnly]=useState(false);
   const afterHours=hours==="after-hours";
   const extendedView = hours === "extended";
   const [state, setState] = useState<ViewState>({ result: null, loading: true, error: null });
@@ -282,8 +285,12 @@ export function MarketMovers() {
   const suspect=(row:MarketMover)=>!showSuspect&&likelyDataError(row)!==null;
   const shown=(rows:MarketMover[])=>rows.filter(visibleSecurity);
   const hiddenSuspect=[...shown(result?.gainers??[]),...shown(result?.losers??[])].filter(suspect);
-  const gainers=shown(result?.gainers??[]).filter(row=>!suspect(row));
-  const losers=shown(result?.losers??[]).filter(row=>!suspect(row));
+  const clean=(rows:MarketMover[]|undefined)=>shown(rows??[]).filter(row=>!suspect(row)),wanted=(row:MarketMover)=>!hideMultiplied||!isMultipliedFund(row.name);
+  const allGainers=clean(result?.gainers),allLosers=clean(result?.losers),multiplied=[...allGainers,...allLosers].filter(row=>isMultipliedFund(row.name)).length;
+  const checked=[...allGainers.filter(wanted).slice(0,25),...allLosers.filter(wanted).slice(0,25)].map(row=>row.symbol);
+  const whyTags=useWhyScan(checked,useWatchlist());
+  const keep=(row:MarketMover)=>wanted(row)&&(!reasonOnly||hasReason(row,whyTags[row.symbol]));
+  const gainers=allGainers.filter(keep),losers=allLosers.filter(keep);
   const rankingLabel=result?.source==="Saved session listings"?((result.session==="last-completed"?"Last completed regular session":result.session)+" · "+(result.sessionDate??"Unavailable")+" · as of "+time(result.lastUpdated)):afterHours?"After hours · 15 min delay":currentSession==="regular"?(isLive?"Regular market open":"Regular market open · latest available data"):currentSession==="closed"?"Regular market closed":sessionLabel+(result?.source.endsWith("15 min delay")?" · 15 min delay, as of "+time(result.lastUpdated):"")+" · regular market closed";
   const displayed = side==="both" ? [...gainers, ...losers].sort((a, b) => Math.abs(b.percentChange)-Math.abs(a.percentChange)) : side==="up" ? gainers : losers;
   const candidates=listView==="movers"?displayed:[...new Map([...gainers,...losers].map(row=>[row.symbol,row])).values()];
@@ -292,8 +299,6 @@ export function MarketMovers() {
   const selected=ordered.filter(row=>(row.symbol+" "+row.name).toLowerCase().includes(query.trim().toLowerCase()));
   const spyLive=useSessionQuoteReading(["SPY"],5_000).quotes.SPY?.changePercent;
   const spyChange=spyLive!==undefined&&Number.isFinite(spyLive)?spyLive:result?.marketContext?.spy?.value??null;
-  const shownSymbols=[...new Set(selected.map(r=>r.symbol))];
-  const whyTags=useWhyScan(shownSymbols,useWatchlist());
   const symbol=picked??gainers[0]?.symbol??displayed[0]?.symbol??null;
   const currentRow=[...gainers,...losers].find(row=>row.symbol===symbol);
   const choose=(next:string)=>{setSymbol(next);document.getElementById("closer-look")?.scrollIntoView({block:"start"});};
@@ -304,7 +309,11 @@ export function MarketMovers() {
       <div className="d-row" style={{gap:8,alignItems:"center"}}><div className="d-tabs" role="group" aria-label="Which hours">{([["today","Today"],["extended","Outside hours"],["after-hours","After hours"]] as const).map(([value,label])=><button key={value} type="button" aria-pressed={hours===value} onClick={()=>setHours(value)}>{label}</button>)}</div>
       <MoversControls query={query} showSpecial={showSpecial} onQueryChange={setQuery} onShowSpecialChange={setShowSpecial} showSuspect={showSuspect} onShowSuspectChange={setShowSuspect} hideSearch/></div>
     </header>
-    <MoverSides gainers={gainers} losers={losers} whyTags={whyTags} loading={state.loading} selected={symbol} onSelect={choose}/>
+    <div className="mover-toggles" role="group" aria-label="What to show">
+      <button type="button" role="switch" aria-checked={hideMultiplied} onClick={()=>setHideMultiplied(on=>!on)} title="Funds built to move two or three times a stock in a day, or the opposite way"><i aria-hidden="true"/>Hide funds that multiply moves{multiplied>0&&<small>{multiplied}</small>}</button>
+      <button type="button" role="switch" aria-checked={reasonOnly} onClick={()=>setReasonOnly(on=>!on)} title="Only moves with a news story or company filing we found"><i aria-hidden="true"/>Only with a known reason</button>
+    </div>
+    <MoverSides gainers={gainers} losers={losers} whyTags={whyTags} empty={reasonOnly?"No mover has a news story or filing we could find yet.":undefined} loading={state.loading} selected={symbol} onSelect={choose}/>
     </div>
     <div className="movers-notes">
       <section className="d-block" data-kind="energy"><h2 className="d-h2">A big jump is a reason to wait, not to rush</h2><p>{purposes.movers.evidence}</p></section>
@@ -332,13 +341,15 @@ const whyText=(tag:WhyTag|undefined,row:MarketMover)=>{
   const filing=row.facts?.risk?.recent?.[0],news=row.facts?.news?.status==="ok"?row.facts.news.links[0]:undefined;
   return news?.title??(filing?"New SEC filing: "+filing.label:tag?.kind==="news"?tag.detail.replace(/ \([^()]*UTC\).*$/,""):tag?.kind==="sec"?tag.detail:"No clear reason found");
 };
+/** A news story or company filing was found for this move. */
+export const hasReason=(row:MarketMover,tag:WhyTag|undefined)=>Boolean(row.facts?.risk?.recent?.length)||row.facts?.news?.status==="ok"&&row.facts.news.links.length>0||tag?.kind==="news"||tag?.kind==="sec";
 /** The five biggest falls and rises, side by side. Bar length follows the size of the move. */
-export function MoverSides({gainers,losers,whyTags={},loading=false,selected,onSelect}:{gainers:MarketMover[];losers:MarketMover[];whyTags?:Record<string,WhyTag>;loading?:boolean;selected?:string|null;onSelect:(symbol:string)=>void}){
+export function MoverSides({gainers,losers,whyTags={},loading=false,empty="No moves to show right now.",selected,onSelect}:{empty?:string;gainers:MarketMover[];losers:MarketMover[];whyTags?:Record<string,WhyTag>;loading?:boolean;selected?:string|null;onSelect:(symbol:string)=>void}){
   const {format}=useCurrency();
   const top=(rows:MarketMover[],up:boolean)=>rows.filter(row=>up?row.percentChange>0:row.percentChange<0).sort((a,b)=>Math.abs(b.percentChange)-Math.abs(a.percentChange)).slice(0,5);
   const sides=[["down","Falling",top(losers,false)],["up","Rising",top(gainers,true)]] as const;
   const max=Math.max(1,...sides.flatMap(([,,rows])=>rows.map(row=>Math.abs(row.percentChange))));
-  if(!sides.some(([,,rows])=>rows.length))return <p className="d-block d-note" role="status">{loading?"Loading today’s moves…":"No moves to show right now."}</p>;
+  if(!sides.some(([,,rows])=>rows.length))return <p className="d-block d-note" role="status">{loading?"Loading today’s moves…":empty}</p>;
   return <div className="mover-sides">{sides.map(([side,title,rows])=><section key={side} data-side={side} aria-label={title}><h2>{title}</h2>
     {rows.length?<ol>{rows.map(row=><li key={row.symbol}><div><button type="button" aria-pressed={selected===row.symbol} onClick={()=>onSelect(row.symbol)} title={row.symbol+", "+format(row.price)+". Show a closer look below"} style={{width:(30+Math.abs(row.percentChange)/max*50).toFixed(1)+"%"}}><span>{shortCompanyName(row.name)}</span><CompanyLogo symbol={row.symbol} size={42}/></button><strong>{(row.percentChange>0?"+":"−")+Math.abs(row.percentChange).toFixed(1)+"%"}</strong></div><p>{whyText(whyTags[row.symbol],row)}</p></li>)}</ol>:<p>Nothing here right now.</p>}
   </section>)}</div>;

@@ -7,13 +7,14 @@ import {CurrencyAmount} from "@/components/currency";
 import {WatchlistButton} from "@/components/watchlist-button";
 import {SinceNotes} from "@/components/since-notes";
 import {PagePurpose,purposes} from "@/components/page-purpose";
-import {readMomentumLeaders,readQualityList,readRankedTrack,readEtfListings} from "@/lib/market/listing-snapshot.server";
+import {readMomentumLeaders,readQualityList,readRankedTrack,readEtfListings,type QualityListRow} from "@/lib/market/listing-snapshot.server";
 import {MomentumLeaders} from "@/components/momentum-leaders";
 import {RankedTrackCard} from "@/components/ranked-track-card";
-import {RANKED_PAGE_SIZE,parseRankedQuery,rankedPage,rankedIndustryLabel,type RankedQuery,type RankedSort} from "@/lib/market/ranked-list";
+import {RANKED_PAGE_SIZE,parseRankedQuery,rankedPage,rankedIndustryLabel,topChanges,type RankedQuery,type RankedSort} from "@/lib/market/ranked-list";
 import {RankedTabs} from "@/components/ranked-tabs";
 import {RankedEtfs,parseEtfQuery} from "@/components/ranked-etfs";
 import {RankedControls} from "@/components/ranked-controls";
+import {CompareTick,CompareTray,type CompareStock} from "@/components/ranked-compare";
 import "./ranked-reference.css";
 
 export const dynamic="force-dynamic";
@@ -38,6 +39,10 @@ function strengths(r:{signals:Record<string,number>}){
  const best=parts.flatMap(([key,label])=>{const v=known(r,key);return v===null?[]:[{label:label.toLowerCase(),v}];}).sort((a,b)=>b.v-a.v).slice(0,2);
  return best.length?"Strongest on "+best.map(p=>p.label).join(" and "):"";
 }
+const compared=(r:QualityListRow&{position:number}):CompareStock=>({symbol:r.symbol,name:shortCompanyName(r.name),kind:businessKind(r.symbol,r.industry),industry:rankedIndustryLabel(r.industry),position:r.position,score:r.score,price:r.price,change:r.change,
+ growth:r.raw?.revenue_growth??null,pe:r.raw?.pe??null,trend:r.raw?.trend_12_1??null,parts:parts.map(([key,label,color])=>({label,color,value:known(r,key)}))});
+const monthName=(iso:string)=>new Date(iso+"T12:00:00Z").toLocaleDateString("en-GB",{month:"long",timeZone:"UTC"});
+const nth=(n:number)=>n+(n%100>10&&n%100<14?"th":({1:"st",2:"nd",3:"rd"} as Record<number,string>)[n%10]??"th");
 export default async function RankedPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
  const raw=await searchParams;
  const selectedView=Array.isArray(raw.view)?raw.view[0]:raw.view;
@@ -59,6 +64,7 @@ export default async function RankedPage({searchParams}:{searchParams:Promise<Re
   const set=new Set([1,2,3,c-1,c,c+1,n]);const list=[...set].filter(x=>x>=1&&x<=n).sort((a,b)=>a-b);const out:(number|"gap")[]=[];
   list.forEach((x,i)=>{if(i&&x-list[i-1]>1)out.push("gap");out.push(x);});return out;})();
  const podium=view&&q.page===1&&q.sort==="score"&&q.dir==="desc"&&!q.q&&!q.industry&&!q.min&&!q.flagged&&view.rows.length>3?view.rows.slice(0,3):null;
+ const changes=podium&&data?topChanges(data.rows,data.previousTop?.symbols):null;
  return <div className="rk-page">
   <header className="d-between" style={{alignItems:"center"}}>
    <div className="d-col" style={{gap:10}}><h1 className="d-h1">The strongest companies this month</h1><p className="d-lede">{data?data.stocks.toLocaleString("en-US")+" profitable US companies, scored on five things. Updated "+day(data.asof)+".":"Profitable US companies, scored on five things. Updated once a month."}</p></div>
@@ -67,16 +73,20 @@ export default async function RankedPage({searchParams}:{searchParams:Promise<Re
   {podium&&<ol className="rk-podium" aria-label="Top three">{podium.map(r=><li key={r.symbol} data-kind={businessKind(r.symbol,r.industry)} data-place={r.position}><Link prefetch={false} href={"/stocks/"+encodeURIComponent(r.symbol)+"#quality-rank"}>
    <span className="rk-podium-top"><b>{shortCompanyName(r.name)}</b><i>{["1st","2nd","3rd"][r.position-1]}</i><small>{strengths(r)}</small></span>
    <span className="rk-podium-score"><strong>{r.score}</strong> of 100</span></Link></li>)}</ol>}
+  {changes&&data?.previousTop&&<section className="rk-changes" aria-labelledby="rk-changes-title"><div className="d-between"><h2 id="rk-changes-title" className="d-h2">What changed in the top 20</h2><span className="d-note">Since the {monthName(data.previousTop.asof)} ranking</span></div>
+   {([["good","New in the top 20",changes.entered],["health","Dropped out",changes.left]] as const).map(([kind,title,list])=><div key={title} data-kind={kind}><h3>{title}<span>{list.length}</span></h3>{list.length?<ul>{list.map(c=><li key={c.symbol}><Link prefetch={false} href={"/stocks/"+encodeURIComponent(c.symbol)+"#quality-rank"}><CompanyLogo symbol={c.symbol} size={32}/><span><b>{shortCompanyName(c.name)}</b><small>{c.position?(kind==="good"?nth(c.position):"Now "+nth(c.position)):"No longer ranked"}</small></span></Link></li>)}</ul>:<p>No one this month.</p>}</div>)}
+  </section>}
   <div className="d-between" style={{alignItems:"center"}}><h2 className="d-h2">{podium?"The full list":"Companies"}</h2><ul className="d-legend" aria-label="What the colored bars mean">{parts.map(([key,label,color])=><li key={key}><i style={{background:color}}/>{label}</li>)}</ul></div>
   <RankedControls query={q} industries={view?.industries??[]}/>
   <section className="rk-panel" aria-label="Ranked stocks">
-   {view&&view.rows.length?<div className="studio-scroll rk-scroll" tabIndex={0} role="region" aria-label="Ranked stocks table"><table className="rk-table d-table">
-    <thead><tr><th scope="col" title="Position among all ranked stocks">#</th>{head("symbol","Company")}<th scope="col" data-left>Industry</th>{head("price","Last close",undefined,"right")}{head("change","Last day",undefined,"right")}{head("since","Since ranking","Price change since the ranking date's close, plus notes: results filed with the SEC since then, and falls of 10% or more",  "right")}
+   {view&&view.rows.length?<div className="studio-scroll rk-scroll" tabIndex={0} role="region" aria-label="Ranked stocks table"><table className="rk-table rk-stocks d-table">
+    <thead><tr><th scope="col"><span className="sr-only">Compare</span></th><th scope="col" title="Position among all ranked stocks">#</th>{head("symbol","Company")}<th scope="col" data-left>Industry</th>{head("price","Last close",undefined,"right")}{head("change","Last day",undefined,"right")}{head("since","Since ranking","Price change since the ranking date's close, plus notes: results filed with the SEC since then, and falls of 10% or more",  "right")}
      {head("growth","Sales growth","Last 12 months vs the 12 months before","right")}
      {head("pe","P/E","Price ÷ earnings over the last 12 months. Lower is cheaper; ranked within the industry","right")}{head("trend","12 months","Share price change over 12 months, skipping the latest month","right")}
      <th scope="col" data-left title="Each part is a rank from 0 to 100. A longer piece means a better rank on that part.">What makes the score</th>
      {head("score","Score","0–100: better than this share of all ranked US stocks","right")}<th scope="col"><span className="sr-only">Watchlist</span></th></tr></thead>
     <tbody>{view.rows.map(r=><tr key={r.symbol}>
+     <td><CompareTick stock={compared(r)}/></td>
      <td><span className="rk-rank" data-top={r.position===1||undefined}>{r.position}</span></td>
      <th scope="row"><Link href={"/stocks/"+encodeURIComponent(r.symbol)+"#quality-rank"} prefetch={false} className="rk-company" title={companyName(r.name)} aria-label={r.symbol+" · "+companyName(r.name)}><CompanyLogo symbol={r.symbol} size={40}/><span className="rk-symbol-stack"><b>{shortCompanyName(r.name)}</b><small>{r.symbol}</small>{steady.has(r.symbol)&&<span className="rk-ticker rk-rising" title="Also on the Rising steadily list: up 40%+ over 12 months with a steady trend">Rising</span>}</span></Link></th>
      <td data-left className="rk-industry" title={r.industry}>{rankedIndustryLabel(r.industry)}</td>
@@ -96,6 +106,7 @@ export default async function RankedPage({searchParams}:{searchParams:Promise<Re
      {pageList.map((n,i)=>n==="gap"?<span key={"g"+i} className="rk-gap">…</span>:<Link key={n} prefetch={false} className="rk-page-btn" aria-current={n===view.page?"page":undefined} href={href(q,{page:n})}>{n}</Link>)}
      {view.page<view.pages?<Link prefetch={false} className="rk-page-btn" aria-label="Next page" href={href(q,{page:view.page+1})}>›</Link>:<span className="rk-page-btn" aria-disabled="true">›</span>}</nav></footer>}
   </section>
+  <CompareTray/>
   <div className="rk-notes">
    <div className="d-block" data-kind="money" data-soft><RankedTrackCard view={track}/><Link className="d-link" href="/track-record">See every test result</Link></div>
    <div className="d-block" data-kind="shop" data-soft><h2 className="d-h2">If you follow the list</h2><p title="Tested after trading costs on 2022-2026. Fewer swaps kept more of the gain.">Swap a stock only when it drops out of the top 40. In our cost test this kept more of the gain than swapping every month.</p></div>

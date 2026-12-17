@@ -32,3 +32,11 @@ export function rankedPage(rows:QualityListRow[],q:RankedQuery){
 
 /** Display aliases only; filtering and ranking retain the exact source industry. */
 export function rankedIndustryLabel(industry:string){return industry==="Petroleum and Natural Gas"?"Petroleum and Gas":industry;}
+
+/** Who is new in the top 20 and who dropped out since the month before. Null when that month is not known. */
+export function topChanges(rows:readonly QualityListRow[],previous:readonly string[]|null|undefined,size=20){
+ if(!previous?.length)return null;
+ const before=new Set(previous.slice(0,size)),now=new Set(rows.slice(0,size).map(r=>r.symbol)),place=new Map(rows.map((r,i)=>[r.symbol,i+1]));
+ return {entered:rows.slice(0,size).filter(r=>!before.has(r.symbol)).map(r=>({symbol:r.symbol,name:r.name,industry:r.industry,position:place.get(r.symbol)!})),
+  left:[...before].filter(s=>!now.has(s)).map(symbol=>{const r=rows.find(x=>x.symbol===symbol);return {symbol,name:r?.name??symbol,industry:r?.industry??"",position:place.get(symbol)??null};})};
+}

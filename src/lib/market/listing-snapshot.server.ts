@@ -78,7 +78,8 @@ export async function readQualityRank(symbol:string,binding=serviceBinding()):Pr
 
 export type QualityListRow={symbol:string;name:string;score:number;industry:string;price:number|null;change:number|null;signals:Record<string,number>;raw:QualityRaw|null;since?:SinceRow|null};
 export type QualityList={asof:string;month:string;stocks:number;tier:string;session:string|null;signalLabels:Record<string,string>;
- forward:{score?:{n:number;mean:number|null;t:number|null;right_direction?:number};top20?:{n:number;mean:number|null;t:number|null;right_direction?:number}};eligible?:number;rows:QualityListRow[]};
+ forward:{score?:{n:number;mean:number|null;t:number|null;right_direction?:number};top20?:{n:number;mean:number|null;t:number|null;right_direction?:number}};eligible?:number;
+ /** The 20 best of the month before, worked out by the same code at that month's end. */ previousTop?:{month:string;asof:string;symbols:string[]}|null;rows:QualityListRow[]};
 /** Every ranked stock (monthly EWOM quality rank), best first. */
 export async function readQualityList(binding=serviceBinding()):Promise<QualityList|null>{
  if(!binding)return null;
