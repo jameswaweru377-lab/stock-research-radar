@@ -19,6 +19,7 @@ import { businessKind, type BusinessKind } from "../lib/business-color";
 import { shortCompanyName } from "../lib/market/company-name";
 import type { MarketMapData } from "../lib/market/market-map";
 import type { MarketListing } from "../lib/market/listing-browser";
+import { strongButDownReason, type StrongButDownRow } from "../lib/market/strong-but-down";
 import type { MarketBreadth } from "../lib/market/listing-snapshot";
 import type { StudioSnapshot } from "../lib/studio/types";
 import type { PaperSummary, TopRanked } from "./studio-dashboard";
@@ -125,6 +126,20 @@ function ComingUp({ now }: { now: Date }) {
   </section>;
 }
 
+/** Top of the Strong but down list. A stock whose score is paused for a news check says so. */
+function StrongDown({ rows, snapshot }: { rows: StrongButDownRow[]; snapshot: StudioSnapshot | null }) {
+  if (!rows.length) return null;
+  const paused = new Set(snapshot?.companies.filter(item => item.status === "under-review").map(item => item.symbol) ?? []);
+  return <section className="d-col" aria-labelledby="home-strong-down">
+    <div className="d-between"><h2 id="home-strong-down" className="d-h2">Strong but down</h2><Link className="d-link" href="/ranked?view=down">See the full list</Link></div>
+    <ul className={styles.fresh}>{rows.slice(0, 5).map(row => <li key={row.symbol} data-kind={businessKind(row.symbol, row.sector ?? undefined)}><Link href={"/stocks/" + encodeURIComponent(row.symbol)}>
+      <span className={styles.freshTop}><CompanyLogo symbol={row.symbol} size={40}/><b>{shortCompanyName(row.name)}</b><strong className="d-down">−{Math.round(-row.fromHigh * 100)}%</strong></span>
+      <p>{strongButDownReason(row)}</p>
+      {paused.has(row.symbol) && <small>News to check first: its score is paused</small>}</Link></li>)}</ul>
+    <p className="d-note">Big, profitable companies trading well below their high of the past year. Something to research, not a signal to buy: a falling price can keep falling.</p>
+  </section>;
+}
+
 function BestScores({ rows }: { rows: TopRanked[] }) {
   return <section className="d-col" aria-labelledby="home-ranked">
     <div className="d-between"><h2 id="home-ranked" className="d-h2">Best scores</h2><Link className="d-link" href="/ranked">Full ranking</Link></div>
@@ -150,7 +165,7 @@ function PracticeTrades({ ledger }: { ledger?: Portfolio | null }) {
     <ul>{fills.slice(-5).reverse().map((event, i) => event.kind === "fill" && <li key={i}>{event.order.side === "buy" ? "Bought" : "Sold"} {event.order.quantity} {event.order.symbol} at {format(event.order.priceCents / 100)}, {nairobi(event.at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</li>)}</ul></details>;
 }
 
-export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, nasdaqClose, dowClose, russellClose, breadth, topRanked = [], map = null, initialTime }: { snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; topRanked?: TopRanked[]; map?: MarketMapData | null; initialTime: number }) {
+export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, nasdaqClose, dowClose, russellClose, breadth, topRanked = [], strongDown = [], map = null, initialTime }: { strongDown?: StrongButDownRow[]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; topRanked?: TopRanked[]; map?: MarketMapData | null; initialTime: number }) {
   const now = new Date(useSyncExternalStore(subscribe, clock, () => initialTime));
   return <div className="d-stack" data-overview-reference>
     <Hero now={now} spy={benchmarkClose} breadth={breadth}/>
@@ -169,6 +184,7 @@ export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioS
     </div>
     <Watchlist/>
     <Interesting/>
+    <StrongDown rows={strongDown} snapshot={snapshot}/>
     <div className={styles.three}><div className="d-col"><Practice portfolio={portfolio} market={paperMarket} status={portfolioStatus} ledger={ledger}/><PracticeTrades ledger={ledger}/></div><ComingUp now={now}/><BestScores rows={topRanked}/></div>
     <div className={styles.two}>
       <section className="d-block" data-kind="tech" data-soft><TopStoryBody fallback={<p>No company headline right now. <Link className="d-link" href="/developments">See latest news</Link></p>}/></section>

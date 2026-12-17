@@ -7,7 +7,8 @@ import {CurrencyAmount} from "@/components/currency";
 import {WatchlistButton} from "@/components/watchlist-button";
 import {SinceNotes} from "@/components/since-notes";
 import {PagePurpose,purposes} from "@/components/page-purpose";
-import {readMomentumLeaders,readQualityList,readRankedTrack,readEtfListings,type QualityListRow} from "@/lib/market/listing-snapshot.server";
+import {readMomentumLeaders,readQualityList,readRankedTrack,readEtfListings,readStrongButDown,type QualityListRow} from "@/lib/market/listing-snapshot.server";
+import {StrongButDownList} from "@/components/strong-but-down";
 import {MomentumLeaders} from "@/components/momentum-leaders";
 import {RankedTrackCard} from "@/components/ranked-track-card";
 import {RANKED_PAGE_SIZE,parseRankedQuery,rankedPage,rankedIndustryLabel,topChanges,type RankedQuery,type RankedSort} from "@/lib/market/ranked-list";
@@ -47,6 +48,10 @@ export default async function RankedPage({searchParams}:{searchParams:Promise<Re
  const raw=await searchParams;
  const selectedView=Array.isArray(raw.view)?raw.view[0]:raw.view;
  if(selectedView==="etfs"){const query=parseEtfQuery(raw);return <RankedEtfs query={query} snapshot={await readEtfListings(query.q,query.page,query.sort)}/>;}
+ if(selectedView==="down")return <div className="rk-page">
+  <PagePurpose purpose={purposes.down} action={<RankedTabs view="down"/>}/>
+  <StrongButDownList file={await readStrongButDown()}/>
+ </div>;
  const rising=selectedView==="rising";
  const q=parseRankedQuery(raw);
  const [data,track,leaders]=await Promise.all([rising?null:readQualityList(),rising?null:readRankedTrack(),readMomentumLeaders()]);

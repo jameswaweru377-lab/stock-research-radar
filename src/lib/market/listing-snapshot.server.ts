@@ -53,6 +53,17 @@ export async function readMomentumLeaders(binding=serviceBinding()):Promise<impo
  }catch{return null;}
 }
 
+/** Strong but down list saved by the listings worker once per completed session. */
+export async function readStrongButDown(binding=serviceBinding()):Promise<import("./strong-but-down").StrongButDownFile|null>{
+ if(!binding)return null;
+ try{
+  const response=await binding.fetch(new Request("https://market-listings.internal/strong-but-down",{signal:AbortSignal.timeout(4000)}));
+  if(!response.ok||Number(response.headers.get("content-length"))>2_000_000){await response.body?.cancel();return null;}
+  const file=await response.json() as import("./strong-but-down").StrongButDownFile;
+  return file?.version===1&&/^\d{4}-\d{2}-\d{2}$/.test(file.session)&&Array.isArray(file.rows)&&file.rows.length<=500?file:null;
+ }catch{return null;}
+}
+
 /** Stable bounded reader for facts shared by symbol views and future notifications. */
 export async function readListingFacts(symbols:readonly string[]){
  const snapshot=await readListingSymbols(symbols);
