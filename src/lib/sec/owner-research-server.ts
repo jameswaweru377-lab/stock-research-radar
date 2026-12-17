@@ -42,12 +42,12 @@ export function createOwnerSecResearchLoader({enabled=secContentConfigured,catal
     return {symbol,group,status:annual.status,reason:annual.reason,annual};
    }
    if(group==="insiders"){
-    const plan=planInsiderFilings(raw,cik,now,2);
+    const plan=planInsiderFilings(raw,cik,now,8);
     if(!plan.plans.length)return unavailable(symbol,group,plan.reason);
     const filings=[];
     for(const filing of plan.plans){try{const xml=await document(filing.url);const completed=clock();filings.push(normalizeInsiderFiling(xml,filing,completed.toISOString(),completed));}catch{break;}}
     const status=filings.some(f=>f.status==="ok"||f.status==="partial")?filings.every(f=>f.status==="ok")&&filings.length===plan.plans.length&&plan.status==="ok"?"ok":"partial":"unavailable";
-    return {symbol,group,status,reason:`Two recent filing XML documents at most. ${plan.reason}${filings.length<plan.plans.length?" One or more document requests failed; no retry was made.":""}`,filings};
+    return {symbol,group,status,reason:`Up to eight recent filing XML documents. ${plan.reason}${filings.length<plan.plans.length?" One or more document requests failed; no retry was made.":""}`,filings};
    }
    const manifest=normalizeHistoricalManifest(raw,cik,now);
    if(group==="manifest")return {symbol,group,status:manifest.status,reason:manifest.reason,manifest};

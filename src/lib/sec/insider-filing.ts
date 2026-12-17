@@ -24,7 +24,7 @@ const dayMs=86_400_000;
 const maxRows=150;
 const maxXMLBytes=512*1024;
 const maxRecent=3000;
-const maxPlans=2;
+const maxPlans=8;
 const lookbackDays=730;
 const cik = (v:unknown):string|null => (typeof v === "string"||typeof v === "number") && /^\d{1,10}$/.test(String(v)) && Number(v)>0?String(v).padStart(10,"0"):null;
 const day = (v:unknown):v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v+"T00:00:00Z")) && new Date(v+"T00:00:00Z").toISOString().slice(0,10)===v;

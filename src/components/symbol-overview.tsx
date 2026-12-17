@@ -8,6 +8,7 @@ import { businessKind } from "../lib/business-color";
 import { useDisplayQuotes } from "./use-display-quotes";
 import { FairValueEstimate } from "./fair-value-estimate";
 import { LunaStockNotes } from "./luna-stock-notes";
+import { InsiderActivity } from "./insider-activity";
 import { useSymbolResearch,displayPrice,signedValue,movement,symbolIdentity,symbolFacts,SymbolFacts,periodReturn,periodSeries,compactNumber,UpcomingEarnings } from "./symbol-research";
 import {useExtendedHours} from "./use-extended-hours";
 import {useLiveIntraday} from "./use-live-intraday";
@@ -38,7 +39,8 @@ export function financialSeries(history:History,quarterly:boolean){
   if(f.unit!=="USD"||!Number.isFinite(f.value)||!(quarterly?duration(f)>=70&&duration(f)<=110:f.fiscalPeriod==="FY"&&duration(f)>=330&&duration(f)<=380))continue;
   const row=values.get(f.end)??{date:f.end};if(row[metric]===undefined)row[metric]=f.value;values.set(f.end,row);
  }
- return [...values.values()].sort((a,b)=>a.date.localeCompare(b.date)).slice(-6);
+ // Five fiscal years, or the last six standalone quarters.
+ return [...values.values()].sort((a,b)=>a.date.localeCompare(b.date)).slice(quarterly?-6:-5);
 }
 export function seasonalSeries(bars:ChartBar[]){
  const groups=new Map<string,ChartBar[]>();
@@ -95,6 +97,7 @@ export function SymbolOverview({symbol,initialQuote,listing,peerData,quality}:{s
  {research?.sec&&research.sec.identity?.entityType==="operating"&&!research.sec.identity.sic.startsWith("6")&&<FairValueEstimate history={research.sec.history} price={quote?.price??null} asOf={quote?.date??research.sec.retrievedAt.slice(0,10)}/>}
  <LunaStockNotes symbol={symbol}/>
  {financial&&<FinancialBars history={research!.sec!.history}/>}
+ {research?.sec?.identity?.entityType==="operating"&&<InsiderActivity symbol={symbol} ready={research.secLoaded}/>}
  {!!news.length&&<section id="news" className="radar-overview-section"><h2>Latest developments</h2><div className="radar-overview-news">{news.map(n=><article key={n.id}><small className="muted">{n.source} · {new Date(n.publishedAt).toLocaleDateString("en-KE",{timeZone:"Africa/Nairobi"})}{n.unconfirmedSymbols?.includes(symbol)?" · Association unconfirmed":""}</small>{n.url?<a href={n.url} target="_blank" rel="noreferrer">{n.headline}</a>:<strong>{n.headline}</strong>}{n.material&&<small>Review flagged</small>}</article>)}</div></section>}
  <Seasonals bars={daily}/>
  <section className="radar-overview-section"><h2>Frequently asked questions</h2><details><summary>What is {symbol}?</summary><p>{name}{identity.exchange?" is listed on "+identity.exchange:"."}{identity.sector?" Sector: "+identity.sector+".":""}</p></details><details><summary>What price does the overview show?</summary><p>While the market is open: in the regular session, the latest IEX trade (one exchange) when we have a current one, otherwise the latest one-minute price; pre-market, after hours and overnight use 15-minute delayed prices. Compared with the previous regular close. When closed: the last regular-session close.</p></details>{quote&&<details><summary>How did {symbol} change in its last session?</summary><p>{displayPrice(quote.price)} USD at the close on {quote.date}{quote.changePercent!=null?", "+signedValue(quote.changePercent,"%")+" from the previous close":""}.</p></details>}</section>
