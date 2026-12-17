@@ -13,7 +13,9 @@ type Head={etag:string;size:number;customMetadata?:Record<string,string>};
 type Body=Head&{arrayBuffer?:()=>Promise<ArrayBuffer>};
 export interface SnapshotBucket{head(key:string):Promise<Head|null>;get(key:string,options:{range:{offset:number;length:number};onlyIf:{etagMatches:string}}):Promise<Body|null>;put(key:string,body:Uint8Array,options:{customMetadata:Record<string,string>;onlyIf:{etagMatches:string}|{etagDoesNotMatch:string}}):Promise<Head|null>}
 type Range=[number,number];
-type Index={meta:SnapshotMeta;pages:Range[];all:Range;etfs?:Range;lookup?:Range[];peers?:Record<string,Range>;movers?:{gainers:Range;losers:Range}};
+type Index={meta:SnapshotMeta;pages:Range[];all:Range;etfs?:Range;lookup?:Range[];peers?:Record<string,Range>;industries?:Record<string,Range>;movers?:{gainers:Range;losers:Range}};
+/** Show same-industry peers only when at least this many other companies share the code. */
+export const minIndustryPeers=3;
 const shardCount=256;
 export const snapshotIndexVersion="4";
 function shard(symbol:string){let h=2166136261;for(const c of symbol)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)%shardCount;}
@@ -21,7 +23,7 @@ const symbolPattern=/^[A-Z][A-Z0-9.-]{0,14}$/;
 const compress=(data:unknown)=>gzipSync(JSON.stringify(data));
 const decompress=<T>(data:ArrayBuffer)=>JSON.parse(gunzipSync(new Uint8Array(data),{maxOutputLength:32*1024*1024}).toString("utf8")) as T;
 const listing=(row:SnapshotRow)=>{const {screen:_,...rest}=row;void _;return rest;};
-export function encodeSnapshot(meta:SnapshotMeta,rows:SnapshotRow[]){
+export function encodeSnapshot(meta:SnapshotMeta,rows:SnapshotRow[],industriesAt?:string){
  if(meta.total!==rows.length||!rows.length)throw Error("Invalid snapshot size");
  let offset=0;const data:Uint8Array[]=[];
  const add=(value:unknown):Range=>{const bytes=compress(value),range:Range=[offset,bytes.length];data.push(bytes);offset+=bytes.length;return range;};
@@ -32,27 +34,29 @@ export function encodeSnapshot(meta:SnapshotMeta,rows:SnapshotRow[]){
  // Construct during publication, not on a symbol request. Each shard contains
  // at most a fraction of the catalog; sector cards contain at most 9 records.
  const shards=Array.from({length:shardCount},()=>[] as SnapshotSymbolRow[]);
- const sectors=new Map<string,SnapshotSymbolRow[]>();
+ const sectors=new Map<string,SnapshotSymbolRow[]>(),industries=new Map<string,SnapshotSymbolRow[]>();
+ const top=(groups:Map<string,SnapshotSymbolRow[]>,name:string,item:SnapshotSymbolRow)=>{const group=groups.get(name)??[];group.push(item);group.sort((a,b)=>b.session!.volume-a.session!.volume||a.symbol.localeCompare(b.symbol));if(group.length>9)group.pop();groups.set(name,group);};
  for(const row of rows){
   if(!symbolPattern.test(row.symbol))continue;
   const item:SnapshotSymbolRow={...listing(row),monthReturn:row.screen.metrics?.monthReturn??null,...(/^\d{10}$/.test(row.screen.cik)&&row.screen.cik!=="0000000000"?{cik:row.screen.cik}:{})};
   shards[shard(row.symbol)].push(item);
-  if(row.sector&&!row.etf&&row.session){
-   const group=sectors.get(row.sector)??[];group.push(item);group.sort((a,b)=>b.session!.volume-a.session!.volume||a.symbol.localeCompare(b.symbol));if(group.length>9)group.pop();sectors.set(row.sector,group);
-  }
+  if(row.sector&&!row.etf&&row.session)top(sectors,row.sector,item);
+  if(row.industry&&!row.etf&&row.session)top(industries,row.industry.sic,item);
  }
  const lookup=shards.map(add),peers=Object.fromEntries([...sectors].map(([sector,group])=>[sector,add(group)]));
+ // Only industries with at least two listed companies can supply a peer.
+ const industryPeers=Object.fromEntries([...industries].filter(([,group])=>group.length>1).map(([sic,group])=>[sic,add(group)]));
  const movers={gainers:add(rows.filter(r=>(r.session?.change??0)>0).sort((a,b)=>b.session!.change!-a.session!.change!||a.symbol.localeCompare(b.symbol)).slice(0,20).map(listing)),losers:add(rows.filter(r=>(r.session?.change??0)<0).sort((a,b)=>a.session!.change!-b.session!.change!||a.symbol.localeCompare(b.symbol)).slice(0,20).map(listing))};
  const breadth={session:meta.session,advancing:0,declining:0,unchanged:0};
  for(const row of rows){const change=row.session?.change;if(row.etf||row.session?.date!==meta.session||change==null||!Number.isFinite(change))continue;if(change>0)breadth.advancing++;else if(change<0)breadth.declining++;else breadth.unchanged++;}
- const index=compress({meta:{...meta,breadth,sectors:[...new Set(rows.flatMap(row=>row.sector&&!row.etf?[row.sector]:[]))].sort()},pages,all,etfs,lookup,peers,movers} satisfies Index);
+ const index=compress({meta:{...meta,breadth,sectors:[...new Set(rows.flatMap(row=>row.sector&&!row.etf?[row.sector]:[]))].sort()},pages,all,etfs,lookup,peers,industries:industryPeers,movers} satisfies Index);
  const bytes=Buffer.concat([index,...data]);if(bytes.length>maxObject)throw Error("Snapshot exceeds size limit");
- return {bytes,metadata:{session:meta.session,indexBytes:String(index.length),indexVersion:snapshotIndexVersion,generatedAt:meta.generatedAt,total:String(meta.total),covered:String(meta.covered)}};
+ return {bytes,metadata:{session:meta.session,indexBytes:String(index.length),indexVersion:snapshotIndexVersion,generatedAt:meta.generatedAt,total:String(meta.total),covered:String(meta.covered),...(industriesAt?{industriesAt}:{})}};
 }
-export async function publishSnapshot(bucket:SnapshotBucket,meta:SnapshotMeta,rows:SnapshotRow[],previous:Head|null){
+export async function publishSnapshot(bucket:SnapshotBucket,meta:SnapshotMeta,rows:SnapshotRow[],previous:Head|null,industriesAt?:string){
  if(previous?.customMetadata?.session&&(previous.customMetadata.session>meta.session||previous.customMetadata.session===meta.session&&previous.customMetadata.indexVersion===snapshotIndexVersion))return false;
  // One conditional atomic R2 write, no pointer race or partially published generation.
- const {bytes,metadata}=encodeSnapshot(meta,rows);
+ const {bytes,metadata}=encodeSnapshot(meta,rows,industriesAt);
  return !!await bucket.put(key,bytes,{customMetadata:metadata,onlyIf:previous?{etagMatches:previous.etag}:{etagDoesNotMatch:"*"}});
 }
 export const readHead=(bucket:SnapshotBucket)=>bucket.head(key);
@@ -90,8 +94,17 @@ export async function repairSnapshotAssociations(bucket:SnapshotBucket,head:Head
  });
  if(!attached)throw Error("SEC association repair matched no listings");
  const meta={...index.meta,source:"Nasdaq Trader / SEC associations / Alpaca SIP split-adjusted daily"};
- const {bytes,metadata}=encodeSnapshot(meta,updated);
+ const {bytes,metadata}=encodeSnapshot(meta,updated,head.customMetadata?.industriesAt);
  return {meta,stored:!!await bucket.put(key,bytes,{customMetadata:metadata,onlyIf:{etagMatches:head.etag}})};
+}
+/** Scheduled/admin only. Copy SEC industry codes onto the published rows of the same
+ * session, so Similar companies can match on industry. Skips when already current. */
+export async function attachSnapshotIndustries(bucket:SnapshotBucket,head:Head,attach:(rows:SnapshotRow[])=>{rows:SnapshotRow[];changed:number},industriesAt:string){
+ if(head.customMetadata?.industriesAt===industriesAt)return {stored:false,changed:0};
+ const {index,read}=await readIndex(bucket,head);
+ const {rows,changed}=attach(await read<SnapshotRow[]>(index.all));
+ const {bytes,metadata}=encodeSnapshot(index.meta,rows,industriesAt);
+ return {stored:!!await bucket.put(key,bytes,{customMetadata:metadata,onlyIf:{etagMatches:head.etag}}),changed};
 }
 export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,secEnabled=true,fundamentals:SecFundamentalsFile|null=null,betas:Readonly<Record<string,number>>|null=null){
  const head=await readHead(bucket);if(!head)return null;
@@ -117,9 +130,14 @@ export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,
   const target=new Set(symbols),shards=[...new Set(symbols.map(shard))];
   const rows=(await Promise.all(shards.map(n=>read<SnapshotSymbolRow[]>(index.lookup![n])))).flat().filter(row=>target.has(row.symbol)).map(visible);
   if(peerSymbol!==null){
-   const issuer=rows[0],range=issuer?.sector&&index.peers&&Object.hasOwn(index.peers,issuer.sector)?index.peers[issuer.sector]:null;
+   const issuer=rows[0],sic=issuer?.industry?.sic;
+   // Same SEC industry code first; the broad sector when the company has no code or too few share it.
+   const industryRange=sic&&index.industries&&Object.hasOwn(index.industries,sic)?index.industries[sic]:null;
+   const sameIndustry=industryRange?(await read<SnapshotSymbolRow[]>(industryRange)).filter(row=>row.symbol!==peerSymbol).slice(0,8):[];
+   if(sameIndustry.length>=minIndustryPeers)return {...meta,lookupVersion:2 as const,rows,peers:sameIndustry.map(visible),peerBasis:"industry" as const,peerIndustry:issuer.industry!.description};
+   const range=issuer?.sector&&index.peers&&Object.hasOwn(index.peers,issuer.sector)?index.peers[issuer.sector]:null;
    const peers=range?(await read<SnapshotSymbolRow[]>(range)).filter(row=>row.symbol!==peerSymbol).slice(0,8).map(visible):[];
-   return {...meta,lookupVersion:2 as const,rows,peers};
+   return {...meta,lookupVersion:2 as const,rows,peers,...(peers.length?{peerBasis:"sector" as const}:{})};
   }
   return {...meta,lookupVersion:2 as const,rows};
  }
