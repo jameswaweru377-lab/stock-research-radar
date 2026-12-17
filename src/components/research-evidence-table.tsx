@@ -64,7 +64,7 @@ export function ResearchEvidenceTable({ stocks, reading, filter="all", rankFirst
         const f = company?.fundamentals;
         const candle=candleChanges[stock.symbol];
         const price = candle?.close ?? quote?.data ?? p?.latestClose ?? null;
-        const source = candle ? (candle.feed==="IEX"?"IEX candle":"15-min delayed SIP candle")+" · "+when(candle.asOf) : quote ? "IEX trade · "+(quote.asOf ? when(quote.asOf) : "date unavailable") : p?.asOf ? "Daily close · "+p.asOf : "No completed close";
+        const source = candle ? (candle.feed==="IEX"?"IEX candle":"15-min delayed SIP candle")+" · "+when(candle.asOf) : quote ? quote.source+" · "+(quote.asOf ? when(quote.asOf) : "date unavailable") : p?.asOf ? "Daily close · "+p.asOf : "No completed close";
         const stale = (quote?.status ?? p?.status) === "stale";
         return <tr key={stock.symbol}>
           <th scope="row"><div className="studio-company-name"><CompanyLogo symbol={stock.symbol} size={24}/><div><Link href={"/stocks/" + stock.symbol} className="studio-link">{stock.symbol}</Link><strong title={stock.name}>{companyName(stock.name)}</strong><p>{stock.industry}</p></div></div></th>
