@@ -23,6 +23,8 @@ import { marketSessionState } from "../lib/studio/market-session";
 import { useMoveShapesReading } from "./use-move-shapes";
 import { moverWindows, type MoverWindow } from "../lib/market/mover-windows";
 import type { MarketMover, MarketMoversResult } from "../lib/market/alpaca-movers";
+import {worthKnowing,type EarningsSoon} from "../lib/market/worth-knowing";
+import {WorthKnowingCard} from "./worth-knowing-card";
 
 const compact = (value: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 /** Company size: price × shares the company reported to the SEC (an estimate, not float-adjusted). */
@@ -203,7 +205,8 @@ const moversTitle=(hours:MoverHours,side:"up"|"down"|"both")=>{
   return (side==="up"?"Top gainers":"Top losers")+(hours==="today"?"":" ("+where+")");
 };
 
-export function MarketMovers() {
+/** strongDown and earnings come from the server page: the saved Strong but down list and report dates in the next week. */
+export function MarketMovers({strongDown=[],earnings={}}:{strongDown?:readonly string[];earnings?:EarningsSoon}={}) {
   const [pickedHours,setHours]=useState<MoverHours|null>(null);
   const [direction,setDirection]=useState<"up"|"down"|"both"|null>(null);
   const ready=useReady();
@@ -316,8 +319,8 @@ export function MarketMovers() {
     <MoverSides gainers={gainers} losers={losers} whyTags={whyTags} empty={reasonOnly?"No mover has a news story or filing we could find yet.":undefined} loading={state.loading} selected={symbol} onSelect={choose}/>
     </div>
     <div className="movers-notes">
-      <section className="d-block" data-kind="energy"><h2 className="d-h2">A big jump is a reason to wait, not to rush</h2><p>{purposes.movers.evidence}</p></section>
-      <MoverSessionContext context={result?.marketContext} />
+      <WorthKnowingCard items={worthKnowing({movers:[...gainers,...losers],why:whyTags,strongDown,earnings,evidence:purposes.movers.evidence})} onSelect={choose}/>
+      <MoverSessionContext context={result?.marketContext} movers={[...gainers,...losers]}/>
     </div>
     <section id="closer-look" className="d-col" aria-label="A closer look">
       <h2 className="d-h2">A closer look</h2>
