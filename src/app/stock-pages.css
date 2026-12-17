@@ -178,3 +178,16 @@
 @keyframes worth-knowing-in { from { opacity:0; } to { opacity:1; } }
 @media (prefers-reduced-motion:reduce) { .worth-knowing-note { animation:none; } }
 .mover-session-context .terminal-market-reference { flex-wrap:wrap; row-gap:12px; } .mover-day-lines { display:flex; flex-direction:column; gap:10px; margin:0; padding:0; list-style:none; } .mover-day-lines li { display:flex; flex-direction:column; gap:2px; } .mover-day-lines li>span { font-size:14px; color:var(--sub); } .mover-day-lines strong { font-size:16px; font-weight:600; overflow-wrap:anywhere; } .mover-day-lines small { font-size:13px; color:var(--sub); }
+
+/* Extra summary blocks at the top of the tabs */
+.stock-extra { display:grid; gap:12px; padding:22px; border-radius:22px; background:color-mix(in srgb,var(--ink) 6%,var(--panel)); }
+.stock-extra h3 { margin:0; font-size:20px; line-height:26px; font-weight:650; }
+.stock-extra-lead { margin:0; font-size:18px; line-height:26px; } .stock-extra-lead b { font-size:26px; }
+.stock-extra-track { position:relative; height:34px; } .stock-extra-track::before { content:""; position:absolute; left:0; right:0; top:14px; height:6px; border-radius:3px; background:linear-gradient(90deg,#ff6b6f55,var(--line) 50%,#2fd07f55); }
+.stock-extra-track i { position:absolute; top:5px; width:24px; height:24px; margin-left:-12px; border-radius:50%; background:#ffbe0b; border:4px solid var(--panel); box-sizing:border-box; }
+.stock-extra-ends { display:flex; justify-content:space-between; font-size:14px; color:var(--sub); } .stock-extra-ends b { display:block; font-size:18px; color:var(--ink); }
+.stock-extra-ends span:last-child { text-align:right; }
+.stock-extra-tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+.stock-extra-tiles > div { padding:14px 16px; border-radius:16px; background:var(--panel); } .stock-extra-tiles small { display:block; font-size:13px; color:var(--sub); }
+.stock-extra-tiles b { display:block; margin-top:4px; font-size:24px; line-height:30px; font-variant-numeric:tabular-nums; }
+.stock-extra-tiles b[data-tone="up"] { color:#2fd07f; } .stock-extra-tiles b[data-tone="down"] { color:#ff6b6f; }
