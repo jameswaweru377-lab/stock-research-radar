@@ -10,7 +10,7 @@ it('does not call a paid or external endpoint without private opt-in and an atom
 it('keeps Finnhub credentials out of URLs and refuses quota response as data',async()=>{
  const fetcher=vi.fn<typeof fetch>(async()=>Response.json({error:'quota exceeded'},{status:429}));const reserve=vi.fn(async()=>true);
  const result=await fetchProvider('finnhub','AAPL',parseRecommendations,env,fetcher,reserve);
- expect(result.status).toBe('unavailable');expect(fetcher).toHaveBeenCalledWith(expect.any(URL),expect.objectContaining({headers:{Accept:'application/json','X-Finnhub-Token':env.FINNHUB_API_KEY},redirect:'error'}));
+ expect(result.status).toBe('unavailable');expect(fetcher).toHaveBeenCalledWith(expect.any(URL),expect.objectContaining({headers:{Accept:'application/json','X-Finnhub-Token':env.FINNHUB_API_KEY},redirect:'manual'}));
  expect(String(fetcher.mock.calls[0][0])).not.toContain(env.FINNHUB_API_KEY);
  expect(reserve).toHaveBeenCalledOnce();
 });

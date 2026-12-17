@@ -12,6 +12,9 @@ type DigestInput = { profiles: DigestProfiles; issuer: string | null; generatedA
 type EvidenceStatus = "ok" | "stale" | "unavailable";
 export type DigestQuote = { symbol: string; price: number | null; asOf: string | null; status: EvidenceStatus };
 export type DigestFiling = { form: string; filed: string; reportDate: string | null; accession: string; url: string };
+export type DigestFigure = { metric: string; label: string; value: number; unit: string; start: string | null; end: string; form: string; filed: string; url: string };
+export type DigestRatio = { label: string; value: number; unit: "percent" | "x"; periodEnd: string };
+const figureMetrics = ["revenue", "grossProfit", "operatingIncome", "netIncome", "dilutedEps", "operatingCashFlow", "capitalExpenditures", "cashAndEquivalents", "totalLiabilities", "stockholdersEquity"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -32,6 +35,38 @@ export function digestSymbols(profiles: DigestProfiles) {
   return [...new Set((profiles.data ?? []).flatMap(profile => normalizeSymbol(profile.symbol) === profile.symbol ? [profile.symbol] : []))].slice(0, maxSymbols);
 }
 
+/** Any valid US ticker may be the report's company; it is checked first, then the starter list fills the rest. */
+export function reportSymbols(profiles: DigestProfiles, issuer: string | null) {
+  const picked = issuer ? normalizeSymbol(issuer) : null;
+  const starter = digestSymbols(profiles);
+  return picked ? [picked, ...starter.filter(symbol => symbol !== picked)].slice(0, maxSymbols) : starter;
+}
+
+function secArchiveUrl(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 300 && /^https:\/\/www\.sec\.gov\/(?:Archives\/edgar\/data\/\d{1,10}\/\d{18}\/|edgar\/browse\/\?CIK=\d{1,10})$/.test(value);
+}
+
+function normalizeFigures(facts: unknown, generatedAt: string): DigestFigure[] {
+  if (!Array.isArray(facts)) return [];
+  const byMetric = new Map<string, DigestFigure>();
+  for (const fact of facts.slice(0, 200)) {
+    if (!isRecord(fact) || typeof fact.metric !== "string" || !figureMetrics.includes(fact.metric) || byMetric.has(fact.metric) ||
+        typeof fact.label !== "string" || fact.label.length > 80 || typeof fact.value !== "number" || !Number.isFinite(fact.value) ||
+        typeof fact.unit !== "string" || fact.unit.length > 30 || !validDay(fact.end) || !validDay(fact.filed) || fact.filed > generatedAt.slice(0, 10) ||
+        typeof fact.form !== "string" || fact.form.length > 12 || !secArchiveUrl(fact.sourceUrl)) continue;
+    byMetric.set(fact.metric, { metric: fact.metric, label: fact.label, value: fact.value, unit: fact.unit,
+      start: validDay(fact.start) ? fact.start : null, end: fact.end, form: fact.form, filed: fact.filed, url: fact.sourceUrl });
+  }
+  return figureMetrics.flatMap(metric => byMetric.get(metric) ?? []);
+}
+
+function normalizeRatios(ratios: unknown): DigestRatio[] {
+  if (!Array.isArray(ratios)) return [];
+  return ratios.slice(0, 20).flatMap(ratio => isRecord(ratio) && typeof ratio.label === "string" && ratio.label.length <= 80 &&
+    typeof ratio.value === "number" && Number.isFinite(ratio.value) && (ratio.unit === "percent" || ratio.unit === "x") && validDay(ratio.periodEnd)
+    ? [{ label: ratio.label, value: ratio.value, unit: ratio.unit, periodEnd: ratio.periodEnd }] : []);
+}
+
 function normalizeFiling(value: unknown, generatedAt: string): DigestFiling | null {
   if (!isRecord(value) || typeof value.form !== "string" || !secForms.has(value.form) ||
       !validDay(value.filed) || value.filed > generatedAt.slice(0, 10) ||
@@ -49,7 +84,7 @@ function normalizeFiling(value: unknown, generatedAt: string): DigestFiling | nu
 
 /** Build a point-in-time research summary from explicitly requested evidence; missing sources stay missing. */
 export function buildResearchDigest({ profiles, issuer, generatedAt, market, sec }: DigestInput) {
-  const symbols = digestSymbols(profiles);
+  const symbols = reportSymbols(profiles, issuer);
   const reportTime = Date.parse(generatedAt);
   const snapshot = readQuoteSnapshot(market, symbols);
   const validSnapshot = snapshot && validInstant(snapshot.retrievedAt) &&
@@ -68,7 +103,7 @@ export function buildResearchDigest({ profiles, issuer, generatedAt, market, sec
   const covered = rows.filter(row => row.price !== null).length;
   const stale = rows.filter(row => row.status === "stale").length;
   const marketStatus: EvidenceStatus = covered === 0 ? "unavailable" : stale === covered ? "stale" : "ok";
-  const filingSymbol = issuer && symbols.includes(issuer) ? issuer : null;
+  const filingSymbol = issuer ? normalizeSymbol(issuer) : null;
   const hasSecResponse = filingSymbol !== null && isRecord(sec) && sec.status === "ok" &&
     sec.symbol === filingSymbol && sec.source === "SEC EDGAR Company Facts and Submissions" &&
     validInstant(sec.retrievedAt) && Date.parse(sec.retrievedAt) <= reportTime + clockToleranceMs;
@@ -79,13 +114,17 @@ export function buildResearchDigest({ profiles, issuer, generatedAt, market, sec
       if (filing && !seen.has(filing.accession)) seen.set(filing.accession, filing);
     }
   }
+  const figures = hasSecResponse ? normalizeFigures(sec.facts, generatedAt) : [];
+  const ratios = hasSecResponse ? normalizeRatios(sec.ratios) : [];
+  const company = hasSecResponse && typeof sec.company === "string" && sec.company.length <= 160 ? sec.company : null;
   const filings = [...seen.values()].sort((a, b) => b.filed.localeCompare(a.filed) || b.accession.localeCompare(a.accession)).slice(0, 5);
   return {
     generatedAt,
     profiles: { count: profiles.data?.length ?? 0, status: profiles.status, source: profiles.source, asOf: profiles.asOf, retrievedAt: profiles.retrievedAt },
-    market: { status: marketStatus, requested: symbols.length, covered, stale, rows, source: "Alpaca IEX", retrievedAt: validSnapshot?.retrievedAt ?? null },
-    filings: { status: (filings.length > 0 ? "ok" : "unavailable") as EvidenceStatus, issuer: filingSymbol, rows: filings,
-      source: "SEC EDGAR Company Facts and Submissions", retrievedAt: hasSecResponse ? sec.retrievedAt as string : null },
+    market: { status: marketStatus, requested: symbols.length, covered, stale, rows, source: validSnapshot?.source ?? "Alpaca market data", retrievedAt: validSnapshot?.retrievedAt ?? null },
+    filings: { status: (filings.length > 0 ? "ok" : "unavailable") as EvidenceStatus, issuer: filingSymbol, company, rows: filings, figures, ratios,
+      source: "SEC EDGAR Company Facts and Submissions", retrievedAt: hasSecResponse ? sec.retrievedAt as string : null,
+      reason: !filingSymbol || hasSecResponse ? null : isRecord(sec) && typeof sec.reason === "string" && sec.reason.length <= 200 ? sec.reason : "The SEC source did not answer." },
   };
 }
 

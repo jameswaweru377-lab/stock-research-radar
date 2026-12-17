@@ -174,6 +174,24 @@ describe("extended and overnight stock snapshots",()=>{
  });
 });
 
+it("drops an overnight print from an earlier night so the delayed consolidated price is used instead",async()=>{
+ expect(normalizeAlpacaSnapshots({BBIO:{latestTrade:{p:68.23,s:5,t:"2026-10-23T03:42:00Z"}}},new Date("2026-12-17T06:30:00Z"),"overnight")).toEqual({});
+ vi.stubEnv("ALPACA_API_KEY","overnight-key");vi.stubEnv("ALPACA_API_SECRET","overnight-secret");
+ const feeds:string[]=[];
+ vi.stubGlobal("fetch",vi.fn(async(input:URL)=>{
+  const feed=input.searchParams.get("feed")!;feeds.push(feed);
+  return Response.json(feed==="overnight"
+   ?{BBIO:{latestTrade:{p:68.23,s:5,t:"2026-10-23T03:42:00Z"}}}
+   :{BBIO:{latestTrade:{p:91.24,s:100,t:"2026-12-16T21:00:00Z"},prevDailyBar:{t:"2026-12-15T05:00:00Z",o:90,h:92,l:89,c:91.07,v:1000}}});
+ }));
+ vi.useFakeTimers();vi.setSystemTime(new Date("2026-12-17T06:30:00Z"));
+ try{
+  const quotes=await getAlpacaSnapshots(["BBIO"]);
+  expect(quotes.BBIO).toMatchObject({price:91.24,feed:"delayed_sip"});
+  expect(feeds).toEqual(["overnight","delayed_sip"]);
+ }finally{vi.useRealTimers();vi.unstubAllEnvs();vi.unstubAllGlobals();}
+});
+
 it("keeps an overnight indicative quote when the delayed trade print is absent",()=>{
  const quote=normalizeAlpacaSnapshots({NVDA:{
   latestQuote:{t:"2026-12-07T01:29:00Z",bp:99.9,ap:100.1,bs:3,as:4}

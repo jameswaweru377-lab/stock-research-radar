@@ -46,6 +46,7 @@ describe("overview IEX snapshots", () => {
     expect(readQuoteSnapshot(payload, ["EXEL", "EPAM", "ANF", "CHKP", "VNT"])).toEqual({
       quotes: [{ symbol: "EXEL", price: 25, asOf }],
       retrievedAt,
+      source: "Alpaca IEX",
     });
   });
 
@@ -60,6 +61,14 @@ describe("overview IEX snapshots", () => {
   it("distinguishes a successful response with no quotes from a failed request", () => {
     expect(readQuoteSnapshot({
       status: "ok", source: "Alpaca IEX", feed: "IEX", retrievedAt, quotes: {},
-    }, ["EXEL"])).toEqual({ quotes: [], retrievedAt });
+    }, ["EXEL"])).toEqual({ quotes: [], retrievedAt, source: "Alpaca IEX" });
+  });
+
+  it("keeps outside-hours delayed and overnight prices with their own source instead of dropping them", () => {
+    for (const [source, feed] of [["Alpaca consolidated delayed SIP", "delayed_sip"], ["Alpaca overnight indicative feed", "overnight"], ["Alpaca mixed market-data feeds", "mixed"]]) {
+      expect(readQuoteSnapshot({ status: "ok", source, feed, retrievedAt, quotes: { EXEL: quote("EXEL", 25) } }, ["EXEL"]))
+        .toEqual({ quotes: [{ symbol: "EXEL", price: 25, asOf }], retrievedAt, source });
+    }
+    expect(readQuoteSnapshot({ status: "ok", source: "Somewhere else", feed: "IEX", retrievedAt, quotes: { EXEL: quote("EXEL", 25) } }, ["EXEL"])).toBeNull();
   });
 });

@@ -1,3 +1,4 @@
+import {fetchWithoutRedirect} from '../fetch-without-redirect';
 import {unstable_cache} from 'next/cache';
 import {dailyReportConfig} from './daily-report-server';
 import {getAlpacaHistory} from '../history-feed';
@@ -5,12 +6,12 @@ import {parseTargetBand,parseIdentities,parseCalls,evaluateCalls,type TargetBand
 const enabled=()=>process.env.RADAR_PRIVATE_SITE_ENABLED==='true'&&process.env.RADAR_SENTISENSE_ENABLED==='true'&&/^ss_live_[A-Za-z0-9_-]{8,128}$/.test(process.env.SENTISENSE_API_KEY??'');
 async function reserve(){
  const cfg=dailyReportConfig();if(!cfg)return false;
- try{const response=await fetch(cfg.url+'/rest/v1/rpc/radar_sentisense_reserve',{method:'POST',headers:{apikey:cfg.publishableKey,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({p_token:cfg.token}),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)});return response.ok&&await response.json()===true}catch{return false}
+ try{const response=await fetchWithoutRedirect(cfg.url+'/rest/v1/rpc/radar_sentisense_reserve',{method:'POST',headers:{apikey:cfg.publishableKey,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({p_token:cfg.token}),cache:'no-store',signal:AbortSignal.timeout(6000)});return response.ok&&await response.json()===true}catch{return false}
 }
 async function request(path:string):Promise<unknown>{
  if(!enabled()||!await reserve())return null;
  try{
- const response=await fetch('https://app.sentisense.ai/api/v1/analyst/'+path,{headers:{Accept:'application/json','X-SentiSense-API-Key':process.env.SENTISENSE_API_KEY!},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)});
+ const response=await fetchWithoutRedirect('https://app.sentisense.ai/api/v1/analyst/'+path,{headers:{Accept:'application/json','X-SentiSense-API-Key':process.env.SENTISENSE_API_KEY!},cache:'no-store',signal:AbortSignal.timeout(8000)});
  if(!response.ok||!response.body||!response.headers.get('content-type')?.includes('application/json'))return null;
  const reader=response.body.getReader();let bytes=0;let value='';const decoder=new TextDecoder();
  try{while(true){const chunk=await reader.read();if(chunk.done)break;bytes+=chunk.value.length;if(bytes>256000){await reader.cancel();return null}value+=decoder.decode(chunk.value,{stream:true})}return JSON.parse(value+decoder.decode())}finally{reader.releaseLock()}
