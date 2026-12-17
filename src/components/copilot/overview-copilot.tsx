@@ -57,7 +57,13 @@ export function SafetyExit({reading}:{reading:CopilotReading}){
  return <div className={styles.root}><Card title="Safety-exit calculator" icon="measure" note="If you bought at this price, a stop about 1.5 typical hourly moves below would sit here. Not an order or maximum loss; gaps, fees and slippage can make losses larger."><div className={styles.inputs}><label>Shares<input inputMode="decimal" value={shares} onChange={e=>setShares(e.target.value)}/></label><label>Entry price ($)<input inputMode="decimal" value={price} placeholder={shownPrice?shownPrice.toFixed(2)+suffix:""} onChange={e=>setPrice(e.target.value)}/></label></div><div className={styles.result}><div><span>Example exit</span><strong>{dollars(example?.exit)}</strong></div><div><span>Loss at that exit</span><strong>{dollars(example?.loss)}</strong></div></div>{reading.hourRangeSession&&<p>Uses the typical hourly move from {sessionDay(reading.hourRangeSession)}&apos;s session.</p>}<div className={styles.line}><span>Earnings date</span>{reading.earnings?<a href={reading.earnings.url}>{date(reading.earnings.at)} EAT · official issuer</a>:<span title={"Curated issuer calendar · "+reading.asOf}>Not covered</span>}</div></Card></div>;
 }
 export function RiskChecks({reading}:{reading:CopilotReading}){
- return <div className={styles.root}><Card title="Risk checks" icon="risk" note={riskNoteFor(reading)}>{(Object.keys(riskEvidence) as (keyof RiskFlags)[]).map(k=><div className={styles.line} key={k}><span className={styles.inline}>{riskEvidence[k].label}<Info>{plainRisk[k]}</Info></span><RiskPill value={reading.flags[k]}/></div>)}<p className={styles.footer}>Educational, not advice. You decide.</p></Card></div>;
+ return <div className={styles.root}><Card title="Risk checks" icon="risk" note={riskNoteFor(reading)}>{(Object.keys(riskEvidence) as (keyof RiskFlags)[]).map(k=><div className={styles.line} key={k}><span className={styles.inline}>{riskEvidence[k].label}<Info>{plainRisk[k]}</Info></span><RiskPill value={reading.flags[k]}/></div>)}<PastMonth fact={reading.pastMonth}/><p className={styles.footer}>Educational, not advice. You decide.</p></Card></div>;
+}
+/** A minute-scale check can read "Not seen" on a stock that has fallen for weeks, so the month's move sits beside it. */
+function PastMonth({fact}:{fact:CopilotReading["pastMonth"]}){
+ if(!fact)return null;
+ const v=fact.value,to=fact.asOf?fact.asOf.slice(0,10):null;
+ return <div className={styles.line}><span className={styles.inline}>Past month<Info>{"Change over the last 21 trading days, from daily closes"+(to?" to "+to:"")+". A fall of 10% or more is shown in red; that cut-off is for reading, not a tested warning."}</Info></span><Pill tone={v!==null&&v<=-10?"red":"neutral"}>{v===null?"Unavailable":(v>0?"+":v<0?"−":"")+Math.abs(v).toFixed(1)+"%"}</Pill></div>;
 }
 export function MoreDetail({reading}:{reading:CopilotReading}){
  return <div className={styles.root}><div className={styles.folds}>
