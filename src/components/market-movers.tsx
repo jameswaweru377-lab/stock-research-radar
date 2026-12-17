@@ -284,7 +284,7 @@ export function MarketMovers() {
   const hiddenSuspect=[...shown(result?.gainers??[]),...shown(result?.losers??[])].filter(suspect);
   const gainers=shown(result?.gainers??[]).filter(row=>!suspect(row));
   const losers=shown(result?.losers??[]).filter(row=>!suspect(row));
-  const rankingLabel=result?.source==="Saved session listings"?((result.session==="last-completed"?"Last completed regular session":result.session)+" · "+(result.sessionDate??"Unavailable")+" · as of "+time(result.lastUpdated)):afterHours?"After hours · 15 min delay":currentSession==="regular"?(isLive?"Regular market open":"Regular market open · latest available data"):currentSession==="closed"?"Regular market closed":sessionLabel+" · regular market closed";
+  const rankingLabel=result?.source==="Saved session listings"?((result.session==="last-completed"?"Last completed regular session":result.session)+" · "+(result.sessionDate??"Unavailable")+" · as of "+time(result.lastUpdated)):afterHours?"After hours · 15 min delay":currentSession==="regular"?(isLive?"Regular market open":"Regular market open · latest available data"):currentSession==="closed"?"Regular market closed":sessionLabel+(result?.source.endsWith("15 min delay")?" · 15 min delay, as of "+time(result.lastUpdated):"")+" · regular market closed";
   const displayed = side==="both" ? [...gainers, ...losers].sort((a, b) => Math.abs(b.percentChange)-Math.abs(a.percentChange)) : side==="up" ? gainers : losers;
   const candidates=listView==="movers"?displayed:[...new Map([...gainers,...losers].map(row=>[row.symbol,row])).values()];
   const metric=(row:MarketMover)=>listView==="active"?row.turnover:listView==="volume"?row.volume:rvol(row);

@@ -3,6 +3,7 @@ import { getExtendedMovers } from "../../../lib/market/extended-movers.server";
 import { withMoverWindows } from "../../../lib/market/mover-windows.server";
 import {readExtendedPage} from "../../../lib/market/extended-listings.server";
 import {readListingFacts} from "../../../lib/market/listing-snapshot.server";
+import {marketSessionState,marketSessionTradingDate} from "../../../lib/studio/market-session";
 import {getAlpacaMarketMovers,type MarketMoversResult,type MarketMover} from "../../../lib/market/alpaca-movers";
 
 export const dynamic = "force-dynamic";
@@ -23,19 +24,31 @@ export async function GET(request: Request) {
     const token = request.headers.get("cookie")?.split(";").map(value => value.trim()).find(value => value.startsWith(accessCookie + "="))?.slice(accessCookie.length + 1);
     if (!await ownerFor(token)) return fail(401);
     if(afterHours){
-      const [up,down]=await Promise.all([readExtendedPage("after-hours",{quick:"gainers"}),readExtendedPage("after-hours",{quick:"losers"})]);
-      const data=up?.status==="ok"?up:down?.status==="ok"?down:null;
-      if(!data)return Response.json({status:"unavailable",scope:"after-hours-snapshot",reason:"After-hours snapshot unavailable."},{status:503,headers});
-      const rows=(value:typeof up):MarketMover[]=>value?.status==="ok"&&value.session===data.session?value.rows.filter(r=>r.change!==null&&r.regularClose!==null).map(r=>({symbol:r.symbol,name:r.name,exchange:"",price:r.price,change:r.price-r.regularClose!,percentChange:r.change!,volume:r.volume,turnover:r.dollarVolume,facts:r.facts,splitAdjusted:false,observationAt:r.lastBar})):[];
-      const result:MarketMoversResult={status:"ok",marketContext:data.marketContext,scope:"after-hours-snapshot",source:"Precomputed delayed SIP after-hours listings",feed:"SIP",session:"after-hours",sessionDate:data.session,lastUpdated:data.asOf,checkedAt:data.retrievedAt,coverage:{activeUsEquityAssets:data.total,eligibleCommonStocks:0,returnedSnapshots:data.symbolsWithTrades,freshTrades:0,staleOrInvalid:0,missingSnapshots:0,excludedAssets:0,splitAdjustedStocks:0,corporateActionsVerified:false},gainers:rows(up),losers:rows(down),reason:null};
-      return Response.json(result,{headers});
+      const result=await savedSession("after-hours");
+      return result?Response.json(result,{headers}):Response.json({status:"unavailable",scope:"after-hours-snapshot",reason:"After-hours snapshot unavailable."},{status:503,headers});
     }
     const live = await (extended ? getExtendedMovers() : getAlpacaMarketMovers());
+    // Thin sessions often leave the live scan empty; the saved delayed listings of the same session still have movers.
+    const phase = marketSessionState(new Date());
+    if (extended && !windowView && live.status !== "ok" && (phase === "overnight" || phase === "pre-market")) {
+      const saved = await savedSession(phase).catch(() => null);
+      if (saved?.sessionDate === marketSessionTradingDate(new Date())) return Response.json(saved, { headers });
+    }
     const result = windowView ? await withMoverWindows(live).catch(() => live) : await withSavedFacts(live);
     return Response.json(result, { status: result.status === "ok" ? 200 : 503, headers });
   } catch {
     return Response.json({ status: "unavailable", reason: "Live market-movers data is temporarily unavailable." }, { status: 503, headers });
   }
+}
+
+const savedSource = { "after-hours": "Precomputed delayed SIP after-hours listings", "pre-market": "Saved pre-market listings, 15 min delay", overnight: "Saved overnight listings, 15 min delay" } as const;
+/** Biggest moves from the saved extended-session listings that Markets shows. */
+async function savedSession(phase:keyof typeof savedSource):Promise<MarketMoversResult|null>{
+  const [up,down]=await Promise.all([readExtendedPage(phase,{quick:"gainers"}),readExtendedPage(phase,{quick:"losers"})]);
+  const data=up?.status==="ok"?up:down?.status==="ok"?down:null;
+  if(!data)return null;
+  const rows=(value:typeof up):MarketMover[]=>value?.status==="ok"&&value.session===data.session?value.rows.filter(r=>r.change!==null&&r.regularClose!==null).map(r=>({symbol:r.symbol,name:r.name,exchange:"",price:r.price,change:r.price-r.regularClose!,percentChange:r.change!,volume:r.volume,turnover:r.dollarVolume,facts:r.facts,splitAdjusted:false,observationAt:r.lastBar})):[];
+  return {status:"ok",marketContext:data.marketContext,scope:phase==="after-hours"?"after-hours-snapshot":"extended-candidates",source:savedSource[phase],feed:"SIP",session:phase,sessionDate:data.session,lastUpdated:data.asOf,checkedAt:data.retrievedAt,coverage:{activeUsEquityAssets:data.total,eligibleCommonStocks:0,returnedSnapshots:data.symbolsWithTrades,freshTrades:0,staleOrInvalid:0,missingSnapshots:0,excludedAssets:0,splitAdjustedStocks:0,corporateActionsVerified:false},gainers:rows(up),losers:rows(down),reason:null};
 }
 
 /** Live movers stay live. Slow-changing facts (shares outstanding, news, market direction)
