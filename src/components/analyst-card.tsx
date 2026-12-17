@@ -10,10 +10,10 @@ const usd=(n:number)=>"$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maxi
 
 /** Analyst ratings, price targets and results against estimates. Provider figures only; nothing is filled in when a source is missing. */
 export function AnalystCard({symbol,price}:{symbol:string;price:number|null}){
- const [state,setState]=useState<{symbol:string;data:Data|null}|"loading"|null>(null);
+ const [state,setState]=useState<{symbol:string;data:Data|null}|null>(null);
  const [named,setNamed]=useState<{symbol:string;loading:boolean;rows:Named[];failed:boolean}|null>(null);
  useEffect(()=>{
-  const c=new AbortController();setState("loading");
+  const c=new AbortController();
   void fetch("/api/account/research/provider-data?symbol="+encodeURIComponent(symbol),{cache:"no-store",signal:c.signal}).then(r=>r.ok?r.json():null).then((d:Data|null)=>{if(!c.signal.aborted)setState({symbol,data:d});}).catch(()=>{if(!c.signal.aborted)setState({symbol,data:null});});
   return()=>c.abort();
  },[symbol]);
@@ -22,8 +22,8 @@ export function AnalystCard({symbol,price}:{symbol:string;price:number|null}){
   try{const r=await fetch("/api/account/research/analyst-accuracy?symbol="+encodeURIComponent(symbol),{cache:"no-store",signal:AbortSignal.timeout(65_000)});if(!r.ok)throw Error();const d=await r.json();setNamed({symbol,loading:false,rows:d.analysts??[],failed:false});}
   catch{setNamed({symbol,loading:false,rows:[],failed:true});}
  }
- if(state==="loading"||state===null)return <p className="muted" role="status">Checking analyst data…</p>;
- const data=state.symbol===symbol?state.data:null;
+ if(state===null||state.symbol!==symbol)return <p className="muted" role="status">Checking analyst data…</p>;
+ const data=state.data;
  if(!data)return <p className="muted">Analyst data is unavailable right now. It needs the owner sign-in and a connected provider.</p>;
  const rec=data.recommendations.data[0],total=rec?recommendationCount(rec):0,band=data.priceTargets??null,earn=data.earnings.data.slice(0,4);
  const positive=rec?rec.strongBuy+rec.buy:0,ref=price??band?.referencePrice??null;
@@ -50,7 +50,7 @@ export function AnalystCard({symbol,price}:{symbol:string;price:number|null}){
   <section aria-label="Named analysts">
    <h3>Named analysts</h3>
    {!mine&&<><p className="muted">See who has called this stock before and how close they were. This takes up to a minute.</p><button type="button" className="d-btn" onClick={()=>void loadNamed()}>Show named analysts</button></>}
-   {mine?.loading&&<p className="muted" role="status">Checking each analyst's past calls…</p>}
+   {mine?.loading&&<p className="muted" role="status">Checking each analyst&apos;s past calls…</p>}
    {mine&&!mine.loading&&(mine.failed||!mine.rows.length?<p className="muted">No dated forecasts from named analysts were found for {symbol}.</p>:<ul className="analyst-people">{mine.rows.map(a=><li key={a.slug}><b>{a.name}</b><span>{a.calls} checked {a.calls===1?"call":"calls"}</span><strong>{a.accuracy.rate===null?"—":Math.round(a.accuracy.rate)+"% within 10%"}</strong></li>)}</ul>)}
    <small className="muted">Checked against real closing prices one year after each target. Free history is incomplete.</small>
   </section>
