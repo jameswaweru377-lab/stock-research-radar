@@ -4,6 +4,8 @@ export type MarketListing = Pick<SecListingAssociation,"symbol"|"name"|"exchange
  facts?:SessionFacts;
  session?: {date:string;close:number;change:number|null;volume:number;relativeVolume:number|null;averageDailyVolume?:number|null;gap?:number|null;sparkline?:number[];closes?:number[]};
  etf?:boolean;sector?:string;marketCap?:number;marketCapAsOf?:string;
+ /** SEC industry code (SIC) and its name, from the company's SEC filing record. */
+ industry?:{sic:string;description:string};
 };
 export const MARKET_PAGE_SIZE=30;
 export type ListingFilters={kind:"all"|"stocks"|"etfs";sector:string;cap:"all"|"mega"|"large"|"mid"|"small"|"micro"};

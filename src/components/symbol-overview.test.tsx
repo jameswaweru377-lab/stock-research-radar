@@ -18,3 +18,10 @@ it("renders the SIP price and snapshot peers on the initial server markup withou
  const html=renderToStaticMarkup(<SymbolOverview symbol="NVDA" initialQuote={listingDisplayQuote("NVDA",session)} listing={{symbol:"NVDA",name:"NVIDIA Corporation",exchange:"Nasdaq",sector:"Technology",session}} peerData={{session:session.date,peers:[{symbol:"AMD",name:"AMD",exchange:"Nasdaq",sector:"Technology",session:{...session,close:124}}]}}/>);
  expect(html).toContain("138.81");expect(html).toContain("−7.81%");expect(html).toContain('href="/stocks/AMD"');expect(html).toContain('href="/chart/NVDA"');expect(html).not.toContain('No completed SIP quote available.');
 });
+import {peerBasisLabel} from "./symbol-overview";
+it("says whether Similar companies share the SEC industry or only the broad sector",()=>{
+ expect(peerBasisLabel({basis:"industry",industry:"Computer Storage Devices"})).toBe("Same SEC industry: Computer Storage Devices");
+ expect(peerBasisLabel({basis:"sector"})).toBe("Same sector");
+ expect(peerBasisLabel({})).toBe("Same sector");
+ expect(peerBasisLabel({basis:"industry"})).toBe("Same sector");
+});

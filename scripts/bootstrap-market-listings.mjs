@@ -71,10 +71,30 @@ export function verifyPage(data,expected,{search=false}={}){
 }
 export function verifyLookup(data,search,expected,{secEnabled=true}={}){
  const row=search?.rows?.find(row=>row.symbol==="NVDA"),found=data?.rows?.[0];
- if(data?.lookupVersion!==2||data.session!==expected||data.generatedAt!==search.generatedAt||!Array.isArray(data.rows)||data.rows.length!==1||found?.symbol!=="NVDA"||!row?.session||found.session?.date!==expected||found.session.close!==row.session.close||found.session.change!==row.session.change||found.session.volume!==row.session.volume||!Array.isArray(data.peers)||data.peers.length>8||data.peers.some(p=>p.symbol==="NVDA"||p.sector!==found.sector)||new Set(data.peers.map(p=>p.symbol)).size!==data.peers.length)throw Error("Snapshot symbol lookup or sector peer verification failed");
+ if(data?.lookupVersion!==2||data.session!==expected||data.generatedAt!==search.generatedAt||!Array.isArray(data.rows)||data.rows.length!==1||found?.symbol!=="NVDA"||!row?.session||found.session?.date!==expected||found.session.close!==row.session.close||found.session.change!==row.session.change||found.session.volume!==row.session.volume||!Array.isArray(data.peers)||data.peers.length>8||data.peers.some(p=>p.symbol==="NVDA"||(data.peerBasis==="industry"?!found.industry?.sic||p.industry?.sic!==found.industry.sic:p.sector!==found.sector))||new Set(data.peers.map(p=>p.symbol)).size!==data.peers.length)throw Error("Snapshot symbol lookup or sector peer verification failed");
  if(secEnabled&&found.cik!=="0001045810")throw Error("NVDA SEC association is missing or incorrect");
  if(!secEnabled&&(found.cik||data.peers.some(peer=>peer.cik)))throw Error("SEC association unexpectedly exposed in disabled mode");
  return {lookupVersion:2,quoteParity:true,secAssociation:secEnabled,peerCount:data.peers.length};
+}
+/** Look up SEC industry codes for the busiest companies now, then copy them onto today's rows once.
+ * The worker keeps filling the rest a few at a time in the background. */
+export async function fillIndustries(call,{rounds=10,log=console.log}={}){
+ let last=null;
+ for(let round=1;round<=rounds;round++){
+  const final=round===rounds;
+  const r=await call(final);
+  const body=await r.json().catch(()=>({status:"unreadable"}));
+  if(r.status===409&&body.status==="disabled"){log(JSON.stringify({industries:"skipped, SEC links are off"}));return null;}
+  if(!r.ok||body.status!=="ok")throw Error("Industry lookup did not complete");
+  last=body;
+  if(!final&&body.remaining===0){const done=await call(true);last=await done.json().catch(()=>({status:"unreadable"}));if(!done.ok||last.status!=="ok")throw Error("Industry lookup did not complete");break;}
+ }
+ log(JSON.stringify({industries:last}));
+ return last;
+}
+async function runIndustries(){
+ const refresh=token("MARKET_LISTINGS_REFRESH_TOKEN");
+ await fillIndustries(attach=>fetch(origin+"/industries/fill"+(attach?"?attach=1":""),{method:"POST",headers:{Authorization:"Bearer "+refresh},redirect:"error",signal:AbortSignal.timeout(120000)}));
 }
 /** Rebuild today's momentum list now and print what came out (no secrets printed). */
 async function rebuildMomentum(){
@@ -109,6 +129,6 @@ async function bootstrap(){
  throw Error("Snapshot never became ready");
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- try{if(process.argv.includes("--momentum"))await rebuildMomentum();else if(process.argv.includes("--prepare"))await prepare();else if(process.argv.includes("--deploy"))deploy();else await bootstrap();}
+ try{if(process.argv.includes("--momentum"))await rebuildMomentum();else if(process.argv.includes("--industries"))await runIndustries();else if(process.argv.includes("--prepare"))await prepare();else if(process.argv.includes("--deploy"))deploy();else await bootstrap();}
  catch(error){console.error(error.message);process.exitCode=1;}
 }

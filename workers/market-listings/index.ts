@@ -10,6 +10,7 @@ import {readSince,refreshSince} from "./ewom-since";
 import {readTrack,refreshTrack} from "./ranked-track";
 import {trackTotals} from "../../src/lib/market/ranked-track";
 import {readFundamentals,refreshFundamentals} from "./fundamentals";
+import {attachIndustryRows,readIndustries,refreshIndustries} from "./industries";
 import type {AiBinding} from "../../src/lib/market/sec-data-check";
 import {isPhase,isSnapshotPhase} from "../../src/lib/market/extended-listings";
 import {lastCompletedSipSession} from "../../src/lib/studio/market-session";
@@ -34,21 +35,34 @@ export async function refresh(env:Bindings,now=new Date()){
   const {meta,rows}=await buildSnapshot(env,now,fetch,undefined,env.LISTINGS);
   const oldCovered=Number(previous?.customMetadata?.covered??0),oldTotal=Number(previous?.customMetadata?.total??0);
   if((oldCovered&&meta.covered<oldCovered*0.8)||(oldTotal&&meta.total<oldTotal*0.8))throw Error("Snapshot coverage materially regressed");
-  const stored=await publishSnapshot(env.LISTINGS,meta,rows,previous);console.info("market-listings snapshot",{session:meta.session,covered:meta.covered,total:meta.total,requests:meta.requests,stored});return {status:stored?"published":"unchanged",...meta};
+  // Carry known SEC industry codes onto the new session's rows, so Similar companies keep matching on industry.
+  const industries=secAssociationsEnabled(env)?await readIndustries(env.LISTINGS).catch(()=>null):null;
+  const withIndustries=industries?attachIndustryRows(rows,industries.file).rows:rows;
+  const stored=await publishSnapshot(env.LISTINGS,meta,withIndustries,previous,industries?String(industries.file.industriesVersion):undefined);console.info("market-listings snapshot",{session:meta.session,covered:meta.covered,total:meta.total,requests:meta.requests,stored});return {status:stored?"published":"unchanged",...meta};
  })().finally(()=>{pending=undefined;});return pending;
 }
 const worker = {
- async scheduled(controller:{scheduledTime:number},env:Bindings){const now=new Date(controller.scheduledTime);await refresh(env,now);try{const result=await buildExtended(env,env.LISTINGS,now)??await backfillExtended(env,env.LISTINGS,now);if(result)console.info("extended listings",result);}catch(error){console.error("extended listings refresh failed",error instanceof Error?error.message:"Unknown error");}
+ async scheduled(controller:{scheduledTime:number},env:Bindings){const now=new Date(controller.scheduledTime);const refreshed=await refresh(env,now) as {status?:string}|null|undefined;try{const result=await buildExtended(env,env.LISTINGS,now)??await backfillExtended(env,env.LISTINGS,now);if(result)console.info("extended listings",result);}catch(error){console.error("extended listings refresh failed",error instanceof Error?error.message:"Unknown error");}
   try{const result=await buildMomentum(env,env.LISTINGS,now);if(result)console.info("momentum leaders",result);}catch(error){console.error("momentum leaders failed",error instanceof Error?error.message:"Unknown error");}
   try{const result=await refreshSince(env,env.LISTINGS,now);if(result)console.info("ranked since",result);}catch(error){console.error("ranked since failed",error instanceof Error?error.message:"Unknown error");}
   try{const result=await refreshTrack(env,env.LISTINGS,now);if(result)console.info("ranked track",result);}catch(error){console.error("ranked track failed",error instanceof Error?error.message:"Unknown error");}
   try{const file=await readMomentum(env.LISTINGS);if(file){const result=await refreshEarnings(env,env.LISTINGS,file.rows.map(r=>r.symbol),now);if(result?.updated)console.info("momentum earnings",result);}}catch(error){console.error("momentum earnings failed",error instanceof Error?error.message:"Unknown error");}
-  try{const result=await refreshFundamentals(env,env.LISTINGS,now,fetch,undefined,(env as unknown as {AI?:AiBinding}).AI);if(result)console.info("sec fundamentals",result);}catch(error){console.error("sec fundamentals failed",error instanceof Error?error.message:"Unknown error");}},
+  try{const result=await refreshFundamentals(env,env.LISTINGS,now,fetch,undefined,(env as unknown as {AI?:AiBinding}).AI);if(result)console.info("sec fundamentals",result);}catch(error){console.error("sec fundamentals failed",error instanceof Error?error.message:"Unknown error");}
+  // A few SEC industry codes per run, skipped on the run that published a new session (it already made many requests).
+  // Rewrite the published rows at most once an hour while codes are still arriving.
+  if(refreshed?.status!=="published"&&secAssociationsEnabled(env))try{const result=await refreshIndustries(env,env.LISTINGS,now,{budget:8,attach:now.getUTCMinutes()<15});if(result?.added||result?.attached)console.info("sec industries",result);}catch(error){console.error("sec industries failed",error instanceof Error?error.message:"Unknown error");}},
  async fetch(request:Request,env:Bindings){
   const url=new URL(request.url);
   if(url.pathname==="/refresh"&&request.method==="POST"){
    if(!authorized(request,env.MARKET_LISTINGS_REFRESH_TOKEN))return json({status:"unauthorized"},401);
    try{return json(await refresh(env));}catch(error){console.error("market-listings refresh failed",error instanceof Error?error.message:"Unknown error");return json({status:"unavailable"},503);}
+  }
+  // Owner-triggered: look up SEC industry codes for the next busiest companies (same token as /refresh), used by the deploy workflow.
+  if(url.pathname==="/industries/fill"&&request.method==="POST"){
+   if(!authorized(request,env.MARKET_LISTINGS_REFRESH_TOKEN))return json({status:"unauthorized"},401);
+   if(!secAssociationsEnabled(env))return json({status:"disabled"},409);
+   try{const result=await refreshIndustries(env,env.LISTINGS,new Date(),{budget:20,attach:url.searchParams.get("attach")==="1"});return result?json({status:"ok",...result}):json({status:"unavailable"},503);}
+   catch(error){return json({status:"failed",reason:error instanceof Error?error.message.slice(0,160):"Unknown error"},500);}
   }
   // Owner-triggered rebuild of today's momentum list (same token as /refresh), used by the deploy workflow.
   if(url.pathname==="/momentum/rebuild"&&request.method==="POST"){

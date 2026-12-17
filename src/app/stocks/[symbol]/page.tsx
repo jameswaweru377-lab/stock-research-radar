@@ -8,5 +8,5 @@ export default async function StockPage({params}:{params:Promise<{symbol:string}
  if(!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol))notFound();
  const [snapshot,quality]=await Promise.all([readListingDetails(symbol),readQualityRank(symbol)]),listing=snapshot?.rows[0];
  const quote=listingDisplayQuote(symbol,listing?.session);
- return <SymbolOverview symbol={symbol} initialQuote={quote?.date===snapshot?.session?quote:null} listing={listing} peerData={snapshot?{peers:snapshot.peers??[],session:snapshot.session}:undefined} quality={quality}/>;
+ return <SymbolOverview symbol={symbol} initialQuote={quote?.date===snapshot?.session?quote:null} listing={listing} peerData={snapshot?{peers:snapshot.peers??[],session:snapshot.session,basis:snapshot.peerBasis,industry:snapshot.peerIndustry}:undefined} quality={quality}/>;
 }
