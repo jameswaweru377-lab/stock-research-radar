@@ -11,7 +11,7 @@ A personal US equity research and portfolio tracking workspace.
 ![Platform](https://img.shields.io/badge/Platform-Web-7C3AED)
 ![Status](https://img.shields.io/badge/Status-Active%20Development-F59E0B)
 
-[**Open Stock Research Radar**](https://stock-research-radar.vercel.app) · [Features](#what-you-can-do) · [Privacy](#privacy-and-data) · [Research principles](#research-principles)
+[**Open Stock Research Radar**](https://stock-research-radar.jameswaweru377.workers.dev) · [Features](#what-you-can-do) · [Privacy](#privacy-and-data) · [Research principles](#research-principles)
 
 </div>
 
@@ -31,7 +31,6 @@ Designed with Kenyan investors in mind, the platform supports USD and KES displa
 | 🔎 | **Stock discovery and screener** | Explore listed companies and narrow your research using available filters. |
 | 📈 | **Company analysis** | Review historical returns, financial fundamentals, valuations and available analyst evidence. |
 | ⭐ | **Watchlist** | Organize companies you want to follow. |
-| 💼 | **My Investment** | Review your authorized personal holdings, purchase costs and portfolio performance. |
 | 🧪 | **Paper Portfolio** | Practice hypothetical investment decisions without committing real money. |
 | 📅 | **Earnings and developments** | Follow available earnings information, company announcements and market news. |
 | 📄 | **Research reports** | Review dated research summaries and supporting evidence. |
@@ -46,13 +45,13 @@ Designed with Kenyan investors in mind, the platform supports USD and KES displa
 
 ## Privacy and data
 
-Personal investment information belongs in authorized private views. Actual holdings and hypothetical paper positions are kept separate. This repository overview does not publish personal balances, transactions, credentials or internal configuration.
+Personal investment information belongs in authorized private views. The app tracks hypothetical paper positions only; it does not connect to real holdings or a broker. This repository overview does not publish personal balances, transactions, credentials or internal configuration.
 
 ## Access the platform
 
-Visit **[stock-research-radar.vercel.app](https://stock-research-radar.vercel.app)** on your desktop or mobile browser.
+Visit **[stock-research-radar.jameswaweru377.workers.dev](https://stock-research-radar.jameswaweru377.workers.dev)** on your desktop or mobile browser.
 
-Stock Research Radar is under active development. Feature availability depends on deployment status, data coverage and authorized access.
+The Cloudflare Worker above is the canonical production URL; the Vercel deployment is the processing backend and fallback (see docs/RELEASE_PROCESS.md). Stock Research Radar is under active development. Feature availability depends on deployment status, data coverage and authorized access.
 
 ---
 

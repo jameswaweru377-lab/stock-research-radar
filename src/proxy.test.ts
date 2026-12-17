@@ -35,3 +35,23 @@ it("allows a synthetic HTML health check only for fixed page shells, never owner
   expect((await proxy(new NextRequest(base+"/portfolio",{headers:{...headers,rsc:"1"}}))).headers.get("x-middleware-next")).not.toBe("1");
  }finally{vi.unstubAllEnvs();}
 });
+
+describe("private mode fails closed in production",()=>{
+ afterEach(()=>vi.unstubAllEnvs());
+ const base="https://stock-research-radar.jameswaweru377.workers.dev";
+ it.each([undefined,"","false","True","ture"])("returns 503 when the flag is %j",async flag=>{
+  vi.stubEnv("NODE_ENV","production");
+  if(flag!==undefined)vi.stubEnv("RADAR_PRIVATE_SITE_ENABLED",flag);else vi.stubEnv("RADAR_PRIVATE_SITE_ENABLED","");
+  for(const path of ["/","/api/market/quotes?symbols=AAPL","/login"]){
+   const response=await proxy(new NextRequest(base+path));
+   expect(response.status).toBe(503);expect(response.headers.get("cache-control")).toContain("no-store");
+  }
+  expect((await proxy(new NextRequest(base+"/api/studio/cron"))).headers.get("x-middleware-next")).toBe("1");
+ });
+ it("allows an explicit demo mode and non-production runs",async()=>{
+  vi.stubEnv("NODE_ENV","production");vi.stubEnv("RADAR_PRIVATE_SITE_ENABLED","");vi.stubEnv("RADAR_DEMO_MODE","true");
+  expect((await proxy(new NextRequest(base+"/"))).headers.get("x-middleware-next")).toBe("1");
+  vi.stubEnv("RADAR_DEMO_MODE","");vi.stubEnv("NODE_ENV","development");
+  expect((await proxy(new NextRequest(base+"/"))).headers.get("x-middleware-next")).toBe("1");
+ });
+});

@@ -4,7 +4,12 @@ import { accessCookie, refreshCookie, privateEnabled, ownerFor, validRefresh, au
 const cronPaths = new Set(["/api/studio/cron","/api/studio/discovery-cron","/api/studio/push-cron","/api/studio/issuer-screen-cron","/api/studio/luna-cron","/api/studio/momentum-cron","/api/studio/workflow"]);
 export async function proxy(request: NextRequest) {
   const path=request.nextUrl.pathname;
-  if (!privateEnabled() || path === "/login" || path === "/api/auth/google" || path === "/api/auth/callback" || cronPaths.has(path)) return NextResponse.next();
+  if (!privateEnabled()) {
+    // Fail closed: a production deployment that lost its private-site flag must not serve the site to everyone.
+    if (process.env.NODE_ENV === "production" && process.env.RADAR_DEMO_MODE !== "true" && !cronPaths.has(path)) return noCache(NextResponse.json({ error: "Private site configuration unavailable." }, { status: 503 }));
+    return NextResponse.next();
+  }
+  if (path === "/login" || path === "/api/auth/google" || path === "/api/auth/callback" || cronPaths.has(path)) return NextResponse.next();
   if(healthShellAuthorized(request))return noCache(NextResponse.next());
   const api=path.startsWith("/api/");
   const accountApi=path==="/api/account";

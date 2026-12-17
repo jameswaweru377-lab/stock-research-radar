@@ -19,6 +19,6 @@ TradingView widgets do not expose a general market-data API for a custom app. Tr
 ## Limitations and next steps
 
 - Current free-feed coverage is IEX, not consolidated US exchange coverage.
-- The quote adapter provides the latest eligible trade and previous daily close; it does not yet supply full historical bars, corporate-action-adjusted returns, or pre/post-market data.
+- The quote adapter (`/api/market/quotes`) provides the latest eligible trade and previous daily close; it does not yet supply full historical bars, corporate-action-adjusted returns, or pre/post-market data. Chart history and extended-hours bars come from the separate chart routes; see DATA_SOURCES.md.
 - Keep the provider behind this server adapter so a licensed source can replace it without changing the UI.
 - Verify the exact Alpaca account's data entitlements and applicable personal-use terms before enabling a public or multi-user deployment.
