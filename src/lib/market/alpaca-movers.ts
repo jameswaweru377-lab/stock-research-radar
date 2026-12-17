@@ -40,7 +40,7 @@ export type CommonStockRanking = {
 export type MarketMoversResult = {
   marketContext?:MarketContext;
   status: "ok" | "unavailable";
-  source: "IEX snapshots across active US common-stock universe" | "Alpaca consolidated SIP market-movers screener" | "Alpaca extended-hours snapshots of ranked candidates" | "Precomputed delayed SIP after-hours listings" | "Saved session listings";
+  source: "IEX snapshots across active US common-stock universe" | "Alpaca consolidated SIP market-movers screener" | "Alpaca extended-hours snapshots of ranked candidates" | "Precomputed delayed SIP after-hours listings" | "Saved pre-market listings, 15 min delay" | "Saved overnight listings, 15 min delay" | "Saved session listings";
   scope?: "extended-candidates" | "after-hours-snapshot";
   windowAsOf?: string;
   windowFeed?: "iex" | "delayed_sip" | "boats";
