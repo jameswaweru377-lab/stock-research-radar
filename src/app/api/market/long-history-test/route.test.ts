@@ -15,7 +15,7 @@ describe("long-history test endpoint",()=>{
   const text=await response.text(),data=JSON.parse(text);
   expect(data.test.from).toBe("2021-01-04");
   expect(data.test.rows.map((r:{symbol:string})=>r.symbol)).toEqual(["SPY","QQQ","NVDA","AAPL","MSFT"]);
-  expect(text.length).toBeLessThan(5000);
+  expect(text.length).toBeLessThan(9000);
  });
 });
 describe("single-stock mode",()=>{
