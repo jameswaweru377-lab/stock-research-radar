@@ -350,7 +350,7 @@ function isSnapshot(value: unknown): value is StudioSnapshot {
     !!data.news && Array.isArray(data.news.items) && data.news.items.every(item => Array.isArray(item.symbols)) && !!data.report && Array.isArray(data.report.bullets);
 }
 
-export function StudioDashboard({benchmarkClose,nasdaqClose,dowClose,breadth,topRanked,map,initialTime=0}:{map?:import("@/lib/market/market-map").MarketMapData|null;benchmarkClose?:MarketListing["session"];nasdaqClose?:MarketListing["session"];dowClose?:MarketListing["session"];breadth?:MarketBreadth;topRanked?:TopRanked[];initialTime?:number}={}) {
+export function StudioDashboard({benchmarkClose,nasdaqClose,dowClose,russellClose,breadth,topRanked,map,initialTime=0}:{map?:import("@/lib/market/market-map").MarketMapData|null;benchmarkClose?:MarketListing["session"];nasdaqClose?:MarketListing["session"];dowClose?:MarketListing["session"];russellClose?:MarketListing["session"];breadth?:MarketBreadth;topRanked?:TopRanked[];initialTime?:number}={}) {
   const [snapshot, setSnapshot] = useState<StudioSnapshot | null>(null);
   const [requestVersion, setRequestVersion] = useState(0);
   const lastRequested = useRef(0);
@@ -390,5 +390,5 @@ export function StudioDashboard({benchmarkClose,nasdaqClose,dowClose,breadth,top
     document.addEventListener("visibilitychange",check);
     return () => { controller.abort(); inFlight.current=false; window.clearInterval(refresh); document.removeEventListener("visibilitychange",check); };
   }, [requestVersion]);
-  return <OverviewReference map={map} benchmarkClose={benchmarkClose} nasdaqClose={nasdaqClose} dowClose={dowClose} breadth={breadth} topRanked={topRanked} initialTime={initialTime} paperMarket={paperMarket} snapshot={displayedSnapshot} portfolio={portfolio} portfolioStatus={portfolioStatus} ledger={ledger}/>;
+  return <OverviewReference map={map} benchmarkClose={benchmarkClose} nasdaqClose={nasdaqClose} dowClose={dowClose} russellClose={russellClose} breadth={breadth} topRanked={topRanked} initialTime={initialTime} paperMarket={paperMarket} snapshot={displayedSnapshot} portfolio={portfolio} portfolioStatus={portfolioStatus} ledger={ledger}/>;
 }
