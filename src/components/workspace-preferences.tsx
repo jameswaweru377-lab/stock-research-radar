@@ -4,21 +4,22 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { LunaEventPanel } from "./luna-event-panel";
 import { LunaScorecard } from "./luna-scorecard";
+import { useCurrency } from "./currency";
 import { useNewsMonitor } from "./news-monitor";
 import type { PeerVerificationRun } from "../lib/studio/types";
 
 export function WorkspacePreferences() {
-  return <><div className="studio-grid" data-layout="equal">
-    <section className="panel studio-card"><h2 className="font-semibold">Money and time</h2>
-      <dl className="studio-stat-grid"><div><dt>Display currency</dt><dd>USD</dd><small>US stock prices</small></div><div><dt>Research news time</dt><dd>EAT</dd><small>Africa/Nairobi</small></div></dl>
-      <Link className="studio-link" href="/portfolio">Open contribution calculator →</Link>
-    </section>
-    <section className="panel studio-card"><h2 className="font-semibold">Research &amp; safety controls</h2>
-      <div className="studio-callout">Research and cash-funded, long-only paper simulation. Live execution disabled.</div>
-      <p className="text-sm muted">Drawdown pause threshold: 15%. Reviews require human approval; losses may exceed the threshold. No broker connection exists.</p>
-      <div className="flex flex-wrap gap-2"><Link href="/notifications" className="control">Notification preferences</Link><Link href="/data-coverage" className="control">Provider status</Link><Link href="/portfolio" className="control">Paper risk controls</Link></div>
-    </section>
-  </div><ResearchDiagnostics/></>;
+  const { currency, rate } = useCurrency();
+  return <>
+    <ul className="pref-cards">
+      <li data-kind="shop"><h3>Money</h3><strong>{currency === "KES" ? "Shillings" : "US dollars"}</strong><p>{currency === "KES" ? rate ? `1 dollar is KSh ${rate.rate.toFixed(2)} today.` : "The shilling rate is unavailable, so prices stay in dollars." : "US stock prices, as traded."} Change it with the flag at the top.</p></li>
+      <li data-kind="media"><h3>Time</h3><strong>Nairobi</strong><p>All times are East Africa Time. New York is named when it matters.</p></li>
+      <li data-kind="good"><h3>Trading</h3><strong>Practice only</strong><p>Pretend cash, and you can only buy what it covers. No broker is connected and no real order can be sent.</p></li>
+      <li data-kind="health"><h3>Safety stop</h3><strong>15% fall</strong><p>New practice buys pause there until you look again. Losses can still go past it.</p></li>
+    </ul>
+    <div className="d-row" style={{ gap: 8 }}><Link href="/notifications" className="d-btn" data-soft>Choose your alerts</Link><Link href="/portfolio" className="d-btn" data-soft>Practice money limits</Link><Link href="/data-coverage" className="d-btn" data-soft>Is the data working?</Link></div>
+    <details className="d-fold"><summary>AI and research checks</summary><ResearchDiagnostics/></details>
+  </>;
 }
 
 function ResearchDiagnostics() {
@@ -32,7 +33,7 @@ function ResearchDiagnostics() {
     return () => controller.abort();
   }, []);
   return <section aria-labelledby="ai-research-settings" className="studio-stack">
-    <h2 id="ai-research-settings" className="font-semibold">AI &amp; research diagnostics</h2>
+    <h2 id="ai-research-settings" className="sr-only">AI and research checks</h2>
     <LunaEventPanel peerVerification={peerVerification} checkedAt={monitor.reading.checkedAt} active={monitor.enabled && monitor.reading.state === "ready"}/>
     <LunaScorecard/>
   </section>;

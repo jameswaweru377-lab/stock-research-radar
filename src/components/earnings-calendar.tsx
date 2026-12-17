@@ -11,8 +11,9 @@ function dateLabel(value: string): string {
   // Preserve date-only provider values. They have no provider release time.
   return new Date(value + "T00:00:00Z").toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
 }
-function officialTime(value: string): string {
-  return new Intl.DateTimeFormat("en-KE", { timeZone: "Africa/Nairobi", dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) + " EAT";
+function officialTime(value: string): [string, string] {
+  const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Nairobi", ...options }).format(new Date(value));
+  return [part({ weekday: "long", day: "numeric", month: "long" }), part({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" })];
 }
 function pagingUrl(filter: CalendarFilter, page: number): string {
   const params = new URLSearchParams({ q: filter.query, horizon: filter.horizon, page: String(page) });
@@ -44,69 +45,35 @@ export function EarningsCalendarPanel({ calendar, filter, now }: { calendar: Ear
           <button className="d-btn" type="submit">Search</button><Link className="d-btn" data-soft href="/calendar" prefetch={false}>Clear</Link>
         </form>
       </section>
-      <section className="d-block cal-list" aria-labelledby="calendar-official">
-        <div className="cal-list-head">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="calendar-official" className="d-h2">Official issuer announcements</h2>
-            <span className="badge" data-status={officialCount ? "ok" : "error"}>{officialCount ? `${officialCount} current verified event${officialCount === 1 ? "" : "s"}` : "Verification unavailable"}</span>
-          </div>
-          <p className="muted text-sm">Manually verified primary investor-relations links. Events expire from this list after seven days without a new verification or when the announced time has passed. Schedules can change. This is not live or comprehensive coverage.</p>
-        </div>
-        {official.length ? <ul className="divide-y divide-[var(--line)]">
-          {official.map(event => (
-            <li key={event.symbol + event.scheduledAt} className="space-y-2 p-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <Link href={`/stocks/${event.symbol}`} prefetch={false} className="font-semibold underline"><CompanyLogo symbol={event.symbol} size={40}/> {event.symbol}</Link>
-                <span className="badge" data-status="ok">Issuer announced</span>
-                <span className="badge">{event.kind}</span>
-              </div>
-              <h3 className="font-semibold">{event.title}</h3>
-              <p className="text-sm"><time dateTime={event.scheduledAt} title={event.scheduledAt}>{officialTime(event.scheduledAt)}</time> · {event.scheduledAt.replace("T", " ").slice(0, 16)} UTC</p>
-              <p className="muted text-xs">Manually verified on <time dateTime={event.verifiedOn}>{event.verifiedOn}</time>.</p>
-              <a href={event.url} target="_blank" rel="noopener noreferrer" className="text-sm font-medium underline">Read official announcement <span className="sr-only">(opens in new tab)</span></a>
-            </li>
-          ))}
-        </ul> : <p className="muted p-4">{officialCount ? "No currently verified announcements match these filters." : "No currently verified upcoming issuer announcements. This does not mean none are scheduled."}</p>}
+      <section className="d-col" aria-labelledby="calendar-official">
+        <div><h2 id="calendar-official" className="d-h2">Official issuer announcements</h2><p className="d-note">The company itself gave this date.</p></div>
+        {official.length ? <ul className="cal-cards">{official.map(event => { const [date, at] = officialTime(event.scheduledAt); return <li key={event.symbol + event.scheduledAt} data-kind={businessKind(event.symbol)}>
+          <div><CompanyLogo symbol={event.symbol} size={48}/><Link href={`/stocks/${event.symbol}`} prefetch={false}>{event.symbol}</Link><span>{event.kind}</span></div>
+          <time dateTime={event.scheduledAt}><b>{date}</b>{at} in Nairobi</time>
+          <h3>{event.title}</h3>
+          <p><a href={event.url} target="_blank" rel="noopener noreferrer">Read the announcement<span className="sr-only"> (opens in new tab)</span></a><small>Manually verified <time dateTime={event.verifiedOn}>{dateLabel(event.verifiedOn)}</time></small></p></li>; })}</ul>
+          : <p className="cal-empty">{officialCount ? "No currently verified announcements match these filters." : "No currently verified upcoming issuer announcements. This does not mean none are scheduled."}</p>}
+        <details className="d-fold"><summary>How this list works</summary><p>We check each company’s own investor page by hand and link to it. A date leaves this list after seven days without a new check, or once its time has passed. Schedules can change, and this is not live or complete coverage.</p></details>
       </section>
-      <section className="d-block cal-list" aria-labelledby="calendar-expected">
-        <div className="cal-list-head">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="calendar-expected" className="d-h2">Provider expected earnings</h2>
-            <span className="badge" data-status={calendar.status === "ok" ? "ok" : calendar.status === "partial" ? "delayed" : "error"}>
-              {calendar.status === "ok" ? "Feed checked" : calendar.status === "partial" ? "Partial coverage" : "Unavailable"}
-            </span>
-          </div>
-          <p className="text-sm">{calendar.reason}</p>
-          <p className="muted text-xs">Source: <a className="underline" href={calendar.sourceUrl} target="_blank" rel="noopener noreferrer">{calendar.source}</a>.
-            {" "}{calendar.retrievedAt ? <>Retrieved <time dateTime={calendar.retrievedAt}>{calendar.retrievedAt.slice(0, 16).replace("T", " ")} UTC</time>.</> : "No validated retrieval timestamp."} Optional licensed provider, checked on access with shared daily caching, not full-market coverage.</p>
-          <p className="muted text-sm">Dates are expected, not issuer-confirmed, and may change. The feed does not verify listing venue or release time. Results cover the baseline research list and daily discovery cohort, matched by ticker only; check issuer investor-relations announcements before relying on a date. If dates disagree, check the issuer source.</p>
-          {calendar.window && <p className="muted text-xs">Provider snapshot window: <time dateTime={calendar.window.start}>{calendar.window.start}</time> to <time dateTime={calendar.window.end}>{calendar.window.end}</time>.</p>}
-          {calendar.coverage && <div className="flex flex-wrap gap-2">
-            <span className="badge">{results.matches} matching date{results.matches === 1 ? "" : "s"}</span>
-            <span className="badge">{calendar.coverage.researchRows} research-list dates at retrieval</span>
-            <span className="badge">{calendar.coverage.validatedRows}/{calendar.coverage.sourceRows} validated provider rows</span>
-            <span className="badge" data-status={calendar.coverage.rejectedRows ? "delayed" : undefined}>{calendar.coverage.rejectedRows} rejected · {calendar.coverage.duplicateRows} duplicates</span>
-          </div>}
-        </div>
+      <section className="d-col" aria-labelledby="calendar-expected">
+        <div><h2 id="calendar-expected" className="d-h2">Provider expected earnings</h2><p className="d-note">{calendar.status === "unavailable" ? "Unavailable right now." : `${results.matches} expected date${results.matches === 1 ? "" : "s"}. Not issuer-confirmed, so they can still move. Time unavailable.`}</p></div>
         {results.rows.length > 0 ? <>
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Expected earnings dates table">
-            <table className="data-table">
-              <caption className="sr-only">Provider expected earnings dates. Not confirmed by issuers.</caption>
-              <thead><tr>{["Company", "Expected report date", "Fiscal period end", "Timing & confirmation"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
-              <tbody>{results.rows.map(row => <tr key={row.symbol + ":" + row.reportDate + ":" + row.fiscalDateEnding}>
-                <th scope="row"><Link href={`/stocks/${row.symbol}`} prefetch={false} className="font-semibold underline"><CompanyLogo symbol={row.symbol} size={23}/> {row.symbol}</Link><p className="muted text-xs font-normal whitespace-normal">{row.name}</p></th>
-                <td><time dateTime={row.reportDate}>{dateLabel(row.reportDate)}</time></td>
-                <td>{row.fiscalDateEnding ? <time dateTime={row.fiscalDateEnding}>{dateLabel(row.fiscalDateEnding)}</time> : <span className="muted">Unavailable</span>}</td>
-                <td><span className="badge" data-status="delayed">Expected date</span><p className="muted text-xs">Not issuer-confirmed · Time unavailable</p></td>
-              </tr>)}</tbody>
-            </table>
-          </div>
-          {results.pageCount > 1 && <nav aria-label="Calendar result pages" className="flex flex-wrap items-center justify-end gap-2 p-4">
+          <ol className="cal-days">{[...Map.groupBy(results.rows, row => row.reportDate)].map(([reportDate, rows]) => <li key={reportDate} className="d-when">
+            <time dateTime={reportDate} data-kind="media" title="Expected date">{dateLabel(reportDate).split(" ").slice(0, 2).map((part, index) => index ? part : <b key={part}>{part}</b>)}</time>
+            <ul>{rows.map(row => <li key={row.symbol + row.fiscalDateEnding}><Link href={`/stocks/${row.symbol}`} prefetch={false} title={row.fiscalDateEnding ? "For the period ending " + dateLabel(row.fiscalDateEnding) : "Period unavailable"}><CompanyLogo symbol={row.symbol} size={32}/><span><b>{shortCompanyName(row.name)}</b><small>{row.symbol}</small></span></Link></li>)}</ul></li>)}</ol>
+          {results.pageCount > 1 && <nav aria-label="Calendar result pages" className="flex flex-wrap items-center gap-2">
             {results.page > 1 && <Link className="control" href={pagingUrl(filter, results.page - 1)} prefetch={false}>Previous</Link>}
             <span className="muted text-sm">Page {results.page} of {results.pageCount}</span>
             {results.page < results.pageCount && <Link className="control" href={pagingUrl(filter, results.page + 1)} prefetch={false}>Next</Link>}
           </nav>}
-        </> : <p className="muted p-4">{calendar.status === "unavailable" ? "Provider dates unavailable. No expected dates were inferred." : "No matching validated dates for these filters. Other events may still be scheduled."}</p>}
+        </> : <p className="cal-empty">{calendar.status === "unavailable" ? "Provider dates unavailable. No expected dates were inferred." : "No matching validated dates for these filters. Other events may still be scheduled."}</p>}
+        <details className="d-fold"><summary>Where these dates come from</summary>
+          <p>{calendar.reason}</p>
+          <p>Source: <a href={calendar.sourceUrl} target="_blank" rel="noopener noreferrer">{calendar.source}</a>. {calendar.retrievedAt ? <>Retrieved <time dateTime={calendar.retrievedAt}>{calendar.retrievedAt.slice(0, 16).replace("T", " ")} UTC</time>.</> : "No validated retrieval timestamp."} Optional licensed provider, checked when you open the page and shared for the day. This is not full-market coverage.</p>
+          <p>The feed does not say the release time or check the exchange. It covers our research list and the daily discovery group, matched by ticker only. If two dates disagree, trust the company’s own page.</p>
+          {calendar.window && <p>Dates from <time dateTime={calendar.window.start}>{dateLabel(calendar.window.start)}</time> to <time dateTime={calendar.window.end}>{dateLabel(calendar.window.end)}</time>.</p>}
+          {calendar.coverage && <p>{calendar.coverage.validatedRows} of {calendar.coverage.sourceRows} provider rows passed our checks; {calendar.coverage.rejectedRows} rejected, {calendar.coverage.duplicateRows} duplicates. {calendar.coverage.researchRows} were on the research list.{calendar.status === "partial" && " Partial coverage."}</p>}
+        </details>
       </section>
       <p className="muted text-xs">Calendar evidence does not alter rankings automatically. Review material announcements and the underlying financial and market evidence before making any investment decision.</p>
     </div>

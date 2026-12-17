@@ -221,3 +221,38 @@ body { background:var(--bg); color:var(--ink); font:400 15px/1.5 var(--font-sans
 @media (max-width:640px) { .d-foot-currency { display:inline; } }
 /* A drawn arrow: the typed one sits too low in some fonts. */
 .d-main :is(.terminal-dropdown-trigger>span[aria-hidden],.terminal-movers-filter-chevron) { width:7px; height:7px; margin:-4px 2px 0 4px; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg); font-size:0; line-height:0; flex:none; }
+
+/* 5. Drop-downs. `base-select` lets the site draw the open list itself; browsers without it (and phones) keep their own. */
+@supports (appearance:base-select) {
+  .d-shell select:not([multiple],[size]) { &,&::picker(select) { appearance:base-select; } align-items:center; gap:10px; cursor:pointer; }
+  .d-shell select::picker-icon { content:""; flex:none; box-sizing:border-box; width:9px; height:9px; margin:-4px 2px 0 auto; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg); transition:transform 160ms ease,margin 160ms ease; }
+  .d-shell select:open::picker-icon { margin-top:4px; transform:rotate(225deg); }
+  .d-shell select::picker(select) { box-sizing:border-box; min-width:max(anchor-size(width),190px); max-width:min(420px,calc(100vw - 24px)); max-height:min(420px,70dvh); margin-block:8px; padding:8px; border:1px solid var(--line); border-radius:20px; background:var(--panel); color:var(--ink); box-shadow:0 18px 44px #0000004d; overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--sub) transparent; opacity:0; translate:0 -6px; transition:opacity 140ms ease,translate 140ms ease,overlay 140ms allow-discrete,display 140ms allow-discrete; }
+  .d-shell select:open::picker(select) { opacity:1; translate:0 0; }
+  @starting-style { .d-shell select:open::picker(select) { opacity:0; translate:0 -6px; } }
+  .d-shell select :is(option,optgroup) { font:500 15px/22px var(--font-sans); letter-spacing:0; color:var(--ink); }
+  .d-shell select option { display:flex; align-items:center; gap:10px; min-height:44px; padding:0 14px; border-radius:13px; background:none; white-space:normal; }
+  .d-shell select option:is(:hover,:focus-visible) { background:var(--surface); outline:none; }
+  .d-shell select option:checked { background:var(--action); color:var(--action-ink); font-weight:700; }
+  .d-shell select option::checkmark { order:1; margin-left:auto; content:"✓"; }
+  .d-shell select option:disabled { opacity:.5; }
+  .d-shell .market-search-row .markets-select-label { padding-right:0; } .d-shell .market-search-row .markets-select-label select { padding-inline:8px 18px; background:none; }
+  .d-shell .screen-sentence select { display:inline-flex; vertical-align:baseline; gap:.3em; padding:.02em .5em .06em; background-image:none; }
+  .d-shell .screen-sentence select::picker-icon { width:.3em; height:.3em; margin-top:-.15em; border-width:0 .085em .085em 0; }
+  .d-shell .screen-sentence select option { font-size:17px; line-height:24px; }
+}
+@media (prefers-reduced-motion:reduce) { .d-shell select,.d-shell select::picker(select),.d-shell select::picker-icon { transition:none; } }
+/* The site's own menus share that look */
+.d-shell .terminal-dropdown-menu { max-width:calc(100vw - 24px); max-height:min(420px,70dvh); overflow-y:auto; margin-top:4px; padding:8px; border-radius:20px; box-shadow:0 18px 44px #0000004d; scrollbar-width:thin; scrollbar-color:var(--sub) transparent; }
+
+.d-shell .terminal-dropdown-menu button { min-height:44px; padding:0 14px; border:0; border-radius:13px; font:500 15px/22px var(--font-sans); } .d-shell .terminal-dropdown-menu button:is(:hover,:focus-visible) { background:var(--surface); } .d-shell .terminal-dropdown-menu button[aria-checked="true"] { background:var(--action); color:var(--action-ink); font-weight:700; }
+
+/* 6. Wide tables: drag with the mouse, or use the slim bar underneath */
+.d-main [data-drag] { cursor:grab; } .d-main [data-drag="now"],.d-main [data-drag="now"] * { cursor:grabbing!important; user-select:none; }
+@media (pointer:fine) {
+  .d-main :is(.d-scroll,.rk-scroll,.studio-scroll,.overflow-x-auto,[data-scroll-x]) { scrollbar-width:auto; scrollbar-color:auto; padding-bottom:10px; }
+  .d-main :is(.d-scroll,.rk-scroll,.studio-scroll,.overflow-x-auto,[data-scroll-x])::-webkit-scrollbar { height:10px; width:10px; }
+  .d-main :is(.d-scroll,.rk-scroll,.studio-scroll,.overflow-x-auto,[data-scroll-x])::-webkit-scrollbar-track { border-radius:5px; background:var(--panel); }
+  .d-main :is(.d-scroll,.rk-scroll,.studio-scroll,.overflow-x-auto,[data-scroll-x])::-webkit-scrollbar-thumb { border-radius:5px; background:color-mix(in srgb,var(--sub) 55%,var(--panel)); }
+  .d-main :is(.d-scroll,.rk-scroll,.studio-scroll,.overflow-x-auto,[data-scroll-x])::-webkit-scrollbar-thumb:hover { background:var(--accent); }
+}

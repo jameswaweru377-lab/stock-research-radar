@@ -136,6 +136,7 @@ describe("every symbol link and reviewed chart exception",()=>{
   "src/components/overview-reference.tsx": [
     "/stocks/",
     "/stocks/",
+    "/stocks/",
     "/stocks/"
   ],
   "src/components/paper-momentum-monitor.tsx": [

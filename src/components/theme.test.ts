@@ -33,6 +33,11 @@ describe("theme bootstrapping before the workspace paints", () => {
   it("keeps black as a shade of dark, so every dark rule still applies", () => {
     expect(initialTheme("black", false)).toBe("dark black");
   });
+  it("restores the extra looks on top of the right base", () => {
+    expect(initialTheme("plum")).toBe("dark plum");
+    expect(initialTheme("sand", true)).toBe("light sand");
+    expect(initialTheme("toString")).toBe("dark");
+  });
   it("honors an explicit system setting", () => {
     expect(initialTheme("system", false)).toBe("light");
     expect(initialTheme("system", true)).toBe("dark");

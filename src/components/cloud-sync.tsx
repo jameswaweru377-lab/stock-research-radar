@@ -153,11 +153,12 @@ export function CloudSync() {
   return (
     <section className="d-stack d-tight">
       <PageCover kind="good" shape="stair" title="Your account" lede="Backup, look and settings. Your research stays on this device until you choose to send it."><span className="page-cover-tag">{busy ? "Checking / working…" : account ? "Signed in" : status?.configured ? "Sign-in available" : "Local only"}</span></PageCover>
-      <details className={styles.privacy}>
-        <summary>What gets backed up?</summary>
-        <p>Research remains on this device until you explicitly prepare and confirm an upload. Historical CSV files, indicators, strategy results, paper balances, transactions and saved screens are excluded. Both directions add missing records only; an existing value at the destination wins and is never deleted or overwritten.</p>
-        <p>Default demo symbols and empty research cards are not uploaded. This is manual backup and import, not automatic or live synchronization.</p>
-      </details>
+      <section className={styles.privacy} aria-labelledby="backup-title">
+        <h2 id="backup-title" className="d-h2">What gets backed up?</h2>
+        <div data-kind="good"><h3>Goes to your account</h3><ul><li>Your watchlist</li><li>Your research cards and notes</li></ul><p>Only when you press upload and confirm it.</p></div>
+        <div data-kind="shop"><h3>Stays on this device</h3><ul><li>Practice money and trades</li><li>Saved screens</li><li>Strategy results and indicators</li><li>CSV files you opened</li></ul></div>
+        <p>Nothing is ever deleted or overwritten: a backup only adds what is missing. Demo stocks and empty cards are skipped. It is not automatic, so press it again after a change.</p>
+      </section>
       {(message || busy) && <p className={styles.message} role="status" aria-live="polite">{message || "Working…"}</p>}
 
       {status === null && !busy && <section className="panel"><div className={styles.card}><h2>Account service unavailable</h2><p>Keep using Radar locally. No workspace data has been sent.</p><button className="control" onClick={refresh}>Check account status</button></div></section>}

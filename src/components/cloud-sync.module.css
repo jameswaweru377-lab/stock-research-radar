@@ -3,8 +3,10 @@
 .header h1 { font-size: clamp(1.9rem, 4vw, 2.8rem); font-weight: 750; line-height: 1.13; letter-spacing: -.01em; margin: .3rem 0 .55rem; }
 .header p:not(:global(.eyebrow)) { color: var(--sub); max-width: 48rem; }
 .badge { display: inline-flex; border-radius: 999px; background: var(--accent-tint); color: var(--accent); font-weight: 700; padding: .5rem .85rem; }
-.privacy { display: grid; gap: .5rem; padding: 1.2rem 1.35rem; border-radius: 18px; background: var(--bg); line-height: 1.65; color: var(--sub); }
-.privacy h2, .card h2 { color: var(--ink); font-size: 1.15rem; font-weight: 730; letter-spacing: -.01em; }
+.privacy { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; } .privacy>h2,.privacy>p { grid-column:1/-1; } .privacy>p { margin:0; max-width:56em; color:var(--sub); font-size:16px; line-height:24px; text-wrap:pretty; }
+.privacy>div { padding:26px; border-radius:28px; background:var(--k-tint); } .privacy h3 { margin:0 0 14px; font-size:20px; line-height:26px; font-weight:700; } .privacy ul { display:flex; flex-wrap:wrap; gap:8px; margin:0; padding:0; list-style:none; } .privacy li { padding:9px 16px; border-radius:20px; background:var(--k); color:var(--k-ink); font-size:15px; line-height:20px; font-weight:600; } .privacy div p { margin:14px 0 0; font-size:15px; line-height:21px; }
+@media (max-width:640px) { .privacy { grid-template-columns:minmax(0,1fr); } .privacy>div { padding:20px; } }
+.card h2 { color:var(--ink); font-size:1.15rem; font-weight:730; letter-spacing:-.01em; }
 .card { display: grid; gap: .95rem; padding: 1.35rem; justify-items: start; }
 .card > p:not(:global(.eyebrow)) { color: var(--sub); line-height: 1.65; }
 .grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; align-items: start; }
