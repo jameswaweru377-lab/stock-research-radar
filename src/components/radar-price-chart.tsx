@@ -4,7 +4,7 @@ import { ChartIndicatorDialog } from "./chart-indicator-dialog";
 import { chartPanels, type ChartPanel } from "./chart-research-panel";
 
 import Link from "next/link";
-import {ChartGlossary,ChartLabel,ChartTerm,chartGlossaryExplanation} from "./copilot/glossary";
+import {ChartLabel,ChartTerm,chartGlossaryExplanation} from "./copilot/glossary";
 import {ChartAlertEditor,useChartPriceAlerts} from "./chart-price-alerts";
 import type {FormingMinute} from "../lib/market/forming-minute";
 import type {Observation} from "../lib/market/chart-price-alerts";
@@ -46,12 +46,7 @@ const modes=[["candles","Candles"],["bars","OHLC bars"],["line","Line"],["area",
 type Mode=typeof modes[number][0];
 const structureKinds:readonly string[]=["Bullish FVG","Bearish FVG","Bullish order block","Bearish order block"];
 const noBars:ChartBar[]=[];
-const studyNames:Record<string,string>={
- sma20:"Simple Moving Average (SMA 20)",ema20:"Exponential Moving Average (EMA 20)",
- ema50:"Exponential Moving Average (EMA 50)",bollinger:"Bollinger Bands (20, 2)",
- rsi:"Relative Strength Index (RSI 14)",macd:"Moving Average Convergence Divergence (MACD 12, 26, 9)",
-};
-const indicators=[["sma20","SMA 20","#60a5fa"],["ema20","EMA 20","#34c77d"],["ema50","EMA 50","#dca34e"],["bollinger","Bollinger 20, 2","#34d399"],["rsi","RSI 14","#34c77d"],["macd","MACD 12, 26, 9","#60a5fa"],["smc","Structure: BoS, CHoCH, sweeps","#a78bfa"],["hunt","Liquidity hunt (sweep & reclaim)","#38bdf8"],["patterns","Candlestick patterns","#f59e0b"],["htfcisd","HTF Sweep + CISD","#38bdf8"]] as const;
+const indicators=[["sma20","SMA 20","#5cbcf5"],["ema20","EMA 20","#2fd07f"],["ema50","EMA 50","#ff8f5a"],["bollinger","Bollinger 20, 2","#4fd6c8"],["rsi","RSI 14","#ff8f5a"],["macd","MACD 12, 26, 9","#b59bff"],["smc","Structure: BoS, CHoCH, sweeps","#b59bff"],["hunt","Liquidity hunt (sweep & reclaim)","#5cbcf5"],["patterns","Candlestick patterns","#ffbe0b"],["htfcisd","HTF Sweep + CISD","#ff9ec7"]] as const;
 type Indicator=typeof indicators[number][0];
 /** Candle width in pixels, from the buttons under a tall chart. */
 const candleSizes=[[17,"Wide candles"],[24,"Wider candles"],[38,"Widest candles"]] as const;
@@ -79,6 +74,8 @@ function ChartStrip({bars,start,size}:{bars:ChartBar[];start:number;size:number}
 
 export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volumeLabel="Volume",preset=null,sourceStatus,historyBars=bars,intervalControls,intervalSettings,rangeControls,footerStatus,cryptoQuotes,quoteNow,embedded=false,sharedAppearance,paneId="",viewConfig,priceOnly=false,compactStock=false,minimal=false,loading=false,onRetry,fullWorkspace=false,referenceWorkspace=false,legend,adjusted,onToggleAdjustment,clockLabel,activePanel,onTogglePanel,now, candleLive=false,referenceQuote,referenceLabel,officialClose=false,quoteInfo,extendedHours,alertObservation,forming,headline,partialFrom}:{headline?:ReactNode;/** From this moment on, share counts are still incomplete. */partialFrom?:number;bars:ChartBar[];symbol:string;interval:string;volumeUnit?:string;volumeLabel?:string;preset?:ChartRange|null;sourceStatus?:string;historyBars?:ChartBar[];intervalControls?:ReactNode;intervalSettings?:ReactNode;rangeControls?:ReactNode;footerStatus?:ReactNode;cryptoQuotes?:readonly CryptoQuote[];quoteNow?:number;embedded?:boolean;sharedAppearance?:ChartAppearance;paneId?:string;viewConfig?:Pick<ChartView,"range"|"count">;priceOnly?:boolean;compactStock?:boolean;minimal?:boolean;loading?:boolean;onRetry?:()=>void;fullWorkspace?:boolean;referenceWorkspace?:boolean;legend?:ReactNode;adjusted?:boolean;onToggleAdjustment?:()=>void;clockLabel?:string;activePanel?:ChartPanel|null;onTogglePanel?:(panel:ChartPanel)=>void;now?:number;candleLive?:boolean;referenceQuote?:number;referenceLabel?:string;officialClose?:boolean;quoteInfo?:ChartQuoteInfo|null;extendedHours?:ReactNode;alertObservation?:Observation;forming?:FormingMinute|null}) {
  const tall=useTallScreen()&&fullWorkspace&&!embedded;
+ // The small chart in Movers gets the same candles, stairs and volume as the big one.
+ const stairs=fullWorkspace||(embedded&&compactStock&&minimal);
  const host=useRef<HTMLDivElement>(null),id=useId().replace(/:/g,"");
  const drag=useRef<{x:number;moved:boolean;y?:number;bounds?:{minT:number;maxT:number;axis:Axis;height:number}}|null>(null),drawingStart=useRef<ChartPoint|null>(null);
  const lastTap=useRef<{time:number;x:number;y:number}|null>(null);
@@ -123,7 +120,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const appearance=sharedAppearance??localAppearance;
  const up=appearance.up,down=appearance.down,stock=!validCryptoPair(symbol);
  const extended=(bar:ChartBar)=>extendedBar(bar,interval,stock);
- const tone=(bar:ChartBar)=>extended(bar)&&!fullWorkspace?"#8793a4":bar.close>=bar.open?up:down;
+ const tone=(bar:ChartBar)=>extended(bar)&&!stairs?"#8793a4":bar.close>=bar.open?up:down;
  const mode=priceOnly||minimal?"candles":savedMode;
  const hideStudies=validCryptoPair(symbol)&&(interval.endsWith("s")||interval.endsWith("T")||interval.toLowerCase().includes("tick"));
  const selected=priceOnly||hideStudies?[]:savedIndicators.filter(key=>!hiddenIndicators.includes(key));
@@ -160,7 +157,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const paged=useChartHistory(symbol,canonicalInterval(interval),adjusted===false?"raw":"split",historyBars,fullWorkspace&&!embedded&&!replay);
  const rawSource=useMemo(()=>replay?replay.bars.slice(0,replay.position):paged.bars,[replay,paged.bars]);
  // Quiet minutes are joined into readable candles here, so drawing, studies and panning all see the same candles.
- const joining=fullWorkspace&&joinOn&&(mode==="candles"||mode==="bars")&&/^\d+(?:s|m|h|d|w|mo)$/.test(interval);
+ const joining=stairs&&joinOn&&(mode==="candles"||mode==="bars")&&/^\d+(?:s|m|h|d|w|mo)$/.test(interval);
  const joined=useMemo(()=>(list:ChartBar[])=>joining?joinFlat(list,(a,b)=>extendedBar(a,interval,stock)!==extendedBar(b,interval,stock)):null,[joining,interval,stock]);
  const source=useMemo(()=>joined(rawSource)?.bars??rawSource,[joined,rawSource]);
  // Include loaded history preceding the visible selection for indicator warm-up.
@@ -202,23 +199,23 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const structureEvents=smc.events.filter(event=>structureKinds.includes(event.kind));
  const visibleEvents=smcOn?structureEvents:[];
  const fastInterval=interval.endsWith("s")||interval.toLowerCase().includes("tick");
- const area=chartGeometry(dimensions.width,dimensions.height,volumeVisible,Number(rsiOn)+Number(macdOn),fastInterval,fullWorkspace);
+ const area=chartGeometry(dimensions.width,dimensions.height,volumeVisible,Number(rsiOn)+Number(macdOn),fastInterval,stairs);
  const {width,height,left,finalBottom}=area,right=tall?width-100:area.right;
- const steps=fullWorkspace&&momentumOn&&!priceOnly&&!hideStudies&&height>=300;
+ const steps=stairs&&momentumOn&&!priceOnly&&!hideStudies&&height>=300;
  const stepsHeight=steps?(tall?204:Math.round(Math.max(54,Math.min(120,height*.16)))):0,readoutHeight=tall?56:0;
- const top=area.top+stepsHeight+readoutHeight,volumePane=fullWorkspace&&volumeVisible?(tall?196:Math.round(Math.max(54,Math.min(140,height*.17)))):0;
+ const top=area.top+stepsHeight+readoutHeight,volumePane=stairs&&volumeVisible?(tall?196:Math.round(Math.max(54,Math.min(140,height*.17)))):0;
  const [paneRatios,setPaneRatios]=useState({rsi:.12,macd:.12});
  useEffect(()=>{const frame=requestAnimationFrame(()=>{try{const raw=JSON.parse(localStorage.getItem("radar.chart.pane-ratios")??"null");if(raw&&Number.isFinite(raw.rsi)&&Number.isFinite(raw.macd)&&raw.rsi>=.08&&raw.macd>=.08&&raw.rsi+raw.macd<=.3)setPaneRatios(raw);}catch{}});return()=>cancelAnimationFrame(frame);},[]);
- const paneHeight=(key:"rsi"|"macd")=>fullWorkspace?Math.floor((finalBottom-top)*paneRatios[key]):area.indicatorHeight;
+ const paneHeight=(key:"rsi"|"macd")=>stairs?Math.floor((finalBottom-top)*paneRatios[key]):area.indicatorHeight;
  const rsiHeight=paneHeight("rsi"),macdHeight=paneHeight("macd");
- const volumeBottom=fullWorkspace?finalBottom-(rsiOn?rsiHeight:0)-(macdOn?macdHeight:0):area.volumeBottom;
- const priceBottom=fullWorkspace?volumeBottom-volumePane:area.priceBottom;
+ const volumeBottom=stairs?finalBottom-(rsiOn?rsiHeight:0)-(macdOn?macdHeight:0):area.volumeBottom;
+ const priceBottom=stairs?volumeBottom-volumePane:area.priceBottom;
  const resizePane=(key:"rsi"|"macd",ratio:number)=>setPaneRatios(old=>{const other=key==="rsi"?"macd":"rsi";const next={...old,[key]:Math.max(.08,Math.min(.3-old[other],ratio))};try{localStorage.setItem("radar.chart.pane-ratios",JSON.stringify(next));}catch{}return next;});
  const [paneGesture,setPaneGesture]=useState<{key:"rsi"|"macd";start:number;ratio:number}|null>(null);
  // The Sweep CISD panel of bigger candles needs its own fixed strip on the right.
  const htfOpen=htfCollapsed===null?!tall&&width>=700&&(!fullWorkspace||height>=900):!htfCollapsed;
  const htfReserve=htfOn&&fullWorkspace&&!replay&&width>=700&&anchor===null&&(!tall||htfOpen)?232:0;
- const gap=fullWorkspace?(htfReserve?3:tall?1:3):0;
+ const gap=stairs?(htfReserve?3:tall?1:3):0;
  const candleSpace=candleSize??(tall?24:width<600?12:17);
  const slotsFor=(size:number)=>Math.max(8,Math.floor((right-left-htfReserve)/size-gap));
  const defaultSlots=defaultChartSlots(area.capacity,fastInterval);
@@ -285,7 +282,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  }
  const sessionReference=fullWorkspace&&officialClose&&!replay&&anchor===null&&referenceQuote!==undefined&&visualLast&&Math.abs(referenceQuote-visualLast.close)>0.00001?referenceQuote:null;
  const scaleBars=visual.length?visual:display.slice(-Math.min(view.slots,display.length));
- const readable=fullWorkspace&&scaleBars.length?readableRange(scaleBars):null;
+ const readable=stairs&&scaleBars.length?readableRange(scaleBars):null;
  const requested=chartPriceDomain(readable?[{...scaleBars[0],...readable}]:scaleBars,interval);
  const calmScope=fullWorkspace&&!replay&&anchor===null&&!officialClose&&now!==undefined&&visual.length>0?[symbol,interval,mode,axis,preset,view.slots].join(":"):null;
  const actual=readable??{low:visual.length?Math.min(...visual.map(b=>b.low)):requested.low,high:visual.length?Math.max(...visual.map(b=>b.high)):requested.high};
@@ -322,9 +319,9 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
   ...structureLines.slice().reverse().map(d=>{const x1=d.fromAt<0?left:x(d.fromAt),x2=d.toAt>=visible.length?right:x(d.toAt);return {key:"st"+d.kind+d.from.timestamp+d.to.timestamp,x:(x1+x2)/2,y:y(d.price)+(d.direction==="bullish"?-4:11),width:textWidth(d.kind)};}),
  ]);
  const indexAt=(px:number)=>Math.floor((px-left)/step)-view.leadingBlank;
- const candleWidth=Math.min(fullWorkspace?52:18,Math.max(1,step*(fullWorkspace?.8:.9)));
+ const candleWidth=Math.min(stairs?52:18,Math.max(1,step*(stairs?.8:.9)));
  const late=(bar:ChartBar)=>partialFrom!==undefined&&!replay&&Date.parse(bar.timestamp)>=partialFrom;
- const maxVol=fullWorkspace?volumeTop(visible.map(b=>b.volume)):Math.max(1e-12,...visible.map(b=>b.volume)),volumeHeight=Math.max(1,fullWorkspace?volumePane-(tall?68:30):volumeBottom-priceBottom-20);
+ const maxVol=stairs?volumeTop(visible.map(b=>b.volume)):Math.max(1e-12,...visible.map(b=>b.volume)),volumeHeight=Math.max(1,stairs?volumePane-(tall?68:30):volumeBottom-priceBottom-20);
  const lateAt=visible.findIndex(late);
  const histogram=studies.macd.histogram,stepValues=steps?visible.map((_,i)=>histogram[studyStart+i]??null):[];
  const stepHigh=Math.max(0,...stepValues.map(v=>v??0)),stepLow=Math.min(0,...stepValues.map(v=>v??0)),stepsTop=tall?52:26,stepsRoom=stepsHeight-stepsTop-(tall?12:6);
@@ -423,24 +420,20 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
    </div>}
   </div>}
   {tall&&headline}
-  {fullWorkspace&&!priceOnly&&!hideStudies&&indicatorOpen&&<ChartIndicatorDialog footer={<details className="radar-legend-glossary"><summary aria-label="Chart glossary" title="Chart glossary">Glossary</summary><div><ChartGlossary/></div></details>} onClose={()=>setIndicatorOpen(false)} onClear={()=>{setSelected([]);setMomentumOn(false);setVwapOn(false);setLevelsOn(false);}} studies={[
-    {name:"Volume",category:"Volume",active:volumeVisible,toggle:()=>setShowVolume(v=>!v)},
-    {name:"Momentum steps",category:"Oscillators",description:"MACD 12, 26, 9 as steps, above the candles. Describes the past, not the future.",active:momentumOn,toggle:()=>setMomentumOn(v=>!v)},
-    ...indicators.map(([key,name,color])=>({
-      name:studyNames[key]??name,color,active:savedIndicators.includes(key),toggle:()=>toggleIndicator(key),group:key==="htfcisd"?"Strategies" as const:key==="smc"||key==="hunt"||key==="patterns"?"Patterns" as const:"Indicators" as const,
-      category:key==="sma20"||key==="ema20"||key==="ema50"?"Moving averages":key==="rsi"||key==="macd"?"Oscillators":key==="bollinger"?"Volatility":"Patterns",
-      description:key==="smc"||key==="hunt"||key==="patterns"?"Drawing only. Tested on our data and performed no better than random.":key==="htfcisd"?"Modelled observations. Statistics are model outputs.":undefined,
-    })),
+  {fullWorkspace&&!priceOnly&&!hideStudies&&indicatorOpen&&<ChartIndicatorDialog onClose={()=>setIndicatorOpen(false)} onClear={()=>{setSelected([]);setMomentumOn(false);setVwapOn(false);setLevelsOn(false);setShowVolume(false);}} studies={[
+    {id:"steps",active:momentumOn,toggle:()=>setMomentumOn(v=>!v)},
+    {id:"volume",active:volumeVisible,toggle:()=>setShowVolume(v=>!v)},
+    ...indicators.map(([key])=>({id:key,active:savedIndicators.includes(key),toggle:()=>toggleIndicator(key)})),
     ...(mapEnabled?[
-      {name:"VWAP",category:"Overlays",active:vwapOn,toggle:()=>setVwapOn(v=>!v)},
-      {name:"Key levels",category:"Overlays",active:levelsOn,toggle:()=>setLevelsOn(v=>!v)},
+      {id:"vwap",active:vwapOn,toggle:()=>setVwapOn(v=>!v)},
+      {id:"levels",active:levelsOn,toggle:()=>setLevelsOn(v=>!v)},
     ]:[]),
   ]}/>}
   {hideStudies&&!fullWorkspace&&<p className="muted text-xs">Indicators hidden below 1 minute; select 1m or higher.</p>}{!fullWorkspace&&!priceOnly&&!hideStudies&&indicatorOpen&&<div className="radar-indicator-picker" role="group" aria-label="Indicators"><button aria-pressed={volumeVisible} onClick={()=>setShowVolume(v=>!v)}><ChartCommandIcon name="volume"/>Volume</button><details><summary>Indicators</summary><p>Describes the past, not the future.</p>{indicators.filter(([key])=>key!=="smc"&&key!=="hunt"&&key!=="patterns").map(([key,label,color])=><button key={key} aria-pressed={selected.includes(key)} onClick={()=>toggleIndicator(key)}><span style={{background:color}}/>{label}</button>)}</details><details><summary>Pattern drawings</summary>{indicators.filter(([key])=>key==="smc"||key==="hunt"||key==="patterns").map(([key,label,color])=><button key={key} aria-pressed={selected.includes(key)} onClick={()=>toggleIndicator(key)}><span style={{background:color}}/>{label}<small>Drawing only. Tested on our data: no better than random.</small></button>)}</details>{mapEnabled&&<><button aria-pressed={vwapOn} onClick={()=>setVwapOn(v=>!v)}><span style={{background:"#36b9d2"}}/>VWAP</button><button aria-pressed={levelsOn} onClick={()=>setLevelsOn(v=>!v)}><span style={{background:"#94a3b8"}}/>Key levels</button></>}<button onClick={()=>{setSelected([]);setVwapOn(false);setLevelsOn(false);}}>Clear indicators</button><span className="muted">Calculated from available closes; insufficient history stays blank.</span></div>}
   {replay&&<div className="radar-replay" role="group" aria-label="Historical replay"><strong>HISTORICAL REPLAY</strong><button onClick={()=>setReplay(old=>old?{...old,playing:!old.playing&&old.position<old.bars.length}:old)} disabled={replay.position>=replay.bars.length}>{replay.playing?"Pause":"Play"}</button><button onClick={()=>setReplay(old=>old?{...old,position:Math.min(old.bars.length,old.position+1),playing:false}:old)} disabled={replay.position>=replay.bars.length}>Step</button><label>Bar <input type="range" min={1} max={replay.bars.length} value={replay.position} onChange={e=>{setReplay(old=>old?{...old,position:Number(e.target.value),playing:false}:old);reset();}}/></label><span>{replay.position}/{replay.bars.length} · {time.format(new Date(replay.bars[replay.position-1].timestamp))}</span><button onClick={endReplay}>Return to current chart</button></div>}
   <div className="radar-chart-workbench" data-side={sideVisible&&!embedded}>
    <div className="radar-chart-mosaic" data-layout={embedded||priceOnly?"single":arrangement}>
-   <div className="radar-chart-center" style={fullWorkspace?{"--steps-height":stepsHeight+"px","--volume-top":priceBottom+"px"} as CSSProperties:undefined}>
+   <div className="radar-chart-center" style={stairs?{"--steps-height":stepsHeight+"px","--volume-top":priceBottom+"px"} as CSSProperties:undefined}>
     {fullWorkspace?<div className="radar-chart-overlay-legend">
      <div className="radar-chart-inset-legend">{legend??<strong>{symbol} · {interval}</strong>}{active&&<span className="radar-candle-readout" style={{color:tone(active)}} title={forming&&endOf(active)===forming.bar.timestamp?"Provisional "+forming.kind+" OHLC; provider history replaces at minute close":"Observed candle OHLC; change from preceding observation"}>{forming&&endOf(active)===forming.bar.timestamp?"Indicative · ":""}O {chartPrice(active.open)} H {chartPrice(active.high)} L {chartPrice(active.low)} C {chartPrice(active.close)}{activeDelta!==null&&basePrice&&<span> {activeDelta>=0?"+":"−"}{chartChange(activeDelta,active.close)} ({activeDelta>=0?"+":"−"}{Math.abs(activeDelta/basePrice*100).toFixed(2)}%)</span>}</span>}{!active&&!loading&&<span className="muted">Unavailable</span>}</div>
      {!replay&&<>{extendedHours}<ChartQuoteStrip quote={quoteInfo} now={now}/></>}{((volumeVisible&&active)||mapEnabled)&&<div className="radar-volume-legend radar-map-volume-row">{volumeVisible&&active&&<>Vol · {volumeUnit} <span style={{color:tone(active)}}>{vol(active.volume)}</span><button aria-label="Hide volume" title="Hide volume" onClick={()=>setShowVolume(false)}><ChartCommandIcon name="eye"/></button></>}{mapEnabled&&<span className="radar-map-legend">{vwapOn&&<span style={{color:"#ffbe0b"}} title={vwapValue==null&&stock?"VWAP starts at the 9:30 ET open (17:30 EAT in winter); pre-market trades are not included":vwap?.approximate?"Approximate: some bars lack provider VWAP":"Volume-weighted provider bars"}><ChartTerm term="VWAP">{stock?"VWAP":"VWAP (UTC day)"}</ChartTerm> {vwapValue==null?(stock?"from open":"—"):(vwap?.approximate?"≈ ":"")+chartPrice(vwapValue)}</span>}<span data-rvol={mapReading?.rvol==null||mapReading.rvol<1.5?"low":mapReading.rvol<=3?"medium":"high"} title={mapReading?.volumeAsOf?mapReading.source+" · cumulative through "+mapReading.volumeAsOf+" · 10 sessions at the same completed five-minute time":stock?"Relative volume starts 5 minutes after the 9:30 ET open; it compares today with the same time on the last 10 sessions":"Waiting for comparable session volume"}><ChartTerm term="Relative volume">RVol</ChartTerm> {mapCurrent&&mapReading?.rvol!=null?mapReading.rvol.toFixed(1)+"×"+(stock?" · delayed":""):"—"}</span></span>}</div>}
@@ -495,12 +488,12 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
       {sessionBands(visible,extended).map(b=><rect key={b.start} data-session-band="extended" x={Math.max(left,x(b.start)-step/2)} y={top} width={Math.min(right,x(b.end-1)+step/2)-Math.max(left,x(b.start)-step/2)} height={priceBottom-top} fill="#8793a4" opacity=".10"/>)}
       {tall&&visible.length>0&&sessionBands(visible,extended).map(b=>(b.end-b.start)*step>150&&!(y(visible[extreme(false)].low)>priceBottom-90&&Math.abs(x(extreme(false))-x(b.start)-70)<150)&&<text key={"band"+b.start} x={Math.max(left,x(b.start)-step/2)+14} y={priceBottom-12} className="radar-chart-axis">{marketSessionState(new Date(visible[b.start].timestamp))==="after-hours"?"After hours":"Before the open"}</text>)}
       {roundTicks?roundTicks.map(value=><g key={value}><line className="radar-chart-grid radar-grid-horizontal" x1={left} x2={right} y1={y(value)} y2={y(value)}/>{!(visualLast&&Math.abs(y(value)-y(visualLast.close))<(countdown?38:30))&&<text x={width-6} y={y(value)+5} textAnchor="end" className="radar-chart-axis">{axisLabel(value)}</text>}</g>):Array.from({length:gridCount+1},(_,i)=>{const py=top+(priceBottom-top)*i/gridCount;return <g key={i}><line className="radar-chart-grid radar-grid-horizontal" x1={left} x2={right} y1={py} y2={py}/><text x={right+8} y={py+4} className="radar-chart-axis">{axisLabel(yPrice(py))}</text></g>;})}
-      {labels.map(i=><g key={i}><line className="radar-chart-grid radar-grid-vertical" x1={x(i)} x2={x(i)} y1={top} y2={fullWorkspace?priceBottom:finalBottom}/><text x={Math.max(left+36,Math.min(right-36,x(i)))} y={height-10} textAnchor="middle" className="radar-chart-axis">{fullWorkspace?tickLabel(i):timeFormatter.format(new Date(visible[i].timestamp))}</text></g>)}
-      {!fullWorkspace&&<path className="radar-chart-boundary" d={`M${right} 0 V${finalBottom+5} H${left}`}/>}
-      {volumeVisible&&!fullWorkspace&&<><line className="radar-chart-boundary" x1={left} x2={right} y1={priceBottom+5} y2={priceBottom+5}/><text x={left+4} y={priceBottom+19} className="radar-chart-axis">{volumeLabel}</text></>}
+      {labels.map(i=><g key={i}><line className="radar-chart-grid radar-grid-vertical" x1={x(i)} x2={x(i)} y1={top} y2={stairs?priceBottom:finalBottom}/><text x={Math.max(left+36,Math.min(right-36,x(i)))} y={height-10} textAnchor="middle" className="radar-chart-axis">{fullWorkspace?tickLabel(i):timeFormatter.format(new Date(visible[i].timestamp))}</text></g>)}
+      {!stairs&&<path className="radar-chart-boundary" d={`M${right} 0 V${finalBottom+5} H${left}`}/>}
+      {volumeVisible&&!stairs&&<><line className="radar-chart-boundary" x1={left} x2={right} y1={priceBottom+5} y2={priceBottom+5}/><text x={left+4} y={priceBottom+19} className="radar-chart-axis">{volumeLabel}</text></>}
       <g clipPath={`url(#${plotRefId})`}>
       {visual.map((b,i)=><g key={b.timestamp+(fastInterval?":"+i:"")} data-session={extended(b)?"extended":undefined}>
-       {(mode==="candles"||mode==="heikin")&&<><line x1={x(i)} x2={x(i)} y1={y(b.high)} y2={y(b.low)} stroke={tone(b)} strokeWidth={fullWorkspace?Math.max(1,Math.min(8,candleWidth/5)):undefined} strokeLinecap={fullWorkspace?"round":undefined}/><rect x={x(i)-candleWidth/2} y={Math.min(y(b.open),y(b.close))} width={candleWidth} height={Math.max(fullWorkspace?2:1,Math.abs(y(b.open)-y(b.close)))} fill={tone(b)} rx={fullWorkspace?Math.min(5,candleWidth/4,Math.abs(y(b.open)-y(b.close))/2):".5"}/></>}
+       {(mode==="candles"||mode==="heikin")&&<><line x1={x(i)} x2={x(i)} y1={y(b.high)} y2={y(b.low)} stroke={tone(b)} strokeWidth={stairs?Math.max(1,Math.min(8,candleWidth/5)):undefined} strokeLinecap={stairs?"round":undefined}/><rect x={x(i)-candleWidth/2} y={Math.min(y(b.open),y(b.close))} width={candleWidth} height={Math.max(stairs?2:1,Math.abs(y(b.open)-y(b.close)))} fill={tone(b)} rx={stairs?Math.min(5,candleWidth/4,Math.abs(y(b.open)-y(b.close))/2):".5"}/></>}
        {mode==="bars"&&<path d={`M${x(i)} ${y(b.high)} V${y(b.low)} M${x(i)-candleWidth/2} ${y(b.open)} H${x(i)} M${x(i)} ${y(b.close)} H${x(i)+candleWidth/2}`} stroke={tone(b)} fill="none"/>}
       </g>)}
       {(mode==="line"||mode==="area")&&sessionLineRuns(visible,extended).map(run=>{
@@ -526,7 +519,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
        <defs><pattern id={id+"late"} width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="9" fill="var(--chart-axis-color)" fillOpacity=".35"/></pattern></defs>
        {lateAt>=0&&<rect x={x(lateAt)-step/2} y={volumeBottom-volumeHeight} width={Math.max(0,x(visible.length-1)+step/2-(x(lateAt)-step/2))} height={volumeHeight} rx="10" fill={`url(#${id+"late"})`}><title>Share counts here are still partial. The full count arrives about 15 minutes later.</title></rect>}
        {visible.map((b,i)=>{const w=Math.max(1,step-Math.min(2,step*.2)),sx=x(i)-w/2,tread=tall?7:3,h=b.volume>0?Math.max(tread,Math.min(1,b.volume/maxVol)*volumeHeight):0;return h?<g key={b.timestamp+":"+i}><path d={stepPath(sx,w,volumeBottom-h,volumeBottom)} fill={tone(b)} fillOpacity=".5"/><rect x={sx} y={volumeBottom-h} width={w} height={tread} rx={Math.min(tread,w)/2} fill={tone(b)}/>{b.volume>maxVol&&(tall||x(i)>340)&&<text x={Math.max(left+24,Math.min(right-24,x(i)))} y={volumeBottom-volumeHeight-6} textAnchor="middle" className="radar-chart-axis" fontWeight="700">{compactCount(b.volume)}</text>}</g>:null;})}</g>}
-      {!fullWorkspace&&volumeVisible&&visible.map((b,i)=><rect key={b.timestamp+(fastInterval?":"+i:"")} x={x(i)-candleWidth/2} y={volumeBottom-b.volume/maxVol*volumeHeight} width={candleWidth} height={b.volume/maxVol*volumeHeight} fill={tone(b)} opacity=".40"/>)}
+      {!stairs&&volumeVisible&&visible.map((b,i)=><rect key={b.timestamp+(fastInterval?":"+i:"")} x={x(i)-candleWidth/2} y={volumeBottom-b.volume/maxVol*volumeHeight} width={candleWidth} height={b.volume/maxVol*volumeHeight} fill={tone(b)} opacity=".40"/>)}
       {rsiOn&&<g><line className="radar-chart-boundary" x1={left} x2={right} y1={rsiTop} y2={rsiTop}/><text x={left+4} y={rsiTop+13} className="radar-chart-axis" tabIndex={0}><title>{chartGlossaryExplanation("RSI")}</title>RSI 14</text>{[30,50,70].map(n=><g key={n}><line className="radar-chart-grid radar-grid-horizontal" x1={left} x2={right} y1={ry(n)} y2={ry(n)} strokeDasharray="3 3"/><text x={right+8} y={ry(n)+4} className="radar-chart-axis">{n}</text></g>)}<path d={linePath(studies.rsi,studyStart,studyEnd,x,ry)} fill="none" stroke="#34c77d" strokeWidth="1.5"/></g>}
       {macdOn&&<g><line className="radar-chart-boundary" x1={left} x2={right} y1={macdTop} y2={macdTop}/><text x={left+4} y={macdTop+13} className="radar-chart-axis" tabIndex={0}><title>{chartGlossaryExplanation("MACD")}</title>MACD 12, 26, 9</text><line x1={left} x2={right} y1={my(0)} y2={my(0)} className="radar-chart-grid radar-grid-horizontal"/><text x={right+8} y={my(0)+4} className="radar-chart-axis">0</text>{studies.macd.histogram.slice(studyStart,studyEnd).map((v,i)=>v===null?null:<rect key={i} x={x(i)-candleWidth/2} y={Math.min(my(v),my(0))} width={candleWidth} height={Math.max(1,Math.abs(my(v)-my(0)))} fill={v>=0?up:down} opacity=".7"/>)}<path d={linePath(studies.macd.line,studyStart,studyEnd,x,my)} stroke="#60a5fa" fill="none"/><path d={linePath(studies.macd.signal,studyStart,studyEnd,x,my)} stroke="#f59e0b" fill="none"/></g>}
       {tall&&visible.length>2&&mode==="candles"&&[true,false].map(up=>{const at=extreme(up),value=up?visible[at].high:visible[at].low,label=(up?"High ":"Low ")+axisLabel(value),w=label.length*8.4+26,px=Math.max(left,Math.min(right-w,x(at)-w/2)),edge=Math.max(top+34,Math.min(priceBottom-34,y(value))),py=up?edge-40:edge+10;return <g key={label} pointerEvents="none"><rect x={px} y={py} width={w} height="30" rx="15" fill={momentumKinds[up?0:2][2]}/><text x={px+w/2} y={py+20} textAnchor="middle" fontSize="15" fontWeight="700" fill="#13202b">{label}</text></g>;})}
