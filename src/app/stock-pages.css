@@ -114,3 +114,13 @@
 .stock-facts div:first-child dd { font-size:17px; line-height:28px; }
 @media (min-width:700px) { .stock-facts { grid-template-columns:repeat(6,minmax(0,1fr)); } }
 @media (max-width:600px) { .stock-facts { grid-template-columns:repeat(2,minmax(0,1fr)); } .stock-facts dd { font-size:19px; } }
+
+/* The tabbed research card under the hero */
+.stock-tab-card { border-radius:28px; background:var(--panel); overflow:hidden; }
+.stock-tab-nav { display:flex; flex-wrap:wrap; gap:6px; padding:14px 16px; }
+.stock-tab-nav button { min-height:40px; padding:0 16px; border:0; border-radius:20px; background:transparent; color:var(--ink); font:600 15px/1 var(--font-sans); cursor:pointer; }
+.stock-tab-nav button:hover { background:color-mix(in srgb,var(--ink) 8%,transparent); }
+.stock-tab-nav button[aria-pressed="true"] { background:var(--ink); color:var(--panel); }
+.stock-tab-body { display:grid; gap:20px; padding:8px 24px 28px; }
+.stock-tab-body > section, .stock-tab-body > div { padding:0!important; background:none!important; border-radius:0!important; }
+@media (min-width:1001px) and (max-width:1300px) and (orientation:portrait) { .stock-lower { grid-template-columns:minmax(0,1fr); gap:24px; } .stock-lower-side { position:static; } }
