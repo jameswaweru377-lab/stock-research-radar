@@ -16,8 +16,11 @@ function Gate({train,test}:{train:VideoWindow;test:VideoWindow}){
  const tried=test.rows.length*2,rules=["grok","gemini"] as const;
  const pass=(w:VideoWindow)=>w.rows.reduce((n,r)=>n+rules.filter(k=>r.pass[k]).length,0);
  const both=test.rows.reduce((n,r,i)=>n+rules.filter(k=>r.pass[k]&&train.rows[i].pass[k]).length,0);
+ const beats=(w:VideoWindow)=>w.rows.filter(r=>(r.gemini.calmar??-Infinity)>(r.hold.calmar??Infinity)).length;
+ const rejected=beats(train)+beats(test)===0;
  return <div className="space-y-1 text-sm">
   <p><b>Pass gate:</b> a rule passes on a stock only with at least {GATE_MIN_TRADES} trades, a better Calmar than just holding, and a worst fall no bigger than holding&apos;s. {tried} combinations tried (2 rules × {test.rows.length} stocks). Passed on the unseen years: <b>{pass(test)} of {tried}</b>. Passed on both the earlier and unseen years: <b>{both} of {tried}</b>.</p>
+  {rejected&&<p><b>Gemini buy-the-dip: tested and rejected.</b> It did not beat holding on any of the {test.rows.length} stocks, in either period.</p>}
   <p>{both===0?"No rule is reliable enough to trust here, so holding the stock stays the winner.":"Only the rules that passed in both periods are worth a closer look; the rest were lucky in one period."}</p>
  </div>;
 }
