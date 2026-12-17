@@ -7,7 +7,7 @@ remain independent of these optional providers. No recommendation data changes s
 
 ## Activation
 
-- FINNHUB_API_KEY and RADAR_FINNHUB_ENABLED=true: monthly recommendation counts, up to 12 periods. Stock pages show the latest month as a Buy/Hold/Sell summary (strong ratings folded in) with the last three months. Good answers are cached 24 hours; a failure is kept for only 10 minutes and the card names its reason (switched off, request counter, provider, unreadable reply, no coverage).
+- FINNHUB_API_KEY and RADAR_FINNHUB_ENABLED=true: monthly recommendation counts, up to 12 periods. Stock pages show the latest month as a Buy/Hold/Sell summary (strong ratings folded in) with the last three months. Good answers are cached 24 hours; a failure is kept for only 10 minutes and the card names its reason (switched off, request limit reached, provider, unreadable reply, no coverage). If the shared database counter can't be reached, Finnhub falls back to a per-worker limit of 20 a minute and 100 a day; a refusal from the shared counter is final, and Alpha Vantage stays closed.
 - ALPHA_VANTAGE_API_KEY and RADAR_ALPHA_EARNINGS_ENABLED=true: quarterly historical EPS estimates/actuals.
 - RADAR_EARNINGS_CALENDAR_ENABLED=true: existing earnings calendar, sharing the Alpha Vantage budget.
 - RADAR_PRIVATE_SITE_ENABLED=true and verified owner account are mandatory.
