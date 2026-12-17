@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {buyAndHold,geminiDip,grokTrend,runAiStrategies,strategyMetrics} from "./ai-strategies";
+import {buyAndHold,geminiDip,grokTrend,plainGrok,runAiStrategies,strategyMetrics} from "./ai-strategies";
 import type {ChartBar} from "./chart-intervals";
 // Constructed test data only; never real prices.
 function bars(closes:number[],shape:(i:number,c:number)=>{o?:number;h?:number;l?:number}=()=>({})):ChartBar[]{
@@ -30,7 +30,7 @@ describe("strategies",()=>{
  });
  it("Grok sits out a crash that Buy and hold takes",()=>{
   const closes=[...rise(300),...rise(100,160,-0.8)];
-  const b=bars(closes),g=grokTrend(b,0),h=buyAndHold("qqq-hold","QQQ hold",b,0);
+  const b=bars(closes),g=grokTrend(b,0),h=buyAndHold("asset-hold","QQQ hold",b,0);
   expect(g.metrics.maxDrawdown).toBeLessThan(h.metrics.maxDrawdown);
   expect(g.trades).toBeGreaterThan(3);
  });
@@ -60,12 +60,23 @@ describe("strategies",()=>{
  });
 });
 describe("runAiStrategies",()=>{
- it("aligns QQQ and SPY dates and reports verdict text for both strategies",()=>{
+ it("aligns the stock and SPY dates, labels results with the ticker and explains in plain words",()=>{
   const q=bars(rise(500,100,0.3)),s=bars(rise(500,100,0.1)).slice(10);
-  const r=runAiStrategies(q,s);
-  expect(r.results.map(x=>x.id)).toEqual(["grok-trend","gemini-dip","qqq-hold","spy-hold"]);
+  const r=runAiStrategies(q,s,"NVDA");
+  expect(r.results.map(x=>x.id)).toEqual(["grok-trend","gemini-dip","asset-hold","spy-hold"]);
+  expect(r.results.map(x=>x.label)).toEqual(["Grok trend (NVDA)","Gemini buy-the-dip (NVDA)","NVDA hold","SPY hold"]);
   expect(r.results.every(x=>x.equity.length===r.results[0].equity.length)).toBe(true);
   expect(r.verdicts).toHaveLength(2);
-  expect(r.verdicts.every(v=>v.text.includes("not a forecast")||v.text.includes("unavailable"))).toBe(true);
+  expect(r.plain).toContain("NVDA");
+ });
+ it("describes a smaller fall and lower return in plain words",()=>{
+  const r=(totalReturn:number,maxDrawdown:number)=>({id:"grok-trend",label:"",trades:1,equity:[],metrics:{totalReturn,cagr:null,maxDrawdown,calmar:null}}) as never;
+  const text=plainGrok("XYZ",r(0.5,0.1),r(1.2,0.3));
+  expect(text).toContain("Its worst fall was smaller (10% vs 30%)");
+  expect(text).toContain("but it made less money than just holding XYZ (50% vs 120%)");
+  expect(plainGrok("XYZ",r(2,0.4),r(1,0.3))).toContain("not smaller");
+ });
+ it("rejects a stock with too little history",()=>{
+  expect(()=>runAiStrategies(bars(rise(100)),bars(rise(500)),"NEW")).toThrow();
  });
 });

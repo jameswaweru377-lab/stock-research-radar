@@ -2,8 +2,8 @@ import type {ChartBar} from "./chart-intervals";
 /** Two strategies from a public AI trading contest, re-implemented on daily bars, plus Calmar ratio (CAGR / max drawdown). Research only. */
 export type EquityPoint={date:string;equity:number};
 export type StrategyMetrics={totalReturn:number;cagr:number|null;maxDrawdown:number;calmar:number|null};
-export type StrategyResult={id:"grok-trend"|"gemini-dip"|"qqq-hold"|"spy-hold";label:string;trades:number;equity:EquityPoint[];metrics:StrategyMetrics};
-export type AiStrategyReport={from:string;to:string;costBps:number;results:StrategyResult[];verdicts:{id:"grok-trend"|"gemini-dip";text:string}[]};
+export type StrategyResult={id:"grok-trend"|"gemini-dip"|"asset-hold"|"spy-hold";label:string;trades:number;equity:EquityPoint[];metrics:StrategyMetrics};
+export type AiStrategyReport={symbol:string;from:string;to:string;costBps:number;results:StrategyResult[];verdicts:{id:"grok-trend"|"gemini-dip";text:string}[];plain:string};
 type Bar={date:string;o:number;h:number;l:number;c:number};
 const START=10_000,WARMUP=200,ATR_DAYS=20;
 
@@ -27,12 +27,12 @@ function prepare(bars:ChartBar[]):Bar[]{
 function finish(id:StrategyResult["id"],label:string,trades:number,equity:EquityPoint[]):StrategyResult{return {id,label,trades,equity,metrics:strategyMetrics(equity)};}
 
 /** Buy and hold from the open of the first scored bar. */
-export function buyAndHold(id:"qqq-hold"|"spy-hold",label:string,bars:ChartBar[],costBps:number):StrategyResult{
+export function buyAndHold(id:"asset-hold"|"spy-hold",label:string,bars:ChartBar[],costBps:number):StrategyResult{
  const b=prepare(bars),fee=costBps/1e4,shares=START*(1-fee)/b[WARMUP].o;
  return finish(id,label,1,[{date:b[WARMUP-1].date,equity:START},...b.slice(WARMUP).map(x=>({date:x.date,equity:shares*x.c}))]);
 }
 /** Grok: three equal slices, each held while the prior close is above its 50/150/200-day average. Signal at a close, fill at the next open. No shorting, no leverage. */
-export function grokTrend(bars:ChartBar[],costBps:number):StrategyResult{
+export function grokTrend(bars:ChartBar[],costBps:number,symbol="QQQ"):StrategyResult{
  const b=prepare(bars),fee=costBps/1e4,lengths=[50,150,200];
  const slices=lengths.map(()=>({cash:START/3,shares:0}));
  const sma=(i:number,n:number)=>{let s=0;for(let k=i-n+1;k<=i;k++)s+=b[k].c;return s/n;};
@@ -45,14 +45,14 @@ export function grokTrend(bars:ChartBar[],costBps:number):StrategyResult{
   });
   equity.push({date:b[i].date,equity:slices.reduce((t,s)=>t+s.cash+s.shares*b[i].c,0)});
  }
- return finish("grok-trend","Grok trend (QQQ)",trades,equity);
+ return finish("grok-trend","Grok trend ("+symbol+")",trades,equity);
 }
 /**
  * Gemini: buy the dip. A day closing in the bottom fifth of its range is bought at the next open.
  * On the entry day, a close in the upper half sells at the next open; otherwise the exit comes one day later.
  * Emergency stop 2.5 x the 20-day average true range below entry. Long only, fully invested, no leverage.
  */
-export function geminiDip(bars:ChartBar[],costBps:number):StrategyResult{
+export function geminiDip(bars:ChartBar[],costBps:number,symbol="SPY"):StrategyResult{
  const b=prepare(bars),fee=costBps/1e4;
  const atr=(i:number)=>{let s=0;for(let k=i-ATR_DAYS+1;k<=i;k++)s+=Math.max(b[k].h-b[k].l,Math.abs(b[k].h-b[k-1].c),Math.abs(b[k].l-b[k-1].c));return s/ATR_DAYS;};
  let cash=START,shares=0,stop=0,heldDays=0,buyNext=false,sellNext=false,trades=0;
@@ -71,7 +71,7 @@ export function geminiDip(bars:ChartBar[],costBps:number):StrategyResult{
   }else if(!sellNext&&position!==null&&position<=0.2)buyNext=true;
   equity.push({date:x.date,equity:cash+shares*x.c});
  }
- return finish("gemini-dip","Gemini buy-the-dip (SPY)",trades,equity);
+ return finish("gemini-dip","Gemini buy-the-dip ("+symbol+")",trades,equity);
 }
 const calmarText=(n:number|null)=>n===null?"unavailable":n.toFixed(2);
 function verdict(name:string,s:StrategyResult,rivals:StrategyResult[]){
@@ -82,17 +82,23 @@ function verdict(name:string,s:StrategyResult,rivals:StrategyResult[]){
  const head=beaten.length===rivals.length?"beats both holds":beaten.length?"beats only "+beaten[0].label:"does not beat either hold";
  return name+" Calmar "+calmarText(c)+" "+head+" ("+list+"). One window of IEX history, not a forecast.";
 }
-/** Runs both strategies and both buy-and-hold benchmarks on the dates QQQ and SPY share. */
-export function runAiStrategies(qqq:ChartBar[],spy:ChartBar[],costBps=15):AiStrategyReport{
- const shared=new Set(spy.map(x=>x.timestamp.slice(0,10)));
- const q=qqq.filter(x=>shared.has(x.timestamp.slice(0,10)));
- const qDates=new Set(q.map(x=>x.timestamp.slice(0,10)));
- const s=spy.filter(x=>qDates.has(x.timestamp.slice(0,10)));
- const qqqHold=buyAndHold("qqq-hold","QQQ hold",q,costBps),spyHold=buyAndHold("spy-hold","SPY hold",s,costBps);
- const grok=grokTrend(q,costBps),gemini=geminiDip(s,costBps);
- const dates=grok.equity;
- return {from:dates[1].date,to:dates[dates.length-1].date,costBps,results:[grok,gemini,qqqHold,spyHold],verdicts:[
-  {id:"grok-trend",text:verdict("Grok",grok,[qqqHold,spyHold])},
-  {id:"gemini-dip",text:verdict("Gemini",gemini,[qqqHold,spyHold])},
+const whole=(n:number)=>(n*100).toFixed(0)+"%";
+/** One plain sentence on what the Grok rule did against simply holding the same stock. */
+export function plainGrok(symbol:string,grok:StrategyResult,hold:StrategyResult){
+ const g=grok.metrics,h=hold.metrics;
+ const fall=g.maxDrawdown<h.maxDrawdown?"Its worst fall was smaller ("+whole(g.maxDrawdown)+" vs "+whole(h.maxDrawdown)+")":"Its worst fall was not smaller ("+whole(g.maxDrawdown)+" vs "+whole(h.maxDrawdown)+")";
+ const gain=g.totalReturn>=h.totalReturn?"and it made more money than holding "+symbol+" ("+whole(g.totalReturn)+" vs "+whole(h.totalReturn)+").":"but it made less money than just holding "+symbol+" ("+whole(g.totalReturn)+" vs "+whole(h.totalReturn)+").";
+ return "The Grok rule steps out of "+symbol+" when its price drops below its recent averages and steps back in when it recovers. "+fall+" "+gain;
+}
+/** Runs both strategies on one stock, against buy-and-hold of that stock and of SPY, on the dates both share. */
+export function runAiStrategies(asset:ChartBar[],spy:ChartBar[],symbol:string,costBps=15):AiStrategyReport{
+ const day=(x:ChartBar)=>x.timestamp.slice(0,10);
+ const spyDays=new Set(spy.map(day)),a=asset.filter(x=>spyDays.has(day(x)));
+ const aDays=new Set(a.map(day)),s=spy.filter(x=>aDays.has(day(x)));
+ const hold=buyAndHold("asset-hold",symbol+" hold",a,costBps),spyHold=buyAndHold("spy-hold","SPY hold",s,costBps);
+ const grok=grokTrend(a,costBps,symbol),gemini=geminiDip(a,costBps,symbol);
+ return {symbol,from:grok.equity[1].date,to:grok.equity[grok.equity.length-1].date,costBps,results:[grok,gemini,hold,spyHold],plain:plainGrok(symbol,grok,hold),verdicts:[
+  {id:"grok-trend",text:verdict("Grok",grok,[hold,spyHold])},
+  {id:"gemini-dip",text:verdict("Gemini",gemini,[hold,spyHold])},
  ]};
 }
