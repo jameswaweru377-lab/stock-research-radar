@@ -31,8 +31,8 @@ describe("owner-triggered SEC ownership filing planning",()=>{
    srow,{...srow,accession:"0000123456-26-000004",document:"xslF345X05/../a.xml"},
    {...srow,accession:"0000123456-26-000005",document:"https://evil.example/a.xml"},
   ]),"0000123000",now,100);
-  expect(result.status).toBe("partial");expect(result.plans.map(r=>r.form)).toEqual(["4/A","4"]);
-  expect(result.plans.map(r=>r.accession)).toEqual(["0000123456-26-000003",accession]);
+  expect(result.status).toBe("partial");expect(result.plans.map(r=>r.form)).toEqual(["4/A","4","4"]);
+  expect(result.plans.map(r=>r.accession)).toEqual(["0000123456-26-000003",accession,original]);
   expect(planInsiderFilings(submissions([srow,{...srow,document:"different.xml"}]),"0000123000",now).plans).toEqual([]);
   expect(planInsiderFilings(submissions([srow,{...srow,document:"../bad.xml"}]),"0000123000",now).plans).toEqual([]);
   expect(planInsiderFilings(submissions([srow,{...srow,form:"10-K"}]),"0000123000",now).plans).toEqual([]);
