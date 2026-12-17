@@ -93,7 +93,7 @@ export async function repairSnapshotAssociations(bucket:SnapshotBucket,head:Head
  const {bytes,metadata}=encodeSnapshot(meta,updated);
  return {meta,stored:!!await bucket.put(key,bytes,{customMetadata:metadata,onlyIf:{etagMatches:head.etag}})};
 }
-export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,secEnabled=true,fundamentals:SecFundamentalsFile|null=null){
+export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,secEnabled=true,fundamentals:SecFundamentalsFile|null=null,betas:Readonly<Record<string,number>>|null=null){
  const head=await readHead(bucket);if(!head)return null;
  const {index,read}=await readIndex(bucket,head),{pages,all}=index;
  const meta={...index.meta,sectors:index.meta.sectors??[...new Set([...Object.keys(index.peers??{}),...Object.keys(index.meta.marketContext?.sectors??{})])].sort()};
@@ -129,7 +129,9 @@ export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,
   // SEC annual facts join by ticker; multiples use this generation's completed close.
   // Rows the weekly data check judged likely errors are held back from SEC screens.
   let withheld=0;
-  const screen=fundamentals?rows.map(r=>{if(heldBack(fundamentals.checks?.[r.symbol])){withheld++;return r.screen;}return {...r.screen,fundamentals:screenFundamentals(fundamentals.byTicker[r.symbol],fundamentals.fiscalYear,r.screen.latestClose,fundamentals.quarter??null,r.screen.name)};}):rows.map(r=>r.screen);
+  const withFundamentals=fundamentals?rows.map(r=>{if(heldBack(fundamentals.checks?.[r.symbol])){withheld++;return r.screen;}return {...r.screen,fundamentals:screenFundamentals(fundamentals.byTicker[r.symbol],fundamentals.fiscalYear,r.screen.latestClose,fundamentals.quarter??null,r.screen.name)};}):rows.map(r=>r.screen);
+  // One-year beta comes from the nightly momentum job, for its universe only.
+  const screen=betas?withFundamentals.map(r=>r.metrics?{...r,metrics:{...r.metrics,beta1y:Object.hasOwn(betas,r.symbol)?betas[r.symbol]:null}}:r):withFundamentals;
   return {...meta,...(fundamentals?{fundamentalsSource:fundamentals.source,fundamentalsFetchedAt:fundamentals.fetchedAt,fundamentalsWithheld:withheld}:{}),table:screenMarket(screen,parseMarketQuery(raw))};
  }
  const sort=parseListingSort(params.get("by"),params.get("dir")),custom=sort.key!==defaultListingSort.key||sort.asc!==defaultListingSort.asc;

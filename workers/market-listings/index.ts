@@ -3,7 +3,7 @@ import {timingSafeEqual} from "node:crypto";
 import {buildSnapshot,loadSecAssociations,secAssociationsEnabled,type Env} from "./snapshot";
 import {publishSnapshot,readHead,readSnapshot,upgradeSnapshotIndex,repairSnapshotAssociations,snapshotIndexVersion,type SnapshotBucket} from "./store";
 import {buildExtended,backfillExtended,readExtended,readAlertSnapshot} from "./extended";
-import {buildMomentum,readMomentum} from "./momentum";
+import {buildMomentum,readBeta,readMomentum} from "./momentum";
 import {readEarnings,refreshEarnings} from "./momentum-earnings";
 import {ewomFor,readEwom,readEwomList} from "./ewom";
 import {readSince,refreshSince} from "./ewom-since";
@@ -60,7 +60,7 @@ const worker = {
   }
   if(url.pathname!=="/listings"||request.method!=="GET")return json({status:"not found"},404);
   if(!authorized(request,env.MARKET_LISTINGS_HEALTH_TOKEN))return json({status:"unauthorized"},401);
-  try{const result=(isPhase(url.searchParams.get("mode"))?await readExtended(env.LISTINGS,url.searchParams):await readSnapshot(env.LISTINGS,url.searchParams,secAssociationsEnabled(env),url.searchParams.get("mode")==="history"?await readFundamentals(env.LISTINGS).catch(()=>null):null));return result?json(result):json({status:"unavailable"},503);}
+  try{const result=(isPhase(url.searchParams.get("mode"))?await readExtended(env.LISTINGS,url.searchParams):await readSnapshot(env.LISTINGS,url.searchParams,secAssociationsEnabled(env),url.searchParams.get("mode")==="history"?await readFundamentals(env.LISTINGS).catch(()=>null):null,url.searchParams.get("mode")==="history"?(await readBeta(env.LISTINGS).catch(()=>null))?.bySymbol??null:null));return result?json(result):json({status:"unavailable"},503);}
   catch{return json({status:"unavailable"},503);}
  }
 };
@@ -87,8 +87,8 @@ export class ListingsReader extends WorkerEntrypoint<Bindings>{
    return json(earnings?{...result,earningsSource:"Estimated from each company's past earnings releases (SEC 8-K item 2.02), checked weekly",rows:result.rows.map(r=>({...r,earnings:earnings.bySymbol[r.symbol]??null}))}:result);}catch{return json({status:"preparing"},503);}}
   if(url.pathname!=="/listings"||request.method!=="GET")return json({status:"not found"},404);
   try{
-   const history=url.searchParams.get("mode")==="history",fundamentals=history?await readFundamentals(this.env.LISTINGS).catch(()=>null):null;
-   const result=(isPhase(url.searchParams.get("mode"))?await readExtended(this.env.LISTINGS,url.searchParams):await readSnapshot(this.env.LISTINGS,url.searchParams,secAssociationsEnabled(this.env),fundamentals));return result?json(result):json({status:"preparing"},503);}
+   const history=url.searchParams.get("mode")==="history",fundamentals=history?await readFundamentals(this.env.LISTINGS).catch(()=>null):null,betas=history?(await readBeta(this.env.LISTINGS).catch(()=>null))?.bySymbol??null:null;
+   const result=(isPhase(url.searchParams.get("mode"))?await readExtended(this.env.LISTINGS,url.searchParams):await readSnapshot(this.env.LISTINGS,url.searchParams,secAssociationsEnabled(this.env),fundamentals,betas));return result?json(result):json({status:"preparing"},503);}
   catch{return json({status:"preparing"},503);}
  }
 }

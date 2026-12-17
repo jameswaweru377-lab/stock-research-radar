@@ -107,3 +107,11 @@ it("serves only explicitly classified ETFs from a dedicated bounded subset",asyn
  expect(await readSnapshot(f.bucket,new URLSearchParams({mode:"etfs",q:"X31"}))).toMatchObject({matches:1,rows:[{symbol:"X31",etf:true}]});
  expect(await readSnapshot(f.bucket,new URLSearchParams({mode:"etfs",q:"X100"}))).toMatchObject({matches:0,rows:[]});
 });
+it("merges one-year beta into screener rows, leaving rows outside the momentum universe empty",async()=>{
+ const metrics={volume:1,estimatedDollarVolume:null,weekReturn:null,monthReturn:null,relativeVolume:null,rsi:null,atrPercent:null,high20:null,low20:null,beta20:3};
+ const small=rows.slice(0,3).map(r=>({...r,screen:{...r.screen,metrics}}));
+ const f=bucketFixture(encodeSnapshot({...meta,total:3,covered:3},small));
+ const r=await readSnapshot(f.bucket,new URLSearchParams({mode:"history",list:"beta"}),true,null,{X0:1.4,X1:0.8});
+ const table=r&&"table" in r?r.table:null;
+ expect(table?.rows.map(row=>[row.symbol,row.metrics?.beta1y])).toEqual([["X0",1.4]]);
+});
