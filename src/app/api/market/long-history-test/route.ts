@@ -1,5 +1,5 @@
 import {accessCookie,ownerFor,privateEnabled} from "@/lib/private-session";
-import {runVideoTest} from "../../../../lib/market/ai-strategies";
+import {runAiStrategies,runVideoTest} from "../../../../lib/market/ai-strategies";
 import history from "../../../../data/long-history.json";
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
@@ -14,6 +14,13 @@ export async function GET(request:Request){
  try{
   if(!token||!await ownerFor(token))return unavailable("Sign in with the research owner account to run this test.",401);
   const bars=Object.fromEntries(Object.entries(history.bars).map(([symbol,rows])=>[symbol,rows.map(r=>({timestamp:String(r[0]),open:Number(r[1]),high:Number(r[2]),low:Number(r[3]),close:Number(r[4]),volume:0}))]));
+  const symbol=new URL(request.url).searchParams.get("symbol")?.trim().toUpperCase();
+  if(symbol){
+   if(!(symbol in bars))return unavailable("No stored history for "+symbol+".",404);
+   const report=runAiStrategies(bars[symbol],bars.SPY,symbol);
+   // Curves are dropped: the page shows only the numbers.
+   return Response.json({status:"ok",source:history.source,report:{...report,results:report.results.map(r=>({...r,equity:[]}))}},{headers});
+  }
   return Response.json({status:"ok",source:history.source,costBps:15,...runVideoTest(bars)},{headers});
  }catch(error){return unavailable(error instanceof Error?error.message:"The long-history test failed.",500);}
 }

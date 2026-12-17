@@ -18,3 +18,15 @@ describe("long-history test endpoint",()=>{
   expect(text.length).toBeLessThan(5000);
  });
 });
+describe("single-stock mode",()=>{
+ const owner={headers:{cookie:"radar-access=owner-token"}};
+ it("returns one stock's report for the ticker box, without curves",async()=>{
+  const data=await (await GET(new Request(url+"?symbol=nvda",owner))).json();
+  expect(data.report.symbol).toBe("NVDA");
+  expect(data.report.from<"2012-01-01").toBe(true);
+  expect(data.report.results.every((r:{equity:unknown[]})=>r.equity.length===0)).toBe(true);
+ });
+ it("says so when a stock is not stored",async()=>{
+  expect((await GET(new Request(url+"?symbol=TSLA",owner))).status).toBe(404);
+ });
+});
