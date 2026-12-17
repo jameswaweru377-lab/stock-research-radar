@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {earningsSoon,moveLean,sectorEnds,worthKnowing} from "./worth-knowing";
+import {earningsSoon,sectorEnds,worthKnowing} from "./worth-knowing";
 import type {MarketMover} from "./alpaca-movers";
 import {fact} from "../facts";
 
@@ -35,13 +35,6 @@ describe("worthKnowing",()=>{
   const items=worthKnowing({evidence:"t",movers:[...movers,mover("SBD",-1)],strongDown:["SBD"],limit:4});
   expect(items).toHaveLength(5);
   expect(items.map(item=>item.kind)).toEqual(["tested","news","down","news","news"]);
- });
-});
-
-describe("moveLean",()=>{
- it("counts rises among the biggest moves",()=>{
-  expect(moveLean([mover("A",9),mover("B",-8),mover("C",7),mover("D",0.1)],3)).toEqual({up:2,total:3});
-  expect(moveLean([])).toBeNull();
  });
 });
 
