@@ -3,7 +3,7 @@
 .filters { display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px; padding:24px; border-radius:28px; background:var(--panel); }
 .filters label { display:grid; gap:6px; min-width:150px; font-size:14px; font-weight:600; }
 .filters input:not([type="hidden"]),.filters select { box-sizing:border-box; width:100%; min-height:48px; padding:0 16px; border:0; border-radius:14px; background:var(--bg); color:var(--ink); font:500 15px/20px var(--font-sans); }
-.filters .search { flex:1 1 220px; }
+.filters .search { flex:0 1 150px; min-width:120px; }
 .scroll,.extendedScroll { min-width:0; max-width:100%; overflow-x:auto; scrollbar-width:thin; }
 .table { width:100%; border-collapse:separate; border-spacing:0; font-size:15px; line-height:22px; }
 .table th,.table td { padding:12px 10px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; font-weight:500; }
@@ -23,7 +23,7 @@
 .filterPanel { position:absolute; right:0; top:calc(100% + 8px); z-index:20; width:min(340px,100%); box-sizing:border-box; display:grid; gap:8px; padding:20px; border-radius:24px; background:var(--bg); box-shadow:0 12px 40px #13202b33; }
 .filterPanel p { margin:6px 0 0; font-size:14px; color:var(--sub); } .filterPanel div { display:flex; flex-wrap:wrap; gap:6px; }
 .filterPanel a { display:inline-flex; align-items:center; min-height:36px; padding:0 14px; border-radius:18px; background:var(--panel); color:var(--ink); font-size:14px; font-weight:600; text-decoration:none; } .filterPanel a[aria-current] { background:var(--action); color:var(--action-ink); }
-.custom { flex:1 1 100%; } .custom summary { cursor:pointer; font-size:15px; font-weight:600; } .custom p { margin:8px 0; }
+.custom { flex:1 1 100%; } .custom:not([open]) { flex:0 0 auto; align-self:center; order:1; } .filters button[type="submit"] { order:2; } .custom summary { cursor:pointer; font-size:15px; font-weight:600; } .custom p { margin:8px 0; }
 .filterRow { display:flex; flex-wrap:wrap; gap:12px; min-width:0; margin:12px 0 0; padding:0; border:0; } .filterRow label { flex:1 1 150px; }
 @media (max-width:600px) {
   .filters { padding:18px; } .filters label { flex:1 1 140px; min-width:0; }

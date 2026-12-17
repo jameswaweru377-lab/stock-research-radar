@@ -123,7 +123,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
         <label>Exchange<select name="exchange" defaultValue={query.exchange} key={query.exchange}>
           <option value="">All exchanges</option>{exchanges.map(exchange => <option key={exchange}>{exchange}</option>)}
         </select></label>
-        <label className={styles.search}>Find a stock<input type="search" name="q" placeholder="Ticker or company" defaultValue={query.q} key={query.q} maxLength={80} /></label>
+        <label className={styles.search}>Find a stock<input type="search" name="q" placeholder="Ticker or name" defaultValue={query.q} key={query.q} maxLength={80} /></label>
         <details className={styles.custom} open={query.filters.length > 0 || raw.custom === "1"}>
           <summary>Your filters{query.filters.length > 0 && <> ({query.filters.length})</>}</summary>
           <p className="muted text-xs">Set a lower or upper limit on any column. Percent columns use percentage points; money columns marked “USD millions” use millions. A stock with no figure for a filtered column is left out.</p>
