@@ -17,6 +17,9 @@ class EwomLiveV2(unittest.TestCase):
     def test_percentiles(self):
         self.assertEqual(live.percentiles({"A": 1.0, "B": 2.0, "C": None, "D": 3.0}), {"A": 0, "B": 50, "C": None, "D": 100})
 
+    def test_top_symbols_break_ties_by_ticker(self):
+        self.assertEqual(live.top_symbols({"B": 99, "A": 99, "C": None, "D": 100, "E": 1}, 3), ["D", "A", "B"])
+
     def test_unranked_reasons_are_plain(self):
         self.assertEqual(live.unranked_reason(None, None), "No recent SEC financial statements")
         self.assertEqual(live.unranked_reason(None, {"ni": -5.0, "op": 3.0}), "Loss-making over the last 12 months")

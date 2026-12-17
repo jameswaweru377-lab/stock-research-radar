@@ -1,5 +1,5 @@
 import {expect,it} from "vitest";
-import {parseRankedQuery,rankedPage,rankedIndustryLabel} from "./ranked-list";
+import {parseRankedQuery,rankedPage,rankedIndustryLabel,topChanges} from "./ranked-list";
 const row=(symbol:string,score:number,industry="Retail",change:number|null=0)=>({symbol,name:symbol+" Inc",score,industry,price:10,change,signals:{profitability:score/100},raw:{pe:100-score,revenue_growth:0.1,trend_12_1:0.2,op_margin_on_assets:0.1}});
 const rows=[row("AAA",95),row("BBB",80,"Banking",3),row("CCC",60,"Retail",null),row("DDD",20,"Banking",-2)];
 it("defaults safely and rejects odd input",()=>{
@@ -27,3 +27,9 @@ it("shows only stocks with notes when asked, and sorts by change since the ranki
 });
 
 it("shortens petroleum only for display, without changing the source classification",()=>{expect(rankedIndustryLabel("Petroleum and Natural Gas")).toBe("Petroleum and Gas");for(const name of ["Electronic Equipment","Medical Equipment","Construction Materials","Construction"])expect(rankedIndustryLabel(name)).toBe(name);});
+
+it("lists who entered and left the top, with where the leavers are now",()=>{
+ expect(topChanges(rows,["AAA","CCC","ZZZ"],2)).toEqual({entered:[{symbol:"BBB",name:"BBB Inc",industry:"Banking",position:2}],left:[{symbol:"CCC",name:"CCC Inc",industry:"Retail",position:3}]});
+ expect(topChanges(rows,["AAA","ZZZ"],2)?.left).toEqual([{symbol:"ZZZ",name:"ZZZ",industry:"",position:null}]);
+ expect(topChanges(rows,undefined)).toBeNull();
+});

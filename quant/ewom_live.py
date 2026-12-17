@@ -38,6 +38,11 @@ def percentiles(values):
     return {k: None if v is None else round(100 * v) for k, v in ranks.items()}
 
 
+def top_symbols(scores, count=20):
+    """Best first, ties by ticker: the same order the website shows."""
+    return sorted((s for s, v in scores.items() if v is not None), key=lambda s: (-scores[s], s))[:count]
+
+
 def unranked_reason(gated_row, fundamentals_value):
     """Plain reason a priced, liquid stock is not ranked."""
     v = fundamentals_value
@@ -115,12 +120,15 @@ def main():
         if r["symbol"] not in by_symbol or (r["last_report"] or "") > (by_symbol[r["symbol"]]["last_report"] or ""):
             by_symbol[r["symbol"]] = r
 
-    results = {}
+    results, previous_top = {}, None
     for mm in months:
         if p3.next_month(mm) > last:
             continue
         eligible, gated = p4.month_rows(mm, by_symbol, adj, raw, fundamentals, industry, month_end_day[mm])
         results[mm] = p4.evaluate_month(eligible, gated)
+        if p3.next_month(mm) == last:
+            previous_top = {"month": mm, "asof": month_end_day[mm],
+                            "symbols": top_symbols(percentiles({s: v[0] for s, v in p4.score_v2(gated).items()}))}
 
     day = month_end_day[last]
     eligible, gated = p4.month_rows(last, by_symbol, adj, raw, fundamentals, industry, day)
@@ -148,7 +156,7 @@ def main():
               "test": {"preregistration": "docs/EWOM_V2_INVESTABLE_RANK_PREREGISTRATION.md", "holdout": "2022-2025: top 20 +1.3%/month vs the average stock (t 3.2); IC +0.024 (t 2.65)"},
               "signalLabels": SIGNAL_LABELS, "forward": forward_check(results),
               "coverage": {**coverage, "linked": len(linked), "priced": len(priced), "with_fundamentals": len(fundamentals), "price_requests": req_a + req_r},
-              "minutes": round((time.time() - started) / 60, 1), "rows": rows_out, "unranked": unranked}
+              "minutes": round((time.time() - started) / 60, 1), "previousTop": previous_top, "rows": rows_out, "unranked": unranked}
     with open(os.path.join(args.out, "ewom-latest.json"), "w") as handle:
         json.dump(report, handle, separators=(",", ":"))
     fwd = report["forward"]

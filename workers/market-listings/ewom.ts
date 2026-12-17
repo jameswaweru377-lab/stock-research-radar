@@ -8,7 +8,7 @@ const key="ewom/latest.json";
 let cached:{etag:string;data:EwomFile}|null=null;
 export type EwomRaw={pe:number|null;revenue_growth:number|null;trend_12_1:number|null;op_margin_on_assets:number|null};
 export type EwomRow={score:number|null;focused?:number|null;industry:string;signals:Record<string,number>;raw?:EwomRaw};
-export type EwomFile={version:1|2;eligible?:number;unranked?:Record<string,string>;asof:string;month:string;generatedAt:string;stocks:number;tier:string;test:Record<string,unknown>;signalLabels:Record<string,string>;forward:Record<string,unknown>;rows:Record<string,EwomRow>};
+export type EwomFile={version:1|2;eligible?:number;unranked?:Record<string,string>;asof:string;month:string;generatedAt:string;stocks:number;tier:string;test:Record<string,unknown>;signalLabels:Record<string,string>;forward:Record<string,unknown>;previousTop?:{month:string;asof:string;symbols:string[]}|null;rows:Record<string,EwomRow>};
 
 export async function readEwom(bucket:SnapshotBucket):Promise<EwomFile|null>{
  const head=await bucket.head(key);if(!head||head.size<2||head.size>16*1024*1024)return null;
