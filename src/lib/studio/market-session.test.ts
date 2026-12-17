@@ -32,3 +32,10 @@ describe("US extended and overnight market sessions",()=>{
   expect(marketSessionState(new Date("2026-11-28T02:00:00Z"))).toBe("closed");
  });
 });
+
+describe("calendar range",()=>{
+ it("reads dates after the last published year as closed, not open",()=>{
+  expect(marketSessionOpen(new Date("2029-01-03T15:00:00Z"))).toBe(false);
+  expect(marketSessionOpen(new Date("2028-12-27T15:00:00Z"))).toBe(true);
+ });
+});

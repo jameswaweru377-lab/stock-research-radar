@@ -55,7 +55,7 @@ async function readConsolidated(symbol:string,interval:string,range:string,adjus
  if(interval==="2d")bars=twoDayBars(bars);
  if(!bars.length)throw Error("No verified consolidated chart candles available.");
  const hybrid=step!==null&&open;
- return {status:"ok",bars:bars.slice(-1000),sessionDate,sessionState:state,feed:hybrid?"sip+iex":night?(onlyNight?"boats":"sip+boats"):"sip",source:hybrid?"Alpaca SIP history · IEX live":night?(onlyNight?"Alpaca BOATS overnight · 15-minute delay":"Alpaca SIP history · delayed BOATS overnight"):"Alpaca consolidated SIP",delay:hybrid?(liveUnavailable?"SIP delayed · IEX live unavailable":"SIP ≥15 min delayed · IEX live recent bars"):onlyNight?"15-minute delayed historical data":"Consolidated SIP · completed delayed bars",adjustment:adjustment==="split"?"split-adjusted provider bars":"raw provider bars",bounded:sip.bounded||live.bounded,asOf:now.toISOString(),sessionOpen:open,liveBoundary:step?boundary:undefined};
+ return {status:"ok",bars:bars.slice(-1000),sessionDate,sessionState:state,feed:hybrid?"sip+iex":night?(onlyNight?"boats":"sip+boats"):"sip",source:hybrid?"Alpaca SIP history · IEX live":night?(onlyNight?"Alpaca BOATS overnight · 15-minute delay":"Alpaca SIP history · delayed BOATS overnight"):"Alpaca consolidated SIP",delay:hybrid?(liveUnavailable?"SIP delayed · IEX live unavailable":"SIP ≥15 min delayed · IEX live recent bars"):onlyNight?"15-minute delayed historical data":"Consolidated SIP · completed delayed bars",adjustment:adjustment==="split"?"split-adjusted provider bars":"raw provider bars",bounded:sip.bounded||live.bounded,asOf:now.toISOString(),retrievedAt:now.toISOString(),latestBarAt:bars.at(-1)?.timestamp??null,sessionOpen:open,liveBoundary:step?boundary:undefined};
 }
 async function read(symbol:string,interval:string,range:string,adjustment:string,requestedFeed:string){
  const key=process.env.ALPACA_API_KEY,secret=process.env.ALPACA_API_SECRET;
@@ -92,7 +92,7 @@ async function read(symbol:string,interval:string,range:string,adjustment:string
    return {status:"ok",bars:bars.slice(requestedFeed==="delayed_sip"&&interval==="1d"?-1400:-1000),...(fast?{trades}:{}),sessionDate,sessionState:state,feed,
     source:feed==="iex"?"Alpaca IEX":feed==="delayed_sip"?"Alpaca consolidated SIP · up to 15-minute delay":"Alpaca BOATS overnight · 15-minute delayed history",
     delay:feed==="iex"?"IEX venue feed":feed==="delayed_sip"?"up to 15 minutes":"15-minute delayed historical data",
-    adjustment:fast?"raw trades":adjustment==="split"?"split-adjusted provider bars":"raw provider bars",bounded:Boolean(payload.next_page_token),asOf:now.toISOString(),sessionOpen:marketSessionOpen(now)};
+    adjustment:fast?"raw trades":adjustment==="split"?"split-adjusted provider bars":"raw provider bars",bounded:Boolean(payload.next_page_token),asOf:now.toISOString(),retrievedAt:now.toISOString(),latestBarAt:bars.at(-1)?.timestamp??null,sessionOpen:marketSessionOpen(now)};
   }catch(error){
    if(error instanceof Error&&error.message==="Upstream redirects are not accepted.")throw error;
    lastError=error instanceof Error?error:new Error("Provider chart data unavailable.");

@@ -19,7 +19,7 @@ describe("stock chart provider security and Worker compatibility",()=>{
   vi.stubGlobal("fetch",fetcher);
   const response=await GET(new Request(base,{headers:ownerCookie}));
   expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject({status:"ok",source:"Alpaca consolidated SIP",feed:"sip",bars:[{close:101,volume:10}]});
+  expect(await response.json()).toMatchObject({status:"ok",source:"Alpaca consolidated SIP",feed:"sip",bars:[{close:101,volume:10}],latestBarAt:expect.any(String),retrievedAt:expect.any(String)});
  });
  it("rejects redirect replies without forwarding credentials",async()=>{
   const fetcher=vi.fn(async()=>new Response(null,{status:302,headers:{location:"https://other.test/"}}));
