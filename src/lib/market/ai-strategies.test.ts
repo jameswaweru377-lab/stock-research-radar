@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {buyAndHold,geminiDip,grokTrend,plainGrok,runAiStrategies,strategyMetrics} from "./ai-strategies";
+import {buyAndHold,geminiDip,grokTrend,plainGrok,runAiStrategies,runVideoTest,strategyMetrics} from "./ai-strategies";
 import type {ChartBar} from "./chart-intervals";
 // Constructed test data only; never real prices.
 function bars(closes:number[],shape:(i:number,c:number)=>{o?:number;h?:number;l?:number}=()=>({})):ChartBar[]{
@@ -78,5 +78,22 @@ describe("runAiStrategies",()=>{
  });
  it("rejects a stock with too little history",()=>{
   expect(()=>runAiStrategies(bars(rise(100)),bars(rise(500)),"NEW")).toThrow();
+ });
+});
+describe("runVideoTest",()=>{
+ const series=(n:number,drift:number)=>Array.from({length:n},(_,i)=>{const p=100*(1+drift)**i;return {timestamp:new Date(Date.UTC(2020,0,1+i)).toISOString(),open:p,high:p*1.01,low:p*0.99,close:p,volume:1};});
+ it("scores training and test years separately, with no overlap",()=>{
+  const bars={SPY:series(700,0.001),AAA:series(700,0.002)};
+  const split=bars.SPY[450].timestamp.slice(0,10),r=runVideoTest(bars,split);
+  expect(r.train.to<split).toBe(true);
+  expect(r.test.from).toBe(split);
+  expect(r.test.rows.map(x=>x.symbol)).toEqual(["SPY","AAA"]);
+  // a steadily rising stock: holding ends at $10,000 less the 0.15% entry cost, grown by open-to-close drift
+  const a=bars.AAA,first=a[450].open,last=a[699].close;
+  expect(r.test.rows[1].hold.end).toBeCloseTo(10_000*0.9985/first*last,4);
+ });
+ it("refuses a split with too little earlier history",()=>{
+  const bars={SPY:series(300,0.001)};
+  expect(()=>runVideoTest(bars,bars.SPY[100].timestamp.slice(0,10))).toThrow(/Not enough history/);
  });
 });
