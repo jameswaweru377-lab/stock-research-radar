@@ -8,7 +8,7 @@ export const SHARP_DROP_MINUTES=10;
 export const OPENING_MINUTES=5;
 export const riskEvidence={
  C:{label:"Opening volatility",effect:"First 5 minutes of the session. Typical worst dip in the next 15 minutes: 0.57% vs 0.23% normally; no measured direction. Chosen on 2022–2023, confirmed on unseen 2024–2025 data."},
- F:{label:"Recent sharp decline",effect:"Price fell more than 2% in 10 minutes. Typical worst dip in the next 15 minutes: 1.26% vs 0.22% normally; no measured bounce or fall on average. Chosen on 2022–2023, confirmed on unseen 2024–2025 data."}
+ F:{label:"Sharp drop in the last 10 minutes",effect:"Price fell more than 2% in 10 minutes. Typical worst dip in the next 15 minutes: 1.26% vs 0.22% normally; no measured bounce or fall on average. Chosen on 2022–2023, confirmed on unseen 2024–2025 data."}
 } as const;
 export function validRiskBar(b:RiskBar){return Number.isFinite(Date.parse(b.t))&&Date.parse(b.t)%60000===0&&[b.o,b.h,b.l,b.c].every(x=>Number.isFinite(x)&&x>0)&&Number.isFinite(b.v)&&b.v>=0&&b.h>=Math.max(b.o,b.c)&&b.l<=Math.min(b.o,b.c);}
 export function openingVolatility(open:number,now:number):boolean|null {
