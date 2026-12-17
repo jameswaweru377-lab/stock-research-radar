@@ -37,7 +37,7 @@ jobs:
           done
           if [ "$ready" != 1 ]; then cat /tmp/radar-session.log; exit 1; fi
           node docs/redesign-qa/market-sessions/screenshot.mjs || { cat /tmp/radar-session.log; exit 1; }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: market-session-screenshots
           path: market-session-screenshots/

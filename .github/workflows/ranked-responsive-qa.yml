@@ -31,7 +31,7 @@ jobs:
           npm run dev -- --webpack --hostname 127.0.0.1 --port 3129 > /tmp/radar-ranked.log 2>&1 &
           curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:3129/ranked -o /dev/null
           node docs/redesign-qa/ranked/screenshot.mjs || { cat /tmp/radar-ranked.log; exit 1; }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: ranked-responsive-screenshots

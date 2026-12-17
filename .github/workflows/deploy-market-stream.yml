@@ -27,7 +27,7 @@ jobs:
           persist-credentials: false
       - name: Deploy shared Durable Object market stream
         if: ${{ !inputs.plumbing_test || inputs.deploy_stream_for_test }}
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -63,7 +63,7 @@ jobs:
           MARKET_STREAM_WORKER_URL: https://radar-market-stream.jameswaweru377.workers.dev/connect
       - name: Attach test log
         if: ${{ always() && inputs.plumbing_test }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: crypto-plumbing-test
           path: crypto-plumbing-test.jsonl
