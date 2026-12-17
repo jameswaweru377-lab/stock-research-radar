@@ -1,0 +1,54 @@
+import {describe,expect,it} from "vitest";
+import {dipMetrics,orderStrongButDown,passesStrongButDown,strongButDownReason,swingsOf,type StrongButDownRow} from "./strong-but-down";
+import type {DailyBar} from "./momentum-leaders";
+
+/** 260 daily bars rising to `peak`, then falling to `last` over the final `fall` bars. */
+function bars(peak:number,last:number,fall=60):DailyBar[]{
+ const out:DailyBar[]=[];const n=260;
+ for(let i=0;i<n;i++){const c=i<n-fall?100+(peak-100)*i/(n-fall-1):peak+(last-peak)*(i-(n-fall-1))/fall;
+  out.push({t:new Date(Date.UTC(2025,11,1)+i*86400000).toISOString(),o:c,h:c,l:c,c,v:1e6});}
+ return out;
+}
+const good={profitable:true,netIncomeTtm:5e9,revenueGrowth:0.22,asOf:"CY2026Q3"};
+
+describe("dipMetrics",()=>{
+ it("measures the drop from the 1-year high and the 200-day average",()=>{
+  const m=dipMetrics(bars(200,120))!;
+  expect(m.yearHigh).toBe(200);expect(m.fromHigh).toBeCloseTo(-0.4,5);expect(m.last).toBeCloseTo(120,5);expect(m.last).toBeLessThan(m.sma200);
+ });
+ it("needs at least 200 usable bars",()=>{expect(dipMetrics(bars(200,120).slice(-150))).toBeNull();});
+ it("ignores bars with missing prices",()=>{const b=bars(200,120);b[10]={...b[10],c:0};expect(dipMetrics(b)).not.toBeNull();});
+});
+
+describe("passesStrongButDown",()=>{
+ const m=dipMetrics(bars(200,120))!;
+ it("lists a big, profitable, growing, ranked company 15–60% below its high",()=>{expect(passesStrongButDown(m,2.9e12,good,81)).toBe(true);});
+ it("skips companies under $10B or with unknown size",()=>{expect(passesStrongButDown(m,5e9,good,81)).toBe(false);expect(passesStrongButDown(m,undefined,good,81)).toBe(false);});
+ it("skips losses, unknown profit and shrinking or unknown sales",()=>{
+  expect(passesStrongButDown(m,2.9e12,{...good,profitable:false},81)).toBe(false);
+  expect(passesStrongButDown(m,2.9e12,{...good,profitable:null},81)).toBe(false);
+  expect(passesStrongButDown(m,2.9e12,{...good,revenueGrowth:-0.05},81)).toBe(false);
+  expect(passesStrongButDown(m,2.9e12,{...good,revenueGrowth:null},81)).toBe(false);
+ });
+ it("skips companies without a Ranked score",()=>{expect(passesStrongButDown(m,2.9e12,good,null)).toBe(false);});
+ it("skips small dips and collapses",()=>{
+  expect(passesStrongButDown(dipMetrics(bars(200,180))!,2.9e12,good,81)).toBe(false);
+  expect(passesStrongButDown(dipMetrics(bars(200,60))!,2.9e12,good,81)).toBe(false);
+ });
+ it("skips a stock still above its 200-day average",()=>{
+  const sharp=dipMetrics(bars(200,165,3))!;
+  expect(sharp.fromHigh).toBeLessThan(-0.15);expect(sharp.last).toBeGreaterThan(sharp.sma200);
+  expect(passesStrongButDown(sharp,2.9e12,good,81)).toBe(false);
+ });
+});
+
+it("labels price swings",()=>{expect(swingsOf(0.2)).toBe("calm");expect(swingsOf(0.4)).toBe("medium");expect(swingsOf(0.55)).toBe("big");});
+
+it("orders by Ranked score, then the bigger drop",()=>{
+ const row=(symbol:string,rankedScore:number,fromHigh:number)=>({symbol,rankedScore,fromHigh}) as StrongButDownRow;
+ expect(orderStrongButDown([row("A",70,-0.2),row("B",90,-0.2),row("C",70,-0.4)]).map(r=>r.symbol)).toEqual(["B","C","A"]);
+});
+
+it("explains each stock in one plain line",()=>{
+ expect(strongButDownReason({fromHigh:-0.38,quality:good,marketCap:2.9e12,swings:"big"})).toBe("38% below its 1-year high · profitable · sales up 22% on a year ago · worth $2.9T · big price swings");
+});
