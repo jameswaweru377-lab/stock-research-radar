@@ -320,7 +320,7 @@ export function MarketMovers({strongDown=[],earnings={}}:{strongDown?:readonly s
     </div>
     <div className="movers-notes">
       <WorthKnowingCard items={worthKnowing({movers:[...gainers,...losers],why:whyTags,strongDown,earnings,evidence:purposes.movers.evidence})} onSelect={choose}/>
-      <MoverSessionContext context={result?.marketContext} movers={[...gainers,...losers]}/>
+      <MoverSessionContext context={result?.marketContext}/>
     </div>
     <section id="closer-look" className="d-col" aria-label="A closer look">
       <h2 className="d-h2">A closer look</h2>

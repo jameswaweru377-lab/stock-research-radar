@@ -73,13 +73,6 @@ export function worthKnowing({movers,why={},strongDown=[],earnings={},evidence,l
  return [testedItem(evidence),...out];
 }
 
-/** How today's biggest moves lean: how many of the largest moves are rises. */
-export function moveLean(movers:readonly MarketMover[],count=20){
- const top=[...movers].filter(row=>Number.isFinite(row.percentChange)&&row.percentChange!==0)
-  .sort((a,b)=>Math.abs(b.percentChange)-Math.abs(a.percentChange)).slice(0,count);
- return top.length?{up:top.filter(row=>row.percentChange>0).length,total:top.length}:null;
-}
-
 /** Best and worst sector by median change, from the saved listings. Null when fewer than two sectors are known. */
 export function sectorEnds(sectors:Record<string,ChangeFact>|undefined){
  const known=Object.entries(sectors??{}).filter(([,f])=>f.status!=="unavailable"&&f.value!==null&&Number.isFinite(f.value))
