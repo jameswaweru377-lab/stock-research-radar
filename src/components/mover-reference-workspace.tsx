@@ -22,6 +22,8 @@ import {businessKind} from "../lib/business-color";
 import {formatSessionChange} from "../lib/market/display-session-change";
 import {moverWindows,type MoverWindow} from "../lib/market/mover-windows";
 import type {MarketMover} from "../lib/market/alpaca-movers";
+import {moveLean,sectorEnds} from "../lib/market/worth-knowing";
+import {readableAsOf} from "./market-facts-strip";
 import type {MarketContext} from "../lib/facts";
 import type {ChartBar} from "../lib/market/chart-intervals";
 
@@ -160,13 +162,22 @@ export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt,char
 }
 const subscribe=(cb:()=>void)=>{const id=window.setInterval(cb,15_000);return()=>window.clearInterval(id);};
 function MoverIndexStrip({context}:{context?:MarketContext}){
- const {quotes}=useSessionQuoteReading(["SPY","QQQ"],5_000);
- const rows=[["S&P 500 · SPY","SPY",context?.spy],["Nasdaq · QQQ","QQQ",context?.qqq]] as const;
+ const {quotes}=useSessionQuoteReading(["SPY","QQQ","IWM"],5_000);
+ const rows=[["S&P 500 · SPY","SPY",context?.spy],["Nasdaq · QQQ","QQQ",context?.qqq],["Russell 2000 · IWM","IWM",undefined]] as const;
  return <section aria-label="Market direction" className="terminal-market-reference">{rows.map(([label,sym,fact])=>{
   const live=quotes[sym]?.changePercent,value=live!==undefined&&Number.isFinite(live)?live:fact?.value??null;
   return <div key={sym}><p>{label}</p><strong data-tone={tone(value)}>{live!==undefined&&Number.isFinite(live)?percent(live):formatFact(fact)}</strong></div>;})}</section>;
 }
-export function MoverSessionContext({context}:{context?:MarketContext}){
+/** How today's biggest moves lean, and the best and worst sector from the saved listings with their own time. */
+function MoverDayLines({context,movers}:{context?:MarketContext;movers:readonly MarketMover[]}){
+ const lean=moveLean(movers),ends=sectorEnds(context?.sectors);
+ if(!lean&&!ends)return null;
+ return <ul className="mover-day-lines">
+  {lean&&<li><span>Biggest moves</span><strong>{lean.up} of {lean.total} are rises</strong></li>}
+  {ends&&<li title={ends.leading.asOf?"Median change by sector, saved listings, as of "+readableAsOf(ends.leading.asOf):undefined}><span>Sectors</span><strong><span data-tone={tone(ends.leading.change)}>{ends.leading.sector} {percent(ends.leading.change)}</span> leads, <span data-tone={tone(ends.lagging.change)}>{ends.lagging.sector} {percent(ends.lagging.change)}</span> trails</strong>{ends.leading.asOf&&<small>As of {readableAsOf(ends.leading.asOf)}</small>}</li>}
+ </ul>;
+}
+export function MoverSessionContext({context,movers=[]}:{context?:MarketContext;movers?:readonly MarketMover[]}){
  const minute=useSyncExternalStore(subscribe,()=>Math.floor(Date.now()/60000),()=>null);
  const now=minute===null?null:new Date(minute*60000),phase=now?marketSessionState(now):null,date=now?marketSessionDate(now):null;
  const open=date?Date.parse(easternInstant(date,"09:30")):null;
@@ -175,7 +186,7 @@ export function MoverSessionContext({context}:{context?:MarketContext}){
  const remaining=progress!==null&&close!==null&&minute!==null?Math.max(0,Math.ceil((close-minute*60000)/60000)):null;
  const clock=(t:number|null)=>t===null?"—":new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(t));
  return <section className="panel mover-session-context"><h2>Where the day stands</h2><div className="mover-session-tabs">{[["regular","Regular"],["pre-market","Pre-market"],["after-hours","After-hours"],["overnight","Overnight"]].map(([value,label])=><span key={value} data-active={phase===value}>{label}</span>)}</div>
- {progress!==null&&<div className="mover-session-progress" role="progressbar" aria-label="Regular session elapsed" aria-valuenow={Math.round(progress)}><i style={{width:progress+"%"}}/></div>}<div className="mover-session-status"><span data-tone={phase==="regular"?"positive":undefined}>● {phase==="regular"?"New York is open":phase??"Checking session"}</span>{remaining!==null&&<small>{Math.floor(remaining/60)}h {remaining%60}m left</small>}</div>{phase==="regular"&&<p>{clock(open)} – {clock(close)} EAT</p>}<MoverIndexStrip context={context}/></section>;
+ {progress!==null&&<div className="mover-session-progress" role="progressbar" aria-label="Regular session elapsed" aria-valuenow={Math.round(progress)}><i style={{width:progress+"%"}}/></div>}<div className="mover-session-status"><span data-tone={phase==="regular"?"positive":undefined}>● {phase==="regular"?"New York is open":phase??"Checking session"}</span>{remaining!==null&&<small>{Math.floor(remaining/60)}h {remaining%60}m left</small>}</div>{phase==="regular"&&<p>{clock(open)} – {clock(close)} EAT</p>}<MoverIndexStrip context={context}/><MoverDayLines context={context} movers={movers}/></section>;
 }
 export function MoverLeaderCard({title,rows,onSelect,onViewAll}:{title:string;rows:MarketMover[];onSelect:(symbol:string)=>void;onViewAll:()=>void}){
  const {format}=useCurrency();
