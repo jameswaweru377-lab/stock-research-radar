@@ -49,6 +49,7 @@ describe("every symbol link and reviewed chart exception",()=>{
   ],
   "src/app/ranked/page.tsx": [
     "/stocks/",
+    "/stocks/",
     "/stocks/"
   ],
   "src/app/screener/page.tsx": [
@@ -151,6 +152,9 @@ describe("every symbol link and reviewed chart exception",()=>{
   ],
   "src/components/radar-price-chart.tsx": [
     "/crypto/",
+    "/stocks/"
+  ],
+  "src/components/ranked-compare.tsx": [
     "/stocks/"
   ],
   "src/components/ranked-etfs.tsx": [
