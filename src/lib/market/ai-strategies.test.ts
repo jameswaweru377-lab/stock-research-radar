@@ -80,6 +80,26 @@ describe("runAiStrategies",()=>{
   expect(()=>runAiStrategies(bars(rise(100)),bars(rise(500)),"NEW")).toThrow();
  });
 });
+describe("runVideoTest gate and range",()=>{
+ const wobble=(n:number)=>Array.from({length:n},(_,i)=>{const p=100*(1+0.0008)**i*(1+0.02*Math.sin(i/3));return {timestamp:new Date(Date.UTC(2020,0,1+i)).toISOString(),open:p,high:p*1.01,low:p*0.99,close:p,volume:1};});
+ it("gives a reproducible range that brackets a noisy result and collapses on a smooth one",()=>{
+  const noisy={SPY:wobble(700),AAA:wobble(700)},split=noisy.SPY[450].timestamp.slice(0,10);
+  const a=runVideoTest(noisy,split).test.rows[1].hold,b=runVideoTest(noisy,split).test.rows[1].hold;
+  expect(a.range).toEqual(b.range);
+  expect(a.range.low).toBeLessThan(a.range.high);
+  const smooth=Array.from({length:700},(_,i)=>{const p=100*1.001**i;return {timestamp:new Date(Date.UTC(2020,0,1+i)).toISOString(),open:p,high:p*1.01,low:p*0.99,close:p,volume:1};});
+  const flat=runVideoTest({SPY:smooth,AAA:smooth},smooth[450].timestamp.slice(0,10)).test.rows[1].hold;
+  const spread=(c:{range:{low:number;high:number}})=>(c.range.high-c.range.low)/c.range.high;
+  expect(spread(flat)).toBeLessThan(0.02);
+  expect(spread(a)).toBeGreaterThan(spread(flat));
+ });
+ it("fails a rule that trades fewer than 15 times, however well it did",()=>{
+  const smooth=Array.from({length:700},(_,i)=>{const p=100*1.001**i;return {timestamp:new Date(Date.UTC(2020,0,1+i)).toISOString(),open:p,high:p*1.01,low:p*0.99,close:p,volume:1};});
+  const row=runVideoTest({SPY:smooth,AAA:smooth},smooth[450].timestamp.slice(0,10)).test.rows[1];
+  expect(row.grok.trades).toBeLessThan(15);
+  expect(row.pass.grok).toBe(false);
+ });
+});
 describe("runVideoTest",()=>{
  const series=(n:number,drift:number)=>Array.from({length:n},(_,i)=>{const p=100*(1+drift)**i;return {timestamp:new Date(Date.UTC(2020,0,1+i)).toISOString(),open:p,high:p*1.01,low:p*0.99,close:p,volume:1};});
  it("scores training and test years separately, with no overlap",()=>{

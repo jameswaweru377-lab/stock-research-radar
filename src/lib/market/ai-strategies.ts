@@ -102,11 +102,21 @@ export function runAiStrategies(asset:ChartBar[],spy:ChartBar[],symbol:string,co
   {id:"gemini-dip",text:verdict("Gemini",gemini,[hold,spyHold])},
  ]};
 }
-export type VideoCell={end:number;calmar:number|null;maxDrawdown:number};
-export type VideoRow={symbol:string;grok:VideoCell;gemini:VideoCell;hold:VideoCell};
+export type VideoCell={end:number;calmar:number|null;maxDrawdown:number;trades:number;/** 5th to 95th percentile of ending value over reshuffled daily returns. */range:{low:number;high:number}};
+export type VideoRow={symbol:string;grok:VideoCell;gemini:VideoCell;hold:VideoCell;/** Cleared the gate: enough trades, better Calmar and no bigger fall than holding. */pass:{grok:boolean;gemini:boolean}};
+export const GATE_MIN_TRADES=15;
 export type VideoWindow={from:string;to:string;rows:VideoRow[]};
 const day=(x:ChartBar)=>x.timestamp.slice(0,10);
-const cell=(r:StrategyResult):VideoCell=>({end:r.equity[r.equity.length-1].equity,calmar:r.metrics.calmar,maxDrawdown:r.metrics.maxDrawdown});
+/** Bootstrap: draw the strategy's own daily returns with replacement 1,000 times. Seeded, so the same data always gives the same range. */
+function range(equity:EquityPoint[],runs=1000):{low:number;high:number}{
+ const r=equity.slice(1).map((p,i)=>Math.log(p.equity/equity[i].equity));
+ let seed=12345;
+ const rand=()=>{seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};
+ const ends=Array.from({length:runs},()=>{let s=0;for(let i=0;i<r.length;i++)s+=r[Math.floor(rand()*r.length)];return START*Math.exp(s);}).sort((a,b)=>a-b);
+ return {low:ends[Math.floor(runs*0.05)],high:ends[Math.floor(runs*0.95)]};
+}
+const cell=(r:StrategyResult):VideoCell=>({end:r.equity[r.equity.length-1].equity,calmar:r.metrics.calmar,maxDrawdown:r.metrics.maxDrawdown,trades:r.trades,range:range(r.equity)});
+const clears=(c:VideoCell,hold:VideoCell)=>c.trades>=GATE_MIN_TRADES&&c.calmar!==null&&hold.calmar!==null&&c.calmar>hold.calmar&&c.maxDrawdown<=hold.maxDrawdown;
 /**
  * The contest's method on stocks: every rule is fixed first, scored on the years before `split`, then once on the years from `split` on.
  * The test window starts WARMUP bars early so its averages are ready on the first scored day. Each stock starts at $10,000.
@@ -117,9 +127,10 @@ export function runVideoTest(bars:Record<string,ChartBar[]>,split="2021-01-01",c
  const windows=([["train",(a:ChartBar[])=>a.filter(x=>day(x)<split)],["test",(a:ChartBar[])=>{return a.slice(a.findIndex(x=>day(x)>=split)-WARMUP);}]] as const).map(([,cut])=>{
   const rows=Object.entries(bars).map(([symbol,all])=>{
    const r=runAiStrategies(cut(all),cut(spy),symbol,costBps);
-   return {symbol,grok:cell(r.results[0]),gemini:cell(r.results[1]),hold:cell(r.results[2]),from:r.from,to:r.to};
+   const grok=cell(r.results[0]),gemini=cell(r.results[1]),hold=cell(r.results[2]);
+   return {symbol,grok,gemini,hold,pass:{grok:clears(grok,hold),gemini:clears(gemini,hold)},from:r.from,to:r.to};
   });
-  return {from:rows[0].from,to:rows[0].to,rows:rows.map(({symbol,grok,gemini,hold})=>({symbol,grok,gemini,hold}))};
+  return {from:rows[0].from,to:rows[0].to,rows:rows.map(({symbol,grok,gemini,hold,pass})=>({symbol,grok,gemini,hold,pass}))};
  });
  return {split,train:windows[0],test:windows[1]};
 }
