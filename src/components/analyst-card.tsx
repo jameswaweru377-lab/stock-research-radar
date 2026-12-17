@@ -12,7 +12,7 @@ const shortMonth=(period:string)=>new Date(period+"T00:00:00Z").toLocaleDateStri
 function noRatings(symbol:string,reason?:string){
  if(reason==="none")return `Finnhub has no analyst ratings for ${symbol}.`;
  if(reason==="disabled")return "Analyst ratings are switched off. They need the Finnhub key on the site.";
- if(reason==="quota")return "Ratings couldn't load because the site's daily Finnhub request counter didn't answer. It tries again within 10 minutes.";
+ if(reason==="quota")return "Ratings couldn't load because the site's limit on Finnhub requests was reached. It tries again within 10 minutes.";
  if(reason==="format")return "Finnhub answered, but its reply couldn't be read. It tries again within 10 minutes.";
  if(reason==="provider")return "Finnhub didn't answer just now. It tries again within 10 minutes.";
  return `No analyst ratings found for ${symbol}.`;
