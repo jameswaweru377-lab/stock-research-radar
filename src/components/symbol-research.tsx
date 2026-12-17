@@ -55,7 +55,22 @@ export function reportedEps(sec:Research,asOf:string){
  const adjacent=quarters.length===4&&quarters.slice(0,3).every((f,i)=>{const gap=(Date.parse(f.start!)-Date.parse(quarters[i+1].end))/86400000;return gap>=0&&gap<=7;});
  if(adjacent&&(Date.parse(asOf)-Date.parse(quarters[0].end))/86400000<=180)return {basis:"TTM",value:quarters.reduce((sum,f)=>sum+f.value,0),asOf:quarters[0].end};
  const annual=eps.find(f=>duration(f)>=330&&duration(f)<=380);
- return annual?{basis:"FY",value:annual.value,asOf:annual.end}:null;
+ if(!annual)return null;
+ const derived=derivedTtm(eps,annual);
+ if(derived&&(Date.parse(asOf)-Date.parse(derived.asOf))/86400000<=180)return derived;
+ return {basis:"FY",value:annual.value,asOf:annual.end};
+}
+const days=(a:string,b:string)=>(Date.parse(a)-Date.parse(b))/86400000;
+/** Companies file no standalone Q4, so four contiguous quarters rarely exist.
+ * The usual derivation is latest FY + current year-to-date − the same year-to-date a
+ * year earlier, each taken as reported. Per-share figures are not strictly additive
+ * when the share count moves, so this is a close estimate, still labelled TTM. */
+function derivedTtm(eps:SecFinancialFact[],annual:SecFinancialFact){
+ const ytd=eps.find(f=>f.start&&f.end>annual.end&&duration(f)>=70&&duration(f)<=300&&Math.abs(days(f.start,annual.end))<=7);
+ if(!ytd)return null;
+ const prior=eps.find(f=>f.start&&Math.abs(duration(f)-duration(ytd))<=10&&Math.abs(days(ytd.end,f.end)-365)<=10&&Math.abs(days(f.start,annual.start!))<=7);
+ if(!prior)return null;
+ return {basis:"TTM",value:annual.value+ytd.value-prior.value,asOf:ytd.end};
 }
 export function symbolFacts(sec:Research|null|undefined,quote:DisplayQuote|null|undefined){
   if(!sec)return [];

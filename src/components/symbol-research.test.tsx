@@ -18,6 +18,13 @@ it("does not invent a trailing quarter or a positive ratio from a loss",()=>{
  expect(reportedEps(incomplete,date)).toMatchObject({basis:"FY",value:-1});
  expect(symbolFacts(incomplete,quote).some(f=>f.label.startsWith("P/E"))).toBe(false);
 });
+it("derives trailing EPS from FY plus this year-to-date minus last year's when no standalone Q4 is filed",()=>{
+ const ytd={...sec,history:{dilutedEps:[fact("dilutedEps","2026-01-26","2026-10-25",4),fact("dilutedEps","2026-07-27","2026-10-25",1.6),fact("dilutedEps","2025-01-27","2025-10-26",2.9),fact("dilutedEps","2025-01-27","2026-01-25",4.9)]}};
+ expect(reportedEps(ytd,date)).toMatchObject({basis:"TTM",asOf:"2026-10-25"});
+ expect(reportedEps(ytd,date)!.value).toBeCloseTo(6);
+ const noPrior={...ytd,history:{dilutedEps:ytd.history.dilutedEps.filter(f=>f.end!=="2025-10-26")}};
+ expect(reportedEps(noPrior,date)).toMatchObject({basis:"FY",value:4.9});
+});
 it("fills every available multi-session range from the same verified chart endpoints",()=>{
  const bars:ChartBar[]=[];for(let t=Date.parse("2019-01-01");t<=Date.parse(date);t+=86400000){const d=new Date(t);if([0,6].includes(d.getUTCDay()))continue;const close=100+bars.length;bars.push({timestamp:d.toISOString(),close,open:close,high:close,low:close,volume:1});}
  for(const range of ["5D","1M","3M","6M","YTD","1Y","5Y","All"] as ChartRange[]){
