@@ -1,0 +1,20 @@
+import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
+const {privateEnabled,ownerFor}=vi.hoisted(()=>({privateEnabled:vi.fn(),ownerFor:vi.fn()}));
+vi.mock("@/lib/private-session",()=>({privateEnabled,ownerFor,accessCookie:"radar-access"}));
+import {GET} from "./route";
+const url="https://example.test/api/market/long-history-test";
+beforeEach(()=>{privateEnabled.mockReturnValue(true);ownerFor.mockResolvedValue({id:"owner"});});
+afterEach(()=>vi.resetAllMocks());
+describe("long-history test endpoint",()=>{
+ it("rejects a visitor who is not the owner",async()=>{
+  expect((await GET(new Request(url))).status).toBe(401);
+ });
+ it("returns results for the owner and never the prices",async()=>{
+  const response=await GET(new Request(url,{headers:{cookie:"radar-access=owner-token"}}));
+  expect(response.status).toBe(200);
+  const text=await response.text(),data=JSON.parse(text);
+  expect(data.test.from).toBe("2021-01-04");
+  expect(data.test.rows.map((r:{symbol:string})=>r.symbol)).toEqual(["SPY","QQQ","NVDA","AAPL","MSFT"]);
+  expect(text.length).toBeLessThan(5000);
+ });
+});

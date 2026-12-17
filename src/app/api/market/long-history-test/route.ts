@@ -1,0 +1,19 @@
+import {accessCookie,ownerFor,privateEnabled} from "@/lib/private-session";
+import {runVideoTest} from "../../../../lib/market/ai-strategies";
+import history from "../../../../data/long-history.json";
+export const dynamic="force-dynamic";
+export const runtime="nodejs";
+const headers={"Cache-Control":"private, no-store, max-age=0","X-Content-Type-Options":"nosniff"};
+const unavailable=(reason:string,status:number)=>Response.json({status:"unavailable",reason},{status,headers});
+/** Owner-only. Runs the contest method on the stored Stooq history and returns results only, never prices. */
+export async function GET(request:Request){
+ const site=request.headers.get("sec-fetch-site");
+ if(!privateEnabled()||(site!==null&&site!=="same-origin"&&site!=="none"))return unavailable("Long-history research is not authorized.",403);
+ const cookies=request.headers.get("cookie")?.split(";").map(v=>v.trim()).filter(v=>v.startsWith(accessCookie+"="))??[];
+ const token=cookies.length===1?cookies[0].slice(accessCookie.length+1):null;
+ try{
+  if(!token||!await ownerFor(token))return unavailable("Sign in with the research owner account to run this test.",401);
+  const bars=Object.fromEntries(Object.entries(history.bars).map(([symbol,rows])=>[symbol,rows.map(r=>({timestamp:String(r[0]),open:Number(r[1]),high:Number(r[2]),low:Number(r[3]),close:Number(r[4]),volume:0}))]));
+  return Response.json({status:"ok",source:history.source,costBps:15,...runVideoTest(bars)},{headers});
+ }catch(error){return unavailable(error instanceof Error?error.message:"The long-history test failed.",500);}
+}

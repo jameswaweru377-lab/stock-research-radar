@@ -102,3 +102,24 @@ export function runAiStrategies(asset:ChartBar[],spy:ChartBar[],symbol:string,co
   {id:"gemini-dip",text:verdict("Gemini",gemini,[hold,spyHold])},
  ]};
 }
+export type VideoCell={end:number;calmar:number|null;maxDrawdown:number};
+export type VideoRow={symbol:string;grok:VideoCell;gemini:VideoCell;hold:VideoCell};
+export type VideoWindow={from:string;to:string;rows:VideoRow[]};
+const day=(x:ChartBar)=>x.timestamp.slice(0,10);
+const cell=(r:StrategyResult):VideoCell=>({end:r.equity[r.equity.length-1].equity,calmar:r.metrics.calmar,maxDrawdown:r.metrics.maxDrawdown});
+/**
+ * The contest's method on stocks: every rule is fixed first, scored on the years before `split`, then once on the years from `split` on.
+ * The test window starts WARMUP bars early so its averages are ready on the first scored day. Each stock starts at $10,000.
+ */
+export function runVideoTest(bars:Record<string,ChartBar[]>,split="2021-01-01",costBps=15):{split:string;train:VideoWindow;test:VideoWindow}{
+ const spy=bars.SPY;if(!spy)throw new Error("SPY history is required.");
+ if(spy.findIndex(x=>day(x)>=split)<WARMUP+25)throw new Error("Not enough history before "+split+".");
+ const windows=([["train",(a:ChartBar[])=>a.filter(x=>day(x)<split)],["test",(a:ChartBar[])=>{return a.slice(a.findIndex(x=>day(x)>=split)-WARMUP);}]] as const).map(([,cut])=>{
+  const rows=Object.entries(bars).map(([symbol,all])=>{
+   const r=runAiStrategies(cut(all),cut(spy),symbol,costBps);
+   return {symbol,grok:cell(r.results[0]),gemini:cell(r.results[1]),hold:cell(r.results[2]),from:r.from,to:r.to};
+  });
+  return {from:rows[0].from,to:rows[0].to,rows:rows.map(({symbol,grok,gemini,hold})=>({symbol,grok,gemini,hold}))};
+ });
+ return {split,train:windows[0],test:windows[1]};
+}
