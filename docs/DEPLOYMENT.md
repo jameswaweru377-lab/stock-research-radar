@@ -1,3 +1,5 @@
+> **Historical Phase 1 guide.** Current production is the Cloudflare Worker, with Vercel as the processing backend and fallback. See [RELEASE_PROCESS.md](./RELEASE_PROCESS.md) and [PROJECT_STATUS.md](./PROJECT_STATUS.md).
+
 # Vercel Hobby deployment
 
 1. Review the Phase 1 pull request and confirm the GitHub checks pass.

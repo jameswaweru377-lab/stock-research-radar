@@ -17,6 +17,9 @@ const pct=(n:number)=>(n>0?'+':n<0?'-':'')+Math.abs(n).toFixed(1)+'%';
 const et=(ms:number)=>new Intl.DateTimeFormat('en-GB',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(ms));
 const clean=(s:string,max:number)=>s.replace(/[\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 const ms=(t:string)=>Date.parse(t);
+const etDay=(d:Date)=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(d);
+/** Forms that report a company event; ownership notices (3, 4, 5, 144) and the like are context only. */
+const EVENT_FORMS=/^(8-K|6-K|10-K|10-Q|20-F|40-F|S-1|S-3|424B\d)(\/A)?$/i;
 const compact=(n:number)=>new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1}).format(n);
 
 function windowBars(bars:readonly WhyBar[],nowMs:number){
@@ -64,9 +67,14 @@ export function buildEvidence(input:WhyInput):WhyEvidence{
  // SEC filings from the last two days.
  if(input.filings===null)add({kind:'note',text:'SEC filings: could not be checked.'});
  else{
-  const recent=input.filings.filter(f=>Number.isFinite(Date.parse(f.filed))&&nowMs-Date.parse(f.filed)<=3*86400_000).slice(0,3);
+  const today=etDay(input.now);
+  const recent=input.filings.filter(f=>/^\d{4}-\d{2}-\d{2}/.test(f.filed)&&Number.isFinite(Date.parse(f.filed))&&f.filed.slice(0,10)<=today&&nowMs-Date.parse(f.filed)<=3*86400_000).slice(0,3);
   if(!recent.length)add({kind:'sec',text:'SEC filings: none in the last 2 days.'});
-  for(const f of recent)add({kind:'sec',cause:true,at:f.filed,text:'SEC filing '+clean(f.form,12)+' dated '+f.filed+(f.description?': '+clean(f.description,120):'')+' (filing date only; the time of day is not known).'});
+  for(const f of recent){
+   // SEC gives a date, not a time: a same-day filing cannot be shown to precede the move.
+   const cause=EVENT_FORMS.test(f.form.trim())&&!(f.filed.length===10&&f.filed===today);
+   add({kind:'sec',cause,at:f.filed,text:'SEC filing '+clean(f.form,12)+' dated '+f.filed+(f.description?': '+clean(f.description,120):'')+' (filing date only; the time of day is not known).'+(cause?'':' Context only: not shown to precede the move.')});
+  }
  }
  // News about this exact ticker only.
  if(input.news===null)add({kind:'note',text:'News feed: could not be checked.'});
@@ -141,7 +149,7 @@ export function validateAnswer(text:string,ev:WhyEvidence):{ok:boolean;problems:
     if(!refs.length)problems.push('Reason has no citation');
     if(!refs.some(e=>e.cause))problems.push('Reason cites no possible cause');
     if(refs.some(e=>e.timing==='after'||e.timing==='old'))problems.push('Reason relies on evidence that came after or long before the move');
-    if(m[1]==='VERIFIED'&&!refs.some(e=>e.kind==='sec'))problems.push('VERIFIED needs an SEC filing');
+    if(m[1]==='VERIFIED'&&!refs.some(e=>e.kind==='sec'&&e.cause))problems.push('VERIFIED needs an SEC filing');
    }
   }
  }

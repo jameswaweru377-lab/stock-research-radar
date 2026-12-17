@@ -11,12 +11,12 @@ The screener uses bundled, clearly labeled demo research profiles for company de
 | Latest USD stock price | Optional Alpaca IEX snapshot; refreshes every 60 seconds in the screener when credentials are configured |
 | Consolidated US market-wide quote | Not included in free IEX feed |
 | Studio historical returns | Completed-session IEX split-adjusted history, where validated; excludes dividends |
-| Intraday history and premarket/after-hours | Not yet implemented |
+| Intraday history and premarket/after-hours | Owner-only chart route (`/api/market/chart`): IEX, delayed SIP (up to 15 minutes) and BOATS overnight bars, each labelled with its feed and delay |
 | Technical indicators | Studio moving averages, RSI, ATR, MACD and relative volume, where validated |
 | Share count | Comparable actual reported counts, where validated; not definitive split-adjusted dilution |
 | Catalysts | Recent SEC reports; bounded opt-in while-open Alpaca news monitoring; separately sourced issuer announcements |
 | Earnings calendar | Optional Alpha Vantage estimated report-date CSV; off by default; known tracked symbols only |
-| USD/KES conversion | Unavailable |
+| USD/KES conversion | Optional daily rate from ExchangeRate-API (`/api/exchange-rate`); KES views show "unavailable" when the rate cannot be fetched |
 | CSV imports | Explicit local historical CSV import |
 | Wider issuer directory | SEC ticker/exchange associations, search on demand; not a ranked universe |
 | Daily discovery | Up to 40 rotating non-curated SEC associations with a dated aligned IEX/SPY price comparison; no implied common-share eligibility |

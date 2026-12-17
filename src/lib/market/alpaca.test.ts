@@ -4,11 +4,17 @@ import { getAlpacaSnapshots, normalizeAlpacaSnapshots, parseMarketSymbols } from
 describe("Alpaca IEX snapshot normalization", () => {
   it("uses the latest trade and preserves its source timestamp", () => {
     const quotes = normalizeAlpacaSnapshots({
-      AAPL: { latestTrade: { p: 210, t: "2026-11-28T15:30:00Z" }, prevDailyBar: { c: 200 } },
+      AAPL: { latestTrade: { p: 210, t: "2026-11-28T15:30:00Z" }, prevDailyBar: { c: 200, t: "2026-11-27T05:00:00Z" } },
     }, new Date("2026-11-30T16:00:00Z"));
     expect(quotes.AAPL).toMatchObject({ symbol: "AAPL", price: 210, previousClose: 200 });
     expect(quotes.AAPL.changePercent).toBeCloseTo(5, 8);
     expect(quotes.AAPL.asOf).toBe("2026-11-28T15:30:00Z");
+  });
+  it("gives no previous close or change when the previous bar is undated", () => {
+    const quotes = normalizeAlpacaSnapshots({
+      AAPL: { latestTrade: { p: 210, t: "2026-11-30T15:30:00Z" }, prevDailyBar: { c: 200 } },
+    }, new Date("2026-11-30T16:00:00Z"));
+    expect(quotes.AAPL).toMatchObject({ price: 210, previousClose: null, previousCloseAsOf: null, changePercent: null });
   });
   it("does not invent a quote when a snapshot has no valid latest trade", () => {
     expect(normalizeAlpacaSnapshots({

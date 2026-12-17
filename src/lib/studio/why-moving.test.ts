@@ -44,8 +44,24 @@ describe("buildEvidence",()=>{
   expect(refusal(ev)).toMatch(/Could not check: SEC filings/);
  });
  it("treats a recent SEC filing as a candidate",()=>{
-  const ev=buildEvidence(input({filings:[{form:"8-K",filed:"2026-12-15",description:"Entry into a material agreement"}]}));
+  const ev=buildEvidence(input({filings:[{form:"8-K",filed:"2026-12-14",description:"Entry into a material agreement"}]}));
   expect(ev.hasCandidate).toBe(true);
+ });
+ it.each([
+  ["a same-day date-only filing","8-K","2026-12-15"],
+  ["a future-dated filing","8-K","2026-12-16"],
+  ["an ownership notice","144","2026-12-14"],
+ ])("does not treat %s as a cause",(_,form,filed)=>{
+  const ev=buildEvidence(input({filings:[{form,filed,description:null}]}));
+  expect(ev.hasCandidate).toBe(false);
+ });
+});
+describe("VERIFIED",()=>{
+ it("is refused when the SEC item is only context, even beside a news cause",()=>{
+  const ev=buildEvidence(input({filings:[{form:"144",filed:"2026-12-14",description:null}],news:[{headline:"ZZZT announces supply agreement",source:"PR wire",publishedAt:"2026-12-15T20:02:00Z",symbols:["ZZZT"]}]}));
+  const sec=ev.items.find(e=>e.kind==="sec"&&e.at)!,news=ev.items.find(e=>e.kind==="news")!;
+  const answer="Move: ZZZT rose 10.0% from 14:30 to 15:30 ET. [E1]\nReason: VERIFIED - A filing explains it. ["+sec.id+","+news.id+"]\nMissing: Halts.";
+  expect(validateAnswer(answer,ev).problems).toContain("VERIFIED needs an SEC filing");
  });
 });
 describe("validateAnswer",()=>{

@@ -18,7 +18,7 @@ export function CurrencyProvider({children}:{children:ReactNode}) {
        const response=await fetch("/api/exchange-rate",{signal:controller.signal});
        if(!response.ok) return;
        const data=await response.json();
-       if(Number.isFinite(data.rate)&&data.rate>0&&typeof data.updatedAt==="string") setRate(data);
+       if(Number.isFinite(data.rate)&&data.rate>0&&typeof data.updatedAt==="string") setRate(data.stale===true?null:data);
      } catch {}
    }
    void refresh();

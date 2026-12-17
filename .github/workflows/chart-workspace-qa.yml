@@ -45,7 +45,7 @@ jobs:
             curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$port/chart/NVDA" -o /dev/null
           done
           node docs/redesign-qa/chart-workspace/screenshot.mjs || { cat /tmp/radar-chart-{after,before}.log; exit 1; }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: chart-workspace-screenshots
