@@ -14,9 +14,9 @@ export async function POST(request:Request){
   if(!token||!await ownerFor(token))return unavailable("Sign in with the research owner account to run cross-stock validation.",401);
   const length=Number(request.headers.get("content-length")??0);if(length>5000)return unavailable("The symbol request is too large.",413);
   const body=await request.json() as {symbols?:unknown};
-  if(!Array.isArray(body.symbols)||body.symbols.length<3||body.symbols.length>25)return unavailable("Provide between 3 and 25 ticker symbols.",400);
+  if(!Array.isArray(body.symbols)||body.symbols.length<2||body.symbols.length>25)return unavailable("Provide between 2 and 25 ticker symbols.",400);
   const symbols=[...new Set(body.symbols.map(value=>typeof value==="string"?value.trim().toUpperCase():""))];
-  if(symbols.length<3||symbols.some(symbol=>!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)))return unavailable("Use 3 to 25 unique, valid US ticker symbols.",400);
+  if(symbols.length<2||symbols.some(symbol=>!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)))return unavailable("Use 2 to 25 unique, valid US ticker symbols.",400);
   const key=process.env.ALPACA_API_KEY,secret=process.env.ALPACA_API_SECRET;
   if(!key||!secret)return unavailable("Alpaca market data is not configured.");
   const start=new Date();start.setUTCFullYear(start.getUTCFullYear()-5);
