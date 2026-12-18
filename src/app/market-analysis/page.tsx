@@ -68,7 +68,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
     }
   }
   const top=plain?<MarketsTop map={await readMarketMap()} initialTime={now.valueOf()}/>:<MarketsReferenceHeading initialTime={now.valueOf()}/>;
-  const listTitle=<h2 className="d-h2">{plain?"All US stocks and funds":"Stocks and funds"}</h2>;
+  const listTitle=<><h2 className="d-h2">{plain?"All US stocks and funds":"Stocks and funds"}</h2><p className="d-note">Also: <Link className="d-link" href="/market-movers">Top movers</Link> · <Link className="d-link" href="/screener">Stock screener</Link></p></>;
   if(isPhase(mode)){
     const data=await readExtendedPage(mode,raw);
     return <div className="d-stack terminal-markets">{top}<div className="d-col">{listTitle}<ExtendedListings phase={mode} data={data} raw={raw}/></div></div>;

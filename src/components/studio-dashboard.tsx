@@ -328,7 +328,7 @@ type DashboardViewProps = { nasdaqClose?:MarketListing["session"]; topRanked?:To
 export function StudioDashboardView({ benchmarkClose,nasdaqClose,topRanked=[],snapshot, portfolio, portfolioStatus, riskStatus, sessionOpen=true, quotes,paperMarket }: DashboardViewProps) {
   const companies=snapshot?.companies ?? [], hasRanked=sortResearchEvidence(companies).ranked.length>0;
   return <div className={styles.dashboard} data-terminal-dashboard>
-    <h1 className="sr-only">Overview</h1>
+    <h1 className="sr-only">Today</h1>
     <InvestmentOverview
       paper={portfolio ? <div aria-label="Paper practice" className="radar-paper-overview"><PortfolioCard portfolio={portfolio} status={portfolioStatus} market={paperMarket}/></div> : <PaperFigure portfolio={portfolio} status={portfolioStatus} market={paperMarket}/>} 
       market={<MarketCard market={snapshot?.market ?? null} benchmarkClose={benchmarkClose} nasdaqClose={nasdaqClose}/>}
@@ -350,7 +350,7 @@ function isSnapshot(value: unknown): value is StudioSnapshot {
     !!data.news && Array.isArray(data.news.items) && data.news.items.every(item => Array.isArray(item.symbols)) && !!data.report && Array.isArray(data.report.bullets);
 }
 
-export function StudioDashboard({benchmarkClose,nasdaqClose,dowClose,russellClose,breadth,topRanked,strongDown,map,initialTime=0}:{strongDown?:import("@/lib/market/strong-but-down").StrongButDownRow[];map?:import("@/lib/market/market-map").MarketMapData|null;benchmarkClose?:MarketListing["session"];nasdaqClose?:MarketListing["session"];dowClose?:MarketListing["session"];russellClose?:MarketListing["session"];breadth?:MarketBreadth;topRanked?:TopRanked[];initialTime?:number}={}) {
+export function StudioDashboard({benchmarkClose,nasdaqClose,dowClose,russellClose,breadth,topRanked,strongDown,movers,map,initialTime=0}:{movers?:import("./overview-reference").TodayMovers;strongDown?:import("@/lib/market/strong-but-down").StrongButDownRow[];map?:import("@/lib/market/market-map").MarketMapData|null;benchmarkClose?:MarketListing["session"];nasdaqClose?:MarketListing["session"];dowClose?:MarketListing["session"];russellClose?:MarketListing["session"];breadth?:MarketBreadth;topRanked?:TopRanked[];initialTime?:number}={}) {
   const [snapshot, setSnapshot] = useState<StudioSnapshot | null>(null);
   const [requestVersion, setRequestVersion] = useState(0);
   const lastRequested = useRef(0);
@@ -390,5 +390,5 @@ export function StudioDashboard({benchmarkClose,nasdaqClose,dowClose,russellClos
     document.addEventListener("visibilitychange",check);
     return () => { controller.abort(); inFlight.current=false; window.clearInterval(refresh); document.removeEventListener("visibilitychange",check); };
   }, [requestVersion]);
-  return <OverviewReference map={map} benchmarkClose={benchmarkClose} nasdaqClose={nasdaqClose} dowClose={dowClose} russellClose={russellClose} breadth={breadth} topRanked={topRanked} strongDown={strongDown} initialTime={initialTime} paperMarket={paperMarket} snapshot={displayedSnapshot} portfolio={portfolio} portfolioStatus={portfolioStatus} ledger={ledger}/>;
+  return <OverviewReference map={map} benchmarkClose={benchmarkClose} nasdaqClose={nasdaqClose} dowClose={dowClose} russellClose={russellClose} breadth={breadth} topRanked={topRanked} strongDown={strongDown} movers={movers} initialTime={initialTime} paperMarket={paperMarket} snapshot={displayedSnapshot} portfolio={portfolio} portfolioStatus={portfolioStatus} ledger={ledger}/>;
 }

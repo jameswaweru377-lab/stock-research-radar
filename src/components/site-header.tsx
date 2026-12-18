@@ -33,13 +33,13 @@ function isDarkTheme() {
 }
 
 const nav = [
-  ["/", "Overview"], ["/market-analysis", "Markets"], ["/ranked", "Ranked"], ["/market-movers", "Movers"], ["/watchlist", "Watchlist"],
-  ["/portfolio", "Portfolio"], ["/screener", "Screener"], ["/calendar", "Calendar"], ["/reports", "Reports"], ["/tools", "Tools"],
+  ["/", "Today"], ["/market-analysis", "Markets"], ["/ranked", "Ranked"], ["/watchlist", "Watchlist"],
+  ["/portfolio", "Portfolio"], ["/calendar", "Calendar"], ["/reports", "Reports"], ["/tools", "Tools"],
 ] as const;
 /** Which menu item is lit. Pages with no item of their own belong to the nearest one. */
 export function activeNav(path: string): string | undefined {
   if (path === "/") return "/";
-  const home: Record<string, string> = { "/stocks": "/market-analysis", "/discover": "/screener", "/nightly": "/reports", "/paper-results": "/portfolio" };
+  const home: Record<string, string> = { "/stocks": "/market-analysis", "/market-movers": "/market-analysis", "/screener": "/market-analysis", "/discover": "/market-analysis", "/nightly": "/reports", "/paper-results": "/portfolio" };
   const found = nav.find(([href]) => href !== "/" && (path === href || path.startsWith(href + "/")))?.[0];
   return found ?? Object.entries(home).find(([prefix]) => path === prefix || path.startsWith(prefix + "/"))?.[1] ?? "/tools";
 }
