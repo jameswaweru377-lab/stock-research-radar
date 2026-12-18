@@ -1,6 +1,8 @@
 name: Research - liquidity hunter test
-# Manual only. Pre-registered in docs/LIQUIDITY_HUNTER_TEST_PREREGISTRATION.md. Read-only data downloads; deploys nothing.
+# Scheduled and manual. Pre-registered in docs/LIQUIDITY_HUNTER_TEST_PREREGISTRATION.md. Read-only data downloads; deploys nothing.
 on:
+  schedule:
+    - cron: "17 6 * * 0"   # frozen rule, re-run on newly arrived data (see docs/CONTINUOUS_RESEARCH.md)
   workflow_dispatch:
 permissions:
   contents: read

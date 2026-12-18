@@ -1,15 +1,16 @@
 /** Results of our pre-registered tests, copied from docs/*_PREREGISTRATION.md. Each test was run once on fixed
  * rules; nothing here is a prediction. Update this file (and the docs) only when a new result is recorded. */
-export type Verdict = "supported" | "weak" | "none" | "fell-back";
+export type Verdict = "supported" | "weak" | "none" | "fell-back" | "queued";
 export type TrackRecordRow = { name: string; question: string; result: string; verdict: Verdict; sure: string; usedOnSite: string; next: string };
 
-export const trackRecordUpdated = "15 Dec 2026";
+export const trackRecordUpdated = "18 Dec 2026";
 
 export const verdictLabels: Record<Verdict, string> = {
   supported: "Supported",
   weak: "Weak or unproven",
   none: "No edge found",
   "fell-back": "Worked the other way",
+  queued: "Not tested yet",
 };
 
 export const trackRecord: TrackRecordRow[] = [
@@ -38,11 +39,23 @@ export const trackRecord: TrackRecordRow[] = [
   { name: "Small-stock jumps", question: "After a small stock jumps 20%+ in a day, does it keep going?",
     result: "No, it falls back. Next day −1.8% against similar stocks, 20 days later −8.7% (2022–2025); the same in 2026. The bigger the jump, the bigger the fall.",
     verdict: "fell-back", sure: "High: repeated in all three periods", usedOnSite: "Warning on Movers", next: "None scheduled." },
+  { name: "Insider cluster buys", question: "When three or more insiders buy their own company's shares within 30 days, does the stock beat the average stock?",
+    result: "Rule written down on 18 Dec 2026 in docs/INSIDER_CLUSTER_BUYS_PREREGISTRATION.md. Not run yet, so there is no result.",
+    verdict: "queued", sure: "None yet", usedOnSite: "Not used", next: "Test code still to be built; then monthly." },
+  { name: "After a big good results day", question: "After a $2B+ company jumps 10% or more on results day, does it keep beating SPY for the next 20 trading days?",
+    result: "Rule written down on 18 Dec 2026 in docs/POST_EARNINGS_DRIFT_PREREGISTRATION.md. Not run yet, so there is no result.",
+    verdict: "queued", sure: "None yet", usedOnSite: "Not used", next: "Test code still to be built; then monthly." },
+  { name: "New 52-week highs", question: "Do $2B+ stocks that close at a new 52-week high beat the average stock over the next 20 trading days?",
+    result: "Rule written down on 18 Dec 2026 in docs/NEW_52_WEEK_HIGHS_PREREGISTRATION.md. Not run yet, so there is no result.",
+    verdict: "queued", sure: "None yet", usedOnSite: "Not used", next: "Test code still to be built; then weekly." },
+  { name: "Ranked in calm and stressed markets", question: "Does the Ranked top 10% beat the average stock in both calm and stressed markets?",
+    result: "Rule written down on 18 Dec 2026 in docs/RANKED_CALM_VS_STRESSED_PREREGISTRATION.md. Not run yet, so there is no result.",
+    verdict: "queued", sure: "None yet", usedOnSite: "Not used", next: "Test code still to be built; then monthly." },
 ];
 
 export const trackRecordNotes = [
   "None of these is a prediction. They describe what a fixed rule did in the past on real US data, including delisted companies.",
   "Each test was written down before it was run and run once. A failure stays recorded as a failure.",
   "The months since December 2025 are the real test, because the rules were fixed before those months happened. There are only 11 of them so far.",
-  "The Ranked list is checked again on the 3rd of every month. This page is updated when a new result is recorded.",
+  "Most tests re-run on a schedule (weekly or monthly) on newly arrived data. The rules never change between runs, so each run adds evidence instead of tuning. The numbers on this page are still copied in by hand after a run.",
 ];

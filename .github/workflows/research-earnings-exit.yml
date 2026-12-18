@@ -1,6 +1,8 @@
 name: Research - sell Ranked stocks after bad results
-# Manual only. Pre-registered in docs/EARNINGS_DROP_EXIT_PREREGISTRATION.md. Read-only downloads; deploys nothing.
+# Scheduled and manual. Pre-registered in docs/EARNINGS_DROP_EXIT_PREREGISTRATION.md. Read-only downloads; deploys nothing.
 on:
+  schedule:
+    - cron: "17 7 5 * *"   # frozen rule, re-run on newly arrived data (see docs/CONTINUOUS_RESEARCH.md)
   workflow_dispatch:
 permissions:
   contents: read

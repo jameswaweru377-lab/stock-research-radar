@@ -1,6 +1,8 @@
 name: Research - Ranked v3 test
 # Pre-registered in docs/RANKED_V3_PREREGISTRATION.md. Read-only downloads; deploys nothing.
 on:
+  schedule:
+    - cron: "17 1 6 * *"   # frozen rule, re-run on newly arrived data (see docs/CONTINUOUS_RESEARCH.md)
   workflow_dispatch:
   push:
     branches: [research/ranked-v3]
