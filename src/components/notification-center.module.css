@@ -72,3 +72,18 @@
 .notices li:last-child { border-bottom: 0; }
 
 .empty { border: 0; background: var(--bg); }
+
+/* The inbox renders a body and optional action, not a separate icon column. */
+.notices li { grid-template-columns: minmax(0,1fr) auto; align-items: start; gap: .75rem; padding: .85rem 1rem; border-bottom: 1px solid var(--line); }
+.noticeBody { grid-column: 1; overflow-wrap: anywhere; }
+.noticeMeta { gap: .5rem; }
+.noticeMeta time { margin-inline-start: auto; font-size: .75rem; }
+.noticeBody h3 { margin: .35rem 0 .2rem; }
+.noticeBody > p { margin: 0; }
+.noticeLink { display: inline-flex; margin-top: .45rem; }
+.notices li[data-read="false"] { background: var(--accent-tint); }
+@media (max-width: 38rem) {
+  .notices li { grid-template-columns: minmax(0,1fr); padding: .75rem; }
+  .notices li > button { grid-column: 1; justify-self: start; }
+  .noticeMeta time { margin-inline-start: 0; }
+}
