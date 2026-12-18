@@ -218,7 +218,7 @@ export function MarketMovers({part="list",strong=[]}:{part?:"board"|"list";stron
   const [listView,setListView]=useState<"movers"|"active"|"volume"|"unusual"|"strong">("movers");
   const [showSpecial,setShowSpecial]=useState(false);
   const [showSuspect,setShowSuspect]=useState(false);
-  const [hideMultiplied,setHideMultiplied]=useState(true);
+  const hideMultiplied=true;
   const [reasonOnly,setReasonOnly]=useState(false);
   const afterHours=hours==="after-hours";
   const extendedView = hours === "extended";
@@ -285,7 +285,7 @@ export function MarketMovers({part="list",strong=[]}:{part?:"board"|"list";stron
   const shown=(rows:MarketMover[])=>rows.filter(visibleSecurity);
   const hiddenSuspect=[...shown(result?.gainers??[]),...shown(result?.losers??[])].filter(suspect);
   const clean=(rows:MarketMover[]|undefined)=>shown(rows??[]).filter(row=>!suspect(row)),wanted=(row:MarketMover)=>!hideMultiplied||!isMultipliedFund(row.name);
-  const allGainers=clean(result?.gainers),allLosers=clean(result?.losers),multiplied=[...allGainers,...allLosers].filter(row=>isMultipliedFund(row.name)).length;
+  const allGainers=clean(result?.gainers),allLosers=clean(result?.losers);
   const checked=[...allGainers.filter(wanted).slice(0,25),...allLosers.filter(wanted).slice(0,25)].map(row=>row.symbol);
   const whyTags=useWhyScan(checked,useWatchlist());
   const keep=(row:MarketMover)=>wanted(row)&&(!reasonOnly||hasReason(row,whyTags[row.symbol]));
@@ -305,7 +305,6 @@ export function MarketMovers({part="list",strong=[]}:{part?:"board"|"list";stron
       <div className="d-col" style={{gap:10}}><h2 className="d-h2">Who jumped and who fell</h2></div>
       <div className="d-row" style={{gap:8,alignItems:"center",flexWrap:"wrap"}}><div className="d-tabs" role="group" aria-label="Which hours">{([["today","Today"],["extended","Outside hours"],["after-hours","After hours"]] as const).map(([value,label])=><button key={value} type="button" aria-pressed={hours===value} onClick={()=>setHours(value)}>{label}</button>)}</div>
       <div className="mover-toggles" role="group" aria-label="What to show">
-      <button type="button" role="switch" aria-checked={hideMultiplied} onClick={()=>setHideMultiplied(on=>!on)} title="Funds built to move two or three times a stock in a day, or the opposite way"><i aria-hidden="true"/>Hide funds that multiply moves{multiplied>0&&<small>{multiplied}</small>}</button>
       <button type="button" role="switch" aria-checked={reasonOnly} onClick={()=>setReasonOnly(on=>!on)} title="Only moves with a news story or company filing we found"><i aria-hidden="true"/>Only with a known reason</button>
     </div>
       <MoversControls query={query} showSpecial={showSpecial} onQueryChange={setQuery} onShowSpecialChange={setShowSpecial} showSuspect={showSuspect} onShowSuspectChange={setShowSuspect} hideSearch/></div>
