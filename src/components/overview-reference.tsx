@@ -1,6 +1,8 @@
 "use client";
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { MoverSides } from "./market-movers";
 import { useCurrency } from "./currency";
 import { useWatchlist } from "../lib/use-watchlist";
 import { useSessionQuotes } from "./use-session-quotes";
@@ -17,7 +19,7 @@ import { upcomingEvents, scheduleChecked } from "../lib/copilot/events";
 import { businessKind, type BusinessKind } from "../lib/business-color";
 import { shortCompanyName } from "../lib/market/company-name";
 import type { MarketListing } from "../lib/market/listing-browser";
-import { strongButDownReason, strongWindowReason, strongWindows, windowFalls, type StrongButDownRow, type StrongWindowKey, type StrongWindowRow } from "../lib/market/strong-but-down";
+import { strongButDownReason, strongWindowReason, strongWindows, windowFalls, type StrongButDownRow, type StrongDayRow, type StrongWindowKey, type StrongWindowRow } from "../lib/market/strong-but-down";
 import type { MarketBreadth } from "../lib/market/listing-snapshot";
 import type { StudioSnapshot } from "../lib/studio/types";
 import type { PaperSummary, TopRanked } from "./studio-dashboard";
@@ -54,10 +56,17 @@ function Hero({ now, spy, breadth }: { now: Date; spy: Session; breadth?: Market
 }
 
 function Watchlist() {
-  const symbols = useWatchlist(), shown = symbols.slice(0, 4), quotes = useSessionQuotes(shown), closes = useCloses(shown), companies = useCompanyNames(shown);
+  const symbols = useWatchlist(), quotes = useSessionQuotes(symbols.slice(0, 100));
+  const moved = symbols.filter(symbol => quotes[symbol]?.changePercent != null);
+  const change = (symbol: string) => quotes[symbol]!.changePercent!;
+  const lost = moved.filter(symbol => change(symbol) < 0).sort((a, b) => change(a) - change(b)).slice(0, 4);
+  const gained = moved.filter(symbol => change(symbol) > 0).sort((a, b) => change(b) - change(a)).slice(0, 4);
+  const shown = [...lost, ...gained], closes = useCloses(shown), companies = useCompanyNames(shown);
+  const group = (title: string, list: string[], none: string) => <div className={styles.heatGroup}><h3>{title}</h3>
+    {list.length ? <div className={styles.heatTiles}>{list.map(symbol => <StockTile key={symbol} heat symbol={symbol} name={companies[symbol]?.name} group={companies[symbol]?.sector ?? undefined} quote={quotes[symbol]} closes={closes[symbol]}/>)}</div> : <p className="d-note">{none}</p>}</div>;
   return <section className="d-col" aria-labelledby="home-watchlist">
-    <div className="d-between"><h2 id="home-watchlist" className="d-h2">Your watchlist</h2><Link className="d-link" href="/watchlist">{symbols.length > 4 ? `See all ${symbols.length}` : "Open watchlist"}</Link></div>
-    {shown.length ? <div className={"d-row " + styles.tiles}>{shown.map(symbol => <StockTile key={symbol} symbol={symbol} name={companies[symbol]?.name} group={companies[symbol]?.sector ?? undefined} quote={quotes[symbol]} closes={closes[symbol]}/>)}</div>
+    <div className="d-between"><h2 id="home-watchlist" className="d-h2">Your watchlist</h2><Link className="d-link" href="/watchlist">{symbols.length > 8 ? `See all ${symbols.length}` : "Open watchlist"}</Link></div>
+    {symbols.length ? <div className={styles.heatPair}>{group("Lost most", lost, "None of your saved stocks is down.")}{group("Gained most", gained, "None of your saved stocks is up.")}</div>
       : <div className={"d-block " + styles.empty}><p>Save the stocks you want to follow and they will show here.</p><Link className="d-btn" href="/screener">Find a stock</Link></div>}
   </section>;
 }
@@ -108,6 +117,18 @@ function ComingUp({ now }: { now: Date }) {
 }
 
 /** Top of the Strong but down list. A stock whose score is paused for a news check says so. */
+/** The five Strong companies that fell most and the five that rose most in the last full session, as stairs. */
+function StrongStairs({ day }: { day?: { up: StrongDayRow[]; down: StrongDayRow[] } }) {
+  const router = useRouter();
+  if (!day || (!day.up.length && !day.down.length)) return null;
+  const asMovers = (list: StrongDayRow[]) => list.map(row => ({ symbol: row.symbol, name: row.name, exchange: "", price: row.price, change: 0, percentChange: row.percentChange, volume: 0, turnover: null, splitAdjusted: false }));
+  return <section className="d-col" aria-labelledby="home-strong-stairs">
+    <div className="d-between"><h2 id="home-strong-stairs" className="d-h2">Strong companies: who fell, who rose</h2><Link className="d-link" href="/ranked?view=down">Strong but down list</Link></div>
+    <MoverSides gainers={asMovers(day.up)} losers={asMovers(day.down)} hideWhy limit={5} titles={["Strong but down", "Strong but up"]} onSelect={symbol => router.push("/stocks/" + encodeURIComponent(symbol))}/>
+    <p className="d-note">Big, profitable companies (worth $10B or more, sales not shrinking), last full session. Something to research, not a signal to buy.</p>
+  </section>;
+}
+
 function StrongDown({ rows, windows, snapshot }: { rows: StrongButDownRow[]; windows: StrongWindowRow[]; snapshot: StudioSnapshot | null }) {
   const [view, setView] = useState<"high" | StrongWindowKey>("high");
   if (!rows.length && !windows.length) return null;
@@ -155,10 +176,11 @@ function PracticeTrades({ ledger }: { ledger?: Portfolio | null }) {
     <ul>{fills.slice(-5).reverse().map((event, i) => event.kind === "fill" && <li key={i}>{event.order.side === "buy" ? "Bought" : "Sold"} {event.order.quantity} {event.order.symbol} at {format(event.order.priceCents / 100)}, {nairobi(event.at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</li>)}</ul></details>;
 }
 
-export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, breadth, topRanked = [], strongDown = [], strongWindows: windows = [], initialTime }: { strongWindows?: StrongWindowRow[]; strongDown?: StrongButDownRow[]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; topRanked?: TopRanked[]; initialTime: number }) {
+export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, breadth, topRanked = [], strongDown = [], strongWindows: windows = [], strongDay, initialTime }: { strongWindows?: StrongWindowRow[]; strongDay?: { up: StrongDayRow[]; down: StrongDayRow[] }; strongDown?: StrongButDownRow[]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; topRanked?: TopRanked[]; initialTime: number }) {
   const now = new Date(useSyncExternalStore(subscribe, clock, () => initialTime));
   return <div className="d-stack" data-overview-reference>
     <Hero now={now} spy={benchmarkClose} breadth={breadth}/>
+    <StrongStairs day={strongDay}/>
     <Watchlist/>
     <Interesting/>
     <StrongDown rows={strongDown} windows={windows} snapshot={snapshot}/>

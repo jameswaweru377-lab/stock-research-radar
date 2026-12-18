@@ -56,7 +56,13 @@ export function windowFalls(rows:readonly StrongWindowRow[],key:StrongWindowKey,
  const min=strongWindows.find(w=>w.key===key)!.minFall;
  return rows.filter(r=>r[key]!==null&&r[key]!<=-min).sort((a,b)=>a[key]!-b[key]!||a.symbol.localeCompare(b.symbol)).slice(0,limit);
 }
-export type StrongSetFile={version:1;session:string;generatedAt:string;symbols:string[];rows?:StrongWindowRow[]};
+/** A Strong company's move over the last full session. */
+export type StrongDayRow={symbol:string;name:string;price:number;percentChange:number};
+/** The five biggest risers and the five biggest fallers among Strong companies. */
+export const strongDay=(rows:readonly StrongDayRow[],limit=5)=>({
+ up:rows.filter(r=>r.percentChange>0).sort((a,b)=>b.percentChange-a.percentChange||a.symbol.localeCompare(b.symbol)).slice(0,limit),
+ down:rows.filter(r=>r.percentChange<0).sort((a,b)=>a.percentChange-b.percentChange||a.symbol.localeCompare(b.symbol)).slice(0,limit)});
+export type StrongSetFile={version:1;session:string;generatedAt:string;symbols:string[];rows?:StrongWindowRow[];day?:ReturnType<typeof strongDay>};
 export const strongFallPct=5;
 
 /** Best Ranked score first; ties go to the bigger drop. */
