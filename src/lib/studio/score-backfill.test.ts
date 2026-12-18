@@ -153,6 +153,11 @@ describe("backfill-only gap fillers keep the as-of rule", () => {
     g.StockholdersEquity = { units: { USD: [{ end: "2020-12-31", val: -20, form: "10-K", filed: "2021-02-15" }] } };
     expect(usd(patchFacts(f).payload)["us-gaap"].Liabilities.units.USD[0].val).toBe(220);
   });
+  it("does not touch share counts when a cover-page total exists", () => {
+    const f = base();
+    usd(f)["us-gaap"].WeightedAverageNumberOfDilutedSharesOutstanding = { units: { shares: [{ start: "2020-01-01", end: "2020-12-31", val: 7, form: "10-K", filed: "2021-02-15" }] } };
+    expect(patchFacts(f).derived).not.toContain("shares");
+  });
   it("leaves complete data untouched and does not change its input", () => {
     const f = base(); const before = JSON.stringify(f);
     expect(patchFacts(f).derived).toEqual([]);
