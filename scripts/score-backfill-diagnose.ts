@@ -2,6 +2,8 @@
 import { createSecClient } from "../src/lib/sec/client";
 import { extractFinancialFactHistory, findSecTicker, normalizeCik } from "../src/lib/sec/normalize";
 import type { SecCompanyFactsPayload } from "../src/lib/sec/types";
+import { patchFacts } from "../src/lib/studio/score-backfill-patch";
+import { assessFundamentals } from "../src/lib/studio/fundamentals";
 
 const agent = process.env.SEC_USER_AGENT;
 if (!agent) throw Error("SEC_USER_AGENT missing");
@@ -30,7 +32,18 @@ for (const s of symbols) {
       const last = [...obs].sort((a, b) => (b.end ?? "").localeCompare(a.end ?? ""))[0];
       return `${tag}: n=${obs.length} 10-K=${annual.length} latestEnd=${last?.end} latestFiled=${last?.filed}`;
     })).filter(l => /latestEnd=(2019|202)/.test(l));
-    console.log(` ${group}:`, rows.length ? "\n   " + rows.slice(0, 8).join("\n   ") : "none with data since 2019");
+    console.log(` ${group}:`, rows.length ? "\n   " + rows.slice(0, 14).join("\n   ") : "none with data since 2019");
+  }
+  // What the scorer sees at sample dates, after the backfill-only patch.
+  const patched = patchFacts(payload).payload;
+  for (const d of (process.env.DIAG_ASOF ?? "").split(",").filter(Boolean)) {
+    const asOf = new Date(d + "T23:59:59Z");
+    const h = extractFinancialFactHistory(patched, 20, asOf, { revenue: 40, netIncome: 40, dilutedEps: 40 });
+    const f = assessFundamentals(s, { status: "ok", source: "x", symbol: s, company: s, cik, retrievedAt: asOf.toISOString(), facts: [], history: h, ratios: [], filings: [] }, 100, asOf);
+    console.log(` as of ${d}: status=${f.status} fin=${f.financialScore} growth=${f.growthScore} pe=${f.pe} cov=${f.coverage}`);
+    for (const c of f.cautions) if (/unavailable|unassessed|missing/i.test(c)) console.log("   caution:", c.slice(0, 150));
+    for (const m of ["revenue", "netIncome", "operatingCashFlow", "capitalExpenditures", "totalLiabilities"])
+      console.log(`   ${m}:`, (h[m] ?? []).filter(r => r.form.startsWith("10-K")).slice(0, 3).map(r => `${r.tag.slice(0, 22)} ${r.start ?? ""}..${r.end} filed ${r.filed} ${r.value}`).join(" | ") || "none");
   }
   const dei = ((payload.facts as Record<string, Record<string, { units?: Record<string, Obs[]> }>>).dei?.EntityCommonStockSharesOutstanding?.units?.shares ?? []).slice(-6);
   console.log(" dei shares (last 6):", dei.map(o => `${o.end}/${o.filed}/${o.form}/${o.val}`).join(" | "));

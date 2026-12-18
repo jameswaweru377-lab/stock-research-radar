@@ -11,6 +11,9 @@ on:
       symbols:
         description: "Diagnose only: comma-separated tickers"
         default: "NVDA,AMD,AMZN,WMT,META,JPM"
+      asof:
+        description: "Diagnose only: comma-separated score dates to explain"
+        default: ""
       publish:
         description: "Write the result to R2"
         type: boolean
@@ -40,6 +43,7 @@ jobs:
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
           DIAG_SYMBOLS: ${{ inputs.symbols }}
+          DIAG_ASOF: ${{ inputs.asof }}
         run: |
           npx --no-install esbuild scripts/score-backfill-diagnose.ts --bundle --platform=node --format=esm --target=node22 --packages=external --alias:next/cache=next/cache.js --outfile=research-output/diagnose.mjs --log-level=warning
           node research-output/diagnose.mjs
