@@ -5,7 +5,8 @@ on:
     - cron: "17 1 7 * *"   # frozen rule, re-run on newly arrived data (see docs/CONTINUOUS_RESEARCH.md)
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
 concurrency:
   group: research-insider-cluster
   cancel-in-progress: false
@@ -28,6 +29,12 @@ jobs:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
         run: python -m quant.phase8_events --test insider --cache cache --out research-output
+      - name: Update the card
+        if: success()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m quant.record_result research-output/phase8-insider.json --test insider && scripts/open-result-pr.sh insider
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

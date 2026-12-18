@@ -1,0 +1,9 @@
+{
+ "After a big good results day": {
+  "result": "Run on 2026-12-18. 2022–2025: 1,446 jumps, behind SPY by about 0.4% a month (t −0.7, before costs). Since Jan 2026 (11 months, 506 jumps): behind SPY by about 1.1% a month (t −1.1, before costs). The pass bar was not met, so there is no edge here.",
+  "verdict": "none",
+  "sure": "No edge found (t −0.7 in test, −1.1 forward)",
+  "next": "Monthly on the 8th; only new months are added.",
+  "recordedAt": "2026-12-18"
+ }
+}

@@ -21,3 +21,9 @@ it("every row says what the confidence means and when it is checked next", () =>
     expect(row.next.length).toBeGreaterThan(0);
   }
 });
+
+it("shows the automatic drift-test result on its card", () => {
+  const row = trackRecord.find(r => r.name === "After a big good results day");
+  expect(row?.result).toContain("1,446 jumps");
+  expect(row?.verdict).toBe("none");
+});

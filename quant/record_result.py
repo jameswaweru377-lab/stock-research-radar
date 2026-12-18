@@ -1,0 +1,61 @@
+"""Turn a finished event-test report (phase8-drift/highs/insider.json) into the card text on the Reports page.
+Writes src/data/track-results.json, which src/lib/track-record.ts lays over its hand-written rows.
+Fixed wording from the numbers only; nothing is invented. Other test types are added by giving them a TESTS entry."""
+import argparse, json, os
+
+TESTS = {  # test -> (card name, what an event is, what it is compared with, next-run label)
+    "drift": ("After a big good results day", "jumps", "SPY", "Monthly on the 8th; only new months are added."),
+    "highs": ("New 52-week highs", "new highs", "the average stock", "Weekly on Sunday; only new days are added."),
+    "insider": ("Insider cluster buys", "cluster buys", "the average stock", "Monthly on the 7th; only new months are added."),
+}
+SURE = {"none": "No edge found", "weak": "Passed in test, forward not yet sure", "supported": "Yes, test and forward", "fell-back": "Worked the other way"}
+VERDICT = {"none": "The pass bar was not met, so there is no edge here.", "weak": "It passed in the test years but is not yet sure on new months.",
+           "supported": "It passed in the test years and on new months.", "fell-back": "It did worse than the benchmark in both periods."}
+
+
+def num(x):
+    return f"{abs(x):.1f}".replace("-", "") if x is not None else "?"
+
+
+def t_text(t):
+    return "?" if t is None else (f"−{abs(t):.1f}" if t < 0 else f"{t:.1f}")
+
+
+def part(period, things, bench):
+    m = period["monthly"]
+    if m["mean"] is None:
+        return "too few months to measure"
+    side = "ahead of" if m["mean"] > 0 else "behind"
+    return f"{side} {bench} by about {num(m['mean'] * 100)}% a month (t {t_text(m['t'])}, before costs)"
+
+
+def card(test, report):
+    name, things, bench, nxt = TESTS[test]
+    s, status = report["summary"], report["status"]
+    t, f = s["test"], s["forward"]
+    result = (f"Run on {report['run_date']}. 2022–2025: {t['events']:,} {things}, {part(t, things, bench)}. "
+              f"Since Jan 2026 ({f['months']} months, {f['events']:,} {things}): {part(f, things, bench)}. {VERDICT[status]}")
+    ft, tt = f["monthly"]["t"], t["monthly"]["t"]
+    return name, {"result": result, "verdict": status, "sure": f"{SURE[status]} (t {t_text(tt)} in test, {t_text(ft)} forward)", "next": nxt, "recordedAt": report["run_date"]}
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("report")
+    p.add_argument("--test", required=True, choices=sorted(TESTS))
+    p.add_argument("--out", default="src/data/track-results.json")
+    a = p.parse_args()
+    with open(a.report) as h:
+        name, row = card(a.test, json.load(h))
+    saved = {}
+    if os.path.exists(a.out):
+        with open(a.out) as h:
+            saved = json.load(h)
+    saved[name] = row
+    with open(a.out, "w") as h:
+        json.dump(saved, h, indent=1, ensure_ascii=False)
+        h.write("\n")
+
+
+if __name__ == "__main__":
+    main()
