@@ -31,7 +31,8 @@ export function deriveMarketResearch(performance:PerformanceEvidence, sample:Per
  return {...base,regime,breadth,summary:`SPY: ${explanation} One-month price return ${pct(returns['1m'])}, annualized recent volatility ${volatility.toFixed(1)}%.${breadth===null?'':` ${breadth}% of ${comparable.length} comparable tracked profiles are above their 50-day average.`} This is a proxy and a small research sample, not whole-market breadth.`};
 }
 function ageMins(stamp:string|null,now:Date){return stamp?(now.getTime()-Date.parse(stamp))/60000:Infinity;}
-export function deriveCompanyResearch(profile:Profile, performance:PerformanceEvidence, fundamentals:FundamentalEvidence, news:NewsEvidence, market:MarketResearch,now=new Date()):CompanyResearch {
+// newsGate=false is only for the labelled point-in-time backfill: past news freshness cannot be rebuilt honestly.
+export function deriveCompanyResearch(profile:Profile, performance:PerformanceEvidence, fundamentals:FundamentalEvidence, news:NewsEvidence, market:MarketResearch,now=new Date(),newsGate=true):CompanyResearch {
  const bank=/^financials$/i.test(profile.sector)&&/bank/i.test(profile.industry);
  if(bank) fundamentals={...fundamentals,financialHealth:'Unassessed',financialScore:null, status:fundamentals.status==='unavailable'?'unavailable':'partial',reasons:fundamentals.reasons.filter(r=>!r.startsWith('Financial health is a provisional')),cautions:[...fundamentals.cautions,'Bank balance sheets and cash flows need a sector-specific rubric (capital, funding and credit quality); industrial financial-health scoring is withheld.']};
  const reasons=[...fundamentals.reasons]; const cautions=[...fundamentals.cautions];
@@ -50,7 +51,7 @@ export function deriveCompanyResearch(profile:Profile, performance:PerformanceEv
  if(material.length||official.status==='review'||official.status==='stale')return {...profile,performance,fundamentals,status:'under-review',score:null,reasons,cautions};
  if(official.status==='invalid'){cautions.unshift('SEC issuer review metadata is inconsistent; the source needs verification. Ranking withheld.');return {...profile,performance,fundamentals,status:'insufficient',score:null,reasons,cautions};}
  const age=ageMins(news.retrievedAt,now);
- const newsCurrent=news.status==='ok'&&hasNewsCoverage(news,profile.symbol,!!profile.discovery)&&Number.isFinite(age)&&age>=-1&&age<=15;
+ const newsCurrent=!newsGate||news.status==='ok'&&hasNewsCoverage(news,profile.symbol,!!profile.discovery)&&Number.isFinite(age)&&age>=-1&&age<=15;
  if(!newsCurrent)cautions.push('Current provider news evidence is unavailable; ranking is withheld rather than assuming no material events.');
  if(!matched||!num(annual)||!num(benchmark)||!num(performance.volatility)||!num(market.performance.volatility)||market.performance.volatility<=0)cautions.push('Comparable current historical price, risk, or benchmark evidence is incomplete.');
  if(fundamentals.status!=='ok'||!scoreValue(fundamentals.financialScore)||!scoreValue(fundamentals.growthScore)||!scoreValue(fundamentals.valuationScore))cautions.push('Financial health, growth or valuation evidence is incomplete; no overall score is assigned.');

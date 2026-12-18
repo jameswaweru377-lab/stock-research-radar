@@ -210,7 +210,7 @@ function captureCoverage(archives:ScoreArchive[]):CaptureCoverage {
   };
 }
 /** An evidence-coverage threshold, not a test of investment performance. */
-export function meetsScoreCoverage(h:Pick<ScoreHorizonResult,"count"|"distinctCaptureSessions"|"distinctSymbols"|"bands">):boolean {
+export function meetsScoreCoverage(h:Pick<ScoreHorizonResult,"count"|"distinctCaptureSessions"|"distinctSymbols">&{bands:readonly {count:number}[]}):boolean {
   return h.count>=SCORE_COVERAGE_TARGETS.measured && h.distinctCaptureSessions>=SCORE_COVERAGE_TARGETS.captureSessions &&
     h.distinctSymbols>=SCORE_COVERAGE_TARGETS.symbols && h.bands[2].count>=SCORE_COVERAGE_TARGETS.highBand &&
     h.bands[0].count+h.bands[1].count>=SCORE_COVERAGE_TARGETS.lowerBands;
