@@ -3,7 +3,7 @@
 export type Verdict = "supported" | "weak" | "none" | "fell-back" | "queued";
 export type TrackRecordRow = { name: string; question: string; result: string; verdict: Verdict; sure: string; usedOnSite: string; next: string };
 
-export const trackRecordUpdated = "18 Dec 2026";
+export const trackRecordUpdated = "19 Dec 2026";
 
 export const verdictLabels: Record<Verdict, string> = {
   supported: "Supported",
@@ -43,8 +43,8 @@ export const trackRecord: TrackRecordRow[] = [
     result: "Rule written down on 18 Dec 2026 in docs/INSIDER_CLUSTER_BUYS_PREREGISTRATION.md. Test code is in place and scheduled; no run has finished yet, so there is no result.",
     verdict: "queued", sure: "None yet", usedOnSite: "Not used", next: "First scheduled run, then monthly." },
   { name: "After a big good results day", question: "After a $2B+ company jumps 10% or more on results day, does it keep beating SPY for the next 20 trading days?",
-    result: "Rule written down on 18 Dec 2026 in docs/POST_EARNINGS_DRIFT_PREREGISTRATION.md. Test code is in place and scheduled; no run has finished yet, so there is no result.",
-    verdict: "queued", sure: "None yet", usedOnSite: "Not used", next: "First scheduled run, then monthly." },
+    result: "Run once on 18 Dec 2026. 2022–2025: 1,446 jumps, behind SPY by about 0.4% a month (t −0.7, before costs). Since Jan 2026 (11 months, 506 jumps): behind by about 1.1% a month (t −1.1). The pass bar was not met in either period, so there is no edge here.",
+    verdict: "none", sure: "No edge found (t −0.7 in test, −1.1 forward)", usedOnSite: "Not used", next: "Monthly on the 8th; only new months are added." },
   { name: "New 52-week highs", question: "Do $2B+ stocks that close at a new 52-week high beat the average stock over the next 20 trading days?",
     result: "Rule written down on 18 Dec 2026 in docs/NEW_52_WEEK_HIGHS_PREREGISTRATION.md. Test code is in place and scheduled; no run has finished yet, so there is no result.",
     verdict: "queued", sure: "None yet", usedOnSite: "Not used", next: "First scheduled run (Sunday), then weekly." },
