@@ -8,6 +8,8 @@ export type OutcomeRow = [string, string, number, number, number];
 export type BackfillFile = {
   version: 1; model: "durable-v2.2-pit"; reconstructed: true; generatedAt: string; priceSource: string;
   sessions: Session[]; outcomes: Record<string, OutcomeRow[]>;
+  /** Symbols whose missing SEC figures were filled in from the same filing (see score-backfill-patch.ts). */
+  derivations?: Record<string, string[]>;
 };
 const BANDS = ["0-49", "50-74", "75-100"] as const;
 const bandOf = (n: number) => n >= 75 ? "75-100" : n >= 50 ? "50-74" : "0-49";
@@ -45,6 +47,7 @@ function validRow(r: unknown): r is OutcomeRow {
 
 export type BackfillSummary = {
   model: "durable-v2.2-pit"; reconstructed: true; generatedAt: string; priceSource: string;
+  derivations: Record<string, string[]>;
   firstSession: string | null; lastSession: string | null; sessions: number; scored: number; unscored: number;
   horizons: { sessions: number; count: number; distinctCaptureSessions: number; distinctSymbols: number; meanExcessReturn: number | null; coverageMet: boolean;
     bands: { band: string; count: number; meanReturn: number | null; meanBenchmarkReturn: number | null; meanExcessReturn: number | null; positiveExcessCount: number }[] }[];
@@ -69,7 +72,9 @@ export function summarizeBackfill(file: unknown): BackfillSummary | null {
     return { sessions: h, ...counted, meanExcessReturn: mean(rows.map(r => r[3] - r[4])), coverageMet: meetsScoreCoverage(counted) };
   });
   if (horizons.some(h => h === null)) return null;
+  const kinds = ["capex", "revenueConflict", "liabilities", "shares", "netIncome"];
+  const derivations = Object.fromEntries(Object.entries(f.derivations ?? {}).filter(([k, v]) => /^[A-Z.]{1,6}$/.test(k) && Array.isArray(v) && v.every(x => kinds.includes(x))));
   const dates = [...known].sort();
-  return { model: f.model, reconstructed: true, generatedAt: f.generatedAt, priceSource: f.priceSource, firstSession: dates[0] ?? null, lastSession: dates.at(-1) ?? null,
+  return { model: f.model, reconstructed: true, generatedAt: f.generatedAt, priceSource: f.priceSource, derivations, firstSession: dates[0] ?? null, lastSession: dates.at(-1) ?? null,
     sessions: dates.length, scored: all.filter(c => c.score !== null).length, unscored: all.filter(c => c.score === null).length, horizons: horizons as BackfillSummary["horizons"] };
 }
