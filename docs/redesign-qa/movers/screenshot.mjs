@@ -27,7 +27,7 @@ try{
   await look.waitFor();
   await page.locator(".radar-chart-svg").waitFor();
   await page.getByRole("button",{name:"Preview MU chart"}).waitFor();
-  for(const [side,count] of [["Falling",2],["Rising",3]])assert.equal(await page.getByRole("region",{name:side,exact:true}).getByRole("button").count(),count,side+" side must list its movers");
+  for(const side of ["Falling","Rising"])assert.equal(await page.getByRole("region",{name:side,exact:true}).count(),0,side+" bars now live on Markets, not on the movers page");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Page must not overflow viewport");
   await page.evaluate(()=>{const label=document.createElement("div");label.textContent="SYNTHETIC QA FIXTURE";label.style.cssText="position:fixed;bottom:5px;left:8px;z-index:1000;background:#111;color:white;padding:3px;font:11px sans-serif";document.body.append(label);});
   await page.screenshot({path:out+"/"+viewport.width+"x"+viewport.height+".png",fullPage:true});
