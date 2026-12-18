@@ -29,6 +29,12 @@
   "ai": {
     "binding": "AI"
   },
+  "r2_buckets": [
+    {
+      "binding": "RESEARCH_ARCHIVE",
+      "bucket_name": "radar-market-listings"
+    }
+  ],
   "triggers": {
     "crons": [
       "*/15 * * * *"

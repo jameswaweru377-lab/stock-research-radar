@@ -21,3 +21,14 @@ it("keeps AI at existing due time, does not retry failed jobs, rejects failed re
  const g=vi.fn().mockResolvedValueOnce(Response.json({status:"ready",version:1})).mockResolvedValueOnce(new Response("",{status:503}));
  await expect(runScheduled(tick("2026-12-07T13:00:00Z"),env,g,log)).rejects.toThrow("luna");expect(g).toHaveBeenCalledTimes(2);
 });
+
+import {dailyScoreCapture} from "./scheduled.mjs";
+it("asks the site to save the day's scores only at 07:00 and 13:00 UTC",async()=>{
+ const fetch=vi.fn(async()=>new Response("{}"));
+ const env={WORKER_SELF_REFERENCE:{fetch}};
+ const at=t=>({cron:"*/15 * * * *",scheduledTime:Date.parse(t)});
+ expect((await dailyScoreCapture(at("2026-12-18T07:15:00Z"),env)).status).toBe("skipped");
+ expect((await dailyScoreCapture(at("2026-12-18T07:00:00Z"),env)).status).toBe("requested");
+ expect((await dailyScoreCapture(at("2026-12-18T07:00:00Z"),{})).status).toBe("skipped");
+ expect(fetch).toHaveBeenCalledTimes(1);
+});
