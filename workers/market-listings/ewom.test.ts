@@ -1,5 +1,5 @@
 import {expect,it} from "vitest";
-import {ewomFor,ewomList,type EwomFile} from "./ewom";
+import {ewomFor,ewomList,listFromStore,type EwomFile} from "./ewom";
 const file:EwomFile={version:1,asof:"2026-11-30",month:"2026-11",generatedAt:"",stocks:3,tier:"Supported by our data",test:{},signalLabels:{},forward:{},
  rows:{AAA:{score:40,focused:null,industry:"Banking",signals:{}},BBB:{score:90,focused:null,industry:"Retail",signals:{}},CCC:{score:null,focused:null,industry:"Retail",signals:{}}}};
 it("lists ranked stocks best first with names and last close, skipping unranked",()=>{
@@ -12,4 +12,26 @@ it("lists ranked stocks best first with names and last close, skipping unranked"
 it("returns one stock's row without the others",()=>{
  const one=ewomFor(file,"AAA") as Record<string,unknown>;
  expect(one.row).toMatchObject({score:40});expect(one.rows).toBeUndefined();
+});
+
+function fakeBucket(){
+ const files=new Map<string,{bytes:Uint8Array;meta:Record<string,string>}>();
+ return {files,
+  head:async(k:string)=>{const f=files.get(k);return f?{etag:"e",size:f.bytes.length,customMetadata:f.meta}:null},
+  get:async(k:string)=>{const f=files.get(k);return f?{etag:"e",size:f.bytes.length,arrayBuffer:async()=>f.bytes.buffer.slice(0) as ArrayBuffer}:null},
+  put:async(k:string,bytes:Uint8Array,o:{customMetadata:Record<string,string>})=>{files.set(k,{bytes,meta:o.customMetadata});return {etag:"e",size:bytes.length}}};
+}
+it("rebuilds the list once, then reads the saved copy while its inputs are unchanged",async()=>{
+ const bucket=fakeBucket();let builds=0;
+ const build=async()=>{builds++;return {session:"2026-12-17",rows:[1]}};
+ await listFromStore(bucket,"a",build);
+ expect(await listFromStore(bucket,"a",build)).toEqual({session:"2026-12-17",rows:[1]});
+ expect(builds).toBe(1);
+ await listFromStore(bucket,"b",build); // an input changed
+ expect(builds).toBe(2);
+});
+it("does not save a list that has no catalog behind it",async()=>{
+ const bucket=fakeBucket();
+ await listFromStore(bucket,"a",async()=>({session:null,rows:[]}));
+ expect(bucket.files.size).toBe(0);
 });

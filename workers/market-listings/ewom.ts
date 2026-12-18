@@ -1,5 +1,5 @@
 import type {SnapshotBucket} from "./store";
-import {readRegularCatalog} from "./store";
+import {readHead,readRegularCatalog} from "./store";
 import type {SinceFile,SinceRow} from "../../src/lib/market/ewom-since";
 import {readSince} from "./ewom-since";
 
@@ -44,12 +44,28 @@ export function ewomList(file:EwomFile,catalog:{session:string;rows:{symbol:stri
 }
 
 let listCache:{at:number;etag:string;since:string|null;data:ReturnType<typeof ewomList>}|null=null;
-/** Cached for 15 minutes per published file: joining with the full catalog is the expensive part. */
+const listKey="ewom/list-v1.json";
+/** Shared by every server copy: the finished list is saved in R2 under a stamp of its inputs, so a copy with an empty
+ * memory reads it back instead of rebuilding it (the rebuild joins the whole catalog and takes about a second). */
+export async function listFromStore<T extends {session:string|null}>(bucket:SnapshotBucket,stamp:string,build:()=>Promise<T>):Promise<T>{
+ const head=await bucket.head(listKey).catch(()=>null);
+ if(head&&head.size>1&&head.size<=16*1024*1024&&head.customMetadata?.stamp===stamp){
+  const body=await bucket.get(listKey,{range:{offset:0,length:head.size},onlyIf:{etagMatches:head.etag}}).catch(()=>null);
+  const saved=body?.arrayBuffer?await body.arrayBuffer().then(b=>JSON.parse(new TextDecoder().decode(b)) as T).catch(()=>null):null;
+  if(saved)return saved;
+ }
+ const data=await build();
+ // Only a list joined with a real catalog is worth keeping; losing a write race is harmless.
+ if(data.session)await bucket.put(listKey,new TextEncoder().encode(JSON.stringify(data)),{customMetadata:{stamp},onlyIf:head?{etagMatches:head.etag}:{etagDoesNotMatch:"*"}}).catch(()=>null);
+ return data;
+}
+/** Cached for 15 minutes in memory per published file, and shared across server copies through R2. */
 export async function readEwomList(bucket:SnapshotBucket,now=Date.now()){
  const file=await readEwom(bucket);if(!file)return null;
  const etag=cached?.etag??"";
  const since=await readSince(bucket);
  if(listCache&&listCache.etag===etag&&listCache.since===(since?.updatedAt??null)&&now-listCache.at<15*60000)return listCache.data;
- const data=ewomList(file,await readRegularCatalog(bucket).catch(()=>null),since);
+ const stamp=[etag,since?.updatedAt??"",(await readHead(bucket).catch(()=>null))?.etag??""].join("|");
+ const data=await listFromStore(bucket,stamp,async()=>ewomList(file,await readRegularCatalog(bucket).catch(()=>null),since));
  listCache={at:now,etag,since:since?.updatedAt??null,data};return data;
 }
