@@ -14,6 +14,9 @@ on:
       asof:
         description: "Diagnose only: comma-separated score dates to explain"
         default: ""
+      raw:
+        description: "Diagnose only: comma-separated us-gaap tags whose 10-K rows to list"
+        default: ""
       publish:
         description: "Write the result to R2"
         type: boolean
@@ -44,6 +47,7 @@ jobs:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
           DIAG_SYMBOLS: ${{ inputs.symbols }}
           DIAG_ASOF: ${{ inputs.asof }}
+          DIAG_RAW: ${{ inputs.raw }}
         run: |
           npx --no-install esbuild scripts/score-backfill-diagnose.ts --bundle --platform=node --format=esm --target=node22 --packages=external --alias:next/cache=next/cache.js --outfile=research-output/diagnose.mjs --log-level=warning
           node research-output/diagnose.mjs
