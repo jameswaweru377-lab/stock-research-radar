@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { MarketsTabs } from "@/components/markets-tabs";
 import { FullResearchShortlist } from "@/components/studio-dashboard";
 import { marketSessionOpen } from "@/lib/studio/market-session";
 import { getPreset, parseMarketQuery, presets } from "@/lib/studio/market-screener";
@@ -43,6 +44,7 @@ export default async function ScreenerPage({ searchParams }: { searchParams: Pro
   const snapshot = await readListingScreen(parseMarketQuery(Object.fromEntries(new URLSearchParams(full.split("?")[1]))));
   const rows = snapshot?.table.rows.slice(0, 10) ?? [], total = snapshot?.table.total ?? null;
   return <div className="d-stack">
+    <MarketsTabs current="/screener"/>
     <ScreenSentence sentence={sentence} order={order} total={total} fullHref={full} customHref={full + "&custom=1"}/>
     <section className="d-col" aria-labelledby="matches"><div className="d-between" style={{ alignItems: "center" }}><h2 id="matches" className="d-h2">{total === null ? "Results are being prepared" : total === 1 ? "1 company matches" : total.toLocaleString("en-US") + " companies match"}</h2>
       <nav className="d-tabs" aria-label="Order">{(Object.keys(orders) as Order[]).map(key => <Link key={key} prefetch={false} scroll={false} href={"/screener?" + new URLSearchParams({ ...sentence, order: key })} aria-current={key === order ? "page" : undefined}>{orders[key].label}</Link>)}</nav></div>

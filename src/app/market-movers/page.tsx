@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { MarketsTabs } from "@/components/markets-tabs";
 import { MarketMovers } from "@/components/market-movers";
 import { readStrongButDown } from "@/lib/market/listing-snapshot.server";
 import { getEarningsCalendar } from "@/lib/calendar/provider";
@@ -21,6 +22,7 @@ export default async function MarketMoversPage() {
   const estimates = (calendar?.status === "ok" || calendar?.status === "partial" ? calendar.rows : [])
     .map(row => ({ symbol: row.symbol, date: row.reportDate, kind: "estimate" as const }));
   return <div className="radar-redesign-page radar-movers-reference">
+    <MarketsTabs current="/market-movers"/>
     <MarketMovers strongDown={down?.rows.map(row => row.symbol) ?? []} earnings={earningsSoon([...official, ...estimates], now)}/>
   </div>;
 }

@@ -1,6 +1,8 @@
 "use client";
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { MoverSides } from "./market-movers";
 import { useCurrency } from "./currency";
 import { useWatchlist } from "../lib/use-watchlist";
 import { useSessionQuotes } from "./use-session-quotes";
@@ -126,13 +128,12 @@ function StrongDown({ rows, snapshot }: { rows: StrongButDownRow[]; snapshot: St
 export type TodayMovers = { up: MarketListing[]; down: MarketListing[] };
 /** Biggest moves of the last full session, from the saved listings. */
 function Movers({ movers }: { movers?: TodayMovers }) {
-  const list = (rows: MarketListing[], tone: "d-up" | "d-down") => rows.length ? <ol className={styles.scores}>{rows.map(row => <li key={row.symbol}>
-    <Link className="d-name" href={"/stocks/" + encodeURIComponent(row.symbol)}><CompanyLogo symbol={row.symbol} size={40}/><span><b>{shortCompanyName(row.name)}</b><small>{row.symbol}</small></span></Link>
-    <strong className={tone}>{row.session!.change! > 0 ? "+" : "−"}{Math.abs(row.session!.change!).toFixed(1)}%</strong></li>)}</ol> : <p className="d-note">Nothing to show right now.</p>;
+  const router = useRouter();
   if (!movers || (!movers.up.length && !movers.down.length)) return null;
+  const rows = (list: MarketListing[]) => list.map(row => ({ symbol: row.symbol, name: row.name, exchange: row.exchange, price: row.session!.close, change: 0, percentChange: row.session!.change!, volume: row.session!.volume, turnover: null, splitAdjusted: false }));
   return <section className="d-col" aria-labelledby="home-movers">
     <div className="d-between"><h2 id="home-movers" className="d-h2">Biggest moves</h2><Link className="d-link" href="/market-movers">All movers</Link></div>
-    <div className={styles.two}><div className="d-col"><h3 className="d-note">Up the most</h3>{list(movers.up, "d-up")}</div><div className="d-col"><h3 className="d-note">Down the most</h3>{list(movers.down, "d-down")}</div></div>
+    <MoverSides gainers={rows(movers.up)} losers={rows(movers.down)} hideWhy onSelect={symbol => router.push("/stocks/" + encodeURIComponent(symbol))}/>
     <p className="d-note">Last full session. Small, thinly traded stocks can swing wildly, so check the volume before reading much into a move.</p>
   </section>;
 }
