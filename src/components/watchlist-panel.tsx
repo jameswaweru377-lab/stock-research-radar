@@ -14,7 +14,7 @@ import { WatchHeat } from "./watch-heat";
 import { useCloses } from "./use-closes";
 import { useCompanyNames } from "./use-company-names";
 import { useSessionQuoteReading } from "./use-session-quotes";
-import { useWhyScan, type WhyTag } from "./use-why-scan";
+import { newsLine, useWhyScan, type WhyTag } from "./use-why-scan";
 
 const words = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
 const bigMove = 5;
@@ -27,8 +27,6 @@ export function watchReason(alert: PriceAlert | undefined, tag: WhyTag | undefin
   return null;
 }
 
-/** Most big companies have some headline every day, so news alone is shown but does not push a stock to the top. */
-const newsLine = (tag: WhyTag | undefined) => tag?.kind === "news" ? tag.detail.replace(/ \([^()]*UTC\).*$/, "") : null;
 
 function Alerts({ alerts, quotes, names }: { alerts: PriceAlert[]; quotes: Record<string, SessionQuote>; names: (symbol: string) => string }) {
   const { format } = useCurrency();
@@ -64,7 +62,7 @@ export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
   const name = (symbol: string) => companies[symbol]?.name ?? bySymbol.get(symbol)?.name;
   const rows = symbols.map(symbol => ({ symbol, reason: watchReason(alerts.find(alert => alert.symbol === symbol && alert.triggered), tags[symbol], quotes[symbol], format) }));
   const urgent = rows.filter(row => row.reason), calm = rows.filter(row => !row.reason), count = urgent.length;
-  const heatStocks = [...urgent, ...calm].map(({ symbol, reason }) => ({ symbol, name: name(symbol), group: group(symbol), quote: quotes[symbol], closes: closes[symbol], reason, label: reason?.startsWith("Reached") ? "Price alert" : reason?.startsWith("New SEC") ? "SEC filing" : newsLine(tags[symbol]) ? "News" : null }));
+  const heatStocks = [...urgent, ...calm].map(({ symbol, reason }) => ({ symbol, name: name(symbol), group: group(symbol), quote: quotes[symbol], closes: closes[symbol], reason, label: reason?.startsWith("Reached") ? "Price alert" : reason?.startsWith("New SEC") ? "SEC filing" : newsLine(tags[symbol]) ? "News" : null, news: newsLine(tags[symbol]) ? { headline: newsLine(tags[symbol])!, at: tags[symbol]?.at ?? null } : undefined }));
   const move = (stock: { quote?: SessionQuote }) => stock.quote?.changePercent ?? 0;
   // Stocks with no move yet sit with the gainers; the top map is bigger when the gains are bigger (between 35% and 65% of the height).
   const gainedSide = heatStocks.filter(stock => move(stock) >= 0), lostSide = heatStocks.filter(stock => move(stock) < 0);
