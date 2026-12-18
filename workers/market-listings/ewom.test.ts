@@ -24,14 +24,14 @@ function fakeBucket(){
 it("rebuilds the list once, then reads the saved copy while its inputs are unchanged",async()=>{
  const bucket=fakeBucket();let builds=0;
  const build=async()=>{builds++;return {session:"2026-12-17",rows:[1]}};
- await listFromStore(bucket,"a",build);
- expect(await listFromStore(bucket,"a",build)).toEqual({session:"2026-12-17",rows:[1]});
+ await listFromStore(bucket,"k","a",build,d=>!!d.session);
+ expect(await listFromStore(bucket,"k","a",build,d=>!!d.session)).toEqual({session:"2026-12-17",rows:[1]});
  expect(builds).toBe(1);
- await listFromStore(bucket,"b",build); // an input changed
+ await listFromStore(bucket,"k","b",build,d=>!!d.session); // an input changed
  expect(builds).toBe(2);
 });
 it("does not save a list that has no catalog behind it",async()=>{
  const bucket=fakeBucket();
- await listFromStore(bucket,"a",async()=>({session:null,rows:[]}));
+ await listFromStore(bucket,"k","a",async()=>({session:null,rows:[]}),d=>!!d.session);
  expect(bucket.files.size).toBe(0);
 });

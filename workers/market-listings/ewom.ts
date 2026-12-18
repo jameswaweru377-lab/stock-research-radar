@@ -45,18 +45,18 @@ export function ewomList(file:EwomFile,catalog:{session:string;rows:{symbol:stri
 
 let listCache:{at:number;etag:string;since:string|null;data:ReturnType<typeof ewomList>}|null=null;
 const listKey="ewom/list-v1.json";
-/** Shared by every server copy: the finished list is saved in R2 under a stamp of its inputs, so a copy with an empty
- * memory reads it back instead of rebuilding it (the rebuild joins the whole catalog and takes about a second). */
-export async function listFromStore<T extends {session:string|null}>(bucket:SnapshotBucket,stamp:string,build:()=>Promise<T>):Promise<T>{
- const head=await bucket.head(listKey).catch(()=>null);
+/** Shared by every server copy: a finished result is saved in R2 under a stamp of its inputs, so a copy with an empty
+ * memory reads it back instead of rebuilding it (the ranked list and the large-company screen each take about a second). */
+export async function listFromStore<T>(bucket:SnapshotBucket,key:string,stamp:string,build:()=>Promise<T>,keep:(data:T)=>boolean):Promise<T>{
+ const head=await bucket.head(key).catch(()=>null);
  if(head&&head.size>1&&head.size<=16*1024*1024&&head.customMetadata?.stamp===stamp){
-  const body=await bucket.get(listKey,{range:{offset:0,length:head.size},onlyIf:{etagMatches:head.etag}}).catch(()=>null);
+  const body=await bucket.get(key,{range:{offset:0,length:head.size},onlyIf:{etagMatches:head.etag}}).catch(()=>null);
   const saved=body?.arrayBuffer?await body.arrayBuffer().then(b=>JSON.parse(new TextDecoder().decode(b)) as T).catch(()=>null):null;
   if(saved)return saved;
  }
  const data=await build();
- // Only a list joined with a real catalog is worth keeping; losing a write race is harmless.
- if(data.session)await bucket.put(listKey,new TextEncoder().encode(JSON.stringify(data)),{customMetadata:{stamp},onlyIf:head?{etagMatches:head.etag}:{etagDoesNotMatch:"*"}}).catch(()=>null);
+ // Only a result worth keeping is saved (a list without its catalog is not); losing a write race is harmless.
+ if(keep(data))await bucket.put(key,new TextEncoder().encode(JSON.stringify(data)),{customMetadata:{stamp},onlyIf:head?{etagMatches:head.etag}:{etagDoesNotMatch:"*"}}).catch(()=>null);
  return data;
 }
 /** Cached for 15 minutes in memory per published file, and shared across server copies through R2. */
@@ -66,6 +66,6 @@ export async function readEwomList(bucket:SnapshotBucket,now=Date.now()){
  const since=await readSince(bucket);
  if(listCache&&listCache.etag===etag&&listCache.since===(since?.updatedAt??null)&&now-listCache.at<15*60000)return listCache.data;
  const stamp=[etag,since?.updatedAt??"",(await readHead(bucket).catch(()=>null))?.etag??""].join("|");
- const data=await listFromStore(bucket,stamp,async()=>ewomList(file,await readRegularCatalog(bucket).catch(()=>null),since));
+ const data=await listFromStore(bucket,listKey,stamp,async()=>ewomList(file,await readRegularCatalog(bucket).catch(()=>null),since),d=>!!d.session);
  listCache={at:now,etag,since:since?.updatedAt??null,data};return data;
 }
