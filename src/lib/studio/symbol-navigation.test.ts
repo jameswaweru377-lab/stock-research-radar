@@ -209,6 +209,9 @@ describe("every symbol link and reviewed chart exception",()=>{
   "src/components/top-story-card.tsx": [
     "/stocks/"
   ],
+  "src/components/watch-heat.tsx": [
+    "/stocks/",
+  ],
   "src/components/watchlist-panel.tsx": [
     "/chart/",
     "/stocks/"
