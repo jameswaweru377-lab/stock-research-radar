@@ -42,7 +42,7 @@ export function LongHistoryPanel(){
    <div><p className="eyebrow">The contest&apos;s method, on stocks</p><h2 id="long-history-title" className="text-xl font-semibold">15 years of history: judged once on years the rules never saw</h2></div>
    <button className="control" type="button" disabled={state==="loading"} onClick={()=>void run()}>{state==="loading"?"Running…":"Run the test"}</button>
   </div>
-  <p className="muted text-sm">Five stocks (SPY, QQQ, NVDA, AAPL, MSFT), each starting with $10,000. The rules are fixed first and scored on the earlier years, then on the later years, the way the video did it. This is a look at the past, not a forecast.</p>
+  <p className="muted text-sm">The 15 stored stocks and funds, each starting with $10,000 (META starts in May 2012, when it listed). The rules are fixed first and scored on the earlier years, then on the later years, the way the video did it. This is a look at the past, not a forecast.</p>
   {state==="error"&&<p role="status">{message}</p>}
   {report&&<>
    <Summary title="Earlier years" w={report.train}/>
