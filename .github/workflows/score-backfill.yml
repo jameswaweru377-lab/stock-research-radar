@@ -1,0 +1,42 @@
+name: Durable v2.2 reconstructed history (point-in-time backfill)
+# Manual only. Rebuilds month-end Durable v2.2 scores from 2019 using only SEC values filed on or before each date
+# and the 15-year price file in the repo. Writes research/score-backfill/ in R2, never the live archive.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: score-backfill
+  cancel-in-progress: false
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: As-of rule tests
+        run: npx vitest run src/lib/studio/score-backfill.test.ts
+      - name: Build and run backfill
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: |
+          npx --no-install esbuild scripts/score-backfill.ts --bundle --platform=node --format=esm --target=node22 --packages=external --alias:next/cache=next/cache.js --outfile=research-output/score-backfill.mjs --log-level=warning
+          node research-output/score-backfill.mjs research-output/durable-v2.2-pit.json
+      - name: Publish to R2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --no-install wrangler r2 object put "radar-market-listings/research/score-backfill/durable-v2.2-pit/latest.json" --file research-output/durable-v2.2-pit.json --content-type application/json --remote
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: score-backfill
+          path: research-output/durable-v2.2-pit.json
+          if-no-files-found: ignore

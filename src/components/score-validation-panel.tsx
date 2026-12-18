@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {archiveWeekdaySpan,meetsScoreCoverage,DURABLE_SCORE_ARCHIVE_RETAINED_SESSIONS,DURABLE_SCORE_HORIZONS,type ScoreRubric,SCORE_ARCHIVE_RETAINED_SESSIONS,SCORE_ARCHIVE_MAX_COMPANIES,SCORE_COVERAGE_TARGETS,type ScoreValidationResult,type ScoreHorizonResult} from "../lib/studio/score-validation";
+import type {BackfillSummary} from "../lib/studio/score-backfill-audit";
 
 type ArchiveStatus="unchecked"|"empty"|"stored"|"unavailable";
 const object=(v:unknown):v is Record<string,unknown>=>typeof v==="object"&&v!==null&&!Array.isArray(v);
@@ -142,6 +143,41 @@ export function ScoreValidationPanel({result,archiveStatus,rubric=result?.rubric
   </div>;
 }
 
+/** Separate from the live audit above: its result can never change the live "Not validated" status. */
+export function ReconstructedHistory() {
+  const [state,setState]=useState<{status:"unchecked"|"loading"|"empty"|"unavailable"}|{status:"stored";summary:BackfillSummary}>({status:"unchecked"});
+  async function load(){
+    setState({status:"loading"});
+    try{
+      const data:unknown=await (await fetch("/api/studio/score-backfill",{cache:"no-store",credentials:"same-origin",redirect:"error",signal:AbortSignal.timeout(30_000)})).json();
+      const s=object(data)&&data.status==="stored"&&object(data.summary)&&data.summary.reconstructed===true&&Array.isArray(data.summary.horizons)?data.summary as BackfillSummary:null;
+      setState(s?{status:"stored",summary:s}:{status:object(data)&&data.status==="empty"?"empty":"unavailable"});
+    }catch{setState({status:"unavailable"});}
+  }
+  return <div className="rounded-lg border border-dashed border-[var(--line)] p-4 space-y-3" aria-labelledby="reconstructed-title">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p id="reconstructed-title" className="text-sm font-semibold">Reconstructed history (not live)</p>
+      <span className="badge" data-status="unavailable">Reconstructed, not validation</span>
+    </div>
+    <p className="muted text-sm">Month-end Durable v2.2 scores rebuilt for 2019 onward, using only SEC figures filed on or before each date and prices up to that date. News checks and 8-K reviews cannot be rebuilt, so they are skipped. The 13 stocks were picked in 2026 because they are large today, and failed or delisted companies are missing, so these results lean optimistic. Prices are dividend-adjusted (Stooq), unlike the live audit.</p>
+    {state.status==="unchecked"||state.status==="loading"?<button type="button" className="control" onClick={()=>void load()} disabled={state.status==="loading"}>{state.status==="loading"?"Loading...":"Show reconstructed history"}</button>:null}
+    {state.status==="empty"&&<p className="muted text-sm">No reconstructed history has been saved yet.</p>}
+    {state.status==="unavailable"&&<p className="muted text-sm">Reconstructed history could not be read or failed its checks.</p>}
+    {state.status==="stored"&&<>
+      <p className="muted text-sm">{state.summary.sessions} month-ends, {state.summary.firstSession} to {state.summary.lastSession}. {state.summary.scored} scored, {state.summary.unscored} unscored. Built {utc(state.summary.generatedAt)}.</p>
+      <div className="overflow-x-auto" role="region" aria-label="Reconstructed score outcomes by window" tabIndex={0}>
+        <table className="data-table">
+          <caption className="text-left text-sm font-semibold pb-2">Same coverage rule as the live audit</caption>
+          <thead><tr><th>Window (sessions)</th><th>Measured</th><th>Months</th><th>Symbols</th><th>75–100</th><th>Below 75</th><th>Avg. excess vs SPY</th><th>75–100 excess</th><th>Below 75 excess</th><th>Coverage</th></tr></thead>
+          <tbody>{state.summary.horizons.map(h=>{const [a,b,c]=h.bands;const low=a.count+b.count;const lowExcess=low?((a.meanExcessReturn??0)*a.count+(b.meanExcessReturn??0)*b.count)/low:null;
+            return <tr key={h.sessions}><th scope="row">{h.sessions}</th><td>{h.count}</td><td>{h.distinctCaptureSessions}</td><td>{h.distinctSymbols}</td><td>{c.count}</td><td>{low}</td><td>{pp(h.meanExcessReturn)}</td><td>{pp(c.meanExcessReturn)}</td><td>{pp(lowExcess)}</td><td>{h.coverageMet?"Met (reconstructed)":"Not met"}</td></tr>;})}</tbody>
+        </table>
+      </div>
+      <p className="muted text-xs">Monthly windows overlap and the same stocks repeat, so the rows are not independent. Meeting the coverage rule here shows only that enough reconstructed data exists. It is not proof that the score predicts returns, and it does not change the live status.</p>
+    </>}
+  </div>;
+}
+
 export function ScoreValidation() {
   const [archiveStatus,setArchiveStatus]=useState<ArchiveStatus>("unchecked");
   const [result,setResult]=useState<ScoreValidationResult|null>(null);
@@ -170,5 +206,6 @@ export function ScoreValidation() {
       <button type="button" className="control" onClick={()=>void load()} disabled={loading}>{loading?"Checking archive...":"Check observed results"}</button>
     </div>
     {loading?<p role="status" className="muted text-sm">Checking the archive and later price evidence. No orders are submitted.</p>:<ScoreValidationPanel result={result} archiveStatus={archiveStatus} rubric={rubric}/>}
+    {rubric==="durable-v2.2"&&<ReconstructedHistory/>}
   </section>;
 }
