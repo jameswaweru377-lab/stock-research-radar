@@ -1,5 +1,4 @@
 import { readListingSymbols } from "@/lib/market/listing-snapshot.server";
-import { MarketMovers } from "./market-movers";
 import { IndexStrip, stripSymbols } from "./index-strip";
 import { businessKinds } from "../lib/business-color";
 import type { MapGroup, MarketMapData } from "../lib/market/market-map";
@@ -25,6 +24,5 @@ export async function MarketsTop({ map, initialTime }: { map: MarketMapData | nu
     <MarketsReferenceHeading initialTime={initialTime} title={marketHeadline(map?.groups ?? [])}/>
     <CompanyMap data={map}/>
     {map && <p className="d-note">{map.groups.reduce((sum, group) => sum + group.stocks.length, 0)} of the biggest US companies at the close on {new Date(map.session + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" })}. Bigger blocks are worth more. Pick one to open its page.</p>}
-  </div>
-  <MarketMovers part="board"/></>;
+  </div></>;
 }
