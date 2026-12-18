@@ -3,7 +3,8 @@ import {parseRankedQuery,rankedPage,rankedIndustryLabel,topChanges} from "./rank
 const row=(symbol:string,score:number,industry="Retail",change:number|null=0)=>({symbol,name:symbol+" Inc",score,industry,price:10,change,signals:{profitability:score/100},raw:{pe:100-score,revenue_growth:0.1,trend_12_1:0.2,op_margin_on_assets:0.1}});
 const rows=[row("AAA",95),row("BBB",80,"Banking",3),row("CCC",60,"Retail",null),row("DDD",20,"Banking",-2)];
 it("defaults safely and rejects odd input",()=>{
- expect(parseRankedQuery({})).toEqual({q:"",industry:"",min:0,sort:"score",dir:"desc",page:1,flagged:false});
+ expect(parseRankedQuery({})).toEqual({q:"",industry:"",min:0,sort:"score",dir:"desc",page:1,flagged:false,all:false});
+ expect(parseRankedQuery({all:"1"}).all).toBe(true);
  expect(parseRankedQuery({flagged:"1",sort:"since"})).toMatchObject({flagged:true,sort:"since"});
  expect(parseRankedQuery({sort:"evil",min:"33",page:"-2",dir:"x"})).toMatchObject({sort:"score",min:0,page:1,dir:"desc"});
 });
@@ -24,6 +25,15 @@ it("shows only stocks with notes when asked, and sorts by change since the ranki
  expect(all.rows.map(r=>r.symbol)).toEqual(["B","C","A","D"]);
  expect(all.flagged).toBe(2);
  expect(rankedPage(rows,parseRankedQuery({flagged:"1"})).rows.map(r=>[r.symbol,r.position])).toEqual([["B",2],["C",3]]);
+});
+
+it("leaves out companies too small for the list unless asked",()=>{
+ const base={industry:"x",price:1,change:0,signals:{},raw:null};
+ const rows=[{...base,symbol:"A",name:"A",score:80,listed:true},{...base,symbol:"B",name:"B",score:95,listed:false}];
+ const view=rankedPage(rows,parseRankedQuery({}));
+ expect(view.rows.map(r=>r.symbol)).toEqual(["A"]);
+ expect(view.smaller).toBe(1);
+ expect(rankedPage(rows,parseRankedQuery({all:"1"})).rows.map(r=>[r.symbol,r.position])).toEqual([["B",2],["A",1]]); // sorted by score, # keeps list order
 });
 
 it("shortens petroleum only for display, without changing the source classification",()=>{expect(rankedIndustryLabel("Petroleum and Natural Gas")).toBe("Petroleum and Gas");for(const name of ["Electronic Equipment","Medical Equipment","Construction Materials","Construction"])expect(rankedIndustryLabel(name)).toBe(name);});

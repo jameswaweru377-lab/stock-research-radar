@@ -2,7 +2,7 @@ import {expect,it,vi} from "vitest";
 
 const syms=Array.from({length:45},(_,i)=>"S"+String(i).padStart(2,"0"));
 const ewom={asof:"2026-11-30",rows:Object.fromEntries(syms.map((s,i)=>[s,{score:100-i}]))};
-vi.mock("./ewom",()=>({readEwom:vi.fn(async()=>ewom)}));
+vi.mock("./ewom",async importOriginal=>({...await importOriginal<typeof import("./ewom")>(),readEwom:vi.fn(async()=>ewom)}));
 vi.mock("./ewom-since",()=>({readSince:vi.fn(async()=>({asof:"2026-11-30",priceSession:"2026-12-11",bySymbol:Object.fromEntries(syms.map(s=>[s,{last:110}]))}))}));
 import {readTrack,refreshTrack} from "./ranked-track";
 

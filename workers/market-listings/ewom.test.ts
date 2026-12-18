@@ -9,6 +9,15 @@ it("lists ranked stocks best first with names and last close, skipping unranked"
  expect(out.rows[1]).toMatchObject({name:"AAA",price:null});
  expect(out.session).toBe("2026-12-09");
 });
+it("follows the published v3 order and puts smaller companies after, not listed",()=>{
+ const v3:EwomFile={...file,order:["AAA"],rows:{...file.rows,AAA:{...file.rows.AAA,cap:3e9},BBB:{...file.rows.BBB,cap:1e9}}};
+ const out=ewomList(v3,null);
+ expect(out.rows.map(r=>[r.symbol,r.listed,r.cap])).toEqual([["AAA",true,3e9],["BBB",false,1e9]]);
+ expect((out as Record<string,unknown>).order).toBeUndefined();
+});
+it("lists every ranked stock when no order is published",()=>{
+ expect(ewomList(file,null).rows.every(r=>r.listed)).toBe(true);
+});
 it("returns one stock's row without the others",()=>{
  const one=ewomFor(file,"AAA") as Record<string,unknown>;
  expect(one.row).toMatchObject({score:40});expect(one.rows).toBeUndefined();

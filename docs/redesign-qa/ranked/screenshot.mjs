@@ -29,7 +29,7 @@ try{
   await page.keyboard.press("Escape");
   assert.equal(await rank.getAttribute("aria-expanded"),"false");
   if(width===1672){await rank.click();await page.getByRole("menuitemradio",{name:"70 and above"}).click();await page.waitForURL("**/ranked?min=70");}
-  if(width===1672||width===390){await page.getByRole("tab",{name:"ETFs",exact:true}).click();await page.waitForURL("**/ranked?view=etfs");await page.getByRole("heading",{name:"Funds by their last session"}).waitFor();assert.equal(await page.getByRole("tab",{name:"ETFs",exact:true}).getAttribute("aria-selected"),"true");assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.screenshot({path:out+"/"+width+"-etfs.png"});await page.getByRole("tab",{name:"Companies",exact:true}).click();await page.getByRole("heading",{name:"The strongest companies this month"}).waitFor();}
+  if(width===1672||width===390){await page.getByRole("tab",{name:"ETFs",exact:true}).click();await page.waitForURL("**/ranked?view=etfs");await page.getByRole("heading",{name:"Funds by their last session"}).waitFor();assert.equal(await page.getByRole("tab",{name:"ETFs",exact:true}).getAttribute("aria-selected"),"true");assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.screenshot({path:out+"/"+width+"-etfs.png"});await page.getByRole("tab",{name:"Companies",exact:true}).click();await page.getByRole("heading",{name:"Profitable companies at a fair price"}).waitFor();}
   await page.close();
  }
 }finally{await browser.close();}

@@ -146,7 +146,7 @@ def month_rows(m, by_symbol, adj, raw, fundamentals, industry, day):
         # Earnings above half the market value (P/E under 2) is almost always a wrong share count or a
         # one-off gain, not a real bargain: treated as missing (data-quality rule added after the test).
         value = v["ni"] / cap if cap else None
-        gated[symbol] = {"industry": industry[r["cik"]][1], "ret": ret, "parts": {
+        gated[symbol] = {"industry": industry[r["cik"]][1], "ret": ret, "cap": cap, "parts": {
             "profitability": v["op_prof"], "growth": v["rev_growth"], "value": value if value is not None and value <= 0.5 else None,
             "trend": a[1] / b[1] - 1 if a and b and b[1] > 0 else None, "shares": v["share_growth"]}}
     return eligible, gated
