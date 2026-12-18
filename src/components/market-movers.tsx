@@ -204,7 +204,7 @@ const moversTitle=(hours:MoverHours,side:"up"|"down"|"both")=>{
 
 /** strongDown and earnings come from the server page: the saved Strong but down list and report dates in the next week. */
 /** `board` is the Who jumped and who fell block (hours, filters, bars) for Markets; `list` is the full list for the Movers page. */
-export function MarketMovers({part="list"}:{part?:"board"|"list"}={}) {
+export function MarketMovers({part="list",strong=[]}:{part?:"board"|"list";strong?:string[]}={}) {
   const router=useRouter();
   const [pickedHours,setHours]=useState<MoverHours|null>(null);
   const [direction,setDirection]=useState<"up"|"down"|"both"|null>(null);
@@ -215,7 +215,7 @@ export function MarketMovers({part="list"}:{part?:"board"|"list"}={}) {
   const hours=pickedHours??(ready?openingHours(phaseNow):"today");
   const side=direction??(hours==="today"?"up":"both");
   const [query,setQuery]=useState("");
-  const [listView,setListView]=useState<"movers"|"active"|"volume"|"unusual">("movers");
+  const [listView,setListView]=useState<"movers"|"active"|"volume"|"unusual"|"strong">("movers");
   const [showSpecial,setShowSpecial]=useState(false);
   const [showSuspect,setShowSuspect]=useState(false);
   const [hideMultiplied,setHideMultiplied]=useState(true);
@@ -294,9 +294,10 @@ export function MarketMovers({part="list"}:{part?:"board"|"list"}={}) {
   const gainers=allGainers.filter(keep),losers=allLosers.filter(keep);
   const rankingLabel=result?.source==="Saved session listings"?((result.session==="last-completed"?"Last completed regular session":result.session)+" · "+(result.sessionDate??"Unavailable")+" · as of "+time(result.lastUpdated)):afterHours?"After hours · 15 min delay":currentSession==="regular"?(isLive?"Regular market open":"Regular market open · latest available data"):currentSession==="closed"?"Regular market closed":sessionLabel+(result?.source.endsWith("15 min delay")?" · 15 min delay, as of "+time(result.lastUpdated):"")+" · regular market closed";
   const displayed = side==="both" ? [...gainers, ...losers].sort((a, b) => Math.abs(b.percentChange)-Math.abs(a.percentChange)) : side==="up" ? gainers : losers;
-  const candidates=listView==="movers"?displayed:[...new Map([...gainers,...losers].map(row=>[row.symbol,row])).values()];
+  const strongSet=new Set(strong);
+  const candidates=listView==="movers"?displayed:listView==="strong"?losers.filter(row=>strongSet.has(row.symbol)&&row.percentChange<0):[...new Map([...gainers,...losers].map(row=>[row.symbol,row])).values()];
   const metric=(row:MarketMover)=>listView==="active"?row.turnover:listView==="volume"?row.volume:rvol(row);
-  const ordered=listView==="movers"?candidates:candidates.filter(row=>metric(row)!==null&&Number.isFinite(metric(row))).sort((a,b)=>metric(b)!-metric(a)!);
+  const ordered=listView==="movers"?candidates:listView==="strong"?[...candidates].sort((a,b)=>a.percentChange-b.percentChange):candidates.filter(row=>metric(row)!==null&&Number.isFinite(metric(row))).sort((a,b)=>metric(b)!-metric(a)!);
   const selected=ordered.filter(row=>(row.symbol+" "+row.name).toLowerCase().includes(query.trim().toLowerCase()));
   const spyLive=useSessionQuoteReading(["SPY"],5_000).quotes.SPY?.changePercent;
   const spyChange=spyLive!==undefined&&Number.isFinite(spyLive)?spyLive:result?.marketContext?.spy?.value??null;
@@ -317,10 +318,11 @@ export function MarketMovers({part="list"}:{part?:"board"|"list"}={}) {
     {part==="list"&&<section className="d-col" aria-label="The full list">
         <div className="d-between" style={{alignItems:"center"}}><h2 className="d-h2">The full list</h2>
           <div className="d-tabs" role="group" aria-label="Mover list view">
-            {([["movers","Biggest moves"],["active","Most money traded"],["volume","Most shares traded"],["unusual","Busier than normal"]] as const).map(([value,label])=><button key={value} type="button" aria-pressed={listView===value} onClick={()=>setListView(value)} title={value==="movers"?"Provider ranking":"Sort the available mover candidates, not the entire market"}>{label}</button>)}
+            {([["movers","Biggest moves"],["active","Most money traded"],["volume","Most shares traded"],["unusual","Busier than normal"],["strong","Strong but down today"]] as const).map(([value,label])=><button key={value} type="button" aria-pressed={listView===value} onClick={()=>setListView(value)} title={value==="movers"?"Provider ranking":"Sort the available mover candidates, not the entire market"}>{label}</button>)}
           </div></div>
         <div className="mover-table-search"><input className="control" type="search" aria-label="Filter ranked securities" placeholder="Filter by ticker or company" value={query} onChange={event=>setQuery(event.target.value)}/><select aria-label="Mover direction" className="control" value={side} onChange={event=>setDirection(event.target.value as typeof side)}><option value="both">Rising and falling</option><option value="up">Rising</option><option value="down">Falling</option></select></div>
-        {listView!=="movers"&&<p className="muted text-xs">Sorted available mover candidates only; not a market-wide ranking.</p>}
+        {listView==="strong"&&<p className="muted text-xs">{strong.length?"Big, profitable companies with growing sales that are falling today. Only those among the biggest fallers show here; the alert below catches the rest. Something to research, not a signal to buy.":"The list of strong companies is being prepared. It is built after each trading day."}</p>}
+        {listView!=="movers"&&listView!=="strong"&&<p className="muted text-xs">Sorted available mover candidates only; not a market-wide ranking.</p>}
         {hiddenSuspect.length>0&&<p className="mover-hidden-note" title={hiddenSuspect.map(row=>row.symbol+": "+likelyDataError(row)).join("\n")}>Hidden likely data errors: {hiddenSuspect.length} · <button type="button" className="mover-hidden-show" onClick={()=>setShowSuspect(true)}>Show</button></p>}
         {state.error && result?.status==="ok" && <p role="status" className="muted text-xs">Refresh failed. Showing the last retrieved ranking.</p>}
         {ready && extendedView && !isExtendedFresh && result?.status!=="ok" ? <section className="panel p-4" role="status"><p className="muted text-sm">{currentSession === "regular" || currentSession === "closed" ? "No extended-hours session open." : result?.reason ?? "Waiting for extended-hours observations."}</p><Link className="terminal-paper-trade mt-3" href="/market-analysis?mode=extended">Browse extended-hours listings</Link></section> : result?.status === "ok" ? <MoversTable whyTags={whyTags} spyChange={spyChange} title={moversTitle(hours,side)} rows={selected.map(row=>({...row,windowMoves:movesBySymbol.get(row.symbol)}))} feed={result.feed} windowAsOf={matchingWindows?.windowAsOf} windowFeed={matchingWindows?.windowFeed} onSelect={choose}/> : <section className="panel p-4" role="status">{state.loading ? <LoadingSkeleton rows={6} label="Loading market movers"/> : <p className="font-semibold text-sm">Market movers unavailable</p>}{!state.loading&&<p className="muted mt-1 text-sm">{result?.reason??state.error}</p>}{!state.loading&&<button type="button" className="action mt-3" onClick={()=>void refresh()}>Try again</button>}</section>}

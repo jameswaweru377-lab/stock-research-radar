@@ -64,6 +64,17 @@ export async function readStrongButDown(binding=serviceBinding()):Promise<import
  }catch{return null;}
 }
 
+/** Symbols of every Strong company (see strong-but-down.ts), saved once per completed session. Empty when not ready. */
+export async function readStrongSet(binding=serviceBinding()):Promise<string[]>{
+ if(!binding)return [];
+ try{
+  const response=await binding.fetch(new Request("https://market-listings.internal/strong-set",{signal:AbortSignal.timeout(4000)}));
+  if(!response.ok||Number(response.headers.get("content-length"))>1_000_000){await response.body?.cancel();return [];}
+  const file=await response.json() as import("./strong-but-down").StrongSetFile;
+  return file?.version===1&&Array.isArray(file.symbols)&&file.symbols.length<=5000?file.symbols.filter(s=>typeof s==="string"&&/^[A-Z][A-Z0-9.-]{0,9}$/.test(s)):[];
+ }catch{return [];}
+}
+
 /** Stable bounded reader for facts shared by symbol views and future notifications. */
 export async function readListingFacts(symbols:readonly string[]){
  const snapshot=await readListingSymbols(symbols);

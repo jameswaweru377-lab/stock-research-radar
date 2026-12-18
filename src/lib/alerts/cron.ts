@@ -40,7 +40,9 @@ export async function runAlerts(now:Date,env:Env,binding:Binding|undefined,fetch
   await read(phase,session);
   if(slot&&slot.kind!==phase)await read(slot.kind,slot.date);
   if(slot?.kind==="overnight")await read("after-hours",previousMarketSessionDate(new Date(slot.date+"T12:00:00Z")));
-  const alerts=candidates(now,settings,state.watchlist as string[],snapshots,state.history as History[]);
+  let strong:string[]=[];
+  if(binding&&phase==="regular"){requests++;try{const r=await binding.fetch(new Request("https://listings.internal/strong-set",{signal:AbortSignal.timeout(4000)}));if(r.ok){const f=await r.json() as {version?:number;symbols?:unknown};if(f.version===1&&Array.isArray(f.symbols)&&f.symbols.length<=5000)strong=f.symbols.filter((x):x is string=>typeof x==="string");}else await r.body?.cancel();}catch{/* No list, no strong-drop alerts. */}}
+  const alerts=candidates(now,settings,state.watchlist as string[],snapshots,state.history as History[],strong);
   // Momentum Radar stage changes; missing storage or a failed read produces no alert.
   if(settings.momentum&&phase!=="closed"){
    const config=dailyReportConfig(env);

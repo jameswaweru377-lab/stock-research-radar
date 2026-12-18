@@ -11,6 +11,15 @@ describe("alert decisions",()=>{
   expect(result.map(r=>[r.kind,r.symbol])).toEqual([["watchlist-move","NVDA"],["runner","RUN"],["runner","DROP"]]);
   expect(candidates(now,defaults,["NVDA"],[{...snapshot,asOf:"2026-12-07T14:14:59Z"}],[])).toEqual([]);
  });
+ it("tells you when a strong company falls 5% or more, once a day, and never calls it a buy",()=>{
+  const snap={...snapshot,rows:[row("STRONGCO",-6.5,2000000),row("MILD",-2,2000000),row("WEAK",-7.5,2000000)]};
+  const out=candidates(now,defaults,[],[snap],[],["STRONGCO","MILD"]);
+  expect(out.map(a=>a.title)).toEqual(["STRONGCO fell 6.5% today"]);
+  expect(out[0].body).toContain("not a signal to buy");
+  expect(out[0].dedupe_key).toBe("strong-drop:STRONGCO:2026-12-07");
+  expect(candidates(now,defaults,[],[snap],[],[]).map(a=>a.symbol)).not.toContain("STRONGCO");
+  expect(candidates(now,defaults,[],[snap],[{symbol:"STRONGCO",kind:"runner",created_at:"2026-12-07T14:00:00Z",data:{},dedupe_key:"strong-drop:STRONGCO:2026-12-07"}],["STRONGCO"]).map(a=>a.symbol)).not.toContain("STRONGCO");
+ });
  it("applies dedupe and cooldown",()=>{
   const r=candidates(now,defaults,["NVDA"],[snapshot],[])[0];
   expect(candidates(now,defaults,["NVDA"],[snapshot],[{...r,symbol:"NVDA",created_at:now.toISOString(),data:{change:3,session:"2026-12-07",phase:"regular"}}]).map(x=>x.symbol)).not.toContain("NVDA");
