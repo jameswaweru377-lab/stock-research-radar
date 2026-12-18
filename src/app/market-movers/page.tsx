@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { MarketsTabs } from "@/components/markets-tabs";
 import { MarketMovers } from "@/components/market-movers";
+import { UpcomingIpos } from "@/components/upcoming-ipos";
 import { CheapStocks } from "@/components/cheap-stocks";
 import { readCheapStocks,readStrongSet } from "@/lib/market/listing-snapshot.server";
 
@@ -13,6 +14,7 @@ export default async function MarketMoversPage() {
   return <div className="radar-redesign-page radar-movers-reference">
     <MarketsTabs current="/market-movers"/>
     <MarketMovers part="list" strong={strong}/>
+    <UpcomingIpos/>
     <CheapStocks file={cheap}/>
   </div>;
 }

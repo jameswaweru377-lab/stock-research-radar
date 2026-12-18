@@ -7,6 +7,7 @@ export const finnhubGroups = {
  insiders: ['insider-transactions','insider-sentiment'],
  news: ['company-news','market-news'],
  market: ['quote','ipo-calendar'],
+ ipos: ['ipo-calendar'],
 } as const satisfies Record<string,readonly FinnhubCategory[]>;
 export type FinnhubGroup = keyof typeof finnhubGroups;
 export const isFinnhubGroup = (v: unknown):v is FinnhubGroup => typeof v==='string'&&Object.hasOwn(finnhubGroups,v);
