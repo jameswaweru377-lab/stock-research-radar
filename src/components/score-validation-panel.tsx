@@ -161,7 +161,7 @@ export function ReconstructedHistory() {
       <p id="reconstructed-title" className="text-sm font-semibold">Reconstructed history (not live)</p>
       <span className="badge" data-status="unavailable">Reconstructed, not validation</span>
     </div>
-    <p className="muted text-sm">Month-end Durable v2.2 scores rebuilt for 2019 onward, using only SEC figures filed on or before each date and prices up to that date. News checks and 8-K reviews cannot be rebuilt, so they are skipped. The 13 stocks were picked in 2026 because they are large today, and failed or delisted companies are missing, so these results lean optimistic. Prices are dividend-adjusted (Stooq), unlike the live audit.</p>
+    <p className="muted text-sm">Month-end Durable v2.2 scores rebuilt for 2019 onward, using only SEC figures filed on or before each date and prices up to that date. News checks and 8-K reviews cannot be rebuilt, so they are skipped. These stocks were picked in 2026 because they are large today, and failed or delisted companies are missing, so these results lean optimistic. Prices are dividend-adjusted (Stooq), unlike the live audit.</p>
     {state.status==="unchecked"||state.status==="loading"?<button type="button" className="control" onClick={()=>void load()} disabled={state.status==="loading"}>{state.status==="loading"?"Loading...":"Show reconstructed history"}</button>:null}
     {state.status==="empty"&&<p className="muted text-sm">No reconstructed history has been saved yet.</p>}
     {state.status==="unavailable"&&<p className="muted text-sm">Reconstructed history could not be read or failed its checks.</p>}
