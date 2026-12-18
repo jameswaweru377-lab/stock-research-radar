@@ -8,6 +8,9 @@ on:
         description: "Print what SEC reports for a few stocks and stop (publishes nothing)"
         type: boolean
         default: false
+      symbols:
+        description: "Diagnose only: comma-separated tickers"
+        default: "NVDA,AMD,AMZN,WMT,META,JPM"
       publish:
         description: "Write the result to R2"
         type: boolean
@@ -36,6 +39,7 @@ jobs:
         if: inputs.diagnose
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          DIAG_SYMBOLS: ${{ inputs.symbols }}
         run: |
           npx --no-install esbuild scripts/score-backfill-diagnose.ts --bundle --platform=node --format=esm --target=node22 --packages=external --alias:next/cache=next/cache.js --outfile=research-output/diagnose.mjs --log-level=warning
           node research-output/diagnose.mjs
