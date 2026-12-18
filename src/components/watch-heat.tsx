@@ -15,8 +15,8 @@ export type HeatStock = { symbol: string; name?: string; group?: string; quote?:
 /** Saved stocks as the Markets-page map: blocks in their business colour, with each stock's price line. Stocks that need a look get double the area. */
 export function WatchHeat({ stocks, height = 460, phoneHeight = 760, width = 1344, bySize = false, share, ariaLabel = "Your saved stocks" }: { stocks: HeatStock[]; height?: number; phoneHeight?: number; width?: number; bySize?: boolean; share?: number; ariaLabel?: string }) {
   // shortcut: no market values for saved stocks, so area is 2 for stocks needing a look and 1 for the rest; use real company value if it is ever saved.
-  // bySize: area follows the size of the day's move (floor 0.3 so a tiny move stays readable); otherwise 2 for stocks needing a look, 1 for the rest.
-  const weight = (stock: HeatStock) => bySize ? Math.max(0.3, Math.abs(stock.quote?.changePercent ?? 0)) : stock.reason ? 2 : 1;
+  // bySize: area follows the size of the day's move (floor 0.8 so a tiny move stays readable); otherwise 2 for stocks needing a look, 1 for the rest.
+  const weight = (stock: HeatStock) => bySize ? Math.max(0.8, Math.abs(stock.quote?.changePercent ?? 0)) : stock.reason ? 2 : 1;
   const sorted = [...stocks].sort((a, b) => weight(b) - weight(a)), weights = sorted.map(weight), W = width, H = height, w = 358, h = phoneHeight;
   const wide = treemap(weights, { x: 0, y: 0, w: W, h: H }), tall = treemap(weights, { x: 0, y: 0, w, h });
   return <div className={`${map.map} ${styles.wrap}`} style={(share === undefined ? { "--wh": height + "px", "--wph": phoneHeight + "px" } : { "--wh": `calc(max(520px, 75svh) * ${share})`, "--wph": `calc(max(560px, 75svh) * ${share})` }) as React.CSSProperties} role="list" aria-label={ariaLabel}>{sorted.map((stock, i) => {
