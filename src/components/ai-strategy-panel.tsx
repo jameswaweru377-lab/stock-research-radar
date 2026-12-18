@@ -3,8 +3,8 @@ import {useState} from "react";
 import {runAiStrategies,type AiStrategyReport} from "../lib/market/ai-strategies";
 const pct=(n:number|null,signed=false)=>n===null?"Unavailable":(signed&&n>0?"+":"")+(n*100).toFixed(1)+"%";
 const PRESETS=["NVDA","AAPL","MSFT","QQQ"];
-// These five have 15 years stored on the site; any other ticker uses the free feed (about six years).
-const STORED=["SPY","QQQ","NVDA","AAPL","MSFT"];
+// These have 15 years stored on the site; any other ticker uses the free feed (about six years).
+const STORED=["SPY","QQQ","NVDA","AAPL","MSFT","AMD","GOOGL","AMZN","META","TSLA","AVGO","JPM","XOM","JNJ","WMT"];
 export function AiStrategyPanel(){
  const [ticker,setTicker]=useState("NVDA");
  const [state,setState]=useState<"idle"|"loading"|"ok"|"error">("idle");

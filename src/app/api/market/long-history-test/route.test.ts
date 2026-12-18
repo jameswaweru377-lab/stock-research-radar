@@ -14,8 +14,8 @@ describe("long-history test endpoint",()=>{
   expect(response.status).toBe(200);
   const text=await response.text(),data=JSON.parse(text);
   expect(data.test.from).toBe("2021-01-04");
-  expect(data.test.rows.map((r:{symbol:string})=>r.symbol)).toEqual(["SPY","QQQ","NVDA","AAPL","MSFT"]);
-  expect(text.length).toBeLessThan(9000);
+  expect(data.test.rows.map((r:{symbol:string})=>r.symbol)).toEqual(["SPY","QQQ","NVDA","AAPL","MSFT","AMD","GOOGL","AMZN","META","TSLA","AVGO","JPM","XOM","JNJ","WMT"]);
+  expect(text.length).toBeLessThan(25000);
  });
 });
 describe("single-stock mode",()=>{
@@ -27,6 +27,6 @@ describe("single-stock mode",()=>{
   expect(data.report.results.every((r:{equity:unknown[]})=>r.equity.length===0)).toBe(true);
  });
  it("says so when a stock is not stored",async()=>{
-  expect((await GET(new Request(url+"?symbol=TSLA",owner))).status).toBe(404);
+  expect((await GET(new Request(url+"?symbol=ORCL",owner))).status).toBe(404);
  });
 });
