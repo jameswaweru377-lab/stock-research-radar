@@ -8,8 +8,8 @@ import type {BacktestStrategy} from "../lib/market/chart-backtest";
 import type {BacktestHorizon} from "@/lib/market/chart-backtest";
 const DEFAULT_SYMBOLS="AAPL, MSFT, NVDA, AMZN, META, JPM, XOM, COST, WMT, CAT, GE, AVGO, TSM, PLTR, COIN, HOOD, SOFI, RKLB, IONQ, MARA, RIVN, CCL, SMCI, LCID";
 const pct=(value:number|null)=>value===null?"N/A":(value>=0?"+":"")+value.toFixed(2)+"%";
-export function CrossStockWalkForwardPanel(){
- const [symbolsText,setSymbolsText]=useState(DEFAULT_SYMBOLS);
+export function CrossStockWalkForwardPanel({symbols:start=DEFAULT_SYMBOLS}:{symbols?:string}){
+ const [symbolsText,setSymbolsText]=useState(start);
  const [horizon,setHorizon]=useState<BacktestHorizon>(5);
  const [regimeAxis,setRegimeAxis]=useState<RegimeAxis>("Trend");
  const [portfolio,setPortfolio]=useState(defaultPortfolioSettings);
