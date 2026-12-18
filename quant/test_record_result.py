@@ -16,3 +16,11 @@ def test_ahead_and_missing_months():
               "summary": {"test": period(900, 48, 0.0052, 2.4), "forward": period(0, 0, None, None)}}
     _, row = card("highs", report)
     assert "ahead of the average stock by about 0.5% a month (t 2.4" in row["result"] and "too few months to measure" in row["result"]
+
+def test_calm_card_names_both_kinds_of_market():
+    from quant.record_result import calm_card
+    g = lambda m, t: {"n": 30, "mean": m, "t": t}
+    report = {"run_date": "2027-01-09", "status": "weak", "groups": {"test": {"calm": g(0.004, 2.1), "stressed": g(0.002, 0.9)}, "forward": {"calm": g(0.001, 0.4), "stressed": g(-0.003, -0.8)}}}
+    name, row = calm_card(report)
+    assert name == "Ranked in calm and stressed markets"
+    assert "Calm months, 2021–2025: ahead of the average stock by about 0.4% a month (t 2.1" in row["result"] and "stressed: behind the average stock by about 0.3%" in row["result"]
