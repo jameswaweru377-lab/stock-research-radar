@@ -2,8 +2,8 @@ import { PageCover } from "../../components/page-cover";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { BusinessKind } from "../../lib/business-color";
-import { archiveBucket } from "../../lib/studio/score-archive-r2";
-import { jobState, readBeat, stateLabel, type JobKey } from "../../lib/job-heartbeat";
+import { currentJobStatus } from "../../lib/job-status.server";
+import { stateLabel, type JobState, type JobKey } from "../../lib/job-heartbeat";
 import { workspaceGroups } from "../../lib/studio/workspace-navigation";
 
 export const dynamic = "force-dynamic";
@@ -14,8 +14,8 @@ const kinds:Record<string,BusinessKind|"good">={research:"shop",market:"energy",
 /** Which background job stands behind a card. Cards without one show no badge. */
 const jobFor:Record<string,JobKey>={"/market-discovery":"screen","/data-coverage":"screen","/nightly":"scores","/forward-test":"paper","/notifications":"alerts"};
 export default async function ToolsPage() {
- const bucket=archiveBucket(),now=new Date(),states:Partial<Record<JobKey,ReturnType<typeof jobState>>>={};
- for(const job of new Set(Object.values(jobFor)))states[job]=jobState(job,await readBeat(bucket,job),now,job!=="screen"||process.env.RADAR_WORKFLOW_ENABLED==="true");
+ const states:Partial<Record<JobKey,JobState>>={};
+ for(const job of new Set(Object.values(jobFor)))states[job]=(await currentJobStatus(job)).state;
  return <section className="d-stack d-tight">
   <PageCover kind="tech" shape="map" title="All the tools" lede="Everything this site can do, in one place."/>
   <div className="tool-cards">
