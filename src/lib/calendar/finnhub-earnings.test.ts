@@ -22,4 +22,12 @@ describe("finnhub earnings calendar", () => {
     expect((await fetchFinnhubEarnings({}, fetcher, now, new Set(["NVDA"]))).status).toBe("unavailable");
     expect((await fetchFinnhubEarnings(env, (async () => new Response("no", { status: 500 })) as typeof fetch, now, new Set(["NVDA"]))).status).toBe("unavailable");
   });
+  it("asks in 3-day slices and reports partial when some fail", async () => {
+    let n = 0;
+    const flaky = (async () => (++n % 2 ? new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } }) : new Response("no", { status: 500 }))) as typeof fetch;
+    const calendar = await fetchFinnhubEarnings(env, flaky, now, new Set(["NVDA"]));
+    expect(n).toBeGreaterThan(20);
+    expect(calendar.status).toBe("partial");
+    expect(calendar.rows.map(r => r.symbol)).toEqual(["NVDA"]);
+  });
 });

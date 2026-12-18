@@ -76,13 +76,24 @@ export async function fetchFinnhubEarnings(env: Env, fetcher: Fetcher, now: Date
   const key = finnhubCalendarKey(env);
   if (!key) return unavailableCalendar(DISABLED_REASON);
   try {
-    const window = calendarWindow(now), url = new URL("https://finnhub.io/api/v1/calendar/earnings");
-    url.searchParams.set("from", window.start); url.searchParams.set("to", window.end); url.searchParams.set("international", "false");
-    const response = await fetcher(url.toString(), { headers: { Accept: "application/json", "X-Finnhub-Token": key }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(10_000) });
-    if (!response.ok) throw Error("Finnhub answered with status " + response.status + ".");
-    if (Number(response.headers.get("content-length")) > MAX_CALENDAR_BYTES * 4) throw Error("Finnhub answer too large.");
-    const raw = await response.json() as { earningsCalendar?: unknown };
-    if (!Array.isArray(raw.earningsCalendar) || raw.earningsCalendar.length > 60_000) throw Error("Finnhub answer was not a calendar.");
+    const window = calendarWindow(now), day = 86_400_000, start = Date.parse(window.start + "T00:00:00Z"), end = Date.parse(window.end + "T00:00:00Z");
+    // Finnhub answers at most 1,500 rows a request, so ask for 3 days at a time (about 30 requests, once a day).
+    const slices: [string, string][] = [];
+    for (let from = start; from <= end; from += 3 * day) slices.push([new Date(from).toISOString().slice(0, 10), new Date(Math.min(end, from + 2 * day)).toISOString().slice(0, 10)]);
+    const all: unknown[] = []; let failed = 0;
+    for (let i = 0; i < slices.length; i += 10) await Promise.all(slices.slice(i, i + 10).map(async ([from, to]) => {
+      try {
+        const url = new URL("https://finnhub.io/api/v1/calendar/earnings");
+        url.searchParams.set("from", from); url.searchParams.set("to", to); url.searchParams.set("international", "false");
+        const response = await fetcher(url.toString(), { headers: { Accept: "application/json", "X-Finnhub-Token": key }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(10_000) });
+        if (!response.ok) throw Error("status " + response.status);
+        const raw = await response.json() as { earningsCalendar?: unknown };
+        if (!Array.isArray(raw.earningsCalendar) || raw.earningsCalendar.length > 5_000) throw Error("shape");
+        all.push(...raw.earningsCalendar);
+      } catch { failed++; }
+    }));
+    if (failed === slices.length) throw Error("Finnhub did not answer.");
+    const raw = { earningsCalendar: all };
     const seen = new Set<string>(), rows: EarningsRow[] = [];
     for (const r of raw.earningsCalendar as Record<string, unknown>[]) {
       const symbol = r?.symbol, date = r?.date;
@@ -91,7 +102,7 @@ export async function fetchFinnhubEarnings(env: Env, fetcher: Fetcher, now: Date
       const quarter = Number.isInteger(r.quarter) && (r.quarter as number) >= 1 && (r.quarter as number) <= 4 ? (r.quarter as number) : undefined;
       rows.push({ symbol, name: symbol, reportDate: date, fiscalDateEnding: null, status: "expected", quarter, timing: typeof r.hour === "string" ? hours[r.hour] : undefined });
     }
-    return { source: "Finnhub Earnings Calendar", sourceUrl: "https://finnhub.io/docs/api/earnings-calendar", sourceKind: "provider estimates", status: "ok", reason: "Dates are provider estimates until the company confirms them. Covers our research list, strong companies and the daily discovery group, matched by ticker.",
+    return { source: "Finnhub Earnings Calendar", sourceUrl: "https://finnhub.io/docs/api/earnings-calendar", sourceKind: "provider estimates", status: failed ? "partial" : "ok", reason: (failed ? failed + " of " + slices.length + " date ranges could not be loaded, so some dates may be missing. " : "") + "Dates are provider estimates until the company confirms them. Covers our research list, strong companies and the daily discovery group, matched by ticker.",
       retrievedAt: now.toISOString(), window, rows, coverage: { sourceRows: raw.earningsCalendar.length, validatedRows: rows.length, rejectedRows: 0, duplicateRows: 0, researchRows: rows.length } };
   } catch (error) { return unavailableCalendar(FINNHUB_REASON + (error instanceof Error && /^Finnhub /.test(error.message) ? " " + error.message : "")); }
 }
