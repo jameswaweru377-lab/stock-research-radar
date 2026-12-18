@@ -1,4 +1,7 @@
 .wrap.wrap { height:var(--wh); border-radius:28px; }
 .line { position:absolute; left:0; right:0; bottom:0; opacity:.55; pointer-events:none; }
-.reason { font-size:13px; line-height:18px; font-weight:600; }
+.move { align-self:flex-start; padding:1px 10px; border-radius:999px; background:var(--bg); }
+.move[data-dir="1"] { color:var(--green); }
+.move[data-dir="-1"] { color:var(--terracotta); }
+.label { align-self:flex-start; font-size:12px; line-height:16px; font-weight:700; padding:2px 10px; border-radius:999px; background:var(--bg); color:var(--ink); }
 @media (max-width:700px) { .wrap.wrap { height:var(--wph); } }
