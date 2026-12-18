@@ -10,7 +10,6 @@ import { useCompanyNames } from "./use-company-names";
 import { TopStoryBody } from "./top-story-card";
 import { SessionLine, isDay, sessionLine } from "./session-line";
 import { TwoCities } from "./two-cities";
-import { BusinessMap } from "./market-map";
 import { StockTile } from "./stock-tile";
 import { CompanyLogo } from "./company-logo";
 import { AreaLine } from "./area-line";
@@ -18,7 +17,6 @@ import { useWhyScan, type WhyTag } from "./use-why-scan";
 import { upcomingEvents, scheduleChecked } from "../lib/copilot/events";
 import { businessKind, type BusinessKind } from "../lib/business-color";
 import { shortCompanyName } from "../lib/market/company-name";
-import type { MarketMapData } from "../lib/market/market-map";
 import type { MarketListing } from "../lib/market/listing-browser";
 import { strongButDownReason, type StrongButDownRow } from "../lib/market/strong-but-down";
 import type { MarketBreadth } from "../lib/market/listing-snapshot";
@@ -160,15 +158,10 @@ function PracticeTrades({ ledger }: { ledger?: Portfolio | null }) {
     <ul>{fills.slice(-5).reverse().map((event, i) => event.kind === "fill" && <li key={i}>{event.order.side === "buy" ? "Bought" : "Sold"} {event.order.quantity} {event.order.symbol} at {format(event.order.priceCents / 100)}, {nairobi(event.at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</li>)}</ul></details>;
 }
 
-export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, breadth, topRanked = [], strongDown = [], movers, map = null, initialTime }: { movers?: TodayMovers; strongDown?: StrongButDownRow[]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; topRanked?: TopRanked[]; map?: MarketMapData | null; initialTime: number }) {
+export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, breadth, topRanked = [], strongDown = [], movers, initialTime }: { movers?: TodayMovers; strongDown?: StrongButDownRow[]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; topRanked?: TopRanked[]; initialTime: number }) {
   const now = new Date(useSyncExternalStore(subscribe, clock, () => initialTime));
   return <div className="d-stack" data-overview-reference>
     <Hero now={now} spy={benchmarkClose} breadth={breadth}/>
-    <section className="d-col" aria-labelledby="home-market">
-      <div className="d-between"><h2 id="home-market" className="d-h2">What is moving the market</h2><Link className="d-link" href="/market-analysis">Open markets</Link></div>
-      <BusinessMap data={map}/>
-      <p className="d-note">30 of the biggest US companies{benchmarkClose ? ", session of " + nairobi(benchmarkClose.date, { day: "numeric", month: "long" }) : ""}. Bigger blocks are worth more. Each kind of business keeps its color on every page.</p>
-    </section>
     <Movers movers={movers}/>
     <Watchlist/>
     <Interesting/>
