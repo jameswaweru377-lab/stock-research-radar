@@ -1,0 +1,12 @@
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; }
+.tile { --heat:var(--sub); --share:0; box-sizing:border-box; min-width:0; min-height:132px; display:flex; flex-direction:column; justify-content:space-between; gap:10px; padding:16px 18px; border-radius:24px; color:var(--ink); text-decoration:none; background:color-mix(in srgb,var(--heat) calc(var(--share)*62%),var(--panel)); transition:transform .15s; }
+.tile:hover { transform:translateY(-2px); }
+.tile[data-tone="up"] { --heat:var(--green); }
+.tile[data-tone="down"] { --heat:var(--terracotta); }
+.tile[data-flag] { grid-column:span 2; }
+.top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.top b { font-size:20px; line-height:26px; font-weight:700; }
+.name { font-size:14px; line-height:20px; opacity:.8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.move { font-size:26px; line-height:30px; font-weight:700; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+.price { font-size:14px; opacity:.8; font-variant-numeric:tabular-nums; }
+.why { font-size:14px; line-height:20px; font-weight:600; }
