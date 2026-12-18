@@ -5,7 +5,7 @@
 .actions { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
 .info { color:var(--sub); border:1px solid var(--line); background:var(--bg); border-radius: 12px; padding:.75rem; font-size: 15px; }
 .list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
-.list li { min-width:0; display:grid; gap:.4rem; align-content:start; padding:.9rem; background:var(--bg); border:1px solid var(--line); border-radius: 12px; }
+.list li { min-width:0; display:grid; gap:.4rem; align-content:start; padding:1.25rem; background:var(--bg); border-radius: 24px; }
 .list li h3 { font-size:1rem; font-weight:700; overflow-wrap:anywhere; }
 .list li p { font-size: 15px; line-height:1.55; }
 .meta { display:flex; align-items:center; flex-wrap:wrap; gap:.35rem .65rem; color:var(--sub); font-size: 14px; }

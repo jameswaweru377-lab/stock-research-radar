@@ -4,6 +4,4 @@
 .move[data-dir="1"] { color:var(--green); }
 .move[data-dir="-1"] { color:var(--terracotta); }
 .label { align-self:flex-start; font-size:12px; line-height:16px; font-weight:700; padding:2px 10px; border-radius:999px; background:var(--bg); color:var(--ink); }
-/* Watchlist: fill the screen height, leaving room for the header, the title and the Your alerts heading. */
-.fill.fill { height:max(var(--wh), calc(100svh - 440px)); }
 @media (max-width:700px) { .wrap.wrap { height:var(--wph); } }
