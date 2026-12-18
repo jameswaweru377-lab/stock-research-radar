@@ -6,7 +6,7 @@ import path from "node:path";
 import {scanSymbol,summarize,verdict} from "../src/lib/research/spikes.ts";
 
 const START = "2016-01-01", END = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-const PERIODS = {development: ["2016-01-01", "2021-12-31"], test: ["2022-01-01", "2025-12-31"], forward: ["2026-01-01", END]};
+const PERIODS = {development: ["2016-01-01", "2021-12-31"], test: ["2022-01-01", "2025-12-31"], forward: ["2026-01-01", END], all: ["2016-01-01", END]};  // all = every year together: reported, never deciding
 const SYMBOL = /^[A-Z]{1,5}(\.[A-Z])?$/;
 const NOT_COMMON = /\b(warrants?|rights?|units?|notes?|preferred|debentures?|acquisition corp)\b/i;
 const FUND = /\b(ETF|ETN|ETP|fund|index|proshares|ishares|spdr|direxion|vanguard|wisdomtree|vaneck|invesco qqq|global x|leveraged|inverse|2x|3x|bull|bear)\b/i;

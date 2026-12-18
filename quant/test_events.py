@@ -109,3 +109,11 @@ def test_calm_report_fixes_the_median_from_development_months_only():
     assert r["median_vol"] == pytest.approx(0.25)
     assert r["groups"]["test"]["calm"]["n"] == 3 and r["groups"]["test"]["stressed"]["n"] == 3
     assert r["holds_in"] == ["calm"] and r["pass_bar"] is False and r["status"] == "weak"
+
+
+def test_all_years_pools_every_event_but_does_not_decide():
+    rng = random.Random(2)
+    events = _events([0.01 + rng.gauss(0, 0.01) for _ in range(48)]) + [{"day": "2019-05-10", "excess": 0.5}, {"day": "2026-02-10", "excess": 0.02}]
+    summary = ev.event_summary(events)
+    assert summary["all"]["events"] == len(events) == sum(summary[p]["events"] for p in ev.EVENT_PERIODS)
+    assert ev.event_verdict(summary)["status"] == ev.event_verdict({k: v for k, v in summary.items() if k != "all"})["status"]

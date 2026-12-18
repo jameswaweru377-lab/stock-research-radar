@@ -8,7 +8,7 @@ const monthly = (workflow: string, dom: number, hour: number, minute = 17): RunS
 export const runSpecs: Record<string, RunSpec> = {
   "Ranked, quality score": monthly("ewom-monthly.yml", 3, 7, 23),
   "Ranked list vs the average stock": monthly("ewom-monthly.yml", 3, 7, 23),
-  "Ranked list vs SPY, after costs": monthly("research-costs.yml", 5, 1),
+  "Ranked list vs SPY, after costs": monthly("research-ranked-v3.yml", 6, 1),
   "Momentum leaders": monthly("research-momentum-thresholds.yml", 4, 13),
   "Switching off in weak markets": monthly("research-momentum-switch.yml", 4, 7),
   "Chart BUY / SELL marks": weeklySun("research-liquidity-hunter.yml", 6),
