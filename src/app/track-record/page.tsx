@@ -15,7 +15,7 @@ export default function TrackRecordPage() {
       <p>Ranked is the only list with real evidence behind it, and even that needs more months before we can be sure. Treat every list as a place to start research, never as advice to buy or sell.</p>
     </section>
     <ul className="record-cards" aria-label="Test results">{trackRecord.map(row => <li key={row.name} className="d-block" data-kind={row.verdict === "supported" ? "good" : row.verdict === "weak" ? "shop" : row.verdict === "fell-back" ? "health" : "rest"} data-soft>
-      <span>{verdictLabels[row.verdict]}</span><h2>{row.question}</h2><p>{row.result}</p><dl><div><dt>Test</dt><dd>{row.name}</dd></div><div><dt>Sure?</dt><dd>{row.sure}</dd></div><div><dt>On the site</dt><dd>{row.usedOnSite}</dd></div></dl></li>)}</ul>
+      <span>{verdictLabels[row.verdict]}</span><h2>{row.question}</h2><p>{row.result}</p><dl><div><dt>Test</dt><dd>{row.name}</dd></div><div><dt>Confidence in this result</dt><dd>{row.sure}</dd></div><div><dt>On the site</dt><dd>{row.usedOnSite}</dd></div><div><dt>Next check</dt><dd>{row.next}</dd></div></dl></li>)}</ul>
     <section className="panel p-4 space-y-2" aria-label="How to read this">
       <h2 className="text-lg font-semibold">How to read this</h2>
       <ul className="list-disc pl-5 space-y-1">{trackRecordNotes.map(note => <li key={note}>{note}</li>)}</ul>

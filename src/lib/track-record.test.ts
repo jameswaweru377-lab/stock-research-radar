@@ -10,6 +10,14 @@ it("every row has a plain verdict and says where it is used", () => {
 });
 
 it("does not call Ranked proven", () => {
-  const ranked = trackRecord.find(row => row.name.startsWith("Ranked, the list"))!;
-  expect(ranked.verdict).toBe("weak");
+  const lists = trackRecord.filter(row => row.name.startsWith("Ranked list"));
+  expect(lists).toHaveLength(2);
+  for (const row of lists) expect(row.verdict).toBe("weak");
+});
+
+it("every row says what the confidence means and when it is checked next", () => {
+  for (const row of trackRecord) {
+    expect(row.sure.length).toBeGreaterThan(0);
+    expect(row.next.length).toBeGreaterThan(0);
+  }
 });
