@@ -14,7 +14,7 @@ const minRanks:[number,string][]=[[0,"Any score"],[50,"Top half (50+)"],[70,"70 
 function url(q:RankedQuery,changes:Partial<RankedQuery>){
  const n={...q,...changes,page:1},p=new URLSearchParams();
  if(n.q)p.set("q",n.q);if(n.industry)p.set("industry",n.industry);if(n.min)p.set("min",String(n.min));
- if(n.flagged)p.set("flagged","1");if(n.sort!=="score")p.set("sort",n.sort);if(n.dir!=="desc")p.set("dir",n.dir);
+ if(n.flagged)p.set("flagged","1");if(n.all)p.set("all","1");if(n.sort!=="score")p.set("sort",n.sort);if(n.dir!=="desc")p.set("dir",n.dir);
  const s=p.toString();return "/ranked"+(s?"?"+s:"");
 }
 

@@ -1,6 +1,6 @@
 import type {SnapshotBucket} from "./store";
 import type {Env} from "./snapshot";
-import {readEwom} from "./ewom";
+import {listedOrder,readEwom} from "./ewom";
 import {readSince} from "./ewom-since";
 import {dailyBars} from "./momentum";
 import {rollTrack,startTrack,trackTotals,withMonthToDate,TRACK_BUFFER,TRACK_TOP,type TrackFile} from "../../src/lib/market/ranked-track";
@@ -33,7 +33,7 @@ async function latestClose(env:Env,symbol:string,from:string,to:string,fetcher:t
 export async function refreshTrack(env:Env,bucket:SnapshotBucket,now:Date,fetcher:typeof fetch=fetch){
  if(!env.ALPACA_API_KEY||!env.ALPACA_API_SECRET)return null;
  const ewom=await readEwom(bucket);if(!ewom)return null;
- const order=Object.entries(ewom.rows).filter(([,r])=>r.score!=null).sort((a,b)=>(b[1].score??0)-(a[1].score??0)||a[0].localeCompare(b[0])).map(([s])=>s);
+ const {order:all,listed}=listedOrder(ewom),order=all.filter(s=>listed.has(s));
  if(order.length<TRACK_BUFFER)return null;
  const stored=await readJson<TrackFile>(bucket,key).catch(()=>null);
  let track=stored?.value??null,changed=false;const stamp=now.toISOString();

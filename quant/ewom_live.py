@@ -18,6 +18,7 @@ import time
 
 from . import phase3_test as p3
 from . import phase4_test as p4
+from . import ranked_v3 as v3
 from .ewom import mean
 from .industry import industry_of, parse_sic_definitions, read_zip_member
 from .phase3_universe import SUBMISSIONS_URL, alpaca_assets, download, match_assets, read_companies
@@ -39,8 +40,13 @@ def percentiles(values):
 
 
 def top_symbols(scores, count=20):
-    """Best first, ties by ticker: the same order the website shows."""
+    """Best score first, ties by ticker."""
     return sorted((s for s, v in scores.items() if v is not None), key=lambda s: (-scores[s], s))[:count]
+
+
+def listed_order(scores, gated):
+    """The order the website shows (v3, docs/RANKED_V3_PREREGISTRATION.md): $2B+ companies, at most 3 per industry in the top 20."""
+    return v3.v3_order(top_symbols(scores, None), {s: gated[s].get("cap") for s in scores}, {s: gated[s]["industry"] for s in scores})
 
 
 def unranked_reason(gated_row, fundamentals_value):
@@ -128,7 +134,7 @@ def main():
         results[mm] = p4.evaluate_month(eligible, gated)
         if p3.next_month(mm) == last:
             previous_top = {"month": mm, "asof": month_end_day[mm],
-                            "symbols": top_symbols(percentiles({s: v[0] for s, v in p4.score_v2(gated).items()}))}
+                            "symbols": listed_order(percentiles({s: v[0] for s, v in p4.score_v2(gated).items()}), gated)[:20]}
 
     day = month_end_day[last]
     eligible, gated = p4.month_rows(last, by_symbol, adj, raw, fundamentals, industry, day)
@@ -144,7 +150,8 @@ def main():
                            "raw": {"pe": round(1 / parts["value"], 1) if parts["value"] and parts["value"] > 0 else None,
                                    "revenue_growth": None if parts["growth"] is None else round(parts["growth"], 4),
                                    "trend_12_1": None if parts["trend"] is None else round(parts["trend"], 4),
-                                   "op_margin_on_assets": None if parts["profitability"] is None else round(parts["profitability"], 4)}}
+                                   "op_margin_on_assets": None if parts["profitability"] is None else round(parts["profitability"], 4)},
+                           "cap": None if gated[s].get("cap") is None else round(gated[s]["cap"])}
         else:
             unranked[s] = unranked_reason(gated.get(s), fundamentals.get(r["cik"], {}).get(day))
     try:
@@ -156,11 +163,13 @@ def main():
               "test": {"preregistration": "docs/EWOM_V2_INVESTABLE_RANK_PREREGISTRATION.md", "holdout": "2022-2025: top 20 +1.3%/month vs the average stock (t 3.2); IC +0.024 (t 2.65)"},
               "signalLabels": SIGNAL_LABELS, "forward": forward_check(results),
               "coverage": {**coverage, "linked": len(linked), "priced": len(priced), "with_fundamentals": len(fundamentals), "price_requests": req_a + req_r},
-              "minutes": round((time.time() - started) / 60, 1), "previousTop": previous_top, "rows": rows_out, "unranked": unranked}
+              "minutes": round((time.time() - started) / 60, 1), "previousTop": previous_top,
+              "order": listed_order(pct, gated), "rules": {"min_cap": v3.MIN_CAP, "per_industry": v3.PER_INDUSTRY},
+              "rows": rows_out, "unranked": unranked}
     with open(os.path.join(args.out, "ewom-latest.json"), "w") as handle:
         json.dump(report, handle, separators=(",", ":"))
     fwd = report["forward"]
-    print("SUMMARY_JSON " + json.dumps({k: report[k] for k in ("asof", "month", "stocks", "eligible", "minutes")} | {"forward": {k: fwd[k] for k in ("score", "top10", "top20")}, "top": sorted(rows_out, key=lambda s: -rows_out[s]["score"])[:20]}))
+    print("SUMMARY_JSON " + json.dumps({k: report[k] for k in ("asof", "month", "stocks", "eligible", "minutes")} | {"forward": {k: fwd[k] for k in ("score", "top10", "top20")}, "top": report["order"][:20]}))
 
 
 if __name__ == "__main__":

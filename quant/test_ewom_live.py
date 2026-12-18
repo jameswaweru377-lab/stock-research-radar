@@ -17,6 +17,14 @@ class EwomLiveV2(unittest.TestCase):
     def test_percentiles(self):
         self.assertEqual(live.percentiles({"A": 1.0, "B": 2.0, "C": None, "D": 3.0}), {"A": 0, "B": 50, "C": None, "D": 100})
 
+    def test_listed_order_skips_small_and_spreads_industries(self):
+        scores = {f"O{i}": 100 - i for i in range(5)} | {"T": 50, "S": 99}
+        gated = {s: {"cap": 5e9, "industry": s[0]} for s in scores} | {"S": {"cap": 1e9, "industry": "S"}}
+        order = live.listed_order(scores, gated)
+        self.assertNotIn("S", order)
+        self.assertEqual(order[:4], ["O0", "O1", "O2", "T"])
+        self.assertEqual(order[4:], ["O3", "O4"])
+
     def test_top_symbols_break_ties_by_ticker(self):
         self.assertEqual(live.top_symbols({"B": 99, "A": 99, "C": None, "D": 100, "E": 1}, 3), ["D", "A", "B"])
 
