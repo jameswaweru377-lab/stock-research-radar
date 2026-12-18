@@ -101,10 +101,13 @@ describe("every symbol link and reviewed chart exception",()=>{
   "src/components/market-movers.tsx": [
     "/stocks/"
   ],
-  "src/components/markets-reference-benchmarks.tsx": [
+  "src/components/index-strip.tsx": [
     "/stocks/"
   ],
   "src/components/momentum-leaders.tsx": [
+    "/stocks/"
+  ],
+  "src/components/mover-bars.tsx": [
     "/stocks/"
   ],
   "src/components/mover-reference-workspace.tsx": [
@@ -121,7 +124,6 @@ describe("every symbol link and reviewed chart exception",()=>{
     "/stocks/"
   ],
   "src/components/overview-reference.tsx": [
-    "/stocks/",
     "/stocks/",
     "/stocks/",
     "/stocks/",
