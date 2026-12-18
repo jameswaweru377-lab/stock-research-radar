@@ -1,4 +1,4 @@
-.wrap.wrap { height:460px; border-radius:28px; }
+.wrap.wrap { height:var(--wh); border-radius:28px; }
 .line { position:absolute; left:0; right:0; bottom:0; opacity:.55; pointer-events:none; }
 .reason { font-size:13px; line-height:18px; font-weight:600; }
-@media (max-width:700px) { .wrap.wrap { height:760px; } }
+@media (max-width:700px) { .wrap.wrap { height:var(--wph); } }

@@ -32,6 +32,4 @@
 .heatPair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; }
 .heatGroup { display:flex; flex-direction:column; gap:10px; min-width:0; }
 .heatGroup h3 { margin:0; font-size:18px; font-weight:700; }
-.heatTiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-.heatTiles > a { min-height:200px; }
 @media (max-width:900px) { .heatPair { grid-template-columns:minmax(0,1fr); } }

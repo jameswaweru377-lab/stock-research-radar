@@ -11,7 +11,7 @@ import { useCompanyNames } from "./use-company-names";
 import { TopStoryBody } from "./top-story-card";
 import { SessionLine, isDay, sessionLine } from "./session-line";
 import { TwoCities } from "./two-cities";
-import { StockTile } from "./stock-tile";
+import { WatchHeat } from "./watch-heat";
 import { CompanyLogo } from "./company-logo";
 import { AreaLine } from "./area-line";
 import { useWhyScan, type WhyTag } from "./use-why-scan";
@@ -63,7 +63,7 @@ function Watchlist() {
   const gained = moved.filter(symbol => change(symbol) > 0).sort((a, b) => change(b) - change(a)).slice(0, 4);
   const shown = [...lost, ...gained], closes = useCloses(shown), companies = useCompanyNames(shown);
   const group = (title: string, list: string[], none: string) => <div className={styles.heatGroup}><h3>{title}</h3>
-    {list.length ? <div className={styles.heatTiles}>{list.map(symbol => <StockTile key={symbol} heat symbol={symbol} name={companies[symbol]?.name} group={companies[symbol]?.sector ?? undefined} quote={quotes[symbol]} closes={closes[symbol]}/>)}</div> : <p className="d-note">{none}</p>}</div>;
+    {list.length ? <WatchHeat height={410} phoneHeight={410} width={640} stocks={list.map(symbol => ({ symbol, name: companies[symbol]?.name, group: companies[symbol]?.sector ?? undefined, quote: quotes[symbol], closes: closes[symbol], reason: null }))}/> : <p className="d-note">{none}</p>}</div>;
   return <section className="d-col" aria-labelledby="home-watchlist">
     <div className="d-between"><h2 id="home-watchlist" className="d-h2">Your watchlist</h2><Link className="d-link" href="/watchlist">{symbols.length > 8 ? `See all ${symbols.length}` : "Open watchlist"}</Link></div>
     {symbols.length ? <div className={styles.heatPair}>{group("Lost most", lost, "None of your saved stocks is down.")}{group("Gained most", gained, "None of your saved stocks is up.")}</div>
