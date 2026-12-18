@@ -64,6 +64,12 @@ export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
   const name = (symbol: string) => companies[symbol]?.name ?? bySymbol.get(symbol)?.name;
   const rows = symbols.map(symbol => ({ symbol, reason: watchReason(alerts.find(alert => alert.symbol === symbol && alert.triggered), tags[symbol], quotes[symbol], format) }));
   const urgent = rows.filter(row => row.reason), calm = rows.filter(row => !row.reason), count = urgent.length;
+  const heatStocks = [...urgent, ...calm].map(({ symbol, reason }) => ({ symbol, name: name(symbol), group: group(symbol), quote: quotes[symbol], closes: closes[symbol], reason, label: reason?.startsWith("Reached") ? "Price alert" : reason?.startsWith("New SEC") ? "SEC filing" : newsLine(tags[symbol]) ? "News" : null }));
+  const move = (stock: { quote?: SessionQuote }) => stock.quote?.changePercent ?? 0;
+  // Stocks with no move yet sit with the gainers; the top map is bigger when the gains are bigger (between 35% and 65% of the height).
+  const gainedSide = heatStocks.filter(stock => move(stock) >= 0), lostSide = heatStocks.filter(stock => move(stock) < 0);
+  const gains = gainedSide.reduce((sum, stock) => sum + move(stock), 0), losses = lostSide.reduce((sum, stock) => sum - move(stock), 0);
+  const gainShare = gains + losses > 0 ? Math.min(0.65, Math.max(0.35, gains / (gains + losses))) : 0.5;
   if (!symbols.length) return <div className="d-stack"><header className="d-col"><h1 className="d-h1">Save the stocks you care about</h1><p className="d-lede">They will show here, with anything new at the top.</p></header>
     <div className="d-block" data-kind="tech"><p className="watch-empty">You have not saved any stocks yet.</p><Link href="/screener" className="d-btn" data-soft>Find a stock</Link></div></div>;
   return <div className="d-stack">
@@ -72,7 +78,8 @@ export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
         <div className="d-col" style={{ gap: 10 }}><h1 className="d-h1">{count === 0 ? "No surprises on your stocks" : `${words[count] ?? count} of your stocks ${count === 1 ? "needs" : "need"} a look`}</h1><p className="d-lede">{count ? "The ones with something new come first and get more room." : `We checked prices, filings and news for your ${symbols.length} saved ${symbols.length === 1 ? "stock" : "stocks"}.`}</p></div>
         <Link href="/screener" className="d-btn">+ Add a stock</Link>
       </header>
-      <WatchHeat fill stocks={[...urgent, ...calm].map(({ symbol, reason }) => ({ symbol, name: name(symbol), group: group(symbol), quote: quotes[symbol], closes: closes[symbol], reason, label: reason?.startsWith("Reached") ? "Price alert" : reason?.startsWith("New SEC") ? "SEC filing" : newsLine(tags[symbol]) ? "News" : null }))}/>
+      <div className="d-col" style={{ gap: 20 }}>{([["Gained", gainedSide, gainShare], ["Lost", lostSide, 1 - gainShare]] as const).filter(([, list]) => list.length).map(([title, list, part]) => <div key={title} className="d-col" style={{ gap: 10 }}>
+        <h2 className="d-h2">{title}</h2><WatchHeat bySize share={lostSide.length && gainedSide.length ? part : 1} ariaLabel={"Saved stocks that " + title.toLowerCase()} stocks={list}/></div>)}</div>
     </div>
     <div className="watch-lower"><Alerts alerts={alerts} quotes={quotes} names={symbol => { const full = name(symbol); return full ? shortCompanyName(full) : symbol; }}/><Spread symbols={symbols} group={group}/></div>
   </div>;
