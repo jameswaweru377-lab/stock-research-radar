@@ -1,5 +1,7 @@
 /** Results of our pre-registered tests, copied from docs/*_PREREGISTRATION.md. Each test was run once on fixed
  * rules; nothing here is a prediction. Update this file (and the docs) only when a new result is recorded. */
+import results from "../data/track-results.json";
+
 export type Verdict = "supported" | "weak" | "none" | "fell-back" | "queued";
 export type TrackRecordRow = { name: string; question: string; result: string; verdict: Verdict; sure: string; usedOnSite: string; next: string };
 
@@ -13,7 +15,7 @@ export const verdictLabels: Record<Verdict, string> = {
   queued: "No result yet",
 };
 
-export const trackRecord: TrackRecordRow[] = [
+const baseRows: TrackRecordRow[] = [
   { name: "Ranked, quality score", question: "Do stocks that score well on profit and share issuance beat others the next month?",
     result: "The first version of the score ranked stocks better than chance in 2022–2025 (t 3.14), but its top 10% was not surely ahead of its bottom 10% (about 1% a month, t 1.73), and in 2017–2021 it was weak (t 1.57). The score on the site now is version 2, built after seeing those results: it showed nothing in 2017–2021 (t 0.4), passed in 2022–2025 (t 2.65) and shows nothing yet since Dec 2025 (t 0.6).",
     verdict: "weak", sure: "Mixed: clear in 2022–2025 only; nothing before, nothing yet since", usedOnSite: "Ranked (monthly)",
@@ -52,6 +54,12 @@ export const trackRecord: TrackRecordRow[] = [
     result: "Rule written down on 18 Dec 2026 in docs/RANKED_CALM_VS_STRESSED_PREREGISTRATION.md. Test code is in place and scheduled; no run has finished yet, so there is no result.",
     verdict: "queued", sure: "None yet", usedOnSite: "Not used", next: "First scheduled run, then monthly." },
 ];
+
+/** Rows laid over the hand-written ones by quant/record_result.py after each finished workflow run. */
+export const trackRecord: TrackRecordRow[] = baseRows.map((row) => {
+  const { result, verdict, sure, next } = (results as Record<string, Partial<TrackRecordRow>>)[row.name] ?? {};
+  return result && verdict && sure && next ? { ...row, result, verdict, sure, next } : row;
+});
 
 export const trackRecordNotes = [
   "None of these is a prediction. They describe what a fixed rule did in the past on real US data, including delisted companies.",
