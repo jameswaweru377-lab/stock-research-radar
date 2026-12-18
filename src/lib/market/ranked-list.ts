@@ -24,7 +24,9 @@ export function rankedPage(rows:QualityListRow[],q:RankedQuery){
  const needle=q.q.toLowerCase();
  const matched=rows.filter(r=>(q.all||r.listed!==false)&&(!q.flagged||sinceFlags(r.since).length>0)&&r.score>=q.min&&(!q.industry||r.industry===q.industry)&&(!needle||r.symbol.toLowerCase().startsWith(needle)||r.name.toLowerCase().includes(needle)));
  const sign=q.dir==="asc"?1:-1;
- const sorted=[...matched].sort((a,b)=>{const x=value(a,q.sort),y=value(b,q.sort);if(x==null)return y==null?0:1;if(y==null)return -1;
+ // "score" sorts by rank (list order), so the # column reads 1, 2, 3 even where the industry cap moved a company down.
+ const rank=(r:QualityListRow)=>q.sort==="score"?-position.get(r.symbol)!:value(r,q.sort);
+ const sorted=[...matched].sort((a,b)=>{const x=rank(a),y=rank(b);if(x==null)return y==null?0:1;if(y==null)return -1;
   const d=typeof x==="string"?x.localeCompare(String(y)):x-(y as number);return sign*d||(position.get(a.symbol)!-position.get(b.symbol)!);});
  const pages=Math.max(1,Math.ceil(sorted.length/RANKED_PAGE_SIZE)),page=Math.min(q.page,pages);
  return {rows:sorted.slice((page-1)*RANKED_PAGE_SIZE,page*RANKED_PAGE_SIZE).map(r=>({...r,position:position.get(r.symbol)!})),matches:matched.length,page,pages,

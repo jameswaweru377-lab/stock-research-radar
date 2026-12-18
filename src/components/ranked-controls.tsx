@@ -4,7 +4,7 @@ import {TerminalDropdown} from "./terminal-dropdown";
 import type {RankedQuery,RankedSort} from "../lib/market/ranked-list";
 
 const sorts:[string,string,RankedSort,"asc"|"desc"][]=[
- ["score-desc","Best score","score","desc"],["score-asc","Lowest score","score","asc"],
+ ["score-desc","Rank, best first","score","desc"],["score-asc","Rank, last first","score","asc"],
  ["change-desc","Biggest rise, last day","change","desc"],["change-asc","Biggest fall, last day","change","asc"],
  ["since-desc","Best since ranking","since","desc"],["pe-asc","Lowest P/E","pe","asc"],
  ["growth-desc","Fastest sales growth","growth","desc"],["trend-desc","Best 12 months","trend","desc"],
