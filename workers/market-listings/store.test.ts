@@ -65,13 +65,16 @@ it("serves an exact symbol and at most eight ranked sector peers without reading
  expect(batch&&"rows" in batch&&batch.rows.map(r=>r.symbol).sort()).toEqual(["X0","X13269"]);
  expect(await readSnapshot(f.bucket,new URLSearchParams({symbols:"X0,INVALID!"}))).toBeNull();
 });
-it("upgrades the already-published v1 snapshot atomically without calling any providers or changing quote rows",async()=>{
- const encoded=encodeSnapshot(meta,rows),n=Number(encoded.metadata.indexBytes);
+// Create an old index and single gzip array as it was published before v5.
+function legacySnapshot(sample:SnapshotRow[],m:SnapshotMeta,version="4"){
+ const encoded=encodeSnapshot(m,sample),n=Number(encoded.metadata.indexBytes);
  const original=JSON.parse(gunzipSync(encoded.bytes.subarray(0,n)).toString("utf8"));
- const legacyIndex=gzipSync(JSON.stringify({meta:original.meta,pages:original.pages,all:original.all}));
- // Real v1 index offsets are relative to the end of the compressed index.
- const metadata={...encoded.metadata,indexBytes:String(legacyIndex.length),indexVersion:"1"};
- const f=bucketFixture({bytes:Buffer.concat([legacyIndex,encoded.bytes.subarray(n)]),metadata});
+ const data=encoded.bytes.subarray(n),all=gzipSync(JSON.stringify(sample));
+ const legacyIndex=gzipSync(JSON.stringify({...original,all:[data.length,all.length],...(version==="1"?{lookup:undefined,peers:undefined}: {})}));
+ return {bytes:Buffer.concat([legacyIndex,data,all]),metadata:{...encoded.metadata,indexBytes:String(legacyIndex.length),indexVersion:version}};
+}
+it("upgrades the already-published v1 snapshot atomically without calling any providers or changing quote rows",async()=>{
+ const f=bucketFixture(legacySnapshot(rows,meta,"1"));
  expect(await readSnapshot(f.bucket,new URLSearchParams({peer:"X0"}))).toBeNull();
  const before=await readSnapshot(f.bucket,new URLSearchParams({page:"1"}));
  const upgraded=await upgradeSnapshotIndex(f.bucket,f.head());
@@ -80,6 +83,29 @@ it("upgrades the already-published v1 snapshot atomically without calling any pr
  expect(await readSnapshot(f.bucket,new URLSearchParams({page:"1"}))).toEqual(before);
  expect(await readSnapshot(f.bucket,new URLSearchParams({peer:"X0"}))).toMatchObject({rows:[{symbol:"X0",session:{close:100}}]});
 });
+it("accepts the concurrently published v5 range-array index and upgrades without changing rows",async()=>{
+ const encoded=encodeSnapshot(meta,rows);
+ const f=bucketFixture({...encoded,metadata:{...encoded.metadata,indexVersion:"5"}});
+ const before=await readSnapshot(f.bucket,new URLSearchParams({q:"X13269"}));
+ expect(before).toMatchObject({matches:1,rows:[{symbol:"X13269"}]});
+ expect(await upgradeSnapshotIndex(f.bucket,f.head())).toMatchObject({stored:true});
+ expect(f.head().customMetadata?.indexVersion).toBe(snapshotIndexVersion);
+ expect(await readSnapshot(f.bucket,new URLSearchParams({q:"X13269"}))).toEqual(before);
+});
+it("reads and upgrades a legacy catalog whose inflated size exceeds the Worker Buffer limit",async()=>{
+ // Synthetic text in screen-only fields exercises >32 MiB without inventing live data.
+ const reason='Fixture with "quotes", braces {[]}, backslash \\ and Unicode é '.repeat(42);
+ const sample=rows.map((r,i)=>({...r,...(i===rows.length-1?{symbol:"NVDA"}:{}),screen:{...r.screen,symbol:i===rows.length-1?"NVDA":r.symbol,reason}}));
+ expect(Buffer.byteLength(JSON.stringify(sample))).toBeGreaterThan(32*1024*1024);
+ const f=bucketFixture(legacySnapshot(sample,meta));
+ const search=()=>readSnapshot(f.bucket,new URLSearchParams({q:"NVDA"}));
+ expect(await search()).toMatchObject({matches:1,rows:[{symbol:"NVDA",session:{close:100}}]});
+ expect(await upgradeSnapshotIndex(f.bucket,f.head())).toMatchObject({stored:true});
+ expect(f.head().customMetadata?.indexVersion).toBe(snapshotIndexVersion);
+ expect(await search()).toMatchObject({matches:1,rows:[{symbol:"NVDA",session:{close:100}}]});
+ const history=await readSnapshot(f.bucket,new URLSearchParams({mode:"history",q:"NVDA"}));
+ expect(history).toMatchObject({table:{total:1,rows:[{symbol:"NVDA",reason}]}});
+},30000);
 
 it("repairs missing SEC associations on the existing snapshot without changing quote data or fetching twice",async()=>{
  const f=bucketFixture(),before=await readSnapshot(f.bucket,new URLSearchParams({page:"1"}));

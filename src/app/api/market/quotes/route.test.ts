@@ -13,3 +13,13 @@ it("keeps additional snapshot fields private without changing the existing publi
  privateSite.mockReturnValue(true);
  expect((await (await GET(request)).json()).quotes.AAPL).toEqual(quote);
 });
+it("returns a stable generic error instead of provider exception details",async()=>{
+ const log=vi.spyOn(console,"error").mockImplementation(()=>{});
+ snapshots.mockRejectedValue(new Error("internal provider detail"));
+ try{
+  const response=await GET(new Request("https://example.test/api/market/quotes?symbols=AAPL"));
+  expect(response.status).toBe(503);
+  expect(await response.json()).toEqual({status:"unavailable",code:"QUOTES_UNAVAILABLE",reason:"Market data is temporarily unavailable. Try again later."});
+  expect(log).toHaveBeenCalledWith("[market-api]","QUOTES_UNAVAILABLE","internal provider detail");
+ }finally{log.mockRestore();}
+});

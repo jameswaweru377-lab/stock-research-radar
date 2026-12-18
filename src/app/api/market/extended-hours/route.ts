@@ -1,3 +1,4 @@
+import {marketApiFailure} from "../../../../lib/market/api-error";
 import {accessCookie,ownerFor,privateEnabled} from "@/lib/private-session";
 import {getExtendedHours} from "@/lib/market/extended-hours.server";
 import {ChartHistoryError} from "@/lib/market/chart-history-page.server";
@@ -15,5 +16,5 @@ export async function GET(request:Request){
   const symbol=url.searchParams.get("symbol")??"",session=url.searchParams.get("session")??"";
   if(!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)||!extendedHoursWindow(session))return unavailable("Invalid symbol or completed SIP session.",400);
   return Response.json(await getExtendedHours(symbol,session),{headers});
- }catch(error){return unavailable(error instanceof Error?error.message:"Extended-hours history unavailable.",error instanceof ChartHistoryError?error.status:503);}
+ }catch(error){return Response.json({status:"unavailable",...marketApiFailure("EXTENDED_HISTORY_UNAVAILABLE",error),bars:[]},{status:error instanceof ChartHistoryError?error.status:503,headers});}
 }

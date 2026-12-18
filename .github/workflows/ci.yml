@@ -19,6 +19,7 @@ jobs:
         with:
           node-version: "24"
           cache: npm
+      - run: node scripts/check-migration-names.mjs
       - run: npm ci
       - name: Check live crypto stream smoke test syntax
         run: node --check workers/market-stream/smoke-test.mjs
@@ -34,6 +35,10 @@ jobs:
           WORKERS_CI: "1"
       - name: Validate app Worker service binding
         run: npx --no-install wrangler deploy --dry-run --outdir /tmp/radar-app-worker
-      - run: python3 -m venv /tmp/radar-ci-venv
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: python --version
+      - run: python -m venv /tmp/radar-ci-venv
       - run: /tmp/radar-ci-venv/bin/pip install -r backend-requirements.txt
       - run: PYTHONDONTWRITEBYTECODE=1 /tmp/radar-ci-venv/bin/python -m unittest discover -s quant -t . -p 'test_*.py' -v

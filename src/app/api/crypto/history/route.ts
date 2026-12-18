@@ -1,3 +1,4 @@
+import {marketApiFailure} from "../../../../lib/market/api-error";
 import {fetchWithoutRedirect} from "../../../../lib/fetch-without-redirect";
 import {accessCookie,ownerFor,privateEnabled} from "../../../../lib/private-session";
 import {validCryptoPair} from "../../../../lib/market/crypto-market";
@@ -38,5 +39,5 @@ export async function GET(request:Request){
   const unique=new Map<string,ChartBar>();for(const bar of bars)unique.set(bar.timestamp,bar);
   const history=[...unique.values()].sort((a,b)=>a.timestamp.localeCompare(b.timestamp));
   return Response.json({status:"ok",symbol,timeframe:"1Min",source:"Alpaca US crypto",history,asOf:new Date().toISOString(),bounded:Boolean(pageToken),pagesFetched:requests,requestedDays:5},{headers});
- }catch(error){return unavailable(error instanceof Error?error.message:"Crypto validation history request failed.");}
+ }catch(error){return Response.json({status:"unavailable",...marketApiFailure("CRYPTO_HISTORY_UNAVAILABLE",error)},{status:503,headers});}
 }

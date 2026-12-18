@@ -47,6 +47,6 @@ describe("cross-stock history endpoint",()=>{
  it("fails closed on upstream redirects",async()=>{
   vi.stubGlobal("fetch",vi.fn(async()=>new Response(null,{status:302,headers:{location:"https://attacker.test"}})));
   const response=await POST(new Request(url,{method:"POST",headers,body:JSON.stringify({symbols:["AAA","BBB","CCC"]})}));
-  expect(response.status).toBe(503);expect(await response.json()).toMatchObject({status:"unavailable",reason:"Upstream redirects are not accepted."});
+  expect(response.status).toBe(503);expect(await response.json()).toMatchObject({status:"unavailable",reason:"Market data is temporarily unavailable. Try again later.",code:"CROSS_STOCK_HISTORY_UNAVAILABLE"});
  });
 });

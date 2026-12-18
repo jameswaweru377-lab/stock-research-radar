@@ -1,3 +1,4 @@
+import {marketApiFailure} from "../../../../lib/market/api-error";
 import { privateEnabled } from "@/lib/private-session";
 import { NextResponse } from "next/server";
 import { getAlpacaSnapshots, parseMarketSymbols } from "@/lib/market/alpaca";
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
     }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch (error) {
     return NextResponse.json({
-      status: "unavailable", reason: error instanceof Error ? error.message : "Market data request failed.",
+      status: "unavailable", ...marketApiFailure("QUOTES_UNAVAILABLE",error),
     }, { status: 503, headers: { "Cache-Control": "no-store, max-age=0" } });
   }
 }

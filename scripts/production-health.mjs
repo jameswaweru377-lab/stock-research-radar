@@ -31,6 +31,16 @@ export async function runHealth({base="https://stock-research-radar.jameswaweru3
   const ms=Math.round(clock()-started);if(ms>limit&&!reason)reason="Latency >2s";
   const result={pass,path,status,ms,ok:!reason,reason};results.push(result);log(JSON.stringify(result));
  }
+ // One bounded data probe per scheduled run; keep the existing 2s page SLA.
+ // The health token is not an owner session and receives booleans only.
+ const path="/api/health/market",started=clock();let status=null,reason="";
+ try{
+  const response=await fetcher(new URL(path,origin),{redirect:"manual",headers:{...(token?{"x-radar-health-token":token}:{}),Accept:"application/json"},signal:AbortSignal.timeout(10000)});
+  status=response.status;const data=await response.json();
+  const missing=["quote","chart","listingSearch"].filter(name=>data?.checks?.[name]!==true);
+  if(status!==200||data?.status!=="ok"||missing.length)reason="Market data probe failed: "+(missing.join(", ")||"HTTP "+status);
+ }catch{reason="Market data probe request failure";}
+ const probe={pass:1,path,status,ms:Math.round(clock()-started),ok:!reason,reason};results.push(probe);log(JSON.stringify(probe));
  const failed=results.filter(r=>!r.ok).length;const times=results.map(r=>r.ms).sort((a,b)=>a-b);
  const summary={requests:results.length,failed,warmupMs,p50Ms:times[Math.floor(times.length/2)],p95Ms:times[Math.ceil(times.length*0.95)-1],maxMs:times.at(-1)};log(JSON.stringify(summary));return {summary,results};
 }

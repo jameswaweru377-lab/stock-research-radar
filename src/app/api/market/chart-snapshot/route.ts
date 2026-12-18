@@ -1,3 +1,4 @@
+import {marketApiFailure} from "../../../../lib/market/api-error";
 import { accessCookie, ownerFor, privateEnabled } from "@/lib/private-session";
 import { getAlpacaSnapshots } from "@/lib/market/alpaca";
 export const dynamic="force-dynamic";
@@ -15,5 +16,5 @@ export async function GET(request:Request){
   const snapshots=await getAlpacaSnapshots([symbol]),item=snapshots[symbol];
   if(!item)return Response.json({status:"unavailable",reason:"Alpaca returned no IEX snapshot for "+symbol+"."},{status:404,headers});
   return Response.json({status:"ok",symbol,source:"Alpaca IEX snapshot",retrievedAt:new Date().toISOString(),latestTrade:item.marketEvidence?.latestTrade??null,latestQuote:item.marketEvidence?.latestQuote??null,price:item.price,asOf:item.asOf},{headers});
- }catch(error){return Response.json({status:"unavailable",reason:error instanceof Error?error.message:"Snapshot unavailable."},{status:503,headers});}
+ }catch(error){return Response.json({status:"unavailable",...marketApiFailure("CHART_SNAPSHOT_UNAVAILABLE",error)},{status:503,headers});}
 }

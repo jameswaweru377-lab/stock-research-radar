@@ -38,7 +38,7 @@ describe("crypto one-minute validation history",()=>{
   fetchWithoutRedirect.mockRejectedValueOnce(new TypeError("Upstream redirects are not accepted."));
   const response=await GET(new Request(url,{headers}));
   expect(response.status).toBe(503);
-  expect(await response.json()).toMatchObject({status:"unavailable",reason:"Upstream redirects are not accepted."});
+  expect(await response.json()).toMatchObject({status:"unavailable",reason:"Market data is temporarily unavailable. Try again later.",code:"CRYPTO_HISTORY_UNAVAILABLE"});
  });
  it("returns a rate-limit response without exposing provider credentials",async()=>{
   fetchWithoutRedirect.mockResolvedValueOnce(new Response(null,{status:429}));
