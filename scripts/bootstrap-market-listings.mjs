@@ -118,7 +118,7 @@ async function bootstrap(){
   if(!page.ok)throw Error("Page verification HTTP "+page.status);
   const p=verifyPage(await page.json(),expected);
   const search=await call("/listings?q=NVDA&page=1",health);
-  if(!search.ok)throw Error("Search verification HTTP "+search.status);
+  if(!search.ok)throw Error("Search verification HTTP "+search.status+" "+(await search.text().catch(()=>"")).slice(0,200));
   const searchData=await search.json(),s=verifyPage(searchData,expected,{search:true});
   if(p.generatedAt!==s.generatedAt||p.total!==s.total||p.covered!==s.covered)throw Error("Snapshot changed during verification");
   const detail=await call("/listings?peer=NVDA",health);

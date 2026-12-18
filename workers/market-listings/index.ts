@@ -75,7 +75,7 @@ const worker = {
   if(url.pathname!=="/listings"||request.method!=="GET")return json({status:"not found"},404);
   if(!authorized(request,env.MARKET_LISTINGS_HEALTH_TOKEN))return json({status:"unauthorized"},401);
   try{const result=(isPhase(url.searchParams.get("mode"))?await readExtended(env.LISTINGS,url.searchParams):await readSnapshot(env.LISTINGS,url.searchParams,secAssociationsEnabled(env),url.searchParams.get("mode")==="history"?await readFundamentals(env.LISTINGS).catch(()=>null):null,url.searchParams.get("mode")==="history"?(await readBeta(env.LISTINGS).catch(()=>null))?.bySymbol??null:null));return result?json(result):json({status:"unavailable"},503);}
-  catch{return json({status:"unavailable"},503);}
+  catch(error){return json({status:"unavailable",reason:error instanceof Error?error.message.slice(0,160):"Unknown error"},503);}
  }
 };
 
