@@ -9,8 +9,6 @@
 .news { display:none; margin:0 -14px -14px; padding:10px 14px 12px; background:var(--bg); color:var(--ink); border-radius:12px 12px 0 0; font-size:13px; line-height:1.4; font-weight:500; white-space:normal; position:relative; z-index:2; }
 .news p { margin:0; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
 .news small { display:block; margin-top:3px; font-size:11px; font-weight:400; color:var(--ink); opacity:.7; }
-.wrap.wrap .n { transition:left .18s ease, top .18s ease, width .18s ease, height .18s ease; }
-.wrap.wrap .n:hover, .wrap.wrap .n:focus-visible { z-index:3; left:min(var(--x),calc(100% - 300px)); top:min(var(--y),calc(100% - 200px)); width:max(var(--w),300px); height:max(var(--h),200px); }
-.n:hover .news, .n:focus-visible .news { display:block; }
+.wrap.wrap .slide { transition:left .3s ease, top .3s ease, width .3s ease, height .3s ease; }
+.on .news { display:block; }
 @media (max-width:700px) { .wrap.wrap { height:var(--wph); } }
-@media (max-width:700px) { .wrap.wrap .n:hover, .wrap.wrap .n:focus-visible { left:min(var(--mx),calc(100% - 300px)); top:min(var(--my),calc(100% - 200px)); width:max(var(--mw),min(300px,100%)); height:max(var(--mh),200px); } }
