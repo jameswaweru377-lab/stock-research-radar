@@ -5,6 +5,7 @@ import type {MarketListing} from "../../src/lib/market/listing-browser";
 import type {SnapshotMeta,SnapshotRow,SnapshotSymbolRow} from "../../src/lib/market/listing-snapshot";
 import type {SecListingAssociation} from "../../src/lib/sec/discovery-catalog-data";
 import {screenFundamentals,type SecFundamentalsFile} from "../../src/lib/market/sec-fundamentals";
+import {untradable,worthMover} from "../../src/lib/market/tradable";
 import {heldBack} from "../../src/lib/market/sec-data-check";
 const key="market-listings-v1";
 const maxObject=16*1024*1024;
@@ -18,14 +19,17 @@ type Index={meta:SnapshotMeta;pages:Range[];all:Range|Range[];etfs?:Range;lookup
 /** Show same-industry peers only when at least this many other companies share the code. */
 export const minIndustryPeers=3;
 const shardCount=256;
-export const snapshotIndexVersion="6";
+export const snapshotIndexVersion="7";
 function shard(symbol:string){let h=2166136261;for(const c of symbol)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)%shardCount;}
 const symbolPattern=/^[A-Z][A-Z0-9.-]{0,14}$/;
 const compress=(data:unknown)=>gzipSync(JSON.stringify(data));
 const decompress=<T>(data:ArrayBuffer,maxOutputLength=32*1024*1024)=>JSON.parse(gunzipSync(new Uint8Array(data),{maxOutputLength}).toString("utf8")) as T;
 const listing=(row:SnapshotRow)=>{const {screen:_,...rest}=row;void _;return rest;};
-export function encodeSnapshot(meta:SnapshotMeta,rows:SnapshotRow[],industriesAt?:string){
- if(meta.total!==rows.length||!rows.length)throw Error("Invalid snapshot size");
+export function encodeSnapshot(incoming:SnapshotMeta,all:SnapshotRow[],industriesAt?:string){
+ if(incoming.total!==all.length||!all.length)throw Error("Invalid snapshot size");
+ // Warrants, rights, preferred shares and notes are never listed.
+ const rows=all.filter(row=>!untradable(row.name)),meta={...incoming,total:rows.length};
+ if(!rows.length)throw Error("Invalid snapshot size");
  let offset=0;const data:Uint8Array[]=[];
  const add=(value:unknown):Range=>{const bytes=compress(value),range:Range=[offset,bytes.length];data.push(bytes);offset+=bytes.length;return range;};
  const pages:Range[]=[];for(let i=0;i<rows.length;i+=MARKET_PAGE_SIZE)pages.push(add(rows.slice(i,i+MARKET_PAGE_SIZE).map(listing)));
@@ -57,7 +61,7 @@ export function encodeSnapshot(meta:SnapshotMeta,rows:SnapshotRow[],industriesAt
  const lookup=shards.map(add),peers=Object.fromEntries([...sectors].map(([sector,group])=>[sector,add(group)]));
  // Only industries with at least two listed companies can supply a peer.
  const industryPeers=Object.fromEntries([...industries].filter(([,group])=>group.length>1).map(([sic,group])=>[sic,add(group)]));
- const movers={gainers:add(rows.filter(r=>(r.session?.change??0)>0).sort((a,b)=>b.session!.change!-a.session!.change!||a.symbol.localeCompare(b.symbol)).slice(0,20).map(listing)),losers:add(rows.filter(r=>(r.session?.change??0)<0).sort((a,b)=>a.session!.change!-b.session!.change!||a.symbol.localeCompare(b.symbol)).slice(0,20).map(listing))};
+ const movers={gainers:add(rows.filter(r=>(r.session?.change??0)>0&&worthMover(r)).sort((a,b)=>b.session!.change!-a.session!.change!||a.symbol.localeCompare(b.symbol)).slice(0,20).map(listing)),losers:add(rows.filter(r=>(r.session?.change??0)<0&&worthMover(r)).sort((a,b)=>a.session!.change!-b.session!.change!||a.symbol.localeCompare(b.symbol)).slice(0,20).map(listing))};
  const breadth={session:meta.session,advancing:0,declining:0,unchanged:0};
  for(const row of rows){const change=row.session?.change;if(row.etf||row.session?.date!==meta.session||change==null||!Number.isFinite(change))continue;if(change>0)breadth.advancing++;else if(change<0)breadth.declining++;else breadth.unchanged++;}
  const index=compress({meta:{...meta,breadth,sectors:[...new Set(rows.flatMap(row=>row.sector&&!row.etf?[row.sector]:[]))].sort()},pages,all:catalog,etfs,lookup,peers,industries:industryPeers,movers} satisfies Index);
