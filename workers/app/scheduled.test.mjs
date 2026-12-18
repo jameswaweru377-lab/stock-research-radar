@@ -32,3 +32,15 @@ it("asks the site to save the day's scores only at 07:00 and 13:00 UTC",async()=
  expect((await dailyScoreCapture(at("2026-12-18T07:00:00Z"),{})).status).toBe("skipped");
  expect(fetch).toHaveBeenCalledTimes(1);
 });
+
+import {dailyForwardTest} from "./scheduled.mjs";
+it("adds the paper-test day only at 07:00 and 13:00 UTC, with the report token",async()=>{
+ const fetch=vi.fn(async()=>new Response("{}"));
+ const env={WORKER_SELF_REFERENCE:{fetch},RADAR_STUDIO_REPORT_TOKEN:"a".repeat(64)};
+ const at=t=>({cron:"*/15 * * * *",scheduledTime:Date.parse(t)});
+ expect((await dailyForwardTest(at("2026-12-18T07:15:00Z"),env)).status).toBe("skipped");
+ expect((await dailyForwardTest(at("2026-12-18T07:00:00Z"),{WORKER_SELF_REFERENCE:{fetch}})).status).toBe("skipped");
+ expect((await dailyForwardTest(at("2026-12-18T13:00:00Z"),env)).status).toBe("requested");
+ expect(fetch).toHaveBeenCalledTimes(1);
+ expect(fetch.mock.calls[0][1].method).toBe("POST");
+});

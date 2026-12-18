@@ -9,7 +9,7 @@ export const workspaceGroups = [
   { key: "watchlist", title: "Watchlist", primary: "/watchlist", links: [["/watchlist", "Your watchlist"]] },
   { key: "portfolio", title: "Paper portfolio", primary: "/portfolio", links: [["/portfolio", "Paper portfolio"]] },
   { key: "reports", title: "Reports", primary: "/reports", links: [
-    ["/reports", "Research reports"], ["/nightly", "Nightly review"], ["/strategy-lab", "Strategy lab"],
+    ["/reports", "Research reports"], ["/nightly", "Nightly review"], ["/strategy-lab", "Strategy lab"], ["/forward-test", "Live paper test"],
   ] },
   { key: "settings", title: "Workspace settings", primary: "/account", links: [
     ["/account", "Account & sync"], ["/notifications", "Alerts & notifications"], ["/notifications/settings", "Notification settings"], ["/data-coverage", "Data coverage"],

@@ -43,3 +43,11 @@ export async function dailyScoreCapture(controller,env){
  const response=await env.WORKER_SELF_REFERENCE.fetch("https://stock-research-radar.jameswaweru377.workers.dev/api/studio",{signal:AbortSignal.timeout(240000)});
  return {status:response.ok?"requested":"failed",http:response.status};
 }
+
+// Once a day, ask the site to add the last completed trading day to the forward paper test (it starts the test on the first run).
+export async function dailyForwardTest(controller,env){
+ const when=new Date(controller.scheduledTime);
+ if(controller.cron!=="*/15 * * * *"||!env.WORKER_SELF_REFERENCE||!/^[a-f0-9]{64}$/.test(env.RADAR_STUDIO_REPORT_TOKEN??"")||![7,13].includes(when.getUTCHours())||when.getUTCMinutes()!==0)return {status:"skipped"};
+ const response=await env.WORKER_SELF_REFERENCE.fetch("https://stock-research-radar.jameswaweru377.workers.dev/api/market/forward-test",{method:"POST",headers:{Authorization:"Bearer "+env.RADAR_STUDIO_REPORT_TOKEN},signal:AbortSignal.timeout(120000)});
+ return {status:response.ok?"requested":"failed",http:response.status};
+}
