@@ -9,6 +9,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  issues: write
 concurrency:
   group: radar-production-health
   cancel-in-progress: false
@@ -37,3 +38,24 @@ jobs:
         with:
           name: production-health
           path: /tmp/radar-health.jsonl
+      # Alert: a failed check opens (or comments on) one issue, GitHub emails the owner; a passing check closes it.
+      - name: Open or update health alert
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh label create health-alert --force --color B60205 >/dev/null
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          n=$(gh issue list --label health-alert --state open --json number --jq '.[0].number // empty')
+          if [ -n "$n" ]; then gh issue comment "$n" --body "Still failing: $url"
+          else gh issue create --label health-alert --title "Production page health is failing" --body "First failure: $url"; fi
+      - name: Close health alert
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for n in $(gh issue list --label health-alert --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "Health check passed again: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          done
