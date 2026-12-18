@@ -3,7 +3,7 @@ import {useEffect,useState} from "react";
 import Link from "next/link";
 import {PageCover} from "./page-cover";
 import {CompanyLogo} from "./company-logo";
-import type {ForwardReport,ForwardRow} from "../lib/market/forward-test";
+import type {ForwardReport,ForwardRow,PendingOrder} from "../lib/market/forward-test";
 type Rule="hold"|"grok"|"gemini";
 const RULES:[Rule,string,"shop"|"good"|"tech"][]=[["hold","Just holding","shop"],["grok","Grok trend","good"],["gemini","Gemini buy-the-dip","tech"]];
 const usd=(n:number)=>"$"+Math.round(n).toLocaleString("en-US");
@@ -12,7 +12,9 @@ const pct=(n:number)=>(n>0?"+":"")+n.toFixed(1)+"%";
 const tone=(n:number)=>n>0?"d-up":n<0?"d-down":undefined;
 const day=(iso:string)=>new Date(iso+"T12:00:00Z").toLocaleDateString("en-KE",{day:"numeric",month:"short",year:"numeric"});
 const stage=(days:number)=>days<60?"Too early to judge. A few weeks is mostly luck.":days<250?"Still early. Look for a pattern that holds for months, not a good week.":"More than a year of live days. This is starting to mean something.";
-type State={kind:"loading"}|{kind:"signin";message:string}|{kind:"idle"}|{kind:"ok";report:ForwardReport}|{kind:"error";message:string};
+type Live={asOf:string;date:string|null;delayMinutes:number;error:string|null};
+type Orders={date:string;items:PendingOrder[]};
+type State={kind:"loading"}|{kind:"signin";message:string}|{kind:"idle"}|{kind:"ok";report:ForwardReport;orders?:Orders;live?:Live}|{kind:"error";message:string};
 
 function Curve({report}:{report:ForwardReport}){
  const {curve}=report,n=curve.dates.length;
@@ -29,6 +31,23 @@ function Curve({report}:{report:ForwardReport}){
 const Cell=({row,rule}:{row:ForwardRow;rule:Rule})=>{const s=row[rule];return s?<td className={tone(s.returnPct)}>{pct(s.returnPct)}</td>:<td>—</td>;};
 function StockName({row}:{row:ForwardRow}){return <Link className="d-name" href={"/stocks/"+encodeURIComponent(row.symbol)} prefetch={false}><CompanyLogo symbol={row.symbol} size={32}/><b>{row.symbol}</b></Link>;}
 
+const clock=(iso:string)=>new Date(iso).toLocaleTimeString("en-KE",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit"});
+const orderText=(o:PendingOrder)=>(o.side==="buy"?"Buy":"Sell")+(o.rule==="grok"?" "+o.slices+" of 3 parts":"");
+/** What the market is doing right now and what the rules will do (or just did) at the open. */
+export function LiveCard({orders,live}:{orders:Orders;live:Live}){
+ const symbols=[...new Set(orders.items.map(o=>o.symbol))];
+ return <div className="d-block" data-kind="tech" data-soft>
+  <div className="d-row" style={{justifyContent:"space-between",alignItems:"baseline",flexWrap:"wrap"}}>
+   <h2 className="d-h2">{live.date?"● Live now":"Waiting for the open"}</h2>
+   <span className="d-note">{live.error?"Live prices unavailable ("+live.error+"). Showing saved daily results.":"Prices are "+live.delayMinutes+" minutes behind, updated "+clock(live.asOf)+" and every minute."}</span>
+  </div>
+  <p className="d-note">{live.date?"Today's session so far is counted below, using the paper fills at today's opening price.":"The market has not opened yet, or no price has arrived. These orders go in at the open ("+day(orders.date)+")."}</p>
+  {symbols.length===0?<p className="watch-empty">No orders: every rule keeps its current position.</p>:
+   <div className="d-scroll" tabIndex={0} role="region" aria-label="Orders for the open"><table className="d-table"><thead><tr><th>Stock</th><th>Grok</th><th>Gemini</th><th>Status</th></tr></thead><tbody>
+    {symbols.map(s=>{const g=orders.items.find(o=>o.symbol===s&&o.rule==="grok"),m=orders.items.find(o=>o.symbol===s&&o.rule==="gemini");return <tr key={s}><th scope="row"><Link className="d-name" href={"/stocks/"+encodeURIComponent(s)} prefetch={false}><CompanyLogo symbol={s} size={32}/><b>{s}</b></Link></th><td>{g?orderText(g):"—"}</td><td>{m?orderText(m):"—"}</td><td>{live.date?"Filled at the open":"Waiting"}</td></tr>;})}
+   </tbody></table></div>}
+ </div>;
+}
 export function Overview({report}:{report:ForwardReport}){
  return <div className="d-stack d-tight">
   <div className="d-row pick-facts">{RULES.map(([k,label,kind])=>{const t=report.totals[k];return <div key={k} className="d-block" data-kind={kind} data-soft><b>{pct(t.returnPct)}</b><span>{label}: {usd(t.start)} became {usd(t.value)}</span>
@@ -67,17 +86,22 @@ export function OneStock({report}:{report:ForwardReport}){
 
 async function fetchReport():Promise<State>{
  try{
-  const response=await fetch("/api/market/forward-test",{credentials:"same-origin"}),data=await response.json();
+  const response=await fetch("/api/market/forward-test?live=1",{credentials:"same-origin"}),data=await response.json();
   if(response.status===401)return {kind:"signin",message:data.reason??"Sign in as the research owner to see this."};
   if(!response.ok)throw new Error(typeof data.reason==="string"?data.reason:"The paper test could not be loaded.");
-  return data.status==="ok"?{kind:"ok",report:data.report}:{kind:"idle"};
+  return data.status==="ok"?{kind:"ok",report:data.report,orders:data.orders,live:data.live}:{kind:"idle"};
  }catch(e){return {kind:"error",message:e instanceof Error?e.message:"Unavailable."};}
 }
 export function ForwardTest(){
  const [state,setState]=useState<State>({kind:"loading"});
  const [tab,setTab]=useState<"all"|"sector"|"stock">("all");
  const [busy,setBusy]=useState(false);
- useEffect(()=>{let live=true;void fetchReport().then(next=>{if(live)setState(next);});return()=>{live=false;};},[]);
+ useEffect(()=>{
+  let alive=true;
+  const tick=()=>void fetchReport().then(next=>{if(alive)setState(prev=>next.kind==="error"&&prev.kind==="ok"?prev:next);});
+  tick();const timer=setInterval(tick,60_000);
+  return()=>{alive=false;clearInterval(timer);};
+ },[]);
  async function start(){
   setBusy(true);
   try{const response=await fetch("/api/market/forward-test",{method:"POST",credentials:"same-origin"});if(!response.ok)throw new Error((await response.json()).reason??"Could not start.");setState(await fetchReport());}
@@ -90,9 +114,10 @@ export function ForwardTest(){
   {state.kind==="loading"&&<div className="d-block"><p className="watch-empty">Loading…</p></div>}
   {state.kind==="signin"&&<div className="d-block"><p className="watch-empty">{state.message}</p></div>}
   {state.kind==="error"&&<div className="d-block"><p role="status">{state.message}</p></div>}
-  {state.kind==="idle"&&<div className="d-block"><h2 className="d-h2">Not started yet</h2><p>Starting saves today as day zero and gives every stock $10,000 per rule. After that it adds each new trading day by itself.</p><button className="control" type="button" disabled={busy} onClick={()=>void start()}>{busy?"Starting…":"Start the paper test"}</button></div>}
+  {state.kind==="idle"&&<div className="d-block"><h2 className="d-h2">Not started yet</h2><p>Starting saves today as day zero and gives every stock $10,000 per rule. After that it follows the market live and saves each finished day by itself.</p><button className="control" type="button" disabled={busy} onClick={()=>void start()}>{busy?"Starting…":"Start the paper test"}</button></div>}
   {report&&<>
    <p className="d-note">Started {day(report.startDate)} · last price day {day(report.lastDate)} · {report.days} trading day{report.days===1?"":"s"} so far{report.tested<report.stocks?" · "+(report.stocks-report.tested)+" stocks start on the next trading day":""}.</p>
+   {state.kind==="ok"&&state.orders&&state.live&&<LiveCard orders={state.orders} live={state.live}/>}
    <div className="d-tabs" role="group" aria-label="View">{([["all","All together"],["sector","By sector"],["stock","One stock"]] as const).map(([v,label])=><button key={v} type="button" aria-pressed={tab===v} onClick={()=>setTab(v)}>{label}</button>)}</div>
    {report.tested===0?<div className="d-block"><p className="watch-empty">The test has started. Results appear after the next trading day closes.</p></div>:tab==="all"?<Overview report={report}/>:tab==="sector"?<Sectors report={report}/>:<OneStock report={report}/>}
    <div className="d-block" data-soft><p className="d-note">How to read this: each stock gets $10,000 per rule and the rules are not changed after the start. A rule is only trusted if it beats just holding over months, in most stocks. Prices are IEX daily bars, split-adjusted, with no dividends, 0.15% cost each way and no tax. The 25 stocks were picked for size and variety, but they are big companies today, so they lean toward winners. Simulated only. Nothing here is a real order, a forecast or advice.</p></div>

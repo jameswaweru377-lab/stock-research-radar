@@ -46,3 +46,22 @@ describe("forward paper test",()=>{
   expect(state.bars.NVDA.length).toBeLessThan(state.bars.AAPL.length);
  });
 });
+import {pendingOrders,withLive} from "./forward-test";
+describe("live view",()=>{
+ const base=()=>launchState(raw(260),new Date());
+ it("lists the orders waiting for the next open, one flat pretend day ahead",()=>{
+  const state=base(),{date,items}=pendingOrders(state);
+  expect(date>state.startDate).toBe(true);
+  // a steadily rising stock is above all three averages, so Grok buys all 3 parts on day one
+  expect(items.filter(o=>o.rule==="grok"&&o.side==="buy").every(o=>o.slices===3)).toBe(true);
+  expect(items.some(o=>o.symbol==="SPY"&&o.rule==="grok")).toBe(true);
+ });
+ it("adds today's unfinished day without touching the saved state",()=>{
+  const state=base(),{date}=pendingOrders(state),last=state.bars.SPY.at(-1)!;
+  const live=withLive(state,{SPY:[date,last[4],last[4]*1.02,last[4],last[4]*1.01]});
+  expect(live.bars.SPY).toHaveLength(201);
+  expect(state.bars.SPY).toHaveLength(200);
+  expect(buildReport(live).tested).toBe(1);
+  expect(withLive(state,{SPY:[state.startDate,1,1,1,1]}).bars.SPY).toHaveLength(200);
+ });
+});
