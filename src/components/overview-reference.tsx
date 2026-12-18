@@ -1,7 +1,6 @@
 "use client";
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { MoverBars } from "./mover-bars";
 import { useCurrency } from "./currency";
 import { useWatchlist } from "../lib/use-watchlist";
 import { useSessionQuotes } from "./use-session-quotes";
@@ -18,7 +17,7 @@ import { upcomingEvents, scheduleChecked } from "../lib/copilot/events";
 import { businessKind, type BusinessKind } from "../lib/business-color";
 import { shortCompanyName } from "../lib/market/company-name";
 import type { MarketListing } from "../lib/market/listing-browser";
-import { strongButDownReason, type StrongButDownRow } from "../lib/market/strong-but-down";
+import { strongButDownReason, strongWindowReason, strongWindows, windowFalls, type StrongButDownRow, type StrongWindowKey, type StrongWindowRow } from "../lib/market/strong-but-down";
 import type { MarketBreadth } from "../lib/market/listing-snapshot";
 import type { StudioSnapshot } from "../lib/studio/types";
 import type { PaperSummary, TopRanked } from "./studio-dashboard";
@@ -109,27 +108,25 @@ function ComingUp({ now }: { now: Date }) {
 }
 
 /** Top of the Strong but down list. A stock whose score is paused for a news check says so. */
-function StrongDown({ rows, snapshot }: { rows: StrongButDownRow[]; snapshot: StudioSnapshot | null }) {
-  if (!rows.length) return null;
+function StrongDown({ rows, windows, snapshot }: { rows: StrongButDownRow[]; windows: StrongWindowRow[]; snapshot: StudioSnapshot | null }) {
+  const [view, setView] = useState<"high" | StrongWindowKey>("high");
+  if (!rows.length && !windows.length) return null;
   const paused = new Set(snapshot?.companies.filter(item => item.status === "under-review").map(item => item.symbol) ?? []);
+  const win = strongWindows.find(w => w.key === view);
+  const items = win
+    ? windowFalls(windows, win.key).map(r => ({ symbol: r.symbol, name: r.name, sector: undefined, drop: Math.round(-r[win.key]! * 100), reason: strongWindowReason(r, win.key) }))
+    : rows.slice(0, 5).map(r => ({ symbol: r.symbol, name: r.name, sector: r.sector ?? undefined, drop: Math.round(-r.fromHigh * 100), reason: strongButDownReason(r) }));
   return <section className="d-col" aria-labelledby="home-strong-down">
-    <div className="d-between"><h2 id="home-strong-down" className="d-h2">Strong but down</h2><Link className="d-link" href="/ranked?view=down">See the full list</Link></div>
-    <ul className={styles.fresh}>{rows.slice(0, 5).map(row => <li key={row.symbol} data-kind={businessKind(row.symbol, row.sector ?? undefined)}><Link href={"/stocks/" + encodeURIComponent(row.symbol)}>
-      <span className={styles.freshTop}><CompanyLogo symbol={row.symbol} size={40}/><b>{shortCompanyName(row.name)}</b><strong className="d-down">−{Math.round(-row.fromHigh * 100)}%</strong></span>
-      <p>{strongButDownReason(row)}</p>
+    <div className="d-between"><h2 id="home-strong-down" className="d-h2">Strong but down</h2>
+      <span><select className="control" aria-label="Measure the fall over" value={view} onChange={event => setView(event.target.value as "high" | StrongWindowKey)}>
+        <option value="high">From 1-year high</option>{strongWindows.map(w => <option key={w.key} value={w.key}>Last {w.label}</option>)}
+      </select> <Link className="d-link" href="/ranked?view=down">See the full list</Link></span></div>
+    {items.length ? <ul className={styles.fresh}>{items.map(row => <li key={row.symbol} data-kind={businessKind(row.symbol, row.sector)}><Link href={"/stocks/" + encodeURIComponent(row.symbol)}>
+      <span className={styles.freshTop}><CompanyLogo symbol={row.symbol} size={40}/><b>{shortCompanyName(row.name)}</b><strong className="d-down">−{row.drop}%</strong></span>
+      <p>{row.reason}</p>
       {paused.has(row.symbol) && <small>News to check first: its score is paused</small>}</Link></li>)}</ul>
-    <p className="d-note">Big, profitable companies trading well below their high of the past year. Something to research, not a signal to buy: a falling price can keep falling.</p>
-  </section>;
-}
-
-export type TodayMovers = { up: MarketListing[]; down: MarketListing[] };
-/** Biggest moves of the last full session, from the saved listings. */
-function Movers({ movers }: { movers?: TodayMovers }) {
-  if (!movers || (!movers.up.length && !movers.down.length)) return null;
-  return <section className="d-col" aria-labelledby="home-movers">
-    <div className="d-between"><h2 id="home-movers" className="d-h2">Biggest moves</h2><Link className="d-link" href="/market-movers">All movers</Link></div>
-    <MoverBars up={movers.up} down={movers.down}/>
-    <p className="d-note">Last full session. Small, thinly traded stocks can swing wildly, so check the volume before reading much into a move.</p>
+      : <p className="d-note">{windows.length ? "No strong company has fallen " + Math.round(win!.minFall * 100) + "% or more in " + win!.label + "." : "This view is built after each trading day and is not ready yet."}</p>}
+    <p className="d-note">{win ? "Big, profitable companies (worth $10B or more, sales not shrinking) that fell at least " + Math.round(win.minFall * 100) + "% over " + win.label + ", measured to the last close. " : "Big, profitable companies trading well below their high of the past year. "}Something to research, not a signal to buy: a falling price can keep falling.</p>
   </section>;
 }
 
@@ -158,14 +155,13 @@ function PracticeTrades({ ledger }: { ledger?: Portfolio | null }) {
     <ul>{fills.slice(-5).reverse().map((event, i) => event.kind === "fill" && <li key={i}>{event.order.side === "buy" ? "Bought" : "Sold"} {event.order.quantity} {event.order.symbol} at {format(event.order.priceCents / 100)}, {nairobi(event.at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</li>)}</ul></details>;
 }
 
-export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, breadth, topRanked = [], strongDown = [], movers, initialTime }: { movers?: TodayMovers; strongDown?: StrongButDownRow[]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; topRanked?: TopRanked[]; initialTime: number }) {
+export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, breadth, topRanked = [], strongDown = [], strongWindows: windows = [], initialTime }: { strongWindows?: StrongWindowRow[]; strongDown?: StrongButDownRow[]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; topRanked?: TopRanked[]; initialTime: number }) {
   const now = new Date(useSyncExternalStore(subscribe, clock, () => initialTime));
   return <div className="d-stack" data-overview-reference>
     <Hero now={now} spy={benchmarkClose} breadth={breadth}/>
-    <Movers movers={movers}/>
     <Watchlist/>
     <Interesting/>
-    <StrongDown rows={strongDown} snapshot={snapshot}/>
+    <StrongDown rows={strongDown} windows={windows} snapshot={snapshot}/>
     <div className={styles.three}><div className="d-col"><Practice portfolio={portfolio} market={paperMarket} status={portfolioStatus} ledger={ledger}/><PracticeTrades ledger={ledger}/></div><ComingUp now={now}/><BestScores rows={topRanked}/></div>
     <div className={styles.two}>
       <section className="d-block" data-kind="tech" data-soft><TopStoryBody fallback={<p>No company headline right now. <Link className="d-link" href="/developments">See latest news</Link></p>}/></section>
