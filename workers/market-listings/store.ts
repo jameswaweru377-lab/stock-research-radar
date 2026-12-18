@@ -14,11 +14,11 @@ type Head={etag:string;size:number;customMetadata?:Record<string,string>};
 type Body=Head&{arrayBuffer?:()=>Promise<ArrayBuffer>};
 export interface SnapshotBucket{head(key:string):Promise<Head|null>;get(key:string,options:{range:{offset:number;length:number};onlyIf:{etagMatches:string}}):Promise<Body|null>;put(key:string,body:Uint8Array,options:{customMetadata:Record<string,string>;onlyIf:{etagMatches:string}|{etagDoesNotMatch:string}}):Promise<Head|null>}
 type Range=[number,number];
-type Index={meta:SnapshotMeta;pages:Range[];all?:Range;catalog?:Range[];etfs?:Range;lookup?:Range[];peers?:Record<string,Range>;industries?:Record<string,Range>;movers?:{gainers:Range;losers:Range}};
+type Index={meta:SnapshotMeta;pages:Range[];all:Range|Range[];etfs?:Range;lookup?:Range[];peers?:Record<string,Range>;industries?:Record<string,Range>;movers?:{gainers:Range;losers:Range}};
 /** Show same-industry peers only when at least this many other companies share the code. */
 export const minIndustryPeers=3;
 const shardCount=256;
-export const snapshotIndexVersion="5";
+export const snapshotIndexVersion="6";
 function shard(symbol:string){let h=2166136261;for(const c of symbol)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)%shardCount;}
 const symbolPattern=/^[A-Z][A-Z0-9.-]{0,14}$/;
 const compress=(data:unknown)=>gzipSync(JSON.stringify(data));
@@ -36,7 +36,7 @@ export function encodeSnapshot(meta:SnapshotMeta,rows:SnapshotRow[],industriesAt
  for(const row of rows){
   const encoded=JSON.stringify(row),size=Buffer.byteLength(encoded)+1;
   if(size+2>maxMemberBytes)throw Error("Snapshot row exceeds member size limit");
-  if(memberBytes+size>maxMemberBytes)flush();
+  if(member.length>=2000||memberBytes+size>maxMemberBytes)flush();
   member.push(encoded);memberBytes+=size;
  }
  flush();
@@ -60,7 +60,7 @@ export function encodeSnapshot(meta:SnapshotMeta,rows:SnapshotRow[],industriesAt
  const movers={gainers:add(rows.filter(r=>(r.session?.change??0)>0).sort((a,b)=>b.session!.change!-a.session!.change!||a.symbol.localeCompare(b.symbol)).slice(0,20).map(listing)),losers:add(rows.filter(r=>(r.session?.change??0)<0).sort((a,b)=>a.session!.change!-b.session!.change!||a.symbol.localeCompare(b.symbol)).slice(0,20).map(listing))};
  const breadth={session:meta.session,advancing:0,declining:0,unchanged:0};
  for(const row of rows){const change=row.session?.change;if(row.etf||row.session?.date!==meta.session||change==null||!Number.isFinite(change))continue;if(change>0)breadth.advancing++;else if(change<0)breadth.declining++;else breadth.unchanged++;}
- const index=compress({meta:{...meta,breadth,sectors:[...new Set(rows.flatMap(row=>row.sector&&!row.etf?[row.sector]:[]))].sort()},pages,catalog,etfs,lookup,peers,industries:industryPeers,movers} satisfies Index);
+ const index=compress({meta:{...meta,breadth,sectors:[...new Set(rows.flatMap(row=>row.sector&&!row.etf?[row.sector]:[]))].sort()},pages,all:catalog,etfs,lookup,peers,industries:industryPeers,movers} satisfies Index);
  const bytes=Buffer.concat([index,...data]);if(bytes.length>maxObject)throw Error("Snapshot exceeds size limit");
  return {bytes,metadata:{session:meta.session,indexBytes:String(index.length),indexVersion:snapshotIndexVersion,generatedAt:meta.generatedAt,total:String(meta.total),covered:String(meta.covered),...(industriesAt?{industriesAt}:{})}};
 }
@@ -76,7 +76,7 @@ async function readRange(bucket:SnapshotBucket,head:Head,offset:number,length:nu
  const body=await bucket.get(key,{range:{offset,length},onlyIf:{etagMatches:head.etag}});if(!body?.arrayBuffer)throw Error("Snapshot changed while reading");return body.arrayBuffer();
 }
 /** Read historical single-member gzip arrays without inflating a catalog-sized Buffer. */
-async function readLegacyCatalog(bytes:ArrayBuffer,emit:(row:SnapshotRow)=>void,expected:number){
+async function readLegacyCatalog(bytes:ArrayBuffer,emit:(row:SnapshotRow)=>void,maxCount:number){
  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")).pipeThrough(new TextDecoderStream("utf-8",{fatal:true}));
  const reader=stream.getReader();
  let state:"start"|"first"|"row"|"separator"|"next"|"done"="start",depth=0,quoted=false,escaped=false,count=0,row="";
@@ -95,7 +95,7 @@ async function readLegacyCatalog(bytes:ArrayBuffer,emit:(row:SnapshotRow)=>void,
       depth--;
       if(depth===0){
        row+=value.slice(from,i+1);
-       if(row.length>maxRowChars||++count>expected)throw Error("Invalid legacy snapshot row size or count");
+       if(row.length>maxRowChars||++count>maxCount)throw Error("Invalid legacy snapshot row size or count");
        emit(JSON.parse(row) as SnapshotRow);row="";state="separator";
       }
      }
@@ -110,7 +110,8 @@ async function readLegacyCatalog(bytes:ArrayBuffer,emit:(row:SnapshotRow)=>void,
    }
    if(state==="row"){row+=value.slice(from);if(row.length>maxRowChars)throw Error("Legacy snapshot row exceeds size limit");}
   }
-  if(String(state)!=="done"||count!==expected)throw Error("Incomplete legacy snapshot catalog");
+  if(String(state)!=="done")throw Error("Incomplete legacy snapshot catalog");
+  return count;
  }finally{await reader.cancel().catch(()=>undefined);reader.releaseLock();}
 }
 async function readIndex(bucket:SnapshotBucket,head:Head){
@@ -122,22 +123,30 @@ async function readIndex(bucket:SnapshotBucket,head:Head){
  // Convert it incrementally, without ever creating that Buffer (or a full JSON string).
  async function readCatalog<T>(project:(row:SnapshotRow)=>T):Promise<T[]>{
   const result:T[]=[];
-  if(index.catalog){
-   let end=index.catalog[0]?.[0];
+  if(Array.isArray(index.all[0])){
+   const catalog=index.all as Range[];
+   let end=catalog[0]?.[0];
    if(end===undefined)throw Error("Missing snapshot catalog");
    const start=end;
-   for(const [offset,length] of index.catalog){
+   for(const [offset,length] of catalog){
     if(offset!==end||!Number.isSafeInteger(length)||length<1)throw Error("Invalid snapshot catalog member");
     end+=length;
    }
    const bytes=await readRange(bucket,head,indexBytes+start,end-start);
-   for(const [offset,length] of index.catalog){
-    const rows=decompress<SnapshotRow[]>(bytes.slice(offset-start,offset-start+length),maxMemberBytes);
-    if(!Array.isArray(rows))throw Error("Invalid snapshot catalog member");
-    for(const row of rows)result.push(project(row));
+   for(const [offset,length] of catalog){
+    const member=bytes.slice(offset-start,offset-start+length);
+    if(head.customMetadata?.indexVersion===snapshotIndexVersion){
+     const rows=decompress<SnapshotRow[]>(member,maxMemberBytes);
+     if(!Array.isArray(rows)||rows.length>meta.total-result.length)throw Error("Invalid snapshot catalog member");
+     for(const row of rows)result.push(project(row));
+    }else{
+     // v5 used 2,000-row members without a decoded byte cap; stream those too.
+     await readLegacyCatalog(member,row=>result.push(project(row)),meta.total-result.length);
+    }
    }
   }else if(index.all){
-   const bytes=await readRange(bucket,head,indexBytes+index.all[0],index.all[1]);
+   const range=index.all as Range;
+   const bytes=await readRange(bucket,head,indexBytes+range[0],range[1]);
    await readLegacyCatalog(bytes,row=>result.push(project(row)),meta.total);
   }else throw Error("Missing snapshot catalog");
   if(result.length!==meta.total)throw Error("Invalid snapshot catalog row count");
