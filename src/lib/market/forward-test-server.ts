@@ -51,3 +51,28 @@ export async function runStep(bucket:ArchiveBucket,fetchBars:(start:string)=>Pro
  if(byDay.size||before!==JSON.stringify(state.paused))await put(bucket,STATE,state);
  return {status:byDay.size?"updated" as const:"unchanged" as const,days:[...byDay.keys()].sort()};
 }
+
+const ny=(t:Date)=>Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(t).map(p=>[p.type,p.value]));
+/** Today's regular-session day so far for each stock, built from 15-minute bars that are at least 15 minutes old. Null when today has no session bars yet. */
+export async function fetchIntraday(now=new Date()):Promise<{date:string;bars:Record<string,FBar>}|null>{
+ const key=process.env.ALPACA_API_KEY,secret=process.env.ALPACA_API_SECRET;
+ if(!key||!secret)throw new Error("Alpaca market data is not configured.");
+ const today=ny(now),date=today.year+"-"+today.month+"-"+today.day,parts:Record<string,{t:string;o:number;h:number;l:number;c:number}[]>={};
+ let pageToken:string|undefined,pages=0;
+ do{
+  const url=new URL("https://data.alpaca.markets/v2/stocks/bars");
+  for(const [k,v] of Object.entries({symbols:FORWARD_SYMBOLS.join(","),timeframe:"15Min",start:new Date(now.getTime()-30*3_600_000).toISOString(),end:new Date(now.getTime()-15*60_000).toISOString(),limit:"10000",feed:"iex",adjustment:"split",sort:"asc"}))url.searchParams.set(k,v);
+  if(pageToken)url.searchParams.set("page_token",pageToken);
+  const response=await fetchWithoutRedirect(url,{headers:{"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret,Accept:"application/json"},signal:AbortSignal.timeout(15000),cache:"no-store"});
+  if(!response.ok)throw new Error("Alpaca intraday bars HTTP "+response.status);
+  const payload=await response.json() as {bars?:Record<string,{t:string;o:number;h:number;l:number;c:number}[]>;next_page_token?:unknown};
+  for(const [s,list] of Object.entries(payload.bars??{}))(parts[s]??=[]).push(...list);
+  pageToken=typeof payload.next_page_token==="string"&&payload.next_page_token?payload.next_page_token:undefined;
+ }while(pageToken&&++pages<4);
+ const bars:Record<string,FBar>={};
+ for(const s of FORWARD_SYMBOLS){
+  const today15=(parts[s]??[]).filter(b=>{const p=ny(new Date(b.t)),m=Number(p.hour)*60+Number(p.minute);return p.year+"-"+p.month+"-"+p.day===date&&m>=570&&m<960;});
+  if(today15.length)bars[s]=[date,today15[0].o,Math.max(...today15.map(b=>b.h)),Math.min(...today15.map(b=>b.l)),today15.at(-1)!.c];
+ }
+ return Object.keys(bars).length?{date,bars}:null;
+}

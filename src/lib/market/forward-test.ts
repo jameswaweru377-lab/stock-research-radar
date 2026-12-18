@@ -84,3 +84,22 @@ export function buildReport(state:ForwardState){
   groups:FORWARD_GROUPS.map(g=>({name:g.name,kind:g.kind,rows:g.symbols.map(s=>rows.get(s)!)})),totals,curve};
 }
 export type ForwardReport=ReturnType<typeof buildReport>;
+
+const nextDay=(d:string)=>{const t=new Date(d+"T00:00:00Z");do t.setUTCDate(t.getUTCDate()+1);while(t.getUTCDay()%6===0);return t.toISOString().slice(0,10);};
+export type PendingOrder={symbol:string;rule:"grok"|"gemini";side:"buy"|"sell";slices:number};
+/** What each rule will do at the next open, found by adding one flat pretend day and reading the trades it makes. Weekends only; a market holiday just shows the same orders a day later. */
+export function pendingOrders(state:ForwardState):{date:string;items:PendingOrder[]}{
+ const items:PendingOrder[]=[];let date=nextDay(state.startDate);
+ for(const s of FORWARD_SYMBOLS){
+  if(state.paused[s])continue;
+  const bars=state.bars[s],last=bars.at(-1)!;date=nextDay(last[0]);
+  const b=toBars([...bars,[date,last[4],last[4],last[4],last[4]]]);
+  for(const [rule,r] of [["grok",grokTrend(b,COST_BPS,s,1)],["gemini",geminiDip(b,COST_BPS,s,1)]] as const)
+   for(const side of ["buy","sell"] as const){const n=r.log.filter(l=>l.date===date&&l.side===side).length;if(n)items.push({symbol:s,rule,side,slices:n});}
+ }
+ return {date,items};
+}
+/** The state with today's unfinished day added for each stock, so the same rules show today's fills and value. Never saved. */
+export function withLive(state:ForwardState,live:Record<string,FBar>):ForwardState{
+ return {...state,bars:Object.fromEntries(Object.entries(state.bars).map(([s,b])=>[s,live[s]&&!state.paused[s]&&live[s][0]>b.at(-1)![0]&&valid(live[s])?[...b,live[s]]:b]))};
+}

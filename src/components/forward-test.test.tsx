@@ -25,3 +25,11 @@ it("starts on a loading card inside the site's page cover",()=>{
  const html=renderToStaticMarkup(<ForwardTest/>);
  expect(html).toContain("Live paper test");expect(html).toContain("Loading");
 });
+import {LiveCard} from "./forward-test";
+it("shows orders waiting for the open, and says prices are delayed",()=>{
+ const orders={date:"2026-12-18",items:[{symbol:"NVDA",rule:"grok" as const,side:"buy" as const,slices:3},{symbol:"NVDA",rule:"gemini" as const,side:"sell" as const,slices:1}]};
+ const html=renderToStaticMarkup(<LiveCard orders={orders} live={{asOf:"2026-12-18T13:55:00Z",date:null,delayMinutes:15,error:null}}/>);
+ expect(html).toContain("Waiting for the open");expect(html).toContain("Buy 3 of 3 parts");expect(html).toContain("15 minutes behind");expect(html).toContain("Waiting");
+ const open=renderToStaticMarkup(<LiveCard orders={orders} live={{asOf:"2026-12-18T15:10:00Z",date:"2026-12-18",delayMinutes:15,error:null}}/>);
+ expect(open).toContain("Live now");expect(open).toContain("Filled at the open");
+});
