@@ -1,9 +1,10 @@
 /** Server-side provider and daily cache. Never import from browser components. */
 import "server-only";
+import {researchSymbols} from "../data/seed";
 import {reserveFreeProvider} from "../studio/free-provider-quota";
 import { unstable_cache } from "next/cache";
 import {
-  MAX_CALENDAR_BYTES, normalizeEarningsCalendar, restrictCalendarToResearchList, unavailableCalendar, type EarningsCalendar,
+  MAX_CALENDAR_BYTES, calendarWindow, normalizeEarningsCalendar, type EarningsRow, restrictCalendarToResearchList, unavailableCalendar, type EarningsCalendar,
 } from "./earnings";
 type Env = Record<string, string | undefined>;
 type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
@@ -64,6 +65,36 @@ export async function fetchEarningsCalendar(env: Env = process.env, fetcher: Fet
   }
 }
 
+const FINNHUB_REASON = "The calendar could not be loaded from Finnhub today (switched off, over quota or failed validation). No report dates were inferred.";
+export const finnhubCalendarKey = (env: Env): string | null => {
+  const key = env.FINNHUB_API_KEY;
+  return env.RADAR_PRIVATE_SITE_ENABLED === "true" && env.RADAR_FINNHUB_ENABLED === "true" && !!key && /^[A-Za-z0-9_-]{8,128}$/.test(key) ? key : null;
+};
+const hours: Record<string, string> = { bmo: "before the open", amc: "after the close", dmh: "during trading" };
+/** Finnhub's market-wide earnings calendar for the next three months, kept to the symbols we care about (research list, strong companies, daily pool). One request per day. */
+export async function fetchFinnhubEarnings(env: Env, fetcher: Fetcher, now: Date, wanted: ReadonlySet<string>): Promise<EarningsCalendar> {
+  const key = finnhubCalendarKey(env);
+  if (!key) return unavailableCalendar(DISABLED_REASON);
+  try {
+    const window = calendarWindow(now), url = new URL("https://finnhub.io/api/v1/calendar/earnings");
+    url.searchParams.set("from", window.start); url.searchParams.set("to", window.end); url.searchParams.set("international", "false");
+    const response = await fetcher(url.toString(), { headers: { Accept: "application/json", "X-Finnhub-Token": key }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(10_000) });
+    if (!response.ok || Number(response.headers.get("content-length")) > MAX_CALENDAR_BYTES * 4) throw Error("Unexpected provider response.");
+    const raw = await response.json() as { earningsCalendar?: unknown };
+    if (!Array.isArray(raw.earningsCalendar) || raw.earningsCalendar.length > 60_000) throw Error("Unrecognized provider response.");
+    const seen = new Set<string>(), rows: EarningsRow[] = [];
+    for (const r of raw.earningsCalendar as Record<string, unknown>[]) {
+      const symbol = r?.symbol, date = r?.date;
+      if (typeof symbol !== "string" || typeof date !== "string" || !wanted.has(symbol) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date < window.start || date > window.end || seen.has(symbol + date)) continue;
+      seen.add(symbol + date);
+      const quarter = Number.isInteger(r.quarter) && (r.quarter as number) >= 1 && (r.quarter as number) <= 4 ? (r.quarter as number) : undefined;
+      rows.push({ symbol, name: symbol, reportDate: date, fiscalDateEnding: null, status: "expected", quarter, timing: typeof r.hour === "string" ? hours[r.hour] : undefined });
+    }
+    return { source: "Finnhub Earnings Calendar", sourceUrl: "https://finnhub.io/docs/api/earnings-calendar", sourceKind: "provider estimates", status: "ok", reason: "Dates are provider estimates until the company confirms them. Covers our research list, strong companies and the daily discovery group, matched by ticker.",
+      retrievedAt: now.toISOString(), window, rows, coverage: { sourceRows: raw.earningsCalendar.length, validatedRows: rows.length, rejectedRows: 0, duplicateRows: 0, researchRows: rows.length } };
+  } catch { return unavailableCalendar(FINNHUB_REASON); }
+}
+
 export function createDailyCalendarService(load: (day: string) => Promise<EarningsCalendar>) {
   let warm: { day: string; promise: Promise<EarningsCalendar> } | null = null;
   return (now = new Date()): Promise<EarningsCalendar> => {
@@ -81,16 +112,17 @@ export function createDailyCalendarService(load: (day: string) => Promise<Earnin
 // multi-instance miss may race; this cache is not a distributed atomic quota gate.
 const daily = createDailyCalendarService(async day => {
   const load = async () => {
-    if(process.env.RADAR_PRIVATE_SITE_ENABLED!=="true"||!await reserveFreeProvider("alpha-vantage"))return unavailableCalendar("Owner-only provider access or the shared free quota is unavailable.");
+    if(!await reserveFreeProvider("finnhub"))return unavailableCalendar("The shared free quota is unavailable.");
     const {getDailyResearchPool}=await import("../studio/daily-research.server");
-    const pool=await getDailyResearchPool();
-    return fetchEarningsCalendar(process.env,fetch,undefined,pool.candidates.map(c=>c.symbol));
+    const {readStrongSet}=await import("../market/listing-snapshot.server");
+    const [pool,strong]=await Promise.all([getDailyResearchPool(),readStrongSet().catch(()=>[] as string[])]);
+    return fetchFinnhubEarnings(process.env,fetch,new Date(),new Set([...researchSymbols,...pool.candidates.map(c=>c.symbol),...strong]));
   };
   return process.env.NODE_ENV === "test" ? load() :
-    unstable_cache(load, ["radar-earnings-calendar-v2", day], { revalidate: 86_400 })();
+    unstable_cache(load, ["radar-earnings-calendar-v3", day], { revalidate: 86_400 })();
 });
 export async function getEarningsCalendar(): Promise<EarningsCalendar> {
-  if (process.env.RADAR_PRIVATE_SITE_ENABLED !== "true" || !providerKey(process.env)) return unavailableCalendar(DISABLED_REASON);
+  if (!finnhubCalendarKey(process.env)) return unavailableCalendar(DISABLED_REASON);
   const now = new Date();
   const result = await daily(now);
   // Never show stale cached data as today's feed.

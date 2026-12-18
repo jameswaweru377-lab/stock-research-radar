@@ -16,10 +16,10 @@ const trackedSymbols = new Set<string>(researchSymbols);
 const newYorkDate = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
 
 type DateWindow = { start: string; end: string };
-export type EarningsRow = { symbol: string; name: string; reportDate: string; fiscalDateEnding: string | null; status: "expected" };
+export type EarningsRow = { symbol: string; name: string; reportDate: string; fiscalDateEnding: string | null; status: "expected"; quarter?: number; timing?: string };
 export type EarningsCoverage = { sourceRows: number; validatedRows: number; rejectedRows: number; duplicateRows: number; researchRows: number };
 export type EarningsCalendar = {
-  source: typeof EARNINGS_SOURCE; sourceUrl: typeof EARNINGS_SOURCE_URL;
+  source: string; sourceUrl: string;
   sourceKind: "provider estimates";
   status: "ok" | "partial" | "unavailable"; reason: string;
   retrievedAt: string | null; window: DateWindow | null;
@@ -140,7 +140,7 @@ export function normalizeEarningsCalendar(text: string, retrievedAt: string): Ea
 /** The feed does not identify listing exchanges, instrument types, or CIKs.
  * Restrict display to the named research profiles; never claim market-wide coverage. */
 export function restrictCalendarToResearchList(calendar: EarningsCalendar, additionalSymbols:readonly string[]=[]): EarningsCalendar {
-  const allowed=new Set([...trackedSymbols,...additionalSymbols.slice(0,40)]);
+  const allowed=new Set([...trackedSymbols,...additionalSymbols.slice(0,1500)]);
   const rows=calendar.rows.filter(row=>allowed.has(row.symbol));
   return { ...calendar, rows, coverage:calendar.coverage?{...calendar.coverage,researchRows:rows.length}:null };
 }
@@ -158,7 +158,7 @@ export function selectCalendar(rows: EarningsRow[], filter: CalendarFilter, now:
   const window = calendarWindow(now), query = filter.query.toLowerCase();
   const end = filter.horizon === "all" ? window.end :
     new Date(Date.parse(window.start + "T00:00:00Z") + (Number(filter.horizon) - 1) * 86_400_000).toISOString().slice(0, 10);
-  const allowed=new Set([...trackedSymbols,...additionalSymbols.slice(0,40)]);
+  const allowed=new Set([...trackedSymbols,...additionalSymbols.slice(0,1500)]);
   const matched = rows.filter(row => allowed.has(row.symbol) && row.reportDate >= window.start && row.reportDate <= end &&
     (row.symbol.toLowerCase().includes(query) || row.name.toLowerCase().includes(query)));
   const pageCount = Math.max(1, Math.ceil(matched.length / PAGE_SIZE));
