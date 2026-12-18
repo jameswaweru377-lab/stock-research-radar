@@ -27,6 +27,7 @@ describe("prospective composite audit display",()=>{
  });
  it("shows actual sample results, pending count, first capture and limits without suggesting investment action",()=>{
    const html=renderToStaticMarkup(<ScoreValidationPanel result={result} archiveStatus="stored"/>);
+   expect(html).toContain("Progress toward a verdict:");expect(html).toMatch(/of 20 saved days/);
    expect(html).toContain("2026-11-24");
    expect(html).toContain("5 observed-session intervals");
    expect(html).toContain("20 observed-session intervals");
