@@ -39,14 +39,29 @@ def card(test, report):
     return name, {"result": result, "verdict": status, "sure": f"{SURE[status]} (t {t_text(tt)} in test, {t_text(ft)} forward)", "next": nxt, "recordedAt": report["run_date"]}
 
 
+def calm_part(g):
+    return f"{part({'monthly': g}, '', 'the average stock')} over {g['n']} months"
+
+
+def calm_card(report):
+    gr, status = report["groups"], report["status"]
+    verdict = VERDICT[status] if status != "none" else "The top 10% did not beat the average stock in both kinds of market in the test years, so there is no edge shown."
+    result = (f"Run on {report['run_date']}. Calm months, 2021–2025: {calm_part(gr['test']['calm'])}. Stressed months: {calm_part(gr['test']['stressed'])}. "
+              f"Since Dec 2025, calm: {calm_part(gr['forward']['calm'])}; stressed: {calm_part(gr['forward']['stressed'])}. {verdict}")
+    t = lambda p, g: t_text(gr[p][g]["t"])
+    sure = f"{SURE[status]} (test t {t('test','calm')} calm, {t('test','stressed')} stressed)"
+    return "Ranked in calm and stressed markets", {"result": result, "verdict": status, "sure": sure, "next": "Monthly on the 9th; only new months are added.", "recordedAt": report["run_date"]}
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("report")
-    p.add_argument("--test", required=True, choices=sorted(TESTS))
+    p.add_argument("--test", required=True, choices=sorted(TESTS) + ["calm"])
     p.add_argument("--out", default="src/data/track-results.json")
     a = p.parse_args()
     with open(a.report) as h:
-        name, row = card(a.test, json.load(h))
+        report = json.load(h)
+        name, row = calm_card(report) if a.test == "calm" else card(a.test, report)
     saved = {}
     if os.path.exists(a.out):
         with open(a.out) as h:
