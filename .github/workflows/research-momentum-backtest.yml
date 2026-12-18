@@ -1,6 +1,8 @@
 name: Research - momentum leaders backtest
-# Manual only. Pre-registered in docs/MOMENTUM_LEADERS_BACKTEST_PREREGISTRATION.md. Read-only data downloads; deploys nothing.
+# Scheduled and manual. Pre-registered in docs/MOMENTUM_LEADERS_BACKTEST_PREREGISTRATION.md. Read-only data downloads; deploys nothing.
 on:
+  schedule:
+    - cron: "17 1 4 * *"   # frozen rule, re-run on newly arrived data (see docs/CONTINUOUS_RESEARCH.md)
   workflow_dispatch:
 permissions:
   contents: read

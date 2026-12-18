@@ -1,0 +1,27 @@
+# Continuous research: how the tests keep running
+
+## What runs, and how often
+Frozen tests re-run on a schedule, because new days and months keep arriving:
+
+| Test | Runs |
+|---|---|
+| Small-stock jumps, liquidity marks | weekly (Sundays) |
+| Momentum leaders, switch, minimum gain | monthly, 4th |
+| Trading costs, sell after bad results, Ranked market switch | monthly, 5th |
+| Ranked v3 | monthly, 6th |
+| New 52-week highs, insider cluster buys, big good results day, Ranked calm vs stressed | **Queued: rules written, test code not built yet.** Planned weekly (Sundays) / monthly 7th–9th |
+| Ranked quality rank and forward check (`ewom-monthly`) | monthly, 3rd |
+
+Prices arrive once a day, so running a test every hour would return the same numbers. Weekly or monthly matches how fast new evidence arrives, and keeps the shared Alpaca limit free for the live site.
+
+## What "learning" means here
+The rules never change between runs. What grows is the evidence: each run adds the newest days or months to the forward period, so the t-value moves toward a clear yes or no. This is the only kind of learning that does not fool us.
+
+Changing a rule after seeing yesterday's result (tuning thresholds, dropping losing years, trying variants until one works) is how a backtest turns into a story. A tuned rule is a **new test** with a new pre-registration document, a new start date, and only data it never saw. The old test stays on the page.
+
+## When a card changes status
+- **Not proven → supported:** forward t ≥ 2.0 and the same sign as the test period, with at least 24 forward months (events for event tests: at least 30).
+- **Supported → not proven:** forward mean below 0 for 6 months in a row.
+- Any other change needs a written reason in the commit.
+
+Status is still changed by hand in `src/lib/track-record.ts`, copying numbers from the run's artifact. Making this automatic is the next step, once a few scheduled runs show the real report shapes.
