@@ -7,9 +7,9 @@ import styles from "./market-map.module.css";
 
 const pct = (n: number | null) => n === null || !Number.isFinite(n) ? "—" : (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(1) + "%";
 /** One layout for computers and one for phones; CSS picks. */
-const place = (wide: Box, tall: Box, w: number, h: number, tw: number, th: number) => Object.fromEntries(
+export const place = (wide: Box, tall: Box, w: number, h: number, tw: number, th: number) => Object.fromEntries(
   (["x", "y", "w", "h"] as const).flatMap(key => [["--" + key, wide[key] / (key === "x" || key === "w" ? w : h) * 100 + "%"], ["--m" + key, tall[key] / (key === "x" || key === "w" ? tw : th) * 100 + "%"]])) as CSSProperties;
-const size = (box: Box) => box.w * box.h > 60_000 && box.w > 170 ? "l" : box.w > 92 && box.h > 74 ? "m" : "s";
+export const size = (box: Box) => box.w * box.h > 60_000 && box.w > 170 ? "l" : box.w > 92 && box.h > 74 ? "m" : "s";
 
 /** Kinds of business only. */
 export function BusinessMap({ data }: { data: MarketMapData | null }) {

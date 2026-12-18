@@ -13,6 +13,7 @@ import { useCurrency } from "./currency";
 import { EvidenceSummary, ResearchEvidenceTable, WatchlistNews } from "./research-evidence-table";
 import { UpcomingIpos } from "./upcoming-ipos";
 import { WatchHeat } from "./watch-heat";
+import { useCloses } from "./use-closes";
 import { useCompanyNames } from "./use-company-names";
 import { useSessionQuoteReading } from "./use-session-quotes";
 import { useStudioEvidence } from "./use-studio-evidence";
@@ -59,7 +60,7 @@ function Spread({ symbols, group }: { symbols: string[]; group: (symbol: string)
 export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
   const { format } = useCurrency();
   const symbols = useWatchlist(), reading = useStudioEvidence(), [message, setMessage] = useState("");
-  const { quotes } = useSessionQuoteReading(symbols), companies = useCompanyNames(symbols), tags = useWhyScan(symbols, symbols);
+  const { quotes } = useSessionQuoteReading(symbols), closes = useCloses(symbols), companies = useCompanyNames(symbols), tags = useWhyScan(symbols, symbols);
   const saved = useSyncExternalStore(subscribeAlerts, readAlertSnapshot, () => "[]");
   const alerts = useMemo(() => parsePriceAlerts(saved).sort((a, b) => Number(!!b.triggered) - Number(!!a.triggered)), [saved]);
   const bySymbol = new Map(stocks.map(stock => [stock.symbol, stock]));
@@ -76,7 +77,7 @@ export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
         <div className="d-col" style={{ gap: 10 }}><h1 className="d-h1">{count === 0 ? "No surprises on your stocks" : `${words[count] ?? count} of your stocks ${count === 1 ? "needs" : "need"} a look`}</h1><p className="d-lede">{count ? "The ones with something new come first and get more room." : `We checked prices, filings and news for your ${symbols.length} saved ${symbols.length === 1 ? "stock" : "stocks"}.`}</p></div>
         <Link href="/screener" className="d-btn">+ Add a stock</Link>
       </header>
-      <WatchHeat stocks={[...urgent, ...calm].map(({ symbol, reason }) => ({ symbol, name: name(symbol), quote: quotes[symbol], reason, note: newsLine(tags[symbol]) }))}/>
+      <WatchHeat stocks={[...urgent, ...calm].map(({ symbol, reason }) => ({ symbol, name: name(symbol), group: group(symbol), quote: quotes[symbol], closes: closes[symbol], reason, note: newsLine(tags[symbol]) }))}/>
       <UpcomingIpos/>
     </div>
     <div className="watch-lower"><Alerts alerts={alerts} quotes={quotes} names={symbol => { const full = name(symbol); return full ? shortCompanyName(full) : symbol; }}/><Spread symbols={symbols} group={group}/></div>
