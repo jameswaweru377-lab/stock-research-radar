@@ -69,3 +69,10 @@ export async function getStudioSnapshot(): Promise<StudioSnapshot> {
   const ledger=await readLuna();
   return enrichVerifiedPeers(result,ledger.reports);
 }
+
+/** The market-regime page needs only SPY, breadth and sector returns, not the SEC and discovery work in the full snapshot. */
+export async function getMarketRegime(){
+  const history = await getUniversePerformance(symbols).catch(() => ({} as Record<string,PerformanceEvidence>));
+  const performance = (symbol: string) => history[symbol] ?? unavailablePerformance(symbol, "Comparable completed-session history is unavailable.");
+  return {market: deriveMarketResearch(performance("SPY"), researchSymbols.map(performance)), companies: researchProfiles.map(({symbol,sector})=>({sector,performance:performance(symbol)}))};
+}
