@@ -3,7 +3,7 @@ import {timingSafeEqual} from "node:crypto";
 import {buildSnapshot,loadSecAssociations,secAssociationsEnabled,type Env} from "./snapshot";
 import {publishSnapshot,readHead,readSnapshot,upgradeSnapshotIndex,repairSnapshotAssociations,snapshotIndexVersion,type SnapshotBucket} from "./store";
 import {buildExtended,backfillExtended,readExtended,readAlertSnapshot} from "./extended";
-import {buildMomentum,readBeta,readMomentum,readStrongButDown,readStrongSet} from "./momentum";
+import {buildMomentum,readBeta,readMomentum,readStrongButDown,readStrongSet,readCheapStocks} from "./momentum";
 import {readEarnings,refreshEarnings} from "./momentum-earnings";
 import {ewomFor,listFromStore,readEwom,readEwomList} from "./ewom";
 import {readSince,refreshSince} from "./ewom-since";
@@ -98,6 +98,7 @@ export class ListingsReader extends WorkerEntrypoint<Bindings>{
    if(!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol))return json({status:"unavailable"},400);
    try{const file=await readEwom(this.env.LISTINGS);return file?json({status:"ok",...ewomFor(file,symbol,await readSince(this.env.LISTINGS))}):json({status:"preparing"},503);}catch{return json({status:"preparing"},503);}
   }
+  if(url.pathname==="/cheap-stocks"&&request.method==="GET"){try{const file=await readCheapStocks(this.env.LISTINGS);return file?json(file):json({status:"preparing"},503);}catch{return json({status:"preparing"},503);}}
   if(url.pathname==="/strong-set"&&request.method==="GET"){try{const file=await readStrongSet(this.env.LISTINGS);return file?json(file):json({status:"preparing"},503);}catch{return json({status:"preparing"},503);}}
   if(url.pathname==="/strong-but-down"&&request.method==="GET"){try{const file=await readStrongButDown(this.env.LISTINGS);return file?json(file):json({status:"preparing"},503);}catch{return json({status:"preparing"},503);}}
   if(url.pathname==="/momentum"&&request.method==="GET"){try{const result=await readMomentum(this.env.LISTINGS);if(!result)return json({status:"preparing"},503);const earnings=await readEarnings(this.env.LISTINGS);

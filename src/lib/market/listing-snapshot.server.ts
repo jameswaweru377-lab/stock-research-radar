@@ -75,6 +75,17 @@ export async function readStrongSet(binding=serviceBinding()):Promise<string[]>{
  }catch{return [];}
 }
 
+/** Cheap, liquid stocks and their distance from the 1-year low, saved once per completed session. Null when not ready. */
+export async function readCheapStocks(binding=serviceBinding()):Promise<import("./cheap-stocks").CheapFile|null>{
+ if(!binding)return null;
+ try{
+  const response=await binding.fetch(new Request("https://market-listings.internal/cheap-stocks",{signal:AbortSignal.timeout(4000)}));
+  if(!response.ok||Number(response.headers.get("content-length"))>2_000_000){await response.body?.cancel();return null;}
+  const file=await response.json() as import("./cheap-stocks").CheapFile;
+  return file?.version===1&&/^\d{4}-\d{2}-\d{2}$/.test(file.session)&&Array.isArray(file.rows)&&file.rows.length<=500?file:null;
+ }catch{return null;}
+}
+
 /** Stable bounded reader for facts shared by symbol views and future notifications. */
 export async function readListingFacts(symbols:readonly string[]){
  const snapshot=await readListingSymbols(symbols);
