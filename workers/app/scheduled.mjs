@@ -51,3 +51,11 @@ export async function dailyForwardTest(controller,env){
  const response=await env.WORKER_SELF_REFERENCE.fetch("https://stock-research-radar.jameswaweru377.workers.dev/api/market/forward-test",{method:"POST",headers:{Authorization:"Bearer "+env.RADAR_STUDIO_REPORT_TOKEN},signal:AbortSignal.timeout(120000)});
  return {status:response.ok?"requested":"failed",http:response.status};
 }
+
+// The day's two biggest movers are picked at 20:45 UTC (15:45 New York, near the close); stocks already picked are started and updated at 07:00 and 13:00 UTC.
+export async function dailyForwardMovers(controller,env){
+ const when=new Date(controller.scheduledTime),slot=when.getUTCMinutes()===0&&[7,13].includes(when.getUTCHours())?"update":when.getUTCHours()===20&&when.getUTCMinutes()===45?"?pick=1":null;
+ if(controller.cron!=="*/15 * * * *"||!env.WORKER_SELF_REFERENCE||!/^[a-f0-9]{64}$/.test(env.RADAR_STUDIO_REPORT_TOKEN??"")||slot===null)return {status:"skipped"};
+ const response=await env.WORKER_SELF_REFERENCE.fetch("https://stock-research-radar.jameswaweru377.workers.dev/api/market/forward-movers"+(slot==="update"?"":slot),{method:"POST",headers:{Authorization:"Bearer "+env.RADAR_STUDIO_REPORT_TOKEN},signal:AbortSignal.timeout(120000)});
+ return {status:response.ok?"requested":"failed",http:response.status};
+}

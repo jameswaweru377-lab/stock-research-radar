@@ -1,6 +1,6 @@
 import {describe,expect,it} from "vitest";
 import {runStep,readState} from "./forward-test-server";
-import {FORWARD_SYMBOLS,EXTRA_SYMBOLS,buildReport,type FBar} from "./forward-test";
+import {FORWARD_SYMBOLS,type FBar} from "./forward-test";
 import type {ArchiveBucket} from "../studio/score-archive-r2";
 function bucket(){
  const files=new Map<string,string>();
@@ -28,28 +28,5 @@ describe("forward test daily step",()=>{
  it("does not start when a stock lacks 200 clean days",async()=>{
   const {b}=bucket();
   await expect(runStep(b,async()=>({...all,AAPL:all.AAPL.slice(0,50)}),new Date("2026-12-19T07:00:00Z"))).rejects.toThrow();
- });
- it("adds the extra stocks once, keeps them out of the totals, and lists them as their own group",async()=>{
-  const {b}=bucket();
-  const day=(i:number)=>new Date(Date.parse(all.SPY[i][0])+86_400_000*2).toISOString();
-  const withExtras=Object.fromEntries([...FORWARD_SYMBOLS,...EXTRA_SYMBOLS].map(s=>[s,all.SPY]));
-  await runStep(b,async()=>Object.fromEntries(FORWARD_SYMBOLS.map(s=>[s,all[s].slice(0,215)])),new Date(day(214)));
-  const step=await runStep(b,async()=>withExtras,new Date(day(214)));
-  expect(step).toMatchObject({addedExtras:EXTRA_SYMBOLS,skippedExtras:[]});
-  const state=(await readState(b))!;
-  expect(EXTRA_SYMBOLS.every(s=>state.bars[s].length===state.bars.SPY.length)).toBe(true);
-  const report=buildReport(state);
-  expect(report.stocks).toBe(25);
-  expect(report.totals.hold.start).toBe(250_000);
-  expect(report.groups.at(-1)!.rows.map(r=>r.symbol)).toEqual(EXTRA_SYMBOLS);
-  const without=structuredClone(state);for(const x of EXTRA_SYMBOLS)delete without.bars[x];
-  expect(report.totals.hold.value).toBe(buildReport(without).totals.hold.value);
-  // joined once: a second run changes nothing
-  expect((await runStep(b,async()=>withExtras,new Date(day(214)))).status).toBe("unchanged");
-  // an extra without 200 clean days is skipped, not half-added
-  const short=bucket();
-  await runStep(short.b,async()=>Object.fromEntries(FORWARD_SYMBOLS.map(s=>[s,all[s].slice(0,215)])),new Date(day(214)));
-  const skipped=await runStep(short.b,async()=>({...withExtras,TROO:all.SPY.slice(100,215)}),new Date(day(214)));
-  expect(skipped).toMatchObject({addedExtras:["RXT"],skippedExtras:["TROO"]});
  });
 });

@@ -11,7 +11,7 @@ const usd=(n:number)=>"$"+Math.round(n).toLocaleString("en-US");
 const signed=(n:number)=>(n>0?"+":n<0?"−":"")+usd(Math.abs(n));
 const pct=(n:number)=>(n>0?"+":"")+n.toFixed(1)+"%";
 const tone=(n:number)=>n>0?"d-up":n<0?"d-down":undefined;
-const day=(iso:string)=>new Date(iso+"T12:00:00Z").toLocaleDateString("en-KE",{day:"numeric",month:"short",year:"numeric"});
+export const day=(iso:string)=>new Date(iso+"T12:00:00Z").toLocaleDateString("en-KE",{day:"numeric",month:"short",year:"numeric"});
 const stage=(days:number)=>days<60?"Too early to judge. A few weeks is mostly luck.":days<250?"Still early. Look for a pattern that holds for months, not a good week.":"More than a year of live days. This is starting to mean something.";
 type Live={asOf:string;date:string|null;delayMinutes:number;error:string|null};
 type Orders={date:string;items:PendingOrder[]};
@@ -50,7 +50,7 @@ export function LiveCard({orders,live}:{orders:Orders;live:Live}){
  </div>;
 }
 const sgn=(n:number)=>(n>=0?"+":"−")+Math.abs(n).toFixed(2)+"%";
-function SignalText({cell,asOpen}:{cell:SignalCell;asOpen:boolean}){
+export function SignalText({cell,asOpen}:{cell:SignalCell;asOpen:boolean}){
  const o=cell.open,c=cell.closed;
  return <>
   {o?<b className={o.returnPct>=0?"d-up":"d-down"}>{o.direction==="long"?"Bought":"Sold short"} {sgn(o.returnPct)}</b>
