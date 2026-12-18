@@ -19,13 +19,18 @@ const extra: BackfillProfile[] = [
   { symbol: "TSLA", name: "Tesla", sector: "Consumer discretionary", industry: "Automobiles" },
   { symbol: "AVGO", name: "Broadcom", sector: "Technology", industry: "Semiconductors" },
   { symbol: "JNJ", name: "Johnson & Johnson", sector: "Healthcare", industry: "Pharmaceuticals" },
+  { symbol: "NFLX", name: "Netflix", sector: "Communication services", industry: "Streaming" },
+  { symbol: "MU", name: "Micron Technology", sector: "Technology", industry: "Semiconductors" },
+  { symbol: "ORCL", name: "Oracle", sector: "Technology", industry: "Enterprise software" },
 ];
 // Old SEC numbers for companies that changed registrant. Exxon Mobil Corp (34088) became ExxonMobil Holdings on 1 July 2026.
 const predecessors: Record<string, string> = { XOM: "0000034088" };
 const raw = (longHistory as { bars: Record<string, [string, number, number, number, number][]> }).bars;
 const bars: Record<string, DailyBar[]> = Object.fromEntries(Object.entries(raw).map(([s, rows]) =>
   [s, rows.map(([date, open, high, low, close]) => ({ date, open, high, low, close, volume: 0 }))]));
-const symbols = Object.keys(bars).filter(s => s !== "SPY" && s !== "QQQ");
+// Operating companies only. The price file also holds ETFs, which have no SEC fundamentals to score.
+const STOCKS = ["NVDA", "AAPL", "MSFT", "AMD", "GOOGL", "AMZN", "META", "TSLA", "AVGO", "JPM", "XOM", "JNJ", "WMT", "NFLX", "MU", "ORCL"];
+const symbols = STOCKS.filter(s => bars[s]);
 const profiles = symbols.map(s => {
   const p = researchProfiles.find(r => r.symbol === s) ?? extra.find(r => r.symbol === s);
   if (!p) throw Error("No profile for " + s);
