@@ -31,5 +31,5 @@ it("starts the run when idle and allowed", async () => {
 it("blocks a repeat run in the same period and queued tests", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => runs("completed", "success", new Date().toISOString())));
   expect((await POST(post({ name: "Small-stock jumps" }))).status).toBe(403);
-  expect((await POST(post({ name: "New 52-week highs" }))).status).toBe(403);
+  expect((await POST(post({ name: "New 52-week highs" }))).status).toBe(403);  // ran this week already
 });

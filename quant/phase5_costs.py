@@ -18,7 +18,10 @@ from .ewom import mean
 from .industry import industry_of, parse_sic_definitions, read_zip_member
 from .phase3_universe import SUBMISSIONS_URL, alpaca_assets, download, match_assets, read_companies
 
-PERIODS = {"development": ("2016-12", "2021-11"), "test": ("2021-12", "2025-11"), "forward": ("2025-12", "2026-10")}
+# The forward period grows with every scheduled run: up to the month-end whose next month is complete.
+_LAST_COMPLETE = date.today().replace(day=1) - timedelta(days=1)
+FORWARD_LAST = p4.prev_month(f"{_LAST_COMPLETE.year:04d}-{_LAST_COMPLETE.month:02d}")
+PERIODS = {"development": ("2016-12", "2021-11"), "test": ("2021-12", "2025-11"), "forward": ("2025-12", FORWARD_LAST)}
 VARIANTS = ("monthly", "buffer", "quarterly")
 
 
@@ -128,10 +131,11 @@ def prepare(args, parser):
                 dv[s] = now[2]
         # Market value and industry of each ranked stock, for the v3 list (docs/RANKED_V3_PREREGISTRATION.md).
         data[m] = {"order": order, "ret": ret, "dv": dv, "cap": {s: gated[s]["cap"] for s in scored},
-                   "industry": {s: gated[s]["industry"] for s in scored}}
+                   "industry": {s: gated[s]["industry"] for s in scored},
+                   "universe": mean(list(eligible.values())) if eligible else None}
 
     return {"months": months, "data": data, "spy": spy, "adj": adj, "by_symbol": by_symbol, "month_end_day": month_end_day,
-            "sub_path": sub_path, "alpaca": alpaca}
+            "sub_path": sub_path, "alpaca": alpaca, "raw": raw, "fundamentals": fundamentals}
 
 
 def main():

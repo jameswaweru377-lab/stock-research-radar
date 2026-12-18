@@ -4,21 +4,20 @@ export type RunSpec = { workflow: string | null; every: "weekly" | "monthly" | n
 
 const weeklySun = (workflow: string, hour: number): RunSpec => ({ workflow, every: "weekly", dow: 0, hour, minute: 17 });
 const monthly = (workflow: string, dom: number, hour: number, minute = 17): RunSpec => ({ workflow, every: "monthly", dom, hour, minute });
-const queued: RunSpec = { workflow: null, every: null, hour: 0, minute: 0 };
 
 export const runSpecs: Record<string, RunSpec> = {
   "Ranked, quality score": monthly("ewom-monthly.yml", 3, 7, 23),
   "Ranked list vs the average stock": monthly("ewom-monthly.yml", 3, 7, 23),
   "Ranked list vs SPY, after costs": monthly("research-costs.yml", 5, 1),
-  "Momentum leaders": monthly("research-momentum-backtest.yml", 4, 1),
+  "Momentum leaders": monthly("research-momentum-thresholds.yml", 4, 13),
   "Switching off in weak markets": monthly("research-momentum-switch.yml", 4, 7),
   "Chart BUY / SELL marks": weeklySun("research-liquidity-hunter.yml", 6),
   "Sell after bad results": monthly("research-earnings-exit.yml", 5, 7),
   "Small-stock jumps": weeklySun("research-small-spikes.yml", 1),
-  "Insider cluster buys": queued,
-  "After a big good results day": queued,
-  "New 52-week highs": queued,
-  "Ranked in calm and stressed markets": queued,
+  "Insider cluster buys": monthly("research-insider-cluster.yml", 7, 1),
+  "After a big good results day": monthly("research-earnings-drift.yml", 8, 1),
+  "New 52-week highs": weeklySun("research-52-week-highs.yml", 11),
+  "Ranked in calm and stressed markets": monthly("research-ranked-calm.yml", 9, 1),
 };
 
 const DAY = 864e5;
