@@ -12,7 +12,6 @@ import {ChartPaperLedger} from "./chart-paper-ledger";
 import {calmChartDomain,type Bounds} from "../lib/market/calm-chart-domain";
 import {useEffect,useId,useMemo,useRef,useState} from "react";
 import type {PointerEvent as ReactPointerEvent,ReactNode,CSSProperties} from "react";
-import type {CryptoQuote} from "../lib/market/crypto-market";
 import {useChartHistory} from "./use-chart-history";
 import {extendedBar,sessionBands,sessionLineRuns} from "../lib/market/stock-chart-session";
 import {useChartMap} from "./use-chart-map";
@@ -30,7 +29,6 @@ import {sma,ema,rsi,bollinger,macd,heikinAshi,rangeCount,drawingChange,fibLevelP
 import {ChartSymbolPanel,ChartSymbolSearch} from "./chart-symbol-panel";
 import {ChartAppearanceMenu,ChartArrangementMenu,ChartSaveMenu} from "./chart-layout-controls";
 import {arrangements,canonicalInterval,defaultAppearance,isLightColor,parseChartSettings,preferencesKey,validChartSymbol,validChartInterval,type ChartAppearance,type ChartSettings,type Arrangement,type Comparison,type ChartView} from "../lib/market/chart-layouts";
-import {validCryptoPair,cryptoIntervals} from "../lib/market/crypto-market";
 import {chartGroups,parseBars} from "../lib/market/chart-intervals";
 import {computeHtfSweepCisd,htfChoicesFor,validHtfChoice} from "../lib/market/htf-sweep-cisd";
 import {useClosedBars} from "./use-closed-bars";
@@ -72,7 +70,7 @@ function ChartStrip({bars,start,size}:{bars:ChartBar[];start:number;size:number}
  return <><svg viewBox="0 0 600 72" preserveAspectRatio="none" aria-hidden="true"><polygon points={"0,72 "+line+" 600,72"} fill="currentColor" opacity=".35"/><polyline points={line} fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/></svg><i aria-hidden="true" style={{left:at(start),width:at(size)}}/></>;
 }
 
-export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volumeLabel="Volume",preset=null,sourceStatus,historyBars=bars,intervalControls,intervalSettings,rangeControls,footerStatus,cryptoQuotes,quoteNow,embedded=false,sharedAppearance,paneId="",viewConfig,priceOnly=false,compactStock=false,minimal=false,loading=false,onRetry,fullWorkspace=false,referenceWorkspace=false,legend,adjusted,onToggleAdjustment,clockLabel,activePanel,onTogglePanel,now, candleLive=false,referenceQuote,referenceLabel,officialClose=false,quoteInfo,extendedHours,alertObservation,forming,headline,partialFrom}:{headline?:ReactNode;/** From this moment on, share counts are still incomplete. */partialFrom?:number;bars:ChartBar[];symbol:string;interval:string;volumeUnit?:string;volumeLabel?:string;preset?:ChartRange|null;sourceStatus?:string;historyBars?:ChartBar[];intervalControls?:ReactNode;intervalSettings?:ReactNode;rangeControls?:ReactNode;footerStatus?:ReactNode;cryptoQuotes?:readonly CryptoQuote[];quoteNow?:number;embedded?:boolean;sharedAppearance?:ChartAppearance;paneId?:string;viewConfig?:Pick<ChartView,"range"|"count">;priceOnly?:boolean;compactStock?:boolean;minimal?:boolean;loading?:boolean;onRetry?:()=>void;fullWorkspace?:boolean;referenceWorkspace?:boolean;legend?:ReactNode;adjusted?:boolean;onToggleAdjustment?:()=>void;clockLabel?:string;activePanel?:ChartPanel|null;onTogglePanel?:(panel:ChartPanel)=>void;now?:number;candleLive?:boolean;referenceQuote?:number;referenceLabel?:string;officialClose?:boolean;quoteInfo?:ChartQuoteInfo|null;extendedHours?:ReactNode;alertObservation?:Observation;forming?:FormingMinute|null}) {
+export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volumeLabel="Volume",preset=null,sourceStatus,historyBars=bars,intervalControls,intervalSettings,rangeControls,footerStatus,quoteNow,embedded=false,sharedAppearance,paneId="",viewConfig,priceOnly=false,compactStock=false,minimal=false,loading=false,onRetry,fullWorkspace=false,referenceWorkspace=false,legend,adjusted,onToggleAdjustment,clockLabel,activePanel,onTogglePanel,now, candleLive=false,referenceQuote,referenceLabel,officialClose=false,quoteInfo,extendedHours,alertObservation,forming,headline,partialFrom}:{headline?:ReactNode;/** From this moment on, share counts are still incomplete. */partialFrom?:number;bars:ChartBar[];symbol:string;interval:string;volumeUnit?:string;volumeLabel?:string;preset?:ChartRange|null;sourceStatus?:string;historyBars?:ChartBar[];intervalControls?:ReactNode;intervalSettings?:ReactNode;rangeControls?:ReactNode;footerStatus?:ReactNode;quoteNow?:number;embedded?:boolean;sharedAppearance?:ChartAppearance;paneId?:string;viewConfig?:Pick<ChartView,"range"|"count">;priceOnly?:boolean;compactStock?:boolean;minimal?:boolean;loading?:boolean;onRetry?:()=>void;fullWorkspace?:boolean;referenceWorkspace?:boolean;legend?:ReactNode;adjusted?:boolean;onToggleAdjustment?:()=>void;clockLabel?:string;activePanel?:ChartPanel|null;onTogglePanel?:(panel:ChartPanel)=>void;now?:number;candleLive?:boolean;referenceQuote?:number;referenceLabel?:string;officialClose?:boolean;quoteInfo?:ChartQuoteInfo|null;extendedHours?:ReactNode;alertObservation?:Observation;forming?:FormingMinute|null}) {
  const tall=useTallScreen()&&fullWorkspace&&!embedded;
  // The small chart in Movers gets the same candles, stairs and volume as the big one.
  const stairs=fullWorkspace||(embedded&&compactStock&&minimal);
@@ -118,11 +116,12 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const alerts=useChartPriceAlerts(symbol,alertObservation,now,fullWorkspace&&!replay);
  const triggered=alerts.filter(rule=>rule.triggered);
  const appearance=sharedAppearance??localAppearance;
- const up=appearance.up,down=appearance.down,stock=!validCryptoPair(symbol);
+ const up=appearance.up,down=appearance.down;
+ // shortcut: crypto was removed, so these two flags are constants; fold them into their uses when this file is next refactored.
+ const stock=true,hideStudies=false;
  const extended=(bar:ChartBar)=>extendedBar(bar,interval,stock);
  const tone=(bar:ChartBar)=>extended(bar)&&!stairs?"#8793a4":bar.close>=bar.open?up:down;
  const mode=priceOnly||minimal?"candles":savedMode;
- const hideStudies=validCryptoPair(symbol)&&(interval.endsWith("s")||interval.endsWith("T")||interval.toLowerCase().includes("tick"));
  const selected=priceOnly||hideStudies?[]:savedIndicators.filter(key=>!hiddenIndicators.includes(key));
  const volumeVisible=!priceOnly&&(minimal||showVolume);
  const settings=useMemo<ChartSettings>(()=>({mode:savedMode,indicators:savedIndicators,volume:showVolume,axis,zone,appearance:localAppearance,arrangement,comparisons,showSymbols,vwap:vwapOn,keyLevels:levelsOn,momentum:momentumOn,joinFlat:joinOn}),[savedMode,savedIndicators,showVolume,axis,zone,localAppearance,arrangement,comparisons,showSymbols,vwapOn,levelsOn,momentumOn,joinOn]);
@@ -170,8 +169,8 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const mapReading=useChartMap(symbol,interval,adjusted===false?"raw":"split",mapEnabled);
  const mapStep=Number(interval.slice(0,-1))*60000;
  const mapThrough=now===undefined?undefined:Math.floor(now/mapStep)*mapStep;
- const mapBars=useMemo(()=>mapReading?mergeMapBars(mapReading.bars,studyRaw.filter(b=>mapDate(b.timestamp,!stock)===mapReading.date&&(mapThrough===undefined||Date.parse(b.timestamp)+mapStep<=mapThrough))):[],[mapReading,studyRaw,stock,mapThrough,mapStep]);
- const vwap=useMemo(()=>mapReading?sessionVwap(mapBars,mapReading.date,!stock):null,[mapBars,mapReading,stock]);
+ const mapBars=useMemo(()=>mapReading?mergeMapBars(mapReading.bars,studyRaw.filter(b=>mapDate(b.timestamp)===mapReading.date&&(mapThrough===undefined||Date.parse(b.timestamp)+mapStep<=mapThrough))):[],[mapReading,studyRaw,mapThrough,mapStep]);
+ const vwap=useMemo(()=>mapReading?sessionVwap(mapBars,mapReading.date):null,[mapBars,mapReading]);
  const sourceOffset=Math.max(0,studyBars.length-source.length);
  const closes=useMemo(()=>studyBars.map(b=>b.close),[studyBars]);
  const studies=useMemo(()=>({sma20:sma(closes,20),ema20:ema(closes,20),ema50:ema(closes,50),bollinger:bollinger(closes),rsi:rsi(closes),macd:macd(closes)}),[closes]);
@@ -305,8 +304,8 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
   const digits=compactStock && n<1?4:2;
   return compactStock?n.toLocaleString("en-US",{minimumFractionDigits:digits,maximumFractionDigits:digits}):chartPrice(n);
  };
- const mapCurrent=mapReading&&last&&mapDate(last.timestamp,!stock)===mapReading.date;
- const mapLevels=useMemo(()=>mapReading?[...mapReading.previous,...currentLevels(mapBars,mapReading.date,!stock,mapThrough??Date.parse(mapReading.asOf),mapStep)]:[],[mapReading,mapBars,stock,mapThrough,mapStep]);
+ const mapCurrent=mapReading&&last&&mapDate(last.timestamp)===mapReading.date;
+ const mapLevels=useMemo(()=>mapReading?[...mapReading.previous,...currentLevels(mapBars,mapReading.date,mapThrough??Date.parse(mapReading.asOf),mapStep)]:[],[mapReading,mapBars,mapThrough,mapStep]);
  const plottedLevels=mapEnabled&&levelsOn&&mapCurrent?mapLevels.filter(level=>inPricePane(level.price)):[];
  const shownLevels=visualLast?visibleMapLevels(plottedLevels,visualLast.close,y,top,priceBottom,sessionReference!==null?[y(sessionReference)]:[]):[];
  const vwapValue=mapCurrent&&active&&vwap?vwap.values.get(Date.parse(endOf(active)))??(active===last&&vwap.values.size&&Math.max(...vwap.values.keys())<=Date.parse(endOf(active))?vwap.value:null):null;
@@ -398,7 +397,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  </>;
  return <section data-full-workspace={fullWorkspace||undefined} data-tall={tall||undefined} className={"radar-chart-surface"+(embedded?" radar-chart-embedded":"")+(focused?" radar-chart-focused":"")} aria-label={symbol+" chart workspace"} data-mobile-drawings={mobileDrawings}>
   {fullWorkspace?<div className="radar-chart-tools radar-chart-main-tools radar-compact-toolbar" role="toolbar" aria-label="Chart toolbar">
-   <div className="radar-chart-command-leading"><Link className="radar-exit-chart" href={symbol.includes("/")?"/crypto/"+symbol.replace("/","-"):"/stocks/"+encodeURIComponent(symbol)} aria-label="Exit chart" title="Exit chart">‹</Link><ChartSymbolSearch symbol={symbol} compact/><button className="radar-compare" title="Toggle comparison layout" aria-label="Toggle comparison layout" onClick={changeArrangement}><ChartCommandIcon name="plus"/>{referenceWorkspace&&<span className="chart-reference-tool-label">Compare</span>}</button><i className="radar-tool-separator"/>{intervalControls}<i className="radar-tool-separator"/>{chartStyleSelect}<i className="radar-tool-separator"/>
+   <div className="radar-chart-command-leading"><Link className="radar-exit-chart" href={"/stocks/"+encodeURIComponent(symbol)} aria-label="Exit chart" title="Exit chart">‹</Link><ChartSymbolSearch symbol={symbol} compact/><button className="radar-compare" title="Toggle comparison layout" aria-label="Toggle comparison layout" onClick={changeArrangement}><ChartCommandIcon name="plus"/>{referenceWorkspace&&<span className="chart-reference-tool-label">Compare</span>}</button><i className="radar-tool-separator"/>{intervalControls}<i className="radar-tool-separator"/>{chartStyleSelect}<i className="radar-tool-separator"/>
    <button disabled={priceOnly||hideStudies} aria-expanded={indicatorOpen} onClick={()=>setIndicatorOpen(v=>!v)} title="Indicators" aria-label="Indicators"><ChartCommandIcon name="indicator"/><span className="radar-command-label">Indicators</span></button><i className="radar-tool-separator"/>
    {referenceWorkspace&&<details className="radar-command-menu chart-reference-drawings"><summary aria-label="Drawing tools menu"><ChartCommandIcon name="trend"/><span>Drawings</span></summary><div>{(["crosshair","trend","horizontal","fib","vertical","rectangle","measure","text"] as Tool[]).map(t=><button key={t} aria-label={"Select "+toolNames[t]} aria-pressed={tool===t} disabled={t!=="crosshair"&&(!source.length||!!replay||locked)} onClick={event=>{selectTool(t);const menu=event.currentTarget.closest("details");if(menu)menu.open=false;}}><ChartCommandIcon name={t}/>{toolNames[t]}</button>)}</div></details>}
    <button aria-label="Alert" title="Create price alert" disabled={!last||!!replay} onClick={()=>{if(last)setAlertLevel(last.close);}}><ChartCommandIcon name="alert"/><span className="radar-command-label">Alert</span></button>
@@ -408,7 +407,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
    {(compactToolbar||tall)&&<details className="radar-command-menu radar-compact-overflow"><summary aria-label="More chart tools">⋯</summary><div>{compactCommands}
    {onTogglePanel&&<div className="radar-mobile-panel-actions" aria-label="Research panels">{chartPanels.slice(tall?0:2).map(([key,label,icon])=><button key={key} aria-expanded={activePanel===key} onClick={event=>{const menu=event.currentTarget.closest("details");if(menu)menu.open=false;onTogglePanel(key);}}><ChartCommandIcon name={icon}/>{label}</button>)}</div>}<button onClick={()=>setMobileDrawings(v=>!v)}>{mobileDrawings?"Hide drawing tools":"Show drawing tools"}</button><button onClick={()=>replay?endReplay():startReplay()} disabled={!replay&&bars.length<2}>Replay</button><button disabled={!drawings.length||locked} onClick={undo}>Undo</button><button disabled={!redo.length||locked} onClick={redoDrawing}>Redo</button></div></details>}
   </div>:<div className="radar-chart-tools radar-chart-main-tools">
-   <div className="radar-chart-command-leading">{fullWorkspace&&<Link href={symbol.includes("/")?"/crypto-markets":"/market-analysis"} aria-label="Back to markets" title="Back to markets" className="radar-chart-back">‹</Link>}{!embedded&&<ChartSymbolSearch symbol={symbol} compact/>}{fullWorkspace&&<button className="radar-compare" title="Compare symbols" aria-label="Compare symbols" onClick={()=>setArrangement(old=>old==="single"?"columns":"single")}>＋</button>}{intervalControls}</div>
+   <div className="radar-chart-command-leading">{fullWorkspace&&<Link href="/market-analysis" aria-label="Back to markets" title="Back to markets" className="radar-chart-back">‹</Link>}{!embedded&&<ChartSymbolSearch symbol={symbol} compact/>}{fullWorkspace&&<button className="radar-compare" title="Compare symbols" aria-label="Compare symbols" onClick={()=>setArrangement(old=>old==="single"?"columns":"single")}>＋</button>}{intervalControls}</div>
    {!minimal&&<div className="radar-chart-toolgroup radar-chart-command-actions" role="group" aria-label="Chart style">
     <div className="radar-inline-styles">{styleCommands}</div>{fullWorkspace&&<div className="radar-chart-primary-actions"><Link href="/notifications" aria-label="Alerts" title="Alerts"><ChartCommandIcon name="alert"/><span className="radar-command-label">Alerts</span></Link><button aria-label="Undo drawing" title="Undo drawing" disabled={!drawings.length} onClick={undo}><ChartCommandIcon name="undo"/></button><button aria-label="Redo drawing" title="Redo drawing" disabled={!redo.length} onClick={redoDrawing}><ChartCommandIcon name="redo"/></button></div>}
     {compactStock&&<div className="radar-inline-tools">{extraCommands}</div>}
@@ -557,7 +556,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
    </div>
    {!embedded&&!priceOnly&&Array.from({length:(arrangements.find(a=>a[0]===arrangement)?.[2]??1)-1},(_,i)=><RadarComparisonPane key={i} index={i} configuration={comparisons[i]??{symbol:"",interval:""}} onChange={value=>setComparisons(old=>Array.from({length:Math.max(old.length,i+1)},(_,n)=>n===i?value:old[n]??{symbol:"",interval:""}))} primary={{symbol,interval:canonicalInterval(interval),bars,historyBars,sourceStatus,volumeUnit}} appearance={appearance}/>)}
    </div>
-   {!onTogglePanel&&showSymbols&&!embedded&&<ChartSymbolPanel symbol={symbol} onClose={()=>setShowSymbols(false)} cryptoQuotes={cryptoQuotes} quoteNow={quoteNow}/>}
+   {!onTogglePanel&&showSymbols&&!embedded&&<ChartSymbolPanel symbol={symbol} onClose={()=>setShowSymbols(false)} quoteNow={quoteNow}/>}
    {fullWorkspace&&activePanel&&<div className="radar-widget-spacer" aria-hidden="true"/>}
    {fullWorkspace&&onTogglePanel&&<nav className="radar-chart-icon-rail" aria-label="Chart panels">
     {chartPanels.map(([key,label,icon])=><button key={key} data-research-panel={key!=="watchlist"&&key!=="details"||undefined} title={label} aria-label={label} aria-expanded={activePanel===key} aria-controls={activePanel===key?"chart-side-panel":undefined} onClick={()=>onTogglePanel(key)}><ChartCommandIcon name={icon}/></button>)}
@@ -570,7 +569,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
 
 function RadarComparisonPane({index,configuration,onChange,primary,appearance}:{index:number;configuration:Comparison;onChange:(value:Comparison)=>void;primary:{symbol:string;interval:string;bars:ChartBar[];historyBars:ChartBar[];sourceStatus?:string;volumeUnit:string};appearance:ChartAppearance}){
  const symbol=configuration.symbol||primary.symbol;
- const interval=validChartInterval(symbol,configuration.interval||primary.interval)?configuration.interval||primary.interval:validCryptoPair(symbol)?"1m":"1d";
+ const interval=validChartInterval(symbol,configuration.interval||primary.interval)?configuration.interval||primary.interval:"1d";
  const linked=symbol===primary.symbol&&interval===primary.interval;
  const [draft,setDraft]=useState<string|null>(null),[error,setError]=useState(""),[version,setVersion]=useState(0);
  const [snapshot,setSnapshot]=useState<{key:string;bars:ChartBar[];message:string}|null>(null);
@@ -578,9 +577,9 @@ function RadarComparisonPane({index,configuration,onChange,primary,appearance}:{
  useEffect(()=>{
   if(linked)return;
   const controller=new AbortController();
-  const url=validCryptoPair(symbol)?"/api/crypto/market?"+new URLSearchParams({symbol,interval}):"/api/market/chart?"+new URLSearchParams({symbol,interval,range:"recent"});
+  const url="/api/market/chart?"+new URLSearchParams({symbol,interval,range:"recent"});
   async function load(){
-   try{const response=await fetch(url,{signal:controller.signal,cache:"no-store"});const data=await response.json();const raw=validCryptoPair(symbol)?data.chart?.bars:data.bars;
+   try{const response=await fetch(url,{signal:controller.signal,cache:"no-store"});const data=await response.json();const raw=data.bars;
     const loaded=Array.isArray(raw)?parseBars(raw.map(b=>({t:b.timestamp,o:b.open,h:b.high,l:b.low,c:b.close,v:b.volume}))):[];
     if(!controller.signal.aborted)setSnapshot({key:requestKey,bars:loaded,message:loaded.length?"Snapshot · "+new Date(loaded.at(-1)!.timestamp).toLocaleString("en-GB",{timeZone:"Africa/Nairobi"})+" EAT":data.reason??data.chart?.error??"No verified observations"});
    }catch{if(!controller.signal.aborted)setSnapshot({key:requestKey,bars:[],message:"Snapshot unavailable"});}
@@ -589,11 +588,11 @@ function RadarComparisonPane({index,configuration,onChange,primary,appearance}:{
  },[linked,symbol,interval,requestKey]);
  const actual=linked?primary.bars:snapshot?.key===requestKey?snapshot.bars:[];
  const status=linked?primary.sourceStatus??"Linked to primary feed":snapshot?.key===requestKey?snapshot.message:"Loading snapshot…";
- const intervals=validCryptoPair(symbol)?cryptoIntervals:chartGroups.flatMap(g=>[...g.items]);
+ const intervals=chartGroups.flatMap(g=>[...g.items]);
  return <div className="radar-comparison-pane">
-  <form className="radar-comparison-controls" onSubmit={e=>{e.preventDefault();const next=(draft??symbol).trim().toUpperCase().replace(/^(BTC|ETH|SOL|AVAX)-USD$/,"$1/USD");if(!validChartSymbol(next)){setError("Enter a stock ticker or supported crypto pair.");return;}setError("");setDraft(null);onChange({symbol:next,interval:validChartInterval(next,interval)?interval:validCryptoPair(next)?"1m":"1d"});}}>
+  <form className="radar-comparison-controls" onSubmit={e=>{e.preventDefault();const next=(draft??symbol).trim().toUpperCase();if(!validChartSymbol(next)){setError("Enter a stock ticker.");return;}setError("");setDraft(null);onChange({symbol:next,interval:validChartInterval(next,interval)?interval:"1d"});}}>
    <span className="radar-compare-index" style={{background:appearance.up}}>0{index+2}</span><input aria-label={"Chart "+(index+2)+" symbol"} value={draft??symbol} onChange={e=>setDraft(e.target.value)} maxLength={14}/><button type="submit">Apply</button><select aria-label={"Chart "+(index+2)+" interval"} value={interval} onChange={e=>onChange({symbol:configuration.symbol,interval:e.target.value})}>{intervals.map(i=><option key={i} value={i}>{i}</option>)}</select><button type="button" onClick={()=>{setDraft(null);setError("");onChange({symbol:"",interval:""});}}>Link primary</button>{!linked&&<button type="button" onClick={()=>setVersion(v=>v+1)}>Refresh</button>}{error&&<span role="alert" className="text-xs">{error}</span>}
   </form>
-  <RadarPriceChart key={symbol+":"+interval} bars={actual} historyBars={linked?primary.historyBars:actual} symbol={symbol} interval={interval} sourceStatus={status} volumeUnit={validCryptoPair(symbol)?symbol.split("/")[0]:"shares"} embedded paneId={String(index+2)} sharedAppearance={appearance}/>
+  <RadarPriceChart key={symbol+":"+interval} bars={actual} historyBars={linked?primary.historyBars:actual} symbol={symbol} interval={interval} sourceStatus={status} volumeUnit="shares" embedded paneId={String(index+2)} sharedAppearance={appearance}/>
  </div>;
 }

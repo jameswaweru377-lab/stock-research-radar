@@ -42,7 +42,7 @@ it("shows a skeleton only while the quote request is pending",()=>{
  expect(renderToStaticMarkup(<WatchQuotePrice loading={false}/>)).toContain("Unavailable");
  expect(renderToStaticMarkup(<WatchQuotePrice loading quote={listingDisplayQuote("NVDA",{date:"2026-12-04",close:138.81,change:-7.81,volume:345830000,relativeVolume:1.2})!}/>)).toContain("138.81");
 });
-it("renders only the active panel and keeps stock Copilot off crypto",()=>{
+it("renders only the active panel and shows the requested stock",()=>{
  const props={watchlist:[],page:0,setPage:()=>{},quotes:{},onClose:()=>{},width:320,setWidth:()=>{},now:Date.parse("2026-12-06T12:00:00Z")};
  const risk=renderToStaticMarkup(<ChartResearchPanel {...props} panel="risk" symbol="NVDA"/>);
  expect(risk).toContain("Before you buy");
@@ -50,7 +50,4 @@ it("renders only the active panel and keeps stock Copilot off crypto",()=>{
  const watchlist=renderToStaticMarkup(<ChartResearchPanel {...props} panel="watchlist" symbol="NVDA" watchlist={["MSFT"]}/>);
  expect(watchlist).toContain('href="/chart/MSFT"');
  expect(watchlist).not.toContain('href="/chart/NVDA"');
- const crypto=renderToStaticMarkup(<ChartResearchPanel {...props} panel="copilot" symbol="BTC/USD"/>);
- expect(crypto).toContain("Stock Copilot covers US stocks.");
- expect(crypto).not.toContain("Open co-pilot");
 });

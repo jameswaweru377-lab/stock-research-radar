@@ -4,7 +4,7 @@ export const workspaceGroups = [
     ["/calendar", "Earnings calendar"], ["/developments", "Latest developments"], ["/history", "Historical data"],
   ] },
   { key: "market", title: "Market", primary: "/market-analysis", links: [
-    ["/market-analysis", "US stocks"], ["/crypto-markets", "Cryptocurrencies"], ["/market-regime", "Market regime"], ["/market-discovery", "Market discovery"], ["/ranked?view=rising", "Rising steadily"], ["/market-data", "Corporate actions"], ["/data-coverage", "Data coverage"],
+    ["/market-analysis", "US stocks"], ["/market-regime", "Market regime"], ["/market-discovery", "Market discovery"], ["/ranked?view=rising", "Rising steadily"], ["/market-data", "Corporate actions"], ["/data-coverage", "Data coverage"],
   ] },
   { key: "watchlist", title: "Watchlist", primary: "/watchlist", links: [["/watchlist", "Your watchlist"]] },
   { key: "portfolio", title: "Paper portfolio", primary: "/portfolio", links: [["/portfolio", "Paper portfolio"]] },
@@ -17,7 +17,7 @@ export const workspaceGroups = [
 ] as const;
 
 export function routeMatches(path: string, href: string): boolean {
-  return path === href || (href === "/market-analysis" && path.startsWith("/stocks/")) || (href === "/discover" && path.startsWith("/discover/")) || (href === "/crypto-markets" && (path.startsWith("/chart/crypto/") || path.startsWith("/crypto/")));
+  return path === href || (href === "/market-analysis" && path.startsWith("/stocks/")) || (href === "/discover" && path.startsWith("/discover/"));
 }
 
 export function workspaceForPath(path: string) {

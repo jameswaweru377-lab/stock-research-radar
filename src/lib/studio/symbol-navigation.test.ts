@@ -2,7 +2,6 @@ import ts from "typescript";
 import {readdirSync,readFileSync} from "node:fs";
 import {join} from "node:path";
 import {describe,expect,it} from "vitest";
-import {cryptoOverviewHref,cryptoChartHref} from "../market/crypto-market";
 
 function sourceFiles(dir:string):string[]{
  return readdirSync(dir,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()?sourceFiles(join(dir,entry.name)): /\.tsx?$/.test(entry.name)&&! /\.(test|spec|d)\.tsx?$/.test(entry.name)?[join(dir,entry.name)]:[]);
@@ -21,9 +20,7 @@ function linkInventory(){
    else if(ts.isPropertyAssignment(node)&&node.name.getText(file)==="href")value=node.initializer.getText(file);
    else if(ts.isCallExpression(node)&&["redirect","router.push","router.replace"].includes(node.expression.getText(file)))value=node.arguments[0]?.getText(file);
    if(value){
-    const routes=[...value.matchAll(/\/(?:chart\/crypto|stocks|chart|crypto|discover)\//g)].map(match=>match[0]);
-    if(value.includes("cryptoChartHref("))routes.push("/chart/crypto/");
-    if(value.includes("cryptoOverviewHref("))routes.push("/crypto/");
+    const routes=[...value.matchAll(/\/(?:stocks|chart|discover)\//g)].map(match=>match[0]);
     targets.push(...routes);
    }
    ts.forEachChild(node,check);
@@ -33,7 +30,7 @@ function linkInventory(){
  return result;
 }
 describe("every symbol link and reviewed chart exception",()=>{
- it("routes every stock and crypto link to its expected surface",()=>{
+ it("routes every stock link to its expected surface",()=>{
   // Chart-only paths are the explicit Full chart actions, the workspace symbol
   // switchers, the optional Markets chart icon, and the labelled Charts navigation.
   expect(linkInventory()).toEqual(
@@ -62,7 +59,6 @@ describe("every symbol link and reviewed chart exception",()=>{
     "/stocks/"
   ],
   "src/components/chart-price-alerts.tsx": [
-    "/crypto/",
     "/stocks/"
   ],
   "src/components/chart-reference-header.tsx": [
@@ -74,19 +70,9 @@ describe("every symbol link and reviewed chart exception",()=>{
   "src/components/chart-symbol-panel.tsx": [
     "/chart/",
     "/chart/",
-    "/chart/crypto/"
   ],
   "src/components/confirmed-risk-observations.tsx": [
     "/stocks/"
-  ],
-  "src/components/crypto-coins.tsx": [
-    "/chart/crypto/",
-    "/crypto/",
-    "/crypto/"
-  ],
-  "src/components/crypto-symbol-overview.tsx": [
-    "/chart/crypto/",
-    "/chart/crypto/"
   ],
   "src/components/discovery.tsx": [
     "/stocks/",
@@ -151,7 +137,6 @@ describe("every symbol link and reviewed chart exception",()=>{
     "/stocks/"
   ],
   "src/components/radar-price-chart.tsx": [
-    "/crypto/",
     "/stocks/"
   ],
   "src/components/ranked-compare.tsx": [
@@ -219,9 +204,5 @@ describe("every symbol link and reviewed chart exception",()=>{
   ]
 }
   );
- });
- it("keeps crypto pairs separate, with stable URL-safe pair paths",()=>{
-  expect(cryptoOverviewHref("BTC/USD")).toBe("/crypto/BTC-USD");
-  expect(cryptoChartHref("BTC/USD")).toBe("/chart/crypto/BTC-USD");
  });
 });
