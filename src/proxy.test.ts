@@ -55,3 +55,11 @@ describe("private mode fails closed in production",()=>{
   expect((await proxy(new NextRequest(base+"/"))).headers.get("x-middleware-next")).toBe("1");
  });
 });
+it("permits only the exact boolean-only market probe, not real market APIs",async()=>{
+ const token="synthetic-health-token-abcdefghijklmnopqrstuvwxyz";vi.stubEnv("RADAR_PRIVATE_SITE_ENABLED","true");vi.stubEnv("RADAR_HEALTH_TOKEN",token);
+ const base="https://stock-research-radar.jameswaweru377.workers.dev",headers={"x-radar-health-token":token,accept:"application/json"};
+ try{
+  expect((await proxy(new NextRequest(base+"/api/health/market",{headers}))).headers.get("x-middleware-next")).toBe("1");
+  for(const path of ["/api/health/market?symbol=AAPL","/api/market/quotes?symbols=NVDA","/api/market/chart?symbol=NVDA"])expect((await proxy(new NextRequest(base+path,{headers}))).status).toBe(401);
+ }finally{vi.unstubAllEnvs();}
+});
