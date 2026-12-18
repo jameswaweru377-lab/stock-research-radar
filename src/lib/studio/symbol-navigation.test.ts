@@ -99,6 +99,7 @@ describe("every symbol link and reviewed chart exception",()=>{
     "/stocks/"
   ],
   "src/components/market-movers.tsx": [
+    "/stocks/",
     "/stocks/"
   ],
   "src/components/index-strip.tsx": [
