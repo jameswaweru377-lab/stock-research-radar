@@ -1,6 +1,6 @@
 # Migration ledger (2026-12-18)
 
-The dedicated Stock Research Radar Supabase project's migration history was read without changing the database. The repository does not run automatic Drizzle migrations; the SQL files are applied by the database owner (see DATABASE.md and feature setup docs). Some history entries use different names from the files or combine scripts. Use the recorded timestamp (UTC), not filename sorting, as historical execution order. This is a name-to-file reconciliation, not a statement-by-statement checksum verification. Do not run these older files again.
+The dedicated Stock Research Radar Supabase project's migration history was reconciled during the audit and again after the owner-approved migration application on 18 December 2026. The repository does not run automatic Drizzle migrations; the SQL files are applied by the database owner (see DATABASE.md and feature setup docs). Some history entries use different names from the files or combine scripts. Use the recorded timestamp (UTC), not filename sorting, as historical execution order. This is a name-to-file reconciliation, not a statement-by-statement checksum verification. Do not run these older files again.
 
 | File in drizzle/ | Recorded migration version / order | Status |
 |---|---|---|
@@ -35,12 +35,14 @@ The dedicated Stock Research Radar Supabase project's migration history was read
 | 0021_momentum_research_calibration.sql | 20261203175652 | Recorded |
 | 0022_momentum_pattern_v2.sql | 20261204142004 | Recorded |
 | 0023_momentum_scan_capacity.sql | 20261205173113 | Recorded |
-| 0024_radar_notifications.sql | After 0023, before 0025 | Not recorded; inbox table and prune RPC absent |
-| 0025_notification_server.sql | After 0024 | Not recorded; server RPC absent |
-| 0026_notification_engine.sql | After 0025 | Not recorded; settings table and engine RPC absent |
-| 0027_notification_web_push.sql | After 0026 | Not recorded; alert and push-claim RPCs absent |
-| 0028_luna_review_history.sql | After Luna budget and usage | Not recorded; history RPC absent |
+| 0024_radar_notifications.sql | 20261218061909 | Recorded; inbox table and prune RPC verified |
+| 0025_notification_server.sql | 20261218061920 | Recorded; server RPC verified |
+| 0026_notification_engine.sql | 20261218061921 | Recorded; settings table and engine RPC verified |
+| 0027_notification_web_push.sql | 20261218061932 | Recorded; alert and push-claim RPCs verified |
+| 0028_luna_review_history.sql | 20261218061941 | Recorded; history RPC verified |
 
-A read-only catalog query checked the named objects in the last five rows. Their absence suggests the respective features have not been installed in this project; do not infer that a different deployment uses this database. The owner should reconcile the deployment's database and follow NOTIFICATIONS_SETUP.md / LUNA_RESEARCH_CONTRIBUTOR.md if appropriate. No schema, credentials or data changed.
+The app's production authentication redirect was confirmed to target the dedicated project before applying 0024–0028 in order. The migration history and catalog checks confirmed all five applications. The inbox and private configuration/settings tables have row-level security enabled; all six new public RPCs rejected missing authorization. No old migration was rerun, and no existing owner data or credentials were changed. One attempt at 0027 rolled back because two migration timestamps matched; its later recorded retry succeeded.
+
+Schema installation is not delivery activation. The notification and original push configuration tables are empty and the live notification settings still report unavailable. Follow [NOTIFICATIONS_SETUP.md](NOTIFICATIONS_SETUP.md) and the original [push setup](NOTIFICATIONS_MOBILE.md) if the owner wants delivery configured. Luna history is installed without enabling Luna or making a paid model call.
 
 For new migrations, use the next unused four-digit prefix (start at 0029) and lowercase snake_case descriptive name, e.g. `0029_example.sql`. One prefix per new file. Document prerequisites and record the actual applied timestamp after owner verification; prefer additive forward repairs over editing already-published SQL. CI runs `node scripts/check-migration-names.mjs`, with only the exact legacy 0012/0014 pairs and six unnumbered files grandfathered.
