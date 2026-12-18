@@ -140,6 +140,19 @@ describe("backfill-only gap fillers keep the as-of rule", () => {
     expect(out.derived).toEqual(["shares"]);
     expect(run(out.payload).companies[0].status).toBe("researched");
   });
+  it("uses total profit or loss when net income is not filed under its usual tag", () => {
+    const f = base(); const g = usd(f)["us-gaap"];
+    g.ProfitLoss = g.NetIncomeLoss; delete g.NetIncomeLoss;
+    expect(run(f).companies[0].score).toBeNull();
+    expect(scoreOf(f)).toEqual(baseline);
+  });
+  it("derives liabilities larger than liabilities-and-equity when equity is negative", () => {
+    const f = base(); const g = usd(f)["us-gaap"];
+    delete g.Liabilities;
+    g.LiabilitiesAndStockholdersEquity = { units: { USD: [{ end: "2020-12-31", val: 200, form: "10-K", filed: "2021-02-15" }] } };
+    g.StockholdersEquity = { units: { USD: [{ end: "2020-12-31", val: -20, form: "10-K", filed: "2021-02-15" }] } };
+    expect(usd(patchFacts(f).payload)["us-gaap"].Liabilities.units.USD[0].val).toBe(220);
+  });
   it("leaves complete data untouched and does not change its input", () => {
     const f = base(); const before = JSON.stringify(f);
     expect(patchFacts(f).derived).toEqual([]);

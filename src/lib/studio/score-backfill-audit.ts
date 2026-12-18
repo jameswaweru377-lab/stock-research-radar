@@ -72,7 +72,7 @@ export function summarizeBackfill(file: unknown): BackfillSummary | null {
     return { sessions: h, ...counted, meanExcessReturn: mean(rows.map(r => r[3] - r[4])), coverageMet: meetsScoreCoverage(counted) };
   });
   if (horizons.some(h => h === null)) return null;
-  const kinds = ["capex", "revenueConflict", "liabilities", "shares"];
+  const kinds = ["capex", "revenueConflict", "liabilities", "shares", "netIncome"];
   const derivations = Object.fromEntries(Object.entries(f.derivations ?? {}).filter(([k, v]) => /^[A-Z.]{1,6}$/.test(k) && Array.isArray(v) && v.every(x => kinds.includes(x))));
   const dates = [...known].sort();
   return { model: f.model, reconstructed: true, generatedAt: f.generatedAt, priceSource: f.priceSource, derivations, firstSession: dates[0] ?? null, lastSession: dates.at(-1) ?? null,

@@ -5,7 +5,7 @@ import type { SecCompanyFactsPayload } from "../sec/types";
 
 type Obs = { start?: string; end: string; val: number; accn?: string; fy?: number; fp?: string; form: string; filed: string; frame?: string };
 type Facts = Record<string, Record<string, { units?: Record<string, Obs[]> }>>;
-export type Derivation = "capex" | "revenueConflict" | "liabilities" | "shares";
+export type Derivation = "capex" | "revenueConflict" | "liabilities" | "shares" | "netIncome";
 const key = (o: Obs) => [o.start ?? "", o.end, o.form, o.filed].join("|");
 const instantKey = (o: Obs) => [o.end, o.form, o.filed].join("|");
 const DAY = 86_400_000;
@@ -39,11 +39,16 @@ export function patchFacts(payload: SecCompanyFactsPayload): { payload: SecCompa
     for (const o of get("us-gaap", tag)) equity.set(instantKey(o), o.val);
   for (const o of get("us-gaap", "LiabilitiesAndStockholdersEquity")) {
     const e = equity.get(instantKey(o));
-    if (o.start || haveL.has(instantKey(o)) || e === undefined || o.val - e < 0 || o.val - e > o.val) continue;
+    if (o.start || haveL.has(instantKey(o)) || e === undefined || o.val - e < 0) continue; // negative equity (Oracle 2022) makes liabilities exceed liabilities-and-equity
     addedL.push({ end: o.end, val: o.val - e, accn: o.accn, fy: o.fy, fp: o.fp, form: o.form, filed: o.filed });
     haveL.add(instantKey(o));
   }
   if (addedL.length) { set("us-gaap", "Liabilities", "USD", [...liabilities, ...addedL]); derived.add("liabilities"); }
+
+  // 5. Net income filed only as total profit or loss in most years (Broadcom).
+  const income = get("us-gaap", "NetIncomeLoss"), haveI = new Set(income.map(key));
+  const addedI = get("us-gaap", "ProfitLoss").filter(o => !haveI.has(key(o)));
+  if (addedI.length) { set("us-gaap", "NetIncomeLoss", "USD", [...income, ...addedI]); derived.add("netIncome"); }
 
   // 4. Companies with several share classes (Meta) report no single total on the cover page. Use that filing's
   // weighted diluted shares, the shortest period only, as the share count. Only the P/E gate reads it, and the

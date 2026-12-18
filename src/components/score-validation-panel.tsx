@@ -144,7 +144,7 @@ export function ScoreValidationPanel({result,archiveStatus,rubric=result?.rubric
   </div>;
 }
 
-const DERIVED_LABELS:Record<string,string>={capex:"capital spending filed under another tag",revenueConflict:"revenue where two tags disagreed, first tag used",liabilities:"total liabilities as liabilities-and-equity less equity",shares:"share count from weighted diluted shares"};
+const DERIVED_LABELS:Record<string,string>={capex:"capital spending filed under another tag",revenueConflict:"revenue where two tags disagreed, first tag used",liabilities:"total liabilities as liabilities-and-equity less equity",shares:"share count from weighted diluted shares",netIncome:"net income from total profit or loss"};
 /** Separate from the live audit above: its result can never change the live "Not validated" status. */
 export function ReconstructedHistory() {
   const [state,setState]=useState<{status:"unchecked"|"loading"|"empty"|"unavailable"}|{status:"stored";summary:BackfillSummary}>({status:"unchecked"});
