@@ -2,11 +2,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { percent, usd } from "../lib/data/format";
-import { useStudioEvidence } from "./use-studio-evidence";
+import { useMarketRegime } from "./use-market-regime";
 import { WorkspaceChart } from "./workspace-chart";
 
 export function MarketStudioSummary() {
-  const reading = useStudioEvidence();
+  const reading = useMarketRegime();
   const market = reading.snapshot?.market;
   const p = market?.performance;
   const [range, setRange] = useState<"1m" | "3m" | "6m" | "1y">("1y");
