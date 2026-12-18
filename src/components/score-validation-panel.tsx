@@ -99,6 +99,7 @@ export function ScoreValidationPanel({result,archiveStatus,rubric=result?.rubric
     </div>}
     {archiveStatus==="unavailable"&&<p className="muted text-sm"><strong>Archive unavailable.</strong> Storage could not confirm the evidence. Its contents and outcomes are unknown, not zero.</p>}
     {archiveStatus==="stored"&&result&&c&&<>
+      <p className="text-sm" data-testid="audit-progress"><b>Progress toward a verdict:</b> {Math.min(result.archiveCount,SCORE_COVERAGE_TARGETS.captureSessions)} of {SCORE_COVERAGE_TARGETS.captureSessions} saved days, {Math.min(result.scoredObservations,SCORE_COVERAGE_TARGETS.measured)} of {SCORE_COVERAGE_TARGETS.measured} scored observations, {Math.min(c.distinctScoredSymbols,SCORE_COVERAGE_TARGETS.symbols)} of {SCORE_COVERAGE_TARGETS.symbols} companies. One day is added after each trading session. The short checks can be judged first; the 90- and 180-session checks need months. &ldquo;Not validated&rdquo; means not enough evidence yet, not a failed test.</p>
       <div className="grid gap-2 grid-cols-2 sm:grid-cols-4">
         {[["Archived sessions",result.archiveCount],["Scored observations",result.scoredObservations],["Unscored observations",result.unscoredObservations],["Rejected records",result.invalidArchives]].map(([label,value])=>
           <div key={label} className="rounded-lg border border-[var(--line)] p-3"><p className="muted text-xs">{label}</p><p className="font-semibold tabular-nums">{value}</p></div>)}
