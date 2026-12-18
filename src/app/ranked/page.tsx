@@ -6,7 +6,7 @@ import {CompanyLogo} from "@/components/company-logo";
 import {CurrencyAmount} from "@/components/currency";
 import {WatchlistButton} from "@/components/watchlist-button";
 import {SinceNotes} from "@/components/since-notes";
-import {PagePurpose,purposes} from "@/components/page-purpose";
+import {RankedPodium,type PodiumItem} from "@/components/ranked-podium";
 import {readMomentumLeaders,readQualityList,readRankedTrack,readEtfListings,readStrongButDown,type QualityListRow} from "@/lib/market/listing-snapshot.server";
 import {StrongButDownList} from "@/components/strong-but-down";
 import {MomentumLeaders} from "@/components/momentum-leaders";
@@ -48,18 +48,29 @@ export default async function RankedPage({searchParams}:{searchParams:Promise<Re
  const raw=await searchParams;
  const selectedView=Array.isArray(raw.view)?raw.view[0]:raw.view;
  if(selectedView==="etfs"){const query=parseEtfQuery(raw);return <RankedEtfs query={query} snapshot={await readEtfListings(query.q,query.page,query.sort)}/>;}
- if(selectedView==="down")return <div className="rk-page">
-  <PagePurpose purpose={purposes.down} action={<RankedTabs view="down"/>}/>
-  <StrongButDownList file={await readStrongButDown()}/>
- </div>;
+ if(selectedView==="down"){
+  const file=await readStrongButDown();
+  const top:PodiumItem[]=(file?.rows.slice(0,3)??[]).map(r=>({symbol:r.symbol,name:shortCompanyName(r.name),kind:businessKind(r.symbol,r.sector??undefined),note:Math.round(-r.fromHigh*100)+"% below its 1-year high",score:Math.round(r.rankedScore)}));
+  return <div className="rk-page">
+   <header className="d-between" style={{alignItems:"center"}}><div className="d-col" style={{gap:10}}><h1 className="d-h1">Strong but down</h1><p className="d-lede">Big, profitable companies trading well below their high of the past year. Built after each trading day.</p></div><RankedTabs view="down"/></header>
+   {top.length===3&&<RankedPodium items={top}/>}
+   <h2 className="d-h2">The full list</h2>
+   <StrongButDownList file={file}/>
+  </div>;
+ }
  const rising=selectedView==="rising";
  const q=parseRankedQuery(raw);
  const [data,track,leaders]=await Promise.all([rising?null:readQualityList(),rising?null:readRankedTrack(),readMomentumLeaders()]);
  const steady=new Set(leaders?.rows.map(r=>r.symbol)??[]);
- if(rising)return <div className="rk-page rk-rising">
-  <PagePurpose purpose={purposes.momentum} action={<RankedTabs view="rising"/>}/>
-  <MomentumLeaders file={leaders}/>
- </div>;
+ if(rising){
+  const top:PodiumItem[]=[...(leaders?.rows??[])].sort((a,b)=>b.score-a.score).slice(0,3).map(r=>({symbol:r.symbol,name:shortCompanyName(r.name),kind:businessKind(r.symbol,r.sector??undefined),note:"Up "+Math.round(r.r12_1*100)+"% over 12 months",score:r.score}));
+  return <div className="rk-page rk-rising">
+   <header className="d-between" style={{alignItems:"center"}}><div className="d-col" style={{gap:10}}><h1 className="d-h1">Rising steadily</h1><p className="d-lede">Strong stocks that have climbed steadily for months, scored on a smooth, risk-adjusted rise.</p></div><RankedTabs view="rising"/></header>
+   {top.length===3&&<RankedPodium items={top}/>}
+   <h2 className="d-h2">The full list</h2>
+   <MomentumLeaders file={leaders}/>
+  </div>;
+ }
  const view=data?rankedPage(data.rows,q):null;
  const head=(sort:RankedSort,label:string,title?:string,align?:"right")=>{const active=q.sort===sort;
   return <th scope="col" title={title} data-align={align} aria-sort={active?(q.dir==="asc"?"ascending":"descending"):"none"}><Link prefetch={false} href={href(q,{sort,dir:active&&q.dir==="desc"?"asc":"desc",page:1})}>{label}<span className="rk-sort-icon" aria-hidden="true">{active?(q.dir==="asc"?" ↑":" ↓"):""}</span></Link></th>;};
