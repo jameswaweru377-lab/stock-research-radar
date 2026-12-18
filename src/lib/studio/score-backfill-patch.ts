@@ -50,7 +50,7 @@ export function patchFacts(payload: SecCompanyFactsPayload): { payload: SecCompa
   const addedI = get("us-gaap", "ProfitLoss").filter(o => !haveI.has(key(o)));
   if (addedI.length) { set("us-gaap", "NetIncomeLoss", "USD", [...income, ...addedI]); derived.add("netIncome"); }
 
-  // 4. Companies with several share classes (Meta) report no single total on the cover page. Use that filing's
+  // 4. Companies with several share classes (Meta) report no share total anywhere. Only then use that filing's
   // weighted diluted shares, the shortest period only, as the share count. Only the P/E gate reads it, and the
   // peer-valued score replaces that P/E, so it cannot move a score.
   const cover = get("dei", "EntityCommonStockSharesOutstanding", "shares"), haveS = new Set(cover.map(instantKey));
@@ -59,7 +59,7 @@ export function patchFacts(payload: SecCompanyFactsPayload): { payload: SecCompa
     const k = instantKey(o), best = shortest.get(k);
     if (o.start && o.val > 0 && (!best || span(o) < span(best))) shortest.set(k, o);
   }
-  const addedS = [...shortest.values()].filter(o => !haveS.has(instantKey(o))).map(o => ({ end: o.end, val: o.val, accn: o.accn, form: o.form, filed: o.filed }));
+  const addedS = (cover.length || get("us-gaap", "CommonStockSharesOutstanding", "shares").length ? [] : [...shortest.values()]).filter(o => !haveS.has(instantKey(o))).map(o => ({ end: o.end, val: o.val, accn: o.accn, form: o.form, filed: o.filed }));
   if (addedS.length) { set("dei", "EntityCommonStockSharesOutstanding", "shares", [...cover, ...addedS]); derived.add("shares"); }
 
   return { payload: { ...payload, facts } as unknown as SecCompanyFactsPayload, derived: [...derived] };
