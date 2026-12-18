@@ -123,6 +123,20 @@ function StrongDown({ rows, snapshot }: { rows: StrongButDownRow[]; snapshot: St
   </section>;
 }
 
+export type TodayMovers = { up: MarketListing[]; down: MarketListing[] };
+/** Biggest moves of the last full session, from the saved listings. */
+function Movers({ movers }: { movers?: TodayMovers }) {
+  const list = (rows: MarketListing[], tone: "d-up" | "d-down") => rows.length ? <ol className={styles.scores}>{rows.map(row => <li key={row.symbol}>
+    <Link className="d-name" href={"/stocks/" + encodeURIComponent(row.symbol)}><CompanyLogo symbol={row.symbol} size={40}/><span><b>{shortCompanyName(row.name)}</b><small>{row.symbol}</small></span></Link>
+    <strong className={tone}>{row.session!.change! > 0 ? "+" : "−"}{Math.abs(row.session!.change!).toFixed(1)}%</strong></li>)}</ol> : <p className="d-note">Nothing to show right now.</p>;
+  if (!movers || (!movers.up.length && !movers.down.length)) return null;
+  return <section className="d-col" aria-labelledby="home-movers">
+    <div className="d-between"><h2 id="home-movers" className="d-h2">Biggest moves</h2><Link className="d-link" href="/market-movers">All movers</Link></div>
+    <div className={styles.two}><div className="d-col"><h3 className="d-note">Up the most</h3>{list(movers.up, "d-up")}</div><div className="d-col"><h3 className="d-note">Down the most</h3>{list(movers.down, "d-down")}</div></div>
+    <p className="d-note">Last full session. Small, thinly traded stocks can swing wildly, so check the volume before reading much into a move.</p>
+  </section>;
+}
+
 function BestScores({ rows }: { rows: TopRanked[] }) {
   return <section className="d-col" aria-labelledby="home-ranked">
     <div className="d-between"><h2 id="home-ranked" className="d-h2">Best scores</h2><Link className="d-link" href="/ranked">Full ranking</Link></div>
@@ -148,7 +162,7 @@ function PracticeTrades({ ledger }: { ledger?: Portfolio | null }) {
     <ul>{fills.slice(-5).reverse().map((event, i) => event.kind === "fill" && <li key={i}>{event.order.side === "buy" ? "Bought" : "Sold"} {event.order.quantity} {event.order.symbol} at {format(event.order.priceCents / 100)}, {nairobi(event.at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</li>)}</ul></details>;
 }
 
-export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, breadth, topRanked = [], strongDown = [], map = null, initialTime }: { strongDown?: StrongButDownRow[]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; topRanked?: TopRanked[]; map?: MarketMapData | null; initialTime: number }) {
+export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, breadth, topRanked = [], strongDown = [], movers, map = null, initialTime }: { movers?: TodayMovers; strongDown?: StrongButDownRow[]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; topRanked?: TopRanked[]; map?: MarketMapData | null; initialTime: number }) {
   const now = new Date(useSyncExternalStore(subscribe, clock, () => initialTime));
   return <div className="d-stack" data-overview-reference>
     <Hero now={now} spy={benchmarkClose} breadth={breadth}/>
@@ -157,6 +171,7 @@ export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioS
       <BusinessMap data={map}/>
       <p className="d-note">30 of the biggest US companies{benchmarkClose ? ", session of " + nairobi(benchmarkClose.date, { day: "numeric", month: "long" }) : ""}. Bigger blocks are worth more. Each kind of business keeps its color on every page.</p>
     </section>
+    <Movers movers={movers}/>
     <Watchlist/>
     <Interesting/>
     <StrongDown rows={strongDown} snapshot={snapshot}/>

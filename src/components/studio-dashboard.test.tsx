@@ -59,7 +59,7 @@ describe("Research Studio display", () => {
   });
   it("renders the compact overview hierarchy and market period controls without a ticker strip", () => {
     const markup = renderToStaticMarkup(<StudioDashboardView snapshot={snapshot} portfolio={null}/>);
-    expect(markup).toContain("Overview");
+    expect(markup).toContain("Today");
     const order=["Paper practice","Market overview","Needs attention","Top ranked this month","Research Shortlist","How companies compare"].map(text=>markup.indexOf(text));
     expect(order.every(i=>i>=0)).toBe(true);
     expect([...order].sort((a,b)=>a-b)).toEqual(order);
