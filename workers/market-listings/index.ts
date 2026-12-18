@@ -46,6 +46,7 @@ const worker = {
   try{const result=await buildMomentum(env,env.LISTINGS,now);if(result)console.info("momentum leaders",result);}catch(error){console.error("momentum leaders failed",error instanceof Error?error.message:"Unknown error");}
   try{const result=await refreshSince(env,env.LISTINGS,now);if(result)console.info("ranked since",result);}catch(error){console.error("ranked since failed",error instanceof Error?error.message:"Unknown error");}
   try{const result=await refreshTrack(env,env.LISTINGS,now);if(result)console.info("ranked track",result);}catch(error){console.error("ranked track failed",error instanceof Error?error.message:"Unknown error");}
+  try{await readEwomList(env.LISTINGS);}catch(error){console.error("ranked list warm failed",error instanceof Error?error.message:"Unknown error");}
   try{const file=await readMomentum(env.LISTINGS);if(file){const result=await refreshEarnings(env,env.LISTINGS,file.rows.map(r=>r.symbol),now);if(result?.updated)console.info("momentum earnings",result);}}catch(error){console.error("momentum earnings failed",error instanceof Error?error.message:"Unknown error");}
   try{const result=await refreshFundamentals(env,env.LISTINGS,now,fetch,undefined,(env as unknown as {AI?:AiBinding}).AI);if(result)console.info("sec fundamentals",result);}catch(error){console.error("sec fundamentals failed",error instanceof Error?error.message:"Unknown error");}
   // A few SEC industry codes per run, skipped on the run that published a new session (it already made many requests).
