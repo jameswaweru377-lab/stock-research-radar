@@ -1,5 +1,6 @@
 "use client";
 import {MarketsFilterControls} from "./markets-filter-controls";
+import {AutoSearchForm} from "./auto-search-form";
 import {MarketsTrend} from "./markets-trend";
 import {formatFact,factProvenance,factLabels} from "../lib/facts/format";
 import Link from "next/link";
@@ -32,7 +33,7 @@ export function MarketListingsView({sort,filters=defaultListingFilters,sectors=[
  const capFormat=new Intl.NumberFormat("en-US",{style:"currency",currency,notation:"compact",minimumFractionDigits:0,maximumFractionDigits:2});
  return <section className="panel studio-card markets-listings-panel" aria-labelledby="market-listings">
   <h2 id="market-listings" className="sr-only">US market listings</h2>
-  <form action="/market-analysis" method="get" className="market-search-row">{sort&&<><input type="hidden" name="by" value={sort.key}/><input type="hidden" name="dir" value={sort.asc?"asc":"desc"}/></>}<MarketsFilterControls mode={extended?"after-hours":"regular"} filters={filters} sectors={sectors} query={query}/><label className="flex-1 min-w-40 markets-search-field"><span className="sr-only">Search all listings</span><input className="control terminal-theme-control w-full" defaultValue={query} name="q" maxLength={80} type="search" placeholder="Search markets…"/></label><button type="submit" className="control market-search-submit">Search</button>{query&&<Link href={pageLink(1,"",extended,sort,filters)} prefetch={false} className="control">Clear</Link>}</form>
+  <AutoSearchForm action="/market-analysis" method="get" className="market-search-row">{sort&&<><input type="hidden" name="by" value={sort.key}/><input type="hidden" name="dir" value={sort.asc?"asc":"desc"}/></>}<MarketsFilterControls mode={extended?"after-hours":"regular"} filters={filters} sectors={sectors} query={query}/><label className="flex-1 min-w-40 markets-search-field"><span className="sr-only">Search all listings</span><input className="control terminal-theme-control w-full" defaultValue={query} name="q" maxLength={80} type="search" placeholder="Search markets…"/></label>{query&&<Link href={pageLink(1,"",extended,sort,filters)} prefetch={false} className="control">Clear</Link>}</AutoSearchForm>
   {reason&&<p role="status" className="muted">{reason}</p>}
   {rows.length?<div className="studio-scroll radar-market-table-scroll" tabIndex={0} role="region" aria-label="US market listings"><table className="data-table terminal-market-listings-table radar-market-table" title={snapshotOnly?["Completed-session prices",sessionDate,asOf,source].filter(Boolean).join(" · "):undefined} style={{"--market-optional-columns":[showRelative,showCap,showSector,showTrend].filter(Boolean).length} as CSSProperties}>
    <thead><tr>

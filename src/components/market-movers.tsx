@@ -276,10 +276,8 @@ export function MarketMovers({part="list",strong=[]}:{part?:"board"|"list";stron
     Math.floor(Date.parse(windows.lastUpdated)/300_000)===windowSlot ? windows : null;
   const movesBySymbol = new Map([...(matchingWindows?.gainers??[]),...(matchingWindows?.losers??[])].map(row=>[row.symbol,row.windowMoves]));
   const resultAge=Date.now()-Date.parse(result?.lastUpdated??"");
-  const isLive = result?.session === "regular" && result.status === "ok" && !state.error && !!result.lastUpdated && resultAge >= -5000 && resultAge <= 180_000;
   const currentSession=marketSessionState(new Date());
   const isExtendedFresh=(result?.session==="pre-market"||result?.session==="after-hours"||result?.session==="overnight")&&result.session===currentSession&&result.status==="ok"&&!state.error&&!!result.lastUpdated&&resultAge>=-5000&&resultAge<=20*60_000;
-  const sessionLabel=currentSession==="regular"?"Regular":currentSession==="pre-market"?"Pre-market":currentSession==="after-hours"?"After-hours":currentSession==="overnight"?"Overnight":"Closed";
   const visibleSecurity=(row: MarketMover)=>showSpecial || (row.price>=1 &&
     !/\b(warrants?|rights?|units?)\b/i.test(row.name) &&
     (row.securityType==="common-stock" || !/[.\-](W|WS|R|RT|U)$/.test(row.symbol)));
@@ -292,7 +290,6 @@ export function MarketMovers({part="list",strong=[]}:{part?:"board"|"list";stron
   const whyTags=useWhyScan(checked,useWatchlist());
   const keep=(row:MarketMover)=>wanted(row)&&(!reasonOnly||hasReason(row,whyTags[row.symbol]));
   const gainers=allGainers.filter(keep),losers=allLosers.filter(keep);
-  const rankingLabel=result?.source==="Saved session listings"?((result.session==="last-completed"?"Last completed regular session":result.session)+" · "+(result.sessionDate??"Unavailable")+" · as of "+time(result.lastUpdated)):afterHours?"After hours · 15 min delay":currentSession==="regular"?(isLive?"Regular market open":"Regular market open · latest available data"):currentSession==="closed"?"Regular market closed":sessionLabel+(result?.source.endsWith("15 min delay")?" · 15 min delay, as of "+time(result.lastUpdated):"")+" · regular market closed";
   const displayed = side==="both" ? [...gainers, ...losers].sort((a, b) => Math.abs(b.percentChange)-Math.abs(a.percentChange)) : side==="up" ? gainers : losers;
   const strongSet=new Set(strong);
   const candidates=listView==="movers"?displayed:listView==="strong"?losers.filter(row=>strongSet.has(row.symbol)&&row.percentChange<0):[...new Map([...gainers,...losers].map(row=>[row.symbol,row])).values()];
@@ -303,16 +300,16 @@ export function MarketMovers({part="list",strong=[]}:{part?:"board"|"list";stron
   const spyChange=spyLive!==undefined&&Number.isFinite(spyLive)?spyLive:result?.marketContext?.spy?.value??null;
   const choose=(next:string)=>router.push("/stocks/"+encodeURIComponent(next));
   return <div className="d-stack movers-page">
-    {part==="board"&&<div className="d-col" style={{gap:28}}>
+    {part==="board"&&<div className="d-col" style={{gap:12}}>
     <header className="d-between" style={{alignItems:"center"}}>
-      <div className="d-col" style={{gap:10}}><h2 className="d-h2">Who jumped and who fell</h2><p className="d-lede">The biggest moves right now, and the reason when we found one.{result&&" "+rankingLabel.replace(/ · /g,", ")+"."}</p></div>
-      <div className="d-row" style={{gap:8,alignItems:"center"}}><div className="d-tabs" role="group" aria-label="Which hours">{([["today","Today"],["extended","Outside hours"],["after-hours","After hours"]] as const).map(([value,label])=><button key={value} type="button" aria-pressed={hours===value} onClick={()=>setHours(value)}>{label}</button>)}</div>
-      <MoversControls query={query} showSpecial={showSpecial} onQueryChange={setQuery} onShowSpecialChange={setShowSpecial} showSuspect={showSuspect} onShowSuspectChange={setShowSuspect} hideSearch/></div>
-    </header>
-    <div className="mover-toggles" role="group" aria-label="What to show">
+      <div className="d-col" style={{gap:10}}><h2 className="d-h2">Who jumped and who fell</h2></div>
+      <div className="d-row" style={{gap:8,alignItems:"center",flexWrap:"wrap"}}><div className="d-tabs" role="group" aria-label="Which hours">{([["today","Today"],["extended","Outside hours"],["after-hours","After hours"]] as const).map(([value,label])=><button key={value} type="button" aria-pressed={hours===value} onClick={()=>setHours(value)}>{label}</button>)}</div>
+      <div className="mover-toggles" role="group" aria-label="What to show">
       <button type="button" role="switch" aria-checked={hideMultiplied} onClick={()=>setHideMultiplied(on=>!on)} title="Funds built to move two or three times a stock in a day, or the opposite way"><i aria-hidden="true"/>Hide funds that multiply moves{multiplied>0&&<small>{multiplied}</small>}</button>
       <button type="button" role="switch" aria-checked={reasonOnly} onClick={()=>setReasonOnly(on=>!on)} title="Only moves with a news story or company filing we found"><i aria-hidden="true"/>Only with a known reason</button>
     </div>
+      <MoversControls query={query} showSpecial={showSpecial} onQueryChange={setQuery} onShowSpecialChange={setShowSpecial} showSuspect={showSuspect} onShowSuspectChange={setShowSuspect} hideSearch/></div>
+    </header>
     <MoverSides gainers={gainers} losers={losers} whyTags={whyTags} empty={reasonOnly?"No mover has a news story or filing we could find yet.":undefined} loading={state.loading} onSelect={choose}/>
     </div>}
     {part==="list"&&<section className="d-col" aria-label="The full list">

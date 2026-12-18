@@ -13,8 +13,8 @@ try{
   await page.evaluate(()=>document.fonts.ready);
   if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth))throw Error("Horizontal page overflow at "+width);
   await page.screenshot({path:`market-session-screenshots/${width}x${height}.png`});
-  const controls=await page.locator("form").filter({has:page.getByRole("button",{name:"Search",exact:true})}).first().locator("input[type=search],summary,button").evaluateAll(nodes=>nodes.map(n=>({y:n.getBoundingClientRect().y,height:n.getBoundingClientRect().height})));
-  if(controls.length!==3||controls.some(c=>Math.abs(c.height-controls[0].height)>1||Math.abs(c.y-controls[0].y)>1))throw Error("Misaligned search controls "+JSON.stringify(controls));
+  const controls=await page.locator("form.market-search-row").first().locator("input[type=search],summary").evaluateAll(nodes=>nodes.map(n=>({y:n.getBoundingClientRect().y,height:n.getBoundingClientRect().height})));
+  if(controls.length!==2||controls.some(c=>Math.abs(c.height-controls[0].height)>1||Math.abs(c.y-controls[0].y)>1))throw Error("Misaligned search controls "+JSON.stringify(controls));
   await page.getByText("Filters").click();
   await page.getByText("Sort by",{exact:true}).waitFor();
   if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth))throw Error("Filter panel overflow at "+width);
