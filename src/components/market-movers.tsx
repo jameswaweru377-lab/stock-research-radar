@@ -334,10 +334,10 @@ const whyText=(tag:WhyTag|undefined,row:MarketMover)=>{
 /** A news story or company filing was found for this move. */
 export const hasReason=(row:MarketMover,tag:WhyTag|undefined)=>Boolean(row.facts?.risk?.recent?.length)||row.facts?.news?.status==="ok"&&row.facts.news.links.length>0||tag?.kind==="news"||tag?.kind==="sec";
 /** The five biggest falls and rises, side by side. Bar length follows the size of the move. */
-export function MoverSides({gainers,losers,whyTags={},loading=false,hideWhy=false,empty="No moves to show right now.",selected,onSelect}:{hideWhy?:boolean;empty?:string;gainers:MarketMover[];losers:MarketMover[];whyTags?:Record<string,WhyTag>;loading?:boolean;selected?:string|null;onSelect:(symbol:string)=>void}){
+export function MoverSides({gainers,losers,whyTags={},loading=false,hideWhy=false,empty="No moves to show right now.",selected,onSelect,titles=["Falling","Rising"],limit=3}:{limit?:number;titles?:readonly [string,string];hideWhy?:boolean;empty?:string;gainers:MarketMover[];losers:MarketMover[];whyTags?:Record<string,WhyTag>;loading?:boolean;selected?:string|null;onSelect:(symbol:string)=>void}){
   const {format}=useCurrency();
-  const top=(rows:MarketMover[],up:boolean)=>rows.filter(row=>up?row.percentChange>0:row.percentChange<0).sort((a,b)=>Math.abs(b.percentChange)-Math.abs(a.percentChange)).slice(0,3);
-  const sides=[["down","Falling",top(losers,false)],["up","Rising",top(gainers,true)]] as const;
+  const top=(rows:MarketMover[],up:boolean)=>rows.filter(row=>up?row.percentChange>0:row.percentChange<0).sort((a,b)=>Math.abs(b.percentChange)-Math.abs(a.percentChange)).slice(0,limit);
+  const sides=[["down",titles[0],top(losers,false)],["up",titles[1],top(gainers,true)]] as const;
   const max=Math.max(1,...sides.flatMap(([,,rows])=>rows.map(row=>Math.abs(row.percentChange))));
   if(!sides.some(([,,rows])=>rows.length))return <p className="d-block d-note" role="status">{loading?"Loading today’s moves…":empty}</p>;
   return <div className="mover-sides">{sides.map(([side,title,rows])=><section key={side} data-side={side} aria-label={title}><h2>{title}</h2>

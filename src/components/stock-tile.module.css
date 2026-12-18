@@ -13,3 +13,8 @@
 .tile[data-big] .head { font-size:20px; }
 .quiet { height:40px; }
 .text > small { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+
+/* Heat view: colour by today's move (greener for a rise, redder for a fall) instead of by business kind. */
+.tile[data-heat][data-kind] { --share:0; --k:color-mix(in srgb,var(--heat,var(--sub)) calc(var(--share)*62%),var(--panel)); --k-ink:var(--ink); --k-sub:var(--sub); }
+.tile[data-heat="up"][data-kind] { --heat:var(--green); }
+.tile[data-heat="down"][data-kind] { --heat:var(--terracotta); }

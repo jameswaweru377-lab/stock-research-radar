@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {dipMetrics,isStrong,orderStrongButDown,passesStrongButDown,strongButDownReason,strongWindowReason,swingsOf,windowFalls,windowReturns,type StrongButDownRow} from "./strong-but-down";
+import {dipMetrics,isStrong,orderStrongButDown,passesStrongButDown,strongButDownReason,strongDay,strongWindowReason,swingsOf,windowFalls,windowReturns,type StrongButDownRow} from "./strong-but-down";
 import type {DailyBar} from "./momentum-leaders";
 
 /** 260 daily bars rising to `peak`, then falling to `last` over the final `fall` bars. */
@@ -81,5 +81,14 @@ describe("window falls",()=>{
  });
  it("writes a plain reason line from held figures only",()=>{
   expect(strongWindowReason(row("A",-0.062,null,null),"d2")).toBe("6% down in 2 days · profitable · sales up 10% on a year ago · worth $20B · calm price swings");
+ });
+});
+
+describe("strong day moves",()=>{
+ const r=(symbol:string,percentChange:number)=>({symbol,name:symbol,price:10,percentChange});
+ it("keeps the five biggest risers and fallers, and drops flat stocks",()=>{
+  const day=strongDay([r("A",3),r("B",-4),r("C",0),r("D",1),r("E",-1),r("F",7),r("G",2),r("H",5),r("I",6),r("J",-9)]);
+  expect(day.up.map(x=>x.symbol)).toEqual(["F","I","H","A","G"]);
+  expect(day.down.map(x=>x.symbol)).toEqual(["J","B","E"]);
  });
 });
