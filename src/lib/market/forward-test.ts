@@ -15,7 +15,7 @@ export const FORWARD_GROUPS:{name:string;kind:BusinessKind;symbols:string[]}[]=[
 ];
 export const FORWARD_SYMBOLS=FORWARD_GROUPS.flatMap(g=>g.symbols);
 /** Added on 18 Dec after a big one-day jump, so they are kept out of every total (picking winners afterwards flatters the result). */
-export const EXTRA_GROUP:{name:string;kind:BusinessKind;symbols:string[]}={name:"Added after a big jump (not in the totals)",kind:"tech",symbols:["ISSC","RXT"]};
+export const EXTRA_GROUP:{name:string;kind:BusinessKind;symbols:string[]}={name:"Added after a big jump (not in the totals)",kind:"tech",symbols:["TROO","RXT"]};
 export const EXTRA_SYMBOLS=EXTRA_GROUP.symbols;
 /** The 25 starting stocks plus any extra that has been added to the saved state. */
 export const tracked=(state:ForwardState)=>[...FORWARD_SYMBOLS,...EXTRA_SYMBOLS.filter(s=>state.bars[s])];

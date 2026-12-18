@@ -49,7 +49,7 @@ describe("forward test daily step",()=>{
   // an extra without 200 clean days is skipped, not half-added
   const short=bucket();
   await runStep(short.b,async()=>Object.fromEntries(FORWARD_SYMBOLS.map(s=>[s,all[s].slice(0,215)])),new Date(day(214)));
-  const skipped=await runStep(short.b,async()=>({...withExtras,ISSC:all.SPY.slice(100,215)}),new Date(day(214)));
-  expect(skipped).toMatchObject({addedExtras:["RXT"],skippedExtras:["ISSC"]});
+  const skipped=await runStep(short.b,async()=>({...withExtras,TROO:all.SPY.slice(100,215)}),new Date(day(214)));
+  expect(skipped).toMatchObject({addedExtras:["RXT"],skippedExtras:["TROO"]});
  });
 });
