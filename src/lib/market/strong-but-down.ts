@@ -41,7 +41,22 @@ export function passesStrongButDown(m:DipMetrics,marketCap:number|null|undefined
  return isStrong(marketCap,quality,rankedScore,r)&&m.fromHigh<=-r.minDrop&&m.fromHigh>=-r.maxDrop&&m.last<m.sma200;
 }
 /** Every company that passes the Strong test, however far it is from its high. Used for the same-day fall view and alert. */
-export type StrongSetFile={version:1;session:string;generatedAt:string;symbols:string[]};
+/** How far a Strong company fell over the last 2, 5 or 21 sessions (about a month), from split-adjusted daily closes. Null when too few bars. */
+export const strongWindows=[{key:"d2",label:"2 days",sessions:2,minFall:0.03},{key:"d5",label:"5 days",sessions:5,minFall:0.05},{key:"m1",label:"1 month",sessions:21,minFall:0.10}] as const;
+export type StrongWindowKey=typeof strongWindows[number]["key"];
+export type StrongWindowRow={symbol:string;name:string;price:number;marketCap:number;swings:Swings|null;revenueGrowth:number|null}&Record<StrongWindowKey,number|null>;
+export function windowReturns(closes:readonly number[]):Record<StrongWindowKey,number|null>{
+ const last=closes.at(-1),out={d2:null,d5:null,m1:null} as Record<StrongWindowKey,number|null>;
+ if(!last||!(last>0))return out;
+ for(const w of strongWindows){const before=closes.at(-1-w.sessions);if(before!==undefined&&before>0)out[w.key]=last/before-1;}
+ return out;
+}
+/** The biggest falls among Strong companies for one window; nothing below that window's minimum fall. */
+export function windowFalls(rows:readonly StrongWindowRow[],key:StrongWindowKey,limit=5){
+ const min=strongWindows.find(w=>w.key===key)!.minFall;
+ return rows.filter(r=>r[key]!==null&&r[key]!<=-min).sort((a,b)=>a[key]!-b[key]!||a.symbol.localeCompare(b.symbol)).slice(0,limit);
+}
+export type StrongSetFile={version:1;session:string;generatedAt:string;symbols:string[];rows?:StrongWindowRow[]};
 export const strongFallPct=5;
 
 /** Best Ranked score first; ties go to the bigger drop. */
@@ -53,5 +68,10 @@ const swingWords:Record<Swings,string>={calm:"calm price swings",medium:"medium 
 export function strongButDownReason(r:Pick<StrongButDownRow,"fromHigh"|"quality"|"marketCap"|"swings">){
  const growth=r.quality.revenueGrowth;
  return [Math.round(-r.fromHigh*100)+"% below its 1-year high","profitable",growth==null?null:"sales up "+Math.round(growth*100)+"% on a year ago","worth "+money(r.marketCap),swingWords[r.swings]].filter(Boolean).join(" · ");
+}
+/** One plain line for the window view, using only figures we hold. */
+export function strongWindowReason(r:StrongWindowRow,key:StrongWindowKey){
+ const growth=r.revenueGrowth,label=strongWindows.find(w=>w.key===key)!.label;
+ return [Math.round(-r[key]!*100)+"% down in "+label,"profitable",growth==null?null:"sales up "+Math.round(growth*100)+"% on a year ago","worth "+money(r.marketCap),r.swings?swingWords[r.swings]:null].filter(Boolean).join(" · ");
 }
 export const strongButDownNote="Strong companies trading below their recent high. Something to research, not a signal to buy: a falling price can keep falling.";

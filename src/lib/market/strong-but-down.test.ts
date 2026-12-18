@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {dipMetrics,isStrong,orderStrongButDown,passesStrongButDown,strongButDownReason,swingsOf,type StrongButDownRow} from "./strong-but-down";
+import {dipMetrics,isStrong,orderStrongButDown,passesStrongButDown,strongButDownReason,strongWindowReason,swingsOf,windowFalls,windowReturns,type StrongButDownRow} from "./strong-but-down";
 import type {DailyBar} from "./momentum-leaders";
 
 /** 260 daily bars rising to `peak`, then falling to `last` over the final `fall` bars. */
@@ -61,5 +61,25 @@ describe("isStrong",()=>{
   expect(isStrong(2e11,{profitable:false,revenueGrowth:0.1} as never,70)).toBe(false);
   expect(isStrong(2e11,{profitable:true,revenueGrowth:-0.1} as never,70)).toBe(false);
   expect(isStrong(2e11,good,null)).toBe(false);
+ });
+});
+
+describe("window falls",()=>{
+ const row=(symbol:string,d2:number|null,d5:number|null,m1:number|null)=>({symbol,name:symbol,price:10,marketCap:2e10,swings:"calm" as const,revenueGrowth:0.1,d2,d5,m1});
+ it("computes 2, 5 and 21 session returns from closes and leaves short histories null",()=>{
+  const closes=Array.from({length:30},(_,i)=>100+i);
+  const r=windowReturns(closes);
+  expect(r.d2).toBeCloseTo(129/127-1);expect(r.d5).toBeCloseTo(129/124-1);expect(r.m1).toBeCloseTo(129/108-1);
+  expect(windowReturns([100,99,98])).toEqual({d2:98/100-1,d5:null,m1:null});
+ });
+ it("keeps only falls past each window's minimum, biggest first, and caps the list",()=>{
+  const rows=[row("A",-0.02,null,null),row("B",-0.05,null,null),row("C",-0.04,null,null),row("D",null,-0.06,null)];
+  expect(windowFalls(rows,"d2").map(r=>r.symbol)).toEqual(["B","C"]);
+  expect(windowFalls(rows,"d5").map(r=>r.symbol)).toEqual(["D"]);
+  expect(windowFalls(rows,"m1")).toEqual([]);
+  expect(windowFalls(Array.from({length:9},(_,i)=>row("S"+i,-0.05-i/100,null,null)),"d2",5)).toHaveLength(5);
+ });
+ it("writes a plain reason line from held figures only",()=>{
+  expect(strongWindowReason(row("A",-0.062,null,null),"d2")).toBe("6% down in 2 days · profitable · sales up 10% on a year ago · worth $20B · calm price swings");
  });
 });

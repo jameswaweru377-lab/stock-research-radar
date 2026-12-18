@@ -65,14 +65,26 @@ export async function readStrongButDown(binding=serviceBinding()):Promise<import
 }
 
 /** Symbols of every Strong company (see strong-but-down.ts), saved once per completed session. Empty when not ready. */
-export async function readStrongSet(binding=serviceBinding()):Promise<string[]>{
- if(!binding)return [];
+async function strongFile(binding:ReturnType<typeof serviceBinding>){
+ if(!binding)return null;
  try{
   const response=await binding.fetch(new Request("https://market-listings.internal/strong-set",{signal:AbortSignal.timeout(4000)}));
-  if(!response.ok||Number(response.headers.get("content-length"))>1_000_000){await response.body?.cancel();return [];}
+  if(!response.ok||Number(response.headers.get("content-length"))>1_000_000){await response.body?.cancel();return null;}
   const file=await response.json() as import("./strong-but-down").StrongSetFile;
-  return file?.version===1&&Array.isArray(file.symbols)&&file.symbols.length<=5000?file.symbols.filter(s=>typeof s==="string"&&/^[A-Z][A-Z0-9.-]{0,9}$/.test(s)):[];
- }catch{return [];}
+  return file?.version===1&&Array.isArray(file.symbols)&&file.symbols.length<=5000?file:null;
+ }catch{return null;}
+}
+const symbolOk=(s:unknown):s is string=>typeof s==="string"&&/^[A-Z][A-Z0-9.-]{0,9}$/.test(s);
+export async function readStrongSet(binding=serviceBinding()):Promise<string[]>{
+ return (await strongFile(binding))?.symbols.filter(symbolOk)??[];
+}
+/** Strong companies that fell over 2 days, 5 days or a month, from the file saved after each trading day. Empty when not ready. */
+export async function readStrongWindows(binding=serviceBinding()):Promise<import("./strong-but-down").StrongWindowRow[]>{
+ const rows=(await strongFile(binding))?.rows;
+ if(!Array.isArray(rows)||rows.length>1000)return [];
+ const num=(x:unknown)=>typeof x==="number"&&Number.isFinite(x)?x:null;
+ return rows.flatMap(r=>symbolOk(r?.symbol)&&typeof r.name==="string"&&(num(r.price)??0)>0&&(num(r.marketCap)??0)>0
+  ?[{symbol:r.symbol,name:r.name.slice(0,80),price:r.price,marketCap:r.marketCap,swings:r.swings==="calm"||r.swings==="medium"||r.swings==="big"?r.swings:null,revenueGrowth:num(r.revenueGrowth),d2:num(r.d2),d5:num(r.d5),m1:num(r.m1)}]:[]);
 }
 
 /** Cheap, liquid stocks and their distance from the 1-year low, saved once per completed session. Null when not ready. */
