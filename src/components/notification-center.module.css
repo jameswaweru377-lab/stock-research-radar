@@ -64,27 +64,19 @@
   .inbox,.preferences { padding: .9rem; }
   .notices { grid-template-columns: minmax(0,1fr); } .notices li { padding: 1rem; }
   .noticeIcon { width: 2.2rem; height: 2.2rem; }
-  .notices li > button { grid-column: 2; justify-self: start; }
   .filter { min-height: 2.75rem; }
 }
 
-.notices { gap: 0; }
-.notices li { border-radius: 0; border-width: 0 0 1px; background: var(--panel); }
-.notices li:last-child { border-bottom: 0; }
 
 .empty { border: 0; background: var(--bg); }
 
 /* The inbox renders a body and optional action, not a separate icon column. */
-.notices li { grid-template-columns: minmax(0,1fr) auto; align-items: start; gap: .75rem; padding: .85rem 1rem; border-bottom: 1px solid var(--line); }
 .noticeBody { grid-column: 1; overflow-wrap: anywhere; }
 .noticeMeta { gap: .5rem; }
 .noticeMeta time { margin-inline-start: auto; font-size: .75rem; }
 .noticeBody h3 { margin: .35rem 0 .2rem; }
 .noticeBody > p { margin: 0; }
 .noticeLink { display: inline-flex; margin-top: .45rem; }
-.notices li[data-read="false"] { background: var(--accent-tint); }
 @media (max-width: 38rem) {
-  .notices li { grid-template-columns: minmax(0,1fr); padding: .75rem; }
-  .notices li > button { grid-column: 1; justify-self: start; }
   .noticeMeta time { margin-inline-start: 0; }
 }
