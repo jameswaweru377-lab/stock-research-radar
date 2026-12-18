@@ -126,7 +126,9 @@ def prepare(args, parser):
             if now and now[1] > 0:
                 ret[s] = (later[1] if later else now[1]) / now[1] - 1
                 dv[s] = now[2]
-        data[m] = {"order": order, "ret": ret, "dv": dv}
+        # Market value and industry of each ranked stock, for the v3 list (docs/RANKED_V3_PREREGISTRATION.md).
+        data[m] = {"order": order, "ret": ret, "dv": dv, "cap": {s: gated[s]["cap"] for s in scored},
+                   "industry": {s: gated[s]["industry"] for s in scored}}
 
     return {"months": months, "data": data, "spy": spy, "adj": adj, "by_symbol": by_symbol, "month_end_day": month_end_day,
             "sub_path": sub_path, "alpaca": alpaca}
