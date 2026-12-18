@@ -232,7 +232,7 @@ function ScoreComparison({ companies }: { companies: CompanyResearch[] }) {
   if(!ranked.length)return null;
   return <section className={`${styles.panel} ${styles.comparison}`} aria-labelledby="studio-comparison">
     <SectionTitle id="studio-comparison" icon="bars">How companies compare</SectionTitle>
-    <p className={styles.description}>Research scores (0–100)</p>
+    <p className={styles.description}>Research scores (0–100)</p><p className={styles.description}>Not validated: these scores describe what was observed, and have not been shown to predict returns. See the Strategy Lab audit.</p>
     {ranked.length ? <div className={styles.comparisonBody}><ol className={styles.scoreList}>{ranked.slice(0, 5).map(company => <li key={company.symbol}><Link href={`/stocks/${company.symbol}`} title={company.name}><CompanyLogo symbol={company.symbol} size={22}/><span>{company.name}</span></Link><div className={styles.scoreTrack} role="img" aria-label={`${company.score} out of 100`}><span style={{ width: `${company.score}%` }}/></div><strong>{Math.round(company.score ?? 0)}</strong></li>)}</ol></div> : <Empty>No comparable scores available.</Empty>}
   </section>;
 }

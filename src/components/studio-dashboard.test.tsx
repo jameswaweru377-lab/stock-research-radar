@@ -24,6 +24,7 @@ describe("Research Studio display", () => {
     const markup = renderToStaticMarkup(<StudioDashboardView snapshot={view} portfolio={null}/>);
     const order=["Paper practice","Market overview","Needs attention","Top ranked this month","Research Shortlist","How companies compare"].map(text=>markup.indexOf(text));
     expect(order.every(i=>i>=0)).toBe(true);
+    expect(markup).toContain("Not validated: these scores describe what was observed");
     expect([...order].sort((a,b)=>a-b)).toEqual(order);
     expect(markup).not.toContain("Research shortlist heatmap");
     expect(markup).not.toContain("Your research summary");
