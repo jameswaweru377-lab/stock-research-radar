@@ -45,7 +45,14 @@ for (const s of symbols) {
     for (const m of ["revenue", "netIncome", "operatingCashFlow", "capitalExpenditures", "totalLiabilities"])
       console.log(`   ${m}:`, (h[m] ?? []).filter(r => r.form.startsWith("10-K")).slice(0, 3).map(r => `${r.tag.slice(0, 22)} ${r.start ?? ""}..${r.end} filed ${r.filed} ${r.value}`).join(" | ") || "none");
   }
-  for (const tag of (process.env.DIAG_RAW ?? "").split(",").filter(Boolean)) {
+  for (const pattern of (process.env.DIAG_RAW ?? "").split(",").filter(x => x.startsWith("~"))) {
+    const re = new RegExp(pattern.slice(1));
+    for (const [tag, f] of Object.entries(gaap).filter(([t]) => re.test(t))) {
+      const rows = (f.units?.USD ?? []).filter(o => (o.form ?? "").startsWith("10-K") && (o.end ?? "") >= "2019-01-01" && (o.end ?? "") <= "2023-12-31");
+      if (rows.length) console.log(` tag ${tag}: 10-K rows ${rows.length}, ends ${[...new Set(rows.map(o => o.end))].sort().join(" ")}, filed ${[...new Set(rows.map(o => o.filed))].sort().join(" ")}`);
+    }
+  }
+  for (const tag of (process.env.DIAG_RAW ?? "").split(",").filter(x => x && !x.startsWith("~"))) {
     const rows = (gaap[tag]?.units?.USD ?? []).filter(o => (o.form ?? "").startsWith("10-K") && (o.end ?? "") >= "2018-06-01" && (o.end ?? "") <= "2023-12-31");
     console.log(` raw ${tag} 10-K rows:`, rows.length ? "\n   " + rows.map(o => `${o.start ?? ""}..${o.end} filed ${o.filed} ${o.form} ${o.val}`).join("\n   ") : "none");
   }
