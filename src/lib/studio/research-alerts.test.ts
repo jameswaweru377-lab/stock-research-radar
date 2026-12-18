@@ -26,7 +26,8 @@ describe("local evidence-change alerts", () => {
     const next=snapshot(5); next.market.regime="Bearish trend"; next.companies[0].status="under-review"; next.companies[0].score=null as unknown as number; next.companies[0].fundamentals.status="partial"; next.news.items=[article("new",3),article("unverified",4,["NVDA"])];
     expect(observeResearchSnapshot(next,later(5),disk).status).toBe("compared");
     const alerts=readResearchAlerts(disk).alerts;
-    expect(alerts.map(a=>a.kind)).toEqual(expect.arrayContaining(["material", "ranking", "fundamentals", "regime"]));
+    expect(alerts.map(a=>a.kind)).toEqual(expect.arrayContaining(["material", "ranking", "regime"]));
+    expect(alerts.map(a=>a.kind)).not.toContain("fundamentals");
     expect(alerts.filter(a=>a.kind==="material")).toHaveLength(1);
     expect(describeResearchAlert(alerts.find(a=>a.kind==="material")!).title).toMatch(/NVDA/);
     expect(disk.getItem(researchAlertsStorageKey)).not.toContain("RAW HEADLINE");

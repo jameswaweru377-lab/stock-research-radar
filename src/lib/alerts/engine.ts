@@ -3,10 +3,11 @@ import {marketSessionTradingDate,marketSessionState,previousMarketSessionDate} f
 import {easternInstant,upcomingEvents,scheduleChecked} from "../copilot/events";
 import type {ExtendedFile,ExtendedRow,SnapshotPhase} from "../market/extended-listings";
 import {thin} from "../market/extended-listings";
+import {isMultipliedFund} from "../market/multiplied-fund";
 import {parseLevels,type PriceLevel} from "./levels";
 import {strongFallPct} from "../market/strong-but-down";
 export type Settings={watchlist:boolean;runners:boolean;momentum:boolean;events:boolean;digests:boolean;watchlistPct:number;runnerPct:number;minDollarVolume:number;quietStart:string;quietEnd:string;dailyLimit:number;telegram:boolean;phonePush:boolean;levels:PriceLevel[]};
-export const defaults:Settings={watchlist:true,runners:true,momentum:true,events:true,digests:true,watchlistPct:3,runnerPct:10,minDollarVolume:1000000,quietStart:"00:30",quietEnd:"06:30",dailyLimit:15,telegram:true,phonePush:true,levels:[]};
+export const defaults:Settings={watchlist:true,runners:true,momentum:true,events:true,digests:true,watchlistPct:3,runnerPct:10,minDollarVolume:1000000,quietStart:"00:30",quietEnd:"06:30",dailyLimit:5,telegram:true,phonePush:true,levels:[]};
 export function parseSettings(input:unknown):Settings|null{
  if(!input||typeof input!=="object")return null;
  const s={phonePush:true,momentum:true,...input} as Settings;
@@ -22,6 +23,8 @@ const number=(n:unknown):n is number=>typeof n==="number"&&Number.isFinite(n);
 const age=(now:Date,asOf:string)=>now.valueOf()-Date.parse(asOf);
 export function fresh(s:Snapshot,now:Date){return s.status==="ok"&&age(now,s.asOf)>=0&&age(now,s.asOf)<=45*60000&&Array.isArray(s.rows)&&s.source===(s.phase==="overnight"?"Alpaca BOATS":"Alpaca SIP")}
 const valid=(r:ExtendedRow)=>symbolOk(r.symbol)&&number(r.change)&&number(r.price)&&r.price>0&&number(r.dollarVolume)&&number(r.trades);
+/** Funds, geared funds, stocks under $5 and thin trading stay out of the movers summary. */
+const noise=(r:ExtendedRow)=>r.etf===true||isMultipliedFund(r.name)||r.price<5||r.dollarVolume<5_000_000;
 const signed=(n:number)=>(n>=0?"+":"")+n.toFixed(2)+"%";
 const delay=(phase:SnapshotPhase)=>phase==="overnight"?"Overnight · BOATS":"15 min delayed";
 export function quiet(now:Date,s:Settings){const local=new Date(now.valueOf()+3*3600000).toISOString().slice(11,16);return s.quietStart===s.quietEnd?false:s.quietStart<s.quietEnd?local>=s.quietStart&&local<s.quietEnd:local>=s.quietStart||local<s.quietEnd}
@@ -54,10 +57,6 @@ export function candidates(now:Date,settings:Settings,watchlist:string[],snapsho
   if(settings.runners&&phase==="regular")for(const r of rows.filter(r=>strongSet.has(r.symbol)&&r.change!<=-strongFallPct&&r.dollarVolume>=settings.minDollarVolume).sort((a,b)=>a.change!-b.change!).slice(0,5)){
    add({kind:"runner",symbol:r.symbol,title:r.symbol+" fell "+Math.abs(r.change!).toFixed(1)+"% today",body:r.symbol+" is a strong company (profitable, growing sales) and is down "+Math.abs(r.change!).toFixed(1)+"% today ($"+r.price.toFixed(2)+", 15 min delayed). Something to research, not a signal to buy.",url:"/stocks/"+r.symbol,dedupe_key:"strong-drop:"+r.symbol+":"+session,data:{source:current!.source,asOf:current!.asOf,change:r.change!,session:session??"",phase}});
   }
-  if(settings.runners)for(const r of rows.filter(r=>Math.abs(r.change!)>=settings.runnerPct&&r.dollarVolume>=settings.minDollarVolume&&r.trades>=200&&!cooled(r.symbol)&&!out.some(a=>a.symbol===r.symbol)).sort((a,b)=>b.dollarVolume-a.dollarVolume)){
-   if(out.filter(a=>a.kind==="runner").length>=5)break;
-   add(row(r,"runner","runner:"+r.symbol+":"+session+":"+phase));
-  }
  }
  if(settings.events){
   for(const symbol of ["",...tracked])for(const e of upcomingEvents(symbol,now)){
@@ -70,7 +69,7 @@ export function candidates(now:Date,settings:Settings,watchlist:string[],snapsho
  if(settings.digests&&slot){
   const s=snapshots.find(s=>s.phase===slot.kind&&s.session===slot.date&&fresh(s,now));
   if(s){
-   const rows=s.rows.filter(r=>valid(r)&&!thin(r));
+   const rows=s.rows.filter(r=>valid(r)&&!thin(r)&&!noise(r));
    const gain=rows.filter(r=>r.change!>0).sort((a,b)=>b.change!-a.change!).slice(0,5),loss=rows.filter(r=>r.change!<0).sort((a,b)=>a.change!-b.change!).slice(0,5);
    const wl=s.rows.filter(r=>valid(r)&&tracked.has(r.symbol)&&Math.abs(r.change!)>=2).slice(0,25);
    const format=(rs:ExtendedRow[])=>rs.map(r=>r.symbol+" "+signed(r.change!)).join(", ")||"None";

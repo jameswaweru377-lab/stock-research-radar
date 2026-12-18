@@ -8,7 +8,7 @@ const snapshot:Snapshot={version:1,phase:"regular",session:"2026-12-07",source:"
 describe("alert decisions",()=>{
  it("includes thresholds exactly, excludes thin runners and refuses stale data",()=>{
   const result=candidates(now,defaults,["NVDA"],[snapshot],[]);
-  expect(result.map(r=>[r.kind,r.symbol])).toEqual([["watchlist-move","NVDA"],["runner","RUN"],["runner","DROP"]]);
+  expect(result.map(r=>[r.kind,r.symbol])).toEqual([["watchlist-move","NVDA"]]);
   expect(candidates(now,defaults,["NVDA"],[{...snapshot,asOf:"2026-12-07T14:14:59Z"}],[])).toEqual([]);
  });
  it("tells you when a strong company falls 5% or more, once a day, and never calls it a buy",()=>{
@@ -23,6 +23,13 @@ describe("alert decisions",()=>{
  it("applies dedupe and cooldown",()=>{
   const r=candidates(now,defaults,["NVDA"],[snapshot],[])[0];
   expect(candidates(now,defaults,["NVDA"],[snapshot],[{...r,symbol:"NVDA",created_at:now.toISOString(),data:{change:3,session:"2026-12-07",phase:"regular"}}]).map(x=>x.symbol)).not.toContain("NVDA");
+ });
+ it("keeps funds, geared funds, penny stocks and thin stocks out of the movers summary",()=>{
+  const t=new Date("2026-12-07T13:40:00Z"),big=(symbol:string,change:number,extra:Partial<ExtendedRow>={})=>({...row(symbol,change,6_000_000),...extra});
+  const snap:Snapshot={...snapshot,phase:"pre-market",asOf:"2026-12-07T13:30:00Z",retrievedAt:t.toISOString(),rows:[big("GOOD",6),big("FUND",30,{etf:true}),big("GEAR",25,{name:"Direxion Daily Gold Miners Bull 3X Shares"}),big("PENNY",90,{price:0.63}),big("THIN",40,{dollarVolume:4_000_000})]};
+  const digest=candidates(t,defaults,[],[snap],[]).find(a=>a.kind==="digest");
+  expect(digest?.body).toContain("GOOD +6.00%");
+  for(const name of ["FUND","GEAR","PENNY","THIN"])expect(digest?.body).not.toContain(name);
  });
  it("derives digest times from Eastern daylight saving",()=>{
   expect(digestSlot(new Date("2026-12-07T13:30:00Z"))).toMatchObject({kind:"pre-market"});
@@ -45,7 +52,7 @@ describe("alert decisions",()=>{
   });
   const binding={fetch:vi.fn(async()=>Response.json(snapshot))};
   await runAlerts(now,env,binding,fetcher,()=>{});await runAlerts(now,env,binding,fetcher,()=>{});
-  expect(rows.size).toBe(3);expect(sent).toBe(3);
+  expect(rows.size).toBe(1);expect(sent).toBe(1);
  });
 });
 it("notifies a scheduled high-impact release once, not before the 30 minute window",()=>{
