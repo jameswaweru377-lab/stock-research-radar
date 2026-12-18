@@ -1,6 +1,8 @@
 "use client";
 import {useEffect,useState} from "react";
 export type WhyTag={symbol:string;kind:"sec"|"news"|"none"|"unknown";label:string;detail:string;at:string|null};
+/** Most big companies have some headline every day, so news alone is shown but does not push a stock to the top. */
+export const newsLine = (tag: WhyTag | undefined) => tag?.kind === "news" ? tag.detail.replace(/ \([^()]*UTC\).*$/, "") : null;
 /** Rules-only tags for the stocks on screen plus watchlist, big names and Ranked top. Refreshed every 15 minutes. */
 export function useWhyScan(shown:readonly string[],watchlist:readonly string[]){
  const [tags,setTags]=useState<Record<string,WhyTag>>({});
