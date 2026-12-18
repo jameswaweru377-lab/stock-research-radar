@@ -15,6 +15,13 @@ it("dispatches only due issuer and momentum jobs after authenticated readiness",
  expect(fetcher.mock.calls.slice(1).map(c=>JSON.parse(c[1].body).job)).toEqual(["issuer","momentum"]);
  expect(fetcher.mock.calls.every(c=>c[0]==="https://stock-research-radar.vercel.app/api/studio/workflow")).toBe(true);
 });
+it("calls this same Worker, not Vercel, when the self binding exists",async()=>{
+ const self={fetch:vi.fn().mockResolvedValueOnce(Response.json({status:"ready",version:1,issuerSlots:true,momentumSlots:true})).mockResolvedValue(Response.json({status:"completed"}))};
+ const other=vi.fn();
+ expect((await runScheduled(tick("2026-12-07T15:00:00Z"),{...env,WORKER_SELF_REFERENCE:self},other,log)).status).toBe("completed");
+ expect(other).not.toHaveBeenCalled();
+ expect(self.fetch.mock.calls.every(c=>c[0]==="https://stock-research-radar.jameswaweru377.workers.dev/api/studio/workflow")).toBe(true);
+});
 it("keeps AI at existing due time, does not retry failed jobs, rejects failed readiness",async()=>{
  const f=vi.fn().mockResolvedValueOnce(new Response("",{status:503}));
  await expect(runScheduled(tick("2026-12-07T13:00:00Z"),env,f,log)).rejects.toThrow("readiness");expect(f).toHaveBeenCalledTimes(1);

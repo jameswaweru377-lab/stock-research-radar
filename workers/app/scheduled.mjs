@@ -1,4 +1,4 @@
-import {defaultWorkflow,parseWorkflowPolicy,dueWorkflowJobs,workflowCommand,processingOrigin,processingPath} from "../../src/lib/studio/research-workflow.ts";
+import {defaultWorkflow,parseWorkflowPolicy,dueWorkflowJobs,workflowCommand,processingOrigin,processingPath,workflowOrigin} from "../../src/lib/studio/research-workflow.ts";
 import {momentumScanSlot} from "../../src/lib/market/momentum-scan-slot.ts";
 
 // Restore the existing documented coordinator, using the scoped report token.
@@ -18,7 +18,10 @@ export async function runScheduled(controller,env,fetcher=fetch,log=console.info
  if(!jobs.length)return {status:"skipped"};
  // Keep heavy computation on the existing processing backend with durable claim safeguards.
  const headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
- const url=processingOrigin+processingPath;
+ // The site runs on Cloudflare: call this same Worker. The old Vercel address is only a fallback when there is no self binding.
+ const self=env.WORKER_SELF_REFERENCE;
+ const url=(self?workflowOrigin:processingOrigin)+processingPath;
+ if(self)fetcher=(u,i)=>self.fetch(u,i);
  const readiness=await fetcher(url,{headers,redirect:"manual",signal:AbortSignal.timeout(10000)});
  if(!readiness.ok)throw Error("Scheduled backend readiness HTTP "+readiness.status);
  const capabilities=await readiness.json();
