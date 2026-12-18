@@ -2,7 +2,9 @@ import type {ChartBar} from "./chart-intervals";
 /** Two strategies from a public AI trading contest, re-implemented on daily bars, plus Calmar ratio (CAGR / max drawdown). Research only. */
 export type EquityPoint={date:string;equity:number};
 export type StrategyMetrics={totalReturn:number;cagr:number|null;maxDrawdown:number;calmar:number|null};
-export type StrategyResult={id:"grok-trend"|"gemini-dip"|"asset-hold"|"spy-hold";label:string;trades:number;equity:EquityPoint[];metrics:StrategyMetrics};
+/** One simulated fill: the day it happened and the price used. */
+export type TradeLog={date:string;side:"buy"|"sell";price:number};
+export type StrategyResult={id:"grok-trend"|"gemini-dip"|"asset-hold"|"spy-hold";label:string;trades:number;equity:EquityPoint[];metrics:StrategyMetrics;log:TradeLog[]};
 export type AiStrategyReport={symbol:string;from:string;to:string;costBps:number;results:StrategyResult[];verdicts:{id:"grok-trend"|"gemini-dip";text:string}[];plain:string};
 type Bar={date:string;o:number;h:number;l:number;c:number};
 const START=10_000,WARMUP=200,ATR_DAYS=20;
@@ -16,52 +18,54 @@ export function strategyMetrics(equity:EquityPoint[]):StrategyMetrics{
  const cagr=years>=1?(last.equity/first.equity)**(1/years)-1:null;
  return {totalReturn:last.equity/first.equity-1,cagr,maxDrawdown:drawdown,calmar:cagr!==null&&drawdown>0?cagr/drawdown:null};
 }
-function prepare(bars:ChartBar[]):Bar[]{
+function prepare(bars:ChartBar[],minScored=25):Bar[]{
  const out=bars.map(b=>({date:b.timestamp.slice(0,10),o:b.open,h:b.high,l:b.low,c:b.close}));
- if(out.length<WARMUP+25)throw new Error("At least "+(WARMUP+25)+" daily bars are required.");
+ if(out.length<WARMUP+minScored)throw new Error("At least "+(WARMUP+minScored)+" daily bars are required.");
  out.forEach((b,i)=>{
   if(![b.o,b.h,b.l,b.c].every(n=>Number.isFinite(n)&&n>0)||b.h<Math.max(b.o,b.l,b.c)||b.l>Math.min(b.o,b.h,b.c)||(i>0&&b.date<=out[i-1].date))throw new Error("Invalid or non-chronological daily bar.");
  });
  return out;
 }
-function finish(id:StrategyResult["id"],label:string,trades:number,equity:EquityPoint[]):StrategyResult{return {id,label,trades,equity,metrics:strategyMetrics(equity)};}
+function finish(id:StrategyResult["id"],label:string,trades:number,equity:EquityPoint[],log:TradeLog[]=[]):StrategyResult{return {id,label,trades,equity,metrics:strategyMetrics(equity),log};}
 
 /** Buy and hold from the open of the first scored bar. */
-export function buyAndHold(id:"asset-hold"|"spy-hold",label:string,bars:ChartBar[],costBps:number):StrategyResult{
- const b=prepare(bars),fee=costBps/1e4,shares=START*(1-fee)/b[WARMUP].o;
- return finish(id,label,1,[{date:b[WARMUP-1].date,equity:START},...b.slice(WARMUP).map(x=>({date:x.date,equity:shares*x.c}))]);
+export function buyAndHold(id:"asset-hold"|"spy-hold",label:string,bars:ChartBar[],costBps:number,minScored=25):StrategyResult{
+ const b=prepare(bars,minScored),fee=costBps/1e4,shares=START*(1-fee)/b[WARMUP].o;
+ return finish(id,label,1,[{date:b[WARMUP-1].date,equity:START},...b.slice(WARMUP).map(x=>({date:x.date,equity:shares*x.c}))],[{date:b[WARMUP].date,side:"buy",price:b[WARMUP].o}]);
 }
 /** Grok: three equal slices, each held while the prior close is above its 50/150/200-day average. Signal at a close, fill at the next open. No shorting, no leverage. */
-export function grokTrend(bars:ChartBar[],costBps:number,symbol="QQQ"):StrategyResult{
- const b=prepare(bars),fee=costBps/1e4,lengths=[50,150,200];
+export function grokTrend(bars:ChartBar[],costBps:number,symbol="QQQ",minScored=25):StrategyResult{
+ const b=prepare(bars,minScored),fee=costBps/1e4,lengths=[50,150,200];
  const slices=lengths.map(()=>({cash:START/3,shares:0}));
  const sma=(i:number,n:number)=>{let s=0;for(let k=i-n+1;k<=i;k++)s+=b[k].c;return s/n;};
- const equity=[{date:b[WARMUP-1].date,equity:START}];let trades=0;
+ const equity=[{date:b[WARMUP-1].date,equity:START}],log:TradeLog[]=[];let trades=0;
  for(let i=WARMUP;i<b.length;i++){
   slices.forEach((s,k)=>{
    const on=b[i-1].c>sma(i-1,lengths[k]);
-   if(on&&s.shares===0){s.shares=s.cash*(1-fee)/b[i].o;s.cash=0;trades++;}
-   else if(!on&&s.shares>0){s.cash=s.shares*b[i].o*(1-fee);s.shares=0;trades++;}
+   if(on&&s.shares===0){s.shares=s.cash*(1-fee)/b[i].o;s.cash=0;trades++;log.push({date:b[i].date,side:"buy",price:b[i].o});}
+   else if(!on&&s.shares>0){s.cash=s.shares*b[i].o*(1-fee);s.shares=0;trades++;log.push({date:b[i].date,side:"sell",price:b[i].o});}
   });
   equity.push({date:b[i].date,equity:slices.reduce((t,s)=>t+s.cash+s.shares*b[i].c,0)});
  }
- return finish("grok-trend","Grok trend ("+symbol+")",trades,equity);
+ return finish("grok-trend","Grok trend ("+symbol+")",trades,equity,log);
 }
 /**
  * Gemini: buy the dip. A day closing in the bottom fifth of its range is bought at the next open.
  * On the entry day, a close in the upper half sells at the next open; otherwise the exit comes one day later.
  * Emergency stop 2.5 x the 20-day average true range below entry. Long only, fully invested, no leverage.
  */
-export function geminiDip(bars:ChartBar[],costBps:number,symbol="SPY"):StrategyResult{
- const b=prepare(bars),fee=costBps/1e4;
+export function geminiDip(bars:ChartBar[],costBps:number,symbol="SPY",minScored=25):StrategyResult{
+ const b=prepare(bars,minScored),fee=costBps/1e4;
  const atr=(i:number)=>{let s=0;for(let k=i-ATR_DAYS+1;k<=i;k++)s+=Math.max(b[k].h-b[k].l,Math.abs(b[k].h-b[k-1].c),Math.abs(b[k].l-b[k-1].c));return s/ATR_DAYS;};
  let cash=START,shares=0,stop=0,heldDays=0,buyNext=false,sellNext=false,trades=0;
- const sell=(price:number)=>{cash=shares*price*(1-fee);shares=0;sellNext=false;trades++;};
+ const log:TradeLog[]=[];
+ let day="";
+ const sell=(price:number)=>{cash=shares*price*(1-fee);shares=0;sellNext=false;trades++;log.push({date:day,side:"sell",price});};
  const equity=[{date:b[WARMUP-1].date,equity:START}];
  for(let i=WARMUP;i<b.length;i++){
-  const x=b[i];
+  const x=b[i];day=x.date;
   if(sellNext&&shares>0)sell(x.o);
-  if(buyNext&&shares===0){shares=cash*(1-fee)/x.o;cash=0;stop=x.o-2.5*atr(i-1);heldDays=0;trades++;}
+  if(buyNext&&shares===0){shares=cash*(1-fee)/x.o;cash=0;stop=x.o-2.5*atr(i-1);heldDays=0;trades++;log.push({date:x.date,side:"buy",price:x.o});}
   buyNext=false;
   if(shares>0&&x.l<=stop)sell(Math.min(x.o,stop));
   const position=x.h>x.l?(x.c-x.l)/(x.h-x.l):null;
@@ -71,7 +75,7 @@ export function geminiDip(bars:ChartBar[],costBps:number,symbol="SPY"):StrategyR
   }else if(!sellNext&&position!==null&&position<=0.2)buyNext=true;
   equity.push({date:x.date,equity:cash+shares*x.c});
  }
- return finish("gemini-dip","Gemini buy-the-dip ("+symbol+")",trades,equity);
+ return finish("gemini-dip","Gemini buy-the-dip ("+symbol+")",trades,equity,log);
 }
 const calmarText=(n:number|null)=>n===null?"unavailable":n.toFixed(2);
 function verdict(name:string,s:StrategyResult,rivals:StrategyResult[]){

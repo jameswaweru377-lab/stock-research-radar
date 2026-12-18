@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Strategy lab" };
 export default function StrategyLab() {
   return (
     <article className="d-stack d-tight">
-      <PageCover kind="coin" shape="map" title="Strategy lab" lede="Try an idea on past prices before you believe it. Nothing here sends a real order."><Link className="d-btn" href="/history">Load old prices</Link><Link className="d-btn" href="/portfolio">Practice portfolio</Link></PageCover>
+      <PageCover kind="coin" shape="map" title="Strategy lab" lede="Try an idea on past prices before you believe it. Nothing here sends a real order."><Link className="d-btn" href="/history">Load old prices</Link><Link className="d-btn" href="/forward-test">Live paper test</Link><Link className="d-btn" href="/portfolio">Practice portfolio</Link></PageCover>
       <ScoreValidation />
       <PriceReplay />
       <TechnicalValidationSummary />

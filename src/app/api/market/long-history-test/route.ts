@@ -47,7 +47,7 @@ export async function GET(request:Request){
    if(!(symbol in bars))return unavailable("No stored history for "+symbol+".",404);
    const report=runAiStrategies(bars[symbol],bars.SPY,symbol);
    // Curves are dropped: the page shows only the numbers.
-   return Response.json({status:"ok",source:history.source,report:{...report,results:report.results.map(r=>({...r,equity:[]}))}},{headers});
+   return Response.json({status:"ok",source:history.source,report:{...report,results:report.results.map(r=>({...r,equity:[],log:[]}))}},{headers});
   }
   return Response.json({status:"ok",source:history.source,costBps:15,...runVideoTest(bars)},{headers});
  }catch(error){return Response.json({status:"unavailable",...marketApiFailure("LONG_HISTORY_UNAVAILABLE",error)},{status:500,headers});}
