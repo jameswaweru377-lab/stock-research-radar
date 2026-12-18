@@ -1,3 +1,4 @@
+import { JobBadge } from "../../components/job-badge";
 import { PageCover } from "../../components/page-cover";
 import type { Metadata } from "next";
 import { MarketDiscovery } from "@/components/market-discovery";
@@ -15,7 +16,7 @@ export default async function MarketDiscoveryPage({ searchParams }: { searchPara
   return <div className="d-stack d-tight">
     <PageCover kind="energy" shape="map" title="What the daily scan found" lede="Every eligible US listing, compared with the S&P 500 after each full session, to find new names worth studying."/>
     <section className="panel p-5 space-y-3" aria-labelledby="issuer-screen-coverage">
-      <h2 id="issuer-screen-coverage" className="font-semibold text-lg">Market-wide financial research coverage</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h2 id="issuer-screen-coverage" className="font-semibold text-lg">Market-wide financial research coverage</h2><JobBadge job="screen"/></div>
       {screen ? <>
         <dl className="studio-stat-grid">
           {([["SEC issuer universe",screen.issuers],["Financial screens attempted",screen.attempted],["Verified health and growth",screen.verified],["Incomplete evidence",screen.incomplete],["Unsupported issuer / rubric",screen.unsupported],["Provider unavailable",screen.unavailable],["Awaiting first screen",screen.pending]] as const).map(([label,value])=><div key={label}><dt className="muted text-xs">{label}</dt><dd className="font-semibold text-xl tabular-nums">{value.toLocaleString("en-US")}</dd></div>)}
