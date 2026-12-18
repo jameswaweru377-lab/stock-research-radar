@@ -24,7 +24,7 @@ type RiskStatus = ReturnType<typeof deriveRiskNotices>["status"] | "off";
 type NightlyStatus = "off" | "empty" | "ready" | "unavailable" | "invalid";
 type Snapshot = { state: NotificationState; riskStatus: RiskStatus; nightlyStatus: NightlyStatus; notices: InboxNotice[] };
 const serverSnapshot = JSON.stringify({ state: emptyNotificationState(), riskStatus: "off", nightlyStatus: "off", notices: [] } satisfies Snapshot);
-const UTC = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+const EAT = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Nairobi" });
 
 const preferences = [
   { category: "reports", title: "Research reports", text: "Record a dated, generic summary when you view a session report or generate a research digest. No tickers or price values are saved." },
@@ -86,7 +86,7 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
   const unread = notices.filter(notice => !state.readIds.includes(notice.id));
   const serverUnread = server?.unread ?? 0;
   type Item = { id: string; title: string; body: string; time: string; href: string; open: string; unread: boolean; label: string; tone: "ok" | "stale" | "error"; source: string; read: () => void };
-  const serverItems: Item[] = (server?.rows ?? []).map(row => ({ id: "s:" + row.id, title: row.title, body: row.body, time: row.created_at, href: row.url, open: "Open", unread: !row.read_at, label: "Alert", tone: "stale", source: row.data.source,
+  const serverItems: Item[] = (server?.rows ?? []).map(row => ({ id: "s:" + row.id, title: row.title, body: row.body, time: row.created_at, href: row.url, open: "Open", unread: !row.read_at, label: row.title === "Radar test notification" ? "System test" : "Alert", tone: row.title === "Radar test notification" ? "ok" : "stale", source: row.data.source,
     read: () => { void markServerNotifications(row.id).catch(() => setMessage("Read status could not be saved.")); } }));
   const localItems: Item[] = notices.map(notice => ({ id: notice.id, title: notice.title, body: notice.detail, time: notice.asOf, href: notice.href, open: notice.kind === "risk" ? "Open paper portfolio" : notice.kind === "nightly" ? "Open nightly review" : "Open reports",
     unread: !state.readIds.includes(notice.id), label: notice.severity === "critical" ? "Risk" : notice.severity === "attention" ? "Review" : "Report", tone: notice.severity === "critical" ? "error" : notice.severity === "attention" ? "stale" : "ok", source: notice.source, read: () => markRead([notice.id]) }));
@@ -132,7 +132,7 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
                     <div className={styles.noticeMeta}>
                       <span className="badge" data-status={item.tone}>{item.label}</span>
                       {item.unread && <span className={styles.unread}>Unread</span>}
-                      <time className="muted" dateTime={item.time}>{UTC.format(new Date(item.time))} UTC</time>
+                      <time className="muted" dateTime={item.time}>{EAT.format(new Date(item.time))} EAT</time>
                     </div>
                     <h3>{item.title}</h3>
                     <p>{item.body}</p>
