@@ -4,6 +4,7 @@ import Link from "next/link";
 import {PageCover} from "./page-cover";
 import {CompanyLogo} from "./company-logo";
 import type {ForwardReport,ForwardRow,PendingOrder} from "../lib/market/forward-test";
+import type {SignalBook,SignalCell} from "../lib/market/forward-signals";
 type Rule="hold"|"grok"|"gemini";
 const RULES:[Rule,string,"shop"|"good"|"tech"][]=[["hold","Just holding","shop"],["grok","Grok trend","good"],["gemini","Gemini buy-the-dip","tech"]];
 const usd=(n:number)=>"$"+Math.round(n).toLocaleString("en-US");
@@ -14,7 +15,7 @@ const day=(iso:string)=>new Date(iso+"T12:00:00Z").toLocaleDateString("en-KE",{d
 const stage=(days:number)=>days<60?"Too early to judge. A few weeks is mostly luck.":days<250?"Still early. Look for a pattern that holds for months, not a good week.":"More than a year of live days. This is starting to mean something.";
 type Live={asOf:string;date:string|null;delayMinutes:number;error:string|null};
 type Orders={date:string;items:PendingOrder[]};
-type State={kind:"loading"}|{kind:"signin";message:string}|{kind:"idle"}|{kind:"ok";report:ForwardReport;orders?:Orders;live?:Live}|{kind:"error";message:string};
+type State={kind:"loading"}|{kind:"signin";message:string}|{kind:"idle"}|{kind:"ok";report:ForwardReport;orders?:Orders;live?:Live;signals?:SignalBook}|{kind:"error";message:string};
 
 function Curve({report}:{report:ForwardReport}){
  const {curve}=report,n=curve.dates.length;
@@ -46,6 +47,27 @@ export function LiveCard({orders,live}:{orders:Orders;live:Live}){
    <div className="d-scroll" tabIndex={0} role="region" aria-label="Orders for the open"><table className="d-table"><thead><tr><th>Stock</th><th>Grok</th><th>Gemini</th><th>Status</th></tr></thead><tbody>
     {symbols.map(s=>{const g=orders.items.find(o=>o.symbol===s&&o.rule==="grok"),m=orders.items.find(o=>o.symbol===s&&o.rule==="gemini");return <tr key={s}><th scope="row"><Link className="d-name" href={"/stocks/"+encodeURIComponent(s)} prefetch={false}><CompanyLogo symbol={s} size={32}/><b>{s}</b></Link></th><td>{g?orderText(g):"—"}</td><td>{m?orderText(m):"—"}</td><td>{live.date?"Filled at the open":"Waiting"}</td></tr>;})}
    </tbody></table></div>}
+ </div>;
+}
+const sgn=(n:number)=>(n>=0?"+":"−")+Math.abs(n).toFixed(2)+"%";
+function SignalText({cell,asOpen}:{cell:SignalCell;asOpen:boolean}){
+ const o=cell.open,c=cell.closed;
+ return <>
+  {o?<b className={o.returnPct>=0?"d-up":"d-down"}>{o.direction==="long"?"Bought":"Sold short"} {sgn(o.returnPct)}</b>
+   :cell.waiting?<span>{asOpen?"Filling…":"Waiting: "}{cell.waiting==="long"?"buy":"sell short"}</span>:<span>—</span>}
+  {c.trades>0&&<div className="d-note">{c.trades} done, {c.wins} won, {sgn(c.returnPct)}</div>}
+ </>;
+}
+/** The four walk-forward signal strategies, trading by themselves on three steady and three volatile stocks. */
+export function SignalCard({book,live}:{book:SignalBook;live:boolean}){
+ return <div className="d-block" data-kind="money" data-soft>
+  <h2 className="d-h2">Signal strategies</h2>
+  <p className="d-note">The same fixed rules as the Strategy Lab test. Each trade is a $10,000 paper trade: signal at the close, bought at the next open, sold {book.horizon} days later. A short is a paper bet that the price falls. No real orders.</p>
+  {book.groups.map(g=><div key={g.name} className="d-stack d-tight"><h3 className="d-h2">{g.name}</h3>
+   <div className="d-scroll" tabIndex={0} role="region" aria-label={g.name}><table className="d-table"><thead><tr><th>Stock</th>{book.strategies.map(s=><th key={s}>{s}</th>)}</tr></thead><tbody>
+    {g.rows.map(r=><tr key={r.symbol}><th scope="row"><Link className="d-name" href={"/stocks/"+encodeURIComponent(r.symbol)} prefetch={false}><CompanyLogo symbol={r.symbol} size={32}/><b>{r.symbol}</b></Link></th>
+     {book.strategies.map(s=><td key={s}><SignalText cell={r.cells[s]} asOpen={live}/></td>)}</tr>)}
+   </tbody></table></div></div>)}
  </div>;
 }
 export function Overview({report}:{report:ForwardReport}){
@@ -89,7 +111,7 @@ async function fetchReport():Promise<State>{
   const response=await fetch("/api/market/forward-test?live=1",{credentials:"same-origin"}),data=await response.json();
   if(response.status===401)return {kind:"signin",message:data.reason??"Sign in as the research owner to see this."};
   if(!response.ok)throw new Error(typeof data.reason==="string"?data.reason:"The paper test could not be loaded.");
-  return data.status==="ok"?{kind:"ok",report:data.report,orders:data.orders,live:data.live}:{kind:"idle"};
+  return data.status==="ok"?{kind:"ok",report:data.report,orders:data.orders,live:data.live,signals:data.signals}:{kind:"idle"};
  }catch(e){return {kind:"error",message:e instanceof Error?e.message:"Unavailable."};}
 }
 export function ForwardTest(){
@@ -118,6 +140,7 @@ export function ForwardTest(){
   {report&&<>
    <p className="d-note">Started {day(report.startDate)} · last price day {day(report.lastDate)} · {report.days} trading day{report.days===1?"":"s"} so far{report.tested<report.stocks?" · "+(report.stocks-report.tested)+" stocks start on the next trading day":""}.</p>
    {state.kind==="ok"&&state.orders&&state.live&&<LiveCard orders={state.orders} live={state.live}/>}
+   {state.kind==="ok"&&state.signals&&state.live&&<SignalCard book={state.signals} live={Boolean(state.live.date)}/>}
    <div className="d-tabs" role="group" aria-label="View">{([["all","All together"],["sector","By sector"],["stock","One stock"]] as const).map(([v,label])=><button key={v} type="button" aria-pressed={tab===v} onClick={()=>setTab(v)}>{label}</button>)}</div>
    {report.tested===0?<div className="d-block"><p className="watch-empty">The test has started. Results appear after the next trading day closes.</p></div>:tab==="all"?<Overview report={report}/>:tab==="sector"?<Sectors report={report}/>:<OneStock report={report}/>}
    <div className="d-block" data-soft><p className="d-note">How to read this: each stock gets $10,000 per rule and the rules are not changed after the start. A rule is only trusted if it beats just holding over months, in most stocks. Prices are IEX daily bars, split-adjusted, with no dividends, 0.15% cost each way and no tax. The 25 stocks were picked for size and variety, but they are big companies today, so they lean toward winners. Simulated only. Nothing here is a real order, a forecast or advice.</p></div>

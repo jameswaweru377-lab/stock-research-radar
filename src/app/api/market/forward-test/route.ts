@@ -2,6 +2,7 @@ import {timingSafeEqual} from "node:crypto";
 import {marketApiFailure} from "../../../../lib/market/api-error";
 import {accessCookie,ownerFor,privateEnabled} from "@/lib/private-session";
 import {archiveBucket} from "../../../../lib/studio/score-archive-r2";
+import {signalBook} from "../../../../lib/market/forward-signals";
 import {buildReport,pendingOrders,withLive} from "../../../../lib/market/forward-test";
 import {fetchDaily,fetchIntraday,readState,runStep} from "../../../../lib/market/forward-test-server";
 export const dynamic="force-dynamic";
@@ -33,7 +34,7 @@ export async function GET(request:Request){
   if(!new URL(request.url).searchParams.has("live"))return Response.json({status:"ok",report:buildReport(state)},{headers});
   let today=null,liveError:string|null=null;
   try{today=await fetchIntraday();}catch(error){liveError=error instanceof Error?error.message:"Live prices unavailable.";}
-  return Response.json({status:"ok",report:buildReport(today?withLive(state,today.bars):state),orders:pendingOrders(state),live:{asOf:new Date().toISOString(),date:today?.date??null,delayMinutes:15,error:liveError}},{headers});
+  return Response.json({status:"ok",report:buildReport(today?withLive(state,today.bars):state),orders:pendingOrders(state),signals:signalBook(state,today?.bars),live:{asOf:new Date().toISOString(),date:today?.date??null,delayMinutes:15,error:liveError}},{headers});
  }catch(error){return Response.json({status:"unavailable",...marketApiFailure("FORWARD_TEST_UNAVAILABLE",error)},{status:500,headers});}
 }
 export async function POST(request:Request){
