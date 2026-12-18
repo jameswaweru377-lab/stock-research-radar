@@ -32,12 +32,17 @@ export const swingsOf=(volatility:number):Swings=>volatility<0.30?"calm":volatil
 
 /** Strong: worth $10B+, profitable over the last 4 quarters, sales not shrinking, scored on Ranked.
  * Down: 15% to 60% below the 1-year high and below the 200-day average. */
-export function passesStrongButDown(m:DipMetrics,marketCap:number|null|undefined,quality:MomentumQuality,rankedScore:number|null|undefined,r=strongButDownRules){
+export function isStrong(marketCap:number|null|undefined,quality:MomentumQuality,rankedScore:number|null|undefined,r=strongButDownRules){
  return marketCap!=null&&Number.isFinite(marketCap)&&marketCap>=r.minMarketCap
   &&quality.profitable===true&&quality.revenueGrowth!=null&&quality.revenueGrowth>=r.minRevenueGrowth
-  &&rankedScore!=null&&Number.isFinite(rankedScore)
-  &&m.fromHigh<=-r.minDrop&&m.fromHigh>=-r.maxDrop&&m.last<m.sma200;
+  &&rankedScore!=null&&Number.isFinite(rankedScore);
 }
+export function passesStrongButDown(m:DipMetrics,marketCap:number|null|undefined,quality:MomentumQuality,rankedScore:number|null|undefined,r=strongButDownRules){
+ return isStrong(marketCap,quality,rankedScore,r)&&m.fromHigh<=-r.minDrop&&m.fromHigh>=-r.maxDrop&&m.last<m.sma200;
+}
+/** Every company that passes the Strong test, however far it is from its high. Used for the same-day fall view and alert. */
+export type StrongSetFile={version:1;session:string;generatedAt:string;symbols:string[]};
+export const strongFallPct=5;
 
 /** Best Ranked score first; ties go to the bigger drop. */
 export const orderStrongButDown=(rows:StrongButDownRow[])=>[...rows].sort((a,b)=>b.rankedScore-a.rankedScore||a.fromHigh-b.fromHigh||a.symbol.localeCompare(b.symbol));

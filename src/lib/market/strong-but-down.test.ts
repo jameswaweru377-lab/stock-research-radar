@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {dipMetrics,orderStrongButDown,passesStrongButDown,strongButDownReason,swingsOf,type StrongButDownRow} from "./strong-but-down";
+import {dipMetrics,isStrong,orderStrongButDown,passesStrongButDown,strongButDownReason,swingsOf,type StrongButDownRow} from "./strong-but-down";
 import type {DailyBar} from "./momentum-leaders";
 
 /** 260 daily bars rising to `peak`, then falling to `last` over the final `fall` bars. */
@@ -51,4 +51,15 @@ it("orders by Ranked score, then the bigger drop",()=>{
 
 it("explains each stock in one plain line",()=>{
  expect(strongButDownReason({fromHigh:-0.38,quality:good,marketCap:2.9e12,swings:"big"})).toBe("38% below its 1-year high · profitable · sales up 22% on a year ago · worth $2.9T · big price swings");
+});
+
+describe("isStrong",()=>{
+ const good={profitable:true,revenueGrowth:0.1} as never;
+ it("needs size, profit, non-shrinking sales and a Ranked score, but no drop from the high",()=>{
+  expect(isStrong(2e11,good,70)).toBe(true);
+  expect(isStrong(5e9,good,70)).toBe(false);
+  expect(isStrong(2e11,{profitable:false,revenueGrowth:0.1} as never,70)).toBe(false);
+  expect(isStrong(2e11,{profitable:true,revenueGrowth:-0.1} as never,70)).toBe(false);
+  expect(isStrong(2e11,good,null)).toBe(false);
+ });
 });

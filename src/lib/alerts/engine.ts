@@ -4,6 +4,7 @@ import {easternInstant,upcomingEvents,scheduleChecked} from "../copilot/events";
 import type {ExtendedFile,ExtendedRow,SnapshotPhase} from "../market/extended-listings";
 import {thin} from "../market/extended-listings";
 import {parseLevels,type PriceLevel} from "./levels";
+import {strongFallPct} from "../market/strong-but-down";
 export type Settings={watchlist:boolean;runners:boolean;momentum:boolean;events:boolean;digests:boolean;watchlistPct:number;runnerPct:number;minDollarVolume:number;quietStart:string;quietEnd:string;dailyLimit:number;telegram:boolean;phonePush:boolean;levels:PriceLevel[]};
 export const defaults:Settings={watchlist:true,runners:true,momentum:true,events:true,digests:true,watchlistPct:3,runnerPct:10,minDollarVolume:1000000,quietStart:"00:30",quietEnd:"06:30",dailyLimit:15,telegram:true,phonePush:true,levels:[]};
 export function parseSettings(input:unknown):Settings|null{
@@ -33,7 +34,7 @@ export function digestSlot(now:Date){
  }
  return null;
 }
-export function candidates(now:Date,settings:Settings,watchlist:string[],snapshots:Snapshot[],history:History[]):AlertRow[]{
+export function candidates(now:Date,settings:Settings,watchlist:string[],snapshots:Snapshot[],history:History[],strong:string[]=[]):AlertRow[]{
  const out:AlertRow[]=[],tracked=new Set(watchlist.filter(symbolOk)),seen=new Set(history.map(h=>h.dedupe_key));
  const add=(r:AlertRow)=>{if(!seen.has(r.dedupe_key)){seen.add(r.dedupe_key);out.push(r)}};
  const phase=marketSessionState(now),session=marketSessionTradingDate(now);
@@ -47,6 +48,11 @@ export function candidates(now:Date,settings:Settings,watchlist:string[],snapsho
    const prev=history.filter(h=>h.kind==="watchlist-move"&&h.symbol===r.symbol&&h.data.session===session&&h.data.phase===phase&&number(h.data.change)).sort((a,b)=>b.created_at.localeCompare(a.created_at))[0];
    if(prev&&Math.sign(r.change!)===Math.sign(prev.data.change!)&&Math.abs(r.change!)<Math.abs(prev.data.change!)+settings.watchlistPct)continue;
    add(row(r,"watchlist-move","watchlist:"+r.symbol+":"+session+":"+phase+":"+Math.sign(r.change!)+":"+Math.floor(Math.abs(r.change!)/settings.watchlistPct)));
+  }
+  // A strong company (big, profitable, growing sales) falling hard today. Information only: "something to research", never a buy call.
+  const strongSet=new Set(strong);
+  if(settings.runners&&phase==="regular")for(const r of rows.filter(r=>strongSet.has(r.symbol)&&r.change!<=-strongFallPct&&r.dollarVolume>=settings.minDollarVolume).sort((a,b)=>a.change!-b.change!).slice(0,5)){
+   add({kind:"runner",symbol:r.symbol,title:r.symbol+" fell "+Math.abs(r.change!).toFixed(1)+"% today",body:r.symbol+" is a strong company (profitable, growing sales) and is down "+Math.abs(r.change!).toFixed(1)+"% today ($"+r.price.toFixed(2)+", 15 min delayed). Something to research, not a signal to buy.",url:"/stocks/"+r.symbol,dedupe_key:"strong-drop:"+r.symbol+":"+session,data:{source:current!.source,asOf:current!.asOf,change:r.change!,session:session??"",phase}});
   }
   if(settings.runners)for(const r of rows.filter(r=>Math.abs(r.change!)>=settings.runnerPct&&r.dollarVolume>=settings.minDollarVolume&&r.trades>=200&&!cooled(r.symbol)&&!out.some(a=>a.symbol===r.symbol)).sort((a,b)=>b.dollarVolume-a.dollarVolume)){
    if(out.filter(a=>a.kind==="runner").length>=5)break;
