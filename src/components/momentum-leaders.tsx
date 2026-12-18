@@ -39,18 +39,6 @@ function Earnings({row}:{row:MomentumLeader}){
  return <span className="whitespace-nowrap" data-tone={label.soon?"negative":undefined} title={tip}>{label.soon&&"⚠ "}{label.text}</span>;
 }
 
-/** Market trend and industry mix: momentum tends to struggle when the whole market is falling. */
-function Context({file}:{file:MomentumLeadersFile}){
- // Industry from the company's SEC filing (SIC description), else the listing's sector.
- const groups=new Map<string,number>();let known=0;for(const r of file.rows){const g=r.earnings?.industry??r.sector;if(g){known++;groups.set(g,(groups.get(g)??0)+1);}}
- const top=known>=file.rows.length*0.6?[...groups].sort((a,b)=>b[1]-a[1]).slice(0,3):[],m=file.market;
- return <div className="momentum-context text-xs">
-  {m&&<p data-tone={m.above&&m.rising?"positive":!m.above?"negative":undefined} title={"S&P 500 (SPY) close "+m.close.toFixed(2)+" vs 200-day average "+m.sma200.toFixed(2)+" · "+m.asOf}>
-   <strong>Market:</strong> {m.above?"S&P 500 above its 200-day average":"S&P 500 below its 200-day average"}{m.rising?" (average rising)":" (average falling)"}.{!m.above&&" Momentum stocks often struggle when the market is weak."}</p>}
-  {top.length>0&&<p title="Industry from each company's SEC filing. Many leaders in one industry can fall together."><strong>Most leaders in:</strong> {top.map(([g,n])=>g+" "+n).join(" · ")} (of {file.rows.length})</p>}
- </div>;
-}
-
 /** Today's volume so far as a share of a normal full day (20-day average, consolidated volume). */
 const volRatio=(r:MomentumLeader,volume:number|null|undefined)=>volume!=null&&r.avgVolume20?volume/r.avgVolume20:null;
 
@@ -73,8 +61,6 @@ export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){
  const company=(symbol:string,name:string)=><th scope="row"><Link href={"/stocks/"+encodeURIComponent(symbol)} prefetch={false} className="flex items-center gap-2 no-underline hover:underline"><CompanyLogo symbol={symbol} size={21}/><span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{symbol}</span><span className="block max-w-[16rem] truncate text-[10px] font-normal muted">{companyName(name)}</span></span></Link></th>;
  return <section className="space-y-3">
   <div className="steady-head">
-   <p className="muted text-xs">{file?<>Stocks rising steadily for months · {file.passed} of {file.universe.toLocaleString("en-US")} liquid stocks pass · close of {file.session}</>:"Preparing the first momentum list (built once per trading day)."}</p>
-   {file&&<Context file={file}/>}
    <div className="terminal-compact-tabs" role="group" aria-label="Momentum view">
     <button type="button" aria-pressed={tab==="leaders"} onClick={()=>setTab("leaders")}>Momentum leaders</button>
     <button type="button" aria-pressed={tab==="today"} onClick={()=>setTab("today")}>Leaders today</button>
