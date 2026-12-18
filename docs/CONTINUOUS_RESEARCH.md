@@ -25,3 +25,10 @@ Changing a rule after seeing yesterday's result (tuning thresholds, dropping los
 - Any other change needs a written reason in the commit.
 
 Status is still changed by hand in `src/lib/track-record.ts`, copying numbers from the run's artifact. Making this automatic is the next step, once a few scheduled runs show the real report shapes.
+
+## Run buttons on the track-record page
+- Each card has a play button and a tag with how often it runs and when next (UTC schedule, shown in your time).
+- One test runs at a time. Starting a second shows a red message on the card, which disappears after a few seconds.
+- The button is greyed out when a run would only repeat the same data: a monthly test that already succeeded this month, a weekly test that already succeeded this week, a test that is running, or a test with no code yet. Tapping a greyed button says why. A failed last run never blocks a retry.
+- The "Last run was successful" card at the top shows the most recent finished run across all tests (and says so plainly if it failed).
+- One-time setup: add `RESEARCH_DISPATCH_TOKEN` (fine-grained GitHub token for this repository only, Actions read and write) as a secret on the site. Only the signed-in owner can call the route.
