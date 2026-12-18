@@ -3,7 +3,7 @@ import { PageCover } from "./page-cover";
 
 import Link from "next/link";
 import {LoadingSkeleton} from "./loading-skeleton";
-import { useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import {
   clearReportNotices, deriveRiskNotices, emptyNotificationState,
   markNoticesRead, nightlyNoticeToInbox, notificationChangeEvent, notificationStorageKey, readNotificationState,
@@ -19,6 +19,18 @@ import {ChartPriceAlertList} from "./chart-price-alerts";
 import { ResearchAlerts } from "./research-alerts";
 import { PwaControls } from "./pwa-controls";
 import styles from "./notification-center.module.css";
+
+// Deleting hides a notice on this browser. shortcut: the database gives the owner no delete right, so server rows stay there (marked read) until the monthly prune; add a delete grant to remove them for good.
+const goneKey = "radar.notifications.hidden.v1";
+type Gone = { before: number; ids: string[] };
+const noGone: Gone = { before: 0, ids: [] };
+const goneEvent = "radar:notifications-hidden";
+const subscribeGone = (callback: () => void) => { window.addEventListener("storage", callback); window.addEventListener(goneEvent, callback); return () => { window.removeEventListener("storage", callback); window.removeEventListener(goneEvent, callback); }; };
+const readGone = () => { try { return localStorage.getItem(goneKey) ?? ""; } catch { return ""; } };
+function parseGone(raw: string): Gone {
+  try { const v = JSON.parse(raw); if (v && typeof v.before === "number" && Array.isArray(v.ids)) return { before: v.before, ids: v.ids.filter((id: unknown) => typeof id === "string").slice(-500) }; } catch { /* nothing saved */ }
+  return noGone;
+}
 
 type RiskStatus = ReturnType<typeof deriveRiskNotices>["status"] | "off";
 type NightlyStatus = "off" | "empty" | "ready" | "unavailable" | "invalid";
@@ -82,6 +94,9 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
   const { state: server } = useServerNotifications(page);
   const [message, setMessage] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
+  const [menu, setMenu] = useState<string | null>(null), [confirmAll, setConfirmAll] = useState(false);
+  const rawGone = useSyncExternalStore(subscribeGone, readGone, () => ""), gone = useMemo(() => parseGone(rawGone), [rawGone]);
+  const hide = (next: Gone) => { try { localStorage.setItem(goneKey, JSON.stringify(next)); window.dispatchEvent(new Event(goneEvent)); } catch { setMessage("Could not save the delete on this device."); } };
   const [weekAgo] = useState(() => Date.now() - 7 * 864e5);
   const editable = state.status === "ready";
   const unread = notices.filter(notice => !state.readIds.includes(notice.id));
@@ -91,7 +106,7 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
     read: () => { void markServerNotifications(row.id).catch(() => setMessage("Read status could not be saved.")); } }));
   const localItems: Item[] = notices.map(notice => ({ id: notice.id, title: notice.title, body: notice.detail, time: notice.asOf, href: notice.href, open: notice.kind === "risk" ? "Open paper portfolio" : notice.kind === "nightly" ? "Open nightly review" : "Open reports",
     unread: !state.readIds.includes(notice.id), label: notice.severity === "critical" ? "Risk" : notice.severity === "attention" ? "Review" : "Report", tone: notice.severity === "critical" ? "error" : notice.severity === "attention" ? "stale" : "ok", source: notice.source, read: () => markRead([notice.id]) }));
-  const items = (filter === "alerts" ? serverItems : filter === "reports" ? localItems : [...serverItems, ...localItems]).filter(item => Date.parse(item.time) > weekAgo).sort((a, b) => b.time.localeCompare(a.time)); // older than 7 days is hidden, not deleted
+  const items = (filter === "alerts" ? serverItems : filter === "reports" ? localItems : [...serverItems, ...localItems]).filter(item => Date.parse(item.time) > weekAgo && Date.parse(item.time) > gone.before && !gone.ids.includes(item.id)).sort((a, b) => b.time.localeCompare(a.time)); // older than 7 days is hidden, not deleted
   const totalUnread = serverUnread + unread.length;
   function markAll() {
     if (unread.length) markRead(unread.map(notice => notice.id));
@@ -99,6 +114,8 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
   }
   const riskCount = notices.filter(notice => notice.kind === "risk").length;
 
+  function remove(item: { id: string; unread: boolean; read: () => void }) { if (item.unread) item.read(); hide({ ...gone, ids: [...gone.ids, item.id].slice(-500) }); setMenu(null); }
+  function removeAll() { markAll(); hide({ before: Math.max(gone.before, ...items.map(item => Date.parse(item.time))), ids: [] }); setConfirmAll(false); setMessage("All notifications deleted."); }
   function toggle(category: NotificationCategory, enabled: boolean) {
     setMessage(setNotificationPreference(category, enabled) ? "Local notification preference saved." : "Preference could not be saved. No new notification collection was enabled.");
   }
@@ -111,6 +128,7 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
       <PageCover kind={settings ? "good" : "shop"} shape="dots" title={settings ? "Choose your alerts" : "Notifications"} lede={settings ? "Pick what you want to hear about and where it should reach you." : totalUnread > 0 ? `${totalUnread} unread` : "Everything is read."}>
         {settings ? <Link className="d-btn" href="/notifications">Back to notifications</Link> : <>
           <button type="button" className="d-btn" onClick={markAll} disabled={totalUnread === 0}>Mark all read</button>
+          {confirmAll ? <><button type="button" className="d-btn" onClick={removeAll}>Yes, delete all</button><button type="button" className="d-btn" onClick={() => setConfirmAll(false)}>Cancel</button></> : <button type="button" className="d-btn" onClick={() => setConfirmAll(true)} disabled={items.length === 0}>Delete all</button>}
           <Link className="d-btn" href="/notifications/settings" aria-label="Notification settings" title="Notification settings">Settings</Link></>}
       </PageCover>
       {!editable && !settings && (
@@ -134,12 +152,18 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
                       <span className="badge" data-status={item.tone}>{item.label}</span>
                       {item.unread && <span className={styles.unread}>Unread</span>}
                       <time className="muted" dateTime={item.time}>{EAT.format(new Date(item.time))} EAT</time>
+                      <span className={styles.menuWrap}>
+                        <button type="button" className={styles.kebab} aria-label={"Actions for " + item.title} aria-haspopup="menu" aria-expanded={menu === item.id} onClick={() => setMenu(menu === item.id ? null : item.id)}>⋮</button>
+                        {menu === item.id && <div className={styles.menu} role="menu">
+                          {item.unread && <button type="button" role="menuitem" onClick={() => { item.read(); setMenu(null); }}>Mark as read</button>}
+                          <button type="button" role="menuitem" onClick={() => remove(item)}>Delete</button>
+                        </div>}
+                      </span>
                     </div>
                     <h3>{item.title}</h3>
                     <p>{item.body}</p>
                     <Link href={item.href} className={styles.noticeLink}>{item.open} ↗</Link>
                   </div>
-                  {item.unread && <button className="control" type="button" onClick={item.read} aria-label={"Mark " + item.title + " read"}>Read</button>}
                 </li>)}
             </ul>
           ) : server === undefined && filter !== "reports" ? <LoadingSkeleton rows={4} label="Loading notifications"/> : (
