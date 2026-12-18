@@ -5,7 +5,7 @@ import {publishSnapshot,readHead,readSnapshot,upgradeSnapshotIndex,repairSnapsho
 import {buildExtended,backfillExtended,readExtended,readAlertSnapshot} from "./extended";
 import {buildMomentum,readBeta,readMomentum,readStrongButDown} from "./momentum";
 import {readEarnings,refreshEarnings} from "./momentum-earnings";
-import {ewomFor,readEwom,readEwomList} from "./ewom";
+import {ewomFor,listFromStore,readEwom,readEwomList} from "./ewom";
 import {readSince,refreshSince} from "./ewom-since";
 import {readTrack,refreshTrack} from "./ranked-track";
 import {trackTotals} from "../../src/lib/market/ranked-track";
@@ -103,8 +103,12 @@ export class ListingsReader extends WorkerEntrypoint<Bindings>{
    return json(earnings?{...result,earningsSource:"Estimated from each company's past earnings releases (SEC 8-K item 2.02), checked weekly",rows:result.rows.map(r=>({...r,earnings:earnings.bySymbol[r.symbol]??null}))}:result);}catch{return json({status:"preparing"},503);}}
   if(url.pathname!=="/listings"||request.method!=="GET")return json({status:"not found"},404);
   try{
-   const history=url.searchParams.get("mode")==="history",fundamentals=history?await readFundamentals(this.env.LISTINGS).catch(()=>null):null,betas=history?(await readBeta(this.env.LISTINGS).catch(()=>null))?.bySymbol??null:null;
-   const result=(isPhase(url.searchParams.get("mode"))?await readExtended(this.env.LISTINGS,url.searchParams):await readSnapshot(this.env.LISTINGS,url.searchParams,secAssociationsEnabled(this.env),fundamentals,betas));return result?json(result):json({status:"preparing"},503);}
+   const p=url.searchParams,history=p.get("mode")==="history",fundamentals=history?await readFundamentals(this.env.LISTINGS).catch(()=>null):null,betaFile=history?await readBeta(this.env.LISTINGS).catch(()=>null):null,betas=betaFile?.bySymbol??null;
+   const load=async()=>isPhase(p.get("mode"))?await readExtended(this.env.LISTINGS,p):await readSnapshot(this.env.LISTINGS,p,secAssociationsEnabled(this.env),fundamentals,betas);
+   // The home page map asks for this one screen on every cold server copy and it takes about a second: save it once, shared through R2.
+   const mapScreen=history&&p.get("list")==="large-cap"&&p.get("view")==="valuation"&&!p.get("q")&&(p.get("page")??"1")==="1"&&!p.has("f")&&!p.has("sort");
+   const result=mapScreen?await listFromStore(this.env.LISTINGS,"screens/large-cap-valuation-v1.json",[p.toString(),(await readHead(this.env.LISTINGS).catch(()=>null))?.etag,fundamentals?.fetchedAt,betaFile?.generatedAt,secAssociationsEnabled(this.env)].join("|"),load,d=>!!d):await load();
+   return result?json(result):json({status:"preparing"},503);}
   catch{return json({status:"preparing"},503);}
  }
 }
