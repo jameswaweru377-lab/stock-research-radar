@@ -82,6 +82,7 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
   const { state: server } = useServerNotifications(page);
   const [message, setMessage] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
+  const [weekAgo] = useState(() => Date.now() - 7 * 864e5);
   const editable = state.status === "ready";
   const unread = notices.filter(notice => !state.readIds.includes(notice.id));
   const serverUnread = server?.unread ?? 0;
@@ -90,7 +91,7 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
     read: () => { void markServerNotifications(row.id).catch(() => setMessage("Read status could not be saved.")); } }));
   const localItems: Item[] = notices.map(notice => ({ id: notice.id, title: notice.title, body: notice.detail, time: notice.asOf, href: notice.href, open: notice.kind === "risk" ? "Open paper portfolio" : notice.kind === "nightly" ? "Open nightly review" : "Open reports",
     unread: !state.readIds.includes(notice.id), label: notice.severity === "critical" ? "Risk" : notice.severity === "attention" ? "Review" : "Report", tone: notice.severity === "critical" ? "error" : notice.severity === "attention" ? "stale" : "ok", source: notice.source, read: () => markRead([notice.id]) }));
-  const items = (filter === "alerts" ? serverItems : filter === "reports" ? localItems : [...serverItems, ...localItems]).sort((a, b) => b.time.localeCompare(a.time));
+  const items = (filter === "alerts" ? serverItems : filter === "reports" ? localItems : [...serverItems, ...localItems]).filter(item => Date.parse(item.time) > weekAgo).sort((a, b) => b.time.localeCompare(a.time)); // older than 7 days is hidden, not deleted
   const totalUnread = serverUnread + unread.length;
   function markAll() {
     if (unread.length) markRead(unread.map(notice => notice.id));

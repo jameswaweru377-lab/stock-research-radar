@@ -180,14 +180,12 @@ export function observeResearchSnapshot(value:unknown,now=new Date(),storage?:St
     }
   }
   if(b.market.regime!==previous.market.regime)add({kind:"regime",symbol:"SPY",before:previous.market.regime,after:b.market.regime,observedAt});
-  if(b.market.pricing!==previous.market.pricing)add({kind:"pricing",symbol:"SPY",before:previous.market.pricing,after:b.market.pricing,observedAt});
-  if(b.news.status!==previous.news.status)add({kind:"news",symbol:null,before:previous.news.status,after:b.news.status,observedAt});
   for(const c of b.companies){
     const old=previous.companies.find(o=>o.symbol===c.symbol);
     if(!old)continue;
-    if(c.ranking!==old.ranking)add({kind:"ranking",symbol:c.symbol,before:old.ranking,after:c.ranking,observedAt});
-    if(c.pricing!==old.pricing)add({kind:"pricing",symbol:c.symbol,before:old.pricing,after:c.pricing,observedAt});
-    if(c.fundamentals!==old.fundamentals)add({kind:"fundamentals",symbol:c.symbol,before:old.fundamentals,after:c.fundamentals,observedAt});
+    // Research score eligible <-> insufficient flips with data coverage on every run; only a score paused for an event review is worth an alert.
+    if(c.ranking!==old.ranking&&(c.ranking==="under-review"||old.ranking==="under-review"))add({kind:"ranking",symbol:c.symbol,before:old.ranking,after:c.ranking,observedAt});
+    // shortcut: no alerts for price-history or financial-evidence availability (Unavailable/Partial/Available); it flips with data loading, not with the company.
   }
   if(previous.news.status==="ok"&&b.news.status==="ok"){
     b.news.seen=bounded([...new Set([...b.news.seen,...previous.news.seen])],MAX_SEEN);

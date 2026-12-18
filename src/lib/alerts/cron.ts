@@ -58,7 +58,7 @@ export async function runAlerts(now:Date,env:Env,binding:Binding|undefined,fetch
   const blocked=quiet(now,settings)||!settings.telegram||!telegramConfigured(env);
   const reason=quiet(now,settings)?"not pushed: quiet hours":!settings.telegram?"not pushed: channel disabled":"not pushed: Telegram not set up";
   for(let i=0;i<15;i++){
-   const claim=await engineRpc(env,"claim",{limit:settings.dailyLimit,quiet:blocked,reason},counted) as (AlertRow&{id:string})|null;
+   const claim=await engineRpc(env,"claim",{limit:Math.min(settings.dailyLimit,5),quiet:blocked,reason},counted) as (AlertRow&{id:string})|null;
    if(!claim)break;
    const result=await sendTelegram(claim,env,counted);
    if(result==="Sent")await notificationRpc(env,"telegram-delivered",{p_id:claim.id},counted);
@@ -66,7 +66,7 @@ export async function runAlerts(now:Date,env:Env,binding:Binding|undefined,fetch
   }
   if(pushConfiguration(env)){
    for(let i=0;i<15;i++){
-    const claim=await engineRpc(env,"claim",{limit:settings.dailyLimit,quiet:quiet(now,settings)||!settings.phonePush},counted,"radar_notification_push_claim") as (AlertRow&{id:string;created_at:string})|null;
+    const claim=await engineRpc(env,"claim",{limit:Math.min(settings.dailyLimit,5),quiet:quiet(now,settings)||!settings.phonePush},counted,"radar_notification_push_claim") as (AlertRow&{id:string;created_at:string})|null;
     if(!claim)break;
     const status=await sendAlertPush(claim,{env,fetcher:counted});
     await engineRpc(env,"result",{id:claim.id,status:status.toLowerCase()},counted,"radar_notification_push_claim");
