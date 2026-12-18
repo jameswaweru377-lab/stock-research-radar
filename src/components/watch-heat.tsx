@@ -23,8 +23,7 @@ export function WatchHeat({ stocks, height = 460, phoneHeight = 760, width = 134
     const { symbol, name, quote, closes, label } = stock, big = size(wide[i]) !== "s";
     return <Link key={symbol} role="listitem" prefetch={false} href={"/stocks/" + encodeURIComponent(symbol)} title={`${name ? shortCompanyName(name) : symbol}, ${pct(quote?.changePercent)}`}
       data-kind={palette[i % palette.length]} data-size={size(wide[i])} data-phone={size(tall[i])} className={map.box} style={place(wide[i], tall[i], W, H, w, h)}>
-      <span>{big && name ? shortCompanyName(name) : symbol}</span><b className={styles.move} data-dir={Math.sign(quote?.changePercent ?? 0)}>{pct(quote?.changePercent)}</b>
-      {label && <span className={styles.label}>{label}</span>}
+      <span>{big && name ? shortCompanyName(name) : symbol}</span><span className={styles.mid}><b className={styles.move} data-dir={Math.sign(quote?.changePercent ?? 0)}>{pct(quote?.changePercent)}</b>{label && <span className={styles.label}>{label}</span>}</span>
       {closes && closes.length > 1 && <span className={styles.line}><AreaLine values={closes} height={64} label={`${symbol} closing prices`}/></span>}
     </Link>;
   })}</div>;
