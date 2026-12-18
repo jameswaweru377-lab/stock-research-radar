@@ -33,7 +33,7 @@ it("leaves out companies too small for the list unless asked",()=>{
  const view=rankedPage(rows,parseRankedQuery({}));
  expect(view.rows.map(r=>r.symbol)).toEqual(["A"]);
  expect(view.smaller).toBe(1);
- expect(rankedPage(rows,parseRankedQuery({all:"1"})).rows.map(r=>[r.symbol,r.position])).toEqual([["A",1],["B",2]]);
+ expect(rankedPage(rows,parseRankedQuery({all:"1"})).rows.map(r=>[r.symbol,r.position])).toEqual([["B",2],["A",1]]); // sorted by score, # keeps list order
 });
 
 it("shortens petroleum only for display, without changing the source classification",()=>{expect(rankedIndustryLabel("Petroleum and Natural Gas")).toBe("Petroleum and Gas");for(const name of ["Electronic Equipment","Medical Equipment","Construction Materials","Construction"])expect(rankedIndustryLabel(name)).toBe(name);});
