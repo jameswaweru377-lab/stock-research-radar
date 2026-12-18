@@ -80,3 +80,11 @@
 @media (max-width: 38rem) {
   .noticeMeta time { margin-inline-start: 0; }
 }
+
+.noticeMeta time { margin-inline-start: auto; }
+.menuWrap { position: relative; }
+.kebab { width: 2rem; height: 2rem; border-radius: 999px; font-size: 20px; line-height: 1; color: var(--sub); }
+.kebab:hover,.kebab[aria-expanded="true"] { background: var(--panel); color: var(--ink); }
+.menu { position: absolute; right: 0; top: 2.2rem; z-index: 5; display: grid; min-width: 11rem; padding: .35rem; border-radius: 18px; background: var(--panel); box-shadow: 0 8px 28px #0006; }
+.menu button { text-align: left; padding: .55rem .75rem; border-radius: 12px; font-size: 14px; font-weight: 600; }
+.menu button:hover { background: var(--bg); }
