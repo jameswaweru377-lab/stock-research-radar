@@ -5,12 +5,10 @@ import { indicatorArt } from "../lib/market/indicator-art";
 
 export type ChartStudy = { id: string; active: boolean; toggle: () => void };
 
-type Section = "box" | "candles" | "patterns" | "strategy";
+type Section = "box" | "candles";
 const sections: { id: Section; title: string; note: string }[] = [
   { id: "box", title: "In their own box", note: "Above and below the candles" },
   { id: "candles", title: "On the candles", note: "The line on your chart has the same colour as its picture" },
-  { id: "patterns", title: "Patterns", note: "Drawing only. In our tests they did no better than chance." },
-  { id: "strategy", title: "Strategy", note: "Model results" },
 ];
 
 // colour = the colour of the line or bars on the chart; ink = same colour as text on the card's dark face
@@ -25,10 +23,6 @@ export const studyCatalog: Record<string, { name: string; tag: string; note: str
   ema50: { name: "Slow average", tag: "EMA 50", note: "Shows the longer direction", color: "#ff8f5a", section: "candles" },
   bollinger: { name: "Usual range", tag: "Bollinger 20, 2", note: "Outside the band is unusual", color: "#4fd6c8", section: "candles" },
   levels: { name: "Key levels", tag: "Levels", note: "Earlier highs, lows and the last close", color: "#ff9ec7", section: "candles" },
-  smc: { name: "Structure", tag: "BoS, CHoCH", note: "Breaks of earlier highs and lows", color: "#b59bff", section: "patterns" },
-  hunt: { name: "Liquidity hunt", tag: "Sweep and reclaim", note: "A dip under a low that snaps back", color: "#5cbcf5", section: "patterns" },
-  patterns: { name: "Candle shapes", tag: "Candlestick patterns", note: "Hammers, dojis and others", color: "#ffbe0b", section: "patterns" },
-  htfcisd: { name: "Sweep CISD", tag: "HTF Sweep + CISD", note: "Entry, stop and price targets", color: "#ff9ec7", section: "strategy" },
 };
 
 function Picture({ id }: { id: string }) {
