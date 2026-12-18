@@ -14,7 +14,7 @@ it("rejects unknown tests, other origins and a missing token", async () => {
 });
 
 it("refuses while another test is running, and names it", async () => {
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => url.includes("research-costs.yml") ? runs("in_progress", null) : runs("completed", "success")));
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => url.includes("research-ranked-v3.yml") ? runs("in_progress", null) : runs("completed", "success")));
   const r = await POST(post({ name: "Small-stock jumps" }));
   expect(r.status).toBe(409);
   expect((await r.json()).error).toMatch(/Ranked list vs SPY, after costs/);
