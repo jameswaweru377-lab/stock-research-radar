@@ -14,6 +14,11 @@ export const FORWARD_GROUPS:{name:string;kind:BusinessKind;symbols:string[]}[]=[
  {name:"Industry",kind:"make",symbols:["CAT"]},
 ];
 export const FORWARD_SYMBOLS=FORWARD_GROUPS.flatMap(g=>g.symbols);
+/** Added on 18 Dec after a big one-day jump, so they are kept out of every total (picking winners afterwards flatters the result). */
+export const EXTRA_GROUP:{name:string;kind:BusinessKind;symbols:string[]}={name:"Added after a big jump (not in the totals)",kind:"tech",symbols:["ISSC","RXT"]};
+export const EXTRA_SYMBOLS=EXTRA_GROUP.symbols;
+/** The 25 starting stocks plus any extra that has been added to the saved state. */
+export const tracked=(state:ForwardState)=>[...FORWARD_SYMBOLS,...EXTRA_SYMBOLS.filter(s=>state.bars[s])];
 export const START_CAPITAL=10_000,COST_BPS=15,WARMUP_BARS=200;
 export type FBar=[string,number,number,number,number];
 /** bars hold the 200 warm-up days up to and including startDate, then every later day, oldest first. */
@@ -35,7 +40,7 @@ export function launchState(raw:Record<string,FBar[]>,now:Date):ForwardState{
 // shortcut: a gap over 50% is treated as a possible split, not trusted; upgrade to a real split feed if one stock pauses.
 export function appendBars(state:ForwardState,raw:Record<string,FBar[]>,today:string){
  const added:Record<string,FBar[]>={};
- for(const s of FORWARD_SYMBOLS){
+ for(const s of tracked(state)){
   if(state.paused[s])continue;
   const mine=state.bars[s];
   for(const b of (raw[s]??[]).filter(x=>x[0]>mine.at(-1)![0]&&x[0]<today).sort((a,c)=>a[0].localeCompare(c[0]))){
@@ -58,14 +63,14 @@ export function buildReport(state:ForwardState){
  const equity:Record<"hold"|"grok"|"gemini",Map<string,number>>={hold:new Map(),grok:new Map(),gemini:new Map()};
  const curves:Record<string,Record<"hold"|"grok"|"gemini",StrategyResult["equity"]>>={};
  const rows=new Map<string,ForwardRow>();
- for(const s of FORWARD_SYMBOLS){
+ for(const s of tracked(state)){
   const days=state.bars[s].length-WARMUP_BARS,paused=state.paused[s];
   if(days<1){rows.set(s,{symbol:s,paused,days:0,hold:null,grok:null,gemini:null});continue;}
   const b=toBars(state.bars[s]),h=buyAndHold("asset-hold",s+" hold",b,COST_BPS,1),g=grokTrend(b,COST_BPS,s,1),m=geminiDip(b,COST_BPS,s,1);
   curves[s]={hold:h.equity,grok:g.equity,gemini:m.equity};
   rows.set(s,{symbol:s,paused,days,hold:side(h,1),grok:side(g,3),gemini:side(m,1)});
  }
- const dates=[...new Set(Object.values(curves).flatMap(c=>c.hold.map(p=>p.date)))].sort();
+ const dates=[...new Set(FORWARD_SYMBOLS.flatMap(s=>curves[s]?.hold.map(p=>p.date)??[]))].sort();
  const curve={dates,hold:[] as number[],grok:[] as number[],gemini:[] as number[]};
  for(const k of ["hold","grok","gemini"] as const){
   const last:Record<string,number>={};
@@ -75,13 +80,13 @@ export function buildReport(state:ForwardState){
    curve[k].push(total);
   }
  }
- const started=[...rows.values()].filter(r=>r.hold);
+ const started=[...rows.values()].filter(r=>r.hold&&FORWARD_SYMBOLS.includes(r.symbol));
  const totals=Object.fromEntries((["hold","grok","gemini"] as const).map(k=>{
   const value=FORWARD_SYMBOLS.reduce((t,s)=>t+(rows.get(s)![k]?.value??START_CAPITAL),0),start=FORWARD_SYMBOLS.length*START_CAPITAL;
   return [k,{value,start,returnPct:(value/start-1)*100,profitable:started.filter(r=>r[k]!.value>START_CAPITAL).length,beatHold:k==="hold"?null:started.filter(r=>r[k]!.value>r.hold!.value).length,trades:started.reduce((t,r)=>t+r[k]!.trades,0)}];
  })) as Record<"hold"|"grok"|"gemini",{value:number;start:number;returnPct:number;profitable:number;beatHold:number|null;trades:number}>;
  return {startDate:state.startDate,launchedAt:state.launchedAt,lastDate:dates.at(-1)??state.startDate,days:Math.max(0,...started.map(r=>r.days)),capitalPerStock:START_CAPITAL,costBps:COST_BPS,stocks:FORWARD_SYMBOLS.length,tested:started.length,
-  groups:FORWARD_GROUPS.map(g=>({name:g.name,kind:g.kind,rows:g.symbols.map(s=>rows.get(s)!)})),totals,curve};
+  groups:[...FORWARD_GROUPS,...(EXTRA_SYMBOLS.some(s=>rows.has(s))?[EXTRA_GROUP]:[])].map(g=>({name:g.name,kind:g.kind,rows:g.symbols.filter(s=>rows.has(s)).map(s=>rows.get(s)!)})),totals,curve};
 }
 export type ForwardReport=ReturnType<typeof buildReport>;
 
@@ -90,7 +95,7 @@ export type PendingOrder={symbol:string;rule:"grok"|"gemini";side:"buy"|"sell";s
 /** What each rule will do at the next open, found by adding one flat pretend day and reading the trades it makes. Weekends only; a market holiday just shows the same orders a day later. */
 export function pendingOrders(state:ForwardState):{date:string;items:PendingOrder[]}{
  const items:PendingOrder[]=[];let date=nextDay(state.startDate);
- for(const s of FORWARD_SYMBOLS){
+ for(const s of tracked(state)){
   if(state.paused[s])continue;
   const bars=state.bars[s],last=bars.at(-1)!;date=nextDay(last[0]);
   const b=toBars([...bars,[date,last[4],last[4],last[4],last[4]]]);
