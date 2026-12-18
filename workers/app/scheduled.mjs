@@ -1,4 +1,5 @@
 import {defaultWorkflow,parseWorkflowPolicy,dueWorkflowJobs,workflowCommand,processingOrigin,processingPath,workflowOrigin} from "../../src/lib/studio/research-workflow.ts";
+import {recordBeat} from "../../src/lib/job-heartbeat.ts";
 import {momentumScanSlot} from "../../src/lib/market/momentum-scan-slot.ts";
 
 // Restore the existing documented coordinator, using the scoped report token.
@@ -61,4 +62,12 @@ export async function dailyForwardMovers(controller,env){
  if(controller.cron!=="*/15 * * * *"||!env.WORKER_SELF_REFERENCE||!/^[a-f0-9]{64}$/.test(env.RADAR_STUDIO_REPORT_TOKEN??"")||slot===null)return {status:"skipped"};
  const response=await env.WORKER_SELF_REFERENCE.fetch("https://stock-research-radar.jameswaweru377.workers.dev/api/market/forward-movers"+(slot==="update"?"":slot),{method:"POST",headers:{Authorization:"Bearer "+env.RADAR_STUDIO_REPORT_TOKEN},signal:AbortSignal.timeout(120000)});
  return {status:response.ok?"requested":"failed",http:response.status};
+}
+
+// Writes a heartbeat after a job really ran (skipped ticks write nothing) so the Tools page can show Online.
+export async function withBeat(env,job,run){
+ let result;
+ try{result=await run();}catch(error){await recordBeat(env.RESEARCH_ARCHIVE,job,false);throw error;}
+ if(result&&result.status!=="skipped")await recordBeat(env.RESEARCH_ARCHIVE,job,result.status!=="failed");
+ return result;
 }

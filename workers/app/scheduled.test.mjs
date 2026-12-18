@@ -64,3 +64,15 @@ it("picks the day's movers at 20:45 UTC and only updates at 07:00 and 13:00 UTC"
  expect(fetch.mock.calls[1][0]).toMatch(/forward-movers$/);
  expect((await dailyForwardMovers(at("2026-12-18T07:00:00Z"),{WORKER_SELF_REFERENCE:{fetch}})).status).toBe("skipped");
 });
+
+import {withBeat} from "./scheduled.mjs";
+it("writes a heartbeat only when a job really ran, and a failure beat when it throws",async()=>{
+ const put=vi.fn(async()=>{});const env={RESEARCH_ARCHIVE:{put}};
+ await withBeat(env,"scores",async()=>({status:"skipped"}));
+ await withBeat(env,"alerts",async()=>null);
+ expect(put).not.toHaveBeenCalled();
+ await withBeat(env,"scores",async()=>({status:"requested"}));
+ expect(JSON.parse(put.mock.calls[0][1]).ok).toBe(true);
+ await expect(withBeat(env,"paper",async()=>{throw Error("boom");})).rejects.toThrow("boom");
+ expect(JSON.parse(put.mock.calls[1][1]).ok).toBe(false);
+});

@@ -24,7 +24,7 @@ export function MarketDiscovery({ result, page = 1 }: { result: MarketDiscoveryR
     <section className="panel p-5 space-y-3" aria-labelledby="discovery-coverage">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="discovery-coverage" className="font-semibold text-lg">Automation summary · Daily coverage</h2>
-        <span className="badge" data-status={result.status === "partial" ? "delayed" : result.status}>{result.status === "ok" ? "Comparable coverage" : result.status === "partial" ? "Partial coverage" : "Unavailable"}</span>
+        <span className="badge" data-status={result.status === "partial" ? "delayed" : result.status}>{result.status === "ok" ? "Comparable coverage" : result.status === "partial" ? `Partial · ${count(coverage.aligned)} of ${count(coverage.aligned + coverage.unavailable)} priced` : "Unavailable"}</span>
       </div>
       <dl className="studio-stat-grid">
         {stats.map(({label, value}) => <div key={label}>
