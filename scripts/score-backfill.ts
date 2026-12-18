@@ -6,7 +6,7 @@ import longHistory from "../src/data/long-history.json";
 import { researchProfiles } from "../src/lib/data/seed";
 import { createSecClient } from "../src/lib/sec/client";
 import { findSecTicker, normalizeCik } from "../src/lib/sec/normalize";
-import { BACKFILL_MODEL, BACKFILL_PRICE_SOURCE, monthEndSessions, scoreSession, type BackfillProfile } from "../src/lib/studio/score-backfill";
+import { BACKFILL_MODEL, BACKFILL_PRICE_SOURCE, mergeCompanyFacts, monthEndSessions, scoreSession, type BackfillProfile } from "../src/lib/studio/score-backfill";
 import { backfillOutcomes, summarizeBackfill, type BackfillFile } from "../src/lib/studio/score-backfill-audit";
 import type { DailyBar } from "../src/lib/studio/performance";
 import type { SecCompanyFactsPayload } from "../src/lib/sec/types";
@@ -20,6 +20,8 @@ const extra: BackfillProfile[] = [
   { symbol: "AVGO", name: "Broadcom", sector: "Technology", industry: "Semiconductors" },
   { symbol: "JNJ", name: "Johnson & Johnson", sector: "Healthcare", industry: "Pharmaceuticals" },
 ];
+// Old SEC numbers for companies that changed registrant. Exxon Mobil Corp (34088) became ExxonMobil Holdings on 1 July 2026.
+const predecessors: Record<string, string> = { XOM: "0000034088" };
 const raw = (longHistory as { bars: Record<string, [string, number, number, number, number][]> }).bars;
 const bars: Record<string, DailyBar[]> = Object.fromEntries(Object.entries(raw).map(([s, rows]) =>
   [s, rows.map(([date, open, high, low, close]) => ({ date, open, high, low, close, volume: 0 }))]));
@@ -43,6 +45,8 @@ for (const s of symbols) {
   if (!cik) { console.warn("No CIK for", s); continue; }
   facts[s] = await client.getCompanyFacts(cik);
   console.log("SEC facts", s, cik);
+  const old = predecessors[s];
+  if (old) { await sleep(500); facts[s] = mergeCompanyFacts(facts[s], await client.getCompanyFacts(old)); console.log("SEC facts", s, "predecessor", old); }
 }
 
 const spy = bars.SPY;
@@ -54,4 +58,12 @@ const file: BackfillFile = {
 const summary = summarizeBackfill(file);
 if (!summary) throw Error("Backfill file failed its own validation");
 writeFileSync(out, JSON.stringify(file));
+const why: Record<string, Record<string, number>> = {};
+for (const { companies } of sessions) for (const c of companies) {
+  const row = why[c.symbol] ??= { scored: 0 };
+  if (c.score !== null) row.scored++;
+  else for (const m of c.missing?.length ? c.missing : [c.status]) row[m] = (row[m] ?? 0) + 1;
+}
+console.log("Per stock (scored months, and how often each input was missing):");
+for (const [symbol, row] of Object.entries(why)) console.log(symbol, JSON.stringify(row));
 console.log(JSON.stringify({ ...summary, horizons: summary.horizons.map(h => ({ sessions: h.sessions, count: h.count, coverageMet: h.coverageMet, bands: h.bands.map(b => b.count) })) }, null, 1));
