@@ -1,5 +1,5 @@
 import {expect,it,vi} from "vitest";
-import {encodeSnapshot,publishSnapshot,readSnapshot,upgradeSnapshotIndex,repairSnapshotAssociations,type SnapshotBucket} from "./store";
+import {encodeSnapshot,publishSnapshot,readSnapshot,snapshotIndexVersion,upgradeSnapshotIndex,repairSnapshotAssociations,type SnapshotBucket} from "./store";
 import {buildSnapshot} from "./snapshot";
 import type {SnapshotMeta,SnapshotRow} from "../../src/lib/market/listing-snapshot";
 import {gzipSync,gunzipSync} from "node:zlib";
@@ -19,6 +19,23 @@ it("serves 30-ranked rows, paginates 13,270 listings, and searches globally usin
  const search=await readSnapshot(f.bucket,new URLSearchParams({q:"X13269"}));expect(search&&"rows" in search&&search.rows[0].symbol).toBe("X13269");
  const screen=await readSnapshot(f.bucket,new URLSearchParams({mode:"history",list:"gainers",q:"X13269"}));expect(screen&&"table" in screen&&screen.table.rows[0].symbol).toBe("X13269");
  console.info(JSON.stringify({fixtureRows:meta.total,objectBytes:f.bytes(),pageReads,msPerPage:elapsed/pageReads,bytesPerPage:transferred/pageReads,providerRequests:0}));
+});
+it("stores the catalog in chunks, so no single unpack grows with the number of listings",()=>{
+ const encoded=encodeSnapshot(meta,rows),n=Number(encoded.metadata.indexBytes);
+ const index=JSON.parse(gunzipSync(encoded.bytes.subarray(0,n)).toString("utf8"));
+ expect(index.all).toHaveLength(Math.ceil(meta.total/2000));
+ expect(Math.max(...index.all.map(([,length]:[number,number])=>length))).toBeLessThan(encoded.bytes.length/3);
+});
+it("still reads a generation that kept the catalog as one block, and rewrites it in chunks",async()=>{
+ const encoded=encodeSnapshot(meta,rows),n=Number(encoded.metadata.indexBytes),data=encoded.bytes.subarray(n);
+ const index=JSON.parse(gunzipSync(encoded.bytes.subarray(0,n)).toString("utf8")),block=gzipSync(JSON.stringify(rows));
+ const legacyIndex=gzipSync(JSON.stringify({...index,all:[data.length,block.length]}));
+ const f=bucketFixture({bytes:Buffer.concat([legacyIndex,data,block]),metadata:{...encoded.metadata,indexBytes:String(legacyIndex.length),indexVersion:"4"}});
+ const search=await readSnapshot(f.bucket,new URLSearchParams({q:"X13269"}));
+ expect(search&&"rows" in search&&search.rows[0].symbol).toBe("X13269");
+ expect(await upgradeSnapshotIndex(f.bucket,f.head())).toMatchObject({stored:true});
+ const again=await readSnapshot(f.bucket,new URLSearchParams({q:"X13269",by:"change",dir:"asc"}));
+ expect(again&&"rows" in again&&again.rows[0].symbol).toBe("X13269");
 });
 it("applies your own screener filters from the link, and leaves rows without the figure out",async()=>{
  const f=bucketFixture();
@@ -59,7 +76,7 @@ it("upgrades the already-published v1 snapshot atomically without calling any pr
  const before=await readSnapshot(f.bucket,new URLSearchParams({page:"1"}));
  const upgraded=await upgradeSnapshotIndex(f.bucket,f.head());
  expect(upgraded).toMatchObject({stored:true,meta:{session:meta.session,generatedAt:meta.generatedAt}});
- expect(f.head().customMetadata?.indexVersion).toBe("4");
+ expect(f.head().customMetadata?.indexVersion).toBe(snapshotIndexVersion);
  expect(await readSnapshot(f.bucket,new URLSearchParams({page:"1"}))).toEqual(before);
  expect(await readSnapshot(f.bucket,new URLSearchParams({peer:"X0"}))).toMatchObject({rows:[{symbol:"X0",session:{close:100}}]});
 });
