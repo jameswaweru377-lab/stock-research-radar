@@ -5,14 +5,16 @@ Frozen tests re-run on a schedule, because new days and months keep arriving:
 
 | Test | Runs |
 |---|---|
-| Small-stock jumps, liquidity marks | weekly (Sundays) |
-| Momentum leaders, switch, minimum gain | monthly, 4th |
+| Small-stock jumps, liquidity marks, new 52-week highs | weekly (Sundays) |
+| Momentum switch, minimum gain (gives the Momentum leaders card its new months) | monthly, 4th |
 | Trading costs, sell after bad results, Ranked market switch | monthly, 5th |
 | Ranked v3 | monthly, 6th |
-| New 52-week highs, insider cluster buys, big good results day, Ranked calm vs stressed | **Queued: rules written, test code not built yet.** Planned weekly (Sundays) / monthly 7th–9th |
+| Insider cluster buys, big good results day, Ranked calm vs stressed | monthly, 7th, 8th, 9th |
 | Ranked quality rank and forward check (`ewom-monthly`) | monthly, 3rd |
 
 Prices arrive once a day, so running a test every hour would return the same numbers. Weekly or monthly matches how fast new evidence arrives, and keeps the shared Alpaca limit free for the live site.
+
+Every test's forward period ends at the newest month (or day) whose results are complete, so each run adds what arrived since the last one. The original Momentum backtest (2021–2025 only) stays manual.
 
 ## What "learning" means here
 The rules never change between runs. What grows is the evidence: each run adds the newest days or months to the forward period, so the t-value moves toward a clear yes or no. This is the only kind of learning that does not fool us.

@@ -10,7 +10,7 @@ export const verdictLabels: Record<Verdict, string> = {
   weak: "Weak or unproven",
   none: "No edge found",
   "fell-back": "Worked the other way",
-  queued: "Not tested yet",
+  queued: "No result yet",
 };
 
 export const trackRecord: TrackRecordRow[] = [
@@ -40,17 +40,17 @@ export const trackRecord: TrackRecordRow[] = [
     result: "No, it falls back. Next day −1.8% against similar stocks, 20 days later −8.7% (2022–2025); the same in 2026. The bigger the jump, the bigger the fall.",
     verdict: "fell-back", sure: "High: repeated in all three periods", usedOnSite: "Warning on Movers", next: "None scheduled." },
   { name: "Insider cluster buys", question: "When three or more insiders buy their own company's shares within 30 days, does the stock beat the average stock?",
-    result: "Rule written down on 18 Dec 2026 in docs/INSIDER_CLUSTER_BUYS_PREREGISTRATION.md. Not run yet, so there is no result.",
-    verdict: "queued", sure: "None yet", usedOnSite: "Not used", next: "Test code still to be built; then monthly." },
+    result: "Rule written down on 18 Dec 2026 in docs/INSIDER_CLUSTER_BUYS_PREREGISTRATION.md. Test code is in place and scheduled; no run has finished yet, so there is no result.",
+    verdict: "queued", sure: "None yet", usedOnSite: "Not used", next: "First scheduled run, then monthly." },
   { name: "After a big good results day", question: "After a $2B+ company jumps 10% or more on results day, does it keep beating SPY for the next 20 trading days?",
-    result: "Rule written down on 18 Dec 2026 in docs/POST_EARNINGS_DRIFT_PREREGISTRATION.md. Not run yet, so there is no result.",
-    verdict: "queued", sure: "None yet", usedOnSite: "Not used", next: "Test code still to be built; then monthly." },
+    result: "Rule written down on 18 Dec 2026 in docs/POST_EARNINGS_DRIFT_PREREGISTRATION.md. Test code is in place and scheduled; no run has finished yet, so there is no result.",
+    verdict: "queued", sure: "None yet", usedOnSite: "Not used", next: "First scheduled run, then monthly." },
   { name: "New 52-week highs", question: "Do $2B+ stocks that close at a new 52-week high beat the average stock over the next 20 trading days?",
-    result: "Rule written down on 18 Dec 2026 in docs/NEW_52_WEEK_HIGHS_PREREGISTRATION.md. Not run yet, so there is no result.",
-    verdict: "queued", sure: "None yet", usedOnSite: "Not used", next: "Test code still to be built; then weekly." },
+    result: "Rule written down on 18 Dec 2026 in docs/NEW_52_WEEK_HIGHS_PREREGISTRATION.md. Test code is in place and scheduled; no run has finished yet, so there is no result.",
+    verdict: "queued", sure: "None yet", usedOnSite: "Not used", next: "First scheduled run (Sunday), then weekly." },
   { name: "Ranked in calm and stressed markets", question: "Does the Ranked top 10% beat the average stock in both calm and stressed markets?",
-    result: "Rule written down on 18 Dec 2026 in docs/RANKED_CALM_VS_STRESSED_PREREGISTRATION.md. Not run yet, so there is no result.",
-    verdict: "queued", sure: "None yet", usedOnSite: "Not used", next: "Test code still to be built; then monthly." },
+    result: "Rule written down on 18 Dec 2026 in docs/RANKED_CALM_VS_STRESSED_PREREGISTRATION.md. Test code is in place and scheduled; no run has finished yet, so there is no result.",
+    verdict: "queued", sure: "None yet", usedOnSite: "Not used", next: "First scheduled run, then monthly." },
 ];
 
 export const trackRecordNotes = [

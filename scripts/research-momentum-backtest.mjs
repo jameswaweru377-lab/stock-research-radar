@@ -16,7 +16,10 @@ import {buildQuality,parseFrame,parseTickers,recentQuarters} from "../src/lib/ma
 const THRESHOLD_MODE = process.argv.includes("--thresholds"), COST_MODE = process.argv.includes("--costs") || process.argv.includes("--regime"), REGIME_MODE = process.argv.includes("--regime"), HUNTER_MODE = process.argv.includes("--hunter"), EXTENDED = THRESHOLD_MODE || COST_MODE || HUNTER_MODE;
 // --thresholds: pre-registered comparison of minimum 12-month gains (docs/MOMENTUM_MIN_GAIN_PREREGISTRATION.md),
 // adding the forward months Dec 2025 - Oct 2026 that no momentum test has used.
-const START = "2020-11-01", END = EXTENDED ? new Date(Date.now() - 86400000).toISOString().slice(0, 10) : "2025-12-31", FIRST_REBALANCE = "2021-12", LAST_REBALANCE = EXTENDED ? "2026-10" : "2025-11";
+// Forward months grow with every scheduled run: the last month-end whose next month is complete (docs/CONTINUOUS_RESEARCH.md).
+const LAST_COMPLETE = (d => (d.setUTCDate(0), d.toISOString().slice(0, 7)))(new Date());
+const prevMonth = k => { const i = +k.slice(0, 4) * 12 + +k.slice(5, 7) - 2; return `${Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, "0")}`; };
+const START = "2020-11-01", END = EXTENDED ? new Date(Date.now() - 86400000).toISOString().slice(0, 10) : "2025-12-31", FIRST_REBALANCE = "2021-12", LAST_REBALANCE = EXTENDED ? prevMonth(LAST_COMPLETE) : "2025-11";
 export const THRESHOLDS = [0.15, 0.25, 0.30, 0.40], TEST_LAST = "2025-11", FORWARD_FIRST = "2025-12";
 const TOP = 20, JUMP_SHARE = 0.4, DRAWS = 20000, BLOCK = 3, SEED = 10122026, MIN_PRICE = 5, MIN_DOLLARS = 10_000_000;
 const SYMBOL = /^[A-Z]{1,5}(\.[A-Z])?$/;
@@ -204,7 +207,7 @@ export function simulateSwitch(monthly, mode) {
   return out;
 }
 export function switchReport(monthly) {
-  const periods = {test: ["2021-12", "2025-11"], forward: ["2025-12", "2026-10"]}, modes = ["always", "spy", "cash"], summary = {};
+  const periods = {test: ["2021-12", "2025-11"], forward: ["2025-12", LAST_REBALANCE]}, modes = ["always", "spy", "cash"], summary = {};
   const c = xs => xs.reduce((v, x) => v * (1 + x), 1) - 1;
   for (const m of modes) {
     const sim = simulateSwitch(monthly, m); summary[m] = {};
@@ -244,7 +247,7 @@ export function hunterSignals(s, len = 5, firstOnly = false) {
   return out;
 }
 export function hunterReport(dates, series) {
-  const H = [5, 10, 20], ROUND_TRIP = 0.005, periods = {test: ["2022-01-01", "2025-11-30"], forward: ["2025-12-01", "2026-11-30"]};
+  const H = [5, 10, 20], ROUND_TRIP = 0.005, periods = {test: ["2022-01-01", "2025-11-30"], forward: ["2025-12-01", END]};
   const fwd = (s, i, h) => { let e = -1, x = -1, n = 0; for (let k = i + 1; k < s.c.length; k++) { if (!(s.c[k] > 0)) continue; n++; if (n === 1) e = k; if (n === h) { x = k; break; } } return e >= 0 && x >= 0 && s.o[e] > 0 ? s.c[x] / s.o[e] - 1 : null; };
   const eligible = (s, i) => { if (!(s.c[i] >= 5)) return false; let d = 0, n = 0; for (let k = i; k > i - 20 && k >= 0; k--) if (s.c[k] > 0) { d += s.c[k] * s.v[k]; n++; } return n >= 15 && d / n >= 10e6; };
   // Baseline: average forward return of all eligible stocks entered on the same day (sampled every stock-day).
@@ -276,7 +279,7 @@ export function hunterReport(dates, series) {
 }
 
 export function costReport(monthly) {
-  const periods = {test: ["2021-12", "2025-11"], forward: ["2025-12", "2026-10"]}, variants = ["monthly", "buffer", "quarterly"], summary = {};
+  const periods = {test: ["2021-12", "2025-11"], forward: ["2025-12", LAST_REBALANCE]}, variants = ["monthly", "buffer", "quarterly"], summary = {};
   for (const v of variants) {
     const sim = simulateCosts(monthly, v); summary[v] = {};
     for (const [name, [a, b]] of Object.entries(periods)) {

@@ -23,7 +23,8 @@ it("works out the next run", () => {
   expect(nextRun(weekly, d("2026-12-19T12:00:00Z"))?.toISOString()).toBe("2026-12-20T01:17:00.000Z");
   expect(nextRun(weekly, d("2026-12-20T02:00:00Z"))?.toISOString()).toBe("2026-12-27T01:17:00.000Z");
   expect(nextRun(monthly, d("2026-12-19T12:00:00Z"))?.toISOString()).toBe("2027-01-05T07:17:00.000Z");
-  expect(nextRun(runSpecs["Insider cluster buys"], d("2026-12-19T12:00:00Z"))).toBeNull();
+  expect(nextRun(runSpecs["Insider cluster buys"], d("2026-12-19T12:00:00Z"))?.toISOString()).toBe("2027-01-07T01:17:00.000Z");
+  expect(nextRun({ workflow: null, every: null, hour: 0, minute: 0 }, d("2026-12-19T12:00:00Z"))).toBeNull();
 });
 
 it("blocks a manual run only when it would repeat the same data", () => {
@@ -33,5 +34,5 @@ it("blocks a manual run only when it would repeat the same data", () => {
   expect(manualBlock(weekly, d("2026-12-13T07:00:00Z"), d("2026-12-19T12:00:00Z"))).toMatch(/this week/);
   expect(manualBlock(weekly, d("2026-12-13T07:00:00Z"), d("2026-12-20T12:00:00Z"))).toBeNull();
   expect(manualBlock(monthly, null, d("2026-12-19T12:00:00Z"))).toBeNull();
-  expect(manualBlock(runSpecs["New 52-week highs"], null, d("2026-12-19T12:00:00Z"))).toMatch(/No test code/);
+  expect(manualBlock({ workflow: null, every: null, hour: 0, minute: 0 }, null, d("2026-12-19T12:00:00Z"))).toMatch(/No test code/);
 });
