@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mergeCompanyFacts, monthEndSessions, scoreSession, type BackfillProfile } from "./score-backfill";
 import { backfillOutcomes, summarizeBackfill } from "./score-backfill-audit";
+import { patchFacts } from "./score-backfill-patch";
 import type { SecCompanyFactsPayload } from "../sec/types";
 import type { DailyBar } from "./performance";
 
@@ -89,5 +90,59 @@ describe("predecessor SEC registrant", () => {
   });
   it("says which inputs were missing for an unscored month", () => {
     expect(run(payload(restatement(D))).companies[0].missing).toEqual(["pe"]);
+  });
+});
+
+describe("backfill-only gap fillers keep the as-of rule", () => {
+  const base = () => payload();
+  const usd = (f: SecCompanyFactsPayload) => (f.facts as unknown as Record<string, Record<string, { units: Record<string, Obs[]> }>>);
+  const patched = (f: SecCompanyFactsPayload) => patchFacts(f).payload;
+  const scoreOf = (f: SecCompanyFactsPayload) => run(patched(f)).companies[0];
+  const baseline = run(payload()).companies[0];
+
+  it("capital spending filed as productive assets scores like property and equipment", () => {
+    const f = base(); const g = usd(f)["us-gaap"];
+    g.PaymentsToAcquireProductiveAssets = g.PaymentsToAcquirePropertyPlantAndEquipment; delete g.PaymentsToAcquirePropertyPlantAndEquipment;
+    expect(run(f).companies[0].score).toBeNull(); // control: the live reader cannot score this
+    expect(scoreOf(f)).toEqual(baseline);
+  });
+  it("derives total liabilities from the same filing, and a later filing cannot leak in", () => {
+    const f = base(); const g = usd(f)["us-gaap"];
+    delete g.Liabilities;
+    g.LiabilitiesAndStockholdersEquity = { units: { USD: [{ end: "2020-12-31", val: 200, form: "10-K", filed: "2021-02-15" }, { end: "2021-03-31", val: 1, form: "10-Q", filed: "2021-04-30" }] } };
+    g.StockholdersEquity = { units: { USD: [{ end: "2020-12-31", val: 120, form: "10-K", filed: "2021-02-15" }, { end: "2021-03-31", val: 0, form: "10-Q", filed: "2021-04-30" }] } };
+    expect(run(f).companies[0].score).toBeNull();
+    expect(scoreOf(f)).toEqual(baseline);
+  });
+  it("does not derive liabilities from mismatched filings", () => {
+    const f = base(); const g = usd(f)["us-gaap"];
+    delete g.Liabilities;
+    g.LiabilitiesAndStockholdersEquity = { units: { USD: [{ end: "2020-12-31", val: 200, form: "10-K", filed: "2021-02-15" }] } };
+    g.StockholdersEquity = { units: { USD: [{ end: "2020-12-31", val: 120, form: "10-K", filed: "2021-02-16" }] } };
+    expect(patchFacts(f).derived).not.toContain("liabilities");
+  });
+  it("keeps the first revenue tag when two tags disagree for one filing", () => {
+    const f = base(); const g = usd(f)["us-gaap"];
+    g.RevenueFromContractWithCustomerExcludingAssessedTax = { units: { USD: [fy(2020, 120, "2021-02-15"), fy(2019, 100, "2021-02-15")] } };
+    g.Revenues = { units: { USD: [...g.Revenues.units.USD.slice(0, 1), fy(2019, 105, "2021-02-15"), fy(2020, 130, "2021-02-15")] } };
+    expect(run(f).companies[0].score).toBeNull(); // control: conflicting tags drop the period
+    expect(scoreOf(f)).toEqual(baseline);
+  });
+  it("uses diluted weighted shares when no cover-page total exists, shortest period only", () => {
+    const f = base(); delete usd(f).dei;
+    usd(f)["us-gaap"].WeightedAverageNumberOfDilutedSharesOutstanding = { units: { shares: [
+      { start: "2020-01-01", end: "2020-12-31", val: 1_000_000, form: "10-K", filed: "2021-02-15" },
+      { start: "2020-10-01", end: "2020-12-31", val: 999_000, form: "10-K", filed: "2021-02-15" },
+      { start: "2021-01-01", end: "2021-03-31", val: 5, form: "10-Q", filed: "2021-04-30" },
+    ] } };
+    expect(run(f).companies[0].score).toBeNull();
+    const out = patchFacts(f);
+    expect(out.derived).toEqual(["shares"]);
+    expect(run(out.payload).companies[0].status).toBe("researched");
+  });
+  it("leaves complete data untouched and does not change its input", () => {
+    const f = base(); const before = JSON.stringify(f);
+    expect(patchFacts(f).derived).toEqual([]);
+    expect(JSON.stringify(f)).toBe(before);
   });
 });

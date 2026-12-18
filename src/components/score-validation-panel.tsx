@@ -144,6 +144,7 @@ export function ScoreValidationPanel({result,archiveStatus,rubric=result?.rubric
   </div>;
 }
 
+const DERIVED_LABELS:Record<string,string>={capex:"capital spending filed under another tag",revenueConflict:"revenue where two tags disagreed, first tag used",liabilities:"total liabilities as liabilities-and-equity less equity",shares:"share count from weighted diluted shares"};
 /** Separate from the live audit above: its result can never change the live "Not validated" status. */
 export function ReconstructedHistory() {
   const [state,setState]=useState<{status:"unchecked"|"loading"|"empty"|"unavailable"}|{status:"stored";summary:BackfillSummary}>({status:"unchecked"});
@@ -165,6 +166,7 @@ export function ReconstructedHistory() {
     {state.status==="empty"&&<p className="muted text-sm">No reconstructed history has been saved yet.</p>}
     {state.status==="unavailable"&&<p className="muted text-sm">Reconstructed history could not be read or failed its checks.</p>}
     {state.status==="stored"&&<>
+      {Object.keys(state.summary.derivations??{}).length>0&&<p className="muted text-xs">Where a company does not file a figure under the expected name, it was worked out from the same filing: {Object.entries(DERIVED_LABELS).flatMap(([kind,label])=>{const who=Object.entries(state.summary.derivations).filter(([,k])=>k.includes(kind)).map(([symbol])=>symbol);return who.length?[`${label} (${who.join(", ")})`]:[];}).join("; ")}. Live scores do not do this.</p>}
       <p className="muted text-sm">{state.summary.sessions} month-ends, {state.summary.firstSession} to {state.summary.lastSession}. {state.summary.scored} scored, {state.summary.unscored} unscored. Built {utc(state.summary.generatedAt)}.</p>
       <div className="overflow-x-auto" role="region" aria-label="Reconstructed score outcomes by window" tabIndex={0}>
         <table className="data-table">

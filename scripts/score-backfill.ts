@@ -7,6 +7,7 @@ import { researchProfiles } from "../src/lib/data/seed";
 import { createSecClient } from "../src/lib/sec/client";
 import { findSecTicker, normalizeCik } from "../src/lib/sec/normalize";
 import { BACKFILL_MODEL, BACKFILL_PRICE_SOURCE, mergeCompanyFacts, monthEndSessions, scoreSession, type BackfillProfile } from "../src/lib/studio/score-backfill";
+import { patchFacts } from "../src/lib/studio/score-backfill-patch";
 import { backfillOutcomes, summarizeBackfill, type BackfillFile } from "../src/lib/studio/score-backfill-audit";
 import type { DailyBar } from "../src/lib/studio/performance";
 import type { SecCompanyFactsPayload } from "../src/lib/sec/types";
@@ -44,6 +45,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const client = createSecClient(agent);
 const tickers = await client.getTickers();
 const facts: Record<string, SecCompanyFactsPayload> = {};
+const derivations: Record<string, string[]> = {};
 for (const s of symbols) {
   await sleep(500);
   const cik = normalizeCik(findSecTicker(tickers, s)?.cik_str ?? "");
@@ -52,13 +54,16 @@ for (const s of symbols) {
   console.log("SEC facts", s, cik);
   const old = predecessors[s];
   if (old) { await sleep(500); facts[s] = mergeCompanyFacts(facts[s], await client.getCompanyFacts(old)); console.log("SEC facts", s, "predecessor", old); }
+  const patched = patchFacts(facts[s]);
+  facts[s] = patched.payload;
+  if (patched.derived.length) derivations[s] = patched.derived;
 }
 
 const spy = bars.SPY;
 const sessions = monthEndSessions(spy, "2019-01-01", spy.at(-1)!.date).map(d => scoreSession(d, profiles, bars, facts));
 const file: BackfillFile = {
   version: 1, model: BACKFILL_MODEL, reconstructed: true, generatedAt: new Date().toISOString(), priceSource: BACKFILL_PRICE_SOURCE,
-  sessions, outcomes: backfillOutcomes(sessions, bars),
+  sessions, derivations, outcomes: backfillOutcomes(sessions, bars),
 };
 const summary = summarizeBackfill(file);
 if (!summary) throw Error("Backfill file failed its own validation");
