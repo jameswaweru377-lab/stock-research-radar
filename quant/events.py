@@ -147,8 +147,8 @@ def event_summary(events):
     """events: [{"day", "excess"}]. Per period: event count, mean per event, and the mean and t of the monthly
     averages (Newey-West), because events in the same weeks overlap and are not independent."""
     out = {}
-    for name in EVENT_PERIODS:
-        xs = [e for e in events if period_of(e["day"]) == name]
+    for name in (*EVENT_PERIODS, "all"):  # "all" = every event since 2016 together; reported, never deciding
+        xs = [e for e in events if name == "all" or period_of(e["day"]) == name]
         by_month = {}
         for e in xs:
             by_month.setdefault(e["day"][:7], []).append(e["excess"])

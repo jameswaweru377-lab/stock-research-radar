@@ -21,7 +21,9 @@ from .phase3_universe import SUBMISSIONS_URL, alpaca_assets, download, match_ass
 # The forward period grows with every scheduled run: up to the month-end whose next month is complete.
 _LAST_COMPLETE = date.today().replace(day=1) - timedelta(days=1)
 FORWARD_LAST = p4.prev_month(f"{_LAST_COMPLETE.year:04d}-{_LAST_COMPLETE.month:02d}")
-PERIODS = {"development": ("2016-12", "2021-11"), "test": ("2021-12", "2025-11"), "forward": ("2025-12", FORWARD_LAST)}
+PERIODS = {"development": ("2016-12", "2021-11"), "test": ("2021-12", "2025-11"), "forward": ("2025-12", FORWARD_LAST),
+           # Every month together: reported next to the deciding periods, never used to decide (docs/CONTINUOUS_RESEARCH.md).
+           "all": ("2016-12", FORWARD_LAST)}
 VARIANTS = ("monthly", "buffer", "quarterly")
 
 

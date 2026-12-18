@@ -56,6 +56,7 @@ export const trackRecord: TrackRecordRow[] = [
 export const trackRecordNotes = [
   "None of these is a prediction. They describe what a fixed rule did in the past on real US data, including delisted companies.",
   "Each test was written down before it was run and run once. A failure stays recorded as a failure.",
+  "Each run also reports all years since 2016 together. That shows whether an edge is steady, but it never decides a result, because picking the window after seeing the numbers would be cheating.",
   "The months since December 2025 are the real test, because the rules were fixed before those months happened. There are only 11 of them so far.",
   "Most tests re-run on a schedule (weekly or monthly) on newly arrived data. The rules never change between runs, so each run adds evidence instead of tuning. The numbers on this page are still copied in by hand after a run.",
 ];

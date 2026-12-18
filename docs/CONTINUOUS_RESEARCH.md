@@ -16,6 +16,9 @@ Prices arrive once a day, so running a test every hour would return the same num
 
 Every test's forward period ends at the newest month (or day) whose results are complete, so each run adds what arrived since the last one. The original Momentum backtest (2021–2025 only) stays manual.
 
+## All years together
+Every run also reports **all months or events since 2016 together** (the `all` period) next to the deciding periods. It has more months, so its t-value is steadier, and it shows whether an edge is stable or lives in one stretch. It does **not** decide a verdict: choosing the window after seeing results is how a weak idea gets picked. The deciding periods stay as pre-registered. The Momentum and liquidity-marks scripts only have prices from late 2020 and are not extended yet.
+
 ## What "learning" means here
 The rules never change between runs. What grows is the evidence: each run adds the newest days or months to the forward period, so the t-value moves toward a clear yes or no. This is the only kind of learning that does not fool us.
 
