@@ -13,7 +13,7 @@ export default function TrackRecordPage() {
     <PageCover kind="money" shape="stair" title="Does any of this work?" lede={"We test our own lists and write down every result, good or bad. Updated " + trackRecordUpdated + "."}/>
     <section className="d-col record-summary" aria-label="Summary">
       <div className="record-bar" role="img" aria-label={`${counts("supported")} supported, ${counts("weak")} not proven yet, ${counts("none")} found nothing, ${counts("fell-back")} worked the other way, ${counts("queued")} not tested yet`}>{([["supported", "good"], ["weak", "shop"], ["none", "rest"], ["fell-back", "health"], ["queued", "rest"]] as const).map(([verdict, kind]) => counts(verdict) > 0 && <div key={verdict} data-kind={kind} style={{ flexGrow: counts(verdict) }}><b>{counts(verdict)}</b><span>{verdictLabels[verdict]}</span></div>)}</div>
-      <p>Ranked is the only list with real evidence behind it, and even that needs more months before we can be sure. Treat every list as a place to start research, never as advice to buy or sell.</p>
+      <p>Ranked is the only list with some evidence behind it, and even that needs more months before we can be sure. Treat every list as a place to start research, never as advice to buy or sell.</p>
     </section>
     <TrackRecordCards rows={trackRecord} labels={verdictLabels}/>
     <section className="panel p-4 space-y-2" aria-label="How to read this">
