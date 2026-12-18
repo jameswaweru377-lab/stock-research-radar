@@ -51,7 +51,7 @@ export function LongHistoryPanel(){
    <div className="overflow-x-auto"><table className="data-table"><thead><tr><th>Unseen years, by stock</th>{KEYS.map(([,label])=><th key={label}>{label}</th>)}</tr></thead><tbody>
     {report.test.rows.map(r=><tr key={r.symbol}><th>{r.symbol}</th>{KEYS.map(([k])=><td key={k}>{usd(r[k].end)} <span className="muted text-xs">({usdK(r[k].range.low)} to {usdK(r[k].range.high)}){k!=="hold"&&(r.pass[k]?" ✓ passed":" ✗ failed")}</span></td>)}</tr>)}
    </tbody></table></div>
-   <p className="muted text-xs">Calmar is annual growth divided by the largest fall from a peak. Costs {report.costBps / 100}% each way; no taxes, slippage or leverage. Rules are the originals, not tuned. The range in brackets covers 90% of 1,000 reshuffles of the rule&apos;s own daily returns; it shows how much luck was involved, not a forecast, and ignores that real markets trend. {report.source}. Only five large, well-known stocks that survived, so results look better than a random stock would.</p>
+   <p className="muted text-xs">Calmar is annual growth divided by the largest fall from a peak. Costs {report.costBps / 100}% each way; no taxes, slippage or leverage. Rules are the originals, not tuned. The range in brackets covers 90% of 1,000 reshuffles of the rule&apos;s own daily returns; it shows how much luck was involved, not a forecast, and ignores that real markets trend. {report.source}. Only large, well-known stocks and funds that still exist today, so results look better than a random stock would.</p>
   </>}
  </section>;
 }
