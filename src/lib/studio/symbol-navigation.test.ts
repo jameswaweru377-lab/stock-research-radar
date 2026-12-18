@@ -104,6 +104,7 @@ describe("every symbol link and reviewed chart exception",()=>{
   ],
   "src/components/forward-test.tsx": [
     "/stocks/",
+    "/stocks/",
     "/stocks/"
   ],
   "src/components/index-strip.tsx": [
