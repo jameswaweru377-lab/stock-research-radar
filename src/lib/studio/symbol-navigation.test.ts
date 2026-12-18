@@ -161,6 +161,9 @@ describe("every symbol link and reviewed chart exception",()=>{
   "src/components/ranked-etfs.tsx": [
     "/stocks/"
   ],
+  "src/components/ranked-podium.tsx": [
+    "/stocks/",
+  ],
   "src/components/ranked-sidebar.tsx": [
     "/chart/"
   ],
