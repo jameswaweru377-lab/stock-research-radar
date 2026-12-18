@@ -13,22 +13,32 @@ type Head={etag:string;size:number;customMetadata?:Record<string,string>};
 type Body=Head&{arrayBuffer?:()=>Promise<ArrayBuffer>};
 export interface SnapshotBucket{head(key:string):Promise<Head|null>;get(key:string,options:{range:{offset:number;length:number};onlyIf:{etagMatches:string}}):Promise<Body|null>;put(key:string,body:Uint8Array,options:{customMetadata:Record<string,string>;onlyIf:{etagMatches:string}|{etagDoesNotMatch:string}}):Promise<Head|null>}
 type Range=[number,number];
-type Index={meta:SnapshotMeta;pages:Range[];all:Range;etfs?:Range;lookup?:Range[];peers?:Record<string,Range>;industries?:Record<string,Range>;movers?:{gainers:Range;losers:Range}};
+type Index={meta:SnapshotMeta;pages:Range[];all:Range|Range[];etfs?:Range;lookup?:Range[];peers?:Record<string,Range>;industries?:Record<string,Range>;movers?:{gainers:Range;losers:Range}};
 /** Show same-industry peers only when at least this many other companies share the code. */
 export const minIndustryPeers=3;
 const shardCount=256;
-export const snapshotIndexVersion="4";
+export const snapshotIndexVersion="5";
 function shard(symbol:string){let h=2166136261;for(const c of symbol)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)%shardCount;}
 const symbolPattern=/^[A-Z][A-Z0-9.-]{0,14}$/;
 const compress=(data:unknown)=>gzipSync(JSON.stringify(data));
-const decompress=<T>(data:ArrayBuffer)=>JSON.parse(gunzipSync(new Uint8Array(data),{maxOutputLength:32*1024*1024}).toString("utf8")) as T;
+const maxJson=32*1024*1024;
+const decompress=<T>(data:ArrayBuffer,limit=maxJson)=>JSON.parse(gunzipSync(new Uint8Array(data),{maxOutputLength:limit}).toString("utf8")) as T;
+// The catalog is stored in chunks so no single unpack nears the limit as rows grow. Older generations kept
+// one block that has outgrown it; they are read once with a larger limit so the next publish can rewrite them.
+const allChunk=2000,legacyLimit=128*1024*1024;
+type Reader=<T>(range:Range,limit?:number)=>Promise<T>;
+async function readRows<T>(index:Index,read:Reader,project:(row:SnapshotRow)=>T):Promise<T[]>{
+ const chunked=Array.isArray(index.all[0]),ranges=chunked?index.all as Range[]:[index.all as Range],out:T[]=[];
+ for(const range of ranges)for(const row of await read<SnapshotRow[]>(range,chunked?maxJson:legacyLimit))out.push(project(row));
+ return out;
+}
 const listing=(row:SnapshotRow)=>{const {screen:_,...rest}=row;void _;return rest;};
 export function encodeSnapshot(meta:SnapshotMeta,rows:SnapshotRow[],industriesAt?:string){
  if(meta.total!==rows.length||!rows.length)throw Error("Invalid snapshot size");
  let offset=0;const data:Uint8Array[]=[];
  const add=(value:unknown):Range=>{const bytes=compress(value),range:Range=[offset,bytes.length];data.push(bytes);offset+=bytes.length;return range;};
  const pages:Range[]=[];for(let i=0;i<rows.length;i+=MARKET_PAGE_SIZE)pages.push(add(rows.slice(i,i+MARKET_PAGE_SIZE).map(listing)));
- const all=add(rows);
+ const all:Range[]=[];for(let i=0;i<rows.length;i+=allChunk)all.push(add(rows.slice(i,i+allChunk)));
  // Dedicated compact ETF subset, built during publication. Never inflate the full catalog for ETF queries.
  const etfs=add(rows.filter(row=>row.etf===true).map(({symbol,name,exchange,session})=>({symbol,name,exchange,etf:true,session:session?{date:session.date,close:session.close,change:session.change,volume:session.volume,relativeVolume:session.relativeVolume}:undefined} satisfies MarketListing)));
  // Construct during publication, not on a symbol request. Each shard contains
@@ -68,14 +78,14 @@ async function readIndex(bucket:SnapshotBucket,head:Head){
  const indexBytes=Number(head.customMetadata?.indexBytes);if(!Number.isSafeInteger(indexBytes)||indexBytes<1||indexBytes>128*1024)throw Error("Invalid snapshot index");
  const index=decompress<Index>(await readRange(bucket,head,0,indexBytes));const {meta,pages}=index;
  if(meta.version!==1||meta.session!==head.customMetadata?.session||pages.length!==Math.ceil(meta.total/MARKET_PAGE_SIZE))throw Error("Invalid snapshot index");
- const read=<T>(range:Range)=>readRange(bucket,head,indexBytes+range[0],range[1]).then(decompress<T>);
+ const read:Reader=<T>(range:Range,limit?:number)=>readRange(bucket,head,indexBytes+range[0],range[1]).then(data=>decompress<T>(data,limit));
  return {index,read};
 }
 /** Upgrade an existing generation on the scheduled/admin refresh path only.
  * No Alpaca re-download and no request-path catalog inflation. */
 export async function upgradeSnapshotIndex(bucket:SnapshotBucket,head:Head){
  const {index,read}=await readIndex(bucket,head);
- return {meta:index.meta,stored:await publishSnapshot(bucket,index.meta,await read<SnapshotRow[]>(index.all),head)};
+ return {meta:index.meta,stored:await publishSnapshot(bucket,index.meta,await readRows(index,read,row=>row),head)};
 }
 /** Scheduled/admin repair only. Keep the same completed session and quote generation.
  * Do not fetch SEC catalog again once the snapshot has verified associations. */
@@ -85,7 +95,7 @@ export async function repairSnapshotAssociations(bucket:SnapshotBucket,head:Head
  const associations=await load();
  if(!associations.length)return {meta:index.meta,stored:false};
  const bySymbol=new Map(associations.map(row=>[row.symbol,row]));
- const rows=await read<SnapshotRow[]>(index.all);
+ const rows=await readRows(index,read,row=>row);
  let attached=0;
  const updated=rows.map(row=>{
   const association=bySymbol.get(row.symbol);
@@ -102,13 +112,13 @@ export async function repairSnapshotAssociations(bucket:SnapshotBucket,head:Head
 export async function attachSnapshotIndustries(bucket:SnapshotBucket,head:Head,attach:(rows:SnapshotRow[])=>{rows:SnapshotRow[];changed:number},industriesAt:string){
  if(head.customMetadata?.industriesAt===industriesAt)return {stored:false,changed:0};
  const {index,read}=await readIndex(bucket,head);
- const {rows,changed}=attach(await read<SnapshotRow[]>(index.all));
+ const {rows,changed}=attach(await readRows(index,read,row=>row));
  const {bytes,metadata}=encodeSnapshot(index.meta,rows,industriesAt);
  return {stored:!!await bucket.put(key,bytes,{customMetadata:metadata,onlyIf:{etagMatches:head.etag}}),changed};
 }
 export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,secEnabled=true,fundamentals:SecFundamentalsFile|null=null,betas:Readonly<Record<string,number>>|null=null){
  const head=await readHead(bucket);if(!head)return null;
- const {index,read}=await readIndex(bucket,head),{pages,all}=index;
+ const {index,read}=await readIndex(bucket,head),{pages}=index;
  const meta={...index.meta,sectors:index.meta.sectors??[...new Set([...Object.keys(index.peers??{}),...Object.keys(index.meta.marketContext?.sectors??{})])].sort()};
  if(params.get("mode")==="etfs"){
   if(!index.etfs)return null;
@@ -143,7 +153,7 @@ export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,
  }
  const q=(params.get("q")??"").trim().slice(0,80);const requested=Number(params.get("page")??1);
  if(params.get("mode")==="history"){
-  const raw=Object.fromEntries(params);const rows=await read<SnapshotRow[]>(all);
+  const raw=Object.fromEntries(params);const rows=await readRows(index,read,row=>({symbol:row.symbol,screen:row.screen}));
   // SEC annual facts join by ticker; multiples use this generation's completed close.
   // Rows the weekly data check judged likely errors are held back from SEC screens.
   let withheld=0;
@@ -154,7 +164,7 @@ export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,
  }
  const sort=parseListingSort(params.get("by"),params.get("dir")),custom=sort.key!==defaultListingSort.key||sort.asc!==defaultListingSort.asc;
  const filters=parseListingFilters(Object.fromEntries(params));
- if(q||custom||Object.keys(listingFilterParams(filters)).length){const rows=await read<SnapshotRow[]>(all);const result=pageMarketListings(rows.map(listing),q,requested,sort,filters);return {...meta,rows:result.rows,page:result.page,pages:result.pages,matches:result.total,sort};}
+ if(q||custom||Object.keys(listingFilterParams(filters)).length){const rows=await readRows(index,read,listing);const result=pageMarketListings(rows,q,requested,sort,filters);return {...meta,rows:result.rows,page:result.page,pages:result.pages,matches:result.total,sort};}
  const page=Math.max(1,Math.min(pages.length,Number.isSafeInteger(requested)?requested:1));
  return {...meta,page,pages:pages.length,matches:meta.total,rows:await read<SnapshotRow[]>(pages[page-1])};
 }
@@ -163,5 +173,5 @@ export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,
 export async function readRegularCatalog(bucket:SnapshotBucket){
  const head=await readHead(bucket);if(!head)return null;
  const {index,read}=await readIndex(bucket,head);
- return {session:index.meta.session,rows:await read<SnapshotRow[]>(index.all)};
+ return {session:index.meta.session,rows:await readRows(index,read,row=>row)};
 }
