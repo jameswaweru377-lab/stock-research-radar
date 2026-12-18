@@ -8,7 +8,6 @@ vi.mock("@/lib/market/chart-history-page.server",()=>({getChartHistoryPage:provi
 vi.mock("@/lib/market/extended-hours.server",()=>({getExtendedHours:provider}));
 vi.mock("@/lib/studio/market-session",()=>({lastCompletedSipSession:()=>"2026-12-04"}));
 vi.mock("@/lib/market/chart-history-page",()=>({historyPageBounds:()=>({})}));
-vi.mock("@/lib/market/crypto-market",()=>({validCryptoPair:()=>false}));
 vi.mock("@/lib/market/extended-hours",()=>({extendedHoursWindow:()=>({})}));
 vi.mock("../../../lib/market/ai-strategies",()=>({runAiStrategies:provider,runVideoTest:provider}));
 import {GET as history} from "./history/route";

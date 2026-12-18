@@ -34,14 +34,14 @@ function current(path:string,href:string) {
 export function SiteShell({children}:{children:React.ReactNode}) {
   const path=usePathname();
   if(path==="/login") return <>{children}</>;
-  const fullChart=/^\/chart\/(?:crypto\/)?[^/]+$/.test(path);
-  if(fullChart) {const stockChart=!path.startsWith("/chart/crypto/");return <div className="radar-shell" data-market-ui data-chart-shell="true" data-chart-reference={stockChart||undefined}>
-    {stockChart&&<aside className="chart-reference-nav" aria-label="Chart workspace navigation"><Link href="/" className="chart-reference-brand" aria-label="Stock Research Radar"><BrandMark size={36}/></Link><nav aria-label="Workspace destinations">{[items[0],items[2],items[3],items[4],{href:"/momentum-radar",label:"Momentum",icon:"momentum"} as const,items[5],items[1]].map(item=><Link key={item.href} href={item.href} aria-current={current(path,item.href)?"page":undefined} title={item.label} prefetch={false}><SideIcon name={item.icon}/><span>{item.label}</span></Link>)}</nav><Link href="/account" className="chart-reference-settings" aria-label="Workspace settings" title="Settings"><SideIcon name="settings"/></Link></aside>}
+  const fullChart=/^\/chart\/[^/]+$/.test(path);
+  if(fullChart) {return <div className="radar-shell" data-market-ui data-chart-shell="true" data-chart-reference>
+    <aside className="chart-reference-nav" aria-label="Chart workspace navigation"><Link href="/" className="chart-reference-brand" aria-label="Stock Research Radar"><BrandMark size={36}/></Link><nav aria-label="Workspace destinations">{[items[0],items[2],items[3],items[4],{href:"/momentum-radar",label:"Momentum",icon:"momentum"} as const,items[5],items[1]].map(item=><Link key={item.href} href={item.href} aria-current={current(path,item.href)?"page":undefined} title={item.label} prefetch={false}><SideIcon name={item.icon}/><span>{item.label}</span></Link>)}</nav><Link href="/account" className="chart-reference-settings" aria-label="Workspace settings" title="Settings"><SideIcon name="settings"/></Link></aside>
     <div className="sage-content">
       <main id="content" tabIndex={-1} className="radar-full-chart">{children}</main>
     </div>
   </div>;}
-  const marketUi = ["/market-analysis", "/crypto-markets"].includes(path) || /^\/(stocks|crypto)\//.test(path);
+  const marketUi = path === "/market-analysis" || path.startsWith("/stocks/");
   // The data attributes let older page styles keep working while design.css sets the look.
   return <div className="d-shell radar-shell" data-ranked-ref={path==="/ranked"||undefined} data-markets-ref={path==="/market-analysis"||undefined} data-market-ui={marketUi||undefined} data-terminal-page={path==="/market-movers"?"Movers":undefined} data-mover-look={/^\/stocks\/[^/]+$/.test(path)||undefined}>
     <a className="radar-skip-link" href="#content">Skip to content</a>

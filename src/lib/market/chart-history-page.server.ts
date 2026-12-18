@@ -1,7 +1,6 @@
 import {unstable_cache} from "next/cache";
 import {fetchWithoutRedirect} from "../fetch-without-redirect";
 import {parseBars} from "./chart-intervals";
-import {validCryptoPair} from "./crypto-market";
 import {chartHistoryPageSize,historyPageBounds,nextHistoryCursor,type ChartHistoryPage} from "./chart-history-page";
 import {verifiedStockBars} from "./stock-chart-feed";
 import {stockBarSession} from "./stock-chart-session";
@@ -17,21 +16,21 @@ export async function boundedChartJson(response:Response,maxBytes=1_000_000){
  finally{reader.releaseLock();}
 }
 export async function fetchHistoryPage(symbol:string,interval:string,adjustment:string,before:string,fetcher:typeof fetch=fetch,now=Date.now()):Promise<ChartHistoryPage>{
- const bounds=historyPageBounds(symbol,interval,before,now),crypto=validCryptoPair(symbol);
- if(!bounds||(!crypto&&!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol))||!["raw","split"].includes(adjustment))throw new ChartHistoryError("Invalid chart history cursor or interval.",400);
+ const bounds=historyPageBounds(symbol,interval,before,now);
+ if(!bounds||!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)||!["raw","split"].includes(adjustment))throw new ChartHistoryError("Invalid chart history cursor or interval.",400);
  const key=process.env.ALPACA_API_KEY,secret=process.env.ALPACA_API_SECRET;
  if(!key||!secret)throw new ChartHistoryError("Alpaca market data is not configured.",503);
- const url=new URL(crypto?"https://data.alpaca.markets/v1beta3/crypto/us/bars":"https://data.alpaca.markets/v2/stocks/"+encodeURIComponent(symbol)+"/bars");
- url.search=new URLSearchParams({...bounds,sort:"desc",limit:String(chartHistoryPageSize),...(crypto?{symbols:symbol}:{feed:"sip",adjustment})}).toString();
+ const url=new URL("https://data.alpaca.markets/v2/stocks/"+encodeURIComponent(symbol)+"/bars");
+ url.search=new URLSearchParams({...bounds,sort:"desc",limit:String(chartHistoryPageSize),feed:"sip",adjustment}).toString();
  const response=await fetchWithoutRedirect(url,{headers:{"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret,Accept:"application/json"},signal:AbortSignal.timeout(8000),cache:"no-store"},fetcher);
  if(!response.ok){await response.body?.cancel().catch(()=>{});throw new ChartHistoryError(response.status===429?"History rate limit reached. Try again in one minute.":"Older history is unavailable.",response.status===429?429:503);}
- const raw=await boundedChartJson(response),rows=crypto&&raw?.bars&&typeof raw.bars==="object"?raw.bars[symbol]??[]:raw?.bars===null?[]:raw?.bars;
+ const raw=await boundedChartJson(response),rows=raw?.bars===null?[]:raw?.bars;
  if(!Array.isArray(rows)||rows.length>chartHistoryPageSize)throw new ChartHistoryError("Invalid chart history response.",502);
  const parsed=parseBars(rows).filter(b=>Date.parse(b.timestamp)>=Date.parse(bounds.start)&&Date.parse(b.timestamp)<=Date.parse(bounds.end));
- const bars=crypto?parsed:verifiedStockBars(parsed).filter(b=>!/^[0-9]+[mh]$/.test(interval)||["regular","pre-market","after-hours"].includes(stockBarSession(b.timestamp)));
+ const bars=verifiedStockBars(parsed).filter(b=>!/^[0-9]+[mh]$/.test(interval)||["regular","pre-market","after-hours"].includes(stockBarSession(b.timestamp)));
  // Advance on the oldest provider observation even when validation removes it.
  const nextBefore=nextHistoryCursor(parsed,bounds.start,Boolean(raw.next_page_token)||rows.length===chartHistoryPageSize);
- return {status:"ok",bars,nextBefore,source:crypto?"Alpaca US crypto historical bars":"Alpaca delayed SIP historical bars"};
+ return {status:"ok",bars,nextBefore,source:"Alpaca delayed SIP historical bars"};
 }
 // Historical pages are immutable enough for a one-hour cache; do not repeat
 // the request on the ten-second live polling path.

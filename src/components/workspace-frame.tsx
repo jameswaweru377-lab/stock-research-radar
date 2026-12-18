@@ -8,7 +8,7 @@ import { workspaceForPath } from "../lib/studio/workspace-navigation";
 export function WorkspaceFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
   const group = workspaceForPath(path);
-  if (!group || path.startsWith("/chart/crypto/")) return <>{children}</>;
+  if (!group) return <>{children}</>;
   return <div className="studio-page" data-workspace={group.key}>
     <div className="studio-page-content">{children}</div>
   </div>;

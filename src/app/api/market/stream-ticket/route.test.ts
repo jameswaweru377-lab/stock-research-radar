@@ -8,15 +8,15 @@ beforeEach(()=>{
  ownerFor.mockResolvedValue({id:"owner"});
  vi.stubEnv("ALPACA_API_SECRET","old-alpaca-secret");
  vi.stubEnv("MARKET_STREAM_SIGNING_SECRET","dedicated-stream-secret");
- vi.stubGlobal("fetch",vi.fn().mockResolvedValue(Response.json({ok:true,symbol:"BTC/USD"})));
+ vi.stubGlobal("fetch",vi.fn().mockResolvedValue(Response.json({ok:true,symbol:"NVDA"})));
 });
 afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();});
 describe("market stream ticket",()=>{
  it("issues a signed, pair-scoped ticket only after the Worker validates its signature",async()=>{
-  const response=await GET(req("symbol=BTC%2FUSD"));
+  const response=await GET(req("symbol=NVDA"));
   expect(response.status).toBe(200);
   const body=await response.json();
-  expect(JSON.parse(Buffer.from(body.ticket.split(".")[0],"base64url").toString())).toMatchObject({symbol:"BTC/USD"});
+  expect(JSON.parse(Buffer.from(body.ticket.split(".")[0],"base64url").toString())).toMatchObject({symbol:"NVDA"});
   expect(body.ticket).not.toContain("dedicated-stream-secret");
   const [payload,signature]=body.ticket.split(".");
   const key=await crypto.subtle.importKey("raw",new TextEncoder().encode("dedicated-stream-secret"),{name:"HMAC",hash:"SHA-256"},false,["verify"]);
@@ -28,21 +28,21 @@ describe("market stream ticket",()=>{
   expect(String(target)).toBe("https://radar-market-stream.jameswaweru377.workers.dev/validate-ticket");
   expect(init?.method).toBe("POST");
   const sent=JSON.parse(String(init?.body));
-  expect(JSON.parse(Buffer.from(sent.ticket.split(".")[0],"base64url").toString())).toMatchObject({symbol:"BTC/USD"});
+  expect(JSON.parse(Buffer.from(sent.ticket.split(".")[0],"base64url").toString())).toMatchObject({symbol:"NVDA"});
  });
- it("rejects arbitrary crypto pairs before contacting the Worker",async()=>{
+ it("rejects invalid symbols before contacting the Worker",async()=>{
   expect((await GET(req("symbol=BAD%2FUSD"))).status).toBe(400);
   expect(fetch).not.toHaveBeenCalled();
  });
  it("reports when the app and Worker signing secrets do not match",async()=>{
   vi.stubGlobal("fetch",vi.fn().mockResolvedValue(Response.json({ok:false,reason:"Stream ticket is invalid or expired."},{status:401})));
-  const response=await GET(req("symbol=BTC%2FUSD"));
+  const response=await GET(req("symbol=NVDA"));
   expect(response.status).toBe(503);
   expect((await response.json()).reason).toContain("MARKET_STREAM_SIGNING_SECRET values must match");
  });
  it("reports when the shared Worker cannot be reached",async()=>{
   vi.stubGlobal("fetch",vi.fn().mockRejectedValue(new Error("network unavailable")));
-  const response=await GET(req("symbol=BTC%2FUSD"));
+  const response=await GET(req("symbol=NVDA"));
   expect(response.status).toBe(503);
   expect((await response.json()).reason).toContain("Could not reach the shared market-stream Worker");
  });

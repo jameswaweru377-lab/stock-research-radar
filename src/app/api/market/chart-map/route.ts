@@ -1,7 +1,6 @@
 import {accessCookie,ownerFor,privateEnabled} from "@/lib/private-session";
 import {getChartMap} from "@/lib/market/chart-map.server";
 import {mapInterval} from "@/lib/market/chart-map";
-import {validCryptoPair} from "@/lib/market/crypto-market";
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
 const headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};
@@ -13,7 +12,7 @@ export async function GET(request:Request){
  try{
   if(tokens.length!==1||!await ownerFor(tokens[0].slice(accessCookie.length+1)))return unavailable(401);
   const symbol=url.searchParams.get("symbol")??"",interval=url.searchParams.get("interval")??"",adjustment=url.searchParams.get("adjustment")??"split";
-  if((!validCryptoPair(symbol)&&!(/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)))||!mapInterval(interval)||!["raw","split"].includes(adjustment))return unavailable(400);
+  if(!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)||!mapInterval(interval)||!["raw","split"].includes(adjustment))return unavailable(400);
   return Response.json(await getChartMap(symbol,interval,adjustment),{headers});
  }catch{return unavailable(503);}
 }

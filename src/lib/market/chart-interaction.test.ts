@@ -59,7 +59,6 @@ describe("bounded history",()=>{
   expect(historyPageBounds("CCTG","1m",new Date(now).toISOString(),now)?.end).toBe("2026-12-06T11:44:59.999Z");
   expect(historyPageBounds("CCTG","1s",friday,now)).toBeNull();
   expect(historyPageBounds("CCTG","1m","2015-12-01",now)).toBeNull();
-  expect(historyPageBounds("BTC/USD","1m",friday,now)?.timeframe).toBe("1Min");
   expect(nextHistoryCursor([],bounds.start,false)).toBe(bounds.start);
   expect(mergeHistoryBars([stockBars[0],stockBars[1]],[{...stockBars[1],close:12.3},stockBars[2]]).map(b=>b.close)).toEqual([12.15,12.3,12.15]);
  });
@@ -71,8 +70,8 @@ describe("bounded history",()=>{
   expect(fetcher.mock.calls[0][0].searchParams.toString()).toContain("sort=desc&limit=500&feed=sip");
   expect(page.bars).toEqual(stockBars.slice(0,3));
   expect(page.nextBefore).toBe(stockBars[0].timestamp);
-  const empty=vi.fn(async()=>Response.json({bars:{}}));
-  expect((await fetchHistoryPage("BTC/USD","1m","split",friday,empty,now)).bars).toEqual([]);
+  const empty=vi.fn(async()=>Response.json({bars:null}));
+  expect((await fetchHistoryPage("CCTG","1m","split",friday,empty,now)).bars).toEqual([]);
   await expect(fetchHistoryPage("CCTG","1m","split",friday,async()=>new Response(null,{status:429}),now)).rejects.toMatchObject({status:429});
  });
 });

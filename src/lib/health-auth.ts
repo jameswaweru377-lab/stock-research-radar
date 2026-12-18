@@ -8,7 +8,7 @@ function healthTokenMatches(request:Request,secret:string|undefined,accept:strin
 export function healthShellAuthorized(request:Request,secret=process.env.RADAR_HEALTH_TOKEN){
  const url=new URL(request.url);if(!healthTokenMatches(request,secret,"text/html"))return false;
  if(url.pathname==="/market-analysis")return /^\?page=(?:[1-9]|10)$/.test(url.search)||url.search==="?q=NVDA"||url.search==="?mode=after-hours"||url.search==="";
- return url.search===""&&["/","/market-movers","/chart/NVDA","/stocks/NVDA","/chart/crypto/BTC-USD","/portfolio","/crypto-markets","/notifications"].includes(url.pathname);
+ return url.search===""&&["/","/market-movers","/chart/NVDA","/stocks/NVDA","/portfolio","/notifications"].includes(url.pathname);
 }
 
 /** Exact fixed-symbol, boolean-only probe; not an authorization for any owner or market-data API. */

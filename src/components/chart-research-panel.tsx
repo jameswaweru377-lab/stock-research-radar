@@ -10,7 +10,6 @@ import {ChartTerm} from "./copilot/glossary";
 import {CalmPrice} from "./calm-price";
 import {useCalmFields} from "./use-calm-fields";
 import type { DisplayQuote } from "../lib/market/display-quote";
-import { type CryptoQuote } from "../lib/market/crypto-market";
 import { toggleWatchlist } from "../lib/use-watchlist";
 import { normalizeSymbol } from "../lib/data/symbol";
 import { marketSessionState } from "../lib/studio/market-session";
@@ -35,12 +34,11 @@ const WatchRow=memo(function WatchRow({symbol,active,price,date,change,percent,l
  const value=useCalmFields({price,date,change,percent});
  return <Link href={"/chart/"+encodeURIComponent(symbol)} prefetch={false} className="radar-panel-watch-row" aria-current={active?"page":undefined}><span><CompanyLogo symbol={symbol} size={18}/><b>{symbol}</b></span><CalmPrice price={value.price} asOf={value.date} loading={loading}/><span data-move={movement(value.change)}>{signedValue(value.change)}</span><span data-move={movement(value.percent)}>{signedValue(value.percent,"%")}</span></Link>;
 });
-export function ChartResearchPanel({panel,symbol,watchlist,page,setPage,quotes,watchQuoteStatus="ready",onClose,width,setWidth,now,cryptoDetails,cryptoRisk,cryptoPerformance,stockResearch,stockBidAsk,forming,chartPriceNow}:{
- panel:ChartPanel;symbol:string;watchlist:readonly string[];page:number;setPage:(n:number)=>void;quotes:Record<string,DisplayQuote>;watchQuoteStatus?:"ready"|"loading"|"unavailable";onClose:()=>void;width:number;setWidth:(n:number)=>void;cryptoQuotes?:readonly CryptoQuote[];now:number;cryptoDetails?:React.ReactNode;cryptoRisk?:React.ReactNode;cryptoPerformance?:React.ReactNode;stockResearch?:React.ReactNode;chartPriceNow?:number;forming?:import("../lib/market/forming-minute").FormingMinute|null;stockBidAsk?:{bid:number;ask:number;asOf:string}|null;
+export function ChartResearchPanel({panel,symbol,watchlist,page,setPage,quotes,watchQuoteStatus="ready",onClose,width,setWidth,now,stockResearch,stockBidAsk,forming,chartPriceNow}:{
+ panel:ChartPanel;symbol:string;watchlist:readonly string[];page:number;setPage:(n:number)=>void;quotes:Record<string,DisplayQuote>;watchQuoteStatus?:"ready"|"loading"|"unavailable";onClose:()=>void;width:number;setWidth:(n:number)=>void;now:number;stockResearch?:React.ReactNode;chartPriceNow?:number;forming?:import("../lib/market/forming-minute").FormingMinute|null;stockBidAsk?:{bid:number;ask:number;asOf:string}|null;
 }){
  const [add,setAdd]=useState(""),[message,setMessage]=useState("");
- const crypto=symbol.includes("/");
- const detail=useSymbolResearch(symbol,!crypto&&(panel==="details"||panel==="performance"),quotes[symbol]?.date);
+ const detail=useSymbolResearch(symbol,panel==="details"||panel==="performance",quotes[symbol]?.date);
  const quote=quotes[symbol],identity=symbolIdentity(symbol,detail?.sec);
  const heading=chartPanels.find(([key])=>key===panel)?.[1];
  const state=marketSessionState(new Date(now));
@@ -64,7 +62,7 @@ export function ChartResearchPanel({panel,symbol,watchlist,page,setPage,quotes,w
     </div>
    </div>}
    {panel==="details"&&<div className="radar-widget-detail-body">
-    {crypto?cryptoDetails:<>
+    <>
      <section className="chart-detail-card chart-detail-identity">
       <div className="radar-widget-symbol"><CompanyLogo symbol={symbol} size={36}/><div><strong>{symbol}</strong><p>{identity.name}{identity.exchange?" · "+identity.exchange:""}</p></div></div>
       {(identity.sector||identity.industry)&&<p className="chart-detail-sector"><Link href={"/market-analysis?q="+encodeURIComponent(identity.sector??identity.industry??"")}>{identity.sector??identity.industry}</Link>{identity.sector&&identity.industry?" · "+identity.industry:""}</p>}
@@ -78,15 +76,15 @@ export function ChartResearchPanel({panel,symbol,watchlist,page,setPage,quotes,w
        <dt>Session volume</dt><dd>{quote?compactNumber(quote.volume):"Unavailable"}</dd>
       </dl><p className="chart-detail-source">{stockBidAsk?"Quote observed "+stockBidAsk.asOf:"Quote unavailable"}{quote?" · SIP volume: "+quote.date:""}</p></section>
      <section className="chart-detail-card" title="Completed split-adjusted SIP daily range"><h3>Day range ⓘ</h3>{range&&marker!==null?<><div className="chart-detail-range" role="img" aria-label={"Day range "+displayPrice(range.low)+" to "+displayPrice(range.high)+", close "+displayPrice(quote?.price)}><span style={{width:marker+"%"}}/><i style={{left:marker+"%"}}/></div><div className="chart-detail-range-labels"><span>{displayPrice(range.low)}</span><span>{displayPrice(range.high)}</span></div></>:<p className="chart-detail-source">Unavailable</p>}</section>
-    </>}
+    </>
    </div>}
-   {panel==="risk"&&<div className="radar-widget-detail-body">{crypto?cryptoRisk:<BeforeYouBuy symbol={symbol}/>}</div>}
+   {panel==="risk"&&<div className="radar-widget-detail-body"><BeforeYouBuy symbol={symbol}/></div>}
    {panel==="copilot"&&<div className="radar-widget-detail-body">
-    {crypto?<p className="muted">Stock Copilot covers US stocks.</p>:<StockCopilot symbol={symbol} compact/>}
+    <StockCopilot symbol={symbol} compact/>
     {stockResearch}
    </div>}
    {panel==="performance"&&<div className="radar-widget-detail-body">
-    {crypto?cryptoPerformance:detail?.bars.length?<PerformanceChips bars={detail.bars} source={detail.source}/>:<p className="muted">SIP daily performance unavailable.</p>}
+    {detail?.bars.length?<PerformanceChips bars={detail.bars} source={detail.source}/>:<p className="muted">SIP daily performance unavailable.</p>}
    </div>}
  </aside>;
 }

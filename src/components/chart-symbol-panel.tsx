@@ -6,20 +6,18 @@ import {useEffect,useId,useState} from "react";
 import {useWatchlist} from "../lib/use-watchlist";
 import {researchProfiles} from "../lib/data/seed";
 import {normalizeSymbol} from "../lib/data/symbol";
-import {cryptoPairs,cryptoChartHref,type CryptoQuote} from "../lib/market/crypto-market";
 import {currentSessionQuote} from "../lib/market/session-quote";
 import {marketSessionOpen} from "../lib/studio/market-session";
 import {chartPrice} from "../lib/market/chart-viewport";
 
-export const chartCompanyName=(symbol:string)=>researchProfiles.find(p=>p.symbol===symbol)?.name??cryptoPairs.find(p=>p.symbol===symbol)?.name??symbol;
+export const chartCompanyName=(symbol:string)=>researchProfiles.find(p=>p.symbol===symbol)?.name??symbol;
 export function ChartSymbolSearch({symbol,compact=false}:{symbol:string;compact?:boolean}){
  const router=useRouter(),id=useId();
  const [query,setQuery]=useState(""),[error,setError]=useState("");
  const submit=()=>{
-  const text=query.trim().toUpperCase(),pair=cryptoPairs.find(p=>p.symbol===text||p.symbol.replace("/","-")===text);
-  if(pair){router.push(cryptoChartHref(pair.symbol));return;}
+  const text=query.trim().toUpperCase();
   if(normalizeSymbol(text)){router.push("/chart/"+encodeURIComponent(text));return;}
-  setError("Enter a stock ticker or supported crypto pair.");
+  setError("Enter a stock ticker.");
  };
  return <form onSubmit={e=>{e.preventDefault();submit();}} className={"radar-symbol-search"+(compact?" radar-symbol-search-compact":"")}>
    <label className="sr-only" htmlFor={id}>Open symbol</label><div>{compact&&<CompanyLogo symbol={symbol} size={18}/>}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4 4"/></svg><input id={id} value={query} onChange={e=>{setQuery(e.target.value);setError("");}} placeholder={compact?symbol:"Find a symbol"} maxLength={20}/><button type="submit" aria-label="Open entered symbol" title="Open symbol">↗</button></div>
@@ -43,7 +41,7 @@ export function chartStockWatchRow(value:unknown,symbol:string,now:Date):WatchRo
 }
 function quoteText(t:string){return new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(t))+" EAT";}
 function QuoteCells({row}:{row:WatchRow|null}){return <><span className="radar-watch-price" title={row?"Observed "+quoteText(row.asOf):"Price unavailable"}>{row?chartPrice(row.price):"—"}{row?.dated&&<small>{new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",day:"numeric",month:"short"}).format(new Date(row.asOf))}</small>}</span><span className="radar-watch-change" data-move={row?.change==null?undefined:row.change>0?"up":row.change<0?"down":undefined} title={row?.change==null?"Comparable session change unavailable":row.dated?"Observed session change at "+quoteText(row.asOf):"Current session change"}>{row?.change==null?"—":(row.change>0?"+":"")+row.change.toFixed(2)+"%"}</span></>;}
-export function ChartSymbolPanel({symbol,onClose}:{symbol:string;onClose:()=>void;cryptoQuotes?:readonly CryptoQuote[];quoteNow?:number}){
+export function ChartSymbolPanel({symbol,onClose}:{symbol:string;onClose:()=>void;quoteNow?:number}){
  const watchlist=useWatchlist();
  const [stockQuotes,setStockQuotes]=useState<{key:string;rows:Record<string,unknown>}|null>(null),[now,setNow]=useState(()=>Date.now());
  const stocks=watchlist;

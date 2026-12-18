@@ -40,7 +40,6 @@ async function setup(page) {
     const interval = url.searchParams.get("interval");
     const source = "Synthetic fixture";
     const bars = fixtureBars(interval);
-    const retrievedAt = fixedNow.toISOString();
 
     switch (url.pathname) {
       case "/api/account":
@@ -50,8 +49,6 @@ async function setup(page) {
         return route.fulfill({ json: { status: "ok", bars, source, feed: "sip+iex", sessionDate: "2026-12-09" } });
       case "/api/market/stream-ticket":
         return route.fulfill({ json: { ticket: "fixture", url: "wss://chart-fixture.invalid/stock" } });
-      case "/api/crypto/market":
-        return route.fulfill({ json: { quotes: [], chart: { bars, source, status: "ok" }, retrievedAt } });
       default:
         return route.fulfill({ status: 503, json: { status: "unavailable", source } });
     }
@@ -225,9 +222,6 @@ try {
     await page.getByRole("button", { name: "Chart type: Line" }).click();
     await page.getByRole("menuitemradio", { name: "Candles", exact: true }).click();
     await page.getByRole("img", { name: /SNES candles price chart/ }).waitFor();
-    await page.goto(base + "/chart/crypto/BTC-USD");
-    await page.getByRole("img", { name: /BTC\/USD candles price chart/ }).waitFor();
-    await capture("crypto");
     await page.close();
     console.log(stem + " chart interaction checks passed");
   }

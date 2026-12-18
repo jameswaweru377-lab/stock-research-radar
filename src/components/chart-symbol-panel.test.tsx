@@ -14,7 +14,7 @@ describe("Radar Pro research list",()=>{
   expect(chartStockWatchRow(observation,"NVDA",new Date("2026-12-07T15:00:00Z"))?.change).toBeNull();
  });
  it("does not imply unknown prices are zero and renders both symbol categories",()=>{
-  const html=renderToStaticMarkup(<ChartSymbolPanel symbol="NVDA" onClose={()=>{}} cryptoQuotes={[]}/>);
+  const html=renderToStaticMarkup(<ChartSymbolPanel symbol="NVDA" onClose={()=>{}}/>);
   expect(html).toContain("Watchlist");expect(html).toContain("Stock watchlist");expect(html).not.toContain("BTC/USD");expect(html).toContain("USD");expect(html).toContain("Dated observations");
  });
 });

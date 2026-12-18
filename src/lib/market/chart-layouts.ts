@@ -1,6 +1,5 @@
 import {chartRanges,type ChartRange} from "./chart-tools";
 import {validInterval} from "./chart-intervals";
-import {validCryptoPair,validCryptoInterval} from "./crypto-market";
 import {normalizeSymbol} from "../data/symbol";
 
 export const preferencesKey="radar.chart.preferences.v1";
@@ -34,12 +33,12 @@ export function parseAppearance(value:unknown):ChartAppearance{
  return {background:color(a.background,"auto",true),grid:color(a.grid,"auto",true),gridOpacity:typeof a.gridOpacity==="number"&&Number.isFinite(a.gridOpacity)?Math.min(100,Math.max(0,a.gridOpacity)):22,gridLines:choice(a.gridLines,["both","horizontal","vertical","none"],"both"),up:restyled(a.up,"#1ba879",defaultAppearance.up),down:restyled(a.down,"#e45c69",defaultAppearance.down),line:color(a.line,defaultAppearance.line),crosshair:color(a.crosshair,"auto",true)};
 }
 export const canonicalInterval=(v:string)=>v==="1 tick"?"1T":v;
-export function validChartSymbol(value:string){return validCryptoPair(value)||normalizeSymbol(value)===value;}
-export function validChartInterval(symbol:string,interval:string){return validCryptoPair(symbol)?validCryptoInterval(interval):validInterval(interval);}
+export function validChartSymbol(value:string){return normalizeSymbol(value)===value;}
+export function validChartInterval(_symbol:string,interval:string){return validInterval(interval);}
 export function parseComparison(value:unknown):Comparison{
  const c=object(value);
  const symbol=typeof c.symbol==="string"&&validChartSymbol(c.symbol)?c.symbol:"";
- const interval=typeof c.interval==="string"&&(validInterval(c.interval)||validCryptoInterval(c.interval))&&(!symbol||validChartInterval(symbol,c.interval))?c.interval:"";
+ const interval=typeof c.interval==="string"&&validInterval(c.interval)?c.interval:"";
  return {symbol,interval};
 }
 export function parseChartSettings(value:unknown):ChartSettings{
@@ -62,7 +61,7 @@ export function requestedLayout(symbol:string):SavedChartLayout|undefined{
  try{const id=new URLSearchParams(location.search).get("layout");return id?readLayouts().find(l=>l.id===id&&l.view.symbol===symbol):undefined;}catch{return undefined;}
 }
 export function chartLayoutHref(view:ChartView,id:string){
- const path=validCryptoPair(view.symbol)?"/chart/crypto/"+view.symbol.replace("/","-"):"/chart/"+encodeURIComponent(view.symbol);
+ const path="/chart/"+encodeURIComponent(view.symbol);
  return path+"?layout="+encodeURIComponent(id);
 }
 export function isLightColor(hex:string){if(!/^#[0-9a-f]{6}$/i.test(hex))return false;const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722>.179;}

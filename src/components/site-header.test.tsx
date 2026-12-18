@@ -26,7 +26,7 @@ describe("research workspace navigation", () => {
     navigation.pathname = "/market-analysis";
     const markup = renderToStaticMarkup(<SiteShell><p>Markets content</p></SiteShell>);
     const menu = markup.split('aria-label="Main"')[1].split("</nav>")[0];
-    expect([...menu.matchAll(/href="([^"]+)"/g)].map(match => match[1])).toEqual(["/", "/market-analysis", "/ranked", "/market-movers", "/watchlist", "/portfolio", "/crypto-markets", "/screener", "/calendar", "/reports", "/tools"]);
+    expect([...menu.matchAll(/href="([^"]+)"/g)].map(match => match[1])).toEqual(["/", "/market-analysis", "/ranked", "/market-movers", "/watchlist", "/portfolio", "/screener", "/calendar", "/reports", "/tools"]);
     expect(menu).toMatch(/aria-current="page" href="\/market-analysis"/);
     expect(menu.match(/aria-current/g)).toHaveLength(1);
     expect(markup).toContain('href="#content"');
@@ -34,7 +34,6 @@ describe("research workspace navigation", () => {
 
   it("lights the nearest menu item for pages that are not in the menu", () => {
     expect(activeNav("/stocks/NVDA")).toBe("/market-analysis");
-    expect(activeNav("/crypto/ETH-USD")).toBe("/crypto-markets");
     expect(activeNav("/nightly")).toBe("/reports");
     expect(activeNav("/account")).toBe("/tools");
   });
