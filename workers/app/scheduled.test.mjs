@@ -44,3 +44,16 @@ it("adds the paper-test day only at 07:00 and 13:00 UTC, with the report token",
  expect(fetch).toHaveBeenCalledTimes(1);
  expect(fetch.mock.calls[0][1].method).toBe("POST");
 });
+
+import {dailyForwardMovers} from "./scheduled.mjs";
+it("picks the day's movers at 20:45 UTC and only updates at 07:00 and 13:00 UTC",async()=>{
+ const fetch=vi.fn(async()=>new Response("{}"));
+ const env={WORKER_SELF_REFERENCE:{fetch},RADAR_STUDIO_REPORT_TOKEN:"a".repeat(64)};
+ const at=t=>({cron:"*/15 * * * *",scheduledTime:Date.parse(t)});
+ expect((await dailyForwardMovers(at("2026-12-18T20:30:00Z"),env)).status).toBe("skipped");
+ expect((await dailyForwardMovers(at("2026-12-18T20:45:00Z"),env)).status).toBe("requested");
+ expect(fetch.mock.calls[0][0]).toContain("forward-movers?pick=1");
+ expect((await dailyForwardMovers(at("2026-12-18T07:00:00Z"),env)).status).toBe("requested");
+ expect(fetch.mock.calls[1][0]).toMatch(/forward-movers$/);
+ expect((await dailyForwardMovers(at("2026-12-18T07:00:00Z"),{WORKER_SELF_REFERENCE:{fetch}})).status).toBe("skipped");
+});

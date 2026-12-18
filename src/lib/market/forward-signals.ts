@@ -18,37 +18,37 @@ export type SignalCell={
 export type SignalBook={groups:{name:string;rows:{symbol:string;cells:Record<string,SignalCell>}[]}[];strategies:BacktestStrategy[];horizon:number};
 
 /** Replays the walk-forward rules day by day on the saved prices: signal at the close, buy at the next open, sell 5 days later at the close. `live` is today's unfinished day, used only to fill an entry and mark an open trade. */
+export function signalCells(bars:FBar[],startDate:string,paused:boolean,live?:FBar):Record<string,SignalCell>{
+ const slip=COST_BPS/10_000,H=SIGNAL_HORIZON,n=bars.length,f=bars.findIndex(b=>b[0]===startDate);
+ const today=live&&live[0]>bars[n-1][0]?live:null,all=today?[...bars,today]:bars;
+ const dirs:(Record<string,Dir|null>)[]=[];
+ // shortcut: saved bars have no volume, so volume is a constant 1 and the volume rule is off; add volume to the saved bars to upgrade.
+ for(let i=f;i<n&&f>=0;i++){
+  const window=bars.slice(Math.max(0,i-239),i+1).map(b=>({timestamp:b[0]+"T20:00:00Z",open:b[1],high:b[2],low:b[3],close:b[4],volume:1}));
+  const a=analyzeChart(window,false,false);
+  dirs[i]=Object.fromEntries(SIGNAL_STRATEGIES.map(s=>[s,directionForBacktest(s,a)]));
+ }
+ const cells:Record<string,SignalCell>={};
+ for(const s of SIGNAL_STRATEGIES){
+  const cell:SignalCell={waiting:null,open:null,closed:{trades:0,wins:0,returnPct:0}};
+  let i=f;
+  while(!paused&&f>=0&&i<=n-1){
+   const direction=dirs[i]?.[s];
+   if(!direction){i++;continue;}
+   const e=all[i+1];
+   if(!e){cell.waiting=direction;break;}
+   const entry=direction==="long"?e[1]*(1+slip):e[1]*(1-slip);
+   const price=i+H<=n-1?all[i+H][4]:all[all.length-1][4];
+   const exit=direction==="long"?price*(1-slip):price*(1+slip);
+   const returnPct=(direction==="long"?exit/entry-1:entry/exit-1)*100;
+   if(i+H<=n-1){cell.closed.trades++;if(returnPct>0)cell.closed.wins++;cell.closed.returnPct+=returnPct;i+=H;continue;}
+   cell.open={direction,entryDate:e[0],entry,last:price,returnPct};break;
+  }
+  cells[s]=cell;
+ }
+ return cells;
+}
 export function signalBook(state:ForwardState,live:Record<string,FBar>={}):SignalBook{
- const slip=COST_BPS/10_000,H=SIGNAL_HORIZON;
- const groups=SIGNAL_GROUPS.map(g=>({name:g.name,rows:g.symbols.map(symbol=>{
-  const bars=state.bars[symbol],n=bars.length,f=bars.findIndex(b=>b[0]===state.startDate);
-  const today=live[symbol]&&live[symbol][0]>bars[n-1][0]?live[symbol]:null,all=today?[...bars,today]:bars;
-  const dirs:(Record<string,Dir|null>)[]=[];
-  // shortcut: saved bars have no volume, so volume is a constant 1 and the volume rule is off; add volume to the saved bars to upgrade.
-  for(let i=f;i<n&&f>=0;i++){
-   const window=bars.slice(Math.max(0,i-239),i+1).map(b=>({timestamp:b[0]+"T20:00:00Z",open:b[1],high:b[2],low:b[3],close:b[4],volume:1}));
-   const a=analyzeChart(window,false,false);
-   dirs[i]=Object.fromEntries(SIGNAL_STRATEGIES.map(s=>[s,directionForBacktest(s,a)]));
-  }
-  const cells:Record<string,SignalCell>={};
-  for(const s of SIGNAL_STRATEGIES){
-   const cell:SignalCell={waiting:null,open:null,closed:{trades:0,wins:0,returnPct:0}};
-   let i=f;const paused=Boolean(state.paused[symbol]);
-   while(!paused&&f>=0&&i<=n-1){
-    const direction=dirs[i]?.[s];
-    if(!direction){i++;continue;}
-    const e=all[i+1];
-    if(!e){cell.waiting=direction;break;}
-    const entry=direction==="long"?e[1]*(1+slip):e[1]*(1-slip);
-    const price=i+H<=n-1?all[i+H][4]:all[all.length-1][4];
-    const exit=direction==="long"?price*(1-slip):price*(1+slip);
-    const returnPct=(direction==="long"?exit/entry-1:entry/exit-1)*100;
-    if(i+H<=n-1){cell.closed.trades++;if(returnPct>0)cell.closed.wins++;cell.closed.returnPct+=returnPct;i+=H;continue;}
-    cell.open={direction,entryDate:e[0],entry,last:price,returnPct};break;
-   }
-   cells[s]=cell;
-  }
-  return {symbol,cells};
- })}));
- return {groups,strategies:SIGNAL_STRATEGIES,horizon:H};
+ const groups=SIGNAL_GROUPS.map(g=>({name:g.name,rows:g.symbols.map(symbol=>({symbol,cells:signalCells(state.bars[symbol],state.startDate,Boolean(state.paused[symbol]),live[symbol])}))}));
+ return {groups,strategies:SIGNAL_STRATEGIES,horizon:SIGNAL_HORIZON};
 }
