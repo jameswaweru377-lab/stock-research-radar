@@ -65,7 +65,7 @@ const SNAPSHOT_BATCH_SIZE = 300;
 const SNAPSHOT_CONCURRENCY = 4;
 const EXCHANGES = new Set(["NASDAQ", "NYSE", "AMEX", "NYSEAMERICAN", "NYSEARCA", "ARCA", "BATS", "CBOE"]);
 const COMMON_SECURITY = /\b(common stock|ordinary shares?|common shares?|american depositary shares?|american depositary receipts?)\b|\bclass\s+[a-z]\s+(?:common\s+)?(?:stock|shares?|ordinary shares?)\s*$/i;
-const NON_COMMON_SECURITY = /\b(warrants?|units?|rights?|preferred(?: stock| shares?)?|etf|etn|exchange[- ]traded|fund|trust|notes?|bonds?|debentures?|2x|3x|ultra(?:short)?|inverse|leveraged|proshares|direxion|graniteshares|tradr)\b/i;
+export const NON_COMMON_SECURITY = /\b(warrants?|units?|rights?|preferred(?: stock| shares?)?|etf|etn|exchange[- ]traded|fund|trust|notes?|bonds?|debentures?|2x|3x|ultra(?:short)?|inverse|leveraged|proshares|direxion|graniteshares|tradr)\b/i;
 const source = "IEX snapshots across active US common-stock universe" as const;
 
 const emptyCoverage = (): MarketMoverCoverage => ({
