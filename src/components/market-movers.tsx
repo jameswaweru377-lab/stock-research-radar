@@ -2,6 +2,7 @@
 
 import {shortCompanyName} from "../lib/market/company-name";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
 import {LoadingSkeleton} from "./loading-skeleton";
 import { useReady } from "./use-ready";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -12,8 +13,6 @@ import {useWhyScan,type WhyTag} from "./use-why-scan";
 import {isMultipliedFund} from "../lib/market/multiplied-fund";
 import {likelyDataError} from "../lib/market/mover-data-check";
 import {readableAsOf} from "./market-facts-strip";
-import {MoverInstrument, MoverSessionContext} from "./mover-reference-workspace";
-import {purposes} from "./page-purpose";
 import {useWatchlist,toggleWatchlist} from "../lib/use-watchlist";
 import { useCurrency } from "./currency";
 import {formatSessionChange} from "../lib/market/display-session-change";
@@ -23,8 +22,6 @@ import { marketSessionState } from "../lib/studio/market-session";
 import { useMoveShapesReading } from "./use-move-shapes";
 import { moverWindows, type MoverWindow } from "../lib/market/mover-windows";
 import type { MarketMover, MarketMoversResult } from "../lib/market/alpaca-movers";
-import {worthKnowing,type EarningsSoon} from "../lib/market/worth-knowing";
-import {WorthKnowingCard} from "./worth-knowing-card";
 
 const compact = (value: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 /** Company size: price × shares the company reported to the SEC (an estimate, not float-adjusted). */
@@ -206,7 +203,9 @@ const moversTitle=(hours:MoverHours,side:"up"|"down"|"both")=>{
 };
 
 /** strongDown and earnings come from the server page: the saved Strong but down list and report dates in the next week. */
-export function MarketMovers({strongDown=[],earnings={}}:{strongDown?:readonly string[];earnings?:EarningsSoon}={}) {
+/** `board` is the Who jumped and who fell block (hours, filters, bars) for Markets; `list` is the full list for the Movers page. */
+export function MarketMovers({part="list"}:{part?:"board"|"list"}={}) {
+  const router=useRouter();
   const [pickedHours,setHours]=useState<MoverHours|null>(null);
   const [direction,setDirection]=useState<"up"|"down"|"both"|null>(null);
   const ready=useReady();
@@ -216,7 +215,6 @@ export function MarketMovers({strongDown=[],earnings={}}:{strongDown?:readonly s
   const hours=pickedHours??(ready?openingHours(phaseNow):"today");
   const side=direction??(hours==="today"?"up":"both");
   const [query,setQuery]=useState("");
-  const [picked,setSymbol]=useState<string|null>(null);
   const [listView,setListView]=useState<"movers"|"active"|"volume"|"unusual">("movers");
   const [showSpecial,setShowSpecial]=useState(false);
   const [showSuspect,setShowSuspect]=useState(false);
@@ -302,13 +300,11 @@ export function MarketMovers({strongDown=[],earnings={}}:{strongDown?:readonly s
   const selected=ordered.filter(row=>(row.symbol+" "+row.name).toLowerCase().includes(query.trim().toLowerCase()));
   const spyLive=useSessionQuoteReading(["SPY"],5_000).quotes.SPY?.changePercent;
   const spyChange=spyLive!==undefined&&Number.isFinite(spyLive)?spyLive:result?.marketContext?.spy?.value??null;
-  const symbol=picked??gainers[0]?.symbol??displayed[0]?.symbol??null;
-  const currentRow=[...gainers,...losers].find(row=>row.symbol===symbol);
-  const choose=(next:string)=>{setSymbol(next);document.getElementById("closer-look")?.scrollIntoView({block:"start"});};
+  const choose=(next:string)=>router.push("/stocks/"+encodeURIComponent(next));
   return <div className="d-stack movers-page">
-    <div className="d-col" style={{gap:28}}>
+    {part==="board"&&<div className="d-col" style={{gap:28}}>
     <header className="d-between" style={{alignItems:"center"}}>
-      <div className="d-col" style={{gap:10}}><h1 className="d-h1">Who jumped and who fell</h1><p className="d-lede">The biggest moves right now, and the reason when we found one.{result&&" "+rankingLabel.replace(/ · /g,", ")+"."}</p></div>
+      <div className="d-col" style={{gap:10}}><h2 className="d-h2">Who jumped and who fell</h2><p className="d-lede">The biggest moves right now, and the reason when we found one.{result&&" "+rankingLabel.replace(/ · /g,", ")+"."}</p></div>
       <div className="d-row" style={{gap:8,alignItems:"center"}}><div className="d-tabs" role="group" aria-label="Which hours">{([["today","Today"],["extended","Outside hours"],["after-hours","After hours"]] as const).map(([value,label])=><button key={value} type="button" aria-pressed={hours===value} onClick={()=>setHours(value)}>{label}</button>)}</div>
       <MoversControls query={query} showSpecial={showSpecial} onQueryChange={setQuery} onShowSpecialChange={setShowSpecial} showSuspect={showSuspect} onShowSuspectChange={setShowSuspect} hideSearch/></div>
     </header>
@@ -316,16 +312,9 @@ export function MarketMovers({strongDown=[],earnings={}}:{strongDown?:readonly s
       <button type="button" role="switch" aria-checked={hideMultiplied} onClick={()=>setHideMultiplied(on=>!on)} title="Funds built to move two or three times a stock in a day, or the opposite way"><i aria-hidden="true"/>Hide funds that multiply moves{multiplied>0&&<small>{multiplied}</small>}</button>
       <button type="button" role="switch" aria-checked={reasonOnly} onClick={()=>setReasonOnly(on=>!on)} title="Only moves with a news story or company filing we found"><i aria-hidden="true"/>Only with a known reason</button>
     </div>
-    </div>
-    <div className="movers-notes">
-      <WorthKnowingCard items={worthKnowing({movers:[...gainers,...losers],why:whyTags,strongDown,earnings,evidence:purposes.movers.evidence})} onSelect={choose}/>
-      <MoverSessionContext context={result?.marketContext}/>
-    </div>
-    <section id="closer-look" className="d-col" aria-label="A closer look">
-      <h2 className="d-h2">A closer look</h2>
-      {symbol?<div className="stock-top"><MoverInstrument key={symbol} symbol={symbol} row={currentRow} windows={movesBySymbol.get(symbol)} rankingSource={result?.source} rankingAt={result?.lastUpdated}/></div>:<p className="d-block d-note" role="status">{state.loading?"Loading the top riser…":"Nothing to show yet."}</p>}
-    </section>
-    <section className="d-col" aria-label="The full list">
+    <MoverSides gainers={gainers} losers={losers} whyTags={whyTags} empty={reasonOnly?"No mover has a news story or filing we could find yet.":undefined} loading={state.loading} onSelect={choose}/>
+    </div>}
+    {part==="list"&&<section className="d-col" aria-label="The full list">
         <div className="d-between" style={{alignItems:"center"}}><h2 className="d-h2">The full list</h2>
           <div className="d-tabs" role="group" aria-label="Mover list view">
             {([["movers","Biggest moves"],["active","Most money traded"],["volume","Most shares traded"],["unusual","Busier than normal"]] as const).map(([value,label])=><button key={value} type="button" aria-pressed={listView===value} onClick={()=>setListView(value)} title={value==="movers"?"Provider ranking":"Sort the available mover candidates, not the entire market"}>{label}</button>)}
@@ -334,8 +323,8 @@ export function MarketMovers({strongDown=[],earnings={}}:{strongDown?:readonly s
         {listView!=="movers"&&<p className="muted text-xs">Sorted available mover candidates only; not a market-wide ranking.</p>}
         {hiddenSuspect.length>0&&<p className="mover-hidden-note" title={hiddenSuspect.map(row=>row.symbol+": "+likelyDataError(row)).join("\n")}>Hidden likely data errors: {hiddenSuspect.length} · <button type="button" className="mover-hidden-show" onClick={()=>setShowSuspect(true)}>Show</button></p>}
         {state.error && result?.status==="ok" && <p role="status" className="muted text-xs">Refresh failed. Showing the last retrieved ranking.</p>}
-        {ready && extendedView && !isExtendedFresh && result?.status!=="ok" ? <section className="panel p-4" role="status"><p className="muted text-sm">{currentSession === "regular" || currentSession === "closed" ? "No extended-hours session open." : result?.reason ?? "Waiting for extended-hours observations."}</p><Link className="terminal-paper-trade mt-3" href="/market-analysis?mode=extended">Browse extended-hours listings</Link></section> : result?.status === "ok" ? <MoversTable whyTags={whyTags} spyChange={spyChange} title={moversTitle(hours,side)} rows={selected.map(row=>({...row,windowMoves:movesBySymbol.get(row.symbol)}))} feed={result.feed} windowAsOf={matchingWindows?.windowAsOf} windowFeed={matchingWindows?.windowFeed} selectedSymbol={symbol} onSelect={setSymbol}/> : <section className="panel p-4" role="status">{state.loading ? <LoadingSkeleton rows={6} label="Loading market movers"/> : <p className="font-semibold text-sm">Market movers unavailable</p>}{!state.loading&&<p className="muted mt-1 text-sm">{result?.reason??state.error}</p>}{!state.loading&&<button type="button" className="action mt-3" onClick={()=>void refresh()}>Try again</button>}</section>}
-    </section>
+        {ready && extendedView && !isExtendedFresh && result?.status!=="ok" ? <section className="panel p-4" role="status"><p className="muted text-sm">{currentSession === "regular" || currentSession === "closed" ? "No extended-hours session open." : result?.reason ?? "Waiting for extended-hours observations."}</p><Link className="terminal-paper-trade mt-3" href="/market-analysis?mode=extended">Browse extended-hours listings</Link></section> : result?.status === "ok" ? <MoversTable whyTags={whyTags} spyChange={spyChange} title={moversTitle(hours,side)} rows={selected.map(row=>({...row,windowMoves:movesBySymbol.get(row.symbol)}))} feed={result.feed} windowAsOf={matchingWindows?.windowAsOf} windowFeed={matchingWindows?.windowFeed} onSelect={choose}/> : <section className="panel p-4" role="status">{state.loading ? <LoadingSkeleton rows={6} label="Loading market movers"/> : <p className="font-semibold text-sm">Market movers unavailable</p>}{!state.loading&&<p className="muted mt-1 text-sm">{result?.reason??state.error}</p>}{!state.loading&&<button type="button" className="action mt-3" onClick={()=>void refresh()}>Try again</button>}</section>}
+    </section>}
   </div>;
 }
 
