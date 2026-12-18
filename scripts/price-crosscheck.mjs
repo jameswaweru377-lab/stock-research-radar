@@ -24,7 +24,7 @@ export async function runCrossCheck({fetcher=fetch,key=process.env.ALPACA_API_KE
  const alpaca=(await response.json()).bars??{};
  const stooq={};
  for(const symbol of symbols){
-  try{const r=await fetcher("https://stooq.com/q/d/l/?s="+symbol.toLowerCase()+".us&i=d",{signal:AbortSignal.timeout(15000)});const text=r.ok?await r.text():"";if(!r.ok||!text.startsWith("Date"))log({symbol,stooqStatus:r.status,start:text.slice(0,120)});stooq[symbol]=r.ok?parseStooq(text):[];}catch(error){log({symbol,stooqError:String(error)});stooq[symbol]=[];}
+  try{const r=await fetcher("https://stooq.com/q/d/l/?s="+symbol.toLowerCase()+".us&i=d",{signal:AbortSignal.timeout(15000)});const text=r.ok?await r.text():"";if(!r.ok||!text.startsWith("Date"))log(JSON.stringify({symbol,stooqStatus:r.status,start:text.slice(0,120)}));stooq[symbol]=r.ok?parseStooq(text):[];}catch(error){log(JSON.stringify({symbol,stooqError:String(error)}));stooq[symbol]=[];}
   await new Promise(done=>setTimeout(done,pause)); // be gentle with a free service
  }
  const results=comparePrices(alpaca,stooq);
