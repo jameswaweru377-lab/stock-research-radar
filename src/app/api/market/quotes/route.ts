@@ -1,4 +1,4 @@
-import {marketApiFailure} from "@/lib/market/api-error";
+import {marketApiFailure} from "../../../../lib/market/api-error";
 import { privateEnabled } from "@/lib/private-session";
 import { NextResponse } from "next/server";
 import { getAlpacaSnapshots, parseMarketSymbols } from "@/lib/market/alpaca";

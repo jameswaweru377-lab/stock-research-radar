@@ -1,9 +1,9 @@
-import {healthDataAuthorized} from "@/lib/health-auth";
-import {privateEnabled} from "@/lib/private-session";
-import {getAlpacaSnapshots} from "@/lib/market/alpaca";
-import {getOverviewHistory} from "@/lib/market/overview-history.server";
-import {readListingPage} from "@/lib/market/listing-snapshot.server";
-import {lastCompletedSipSession} from "@/lib/studio/market-session";
+import {healthDataAuthorized} from "../../../../lib/health-auth";
+import {privateEnabled} from "../../../../lib/private-session";
+import {getAlpacaSnapshots} from "../../../../lib/market/alpaca";
+import {getOverviewHistory} from "../../../../lib/market/overview-history.server";
+import {readListingPage} from "../../../../lib/market/listing-snapshot.server";
+import {lastCompletedSipSession} from "../../../../lib/studio/market-session";
 export const dynamic="force-dynamic";
 const headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};
 const symbol="NVDA";

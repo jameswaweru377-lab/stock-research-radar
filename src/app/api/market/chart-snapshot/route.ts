@@ -1,4 +1,4 @@
-import {marketApiFailure} from "@/lib/market/api-error";
+import {marketApiFailure} from "../../../../lib/market/api-error";
 import { accessCookie, ownerFor, privateEnabled } from "@/lib/private-session";
 import { getAlpacaSnapshots } from "@/lib/market/alpaca";
 export const dynamic="force-dynamic";

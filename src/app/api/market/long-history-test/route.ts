@@ -1,4 +1,4 @@
-import {marketApiFailure} from "@/lib/market/api-error";
+import {marketApiFailure} from "../../../../lib/market/api-error";
 import {accessCookie,ownerFor,privateEnabled} from "@/lib/private-session";
 import {runAiStrategies,runVideoTest} from "../../../../lib/market/ai-strategies";
 import history from "../../../../data/long-history.json";

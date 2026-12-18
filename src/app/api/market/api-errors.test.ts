@@ -6,6 +6,9 @@ vi.mock("@/lib/history-feed",()=>({parseHistoryQuery:()=>({symbol:"NVDA",start:"
 vi.mock("@/lib/market/overview-history.server",()=>({getOverviewHistory:provider,validOverviewSession:()=>true}));
 vi.mock("@/lib/market/chart-history-page.server",()=>({getChartHistoryPage:provider,ChartHistoryError:class extends Error{status=429;}}));
 vi.mock("@/lib/market/extended-hours.server",()=>({getExtendedHours:provider}));
+vi.mock("@/lib/studio/market-session",()=>({lastCompletedSipSession:()=>"2026-12-04"}));
+vi.mock("@/lib/market/chart-history-page",()=>({historyPageBounds:()=>({})}));
+vi.mock("@/lib/market/crypto-market",()=>({validCryptoPair:()=>false}));
 vi.mock("@/lib/market/extended-hours",()=>({extendedHoursWindow:()=>({})}));
 vi.mock("../../../lib/market/ai-strategies",()=>({runAiStrategies:provider,runVideoTest:provider}));
 import {GET as history} from "./history/route";

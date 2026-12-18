@@ -1,4 +1,4 @@
-import {marketApiFailure} from "@/lib/market/api-error";
+import {marketApiFailure} from "../../../../lib/market/api-error";
 
 import { unstable_cache } from "next/cache";
 import { fetchWithoutRedirect } from "../../../../lib/fetch-without-redirect";

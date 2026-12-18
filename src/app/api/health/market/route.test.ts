@@ -1,8 +1,8 @@
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
 const {quote,chart,listing}=vi.hoisted(()=>({quote:vi.fn(),chart:vi.fn(),listing:vi.fn()}));
-vi.mock("@/lib/market/alpaca",()=>({getAlpacaSnapshots:quote}));
-vi.mock("@/lib/market/overview-history.server",()=>({getOverviewHistory:chart}));
-vi.mock("@/lib/market/listing-snapshot.server",()=>({readListingPage:listing}));
+vi.mock("../../../../lib/market/alpaca",()=>({getAlpacaSnapshots:quote}));
+vi.mock("../../../../lib/market/overview-history.server",()=>({getOverviewHistory:chart}));
+vi.mock("../../../../lib/market/listing-snapshot.server",()=>({readListingPage:listing}));
 import {GET} from "./route";
 const token="synthetic-health-token-abcdefghijklmnopqrstuvwxyz";
 const url="https://example.test/api/health/market";

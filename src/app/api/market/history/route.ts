@@ -1,4 +1,4 @@
-import {marketApiFailure} from "@/lib/market/api-error";
+import {marketApiFailure} from "../../../../lib/market/api-error";
 import { NextResponse } from "next/server";
 import { getAlpacaHistory, parseHistoryQuery, toHistoryCsv } from "@/lib/history-feed";
 

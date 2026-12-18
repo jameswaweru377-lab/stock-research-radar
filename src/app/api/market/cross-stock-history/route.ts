@@ -1,4 +1,4 @@
-import {marketApiFailure} from "@/lib/market/api-error";
+import {marketApiFailure} from "../../../../lib/market/api-error";
 import {fetchWithoutRedirect} from "../../../../lib/fetch-without-redirect";
 import {accessCookie,ownerFor,privateEnabled} from "@/lib/private-session";
 import {parseBars,type ChartBar} from "../../../../lib/market/chart-intervals";

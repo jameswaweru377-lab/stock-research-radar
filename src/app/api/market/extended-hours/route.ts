@@ -1,4 +1,4 @@
-import {marketApiFailure} from "@/lib/market/api-error";
+import {marketApiFailure} from "../../../../lib/market/api-error";
 import {accessCookie,ownerFor,privateEnabled} from "@/lib/private-session";
 import {getExtendedHours} from "@/lib/market/extended-hours.server";
 import {ChartHistoryError} from "@/lib/market/chart-history-page.server";
