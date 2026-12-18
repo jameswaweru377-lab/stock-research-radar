@@ -28,7 +28,7 @@ const listing=(row:SnapshotRow)=>{const {screen:_,...rest}=row;void _;return res
 export function encodeSnapshot(incoming:SnapshotMeta,all:SnapshotRow[],industriesAt?:string){
  if(incoming.total!==all.length||!all.length)throw Error("Invalid snapshot size");
  // Warrants, rights, preferred shares and notes are never listed.
- const rows=all.filter(row=>!untradable(row.name)),meta={...incoming,total:rows.length};
+ const rows=all.filter(row=>!untradable(row.name)),meta={...incoming,total:rows.length,covered:Math.min(incoming.covered,rows.filter(row=>row.session).length)};
  if(!rows.length)throw Error("Invalid snapshot size");
  let offset=0;const data:Uint8Array[]=[];
  const add=(value:unknown):Range=>{const bytes=compress(value),range:Range=[offset,bytes.length];data.push(bytes);offset+=bytes.length;return range;};

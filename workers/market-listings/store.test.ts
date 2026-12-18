@@ -141,6 +141,8 @@ it("reads the background-ranked movers from one bounded slice, without warrants 
  expect(result&&"rows" in result&&result.rows).toHaveLength(20);
  expect(result&&"rows" in result&&result.rows.map(r=>r.symbol)).not.toContain("X0");
  expect(result&&"rows" in result&&result.rows.map(r=>r.symbol)).not.toContain("X1");
+ expect(result&&"covered" in result&&result.covered).toBeLessThanOrEqual(result&&"total" in result?result.total:0);
+ expect(result&&"total" in result&&result.total).toBe(rows.length-1);
  expect(f.bucket.get).toHaveBeenCalledTimes(2);
  expect(f.transferred()).toBeLessThan(24000);
 });
