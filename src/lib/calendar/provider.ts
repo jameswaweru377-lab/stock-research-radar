@@ -131,7 +131,7 @@ const daily = createDailyCalendarService(async day => {
     return fetchFinnhubEarnings(process.env,fetch,new Date(),new Set([...researchSymbols,...pool.candidates.map(c=>c.symbol),...strong]));
   };
   return process.env.NODE_ENV === "test" ? load() :
-    unstable_cache(load, ["radar-earnings-calendar-v3", day], { revalidate: 86_400 })();
+    unstable_cache(load, ["radar-earnings-calendar-v4", day], { revalidate: 86_400 })();
 });
 export async function getEarningsCalendar(): Promise<EarningsCalendar> {
   if (!finnhubCalendarKey(process.env)) return unavailableCalendar(DISABLED_REASON);
