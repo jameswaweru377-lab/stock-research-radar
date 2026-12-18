@@ -218,7 +218,7 @@ export function MarketMovers({part="list"}:{part?:"board"|"list"}={}) {
   const [listView,setListView]=useState<"movers"|"active"|"volume"|"unusual">("movers");
   const [showSpecial,setShowSpecial]=useState(false);
   const [showSuspect,setShowSuspect]=useState(false);
-  const [hideMultiplied,setHideMultiplied]=useState(false);
+  const [hideMultiplied,setHideMultiplied]=useState(true);
   const [reasonOnly,setReasonOnly]=useState(false);
   const afterHours=hours==="after-hours";
   const extendedView = hours === "extended";
