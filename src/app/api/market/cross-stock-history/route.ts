@@ -1,3 +1,4 @@
+import {marketApiFailure} from "@/lib/market/api-error";
 import {fetchWithoutRedirect} from "../../../../lib/fetch-without-redirect";
 import {accessCookie,ownerFor,privateEnabled} from "@/lib/private-session";
 import {parseBars,type ChartBar} from "../../../../lib/market/chart-intervals";
@@ -48,5 +49,5 @@ export async function POST(request:Request){
   const marketProxy=barsBySymbol.SPY;
   if(!symbols.includes("SPY"))delete barsBySymbol.SPY;
   return Response.json({status:"ok",source:"Alpaca IEX",timeframe:"1Day",adjustment:"split",symbols,barsBySymbol,marketProxy,asOf:new Date().toISOString(),bounded,pagesFetched:requests,historyYears:years},{headers});
- }catch(error){return unavailable(error instanceof Error?error.message:"Cross-stock historical data request failed.");}
+ }catch(error){return Response.json({status:"unavailable",...marketApiFailure("CROSS_STOCK_HISTORY_UNAVAILABLE",error)},{status:503,headers});}
 }

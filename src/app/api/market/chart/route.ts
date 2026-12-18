@@ -1,3 +1,4 @@
+import {marketApiFailure} from "@/lib/market/api-error";
 
 import { unstable_cache } from "next/cache";
 import { fetchWithoutRedirect } from "../../../../lib/fetch-without-redirect";
@@ -111,5 +112,5 @@ export async function GET(request:Request){
  const symbol=url.searchParams.get("symbol")??"",interval=url.searchParams.get("interval")??"1m",range=url.searchParams.get("range")??"recent",adjustment=url.searchParams.get("adjustment")??"split",requestedFeed=url.searchParams.get("feed")??"auto";
  if(!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)||!validInterval(interval)||!["recent","1d"].includes(range)||!["raw","split"].includes(adjustment)||!["auto","delayed_sip"].includes(requestedFeed))return unavailable("Invalid symbol or interval.",400);
  return Response.json(await cached(symbol,interval,range,adjustment,requestedFeed),{headers});
- }catch(error){return unavailable(error instanceof Error?error.message:"Chart unavailable.");}
+ }catch(error){return Response.json({status:"unavailable",...marketApiFailure("CHART_UNAVAILABLE",error),bars:[]},{status:503,headers});}
 }

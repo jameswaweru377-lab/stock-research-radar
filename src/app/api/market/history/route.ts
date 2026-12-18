@@ -1,3 +1,4 @@
+import {marketApiFailure} from "@/lib/market/api-error";
 import { NextResponse } from "next/server";
 import { getAlpacaHistory, parseHistoryQuery, toHistoryCsv } from "@/lib/history-feed";
 
@@ -14,6 +15,6 @@ export async function GET(request: Request) {
       "X-Data-Limitations": "Price/volume split adjusted; dividends excluded; session coverage may be incomplete",
     } });
   } catch (error) {
-    return NextResponse.json({ status: "unavailable", reason: error instanceof Error ? error.message : "Historical IEX feed unavailable." }, { status: 503, headers });
+    return NextResponse.json({ status: "unavailable", ...marketApiFailure("HISTORY_UNAVAILABLE",error) }, { status: 503, headers });
   }
 }

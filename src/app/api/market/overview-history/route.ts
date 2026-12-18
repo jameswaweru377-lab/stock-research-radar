@@ -1,3 +1,4 @@
+import {marketApiFailure} from "@/lib/market/api-error";
 import {accessCookie,ownerFor,privateEnabled} from "@/lib/private-session";
 import {getOverviewHistory,validOverviewSession} from "@/lib/market/overview-history.server";
 import {lastCompletedSipSession} from "@/lib/studio/market-session";
@@ -17,5 +18,5 @@ export async function GET(request:Request){
   const history=await getOverviewHistory(symbol,kind,session),days=Number(url.searchParams.get("days"));
   // Small price tiles only need the latest closes, not ten years of bars.
   return Response.json(kind==="daily"&&Number.isInteger(days)&&days>1&&days<=260?{...history,bars:history.bars.slice(-days)}:history,{headers});
- }catch(error){return unavailable(error instanceof Error?error.message:"Price history unavailable.");}
+ }catch(error){return Response.json({status:"unavailable",...marketApiFailure("OVERVIEW_HISTORY_UNAVAILABLE",error),bars:[]},{status:503,headers});}
 }

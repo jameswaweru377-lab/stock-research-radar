@@ -1,3 +1,4 @@
+import {marketApiFailure} from "@/lib/market/api-error";
 import {accessCookie,ownerFor,privateEnabled} from "@/lib/private-session";
 import {runAiStrategies,runVideoTest} from "../../../../lib/market/ai-strategies";
 import history from "../../../../data/long-history.json";
@@ -22,5 +23,5 @@ export async function GET(request:Request){
    return Response.json({status:"ok",source:history.source,report:{...report,results:report.results.map(r=>({...r,equity:[]}))}},{headers});
   }
   return Response.json({status:"ok",source:history.source,costBps:15,...runVideoTest(bars)},{headers});
- }catch(error){return unavailable(error instanceof Error?error.message:"The long-history test failed.",500);}
+ }catch(error){return Response.json({status:"unavailable",...marketApiFailure("LONG_HISTORY_UNAVAILABLE",error)},{status:500,headers});}
 }

@@ -25,7 +25,7 @@ describe("stock chart provider security and Worker compatibility",()=>{
   const fetcher=vi.fn(async()=>new Response(null,{status:302,headers:{location:"https://other.test/"}}));
   vi.stubGlobal("fetch",fetcher);
   const response=await GET(new Request(base,{headers:ownerCookie}));
-  expect(response.status).toBe(503);expect(await response.json()).toMatchObject({status:"unavailable",reason:"Upstream redirects are not accepted."});
+  expect(response.status).toBe(503);expect(await response.json()).toMatchObject({status:"unavailable",reason:"Market data is temporarily unavailable. Try again later.",code:"CHART_UNAVAILABLE"});
   expect(fetcher).toHaveBeenCalledTimes(1);expect(fetcher).toHaveBeenCalledWith(expect.any(URL),expect.objectContaining({redirect:"manual"}));
  });
  it("does not fetch data for unauthorized users",async()=>{
