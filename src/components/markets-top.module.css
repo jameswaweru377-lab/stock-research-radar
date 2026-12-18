@@ -1,11 +1,17 @@
-.two { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:56px; }
+.two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); gap:56px; }
 .kinds,.three { list-style:none; margin:0; padding:0; }
 .kinds li { display:grid; grid-template-columns:110px minmax(0,1fr) 72px; align-items:center; min-height:46px; font-size:15px; font-weight:600; }
 .kinds strong { text-align:right; font-weight:600; }
-.axis { position:relative; height:46px; } .axis::after { content:""; position:absolute; inset-block:0; left:50%; width:2px; margin-left:-1px; background:var(--ink); }
-.axis i { position:absolute; top:7px; left:50%; height:32px; border-radius:0 16px 16px 0; background:var(--k); } .axis[data-down] i { left:auto; right:50%; border-radius:16px 0 0 16px; }
+.axis { position:relative; height:46px; } .axis::after { content:""; position:absolute; inset-block:0; left:var(--zero,50%); width:2px; margin-left:-1px; background:var(--ink); }
+.axis i { position:absolute; top:7px; left:var(--zero,50%); height:32px; border-radius:0 16px 16px 0; background:var(--k); } .axis[data-down] i { left:auto; right:calc(100% - var(--zero,50%)); border-radius:16px 0 0 16px; }
 .three a { display:grid; grid-template-columns:minmax(0,1fr) 96px 84px; gap:16px; align-items:center; padding:18px 0; border-top:1px solid var(--line); color:var(--ink); text-decoration:none; }
 .three b { display:block; font-size:16px; font-weight:600; } .three a:hover b { text-decoration:underline; text-underline-offset:3px; } .three small { font-size:14px; line-height:20px; color:var(--sub); } .three strong { text-align:right; font-size:18px; font-weight:600; }
 .crypto { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; text-decoration:none; } .crypto b { font-size:20px; } .crypto span { font-weight:600; text-decoration:underline; text-underline-offset:4px; }
 @media (max-width:900px) { .two { grid-template-columns:minmax(0,1fr); gap:40px; } }
 @media (max-width:600px) { .kinds li { grid-template-columns:88px minmax(0,1fr) 62px; font-size:14px; } .three a { grid-template-columns:minmax(0,1fr) 76px 72px; gap:10px; } }
+.strip { position:relative; display:flex; align-items:center; overflow:hidden; border-block:1px solid var(--line); }
+.stripTrack { display:flex; width:max-content; animation:stripSlide 40s linear infinite; } .strip:hover .stripTrack,.strip:focus-within .stripTrack { animation-play-state:paused; }
+.stripList { display:flex; gap:32px; margin:0; padding:12px 16px; list-style:none; } .stripList a { display:flex; gap:8px; align-items:baseline; color:var(--ink); text-decoration:none; white-space:nowrap; font-size:15px; } .stripList b { font-weight:600; } .stripList span { font-weight:600; }
+.stripNote { position:absolute; right:0; top:0; bottom:0; display:flex; align-items:center; padding:0 12px; background:var(--bg,#fff); color:var(--sub); font-size:12px; }
+@keyframes stripSlide { from { transform:translateX(-50%); } to { transform:translateX(0); } }
+@media (prefers-reduced-motion:reduce) { .strip { overflow-x:auto; } .stripTrack { animation:none; } .stripList[aria-hidden] { display:none; } }

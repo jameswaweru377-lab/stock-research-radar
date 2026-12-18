@@ -316,7 +316,6 @@ export function MarketMovers({strongDown=[],earnings={}}:{strongDown?:readonly s
       <button type="button" role="switch" aria-checked={hideMultiplied} onClick={()=>setHideMultiplied(on=>!on)} title="Funds built to move two or three times a stock in a day, or the opposite way"><i aria-hidden="true"/>Hide funds that multiply moves{multiplied>0&&<small>{multiplied}</small>}</button>
       <button type="button" role="switch" aria-checked={reasonOnly} onClick={()=>setReasonOnly(on=>!on)} title="Only moves with a news story or company filing we found"><i aria-hidden="true"/>Only with a known reason</button>
     </div>
-    <MoverSides gainers={gainers} losers={losers} whyTags={whyTags} empty={reasonOnly?"No mover has a news story or filing we could find yet.":undefined} loading={state.loading} selected={symbol} onSelect={choose}/>
     </div>
     <div className="movers-notes">
       <WorthKnowingCard items={worthKnowing({movers:[...gainers,...losers],why:whyTags,strongDown,earnings,evidence:purposes.movers.evidence})} onSelect={choose}/>

@@ -1,4 +1,7 @@
-import { readListingSymbols } from "@/lib/market/listing-snapshot.server";
+import { readListingMovers, readListingSymbols } from "@/lib/market/listing-snapshot.server";
+import { topMoves } from "../lib/market/today-movers";
+import { MoverBars } from "./mover-bars";
+import { IndexStrip, stripSymbols } from "./index-strip";
 import { businessKinds } from "../lib/business-color";
 import type { MapGroup, MarketMapData } from "../lib/market/market-map";
 import { AreaLine } from "./area-line";
@@ -22,27 +25,27 @@ export function marketHeadline(groups: readonly MapGroup[]): string {
 }
 
 function Kinds({ groups }: { groups: readonly MapGroup[] }) {
-  const known = groups.filter(group => group.change !== null && group.kind !== "rest").sort((a, b) => b.change! - a.change!), max = Math.max(.01, ...known.map(group => Math.abs(group.change!)));
-  return <ul className={styles.kinds}>{known.map(group => <li key={group.kind}><span>{businessKinds[group.kind]}</span>
-    <div className={styles.axis} data-kind={group.kind} data-down={group.change! < 0 || undefined}><i style={{ width: Math.abs(group.change!) / max * 50 + "%" }}/></div>
+  const known = groups.filter(group => group.change !== null && group.kind !== "rest").sort((a, b) => b.change! - a.change!);
+  const down = Math.max(0, ...known.map(group => -group.change!)), up = Math.max(0, ...known.map(group => group.change!)), span = Math.max(.01, down + up);
+  // The zero line sits where the longest fall ends, so a day with no falls does not leave a wide empty gap after each name.
+  const zero = Math.max(down / span * 100, 3);
+  return <ul className={styles.kinds} style={{ "--zero": zero + "%" } as React.CSSProperties}>{known.map(group => <li key={group.kind}><span>{businessKinds[group.kind]}</span>
+    <div className={styles.axis} data-kind={group.kind} data-down={group.change! < 0 || undefined}><i style={{ width: (group.change! > 0 ? group.change! / Math.max(up, .01) * (100 - zero) : -group.change! / Math.max(down, .01) * zero) + "%" }}/></div>
     <strong className={tone(group.change)}>{pct(group.change)}</strong></li>)}</ul>;
 }
 
 /** The top of the plain Markets page: the map, the kinds of business and the main US indexes. */
 export async function MarketsTop({ map, initialTime }: { map: MarketMapData | null; initialTime: number }) {
-  const data = await readListingSymbols(["SPY", "QQQ"]);
-  return <><div className="d-col" style={{ gap: 24 }}>
+  const [strip, gainers, losers] = await Promise.all([readListingSymbols(stripSymbols.map(([symbol]) => symbol)), readListingMovers("gainers"), readListingMovers("losers")]);
+  const up = topMoves(gainers, true), down = topMoves(losers, false);
+  return <><IndexStrip rows={strip?.rows ?? []}/>
+  <div className="d-col" style={{ gap: 24 }}>
     <MarketsReferenceHeading initialTime={initialTime} title={marketHeadline(map?.groups ?? [])}/>
     <CompanyMap data={map}/>
     {map && <p className="d-note">{map.groups.reduce((sum, group) => sum + group.stocks.length, 0)} of the biggest US companies at the close on {new Date(map.session + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" })}. Bigger blocks are worth more. Pick one to open its page.</p>}
   </div>
   <div className={styles.two}>
     {map && <section className="d-col"><h2 className="d-h2">Which kinds of business did best</h2><Kinds groups={map.groups}/></section>}
-    <section className="d-col"><h2 className="d-h2">The main US indexes</h2><ul className={styles.three}>{([["SPY", "S&P 500"], ["QQQ", "Nasdaq 100"]] as const).map(([symbol, name]) => {
-      const session = data?.rows.find(row => row.symbol === symbol)?.session;
-      return <li key={symbol}><Link prefetch={false} href={"/stocks/" + symbol} title="A fund that follows this index, not the index level itself"><span><b>{name}</b><small>{session ? <>{symbol} fund, <CurrencyAmount value={session.close}/></> : "Price unavailable"}</small></span>
-        <span className={tone(session?.change)}>{session?.sparkline && <AreaLine values={session.sparkline} height={40} fill={false} width={2.5} label={symbol + " last five sessions"}/>}</span><strong className={tone(session?.change)}>{pct(session?.change)}</strong></Link></li>;
-    })}</ul>
-    </section>
+    {(up.length > 0 || down.length > 0) && <section className="d-col"><div className="d-between"><h2 className="d-h2">Biggest moves</h2><Link className="d-link" href="/market-movers">Full list</Link></div><MoverBars up={up} down={down}/></section>}
   </div></>;
 }
