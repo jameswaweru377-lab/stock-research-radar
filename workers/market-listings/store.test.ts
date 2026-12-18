@@ -134,10 +134,13 @@ it("hides previously stored CIKs on bounded lookup when SEC is disabled",async()
  expect(f.bucket.get).toHaveBeenCalledTimes(3);
 });
 
-it("reads the background-ranked movers from one bounded slice",async()=>{
- const f=bucketFixture();
+it("reads the background-ranked movers from one bounded slice, without warrants or small companies",async()=>{
+ const big=rows.map((r,i)=>({...r,name:i===0?"X0 Acquisition - Warrant":r.name,marketCap:i===1?1e8:5e9,session:{...r.session!,volume:r.session!.volume*10}}));
+ const f=bucketFixture(encodeSnapshot(meta,big));
  const result=await readSnapshot(f.bucket,new URLSearchParams({mode:"movers",side:"gainers"}));
  expect(result&&"rows" in result&&result.rows).toHaveLength(20);
+ expect(result&&"rows" in result&&result.rows.map(r=>r.symbol)).not.toContain("X0");
+ expect(result&&"rows" in result&&result.rows.map(r=>r.symbol)).not.toContain("X1");
  expect(f.bucket.get).toHaveBeenCalledTimes(2);
  expect(f.transferred()).toBeLessThan(24000);
 });
