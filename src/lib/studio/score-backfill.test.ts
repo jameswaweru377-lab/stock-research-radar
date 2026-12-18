@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { monthEndSessions, scoreSession, type BackfillProfile } from "./score-backfill";
+import { mergeCompanyFacts, monthEndSessions, scoreSession, type BackfillProfile } from "./score-backfill";
 import { backfillOutcomes, summarizeBackfill } from "./score-backfill-audit";
 import type { SecCompanyFactsPayload } from "../sec/types";
 import type { DailyBar } from "./performance";
@@ -78,5 +78,16 @@ describe("backfill sessions and audit", () => {
     expect(summarizeBackfill({ version: 1, model: "durable-v2.2-pit", reconstructed: false, generatedAt: "x", priceSource: "x", sessions: [], outcomes: {} })).toBeNull();
     const outcomes = Object.fromEntries([1, 5, 30, 90, 180].map(h => [h, [["2020-01-31", "TST", 80, 1, 1]]]));
     expect(summarizeBackfill({ version: 1, model: "durable-v2.2-pit", reconstructed: true, generatedAt: "x", priceSource: "x", sessions: [], outcomes })).toBeNull();
+  });
+});
+
+describe("predecessor SEC registrant", () => {
+  it("scores a date before the switch from the old registrant's filings", () => {
+    const empty = { cik: 9999, entityName: "New Holdco", facts: {} } as unknown as SecCompanyFactsPayload;
+    expect(scoreSession(D, [profile], prices, { TST: empty }).companies[0].score).toBeNull();
+    expect(scoreSession(D, [profile], prices, { TST: mergeCompanyFacts(empty, payload()) })).toEqual(run(payload()));
+  });
+  it("says which inputs were missing for an unscored month", () => {
+    expect(run(payload(restatement(D))).companies[0].missing).toEqual(["pe"]);
   });
 });

@@ -11,7 +11,7 @@ import type { CompanyResearch, NewsEvidence, PerformanceEvidence } from "./types
 export const BACKFILL_MODEL = "durable-v2.2-pit" as const;
 export const BACKFILL_PRICE_SOURCE = "Stooq daily (dividend-adjusted)";
 export type BackfillProfile = Pick<CompanyResearch, "symbol" | "name" | "sector" | "industry">;
-export type BackfillCompany = { symbol: string; status: CompanyResearch["status"]; score: number | null; fundamentalAsOf: string | null; close: number | null };
+export type BackfillCompany = { symbol: string; status: CompanyResearch["status"]; score: number | null; fundamentalAsOf: string | null; close: number | null; missing?: string[] };
 export type BackfillSession = { session: string; companies: BackfillCompany[] };
 
 const notChecked: NewsEvidence = { status: "unavailable", source: "Not checked (reconstructed history)", retrievedAt: null, reason: "Past news cannot be rebuilt honestly; the news gate is skipped.", items: [] };
@@ -58,5 +58,28 @@ export function scoreSession(session: string, profiles: BackfillProfile[], bars:
     // P/E uses today's split-adjusted price with as-filed share counts. That is only harmless while valuation stays neutral.
     if (c.status === "researched" && c.peerValuation?.basis !== "neutral") throw Error(`${c.symbol} ${session}: peer P/E used; split-correct prices first`);
   }
-  return { session, companies: snapshot.companies.map(c => ({ symbol: c.symbol, status: c.status, score: c.status === "researched" ? c.score : null, fundamentalAsOf: c.fundamentals.asOf, close: c.performance.latestClose })) };
+  return { session, companies: snapshot.companies.map(c => ({ symbol: c.symbol, status: c.status, score: c.status === "researched" ? c.score : null, fundamentalAsOf: c.fundamentals.asOf, close: c.performance.latestClose, ...(c.status === "researched" ? {} : { missing: missingInputs(c) }) })) };
+}
+
+/** Which score inputs were absent, so an unscored month can be explained. */
+export function missingInputs(c: CompanyResearch): string[] {
+  const f = c.fundamentals;
+  return [
+    ["price", c.performance.status !== "ok"], ["financialHealth", f.financialScore === null], ["revenueGrowth", f.revenueGrowth === null],
+    ["profitGrowth", f.profitGrowth === null], ["pe", f.pe === null],
+  ].flatMap(([name, absent]) => absent ? [name as string] : []);
+}
+
+/** Joins a predecessor registrant's facts (e.g. Exxon Mobil Corp before ExxonMobil Holdings, 1 July 2026)
+ * so filings made under the old SEC number still count. Each value keeps its own filed date. */
+export function mergeCompanyFacts(current: SecCompanyFactsPayload, predecessor: SecCompanyFactsPayload): SecCompanyFactsPayload {
+  const facts: Record<string, Record<string, { units: Record<string, unknown[]> }>> = {};
+  for (const payload of [predecessor, current])
+    for (const [taxonomy, tags] of Object.entries(payload.facts ?? {}))
+      for (const [tag, fact] of Object.entries(tags as Record<string, { units?: Record<string, unknown[]> }>))
+        for (const [unit, rows] of Object.entries(fact.units ?? {})) {
+          const units = ((facts[taxonomy] ??= {})[tag] ??= { units: {} }).units;
+          units[unit] = [...(units[unit] ?? []), ...rows];
+        }
+  return { ...current, facts } as unknown as SecCompanyFactsPayload;
 }
