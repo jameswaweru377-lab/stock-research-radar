@@ -33,7 +33,7 @@ export function WatchHeat({ stocks, height = 460, phoneHeight = 760, width = 134
     return <Link key={symbol} role="listitem" prefetch={false} href={"/stocks/" + encodeURIComponent(symbol)} title={`${name ? shortCompanyName(name) : symbol}, ${pct(quote?.changePercent)}`}
       data-kind={palette[i % palette.length]} data-size={size(wideNow[i])} data-phone={size(tallNow[i])} className={`${map.box} ${styles.slide} ${symbol === hot ? styles.on : ""}`} onMouseEnter={news ? () => setHot(symbol) : undefined} onFocus={news ? () => setHot(symbol) : undefined} onBlur={news ? () => setHot(null) : undefined} style={place(wideNow[i], tallNow[i], W, H, w, h)}>
       <span>{big && name ? shortCompanyName(name) : symbol}</span><span className={styles.mid}><b className={styles.move} data-dir={Math.sign(quote?.changePercent ?? 0)}>{pct(quote?.changePercent)}</b>{label && <span className={styles.label}>{label}</span>}</span>
-      {news && <div className={styles.news}><p>{news.headline}</p>{ago(news.at, now) && <small>{ago(news.at, now)}</small>}</div>}
+      {news && <div className={styles.news}><span className={styles.top}><i/>Latest news</span><p>{news.headline}</p><span className={styles.foot}><span>{ago(news.at, now)}</span><span>Open stock ↗</span></span></div>}
       {closes && closes.length > 1 && <span className={styles.line}><AreaLine values={closes} height={64} label={`${symbol} closing prices`}/></span>}
     </Link>;
   })}</div>;
