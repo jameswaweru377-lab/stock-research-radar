@@ -9,7 +9,7 @@
 **Cadence:** monthly, 8th.
 
 ## Rules of the test (frozen before the first run)
-- Written 18 Dec 2026. **Status: scheduled, first run pending.** Nothing below may change after the first run; a changed rule is a new test with a new document.
+- Written 18 Dec 2026. **Status: first run done 18 Dec 2026 — no edge (pass bar not met; test t −0.74, forward t −1.08, monthly mean vs SPY −0.39% and −1.11%).** Nothing below may change after the first run; a changed rule is a new test with a new document.
 - Periods: development 2016–2021 (reported only), test 2022–2025, forward 2026 onward (grows with every scheduled run).
 - Data: US common stocks that existed at the time (delisted included), prices adjusted for splits and dividends, point-in-time only, same cost model as TRADING_COSTS_TEST_PREREGISTRATION.md.
 - Verdict words: **supported** (pass bar met in test and forward), **not proven** (test passes, forward not yet sure), **no edge** (test fails), **worked the other way** (test t ≤ −2 and forward below zero).
