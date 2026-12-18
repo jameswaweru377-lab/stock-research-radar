@@ -33,7 +33,14 @@ it("leaves out companies too small for the list unless asked",()=>{
  const view=rankedPage(rows,parseRankedQuery({}));
  expect(view.rows.map(r=>r.symbol)).toEqual(["A"]);
  expect(view.smaller).toBe(1);
- expect(rankedPage(rows,parseRankedQuery({all:"1"})).rows.map(r=>[r.symbol,r.position])).toEqual([["B",2],["A",1]]); // sorted by score, # keeps list order
+ expect(rankedPage(rows,parseRankedQuery({all:"1"})).rows.map(r=>[r.symbol,r.position])).toEqual([["A",1],["B",2]]); // best rank first: smaller companies come after the list
+});
+
+it("sorts by rank, not raw score, so the # column reads in order",()=>{
+ const base={industry:"x",price:1,change:0,signals:{},raw:null};
+ const rows=[{...base,symbol:"A",name:"A",score:99},{...base,symbol:"B",name:"B",score:97},{...base,symbol:"C",name:"C",score:98}];
+ expect(rankedPage(rows,parseRankedQuery({})).rows.map(r=>r.position)).toEqual([1,2,3]);
+ expect(rankedPage(rows,parseRankedQuery({sort:"score",dir:"asc"})).rows.map(r=>r.position)).toEqual([3,2,1]);
 });
 
 it("shortens petroleum only for display, without changing the source classification",()=>{expect(rankedIndustryLabel("Petroleum and Natural Gas")).toBe("Petroleum and Gas");for(const name of ["Electronic Equipment","Medical Equipment","Construction Materials","Construction"])expect(rankedIndustryLabel(name)).toBe(name);});
