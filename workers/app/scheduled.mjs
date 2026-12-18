@@ -35,3 +35,11 @@ export async function runScheduled(controller,env,fetcher=fetch,log=console.info
  if(failed.length)throw Error("Scheduled jobs failed: "+failed.join(","));
  return {status:"completed",jobs:jobs.map(job=>job.job)};
 }
+
+// Once a day after the New York session is complete, build the research snapshot so /api/studio saves the scores to R2.
+export async function dailyScoreCapture(controller,env){
+ const when=new Date(controller.scheduledTime);
+ if(controller.cron!=="*/15 * * * *"||!env.WORKER_SELF_REFERENCE||![7,13].includes(when.getUTCHours())||when.getUTCMinutes()!==0)return {status:"skipped"};
+ const response=await env.WORKER_SELF_REFERENCE.fetch("https://stock-research-radar.jameswaweru377.workers.dev/api/studio",{signal:AbortSignal.timeout(240000)});
+ return {status:response.ok?"requested":"failed",http:response.status};
+}
