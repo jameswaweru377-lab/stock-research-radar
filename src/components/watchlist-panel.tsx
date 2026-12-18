@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useSyncExternalStore } from "react";
-import { useWatchlist, importBrowserWatchlist } from "@/lib/use-watchlist";
+import { useMemo, useSyncExternalStore } from "react";
+import { useWatchlist } from "@/lib/use-watchlist";
 import type { StockSummary } from "@/lib/data/types";
 import { businessKind, businessKinds } from "../lib/business-color";
 import { parsePriceAlerts, readAlertSnapshot, subscribeAlerts, type PriceAlert } from "../lib/market/chart-price-alerts";
@@ -10,15 +10,11 @@ import { shortCompanyName } from "../lib/market/company-name";
 import type { SessionQuote } from "../lib/market/session-quote";
 import { CompanyLogo } from "./company-logo";
 import { useCurrency } from "./currency";
-import { EvidenceSummary, ResearchEvidenceTable, WatchlistNews } from "./research-evidence-table";
-import { UpcomingIpos } from "./upcoming-ipos";
 import { WatchHeat } from "./watch-heat";
 import { useCloses } from "./use-closes";
 import { useCompanyNames } from "./use-company-names";
 import { useSessionQuoteReading } from "./use-session-quotes";
-import { useStudioEvidence } from "./use-studio-evidence";
 import { useWhyScan, type WhyTag } from "./use-why-scan";
-import { watchlistStocks } from "../lib/watchlist-stocks";
 
 const words = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
 const bigMove = 5;
@@ -59,18 +55,17 @@ function Spread({ symbols, group }: { symbols: string[]; group: (symbol: string)
 
 export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
   const { format } = useCurrency();
-  const symbols = useWatchlist(), reading = useStudioEvidence(), [message, setMessage] = useState("");
+  const symbols = useWatchlist();
   const { quotes } = useSessionQuoteReading(symbols), closes = useCloses(symbols), companies = useCompanyNames(symbols), tags = useWhyScan(symbols, symbols);
   const saved = useSyncExternalStore(subscribeAlerts, readAlertSnapshot, () => "[]");
   const alerts = useMemo(() => parsePriceAlerts(saved).sort((a, b) => Number(!!b.triggered) - Number(!!a.triggered)), [saved]);
   const bySymbol = new Map(stocks.map(stock => [stock.symbol, stock]));
-  const tracked = watchlistStocks(symbols, stocks, companies, quotes);
   const group = (symbol: string) => companies[symbol]?.sector ?? bySymbol.get(symbol)?.sector;
   const name = (symbol: string) => companies[symbol]?.name ?? bySymbol.get(symbol)?.name;
   const rows = symbols.map(symbol => ({ symbol, reason: watchReason(alerts.find(alert => alert.symbol === symbol && alert.triggered), tags[symbol], quotes[symbol], format) }));
   const urgent = rows.filter(row => row.reason), calm = rows.filter(row => !row.reason), count = urgent.length;
   if (!symbols.length) return <div className="d-stack"><header className="d-col"><h1 className="d-h1">Save the stocks you care about</h1><p className="d-lede">They will show here, with anything new at the top.</p></header>
-    <div className="d-block" data-kind="tech"><p className="watch-empty">You have not saved any stocks yet.</p><Link href="/screener" className="d-btn" data-soft>Find a stock</Link></div><SyncOptions message={message} setMessage={setMessage}/></div>;
+    <div className="d-block" data-kind="tech"><p className="watch-empty">You have not saved any stocks yet.</p><Link href="/screener" className="d-btn" data-soft>Find a stock</Link></div></div>;
   return <div className="d-stack">
     <div className="d-col" style={{ gap: 28 }}>
       <header className="d-between" style={{ alignItems: "center" }}>
@@ -78,21 +73,7 @@ export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
         <Link href="/screener" className="d-btn">+ Add a stock</Link>
       </header>
       <WatchHeat stocks={[...urgent, ...calm].map(({ symbol, reason }) => ({ symbol, name: name(symbol), group: group(symbol), quote: quotes[symbol], closes: closes[symbol], reason, label: reason?.startsWith("Reached") ? "Price alert" : reason?.startsWith("New SEC") ? "SEC filing" : newsLine(tags[symbol]) ? "News" : null }))}/>
-      <UpcomingIpos/>
     </div>
     <div className="watch-lower"><Alerts alerts={alerts} quotes={quotes} names={symbol => { const full = name(symbol); return full ? shortCompanyName(full) : symbol; }}/><Spread symbols={symbols} group={group}/></div>
-    {tracked.length > 0 && <section className="d-col" aria-labelledby="watch-evidence"><h2 id="watch-evidence" className="d-h2">What we know about each one</h2><ResearchEvidenceTable stocks={tracked} reading={reading} saved/></section>}
-    <div className="watch-news"><WatchlistNews stocks={tracked} reading={reading}/></div>
-    <SyncOptions message={message} setMessage={setMessage}>
-      <EvidenceSummary stocks={tracked} reading={reading} title="Your saved research"/>
-      {symbols.length > tracked.length && <p>No research profile yet: {symbols.filter(symbol => !bySymbol.has(symbol)).map((symbol, index) => <span key={symbol}>{index > 0 && ", "}<Link href={"/stocks/" + encodeURIComponent(symbol)} className="d-link">{symbol}</Link></span>)}</p>}
-    </SyncOptions>
   </div>;
-}
-
-function SyncOptions({ message, setMessage, children }: { message: string; setMessage: (message: string) => void; children?: React.ReactNode }) {
-  return <details className="studio-details"><summary>Research coverage and sync</summary><div className="d-col">{children}
-    <p className="d-note">Your list is saved to your signed-in account. A list kept only in this browser is never imported by itself.</p>
-    <div className="d-row"><button type="button" className="control" onClick={async () => { if (window.confirm("Import your existing browser watchlist into your account?")) setMessage(await importBrowserWatchlist() || "Browser list imported."); }}>Import previous browser watchlist</button><Link href="/account" className="control">Account and sync</Link></div>
-    <p role="status">{message}</p></div></details>;
 }
