@@ -8,6 +8,8 @@ const body = { earningsCalendar: [
   { symbol: "NVDA", date: "2027-02-25", hour: "amc", quarter: 4 },
   { symbol: "NVDA", date: "2027-02-25", hour: "amc", quarter: 4 },
   { symbol: "TINY", date: "2027-01-10", hour: "bmo", quarter: 4 },
+  { symbol: "BIG", date: "2027-01-12", hour: "bmo", quarter: 4, revenueEstimate: 5e9 },
+  { symbol: "bad sym", date: "2027-01-12", revenueEstimate: 9e9 },
   { symbol: "AAPL", date: "2026-12-01", hour: "bmo", quarter: 4 },
   { symbol: "AAPL", date: "2027-01-29", hour: "", quarter: 9 },
 ] };
@@ -16,7 +18,7 @@ const fetcher = (async () => new Response(JSON.stringify(body), { headers: { "co
 describe("finnhub earnings calendar", () => {
   it("keeps wanted symbols inside the window, once each, with quarter and timing", async () => {
     const calendar = await fetchFinnhubEarnings(env, fetcher, now, new Set(["NVDA", "AAPL"]));
-    expect(calendar.rows.map(r => [r.symbol, r.reportDate, r.quarter, r.timing])).toEqual([["NVDA", "2027-02-25", 4, "after the close"], ["AAPL", "2027-01-29", undefined, undefined]]);
+    expect(calendar.rows.map(r => [r.symbol, r.reportDate, r.quarter, r.timing])).toEqual([["NVDA", "2027-02-25", 4, "after the close"], ["BIG", "2027-01-12", 4, "before the open"], ["AAPL", "2027-01-29", undefined, undefined]]);
   });
   it("is unavailable without a key or on a failed request", async () => {
     expect((await fetchFinnhubEarnings({}, fetcher, now, new Set(["NVDA"]))).status).toBe("unavailable");
@@ -28,6 +30,6 @@ describe("finnhub earnings calendar", () => {
     const calendar = await fetchFinnhubEarnings(env, flaky, now, new Set(["NVDA"]));
     expect(n).toBeGreaterThan(20);
     expect(calendar.status).toBe("partial");
-    expect(calendar.rows.map(r => r.symbol)).toEqual(["NVDA"]);
+    expect(calendar.rows.map(r => r.symbol)).toEqual(["NVDA", "BIG"]);
   });
 });

@@ -70,6 +70,8 @@ export const finnhubCalendarKey = (env: Env): string | null => {
   const key = env.FINNHUB_API_KEY;
   return env.RADAR_PRIVATE_SITE_ENABLED === "true" && env.RADAR_FINNHUB_ENABLED === "true" && !!key && /^[A-Za-z0-9_-]{8,128}$/.test(key) ? key : null;
 };
+/** A company whose own sales estimate is $3B or more for the quarter counts as big enough to follow. */
+const bigSales = (value: unknown) => typeof value === "number" && value >= 3e9;
 const hours: Record<string, string> = { bmo: "before the open", amc: "after the close", dmh: "during trading" };
 /** Finnhub's market-wide earnings calendar for the next three months, kept to the symbols we care about (research list, strong companies, daily pool). One request per day. */
 export async function fetchFinnhubEarnings(env: Env, fetcher: Fetcher, now: Date, wanted: ReadonlySet<string>): Promise<EarningsCalendar> {
@@ -81,7 +83,7 @@ export async function fetchFinnhubEarnings(env: Env, fetcher: Fetcher, now: Date
     const slices: [string, string][] = [];
     for (let from = start; from <= end; from += 3 * day) slices.push([new Date(from).toISOString().slice(0, 10), new Date(Math.min(end, from + 2 * day)).toISOString().slice(0, 10)]);
     const all: unknown[] = []; let failed = 0;
-    for (let i = 0; i < slices.length; i += 10) await Promise.all(slices.slice(i, i + 10).map(async ([from, to]) => {
+    for (let i = 0; i < slices.length; i += 5) await Promise.all(slices.slice(i, i + 5).map(async ([from, to]) => {
       try {
         const url = new URL("https://finnhub.io/api/v1/calendar/earnings");
         url.searchParams.set("from", from); url.searchParams.set("to", to); url.searchParams.set("international", "false");
@@ -97,12 +99,12 @@ export async function fetchFinnhubEarnings(env: Env, fetcher: Fetcher, now: Date
     const seen = new Set<string>(), rows: EarningsRow[] = [];
     for (const r of raw.earningsCalendar as Record<string, unknown>[]) {
       const symbol = r?.symbol, date = r?.date;
-      if (typeof symbol !== "string" || typeof date !== "string" || !wanted.has(symbol) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date < window.start || date > window.end || seen.has(symbol + date)) continue;
+      if (typeof symbol !== "string" || !/^[A-Z][A-Z0-9.-]{0,9}$/.test(symbol) || typeof date !== "string" || !(wanted.has(symbol) || bigSales(r.revenueEstimate)) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date < window.start || date > window.end || seen.has(symbol + date)) continue;
       seen.add(symbol + date);
       const quarter = Number.isInteger(r.quarter) && (r.quarter as number) >= 1 && (r.quarter as number) <= 4 ? (r.quarter as number) : undefined;
       rows.push({ symbol, name: symbol, reportDate: date, fiscalDateEnding: null, status: "expected", quarter, timing: typeof r.hour === "string" ? hours[r.hour] : undefined });
     }
-    return { source: "Finnhub Earnings Calendar", sourceUrl: "https://finnhub.io/docs/api/earnings-calendar", sourceKind: "provider estimates", status: failed ? "partial" : "ok", reason: (failed ? failed + " of " + slices.length + " date ranges could not be loaded, so some dates may be missing. " : "") + "Dates are provider estimates until the company confirms them. Covers our research list, strong companies and the daily discovery group, matched by ticker.",
+    return { source: "Finnhub Earnings Calendar", sourceUrl: "https://finnhub.io/docs/api/earnings-calendar", sourceKind: "provider estimates", status: failed ? "partial" : "ok", reason: (failed ? failed + " of " + slices.length + " date ranges could not be loaded, so some dates may be missing. " : "") + "Dates are provider estimates until the company confirms them. Covers our research list, strong companies, the daily discovery group and companies expecting $3B or more in quarterly sales.",
       retrievedAt: now.toISOString(), window, rows, coverage: { sourceRows: raw.earningsCalendar.length, validatedRows: rows.length, rejectedRows: 0, duplicateRows: 0, researchRows: rows.length } };
   } catch (error) { return unavailableCalendar(FINNHUB_REASON + (error instanceof Error && /^Finnhub /.test(error.message) ? " " + error.message : "")); }
 }
@@ -131,7 +133,7 @@ const daily = createDailyCalendarService(async day => {
     return fetchFinnhubEarnings(process.env,fetch,new Date(),new Set([...researchSymbols,...pool.candidates.map(c=>c.symbol),...strong]));
   };
   return process.env.NODE_ENV === "test" ? load() :
-    unstable_cache(load, ["radar-earnings-calendar-v4", day], { revalidate: 86_400 })();
+    unstable_cache(load, ["radar-earnings-calendar-v5", day], { revalidate: 86_400 })();
 });
 export async function getEarningsCalendar(): Promise<EarningsCalendar> {
   if (!finnhubCalendarKey(process.env)) return unavailableCalendar(DISABLED_REASON);
