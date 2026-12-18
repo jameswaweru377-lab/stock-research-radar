@@ -23,6 +23,7 @@ export function EarningsCalendarPanel({ calendar, filter, now }: { calendar: Ear
   return (
     <div className="d-stack">
       <CalendarMonth items={items} today={today} lastMonth={end.slice(0, 7)}/>
+      {calendar.status === "unavailable" && <p className="d-note">Company results dates: {calendar.reason}</p>}
       <UpcomingIpos/>
       <p className="muted text-xs">Calendar evidence does not alter rankings automatically. Review material announcements and the underlying financial and market evidence before making any investment decision.</p>
     </div>

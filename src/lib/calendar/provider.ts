@@ -79,9 +79,10 @@ export async function fetchFinnhubEarnings(env: Env, fetcher: Fetcher, now: Date
     const window = calendarWindow(now), url = new URL("https://finnhub.io/api/v1/calendar/earnings");
     url.searchParams.set("from", window.start); url.searchParams.set("to", window.end); url.searchParams.set("international", "false");
     const response = await fetcher(url.toString(), { headers: { Accept: "application/json", "X-Finnhub-Token": key }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(10_000) });
-    if (!response.ok || Number(response.headers.get("content-length")) > MAX_CALENDAR_BYTES * 4) throw Error("Unexpected provider response.");
+    if (!response.ok) throw Error("Finnhub answered with status " + response.status + ".");
+    if (Number(response.headers.get("content-length")) > MAX_CALENDAR_BYTES * 4) throw Error("Finnhub answer too large.");
     const raw = await response.json() as { earningsCalendar?: unknown };
-    if (!Array.isArray(raw.earningsCalendar) || raw.earningsCalendar.length > 60_000) throw Error("Unrecognized provider response.");
+    if (!Array.isArray(raw.earningsCalendar) || raw.earningsCalendar.length > 60_000) throw Error("Finnhub answer was not a calendar.");
     const seen = new Set<string>(), rows: EarningsRow[] = [];
     for (const r of raw.earningsCalendar as Record<string, unknown>[]) {
       const symbol = r?.symbol, date = r?.date;
@@ -92,7 +93,7 @@ export async function fetchFinnhubEarnings(env: Env, fetcher: Fetcher, now: Date
     }
     return { source: "Finnhub Earnings Calendar", sourceUrl: "https://finnhub.io/docs/api/earnings-calendar", sourceKind: "provider estimates", status: "ok", reason: "Dates are provider estimates until the company confirms them. Covers our research list, strong companies and the daily discovery group, matched by ticker.",
       retrievedAt: now.toISOString(), window, rows, coverage: { sourceRows: raw.earningsCalendar.length, validatedRows: rows.length, rejectedRows: 0, duplicateRows: 0, researchRows: rows.length } };
-  } catch { return unavailableCalendar(FINNHUB_REASON); }
+  } catch (error) { return unavailableCalendar(FINNHUB_REASON + (error instanceof Error && /^Finnhub /.test(error.message) ? " " + error.message : "")); }
 }
 
 export function createDailyCalendarService(load: (day: string) => Promise<EarningsCalendar>) {
