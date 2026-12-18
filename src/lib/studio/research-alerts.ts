@@ -116,6 +116,19 @@ export function clearResearchAlerts(storage?:StorageLike) {
   if(state.status!=="ready")return false;
   return write({...state,alerts:[]},storage);
 }
+export function removeResearchAlert(id:string,storage?:StorageLike) {
+  const state=readResearchAlerts(storage);
+  if(state.status!=="ready")return false;
+  return write({...state,alerts:state.alerts.filter(a=>a.id!==id)},storage);
+}
+// shortcut: read marks live in their own key and are never pruned (ids are small); upgrade if the list grows.
+export const researchReadStorageKey="radar.research-change-alerts.read.v1";
+export function readResearchReadIds(storage?:StorageLike):string[] {
+  try{const v:unknown=JSON.parse((storage??window.localStorage).getItem(researchReadStorageKey)??"[]");return Array.isArray(v)?v.filter((x):x is string=>typeof x==="string"):[];}catch{return [];}
+}
+export function markResearchAlertsRead(ids:string[],storage?:StorageLike) {
+  try{(storage??window.localStorage).setItem(researchReadStorageKey,JSON.stringify([...new Set([...readResearchReadIds(storage),...ids])]));if(!storage)window.dispatchEvent(new Event(researchAlertsChangeEvent));return true;}catch{return false;}
+}
 /** Explicit user recovery; never overwrite invalid storage from a background/automatic observation. */
 export function resetResearchAlerts(storage?: StorageLike) { return write(empty(),storage); }
 

@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { clearResearchAlerts, describeResearchAlert, observeResearchSnapshot, readResearchAlerts, researchAlertsChangeEvent, researchAlertsStorageKey, resetResearchAlerts, setResearchAlertsEnabled, type Observation, type ResearchAlertsState } from "../lib/studio/research-alerts";
+import { clearResearchAlerts, describeResearchAlert, markResearchAlertsRead, readResearchReadIds, removeResearchAlert, observeResearchSnapshot, readResearchAlerts, researchAlertsChangeEvent, researchAlertsStorageKey, resetResearchAlerts, setResearchAlertsEnabled, type Observation, type ResearchAlertsState } from "../lib/studio/research-alerts";
 import styles from "./research-alerts.module.css";
 
 const serverState:ResearchAlertsState={version:1,status:"ready",enabled:false,baseline:null,alerts:[]};
-const serverSnapshot=JSON.stringify(serverState);
+const serverSnapshot=JSON.stringify({...serverState,read:[]});
 const utc=new Intl.DateTimeFormat("en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"UTC"});
 const display=(stamp:string)=>utc.format(new Date(stamp))+" UTC";
 function subscribe(listener:()=>void){
@@ -14,9 +14,19 @@ function subscribe(listener:()=>void){
   window.addEventListener("storage",storage);window.addEventListener(researchAlertsChangeEvent,listener);
   return ()=>{window.removeEventListener("storage",storage);window.removeEventListener(researchAlertsChangeEvent,listener);};
 }
-function getSnapshot(){return JSON.stringify(readResearchAlerts());}
+function getSnapshot(){return JSON.stringify({...readResearchAlerts(),read:readResearchReadIds()});}
+function AlertMenu({title,unread,onRead,onDelete}:{title:string;unread:boolean;onRead:()=>void;onDelete:()=>void}){
+  const [open,setOpen]=useState(false);
+  return <span className={styles.menuWrap}>
+    <button type="button" className={styles.kebab} aria-label={`Actions for ${title}`} aria-expanded={open} onClick={()=>setOpen(!open)}>⋮</button>
+    {open&&<span className={styles.menu} role="menu">
+      {unread&&<button type="button" role="menuitem" onClick={()=>{onRead();setOpen(false);}}>Mark as read</button>}
+      <button type="button" role="menuitem" onClick={()=>{onDelete();setOpen(false);}}>Delete</button>
+    </span>}
+  </span>;
+}
 
-export function ResearchAlertsView({state,busy,message,confirmClear,onToggle,onCompare,onClear,onReset,onCancel,mode="both"}:{mode?:"both"|"history"|"settings";state:ResearchAlertsState;busy:boolean;message:string;confirmClear:boolean;onToggle:()=>void;onCompare:()=>void;onClear:()=>void;onReset:()=>void;onCancel:()=>void}){
+export function ResearchAlertsView({state,busy,message,confirmClear,onToggle,onCompare,onClear,onReset,onCancel,mode="both",read=[],onRead=()=>{},onDelete=()=>{}}:{read?:string[];onRead?:(ids:string[])=>void;onDelete?:(id:string)=>void;mode?:"both"|"history"|"settings";state:ResearchAlertsState;busy:boolean;message:string;confirmClear:boolean;onToggle:()=>void;onCompare:()=>void;onClear:()=>void;onReset:()=>void;onCancel:()=>void}){
   const available=state.status==="ready";
   return <section id="research-change-alerts" className={`${styles.root} panel`} aria-labelledby="research-alerts-heading">
     <div className={styles.head}>
@@ -33,8 +43,12 @@ export function ResearchAlertsView({state,busy,message,confirmClear,onToggle,onC
     {message&&<p role="status" className={styles.info}>{message}</p>}
     <details className={styles.info}><summary>How research alerts work</summary><p>Evidence changes are checked on this device. No background push is sent for this category.</p></details>
     </>}
-    {mode!=="settings"&&(state.alerts.length ? <ul className={styles.list} aria-label="Observed research change history">{state.alerts.map(a=>{const notice=describeResearchAlert(a);return <li key={a.id}>
-      <div className={styles.meta}><span className="badge" data-status={notice.attention?"stale":"ok"}>{notice.attention?"Review":"Information"}</span><span>{notice.source}</span></div>
+    {mode==="history"&&state.alerts.length>0&&<div className={styles.actions}>
+      <button className="control" type="button" disabled={state.alerts.every(a=>read.includes(a.id))} onClick={()=>onRead(state.alerts.map(a=>a.id))}>Mark all read</button>
+      {confirmClear ? <><button className="control" type="button" onClick={onClear}>Yes, delete all</button><button className="control" type="button" onClick={onCancel}>Cancel</button></> : <button className="control" type="button" onClick={onClear}>Delete all</button>}
+    </div>}
+    {mode!=="settings"&&(state.alerts.length ? <ul className={styles.list} aria-label="Observed research change history">{state.alerts.map(a=>{const notice=describeResearchAlert(a);return <li key={a.id} data-read={read.includes(a.id)||undefined}>
+      <div className={styles.meta}><span className="badge" data-status={notice.attention?"stale":"ok"}>{notice.attention?"Review":"Information"}</span><span>{notice.source}</span>{mode==="history"&&<AlertMenu title={notice.title} unread={!read.includes(a.id)} onRead={()=>onRead([a.id])} onDelete={()=>onDelete(a.id)}/>}</div>
       <h3>{notice.title}</h3><p>{notice.detail}</p>
       <div className={styles.meta}>Observed <time dateTime={a.observedAt}>{display(a.observedAt)}</time></div>
       {a.kind==="material"&&<div className={styles.meta}>Published <time dateTime={a.publishedAt}>{display(a.publishedAt)}</time></div>}
@@ -48,7 +62,7 @@ const messages:Record<Observation["status"],(count:number)=>string>={
   off:()=>"Research alert collection is off.",unavailable:()=>"Alert storage or research evidence could not be checked. No alerts were added.",rejected:()=>"The snapshot was stale or failed validation. The baseline and prior alerts are unchanged.",unchanged:()=>"No newer validated snapshot was available. Sources may be cached.",baseline:()=>"A fresh baseline was saved. No alerts were inferred from initial or old data.",compared:(count)=>count===0?"No newly observed eligible changes in this comparison. Feed coverage is limited.":`${count} new evidence-change ${count===1?"notice":"notices"} saved on this device.`,
 };
 export function ResearchAlerts({mode="both",hideEmpty=false}:{mode?:"both"|"history"|"settings";hideEmpty?:boolean}={}){
-  const state:ResearchAlertsState=JSON.parse(useSyncExternalStore(subscribe,getSnapshot,()=>serverSnapshot));
+  const {read,...state}:ResearchAlertsState&{read:string[]}=JSON.parse(useSyncExternalStore(subscribe,getSnapshot,()=>serverSnapshot));
   const [busy,setBusy]=useState(false);const [message,setMessage]=useState("");const [confirmClear,setConfirmClear]=useState(false);
   const active=useRef<AbortController|null>(null);
   const check=useCallback(async()=>{
@@ -85,5 +99,5 @@ export function ResearchAlerts({mode="both",hideEmpty=false}:{mode?:"both"|"hist
   }
   function reset(){setMessage(resetResearchAlerts()?"Invalid local alert data reset. Collection is off.":"Unable to reset local data.");setConfirmClear(false);}
   if (hideEmpty && !state.alerts.length) return null;
-  return <ResearchAlertsView mode={mode} state={state} busy={busy} message={message} confirmClear={confirmClear} onToggle={toggle} onCompare={()=>void check()} onClear={clear} onReset={reset} onCancel={()=>setConfirmClear(false)}/>;
+  return <ResearchAlertsView mode={mode} state={state} busy={busy} message={message} confirmClear={confirmClear} read={read} onRead={ids=>void markResearchAlertsRead(ids)} onDelete={id=>void removeResearchAlert(id)} onToggle={toggle} onCompare={()=>void check()} onClear={clear} onReset={reset} onCancel={()=>setConfirmClear(false)}/>;
 }

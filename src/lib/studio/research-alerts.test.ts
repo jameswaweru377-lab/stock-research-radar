@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clearResearchAlerts, observeResearchSnapshot, readResearchAlerts, setResearchAlertsEnabled, researchAlertsStorageKey, describeResearchAlert, resetResearchAlerts } from "./research-alerts";
+import { clearResearchAlerts, observeResearchSnapshot, readResearchAlerts, setResearchAlertsEnabled, researchAlertsStorageKey, describeResearchAlert, resetResearchAlerts, removeResearchAlert, markResearchAlertsRead, readResearchReadIds } from "./research-alerts";
 const at = new Date("2026-11-28T16:00:00Z");
 const later = (minutes: number) => new Date(at.getTime() + minutes * 60_000);
 const time = (minutes: number) => later(minutes).toISOString();
@@ -75,4 +75,11 @@ describe("local evidence-change alerts", () => {
     expect(observeResearchSnapshot(snapshot(0),at,blocked).status).toBe("unavailable");
   });
 
+  it("deletes one alert and remembers read ones",()=>{
+    const disk=memory();
+    const alert={id:"material:e1:NVDA",kind:"material",symbol:"NVDA",eventId:"e1",category:"leadership",publishedAt:"2026-11-27T17:00:00.000Z",observedAt:"2026-11-27T17:05:00.000Z"};
+    disk.setItem(researchAlertsStorageKey,JSON.stringify({version:1,enabled:true,baseline:null,alerts:[alert]}));
+    expect(markResearchAlertsRead([alert.id,alert.id],disk)).toBe(true);expect(readResearchReadIds(disk)).toEqual([alert.id]);
+    expect(removeResearchAlert(alert.id,disk)).toBe(true);expect(readResearchAlerts(disk).alerts).toEqual([]);
+  });
 });
