@@ -1,9 +1,9 @@
 import { unstable_cache } from "next/cache";
-import { getNewsEvidence } from "@/lib/studio/news";
-import { ownerFinnhubEvidence } from "@/lib/studio/finnhub-evidence-server";
-import { readListingSymbols } from "@/lib/market/listing-snapshot.server";
-import { combineCompanyNews } from "@/lib/studio/company-news";
-import { accessCookie,ownerFor,privateEnabled } from "@/lib/private-session";
+import { getNewsEvidence } from "../../../../lib/studio/news";
+import { ownerFinnhubEvidence } from "../../../../lib/studio/finnhub-evidence-server";
+import { readListingSymbols } from "../../../../lib/market/listing-snapshot.server";
+import { combineCompanyNews } from "../../../../lib/studio/company-news";
+import { accessCookie,ownerFor,privateEnabled } from "../../../../lib/private-session";
 
 export const dynamic="force-dynamic";
 const headers={"Cache-Control":"private, no-store"};
