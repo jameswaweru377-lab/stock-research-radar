@@ -4,7 +4,8 @@
  * Descriptive ranking of the past, not a prediction. */
 export type DailyBar={t:string;o:number;h:number;l:number;c:number;v:number};
 
-export type MomentumQuality={profitable:boolean|null;netIncomeTtm:number|null;revenueGrowth:number|null;asOf:string|null};
+/** netIncomePrevTtm: net income of the same span a year earlier (Strong and rising list); missing in older files. */
+export type MomentumQuality={profitable:boolean|null;netIncomeTtm:number|null;revenueGrowth:number|null;asOf:string|null;netIncomePrevTtm?:number|null};
 export type MomentumLeader={
  symbol:string;name:string;sector:string|null;price:number;change1d:number|null;dollarVolume:number;
  r12_1:number;r6:number;r3:number;r1:number;fromHigh:number;drawdown6m:number;upMonths:number;smoothness:number;volatility:number;

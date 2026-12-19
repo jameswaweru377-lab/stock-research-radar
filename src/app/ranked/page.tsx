@@ -7,8 +7,9 @@ import {CurrencyAmount} from "@/components/currency";
 import {WatchlistButton} from "@/components/watchlist-button";
 import {SinceNotes} from "@/components/since-notes";
 import {RankedPodium,type PodiumItem} from "@/components/ranked-podium";
-import {readMomentumLeaders,readQualityList,readRankedTrack,readEtfListings,readStrongButDown,type QualityListRow} from "@/lib/market/listing-snapshot.server";
+import {readMomentumLeaders,readQualityList,readRankedTrack,readEtfListings,readStrongButDown,readStrongRising,type QualityListRow} from "@/lib/market/listing-snapshot.server";
 import {StrongButDownList} from "@/components/strong-but-down";
+import {StrongRisingList} from "@/components/strong-rising";
 import {MomentumLeaders} from "@/components/momentum-leaders";
 import {RankedTrackCard} from "@/components/ranked-track-card";
 import {RANKED_PAGE_SIZE,parseRankedQuery,rankedPage,rankedIndustryLabel,topChanges,type RankedQuery,type RankedSort} from "@/lib/market/ranked-list";
@@ -48,6 +49,15 @@ export default async function RankedPage({searchParams}:{searchParams:Promise<Re
  const raw=await searchParams;
  const selectedView=Array.isArray(raw.view)?raw.view[0]:raw.view;
  if(selectedView==="etfs"){const query=parseEtfQuery(raw);return <RankedEtfs query={query} snapshot={await readEtfListings(query.q,query.page,query.sort)}/>;}
+ if(selectedView==="strong"){
+  const file=await readStrongRising();
+  const top:PodiumItem[]=(file?.rows.slice(0,3)??[]).map(r=>({symbol:r.symbol,name:shortCompanyName(r.name),note:"Up "+Math.round(r.r12*100)+"% in a year, sales up "+Math.round(r.revenueGrowth*100)+"%",score:r.score}));
+  return <div className="rk-page">
+   <header className="d-between" style={{alignItems:"center"}}><div className="d-col" style={{gap:10}}><h1 className="d-h1">Strong and rising</h1><p className="d-lede">Companies rising over the past month, 3, 6 and 12 months, with growing sales and profit. Built after each trading day.</p></div><RankedTabs view="strong"/></header>
+   {top.length===3&&<RankedPodium items={top}/>}
+   <StrongRisingList file={file}/>
+  </div>;
+ }
  if(selectedView==="down"){
   const file=await readStrongButDown();
   const top:PodiumItem[]=(file?.rows.slice(0,3)??[]).map(r=>({symbol:r.symbol,name:shortCompanyName(r.name),note:Math.round(-r.fromHigh*100)+"% below its 1-year high",score:Math.round(r.rankedScore)}));
