@@ -90,3 +90,17 @@ section.card .extendedTable :is(th,td):nth-last-child(2) { box-shadow:-1px 0 0 #
 section.card .extendedTable tbody tr:hover :is(td,th) { background:rgba(142,147,212,.07); }
 section.card .extendedTable tbody tr:hover :is(td,th):is(:nth-child(1),:nth-last-child(-n+2)) { background:#12123a; }
 section.card .sub { color:#8e93d4; }
+/* The runner stays inside its lane: --x is 0 to 1, and 260px is room for the logo and label. */
+.trail { width:calc(var(--x) * (100% - 260px) + 17px); }
+.runner { left:calc(var(--x) * (100% - 260px)); }
+/* Narrow card (a portrait screen): shorter lane, wrapped text, no pinned right columns, so every column is visible. */
+.extendedScroll { container-type:inline-size; }
+@container (max-width:1380px) {
+  .extendedTable { min-width:0; width:100%; }
+  .extendedTable :is(th,td) { padding-inline:6px; }
+  .extendedTable .lane { width:350px; }
+  .extendedTable thead th { white-space:normal; letter-spacing:.02em; }
+  .extendedTable .whyCell { max-width:130px; white-space:normal; }
+  .extendedTable .watchCell { max-width:180px; white-space:normal; }
+  .extendedTable :is(th,td):nth-last-child(-n+2) { position:static; min-width:0; }
+}

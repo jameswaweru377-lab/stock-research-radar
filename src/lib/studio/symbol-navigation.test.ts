@@ -49,6 +49,9 @@ describe("every symbol link and reviewed chart exception",()=>{
     "/stocks/",
     "/stocks/"
   ],
+  "src/app/stocks/[symbol]/page.tsx": [
+    "/stocks/"
+  ],
   "src/app/screener/page.tsx": [
     "/stocks/"
   ],

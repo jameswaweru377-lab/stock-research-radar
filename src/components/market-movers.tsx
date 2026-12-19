@@ -165,7 +165,7 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
       {windowAsOf && <span className="muted text-xs">Windows · {windowFeed==="iex"?"Live":windowFeed==="boats"?"Delayed overnight":"15-min delayed"} · {readableAsOf(windowAsOf)}</span>}
     </div>
     {shapesWaiting&&rows.length>0&&<p className="muted text-xs mover-shape-wait" role="status" style={{margin:0,padding:"6px 16px"}}>Steady / Choppy / Spike / Faded tags start about 45 minutes after the open: they need 30 minutes of trading and the data is 15 minutes delayed.</p>}
-    {rows.length ? <div className="studio-scroll" role="region" aria-label={title + " table"} tabIndex={0}>
+    {rows.length ? <div className="studio-scroll movers-scroll" role="region" aria-label={title + " table"} tabIndex={0}>
       <table className="data-table market-movers-table text-xs">
         <thead><tr>{header("symbol","Company")}{header("move","Today","","Session change from the ranking feed’s previous close")}
           <th scope="col" title="Change over the last 1, 5, 15 and 45 minutes">Last 1m · 5m · 15m · 45m</th>

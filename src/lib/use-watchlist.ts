@@ -17,7 +17,7 @@ async function refresh(force=false){
   const data=await res.json();
   if(res.ok&&typeof data.accountId==="string"&&Array.isArray(data.symbols))publish(data.accountId,data.symbols);
   else publish(null,[]);
- }catch{publish(null,[]);}finally{last=Date.now();pending=null;}})();
+ }catch{publish(null,[]);}finally{last=Date.now();pending=null;emit();}})();
  return pending;
 }
 function subscribe(fn:()=>void){listeners.add(fn);return()=>{listeners.delete(fn);};}
@@ -44,3 +44,5 @@ export async function importBrowserWatchlist(){
  if(!result)try{localStorage.removeItem("radar.watchlist.v1");}catch{}
  return result;
 }
+/** False until the saved list has been asked for once, so an empty list is not claimed too early. */
+export function useWatchlistLoaded(){return useSyncExternalStore(subscribe,()=>last>0,()=>false);}

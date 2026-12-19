@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {useCallback,useEffect,useRef,useState,useSyncExternalStore} from "react";
+import {useDismissMenu} from "./dismissible-details";
 import Link from "next/link";
 import { clearResearchAlerts, describeResearchAlert, markResearchAlertsRead, readResearchReadIds, removeResearchAlert, observeResearchSnapshot, readResearchAlerts, researchAlertsChangeEvent, researchAlertsStorageKey, resetResearchAlerts, setResearchAlertsEnabled, type Observation, type ResearchAlertsState } from "../lib/studio/research-alerts";
 import styles from "./research-alerts.module.css";
@@ -17,7 +18,8 @@ function subscribe(listener:()=>void){
 function getSnapshot(){return JSON.stringify({...readResearchAlerts(),read:readResearchReadIds()});}
 function AlertMenu({title,unread,onRead,onDelete}:{title:string;unread:boolean;onRead:()=>void;onDelete:()=>void}){
   const [open,setOpen]=useState(false);
-  return <span className={styles.menuWrap}>
+  useDismissMenu(open,()=>setOpen(false));
+  return <span className={styles.menuWrap} data-menu>
     <button type="button" className={styles.kebab} aria-label={`Actions for ${title}`} aria-expanded={open} onClick={()=>setOpen(!open)}>⋮</button>
     {open&&<span className={styles.menu} role="menu">
       {unread&&<button type="button" role="menuitem" onClick={()=>{onRead();setOpen(false);}}>Mark as read</button>}

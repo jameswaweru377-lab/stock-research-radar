@@ -5,7 +5,7 @@ import {useEffect,useRef,useState,type ReactNode} from "react";
 import {CompanyLogo} from "./company-logo";
 import {useCurrency} from "./currency";
 import {useSessionQuoteReading} from "./use-session-quotes";
-import {useDisplayQuotes} from "./use-display-quotes";
+import {useDisplayQuoteReading} from "./use-display-quotes";
 import {useSymbolResearch,symbolIdentity,symbolFacts,SymbolFacts,PerformanceChips,UpcomingEarnings} from "./symbol-research";
 import {useCopilotReading} from "./copilot/trade-check";
 import {RadarPriceChart} from "./radar-price-chart";
@@ -29,7 +29,7 @@ import type {ChartBar} from "../lib/market/chart-intervals";
 const compact=(n:number|null|undefined)=>n==null||!Number.isFinite(n)?"—":new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:2}).format(n);
 const percent=(n:number|null|undefined)=>n==null||!Number.isFinite(n)?"—":formatSessionChange(n);
 const tone=(n:number|null|undefined)=>n==null||!Number.isFinite(n)||n===0?undefined:n>0?"positive":"negative";
-const timestamp=(at:string|null|undefined)=>at&&Number.isFinite(Date.parse(at))?new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}).format(new Date(at))+" EAT":"Time unavailable";
+const timestamp=(at:string|null|undefined)=>at&&/^\d{4}-\d{2}-\d{2}$/.test(at)?new Intl.DateTimeFormat("en-GB",{timeZone:"UTC",day:"numeric",month:"short"}).format(new Date(at)):at&&Number.isFinite(Date.parse(at))?new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}).format(new Date(at))+" EAT":"Time unavailable";
 /** Same-session closed-minute change; no interpolated or cross-session values. */
 export function previewWindowMoves(bars:readonly ChartBar[],asOf:string|null|undefined){
  const end=Date.parse(asOf??"");if(!Number.isFinite(end))return {};
@@ -96,7 +96,7 @@ function MoverChart({symbol,panels,live}:{symbol:string;panels:Record<Exclude<Ca
 }
 export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt,chart}:{chart?:React.ReactNode;symbol:string;row?:MarketMover;windows?:Partial<Record<MoverWindow,number>>;rankingSource?:string;rankingAt?:string|null}){
  const {format}=useCurrency(),{quotes,snapshots}=useSessionQuoteReading([symbol,"SPY"],5_000);
- const close=useDisplayQuotes([symbol])[symbol],research=useSymbolResearch(symbol,true,close?.date),identity=symbolIdentity(symbol,research?.sec);
+ const reading=useDisplayQuoteReading([symbol]),close=reading.quotes[symbol],research=useSymbolResearch(symbol,true,close?.date),identity=symbolIdentity(symbol,research?.sec);
  const copilot=useCopilotReading(symbol,true),risk=copilot.reading;
  const shape=useMoveShapes()[symbol];
  const q=quotes[symbol],snap=snapshots[symbol],book=snap?.latestQuote;
@@ -138,7 +138,7 @@ export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt,char
  <section className="d-hero stock-hero" data-kind={businessKind(symbol,identity.industry??identity.sector)} aria-label="Selected company">
   <div className="stock-hero-top">
    <div className="stock-hero-name"><p>{symbol}{group&&", "+group}</p><Title>{chart?shortCompanyName(name):<Link href={"/stocks/"+encodeURIComponent(symbol)}>{shortCompanyName(name)}</Link>}</Title>
-    <strong className="d-big">{price===null?"Unavailable":money(price)}</strong>
+    <strong className="d-big">{price===null?(reading.status==="loading"?"Loading…":"Unavailable"):money(price)}</strong>
     {direction&&<p className="stock-hero-move">{direction==="No change"?direction:`${direction} ${money(Math.abs(change!))}, or ${Math.abs(move!).toFixed(2)}%`}</p>}
     <small>{timestamp(at)}. {source??"Price unavailable"}{current?.priceKind==="indicative-midpoint"?", indicative":""}</small>{shape&&<span className="stock-hero-shape" title={shape.note}>{shape.label}</span>}</div>
    <div className="stock-hero-actions"><button type="button" className="d-btn" aria-pressed={saved} aria-label={(saved?"Remove ":"Add ")+symbol+(saved?" from":" to")+" watchlist"} onClick={async()=>setMessage(await toggleWatchlist(symbol))}>{saved?"✓ Watching":"+ Watch"}</button><Link className="d-btn" data-second href={chart?"/chart/"+encodeURIComponent(symbol):"/stocks/"+encodeURIComponent(symbol)}>{chart?"Full chart":"Open its page"}</Link>{message&&<small role="alert">{message}</small>}</div>

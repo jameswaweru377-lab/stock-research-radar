@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useSyncExternalStore } from "react";
-import { useWatchlist } from "@/lib/use-watchlist";
+import { useWatchlist, useWatchlistLoaded } from "@/lib/use-watchlist";
 import type { StockSummary } from "@/lib/data/types";
 import { businessKind, businessKinds } from "../lib/business-color";
 import { parsePriceAlerts, readAlertSnapshot, subscribeAlerts, type PriceAlert } from "../lib/market/chart-price-alerts";
@@ -53,7 +53,7 @@ function Spread({ symbols, group }: { symbols: string[]; group: (symbol: string)
 
 export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
   const { format } = useCurrency();
-  const symbols = useWatchlist();
+  const symbols = useWatchlist(), loaded = useWatchlistLoaded();
   const { quotes } = useSessionQuoteReading(symbols, undefined, true), closes = useCloses(symbols), companies = useCompanyNames(symbols), tags = useWhyScan(symbols, symbols);
   const saved = useSyncExternalStore(subscribeAlerts, readAlertSnapshot, () => "[]");
   const alerts = useMemo(() => parsePriceAlerts(saved).sort((a, b) => Number(!!b.triggered) - Number(!!a.triggered)), [saved]);
@@ -68,6 +68,7 @@ export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
   const gainedSide = heatStocks.filter(stock => move(stock) >= 0), lostSide = heatStocks.filter(stock => move(stock) < 0);
   const gains = gainedSide.reduce((sum, stock) => sum + move(stock), 0), losses = lostSide.reduce((sum, stock) => sum - move(stock), 0);
   const gainShare = gains + losses > 0 ? Math.min(0.65, Math.max(0.35, gains / (gains + losses))) : 0.5;
+  if (!symbols.length && !loaded) return <p className="watch-empty" role="status">Loading your saved stocks…</p>;
   if (!symbols.length) return <div className="d-stack"><header className="d-col"><h1 className="d-h1">Save the stocks you care about</h1><p className="d-lede">They will show here, with anything new at the top.</p></header>
     <div className="d-block" data-kind="tech"><p className="watch-empty">You have not saved any stocks yet.</p><Link href="/screener" className="d-btn" data-soft>Find a stock</Link></div></div>;
   return <div className="d-stack">
