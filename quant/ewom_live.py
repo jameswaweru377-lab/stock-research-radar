@@ -18,6 +18,7 @@ import time
 
 from . import phase3_test as p3
 from . import phase4_test as p4
+from . import ranked_guard as guard
 from . import ranked_v3 as v3
 from .ewom import mean
 from .industry import industry_of, parse_sic_definitions, read_zip_member
@@ -44,9 +45,14 @@ def top_symbols(scores, count=20):
     return sorted((s for s, v in scores.items() if v is not None), key=lambda s: (-scores[s], s))[:count]
 
 
-def listed_order(scores, gated):
-    """The order the website shows (v3, docs/RANKED_V3_PREREGISTRATION.md): $2B+ companies, at most 3 per industry in the top 20."""
-    return v3.v3_order(top_symbols(scores, None), {s: gated[s].get("cap") for s in scores}, {s: gated[s]["industry"] for s in scores})
+def listed_order(scores, gated, adj=None, month=None):
+    """The order the website shows (v3, docs/RANKED_V3_PREREGISTRATION.md): $2B+ companies, at most 3 per industry in
+    the top 20. With prices, companies under their 10-month average come after the rest (ranked_guard, mode "average")."""
+    order = top_symbols(scores, None)
+    caps, industries = {s: gated[s].get("cap") for s in scores}, {s: gated[s]["industry"] for s in scores}
+    if adj is None or month is None:
+        return v3.v3_order(order, caps, industries)
+    return guard.guarded_order(order, caps, industries, adj, month, mode="average")
 
 
 def unranked_reason(gated_row, fundamentals_value):
@@ -134,13 +140,14 @@ def main():
         results[mm] = p4.evaluate_month(eligible, gated)
         if p3.next_month(mm) == last:
             previous_top = {"month": mm, "asof": month_end_day[mm],
-                            "symbols": listed_order(percentiles({s: v[0] for s, v in p4.score_v2(gated).items()}), gated)[:20]}
+                            "symbols": listed_order(percentiles({s: v[0] for s, v in p4.score_v2(gated).items()}), gated, adj, mm)[:20]}
 
     day = month_end_day[last]
     eligible, gated = p4.month_rows(last, by_symbol, adj, raw, fundamentals, industry, day)
     scored = p4.score_v2(gated)
     pct = percentiles({s: v[0] for s, v in scored.items()})
     rows_out, unranked = {}, {}
+    below = guard.below_average(list(scored), adj, last)
     for s in eligible:
         r = by_symbol[s]
         if s in scored:
@@ -151,7 +158,8 @@ def main():
                                    "revenue_growth": None if parts["growth"] is None else round(parts["growth"], 4),
                                    "trend_12_1": None if parts["trend"] is None else round(parts["trend"], 4),
                                    "op_margin_on_assets": None if parts["profitability"] is None else round(parts["profitability"], 4)},
-                           "cap": None if gated[s].get("cap") is None else round(gated[s]["cap"])}
+                           "cap": None if gated[s].get("cap") is None else round(gated[s]["cap"]),
+                           "below_average": s in below}
         else:
             unranked[s] = unranked_reason(gated.get(s), fundamentals.get(r["cik"], {}).get(day))
     try:
@@ -164,7 +172,8 @@ def main():
               "signalLabels": SIGNAL_LABELS, "forward": forward_check(results),
               "coverage": {**coverage, "linked": len(linked), "priced": len(priced), "with_fundamentals": len(fundamentals), "price_requests": req_a + req_r},
               "minutes": round((time.time() - started) / 60, 1), "previousTop": previous_top,
-              "order": listed_order(pct, gated), "rules": {"min_cap": v3.MIN_CAP, "per_industry": v3.PER_INDUSTRY},
+              "order": listed_order(pct, gated, adj, last),
+              "rules": {"min_cap": v3.MIN_CAP, "per_industry": v3.PER_INDUSTRY, "average_months": guard.AVG_MONTHS},
               "rows": rows_out, "unranked": unranked}
     with open(os.path.join(args.out, "ewom-latest.json"), "w") as handle:
         json.dump(report, handle, separators=(",", ":"))

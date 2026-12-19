@@ -15,6 +15,7 @@
 .rk-company { display:flex; align-items:center; gap:12px; color:var(--ink); text-decoration:none; } .rk-company:hover b { text-decoration:underline; text-underline-offset:3px; }
 .rk-symbol-stack { display:grid; grid-template-columns:auto 1fr; gap:0 8px; align-items:center; min-width:0; text-align:left; } .rk-symbol-stack b { grid-column:1/-1; max-width:20ch; overflow:hidden; text-overflow:ellipsis; font-weight:600; } .rk-symbol-stack small { font-size:13px; line-height:18px; font-weight:400; color:var(--sub); }
 .rk-ticker.rk-rising { display:inline-flex; justify-self:start; padding:0 8px; border-radius:9px; background:color-mix(in srgb,#12a35c 20%,var(--bg)); color:var(--ink); font-size:12px; line-height:18px; font-weight:600; }
+.rk-ticker.rk-below { display:inline-flex; justify-self:start; padding:0 8px; border-radius:9px; background:color-mix(in srgb,#d97706 20%,var(--bg)); color:var(--ink); font-size:12px; line-height:18px; font-weight:600; }
 .rk-table .rk-rank { font-weight:600; color:var(--sub); } .rk-table .rk-industry { max-width:17ch; overflow:hidden; text-overflow:ellipsis; color:var(--sub); } .rk-table .rk-strong { font-weight:600; }
 .rk-table [data-tone="positive"] { color:var(--green); } .rk-table [data-tone="negative"] { color:var(--terracotta); }
 .rk-parts { display:flex; gap:2px; width:100%; min-width:150px; height:16px; overflow:hidden; border-radius:8px; background:var(--panel); } tr:hover .rk-parts { background:var(--bg); }

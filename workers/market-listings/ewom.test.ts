@@ -15,6 +15,11 @@ it("follows the published v3 order and puts smaller companies after, not listed"
  expect(out.rows.map(r=>[r.symbol,r.listed,r.cap])).toEqual([["AAA",true,3e9],["BBB",false,1e9]]);
  expect((out as Record<string,unknown>).order).toBeUndefined();
 });
+it("passes on which companies sit below their 10-month average",()=>{
+ const g:EwomFile={...file,order:["BBB","AAA"],rows:{...file.rows,AAA:{...file.rows.AAA,below_average:true},BBB:{...file.rows.BBB,below_average:false}}};
+ expect(ewomList(g,null).rows.map(r=>[r.symbol,r.belowAverage])).toEqual([["BBB",false],["AAA",true]]);
+ expect(ewomList(file,null).rows.every(r=>r.belowAverage===false)).toBe(true);
+});
 it("lists every ranked stock when no order is published",()=>{
  expect(ewomList(file,null).rows.every(r=>r.listed)).toBe(true);
 });

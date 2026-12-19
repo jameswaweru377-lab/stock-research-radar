@@ -7,10 +7,10 @@ import {readSince} from "./ewom-since";
 const key="ewom/latest.json";
 let cached:{etag:string;data:EwomFile}|null=null;
 export type EwomRaw={pe:number|null;revenue_growth:number|null;trend_12_1:number|null;op_margin_on_assets:number|null};
-export type EwomRow={score:number|null;focused?:number|null;industry:string;signals:Record<string,number>;raw?:EwomRaw;cap?:number|null};
+export type EwomRow={score:number|null;focused?:number|null;industry:string;signals:Record<string,number>;raw?:EwomRaw;cap?:number|null;below_average?:boolean};
 export type EwomFile={version:1|2;eligible?:number;unranked?:Record<string,string>;asof:string;month:string;generatedAt:string;stocks:number;tier:string;test:Record<string,unknown>;signalLabels:Record<string,string>;forward:Record<string,unknown>;previousTop?:{month:string;asof:string;symbols:string[]}|null;
  /** v3 (docs/RANKED_V3_PREREGISTRATION.md): listed companies best first, $2B+ and at most 3 per industry in the top 20. */
- order?:string[]|null;rules?:{min_cap:number;per_industry:number}|null;rows:Record<string,EwomRow>};
+ order?:string[]|null;rules?:{min_cap:number;per_industry:number;average_months?:number}|null;rows:Record<string,EwomRow>};
 
 /** The list's order: the published v3 order when the file has one, then every other ranked stock by score
  * (not listed: too small). Without a published order, every ranked stock by score, all listed. */
@@ -38,7 +38,7 @@ export function ewomFor(file:EwomFile,symbol:string,since:SinceFile|null=null){
  return {...meta,row:Object.hasOwn(rows,symbol)?rows[symbol]:null,reason:unranked&&Object.hasOwn(unranked,symbol)?unranked[symbol]:null,since:s,sinceUpdatedAt:since?.asof===file.asof?since.updatedAt:null};
 }
 
-export type EwomListRow={symbol:string;name:string;score:number;industry:string;price:number|null;change:number|null;signals:Record<string,number>;raw:EwomRaw|null;since:SinceRow|null;listed:boolean;cap:number|null};
+export type EwomListRow={symbol:string;name:string;score:number;industry:string;price:number|null;change:number|null;signals:Record<string,number>;raw:EwomRaw|null;since:SinceRow|null;listed:boolean;cap:number|null;belowAverage:boolean};
 /** Every ranked stock in list order (listed companies first), joined with the last completed session's name, close and change. */
 export function ewomList(file:EwomFile,catalog:{session:string;rows:{symbol:string;name:string;session?:{close:number;change:number|null}}[]}|null,since:SinceFile|null=null){
  const sinceRows=since&&since.asof===file.asof?since.bySymbol:{};
@@ -46,13 +46,13 @@ export function ewomList(file:EwomFile,catalog:{session:string;rows:{symbol:stri
  const {order,listed}=listedOrder(file);
  const rows:EwomListRow[]=order.map(symbol=>{const r=file.rows[symbol],l=listing.get(symbol);
   return {symbol,name:l?.name??symbol,score:r.score as number,industry:r.industry,price:l?.session?.close??null,change:l?.session?.change??null,signals:r.signals,raw:r.raw??null,
-   since:Object.hasOwn(sinceRows,symbol)?sinceRows[symbol]:null,listed:listed.has(symbol),cap:typeof r.cap==="number"?r.cap:null};});
+   since:Object.hasOwn(sinceRows,symbol)?sinceRows[symbol]:null,listed:listed.has(symbol),cap:typeof r.cap==="number"?r.cap:null,belowAverage:r.below_average===true};});
  const {rows:_ignored,unranked:_unranked,order:_order,...meta}=file;void _ignored;void _unranked;void _order;
  return {...meta,session:catalog?.session??null,sinceUpdatedAt:since&&since.asof===file.asof?since.updatedAt:null,rows};
 }
 
 let listCache:{at:number;etag:string;since:string|null;data:ReturnType<typeof ewomList>}|null=null;
-const listKey="ewom/list-v2.json";
+const listKey="ewom/list-v3.json";
 /** Shared by every server copy: a finished result is saved in R2 under a stamp of its inputs, so a copy with an empty
  * memory reads it back instead of rebuilding it (the ranked list and the large-company screen each take about a second). */
 export async function listFromStore<T>(bucket:SnapshotBucket,key:string,stamp:string,build:()=>Promise<T>,keep:(data:T)=>boolean):Promise<T>{
