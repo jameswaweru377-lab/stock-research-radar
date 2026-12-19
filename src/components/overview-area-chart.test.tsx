@@ -12,13 +12,13 @@ describe("stock page chart split markers", () => {
       { date: "2024-06-10", kind: "forward", newRate: 10, oldRate: 1, label: "10-for-1 split" },
       { date: "2021-07-20", kind: "forward", newRate: 4, oldRate: 1, label: "4-for-1 split" },
     ]}/>);
-    expect(html).toContain('data-split-marker="forward"');
+    expect(html).toContain('data-split-tag="forward"');
     expect(html).toContain("10-for-1 split");
     expect(html).not.toContain("4-for-1 split");
   });
   it("marks the monthly bar that contains a reverse split", () => {
     const monthly = [bar("2023-11-01T04:00:00Z", 5), bar("2023-12-01T05:00:00Z", 3), bar("2024-01-02T05:00:00Z", 2)];
     const html = renderToStaticMarkup(<OverviewAreaChart symbol="MULN" bars={monthly} source="test" fullHref="/chart/MULN" splits={[{ date: "2023-12-21", kind: "reverse", newRate: 1, oldRate: 100, label: "1-for-100 reverse split" }]}/>);
-    expect(html).toContain('data-split-marker="reverse"');
+    expect(html).toContain('data-split-tag="reverse"');
   });
 });
