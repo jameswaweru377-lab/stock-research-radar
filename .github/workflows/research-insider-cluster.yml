@@ -29,12 +29,11 @@ jobs:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
         run: python -m quant.phase8_events --test insider --cache cache --out research-output
-      - name: Update the card
+      - name: Publish the card result
         if: success()
-        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python -m quant.record_result research-output/phase8-insider.json --test insider && scripts/open-result-pr.sh insider
+        run: python -m quant.record_result research-output/phase8-insider.json --test insider --out research-output/card-insider.json && scripts/publish-card.sh insider
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
