@@ -2,8 +2,10 @@ import {MarketsReferenceHeading} from "@/components/markets-reference-heading";
 import {MarketsTop} from "@/components/markets-reference-benchmarks";
 import {readMarketMap} from "@/lib/market/market-map.server";
 import type { Metadata } from "next";
-import { parseListingSort,parseListingFilters,MARKET_PAGE_SIZE,MARKET_VIEW_SIZE } from "../../lib/market/listing-browser";
+import { parseListingSort,parseListingFilters,clampRows,viewWindow } from "../../lib/market/listing-browser";
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { FitRows } from "@/components/fit-rows";
 import { CompanyLogo } from "@/components/company-logo";
 import { MarketSymbolRow } from "@/components/market-symbol-row";
 import { MarketListingsView } from "@/components/market-listings";
@@ -69,28 +71,30 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
   }
   const top=plain?<MarketsTop map={await readMarketMap()} initialTime={now.valueOf()}/>:<MarketsReferenceHeading initialTime={now.valueOf()}/>;
   if(isPhase(mode)){
-    // The service sends 30 rows a page; people see 10, so page p is the (p-1)%3-th tenth of service page ceil(p/3).
-    const per=MARKET_PAGE_SIZE/MARKET_VIEW_SIZE,want=Math.max(1,Math.floor(Number(raw.page??1))||1);
-    const stored=await readExtendedPage(mode,{...raw,page:String(Math.ceil(want/per))});
-    const viewPages=stored?Math.max(1,Math.ceil(stored.matches/MARKET_VIEW_SIZE)):1,page=Math.min(want,viewPages),start=((page-1)%per)*MARKET_VIEW_SIZE;
-    const data=stored&&{...stored,rows:stored.rows.slice(start,start+MARKET_VIEW_SIZE),page,pages:viewPages};
-    return <div className="d-stack terminal-markets">{top}<div className="d-col"><ExtendedListings phase={mode} data={data} raw={raw}/></div></div>;
+    // The service sends 30 rows a page; people see as many as fit their screen (10 to 30), cut out of one or two service pages.
+    const size=clampRows((await cookies()).get("mk-rows")?.value),want=Math.max(1,Math.floor(Number(raw.page??1))||1);
+    const win=viewWindow(want,size);
+    const [stored,more]=await Promise.all([readExtendedPage(mode,{...raw,page:String(win.first)}),win.spills?readExtendedPage(mode,{...raw,page:String(win.first+1)}):null]);
+    const viewPages=stored?Math.max(1,Math.ceil(stored.matches/size)):1,page=Math.min(want,viewPages),w=viewWindow(page,size);
+    const data=stored&&{...stored,rows:[...stored.rows,...(more?.rows??[])].slice(w.offset,w.offset+size),page,pages:viewPages};
+    return <div className="d-stack terminal-markets">{top}<div className="d-col"><ExtendedListings phase={mode} data={data} raw={raw} pageSize={size}/><FitRows rows={size}/></div></div>;
   }
   const hasScreen = raw.mode === "history" || raw.list || raw.view || raw.sort || raw.exchange;
   if (!hasScreen) {
     const q=typeof raw.q==="string"?raw.q.trim().slice(0,80):"";
     const listSort=parseListingSort(raw.by,raw.dir);
     const filters=parseListingFilters(raw);
-    // Stored pages hold 30 rows; people see 10 at a time, so page p is the (p-1)%3-th tenth of stored page ceil(p/3).
-    const want=Math.max(1,Math.floor(Number(raw.page??1))||1),per=MARKET_PAGE_SIZE/MARKET_VIEW_SIZE;
-    const snapshot=await readListingPage(q,Math.ceil(want/per),undefined,{by:listSort.key,dir:listSort.asc?"asc":"desc"},filters);
-    const matches=snapshot?.matches??0,viewPages=Math.max(1,Math.ceil(matches/MARKET_VIEW_SIZE)),page=Math.min(want,viewPages),start=((page-1)%per)*MARKET_VIEW_SIZE;
-    const listings={rows:(snapshot?.rows??[]).slice(start,start+MARKET_VIEW_SIZE),page,pages:viewPages,total:matches};
+    // Stored pages hold 30 rows; people see as many as fit their screen (10 to 30), cut out of one or two stored pages.
+    const size=clampRows((await cookies()).get("mk-rows")?.value),want=Math.max(1,Math.floor(Number(raw.page??1))||1);
+    const win=viewWindow(want,size),by={by:listSort.key,dir:listSort.asc?"asc" as const:"desc" as const};
+    const [snapshot,more]=await Promise.all([readListingPage(q,win.first,undefined,by,filters),win.spills?readListingPage(q,win.first+1,undefined,by,filters):null]);
+    const matches=snapshot?.matches??0,viewPages=Math.max(1,Math.ceil(matches/size)),page=Math.min(want,viewPages),w=viewWindow(page,size);
+    const listings={rows:[...(snapshot?.rows??[]),...(more?.rows??[])].slice(w.offset,w.offset+size),page,pages:viewPages,total:matches};
     const reason=!snapshot?"Listings are being prepared. Please check again shortly.":
       snapshot.session!==expected?"Latest completed-session snapshot is pending; showing the previous successful session.":undefined;
     return <div className="d-stack terminal-markets">{top}
-      <div className="d-col"><MarketListingsView {...listings} sort={listSort} filters={filters} sectors={snapshot?.sectors??[...new Set([...Object.keys(snapshot?.marketContext?.sectors??{}),...(snapshot?.rows.flatMap(row=>row.sector&&row.sector!=="ETF"?[row.sector]:[])??[])])].sort()} sessionOpen={false} snapshotOnly query={q} catalogCount={snapshot?.total} quotes={{}}
-        source={snapshot?.source} reason={reason} asOf={snapshot?.generatedAt} sessionDate={snapshot?.session}/></div>
+      <div className="d-col"><MarketListingsView {...listings} pageSize={size} sort={listSort} filters={filters} sectors={snapshot?.sectors??[...new Set([...Object.keys(snapshot?.marketContext?.sectors??{}),...(snapshot?.rows.flatMap(row=>row.sector&&row.sector!=="ETF"?[row.sector]:[])??[])])].sort()} sessionOpen={false} snapshotOnly query={q} catalogCount={snapshot?.total} quotes={{}}
+        source={snapshot?.source} reason={reason} asOf={snapshot?.generatedAt} sessionDate={snapshot?.session}/><FitRows rows={size}/></div>
     </div>;
   }
   const query = parseMarketQuery(raw);

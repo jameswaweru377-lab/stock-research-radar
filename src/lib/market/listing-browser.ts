@@ -52,3 +52,7 @@ export function pageMarketListings(records:readonly MarketListing[],query:string
  const page=Math.max(1,Math.min(pages,Number.isSafeInteger(requestedPage)?requestedPage:1));
  return {rows:ordered.slice((page-1)*MARKET_PAGE_SIZE,page*MARKET_PAGE_SIZE),total,pages,page};
 }
+/** Rows per page that fit the reader's screen: 10 at least (the first screen), 30 at most (one stored page). */
+export const clampRows=(value:unknown)=>{const n=Math.floor(Number(value));return Number.isFinite(n)?Math.min(MARKET_PAGE_SIZE,Math.max(MARKET_VIEW_SIZE,n)):MARKET_VIEW_SIZE;};
+/** Where page `page` of `size` rows sits inside the 30-row stored pages: which stored page it starts in, how far in, and whether it spills into the next. */
+export const viewWindow=(page:number,size:number)=>{const start=(Math.max(1,page)-1)*size;return {first:Math.floor(start/MARKET_PAGE_SIZE)+1,offset:start%MARKET_PAGE_SIZE,spills:start%MARKET_PAGE_SIZE+size>MARKET_PAGE_SIZE};};

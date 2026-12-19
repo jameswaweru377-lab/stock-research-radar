@@ -36,3 +36,14 @@ it("filters the whole catalog before pagination and excludes ETFs and unknown ca
  expect(pageMarketListings(entries,"",1,undefined,parseListingFilters({kind:"stocks",sector:"Technology",cap:"large"})).rows.map(x=>x.symbol)).toEqual(["X74"]);
  expect(pageMarketListings(entries,"",1,undefined,parseListingFilters({kind:"stocks",sector:"Technology"})).rows.map(x=>x.symbol)).toEqual(["X70","X71","X73","X74"]);
 });
+
+import {clampRows,viewWindow} from "./listing-browser";
+describe("rows that fit the screen",()=>{
+  it("keeps 10..30 and falls back to 10",()=>{expect([clampRows(4),clampRows(17.9),clampRows(99),clampRows("x"),clampRows(undefined)]).toEqual([10,17,30,10,10]);});
+  it("maps a page onto 30-row stored pages",()=>{
+    expect(viewWindow(1,10)).toEqual({first:1,offset:0,spills:false});
+    expect(viewWindow(2,15)).toEqual({first:1,offset:15,spills:false});
+    expect(viewWindow(3,15)).toEqual({first:2,offset:0,spills:false});
+    expect(viewWindow(2,20)).toEqual({first:1,offset:20,spills:true});
+  });
+});
