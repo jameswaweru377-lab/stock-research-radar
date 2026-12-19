@@ -1,0 +1,9 @@
+{
+ "Insider cluster buys": {
+  "result": "Run on 2026-12-19. 2022–2025: 1,262 cluster buys, ahead of the average stock by about 0.0% a month (t 0.0, before costs). Since Jan 2026 (9 months, 281 cluster buys): ahead of the average stock by about 1.1% a month (t 0.9, before costs). The pass bar was not met, so there is no edge here.",
+  "verdict": "none",
+  "sure": "No edge found (t 0.0 in test, 0.9 forward)",
+  "next": "Monthly on the 7th; only new months are added.",
+  "recordedAt": "2026-12-19"
+ }
+}
