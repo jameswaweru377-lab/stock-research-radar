@@ -46,7 +46,7 @@ export function marketSentence(spy: Session, breadth: MarketBreadth | undefined)
 
 function Hero({ now, spy, breadth }: { now: Date; spy: Session; breadth?: MarketBreadth }) {
   const { text } = sessionLine(now), [headline, detail] = text.split(", ");
-  return <section className={styles.hero} data-day={isDay(now, "Africa/Nairobi") || undefined} aria-label="Market hours">
+  return <section className={styles.hero} data-day={isDay(now, "Africa/Nairobi") || undefined} style={isDay(now, "Africa/Nairobi") ? { background: "#5cbcf5", color: "#13202b" } : undefined} aria-label="Market hours">
     <div className={styles.heroText}>
       <h1 className="d-h1">{headline.replace(/\b00:00\b/, "midnight")}</h1>
       <p>It is {time(now, "Africa/Nairobi")} in Nairobi and {time(now, "America/New_York")} in New York{detail ? ", " + detail : ""}. {marketSentence(spy, breadth)}</p>
