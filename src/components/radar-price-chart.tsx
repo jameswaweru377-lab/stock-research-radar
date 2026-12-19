@@ -15,7 +15,7 @@ import type {PointerEvent as ReactPointerEvent,ReactNode,CSSProperties} from "re
 import {useChartHistory} from "./use-chart-history";
 import {extendedBar,sessionBands,sessionLineRuns,stockBarDate} from "../lib/market/stock-chart-session";
 import type {SplitEvent} from "../lib/market/split-history";
-import {placeSplits,SplitTags} from "./split-notes";
+import {barDay,placeSplits,SplitTags} from "./split-notes";
 import {useChartMap} from "./use-chart-map";
 import {mapInterval,mapDate,mergeMapBars,sessionVwap,currentLevels,visibleMapLevels} from "../lib/market/chart-map";
 import {ChartQuoteStrip} from "./chart-quote-info";
@@ -228,7 +228,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const first=visible[0],last=visible.at(-1),visualLast=visual.at(-1);
  const selectedIndex=cursor?Math.min(cursor.index,visible.length-1):visible.length-1;
  const active=visible[selectedIndex],studyStart=view.start+sourceOffset,studyEnd=view.end+sourceOffset;
- const splitMarks=splits.length&&visible.length?placeSplits(splits,visible.map(bar=>typeof bar?.timestamp==="string"?stockBarDate(bar.timestamp):null),visible.map(bar=>bar?.close),adjusted!==false):[];
+ const splitMarks=splits.length&&visible.length?placeSplits(splits,visible.map(bar=>typeof bar?.timestamp==="string"?barDay(bar.timestamp):null),visible.map(bar=>bar?.close),adjusted!==false):[];
  const huntMarks=(()=>{
   if(!huntOn||!visible.length)return [];
   const position=new Map(visible.map((bar,i)=>[bar.timestamp,i])),first=Date.parse(visible[0].timestamp);

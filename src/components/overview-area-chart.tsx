@@ -3,7 +3,7 @@ import { useEffect,useId,useRef,useState } from "react";
 import type { ChartBar } from "../lib/market/chart-intervals";
 import {extendedBar,sessionBands,sessionLineRuns,stockBarSession,extendedLabel,isExtendedPhase,stockBarDate} from "../lib/market/stock-chart-session";
 import type { SplitEvent } from "../lib/market/split-history";
-import { placeSplits, SplitTags } from "./split-notes";
+import { barDay, placeSplits, SplitTags } from "./split-notes";
 import { displayPrice,movement } from "./symbol-research";
 import { ChartCommandIcon } from "./chart-command-icon";
 import Link from "next/link";
@@ -22,7 +22,7 @@ export function OverviewAreaChart({symbol,bars,source,previousClose,previousClos
  const y=(v:number)=>bottom-(v-lo)/(hi-lo)*(bottom-pad);
  const isExtended=(b:ChartBar)=>extendedBar(b,"1m",extendedHours);
  const phase=(b:ChartBar)=>{const p=stockBarSession(b.timestamp);return isExtendedPhase(p)?extendedLabel(p):p==="regular"?"Regular":p;};
- const splitMarks=splits.length?placeSplits(splits,points.map(b=>stockBarDate(b.timestamp)),points.map(b=>b.close)):[];
+ const splitMarks=splits.length?placeSplits(splits,points.map(b=>barDay(b.timestamp)),points.map(b=>b.close)):[];
  const activeSplit=cursor===null?undefined:splitMarks.find(m=>m.at===Math.min(cursor,points.length-1))?.split;
  const last=points.at(-1),first=points[0],active=cursor===null?null:points[Math.min(cursor,points.length-1)];
  const direction=movement(change??(last&&first?last.close-first.close:null));

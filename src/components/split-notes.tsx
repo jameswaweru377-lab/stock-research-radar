@@ -2,6 +2,13 @@
 import { useState } from "react";
 import type { ReverseSplitWarning, SplitEvent, SplitHistory } from "../lib/market/split-history";
 import styles from "./split-notes.module.css";
+import { stockBarDate } from "../lib/market/stock-chart-session";
+
+/** Trading day of a bar. Daily history stored at midnight UTC is already that day; read
+ * as New York time it would fall on the evening before. */
+export function barDay(timestamp: string): string | null {
+  return /^\d{4}-\d{2}-\d{2}(T00:00(:00(\.0+)?)?Z)?$/.test(timestamp) ? timestamp.slice(0, 10) : stockBarDate(timestamp);
+}
 
 const fullDate = new Intl.DateTimeFormat("en-GB", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
 export const splitDate = (date: string) => fullDate.format(new Date(date + "T00:00:00Z"));
