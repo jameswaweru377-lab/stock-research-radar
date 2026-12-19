@@ -20,6 +20,7 @@ import {formatSessionChange} from "../lib/market/display-session-change";
 import {DismissibleDetails} from "./dismissible-details";
 import { CompanyLogo } from "./company-logo";
 import raceStyles from "../app/market-analysis/markets.module.css";
+import gainersStyles from "./top-gainers.module.css";
 import { marketSessionState } from "../lib/studio/market-session";
 import { useMoveShapesReading } from "./use-move-shapes";
 import { moverWindows, type MoverWindow } from "../lib/market/mover-windows";
@@ -143,7 +144,25 @@ export function RiskCell({notes,seed}:{notes:RiskNote[];seed:number}){
     <span className="sr-only">{notes.map(x=>x.label+". "+x.detail).join(" ")}</span>
   </>;
 }
-export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selectedSymbol, onSelect, spyChange, whyTags }: { whyTags?: Record<string,WhyTag>; spyChange?: number | null; title: string; rows: MarketMover[]; feed: "IEX" | "SIP"; windowAsOf?: string; windowFeed?: string; selectedSymbol?: string; onSelect?: (symbol:string)=>void }) {
+/** The gainers list shows a fixed lead warning; all existing details and links remain available on demand. */
+function GainerWarning({ notes }: { notes: RiskNote[] }) {
+  const lead = notes.find(note => riskLevel(note.kind) === 3) ?? notes[0];
+  if (!lead) return null;
+  return <details className={gainersStyles.warnings}>
+    <summary className="risk-pill" title={lead.label + ". " + lead.detail}>
+      <span className="risk-icon" data-level={riskLevel(lead.kind)} aria-hidden="true">⚠</span>
+      <span className="risk-label">{lead.label}</span>
+      <span className={gainersStyles.disclosure} aria-hidden="true">⌄</span>
+    </summary>
+    <ul className={gainersStyles.warningList}>
+      {notes.map(note => <li key={note.kind}>
+        {note.url ? <a className="studio-link" href={note.url} target="_blank" rel="noopener noreferrer">{note.label}</a> : <strong>{note.label}</strong>}
+        <span>{note.detail}</span>
+      </li>)}
+    </ul>
+  </details>;
+}
+export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selectedSymbol, onSelect, spyChange, whyTags, compactGainers = false }: { compactGainers?: boolean; whyTags?: Record<string,WhyTag>; spyChange?: number | null; title: string; rows: MarketMover[]; feed: "IEX" | "SIP"; windowAsOf?: string; windowFeed?: string; selectedSymbol?: string; onSelect?: (symbol:string)=>void }) {
   const { format, currency, rate } = useCurrency();
   const { shapes, waiting: shapesWaiting } = useMoveShapesReading();
   const savedSymbols=useWatchlist();
@@ -154,7 +173,7 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
   const showFacts=!!onSelect||rows.some(row=>row.facts);
   const [sort,setSort]=useState<{key:SortKey;dir:"asc"|"desc"}|null>(null);
   const sorted=useMemo(()=>sortMoverRows(rows,sort),[rows,sort]);
-  const topMove=rows.reduce((max,row)=>Number.isFinite(row.percentChange)?Math.max(max,Math.abs(row.percentChange)):max,1);
+  const topMove=compactGainers?1:rows.reduce((max,row)=>Number.isFinite(row.percentChange)?Math.max(max,Math.abs(row.percentChange)):max,1);
   const sortButton=(key:SortKey,label:string)=>{
     const active=sort?.key===key;
     return <button type="button" className="movers-sort" onClick={()=>setSort(active&&sort!.dir==="desc"?{key,dir:"asc"}:active&&sort!.dir==="asc"?null:{key,dir:"desc"})}>
@@ -169,24 +188,26 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
     </div>
     {shapesWaiting&&rows.length>0&&<p className="muted text-xs mover-shape-wait" role="status" style={{margin:0,padding:"6px 16px"}}>Steady / Choppy / Spike / Faded tags start about 45 minutes after the open: they need 30 minutes of trading and the data is 15 minutes delayed.</p>}
     {rows.length ? <div className="studio-scroll movers-scroll" role="region" aria-label={title + " table"} tabIndex={0}>
-      <table className="data-table market-movers-table movers-race-table text-xs">
-        <thead><tr><th scope="col" aria-sort={sort?.key==="symbol"||sort?.key==="move"?(sort.dir==="asc"?"ascending":"descending"):"none"}><div className="mover-race-header">{sortButton("symbol","Company")}<span title="Session change from the ranking feed’s previous close">{sortButton("move","Today")}</span></div></th>
+      <table className={`data-table market-movers-table text-xs ${compactGainers ? gainersStyles.table : "movers-race-table"}`}>
+        <thead><tr>{compactGainers ? <>{header("symbol","Company")}{header("move","Today",gainersStyles.today,"Session change from the ranking feed’s previous close")}</> : <th scope="col" aria-sort={sort?.key==="symbol"||sort?.key==="move"?(sort.dir==="asc"?"ascending":"descending"):"none"}><div className="mover-race-header">{sortButton("symbol","Company")}<span title="Session change from the ranking feed’s previous close">{sortButton("move","Today")}</span></div></th>}
           <th scope="col" className="mover-windows-heading" title="Change over the last 1, 5, 15 and 45 minutes. A full bar represents a move of 10% or more in either direction.">Last 1m · 5m · 15m · 45m</th>
           {showFacts&&<><th scope="col" title="SEC filings since the previous trading day, and today's news">Why</th>{header("rvol","Vol. vs normal","","Today's volume compared with the usual volume by this time of day")}<th scope="col" title="Warnings from SEC filings and corporate actions. Notes, not advice.">Watch out</th></>}
           {onSelect&&<th scope="col"><span className="sr-only">Watchlist</span></th>}</tr></thead>
         <tbody>{sorted.map((row, index) => {
           const move=Number.isFinite(row.percentChange)?row.percentChange:null;
           const observationAt=row.observationAt,cap=marketCap(row),rv=rvol(row);
+          const changeTone=move===null||move===0?undefined:move>0?"positive":"negative";
+          const hasWindows=!compactGainers||visibleWindows.some(([minutes])=>Number.isFinite(row.windowMoves?.[minutes]));
           return <tr key={row.symbol} data-selected={selectedSymbol===row.symbol||undefined} data-vs-market={move===null||spyChange==null||!Number.isFinite(spyChange)?undefined:(move-spyChange).toFixed(2)}>
-          <th scope="row" className="mover-race-identity" data-tone={move===null?undefined:move>0?"positive":move<0?"negative":undefined}>
+          <th scope="row" className={compactGainers ? gainersStyles.identity : "mover-race-identity"} data-tone={compactGainers ? undefined : changeTone}>
             <FlashOnChange value={row.price}/>
-            <div className="mover-row-identity"><span className={raceStyles.rank+" mover-rank"} title={row.providerRank?"Provider overall rank "+row.providerRank:undefined}>{String(index+1).padStart(2,"0")}</span>
-              <div className={raceStyles.lane+" "+raceStyles.moversLane} style={{"--c":"hsl("+([...row.symbol].reduce((n,c)=>n+c.charCodeAt(0),0)*37%360)+" 75% 62%)","--x":move===null?0:Math.sqrt(Math.abs(move)/topMove)} as CSSProperties}>
-                {move!==null&&move!==0&&<span className={raceStyles.trail} aria-hidden="true"/>}
-                <Link href={`/stocks/${encodeURIComponent(row.symbol)}`} title={row.name} className={raceStyles.runner+" no-underline hover:underline"}>
+            <div className="mover-row-identity"><span className={compactGainers ? gainersStyles.rank : raceStyles.rank+" mover-rank"} title={row.providerRank?"Provider overall rank "+row.providerRank:undefined}>{String(index+1).padStart(2,"0")}</span>
+              <div className={compactGainers ? gainersStyles.company : raceStyles.lane+" "+raceStyles.moversLane} style={compactGainers ? undefined : {"--c":"hsl("+([...row.symbol].reduce((n,c)=>n+c.charCodeAt(0),0)*37%360)+" 75% 62%)","--x":move===null?0:Math.sqrt(Math.abs(move)/topMove)} as CSSProperties}>
+                {!compactGainers&&move!==null&&move!==0&&<span className={raceStyles.trail} aria-hidden="true"/>}
+                <Link href={`/stocks/${encodeURIComponent(row.symbol)}`} title={row.name} className={compactGainers ? gainersStyles.companyLink+" no-underline hover:underline" : raceStyles.runner+" no-underline hover:underline"}>
                   <CompanyLogo symbol={row.symbol} size={34}/>
-                  <span className={raceStyles.tag}>
-                    <span className={raceStyles.sym}>{row.symbol}</span><b className="mover-today">{formatSessionChange(move)}</b>
+                  <span className={compactGainers ? gainersStyles.companyText : raceStyles.tag}>
+                    <span className={compactGainers ? gainersStyles.ticker : raceStyles.sym}>{row.symbol}</span>{!compactGainers&&<b className="mover-today">{formatSessionChange(move)}</b>}
                     <small className="muted" title={observationAt?time(observationAt):undefined}>{format(row.price)}{row.observationKind==="indicative-midpoint"?" · indicative":observationAt?" · "+rowTime(observationAt):""}{shapes[row.symbol]&&<span className="steady-score shape-box ml-1" data-kind={shapes[row.symbol].kind} title={shapes[row.symbol].note}>{shapes[row.symbol].label}</span>}</small>
                     <small className="muted mover-sub">{shortCompanyName(row.name)}{cap!==null&&" · "+shortMoney(cap)+" "+sizeWord(cap)}</small>
                   </span>
@@ -194,7 +215,8 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
               </div>
               {onSelect&&<button className="mover-row-preview" type="button" aria-label={"Preview "+row.symbol+" chart"} title={"Preview "+row.symbol} onClick={()=>onSelect(row.symbol)}><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 16V4m0 12h14M5 12l4-5 3 3 5-6"/></svg></button>}</div>
           </th>
-          <td className="mover-windows"><div className="mover-window-grid">{visibleWindows.map(([minutes,label])=>{
+          {compactGainers&&<td className={gainersStyles.today} data-tone={changeTone}><b className="mover-today">{formatSessionChange(move)}</b></td>}
+          <td className="mover-windows">{hasWindows ? <div className="mover-window-grid">{visibleWindows.map(([minutes,label])=>{
             const raw=row.windowMoves?.[minutes];
             const m=typeof raw==="number"&&Number.isFinite(raw)?raw:null;
             const value=m===null?"—":formatSessionChange(m);
@@ -204,11 +226,11 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
               <span className="mover-window-track" aria-hidden="true"><i style={{width:fill+"%"}}/></span>
               <span className="mover-window-value">{value}</span>
             </span>;
-          })}</div></td>
+          })}</div> : <span className="muted" aria-label="Intraday changes unavailable">—</span>}</td>
           {showFacts&&<><td className="mover-why">{whyCell(row,whyTags?.[row.symbol])}</td>
           <td className="whitespace-nowrap tabular-nums" title={(factProvenance(row.facts?.relativeVolume)||"")+(feed==="IEX"&&row.turnover!==null?" · IEX turnover "+shortMoney(row.turnover):"")} data-tone={rv!==null&&rv>=3?"positive":undefined}>{rv===null?"—":<span className="vol-cell"><span className="vol-bar" aria-hidden="true"><i style={{width:Math.min(100,rv/30*100)+"%"}}/></span><b>{rv.toFixed(rv<10?1:0)+"×"}</b></span>}</td>
           <td className="mover-risks">{(()=>{const fade=jumpFadeNote(move,normalDollars(row),cap);const dataIssue=likelyDataError(row);const notes=[...(dataIssue?[{kind:"data" as const,label:"Check: likely data error",detail:"This move is probably not real: "+dataIssue+"."}]:[]),...(fade?[fade]:[]),...riskNotes(row.facts?.risk,row.facts?.sharesOutstanding?.status==="ok"?row.facts.sharesOutstanding.value:null,cap)];
-            return notes.length?<RiskCell notes={notes} seed={index}/>:row.facts?.risk?<span className="muted">No warnings found</span>:"—";})()}</td></>}
+            return notes.length?(compactGainers?<GainerWarning notes={notes}/>:<RiskCell notes={notes} seed={index}/>):row.facts?.risk?<span className="muted">No warnings found</span>:"—";})()}</td></>}
           {onSelect&&<td><button type="button" className="mover-table-star" aria-pressed={savedSymbols.includes(row.symbol)} aria-label={(savedSymbols.includes(row.symbol)?"Remove ":"Add ")+row.symbol+(savedSymbols.includes(row.symbol)?" from":" to")+" watchlist"} onClick={async()=>setWatchlistMessage(await toggleWatchlist(row.symbol))}>{savedSymbols.includes(row.symbol)?"★":"☆"}</button></td>}
         </tr>;})}</tbody>
       </table>
@@ -344,7 +366,7 @@ export function MarketMovers({part="list",strong=[]}:{part?:"board"|"list";stron
         {listView!=="movers"&&listView!=="strong"&&<p className="muted text-xs">Sorted available mover candidates only; not a market-wide ranking.</p>}
         {hiddenSuspect.length>0&&<p className="mover-hidden-note" title={hiddenSuspect.map(row=>row.symbol+": "+likelyDataError(row)).join("\n")}>Hidden likely data errors: {hiddenSuspect.length} · <button type="button" className="mover-hidden-show" onClick={()=>setShowSuspect(true)}>Show</button></p>}
         {state.error && result?.status==="ok" && <p role="status" className="muted text-xs">Refresh failed. Showing the last retrieved ranking.</p>}
-        {ready && extendedView && !isExtendedFresh && result?.status!=="ok" ? <section className="panel p-4" role="status"><p className="muted text-sm">{currentSession === "regular" || currentSession === "closed" ? "No extended-hours session open." : result?.reason ?? "Waiting for extended-hours observations."}</p><Link className="terminal-paper-trade mt-3" href="/market-analysis?mode=extended">Browse extended-hours listings</Link></section> : result?.status === "ok" ? <MoversTable whyTags={whyTags} spyChange={spyChange} title={moversTitle(hours,side)} rows={(query.trim()?selected:selected.slice(0,10)).map(row=>({...row,windowMoves:movesBySymbol.get(row.symbol)}))} feed={result.feed} windowAsOf={matchingWindows?.windowAsOf} windowFeed={matchingWindows?.windowFeed} onSelect={choose}/> : <section className="panel p-4" role="status">{state.loading ? <LoadingSkeleton rows={6} label="Loading market movers"/> : <p className="font-semibold text-sm">Market movers unavailable</p>}{!state.loading&&<p className="muted mt-1 text-sm">{result?.reason??state.error}</p>}{!state.loading&&<button type="button" className="action mt-3" onClick={()=>void refresh()}>Try again</button>}</section>}
+        {ready && extendedView && !isExtendedFresh && result?.status!=="ok" ? <section className="panel p-4" role="status"><p className="muted text-sm">{currentSession === "regular" || currentSession === "closed" ? "No extended-hours session open." : result?.reason ?? "Waiting for extended-hours observations."}</p><Link className="terminal-paper-trade mt-3" href="/market-analysis?mode=extended">Browse extended-hours listings</Link></section> : result?.status === "ok" ? <MoversTable compactGainers={listView==="movers"&&side==="up"} whyTags={whyTags} spyChange={spyChange} title={moversTitle(hours,side)} rows={(query.trim()?selected:selected.slice(0,10)).map(row=>({...row,windowMoves:movesBySymbol.get(row.symbol)}))} feed={result.feed} windowAsOf={matchingWindows?.windowAsOf} windowFeed={matchingWindows?.windowFeed} onSelect={choose}/> : <section className="panel p-4" role="status">{state.loading ? <LoadingSkeleton rows={6} label="Loading market movers"/> : <p className="font-semibold text-sm">Market movers unavailable</p>}{!state.loading&&<p className="muted mt-1 text-sm">{result?.reason??state.error}</p>}{!state.loading&&<button type="button" className="action mt-3" onClick={()=>void refresh()}>Try again</button>}</section>}
     </section>}
   </div>;
 }
