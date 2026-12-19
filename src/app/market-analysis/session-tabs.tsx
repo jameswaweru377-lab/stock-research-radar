@@ -45,6 +45,7 @@ export function ExtendedListings({phase,data,raw,pageSize}:{phase:Phase;data:Ext
     <p>Tiny trades</p><div><Link prefetch={false} aria-current={!showThin?"true":undefined} href={link({thin:"0"})}>Hide</Link><Link prefetch={false} aria-current={showThin?"true":undefined} href={link({thin:"1"})}>Show</Link></div>
    </div></DismissibleDetails></div>
   </AutoSearchForm>
+  {q.trim()&&data?.status==="ok"&&!data.rows.some(r=>r.symbol===q.trim().toUpperCase())&&<p role="status" className={styles.searchHint}>No {phaseLabels[phase].toLowerCase()} trades for “{q.trim()}”. A stock only appears here if it traded in this session. <Link href={"/market-analysis?q="+encodeURIComponent(q.trim())}>Search all listings for “{q.trim()}” →</Link></p>}
   {!data||data.status==="unavailable"?<p role="status">{data?.reason??"Unavailable"}</p>:!data.rows.length?<p role="status">No matching session trades.</p>:(()=>{
     // The gain column is a lane: the further a stock runs, the bigger its move. Square-root scale, so +5% stays visible beside +70%.
     const top=Math.max(1,...data.rows.map(r=>Math.abs(r.change??0)));
