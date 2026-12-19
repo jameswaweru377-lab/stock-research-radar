@@ -1,6 +1,8 @@
 import {factLabels} from "@/lib/facts/format";
 import {MarketsFilterControls} from "@/components/markets-filter-controls";
 import {AutoSearchForm} from "@/components/auto-search-form";
+import {WhyCell,RiskCell} from "@/components/market-movers";
+import {capOf,sizeWord,rowNotes} from "@/lib/facts/mover-risk";
 import {MarketsTrend} from "@/components/markets-trend";
 import {parseListingFilters,listingFilterParams} from "@/lib/market/listing-browser";
 import Link from "next/link";
@@ -44,14 +46,17 @@ export function ExtendedListings({phase,data,raw,pageSize}:{phase:Phase;data:Ext
   {!data||data.status==="unavailable"?<p role="status">{data?.reason??"Unavailable"}</p>:!data.rows.length?<p role="status">No matching session trades.</p>:(()=>{
     // The gain column is a lane: the further a stock runs, the bigger its move. Square-root scale, so +5% stays visible beside +70%.
     const top=Math.max(1,...data.rows.map(r=>Math.abs(r.change??0)));
-    return <div data-fit-rows className={styles.extendedScroll}><table className={styles.table+" "+styles.extendedTable}><thead><tr><th>#</th><th>Stock</th><th>Price</th><th>{sortLink("change","Gain")}</th><th>{sortLink("dollarVolume","Traded")}</th><th>Regular close</th><th>5-day trend</th></tr></thead><tbody>{data.rows.map((row,index)=>{
+    return <div data-fit-rows className={styles.extendedScroll}><table className={styles.table+" "+styles.extendedTable}><thead><tr><th>#</th><th>Stock</th><th>Price</th><th>{sortLink("change","Gain")}</th><th>Why</th><th>Size</th><th>{sortLink("dollarVolume","Traded")}</th><th>Watch out</th><th>Regular close</th><th>5-day trend</th></tr></thead><tbody>{data.rows.map((row,index)=>{
       const change=row.change,pos=change===null?0:Math.sqrt(Math.abs(change)/top)*72,tone=change===null||change===0?undefined:change>0?"up":"down";
       return <tr key={row.symbol} className={thin(row)?styles.thin:undefined}>
         <td className={styles.rank}>{(data.page-1)*pageSize+index+1}</td>
         <th scope="row"><Link className="radar-market-identity" title={row.name} aria-label={row.symbol+" "+row.name} prefetch={false} href={"/stocks/"+encodeURIComponent(row.symbol)}><strong>{row.symbol}</strong></Link><small className={styles.sub}>{row.etf?"ETF":row.name}</small></th>
         <td data-label="Price">{price(row.price)}</td>
         <td data-label="Gain" data-move={tone}>{change===null?"Unavailable":<div className={styles.lane} aria-label={(change>0?"+":"")+change.toFixed(2)+"%"}><span className={styles.trail} style={{width:pos+"%"}}/><span className={styles.runner} style={{left:"calc("+pos+"% - 15px)"}}><CompanyLogo symbol={row.symbol} size={30}/><b>{(change>0?"+":"")+change.toFixed(1)+"%"}</b></span></div>}</td>
+        <td data-label="Why" className={styles.whyCell}><WhyCell facts={row.facts}/></td>
+        <td data-label="Size">{(()=>{const cap=capOf(row);return row.etf?"ETF":cap===null?"—":<>${compact.format(cap)}<small className={styles.sub}>{sizeWord(cap)}</small></>;})()}</td>
         <td data-label="Traded"><b>${compact.format(row.dollarVolume)}</b><small className={styles.sub}>{compact.format(row.volume)} shares · {compact.format(row.trades)} trades</small></td>
+        <td data-label="Watch out" className={styles.watchCell}>{(()=>{const notes=rowNotes(row,change);return notes.length?<RiskCell notes={notes} seed={index}/>:row.facts?.risk?<span className={styles.sub}>No warnings found</span>:"—";})()}</td>
         <td data-label="Regular close">{price(row.regularClose)}</td>
         <td data-label="5-day trend"><MarketsTrend symbol={row.symbol} points={row.sparkline}/></td></tr>;})}</tbody></table></div>;})()}
   {data&&<footer className={styles.footer}><span>{data.matches.toLocaleString()} stocks · Page {data.page} of {data.pages}</span><nav className={styles.pagination}>{data.page>1&&<Link className="control" prefetch={false} href={link({page:String(data.page-1)})}>Previous</Link>}{data.page<data.pages&&<Link className="control" prefetch={false} href={link({page:String(data.page+1)})}>Next</Link>}</nav></footer>}

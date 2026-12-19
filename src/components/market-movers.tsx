@@ -7,7 +7,7 @@ import {LoadingSkeleton} from "./loading-skeleton";
 import { useReady } from "./use-ready";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {factProvenance} from "../lib/facts/format";
-import {jumpFadeNote,riskNotes,type RiskNote} from "../lib/facts/mover-risk";
+import {jumpFadeNote,riskNotes,normalDollars,sizeWord,type RiskNote} from "../lib/facts/mover-risk";
 import {useSessionQuoteReading} from "./use-session-quotes";
 import {useWhyScan,type WhyTag} from "./use-why-scan";
 import {isMultipliedFund} from "../lib/market/multiplied-fund";
@@ -26,7 +26,6 @@ import type { MarketMover, MarketMoversResult } from "../lib/market/alpaca-mover
 const compact = (value: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 /** Company size: price × shares the company reported to the SEC (an estimate, not float-adjusted). */
 export const marketCap=(row:MarketMover)=>row.facts?.sharesOutstanding?.status==="ok"&&row.facts.sharesOutstanding.value&&row.price>0?row.facts.sharesOutstanding.value*row.price:null;
-const sizeWord=(cap:number)=>cap<50e6?"tiny":cap<300e6?"micro":cap<2e9?"small":cap<10e9?"mid":"large";
 type ViewState = { result: MarketMoversResult | null; loading: boolean; error: string | null };
 
 const time = (value: string | null) => value ? new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Nairobi", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" }).format(new Date(value)) : "Unavailable";
@@ -97,17 +96,11 @@ export function sortMoverRows(rows:MarketMover[],sort:{key:SortKey;dir:"asc"|"de
 
 /** Usual traded value per day: today's volume ÷ its share of a normal day, × price (extended sessions),
  * else today's volume ÷ volume-vs-normal × price. Null when neither is known. */
-const normalDollars=(row:MarketMover)=>{
-  const f=row.facts,vol=f?.volume?.status==="ok"?f.volume.value:row.volume;
-  if(vol==null||!(vol>0)||!(row.price>0))return null;
-  if(f?.normalDayVolume?.status==="ok"&&f.normalDayVolume.value)return vol/(f.normalDayVolume.value/100)*row.price;
-  if(f?.relativeVolume?.status==="ok"&&f.relativeVolume.value)return vol/f.relativeVolume.value*row.price;
-  return null;
-};
 const rvol=(row:MarketMover)=>row.facts?.relativeVolume?.status==="ok"&&row.facts.relativeVolume.value!=null?row.facts.relativeVolume.value:null;
 function WhyBox({tag}:{tag:WhyTag}){
   return <span className="why-box" data-kind={tag.kind} title={tag.detail}>{tag.label}</span>;
 }
+export function WhyCell({facts}:{facts?:MarketMover["facts"]}){return <>{whyCell({facts} as MarketMover)}</>;}
 function whyCell(row:MarketMover,tag?:WhyTag){
   const filings=row.facts?.risk?.recent??[],news=row.facts?.news?.status==="ok"?row.facts.news.links:[];
   if(!filings.length&&!news.length){
@@ -133,7 +126,7 @@ function FlashOnChange({value}:{value:number}){
 /** 3 = most serious (deep red) … 1 = a caution (yellow). */
 const riskLevel=(kind:string)=>kind==="data"||kind==="delisting"?3:kind==="reverse-split"||kind==="sale"||kind==="few-shares"||kind==="loss"?2:1;
 /** One risk note at a time, so rows keep their height. It changes every 20 seconds (a click moves on at once); the full sentence is the hover text and every note stays in the page for screen readers. */
-function RiskCell({notes,seed}:{notes:RiskNote[];seed:number}){
+export function RiskCell({notes,seed}:{notes:RiskNote[];seed:number}){
   const [tick,setTick]=useState(0);
   useEffect(()=>{
     if(notes.length<2||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;

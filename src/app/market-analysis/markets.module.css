@@ -70,3 +70,6 @@ td[data-move="down"] .runner>span:first-child { box-shadow:0 0 0 3px var(--panel
 .extendedTable :is(th,td):nth-last-child(1) { right:0; min-width:130px; }
 .extendedTable :is(th,td):nth-last-child(2) { right:130px; min-width:120px; box-shadow:-1px 0 0 var(--line); }
 .footer { padding:6px 4px 2px; }
+.whyCell { max-width:210px; overflow:hidden; text-overflow:ellipsis; }
+.watchCell { max-width:240px; }
+.extendedTable { min-width:1380px; }
