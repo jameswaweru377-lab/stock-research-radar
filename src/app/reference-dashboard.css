@@ -566,3 +566,15 @@ section.mover-trade-check [class*="summaries"]>[class*="card"]{padding:6px 12px}
 .mover-card-date{flex:0 0 auto;font-size:13px;color:var(--sub);min-width:64px}
 .mover-card-form{flex:0 0 auto;padding:2px 10px;border-radius:10px;background:color-mix(in srgb,var(--ink) 10%,transparent);font-size:13px;font-weight:700}
 .mover-card-panel>div>p:first-child:not(.muted){margin:0 0 12px}
+/* Movers table: wide, dragged sideways like Markets. Company stays put; one risk note at a time keeps rows one line. */
+.studio-page-content .market-movers-table{min-width:1180px;table-layout:auto}
+.market-movers-table :is(th,td){white-space:nowrap}
+.market-movers-table :is(thead th:first-child,tbody th){position:sticky;left:0;z-index:2;background:var(--panel)}
+.market-movers-table .mover-row-identity{display:flex;align-items:center;gap:8px}
+.market-movers-table .mover-rank{min-width:1.4em;text-align:right}
+.market-movers-table td.mover-risks{max-width:230px}
+.risk-pill{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;max-width:100%;cursor:pointer;font-size:11.5px}
+.risk-pill:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.risk-pill .risk-icon{margin:0;cursor:inherit}
+.risk-pill .risk-label{overflow:hidden;text-overflow:ellipsis}
+.risk-pill .risk-count{color:var(--muted);font-size:10px}
