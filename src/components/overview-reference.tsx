@@ -65,7 +65,7 @@ function Hero({ now, spy, breadth }: { now: Date; spy: Session; breadth?: Market
 }
 
 function Watchlist() {
-  const symbols = useWatchlist(), quotes = useSessionQuotes(symbols.slice(0, 100));
+  const symbols = useWatchlist(), quotes = useSessionQuotes(symbols.slice(0, 100), undefined, true);
   const moved = symbols.filter(symbol => quotes[symbol]?.changePercent != null);
   const change = (symbol: string) => quotes[symbol]!.changePercent!;
   const lost = moved.filter(symbol => change(symbol) < 0).sort((a, b) => change(a) - change(b)).slice(0, 6);
@@ -85,7 +85,7 @@ export const freshReasons = (tags: Record<string, WhyTag>) => Object.values(tags
 const reasonText = (tag: WhyTag) => tag.kind === "news" ? tag.detail.replace(/ \([^()]*UTC\).*$/, "") : tag.detail;
 const none: string[] = [];
 function Interesting() {
-  const tags = freshReasons(useWhyScan(none, useWatchlist())), symbols = tags.map(tag => tag.symbol), quotes = useSessionQuotes(symbols), companies = useCompanyNames(symbols);
+  const tags = freshReasons(useWhyScan(none, useWatchlist())), symbols = tags.map(tag => tag.symbol), quotes = useSessionQuotes(symbols, undefined, true), companies = useCompanyNames(symbols);
   if (!tags.length) return null;
   return <section className="d-col" aria-labelledby="home-interesting">
     <div className="d-between"><h2 id="home-interesting" className="d-h2">Interesting now</h2><Link className="d-link" href="/market-movers">See who jumped</Link></div>

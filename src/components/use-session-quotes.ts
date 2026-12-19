@@ -1,13 +1,14 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
-import {currentSessionQuote,type SessionQuote} from "../lib/market/session-quote";
+import {currentSessionQuote,lastCloseQuote,type SessionQuote} from "../lib/market/session-quote";
 import {snapshotCandleChange} from "../lib/market/display-session-change";
 import type {AlpacaQuote} from "../lib/market/alpaca";
 import {marketSnapshotEvidence} from "../lib/market/snapshot-display";
 import {marketSessionState} from "../lib/studio/market-session";
 
-/** A bounded quote-only refresh, independent of financial screening and AI. */
-export function useSessionQuoteReading(symbols:readonly string[],interval=600_000){
+/** A bounded quote-only refresh, independent of financial screening and AI.
+ * lastClose: outside regular hours, show the last full session's close-to-close move (watchlists). */
+export function useSessionQuoteReading(symbols:readonly string[],interval=600_000,lastClose=false){
  const key=[...new Set(symbols.filter(s=>/^[A-Z][A-Z0-9.-]{0,9}$/.test(s)))].slice(0,40).sort().join(",");
  const [state,setState]=useState<{key:string;quotes:Record<string,unknown>;now:number}>({key:"",quotes:{},now:0});
  useEffect(()=>{
@@ -49,7 +50,7 @@ export function useSessionQuoteReading(symbols:readonly string[],interval=600_00
   const candleChanges: Record<string,NonNullable<ReturnType<typeof snapshotCandleChange>>>={};
   if(state.key!==key)return {quotes:result,snapshots,candleChanges};
   for(const symbol of key.split(",")){
-   const quote=currentSessionQuote(state.quotes[symbol],symbol,new Date(state.now));
+   const at=new Date(state.now),live=currentSessionQuote(state.quotes[symbol],symbol,at),quote=lastClose?lastCloseQuote(state.quotes[symbol],live,at):live;
    if(quote)result[symbol]=quote;
    const snapshot=marketSnapshotEvidence(state.quotes[symbol],symbol);
    if(snapshot){
@@ -59,8 +60,8 @@ export function useSessionQuoteReading(symbols:readonly string[],interval=600_00
    }
   }
   return {quotes:result,snapshots,candleChanges};
- },[state,key]);
+ },[state,key,lastClose]);
  return {...reading,checkedAt:state.now};
 }
-export function useSessionQuotes(symbols:readonly string[],interval=600_000){return useSessionQuoteReading(symbols,interval).quotes;}
+export function useSessionQuotes(symbols:readonly string[],interval=600_000,lastClose=false){return useSessionQuoteReading(symbols,interval,lastClose).quotes;}
 export const useQuoteReadings=useSessionQuoteReading;

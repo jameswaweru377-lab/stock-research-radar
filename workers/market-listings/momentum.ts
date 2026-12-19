@@ -143,6 +143,8 @@ export async function buildCheap(env:Env,bucket:SnapshotBucket,now:Date,fetcher:
  return {session:catalog.session,universe:universe.length,evaluated:seen,passed:cheap.length,requests};
 }
 
+/** Last-four-quarters profit by ticker, kept by the nightly build (refreshed weekly). */
+export async function readQuality(bucket:SnapshotBucket){return readJson<SecQualityFile>(bucket,qualityKey);}
 export async function readMomentum(bucket:SnapshotBucket){return readJson<MomentumLeadersFile>(bucket,latestKey);}
 export async function readBeta(bucket:SnapshotBucket){return readJson<BetaFile>(bucket,betaKey);}
 export async function readStrongButDown(bucket:SnapshotBucket){return readJson<StrongButDownFile>(bucket,strongDownKey);}

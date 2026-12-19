@@ -4,9 +4,10 @@ import {screenMarket,parseMarketQuery} from "../../src/lib/studio/market-screene
 import type {MarketListing} from "../../src/lib/market/listing-browser";
 import type {SnapshotMeta,SnapshotRow,SnapshotSymbolRow} from "../../src/lib/market/listing-snapshot";
 import type {SecListingAssociation} from "../../src/lib/sec/discovery-catalog-data";
-import {screenFundamentals,type SecFundamentalsFile} from "../../src/lib/market/sec-fundamentals";
+import {screenFundamentals,type SecFundamentalsFile,type TrailingProfit} from "../../src/lib/market/sec-fundamentals";
 import {untradable,worthMover} from "../../src/lib/market/tradable";
 import {heldBack} from "../../src/lib/market/sec-data-check";
+import {plainTradedFund} from "../../src/lib/market/plain-etf";
 const key="market-listings-v1";
 const maxObject=16*1024*1024;
 const maxMemberBytes=4*1024*1024;
@@ -193,16 +194,18 @@ export async function attachSnapshotIndustries(bucket:SnapshotBucket,head:Head,a
  const {bytes,metadata}=encodeSnapshot(index.meta,rows,industriesAt);
  return {stored:!!await bucket.put(key,bytes,{customMetadata:metadata,onlyIf:{etagMatches:head.etag}}),changed};
 }
-export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,secEnabled=true,fundamentals:SecFundamentalsFile|null=null,betas:Readonly<Record<string,number>>|null=null){
+export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,secEnabled=true,fundamentals:SecFundamentalsFile|null=null,betas:Readonly<Record<string,number>>|null=null,trailing:Readonly<Record<string,TrailingProfit>>|null=null){
  const head=await readHead(bucket);if(!head)return null;
  const {index,read,readCatalog}=await readIndex(bucket,head),{pages}=index;
  const meta={...index.meta,sectors:index.meta.sectors??[...new Set([...Object.keys(index.peers??{}),...Object.keys(index.meta.marketContext?.sectors??{})])].sort()};
  if(params.get("mode")==="etfs"){
   if(!index.etfs)return null;
   const rows=await read<MarketListing[]>(index.etfs);
+  // Leveraged, inverse and barely traded funds are hidden unless all=1 (they crowd the top of a day's moves).
+  const all=params.get("all")==="1",shown=all?rows:rows.filter(plainTradedFund);
   const sort=parseListingSort(params.get("by")??"change",params.get("dir"));
-  const result=pageMarketListings(rows,params.get("q")??"",Number(params.get("page")??1),sort);
-  return {...meta,etfVersion:1 as const,etfTotal:rows.length,rows:result.rows,page:result.page,pages:result.pages,matches:result.total};
+  const result=pageMarketListings(shown,params.get("q")??"",Number(params.get("page")??1),sort);
+  return {...meta,etfVersion:1 as const,etfTotal:rows.length,etfHidden:rows.length-shown.length,rows:result.rows,page:result.page,pages:result.pages,matches:result.total};
  }
  if(params.get("mode")==="movers"){
   const side=params.get("side");if(side!=="gainers"&&side!=="losers"||!index.movers)return null;
@@ -234,7 +237,7 @@ export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,
   // SEC annual facts join by ticker; multiples use this generation's completed close.
   // Rows the weekly data check judged likely errors are held back from SEC screens.
   let withheld=0;
-  const withFundamentals=await readCatalog(r=>{if(!fundamentals)return r.screen;if(heldBack(fundamentals.checks?.[r.symbol])){withheld++;return r.screen;}return {...r.screen,fundamentals:screenFundamentals(fundamentals.byTicker[r.symbol],fundamentals.fiscalYear,r.screen.latestClose,fundamentals.quarter??null,r.screen.name)};});
+  const withFundamentals=await readCatalog(r=>{if(!fundamentals)return r.screen;if(heldBack(fundamentals.checks?.[r.symbol])){withheld++;return r.screen;}return {...r.screen,fundamentals:screenFundamentals(fundamentals.byTicker[r.symbol],fundamentals.fiscalYear,r.screen.latestClose,fundamentals.quarter??null,r.screen.name,trailing?.[r.symbol])};});
   // One-year beta comes from the nightly momentum job, for its universe only.
   const screen=betas?withFundamentals.map(r=>r.metrics?{...r,metrics:{...r.metrics,beta1y:Object.hasOwn(betas,r.symbol)?betas[r.symbol]:null}}:r):withFundamentals;
   return {...meta,...(fundamentals?{fundamentalsSource:fundamentals.source,fundamentalsFetchedAt:fundamentals.fetchedAt,fundamentalsWithheld:withheld}:{}),table:screenMarket(screen,parseMarketQuery(raw))};

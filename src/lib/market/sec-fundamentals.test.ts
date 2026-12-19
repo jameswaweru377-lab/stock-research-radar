@@ -19,6 +19,13 @@ describe("SEC fundamentals", () => {
       dividendYield: null, payoutRatio: null, quarter: null, quarterRevenue: null, quarterRevenueGrowth: null, quarterNetIncome: null, quarterEarningsGrowth: null,
     });
   });
+  it("prices profit on the last four quarters when they are known", () => {
+    const recent = screenFundamentals(facts(), "CY2025", 40, null, "", { netIncomeTtm: 400, asOf: "CY2026Q3" })!;
+    expect(recent).toMatchObject({ pe: 5, peBasis: "last 4 quarters to CY2026Q3", netIncome: 100 });
+    // A yearly fallback in the quality file is no newer than the filing, so it is not used.
+    expect(screenFundamentals(facts(), "CY2025", 40, null, "", { netIncomeTtm: 400, asOf: "CY2025" })).toMatchObject({ pe: 20 });
+    expect(screenFundamentals(facts(), "CY2025", 40, null, "", { netIncomeTtm: -10, asOf: "CY2026Q3" })).toMatchObject({ pe: null });
+  });
   it("leaves numbers unavailable instead of inventing them", () => {
     const loss = screenFundamentals(facts({ netIncome: -50, equity: -10, capex: null }), "CY2025", 40)!;
     expect(loss).toMatchObject({ pe: null, roe: null, liabilitiesToEquity: null, freeCashFlow: null, pfcf: null, netMargin: -5 });

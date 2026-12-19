@@ -31,7 +31,7 @@ async function read<T extends SnapshotPage|SnapshotScreen|SnapshotLookup>(params
  return null;
 }
 export const readListingPage=(q:string,page:number,binding=serviceBinding(),sort?:{by:string;dir:string},filters:ListingFilters=defaultListingFilters)=>read<SnapshotPage>(new URLSearchParams({q,page:String(page),...(sort?{by:sort.by,dir:sort.dir}:{}),...listingFilterParams(filters)}),binding);
-export const readEtfListings=(q:string,page:number,sort:import("./listing-browser").ListingSort,binding=serviceBinding())=>read<EtfSnapshotPage>(new URLSearchParams({mode:"etfs",q,page:String(page),by:sort.key,dir:sort.asc?"asc":"desc"}),binding);
+export const readEtfListings=(q:string,page:number,sort:import("./listing-browser").ListingSort,binding=serviceBinding(),all=false)=>read<EtfSnapshotPage>(new URLSearchParams({mode:"etfs",q,page:String(page),by:sort.key,dir:sort.asc?"asc":"desc",...(all?{all:"1"}:{})}),binding);
 export const readListingScreen=(query:MarketQuery,binding=serviceBinding())=>read<SnapshotScreen>(new URLSearchParams({mode:"history",q:query.q,page:String(query.page),list:query.preset,view:query.view,exchange:query.exchange,...(query.sort?{sort:query.sort,dir:query.direction}:{}),...(query.filters?.length?{f:encodeFilters(query.filters)}:{})}),binding);
 
 const validSymbol=(s:string)=>/^[A-Z][A-Z0-9.-]{0,14}$/.test(s);
