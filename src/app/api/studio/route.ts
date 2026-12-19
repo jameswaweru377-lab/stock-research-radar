@@ -7,13 +7,16 @@ export const runtime = "nodejs";
 export const maxDuration = 240;
 /** Only the 15-minute cron (report token) may force a rebuild; everyone else reads the saved copy. */
 function isCron(request: Request) {
-  const want = process.env.RADAR_STUDIO_REPORT_TOKEN ?? "", got = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
+  let fromWorker: string | undefined;
+  try { fromWorker = (getCloudflareContext().env as unknown as Record<string, string | undefined>).RADAR_STUDIO_REPORT_TOKEN; } catch { /* not on Cloudflare */ }
+  const want = fromWorker ?? process.env.RADAR_STUDIO_REPORT_TOKEN ?? "", got = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
   return /^[a-f0-9]{64}$/.test(want) && got.length === want.length && timingSafeEqual(Buffer.from(got), Buffer.from(want));
 }
 export async function GET(request: Request) {
   try {
     const bucket = archiveBucket();
-    const refresh = new URL(request.url).searchParams.get("refresh") === "1" && isCron(request);
+    const asked = new URL(request.url).searchParams.get("refresh") === "1", refresh = asked && isCron(request);
+    if (asked && !refresh) console.info("Studio refresh refused: report token did not match");
     const snapshot = refresh ? await refreshStudioSnapshot(bucket) : await getSavedStudioSnapshot(bucket);
     // Save the day's scores; a failed save must never break the page.
     if (bucket) {
