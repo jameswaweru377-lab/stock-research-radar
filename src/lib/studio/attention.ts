@@ -6,7 +6,7 @@ type Company=StudioSnapshot["companies"][number];
 const weight:Record<string,number>={corporate:5,earnings:4,regulatory:4,leadership:3,market:1,other:1};
 export function attentionRank(company:Company){
  const caution=company.cautions[0]??"";
- const m=/^Potential material development reported( \(issuer association unconfirmed\))?: (.*?)\. Ranking paused/.exec(caution);
+ const m=/^Potential material development(?: reported)?( \(issuer association unconfirmed\))?: (.*?)\. Ranking paused/.exec(caution);
  if(!m)return 0;
  return (m[1]?0:10)+(weight[classifyNews(m[2]).category]??1);
 }

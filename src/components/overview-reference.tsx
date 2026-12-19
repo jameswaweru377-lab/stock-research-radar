@@ -192,11 +192,13 @@ function StrongDown({ rows, windows, snapshot }: { rows: StrongButDownRow[]; win
   </section>;
 }
 
-/** Whole numbers, unless two shown scores would round the same: then one or two decimals, so the order is visible. */
+/** Whole numbers, unless two shown scores would round the same: then one or two decimals; if they are truly equal, the place in the ranking. */
 export function scoreLabels(scores: readonly (number | undefined)[]) {
   const known = scores.filter((v): v is number => v !== undefined);
   const show = (v: number, d: number) => d ? (Math.floor(v * 10 ** d) / 10 ** d).toFixed(d) : String(Math.round(v));
-  const digits = [0, 1, 2].find(d => new Set(known.map(v => show(v, d))).size === known.length) ?? 2;
+  const digits = [0, 1, 2].find(d => new Set(known.map(v => show(v, d))).size === known.length);
+  // Truly equal scores: show the place in the ranking instead (the ranking breaks ties by its own rules).
+  if (digits === undefined) return scores.map((v, i) => v === undefined ? "—" : Math.round(v) + " · #" + (i + 1));
   return scores.map(v => v === undefined ? "—" : show(v, digits));
 }
 function BestScores({ rows }: { rows: TopRanked[] }) {
