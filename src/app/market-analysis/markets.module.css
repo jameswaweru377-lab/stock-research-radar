@@ -55,3 +55,11 @@ td[data-move="down"] .runner>span:first-child { box-shadow:0 0 0 3px var(--panel
 .busyBar i { display:block; height:6px; background:var(--sub); }
 .busy[data-hot] .busyBar i { background:#e8a82e; }
 .busy em { font-style:normal; font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
+
+/* Session list card: rounded, bordered around the whole table, slim pill scroll bar. */
+.extendedScroll { border:1px solid var(--line); border-radius:12px; background:var(--panel); scrollbar-width:thin; scrollbar-color:color-mix(in srgb,var(--sub) 55%,transparent) transparent; }
+.extendedScroll::-webkit-scrollbar { height:8px; }
+.extendedScroll::-webkit-scrollbar-track { background:transparent; }
+.extendedScroll::-webkit-scrollbar-thumb { background:color-mix(in srgb,var(--sub) 45%,transparent); border-radius:8px; border:2px solid transparent; background-clip:padding-box; }
+.extendedScroll::-webkit-scrollbar-thumb:hover { background:color-mix(in srgb,var(--sub) 75%,transparent); background-clip:padding-box; }
+.extendedTable tbody tr:last-child :is(th,td) { border-bottom:0; }

@@ -593,3 +593,11 @@ section.mover-trade-check [class*="summaries"]>[class*="card"]{padding:6px 12px}
 [data-markets-ref] .markets-listings-panel .radar-market-table :is(th,td):first-child{left:0;min-width:35px}
 [data-markets-ref] .markets-listings-panel .radar-market-table :is(th,td):nth-child(2){left:35px;min-width:42px}
 [data-markets-ref] .markets-listings-panel .radar-market-table :is(th,td):nth-child(3){left:77px;box-shadow:1px 0 0 var(--line)}
+
+/* Markets list card: softly rounded corners around the whole table, and a slim pill scroll bar. */
+[data-markets-ref] .markets-listings-panel{border-radius:12px;overflow:hidden}
+[data-markets-ref] .markets-listings-panel .radar-market-table-scroll{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--muted) 55%,transparent) transparent}
+[data-markets-ref] .markets-listings-panel .radar-market-table-scroll::-webkit-scrollbar{height:8px}
+[data-markets-ref] .markets-listings-panel .radar-market-table-scroll::-webkit-scrollbar-track{background:transparent}
+[data-markets-ref] .markets-listings-panel .radar-market-table-scroll::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--muted) 45%,transparent);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
+[data-markets-ref] .markets-listings-panel .radar-market-table-scroll::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--muted) 75%,transparent);background-clip:padding-box}
