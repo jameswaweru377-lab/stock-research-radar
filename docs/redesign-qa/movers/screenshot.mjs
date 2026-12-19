@@ -10,7 +10,7 @@ const result={status:"ok",source:"Synthetic QA fixture",feed:"SIP",session:"regu
 await mkdir(out,{recursive:true});
 const browser=await chromium.launch({args:["--no-sandbox"]});
 try{
- for(const viewport of [{width:1672,height:941},{width:1920,height:1080},{width:2560,height:1440},{width:390,height:844}]){
+ for(const viewport of [{width:1672,height:941},{width:1920,height:1080},{width:2560,height:1440},{width:1182,height:1920},{width:390,height:844}]){
   const page=await browser.newPage({viewport,hasTouch:viewport.width<600});
   await page.clock.setFixedTime(now);
   await page.route("**/api/**",route=>{
@@ -23,10 +23,11 @@ try{
   });
   const errors=[];page.on("pageerror",e=>errors.push(String(e)));
   await page.goto(base+"/market-movers");
-  await page.getByRole("button",{name:"Preview MU chart"}).waitFor();
+  await page.locator(".movers-scroll").getByRole("link",{name:/MU/}).first().waitFor();
   for(const side of ["Falling","Rising"])assert.equal(await page.getByRole("region",{name:side,exact:true}).count(),1,side+" bars sit at the top of the movers page");
   assert.equal(await page.getByRole("region",{name:"A closer look",exact:true}).count(),0,"The movers page is the full list only");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Page must not overflow viewport");
+  if(viewport.width>1000)assert.ok(await page.locator(".movers-scroll").first().evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Movers table must fit at "+viewport.width);
   await page.evaluate(()=>{const label=document.createElement("div");label.textContent="SYNTHETIC QA FIXTURE";label.style.cssText="position:fixed;bottom:5px;left:8px;z-index:1000;background:#111;color:white;padding:3px;font:11px sans-serif";document.body.append(label);});
   await page.screenshot({path:out+"/"+viewport.width+"x"+viewport.height+".png",fullPage:true});
   assert.deepEqual(errors,[]);

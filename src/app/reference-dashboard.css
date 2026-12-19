@@ -603,9 +603,9 @@ section.mover-trade-check [class*="summaries"]>[class*="card"]{padding:6px 12px}
 [data-markets-ref] .markets-listings-panel .radar-market-table-scroll::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--muted) 75%,transparent);background-clip:padding-box}
 [data-markets-ref] .markets-listings-panel .radar-market-table :is(.markets-why,.markets-watch){text-align:left;max-width:230px;overflow:hidden;text-overflow:ellipsis}
 [data-markets-ref] .markets-listings-panel .radar-market-table{min-width:1300px}
-/* Narrow card (a portrait screen): let movers cells wrap so warnings and the star stay on screen. */
+/* Narrow card (a portrait screen, not a phone): let movers cells wrap so warnings and the star stay on screen. */
 .movers-scroll{container-type:inline-size}
-@container (max-width:1240px){
+@container (min-width:900px) and (max-width:1240px){
   .movers-scroll .market-movers-table{min-width:0}
   .movers-scroll .market-movers-table td{white-space:normal;padding-inline:4px}
   .movers-scroll .market-movers-table td:nth-child(3){max-width:130px}
