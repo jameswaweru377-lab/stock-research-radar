@@ -24,10 +24,40 @@ describe("Motley Fool RSS reader", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
   it("fails gracefully and backs off when the provider is unavailable", async () => {
-    const fetcher = vi.fn(async () => new Response("unavailable", { status: 503 }));
-    const read = createFoolReader(fetcher);
+    const fetcher = vi.fn(async () => new Response("not logged", { status: 429 }));
+    const report = vi.fn();
+    const read = createFoolReader(fetcher, report);
     expect((await read(now)).status).toBe("unavailable");
     await read(new Date(now.valueOf() + 60_000));
     expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(report.mock.calls).toEqual([[{ reason: "upstream_http", status: 429 }]]);
+  });
+
+  it.each([
+    ["redirect", () => Response.redirect("https://example.com/never-follow", 302), { reason: "redirect", status: 302 }],
+    ["invalid_body", () => new Response("do not log", { headers: { "Content-Length": "3000000" } }), { reason: "invalid_body" }],
+    ["invalid_feed", () => new Response("<html>do not log</html>"), { reason: "invalid_feed" }],
+    ["fetch_failed", () => { throw new Error("do not log"); }, { reason: "fetch_failed" }],
+  ] as const)("reports only a fixed diagnostic for %s", async (_name, response, expected) => {
+    const report = vi.fn();
+    const read = createFoolReader(async () => response(), report);
+    expect((await read(now)).status).toBe("unavailable");
+    expect(report.mock.calls).toEqual([[expected]]);
+  });
+
+  it("reports a timeout when the request signal aborts", async () => {
+    const aborted = AbortSignal.abort();
+    vi.stubGlobal("AbortSignal", { timeout: () => aborted });
+    const report = vi.fn();
+    try {
+      const read = createFoolReader(async (_url, options) => {
+        options?.signal?.throwIfAborted();
+        return new Response(feed());
+      }, report);
+      expect((await read(now)).status).toBe("unavailable");
+      expect(report.mock.calls).toEqual([[{ reason: "timeout" }]]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
