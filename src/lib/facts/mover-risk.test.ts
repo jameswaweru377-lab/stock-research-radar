@@ -57,3 +57,15 @@ describe("why a stock may be moving, and its risks",()=>{
   expect(jumpFadeNote(35,null,null)).toBeNull();
  });
 });
+
+import {rowNotes,capOf,sizeWord} from "./mover-risk";
+describe("rowNotes",()=>{
+  it("flags a tiny company that jumped, most serious first, and has none for a big steady one",()=>{
+    const small=rowNotes({price:2,volume:1_000_000,marketCap:30_000_000},35).map(n=>n.kind);
+    expect(small).toContain("fade");expect(small).toContain("tiny");
+    expect(rowNotes({price:150,volume:5e6,marketCap:2e12},1.2)).toEqual([]);
+  });
+  it("sizes from the saved cap, else shares × price",()=>{
+    expect(capOf({price:2,marketCap:30e6})).toBe(30e6);expect(capOf({price:2})).toBeNull();expect(sizeWord(30e6)).toBe("tiny");
+  });
+});

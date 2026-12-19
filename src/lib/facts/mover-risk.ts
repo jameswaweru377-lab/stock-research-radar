@@ -3,6 +3,8 @@
  * SEC filings (data.sec.gov submissions and companyfacts) and Alpaca corporate actions.
  * Descriptive notes; never a buy or sell instruction.
  */
+import type {SessionFacts} from "./index";
+import {likelyDataError} from "../market/mover-data-check";
 export type FilingNote={form:string;date:string;items:string[];label:string;url:string};
 export type MoverRisk={
  checkedAt:string;source:string;
@@ -124,4 +126,22 @@ export function jumpFadeNote(move:number|null|undefined,normalDollars:number|nul
  if(!small)return null;
  return {kind:"fade",label:"Jumps like this often fade",detail:"In our test of small US stocks that jumped 20% or more in a day (2016–2026), they did worse than similar stocks afterwards: "+
   "about "+(JUMP_FADE.nextDay*100).toFixed(1)+"% the next day and "+(JUMP_FADE.twentyDays*100).toFixed(1)+"% over 20 days in 2022–2025, and "+Math.round(JUMP_FADE.downNextDay*100)+"% were down the next day. Bigger jumps fell back more. A historical average, not a forecast for this stock."};
+}
+
+export const sizeWord=(cap:number)=>cap<50e6?"tiny":cap<300e6?"micro":cap<2e9?"small":cap<10e9?"mid":"large";
+type FactsRow={facts?:SessionFacts;price:number;volume?:number|null;turnover?:number|null;marketCap?:number};
+/** Company value: the saved estimate, else price × shares reported to the SEC. */
+export const capOf=(row:FactsRow)=>row.marketCap&&row.marketCap>0?row.marketCap:row.facts?.sharesOutstanding?.status==="ok"&&row.facts.sharesOutstanding.value&&row.price>0?row.facts.sharesOutstanding.value*row.price:null;
+/** Usual traded value per day, from the usual volume. */
+export const normalDollars=(row:FactsRow)=>{
+  const f=row.facts,vol=f?.volume?.status==="ok"?f.volume.value:row.volume;
+  if(vol==null||!(vol>0)||!(row.price>0))return null;
+  if(f?.normalDayVolume?.status==="ok"&&f.normalDayVolume.value)return vol/(f.normalDayVolume.value/100)*row.price;
+  if(f?.relativeVolume?.status==="ok"&&f.relativeVolume.value)return vol/f.relativeVolume.value*row.price;
+  return null;
+};
+/** Every warning for one row, most serious first: likely data error, a jump that tends to fade, then the SEC and share notes. */
+export function rowNotes(row:FactsRow,move:number|null):RiskNote[]{
+  const cap=capOf(row),dataIssue=move===null?null:likelyDataError({percentChange:move,price:row.price,turnover:row.turnover??null}),fade=jumpFadeNote(move,normalDollars(row),cap);
+  return [...(dataIssue?[{kind:"data" as const,label:"Check: likely data error",detail:"This move is probably not real: "+dataIssue+"."}]:[]),...(fade?[fade]:[]),...riskNotes(row.facts?.risk,row.facts?.sharesOutstanding?.status==="ok"?row.facts.sharesOutstanding.value:null,cap)];
 }

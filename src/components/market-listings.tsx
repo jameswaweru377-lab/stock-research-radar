@@ -1,4 +1,6 @@
 "use client";
+import {WhyCell,RiskCell} from "./market-movers";
+import {rowNotes} from "../lib/facts/mover-risk";
 import {MarketsFilterControls} from "./markets-filter-controls";
 import {AutoSearchForm} from "./auto-search-form";
 import {MarketsTrend} from "./markets-trend";
@@ -39,9 +41,10 @@ export function MarketListingsView({pageSize=MARKET_VIEW_SIZE,sort,filters=defau
    <thead><tr>
     <th scope="col">#</th><th scope="col">Logo</th>{head("symbol","Symbol")}{extended?<th scope="col">Extended price</th>:head("price","Price")}
     {head("change","Change %",undefined,<details className="terminal-column-help"><summary aria-label="How change is calculated">ⓘ</summary><span>Completed-session SIP close compared with previous session close (split-adjusted).</span></details>)}
+    <th scope="col" title="SEC filings since the previous trading day, and today's news">Why</th>
     {head("volume","Volume","Completed-session SIP volume")}
     {showRelative&&head("relativeVolume","Relative volume","Latest completed session versus the previous four completed sessions’ average volume")}
-    <th scope="col" title="Price × volume in the last completed session">{factLabels.dollarVolume}</th>{showCap&&<th scope="col">Market cap</th>}{showSector&&<th scope="col">Sector</th>}{showTrend&&<th scope="col">5-day trend</th>}<th scope="col" aria-label="Full chart"></th>
+    <th scope="col" title="Price × volume in the last completed session">{factLabels.dollarVolume}</th>{showCap&&<th scope="col">Market cap</th>}{showSector&&<th scope="col">Sector</th>}<th scope="col" title="Warnings from SEC filings and corporate actions. Notes, not advice.">Watch out</th>{showTrend&&<th scope="col">5-day trend</th>}<th scope="col" aria-label="Full chart"></th>
    </tr></thead>
    <tbody>{rows.map((row,index)=>{
     const q=quotes[row.symbol];
@@ -68,11 +71,13 @@ export function MarketListingsView({pageSize=MARKET_VIEW_SIZE,sort,filters=defau
       <td className="markets-row-rank">{(page-1)*pageSize+index+1}</td><td className="markets-row-logo"><CompanyLogo symbol={row.symbol} size={24}/></td><th scope="row"><Link href={"/stocks/"+encodeURIComponent(row.symbol)} prefetch={false} title={row.name} aria-label={row.symbol+" "+row.name} className="radar-market-identity"><strong>{row.symbol}</strong></Link></th>
       <td className="tabular-nums" title={completed?["Completed session",completed.date,source].filter(Boolean).join(" · "):observedAt?[feedLabel,indicative?"Indicative":null,stale?"Stale":null,dailyOnly?observedAt.slice(0,10):time(observedAt)].filter(Boolean).join(" · "):undefined}>{completed?format(completed.close):verified?format(verified.close):observedPrice!=null?format(observedPrice):"Unavailable"}</td>
       <td className="studio-numeric" data-move={change===null||change===0?undefined:change>0?"up":"down"} data-tone={change===null?undefined:change>0?"positive":change<0?"negative":undefined}><span className="markets-change-chip">{formatSessionChange(change)}</span></td>
+      <td className="markets-why"><WhyCell facts={row.facts}/></td>
       <td>{row.session?.volume!=null?volume.format(row.session.volume):daily?.volume!=null?volume.format(daily.volume):"Unavailable"}</td>
       {showRelative&&<td>{row.facts?.relativeVolume?formatFact(row.facts.relativeVolume):row.session?.relativeVolume!=null?row.session.relativeVolume.toFixed(2)+"×":"Unavailable"}</td>}
       <td title={factProvenance(row.facts?.dollarVolume)}>{formatFact(row.facts?.dollarVolume)}</td>{showCap&&<td title={row.marketCapAsOf?"Estimated from SEC shares reported "+row.marketCapAsOf:undefined}>{row.etf?"—":row.marketCap!=null&&(currency==="USD"||rate)?capFormat.format(currency==="USD"?row.marketCap:row.marketCap*rate!.rate):"Unavailable"}</td>}
       {showSector&&<td><span className="markets-sector-chip" title={row.etf?"Exchange directory ETF classification":row.sector?"Saved issuer sector classification":"Verified sector classification unavailable"}>{row.etf?"ETF":row.sector??"Unavailable"}</span></td>}
       {showTrend&&<td><MarketsTrend symbol={row.symbol} points={row.session?.sparkline}/></td>}
+      <td className="markets-watch">{(()=>{const notes=rowNotes({facts:row.facts,price:completed?.close??row.session?.close??0,volume:row.session?.volume,marketCap:row.marketCap},change);return notes.length?<RiskCell notes={notes} seed={index}/>:row.facts?.risk?<span className="muted">No warnings found</span>:"—";})()}</td>
       <td className="terminal-market-action-cell">{normalizeSymbol(row.symbol)?<Link href={"/chart/"+encodeURIComponent(row.symbol)} prefetch={false} className="terminal-market-trade radar-market-chart-link" aria-label={"Full chart "+row.symbol} title="Full chart"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M3 3v18h18M6 16l5-6 4 3 6-8"/></svg></Link>:null}</td>
     </MarketSymbolRow>;
    })}</tbody>
