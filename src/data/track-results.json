@@ -1,30 +1,30 @@
 {
  "After a big good results day": {
-  "result": "Run on 2026-12-18. 2022–2025: 1,446 jumps, behind SPY by about 0.4% a month (t −0.7, before costs). Since Jan 2026 (11 months, 506 jumps): behind SPY by about 1.1% a month (t −1.1, before costs). The pass bar was not met, so there is no edge here.",
+  "result": "Run on 2026-12-18. 2022–2025: 1,446 jumps, behind SPY by about 0.4% over 20 trading days (t −0.7, after costs). Since Jan 2026 (11 months, 506 jumps): behind SPY by about 1.1% over 20 trading days (t −1.1, after costs). The pass bar was not met, so there is no edge here.",
   "verdict": "none",
   "sure": "No edge found (t −0.7 in test, −1.1 forward)",
   "next": "Monthly on the 8th; only new months are added.",
   "recordedAt": "2026-12-18"
  },
  "Ranked in calm and stressed markets": {
-  "result": "Run on 2026-12-18. Calm months, 2021–2025: ahead of the average stock by about 0.6% a month (t 0.8, before costs) over 8 months. Stressed months: ahead of the average stock by about 0.8% a month (t 3.1, before costs) over 40 months. Since Dec 2025, calm: ahead of the average stock by about 2.8% a month (t 18.7, before costs) over 4 months; stressed: ahead of the average stock by about 0.4% a month (t 0.5, before costs) over 7 months. It passed in the test years but is not yet sure on new months.",
+  "result": "Run on 2026-12-18. Calm months, 2021–2025: ahead of the average stock by about 0.6% a month (before costs; too few months to judge how sure) over 8 months. Stressed months: ahead of the average stock by about 0.8% a month (t 3.1, before costs) over 40 months. Since Dec 2025, calm: ahead of the average stock by about 2.8% a month (before costs; too few months to judge how sure) over 4 months; stressed: ahead of the average stock by about 0.4% a month (before costs; too few months to judge how sure) over 7 months. It passed in the test years but is not yet sure on new months.",
   "verdict": "weak",
-  "sure": "Passed in test, forward not yet sure (test t 0.8 calm, 3.1 stressed)",
+  "sure": "Passed in test, forward not yet sure (test: too few calm months to judge; t 3.1 stressed)",
   "next": "Monthly on the 9th; only new months are added.",
   "recordedAt": "2026-12-18"
  },
  "New 52-week highs": {
-  "result": "Run on 2026-12-19. 2022–2025: 3,514 new highs, behind the average stock by about 0.1% a month (t −0.5, before costs). Since Jan 2026 (11 months, 1,004 new highs): behind the average stock by about 0.4% a month (t −0.6, before costs). The pass bar was not met, so there is no edge here.",
+  "result": "Run on 2026-12-19. 2022–2025: 3,514 new highs, behind the average stock by about 0.1% over 20 trading days (t −0.5, after costs). Since Jan 2026 (11 months, 1,004 new highs): behind the average stock by about 0.4% over 20 trading days (t −0.6, after costs). The pass bar was not met, so there is no edge here.",
   "verdict": "none",
   "sure": "No edge found (t −0.5 in test, −0.6 forward)",
   "next": "Weekly on Sunday; only new days are added.",
-  "recordedAt": "2026-12-19"
+  "recordedAt": "2026-12-19 wording fix"
  },
  "Insider cluster buys": {
-  "result": "Run on 2026-12-19. 2022–2025: 1,262 cluster buys, ahead of the average stock by about 0.0% a month (t 0.0, before costs). Since Jan 2026 (9 months, 281 cluster buys): ahead of the average stock by about 1.1% a month (t 0.9, before costs). The pass bar was not met, so there is no edge here.",
+  "result": "Run on 2026-12-19. 2022–2025: 1,262 cluster buys, ahead of the average stock by about 0.0% over 60 trading days (t 0.0, after costs). Since Jan 2026 (9 months, 281 cluster buys): ahead of the average stock by about 1.1% over 60 trading days (t 0.9, after costs). The pass bar was not met, so there is no edge here.",
   "verdict": "none",
   "sure": "No edge found (t 0.0 in test, 0.9 forward)",
   "next": "Monthly on the 7th; only new months are added.",
-  "recordedAt": "2026-12-19"
+  "recordedAt": "2026-12-19 wording fix"
  }
 }
