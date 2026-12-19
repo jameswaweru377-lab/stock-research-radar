@@ -28,7 +28,7 @@ const tone=(n:number|null|undefined)=>n==null||n===0?undefined:n>0?"positive":"n
 const ratio=(n:number|null|undefined)=>n==null?"—":(n>0?"+":n<0?"−":"")+Math.abs(n*100).toFixed(0)+"%";
 
 function href(q:RankedQuery,changes:Partial<RankedQuery>){
- const next={...q,...changes},p=new URLSearchParams();
+ const next={...q,...changes},p=new URLSearchParams({view:"companies"});
  if(next.q)p.set("q",next.q);if(next.industry)p.set("industry",next.industry);if(next.min)p.set("min",String(next.min));
  if(next.flagged)p.set("flagged","1");if(next.all)p.set("all","1");if(next.sort!=="score")p.set("sort",next.sort);if(next.dir!=="desc")p.set("dir",next.dir);if(next.page>1)p.set("page",String(next.page));
  const s=p.toString();return "/ranked"+(s?"?"+s:"");
@@ -49,7 +49,9 @@ export default async function RankedPage({searchParams}:{searchParams:Promise<Re
  const raw=await searchParams;
  const selectedView=Array.isArray(raw.view)?raw.view[0]:raw.view;
  if(selectedView==="etfs"){const query=parseEtfQuery(raw);return <RankedEtfs query={query} snapshot={await readEtfListings(query.q,query.page,query.sort)}/>;}
- if(selectedView==="strong"){
+ // Strong and rising is the view the page opens on; old Companies links that carry its filters still open Companies.
+ const companyLink=["q","industry","min","sort","dir","page","all","flagged"].some(k=>raw[k]!==undefined);
+ if(selectedView==="strong"||(!selectedView&&!companyLink)){
   const file=await readStrongRising();
   const top:PodiumItem[]=(file?.rows.slice(0,3)??[]).map(r=>({symbol:r.symbol,name:shortCompanyName(r.name),note:"Up "+Math.round(r.r12*100)+"% in a year, sales up "+Math.round(r.revenueGrowth*100)+"%",score:r.score}));
   return <div className="rk-page">

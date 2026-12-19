@@ -309,7 +309,7 @@ export type TopRanked={symbol:string;price:number|null;position:number;name?:str
 function TopRankedCard({rows}:{rows:TopRanked[]}){
   const {format}=useCurrency();
   return <section className={layout.card} aria-label="Top ranked this month">
-    <div className={layout.head}><h2>Top ranked this month</h2><Link href="/ranked">See all →</Link></div>
+    <div className={layout.head}><h2>Top ranked this month</h2><Link href="/ranked?view=companies">See all →</Link></div>
     {rows.length?<ol className={layout.rows}>{rows.map(row=><li key={row.symbol}><Link className="radar-reference-ranked-symbol" href={"/stocks/"+encodeURIComponent(row.symbol)}><span>{row.position}.</span><CompanyLogo symbol={row.symbol} size={22}/><b>{row.symbol}</b></Link><strong>{row.price===null?"—":format(row.price)}</strong></li>)}</ol>:<p className={layout.note}>Ranked list unavailable right now.</p>}
     <p className={layout.note}>Last close. Not a buy or sell signal.</p>
   </section>;

@@ -159,7 +159,7 @@ function StrongDown({ rows, windows, snapshot }: { rows: StrongButDownRow[]; win
 
 function BestScores({ rows }: { rows: TopRanked[] }) {
   return <section className="d-col" aria-labelledby="home-ranked">
-    <div className="d-between"><h2 id="home-ranked" className="d-h2">Best scores</h2><Link className="d-link" href="/ranked">Full ranking</Link></div>
+    <div className="d-between"><h2 id="home-ranked" className="d-h2">Best scores</h2><Link className="d-link" href="/ranked?view=companies">Full ranking</Link></div>
     {rows.length ? <ol className={styles.scores}>{rows.slice(0, 5).map(row => <li key={row.symbol}><Link className="d-name" href={"/stocks/" + encodeURIComponent(row.symbol)}><CompanyLogo symbol={row.symbol} size={40}/><span><b>{row.name ? shortCompanyName(row.name) : row.symbol}</b><small>{row.symbol}</small></span></Link><strong>{row.score === undefined ? "—" : Math.round(row.score)}</strong></li>)}</ol>
       : <p className="d-note">The ranking is being prepared.</p>}
   </section>;
