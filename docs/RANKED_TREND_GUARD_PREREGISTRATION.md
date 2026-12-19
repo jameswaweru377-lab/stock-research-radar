@@ -38,3 +38,24 @@ The guard replaces v3 only if all four hold:
 
 Reported for information only, never used to decide: the development period, the monthly holding rule, and
 each half of the guard on its own (10-month average only; 3-month vs SPY only).
+
+## Result (run 50450627934, 19 Dec 2026, 41 minutes)
+
+**The pre-registered guard did not pass.** Buffer holding, after costs:
+
+| | 2016-21 | 2022-25 | Forward (Dec 2025-Oct 2026) | Largest fall 2022-25 | Swaps a month |
+|---|---|---|---|---|---|
+| SPY | +127% | +52% | +8% | | |
+| v3 (live) | +109% | +56% | +34% | -23% | 3.2 |
+| Guard (both rules) | +124% | +60% | +37% | -24% | 7.1 |
+| 10-month average only (information) | +125% | +72% | +38% | -21% | 4.5 |
+| 3 months vs SPY only (information) | +103% | +58% | +36% | -27% | 6.9 |
+
+Checks: beats SPY 2022-25 yes; beats SPY forward yes; return per month 2022-25 at least v3's **no**
+(1.18% vs 1.18%, a hair lower); largest fall within 5 points yes. The guard moved about 9 of v3's top 20 out
+each month and more than doubled trading.
+
+The 10-month-average rule on its own did better than v3 in all three periods with buffer holding, and had the
+smallest fall. It was not the pre-registered rule and was chosen after seeing these results, so it is a lead
+to test on new months, not a proven improvement. With monthly holding it was weaker than v3 in 2022-25
+(+51% vs +60%).
