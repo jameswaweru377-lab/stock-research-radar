@@ -20,6 +20,32 @@ it("shows session Move separately from short intraday windows", () => {
   expect(markup.match(/Change unavailable/g)).toHaveLength(1);
 });
 
+it("scales the session trails by absolute move and keeps loss and missing data distinct", () => {
+  const markup = renderToStaticMarkup(<MoversTable title="Top gainers" feed="SIP" rows={[
+    {...row, percentChange:100}, {...row, symbol:"DOWN", percentChange:-25},
+    {...row, symbol:"FLAT", percentChange:0}, {...row, symbol:"NONE", percentChange:NaN},
+  ]}/>);
+  expect(markup).toContain("--x:1");
+  expect(markup).toContain("--x:0.5");
+  expect(markup.match(/--x:0(?:;|")/g)).toHaveLength(2);
+  expect(markup).toContain('data-tone="negative"');
+  expect(markup).toContain('>−25.00%</b>');
+  expect(markup).toContain("Change unavailable");
+});
+
+it("keeps both sort actions, chart preview and watchlist in the trail layout", () => {
+  const markup = renderToStaticMarkup(<MoversTable title="Top gainers" feed="SIP" rows={[row]} onSelect={()=>{}}/>);
+  for (const label of ["Company", "Today", "Vol. vs normal", "Why", "Watch out", "Preview EVRL chart", "Add EVRL to watchlist"]) expect(markup).toContain(label);
+  expect(markup).toContain('href="/stocks/EVRL"');
+  expect(markup).toContain('mover-race-identity');
+});
+
+it("keeps the empty state without rendering a trail", () => {
+  const markup = renderToStaticMarkup(<MoversTable title="Top gainers" feed="SIP" rows={[]}/>);
+  expect(markup).toContain("No movers match this view.");
+  expect(markup).not.toContain("mover-race-identity");
+});
+
 it("keeps the remaining movement windows visible while data is unavailable", () => {
   const markup = renderToStaticMarkup(<MoversTable title="Top gainers" feed="SIP" rows={[
     { ...row, windowMoves: undefined },

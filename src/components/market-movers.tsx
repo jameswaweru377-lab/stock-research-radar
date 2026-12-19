@@ -6,7 +6,7 @@ import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {LoadingSkeleton} from "./loading-skeleton";
 import { useReady } from "./use-ready";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {factProvenance} from "../lib/facts/format";
 import {jumpFadeNote,riskNotes,normalDollars,sizeWord,type RiskNote} from "../lib/facts/mover-risk";
 import {useSessionQuoteReading} from "./use-session-quotes";
@@ -19,6 +19,7 @@ import { useCurrency } from "./currency";
 import {formatSessionChange} from "../lib/market/display-session-change";
 import {DismissibleDetails} from "./dismissible-details";
 import { CompanyLogo } from "./company-logo";
+import raceStyles from "../app/market-analysis/markets.module.css";
 import { marketSessionState } from "../lib/studio/market-session";
 import { useMoveShapesReading } from "./use-move-shapes";
 import { moverWindows, type MoverWindow } from "../lib/market/mover-windows";
@@ -153,13 +154,14 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
   const showFacts=!!onSelect||rows.some(row=>row.facts);
   const [sort,setSort]=useState<{key:SortKey;dir:"asc"|"desc"}|null>(null);
   const sorted=useMemo(()=>sortMoverRows(rows,sort),[rows,sort]);
-  const header=(key:SortKey,label:string,extra="",title?:string)=>{
+  const topMove=rows.reduce((max,row)=>Number.isFinite(row.percentChange)?Math.max(max,Math.abs(row.percentChange)):max,1);
+  const sortButton=(key:SortKey,label:string)=>{
     const active=sort?.key===key;
-    return <th scope="col" className={extra} title={title} aria-sort={active?(sort!.dir==="asc"?"ascending":"descending"):"none"}>
-      <button type="button" className="movers-sort" onClick={()=>setSort(active&&sort!.dir==="desc"?{key,dir:"asc"}:active&&sort!.dir==="asc"?null:{key,dir:"desc"})}>
-        {label}<span aria-hidden="true">{active?(sort!.dir==="desc"?" ↓":" ↑"):""}</span>
-      </button></th>;
+    return <button type="button" className="movers-sort" onClick={()=>setSort(active&&sort!.dir==="desc"?{key,dir:"asc"}:active&&sort!.dir==="asc"?null:{key,dir:"desc"})}>
+      {label}<span aria-hidden="true">{active?(sort!.dir==="desc"?" ↓":" ↑"):""}</span>
+    </button>;
   };
+  const header=(key:SortKey,label:string,extra="",title?:string)=><th scope="col" className={extra} title={title} aria-sort={sort?.key===key?(sort.dir==="asc"?"ascending":"descending"):"none"}>{sortButton(key,label)}</th>;
   return <section className="panel overflow-hidden" aria-label={title}>
     <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-3 py-3 sm:px-4">
       <h2 className="font-semibold text-sm">{title}</h2>
@@ -167,8 +169,8 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
     </div>
     {shapesWaiting&&rows.length>0&&<p className="muted text-xs mover-shape-wait" role="status" style={{margin:0,padding:"6px 16px"}}>Steady / Choppy / Spike / Faded tags start about 45 minutes after the open: they need 30 minutes of trading and the data is 15 minutes delayed.</p>}
     {rows.length ? <div className="studio-scroll movers-scroll" role="region" aria-label={title + " table"} tabIndex={0}>
-      <table className="data-table market-movers-table text-xs">
-        <thead><tr>{header("symbol","Company")}{header("move","Today","","Session change from the ranking feed’s previous close")}
+      <table className="data-table market-movers-table movers-race-table text-xs">
+        <thead><tr><th scope="col" aria-sort={sort?.key==="symbol"||sort?.key==="move"?(sort.dir==="asc"?"ascending":"descending"):"none"}><div className="mover-race-header">{sortButton("symbol","Company")}<span title="Session change from the ranking feed’s previous close">{sortButton("move","Today")}</span></div></th>
           <th scope="col" title="Change over the last 1, 5, 15 and 45 minutes">Last 1m · 5m · 15m · 45m</th>
           {showFacts&&<><th scope="col" title="SEC filings since the previous trading day, and today's news">Why</th>{header("rvol","Vol. vs normal","","Today's volume compared with the usual volume by this time of day")}<th scope="col" title="Warnings from SEC filings and corporate actions. Notes, not advice.">Watch out</th></>}
           {onSelect&&<th scope="col"><span className="sr-only">Watchlist</span></th>}</tr></thead>
@@ -176,16 +178,23 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
           const move=Number.isFinite(row.percentChange)?row.percentChange:null;
           const observationAt=row.observationAt,cap=marketCap(row),rv=rvol(row);
           return <tr key={row.symbol} data-selected={selectedSymbol===row.symbol||undefined} data-vs-market={move===null||spyChange==null||!Number.isFinite(spyChange)?undefined:(move-spyChange).toFixed(2)}>
-          <th scope="row" className="min-w-0"><div className="mover-row-identity"><span className="muted tabular-nums mover-rank" title={row.providerRank?"Provider overall rank "+row.providerRank:undefined}>{index + 1}</span>
-            <Link href={`/stocks/${encodeURIComponent(row.symbol)}`} title={row.name} className="flex items-center gap-2 no-underline hover:underline">
-              <CompanyLogo symbol={row.symbol} size={30}/>
-              <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}{shapes[row.symbol]&&<span className="steady-score shape-box ml-1" data-kind={shapes[row.symbol].kind} title={shapes[row.symbol].note}><small>{shapes[row.symbol].label}</small></span>}</span>
-                <small className="muted block mover-sub">{shortCompanyName(row.name)}{cap!==null&&" · "+shortMoney(cap)+" "+sizeWord(cap)}</small></span>
-            </Link>
-            {onSelect&&<button className="mover-row-preview" type="button" aria-label={"Preview "+row.symbol+" chart"} title={"Preview "+row.symbol} onClick={()=>onSelect(row.symbol)}><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 16V4m0 12h14M5 12l4-5 3 3 5-6"/></svg></button>}</div>
+          <th scope="row" className="mover-race-identity" data-tone={move===null?undefined:move>0?"positive":move<0?"negative":undefined}>
+            <FlashOnChange value={row.price}/>
+            <div className="mover-row-identity"><span className={raceStyles.rank+" mover-rank"} title={row.providerRank?"Provider overall rank "+row.providerRank:undefined}>{String(index+1).padStart(2,"0")}</span>
+              <div className={raceStyles.lane+" "+raceStyles.moversLane} style={{"--c":"hsl("+([...row.symbol].reduce((n,c)=>n+c.charCodeAt(0),0)*37%360)+" 75% 62%)","--x":move===null?0:Math.sqrt(Math.abs(move)/topMove)} as CSSProperties}>
+                {move!==null&&move!==0&&<span className={raceStyles.trail} aria-hidden="true"/>}
+                <Link href={`/stocks/${encodeURIComponent(row.symbol)}`} title={row.name} className={raceStyles.runner+" no-underline hover:underline"}>
+                  <CompanyLogo symbol={row.symbol} size={34}/>
+                  <span className={raceStyles.tag}>
+                    <span className={raceStyles.sym}>{row.symbol}</span><b className="mover-today">{formatSessionChange(move)}</b>
+                    <small className="muted" title={observationAt?time(observationAt):undefined}>{format(row.price)}{row.observationKind==="indicative-midpoint"?" · indicative":observationAt?" · "+rowTime(observationAt):""}{shapes[row.symbol]&&<span className="steady-score shape-box ml-1" data-kind={shapes[row.symbol].kind} title={shapes[row.symbol].note}>{shapes[row.symbol].label}</span>}</small>
+                    <small className="muted mover-sub">{shortCompanyName(row.name)}{cap!==null&&" · "+shortMoney(cap)+" "+sizeWord(cap)}</small>
+                  </span>
+                </Link>
+              </div>
+              {onSelect&&<button className="mover-row-preview" type="button" aria-label={"Preview "+row.symbol+" chart"} title={"Preview "+row.symbol} onClick={()=>onSelect(row.symbol)}><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 16V4m0 12h14M5 12l4-5 3 3 5-6"/></svg></button>}</div>
           </th>
-          <td className="whitespace-nowrap tabular-nums" data-tone={move===null?undefined:move>0?"positive":move<0?"negative":undefined}><FlashOnChange value={row.price}/><b className="mover-today">{formatSessionChange(move)}</b><small className="muted block" title={observationAt?time(observationAt):undefined}>{format(row.price)}{row.observationKind==="indicative-midpoint"?" · indicative":observationAt?" · "+rowTime(observationAt):""}</small></td>
-          <td className="whitespace-nowrap">{visibleWindows.map(([minutes,label])=>{
+          <td className="whitespace-nowrap mover-windows">{visibleWindows.map(([minutes,label])=>{
             const m=row.windowMoves?.[minutes];
             return <span key={minutes} className="move-chip tabular-nums" data-tone={m===undefined||m===0?undefined:m>0?"positive":"negative"} title={"Last "+label+": "+(m===undefined?"not available":formatSessionChange(m))}>{m===undefined?"—":formatSessionChange(m)}</span>;
           })}</td>
