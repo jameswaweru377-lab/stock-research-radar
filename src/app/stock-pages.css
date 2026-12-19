@@ -191,3 +191,8 @@
 .stock-extra-tiles > div { padding:14px 16px; border-radius:16px; background:var(--panel); } .stock-extra-tiles small { display:block; font-size:13px; color:var(--sub); }
 .stock-extra-tiles b { display:block; margin-top:4px; font-size:24px; line-height:30px; font-variant-numeric:tabular-nums; }
 .stock-extra-tiles b[data-tone="up"] { color:#2fd07f; } .stock-extra-tiles b[data-tone="down"] { color:#ff6b6f; }
+
+/* Movers header: Filters sits on the same line as the other controls; Falling/Rising get room above and below. */
+.movers-page header .terminal-movers-controls{margin:0;width:auto;flex:none}
+.movers-page header .terminal-movers-filter-trigger{min-height:44px;border-radius:22px}
+.mover-sides{padding-block:28px}
