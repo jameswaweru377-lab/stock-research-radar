@@ -25,3 +25,17 @@ Read `docs/superpowers/specs/2026-11-28-stock-radar-design.md`, `docs/superpower
 ## Start here
 The site is live. See `docs/RELEASE_PROCESS.md` for how changes ship and `docs/IF_THE_SITE_BREAKS.md` for
 recovery. Never claim a deployment or test result without verifying it.
+
+## AI usage and token efficiency
+
+Efficiency is a preference, not permission to skip any mandatory rule, review, test, approval or privacy/security safeguard.
+
+- **Model and effort:** Use Sonnet at medium effort (or the equivalent routine coding model) by default. Before starting a task suited to Haiku or another cheaper model, tell the owner and recommend the switch. Reserve high effort/Opus or equivalent for genuinely difficult or risky work. Do not claim a model switch happened unless supported and confirmed.
+- **Scope and context:** Confirm one clear objective and acceptance checks; group related edits only. Read required startup instructions, then locate relevant files, symbols and tests using targeted search and diffs. Reuse verified context from this session; refresh it when the branch/head or files change. Avoid unrelated repository-wide scans, speculative research, and duplicate analysis.
+- **Large inputs:** Prefer relevant line ranges, filtered logs, bounded queries and dataset samples. Avoid full lockfiles, generated/build output, dependency trees, binary assets, large snapshots and historical reports unless needed for the task or explicitly required.
+- **Tools:** Prefer direct file/search/Git tools and local tests when available; use only relevant connectors or MCP tools. Avoid unnecessary parallel/background agents, repeated polling of CI, and repeated expensive commands. Keep caching and automatic compaction enabled where supported. Do not disable mandatory integrations or safeguards.
+- **Sessions:** Keep related work together for context reuse; start a fresh session for unrelated tasks. If context is large (roughly 50–70%), consider compaction or a new session with a short handoff: branch/commit, issue/PR, decisions, evidence, blockers and next step. Keep required project state current and do not duplicate long histories.
+- **Verification and reports:** Use focused checks during iteration and execute every mandatory final check. Summarize relevant command output instead of dumping logs or code. Report changes, exact-head test/CI evidence, PR link and outstanding validation concisely. Stop when acceptance criteria are met; do not expand scope without approval.
+- **Usage budget:** When visible, track consumed weekly allowance or session cost; flag unusually expensive work early and suggest a cheaper safe approach. Target about 14% of a weekly allowance per day if spreading it over seven days. Never enable fast/premium modes, paid extra usage, automatic reload, or billed services on the owner's behalf without explicit approval. Suggest disabling unused integrations and unnecessary background tasks; do not change account settings automatically.
+
+Stock Research Radar: Avoid reading `node_modules/`, `.next/`, `.open-next/`, large market-data CSV/JSON/R2 snapshots or full Worker logs unless relevant. Preserve timestamped data provenance, financial correctness, free-tier constraints, authentication, test/build requirements and verified Cloudflare deployment. Never spend money or enable paid infrastructure to reduce AI usage.
