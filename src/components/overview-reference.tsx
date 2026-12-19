@@ -9,6 +9,7 @@ import { useSessionQuotes } from "./use-session-quotes";
 import { useCloses } from "./use-closes";
 import { useCompanyNames } from "./use-company-names";
 import { TopStoryBody } from "./top-story-card";
+import { FoolHeadlines } from "./fool-headlines";
 import { SessionLine, isDay, sessionLine } from "./session-line";
 import { SessionChip, SessionHint, SessionTimer } from "./session-countdown";
 import { TwoCities } from "./two-cities";
@@ -235,6 +236,7 @@ export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioS
     <StrongStairs day={strongDay}/>
     <Watchlist/>
     <Interesting/>
+    <FoolHeadlines/>
     <StrongDown rows={strongDown} windows={windows} snapshot={snapshot}/>
     <div className={styles.three}><div className="d-col"><Practice portfolio={portfolio} market={paperMarket} status={portfolioStatus} ledger={ledger}/><PracticeTrades ledger={ledger}/></div><ComingUp now={now} items={comingUp} complete={comingUpComplete}/><BestScores rows={topRanked}/></div>
     <div className={styles.two}>
