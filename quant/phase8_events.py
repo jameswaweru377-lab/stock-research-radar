@@ -22,7 +22,9 @@ from .earnings_exit import reaction_day
 from .ewom import mean
 from .phase6_earnings_exit import company_events
 
-INSIDER_URL = "https://www.sec.gov/files/structureddata/data/insider-transactions-data-sets/{}q{}_form345.zip"
+# SEC moved newer quarters (2026 Q2 on) to a second folder; each quarter is tried in both, old folder first.
+INSIDER_URLS = ("https://www.sec.gov/files/structureddata/data/insider-transactions-data-sets/{}q{}_form345.zip",
+                "https://www.sec.gov/files/datastandardsinnovation/data/insider-transactions-data-sets/{}q{}_form345.zip")
 DOCS = {"insider": "docs/INSIDER_CLUSTER_BUYS_PREREGISTRATION.md", "drift": "docs/POST_EARNINGS_DRIFT_PREREGISTRATION.md",
         "highs": "docs/NEW_52_WEEK_HIGHS_PREREGISTRATION.md", "calm": "docs/RANKED_CALM_VS_STRESSED_PREREGISTRATION.md"}
 BIG = 2e9
@@ -115,6 +117,18 @@ def run_drift(ctx, days, closes, dvs, cap):
     return events
 
 
+def fetch_quarter(y, q, path, agent, fetch=None):
+    """One quarter's zip from whichever SEC folder has it; raises the last 403/404 if neither does."""
+    fetch = fetch or p3.fetch_file
+    for n, url in enumerate(INSIDER_URLS):
+        try:
+            return fetch(url.format(y, q), path, {"User-Agent": agent})
+        except HTTPError as error:
+            if error.code not in (403, 404) or n == len(INSIDER_URLS) - 1:
+                raise
+    raise AssertionError("unreachable")
+
+
 def insider_quarters(cache, agent):
     """Every posted quarter from 2016 Q1; stops at the first quarter not posted yet."""
     paths, y, q, today = [], 2016, 1, date.today()
@@ -122,7 +136,7 @@ def insider_quarters(cache, agent):
     while y * 4 + q - 1 <= current:
         path = os.path.join(cache, f"insider-{y}q{q}.zip")
         try:
-            paths.append(p3.fetch_file(INSIDER_URL.format(y, q), path, {"User-Agent": agent}))
+            paths.append(fetch_quarter(y, q, path, agent))
         except HTTPError as error:
             if error.code in (403, 404) and current - (y * 4 + q - 1) <= 1:
                 break  # the newest quarter is posted a few weeks after it ends
