@@ -22,6 +22,7 @@ import { ipoItems } from "../lib/market/ipo-list";
 import type { FinnhubEvidence } from "../lib/studio/finnhub-evidence";
 import { businessKind } from "../lib/business-color";
 import { shortCompanyName } from "../lib/market/company-name";
+import { pickAttention } from "../lib/studio/attention";
 import type { MarketListing } from "../lib/market/listing-browser";
 import { strongButDownReason, strongWindowReason, strongWindows, windowFalls, type StrongButDownRow, type StrongDayRow, type StrongWindowKey, type StrongWindowRow } from "../lib/market/strong-but-down";
 import type { MarketBreadth } from "../lib/market/listing-snapshot";
@@ -191,20 +192,29 @@ function StrongDown({ rows, windows, snapshot }: { rows: StrongButDownRow[]; win
   </section>;
 }
 
+/** Whole numbers, unless two shown scores would round the same: then one or two decimals, so the order is visible. */
+export function scoreLabels(scores: readonly (number | undefined)[]) {
+  const known = scores.filter((v): v is number => v !== undefined);
+  const show = (v: number, d: number) => d ? (Math.floor(v * 10 ** d) / 10 ** d).toFixed(d) : String(Math.round(v));
+  const digits = [0, 1, 2].find(d => new Set(known.map(v => show(v, d))).size === known.length) ?? 2;
+  return scores.map(v => v === undefined ? "—" : show(v, digits));
+}
 function BestScores({ rows }: { rows: TopRanked[] }) {
+  const labels = scoreLabels(rows.slice(0, 5).map(row => row.score));
   return <section className="d-col" aria-labelledby="home-ranked">
     <div className="d-between"><h2 id="home-ranked" className="d-h2">Best scores</h2><Link className="d-link" href="/ranked?view=companies">Full ranking</Link></div>
-    {rows.length ? <ol className={styles.scores}>{rows.slice(0, 5).map(row => <li key={row.symbol}><Link className="d-name" href={"/stocks/" + encodeURIComponent(row.symbol)}><CompanyLogo symbol={row.symbol} size={40}/><span><b>{row.name ? shortCompanyName(row.name) : row.symbol}</b><small>{row.symbol}</small></span></Link><strong>{row.score === undefined ? "—" : Math.round(row.score)}</strong></li>)}</ol>
+    {rows.length ? <ol className={styles.scores}>{rows.slice(0, 5).map((row, i) => <li key={row.symbol}><Link className="d-name" href={"/stocks/" + encodeURIComponent(row.symbol)}><CompanyLogo symbol={row.symbol} size={40}/><span><b>{row.name ? shortCompanyName(row.name) : row.symbol}</b><small>{row.symbol}</small></span></Link><strong>{labels[i]}</strong></li>)}</ol>
       : <p className="d-note">The ranking is being prepared.</p>}
   </section>;
 }
 
 function Attention({ snapshot }: { snapshot: StudioSnapshot | null }) {
-  const company = snapshot?.companies.find(item => item.status === "under-review") ?? snapshot?.companies.find(item => item.status === "insufficient");
+  const { company, others } = pickAttention(snapshot?.companies ?? []);
   return <section className="d-block" data-kind={company ? businessKind(company.symbol, company.sector) : undefined} data-soft aria-labelledby="home-attention">
     <h2 id="home-attention" className="d-h2">Needs a look</h2>
     {company ? <><Link className="d-name" href={"/stocks/" + encodeURIComponent(company.symbol)}><CompanyLogo symbol={company.symbol} size={40}/><span><b>{shortCompanyName(company.name)}</b><small>{company.status === "under-review" ? "Under review" : "Not enough evidence yet"}</small></span></Link>
-      <p>{company.cautions[0] ?? company.reasons[0] ?? "Check the company’s latest evidence."}</p></> : <p>Nothing needs checking right now.</p>}
+      <p>{company.cautions[0] ?? company.reasons[0] ?? "Check the company’s latest evidence."}</p>
+      {others > 0 && <p className="d-note">{others} more {others === 1 ? "company is" : "companies are"} under review. <Link className="d-link" href="/reports">See the latest report</Link></p>}</> : <p>Nothing needs checking right now.</p>}
   </section>;
 }
 

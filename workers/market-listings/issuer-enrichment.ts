@@ -66,7 +66,7 @@ export async function enrichIssuerFacts(rows:readonly Row[],session:string,env:E
    await write(bucket,incomeKey,{checkedAt,value:keptIncome},incomeStore?.etag).catch(()=>{});
   }
   // Recent filings (why it may be moving; share-sale and delisting notices), refreshed hourly per mover.
-  const filingsStore=await read<Record<string,Cached<{recent:FilingNote[];shareSale:FilingNote|null;delisting:FilingNote|null}>>>(bucket,filingsKey),filings=filingsStore?.value.value??{};
+  const filingsStore=await read<Record<string,Cached<{recent:FilingNote[];shareSale:FilingNote|null;delisting:FilingNote|null;newListing?:FilingNote}>>>(bucket,filingsKey),filings=filingsStore?.value.value??{};
   let filingRequests=0,filingsChanged=false;
   for(const row of candidates){
    const cik=associations.get(row.symbol);if(!cik)continue;
@@ -86,7 +86,7 @@ export async function enrichIssuerFacts(rows:readonly Row[],session:string,env:E
    const cik=associations.get(row.symbol);if(!cik||!row.facts)continue;
    const f=filings[cik],inc=income[cik];if(!f&&!inc)continue;
    row.facts.risk={...(row.facts.risk??emptyRisk(checkedAt)),checkedAt:f?.checkedAt??inc!.checkedAt,source:"SEC EDGAR submissions and companyfacts",
-    ...(f?{recent:f.value.recent.filter(n=>n.date>=previousDay(session)),shareSale:f.value.shareSale,delisting:f.value.delisting}:{}),
+    ...(f?{recent:f.value.recent.filter(n=>n.date>=previousDay(session)),shareSale:f.value.shareSale,delisting:f.value.delisting,newListing:f.value.newListing??null}:{}),
     ...(inc?{lossMaking:inc.value?inc.value.value<0:null,lossYear:inc.value?.end??null}:{})};
   }
  }catch{/* Missing SEC agent, entitlement, or cached evidence stays unavailable. */}

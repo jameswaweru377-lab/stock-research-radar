@@ -19,6 +19,8 @@ export type MoverRisk={
  lossYear:string|null;
  /** Reverse split within the last 365 days (Alpaca corporate actions); null when none or unknown. */
  reverseSplit:{date:string;ratio:string}|null;
+ /** Final IPO prospectus (424B1/424B4) within 120 days, with no annual or quarterly report filed before it: a new listing. */
+ newListing?:FilingNote|null;
 };
 
 const ITEM_LABELS:Record<string,string>={
@@ -49,9 +51,10 @@ type Recent={form?:unknown[];filingDate?:unknown[];items?:unknown[];accessionNum
 export function filingNotes(submissions:unknown,since:string,now:Date){
  const s=submissions as {cik?:unknown;filings?:{recent?:Recent}}|null;
  const r=s?.filings?.recent,cik=Number(s?.cik);
- const out={recent:[] as FilingNote[],shareSale:null as FilingNote|null,delisting:null as FilingNote|null};
+ const out:{recent:FilingNote[];shareSale:FilingNote|null;delisting:FilingNote|null;newListing?:FilingNote}={recent:[],shareSale:null,delisting:null};
  if(!r||!Array.isArray(r.form))return out;
- const today=now.toISOString().slice(0,10),saleFrom=new Date(now.valueOf()-90*day).toISOString().slice(0,10),delistFrom=new Date(now.valueOf()-180*day).toISOString().slice(0,10);
+ let ipo:FilingNote|null=null,firstReport:string|null=null;
+ const today=now.toISOString().slice(0,10),ipoFrom=new Date(now.valueOf()-120*day).toISOString().slice(0,10),saleFrom=new Date(now.valueOf()-90*day).toISOString().slice(0,10),delistFrom=new Date(now.valueOf()-180*day).toISOString().slice(0,10);
  for(let i=0;i<r.form.length;i++){
   const form=String(r.form[i]),date=String(r.filingDate?.[i]??"");
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>today)continue;
@@ -62,7 +65,10 @@ export function filingNotes(submissions:unknown,since:string,now:Date){
   if(date>=since&&(form.startsWith("8-K")||form==="6-K"||SHARE_SALE.test(form)||form.startsWith("SC 13")))out.recent.push(note);
   if(!out.shareSale&&SHARE_SALE.test(form)&&date>=saleFrom)out.shareSale=note;
   if(!out.delisting&&form.startsWith("8-K")&&items.includes("3.01")&&date>=delistFrom)out.delisting=note;
+  if(/^424B[14]$/.test(form)&&date>=ipoFrom&&(!ipo||date<ipo.date))ipo=note;
+  if(/^(10-K|10-Q|20-F|40-F)$/.test(form)&&(!firstReport||date<firstReport))firstReport=date;
  }
+ if(ipo&&!(firstReport&&firstReport<ipo.date))out.newListing=ipo;
  out.recent.sort((a,b)=>b.date.localeCompare(a.date));out.recent=out.recent.slice(0,4);
  return out;
 }
@@ -101,11 +107,12 @@ export function reverseSplits(payload:unknown,now:Date):Record<string,{date:stri
  return out;
 }
 
-export type RiskNote={kind:"loss"|"sale"|"delisting"|"reverse-split"|"few-shares"|"tiny"|"fade"|"data";label:string;detail:string;url?:string};
+export type RiskNote={kind:"loss"|"sale"|"delisting"|"reverse-split"|"few-shares"|"tiny"|"fade"|"data"|"new";label:string;detail:string;url?:string};
 const pretty=(iso:string)=>new Date(iso+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
 /** Plain-English risk notes for one stock. sharesOutstanding and marketCap are optional. */
 export function riskNotes(risk:MoverRisk|null|undefined,shares?:number|null,marketCap?:number|null):RiskNote[]{
  const out:RiskNote[]=[];
+ if(risk?.newListing)out.push({kind:"new",label:"New listing "+pretty(risk.newListing.date).replace(/ \d{4}$/,""),detail:"Listed on the stock market around "+pretty(risk.newListing.date)+" (final IPO prospectus filed then). With almost no price history, new listings often swing hard in their first weeks.",url:risk.newListing.url||undefined});
  if(risk?.lossMaking)out.push({kind:"loss",label:"Loss-making",detail:"Lost money in its latest full year"+(risk.lossYear?" (to "+pretty(risk.lossYear)+")":"")+", per its SEC filings."});
  if(risk?.shareSale)out.push({kind:"sale",label:"Share sale filed "+pretty(risk.shareSale.date).replace(/ \d{4}$/,""),detail:risk.shareSale.label+" ("+risk.shareSale.form+") filed "+pretty(risk.shareSale.date)+": the company may sell new shares, which can push the price down.",url:risk.shareSale.url||undefined});
  if(risk?.delisting)out.push({kind:"delisting",label:"Delisting notice",detail:"Notice of delisting or of failing a listing rule (8-K Item 3.01) filed "+pretty(risk.delisting.date)+".",url:risk.delisting.url||undefined});
