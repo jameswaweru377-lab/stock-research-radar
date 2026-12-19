@@ -18,6 +18,9 @@ export const runSpecs: Record<string, RunSpec> = {
   "After a big good results day": monthly("research-earnings-drift.yml", 8, 1),
   "New 52-week highs": weeklySun("research-52-week-highs.yml", 11),
   "Ranked in calm and stressed markets": monthly("research-ranked-calm.yml", 9, 1),
+  "Strong and rising": monthly("research-strong-rising.yml", 10, 1),
+  "Strong but down": monthly("research-strong-but-down.yml", 11, 1),
+  "10-month average rule on Ranked": monthly("research-ranked-guard.yml", 6, 2, 47),
 };
 
 const DAY = 864e5;

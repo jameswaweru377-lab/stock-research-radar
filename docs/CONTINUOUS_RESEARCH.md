@@ -11,6 +11,8 @@ Frozen tests re-run on a schedule, because new days and months keep arriving:
 | Ranked v3 | monthly, 6th |
 | Insider cluster buys, big good results day, Ranked calm vs stressed | monthly, 7th, 8th, 9th |
 | Ranked quality rank and forward check (`ewom-monthly`) | monthly, 3rd |
+| Ranked 10-month average rule re-test (`research-ranked-guard`) | monthly, 6th |
+| Strong and rising, Strong but down | monthly, 10th, 11th |
 
 Prices arrive once a day, so running a test every hour would return the same numbers. Weekly or monthly matches how fast new evidence arrives, and keeps the shared Alpaca limit free for the live site.
 

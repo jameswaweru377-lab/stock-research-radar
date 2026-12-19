@@ -12,5 +12,19 @@
   "sure": "Passed in test, forward not yet sure (test t 0.8 calm, 3.1 stressed)",
   "next": "Monthly on the 9th; only new months are added.",
   "recordedAt": "2026-12-18"
+ },
+ "New 52-week highs": {
+  "result": "Run on 2026-12-19. 2022–2025: 3,514 new highs, behind the average stock by about 0.1% a month (t −0.5, before costs). Since Jan 2026 (11 months, 1,004 new highs): behind the average stock by about 0.4% a month (t −0.6, before costs). The pass bar was not met, so there is no edge here.",
+  "verdict": "none",
+  "sure": "No edge found (t −0.5 in test, −0.6 forward)",
+  "next": "Weekly on Sunday; only new days are added.",
+  "recordedAt": "2026-12-19"
+ },
+ "Insider cluster buys": {
+  "result": "Run on 2026-12-19. 2022–2025: 1,262 cluster buys, ahead of the average stock by about 0.0% a month (t 0.0, before costs). Since Jan 2026 (9 months, 281 cluster buys): ahead of the average stock by about 1.1% a month (t 0.9, before costs). The pass bar was not met, so there is no edge here.",
+  "verdict": "none",
+  "sure": "No edge found (t 0.0 in test, 0.9 forward)",
+  "next": "Monthly on the 7th; only new months are added.",
+  "recordedAt": "2026-12-19"
  }
 }

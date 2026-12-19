@@ -8,6 +8,14 @@ import { liveResults } from "../../lib/track-results-live.server";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Track record" };
 
+const colourKey = [
+  ["good", "supported", "We wrote down what would count as a pass before the test, it passed, and it gave the same answer again on months the rule had never seen."],
+  ["shop", "weak", "Some good signs, but not sure yet. Usually it passed in the test years but has too few new months, or its numbers could still be luck."],
+  ["rest", "none", "The test ran and found nothing useful. The feature stays only as information, or was dropped."],
+  ["health", "fell-back", "The opposite of what we hoped happened, clearly."],
+  ["rest", "queued", "The rule is written down but no run has finished yet."],
+] as const;
+
 /** What our tests found, in plain words. New results appear on their own: finished runs publish them and this page reads them live. */
 export default async function TrackRecordPage() {
   const live = await liveResults(), trackRecord = withResults(live);
@@ -18,7 +26,12 @@ export default async function TrackRecordPage() {
     <PageCover kind="money" shape="stair" title="Does any of this work?" lede={"We test our own lists and write down every result, good or bad. Updated " + updated + "."}/>
     <section className="d-col record-summary" aria-label="Summary">
       <div className="record-bar" role="img" aria-label={`${counts("supported")} supported, ${counts("weak")} not proven yet, ${counts("none")} found nothing, ${counts("fell-back")} worked the other way, ${counts("queued")} not tested yet`}>{([["supported", "good"], ["weak", "shop"], ["none", "rest"], ["fell-back", "health"], ["queued", "rest"]] as const).map(([verdict, kind]) => counts(verdict) > 0 && <div key={verdict} data-kind={kind} style={{ flexGrow: counts(verdict) }}><b>{counts(verdict)}</b><span>{verdictLabels[verdict]}</span></div>)}</div>
-      <p>Ranked is the only list with some evidence behind it, and even that needs more months before we can be sure. Treat every list as a place to start research, never as advice to buy or sell.</p>
+      <p>The warning on Movers about small-stock jumps is backed. Ranked has some evidence behind it, but needs more new months before we can be sure. Treat every list as a place to start research, never as advice to buy or sell.</p>
+    </section>
+    <section className="panel p-4 space-y-2" aria-label="What the colours mean">
+      <h2 className="text-lg font-semibold">What the colours mean</h2>
+      <ul className="record-key">{colourKey.map(([kind, verdict, text]) => <li key={verdict}><span data-kind={kind}>{verdictLabels[verdict]}</span><p>{text}</p></li>)}</ul>
+      <p className="muted">The t number says how sure a result is: about 2 or more means it is unlikely to be luck, under 1 means it could easily be luck.</p>
     </section>
     <TrackRecordCards rows={trackRecord} labels={verdictLabels}/>
     <section className="panel p-4 space-y-2" aria-label="How to read this">

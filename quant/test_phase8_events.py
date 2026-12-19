@@ -64,3 +64,24 @@ def test_calm_runs_on_the_ranked_months(monkeypatch):
     monkeypatch.setattr(p8.p3, "fetch_bars", lambda batch, headers, counter: {"SPY": [{"t": x, "c": c} for x, c in zip(DAYS, closes["SPY"])]})
     r = p8.run_calm({"months": months, "month_end_day": ends, "data": data, "alpaca": {}})
     assert set(r["groups"]) == {"development", "test", "forward", "all"} and r["status"] in ("supported", "weak", "none")
+
+
+def test_fetch_quarter_falls_back_to_the_newer_sec_folder():
+    from urllib.error import HTTPError
+    seen = []
+    def fake(url, path, headers):
+        seen.append(url)
+        if "structureddata" in url:
+            raise HTTPError(url, 404, "Not Found", {}, None)
+        return path
+    assert p8.fetch_quarter(2026, 2, "x.zip", "agent", fake) == "x.zip"
+    assert "structureddata" in seen[0] and "datastandardsinnovation" in seen[1]
+
+
+def test_fetch_quarter_raises_when_neither_folder_has_it():
+    from urllib.error import HTTPError
+    import pytest
+    def missing(url, path, headers):
+        raise HTTPError(url, 404, "Not Found", {}, None)
+    with pytest.raises(HTTPError):
+        p8.fetch_quarter(2030, 1, "x.zip", "agent", missing)
