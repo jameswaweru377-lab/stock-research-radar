@@ -196,3 +196,10 @@
 .movers-page header .terminal-movers-controls{margin:0;width:auto;flex:none}
 .movers-page header .terminal-movers-filter-trigger{min-height:44px;border-radius:22px}
 .mover-sides{padding-block:28px}
+
+/* Space between the full list and Cheap stocks; a slimmer sideways scroll bar on the Movers table. */
+.radar-movers-reference [aria-label="Cheap stocks"]{margin-top:40px}
+.movers-page .studio-scroll{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.movers-page .studio-scroll::-webkit-scrollbar{height:6px}
+.movers-page .studio-scroll::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
+.movers-page .studio-scroll::-webkit-scrollbar-track{background:transparent}
