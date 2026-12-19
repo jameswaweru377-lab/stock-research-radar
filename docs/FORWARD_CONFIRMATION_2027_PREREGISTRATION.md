@@ -1,8 +1,7 @@
 # Do the lists beat the S&P 500 on months nobody has seen? (pre-registration)
 
-Drafted 19 Dec 2026. **Not approved and not run.** It takes effect, and is frozen, when the owner approves it
-and it is merged before the first trading day of January 2027. Nothing in an earlier pre-registration or
-result is changed.
+Written 19 Dec 2026 before running. **Approved by the owner on 19 Dec 2026; not yet run.** Frozen from the
+moment it is merged. Nothing in an earlier pre-registration or result is changed.
 
 ## Why
 
@@ -19,7 +18,8 @@ Each is the live rule as it stands on the approval date, top 20, with the buffer
 2. **Momentum, 40% minimum** (`MOMENTUM_MIN_GAIN_PREREGISTRATION.md`)
 3. **Strong and rising** (`STRONG_AND_RISING_PREREGISTRATION.md`; empty places held in SPY)
 
-The commit that holds the rule code is written here at approval. A changed rule is a new list: its months
+The rule code is the repository at commit
+`da75e65f8e744802f01a41c39232fef8dd98a405`. A changed rule is a new list: its months
 start again from zero, under a new document.
 
 ## One change from the earlier tests
