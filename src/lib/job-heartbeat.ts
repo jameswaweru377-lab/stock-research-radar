@@ -7,7 +7,7 @@ export const jobSpecs:Record<JobKey,{maxAgeMin:number;marketOnly?:boolean}>={
  screen:{maxAgeMin:45,marketOnly:true}, // runs every 30 min while the US market is open
  scores:{maxAgeMin:26*60},              // 07:00 and 13:00 UTC daily
  paper:{maxAgeMin:26*60},
- movers:{maxAgeMin:26*60},              // pick at 20:45, updates 07:00 and 13:00 UTC
+ movers:{maxAgeMin:26*60},              // pick near the NY close, updates 07:00 and 13:00 UTC
  alerts:{maxAgeMin:30},                 // every 15 min
 };
 export const jobKey=(job:JobKey)=>"status/jobs/"+job+".json";

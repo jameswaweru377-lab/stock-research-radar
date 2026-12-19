@@ -1,4 +1,5 @@
 "use client";
+import {sharedFetch} from "../lib/shared-fetch";
 import {useEffect,useMemo,useState} from "react";
 import {currentSessionQuote,lastCloseQuote,type SessionQuote} from "../lib/market/session-quote";
 import {snapshotCandleChange} from "../lib/market/display-session-change";
@@ -26,7 +27,7 @@ export function useSessionQuoteReading(symbols:readonly string[],interval=600_00
    try{
     for(let i=0;i<list.length;i+=30){
      const batch=list.slice(i,i+30);
-     const res=await fetch("/api/market/quotes?symbols="+encodeURIComponent(batch.join(",")),{cache:"no-store",signal:controller.signal});
+     const res=await sharedFetch("/api/market/quotes?symbols="+encodeURIComponent(batch.join(",")),{cache:"no-store",signal:controller.signal});
      if(!res.ok){if([401,403,429].includes(res.status))break;continue;}
      const data:unknown=await res.json();
      if(!data||typeof data!=="object")continue;

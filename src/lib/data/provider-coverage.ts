@@ -38,7 +38,7 @@ export function providerCoverage(env:Record<string,string|undefined>=process.env
       group("ticks","Historical individual trades and quote tape","supported","On-demand bounded individual historical trades and quotes including exchange, size and spread; 100-row sample only, no full tape or live SIP stream.")
     ]},
     {name:"Finnhub",extendedConfigured:env.RADAR_FINNHUB_EVIDENCE_ENABLED==="true"&&env.RADAR_PRIVATE_SITE_ENABLED==="true"&&env.RADAR_FINNHUB_ENABLED==="true"&&key("FINNHUB_API_KEY"),extendedLabel:"Expanded personal-use evidence",configured:env.RADAR_PRIVATE_SITE_ENABLED==="true"&&env.RADAR_FINNHUB_ENABLED==="true"&&key("FINNHUB_API_KEY"),note:"Personal-use, private owner only. Each request shares the existing Finnhub reservation; availability depends on account entitlement. No licensed data is reused for scoring or public redistribution.",groups:[
-      group("ratings","Recommendation trends","supported","Monthly rating counts through the existing owner-only adapter."),
+      group("ratings","Recommendation trends","supported","Monthly rating counts for your signed-in account only."),
       group("profile","Company profile","supported","Owner-only supporting issuer identity; verify against SEC."),
       group("metrics","Basic financial metrics","supported","Owner-only corroborating metrics; reporting periods must remain distinct."),
       group("eps","Earnings surprises","supported","Reported and estimated EPS, not future share-price forecasts."),

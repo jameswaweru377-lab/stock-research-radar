@@ -39,7 +39,7 @@
 .extendedTable :is(th,td):nth-child(1) { left:0; min-width:44px; text-align:center; }
 .rank { font-size:24px; font-weight:900; color:#4a4f8a; letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
 .extendedTable tbody tr:nth-child(-n+3) .rank { color:#fff; }
-.sub { display:block; margin-top:2px; font-size:11.5px; font-weight:400; color:var(--sub); max-width:150px; overflow:hidden; text-overflow:ellipsis; }
+.sub { display:block; margin-top:2px; font-size:12px; font-weight:400; color:var(--sub); max-width:150px; overflow:hidden; text-overflow:ellipsis; }
 .lane { position:relative; width:430px; height:52px; }
 .lane::before { content:""; position:absolute; left:0; right:0; top:25px; height:2px; background:repeating-linear-gradient(90deg,var(--line) 0 6px,transparent 6px 12px); }
 .trail { position:absolute; left:0; top:20px; height:12px; border-radius:6px; background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--c) 55%,transparent) 70%,var(--c)); }
@@ -84,7 +84,7 @@ section.card .cardHead p { color:#8e93d4; }
 section.card .liveTag { color:#c9ccf2; background:rgba(142,147,212,.16); }
 section.card .extendedScroll { border-top-color:#2a2f66; }
 section.card .extendedTable :is(th,td) { background:transparent; color:#fff; border-bottom:1px solid #1c2050; }
-section.card .extendedTable thead th { color:#8e93d4; font-size:11.5px; letter-spacing:.1em; text-transform:uppercase; font-weight:800; }
+section.card .extendedTable thead th { color:#8e93d4; font-size:12px; letter-spacing:.1em; text-transform:uppercase; font-weight:800; }
 section.card .extendedTable thead a { color:inherit; }
 section.card .extendedTable :is(th,td):nth-child(1),section.card .extendedTable :is(th,td):nth-last-child(-n+2) { background:#0b0b22; }
 section.card .extendedTable :is(th,td):nth-last-child(2) { box-shadow:-1px 0 0 #1c2050; }

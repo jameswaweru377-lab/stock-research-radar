@@ -62,9 +62,9 @@ function SignalRow({ signal }: { signal: Signal }) {
     <div className="min-w-0">
       <div className="flex items-center gap-2">
         <span className="font-semibold">{signal.symbol}</span>
-        <span className="rounded px-1.5 py-0.5 text-[10px] font-semibold" data-status={tone}>{stageLabel(signal.stage)}</span>
+        <span className="rounded px-1.5 py-0.5 text-xs font-semibold" data-status={tone}>{stageLabel(signal.stage)}</span>
       </div>
-      <p className="muted mt-1 text-[11px]">Updated {new Date(signal.asOf).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
+      <p className="muted mt-1 text-xs">Updated {new Date(signal.asOf).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
     </div>
     <div>
       <p className="text-sm font-semibold tabular-nums">{signal.score.toFixed(1)}<span className="muted text-xs"> / 100 · unvalidated score</span></p>
@@ -73,14 +73,14 @@ function SignalRow({ signal }: { signal: Signal }) {
       </div>
     </div>
     <div className="grid grid-cols-3 gap-2 text-xs">
-      <div><p className="muted text-[10px]">5 min</p><p className="font-medium tabular-nums">{percent(features.return5m)}</p></div>
-      <div><p className="muted text-[10px]">Relative vol.</p><p className="font-medium tabular-nums">{numeric(features.relativeVolume)?.toFixed(2) ?? "N/A"}x</p></div>
-      <div><p className="muted text-[10px]">VWAP distance</p><p className="font-medium tabular-nums">{percent(features.distanceFromVwap)}</p></div>
+      <div><p className="muted text-xs">5 min</p><p className="font-medium tabular-nums">{percent(features.return5m)}</p></div>
+      <div><p className="muted text-xs">Relative vol.</p><p className="font-medium tabular-nums">{numeric(features.relativeVolume)?.toFixed(2) ?? "N/A"}x</p></div>
+      <div><p className="muted text-xs">VWAP distance</p><p className="font-medium tabular-nums">{percent(features.distanceFromVwap)}</p></div>
     </div>
     <div className="flex flex-wrap gap-1">
-      {signal.riskFlags.length ? signal.riskFlags.map(flag => <span key={flag} className="rounded-md bg-amber-500/10 px-2 py-1 text-[10px] text-amber-600">{flag.replaceAll("-", " ")}</span>) : <span className="muted text-[11px]">No supplied risk flags</span>}
+      {signal.riskFlags.length ? signal.riskFlags.map(flag => <span key={flag} className="rounded-md bg-amber-500/10 px-2 py-1 text-xs text-amber-600">{flag.replaceAll("-", " ")}</span>) : <span className="muted text-xs">No supplied risk flags</span>}
     </div>
-    {(context||Array.isArray(patterns))&&<div className="sm:col-span-4 muted text-[11px] flex flex-wrap gap-x-3 gap-y-1">
+    {(context||Array.isArray(patterns))&&<div className="sm:col-span-4 muted text-xs flex flex-wrap gap-x-3 gap-y-1">
       {context&&<><span>2-session {percent(context.return2d)}</span><span>5-session {percent(context.return5d)}</span><span>Premarket IEX {context.premarket?percent(context.premarket.returnFromFirstTrade)+" · "+context.premarket.observedBars+" observed bars":"unavailable"}</span></>}
       {Array.isArray(patterns)&&patterns.filter(p=>p&&typeof p.id==="string"&&Object.hasOwn(PATTERN_NAMES,p.id)&&[1,5].includes(p.minutes)).map((p,i)=><span key={i}>{PATTERN_NAMES[p.id]} · {p.minutes}m (as of scan)</span>)}
     </div>}
@@ -234,10 +234,10 @@ export function MomentumRadar() {
           {feed.events.slice(0, 8).map(event => {const outcome=outcomes.get(event.id);return <div key={event.id} className="flex items-start justify-between gap-3 border-b border-[var(--line)] pb-2 last:border-0">
             <div className="min-w-0">
               <p className="text-sm font-medium">{event.symbol} <span className="muted font-normal">· {event.previousStage ? stageLabel(event.previousStage) : "New pattern observation"} to {stageLabel(event.stage)}</span></p>
-              <p className="muted mt-1 text-[11px]">{new Date(event.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · Score {event.score.toFixed(1)}</p>
-              <p className="muted mt-1 text-[11px]">{feed.outcomeReadStatus !== "ready" ? "Outcome data unavailable" : outcome ? "Delayed SIP · 5m " + percent(outcome.mark5) + " · 15m " + percent(outcome.mark15) : "Awaiting delayed outcome (at least 32 min)"}</p>
+              <p className="muted mt-1 text-xs">{new Date(event.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · Score {event.score.toFixed(1)}</p>
+              <p className="muted mt-1 text-xs">{feed.outcomeReadStatus !== "ready" ? "Outcome data unavailable" : outcome ? "Delayed SIP · 5m " + percent(outcome.mark5) + " · 15m " + percent(outcome.mark15) : "Awaiting delayed outcome (at least 32 min)"}</p>
             </div>
-            <span className={"shrink-0 rounded px-2 py-1 text-[10px] " + (event.alertEligible ? "bg-emerald-500/10 text-emerald-600" : "bg-[var(--surface)] muted")}>{event.alertEligible ? "Alert eligible" : "Recorded"}</span>
+            <span className={"shrink-0 rounded px-2 py-1 text-xs " + (event.alertEligible ? "bg-emerald-500/10 text-emerald-600" : "bg-[var(--surface)] muted")}>{event.alertEligible ? "Alert eligible" : "Recorded"}</span>
           </div>})}
         </div> : <p className="muted mt-4 text-xs">No stage transitions have been stored yet.</p>}
         <div className="mt-4 rounded-lg bg-[var(--surface)] p-3">
@@ -272,7 +272,7 @@ export function MomentumRadar() {
           ["Candidates assessed", scan ? scan.assessed + " / " + scan.candidates : "N/A", "Up to 50 screened; 12 assessed"],
           ["Signals stored", scan ? scan.stored + " / " + scan.detected : "N/A", "Detected in last scan"],
         ].map(([label, value, detail]) => <div key={label} className="bg-[var(--panel)] p-3 sm:p-4">
-          <p className="muted text-xs">{label}</p><p className="mt-1 font-semibold text-sm">{value}</p><p className="muted mt-1 text-[11px]">{detail}</p>
+          <p className="muted text-xs">{label}</p><p className="mt-1 font-semibold text-sm">{value}</p><p className="muted mt-1 text-xs">{detail}</p>
         </div>)}
       </div>
       <div className="flex flex-wrap items-start gap-3 bg-sky-500/5 p-4">

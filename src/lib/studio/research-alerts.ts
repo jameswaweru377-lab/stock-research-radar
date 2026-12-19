@@ -9,6 +9,7 @@ const MAX_COMPANIES = 64;
 const MAX_NEWS = 200;
 const MAX_SEEN = 512;
 const MAX_BYTES = 96_000;
+const HOLD = 20 * 60_000; // a status change is listed only once it has lasted this long
 const rankingStatuses = ["researched", "under-review", "insufficient"] as const;
 const pricingStatuses = ["ok", "partial", "stale", "unavailable"] as const;
 const fundamentalsStatuses = ["ok", "partial", "unavailable"] as const;
@@ -24,7 +25,8 @@ type Category = typeof categories[number];
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
 type Company = { symbol: string; ranking: RankingStatus; pricing: PricingStatus; fundamentals: FundamentalsStatus };
 type Material = { id: string; symbol: string; publishedAt: string; category: Category };
-type Baseline = { generatedAt: string; market: { regime: MarketRegime; pricing: PricingStatus }; companies: Company[]; news: { status: NewsStatus; retrievedAt: string | null; watermark: string; seen: string[] } };
+type Pending = Record<string, { value: string; since: string }>;
+type Baseline = { generatedAt: string; market: { regime: MarketRegime; pricing: PricingStatus }; companies: Company[]; pending?: Pending; news: { status: NewsStatus; retrievedAt: string | null; watermark: string; seen: string[] } };
 type AlertBase = { id: string; observedAt: string };
 export type ResearchAlert = AlertBase & (
   | { kind: "material"; symbol: string; eventId: string; publishedAt: string; category: Category }
@@ -60,10 +62,12 @@ function validateBaseline(value: unknown): Baseline | null {
       !Array.isArray(value.companies) || value.companies.length < 1 || value.companies.length > MAX_COMPANIES || !record(value.news)) return null;
   const companies = value.companies.map(company);
   if (companies.some(c=>c===null) || new Set(companies.map(c=>c?.symbol)).size!==companies.length) return null;
+  const pending:Pending={};
+  for (const [key,p] of record(value.pending)?Object.entries(value.pending):[]) if (record(p) && typeof p.value==="string" && p.value.length<=40 && time(p.since)) pending[key]={value:p.value,since:iso(p.since)};
   const n=value.news;
   if (!oneOf(n.status,newsStatuses) || !(n.retrievedAt===null || time(n.retrievedAt) && ms(n.retrievedAt)<=ms(value.generatedAt)) || !time(n.watermark) || ms(n.watermark)>ms(value.generatedAt) ||
       !Array.isArray(n.seen) || n.seen.length>MAX_SEEN || !n.seen.every(seenKey) || new Set(n.seen).size!==n.seen.length || n.status==="ok" && n.retrievedAt===null) return null;
-  return {generatedAt:iso(value.generatedAt),market:{regime:value.market.regime,pricing:value.market.pricing},companies:companies as Company[],news:{status:n.status,retrievedAt:n.retrievedAt===null?null:iso(n.retrievedAt),watermark:iso(n.watermark),seen:n.seen}};
+  return {generatedAt:iso(value.generatedAt),market:{regime:value.market.regime,pricing:value.market.pricing},companies:companies as Company[],pending,news:{status:n.status,retrievedAt:n.retrievedAt===null?null:iso(n.retrievedAt),watermark:iso(n.watermark),seen:n.seen}};
 }
 function alertIdentifier(value: Omit<Extract<ResearchAlert,{kind:"material"}>,"id"> | Omit<Exclude<ResearchAlert,{kind:"material"}>,"id">) {
   return value.kind === "material" ? `material:${value.eventId}:${value.symbol}` : `${value.kind}:${value.symbol??"feed"}:${value.observedAt}`;
@@ -192,18 +196,33 @@ export function observeResearchSnapshot(value:unknown,now=new Date(),storage?:St
       if(!priorSeen.has(`${m.id}:${m.symbol}`)&&ms(m.publishedAt)>threshold)add({kind:"material",symbol:m.symbol,eventId:m.id,publishedAt:m.publishedAt,category:m.category,observedAt});
     }
   }
-  if(b.market.regime!==previous.market.regime)add({kind:"regime",symbol:"SPY",before:previous.market.regime,after:b.market.regime,observedAt});
+  // A changed status is kept aside until a later check, HOLD or more afterwards, still shows it.
+  // Until then the earlier value stays as the comparison point, so a flip that reverses says nothing.
+  const pending:Pending={};
+  function held(key:string,value:string){
+    const was=previous!.pending?.[key],since=was?.value===value?was.since:observedAt;
+    if(ms(observedAt)-ms(since)>=HOLD)return true;
+    pending[key]={value,since};return false;
+  }
+  if(b.market.regime!==previous.market.regime){
+    if(held("regime",b.market.regime))add({kind:"regime",symbol:"SPY",before:previous.market.regime,after:b.market.regime,observedAt});
+    else b.market.regime=previous.market.regime;
+  }
   for(const c of b.companies){
     const old=previous.companies.find(o=>o.symbol===c.symbol);
     if(!old)continue;
     // Research score eligible <-> insufficient flips with data coverage on every run; only a score paused for an event review is worth an alert.
-    if(c.ranking!==old.ranking&&(c.ranking==="under-review"||old.ranking==="under-review"))add({kind:"ranking",symbol:c.symbol,before:old.ranking,after:c.ranking,observedAt});
+    if(c.ranking!==old.ranking&&(c.ranking==="under-review"||old.ranking==="under-review")){
+      if(held(c.symbol,c.ranking))add({kind:"ranking",symbol:c.symbol,before:old.ranking,after:c.ranking,observedAt});
+      else c.ranking=old.ranking;
+    }
     // shortcut: no alerts for price-history or financial-evidence availability (Unavailable/Partial/Available); it flips with data loading, not with the company.
   }
   if(previous.news.status==="ok"&&b.news.status==="ok"){
     b.news.seen=bounded([...new Set([...b.news.seen,...previous.news.seen])],MAX_SEEN);
     if(previous.news.watermark>b.news.watermark)b.news.watermark=previous.news.watermark;
   }
+  b.pending=pending;
   const known=new Set(state.alerts.map(a=>a.id));
   const fresh=bounded(alerts.filter(a=>!known.has(a.id)),MAX_ALERTS);
   const saved=write({...state,baseline:b,alerts:bounded([...fresh,...state.alerts],MAX_ALERTS)},storage);

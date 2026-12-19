@@ -25,13 +25,15 @@ describe("local evidence-change alerts", () => {
     const disk=memory();setResearchAlertsEnabled(true,disk); observeResearchSnapshot(snapshot(0),at,disk);
     const next=snapshot(5); next.market.regime="Bearish trend"; next.companies[0].status="under-review"; next.companies[0].score=null as unknown as number; next.companies[0].fundamentals.status="partial"; next.news.items=[article("new",3),article("unverified",4,["NVDA"])];
     expect(observeResearchSnapshot(next,later(5),disk).status).toBe("compared");
+    const held={...next,generatedAt:time(25),news:{...next.news,retrievedAt:time(25)}};
+    observeResearchSnapshot(held,later(25),disk);
     const alerts=readResearchAlerts(disk).alerts;
     expect(alerts.map(a=>a.kind)).toEqual(expect.arrayContaining(["material", "ranking", "regime"]));
     expect(alerts.map(a=>a.kind)).not.toContain("fundamentals");
     expect(alerts.filter(a=>a.kind==="material")).toHaveLength(1);
     expect(describeResearchAlert(alerts.find(a=>a.kind==="material")!).title).toMatch(/NVDA/);
     expect(disk.getItem(researchAlertsStorageKey)).not.toContain("RAW HEADLINE");
-    expect(observeResearchSnapshot(next,later(6),disk).status).toBe("unchanged");
+    expect(observeResearchSnapshot(held,later(26),disk).status).toBe("unchanged");
     expect(readResearchAlerts(disk).alerts).toHaveLength(alerts.length);
   });
   it("rejects stale/out-of-order/malformed snapshots; never replays lost or older news", () => {
@@ -48,22 +50,25 @@ describe("local evidence-change alerts", () => {
   it("clears history safely, disables collection, and re-baselines without replay after opting in again", () => {
     const disk=memory();setResearchAlertsEnabled(true,disk);observeResearchSnapshot(snapshot(0),at,disk);
     const change=snapshot(5);change.market.regime="Crisis conditions";observeResearchSnapshot(change,later(5),disk);
+    const still=snapshot(25);still.market.regime="Crisis conditions";observeResearchSnapshot(still,later(25),disk);
     expect(readResearchAlerts(disk).alerts).toHaveLength(1);
     expect(clearResearchAlerts(disk)).toBe(true);expect(readResearchAlerts(disk).alerts).toEqual([]);
-    setResearchAlertsEnabled(false,disk);expect(observeResearchSnapshot(snapshot(6),later(6),disk).status).toBe("off");
-    setResearchAlertsEnabled(true,disk);expect(observeResearchSnapshot(snapshot(7),later(7),disk).status).toBe("baseline");expect(readResearchAlerts(disk).alerts).toEqual([]);
+    setResearchAlertsEnabled(false,disk);expect(observeResearchSnapshot(snapshot(26),later(26),disk).status).toBe("off");
+    setResearchAlertsEnabled(true,disk);expect(observeResearchSnapshot(snapshot(27),later(27),disk).status).toBe("baseline");expect(readResearchAlerts(disk).alerts).toEqual([]);
   });
   it("bounds stored history, does not infer changes from a new universe member and rebases after a long gap", () => {
     const disk=memory();setResearchAlertsEnabled(true,disk);observeResearchSnapshot(snapshot(0),at,disk);
     for(let i=1;i<=48;i++){
-      const s=snapshot(i*5); s.market.regime=i%2?"Bearish trend":"Bullish trend";
-      observeResearchSnapshot(s,later(i*5),disk);
+      for(const minute of [i*40,i*40+20]){
+        const s=snapshot(minute); s.market.regime=i%2?"Bearish trend":"Bullish trend";
+        observeResearchSnapshot(s,later(minute),disk);
+      }
     }
     expect(readResearchAlerts(disk).alerts).toHaveLength(40);
-    const expanded=snapshot(245);const newCompany={...expanded.companies[0],symbol:"MSFT",performance:{...expanded.companies[0].performance,symbol:"MSFT"},fundamentals:{...expanded.companies[0].fundamentals,symbol:"MSFT"}};
-    expanded.companies.push(newCompany);expect(observeResearchSnapshot(expanded,later(245),disk).added).toBe(0);
-    const gap=snapshot(11_000);gap.market.regime="Crisis conditions";
-    expect(observeResearchSnapshot(gap,later(11_000),disk)).toEqual({status:"baseline",added:0});
+    const expanded=snapshot(1945);const newCompany={...expanded.companies[0],symbol:"MSFT",performance:{...expanded.companies[0].performance,symbol:"MSFT"},fundamentals:{...expanded.companies[0].fundamentals,symbol:"MSFT"}};
+    expanded.companies.push(newCompany);expect(observeResearchSnapshot(expanded,later(1945),disk).added).toBe(0);
+    const gap=snapshot(20_000);gap.market.regime="Crisis conditions";
+    expect(observeResearchSnapshot(gap,later(20_000),disk)).toEqual({status:"baseline",added:0});
   });
   it("never overwrites corrupt or unavailable local state without explicit reset",()=>{
     const disk=memory();disk.setItem(researchAlertsStorageKey,"{bad}");
