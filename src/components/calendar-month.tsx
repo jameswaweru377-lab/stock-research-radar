@@ -25,7 +25,7 @@ export function CalendarMonth({ items, today, lastMonth }: { items: CalendarItem
   const watchlist = useWatchlist(), firstMonth = today.slice(0, 7), [month, setMonth] = useState(firstMonth), [show, setShow] = useState<"all" | "mine" | "economy">("all");
   const shown = items.filter(item => item.type === "closed" || show === "all" || (show === "economy" ? item.type === "economy" : item.type === "company" && watchlist.includes(item.symbol!)));
   const mine = items.filter(item => item.type === "company" && item.day >= today && watchlist.includes(item.symbol!)).slice(0, 5);
-  const next = items.find(item => item.type === "economy" && item.day >= today && /fed/i.test(item.title)) ?? items.find(item => item.type === "economy" && item.day >= today);
+  const next = items.find(item => item.type === "economy" && item.day >= today);
   return <>
     <section className="d-col" style={{ gap: 24 }} aria-label="Month">
       <div className="d-between" style={{ alignItems: "center" }}><div className="cal-title"><h1 className="d-h1">{text(month + "-01", { month: "long", year: "numeric" })}</h1>
