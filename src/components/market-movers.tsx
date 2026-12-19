@@ -171,7 +171,7 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
     {rows.length ? <div className="studio-scroll movers-scroll" role="region" aria-label={title + " table"} tabIndex={0}>
       <table className="data-table market-movers-table movers-race-table text-xs">
         <thead><tr><th scope="col" aria-sort={sort?.key==="symbol"||sort?.key==="move"?(sort.dir==="asc"?"ascending":"descending"):"none"}><div className="mover-race-header">{sortButton("symbol","Company")}<span title="Session change from the ranking feed’s previous close">{sortButton("move","Today")}</span></div></th>
-          <th scope="col" title="Change over the last 1, 5, 15 and 45 minutes">Last 1m · 5m · 15m · 45m</th>
+          <th scope="col" className="mover-windows-heading" title="Change over the last 1, 5, 15 and 45 minutes. A full bar represents a move of 10% or more in either direction.">Last 1m · 5m · 15m · 45m</th>
           {showFacts&&<><th scope="col" title="SEC filings since the previous trading day, and today's news">Why</th>{header("rvol","Vol. vs normal","","Today's volume compared with the usual volume by this time of day")}<th scope="col" title="Warnings from SEC filings and corporate actions. Notes, not advice.">Watch out</th></>}
           {onSelect&&<th scope="col"><span className="sr-only">Watchlist</span></th>}</tr></thead>
         <tbody>{sorted.map((row, index) => {
@@ -194,10 +194,17 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
               </div>
               {onSelect&&<button className="mover-row-preview" type="button" aria-label={"Preview "+row.symbol+" chart"} title={"Preview "+row.symbol} onClick={()=>onSelect(row.symbol)}><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 16V4m0 12h14M5 12l4-5 3 3 5-6"/></svg></button>}</div>
           </th>
-          <td className="whitespace-nowrap mover-windows">{visibleWindows.map(([minutes,label])=>{
-            const m=row.windowMoves?.[minutes];
-            return <span key={minutes} className="move-chip tabular-nums" data-tone={m===undefined||m===0?undefined:m>0?"positive":"negative"} title={"Last "+label+": "+(m===undefined?"not available":formatSessionChange(m))}>{m===undefined?"—":formatSessionChange(m)}</span>;
-          })}</td>
+          <td className="mover-windows"><div className="mover-window-grid">{visibleWindows.map(([minutes,label])=>{
+            const raw=row.windowMoves?.[minutes];
+            const m=typeof raw==="number"&&Number.isFinite(raw)?raw:null;
+            const value=m===null?"—":formatSessionChange(m);
+            const fill=m===null?0:Math.min(100,Math.abs(m)*10);
+            return <span key={minutes} className="mover-window-gauge tabular-nums" data-tone={m===null||m===0?undefined:m>0?"positive":"negative"} title={"Last "+label+": "+(m===null?"not available":value)}>
+              <span className="mover-window-label">{label}</span>
+              <span className="mover-window-track" aria-hidden="true"><i style={{width:fill+"%"}}/></span>
+              <span className="mover-window-value">{value}</span>
+            </span>;
+          })}</div></td>
           {showFacts&&<><td className="mover-why">{whyCell(row,whyTags?.[row.symbol])}</td>
           <td className="whitespace-nowrap tabular-nums" title={(factProvenance(row.facts?.relativeVolume)||"")+(feed==="IEX"&&row.turnover!==null?" · IEX turnover "+shortMoney(row.turnover):"")} data-tone={rv!==null&&rv>=3?"positive":undefined}>{rv===null?"—":<span className="vol-cell"><span className="vol-bar" aria-hidden="true"><i style={{width:Math.min(100,rv/30*100)+"%"}}/></span><b>{rv.toFixed(rv<10?1:0)+"×"}</b></span>}</td>
           <td className="mover-risks">{(()=>{const fade=jumpFadeNote(move,normalDollars(row),cap);const dataIssue=likelyDataError(row);const notes=[...(dataIssue?[{kind:"data" as const,label:"Check: likely data error",detail:"This move is probably not real: "+dataIssue+"."}]:[]),...(fade?[fade]:[]),...riskNotes(row.facts?.risk,row.facts?.sharesOutstanding?.status==="ok"?row.facts.sharesOutstanding.value:null,cap)];

@@ -51,9 +51,28 @@ it("keeps the remaining movement windows visible while data is unavailable", () 
     { ...row, windowMoves: undefined },
   ]}/>);
   expect(markup).toContain("Last 1m · 5m · 15m · 45m");
-  expect(markup.match(/class="move-chip tabular-nums"/g)).toHaveLength(4);
+  expect(markup.match(/class="mover-window-gauge tabular-nums"/g)).toHaveLength(4);
   for (const label of ["Last 1m","Last 5m","Last 15m","Last 45m"]) expect(markup).toContain(label+": not available");
   for (const label of ["Last 2m","Last 10m","Last 30m","Last 1h","Last 2h"]) expect(markup).not.toContain(label);
+});
+
+it("renders proportional segmented bars with signed percentages and caps large moves", () => {
+  const markup=renderToStaticMarkup(<MoversTable title="Top gainers" feed="SIP" rows={[
+    {...row,windowMoves:{1:2.5,5:-4,15:0,45:120}},
+  ]}/>);
+  for(const [label,value,width] of [["1m","+2.50%","25%"],["5m","−4.00%","40%"],["15m","+0.00%","0%"],["45m","+120.00%","100%"]]){
+    expect(markup).toContain('title="Last '+label+': '+value+'"');
+    expect(markup).toContain('style="width:'+width+'"');
+  }
+  expect(markup).toContain('data-tone="negative" title="Last 5m: −4.00%"');
+});
+
+it("does not display a gain or loss for non-finite window values", () => {
+  const markup=renderToStaticMarkup(<MoversTable title="Top gainers" feed="SIP" rows={[
+    {...row,windowMoves:{1:NaN,5:Infinity,15:-Infinity}},
+  ]}/>);
+  expect(markup.match(/not available"/g)).toHaveLength(4);
+  expect(markup.match(/style="width:0%"/g)).toHaveLength(4);
 });
 
 it("places search on the left and puts warrants and rights inside the Filter dropdown", () => {
