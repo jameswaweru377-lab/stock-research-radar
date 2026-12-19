@@ -21,6 +21,7 @@ import {DismissibleDetails} from "./dismissible-details";
 import { CompanyLogo } from "./company-logo";
 import raceStyles from "../app/market-analysis/markets.module.css";
 import gainersStyles from "./top-gainers.module.css";
+import stockTableStyles from "./cheap-stocks.module.css";
 import { marketSessionState } from "../lib/studio/market-session";
 import { useMoveShapesReading } from "./use-move-shapes";
 import { moverWindows, type MoverWindow } from "../lib/market/mover-windows";
@@ -181,18 +182,20 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
     </button>;
   };
   const header=(key:SortKey,label:string,extra="",title?:string)=><th scope="col" className={extra} title={title} aria-sort={sort?.key===key?(sort.dir==="asc"?"ascending":"descending"):"none"}>{sortButton(key,label)}</th>;
-  return <section className="panel overflow-hidden" aria-label={title}>
-    <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-3 py-3 sm:px-4">
-      <h2 className="font-semibold text-sm">{title}</h2>
+  return <section className={compactGainers ? "d-block" : "panel overflow-hidden"} aria-label={title}>
+    <div className={compactGainers ? "d-between" : "flex items-center justify-between gap-2 border-b border-[var(--line)] px-3 py-3 sm:px-4"}>
+      <h2 className={compactGainers ? "d-h2" : "font-semibold text-sm"}>{title}</h2>
       {windowAsOf && <span className="muted text-xs">Windows · {windowFeed==="iex"?"Live":windowFeed==="boats"?"Delayed overnight":"15-min delayed"} · {readableAsOf(windowAsOf)}</span>}
     </div>
     {shapesWaiting&&rows.length>0&&<p className="muted text-xs mover-shape-wait" role="status" style={{margin:0,padding:"6px 16px"}}>Steady / Choppy / Spike / Faded tags start about 45 minutes after the open: they need 30 minutes of trading and the data is 15 minutes delayed.</p>}
-    {rows.length ? <div className="studio-scroll movers-scroll" role="region" aria-label={title + " table"} tabIndex={0}>
-      <table className={`data-table market-movers-table text-xs ${compactGainers ? gainersStyles.table : "movers-race-table"}`}>
-        <thead><tr>{compactGainers ? <>{header("symbol","Company")}{header("move","Today",gainersStyles.today,"Session change from the ranking feed’s previous close")}</> : <th scope="col" aria-sort={sort?.key==="symbol"||sort?.key==="move"?(sort.dir==="asc"?"ascending":"descending"):"none"}><div className="mover-race-header">{sortButton("symbol","Company")}<span title="Session change from the ranking feed’s previous close">{sortButton("move","Today")}</span></div></th>}
-          <th scope="col" className="mover-windows-heading" title="Change over the last 1, 5, 15 and 45 minutes. A full bar represents a move of 10% or more in either direction.">Last 1m · 5m · 15m · 45m</th>
-          {showFacts&&<><th scope="col" title="SEC filings since the previous trading day, and today's news">Why</th>{header("rvol","Vol. vs normal","","Today's volume compared with the usual volume by this time of day")}<th scope="col" title="Warnings from SEC filings and corporate actions. Notes, not advice.">Watch out</th></>}
-          {onSelect&&<th scope="col"><span className="sr-only">Watchlist</span></th>}</tr></thead>
+    {rows.length ? <div className={compactGainers ? `d-scroll ${stockTableStyles.scroll}` : "studio-scroll movers-scroll"} role="region" aria-label={title + " table"} tabIndex={0}>
+      <table className={compactGainers ? `d-table ${stockTableStyles.table} ${gainersStyles.table}` : "data-table market-movers-table text-xs movers-race-table"}>
+        <thead><tr>{compactGainers ? header("symbol","Company") : <th scope="col" aria-sort={sort?.key==="symbol"||sort?.key==="move"?(sort.dir==="asc"?"ascending":"descending"):"none"}><div className="mover-race-header">{sortButton("symbol","Company")}<span title="Session change from the ranking feed’s previous close">{sortButton("move","Today")}</span></div></th>}
+          {compactGainers ? visibleWindows.map(([minutes,label])=><th key={minutes} scope="col" className={gainersStyles.interval} title={"Change over the last "+label}>{label}</th>) :
+            <th scope="col" className="mover-windows-heading" title="Change over the last 1, 5, 15 and 45 minutes. A full bar represents a move of 10% or more in either direction.">Last 1m · 5m · 15m · 45m</th>}
+          {showFacts&&<><th scope="col" data-left={compactGainers||undefined} title="SEC filings since the previous trading day, and today's news">Why</th>{header("rvol","Vol. vs normal","","Today's volume compared with the usual volume by this time of day")}<th scope="col" data-left={compactGainers||undefined} title="Warnings from SEC filings and corporate actions. Notes, not advice.">Watch out</th></>}
+          {onSelect&&<th scope="col"><span className="sr-only">Watchlist</span></th>}
+          {compactGainers&&header("move","Today",stockTableStyles.pinned,"Session change from the ranking feed’s previous close")}</tr></thead>
         <tbody>{sorted.map((row, index) => {
           const move=Number.isFinite(row.percentChange)?row.percentChange:null;
           const observationAt=row.observationAt,cap=marketCap(row),rv=rvol(row);
@@ -215,8 +218,13 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
               </div>
               {onSelect&&<button className="mover-row-preview" type="button" aria-label={"Preview "+row.symbol+" chart"} title={"Preview "+row.symbol} onClick={()=>onSelect(row.symbol)}><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 16V4m0 12h14M5 12l4-5 3 3 5-6"/></svg></button>}</div>
           </th>
-          {compactGainers&&<td className={gainersStyles.today} data-tone={changeTone}><b className="mover-today">{formatSessionChange(move)}</b></td>}
-          <td className="mover-windows">{hasWindows ? <div className="mover-window-grid">{visibleWindows.map(([minutes,label])=>{
+          {compactGainers ? (hasWindows ? visibleWindows.map(([minutes,label])=>{
+            const raw=row.windowMoves?.[minutes];
+            const value=typeof raw==="number"&&Number.isFinite(raw)?raw:null;
+            const display=value===null?"—":formatSessionChange(value);
+            return <td key={minutes} data-mover-interval={label} className={gainersStyles.interval} data-tone={value===null||value===0?undefined:value>0?"positive":"negative"} title={"Last "+label+": "+(value===null?"not available":display)}>{display}</td>;
+          }) : <td colSpan={visibleWindows.length} className={gainersStyles.missing}><span className="muted" aria-label="Intraday changes unavailable">—</span></td>) :
+          <td className="mover-windows"><div className="mover-window-grid">{visibleWindows.map(([minutes,label])=>{
             const raw=row.windowMoves?.[minutes];
             const m=typeof raw==="number"&&Number.isFinite(raw)?raw:null;
             const value=m===null?"—":formatSessionChange(m);
@@ -226,12 +234,13 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
               <span className="mover-window-track" aria-hidden="true"><i style={{width:fill+"%"}}/></span>
               <span className="mover-window-value">{value}</span>
             </span>;
-          })}</div> : <span className="muted" aria-label="Intraday changes unavailable">—</span>}</td>
-          {showFacts&&<><td className="mover-why">{whyCell(row,whyTags?.[row.symbol])}</td>
+          })}</div></td>}
+          {showFacts&&<><td className="mover-why" data-left={compactGainers||undefined}>{whyCell(row,whyTags?.[row.symbol])}</td>
           <td className="whitespace-nowrap tabular-nums" title={(factProvenance(row.facts?.relativeVolume)||"")+(feed==="IEX"&&row.turnover!==null?" · IEX turnover "+shortMoney(row.turnover):"")} data-tone={rv!==null&&rv>=3?"positive":undefined}>{rv===null?"—":<span className="vol-cell"><span className="vol-bar" aria-hidden="true"><i style={{width:Math.min(100,rv/30*100)+"%"}}/></span><b>{rv.toFixed(rv<10?1:0)+"×"}</b></span>}</td>
-          <td className="mover-risks">{(()=>{const fade=jumpFadeNote(move,normalDollars(row),cap);const dataIssue=likelyDataError(row);const notes=[...(dataIssue?[{kind:"data" as const,label:"Check: likely data error",detail:"This move is probably not real: "+dataIssue+"."}]:[]),...(fade?[fade]:[]),...riskNotes(row.facts?.risk,row.facts?.sharesOutstanding?.status==="ok"?row.facts.sharesOutstanding.value:null,cap)];
+          <td className="mover-risks" data-left={compactGainers||undefined}>{(()=>{const fade=jumpFadeNote(move,normalDollars(row),cap);const dataIssue=likelyDataError(row);const notes=[...(dataIssue?[{kind:"data" as const,label:"Check: likely data error",detail:"This move is probably not real: "+dataIssue+"."}]:[]),...(fade?[fade]:[]),...riskNotes(row.facts?.risk,row.facts?.sharesOutstanding?.status==="ok"?row.facts.sharesOutstanding.value:null,cap)];
             return notes.length?(compactGainers?<GainerWarning notes={notes}/>:<RiskCell notes={notes} seed={index}/>):row.facts?.risk?<span className="muted">No warnings found</span>:"—";})()}</td></>}
           {onSelect&&<td><button type="button" className="mover-table-star" aria-pressed={savedSymbols.includes(row.symbol)} aria-label={(savedSymbols.includes(row.symbol)?"Remove ":"Add ")+row.symbol+(savedSymbols.includes(row.symbol)?" from":" to")+" watchlist"} onClick={async()=>setWatchlistMessage(await toggleWatchlist(row.symbol))}>{savedSymbols.includes(row.symbol)?"★":"☆"}</button></td>}
+          {compactGainers&&<td className={stockTableStyles.pinned} data-tone={changeTone}><b className="mover-today">{formatSessionChange(move)}</b></td>}
         </tr>;})}</tbody>
       </table>
     </div> : <p className="muted p-4 text-sm">No movers match this view. <Link href="/market-analysis">Browse Markets</Link></p>}{watchlistMessage&&<p role="alert" className="muted p-2">{watchlistMessage}</p>}

@@ -1,21 +1,10 @@
-.table.table {
+.table.table.table {
   min-width: 48rem;
 }
 
-:global(.d-main) .table tbody :is(th, td) {
-  padding-block: 7px;
-}
-
-.table .identity,
-.table thead th:first-child {
-  position: relative;
-  left: auto;
-  z-index: auto;
-  text-align: left;
-}
-
 .identity {
-  min-width: 13rem;
+  min-width: 11rem;
+  position: relative;
 }
 
 .rank {
@@ -43,10 +32,33 @@
   line-height: 1.25;
 }
 
-:global(.d-main) .table .today {
-  min-width: 6.5rem;
+.companyText small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 11rem;
+}
+
+.table .interval {
+  min-width: 3.5rem;
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+.table .missing {
+  text-align: center;
+}
+
+.table :global(.mover-why),
+.table :global(.mover-risks) {
+  white-space: normal;
+}
+
+.table :global(.mover-risks) {
+  min-width: 8rem;
+}
+
+.table :global(.vol-bar) {
+  width: 30px;
 }
 
 .warnings summary {
@@ -87,4 +99,12 @@
   font-size: 1rem;
   font-weight: 800;
   letter-spacing: -.02em;
+}
+
+.table thead :global(.movers-sort) {
+  text-transform: inherit;
+}
+
+.table.table.table thead .interval {
+  text-transform: none;
 }

@@ -135,12 +135,14 @@ it("counts a filing, a news story or a tag as a known reason", () => {
 });
 
 describe("Compact Top Gainers", () => {
-  it("uses aligned company rows and a sortable, separate Today column", () => {
+  it("uses the Cheap Stocks table treatment and puts the sortable Today column at the right edge", () => {
     const markup = renderToStaticMarkup(<MoversTable title="Top gainers" feed="SIP" compactGainers
       rows={[row, {...row, symbol:"AAA", percentChange:30}]} onSelect={()=>{}}/>);
     expect(markup).not.toContain("--x:");
-    expect(markup).toMatch(/<th[^>]*><button[^>]*>Company[^]*?<\/button><\/th><th[^>]*><button[^>]*>Today/);
-    expect(markup).toMatch(/<\/th><td[^>]*><b class="mover-today">\+13\.89%<\/b><\/td>/);
+    expect(markup).toContain('class="d-block');
+    expect(markup).toContain('class="d-table');
+    expect(markup).toMatch(/<button[^>]*>Today[^]*?<\/button><\/th><\/tr><\/thead>/);
+    expect(markup).toMatch(/<td[^>]*><b class="mover-today">\+13\.89%<\/b><\/td><\/tr>/);
     expect(markup.indexOf('href="/stocks/EVRL"')).toBeLessThan(markup.indexOf('href="/stocks/AAA"'));
     expect(markup).toContain("Preview EVRL chart");
     expect(markup).toContain("Add EVRL to watchlist");
@@ -150,11 +152,14 @@ describe("Compact Top Gainers", () => {
     const html = (windowMoves?: typeof row.windowMoves) => renderToStaticMarkup(<MoversTable
       title="Top gainers" feed="SIP" compactGainers rows={[{...row, windowMoves}]}/>);
     const missing = html({1:NaN,2:1.20,5:Infinity,60:3.45});
-    expect(missing).toContain('aria-label="Intraday changes unavailable"');
+    expect(missing).toMatch(/colSpan="4"[^>]*><span[^>]*aria-label="Intraday changes unavailable"/i);
     expect(missing).not.toContain("mover-window-gauge");
     const available = html({1:0,2:1.20,5:-1.25,60:3.45});
     expect(available).toContain("Last 1m: +0.00%");
     expect(available).toContain("Last 5m: −1.25%");
+    expect(available.match(/<th[^>]*>\s*(?:1m|5m|15m|45m)<\/th>/g)).toHaveLength(4);
+    expect(available.match(/<td[^>]*data-mover-interval=/g)).toHaveLength(4);
+    expect(available).not.toContain("mover-window-gauge");
   });
 
   it("shows one stable warning and keeps every explanation and link in a disclosure", () => {
