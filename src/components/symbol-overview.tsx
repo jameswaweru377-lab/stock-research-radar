@@ -32,7 +32,7 @@ import type { ChartBar } from "../lib/market/chart-intervals";
 import type { DisplayQuote } from "../lib/market/display-quote";
 import type { SnapshotSymbolRow } from "../lib/market/listing-snapshot";
 import type { MarketListing } from "../lib/market/listing-browser";
-import type { NewsItem } from "../lib/studio/types";
+import { CompanyNewsTab } from "./company-news-tab";
 import type { SecFinancialFact } from "../lib/sec/types";
 
 export const overviewRanges:readonly [ChartRange,string][]=[["1D","1 day"],["5D","5 days"],["1M","1 month"],["3M","3 months"],["6M","6 months"],["YTD","This year"],["1Y","1 year"],["5Y","5 years"],["All","All"]];
@@ -62,11 +62,6 @@ function Seasonals({bars}:{bars:ChartBar[]}){
  if(!series.length)return null;
  return <section id="seasonals" className="radar-overview-section"><h2>Year by year</h2><svg className="radar-seasonal-chart" viewBox="0 0 700 220" role="img" aria-label="Returns from each year's first observed trading session"><line x1="36" x2="688" y1={y(0)} y2={y(0)} stroke="var(--line)" strokeDasharray="4 4"/>{series.map((s,i)=><polyline key={s.year} stroke={["var(--sub)","var(--accent)","var(--green)"][i]} strokeWidth="2" fill="none" points={s.points.map(p=>36+p.day/365*652+","+y(p.change)).join(" ")}/>)}{["Jan","Apr","Jul","Oct","Dec"].map((v,i)=><text key={v} x={36+i*163} y="214" fontSize="12" fill="var(--sub)" textAnchor={i===4?"end":"start"}>{v}</text>)}<text x="2" y="15" fontSize="12" fill="var(--sub)">{max.toFixed(0)}%</text><text x="2" y={h-8} fontSize="12" fill="var(--sub)">{min.toFixed(0)}%</text></svg><div className="radar-seasonal-legend">{series.map((s,i)=><span key={s.year} style={{color:["var(--sub)","var(--accent)","var(--green)"][i]}}>{s.year}</span>)}</div><p className="muted">Split-adjusted daily closes, normalized to the first observed trading session of each year. Historical context only.</p></section>;
 }
-function useOverviewNews(symbol:string){
- const [state,setState]=useState<{symbol:string;items:NewsItem[]}|null>(null);
- useEffect(()=>{const c=new AbortController();void fetch("/api/market/symbol-news?symbol="+encodeURIComponent(symbol),{signal:c.signal,cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d?.status==="ok"&&!c.signal.aborted)setState({symbol,items:d.items});}).catch(()=>{});return()=>c.abort();},[symbol]);
- return state?.symbol===symbol?state.items:[];
-}
 type PeerData={peers:MarketListing[];session:string;basis?:"industry"|"sector";industry?:string};
 /** Say how the peers were picked: same SEC industry when enough companies share it, else the broad sector. */
 export const peerBasisLabel=(data:Pick<PeerData,"basis"|"industry">)=>data.basis==="industry"&&data.industry?"Same SEC industry: "+data.industry:"Same sector";
@@ -76,7 +71,7 @@ function SymbolPeers({data}:{data?:PeerData}){
  return <section className="radar-overview-section" aria-label="Peers for comparison"><div className="radar-overview-section-title"><h2>Similar companies</h2><div><button aria-label="Previous peers" onClick={()=>scroll.current?.scrollBy({left:-400,behavior:"smooth"})}>‹</button><button aria-label="Next peers" onClick={()=>scroll.current?.scrollBy({left:400,behavior:"smooth"})}>›</button></div></div><p className="muted">{peerBasisLabel(data)} · completed SIP session {data.session} · ranked by volume</p><div ref={scroll} className="radar-peer-cards">{data.peers.map(p=><Link key={p.symbol} data-kind={businessKind(p.symbol,p.sector)} href={"/stocks/"+encodeURIComponent(p.symbol)} prefetch={false}><div><CompanyLogo symbol={p.symbol} size={32}/><strong>{p.symbol}</strong></div><small className="muted">{companyName(p.name)}</small><strong>{displayPrice(p.session?.close)} USD</strong><span data-move={movement(p.session?.change)}>{signedValue(p.session?.change,"%")}</span></Link>)}</div></section>;
 }
 export function SymbolOverview({symbol,initialQuote,listing,peerData,quality}:{symbol:string;initialQuote?:DisplayQuote|null;listing?:SnapshotSymbolRow;peerData?:PeerData;quality?:QualityRank|null}){
- const updated=useDisplayQuotes([symbol],initialQuote)[symbol],quote=updated??initialQuote,research=useSymbolResearch(symbol,true,quote?.date),news=useOverviewNews(symbol),identity=symbolIdentity(symbol,research?.sec,listing),name=companyName(identity.name);
+ const updated=useDisplayQuotes([symbol],initialQuote)[symbol],quote=updated??initialQuote,research=useSymbolResearch(symbol,true,quote?.date),identity=symbolIdentity(symbol,research?.sec,listing),name=companyName(identity.name);
  const copilot=useCopilotReading(symbol,true),reading=copilot.reading;
  const [range,setRange]=useState<ChartRange>("1D"),[intraday,setIntraday]=useState<{symbol:string;session:string;bars:ChartBar[];source:string|null}|null>(null);
  const session=quote?.date??null;
@@ -102,11 +97,11 @@ export function SymbolOverview({symbol,initialQuote,listing,peerData,quality}:{s
  {key:"analysts",label:"Analysts",show:true,node:<AnalystCard symbol={symbol} price={live&&livePrice!==null?livePrice:quote?.price??null}/>},
  {key:"quality",label:"Quality score",show:!!quality,node:<>{quality&&<QualityRankCard data={quality}/>}</>},
  {key:"practice",label:"Practice",show:true,node:<PaperPicksCard symbol={symbol} price={live&&livePrice!==null?livePrice:quote?.price??null} live={Boolean(live&&livePrice!==null)} feed={live?.feed}/>},
+ {key:"news",label:"News",show:true,node:<CompanyNewsTab key={symbol} symbol={symbol}/>},
  {key:"risk",label:"Risk check",show:!!reading,node:<>{reading&&<RiskChecks reading={reading}/>}{reading&&<SafetyExit key={symbol} reading={reading}/>}</>},
 ]}/>
  <LunaStockNotes symbol={symbol}/>
  {research?.sec?.identity?.entityType==="operating"&&<InsiderActivity symbol={symbol} ready={research.secLoaded}/>}
- {!!news.length&&<section id="news" className="radar-overview-section"><h2>Latest developments</h2><div className="radar-overview-news">{news.map(n=><article key={n.id}><small className="muted">{n.source} · {new Date(n.publishedAt).toLocaleDateString("en-KE",{timeZone:"Africa/Nairobi"})}{n.unconfirmedSymbols?.includes(symbol)?" · Association unconfirmed":""}</small>{n.url?<a href={n.url} target="_blank" rel="noreferrer">{n.headline}</a>:<strong>{n.headline}</strong>}{n.material&&<small>Review flagged</small>}</article>)}</div></section>}
  <Seasonals bars={daily}/>
  <section className="radar-overview-section"><h2>Frequently asked questions</h2><details><summary>What is {symbol}?</summary><p>{name}{identity.exchange?" is listed on "+identity.exchange:"."}{identity.sector?" Sector: "+identity.sector+".":""}</p></details><details><summary>What price does the overview show?</summary><p>While the market is open: in the regular session, the latest IEX trade (one exchange) when we have a current one, otherwise the latest one-minute price; pre-market, after hours and overnight use 15-minute delayed prices. Compared with the previous regular close. When closed: the last regular-session close.</p></details>{quote&&<details><summary>How did {symbol} change in its last session?</summary><p>{displayPrice(quote.price)} USD at the close on {quote.date}{quote.changePercent!=null?", "+signedValue(quote.changePercent,"%")+" from the previous close":""}.</p></details>}</section>
  </div>
