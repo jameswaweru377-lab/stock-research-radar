@@ -70,11 +70,10 @@ const text = (x: unknown, max: number): x is string => typeof x === "string" && 
 export function withResults(live: Record<string, SavedResult> = {}): TrackRecordRow[] {
   const saved = results as Record<string, SavedResult>;
   return baseRows.map((row) => {
-    const a = saved[row.name], b = live[row.name];
-    const pick = b && (!a || (b.recordedAt ?? "") >= (a.recordedAt ?? "")) ? b : a;
-    const { result, verdict, sure, next } = pick ?? {};
-    return text(result, 2000) && typeof verdict === "string" && verdict in verdictLabels && text(sure, 300) && text(next, 300)
-      ? { ...row, result, verdict: verdict as Verdict, sure, next } : row;
+    const ok = (x?: SavedResult) => !!x && text(x.result, 2000) && typeof x.verdict === "string" && x.verdict in verdictLabels && text(x.sure, 300) && text(x.next, 300);
+    const a = ok(saved[row.name]) ? saved[row.name] : undefined, b = ok(live[row.name]) ? live[row.name] : undefined;
+    const pick = b && (!a || (b.recordedAt ?? "") >= (a.recordedAt ?? "")) ? b : a;  // bad data is skipped, newer valid wins
+    return pick ? { ...row, result: pick.result!, verdict: pick.verdict as Verdict, sure: pick.sure!, next: pick.next! } : row;
   });
 }
 export const trackRecord: TrackRecordRow[] = withResults();
