@@ -97,7 +97,19 @@ async function boundedText(response: Response) {
 }
 
 /** Shared, bounded per-isolate cache. No cron, secrets, retries, or article persistence. */
-export function createFoolReader(fetcher: typeof fetch = (...args) => fetch(...args)) {
+type FeedFailure =
+  | { reason: "upstream_http" | "redirect"; status: number }
+  | { reason: "timeout" | "fetch_failed" | "invalid_body" | "invalid_feed" };
+
+function reportFeedFailure(failure: FeedFailure) {
+  // Fixed reasons and numeric status only. Do not log URLs, headers, error text or feed data.
+  console.warn("radar.fool_rss.unavailable", failure);
+}
+
+export function createFoolReader(
+  fetcher: typeof fetch = (...args) => fetch(...args),
+  report: (failure: FeedFailure) => void = reportFeedFailure,
+) {
   let cache: { at: number; data: FoolFeed } | undefined;
   let pending: Promise<FoolFeed> | undefined;
   return async (now = new Date()): Promise<FoolFeed> => {
@@ -106,11 +118,27 @@ export function createFoolReader(fetcher: typeof fetch = (...args) => fetch(...a
     if (cache && at >= cache.at && at - cache.at < refreshMs) return cache.data;
     if (pending) return pending;
     pending = (async () => {
+      let signal: AbortSignal | undefined;
+      let stage: "fetch_failed" | "invalid_body" | "invalid_feed" = "fetch_failed";
+      function fail(failure: FeedFailure) {
+        try { report(failure); } catch { /* Observability must not break the response. */ }
+        return unavailable();
+      }
       try {
-        const response = await fetcher(endpoint, { headers: { Accept: "application/rss+xml, application/xml, text/xml" }, redirect: "manual", signal: AbortSignal.timeout(8000), cache: "no-store" });
-        if (!response.ok) return unavailable();
-        return { status: "ok", retrievedAt: now.toISOString(), items: parseFoolFeed(await boundedText(response), now) } satisfies FoolFeed;
-      } catch { return unavailable(); }
+        signal = AbortSignal.timeout(8000);
+        const response = await fetcher(endpoint, { headers: { Accept: "application/rss+xml, application/xml, text/xml" }, redirect: "manual", signal, cache: "no-store" });
+        if (!response.ok) {
+          const { status } = response;
+          const redirect = response.type === "opaqueredirect" || (status >= 300 && status < 400);
+          return fail({ reason: redirect ? "redirect" : "upstream_http", status });
+        }
+        stage = "invalid_body";
+        const xml = await boundedText(response);
+        stage = "invalid_feed";
+        return { status: "ok", retrievedAt: now.toISOString(), items: parseFoolFeed(xml, now) } satisfies FoolFeed;
+      } catch {
+        return fail({ reason: signal?.aborted ? "timeout" : stage });
+      }
     })().then(data => { cache = { at, data }; return data; }).finally(() => { pending = undefined; });
     return pending;
   };
