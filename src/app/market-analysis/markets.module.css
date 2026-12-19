@@ -49,12 +49,6 @@
 td[data-move="down"] .trail { background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--terracotta) 55%,transparent) 70%,var(--terracotta)); }
 td[data-move="down"] .runner b { color:var(--terracotta); }
 td[data-move="down"] .runner>span:first-child { box-shadow:0 0 0 3px var(--panel),0 0 18px color-mix(in srgb,var(--terracotta) 55%,transparent); }
-.busy { display:inline-flex; align-items:center; gap:8px; font-size:12.5px; color:var(--sub); }
-.busy[data-hot] { color:#e8a82e; font-weight:600; }
-.busyBar { width:70px; height:6px; border-radius:3px; background:var(--line); overflow:hidden; }
-.busyBar i { display:block; height:6px; background:var(--sub); }
-.busy[data-hot] .busyBar i { background:#e8a82e; }
-.busy em { font-style:normal; font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
 
 /* Session list card: rounded, bordered around the whole table, slim pill scroll bar. */
 .extendedScroll { border:0; border-top:1px solid var(--line); background:transparent; scrollbar-width:thin; scrollbar-color:color-mix(in srgb,var(--sub) 55%,transparent) transparent; }
