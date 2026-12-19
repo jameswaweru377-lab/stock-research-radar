@@ -4,7 +4,7 @@ import {momentumScanSlot} from "../../src/lib/market/momentum-scan-slot.ts";
 
 // Restore the existing documented coordinator, using the scoped report token.
 // Disabled/invalid configuration must never start provider or AI work.
-export async function runScheduled(controller,env,fetcher=fetch,log=console.info){
+export async function runScheduled(controller,env,fetcher=fetch,log=console.info,retryMs=5000){
  if(controller.cron!=="*/15 * * * *"||env.RADAR_WORKFLOW_ENABLED!=="true"){
   log("Radar scheduled: disabled or unexpected trigger");return {status:"skipped"};
  }
@@ -23,7 +23,10 @@ export async function runScheduled(controller,env,fetcher=fetch,log=console.info
  const self=env.WORKER_SELF_REFERENCE;
  const url=(self?workflowOrigin:processingOrigin)+processingPath;
  if(self)fetcher=(u,i)=>self.fetch(u,i);
- const readiness=await fetcher(url,{headers,redirect:"manual",signal:AbortSignal.timeout(10000)});
+ const ready=()=>fetcher(url,{headers,redirect:"manual",signal:AbortSignal.timeout(10000)});
+ let readiness=await ready();
+ // The storage check can time out on a cold start; one retry keeps a once-a-day job from being lost.
+ if(readiness.status===503){await new Promise(resolve=>setTimeout(resolve,retryMs));readiness=await ready();}
  if(!readiness.ok)throw Error("Scheduled backend readiness HTTP "+readiness.status);
  const capabilities=await readiness.json();
  if(capabilities.status!=="ready"||capabilities.version!==1)throw Error("Scheduled backend not ready");

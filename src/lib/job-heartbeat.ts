@@ -1,12 +1,13 @@
 import {marketSessionOpen} from "./studio/market-session";
 /** One small R2 object per background job, so concurrent jobs never overwrite each other. */
-export type JobKey="screen"|"scores"|"paper"|"alerts";
+export type JobKey="screen"|"scores"|"paper"|"movers"|"alerts";
 export type Beat={at:string;ok:boolean};
 export type JobState="online"|"waiting"|"problem"|"off";
 export const jobSpecs:Record<JobKey,{maxAgeMin:number;marketOnly?:boolean}>={
  screen:{maxAgeMin:45,marketOnly:true}, // runs every 30 min while the US market is open
  scores:{maxAgeMin:26*60},              // 07:00 and 13:00 UTC daily
  paper:{maxAgeMin:26*60},
+ movers:{maxAgeMin:26*60},              // pick at 20:45, updates 07:00 and 13:00 UTC
  alerts:{maxAgeMin:30},                 // every 15 min
 };
 export const jobKey=(job:JobKey)=>"status/jobs/"+job+".json";

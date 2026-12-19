@@ -162,15 +162,23 @@ export async function runReservedIssuerSlot(grant:IssuerGrant,deps:SlotDependenc
  const stored=await deps.write(records,attempted,Math.ceil(deps.cpu()),Math.max(1,Date.now()-start));
  return {status:!stored||failed?"unavailable":planned===0?"idle":records.length<planned?"partial":"completed",planned,stored:stored?records.length:0};
 }
+// Cloudflare's free plan allows 50 outside requests per run. Each company costs 4 or more (2 SEC
+// files plus a rate-gate check each), and saving the results needs some of what is left.
+// shortcut: 7 per half hour (about 90 a day); raise only on a paid plan or with fewer requests per company.
+const SLOT_BATCH_PER_RUN=7;
 export async function runSlotIssuerScreen(limit=ISSUER_SLOT_LIMIT){
  const slot=issuerSlotStart(new Date());
  if(!slot)return {status:"closed",planned:0,stored:0};
  const config=dailyReportConfig();
  if(!config||config.token===process.env.CRON_SECRET||!sharedSecLimiterConfigured())return {status:"unavailable",planned:0,stored:0};
- const reservedAt=Date.now(),cpuStart=process.cpuUsage();
- const cpu=()=>{const {user,system}=process.cpuUsage(cpuStart);return (user+system)/1000;};
+ const reservedAt=Date.now();
+ // Cloudflare does not implement process.cpuUsage (it throws). There the platform enforces its own
+ // CPU limit, so record 0 instead of failing the whole run.
+ let cpuStart:NodeJS.CpuUsage|null=null;
+ try{cpuStart=process.cpuUsage();}catch{}
+ const cpu=()=>{if(!cpuStart)return 0;const {user,system}=process.cpuUsage(cpuStart);return (user+system)/1000;};
  let grant:IssuerGrant;
- try{grant=parseIssuerGrant(await rpc("radar_studio_issuer_slot_claim",{p_slot:slot,p_requested:Math.min(ISSUER_SLOT_LIMIT,Math.max(1,Math.floor(limit)))},config),slot);}
+ try{grant=parseIssuerGrant(await rpc("radar_studio_issuer_slot_claim",{p_slot:slot,p_requested:Math.min(SLOT_BATCH_PER_RUN,Math.max(1,Math.floor(limit)))},config),slot);}
  catch{return {status:"unavailable",planned:0,stored:0};}
  const evidence=new Map<string,SecArchiveRows>();
  return runReservedIssuerSlot(grant,{

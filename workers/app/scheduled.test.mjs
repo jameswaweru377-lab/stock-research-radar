@@ -22,9 +22,13 @@ it("calls this same Worker, not Vercel, when the self binding exists",async()=>{
  expect(other).not.toHaveBeenCalled();
  expect(self.fetch.mock.calls.every(c=>c[0]==="https://stock-research-radar.jameswaweru377.workers.dev/api/studio/workflow")).toBe(true);
 });
+it("checks readiness once more after a passing 503, so a daily job is not lost",async()=>{
+ const f=vi.fn().mockResolvedValueOnce(new Response("",{status:503})).mockResolvedValueOnce(Response.json({status:"ready",version:1})).mockResolvedValue(Response.json({status:"completed"}));
+ expect((await runScheduled(tick("2026-12-07T13:00:00Z"),env,f,log,0)).status).toBe("completed");
+});
 it("keeps AI at existing due time, does not retry failed jobs, rejects failed readiness",async()=>{
  const f=vi.fn().mockResolvedValueOnce(new Response("",{status:503}));
- await expect(runScheduled(tick("2026-12-07T13:00:00Z"),env,f,log)).rejects.toThrow("readiness");expect(f).toHaveBeenCalledTimes(1);
+ await expect(runScheduled(tick("2026-12-07T13:00:00Z"),env,f.mockResolvedValue(new Response("",{status:503})),log,0)).rejects.toThrow("readiness");expect(f).toHaveBeenCalledTimes(2);
  const g=vi.fn().mockResolvedValueOnce(Response.json({status:"ready",version:1})).mockResolvedValueOnce(new Response("",{status:503}));
  await expect(runScheduled(tick("2026-12-07T13:00:00Z"),env,g,log)).rejects.toThrow("luna");expect(g).toHaveBeenCalledTimes(2);
 });
