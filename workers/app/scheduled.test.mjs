@@ -30,11 +30,12 @@ it("keeps AI at existing due time, does not retry failed jobs, rejects failed re
 });
 
 import {dailyScoreCapture} from "./scheduled.mjs";
-it("rebuilds and saves the research snapshot every 15 minutes, with the report token",async()=>{
+it("rebuilds and saves the research snapshot on the 10-minute trigger, with the report token",async()=>{
  const fetch=vi.fn(async()=>new Response("{}"));
  const env={WORKER_SELF_REFERENCE:{fetch},RADAR_STUDIO_REPORT_TOKEN:"a".repeat(64)};
- const at=t=>({cron:"*/15 * * * *",scheduledTime:Date.parse(t)});
- expect((await dailyScoreCapture(at("2026-12-18T07:15:00Z"),env)).status).toBe("requested");
+ const at=t=>({cron:"*/10 * * * *",scheduledTime:Date.parse(t)});
+ expect((await dailyScoreCapture(at("2026-12-18T07:10:00Z"),env)).status).toBe("requested");
+ expect((await dailyScoreCapture({cron:"*/15 * * * *",scheduledTime:0},env)).status).toBe("skipped");
  expect((await dailyScoreCapture(at("2026-12-18T07:15:00Z"),{WORKER_SELF_REFERENCE:{fetch}})).status).toBe("skipped");
  expect((await dailyScoreCapture({cron:"0 * * * *",scheduledTime:0},env)).status).toBe("skipped");
  expect(fetch).toHaveBeenCalledTimes(1);

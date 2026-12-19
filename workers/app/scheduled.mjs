@@ -40,10 +40,11 @@ export async function runScheduled(controller,env,fetcher=fetch,log=console.info
  return {status:"completed",jobs:jobs.map(job=>job.job)};
 }
 
-// Every 15 minutes, rebuild the research snapshot (about a minute) and save it, so pages read a saved copy instantly.
+// Every 10 minutes (its own trigger), rebuild the research snapshot (about a minute) and save it, so pages read a saved copy instantly.
+// 10, not 15: a copy counts as fresh for 15 minutes, so the next one must land before that.
 // The same call saves the day's scores to R2 once per session.
 export async function dailyScoreCapture(controller,env){
- if(controller.cron!=="*/15 * * * *"||!env.WORKER_SELF_REFERENCE||!/^[a-f0-9]{64}$/.test(env.RADAR_STUDIO_REPORT_TOKEN??""))return {status:"skipped"};
+ if(controller.cron!=="*/10 * * * *"||!env.WORKER_SELF_REFERENCE||!/^[a-f0-9]{64}$/.test(env.RADAR_STUDIO_REPORT_TOKEN??""))return {status:"skipped"};
  const response=await env.WORKER_SELF_REFERENCE.fetch("https://stock-research-radar.jameswaweru377.workers.dev/api/studio?refresh=1",{headers:{Authorization:"Bearer "+env.RADAR_STUDIO_REPORT_TOKEN},signal:AbortSignal.timeout(240000)});
  return {status:response.ok?"requested":"failed",http:response.status};
 }
