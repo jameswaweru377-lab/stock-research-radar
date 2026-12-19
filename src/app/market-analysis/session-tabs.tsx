@@ -31,8 +31,8 @@ export function ExtendedListings({phase,data,raw,pageSize}:{phase:Phase;data:Ext
  const sortLabels={change:"Change %",volume:"Volume",dollarVolume:"Dollar volume",normalDayVolume:factLabels.normalDayVolume} as const;
  const showLabels=[["","All"],["gainers","Gainers"],["losers","Losers"],["active","Most active"]] as const;
  const active=(quick?1:0)+(sort!=="change"?1:0)+(showThin?1:0);
- return <section className="panel studio-card markets-listings-panel" aria-label={phaseLabels[phase]+" listings"}>
-  <h2 className="sr-only">{phaseLabels[phase]}</h2>
+ return <section className={"panel studio-card markets-listings-panel "+styles.card} aria-label={phaseLabels[phase]+" listings"}>
+  <header className={styles.cardHead}><div><h2>{phaseLabels[phase]}</h2>{data?.status==="ok"&&<p>{data.source} · 15 min delay · {time(data.asOf)}{stale?" · not updated recently":""}</p>}</div>{data?.status==="ok"&&<span className={styles.liveTag} data-stale={stale?"1":undefined}><i aria-hidden="true"/>{stale?"Not updated recently":"15 min delayed"}</span>}</header>
   <AutoSearchForm action={base} className={styles.searchRow+" market-search-row"}><MarketsFilterControls mode={phase} filters={filters} sectors={data?.sectors??Object.keys(data?.marketContext?.sectors??{})} query={q}/><input type="hidden" name="sort" value={sort}/><input type="hidden" name="quick" value={quick}/><input type="hidden" name="thin" value={showThin?"1":"0"}/>
    <label className="flex-1 min-w-0"><span className="sr-only">Search {phaseLabels[phase]}</span><input className="control w-full" name="q" type="search" defaultValue={q} maxLength={80} placeholder="Search markets…"/></label>
    <DismissibleDetails className={styles.dropdown}><summary className="control">Filters{active?" · "+active:""} ▾</summary><div className={styles.filterPanel}>
@@ -41,7 +41,6 @@ export function ExtendedListings({phase,data,raw,pageSize}:{phase:Phase;data:Ext
     <p>Tiny trades</p><div><Link prefetch={false} aria-current={!showThin?"true":undefined} href={link({thin:"0"})}>Hide</Link><Link prefetch={false} aria-current={showThin?"true":undefined} href={link({thin:"1"})}>Show</Link></div>
    </div></DismissibleDetails>
   </AutoSearchForm>
-  {data?.status==="ok"&&<p className="sr-only">{data.source} · 15 min delay · {time(data.asOf)}{stale?" · not updated recently":""}</p>}
   {!data||data.status==="unavailable"?<p role="status">{data?.reason??"Unavailable"}</p>:!data.rows.length?<p role="status">No matching session trades.</p>:(()=>{
     // The gain column is a lane: the further a stock runs, the bigger its move. Square-root scale, so +5% stays visible beside +70%.
     const top=Math.max(1,...data.rows.map(r=>Math.abs(r.change??0)));
