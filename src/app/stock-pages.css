@@ -222,3 +222,25 @@
   .mover-window-grid { grid-template-columns:max-content; gap:1px; }
   .d-main .movers-race-table .mover-windows { width:116px; min-width:116px; padding-inline:4px; }
 }
+
+/* Company news: one chronological feed using the stock card's existing theme. */
+.stock-tab-body > section.company-news:not([data-kind]) { padding:8px 0 0!important; background:none!important; border:0; border-radius:0!important; min-width:0; gap:12px; }
+.stock-tab-body .company-news > h2 { margin:0; }
+.company-news-list { display:grid; min-width:0; }
+.stock-tab-body .company-news .company-news-day { margin:14px 0 8px; color:var(--sub); font-size:13px; line-height:20px; }
+.stock-tab-body .company-news .company-news-day:first-child { margin-top:0; }
+.company-news-item { display:grid; min-width:0; gap:6px; padding:13px 0; border-bottom:1px solid var(--line); }
+.company-news-item[data-latest="true"] { padding:16px; margin-bottom:4px; border:1px solid color-mix(in srgb,var(--green) 32%,var(--line)); border-radius:16px; background:color-mix(in srgb,var(--green) 9%,var(--panel)); }
+.company-news-latest { color:var(--sub); font-weight:650; font-size:12px; }
+.company-news-headline { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; color:var(--ink); font-size:16px; line-height:1.45; font-weight:650; min-width:0; overflow-wrap:anywhere; text-decoration:none; }
+.company-news-item[data-latest="true"] .company-news-headline { font-size:19px; }
+.company-news-headline:hover { text-underline-offset:3px; }
+.company-news-headline:focus-visible { outline:2px solid var(--ink); outline-offset:3px; border-radius:3px; }
+.company-news-arrow { flex:none; color:var(--sub); font-size:17px; }
+.company-news-meta { display:flex; align-items:baseline; flex-wrap:wrap; gap:3px 7px; color:var(--sub); font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
+.company-news-review { color:var(--gold-ink,var(--sub)); font-size:12px; }
+.stock-tab-body .company-news .company-news-coverage { padding:4px 0 0; border:0; color:var(--sub); }
+.stock-tab-body .company-news .company-news-coverage summary { font-size:12px; font-weight:500; cursor:pointer; }
+.company-news-status { display:grid; gap:4px; margin-top:8px; }
+.stock-tab-body .company-news .company-news-coverage p { padding:0; margin:6px 0 0; font-size:12px; }
+@media(max-width:600px) { .company-news-item[data-latest="true"] { padding:12px; } .company-news-item[data-latest="true"] .company-news-headline { font-size:17px; } }
