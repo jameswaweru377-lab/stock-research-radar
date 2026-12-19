@@ -51,12 +51,16 @@ export function classifyNews(headline: string): Classification {
     candidates.push({ category: "regulatory", material: clinicalEvent || regulatoryEvent || (tradePolicy && /\b(?:new|impos\w*|restrict\w*|ban\w*|tighten\w*|implement\w*|announc\w*|require\w*|faces?|lift\w*|chang\w*)\b/i.test(headline)) });
   }
   const preview = /\b(?:preview|ahead of|before|what to (?:watch|expect)|expected to report|estimates? (?:ahead|before)|analysts? predict)\b/i.test(headline);
-  if (/\b(?:earnings|revenue|profits?|sales|guidance|quarterly|results|q[1-4]|full[- ]year outlook)\b/i.test(headline)) {
+  // "Not-for-profit" and "nonprofit" are about charities, not a company's profit.
+  if (/\b(?:earnings|revenue|profits?|sales|guidance|quarterly|results|q[1-4]|full[- ]year outlook)\b/i.test(headline.replace(/\bnot[- ]for[- ]profit\b|\bnon[- ]?profit\b/gi, "charity"))) {
     const material = !preview && /\b(?:report\w*|post\w*|release\w*|result\w*|beat\w*|miss\w*|raise\w*|lowers?|cuts?|revis\w*|withdraw\w*|warn\w*|guidance (?:raised|lowered|cut|withdrawn)|loss\w* widened)\b/i.test(headline);
     candidates.push({ category: "earnings", material });
   }
   if (/\b(?:acqui(?:re\w*|sition\w*)|merger\w*|takeover\w*|bankruptcy|chapter 11|insolven\w*|share offering\w*|secondary offering\w*|share issuance|stock split|data breach|cyber[ -]?attack\w*|ransomware|hack(?:ed|ing)|security breach|restructur\w*)\b/i.test(headline)) {
-    const material = /\b(?:agrees? to|agreed to|to acquire|acquires?|announc\w*|complet\w*|files? for|filed for|bankruptcy|chapter 11|insolven\w*|data breach|cyber[ -]?attack\w*|ransomware|hack(?:ed|ing)|security breach)\b/i.test(headline);
+    // Advice about attacks in general ("guidance on cyberattacks") is not an attack on the company.
+    const advisory = /\b(?:guidance on|tips|how to|survey|study|protect\w* against|defend\w* against)\b/i.test(headline);
+    const material = /\b(?:agrees? to|agreed to|to acquire|acquires?|announc\w*|complet\w*|files? for|filed for|bankruptcy|chapter 11|insolven\w*)\b/i.test(headline) ||
+      (!advisory && /\b(?:data breach|cyber[ -]?attack\w*|ransomware|hack(?:ed|ing)|security breach)\b/i.test(headline));
     candidates.push({ category: "corporate", material });
   }
   if (/\b(?:fed(?:eral reserve)?|inflation|cpi|interest[- ]rates?|monetary policy|s&p 500|nasdaq|dow jones|jobs report|treasury yields?|stock market)\b/i.test(headline)) {

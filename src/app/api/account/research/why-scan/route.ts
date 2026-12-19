@@ -9,19 +9,27 @@ const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nos
 const TTL=5*60_000;
 const cache=new Map<string,{at:number;tag:ScanTag}>();
 const chunks=<T,>(xs:T[],n:number)=>Array.from({length:Math.ceil(xs.length/n)},(_,i)=>xs.slice(i*n,i*n+n));
+/** News is read in small waves so concurrent scans stay under the news provider's limit of 8 requests in flight. */
+async function newsWaves(groups:string[][]):Promise<(ScanItem[]|null)[]>{
+ const out:(ScanItem[]|null)[]=[];
+ for(let i=0;i<groups.length;i+=3)out.push(...await Promise.all(groups.slice(i,i+3).map(c=>getNewsEvidence(c).then(r=>r.status==='ok'?r.items as ScanItem[]:null).catch(()=>null))));
+ return out;
+}
 async function scan(symbols:string[],now:Date):Promise<ScanTag[]>{
  const need=symbols.filter(s=>(cache.get(s)?.at??0)+TTL<now.valueOf());
+ const fresh=new Map<string,ScanTag>();
  if(need.length){
+  const groups=chunks(need,10);
   const [factReads,newsReads]=await Promise.all([
    Promise.all(chunks(need,30).map(c=>readListingFacts(c).catch(()=>null))),
-   Promise.all(chunks(need,10).map(c=>getNewsEvidence(c).then(r=>r.status==='ok'?r.items as ScanItem[]:null).catch(()=>null)))]);
+   newsWaves(groups)]);
   const facts=new Map(factReads.flatMap(r=>r?.rows??[]).filter(r=>r.facts).map(r=>[r.symbol,r.facts!]));
-  const feedOk=newsReads.every(r=>r!==null);
-  const items=feedOk?newsReads.flatMap(r=>r??[]):null;
-  for(const s of need)cache.set(s,{at:now.valueOf(),tag:classifyScan(s,facts.get(s),items,now)});
+  // Each group of 10 is judged on its own news read. A group whose read failed is answered but not kept,
+  // so one busy or failed read no longer hides the news of every stock for five minutes.
+  groups.forEach((group,i)=>{for(const s of group){const tag=classifyScan(s,facts.get(s),newsReads[i],now);if(newsReads[i]!==null)cache.set(s,{at:now.valueOf(),tag});else fresh.set(s,tag);}});
   if(cache.size>600)for(const [k,v] of cache)if(v.at+TTL<now.valueOf())cache.delete(k);
  }
- return symbols.map(s=>cache.get(s)!.tag);
+ return symbols.map(s=>fresh.get(s)??cache.get(s)!.tag);
 }
 export async function POST(request:Request){
  const url=new URL(request.url);

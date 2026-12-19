@@ -4,7 +4,7 @@ import type {Env} from "./snapshot";
 import {momentumMetrics,momentumUniverse,passesMomentum,scoreLeaders,type DailyBar,type MomentumLeadersFile,type MomentumQuality} from "../../src/lib/market/momentum-leaders";
 import {fetchSecQuality,type SecQualityFile} from "../../src/lib/market/sec-quality";
 import {betaOneYear,type BetaFile} from "../../src/lib/market/beta-one-year";
-import {cheapMetrics,orderCheap,type CheapFile,type CheapRow} from "../../src/lib/market/cheap-stocks";
+import {cheapMetrics,cheapUniverse,orderCheap,type CheapFile,type CheapRow} from "../../src/lib/market/cheap-stocks";
 import {dipMetrics,isStrong,orderStrongButDown,passesStrongButDown,strongDay,strongWindows,swingsOf,windowReturns,type StrongButDownFile,type StrongButDownRow,type StrongDayRow,type StrongSetFile,type StrongWindowRow} from "../../src/lib/market/strong-but-down";
 import {readEwom} from "./ewom";
 import {classifyStrongRising,orderStrongRising,profitGrowth,strongRisingMetrics,type StrongRisingCandidate,type StrongRisingFile} from "../../src/lib/market/strong-rising";
@@ -82,12 +82,11 @@ export async function buildMomentum(env:Env,bucket:SnapshotBucket,now:Date,fetch
  let market:MomentumLeadersFile["market"]=null;const spyByDay=new Map<string,number>(),betas:Record<string,number>={};
  try{await dailyBars(env,["SPY"],start,sessionEnd,fetcher,bars=>{const list=bars.get("SPY")??[],c=list.map(b=>b.c);for(const b of list)spyByDay.set(b.t.slice(0,10),b.c);if(c.length>=220){const avg=(e:number)=>c.slice(e-200,e).reduce((s,x)=>s+x,0)/200,sma200=avg(c.length),before=avg(c.length-20);market={asOf:catalog.session,close:c.at(-1)!,sma200,above:c.at(-1)!>sma200,rising:sma200>before};}});}catch{market=null;}
  // Ranked (monthly quality) scores, for the Strong but down list built from the same bars.
- const ewom=await readEwom(bucket).catch(()=>null),down:StrongButDownRow[]=[],strongSet:string[]=[],strongRows:StrongWindowRow[]=[],strongToday:StrongDayRow[]=[],cheap:CheapRow[]=[],risingMain:StrongRisingCandidate[]=[],risingTiny:StrongRisingCandidate[]=[];
+ const ewom=await readEwom(bucket).catch(()=>null),down:StrongButDownRow[]=[],strongSet:string[]=[],strongRows:StrongWindowRow[]=[],strongToday:StrongDayRow[]=[],risingMain:StrongRisingCandidate[]=[],risingTiny:StrongRisingCandidate[]=[];
  const {requests,seen}=await dailyBars(env,universe.map(r=>r.symbol),start,sessionEnd,fetcher,bars=>{
   for(const [symbol,list] of bars){
    const row=bySymbol.get(symbol);if(!row)continue;
    const dip=dipMetrics(list),dipQuality=q?.byTicker[symbol]??unknownQuality,rankedScore=ewom&&Object.hasOwn(ewom.rows,symbol)?ewom.rows[symbol].score:null;
-   const cm=cheapMetrics(list);if(cm)cheap.push({symbol,name:row.name,price:cm.last,change1d:row.session!.change,yearLow:cm.yearLow,yearHigh:cm.yearHigh,fromLow:cm.fromLow,fromHigh:cm.fromHigh,dollarVolume:cm.dollarVolume,nearLow:cm.nearLow});
    if(isStrong(row.marketCap,dipQuality,rankedScore)){
     strongSet.push(symbol);
     if(row.session!.change!=null&&Number.isFinite(row.session!.change))strongToday.push({symbol,name:row.name,price:row.session!.close,percentChange:row.session!.change});
@@ -118,12 +117,30 @@ export async function buildMomentum(env:Env,bucket:SnapshotBucket,now:Date,fetch
  const downFile:StrongButDownFile={version:1,session:catalog.session,generatedAt:now.toISOString(),evaluated:seen,passed:down.length,
   source:source+(q?" · profit and sales: "+q.source:"")+(ewom?" · Ranked scores of "+ewom.asof:""),rankedAsOf:ewom?.asof??null,rows:orderStrongButDown(down).slice(0,200)};
  await writeJson(bucket,strongDownKey,downFile,{session:catalog.session,builtAt:now.toISOString()});
- await writeJson(bucket,cheapKey,{version:1,session:catalog.session,generatedAt:now.toISOString(),evaluated:seen,rows:orderCheap(cheap)} satisfies CheapFile,{session:catalog.session,builtAt:now.toISOString()});
  await writeJson(bucket,strongSetKey,{version:1,session:catalog.session,generatedAt:now.toISOString(),symbols:strongSet.sort(),rows:strongRows,day:strongDay(strongToday)} satisfies StrongSetFile,{session:catalog.session,builtAt:now.toISOString()});
  if(q)await writeJson(bucket,strongRisingKey,{version:1,session:catalog.session,generatedAt:now.toISOString(),evaluated:seen,passed:risingMain.length,
   source:source+" · profit and sales: "+q.source,rows:orderStrongRising(risingMain).slice(0,150),tiny:orderStrongRising(risingTiny).slice(0,50)} satisfies StrongRisingFile,{session:catalog.session,builtAt:now.toISOString()});
  if(Object.keys(betas).length)await writeJson(bucket,betaKey,{version:1,session:catalog.session,generatedAt:now.toISOString(),source:"Alpaca SIP daily bars, split-adjusted, against SPY (up to 252 daily returns)",bySymbol:betas} satisfies BetaFile,{session:catalog.session}).catch(error=>console.error("beta file failed",error instanceof Error?error.message:"Unknown error"));
  return {session:catalog.session,universe:universe.length,evaluated:seen,passed:evaluated.length,strongButDown:down.length,strongRising:risingMain.length,requests,quality:!!q,betas:Object.keys(betas).length};
+}
+
+/** Once per completed session, on a later run than the momentum build (each run has its own CPU budget):
+ * cheap, liquid stocks. They sit below the momentum scan's $5 floor, so they need their own price history pass. */
+export async function buildCheap(env:Env,bucket:SnapshotBucket,now:Date,fetcher:typeof fetch=fetch){
+ const catalog=await readRegularCatalog(bucket);if(!catalog)return null;
+ const [momentum,previous]=await Promise.all([bucket.head(latestKey),bucket.head(cheapKey)]);
+ if(momentum?.customMetadata?.session!==catalog.session||(previous?.customMetadata?.session===catalog.session&&previous.customMetadata?.cheap==="2"))return null;
+ const universe=cheapUniverse(catalog.rows),bySymbol=new Map(universe.map(r=>[r.symbol,r])),cheap:CheapRow[]=[];
+ const sessionEnd=new Date(Date.parse(catalog.session+"T23:59:00Z")).toISOString();
+ const start=new Date(Date.parse(catalog.session+"T00:00:00Z")-380*86400000).toISOString();
+ const {requests,seen}=await dailyBars(env,universe.map(r=>r.symbol),start,sessionEnd,fetcher,bars=>{
+  for(const [symbol,list] of bars){
+   const row=bySymbol.get(symbol),cm=row&&cheapMetrics(list);
+   if(row&&cm)cheap.push({symbol,name:row.name,price:cm.last,change1d:row.session!.change,yearLow:cm.yearLow,yearHigh:cm.yearHigh,fromLow:cm.fromLow,fromHigh:cm.fromHigh,dollarVolume:cm.dollarVolume,nearLow:cm.nearLow});
+  }
+ });
+ await writeJson(bucket,cheapKey,{version:1,session:catalog.session,generatedAt:now.toISOString(),evaluated:seen,rows:orderCheap(cheap)} satisfies CheapFile,{session:catalog.session,builtAt:now.toISOString(),cheap:"2"});
+ return {session:catalog.session,universe:universe.length,evaluated:seen,passed:cheap.length,requests};
 }
 
 export async function readMomentum(bucket:SnapshotBucket){return readJson<MomentumLeadersFile>(bucket,latestKey);}

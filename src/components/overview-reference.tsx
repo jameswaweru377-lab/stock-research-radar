@@ -130,7 +130,7 @@ function StrongStairs({ day }: { day?: { up: StrongDayRow[]; down: StrongDayRow[
   const asMovers = (list: StrongDayRow[]) => list.map(row => ({ symbol: row.symbol, name: row.name, exchange: "", price: row.price, change: 0, percentChange: row.percentChange, volume: 0, turnover: null, splitAdjusted: false }));
   return <section className="d-col" aria-labelledby="home-strong-stairs">
     <div className="d-between"><h2 id="home-strong-stairs" className="d-h2">Strong companies: who fell, who rose</h2><Link className="d-link" href="/ranked?view=down">Strong but down list</Link></div>
-    <MoverSides gainers={asMovers(day.up)} losers={asMovers(day.down)} hideWhy limit={5} titles={["Strong but down", "Strong but up"]} onSelect={symbol => router.push("/stocks/" + encodeURIComponent(symbol))}/>
+    <MoverSides gainers={asMovers(day.up)} losers={asMovers(day.down)} hideWhy limit={5} titles={["Fell most", "Rose most"]} onSelect={symbol => router.push("/stocks/" + encodeURIComponent(symbol))}/>
     <p className="d-note">Big, profitable companies (worth $10B or more, sales not shrinking), last full session. Something to research, not a signal to buy.</p>
   </section>;
 }
