@@ -82,15 +82,17 @@ type CacheEntry={expiresAt:number;promise:Promise<FinnhubEvidence>};
  */
 export function createFinnhubEvidenceLoader({env=process.env,fetcher=fetch,reserve=reserveFreeProvider,clock=()=>new Date()}:LoaderDeps={}){
  const cache=new Map<string,CacheEntry>();let identity:string|null=null;
- return async function load(symbol:string,group:FinnhubGroup):Promise<FinnhubEvidence[]>{
+ return async function load(symbol:string,group:FinnhubGroup,only?:FinnhubCategory):Promise<FinnhubEvidence[]>{
   if(!isFinnhubGroup(group))return [];
+  const categories:readonly FinnhubCategory[]=finnhubGroups[group];
+  const selected=categories.filter(category=>only===undefined||category===only);
   const key=keyFor(env);
-  if(!key){cache.clear();identity=null;return finnhubGroups[group].map(category=>unavailable(category,'disabled'))}
-  if(!validFinnhubSymbol(symbol))return finnhubGroups[group].map(category=>unavailable(category,'disabled'));
+  if(!key){cache.clear();identity=null;return selected.map(category=>unavailable(category,'disabled'))}
+  if(!validFinnhubSymbol(symbol))return selected.map(category=>unavailable(category,'disabled'));
   const nextIdentity=createHash('sha256').update(key+'\0'+(env.RADAR_INVESTMENT_OWNER_ID??'')).digest('hex');
   if(identity!==nextIdentity){cache.clear();identity=nextIdentity}
   const now=clock();
-  if(!Number.isFinite(now.getTime()))return finnhubGroups[group].map(category=>unavailable(category,'disabled'));
+  if(!Number.isFinite(now.getTime()))return selected.map(category=>unavailable(category,'disabled'));
   const stamp=now.getTime();
   for(const [id,entry] of cache)if(stamp>=entry.expiresAt)cache.delete(id);
   async function categoryResult(category:FinnhubCategory):Promise<FinnhubEvidence>{
@@ -110,10 +112,15 @@ export function createFinnhubEvidenceLoader({env=process.env,fetcher=fetch,reser
    // Cached price records must be evaluated against request time, never presented as live.
    return result.category==='quote'&&result.status==='ok'&&result.asOf&&stamp-Date.parse(result.asOf)>900_000?{...result,status:'stale'}:result;
   }
-  const results=await Promise.all(finnhubGroups[group].map(categoryResult));
+  const results=await Promise.all(selected.map(categoryResult));
   // If configuration changes during execution, do not return previously authorized data.
-  if(keyFor(env)!==key||identity!==nextIdentity)return finnhubGroups[group].map(category=>unavailable(category,'disabled'));
+  if(keyFor(env)!==key||identity!==nextIdentity)return selected.map(category=>unavailable(category,'disabled'));
   return results;
  };
 }
 export const ownerFinnhubEvidence=createFinnhubEvidenceLoader();
+
+/** General market news shares the existing owner evidence cache and quota, without fetching company news. */
+export async function ownerFinnhubMarketNews():Promise<FinnhubEvidence|undefined>{
+ return (await ownerFinnhubEvidence('SPY','news','market-news'))[0];
+}
