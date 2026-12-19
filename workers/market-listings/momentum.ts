@@ -30,7 +30,7 @@ async function writeJson(bucket:SnapshotBucket,key:string,value:unknown,meta:Rec
  * Returns the reason when a fresh download fails, so the page can say so. */
 async function quality(env:Env,bucket:SnapshotBucket,now:Date,fetcher:typeof fetch):Promise<{file:SecQualityFile|null;error:string|null}>{
  const cached=await readJson<SecQualityFile>(bucket,qualityKey).catch(()=>null);
- if(cached&&cached.version===3&&now.valueOf()-Date.parse(cached.fetchedAt)<7*86400000)return {file:cached,error:null};
+ if(cached&&cached.version===4&&now.valueOf()-Date.parse(cached.fetchedAt)<7*86400000)return {file:cached,error:null};
  const agent=env.SEC_USER_AGENT?.trim();
  if(!agent||!/@/.test(agent))return {file:cached,error:null};
  try{const fresh=await fetchSecQuality(agent,fetcher,now,sleep);await writeJson(bucket,qualityKey,fresh,{fetchedAt:fresh.fetchedAt});return {file:fresh,error:null};}

@@ -3,7 +3,7 @@
  * SEC Fair Access: descriptive User-Agent with contact, ≤ 8 requests/second, cached weekly. */
 import type {MomentumQuality} from "./momentum-leaders";
 
-export type SecQualityFile={version:3;fetchedAt:string;quarters:string[];source:string;byTicker:Record<string,MomentumQuality>};
+export type SecQualityFile={version:4;fetchedAt:string;quarters:string[];source:string;byTicker:Record<string,MomentumQuality>};
 
 export function recentQuarters(now:Date,count=8){
  // A quarter is only worth asking for once most 10-Qs are in: 45+ days after it ends.
@@ -95,5 +95,5 @@ export async function fetchSecQuality(agent:string,fetcher:typeof fetch,now:Date
  for(const y of [...new Set(quarters.map(q=>q.slice(0,6)))]){const raw=await get(`https://data.sec.gov/api/xbrl/frames/us-gaap/NetIncomeLoss/USD/${y}.json`);frames["NetIncomeLoss:annual"][y]=parseFrame(raw);frames["NetIncomeLoss:annualEnd"][y]=parseFrameEnds(raw);}
  const {byTicker,used}=buildQuality(tickers,quarters,frames);
  if(!used.length)throw Error("SEC profit figures download failed"+(lastStatus?", HTTP "+lastStatus:""));
- return {version:3,fetchedAt:now.toISOString(),quarters:used,source:"SEC EDGAR XBRL frames (NetIncomeLoss, Revenues); profit = last 4 quarters (the quarter inside each annual report derived from it), else last full year; profit growth against the same span a year earlier",byTicker};
+ return {version:4,fetchedAt:now.toISOString(),quarters:used,source:"SEC EDGAR XBRL frames (NetIncomeLoss, Revenues); profit = last 4 quarters (the quarter inside each annual report derived from it), else last full year; profit growth against the same span a year earlier",byTicker};
 }
