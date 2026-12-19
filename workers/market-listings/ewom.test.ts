@@ -1,5 +1,5 @@
 import {expect,it} from "vitest";
-import {ewomFor,ewomList,listFromStore,type EwomFile} from "./ewom";
+import {belowAverageNow,ewomFor,ewomList,listFromStore,type EwomFile} from "./ewom";
 const file:EwomFile={version:1,asof:"2026-11-30",month:"2026-11",generatedAt:"",stocks:3,tier:"Supported by our data",test:{},signalLabels:{},forward:{},
  rows:{AAA:{score:40,focused:null,industry:"Banking",signals:{}},BBB:{score:90,focused:null,industry:"Retail",signals:{}},CCC:{score:null,focused:null,industry:"Retail",signals:{}}}};
 it("lists ranked stocks best first with names and last close, skipping unranked",()=>{
@@ -19,6 +19,15 @@ it("passes on which companies sit below their 10-month average",()=>{
  const g:EwomFile={...file,order:["BBB","AAA"],rows:{...file.rows,AAA:{...file.rows.AAA,below_average:true},BBB:{...file.rows.BBB,below_average:false}}};
  expect(ewomList(g,null).rows.map(r=>[r.symbol,r.belowAverage])).toEqual([["BBB",false],["AAA",true]]);
  expect(ewomList(file,null).rows.every(r=>r.belowAverage===false)).toBe(true);
+});
+it("warns live when the latest close is under the 10-month average, without changing the order",()=>{
+ const since=(change:number|null)=>({base:100,baseDay:"2026-11-30",last:null,lastDay:null,change,worst:null,results:[],checkedAt:null});
+ const row={score:90,industry:"x",signals:{},avg9_ratio:0.95,below_average:false};
+ expect(belowAverageNow(row,since(-0.08))).toBe(true);   // 0.92 < 0.95
+ expect(belowAverageNow(row,since(-0.02))).toBe(false);  // 0.98 >= 0.95
+ expect(belowAverageNow(row,since(null))).toBe(false);   // no newer close: month-end answer
+ expect(belowAverageNow({...row,below_average:true},null)).toBe(true);
+ expect(belowAverageNow({score:1,industry:"x",signals:{}},since(-0.5))).toBe(false); // no ratio published yet
 });
 it("lists every ranked stock when no order is published",()=>{
  expect(ewomList(file,null).rows.every(r=>r.listed)).toBe(true);

@@ -159,7 +159,8 @@ def main():
                                    "trend_12_1": None if parts["trend"] is None else round(parts["trend"], 4),
                                    "op_margin_on_assets": None if parts["profitability"] is None else round(parts["profitability"], 4)},
                            "cap": None if gated[s].get("cap") is None else round(gated[s]["cap"]),
-                           "below_average": s in below}
+                           "below_average": s in below,
+                           "avg9_ratio": None if (lr := guard.live_ratio(adj.get(s, {}), last)) is None else round(lr, 4)}
         else:
             unranked[s] = unranked_reason(gated.get(s), fundamentals.get(r["cik"], {}).get(day))
     try:
