@@ -34,3 +34,27 @@ export function SessionLine({ now }: { now: Date }) {
     <div className={styles.ticks} aria-hidden="true">{names.map((name, i) => <span key={name} style={{ flexGrow: ticks[i + 1].left - ticks[i].left }}>{ticks[i].label}<small>{name}</small></span>)}</div>
   </div>;
 }
+
+const nyParts = (at: number) => Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(at).map(part => [part.type, part.value]));
+const nextLabel: Record<string, string> = { "pre-market": "Before hours begin", regular: "New York opens", "after-hours": "After hours begin", overnight: "Overnight session begins", closed: "New York closes for the night" };
+
+/** The next change of session (weekends and holidays included) and when it happens. Null if none within ten days. */
+export function nextPhase(now: Date) {
+  const current = marketSessionState(now), t = now.valueOf();
+  const base = nyParts(t);
+  for (let d = 0; d <= 10; d++) {
+    const day = new Date(Date.UTC(+base.year, +base.month - 1, +base.day + d, 12)).toISOString().slice(0, 10);
+    for (const time of ["04:00", "09:30", regularCloseTime(day), "20:00"]) {
+      const at = Date.parse(easternInstant(day, time));
+      const state = marketSessionState(new Date(at));
+      // Overnight and closed only count as a change when after hours end; otherwise the next real session is what matters.
+      if (at > t && state !== current && (state !== "overnight" && state !== "closed" || current === "after-hours")) { return { state, at, label: nextLabel[state], seconds: Math.ceil((at - t) / 1000) }; }
+    }
+  }
+  return null;
+}
+
+export function countdownText(seconds: number) {
+  const d = Math.floor(seconds / 86400), h = Math.floor(seconds % 86400 / 3600), m = Math.floor(seconds % 3600 / 60), s = seconds % 60;
+  return d ? `${d}d ${h}h ${m}m` : `${h}h ${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s`;
+}

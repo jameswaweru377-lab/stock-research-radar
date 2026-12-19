@@ -10,6 +10,7 @@ import { useCloses } from "./use-closes";
 import { useCompanyNames } from "./use-company-names";
 import { TopStoryBody } from "./top-story-card";
 import { SessionLine, isDay, sessionLine } from "./session-line";
+import { SessionCountdown } from "./session-countdown";
 import { TwoCities } from "./two-cities";
 import { WatchHeat } from "./watch-heat";
 import { CompanyLogo } from "./company-logo";
@@ -49,7 +50,7 @@ function Hero({ now, spy, breadth }: { now: Date; spy: Session; breadth?: Market
     <div className={styles.heroText}>
       <h1 className="d-h1">{headline.replace(/\b00:00\b/, "midnight")}</h1>
       <p>It is {time(now, "Africa/Nairobi")} in Nairobi and {time(now, "America/New_York")} in New York{detail ? ", " + detail : ""}. {marketSentence(spy, breadth)}</p>
-      <div className={styles.heroLine}><SessionLine now={now}/></div>
+      <div className={styles.heroLine}><SessionLine now={now}/><SessionCountdown now={now}/></div>
     </div>
     <div className={styles.heroScene}><TwoCities now={now}/></div>
   </section>;
