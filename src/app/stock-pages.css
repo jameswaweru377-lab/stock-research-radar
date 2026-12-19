@@ -203,3 +203,22 @@
 .movers-page .studio-scroll::-webkit-scrollbar{height:6px}
 .movers-page .studio-scroll::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
 .movers-page .studio-scroll::-webkit-scrollbar-track{background:transparent}
+
+/* Slim, segmented interval meters. On a compact table the four intervals stack
+   inside the existing stock lane height; wide screens use two columns. */
+.d-main .movers-race-table tbody :is(th,td) { padding-block:6px; }
+.d-main .movers-race-table .mover-windows-heading { white-space:normal; }
+.mover-window-grid { display:grid; grid-template-columns:repeat(2,max-content); gap:3px 10px; align-content:center; }
+.mover-window-gauge { display:grid; grid-template-columns:23px 32px minmax(6ch,max-content); align-items:center; gap:4px; font-size:11px; line-height:12px; white-space:nowrap; }
+.mover-window-label { color:var(--sub); font-weight:500; }
+.mover-window-value { text-align:right; color:var(--sub); font-weight:600; }
+.mover-window-track { display:block; position:relative; width:32px; height:7px; overflow:hidden; background:repeating-linear-gradient(90deg,var(--line) 0 3px,transparent 3px 4px); }
+.mover-window-track i { display:block; height:100%; background:repeating-linear-gradient(90deg,currentColor 0 3px,transparent 3px 4px); }
+.mover-window-gauge[data-tone="positive"] { color:var(--green); }
+.mover-window-gauge[data-tone="negative"] { color:var(--terracotta); }
+:root[data-theme="dark"] .mover-window-gauge[data-tone="positive"] .mover-window-track i { color:#c6f54b; }
+.mover-window-gauge[data-tone] .mover-window-value { color:inherit; }
+@container (max-width:1400px) {
+  .mover-window-grid { grid-template-columns:max-content; gap:1px; }
+  .d-main .movers-race-table .mover-windows { width:116px; min-width:116px; padding-inline:4px; }
+}
