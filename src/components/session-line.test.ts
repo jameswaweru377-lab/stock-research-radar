@@ -20,7 +20,7 @@ it("shows no position when the market is closed", () => {
 
 import { countdownText, nextPhase } from "./session-line";
 it("counts down to before hours from the Nairobi morning", () => {
-  const next = nextPhase(new Date("2026-12-19T07:48:00Z"));
+  const next = nextPhase(new Date("2026-12-21T07:48:00Z"));
   expect(next).toMatchObject({ state: "pre-market" });
   expect(countdownText(next!.seconds)).toBe("1h 12m 00s");
 });
