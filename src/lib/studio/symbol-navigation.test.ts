@@ -4,7 +4,7 @@ import {join} from "node:path";
 import {describe,expect,it} from "vitest";
 
 function sourceFiles(dir:string):string[]{
- return readdirSync(dir,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()?sourceFiles(join(dir,entry.name)): /\.tsx?$/.test(entry.name)&&! /\.(test|spec|d)\.tsx?$/.test(entry.name)?[join(dir,entry.name)]:[]);
+ return readdirSync(dir,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()?sourceFiles(join(dir,entry.name)): /\.tsx?$/.test(entry.name)&&! /\.(test|spec|d)\.tsx?$/.test(entry.name)?[join(dir,entry.name).replaceAll("\\","/")]:[]);
 }
 /** Audit actual JSX targets, link objects and router transitions across all source files.
  * This inventory intentionally includes the legacy redirect and the full-chart exceptions.

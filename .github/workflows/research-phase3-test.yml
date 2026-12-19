@@ -17,7 +17,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Unit tests
-        run: python -m pip install -q pytest && python -m pytest -q quant/test_phase3_test.py quant/test_phase3_universe.py quant/test_point_in_time.py quant/test_industry.py
+        run: python -m pip install -q --require-hashes -r quant/requirements-test.txt && python -m pytest -q quant/test_phase3_test.py quant/test_phase3_universe.py quant/test_point_in_time.py quant/test_industry.py
       - name: Full-market test
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
