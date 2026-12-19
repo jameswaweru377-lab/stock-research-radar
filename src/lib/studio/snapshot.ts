@@ -1,3 +1,5 @@
+import { archiveBucket } from "./score-archive-r2";
+import { readLatest, saveLatest, savedIsFresh } from "./studio-latest";
 import { readLuna } from "./luna-server";
 import { enrichVerifiedPeers } from "./verified-peer-server";
 import { unstable_cache } from "next/cache";
@@ -58,9 +60,11 @@ async function buildSnapshot(): Promise<StudioSnapshot> {
 // previous bucket while Next performs asynchronous revalidation.
 const cachedSnapshot = unstable_cache(async(slot:number)=>{void slot;return buildSnapshot();}, ["studio-snapshot-v14-financial-evidence"], { revalidate: STUDIO_REFRESH_MS/1000 });
 let pending: Promise<StudioSnapshot> | undefined;
-export async function getStudioSnapshot(): Promise<StudioSnapshot> {
+function rawSnapshot(): Promise<StudioSnapshot> {
   if (!pending) pending = (process.env.NODE_ENV === "test" ? buildSnapshot() : cachedSnapshot(studioRefreshSlot())).finally(() => { pending = undefined; });
-  const result = await pending;
+  return pending;
+}
+async function finish(result: StudioSnapshot): Promise<StudioSnapshot> {
   const now = new Date();
   if (now.getTime() - Date.parse(result.generatedAt) > 15*60*1000 || (result.news.status === "ok" && (!result.news.retrievedAt || now.getTime() - Date.parse(result.news.retrievedAt) > 15*60*1000))) {
     const staleNews = {...result.news,status:"unavailable" as const,reason:"Cached news is stale; rankings withheld until a fresh check."};
@@ -68,6 +72,19 @@ export async function getStudioSnapshot(): Promise<StudioSnapshot> {
   }
   const ledger=await readLuna();
   return enrichVerifiedPeers(result,ledger.reports);
+}
+
+export async function getStudioSnapshot(): Promise<StudioSnapshot> { return finish(await rawSnapshot()); }
+/** Builds the snapshot (about a minute) and saves it, so pages can read it instantly. Run by the 15-minute cron. */
+export async function refreshStudioSnapshot(bucket = archiveBucket()): Promise<StudioSnapshot> {
+  const result = await rawSnapshot();
+  if (bucket) await saveLatest(bucket, result).catch(() => null);
+  return finish(result);
+}
+/** Pages: the saved copy while it is under 15 minutes old; otherwise a live build, which is then saved. */
+export async function getSavedStudioSnapshot(bucket = archiveBucket()): Promise<StudioSnapshot> {
+  const saved = bucket ? await readLatest(bucket) : null;
+  return saved && savedIsFresh(saved, Date.now()) ? finish(saved) : refreshStudioSnapshot(bucket);
 }
 
 /** The market-regime page needs only SPY, breadth and sector returns, not the SEC and discovery work in the full snapshot. */
