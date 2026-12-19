@@ -1,0 +1,77 @@
+.scroll {
+  margin-block: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.table.table {
+  min-width: 37rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.table.table :is(th, td) {
+  padding: 5px 12px;
+}
+
+.table.table thead th {
+  padding-block: 9px;
+  background: var(--bg);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.table.table tbody tr:is(:hover, :focus-within) > * {
+  background: color-mix(in srgb, var(--ink) 5%, var(--panel));
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.identity a {
+  gap: 8px;
+}
+
+.identity b {
+  font-weight: 800;
+  letter-spacing: -.02em;
+}
+
+.badge {
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--sub);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.table.table .pinned {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  width: 8.25rem;
+  min-width: 8.25rem;
+  background: var(--surface);
+  box-shadow: -1px 0 var(--line);
+}
+
+.table.table tbody .pinned {
+  font-weight: 650;
+}
+
+.table.table tbody tr:is(:hover, :focus-within) > .pinned {
+  background: color-mix(in srgb, var(--ink) 5%, var(--surface));
+}
+
+@media (max-width: 640px) {
+  .table.table .pinned {
+    width: 6rem;
+    min-width: 6rem;
+    white-space: normal;
+  }
+}
