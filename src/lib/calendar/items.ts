@@ -1,8 +1,8 @@
 /** The dated items the Calendar page shows, built once so the Today page's Coming up card follows the same list. */
 import { businessKind, type BusinessKind } from "../business-color";
-import { macroEvents } from "../copilot/events";
+import { easternInstant, macroEvents } from "../copilot/events";
 import { shortCompanyName } from "../market/company-name";
-import { marketHolidays } from "../studio/market-session";
+import { marketEarlyCloses, marketHolidays } from "../studio/market-session";
 import { calendarWindow, selectCalendar, selectOfficialCalendar, type CalendarFilter, type EarningsCalendar } from "./earnings";
 
 /** `day` is a New York calendar date; `detail` already carries any Nairobi time. `at` is the exact instant when one is known. */
@@ -14,6 +14,10 @@ const nairobiClock = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Nairob
 const clock = (at: string) => nairobiClock.format(new Date(at)) + (nairobiDay.format(new Date(at)) > nyDay.format(new Date(at)) ? " next day" : "");
 export const newYorkDay = (date: Date) => nyDay.format(date);
 
+const closedDays = new Set(marketHolidays.map(holiday => holiday.date));
+/** A provider estimate on a weekend or a market holiday cannot be the real report day. */
+const shakyDay = (day: string) => closedDays.has(day) || [0, 6].includes(new Date(day + "T12:00:00Z").getUTCDay());
+
 const allFilter: CalendarFilter = { query: "", horizon: "all", page: 1 };
 
 /** Market holidays, US economy releases, announced company events and expected results dates, soonest first. */
@@ -24,9 +28,10 @@ export function calendarItems(calendar: EarningsCalendar, filter: CalendarFilter
   const query = filter.query.toLowerCase();
   return [
     ...(query ? [] : marketHolidays.map(({ date, name }): CalendarItem => ({ day: date, title: "Market closed", detail: name, kind: "rest", type: "closed" }))),
+    ...(query ? [] : marketEarlyCloses.map((day): CalendarItem => ({ day, at: easternInstant(day, "13:00"), title: "Early close", detail: "Market shuts at " + clock(easternInstant(day, "13:00")), kind: "rest", type: "closed" }))),
     ...(query ? [] : macroEvents.map((event): CalendarItem => ({ day: nyDay.format(new Date(event.at)), at: event.at, title: event.title.replace(" (tentative)", "").replace("US inflation (CPI)", "US inflation"), detail: clock(event.at) + (event.tentative ? ", not final" : ""), kind: /fed/i.test(event.title) ? "energy" : /jobs/i.test(event.title) ? "shop" : "media", type: "economy", href: event.url }))),
     ...official.map((event): CalendarItem => ({ day: nyDay.format(new Date(event.scheduledAt)), at: event.scheduledAt, title: event.symbol, detail: event.kind + ", " + clock(event.scheduledAt), kind: businessKind(event.symbol), type: "company", symbol: event.symbol, href: "/stocks/" + event.symbol })),
-    ...expected.filter(row => !official.some(event => event.symbol === row.symbol && nyDay.format(new Date(event.scheduledAt)) === row.reportDate)).map((row): CalendarItem => ({ day: row.reportDate, title: shortCompanyName(row.name), detail: (row.quarter ? "Q" + row.quarter + " results" : "Results expected") + (row.timing ? ", " + row.timing : ""), kind: businessKind(row.symbol), type: "company", symbol: row.symbol, href: "/stocks/" + row.symbol })),
+    ...expected.filter(row => !official.some(event => event.symbol === row.symbol && nyDay.format(new Date(event.scheduledAt)) === row.reportDate)).map((row): CalendarItem => ({ day: row.reportDate, title: shortCompanyName(row.name), detail: (row.quarter ? "Q" + row.quarter + " results" : "Results expected") + (shakyDay(row.reportDate) ? ", date not confirmed" : ""), kind: businessKind(row.symbol), type: "company", symbol: row.symbol, href: "/stocks/" + row.symbol })),
   ].filter(item => item.day <= end).sort((a, b) => a.day.localeCompare(b.day));
 }
 
