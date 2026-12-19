@@ -27,16 +27,31 @@
 .filterRow { display:flex; flex-wrap:wrap; gap:12px; min-width:0; margin:12px 0 0; padding:0; border:0; } .filterRow label { flex:1 1 150px; }
 @media (max-width:600px) {
   .filters { padding:18px; } .filters label { flex:1 1 140px; min-width:0; }
-  .extendedTable,.extendedTable tbody { display:block; width:100%; } .extendedTable thead { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
-  .extendedTable tbody tr { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:0 12px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); }
-  .extendedTable tbody tr>:is(th,td) { border:0; padding:0; } .extendedTable tbody tr>:is(td:first-child,td:nth-child(n+6)) { display:none; }
-  .extendedTable tbody tr>td:nth-child(2) { grid-row:1/3; } .extendedTable tbody tr>td:nth-child(5) { grid-column:3; }
+
 }
 
-/* After-hours / session list: rank, logo and symbol stay put while the table is dragged sideways (wide screens; phones use the card layout). */
-@media (min-width:701px) {
-  .extendedTable :is(th,td):nth-child(-n+3) { position:sticky; z-index:2; background:var(--panel); }
-  .extendedTable :is(th,td):nth-child(1) { left:0; min-width:35px; }
-  .extendedTable :is(th,td):nth-child(2) { left:35px; min-width:42px; }
-  .extendedTable :is(th,td):nth-child(3) { left:77px; box-shadow:1px 0 0 var(--line); }
-}
+/* Session list (After hours, Pre-market, Overnight): gain is a race lane; rank and stock stay put while dragging. */
+.extendedTable { min-width:1060px; }
+.extendedTable :is(th,td) { white-space:nowrap; vertical-align:middle; }
+.extendedTable tbody :is(th,td) { padding-block:10px; }
+.extendedTable :is(th,td):nth-child(-n+2) { position:sticky; z-index:2; background:var(--panel); }
+.extendedTable :is(th,td):nth-child(1) { left:0; min-width:44px; text-align:center; }
+.extendedTable :is(th,td):nth-child(2) { left:44px; min-width:150px; box-shadow:1px 0 0 var(--line); }
+.rank { font-size:22px; font-weight:800; color:var(--sub); letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
+.extendedTable tbody tr:nth-child(-n+3) .rank { color:var(--ink); }
+.sub { display:block; margin-top:2px; font-size:11.5px; font-weight:400; color:var(--sub); max-width:150px; overflow:hidden; text-overflow:ellipsis; }
+.lane { position:relative; width:340px; height:42px; }
+.lane::before { content:""; position:absolute; left:0; right:0; top:20px; height:2px; background:repeating-linear-gradient(90deg,var(--line) 0 6px,transparent 6px 12px); }
+.trail { position:absolute; left:0; top:15px; height:12px; border-radius:6px; background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--green) 55%,transparent) 70%,var(--green)); }
+.runner { position:absolute; top:6px; display:flex; align-items:center; gap:10px; white-space:nowrap; }
+.runner>span:first-child { box-shadow:0 0 0 3px var(--panel),0 0 18px color-mix(in srgb,var(--green) 55%,transparent); border-radius:50%; }
+.runner b { font-size:15px; color:var(--green); }
+td[data-move="down"] .trail { background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--terracotta) 55%,transparent) 70%,var(--terracotta)); }
+td[data-move="down"] .runner b { color:var(--terracotta); }
+td[data-move="down"] .runner>span:first-child { box-shadow:0 0 0 3px var(--panel),0 0 18px color-mix(in srgb,var(--terracotta) 55%,transparent); }
+.busy { display:inline-flex; align-items:center; gap:8px; font-size:12.5px; color:var(--sub); }
+.busy[data-hot] { color:#e8a82e; font-weight:600; }
+.busyBar { width:70px; height:6px; border-radius:3px; background:var(--line); overflow:hidden; }
+.busyBar i { display:block; height:6px; background:var(--sub); }
+.busy[data-hot] .busyBar i { background:#e8a82e; }
+.busy em { font-style:normal; font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
