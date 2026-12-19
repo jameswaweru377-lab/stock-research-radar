@@ -12,7 +12,7 @@ it("shows session Move separately from short intraday windows", () => {
   const markup = renderToStaticMarkup(<MoversTable title="Top gainers" feed="SIP" rows={[
     row, { ...row, symbol:"EXMP", percentChange:NaN },
   ]}/>);
-  expect(markup).toContain('data-tone="positive">+13.89%</td>');
+  expect(markup).toContain('<b class="mover-today">+13.89%</b>');
   expect(markup).toContain("+1.10%");
   expect(markup).toContain("+1.25%");
   expect(markup).not.toContain("+1.20%");
@@ -24,12 +24,10 @@ it("keeps the remaining movement windows visible while data is unavailable", () 
   const markup = renderToStaticMarkup(<MoversTable title="Top gainers" feed="SIP" rows={[
     { ...row, windowMoves: undefined },
   ]}/>);
-  for (const label of ["1m","5m","15m","45m"]) {
-    expect(markup).toContain(">"+label+"<span aria-hidden=\"true\"></span></button></th>");
-  }
-  for (const label of ["2m","10m","30m","1h","2h"]) {
-    expect(markup).not.toContain(">"+label+"<span aria-hidden=\"true\"></span></button></th>");
-  }
+  expect(markup).toContain("Last 1m · 5m · 15m · 45m");
+  expect(markup.match(/class="move-chip tabular-nums"/g)).toHaveLength(4);
+  for (const label of ["Last 1m","Last 5m","Last 15m","Last 45m"]) expect(markup).toContain(label+": not available");
+  for (const label of ["Last 2m","Last 10m","Last 30m","Last 1h","Last 2h"]) expect(markup).not.toContain(label);
 });
 
 it("places search on the left and puts warrants and rights inside the Filter dropdown", () => {

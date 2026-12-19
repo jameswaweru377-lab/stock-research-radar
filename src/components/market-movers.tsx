@@ -6,7 +6,7 @@ import {useRouter} from "next/navigation";
 import {LoadingSkeleton} from "./loading-skeleton";
 import { useReady } from "./use-ready";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {formatFact,factProvenance} from "../lib/facts/format";
+import {factProvenance} from "../lib/facts/format";
 import {jumpFadeNote,riskNotes,type RiskNote} from "../lib/facts/mover-risk";
 import {useSessionQuoteReading} from "./use-session-quotes";
 import {useWhyScan,type WhyTag} from "./use-why-scan";
@@ -174,33 +174,31 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
     {shapesWaiting&&rows.length>0&&<p className="muted text-xs mover-shape-wait" role="status" style={{margin:0,padding:"6px 16px"}}>Steady / Choppy / Spike / Faded tags start about 45 minutes after the open: they need 30 minutes of trading and the data is 15 minutes delayed.</p>}
     {rows.length ? <div className="studio-scroll" role="region" aria-label={title + " table"} tabIndex={0}>
       <table className="data-table market-movers-table text-xs">
-        <thead><tr>{header("symbol","Company")}{header("price","Price")}{header("move","Move","","Session change from the ranking feed’s previous close")}
-          {visibleWindows.map(([minutes,label])=><Fragment key={minutes}>{header(minutes,label,"text-right")}</Fragment>)}
-          {showFacts&&<><th scope="col" title="SEC filings since the previous trading day, and today's news">Why</th><th scope="col" title="Warnings from SEC filings and corporate actions. Notes, not advice.">Risks</th>{header("rvol","Vol. vs normal","text-right","Today's volume compared with the usual volume by this time of day")}{header("size","Size","","Company value: price × shares reported to the SEC (estimate)")}</>}
-          {feed==="IEX"&&<>{header("volume","Vol.","text-right","Shares traded on IEX only")}{header("turnover","Turnover","text-right")}</>}{onSelect&&<th scope="col"><span className="sr-only">Watchlist</span></th>}</tr></thead>
+        <thead><tr>{header("symbol","Company")}{header("move","Today","","Session change from the ranking feed’s previous close")}
+          <th scope="col" title="Change over the last 1, 5, 15 and 45 minutes">Last 1m · 5m · 15m · 45m</th>
+          {showFacts&&<><th scope="col" title="SEC filings since the previous trading day, and today's news">Why</th>{header("rvol","Vol. vs normal","","Today's volume compared with the usual volume by this time of day")}<th scope="col" title="Warnings from SEC filings and corporate actions. Notes, not advice.">Watch out</th></>}
+          {onSelect&&<th scope="col"><span className="sr-only">Watchlist</span></th>}</tr></thead>
         <tbody>{sorted.map((row, index) => {
           const move=Number.isFinite(row.percentChange)?row.percentChange:null;
-          const observationAt=row.observationAt;
+          const observationAt=row.observationAt,cap=marketCap(row),rv=rvol(row);
           return <tr key={row.symbol} data-selected={selectedSymbol===row.symbol||undefined} data-vs-market={move===null||spyChange==null||!Number.isFinite(spyChange)?undefined:(move-spyChange).toFixed(2)}>
           <th scope="row" className="min-w-0"><div className="mover-row-identity"><span className="muted tabular-nums mover-rank" title={row.providerRank?"Provider overall rank "+row.providerRank:undefined}>{(title === "Extended-hours movers" || title === "After-hours movers" || /\)$/.test(title)) ? index + 1 : row.providerRank ?? index + 1}</span>
             <Link href={`/stocks/${encodeURIComponent(row.symbol)}`} title={row.name} className="flex items-center gap-2 no-underline hover:underline">
-              <CompanyLogo symbol={row.symbol} size={21}/>
-              <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}{shapes[row.symbol]&&<span className="steady-score shape-box ml-1" data-kind={shapes[row.symbol].kind} title={shapes[row.symbol].note}><small>{shapes[row.symbol].label}</small></span>}</span></span>
+              <CompanyLogo symbol={row.symbol} size={30}/>
+              <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}{shapes[row.symbol]&&<span className="steady-score shape-box ml-1" data-kind={shapes[row.symbol].kind} title={shapes[row.symbol].note}><small>{shapes[row.symbol].label}</small></span>}</span>
+                <small className="muted block mover-sub">{shortCompanyName(row.name)}{cap!==null&&" · "+shortMoney(cap)+" "+sizeWord(cap)}</small></span>
             </Link>
             {onSelect&&<button className="mover-row-preview" type="button" aria-label={"Preview "+row.symbol+" chart"} title={"Preview "+row.symbol} onClick={()=>onSelect(row.symbol)}><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 16V4m0 12h14M5 12l4-5 3 3 5-6"/></svg></button>}</div>
           </th>
-          <td className="whitespace-nowrap tabular-nums"><FlashOnChange value={row.price}/>{format(row.price)}{row.observationKind==="indicative-midpoint"&&<small className="muted block">Indicative</small>}{observationAt&&<small className="muted block" title={time(observationAt)}>{rowTime(observationAt)}</small>}</td>
-          <td className="whitespace-nowrap font-semibold tabular-nums" data-tone={move===null?undefined:move>0?"positive":move<0?"negative":undefined}>{formatSessionChange(move)}</td>
-          {visibleWindows.map(([minutes]) => {
-            const move = row.windowMoves?.[minutes];
-            return <td key={minutes} className="text-right tabular-nums whitespace-nowrap" data-tone={move===undefined||move===0?undefined:move>0?"positive":"negative"}>{move===undefined?"—":formatSessionChange(move)}</td>;
-          })}
+          <td className="whitespace-nowrap tabular-nums" data-tone={move===null?undefined:move>0?"positive":move<0?"negative":undefined}><FlashOnChange value={row.price}/><b className="mover-today">{formatSessionChange(move)}</b><small className="muted block" title={observationAt?time(observationAt):undefined}>{format(row.price)}{row.observationKind==="indicative-midpoint"?" · indicative":observationAt?" · "+rowTime(observationAt):""}</small></td>
+          <td className="whitespace-nowrap">{visibleWindows.map(([minutes,label])=>{
+            const m=row.windowMoves?.[minutes];
+            return <span key={minutes} className="move-chip tabular-nums" data-tone={m===undefined||m===0?undefined:m>0?"positive":"negative"} title={"Last "+label+": "+(m===undefined?"not available":formatSessionChange(m))}>{m===undefined?"—":formatSessionChange(m)}</span>;
+          })}</td>
           {showFacts&&<><td className="mover-why">{whyCell(row,whyTags?.[row.symbol])}</td>
-          <td className="mover-risks">{(()=>{const fade=jumpFadeNote(move,normalDollars(row),marketCap(row));const dataIssue=likelyDataError(row);const notes=[...(dataIssue?[{kind:"data" as const,label:"Check: likely data error",detail:"This move is probably not real: "+dataIssue+"."}]:[]),...(fade?[fade]:[]),...riskNotes(row.facts?.risk,row.facts?.sharesOutstanding?.status==="ok"?row.facts.sharesOutstanding.value:null,marketCap(row))];
-            return notes.length?<RiskCell notes={notes} seed={index}/>:row.facts?.risk?<span className="muted">None found</span>:"—";})()}</td><td className="whitespace-nowrap text-right tabular-nums" title={factProvenance(row.facts?.relativeVolume)} data-tone={rvol(row)!==null&&rvol(row)!>=3?"positive":undefined}>{rvol(row)===null?"—":rvol(row)!.toFixed(rvol(row)!<10?1:0)+"×"}</td>
-          <td className="whitespace-nowrap tabular-nums" title={row.facts?.sharesOutstanding?.status==="ok"?formatFact(row.facts.sharesOutstanding)+" · "+factProvenance(row.facts.sharesOutstanding):undefined}>{(()=>{const cap=marketCap(row);return cap===null?"—":<>{shortMoney(cap)}<small className="muted block">{sizeWord(cap)}</small></>;})()}</td></>}
-          {feed==="IEX"&&<><td className="whitespace-nowrap text-right tabular-nums">{row.volume===null?"N/A":compact(row.volume)}</td>
-          <td className="whitespace-nowrap text-right tabular-nums" title={row.turnover===null?undefined:format(row.turnover)}>{row.turnover===null?"N/A":shortMoney(row.turnover)}</td></>}
+          <td className="whitespace-nowrap tabular-nums" title={(factProvenance(row.facts?.relativeVolume)||"")+(feed==="IEX"&&row.turnover!==null?" · IEX turnover "+shortMoney(row.turnover):"")} data-tone={rv!==null&&rv>=3?"positive":undefined}>{rv===null?"—":<span className="vol-cell"><span className="vol-bar" aria-hidden="true"><i style={{width:Math.min(100,rv/30*100)+"%"}}/></span><b>{rv.toFixed(rv<10?1:0)+"×"}</b></span>}</td>
+          <td className="mover-risks">{(()=>{const fade=jumpFadeNote(move,normalDollars(row),cap);const dataIssue=likelyDataError(row);const notes=[...(dataIssue?[{kind:"data" as const,label:"Check: likely data error",detail:"This move is probably not real: "+dataIssue+"."}]:[]),...(fade?[fade]:[]),...riskNotes(row.facts?.risk,row.facts?.sharesOutstanding?.status==="ok"?row.facts.sharesOutstanding.value:null,cap)];
+            return notes.length?<RiskCell notes={notes} seed={index}/>:row.facts?.risk?<span className="muted">No warnings found</span>:"—";})()}</td></>}
           {onSelect&&<td><button type="button" className="mover-table-star" aria-pressed={savedSymbols.includes(row.symbol)} aria-label={(savedSymbols.includes(row.symbol)?"Remove ":"Add ")+row.symbol+(savedSymbols.includes(row.symbol)?" from":" to")+" watchlist"} onClick={async()=>setWatchlistMessage(await toggleWatchlist(row.symbol))}>{savedSymbols.includes(row.symbol)?"★":"☆"}</button></td>}
         </tr>;})}</tbody>
       </table>
