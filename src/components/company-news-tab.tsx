@@ -48,7 +48,6 @@ export function CompanyNewsTab({symbol}:{symbol:string}){
  const active=result?.symbol===symbol?result:null;
  const data=active?.data;
  return <section id="news" className="radar-overview-section company-news" aria-label={symbol+" news"}>
-  <h2>{symbol} news</h2>
   {!active?<p className="muted" role="status">Loading company news…</p>:!data?<p className="muted" role="status">Company news unavailable.</p>:<CompanyNewsContent data={data}/>}
  </section>;
 }
