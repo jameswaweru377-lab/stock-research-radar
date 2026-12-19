@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeSplits, splitAgo, splitMeaning } from "./split-notes";
+import { barDay, placeSplits, splitAgo, splitMeaning } from "./split-notes";
 import type { SplitEvent } from "../lib/market/split-history";
 
 const nvda: SplitEvent[] = [
@@ -29,6 +29,11 @@ describe("split tags", () => {
   });
   it("leaves out splits outside the drawn period", () => {
     expect(placeSplits(nvda, ["2025-01-02", "2025-01-03"], [140, 141])).toEqual([]);
+  });
+  it("reads midnight-UTC daily bars as their own trading day", () => {
+    expect(barDay("2024-06-10T00:00:00Z")).toBe("2024-06-10");
+    expect(barDay("2024-06-10T04:00:00Z")).toBe("2024-06-10");
+    expect(barDay("2024-06-10")).toBe("2024-06-10");
   });
   it("says how long ago in plain words", () => {
     expect(splitAgo("2026-12-14", "2026-12-19")).toBe("5 days ago");
