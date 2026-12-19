@@ -6,7 +6,7 @@
 .heroText h1 { color:inherit; font-size:clamp(34px,4vw,64px); }
 .heroText p { margin:0; max-width:32em; font-size:clamp(16px,1.35vw,19px); line-height:1.5; opacity:.92; text-wrap:pretty; }
 .heroLine { margin-top:auto; padding-top:16px; }
-.heroScene { position:relative; flex:1.25 1 340px; min-width:0; min-height:280px; display:flex; }
+.heroScene { position:relative; overflow:hidden; flex:1.25 1 340px; min-width:0; min-height:280px; display:flex; }
 .breadthTitle { margin:0; font-size:20px; line-height:26px; font-weight:700; }
 .breadth { display:flex; gap:3px; height:14px; margin-top:12px; overflow:hidden; border-radius:7px; }
 .breadth i { flex-basis:0; background:#b7a66b; } .breadth i[data-move="advancing"] { background:#0a7a43; } .breadth i[data-move="declining"] { background:#c4202e; }
