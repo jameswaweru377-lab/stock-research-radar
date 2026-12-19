@@ -47,7 +47,7 @@ export function StrongRisingList({file}:{file:StrongRisingFile|null}){
    <p className="d-note" role="note" style={{padding:"12px 16px"}}><b>Bumpy ride.</b> {strongRisingNote}</p>
    {file&&file.rows.length?<Table rows={file.rows} label="Strong and rising table"/>
     :<p className="muted p-4 text-sm">{file?"No company passes every check today.":"The list is being prepared. It is built after each trading day."}</p>}
-   <p className="d-note" style={{padding:"12px 16px"}}>Up over 1, 3, 6 (10%+) and 12 months (25%+), above the 200-day average, within 15% of the 1-year high, profitable, sales up 10%+ and profit up on a year earlier. Ordered by 3-, 6- and 12-month gains and sales and profit growth.{file?" "+file.passed+" of "+file.evaluated.toLocaleString("en-US")+" liquid US stocks worth $300M+ pass · close of "+day(file.session)+".":""}</p>
+   <p className="d-note" style={{padding:"12px 16px"}}>Up over 1, 3, 6 (10%+) and 12 months (25%+), above the 200-day average, within 15% of the 1-year high, profitable, sales up 10%+ and profit up on a year earlier. Ordered by 3-, 6- and 12-month gains and sales and profit growth. The score out of 100 only compares the companies that passed with each other.{file?" "+file.passed+" of "+file.evaluated.toLocaleString("en-US")+" liquid US stocks worth $300M+ pass · close of "+day(file.session)+".":""}</p>
   </section>
   {file&&file.tiny.length>0&&<section className="rk-panel" aria-label="Tiny fast risers watch list" style={{marginTop:24}}>
    <header style={{padding:"12px 16px"}}><h2 className="d-h2">Tiny fast risers: watch list only</h2>

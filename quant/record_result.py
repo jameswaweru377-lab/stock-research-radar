@@ -17,30 +17,43 @@ def num(x):
     return f"{abs(x):.1f}".replace("-", "") if x is not None else "?"
 
 
+MIN_T_MONTHS = 24  # below this a t value looks like proof and is not
+
+
+HOLD_DAYS = {"drift": 20, "highs": 20, "insider": 60}
+
+
 def t_text(t):
     return "?" if t is None else (f"−{abs(t):.1f}" if t < 0 else f"{t:.1f}")
 
 
-def part(period, things, bench):
+def part(period, things, bench, days=None):
+    """days: holding period of an event test (excess is after costs); None: a monthly list before costs."""
     m = period["monthly"]
     if m["mean"] is None:
         return "too few months to measure"
     side = "ahead of" if m["mean"] > 0 else "behind"
-    return f"{side} {bench} by about {num(m['mean'] * 100)}% a month (t {t_text(m['t'])}, before costs)"
+    if days:
+        span, note = f"over {days} trading days", f"t {t_text(m['t'])}, after costs"
+    else:
+        sure = f"t {t_text(m['t'])}" if period.get("n", MIN_T_MONTHS) >= MIN_T_MONTHS else "too few months to judge how sure"
+        span, note = "a month", f"{sure}, before costs"
+    return f"{side} {bench} by about {num(m['mean'] * 100)}% {span} ({note})"
 
 
 def card(test, report):
     name, things, bench, nxt = TESTS[test]
+    days = HOLD_DAYS[test]
     s, status = report["summary"], report["status"]
     t, f = s["test"], s["forward"]
-    result = (f"Run on {report['run_date']}. 2022–2025: {t['events']:,} {things}, {part(t, things, bench)}. "
-              f"Since Jan 2026 ({f['months']} months, {f['events']:,} {things}): {part(f, things, bench)}. {VERDICT[status]}")
+    result = (f"Run on {report['run_date']}. 2022–2025: {t['events']:,} {things}, {part(t, things, bench, days)}. "
+              f"Since Jan 2026 ({f['months']} months, {f['events']:,} {things}): {part(f, things, bench, days)}. {VERDICT[status]}")
     ft, tt = f["monthly"]["t"], t["monthly"]["t"]
     return name, {"result": result, "verdict": status, "sure": f"{SURE[status]} (t {t_text(tt)} in test, {t_text(ft)} forward)", "next": nxt, "recordedAt": report["run_date"]}
 
 
 def calm_part(g):
-    return f"{part({'monthly': g}, '', 'the average stock')} over {g['n']} months"
+    return f"{part({'monthly': g, 'n': g['n']}, '', 'the average stock')} over {g['n']} months"
 
 
 def calm_card(report):
@@ -48,7 +61,7 @@ def calm_card(report):
     verdict = VERDICT[status] if status != "none" else "The top 10% did not beat the average stock in both kinds of market in the test years, so there is no edge shown."
     result = (f"Run on {report['run_date']}. Calm months, 2021–2025: {calm_part(gr['test']['calm'])}. Stressed months: {calm_part(gr['test']['stressed'])}. "
               f"Since Dec 2025, calm: {calm_part(gr['forward']['calm'])}; stressed: {calm_part(gr['forward']['stressed'])}. {verdict}")
-    t = lambda p, g: t_text(gr[p][g]["t"])
+    t = lambda p, g: t_text(gr[p][g]["t"]) if gr[p][g]["n"] >= MIN_T_MONTHS else "too few months"
     sure = f"{SURE[status]} (test t {t('test','calm')} calm, {t('test','stressed')} stressed)"
     return "Ranked in calm and stressed markets", {"result": result, "verdict": status, "sure": sure, "next": "Monthly on the 9th; only new months are added.", "recordedAt": report["run_date"]}
 

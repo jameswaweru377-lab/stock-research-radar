@@ -47,6 +47,6 @@ export function SiteShell({children}:{children:React.ReactNode}) {
     <a className="radar-skip-link" href="#content">Skip to content</a>
     <SiteHeader/>
     <main id="content" tabIndex={-1} className="d-wrap d-main radar-main"><WorkspaceFrame>{children}</WorkspaceFrame></main>
-    <footer className="d-wrap d-foot"><span>Research only. Nothing here places a real order.</span><span className="d-foot-currency"><CurrencySelector segmented/></span><Link href="/data-coverage">Where the data comes from</Link></footer>
+    <footer className="d-wrap d-foot"><span>Research only. Nothing here places a real order.</span><span className="d-foot-currency"><CurrencySelector segmented/></span><a href="https://www.exchangerate-api.com" rel="noreferrer">Rates By Exchange Rate API</a><Link href="/data-coverage">Where the data comes from</Link></footer>
   </div>;
 }

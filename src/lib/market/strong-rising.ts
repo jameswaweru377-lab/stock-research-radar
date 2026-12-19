@@ -68,4 +68,4 @@ export function strongRisingReason(r:Pick<StrongRisingRow,"r12"|"revenueGrowth"|
 /** Shown under the list: what the test found, including the risk. */
 export const strongRisingNote="Tested on 10 years of past prices after trading costs: the top 20 gained 81% in 2022–25 against 52% for the S&P 500, "
  +"but over Dec 2025 – Oct 2026 it gained 6% against 8% and at one point was down 33%. A list to browse for ideas, not a buy signal; "
- +"stocks that have risen fast can fall fast.";
+ +"stocks that have risen fast can fall fast. In 2017–2021 it lagged the S&P 500, and neither edge is statistically sure.";
