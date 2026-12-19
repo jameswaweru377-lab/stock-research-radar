@@ -78,8 +78,11 @@ async function finish(result: StudioSnapshot): Promise<StudioSnapshot> {
 
 export async function getStudioSnapshot(): Promise<StudioSnapshot> { return finish(await rawSnapshot()); }
 /** Builds and checks the snapshot (about a minute, including the slow peer check) and saves the finished copy. Run by the 15-minute cron. */
+let building: Promise<StudioSnapshot> | undefined;
 export async function refreshStudioSnapshot(bucket = archiveBucket()): Promise<StudioSnapshot> {
-  const done = await finish(await rawSnapshot());
+  // Build directly: the Next cache above can hand back an older copy while it revalidates, which would be saved again unchanged.
+  if (!building) building = buildSnapshot().finally(() => { building = undefined; });
+  const done = await finish(await building);
   if (bucket) await saveLatest(bucket, done).catch(() => null);
   return done;
 }
