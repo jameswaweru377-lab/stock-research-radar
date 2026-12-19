@@ -192,6 +192,9 @@ describe("every symbol link and reviewed chart exception",()=>{
   "src/components/strong-but-down.tsx": [
     "/stocks/"
   ],
+  "src/components/strong-rising.tsx": [
+    "/stocks/"
+  ],
   "src/components/stock-tile.tsx": [
     "/stocks/"
   ],
