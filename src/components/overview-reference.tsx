@@ -52,7 +52,7 @@ function Hero({ now, spy, breadth }: { now: Date; spy: Session; breadth?: Market
       <p>It is {time(now, "Africa/Nairobi")} in Nairobi and {time(now, "America/New_York")} in New York{detail ? ", " + detail : ""}. {marketSentence(spy, breadth)}</p>
       <div className={styles.heroLine}><SessionLine now={now}/><SessionCountdown now={now}/></div>
     </div>
-    <div className={styles.heroScene}><TwoCities now={now}/></div>
+    <div className={styles.heroScene}><TwoCities now={now}/><span className={styles.cityTag}>Nairobi {time(now, "Africa/Nairobi")}</span><span className={styles.cityTag} data-side="right">New York {time(now, "America/New_York")}</span></div>
   </section>;
 }
 
