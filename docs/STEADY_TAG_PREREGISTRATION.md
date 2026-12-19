@@ -45,3 +45,19 @@ A size line passes when all three hold:
 Reported for information only, never used to decide: the development months (from 2017-07, the first month with
 enough price history), the forward months (2025-12 onward), how many listed companies are Steady on average, and
 how many of the top 20.
+
+## Result (run 50476277877, 19 Dec 2026, 22 minutes)
+
+**Neither size line passed, so no tag.** Listed Ranked companies, Steady against the others:
+
+| | Worst fall in next 6 months | Share with a 20%+ fall | Next-month return |
+|---|---|---|---|
+| $5B, 2022-25 | -9.7% vs -11.9% | 16% vs 22% | +0.15% vs +0.63% |
+| $10B, 2022-25 | -9.3% vs -11.8% | 14% vs 21% | +0.12% vs +0.60% |
+| $10B, 2017-21 (info) | -8.9% vs -10.8% | 13% vs 20% | +0.94% vs +1.35% |
+| $10B, Dec 2025 on (info) | -12.2% vs -11.9% | 22% vs 23% | +1.18% vs +1.35% |
+
+Steady companies were a little calmer (about 2 to 2.5 points smaller worst fall, missing the 3-point bar) and had
+fewer big falls, but earned clearly less: about 0.5 points a month in 2022-25, more than the 0.25 allowed. In the
+forward months they were no calmer at all. On 2026-10 the rule would have tagged 137 ($10B) or 185 ($5B) of 861
+listed companies, 9 or 11 of the top 20.
