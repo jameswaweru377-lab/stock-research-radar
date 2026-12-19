@@ -18,3 +18,7 @@
 @theme {
   --font-sans: "Schibsted Grotesk", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
+
+/* Titles: the heavy, tightly set look of the Tonight's race design, on every H1, H2 and H3. Sizes stay as each page set them. */
+:is(h1,h2,h3):not(.sr-only):not(.t-a):not(.t-b):not(.t-c) { font-weight:800; letter-spacing:-.03em; }
+h1:not(.sr-only):not(.t-a):not(.t-b):not(.t-c) { font-weight:900; }
