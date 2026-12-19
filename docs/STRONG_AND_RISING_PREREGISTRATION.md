@@ -62,3 +62,25 @@ tiny watch list's average count and average next-month return.
 Some delisted stocks are missing from Alpaca's list, dividends are in the adjusted prices but not paid separately,
 the forward period is short (11 months) so its result is wide, and the 52-week high and 200-day average are
 read from month-end closes, which is coarser than the site's daily figures.
+
+## Result (run once, 19 Dec 2026, workflow run 50463561550, 27 minutes) — PASS by the rule, with warnings
+
+Top 20, after costs, vs SPY bought and held (same run for every list):
+
+| Way to hold | List | 2017–21 net / SPY | **2022–25 net / SPY** | **Dec 2025–Oct 2026 net / SPY** | Largest fall 2022–25 / forward | Swaps a month |
+|---|---|---|---|---|---|---|
+| **Buffer** | **Strong and rising** | +80% / +131% | **+81% / +52%** | **+6% / +8%** | −24% / −33% | 10–11 |
+| Buffer | Rising steadily (monthly stand-in) | +70% / +131% | +78% / +52% | 0% / +8% | −20% / −33% | 6–8 |
+| Buffer | Ranked v3 | +109% / +127% | +56% / +52% | +34% / +8% | −23% / −9% | 3 |
+| Monthly | Strong and rising | +90% / +131% | +93% / +52% | +13% / +8% | −25% / −33% | 12 |
+
+Decision checks (buffer): beats SPY on average 2022–25 (+0.55%/month, t 0.69) ✓; beats SPY on average in the forward
+months (+0.60%/month, t 0.20) ✓; beats the Rising steadily stand-in in both (+1.53% vs +1.50% and +1.40% vs +0.83% a
+month) ✓; largest fall 2022–25 −24% vs SPY −24% (limit −34%) ✓. **The rule is met.**
+
+Warnings, reported as they are: in the forward months the list's monthly average beat SPY but its total did not
+(+6% vs +8%), because it fell 33% at one point while SPY fell 6%. It lagged SPY badly in 2017–21. Neither edge is
+statistically sure. It trades about half the list every month. On average 69 stocks passed in 2022–25 (4 months
+under 20) and 87 in the forward months. The tiny fast risers watch list (about 8 names a month) lost money before
+costs in 2022–25 (−16%) and in the forward months (−19%); 9–14% of its names fell 20% or more the next month.
+Ranked v3 did better and fell far less in the forward months.
