@@ -7,7 +7,7 @@ import {LoadingSkeleton} from "./loading-skeleton";
 import { useReady } from "./use-ready";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {formatFact,factProvenance} from "../lib/facts/format";
-import {jumpFadeNote,riskNotes} from "../lib/facts/mover-risk";
+import {jumpFadeNote,riskNotes,type RiskNote} from "../lib/facts/mover-risk";
 import {useSessionQuoteReading} from "./use-session-quotes";
 import {useWhyScan,type WhyTag} from "./use-why-scan";
 import {isMultipliedFund} from "../lib/market/multiplied-fund";
@@ -132,13 +132,29 @@ function FlashOnChange({value}:{value:number}){
 }
 /** 3 = most serious (deep red) … 1 = a caution (yellow). */
 const riskLevel=(kind:string)=>kind==="data"||kind==="delisting"?3:kind==="reverse-split"||kind==="sale"||kind==="few-shares"||kind==="loss"?2:1;
+/** One risk note at a time, so rows keep their height. It changes every 20 seconds (a click moves on at once); the full sentence is the hover text and every note stays in the page for screen readers. */
+function RiskCell({notes,seed}:{notes:RiskNote[];seed:number}){
+  const [tick,setTick]=useState(0);
+  useEffect(()=>{
+    if(notes.length<2||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    const t=window.setInterval(()=>setTick(n=>n+1),20000);return()=>window.clearInterval(t);
+  },[notes.length]);
+  if(!notes.length)return null;
+  const at=(tick+seed)%notes.length,n=notes[at],text=n.label+". "+n.detail;
+  const inner=<><span className="risk-icon" data-level={riskLevel(n.kind)} aria-hidden="true">⚠</span><span className="risk-label">{n.label}</span>{notes.length>1&&<span className="risk-count">{at+1} of {notes.length}</span>}</>;
+  return <>
+    {n.url?<a className="risk-pill" href={n.url} target="_blank" rel="noopener noreferrer" title={text}>{inner}</a>
+      :<button type="button" className="risk-pill" title={text} onClick={()=>setTick(t=>t+1)}>{inner}</button>}
+    <span className="sr-only">{notes.map(x=>x.label+". "+x.detail).join(" ")}</span>
+  </>;
+}
 export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selectedSymbol, onSelect, spyChange, whyTags }: { whyTags?: Record<string,WhyTag>; spyChange?: number | null; title: string; rows: MarketMover[]; feed: "IEX" | "SIP"; windowAsOf?: string; windowFeed?: string; selectedSymbol?: string; onSelect?: (symbol:string)=>void }) {
   const { format, currency, rate } = useCurrency();
   const { shapes, waiting: shapesWaiting } = useMoveShapesReading();
   const savedSymbols=useWatchlist();
   const [watchlistMessage,setWatchlistMessage]=useState("");
   const shortMoney=(value:number)=>currency!=="KES"?"$"+compact(value):rate?"KSh "+compact(value*rate.rate):format(value);
-  const visibleWindows = moverWindows.filter(([minutes]) => ![5, 30, 60].includes(minutes));
+  const visibleWindows = moverWindows.filter(([minutes]) => [1, 5, 15, 45].includes(minutes));
   // Filings and news are often not there yet: those two columns appear only once they have something to show.
   const showFacts=!!onSelect||rows.some(row=>row.facts);
   const [sort,setSort]=useState<{key:SortKey;dir:"asc"|"desc"}|null>(null);
@@ -158,15 +174,15 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
     {shapesWaiting&&rows.length>0&&<p className="muted text-xs mover-shape-wait" role="status" style={{margin:0,padding:"6px 16px"}}>Steady / Choppy / Spike / Faded tags start about 45 minutes after the open: they need 30 minutes of trading and the data is 15 minutes delayed.</p>}
     {rows.length ? <div className="studio-scroll" role="region" aria-label={title + " table"} tabIndex={0}>
       <table className="data-table market-movers-table text-xs">
-        <thead><tr><th scope="col">#</th>{header("symbol","Company")}{header("price","Price")}{header("move","Move","","Session change from the ranking feed’s previous close")}
+        <thead><tr>{header("symbol","Company")}{header("price","Price")}{header("move","Move","","Session change from the ranking feed’s previous close")}
           {visibleWindows.map(([minutes,label])=><Fragment key={minutes}>{header(minutes,label,"text-right")}</Fragment>)}
-          {feed==="IEX"&&<>{header("volume","Vol.","text-right","Shares traded on IEX only")}{header("turnover","Turnover","text-right")}</>}{showFacts&&<>{header("rvol","Vol. vs normal","text-right","Today's volume compared with the usual volume by this time of day")}{header("size","Size","","Company value: price × shares reported to the SEC (estimate)")}<th scope="col" title="SEC filings since the previous trading day, and today's news">Why</th><th scope="col" title="Warnings from SEC filings and corporate actions. Notes, not advice.">Risks</th></>}{onSelect&&<th scope="col"><span className="sr-only">Watchlist</span></th>}</tr></thead>
+          {showFacts&&<><th scope="col" title="SEC filings since the previous trading day, and today's news">Why</th><th scope="col" title="Warnings from SEC filings and corporate actions. Notes, not advice.">Risks</th>{header("rvol","Vol. vs normal","text-right","Today's volume compared with the usual volume by this time of day")}{header("size","Size","","Company value: price × shares reported to the SEC (estimate)")}</>}
+          {feed==="IEX"&&<>{header("volume","Vol.","text-right","Shares traded on IEX only")}{header("turnover","Turnover","text-right")}</>}{onSelect&&<th scope="col"><span className="sr-only">Watchlist</span></th>}</tr></thead>
         <tbody>{sorted.map((row, index) => {
           const move=Number.isFinite(row.percentChange)?row.percentChange:null;
           const observationAt=row.observationAt;
           return <tr key={row.symbol} data-selected={selectedSymbol===row.symbol||undefined} data-vs-market={move===null||spyChange==null||!Number.isFinite(spyChange)?undefined:(move-spyChange).toFixed(2)}>
-          <td className="muted tabular-nums" title={row.providerRank? "Provider overall rank "+row.providerRank:undefined}>{(title === "Extended-hours movers" || title === "After-hours movers" || /\)$/.test(title)) ? index + 1 : row.providerRank ?? index + 1}</td>
-          <th scope="row" className="min-w-0"><div className="mover-row-identity">
+          <th scope="row" className="min-w-0"><div className="mover-row-identity"><span className="muted tabular-nums mover-rank" title={row.providerRank?"Provider overall rank "+row.providerRank:undefined}>{(title === "Extended-hours movers" || title === "After-hours movers" || /\)$/.test(title)) ? index + 1 : row.providerRank ?? index + 1}</span>
             <Link href={`/stocks/${encodeURIComponent(row.symbol)}`} title={row.name} className="flex items-center gap-2 no-underline hover:underline">
               <CompanyLogo symbol={row.symbol} size={21}/>
               <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}{shapes[row.symbol]&&<span className="steady-score shape-box ml-1" data-kind={shapes[row.symbol].kind} title={shapes[row.symbol].note}><small>{shapes[row.symbol].label}</small></span>}</span></span>
@@ -179,13 +195,12 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
             const move = row.windowMoves?.[minutes];
             return <td key={minutes} className="text-right tabular-nums whitespace-nowrap" data-tone={move===undefined||move===0?undefined:move>0?"positive":"negative"}>{move===undefined?"—":formatSessionChange(move)}</td>;
           })}
+          {showFacts&&<><td className="mover-why">{whyCell(row,whyTags?.[row.symbol])}</td>
+          <td className="mover-risks">{(()=>{const fade=jumpFadeNote(move,normalDollars(row),marketCap(row));const dataIssue=likelyDataError(row);const notes=[...(dataIssue?[{kind:"data" as const,label:"Check: likely data error",detail:"This move is probably not real: "+dataIssue+"."}]:[]),...(fade?[fade]:[]),...riskNotes(row.facts?.risk,row.facts?.sharesOutstanding?.status==="ok"?row.facts.sharesOutstanding.value:null,marketCap(row))];
+            return notes.length?<RiskCell notes={notes} seed={index}/>:row.facts?.risk?<span className="muted">None found</span>:"—";})()}</td><td className="whitespace-nowrap text-right tabular-nums" title={factProvenance(row.facts?.relativeVolume)} data-tone={rvol(row)!==null&&rvol(row)!>=3?"positive":undefined}>{rvol(row)===null?"—":rvol(row)!.toFixed(rvol(row)!<10?1:0)+"×"}</td>
+          <td className="whitespace-nowrap tabular-nums" title={row.facts?.sharesOutstanding?.status==="ok"?formatFact(row.facts.sharesOutstanding)+" · "+factProvenance(row.facts.sharesOutstanding):undefined}>{(()=>{const cap=marketCap(row);return cap===null?"—":<>{shortMoney(cap)}<small className="muted block">{sizeWord(cap)}</small></>;})()}</td></>}
           {feed==="IEX"&&<><td className="whitespace-nowrap text-right tabular-nums">{row.volume===null?"N/A":compact(row.volume)}</td>
           <td className="whitespace-nowrap text-right tabular-nums" title={row.turnover===null?undefined:format(row.turnover)}>{row.turnover===null?"N/A":shortMoney(row.turnover)}</td></>}
-          {showFacts&&<><td className="whitespace-nowrap text-right tabular-nums" title={factProvenance(row.facts?.relativeVolume)} data-tone={rvol(row)!==null&&rvol(row)!>=3?"positive":undefined}>{rvol(row)===null?"—":rvol(row)!.toFixed(rvol(row)!<10?1:0)+"×"}</td>
-          <td className="whitespace-nowrap tabular-nums" title={row.facts?.sharesOutstanding?.status==="ok"?formatFact(row.facts.sharesOutstanding)+" · "+factProvenance(row.facts.sharesOutstanding):undefined}>{(()=>{const cap=marketCap(row);return cap===null?"—":<>{shortMoney(cap)}<small className="muted block">{sizeWord(cap)}</small></>;})()}</td>
-          <td className="mover-why">{whyCell(row,whyTags?.[row.symbol])}</td>
-          <td className="mover-risks">{(()=>{const fade=jumpFadeNote(move,normalDollars(row),marketCap(row));const dataIssue=likelyDataError(row);const notes=[...(dataIssue?[{kind:"data" as const,label:"Check: likely data error",detail:"This move is probably not real: "+dataIssue+"."}]:[]),...(fade?[fade]:[]),...riskNotes(row.facts?.risk,row.facts?.sharesOutstanding?.status==="ok"?row.facts.sharesOutstanding.value:null,marketCap(row))];
-            return notes.length?notes.map(n=>{const level=riskLevel(n.kind),text=n.label+". "+n.detail;return n.url?<a key={n.kind} className="risk-icon" data-level={level} href={n.url} target="_blank" rel="noopener noreferrer" title={text} aria-label={n.label}>⚠</a>:<span key={n.kind} className="risk-icon" data-level={level} title={text} aria-label={n.label}>⚠</span>;}):row.facts?.risk?<span className="muted">None found</span>:"—";})()}</td></>}
           {onSelect&&<td><button type="button" className="mover-table-star" aria-pressed={savedSymbols.includes(row.symbol)} aria-label={(savedSymbols.includes(row.symbol)?"Remove ":"Add ")+row.symbol+(savedSymbols.includes(row.symbol)?" from":" to")+" watchlist"} onClick={async()=>setWatchlistMessage(await toggleWatchlist(row.symbol))}>{savedSymbols.includes(row.symbol)?"★":"☆"}</button></td>}
         </tr>;})}</tbody>
       </table>
