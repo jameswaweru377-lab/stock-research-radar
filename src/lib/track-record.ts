@@ -55,11 +55,20 @@ const baseRows: TrackRecordRow[] = [
     verdict: "queued", sure: "None yet", usedOnSite: "Not used", next: "First scheduled run, then monthly." },
 ];
 
-/** Rows laid over the hand-written ones by quant/record_result.py after each finished workflow run. */
-export const trackRecord: TrackRecordRow[] = baseRows.map((row) => {
-  const { result, verdict, sure, next } = (results as Record<string, Partial<TrackRecordRow>>)[row.name] ?? {};
-  return result && verdict && sure && next ? { ...row, result, verdict, sure, next } : row;
-});
+export type SavedResult = Partial<TrackRecordRow> & { recordedAt?: string };
+const text = (x: unknown, max: number): x is string => typeof x === "string" && x.length > 0 && x.length <= max;
+/** Lays recorded results over the hand-written rows: the committed file plus results published live by finished runs (newer wins). */
+export function withResults(live: Record<string, SavedResult> = {}): TrackRecordRow[] {
+  const saved = results as Record<string, SavedResult>;
+  return baseRows.map((row) => {
+    const a = saved[row.name], b = live[row.name];
+    const pick = b && (!a || (b.recordedAt ?? "") >= (a.recordedAt ?? "")) ? b : a;
+    const { result, verdict, sure, next } = pick ?? {};
+    return text(result, 2000) && typeof verdict === "string" && verdict in verdictLabels && text(sure, 300) && text(next, 300)
+      ? { ...row, result, verdict: verdict as Verdict, sure, next } : row;
+  });
+}
+export const trackRecord: TrackRecordRow[] = withResults();
 
 export const trackRecordNotes = [
   "None of these is a prediction. They describe what a fixed rule did in the past on real US data, including delisted companies.",

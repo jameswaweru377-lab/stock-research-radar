@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { trackRecord, verdictLabels } from "./track-record";
 
 it("every row has a plain verdict and says where it is used", () => {
@@ -26,4 +26,28 @@ it("shows the automatic drift-test result on its card", () => {
   const row = trackRecord.find(r => r.name === "After a big good results day");
   expect(row?.result).toContain("1,446 jumps");
   expect(row?.verdict).toBe("none");
+});
+
+import { withResults, type SavedResult } from "./track-record";
+import { liveResults } from "./track-results-live.server";
+const good: SavedResult = { result: "Live result", verdict: "none", sure: "No edge found", next: "Monthly", recordedAt: "2099-01-01" };
+describe("results published by finished runs", () => {
+  it("show on the card and win over older recorded text", () => {
+    const row = withResults({ "Insider cluster buys": good }).find(r => r.name === "Insider cluster buys")!;
+    expect(row.result).toBe("Live result");
+    expect(row.verdict).toBe("none");
+  });
+  it("lose to a newer committed result, and bad data is ignored", () => {
+    const drift = withResults({ "After a big good results day": { ...good, recordedAt: "2000-01-01" } }).find(r => r.name === "After a big good results day")!;
+    expect(drift.result).not.toBe("Live result");
+    const bad = withResults({ "New 52-week highs": { ...good, verdict: "amazing" as never } }).find(r => r.name === "New 52-week highs")!;
+    expect(bad.verdict).toBe("queued");
+  });
+  it("are read from the research-results branch, and a failed read changes nothing", async () => {
+    const ok = vi.fn(async (url: string) => new Response(JSON.stringify({ [`k${url.slice(-10)}`]: good })));
+    expect(Object.keys(await liveResults(ok as unknown as typeof fetch))).toHaveLength(4);
+    expect(ok.mock.calls[0][0]).toContain("/research-results/cards/");
+    expect(await liveResults((async () => { throw new Error("offline"); }) as unknown as typeof fetch)).toEqual({});
+    expect(await liveResults((async () => new Response("no", { status: 404 })) as unknown as typeof fetch)).toEqual({});
+  });
 });
