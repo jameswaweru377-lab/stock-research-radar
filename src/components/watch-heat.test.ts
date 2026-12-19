@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { treemap } from "../lib/market/market-map";
-import { heatTone, warp } from "./watch-heat";
+import { heatScale, heatTone, warp } from "./watch-heat";
 
 describe("heat map stretch", () => {
   const W = 640, H = 400, boxes = treemap([5, 4, 3, 3, 2, 1], { x: 0, y: 0, w: W, h: H });
@@ -18,11 +18,21 @@ describe("heat map stretch", () => {
 });
 
 describe("heat map colour", () => {
-  it("is green for a rise, red for a fall, grey for no move, and deeper for a bigger move", () => {
-    expect(heatTone(0.5).k).not.toBe(heatTone(4).k);
-    expect(heatTone(0.5).k).toBe("#3f9e63");
-    expect(heatTone(-4).k).toBe("#981f1a");
+  const big = heatScale([90, 10, -4]);
+  it("gives the biggest move on screen the deepest shade and grades the rest smoothly", () => {
+    expect(big).toBe(90);
+    expect(heatTone(90, big).t).toBe(1);
+    expect(heatTone(10, big).t).toBeCloseTo(1 / 3, 2);
+    expect(heatTone(50, big).t).toBeGreaterThan(heatTone(40, big).t);
+  });
+  it("keeps a quiet day pale, and tells rises, falls and no move apart", () => {
+    expect(heatScale([0.4, -0.8])).toBe(3);
+    expect(heatTone(0.8, 3).t).toBeLessThan(0.6);
+    expect(heatTone(2, 3).k).not.toBe(heatTone(-2, 3).k);
     expect(heatTone(0).k).toBe(heatTone(null).k);
-    expect(heatTone(2).k).not.toBe(heatTone(-2).k);
+  });
+  it("gives every stock its own shade when all moved a lot", () => {
+    const scale = heatScale([6, 7, 8]);
+    expect(new Set([6, 7, 8].map(c => heatTone(c, scale).k)).size).toBe(3);
   });
 });
