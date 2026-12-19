@@ -30,6 +30,16 @@ describe("chart-first UI",()=>{
     expect(html.match(/<rect/g)).toHaveLength(4);
     expect(html).not.toContain("<polyline");
   });
+  it("marks a split inside the drawn period and names it",()=>{
+    const html=renderToStaticMarkup(<ChartObservation points={points} candles={bars} symbol="AAPL" period="1m" mode="line" expanded={false} splits={[{date:"2025-11-28",kind:"forward",newRate:10,oldRate:1,label:"10-for-1 split"},{date:"2020-01-02",kind:"reverse",newRate:1,oldRate:10,label:"1-for-10 reverse split"}]}/>);
+    expect(html).toContain('data-split-marker="forward"');
+    expect(html).toContain("10-for-1 split");
+    expect(html).not.toContain("1-for-10 reverse split");
+  });
+  it("says past prices are adjusted for splits",()=>{
+    const html=renderToStaticMarkup(<StockPriceChart symbol="AAPL" reading={{evidence,status:"done"}}/>);
+    expect(html).toContain("Past prices adjusted for splits.");
+  });
   it("does not generate a chart or enable candles without evidence",()=>{
     const html=renderToStaticMarkup(<StockPriceChart symbol="AAPL" reading={{evidence:null,status:"error"}}/>);
     expect(html).toContain("No estimated chart is shown");
