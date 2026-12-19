@@ -1,6 +1,7 @@
 import type {FinnhubRow} from "../studio/finnhub-evidence";
+import {companyKey,type SecIpo} from "../sec/ipo-filings";
 
-export type IpoItem={id:string;symbol:string;name:string;date:string;exchange:string;status:string;shares:number|null;price:string|null;raise:number|null;spac:boolean;upcoming:boolean};
+export type IpoItem={id:string;symbol:string;name:string;date:string;exchange:string;status:string;shares:number|null;price:string|null;raise:number|null;spac:boolean;upcoming:boolean;secUrl?:string};
 const field=(r:FinnhubRow,label:string)=>r.fields.find(f=>f.label===label)?.value??null;
 /** Turns Finnhub IPO rows into list items: today and later first (soonest first), then the last two weeks (newest first). */
 export function ipoItems(rows:FinnhubRow[],today:string):IpoItem[]{
@@ -15,4 +16,19 @@ export function ipoItems(rows:FinnhubRow[],today:string):IpoItem[]{
    raise:shares!=null&&Number.isFinite(high)?shares*high:null,spac:/acquisition|spac|blank check/i.test(name),upcoming:r.date>=today}];
  });
  return items.sort((a,b)=>a.upcoming!==b.upcoming?(a.upcoming?-1:1):a.upcoming?a.date.localeCompare(b.date):b.date.localeCompare(a.date));
+}
+
+/** Adds priced IPOs from SEC final prospectuses. A deal both feeds know is marked priced; one only the SEC knows is added
+ * under its prospectus filing date, which is usually the day after pricing. */
+export function withSecIpos(items:IpoItem[],sec:SecIpo[]):IpoItem[]{
+ const byKey=new Map(items.map(i=>[companyKey(i.name),i]));
+ const out=items.map(i=>({...i}));
+ for(const s of sec){
+  const match=byKey.get(companyKey(s.name));
+  const known=match&&out.find(i=>i.id===match.id);
+  if(known){if(known.status!=="withdrawn"){known.status="priced";known.secUrl=s.url;}continue;}
+  out.push({id:"sec-"+s.cik,symbol:s.symbol??"No ticker yet",name:s.name,date:s.filed,exchange:s.exchange??"US",status:"priced",shares:null,price:null,raise:null,
+   spac:/acquisition|spac|blank check/i.test(s.name),upcoming:false,secUrl:s.url});
+ }
+ return out.sort((a,b)=>a.upcoming!==b.upcoming?(a.upcoming?-1:1):a.upcoming?a.date.localeCompare(b.date):b.date.localeCompare(a.date));
 }
