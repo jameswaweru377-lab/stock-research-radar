@@ -13,7 +13,7 @@
 .chip i { width:10px; height:10px; border-radius:50%; background:#8a8f98; }
 .chipRow[data-state="regular"] .chip i { background:#0a7a43; }
 .chipRow[data-state="pre-market"] .chip i, .chipRow[data-state="after-hours"] .chip i { background:#2448e8; }
-.timer { display:flex; flex-direction:column; gap:2px; margin:0; } .timer b { font-size:clamp(40px,5vw,72px); line-height:1.05; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.02em; } .timer span { font-size:clamp(16px,1.35vw,19px); }
+.timer { display:flex; flex-direction:column; gap:2px; margin:0; } .timer b { font-size:clamp(30px,3.2vw,44px); line-height:1.05; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.02em; } .timer span { font-size:16px; font-weight:600; }
 .session[data-state="closed"] .track i, .session[data-state="overnight"] .track i { opacity:.55; }
 .track b[data-idle] { opacity:.35; }
-.hint { margin:10px 0 0; font-size:13px; opacity:.85; }
+.hint { margin:6px 0 0; font-size:14px; font-weight:600; }
