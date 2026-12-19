@@ -12,7 +12,7 @@ import { TopStoryBody } from "./top-story-card";
 import { SessionLine, isDay, sessionLine } from "./session-line";
 import { SessionChip, SessionHint, SessionTimer } from "./session-countdown";
 import { TwoCities } from "./two-cities";
-import { WatchHeat } from "./watch-heat";
+import { WatchHeat, heatScale } from "./watch-heat";
 import { CompanyLogo } from "./company-logo";
 import { AreaLine } from "./area-line";
 import { newsLine, useWhyScan, type WhyTag } from "./use-why-scan";
@@ -72,7 +72,7 @@ function Watchlist() {
   const gained = moved.filter(symbol => change(symbol) > 0).sort((a, b) => change(b) - change(a)).slice(0, 6);
   const shown = [...lost, ...gained], closes = useCloses(shown), companies = useCompanyNames(shown), tags = useWhyScan(shown, shown);
   const group = (title: string, list: string[], none: string) => <div className={styles.heatGroup}><h3>{title}</h3>
-    {list.length ? <WatchHeat bySize height={410} phoneHeight={410} width={640} stocks={list.map(symbol => ({ symbol, name: companies[symbol]?.name, group: companies[symbol]?.sector ?? undefined, quote: quotes[symbol], closes: closes[symbol], reason: null, label: newsLine(tags[symbol]) ? "News" : null, news: newsLine(tags[symbol]) ? { headline: newsLine(tags[symbol])!, at: tags[symbol]?.at ?? null } : undefined }))}/> : <p className="d-note">{none}</p>}</div>;
+    {list.length ? <WatchHeat bySize scale={heatScale(shown.map(symbol => quotes[symbol]?.changePercent))} height={410} phoneHeight={410} width={640} stocks={list.map(symbol => ({ symbol, name: companies[symbol]?.name, group: companies[symbol]?.sector ?? undefined, quote: quotes[symbol], closes: closes[symbol], reason: null, label: newsLine(tags[symbol]) ? "News" : null, news: newsLine(tags[symbol]) ? { headline: newsLine(tags[symbol])!, at: tags[symbol]?.at ?? null } : undefined }))}/> : <p className="d-note">{none}</p>}</div>;
   return <section className="d-col" aria-labelledby="home-watchlist">
     <div className="d-between"><h2 id="home-watchlist" className="d-h2">Your watchlist</h2><Link className="d-link" href="/watchlist">{symbols.length > 8 ? `See all ${symbols.length}` : "Open watchlist"}</Link></div>
     {symbols.length ? <div className={styles.heatPair}>{group("Lost most", lost, "None of your saved stocks is down.")}{group("Gained most", gained, "None of your saved stocks is up.")}</div>

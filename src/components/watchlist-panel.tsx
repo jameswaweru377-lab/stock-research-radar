@@ -10,7 +10,7 @@ import { shortCompanyName } from "../lib/market/company-name";
 import type { SessionQuote } from "../lib/market/session-quote";
 import { CompanyLogo } from "./company-logo";
 import { useCurrency } from "./currency";
-import { WatchHeat } from "./watch-heat";
+import { WatchHeat, heatScale } from "./watch-heat";
 import { useCloses } from "./use-closes";
 import { useCompanyNames } from "./use-company-names";
 import { useSessionQuoteReading } from "./use-session-quotes";
@@ -77,7 +77,7 @@ export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
         <Link href="/screener" className="d-btn">+ Add a stock</Link>
       </header>
       <div className="d-col" style={{ gap: 20 }}>{([["Gained", gainedSide, gainShare], ["Lost", lostSide, 1 - gainShare]] as const).filter(([, list]) => list.length).map(([title, list, part]) => <div key={title} className="d-col" style={{ gap: 10 }}>
-        <h2 className="d-h2">{title}</h2><WatchHeat bySize share={lostSide.length && gainedSide.length ? part : 1} ariaLabel={"Saved stocks that " + title.toLowerCase()} stocks={list}/></div>)}</div>
+        <h2 className="d-h2">{title}</h2><WatchHeat bySize share={lostSide.length && gainedSide.length ? part : 1} ariaLabel={"Saved stocks that " + title.toLowerCase()} stocks={list} scale={heatScale(heatStocks.map(move))}/></div>)}</div>
     </div>
     <div className="watch-lower"><Alerts alerts={alerts} quotes={quotes} names={symbol => { const full = name(symbol); return full ? shortCompanyName(full) : symbol; }}/><Spread symbols={symbols} group={group}/></div>
   </div>;
