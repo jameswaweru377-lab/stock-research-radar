@@ -132,13 +132,18 @@ function useIpoItems(today: string) {
 function ComingUp({ now, items }: { now: Date; items: CalendarItem[] }) {
   const today = newYorkDay(now), ipos = useIpoItems(today);
   const events = [...items, ...ipos].filter(item => item.day >= today && (!item.at || Date.parse(item.at) >= now.valueOf())).sort((a, b) => a.day.localeCompare(b.day)).slice(0, 5);
+  // The results calendar often gives only the ticker, so show the company's name where we know it.
+  const companies = useCompanyNames(events.flatMap(event => event.symbol ? [event.symbol] : []));
+  const title = (event: CalendarItem) => event.symbol && event.title === event.symbol && companies[event.symbol]?.name ? shortCompanyName(companies[event.symbol]!.name!) : event.title;
   return <section className="d-col" aria-labelledby="home-events">
     <div className="d-between"><h2 id="home-events" className="d-h2">Coming up</h2><Link className="d-link" href="/calendar">Calendar</Link></div>
     {events.length ? events.map(event => { const body = <>
       <time dateTime={event.day} data-kind={event.kind}><b>{tileDay(event.day, { day: "numeric" })}</b>{tileDay(event.day, { month: "short" })}</time>
-      <div><p>{event.title}</p><p>{event.day === today ? "Today" : tileDay(event.day, { weekday: "long" })}{event.type === "economy" ? " at " : ", "}{event.detail}</p></div></>;
-      return event.href?.startsWith("/") ? <Link key={event.type + event.title + event.day} className="d-when" href={event.href} prefetch={false}>{body}</Link>
-        : <a key={event.type + event.title + event.day} className="d-when" href={event.href} target="_blank" rel="noreferrer" title={`Official schedule checked ${scheduleChecked}`}>{body}</a>; })
+      <div><p>{title(event)}</p><p>{event.day === today ? "Today" : tileDay(event.day, { weekday: "long" })}{event.type === "economy" ? " at " : ", "}{event.detail}</p></div></>;
+      const key = event.type + event.title + event.day;
+      return event.href?.startsWith("/") ? <Link key={key} className="d-when" href={event.href} prefetch={false}>{body}</Link>
+        : event.href ? <a key={key} className="d-when" href={event.href} target="_blank" rel="noreferrer" title={`Official schedule checked ${scheduleChecked}`}>{body}</a>
+        : <div key={key} className="d-when">{body}</div>; })
       : <p className="d-note">Nothing is on the calendar for the next 45 days.</p>}
     {events.some(event => event.type === "company") && <p className="d-note">Results dates are estimates until the company confirms them.</p>}
   </section>;
