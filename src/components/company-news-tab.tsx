@@ -1,12 +1,39 @@
 "use client";
-import {useEffect,useState} from "react";
+import * as React from "react";
 import type {CompanyNewsFeed,CompanyNewsResult} from "../lib/studio/company-news";
+const {useEffect,useState}=React;
 
 const dateTime=new Intl.DateTimeFormat("en-KE",{timeZone:"Africa/Nairobi",dateStyle:"medium",timeStyle:"short"});
+const dayFormat=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",day:"numeric",month:"long",year:"numeric"});
+const timeFormat=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const statusLabel:Record<CompanyNewsFeed["status"],string>={ok:"Available",partial:"Partial coverage",empty:"No recent headlines",unavailable:"Unavailable",denied:"Access denied",quota:"Quota unavailable",disabled:"Disabled",stale:"Stale"};
 const date=(value:string)=>dateTime.format(new Date(value))+" EAT";
 function FeedStatus({name,feed}:{name:string;feed:CompanyNewsFeed}){
  return <small className="muted">{name}: {statusLabel[feed.status]}{feed.retrievedAt&&Number.isFinite(Date.parse(feed.retrievedAt))?" · Checked "+date(feed.retrievedAt):""}</small>;
+}
+export function CompanyNewsContent({data}:{data:CompanyNewsResult}){
+ const {items}=data;
+ const limited=[data.alpaca,data.finnhub].some(feed=>feed.status!=="ok"&&feed.status!=="empty");
+ return <>
+  {items.length?<div className="company-news-list">{items.map((item,i)=>{
+   const day=dayFormat.format(new Date(item.publishedAt));
+   const startsDay=i===0||day!==dayFormat.format(new Date(items[i-1].publishedAt));
+   return <React.Fragment key={item.publishedAt+":"+i}>
+    {startsDay&&<h3 className="company-news-day">{day}</h3>}
+    <article className="company-news-item" data-latest={i===0?"true":undefined}>
+     {i===0&&<small className="company-news-latest">Latest headline</small>}
+     {item.url?<a className="company-news-headline" href={item.url} target="_blank" rel="noreferrer"><span>{item.headline}</span><span aria-hidden="true" className="company-news-arrow">↗</span></a>:<strong className="company-news-headline">{item.headline}</strong>}
+     <div className="company-news-meta"><span>{item.publisher}</span><span aria-hidden="true">·</span><time dateTime={item.publishedAt}>{timeFormat.format(new Date(item.publishedAt))} EAT</time><span aria-hidden="true">·</span><span>via {item.providers.join(" / ")}</span></div>
+     {(item.unconfirmed||item.review)&&<small className="company-news-review">{[item.unconfirmed?"Association unconfirmed":null,item.review?"Review flagged":null].filter(Boolean).join(" · ")}</small>}
+    </article>
+   </React.Fragment>;
+  })}</div>:<p className="muted">{data.alpaca.status==="empty"&&data.finnhub.status==="empty"?"No recent company headlines in either covered feed.":"No headlines available from the current feed coverage."}</p>}
+  <details className="company-news-coverage">
+   <summary>{limited?"Some news coverage unavailable":"Coverage details"}</summary>
+   <div className="company-news-status" role="status"><FeedStatus name="Alpaca" feed={data.alpaca}/><FeedStatus name="Finnhub" feed={data.finnhub}/></div>
+   <p className="muted">Alpaca: up to 72 hours. Finnhub: up to 7 days. Coverage may be incomplete.</p>
+  </details>
+ </>;
 }
 export function CompanyNewsTab({symbol}:{symbol:string}){
  const [result,setResult]=useState<{symbol:string;data:CompanyNewsResult|null}|null>(null);
@@ -20,16 +47,8 @@ export function CompanyNewsTab({symbol}:{symbol:string}){
  },[symbol]);
  const active=result?.symbol===symbol?result:null;
  const data=active?.data;
- return <section id="news" className="radar-overview-section" aria-label={symbol+" news"}>
+ return <section id="news" className="radar-overview-section company-news" aria-label={symbol+" news"}>
   <h2>{symbol} news</h2>
-  {!active?<p className="muted" role="status">Loading company news…</p>:!data?<p className="muted" role="status">Company news unavailable.</p>:<>
-   <div className="flex flex-wrap gap-3" role="status"><FeedStatus name="Alpaca" feed={data.alpaca}/><FeedStatus name="Finnhub" feed={data.finnhub}/></div>
-   {data.items.length?<div className="radar-overview-news">{data.items.map((item,i)=><article key={item.publishedAt+":"+i}>
-    <small className="muted">{item.publisher} · <time dateTime={item.publishedAt}>{date(item.publishedAt)}</time> · via {item.providers.join(" / ")}{item.unconfirmed?" · Association unconfirmed":""}</small>
-    {item.url?<a href={item.url} target="_blank" rel="noreferrer">{item.headline}</a>:<strong>{item.headline}</strong>}
-    {item.review&&<small>Review flagged</small>}
-   </article>)}</div>:<p className="muted">{data.alpaca.status==="empty"&&data.finnhub.status==="empty"?"No recent company headlines in either covered feed.":"No headlines available from the current feed coverage."}</p>}
-   <p className="muted text-xs">Alpaca: up to 72 hours. Finnhub: up to 7 days. Coverage may be incomplete.</p>
-  </>}
+  {!active?<p className="muted" role="status">Loading company news…</p>:!data?<p className="muted" role="status">Company news unavailable.</p>:<CompanyNewsContent data={data}/>}
  </section>;
 }
