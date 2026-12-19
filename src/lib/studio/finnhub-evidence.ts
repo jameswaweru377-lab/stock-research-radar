@@ -183,7 +183,7 @@ function earningsCalendar(raw:unknown,symbol:string,now:Date):Parsed|null {
 }
 function ipoCalendar(raw:unknown,now:Date):Parsed|null {
  if(!record(raw)||!Array.isArray(raw.ipoCalendar)||raw.ipoCalendar.length>500)return null;
- const data=listRows(raw.ipoCalendar.filter(v=>!record(v)||typeof v.exchange!=='string'||/^(?:NASDAQ|NYSE)(?:\b|\/)/i.test(v.exchange)),500,20,r=>{
+ const data=listRows(raw.ipoCalendar.filter(v=>!record(v)||typeof v.exchange!=='string'||/^(?:NASDAQ|NYSE)(?:\b|\/)/i.test(v.exchange)),500,80,r=>{
   if(!record(r)||!dateIn(r.date,now,-14,14)||!validFinnhubSymbol(r.symbol)||!['expected','priced','withdrawn','filed'].includes(String(r.status)))return null;
   const name=str(r.name),exchange=str(r.exchange),price=str(r.price,50);
   if(!name||!exchange)return null;

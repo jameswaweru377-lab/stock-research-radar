@@ -92,6 +92,10 @@ describe('Finnhub evidence normalization',()=>{
   expect(ipos.rows).toHaveLength(1);
   expect(ipos.asOf).toBeNull();
   expect(field(ipos.rows[0],'Status')).toBe('expected');
+  // A busy fortnight must not push the upcoming deals off the end of the list.
+  const busy=Array.from({length:30},(_,i)=>({...ipo,symbol:'IPO'+String.fromCharCode(65+(i%26))+(i<26?'':'X'),date:i<25?'2026-11-'+String(20+(i%10)).padStart(2,'0'):'2026-12-1'+(i-25)}));
+  const kept=normalize('ipo-calendar',{ipoCalendar:busy})!;
+  expect(kept.rows.map(r=>r.date)).toContain('2026-12-14');
  });
  it('rejects oversized data and ambiguous error payloads',()=>{
   expect(normalize('peers',Array(1001).fill('MSFT'))).toBeNull();
