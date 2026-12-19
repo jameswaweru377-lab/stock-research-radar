@@ -18,6 +18,12 @@ export function cheapMetrics(bars:readonly DailyBar[]){
  const year=ok.slice(-252),yearLow=Math.min(...year.map(b=>b.l)),yearHigh=Math.max(...year.map(b=>b.h));
  return {last,yearLow,yearHigh,fromLow:last/yearLow-1,fromHigh:last/yearHigh-1,dollarVolume,nearLow:last/yearLow-1<=cheapRules.nearLow};
 }
+/** Catalog rows worth fetching history for: ordinary shares at $5 or less that traded at least $100,000 on the last day.
+ * The 20-day $500,000 check is done on the bars. These stocks sit below the momentum scan's $5 and $10M floors, so they get their own pass. */
+export function cheapUniverse<T extends {symbol:string;name:string;etf?:boolean;session?:{close:number;volume:number}}>(rows:readonly T[]):T[]{
+ return rows.filter(r=>!r.etf&&r.session&&r.session.close>0&&r.session.close<=cheapRules.maxPrice&&r.session.close*r.session.volume>=cheapRules.minDollarVolume/5
+  &&/^[A-Z]{1,5}(\.[A-Z])?$/.test(r.symbol)&&!/\b(warrants?|rights?|units?|notes?|preferred|debentures?|acquisition corp)\b/i.test(r.name));
+}
 /** Closest to its 1-year low first. */
 export const orderCheap=(rows:CheapRow[])=>[...rows].sort((a,b)=>a.fromLow-b.fromLow||b.dollarVolume-a.dollarVolume||a.symbol.localeCompare(b.symbol)).slice(0,200);
 export const cheapNote="Stocks priced at $5 or less that trade at least $500,000 a day. Cheap stocks can swing wildly, be pushed around, or fall to zero. A stock near its 1-year low can keep falling. Something to research, not a signal to buy.";

@@ -175,7 +175,7 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
           const move=Number.isFinite(row.percentChange)?row.percentChange:null;
           const observationAt=row.observationAt,cap=marketCap(row),rv=rvol(row);
           return <tr key={row.symbol} data-selected={selectedSymbol===row.symbol||undefined} data-vs-market={move===null||spyChange==null||!Number.isFinite(spyChange)?undefined:(move-spyChange).toFixed(2)}>
-          <th scope="row" className="min-w-0"><div className="mover-row-identity"><span className="muted tabular-nums mover-rank" title={row.providerRank?"Provider overall rank "+row.providerRank:undefined}>{(title === "Extended-hours movers" || title === "After-hours movers" || /\)$/.test(title)) ? index + 1 : row.providerRank ?? index + 1}</span>
+          <th scope="row" className="min-w-0"><div className="mover-row-identity"><span className="muted tabular-nums mover-rank" title={row.providerRank?"Provider overall rank "+row.providerRank:undefined}>{index + 1}</span>
             <Link href={`/stocks/${encodeURIComponent(row.symbol)}`} title={row.name} className="flex items-center gap-2 no-underline hover:underline">
               <CompanyLogo symbol={row.symbol} size={30}/>
               <span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{row.symbol}{shapes[row.symbol]&&<span className="steady-score shape-box ml-1" data-kind={shapes[row.symbol].kind} title={shapes[row.symbol].note}><small>{shapes[row.symbol].label}</small></span>}</span>

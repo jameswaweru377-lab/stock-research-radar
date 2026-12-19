@@ -11,7 +11,7 @@ export function classifyScan(symbol:string,facts:SessionFacts|undefined,news:rea
  if(filing)return {symbol,kind:"sec",label:filing.form||"SEC",detail:"SEC filing "+filing.form+" dated "+filing.date+(filing.label?": "+clean(filing.label,100):""),at:filing.date};
  const own=(news??[]).filter(n=>n.symbols.includes(symbol)&&!n.unconfirmedSymbols?.includes(symbol)&&Number.isFinite(Date.parse(n.publishedAt))&&now.valueOf()-Date.parse(n.publishedAt)<=DAY&&Date.parse(n.publishedAt)<=now.valueOf()).sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
  if(own.length)return {symbol,kind:"news",label:"News",detail:clean(own[0].headline,160)+" ("+clean(own[0].source,40)+", "+own[0].publishedAt.slice(0,16).replace("T"," ")+" UTC)"+(own.length>1?" +"+(own.length-1)+" more":""),at:own[0].publishedAt};
- if(news!==null||facts?.risk||facts?.news)return {symbol,kind:"none",label:"None",detail:"No SEC filing and no news about this ticker in the last 24 hours.",at:null};
+ if(news!==null)return {symbol,kind:"none",label:"None",detail:"No SEC filing and no news about this ticker in the last 24 hours.",at:null};
  return {symbol,kind:"unknown",label:"—",detail:"Not checked: the news feed could not be read.",at:null};
 }
 /** Pool order: your watchlist, the fixed big names, Ranked top, then whatever the page shows. Capped, deduplicated. */

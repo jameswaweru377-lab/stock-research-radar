@@ -12,6 +12,10 @@ describe("classifyScan",()=>{
   expect(classifyScan("ZZZT",facts,[item()],now)).toMatchObject({kind:"sec",label:"8-K"});
  });
  it("says unknown when nothing could be read",()=>{expect(classifyScan("ZZZT",undefined,null,now).kind).toBe("unknown");});
+ it("does not claim there is no news when only the SEC facts could be read",()=>{
+  const facts={risk:{recent:[]}} as never;
+  expect(classifyScan("ZZZT",facts,null,now).kind).toBe("unknown");
+ });
  it("counts candidates",()=>{expect(candidateCount([classifyScan("ZZZT",undefined,[item()],now),classifyScan("QQQQ",undefined,[],now)])).toBe(1);});
 });
 describe("scanPool",()=>{

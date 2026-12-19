@@ -3,7 +3,7 @@ import {timingSafeEqual} from "node:crypto";
 import {buildSnapshot,loadSecAssociations,secAssociationsEnabled,type Env} from "./snapshot";
 import {publishSnapshot,readHead,readSnapshot,upgradeSnapshotIndex,repairSnapshotAssociations,snapshotIndexVersion,type SnapshotBucket} from "./store";
 import {buildExtended,backfillExtended,readExtended,readAlertSnapshot} from "./extended";
-import {buildMomentum,readBeta,readMomentum,readStrongButDown,readStrongRising,readStrongSet,readCheapStocks} from "./momentum";
+import {buildCheap,buildMomentum,readBeta,readMomentum,readStrongButDown,readStrongRising,readStrongSet,readCheapStocks} from "./momentum";
 import {readEarnings,refreshEarnings} from "./momentum-earnings";
 import {ewomFor,listFromStore,readEwom,readEwomList} from "./ewom";
 import {readSince,refreshSince} from "./ewom-since";
@@ -43,7 +43,10 @@ export async function refresh(env:Bindings,now=new Date()){
 }
 const worker = {
  async scheduled(controller:{scheduledTime:number},env:Bindings){const now=new Date(controller.scheduledTime);const refreshed=await refresh(env,now) as {status?:string}|null|undefined;try{const result=await buildExtended(env,env.LISTINGS,now)??await backfillExtended(env,env.LISTINGS,now);if(result)console.info("extended listings",result);}catch(error){console.error("extended listings refresh failed",error instanceof Error?error.message:"Unknown error");}
-  try{const result=await buildMomentum(env,env.LISTINGS,now);if(result)console.info("momentum leaders",result);}catch(error){console.error("momentum leaders failed",error instanceof Error?error.message:"Unknown error");}
+  let builtMomentum=false;
+  try{const result=await buildMomentum(env,env.LISTINGS,now);if(result){builtMomentum=true;console.info("momentum leaders",result);}}catch(error){console.error("momentum leaders failed",error instanceof Error?error.message:"Unknown error");}
+  // Cheap stocks come on the next run after the momentum build, so the two big price downloads never share one run's CPU budget.
+  if(!builtMomentum)try{const result=await buildCheap(env,env.LISTINGS,now);if(result)console.info("cheap stocks",result);}catch(error){console.error("cheap stocks failed",error instanceof Error?error.message:"Unknown error");}
   try{const result=await refreshSince(env,env.LISTINGS,now);if(result)console.info("ranked since",result);}catch(error){console.error("ranked since failed",error instanceof Error?error.message:"Unknown error");}
   try{const result=await refreshTrack(env,env.LISTINGS,now);if(result)console.info("ranked track",result);}catch(error){console.error("ranked track failed",error instanceof Error?error.message:"Unknown error");}
   try{await readEwomList(env.LISTINGS);}catch(error){console.error("ranked list warm failed",error instanceof Error?error.message:"Unknown error");}

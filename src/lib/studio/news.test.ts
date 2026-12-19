@@ -44,6 +44,16 @@ describe("news review classification", () => {
   });
 });
 
+describe("headlines that only sound material", () => {
+  it.each([
+    "J.P. Morgan Asset Management Releases 2026 Not-for-Profit Healthcare Investment Survey",
+    "Microsoft Issues Security Guidance on Agentic AI Cyberattacks",
+    "Company shares tips to protect against ransomware attacks",
+  ])("does not pause a ranking for %s", headline => {
+    expect(classifyNews(headline).material).toBe(false);
+  });
+});
+
 describe("provider news normalization", () => {
   it("deduplicates, filters tagged symbols and preserves source and publication dates", () => {
     const output = normalizeNews(payload([
