@@ -1,6 +1,6 @@
 import {expect,it} from "vitest";
 import {momentumMetrics,momentumUniverse,passesMomentum,scoreLeaders,type DailyBar} from "./momentum-leaders";
-import {buildQuality,parseFrame,parseTickers,recentQuarters} from "./sec-quality";
+import {buildQuality,parseFrame,parseFrameEnds,parseTickers,recentQuarters} from "./sec-quality";
 const series=(n:number,f:(i:number)=>number):DailyBar[]=>Array.from({length:n},(_,i)=>{const c=f(i);return {t:new Date(Date.UTC(2025,0,1)+i*86400000).toISOString(),o:c,h:c*1.01,l:c*0.99,c,v:1e6};});
 const known={profitable:true,netIncomeTtm:1,revenueGrowth:.1,asOf:"CY2026Q3"};
 
@@ -37,6 +37,19 @@ it("SEC quality: TTM profit from 4 complete quarters and YoY revenue",()=>{
  expect(used).toEqual(["CY2026Q3","CY2026Q2","CY2026Q1","CY2025Q4"]);
  expect(byTicker.AAA).toMatchObject({profitable:true,netIncomeTtm:14});expect(byTicker.AAA.revenueGrowth).toBeCloseTo(0.2);
  expect(byTicker["BRK.B"]).toMatchObject({profitable:null,revenueGrowth:null});
+});
+it("SEC quality: fills the quarter inside an annual report for a year that ends in August or May",()=>{
+ const quarters=["CY2026Q3","CY2026Q2","CY2026Q1","CY2025Q4","CY2025Q3","CY2025Q2","CY2025Q1","CY2024Q4"];
+ const f=(pairs:[number,number][])=>parseFrame({data:pairs.map(([cik,val])=>({cik,val}))});
+ const e=(pairs:[number,string][])=>parseFrameEnds({data:pairs.map(([cik,end])=>({cik,end}))});
+ // MU-like (cik 1): year ends 27 Aug, so its CY Q3 is only in the annual report. ORCL-like (cik 2): year ends 31 May, CY Q2 missing.
+ const frames={NetIncomeLoss:{CY2026Q3:f([[2,3]]),CY2026Q2:f([[1,6]]),CY2026Q1:f([[1,5],[2,3]]),CY2025Q4:f([[1,4],[2,3]]),CY2025Q3:f([[2,2]]),CY2025Q2:f([[1,2]]),CY2025Q1:f([[1,2],[2,2]]),CY2024Q4:f([[1,2],[2,2]])},
+  "NetIncomeLoss:annual":{CY2026:f([[1,25],[2,11]]),CY2025:f([[1,8],[2,8]])},
+  "NetIncomeLoss:annualEnd":{CY2026:e([[1,"2026-08-27"],[2,"2026-05-31"]]),CY2025:e([[1,"2025-08-28"],[2,"2025-05-31"]])}};
+ const {byTicker}=buildQuality(parseTickers({"0":{cik_str:1,ticker:"MU"},"1":{cik_str:2,ticker:"ORCL"}}),quarters,frames,1);
+ expect(byTicker.MU).toMatchObject({netIncomeTtm:25,asOf:"CY2026Q3"}); // Q3 = 25-(6+5+4) = 10; 10+6+5+4
+ expect(byTicker.ORCL).toMatchObject({netIncomeTtm:12,asOf:"CY2026Q3"}); // Q2 = 11-(3+3+2) = 3; 3+3+3+3
+ expect(byTicker.MU.netIncomePrevTtm).toBe(8); // 2025: Q3 = 8-(2+2+2)
 });
 it("SEC quality: derives Q4 from the annual report and falls back to the full year",()=>{
  const quarters=["CY2026Q3","CY2026Q2","CY2026Q1","CY2025Q4","CY2025Q3","CY2025Q2","CY2025Q1"];
