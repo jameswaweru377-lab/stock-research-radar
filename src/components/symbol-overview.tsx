@@ -24,6 +24,8 @@ import {useCopilotReading} from "./copilot/trade-check";
 import {companyName} from "../lib/market/company-name";
 import {formatTrend,factProvenance} from "../lib/facts/format";
 import { OverviewAreaChart } from "./overview-area-chart";
+import { useSplitHistory } from "./use-split-history";
+import { ReverseSplitBadge, SplitAdjustedNote } from "./split-notes";
 import { rsi,ema,type ChartRange } from "../lib/market/chart-tools";
 import { officialCalendar } from "../lib/calendar/earnings";
 import type { ChartBar } from "../lib/market/chart-intervals";
@@ -82,6 +84,7 @@ export function SymbolOverview({symbol,initialQuote,listing,peerData,quality}:{s
  const live=useLiveIntraday(symbol,session),liveLast=live?.bars.at(-1)??null;
  const trade=reading?.live??null,livePrice=liveLast?trade?.price??liveLast.close:null,liveChange=livePrice!==null&&quote?livePrice-quote.price:null,livePct=liveChange!==null&&quote&&quote.price>0?100*liveChange/quote.price:null;
  useEffect(()=>{if(!session)return;const c=new AbortController();void fetch("/api/market/overview-history?"+new URLSearchParams({symbol,kind:"intraday",session}),{signal:c.signal,cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(!c.signal.aborted)setIntraday({symbol,session,bars:d?.status==="ok"&&d.session===session?d.bars:[],source:d?.source??null});}).catch(()=>{if(!c.signal.aborted)setIntraday({symbol,session,bars:[],source:null});});return()=>c.abort();},[symbol,session]);
+ const splitReading=useSplitHistory(symbol);
  const daily=research?.bars??[],series=range==="1D"?(live?live.bars:intraday?.symbol===symbol&&intraday.session===session?mergeHistoryBars(extended?.bars??[],intraday.bars):[]):periodSeries(daily,range);
  const prev=quote?.change!=null?quote.price-quote.change:null,performance=(r:ChartRange)=>r==="1D"?(live?livePct:quote?.changePercent??null):periodReturn(daily,r);
  const facts=symbolFacts(research?.sec,quote),profile=[...(identity.sector?[{label:"Sector",value:identity.sector}]:[]),...(identity.industry?[{label:"Industry",value:identity.industry}]:[]),...(identity.cik?[{label:"SEC CIK",value:identity.cik}]:[])];
@@ -89,7 +92,7 @@ export function SymbolOverview({symbol,initialQuote,listing,peerData,quality}:{s
  const earnings=officialCalendar(new Date()).some(r=>r.symbol===symbol&&r.kind.toLowerCase().includes("earnings"));
  const close=daily.map(b=>b.close),rsiValue=rsi(close).at(-1),emaValue=ema(close,20).at(-1);
   return <article className="radar-symbol-overview" id="overview">
- <div className="stock-top"><MoverInstrument symbol={symbol} chart={<section className="radar-overview-price-card"><OverviewAreaChart symbol={symbol} bars={series} extendedHours={range==="1D"} source={range==="1D"?(live?live.source:(intraday?.source??"Price history")+(extended?.bars.length?" · extended hours (15-min delayed)":"")):research?.source} previousClose={range==="1D"?(live?quote?.price??null:prev):null} previousCloseDate={range==="1D"?(live?daily.at(-1)?.timestamp:daily.filter(b=>b.timestamp.slice(0,10)<(session??"")).at(-1)?.timestamp):null} change={performance(range)} fullHref={"/chart/"+encodeURIComponent(symbol)} loading={range==="1D"?!live&&Boolean(session)&&(intraday?.symbol!==symbol||intraday?.session!==session):!research?.historyLoaded}/><div className="radar-overview-ranges" role="group" aria-label="Chart period">{overviewRanges.map(([r,label])=><button key={r} aria-pressed={r===range} onClick={()=>setRange(r)}><span>{label}</span><strong data-move={movement(performance(r))} title={performance(r)==null?"Insufficient verified history":undefined}>{signedValue(performance(r),"%")}</strong></button>)}</div></section>}/></div>
+ <div className="stock-top"><MoverInstrument symbol={symbol} chart={<section className="radar-overview-price-card"><OverviewAreaChart symbol={symbol} bars={series} extendedHours={range==="1D"} source={range==="1D"?(live?live.source:(intraday?.source??"Price history")+(extended?.bars.length?" · extended hours (15-min delayed)":"")):research?.source} previousClose={range==="1D"?(live?quote?.price??null:prev):null} previousCloseDate={range==="1D"?(live?daily.at(-1)?.timestamp:daily.filter(b=>b.timestamp.slice(0,10)<(session??"")).at(-1)?.timestamp):null} change={performance(range)} splits={range==="1D"?[]:splitReading.splits} fullHref={"/chart/"+encodeURIComponent(symbol)} loading={range==="1D"?!live&&Boolean(session)&&(intraday?.symbol!==symbol||intraday?.session!==session):!research?.historyLoaded}/><div className="radar-overview-ranges" role="group" aria-label="Chart period">{overviewRanges.map(([r,label])=><button key={r} aria-pressed={r===range} onClick={()=>setRange(r)}><span>{label}</span><strong data-move={movement(performance(r))} title={performance(r)==null?"Insufficient verified history":undefined}>{signedValue(performance(r),"%")}</strong></button>)}</div><div className="radar-overview-split-notes"><ReverseSplitBadge warning={splitReading.warning}/><SplitAdjustedNote splits={splitReading.splits} status={splitReading.status}/></div></section>}/></div>
  <div className="stock-lower">
  <div className="stock-lower-main">
  <StockTabCard tabs={[
