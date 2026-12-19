@@ -10,7 +10,7 @@ const result={status:"ok",source:"Synthetic QA fixture",feed:"SIP",session:"regu
 await mkdir(out,{recursive:true});
 const browser=await chromium.launch({args:["--no-sandbox"]});
 try{
- for(const viewport of [{width:1672,height:941},{width:1920,height:1080},{width:2560,height:1440},{width:1182,height:1920},{width:390,height:844}]){
+ for(const viewport of [{width:1672,height:941},{width:1920,height:1080},{width:2560,height:1440},{width:1348,height:926},{width:1182,height:1920},{width:390,height:844}]){
   const page=await browser.newPage({viewport,hasTouch:viewport.width<600});
   await page.clock.setFixedTime(now);
   await page.route("**/api/**",route=>{
@@ -27,7 +27,7 @@ try{
   const gauges=page.locator(".movers-race-table tbody tr").first().locator(".mover-window-gauge");
   assert.deepEqual(await gauges.locator(".mover-window-label").allTextContents(),["1m","5m","15m","45m"]);
   assert.deepEqual(await gauges.locator(".mover-window-value").allTextContents(),["+0.18%","−1.05%","+2.09%","+3.81%"]);
-  assert.ok(await gauges.locator(".mover-window-track").evaluateAll(items=>items.every(item=>item.getBoundingClientRect().height<=8)),"Interval bars must be slim");
+  assert.ok(await gauges.locator(".mover-window-track").evaluateAll(items=>items.every(item=>parseFloat(getComputedStyle(item).height)===7&&item.getBoundingClientRect().height>0)),"Interval bars must be slim");
   for(const side of ["Falling","Rising"])assert.equal(await page.getByRole("region",{name:side,exact:true}).count(),1,side+" bars sit at the top of the movers page");
   assert.equal(await page.getByRole("region",{name:"A closer look",exact:true}).count(),0,"The movers page is the full list only");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Page must not overflow viewport");
