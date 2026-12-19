@@ -3,7 +3,8 @@ import { PageCover } from "./page-cover";
 
 import Link from "next/link";
 import {LoadingSkeleton} from "./loading-skeleton";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import {useMemo,useState,useSyncExternalStore} from "react";
+import {useDismissMenu} from "./dismissible-details";
 import {
   clearReportNotices, deriveRiskNotices, emptyNotificationState,
   markNoticesRead, nightlyNoticeToInbox, notificationChangeEvent, notificationStorageKey, readNotificationState,
@@ -95,6 +96,7 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
   const [message, setMessage] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
   const [menu, setMenu] = useState<string | null>(null), [confirmAll, setConfirmAll] = useState(false);
+  useDismissMenu(menu !== null, () => setMenu(null));
   const rawGone = useSyncExternalStore(subscribeGone, readGone, () => ""), gone = useMemo(() => parseGone(rawGone), [rawGone]);
   const hide = (next: Gone) => { try { localStorage.setItem(goneKey, JSON.stringify(next)); window.dispatchEvent(new Event(goneEvent)); } catch { setMessage("Could not save the delete on this device."); } };
   const [weekAgo] = useState(() => Date.now() - 7 * 864e5);
@@ -152,7 +154,7 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
                       <span className="badge" data-status={item.tone}>{item.label}</span>
                       {item.unread && <span className={styles.unread}>Unread</span>}
                       <time className="muted" dateTime={item.time}>{EAT.format(new Date(item.time))} EAT</time>
-                      <span className={styles.menuWrap}>
+                      <span className={styles.menuWrap} data-menu>
                         <button type="button" className={styles.kebab} aria-label={"Actions for " + item.title} aria-haspopup="menu" aria-expanded={menu === item.id} onClick={() => setMenu(menu === item.id ? null : item.id)}>⋮</button>
                         {menu === item.id && <div className={styles.menu} role="menu">
                           {item.unread && <button type="button" role="menuitem" onClick={() => { item.read(); setMenu(null); }}>Mark as read</button>}

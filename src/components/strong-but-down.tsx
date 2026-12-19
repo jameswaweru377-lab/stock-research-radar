@@ -30,7 +30,7 @@ export function StrongButDownList({file}:{file:StrongButDownFile|null}){
     <td className="rk-num" data-tone={tone(r.change1d)}>{dayPct(r.change1d)}</td>
     <td className="rk-num" data-tone="negative" title={"1-year high $"+r.yearHigh.toFixed(2)+" · 200-day average $"+r.sma200.toFixed(2)}>−{Math.round(-r.fromHigh*100)}%</td>
     <td data-left><Path values={r.sparkline}/></td>
-    <td data-left className="rk-industry">{strongButDownReason(r)}</td>
+    <td data-left className="rk-why">{strongButDownReason(r)}</td>
     <td className="rk-num"><span className="rk-score">{Math.round(r.rankedScore)}</span></td>
     <td><WatchlistButton symbol={r.symbol} icon/></td>
    </tr>)}</tbody></table></div>
