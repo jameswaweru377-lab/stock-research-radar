@@ -108,3 +108,15 @@ section.card .sub { color:#8e93d4; }
 }
 .searchHint { margin:10px 0 0; font-size:13px; color:#c9ccf2; }
 .searchHint a { color:#7dffb3; font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+
+/* Movers uses the session lane with room for its extra company and shape labels. */
+.moversLane { width:clamp(300px,32cqw,430px); height:56px; flex:none; text-align:left; }
+.moversLane .runner { top:4px; left:calc(var(--x) * (100% - 260px)); color:var(--ink); }
+.moversLane .trail { top:20px; }
+.moversLane .runner>span:first-child { box-shadow:0 0 0 4px var(--bg),0 0 18px color-mix(in srgb,var(--c) 65%,transparent); }
+.moversLane .sym { color:var(--ink); max-width:112px; overflow:hidden; text-overflow:ellipsis; }
+.moversLane .tag { grid-template-columns:max-content max-content; }
+.moversLane .tag small { color:var(--sub); margin-top:1px; max-width:210px; overflow:hidden; text-overflow:ellipsis; }
+.moversLane .runner b { color:var(--ink); }
+th[data-tone="positive"] .moversLane .runner b { color:var(--green); }
+th[data-tone="negative"] .moversLane .runner b { color:var(--terracotta); }
