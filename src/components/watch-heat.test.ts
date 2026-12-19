@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { treemap } from "../lib/market/market-map";
-import { heatTone, warp } from "./watch-heat";
+import { heatScale, heatTone, warp } from "./watch-heat";
 
 describe("heat map stretch", () => {
   const W = 640, H = 400, boxes = treemap([5, 4, 3, 3, 2, 1], { x: 0, y: 0, w: W, h: H });
