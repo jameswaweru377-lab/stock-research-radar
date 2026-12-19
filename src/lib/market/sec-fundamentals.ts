@@ -30,6 +30,8 @@ export type ScreenFundamentals={
  revenueGrowth:number|null;netMargin:number|null;fcfMargin:number|null;roe:number|null;
  liabilitiesToEquity:number|null;currentRatio:number|null;
  marketCap:number|null;pe:number|null;ps:number|null;pfcf:number|null;
+ /** Set when P/E uses the last four quarters' profit rather than the yearly filing. */
+ peBasis?:string;
  /** Percentage points. Optional so older callers and fixtures still type-check. */
  dividendYield?:number|null;payoutRatio?:number|null;
  quarter?:string|null;quarterRevenue?:number|null;quarterRevenueGrowth?:number|null;quarterNetIncome?:number|null;quarterEarningsGrowth?:number|null;
@@ -102,7 +104,10 @@ export const pricedPerShare=(name:string)=>!unnamedReceipts.test(name)&&!/deposi
 const implausible=(cap:number,f:SecFundamentals)=>f.assets!==null&&f.assets>0&&cap/f.assets>40&&f.equity!==null&&f.equity>0&&cap/f.equity>300;
 /** Derive margins, growth and valuation. A multiple is only shown when its base is positive:
  * a P/E on a loss or a ratio on negative equity is not meaningful, so it stays unavailable. */
-export function screenFundamentals(f:SecFundamentals|undefined,fiscalYear:string,filedPrice:number|null,quarter:string|null=null,name=""):ScreenFundamentals|undefined{
+/** Profit over the last four reported quarters, from the nightly SEC quality file. Only a quarterly figure (asOf like CY2026Q3) counts. */
+export type TrailingProfit={netIncomeTtm:number|null;asOf:string|null}|undefined|null;
+const trailing=(t:TrailingProfit)=>t&&t.netIncomeTtm!==null&&Number.isFinite(t.netIncomeTtm)&&/^CY\d{4}Q[1-4]$/.test(t.asOf??"")?{profit:t.netIncomeTtm,asOf:t.asOf!}:null;
+export function screenFundamentals(f:SecFundamentals|undefined,fiscalYear:string,filedPrice:number|null,quarter:string|null=null,name="",ttm:TrailingProfit=null):ScreenFundamentals|undefined{
  if(!f)return undefined;
  // Free cash flow needs both parts: a missing capital-spending fact is not zero.
  const fcf=f.operatingCashFlow!==null&&f.capex!==null?f.operatingCashFlow-f.capex:null;
@@ -111,7 +116,8 @@ export function screenFundamentals(f:SecFundamentals|undefined,fiscalYear:string
  const size=!f.otherClass&&price!==null&&price>0&&f.dilutedShares!==null&&f.dilutedShares>0?Math.round(price*f.dilutedShares):null;
  const cap=size!==null&&implausible(size,f)?null:size;
  const positive=(n:number|null)=>n!==null&&n>0?n:null;
- const pe=ratio(cap,positive(f.netIncome));
+ // Price for profit uses the last four quarters when we have them: a yearly filing can be a year old for a fast grower.
+ const recent=trailing(ttm),pe=ratio(cap,positive(recent?recent.profit:f.netIncome));
  return {
   fiscalYear,revenue:f.revenue,netIncome:f.netIncome,freeCashFlow:fcf,
   revenueGrowth:f.revenue!==null&&f.revenuePrior!==null&&f.revenuePrior>0?round((f.revenue/f.revenuePrior-1)*100):null,
@@ -127,6 +133,7 @@ export function screenFundamentals(f:SecFundamentals|undefined,fiscalYear:string
   quarter:f.quarterRevenue!=null||f.quarterNetIncome!=null?quarter:null,
   quarterRevenue:f.quarterRevenue??null,quarterRevenueGrowth:growth(f.quarterRevenue,f.quarterRevenuePrior),
   quarterNetIncome:f.quarterNetIncome??null,quarterEarningsGrowth:growth(f.quarterNetIncome,f.quarterNetIncomePrior),
+  ...(recent?{peBasis:"last 4 quarters to "+recent.asOf}:{}),
  };
 }
 function dividendYield(perShare:number|null|undefined,price:number|null){

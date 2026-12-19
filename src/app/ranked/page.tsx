@@ -48,7 +48,7 @@ const nth=(n:number)=>n+(n%100>10&&n%100<14?"th":({1:"st",2:"nd",3:"rd"} as Reco
 export default async function RankedPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
  const raw=await searchParams;
  const selectedView=Array.isArray(raw.view)?raw.view[0]:raw.view;
- if(selectedView==="etfs"){const query=parseEtfQuery(raw);return <RankedEtfs query={query} snapshot={await readEtfListings(query.q,query.page,query.sort)}/>;}
+ if(selectedView==="etfs"){const query=parseEtfQuery(raw);return <RankedEtfs query={query} snapshot={await readEtfListings(query.q,query.page,query.sort,undefined,query.all)}/>;}
  // Strong and rising is the view the page opens on; old Companies links that carry its filters still open Companies.
  const companyLink=["q","industry","min","sort","dir","page","all","flagged"].some(k=>raw[k]!==undefined);
  if(selectedView==="strong"||(!selectedView&&!companyLink)){

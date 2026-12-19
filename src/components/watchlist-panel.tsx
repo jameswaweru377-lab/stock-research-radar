@@ -54,7 +54,7 @@ function Spread({ symbols, group }: { symbols: string[]; group: (symbol: string)
 export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
   const { format } = useCurrency();
   const symbols = useWatchlist();
-  const { quotes } = useSessionQuoteReading(symbols), closes = useCloses(symbols), companies = useCompanyNames(symbols), tags = useWhyScan(symbols, symbols);
+  const { quotes } = useSessionQuoteReading(symbols, undefined, true), closes = useCloses(symbols), companies = useCompanyNames(symbols), tags = useWhyScan(symbols, symbols);
   const saved = useSyncExternalStore(subscribeAlerts, readAlertSnapshot, () => "[]");
   const alerts = useMemo(() => parsePriceAlerts(saved).sort((a, b) => Number(!!b.triggered) - Number(!!a.triggered)), [saved]);
   const bySymbol = new Map(stocks.map(stock => [stock.symbol, stock]));

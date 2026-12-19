@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { treemap } from "../lib/market/market-map";
-import { warp } from "./watch-heat";
+import { heatTone, warp } from "./watch-heat";
 
 describe("heat map stretch", () => {
   const W = 640, H = 400, boxes = treemap([5, 4, 3, 3, 2, 1], { x: 0, y: 0, w: W, h: H });
@@ -14,5 +14,15 @@ describe("heat map stretch", () => {
   it("leaves a block that fills the whole map alone", () => {
     const only = treemap([1], { x: 0, y: 0, w: W, h: H })[0];
     expect(warp(only, only, W, H, 1.7, 1.3)).toEqual(only);
+  });
+});
+
+describe("heat map colour", () => {
+  it("is green for a rise, red for a fall, grey for no move, and deeper for a bigger move", () => {
+    expect(heatTone(0.5).k).not.toBe(heatTone(4).k);
+    expect(heatTone(0.5).k).toBe("#3f9e63");
+    expect(heatTone(-4).k).toBe("#981f1a");
+    expect(heatTone(0).k).toBe(heatTone(null).k);
+    expect(heatTone(2).k).not.toBe(heatTone(-2).k);
   });
 });
