@@ -49,6 +49,17 @@ def guard_order(order, ok):
     return [s for s in order if ok.get(s)] + [s for s in order if not ok.get(s)]
 
 
+def live_ratio(px, m, months=AVG_MONTHS - 1):
+    """Average of the last `months` month-end closes (m and the ones before) over the close at m.
+
+    For the live warning on the website: a later price p is under the 10-month average that includes it when
+    p / close(m) < this ratio (p < the mean of the other nine). None when there is too little history."""
+    closes = [_close(px, prev_month(m, k) if k else m) for k in range(months)]
+    if any(c is None for c in closes):
+        return None
+    return sum(closes) / months / closes[0]
+
+
 def below_average(order, adj, m):
     """Symbols whose month-end close is under their 10-month average (or too new to tell)."""
     return {s for s in order if not above_average(adj.get(s, {}), m)}

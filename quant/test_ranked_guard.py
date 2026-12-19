@@ -63,3 +63,12 @@ def test_decide_new_waits_for_four_months_then_compares_totals():
     assert decide_new({"v3": p(4, 0.01, 0.0), "average_only": p(4, 0.02, 0.0)})["pass"]
     assert not decide_new({"v3": p(4, 0.03, 0.0), "average_only": p(4, 0.02, 0.0)})["pass"]
     assert not decide_new({"v3": p(4, -0.05, 0.01), "average_only": p(4, -0.02, 0.01)})["pass"]
+
+
+def test_live_ratio_is_the_mean_of_nine_month_ends_over_the_last():
+    px = series([10, 10, 10, 10, 10, 10, 10, 10, 20])  # nine month-ends, last one 20
+    assert abs(g.live_ratio(px, "2026-11") - (100 / 9) / 20) < 1e-9
+    assert g.live_ratio(series([10, 11]), "2026-11") is None
+    # a later price under 10/9*... : p / 20 < ratio means p is under the 10-month average that includes it
+    ratio, p = g.live_ratio(px, "2026-11"), 11
+    assert (p / 20 < ratio) == (p < (sum([10] * 8 + [20]) + p) / 10)
