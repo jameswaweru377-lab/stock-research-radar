@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Track record" };
 
 const colourKey = [
-  ["good", "supported", "We wrote down what would count as a pass before the test, it passed, and it gave the same answer again on months the rule had never seen."],
+  ["good", "supported", "We wrote down what would count as a pass before the test, it passed in the test years, and later months gave the same answer. The rule was not built on those later months."],
   ["shop", "weak", "Some good signs, but not sure yet. Usually it passed in the test years but has too few new months, or its numbers could still be luck."],
   ["rest", "none", "The test ran and found nothing useful. The feature stays only as information, or was dropped."],
   ["health", "fell-back", "The opposite of what we hoped happened, clearly."],
