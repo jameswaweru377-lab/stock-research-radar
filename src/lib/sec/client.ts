@@ -69,5 +69,7 @@ export function createSecClient(userAgent: string, fetcher: SecFetch = fetch) {
     getTickers: () => requestJson<SecCompanyTickersPayload>(SEC_TICKERS_URL, contact, fetcher),
     getCompanyFacts: (cik: string) => requestJson<SecCompanyFactsPayload>(SEC_ORIGIN + "/api/xbrl/companyfacts/CIK" + cik + ".json", contact, fetcher),
     getSubmissions: (cik: string) => requestJson<SecSubmissionPayload>(SEC_ORIGIN + "/submissions/CIK" + cik + ".json", contact, fetcher),
+    /** EDGAR full-text search: filings of the given forms filed between two dates (inclusive). */
+    searchFilings: (forms: string, start: string, end: string) => requestJson<unknown>("https://efts.sec.gov/LATEST/search-index?" + new URLSearchParams({ forms, dateRange: "custom", startdt: start, enddt: end }), contact, fetcher),
   };
 }
