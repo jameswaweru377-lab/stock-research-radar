@@ -58,3 +58,22 @@ months with fewer than 20, and the largest fall.
 
 Some delisted stocks are missing from Alpaca's list; dividends are in the adjusted prices; month-end highs and
 the 10-month average are coarser than the site's daily figures; the forward period is short (11 months).
+
+## Result (run once, 19 Dec 2026, workflow run 50478940392, 34 minutes) — FAIL
+
+Top 20, after costs, vs SPY bought and held (same run for both lists):
+
+| Way to hold | List | 2016–21 net / SPY | **2022–25 net / SPY** | **Dec 2025–Oct 2026 net / SPY** | Largest fall 2022–25 | Swaps a month |
+|---|---|---|---|---|---|---|
+| **Buffer** | **Strong but down** | +85% / +131% | **+4% / +52%** | **+9% / +8%** | −31% | 7 |
+| Buffer | Strong, not down | +102% / +131% | +65% / +52% | +28% / +8% | −22% | 3 |
+| Monthly | Strong but down | +90% / +131% | −3% / +52% | +13% / +8% | −34% | 10 |
+
+Decision checks (buffer): beats SPY in 2022–25 **no** (−0.67% a month, t −1.6); beats SPY in the forward months
+yes (+0.08% a month, t 0.1); beats Strong, not down in 2022–25 **no** (+0.31% vs +1.23% a month); beats it in the
+forward months **no** (+0.87% vs +2.46% a month). **The rule is not met.**
+
+Reported, not deciding: on average 80 companies passed a month in 2022–25 and 104 in the forward months (1 month
+under 20 in 2022–25). Buying strong companies after a fall did worse than simply holding the strong companies,
+in every period. "Strong, not down" beat SPY in 2022–25 and the forward months, but not surely (t 0.6 and 1.0).
+The list stays on the site as a place to start research, not as a buy list.
