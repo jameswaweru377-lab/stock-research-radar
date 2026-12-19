@@ -73,3 +73,21 @@ it('accepts fresh observations produced during retrieval and timestamps completi
  expect(result.asOf).toBe(completed.toISOString());
  expect(result.retrievedAt).toBe(completed.toISOString());
 });
+
+it('fetches only general market news, shares the group cache and respects disabling',async()=>{
+ const {fetcher,reserve}=setup();
+ const config={...env};
+ const load=createFinnhubEvidenceLoader({env:config,fetcher,reserve,clock:()=>now});
+ fetcher.mockResolvedValueOnce(Response.json([{id:1,headline:'Market headline',source:'Wire',url:'https://example.com/article',datetime:Math.floor(now.getTime()/1000)}]));
+ const [market]=await load('SPY','news','market-news');
+ expect(market).toMatchObject({category:'market-news',status:'ok',rows:[{label:'Market headline'}]});
+ expect(fetcher).toHaveBeenCalledOnce();
+ expect(reserve).toHaveBeenCalledOnce();
+ expect(String(fetcher.mock.calls[0][0])).toBe('https://finnhub.io/api/v1/news?category=general');
+ const group=await load('AAPL','news');
+ expect(group[1]).toEqual(market);
+ expect(fetcher).toHaveBeenCalledTimes(2);
+ config.RADAR_FINNHUB_ENABLED='false';
+ expect((await load('SPY','news','market-news'))[0].status).toBe('disabled');
+ expect(fetcher).toHaveBeenCalledTimes(2);
+});
