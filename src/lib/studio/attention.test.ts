@@ -10,4 +10,8 @@ describe("Needs a look",()=>{
  it("falls back to a company without enough evidence",()=>{
   expect(pickAttention([co("A",null,"researched"),co("B",null,"insufficient")])).toMatchObject({company:{symbol:"B"},others:0});
  });
+ it("reads the news monitor's wording too",()=>{
+  const monitor=(h:string)=>`Potential material development: ${h}. Ranking paused for verification; price impact is unknown.`;
+  expect(pickAttention([co("AMD",monitor("AMD Shares Rally Following Reports of Potential Easing of U.S. Chip Export Restrictions to China")),co("EQT",monitor("EQT Corporation Agrees to Acquire Range Resources Corporation for $13.6 Billion"))]).company).toMatchObject({symbol:"EQT"});
+ });
 });

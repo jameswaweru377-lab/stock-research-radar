@@ -11,5 +11,6 @@ describe("Best scores labels", () => {
   it("adds a decimal only when whole numbers would tie", () => {
     expect(scoreLabels([100, 99.91, 99.82, 99.73, 99.64])).toEqual(["100.0", "99.9", "99.8", "99.7", "99.6"]);
     expect(scoreLabels([98, 91, 87, undefined])).toEqual(["98", "91", "87", "—"]);
+    expect(scoreLabels([100, 100, 100])).toEqual(["100 · #1", "100 · #2", "100 · #3"]);
   });
 });
