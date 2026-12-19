@@ -75,8 +75,24 @@ const issuerAliases: Record<string, RegExp> = {
   CHKP: /\bcheck point\b/i, BBIO: /\bbridgebio\b/i, SNDK: /\bsandisk\b/i, NVDA: /\bnvidia\b/i,
   MRNA: /\bmoderna\b/i, AAPL: /\bapple\b/i, MSFT: /\bmicrosoft\b/i, AMD: /\b(?:advanced micro devices|amd)\b/i, COST: /\bcostco\b/i, WMT: /\bwalmart\b/i, JPM: /\b(?:jpmorgan|jp morgan|j\.p\. morgan)\b/i, XOM: /\b(?:exxon mobil|exxonmobil|exxon)\b/i, SPY: /\b(?:spdr|s&p 500)\b/i,
 };
-function issuerCorroborated(symbol: string, text: string): boolean {
+export type IssuerNames = Readonly<Record<string, string>>;
+const corporateWords = /^(?:inc|incorporated|corp|corporation|co|company|companies|ltd|limited|plc|holdings?|group|sa|nv|ag|se|lp|llc|the|class|common|stock|shares?|ordinary|de|ads|adr|new)$/i;
+const genericWords = /^(?:american|america|first|united|general|international|national|global|north|south|east|west|great|pacific|atlantic|central|southern|northern|western|eastern|energy|capital|financial|bank|royal|digital|advanced|applied|community|federal|home|life|health|data|power|real|us|usa|world|western|independence|innovative|premier|standard|universal|alpha|smart|next|bio|tech|technology|technologies|systems|solutions|industries|resources|therapeutics|pharmaceuticals)$/i;
+/** A rule that finds a company by its own name in a headline: "Micron" for Micron Technology, "Advanced Micro" for
+ * Advanced Micro Devices, "EQT" (exact case) for EQT Corp. Null when the name gives nothing distinctive. */
+export function issuerNameRule(name: string): RegExp | null {
+  const words = name.replace(/\/[A-Z]{2}\//g, " ").replace(/[^A-Za-z0-9&' -]/g, " ").split(/[\s-]+/).filter(word => word && !corporateWords.test(word));
+  if (!words.length) return null;
+  const esc = (word: string) => word.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
+  const [first, second] = words;
+  if (first.length >= 4 && !genericWords.test(first)) return new RegExp(`\\b${esc(first)}\\b`, "i");
+  if (second && (first + " " + second).length >= 7) return new RegExp(`\\b${esc(first)}[\\s-]+${esc(second)}\\b`, "i");
+  // A short name in capitals (EQT, AT&T) must appear in capitals.
+  return first.length >= 2 && first === first.toUpperCase() && /[A-Z]/.test(first) ? new RegExp(`(?:^|[^A-Za-z0-9])${esc(first)}(?![A-Za-z0-9])`) : null;
+}
+function issuerCorroborated(symbol: string, text: string, name?: string): boolean {
   if (issuerAliases[symbol]?.test(text)) return true;
+  if (name && issuerNameRule(name)?.test(text)) return true;
   const escaped = symbol.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
   // Short tickers must appear as explicit exchange, cashtag or bracketed labels.
   return new RegExp(symbol.length < 4
@@ -130,7 +146,7 @@ function publicationDate(value: unknown): { stamp: string; ms: number } | null {
 
 /** Validate an untrusted provider envelope, preserve publisher and exact event
  * timestamp, bound rows and text, and avoid a false "no events" on bad data. */
-export function normalizeNews(payload: unknown, symbols: string[], now = new Date()): NewsEvidence {
+export function normalizeNews(payload: unknown, symbols: string[], now = new Date(), names: IssuerNames = {}): NewsEvidence {
   const requested = symbolsForQuery(symbols);
   const currentMs = now.valueOf();
   if (!requested || !Number.isFinite(currentMs)) return unavailable("Invalid bounded news request.");
@@ -170,7 +186,7 @@ export function normalizeNews(payload: unknown, symbols: string[], now = new Dat
 
     const summary = plainText(item.summary, 220);
     const classification = classifyNews(headline);
-    const unconfirmedSymbols = tagged.filter(symbol => !issuerCorroborated(symbol, headline + " " + summary));
+    const unconfirmedSymbols = tagged.filter(symbol => !issuerCorroborated(symbol, headline + " " + summary, names[symbol]));
     if (unconfirmedSymbols.length) uncorroborated++;
     // Do not present unrelated/unidentifiable non-material tags as company news.
     // Potential material tags are kept for cautious review, explicitly unconfirmed.
@@ -261,7 +277,7 @@ export function createNewsProvider(
   const cache = new Map<string, NewsCacheEntry>();
   const pending = new Map<string, Promise<NewsEvidence>>();
 
-  async function request(symbols: string[], credentials: Credentials, now: Date): Promise<NewsEvidence> {
+  async function request(symbols: string[], credentials: Credentials, now: Date, names: IssuerNames = {}): Promise<NewsEvidence> {
     // Round the start conservatively. Exact article age is validated against
     // the caller's actual clock; the normalized evidence has a fixed cache key.
     const bucket = Math.floor(now.valueOf() / refreshMs) * refreshMs;
@@ -290,7 +306,7 @@ export function createNewsProvider(
         await response.body?.cancel();
         return unavailable("Provider response timestamp is invalid.");
       }
-      const result = normalizeNews(await readPayload(response), symbols, now);
+      const result = normalizeNews(await readPayload(response), symbols, now, names);
       if (result.retrievedAt) result.retrievedAt = new Date(Number.isFinite(responseTime) ? Math.min(responseTime, now.valueOf()) : bucket).toISOString();
       return result;
     } catch {
@@ -299,18 +315,18 @@ export function createNewsProvider(
     }
   }
 
-  return async function get(symbols: string[], now = new Date()): Promise<NewsEvidence> {
+  return async function get(symbols: string[], now = new Date(), names: IssuerNames = {}): Promise<NewsEvidence> {
     const requested = symbolsForQuery(symbols);
     const checkedAt = now.valueOf();
     if (!requested || !Number.isFinite(checkedAt)) return unavailable("Provide a bounded news query of 1 to 15 valid symbols.");
     const credentials = readCredentials();
     if (!credentials) return unavailable("News data is not configured on the server.");
-    const key = requested.join(",");
+    const key = requested.join(",") + (requested.some(symbol => names[symbol]) ? "|" + requested.map(symbol => names[symbol] ?? "").join("|") : "");
     const previous = cache.get(key);
     if (previous && checkedAt >= previous.checkedAt && checkedAt - previous.checkedAt < (previous.result.status === "ok" ? refreshMs : failureBackoffMs)) return previous.result;
     if (pending.has(key)) return pending.get(key)!;
     if (pending.size >= maxCacheKeys) return unavailable("News refresh is busy; try again later.");
-    const promise = request(requested, credentials, new Date(checkedAt)).then(result => {
+    const promise = request(requested, credentials, new Date(checkedAt), names).then(result => {
       // Expired successes are replaced by the new result, including errors.
       cache.delete(key);
       cache.set(key, { checkedAt, result });
@@ -325,6 +341,7 @@ export function createNewsProvider(
 const getNews = createNewsProvider();
 
 /** Only use on the server. The browser must never receive these credentials. */
-export function getNewsEvidence(symbols: string[], now = new Date()): Promise<NewsEvidence> {
-  return getNews(symbols, now);
+/** names (optional): company names by ticker, so a headline that names the company counts as about it. */
+export function getNewsEvidence(symbols: string[], now = new Date(), names: IssuerNames = {}): Promise<NewsEvidence> {
+  return getNews(symbols, now, names);
 }

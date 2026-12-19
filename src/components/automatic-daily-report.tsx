@@ -25,6 +25,8 @@ async function readReport(mode: "stored" | "on-demand", signal: AbortSignal) {
   return { report: null, status: "unavailable" as const };
 }
 
+/** The report's market trend in plain words. It describes months (50- and 200-day averages), not the day's move shown beside it. */
+export const trendLabel = (regime: string) => ({ "Bullish trend": "Rising", "Bearish trend": "Falling", "Sideways market": "No clear trend", "High volatility": "Choppy, big swings", "Crisis conditions": "Crisis" } as Record<string, string>)[regime] ?? regime;
 export function AutomaticDailyReport({ autoGenerate = true }: { autoGenerate?: boolean }) {
   const [view, setView] = useState<View>(initial);
   const [working, setWorking] = useState(true);
@@ -100,7 +102,7 @@ export function AutomaticDailyReport({ autoGenerate = true }: { autoGenerate?: b
       <button type="button" className="d-btn" data-soft onClick={refresh} disabled={working}>{working ? "Checking…" : "Refresh"}</button>
     </div>
     {r && <div className={styles.stats}>
-      <div className={styles.market} data-mood={mood}><h3>The market</h3><strong>{r.market.regime}</strong><p><b>{pct(move)}</b> S&amp;P 500 fund (SPY), that day</p></div>
+      <div className={styles.market} data-mood={mood}><h3>Trend over recent months</h3><strong>{trendLabel(r.market.regime)}</strong><p>That day: <b>{pct(move)}</b> S&amp;P 500 fund (SPY)</p></div>
       <div className={styles.stat} data-kind="tech" data-tint><h3>Companies checked</h3><strong>{r.coverage.researched} <small>of {r.coverage.requested}</small></strong>
         <div className={styles.parts} aria-hidden="true">{([["done", r.coverage.researched], ["look", r.coverage.underReview], ["thin", r.coverage.insufficient]] as const).map(([part, size]) => size > 0 && <i key={part} data-part={part} style={{ flexGrow: size }}/>)}</div>
         <p>{r.coverage.underReview} under review, {r.coverage.insufficient} without enough evidence</p></div>

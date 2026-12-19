@@ -23,15 +23,15 @@ export async function getDailyResearchPool():Promise<CandidatePool>{
   }
   catch{return emptyCandidatePool();}
 }
-const candidateNews=unstable_cache(async (symbols:string[])=>getNewsEvidence(symbols),["rotating-research-news-v1"],{revalidate:60});
+const candidateNews=unstable_cache(async (symbols:string[],names:Record<string,string>)=>getNewsEvidence(symbols,new Date(),names),["rotating-research-news-v2"],{revalidate:60});
 /** No caller-controlled scope: cache keys originate only from the daily discovery engine. */
 export async function getResearchNews(poolPromise:Promise<CandidatePool>=getDailyResearchPool()):Promise<NewsEvidence>{
   const baselinePromise=getUniverseNews().then(base=>({base}),()=>({base:null}));
   const pool=await poolPromise;
-  const groups=discoveryCohorts(pool.candidates.map(c=>c.symbol));
+  const groups=discoveryCohorts(pool.candidates.map(c=>c.symbol)),names=Object.fromEntries(pool.candidates.map(c=>[c.symbol,c.name]));
   const resultsPromise=Promise.all(groups.map(async symbols=>{
     try {
-      const news=assessUniverseNewsFreshness(await (process.env.NODE_ENV==="test"?getNewsEvidence(symbols):candidateNews(symbols)));
+      const news=assessUniverseNewsFreshness(await (process.env.NODE_ENV==="test"?getNewsEvidence(symbols):candidateNews(symbols,Object.fromEntries(symbols.map(s=>[s,names[s]??""])))));
       return {symbols,news};
     } catch {return {symbols,news:null};}
   }));

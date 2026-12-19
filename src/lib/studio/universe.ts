@@ -1,6 +1,6 @@
 /** Stable, intentionally small cohorts share provider caches across routes. */
 import { unstable_cache } from "next/cache";
-import { researchSymbols } from "../data/seed";
+import { researchProfiles, researchSymbols } from "../data/seed";
 import { getPerformanceBundle } from "./performance";
 import { getNewsEvidence } from "./news";
 import { unavailablePerformance } from "./snapshot-logic";
@@ -21,7 +21,8 @@ export async function getUniversePerformance(requested: string[], includeChart =
  return Object.fromEntries(symbols.map(s=>[s,combined[s]??unavailablePerformance(s,"The bounded history cohort returned no validated evidence.")]));
 }
 async function loadUniverseNews():Promise<NewsEvidence>{
- const results=await Promise.all(researchCohorts.map(group=>getNewsEvidence(group).catch(noNews)));
+ const names=Object.fromEntries(researchProfiles.map(p=>[p.symbol,p.name]));
+ const results=await Promise.all(researchCohorts.map(group=>getNewsEvidence(group,new Date(),names).catch(noNews)));
  return mergeNewsEvidence(results);
 }
 export function mergeNewsEvidence(results:NewsEvidence[]):NewsEvidence {

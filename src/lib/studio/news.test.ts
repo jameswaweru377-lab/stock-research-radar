@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { classifyNews, createNewsProvider, normalizeNews } from "./news";
+import { classifyNews, createNewsProvider, issuerNameRule, normalizeNews } from "./news";
 
 const now = new Date("2026-11-28T20:00:00Z");
 const newsTime = "2026-11-28T19:13:00Z";
@@ -41,6 +41,19 @@ describe("news review classification", () => {
     ["Company shares climb ahead of weekend", "other", false],
   ])("classifies %s without assigning price sentiment", (headline, category, material) => {
     expect(classifyNews(headline)).toEqual({ category, material });
+  });
+});
+
+describe("finding a company by its own name", () => {
+  it.each([
+    ["Micron Technology Inc", "Micron Technology Reports Record First-Quarter Fiscal 2027 Results", true],
+    ["EQT Corp", "EQT Corporation Agrees to Acquire Range Resources Corporation", true],
+    ["EQT Corp", "Equity markets rise", false],
+    ["Advanced Micro Devices", "Advanced Micro Devices shares rally", true],
+    ["American Express Co", "American Airlines falls", false],
+    ["Apple Inc.", "Pineapple sales rise", false],
+  ])("%s in %s", (name, headline, found) => {
+    expect(issuerNameRule(name)?.test(headline) ?? false).toBe(found);
   });
 });
 

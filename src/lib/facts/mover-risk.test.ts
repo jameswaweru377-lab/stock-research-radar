@@ -27,6 +27,14 @@ describe("why a stock may be moving, and its risks",()=>{
   expect(filingNotes({cik:"1",filings:{recent:{form:["S-3"],filingDate:["2026-08-01"],items:[""]}}},"2026-12-14",now).shareSale).toBeNull();
   expect(filingNotes(null,"2026-12-14",now)).toEqual({recent:[],shareSale:null,delisting:null});
  });
+ it("spots a new listing from a recent final IPO prospectus with no earlier reports",()=>{
+  const ipo=filingNotes({cik:"7",filings:{recent:{form:["8-K","424B4","S-1/A","S-1"],filingDate:["2026-12-17","2026-12-15","2026-12-01","2026-10-01"],items:["","","",""],accessionNumber:["","","",""],primaryDocument:["","","",""]}}},"2026-12-14",now);
+  expect(ipo.newListing?.date).toBe("2026-12-15");
+  expect(riskNotes({checkedAt:"",source:"",recent:[],shareSale:null,delisting:null,lossMaking:null,lossYear:null,reverseSplit:null,newListing:ipo.newListing})[0]).toMatchObject({kind:"new",label:"New listing 15 Dec"});
+  // A seasoned company selling more shares has filed reports before, so it is not new.
+  const seasoned=filingNotes({cik:"8",filings:{recent:{form:["424B4","10-Q","10-K"],filingDate:["2026-12-10","2026-11-05","2026-02-20"],items:["","",""]}}},"2026-12-14",now);
+  expect(seasoned.newListing).toBeUndefined();
+ });
  it("reads the latest full-year net income, ignoring quarters",()=>{
   const cf={facts:{"us-gaap":{NetIncomeLoss:{units:{USD:[
    {val:5e6,fy:2024,fp:"FY",form:"10-K",start:"2024-01-01",end:"2024-12-31",filed:"2025-03-01"},
