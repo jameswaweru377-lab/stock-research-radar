@@ -1,14 +1,13 @@
-# Controlled production releases
+# Releases
 
-Vercel is the processing backend and production fallback. Cloudflare is the public gateway, lightweight scheduler and progressive frontend. Keep existing authentication, daily AI limits and job schedules unchanged.
+The site runs on Cloudflare Workers (`stock-research-radar`): pages, scheduled jobs and storage (R2). The
+database is Supabase. The old Vercel project no longer serves the site; the code keeps it only as a fallback
+for scheduled jobs when the Worker's self-reference is missing.
 
-## Release policy
+1. Work on a branch and open a pull request.
+2. Wait for the checks to pass. Review database migrations and new settings.
+3. Merging to `main` deploys the live site through Cloudflare Workers Builds.
+4. Apply any database migration and add any new setting before merging the code that needs it.
+5. If a release is bad, see `IF_THE_SITE_BREAKS.md` (rollback), then fix forward.
 
-- GitHub pull requests and CI remain the normal development path. Git-triggered Vercel deployments are disabled, including main, so small changes do not consume the deployment quota.
-- Batch related changes on main. Review the diff, database migrations and required environment variables. Wait for CI to pass on the selected exact commit. Do not deploy every merge.
-- In the Vercel project, use Deployments > Create Deployment, select the production environment and the tested main commit, and create one deployment. An authorized API/CLI production deploy against the same commit is also acceptable.
-- Verify the deployment reports Ready, the production alias serves that commit, authentication remains intact, and read-only health checks work on Vercel and Cloudflare. Do not run an AI request during routine verification.
-- If Vercel reports a deployment/build rate limit, leave the last working production alias in place. Do not repeatedly retry or promote older builds in place of the selected release.
-- If a release fails verification, roll back to the last known good production deployment, then fix forward through CI.
-
-Cloudflare's separate cloudflare-migration branch has its own Workers build and deploy. Review edge changes independently and retain the Vercel origin for authenticated pages, financial calculations, provider requests and AI. Never move secrets into public assets or bypass owner authentication. No paid plan or additional AI calls are required by this release policy.
+No paid plan. Never put secrets in the repository or in public files.

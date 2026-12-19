@@ -6,7 +6,7 @@ Build a personal, mobile-friendly US-stock research website for a Kenyan individ
 Read `docs/superpowers/specs/2026-11-28-stock-radar-design.md`, `docs/superpowers/plans/2026-11-28-stock-radar-mvp.md`, and `docs/CODEX_BUILD_PROMPT.md` before implementing. The specification controls scope; the plan controls the first deliverable.
 
 ## Hard constraints
-- Spend **US$0**: no trials, charges, paid APIs, premium addons, upgrades, paid domain, or card entry. Never automatically accept a billed service. Vercel Hobby and compatible no-cost PostgreSQL tier only; if unavailable, stop at a functional local/demo mode and report the blocker.
+- Spend **US$0**: no trials, charges, paid APIs, premium addons, upgrades, paid domain, or card entry. Never automatically accept a billed service. Cloudflare Workers free plan (with R2) and Supabase free plan only; if unavailable, stop at a functional local/demo mode and report the blocker.
 - Use legitimate data only. SEC `data.sec.gov`/EDGAR APIs and bulk archives are permitted subject to SEC Fair Access (contactable descriptive User-Agent, request throttling, retries, caching). Do not automate TradingView/Yahoo/Google page scraping against terms, evade access barriers, or simulate real-time prices with stale data. CSV import is opt-in.
 - SEC facts are accounting facts, not stock quotes. Unavailable pricing, intraday and pre-/after-market moves must display `Unavailable` with provenance and timestamps; never invent numbers.
 - Use a dedicated new repository; never touch PesaTrack or IBKR/Hisa accounts. No autonomous trading, financial transactions, order submission, or individualized buy alerts.
@@ -23,4 +23,5 @@ Read `docs/superpowers/specs/2026-11-28-stock-radar-design.md`, `docs/superpower
 6. Document data-provider coverage, refresh limits, financial disclaimers, and all manual one-time integration steps.
 
 ## Start here
-Execute Phase 1 from the plan. If Vercel or Neon connection is not available without user action, still implement/test the app and open a PR. State exactly which external authorization is pending; never claim a deployment has happened before verifying its URL.
+The site is live. See `docs/RELEASE_PROCESS.md` for how changes ship and `docs/IF_THE_SITE_BREAKS.md` for
+recovery. Never claim a deployment or test result without verifying it.
