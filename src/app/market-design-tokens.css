@@ -716,3 +716,4 @@ a.risk-chip:hover { text-decoration:underline; }
 .radar-study-note { font-size:13px; color:var(--sub); padding:0 2px; }
 .radar-study-card:focus-visible .radar-study-picture { outline:2px solid var(--ink); outline-offset:2px; }
 @media(max-width:600px) { .radar-study-content header { flex-direction:column; } .radar-study-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.radar-overview-split-notes{display:grid;gap:4px;padding:2px 12px 10px;color:var(--radar-market-muted)}
