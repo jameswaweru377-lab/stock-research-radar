@@ -1,5 +1,5 @@
 "use client";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MoverSides } from "./market-movers";
@@ -16,8 +16,11 @@ import { WatchHeat } from "./watch-heat";
 import { CompanyLogo } from "./company-logo";
 import { AreaLine } from "./area-line";
 import { newsLine, useWhyScan, type WhyTag } from "./use-why-scan";
-import { upcomingEvents, scheduleChecked } from "../lib/copilot/events";
-import { businessKind, type BusinessKind } from "../lib/business-color";
+import { scheduleChecked } from "../lib/copilot/events";
+import { newYorkDay, type CalendarItem } from "../lib/calendar/items";
+import { ipoItems } from "../lib/market/ipo-list";
+import type { FinnhubEvidence } from "../lib/studio/finnhub-evidence";
+import { businessKind } from "../lib/business-color";
 import { shortCompanyName } from "../lib/market/company-name";
 import type { MarketListing } from "../lib/market/listing-browser";
 import { strongButDownReason, strongWindowReason, strongWindows, windowFalls, type StrongButDownRow, type StrongDayRow, type StrongWindowKey, type StrongWindowRow } from "../lib/market/strong-but-down";
@@ -110,15 +113,34 @@ function Practice({ portfolio, market, status, ledger }: { portfolio: PaperSumma
   </section>;
 }
 
-const eventKind = (title: string): BusinessKind => /fed/i.test(title) ? "energy" : /jobs/i.test(title) ? "shop" : "media";
-function ComingUp({ now }: { now: Date }) {
-  const events = upcomingEvents("SPY", now).filter(event => Date.parse(event.at) >= now.valueOf()).slice(0, 3);
+const tileDay = (day: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...options }).format(new Date(day + "T12:00:00Z"));
+/** Upcoming IPOs from the same list the Calendar page shows, read once in the browser. */
+function useIpoItems(today: string) {
+  const [items, setItems] = useState<CalendarItem[]>([]);
+  useEffect(() => {
+    let live = true;
+    // AAPL is only a placeholder: the IPO calendar is market-wide and the route needs a symbol.
+    fetch("/api/account/research/finnhub-evidence?symbol=AAPL&group=ipos", { credentials: "same-origin" }).then(r => r.ok ? r.json() : null).then(j => {
+      const ev = (j?.evidence as FinnhubEvidence[] | undefined)?.[0];
+      if (live && ev && ["ok", "partial"].includes(ev.status)) setItems(ipoItems(ev.rows, today).filter(i => i.upcoming).map(i => ({ day: i.date, title: i.name, detail: "Starts trading" + (i.exchange ? " on " + i.exchange : "") + (i.status && i.status !== "priced" ? ", " + i.status : ""), kind: "media", type: "ipo", href: "/calendar" })));
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [today]);
+  return items;
+}
+/** The Calendar page's next dates: economy releases, market holidays, company results and IPOs, soonest first. */
+function ComingUp({ now, items }: { now: Date; items: CalendarItem[] }) {
+  const today = newYorkDay(now), ipos = useIpoItems(today);
+  const events = [...items, ...ipos].filter(item => item.day >= today && (!item.at || Date.parse(item.at) >= now.valueOf())).sort((a, b) => a.day.localeCompare(b.day)).slice(0, 5);
   return <section className="d-col" aria-labelledby="home-events">
     <div className="d-between"><h2 id="home-events" className="d-h2">Coming up</h2><Link className="d-link" href="/calendar">Calendar</Link></div>
-    {events.length ? events.map(event => <a key={event.title + event.at} className="d-when" href={event.url} target="_blank" rel="noreferrer" title={`${event.source}. Official schedule checked ${scheduleChecked}`}>
-      <time dateTime={event.at} data-kind={eventKind(event.title)}><b>{nairobi(event.at, { day: "numeric" })}</b>{nairobi(event.at, { month: "short" })}</time>
-      <div><p>{event.title.replace(" (tentative)", "")}</p><p>{nairobi(event.at, { weekday: "long" })} at {nairobi(event.at, { hour: "2-digit", minute: "2-digit" })}{"tentative" in event && event.tentative ? ", not final" : ""}</p></div></a>)
-      : <p className="d-note">No scheduled events in the next 45 days.</p>}
+    {events.length ? events.map(event => { const body = <>
+      <time dateTime={event.day} data-kind={event.kind}><b>{tileDay(event.day, { day: "numeric" })}</b>{tileDay(event.day, { month: "short" })}</time>
+      <div><p>{event.title}</p><p>{event.day === today ? "Today" : tileDay(event.day, { weekday: "long" })}{event.type === "economy" ? " at " : ", "}{event.detail}</p></div></>;
+      return event.href?.startsWith("/") ? <Link key={event.type + event.title + event.day} className="d-when" href={event.href} prefetch={false}>{body}</Link>
+        : <a key={event.type + event.title + event.day} className="d-when" href={event.href} target="_blank" rel="noreferrer" title={`Official schedule checked ${scheduleChecked}`}>{body}</a>; })
+      : <p className="d-note">Nothing is on the calendar for the next 45 days.</p>}
+    {events.some(event => event.type === "company") && <p className="d-note">Results dates are estimates until the company confirms them.</p>}
   </section>;
 }
 
@@ -182,7 +204,7 @@ function PracticeTrades({ ledger }: { ledger?: Portfolio | null }) {
     <ul>{fills.slice(-5).reverse().map((event, i) => event.kind === "fill" && <li key={i}>{event.order.side === "buy" ? "Bought" : "Sold"} {event.order.quantity} {event.order.symbol} at {format(event.order.priceCents / 100)}, {nairobi(event.at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</li>)}</ul></details>;
 }
 
-export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, breadth, topRanked = [], strongDown = [], strongWindows: windows = [], strongDay, initialTime }: { strongWindows?: StrongWindowRow[]; strongDay?: { up: StrongDayRow[]; down: StrongDayRow[] }; strongDown?: StrongButDownRow[]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; topRanked?: TopRanked[]; initialTime: number }) {
+export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, breadth, topRanked = [], strongDown = [], strongWindows: windows = [], strongDay, comingUp = [], initialTime }: { comingUp?: CalendarItem[]; strongWindows?: StrongWindowRow[]; strongDay?: { up: StrongDayRow[]; down: StrongDayRow[] }; strongDown?: StrongButDownRow[]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; topRanked?: TopRanked[]; initialTime: number }) {
   const now = new Date(useSyncExternalStore(subscribe, clock, () => initialTime));
   return <div className="d-stack" data-overview-reference>
     <Hero now={now} spy={benchmarkClose} breadth={breadth}/>
@@ -190,7 +212,7 @@ export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioS
     <Watchlist/>
     <Interesting/>
     <StrongDown rows={strongDown} windows={windows} snapshot={snapshot}/>
-    <div className={styles.three}><div className="d-col"><Practice portfolio={portfolio} market={paperMarket} status={portfolioStatus} ledger={ledger}/><PracticeTrades ledger={ledger}/></div><ComingUp now={now}/><BestScores rows={topRanked}/></div>
+    <div className={styles.three}><div className="d-col"><Practice portfolio={portfolio} market={paperMarket} status={portfolioStatus} ledger={ledger}/><PracticeTrades ledger={ledger}/></div><ComingUp now={now} items={comingUp}/><BestScores rows={topRanked}/></div>
     <div className={styles.two}>
       <section className="d-block" data-kind="tech" data-soft><TopStoryBody fallback={<p>No company headline right now. <Link className="d-link" href="/developments">See latest news</Link></p>}/></section>
       <Attention snapshot={snapshot}/>

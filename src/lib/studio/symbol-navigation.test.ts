@@ -78,10 +78,6 @@ describe("every symbol link and reviewed chart exception",()=>{
     "/stocks/",
     "/stocks/"
   ],
-  "src/components/earnings-calendar.tsx": [
-    "/stocks/",
-    "/stocks/"
-  ],
   "src/components/market-discovery.tsx": [
     "/stocks/"
   ],
@@ -219,6 +215,10 @@ describe("every symbol link and reviewed chart exception",()=>{
   ],
   "src/components/watchlist-panel.tsx": [
     "/chart/"
+  ],
+  "src/lib/calendar/items.ts": [
+    "/stocks/",
+    "/stocks/"
   ],
   "src/lib/studio/research-alerts.ts": [
     "/stocks/",

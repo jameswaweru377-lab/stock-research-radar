@@ -1,11 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import type { BusinessKind } from "../lib/business-color";
+import type { CalendarItem } from "../lib/calendar/items";
 import { useWatchlist } from "../lib/use-watchlist";
 
-/** `day` is a New York calendar date; `time` is already in Nairobi time, or null when only the date is known. */
-export type CalendarItem = { day: string; title: string; detail: string; kind: BusinessKind; type: "economy" | "closed" | "company"; symbol?: string; href?: string };
+export type { CalendarItem };
 const utc = (day: string) => new Date(day + "T00:00:00Z"), iso = (date: Date) => date.toISOString().slice(0, 10);
 const text = (day: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...options }).format(utc(day));
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
