@@ -1,15 +1,14 @@
 name: Research - Strong but down test
 # Pre-registered in docs/STRONG_BUT_DOWN_PREREGISTRATION.md. Read-only downloads; deploys nothing.
 on:
+  schedule:
+    - cron: "17 1 11 * *"   # frozen rule, re-run on newly arrived data (see docs/CONTINUOUS_RESEARCH.md)
   workflow_dispatch:
-  push:
-    branches: [research/score-report]
-    paths: [quant/strong_but_down.py, quant/phase10_strong_but_down.py, .github/workflows/research-strong-but-down.yml]
 permissions:
   contents: read
 concurrency:
   group: research-strong-but-down
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   test:
     runs-on: ubuntu-latest

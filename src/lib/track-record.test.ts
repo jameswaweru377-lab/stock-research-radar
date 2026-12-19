@@ -51,3 +51,10 @@ describe("results published by finished runs", () => {
     expect(await liveResults((async () => new Response("no", { status: 404 })) as unknown as typeof fetch)).toEqual({});
   });
 });
+
+it("only the backed Movers warning is green; lists that try to beat the market wait for 24 new months", () => {
+  const green = trackRecord.filter(r => r.verdict === "supported").map(r => r.name);
+  expect(green).toEqual(["Small-stock jumps"]);
+  for (const name of ["Strong and rising", "Strong but down", "10-month average rule on Ranked"])
+    expect(trackRecord.find(r => r.name === name), name).toBeDefined();
+});

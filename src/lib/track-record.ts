@@ -38,9 +38,9 @@ const baseRows: TrackRecordRow[] = [
   { name: "Sell after bad results", question: "Should you sell a Ranked stock when it drops 10% on results day?",
     result: "No. Selling did worse than just holding to month-end: on average 3.0% less per sale in 2022–2025 (15 sales) and 1.0% less since Dec 2025 (8 sales).",
     verdict: "none", sure: "Low: only 15 and 8 sales, and the rule failed its bar", usedOnSite: "Not used", next: "Re-run automatically on the schedule above." },
-  { name: "Small-stock jumps", question: "After a small stock jumps 20%+ in a day, does it keep going?",
-    result: "No, it falls back. Next day −1.8% against similar stocks, 20 days later −8.7% (2022–2025); the same in 2026. The bigger the jump, the bigger the fall.",
-    verdict: "fell-back", sure: "High: repeated in all three periods", usedOnSite: "Warning on Movers", next: "Re-run automatically on the schedule above." },
+  { name: "Small-stock jumps", question: "Is the warning on Movers right? After a small stock jumps 20%+ in a day, does it usually fall back?",
+    result: "Yes. The test was written down with \"falls back\" as one of its possible answers, and that is the answer it gave. Next day: −1.8% against similar small stocks in 2022–2025 (t −6.4) and −1.2% in 2026 (t −1.9). Twenty days later: −8.7% (t −10.6) and −14.0% (t −10.4). The bigger the jump, the bigger the fall. So the warning on Movers is backed; a jump is a reason to wait, not to rush. It is not a reason to sell short.",
+    verdict: "supported", sure: "High: 12,000+ jumps in 2022–2025 and 3,800 in 2026, same answer each time (the next-day number in 2026 is just under t 2; the 5- and 20-day numbers are far past it)", usedOnSite: "Warning on Movers", next: "Re-run automatically on the schedule above. It goes back to yellow if the 2026 fall disappears." },
   { name: "Insider cluster buys", question: "When three or more insiders buy their own company's shares within 30 days, does the stock beat the average stock?",
     result: "Rule written down on 18 Dec 2026 in docs/INSIDER_CLUSTER_BUYS_PREREGISTRATION.md. Test code is in place and scheduled; no run has finished yet, so there is no result.",
     verdict: "queued", sure: "None yet", usedOnSite: "Not used", next: "First scheduled run, then monthly." },
@@ -53,6 +53,15 @@ const baseRows: TrackRecordRow[] = [
   { name: "Ranked in calm and stressed markets", question: "Does the Ranked top 10% beat the average stock in both calm and stressed markets?",
     result: "Rule written down on 18 Dec 2026 in docs/RANKED_CALM_VS_STRESSED_PREREGISTRATION.md. Test code is in place and scheduled; no run has finished yet, so there is no result.",
     verdict: "queued", sure: "None yet", usedOnSite: "Not used", next: "First scheduled run, then monthly." },
+  { name: "Strong and rising", question: "Do companies that are rising and growing sales and profit beat SPY and the Rising steadily list, after costs?",
+    result: "Run once on 19 Dec 2026 (rule in docs/STRONG_AND_RISING_PREREGISTRATION.md). Top 20, buffer way, after costs: 2022–2025 +81% vs SPY +52%; since Dec 2025 +6% vs SPY +8%, although its average month was ahead (+0.6% a month), because it fell 33% at one point. It beat the Rising steadily stand-in in both. It met the rule for going on the site, but neither edge is sure (t 0.7 and t 0.2), and it lagged SPY in 2017–2021.",
+    verdict: "weak", sure: "Low: t 0.7 in 2022–2025, t 0.2 since Dec 2025 (after costs)", usedOnSite: "Ranked, Strong and rising tab (the default)", next: "Re-run monthly on the 10th with the same rule." },
+  { name: "Strong but down", question: "Do big, profitable companies that have fallen 15–60% from their high beat SPY, and beat the same strong companies that did not fall?",
+    result: "Rule written down on 19 Dec 2026 in docs/STRONG_BUT_DOWN_PREREGISTRATION.md, before any run. The first run has started; its result will show here.",
+    verdict: "queued", sure: "None yet", usedOnSite: "Strong but down list", next: "First run now, then monthly on the 11th." },
+  { name: "10-month average rule on Ranked", question: "Does moving companies below their 10-month average price to the back of the Ranked list help?",
+    result: "The first version (10-month average plus a 3-month market check) failed its test on 19 Dec 2026: it did not raise the return per month and doubled trading. The 10-month part on its own looked better in every period (2022–2025 +72% vs +56% for the list without it, after costs), but it was picked after seeing those numbers, so it proves nothing yet. The site uses it now and re-tests it on months no run had seen (from Nov 2026).",
+    verdict: "queued", sure: "None yet for the re-test; the first version failed", usedOnSite: "Ranked Companies list, \"Below avg now\" tag", next: "First re-test result in early March 2027 (needs 4 new months), then monthly on the 6th." },
 ];
 
 export type SavedResult = Partial<TrackRecordRow> & { recordedAt?: string };
@@ -75,5 +84,6 @@ export const trackRecordNotes = [
   "Each test was written down before it was run and run once. A failure stays recorded as a failure.",
   "Each run also reports all years since 2016 together. That shows whether an edge is steady, but it never decides a result, because picking the window after seeing the numbers would be cheating.",
   "The months since December 2025 are the real test, because the rules were fixed before those months happened. There are only 11 of them so far.",
-  "Most tests re-run on a schedule (weekly or monthly) on newly arrived data. The rules never change between runs, so each run adds evidence instead of tuning. After a run, the four newest tests (insider buys, results-day jumps, 52-week highs, calm and stressed markets) write their own numbers onto their cards. The older cards are still updated by hand.",
+  "Most tests re-run on a schedule (weekly or monthly) on newly arrived data. The rules never change between runs, so each run adds evidence instead of tuning. After a run, four tests (insider buys, results-day jumps, 52-week highs, calm and stressed markets) write their own numbers onto their cards. The other cards are updated by hand.",
+  "A green card needs a lot: the result written down before the test, then the same answer on months the rule had never seen. For a list that tries to beat the market, that means 24 new months with t of 2 or more. The new months only began in December 2025, so most cards cannot turn green before late 2027, however good they look now. We will not loosen that bar to get more green.",
 ];
