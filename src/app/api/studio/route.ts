@@ -17,14 +17,17 @@ export async function GET(request: Request) {
     const bucket = archiveBucket();
     const asked = new URL(request.url).searchParams.get("refresh") === "1", refresh = asked && isCron(request);
     if (asked && !refresh) console.info("Studio refresh refused: report token did not match");
+    const started = Date.now();
     const snapshot = refresh ? await refreshStudioSnapshot(bucket) : await getSavedStudioSnapshot(bucket);
+    if (refresh) console.info("Studio refresh built", snapshot.generatedAt, Date.now() - started, "ms", bucket ? "saved" : "no bucket");
     // Save the day's scores; a failed save must never break the page.
     if (bucket) {
       const save = saveScoreDay(bucket, snapshot).catch(() => null);
       if (refresh) await save; else try { getCloudflareContext().ctx.waitUntil(save); } catch { /* not on Cloudflare */ }
     }
     return Response.json(snapshot, {headers:{"Cache-Control":"no-store"}});
-  } catch {
+  } catch (error) {
+    console.info("Studio snapshot failed", error instanceof Error ? error.message : String(error));
     return Response.json({status:"unavailable",reason:"Research evidence is temporarily unavailable.",liveExecution:false},{status:503,headers:{"Cache-Control":"no-store"}});
   }
 }

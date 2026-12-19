@@ -46,6 +46,9 @@ export async function runScheduled(controller,env,fetcher=fetch,log=console.info
 export async function dailyScoreCapture(controller,env){
  if(controller.cron!=="*/10 * * * *"||!env.WORKER_SELF_REFERENCE||!/^[a-f0-9]{64}$/.test(env.RADAR_STUDIO_REPORT_TOKEN??""))return {status:"skipped"};
  const response=await env.WORKER_SELF_REFERENCE.fetch("https://stock-research-radar.jameswaweru377.workers.dev/api/studio?refresh=1",{headers:{Authorization:"Bearer "+env.RADAR_STUDIO_REPORT_TOKEN},signal:AbortSignal.timeout(240000)});
+ // Read the whole body: ending the run before it arrives cancels the rebuild on the other side.
+ const body=await response.text();
+ console.info("Studio refresh",response.status,body.length);
  return {status:response.ok?"requested":"failed",http:response.status};
 }
 
