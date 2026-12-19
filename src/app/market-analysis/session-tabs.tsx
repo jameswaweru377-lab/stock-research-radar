@@ -6,6 +6,7 @@ import {capOf,sizeWord,rowNotes} from "@/lib/facts/mover-risk";
 import {MarketsTrend} from "@/components/markets-trend";
 import {parseListingFilters,listingFilterParams} from "@/lib/market/listing-browser";
 import Link from "next/link";
+import type {CSSProperties} from "react";
 import {DismissibleDetails} from "@/components/dismissible-details";
 import {phaseLabels,type Phase,type ExtendedPage,thin} from "@/lib/market/extended-listings";
 import {marketSessionState,marketSessionTradingDate} from "@/lib/studio/market-session";
@@ -46,14 +47,14 @@ export function ExtendedListings({phase,data,raw,pageSize}:{phase:Phase;data:Ext
   {!data||data.status==="unavailable"?<p role="status">{data?.reason??"Unavailable"}</p>:!data.rows.length?<p role="status">No matching session trades.</p>:(()=>{
     // The gain column is a lane: the further a stock runs, the bigger its move. Square-root scale, so +5% stays visible beside +70%.
     const top=Math.max(1,...data.rows.map(r=>Math.abs(r.change??0)));
-    return <div data-fit-rows className={styles.extendedScroll}><table className={styles.table+" "+styles.extendedTable}><thead><tr><th>#</th><th>{sortLink("change","Gain")}</th><th>Why</th><th>Size</th><th>{sortLink("dollarVolume","Traded")}</th><th>Watch out</th><th>Regular close</th><th>5-day trend</th></tr></thead><tbody>{data.rows.map((row,index)=>{
+    return <div data-fit-rows className={styles.extendedScroll}><table className={styles.table+" "+styles.extendedTable}><thead><tr><th>#</th><th>{sortLink("change","Gain")}</th><th>Why</th><th>Size</th><th>Watch out</th><th>Regular close</th><th>5-day trend</th></tr></thead><tbody>{data.rows.map((row,index)=>{
       const change=row.change,pos=change===null?0:Math.sqrt(Math.abs(change)/top)*72,tone=change===null||change===0?undefined:change>0?"up":"down";
       return <tr key={row.symbol} className={thin(row)?styles.thin:undefined}>
-        <td className={styles.rank}>{(data.page-1)*pageSize+index+1}</td>
-        <td data-label="Gain" data-move={tone}><div className={styles.lane}><span className={styles.trail} style={{width:pos+"%"}}/><span className={styles.runner} style={{left:"calc("+pos+"% - 17px)"}}><CompanyLogo symbol={row.symbol} size={34}/><span className={styles.tag}><Link className={styles.sym} title={row.name} prefetch={false} href={"/stocks/"+encodeURIComponent(row.symbol)}>{row.symbol}</Link>{change!==null&&<b>{(change>0?"+":"")+change.toFixed(1)+"%"}</b>}<small>{change===null?"Change unavailable · ":""}{price(row.price)}</small></span></span></div></td>
+        <td className={styles.rank}>{String((data.page-1)*pageSize+index+1).padStart(2,"0")}</td>
+        <td data-label="Gain" data-move={tone}>{(()=>{const hue=[...row.symbol].reduce((n,c)=>n+c.charCodeAt(0),0)*37%360,nf=row.facts?.normalDayVolume,busy=nf?.status==="ok"&&typeof nf.value==="number"&&nf.value>=150;
+          return <div className={styles.lane} style={{"--c":"hsl("+hue+" 75% 62%)"} as CSSProperties}><span className={styles.trail} style={{width:pos+"%"}}/><span className={styles.runner} style={{left:"calc("+pos+"% - 17px)"}}><CompanyLogo symbol={row.symbol} size={34}/><span className={styles.tag}><Link className={styles.sym} title={row.name} prefetch={false} href={"/stocks/"+encodeURIComponent(row.symbol)}>{row.symbol}</Link>{change!==null&&<b>{(change>0?"+":"")+change.toFixed(1)+"%"}</b>}<small>{change===null?"Change unavailable · ":""}{price(row.price)} · ${compact.format(row.dollarVolume)} traded{busy&&<> · <em className={styles.busyTag}>busy night</em></>}</small></span></span></div>;})()}</td>
         <td data-label="Why" className={styles.whyCell}><WhyCell facts={row.facts}/></td>
         <td data-label="Size">{(()=>{const cap=capOf(row);return row.etf?"ETF":cap===null?"—":<>${compact.format(cap)}<small className={styles.sub}>{sizeWord(cap)}</small></>;})()}</td>
-        <td data-label="Traded"><b>${compact.format(row.dollarVolume)}</b><small className={styles.sub}>{compact.format(row.volume)} shares · {compact.format(row.trades)} trades</small></td>
         <td data-label="Watch out" className={styles.watchCell}>{(()=>{const notes=rowNotes(row,change);return notes.length?<RiskCell notes={notes} seed={index}/>:row.facts?.risk?<span className={styles.sub}>No warnings found</span>:"—";})()}</td>
         <td data-label="Regular close">{price(row.regularClose)}</td>
         <td data-label="5-day trend"><MarketsTrend symbol={row.symbol} points={row.sparkline}/></td></tr>;})}</tbody></table></div>;})()}
