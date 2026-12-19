@@ -3,7 +3,7 @@
  * SEC Fair Access: descriptive User-Agent with contact, ≤ 8 requests/second, cached weekly. */
 import type {MomentumQuality} from "./momentum-leaders";
 
-export type SecQualityFile={version:2;fetchedAt:string;quarters:string[];source:string;byTicker:Record<string,MomentumQuality>};
+export type SecQualityFile={version:3;fetchedAt:string;quarters:string[];source:string;byTicker:Record<string,MomentumQuality>};
 
 export function recentQuarters(now:Date,count=8){
  // A quarter is only worth asking for once most 10-Qs are in: 45+ days after it ends.
@@ -28,6 +28,8 @@ export function buildQuality(tickers:Record<string,number>,quarters:string[],fra
  const complete=(f:Frame|null|undefined)=>!!f&&f.size>=minCompanies;
  const ni=frames.NetIncomeLoss??{},annual=frames["NetIncomeLoss:annual"]??{},start=quarters.findIndex(q=>complete(ni[q]));
  const used=start<0?[]:quarters.slice(start,start+4);
+ // The same four quarters a year earlier, for profit growth (needs 8 quarters from the first complete one).
+ const prior=start<0?[]:quarters.slice(start+4,start+8);
  const quarterValue=(cik:number,q:string):number|undefined=>{
   const direct=ni[q]?.get(cik);if(direct!==undefined)return direct;
   const m=/^CY(\d{4})Q4$/.exec(q);if(!m)return undefined;
@@ -41,10 +43,11 @@ export function buildQuality(tickers:Record<string,number>,quarters:string[],fra
  const byTicker:Record<string,MomentumQuality>={};
  for(const [ticker,cik] of Object.entries(tickers)){
   const vals=used.length===4?used.map(q=>quarterValue(cik,q)):[];
-  let ttm=vals.length===4&&vals.every(v=>v!==undefined)?vals.reduce((s,v)=>s+(v as number),0):null,asOf:string|null=ttm===null?null:used[0];
-  if(ttm===null){const y=years.find(y=>annual[y]?.get(cik)!==undefined);if(y){ttm=annual[y]!.get(cik)!;asOf=y;}}
+  let ttm=vals.length===4&&vals.every(v=>v!==undefined)?vals.reduce((s,v)=>s+(v as number),0):null,asOf:string|null=ttm===null?null:used[0],prev:number|null=null;
+  if(ttm!==null){const earlier=prior.length===4?prior.map(q=>quarterValue(cik,q)):[];if(earlier.length===4&&earlier.every(v=>v!==undefined))prev=earlier.reduce((s,v)=>s+(v as number),0);}
+  if(ttm===null){const y=years.find(y=>annual[y]?.get(cik)!==undefined);if(y){ttm=annual[y]!.get(cik)!;asOf=y;prev=annual["CY"+(Number(y.slice(2))-1)]?.get(cik)??null;}}
   const now=latestRevQ?revFor(cik,latestRevQ):null,before=yearAgo?revFor(cik,yearAgo):null;
-  byTicker[ticker]={profitable:ttm===null?null:ttm>0,netIncomeTtm:ttm,revenueGrowth:now!==null&&before!==null&&before>0?now/before-1:null,asOf:asOf??latestRevQ??null};
+  byTicker[ticker]={profitable:ttm===null?null:ttm>0,netIncomeTtm:ttm,revenueGrowth:now!==null&&before!==null&&before>0?now/before-1:null,asOf:asOf??latestRevQ??null,netIncomePrevTtm:prev};
  }
  return {byTicker,used};
 }
@@ -64,12 +67,12 @@ export async function fetchSecQuality(agent:string,fetcher:typeof fetch,now:Date
   if(!r.ok){await r.body?.cancel().catch(()=>{});lastStatus=r.status;return null;}return r.json() as Promise<unknown>;};
  const tickers=parseTickers(await get("https://www.sec.gov/files/company_tickers.json"));
  if(Object.keys(tickers).length<1000)throw Error("SEC ticker list download failed"+(lastStatus?", HTTP "+lastStatus:""));
- const quarters=recentQuarters(now),frames:Record<string,Record<string,Frame|null>>={};
+ const quarters=recentQuarters(now,9),frames:Record<string,Record<string,Frame|null>>={};
  for(const tag of tags){frames[tag]={};for(const q of quarters)frames[tag][q]=parseFrame(await get(`https://data.sec.gov/api/xbrl/frames/us-gaap/${tag}/USD/${q}.json`));}
  // Annual net income for each calendar year that has a Q4 in range (Q4 = year minus Q1–Q3).
  frames["NetIncomeLoss:annual"]={};
  for(const y of [...new Set(quarters.filter(q=>q.endsWith("Q4")).map(q=>q.slice(0,6)))])frames["NetIncomeLoss:annual"][y]=parseFrame(await get(`https://data.sec.gov/api/xbrl/frames/us-gaap/NetIncomeLoss/USD/${y}.json`));
  const {byTicker,used}=buildQuality(tickers,quarters,frames);
  if(!used.length)throw Error("SEC profit figures download failed"+(lastStatus?", HTTP "+lastStatus:""));
- return {version:2,fetchedAt:now.toISOString(),quarters:used,source:"SEC EDGAR XBRL frames (NetIncomeLoss, Revenues); profit = last 4 quarters (Q4 from the annual report), else last full year",byTicker};
+ return {version:3,fetchedAt:now.toISOString(),quarters:used,source:"SEC EDGAR XBRL frames (NetIncomeLoss, Revenues); profit = last 4 quarters (Q4 from the annual report), else last full year; profit growth against the same span a year earlier",byTicker};
 }

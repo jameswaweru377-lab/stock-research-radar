@@ -64,6 +64,17 @@ export async function readStrongButDown(binding=serviceBinding()):Promise<import
  }catch{return null;}
 }
 
+/** Strong and rising list saved by the listings worker once per completed session. */
+export async function readStrongRising(binding=serviceBinding()):Promise<import("./strong-rising").StrongRisingFile|null>{
+ if(!binding)return null;
+ try{
+  const response=await binding.fetch(new Request("https://market-listings.internal/strong-rising",{signal:AbortSignal.timeout(4000)}));
+  if(!response.ok||Number(response.headers.get("content-length"))>2_000_000){await response.body?.cancel();return null;}
+  const file=await response.json() as import("./strong-rising").StrongRisingFile;
+  return file?.version===1&&/^\d{4}-\d{2}-\d{2}$/.test(file.session)&&Array.isArray(file.rows)&&Array.isArray(file.tiny)&&file.rows.length<=500&&file.tiny.length<=200?file:null;
+ }catch{return null;}
+}
+
 /** Symbols of every Strong company (see strong-but-down.ts), saved once per completed session. Empty when not ready. */
 async function strongFile(binding:ReturnType<typeof serviceBinding>){
  if(!binding)return null;
