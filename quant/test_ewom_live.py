@@ -25,6 +25,16 @@ class EwomLiveV2(unittest.TestCase):
         self.assertEqual(order[:4], ["O0", "O1", "O2", "T"])
         self.assertEqual(order[4:], ["O3", "O4"])
 
+    def test_listed_order_puts_companies_under_their_10_month_average_after_the_rest(self):
+        months = [f"2026-{m:02d}" for m in range(2, 12)]
+        up = {m: ("d", 10 + i, 1e7) for i, m in enumerate(months)}
+        down = {m: ("d", 30 - i, 1e7) for i, m in enumerate(months)}
+        scores = {"A": 100, "B": 90, "C": 80}
+        gated = {s: {"cap": 5e9, "industry": s} for s in scores}
+        adj = {"A": down, "B": up, "C": up}
+        self.assertEqual(live.listed_order(scores, gated, adj, "2026-11"), ["B", "C", "A"])
+        self.assertEqual(live.listed_order(scores, gated), ["A", "B", "C"])
+
     def test_top_symbols_break_ties_by_ticker(self):
         self.assertEqual(live.top_symbols({"B": 99, "A": 99, "C": None, "D": 100, "E": 1}, 3), ["D", "A", "B"])
 
