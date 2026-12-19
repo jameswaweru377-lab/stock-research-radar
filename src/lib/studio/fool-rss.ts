@@ -107,7 +107,7 @@ export function createFoolReader(fetcher: typeof fetch = (...args) => fetch(...a
     if (pending) return pending;
     pending = (async () => {
       try {
-        const response = await fetcher(endpoint, { headers: { Accept: "application/rss+xml, application/xml, text/xml" }, redirect: "error", signal: AbortSignal.timeout(8000), cache: "no-store" });
+        const response = await fetcher(endpoint, { headers: { Accept: "application/rss+xml, application/xml, text/xml" }, redirect: "manual", signal: AbortSignal.timeout(8000), cache: "no-store" });
         if (!response.ok) return unavailable();
         return { status: "ok", retrievedAt: now.toISOString(), items: parseFoolFeed(await boundedText(response), now) } satisfies FoolFeed;
       } catch { return unavailable(); }
