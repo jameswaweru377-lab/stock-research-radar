@@ -32,3 +32,11 @@
   .extendedTable tbody tr>:is(th,td) { border:0; padding:0; } .extendedTable tbody tr>:is(td:first-child,td:nth-child(n+6)) { display:none; }
   .extendedTable tbody tr>td:nth-child(2) { grid-row:1/3; } .extendedTable tbody tr>td:nth-child(5) { grid-column:3; }
 }
+
+/* After-hours / session list: rank, logo and symbol stay put while the table is dragged sideways (wide screens; phones use the card layout). */
+@media (min-width:701px) {
+  .extendedTable :is(th,td):nth-child(-n+3) { position:sticky; z-index:2; background:var(--panel); }
+  .extendedTable :is(th,td):nth-child(1) { left:0; min-width:35px; }
+  .extendedTable :is(th,td):nth-child(2) { left:35px; min-width:42px; }
+  .extendedTable :is(th,td):nth-child(3) { left:77px; box-shadow:1px 0 0 var(--line); }
+}

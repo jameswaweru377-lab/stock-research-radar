@@ -69,7 +69,11 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
   }
   const top=plain?<MarketsTop map={await readMarketMap()} initialTime={now.valueOf()}/>:<MarketsReferenceHeading initialTime={now.valueOf()}/>;
   if(isPhase(mode)){
-    const data=await readExtendedPage(mode,raw);
+    // The service sends 30 rows a page; people see 10, so page p is the (p-1)%3-th tenth of service page ceil(p/3).
+    const per=MARKET_PAGE_SIZE/MARKET_VIEW_SIZE,want=Math.max(1,Math.floor(Number(raw.page??1))||1);
+    const stored=await readExtendedPage(mode,{...raw,page:String(Math.ceil(want/per))});
+    const viewPages=stored?Math.max(1,Math.ceil(stored.matches/MARKET_VIEW_SIZE)):1,page=Math.min(want,viewPages),start=((page-1)%per)*MARKET_VIEW_SIZE;
+    const data=stored&&{...stored,rows:stored.rows.slice(start,start+MARKET_VIEW_SIZE),page,pages:viewPages};
     return <div className="d-stack terminal-markets">{top}<div className="d-col"><ExtendedListings phase={mode} data={data} raw={raw}/></div></div>;
   }
   const hasScreen = raw.mode === "history" || raw.list || raw.view || raw.sort || raw.exchange;
