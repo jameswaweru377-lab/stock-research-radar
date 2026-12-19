@@ -40,11 +40,11 @@ export async function runScheduled(controller,env,fetcher=fetch,log=console.info
  return {status:"completed",jobs:jobs.map(job=>job.job)};
 }
 
-// Once a day after the New York session is complete, build the research snapshot so /api/studio saves the scores to R2.
+// Every 15 minutes, rebuild the research snapshot (about a minute) and save it, so pages read a saved copy instantly.
+// The same call saves the day's scores to R2 once per session.
 export async function dailyScoreCapture(controller,env){
- const when=new Date(controller.scheduledTime);
- if(controller.cron!=="*/15 * * * *"||!env.WORKER_SELF_REFERENCE||![7,13].includes(when.getUTCHours())||when.getUTCMinutes()!==0)return {status:"skipped"};
- const response=await env.WORKER_SELF_REFERENCE.fetch("https://stock-research-radar.jameswaweru377.workers.dev/api/studio",{signal:AbortSignal.timeout(240000)});
+ if(controller.cron!=="*/15 * * * *"||!env.WORKER_SELF_REFERENCE||!/^[a-f0-9]{64}$/.test(env.RADAR_STUDIO_REPORT_TOKEN??""))return {status:"skipped"};
+ const response=await env.WORKER_SELF_REFERENCE.fetch("https://stock-research-radar.jameswaweru377.workers.dev/api/studio?refresh=1",{headers:{Authorization:"Bearer "+env.RADAR_STUDIO_REPORT_TOKEN},signal:AbortSignal.timeout(240000)});
  return {status:response.ok?"requested":"failed",http:response.status};
 }
 

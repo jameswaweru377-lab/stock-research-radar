@@ -1,15 +1,25 @@
-import { getStudioSnapshot } from "@/lib/studio/snapshot";
+import { timingSafeEqual } from "node:crypto";
+import { getSavedStudioSnapshot, refreshStudioSnapshot } from "@/lib/studio/snapshot";
 import { archiveBucket, saveScoreDay } from "@/lib/studio/score-archive-r2";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export const maxDuration = 240;
-export async function GET() {
+/** Only the 15-minute cron (report token) may force a rebuild; everyone else reads the saved copy. */
+function isCron(request: Request) {
+  const want = process.env.RADAR_STUDIO_REPORT_TOKEN ?? "", got = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
+  return /^[a-f0-9]{64}$/.test(want) && got.length === want.length && timingSafeEqual(Buffer.from(got), Buffer.from(want));
+}
+export async function GET(request: Request) {
   try {
-    const snapshot = await getStudioSnapshot();
     const bucket = archiveBucket();
-    // Save the day's scores after replying; a failed save must never break the page.
-    if (bucket) try { getCloudflareContext().ctx.waitUntil(saveScoreDay(bucket, snapshot).catch(() => null)); } catch { /* not on Cloudflare */ }
+    const refresh = new URL(request.url).searchParams.get("refresh") === "1" && isCron(request);
+    const snapshot = refresh ? await refreshStudioSnapshot(bucket) : await getSavedStudioSnapshot(bucket);
+    // Save the day's scores; a failed save must never break the page.
+    if (bucket) {
+      const save = saveScoreDay(bucket, snapshot).catch(() => null);
+      if (refresh) await save; else try { getCloudflareContext().ctx.waitUntil(save); } catch { /* not on Cloudflare */ }
+    }
     return Response.json(snapshot, {headers:{"Cache-Control":"no-store"}});
   } catch {
     return Response.json({status:"unavailable",reason:"Research evidence is temporarily unavailable.",liveExecution:false},{status:503,headers:{"Cache-Control":"no-store"}});
