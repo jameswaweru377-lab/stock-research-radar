@@ -613,3 +613,45 @@ section.mover-trade-check [class*="summaries"]>[class*="card"]{padding:6px 12px}
   .movers-scroll .market-movers-table .mover-risks{min-width:185px;max-width:220px}
   .movers-scroll .market-movers-table .risk-chip{white-space:normal}
 }
+
+
+/* Movers list: match the Markets table density and session-change chips.
+   Keep the existing column structure, sticky identity and narrow-card wrapping. */
+[data-terminal-page="Movers"] .mover-reference-main .market-movers-table {
+  font-size:12px;
+  font-variant-numeric:tabular-nums;
+}
+[data-terminal-page="Movers"] .mover-reference-main .market-movers-table :is(th,td) {
+  padding:5px 9px;
+  line-height:1.35;
+  vertical-align:middle;
+  border-bottom:1px solid var(--line);
+}
+[data-terminal-page="Movers"] .mover-reference-main .market-movers-table thead th {
+  color:var(--sub);
+  font-weight:500;
+}
+[data-terminal-page="Movers"] .mover-reference-main .market-movers-table tbody tr:hover > * {
+  background:var(--surface);
+}
+[data-terminal-page="Movers"] .mover-reference-main .market-movers-table .mover-today {
+  display:inline-block;
+  padding:3px 8px;
+  border-radius:12px;
+  background:var(--surface);
+  font-size:12px;
+  font-weight:600;
+}
+[data-terminal-page="Movers"] .mover-reference-main .market-movers-table [data-tone="positive"] .mover-today {
+  background:color-mix(in srgb,var(--studio-positive) 12%,transparent);
+}
+[data-terminal-page="Movers"] .mover-reference-main .market-movers-table [data-tone="negative"] .mover-today {
+  background:color-mix(in srgb,var(--studio-negative) 12%,transparent);
+}
+[data-terminal-page="Movers"] .mover-reference-main .movers-scroll {
+  scrollbar-width:thin;
+  scrollbar-color:color-mix(in srgb,var(--muted) 55%,transparent) transparent;
+}
+@container (min-width:900px) and (max-width:1240px) {
+  [data-terminal-page="Movers"] .mover-reference-main .market-movers-table td {padding-inline:4px}
+}
