@@ -10,7 +10,7 @@ import { useCloses } from "./use-closes";
 import { useCompanyNames } from "./use-company-names";
 import { TopStoryBody } from "./top-story-card";
 import { SessionLine, isDay, sessionLine } from "./session-line";
-import { SessionCountdown } from "./session-countdown";
+import { SessionChip, SessionHint, SessionTimer } from "./session-countdown";
 import { TwoCities } from "./two-cities";
 import { WatchHeat } from "./watch-heat";
 import { CompanyLogo } from "./company-logo";
@@ -45,14 +45,19 @@ export function marketSentence(spy: Session, breadth: MarketBreadth | undefined)
 }
 
 function Hero({ now, spy, breadth }: { now: Date; spy: Session; breadth?: MarketBreadth }) {
-  const { text } = sessionLine(now), [headline, detail] = text.split(", ");
-  return <section className={styles.hero} data-day={isDay(now, "Africa/Nairobi") || undefined} style={isDay(now, "Africa/Nairobi") ? { background: "#5cbcf5", color: "#13202b" } : undefined} aria-label="Market hours">
+  const { text } = sessionLine(now), [headline, detail] = text.split(", "), day = isDay(now, "Africa/Nairobi");
+  // The writing sits straight on the Nairobi skyline, so its colour follows the Nairobi sky.
+  return <section className={styles.hero} data-day={day || undefined} style={{ color: day ? "#13202b" : "#fff" }} aria-label="Market hours">
+    <div className={styles.heroScene}><TwoCities now={now}/></div>
     <div className={styles.heroText}>
+      <SessionChip now={now}/>
       <h1 className="d-h1">{headline.replace(/\b00:00\b/, "midnight")}</h1>
-      <p>It is {time(now, "Africa/Nairobi")} in Nairobi and {time(now, "America/New_York")} in New York{detail ? ", " + detail : ""}. {marketSentence(spy, breadth)}</p>
-      <div className={styles.heroLine}><SessionLine now={now}/><SessionCountdown now={now}/></div>
+      <p>It is {time(now, "Africa/Nairobi")} in Nairobi and {time(now, "America/New_York")} in New York{detail ? ", " + detail : ""}.</p>
+      <SessionTimer now={now}/>
+      <div className={styles.heroLine}><SessionLine now={now}/></div>
+      <SessionHint now={now}/>
+      {marketSentence(spy, breadth) && <p className={styles.heroNote}>{marketSentence(spy, breadth)}</p>}
     </div>
-    <div className={styles.heroScene}><TwoCities now={now}/><span className={styles.cityTag}>Nairobi {time(now, "Africa/Nairobi")}</span><span className={styles.cityTag} data-side="right">New York {time(now, "America/New_York")}</span></div>
   </section>;
 }
 

@@ -8,11 +8,12 @@
 .ticks { display:flex; gap:3px; padding-top:12px; font-size:14px; line-height:20px; }
 .ticks span { flex-basis:0; min-width:0; }
 .ticks small { display:block; font-size:inherit; opacity:.85; }
-.countdown { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:14px 0 0; font-size:14px; }
-.countdown b { font-variant-numeric:tabular-nums; font-weight:600; }
-.chip { padding:3px 10px; border-radius:999px; background:rgba(127,127,127,.18); font-size:13px; }
-.countdown[data-state="regular"] .chip { background:rgba(255,190,11,.3); }
-.countdown[data-state="pre-market"] .chip, .countdown[data-state="after-hours"] .chip { background:rgba(93,111,208,.28); }
+.chipRow { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:0; font-size:14px; }
+.chip { display:inline-flex; align-items:center; gap:8px; padding:4px 12px 4px 10px; border-radius:999px; background:rgba(255,255,255,.28); font-size:13px; font-weight:600; }
+.chip i { width:10px; height:10px; border-radius:50%; background:#8a8f98; }
+.chipRow[data-state="regular"] .chip i { background:#0a7a43; }
+.chipRow[data-state="pre-market"] .chip i, .chipRow[data-state="after-hours"] .chip i { background:#2448e8; }
+.timer { display:flex; flex-direction:column; gap:2px; margin:0; } .timer b { font-size:clamp(40px,5vw,72px); line-height:1.05; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.02em; } .timer span { font-size:clamp(16px,1.35vw,19px); }
 .session[data-state="closed"] .track i, .session[data-state="overnight"] .track i { opacity:.55; }
 .track b[data-idle] { opacity:.35; }
 .hint { margin:10px 0 0; font-size:13px; opacity:.85; }
