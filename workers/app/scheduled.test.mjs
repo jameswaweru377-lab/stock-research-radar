@@ -59,6 +59,14 @@ it("adds the paper-test day only at 07:00 and 13:00 UTC, with the report token",
 });
 
 import {dailyForwardMovers} from "./scheduled.mjs";
+it("picks 15 minutes before the New York close, in summer, winter and on early-close days",async()=>{
+ const env={WORKER_SELF_REFERENCE:{fetch:async()=>new Response("{}")},RADAR_STUDIO_REPORT_TOKEN:"a".repeat(64)};
+ const at=async t=>(await dailyForwardMovers({cron:"*/15 * * * *",scheduledTime:Date.parse(t)},env)).status;
+ expect(await at("2027-06-15T19:45:00Z")).toBe("requested");
+ expect(await at("2027-06-15T20:45:00Z")).toBe("skipped");
+ expect(await at("2026-12-24T17:45:00Z")).toBe("requested");
+ expect(await at("2026-12-25T20:45:00Z")).toBe("skipped");
+});
 it("picks the day's movers at 20:45 UTC and only updates at 07:00 and 13:00 UTC",async()=>{
  const fetch=vi.fn(async()=>new Response("{}"));
  const env={WORKER_SELF_REFERENCE:{fetch},RADAR_STUDIO_REPORT_TOKEN:"a".repeat(64)};

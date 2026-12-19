@@ -1,4 +1,5 @@
 "use client";
+import {sharedFetch} from "../lib/shared-fetch";
 
 import {shortCompanyName} from "../lib/market/company-name";
 import Link from "next/link";
@@ -232,7 +233,7 @@ export function MarketMovers({part="list",strong=[]}:{part?:"board"|"list";stron
   const [windows,setWindows]=useState<MarketMoversResult|null>(null);
   const refresh = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await fetch("/api/market-movers" + (afterHours ? "?session=after-hours" : extendedView ? "?session=extended" : ""), { cache: "no-store", credentials: "same-origin", signal });
+      const response = await sharedFetch("/api/market-movers" + (afterHours ? "?session=after-hours" : extendedView ? "?session=extended" : ""), { cache: "no-store", credentials: "same-origin", signal });
       const payload = await response.json() as MarketMoversResult;
       if (!response.ok && payload.status !== "unavailable") throw new Error("Market movers request failed.");
       if (signal?.aborted) return;
@@ -273,7 +274,7 @@ export function MarketMovers({part="list",strong=[]}:{part?:"board"|"list";stron
     if (windowSlot===null || !Number.isFinite(windowSlot)) return;
     const controller = new AbortController();
     const path = "/api/market-movers?" + (extendedView ? "session=extended&" : "") + "view=windows";
-    void fetch(path,{signal:controller.signal,cache:"no-store"})
+    void sharedFetch(path,{signal:controller.signal,cache:"no-store"})
       .then(response => response.ok ? response.json() as Promise<MarketMoversResult> : null)
       .then(data => { if (data && !controller.signal.aborted) setWindows(data); }).catch(() => {});
     return () => controller.abort();

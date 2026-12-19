@@ -43,7 +43,7 @@ export function ResearchAlertsView({state,busy,message,confirmClear,onToggle,onC
     </div>
     <p className={styles.info}>{!available?"Local alert data is unavailable or invalid. No evidence changes will be collected.":!state.enabled?"Alerts are off. Enabling saves a first comparison baseline on this browser; it does not create historical notifications.":state.baseline?<>Latest validated snapshot: <time dateTime={state.baseline.generatedAt}>{display(state.baseline.generatedAt)}</time>. Checks occur when you use the workspace, not while it is closed.</>:"Waiting for the first valid fresh snapshot. It will establish a baseline without generating alerts."}</p>
     {message&&<p role="status" className={styles.info}>{message}</p>}
-    <details className={styles.info}><summary>How research alerts work</summary><p>Evidence changes are checked on this device. No background push is sent for this category.</p></details>
+    <details className={styles.info}><summary>How research alerts work</summary><p>Evidence changes are checked on this device. A change of market class or review status is listed once it has lasted 20 minutes. No background push is sent for this category.</p></details>
     </>}
     {mode==="history"&&state.alerts.length>0&&<div className={styles.actions}>
       <button className="control" type="button" disabled={state.alerts.every(a=>read.includes(a.id))} onClick={()=>onRead(state.alerts.map(a=>a.id))}>Mark all read</button>

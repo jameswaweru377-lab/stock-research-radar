@@ -112,40 +112,40 @@ export function PaperMoverRows({rows,readings,now,paused=false,marketState="regu
       return <article key={row.symbol} className="grid gap-2 px-3 py-3 sm:grid-cols-[minmax(95px,.75fr)_minmax(90px,.8fr)_minmax(105px,.8fr)_minmax(160px,2fr)] sm:items-center sm:px-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2"><span className="muted text-xs tabular-nums">#{row.rank}</span><a className="font-semibold hover:underline" href={"/stocks/"+encodeURIComponent(row.symbol)}>{row.symbol}</a></div>
-          <p className="muted mt-0.5 truncate text-[11px]" title={row.name}>{row.name}</p>
+          <p className="muted mt-0.5 truncate text-xs" title={row.name}>{row.name}</p>
         </div>
         <div className="flex flex-wrap items-baseline gap-2 sm:block">
           <span className="font-semibold tabular-nums">{money(row.trade?.price??row.rankPrice??null)}</span>
-          <span className="muted block text-[10px]">{row.trade?"IEX trade":row.rankPrice!=null?(paused?"Last ranking price":"Screener price"):"IEX trade unavailable"}</span>
+          <span className="muted block text-xs">{row.trade?"IEX trade":row.rankPrice!=null?(paused?"Last ranking price":"Screener price"):"IEX trade unavailable"}</span>
           <span className="block text-xs font-medium tabular-nums text-emerald-500">{pct(row.dailyChangePct)} <span className="muted font-normal">{paused&&marketState==="overnight"?"Overnight ranking move":paused&&(marketState==="closed")?"Last session move":paused?"Extended-hours move":"Screener move"}</span></span>
-          <span className="muted block text-[10px]">{row.trade?"Trade age "+age(row.trade.at,now):"No live trade"}</span>
+          <span className="muted block text-xs">{row.trade?"Trade age "+age(row.trade.at,now):"No live trade"}</span>
         </div>
         <div className="flex items-center gap-2 sm:block">
           <div className={"inline-flex items-center gap-1.5 rounded-lg px-2 py-1 font-semibold text-xs "+(tone==="green"?"bg-emerald-500/15 text-emerald-500":tone==="red"?"bg-rose-500/15 text-rose-500":tone==="blue"?"bg-sky-500/15 text-sky-500":"bg-amber-500/15 text-amber-500")+(pulse?" motion-safe:animate-pulse":"")}>
             <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-current"/>{paused?"Paused":observationLabel(reading)}{!paused&&reading&&paperPatternLabel(reading.action).endsWith(" BIAS")&&<small> · {paperPatternLabel(reading.action)}</small>}
           </div>
-          <p className="muted mt-1 text-[10px]">{paused?"Updates paused":"Research observation"}</p>
+          <p className="muted mt-1 text-xs">{paused?"Updates paused":"Research observation"}</p>
           {!paused&&reading?.dataUnavailable&&<span className="sr-only">Required observations unavailable</span>}
-          {!paused&&reading?.recoveryWatch&&<span className="mt-1 inline-block rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-500">RECOVERY WATCH</span>}
-          {!paused&&reading?.warning&&<span className="mt-1 inline-block rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-500">CAUTION</span>}
+          {!paused&&reading?.recoveryWatch&&<span className="mt-1 inline-block rounded bg-sky-500/15 px-1.5 py-0.5 text-xs font-semibold text-sky-500">RECOVERY WATCH</span>}
+          {!paused&&reading?.warning&&<span className="mt-1 inline-block rounded bg-amber-500/15 px-1.5 py-0.5 text-xs font-semibold text-amber-500">CAUTION</span>}
         </div>
         <div className="min-w-0">
           <p className="text-xs leading-relaxed">{paperPatternReason(paused?(row.reason??"Market closed. Showing the last ranking."):(reading?.reason??row.reason??"Waiting for the first observation."))}</p>
           {!paused&&reading?.recoveryWatch&&<p className="mt-1 text-xs text-sky-500">{paperPatternReason(reading.recoveryWatch)}</p>}
           {!paused&&reading?.warning&&<p className="mt-1 text-xs text-amber-500">{paperPatternReason(reading.warning)}</p>}
-          {!paused&&<div className="muted mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[10px] tabular-nums">
+          {!paused&&<div className="muted mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums">
             <span>~10s move {pct(reading?.return10s==null?null:reading.return10s*100)}</span>
             <span>Spread {reading?.spreadBps==null?"N/A":reading.spreadBps.toFixed(0)+" bps"}</span>
             {row.features&&<span>Candle volume {row.features.volumeRatio.toFixed(2)}x recent bars</span>}
             {reading?.paperEntry&&<span>Paper invalidation {money(reading.paperEntry.invalidation)}</span>}
           </div>}
-          {fresh&&context?<div className="mt-2 space-y-1 text-[11px]">
+          {fresh&&context?<div className="mt-2 space-y-1 text-xs">
             <p className="muted">Closed candle research (not a paper entry)</p>
             <div className="flex flex-wrap gap-1">{patterns.length?patterns.map(p=><span key={p.id+":"+p.minutes} className={"rounded px-1.5 py-1 "+(p.direction==="bullish"?"bg-emerald-500/10 text-emerald-500":p.direction==="bearish"?"bg-rose-500/10 text-rose-500":"bg-amber-500/10 text-amber-500")}>{PATTERN_NAMES[p.id]} · {p.minutes}m · {p.direction}</span>):<span className="muted">No confirmed pattern on available closed bars</span>}</div>
             {agreement.direction==="conflict"?<p className="text-amber-500">Conflicting pattern evidence · research only</p>:agreement.patternCount>=2&&agreement.freshDirections.length>0&&(agreement.direction==="bullish"||agreement.direction==="bearish")?<p className={agreement.direction==="bullish"?"text-emerald-500":"text-rose-500"}>{agreement.direction==="bullish"?"Bullish pattern agreement":"Bearish pattern agreement"} · {agreement.patternCount} patterns{agreement.crossFamily?" · Cross-family":""}{agreement.crossTimeframe?" · Cross-timeframe":""}{!agreement.crossFamily&&!agreement.crossTimeframe?" · Same family and timeframe":""} · research only</p>:null}
             <p className="muted tabular-nums">Observed 5m {pct(context.horizons.return5m===null?null:context.horizons.return5m*100)} · 15m {pct(context.horizons.return15m===null?null:context.horizons.return15m*100)} · 60m {pct(context.horizons.return60m===null?null:context.horizons.return60m*100)}</p>
             <p className="muted">Contiguous candles: {context.frames.map(f=>f.minutes+"m "+f.closedBars).join(" · ")}</p>
-          </div>:<p className="muted mt-1 text-[10px]">Closed pattern data unavailable or stale.</p>}
+          </div>:<p className="muted mt-1 text-xs">Closed pattern data unavailable or stale.</p>}
         </div>
       </article>;
     })}
@@ -155,7 +155,7 @@ export function PaperMoverRows({rows,readings,now,paused=false,marketState="regu
 export function PaperSignalHistory({history}:{history:PaperHistoryEvent[]}){
   return <details className="border-t border-[var(--line)] px-3 py-3 sm:px-4">
     <summary className="cursor-pointer text-xs font-semibold">Recent paper signal changes ({history.length})</summary>
-    <p className="muted mt-2 text-[11px]">Historical changes only, not current signals. UTC timestamps. The last 30 changes from this page session are kept in memory, not saved after reload.</p>
+    <p className="muted mt-2 text-xs">Historical changes only, not current signals. UTC timestamps. The last 30 changes from this page session are kept in memory, not saved after reload.</p>
     {history.length?<ul className="mt-2 max-h-60 divide-y divide-[var(--line)] overflow-y-auto">
       {history.map((event,i)=><li className="grid gap-1 py-2 text-xs sm:grid-cols-[100px_80px_100px_minmax(0,1fr)]" key={event.symbol+":"+event.at+":"+event.action+":"+i}>
         <time dateTime={new Date(event.at).toISOString()} className="muted tabular-nums">{new Date(event.at).toISOString().slice(11,19)} UTC</time>

@@ -5,14 +5,14 @@
 .compactReport{display:grid;gap:10px;min-width:0;color:var(--ink);font-size:13px;line-height:1.55;overflow-wrap:anywhere}
 .reportHeader{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
 .reportHeader strong{display:block;font-size:15px;font-weight:650}
-.reportHeader small{display:block;color:var(--sub);font-size:11px}
+.reportHeader small{display:block;color:var(--sub);font-size:12px}
 .reportHeader button{border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer}
 .reportNotice{padding:10px;border:1px solid var(--line);border-radius:8px;color:var(--sub);background:var(--surface)}
 .compactReading{display:grid;gap:10px;min-width:0}
 .reportSection{min-width:0;border:1px solid var(--line);border-radius:9px;padding:12px;background:var(--panel);overflow-wrap:anywhere}
 .reportSection h2,.reportSection h3{font-size:14px;font-weight:650;line-height:1.35;margin:0 0 8px}
 .reportSection p{margin:6px 0}
-.reportSection small{display:block;margin-top:6px;color:var(--sub);font-size:11px;line-height:1.5}
+.reportSection small{display:block;margin-top:6px;color:var(--sub);font-size:12px;line-height:1.5}
 .reportSection ul{display:grid;gap:6px;margin:10px 0 0;padding:0;list-style:none}
 .reportSection li{border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:12px}
 .reportSection .status{padding:8px;border-radius:6px;background:var(--surface);font-size:13px}
@@ -27,5 +27,5 @@
 .compactReport>.panel details{margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:6px}
 .compactReport>.panel summary{cursor:pointer;font-size:12px;font-weight:600}
 .compactReport>.panel p{font-size:12px;line-height:1.55}
-.compactReport>.panel small{color:var(--sub);font-size:11px}
+.compactReport>.panel small{color:var(--sub);font-size:12px}
 .compactReport .scroll{scrollbar-width:thin;overscroll-behavior-inline:contain}

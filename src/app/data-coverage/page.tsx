@@ -8,7 +8,7 @@ import { providerCoverage } from "@/lib/data/provider-coverage";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Data coverage" };
 
-const label={supported:"Adapter supported",partial:"Partial capability",remaining:"Not implemented"} as const;
+const label={supported:"Available",partial:"Partly available",remaining:"Not yet available"} as const;
 const tone={supported:"positive",partial:"warning",remaining:undefined} as const;
 export default function CoveragePage() {
   const coverage=providerCoverage();
@@ -16,11 +16,11 @@ export default function CoveragePage() {
     <div className="terminal-coverage d-stack d-tight">
       <PageCover kind="rest" shape="dots" title="Where the data comes from" lede="Every source this site uses, what it can give us, and what is still missing. We scan all supported US listings, and study up to 40 companies closely."/>
       <ConnectionStatus initial={systemStatus()} />
-      <div className="grid gap-3 md:grid-cols-3" aria-label="Provider adapter coverage">
+      <div className="grid gap-3 md:grid-cols-3" aria-label="Coverage by data source">
         {coverage.map(provider=><section key={provider.name} className="panel p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">{provider.name}</h2><span className="studio-chip" data-tone={provider.configured?"positive":"warning"}>{provider.configured?"Configured, unverified":"Configuration missing or disabled"}</span></div>
           <p className="text-3xl font-semibold tabular-nums">{provider.percent}% <span className="muted text-lg">({provider.supported}/{provider.groups.length})</span></p>
-          <p className="muted text-sm">Supported capability groups · {provider.partial} partial · {provider.remaining} remaining</p>
+          <p className="muted text-sm">kinds of data available · {provider.partial} partial · {provider.remaining} remaining</p>
           <div className="flex h-4 w-full overflow-hidden rounded-full bg-[var(--line)]" aria-hidden="true">
             <span style={{width:(100*provider.supported/provider.groups.length)+"%",background:"#12a35c"}}/>
             <span style={{width:(100*provider.partial/provider.groups.length)+"%",background:"#ffbe0b"}}/>
@@ -30,7 +30,7 @@ export default function CoveragePage() {
           {provider.additionalConfiguration?.map(config=><p key={config.label} className="muted text-xs">{config.label}: {config.configured?"Configured, unverified":"Disabled or not configured"}</p>)}
         </section>)}
       </div>
-      <p className="studio-callout">Capability counts measure the adapter implementation, not a percentage of all provider data, live API success, license entitlement or company coverage. Missing and stale observations remain unavailable. No extra calls are made to test providers when this page opens.</p>
+      <p className="studio-callout">These counts show what this site is built to read from each source. They do not show how complete the data is or whether the source is answering right now. Missing or old data is shown as unavailable.</p>
       {coverage.map(provider=><section key={provider.name} className="panel p-4 space-y-3">
         <h2 className="text-xl font-semibold">{provider.name} capabilities</h2>
         <div className="overflow-x-auto" role="region" aria-label={provider.name+" data capability inventory"} tabIndex={0}>

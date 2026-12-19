@@ -1,4 +1,5 @@
 "use client";
+import { sharedFetch } from "../lib/shared-fetch";
 import { useEffect,useState } from "react";
 import type { SecResearchResult } from "../lib/sec/service";
 import type { ChartBar } from "../lib/market/chart-intervals";
@@ -22,7 +23,7 @@ export function useSymbolResearch(symbol:string,enabled=true,session?:string) {
     const controller=new AbortController(),prior=cache.get(key);
     if(prior&&Date.now()-prior.readAt<300_000){void Promise.resolve().then(()=>{if(!controller.signal.aborted)setReading(prior.value);});return()=>controller.abort();}
     let value:SymbolReading={symbol,session:completed,sec:null,bars:[],source:null,historyLoaded:false,secLoaded:false};
-    const get=async(url:string)=>{try{const res=await fetch(url,{signal:controller.signal,cache:"no-store"});return res.ok?await res.json():null;}catch{return null;}};
+    const get=async(url:string)=>{try{const res=await sharedFetch(url,{signal:controller.signal,cache:"no-store"});return res.ok?await res.json():null;}catch{return null;}};
     const publish=(changes:Partial<SymbolReading>)=>{
       if(controller.signal.aborted)return;
       value={...value,...changes};setReading(value);

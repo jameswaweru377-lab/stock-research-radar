@@ -115,12 +115,12 @@ export function NightlyReview() {
       <section className={styles.generator + " panel"} aria-labelledby="nightly-import">
         <div>
           
-          <h2 id="nightly-import">Import a session review</h2>
-          <p className="muted">Generate the JSON locally with <code>python -m quant.nightly</code> and a user-authorized NYSE calendar, optional close-to-close evidence and walk-forward report. Import only the file you intend to review.</p>
+          <h2 id="nightly-import">Add your own review file (advanced)</h2>
+          <p className="muted">Only needed if you run the research scripts on your own computer and want to see the file they make here. Everything above works without it.</p>
           <p className={styles.gate}><strong>Private paper review remains local.</strong> The public session report above does not read your private ledger or schedule this offline workflow. No private review is inferred from weekdays.</p>
         </div>
         <form onSubmit={importReport} className={styles.importForm}>
-          <label className={styles.fileLabel}>Nightly review JSON<input type="file" accept=".json,application/json" onChange={event => { setFile(event.target.files?.[0] ?? null); setNotice(null); }} disabled={working} required /></label>
+          <label className={styles.fileLabel}>Review file<input type="file" accept=".json,application/json" onChange={event => { setFile(event.target.files?.[0] ?? null); setNotice(null); }} disabled={working} required /></label>
           <label className={styles.checkLabel}><input type="checkbox" checked={attested} onChange={event => setAttested(event.target.checked)} disabled={working} /><span>I am authorized to use this file and all evidence in it.</span></label>
           <button className="action" type="submit" disabled={!file || !attested || working}>{working ? "Validating…" : report ? "Replace displayed local report" : "Import local report"}</button>
           <p className="muted text-xs">Report stays in this browser. No uploads or real order approvals. Imported evidence remains unverified.</p>

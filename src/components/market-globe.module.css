@@ -17,7 +17,7 @@
 .visual:has(.canvas[data-rendered="true"]) .fallback { visibility: hidden; }
 .content { min-width: 0; display: grid; gap: 4px; }
 .content h3 { color: var(--ink); font-weight: 730; font-size: .82rem; line-height: 1.25; }
-.content p { color: var(--sub); font-size: .72rem; line-height: 1.45; }
+.content p { color: var(--sub); font-size: .75rem; line-height: 1.45; }
 .controls { display: flex; flex-wrap: wrap; gap: 4px; }
 .controls select, .controls button {
   min-height: 44px;

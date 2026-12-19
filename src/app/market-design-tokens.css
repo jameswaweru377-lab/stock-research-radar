@@ -361,7 +361,7 @@
 .radar-market-symbol-row{cursor:pointer}
 .radar-market-main .radar-market-table .radar-market-identity,.radar-main .radar-market-table .radar-market-identity{min-width:0}
 .radar-main .radar-market-table .radar-market-chart-link{width:28px;height:28px;min-height:28px;padding:2px}
-.radar-main .radar-market-table .market-session-label{white-space:nowrap;font-size:11px;line-height:12px}
+.radar-main .radar-market-table .market-session-label{white-space:nowrap;font-size:12px;line-height:12px}
 .radar-main .radar-market-table thead th{position:sticky;top:0}
 .radar-market-table [data-move=up]{color:var(--green)}
 .radar-market-table [data-move=down]{color:var(--terracotta)}
@@ -409,15 +409,15 @@
 .radar-full-chart [data-full-workspace="true"] .radar-chart-overlay-legend { position:absolute; z-index:4; left:60px; right:2px; top:6px; pointer-events:none; font-size:12px; font-variant-numeric:tabular-nums; min-width:0; }
 .radar-full-chart .radar-chart-overlay-legend .radar-chart-inset-legend { display:flex; align-items:center; flex-wrap:nowrap; padding:0; gap:5px; white-space:nowrap; min-height:20px; font-size:12px; overflow:hidden; }
 .radar-full-chart .radar-chart-inset-legend > strong { flex:none; font-size:13px; }
-.radar-full-chart .radar-candle-readout { font-size:11px; flex:none; white-space:nowrap; }
-.radar-full-chart .radar-chart-market-chip { display:inline-flex; align-items:center; gap:4px; flex:none; pointer-events:auto; padding:2px 5px; font-size:11px; }
+.radar-full-chart .radar-candle-readout { font-size:12px; flex:none; white-space:nowrap; }
+.radar-full-chart .radar-chart-market-chip { display:inline-flex; align-items:center; gap:4px; flex:none; pointer-events:auto; padding:2px 5px; font-size:12px; }
 .radar-full-chart .radar-chart-market-chip i { width:6px; height:6px; border-radius:50%; background:var(--sub); }
 .radar-full-chart .radar-chart-market-chip[data-state="open"] i { background:var(--green); }
 .radar-full-chart .radar-chart-market-chip[data-state="delayed"] i { background:var(--gold); }
 .radar-full-chart .radar-volume-legend,.radar-full-chart .radar-indicator-lines > div { display:flex; align-items:center; gap:5px; height:22px; width:max-content; max-width:100%; pointer-events:auto; border-radius:4px; padding:0 4px; background:color-mix(in srgb,var(--panel) 78%,transparent); }
 .radar-full-chart .radar-indicator-lines > div { font-size:12px; gap:4px; }
-.radar-htf-choice { display:inline-flex; align-items:center; gap:4px; font-size:11px; color:var(--muted,#94a3b8); }
-.radar-htf-choice select { font-size:11px; padding:1px 4px; border:1px solid var(--chart-border,#334155); border-radius:4px; background:var(--panel,#10141c); color:inherit; }
+.radar-htf-choice { display:inline-flex; align-items:center; gap:4px; font-size:12px; color:var(--muted,#94a3b8); }
+.radar-htf-choice select { font-size:12px; padding:1px 4px; border:1px solid var(--chart-border,#334155); border-radius:4px; background:var(--panel,#10141c); color:inherit; }
 .radar-full-chart .radar-indicator-actions { display:flex; align-items:center; gap:1px; opacity:0; }
 .radar-full-chart .radar-indicator-lines > div:is(:hover,:focus-within) .radar-indicator-actions { opacity:1; }
 .radar-full-chart .radar-volume-legend button { opacity:0; }
@@ -428,7 +428,7 @@
 .radar-full-chart .radar-chart-grid { stroke-dasharray:1 4; stroke-opacity:min(var(--chart-grid-opacity,.35),.42); }
 .radar-full-chart .radar-chart-crosshair { stroke-dasharray:5 4; }
 .radar-full-chart .radar-scale-buttons { position:absolute; bottom:3px; right:5px; display:flex; gap:2px; }
-.radar-full-chart .radar-scale-buttons button,.radar-full-chart .radar-range-right button { font-size:11px; font-weight:500; color:var(--sub); background:none; border:0; border-radius:4px; width:22px; height:24px; }
+.radar-full-chart .radar-scale-buttons button,.radar-full-chart .radar-range-right button { font-size:12px; font-weight:500; color:var(--sub); background:none; border:0; border-radius:4px; width:22px; height:24px; }
 .radar-full-chart .radar-scale-buttons button[aria-pressed="true"],.radar-full-chart .radar-range-right button[aria-pressed="true"] { color:var(--accent); }
 .radar-full-chart [data-full-workspace="true"] .radar-chart-drawing-deck { flex:0 0 52px; width:52px; min-height:0; height:auto; flex-wrap:nowrap; overflow-y:auto; overflow-x:hidden; scrollbar-width:none; }
 .radar-full-chart [data-full-workspace="true"] .radar-chart-drawing-deck button { flex:0 0 34px; width:44px; min-height:34px; height:34px; margin:0 3px; border:0; background:transparent; box-shadow:none; color:var(--ink); border-radius:6px; }
@@ -441,7 +441,7 @@
 .radar-full-chart .radar-chart-range-deck button { height:28px; min-height:28px; border:0; background:transparent; padding:0 6px; font-size:12px; border-radius:4px; }
 .radar-full-chart .radar-chart-range-deck button:is([aria-pressed="true"],:hover) { background:var(--surface); color:var(--ink); }
 .radar-full-chart .radar-range-right { min-width:0; display:flex; flex:none; align-items:center; gap:1px; margin-left:auto; }
-.radar-full-chart .radar-range-right :is(summary,button),.radar-full-chart .radar-go-to > summary { min-height:26px; height:26px; padding:0 4px; border:0; background:none; font-size:11px; }
+.radar-full-chart .radar-range-right :is(summary,button),.radar-full-chart .radar-go-to > summary { min-height:26px; height:26px; padding:0 4px; border:0; background:none; font-size:12px; }
 .radar-full-chart .radar-range-right summary svg,.radar-full-chart .radar-go-to summary svg { width:16px; height:16px; }
 .radar-full-chart :is(.radar-clock-menu,.radar-status-popover,.radar-go-to)>summary:after { display:none; }
 .radar-full-chart .radar-range-right .radar-command-menu>div { position:absolute; top:auto; bottom:calc(100% + 3px); right:0; left:auto; z-index:32; max-height:min(50dvh,300px); overflow:auto; }
@@ -491,17 +491,17 @@
 /* Session observations and live quote information, not execution controls. */
 .radar-extended-hours-label { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 7px; margin:4px 0; color:var(--sub); font-size:13px; font-variant-numeric:tabular-nums; }
 .radar-extended-hours-label strong { color:var(--ink); font-weight:600; }
-.radar-extended-hours-label small { color:var(--sub); font-size:11px; }
+.radar-extended-hours-label small { color:var(--sub); font-size:12px; }
 .radar-full-chart .radar-chart-overlay-legend .radar-extended-hours-label { width:max-content; max-width:100%; margin:0; padding:2px 4px; font-size:12px; border-radius:4px; background:color-mix(in srgb,var(--panel) 86%,transparent); pointer-events:auto; }
 .radar-full-chart .radar-chart-quote-strip { display:flex; width:max-content; align-items:center; gap:4px; margin:3px 0; font-size:12px; pointer-events:auto; font-variant-numeric:tabular-nums; }
 .radar-chart-quote-strip > span[data-side] { display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:70px; height:39px; padding:2px 6px; border:1px solid currentColor; border-radius:6px; color:#dc5360; background:color-mix(in srgb,#dc5360 9%,var(--panel)); }
 .radar-chart-quote-strip > span[data-side="ask"] { color:#5595e6; background:color-mix(in srgb,#5595e6 9%,var(--panel)); }
-.radar-chart-quote-strip small { font-size:10px; }
+.radar-chart-quote-strip small { font-size:12px; }
 .radar-chart-quote-strip strong { font-weight:600; }
-.radar-chart-quote-strip .radar-quote-spread { color:var(--sub); font-size:11px; padding:0 2px; }
+.radar-chart-quote-strip .radar-quote-spread { color:var(--sub); font-size:12px; padding:0 2px; }
 .radar-full-chart .radar-scroll-latest { position:absolute; z-index:5; right:91px; bottom:38px; width:30px; height:30px; border:1px solid var(--line); color:var(--ink); background:var(--panel); border-radius:6px; font-size:22px; line-height:1; cursor:pointer; }
 .radar-full-chart .radar-scroll-latest:hover,.radar-full-chart .radar-scroll-latest:focus-visible { background:var(--surface); color:var(--accent); }
-.radar-full-chart .radar-history-status { position:absolute; z-index:4; bottom:35px; left:12px; padding:4px 7px; color:var(--sub); font-size:11px; border-radius:4px; background:var(--panel); pointer-events:none; }
+.radar-full-chart .radar-history-status { position:absolute; z-index:4; bottom:35px; left:12px; padding:4px 7px; color:var(--sub); font-size:12px; border-radius:4px; background:var(--panel); pointer-events:none; }
 @media(max-width:600px){ .radar-full-chart .radar-scroll-latest { right:78px; } }
 /* Manual price-axis scaling is independent of horizontal chart gestures. */
 .radar-price-axis-drag { cursor:ns-resize; touch-action:none; }
@@ -568,11 +568,11 @@
 
 /* Context-only chart map; never participates in candle autoscale. */
 .radar-map-volume-row { display:flex; flex-wrap:wrap; align-items:center; column-gap:8px; }
-.radar-map-legend { display:inline-flex; pointer-events:auto; gap:12px; align-items:center; font-size:11px; line-height:18px; font-variant-numeric:tabular-nums; }
+.radar-map-legend { display:inline-flex; pointer-events:auto; gap:12px; align-items:center; font-size:12px; line-height:18px; font-variant-numeric:tabular-nums; }
 .radar-map-legend [data-rvol="low"] { color:var(--sub); }
 .radar-map-legend [data-rvol="medium"] { color:#dca34e; }
 .radar-map-legend [data-rvol="high"] { color:var(--ink); font-weight:650; }
-.radar-map-level { position:absolute; z-index:2; transform:translate(-100%,-50%); font-size:10px; white-space:nowrap; background:var(--chart-bg); color:var(--chart-axis-color); border:1px solid var(--line); border-radius:3px; padding:1px 4px; line-height:13px; }
+.radar-map-level { position:absolute; z-index:2; transform:translate(-100%,-50%); font-size:12px; white-space:nowrap; background:var(--chart-bg); color:var(--chart-axis-color); border:1px solid var(--line); border-radius:3px; padding:1px 4px; line-height:13px; }
 .radar-map-level:hover,.radar-map-level:focus-within { z-index:12; }
 .radar-full-chart .radar-volume-legend.radar-map-volume-row { height:auto; min-height:22px; }
 .radar-map-level [role="tooltip"] { left:auto; right:0; top:auto; bottom:100%; }
@@ -599,7 +599,7 @@
   color:var(--ink);
   box-shadow:inset 2px 0 var(--ink);
 }
-.radar-full-chart .terminal-dropdown-group { padding:10px 8px 4px; color:var(--sub); font-size:11px; }
+.radar-full-chart .terminal-dropdown-group { padding:10px 8px 4px; color:var(--sub); font-size:12px; }
 .radar-full-chart .radar-compact-toolbar .radar-exit-chart { width:34px; font-size:24px; }
 .radar-active-panel-header {
   display:flex;
@@ -672,7 +672,7 @@
 .radar-text-draft { display:flex; gap:4px; }
 .radar-text-draft button { height:30px; padding:0 8px; font-size:12px; color:var(--chart-text,#d7dde8); background:var(--chart-bg,#10141c); border:1px solid #38bdf8; border-radius:4px; }
 .since-notes { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; }
-.since-flag { display:inline-block; padding:1px 6px; border-radius:9px; font-size:10.5px; line-height:16px; white-space:nowrap; border:1px solid currentColor; text-decoration:none; }
+.since-flag { display:inline-block; padding:1px 6px; border-radius:9px; font-size:12px; line-height:16px; white-space:nowrap; border:1px solid currentColor; text-decoration:none; }
 .since-flag[data-kind="results"] { color:#d29922; }
 .since-flag[data-kind="day"], .since-flag[data-kind="fall"] { color:#e5534b; }
 a.since-flag:hover { text-decoration:underline; }
@@ -686,7 +686,7 @@ a.since-flag:hover { text-decoration:underline; }
 .page-purpose-others { margin:0; }
 .mover-risks { min-width:9rem; }
 .mover-risks, .mover-why { white-space:normal; }
-.risk-chip { display:inline-block; margin:1px 3px 1px 0; padding:0 6px; border-radius:9px; font-size:10.5px; line-height:16px; border:1px solid currentColor; white-space:nowrap; text-decoration:none; color:#d29922; }
+.risk-chip { display:inline-block; margin:1px 3px 1px 0; padding:0 6px; border-radius:9px; font-size:12px; line-height:16px; border:1px solid currentColor; white-space:nowrap; text-decoration:none; color:#d29922; }
 .risk-chip[data-kind="loss"], .risk-chip[data-kind="sale"], .risk-chip[data-kind="delisting"] { color:#e5534b; }
 a.risk-chip:hover { text-decoration:underline; }
 .risk-chip[data-kind="fade"] { color:#e5534b; font-weight:600; }

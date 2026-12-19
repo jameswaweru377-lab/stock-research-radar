@@ -1,4 +1,5 @@
 "use client";
+import {sharedFetch} from "../../lib/shared-fetch";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {hypotheticalExit,keepMinutes,moment,sessionDay,type CopilotReading} from "../../lib/copilot/trade";
 import {eatTime,scheduleChecked,scheduleThrough} from "../../lib/copilot/events";
@@ -25,7 +26,7 @@ export function useCopilotReading(symbol:string,autoRefresh=false){
   const controller=new AbortController();request.current={symbol,controller};
   setState(old=>({symbol,reading:old.symbol===symbol?old.reading:null,pending:true,error:null}));
   try{
-   const response=await fetch("/api/market/copilot?"+new URLSearchParams({symbol}),{cache:"no-store",signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])});
+   const response=await sharedFetch("/api/market/copilot?"+new URLSearchParams({symbol}),{cache:"no-store",signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])});
    const data=await response.json();
    if(!response.ok||data.status!=="ok"||data.reading?.symbol!==symbol)throw Error();
    if(!controller.signal.aborted&&request.current?.controller===controller)setState(old=>({symbol,reading:keepMinutes(old.reading,data.reading),pending:false,error:null}));
