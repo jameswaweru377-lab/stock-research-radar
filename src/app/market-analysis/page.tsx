@@ -17,7 +17,6 @@ import {
   columns, describeFilter, encodeFilters, filterableColumns, filterUnit, getPreset, getView, MAX_FILTERS, parseMarketQuery, presets, views,
   type ColumnKey, type MarketQuery,
 } from "@/lib/studio/market-screener";
-import { MarketsTabs } from "@/components/markets-tabs";
 import styles from "./markets.module.css";
 
 export const dynamic = "force-dynamic";
@@ -69,10 +68,9 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
     }
   }
   const top=plain?<MarketsTop map={await readMarketMap()} initialTime={now.valueOf()}/>:<MarketsReferenceHeading initialTime={now.valueOf()}/>;
-  const listTitle=<><MarketsTabs current="/market-analysis"/><h2 className="d-h2">{plain?"All US stocks and funds":"Stocks and funds"}</h2></>;
   if(isPhase(mode)){
     const data=await readExtendedPage(mode,raw);
-    return <div className="d-stack terminal-markets">{top}<div className="d-col">{listTitle}<ExtendedListings phase={mode} data={data} raw={raw}/></div></div>;
+    return <div className="d-stack terminal-markets">{top}<div className="d-col"><ExtendedListings phase={mode} data={data} raw={raw}/></div></div>;
   }
   const hasScreen = raw.mode === "history" || raw.list || raw.view || raw.sort || raw.exchange;
   if (!hasScreen) {
@@ -84,7 +82,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
     const reason=!snapshot?"Listings are being prepared. Please check again shortly.":
       snapshot.session!==expected?"Latest completed-session snapshot is pending; showing the previous successful session.":undefined;
     return <div className="d-stack terminal-markets">{top}
-      <div className="d-col">{listTitle}<MarketListingsView {...listings} sort={listSort} filters={filters} sectors={snapshot?.sectors??[...new Set([...Object.keys(snapshot?.marketContext?.sectors??{}),...(snapshot?.rows.flatMap(row=>row.sector&&row.sector!=="ETF"?[row.sector]:[])??[])])].sort()} sessionOpen={false} snapshotOnly query={q} catalogCount={snapshot?.total} quotes={{}}
+      <div className="d-col"><MarketListingsView {...listings} sort={listSort} filters={filters} sectors={snapshot?.sectors??[...new Set([...Object.keys(snapshot?.marketContext?.sectors??{}),...(snapshot?.rows.flatMap(row=>row.sector&&row.sector!=="ETF"?[row.sector]:[])??[])])].sort()} sessionOpen={false} snapshotOnly query={q} catalogCount={snapshot?.total} quotes={{}}
         source={snapshot?.source} reason={reason} asOf={snapshot?.generatedAt} sessionDate={snapshot?.session}/></div>
     </div>;
   }
