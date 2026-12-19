@@ -131,7 +131,7 @@ function useIpoItems(today: string) {
 /** The Calendar page's next dates: economy releases, market holidays, company results and IPOs, soonest first. */
 function ComingUp({ now, items }: { now: Date; items: CalendarItem[] }) {
   const today = newYorkDay(now), ipos = useIpoItems(today);
-  const events = [...items, ...ipos].filter(item => item.day >= today && (!item.at || Date.parse(item.at) >= now.valueOf())).sort((a, b) => a.day.localeCompare(b.day)).slice(0, 5);
+  const events = [...items, ...ipos].filter(item => item.day >= today && (!item.at || Date.parse(item.at) >= now.valueOf())).sort((a, b) => a.day.localeCompare(b.day)).slice(0, 3);
   // The results calendar often gives only the ticker, so show the company's name where we know it.
   const companies = useCompanyNames(events.flatMap(event => event.symbol ? [event.symbol] : []));
   const title = (event: CalendarItem) => event.symbol && event.title === event.symbol && companies[event.symbol]?.name ? shortCompanyName(companies[event.symbol]!.name!) : event.title;
