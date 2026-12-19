@@ -10,15 +10,22 @@ describe("Coming up follows the Calendar", () => {
   it("lists company results, market holidays and economy dates soonest first, before the next economy date", () => {
     const items = comingUpFromCalendar(calendar([row("WS", "2026-12-23", 2), row("JPM", "2027-01-14", 4)]), now, 5);
     expect(items.map(item => item.day + " " + item.title)).toEqual([
-      "2026-12-23 WS", "2026-12-25 Market closed", "2027-01-01 Market closed", "2027-01-08 US jobs report", "2027-01-13 US inflation",
+      "2026-12-23 WS", "2026-12-24 Early close", "2026-12-25 Market closed", "2027-01-01 Market closed", "2027-01-08 US jobs report",
     ]);
     expect(items[0].detail).toBe("Q2 results");
   });
 
   it("still shows the economy dates and holidays when the company calendar is unavailable", () => {
-    const items = comingUpFromCalendar(unavailableCalendar("off"), now, 3);
-    expect(items.map(item => item.title)).toEqual(["Market closed", "Market closed", "US jobs report"]);
-    expect(items[2].at).toBe("2027-01-08T13:30:00.000Z");
+    const items = comingUpFromCalendar(unavailableCalendar("off"), now, 4);
+    expect(items.map(item => item.title)).toEqual(["Early close", "Market closed", "Market closed", "US jobs report"]);
+    expect(items[0].detail).toBe("Market shuts at 21:00");
+    expect(items[3].at).toBe("2027-01-08T13:30:00.000Z");
+  });
+
+  it("leaves out the provider's before/after label and flags an estimate on a closed day", () => {
+    const items = calendarItems(calendar([{ ...row("JPM", "2027-01-14", 4), timing: "after the close" }, row("DHI", "2027-01-18", 1)]), { query: "", horizon: "all", page: 1 }, now);
+    expect(items.find(item => item.symbol === "JPM")?.detail).toBe("Q4 results");
+    expect(items.find(item => item.symbol === "DHI")?.detail).toBe("Q1 results, date not confirmed");
   });
 
   it("keeps a busy results day to one line", () => {

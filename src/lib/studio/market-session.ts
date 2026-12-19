@@ -5,6 +5,8 @@ const holidayNames:Record<string,string>={"02":"Presidents’ Day","03":"Good Fr
 /** Published full-day New York closures with their usual names. */
 export const marketHolidays=[...holidays].map(date=>({date,name:date.slice(5,7)==="01"?date.slice(8)==="01"?"New Year’s Day":"Martin Luther King Day":holidayNames[date.slice(5,7)]}));
 const early=new Set(['2026-11-27','2026-12-24','2027-11-26','2028-07-03','2028-11-24']);
+/** Published days when the regular session ends at 13:00 New York time. */
+export const marketEarlyCloses=[...early].sort();
 const ny=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export function marketSessionOpen(now:Date):boolean{
  if(!Number.isFinite(now.valueOf()))return false;
