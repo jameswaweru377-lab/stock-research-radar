@@ -133,3 +133,38 @@ it("counts a filing, a news story or a tag as a known reason", () => {
   const tag = (kind: "sec" | "news" | "none" | "unknown") => ({ symbol: "EVRL", kind, label: "", detail: "", at: null });
   expect([undefined, tag("none"), tag("unknown"), tag("news"), tag("sec")].map(t => hasReason(row, t))).toEqual([false, false, false, true, true]);
 });
+
+describe("Compact Top Gainers", () => {
+  it("uses aligned company rows and a sortable, separate Today column", () => {
+    const markup = renderToStaticMarkup(<MoversTable title="Top gainers" feed="SIP" compactGainers
+      rows={[row, {...row, symbol:"AAA", percentChange:30}]} onSelect={()=>{}}/>);
+    expect(markup).not.toContain("--x:");
+    expect(markup).toMatch(/<th[^>]*><button[^>]*>Company[^]*?<\/button><\/th><th[^>]*><button[^>]*>Today/);
+    expect(markup).toMatch(/<\/th><td[^>]*><b class="mover-today">\+13\.89%<\/b><\/td>/);
+    expect(markup.indexOf('href="/stocks/EVRL"')).toBeLessThan(markup.indexOf('href="/stocks/AAA"'));
+    expect(markup).toContain("Preview EVRL chart");
+    expect(markup).toContain("Add EVRL to watchlist");
+  });
+
+  it("uses one placeholder for missing windows, but preserves real zero and signed values", () => {
+    const html = (windowMoves?: typeof row.windowMoves) => renderToStaticMarkup(<MoversTable
+      title="Top gainers" feed="SIP" compactGainers rows={[{...row, windowMoves}]}/>);
+    const missing = html({1:NaN,2:1.20,5:Infinity,60:3.45});
+    expect(missing).toContain('aria-label="Intraday changes unavailable"');
+    expect(missing).not.toContain("mover-window-gauge");
+    const available = html({1:0,2:1.20,5:-1.25,60:3.45});
+    expect(available).toContain("Last 1m: +0.00%");
+    expect(available).toContain("Last 5m: −1.25%");
+  });
+
+  it("shows one stable warning and keeps every explanation and link in a disclosure", () => {
+    const facts = { risk: {
+      lossMaking:true, lossYear:"2025-12-31", delisting:null, reverseSplit:null, recent:[],
+      shareSale:{form:"424B5",date:"2026-12-14",items:[],label:"Prospectus",url:"https://www.sec.gov/b"},
+    }} as unknown as SessionFacts;
+    const markup = renderToStaticMarkup(<MoversTable title="Top gainers" feed="SIP" compactGainers rows={[{...row, facts}]}/>);
+    expect(markup).toMatch(/<summary[^>]*>[^]*?Loss-making[^]*?<\/summary>/);
+    expect(markup).toMatch(/<details[^>]*>[^]*?href="https:\/\/www\.sec\.gov\/b"[^]*?<\/details>/);
+    expect(markup).not.toContain("risk-count");
+  });
+});

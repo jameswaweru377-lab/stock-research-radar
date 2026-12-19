@@ -1,0 +1,90 @@
+.table.table {
+  min-width: 48rem;
+}
+
+:global(.d-main) .table tbody :is(th, td) {
+  padding-block: 7px;
+}
+
+.table .identity,
+.table thead th:first-child {
+  position: relative;
+  left: auto;
+  z-index: auto;
+  text-align: left;
+}
+
+.identity {
+  min-width: 13rem;
+}
+
+.rank {
+  flex: 0 0 2ch;
+  color: var(--sub);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.company {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.companyLink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+}
+
+.companyText {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+:global(.d-main) .table .today {
+  min-width: 6.5rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.warnings summary {
+  list-style: none;
+  white-space: normal;
+}
+
+.warnings summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure {
+  color: var(--sub);
+}
+
+.warnings[open] .disclosure {
+  transform: rotate(180deg);
+}
+
+.warningList {
+  display: grid;
+  gap: 8px;
+  padding: 6px 0;
+  margin: 0;
+  list-style: none;
+  color: var(--sub);
+  font-size: .75rem;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.warningList span {
+  display: block;
+}
+
+.ticker {
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -.02em;
+}
