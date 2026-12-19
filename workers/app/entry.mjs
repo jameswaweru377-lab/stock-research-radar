@@ -6,6 +6,10 @@ export * from "../../.open-next/worker.js";
 export default {
   ...openNext,
   async scheduled(controller,env) {
-    return Promise.all([withBeat(env,"screen",()=>runScheduled(controller,env)),withBeat(env,"scores",()=>dailyScoreCapture(controller,env)),withBeat(env,"paper",()=>dailyForwardTest(controller,env)),dailyForwardMovers(controller,env),controller.cron==="*/15 * * * *"?withBeat(env,"alerts",()=>runAlerts(new Date(controller.scheduledTime),env,env.MARKET_LISTINGS)):null]);
+    // allSettled: one failing job must not end the run and cancel the others still in flight.
+    const results=await Promise.allSettled([withBeat(env,"screen",()=>runScheduled(controller,env)),withBeat(env,"scores",()=>dailyScoreCapture(controller,env)),withBeat(env,"paper",()=>dailyForwardTest(controller,env)),dailyForwardMovers(controller,env),controller.cron==="*/15 * * * *"?withBeat(env,"alerts",()=>runAlerts(new Date(controller.scheduledTime),env,env.MARKET_LISTINGS)):null]);
+    const failed=results.find(r=>r.status==="rejected");
+    if(failed)throw failed.reason;
+    return results.map(r=>r.value);
   },
 };
