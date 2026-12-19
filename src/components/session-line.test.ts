@@ -17,3 +17,16 @@ it("shifts one hour with New York summer time", () => {
 it("shows no position when the market is closed", () => {
   expect(sessionLine(new Date("2026-12-19T17:00:00Z"))).toMatchObject({ text: "New York is closed", now: null });
 });
+
+import { countdownText, nextPhase } from "./session-line";
+it("counts down to before hours from the Nairobi morning", () => {
+  const next = nextPhase(new Date("2026-12-21T07:48:00Z"));
+  expect(next).toMatchObject({ state: "pre-market" });
+  expect(countdownText(next!.seconds)).toBe("1h 12m 00s");
+});
+it("skips the weekend and holidays", () => {
+  expect(nextPhase(new Date("2026-12-19T17:00:00Z"))).toMatchObject({ state: "pre-market", at: Date.parse("2026-12-21T09:00:00Z") });
+});
+it("names after hours as the next change during the regular session", () => {
+  expect(nextPhase(new Date("2026-12-16T17:00:00Z"))).toMatchObject({ state: "after-hours", label: "After hours begin" });
+});
