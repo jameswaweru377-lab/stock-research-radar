@@ -588,3 +588,8 @@ section.mover-trade-check [class*="summaries"]>[class*="card"]{padding:6px 12px}
 .risk-pill .risk-icon{margin:0;cursor:inherit}
 .risk-pill .risk-label{overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .risk-pill .risk-count{color:var(--muted);font-size:10px}
+/* Markets list: rank, logo and symbol stay put while the table is dragged sideways. */
+[data-markets-ref] .markets-listings-panel .radar-market-table :is(th,td):nth-child(-n+3){position:sticky;z-index:2;background:var(--panel)}
+[data-markets-ref] .markets-listings-panel .radar-market-table :is(th,td):first-child{left:0;min-width:35px}
+[data-markets-ref] .markets-listings-panel .radar-market-table :is(th,td):nth-child(2){left:35px;min-width:42px}
+[data-markets-ref] .markets-listings-panel .radar-market-table :is(th,td):nth-child(3){left:77px;box-shadow:1px 0 0 var(--line)}

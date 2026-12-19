@@ -2,7 +2,7 @@ import {MarketsReferenceHeading} from "@/components/markets-reference-heading";
 import {MarketsTop} from "@/components/markets-reference-benchmarks";
 import {readMarketMap} from "@/lib/market/market-map.server";
 import type { Metadata } from "next";
-import { parseListingSort,parseListingFilters } from "../../lib/market/listing-browser";
+import { parseListingSort,parseListingFilters,MARKET_PAGE_SIZE,MARKET_VIEW_SIZE } from "../../lib/market/listing-browser";
 import Link from "next/link";
 import { CompanyLogo } from "@/components/company-logo";
 import { MarketSymbolRow } from "@/components/market-symbol-row";
@@ -77,8 +77,11 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
     const q=typeof raw.q==="string"?raw.q.trim().slice(0,80):"";
     const listSort=parseListingSort(raw.by,raw.dir);
     const filters=parseListingFilters(raw);
-    const snapshot=await readListingPage(q,Number(raw.page??1),undefined,{by:listSort.key,dir:listSort.asc?"asc":"desc"},filters);
-    const listings={rows:snapshot?.rows??[],page:snapshot?.page??1,pages:snapshot?.pages??1,total:snapshot?.matches??0};
+    // Stored pages hold 30 rows; people see 10 at a time, so page p is the (p-1)%3-th tenth of stored page ceil(p/3).
+    const want=Math.max(1,Math.floor(Number(raw.page??1))||1),per=MARKET_PAGE_SIZE/MARKET_VIEW_SIZE;
+    const snapshot=await readListingPage(q,Math.ceil(want/per),undefined,{by:listSort.key,dir:listSort.asc?"asc":"desc"},filters);
+    const matches=snapshot?.matches??0,viewPages=Math.max(1,Math.ceil(matches/MARKET_VIEW_SIZE)),page=Math.min(want,viewPages),start=((page-1)%per)*MARKET_VIEW_SIZE;
+    const listings={rows:(snapshot?.rows??[]).slice(start,start+MARKET_VIEW_SIZE),page,pages:viewPages,total:matches};
     const reason=!snapshot?"Listings are being prepared. Please check again shortly.":
       snapshot.session!==expected?"Latest completed-session snapshot is pending; showing the previous successful session.":undefined;
     return <div className="d-stack terminal-markets">{top}

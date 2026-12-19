@@ -9,7 +9,7 @@ import {MarketSymbolRow} from "./market-symbol-row";
 import {CompanyLogo} from "./company-logo";
 import {useCurrency} from "./currency";
 import {useSessionQuoteReading} from "./use-session-quotes";
-import {MARKET_PAGE_SIZE,defaultListingSort,defaultListingFilters,listingFilterParams,type ListingFilters,type ListingSort,type ListingSortKey,type MarketListing} from "../lib/market/listing-browser";
+import {MARKET_VIEW_SIZE,defaultListingSort,defaultListingFilters,listingFilterParams,type ListingFilters,type ListingSort,type ListingSortKey,type MarketListing} from "../lib/market/listing-browser";
 import {normalizeSymbol} from "../lib/data/symbol";
 import type {AlpacaMarketEvidence} from "../lib/market/alpaca";
 import type {SessionQuote} from "../lib/market/session-quote";
@@ -65,7 +65,7 @@ export function MarketListingsView({sort,filters=defaultListingFilters,sectors=[
     const indicative=!verified && extended && extendedQuote?.priceKind === "indicative-midpoint";
     const stale=extended ? observation?.status==="stale" : !sessionOpen || currentRegular?.status==="stale";
     return <MarketSymbolRow key={row.symbol}>
-      <td className="markets-row-rank">{(page-1)*MARKET_PAGE_SIZE+index+1}</td><td className="markets-row-logo"><CompanyLogo symbol={row.symbol} size={24}/></td><th scope="row"><Link href={"/stocks/"+encodeURIComponent(row.symbol)} prefetch={false} title={row.name} aria-label={row.symbol+" "+row.name} className="radar-market-identity"><strong>{row.symbol}</strong></Link></th>
+      <td className="markets-row-rank">{(page-1)*MARKET_VIEW_SIZE+index+1}</td><td className="markets-row-logo"><CompanyLogo symbol={row.symbol} size={24}/></td><th scope="row"><Link href={"/stocks/"+encodeURIComponent(row.symbol)} prefetch={false} title={row.name} aria-label={row.symbol+" "+row.name} className="radar-market-identity"><strong>{row.symbol}</strong></Link></th>
       <td className="tabular-nums" title={completed?["Completed session",completed.date,source].filter(Boolean).join(" · "):observedAt?[feedLabel,indicative?"Indicative":null,stale?"Stale":null,dailyOnly?observedAt.slice(0,10):time(observedAt)].filter(Boolean).join(" · "):undefined}>{completed?format(completed.close):verified?format(verified.close):observedPrice!=null?format(observedPrice):"Unavailable"}</td>
       <td className="studio-numeric" data-move={change===null||change===0?undefined:change>0?"up":"down"} data-tone={change===null?undefined:change>0?"positive":change<0?"negative":undefined}><span className="markets-change-chip">{formatSessionChange(change)}</span></td>
       <td>{row.session?.volume!=null?volume.format(row.session.volume):daily?.volume!=null?volume.format(daily.volume):"Unavailable"}</td>
@@ -77,7 +77,7 @@ export function MarketListingsView({sort,filters=defaultListingFilters,sectors=[
     </MarketSymbolRow>;
    })}</tbody>
   </table></div>:snapshotOnly&&!asOf?null:<p className="studio-empty">No matching listings available.</p>}
-  {total>0&&<nav className="flex flex-wrap items-center justify-between gap-2" aria-label="Market listing pages"><span className="studio-meta">{(page-1)*MARKET_PAGE_SIZE+1}–{Math.min(page*MARKET_PAGE_SIZE,total)} of {total.toLocaleString("en-US")}</span><div className="flex items-center gap-2">{page>1&&<Link href={pageLink(page-1,query,extended,sort,filters)} prefetch={false} className="control">Previous</Link>}<span>Page {page} of {pages}</span>{page<pages&&<Link href={pageLink(page+1,query,extended,sort,filters)} prefetch={false} className="control">Next</Link>}</div></nav>}
+  {total>0&&<nav className="flex flex-wrap items-center justify-between gap-2" aria-label="Market listing pages"><span className="studio-meta">{(page-1)*MARKET_VIEW_SIZE+1}–{Math.min(page*MARKET_VIEW_SIZE,total)} of {total.toLocaleString("en-US")}</span><div className="flex items-center gap-2">{page>1&&<Link href={pageLink(page-1,query,extended,sort,filters)} prefetch={false} className="control">Previous</Link>}<span>Page {page} of {pages}</span>{page<pages&&<Link href={pageLink(page+1,query,extended,sort,filters)} prefetch={false} className="control">Next</Link>}</div></nav>}
  </section>;
 }
 export function MarketListings(props:Props){
