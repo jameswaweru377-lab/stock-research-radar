@@ -2,6 +2,12 @@ import {healthShellAuthorized,healthDataAuthorized} from "./lib/health-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { accessCookie, refreshCookie, privateEnabled, ownerFor, validRefresh, authRequest, validSession, setSession, clearSessionCookies, noCache } from "./lib/private-session";
 const cronPaths = new Set(["/api/studio/cron","/api/studio/discovery-cron","/api/studio/push-cron","/api/studio/issuer-screen-cron","/api/studio/luna-cron","/api/studio/momentum-cron","/api/studio/workflow"]);
+// Worker cron calls that carry the report token. The private gate lets them reach the route, which checks the token itself and refuses on a mismatch.
+const bearerJobs:Record<string,{method:string;query?:string}>={"/api/studio":{method:"GET",query:"refresh"},"/api/market/forward-test":{method:"POST"},"/api/market/forward-movers":{method:"POST"}};
+export function bearerJob(request:Pick<NextRequest,"method"|"headers"|"nextUrl">){
+  const job=bearerJobs[request.nextUrl.pathname];
+  return Boolean(job&&request.method===job.method&&(!job.query||request.nextUrl.searchParams.get(job.query)==="1")&&/^Bearer [a-f0-9]{64}$/.test(request.headers.get("authorization")??""));
+}
 export async function proxy(request: NextRequest) {
   const path=request.nextUrl.pathname;
   if (!privateEnabled()) {
@@ -10,6 +16,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
   if (path === "/login" || path === "/api/auth/google" || path === "/api/auth/callback" || cronPaths.has(path)) return NextResponse.next();
+  if (bearerJob(request)) return noCache(NextResponse.next());
   if(healthShellAuthorized(request)||healthDataAuthorized(request))return noCache(NextResponse.next());
   const api=path.startsWith("/api/");
   const accountApi=path==="/api/account";

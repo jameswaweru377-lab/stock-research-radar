@@ -1,6 +1,6 @@
 import {afterEach,describe,expect,it,vi} from "vitest";
 import {NextRequest} from "next/server";
-import {proxy} from "./proxy";
+import {proxy,bearerJob} from "./proxy";
 import {healthShellAuthorized} from "./lib/health-auth";
 import {GET} from "./app/api/studio/issuer-screen-cron/route";
 describe("private-site market-wide issuer cron",()=>{
@@ -62,4 +62,15 @@ it("permits only the exact boolean-only market probe, not real market APIs",asyn
   expect((await proxy(new NextRequest(base+"/api/health/market",{headers}))).headers.get("x-middleware-next")).toBe("1");
   for(const path of ["/api/health/market?symbol=AAPL","/api/market/quotes?symbols=NVDA","/api/market/chart?symbol=NVDA"])expect((await proxy(new NextRequest(base+path,{headers}))).status).toBe(401);
  }finally{vi.unstubAllEnvs();}
+});
+
+it("lets only the token-carrying cron calls past the private gate", () => {
+  const req = (url: string, method: string, auth?: string) => new NextRequest(url, { method, headers: auth ? { authorization: auth } : {} });
+  const token = "Bearer " + "a".repeat(64);
+  expect(bearerJob(req("https://x.dev/api/studio?refresh=1", "GET", token))).toBe(true);
+  expect(bearerJob(req("https://x.dev/api/studio", "GET", token))).toBe(false);
+  expect(bearerJob(req("https://x.dev/api/studio?refresh=1", "GET"))).toBe(false);
+  expect(bearerJob(req("https://x.dev/api/market/forward-test", "POST", token))).toBe(true);
+  expect(bearerJob(req("https://x.dev/api/market/forward-test", "GET", token))).toBe(false);
+  expect(bearerJob(req("https://x.dev/api/account", "GET", token))).toBe(false);
 });

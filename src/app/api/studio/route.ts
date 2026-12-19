@@ -16,7 +16,8 @@ export async function GET(request: Request) {
   try {
     const bucket = archiveBucket();
     const asked = new URL(request.url).searchParams.get("refresh") === "1", refresh = asked && isCron(request);
-    if (asked && !refresh) console.info("Studio refresh refused: report token did not match");
+    // Fail closed: the private gate lets a ?refresh=1 call with a token through to here, so a wrong token gets nothing.
+    if (asked && !refresh) { console.info("Studio refresh refused: report token did not match"); return Response.json({error:"Not authorized."},{status:401,headers:{"Cache-Control":"no-store"}}); }
     const started = Date.now();
     const snapshot = refresh ? await refreshStudioSnapshot(bucket) : await getSavedStudioSnapshot(bucket);
     if (refresh) console.info("Studio refresh built", snapshot.generatedAt, Date.now() - started, "ms", bucket ? "saved" : "no bucket");
