@@ -14,6 +14,7 @@ The screener uses bundled, clearly labeled demo research profiles for company de
 | Intraday history and premarket/after-hours | Owner-only chart route (`/api/market/chart`): IEX, delayed SIP (up to 15 minutes) and BOATS overnight bars, each labelled with its feed and delay |
 | Technical indicators | Studio moving averages, RSI, ATR, MACD and relative volume, where validated |
 | Share count | Comparable actual reported counts, where validated; not definitive split-adjusted dilution |
+| Top story today | Owner-only selection across the existing bounded Alpaca scan (72 hours) and one Finnhub general news category (7 days), independently available. Current 24-hour news first by headline importance, recency and watchlist relevance; otherwise newest older valid headline, marked Latest available with actual publication time. Deduplication by headline/URL; existing flags, caches and shared quota apply. No scoring or alert changes. |
 | Stock News tab | Owner-only, on opening a listed symbol: Alpaca (72 hours, up to 12 headlines) and Finnhub (7 days, up to 12 issuer-linked headlines), deduplicated and ordered by publish time. Existing provider flags, shared Finnhub free quota and five-minute caches apply. Independent availability states; no scores or alerts. |
 | Catalysts | Recent SEC reports; bounded opt-in while-open Alpaca news monitoring; separately sourced issuer announcements |
 | Earnings calendar | Optional Alpha Vantage estimated report-date CSV; off by default; known tracked symbols only |
