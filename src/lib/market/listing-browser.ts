@@ -8,6 +8,8 @@ export type MarketListing = Pick<SecListingAssociation,"symbol"|"name"|"exchange
  industry?:{sic:string;description:string};
 };
 export const MARKET_PAGE_SIZE=30;
+/** Rows shown per page on Markets; stored snapshot pages stay 30 rows. */
+export const MARKET_VIEW_SIZE=10;
 export type ListingFilters={kind:"all"|"stocks"|"etfs";sector:string;cap:"all"|"mega"|"large"|"mid"|"small"|"micro"};
 export const defaultListingFilters:ListingFilters={kind:"all",sector:"",cap:"all"};
 export const marketCaps=[["all","All"],["mega","$200B+"],["large","$10B–$200B"],["mid","$2B–$10B"],["small","$300M–$2B"],["micro","Below $300M"]] as const;
