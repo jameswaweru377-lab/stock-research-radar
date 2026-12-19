@@ -129,8 +129,15 @@ function useIpoItems(today: string) {
   return items;
 }
 /** The Calendar page's next dates: economy releases, market holidays, company results and IPOs, soonest first. */
-function ComingUp({ now, items }: { now: Date; items: CalendarItem[] }) {
-  const today = newYorkDay(now), ipos = useIpoItems(today);
+function ComingUp({ now, items: first, complete }: { now: Date; items: CalendarItem[]; complete: boolean }) {
+  const today = newYorkDay(now), ipos = useIpoItems(today), [late, setLate] = useState<CalendarItem[] | null>(null), items = late ?? first;
+  // The page does not wait long for the company results calendar; when it was not ready, read it once here.
+  useEffect(() => {
+    if (complete) return;
+    let live = true;
+    fetch("/api/calendar/coming-up", { credentials: "same-origin" }).then(r => r.ok ? r.json() : null).then(j => { if (live && j?.complete && Array.isArray(j.items)) setLate(j.items); }).catch(() => {});
+    return () => { live = false; };
+  }, [complete]);
   const events = [...items, ...ipos].filter(item => item.day >= today && (!item.at || Date.parse(item.at) >= now.valueOf())).sort((a, b) => a.day.localeCompare(b.day)).slice(0, 3);
   // The results calendar often gives only the ticker, so show the company's name where we know it.
   const companies = useCompanyNames(events.flatMap(event => event.symbol ? [event.symbol] : []));
@@ -209,7 +216,7 @@ function PracticeTrades({ ledger }: { ledger?: Portfolio | null }) {
     <ul>{fills.slice(-5).reverse().map((event, i) => event.kind === "fill" && <li key={i}>{event.order.side === "buy" ? "Bought" : "Sold"} {event.order.quantity} {event.order.symbol} at {format(event.order.priceCents / 100)}, {nairobi(event.at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</li>)}</ul></details>;
 }
 
-export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, breadth, topRanked = [], strongDown = [], strongWindows: windows = [], strongDay, comingUp = [], initialTime }: { comingUp?: CalendarItem[]; strongWindows?: StrongWindowRow[]; strongDay?: { up: StrongDayRow[]; down: StrongDayRow[] }; strongDown?: StrongButDownRow[]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; topRanked?: TopRanked[]; initialTime: number }) {
+export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, breadth, topRanked = [], strongDown = [], strongWindows: windows = [], strongDay, comingUp = [], comingUpComplete = true, initialTime }: { comingUp?: CalendarItem[]; comingUpComplete?: boolean; strongWindows?: StrongWindowRow[]; strongDay?: { up: StrongDayRow[]; down: StrongDayRow[] }; strongDown?: StrongButDownRow[]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; topRanked?: TopRanked[]; initialTime: number }) {
   const now = new Date(useSyncExternalStore(subscribe, clock, () => initialTime));
   return <div className="d-stack" data-overview-reference>
     <Hero now={now} spy={benchmarkClose} breadth={breadth}/>
@@ -217,7 +224,7 @@ export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioS
     <Watchlist/>
     <Interesting/>
     <StrongDown rows={strongDown} windows={windows} snapshot={snapshot}/>
-    <div className={styles.three}><div className="d-col"><Practice portfolio={portfolio} market={paperMarket} status={portfolioStatus} ledger={ledger}/><PracticeTrades ledger={ledger}/></div><ComingUp now={now} items={comingUp}/><BestScores rows={topRanked}/></div>
+    <div className={styles.three}><div className="d-col"><Practice portfolio={portfolio} market={paperMarket} status={portfolioStatus} ledger={ledger}/><PracticeTrades ledger={ledger}/></div><ComingUp now={now} items={comingUp} complete={comingUpComplete}/><BestScores rows={topRanked}/></div>
     <div className={styles.two}>
       <section className="d-block" data-kind="tech" data-soft><TopStoryBody fallback={<p>No company headline right now. <Link className="d-link" href="/developments">See latest news</Link></p>}/></section>
       <Attention snapshot={snapshot}/>
