@@ -13,3 +13,6 @@
 .chip { padding:3px 10px; border-radius:999px; background:rgba(127,127,127,.18); font-size:13px; }
 .countdown[data-state="regular"] .chip { background:rgba(255,190,11,.3); }
 .countdown[data-state="pre-market"] .chip, .countdown[data-state="after-hours"] .chip { background:rgba(93,111,208,.28); }
+.session[data-state="closed"] .track i, .session[data-state="overnight"] .track i { opacity:.55; }
+.track b[data-idle] { opacity:.35; }
+.hint { margin:10px 0 0; font-size:13px; opacity:.85; }

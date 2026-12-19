@@ -2,7 +2,7 @@ import { easternInstant, eatTime } from "../lib/copilot/events";
 import { marketSessionDate, marketSessionState, regularCloseTime } from "../lib/studio/market-session";
 import styles from "./session-line.module.css";
 
-const eat = (at: number) => new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Nairobi", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
+export const eat = (at: number) => new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Nairobi", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
 
 const cityHour = (now: Date, timeZone: string) => Number(new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", hourCycle: "h23" }).format(now));
 /** Daylight, roughly: six in the morning to half past six in the evening is close enough for a drawing. */
@@ -29,7 +29,7 @@ export function SessionLine({ now }: { now: Date }) {
   return <div className={styles.session} data-state={state}>
     <div className={styles.track} role="img" aria-label={`Before hours from ${ticks[0].label}, open ${ticks[1].label} to ${ticks[2].label}, after hours until ${ticks[3].label}, Nairobi time`}>
       {names.map((name, i) => <i key={name} style={{ flexGrow: ticks[i + 1].left - ticks[i].left }}/>)}
-      {position !== null && <b style={{ left: position + "%" }} title={eatTime(now.toISOString())}/>}
+      <b data-idle={position === null || undefined} style={{ left: (position ?? 0) + "%" }} title={eatTime(now.toISOString())}/>
     </div>
     <div className={styles.ticks} aria-hidden="true">{names.map((name, i) => <span key={name} style={{ flexGrow: ticks[i + 1].left - ticks[i].left }}>{ticks[i].label}<small>{name}</small></span>)}</div>
   </div>;
