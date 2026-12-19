@@ -1,0 +1,6 @@
+.warning { display:inline-block; max-width:100%; }
+.warning summary { cursor:pointer; list-style:none; }
+.warning summary::-webkit-details-marker { display:none; }
+.warning p { margin-top:6px; max-width:46ch; color:var(--sub, inherit); font-size:.75rem; line-height:1.45; }
+.note { display:block; color:var(--sub, inherit); font-size:.71rem; line-height:1.45; }
+.note [data-kind="reverse"] { color:var(--negative, inherit); }
