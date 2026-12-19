@@ -30,7 +30,7 @@ const baseRows: TrackRecordRow[] = [
     next: "Re-run monthly. At the recent pace it needs about a year more to reach t 2; at the 2022–2025 pace, many years." },
   { name: "Momentum leaders", question: "Do steadily rising stocks keep rising?",
     result: "2022–2025: top 20 ahead of the average stock by 1.34% a month, only just above zero. Since Dec 2025 the top 20 lost money (−6.7%). After costs: no proven edge.",
-    verdict: "none", sure: "No", usedOnSite: "Momentum, shown as a watch list only", next: "Re-run automatically on the schedule above." },
+    verdict: "none", sure: "Fairly clear: barely above zero in 2022–2025, a loss since Dec 2025", usedOnSite: "Momentum, shown as a watch list only", next: "Re-run automatically on the schedule above." },
   { name: "Switching off in weak markets", question: "Does stepping aside when the S&P 500 is under its 200-day average help?",
     result: "No. It did not help Momentum, and it hurt Ranked.", verdict: "none", sure: "Tested once, clear", usedOnSite: "Not used", next: "Re-run monthly. The button runs the Momentum version; the Ranked version runs on its own monthly schedule." },
   { name: "Chart BUY / SELL marks", question: "Do the liquidity marks on the chart show a good time to buy or sell?",
@@ -66,5 +66,5 @@ export const trackRecordNotes = [
   "Each test was written down before it was run and run once. A failure stays recorded as a failure.",
   "Each run also reports all years since 2016 together. That shows whether an edge is steady, but it never decides a result, because picking the window after seeing the numbers would be cheating.",
   "The months since December 2025 are the real test, because the rules were fixed before those months happened. There are only 11 of them so far.",
-  "Most tests re-run on a schedule (weekly or monthly) on newly arrived data. The rules never change between runs, so each run adds evidence instead of tuning. The numbers on this page are still copied in by hand after a run.",
+  "Most tests re-run on a schedule (weekly or monthly) on newly arrived data. The rules never change between runs, so each run adds evidence instead of tuning. After a run, the four newest tests (insider buys, results-day jumps, 52-week highs, calm and stressed markets) write their own numbers onto their cards. The older cards are still updated by hand.",
 ];
