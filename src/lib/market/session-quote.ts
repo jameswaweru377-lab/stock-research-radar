@@ -5,6 +5,7 @@ export const SESSION_QUOTE_MAX_AGE=15*60_000;
 export type SessionQuote={
  price:number;previousClose:number|null;changePercent:number|null;asOf:string;previousCloseAsOf:string|null;
  session?:MarketSessionState;feed?:AlpacaDataFeed|null;priceKind?:"last-trade"|"indicative-midpoint";status?:"current"|"stale";
+ changeBasis?:"completed-regular";
 };
 const positive=(v:unknown):v is number=>typeof v==="number"&&Number.isFinite(v)&&v>0;
 const stamp=(v:unknown):v is string=>typeof v==="string"&&Number.isFinite(Date.parse(v));
@@ -41,5 +42,5 @@ export function lastCloseQuote(value:unknown,quote:SessionQuote|null,now:Date):S
  if(!day||!before||!positive(day.close)||!positive(before.close)||!stamp(day.asOf)||!stamp(before.asOf))return quote;
  const dayDate=marketSessionDate(new Date(day.asOf)),beforeDate=marketSessionDate(new Date(before.asOf)),today=marketSessionDate(now);
  if(!dayDate||!beforeDate||!today||beforeDate>=dayDate||dayDate>today||(state==="pre-market"&&dayDate===today))return quote;
- return {...quote,price:day.close,previousClose:before.close,changePercent:(day.close/before.close-1)*100,asOf:day.asOf,previousCloseAsOf:before.asOf,status:"stale"};
+ return {...quote,price:day.close,previousClose:before.close,changePercent:(day.close/before.close-1)*100,asOf:day.asOf,previousCloseAsOf:before.asOf,status:"stale",changeBasis:"completed-regular"};
 }
