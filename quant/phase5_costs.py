@@ -12,6 +12,7 @@ import os
 import time
 
 from . import costs
+from .legacy_exit_diagnostics import SCOPE, STRESSES, exposure, stress_cost_rows
 from . import phase3_test as p3
 from . import phase4_test as p4
 from .ewom import mean
@@ -82,7 +83,9 @@ def prepare(args, parser):
     if "@" not in agent or not key or not secret:
         parser.error("Set SEC_USER_AGENT, ALPACA_API_KEY and ALPACA_API_SECRET first")
     os.makedirs(args.cache, exist_ok=True)
-    os.makedirs(args.out, exist_ok=True)
+    diagnostic = getattr(args, "legacy_exit_stress", False)
+    if not diagnostic:
+        os.makedirs(args.out, exist_ok=True)
     alpaca, sec = {"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret}, {"User-Agent": agent}
 
     sub_path = download(SUBMISSIONS_URL, os.path.join(args.cache, "submissions.zip"), agent)
@@ -95,8 +98,7 @@ def prepare(args, parser):
     linked = [r for r in linked if industry[r["cik"]] and not p4.is_fund(r)]
 
     p3.PRICE_START, p3.PRICE_END = "2015-11-01", (date.today() - timedelta(days=1)).isoformat()
-    end_caps = {r["symbol"]: (date.fromisoformat(r["last_report"]) + timedelta(days=365)).isoformat()
-                for r in linked if r["status"] == "inactive" and r["last_report"]}
+    end_caps, blocked_caps = p3.price_caps(linked, rows)
     symbols = sorted({r["symbol"] for r in linked})
     p3.ADJUSTMENT = "all"
     adj, _ = p3.load_prices(symbols + ["SPY"], alpaca, end_caps)
@@ -119,7 +121,7 @@ def prepare(args, parser):
         if r["symbol"] not in by_symbol or (r["last_report"] or "") > (by_symbol[r["symbol"]]["last_report"] or ""):
             by_symbol[r["symbol"]] = r
 
-    data = {}
+    data, missing = {}, {}
     for m in months:
         nxt = p3.next_month(m)
         eligible, gated = p4.month_rows(m, by_symbol, adj, raw, fundamentals, industry, month_end_day[m])
@@ -131,22 +133,32 @@ def prepare(args, parser):
             if now and now[1] > 0:
                 ret[s] = (later[1] if later else now[1]) / now[1] - 1
                 dv[s] = now[2]
+                if diagnostic and later is None:
+                    missing.setdefault(m, set()).add(s)
         # Market value and industry of each ranked stock, for the v3 list (docs/RANKED_V3_PREREGISTRATION.md).
         data[m] = {"order": order, "ret": ret, "dv": dv, "cap": {s: gated[s]["cap"] for s in scored},
                    "industry": {s: gated[s]["industry"] for s in scored},
                    "universe": mean(list(eligible.values())) if eligible else None}
 
-    return {"months": months, "data": data, "spy": spy, "adj": adj, "by_symbol": by_symbol, "month_end_day": month_end_day,
-            "sub_path": sub_path, "alpaca": alpaca, "raw": raw, "fundamentals": fundamentals}
+    ctx = {"months": months, "data": data, "spy": spy, "adj": adj, "by_symbol": by_symbol, "month_end_day": month_end_day,
+           "sub_path": sub_path, "alpaca": alpaca, "raw": raw, "fundamentals": fundamentals}
+    if diagnostic:
+        ctx.update(exposure=exposure(priced, blocked_caps, adj, raw, missing), missing_exits=missing)
+    return ctx
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", required=True)
-    parser.add_argument("--out", required=True)
+    parser.add_argument("--out")
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 2)
     parser.add_argument("--regime", action="store_true", help="market-switch test instead of the cost test")
+    parser.add_argument("--legacy-exit-stress", action="store_true", help="print an audit-only JSON line; do not write a report")
     args = parser.parse_args()
+    if args.legacy_exit_stress and args.regime:
+        parser.error("--legacy-exit-stress cannot be combined with --regime")
+    if not args.legacy_exit_stress and not args.out:
+        parser.error("--out is required unless --legacy-exit-stress is set")
     started = time.time()
     ctx = prepare(args, parser)
     months, data, spy, alpaca, month_end_day = ctx["months"], ctx["data"], ctx["spy"], ctx["alpaca"], ctx["month_end_day"]
@@ -164,6 +176,23 @@ def main():
         with open(os.path.join(args.out, "phase5-regime.json"), "w") as handle:
             json.dump(report, handle, indent=1)
         print("SWITCH_JSON " + json.dumps(report))
+        return
+    if args.legacy_exit_stress:
+        baseline = {v: costs.simulate(months, data, v) for v in VARIANTS}
+        def summarize(variants):
+            return {v: {name: period_summary(rows, spy, *span) for name, span in PERIODS.items()}
+                    for v, rows in variants.items()}
+        print("PHASE5_STRESS_JSON " + json.dumps({
+            "scope": SCOPE, **ctx["exposure"],
+            "baseline_legacy_zero_fallback": summarize(baseline),
+            "selected_missing_return_key_count_by_variant": {
+                v: sum(s not in data[row["month"]]["ret"] for row in rows for s in row["holdings"])
+                for v, rows in baseline.items()},
+            "scenarios": {key: {"assumed_missing_exit_return": loss,
+                                "summary": summarize({v: stress_cost_rows(rows, ctx["missing_exits"], loss)
+                                                      for v, rows in baseline.items()})}
+                          for key, loss in STRESSES.items()},
+        }))
         return
     summary = {}
     for v in VARIANTS:
