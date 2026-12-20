@@ -1,5 +1,5 @@
 /** Turns a Why-is-it-moving answer and its evidence into the pieces the card draws. Display only; no new facts. */
-export type WhyEvidence={id:string;kind:string;text:string;at?:string;url?:string;timing?:"before"|"during"|"after"|"old";cause?:boolean};
+export type WhyEvidence={id:string;kind:string;text:string;at?:string;url?:string;timing?:"before"|"during"|"after"|"old";cause?:boolean;metric?:string;value?:number|null;unit?:"USD"|"index"|"%"|"ratio";interpretation?:string;source?:string};
 export type Tone="neutral"|"ok"|"warn"|"info";
 export type WhyView={
  move:{tag:string;tone:Tone;body:string};
@@ -7,6 +7,7 @@ export type WhyView={
  market:{tag:string;body:string};
  coverage:{label:string;state:"ok"|"fail"|"skip"}[];
  timeline:{id:string;time:string;title:string;source:string;url?:string;chip:string;dim:boolean;live:boolean}[];
+ technical:{id:string;name:string;value:number|null;unit:string;interpretation:string;source:string}[];
  flag:string|null;
 };
 const line=(lines:string[],name:string)=>{const l=lines.find(x=>x.startsWith(name+":"));return l?l.slice(name.length+1).trim():"";};
@@ -29,14 +30,16 @@ export function whyView(answer:string,evidence:readonly WhyEvidence[]):WhyView{
   check("SEC filings",has("sec")&&!failed("SEC filings:")),
   check("Price data",has("price")),
   check("Market benchmarks",has("market")),
+  {label:!has("technical")?"Technical analysis · could not check":evidence.filter(e=>e.kind==="technical"&&e.value!==null).length===0?"Technical analysis · insufficient history":evidence.some(e=>e.kind==="technical"&&e.value===null)?"Technical analysis · partial":"Technical analysis",state:!has("technical")||evidence.filter(e=>e.kind==="technical"&&e.value!==null).length===0?"fail" as const:"ok" as const},
   {label:"Trading halts · not checked",state:"skip" as const},{label:markets.some(e=>e.text.startsWith("Market: Industry peer "))?"Industry peers":"Similar stocks · not measured",state:markets.some(e=>e.text.startsWith("Market: Industry peer "))?"ok" as const:"skip" as const},
  ];
  const et=/^News (\d\d:\d\d) ET \((.*?)\): "(.*)" - /s;
+ const technical=evidence.filter(e=>e.kind==="technical").map(e=>({id:e.id,name:e.metric??e.text,value:e.value??null,unit:e.unit??"index",interpretation:e.interpretation??"",source:e.source??""}));
  const timeline=evidence.filter(e=>e.kind==="news"&&e.at||e.kind==="sec"&&e.cause).map(e=>{
   if(e.kind==="sec")return {id:e.id,time:e.at??"",title:e.text.replace(/ \(filing date only.*$/,""),source:"SEC",chip:"Recent filing",dim:false,live:true};
   const m=et.exec(e.text),timing=e.timing;
   return {id:e.id,time:m?m[1]+" ET":"",title:m?m[3]:e.text,source:m?m[2]:"",url:e.url&&/^https:\/\//i.test(e.url)?e.url:undefined,chip:timing?chipFor[timing]:"Not timed",dim:timing==="old"||timing==="after",live:timing==="before"||timing==="during"};
  });
- return {move,reason,market:marketView,coverage,timeline,flag};
+ return {move,reason,market:marketView,coverage,timeline,technical,flag};
 }
 

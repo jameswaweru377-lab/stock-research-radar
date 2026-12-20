@@ -13,6 +13,11 @@ describe("daily technical indicators",()=>{
   expect(v(60,1,"SMA 5")).toBe(157);expect(v(60,1,"MACD (12,26)")).toBeCloseTo(7);
   expect(v(60,1,"ADX (14)")).toBeCloseTo(100);expect(v(60,-1,"ADX (14)")).toBeCloseTo(100);
  });
+ it("measures relative volume against the previous 20 completed sessions",()=>{
+  const data=bars(21,1).map((b,i)=>({...b,volume:i===20?200:100}));
+  expect(dailyIndicators(data).find(x=>x.name==="Relative volume (20d)")?.value).toBe(2);
+  expect(dailyIndicators(data.slice(0,20)).find(x=>x.name==="Relative volume (20d)")?.value).toBeNull();
+ });
  it("rejects reversed and invalid bars",()=>{
   expect(dailyIndicators(bars(60,1).reverse()).every(x=>x.value===null)).toBe(true);
  });
