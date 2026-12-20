@@ -9,17 +9,24 @@ const recent = new Date().getUTCFullYear() - 1;
 const years = [0, 1, 2, 3].map(i => recent - i);
 
 describe("LifecyclePhaseCard", () => {
+  it("says the phase is unclear with too little history and marks no column", () => {
+    const html = renderToStaticMarkup(<LifecyclePhaseCard history={{ revenue: [fact("revenue", recent, 100)] }} sic="3570" entityType="operating" symbol="NEW" name="New Co" />);
+    expect(html).toContain("Phase unclear: Too little history");
+    expect(html).not.toContain("<span>New Co</span>");
+  });
   it("shows the phase, its reason and the fiscal years", () => {
     const history = {
       revenue: years.map((y, i) => fact("revenue", y, [1330, 1200, 1100, 1000][i])),
       operatingIncome: years.map((y, i) => fact("operatingIncome", y, [239.4, 192, 132, 100][i])),
     };
-    const html = renderToStaticMarkup(<LifecyclePhaseCard history={history} sic="3570" entityType="operating" />);
-    expect(html).toContain("Operating leverage");
+    const html = renderToStaticMarkup(<LifecyclePhaseCard history={history} sic="3570" entityType="operating" symbol="TEST" name="Test Co" />);
+    expect(html).toContain("Test Co is in the operating leverage phase.");
     expect(html).toContain("Revenue grew +10.0% a year");
+    // The name sits only under the current phase, the third of five columns.
+    expect(html.indexOf("<span>Test Co</span>")).toBeGreaterThan(-1);
     expect(html).toContain(`${recent}-12-31`);
   });
   it("says Not labelled for a bank", () => {
-    expect(renderToStaticMarkup(<LifecyclePhaseCard history={{}} sic="6022" entityType="operating" />)).toContain("Not labelled");
+    expect(renderToStaticMarkup(<LifecyclePhaseCard history={{}} sic="6022" entityType="operating" symbol="BANK" name="Bank Co" />)).toContain("not placed on the lifecycle chart");
   });
 });
