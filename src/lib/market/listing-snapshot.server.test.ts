@@ -1,5 +1,5 @@
 import {expect,it,vi} from "vitest";
-import {readListingPage,readEtfListings,readListingScreen,readListingSymbols,readListingDetails} from "./listing-snapshot.server";
+import {readListingPage,readEtfListings,readListingScreen,readListingSymbols,readListingDetails,readStrongSnapshot} from "./listing-snapshot.server";
 import {parseMarketQuery} from "../studio/market-screener";
 
 const meta={version:1,session:"2026-12-04",generatedAt:"2026-12-04T21:30:00Z",total:13270,covered:10000,requests:54,source:"SIP",financialAvailable:false,exchanges:["NYSE"]};
@@ -49,4 +49,12 @@ it("rejects a stale listings service that returns unfiltered stocks for the ETF 
  expect(await readEtfListings("",1,{key:"change",asc:false},{fetch:fetcher})).toBeNull();
  fetcher.mockResolvedValue(Response.json({...meta,etfVersion:1,etfTotal:1,rows:[{symbol:"SPY",etf:true}],page:1,pages:1,matches:1}));
  expect(await readEtfListings("",1,{key:"change",asc:false},{fetch:fetcher})).toMatchObject({etfTotal:1,rows:[{symbol:"SPY",etf:true}]});
+});
+
+it("propagates the saved Strong session independently of the server clock",async()=>{
+ const binding={fetch:vi.fn(async()=>Response.json({version:1,session:"2026-12-17",symbols:["ABC"],
+  rows:[],day:{up:[{symbol:"ABC",name:"ABC",price:50,percentChange:2}],down:[]}}))};
+ const snapshot=await readStrongSnapshot(binding);
+ expect(snapshot.session).toBe("2026-12-17");
+ expect(snapshot.day.up).toHaveLength(1);
 });
