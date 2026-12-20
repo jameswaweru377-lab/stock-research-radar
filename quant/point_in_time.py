@@ -66,15 +66,25 @@ def _nth_sunday(year, month, n):
     return day
 
 
-def new_york_date(moment):
-    """Calendar date in New York at `moment` (an aware datetime). US daylight-saving rules built in,
-    so it works on Windows machines that ship no time-zone database."""
+def new_york_time(moment):
+    """Convert an aware instant to New York time using the US DST rules since 2007.
+
+    The fixed offset applies to this instant, not to later datetime arithmetic.
+    No system time-zone database is needed.
+    """
+    if moment.utcoffset() is None:
+        raise ValueError("New York conversion requires an offset")
     utc = moment.astimezone(timezone.utc)
     year = utc.year
     start = datetime.combine(_nth_sunday(year, 3, 2), datetime.min.time(), timezone.utc) + timedelta(hours=7)
     end = datetime.combine(_nth_sunday(year, 11, 1), datetime.min.time(), timezone.utc) + timedelta(hours=6)
     offset = -4 if start <= utc < end else -5
-    return (utc + timedelta(hours=offset)).date()
+    return utc.astimezone(timezone(timedelta(hours=offset)))
+
+
+def new_york_date(moment):
+    """Calendar date in New York at `moment`, an aware datetime."""
+    return new_york_time(moment).date()
 
 
 def usable_from(accepted_at):
