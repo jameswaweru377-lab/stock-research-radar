@@ -7,6 +7,7 @@ import {formatHoldingMoney} from "@/lib/portfolio-visuals";
 import {useEffect, useRef, useState, useSyncExternalStore, type FormEvent} from "react";
 import {applyAppChanges, date, estimateSnapshotChange, estimateStartingCents, maxImportLength, parseRows, putSnapshot, readHistory, toDraft, withTotals, type Holding, type Snapshot} from "@/lib/personal-holdings";
 import styles from "./personal-holdings.module.css";
+import {PortfolioDelayedPrices} from "./portfolio-delayed-prices";
 
 const updateEvent = "radar-holdings-saved";
 function useHoldingMoney() {
@@ -232,6 +233,7 @@ export function PersonalHoldings({scope}: {scope:string}) {
         </section>
         <AccountMix rows={latest?.rows ?? []}/>
       </div>
+      {latest && <PortfolioDelayedPrices rows={latest.rows}/>}
       {latest && <PortfolioHeatmap snapshot={latest}/>}
       {latest && <section className={"d-block " + styles.card}>
         <div className={styles.sectionHead}><span className={styles.eyebrow}>Latest snapshot · <time dateTime={latest.day}>{latest.day}</time></span><h2 className="d-h2">What you hold</h2></div>
