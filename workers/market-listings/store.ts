@@ -6,6 +6,7 @@ import type {SnapshotMeta,SnapshotRow,SnapshotSymbolRow} from "../../src/lib/mar
 import type {SecListingAssociation} from "../../src/lib/sec/discovery-catalog-data";
 import {screenFundamentals,type SecFundamentalsFile,type TrailingProfit} from "../../src/lib/market/sec-fundamentals";
 import {untradable,worthMover} from "../../src/lib/market/tradable";
+import {buildPortfolioEvidence} from "./portfolio-snowflake";
 import {heldBack} from "../../src/lib/market/sec-data-check";
 import {plainTradedFund} from "../../src/lib/market/plain-etf";
 const key="market-listings-v1";
@@ -219,6 +220,15 @@ export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,
   const visible=(row:SnapshotSymbolRow):SnapshotSymbolRow=>{if(secEnabled)return row;const {cik:_,...rest}=row;void _;return rest;};
   const target=new Set(symbols),shards=[...new Set(symbols.map(shard))];
   const rows=(await Promise.all(shards.map(n=>read<SnapshotSymbolRow[]>(index.lookup![n])))).flat().filter(row=>target.has(row.symbol)).map(visible);
+  if(params.get("mode")==="portfolio-evidence"){
+   if(peerSymbol!==null)return null;
+   const codes=[...new Set(rows.flatMap(row=>row.industry?.sic?[row.industry.sic]:[]))];
+   const byIndustry=new Map(await Promise.all(codes.flatMap(code=>{
+    const range=index.industries&&Object.hasOwn(index.industries,code)?index.industries[code]:null;
+    return range?[read<SnapshotSymbolRow[]>(range).then(group=>[code,group] as const)]:[];
+   })));
+   return {...meta,lookupVersion:2 as const,rows:[],portfolioEvidence:buildPortfolioEvidence(meta,rows,byIndustry,fundamentals)};
+  }
   if(peerSymbol!==null){
    const issuer=rows[0],sic=issuer?.industry?.sic;
    // Same SEC industry code first; the broad sector when the company has no code or too few share it.
