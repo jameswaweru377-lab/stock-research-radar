@@ -41,6 +41,26 @@ function strengths(r:{signals:Record<string,number>}){
  const best=parts.flatMap(([key,label])=>{const v=known(r,key);return v===null?[]:[{label:label.toLowerCase(),v}];}).sort((a,b)=>b.v-a.v).slice(0,2);
  return best.length?"Strongest on "+best.map(p=>p.label).join(" and "):"";
 }
+const explanationLabels={
+ profitability:"profit relative to assets",growth:"revenue growth",value:"earnings relative to price",
+ trend:"price trend",shares:"limited share issuance",
+} as const;
+function RankedExplanation({row,compact=false}:{row:QualityListRow;compact?:boolean}){
+ const scored=parts.flatMap(([key])=>{
+  const value=known(row,key);
+  return value===null||value<0||value>1?[]:[{label:explanationLabels[key],value}];
+ }).sort((a,b)=>b.value-a.value);
+ const strong=scored[0],weak=scored.at(-1);
+ const tied=strong?.value===weak?.value;
+ return <details className={"rk-why "+(compact?"rk-why-compact":"rk-why-wide")}><summary aria-label={"Why it ranks here: "+row.symbol}>Why it ranks here</summary>
+  {!strong?<p>Score breakdown unavailable for this snapshot.</p>:scored.length===1?<p>Only available score part: {strong.label}.</p>:tied?<p>Available score parts are tied.</p>:<>
+   <p>{scored[1]?.value===strong.value?"One of the strongest score parts":"Strongest score part"}: {strong.label}.</p>
+   <p>{scored.at(-2)?.value===weak?.value?"One of the weaker score parts":"Weaker score part"}: {weak?.label}.</p>
+  </>}
+  {scored.length>0&&scored.length<parts.length&&<p className="rk-why-coverage">{scored.length} of {parts.length} score parts available</p>}
+  <Link href={"/stocks/"+encodeURIComponent(row.symbol)+"?tab=financials#company-research"} prefetch={false}>View Financials</Link>
+ </details>;
+}
 const compared=(r:QualityListRow&{position:number}):CompareStock=>({symbol:r.symbol,name:shortCompanyName(r.name),kind:businessKind(r.symbol,r.industry),industry:rankedIndustryLabel(r.industry),position:r.position,score:r.score,price:r.price,change:r.change,
  growth:r.raw?.revenue_growth??null,pe:r.raw?.pe??null,trend:r.raw?.trend_12_1??null,parts:parts.map(([key,label,color])=>({label,color,value:known(r,key)}))});
 const nth=(n:number)=>n+(n%100>10&&n%100<14?"th":({1:"st",2:"nd",3:"rd"} as Record<number,string>)[n%10]??"th");
@@ -119,7 +139,7 @@ export default async function RankedPage({searchParams}:{searchParams:Promise<Re
     <tbody>{view.rows.map(r=><tr key={r.symbol}>
      <td><CompareTick stock={compared(r)}/></td>
      <td><span className="rk-rank" data-top={r.position===1||undefined}>{r.position}</span></td>
-     <th scope="row"><Link href={"/stocks/"+encodeURIComponent(r.symbol)+"#quality-rank"} prefetch={false} className="rk-company" title={companyName(r.name)} aria-label={r.symbol+" · "+companyName(r.name)}><CompanyLogo symbol={r.symbol} size={40}/><span className="rk-symbol-stack"><b>{shortCompanyName(r.name)}</b><small>{r.symbol}</small>{selected?.has(r.symbol)&&<small className="rk-ticker" title="In the diversified top selection">Top selection</small>}{steady.has(r.symbol)&&<span className="rk-ticker rk-rising" title="Also on the Rising steadily list: up 40%+ over 12 months with a steady trend">Rising</span>}{r.belowAverageNow&&!r.belowAverage?<span className="rk-ticker rk-below" title="Its latest price is under its average of the last 10 months. The rank still uses the month-end price, so it may move down at the next monthly update.">Below avg now</span>:r.belowAverage&&<span className="rk-ticker rk-below" title="Below its average price of the last 10 months at the month end, so listed after the companies that are not">Below avg</span>}</span></Link></th>
+     <th scope="row"><Link href={"/stocks/"+encodeURIComponent(r.symbol)+"#quality-rank"} prefetch={false} className="rk-company" title={companyName(r.name)} aria-label={r.symbol+" · "+companyName(r.name)}><CompanyLogo symbol={r.symbol} size={40}/><span className="rk-symbol-stack"><b>{shortCompanyName(r.name)}</b><small>{r.symbol}</small>{selected?.has(r.symbol)&&<small className="rk-ticker" title="In the diversified top selection">Top selection</small>}{steady.has(r.symbol)&&<span className="rk-ticker rk-rising" title="Also on the Rising steadily list: up 40%+ over 12 months with a steady trend">Rising</span>}{r.belowAverageNow&&!r.belowAverage?<span className="rk-ticker rk-below" title="Its latest price is under its average of the last 10 months. The rank still uses the month-end price, so it may move down at the next monthly update.">Below avg now</span>:r.belowAverage&&<span className="rk-ticker rk-below" title="Below its average price of the last 10 months at the month end, so listed after the companies that are not">Below avg</span>}</span></Link><RankedExplanation row={r} compact/></th>
      <td data-left className="rk-industry" title={r.industry}>{rankedIndustryLabel(r.industry)}</td>
      <td className="rk-num rk-strong">{r.price===null?"—":<CurrencyAmount value={r.price}/>}</td>
      <td className="rk-num" data-tone={tone(r.change)}>{pct(r.change)}</td>
@@ -127,7 +147,7 @@ export default async function RankedPage({searchParams}:{searchParams:Promise<Re
      <td className="rk-num" data-tone={tone(r.raw?.revenue_growth)}>{ratio(r.raw?.revenue_growth)}</td>
      <td className="rk-num">{r.raw?.pe!=null?r.raw.pe.toFixed(1):"—"}</td>
      <td className="rk-num" data-tone={tone(r.raw?.trend_12_1)}>{ratio(r.raw?.trend_12_1)}</td>
-     <td data-left><span className="rk-parts" role="img" aria-label={parts.map(([key,label])=>label+" "+(known(r,key)===null?"unknown":Math.round(known(r,key)!*100))).join(", ")} title={parts.map(([key,label])=>label+": "+(known(r,key)===null?"—":Math.round(known(r,key)!*100))).join("\n")}>{parts.map(([key,,color])=>known(r,key)!==null&&<i key={key} style={{width:known(r,key)!*20+"%",background:color}}/>)}</span></td>
+     <td data-left><span className="rk-parts" role="img" aria-label={parts.map(([key,label])=>label+" "+(known(r,key)===null?"unknown":Math.round(known(r,key)!*100))).join(", ")} title={parts.map(([key,label])=>label+": "+(known(r,key)===null?"—":Math.round(known(r,key)!*100))).join("\n")}>{parts.map(([key,,color])=>known(r,key)!==null&&<i key={key} style={{width:known(r,key)!*20+"%",background:color}}/>)}</span><RankedExplanation row={r}/></td>
      <td className="rk-num"><span className="rk-score" data-tone={r.score>=80?"positive":undefined}>{r.score}</span></td>
      <td><WatchlistButton symbol={r.symbol} icon/></td>
     </tr>)}</tbody></table></div>

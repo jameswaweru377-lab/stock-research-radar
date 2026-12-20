@@ -73,3 +73,32 @@ it("shows the unavailable return and explains why combined returns are withheld"
  expect(html.match(/Unavailable/g)).toHaveLength(3);
  expect(html).toContain("one portfolio or S&amp;P 500 mark is missing");
 });
+
+it("explains available Ranked score parts and links straight to the company's Financials",async()=>{
+ const row={score:97.5,industry:"Electronics",cap:5e9,signals:{profitability:0.94,growth:0.32,value:0.82,trend:0.64}};
+ const file:EwomFile={version:2,asof:"2026-11-30",month:"2026-11",generatedAt:"",stocks:1,tier:"",test:{},signalLabels:{},forward:{},
+  order:["NVDA"],selectedTop:["NVDA"],scoreOrder:["NVDA"],rows:{NVDA:row}};
+ vi.mocked(readQualityList).mockResolvedValue(ewomList(file,null));
+ const html=renderToStaticMarkup(await RankedPage({searchParams:Promise.resolve({view:"companies"})}));
+ const table=html.split("<tbody>")[1].split("</tbody>")[0];
+ expect(table).toContain("Why it ranks here: NVDA");
+ expect(table).toContain("rk-why-compact");
+ expect(table).toContain("rk-why-wide");
+ expect(table).toContain("Strongest score part: profit relative to assets.");
+ expect(table).toContain("Weaker score part: revenue growth.");
+ expect(table).toContain("4 of 5 score parts available");
+ expect(table).toContain('href="/stocks/NVDA?tab=financials#company-research"');
+ expect(table).toContain(">97.5</span>");
+});
+
+it("does not invent a weakness for tied or missing score parts",async()=>{
+ const row={score:50,industry:"Retail",cap:5e9,signals:{profitability:0.5,value:0.5}};
+ const file:EwomFile={version:2,asof:"2026-11-30",month:"2026-11",generatedAt:"",stocks:2,tier:"",test:{},signalLabels:{},forward:{},
+  order:["AAA","BBB"],selectedTop:["AAA","BBB"],scoreOrder:["AAA","BBB"],rows:{AAA:row,BBB:{...row,signals:{}}}};
+ vi.mocked(readQualityList).mockResolvedValue(ewomList(file,null));
+ const html=renderToStaticMarkup(await RankedPage({searchParams:Promise.resolve({view:"companies"})}));
+ const table=html.split("<tbody>")[1].split("</tbody>")[0];
+ expect(table).toContain("Available score parts are tied.");
+ expect(table).toContain("Score breakdown unavailable for this snapshot.");
+ expect(table).not.toContain("Weaker score part:");
+});

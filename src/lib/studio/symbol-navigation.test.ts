@@ -45,6 +45,7 @@ describe("every symbol link and reviewed chart exception",()=>{
     "/stocks/"
   ],
   "src/app/ranked/page.tsx": [
+    "/stocks/", // "Why it ranks here" links directly to Financials on the stock surface.
     "/stocks/",
     "/stocks/",
     "/stocks/"
