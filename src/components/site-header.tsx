@@ -39,7 +39,7 @@ const nav = [
 /** Which menu item is lit. Pages with no item of their own belong to the nearest one. */
 export function activeNav(path: string): string | undefined {
   if (path === "/") return "/";
-  const home: Record<string, string> = { "/stocks": "/market-analysis", "/discover": "/market-analysis", "/nightly": "/reports", "/paper-results": "/portfolio" };
+  const home: Record<string, string> = { "/stocks": "/market-analysis", "/discover": "/market-analysis", "/nightly": "/reports", "/paper-results": "/portfolio", "/my-investment": "/portfolio" };
   const found = nav.find(([href]) => href !== "/" && (path === href || path.startsWith(href + "/")))?.[0];
   return found ?? Object.entries(home).find(([prefix]) => path === prefix || path.startsWith(prefix + "/"))?.[1] ?? "/tools";
 }
@@ -48,7 +48,7 @@ export function BrandMark({ size = 30 }: { size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="15" fill="#ffbe0b"/><path d="M15 0a15 15 0 0 0 0 30z" fill="#17235e"/></svg>;
 }
 
-export function SiteHeader() {
+export function SiteHeader({privatePortfolio=false}:{privatePortfolio?:boolean}) {
   const pathname = usePathname();
   const searchDialog = useRef<HTMLDialogElement>(null);
   const searchTrigger = useRef<HTMLButtonElement>(null);
@@ -67,7 +67,7 @@ export function SiteHeader() {
     <header className="d-top">
       <div className="d-wrap d-top-row">
         <Link href="/" className="d-brand"><BrandMark/>Research Radar</Link>
-        <nav className="d-nav" aria-label="Main" ref={list}>{nav.map(([href, label]) => <Link key={href} href={href} prefetch={false} aria-current={active === href ? "page" : undefined}>{label}</Link>)}</nav>
+        <nav className="d-nav" aria-label="Main" ref={list}>{nav.map(([href, label]) => <Link key={href} href={href === "/portfolio" && privatePortfolio ? "/my-investment" : href} prefetch={false} aria-current={active === href ? "page" : undefined}>{label}</Link>)}</nav>
         <div className="d-tools">
           <CurrencySelector segmented/>
           <button ref={searchTrigger} type="button" className="radar-icon-button" aria-label="Search stocks" title="Search stocks (Ctrl K)" onClick={openSearch}><RadarIcon name="search" /></button>
