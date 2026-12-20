@@ -1,6 +1,7 @@
-import type {Holding} from "./personal-holdings";
+import {estimateSnapshotChange,withTotals,type Holding} from "./personal-holdings";
+import {exactHoldingTicker} from "./portfolio-delayed";
 
-type DisplayCurrency = "USD" | "KES";
+export type DisplayCurrency = "USD" | "KES";
 const usdPlain = new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
 const usdSigned = new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",signDisplay:"exceptZero"});
 const kesPlain = new Intl.NumberFormat("en-KE",{style:"currency",currency:"KES"});
@@ -13,13 +14,30 @@ export function formatHoldingMoney(cents:number,currency:DisplayCurrency,kesPerU
   return (signed ? kesSigned : kesPlain).format(cents / 100 * kesPerUsd);
 }
 
-// The flooring keeps stationary / unknown moves visible without presenting those as measured losses or gains.
-export function portfolioHeatmapWeights(rows:readonly Holding[]) {
-  const max = Math.max(1,...rows.map(row=>Math.abs(row.appChangeBps ?? 0)));
-  const floor = Math.max(1,max * .015);
-  return rows.map(row=>{
-    const value = row.appChangeBps;
-    const tone = value === undefined ? "unknown" : value > 0 ? "up" : value < 0 ? "down" : "flat";
-    return {row,weight:Math.max(floor,Math.abs(value ?? 0)),tone};
+// Separate unknown identities; only the same exact ticker is combined.
+export function portfolioHeatmapWeights(rows:readonly Holding[],marketBps?:Readonly<Record<string,number>>) {
+  const groups=new Map<string,Holding[]>();
+  for (const row of rows) {
+    const ticker=exactHoldingTicker(row.label);
+    const id=ticker?"ticker:"+ticker:"label:"+row.account+"|"+row.label;
+    groups.set(id,[...groups.get(id)??[],row]);
+  }
+  const entries=[...groups].map(([id,parts])=>{
+    const accounts=[...new Set(parts.map(row=>row.account))];
+    if(parts.length===1 && marketBps===undefined) return {id,row:parts[0],accounts};
+    const change=marketBps===undefined?estimateSnapshotChange(parts):null;
+    const symbol=exactHoldingTicker(parts[0].label);
+    const marketChange=marketBps && symbol && Object.hasOwn(marketBps,symbol) ? marketBps[symbol] : undefined;
+    const appChangeBps=marketBps===undefined ? (change===null?undefined:Math.round(change.changeRate*10_000)) : marketChange;
+    const row:Holding={account:accounts.join(", "),label:parts[0].label,shares:null,valueCents:withTotals(parts).total,
+      ...(appChangeBps===undefined?{}:{appChangeBps})};
+    return {id,row,accounts};
+  });
+  const max=Math.max(1,...entries.map(({row})=>Math.abs(row.appChangeBps??0)));
+  const floor=Math.max(1,max*.015);
+  return entries.map(({id,row,accounts})=>{
+    const value=row.appChangeBps;
+    const tone=value===undefined?"unknown":value>0?"up":value<0?"down":"flat";
+    return {id,row,accounts,weight:Math.max(floor,Math.abs(value??0)),tone};
   }).sort((a,b)=>b.weight-a.weight || Number(a.tone==="unknown")-Number(b.tone==="unknown"));
 }

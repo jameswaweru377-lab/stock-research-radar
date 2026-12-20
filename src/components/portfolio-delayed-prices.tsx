@@ -1,17 +1,16 @@
 "use client";
 import {useEffect,useState} from "react";
-import {useCurrency} from "./currency";
+import {usePortfolioCurrency} from "./portfolio-currency";
 import {canRefreshPortfolioQuotes,exactHoldingTicker,holdingQuoteSymbols,isCurrentPortfolioMark,portfolioQuoteRefreshMs,type DelayedPortfolioMark} from "@/lib/portfolio-delayed";
 import type {Holding} from "@/lib/personal-holdings";
 import styles from "./portfolio-delayed-prices.module.css";
 
-type Reading={key:string;now:number;phase:"waiting"|"closed"|"unavailable"|"ok";marks:Record<string,DelayedPortfolioMark>;recognized:string[]};
-const initial:Reading={key:"",now:0,phase:"waiting",marks:{},recognized:[]};
+export type PortfolioDelayedReading={key:string;now:number;phase:"waiting"|"closed"|"unavailable"|"ok";marks:Record<string,DelayedPortfolioMark>;recognized:string[]};
+const initial:PortfolioDelayedReading={key:"",now:0,phase:"waiting",marks:{},recognized:[]};
 const markClock=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",timeZoneName:"short"});
 const candidateLabel = (s:string) => exactHoldingTicker(s) !== null;
 
-export function PortfolioDelayedPrices({rows}: {rows:readonly Holding[]}) {
-  const {format,currency}=useCurrency();
+export function usePortfolioDelayedReading(rows:readonly Holding[]) {
   const key=holdingQuoteSymbols(rows.map(r=>r.label)).join(",");
   const [reading,setReading]=useState(initial);
   useEffect(()=>{
@@ -38,7 +37,7 @@ export function PortfolioDelayedPrices({rows}: {rows:readonly Holding[]}) {
           next=now+3*portfolioQuoteRefreshMs;
           throw new Error("Delayed quotes unavailable");
         }
-        const result=await res.json() as Pick<Reading,"marks"|"recognized"> & {status:string};
+        const result=await res.json() as Pick<PortfolioDelayedReading,"marks"|"recognized"> & {status:string};
         if (controller.signal.aborted) return;
         if (result.status==="closed") {setReading({key,now,phase:"closed",marks:{},recognized:[]});return;}
         if (result.status!=="ok" || !Array.isArray(result.recognized) || !result.marks) throw new Error("Delayed quotes unavailable");
@@ -53,7 +52,11 @@ export function PortfolioDelayedPrices({rows}: {rows:readonly Holding[]}) {
     return ()=>{controller.abort();window.clearInterval(timer);document.removeEventListener("visibilitychange",tick);};
   },[key]);
 
-  const result=reading.key===key ? reading : initial;
+  return {result:reading.key===key ? reading : initial,key};
+}
+export function PortfolioDelayedPrices({rows,reading}: {rows:readonly Holding[]; reading:ReturnType<typeof usePortfolioDelayedReading>}) {
+  const {money,currency}=usePortfolioCurrency();
+  const {result,key}=reading;
   const included = new Set(key.split(",").filter(Boolean));
   const marked=rows.map(row=>{
     const found=result.marks[row.label];
@@ -71,14 +74,14 @@ export function PortfolioDelayedPrices({rows}: {rows:readonly Holding[]}) {
       : result.phase==="unavailable" ? <p className="d-note">Delayed prices unavailable. The dated holdings below are unchanged.</p>
       : result.phase==="waiting" ? <p className="d-note">Waiting for a delayed price update.</p>
       : <>
-        {values.length>0 && <p><strong>{format(subtotal)}</strong> <span className="d-note">estimated marked value · {values.length}/{rows.length} positions · uses the saved share counts</span></p>}
+        {values.length>0 && <p><strong>{money(subtotal*100)}</strong> <span className="d-note">estimated marked value · {values.length}/{rows.length} positions · uses the saved share counts</span></p>}
         <div className={styles.scroll} tabIndex={0} role="region" aria-label="Delayed holding prices">
           <table className={styles.table}>
             <thead><tr><th scope="col">Holding</th><th scope="col">{currency} per share</th><th scope="col">Position est.</th><th scope="col">Trade time</th></tr></thead>
             <tbody>{marked.map(({row,mark,value})=><tr key={row.account+"|"+row.label}>
               <th scope="row">{row.label}<small>{row.account}</small></th>
-              <td>{mark?format(mark.price):!candidateLabel(row.label)?"Ticker not identified":!included.has(row.label)?"Outside the 30-symbol limit":!result.recognized.includes(row.label)?"Ticker not verified":"Price unavailable"}</td>
-              <td>{value===null?"—":format(value)}</td>
+              <td>{mark?money(mark.price*100):!candidateLabel(row.label)?"Ticker not identified":!included.has(row.label)?"Outside the 30-symbol limit":!result.recognized.includes(row.label)?"Ticker not verified":"Price unavailable"}</td>
+              <td>{value===null?"—":money(value*100)}</td>
               <td>{mark?<time dateTime={mark.asOf}>{markClock.format(Date.parse(mark.asOf))}</time>:"—"}</td>
             </tr>)}</tbody>
           </table>

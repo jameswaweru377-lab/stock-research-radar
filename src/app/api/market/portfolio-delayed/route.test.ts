@@ -16,7 +16,7 @@ beforeEach(()=>{
   mocks.enabled.mockReturnValue(true);
   mocks.owner.mockResolvedValue({id:"fictional"});
   mocks.listing.mockResolvedValue({session:"2026-12-18",rows:[{symbol:"FICT"}]});
-  mocks.alpaca.mockResolvedValue({FICT:{marketEvidence:{feed:"delayed_sip",latestTrade:{price:12,asOf:"2026-12-21T14:30:00Z",session:"regular"}}}});
+  mocks.alpaca.mockResolvedValue({FICT:{feed:"delayed_sip",asOf:"2026-12-21T14:30:00Z",previousClose:10,previousCloseAsOf:"2026-12-18T05:00:00Z",marketEvidence:{feed:"delayed_sip",latestTrade:{price:12,asOf:"2026-12-21T14:30:00Z",session:"regular"}}}});
 });
 afterEach(()=>vi.useRealTimers());
 
@@ -25,7 +25,7 @@ describe("private delayed portfolio quotes",()=>{
     const res=await POST(request({symbols:["FICT","UNKNOWN"]}));
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toContain("no-store");
-    expect((await res.json()).marks).toEqual({FICT:{price:12,asOf:"2026-12-21T14:30:00Z"}});
+    expect((await res.json()).marks).toEqual({FICT:{price:12,asOf:"2026-12-21T14:30:00Z",dayChangeBps:2000}});
     expect(mocks.alpaca).toHaveBeenCalledExactlyOnceWith(["FICT"],"delayed_sip");
     await POST(request({symbols:["UNKNOWN","FICT"]}));
     expect(mocks.alpaca).toHaveBeenCalledTimes(1);

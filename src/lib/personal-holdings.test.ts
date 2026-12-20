@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {amount, applyAppChanges, date, estimateStartingCents, estimateSnapshotChange, parseRows, putSnapshot, readHistory, toDraft, withTotals} from "./personal-holdings";
+import {amount, applyAppChanges, applyShareCorrections, date, estimateStartingCents, estimateSnapshotChange, parseRows, putSnapshot, readHistory, toDraft, withTotals} from "./personal-holdings";
 
 describe("personal holdings", () => {
   it("preserves fractional precision and separates the same symbol across accounts", () => {
@@ -78,5 +78,24 @@ describe("estimated opening value", () => {
     expect(estimateStartingCents(rows[3])).toBeNull();
     expect(estimateSnapshotChange(rows)).toBeNull();
     expect(estimateSnapshotChange([])).toBeNull();
+  });
+});
+
+describe("saved share corrections",()=>{
+  it("fills a missing quantity without changing marked value, reported change, older dates, or labels",()=>{
+    const rows=parseRows("Demo,FICTION,,13.00,+4");
+    const history=[{day:"2027-01-03",rows},{day:"2027-01-04",rows}];
+    const after=applyShareCorrections(history,"2027-01-04","Demo,FICTION,0.0700");
+    expect(after[0]).toBe(history[0]);
+    expect(after[1].rows[0]).toEqual({...rows[0],shares:"0.0700"});
+    expect(after[1].day).toBe("2027-01-04");
+  });
+  it("rejects invented or ambiguous rows and invalid decimals without a partial update",()=>{
+    const rows=parseRows("Demo,FICTION,,13.00");
+    const history=[{day:"2027-01-04",rows}];
+    expect(()=>applyShareCorrections(history,"2027-01-04","Demo,OTHER,1")).toThrow(/No matching/);
+    expect(()=>applyShareCorrections(history,"2027-01-04","Demo,FICTION,1e-4")).toThrow(/Line 1/);
+    expect(()=>applyShareCorrections(history,"2027-01-04","Demo,FICTION,1\nDemo,fiction,2")).toThrow(/Duplicate/);
+    expect(history[0].rows[0].shares).toBeNull();
   });
 });

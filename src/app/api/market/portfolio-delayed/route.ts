@@ -1,4 +1,5 @@
 import {accessCookie,ownerFor,privateEnabled} from "@/lib/private-session";
+import {displaySessionChange} from "@/lib/market/display-session-change";
 import {getAlpacaSnapshots} from "@/lib/market/alpaca";
 import {readListingSymbols} from "@/lib/market/listing-snapshot.server";
 import {lastCompletedSipSession} from "@/lib/studio/market-session";
@@ -47,8 +48,14 @@ async function load(symbols:string[],now:number):Promise<PriceResult> {
   const marks:Record<string,DelayedPortfolioMark>={};
   if (canRefreshPortfolioQuotes(checked)) {
     for (const symbol of recognized) {
-      const mark=selectDelayedMark(latest[symbol]?.marketEvidence,checked);
-      if (mark) marks[symbol]=mark;
+      const quote=latest[symbol];
+      const mark=selectDelayedMark(quote?.marketEvidence,checked);
+      if (mark) {
+        const change=displaySessionChange(mark.price, mark.asOf, "delayed_sip", quote);
+        const bps=change ? Math.round(change.percent * 100) : null;
+        if(bps!==null && Number.isSafeInteger(bps)) mark.dayChangeBps=bps;
+        marks[symbol]=mark;
+      }
     }
   }
   return {status:"ok",marks,recognized,source:"Alpaca delayed SIP",adjustmentMethod:"raw",retrievedAt:new Date(checked).toISOString()};

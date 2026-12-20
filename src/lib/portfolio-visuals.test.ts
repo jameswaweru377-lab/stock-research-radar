@@ -21,3 +21,23 @@ describe("portfolio visuals", () => {
     expect(items.every(x=>x.weight>0)).toBe(true);
   });
 });
+
+describe("combined ticker tiles",()=>{
+  it("combines repeated exact tickers by estimated cost without averaging account percentages",()=>{
+    const slots=portfolioHeatmapWeights(parseRows("Demo A,FICT,1,12,+20\nDemo B,FICT,3,30,0\nDemo B,FICT (uncertain),1,5"));
+    expect(slots).toHaveLength(2);
+    expect(slots[0].row).toMatchObject({label:"FICT",valueCents:4200,appChangeBps:500});
+    expect(slots[0].accounts).toEqual(["Demo A","Demo B"]);
+  });
+  it("does not guess a combined change when a constituent is missing its rate",()=>{
+    const slots=portfolioHeatmapWeights(parseRows("Demo A,FICT,,10\nDemo B,FICT,2,20,+25"));
+    expect(slots).toHaveLength(1);
+    expect(slots[0].tone).toBe("unknown");
+  });
+});
+it("keeps unavailable market-day moves blank instead of substituting saved app moves",()=>{
+  const slots=portfolioHeatmapWeights(parseRows("Demo A,FICT,1,12,+20\nDemo B,FICT,2,30,0\nDemo A,OTHER,1,4,+2"),{FICT:-42});
+  expect(slots[0].row).toMatchObject({label:"FICT",appChangeBps:-42});
+  expect(slots[1].row.appChangeBps).toBeUndefined();
+  expect(slots[1].tone).toBe("unknown");
+});

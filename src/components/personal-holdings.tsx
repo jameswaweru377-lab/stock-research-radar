@@ -1,19 +1,16 @@
 "use client";
 import Link from "next/link";
 import {PageCover} from "./page-cover";
-import {useCurrency} from "./currency";
+import {PortfolioCurrencyProvider,usePortfolioCurrency} from "./portfolio-currency";
 import {PortfolioHeatmap} from "./portfolio-heatmap";
 import {formatHoldingMoney} from "@/lib/portfolio-visuals";
 import {useEffect, useRef, useState, useSyncExternalStore, type FormEvent} from "react";
-import {applyAppChanges, date, estimateSnapshotChange, estimateStartingCents, maxImportLength, parseRows, putSnapshot, readHistory, toDraft, withTotals, type Holding, type Snapshot} from "@/lib/personal-holdings";
+import {applyAppChanges, applyShareCorrections, date, estimateSnapshotChange, estimateStartingCents, maxImportLength, parseRows, putSnapshot, readHistory, toDraft, withTotals, type Holding, type Snapshot} from "@/lib/personal-holdings";
 import styles from "./personal-holdings.module.css";
-import {PortfolioDelayedPrices} from "./portfolio-delayed-prices";
+import {PortfolioDelayedPrices,usePortfolioDelayedReading} from "./portfolio-delayed-prices";
 
 const updateEvent = "radar-holdings-saved";
-function useHoldingMoney() {
-  const {currency,rate} = useCurrency();
-  return {currency,rate,money:(cents:number,signed=false)=>formatHoldingMoney(cents,currency,rate?.rate ?? null,signed)};
-}
+
 const appPercent = new Intl.NumberFormat("en-US", {style:"percent", maximumFractionDigits:2, signDisplay:"exceptZero"});
 const loading = Symbol("loading");
 const unavailable = Symbol("unavailable");
@@ -27,7 +24,7 @@ function subscribe(fn: () => void) {
 }
 
 function Estimate({rows, compact=false}: {rows:readonly Holding[]; compact?:boolean}) {
-  const {money} = useHoldingMoney();
+  const {money} = usePortfolioCurrency();
   const estimate = estimateSnapshotChange(rows);
   if (!estimate) return null;
   const {changeRate,changeCents,startingCents} = estimate;
@@ -40,7 +37,7 @@ function Estimate({rows, compact=false}: {rows:readonly Holding[]; compact?:bool
 }
 
 function GroupedHoldings({rows,scroll=false}: {rows: readonly Holding[]; scroll?:boolean}) {
-  const {money} = useHoldingMoney();
+  const {money} = usePortfolioCurrency();
   const groups = new Map<string, Holding[]>();
   for (const row of rows) {
     const group = row.account.toLowerCase();
@@ -68,7 +65,7 @@ function GroupedHoldings({rows,scroll=false}: {rows: readonly Holding[]; scroll?
 }
 
 function History({history}: {history: readonly Snapshot[]}) {
-  const {money} = useHoldingMoney();
+  const {money} = usePortfolioCurrency();
   const points = history.map(({day,rows}) => ({day,value:withTotals(rows).total}));
   const values = points.flatMap(p => p.value === null ? [] : [p.value]);
   if (values.length < 2) return <div className={styles.chartEmpty}>
@@ -109,7 +106,7 @@ function History({history}: {history: readonly Snapshot[]}) {
 }
 
 function AccountMix({rows}: {rows: readonly Holding[]}) {
-  const {money} = useHoldingMoney();
+  const {money} = usePortfolioCurrency();
   const accounts = new Map<string, {name:string;cents:number;count:number;missing:number}>();
   for (const row of rows) {
     const key = row.account.toLowerCase();
@@ -132,7 +129,11 @@ function AccountMix({rows}: {rows: readonly Holding[]}) {
 }
 
 export function PersonalHoldings({scope}: {scope:string}) {
-  const {currency,rate,money} = useHoldingMoney();
+  return <PortfolioCurrencyProvider scope={scope}><PersonalHoldingsView scope={scope}/></PortfolioCurrencyProvider>;
+}
+
+function PersonalHoldingsView({scope}: {scope:string}) {
+  const {currency,rate,money,select} = usePortfolioCurrency();
   const storageKey = "radar:personal-holdings:v1:" + scope;
   const [day,setDay] = useState("");
   const [draft,setDraft] = useState("");
@@ -140,6 +141,8 @@ export function PersonalHoldings({scope}: {scope:string}) {
   const [notice,setNotice] = useState("");
   const [changeDraft,setChangeDraft] = useState("");
   const [changeNotice,setChangeNotice] = useState("");
+  const [shareDraft,setShareDraft] = useState("");
+  const [shareNotice,setShareNotice] = useState("");
   const shell = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // A browser back/forward snapshot must not re-show an old owner view after sign-out.
@@ -162,6 +165,7 @@ export function PersonalHoldings({scope}: {scope:string}) {
     catch { /* Do not overwrite invalid saved data. */ }
   }
   const latest = history?.at(-1);
+  const delayed = usePortfolioDelayedReading(latest?.rows ?? []);
   const totals = latest ? withTotals(latest.rows) : null;
 
   function review(e: FormEvent<HTMLFormElement>) {
@@ -193,6 +197,22 @@ export function PersonalHoldings({scope}: {scope:string}) {
     }
   }
 
+  function saveShares(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!latest) return;
+    try {
+      const current=readHistory(window.localStorage.getItem(storageKey));
+      if (current.at(-1)?.day!==latest.day) throw new Error("A newer snapshot was saved. Check the date first.");
+      const next=applyShareCorrections(current,latest.day,shareDraft);
+      window.localStorage.setItem(storageKey,JSON.stringify(next));
+      window.dispatchEvent(new Event(updateEvent));
+      setShareDraft("");
+      setShareNotice("Share counts corrected on this browser.");
+    } catch (error) {
+      setShareNotice(error instanceof Error && !(error instanceof DOMException) ? error.message : "Share counts were not saved.");
+    }
+  }
+
   function save() {
     if (!preview) return;
     try {
@@ -216,6 +236,9 @@ export function PersonalHoldings({scope}: {scope:string}) {
     </nav>
     <PageCover kind="shop" shape="arch" title="My Holdings" lede="Your positions across accounts, together in one private view.">
       <span className={styles.privateBadge}>Private · Manual tracking</span>
+      <div className={styles.currencySwitch} role="group" aria-label="My Holdings display currency">
+        {(["KES","USD"] as const).map(unit=><button key={unit} type="button" aria-pressed={currency===unit} onClick={()=>select(unit)}>{unit}</button>)}
+      </div>
       {history && <a className="d-btn" href="#holdings-entry">{latest ? "Add snapshot" : "Add your first snapshot"}</a>}
     </PageCover>
     {raw === loading && <p role="status">Loading saved snapshots…</p>}
@@ -233,12 +256,22 @@ export function PersonalHoldings({scope}: {scope:string}) {
         </section>
         <AccountMix rows={latest?.rows ?? []}/>
       </div>
-      {latest && <PortfolioDelayedPrices rows={latest.rows}/>}
-      {latest && <PortfolioHeatmap snapshot={latest}/>}
+      {latest && <PortfolioDelayedPrices rows={latest.rows} reading={delayed}/>}
+      {latest && <PortfolioHeatmap snapshot={latest} delayed={delayed.result}/>}
       {latest && <section className={"d-block " + styles.card}>
         <div className={styles.sectionHead}><span className={styles.eyebrow}>Latest snapshot · <time dateTime={latest.day}>{latest.day}</time></span><h2 className="d-h2">What you hold</h2></div>
-        <p className="d-note">Current value and app change are recorded as of the snapshot date, not live. The estimated bought value divides the recorded value by (1 + app change), assuming the app uses the original cost of those shares. These estimates are not verified returns and exclude cash, closed trades, and any separate fees or cash flows.</p>
         <GroupedHoldings rows={latest.rows} scroll/>
+        <details className={styles.changesEditor}>
+          <summary>Correct saved share counts</summary>
+          <form className={styles.form} onSubmit={saveShares}>
+            <label>Share corrections <textarea className="control" rows={4} maxLength={maxImportLength} required value={shareDraft}
+              aria-describedby="share-correction-format" onChange={e=>{setShareDraft(e.target.value);setShareNotice("");}}/></label>
+            <p id="share-correction-format" className="d-note">One row per correction: account, exact saved holding label, shares. This only changes share counts in the {latest.day} snapshot.</p>
+            <button className="d-btn" type="submit">Save share corrections</button>
+            {shareNotice && <p role="status">{shareNotice}</p>}
+          </form>
+        </details>
+        <details className="d-note"><summary>How estimated values are calculated</summary><p>Estimated bought value is the recorded value divided by (1 + the app-reported change). It assumes that change was measured against what you paid. It is not verified cost basis or an account return.</p></details>
         <details className={styles.changesEditor}>
           <summary>Add app-reported changes</summary>
           <form className={styles.form} onSubmit={saveReportedChanges}>

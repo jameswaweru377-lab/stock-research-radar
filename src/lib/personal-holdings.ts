@@ -148,3 +148,28 @@ export function estimateSnapshotChange(rows: readonly Holding[]) {
   const changeCents = valueCents - startingCents;
   return {startingCents,changeCents,changeRate:changeCents / startingCents};
 }
+
+/** Change share counts in one saved observation, without touching its date, prices or app changes. */
+export function applyShareCorrections(history:readonly Snapshot[],day:string,raw:string):Snapshot[] {
+  const snapshot=history.find(s=>s.day===day);
+  if (!snapshot) throw new Error("No saved snapshot for that date.");
+  if (raw.length>maxImportLength) throw new Error("This import is too large.");
+  const matched=new Map(snapshot.rows.map(row=>[key(row),row]));
+  const changes=new Map<string,string>();
+  for (const [i,line] of raw.split(/\r?\n/).entries()) {
+    if (!line.trim()) continue;
+    const [account,label,shares,...rest]=line.split(line.includes("\t")?"\t":",").map(x=>x.trim());
+    if (!account || !label || !shares || rest.length) throw new Error("Line "+(i+1)+": enter account, exact holding label, and shares.");
+    const rowKey=key({account,label});
+    const row=matched.get(rowKey);
+    if (!row) throw new Error("Line "+(i+1)+": No matching holding in that account.");
+    if (changes.has(rowKey)) throw new Error("Line "+(i+1)+": Duplicate share correction.");
+    if (!validRow({...row,shares})) throw new Error("Line "+(i+1)+": enter a non-negative share count.");
+    changes.set(rowKey,shares);
+  }
+  if (!changes.size) throw new Error("Enter at least one share correction.");
+  return history.map(s=>s.day!==day?s:{...s,rows:s.rows.map(row=>{
+    const shares=changes.get(key(row));
+    return shares===undefined?row:{...row,shares};
+  })});
+}
