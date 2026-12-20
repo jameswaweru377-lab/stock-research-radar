@@ -46,6 +46,10 @@ export type FundamentalEvidence = {
   /** Additional accounting context; excluded from score inputs. */
   accountingQuality?: AccountingQualityEvidence;
   issuerSic?:string;
+  /** Lifecycle phase (lifecycle-v1, docs/LIFECYCLE_PHASE_SPEC.md). Display and shadow score only; the live score does not read it. */
+  lifecycle?: import("../sec/lifecycle-phase").LifecycleResult;
+  /** Price × common shares outstanding, only when both are valid. Used by the lifecycle shadow score. */
+  marketCapEstimate?: number|null;
   biotechValuation?: {cash:number|null;cashAsOf:string|null;annualOperatingCashFlow:number|null;cashFlowAsOf:string|null;cashRunwayMonths:number|null;marketCapToCash:number|null;marketCapToAnnualRevenue:number|null;revenueAsOf:string|null;shareCountAsOf:string|null};
   priceToBook?: {multiple:number;equityAsOf:string;sharesAsOf:string};
   officialReview?: OfficialReview;

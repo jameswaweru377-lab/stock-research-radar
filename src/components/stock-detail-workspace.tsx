@@ -1,5 +1,6 @@
 "use client";
 import { useCurrency } from "./currency";
+import { lifecycleSummary } from "@/lib/sec/lifecycle-phase";
 
 import Link from "next/link";
 import { CompanyLogo } from "./company-logo";
@@ -131,6 +132,7 @@ function ValuationPanel({company,reading}:{company:CompanyResearch|null;reading:
     <div className={styles.sectionHeading}><h2>Valuation and financial health</h2><span className="studio-chip">{f?.status??"Unavailable"}</span></div>
     <dl className="studio-stat-grid">
       <div><dt>Valuation assessment</dt><dd>{assessment}</dd></div>
+      <div><dt>Lifecycle phase</dt><dd>{f?.lifecycle?lifecycleSummary(f.lifecycle):"Unavailable"}</dd>{f?.lifecycle&&<small>{f.lifecycle.reason}{f.lifecycle.flags.length?" "+f.lifecycle.flags.join(" "):""}{f.lifecycle.fiscalYearEnds.length?" Fiscal years ending "+f.lifecycle.fiscalYearEnds.slice(0,4).reverse().join(", ")+", SEC annual reports.":""} Display only; the research priority does not use it yet.</small>}</div>
       <div><dt>Annual P/E</dt><dd>{f?.pe!=null&&Number.isFinite(f.pe)?f.pe.toFixed(2)+"x":"Unavailable"}</dd></div>
       <div><dt>Industry peer median P/E</dt><dd>{company?.peerValuation?.medianPe!=null?company.peerValuation.medianPe.toFixed(2)+"x":"Unavailable"}</dd><small>{company?.peerValuation?.sampleCount??0} comparable tracked peers</small></div>
       <div><dt>Price to book</dt><dd>{f?.priceToBook?f.priceToBook.multiple.toFixed(2)+"x":"Unavailable"}</dd>{f?.priceToBook&&<small>Equity {f.priceToBook.equityAsOf} · Shares {f.priceToBook.sharesAsOf}</small>}</div>

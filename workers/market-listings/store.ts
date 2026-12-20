@@ -237,7 +237,7 @@ export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,
   // SEC annual facts join by ticker; multiples use this generation's completed close.
   // Rows the weekly data check judged likely errors are held back from SEC screens.
   let withheld=0;
-  const withFundamentals=await readCatalog(r=>{if(!fundamentals)return r.screen;if(heldBack(fundamentals.checks?.[r.symbol])){withheld++;return r.screen;}return {...r.screen,fundamentals:screenFundamentals(fundamentals.byTicker[r.symbol],fundamentals.fiscalYear,r.screen.latestClose,fundamentals.quarter??null,r.screen.name,trailing?.[r.symbol])};});
+  const withFundamentals=await readCatalog(r=>{if(!fundamentals)return r.screen;if(heldBack(fundamentals.checks?.[r.symbol])){withheld++;return r.screen;}return {...r.screen,fundamentals:screenFundamentals(fundamentals.byTicker[r.symbol],fundamentals.fiscalYear,r.screen.latestClose,fundamentals.quarter??null,r.screen.name,trailing?.[r.symbol],r.industry?.sic??null)};});
   // One-year beta comes from the nightly momentum job, for its universe only.
   const screen=betas?withFundamentals.map(r=>r.metrics?{...r,metrics:{...r.metrics,beta1y:Object.hasOwn(betas,r.symbol)?betas[r.symbol]:null}}:r):withFundamentals;
   return {...meta,...(fundamentals?{fundamentalsSource:fundamentals.source,fundamentalsFetchedAt:fundamentals.fetchedAt,fundamentalsWithheld:withheld}:{}),table:screenMarket(screen,parseMarketQuery(raw))};
