@@ -6,12 +6,9 @@ import {LoadingSkeleton} from "./loading-skeleton";
 import {useMemo,useState,useSyncExternalStore} from "react";
 import {useDismissMenu} from "./dismissible-details";
 import {
-  clearReportNotices, deriveRiskNotices, emptyNotificationState,
-  markNoticesRead, nightlyNoticeToInbox, notificationChangeEvent, notificationStorageKey, readNotificationState,
-  reportNoticeToInbox, studioReportNoticeToInbox, setNotificationPreference, type InboxNotice, type NotificationCategory, type NotificationState,
+  clearReportNotices, markNoticesRead, setNotificationPreference, type InboxNotice, type NotificationCategory,
 } from "@/lib/notification-preferences";
-import { portfolioStorageKey } from "@/lib/paper-portfolio";
-import { nightlyReportEvent, nightlyReportStorageKey, readNightlyReport } from "@/lib/nightly-report";
+import { getSnapshot, serverSnapshot, subscribe, type Snapshot } from "./local-notices";
 import { ServerAlertSettings } from "./server-alert-settings";
 import { NotificationDeliverySettings } from "./notification-delivery-settings";
 import { markServerNotifications, useServerNotifications } from "./server-notification-inbox";
@@ -33,10 +30,6 @@ function parseGone(raw: string): Gone {
   return noGone;
 }
 
-type RiskStatus = ReturnType<typeof deriveRiskNotices>["status"] | "off";
-type NightlyStatus = "off" | "empty" | "ready" | "unavailable" | "invalid";
-type Snapshot = { state: NotificationState; riskStatus: RiskStatus; nightlyStatus: NightlyStatus; notices: InboxNotice[] };
-const serverSnapshot = JSON.stringify({ state: emptyNotificationState(), riskStatus: "off", nightlyStatus: "off", notices: [] } satisfies Snapshot);
 const EAT = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Nairobi" });
 
 const preferences = [
@@ -45,40 +38,6 @@ const preferences = [
   { category: "nightly", title: "Nightly reviews", text: "Show status from a manually imported review artifact. Does not schedule or run a report." },
 ] satisfies { category: NotificationCategory; title: string; text: string }[];
 
-function getSnapshot() {
-  const state = readNotificationState();
-  const risk = state.preferences.risk ? deriveRiskNotices() : null;
-  const nightly = state.preferences.nightly ? readNightlyReport() : null;
-  const nightlyNotice = nightly?.status === "ready" ? nightlyNoticeToInbox(nightly.report) : null;
-  const notices = [
-    ...state.reportNotices.map(reportNoticeToInbox),
-    ...state.studioNotices.map(studioReportNoticeToInbox),
-    ...(risk?.notices ?? []),
-    ...(nightlyNotice ? [nightlyNotice] : []),
-  ].sort((a, b) => {
-    const rank = { critical: 2, attention: 1, info: 0 };
-    return rank[b.severity] - rank[a.severity] || Date.parse(b.asOf) - Date.parse(a.asOf) || a.id.localeCompare(b.id);
-  });
-  return JSON.stringify({ state, riskStatus: risk?.status ?? "off", nightlyStatus: nightly?.status === "ready" && !nightlyNotice ? "invalid" : nightly?.status ?? "off", notices } satisfies Snapshot);
-}
-
-function subscribe(listener: () => void) {
-  function onStorage(event: StorageEvent) {
-    if (event.key === notificationStorageKey || event.key === portfolioStorageKey || event.key === nightlyReportStorageKey || event.key === null) listener();
-  }
-  window.addEventListener(notificationChangeEvent, listener);
-  window.addEventListener("radar:paper-portfolio", listener);
-  window.addEventListener(nightlyReportEvent, listener);
-  window.addEventListener("storage", onStorage);
-  window.addEventListener("focus", listener);
-  return () => {
-    window.removeEventListener(notificationChangeEvent, listener);
-    window.removeEventListener("radar:paper-portfolio", listener);
-    window.removeEventListener(nightlyReportEvent, listener);
-    window.removeEventListener("storage", onStorage);
-    window.removeEventListener("focus", listener);
-  };
-}
 
 function NoticeIcon({ kind }: { kind: InboxNotice["kind"] }) {
   return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
