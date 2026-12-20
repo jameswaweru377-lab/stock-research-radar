@@ -27,6 +27,23 @@ describe("chart map context",()=>{
   expect(volumeBaseline(history,dates.slice(0,9))).toEqual([]);
   expect(mapDate("2026-12-05T01:00:00Z")).toBe("2026-12-04");
  });
+ it("matches ten complete prefixes and skips a half-day after its close",()=>{
+  const full=["30","01","02","03","04","07","08","09","10","11"].map((day,i)=>(i===0?"2026-11-":"2026-12-")+day);
+  const half="2026-11-27", date="2026-12-18";
+  const curve=(day:string,n:number,v:number)=>Array.from({length:n},(_,i)=>
+   bar(new Date(Date.parse(day+"T14:30:00Z")+i*300000).toISOString(),100,v));
+  const history=[...full.flatMap(d=>curve(d,78,100)),...curve(half,42,50)];
+  const through=Date.parse(date+"T21:00:00Z");
+  const baseline=volumeBaseline(history,[half,...full]);
+  expect(baseline[77]).toBe(7800);
+  expect(volumeBaseline(history,[half,...full.slice(0,9)])[77]).toBeNull();
+  expect(relativeVolume(curve(date,78,100),baseline,date,through)?.ratio).toBe(1);
+  const missing=curve(date,78,100).filter((_,i)=>i!==10);
+  expect(relativeVolume(missing,baseline,date,through)).toBeNull();
+  const zero=curve(date,78,100);
+  zero[10]={...zero[10],volume:0};
+  expect(relativeVolume(zero,baseline,date,through)?.ratio).toBeCloseTo(7700/7800);
+ });
  it("keeps nearest nonoverlapping visible labels and respects price tag",()=>{
   expect(visibleMapLevels([{label:"Prev high",price:50},{label:"Prev low",price:55},{label:"Prev close",price:81},{label:"Pre-mkt low",price:200}],0,p=>p,0,100)).toEqual([{label:"Prev high",price:50},{label:"Prev close",price:81}]);
  });

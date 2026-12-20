@@ -32,12 +32,12 @@ it("shows sourced technical readings and partial coverage",()=>{
 
 it("labels directional context separately from strength and volatility",()=>{
  const readings=[
-  ["SMA 5",129,"Price above average","Bullish","bullish"],
-  ["EMA 20",141,"Price below average","Bearish","bearish"],
-  ["SMA 50",174,"Price at average","Neutral","neutral"],
-  ["MACD (12,26)",-12,"Fast EMA below slow EMA","Bearish","bearish"],
-  ["MACD histogram",2.2,"MACD above signal","Bullish","bullish"],
-  ["MACD histogram",0,"MACD at signal","Neutral","neutral"],
+  ["SMA 5",129,"Price above average","Above average","bullish"],
+  ["EMA 20",141,"Price below average","Below average","bearish"],
+  ["SMA 50",174,"Price at average","At average","neutral"],
+  ["MACD (12,26)",-12,"Fast EMA below slow EMA","Below zero","bearish"],
+  ["MACD histogram",2.2,"MACD above signal","Above signal","bullish"],
+  ["MACD histogram",0,"MACD at signal","At signal","neutral"],
   ["MACD signal (9)",-14,"Smoothed MACD","Reference","context"],
   ["RSI (14)",46,"Neutral region","Neutral","neutral"],
   ["RSI (14)",70,"Overbought region","Overbought","context"],

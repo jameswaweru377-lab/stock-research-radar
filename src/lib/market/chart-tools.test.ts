@@ -1,8 +1,18 @@
 import {describe,expect,it} from "vitest";
-import {sma,ema,rsi,bollinger,macd,heikinAshi,rangeCount,drawingChange,parseDrawings,chartCsv} from "./chart-tools";
+import {chartStudyIndices,sma,ema,rsi,bollinger,macd,heikinAshi,rangeCount,drawingChange,parseDrawings,chartCsv} from "./chart-tools";
 import type {ChartBar} from "./chart-intervals";
 const bars:ChartBar[]=Array.from({length:60},(_,i)=>({timestamp:new Date(Date.UTC(2026,0,i+1)).toISOString(),open:i+10,high:i+13,low:i+9,close:i+12,volume:i+1}));
 describe("chart analytics",()=>{
+ it("projects unjoined studies only at an exact completed bar end",()=>{
+  const t=(m:number)=>new Date(Date.UTC(2026,11,18,14,30+m)).toISOString();
+  const fixed=[{timestamp:t(0)},{timestamp:t(1)},{timestamp:t(2)}];
+  const values=sma([10,20,40],2);
+  const joined=[{timestamp:t(0),through:t(2)},{timestamp:t(3)}];
+  expect(chartStudyIndices(fixed,fixed).map(i=>values[i]??null)).toEqual([null,15,30]);
+  expect(chartStudyIndices(fixed,joined).map(i=>values[i]??null)).toEqual([30,null]);
+  expect(chartStudyIndices(fixed,[{timestamp:t(0),through:t(3)}])).toEqual([-1]);
+  expect(chartStudyIndices([...fixed,fixed[2]],[fixed[2]])).toEqual([-1]);
+ });
  it("requires a full indicator warm-up and never manufactures observations",()=>{
   expect(sma([1,2,3,4],3)).toEqual([null,null,2,3]);
   expect(ema([1,2,3,4],3)).toEqual([null,null,2,3]);
