@@ -14,12 +14,13 @@ export function moverSessionLabel(session:MarketMoversResult["session"],date:str
  const labels={"last-completed":"Last U.S. session",regular:"Regular U.S. session","pre-market":"Before hours","after-hours":"After hours",overnight:"Overnight"};
  return labels[session]+" · "+(sessionDateLabel(date)??"Date unavailable");
 }
+/** Published factor ranks are fractions between zero and one. Display as on the company card. */
 export function rankFactorLabel(scores:Record<string,number>,labels:Record<string,string>){
- const factors=Object.entries(scores).filter(([key,v])=>Object.hasOwn(labels,key)&&labels[key]&&Number.isFinite(v)&&v>=0&&v<=100);
+ const factors=Object.entries(scores).filter(([key,v])=>Object.hasOwn(labels,key)&&labels[key]&&Number.isFinite(v)&&v>=0&&v<=1);
  if(!factors.length)return null;
  const max=Math.max(...factors.map(([,v])=>v));
  const names=factors.filter(([,v])=>v===max).map(([key])=>labels[key]);
- return (names.length===1?"Highest factor: ":"Highest factors: ")+names.join(", ")+" ("+Number(max.toFixed(1))+"/100)";
+ return (names.length===1?"Highest factor: ":"Highest factors: ")+names.join(", ")+" ("+Math.round(max*100)+"/100)";
 }
 export function watchlistState(status:"loading"|"ready"|"unavailable",count:number){
  if(status==="loading")return "Loading your watchlist…";
