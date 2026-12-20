@@ -41,23 +41,67 @@ function strengths(r:{signals:Record<string,number>}){
  const best=parts.flatMap(([key,label])=>{const v=known(r,key);return v===null?[]:[{label:label.toLowerCase(),v}];}).sort((a,b)=>b.v-a.v).slice(0,2);
  return best.length?"Strongest on "+best.map(p=>p.label).join(" and "):"";
 }
-const explanationLabels={
- profitability:"profit relative to assets",growth:"revenue growth",value:"earnings relative to price",
- trend:"price trend",shares:"limited share issuance",
-} as const;
+type ExplanationPart=typeof parts[number][0];
+const explanationNames:Record<ExplanationPart,string>={
+ profitability:"how much the business earns from what it owns",growth:"sales growth",value:"the price compared with earnings",
+ trend:"how the share price had been moving",shares:"changes in the number of shares",
+};
+const explanationNumber=new Intl.NumberFormat("en-US",{maximumFractionDigits:1});
+const finite=(n:number|null|undefined):n is number=>typeof n==="number"&&Number.isFinite(n);
+function changeSentence(label:string,n:number,period:string){
+ const magnitude=explanationNumber.format(Math.abs(n)*100);
+ if(n===0)return label+" was unchanged "+period+".";
+ const change=magnitude==="0"?"less than 0.1%":magnitude+"%";
+ return label+(n>0?" rose ":" fell ")+change+" "+period+".";
+}
+function evidence(row:QualityListRow,key:ExplanationPart,strength:boolean){
+ const raw=row.raw;
+ switch(key){
+  case "profitability":return strength?"The business earned more from its assets than most companies in the comparison.":"The business earned relatively little from its assets.";
+  case "growth":{
+   const n=raw?.revenue_growth;
+   if(!finite(n))return strength?"Sales growth compared well with other companies.":"Sales growth lagged other companies.";
+   if(n===0)return "Sales were flat compared with the previous 12 months.";
+   const magnitude=explanationNumber.format(Math.abs(n)*100);
+   return "Sales "+(n>0?"grew ":"fell ")+(magnitude==="0"?"less than 0.1%":magnitude+"%")+" compared with the previous 12 months.";
+  }
+  case "value":{
+   const pe=raw?.pe;
+   return finite(pe)&&pe>0
+    ?"At the ranking date, its share price was "+explanationNumber.format(pe)+" times its annual earnings per share."
+    :strength?"The stock's price was low compared with what the company earned, relative to others in the comparison.":"The stock's price was high compared with what the company earned, relative to others in the comparison.";
+  }
+  case "trend":{
+   const n=raw?.trend_12_1;
+   return finite(n)?changeSentence("Its share price",n,"over the 11 months before the ranking month, after adjusting for dividends and splits")
+    :strength?"Its share price held up better than most over the period measured.":"Its share price held up worse than most over the period measured.";
+  }
+  case "shares":return strength?"The number of shares grew less than it did for most companies in the comparison.":"The number of shares grew relatively quickly.";
+ }
+}
 function RankedExplanation({row,compact=false}:{row:QualityListRow;compact?:boolean}){
  const scored=parts.flatMap(([key])=>{
-  const value=known(row,key);
-  return value===null||value<0||value>1?[]:[{label:explanationLabels[key],value}];
- }).sort((a,b)=>b.value-a.value);
- const strong=scored[0],weak=scored.at(-1);
- const tied=strong?.value===weak?.value;
+  const score=known(row,key);
+  return score===null||score<0||score>1?[]:[{key,score}];
+ }).sort((a,b)=>b.score-a.score);
+ // Editorial bands only: these decide which facts to mention, never how a stock is scored or sorted.
+ const stronger=scored.filter(p=>p.score>=0.75).slice(0,2);
+ const weakest=scored.at(-1);
+ const weaker=weakest&&weakest.score<=0.25&&scored[0].score!==weakest.score?weakest:undefined;
+ const balanced=scored.length>0&&!stronger.length&&!weaker;
+ const pe=row.raw?.pe;
+ const showPriceContext=!weaker&&stronger.length>0&&!stronger.some(p=>p.key==="value")&&scored.some(p=>p.key==="value")&&finite(pe)&&pe>0;
+ const missing=parts.filter(([key])=>!scored.some(p=>p.key===key)).map(([key])=>key);
+ const coverage=missing.length===1
+  ?(missing[0]==="growth"?"Sales growth was not available for this ranking.":"This ranking did not include a score for "+explanationNames[missing[0]]+".")
+  :"We had data for "+scored.length+" of the five things this list looks at.";
  return <details className={"rk-why "+(compact?"rk-why-compact":"rk-why-wide")}><summary aria-label={"Why it ranks here: "+row.symbol}>Why it ranks here</summary>
-  {!strong?<p>Score breakdown unavailable for this snapshot.</p>:scored.length===1?<p>Only available score part: {strong.label}.</p>:tied?<p>Available score parts are tied.</p>:<>
-   <p>{scored[1]?.value===strong.value?"One of the strongest score parts":"Strongest score part"}: {strong.label}.</p>
-   <p>{scored.at(-2)?.value===weak?.value?"One of the weaker score parts":"Weaker score part"}: {weak?.label}.</p>
-  </>}
-  {scored.length>0&&scored.length<parts.length&&<p className="rk-why-coverage">{scored.length} of {parts.length} score parts available</p>}
+  {scored.length===0&&<p>There is not enough data to explain this ranking.</p>}
+  {balanced&&<p>{scored.every(p=>p.score>0.25&&p.score<0.75)?"None of the available measures stood out as especially strong or weak.":"The available measures scored alike. No single one explains its place on the list."}</p>}
+  {stronger.length>0&&<p>{stronger.map(p=>evidence(row,p.key,true)).join(" ")}</p>}
+  {showPriceContext&&<p>{evidence(row,"value",true)}</p>}
+  {weaker&&<p><strong>What held it back: </strong>{evidence(row,weaker.key,false)}</p>}
+  {scored.length>0&&missing.length>0&&<p className="rk-why-coverage">{coverage}</p>}
   <Link href={"/stocks/"+encodeURIComponent(row.symbol)+"?tab=financials#company-research"} prefetch={false}>View Financials</Link>
  </details>;
 }
