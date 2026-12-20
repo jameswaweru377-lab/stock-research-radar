@@ -45,14 +45,39 @@ def top_symbols(scores, count=20):
     return sorted((s for s, v in scores.items() if v is not None), key=lambda s: (-scores[s], s))[:count]
 
 
-def listed_order(scores, gated, adj=None, month=None):
-    """The order the website shows (v3, docs/RANKED_V3_PREREGISTRATION.md): $2B+ companies, at most 3 per industry in
-    the top 20. With prices, companies under their 10-month average come after the rest (ranked_guard, mode "average")."""
+def known_industry(industry):
+    """A missing industry never consumes a slot in the live top selection."""
+    return (industry.strip() or None) if isinstance(industry, str) else None
+
+
+def live_selection(scores, gated, adj=None, month=None):
+    """Use the unrounded composite, then apply the live trend order and industry cap.
+
+    The selected names are explicitly separate from the browse list; a sparse selection
+    never promotes the industry overflow. Frozen backtest helpers are not changed.
+    """
     order = top_symbols(scores, None)
-    caps, industries = {s: gated[s].get("cap") for s in scores}, {s: gated[s]["industry"] for s in scores}
-    if adj is None or month is None:
-        return v3.v3_order(order, caps, industries)
-    return guard.guarded_order(order, caps, industries, adj, month, mode="average")
+    if adj is not None and month is not None:
+        below = guard.below_average(order, adj, month)
+        order = guard.guard_order(order, {s: s not in below for s in order})
+    listed = [s for s in order if (gated[s].get("cap") or 0) >= v3.MIN_CAP]
+    selected, rest, count = [], [], {}
+    for symbol in listed:
+        ind = known_industry(gated[symbol].get("industry"))
+        if len(selected) < v3.TOP and ind is not None and count.get(ind, 0) < v3.PER_INDUSTRY:
+            selected.append(symbol)
+            count[ind] = count.get(ind, 0) + 1
+        else:
+            rest.append(symbol)
+    return selected + rest, selected
+
+
+def listed_order(scores, gated, adj=None, month=None):
+    return live_selection(scores, gated, adj, month)[0]
+
+
+def previous_selection(month, asof, scores, gated, adj):
+    return {"month": month, "asof": asof, "symbols": live_selection(scores, gated, adj, month)[1]}
 
 
 def unranked_reason(gated_row, fundamentals_value):
@@ -139,13 +164,14 @@ def main():
         eligible, gated = p4.month_rows(mm, by_symbol, adj, raw, fundamentals, industry, month_end_day[mm])
         results[mm] = p4.evaluate_month(eligible, gated)
         if p3.next_month(mm) == last:
-            previous_top = {"month": mm, "asof": month_end_day[mm],
-                            "symbols": listed_order(percentiles({s: v[0] for s, v in p4.score_v2(gated).items()}), gated, adj, mm)[:20]}
+            previous_top = previous_selection(mm, month_end_day[mm], {s: v[0] for s, v in p4.score_v2(gated).items()}, gated, adj)
 
     day = month_end_day[last]
     eligible, gated = p4.month_rows(last, by_symbol, adj, raw, fundamentals, industry, day)
     scored = p4.score_v2(gated)
-    pct = percentiles({s: v[0] for s, v in scored.items()})
+    scores = {s: v[0] for s, v in scored.items()}
+    pct = percentiles(scores)
+    order, selected_top = live_selection(scores, gated, adj, last)
     rows_out, unranked = {}, {}
     below = guard.below_average(list(scored), adj, last)
     for s in eligible:
@@ -153,6 +179,7 @@ def main():
         if s in scored:
             parts = gated[s]["parts"]
             rows_out[s] = {"score": pct[s], "industry": industry[r["cik"]][2],
+                           "industryKey": known_industry(gated[s].get("industry")),
                            "signals": {k: round(x, 2) for k, x in scored[s][1].items()},
                            "raw": {"pe": round(1 / parts["value"], 1) if parts["value"] and parts["value"] > 0 else None,
                                    "revenue_growth": None if parts["growth"] is None else round(parts["growth"], 4),
@@ -173,13 +200,13 @@ def main():
               "signalLabels": SIGNAL_LABELS, "forward": forward_check(results),
               "coverage": {**coverage, "linked": len(linked), "priced": len(priced), "with_fundamentals": len(fundamentals), "price_requests": req_a + req_r},
               "minutes": round((time.time() - started) / 60, 1), "previousTop": previous_top,
-              "order": listed_order(pct, gated, adj, last),
+              "order": order, "selectedTop": selected_top, "scoreOrder": top_symbols(scores, None),
               "rules": {"min_cap": v3.MIN_CAP, "per_industry": v3.PER_INDUSTRY, "average_months": guard.AVG_MONTHS},
               "rows": rows_out, "unranked": unranked}
     with open(os.path.join(args.out, "ewom-latest.json"), "w") as handle:
         json.dump(report, handle, separators=(",", ":"))
     fwd = report["forward"]
-    print("SUMMARY_JSON " + json.dumps({k: report[k] for k in ("asof", "month", "stocks", "eligible", "minutes")} | {"forward": {k: fwd[k] for k in ("score", "top10", "top20")}, "top": report["order"][:20]}))
+    print("SUMMARY_JSON " + json.dumps({k: report[k] for k in ("asof", "month", "stocks", "eligible", "minutes")} | {"forward": {k: fwd[k] for k in ("score", "top10", "top20")}, "top": report["selectedTop"]}))
 
 
 if __name__ == "__main__":

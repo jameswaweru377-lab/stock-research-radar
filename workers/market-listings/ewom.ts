@@ -7,16 +7,19 @@ import {readSince} from "./ewom-since";
 const key="ewom/latest.json";
 let cached:{etag:string;data:EwomFile}|null=null;
 export type EwomRaw={pe:number|null;revenue_growth:number|null;trend_12_1:number|null;op_margin_on_assets:number|null};
-export type EwomRow={score:number|null;focused?:number|null;industry:string;signals:Record<string,number>;raw?:EwomRaw;cap?:number|null;below_average?:boolean;avg9_ratio?:number|null};
+export type EwomRow={score:number|null;focused?:number|null;industry:string;industryKey?:string|null;signals:Record<string,number>;raw?:EwomRaw;cap?:number|null;below_average?:boolean;avg9_ratio?:number|null};
 export type EwomFile={version:1|2;eligible?:number;unranked?:Record<string,string>;asof:string;month:string;generatedAt:string;stocks:number;tier:string;test:Record<string,unknown>;signalLabels:Record<string,string>;forward:Record<string,unknown>;previousTop?:{month:string;asof:string;symbols:string[]}|null;
  /** v3 (docs/RANKED_V3_PREREGISTRATION.md): listed companies best first, $2B+ and at most 3 per industry in the top 20. */
- order?:string[]|null;rules?:{min_cap:number;per_industry:number;average_months?:number}|null;rows:Record<string,EwomRow>};
+ order?:string[]|null;scoreOrder?:string[];selectedTop?:string[];rules?:{min_cap:number;per_industry:number;average_months?:number}|null;rows:Record<string,EwomRow>};
 
 /** The list's order: the published v3 order when the file has one, then every other ranked stock by score
  * (not listed: too small). Without a published order, every ranked stock by score, all listed. */
 export function listedOrder(file:EwomFile){
- const byScore=Object.entries(file.rows).filter(([,r])=>r.score!=null).sort((a,b)=>(b[1].score??0)-(a[1].score??0)||a[0].localeCompare(b[0])).map(([s])=>s);
- if(!Array.isArray(file.order)||!file.order.length)return {order:byScore,listed:new Set(byScore)};
+ const ranked=Object.keys(file.rows).filter(s=>file.rows[s].score!=null);
+ const sortDisplay=(a:string,b:string)=>(file.rows[b].score??0)-(file.rows[a].score??0)||a.localeCompare(b);
+ const scoreOrder=Array.isArray(file.scoreOrder)?new Set(file.scoreOrder.filter(s=>Object.hasOwn(file.rows,s)&&file.rows[s].score!=null)):new Set<string>();
+ const byScore=[...scoreOrder,...ranked.filter(s=>!scoreOrder.has(s)).sort(sortDisplay)];
+ if(!Array.isArray(file.order)||(!file.order.length&&!Array.isArray(file.selectedTop)))return {order:byScore,listed:new Set(byScore)};
  const listed=new Set(file.order.filter(s=>Object.hasOwn(file.rows,s)&&file.rows[s].score!=null));
  return {order:[...[...listed],...byScore.filter(s=>!listed.has(s))],listed};
 }
@@ -33,7 +36,7 @@ export async function readEwom(bucket:SnapshotBucket):Promise<EwomFile|null>{
 
 /** One stock's rank plus the shared context (no other stocks' rows). */
 export function ewomFor(file:EwomFile,symbol:string,since:SinceFile|null=null){
- const {rows,unranked,...meta}=file;
+ const {rows,unranked,scoreOrder:_scoreOrder,selectedTop:_selectedTop,...meta}=file;void _scoreOrder;void _selectedTop;
  const s=since&&since.asof===file.asof&&Object.hasOwn(since.bySymbol,symbol)?since.bySymbol[symbol]:null;
  return {...meta,row:Object.hasOwn(rows,symbol)?rows[symbol]:null,reason:unranked&&Object.hasOwn(unranked,symbol)?unranked[symbol]:null,since:s,sinceUpdatedAt:since?.asof===file.asof?since.updatedAt:null};
 }
@@ -56,12 +59,12 @@ export function ewomList(file:EwomFile,catalog:{session:string;rows:{symbol:stri
   const s=Object.hasOwn(sinceRows,symbol)?sinceRows[symbol]:null;
   return {symbol,name:l?.name??symbol,score:r.score as number,industry:r.industry,price:l?.session?.close??null,change:l?.session?.change??null,signals:r.signals,raw:r.raw??null,
    since:s,listed:listed.has(symbol),cap:typeof r.cap==="number"?r.cap:null,belowAverage:r.below_average===true,belowAverageNow:belowAverageNow(r,s)};});
- const {rows:_ignored,unranked:_unranked,order:_order,...meta}=file;void _ignored;void _unranked;void _order;
+ const {rows:_ignored,unranked:_unranked,order:_order,scoreOrder:_scoreOrder,...meta}=file;void _scoreOrder;void _ignored;void _unranked;void _order;
  return {...meta,session:catalog?.session??null,sinceUpdatedAt:since&&since.asof===file.asof?since.updatedAt:null,rows};
 }
 
 let listCache:{at:number;etag:string;since:string|null;data:ReturnType<typeof ewomList>}|null=null;
-const listKey="ewom/list-v4.json";
+const listKey="ewom/list-v5.json";
 /** Shared by every server copy: a finished result is saved in R2 under a stamp of its inputs, so a copy with an empty
  * memory reads it back instead of rebuilding it (the ranked list and the large-company screen each take about a second). */
 export async function listFromStore<T>(bucket:SnapshotBucket,key:string,stamp:string,build:()=>Promise<T>,keep:(data:T)=>boolean):Promise<T>{

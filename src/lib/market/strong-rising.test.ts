@@ -39,3 +39,12 @@ describe("strong and rising",()=>{
   expect(strongRisingReason({r12:0.6,revenueGrowth:0.25,profitGrowth:10})).toBe("Up 60% in a year, sales up 25%, profit turned positive or jumped");
  });
 });
+
+it("orders distinct composite ranks that display as the same score, and sorts true ties by ticker",()=>{
+ const row=(symbol:string,x:number):StrongRisingCandidate=>({symbol,name:symbol,sector:null,price:10,change1d:0,marketCap:1e9,r1:x,r3:x,r6:x,r12:x,fromHigh:0,biggestDrop:0,revenueGrowth:x,profitGrowth:x,sparkline:[]});
+ const input=Array.from({length:301},(_,i)=>row("S"+String(i).padStart(3,"0"),i));
+ const out=orderStrongRising([...input,row("B",150.1),row("Z",150.2),row("A",150.1)]);
+ const middle=out.filter(r=>["A","B","Z"].includes(r.symbol));
+ expect(middle.map(r=>r.score)).toEqual([50,50,50]);
+ expect(middle.map(r=>r.symbol)).toEqual(["Z","A","B"]);
+});

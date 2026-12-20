@@ -58,3 +58,15 @@ it("does not save a list that has no catalog behind it",async()=>{
  await listFromStore(bucket,"k","a",async()=>({session:null,rows:[]}),d=>!!d.session);
  expect(bucket.files.size).toBe(0);
 });
+
+it("exposes the short selection separately and preserves full score ordering of tied display values in browse",()=>{
+ const full={...file,order:["MAIN"],selectedTop:["MAIN"],scoreOrder:["ZZZ","AAA","MAIN"],rows:{
+  MAIN:{...file.rows.AAA,score:33},AAA:{...file.rows.AAA,score:73},ZZZ:{...file.rows.AAA,score:73},
+ }};
+ const out=ewomList(full,null);
+ expect(out.rows.map(r=>[r.symbol,r.listed,r.score])).toEqual([["MAIN",true,33],["ZZZ",false,73],["AAA",false,73]]);
+ expect(out.selectedTop).toEqual(["MAIN"]);
+ const empty=ewomList({...full,order:[],selectedTop:[]},null);
+ expect(empty.rows.every(r=>!r.listed)).toBe(true);
+ expect(empty.selectedTop).toEqual([]);
+});
