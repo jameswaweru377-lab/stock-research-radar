@@ -16,6 +16,15 @@ describe("buildEvidence",()=>{
   expect(ev.items[0].text).toMatch(/15:05 and 15:10 ET/);
   expect(biggestBurst(bars())!.share).toBeGreaterThan(0.9);
  });
+ it("adds completed-session technical readings as context, never as a catalyst",()=>{
+  const ev=buildEvidence(input({technicals:[{name:"RSI (14)",value:46.2,interpretation:"Neutral region",unit:"index"},{name:"MACD histogram",value:-0.4,interpretation:"MACD below signal",unit:"USD"}],technicalAsOf:"2026-12-14",technicalSource:"Alpaca SIP split-adjusted daily bars"}));
+  const technical=ev.items.filter(e=>e.kind==="technical");
+  expect(technical).toHaveLength(2);
+  expect(technical[0].text).toContain("2026-12-14");
+  expect(technical[0].cause).not.toBe(true);
+  expect(ev.hasCandidate).toBe(false);
+  expect(refusal(ev)).toContain("technical analysis");
+ });
  it("has no candidate cause when nothing was published",()=>{
   expect(buildEvidence(input({})).hasCandidate).toBe(false);
  });
