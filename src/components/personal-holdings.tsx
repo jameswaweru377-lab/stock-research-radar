@@ -1,0 +1,213 @@
+"use client";
+import Link from "next/link";
+import {PageCover} from "./page-cover";
+import {useEffect, useRef, useState, useSyncExternalStore, type FormEvent} from "react";
+import {date, maxImportLength, parseRows, putSnapshot, readHistory, toDraft, withTotals, type Holding, type Snapshot} from "@/lib/personal-holdings";
+import styles from "./personal-holdings.module.css";
+
+const updateEvent = "radar-holdings-saved";
+const currency = new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"});
+const usd = (cents: number) => currency.format(cents / 100);
+const loading = Symbol("loading");
+const unavailable = Symbol("unavailable");
+function subscribe(fn: () => void) {
+  window.addEventListener("storage",fn);
+  window.addEventListener(updateEvent,fn);
+  return () => {
+    window.removeEventListener("storage",fn);
+    window.removeEventListener(updateEvent,fn);
+  };
+}
+
+function GroupedHoldings({rows}: {rows: readonly Holding[]}) {
+  const groups = new Map<string, Holding[]>();
+  for (const row of rows) {
+    const group = row.account.toLowerCase();
+    groups.set(group,[...groups.get(group) ?? [],row]);
+  }
+  return <div className={styles.groups}>{[...groups.values()].map(group => {
+    const totals = withTotals(group);
+    return <section key={group[0].account}>
+      <h3>{group[0].account}</h3>
+      <p className="d-note">{totals.total === null ? usd(totals.known) + " known · " + totals.missing + " missing" : usd(totals.total)}</p>
+      <table className={styles.table}>
+        <thead><tr><th scope="col">Holding</th><th scope="col">Shares</th><th scope="col">Value USD</th></tr></thead>
+        <tbody>{group.map(row => <tr key={row.label}>
+          <th scope="row">{row.label}</th><td>{row.shares ?? "Unknown"}</td><td>{row.valueCents === null ? "Unknown" : usd(row.valueCents)}</td>
+        </tr>)}</tbody>
+      </table>
+    </section>;
+  })}</div>;
+}
+
+function History({history}: {history: readonly Snapshot[]}) {
+  const points = history.map(({day,rows}) => ({day,value:withTotals(rows).total}));
+  const values = points.flatMap(p => p.value === null ? [] : [p.value]);
+  if (values.length < 2) return <div className={styles.chartEmpty}>
+    <svg viewBox="0 0 90 48" width="90" height="48" aria-hidden="true"><path d="M3 43h84M3 24h84M3 5h84" fill="none" stroke="currentColor" strokeDasharray="4 5"/><circle cx="45" cy="24" r="4" fill="currentColor"/></svg>
+    <strong>{history.length ? "Your timeline starts here" : "A timeline for what you hold"}</strong>
+    <p className="d-note">The line appears once you save two dates with a value for every holding.</p>
+  </div>;
+  const min = Math.min(...values), max = Math.max(...values);
+  const mid = (max + min) / 2;
+  const flat = max === min;
+  const plottedPoints = points.filter(p => p.value !== null);
+  const elapsed = Date.parse(points.at(-1)!.day) - Date.parse(points[0].day);
+  const xs = points.map(p => 10 + 980 * (Date.parse(p.day) - Date.parse(points[0].day)) / elapsed);
+  const ys = points.map(p => p.value === null ? null : flat ? 90 : 160 - 140 * (p.value - min) / (max - min));
+  const segments: string[][] = [];
+  let current: string[] = [];
+  ys.forEach((y,i) => {
+    if (y === null) { current = []; return; }
+    if (!current.length) segments.push(current);
+    current.push(xs[i] + "," + y);
+  });
+  return <figure className={styles.figure}>
+    <div className={styles.plot}>
+      <div className={styles.axis} aria-hidden="true">{!flat && <span>{usd(max)}</span>}<span>{usd(mid)}</span>{!flat && <span>{usd(min)}</span>}</div>
+      <svg viewBox="0 0 1000 180" preserveAspectRatio="none" role="img" aria-label={"Recorded holdings value from " + usd(plottedPoints[0].value!) + " to " + usd(plottedPoints.at(-1)!.value!)}>
+        <defs><linearGradient id="holdings-chart-fill" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop offset="0" stopColor="currentColor" stopOpacity=".3"/><stop offset="1" stopColor="currentColor" stopOpacity="0"/></linearGradient></defs>
+        {(flat ? [90] : [20,90,160]).map(y => <line key={y} x1="0" x2="1000" y1={y} y2={y} stroke="var(--line)" strokeWidth="1" strokeDasharray="4 5" vectorEffect="non-scaling-stroke"/>)}
+        {segments.map((segment,i) => segment.length > 1 && <g key={i}>
+          <polygon points={segment[0].split(",")[0] + ",171 " + segment.join(" ") + " " + segment.at(-1)!.split(",")[0] + ",171"} fill="url(#holdings-chart-fill)"/>
+          <polyline points={segment.join(" ")} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
+        </g>)}
+        {ys.map((y,i) => y === null ? null : <line key={points[i].day} x1={xs[i]} x2={xs[i]} y1={y} y2={y+.25} stroke="currentColor" strokeWidth="5" strokeLinecap="round" vectorEffect="non-scaling-stroke"><title>{points[i].day + ": " + usd(points[i].value!)}</title></line>)}
+      </svg>
+    </div>
+    <figcaption className={styles.dates}><time>{points[0].day}</time><time>{points.at(-1)!.day}</time></figcaption>
+    <details><summary>Recorded values by date</summary><ol>{points.map(p => <li key={p.day}>{p.day}: {p.value === null ? "Incomplete" : usd(p.value)}</li>)}</ol></details>
+  </figure>;
+}
+
+function AccountMix({rows}: {rows: readonly Holding[]}) {
+  const accounts = new Map<string, {name:string;cents:number;count:number;missing:number}>();
+  for (const row of rows) {
+    const key = row.account.toLowerCase();
+    const account = accounts.get(key) ?? {name:row.account,cents:0,count:0,missing:0};
+    account.cents += row.valueCents ?? 0;
+    account.count += 1;
+    account.missing += row.valueCents === null ? 1 : 0;
+    accounts.set(key,account);
+  }
+  const ranked = [...accounts.values()].sort((a,b) => b.cents - a.cents || a.name.localeCompare(b.name));
+  const {known,missing} = withTotals(rows);
+  return <section className={"d-block " + styles.card}>
+    <div className={styles.sectionHead}><span className={styles.eyebrow}>Account mix</span><h2 className="d-h2">Where it sits</h2></div>
+    {!ranked.length ? <p className="d-note">Your accounts appear here after the first snapshot.</p> : <>
+      {!!known && <div className={styles.mixBar} aria-hidden="true">{ranked.filter(a=>a.cents>0).map((a,i) => <span key={a.name} data-color={i%3} style={{flexGrow:a.cents}}/>)}</div>}
+      <ul className={styles.mixList}>{ranked.map((a,i) => <li key={a.name}><span className={styles.mixDot} data-color={i%3} aria-hidden="true"/><span><b>{a.name}</b><small>{a.count} {a.count === 1 ? "position" : "positions"}</small></span><span><b>{a.count === a.missing ? "Unknown" : usd(a.cents)}</b>{known > 0 && a.count !== a.missing && <small>{(a.cents / known * 100).toFixed(1)}%{missing ? " of known value" : ""}</small>}</span></li>)}</ul>
+      {!!missing && <p className="d-note">Unknown values aren’t counted in the mix.</p>}
+    </>}
+  </section>;
+}
+
+export function PersonalHoldings({scope}: {scope:string}) {
+  const storageKey = "radar:personal-holdings:v1:" + scope;
+  const [day,setDay] = useState("");
+  const [draft,setDraft] = useState("");
+  const [preview,setPreview] = useState<Snapshot | null>(null);
+  const [notice,setNotice] = useState("");
+  const shell = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // A browser back/forward snapshot must not re-show an old owner view after sign-out.
+    const hide = () => { if (shell.current) shell.current.hidden = true; };
+    const recheck = (event: PageTransitionEvent) => { if (event.persisted) window.location.reload(); };
+    window.addEventListener("pagehide",hide);
+    window.addEventListener("pageshow",recheck);
+    return () => {
+      window.removeEventListener("pagehide",hide);
+      window.removeEventListener("pageshow",recheck);
+    };
+  }, []);
+  const raw = useSyncExternalStore<string | typeof loading | typeof unavailable | null>(subscribe, () => {
+    try { return window.localStorage.getItem(storageKey); }
+    catch { return unavailable; }
+  }, () => loading);
+  let history: Snapshot[] | null = null;
+  if (typeof raw !== "symbol") {
+    try { history = readHistory(raw); }
+    catch { /* Do not overwrite invalid saved data. */ }
+  }
+  const latest = history?.at(-1);
+  const totals = latest ? withTotals(latest.rows) : null;
+
+  function review(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setNotice("");
+    try {
+      if (!history || !date(day)) throw new Error("Enter a valid snapshot date.");
+      if (history.some(s => s.day === day)) throw new Error("A snapshot is already saved for that date.");
+      setPreview({day,rows:parseRows(draft)});
+    } catch (error) {
+      setPreview(null);
+      setNotice(error instanceof Error ? error.message : "Could not review this snapshot.");
+    }
+  }
+
+  function save() {
+    if (!preview) return;
+    try {
+      const current = readHistory(window.localStorage.getItem(storageKey));
+      const next = putSnapshot(current,preview);
+      window.localStorage.setItem(storageKey,JSON.stringify(next));
+      window.dispatchEvent(new Event(updateEvent));
+      setDraft("");
+      setDay("");
+      setPreview(null);
+      setNotice("Snapshot saved on this browser.");
+    } catch {
+      setNotice("Not saved. Check for a snapshot on the same date or unavailable browser storage.");
+    }
+  }
+
+  return <div ref={shell} className={"d-stack " + styles.shell}>
+    <nav className={styles.tabs} aria-label="Portfolio views">
+      <span className={styles.current} aria-current="page">My Holdings</span>
+      <Link className={styles.tab} href="/portfolio" prefetch={false}>Practice portfolio ↗</Link>
+    </nav>
+    <PageCover kind="shop" shape="arch" title="My Holdings" lede="Your positions across accounts, together in one private view.">
+      <span className={styles.privateBadge}>Private · Manual tracking</span>
+      {history && <a className="d-btn" href="#holdings-entry">{latest ? "Add snapshot" : "Add your first snapshot"}</a>}
+    </PageCover>
+    {raw === loading && <p role="status">Loading saved snapshots…</p>}
+    {raw !== loading && !history && <p role="alert">Holdings storage is unavailable or unreadable. No data was changed.</p>}
+    {history && <>
+      <div className={styles.bento}>
+        <section className={"d-block " + styles.card + " " + styles.chartCard} aria-labelledby="holdings-value">
+          <div className={styles.sectionHead}><span className={styles.eyebrow}>Recorded value · USD</span><h2 id="holdings-value" className={styles.bigNumber}>{totals ? (totals.missing === latest?.rows.length ? "Unknown" : usd(totals.known)) : "No snapshot yet"}</h2>
+            {latest && totals && <p className="d-note">{totals.missing ? "Known position value · " : "Position value · "} <time dateTime={latest.day}>{latest.day}</time> · {latest.rows.length} positions</p>}
+          </div>
+          <History history={history}/>
+          <p className="d-note">Excludes account cash. Changes in value can include new purchases; this is not a profit chart.</p>
+        </section>
+        <AccountMix rows={latest?.rows ?? []}/>
+      </div>
+      {latest && <section className={"d-block " + styles.card}>
+        <div className={styles.sectionHead}><span className={styles.eyebrow}>Latest snapshot · <time dateTime={latest.day}>{latest.day}</time></span><h2 className="d-h2">What you hold</h2></div>
+        <GroupedHoldings rows={latest.rows}/>
+      </section>}
+      <section id="holdings-entry" className={"d-block " + styles.card + " " + styles.entry}>
+        <div className={styles.sectionHead}><span className={styles.eyebrow}>Manual entry</span><h2 className="d-h2">{latest ? "Add a dated snapshot" : "Add your first snapshot"}</h2></div>
+        <p>Enter your holdings as of one date. For a new purchase, copy the previous holdings, then enter updated shares and values before saving.</p>
+        <p className="d-note">Saved to this browser on this Radar address only. No sync or broker connection. Clearing site data removes your snapshots.</p>
+        <form className={styles.form} onSubmit={review}>
+          <label>Snapshot date <input className="control" type="date" required value={day} onChange={e=>{setDay(e.target.value);setPreview(null);}}/></label>
+          <label>Holdings <textarea className="control" rows={7} maxLength={maxImportLength} required value={draft} aria-describedby="holdings-format" onChange={e=>{setDraft(e.target.value);setPreview(null);}}/></label>
+          <p id="holdings-format" className="d-note">One row per holding: account, holding label, shares, USD value. Commas or tabs work. Leave an unknown field blank.</p>
+          <div className={styles.tabs}>
+            {latest && <button className="d-btn" type="button" disabled={!!draft} onClick={()=>{setDraft(toDraft(latest.rows));setPreview(null);}}>Copy last holdings (not values)</button>}
+            <button className="d-btn" type="submit">Review snapshot</button>
+          </div>
+        </form>
+        {notice && <p role="status">{notice}</p>}
+        {preview && <div className={styles.preview}>
+          <h3>Review · {preview.day}</h3>
+          <p className="d-note">Known listed value: {usd(withTotals(preview.rows).known)} · {withTotals(preview.rows).missing} missing values</p>
+          <GroupedHoldings rows={preview.rows}/>
+          <button className="d-btn" type="button" onClick={save}>Save to this browser</button>
+        </div>}
+      </section>
+    </>}
+  </div>;
+}
