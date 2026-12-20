@@ -27,11 +27,11 @@ export function CompanyNewsContent({data}:{data:CompanyNewsResult}){
      {(item.unconfirmed||item.review)&&<small className="company-news-review">{[item.unconfirmed?"Association unconfirmed":null,item.review?"Review flagged":null].filter(Boolean).join(" · ")}</small>}
     </article>
    </React.Fragment>;
-  })}</div>:<p className="muted">{data.alpaca.status==="empty"&&data.finnhub.status==="empty"?"No recent company headlines in either covered feed.":"No headlines available from the current feed coverage."}</p>}
+  })}</div>:<p className="muted">{data.alpaca.status==="empty"&&data.finnhub.status==="empty"?"No recent company headlines in either covered feed.":limited?"No potentially market-relevant headlines found in available coverage.":"No potentially market-relevant headlines found in the current feed coverage."}</p>}
   <details className="company-news-coverage">
    <summary>{limited?"Some news coverage unavailable":"Coverage details"}</summary>
    <div className="company-news-status" role="status"><FeedStatus name="Alpaca" feed={data.alpaca}/><FeedStatus name="Finnhub" feed={data.finnhub}/></div>
-   <p className="muted">Alpaca: up to 72 hours. Finnhub: up to 7 days. Coverage may be incomplete.</p>
+   <p className="muted">Alpaca: up to 72 hours. Finnhub: up to 7 days. Coverage may be incomplete. Headlines are filtered for potential company catalysts; price impact is not verified.</p>
   </details>
  </>;
 }
