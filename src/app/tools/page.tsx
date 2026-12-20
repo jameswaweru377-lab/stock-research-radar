@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Research tools" };
 const kinds:Record<string,BusinessKind|"good">={research:"shop",market:"energy",watchlist:"health",portfolio:"good",reports:"media",settings:"rest",about:"money"};
 /** A reachable directory for the existing workspaces, without restoring the header menu. */
 /** Which background job stands behind a card. Cards without one show no badge. */
-const jobFor:Record<string,JobKey>={"/market-discovery":"screen","/data-coverage":"screen","/nightly":"scores","/forward-test":"paper","/notifications":"alerts"};
+const jobFor:Record<string,JobKey>={"/market-analysis":"listings","/ranked?view=rising":"listings","/market-discovery":"screen","/data-coverage":"screen","/nightly":"scores","/forward-test":"paper","/notifications":"alerts"};
 export default async function ToolsPage() {
  const states:Partial<Record<JobKey,JobState>>={};
  for(const job of new Set(Object.values(jobFor)))states[job]=(await currentJobStatus(job)).state;
