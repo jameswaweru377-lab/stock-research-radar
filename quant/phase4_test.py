@@ -14,6 +14,7 @@ import re
 import time
 
 from . import phase3_test as p3
+from .legacy_exit_diagnostics import SCOPE, STRESSES, exposure, stress_rows
 from .ewom import mean, spearman
 from .historical_sec import read_submission
 from .historical_sec_facts import read_company_facts
@@ -126,7 +127,7 @@ def score_v2(stocks):
     return out
 
 
-def month_rows(m, by_symbol, adj, raw, fundamentals, industry, day):
+def month_rows(m, by_symbol, adj, raw, fundamentals, industry, day, *, missing_exits=None):
     """Eligible stocks (all, for the universe average) and the ranked ones with their parts."""
     nxt = p3.next_month(m)
     eligible, gated = {}, {}
@@ -137,6 +138,8 @@ def month_rows(m, by_symbol, adj, raw, fundamentals, industry, day):
             continue
         ret = (later[1] if later else now[1]) / now[1] - 1
         eligible[symbol] = ret
+        if later is None and missing_exits is not None:
+            missing_exits.add(symbol)
         v = fundamentals.get(r["cik"], {}).get(day)
         if not v or not (v["ni"] and v["ni"] > 0 and v["op"] and v["op"] > 0):
             continue
@@ -187,15 +190,19 @@ def period(results, first, last, spy):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", required=True)
-    parser.add_argument("--out", required=True)
+    parser.add_argument("--out")
+    parser.add_argument("--legacy-exit-stress", action="store_true", help="print an audit-only JSON line; do not write a report")
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 2)
     args = parser.parse_args()
+    if not args.legacy_exit_stress and not args.out:
+        parser.error("--out is required unless --legacy-exit-stress is set")
     agent = os.environ.get("SEC_USER_AGENT", "")
     key, secret = os.environ.get("ALPACA_API_KEY", ""), os.environ.get("ALPACA_API_SECRET", "")
     if "@" not in agent or not key or not secret:
         parser.error("Set SEC_USER_AGENT, ALPACA_API_KEY and ALPACA_API_SECRET first")
     os.makedirs(args.cache, exist_ok=True)
-    os.makedirs(args.out, exist_ok=True)
+    if not args.legacy_exit_stress:
+        os.makedirs(args.out, exist_ok=True)
     started = time.time()
     alpaca, sec = {"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret}, {"User-Agent": agent}
 
@@ -209,8 +216,7 @@ def main():
     linked = [r for r in linked if industry[r["cik"]] and not is_fund(r)]
 
     p3.PRICE_START, p3.PRICE_END = "2015-11-01", (date.today() - timedelta(days=1)).isoformat()
-    end_caps = {r["symbol"]: (date.fromisoformat(r["last_report"]) + timedelta(days=365)).isoformat()
-                for r in linked if r["status"] == "inactive" and r["last_report"]}
+    end_caps, blocked_caps = p3.price_caps(linked, rows)
     symbols = sorted({r["symbol"] for r in linked})
     p3.ADJUSTMENT = "all"
     adj, requests_adj = p3.load_prices(symbols + ["SPY"], alpaca, end_caps)
@@ -231,15 +237,31 @@ def main():
                 fundamentals[cik] = out
             if n % 1500 == 0:
                 print(json.dumps({"progress": "fundamentals", "done": n, "of": len(jobs)}), flush=True)
+    candidates = [r for r in priced if r["cik"] in fundamentals]
     by_symbol = {}
-    for r in priced:
-        if r["cik"] in fundamentals and (r["symbol"] not in by_symbol or (r["last_report"] or "") > (by_symbol[r["symbol"]]["last_report"] or "")):
+    for r in candidates:
+        if r["symbol"] not in by_symbol or (r["last_report"] or "") > (by_symbol[r["symbol"]]["last_report"] or ""):
             by_symbol[r["symbol"]] = r
 
-    results = {}
+    results, missing, scenarios = {}, {}, {key: {} for key in STRESSES}
     for m in months:
-        eligible, gated = month_rows(m, by_symbol, adj, raw, fundamentals, industry, month_end_day[m])
+        gaps = set() if args.legacy_exit_stress else None
+        eligible, gated = month_rows(m, by_symbol, adj, raw, fundamentals, industry, month_end_day[m], missing_exits=gaps)
         results[m] = evaluate_month(eligible, gated)
+        if gaps is not None:
+            missing[m] = gaps
+            if HOLD_FIRST <= m <= HOLD_LAST:
+                for key, loss in STRESSES.items():
+                    scenarios[key][m] = evaluate_month(*stress_rows(eligible, gated, gaps, loss))
+
+    if args.legacy_exit_stress:
+        print("PHASE4_STRESS_JSON " + json.dumps({
+            "scope": SCOPE, **exposure(candidates, blocked_caps, adj, raw, missing),
+            "baseline_legacy_zero_fallback_holdout": period(results, HOLD_FIRST, HOLD_LAST, spy),
+            "scenarios": {k: {"assumed_missing_exit_return": STRESSES[k], "holdout": period(v, HOLD_FIRST, HOLD_LAST, spy)}
+                          for k, v in scenarios.items()},
+        }))
+        return
 
     dev, hold, fwd = period(results, FIRST, DEV_LAST, spy), period(results, HOLD_FIRST, HOLD_LAST, spy), period(results, FWD_FIRST, FWD_LAST, spy)
     checks = {"holdout_ic_t_ge_2": bool(hold["ic"]["mean"] and hold["ic"]["mean"] > 0 and (hold["ic"]["t"] or 0) >= 2.0),
