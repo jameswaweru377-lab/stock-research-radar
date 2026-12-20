@@ -1,5 +1,23 @@
 /** Turns a Why-is-it-moving answer and its evidence into the pieces the card draws. Display only; no new facts. */
 export type WhyEvidence={id:string;kind:string;text:string;at?:string;url?:string;timing?:"before"|"during"|"after"|"old";cause?:boolean;metric?:string;value?:number|null;unit?:"USD"|"index"|"%"|"ratio";interpretation?:string;source?:string};
+type TechnicalTag={label:string;tone:"bullish"|"bearish"|"neutral"|"context"};
+function technicalTag(name:string,value:number|null,interpretation:string):TechnicalTag{
+ const tag=(label:string,tone:TechnicalTag["tone"]="neutral"):TechnicalTag=>({label,tone});
+ if(value===null||!Number.isFinite(value))return tag("Unavailable");
+ const direction=(sign:number)=>sign>0?tag("Bullish","bullish"):sign<0?tag("Bearish","bearish"):tag("Neutral");
+ if(/^(SMA|EMA) \d+$/.test(name)){
+  if(interpretation==="Price above average")return direction(1);
+  if(interpretation==="Price below average")return direction(-1);
+  return tag("Neutral");
+ }
+ if(name==="MACD (12,26)"||name==="MACD histogram")return direction(value);
+ if(name==="RSI (14)")return value>=70?tag("Overbought","context"):value<=30?tag("Oversold","context"):tag("Neutral");
+ if(name==="ADX (14)")return tag(value>=25?"Strong trend":"Weak trend","context");
+ if(name==="ATR (14)"||name==="ATR %")return tag("Volatility","context");
+ if(name==="Relative volume (20d)")return tag(value>=1.5?"Elevated volume":value<=0.7?"Low volume":"Normal volume","context");
+ if(name==="MACD signal (9)")return tag("Reference","context");
+ return tag("Context","context");
+}
 export type Tone="neutral"|"ok"|"warn"|"info";
 export type WhyView={
  move:{tag:string;tone:Tone;body:string};
@@ -7,7 +25,7 @@ export type WhyView={
  market:{tag:string;body:string};
  coverage:{label:string;state:"ok"|"fail"|"skip"}[];
  timeline:{id:string;time:string;title:string;source:string;url?:string;chip:string;dim:boolean;live:boolean}[];
- technical:{id:string;name:string;value:number|null;unit:string;interpretation:string;source:string}[];
+ technical:{id:string;name:string;value:number|null;unit:string;interpretation:string;source:string;tag:TechnicalTag}[];
  flag:string|null;
 };
 const line=(lines:string[],name:string)=>{const l=lines.find(x=>x.startsWith(name+":"));return l?l.slice(name.length+1).trim():"";};
@@ -34,7 +52,7 @@ export function whyView(answer:string,evidence:readonly WhyEvidence[]):WhyView{
   {label:"Trading halts · not checked",state:"skip" as const},{label:markets.some(e=>e.text.startsWith("Market: Industry peer "))?"Industry peers":"Similar stocks · not measured",state:markets.some(e=>e.text.startsWith("Market: Industry peer "))?"ok" as const:"skip" as const},
  ];
  const et=/^News (\d\d:\d\d) ET \((.*?)\): "(.*)" - /s;
- const technical=evidence.filter(e=>e.kind==="technical").map(e=>({id:e.id,name:e.metric??e.text,value:e.value??null,unit:e.unit??"index",interpretation:e.interpretation??"",source:e.source??""}));
+ const technical=evidence.filter(e=>e.kind==="technical").map(e=>({id:e.id,name:e.metric??e.text,value:e.value??null,unit:e.unit??"index",interpretation:e.interpretation??"",source:e.source??"",tag:technicalTag(e.metric??e.text,e.value??null,e.interpretation??"")}));
  const timeline=evidence.filter(e=>e.kind==="news"&&e.at||e.kind==="sec"&&e.cause).map(e=>{
   if(e.kind==="sec")return {id:e.id,time:e.at??"",title:e.text.replace(/ \(filing date only.*$/,""),source:"SEC",chip:"Recent filing",dim:false,live:true};
   const m=et.exec(e.text),timing=e.timing;
