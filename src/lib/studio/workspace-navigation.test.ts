@@ -10,7 +10,7 @@ describe("research studio workspace navigation", () => {
     ["/history", "research"], ["/market-analysis", "market"], ["/market-discovery", "market"],
     ["/market-data", "market"], ["/data-coverage", "market"], ["/watchlist", "watchlist"],
     ["/portfolio", "portfolio"], ["/reports", "reports"], ["/nightly", "reports"],
-    ["/strategy-lab", "reports"], ["/notifications", "settings"], ["/account", "settings"],
+    ["/strategy-lab", "reports"], ["/notifications", "settings"], ["/account", "settings"], ["/news","settings"],
   ])("groups %s within %s", (path, group) => {
     expect(workspaceForPath(path)?.key).toBe(group);
   });

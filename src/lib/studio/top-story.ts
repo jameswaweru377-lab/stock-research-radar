@@ -62,7 +62,7 @@ function validLink(url:string|null|undefined):url is string{
  try{const parsed=new URL(url);return parsed.protocol==="https:"&&!parsed.username&&!parsed.password;}catch{return false;}
 }
 /** Rank both available feeds; no price, score or alert uses this editorial choice. */
-export function pickCombinedTopStory(items:readonly NewsItem[],finnhub:FinnhubEvidence|undefined,priority:readonly string[],now=new Date()):{story:TopStory|null;marketStory:MarketTopStory|null}{
+export function pickCombinedTopStory(items:readonly NewsItem[],finnhub:FinnhubEvidence|undefined,priority:readonly string[],now=new Date(),onScreened?:(screened:number,eligible:number)=>void):{story:TopStory|null;marketStory:MarketTopStory|null}{
  const candidates:Candidate[]=[];
  const stamp=now.valueOf();
  const rank=(symbol:string)=>{const i=priority.indexOf(symbol);return i<0?0:priority.length-i;};
@@ -90,6 +90,7 @@ export function pickCombinedTopStory(items:readonly NewsItem[],finnhub:FinnhubEv
  candidates.sort((a,b)=>Number(age(b.at)<=DAY)-Number(age(a.at)<=DAY)||(age(a.at)<=DAY&&age(b.at)<=DAY?b.importance-a.importance:0)||b.at-a.at||b.relevance-a.relevance||Number(!!b.story)-Number(!!a.story));
  const urls=new Set<string>(),titles=new Set<string>();
  const unique=candidates.filter(c=>{const url=linkKey(c.url),title=headlineKey(c.headline);if((url&&urls.has(url))||(title&&titles.has(title)))return false;if(url)urls.add(url);if(title)titles.add(title);return true;});
+ onScreened?.(items.length+(finnhub?.category==='market-news'&&(finnhub.status==='ok'||finnhub.status==='partial')?finnhub.rows.length:0),candidates.length);
  const top=unique[0];
  return {story:top?.story??null,marketStory:top?.marketStory??null};
 }

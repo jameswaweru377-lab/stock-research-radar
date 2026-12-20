@@ -12,6 +12,7 @@ const initialState={enabled:true,reading:initialMonitorReading};
 let current=initialState;
 let stop:(()=>void)|undefined;
 const subscribers=new Set<()=>void>();
+const preferenceSubscribers=new Set<()=>void>();
 // A local cooldown survives navigation and toggling. The server independently
 // shares fixed-cohort cached results, including across different clients.
 const throttle={notBefore:0};
@@ -47,17 +48,38 @@ function setPreference(enabled:boolean,persist:boolean){
   if(current.enabled!==enabled){
     current={enabled,reading:{...current.reading,state:"waiting"}};
     subscribers.forEach(listener=>listener());
+    preferenceSubscribers.forEach(listener=>listener());
   }
   reconcile();
 }
 function storageChanged(event:StorageEvent){if(event.key===preferenceKey||event.key===null)loadPreference();}
 function subscribe(listener:()=>void){
+  const first=!subscribers.size&&!preferenceSubscribers.size;
   subscribers.add(listener);
-  if(subscribers.size===1){window.addEventListener("storage",storageChanged);loadPreference();}
+  if(first){window.addEventListener("storage",storageChanged);loadPreference();}
+  else reconcile();
   return()=>{
     subscribers.delete(listener);
-    if(!subscribers.size){window.removeEventListener("storage",storageChanged);reconcile();}
+    if(!subscribers.size&&!preferenceSubscribers.size)window.removeEventListener("storage",storageChanged);
+    reconcile();
   };
+}
+function subscribePreference(listener:()=>void){
+  const first=!subscribers.size&&!preferenceSubscribers.size;
+  preferenceSubscribers.add(listener);
+  if(first){window.addEventListener("storage",storageChanged);loadPreference();}
+  return()=>{
+    preferenceSubscribers.delete(listener);
+    if(!subscribers.size&&!preferenceSubscribers.size)window.removeEventListener("storage",storageChanged);
+  };
+}
+/** A settings-only subscriber never starts the polling engine. */
+export function NewsMonitorPreference(){
+ const enabled=useSyncExternalStore(subscribePreference,()=>current.enabled,()=>initialState.enabled);
+ return <div className="d-row" style={{justifyContent:"space-between",gap:12,flexWrap:"wrap"}}>
+  <div><strong>Visible-page news monitor</strong><p className="muted text-sm">Device preference · applies on research pages that use the monitor.</p></div>
+  <button type="button" role="switch" aria-label="Visible-page news monitor" aria-checked={enabled} className="control" onClick={()=>setPreference(!enabled,true)}>{enabled?"On · Turn off":"Off · Turn on"}</button>
+ </div>;
 }
 const getSnapshot=()=>current;
 const getServerSnapshot=()=>initialState;
@@ -99,7 +121,7 @@ export function NewsMonitorControls({enabled,reading,onToggle}:{enabled:boolean;
       <p className="muted text-sm">The overview pauses affected ranks while possible events are checked. Flags are retained across limited pages during this website session; verify the publisher or official issuer announcement. Historical reports are unchanged.</p>
     </div>}
     {reading.news?.status==="unavailable"&&<p className="muted text-sm">A failed monitoring check pauses the overview shortlist until a fresher evidence check succeeds, even if monitoring is turned off.</p>}
-    <Link href="/developments" className="text-sm font-medium text-[var(--accent)] underline">Open latest developments</Link>
+    <div className="flex flex-wrap gap-3"><Link href="/developments" className="text-sm font-medium text-[var(--accent)] underline">Open latest developments</Link><Link href="/news" prefetch={false} className="text-sm font-medium text-[var(--accent)] underline">News settings &amp; usage</Link></div>
   </section>;
 }
 

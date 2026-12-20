@@ -40,9 +40,10 @@ The dedicated Stock Research Radar Supabase project's migration history was reco
 | 0026_notification_engine.sql | 20261218061921 | Recorded; settings table and engine RPC verified |
 | 0027_notification_web_push.sql | 20261218061932 | Recorded; alert and push-claim RPCs verified |
 | 0028_luna_review_history.sql | 20261218061941 | Recorded; history RPC verified |
+| 0029_news_usage.sql | 20261220193548 | Recorded; atomic aggregate counters, read/write token denial, RLS and rollback smoke test verified |
 
 The app's production authentication redirect was confirmed to target the dedicated project before applying 0024–0028 in order. The migration history and catalog checks confirmed all five applications. The inbox and private configuration/settings tables have row-level security enabled; all six new public RPCs rejected missing authorization. No old migration was rerun, and no existing owner data or credentials were changed. One attempt at 0027 rolled back because two migration timestamps matched; its later recorded retry succeeded.
 
 Schema installation is not delivery activation. The notification and original push configuration tables are empty and the live notification settings still report unavailable. Follow [NOTIFICATIONS_SETUP.md](NOTIFICATIONS_SETUP.md) and the original [push setup](NOTIFICATIONS_MOBILE.md) if the owner wants delivery configured. Luna history is installed without enabling Luna or making a paid model call.
 
-For new migrations, use the next unused four-digit prefix (start at 0029) and lowercase snake_case descriptive name, e.g. `0029_example.sql`. One prefix per new file. Document prerequisites and record the actual applied timestamp after owner verification; prefer additive forward repairs over editing already-published SQL. CI runs `node scripts/check-migration-names.mjs`, with only the exact legacy 0012/0014 pairs and six unnumbered files grandfathered.
+For new migrations, use the next unused four-digit prefix (start at 0030) and lowercase snake_case descriptive name, e.g. `0029_example.sql`. One prefix per new file. Document prerequisites and record the actual applied timestamp after owner verification; prefer additive forward repairs over editing already-published SQL. CI runs `node scripts/check-migration-names.mjs`, with only the exact legacy 0012/0014 pairs and six unnumbered files grandfathered.
