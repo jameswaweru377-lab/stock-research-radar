@@ -3,6 +3,7 @@ import {useEffect,useState,type ReactNode} from "react";
 import Link from "next/link";
 import {useWatchlist} from "../lib/use-watchlist";
 import {useSessionQuotes} from "./use-session-quotes";
+import {marketSessionState} from "../lib/studio/market-session";
 import type {TopStory,MarketTopStory} from "../lib/studio/top-story";
 const dateTime=new Intl.DateTimeFormat("en-KE",{timeZone:"Africa/Nairobi",dateStyle:"medium",timeStyle:"short"});
 const published=(iso:string)=>dateTime.format(new Date(iso))+" EAT";
@@ -12,8 +13,13 @@ function useTopStory(){
  useEffect(()=>{
   const c=new AbortController();
   const run=async()=>{try{const r=await fetch("/api/account/research/top-story",{method:"POST",credentials:"same-origin",cache:"no-store",signal:c.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({watchlist:watchlist.slice(0,40)})});const d:unknown=r.ok?await r.json():null;if(!c.signal.aborted&&d&&typeof d==="object"&&(d as {status?:string}).status==="ok"){const data=d as {story:TopStory|null;marketStory?:MarketTopStory|null};setResult({story:data.story,marketStory:data.marketStory??null});}else if(!c.signal.aborted)setResult({story:null,marketStory:null});}catch{if(!c.signal.aborted)setResult({story:null,marketStory:null});}};
-  void run();const id=window.setInterval(()=>{if(document.visibilityState==="visible")void run();},10*60_000);
-  return()=>{c.abort();window.clearInterval(id);};
+  let id:ReturnType<typeof setTimeout>;
+  const loop=async()=>{if(document.visibilityState==="visible")await run();if(c.signal.aborted)return;
+   const state=marketSessionState(new Date()),active=state==="regular"||state==="pre-market"||state==="after-hours";
+   id=setTimeout(()=>void loop(),(active?10:30)*60_000);
+  };
+  void loop();
+  return()=>{c.abort();clearTimeout(id);};
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[key]);
  return result;
