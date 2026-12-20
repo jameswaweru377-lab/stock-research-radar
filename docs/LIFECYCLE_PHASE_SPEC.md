@@ -91,6 +91,21 @@ volatility 15% are unchanged.
 Market cap here is the latest price × reported common shares outstanding (`marketCapEstimate`).
 Each daily score archive also writes `research/score-archive/lifecycle-v1-shadow/<session>.json`.
 
+## Yardsticks (display)
+
+Under the phase chart, the stock page shows the measures that suit the phase, from SEC facts and the
+latest completed-session close. Market value = that close × the latest reported common shares
+outstanding (within 180 days). Annual figures are from year t. A measure that cannot be computed shows
+"Unavailable" with the reason; a non-positive base is "not meaningful", never zero. Display only.
+
+| Phase | Measures |
+| --- | --- |
+| Startup | Cash runway (cash ÷ monthly operating cash burn), price to sales (rough guide) |
+| Hyper growth | Price to sales, revenue growth a year |
+| Operating leverage | Price to earnings, price to operating income |
+| Capital return | Price to earnings, free cash flow yield, shareholder yield (dividends + buybacks ÷ market value) |
+| Decline | Free cash flow yield, price to book |
+
 ## Bias check
 
 - **Look-ahead:** live labels use only facts filed by the as-of date. Any historical check must use

@@ -2,6 +2,7 @@
 import { useMemo } from "react";
 import { CompanyLogo } from "./company-logo";
 import { classifyLifecycle, lifecycleYearsFromHistory, PHASE_LABEL, PHASE_ORDER } from "@/lib/sec/lifecycle-phase";
+import { phaseYardsticks, type Yardstick } from "@/lib/sec/lifecycle-yardsticks";
 import type { SecFinancialFact } from "@/lib/sec/types";
 import styles from "./lifecycle-phase-card.module.css";
 
@@ -14,12 +15,17 @@ const LOSSES = "M10,202 C70,232 140,256 200,256 C270,256 340,232 400,200";
 const PROFIT = "M400,200 C480,170 540,150 600,140 C690,128 760,124 800,124";
 const RETURNED = "M600,200 C680,182 760,166 800,162";
 const DECLINE = ["M800,68 C860,72 910,96 950,134", "M800,124 C850,128 885,152 910,190", "M800,162 C830,166 852,184 864,214"];
+const yardstickValue = (y: Yardstick) => y.value === null ? "Unavailable" : y.unit === "multiple" ? y.value.toFixed(1) + "×" : y.unit === "months" ? Math.round(y.value) + " months" : (y.unit === "percent" && y.id === "growth" && y.value > 0 ? "+" : "") + y.value.toFixed(1) + "%";
 const pct = (v: number | null, points = false) => v === null ? "Unavailable" : (v > 0 ? "+" : "") + v.toFixed(1) + (points ? " points" : "%");
 
 /** Lifecycle phase (lifecycle-v1, docs/LIFECYCLE_PHASE_SPEC.md) as a chart: the five phases with the
  * company's logo and name under its current one. Display only: the research priority does not use it. */
-export function LifecyclePhaseCard({ history, sic, entityType, symbol, name }: { history: Record<string, SecFinancialFact[]>; sic: string | null; entityType: string | null; symbol: string; name: string }) {
-  const result = useMemo(() => classifyLifecycle({ years: lifecycleYearsFromHistory(history, new Date()), sic, entityType }), [history, sic, entityType]);
+export function LifecyclePhaseCard({ history, sic, entityType, symbol, name, price = null, priceDate = null }: { history: Record<string, SecFinancialFact[]>; sic: string | null; entityType: string | null; symbol: string; name: string; price?: number | null; priceDate?: string | null }) {
+  const { result, yardsticks } = useMemo(() => {
+    const now = new Date(), years = lifecycleYearsFromHistory(history, now);
+    const result = classifyLifecycle({ years, sic, entityType });
+    return { result, yardsticks: result.phase ? phaseYardsticks(result.phase, years[0] ?? null, result.metrics.growth, history, price, now) : [] };
+  }, [history, sic, entityType, price]);
   const current = result.phase ? PHASE_ORDER.indexOf(result.phase) : -1, m = result.metrics, years = result.fiscalYearEnds.slice(0, 4).reverse();
   const summary = result.phase ? `${name} is in the ${PHASE_LABEL[result.phase].toLowerCase()} phase.` : result.status === "not-labelled" ? `${name} is not placed on the lifecycle chart.` : `${name}'s lifecycle phase is unclear.`;
   return <section className="radar-overview-section" id="lifecycle-phase" aria-labelledby="lifecycle-phase-title">
@@ -62,6 +68,11 @@ export function LifecyclePhaseCard({ history, sic, entityType, symbol, name }: {
       </div>
       {current < 0 && <p className={styles.note}>{result.status === "not-labelled" ? "Banks, insurers, REITs and funds are not placed on this chart." : "Phase unclear: " + result.reason}</p>}
     </div>
+    {result.phase && yardsticks.length > 0 && <div className={styles.yardsticks}>
+      <h3>Measures that suit {PHASE_LABEL[result.phase].toLowerCase()}</h3>
+      <dl>{yardsticks.map(y => <div key={y.id} title={y.note}><dt>{y.label}</dt><dd>{yardstickValue(y)}</dd><small>{y.note}</small></div>)}</dl>
+      <p className="muted">{priceDate ? `Price from the ${priceDate} close. ` : ""}Uses the latest reported share count; a recent split can distort it. Research context, not a buy or sell signal.</p>
+    </div>}
     <details>
       <summary className="muted">Why this phase</summary>
       <p>{result.reason}</p>
