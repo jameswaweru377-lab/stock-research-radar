@@ -14,7 +14,7 @@ const paths:Record<FinnhubCategory,string>={
 const globalCategory=(c:FinnhubCategory)=>c==='market-news'||c==='ipo-calendar';
 const cacheTtl:Record<FinnhubCategory,number>={
  profile:3600_000,metrics:3600_000,peers:3600_000,'eps-surprises':3600_000,'earnings-calendar':900_000,
- 'insider-transactions':1800_000,'insider-sentiment':3600_000,quote:60_000,'company-news':300_000,'market-news':300_000,'ipo-calendar':900_000,
+ 'insider-transactions':1800_000,'insider-sentiment':3600_000,quote:60_000,'company-news':300_000,'market-news':900_000,'ipo-calendar':900_000,
 };
 function keyFor(env:Env):string|null {
  const key=env.FINNHUB_API_KEY;

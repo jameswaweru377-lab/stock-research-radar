@@ -10,6 +10,7 @@ const f=(rows:FinnhubRow[],status:FinnhubEvidence["status"]="ok"):FinnhubEvidenc
 describe("company news",()=>{
  it("prioritizes financial events over newer analyst commentary",()=>{
   expect(companyEvent("Nvidia raises annual revenue guidance").priority).toBe("high");
+  expect(companyEvent("Nvidia CEO fired").priority).toBe("high");
   expect(companyEvent("Analyst raises Nvidia price target").priority).toBe("moderate");
   const result=combineCompanyNews("NVDA",null,f([
    row({label:"Analyst raises Nvidia price target",date:"2026-12-19T18:00:00Z"}),
@@ -32,6 +33,7 @@ describe("company news",()=>{
   "Nvidia wins $2 billion supply contract",
   "Nvidia unveils next-generation AI chip",
   "Nvidia announces job cuts",
+  "Nvidia CEO fired",
  ])("includes plausible company catalysts: %s",headline=>expect(isCompanyCatalyst(headline,"NVDA","NVIDIA Corp")).toBe(true));
  it.each([
   "Three AI stocks to buy including Nvidia",
