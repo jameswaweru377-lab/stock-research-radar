@@ -25,5 +25,7 @@ it("puts Change after Shares on both compact tables and rounds the display only"
  expect(html).not.toContain("Delayed market prices");
  expect(html).toMatch(/<summary aria-label="About heatmap prices and changes">i<\/summary>.*15 minutes/);
  expect(html).toContain(">Portfolio Snowflake<");
+ expect(html).toContain(">Why unavailable?<");
+ expect(html).toContain("Radar couldn");
  expect(html).not.toMatch(/<polygon[^>]*class="[^"]*fill/);
 });

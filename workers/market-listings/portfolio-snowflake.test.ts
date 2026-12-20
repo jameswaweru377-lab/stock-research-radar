@@ -23,3 +23,17 @@ it("withholds old ticker-only caches, issuer mismatches, stale frames and stale 
  expect(run({...file,byTicker:{...file.byTicker,X4:facts()}}).value).toBeNull();
  expect(run({...file,checks:{X1:{verdict:"likely-error",reasons:["fixture"]}}}).profitability).toBeNull();
 });
+
+it("reports the first concrete cached blocker without changing scores",()=>{
+ const r=(rs:SnapshotSymbolRow[],f:SecFundamentalsFile|null)=>buildPortfolioEvidence(meta,rs,sectors,f,now);
+ const legacy={...file,byTicker:{...file.byTicker,X1:facts()}};
+ expect(r([rows[0]],legacy).reasons?.X1?.growth).toBe("cache-issuer-missing");
+ expect(r([rows[0]],null).reasons?.X1?.growth).toBe("cache-missing");
+ expect(r([rows[0]],{...file,fetchedAt:"2026-09-01T00:00:00Z"}).reasons?.X1?.growth).toBe("cache-stale");
+ expect(r([rows[0]],{...file,byTicker:{...file.byTicker,X1:facts(rows[1].cik)}}).reasons?.X1?.growth).toBe("issuer-mismatch");
+ expect(r([{...rows[0],etf:true}],file).reasons?.X1?.diversification).toBe("fund");
+ expect(r([{...rows[0],session:undefined}],file).reasons?.X1?.value).toBe("close-missing");
+ const sparse={...file,byTicker:{X1:{...facts(rows[0].cik),revenuePrior:null,capex:null}}};
+ expect(r([rows[0]],sparse).reasons?.X1).toEqual({value:"peers-insufficient",growth:"prior-sales-missing",profitability:"cash-flow-missing"});
+ expect(r([rows[0]],file).reasons?.X1).toBeUndefined();
+});

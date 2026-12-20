@@ -3,8 +3,42 @@ import {exactHoldingTicker} from "./portfolio-delayed";
 
 export const companyAxes=["value","growth","profitability","health"] as const;
 export type CompanyAxis=typeof companyAxes[number];
+export type SnowflakeAxis=CompanyAxis|"diversification";
+export const snowflakeReasonText={
+ "fund":"Fund or ETF. The Snowflake does not look through to the companies inside it.",
+ "share-class-unsupported":"Radar cannot safely use this share class in the Snowflake.",
+ "issuer-unverified":"Radar’s listing has no verified SEC company ID.",
+ "cache-missing":"Radar has not loaded a usable SEC fundamentals file.",
+ "cache-stale":"Radar’s saved SEC file is too old.",
+ "cache-issuer-missing":"This older SEC record lacks a verified company ID. The normal refresh can resolve this.",
+ "issuer-mismatch":"The company IDs in the listing and SEC snapshot disagree.",
+ "fact-row-missing":"This company is not in Radar’s current SEC snapshot.",
+ "fact-quality-hold":"Radar’s data checks flagged this record. It was not scored.",
+ "annual-stale":"Radar has no recent annual filing period for this measure.",
+ "balance-stale":"Radar has no recent balance-sheet period for this measure.",
+ "close-missing":"The latest completed-session closing price is unavailable.",
+ "shares-incompatible":"A usable company share count for this share class is unavailable.",
+ "positive-earnings-missing":"The saved annual earnings are missing or not positive, so P/E cannot be used.",
+ "pe-incompatible":"Radar could not calculate a usable P/E from the saved inputs.",
+ "industry-unverified":"No verified industry code for a fair comparison.",
+ "peers-insufficient":"Fewer than three same-industry peers have usable P/E ratios.",
+ "sales-missing":"Current annual revenue is missing from Radar’s snapshot.",
+ "prior-sales-missing":"Comparable, positive prior-year revenue is unavailable.",
+ "profit-missing":"A usable annual profit margin is unavailable.",
+ "cash-flow-missing":"A usable free-cash-flow margin is unavailable. It needs cash flow, capital spending and revenue.",
+ "health-incompatible":"This industry’s balance sheets aren’t comparable under these rules.",
+ "balance-missing":"Radar lacks usable total assets or liabilities for this period.",
+ "liquidity-missing":"Radar lacks a usable current-assets-to-current-liabilities ratio.",
+ "value-missing":"This holding has no saved value, so its portfolio weight is unknown.",
+ "label-unverified":"This holding doesn’t have an exact ticker label.",
+ "outside-lookup":"Outside the 30-ticker evidence lookup limit.",
+ "evidence-unavailable":"Radar couldn’t load the evidence. That doesn’t mean the company didn’t report it.",
+ "listing-not-matched":"Radar did not find a matching security in the current listings snapshot.",
+ "reason-not-recorded":"There is not enough verified evidence, and this response didn’t record the specific reason.",
+} as const;
+export type SnowflakeReason=keyof typeof snowflakeReasonText;
 export type IssuerEvidence={issuer:string} & Record<CompanyAxis,number|null>;
-export type SnowflakeEvidence={session:string;generatedAt:string;source:string;fiscalYear:string|null;balanceSheet:string|null;fundamentalsFetchedAt:string|null;issuers:Record<string,IssuerEvidence>};
+export type SnowflakeEvidence={session:string;generatedAt:string;source:string;fiscalYear:string|null;balanceSheet:string|null;fundamentalsFetchedAt:string|null;issuers:Record<string,IssuerEvidence>;reasons?:Record<string,Partial<Record<SnowflakeAxis,SnowflakeReason>>>};
 export type SnowflakeFacts={annual:boolean;balance:boolean;pe:number|null;peerPes:readonly number[];revenueGrowth:number|null;netMargin:number|null;fcfMargin:number|null;liabilitiesToAssets:number|null;currentRatio:number|null;sic:string|null};
 
 const finite=(n:number|null|undefined):n is number=>typeof n==="number"&&Number.isFinite(n);
@@ -54,4 +88,30 @@ export function portfolioSnowflake(rows:readonly Holding[],evidence:Readonly<Rec
  const diversification:AxisReading={coverage,score:coverage>=minSnowflakeCoverage&&identified>0?clamp(100*(1-companies.reduce((s,x)=>s+(x.cents/identified)**2,0))):null,
   largest:coverage>=minSnowflakeCoverage&&identified>0?companies.map(x=>({label:[...x.labels].sort().join(" / "),weight:x.cents/total,score:100*x.cents/identified})).sort((a,b)=>b.weight-a.weight||a.label.localeCompare(b.label)).slice(0,3):[]};
  return {axes:{value:axis("value"),growth:axis("growth"),profitability:axis("profitability"),health:axis("health"),diversification},missingValues:rows.filter(r=>r.valueCents===null).length};
+}
+
+/** The portfolio join stays in this browser. The provider never sees weights or account labels. */
+export function snowflakeCoverageGaps(rows:readonly Holding[],axis:SnowflakeAxis,evidence:SnowflakeEvidence|null,requested:readonly string[]){
+ const total=rows.reduce((sum,row)=>sum+(row.valueCents??0),0), requestedSet=new Set(requested);
+ const groups=new Map<string,{label:string;reason:SnowflakeReason;cents:number|null}>();
+ for(const row of rows){
+  if(row.valueCents===0)continue;
+  const symbol=exactHoldingTicker(row.label);
+  let reason:SnowflakeReason;
+  if(row.valueCents===null)reason="value-missing";
+  else if(!symbol)reason="label-unverified";
+  else if(!requestedSet.has(symbol))reason="outside-lookup";
+  else if(!evidence)reason="evidence-unavailable";
+  else{
+   const issuer=Object.hasOwn(evidence.issuers,symbol)?evidence.issuers[symbol]:undefined;
+   const score=axis==="diversification"?null:issuer?.[axis];
+   if(issuer&&(axis==="diversification"||(finite(score)&&score>=0&&score<=100)))continue;
+   const detail=evidence.reasons&&Object.hasOwn(evidence.reasons,symbol)?evidence.reasons[symbol]?.[axis]:null;
+   reason=detail&&Object.hasOwn(snowflakeReasonText,detail)?detail:!issuer&&evidence.reasons?"listing-not-matched":"reason-not-recorded";
+  }
+  const key=JSON.stringify([row.label,reason]), prior=groups.get(key);
+  groups.set(key,{label:row.label,reason,cents:row.valueCents===null?null:(prior?.cents??0)+row.valueCents});
+ }
+ return [...groups.values()].sort((a,b)=>(b.cents??-1)-(a.cents??-1)||a.label.localeCompare(b.label))
+  .map(({label,reason,cents})=>({label,reason,weight:cents===null||total<=0?null:cents/total}));
 }

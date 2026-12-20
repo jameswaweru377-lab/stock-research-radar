@@ -3,7 +3,7 @@
 import {useEffect,useState} from "react";
 import {holdingQuoteSymbols} from "@/lib/portfolio-delayed";
 import type {Snapshot} from "@/lib/personal-holdings";
-import {portfolioSnowflake,type SnowflakeEvidence} from "@/lib/portfolio-snowflake";
+import {portfolioSnowflake,snowflakeCoverageGaps,snowflakeReasonText,type SnowflakeEvidence} from "@/lib/portfolio-snowflake";
 import styles from "./portfolio-snowflake.module.css";
 
 const spokes=[
@@ -45,6 +45,7 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
  const complete=scores.every(score=>score!==null);
  const [id,title,description]=spokes.find(([axis])=>axis===selected)??spokes[0];
  const reading=data.axes[id];
+ const gaps=snowflakeCoverageGaps(snapshot.rows,id,evidence,key?key.split(","):[]);
  return <section className={"d-block "+styles.card} aria-labelledby="snowflake-title">
   <div><span className={styles.kicker}>Portfolio profile</span><h2 id="snowflake-title" className="d-h2">Portfolio Snowflake</h2></div>
   {key&&result?.key!==key&&<p className="d-note" role="status">Checking coverage in Radar’s saved data…</p>}
@@ -82,6 +83,13 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
     {reading.score===null?<p className="d-note">A score needs evidence for at least 60% of the known recorded value.</p>:<ul className={styles.drivers} aria-label="Largest covered holdings for this measure">
      {reading.largest.map(item=><li key={item.label}><b>{item.label}</b><span>{pct(item.weight)} of known value</span>{id!=="diversification"&&<strong>{Math.round(item.score)}/100</strong>}</li>)}
     </ul>}
+    {gaps.length>0&&<details className={styles.gaps}>
+     <summary>{reading.score===null?"Why unavailable?":"What wasn’t covered?"}</summary>
+     <p className="d-note">The first blocker for each holding. The largest gaps by known recorded value appear first.</p>
+     <ul aria-label={title+" coverage gaps"}>{gaps.map(({label,reason,weight})=><li key={JSON.stringify([label,reason])}>
+      <div><b>{label}</b>{weight!==null&&<span>{pct(weight)} of known value</span>}</div><p>{snowflakeReasonText[reason]}</p>
+     </li>)}</ul>
+    </details>}
    </div>
   </div>
   <details className="d-note"><summary>Data and limits</summary>
