@@ -17,12 +17,11 @@ function uniquePeriod(rows:SecObservation[]):SecObservation|null{
  return first&&rows.every(row=>row.start===first.start&&row.end===first.end&&row.val===first.val)?first:null;
 }
 
-/** Same US-GAAP sales tag, USD, same verified annual SEC filing, exact adjacent periods. */
-export function annualFilingGrowth(facts:SecCompanyFactsPayload,submissions:SecSubmissionPayload,cik:string,symbol:string,now:number):AnnualFilingGrowth|null{
+function verifiedAnnualReports(facts:SecCompanyFactsPayload,submissions:SecSubmissionPayload,cik:string,symbol:string,now:number){
  if(!/^\d{10}$/.test(cik)||cik==="0000000000"||normalizeCik(facts.cik)!==cik||normalizeCik(submissions.cik)!==cik||
-  !Array.isArray(submissions.tickers)||!submissions.tickers.includes(symbol))return null;
+  !Array.isArray(submissions.tickers)||!submissions.tickers.includes(symbol))return [];
  const recent=submissions.filings?.recent;
- const reports=(recent?.accessionNumber??[]).flatMap((accession,i)=>{
+ return (recent?.accessionNumber??[]).flatMap((accession,i)=>{
   const form=recent?.form?.[i]??"",accepted=recent?.acceptanceDateTime?.[i]??"",at=Date.parse(accepted);
   const filed=recent?.filingDate?.[i]??"",end=recent?.reportDate?.[i]??"",doc=recent?.primaryDocument?.[i]??"";
   const age=(now-dateMs(end))/dayMs;
@@ -30,6 +29,11 @@ export function annualFilingGrowth(facts:SecCompanyFactsPayload,submissions:SecS
    /Z$/.test(accepted)&&Number.isFinite(at)&&at<=now&&dateMs(filed)<=now&&dateMs(filed)>=dateMs(end)&&age>=0&&age<=500
    ?[{accession,form,at,filed,end,doc}]:[];
  }).sort((a,b)=>b.end.localeCompare(a.end)||b.at-a.at);
+}
+
+/** Same US-GAAP sales tag, USD, same verified annual SEC filing, exact adjacent periods. */
+export function annualFilingGrowth(facts:SecCompanyFactsPayload,submissions:SecSubmissionPayload,cik:string,symbol:string,now:number):AnnualFilingGrowth|null{
+ const reports=verifiedAnnualReports(facts,submissions,cik,symbol,now);
  const latestEnd=reports[0]?.end;
  for(const report of reports){
   if(report.end!==latestEnd)break;
@@ -47,6 +51,37 @@ export function annualFilingGrowth(facts:SecCompanyFactsPayload,submissions:SecS
     sourceUrl:"https://www.sec.gov/Archives/edgar/data/"+String(Number(cik))+"/"+report.accession.replaceAll("-","")+"/"+report.doc,
     longYear:annualDays(latest)>367||annualDays(prior)>367};
   }
+ }
+ return null;
+}
+
+export type AnnualFilingProfitability={netMargin:number;fcfMargin:number;latestEnd:string;filed:string;sourceUrl:string;longYear:boolean;
+ capexBasis:"property-and-equipment"|"productive-assets"};
+
+/** Same verified annual filing and exact USD duration for every input. */
+export function annualFilingProfitability(facts:SecCompanyFactsPayload,submissions:SecSubmissionPayload,cik:string,symbol:string,now:number):AnnualFilingProfitability|null{
+ const reports=verifiedAnnualReports(facts,submissions,cik,symbol,now);
+ const latestEnd=reports[0]?.end;
+ const gaap=facts.facts?.["us-gaap"];
+ for(const report of reports){
+  if(report.end!==latestEnd)break;
+  const annual=(tag:string)=>{
+   const raw=gaap?.[tag]?.units?.USD;
+   return Array.isArray(raw)?raw.filter(row=>row.accn===report.accession&&row.form===report.form&&row.filed===report.filed&&row.end===report.end&&annualDays(row)>=350&&annualDays(row)<=385):[];
+  };
+  const sales=tags.map(tag=>uniquePeriod(annual(tag))).find(row=>row&&Number.isFinite(row.val)&&row.val>0);
+  if(!sales)continue;
+  const matching=(tag:string)=>annual(tag).filter(row=>row.start===sales.start);
+  const profit=uniquePeriod(matching("NetIncomeLoss"));
+  const cash=uniquePeriod(matching("NetCashProvidedByUsedInOperatingActivities"));
+  const property=matching("PaymentsToAcquirePropertyPlantAndEquipment");
+  const capex=uniquePeriod(property.length?property:matching("PaymentsToAcquireProductiveAssets"));
+  if(!profit||!cash||!capex||![profit.val,cash.val,capex.val].every(Number.isFinite)||capex.val<0)continue;
+  const netMargin=profit.val/sales.val*100,fcfMargin=(cash.val-capex.val)/sales.val*100;
+  if(!Number.isFinite(netMargin)||!Number.isFinite(fcfMargin))continue;
+  return {netMargin,fcfMargin,latestEnd:report.end,filed:report.filed,longYear:annualDays(sales)>367,
+   capexBasis:property.length?"property-and-equipment":"productive-assets",
+   sourceUrl:"https://www.sec.gov/Archives/edgar/data/"+String(Number(cik))+"/"+report.accession.replaceAll("-","")+"/"+report.doc};
  }
  return null;
 }

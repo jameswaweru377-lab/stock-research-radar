@@ -37,7 +37,9 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
   const symbols=new Set([issuer]);
   const peerPes:number[]=[];
   const focalPe=pe(row);
-  if(f&&annual&&sic&&focalPe!==null) for(const candidate of byIndustry.get(sic)??[]){
+  if(f&&annual&&sic&&focalPe!==null) for(const [i,candidate] of (byIndustry.get(sic)??[]).entries()){
+   // Leave previously scoreable slices unchanged. Search farther only for thin slices.
+   if(i>=32||(i>=9&&peerPes.length>=3))break;
    const id=issuerId(candidate),multiple=pe(candidate);
    if(candidate.industry?.sic!==sic||id===null||symbols.has(id)||multiple===null)continue;
    symbols.add(id);peerPes.push(multiple);
@@ -72,5 +74,8 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
   }
   if(Object.keys(missing).length)reasons[row.symbol]=missing;
  }
- return {session:meta.session,generatedAt:meta.generatedAt,source:"Radar cached listings and SEC EDGAR XBRL frames",fiscalYear:annual?current!.fiscalYear:null,balanceSheet:balance?current!.balanceSheet:null,fundamentalsFetchedAt:current?.fetchedAt??null,issuers,reasons};
+ const annualPriority=rows.filter(row=>row.session?.date===meta.session&&positive(row.session.close)&&positive(row.session.volume))
+  .map(row=>({symbol:row.symbol,volume:row.session!.close*row.session!.volume}))
+  .filter(item=>Number.isFinite(item.volume)).sort((a,b)=>b.volume-a.volume||a.symbol.localeCompare(b.symbol)).map(item=>item.symbol);
+ return {annualPriority,session:meta.session,generatedAt:meta.generatedAt,source:"Radar cached listings and SEC EDGAR XBRL frames",fiscalYear:annual?current!.fiscalYear:null,balanceSheet:balance?current!.balanceSheet:null,fundamentalsFetchedAt:current?.fetchedAt??null,issuers,reasons};
 }

@@ -1,30 +1,48 @@
-import {reportedGrowthScore,type SnowflakeEvidence} from "./portfolio-snowflake";
-import {getSecAnnualFilingGrowth} from "./sec/service";
-import type {AnnualFilingGrowth} from "./sec/annual-growth";
+import {profitabilityScore,reportedGrowthScore,type SnowflakeEvidence,type SnowflakeReason} from "./portfolio-snowflake";
+import {getSecAnnualFilingEvidence} from "./sec/service";
+import type {AnnualFilingGrowth,AnnualFilingProfitability} from "./sec/annual-growth";
 import {collectBoundedEvidence} from "./studio/fundamental-batch";
 
-type LoadGrowth=(cik:string,symbol:string)=>Promise<AnnualFilingGrowth|null>;
-const maxCompanies=4;
-const eligibleReason=(reason:string|undefined)=>reason==="sales-missing"||reason==="prior-sales-missing";
+type FilingEvidence={growth:AnnualFilingGrowth|null;profitability:AnnualFilingProfitability|null};
+type LoadEvidence=(cik:string,symbol:string)=>Promise<FilingEvidence|null>;
+const maxPerMeasure=4;
+const missingGrowth=(reason:SnowflakeReason|undefined)=>reason==="sales-missing"||reason==="prior-sales-missing";
+const missingProfit=(reason:SnowflakeReason|undefined)=>reason==="sales-missing"||reason==="profit-missing"||reason==="cash-flow-missing";
 
-/** Adds only verified annual sales growth. This never sends or consumes holdings weights. */
-export async function enrichSnowflakeGrowth(evidence:SnowflakeEvidence,symbols:readonly string[],load:LoadGrowth=getSecAnnualFilingGrowth):Promise<SnowflakeEvidence>{
- const candidates=new Map<string,string>(),seen=new Set<string>();
- for(const symbol of [...new Set(symbols)]){
-  if(candidates.size>=maxCompanies)break;
+/** Use one bounded SEC batch, and never send or consume portfolio weights. */
+export async function enrichSnowflakeAnnual(evidence:SnowflakeEvidence,symbols:readonly string[],load:LoadEvidence=getSecAnnualFilingEvidence):Promise<SnowflakeEvidence>{
+ const growth=new Map<string,string>(),profitability=new Map<string,string>();
+ const seenGrowth=new Set<string>(),seenProfit=new Set<string>();
+ for(const symbol of new Set(symbols)){
   if(!Object.hasOwn(evidence.issuers,symbol)||!evidence.reasons||!Object.hasOwn(evidence.reasons,symbol))continue;
-  const {issuer,growth}=evidence.issuers[symbol];
-  if(growth!==null||!/^\d{10}$/.test(issuer)||issuer==="0000000000"||seen.has(issuer)||!eligibleReason(evidence.reasons[symbol]?.growth))continue;
-  candidates.set(symbol,issuer);seen.add(issuer);
+  const row=evidence.issuers[symbol],reason=evidence.reasons[symbol];
+  if(!/^\d{10}$/.test(row.issuer)||row.issuer==="0000000000")continue;
+  if(row.growth===null&&growth.size<maxPerMeasure&&!seenGrowth.has(row.issuer)&&missingGrowth(reason.growth)){
+   growth.set(symbol,row.issuer);seenGrowth.add(row.issuer);
+  }
  }
- if(!candidates.size)return evidence;
- const values=await collectBoundedEvidence([...candidates.keys()],2,4_500,symbol=>load(candidates.get(symbol)!,symbol));
- const issuers={...evidence.issuers},growthFilings={...evidence.growthFilings};
+ const allowed=new Set(symbols);
+ for(const symbol of new Set([...(evidence.annualPriority??[]),...symbols])){
+  if(!allowed.has(symbol)||!Object.hasOwn(evidence.issuers,symbol)||!evidence.reasons||!Object.hasOwn(evidence.reasons,symbol))continue;
+  const row=evidence.issuers[symbol],reason=evidence.reasons[symbol];
+  if(!/^\d{10}$/.test(row.issuer)||row.issuer==="0000000000")continue;
+  if(row.profitability===null&&profitability.size<maxPerMeasure&&!seenProfit.has(row.issuer)&&missingProfit(reason.profitability)){
+   profitability.set(symbol,row.issuer);seenProfit.add(row.issuer);
+  }
+ }
+ const candidates=[...new Set([...profitability.keys(),...growth.keys()])];
+ if(!candidates.length)return evidence;
+ // Run already-selected issuers that can fill both measures first.
+ candidates.sort((a,b)=>Number(growth.has(b)&&profitability.has(b))-Number(growth.has(a)&&profitability.has(a)));
+ const values=await collectBoundedEvidence(candidates,3,5_000,symbol=>load((growth.get(symbol)??profitability.get(symbol))!,symbol));
+ const issuers={...evidence.issuers},growthFilings={...evidence.growthFilings},profitabilityFilings={...evidence.profitabilityFilings};
  let changed=false;
- for(const [symbol,filing] of values){
-  const score=reportedGrowthScore(filing?.changePercent);
-  if(!filing||score===null)continue;
-  issuers[symbol]={...issuers[symbol],growth:score};growthFilings[symbol]=filing;changed=true;
+ for(const [symbol,result] of values){
+  const g=result?.growth,p=result?.profitability,growthScore=reportedGrowthScore(g?.changePercent),profit=profitabilityScore(p?.netMargin,p?.fcfMargin);
+  let row=issuers[symbol];
+  if(growth.has(symbol)&&g&&growthScore!==null){row={...row,growth:growthScore};growthFilings[symbol]=g;changed=true;}
+  if(profitability.has(symbol)&&p&&profit!==null){row={...row,profitability:profit};profitabilityFilings[symbol]=p;changed=true;}
+  issuers[symbol]=row;
  }
- return changed?{...evidence,issuers,growthFilings}:evidence;
+ return changed?{...evidence,issuers,growthFilings,profitabilityFilings}:evidence;
 }

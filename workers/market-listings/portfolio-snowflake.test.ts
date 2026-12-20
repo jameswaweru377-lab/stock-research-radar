@@ -37,3 +37,13 @@ it("reports the first concrete cached blocker without changing scores",()=>{
  expect(r([rows[0]],sparse).reasons?.X1).toEqual({value:"peers-insufficient",growth:"prior-sales-missing",profitability:"cash-flow-missing"});
  expect(r([rows[0]],file).reasons?.X1).toBeUndefined();
 });
+it("keeps the original nine-listing score, expanding only thin same-industry peer groups",()=>{
+ const extra=[make(10,60),make(11,70),make(12,80)];
+ const sparse=[rows[0],rows[1],rows[2],...Array.from({length:6},(_,i)=>make(i+20)),...extra];
+ const fullFile={...file,byTicker:{...file.byTicker,...Object.fromEntries(extra.map(r=>[r.symbol,facts(r.cik)]))}};
+ const crunch=(group:SnapshotSymbolRow[])=>buildPortfolioEvidence(meta,[rows[0]],new Map([["3572",group]]),fullFile,now).issuers.X1.value;
+ expect(crunch(sparse.slice(0,9))).toBeNull();
+ expect(crunch(sparse)).toBe(50);
+ expect(crunch([...rows,...Array.from({length:4},(_,i)=>make(i+20)),...extra])).toBe(50);
+ expect(crunch([...sparse.slice(0,9),...extra.map(r=>({...r,industry:{sic:"9999",description:"Other"}}))])).toBeNull();
+});
