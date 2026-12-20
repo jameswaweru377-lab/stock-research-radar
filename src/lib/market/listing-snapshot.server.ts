@@ -90,13 +90,13 @@ export async function readStrongSet(binding=serviceBinding()):Promise<string[]>{
  return (await strongFile(binding))?.symbols.filter(symbolOk)??[];
 }
 /** What the Home page needs from the strong-company file: falls over 2 days, 5 days and a month, and the last session's top five risers and fallers. Empty when not ready. */
-export async function readStrongSnapshot(binding=serviceBinding()):Promise<{windows:import("./strong-but-down").StrongWindowRow[];day:{up:import("./strong-but-down").StrongDayRow[];down:import("./strong-but-down").StrongDayRow[]}}>{
+export async function readStrongSnapshot(binding=serviceBinding()):Promise<{session:string|null;windows:import("./strong-but-down").StrongWindowRow[];day:{up:import("./strong-but-down").StrongDayRow[];down:import("./strong-but-down").StrongDayRow[]}}>{
  const file=await strongFile(binding),rows=file?.rows;
  const num=(x:unknown)=>typeof x==="number"&&Number.isFinite(x)?x:null;
  const windows=Array.isArray(rows)&&rows.length<=1000?rows.flatMap(r=>symbolOk(r?.symbol)&&typeof r.name==="string"&&(num(r.price)??0)>0&&(num(r.marketCap)??0)>0
   ?[{symbol:r.symbol,name:r.name.slice(0,80),price:r.price,marketCap:r.marketCap,swings:r.swings==="calm"||r.swings==="medium"||r.swings==="big"?r.swings:null,revenueGrowth:num(r.revenueGrowth),d2:num(r.d2),d5:num(r.d5),m1:num(r.m1)}]:[]):[];
  const side=(list:unknown)=>Array.isArray(list)?list.slice(0,5).flatMap(r=>symbolOk(r?.symbol)&&typeof r.name==="string"&&(num(r.price)??0)>0&&num(r.percentChange)!==null?[{symbol:r.symbol,name:r.name.slice(0,80),price:r.price,percentChange:r.percentChange}]:[]):[];
- return {windows,day:{up:side(file?.day?.up),down:side(file?.day?.down)}};
+ return {session:typeof file?.session==="string"?file.session:null,windows,day:{up:side(file?.day?.up),down:side(file?.day?.down)}};
 }
 
 /** Cheap, liquid stocks and their distance from the 1-year low, saved once per completed session. Null when not ready. */

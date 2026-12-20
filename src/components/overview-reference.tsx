@@ -33,6 +33,7 @@ import type { StudioSnapshot } from "../lib/studio/types";
 import type { PaperSummary, TopRanked } from "./studio-dashboard";
 import type { PaperMarketReading } from "./use-paper-session";
 import type { Portfolio } from "../lib/paper-portfolio";
+import { lastCompletedSipSession } from "../lib/studio/market-session";
 import styles from "./overview-reference.module.css";
 
 type Session = MarketListing["session"];
@@ -160,37 +161,54 @@ function ComingUp({ now, items: first, complete }: { now: Date; items: CalendarI
   </section>;
 }
 
-/** Top of the Strong but down list. A stock whose score is paused for a news check says so. */
-/** The five Strong companies that fell most and the five that rose most in the last full session, as stairs. */
-function StrongStairs({ day }: { day?: { up: StrongDayRow[]; down: StrongDayRow[] } }) {
+/** Use only the saved observation date, never the fetch time or the current date. */
+function strongSessionNote(session: string | null | undefined, now: Date) {
+  const expected = lastCompletedSipSession(now);
+  const stamp = session && /^\d{4}-\d{2}-\d{2}$/.test(session) ? new Date(session + "T12:00:00Z") : null;
+  const date = session && stamp && Number.isFinite(stamp.valueOf()) && stamp.toISOString().slice(0, 10) === session
+    && (!expected || session <= expected) ? session : null;
+  if (!date) return {date:null, text:"Session date unavailable. Results are not shown until the date can be verified."};
+  const label = sessionDateLabel(date);
+  if (!expected) return {date, text:"Close of " + label + ". Latest session could not be verified."};
+  if (date !== expected) return {date, text:"Showing older data. Close of " + label + ". Latest completed session: " + sessionDateLabel(expected) + "."};
+  return {date, text:"Close of " + label + "."};
+}
+
+/** The five strongest rises and falls from the session identified by the saved file. */
+export function StrongStairs({ day, session, now }: { day?: { up: StrongDayRow[]; down: StrongDayRow[] }; session?: string | null; now: Date }) {
   const router = useRouter();
-  if (!day || (!day.up.length && !day.down.length)) return null;
+  if (!day) return null;
+  const {date, text} = strongSessionNote(session, now);
   const asMovers = (list: StrongDayRow[]) => list.map(row => ({ symbol: row.symbol, name: row.name, exchange: "", price: row.price, change: 0, percentChange: row.percentChange, volume: 0, turnover: null, splitAdjusted: false }));
   return <section className="d-col" aria-labelledby="home-strong-stairs">
     <div className="d-between"><h2 id="home-strong-stairs" className="d-h2">Strong companies: who fell, who rose</h2><Link className="d-link" href="/ranked?view=down">Strong but down list</Link></div>
-    <MoverSides gainers={asMovers(day.up)} losers={asMovers(day.down)} hideWhy limit={5} titles={["Fell most", "Rose most"]} onSelect={symbol => router.push("/stocks/" + encodeURIComponent(symbol))}/>
-    <p className="d-note">Big, profitable companies (worth $10B or more, sales not shrinking), last full session. Something to research, not a signal to buy.</p>
+    <p className="d-note">{text}</p>
+    {date && (day.up.length > 0 || day.down.length > 0) && <MoverSides gainers={asMovers(day.up)} losers={asMovers(day.down)} hideWhy limit={5} titles={["Fell most", "Rose most"]} onSelect={symbol => router.push("/stocks/" + encodeURIComponent(symbol))}/>}
+    {date && !day.up.length && !day.down.length && <p className="d-note">No moves were available for this session.</p>}
+    <p className="d-note">Big, profitable companies (worth $10B or more, sales not shrinking) that were scored on Ranked.</p>
   </section>;
 }
 
-function StrongDown({ rows, windows, snapshot }: { rows: StrongButDownRow[]; windows: StrongWindowRow[]; snapshot: StudioSnapshot | null }) {
+function StrongDown({ rows, windows, snapshot, sessions, now }: { rows: StrongButDownRow[]; windows: StrongWindowRow[]; snapshot: StudioSnapshot | null; sessions?: {daily:string|null;high:string|null}; now:Date }) {
   const [view, setView] = useState<"high" | StrongWindowKey>("high");
   if (!rows.length && !windows.length) return null;
   const paused = new Set(snapshot?.companies.filter(item => item.status === "under-review").map(item => item.symbol) ?? []);
   const win = strongWindows.find(w => w.key === view);
+  const {date, text} = strongSessionNote(win ? sessions?.daily : sessions?.high, now);
   const items = win
     ? windowFalls(windows, win.key).map(r => ({ symbol: r.symbol, name: r.name, sector: undefined, drop: Math.round(-r[win.key]! * 100), reason: strongWindowReason(r, win.key) }))
     : rows.slice(0, 5).map(r => ({ symbol: r.symbol, name: r.name, sector: r.sector ?? undefined, drop: Math.round(-r.fromHigh * 100), reason: strongButDownReason(r) }));
   return <section className="d-col" aria-labelledby="home-strong-down">
-    <div className="d-between"><h2 id="home-strong-down" className="d-h2">Strong but down</h2>
+    <div className="d-between"><h2 id="home-strong-down" className="d-h2">{win ? "Strong companies that fell in the last " + win.label : "Strong but down"}</h2>
       <span><select className="control" aria-label="Measure the fall over" value={view} onChange={event => setView(event.target.value as "high" | StrongWindowKey)}>
         <option value="high">From 1-year high</option>{strongWindows.map(w => <option key={w.key} value={w.key}>Last {w.label}</option>)}
       </select> <Link className="d-link" href="/ranked?view=down">See the full list</Link></span></div>
-    {items.length ? <ul className={styles.fresh}>{items.map(row => <li key={row.symbol} data-kind={businessKind(row.symbol, row.sector)}><Link href={"/stocks/" + encodeURIComponent(row.symbol)}>
+    <p className="d-note">{text}</p>
+    {date && (items.length ? <ul className={styles.fresh}>{items.map(row => <li key={row.symbol} data-kind={businessKind(row.symbol, row.sector)}><Link href={"/stocks/" + encodeURIComponent(row.symbol)}>
       <span className={styles.freshTop}><CompanyLogo symbol={row.symbol} size={40}/><b>{shortCompanyName(row.name)}</b><strong className="d-down">−{row.drop}%</strong></span>
       <p>{row.reason}</p>
       {paused.has(row.symbol) && <small>News to check first: its score is paused</small>}</Link></li>)}</ul>
-      : <p className="d-note">{windows.length ? "No strong company has fallen " + Math.round(win!.minFall * 100) + "% or more in " + win!.label + "." : "This view is built after each trading day and is not ready yet."}</p>}
+       : <p className="d-note">{win ? "No strong company in this snapshot fell " + Math.round(win.minFall * 100) + "% or more over " + win.label + "." : "No strong company in this snapshot met the one-year-high rule."}</p>)}
     <p className="d-note">{win ? "Big, profitable companies (worth $10B or more, sales not shrinking) that fell at least " + Math.round(win.minFall * 100) + "% over " + win.label + ", measured to the last close. " : "Big, profitable companies trading well below their high of the past year. "}Something to research, not a signal to buy: a falling price can keep falling.</p>
   </section>;
 }
@@ -235,14 +253,14 @@ function PracticeTrades({ ledger }: { ledger?: Portfolio | null }) {
     <ul>{fills.slice(-5).reverse().map((event, i) => event.kind === "fill" && <li key={i}>{event.order.side === "buy" ? "Bought" : "Sold"} {event.order.quantity} {event.order.symbol} at {format(event.order.priceCents / 100)}, {nairobi(event.at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</li>)}</ul></details>;
 }
 
-export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, breadth, topRanked = [], strongDown = [], strongWindows: windows = [], strongDay, comingUp = [], comingUpComplete = true, initialTime }: { comingUp?: CalendarItem[]; comingUpComplete?: boolean; strongWindows?: StrongWindowRow[]; strongDay?: { up: StrongDayRow[]; down: StrongDayRow[] }; strongDown?: StrongButDownRow[]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; topRanked?: TopRanked[]; initialTime: number }) {
+export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, breadth, topRanked = [], strongDown = [], strongWindows: windows = [], strongDay, strongSessions, comingUp = [], comingUpComplete = true, initialTime }: { comingUp?: CalendarItem[]; comingUpComplete?: boolean; strongSessions?: {daily:string|null;high:string|null}; strongWindows?: StrongWindowRow[]; strongDay?: { up: StrongDayRow[]; down: StrongDayRow[] }; strongDown?: StrongButDownRow[]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; topRanked?: TopRanked[]; initialTime: number }) {
   const now = new Date(useSyncExternalStore(subscribe, clock, () => initialTime));
   return <div className="d-stack" data-overview-reference>
     <Hero now={now} spy={benchmarkClose} breadth={breadth}/>
-    <StrongStairs day={strongDay}/>
+    <StrongStairs day={strongDay} session={strongSessions?.daily} now={now}/>
     <Watchlist/>
     <Interesting/>
-    <StrongDown rows={strongDown} windows={windows} snapshot={snapshot}/>
+    <StrongDown rows={strongDown} windows={windows} snapshot={snapshot} sessions={strongSessions} now={now}/>
     <div className={styles.three}><div className="d-col"><Practice portfolio={portfolio} market={paperMarket} status={portfolioStatus} ledger={ledger}/><PracticeTrades ledger={ledger}/></div><ComingUp now={now} items={comingUp} complete={comingUpComplete}/><BestScores rows={topRanked}/></div>
     <div className={styles.two}>
       <section className="d-block" data-kind="tech" data-soft><TopStoryBody fallback={<p>No company headline right now. <Link className="d-link" href="/developments">See latest news</Link></p>}/></section>
