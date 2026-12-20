@@ -1,9 +1,9 @@
 {
  "New 52-week highs": {
-  "result": "Run on 2026-12-19. 2022–2025: 3,514 new highs, behind the average stock by about 0.1% a month (t −0.5, before costs). Since Jan 2026 (11 months, 1,004 new highs): behind the average stock by about 0.4% a month (t −0.6, before costs). The pass bar was not met, so there is no edge here.",
+  "result": "Run on 2026-12-20. 2022–2025: 3,514 new highs, behind the average stock by about 0.1% over 20 trading days (t −0.5, after costs). Since Jan 2026 (11 months, 1,004 new highs): behind the average stock by about 0.4% over 20 trading days (t −0.6, after costs). The pass bar was not met, so there is no edge here.",
   "verdict": "none",
   "sure": "No edge found (t −0.5 in test, −0.6 forward)",
   "next": "Weekly on Sunday; only new days are added.",
-  "recordedAt": "2026-12-19"
+  "recordedAt": "2026-12-20"
  }
 }
