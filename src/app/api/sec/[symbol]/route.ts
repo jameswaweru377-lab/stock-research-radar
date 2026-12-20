@@ -12,7 +12,7 @@ export async function GET(request: Request, context: { params: Promise<{ symbol:
   // falls back to SEC's own ticker file (cached six hours) instead of showing no key stats at all.
   const listing=overview?(await readListingSymbols([ticker]))?.rows[0]:undefined;
   const result = overview&&listing?.cik
-    ? await getSecResearchByAssociation({cik:listing.cik,symbol:ticker,name:listing.name,exchange:listing.exchange})
+    ? await getSecResearchByAssociation({cik:listing.cik,symbol:ticker,name:listing.name,exchange:listing.exchange},false,true)
     : await getSecResearch(ticker);
   if (result.status === "unavailable") return NextResponse.json(result, { status: 503 });
   if (result.status === "error") return NextResponse.json(result, { status: 502 });

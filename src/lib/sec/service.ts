@@ -74,12 +74,12 @@ async function researchByCik(client:ReturnType<typeof createSecClient>,cik:strin
 
 /** Only use trusted, normalized SEC directory associations. Verify CIK and listing against submissions.
  * Avoid an extra full ticker-file lookup for each issuer in the market-wide batch. */
-export async function getSecResearchByAssociation(row:SecListingAssociation,includeArchive=false):Promise<SecResearchResult>{
+export async function getSecResearchByAssociation(row:SecListingAssociation,includeArchive=false,includePhaseHistory=false):Promise<SecResearchResult>{
   const userAgent=process.env.SEC_USER_AGENT;
   if(!userAgent||!isSecUserAgentConfigured(userAgent))return {status:"unavailable",reason:"SEC contact details are not configured."};
   if(!/^\d{10}$/.test(row.cik)||row.cik==="0000000000"||!/^[A-Z][A-Z0-9.-]{0,9}$/.test(row.symbol))return {status:"error",reason:"Invalid SEC association."};
   try{
-    const result=await researchByCik(createSecClient(userAgent,cachedSecFetch),row.cik,row.symbol,row.name,includeArchive);
+    const result=await researchByCik(createSecClient(userAgent,cachedSecFetch),row.cik,row.symbol,row.name,includeArchive,includePhaseHistory);
     if(result.status==="ok"&&!result.identity?.listings.some(l=>l.symbol===row.symbol&&l.exchange.toUpperCase()===row.exchange.toUpperCase()))return {status:"error",reason:"SEC listing association did not match submissions."};
     return result;
   }catch{return {status:"error",reason:"SEC issuer evidence unavailable."};}
