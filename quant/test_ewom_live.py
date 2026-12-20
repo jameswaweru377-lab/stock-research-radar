@@ -72,5 +72,43 @@ class EwomLiveV2(unittest.TestCase):
         self.assertEqual(out["top10"]["right_direction"], 2)
 
 
+
+class EwomOfflineRepair(unittest.TestCase):
+    def test_repair_only_uses_no_credentials_and_writes_new_version(self):
+        import json
+        import os
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from quant.test_ranked_repair import raw_doc
+
+        with TemporaryDirectory() as tmp, patch.dict(os.environ, {}, clear=True):
+            directory = Path(tmp)
+            archive = directory / "archive.json"
+            archive.write_text(json.dumps(raw_doc()), encoding="utf-8")
+            frozen = directory / "ewom-latest.json"
+            frozen.write_text("frozen", encoding="utf-8")
+            target = directory / "repaired.json"
+            with patch("sys.argv", ["ewom_live", "--repair-only", str(archive), "--repair-out", str(target)]):
+                live.main()
+                with self.assertRaises(FileExistsError):
+                    live.main()
+            self.assertEqual(frozen.read_text(encoding="utf-8"), "frozen")
+            report = json.loads(target.read_text(encoding="utf-8"))
+            self.assertEqual(report["mode"], "synthetic")
+            self.assertEqual(report["strict"]["top20"]["periods"][0]["coverage"]["unknown"], 1)
+
+    def test_legacy_report_name_is_not_a_repaired_output(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        with TemporaryDirectory() as tmp:
+            target = Path(tmp) / "ewom-latest.json"
+            with patch("sys.argv", ["ewom_live", "--repair-only", "archive.json", "--repair-out", str(target)]):
+                with self.assertRaises(SystemExit):
+                    live.main()
+            self.assertFalse(target.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
