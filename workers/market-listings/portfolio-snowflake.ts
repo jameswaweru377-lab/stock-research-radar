@@ -1,20 +1,22 @@
 import {heldBack} from "../../src/lib/market/sec-data-check";
 import {pricedPerShare,screenFundamentals,type SecFundamentalsFile} from "../../src/lib/market/sec-fundamentals";
 import type {SnapshotMeta,SnapshotSymbolRow} from "../../src/lib/market/listing-snapshot";
-import {issuerSnowflake,type IssuerEvidence,type SnowflakeEvidence} from "../../src/lib/portfolio-snowflake";
+import {companyAxes,issuerSnowflake,type IssuerEvidence,type SnowflakeEvidence,type SnowflakeReason} from "../../src/lib/portfolio-snowflake";
 
 const day=86_400_000;
 const fresh=(at:number,now:number,maxDays:number)=>Number.isFinite(at)&&now-at>=0&&now-at<=day*maxDays;
 const issuerId=(row:SnapshotSymbolRow)=>!row.etf&&pricedPerShare(row.name)&&/^\d{10}$/.test(row.cik??"")&&row.cik!=="0000000000"?row.cik!:null;
+const positive=(n:number|null|undefined)=>typeof n==="number"&&Number.isFinite(n)&&n>0;
 
 export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[],byIndustry:ReadonlyMap<string,SnapshotSymbolRow[]>,file:SecFundamentalsFile|null,now=Date.now()):SnowflakeEvidence{
  const current=file&&fresh(Date.parse(file.fetchedAt),now,21)?file:null;
  const annualPeriod=current?.fiscalYear.match(/^CY(\d{4})$/)?.[1], balancePeriod=current?.balanceSheet.match(/^CY(\d{4})Q4I$/)?.[1];
  const annual=!!annualPeriod&&fresh(Date.parse(annualPeriod+"-12-31"),now,500);
  const balance=!!balancePeriod&&fresh(Date.parse(balancePeriod+"-12-31"),now,500);
+ const factRow=(symbol:string)=>current&&Object.hasOwn(current.byTicker,symbol)?current.byTicker[symbol]:null;
  const data=(row:SnapshotSymbolRow)=>{
-  const f=current&&Object.hasOwn(current.byTicker,row.symbol)?current.byTicker[row.symbol]:null;
-  // Never attach today’s issuer identifier to an older ticker-only fact row.
+  const f=factRow(row.symbol);
+  // Never attach today's issuer identifier to an older ticker-only fact row.
   return f&&issuerId(row)===f.cik&&!heldBack(current?.checks?.[row.symbol])?f:null;
  };
  const pe=(row:SnapshotSymbolRow)=>{
@@ -22,22 +24,53 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
   return f&&annual&&row.session?.date===meta.session?screenFundamentals(f,current!.fiscalYear,row.session.close,null,row.name)?.pe??null:null;
  };
  const issuers:Record<string,IssuerEvidence>={};
+ const reasons:NonNullable<SnowflakeEvidence["reasons"]>={};
  for(const row of rows){
   const issuer=issuerId(row);
-  if(!issuer)continue;
+  if(!issuer){
+   const reason:SnowflakeReason=row.etf?"fund":!pricedPerShare(row.name)?"share-class-unsupported":"issuer-unverified";
+   reasons[row.symbol]={value:reason,growth:reason,profitability:reason,health:reason,diversification:reason};
+   continue;
+  }
   const f=data(row),sic=row.industry?.sic??null;
   const s=f?screenFundamentals(f,current!.fiscalYear,null):null;
   const symbols=new Set([issuer]);
   const peerPes:number[]=[];
-  if(f&&annual&&sic&&pe(row)!==null) for(const candidate of byIndustry.get(sic)??[]){
+  const focalPe=pe(row);
+  if(f&&annual&&sic&&focalPe!==null) for(const candidate of byIndustry.get(sic)??[]){
    const id=issuerId(candidate),multiple=pe(candidate);
    if(candidate.industry?.sic!==sic||id===null||symbols.has(id)||multiple===null)continue;
    symbols.add(id);peerPes.push(multiple);
   }
   const liabilities=f?.liabilities,assets=f?.assets;
-  issuers[row.symbol]={issuer,...issuerSnowflake({annual,balance,pe:pe(row),peerPes,sic,
+  const facts={annual,balance,pe:focalPe,peerPes,sic,
    revenueGrowth:s?.revenueGrowth??null,netMargin:s?.netMargin??null,fcfMargin:s?.fcfMargin??null,
-   liabilitiesToAssets:typeof liabilities==="number"&&typeof assets==="number"&&assets>0?liabilities/assets:null,currentRatio:s?.currentRatio??null})};
+   liabilitiesToAssets:typeof liabilities==="number"&&typeof assets==="number"&&assets>0?liabilities/assets:null,currentRatio:s?.currentRatio??null};
+  const scores=issuerSnowflake(facts);
+  issuers[row.symbol]={issuer,...scores};
+  const cached=factRow(row.symbol);
+  const recordReason:SnowflakeReason|null=!file?"cache-missing":!current?"cache-stale":!cached?"fact-row-missing":
+   !cached.cik?"cache-issuer-missing":cached.cik!==issuer?"issuer-mismatch":heldBack(current.checks?.[row.symbol])?"fact-quality-hold":null;
+  const missing:NonNullable<SnowflakeEvidence["reasons"]>[string]={};
+  for(const axis of companyAxes){
+   if(scores[axis]!==null)continue;
+   if(recordReason){missing[axis]=recordReason;continue;}
+   if(axis!=="health"&&!annual){missing[axis]="annual-stale";continue;}
+   if(axis==="value"){
+    missing.value=row.session?.date!==meta.session||!positive(row.session.close)?"close-missing":
+     f?.otherClass||!positive(f?.dilutedShares)?"shares-incompatible":
+     !positive(f?.netIncome)?"positive-earnings-missing":focalPe===null?"pe-incompatible":!sic?"industry-unverified":"peers-insufficient";
+   }else if(axis==="growth"){
+    missing.growth=f?.revenue==null||!Number.isFinite(f.revenue)?"sales-missing":"prior-sales-missing";
+   }else if(axis==="profitability"){
+    missing.profitability=!positive(f?.revenue)?"sales-missing":facts.netMargin===null?"profit-missing":"cash-flow-missing";
+   }else{
+    missing.health=!balance?"balance-stale":!sic||!/^\d{4}$/.test(sic)?"industry-unverified":
+     Number(sic)>=6000&&Number(sic)<=6799?"health-incompatible":
+     facts.liabilitiesToAssets===null||!Number.isFinite(facts.liabilitiesToAssets)||facts.liabilitiesToAssets<0?"balance-missing":"liquidity-missing";
+   }
+  }
+  if(Object.keys(missing).length)reasons[row.symbol]=missing;
  }
- return {session:meta.session,generatedAt:meta.generatedAt,source:"Radar cached listings and SEC EDGAR XBRL frames",fiscalYear:annual?current!.fiscalYear:null,balanceSheet:balance?current!.balanceSheet:null,fundamentalsFetchedAt:current?.fetchedAt??null,issuers};
+ return {session:meta.session,generatedAt:meta.generatedAt,source:"Radar cached listings and SEC EDGAR XBRL frames",fiscalYear:annual?current!.fiscalYear:null,balanceSheet:balance?current!.balanceSheet:null,fundamentalsFetchedAt:current?.fetchedAt??null,issuers,reasons};
 }
