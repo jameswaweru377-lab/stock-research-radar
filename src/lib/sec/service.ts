@@ -1,3 +1,4 @@
+import {annualFilingGrowth,type AnnualFilingGrowth} from "./annual-growth";
 import { normalizeOwnershipDisclosures, type OwnershipDisclosureEvidence } from "./ownership-disclosures";
 import { assessAccountingQuality, type AccountingQualityEvidence } from "./accounting-quality";
 import { normalizeIssuerEvents, assessShareCounts, type IssuerEventEvidence, type ShareCountEvidence } from "./events";
@@ -26,6 +27,15 @@ export type SecResearchResult =
 const cachedSecFetch: typeof fetch = (input, init) => fetch(input, {
   ...init, cache: "force-cache", next: { revalidate: 21600 },
 });
+
+/** Bounded callers can reuse the normal SEC limiter and six-hour public-facts cache. */
+export async function getSecAnnualFilingGrowth(cik:string,symbol:string):Promise<AnnualFilingGrowth|null>{
+ const agent=process.env.SEC_USER_AGENT;
+ if(!agent||!isSecUserAgentConfigured(agent)||!/^\d{10}$/.test(cik)||cik==="0000000000"||!/^[A-Z][A-Z0-9.-]{0,9}$/.test(symbol))return null;
+ const client=createSecClient(agent,cachedSecFetch);
+ const [facts,submissions]=await Promise.all([client.getCompanyFacts(cik),client.getSubmissions(cik)]);
+ return annualFilingGrowth(facts,submissions,cik,symbol,Date.now());
+}
 
 export async function getSecResearch(symbol: string): Promise<SecResearchResult> {
   const userAgent = process.env.SEC_USER_AGENT;
