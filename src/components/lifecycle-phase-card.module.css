@@ -1,15 +1,28 @@
-.chart { position: relative; margin-top: .5rem; }
-.chart svg { display: block; width: 100%; height: auto; min-height: 220px; }
+.chart {
+  --lc-revenue: #0f8a7e; --lc-loss: #c2620a; --lc-profit: var(--green); --lc-returned: #7c3aed; --lc-decline: var(--terracotta);
+  position: relative; margin-top: .5rem;
+}
+:global(:root[data-theme="dark"]) .chart { --lc-revenue: #2dd4bf; --lc-loss: #f5a524; --lc-returned: #c084fc; }
+.chart svg { display: block; width: 100%; height: auto; min-height: 230px; }
 .column { fill: transparent; }
 .current { fill: var(--accent-tint); }
 .divider { stroke: var(--line); stroke-width: 1; }
-.zero { stroke: var(--sub); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.zero { stroke: var(--sub); stroke-width: 1.5; }
 .phase { fill: var(--sub); font-size: 19px; font-weight: 600; }
 .phaseCurrent { fill: var(--ink); font-size: 19px; font-weight: 800; }
-.label { fill: var(--sub); font-size: 16px; }
-.revenue { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: round; }
-.profit { fill: none; stroke: var(--green); stroke-width: 5; stroke-linecap: round; }
-.returned { fill: none; stroke: var(--gold-ink); stroke-width: 5; stroke-linecap: round; }
+.label { fill: var(--sub); font-size: 16px; font-weight: 600; }
+.revenue { fill: none; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 1 11; stroke: var(--lc-revenue); }
+.losses { fill: none; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 1 11; stroke: var(--lc-loss); }
+.profit { fill: none; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 1 11; stroke: var(--lc-profit); }
+.returned { fill: none; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 1 11; stroke: var(--lc-returned); }
+.decline { fill: none; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 1 11; stroke: var(--lc-decline); }
+.pointer { fill: none; stroke: var(--ink); stroke-width: 2.5; }
+.revenueText { font-size: 16px; font-weight: 700; fill: var(--lc-revenue); }
+.profitText { font-size: 16px; font-weight: 700; fill: var(--lc-profit); }
+.lossText { font-size: 16px; font-weight: 700; fill: var(--lc-loss); }
+.returnedText { font-size: 16px; font-weight: 700; fill: var(--lc-returned); }
+.head_decline { fill: var(--lc-decline); }
+.head_label { fill: var(--ink); }
 .marks { display: grid; grid-template-columns: repeat(5, 1fr); margin-top: .5rem; min-height: 2.5rem; }
 .badge { display: flex; flex-direction: column; align-items: center; gap: .25rem; text-align: center; font-weight: 700; }
 .early { font-size: .75rem; font-weight: 500; color: var(--sub); }
