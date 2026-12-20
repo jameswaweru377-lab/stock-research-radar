@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { unavailableCalendar, type EarningsCalendar, type EarningsRow } from "./earnings";
-import { calendarItems, comingUp, comingUpFromCalendar, type CalendarItem } from "./items";
+import { calendarItems, comingUp, comingUpFromCalendar, newYorkDay, type CalendarItem } from "./items";
 
 const now = new Date("2026-12-19T11:00:00Z");
 const row = (symbol: string, reportDate: string, quarter?: number): EarningsRow => ({ symbol, name: symbol + " Inc.", reportDate, fiscalDateEnding: null, status: "expected", quarter });
@@ -39,4 +39,10 @@ describe("Coming up follows the Calendar", () => {
     const cal = calendar([row("WS", "2026-12-23", 2)]), all = calendarItems(cal, { query: "", horizon: "all", page: 1 }, now);
     for (const item of comingUpFromCalendar(cal, now)) expect(all).toContainEqual(item);
   });
+});
+
+it("uses ISO New York dates across UTC midnight and daylight saving changes",()=>{
+  expect(newYorkDay(new Date("2026-12-20T04:59:59Z"))).toBe("2026-12-19");
+  expect(newYorkDay(new Date("2026-12-20T05:00:00Z"))).toBe("2026-12-20");
+  expect(newYorkDay(new Date("2027-07-02T04:00:00Z"))).toBe("2027-07-02");
 });

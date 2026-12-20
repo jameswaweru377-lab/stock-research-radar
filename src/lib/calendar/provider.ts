@@ -73,28 +73,47 @@ export const finnhubCalendarKey = (env: Env): string | null => {
 /** A company whose own sales estimate is $3B or more for the quarter counts as big enough to follow. */
 const bigSales = (value: unknown) => typeof value === "number" && value >= 3e9;
 const hours: Record<string, string> = { bmo: "before the open", amc: "after the close", dmh: "during trading" };
-/** Finnhub's market-wide earnings calendar for the next three months, kept to the symbols we care about (research list, strong companies, daily pool). One request per day. */
-export async function fetchFinnhubEarnings(env: Env, fetcher: Fetcher, now: Date, wanted: ReadonlySet<string>): Promise<EarningsCalendar> {
+/** Finnhub calendar: bounded date slices with one shared permit per actual request. */
+export async function fetchFinnhubEarnings(env: Env, fetcher: Fetcher, now: Date, wanted: ReadonlySet<string>, reserve: () => Promise<boolean> = () => reserveFreeProvider("finnhub")): Promise<EarningsCalendar> {
   const key = finnhubCalendarKey(env);
   if (!key) return unavailableCalendar(DISABLED_REASON);
   try {
     const window = calendarWindow(now), day = 86_400_000, start = Date.parse(window.start + "T00:00:00Z"), end = Date.parse(window.end + "T00:00:00Z");
-    // Finnhub answers at most 1,500 rows a request, so ask for 3 days at a time (about 30 requests, once a day).
+    // Start with one week per request; if a result reaches the provider row cap,
+    // split that range instead of presenting truncated dates as complete.
     const slices: [string, string][] = [];
-    for (let from = start; from <= end; from += 3 * day) slices.push([new Date(from).toISOString().slice(0, 10), new Date(Math.min(end, from + 2 * day)).toISOString().slice(0, 10)]);
-    const all: unknown[] = []; let failed = 0;
-    for (let i = 0; i < slices.length; i += 5) await Promise.all(slices.slice(i, i + 5).map(async ([from, to]) => {
-      try {
-        const url = new URL("https://finnhub.io/api/v1/calendar/earnings");
-        url.searchParams.set("from", from); url.searchParams.set("to", to); url.searchParams.set("international", "false");
-        const response = await fetcher(url.toString(), { headers: { Accept: "application/json", "X-Finnhub-Token": key }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(10_000) });
-        if (!response.ok) throw Error("status " + response.status);
-        const raw = await response.json() as { earningsCalendar?: unknown };
-        if (!Array.isArray(raw.earningsCalendar) || raw.earningsCalendar.length > 5_000) throw Error("shape");
-        all.push(...raw.earningsCalendar);
-      } catch { failed++; }
-    }));
-    if (failed === slices.length) throw Error("Finnhub did not answer.");
+    const dayString=(ms:number)=>new Date(ms).toISOString().slice(0,10);
+    for (let from = start; from <= end; from += 7 * day) slices.push([dayString(from), dayString(Math.min(end, from + 6 * day))]);
+    const all: unknown[] = []; let failed = 0, succeeded = 0, attempted = 0, quotaBlocked = false;
+    const queue = [...slices], deadline=Date.now()+10_000;
+    while(queue.length && attempted<18 && !quotaBlocked && Date.now()<deadline){
+      const batch=queue.splice(0,Math.min(3,18-attempted));
+      attempted+=batch.length;
+      await Promise.all(batch.map(async ([from,to])=>{
+        try {
+          // Do not issue a provider request on a refused or failed permit.
+          if(!await reserve().catch(()=>false)){quotaBlocked=true;failed++;return;}
+          const remaining=deadline-Date.now();
+          if(remaining<=0){failed++;return;}
+          const url = new URL("https://finnhub.io/api/v1/calendar/earnings");
+          url.searchParams.set("from", from); url.searchParams.set("to", to); url.searchParams.set("international", "false");
+          const response = await fetcher(url.toString(), { headers: { Accept: "application/json", "X-Finnhub-Token": key }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(Math.min(8_000,remaining)) });
+          if(response.status===429){quotaBlocked=true;failed++;await response.body?.cancel().catch(()=>{});return;}
+          if (!response.ok) throw Error("provider response");
+          const raw = await response.json() as { earningsCalendar?: unknown };
+          if (!Array.isArray(raw.earningsCalendar) || raw.earningsCalendar.length > 5_000) throw Error("shape");
+          if(raw.earningsCalendar.length>=1500){
+            const a=Date.parse(from+"T00:00:00Z"),b=Date.parse(to+"T00:00:00Z");
+            if(a<b){const middle=a+Math.floor((b-a)/day/2)*day;queue.push([from,dayString(middle)],[dayString(middle+day),to]);return;}
+            // Keep the known rows but report that even a single day was truncated.
+            failed++;
+          }
+          all.push(...raw.earningsCalendar);succeeded++;
+        }catch{failed++;}
+      }));
+    }
+    failed+=queue.length;
+    if(!succeeded)return unavailableCalendar(quotaBlocked?"The shared Finnhub request limit is currently unavailable. Company dates will be checked again after the cooldown.":FINNHUB_REASON);
     const raw = { earningsCalendar: all };
     const seen = new Set<string>(), rows: EarningsRow[] = [];
     for (const r of raw.earningsCalendar as Record<string, unknown>[]) {
@@ -104,42 +123,50 @@ export async function fetchFinnhubEarnings(env: Env, fetcher: Fetcher, now: Date
       const quarter = Number.isInteger(r.quarter) && (r.quarter as number) >= 1 && (r.quarter as number) <= 4 ? (r.quarter as number) : undefined;
       rows.push({ symbol, name: symbol, reportDate: date, fiscalDateEnding: null, status: "expected", quarter, timing: typeof r.hour === "string" ? hours[r.hour] : undefined });
     }
-    return { source: "Finnhub Earnings Calendar", sourceUrl: "https://finnhub.io/docs/api/earnings-calendar", sourceKind: "provider estimates", status: failed ? "partial" : "ok", reason: (failed ? failed + " of " + slices.length + " date ranges could not be loaded, so some dates may be missing. " : "") + "Dates are provider estimates until the company confirms them. Covers our research list, strong companies, the daily discovery group and companies expecting $3B or more in quarterly sales.",
+    return { source: "Finnhub Earnings Calendar", sourceUrl: "https://finnhub.io/docs/api/earnings-calendar", sourceKind: "provider estimates", status: failed ? "partial" : "ok", reason: (failed ? failed + " date ranges could not be fully loaded, so some dates may be missing. " : "") + "Dates are provider estimates until the company confirms them. Covers our research list, strong companies, the daily discovery group and companies expecting $3B or more in quarterly sales.",
       retrievedAt: now.toISOString(), window, rows, coverage: { sourceRows: raw.earningsCalendar.length, validatedRows: rows.length, rejectedRows: 0, duplicateRows: 0, researchRows: rows.length } };
   } catch (error) { return unavailableCalendar(FINNHUB_REASON + (error instanceof Error && /^Finnhub /.test(error.message) ? " " + error.message : "")); }
 }
 
+export const CALENDAR_RETRY_MS=15*60_000;
 export function createDailyCalendarService(load: (day: string) => Promise<EarningsCalendar>) {
-  let warm: { day: string; promise: Promise<EarningsCalendar> } | null = null;
+  let warm: { day: string; retryAt:number; promise: Promise<EarningsCalendar> } | null = null;
   return (now = new Date()): Promise<EarningsCalendar> => {
     const day = now.toISOString().slice(0, 10);
-    if (warm?.day === day) return warm.promise;
-    const promise = Promise.resolve().then(() => load(day)).catch(() => unavailableCalendar(FETCH_REASON));
-    warm = { day, promise };
-    return promise;
+    if (warm?.day === day && now.getTime() < warm.retryAt) return warm.promise;
+    const entry={day,retryAt:Infinity,promise:Promise.resolve(unavailableCalendar(FETCH_REASON))};
+    entry.promise=Promise.resolve().then(() => load(day)).catch(() => unavailableCalendar(FETCH_REASON)).then(result=>{
+      if(result.status==="unavailable")entry.retryAt=now.getTime()+CALENDAR_RETRY_MS;
+      return result;
+    });
+    warm=entry;
+    return entry.promise;
   };
 }
 
-// Shared Next Data Cache keyed by UTC day; only normalized research-list rows
-// and safe status data are persisted, never the raw response or credentials.
-// No retry per warm instance within the same day even when unavailable. A cold
-// multi-instance miss may race; this cache is not a distributed atomic quota gate.
+// Cache a successful normalized snapshot for the UTC day. A transient failure
+// must not poison the distributed daily cache, nor trigger requests on every click.
+class CalendarUnavailable extends Error {
+  constructor(readonly calendar:EarningsCalendar){super("Calendar temporarily unavailable");}
+}
 const daily = createDailyCalendarService(async day => {
   const load = async () => {
-    if(!await reserveFreeProvider("finnhub"))return unavailableCalendar("The shared free quota is unavailable.");
     const {getDailyResearchPool}=await import("../studio/daily-research.server");
     const {readStrongSet}=await import("../market/listing-snapshot.server");
     const [pool,strong]=await Promise.all([getDailyResearchPool(),readStrongSet().catch(()=>[] as string[])]);
-    return fetchFinnhubEarnings(process.env,fetch,new Date(),new Set([...researchSymbols,...pool.candidates.map(c=>c.symbol),...strong]));
+    const result=await fetchFinnhubEarnings(process.env,fetch,new Date(),new Set([...researchSymbols,...pool.candidates.map(c=>c.symbol),...strong]));
+    if(result.status==="unavailable")throw new CalendarUnavailable(result);
+    return result;
   };
-  return process.env.NODE_ENV === "test" ? load() :
-    unstable_cache(load, ["radar-earnings-calendar-v5", day], { revalidate: 86_400 })();
+  try{
+    return await (process.env.NODE_ENV === "test" ? load() :
+      unstable_cache(load, ["radar-earnings-calendar-v6", day], { revalidate: 86_400 })());
+  }catch(error){return error instanceof CalendarUnavailable?error.calendar:unavailableCalendar(FETCH_REASON);}
 });
 export async function getEarningsCalendar(): Promise<EarningsCalendar> {
   if (!finnhubCalendarKey(process.env)) return unavailableCalendar(DISABLED_REASON);
   const now = new Date();
   const result = await daily(now);
-  // Never show stale cached data as today's feed.
   if (result.retrievedAt && result.retrievedAt.slice(0, 10) !== new Date().toISOString().slice(0, 10))
     return unavailableCalendar("The calendar snapshot is not from the current UTC day. No report dates were inferred.");
   return result;

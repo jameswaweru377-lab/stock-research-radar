@@ -14,6 +14,11 @@ describe("earnings calendar presentation", () => {
     expect(markup).not.toContain("Provider expected earnings");
   });
 
+  it("discloses partial company coverage without hiding known dates",()=>{
+    const calendar={...normalizeEarningsCalendar(csv,now.toISOString()),status:"partial" as const,reason:"Some dates could not be loaded."};
+    const markup=renderToStaticMarkup(<EarningsCalendarPanel calendar={calendar} filter={filter} now={now}/>);
+    expect(markup).toContain("Some dates could not be loaded");expect(markup).toContain('href="/stocks/ANF"');
+  });
   it("still renders when the provider is unavailable", () => {
     const markup = renderToStaticMarkup(<EarningsCalendarPanel calendar={unavailableCalendar("Not enabled")} filter={filter} now={now} />);
     expect(markup).toContain("Upcoming IPOs");

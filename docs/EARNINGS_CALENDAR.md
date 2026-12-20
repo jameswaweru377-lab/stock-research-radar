@@ -33,3 +33,7 @@ Do not create a paid account, activate a trial, add billing, expose credentials 
 - Past expected dates are hidden on access. A returned snapshot with a prior-day timestamp is rejected. No global claims about expected earnings can be inferred from missing coverage.
 
 Test locally with `npm test -- src/lib/calendar src/components/earnings-calendar.test.tsx src/app/api/calendar/route.test.ts`. Tests use local fictional CSV fixtures and mocked transport only.
+
+## Active Finnhub calendar (December 2026)
+
+The live calendar currently uses the authorized Finnhub earnings-calendar integration, not the legacy Alpha Vantage CSV loader above. Each bounded request reserves the existing shared Finnhub quota before sending. Seven-day ranges are split if the provider cap is reached, with at most 18 requests per refresh and a ten-second provider deadline. A quota refusal or rate limit stops further batches. Partial coverage is labeled on the Calendar; official dated events and holidays remain visible. Successful or partial snapshots are cached for the UTC day. Unavailable responses are not committed to the shared daily cache; a warm instance coalesces requests and waits 15 minutes before checking again. A cold instance may recheck the shared quota, but cannot send a provider request without its permit. No limits are raised and no new API entitlement is activated.

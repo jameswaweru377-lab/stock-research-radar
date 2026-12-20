@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fetchEarningsCalendar, createDailyCalendarService } from "./provider";
+import { fetchEarningsCalendar, createDailyCalendarService, CALENDAR_RETRY_MS } from "./provider";
 vi.mock("server-only", () => ({}));
 
 const now = new Date("2026-11-29T15:00:00Z");
@@ -47,7 +47,7 @@ describe("optional earnings provider", () => {
     }
   });
 
-  it("coalesces same-day requests and caches errors instead of retrying on user access", async () => {
+  it("coalesces concurrent requests and cools down temporary failures before recovery", async () => {
     const load = vi.fn(async (day: string) => {
       expect(day).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       return fetchEarningsCalendar(env, vi.fn(async () => new Response("rate limit", { status: 429 })), now);
@@ -57,8 +57,14 @@ describe("optional earnings provider", () => {
     expect(first).toEqual(second);
     expect((await service(now)).status).toBe("unavailable");
     expect(load).toHaveBeenCalledTimes(1);
-    await service(new Date("2026-11-30T15:00:00Z"));
+    await service(new Date(now.getTime()+CALENDAR_RETRY_MS-1));
+    expect(load).toHaveBeenCalledTimes(1);
+    load.mockResolvedValueOnce(await fetchEarningsCalendar(env,vi.fn(async()=>success()),now));
+    expect((await service(new Date(now.getTime()+CALENDAR_RETRY_MS))).status).toBe("ok");
+    await service(new Date(now.getTime()+CALENDAR_RETRY_MS*2));
     expect(load).toHaveBeenCalledTimes(2);
+    await service(new Date("2026-11-30T15:00:00Z"));
+    expect(load).toHaveBeenCalledTimes(3);
   });
 });
 
