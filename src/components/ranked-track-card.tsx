@@ -11,7 +11,7 @@ export function RankedTrackCard({view}:{view:RankedTrackView|null}){
  const {track,totals}=view,cur=track.current,mtd=cur.mtd,strict=!!track.industryPolicyFrom;
  const matched=totals.matchedPeriods??totals.periods;
  return <section className="ranked-track" aria-label="Live track record" title={track.method}>
-  <h2 className="d-h2">How the top 20 is doing</h2><p>A practice portfolio of up to 20 companies since {day(track.startedAt)}, after trading costs. These are results as they happen, not a test.</p>
+  <h2 className="d-h2">How the top 20 is doing</h2><p>A practice portfolio of up to 20 companies since {day(track.startedAt)}, after trading costs. This simulation uses the ranking-date close, which can precede publication. It does not report returns available from trading after publication.</p>
   {track.industryPolicyFrom&&<p className="d-note">From {day(track.industryPolicyFrom)}, holdings are capped at three per known industry. Earlier periods retain the previous rules.</p>}
   <div className="ranked-track-grid">
    <div><span className="muted text-xs">This month (since {day(cur.asof)}{mtd.asOf?" to "+day(mtd.asOf):""})</span><strong><Pct v={mtd.net} unavailable={strict&&mtd.asOf!==null}/></strong><span className="text-xs">S&amp;P 500 <Pct v={mtd.spy} unavailable={strict&&mtd.asOf!==null}/></span></div>

@@ -47,6 +47,10 @@ export function chooseIndustryHoldings(order:readonly string[],held:readonly str
 }
 
 export type Holding={symbol:string;base:number|null};
+type MarkSet={closes:Record<string,number|null|undefined>;spy:number|null};
+function alignedHoldings(holdings:readonly Holding[],starts?:MarkSet){
+ return starts?holdings.map(h=>({...h,base:starts.closes[h.symbol]??null})):holdings;
+}
 export type TrackPeriod={from:string;to:string;holdings:string[];bought:string[];sold:string[];cost:number;gross:number|null;net:number|null;spy:number|null;
  /** Per holding: return over the period (null = no price; only legacy baskets count this as 0). */ returns:Record<string,number|null>};
 export type TrackFile={version:1;startedAt:string;method:string;industryPolicyFrom?:string;
@@ -90,11 +94,11 @@ export function periodReturns(holdings:readonly Holding[],closes:Record<string,n
 
 /** A new ranking arrived: close the current period at its date and open the next one with the buffer rule. */
 export function rollTrack(track:TrackFile,asof:string,order:readonly string[],closesAtAsof:Record<string,number|null|undefined>,spyAtAsof:number|null,
- dollars:Record<string,number|null|undefined>,now:string,selection?:IndustrySelection,nextMarks?:{closes:Record<string,number|null|undefined>;spy:number|null}):TrackFile{
+ dollars:Record<string,number|null|undefined>,now:string,selection?:IndustrySelection,nextMarks?:MarkSet,periodStarts?:MarkSet):TrackFile{
  if(asof<=track.current.asof)return track;
- const cur=track.current,{returns,gross}=periodReturns(cur.holdings,closesAtAsof,!!track.industryPolicyFrom);
+ const cur=track.current,{returns,gross}=periodReturns(alignedHoldings(cur.holdings,periodStarts),closesAtAsof,!!track.industryPolicyFrom);
  const net=gross===null?null:(1+gross)*(1-cur.cost)-1;
- const spy=change(cur.spyBase,spyAtAsof,!!track.industryPolicyFrom);
+ const spy=change(periodStarts?periodStarts.spy:cur.spyBase,spyAtAsof,!!track.industryPolicyFrom);
  const period:TrackPeriod={from:cur.asof,to:asof,holdings:cur.holdings.map(h=>h.symbol),bought:cur.bought,sold:cur.sold,cost:cur.cost,gross,net,spy,returns};
  const prev=cur.holdings.map(h=>h.symbol),next=selection?chooseIndustryHoldings(order,prev,selection):chooseHoldings(order,prev);
  const {sold,bought,cost}=rebalanceCost(prev,next,dollars);
@@ -103,10 +107,10 @@ export function rollTrack(track:TrackFile,asof:string,order:readonly string[],cl
 }
 
 /** Month to date from the latest closes. */
-export function withMonthToDate(track:TrackFile,latest:Record<string,number|null|undefined>,spyLatest:number|null,asOf:string):TrackFile{
- const cur=track.current,{returns,gross}=periodReturns(cur.holdings,latest,!!track.industryPolicyFrom);
+export function withMonthToDate(track:TrackFile,latest:Record<string,number|null|undefined>,spyLatest:number|null,asOf:string,periodStarts?:MarkSet):TrackFile{
+ const cur=track.current,{returns,gross}=periodReturns(alignedHoldings(cur.holdings,periodStarts),latest,!!track.industryPolicyFrom);
  const priced=Object.values(returns).filter(v=>v!==null).length;
- return {...track,current:{...cur,mtd:{asOf,gross,net:gross===null?null:(1+gross)*(1-cur.cost)-1,spy:change(cur.spyBase,spyLatest,!!track.industryPolicyFrom),priced}}};
+ return {...track,current:{...cur,mtd:{asOf,gross,net:gross===null?null:(1+gross)*(1-cur.cost)-1,spy:change(periodStarts?periodStarts.spy:cur.spyBase,spyLatest,!!track.industryPolicyFrom),priced}}};
 }
 
 /** Totals across closed periods plus the month to date: compounded portfolio and SPY. */

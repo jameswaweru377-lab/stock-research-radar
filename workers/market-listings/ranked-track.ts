@@ -19,18 +19,25 @@ async function readJson<T>(bucket:SnapshotBucket,k:string):Promise<{value:T;etag
 export async function readTrack(bucket:SnapshotBucket){const r=await readJson<TrackFile>(bucket,key).catch(()=>null);return r?.value??null;}
 
 /** Close on or before a day, and the average traded value over the 20 sessions up to it. */
-async function pricesAt(env:Env,symbols:string[],asof:string,fetcher:typeof fetch){
- const closes:Record<string,number|null>={},exact:Record<string,number|null>={},dollars:Record<string,number|null>={};
- await dailyBars(env,symbols,shift(asof,-45),asof,fetcher,bars=>{for(const [s,rows] of bars){
+async function pricesAt(env:Env,symbols:string[],asof:string,fetcher:typeof fetch,baseDay?:string){
+ const closes:Record<string,number|null>={},exact:Record<string,number|null>={},starts:Record<string,number|null>={},dollars:Record<string,number|null>={};
+ const liquidityFrom=shift(asof,-45),from=baseDay&&baseDay<liquidityFrom?baseDay:liquidityFrom;
+ // Request both dates for each symbol together: Alpaca can revise older closes after a split.
+ await dailyBars(env,symbols,from,asof,fetcher,bars=>{for(const [s,rows] of bars){
+  if(baseDay)starts[s]=rows.find(b=>b.t.slice(0,10)===baseDay)?.c??null;
   const upTo=rows.filter(b=>b.t.slice(0,10)<=asof);const last=upTo.at(-1);closes[s]=last?.c??null;exact[s]=last?.t.slice(0,10)===asof?last.c:null;
   const recent=upTo.slice(-20);dollars[s]=recent.length?recent.reduce((a,b)=>a+b.c*b.v,0)/recent.length:null;}});
- return {closes,exact,dollars};
+ return {closes,exact,starts,dollars};
 }
-async function latestClose(env:Env,symbol:string,from:string,to:string,fetcher:typeof fetch,strict:boolean){
- let c:number|null=null;await dailyBars(env,[symbol],from,to,fetcher,bars=>{
-  const rows=bars.get(symbol),last=rows?.at(-1);
-  if(last&&(!strict||last.t.slice(0,10)===to))c=last.c;
- });return c;
+async function spyPair(env:Env,from:string,to:string,fetcher:typeof fetch,strict:boolean){
+ let base:number|null=null,last:number|null=null;
+ await dailyBars(env,["SPY"],from,to,fetcher,bars=>{
+  const rows=bars.get("SPY");
+  if(strict){
+   base=rows?.find(b=>b.t.slice(0,10)===from)?.c??null;
+   last=rows?.find(b=>b.t.slice(0,10)===to)?.c??null;
+  }else last=rows?.at(-1)?.c??null;
+ });return {base,last};
 }
 
 export async function refreshTrack(env:Env,bucket:SnapshotBucket,now:Date,fetcher:typeof fetch=fetch){
@@ -51,21 +58,25 @@ export async function refreshTrack(env:Env,bucket:SnapshotBucket,now:Date,fetche
   const prev=track.current.holdings.map(h=>h.symbol);
   const next=chooseIndustryHoldings(order,prev,selection);
   const symbols=[...new Set([...prev,...next,"SPY"])];
-  const {closes,exact,dollars}=await pricesAt(env,symbols,ewom.asof,fetcher);
-  const terminal=track.industryPolicyFrom?exact:closes;
-  if(!track.industryPolicyFrom&&!terminal.SPY)return null;
-  track=rollTrack(track,ewom.asof,order,terminal,terminal.SPY??null,dollars,stamp,selection,{closes:exact,spy:exact.SPY??null});changed=true;
+  const strict=!!track.industryPolicyFrom;
+  const {closes,exact,starts,dollars}=await pricesAt(env,symbols,ewom.asof,fetcher,strict?track.current.asof:undefined);
+  const terminal=strict?exact:closes;
+  if(!strict&&!terminal.SPY)return null;
+  track=rollTrack(track,ewom.asof,order,terminal,terminal.SPY??null,dollars,stamp,selection,
+   {closes:exact,spy:exact.SPY??null},strict?{closes:starts,spy:starts.SPY??null}:undefined);changed=true;
  }
  // Month to date, once per completed session, from the since-rank prices.
  const since=await readSince(bucket);
  if(since&&since.asof===track.current.asof&&since.priceSession&&since.priceSession>track.current.asof&&track.current.mtd.asOf!==since.priceSession){
   const strict=!!track.industryPolicyFrom;
-  const latest=Object.fromEntries(track.current.holdings.map(h=>{
-   const mark=since.bySymbol[h.symbol];
-   return [h.symbol,mark&&(!strict||mark.lastDay===since.priceSession)?mark.last:null];
-  }));
-  const spy=await latestClose(env,"SPY",track.current.asof,since.priceSession,fetcher,strict);
-  track=withMonthToDate(track,latest,spy,since.priceSession);changed=true;
+  const latest:Record<string,number|null>={},starts:Record<string,number|null>={};
+  for(const {symbol} of track.current.holdings){
+   const mark=since.bySymbol[symbol];
+   latest[symbol]=mark&&(!strict||mark.lastDay===since.priceSession)?mark.last:null;
+   if(strict)starts[symbol]=mark?.baseDay===track.current.asof?mark.base:null;
+  }
+  const spy=await spyPair(env,track.current.asof,since.priceSession,fetcher,strict);
+  track=withMonthToDate(track,latest,spy.last,since.priceSession,strict?{closes:starts,spy:spy.base}:undefined);changed=true;
  }
  if(changed){
   track.updatedAt=stamp;

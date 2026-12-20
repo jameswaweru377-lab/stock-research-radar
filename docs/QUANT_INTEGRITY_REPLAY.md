@@ -18,7 +18,8 @@ example):
 
 - `schema_version: 1`, `mode: "archived" | "synthetic"`, `rule_id`,
   `implementation_commit` (source revision), `evaluated_at`, `calendar_source`,
-  `price_basis` (USD, adjustment method and anchor), and `benchmark_id`.
+  `price_basis` (USD, adjustment method and anchor), and `benchmark_id` (use SPY’s permanent security ID for a
+  SPY comparison; the output identifies the supplied benchmark).
 - `sessions`: complete, authoritative US regular-session calendar across every
   month in the replay, with `session`, `open_at`, `close_at`.
 - `baskets`: one record per month-end decision, in order. Each has `decision`,

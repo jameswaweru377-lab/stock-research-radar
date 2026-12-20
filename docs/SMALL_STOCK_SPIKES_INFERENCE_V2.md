@@ -11,7 +11,8 @@ verdict, strategy backtest, or after-cost evidence.
   centered score for HAC, not a zero return. Bartlett/Newey–West bandwidth is at
   least horizon minus one, bounded by the available sessions. T-statistics are
   descriptive; no inference is reported when windows or observations are too few.
-- Require forward bars on every expected session. Purge windows whose exit is outside
+- Require the immediately preceding exchange session for a one-day jump or control,
+  and forward bars on every expected session. Purge windows whose exit is outside
   the selected sample; the original pre-sample lookback can still determine event
   eligibility. The output distinguishes boundary purges, absent event windows, and
   complete event windows without benchmark coverage.

@@ -22,7 +22,9 @@ positions are not scaled up. The new method begins at the first eligible
 rebalance (or initial basket) and records its start date. Closed legacy periods
 and an already-open same-date basket are not rewritten. Existing paper pricing
 dates and the legacy cost approximation are unchanged. The capped method
-requires exact dated marks: if any held stock lacks a valid start or end close,
+uses the ranking-date close, which can precede publication. It
+requires exact dated marks from a single split-adjusted series per holding and
+SPY comparison (rather than mixing previously cached and current closes): if any held stock lacks a valid start or end close,
 its period return is unavailable, not flat. Since-start portfolio and SPY
 results are withheld when either series lacks a matched period; missing current
 marks do not change archived legacy values. These figures are not

@@ -4,7 +4,8 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { meanSessionT } from "./spike-inference-v2";
+import { SPIKE_RULES } from "./spikes";
+import { createSpikeInference, meanSessionT } from "./spike-inference-v2";
 
 test("no-event sessions change covariance but do not dilute the mean", () => {
   const adjacent = meanSessionT([0.1, 0.3, 0.2, undefined, undefined], 1);
@@ -50,4 +51,14 @@ test("offline v2 CLI aligns event and control next-open windows, day weights, an
   assert.equal(boundary.status, 0, boundary.stderr);
   assert.equal(JSON.parse(boundary.stdout).open1Excess.purgedEvents, 1);
   assert.ok(Math.abs(JSON.parse(boundary.stdout).open1Excess.mean - (-0.4)) < 1e-12);
+});
+
+test("a two-session move across a missing previous bar is not a one-day jump", () => {
+  const dates = Array.from({length: 26}, (_, i) => new Date(Date.UTC(2025, 10, i + 1)).toISOString().slice(0,10));
+  const bars = dates.map((d,i) => ({
+    t: d + "T05:00:00Z", o: 10, h: 13, l: 9, c: i === 22 ? 13 : 10, v: 1e6,
+  })).filter((_, i) => i !== 21);
+  const study = createSpikeInference(dates, dates[22], dates[25], SPIKE_RULES);
+  study.add("A", bars);
+  assert.equal(study.summarize().qualifyingEvents, 0);
 });

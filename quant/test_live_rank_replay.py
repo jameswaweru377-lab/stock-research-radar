@@ -83,6 +83,15 @@ class LiveRankReplayTests(TestCase):
         with self.assertRaisesRegex(ValueError, "consecutive"):
             replay(gap, (first,), "SPY", lambda *_: {})
 
+    def test_terminal_benchmark_does_not_look_like_a_complete_comparison(self):
+        first = basket(D0, "2026-12-31T21:01", "A")
+        second = basket(D1, "2027-01-29T21:01", "A")
+        [period] = replay(SESSIONS, (first, second), "SPY",
+                          lambda *_: {"A": MarkedReturn(D("0")),
+                                      "SPY": MarkedReturn(D("-1"), terminal=True)})
+        self.assertIsNone(period.benchmark)
+        self.assertEqual(period.missing, ("SPY",))
+
 
 class LiveArchiveTests(TestCase):
     def test_archive_uses_open_marks_and_keeps_verified_delist(self):
@@ -115,6 +124,7 @@ class LiveArchiveTests(TestCase):
         result = replay_archive(json.dumps(archive).encode())
         [first] = result["periods"]
         self.assertEqual(result["status"], "diagnostic_only")
+        self.assertEqual(result["benchmark_id"], "SPY")
         self.assertEqual(first["observations"]["A"]["status"], "terminal")
         self.assertEqual(first["gross"], D("-0.03"))
         self.assertEqual(first["benchmark"], D("0.04895"))

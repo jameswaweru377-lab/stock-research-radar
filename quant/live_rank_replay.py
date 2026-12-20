@@ -138,9 +138,9 @@ def replay(
             if evaluated_at is not None and sessions[exit][0] > evaluated_at:
                 break
             marks = resolve((*holdings, benchmark_id), entry, exit)
-            missing = tuple(sid for sid in (*holdings, benchmark_id) if not _valid_return(marks.get(sid)))
+            missing = tuple(sid for sid in (*holdings, benchmark_id) if not _valid_return(marks.get(sid)) or (sid == benchmark_id and marks[sid].terminal))
             gross = cost = net = benchmark = None
-            if benchmark_id not in missing and not marks[benchmark_id].terminal:
+            if benchmark_id not in missing:
                 benchmark = marks[benchmark_id].value
                 if i == 0:
                     benchmark = (1 + benchmark) * (1 - D("0.0010")) - 1
@@ -226,7 +226,7 @@ def replay_archive(raw: bytes) -> dict:
     return {"schema_version": 1, "method": "archived-live-selection/open-to-open-v1",
             "input_sha256": hashlib.sha256(raw).hexdigest(), "mode": doc["mode"],
             "rule_id": doc["rule_id"], "implementation_commit": commit,
-            "price_basis": basis, "calendar_source": doc["calendar_source"],
+            "price_basis": basis, "calendar_source": doc["calendar_source"], "benchmark_id": doc["benchmark_id"],
             "evaluated_at": evaluation, "status": "diagnostic_only",
             "unscored_captures": len(baskets) - len(periods), "summary": _return_stats(periods),
             "periods": [asdict(p) | {"capture_source": baskets[i].source, "captured_at": baskets[i].captured_at,

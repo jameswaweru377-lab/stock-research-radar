@@ -67,7 +67,7 @@ export function createSpikeInference(sessions: readonly string[], from: string, 
     const dollars = bars.map(b => b.c * b.v);
     for (let i = history; i < bars.length; i++) {
       const position = positions[i];
-      if (position < lo || position > hi) continue;
+      if (position < lo || position > hi || positions[i-1] !== position - 1) continue;
       const avgDollars = avg(dollars.slice(i-20, i))!;
       if (Date.parse(bars[i].t) - Date.parse(bars[i-1].t) > maxGapDays * 86_400_000 ||
           bars[i-1].c < minPrevClose || avgDollars <= 0 || avgDollars >= maxAvgDollars20) continue;
