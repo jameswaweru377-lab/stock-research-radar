@@ -10,6 +10,7 @@ import { shortCompanyName } from "../lib/market/company-name";
 import type { SessionQuote } from "../lib/market/session-quote";
 import { CompanyLogo } from "./company-logo";
 import { useCurrency } from "./currency";
+import { groupWatchMoves, watchCoverageNote } from "@/lib/watch-move-coverage";
 import { WatchResearchNotes } from "./watch-research-notes";
 import { WatchHeat, heatScale } from "./watch-heat";
 import { useCloses } from "./use-closes";
@@ -64,11 +65,8 @@ export function WatchlistPanel({ stocks, researchSymbol }: { stocks: StockSummar
   const rows = symbols.map(symbol => ({ symbol, reason: watchReason(alerts.find(alert => alert.symbol === symbol && alert.triggered), tags[symbol], quotes[symbol], format) }));
   const urgent = rows.filter(row => row.reason), calm = rows.filter(row => !row.reason), count = urgent.length;
   const heatStocks = [...urgent, ...calm].map(({ symbol, reason }) => ({ symbol, name: name(symbol), group: group(symbol), quote: quotes[symbol], closes: closes[symbol], reason, label: reason?.startsWith("Reached") ? "Price alert" : reason?.startsWith("New SEC") ? "SEC filing" : newsLine(tags[symbol]) ? "News" : null, news: newsLine(tags[symbol]) ? { headline: newsLine(tags[symbol])!, at: tags[symbol]?.at ?? null } : undefined }));
-  const move = (stock: { quote?: SessionQuote }) => stock.quote?.changePercent ?? 0;
-  // Stocks with no move yet sit with the gainers; the top map is bigger when the gains are bigger (between 35% and 65% of the height).
-  const gainedSide = heatStocks.filter(stock => move(stock) >= 0), lostSide = heatStocks.filter(stock => move(stock) < 0);
-  const gains = gainedSide.reduce((sum, stock) => sum + move(stock), 0), losses = lostSide.reduce((sum, stock) => sum - move(stock), 0);
-  const gainShare = gains + losses > 0 ? Math.min(0.65, Math.max(0.35, gains / (gains + losses))) : 0.5;
+  const {gained:gainedSide,lost:lostSide,unchanged,unavailable,gainShare}=groupWatchMoves(heatStocks);
+  const coverage=watchCoverageNote(symbols.length-unavailable.length,symbols.length);
   if (!symbols.length && status==="loading") return <p className="watch-empty" role="status">Loading your saved stocks…</p>;
   if (status==="unavailable") return <p className="watch-empty" role="status">Watchlist unavailable. Try again shortly.</p>;
   if (!symbols.length) return <div className="d-stack"><header className="d-col"><h1 className="d-h1">Save the stocks you care about</h1><p className="d-lede">They will show here, with anything new at the top.</p></header>
@@ -76,12 +74,13 @@ export function WatchlistPanel({ stocks, researchSymbol }: { stocks: StockSummar
   return <div className="d-stack">
     <div className="d-col" style={{ gap: 28 }}>
       <header className="d-between" style={{ alignItems: "center" }}>
-        <div className="d-col" style={{ gap: 10 }}><h1 className="d-h1">{count === 0 ? "No surprises on your stocks" : `${words[count] ?? count} of your stocks ${count === 1 ? "needs" : "need"} a look`}</h1><p className="d-lede">{count ? "The ones with something new come first and get more room." : `We checked prices, filings and news for your ${symbols.length} saved ${symbols.length === 1 ? "stock" : "stocks"}.`}</p></div>
+        <div className="d-col" style={{ gap: 10 }}><h1 className="d-h1">{count === 0 ? "Your saved stocks" : `${words[count] ?? count} of your stocks ${count === 1 ? "needs" : "need"} a look`}</h1><p className="d-lede">{coverage}</p></div>
         <Link href="/screener" className="d-btn">+ Add a stock</Link>
       </header>
       <div className="d-col" style={{ gap: 20 }}>{([["Gained", gainedSide, gainShare], ["Lost", lostSide, 1 - gainShare]] as const).filter(([, list]) => list.length).map(([title, list, part]) => <div key={title} className="d-col" style={{ gap: 10 }}>
-        <h2 className="d-h2">{title}</h2><WatchHeat bySize share={lostSide.length && gainedSide.length ? part : 1} ariaLabel={"Saved stocks that " + title.toLowerCase()} stocks={list} scale={heatScale(heatStocks.map(move))}/></div>)}</div>
+        <h2 className="d-h2">{title}</h2><WatchHeat bySize share={lostSide.length && gainedSide.length ? part : 1} ariaLabel={"Saved stocks that " + title.toLowerCase()} stocks={list} scale={heatScale(heatStocks.map(stock=>stock.quote?.changePercent))}/></div>)}</div>
     </div>
+    {([["Unchanged",unchanged],["Price change unavailable",unavailable]] as const).filter(([,list])=>list.length).map(([title,list])=><section key={title} className="d-col" aria-label={title}><h2 className="d-h2">{title}</h2><div className="d-row" style={{flexWrap:"wrap",gap:10}}>{list.map(stock=><Link className="d-link" key={stock.symbol} href={"/stocks/"+encodeURIComponent(stock.symbol)}>{stock.symbol}</Link>)}</div></section>)}
     <WatchResearchNotes key={researchSymbol??"notes"} symbols={symbols} initialSymbol={researchSymbol}/>
     <div className="watch-lower"><Alerts alerts={alerts} quotes={quotes} names={symbol => { const full = name(symbol); return full ? shortCompanyName(full) : symbol; }}/><Spread symbols={symbols} group={group}/></div>
   </div>;
