@@ -1,6 +1,6 @@
 "use client";
 
-import { NotificationBadge } from "./server-notification-inbox";
+import { NotificationBadge } from "./notification-badge";
 import { AccountProfile } from "./account-profile";
 import { CurrencySelector } from "./currency";
 import { toggleTheme } from "./theme";
