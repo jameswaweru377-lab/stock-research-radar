@@ -52,28 +52,65 @@ export function visibleMapLevels(levels:readonly MapLevel[],price:number,y:(p:nu
  }
  return selected.slice(0,7);
 }
-/** Precompute cumulative five-minute curves once per symbol/session date. */
-export function volumeBaseline(history:readonly ChartBar[],dates:readonly string[]){
- const slots=78,byDate=new Map(dates.map(d=>[d,new Array<number>(slots).fill(0)]));
- for(const bar of history){
-  const curve=byDate.get(mapDate(bar.timestamp)??"");
-  if(!curve||!regularMapBar(bar))continue;
-  const index=Math.floor(sessionMinute(bar.timestamp)/5);
-  if(index>=0&&index<slots)curve[index]+=bar.volume;
+
+const VOLUME_SLOT_MS=300_000;
+const BASELINE_SESSIONS=10;
+
+function completeVolumeCurve(bars:readonly ChartBar[],date:string){
+ const slots=stockSessionDuration(date+"T17:00:00Z")/5;
+ const buckets=new Array<number|null>(slots).fill(null);
+ const seen=new Set<number>();
+ for(const b of bars){
+  const time=Date.parse(b.timestamp);
+  if(!Number.isFinite(time)||time%VOLUME_SLOT_MS!==0||
+     mapDate(b.timestamp)!==date||stockBarSession(b.timestamp)!=="regular")continue;
+  const slot=stockSessionMinute(b.timestamp)/5;
+  if(!Number.isInteger(slot)||slot<0||slot>=slots)continue;
+  buckets[slot]=!seen.has(slot)&&Number.isFinite(b.volume)&&b.volume>=0?b.volume:null;
+  seen.add(slot);
  }
- const curves=[...byDate.values()];
- for(const curve of curves)for(let i=1;i<slots;i++)curve[i]+=curve[i-1];
- return curves.length===10&&curves.every(c=>c.at(-1)!>0)?Array.from({length:slots},(_,i)=>curves.every(c=>c[i]>0)?curves.reduce((sum,c)=>sum+c[i],0)/10:null):[];
+ let total=0;
+ return buckets.map(v=>{
+  if(v===null){total=NaN;return null;}
+  total+=v;
+  return Number.isFinite(total)?total:null;
+ });
 }
-/** Compare completed time buckets only, each from the same provider/feed. */
-export function relativeVolume(current:readonly ChartBar[],baseline:readonly (number|null)[],date:string,through:number){
- const eligible=current.filter(b=>mapDate(b.timestamp)===date&&regularMapBar(b)&&Date.parse(b.timestamp)+300000<=through);
- if(!eligible.length)return null;
- const first=eligible[0].timestamp,origin=Date.parse(first)-sessionMinute(first)*60000;
- const completedSlots=Math.min(stockSessionDuration(first)/5,Math.floor((through-origin)/300000));
- const expected=baseline[completedSlots-1];
- if(!expected)return null;
- const ratio=volumeRatio(eligible.reduce((sum,b)=>sum+b.volume,0),expected);
- if(ratio===null)return null;
- return {ratio,asOf:new Date(origin+completedSlots*300000).toISOString()};
+
+export function volumeBaseline(history:readonly ChartBar[],dates:readonly string[]){
+ const days=[...new Set(dates)].sort().reverse();
+ if(days.length<BASELINE_SESSIONS)return [];
+ const byDate=new Map(days.map(d=>[d,[] as ChartBar[]]));
+ for(const bar of history)byDate.get(mapDate(bar.timestamp)??"")?.push(bar);
+ const curves=days.map(d=>completeVolumeCurve(byDate.get(d)!,d));
+ return Array.from({length:78},(_,slot)=>{
+  const samples:number[]=[];
+  for(const curve of curves){
+   const v=curve[slot];
+   if(v!=null)samples.push(v);
+   if(samples.length===BASELINE_SESSIONS)break;
+  }
+  return samples.length===BASELINE_SESSIONS
+   ?samples.reduce((a,b)=>a+b,0)/BASELINE_SESSIONS:null;
+ });
+}
+
+export function relativeVolume(
+ current:readonly ChartBar[],baseline:readonly (number|null)[],
+ date:string,through:number,
+){
+ if(!Number.isFinite(through))return null;
+ const first=current.find(b=>mapDate(b.timestamp)===date&&stockBarSession(b.timestamp)==="regular");
+ if(!first)return null;
+ const origin=Math.floor(Date.parse(first.timestamp)/60_000)*60_000
+  -stockSessionMinute(first.timestamp)*60_000;
+ const count=Math.min(stockSessionDuration(first.timestamp)/5,
+  Math.floor((through-origin)/VOLUME_SLOT_MS));
+ if(count<=0)return null;
+ const expected=baseline[count-1];
+ if(expected==null||expected<=0)return null;
+ const actual=completeVolumeCurve(current,date)[count-1];
+ if(actual==null)return null;
+ const ratio=volumeRatio(actual,expected);
+ return ratio===null?null:{ratio,asOf:new Date(origin+count*VOLUME_SLOT_MS).toISOString()};
 }

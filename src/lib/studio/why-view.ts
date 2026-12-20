@@ -4,13 +4,14 @@ type TechnicalTag={label:string;tone:"bullish"|"bearish"|"neutral"|"context"};
 function technicalTag(name:string,value:number|null,interpretation:string):TechnicalTag{
  const tag=(label:string,tone:TechnicalTag["tone"]="neutral"):TechnicalTag=>({label,tone});
  if(value===null||!Number.isFinite(value))return tag("Unavailable");
- const direction=(sign:number)=>sign>0?tag("Bullish","bullish"):sign<0?tag("Bearish","bearish"):tag("Neutral");
+ const direction=(sign:number,up:string,down:string,flat:string)=>sign>0?tag(up,"bullish"):sign<0?tag(down,"bearish"):tag(flat);
  if(/^(SMA|EMA) \d+$/.test(name)){
-  if(interpretation==="Price above average")return direction(1);
-  if(interpretation==="Price below average")return direction(-1);
-  return tag("Neutral");
+  if(interpretation==="Price above average")return tag("Above average","bullish");
+  if(interpretation==="Price below average")return tag("Below average","bearish");
+  return tag("At average");
  }
- if(name==="MACD (12,26)"||name==="MACD histogram")return direction(value);
+ if(name==="MACD (12,26)")return direction(value,"Above zero","Below zero","At zero");
+ if(name==="MACD histogram")return direction(value,"Above signal","Below signal","At signal");
  if(name==="RSI (14)")return value>=70?tag("Overbought","context"):value<=30?tag("Oversold","context"):tag("Neutral");
  if(name==="ADX (14)")return tag(value>=25?"Strong trend":"Weak trend","context");
  if(name==="ATR (14)"||name==="ATR %")return tag("Volatility","context");

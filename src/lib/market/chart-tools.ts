@@ -1,6 +1,18 @@
 import type {ChartBar} from "./chart-intervals";
 
 export type Value=number|null;
+/** Match the final underlying bar; do not fill from a nearby candle. */
+export function chartStudyIndices(
+ input:readonly Pick<ChartBar,"timestamp">[],
+ display:readonly Pick<ChartBar,"timestamp"|"through">[],
+):number[]{
+ const byTime=new Map<number,number>();
+ input.forEach((bar,i)=>{
+  const time=Date.parse(bar.timestamp);
+  if(Number.isFinite(time))byTime.set(time,byTime.has(time)?-1:i);
+ });
+ return display.map(bar=>byTime.get(Date.parse(bar.through??bar.timestamp))??-1);
+}
 export const sma=(values:number[],length:number):Value[]=>{
  let sum=0;return values.map((n,i)=>{sum+=n;if(i>=length)sum-=values[i-length];return i>=length-1?sum/length:null;});
 };

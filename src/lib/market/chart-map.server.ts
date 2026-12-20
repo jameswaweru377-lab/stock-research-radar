@@ -10,7 +10,7 @@ const shift=(date:string,days:number)=>new Date(Date.parse(date+"T12:00:00Z")+da
 function previousDates(date:string){
  const dates:string[]=[];
  let next=date;
- for(let i=0;i<10;i++){
+ for(let i=0;i<15;i++){
   const prior=previousMarketSessionDate(new Date(next+"T12:00:00Z"));
   if(!prior)break;
   dates.push(prior);next=prior;
@@ -30,7 +30,7 @@ async function provider(symbol:string,interval:string,adjustment:string,start:st
 }
 // One symbol and adjustment; previous sessions are immutable for the day.
 // Five-minute volume buckets are sufficient for an explicitly timestamped same-time comparison.
-const historyCached=(symbol:string,adjustment:string,date:string)=>cachedMapValue(["history-v1",symbol,adjustment,date],86400,async()=>{
+const historyCached=(symbol:string,adjustment:string,date:string)=>cachedMapValue(["history-v2",symbol,adjustment,date],86400,async()=>{
  const dates=previousDates(date);
  if(!dates.length)return {previous:[],baseline:[]};
  const start=dates.at(-1)!+"T00:00:00Z",end=new Date(Date.parse(date+"T00:00:00Z")+4*3600000-1).toISOString();
