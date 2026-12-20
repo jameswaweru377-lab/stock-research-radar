@@ -1,14 +1,18 @@
 "use client";
 import Link from "next/link";
 import {PageCover} from "./page-cover";
+import {useCurrency} from "./currency";
+import {PortfolioHeatmap} from "./portfolio-heatmap";
+import {formatHoldingMoney} from "@/lib/portfolio-visuals";
 import {useEffect, useRef, useState, useSyncExternalStore, type FormEvent} from "react";
 import {applyAppChanges, date, estimateSnapshotChange, estimateStartingCents, maxImportLength, parseRows, putSnapshot, readHistory, toDraft, withTotals, type Holding, type Snapshot} from "@/lib/personal-holdings";
 import styles from "./personal-holdings.module.css";
 
 const updateEvent = "radar-holdings-saved";
-const currency = new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"});
-const usd = (cents: number) => currency.format(cents / 100);
-const signedUsd = new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",signDisplay:"exceptZero"});
+function useHoldingMoney() {
+  const {currency,rate} = useCurrency();
+  return {currency,rate,money:(cents:number,signed=false)=>formatHoldingMoney(cents,currency,rate?.rate ?? null,signed)};
+}
 const appPercent = new Intl.NumberFormat("en-US", {style:"percent", maximumFractionDigits:2, signDisplay:"exceptZero"});
 const loading = Symbol("loading");
 const unavailable = Symbol("unavailable");
@@ -22,18 +26,20 @@ function subscribe(fn: () => void) {
 }
 
 function Estimate({rows, compact=false}: {rows:readonly Holding[]; compact?:boolean}) {
+  const {money} = useHoldingMoney();
   const estimate = estimateSnapshotChange(rows);
   if (!estimate) return null;
   const {changeRate,changeCents,startingCents} = estimate;
   const direction = changeCents > 0 ? "up" : changeCents < 0 ? "down" : undefined;
   return <div className={styles.estimate} data-compact={compact || undefined}>
     <span className="d-note">Estimated change</span>
-    <b className={styles.change} data-tone={direction}>{appPercent.format(changeRate)} <span>({signedUsd.format(changeCents / 100)})</span></b>
-    {!compact && <span className="d-note">From an estimated starting value of {usd(startingCents)}.</span>}
+    <b className={styles.change} data-tone={direction}>{appPercent.format(changeRate)} <span>({money(changeCents,true)})</span></b>
+    {!compact && <span className="d-note">From an estimated starting value of {money(startingCents)}.</span>}
   </div>;
 }
 
-function GroupedHoldings({rows}: {rows: readonly Holding[]}) {
+function GroupedHoldings({rows,scroll=false}: {rows: readonly Holding[]; scroll?:boolean}) {
+  const {money} = useHoldingMoney();
   const groups = new Map<string, Holding[]>();
   for (const row of rows) {
     const group = row.account.toLowerCase();
@@ -43,22 +49,25 @@ function GroupedHoldings({rows}: {rows: readonly Holding[]}) {
     const totals = withTotals(group);
     return <section key={group[0].account}>
       <h3>{group[0].account}</h3>
-      <p className="d-note">{totals.total === null ? usd(totals.known) + " known · " + totals.missing + " missing" : usd(totals.total)}</p>
+      <p className="d-note">{totals.total === null ? money(totals.known) + " known · " + totals.missing + " missing" : money(totals.total)}</p>
+      <div className={scroll ? styles.tableScroll : undefined} role={scroll ? "region" : undefined} aria-label={scroll ? group[0].account + " holdings" : undefined} tabIndex={scroll ? 0 : undefined}>
       <table className={styles.table}>
         <thead><tr><th scope="col">Holding</th><th scope="col">Shares</th><th scope="col">Est. bought value</th><th scope="col">Current value</th><th scope="col">App change</th></tr></thead>
         <tbody>{group.map(row => {const start = estimateStartingCents(row); return <tr key={row.label}>
           <th scope="row"><span className={styles.holdingName}><span className={styles.holdingMark} aria-hidden="true">{Array.from(row.label).slice(0,2).join("").toUpperCase()}</span><span>{row.label}</span></span></th>
-          <td>{row.shares ?? "Unknown"}</td><td>{start === null ? <span aria-label="Cannot estimate">—</span> : usd(start)}</td><td>{row.valueCents === null ? "Unknown" : usd(row.valueCents)}</td>
+          <td>{row.shares ?? "Unknown"}</td><td>{start === null ? <span aria-label="Cannot estimate">—</span> : money(start)}</td><td>{row.valueCents === null ? "Unknown" : money(row.valueCents)}</td>
           <td className={styles.change} data-tone={row.appChangeBps === undefined || row.appChangeBps === 0 ? undefined : row.appChangeBps > 0 ? "up" : "down"}>
             {row.appChangeBps === undefined ? <span aria-label="Not reported">—</span> : appPercent.format(row.appChangeBps / 10_000)}
           </td>
         </tr>;})}</tbody>
       </table>
+      </div>
     </section>;
   })}</div>;
 }
 
 function History({history}: {history: readonly Snapshot[]}) {
+  const {money} = useHoldingMoney();
   const points = history.map(({day,rows}) => ({day,value:withTotals(rows).total}));
   const values = points.flatMap(p => p.value === null ? [] : [p.value]);
   if (values.length < 2) return <div className={styles.chartEmpty}>
@@ -82,23 +91,24 @@ function History({history}: {history: readonly Snapshot[]}) {
   });
   return <figure className={styles.figure}>
     <div className={styles.plot}>
-      <div className={styles.axis} aria-hidden="true">{!flat && <span>{usd(max)}</span>}<span>{usd(mid)}</span>{!flat && <span>{usd(min)}</span>}</div>
-      <svg viewBox="0 0 1000 180" preserveAspectRatio="none" role="img" aria-label={"Recorded holdings value from " + usd(plottedPoints[0].value!) + " to " + usd(plottedPoints.at(-1)!.value!)}>
+      <div className={styles.axis} aria-hidden="true">{!flat && <span>{money(max)}</span>}<span>{money(mid)}</span>{!flat && <span>{money(min)}</span>}</div>
+      <svg viewBox="0 0 1000 180" preserveAspectRatio="none" role="img" aria-label={"Recorded holdings value from " + money(plottedPoints[0].value!) + " to " + money(plottedPoints.at(-1)!.value!)}>
         <defs><linearGradient id="holdings-chart-fill" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop offset="0" stopColor="currentColor" stopOpacity=".3"/><stop offset="1" stopColor="currentColor" stopOpacity="0"/></linearGradient></defs>
         {(flat ? [90] : [20,90,160]).map(y => <line key={y} x1="0" x2="1000" y1={y} y2={y} stroke="var(--line)" strokeWidth="1" strokeDasharray="4 5" vectorEffect="non-scaling-stroke"/>)}
         {segments.map((segment,i) => segment.length > 1 && <g key={i}>
           <polygon points={segment[0].split(",")[0] + ",171 " + segment.join(" ") + " " + segment.at(-1)!.split(",")[0] + ",171"} fill="url(#holdings-chart-fill)"/>
           <polyline points={segment.join(" ")} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
         </g>)}
-        {ys.map((y,i) => y === null ? null : <line key={points[i].day} x1={xs[i]} x2={xs[i]} y1={y} y2={y+.25} stroke="currentColor" strokeWidth="5" strokeLinecap="round" vectorEffect="non-scaling-stroke"><title>{points[i].day + ": " + usd(points[i].value!)}</title></line>)}
+        {ys.map((y,i) => y === null ? null : <line key={points[i].day} x1={xs[i]} x2={xs[i]} y1={y} y2={y+.25} stroke="currentColor" strokeWidth="5" strokeLinecap="round" vectorEffect="non-scaling-stroke"><title>{points[i].day + ": " + money(points[i].value!)}</title></line>)}
       </svg>
     </div>
     <figcaption className={styles.dates}><time>{points[0].day}</time><time>{points.at(-1)!.day}</time></figcaption>
-    <details><summary>Recorded values by date</summary><ol>{points.map(p => <li key={p.day}>{p.day}: {p.value === null ? "Incomplete" : usd(p.value)}</li>)}</ol></details>
+    <details><summary>Recorded values by date</summary><ol>{points.map(p => <li key={p.day}>{p.day}: {p.value === null ? "Incomplete" : money(p.value)}</li>)}</ol></details>
   </figure>;
 }
 
 function AccountMix({rows}: {rows: readonly Holding[]}) {
+  const {money} = useHoldingMoney();
   const accounts = new Map<string, {name:string;cents:number;count:number;missing:number}>();
   for (const row of rows) {
     const key = row.account.toLowerCase();
@@ -114,13 +124,14 @@ function AccountMix({rows}: {rows: readonly Holding[]}) {
     <div className={styles.sectionHead}><span className={styles.eyebrow}>Account mix</span><h2 className="d-h2">Where it sits</h2></div>
     {!ranked.length ? <p className="d-note">Your accounts appear here after the first snapshot.</p> : <>
       {!!known && <div className={styles.mixBar} aria-hidden="true">{ranked.filter(a=>a.cents>0).map((a,i) => <span key={a.name} data-color={i%3} style={{flexGrow:a.cents}}/>)}</div>}
-      <ul className={styles.mixList}>{ranked.map((a,i) => <li key={a.name}><span className={styles.mixDot} data-color={i%3} aria-hidden="true"/><span><b>{a.name}</b><small>{a.count} {a.count === 1 ? "position" : "positions"}</small></span><span><b>{a.count === a.missing ? "Unknown" : usd(a.cents)}</b>{known > 0 && a.count !== a.missing && <small>{(a.cents / known * 100).toFixed(1)}%{missing ? " of known value" : " of value"}</small>}</span><Estimate rows={rows.filter(row=>row.account.toLowerCase()===a.name.toLowerCase())} compact/></li>)}</ul>
+      <ul className={styles.mixList}>{ranked.map((a,i) => <li key={a.name}><span className={styles.mixDot} data-color={i%3} aria-hidden="true"/><span><b>{a.name}</b><small>{a.count} {a.count === 1 ? "position" : "positions"}</small></span><span><b>{a.count === a.missing ? "Unknown" : money(a.cents)}</b>{known > 0 && a.count !== a.missing && <small>{(a.cents / known * 100).toFixed(1)}%{missing ? " of known value" : " of value"}</small>}</span><Estimate rows={rows.filter(row=>row.account.toLowerCase()===a.name.toLowerCase())} compact/></li>)}</ul>
       {!!missing && <p className="d-note">Unknown values aren’t counted in the mix.</p>}
     </>}
   </section>;
 }
 
 export function PersonalHoldings({scope}: {scope:string}) {
+  const {currency,rate,money} = useHoldingMoney();
   const storageKey = "radar:personal-holdings:v1:" + scope;
   const [day,setDay] = useState("");
   const [draft,setDraft] = useState("");
@@ -211,19 +222,21 @@ export function PersonalHoldings({scope}: {scope:string}) {
     {history && <>
       <div className={styles.bento}>
         <section className={"d-block " + styles.card + " " + styles.chartCard} aria-labelledby="holdings-value">
-          <div className={styles.sectionHead}><span className={styles.eyebrow}>Recorded value</span><h2 id="holdings-value" className={styles.bigNumber}>{totals ? (totals.missing === latest?.rows.length ? "Unknown" : usd(totals.known)) : "No snapshot yet"}</h2>
+          <div className={styles.sectionHead}><span className={styles.eyebrow}>Recorded value · {currency}</span><h2 id="holdings-value" className={styles.bigNumber}>{totals ? (totals.missing === latest?.rows.length ? "Unknown" : money(totals.known)) : "No snapshot yet"}</h2>
             {latest && totals && <p className="d-note">{totals.missing ? "Known position value · " : "Position value · "} <time dateTime={latest.day}>{latest.day}</time> · {latest.rows.length} positions</p>}
             {latest && <Estimate rows={latest.rows}/>}
           </div>
           <History history={history}/>
           <p className="d-note">Excludes account cash. Changes in value can include new purchases; this is not a profit chart.</p>
+          {currency === "KES" && <p className="d-note">{rate ? <>USD snapshots translated at the same displayed rate of {rate.rate} KES per USD. FX as of <time dateTime={rate.updatedAt}>{rate.updatedAt.slice(0,10)}</time>.</> : "KES conversion is unavailable. Your recorded USD values are unchanged."}</p>}
         </section>
         <AccountMix rows={latest?.rows ?? []}/>
       </div>
+      {latest && <PortfolioHeatmap snapshot={latest}/>}
       {latest && <section className={"d-block " + styles.card}>
         <div className={styles.sectionHead}><span className={styles.eyebrow}>Latest snapshot · <time dateTime={latest.day}>{latest.day}</time></span><h2 className="d-h2">What you hold</h2></div>
         <p className="d-note">Current value and app change are recorded as of the snapshot date, not live. The estimated bought value divides the recorded value by (1 + app change), assuming the app uses the original cost of those shares. These estimates are not verified returns and exclude cash, closed trades, and any separate fees or cash flows.</p>
-        <GroupedHoldings rows={latest.rows}/>
+        <GroupedHoldings rows={latest.rows} scroll/>
         <details className={styles.changesEditor}>
           <summary>Add app-reported changes</summary>
           <form className={styles.form} onSubmit={saveReportedChanges}>
@@ -251,7 +264,7 @@ export function PersonalHoldings({scope}: {scope:string}) {
         {notice && <p role="status">{notice}</p>}
         {preview && <div className={styles.preview}>
           <h3>Review · {preview.day}</h3>
-          <p className="d-note">Known listed value: {usd(withTotals(preview.rows).known)} · {withTotals(preview.rows).missing} missing values</p>
+          <p className="d-note">Known listed value: {formatHoldingMoney(withTotals(preview.rows).known,"USD",null)} · {withTotals(preview.rows).missing} missing values</p>
           <GroupedHoldings rows={preview.rows}/>
           <button className="d-btn" type="button" onClick={save}>Save to this browser</button>
         </div>}
