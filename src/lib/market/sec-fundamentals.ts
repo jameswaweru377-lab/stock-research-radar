@@ -5,6 +5,7 @@
  * session close and are labelled as estimates.
  * SEC Fair Access: descriptive User-Agent with contact, sequential requests, cached weekly. */
 import {parseFrame,parseTickers} from "./sec-quality";
+import {classifyLifecycle,PHASE_ORDER,type LifecyclePhase,type LifecycleStatus,type PhaseYear} from "../sec/lifecycle-phase";
 
 export type SecFundamentals={
  revenue:number|null;revenuePrior:number|null;netIncome:number|null;
@@ -15,6 +16,9 @@ export type SecFundamentals={
  dividendsPerShare?:number|null;dividendsPaid?:number|null;
  /** Latest calendar quarter from 10-Qs and the same quarter a year earlier. Absent in older files. */
  quarterRevenue?:number|null;quarterRevenuePrior?:number|null;quarterNetIncome?:number|null;quarterNetIncomePrior?:number|null;
+ /** Lifecycle-phase inputs, newest calendar year first: revenue and operating income for 4 years,
+  * the rest for 3. Absent in files written before lifecycle-v1. */
+ years?:{revenue:(number|null)[];operatingIncome:(number|null)[];operatingCashFlow:(number|null)[];capex:(number|null)[];dividendsPaid:(number|null)[];buybacks:(number|null)[];acquisitions:(number|null)[]};
  /** Another ticker of the same SEC filer is listed first, usually because this one is a preferred share,
   * a note or a second class. Its price does not go with the filer's common shares, so price-based figures stay blank. */
  otherClass?:boolean;
@@ -35,6 +39,8 @@ export type ScreenFundamentals={
  /** Percentage points. Optional so older callers and fixtures still type-check. */
  dividendYield?:number|null;payoutRatio?:number|null;
  quarter?:string|null;quarterRevenue?:number|null;quarterRevenueGrowth?:number|null;quarterNetIncome?:number|null;quarterEarningsGrowth?:number|null;
+ /** Lifecycle phase (lifecycle-v1) from calendar-year SEC frames. Percentages are percentage points. */
+ lifecycle?:{status:LifecycleStatus;phase:LifecyclePhase|null;rank:number|null;confidence:"high"|"low"|null;reason:string;growth:number|null;margin:number|null;marginTrend:number|null;cashReturn:number|null};
 };
 
 type Frame=Map<number,number>;
@@ -47,7 +53,10 @@ const instant=["Assets","Liabilities","StockholdersEquity","AssetsCurrent","Liab
 const dividendTags=[["CommonStockDividendsPerShareDeclared","USD-per-shares"],["CommonStockDividendsPerShareCashPaid","USD-per-shares"],["PaymentsOfDividendsCommonStock","USD"],["PaymentsOfDividends","USD"]] as const;
 const quarterTags=["Revenues","RevenueFromContractWithCustomerExcludingAssessedTax","NetIncomeLoss"] as const;
 type QuarterFrames=Partial<Record<typeof quarterTags[number],Frame|null>>;
-export type FundamentalFrames={year:number;current:Partial<Record<typeof duration[number]|"WeightedAverageNumberOfDilutedSharesOutstanding",Frame|null>>;prior:Partial<Record<"Revenues"|"RevenueFromContractWithCustomerExcludingAssessedTax",Frame|null>>;balance:Partial<Record<typeof instant[number],Frame|null>>;
+/** Calendar-year frames for the lifecycle phase. Index 0 is the file's year, 1 the year before, and so on. */
+export type LifecycleFrames={revenue:Record<number,QuarterFrames>;operatingIncome:Record<number,Frame|null>;operatingCashFlow:Record<number,Frame|null>;capex:Record<number,Frame|null>;
+ dividends:Record<number,{common:Frame|null;all:Frame|null}>;buybacks:Record<number,Frame|null>;acquisitions:Record<number,Frame|null>};
+export type FundamentalFrames={year:number;lifecycle?:LifecycleFrames;current:Partial<Record<typeof duration[number]|"WeightedAverageNumberOfDilutedSharesOutstanding",Frame|null>>;prior:Partial<Record<"Revenues"|"RevenueFromContractWithCustomerExcludingAssessedTax",Frame|null>>;balance:Partial<Record<typeof instant[number],Frame|null>>;
  dividends?:Partial<Record<typeof dividendTags[number][0],Frame|null>>;quarter?:{period:string;current:QuarterFrames;prior:QuarterFrames}};
 
 /** Latest calendar quarter whose 10-Qs are mostly filed (due 40 to 45 days after quarter end). */
@@ -83,6 +92,16 @@ export function buildFundamentals(tickers:Record<string,number>,frames:Fundament
    row.quarterRevenuePrior=pick(q.prior.Revenues?.get(cik),q.prior.RevenueFromContractWithCustomerExcludingAssessedTax?.get(cik));
    row.quarterNetIncome=pick(q.current.NetIncomeLoss?.get(cik));row.quarterNetIncomePrior=pick(q.prior.NetIncomeLoss?.get(cik));
   }
+  const l=frames.lifecycle;
+  if(l){
+   const rev=(i:number)=>i===0?row.revenue:i===1?row.revenuePrior:pick(l.revenue[i]?.Revenues?.get(cik),l.revenue[i]?.RevenueFromContractWithCustomerExcludingAssessedTax?.get(cik));
+   const at=(m:Record<number,Frame|null>,i:number,fallback?:number|null)=>i===0&&fallback!==undefined?fallback:pick(m[i]?.get(cik));
+   const div=(i:number)=>i===0?row.dividendsPaid??null:pick(l.dividends[i]?.common?.get(cik),l.dividends[i]?.all?.get(cik));
+   const years={revenue:[0,1,2,3].map(rev),operatingIncome:[0,1,2,3].map(i=>at(l.operatingIncome,i)),
+    operatingCashFlow:[0,1,2].map(i=>at(l.operatingCashFlow,i,row.operatingCashFlow)),capex:[0,1,2].map(i=>at(l.capex,i,row.capex)),
+    dividendsPaid:[0,1,2].map(div),buybacks:[0,1,2].map(i=>at(l.buybacks,i)),acquisitions:[0,1,2].map(i=>at(l.acquisitions,i))};
+   if(Object.values(years).some(list=>list.some(v=>v!==null)))row.years=years;
+  }
   if(Object.values(row).some(v=>v!==null&&v!==undefined)){if(otherClass)row.otherClass=true;out[ticker]=row;}
  }
  return out;
@@ -107,7 +126,25 @@ const implausible=(cap:number,f:SecFundamentals)=>f.assets!==null&&f.assets>0&&c
 /** Profit over the last four reported quarters, from the nightly SEC quality file. Only a quarterly figure (asOf like CY2026Q3) counts. */
 export type TrailingProfit={netIncomeTtm:number|null;asOf:string|null}|undefined|null;
 const trailing=(t:TrailingProfit)=>t&&t.netIncomeTtm!==null&&Number.isFinite(t.netIncomeTtm)&&/^CY\d{4}Q[1-4]$/.test(t.asOf??"")?{profit:t.netIncomeTtm,asOf:t.asOf!}:null;
-export function screenFundamentals(f:SecFundamentals|undefined,fiscalYear:string,filedPrice:number|null,quarter:string|null=null,name="",ttm:TrailingProfit=null):ScreenFundamentals|undefined{
+/** Lifecycle phase from the weekly frames. A cash-return item missing in all three years is taken as
+ * never reported (zero); missing in only some years it stays unknown (spec: "never reported"). */
+export function screenLifecycle(f:SecFundamentals,fiscalYear:string,sic:string|null):ScreenFundamentals["lifecycle"]{
+ const y=f.years;if(!y)return undefined;
+ const year=Number(fiscalYear.replace(/^CY/,""));if(!Number.isFinite(year))return undefined;
+ const series=(values:(number|null)[])=>values.every(v=>v===null)?values.map(()=>0):values.map(v=>v===null?null:Math.abs(v));
+ const div=series(y.dividendsPaid),buy=series(y.buybacks),acq=series(y.acquisitions);
+ // Stop at the first year with neither revenue nor operating income: the chain must be consecutive.
+ const years:PhaseYear[]=[];
+ for(let i=0;i<4;i++){
+  if(y.revenue[i]==null&&y.operatingIncome[i]==null)break;
+  years.push({end:"CY"+(year-i),revenue:y.revenue[i]??null,operatingIncome:y.operatingIncome[i]??null,operatingCashFlow:y.operatingCashFlow[i]??null,capex:y.capex[i]??null,
+   dividends:i<3?div[i]:null,buybacks:i<3?buy[i]:null,acquisitions:i<3?acq[i]:null});
+ }
+ if(!years.length)return undefined;
+ const r=classifyLifecycle({years,sic,entityType:null}),m=r.metrics,one=(v:number|null)=>v===null?null:round(v,1);
+ return {status:r.status,phase:r.phase,rank:r.phase?PHASE_ORDER.indexOf(r.phase)+1:null,confidence:r.confidence,reason:r.reason,growth:one(m.growth),margin:one(m.marginMedian),marginTrend:one(m.marginTrend),cashReturn:one(m.cashReturn)};
+}
+export function screenFundamentals(f:SecFundamentals|undefined,fiscalYear:string,filedPrice:number|null,quarter:string|null=null,name="",ttm:TrailingProfit=null,sic:string|null=null):ScreenFundamentals|undefined{
  if(!f)return undefined;
  // Free cash flow needs both parts: a missing capital-spending fact is not zero.
  const fcf=f.operatingCashFlow!==null&&f.capex!==null?f.operatingCashFlow-f.capex:null;
@@ -134,6 +171,7 @@ export function screenFundamentals(f:SecFundamentals|undefined,fiscalYear:string
   quarterRevenue:f.quarterRevenue??null,quarterRevenueGrowth:growth(f.quarterRevenue,f.quarterRevenuePrior),
   quarterNetIncome:f.quarterNetIncome??null,quarterEarningsGrowth:growth(f.quarterNetIncome,f.quarterNetIncomePrior),
   ...(recent?{peBasis:"last 4 quarters to "+recent.asOf}:{}),
+  ...(f.years?{lifecycle:screenLifecycle(f,fiscalYear,sic)}:{}),
  };
 }
 function dividendYield(perShare:number|null|undefined,price:number|null){
@@ -175,6 +213,22 @@ export async function fetchSecFundamentals(agent:string,fetcher:typeof fetch,now
    frames.quarter.current[tag]=await frame(tag,period);frames.quarter.prior[tag]=await frame(tag,before);
   }
  }
+ // Lifecycle phase inputs (22 more requests): revenue for years t-2 and t-3, operating income for 4 years,
+ // and cash flow, capital spending, dividends, buybacks and acquisitions for the two or three years the file lacks.
+ const l:LifecycleFrames={revenue:{},operatingIncome:{},operatingCashFlow:{},capex:{},dividends:{},buybacks:{},acquisitions:{}};
+ for(const i of [2,3])for(const tag of ["Revenues","RevenueFromContractWithCustomerExcludingAssessedTax"] as const)(l.revenue[i]??={})[tag]=await frame(tag,"CY"+(year-i));
+ for(const i of [0,1,2,3])l.operatingIncome[i]=await frame("OperatingIncomeLoss","CY"+(year-i));
+ for(const i of [1,2]){
+  l.operatingCashFlow[i]=await frame("NetCashProvidedByUsedInOperatingActivities","CY"+(year-i));
+  l.capex[i]=await frame("PaymentsToAcquirePropertyPlantAndEquipment","CY"+(year-i));
+  l.dividends[i]={common:await frame("PaymentsOfDividendsCommonStock","CY"+(year-i)),all:await frame("PaymentsOfDividends","CY"+(year-i))};
+ }
+ for(const i of [0,1,2]){
+  l.buybacks[i]=await frame("PaymentsForRepurchaseOfCommonStock","CY"+(year-i));
+  l.acquisitions[i]=await frame("PaymentsToAcquireBusinessesNetOfCashAcquired","CY"+(year-i));
+ }
+ // A thin operating-income frame means the lifecycle inputs are not ready; leave the phase out rather than mislabel.
+ if((l.operatingIncome[0]?.size??0)>=MIN_FILERS/2)frames.lifecycle=l;
  const quarter=frames.quarter?.period;
  return {version:1,fetchedAt:now.toISOString(),fiscalYear:"CY"+year,balanceSheet:`CY${year}Q4I`,...(quarter?{quarter}:{}),
   source:`SEC EDGAR XBRL frames: calendar ${year} annual facts, balance sheet at the end of ${year}${quarter?`, latest quarter ${quarter} against a year earlier`:""}; market cap = completed close × diluted weighted-average shares`,

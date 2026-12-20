@@ -5,7 +5,7 @@ import type { ScreenFundamentals } from "../market/sec-fundamentals";
 /** `fundamentals` holds SEC annual facts joined by ticker (see sec-fundamentals.ts). */
 export type ScreenRow = MarketDiscoveryRow & { financial?: IssuerScreenRecord; fundamentals?: ScreenFundamentals };
 type Metric = (row: ScreenRow) => number | null | undefined;
-type Format = "money" | "compact-money" | "number" | "percent" | "multiple";
+type Format = "money" | "compact-money" | "number" | "percent" | "multiple" | "phase";
 type Column = { label: string; format: Format; read: Metric };
 const missing = () => null;
 
@@ -46,6 +46,12 @@ export const columns = {
   qRevenueGrowth: { label: "Quarter revenue growth (YoY)", format: "percent", read: row => row.fundamentals?.quarterRevenueGrowth },
   qProfit: { label: "Quarter net income", format: "compact-money", read: row => row.fundamentals?.quarterNetIncome },
   qEarningsGrowth: { label: "Quarter earnings growth (YoY)", format: "percent", read: row => row.fundamentals?.quarterEarningsGrowth },
+  // Lifecycle phase (lifecycle-v1): sorts startup → decline; Unclear and Not labelled have no rank and sort last.
+  phase: { label: "Lifecycle phase", format: "phase", read: row => row.fundamentals?.lifecycle?.rank },
+  growth3y: { label: "Revenue growth a year (3 yr)", format: "percent", read: row => row.fundamentals?.lifecycle?.growth },
+  opMargin: { label: "Operating margin (3-yr median)", format: "percent", read: row => row.fundamentals?.lifecycle?.margin },
+  marginTrend: { label: "Margin trend (pp)", format: "number", read: row => row.fundamentals?.lifecycle?.marginTrend },
+  cashReturn: { label: "Cash returned / operating cash flow", format: "percent", read: row => row.fundamentals?.lifecycle?.cashReturn },
   extended: { label: "Extended price", format: "money", read: missing },
   extendedChange: { label: "Extended change", format: "percent", read: missing },
   extendedVolume: { label: "Extended volume", format: "number", read: missing },
@@ -64,6 +70,8 @@ export const views = {
     note: "Each company's latest calendar quarter from its 10-Q, compared with the same quarter a year earlier. Earnings growth is blank when the year-earlier quarter was a loss." },
   dividends: { label: "Dividends", columns: ["price", "yield", "payout", "profit"], sec: true,
     note: "Dividend yield is the latest full year's dividends per share from SEC filings divided by the last completed close. Payout ratio is cash dividends paid divided by net income, blank on a loss. A stock split after the filing can distort the yield, and yields above 40% are left blank as likely special payouts or data slips. Preferred shares, notes and second share classes show no yield, because the filing's dividends are for the common shares." },
+  lifecycle: { label: "Lifecycle", columns: ["phase", "growth3y", "opMargin", "marginTrend", "cashReturn"], sec: true,
+    note: "Lifecycle phase from four calendar years of SEC annual figures: revenue growth, operating margin trend and how much operating cash flow went to dividends and buybacks. Unclear means no rule fits; banks, insurers, REITs and funds are not labelled. Research only, not advice." },
   profitability: { label: "Profitability", columns: ["revenue", "earnings", "fcf", "debt"], financial: true },
   statements: { label: "Financial statements", columns: ["revenue", "earnings", "debt", "fcf"], financial: true },
   hours: { label: "Extended hours", columns: ["price", "extended", "extendedChange", "extendedVolume"], note: "Pre-market and after-hours prices and volume are unavailable from this completed daily feed." },
@@ -95,6 +103,11 @@ export const presets = {
     include: row => (row.fundamentals?.dividendYield ?? 0) >= 2 && (row.fundamentals?.payoutRatio ?? 0) > 0 && (row.fundamentals?.payoutRatio ?? Infinity) <= 80 },
   "quarter-growth": { label: "Growing this quarter", preferred: "quarterly", metric: "qRevenueGrowth",
     include: row => (row.fundamentals?.quarterRevenueGrowth ?? 0) >= 15 && (row.fundamentals?.quarterEarningsGrowth ?? 0) > 0 },
+  "phase-startup": { label: "Phase: startup", preferred: "lifecycle", metric: "phase", include: row => row.fundamentals?.lifecycle?.phase === "startup" },
+  "phase-hyper": { label: "Phase: hyper growth", preferred: "lifecycle", metric: "growth3y", include: row => row.fundamentals?.lifecycle?.phase === "hyper-growth" },
+  "phase-leverage": { label: "Phase: operating leverage", preferred: "lifecycle", metric: "marginTrend", include: row => row.fundamentals?.lifecycle?.phase === "operating-leverage" },
+  "phase-return": { label: "Phase: capital return", preferred: "lifecycle", metric: "cashReturn", include: row => row.fundamentals?.lifecycle?.phase === "capital-return" },
+  "phase-decline": { label: "Phase: decline", preferred: "lifecycle", metric: "growth3y", asc: true, include: row => row.fundamentals?.lifecycle?.phase === "decline" },
   penny: { label: "Under $5", metric: "price", asc: true, include: row => row.latestClose !== null && row.latestClose < 5 },
   "pre-gainers": { label: "Pre-market gainers", preferred: "hours", unavailable: "Verified pre-market rankings are unavailable." },
   "pre-losers": { label: "Pre-market losers", preferred: "hours", unavailable: "Verified pre-market rankings are unavailable." },
@@ -120,9 +133,9 @@ const field = (raw: Record<string, string | string[] | undefined>, key: string) 
 export type FilterOp = "min" | "max";
 export type ScreenFilter = { key: ColumnKey; op: FilterOp; value: number };
 export const MAX_FILTERS = 6;
-export const filterableColumns = (Object.keys(columns) as ColumnKey[]).filter(key => (columns[key] as Column).read !== missing);
+export const filterableColumns = (Object.keys(columns) as ColumnKey[]).filter(key => (columns[key] as Column).read !== missing && columns[key].format !== "phase");
 export const filterScale = (key: ColumnKey) => columns[key].format === "compact-money" ? 1e6 : 1;
-export const filterUnit = (key: ColumnKey) => ({ money: "USD", "compact-money": "USD millions", number: "", percent: "%", multiple: "×" } as const)[columns[key].format];
+export const filterUnit = (key: ColumnKey) => ({ money: "USD", "compact-money": "USD millions", number: "", percent: "%", multiple: "×", phase: "" } as const)[columns[key].format];
 const filterPattern = /^([A-Za-z]{1,20}):(min|max):(-?\d{1,12}(?:\.\d{1,6})?)$/;
 const filterable = new Set<string>(filterableColumns);
 function oneFilter(key: string | undefined, op: string | undefined, value: string | undefined): ScreenFilter | null {

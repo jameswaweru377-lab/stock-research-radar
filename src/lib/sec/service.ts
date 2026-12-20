@@ -54,7 +54,7 @@ async function researchByCik(client:ReturnType<typeof createSecClient>,cik:strin
     const retrievedAt = now.toISOString();
     // Quarterly filings repeat each period several ways, so 20 rows is only about three years.
     // Keep 40 for the figures stock pages chart and use for trailing earnings (about five fiscal years).
-    const history = extractFinancialFactHistory(companyFacts, 20, now, { revenue: 40, netIncome: 40, dilutedEps: 40 });
+    const history = extractFinancialFactHistory(companyFacts, 20, now, { revenue: 40, netIncome: 40, dilutedEps: 40, operatingIncome: 40, operatingCashFlow: 40, capitalExpenditures: 40, dividendsPaid: 40, commonDividendsPaid: 40, commonStockRepurchases: 40, acquisitionCashPayments: 40 });
     return {
       status: "ok", source: "SEC EDGAR Company Facts and Submissions",
       symbol, company: name, cik, retrievedAt,

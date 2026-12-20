@@ -59,12 +59,26 @@ describe("SEC fundamentals", () => {
     expect(urls.some(u => u.endsWith("/WeightedAverageNumberOfDilutedSharesOutstanding/shares/CY2024.json"))).toBe(true);
     expect([...agents]).toEqual(["Radar research admin@example.com"]);
     expect(waits).toBe(urls.length);
-    // 16 annual requests, 4 dividend frames, and up to 7 for the latest quarter.
-    expect(urls.length).toBeLessThanOrEqual(27);
+    // 16 annual requests, 4 dividend frames, up to 7 for the latest quarter and 22 for the lifecycle phase.
+    expect(urls.length).toBeLessThanOrEqual(49);
+    expect(urls.some(u => u.endsWith("/OperatingIncomeLoss/USD/CY2021.json"))).toBe(true);
+    expect(urls.some(u => u.endsWith("/PaymentsForRepurchaseOfCommonStock/USD/CY2022.json"))).toBe(true);
+    expect(file.byTicker.T0.years?.operatingIncome).toHaveLength(4);
     expect(file.quarter).toBe("CY2026Q3");
     expect(urls.some(u => u.endsWith("/CommonStockDividendsPerShareDeclared/USD-per-shares/CY2024.json"))).toBe(true);
     expect(urls.some(u => u.endsWith("/NetIncomeLoss/USD/CY2025Q3.json"))).toBe(true);
     expect(Object.keys(file.byTicker)).toHaveLength(1200);
+  });
+  it("labels the lifecycle phase from four calendar years and skips banks", () => {
+    const years = { revenue: [1330, 1200, 1100, 1000], operatingIncome: [239.4, 192, 132, 100], operatingCashFlow: [200, 180, 160], capex: [20, 20, 20],
+      dividendsPaid: [null, null, null], buybacks: [null, null, null], acquisitions: [null, null, null] };
+    const row = screenFundamentals(facts({ revenue: 1330, years }), "CY2025", 40)!;
+    expect(row.lifecycle).toMatchObject({ status: "labelled", phase: "operating-leverage", rank: 3, confidence: "high", growth: 10 });
+    expect(screenFundamentals(facts({ years }), "CY2025", 40, null, "", null, "6022")!.lifecycle).toMatchObject({ status: "not-labelled", rank: null });
+    // A year with neither revenue nor operating income ends the chain.
+    const gap = { ...years, revenue: [1330, null, 1100, 1000], operatingIncome: [239.4, null, 132, 100] };
+    expect(screenFundamentals(facts({ years: gap }), "CY2025", 40)!.lifecycle).toMatchObject({ status: "unclear" });
+    expect(screenFundamentals(facts(), "CY2025", 40)!.lifecycle).toBeUndefined();
   });
   it("picks the latest calendar quarter whose 10-Qs are mostly filed", () => {
     expect(latestQuarter(new Date("2026-12-14T00:00:00Z"))).toEqual({ year: 2026, q: 3 });

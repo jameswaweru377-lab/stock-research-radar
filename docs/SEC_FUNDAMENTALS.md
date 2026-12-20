@@ -68,3 +68,12 @@ those columns blank; they never fail the file.
 The screener gains the Latest quarter view, a working Dividends view, and the Dividend payers and
 Growing this quarter presets. Files written before this carry no `schema: 2` metadata and are refreshed
 on the next scheduled run.
+
+## Lifecycle phase
+
+The weekly file also carries four calendar years of revenue and operating income and three years of
+cash flow, capital spending, dividends, buybacks and acquisitions (22 more frames requests a week,
+schema 4). Each company gets a lifecycle phase (startup, hyper growth, operating leverage, capital
+return, decline, Unclear or Not labelled) by the rules in `docs/LIFECYCLE_PHASE_SPEC.md`, shown in the
+screener's Lifecycle view and the "Phase:" presets. Banks, insurers, REITs and funds (SIC 6000–6799)
+are not labelled. Stock pages compute the same label from Company Facts.

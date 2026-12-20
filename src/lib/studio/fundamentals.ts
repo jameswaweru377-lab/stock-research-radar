@@ -1,6 +1,7 @@
 import { assessAccountingQuality } from "../sec/accounting-quality";
 import { deriveOfficialReview } from "../sec/events";
 import { getSecResearch, type SecResearchResult } from "../sec/service";
+import { classifyLifecycle, lifecycleYearsFromHistory } from "../sec/lifecycle-phase";
 import type { SecFinancialFact } from "../sec/types";
 import type { FundamentalEvidence } from "./types";
 
@@ -171,6 +172,7 @@ export function assessFundamentals(symbol: string, sec: SecResearchResult, price
   result.accountingQuality = assessAccountingQuality(history, sec.retrievedAt, now);
   result.cautions = [...result.accountingQuality.cautions];
   if(sec.identity?.entityType==="operating")result.issuerSic=sec.identity.sic;
+  result.lifecycle=classifyLifecycle({years:lifecycleYearsFromHistory(history,now),sic:sec.identity?.sic??null,entityType:sec.identity?.entityType??null});
   const officialReview = deriveOfficialReview(sec.events, sec.cik, now);
   if (officialReview) result.officialReview = officialReview;
   const qr=quarterlyGrowth(history,"revenue",now),qe=quarterlyGrowth(history,"netIncome",now);
@@ -255,6 +257,7 @@ export function assessFundamentals(symbol: string, sec: SecResearchResult, price
       ["EntityCommonStockSharesOutstanding", "CommonStockSharesOutstanding"].includes(fact.tag));
   const cash = instantFacts(history, "cashAndEquivalents", now, "USD", 180)[0];
   const marketCap=shares&&price!==null&&Number.isFinite(price)&&price>0?price*shares.value:null;
+  result.marketCapEstimate=marketCap!==null&&Number.isFinite(marketCap)?marketCap:null;
   const ratio=(n:number|null,d:number|null)=>n!==null&&d!==null&&d>0&&Number.isFinite(n/d)?n/d:null;
   // Cash runway is a historical operating-burn proxy, not a cash forecast.
   // Cash-only balance excludes marketable securities and restricted cash.
