@@ -7,10 +7,13 @@ import styles from "./lifecycle-phase-card.module.css";
 
 // Illustrative shapes only (not this company's figures): revenue, operating profit and cash
 // returned to shareholders across the five phases, drawn around a $0 line at y = 200, shifted down 24.
+// Each line is split where its meaning changes: losses, profits, cash returned, then decline.
 const HEADER: Record<string, [string, string?]> = { startup: ["Startup"], "hyper-growth": ["Hyper", "growth"], "operating-leverage": ["Operating", "leverage"], "capital-return": ["Capital", "return"], decline: ["Decline"] };
-const REVENUE = "M10,190 C120,188 160,184 200,178 C270,168 330,150 400,134 C480,114 540,96 600,86 C690,72 760,68 800,68 C870,72 930,100 990,140";
-const PROFIT = "M10,202 C70,232 140,256 200,256 C270,256 340,232 400,200 C480,170 540,150 600,140 C690,128 760,124 800,124 C870,130 930,168 990,214";
-const RETURNED = "M600,200 C680,182 760,166 800,162 C870,166 930,194 990,232";
+const REVENUE = "M10,190 C120,188 160,184 200,178 C270,168 330,150 400,134 C480,114 540,96 600,86 C690,72 760,68 800,68";
+const LOSSES = "M10,202 C70,232 140,256 200,256 C270,256 340,232 400,200";
+const PROFIT = "M400,200 C480,170 540,150 600,140 C690,128 760,124 800,124";
+const RETURNED = "M600,200 C680,182 760,166 800,162";
+const DECLINE = ["M800,68 C860,72 910,96 950,134", "M800,124 C850,128 885,152 910,190", "M800,162 C830,166 852,184 864,214"];
 const pct = (v: number | null, points = false) => v === null ? "Unavailable" : (v > 0 ? "+" : "") + v.toFixed(1) + (points ? " points" : "%");
 
 /** Lifecycle phase (lifecycle-v1, docs/LIFECYCLE_PHASE_SPEC.md) as a chart: the five phases with the
@@ -22,21 +25,34 @@ export function LifecyclePhaseCard({ history, sic, entityType, symbol, name }: {
   return <section className="radar-overview-section" id="lifecycle-phase" aria-labelledby="lifecycle-phase-title">
     <h2 id="lifecycle-phase-title">Lifecycle phase</h2>
     <div className={styles.chart}>
-      <svg viewBox="0 0 1000 324" role="img" aria-label={summary}>
+      <svg viewBox="0 0 1000 340" role="img" aria-label={summary}>
         {PHASE_ORDER.map((phase, i) => <g key={phase}>
-          <rect className={i === current ? styles.current : styles.column} x={i * 200} y={0} width={200} height={324} rx={8} />
-          {i > 0 && <line className={styles.divider} x1={i * 200} y1={0} x2={i * 200} y2={324} />}
+          <rect className={i === current ? styles.current : styles.column} x={i * 200} y={0} width={200} height={340} rx={8} />
+          {i > 0 && <line className={styles.divider} x1={i * 200} y1={0} x2={i * 200} y2={340} />}
           <text className={i === current ? styles.phaseCurrent : styles.phase} x={i * 200 + 100} y={HEADER[phase][1] ? 28 : 40} textAnchor="middle">{HEADER[phase].map((line, n) => <tspan key={line} x={i * 200 + 100} dy={n ? 24 : 0}>{line}</tspan>)}</text>
         </g>)}
+        <defs>
+          {(["decline", "label"] as const).map(kind => <marker key={kind} id={`lc-arrow-${kind}`} viewBox="0 0 10 10" refX={8} refY={5} markerUnits="userSpaceOnUse" markerWidth={kind === "decline" ? 18 : 12} markerHeight={kind === "decline" ? 18 : 12} orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" className={styles[`head_${kind}`]} />
+          </marker>)}
+        </defs>
         <g transform="translate(0 24)" aria-hidden="true">
           <line className={styles.zero} x1={0} y1={200} x2={1000} y2={200} />
-          <text className={styles.label} x={412} y={222}>$0</text>
+          <text className={styles.label} x={520} y={222}>$0</text>
           <path className={styles.revenue} d={REVENUE} />
+          <path className={styles.losses} d={LOSSES} />
           <path className={styles.profit} d={PROFIT} />
           <path className={styles.returned} d={RETURNED} />
-          <text className={styles.label} x={222} y={160}>Revenue</text>
-          <text className={styles.label} x={612} y={168}>Profit</text>
-          <text className={styles.label} x={612} y={226}>Dividends and buybacks</text>
+          {DECLINE.map(d => <path key={d} className={styles.decline} d={d} markerEnd="url(#lc-arrow-decline)" />)}
+          <text className={styles.revenueText} x={250} y={150}>Revenue</text>
+          <text className={styles.profitText} x={470} y={146}>Profits</text>
+          <path className={styles.pointer} d="M262,288 L212,262" markerEnd="url(#lc-arrow-label)" />
+          <text className={styles.lossText} x={268} y={296}>Losses peak</text>
+          <path className={styles.pointer} d="M428,246 L406,210" markerEnd="url(#lc-arrow-label)" />
+          <text className={styles.profitText} x={432} y={262}>Breakeven</text>
+          <path className={styles.pointer} d="M628,246 L606,210" markerEnd="url(#lc-arrow-label)" />
+          <text className={styles.returnedText} x={632} y={262}>Dividends and</text>
+          <text className={styles.returnedText} x={632} y={282}>buybacks</text>
         </g>
       </svg>
       <div className={styles.marks}>
