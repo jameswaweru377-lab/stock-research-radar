@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {amount, applyAppChanges, date, parseRows, putSnapshot, readHistory, toDraft, withTotals} from "./personal-holdings";
+import {amount, applyAppChanges, date, estimateStartingCents, estimateSnapshotChange, parseRows, putSnapshot, readHistory, toDraft, withTotals} from "./personal-holdings";
 
 describe("personal holdings", () => {
   it("preserves fractional precision and separates the same symbol across accounts", () => {
@@ -59,5 +59,24 @@ describe("app-reported change", () => {
     const rows = parseRows("Alpha,DEMO,2,20,+123.45%\nBeta,EXAMPLE,3,30,");
     expect(rows[0].appChangeBps).toBe(12345);
     expect(rows[1].appChangeBps).toBeUndefined();
+  });
+});
+
+describe("estimated opening value", () => {
+  it("reverses both positive and negative percentages and weights totals by estimated starting value", () => {
+    const rows = parseRows("Example,FICTION-A,1,12.50,+25\nExample,FICTION-B,2,7.50,-50");
+    expect(estimateStartingCents(rows[0])).toBe(1000);
+    expect(estimateStartingCents(rows[1])).toBe(1500);
+    expect(estimateSnapshotChange(rows)).toEqual({startingCents:2500, changeCents:-500, changeRate:-0.2});
+    expect(withTotals(rows).total).toBe(2000);
+  });
+  it("allows a reported zero but withholds incomplete or mathematically indeterminate summaries", () => {
+    const rows = parseRows("Example,FICTION-A,1,12.00,0\nExample,FICTION-B,2,0,-100\nExample,FICTION-C,3,9.00,\nExample,FICTION-D,3,,+10");
+    expect(estimateStartingCents(rows[0])).toBe(1200);
+    expect(estimateStartingCents(rows[1])).toBeNull();
+    expect(estimateStartingCents(rows[2])).toBeNull();
+    expect(estimateStartingCents(rows[3])).toBeNull();
+    expect(estimateSnapshotChange(rows)).toBeNull();
+    expect(estimateSnapshotChange([])).toBeNull();
   });
 });

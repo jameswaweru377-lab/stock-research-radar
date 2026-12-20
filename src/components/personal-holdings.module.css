@@ -33,7 +33,7 @@
 .mixList { display:grid; gap:.65rem; padding:0; margin:0; list-style:none; }
 .mixList li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:.55rem; padding:.6rem 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
 .mixList small { display:block; color:var(--sub); font-size:.78rem; }
-.mixList li > :last-child { text-align:right; font-variant-numeric:tabular-nums; }
+.mixList li > span:nth-child(3) { text-align:right; font-variant-numeric:tabular-nums; }
 .groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr)); gap:1rem; }
 .groups > section { min-width:0; background:var(--bg); border:1px solid var(--line); border-radius:18px; padding:clamp(.65rem,2vw,1rem); overflow-wrap:anywhere; }
 .table { width:100%; margin-block:.5rem; border-collapse:collapse; font-variant-numeric:tabular-nums; }
@@ -63,4 +63,13 @@
   .table { font-size:.78rem; table-layout:fixed; }
   .table th:first-child { width:33%; }
   .holdingMark { display:none; }
+}
+
+.estimate { display:flex; flex-wrap:wrap; align-items:baseline; gap:.25rem .6rem; overflow-wrap:anywhere; }
+.estimate b { font-size:1.12em; font-variant-numeric:tabular-nums; }
+.mixList li > .estimate[data-compact] { grid-column:2 / -1; text-align:left; justify-content:space-between; }
+.groups { grid-template-columns:repeat(auto-fit,minmax(min(100%,31rem),1fr)); }
+@media (max-width:480px) {
+  .table th:first-child { width:25%; }
+  .table :is(td,th) { padding-inline:.18rem; }
 }

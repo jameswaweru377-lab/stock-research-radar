@@ -126,3 +126,25 @@ export function applyAppChanges(history: readonly Snapshot[], day: string, raw: 
     }),
   });
 }
+
+// These estimates assume the app change uses the original cost of today's shares as its denominator.
+export function estimateStartingCents({valueCents,appChangeBps}: Holding): number | null {
+  if (valueCents === null || appChangeBps === undefined || appChangeBps <= -10_000) return null;
+  if (valueCents === 0 && appChangeBps !== 0) return null;
+  const cents = valueCents * (10_000 / (10_000 + appChangeBps));
+  return Number.isSafeInteger(Math.round(cents)) ? cents : null;
+}
+
+export function estimateSnapshotChange(rows: readonly Holding[]) {
+  let startingCents = 0;
+  let valueCents = 0;
+  for (const row of rows) {
+    const starting = estimateStartingCents(row);
+    if (starting === null || row.valueCents === null) return null;
+    startingCents += starting;
+    valueCents += row.valueCents;
+  }
+  if (!(startingCents > 0) || !Number.isSafeInteger(Math.round(startingCents))) return null;
+  const changeCents = valueCents - startingCents;
+  return {startingCents,changeCents,changeRate:changeCents / startingCents};
+}
