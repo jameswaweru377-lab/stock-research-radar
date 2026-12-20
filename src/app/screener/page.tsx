@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { FullResearchShortlist } from "@/components/studio-dashboard";
 import { marketSessionOpen } from "@/lib/studio/market-session";
 import { getPreset, parseMarketQuery, presets } from "@/lib/studio/market-screener";
+import { calendarDay, researchIdeaHref, researchIdeas, secPeriod } from "@/lib/studio/research-ideas";
 import { CompanyLogo } from "@/components/company-logo";
 import { CurrencyAmount } from "@/components/currency";
 import { ScreenSentence } from "@/components/screen-sentence";
@@ -42,15 +43,21 @@ export default async function ScreenerPage({ searchParams }: { searchParams: Pro
   const sentence = readSentence(raw), order = readOrder(raw.order), full = fullTableHref(sentence, order);
   const snapshot = await readListingScreen(parseMarketQuery(Object.fromEntries(new URLSearchParams(full.split("?")[1]))));
   const rows = snapshot?.table.rows.slice(0, 10) ?? [], total = snapshot?.table.total ?? null;
+  const session = calendarDay(snapshot?.session), companyDataChecked = calendarDay(snapshot?.fundamentalsFetchedAt, true);
   return <div className="d-stack">
+    <section className="d-col" aria-labelledby="research-ideas"><h2 id="research-ideas" className="d-h2">Research ideas</h2>
+      <nav className="d-tabs" aria-label="Research ideas">
+        {researchIdeas.map(idea => <Link key={idea.key} prefetch={false} href={researchIdeaHref(idea.key)}>{idea.label}</Link>)}
+      </nav>
+    </section>
     <ScreenSentence sentence={sentence} order={order} total={total} fullHref={full} customHref={full + "&custom=1"}/>
     <section className="d-col" aria-labelledby="matches"><div className="d-between" style={{ alignItems: "center" }}><h2 id="matches" className="d-h2">{total === null ? "Results are being prepared" : total === 1 ? "1 company matches" : total.toLocaleString("en-US") + " companies match"}</h2>
       <nav className="d-tabs" aria-label="Order">{(Object.keys(orders) as Order[]).map(key => <Link key={key} prefetch={false} scroll={false} href={"/screener?" + new URLSearchParams({ ...sentence, order: key })} aria-current={key === order ? "page" : undefined}>{orders[key].label}</Link>)}</nav></div>
       {rows.length ? <div className="d-scroll" tabIndex={0} role="region" aria-label="Matching companies"><table className="d-table"><thead><tr><th scope="col">Company</th><th scope="col">Last close</th><th scope="col">Company value</th><th scope="col">Sales growth</th><th scope="col">Profit per $100 sold</th><th scope="col">Price for $1 of profit</th><th scope="col">This month</th></tr></thead>
         <tbody>{rows.map(row => <tr key={row.symbol + row.exchange}><th scope="row"><Link className="d-name" prefetch={false} href={"/stocks/" + encodeURIComponent(row.symbol)}><CompanyLogo symbol={row.symbol} size={40}/><span><b>{shortCompanyName(row.name)}</b><small>{row.symbol}</small></span></Link></th>
-          <td>{row.latestClose == null ? "—" : <CurrencyAmount value={row.latestClose}/>}</td><td>{row.fundamentals?.marketCap == null ? "—" : <CurrencyAmount value={row.fundamentals.marketCap} compact/>}</td><td>{growth(row.fundamentals?.revenueGrowth)}</td><td>{row.fundamentals?.netMargin == null ? "—" : "$" + number(row.fundamentals.netMargin)}</td><td>{row.fundamentals?.pe == null ? "—" : "$" + number(row.fundamentals.pe, 1)}</td><td>{growth(row.metrics?.monthReturn)}</td></tr>)}</tbody></table></div>
+          <td>{row.latestClose == null ? "—" : <CurrencyAmount value={row.latestClose}/>}</td><td>{row.fundamentals?.marketCap == null ? "—" : <CurrencyAmount value={row.fundamentals.marketCap} compact/>}</td><td>{growth(row.fundamentals?.revenueGrowth)}{row.fundamentals?.revenueGrowth != null && <><br/><small className="muted">{secPeriod(row.fundamentals.fiscalYear) ?? "Reporting period unavailable"}</small></>}</td><td>{row.fundamentals?.netMargin == null ? "—" : "$" + number(row.fundamentals.netMargin)}</td><td>{row.fundamentals?.pe == null ? "—" : <>{"$" + number(row.fundamentals.pe, 1)}<br/><small className="muted">{row.fundamentals.peBasis ?? secPeriod(row.fundamentals.fiscalYear) ?? "Earnings period unavailable"}</small></>}</td><td>{growth(row.metrics?.monthReturn)}</td></tr>)}</tbody></table></div>
         : <p className="d-block d-note" role="status">{snapshot ? "No company fits this sentence. Try changing one word." : "The daily list could not be read just now. Please try again in a few minutes."}</p>}
-      <p className="d-note">{snapshot ? <>Prices from {snapshot.session}, company figures from yearly SEC filings, and price for profit from the last four quarters where filed. A company with a missing figure is left out. </> : null}This is a starting point for research, not a buy list.</p>
+      <p className="d-note">{snapshot && <>Market close: {session ? <time dateTime={session}>{session}</time> : "date unavailable"}. SEC data checked: {companyDataChecked ? <time dateTime={companyDataChecked}>{companyDataChecked}</time> : "date unavailable"}. The check date is not a company filing date. Missing figures are unavailable, and rows without figures needed by an active filter do not match. </>}For research only.</p>
     </section>
     <section className="d-col" aria-labelledby="start-from"><h2 id="start-from" className="d-h2">Searches to start from</h2>
       <ul className="screen-starts">{screens.map(({ key, kind, detail }) => <li key={key}><Link prefetch={false} href={href(key)} data-kind={kind}><strong>{getPreset(key).label}</strong><span>{detail}</span></Link></li>)}</ul></section>
