@@ -217,7 +217,8 @@ describe("every symbol link and reviewed chart exception",()=>{
     "/stocks/",
   ],
   "src/components/watchlist-panel.tsx": [
-    "/chart/"
+    "/chart/",
+    "/stocks/"
   ],
   "src/lib/calendar/items.ts": [
     "/stocks/",

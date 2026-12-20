@@ -9,9 +9,10 @@ describe("research context",()=>{
   expect(moverSessionLabel("regular",null)).toBe("Regular U.S. session · Date unavailable");
  });
  it("lists only measured factor scores and handles ties",()=>{
-  expect(rankFactorLabel({profit:96,trend:97,value:30},{profit:"Profit",trend:"Trend",value:"Value"})).toBe("Highest factor: Trend (97/100)");
-  expect(rankFactorLabel({profit:90,trend:90},{profit:"Profit",trend:"Trend"})).toBe("Highest factors: Profit, Trend (90/100)");
-  expect(rankFactorLabel({profit:NaN},{profit:"Profit"})).toBeNull();
+  expect(rankFactorLabel({profit:.96,trend:.97,value:.30},{profit:"Profit",trend:"Trend",value:"Value"})).toBe("Highest factor: Trend (97/100)");
+  expect(rankFactorLabel({profit:.90,trend:.90},{profit:"Profit",trend:"Trend"})).toBe("Highest factors: Profit, Trend (90/100)");
+  expect(rankFactorLabel({profit:.96,trend:1},{profit:"Profit",trend:"Trend"})).toBe("Highest factor: Trend (100/100)");
+  expect(rankFactorLabel({profit:NaN,trend:1.02},{profit:"Profit",trend:"Trend"})).toBeNull();
  });
  it("does not confuse loading or failure with an empty watchlist",()=>{
   expect(watchlistState("loading",0)).toBe("Loading your watchlist…");
