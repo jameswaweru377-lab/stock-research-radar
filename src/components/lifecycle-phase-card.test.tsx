@@ -26,6 +26,16 @@ describe("LifecyclePhaseCard", () => {
     expect(html.indexOf("<span>Test Co</span>")).toBeGreaterThan(-1);
     expect(html).toContain(`${recent}-12-31`);
   });
+  it("lists the measures that suit the phase, unavailable without a price", () => {
+    const history = {
+      revenue: years.map((y, i) => fact("revenue", y, [1330, 1200, 1100, 1000][i])),
+      operatingIncome: years.map((y, i) => fact("operatingIncome", y, [239.4, 192, 132, 100][i])),
+    };
+    const html = renderToStaticMarkup(<LifecyclePhaseCard history={history} sic="3570" entityType="operating" symbol="TEST" name="Test Co" />);
+    expect(html).toContain("Measures that suit operating leverage");
+    expect(html).toContain("Price to earnings");
+    expect(html).toContain("No dated share price.");
+  });
   it("says Not labelled for a bank", () => {
     expect(renderToStaticMarkup(<LifecyclePhaseCard history={{}} sic="6022" entityType="operating" symbol="BANK" name="Bank Co" />)).toContain("not placed on the lifecycle chart");
   });

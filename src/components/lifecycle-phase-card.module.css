@@ -27,3 +27,10 @@
 .badge { display: flex; flex-direction: column; align-items: center; gap: .25rem; text-align: center; font-weight: 700; }
 .early { font-size: .75rem; font-weight: 500; color: var(--sub); }
 .note { text-align: center; color: var(--sub); margin-top: .5rem; }
+.yardsticks { margin-top: 1rem; }
+.yardsticks h3 { font-size: 1rem; font-weight: 700; margin-bottom: .5rem; }
+.yardsticks dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; }
+.yardsticks dl > div { border: 1px solid var(--line); border-radius: .75rem; padding: .75rem; }
+.yardsticks dt { color: var(--sub); font-size: .85rem; }
+.yardsticks dd { font-size: 1.4rem; font-weight: 800; }
+.yardsticks small { color: var(--sub); display: block; margin-top: .25rem; }
