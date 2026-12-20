@@ -79,7 +79,7 @@ export default async function NewsPage(){
      <div className={styles.cardHead}><div><h2>Finnhub daily quota</h2><p>Shared with calendar and company data.</p></div><span className={styles.tag}>100 / day</span></div>
      <div className={styles.big}>{format(remaining)}<small> shared permits remaining</small></div>
      {q&&<><progress aria-label="Shared Finnhub daily quota used" value={filled} max={100}/><div className={styles.split}><span>{q.dayUsed} of {q.dayLimit} used</span><span>{q.minuteUsed} of {q.minuteLimit} this minute</span></div></>}
-     <p className={styles.small}>Application reservations, not the provider's account balance. Local fallback permits during database outages and other apps may not be reflected.</p>
+     <p className={styles.small}>Application reservations, not the provider account balance. Local fallback permits during database outages and other apps may not be reflected.</p>
     </section>
     <section className={styles.card}>
      <div className={styles.cardHead}><h2>Fallback policy</h2><span className={styles.tag}>Alpaca first</span></div>
