@@ -35,6 +35,8 @@ describe("SEC research event integration", () => {
     const row={symbol:"TEST",name:"Synthetic issuer",cik:"0000320193",exchange:"Nasdaq"};
     expect(await getSecResearchByAssociation(row)).toMatchObject({status:"ok",cik:row.cik,symbol:row.symbol});
     expect(mocks.tickers).not.toHaveBeenCalled();
+    expect(await getSecResearchByAssociation(row)).not.toHaveProperty("lifecycleHistory");
+    expect(await getSecResearchByAssociation(row,false,true)).toHaveProperty("lifecycleHistory");
     expect(await getSecResearchByAssociation({...row,exchange:"NYSE"})).toMatchObject({status:"error"});
   });
   it("rejects a wrong-issuer response rather than misattributing events", async () => {
