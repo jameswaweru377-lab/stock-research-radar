@@ -25,3 +25,10 @@ it("says whether Similar companies share the SEC industry or only the broad sect
  expect(peerBasisLabel({})).toBe("Same sector");
  expect(peerBasisLabel({basis:"industry"})).toBe("Same sector");
 });
+
+it("opens the requested Financials tab on the first render while filings load",()=>{
+ const html=renderToStaticMarkup(<SymbolOverview symbol="NVDA" initialTab="financials"/>);
+ expect(html).toContain('id="company-research"');
+ expect(html).toMatch(/aria-pressed="true">Financials<\/button>/);
+ expect(html).toContain("Loading financials");
+});
