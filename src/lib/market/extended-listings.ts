@@ -1,4 +1,4 @@
-import {matchesListingFilters,parseListingFilters,listingFilterParams} from "./listing-browser";
+import {matchesListingFilters,parseListingFilters,listingFilterParams,searchRank} from "./listing-browser";
 import type {SessionFacts,MarketContext} from "../facts";
 import {marketSessionState,marketSessionTradingDate} from "../studio/market-session";
 export const phases=["pre-market","after-hours","overnight"] as const;
@@ -43,7 +43,10 @@ export function extendedPage(file:ExtendedFile,params:URLSearchParams):ExtendedP
  const order=file.orders[quick==="active"?"dollarVolume":sort]??file.orders.change;
  const indexes=quick==="losers"&&sort==="change"?[...order].reverse():order;
  const filters=parseListingFilters(Object.fromEntries(params));
- const matches=indexes.map(i=>file.rows[i]).filter(r=>(!Object.keys(listingFilterParams(filters)).length||matchesListingFilters(r,filters))&&(params.get("thin")==="1"||!thin(r))&&(!q||r.symbol.toLowerCase().includes(q)||r.name.toLowerCase().includes(q))&&(quick==="gainers"?r.change!==null&&r.change>0:quick==="losers"?r.change!==null&&r.change<0:true));
+ // Typing a ticker exactly shows that stock even when its trading was too thin for the default list, and puts it first.
+ const exact=(r:ExtendedRow)=>q!==""&&r.symbol.toLowerCase()===q;
+ const matches=indexes.map(i=>file.rows[i]).filter(r=>(!Object.keys(listingFilterParams(filters)).length||matchesListingFilters(r,filters))&&(params.get("thin")==="1"||!thin(r)||exact(r))&&(!q||r.symbol.toLowerCase().includes(q)||r.name.toLowerCase().includes(q))&&(quick==="gainers"?r.change!==null&&r.change>0:quick==="losers"?r.change!==null&&r.change<0:true))
+  .map((r,i)=>({r,i})).sort((a,b)=>searchRank(a.r.symbol,q)-searchRank(b.r.symbol,q)||a.i-b.i).map(x=>x.r);
  const pages=Math.max(1,Math.ceil(matches.length/30)),requested=Number(params.get("page")),page=Math.max(1,Math.min(pages,Number.isSafeInteger(requested)?requested:1));
  const {rows:_,orders:__,...meta}=file;void _;void __;
  return {...meta,rows:matches.slice((page-1)*30,page*30),page,pages,matches:matches.length};
