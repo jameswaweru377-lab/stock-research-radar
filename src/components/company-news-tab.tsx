@@ -5,7 +5,7 @@ const {useEffect,useState}=React;
 
 const dateTime=new Intl.DateTimeFormat("en-KE",{timeZone:"Africa/Nairobi",dateStyle:"medium",timeStyle:"short"});
 const dayFormat=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",day:"numeric",month:"short",year:"numeric"});
-const statusLabel:Record<CompanyNewsFeed["status"],string>={ok:"Available",partial:"Partial coverage",empty:"No recent headlines",unavailable:"Unavailable",denied:"Access denied",quota:"Quota unavailable",disabled:"Disabled",stale:"Stale"};
+const statusLabel:Record<CompanyNewsFeed["status"],string>={ok:"Available",partial:"Partial coverage",empty:"No recent headlines",unavailable:"Unavailable",denied:"Access denied",quota:"Quota unavailable",disabled:"Disabled",stale:"Stale","not-needed":"Not needed · primary coverage sufficient"};
 const date=(value:string)=>dateTime.format(new Date(value))+" EAT";
 function FeedStatus({name,feed}:{name:string;feed:CompanyNewsFeed}){
  return <small className="muted">{name}: {statusLabel[feed.status]}{feed.retrievedAt&&Number.isFinite(Date.parse(feed.retrievedAt))?" · Checked "+date(feed.retrievedAt):""}</small>;
@@ -37,18 +37,18 @@ function NewsStory({item,featured}:{item:CompanyHeadline;featured:boolean}){
 }
 export function CompanyNewsContent({data}:{data:CompanyNewsResult}){
  const {items}=data;
- const limited=[data.alpaca,data.finnhub].some(feed=>feed.status!=="ok"&&feed.status!=="empty");
+ const limited=[data.alpaca,data.finnhub].some(feed=>feed.status!=="ok"&&feed.status!=="empty"&&feed.status!=="not-needed");
  const high=items.filter(item=>item.priority==="high").length,flagged=items.filter(item=>item.review).length;
  return <>
   {items.length?<><header className="company-news-overview">
    <div><h2 className="company-news-count">{high?plural(high,"high-impact report"):plural(items.length,"report")}</h2><p className="company-news-range">{high>0&&high!==items.length?plural(items.length,"report")+" · ":""}{publicationRange(items)}</p></div>
-   <div className="company-news-overview-meta">{flagged>0&&<span className="company-news-flagged">{flagged} flagged for review</span>}<span className="company-news-providers">Alpaca + Finnhub{limited?" · Limited coverage":""}</span></div>
+   <div className="company-news-overview-meta">{flagged>0&&<span className="company-news-flagged">{flagged} flagged for review</span>}<span className="company-news-providers">{data.finnhub.status==="not-needed"?"Alpaca":"Alpaca + Finnhub"}{limited?" · Limited coverage":""}</span></div>
   </header><div className="company-news-list">{items.map((item,i)=><NewsStory key={item.publishedAt+":"+i} item={item} featured={i===0}/>)}</div></>:<p className="muted">{data.alpaca.status==="empty"&&data.finnhub.status==="empty"?"No recent company headlines in either covered feed.":limited?"No potentially market-relevant headlines found in available coverage.":"No potentially market-relevant headlines found in the current feed coverage."}</p>}
   <div className="company-news-footer">
    <details className="company-news-coverage">
     <summary>{limited?"Some news coverage unavailable":"Coverage details"}<span aria-hidden="true">⌄</span></summary>
     <div className="company-news-status" role="status"><FeedStatus name="Alpaca" feed={data.alpaca}/><FeedStatus name="Finnhub" feed={data.finnhub}/></div>
-    <p className="muted">Alpaca: up to 72 hours. Finnhub: up to 7 days. Coverage may be incomplete. Similar reports are grouped conservatively.</p>
+    <p className="muted">Alpaca: up to 72 hours. Finnhub: up to 7 days when primary coverage is insufficient. Coverage may be incomplete. Similar reports are grouped conservatively.</p>
    </details>
    <small className="company-news-disclaimer">Potential impact, not a verified price reaction.</small>
   </div>
