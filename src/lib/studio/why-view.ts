@@ -20,7 +20,7 @@ export function whyView(answer:string,evidence:readonly WhyEvidence[]):WhyView{
  const markets=evidence.filter(e=>e.kind==="market");
  const readMarket=(e:WhyEvidence)=>/^Market: (.+?) changed (\S+) over/.exec(e.text);
  const names=markets.map(readMarket).filter(m=>m!==null);
- const marketView={tag:names.length?names.map(m=>m[1].replace(" (SPY)","")+" · "+m[2]).join(" | "):"Market · not measured",body:names.length?"Benchmarks over the same observed window. "+evidence.filter(e=>e.kind==="note"&&e.text.startsWith("Market:")).map(e=>e.text).join(" "):"Comparable market data could not be measured."};
+ const marketView={tag:names.length?names.map(m=>m[1].replace(/^the /i,"").replace(" (SPY)","")+" · "+m[2]).join(" | "):"Market · not measured",body:names.length?"Benchmarks over the same observed window. "+evidence.filter(e=>e.kind==="note"&&e.text.startsWith("Market:")).map(e=>e.text).join(" "):"Comparable market data could not be measured."};
  const has=(kind:string)=>evidence.some(e=>e.kind===kind);
  const failed=(prefix:string)=>evidence.some(e=>e.kind==="note"&&e.text.startsWith(prefix));
  const check=(label:string,ok:boolean)=>({label:ok?label:label+" · could not check",state:(ok?"ok":"fail") as "ok"|"fail"});
