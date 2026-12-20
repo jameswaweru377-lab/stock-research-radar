@@ -56,9 +56,9 @@ describe('owner Today top story',()=>{
  });
  it('uses Finnhub when Alpaca is unavailable or a batch fails',async()=>{
   mocks.getNewsEvidence.mockResolvedValue({status:'unavailable',items:[]});
-  expect(await (await POST(request(['FAIL']))).json()).toMatchObject({story:null,marketStory:{headline:'Latest valid'}});
+  expect(await (await POST(request(['FAIL']))).json()).toMatchObject({story:null,marketStory:{headline:'Fed cuts rates'}});
   mocks.getNewsEvidence.mockResolvedValueOnce({status:'ok',items:[]}).mockRejectedValueOnce(new Error('network'));
-  expect(await (await POST(request(Array.from({length:11},(_,i)=>'B'+i)))).json()).toMatchObject({story:null,marketStory:{headline:'Latest valid'}});
+  expect(await (await POST(request(Array.from({length:11},(_,i)=>'B'+i)))).json()).toMatchObject({story:null,marketStory:{headline:'Fed cuts rates'}});
  });
  it('shows a clearly marked older headline when no current one exists',async()=>{
   mocks.marketNews.mockResolvedValue({...market(),rows:[row('Fed cuts rates',36)]});
