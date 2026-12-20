@@ -26,7 +26,10 @@ it("renders the measured move from evidence, all technical readings, comparison 
  expect(v.technicalGroups.flatMap(g=>g.items)).toHaveLength(14);
  const html=render(evidence);
  expect(html).toContain('data-direction="up"');
- expect(html).toContain('data-direction="down"');
+ expect(html).toContain("Bottom line");
+ expect(html).toContain("outperformed the Nasdaq-100 and the S&amp;P 500");
+ expect(html).not.toContain("The market");
+ expect(html).not.toContain("why2-market-rows");
  expect(html).toContain("No verified reason");
  expect(html).toContain("SMH could not be measured");
  expect(html).toContain("−$12.08");
@@ -52,7 +55,7 @@ it("does not derive an invented move from the AI answer or turn missing indicato
  const html=render(missing,"Move: the last hour could not be measured.\nReason: No verified reason found.");
  expect(html).toContain("Not measured");
  expect(html).toContain("Unavailable");
- expect(html).toContain("Market · not measured");
+ expect(html).toContain("The move could not be measured, so its cause and relative performance remain unconfirmed.");
 });
 it("colors measured falling and flat prices correctly",()=>{
  for(const [change,direction] of [["-2.5%","down"],["0.0%","flat"]] as const){

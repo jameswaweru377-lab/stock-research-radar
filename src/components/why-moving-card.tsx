@@ -1,6 +1,7 @@
 "use client";
 import {useState} from "react";
 import {whyView,type WhyEvidence} from "../lib/studio/why-view";
+import {whyBottomLine} from "../lib/studio/why-bottom-line";
 type Answer={status:string;answer:string;by:"rules"|"luna"|"saved"|"fallback";evidence:WhyEvidence[];note?:string};
 const byLabel:Record<Answer["by"],string>={rules:"Checked by the site's rules only. No AI was used.",luna:"Written by Luna (AI) from the evidence below, then checked by the site.",saved:"Saved answer for the same evidence.",fallback:"Luna's answer was not used. Checked by the site's rules only."};
 const Mark=({state}:{state:"ok"|"fail"|"skip"})=><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{state==="ok"?<path d="m5 12 5 5 9-10"/>:state==="fail"?<path d="M6 6l12 12M18 6 6 18"/>:<circle cx="12" cy="12" r="8" strokeWidth="2.2"/>}</svg>;
@@ -43,7 +44,7 @@ export function WhyMovingContent({answer}:{answer:Answer}){
    <div className="why2-panels">
     <div className="why2-panel why2-move" data-direction={view.move.direction}><h3>The move</h3><strong className="why2-move-value">{view.move.change??view.move.tag}</strong><p>{view.move.body}</p></div>
     <div className="why2-panel why2-reason" data-tone={view.reason.tone}><h3>The reason</h3><strong className="why2-reason-value">{view.reason.tag}</strong><p>{view.reason.body}</p></div>
-    <div className="why2-panel why2-market" data-measured={view.market.rows.length>0}><h3>The market</h3>{view.market.rows.length>0?<dl className="why2-market-rows">{view.market.rows.map((row,i)=><div key={row.name+":"+i}><dt>{row.name}</dt><dd data-direction={row.direction}>{row.change}</dd></div>)}</dl>:<strong className="why2-reason-value">{view.market.tag}</strong>}<p>{view.market.body}</p></div>
+    <div className="why2-panel why2-bottom-line"><h3>Bottom line</h3><p>{whyBottomLine(view,raw)}</p></div>
    </div>
    {view.technical.length>0&&<section className="why2-block why2-technical" aria-label="Technical analysis"><div className="why2-block-head"><h3>Technical context</h3><small>Completed daily bars · {techEvidence?.text.match(/through (\d{4}-\d{2}-\d{2})/)?.[1]??"date unavailable"}</small></div>
     <div className="why2-tech-groups">{view.technicalGroups.map(group=><section className="why2-tech-group" key={group.label} aria-label={group.label}><h4>{group.label}</h4><div className="why2-tech-readings">{group.items.map(item=><div className="why2-reading" key={item.id}><span className="why2-reading-name">{item.name}</span><strong>{readingValue(item)}</strong><span className="why2-reading-tag" data-tone={item.tag.tone} data-context={item.tag.label==="Volatility"?"volatility":item.tag.label==="Strong trend"||item.tag.label==="Weak trend"?"trend":undefined}>{item.tag.label}</span><small>{item.interpretation}</small></div>)}</div></section>)}</div>
