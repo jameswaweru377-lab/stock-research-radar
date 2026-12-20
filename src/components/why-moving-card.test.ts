@@ -27,7 +27,8 @@ it("renders the measured move from evidence, all technical readings, comparison 
  const html=render(evidence);
  expect(html).toContain('data-direction="up"');
  expect(html).toContain("Bottom line");
- expect(html).toContain("outperformed the Nasdaq-100 and the S&amp;P 500");
+ expect(html).toContain("outpaced the S&amp;P 500");
+ expect(html).not.toContain("outperformed the Nasdaq-100 and the S&amp;P 500");
  expect(html).not.toContain("The market");
  expect(html).not.toContain("why2-market-rows");
  expect(html).toContain("No verified reason");
@@ -55,7 +56,7 @@ it("does not derive an invented move from the AI answer or turn missing indicato
  const html=render(missing,"Move: the last hour could not be measured.\nReason: No verified reason found.");
  expect(html).toContain("Not measured");
  expect(html).toContain("Unavailable");
- expect(html).toContain("The move could not be measured, so its cause and relative performance remain unconfirmed.");
+ expect(html).toContain("The price move could not be measured, so there is no reliable basis for attributing it or comparing its performance");
 });
 it("colors measured falling and flat prices correctly",()=>{
  for(const [change,direction] of [["-2.5%","down"],["0.0%","flat"]] as const){
