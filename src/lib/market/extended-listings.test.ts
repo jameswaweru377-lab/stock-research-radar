@@ -22,3 +22,13 @@ it("finds a finished after-hours window for weekend backfill, and none while it 
  expect(finishedWindow("after-hours","2026-12-04",new Date("2026-12-05T01:10:00Z"))).toBeNull();
  expect(finishedWindow("after-hours","2026-12-05",new Date("2026-12-06T19:00:00Z"))).toBeNull();
 });
+
+it("shows an exactly typed ticker first even when its trading was too thin for the default list",()=>{
+ const rows=[row("SMXT",0,86410,40),row("TSMX",-0.2,309300,40),row("SMX",-1.1,4910,5)];
+ const f:ExtendedFile={version:1,phase:"after-hours",session:"2026-12-18",source:"fixture",asOf:rows[0].lastBar,retrievedAt:rows[0].lastBar,total:3,symbolsWithTrades:3,coverage:1,status:"ok",rows,orders:rankedOrders(rows)};
+ const get=(q:string)=>extendedPage(f,new URLSearchParams(q)).rows.map(r=>r.symbol);
+ expect(get("q=SMX")).toEqual(["SMX","SMXT","TSMX"]);
+ expect(get("q=smx&thin=1")).toEqual(["SMX","SMXT","TSMX"]);
+ expect(get("q=SM")).toEqual(["SMXT","TSMX"]);
+ expect(get("")).toEqual(["SMXT","TSMX"]);
+});
