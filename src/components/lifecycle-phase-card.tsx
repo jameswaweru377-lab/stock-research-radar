@@ -1,7 +1,7 @@
 "use client";
 import { useMemo } from "react";
 import { CompanyLogo } from "./company-logo";
-import { classifyLifecycle, lifecycleYearsFromHistory, PHASE_LABEL, PHASE_ORDER } from "@/lib/sec/lifecycle-phase";
+import { classifyLifecycle, lifecycleYearsFromHistory, PHASE_LABEL, PHASE_ORDER, type LifecycleHistoryPoint } from "@/lib/sec/lifecycle-phase";
 import { phaseYardsticks, type Yardstick } from "@/lib/sec/lifecycle-yardsticks";
 import type { SecFinancialFact } from "@/lib/sec/types";
 import styles from "./lifecycle-phase-card.module.css";
@@ -20,7 +20,7 @@ const pct = (v: number | null, points = false) => v === null ? "Unavailable" : (
 
 /** Lifecycle phase (lifecycle-v1, docs/LIFECYCLE_PHASE_SPEC.md) as a chart: the five phases with the
  * company's logo and name under its current one. Display only: the research priority does not use it. */
-export function LifecyclePhaseCard({ history, sic, entityType, symbol, name, price = null, priceDate = null }: { history: Record<string, SecFinancialFact[]>; sic: string | null; entityType: string | null; symbol: string; name: string; price?: number | null; priceDate?: string | null }) {
+export function LifecyclePhaseCard({ history, sic, entityType, symbol, name, price = null, priceDate = null, trail = [] }: { history: Record<string, SecFinancialFact[]>; sic: string | null; entityType: string | null; symbol: string; name: string; price?: number | null; priceDate?: string | null; trail?: LifecycleHistoryPoint[] }) {
   const { result, yardsticks } = useMemo(() => {
     const now = new Date(), years = lifecycleYearsFromHistory(history, now);
     const result = classifyLifecycle({ years, sic, entityType });
@@ -68,6 +68,7 @@ export function LifecyclePhaseCard({ history, sic, entityType, symbol, name, pri
       </div>
       {current < 0 && <p className={styles.note}>{result.status === "not-labelled" ? "Banks, insurers, REITs and funds are not placed on this chart." : "Phase unclear: " + result.reason}</p>}
     </div>
+    {result.status !== "not-labelled" && trail.length > 1 && <PhaseTrail points={trail} />}
     {result.phase && yardsticks.length > 0 && <div className={styles.yardsticks}>
       <h3>Measures that suit {PHASE_LABEL[result.phase].toLowerCase()}</h3>
       <dl>{yardsticks.map(y => <div key={y.id} title={y.note}><dt>{y.label}</dt><dd>{yardstickValue(y)}</dd><small>{y.note}</small></div>)}</dl>
@@ -81,4 +82,32 @@ export function LifecyclePhaseCard({ history, sic, entityType, symbol, name, pri
       <p className="muted">{years.length ? `SEC annual reports for fiscal years ending ${years.join(", ")}. ` : ""}The lines show the typical shape of each phase, not this company&apos;s figures. Research context only.</p>
     </details>
   </section>;
+}
+
+const fiscalLabel = (end: string) => "FY" + end.slice(0, 4);
+/** Where the company sat at each of the last fiscal years, using only the filings available then. */
+function PhaseTrail({ points }: { points: LifecycleHistoryPoint[] }) {
+  const placed = points.map((p, i) => ({ ...p, i, column: p.phase ? PHASE_ORDER.indexOf(p.phase) : -1 }));
+  const inColumn = (column: number) => placed.filter(p => p.column === column);
+  const x = (p: (typeof placed)[number]) => {
+    const same = inColumn(p.column), k = same.findIndex(q => q.i === p.i);
+    return p.column * 200 + 100 + (k - (same.length - 1) / 2) * 46;
+  };
+  const labelled = placed.filter(p => p.column >= 0), last = placed[placed.length - 1];
+  return <div className={styles.trail}>
+    <h3>Phase over the last {points.length} years</h3>
+    <svg viewBox="0 0 1000 90" aria-hidden="true">
+      {PHASE_ORDER.map((phase, i) => i > 0 && <line key={phase} className={styles.divider} x1={i * 200} y1={0} x2={i * 200} y2={90} />)}
+      {labelled.slice(1).map((p, n) => {
+        const a = x(labelled[n]), b = x(p), lift = Math.min(30, Math.abs(b - a) / 5);
+        return <path key={p.end} className={styles.trailLine} d={`M${a},40 Q${(a + b) / 2},${40 - 2 * lift} ${b},40`} />;
+      })}
+      {labelled.map(p => <g key={p.end}>
+        <circle className={p.i === last.i ? styles.trailNow : styles.trailDot} cx={x(p)} cy={40} r={p.i === last.i ? 11 : 8} />
+        <text className={styles.trailYear} x={x(p)} y={80} textAnchor="middle">{"FY" + p.end.slice(2, 4)}</text>
+      </g>)}
+    </svg>
+    <p className={styles.trailText}>{points.map(p => `${fiscalLabel(p.end)}: ${p.phase ? PHASE_LABEL[p.phase] : p.status === "not-labelled" ? "not labelled" : "unclear"}`).join(" → ")}</p>
+    <p className="muted">Each year uses only the SEC figures filed within 125 days of its year end, before any later restatement.</p>
+  </div>;
 }

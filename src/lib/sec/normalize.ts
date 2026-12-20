@@ -96,12 +96,14 @@ function validMetricUnit(metric: string, config: MetricDefinition, taxonomy: str
 
 /** `longer` lets a caller keep more rows for a few metrics (for example five fiscal years of
  * revenue) without growing every metric's history. */
-export function extractFinancialFactHistory(payload: SecCompanyFactsPayload, limit = 20, now = new Date(), longer: Readonly<Record<string, number>> = {}): Record<string, SecFinancialFact[]> {
+/** `only` limits the work to some metrics (for example the lifecycle phase as of a past date). */
+export function extractFinancialFactHistory(payload: SecCompanyFactsPayload, limit = 20, now = new Date(), longer: Readonly<Record<string, number>> = {}, only?: ReadonlySet<string>): Record<string, SecFinancialFact[]> {
   const history: Record<string, SecFinancialFact[]> = {};
   const cutoff = Number.isFinite(+now) ? now.toISOString().slice(0, 10) : null;
   const cik = normalizeCik(payload.cik);
   if (!cutoff || !cik || cik === "0000000000") return history;
   for (const [metric, config] of Object.entries(METRICS)) {
+    if (only && !only.has(metric)) continue;
     const byPeriod = new Map<string, { fact: SecFinancialFact; conflict: boolean }>();
     const newestComparable = new Map<string, { fact: SecFinancialFact; conflict: boolean }>();
     for (const [taxonomy, tags] of Object.entries(payload.facts ?? {})) {

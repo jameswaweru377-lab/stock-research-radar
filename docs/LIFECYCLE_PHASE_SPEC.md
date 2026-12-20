@@ -122,3 +122,11 @@ After release, record the share of each phase and of Unclear across the screener
 differ from the label one year earlier (the "moved from" check). Limits: Unclear under 40% of companies with
 four years of figures, and under 25% of labels changing a year. Missing either limit means a new
 version of these rules before any return test.
+
+## Phase history (display)
+
+The stock page shows where the company sat at each of its last four fiscal year ends. Each year is
+classified with `lifecyclePhaseHistory` from the raw Company Facts, keeping only facts filed by
+`year end + 125 days` (`HISTORY_FILING_WINDOW_DAYS`), so later restatements and later years never
+leak in. A year whose annual report was not filed in that window is shown as unclear with that reason.
+Display only: it does not feed the live score or the shadow archive.

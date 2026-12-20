@@ -1,6 +1,6 @@
 // Synthetic edge cases for lifecycle-v1 (docs/LIFECYCLE_PHASE_SPEC.md). Every company here is made up.
 import { describe, expect, it } from "vitest";
-import { classifyLifecycle, lifecycleSummary, lifecycleYearsFromHistory, type PhaseYear } from "./lifecycle-phase";
+import { classifyLifecycle, lifecyclePhaseHistory, lifecycleSummary, lifecycleYearsFromHistory, type PhaseYear } from "./lifecycle-phase";
 import type { SecFinancialFact } from "./types";
 
 const M = 1e6;
@@ -141,5 +141,38 @@ describe("lifecycleYearsFromHistory", () => {
 
   it("returns nothing when the latest annual report is more than 500 days old", () => {
     expect(lifecycleYearsFromHistory({ revenue: [fact("revenue", "2023-12-31", 1)] }, now)).toEqual([]);
+  });
+});
+
+describe("lifecyclePhaseHistory", () => {
+  const f = (metric: string, year: number, value: number, filed: string): SecFinancialFact => ({ metric, label: metric, taxonomy: "us-gaap", tag: "Revenues", unit: "USD", value,
+    start: `${year}-01-01`, end: `${year}-12-31`, filed, form: "10-K", fiscalYear: year, fiscalPeriod: "FY", accession: null, frame: null, sourceUrl: "https://www.sec.gov/" });
+  // Revenue grows fast, then slows; 2025's report restated 2024 revenue sharply down.
+  const all = {
+    revenue: [
+      ...[2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025].map((y, i) => f("revenue", y, [100, 160, 260, 420, 560, 640, 700, 760][i], `${y + 1}-02-20`)),
+      f("revenue", 2024, 300, "2026-02-20"),
+    ],
+    operatingIncome: [2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025].map((y, i) => f("operatingIncome", y, [-10, 0, 20, 50, 80, 110, 130, 150][i], `${y + 1}-02-20`)),
+  };
+  // Mimics extractFinancialFactHistory(payload, …, asOf): only facts filed by asOf survive.
+  const extract = (asOf: Date) => Object.fromEntries(Object.entries(all).map(([k, rows]) => [k, rows.filter(r => r.filed <= asOf.toISOString().slice(0, 10))]));
+  const now = new Date("2026-06-01T00:00:00Z");
+
+  it("labels each of the last four years from facts filed by then, oldest first", () => {
+    const points = lifecyclePhaseHistory(extract, extract(now), { sic: "3570", entityType: "operating" }, now);
+    expect(points.map(p => p.end)).toEqual(["2022-12-31", "2023-12-31", "2024-12-31", "2025-12-31"]);
+    expect(points[0].phase).toBe("hyper-growth");
+    // The 2024 point uses 2024's own report (700), not the 2026 restatement (300).
+    expect(points[2].asOf).toBe("2025-05-05");
+    expect(points[2].status).toBe("labelled");
+    expect(points.every(p => p.asOf <= "2026-06-01")).toBe(true);
+  });
+
+  it("marks a year unclear when its report came late", () => {
+    const late = { ...all, revenue: all.revenue.map(r => r.end === "2023-12-31" ? { ...r, filed: "2024-08-30" } : r) };
+    const ex = (asOf: Date) => Object.fromEntries(Object.entries(late).map(([k, rows]) => [k, rows.filter(r => r.filed <= asOf.toISOString().slice(0, 10))]));
+    const points = lifecyclePhaseHistory(ex, ex(now), { sic: "3570", entityType: "operating" }, now);
+    expect(points.find(p => p.end === "2023-12-31")?.reason).toMatch(/within 125 days/);
   });
 });
