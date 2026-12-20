@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { businessFundamentals } from "./business-fundamentals";
+import { extractFinancialFactHistory } from "./normalize";
 import type { SecFinancialFact } from "./types";
 
 const checked = "2026-12-20T12:00:00Z";
@@ -58,5 +59,44 @@ it("keeps non-USD and incomplete inputs explicit",()=>{
  const result=businessFundamentals({revenue:[fact("revenue",100,{unit:"CAD"})]},checked);
  expect(result.revenue.amount).toBeNull();
  expect(result.cash.free).toBeNull();
+ expect(result.debt.amount).toBeNull();
+});
+
+// Public filing values and tags, represented as SEC Company Facts input.
+it("preserves NVIDIA's matched current debt tag when an equal zero alias is also filed",()=>{
+ const row={end:"2026-10-25",filed:"2026-12-09",form:"10-Q",accn:"0001045810-26-000101"};
+ const tags=Object.fromEntries(Object.entries({
+  DebtCurrent:0,LongTermDebtCurrent:0,LongTermDebtNoncurrent:32_371_000_000,
+  CashAndCashEquivalentsAtCarryingValue:29_089_000_000,
+ }).map(([tag,val])=>[tag,{units:{USD:[{...row,val}]}}]));
+ const history=extractFinancialFactHistory({cik:1045810,entityName:"NVIDIA CORP",facts:{"us-gaap":tags}},20,new Date(checked));
+ expect(history.debtCurrent.map(f=>f.tag)).toEqual(["DebtCurrent","LongTermDebtCurrent"]);
+ expect(businessFundamentals(history,checked).debt).toMatchObject({
+  amount:32_371_000_000,cash:29_089_000_000,label:"Reported long-term debt",end:"2026-10-25",filed:"2026-12-09",
+ });
+});
+it("continues to show Apple's term debt without adding unrelated short-term borrowing",()=>{
+ const fields={start:null,accession:"0000320193-26-000026",end:"2026-09-26",filed:"2026-10-30",sourceUrl:"https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/"};
+ const result=businessFundamentals({
+  debtCurrent:[fact("debtCurrent",9_906_000_000,{...fields,tag:"LongTermDebtCurrent"})],
+  debtNoncurrent:[fact("debtNoncurrent",68_208_000_000,{...fields,tag:"LongTermDebtNoncurrent"})],
+  shortTermBorrowings:[fact("shortTermBorrowings",2_000_000_000,{...fields,tag:"ShortTermBorrowings"})],
+ },checked);
+ expect(result.debt).toMatchObject({amount:78_114_000_000,label:"Reported long-term debt"});
+});
+it("does not select a tag when current debt aliases disagree",()=>{
+ const fields={start:null,accession:"0001045810-26-000001"};
+ const result=businessFundamentals({
+  debtCurrent:[fact("debtCurrent",0,{...fields,tag:"DebtCurrent"}),fact("debtCurrent",3,{...fields,tag:"LongTermDebtCurrent"})],
+  debtNoncurrent:[fact("debtNoncurrent",18,{...fields,tag:"LongTermDebtNoncurrent"})],
+ },checked);
+ expect(result.debt.amount).toBeNull();
+});
+it("does not combine components from separate filings on the same day",()=>{
+ const result=businessFundamentals({
+  debtCurrent:[fact("debtCurrent",0,{start:null,accession:"0001045810-26-000001",tag:"LongTermDebtCurrent"})],
+  debtNoncurrent:[fact("debtNoncurrent",18,{start:null,accession:"0001045810-26-000002",tag:"LongTermDebtNoncurrent",
+   sourceUrl:"https://www.sec.gov/Archives/edgar/data/1045810/000104581026000002/"})],
+ },checked);
  expect(result.debt.amount).toBeNull();
 });
