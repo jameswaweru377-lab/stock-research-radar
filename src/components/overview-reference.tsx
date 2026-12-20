@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MoverSides } from "./market-movers";
 import { useCurrency } from "./currency";
-import { useWatchlist } from "../lib/use-watchlist";
+import { useWatchlist, useWatchlistStatus } from "../lib/use-watchlist";
+import { sessionDateLabel, watchlistState } from "../lib/research-workflow";
+import { dueResearchNotes } from "../lib/watch-research-notes";
+import { useResearchNotes } from "./watch-research-notes";
 import { useSessionQuotes } from "./use-session-quotes";
 import { useCloses } from "./use-closes";
 import { useCompanyNames } from "./use-company-names";
@@ -66,7 +69,7 @@ function Hero({ now, spy, breadth }: { now: Date; spy: Session; breadth?: Market
 }
 
 function Watchlist() {
-  const symbols = useWatchlist(), quotes = useSessionQuotes(symbols.slice(0, 100), undefined, true);
+  const symbols = useWatchlist(), status=useWatchlistStatus(), quotes = useSessionQuotes(symbols.slice(0, 100), undefined, true);
   const moved = symbols.filter(symbol => quotes[symbol]?.changePercent != null);
   const change = (symbol: string) => quotes[symbol]!.changePercent!;
   const lost = moved.filter(symbol => change(symbol) < 0).sort((a, b) => change(a) - change(b)).slice(0, 6);
@@ -76,8 +79,8 @@ function Watchlist() {
     {list.length ? <WatchHeat bySize scale={heatScale(shown.map(symbol => quotes[symbol]?.changePercent))} height={410} phoneHeight={410} width={640} stocks={list.map(symbol => ({ symbol, name: companies[symbol]?.name, group: companies[symbol]?.sector ?? undefined, quote: quotes[symbol], closes: closes[symbol], reason: null, label: newsLine(tags[symbol]) ? "News" : null, news: newsLine(tags[symbol]) ? { headline: newsLine(tags[symbol])!, at: tags[symbol]?.at ?? null } : undefined }))}/> : <p className="d-note">{none}</p>}</div>;
   return <section className="d-col" aria-labelledby="home-watchlist">
     <div className="d-between"><h2 id="home-watchlist" className="d-h2">Your watchlist</h2><Link className="d-link" href="/watchlist">{symbols.length > 8 ? `See all ${symbols.length}` : "Open watchlist"}</Link></div>
-    {symbols.length ? <div className={styles.heatPair}>{group("Lost most", lost, "None of your saved stocks is down.")}{group("Gained most", gained, "None of your saved stocks is up.")}</div>
-      : <div className={"d-block " + styles.empty}><p>Save the stocks you want to follow and they will show here.</p><Link className="d-btn" href="/screener">Find a stock</Link></div>}
+    {symbols.length ? (moved.length ? <div className={styles.heatPair}>{group("Lost most", lost, "No losses among the stocks with prices available.")}{group("Gained most", gained, "No gains among the stocks with prices available.")}</div> : <p className="d-note" role="status">No saved-stock price changes available yet.</p>)
+      : <div className={"d-block " + styles.empty}><p role="status">{watchlistState(status,0)}</p>{status==="ready"&&<Link className="d-btn" href="/screener">Find a stock</Link>}</div>}
   </section>;
 }
 
@@ -201,22 +204,26 @@ export function scoreLabels(scores: readonly (number | undefined)[]) {
   if (digits === undefined) return scores.map((v, i) => v === undefined ? "—" : Math.round(v) + " · #" + (i + 1));
   return scores.map(v => v === undefined ? "—" : show(v, digits));
 }
-function BestScores({ rows }: { rows: TopRanked[] }) {
+export function BestScores({ rows }: { rows: TopRanked[] }) {
   const labels = scoreLabels(rows.slice(0, 5).map(row => row.score));
   return <section className="d-col" aria-labelledby="home-ranked">
-    <div className="d-between"><h2 id="home-ranked" className="d-h2">Best scores</h2><Link className="d-link" href="/ranked?view=companies">Full ranking</Link></div>
-    {rows.length ? <ol className={styles.scores}>{rows.slice(0, 5).map((row, i) => <li key={row.symbol}><Link className="d-name" href={"/stocks/" + encodeURIComponent(row.symbol)}><CompanyLogo symbol={row.symbol} size={40}/><span><b>{row.name ? shortCompanyName(row.name) : row.symbol}</b><small>{row.symbol}</small></span></Link><strong>{labels[i]}</strong></li>)}</ol>
+    <div className="d-between"><h2 id="home-ranked" className="d-h2">Highest research scores</h2><Link className="d-link" href="/ranked?view=companies">Full ranking</Link></div>
+    {rows.length ? <><p className="d-note">Monthly ranking · {sessionDateLabel(rows[0].snapshotDate)??"Snapshot date unavailable"}. A score is a research comparison, not a forecast.</p><ol className={styles.scores}>{rows.slice(0, 5).map((row, i) => <li key={row.symbol}><Link className="d-name" href={"/stocks/" + encodeURIComponent(row.symbol)}><CompanyLogo symbol={row.symbol} size={40}/><span><b>{row.name ? shortCompanyName(row.name) : row.symbol}</b><small>{row.symbol}{row.factor?<> · {row.factor}</>:null}</small></span></Link><strong>{labels[i]}</strong></li>)}</ol></>
       : <p className="d-note">The ranking is being prepared.</p>}
   </section>;
 }
 
-function Attention({ snapshot }: { snapshot: StudioSnapshot | null }) {
+function Attention({ snapshot, now }: { snapshot: StudioSnapshot | null; now:Date }) {
+  const {notes}=useResearchNotes(), symbols=useWatchlist();
+  const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Africa/Nairobi",year:"numeric",month:"2-digit",day:"2-digit"}).format(now);
+  const due=dueResearchNotes(notes,symbols,today);
   const { company, others } = pickAttention(snapshot?.companies ?? []);
   return <section className="d-block" data-kind={company ? businessKind(company.symbol, company.sector) : undefined} data-soft aria-labelledby="home-attention">
     <h2 id="home-attention" className="d-h2">Needs a look</h2>
+    {due.length>0&&<p><Link className="d-link" href={"/watchlist?research="+encodeURIComponent(due[0].symbol)+"#research-notes"}>{due.length===1?"Review your note for "+due[0].symbol:due.length+" saved research notes are due"}</Link></p>}
     {company ? <><Link className="d-name" href={"/stocks/" + encodeURIComponent(company.symbol)}><CompanyLogo symbol={company.symbol} size={40}/><span><b>{shortCompanyName(company.name)}</b><small>{company.status === "under-review" ? "Under review" : "Not enough evidence yet"}</small></span></Link>
       <p>{company.cautions[0] ?? company.reasons[0] ?? "Check the company’s latest evidence."}</p>
-      {others > 0 && <p className="d-note">{others} more {others === 1 ? "company is" : "companies are"} under review. <Link className="d-link" href="/reports">See the latest report</Link></p>}</> : <p>Nothing needs checking right now.</p>}
+      {others > 0 && <p className="d-note">{others} more {others === 1 ? "company is" : "companies are"} under review. <Link className="d-link" href="/reports">See the latest report</Link></p>}</> : due.length===0 ? <p>{snapshot?"Nothing needs checking right now.":"Research checks not available yet."}</p> : null}
   </section>;
 }
 
@@ -239,7 +246,7 @@ export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioS
     <div className={styles.three}><div className="d-col"><Practice portfolio={portfolio} market={paperMarket} status={portfolioStatus} ledger={ledger}/><PracticeTrades ledger={ledger}/></div><ComingUp now={now} items={comingUp} complete={comingUpComplete}/><BestScores rows={topRanked}/></div>
     <div className={styles.two}>
       <section className="d-block" data-kind="tech" data-soft><TopStoryBody fallback={<p>No company headline right now. <Link className="d-link" href="/developments">See latest news</Link></p>}/></section>
-      <Attention snapshot={snapshot}/>
+      <Attention snapshot={snapshot} now={now}/>
     </div>
   </div>;
 }

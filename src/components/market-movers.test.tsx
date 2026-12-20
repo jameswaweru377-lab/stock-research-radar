@@ -35,7 +35,7 @@ it("scales the session trails by absolute move and keeps loss and missing data d
 
 it("keeps both sort actions, chart preview and watchlist in the trail layout", () => {
   const markup = renderToStaticMarkup(<MoversTable title="Top gainers" feed="SIP" rows={[row]} onSelect={()=>{}}/>);
-  for (const label of ["Company", "Today", "Vol. vs normal", "Why", "Watch out", "Preview EVRL chart", "Add EVRL to watchlist"]) expect(markup).toContain(label);
+  for (const label of ["Company", "Session change", "Vol. vs normal", "Why", "Watch out", "Preview EVRL chart", "Add EVRL to watchlist"]) expect(markup).toContain(label);
   expect(markup).toContain('href="/stocks/EVRL"');
   expect(markup).toContain('mover-race-identity');
 });
@@ -141,7 +141,7 @@ describe("Compact Top Gainers", () => {
     expect(markup).not.toContain("--x:");
     expect(markup).toContain('class="d-block');
     expect(markup).toContain('class="d-table');
-    expect(markup).toMatch(/<button[^>]*>Today[^]*?<\/button><\/th><\/tr><\/thead>/);
+    expect(markup).toMatch(/<button[^>]*>Session change[^]*?<\/button><\/th><\/tr><\/thead>/);
     expect(markup).toMatch(/<td[^>]*><b class="mover-today">\+13\.89%<\/b><\/td><\/tr>/);
     expect(markup.indexOf('href="/stocks/EVRL"')).toBeLessThan(markup.indexOf('href="/stocks/AAA"'));
     expect(markup).toContain("Preview EVRL chart");

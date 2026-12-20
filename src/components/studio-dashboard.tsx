@@ -305,7 +305,7 @@ function PortfolioCard({ portfolio, status, market }: { portfolio: PaperSummary 
   </section>;
 }
 
-export type TopRanked={symbol:string;price:number|null;position:number;name?:string;score?:number;monthReturn?:number|null};
+export type TopRanked={symbol:string;price:number|null;position:number;name?:string;score?:number;monthReturn?:number|null;snapshotDate?:string;factor?:string|null};
 function TopRankedCard({rows}:{rows:TopRanked[]}){
   const {format}=useCurrency();
   return <section className={layout.card} aria-label="Top ranked this month">

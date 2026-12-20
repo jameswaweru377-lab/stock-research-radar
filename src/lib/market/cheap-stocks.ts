@@ -26,4 +26,4 @@ export function cheapUniverse<T extends {symbol:string;name:string;etf?:boolean;
 }
 /** Closest to its 1-year low first. */
 export const orderCheap=(rows:CheapRow[])=>[...rows].sort((a,b)=>a.fromLow-b.fromLow||b.dollarVolume-a.dollarVolume||a.symbol.localeCompare(b.symbol)).slice(0,200);
-export const cheapNote="Stocks priced at $5 or less that trade at least $500,000 a day. Cheap stocks can swing wildly, be pushed around, or fall to zero. A stock near its 1-year low can keep falling. Something to research, not a signal to buy.";
+export const cheapNote="Stocks priced at $5 or less that trade at least $500,000 a day. A low share price does not mean low valuation. These stocks can swing wildly, be pushed around, or fall to zero. A stock near its 1-year low can keep falling. Something to research, not a signal to buy.";
