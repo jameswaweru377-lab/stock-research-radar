@@ -178,7 +178,7 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, session
   const topMove=compactGainers?1:rows.reduce((max,row)=>Number.isFinite(row.percentChange)?Math.max(max,Math.abs(row.percentChange)):max,1);
   const sortButton=(key:SortKey,label:string)=>{
     const active=sort?.key===key;
-    return <button type="button" className="movers-sort" onClick={()=>setSort(active&&sort!.dir==="desc"?{key,dir:"asc"}:active&&sort!.dir==="asc"?null:{key,dir:"desc"})}>
+    return <button type="button" className="movers-sort" aria-label={key==="move"&&label==="Move"?"Session change":undefined} onClick={()=>setSort(active&&sort!.dir==="desc"?{key,dir:"asc"}:active&&sort!.dir==="asc"?null:{key,dir:"desc"})}>
       {label}<span aria-hidden="true">{active?(sort!.dir==="desc"?" ↓":" ↑"):""}</span>
     </button>;
   };
@@ -197,7 +197,7 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, session
             <th scope="col" className="mover-windows-heading" title="Change over the last 1, 5, 15 and 45 minutes. A full bar represents a move of 10% or more in either direction.">Last 1m · 5m · 15m · 45m</th>}
           {showFacts&&<><th scope="col" data-left={compactGainers||undefined} title="Related company filings or headlines; not proof of the cause">Why</th>{header("rvol","Vol. vs normal","","Today's volume compared with the usual volume by this time of day")}<th scope="col" data-left={compactGainers||undefined} title="Warnings from SEC filings and corporate actions. Notes, not advice.">Watch out</th></>}
           {onSelect&&<th scope="col"><span className="sr-only">Watchlist</span></th>}
-          {compactGainers&&header("move","Session change",stockTableStyles.pinned,"Session change from the ranking feed’s previous close")}</tr></thead>
+          {compactGainers&&header("move","Move",stockTableStyles.pinned,"Session change from the ranking feed’s previous close")}</tr></thead>
         <tbody>{sorted.map((row, index) => {
           const move=Number.isFinite(row.percentChange)?row.percentChange:null;
           const observationAt=row.observationAt,cap=marketCap(row),rv=rvol(row);

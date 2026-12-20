@@ -141,7 +141,7 @@ describe("Compact Top Gainers", () => {
     expect(markup).not.toContain("--x:");
     expect(markup).toContain('class="d-block');
     expect(markup).toContain('class="d-table');
-    expect(markup).toMatch(/<button[^>]*>Session change[^]*?<\/button><\/th><\/tr><\/thead>/);
+    expect(markup).toMatch(/<button[^>]*>Move[^]*?<\/button><\/th><\/tr><\/thead>/);
     expect(markup).toMatch(/<td[^>]*><b class="mover-today">\+13\.89%<\/b><\/td><\/tr>/);
     expect(markup.indexOf('href="/stocks/EVRL"')).toBeLessThan(markup.indexOf('href="/stocks/AAA"'));
     expect(markup).toContain("Preview EVRL chart");
