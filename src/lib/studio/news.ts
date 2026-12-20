@@ -1,4 +1,5 @@
 import type { NewsEvidence, NewsItem } from "./types";
+import {recordNewsUsage,type UsageDelta} from "./news-usage";
 
 /**
  * Read-only Alpaca Market Data News REST adapter.
@@ -288,13 +289,14 @@ export function createNewsProvider(
     url.searchParams.set("limit", String(maxArticles));
     url.searchParams.set("sort", "desc");
     url.searchParams.set("include_content", "false");
+    const usage:UsageDelta={requests:1,errors:1};
     try {
       const response = await fetcher(url, {
         headers: { "APCA-API-KEY-ID": credentials.key, "APCA-API-SECRET-KEY": credentials.secret, Accept: "application/json" },
         redirect: "manual", signal: AbortSignal.timeout(8_000),
         cache: "no-store",
       });
-      if (!response.ok) return unavailable(statusReason(response.status));
+      if (!response.ok) {if(response.status===429)usage.rateLimited=1;return unavailable(statusReason(response.status));}
       // A cached response's Date is a more conservative retrieval timestamp
       // than the current clock. Without Date, use the lower time-bucket bound.
       const responseTime = Date.parse(response.headers.get("date") ?? "");
@@ -306,13 +308,16 @@ export function createNewsProvider(
         await response.body?.cancel();
         return unavailable("Provider response timestamp is invalid.");
       }
-      const result = normalizeNews(await readPayload(response), symbols, now, names);
+      const payload=await readPayload(response);
+      const result = normalizeNews(payload, symbols, now, names);
+      if(isRecord(payload)&&Array.isArray(payload.news)){usage.examined=Math.min(maxArticles,payload.news.length);usage.retained=result.items.length;}
+      if(result.status==="ok")usage.errors=0;
       if (result.retrievedAt) result.retrievedAt = new Date(Number.isFinite(responseTime) ? Math.min(responseTime, now.valueOf()) : bucket).toISOString();
       return result;
     } catch {
       // Never return network exceptions, endpoint responses, or secrets.
       return unavailable("Alpaca news could not be retrieved or validated.");
-    }
+    }finally{recordNewsUsage("alpaca",usage);}
   }
 
   return async function get(symbols: string[], now = new Date(), names: IssuerNames = {}): Promise<NewsEvidence> {
@@ -323,8 +328,8 @@ export function createNewsProvider(
     if (!credentials) return unavailable("News data is not configured on the server.");
     const key = requested.join(",") + (requested.some(symbol => names[symbol]) ? "|" + requested.map(symbol => names[symbol] ?? "").join("|") : "");
     const previous = cache.get(key);
-    if (previous && checkedAt >= previous.checkedAt && checkedAt - previous.checkedAt < (previous.result.status === "ok" ? refreshMs : failureBackoffMs)) return previous.result;
-    if (pending.has(key)) return pending.get(key)!;
+    if (previous && checkedAt >= previous.checkedAt && checkedAt - previous.checkedAt < (previous.result.status === "ok" ? refreshMs : failureBackoffMs)) {recordNewsUsage("alpaca",{cacheHits:1});return previous.result;}
+    if (pending.has(key)) {recordNewsUsage("alpaca",{cacheHits:1});return pending.get(key)!;}
     if (pending.size >= maxCacheKeys) return unavailable("News refresh is busy; try again later.");
     const promise = request(requested, credentials, new Date(checkedAt), names).then(result => {
       // Expired successes are replaced by the new result, including errors.

@@ -69,7 +69,7 @@ function eventKey(item:CompanyHeadline):string|null{
  const direction=/\b(?:cut\w*|lower\w*|miss\w*|fall\w*|reject\w*)\b/i.test(item.headline)?"down":/\b(?:rais\w*|beat\w*|win\w*|won|secur\w*|sign\w*|approv\w*|increas\w*)\b/i.test(item.headline)?"up":"neutral";
  return [kind,direction,new Date(item.publishedAt).toISOString().slice(0,10),...facts].join("|");
 }
-export function combineCompanyNews(symbol:string,alpaca:NewsEvidence|null,finnhub:FinnhubEvidence|null,now=new Date(),name?:string):CompanyNewsResult{
+export function combineCompanyNews(symbol:string,alpaca:NewsEvidence|null,finnhub:FinnhubEvidence|null,now=new Date(),name?:string,onScreened?:(screened:number,eligible:number)=>void):CompanyNewsResult{
  const alpacaOk=alpaca?.status==="ok",finnhubCompany=finnhub?.category==="company-news";
  const finnStatus=finnhubCompany?finnhub.status:"unavailable";
  const candidates:CompanyHeadline[]=[];
@@ -83,6 +83,7 @@ export function combineCompanyNews(symbol:string,alpaca:NewsEvidence|null,finnhu
   candidates.push({headline:row.label,publisher,publishedAt:row.date,url,providers:["Finnhub"],review:false,unconfirmed:false});
  }
  const valid=candidates.filter(item=>item.headline.trim()&&item.publisher.trim()&&Number.isFinite(Date.parse(item.publishedAt))&&Date.parse(item.publishedAt)<=now.valueOf()&&isCompanyCatalyst(item.headline,symbol,name));
+ onScreened?.(candidates.length,valid.length);
  valid.sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
  let alpacaCount=0;
  const items:CompanyHeadline[]=[];
