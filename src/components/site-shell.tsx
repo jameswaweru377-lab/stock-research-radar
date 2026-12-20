@@ -31,7 +31,7 @@ function current(path:string,href:string) {
   return href==="/" ? path==="/" : path===href || path.startsWith(href+"/");
 }
 
-export function SiteShell({children}:{children:React.ReactNode}) {
+export function SiteShell({children,privatePortfolio=false}:{children:React.ReactNode;privatePortfolio?:boolean}) {
   const path=usePathname();
   if(path==="/login") return <>{children}</>;
   const fullChart=/^\/chart\/[^/]+$/.test(path);
@@ -45,7 +45,7 @@ export function SiteShell({children}:{children:React.ReactNode}) {
   // The data attributes let older page styles keep working while design.css sets the look.
   return <div className="d-shell radar-shell" data-ranked-ref={path==="/ranked"||undefined} data-markets-ref={path==="/market-analysis"||undefined} data-market-ui={marketUi||undefined} data-terminal-page={path==="/market-movers"?"Movers":undefined} data-mover-look={/^\/stocks\/[^/]+$/.test(path)||undefined}>
     <a className="radar-skip-link" href="#content">Skip to content</a>
-    <SiteHeader/>
+    <SiteHeader privatePortfolio={privatePortfolio}/>
     <main id="content" tabIndex={-1} className="d-wrap d-main radar-main"><WorkspaceFrame>{children}</WorkspaceFrame></main>
     <footer className="d-wrap d-foot"><span>Research only. Nothing here places a real order.</span><span className="d-foot-currency"><CurrencySelector segmented/></span><a href="https://www.exchangerate-api.com" rel="noreferrer">Rates By Exchange Rate API</a><Link href="/data-coverage">Where the data comes from</Link></footer>
   </div>;

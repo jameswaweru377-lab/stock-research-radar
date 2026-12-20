@@ -1,3 +1,4 @@
+import { privateEnabled } from "@/lib/private-session";
 import { CurrencyProvider } from "@/components/currency";
 import type { Metadata } from "next";
 import { SiteShell } from "@/components/site-shell";
@@ -28,7 +29,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <CurrencyProvider>
         <PwaRegistration />
         <DragScroll />
-        <SiteShell>{children}</SiteShell>
+        <SiteShell privatePortfolio={privateEnabled()}>{children}</SiteShell>
       </CurrencyProvider>
       </body>
     </html>
