@@ -2,10 +2,11 @@
 import {useEffect,useSyncExternalStore} from "react";
 import {readWatchlist} from "./watchlist-storage";
 const listeners=new Set<()=>void>();
+let status:"loading"|"ready"|"unavailable"="loading";
 let accountId:string|null=null, snapshot="[]", pending:Promise<void>|null=null, last=0;
 const emit=()=>listeners.forEach(fn=>fn());
 function publish(id:string|null,symbols:string[]){
- accountId=id;snapshot=JSON.stringify(symbols);
+ status=id?"ready":"unavailable";accountId=id;snapshot=JSON.stringify(symbols);
  if(id)try{localStorage.setItem("radar.watchlist.cache:"+id,snapshot);}catch{}
  emit();
 }
@@ -45,4 +46,6 @@ export async function importBrowserWatchlist(){
  return result;
 }
 /** False until the saved list has been asked for once, so an empty list is not claimed too early. */
-export function useWatchlistLoaded(){return useSyncExternalStore(subscribe,()=>last>0,()=>false);}
+export function useWatchlistLoaded(){return useWatchlistStatus()!=="loading";}
+export function useWatchlistStatus(){return useSyncExternalStore(subscribe,()=>status,()=>"loading" as const);}
+export function useWatchlistAccount(){return useSyncExternalStore(subscribe,()=>accountId,()=>null);}

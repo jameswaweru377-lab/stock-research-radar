@@ -16,6 +16,7 @@ import {likelyDataError} from "../lib/market/mover-data-check";
 import {readableAsOf} from "./market-facts-strip";
 import {useWatchlist,toggleWatchlist} from "../lib/use-watchlist";
 import { useCurrency } from "./currency";
+import {moverSessionLabel} from "../lib/research-workflow";
 import {formatSessionChange} from "../lib/market/display-session-change";
 import {DismissibleDetails} from "./dismissible-details";
 import { CompanyLogo } from "./company-logo";
@@ -163,7 +164,7 @@ function GainerWarning({ notes }: { notes: RiskNote[] }) {
     </ul>
   </details>;
 }
-export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selectedSymbol, onSelect, spyChange, whyTags, compactGainers = false }: { compactGainers?: boolean; whyTags?: Record<string,WhyTag>; spyChange?: number | null; title: string; rows: MarketMover[]; feed: "IEX" | "SIP"; windowAsOf?: string; windowFeed?: string; selectedSymbol?: string; onSelect?: (symbol:string)=>void }) {
+export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, sessionContext, selectedSymbol, onSelect, spyChange, whyTags, compactGainers = false }: { compactGainers?: boolean; whyTags?: Record<string,WhyTag>; spyChange?: number | null; title: string; rows: MarketMover[]; feed: "IEX" | "SIP"; windowAsOf?: string; windowFeed?: string; sessionContext?: string; selectedSymbol?: string; onSelect?: (symbol:string)=>void }) {
   const { format, currency, rate } = useCurrency();
   const { shapes, waiting: shapesWaiting } = useMoveShapesReading();
   const savedSymbols=useWatchlist();
@@ -177,7 +178,7 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
   const topMove=compactGainers?1:rows.reduce((max,row)=>Number.isFinite(row.percentChange)?Math.max(max,Math.abs(row.percentChange)):max,1);
   const sortButton=(key:SortKey,label:string)=>{
     const active=sort?.key===key;
-    return <button type="button" className="movers-sort" onClick={()=>setSort(active&&sort!.dir==="desc"?{key,dir:"asc"}:active&&sort!.dir==="asc"?null:{key,dir:"desc"})}>
+    return <button type="button" className="movers-sort" aria-label={key==="move"&&label==="Move"?"Session change":undefined} onClick={()=>setSort(active&&sort!.dir==="desc"?{key,dir:"asc"}:active&&sort!.dir==="asc"?null:{key,dir:"desc"})}>
       {label}<span aria-hidden="true">{active?(sort!.dir==="desc"?" ↓":" ↑"):""}</span>
     </button>;
   };
@@ -187,15 +188,16 @@ export function MoversTable({ title, rows, feed, windowAsOf, windowFeed, selecte
       <h2 className={compactGainers ? "d-h2" : "font-semibold text-sm"}>{title}</h2>
       {windowAsOf && <span className="muted text-xs">Windows · {windowFeed==="iex"?"Live":windowFeed==="boats"?"Delayed overnight":"15-min delayed"} · {readableAsOf(windowAsOf)}</span>}
     </div>
+    {sessionContext&&<p className="muted text-xs" style={{padding:"0 12px"}}>{sessionContext}</p>}
     {shapesWaiting&&rows.length>0&&<p className="muted text-xs mover-shape-wait" role="status" style={{margin:0,padding:"6px 16px"}}>Steady / Choppy / Spike / Faded tags start about 45 minutes after the open: they need 30 minutes of trading and the data is 15 minutes delayed.</p>}
     {rows.length ? <div className={compactGainers ? `d-scroll ${stockTableStyles.scroll}` : "studio-scroll movers-scroll"} role="region" aria-label={title + " table"} tabIndex={0}>
       <table className={compactGainers ? `d-table ${stockTableStyles.table} ${gainersStyles.table}` : "data-table market-movers-table text-xs movers-race-table"}>
-        <thead><tr>{compactGainers ? header("symbol","Company") : <th scope="col" aria-sort={sort?.key==="symbol"||sort?.key==="move"?(sort.dir==="asc"?"ascending":"descending"):"none"}><div className="mover-race-header">{sortButton("symbol","Company")}<span title="Session change from the ranking feed’s previous close">{sortButton("move","Today")}</span></div></th>}
+        <thead><tr>{compactGainers ? header("symbol","Company") : <th scope="col" aria-sort={sort?.key==="symbol"||sort?.key==="move"?(sort.dir==="asc"?"ascending":"descending"):"none"}><div className="mover-race-header">{sortButton("symbol","Company")}<span title="Session change from the ranking feed’s previous close">{sortButton("move","Session change")}</span></div></th>}
           {compactGainers ? visibleWindows.map(([minutes,label])=><th key={minutes} scope="col" className={gainersStyles.interval} title={"Change over the last "+label}>{label}</th>) :
             <th scope="col" className="mover-windows-heading" title="Change over the last 1, 5, 15 and 45 minutes. A full bar represents a move of 10% or more in either direction.">Last 1m · 5m · 15m · 45m</th>}
-          {showFacts&&<><th scope="col" data-left={compactGainers||undefined} title="SEC filings since the previous trading day, and today's news">Why</th>{header("rvol","Vol. vs normal","","Today's volume compared with the usual volume by this time of day")}<th scope="col" data-left={compactGainers||undefined} title="Warnings from SEC filings and corporate actions. Notes, not advice.">Watch out</th></>}
+          {showFacts&&<><th scope="col" data-left={compactGainers||undefined} title="Related company filings or headlines; not proof of the cause">Why</th>{header("rvol","Vol. vs normal","","Today's volume compared with the usual volume by this time of day")}<th scope="col" data-left={compactGainers||undefined} title="Warnings from SEC filings and corporate actions. Notes, not advice.">Watch out</th></>}
           {onSelect&&<th scope="col"><span className="sr-only">Watchlist</span></th>}
-          {compactGainers&&header("move","Today",stockTableStyles.pinned,"Session change from the ranking feed’s previous close")}</tr></thead>
+          {compactGainers&&header("move","Move",stockTableStyles.pinned,"Session change from the ranking feed’s previous close")}</tr></thead>
         <tbody>{sorted.map((row, index) => {
           const move=Number.isFinite(row.percentChange)?row.percentChange:null;
           const observationAt=row.observationAt,cap=marketCap(row),rv=rvol(row);
@@ -331,6 +333,7 @@ export function MarketMovers({part="list",strong=[]}:{part?:"board"|"list";stron
   const movesBySymbol = new Map([...(matchingWindows?.gainers??[]),...(matchingWindows?.losers??[])].map(row=>[row.symbol,row.windowMoves]));
   const resultAge=Date.now()-Date.parse(result?.lastUpdated??"");
   const currentSession=marketSessionState(new Date());
+  const displayedSession=result?.status==="ok"?moverSessionLabel(result.session,result.sessionDate):null;
   const isExtendedFresh=(result?.session==="pre-market"||result?.session==="after-hours"||result?.session==="overnight")&&result.session===currentSession&&result.status==="ok"&&!state.error&&!!result.lastUpdated&&resultAge>=-5000&&resultAge<=20*60_000;
   const visibleSecurity=(row: MarketMover)=>showSpecial || (row.price>=1 &&
     !/\b(warrants?|rights?|units?)\b/i.test(row.name) &&
@@ -357,12 +360,13 @@ export function MarketMovers({part="list",strong=[]}:{part?:"board"|"list";stron
     {part==="board"&&<div className="d-col" style={{gap:12}}>
     <header className="d-between" style={{alignItems:"center"}}>
       <div className="d-col" style={{gap:10}}><h2 className="d-h2">Who jumped and who fell</h2></div>
-      <div className="d-row" style={{gap:8,alignItems:"center",flexWrap:"wrap"}}><div className="d-tabs" role="group" aria-label="Which hours">{([["today","Today"],["extended","Outside hours"],["after-hours","After hours"]] as const).map(([value,label])=><button key={value} type="button" aria-pressed={hours===value} onClick={()=>setHours(value)}>{label}</button>)}</div>
+      <div className="d-row" style={{gap:8,alignItems:"center",flexWrap:"wrap"}}><div className="d-tabs" role="group" aria-label="Which hours">{([["today",result?.session==="last-completed"?"Last U.S. session":"Regular session"],["extended","Outside hours"],["after-hours","After hours"]] as const).map(([value,label])=><button key={value} type="button" aria-pressed={hours===value} onClick={()=>setHours(value)}>{label}</button>)}</div>
       <div className="mover-toggles" role="group" aria-label="What to show">
-      <button type="button" role="switch" aria-checked={reasonOnly} onClick={()=>setReasonOnly(on=>!on)} title="Only moves with a news story or company filing we found"><i aria-hidden="true"/>Only with a known reason</button>
+      <button type="button" role="switch" aria-checked={reasonOnly} onClick={()=>setReasonOnly(on=>!on)} title="Only moves with a news story or company filing we found"><i aria-hidden="true"/>Has a related story or filing</button>
     </div>
       <MoversControls query={query} showSpecial={showSpecial} onQueryChange={setQuery} onShowSpecialChange={setShowSpecial} showSuspect={showSuspect} onShowSuspectChange={setShowSuspect} hideSearch/></div>
     </header>
+    {displayedSession&&<p className="d-note">{displayedSession}</p>}
     <MoverSides gainers={gainers} losers={losers} whyTags={whyTags} empty={reasonOnly?"No mover has a news story or filing we could find yet.":undefined} loading={state.loading} onSelect={choose}/>
     </div>}
     {part==="list"&&<section className="d-col" aria-label="The full list">
@@ -375,7 +379,7 @@ export function MarketMovers({part="list",strong=[]}:{part?:"board"|"list";stron
         {listView!=="movers"&&listView!=="strong"&&<p className="muted text-xs">Sorted available mover candidates only; not a market-wide ranking.</p>}
         {hiddenSuspect.length>0&&<p className="mover-hidden-note" title={hiddenSuspect.map(row=>row.symbol+": "+likelyDataError(row)).join("\n")}>Hidden likely data errors: {hiddenSuspect.length} · <button type="button" className="mover-hidden-show" onClick={()=>setShowSuspect(true)}>Show</button></p>}
         {state.error && result?.status==="ok" && <p role="status" className="muted text-xs">Refresh failed. Showing the last retrieved ranking.</p>}
-        {ready && extendedView && !isExtendedFresh && result?.status!=="ok" ? <section className="panel p-4" role="status"><p className="muted text-sm">{currentSession === "regular" || currentSession === "closed" ? "No extended-hours session open." : result?.reason ?? "Waiting for extended-hours observations."}</p><Link className="terminal-paper-trade mt-3" href="/market-analysis?mode=extended">Browse extended-hours listings</Link></section> : result?.status === "ok" ? <MoversTable compactGainers={listView==="movers"&&side==="up"} whyTags={whyTags} spyChange={spyChange} title={moversTitle(hours,side)} rows={(query.trim()?selected:selected.slice(0,10)).map(row=>({...row,windowMoves:movesBySymbol.get(row.symbol)}))} feed={result.feed} windowAsOf={matchingWindows?.windowAsOf} windowFeed={matchingWindows?.windowFeed} onSelect={choose}/> : <section className="panel p-4" role="status">{state.loading ? <LoadingSkeleton rows={6} label="Loading market movers"/> : <p className="font-semibold text-sm">Market movers unavailable</p>}{!state.loading&&<p className="muted mt-1 text-sm">{result?.reason??state.error}</p>}{!state.loading&&<button type="button" className="action mt-3" onClick={()=>void refresh()}>Try again</button>}</section>}
+        {ready && extendedView && !isExtendedFresh && result?.status!=="ok" ? <section className="panel p-4" role="status"><p className="muted text-sm">{currentSession === "regular" || currentSession === "closed" ? "No extended-hours session open." : result?.reason ?? "Waiting for extended-hours observations."}</p><Link className="terminal-paper-trade mt-3" href="/market-analysis?mode=extended">Browse extended-hours listings</Link></section> : result?.status === "ok" ? <MoversTable compactGainers={listView==="movers"&&side==="up"} whyTags={whyTags} spyChange={spyChange} title={moversTitle(hours,side)} rows={(query.trim()?selected:selected.slice(0,10)).map(row=>({...row,windowMoves:movesBySymbol.get(row.symbol)}))} feed={result.feed} sessionContext={displayedSession??undefined} windowAsOf={matchingWindows?.windowAsOf} windowFeed={matchingWindows?.windowFeed} onSelect={choose}/> : <section className="panel p-4" role="status">{state.loading ? <LoadingSkeleton rows={6} label="Loading market movers"/> : <p className="font-semibold text-sm">Market movers unavailable</p>}{!state.loading&&<p className="muted mt-1 text-sm">{result?.reason??state.error}</p>}{!state.loading&&<button type="button" className="action mt-3" onClick={()=>void refresh()}>Try again</button>}</section>}
     </section>}
   </div>;
 }
