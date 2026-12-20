@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {amount, date, parseRows, putSnapshot, readHistory, toDraft, withTotals} from "./personal-holdings";
+import {amount, applyAppChanges, date, parseRows, putSnapshot, readHistory, toDraft, withTotals} from "./personal-holdings";
 
 describe("personal holdings", () => {
   it("preserves fractional precision and separates the same symbol across accounts", () => {
@@ -32,5 +32,32 @@ describe("personal holdings", () => {
   });
   it("rejects malformed stored data instead of resetting it", () => {
     expect(() => readHistory('[{"day":"2027-01-01","rows":[{"valueCents":4.1}]}]')).toThrow();
+  });
+});
+
+describe("app-reported change", () => {
+  it("preserves older snapshots and keeps zero distinct from an unknown change", () => {
+    const rows = parseRows("Alpha,DEMO,1,10\nBeta,DEMO,,8");
+    const history = [{day:"2027-01-05",rows},{day:"2027-01-06",rows}];
+    const next = applyAppChanges(history,"2027-01-06","Alpha,DEMO,0%\nBeta,DEMO,-4.51%");
+    expect(readHistory(JSON.stringify(history))).toEqual(history);
+    expect(next[0]).toBe(history[0]);
+    expect(next[1].rows.map(r=>r.appChangeBps)).toEqual([0,-451]);
+    expect(next[1].rows.map(r=>r.valueCents)).toEqual([1000,800]);
+    expect(readHistory(JSON.stringify(next))).toEqual(next);
+    expect(parseRows(toDraft(next[1].rows))[1].appChangeBps).toBeUndefined();
+  });
+  it("rejects unknown positions, duplicate app changes, impossible losses, and missing dates", () => {
+    const history = [{day:"2027-01-05",rows:parseRows("Alpha,DEMO,1,1")}];
+    expect(() => applyAppChanges(history,"2027-01-05","Beta,DEMO,2")).toThrow(/No matching holding/);
+    expect(() => applyAppChanges(history,"2027-01-05","Alpha,DEMO,2\nalpha,demo,3")).toThrow(/Duplicate/);
+    expect(() => applyAppChanges(history,"2027-01-05","Alpha,DEMO,-100.01")).toThrow(/Line 1/);
+    expect(() => applyAppChanges(history,"2027-01-06","Alpha,DEMO,+2")).toThrow(/No saved snapshot/);
+    expect(history[0].rows[0].appChangeBps).toBeUndefined();
+  });
+  it("allows an optional reported-change column and does not turn blanks into zero", () => {
+    const rows = parseRows("Alpha,DEMO,2,20,+123.45%\nBeta,EXAMPLE,3,30,");
+    expect(rows[0].appChangeBps).toBe(12345);
+    expect(rows[1].appChangeBps).toBeUndefined();
   });
 });
