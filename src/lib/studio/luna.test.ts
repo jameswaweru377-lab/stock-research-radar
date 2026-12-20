@@ -7,6 +7,13 @@ describe('optional Luna contributor',()=>{
  const candidates=candidateEvents({status:'ok',retrievedAt:now.toISOString(),items:[event,{...event,id:'2'},{...event,id:'3',headline:'Old',publishedAt:'2026-11-25T00:00:00Z'},{...event,id:'4',headline:'Uncorroborated',unconfirmedSymbols:['ABC']}]},now);
  expect(candidates).toHaveLength(1);expect(candidates[0].symbols).toEqual(['ABC']);
  });
+ it('rejects promotional and routine headlines before AI review',()=>{
+ const candidates=candidateEvents({status:'ok',retrievedAt:now.toISOString(),items:[
+  event,{...event,id:'2',headline:'Three stocks to buy including ABC',material:true},
+  {...event,id:'3',headline:'Routine corporate update',material:false,category:'corporate'},
+ ]},now);
+ expect(candidates.map(x=>x.headline)).toEqual(['CEO resigns']);
+ });
  it('builds only a bounded fixed-model text request without tools',()=>{
  const request=makeRequest(candidateEvents({status:'ok',retrievedAt:now.toISOString(),items:[event]},now)[0]);
  expect(request.model).toBe('gpt-6-luna');expect(request.max_output_tokens).toBe(500);expect(request.store).toBe(false);expect(request.tools).toEqual([]);
