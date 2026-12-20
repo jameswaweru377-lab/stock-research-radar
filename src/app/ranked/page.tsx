@@ -95,7 +95,11 @@ function RankedExplanation({row,compact=false}:{row:QualityListRow;compact?:bool
  const coverage=missing.length===1
   ?(missing[0]==="growth"?"Sales growth was not available for this ranking.":"This ranking did not include a score for "+explanationNames[missing[0]]+".")
   :"We had data for "+scored.length+" of the five things this list looks at.";
- return <details className={"rk-why "+(compact?"rk-why-compact":"rk-why-wide")}><summary aria-label={"Why it ranks here: "+row.symbol}>Why it ranks here</summary>
+ const panelId="rk-why-"+encodeURIComponent(row.symbol)+(compact?"-compact":"-wide");
+ return <div className={"rk-why "+(compact?"rk-why-compact":"rk-why-wide")}>
+  <button type="button" className="rk-why-trigger" aria-label={"Why it ranks here: "+row.symbol} popoverTarget={panelId}>Why it ranks here <span aria-hidden="true">▾</span></button>
+  <div id={panelId} popover="auto" className="rk-why-panel" role="region" aria-label={"Why "+row.symbol+" ranks here"}>
+  <header><strong>Why {row.symbol} ranks here</strong><button type="button" className="rk-why-close" popoverTarget={panelId} popoverTargetAction="hide" aria-label="Close explanation"><span aria-hidden="true">×</span></button></header>
   {scored.length===0&&<p>There is not enough data to explain this ranking.</p>}
   {balanced&&<p>{scored.every(p=>p.score>0.25&&p.score<0.75)?"None of the available measures stood out as especially strong or weak.":"The available measures scored alike. No single one explains its place on the list."}</p>}
   {stronger.length>0&&<p>{stronger.map(p=>evidence(row,p.key,true)).join(" ")}</p>}
@@ -103,7 +107,8 @@ function RankedExplanation({row,compact=false}:{row:QualityListRow;compact?:bool
   {weaker&&<p><strong>What held it back: </strong>{evidence(row,weaker.key,false)}</p>}
   {scored.length>0&&missing.length>0&&<p className="rk-why-coverage">{coverage}</p>}
   <Link href={"/stocks/"+encodeURIComponent(row.symbol)+"?tab=financials#company-research"} prefetch={false}>View Financials</Link>
- </details>;
+  </div>
+ </div>;
 }
 const compared=(r:QualityListRow&{position:number}):CompareStock=>({symbol:r.symbol,name:shortCompanyName(r.name),kind:businessKind(r.symbol,r.industry),industry:rankedIndustryLabel(r.industry),position:r.position,score:r.score,price:r.price,change:r.change,
  growth:r.raw?.revenue_growth??null,pe:r.raw?.pe??null,trend:r.raw?.trend_12_1??null,parts:parts.map(([key,label,color])=>({label,color,value:known(r,key)}))});
