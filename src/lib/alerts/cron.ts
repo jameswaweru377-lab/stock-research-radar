@@ -5,6 +5,8 @@ import {marketSessionState,marketSessionTradingDate,previousMarketSessionDate} f
 import {sendAlertPush,pushConfiguration} from "../studio/web-push-server";
 import {fetchWithoutRedirect} from "../fetch-without-redirect";
 import {momentumAlerts} from "./momentum";
+import {phaseAlerts,type PhaseListing} from "./phase";
+import {validPhaseChanges} from "../market/phase-changes";
 import {readMomentumSignals} from "../market/momentum-store.server";
 import {dailyReportConfig} from "../studio/daily-report-server";
 type Env=Record<string,string|undefined>;
@@ -49,6 +51,8 @@ export async function runAlerts(now:Date,env:Env,binding:Binding|undefined,fetch
    if(config){requests++;const feed=await readMomentumSignals({config,fetcher:counted,clock:()=>now});
     for(const row of momentumAlerts(now,feed.events,state.history as History[]))if(!alerts.some(a=>a.dedupe_key===row.dedupe_key))alerts.push(row);}
   }
+  // Lifecycle phase moves for watchlist stocks, from the weekly SEC frames; a failed read produces no alert.
+  if(settings.phase&&binding)for(const row of await readPhaseAlerts(now,binding,state.watchlist as string[],state.history as History[],()=>requests++))if(!alerts.some(a=>a.dedupe_key===row.dedupe_key))alerts.push(row);
   // Your own price levels: each fires once, then is marked reached in your saved settings.
   const current=snapshots.find(s=>s.phase===phase&&s.session===session&&fresh(s,now));
   const levels=levelAlerts(settings.levels,current,state.history as History[]);
@@ -74,4 +78,22 @@ export async function runAlerts(now:Date,env:Env,binding:Binding|undefined,fetch
   }
   return {alerts:alerts.length,requests};
  }finally{log("Radar alerts cron",{durationMs:Date.now()-start,subrequests:requests})}
+}
+
+async function readPhaseAlerts(now:Date,binding:Binding,watchlist:string[],history:History[],count:()=>void){
+ try{
+  count();
+  const r=await binding.fetch(new Request("https://listings.internal/phase-changes",{signal:AbortSignal.timeout(4000)}));
+  if(!r.ok){await r.body?.cancel();return []}
+  const file=await r.json();if(!validPhaseChanges(file))return [];
+  const tracked=new Set(watchlist);
+  const symbols=[...new Set(file.changes.filter(c=>tracked.has(c.symbol)).map(c=>c.symbol))].slice(0,30);
+  if(!symbols.length)return [];
+  count();
+  const l=await binding.fetch(new Request("https://listings.internal/listings?symbols="+symbols.join(","),{signal:AbortSignal.timeout(4000)}));
+  if(!l.ok){await l.body?.cancel();return []}
+  const lookup=await l.json() as {lookupVersion?:number;rows?:PhaseListing[]};
+  if(lookup.lookupVersion!==2||!Array.isArray(lookup.rows))return [];
+  return phaseAlerts(now,file,watchlist,lookup.rows.filter(row=>symbols.includes(row.symbol)),history);
+ }catch{return []}
 }

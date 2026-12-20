@@ -9,7 +9,7 @@ import {ewomFor,listFromStore,readEwom,readEwomList} from "./ewom";
 import {readSince,refreshSince} from "./ewom-since";
 import {readTrack,refreshTrack} from "./ranked-track";
 import {trackTotals} from "../../src/lib/market/ranked-track";
-import {readFundamentals,refreshFundamentals} from "./fundamentals";
+import {readFundamentals,readPhaseChanges,refreshFundamentals} from "./fundamentals";
 import {attachIndustryRows,readIndustries,refreshIndustries} from "./industries";
 import type {AiBinding} from "../../src/lib/market/sec-data-check";
 import {isPhase,isSnapshotPhase} from "../../src/lib/market/extended-listings";
@@ -105,6 +105,7 @@ export class ListingsReader extends WorkerEntrypoint<Bindings>{
    try{const file=await readEwom(this.env.LISTINGS);return file?json({status:"ok",...ewomFor(file,symbol,await readSince(this.env.LISTINGS))}):json({status:"preparing"},503);}catch{return json({status:"preparing"},503);}
   }
   if(url.pathname==="/cheap-stocks"&&request.method==="GET"){try{const file=await readCheapStocks(this.env.LISTINGS);return file?json(file):json({status:"preparing"},503);}catch{return json({status:"preparing"},503);}}
+  if(url.pathname==="/phase-changes"&&request.method==="GET"){try{const file=await readPhaseChanges(this.env.LISTINGS);return file?json(file):json({status:"preparing"},503);}catch{return json({status:"preparing"},503);}}
   if(url.pathname==="/strong-set"&&request.method==="GET"){try{const file=await readStrongSet(this.env.LISTINGS);return file?json(file):json({status:"preparing"},503);}catch{return json({status:"preparing"},503);}}
   if(url.pathname==="/strong-but-down"&&request.method==="GET"){try{const file=await readStrongButDown(this.env.LISTINGS);return file?json(file):json({status:"preparing"},503);}catch{return json({status:"preparing"},503);}}
   if(url.pathname==="/strong-rising"&&request.method==="GET"){try{const file=await readStrongRising(this.env.LISTINGS);return file?json(file):json({status:"preparing"},503);}catch{return json({status:"preparing"},503);}}
