@@ -1,0 +1,23 @@
+.card{display:grid;min-width:0;gap:1rem;background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+.card :is(h2,h3,p){margin:0}
+.kicker{font-size:.7rem;letter-spacing:.14em;font-weight:750;text-transform:uppercase;color:var(--sub)}
+.layout{display:grid;grid-template-columns:minmax(14rem,1fr) minmax(0,1.45fr);gap:clamp(1rem,3vw,2.5rem);align-items:center}
+.graph{min-width:0;background:radial-gradient(ellipse,color-mix(in srgb,var(--portfolio-gold) 14%,transparent),transparent 70%);display:grid;justify-items:center}
+.radar{width:100%;max-width:27rem;overflow:visible}
+.radar text{font-size:10px;font-weight:720;fill:var(--ink)}
+.grid{fill:none;stroke:var(--line);stroke-width:1.2}
+.spoke{stroke:var(--line);stroke-width:1.5}.spoke[data-selected="true"]{stroke:var(--portfolio-gold)}
+.fill{fill:color-mix(in srgb,var(--portfolio-gold) 24%,transparent);stroke:var(--portfolio-gold);stroke-width:2}
+.segment{fill:none;stroke:var(--portfolio-gold);stroke-width:2}
+.point{fill:var(--portfolio-gold);stroke:var(--panel);stroke-width:1.5}.unknown{fill:var(--panel);stroke:var(--sub);stroke-width:1.5}
+.detail{display:grid;gap:.72rem;min-width:0}
+.axes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7.25rem),1fr));gap:.45rem}
+.axes button,.retry{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:.7rem;cursor:pointer}
+.axes button{display:grid;gap:.18rem;text-align:left;padding:.55rem;min-height:4rem;overflow-wrap:anywhere}
+.axes button[aria-pressed="true"]{border-color:var(--portfolio-gold);background:color-mix(in srgb,var(--portfolio-gold) 10%,var(--panel))}
+.axes button strong{font-variant-numeric:tabular-nums}.axes small,.drivers span{color:var(--sub);font-size:.75rem}.retry{padding:.2rem .55rem}
+.drivers{padding:0;margin:0;list-style:none;display:grid;gap:.35rem}
+.drivers li{display:flex;align-items:baseline;gap:.6rem;padding:.3rem 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.drivers b{margin-inline-end:auto}
+.card summary{cursor:pointer}.card details p{margin-top:.4rem}
+@media (max-width:790px){.layout{grid-template-columns:minmax(0,1fr)} .radar{max-width:22rem}}

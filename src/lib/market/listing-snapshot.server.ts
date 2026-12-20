@@ -40,6 +40,13 @@ export const readListingSymbols=(symbols:readonly string[],binding=serviceBindin
  if(!unique.length||unique.length>30||unique.some(s=>!validSymbol(s)))return Promise.resolve(null);
  return read<SnapshotLookup>(new URLSearchParams({symbols:unique.join(",")}),binding);
 };
+export async function readPortfolioSnowflake(symbols:readonly string[],binding=serviceBinding()){
+ if(!symbols.length||symbols.length>30||symbols.some(s=>!validSymbol(s)))return null;
+ const lookup=await read<SnapshotLookup>(new URLSearchParams({mode:"portfolio-evidence",symbols:symbols.join(",")}),binding);
+ const evidence=lookup?.portfolioEvidence;
+ if(!lookup||!evidence||evidence.session!==lookup.session||evidence.generatedAt!==lookup.generatedAt||!evidence.issuers||Object.keys(evidence.issuers).some(s=>!symbols.includes(s)))return null;
+ return evidence;
+}
 export const readListingDetails=(symbol:string,binding=serviceBinding())=>validSymbol(symbol)?read<SnapshotLookup>(new URLSearchParams({peer:symbol}),binding):Promise.resolve(null);
 
 /** Long-term momentum leaders saved by the listings worker once per completed session. */
