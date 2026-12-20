@@ -6,11 +6,11 @@ function technicalTag(name:string,value:number|null,interpretation:string):Techn
  if(value===null||!Number.isFinite(value))return tag("Unavailable");
  const direction=(sign:number,up:string,down:string,flat:string)=>sign>0?tag(up,"bullish"):sign<0?tag(down,"bearish"):tag(flat);
  if(/^(SMA|EMA) \d+$/.test(name)){
-  if(interpretation==="Price above average")return tag("Above average","bullish");
-  if(interpretation==="Price below average")return tag("Below average","bearish");
-  return tag("At average");
+  if(interpretation==="Price above average")return tag("Bullish","bullish");
+  if(interpretation==="Price below average")return tag("Bearish","bearish");
+  return tag("Neutral");
  }
- if(name==="MACD (12,26)")return direction(value,"Above zero","Below zero","At zero");
+ if(name==="MACD (12,26)")return direction(value,"Bullish","Bearish","Neutral");
  if(name==="MACD histogram")return direction(value,"Above signal","Below signal","At signal");
  if(name==="RSI (14)")return value>=70?tag("Overbought","context"):value<=30?tag("Oversold","context"):tag("Neutral");
  if(name==="ADX (14)")return tag(value>=25?"Strong trend":"Weak trend","context");

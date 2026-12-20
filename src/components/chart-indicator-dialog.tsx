@@ -5,14 +5,17 @@ import { indicatorArt } from "../lib/market/indicator-art";
 
 export type ChartStudy = { id: string; active: boolean; toggle: () => void };
 
-type Section = "box" | "candles";
+type Section = "box" | "candles" | "daily";
 const sections: { id: Section; title: string; note: string }[] = [
   { id: "box", title: "In their own box", note: "Above and below the candles" },
   { id: "candles", title: "On the candles", note: "The line on your chart has the same colour as its picture" },
+  { id: "daily", title: "Daily context", note: "Latest completed session, independent of the chart timeframe" },
 ];
 
 // colour = the colour of the line or bars on the chart; ink = same colour as text on the card's dark face
 export const studyCatalog: Record<string, { name: string; tag: string; note: string; color: string; section: Section }> = {
+  adx: { name: "Trend strength", tag: "ADX 14", note: "How strong the trend is, not which way it points", color: "#b59bff", section: "daily" },
+  atr: { name: "Daily volatility", tag: "ATR 14", note: "Typical daily range, in dollars and percent", color: "#ffbe0b", section: "daily" },
   steps: { name: "Momentum steps", tag: "MACD 12, 26, 9", note: "Is the push growing or fading?", color: "#2fd07f", section: "box" },
   volume: { name: "Shares traded", tag: "Volume", note: "How many shares changed hands", color: "#5cbcf5", section: "box" },
   rsi: { name: "Heat", tag: "RSI 14", note: "Over 70 is hot, under 30 is cold", color: "#ff8f5a", section: "box" },
