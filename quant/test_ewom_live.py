@@ -17,6 +17,15 @@ class EwomLiveV2(unittest.TestCase):
     def test_percentiles(self):
         self.assertEqual(live.percentiles({"A": 1.0, "B": 2.0, "C": None, "D": 3.0}), {"A": 0, "B": 50, "C": None, "D": 100})
 
+    def test_top_percentile_precision_and_metadata_keep_original_order(self):
+        scores = {f"S{i:04}": i / 1000 for i in range(1001)}
+        scores["LOW-A"] = scores["LOW-B"] = .00000001
+        order, metadata = live.score_metadata(scores)
+        self.assertEqual(order, live.top_symbols(scores, None))
+        self.assertEqual(metadata["S1000"], {"score": 100.0, "composite": 1.0, "scoreRank": 1})
+        self.assertEqual(metadata["S0999"]["score"], 99.9)
+        self.assertEqual(metadata["LOW-B"]["scoreRank"], metadata["LOW-A"]["scoreRank"] + 1)
+
     def test_listed_order_skips_small_and_spreads_industries(self):
         scores = {f"O{i}": 100 - i for i in range(5)} | {"T": 50, "S": 99}
         gated = {s: {"cap": 5e9, "industry": s[0]} for s in scores} | {"S": {"cap": 1e9, "industry": "S"}}
@@ -45,10 +54,18 @@ class EwomLiveV2(unittest.TestCase):
         self.assertEqual(order, ["Z", "C", "A", "U", "B"])
         self.assertEqual(live.previous_selection("2026-11", "2026-11-30", scores, gated, {})["symbols"], top)
 
-    def test_close_scores_order_above_ticker_even_with_equal_display_percentiles(self):
+    def test_live_unknown_industry_differs_from_legacy_v3(self):
+        scores = {"NONE": .9, "BLANK": .8, "KNOWN": .7}
+        industries = {"NONE": None, "BLANK": " ", "KNOWN": "Software"}
+        caps = {s: 5e9 for s in scores}
+        gated = {s: {"cap": caps[s], "industry": industries[s]} for s in scores}
+        self.assertEqual(live.live_selection(scores, gated)[1], ["KNOWN"])
+        self.assertEqual(live.v3.v3_order(list(scores), caps, industries), list(scores))
+
+    def test_close_scores_order_above_ticker_with_fractional_display_percentiles(self):
         scores = {f"T{i:03}": i / 300 for i in range(301)} | {"AAA": .501, "ZZZ": .502}
         pct = live.percentiles(scores)
-        self.assertEqual(pct["AAA"], pct["ZZZ"])
+        self.assertLess(pct["AAA"], pct["ZZZ"])
         gated = {s: {"cap": 2e9, "industry": s} for s in scores}
         order, _ = live.live_selection(scores, gated)
         self.assertLess(order.index("ZZZ"), order.index("AAA"))

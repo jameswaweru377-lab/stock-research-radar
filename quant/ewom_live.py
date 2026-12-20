@@ -38,12 +38,19 @@ def last_complete_month(today):
 
 def percentiles(values):
     ranks = p3.cross_rank(values)
-    return {k: None if v is None else round(100 * v) for k, v in ranks.items()}
+    return {k: None if v is None else round(100 * v, 1) for k, v in ranks.items()}
 
 
 def top_symbols(scores, count=20):
     """Best score first, ties by ticker."""
     return sorted((s for s, v in scores.items() if v is not None), key=lambda s: (-scores[s], s))[:count]
+
+
+def score_metadata(scores):
+    """Display and export fields only; assign ordinal ranks from exact composite order."""
+    order, pct = top_symbols(scores, None), percentiles(scores)
+    return order, {s: {"score": pct[s], "composite": round(scores[s], 6), "scoreRank": i}
+                   for i, s in enumerate(order, 1)}
 
 
 def known_industry(industry):
@@ -151,8 +158,7 @@ def main():
     y, m = map(int, FORWARD_FIRST.split("-"))
     p3.PRICE_START = (date(y, m, 1) - timedelta(days=440)).isoformat()  # 12-1 month price trend needs 13 months
     p3.PRICE_END = (date.today() - timedelta(days=1)).isoformat()  # free SIP data refuses the latest 15 minutes
-    end_caps = {r["symbol"]: (date.fromisoformat(r["last_report"]) + timedelta(days=365)).isoformat()
-                for r in linked if r["status"] == "inactive" and r["last_report"]}
+    end_caps, _ = p3.price_caps(linked, rows)
     symbols = sorted({r["symbol"] for r in linked})
     p3.ADJUSTMENT = "all"
     adj, req_a = p3.load_prices(symbols + ["SPY"], alpaca, end_caps)
@@ -186,7 +192,7 @@ def main():
     eligible, gated = p4.month_rows(last, by_symbol, adj, raw, fundamentals, industry, day)
     scored = p4.score_v2(gated)
     scores = {s: v[0] for s, v in scored.items()}
-    pct = percentiles(scores)
+    score_order, display_scores = score_metadata(scores)
     order, selected_top = live_selection(scores, gated, adj, last)
     rows_out, unranked = {}, {}
     below = guard.below_average(list(scored), adj, last)
@@ -194,7 +200,7 @@ def main():
         r = by_symbol[s]
         if s in scored:
             parts = gated[s]["parts"]
-            rows_out[s] = {"score": pct[s], "industry": industry[r["cik"]][2],
+            rows_out[s] = {**display_scores[s], "industry": industry[r["cik"]][2],
                            "industryKey": known_industry(gated[s].get("industry")),
                            "signals": {k: round(x, 2) for k, x in scored[s][1].items()},
                            "raw": {"pe": round(1 / parts["value"], 1) if parts["value"] and parts["value"] > 0 else None,
@@ -216,8 +222,10 @@ def main():
               "signalLabels": SIGNAL_LABELS, "forward": forward_check(results),
               "coverage": {**coverage, "linked": len(linked), "priced": len(priced), "with_fundamentals": len(fundamentals), "price_requests": req_a + req_r},
               "minutes": round((time.time() - started) / 60, 1), "previousTop": previous_top,
-              "order": order, "selectedTop": selected_top, "scoreOrder": top_symbols(scores, None),
-              "rules": {"min_cap": v3.MIN_CAP, "per_industry": v3.PER_INDUSTRY, "average_months": guard.AVG_MONTHS},
+              "order": order, "selectedTop": selected_top, "scoreOrder": score_order,
+              "rules": {"min_cap": v3.MIN_CAP, "per_industry": v3.PER_INDUSTRY, "average_months": guard.AVG_MONTHS,
+                        "missing_industry_parity": False,
+                        "missing_industry_policy": "live_excludes_from_selected_top; legacy_v3_unchanged"},
               "rows": rows_out, "unranked": unranked}
     with open(os.path.join(args.out, "ewom-latest.json"), "w") as handle:
         json.dump(report, handle, separators=(",", ":"))

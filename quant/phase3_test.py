@@ -21,6 +21,7 @@ from zipfile import ZipFile
 from .ewom import mean, mean_and_se, ridge, spearman
 from .historical_sec import read_submission
 from .historical_sec_facts import read_company_facts
+from .legacy_exit_diagnostics import price_caps
 from .industry import industry_of, industry_rank, momentum_12_1, parse_monthly_returns, parse_sic_definitions, read_zip_member
 from .phase3_universe import SUBMISSIONS_URL, alpaca_assets, download, match_assets, read_companies
 from .point_in_time import STALE_DAYS, Panel, fact_rows, filings_from_submissions
@@ -327,10 +328,7 @@ def main():
     print(json.dumps({"stage": "universe", **coverage, "linked_with_industry": len(linked)}), flush=True)
 
     # 2. Prices for every linked symbol (delisted ones capped one year after their last SEC report).
-    end_caps = {}
-    for r in linked:
-        if r["status"] == "inactive" and r["last_report"]:
-            end_caps[r["symbol"]] = (date.fromisoformat(r["last_report"]) + timedelta(days=365)).isoformat()
+    end_caps, _ = price_caps(linked, rows)
     symbols = sorted({r["symbol"] for r in linked})
     prices, requests = load_prices(symbols, alpaca, end_caps)
     print(json.dumps({"stage": "prices", "symbols": len(symbols), "with_bars": len(prices), "requests": requests}), flush=True)
