@@ -14,6 +14,7 @@ import {attachIndustryRows,readIndustries,refreshIndustries} from "./industries"
 import type {AiBinding} from "../../src/lib/market/sec-data-check";
 import {isPhase,isSnapshotPhase} from "../../src/lib/market/extended-listings";
 import {lastCompletedSipSession} from "../../src/lib/studio/market-session";
+import {recordListingsStatus} from "./listings-heartbeat";
 type Bindings=Env & {LISTINGS:SnapshotBucket};
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 function authorized(request:Request,token:string|undefined){const header=request.headers.get("authorization");return !!token&&/^[A-Za-z0-9_-]{32,200}$/.test(token)&&!!header&&Buffer.byteLength(header)===token.length+7&&timingSafeEqual(Buffer.from(header),Buffer.from("Bearer "+token));}
@@ -42,7 +43,7 @@ export async function refresh(env:Bindings,now=new Date()){
  })().finally(()=>{pending=undefined;});return pending;
 }
 const worker = {
- async scheduled(controller:{scheduledTime:number},env:Bindings){const now=new Date(controller.scheduledTime);const refreshed=await refresh(env,now) as {status?:string}|null|undefined;try{const result=await buildExtended(env,env.LISTINGS,now)??await backfillExtended(env,env.LISTINGS,now);if(result)console.info("extended listings",result);}catch(error){console.error("extended listings refresh failed",error instanceof Error?error.message:"Unknown error");}
+ async scheduled(controller:{scheduledTime:number},env:Bindings){const now=new Date(controller.scheduledTime);let refreshOk=false;try{const refreshed=await refresh(env,now) as {status?:string}|null|undefined;try{const result=await buildExtended(env,env.LISTINGS,now)??await backfillExtended(env,env.LISTINGS,now);if(result)console.info("extended listings",result);}catch(error){console.error("extended listings refresh failed",error instanceof Error?error.message:"Unknown error");}
   let builtMomentum=false;
   try{const result=await buildMomentum(env,env.LISTINGS,now);if(result){builtMomentum=true;console.info("momentum leaders",result);}}catch(error){console.error("momentum leaders failed",error instanceof Error?error.message:"Unknown error");}
   // Cheap stocks come on the next run after the momentum build, so the two big price downloads never share one run's CPU budget.
@@ -54,7 +55,9 @@ const worker = {
   try{const result=await refreshFundamentals(env,env.LISTINGS,now,fetch,undefined,(env as unknown as {AI?:AiBinding}).AI);if(result)console.info("sec fundamentals",result);}catch(error){console.error("sec fundamentals failed",error instanceof Error?error.message:"Unknown error");}
   // A few SEC industry codes per run, skipped on the run that published a new session (it already made many requests).
   // Rewrite the published rows at most once an hour while codes are still arriving.
-  if(refreshed?.status!=="published"&&secAssociationsEnabled(env))try{const result=await refreshIndustries(env,env.LISTINGS,now,{budget:8,attach:now.getUTCMinutes()<15});if(result?.added||result?.attached)console.info("sec industries",result);}catch(error){console.error("sec industries failed",error instanceof Error?error.message:"Unknown error");}},
+  if(refreshed?.status!=="published"&&secAssociationsEnabled(env))try{const result=await refreshIndustries(env,env.LISTINGS,now,{budget:8,attach:now.getUTCMinutes()<15});if(result?.added||result?.attached)console.info("sec industries",result);}catch(error){console.error("sec industries failed",error instanceof Error?error.message:"Unknown error");}
+  refreshOk=true;
+ }finally{await recordListingsStatus(env.LISTINGS,now,refreshOk);}},
  async fetch(request:Request,env:Bindings){
   const url=new URL(request.url);
   if(url.pathname==="/refresh"&&request.method==="POST"){
