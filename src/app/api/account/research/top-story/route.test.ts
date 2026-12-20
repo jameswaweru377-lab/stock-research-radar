@@ -16,7 +16,7 @@ const before=(hours:number)=>new Date(Date.now()-hours*3600_000).toISOString();
 const row=(headline:string,hours:number,url='https://example.com/story')=>({id:headline,label:headline,date:before(hours),fields:[{label:'Publisher',value:'Wire'}],url});
 const market=(status:FinnhubEvidenceStatus='ok'):FinnhubEvidence=>({
  category:'market-news',status,source:'Finnhub',sourceUrl:'https://finnhub.io/docs/api/market-news',retrievedAt:before(0),asOf:before(1),
- rows:[row('Older',3),row('Latest valid',1),row('Future',-1),row('Missing link',0.5,'')],
+ rows:[row('US inflation rises',3),row('Fed cuts rates',1),row('Fed raises rates',-1),row('US GDP rises',0.5,'')],
 });
 const earnings=(symbol:string)=>({id:'a',headline:symbol+' reports earnings',publishedAt:before(2),source:'Alpaca publisher',url:'https://example.com/alpaca',symbols:[symbol],category:'earnings',material:true});
 beforeEach(()=>{
@@ -31,16 +31,16 @@ describe('owner Today top story',()=>{
  it('retains higher-priority Alpaca news when Finnhub has only general headlines',async()=>{
   mocks.getNewsEvidence.mockResolvedValue({status:'ok',items:[earnings('AAPL')]});
   expect(await (await POST(request(['AAPL']))).json()).toMatchObject({status:'ok',story:{headline:'AAPL reports earnings',symbol:'AAPL'},marketStory:null});
-  expect(mocks.marketNews).toHaveBeenCalledOnce();
+  expect(mocks.marketNews).not.toHaveBeenCalled();
  });
- it('lets stronger Finnhub news beat eligible Alpaca news',async()=>{
+ it('skips Finnhub even if it might have a stronger headline when primary is sufficient',async()=>{
   mocks.getNewsEvidence.mockResolvedValue({status:'ok',items:[earnings('NVDA')]});
   mocks.marketNews.mockResolvedValue({...market(),rows:[row('Fed cuts interest rates',1)]});
-  expect(await (await POST(request(['NVDA']))).json()).toMatchObject({status:'ok',story:null,marketStory:{headline:'Fed cuts interest rates',provider:'Finnhub',older:false}});
+  expect(await (await POST(request(['NVDA']))).json()).toMatchObject({status:'ok',story:{symbol:'NVDA'},marketStory:null});
  });
  it('uses eligible Finnhub news after a successful empty Alpaca result and rechecks flags on cache hit',async()=>{
   const r=await POST(request(['MSFT']));
-  expect(await r.json()).toMatchObject({status:'ok',story:null,marketStory:{headline:'Latest valid',publisher:'Wire',provider:'Finnhub',older:false}});
+  expect(await r.json()).toMatchObject({status:'ok',story:null,marketStory:{headline:'Fed cuts rates',publisher:'Wire',provider:'Finnhub',older:false}});
   mocks.marketNews.mockResolvedValue(market('disabled'));
   expect(await (await POST(request(['MSFT']))).json()).toEqual({status:'ok',story:null,marketStory:null});
   expect(mocks.getNewsEvidence).toHaveBeenCalledOnce();
@@ -56,13 +56,18 @@ describe('owner Today top story',()=>{
  });
  it('uses Finnhub when Alpaca is unavailable or a batch fails',async()=>{
   mocks.getNewsEvidence.mockResolvedValue({status:'unavailable',items:[]});
-  expect(await (await POST(request(['FAIL']))).json()).toMatchObject({story:null,marketStory:{headline:'Latest valid'}});
+  expect(await (await POST(request(['FAIL']))).json()).toMatchObject({story:null,marketStory:{headline:'Fed cuts rates'}});
   mocks.getNewsEvidence.mockResolvedValueOnce({status:'ok',items:[]}).mockRejectedValueOnce(new Error('network'));
-  expect(await (await POST(request(Array.from({length:11},(_,i)=>'B'+i)))).json()).toMatchObject({story:null,marketStory:{headline:'Latest valid'}});
+  expect(await (await POST(request(Array.from({length:11},(_,i)=>'B'+i)))).json()).toMatchObject({story:null,marketStory:{headline:'Fed cuts rates'}});
  });
  it('shows a clearly marked older headline when no current one exists',async()=>{
-  mocks.marketNews.mockResolvedValue({...market(),rows:[row('Weekend headline',36)]});
-  expect(await (await POST(request(['WEEKEND']))).json()).toMatchObject({story:null,marketStory:{headline:'Weekend headline',older:true}});
+  mocks.marketNews.mockResolvedValue({...market(),rows:[row('Fed cuts rates',36)]});
+  expect(await (await POST(request(['WEEKEND']))).json()).toMatchObject({story:null,marketStory:{headline:'Fed cuts rates',older:true}});
+ });
+ it('rejects unrelated headlines even when both feeds return data',async()=>{
+  mocks.marketNews.mockResolvedValue({...market(),rows:[row('Lebanon hosts diplomatic meeting',1)]});
+  mocks.getNewsEvidence.mockResolvedValue({status:'ok',items:[{...earnings('NEWS'),headline:'NEWS stock rises 2%',material:false,category:'other'}]});
+  expect(await (await POST(request(['NEWS']))).json()).toEqual({status:'ok',story:null,marketStory:null});
  });
  it('preserves owner and same-origin checks before any provider call',async()=>{
   expect((await POST(request(['AUTH'],'https://other.example'))).status).toBe(403);

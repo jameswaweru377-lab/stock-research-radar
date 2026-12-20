@@ -39,6 +39,17 @@ describe("owner stock news",()=>{
   mocks.finnhub.mockRejectedValueOnce(Error("provider unavailable"));
   expect(await (await GET(request())).json()).toMatchObject({alpaca:{status:"empty"},finnhub:{status:"unavailable"}});
  });
+ it("skips Finnhub only when distinct timely primary catalysts include a high-impact event",async()=>{
+  const item=(headline:string,id:string)=>({id,headline,summary:"",publishedAt:new Date(Date.now()-3600_000).toISOString(),source:"Wire",url:"https://example.com/"+id,symbols:["SOUN"],category:"earnings",material:true});
+  mocks.alpaca.mockResolvedValue({status:"ok",items:[item("SoundHound reports quarterly results","a"),item("SoundHound wins major supply contract","b")],retrievedAt:null});
+  expect(await (await GET(request())).json()).toMatchObject({items:[{priority:"high"},{priority:"high"}],finnhub:{status:"not-needed"}});
+  expect(mocks.finnhub).not.toHaveBeenCalled();
+ });
+ it("uses Finnhub when primary only has routine headlines",async()=>{
+  mocks.alpaca.mockResolvedValue({status:"ok",items:[{headline:"SoundHound shares rise",publishedAt:new Date().toISOString(),source:"Wire",symbols:["SOUN"],category:"other",material:false}],retrievedAt:null});
+  await GET(request());
+  expect(mocks.finnhub).toHaveBeenCalledOnce();
+ });
  it("preserves the existing Alpaca-only endpoint",async()=>{
   const result=await GET(request("symbol=SOUN"));
   expect(await result.json()).toMatchObject({status:"ok",items:[]});

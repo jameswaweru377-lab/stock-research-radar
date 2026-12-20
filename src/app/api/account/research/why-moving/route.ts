@@ -1,8 +1,6 @@
 import {accessCookie,ownerFor,privateEnabled} from '../../../../../lib/private-session';
 import {answerWhy} from '../../../../../lib/studio/why-moving.server';
-import {getNewsEvidence} from '../../../../../lib/studio/news';
-import {ownerFinnhubEvidence} from '../../../../../lib/studio/finnhub-evidence-server';
-import {combineCompanyNews} from '../../../../../lib/studio/company-news';
+import {loadCompanyNews} from '../../../../../lib/studio/company-news.server';
 import {readListingDetails} from '../../../../../lib/market/listing-snapshot.server';
 import {getOverviewHistory} from '../../../../../lib/market/overview-history.server';
 import {analysisWindow,sessionCloses} from '../../../../../lib/studio/why-window';
@@ -43,15 +41,13 @@ export async function POST(request:Request){
    return {bars:Array.isArray(d?.bars)&&['sip','sip+iex'].includes(d.feed)?(d.bars as WhyBar[]).filter(b=>stockBarDate(b.timestamp)===period.date&&stockBarSession(b.timestamp)==='regular'&&Date.parse(b.timestamp)+60000<=period.window.end):[]};
   };
   const technicalDate=lastCompletedSipSession(now);
-  const [own,benchmarks,alpaca,finnhub,sec,technicalHistory]=await Promise.all([
+  const [own,benchmarks,combined,sec,technicalHistory]=await Promise.all([
    within(prices(symbol)).catch(()=>({bars:[] as WhyBar[]})),
    Promise.all(names.map(async b=>({...b,...await within(prices(b.symbol)).catch(()=>({bars:[] as WhyBar[]}))}))),
-   within(getNewsEvidence([symbol])).catch(()=>null),
-   listing?within(ownerFinnhubEvidence(symbol,'news','company-news')).then(rows=>rows[0]??null).catch(()=>null):Promise.resolve(null),
+   within(loadCompanyNews(symbol,listing?.name,now,period.window,!!listing),18000).catch(()=>null),
    within(getSecResearch(symbol)).then(r=>r.status==='ok'?r.filings as WhyFiling[]:null).catch(()=>null),
    technicalDate?within(getOverviewHistory(symbol,'daily',technicalDate),10000).catch(()=>null):Promise.resolve(null)]);
-  const combined=combineCompanyNews(symbol,alpaca,finnhub,now,listing?.name);
-  const news:WhyNews[]|null=alpaca?.status==='ok'||finnhub?.status==='ok'||finnhub?.status==='partial'||finnhub?.status==='empty'?
+  const news:WhyNews[]|null=combined&&[combined.alpaca.status,combined.finnhub.status].some(status=>status==='ok'||status==='partial'||status==='empty')?
    combined.items.filter(n=>!n.unconfirmed).map(n=>({headline:n.headline,source:n.publisher,publishedAt:n.publishedAt,symbols:[symbol],url:n.url??undefined})):null;
   const {bars:ownBars,...closes}=own;
   const technicals=technicalHistory?dailyIndicators(technicalHistory.bars):null;

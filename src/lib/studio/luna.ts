@@ -1,3 +1,4 @@
+import {isNewsNoise,isCompanyCatalyst} from "./company-news";
 import {createHash} from 'node:crypto';
 type EventInput={id:string;headline:string;summary:string;publishedAt:string;source:string;symbols:string[];unconfirmedSymbols?:string[];category:string;material:boolean};
 type Feed={status:string;retrievedAt:string|null;items:EventInput[]};
@@ -14,7 +15,10 @@ export function candidateEvents(feed:Feed,now:Date):LunaEvent[]{
   const elapsed=now.valueOf()-Date.parse(item.publishedAt);
   if(!Number.isFinite(elapsed)||elapsed<0||elapsed>72*3600_000||(!item.material&&!['earnings','leadership','regulatory','corporate'].includes(item.category)&&!/creditwatch|downgrade|export control|counterclaim|lawsuit/i.test(item.headline)))continue;
   const symbols=item.symbols.filter(s=>/^[A-Z][A-Z0-9.-]{0,9}$/.test(s)&&!item.unconfirmedSymbols?.includes(s)).slice(0,5).sort();
-  const headline=clean(item.headline,260);if(!symbols.length||!headline)continue;
+  const headline=clean(item.headline,260);if(!symbols.length||!headline||isNewsNoise(headline))continue;
+  // Keep confirmed material events even when issuer corroboration came from the summary.
+  // Minor editorial items must have a concrete issuer-specific event before using AI capacity.
+  if(!item.material&&!symbols.some(symbol=>isCompanyCatalyst(headline,symbol))&&!/creditwatch|downgrade|export control|counterclaim|lawsuit/i.test(headline))continue;
   const key=createHash('sha256').update(symbols.join(',')+'|'+headline.toLowerCase().replace(/[^a-z0-9]/g,'')).digest('hex');
   if(seen.has(key))continue;seen.add(key);
   out.push({key,headline,summary:clean(item.summary,500),publishedAt:item.publishedAt,source:clean(item.source,80),symbols});
