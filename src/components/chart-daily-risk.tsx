@@ -1,7 +1,7 @@
 "use client";
 
 import {useEffect,useState} from "react";
-import {chartDailyRisk,type ChartDailyRiskReading} from "../lib/market/chart-daily-risk";
+import {chartDailyRisk,dailyTrendSummary,type ChartDailyRiskReading} from "../lib/market/chart-daily-risk";
 import {lastCompletedSipSession} from "../lib/studio/market-session";
 
 export function ChartDailyRisk({symbol,now,replay,adxOn,atrOn}:{
@@ -24,13 +24,25 @@ export function ChartDailyRisk({symbol,now,replay,adxOn,atrOn}:{
  },[key,session,symbol]);
  const settled=result?.key===key;
  const reading=settled?result?.reading:null;
- const fallback=replay?"Unavailable during replay":!session||settled?"Unavailable":"Loading";
- return <div role="group" aria-label="Daily risk indicators" className="radar-volume-legend"
-  title={reading?reading.source+" · latest completed daily bar, not the chart timeframe or crosshair":undefined}
-  style={{display:"flex",flexWrap:"wrap",gap:"4px 12px"}}>
-  <span className="muted">Daily context{reading?" · "+reading.session:""}</span>
-  {adxOn&&<span title="ADX: trend strength, not direction">ADX 14 <b>{reading?.adx?.toFixed(2)??fallback}</b></span>}
-  {atrOn&&<span title="ATR: average true range, not direction">ATR 14 <b>{reading?.atr!=null&&reading.atrPct!=null
-   ?"$"+reading.atr.toFixed(2)+" · "+reading.atrPct.toFixed(2)+"%":fallback}</b></span>}
- </div>;
+ const fallback=replay?"Daily context is unavailable during replay.":!session||settled?"Daily context unavailable.":"Loading daily context…";
+ if(!reading)return <div role="group" aria-label="Daily chart summary" className="radar-volume-legend">{fallback}</div>;
+ const summary=dailyTrendSummary(reading);
+ const strength=adxOn&&reading.adx!==null?(reading.adx>=25?"Strong trend":"Weak trend"):null;
+ const number=(value:number|null)=>value!==null&&Number.isFinite(value)?value.toFixed(2):"Unavailable";
+ return <section aria-label="Daily chart summary" className="radar-volume-legend"
+  title={reading.source+" · last completed daily session, independent of chart timeframe"}
+  style={{display:"grid",height:"auto",gap:4,maxWidth:"min(330px,100%)",padding:"5px 8px",background:"var(--panel, Canvas)",color:"var(--ink, CanvasText)",border:"1px solid var(--line)",borderRadius:6,whiteSpace:"normal"}}>
+  <span className="muted">Daily · last completed session ({reading.session})</span>
+  {(summary.badges.length>0||strength)&&<div style={{display:"flex",flexWrap:"wrap",gap:"4px 6px"}}>
+   {summary.badges.map(b=><b key={b.text} style={{padding:"1px 5px",borderRadius:4,background:"var(--pane)",color:b.tone==="up"?"var(--green)":b.tone==="down"?"var(--red)":"var(--ink)"}}>{b.text}</b>)}
+   {strength&&<b title="ADX measures trend strength, not direction" style={{padding:"1px 5px",borderRadius:4,background:"var(--pane)"}}>{strength}</b>}
+  </div>}
+  <span>{summary.description}{strength?" ADX measures strength, not direction.":""}</span>
+  <details style={{pointerEvents:"auto"}}>
+   <summary style={{cursor:"pointer"}}>Show daily numbers</summary>
+   <div>Close {number(reading.close)} · SMA 20 {number(reading.sma20)} · SMA 50 {number(reading.sma50)}</div>
+   {adxOn&&<div>ADX 14 {number(reading.adx)}</div>}
+   {atrOn&&<div>ATR 14 {reading.atr!==null&&reading.atrPct!==null?"$"+number(reading.atr)+" · "+number(reading.atrPct)+"%":"Unavailable"} <span className="muted">Recent daily range, not direction</span></div>}
+  </details>
+ </section>;
 }
