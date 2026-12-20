@@ -4,6 +4,7 @@ import {readQualityList} from '../../../../../lib/market/listing-snapshot.server
 import {FIXED_BIG_NAMES,scanPool} from '../../../../../lib/studio/why-scan';
 import {ownerFinnhubMarketNews} from '../../../../../lib/studio/finnhub-evidence-server';
 import {pickCombinedTopStory} from '../../../../../lib/studio/top-story';
+import {marketSessionState} from '../../../../../lib/studio/market-session';
 import type {NewsItem} from '../../../../../lib/studio/types';
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
@@ -23,17 +24,21 @@ export async function POST(request:Request){
   const pool=scanPool({watchlist,ranked},60);
   const key=pool.join(',');
   const hit=cache.get(key);
+  const now=new Date(),state=marketSessionState(now),active=state==='regular'||state==='pre-market'||state==='after-hours';
+  const ttl=(active?10:30)*60_000;
   const readAlpaca=async()=>{
-   if(hit&&Date.now()-hit.at<5*60_000)return hit.items;
+   if(hit&&Date.now()-hit.at<ttl)return hit.items;
    const reads=await Promise.all(chunks(pool,10).map(c=>getNewsEvidence(c).then(r=>r.status==='ok'?r.items as NewsItem[]:null).catch(()=>null)));
    const items=reads.flatMap(r=>r??[]);
    if(reads.some(r=>r!==null)){cache.set(key,{at:Date.now(),items});if(cache.size>40)cache.delete(cache.keys().next().value!);}
    return items;
   };
-  // A failed/empty provider never prevents the other from contributing. Finnhub
-  // still uses its existing enable flags, shared quota and five-minute cache.
-  const [items,finnhub]=await Promise.all([readAlpaca().catch(()=>[]),ownerFinnhubMarketNews().catch(()=>undefined)]);
-  const priority=[...watchlist,...FIXED_BIG_NAMES,...ranked];
-  return Response.json({status:'ok',...pickCombinedTopStory(items,finnhub,priority)},{headers});
+  const priority=[...new Set([...watchlist,...FIXED_BIG_NAMES,...ranked])].filter(symbol=>pool.includes(symbol));
+  const items=await readAlpaca().catch(()=>[]);
+  const primary=pickCombinedTopStory(items,undefined,priority,now);
+  // Prefer a relevant current Alpaca headline; only spend a Finnhub permit if primary coverage is insufficient.
+  if(primary.story||(primary.marketStory&&!primary.marketStory.older))return Response.json({status:'ok',...primary},{headers});
+  const finnhub=await ownerFinnhubMarketNews().catch(()=>undefined);
+  return Response.json({status:'ok',...pickCombinedTopStory(items,finnhub,priority,now)},{headers});
  }catch{return Response.json({status:'unavailable'},{status:503,headers});}
 }
