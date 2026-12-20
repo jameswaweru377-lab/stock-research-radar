@@ -114,6 +114,11 @@ def forward_check(results):
             "score": summary("ic"), "top10": summary("top10_vs_universe"), "top20": summary("top20_vs_universe")}
 
 
+def write_latest_report(out, report):
+    with open(os.path.join(out, "ewom-latest.json"), "w") as handle:
+        json.dump(report, handle, separators=(",", ":"))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache")
@@ -122,11 +127,13 @@ def main():
     parser.add_argument("--repair-out", type=Path, metavar="NEW_REPORT")
     parser.add_argument("--legacy-report", type=Path)
     parser.add_argument("--legacy-crosswalk", type=Path)
+    parser.add_argument("--capture-sidecar", action="store_true")
+    parser.add_argument("--capture-identities", type=Path, help="Optional verified dated identity manifest")
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 2)
     args = parser.parse_args()
     if args.repair_only:
         from .ranked_repair import write_report
-        if (not args.repair_out or args.out or args.cache or
+        if (not args.repair_out or args.out or args.cache or args.capture_sidecar or args.capture_identities or
                 args.repair_out.name.lower() in ("ewom-latest.json", "latest.json") or
                 bool(args.legacy_report) != bool(args.legacy_crosswalk)):
             parser.error("repair mode requires a new --repair-out, optional paired legacy inputs, and no live options")
@@ -135,6 +142,8 @@ def main():
         return
     if not args.cache or not args.out or args.repair_out or args.legacy_report or args.legacy_crosswalk:
         parser.error("legacy mode requires --cache and --out; comparison options require --repair-only")
+    if args.capture_identities and not args.capture_sidecar:
+        parser.error("--capture-identities requires --capture-sidecar")
     agent = os.environ.get("SEC_USER_AGENT", "")
     key, secret = os.environ.get("ALPACA_API_KEY", ""), os.environ.get("ALPACA_API_SECRET", "")
     if "@" not in agent or not key or not secret:
@@ -227,8 +236,18 @@ def main():
                         "missing_industry_parity": False,
                         "missing_industry_policy": "live_excludes_from_selected_top; legacy_v3_unchanged"},
               "rows": rows_out, "unranked": unranked}
-    with open(os.path.join(args.out, "ewom-latest.json"), "w") as handle:
-        json.dump(report, handle, separators=(",", ":"))
+    write_latest_report(args.out, report)
+    if args.capture_sidecar:
+        from .ewom_capture import make_capture, verified_commit, write_capture
+        try:
+            commit_sha = verified_commit(os.environ.get("GITHUB_SHA"))
+            evidence = json.loads(args.capture_identities.read_text()) if args.capture_identities else None
+            capture = make_capture(report, scores, by_symbol, adj, implementation_commit=commit_sha,
+                                   run_id=os.environ.get("GITHUB_RUN_ID", ""), run_attempt=os.environ.get("GITHUB_RUN_ATTEMPT", ""),
+                                   captured_at=datetime.now(timezone.utc), price_end=p3.PRICE_END, identity_evidence=evidence)
+            print("EWOM_CAPTURE_FILE " + str(write_capture(args.out, capture)))
+        except (ValueError, OSError, subprocess.CalledProcessError, KeyError) as error:
+            print("EWOM_CAPTURE_UNAVAILABLE " + str(error))
     fwd = report["forward"]
     print("SUMMARY_JSON " + json.dumps({k: report[k] for k in ("asof", "month", "stocks", "eligible", "minutes")} | {"forward": {k: fwd[k] for k in ("score", "top10", "top20")}, "top": report["selectedTop"]}))
 

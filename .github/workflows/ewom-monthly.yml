@@ -27,13 +27,13 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Unit tests
-        run: python -m pip install -q --require-hashes -r quant/requirements-test.txt && python -m pytest -q quant/test_ewom_live.py quant/test_phase4_test.py quant/test_phase3_test.py quant/test_point_in_time.py quant/test_industry.py
+        run: python -m pip install -q --require-hashes -r quant/requirements-test.txt && python -m pytest -q quant/test_ewom_live.py quant/test_ewom_capture.py quant/test_phase4_test.py quant/test_phase3_test.py quant/test_point_in_time.py quant/test_industry.py
       - name: Score and forward check
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
-        run: python -m quant.ewom_live --cache cache --out research-output
+        run: python -m quant.ewom_live --cache cache --out research-output --capture-sidecar
       - name: Publish to R2
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -42,9 +42,22 @@ jobs:
           month=$(python -c "import json;print(json.load(open('research-output/ewom-latest.json'))['month'])")
           npx --no-install wrangler r2 object put "radar-market-listings/ewom/latest.json" --file research-output/ewom-latest.json --content-type application/json --remote
           npx --no-install wrangler r2 object put "radar-market-listings/ewom/history/$month.json" --file research-output/ewom-latest.json --content-type application/json --remote
+      - name: Preserve immutable capture artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ewom-capture-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+          path: research-output/captures/${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}.json
+          overwrite: false
+          if-no-files-found: error
+      - name: Mirror sealed capture to its separate R2 key
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python -m quant.ewom_capture "research-output/captures/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$GITHUB_SHA.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: ewom-monthly
-          path: research-output/
+          path: |
+            research-output/ewom-latest.json
           if-no-files-found: ignore
