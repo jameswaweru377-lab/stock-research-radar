@@ -46,6 +46,7 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
  const [id,title,description]=spokes.find(([axis])=>axis===selected)??spokes[0];
  const reading=data.axes[id];
  const annualSources=id==="growth"?Object.entries(evidence?.growthFilings??{}):[];
+ const profitSources=id==="profitability"?Object.entries(evidence?.profitabilityFilings??{}):[];
  const gaps=snowflakeCoverageGaps(snapshot.rows,id,evidence,key?key.split(","):[]);
  return <section className={"d-block "+styles.card} aria-labelledby="snowflake-title">
   <div><span className={styles.kicker}>Portfolio profile</span><h2 id="snowflake-title" className="d-h2">Portfolio Snowflake</h2></div>
@@ -91,6 +92,13 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
       <p>Fiscal years ended <time dateTime={filing.latestEnd}>{filing.latestEnd}</time> and <time dateTime={filing.priorEnd}>{filing.priorEnd}</time>. Filed <time dateTime={filing.filed}>{filing.filed}</time>.{filing.longYear?" Includes a 53-week fiscal year.":""}</p>
      </li>)}</ul>
      <p className="d-note">Uses sales as reported. Not adjusted for fiscal-year length, acquisitions, or spin-offs.</p>
+    </details>}
+    {profitSources.length>0&&<details className={styles.gaps}>
+     <summary>Annual filings used for profitability</summary>
+     <ul aria-label="SEC annual profitability filings">{profitSources.map(([symbol,filing])=><li key={symbol}>
+      <div><b>{symbol}</b><a href={filing.sourceUrl} target="_blank" rel="noreferrer">View SEC filing</a></div>
+      <p>Fiscal year ended <time dateTime={filing.latestEnd}>{filing.latestEnd}</time>. Filed <time dateTime={filing.filed}>{filing.filed}</time>.{filing.capexBasis==="productive-assets"?" Uses the company’s reported purchases of productive assets, which may include intangible assets.":""}{filing.longYear?" Covers a 53-week fiscal year.":""}</p>
+     </li>)}</ul>
     </details>}
     {gaps.length>0&&<details className={styles.gaps}>
      <summary>{reading.score===null?"Why unavailable?":"What wasn’t covered?"}</summary>

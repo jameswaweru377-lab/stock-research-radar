@@ -1,4 +1,4 @@
-import type {AnnualFilingGrowth} from "./sec/annual-growth";
+import type {AnnualFilingGrowth,AnnualFilingProfitability} from "./sec/annual-growth";
 import type {Holding} from "./personal-holdings";
 import {exactHoldingTicker} from "./portfolio-delayed";
 
@@ -39,12 +39,13 @@ export const snowflakeReasonText={
 } as const;
 export type SnowflakeReason=keyof typeof snowflakeReasonText;
 export type IssuerEvidence={issuer:string} & Record<CompanyAxis,number|null>;
-export type SnowflakeEvidence={session:string;generatedAt:string;source:string;fiscalYear:string|null;balanceSheet:string|null;fundamentalsFetchedAt:string|null;issuers:Record<string,IssuerEvidence>;reasons?:Record<string,Partial<Record<SnowflakeAxis,SnowflakeReason>>>;growthFilings?:Record<string,AnnualFilingGrowth>};
+export type SnowflakeEvidence={annualPriority?:string[];session:string;generatedAt:string;source:string;fiscalYear:string|null;balanceSheet:string|null;fundamentalsFetchedAt:string|null;issuers:Record<string,IssuerEvidence>;reasons?:Record<string,Partial<Record<SnowflakeAxis,SnowflakeReason>>>;growthFilings?:Record<string,AnnualFilingGrowth>;profitabilityFilings?:Record<string,AnnualFilingProfitability>};
 export type SnowflakeFacts={annual:boolean;balance:boolean;pe:number|null;peerPes:readonly number[];revenueGrowth:number|null;netMargin:number|null;fcfMargin:number|null;liabilitiesToAssets:number|null;currentRatio:number|null;sic:string|null};
 
 const finite=(n:number|null|undefined):n is number=>typeof n==="number"&&Number.isFinite(n);
 const clamp=(n:number)=>Math.max(0,Math.min(100,n));
 export const reportedGrowthScore=(growth:number|null|undefined)=>finite(growth)?clamp(50+2*growth):null;
+export const profitabilityScore=(net:number|null|undefined,fcf:number|null|undefined)=>finite(net)&&finite(fcf)?(clamp(50+2*net)+clamp(50+2*fcf))/2:null;
 const validPe=(n:number|null):n is number=>finite(n)&&n>=1;
 
 export function issuerSnowflake(f:SnowflakeFacts):Record<CompanyAxis,number|null>{
@@ -54,7 +55,7 @@ export function issuerSnowflake(f:SnowflakeFacts):Record<CompanyAxis,number|null
  return {
   value:f.annual&&validPe(pe)&&peers.length>=3?100*peers.reduce((s,p)=>s+(p>pe?1:p===pe?.5:0),0)/peers.length:null,
   growth:f.annual?reportedGrowthScore(f.revenueGrowth):null,
-  profitability:f.annual&&finite(f.netMargin)&&finite(f.fcfMargin)?(clamp(50+2*f.netMargin)+clamp(50+2*f.fcfMargin))/2:null,
+  profitability:f.annual?profitabilityScore(f.netMargin,f.fcfMargin):null,
   health:f.balance&&comparableBalance&&finite(f.liabilitiesToAssets)&&f.liabilitiesToAssets>=0&&finite(f.currentRatio)&&f.currentRatio>=0
     ?(clamp(100-125*f.liabilitiesToAssets)+clamp(50*f.currentRatio))/2:null,
  };

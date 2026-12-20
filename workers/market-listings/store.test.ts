@@ -188,3 +188,22 @@ it("leaves today's snapshot as it was when SEC industries are unknown",async()=>
  expect(result).toMatchObject({peerBasis:"sector"});
  expect(result&&"peerIndustry" in result?result.peerIndustry:undefined).toBeUndefined();
 });
+
+it("uses deeper same-industry listings for Snowflake without changing the eight-card peer preview",async()=>{
+ const sample=rows.slice(0,40).map((r,i)=>({...r,industry:{sic:"3572",description:"Storage"},screen:{...r.screen,cik:String(i+1).padStart(10,"0")}}));
+ const m={...meta,total:sample.length,covered:sample.length};
+ const f=bucketFixture(encodeSnapshot(m,sample));
+ const cached={version:1 as const,fetchedAt:new Date().toISOString(),source:"fixture",fiscalYear:"CY"+(new Date().getUTCFullYear()-1),balanceSheet:"CY2025Q4I",byTicker:{}};
+ // Assert the stored groups and the visible preview independently of calendar-frame freshness.
+ const encoded=encodeSnapshot(m,sample),n=Number(encoded.metadata.indexBytes);
+ const idx=JSON.parse(gunzipSync(encoded.bytes.subarray(0,n)).toString("utf8"));
+ const [offset,len]=idx.industries["3572"];
+ const saved=JSON.parse(gunzipSync(encoded.bytes.subarray(n+offset,n+offset+len)).toString("utf8"));
+ expect(saved.map((row:{symbol:string})=>row.symbol)).toEqual(sample.slice(0,32).map(row=>row.symbol));
+ const peer=await readSnapshot(f.bucket,new URLSearchParams({peer:"X0"}),true,cached);
+ expect(peer).toMatchObject({peerBasis:"industry",peers:sample.slice(1,9).map(row=>expect.objectContaining({symbol:row.symbol}))});
+ const old=bucketFixture({...encoded,metadata:{...encoded.metadata,indexVersion:"8"}});
+ const oldPeer=await readSnapshot(old.bucket,new URLSearchParams({peer:"X0"}));
+ expect(await upgradeSnapshotIndex(old.bucket,old.head())).toMatchObject({stored:true});
+ expect(await readSnapshot(old.bucket,new URLSearchParams({peer:"X0"}))).toEqual(oldPeer);
+});

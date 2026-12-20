@@ -21,7 +21,7 @@ type Index={meta:SnapshotMeta;pages:Range[];all:Range|Range[];etfs?:Range;lookup
 /** Show same-industry peers only when at least this many other companies share the code. */
 export const minIndustryPeers=3;
 const shardCount=256;
-export const snapshotIndexVersion="8";
+export const snapshotIndexVersion="9";
 function shard(symbol:string){let h=2166136261;for(const c of symbol)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)%shardCount;}
 const symbolPattern=/^[A-Z][A-Z0-9.-]{0,14}$/;
 const compress=(data:unknown)=>gzipSync(JSON.stringify(data));
@@ -49,16 +49,16 @@ export function encodeSnapshot(incoming:SnapshotMeta,all:SnapshotRow[],industrie
  // Dedicated compact ETF subset, built during publication. Never inflate the full catalog for ETF queries.
  const etfs=add(rows.filter(row=>row.etf===true).map(({symbol,name,exchange,session})=>({symbol,name,exchange,etf:true,session:session?{date:session.date,close:session.close,change:session.change,volume:session.volume,relativeVolume:session.relativeVolume}:undefined} satisfies MarketListing)));
  // Construct during publication, not on a symbol request. Each shard contains
- // at most a fraction of the catalog; sector cards contain at most 9 records.
+ // at most a fraction of the catalog; the sector-card slice stays at nine.
  const shards=Array.from({length:shardCount},()=>[] as SnapshotSymbolRow[]);
  const sectors=new Map<string,SnapshotSymbolRow[]>(),industries=new Map<string,SnapshotSymbolRow[]>();
- const top=(groups:Map<string,SnapshotSymbolRow[]>,name:string,item:SnapshotSymbolRow)=>{const group=groups.get(name)??[];group.push(item);group.sort((a,b)=>b.session!.volume-a.session!.volume||a.symbol.localeCompare(b.symbol));if(group.length>9)group.pop();groups.set(name,group);};
+ const top=(groups:Map<string,SnapshotSymbolRow[]>,name:string,item:SnapshotSymbolRow,limit=9)=>{const group=groups.get(name)??[];group.push(item);group.sort((a,b)=>b.session!.volume-a.session!.volume||a.symbol.localeCompare(b.symbol));if(group.length>limit)group.pop();groups.set(name,group);};
  for(const row of rows){
   if(!symbolPattern.test(row.symbol))continue;
   const item:SnapshotSymbolRow={...listing(row),monthReturn:row.screen.metrics?.monthReturn??null,...(/^\d{10}$/.test(row.screen.cik)&&row.screen.cik!=="0000000000"?{cik:row.screen.cik}:{})};
   shards[shard(row.symbol)].push(item);
   if(row.sector&&!row.etf&&row.session)top(sectors,row.sector,item);
-  if(row.industry&&!row.etf&&row.session)top(industries,row.industry.sic,item);
+  if(row.industry&&!row.etf&&row.session)top(industries,row.industry.sic,item,32);
  }
  const lookup=shards.map(add),peers=Object.fromEntries([...sectors].map(([sector,group])=>[sector,add(group)]));
  // Only industries with at least two listed companies can supply a peer.
@@ -141,7 +141,7 @@ async function readIndex(bucket:SnapshotBucket,head:Head){
    const bytes=await readRange(bucket,head,indexBytes+start,end-start);
    for(const [offset,length] of catalog){
     const member=bytes.slice(offset-start,offset-start+length);
-    if(head.customMetadata?.indexVersion===snapshotIndexVersion){
+    if(head.customMetadata?.indexVersion==="8"||head.customMetadata?.indexVersion===snapshotIndexVersion){
      const rows=decompress<SnapshotRow[]>(member,maxMemberBytes);
      if(!Array.isArray(rows)||rows.length>meta.total-result.length)throw Error("Invalid snapshot catalog member");
      for(const row of rows)result.push(project(row));
