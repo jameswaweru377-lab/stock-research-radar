@@ -5,6 +5,7 @@ import {classifyNews,issuerCorroborated} from "./news";
 export type CompanyHeadline={
  headline:string;publisher:string;publishedAt:string;url:string|null;
  providers:("Alpaca"|"Finnhub")[];review:boolean;unconfirmed:boolean;
+ priority?:"high"|"moderate";eventLabel?:string;relatedLinks?:{publisher:string;url:string}[];
 };
 export type CompanyNewsFeed={status:FinnhubEvidenceStatus;retrievedAt:string|null};
 export type CompanyNewsResult={symbol:string;items:CompanyHeadline[];alpaca:CompanyNewsFeed;finnhub:CompanyNewsFeed};
@@ -39,6 +40,32 @@ export function isCompanyCatalyst(headline:string,symbol:string,name?:string):bo
   return analyst||deal||product||operations;
  });
 }
+/** Potential significance based on the headline, without claiming observed price impact. */
+export function companyEvent(headline:string):{priority:"high"|"moderate";label:string;kind:string}{
+ const h=headline.toLowerCase();
+ const rules:[RegExp,"high"|"moderate",string,string][]=[
+  [/\b(?:earnings|quarterly|revenue|profits?|guidance|results|full.year outlook)\b/,"high","Financial results or outlook","financial"],
+  [/\b(?:export controls?|export restrictions?|regulat\w*|fda|sec|doj|ftc|antitrust|lawsuit|recall\w*|investigat\w*|sanction\w*)\b/,"high","Regulatory development","regulatory"],
+  [/\b(?:bankruptcy|chapter 11|acqui\w*|merger|takeover|data breach|cyber.?attack|restructur\w*)\b/,"high","Corporate development","corporate"],
+  [/\b(?:contract|supply agreement|supply deal|production halt|layoffs?|job cuts?|debt default|credit downgrade)\b/,"high","Commercial or operational event","operations"],
+  [/\b(?:price target|target price|rating|coverage)\b/,"moderate","Analyst action","analyst"],
+  [/\b(?:launch\w*|unveil\w*|introduc\w*|shipping|production)\b/,"moderate","Product development","product"],
+  [/\b(?:partnership|deal|agreement|orders?)\b/,"moderate","Commercial development","deal"],
+  [/\b(?:ceo|cfo|chief executive|chief financial|director|president)\b/,"moderate","Leadership change","leadership"]
+ ];
+ const rule=rules.find(([pattern])=>pattern.test(h));
+ return rule?{priority:rule[1],label:rule[2],kind:rule[3]}:{priority:"moderate",label:"Company development",kind:"other"};
+}
+/** Merge only closely timed reports with the same event kind and distinctive numeric evidence.
+ * Without corroborating details, keep separate stories to avoid combining different events. */
+function eventKey(item:CompanyHeadline):string|null{
+ const {kind}=companyEvent(item.headline);
+ if(kind==="other")return null;
+ const facts=(item.headline.toLowerCase().match(/\$[\d,.]+\s*(?:billion|million|bn|m)\b|\bq[1-4]\b|\b20\d{2}\b/g)??[]).map(x=>x.replace(/\s/g,"")).sort();
+ if(!facts.length)return null;
+ const direction=/\b(?:cut\w*|lower\w*|miss\w*|fall\w*|reject\w*)\b/i.test(item.headline)?"down":/\b(?:rais\w*|beat\w*|win\w*|won|secur\w*|sign\w*|approv\w*|increas\w*)\b/i.test(item.headline)?"up":"neutral";
+ return [kind,direction,new Date(item.publishedAt).toISOString().slice(0,10),...facts].join("|");
+}
 export function combineCompanyNews(symbol:string,alpaca:NewsEvidence|null,finnhub:FinnhubEvidence|null,now=new Date(),name?:string):CompanyNewsResult{
  const alpacaOk=alpaca?.status==="ok",finnhubCompany=finnhub?.category==="company-news";
  const finnStatus=finnhubCompany?finnhub.status:"unavailable";
@@ -56,19 +83,29 @@ export function combineCompanyNews(symbol:string,alpaca:NewsEvidence|null,finnhu
  valid.sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
  let alpacaCount=0;
  const items:CompanyHeadline[]=[];
+ const byEvent=new Map<string,CompanyHeadline>();
  const byTitle=new Map<string,CompanyHeadline>(),byLink=new Map<string,CompanyHeadline>();
  for(const item of valid){
   if(item.providers[0]==="Alpaca"&&++alpacaCount>12)continue;
+  const event=companyEvent(item.headline);
+  item.priority=event.priority;item.eventLabel=event.label;
+  const signature=eventKey(item);
   const title=headlineKey(item.headline),link=linkKey(item.url);
-  const existing=(link?byLink.get(link):undefined)||(title?byTitle.get(title):undefined);
+  const existing=(link?byLink.get(link):undefined)||(title?byTitle.get(title):undefined)||(signature?byEvent.get(signature):undefined);
   const kept=existing??item;
   if(existing){
    for(const provider of item.providers)if(!existing.providers.includes(provider))existing.providers.push(provider);
    existing.review||=item.review;existing.unconfirmed||=item.unconfirmed;
+   if(item.url&&item.url!==existing.url){
+    existing.relatedLinks??=[];
+    if(!existing.relatedLinks.some(link=>link.url===item.url))existing.relatedLinks.push({publisher:item.publisher,url:item.url});
+   }
    existing.url??=item.url;
   }else items.push(item);
   if(title)byTitle.set(title,kept);
   if(link)byLink.set(link,kept);
+  if(signature)byEvent.set(signature,kept);
  }
+ items.sort((a,b)=>Number(b.priority==="high")-Number(a.priority==="high")||Date.parse(b.publishedAt)-Date.parse(a.publishedAt));
  return {symbol,items,alpaca:{status:alpacaOk?(alpaca.items.some(item=>item.symbols.includes(symbol))?"ok":"empty"):"unavailable",retrievedAt:alpaca?.retrievedAt??null},finnhub:{status:finnStatus,retrievedAt:finnhubCompany?finnhub.retrievedAt:null}};
 }
