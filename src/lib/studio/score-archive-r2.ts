@@ -3,6 +3,7 @@ import {gzipSync} from "node:zlib";
 import {getCloudflareContext} from "@opennextjs/cloudflare";
 import {captureScoreArchive,validateScoreArchive,DURABLE_SCORE_ARCHIVE_RETAINED_SESSIONS,type ScoreArchive} from "./score-validation";
 import type {StudioSnapshot} from "./types";
+import {captureShadowArchive} from "./lifecycle-shadow";
 
 type Obj={text():Promise<string>};
 export type ArchiveBucket={
@@ -11,7 +12,7 @@ export type ArchiveBucket={
  put(key:string,value:string|Uint8Array,options?:{httpMetadata?:{contentType?:string;contentEncoding?:string}}):Promise<unknown>;
  list(options:{prefix:string;limit?:number;cursor?:string}):Promise<{objects:{key:string}[];truncated:boolean;cursor?:string}>;
 };
-const SCORES="research/score-archive/durable-v2.2/",INPUTS="research/snapshot-inputs/";
+const SCORES="research/score-archive/durable-v2.2/",INPUTS="research/snapshot-inputs/",SHADOW="research/score-archive/lifecycle-v1-shadow/";
 
 export function archiveBucket():ArchiveBucket|undefined{
  try{return (getCloudflareContext().env as unknown as {RESEARCH_ARCHIVE?:ArchiveBucket}).RESEARCH_ARCHIVE;}catch{return undefined;}
@@ -26,6 +27,8 @@ export async function saveScoreDay(bucket:ArchiveBucket,snapshot:StudioSnapshot,
  // The raw inputs (prices, filings figures, news) let a later formula be re-scored on the same day's evidence.
  await bucket.put(INPUTS+archive.session+".json.gz",gzipSync(JSON.stringify(snapshot)),{httpMetadata:{contentType:"application/json",contentEncoding:"gzip"}});
  await bucket.put(key,JSON.stringify(archive),{httpMetadata:{contentType:"application/json"}});
+ // Lifecycle shadow score for the pre-registered forward test; a failure here never blocks the live archive.
+ try{await bucket.put(SHADOW+archive.session+".json",JSON.stringify(captureShadowArchive(snapshot.companies,archive.session,snapshot.generatedAt)),{httpMetadata:{contentType:"application/json"}});}catch{/* retried with the next session */}
  return archive.session;
 }
 

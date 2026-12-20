@@ -17,8 +17,9 @@ import { lastCompletedSipSession, marketSessionState } from "@/lib/studio/market
 import { CurrencyAmount } from "@/components/currency";
 import {
   columns, describeFilter, encodeFilters, filterableColumns, filterUnit, getPreset, getView, MAX_FILTERS, parseMarketQuery, presets, views,
-  type ColumnKey, type MarketQuery,
+  type ColumnKey, type MarketQuery, type ScreenRow,
 } from "@/lib/studio/market-screener";
+import { PHASE_LABEL } from "@/lib/sec/lifecycle-phase";
 import styles from "./markets.module.css";
 
 export const dynamic = "force-dynamic";
@@ -40,12 +41,20 @@ function link(query: MarketQuery, updates: Partial<MarketQuery>) {
   return base + "?" + params.toString();
 }
 
+/** Lifecycle phase cell: the label, or Unclear / Not labelled with the reason on hover. */
+function phaseDisplay(row: ScreenRow) {
+  const l = row.fundamentals?.lifecycle;
+  if (!l) return <span className="muted" aria-label="Unavailable">—</span>;
+  const text = l.phase ? PHASE_LABEL[l.phase] + (l.confidence === "low" ? " (early read)" : "") : l.status === "not-labelled" ? "Not labelled" : "Unclear";
+  return <span className={l.phase ? undefined : "muted"} title={l.reason}>{text}</span>;
+}
+
 function valueDisplay(key: ColumnKey, value: number | null | undefined) {
   if (typeof value !== "number" || !Number.isFinite(value)) return <span className="muted" aria-label="Unavailable">—</span>;
   const kind = columns[key].format;
   if (kind === "money" || kind === "compact-money") return <CurrencyAmount value={value} compact={kind === "compact-money"} />;
   if (kind === "percent") {
-    const moving = key === "change" || key === "week" || key === "month" || key === "revenue" || key === "earnings" || key === "salesGrowth" || key === "qRevenueGrowth" || key === "qEarningsGrowth";
+    const moving = key === "change" || key === "week" || key === "month" || key === "revenue" || key === "earnings" || key === "salesGrowth" || key === "growth3y" || key === "qRevenueGrowth" || key === "qEarningsGrowth";
     return <span data-move={moving && value !== 0 ? (value > 0 ? "up" : "down") : undefined}>
       {moving && value > 0 ? "+" : ""}{decimals.format(value)}%
     </span>;
@@ -178,7 +187,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
               </tr></thead>
               <tbody>{table.rows.map(row => <MarketSymbolRow key={listingKey(row)}>
                 <th scope="row"><Link className="radar-market-identity" title={row.name} aria-label={row.symbol+" "+row.name} href={"/stocks/" + encodeURIComponent(row.symbol)} prefetch={false}><CompanyLogo symbol={row.symbol} size={24}/><strong>{row.symbol}</strong></Link></th>
-                {view.columns.map(key => <td key={key}>{valueDisplay(key, columns[key].read(row))}</td>)}
+                {view.columns.map(key => <td key={key}>{key === "phase" ? phaseDisplay(row) : valueDisplay(key, columns[key].read(row))}</td>)}
                 {view.financial && <td>{row.financial?.asOf ?? "—"}</td>}
                 {view.sec && <td>{(view.quarter ? row.fundamentals?.quarter : row.fundamentals?.fiscalYear) ?? "—"}</td>}
               </MarketSymbolRow>)}</tbody>
