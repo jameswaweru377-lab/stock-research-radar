@@ -130,3 +130,11 @@
 .table.table.table thead .interval {
   text-transform: none;
 }
+
+/* Keep the pinned move column compact on narrower desktops without wrapping risk labels. */
+@media (min-width: 1001px) and (max-width: 1300px) {
+  .table.table.table :is(th, td):last-child {
+    width: 6rem;
+    min-width: 6rem;
+  }
+}

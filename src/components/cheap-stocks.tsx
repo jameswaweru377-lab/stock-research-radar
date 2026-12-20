@@ -8,10 +8,10 @@ const day=(iso:string)=>new Date(iso+"T12:00:00Z").toLocaleDateString("en-GB",{d
 const pct=(n:number|null)=>n==null||!Number.isFinite(n)?"—":(n>0?"+":n<0?"−":"")+Math.abs(n).toFixed(1)+"%";
 /** Cheap, liquid stocks, nearest their 1-year low first. A research list, not a buy signal. */
 export function CheapStocks({file}:{file:CheapFile|null}){
- return <section className="d-block" aria-label="Cheap stocks">
-  <h2 className="d-h2">Cheap stocks</h2>
+ return <section className="d-block" aria-label="Stocks $5 and under">
+  <h2 className="d-h2">Stocks $5 and under</h2>
   <p className="d-note">{cheapNote}</p>
-  {file&&file.rows.length?<div className={`d-scroll ${styles.scroll}`} tabIndex={0} role="region" aria-label="Cheap stocks table"><table className={`d-table ${styles.table}`}>
+  {file&&file.rows.length?<div className={`d-scroll ${styles.scroll}`} tabIndex={0} role="region" aria-label="Stocks $5 and under table"><table className={`d-table ${styles.table}`}>
    <thead><tr><th scope="col">Stock</th><th scope="col" data-align="right">Last close</th><th scope="col" data-align="right">Last day</th><th scope="col" data-align="right" title="How far the last close is above the lowest price of the past year">Above 1-year low</th><th scope="col"><span className="sr-only">Watchlist</span></th><th scope="col" className={styles.pinned}>Below 1-year high</th></tr></thead>
    <tbody>{file.rows.map(r=><tr key={r.symbol}>
     <th scope="row"><div className={styles.identity}><Link className="d-name" href={"/stocks/"+encodeURIComponent(r.symbol)} prefetch={false}><CompanyLogo symbol={r.symbol} size={30}/><b>{r.symbol}</b></Link>{r.nearLow&&<span className={styles.badge}>Near its 1-year low</span>}</div></th>

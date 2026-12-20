@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useSyncExternalStore } from "react";
-import { useWatchlist, useWatchlistLoaded } from "@/lib/use-watchlist";
+import { useWatchlist, useWatchlistStatus } from "@/lib/use-watchlist";
 import type { StockSummary } from "@/lib/data/types";
 import { businessKind, businessKinds } from "../lib/business-color";
 import { parsePriceAlerts, readAlertSnapshot, subscribeAlerts, type PriceAlert } from "../lib/market/chart-price-alerts";
@@ -10,6 +10,7 @@ import { shortCompanyName } from "../lib/market/company-name";
 import type { SessionQuote } from "../lib/market/session-quote";
 import { CompanyLogo } from "./company-logo";
 import { useCurrency } from "./currency";
+import { WatchResearchNotes } from "./watch-research-notes";
 import { WatchHeat, heatScale } from "./watch-heat";
 import { useCloses } from "./use-closes";
 import { useCompanyNames } from "./use-company-names";
@@ -51,9 +52,9 @@ function Spread({ symbols, group }: { symbols: string[]; group: (symbol: string)
   </section>;
 }
 
-export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
+export function WatchlistPanel({ stocks, researchSymbol }: { stocks: StockSummary[]; researchSymbol?:string }) {
   const { format } = useCurrency();
-  const symbols = useWatchlist(), loaded = useWatchlistLoaded();
+  const symbols = useWatchlist(), status = useWatchlistStatus();
   const { quotes } = useSessionQuoteReading(symbols, undefined, true), closes = useCloses(symbols), companies = useCompanyNames(symbols), tags = useWhyScan(symbols, symbols);
   const saved = useSyncExternalStore(subscribeAlerts, readAlertSnapshot, () => "[]");
   const alerts = useMemo(() => parsePriceAlerts(saved).sort((a, b) => Number(!!b.triggered) - Number(!!a.triggered)), [saved]);
@@ -68,7 +69,8 @@ export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
   const gainedSide = heatStocks.filter(stock => move(stock) >= 0), lostSide = heatStocks.filter(stock => move(stock) < 0);
   const gains = gainedSide.reduce((sum, stock) => sum + move(stock), 0), losses = lostSide.reduce((sum, stock) => sum - move(stock), 0);
   const gainShare = gains + losses > 0 ? Math.min(0.65, Math.max(0.35, gains / (gains + losses))) : 0.5;
-  if (!symbols.length && !loaded) return <p className="watch-empty" role="status">Loading your saved stocks…</p>;
+  if (!symbols.length && status==="loading") return <p className="watch-empty" role="status">Loading your saved stocks…</p>;
+  if (status==="unavailable") return <p className="watch-empty" role="status">Watchlist unavailable. Try again shortly.</p>;
   if (!symbols.length) return <div className="d-stack"><header className="d-col"><h1 className="d-h1">Save the stocks you care about</h1><p className="d-lede">They will show here, with anything new at the top.</p></header>
     <div className="d-block" data-kind="tech"><p className="watch-empty">You have not saved any stocks yet.</p><Link href="/screener" className="d-btn" data-soft>Find a stock</Link></div></div>;
   return <div className="d-stack">
@@ -80,6 +82,7 @@ export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
       <div className="d-col" style={{ gap: 20 }}>{([["Gained", gainedSide, gainShare], ["Lost", lostSide, 1 - gainShare]] as const).filter(([, list]) => list.length).map(([title, list, part]) => <div key={title} className="d-col" style={{ gap: 10 }}>
         <h2 className="d-h2">{title}</h2><WatchHeat bySize share={lostSide.length && gainedSide.length ? part : 1} ariaLabel={"Saved stocks that " + title.toLowerCase()} stocks={list} scale={heatScale(heatStocks.map(move))}/></div>)}</div>
     </div>
+    <WatchResearchNotes key={researchSymbol??"notes"} symbols={symbols} initialSymbol={researchSymbol}/>
     <div className="watch-lower"><Alerts alerts={alerts} quotes={quotes} names={symbol => { const full = name(symbol); return full ? shortCompanyName(full) : symbol; }}/><Spread symbols={symbols} group={group}/></div>
   </div>;
 }
