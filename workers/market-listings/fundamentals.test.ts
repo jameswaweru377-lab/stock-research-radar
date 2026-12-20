@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readFundamentals, refreshFundamentals } from "./fundamentals";
+import {buildPortfolioEvidence} from "./portfolio-snowflake";
+import {portfolioSnowflake} from "../../src/lib/portfolio-snowflake";
+import type {SnapshotMeta,SnapshotSymbolRow} from "../../src/lib/market/listing-snapshot";
 import type { SnapshotBucket } from "./store";
 
 let etags = 0; // unique across buckets: readFundamentals keeps one parsed file per etag
@@ -52,4 +55,62 @@ describe("weekly phase changes file", () => {
     const changes = await readPhaseChanges(b);
     expect(changes).toMatchObject({ version: 1, previousFetchedAt: expect.stringContaining("2026-12-04"), changes: [] });
   });
+});
+
+describe("SEC issuer-identity cache upgrade",()=>{
+ const key="fundamentals/sec-frames-v1.json";
+ const now=new Date("2026-12-21T00:00:00Z"),session="2026-12-18";
+ const env={SEC_USER_AGENT:"Radar test@example.com"};
+ const meta={session,generatedAt:"2026-12-18T22:00:00Z"} as SnapshotMeta;
+ const makeListing=(i:number,close:number):SnapshotSymbolRow=>({symbol:"T"+i,cik:String(i+1).padStart(10,"0"),name:"Synthetic "+i,exchange:"Nasdaq",industry:{sic:"3572",description:"Fixture"},session:{date:session,close,change:0,volume:100,relativeVolume:null}});
+ const publicRows=[makeListing(0,10),makeListing(1,20),makeListing(2,30),makeListing(3,40)];
+ const portfolio=[
+  {account:"Demo",label:"T0",shares:"1",valueCents:700},
+  {account:"Demo",label:"Unverified example instrument",shares:"1",valueCents:300},
+ ];
+ const peers=new Map([["3572",publicRows]]);
+ const fixture=async(schema="4")=>{
+  const {b,puts}=bucket(), fetchedAt="2026-12-20T17:00:36.000Z";
+  const legacy={version:1,fetchedAt,fiscalYear:"CY2025",balanceSheet:"CY2025Q4I",source:"fixture",
+   byTicker:{T0:{revenue:100,revenuePrior:100,netIncome:100,operatingCashFlow:100,capex:100,dilutedShares:100,assets:100,liabilities:100,equity:100,currentAssets:100,currentLiabilities:100}}};
+  await b.put(key,new TextEncoder().encode(JSON.stringify(legacy)),{customMetadata:{schema,fetchedAt},onlyIf:{etagDoesNotMatch:"*"}});
+  return {b,puts};
+ };
+ it("rebuilds a fresh schema-4 snapshot once from SEC, resolves all four real axes and excludes an unverified holding",async()=>{
+  const {b,puts}=await fixture();
+  const cached=await readFundamentals(b);
+  const old=buildPortfolioEvidence(meta,[publicRows[0]],peers,cached,now.valueOf());
+  expect(old.reasons?.T0?.growth).toBe("cache-issuer-missing");
+  const fetcher=vi.fn(okFetch),wait=vi.fn(async(ms:number)=>{ if(ms!==150)throw Error("Unexpected SEC throttle"); }),ai={run:vi.fn(async()=>({}))};
+  expect(await refreshFundamentals(env,b,now,fetcher,wait,ai)).toMatchObject({companies:1200});
+  const updated=await readFundamentals(b);
+  expect(updated?.byTicker.T0.cik).toBe("0000000001");
+  const current=buildPortfolioEvidence(meta,[publicRows[0],{...makeListing(5,80),symbol:"FAKE",cik:undefined}],peers,updated,now.valueOf());
+  const measured=portfolioSnowflake(portfolio,current.issuers);
+  expect((["value","growth","profitability","health"] as const).map(k=>measured.axes[k])).toEqual(
+   Array.from({length:4},()=>expect.objectContaining({coverage:.7,score:expect.any(Number)})));
+  expect(current.issuers).not.toHaveProperty("FAKE");
+  expect(Object.keys(current.issuers)).toEqual(["T0"]);
+  expect(puts()).toBe(2);
+  expect(wait.mock.calls.every(args=>args[0]===150)).toBe(true);
+  expect(fetcher.mock.calls.length).toBeLessThan(64);
+  expect(ai.run).not.toHaveBeenCalled();
+  expect(await b.head("fundamentals/phase-changes-v1.json")).toBeNull();
+  const requestCount=fetcher.mock.calls.length;
+  expect(await refreshFundamentals(env,b,new Date("2026-12-21T00:15:00Z"),fetcher,wait,ai)).toBeNull();
+  expect(fetcher.mock.calls.length).toBe(requestCount);
+ });
+ it("repairs a snapshot marked current whose rows lack valid IDs instead of trusting metadata",async()=>{
+  const {b}=await fixture("5"),fetcher=vi.fn(okFetch);
+  expect(await refreshFundamentals(env,b,now,fetcher,async()=>{})).toMatchObject({companies:1200});
+  expect((await readFundamentals(b))?.byTicker.T0.cik).toBe("0000000001");
+ });
+
+ it("leaves the prior snapshot readable when the conditional publish loses",async()=>{
+  const {b}=await fixture();
+  vi.spyOn(b,"put").mockResolvedValueOnce(null);
+  expect(await refreshFundamentals(env,b,now,okFetch,async()=>{})).toBeNull();
+  expect((await readFundamentals(b))?.byTicker.T0.cik).toBeUndefined();
+  expect(await b.head("fundamentals/phase-changes-v1.json")).toBeNull();
+ });
 });
