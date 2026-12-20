@@ -136,7 +136,7 @@ export function moveLine(ev:WhyEvidence){
 /** Used when there is no candidate cause (no AI call at all) or when Luna's answer fails the checks. */
 export function refusal(ev:WhyEvidence,extra?:string){
  const failed=ev.items.filter(e=>e.kind==='note'&&/could not|not enough/.test(e.text)).map(e=>e.text.split(':')[0].replace(/^Market$/,'S&P 500'));
- const checked=ev.items.filter(e=>e.kind!=='note').map(e=>e.kind==='sec'?'SEC filings':e.kind==='news'?'news':e.kind==='price'?'price':e.kind==='volume'?'volume':'the S&P 500');
+ const checked=ev.items.filter(e=>e.kind!=='note').map(e=>e.kind==='sec'?'SEC filings':e.kind==='news'?'news':e.kind==='price'?'price':e.kind==='volume'?'volume':e.kind==='market'?'market benchmarks':e.kind==='technical'?'technical analysis':'other evidence');
  return [moveLine(ev),'Reason: No verified reason found.','Missing: Checked '+[...new Set(checked)].join(', ')+'. '+(failed.length?'Could not check: '+failed.join(', ')+'. ':'')+'Not checked: trading halts, exchange notices, social media.'+(extra?' '+extra:'')].join('\n');
 }
 
