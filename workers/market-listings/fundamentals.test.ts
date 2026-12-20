@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 import { readFundamentals, refreshFundamentals } from "./fundamentals";
 import type { SnapshotBucket } from "./store";
 
+let etags = 0; // unique across buckets: readFundamentals keeps one parsed file per etag
 function bucket() {
   const store = new Map<string, { bytes: Uint8Array; meta: Record<string, string>; etag: string }>();
-  let n = 0, puts = 0;
+  let puts = 0;
   const b: SnapshotBucket = {
     async head(k) { const o = store.get(k); return o ? { etag: o.etag, size: o.bytes.length, customMetadata: o.meta } : null; },
     async get(k, o) { const v = store.get(k); if (!v || v.etag !== o.onlyIf.etagMatches) return null; return { etag: v.etag, size: v.bytes.length, arrayBuffer: async () => v.bytes.slice().buffer }; },
-    async put(k, bytes, o) { puts++; const v = { bytes, meta: o.customMetadata, etag: "e" + ++n }; store.set(k, v); return { etag: v.etag, size: bytes.length }; },
+    async put(k, bytes, o) { puts++; const v = { bytes, meta: o.customMetadata, etag: "e" + ++etags }; store.set(k, v); return { etag: v.etag, size: bytes.length }; },
   };
   return { b, puts: () => puts };
 }
@@ -38,5 +39,17 @@ describe("weekly SEC fundamentals file", () => {
     expect((await readFundamentals(b))?.quarter).toBe("CY2026Q3");
     expect(await refreshFundamentals(env, b, new Date("2026-12-12T00:00:00Z"), okFetch, async () => {})).toBeNull();
     expect(puts()).toBe(2);
+  });
+});
+
+describe("weekly phase changes file", () => {
+  it("compares the new file with last week's and serves the result", async () => {
+    const { readPhaseChanges } = await import("./fundamentals");
+    const { b } = bucket(), env = { SEC_USER_AGENT: "Radar admin@example.com" };
+    expect(await refreshFundamentals(env, b, new Date("2026-12-04T00:00:00Z"), okFetch, async () => {})).toMatchObject({ companies: 1200 });
+    expect(await readPhaseChanges(b)).toBeNull();
+    expect(await refreshFundamentals(env, b, new Date("2026-12-11T00:00:00Z"), okFetch, async () => {})).toMatchObject({ companies: 1200 });
+    const changes = await readPhaseChanges(b);
+    expect(changes).toMatchObject({ version: 1, previousFetchedAt: expect.stringContaining("2026-12-04"), changes: [] });
   });
 });

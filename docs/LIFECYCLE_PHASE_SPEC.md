@@ -130,3 +130,12 @@ classified with `lifecyclePhaseHistory` from the raw Company Facts, keeping only
 `year end + 125 days` (`HISTORY_FILING_WINDOW_DAYS`), so later restatements and later years never
 leak in. A year whose annual report was not filed in that window is shown as unclear with that reason.
 Display only: it does not feed the live score or the shadow archive.
+
+## Phase change alerts
+
+Each weekly SEC frames refresh compares every company's phase with last week's file and saves the
+moves to `fundamentals/phase-changes-v1.json` (served at `/phase-changes` by the listings worker).
+Rows the data check holds back are skipped on either side. The alert cron sends a watchlist alert
+for each move within 8 days of the refresh, moves into decline first, at most five a run, once per
+move (dedupe key `phase:SYMBOL:from:to:date`). Banks and insurers are skipped by industry code.
+It can be turned off with "Watchlist lifecycle phase changes" in notification settings.
