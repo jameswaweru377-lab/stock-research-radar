@@ -2,12 +2,13 @@
 import Link from "next/link";
 import {PageCover} from "./page-cover";
 import {useEffect, useRef, useState, useSyncExternalStore, type FormEvent} from "react";
-import {date, maxImportLength, parseRows, putSnapshot, readHistory, toDraft, withTotals, type Holding, type Snapshot} from "@/lib/personal-holdings";
+import {applyAppChanges, date, maxImportLength, parseRows, putSnapshot, readHistory, toDraft, withTotals, type Holding, type Snapshot} from "@/lib/personal-holdings";
 import styles from "./personal-holdings.module.css";
 
 const updateEvent = "radar-holdings-saved";
 const currency = new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"});
 const usd = (cents: number) => currency.format(cents / 100);
+const appPercent = new Intl.NumberFormat("en-US", {style:"percent", maximumFractionDigits:2, signDisplay:"exceptZero"});
 const loading = Symbol("loading");
 const unavailable = Symbol("unavailable");
 function subscribe(fn: () => void) {
@@ -31,9 +32,13 @@ function GroupedHoldings({rows}: {rows: readonly Holding[]}) {
       <h3>{group[0].account}</h3>
       <p className="d-note">{totals.total === null ? usd(totals.known) + " known · " + totals.missing + " missing" : usd(totals.total)}</p>
       <table className={styles.table}>
-        <thead><tr><th scope="col">Holding</th><th scope="col">Shares</th><th scope="col">Value USD</th></tr></thead>
+        <thead><tr><th scope="col">Holding</th><th scope="col">Shares</th><th scope="col">Value USD</th><th scope="col">App change</th></tr></thead>
         <tbody>{group.map(row => <tr key={row.label}>
-          <th scope="row">{row.label}</th><td>{row.shares ?? "Unknown"}</td><td>{row.valueCents === null ? "Unknown" : usd(row.valueCents)}</td>
+          <th scope="row"><span className={styles.holdingName}><span className={styles.holdingMark} aria-hidden="true">{Array.from(row.label).slice(0,2).join("").toUpperCase()}</span><span>{row.label}</span></span></th>
+          <td>{row.shares ?? "Unknown"}</td><td>{row.valueCents === null ? "Unknown" : usd(row.valueCents)}</td>
+          <td className={styles.change} data-tone={row.appChangeBps === undefined || row.appChangeBps === 0 ? undefined : row.appChangeBps > 0 ? "up" : "down"}>
+            {row.appChangeBps === undefined ? <span aria-label="Not reported">—</span> : appPercent.format(row.appChangeBps / 10_000)}
+          </td>
         </tr>)}</tbody>
       </table>
     </section>;
@@ -108,6 +113,8 @@ export function PersonalHoldings({scope}: {scope:string}) {
   const [draft,setDraft] = useState("");
   const [preview,setPreview] = useState<Snapshot | null>(null);
   const [notice,setNotice] = useState("");
+  const [changeDraft,setChangeDraft] = useState("");
+  const [changeNotice,setChangeNotice] = useState("");
   const shell = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // A browser back/forward snapshot must not re-show an old owner view after sign-out.
@@ -142,6 +149,22 @@ export function PersonalHoldings({scope}: {scope:string}) {
     } catch (error) {
       setPreview(null);
       setNotice(error instanceof Error ? error.message : "Could not review this snapshot.");
+    }
+  }
+
+  function saveReportedChanges(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!latest) return;
+    try {
+      const current = readHistory(window.localStorage.getItem(storageKey));
+      if (current.at(-1)?.day !== latest.day) throw new Error("A newer snapshot was saved. Review the date first.");
+      const next = applyAppChanges(current,latest.day,changeDraft);
+      window.localStorage.setItem(storageKey,JSON.stringify(next));
+      window.dispatchEvent(new Event(updateEvent));
+      setChangeDraft("");
+      setChangeNotice("App-reported changes saved on this browser.");
+    } catch (error) {
+      setChangeNotice(error instanceof Error && !(error instanceof DOMException) ? error.message : "Not saved. Check browser storage permissions.");
     }
   }
 
@@ -185,7 +208,18 @@ export function PersonalHoldings({scope}: {scope:string}) {
       </div>
       {latest && <section className={"d-block " + styles.card}>
         <div className={styles.sectionHead}><span className={styles.eyebrow}>Latest snapshot · <time dateTime={latest.day}>{latest.day}</time></span><h2 className="d-h2">What you hold</h2></div>
+        <p className="d-note">App change records what the brokerage app showed on this snapshot date. It is not live or combined across accounts.</p>
         <GroupedHoldings rows={latest.rows}/>
+        <details className={styles.changesEditor}>
+          <summary>Add app-reported changes</summary>
+          <form className={styles.form} onSubmit={saveReportedChanges}>
+            <label>Reported changes <textarea className="control" rows={5} maxLength={maxImportLength} required
+              value={changeDraft} aria-describedby="reported-change-format" onChange={e=>{setChangeDraft(e.target.value);setChangeNotice("");}}/></label>
+            <p id="reported-change-format" className="d-note">One row per change: account, exact holding label, signed percentage. Updates {latest.day} only without changing shares or values.</p>
+            <button className="d-btn" type="submit">Save app-reported changes</button>
+            {changeNotice && <p role="status">{changeNotice}</p>}
+          </form>
+        </details>
       </section>}
       <section id="holdings-entry" className={"d-block " + styles.card + " " + styles.entry}>
         <div className={styles.sectionHead}><span className={styles.eyebrow}>Manual entry</span><h2 className="d-h2">{latest ? "Add a dated snapshot" : "Add your first snapshot"}</h2></div>
@@ -194,7 +228,7 @@ export function PersonalHoldings({scope}: {scope:string}) {
         <form className={styles.form} onSubmit={review}>
           <label>Snapshot date <input className="control" type="date" required value={day} onChange={e=>{setDay(e.target.value);setPreview(null);}}/></label>
           <label>Holdings <textarea className="control" rows={7} maxLength={maxImportLength} required value={draft} aria-describedby="holdings-format" onChange={e=>{setDraft(e.target.value);setPreview(null);}}/></label>
-          <p id="holdings-format" className="d-note">One row per holding: account, holding label, shares, USD value. Commas or tabs work. Leave an unknown field blank.</p>
+          <p id="holdings-format" className="d-note">One row per holding: account, holding label, shares, USD value, and an optional app change %. Commas or tabs work. Leave an unknown field blank.</p>
           <div className={styles.tabs}>
             {latest && <button className="d-btn" type="button" disabled={!!draft} onClick={()=>{setDraft(toDraft(latest.rows));setPreview(null);}}>Copy last holdings (not values)</button>}
             <button className="d-btn" type="submit">Review snapshot</button>

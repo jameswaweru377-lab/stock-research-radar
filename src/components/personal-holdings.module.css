@@ -47,3 +47,20 @@
 .preview { border-top:1px solid var(--line); padding-top:1rem; }
 .preview button { justify-self:start; }
 @media (max-width:760px) { .bento { grid-template-columns:minmax(0,1fr); } }
+
+.groups { grid-template-columns:repeat(auto-fit,minmax(min(100%,27rem),1fr)); }
+.holdingName { display:flex; align-items:center; gap:.45rem; }
+.holdingMark { display:grid; place-items:center; flex:0 0 1.55rem; height:1.55rem; border-radius:50%; color:var(--portfolio-gold); background:var(--panel); font-size:.65rem; line-height:1; }
+.change { font-weight:650; }
+.change[data-tone="up"] { color:#047847; }
+.change[data-tone="down"] { color:#ae333f; }
+:global([data-theme="dark"]) .change[data-tone="up"] { color:#80d9aa; }
+:global([data-theme="dark"]) .change[data-tone="down"] { color:#ffa2aa; }
+.changesEditor summary { width:fit-content; cursor:pointer; font-weight:700; }
+.changesEditor form { margin-top:.75rem; }
+.changesEditor button { justify-self:start; }
+@media (max-width:480px) {
+  .table { font-size:.78rem; table-layout:fixed; }
+  .table th:first-child { width:33%; }
+  .holdingMark { display:none; }
+}
