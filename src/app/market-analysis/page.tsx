@@ -19,6 +19,7 @@ import {
   columns, describeFilter, encodeFilters, filterableColumns, filterUnit, getPreset, getView, MAX_FILTERS, parseMarketQuery, presets, views,
   type ColumnKey, type MarketQuery, type ScreenRow,
 } from "@/lib/studio/market-screener";
+import { calendarDay, researchIdea } from "@/lib/studio/research-ideas";
 import { PHASE_LABEL } from "@/lib/sec/lifecycle-phase";
 import styles from "./markets.module.css";
 
@@ -110,6 +111,8 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
   const view = getView(query.view);
   const preset = getPreset(query.preset);
   const snapshot=await readListingScreen(query);
+  const idea = researchIdea(query.preset), session = calendarDay(snapshot?.session);
+  const companyDataChecked = calendarDay(snapshot?.fundamentalsFetchedAt, true);
   const listingKey = (row: { symbol: string; exchange: string; cik: string }) => [row.symbol, row.exchange, row.cik].join("|");
   const table=snapshot?.table??{rows:[],total:0,pages:1,page:1,sort:query.sort??"symbol",asc:true};
   const exchanges=snapshot?.exchanges??[];
@@ -125,13 +128,14 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
 
   return <div className={styles.screener + " terminal-markets"}>
     <MarketsReferenceHeading initialTime={now.valueOf()} title={preset.label}/>
-    <p className="d-note">{snapshot && <>Session of <time dateTime={snapshot.generatedAt}>{snapshot.session}</time>. </>}{(snapshot?.total??0).toLocaleString("en-US")} listings, {(snapshot?.covered??0).toLocaleString("en-US")} with completed prices.</p>
+    <p className="d-note">{snapshot && <>Market close: {session ? <time dateTime={session}>{session}</time> : "date unavailable"}. </>}{(snapshot?.total??0).toLocaleString("en-US")} listings, {(snapshot?.covered??0).toLocaleString("en-US")} with completed prices.</p>
 
     <nav className="terminal-compact-tabs terminal-view-tabs" aria-label="Screener table views">
       {Object.entries(views).map(([key, item]) => <Link key={key} prefetch={false} aria-current={key === query.view ? "page" : undefined}
         href={link(query, { view: key as MarketQuery["view"], sort: undefined })}>{item.label}</Link>)}
     </nav>
     <section className={styles.board} aria-label="US stock results">
+      {idea && <p className={styles.message}><strong>Why companies match:</strong> {idea.rule} Missing required figures don’t qualify.</p>}
       <form className={styles.filters} action={base} aria-label="Filter US stocks">
         <input type="hidden" name="mode" value="history" />
         <input type="hidden" name="fromView" value={query.view} />
@@ -175,7 +179,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
             ? "SEC financial evidence is available as issuers complete screening. Dates refer to the latest evidence period."
             : "Stored SEC financial evidence is unavailable."}</p>}
           {view.sec && <p className={styles.message}>{snapshot?.fundamentalsSource
-            ? <>Company figures: {snapshot.fundamentalsSource}{snapshot.fundamentalsFetchedAt && <> · checked <time dateTime={snapshot.fundamentalsFetchedAt}>{snapshot.fundamentalsFetchedAt.slice(0, 10)}</time></>}. These are reported accounting facts, not advice.{!!snapshot.fundamentalsWithheld&&<> {snapshot.fundamentalsWithheld.toLocaleString("en-US")} {snapshot.fundamentalsWithheld===1?"company is":"companies are"} left out of these screens because {snapshot.fundamentalsWithheld===1?"its":"their"} SEC figures look wrong this week.</>}</>
+            ? <>Company figures: {snapshot.fundamentalsSource}{companyDataChecked ? <> · data checked <time dateTime={companyDataChecked}>{companyDataChecked}</time></> : " · check date unavailable"}. The check date is not a company filing date. These are reported accounting facts, not advice.{!!snapshot.fundamentalsWithheld&&<> {snapshot.fundamentalsWithheld.toLocaleString("en-US")} {snapshot.fundamentalsWithheld===1?"company is":"companies are"} left out of these screens because {snapshot.fundamentalsWithheld===1?"its":"their"} SEC figures look wrong this week.</>}</>
             : "SEC company figures are being prepared and refresh weekly."}</p>}
           {table.rows.length > 0 ? <div className={styles.scroll+" radar-market-table-scroll"}>
             <table className={styles.table+" radar-market-table"}>
@@ -183,11 +187,11 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
               <thead><tr>{sortable("symbol", "Symbol")}
                 {view.columns.map(key => sortable(key, columns[key].label))}
                 {view.financial && <th scope="col">Evidence period</th>}
-                {view.sec && <th scope="col">{view.quarter ? "Quarter" : "Fiscal year"}</th>}
+                {view.sec && <th scope="col">{view.quarter ? "SEC quarter frame" : "SEC annual frame"}</th>}
               </tr></thead>
               <tbody>{table.rows.map(row => <MarketSymbolRow key={listingKey(row)}>
                 <th scope="row"><Link className="radar-market-identity" title={row.name} aria-label={row.symbol+" "+row.name} href={"/stocks/" + encodeURIComponent(row.symbol)} prefetch={false}><CompanyLogo symbol={row.symbol} size={24}/><strong>{row.symbol}</strong></Link></th>
-                {view.columns.map(key => <td key={key}>{key === "phase" ? phaseDisplay(row) : valueDisplay(key, columns[key].read(row))}</td>)}
+                {view.columns.map(key => <td key={key}>{key === "phase" ? phaseDisplay(row) : valueDisplay(key, columns[key].read(row))}{key === "pe" && row.fundamentals?.pe != null && row.fundamentals.peBasis && <><br/><small className="muted">{row.fundamentals.peBasis}</small></>}</td>)}
                 {view.financial && <td>{row.financial?.asOf ?? "—"}</td>}
                 {view.sec && <td>{(view.quarter ? row.fundamentals?.quarter : row.fundamentals?.fiscalYear) ?? "—"}</td>}
               </MarketSymbolRow>)}</tbody>
