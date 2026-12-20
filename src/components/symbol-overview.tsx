@@ -15,6 +15,7 @@ import {useExtendedHours} from "./use-extended-hours";
 import {useLiveIntraday} from "./use-live-intraday";
 import {MoverInstrument} from "./mover-reference-workspace";
 import {StockTabCard} from "./stock-tab-card";
+import {BusinessFundamentalsCard} from "./business-fundamentals-card";
 import {AnalystCard} from "./analyst-card";
 import {GrowthCard,PeerSummaryCard,YearRangeCard} from "./stock-extras-cards";
 import {PaperPicksCard} from "./paper-picks-card";
@@ -94,7 +95,7 @@ export function SymbolOverview({symbol,initialQuote,listing,peerData,quality}:{s
  <StockTabCard tabs={[
  {key:"compare",label:"Compare",show:true,node:<><PeerSummaryCard own={quote?.changePercent} peers={peerData?.peers.map(p=>p.session?.change)??[]} basis={peerData?peerBasisLabel(peerData):""}/><IndexComparison symbol={symbol} session={research?.historyLoaded?research.session:null} bars={daily}/><SymbolPeers data={peerData}/></>},
  {key:"stats",label:"Key stats",show:completedDaily.length>0||!!reading?.trend||!!facts.length||daily.length>=20,node:<><YearRangeCard bars={daily} price={live&&livePrice!==null?livePrice:quote?.price??null}/>{(completedDaily.length>0||reading?.trend)&&<section id="technicals" className="radar-overview-section"><h2>Trend and indicators</h2><dl className="radar-trend-rows">{reading?.trend&&<><div title={factProvenance(reading.trend.ma50)}><dt>50-day</dt><dd>{formatTrend(reading.trend.ma50,50)}</dd></div><div title={factProvenance(reading.trend.ma200)}><dt>200-day</dt><dd>{formatTrend(reading.trend.ma200,200)}</dd></div></>}</dl><div style={{overflowX:"auto"}}><table><thead><tr><th>Indicator</th><th>Value</th><th>Interpretation</th></tr></thead><tbody>{indicators.map(i=><tr key={i.name}><td>{i.name}</td><td>{i.value===null?"Unavailable":i.value.toFixed(2)+(i.unit==="%"?"%":i.unit==="USD"?" USD":"")}</td><td>{i.interpretation}</td></tr>)}</tbody></table></div><p className="muted">{research?.source??"Price history"} · completed daily bars through {completedDaily.at(-1)?.timestamp.slice(0,10)??"unavailable"}.</p><p className="muted">Completed days only. Describes the past.</p></section>}{!!facts.length&&<section className="radar-overview-section" id="key-stats"><h2>Key stats</h2><SymbolFacts facts={facts}/><p className="muted">SEC reported periods; estimated market cap and P/E use the completed SIP price. Reported per-share figures are not independently split-adjusted.</p></section>}</>},
- {key:"financials",label:"Financials",show:financial||!!research?.sec,node:<>{research?.sec&&<GrowthCard rows={financialSeries(research.sec.history,false)}/>}{research?.sec&&research.sec.identity?.entityType==="operating"&&!research.sec.identity.sic.startsWith("6")&&<FairValueEstimate history={research.sec.history} price={quote?.price??null} asOf={quote?.date??research.sec.retrievedAt.slice(0,10)}/>}{financial&&<FinancialBars history={research!.sec!.history}/>}</>},
+ {key:"financials",label:"Financials",show:financial||!!research?.sec||!!research?.secLoaded,node:<><BusinessFundamentalsCard history={research?.sec?.history??null} retrievedAt={research?.sec?.retrievedAt??null}/>{financial&&<details className="radar-overview-section"><summary>More growth and profitability measures</summary><GrowthCard rows={financialSeries(research!.sec!.history,false)}/></details>}{research?.sec&&research.sec.identity?.entityType==="operating"&&!research.sec.identity.sic.startsWith("6")&&<FairValueEstimate history={research.sec.history} price={quote?.price??null} asOf={quote?.date??research.sec.retrievedAt.slice(0,10)}/>}{financial&&<FinancialBars history={research!.sec!.history}/>}</>},
  {key:"analysts",label:"Analysts",show:true,node:<AnalystCard symbol={symbol} price={live&&livePrice!==null?livePrice:quote?.price??null}/>},
  {key:"quality",label:"Quality score",show:!!quality,node:<>{quality&&<QualityRankCard data={quality}/>}</>},
  {key:"practice",label:"Practice",show:true,node:<PaperPicksCard symbol={symbol} price={live&&livePrice!==null?livePrice:quote?.price??null} live={Boolean(live&&livePrice!==null)} feed={live?.feed}/>},
@@ -113,4 +114,3 @@ export function SymbolOverview({symbol,initialQuote,listing,peerData,quality}:{s
  </div>
  </article>;
 }
-
