@@ -20,7 +20,7 @@ describe("whyView",()=>{
 });
 
 it("shows sourced technical readings and partial coverage",()=>{
- const v=whyView("Move: SNDK fell 4.4% in the completed session. [E1]\\nReason: No verified reason found.\\nMissing: No confirmed catalyst",ev([
+ const v=whyView("Move: SNDK fell 4.4% in the completed session. [E1]\nReason: No verified reason found.\nMissing: No confirmed catalyst",ev([
   {id:"E1",kind:"price",text:"Price: -4.4% Completed session."},
   {id:"E2",kind:"technical",metric:"RSI (14)",value:46.2,unit:"index",interpretation:"Neutral region",source:"Alpaca SIP",text:"Technical: RSI (14) = 46.20"},
   {id:"E3",kind:"technical",metric:"SMA 200",value:null,unit:"USD",interpretation:"Insufficient history",source:"Alpaca SIP",text:"Technical: SMA 200 unavailable"}
@@ -28,4 +28,30 @@ it("shows sourced technical readings and partial coverage",()=>{
  expect(v.technical).toHaveLength(2);
  expect(v.technical[0]).toMatchObject({name:"RSI (14)",value:46.2,interpretation:"Neutral region"});
  expect(v.coverage.find(c=>c.label==="Technical analysis · partial")?.state).toBe("ok");
+});
+
+it("labels directional context separately from strength and volatility",()=>{
+ const readings=[
+  ["SMA 5",129,"Price above average","Bullish","bullish"],
+  ["EMA 20",141,"Price below average","Bearish","bearish"],
+  ["SMA 50",174,"Price at average","Neutral","neutral"],
+  ["MACD (12,26)",-12,"Fast EMA below slow EMA","Bearish","bearish"],
+  ["MACD histogram",2.2,"MACD above signal","Bullish","bullish"],
+  ["MACD histogram",0,"MACD at signal","Neutral","neutral"],
+  ["MACD signal (9)",-14,"Smoothed MACD","Reference","context"],
+  ["RSI (14)",46,"Neutral region","Neutral","neutral"],
+  ["RSI (14)",70,"Overbought region","Overbought","context"],
+  ["RSI (14)",30,"Oversold region","Oversold","context"],
+  ["ADX (14)",25,"Stronger trend (not direction)","Strong trend","context"],
+  ["ADX (14)",24.9,"Weaker trend","Weak trend","context"],
+  ["ATR (14)",9.45,"Average true range; not direction","Volatility","context"],
+  ["ATR %",6.69,"True range relative to last close","Volatility","context"],
+  ["Relative volume (20d)",1.5,"Elevated","Elevated volume","context"],
+  ["Relative volume (20d)",0.7,"Below average","Low volume","context"],
+  ["Relative volume (20d)",1.14,"Near average","Normal volume","context"],
+  ["SMA 200",null,"Insufficient history","Unavailable","neutral"],
+  ["MACD histogram",NaN,"Invalid","Unavailable","neutral"],
+ ] as const;
+ const v=whyView("",ev(readings.map(([metric,value,interpretation],i)=>({id:"E"+i,kind:"technical",metric,value,interpretation,text:metric}))));
+ expect(v.technical.map(x=>[x.tag.label,x.tag.tone])).toEqual(readings.map(r=>[r[3],r[4]]));
 });
