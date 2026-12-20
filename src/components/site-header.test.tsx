@@ -32,6 +32,14 @@ describe("research workspace navigation", () => {
     expect(markup).toContain('href="#content"');
   });
 
+  it("lands on My Holdings only when private site mode is enabled", () => {
+    navigation.pathname = "/my-investment";
+    const markup = renderToStaticMarkup(<SiteShell privatePortfolio><p>Holdings</p></SiteShell>);
+    const menu = markup.split('aria-label="Main"')[1].split("</nav>")[0];
+    expect(menu).toMatch(/aria-current="page" href="\/my-investment">Portfolio/);
+    expect(activeNav("/portfolio")).toBe("/portfolio");
+  });
+
   it("lights the nearest menu item for pages that are not in the menu", () => {
     expect(activeNav("/stocks/NVDA")).toBe("/market-analysis");
     expect(activeNav("/market-movers")).toBe("/market-movers");
