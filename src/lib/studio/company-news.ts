@@ -63,7 +63,7 @@ function eventKey(item:CompanyHeadline):string|null{
  if(kind==="other")return null;
  const facts=(item.headline.toLowerCase().match(/\$[\d,.]+\s*(?:billion|million|bn|m)\b|\bq[1-4]\b|\b20\d{2}\b/g)??[]).map(x=>x.replace(/\s/g,"")).sort();
  if(!facts.length)return null;
- const direction=/\b(?:cut\w*|lower\w*|miss\w*|fall\w*|reject\w*)\b/i.test(item.headline)?"down":/\b(?:rais\w*|beat\w*|win\w*|won|approv\w*|increas\w*)\b/i.test(item.headline)?"up":"neutral";
+ const direction=/\b(?:cut\w*|lower\w*|miss\w*|fall\w*|reject\w*)\b/i.test(item.headline)?"down":/\b(?:rais\w*|beat\w*|win\w*|won|secur\w*|sign\w*|approv\w*|increas\w*)\b/i.test(item.headline)?"up":"neutral";
  return [kind,direction,new Date(item.publishedAt).toISOString().slice(0,10),...facts].join("|");
 }
 export function combineCompanyNews(symbol:string,alpaca:NewsEvidence|null,finnhub:FinnhubEvidence|null,now=new Date(),name?:string):CompanyNewsResult{
