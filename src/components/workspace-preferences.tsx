@@ -17,7 +17,7 @@ export function WorkspacePreferences() {
       <li data-kind="good"><h3>Trading</h3><strong>Practice only</strong><p>Pretend cash, and you can only buy what it covers. No broker is connected and no real order can be sent.</p></li>
       <li data-kind="health"><h3>Safety stop</h3><strong>15% fall</strong><p>New practice buys pause there until you look again. Losses can still go past it.</p></li>
     </ul>
-    <div className="d-row" style={{ gap: 8 }}><Link href="/notifications" className="d-btn" data-soft>Choose your alerts</Link><Link href="/portfolio" className="d-btn" data-soft>Practice money limits</Link><Link href="/data-coverage" className="d-btn" data-soft>Is the data working?</Link></div>
+    <div className="d-row" style={{ gap: 8 }}><Link href="/news" className="d-btn" data-soft>News & usage</Link><Link href="/notifications" className="d-btn" data-soft>Choose your alerts</Link><Link href="/portfolio" className="d-btn" data-soft>Practice money limits</Link><Link href="/data-coverage" className="d-btn" data-soft>Is the data working?</Link></div>
     <details className="d-fold"><summary>AI and research checks</summary><ResearchDiagnostics/></details>
   </>;
 }
