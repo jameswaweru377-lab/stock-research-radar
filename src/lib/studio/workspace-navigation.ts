@@ -12,7 +12,7 @@ export const workspaceGroups = [
     ["/reports", "Research reports"], ["/nightly", "Nightly review"], ["/strategy-lab", "Strategy lab"], ["/forward-test", "Live paper test"],
   ] },
   { key: "settings", title: "Workspace settings", primary: "/account", links: [
-    ["/account", "Account & sync"], ["/notifications", "Alerts & notifications"], ["/notifications/settings", "Notification settings"], ["/data-coverage", "Data coverage"],
+    ["/account", "Account & sync"], ["/news", "News"], ["/notifications", "Alerts & notifications"], ["/notifications/settings", "Notification settings"], ["/data-coverage", "Data coverage"],
   ] },
 ] as const;
 

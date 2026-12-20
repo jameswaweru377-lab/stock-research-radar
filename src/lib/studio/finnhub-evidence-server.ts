@@ -1,6 +1,7 @@
 import {fetchWithoutRedirect} from '../fetch-without-redirect';
 import {createHash} from 'node:crypto';
 import {reserveFreeProvider} from './free-provider-quota';
+import {recordNewsUsage,type UsageDelta} from './news-usage';
 import {finnhubDay,finnhubDescriptions,finnhubGroups,isFinnhubGroup,normalizeFinnhub,validFinnhubSymbol,type FinnhubCategory,type FinnhubEvidence,type FinnhubEvidenceStatus,type FinnhubGroup} from './finnhub-evidence';
 
 type Env=Record<string,string|undefined>;
@@ -11,6 +12,7 @@ const paths:Record<FinnhubCategory,string>={
  'earnings-calendar':'/calendar/earnings','insider-transactions':'/stock/insider-transactions','insider-sentiment':'/stock/insider-sentiment',
  quote:'/quote','company-news':'/company-news','market-news':'/news','ipo-calendar':'/calendar/ipo',
 };
+const newsCategory=(c:FinnhubCategory)=>c==='market-news'||c==='company-news';
 const globalCategory=(c:FinnhubCategory)=>c==='market-news'||c==='ipo-calendar';
 const cacheTtl:Record<FinnhubCategory,number>={
  profile:3600_000,metrics:3600_000,peers:3600_000,'eps-surprises':3600_000,'earnings-calendar':900_000,
@@ -62,18 +64,21 @@ export async function fetchFinnhubCategory(category:FinnhubCategory,symbol:strin
  const started=now??clock();
  if(!key||!validFinnhubSymbol(symbol)||!Number.isFinite(started.getTime()))return unavailable(category,'disabled');
  try {
-  if(!await reserve('finnhub'))return unavailable(category,'quota');
- }catch{return unavailable(category,'quota')}
+  if(!await reserve('finnhub')){if(newsCategory(category))recordNewsUsage('finnhub',{quotaBlocked:1});return unavailable(category,'quota');}
+ }catch{if(newsCategory(category))recordNewsUsage('finnhub',{quotaBlocked:1});return unavailable(category,'quota')}
+ const usage:UsageDelta={requests:1,errors:1};
  try {
   const response=await fetchWithoutRedirect(endpoint(category,symbol,started),{headers:{Accept:'application/json','X-Finnhub-Token':key},cache:'no-store',signal:AbortSignal.timeout(8000)},fetcher);
   if(response.status===401||response.status===403)return unavailable(category,'denied',clock());
-  if(response.status===429)return unavailable(category,'quota',clock());
+  if(response.status===429){usage.rateLimited=1;return unavailable(category,'quota',clock());}
   const payload=await readBoundedJson(response);
   const completed=clock();
   const normalized=normalizeFinnhub(category,payload,symbol,completed);
   if(!normalized)return unavailable(category,'unavailable',completed);
+  if(newsCategory(category)&&Array.isArray(payload)&&payload.length<=1000){usage.examined=payload.length;usage.retained=normalized.rows.length;}
+  if(['ok','partial','empty'].includes(normalized.status))usage.errors=0;
   return {...unavailable(category,normalized.status,completed),...normalized};
- }catch{return unavailable(category,'unavailable',clock())}
+ }catch{return unavailable(category,'unavailable',clock())}finally{if(newsCategory(category))recordNewsUsage('finnhub',usage);}
 }
 type LoaderDeps=Omit<ProviderDeps,'now'>&{clock?:()=>Date};
 type CacheEntry={expiresAt:number;promise:Promise<FinnhubEvidence>};
@@ -107,7 +112,7 @@ export function createFinnhubEvidenceLoader({env=process.env,fetcher=fetch,reser
      // Negative cache prevents repeat 403/429 probes and temporary failure storms.
      if(cache.get(cacheId)===captured&&['denied','quota','unavailable'].includes(result.status))captured.expiresAt=stamp+(result.status==='denied'?3600_000:60_000);
     });
-   }
+   }else if(newsCategory(category))recordNewsUsage('finnhub',{cacheHits:1});
    const result=await entry.promise;
    // Cached price records must be evaluated against request time, never presented as live.
    return result.category==='quote'&&result.status==='ok'&&result.asOf&&stamp-Date.parse(result.asOf)>900_000?{...result,status:'stale'}:result;

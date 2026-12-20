@@ -5,6 +5,7 @@ import {FIXED_BIG_NAMES,scanPool} from '../../../../../lib/studio/why-scan';
 import {ownerFinnhubMarketNews} from '../../../../../lib/studio/finnhub-evidence-server';
 import {pickCombinedTopStory} from '../../../../../lib/studio/top-story';
 import {marketSessionState} from '../../../../../lib/studio/market-session';
+import {recordNewsUsage} from '../../../../../lib/studio/news-usage';
 import type {NewsItem} from '../../../../../lib/studio/types';
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
@@ -27,7 +28,7 @@ export async function POST(request:Request){
   const now=new Date(),state=marketSessionState(now),active=state==='regular'||state==='pre-market'||state==='after-hours';
   const ttl=(active?10:30)*60_000;
   const readAlpaca=async()=>{
-   if(hit&&Date.now()-hit.at<ttl)return hit.items;
+   if(hit&&Date.now()-hit.at<ttl){recordNewsUsage('today',{cacheHits:1});return hit.items;}
    const reads=await Promise.all(chunks(pool,10).map(c=>getNewsEvidence(c).then(r=>r.status==='ok'?r.items as NewsItem[]:null).catch(()=>null)));
    const items=reads.flatMap(r=>r??[]);
    if(reads.some(r=>r!==null)){cache.set(key,{at:Date.now(),items});if(cache.size>40)cache.delete(cache.keys().next().value!);}
@@ -35,10 +36,17 @@ export async function POST(request:Request){
   };
   const priority=[...new Set([...watchlist,...FIXED_BIG_NAMES,...ranked])].filter(symbol=>pool.includes(symbol));
   const items=await readAlpaca().catch(()=>[]);
-  const primary=pickCombinedTopStory(items,undefined,priority,now);
+  let screened=0,eligible=0;
+  const measure=(n:number,k:number)=>{screened=n;eligible=k;};
+  const primary=pickCombinedTopStory(items,undefined,priority,now,measure);
   // Prefer a relevant current Alpaca headline; only spend a Finnhub permit if primary coverage is insufficient.
-  if(primary.story||(primary.marketStory&&!primary.marketStory.older))return Response.json({status:'ok',...primary},{headers});
+  if(primary.story||(primary.marketStory&&!primary.marketStory.older)){
+   recordNewsUsage('today',{evaluations:1,screened,eligible,displayed:1,fallbackSkipped:1});
+   return Response.json({status:'ok',...primary},{headers});
+  }
   const finnhub=await ownerFinnhubMarketNews().catch(()=>undefined);
-  return Response.json({status:'ok',...pickCombinedTopStory(items,finnhub,priority,now)},{headers});
+  const result=pickCombinedTopStory(items,finnhub,priority,now,measure);
+  recordNewsUsage('today',{evaluations:1,screened,eligible,displayed:result.story||result.marketStory?1:0,fallbackChecked:1});
+  return Response.json({status:'ok',...result},{headers});
  }catch{return Response.json({status:'unavailable'},{status:503,headers});}
 }
