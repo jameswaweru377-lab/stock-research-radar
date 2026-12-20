@@ -20,11 +20,22 @@
 .rk-table [data-tone="positive"] { color:var(--green); } .rk-table [data-tone="negative"] { color:var(--terracotta); }
 .rk-parts { display:flex; gap:2px; width:100%; min-width:150px; height:16px; overflow:hidden; border-radius:8px; background:var(--panel); } tr:hover .rk-parts { background:var(--bg); }
 .rk-why { margin-top:6px; max-width:17rem; color:var(--sub); font-size:13px; line-height:1.4; white-space:normal; }
-.rk-why summary { min-height:24px; cursor:pointer; color:var(--ink); font-weight:600; }
-.rk-why :is(summary,a):focus-visible { outline:2px solid var(--ink); outline-offset:2px; border-radius:2px; }
-.rk-why p { margin:3px 0; }
-.rk-why .rk-why-coverage { font-size:12px; }
-.rk-why a { display:inline-flex; align-items:center; min-height:24px; color:var(--ink); text-decoration:underline; text-underline-offset:3px; }
+.rk-why-trigger { min-height:24px; padding:0; border:0; background:none; cursor:pointer; color:var(--ink); font:inherit; font-weight:600; text-align:left; }
+.rk-why-trigger:hover { text-decoration:underline; }
+.rk-why-panel { box-sizing:border-box; position:fixed; inset:0; margin:auto; width:min(19rem, calc(100vw - 24px)); max-height:min(28rem, calc(100dvh - 24px)); padding:12px 15px 14px; overflow:auto; border:1px solid #d9dfe7; border-radius:16px; background:#fff; color:#253040; box-shadow:0 12px 36px #10203338; font-size:14px; line-height:1.45; text-align:left; white-space:normal; }
+@supports (position-area: bottom) {
+ .rk-why-panel { inset:auto; margin:6px 0; position-area:block-end span-inline-end; position-try-fallbacks:flip-inline, flip-block, flip-block flip-inline, --rk-why-center; }
+ @media (max-width:760px) { .rk-why-panel { position-area:bottom; justify-self:center; position-try-fallbacks:flip-block, --rk-why-center; } }
+ @position-try --rk-why-center { position-area:none; inset:0; margin:auto; }
+}
+.rk-why-panel header { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; color:#141e2c; }
+.rk-why-close { flex:none; min-width:32px; min-height:32px; padding:0; border:0; border-radius:8px; background:none; color:inherit; font-size:22px; line-height:1; cursor:pointer; }
+.rk-why-close:hover { background:#eef1f5; }
+.rk-why-trigger:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+.rk-why-panel :is(button,a):focus-visible { outline:2px solid #244b80; outline-offset:2px; }
+.rk-why-panel p { margin:5px 0 8px; }
+.rk-why-panel .rk-why-coverage { font-size:12px; color:#485667; }
+.rk-why-panel a { display:inline-flex; align-items:center; min-height:28px; color:#19395b; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
 /* Keep the explanation in the sticky Company cell on narrow screens. */
 .rk-why-compact { display:none; }
 @media (max-width:760px) { .rk-why-compact { display:block; max-width:10.5rem; } .rk-why-wide { display:none; } }

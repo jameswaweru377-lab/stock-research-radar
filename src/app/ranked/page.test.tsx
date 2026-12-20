@@ -84,6 +84,12 @@ it("explains available Ranked score parts and links straight to the company's Fi
  expect(table).toContain("Why it ranks here: NVDA");
  expect(table).toContain("rk-why-compact");
  expect(table).toContain("rk-why-wide");
+ expect(table).toContain('popoverTarget="rk-why-NVDA-wide"');
+ expect(table).toContain('popoverTarget="rk-why-NVDA-compact"');
+ expect(table).toContain('id="rk-why-NVDA-wide" popover="auto"');
+ expect(table).toContain('id="rk-why-NVDA-compact" popover="auto"');
+ expect(table).toContain('popoverTargetAction="hide"');
+ expect(table).not.toContain('<details class="rk-why');
  expect(table).toContain("Its share price rose 118% over the 11 months before the ranking month, after adjusting for dividends and splits.");
  expect(table).toContain("The business earned more from its assets than most companies in the comparison.");
  expect(table).toContain("At the ranking date, its share price was 7.2 times its annual earnings per share.");
