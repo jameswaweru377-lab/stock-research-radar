@@ -21,3 +21,6 @@
 :global([data-theme="dark"]) .tile[data-tone="down"][data-level="1"],:global([data-theme="dark"]) .tile[data-tone="down"][data-level="2"] { --k:#863747; }
 :global([data-theme="dark"]) .tile[data-tone="down"][data-level="3"] { --k:#a22c46; }
 .up { color:#1c9d5b; } .down { color:#d85067; }
+.modes { display:flex; flex-wrap:wrap; gap:.3rem; }
+.modes button { padding:.4rem .75rem; border:1px solid var(--line); border-radius:999px; color:var(--ink); background:var(--bg); font-weight:650; }
+.modes button[aria-pressed="true"] { color:var(--bg); background:var(--ink); }
