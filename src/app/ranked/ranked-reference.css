@@ -19,6 +19,15 @@
 .rk-table .rk-rank { font-weight:600; color:var(--sub); } .rk-table .rk-industry { max-width:17ch; overflow:hidden; text-overflow:ellipsis; color:var(--sub); } .rk-table .rk-strong { font-weight:600; }
 .rk-table [data-tone="positive"] { color:var(--green); } .rk-table [data-tone="negative"] { color:var(--terracotta); }
 .rk-parts { display:flex; gap:2px; width:100%; min-width:150px; height:16px; overflow:hidden; border-radius:8px; background:var(--panel); } tr:hover .rk-parts { background:var(--bg); }
+.rk-why { margin-top:6px; max-width:17rem; color:var(--sub); font-size:13px; line-height:1.4; white-space:normal; }
+.rk-why summary { min-height:24px; cursor:pointer; color:var(--ink); font-weight:600; }
+.rk-why :is(summary,a):focus-visible { outline:2px solid var(--ink); outline-offset:2px; border-radius:2px; }
+.rk-why p { margin:3px 0; }
+.rk-why .rk-why-coverage { font-size:12px; }
+.rk-why a { display:inline-flex; align-items:center; min-height:24px; color:var(--ink); text-decoration:underline; text-underline-offset:3px; }
+/* Keep the explanation in the sticky Company cell on narrow screens. */
+.rk-why-compact { display:none; }
+@media (max-width:760px) { .rk-why-compact { display:block; max-width:10.5rem; } .rk-why-wide { display:none; } }
 .rk-score { font-size:20px; font-weight:700; color:var(--ink)!important; }
 .rk-star-button { width:40px; height:40px; border:0; border-radius:50%; background:none; color:var(--ink); font-size:20px; line-height:1; } .rk-star-button:hover { background:var(--surface); }
 .since-notes { display:inline-flex; flex-direction:column; align-items:flex-end; gap:2px; } .since-flag { padding:0 8px; border-radius:9px; background:color-mix(in srgb,#ffbe0b 34%,var(--bg)); color:var(--ink); font-size:12px; line-height:18px; font-weight:600; text-decoration:none; } .since-flag[data-kind="fall"],.since-flag[data-kind="day"] { background:color-mix(in srgb,#e0394a 20%,var(--bg)); }
