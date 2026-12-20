@@ -45,6 +45,6 @@ describe("company news card",()=>{
  });
  it("distinguishes an empty feed from unavailable coverage",()=>{
   expect(render(result([],{alpaca:{status:"empty",retrievedAt:null},finnhub:{status:"empty",retrievedAt:null}}))).toContain("No recent company headlines");
-  expect(render(result([],{finnhub:{status:"disabled",retrievedAt:null}}))).toContain("No headlines available from the current feed coverage.");
+  expect(render(result([],{finnhub:{status:"disabled",retrievedAt:null}}))).toContain("No potentially market-relevant headlines found in available coverage.");
  });
 });

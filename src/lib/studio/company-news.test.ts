@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {combineCompanyNews} from "./company-news";
+import {combineCompanyNews,isCompanyCatalyst} from "./company-news";
 import type {NewsEvidence,NewsItem} from "./types";
 import type {FinnhubEvidence,FinnhubRow} from "./finnhub-evidence";
 const now=new Date("2026-12-19T20:00:00Z");
@@ -8,21 +8,46 @@ const row=(o:Partial<FinnhubRow>={}):FinnhubRow=>({id:"2",label:"SoundHound repo
 const a=(items:NewsItem[],status:NewsEvidence["status"]="ok"):NewsEvidence=>({status,source:"Alpaca News",reason:null,retrievedAt:now.toISOString(),items});
 const f=(rows:FinnhubRow[],status:FinnhubEvidence["status"]="ok"):FinnhubEvidence=>({category:"company-news",source:"Finnhub",sourceUrl:"https://finnhub.io/docs/api/company-news",status,asOf:now.toISOString(),retrievedAt:now.toISOString(),rows});
 describe("company news",()=>{
+ it.each([
+  "Nvidia reports quarterly results and raises guidance",
+  "US imposes new export restrictions on Nvidia",
+  "Analyst lowers Nvidia price target",
+  "Nvidia wins $2 billion supply contract",
+  "Nvidia unveils next-generation AI chip",
+  "Nvidia announces job cuts",
+ ])("includes plausible company catalysts: %s",headline=>expect(isCompanyCatalyst(headline,"NVDA","NVIDIA Corp")).toBe(true));
+ it.each([
+  "Three AI stocks to buy including Nvidia",
+  "Nvidia stock rises 2% in afternoon trading",
+  "Is Nvidia a buy?",
+  "Nvidia earnings preview: what to expect",
+  "AMD reports quarterly results while Nvidia shares edge higher",
+  "AMD reports quarterly results, including Nvidia among competitors",
+  "AMD wins a major contract",
+  "Nvidia CEO speaks at conference",
+  "Nvidia graphics card hands-on review",
+ ])("excludes routine or unrelated headlines: %s",headline=>expect(isCompanyCatalyst(headline,"NVDA","NVIDIA Corp")).toBe(false));
+ it("uses the listing name for a company absent from the alias map",()=>expect(isCompanyCatalyst("SoundHound reports quarterly results","SOUN","SoundHound AI Inc")).toBe(true));
+ it("searches already fetched Alpaca rows beyond twelve newer routine headlines",()=>{
+  const routine=Array.from({length:13},(_,i)=>item({id:String(i+2),headline:`SoundHound stock rises ${i}%`,publishedAt:"2026-12-19T16:00:00Z"}));
+  const result=combineCompanyNews("SOUN",a([...routine,item()]),f([row({label:"SoundHound shares rise",url:"https://example.com/routine"})]),now,"SoundHound AI Inc");
+  expect(result.items.map(x=>x.headline)).toEqual(["SoundHound reports results"]);
+ });
  it("merges providers by link and equivalent headline, sorts newest first, and keeps review flags",()=>{
-  const result=combineCompanyNews("SOUN",a([item(),item({id:"3",headline:"Other company",symbols:["AAPL"]}),item({id:"4",headline:"New product",url:null,publishedAt:"2026-12-19T15:00:00Z"})]),f([row(),row({id:"5",label:"NEW PRODUCT!",date:"2026-12-19T16:00:00Z",url:"https://example.com/new"}),row({id:"6",label:"Older news",date:"2026-12-18T10:00:00Z",url:"https://example.com/old"})]),now);
-  expect(result.items.map(x=>x.headline)).toEqual(["NEW PRODUCT!","SoundHound reports results","Older news"]);
+  const result=combineCompanyNews("SOUN",a([item(),item({id:"3",headline:"Other company",symbols:["AAPL"]}),item({id:"4",headline:"SoundHound wins supply contract",url:null,publishedAt:"2026-12-19T15:00:00Z"})]),f([row(),row({id:"5",label:"SOUNDHOUND WINS SUPPLY CONTRACT!",date:"2026-12-19T16:00:00Z",url:"https://example.com/new"}),row({id:"6",label:"SoundHound CFO resigns",date:"2026-12-18T10:00:00Z",url:"https://example.com/old"})]),now,"SoundHound AI Inc");
+  expect(result.items.map(x=>x.headline)).toEqual(["SOUNDHOUND WINS SUPPLY CONTRACT!","SoundHound reports results","SoundHound CFO resigns"]);
   expect(result.items[1]).toMatchObject({providers:["Finnhub","Alpaca"],review:true});
   expect(result.items[0].url).toBe("https://example.com/new");
  });
  it("ignores market-wide or invalid Finnhub rows and future timestamps",()=>{
-  expect(combineCompanyNews("SOUN",null,{...f([row()]),category:"market-news"},now).items).toEqual([]);
-  expect(combineCompanyNews("SOUN",a([item({publishedAt:"2026-12-20T00:00:00Z"})]),f([row({url:"javascript:alert(1)"})]),now).items).toEqual([]);
+  expect(combineCompanyNews("SOUN",null,{...f([row()]),category:"market-news"},now,"SoundHound AI Inc").items).toEqual([]);
+  expect(combineCompanyNews("SOUN",a([item({publishedAt:"2026-12-20T00:00:00Z"})]),f([row({url:"javascript:alert(1)"})]),now,"SoundHound AI Inc").items).toEqual([]);
  });
  it("reports separate status and still renders successful provider",()=>{
-  const first=combineCompanyNews("SOUN",a([],"unavailable"),f([row()],"partial"),now);
+  const first=combineCompanyNews("SOUN",a([],"unavailable"),f([row()],"partial"),now,"SoundHound AI Inc");
   expect(first).toMatchObject({alpaca:{status:"unavailable"},finnhub:{status:"partial"},items:[{providers:["Finnhub"]}]});
-  const second=combineCompanyNews("SOUN",a([item()]),f([],"disabled"),now);
+  const second=combineCompanyNews("SOUN",a([item()]),f([],"disabled"),now,"SoundHound AI Inc");
   expect(second).toMatchObject({alpaca:{status:"ok"},finnhub:{status:"disabled"},items:[{providers:["Alpaca"]}]});
-  expect(combineCompanyNews("SOUN",a([]),f([],"empty"),now)).toMatchObject({items:[],alpaca:{status:"empty"},finnhub:{status:"empty"}});
+  expect(combineCompanyNews("SOUN",a([]),f([],"empty"),now,"SoundHound AI Inc")).toMatchObject({items:[],alpaca:{status:"empty"},finnhub:{status:"empty"}});
  });
 });

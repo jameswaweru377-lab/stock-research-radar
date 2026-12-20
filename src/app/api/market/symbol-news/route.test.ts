@@ -2,7 +2,7 @@ import {beforeEach,describe,expect,it,vi} from "vitest";
 const mocks=vi.hoisted(()=>({owner:vi.fn(),privateSite:vi.fn(),alpaca:vi.fn(),finnhub:vi.fn(),listing:vi.fn()}));
 vi.mock("next/cache",()=>({unstable_cache:(fn:unknown)=>fn}));
 vi.mock("../../../../lib/private-session",()=>({accessCookie:"radar-access",ownerFor:mocks.owner,privateEnabled:mocks.privateSite}));
-vi.mock("../../../../lib/studio/news",()=>({getNewsEvidence:mocks.alpaca}));
+vi.mock("../../../../lib/studio/news",async(importOriginal)=>({...await importOriginal<typeof import("../../../../lib/studio/news")>(),getNewsEvidence:mocks.alpaca}));
 vi.mock("../../../../lib/studio/finnhub-evidence-server",()=>({ownerFinnhubEvidence:mocks.finnhub}));
 vi.mock("../../../../lib/market/listing-snapshot.server",()=>({readListingSymbols:mocks.listing}));
 import {GET} from "./route";
@@ -10,7 +10,7 @@ const request=(query="symbol=SOUN&include=finnhub",headers:Record<string,string>
 beforeEach(()=>{
  vi.resetAllMocks();
  mocks.privateSite.mockReturnValue(true);mocks.owner.mockResolvedValue({id:"owner"});
- mocks.listing.mockResolvedValue({rows:[{symbol:"SOUN"}]});
+ mocks.listing.mockResolvedValue({rows:[{symbol:"SOUN",name:"SoundHound AI Inc"}]});
  mocks.alpaca.mockResolvedValue({status:"ok",items:[],retrievedAt:null});
  mocks.finnhub.mockResolvedValue([{category:"company-news",status:"empty",rows:[],retrievedAt:null}]);
 });
