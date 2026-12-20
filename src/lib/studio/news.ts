@@ -90,7 +90,7 @@ export function issuerNameRule(name: string): RegExp | null {
   // A short name in capitals (EQT, AT&T) must appear in capitals.
   return first.length >= 2 && first === first.toUpperCase() && /[A-Z]/.test(first) ? new RegExp(`(?:^|[^A-Za-z0-9])${esc(first)}(?![A-Za-z0-9])`) : null;
 }
-function issuerCorroborated(symbol: string, text: string, name?: string): boolean {
+export function issuerCorroborated(symbol: string, text: string, name?: string): boolean {
   if (issuerAliases[symbol]?.test(text)) return true;
   if (name && issuerNameRule(name)?.test(text)) return true;
   const escaped = symbol.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
