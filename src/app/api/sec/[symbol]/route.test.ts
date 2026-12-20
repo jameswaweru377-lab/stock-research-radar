@@ -20,7 +20,7 @@ describe("SEC research route", () => {
     mocks.getSecResearchByAssociation.mockResolvedValue(ok);
     const response = await call("https://radar.test/api/sec/NVDA?overview=1");
     expect(response.status).toBe(200);
-    expect(mocks.getSecResearchByAssociation).toHaveBeenCalledWith({ cik: "0001045810", symbol: "NVDA", name: "NVIDIA", exchange: "Nasdaq" });
+    expect(mocks.getSecResearchByAssociation).toHaveBeenCalledWith({ cik: "0001045810", symbol: "NVDA", name: "NVIDIA", exchange: "Nasdaq" }, false, true);
     expect(mocks.getSecResearch).not.toHaveBeenCalled();
   });
   it("falls back to SEC's ticker file when the snapshot has no association, so key stats still show", async () => {
