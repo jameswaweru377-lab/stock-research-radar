@@ -7,7 +7,7 @@ export type CompanyHeadline={
  providers:("Alpaca"|"Finnhub")[];review:boolean;unconfirmed:boolean;
  priority?:"high"|"moderate";eventLabel?:string;relatedLinks?:{publisher:string;url:string}[];
 };
-export type CompanyNewsFeed={status:FinnhubEvidenceStatus;retrievedAt:string|null};
+export type CompanyNewsFeed={status:FinnhubEvidenceStatus|"not-needed";retrievedAt:string|null};
 export type CompanyNewsResult={symbol:string;items:CompanyHeadline[];alpaca:CompanyNewsFeed;finnhub:CompanyNewsFeed};
 function safeLink(value:string|null|undefined){
  if(!value)return null;
@@ -20,10 +20,12 @@ function linkKey(value:string|null){
  url.searchParams.sort();return url.href;
 }
 const headlineKey=(value:string)=>value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
-/** Headline-only triage, scoped to this news tab. It cannot establish actual price impact. */
+/** Reject promotional or routine editorial formats before any news ranking or AI review. */
+export function isNewsNoise(headline:string):boolean{return /\b(?:stocks? to (?:buy|sell|watch|avoid)|best stocks?|top stocks?|should you (?:buy|sell)|is .{0,70} (?:a buy|a good investment)|stock picks?|market roundup|market wrap|earnings preview|what to (?:watch|expect)|price prediction|how to invest|investment tips|hands[- ]on review|product review|charity event|community sponsorship|webinar)\b/i.test(headline);}
+/** Headline-only triage; it cannot establish actual price impact. */
 export function isCompanyCatalyst(headline:string,symbol:string,name?:string):boolean{
  // Reject stock-picking articles, roundups, generic advice and speculative previews.
- if(/\b(?:stocks? to (?:buy|sell|watch|avoid)|best stocks?|top stocks?|should you (?:buy|sell)|is .{0,70} (?:a buy|a good investment)|stock picks?|market roundup|market wrap|earnings preview|what to (?:watch|expect)|price prediction|how to invest|investment tips|hands[- ]on review|product review|charity event|community sponsorship|webinar)\b/i.test(headline))return false;
+ if(isNewsNoise(headline))return false;
  // A material event in a separate clause about another company does not qualify.
  return headline.split(/;|\b(?:while|whereas|as)\b/i).some(clause=>{
   if(!issuerCorroborated(symbol,clause,name))return false;
@@ -44,6 +46,7 @@ export function isCompanyCatalyst(headline:string,symbol:string,name?:string):bo
 export function companyEvent(headline:string):{priority:"high"|"moderate";label:string;kind:string}{
  const h=headline.toLowerCase();
  const rules:[RegExp,"high"|"moderate",string,string][]=[
+  [/\b(?:ceo|chief executive)\b.*\b(?:resign\w*|retir\w*|steps? down|stepping down|oust\w*|fired|dismiss\w*|depart\w*|appoint\w*|replac\w*)\b|\b(?:fires?|ousts?|appoints?|replaces?|names?|dismisses?)\b.*\b(?:ceo|chief executive)\b/,"high","Leadership change","leadership"],
   [/\b(?:earnings|quarterly|revenue|profits?|guidance|results|full.year outlook)\b/,"high","Financial results or outlook","financial"],
   [/\b(?:export controls?|export restrictions?|regulat\w*|fda|sec|doj|ftc|antitrust|lawsuit|recall\w*|investigat\w*|sanction\w*)\b/,"high","Regulatory development","regulatory"],
   [/\b(?:bankruptcy|chapter 11|acqui\w*|merger|takeover|data breach|cyber.?attack|restructur\w*)\b/,"high","Corporate development","corporate"],
