@@ -32,6 +32,7 @@ export function WhyMovingCard({symbol}:{symbol:string}){
     <div className="why2-panel" data-tone={view.reason.tone}><span className="why2-label">The reason</span><span className="why2-tag" data-tone={view.reason.tone}>{view.reason.tag}</span><p>{view.reason.body}</p></div>
     <div className="why2-panel"><span className="why2-label">The market</span><span className="why2-tag" data-tone="neutral">{view.market.tag}</span><p>{view.market.body}</p></div>
    </div>
+   {view.technical.length>0&&<section className="why2-block why2-technical" aria-label="Technical analysis"><div className="why2-block-head"><span className="why2-label">Technical context</span><small>Completed daily bars · {answer.evidence.find(e=>e.kind==="technical")?.text.match(/through (\d{4}-\d{2}-\d{2})/)?.[1]??"date unavailable"}</small></div><div className="why2-technical-grid">{view.technical.map(item=><div className="why2-technical-item" key={item.id}><span>{item.name}</span><strong>{item.value===null?"Unavailable":item.unit==="USD"?"$"+item.value.toFixed(2):item.unit==="%"?item.value.toFixed(2)+"%":item.unit==="ratio"?item.value.toFixed(2)+"x":item.value.toFixed(2)}</strong><small>{item.interpretation}</small></div>)}</div><p className="why2-technical-source">{answer.evidence.find(e=>e.kind==="technical")?.source??""}. Indicators describe historical price/volume conditions; they do not establish the cause of a move.</p></section>}
    {view.flag&&<p className="why2-flag" role="status">{view.flag}</p>}
    <div className="why2-block"><span className="why2-label">What we looked at</span>
     <div className="why2-chips">{view.coverage.map(c=><span key={c.label} className="why2-chip" data-state={c.state}><Mark state={c.state}/>{c.label}</span>)}</div></div>
@@ -40,7 +41,7 @@ export function WhyMovingCard({symbol}:{symbol:string}){
     {view.timeline.length>0&&<ol className="why2-timeline">{view.timeline.map(t=><li key={t.id} data-dim={t.dim||undefined}>
      <span className="why2-time">{t.time}</span><i data-live={t.live||undefined} aria-hidden="true"/>
      <div><b>{t.url?<a href={t.url} target="_blank" rel="noreferrer">{t.title}</a>:t.title}</b>{t.source&&<small>{t.source}</small>}</div><span className="why2-when">{t.chip}</span></li>)}</ol>}
-    <ul className="why2-raw">{answer.evidence.filter(e=>!view.timeline.some(t=>t.id===e.id)).map(e=><li key={e.id}><b>{e.id}</b> {e.text}</li>)}</ul>
+    <ul className="why2-raw">{answer.evidence.filter(e=>e.kind!=="technical"&&!view.timeline.some(t=>t.id===e.id)).map(e=><li key={e.id}><b>{e.id}</b> {e.text}</li>)}</ul>
    </details>
    <div className="why2-foot"><span>{byLabel[answer.by]}{answer.note?" "+answer.note:""}</span><span>Not advice or a prediction</span></div>
   </>}
