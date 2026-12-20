@@ -7,6 +7,7 @@ export type CopilotReading={live?:{price:number;asOf:string}|null;
  pastMonth?:import("../facts/trend").TrendFact;trend?:{ma50:import("../facts/trend").TrendFact;ma200:import("../facts/trend").TrendFact};earnings?:CopilotEvent|null;symbol:string;asOf:string;session:string;flags:RiskFlags;coverage:number|null;spread:{dollars:number;percent:number;asOf:string;source:string;status:string}|null;minuteAtr:number|null;dailyAtr:number|null;hourRange:number|null;minuteSource:string|null;dailySource:string|null;minuteAsOf:string|null;dailyAsOf:string|null;events:CopilotEvent[];eventWarning:string|null;relativeVolume:number|null;openingHigh:number|null;openingLow:number|null;vwapDistance:number|null;vwap:number|null;previous:{high:number;low:number;close:number;date:string}|null;premarket:{high:number;low:number;asOf:string}|null;minuteBars:ChartBar[];
  /** Set when the typical hourly move comes from an earlier, completed session (YYYY-MM-DD). */
  hourRangeSession?:string|null;
+ riskAvailability?:{opening:string;sharpDrop:string;asOf:string|null};
  /** Price to start the calculator with when there is no live or minute price. */
  lastPrice?:{price:number;kind:"delayed"|"close"}|null};
 export function atr14(bars:readonly ChartBar[]){
@@ -65,3 +66,4 @@ export function hypotheticalExit(shares:number,price:number,typicalMove:number|n
  if(!Number.isFinite(shares)||shares<=0||shares>1e9||!Number.isFinite(price)||price<=0||price>1e9||typicalMove===null||!Number.isFinite(typicalMove)||typicalMove<=0||typicalMove*1.5>=price)return null;
  const distance=1.5*typicalMove;return {exit:price-distance,loss:shares*distance};
 }
+

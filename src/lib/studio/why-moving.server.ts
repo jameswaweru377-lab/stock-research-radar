@@ -3,14 +3,14 @@ import {createHash} from 'node:crypto';
 import {lunaEnabled,rpc} from './luna-server';
 import {readProviderUsage} from './luna-usage';
 import type {LunaReport} from './luna';
-import {buildEvidence,evidenceBlock,refusal,validateAnswer,whyInstructions,type Evidence,type WhyInput} from './why-moving';
+import {buildEvidence,evidenceBlock,refusal,validateAnswer,moveLine,whyInstructions,type Evidence,type WhyInput} from './why-moving';
 
 export type WhyAnswer={status:'ok'|'disabled'|'no-permit'|'rejected'|'unavailable';answer:string;by:'rules'|'luna'|'saved'|'fallback';evidence:Evidence[];problems?:string[];note?:string};
 const etDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'});
 type Ledger={dayUsed:number;monthUsed:number;reports:(LunaReport&{source?:string})[]};
 
 export function whyRequest(text:string){
- return {model:'gpt-6-luna',store:false,service_tier:'default',tools:[] as never[],max_output_tokens:400,reasoning:{effort:'low'},instructions:whyInstructions,input:text};
+ return {model:'gpt-6-luna',store:false,service_tier:'default',tools:[] as never[],max_output_tokens:550,reasoning:{effort:'low'},instructions:whyInstructions,input:text};
 }
 function answerText(raw:unknown):string|null{
  if(!raw||typeof raw!=='object'||(raw as {status?:unknown}).status!=='completed'||!Array.isArray((raw as {output?:unknown}).output))return null;
@@ -24,7 +24,7 @@ export async function answerWhy(input:WhyInput):Promise<WhyAnswer>{
  if(!ev.hasCandidate)return {status:'ok',by:'rules',answer:refusal(ev),evidence:ev.items,note:'Nothing in the evidence could explain this move, so no AI was used.'};
  if(!lunaEnabled())return {status:'disabled',by:'fallback',answer:refusal(ev,'Luna is switched off.'),evidence:ev.items};
  try{
-  const key=createHash('sha256').update(input.symbol+'|'+etDate.format(input.now)+'|'+ev.signature).digest('hex');
+  const key=createHash('sha256').update('why-v2|'+input.symbol+'|'+etDate.format(input.now)+'|'+JSON.stringify(ev.items)).digest('hex');
   const ledger=await rpc('read') as Ledger;
   const saved=ledger.reports.find(r=>r.key===key&&r.source==='why-moving');
   if(saved&&typeof saved.impact==='string')return {status:'ok',by:'saved',answer:saved.impact,evidence:ev.items,note:'Same evidence as an earlier check, so the saved answer is shown.'};
@@ -36,7 +36,8 @@ export async function answerWhy(input:WhyInput):Promise<WhyAnswer>{
   const raw:unknown=JSON.parse(await response.text());
   const usage=readProviderUsage(raw);
   if(usage)try{await rpc('record_usage',{p_key:key,p_input:usage.input,p_output:usage.output});}catch{/* the ledger is best effort here */}
-  const text=answerText(raw);
+  const generated=answerText(raw);
+  const text=generated?.replace(/^Move: .*$/m,moveLine(ev));
   if(!text)return {status:'rejected',by:'fallback',answer:refusal(ev,'Luna gave no usable answer.'),evidence:ev.items};
   const check=validateAnswer(text,ev);
   if(!check.ok)return {status:'rejected',by:'fallback',answer:refusal(ev,'Luna\'s answer failed the checks, so it is not shown.'),evidence:ev.items,problems:check.problems};
@@ -45,3 +46,4 @@ export async function answerWhy(input:WhyInput):Promise<WhyAnswer>{
   return {status:'ok',by:'luna',answer:text,evidence:ev.items};
  }catch{return {status:'unavailable',by:'fallback',answer:refusal(ev,'The check could not be completed.'),evidence:ev.items};}
 }
+
