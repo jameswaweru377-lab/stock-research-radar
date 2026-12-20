@@ -50,3 +50,11 @@ it("lists who entered and left the top, with where the leavers are now",()=>{
  expect(topChanges(rows,["AAA","ZZZ"],2)?.left).toEqual([{symbol:"ZZZ",name:"ZZZ",industry:"",position:null}]);
  expect(topChanges(rows,undefined)).toBeNull();
 });
+
+it("reports changes only for explicit top selection, even when it has fewer names than the browse list",()=>{
+ expect(topChanges(rows,["BBB","CCC"],20,["AAA","BBB"])).toEqual({
+  entered:[{symbol:"AAA",name:"AAA Inc",industry:"Retail",position:1}],
+  left:[{symbol:"CCC",name:"CCC Inc",industry:"Retail",position:3}],
+ });
+ expect(topChanges(rows,[],20,[])?.entered).toEqual([]);
+});

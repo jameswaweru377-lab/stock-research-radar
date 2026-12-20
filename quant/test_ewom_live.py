@@ -35,6 +35,24 @@ class EwomLiveV2(unittest.TestCase):
         self.assertEqual(live.listed_order(scores, gated, adj, "2026-11"), ["B", "C", "A"])
         self.assertEqual(live.listed_order(scores, gated), ["A", "B", "C"])
 
+    def test_selection_never_promotes_overflow_or_unknown_industry(self):
+        scores = {"A": .50, "B": .50, "C": .51, "Z": .52, "U": .99, "S": .9}
+        gated = {s: {"industry": "Oil", "cap": 2e9} for s in scores}
+        gated["U"]["industry"] = None
+        gated["S"]["cap"] = 1e9
+        order, top = live.live_selection(scores, gated)
+        self.assertEqual(top, ["Z", "C", "A"])
+        self.assertEqual(order, ["Z", "C", "A", "U", "B"])
+        self.assertEqual(live.previous_selection("2026-11", "2026-11-30", scores, gated, {})["symbols"], top)
+
+    def test_close_scores_order_above_ticker_even_with_equal_display_percentiles(self):
+        scores = {f"T{i:03}": i / 300 for i in range(301)} | {"AAA": .501, "ZZZ": .502}
+        pct = live.percentiles(scores)
+        self.assertEqual(pct["AAA"], pct["ZZZ"])
+        gated = {s: {"cap": 2e9, "industry": s} for s in scores}
+        order, _ = live.live_selection(scores, gated)
+        self.assertLess(order.index("ZZZ"), order.index("AAA"))
+
     def test_top_symbols_break_ties_by_ticker(self):
         self.assertEqual(live.top_symbols({"B": 99, "A": 99, "C": None, "D": 100, "E": 1}, 3), ["D", "A", "B"])
 

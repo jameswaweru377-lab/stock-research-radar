@@ -52,10 +52,13 @@ export function classifyStrongRising(m:StrongRisingMetrics|null,q:MomentumQualit
 /** Best first, with a 0–100 score: average rank of the 3-, 6- and 12-month gains, revenue growth and profit growth. */
 export function orderStrongRising(rows:StrongRisingCandidate[]):StrongRisingRow[]{
  if(rows.length<2)return rows.map(r=>({...r,score:100}));
- const rank=(vals:number[])=>{const sorted=[...vals].sort((a,b)=>a-b);return vals.map(v=>{const lo=sorted.indexOf(v),hi=sorted.lastIndexOf(v);return (lo+hi)/2/(vals.length-1);});};
+ const rank=(vals:number[])=>{const sorted=[...vals].sort((a,b)=>a-b);return vals.map(v=>{const lo=sorted.indexOf(v),hi=sorted.lastIndexOf(v);return lo+hi;});};
  const parts=[rank(rows.map(r=>r.r3)),rank(rows.map(r=>r.r6)),rank(rows.map(r=>r.r12)),rank(rows.map(r=>r.revenueGrowth)),rank(rows.map(r=>r.profitGrowth))];
- const score=rows.map((_,i)=>mean(parts.map(p=>p[i])));
- return rows.map((r,i)=>({...r,score:Math.round(100*score[i])})).sort((a,b)=>b.score-a.score||a.symbol.localeCompare(b.symbol));
+ // Compare integer sums of doubled ranks: the denominator is shared. This
+ // distinguishes display-score collisions without introducing floating-point ties.
+ return rows.map((r,i)=>({r,total:parts.reduce((sum,p)=>sum+p[i],0)}))
+  .sort((a,b)=>b.total-a.total||(a.r.symbol<b.r.symbol?-1:a.r.symbol>b.r.symbol?1:0))
+  .map(({r,total})=>({...r,score:Math.round(100*total/(2*parts.length*(rows.length-1)))}));
 }
 
 /** Plain words for why a stock is listed. */

@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {chooseHoldings,rebalanceCost,rollTrack,startTrack,trackCost,trackTotals,withMonthToDate} from "./ranked-track";
+import {chooseHoldings,chooseIndustryHoldings,rebalanceCost,rollTrack,startTrack,trackCost,trackTotals,withMonthToDate} from "./ranked-track";
 
 const order=(n:number,prefix="S")=>Array.from({length:n},(_,i)=>prefix+i);
 
@@ -44,6 +44,29 @@ describe("Ranked live track record",()=>{
   // Rolling again with the same date changes nothing.
   expect(rollTrack(t,"2026-12-31",nextOrder,closes,520,dv,"x")).toBe(t);
   const tot=trackTotals(t);
-  expect(tot.periods).toBe(1);expect(tot.portfolio).toBeCloseTo(p.net,12);expect(tot.spy).toBeCloseTo(0.04,12);expect(tot.beatSpy).toBe(p.net>0.04?1:0);
+  expect(tot.periods).toBe(1);expect(tot.portfolio).toBeCloseTo(p.net!,12);expect(tot.spy).toBeCloseTo(0.04,12);expect(tot.beatSpy).toBe((p.net??0)>0.04?1:0);
  });
+});
+
+it("keeps industry-qualified reserve holdings first, excludes unknowns, and leaves unused slots in cash",()=>{
+ const syms=order(42),industries=Object.fromEntries(syms.map(s=>[s,s==="S3"?null:"Tech"]));
+ const selection={selectedTop:["S0","S1","S2"],industryKeys:industries};
+ expect(chooseIndustryHoldings(syms,["S39","S35","S40","S34","S33","S3"],selection)).toEqual(["S33","S34","S35"]);
+ const track=startTrack("2026-11-30",syms,{S0:100,S1:100,S2:100},500,{},"now",selection);
+ const mtd=withMonthToDate(track,{S0:120,S1:120,S2:120},505,"2026-12-01");
+ expect(mtd.current.mtd.gross).toBeCloseTo(3*0.20/20,12);
+});
+
+it("makes capped returns unavailable when a held stock or its matched benchmark lacks a valid mark",()=>{
+ const syms=["AAA","BBB"],selection={selectedTop:syms,industryKeys:{AAA:"A",BBB:"B"}};
+ const first=startTrack("2026-11-30",syms,{AAA:100,BBB:100},500,{},"now",selection);
+ const mtd=withMonthToDate(first,{AAA:110,BBB:null},510,"2026-12-11");
+ expect(mtd.current.mtd).toMatchObject({gross:null,net:null,priced:1});
+ expect(trackTotals(mtd)).toMatchObject({portfolio:null,spy:null,beatSpy:0,matchedPeriods:0});
+ const next=rollTrack(first,"2026-12-31",syms,{AAA:110,BBB:NaN},510,{},"now",selection);
+ expect(next.periods[0]).toMatchObject({gross:null,net:null,returns:{BBB:null}});
+ expect(trackTotals(next)).toMatchObject({portfolio:null,spy:null,periods:1,matchedPeriods:0});
+ const unpaired=withMonthToDate(first,{AAA:110,BBB:110},null,"2026-12-11");
+ expect(unpaired.current.mtd.net).not.toBeNull();
+ expect(trackTotals(unpaired)).toMatchObject({portfolio:null,spy:null});
 });
