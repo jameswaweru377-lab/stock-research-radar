@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {combineCompanyNews,isCompanyCatalyst} from "./company-news";
+import {combineCompanyNews,isCompanyCatalyst,companyEvent} from "./company-news";
 import type {NewsEvidence,NewsItem} from "./types";
 import type {FinnhubEvidence,FinnhubRow} from "./finnhub-evidence";
 const now=new Date("2026-12-19T20:00:00Z");
@@ -8,6 +8,23 @@ const row=(o:Partial<FinnhubRow>={}):FinnhubRow=>({id:"2",label:"SoundHound repo
 const a=(items:NewsItem[],status:NewsEvidence["status"]="ok"):NewsEvidence=>({status,source:"Alpaca News",reason:null,retrievedAt:now.toISOString(),items});
 const f=(rows:FinnhubRow[],status:FinnhubEvidence["status"]="ok"):FinnhubEvidence=>({category:"company-news",source:"Finnhub",sourceUrl:"https://finnhub.io/docs/api/company-news",status,asOf:now.toISOString(),retrievedAt:now.toISOString(),rows});
 describe("company news",()=>{
+ it("prioritizes financial events over newer analyst commentary",()=>{
+  expect(companyEvent("Nvidia raises annual revenue guidance").priority).toBe("high");
+  expect(companyEvent("Analyst raises Nvidia price target").priority).toBe("moderate");
+  const result=combineCompanyNews("NVDA",null,f([
+   row({label:"Analyst raises Nvidia price target",date:"2026-12-19T18:00:00Z"}),
+   row({label:"Nvidia raises quarterly revenue guidance",date:"2026-12-19T12:00:00Z",url:"https://example.com/guidance"}),
+  ]),now,"NVIDIA Corp");
+  expect(result.items.map(x=>x.priority)).toEqual(["high","moderate"]);
+ });
+ it("groups same-day matching numeric events and retains links",()=>{
+  const result=combineCompanyNews("NVDA",a([item({headline:"Nvidia wins $2 billion supply contract",symbols:["NVDA"]})]),f([
+   row({label:"Nvidia secures $2 billion supply contract",url:"https://example.com/second",date:"2026-12-19T13:00:00Z"}),
+   row({label:"Nvidia wins $3 billion supply contract",url:"https://example.com/third",date:"2026-12-19T14:00:00Z"}),
+  ]),now,"NVIDIA Corp");
+  expect(result.items).toHaveLength(2);
+  expect(result.items.some(x=>x.relatedLinks?.length)).toBe(true);
+ });
  it.each([
   "Nvidia reports quarterly results and raises guidance",
   "US imposes new export restrictions on Nvidia",
