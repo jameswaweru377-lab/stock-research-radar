@@ -22,12 +22,13 @@ export async function GET(request:Request){
  if(combined){
   const listing=await readListingSymbols([symbol]);
   if(!listing)return Response.json({status:"unavailable",items:[]},{status:503,headers});
-  if(!listing.rows.some(row=>row.symbol===symbol))return Response.json({status:"unavailable",items:[]},{status:404,headers});
+  const company=listing.rows.find(row=>row.symbol===symbol);
+  if(!company)return Response.json({status:"unavailable",items:[]},{status:404,headers});
   const [alpaca,finnhub]=await Promise.all([
    cached(symbol).catch(()=>null),
    ownerFinnhubEvidence(symbol,"news","company-news").then(rows=>rows[0]??null).catch(()=>null),
   ]);
-  return Response.json(combineCompanyNews(symbol,alpaca,finnhub),{headers});
+  return Response.json(combineCompanyNews(symbol,alpaca,finnhub,new Date(),company.name),{headers});
  }
  const result=await cached(symbol);
  if(result.status!=="ok")return Response.json({status:"unavailable",items:[]},{status:503,headers});
