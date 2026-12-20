@@ -19,10 +19,14 @@ const current=memoryCache(unstable_cache(async(symbols:string[],date:string,minu
  if(minute>open)try{data=await bars(symbols,open,minute-1)}catch{live=false}
  return Object.fromEntries(symbols.map(symbol=>{const x=riskObservation(data[symbol]??[],open,minute,live);console.info(JSON.stringify({event:"risk-iex-coverage",symbol,asOf:x.asOf,coveragePct:x.coveragePct,expectedMinutes:x.expectedMinutes,observedMinutes:x.observedMinutes,flags:x.flags,live}));return [symbol,x]}))
 },["confirmed-risk-current-v2"],{revalidate:60}),60);
-export async function readRiskObservations(symbols:string[],includeHistory:boolean,now=new Date()){
+export async function readRiskObservations(symbols:string[],includeHistory:boolean,now=new Date(),historyBudgetMs?:number){
  const date=marketSessionDate(now),minute=Math.floor(now.valueOf()/60000)*60000;
  if(!date||!marketSessionOpen(now))return {status:"unavailable",reason:"Regular session is not live",rows:[],feed:"IEX",asOf:null};
- const observations=await current(symbols,date,minute),history=includeHistory?await historical(symbols,date).catch(()=>null):null;
+ const historyWork=includeHistory?historical(symbols,date).catch(()=>null):Promise.resolve(null);
+ let timer:ReturnType<typeof setTimeout>|undefined;
+ const historyResult=historyBudgetMs===undefined?historyWork:Promise.race([historyWork,new Promise<null>(resolve=>{timer=setTimeout(()=>resolve(null),historyBudgetMs);})]);
+ const [observations,history]=await Promise.all([current(symbols,date,minute),historyResult]).finally(()=>{if(timer!==undefined)clearTimeout(timer);});
  const rows=symbols.map(symbol=>{const x=observations[symbol],h=history?.[symbol];return {symbol,...x,relativeVolume:volumeRatio(x.openingVolume,h?.average),gap:x.openPrice!==null&&h?.previousClose!=null?100*(x.openPrice/h.previousClose-1):null}});
  return {status:"ok",rows,feed:"IEX",asOf:new Date(minute).toISOString(),reason:null};
 }
+

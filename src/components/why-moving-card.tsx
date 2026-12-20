@@ -39,10 +39,11 @@ export function WhyMovingCard({symbol}:{symbol:string}){
     <summary><strong>Evidence checked</strong><span>· {answer.evidence.length} items</span></summary>
     {view.timeline.length>0&&<ol className="why2-timeline">{view.timeline.map(t=><li key={t.id} data-dim={t.dim||undefined}>
      <span className="why2-time">{t.time}</span><i data-live={t.live||undefined} aria-hidden="true"/>
-     <div><b>{t.title}</b>{t.source&&<small>{t.source}</small>}</div><span className="why2-when">{t.chip}</span></li>)}</ol>}
+     <div><b>{t.url?<a href={t.url} target="_blank" rel="noreferrer">{t.title}</a>:t.title}</b>{t.source&&<small>{t.source}</small>}</div><span className="why2-when">{t.chip}</span></li>)}</ol>}
     <ul className="why2-raw">{answer.evidence.filter(e=>!view.timeline.some(t=>t.id===e.id)).map(e=><li key={e.id}><b>{e.id}</b> {e.text}</li>)}</ul>
    </details>
    <div className="why2-foot"><span>{byLabel[answer.by]}{answer.note?" "+answer.note:""}</span><span>Not advice or a prediction</span></div>
   </>}
  </section>;
 }
+

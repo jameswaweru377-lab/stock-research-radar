@@ -25,7 +25,7 @@ function Fold({title,note,children,initial=false}:{title:string;note:ReactNode;c
 const countdown=(at:string,asOf:string)=>{const mins=Math.ceil((Date.parse(at)-Date.parse(asOf))/60000);if(mins<=0)return "Recently released";if(mins<60)return "in "+mins+" min";if(mins<1440)return "in "+Math.floor(mins/60)+" hr";const days=Math.floor(mins/1440);return "in "+days+(days===1?" day":" days");};
 const eventName=(s:string)=>s.replace("Fed interest rate decision","Fed decision");
 const plainRisk:Record<keyof RiskFlags,string>={
- C:"First 5 minutes after the 9:30 ET open (17:30 EAT). Dips are about 2.5× deeper than usual, with no usual direction.",
+ C:"First 5 completed minutes after the 9:30 ET open (EAT varies with US daylight saving). Dips are about 2.5× deeper than usual, with no usual direction.",
  F:"Price fell more than 2% in the last 10 minutes. The next 15 minutes usually dip about 5–6× deeper than normal, with no usual direction.",
 };
 const riskNoteFor=(r:CopilotReading)=>"Closed IEX one-minute bars; regular session only. Coverage: "+(r.coverage==null?"unavailable":r.coverage.toFixed(0)+"%")+". No observed warning does not mean risk-free.";
@@ -57,7 +57,7 @@ export function SafetyExit({reading}:{reading:CopilotReading}){
  return <div className={styles.root}><Card title="Safety-exit calculator" icon="measure" note="If you bought at this price, a stop about 1.5 typical hourly moves below would sit here. Not an order or maximum loss; gaps, fees and slippage can make losses larger."><div className={styles.inputs}><label>Shares<input inputMode="decimal" value={shares} onChange={e=>setShares(e.target.value)}/></label><label>Entry price ($)<input inputMode="decimal" value={price} placeholder={shownPrice?shownPrice.toFixed(2)+suffix:""} onChange={e=>setPrice(e.target.value)}/></label></div><div className={styles.result}><div><span>Example exit</span><strong>{dollars(example?.exit)}</strong></div><div><span>Loss at that exit</span><strong>{dollars(example?.loss)}</strong></div></div>{reading.hourRangeSession&&<p>Uses the typical hourly move from {sessionDay(reading.hourRangeSession)}&apos;s session.</p>}<div className={styles.line}><span>Earnings date</span>{reading.earnings?<a href={reading.earnings.url}>{date(reading.earnings.at)} EAT · official issuer</a>:<span title={"Curated issuer calendar · "+reading.asOf}>Not covered</span>}</div></Card></div>;
 }
 export function RiskChecks({reading}:{reading:CopilotReading}){
- return <div className={styles.root}><Card title="Risk checks" icon="risk" note={riskNoteFor(reading)}>{(Object.keys(riskEvidence) as (keyof RiskFlags)[]).map(k=><div className={styles.line} key={k}><span className={styles.inline}>{riskEvidence[k].label}<Info>{plainRisk[k]}</Info></span><RiskPill value={reading.flags[k]}/></div>)}<PastMonth fact={reading.pastMonth}/><p className={styles.footer}>Educational, not advice. You decide.</p></Card></div>;
+ return <div className={styles.root}><Card title="Risk checks" icon="risk" note={riskNoteFor(reading)}>{(Object.keys(riskEvidence) as (keyof RiskFlags)[]).map(k=><div className={styles.line} key={k}><span className={styles.inline}>{k==="C"?"Opening period":riskEvidence[k].label}<Info>{plainRisk[k]} {k==="C"?reading.riskAvailability?.opening:reading.riskAvailability?.sharpDrop}</Info></span>{reading.flags[k]===null&&reading.riskAvailability?<Pill>{k==="C"?reading.riskAvailability.opening:reading.riskAvailability.sharpDrop}</Pill>:<RiskPill value={reading.flags[k]}/>}</div>)}<PastMonth fact={reading.pastMonth}/><p className={styles.footer}>Educational, not advice. You decide.</p></Card></div>;
 }
 /** A minute-scale check can read "Not seen" on a stock that has fallen for weeks, so the month's move sits beside it. */
 function PastMonth({fact}:{fact:CopilotReading["pastMonth"]}){
@@ -72,3 +72,4 @@ export function MoreDetail({reading}:{reading:CopilotReading}){
  <Fold title="Upcoming events" note={eventNote}>{reading.eventWarning&&<p role="status"><Pill tone="red">{reading.eventWarning}</Pill></p>}{reading.events.length?reading.events.map(e=><div className={styles.line} key={e.at+e.title}><a href={e.url} target="_blank" rel="noreferrer">{eventName(e.title)}</a><Pill>{date(e.at)} EAT</Pill></div>):<p>No listed upcoming events.</p>}</Fold>
  </div></div>;
 }
+

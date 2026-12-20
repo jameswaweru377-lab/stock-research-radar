@@ -1,6 +1,12 @@
 import {accessCookie,ownerFor,privateEnabled} from '../../../../../lib/private-session';
 import {answerWhy} from '../../../../../lib/studio/why-moving.server';
 import {getNewsEvidence} from '../../../../../lib/studio/news';
+import {ownerFinnhubEvidence} from '../../../../../lib/studio/finnhub-evidence-server';
+import {combineCompanyNews} from '../../../../../lib/studio/company-news';
+import {readListingDetails} from '../../../../../lib/market/listing-snapshot.server';
+import {getOverviewHistory} from '../../../../../lib/market/overview-history.server';
+import {analysisWindow,sessionCloses} from '../../../../../lib/studio/why-window';
+import {stockBarDate,stockBarSession} from '../../../../../lib/market/stock-chart-session';
 import {getSecResearch} from '../../../../../lib/sec/service';
 import {GET as chart} from '../../../market/chart/route';
 import type {WhyBar,WhyFiling,WhyNews} from '../../../../../lib/studio/why-moving';
@@ -18,15 +24,33 @@ export async function POST(request:Request){
   const body:unknown=await request.json().catch(()=>null);
   const symbol=body&&typeof body==='object'&&typeof (body as {symbol?:unknown}).symbol==='string'?(body as {symbol:string}).symbol:'';
   if(!/^[A-Z][A-Z0-9.-]{0,9}$/.test(symbol))return Response.json({status:'unavailable'},{status:400,headers});
-  const bars=async(sym:string):Promise<WhyBar[]>=>{
+  const now=new Date(),period=analysisWindow(now);
+  if(!period)return Response.json({status:'unavailable'},{status:503,headers});
+  const detail=await within(readListingDetails(symbol),3000).catch(()=>null),listing=detail?.rows[0];
+  const names=[{symbol:'SPY',name:'S&P 500 (SPY)'},{symbol:'QQQ',name:'Nasdaq-100 (QQQ)'}];
+  if(/semiconductor/i.test(listing?.industry?.description??''))names.push({symbol:'SMH',name:'Semiconductors (SMH)'});
+  if(detail?.peerBasis==='industry')for(const peer of (detail.peers??[]).filter(p=>p.symbol!==symbol&&!names.some(b=>b.symbol===p.symbol)).slice(0,2))names.push({symbol:peer.symbol,name:'Industry peer '+peer.symbol});
+  const prices=async(sym:string)=>{
+   if(period.completed){
+    const history=await getOverviewHistory(sym,'daily',period.date);
+    return {bars:[] as WhyBar[],...sessionCloses(history.bars,period.date)};
+   }
    const u=new URL('/api/market/chart',url);u.search=new URLSearchParams({symbol:sym,interval:'1m',range:'1d',feed:'auto',adjustment:'split'}).toString();
    const r=await chart(new Request(u,{headers:request.headers}));const d=r.ok?await r.json():null;
-   return Array.isArray(d?.bars)?d.bars.slice(-400):[];
+   // Only the SIP leg before the common delayed boundary; never mix IEX or extended hours into the comparison.
+   return {bars:Array.isArray(d?.bars)&&['sip','sip+iex'].includes(d.feed)?(d.bars as WhyBar[]).filter(b=>stockBarDate(b.timestamp)===period.date&&stockBarSession(b.timestamp)==='regular'&&Date.parse(b.timestamp)+60000<=period.window.end):[]};
   };
-  const [own,spy,news,sec]=await Promise.all([
-   within(bars(symbol)).catch(()=>[] as WhyBar[]),within(bars('SPY')).catch(()=>[] as WhyBar[]),
-   within(getNewsEvidence([symbol])).then(r=>r.status==='ok'?r.items as WhyNews[]:null).catch(()=>null),
+  const [own,benchmarks,alpaca,finnhub,sec]=await Promise.all([
+   within(prices(symbol)).catch(()=>({bars:[] as WhyBar[]})),
+   Promise.all(names.map(async b=>({...b,...await within(prices(b.symbol)).catch(()=>({bars:[] as WhyBar[]}))}))),
+   within(getNewsEvidence([symbol])).catch(()=>null),
+   listing?within(ownerFinnhubEvidence(symbol,'news','company-news')).then(rows=>rows[0]??null).catch(()=>null):Promise.resolve(null),
    within(getSecResearch(symbol)).then(r=>r.status==='ok'?r.filings as WhyFiling[]:null).catch(()=>null)]);
-  return Response.json(await answerWhy({symbol,now:new Date(),bars:own,spyBars:spy,news,filings:sec}),{headers});
+  const combined=combineCompanyNews(symbol,alpaca,finnhub,now,listing?.name);
+  const news:WhyNews[]|null=alpaca?.status==='ok'||finnhub?.status==='ok'||finnhub?.status==='partial'||finnhub?.status==='empty'?
+   combined.items.filter(n=>!n.unconfirmed).map(n=>({headline:n.headline,source:n.publisher,publishedAt:n.publishedAt,symbols:[symbol],url:n.url??undefined})):null;
+  const {bars:ownBars,...closes}=own;
+  return Response.json(await answerWhy({symbol,now,bars:ownBars,spyBars:[],window:{...period.window,...closes},benchmarks,news,filings:sec}),{headers});
  }catch{return Response.json({status:'unavailable'},{status:503,headers});}
 }
+
