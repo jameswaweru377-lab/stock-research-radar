@@ -1,8 +1,22 @@
-export type Holding = { account: string; label: string; shares: string | null; valueCents: number | null };
+export type Holding = { account: string; label: string; shares: string | null; valueCents: number | null; appChangeBps?: number };
 export type Snapshot = { day: string; rows: Holding[] };
 
 const maxRows = 100;
 const maxSnapshots = 365;
+const minChangeBps = -10_000;
+const maxChangeBps = 9_999_999_999;
+const validChange = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= minChangeBps && value <= maxChangeBps;
+function parseChange(text: string) {
+  const normalized = text.replace(/^−/, "-").replace(/%$/, "");
+  if (!/^[+-]?\d{1,8}(?:\.\d{1,2})?$/.test(normalized)) return null;
+  const negative = normalized.startsWith("-");
+  const [whole, frac = ""] = normalized.replace(/^[+-]/, "").split(".");
+  const magnitude = Number(whole) * 100 + Number(frac.padEnd(2, "0"));
+  const signed = magnitude && negative ? -magnitude : magnitude;
+  return validChange(signed) ? signed : null;
+}
+
 const maxCents = 999_999_999_999;
 export const maxImportLength = 24_000;
 
@@ -20,15 +34,16 @@ export function amount(input: string): number | null {
 
 function validRow(row: unknown): row is Holding {
   if (!row || typeof row !== "object") return false;
-  const {account, label, shares, valueCents} = row as Holding;
+  const {account, label, shares, valueCents, appChangeBps} = row as Holding;
   const plain = (v: unknown, limit: number): v is string =>
     typeof v === "string" && v.length > 0 && v.length <= limit && v.trim() === v && !v.includes(",") && [...v].every(c => c.charCodeAt(0) >= 32 && c.charCodeAt(0) !== 127);
   return plain(account, 40) && plain(label, 80)
     && (shares === null || (typeof shares === "string" && /^(?:\d{1,12}(?:\.\d{1,16})?|\.\d{1,16})$/.test(shares)))
+    && (appChangeBps === undefined || validChange(appChangeBps))
     && (valueCents === null || (Number.isSafeInteger(valueCents) && valueCents >= 0 && valueCents <= maxCents));
 }
 
-const key = ({account, label}: Holding) => account.toLowerCase() + "\u0000" + label.toLowerCase();
+const key = ({account, label}: Pick<Holding, "account" | "label">) => account.toLowerCase() + "\u0000" + label.toLowerCase();
 function checkRows(rows: unknown): rows is Holding[] {
   return Array.isArray(rows) && rows.length > 0 && rows.length <= maxRows
     && rows.every(validRow) && new Set(rows.map(key)).size === rows.length;
@@ -41,11 +56,13 @@ export function parseRows(raw: string): Holding[] {
   for (const [index, text] of raw.split(/\r?\n/).entries()) {
     if (!text.trim()) continue;
     const fields = text.split(text.includes("\t") ? "\t" : ",").map(x => x.trim());
-    if (index === 0 && fields.join(",").toLowerCase() === "account,holding,shares,value usd") continue;
-    const [account, label, s, v] = fields;
-    const row = {account, label, shares:s || null, valueCents:v ? amount(v) : null};
-    if (fields.length !== 4 || !validRow(row) || (v && row.valueCents === null) || keys.has(key(row))) {
-      throw new Error("Line " + (index + 1) + ": check the four fields or remove the duplicate holding in this account.");
+    if (index === 0 && /^account,holding,shares,value usd(?:,app change)?$/i.test(fields.join(","))) continue;
+    const [account, label, s, v, change] = fields;
+    const bps = change ? parseChange(change) : null;
+    const row: Holding = {account, label, shares:s || null, valueCents:v ? amount(v) : null, ...(bps === null ? {} : {appChangeBps:bps})};
+    if ((fields.length !== 4 && fields.length !== 5) || !validRow(row) || (v && row.valueCents === null)
+      || (change && bps === null) || keys.has(key(row))) {
+      throw new Error("Line " + (index + 1) + ": check the fields or remove the duplicate holding in this account.");
     }
     keys.add(key(row));
     rows.push(row);
@@ -80,4 +97,32 @@ export function putSnapshot(history: readonly Snapshot[], snapshot: Snapshot) {
   if (history.some(item => item.day === snapshot.day)) throw new Error("A snapshot is already saved for that date.");
   if (history.length >= maxSnapshots) throw new Error("This browser has reached the snapshot limit.");
   return [...history, snapshot].sort((a,b) => a.day.localeCompare(b.day));
+}
+
+/** Amend only the app-reported change attached to the named snapshot, never amounts or lots. */
+export function applyAppChanges(history: readonly Snapshot[], day: string, raw: string): Snapshot[] {
+  const snapshot = history.find(s => s.day === day);
+  if (!snapshot) throw new Error("No saved snapshot for that date.");
+  if (raw.length > maxImportLength) throw new Error("This import is too large.");
+  const matches = new Set(snapshot.rows.map(key));
+  const changes = new Map<string, number>();
+  for (const [index,text] of raw.split(/\r?\n/).entries()) {
+    if (!text.trim()) continue;
+    const fields = text.split(text.includes("\t") ? "\t" : ",").map(x => x.trim());
+    const [account,label,change] = fields;
+    const prefix = "Line " + (index+1) + ": ";
+    const bps = fields.length === 3 ? parseChange(change) : null;
+    if (bps === null || !account || !label) throw new Error(prefix + "enter account, holding label, and reported percentage.");
+    const holdingKey = key({account,label});
+    if (!matches.has(holdingKey)) throw new Error(prefix + "No matching holding in that account.");
+    if (changes.has(holdingKey)) throw new Error(prefix + "Duplicate app change.");
+    changes.set(holdingKey,bps);
+  }
+  if (!changes.size) throw new Error("Enter at least one reported change.");
+  return history.map(s => s.day !== day ? s : {
+    ...s, rows:s.rows.map(row => {
+      const appChangeBps = changes.get(key(row));
+      return appChangeBps === undefined ? row : {...row,appChangeBps};
+    }),
+  });
 }
