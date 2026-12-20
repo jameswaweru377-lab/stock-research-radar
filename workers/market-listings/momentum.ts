@@ -22,8 +22,11 @@ async function readJson<T>(bucket:SnapshotBucket,key:string):Promise<T|null>{
 }
 async function writeJson(bucket:SnapshotBucket,key:string,value:unknown,meta:Record<string,string>){
  const bytes=encoder.encode(JSON.stringify(value));if(bytes.length>maxSize)throw Error("Momentum file size limit");
- const previous=await bucket.head(key);
- await bucket.put(key,bytes,{customMetadata:meta,onlyIf:previous?{etagMatches:previous.etag}:{etagDoesNotMatch:"*"}});
+ const previous=await bucket.head(key),saved=previous?.customMetadata;
+ if(meta.session&&saved?.session&&(saved.session>meta.session||
+  (saved.session===meta.session&&meta.builtAt&&saved.builtAt&&saved.builtAt>meta.builtAt)))throw Error("Newer momentum data already exists");
+ const written=await bucket.put(key,bytes,{customMetadata:meta,onlyIf:previous?{etagMatches:previous.etag}:{etagDoesNotMatch:"*"}});
+ if(!written)throw Error("Momentum write was superseded");
 }
 
 /** Weekly SEC profitability cache. Needs SEC_USER_AGENT (descriptive, with contact).
@@ -67,11 +70,24 @@ export function needsProfitRebuild(env:{SEC_USER_AGENT?:string},meta:Record<stri
  return !Number.isFinite(built)||now.valueOf()-built>=3600000;
 }
 
+/** Older writers may have saved latest before all the dependent lists were written. */
+async function hasCompanionLists(bucket:SnapshotBucket,meta:Record<string,string>){
+ if(!meta.builtAt)return false;
+ const keys=[strongDownKey,strongSetKey,...(meta.quality==="2"?[strongRisingKey]:[])];
+ const heads=await Promise.all(keys.map(key=>bucket.head(key)));
+ return heads.every(head=>head&&head.size>0&&head.customMetadata?.session===meta.session&&head.customMetadata?.builtAt===meta.builtAt);
+}
+
+export async function momentumPublishedForSession(bucket:SnapshotBucket,session:string){
+ const meta=(await bucket.head(latestKey))?.customMetadata;
+ return !!meta&&meta.session===session&&await hasCompanionLists(bucket,meta);
+}
+
 /** Once per completed session: rank long-term momentum leaders and save them to R2. */
 export async function buildMomentum(env:Env,bucket:SnapshotBucket,now:Date,fetcher:typeof fetch=fetch,force=false){
  const catalog=await readRegularCatalog(bucket);if(!catalog)return null;
  const previous=await bucket.head(latestKey);
- if(!force&&previous?.customMetadata?.session===catalog.session&&!needsProfitRebuild(env,previous.customMetadata,now))return null;
+ if(!force&&previous?.customMetadata?.session===catalog.session&&!needsProfitRebuild(env,previous.customMetadata,now)&&await hasCompanionLists(bucket,previous.customMetadata))return null;
  const universe=momentumUniverse(catalog.rows);
  const sessionEnd=new Date(Date.parse(catalog.session+"T23:59:00Z")).toISOString();
  const start=new Date(Date.parse(catalog.session+"T00:00:00Z")-380*86400000).toISOString();
@@ -113,7 +129,6 @@ export async function buildMomentum(env:Env,bucket:SnapshotBucket,now:Date,fetch
   qualitySource:q?q.source+" · quarters "+q.quarters.join(", "):null,qualityError:q?null:qualityError,source,market,
   rows:scored.map(({row,m,quality,score,avgVolume20})=>({symbol:row.symbol,name:row.name,sector:row.sector??null,price:row.session!.close,change1d:row.session!.change,dollarVolume:row.session!.close*row.session!.volume,
    r12_1:m.r12_1,r6:m.r6,r3:m.r3,r1:m.r1,fromHigh:m.fromHigh,drawdown6m:m.drawdown6m,upMonths:m.upMonths,smoothness:m.smoothness,volatility:m.volatility,aboveTrend:m.aboveTrend,jumpShare:m.jumpShare==null?null:Math.round(m.jumpShare*100)/100,avgVolume20:avgVolume20==null?null:Math.round(avgVolume20),score,quality,sparkline:m.sparkline.map(x=>Math.round(x*100)/100)}))};
- await writeJson(bucket,latestKey,file,{session:catalog.session,quality:q?"2":"0",builtAt:now.toISOString()});
  const downFile:StrongButDownFile={version:1,session:catalog.session,generatedAt:now.toISOString(),evaluated:seen,passed:down.length,
   source:source+(q?" · profit and sales: "+q.source:"")+(ewom?" · Ranked scores of "+ewom.asof:""),rankedAsOf:ewom?.asof??null,rows:orderStrongButDown(down).slice(0,200)};
  await writeJson(bucket,strongDownKey,downFile,{session:catalog.session,builtAt:now.toISOString()});
@@ -121,6 +136,8 @@ export async function buildMomentum(env:Env,bucket:SnapshotBucket,now:Date,fetch
  if(q)await writeJson(bucket,strongRisingKey,{version:1,session:catalog.session,generatedAt:now.toISOString(),evaluated:seen,passed:risingMain.length,
   source:source+" · profit and sales: "+q.source,rows:orderStrongRising(risingMain).slice(0,150),tiny:orderStrongRising(risingTiny).slice(0,50)} satisfies StrongRisingFile,{session:catalog.session,builtAt:now.toISOString()});
  if(Object.keys(betas).length)await writeJson(bucket,betaKey,{version:1,session:catalog.session,generatedAt:now.toISOString(),source:"Alpaca SIP daily bars, split-adjusted, against SPY (up to 252 daily returns)",bySymbol:betas} satisfies BetaFile,{session:catalog.session}).catch(error=>console.error("beta file failed",error instanceof Error?error.message:"Unknown error"));
+ // Publish the completion marker only after the required side lists succeeded.
+ await writeJson(bucket,latestKey,file,{session:catalog.session,quality:q?"2":"0",builtAt:now.toISOString()});
  return {session:catalog.session,universe:universe.length,evaluated:seen,passed:evaluated.length,strongButDown:down.length,strongRising:risingMain.length,requests,quality:!!q,betas:Object.keys(betas).length};
 }
 
