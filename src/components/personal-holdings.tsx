@@ -4,6 +4,7 @@ import {PageCover} from "./page-cover";
 import {useEffect, useRef, useState, useSyncExternalStore, type FormEvent} from "react";
 import {applyAppChanges, date, estimateSnapshotChange, estimateStartingCents, maxImportLength, parseRows, putSnapshot, readHistory, toDraft, withTotals, type Holding, type Snapshot} from "@/lib/personal-holdings";
 import styles from "./personal-holdings.module.css";
+import {PortfolioDelayedPrices} from "./portfolio-delayed-prices";
 
 const updateEvent = "radar-holdings-saved";
 const currency = new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"});
@@ -220,6 +221,7 @@ export function PersonalHoldings({scope}: {scope:string}) {
         </section>
         <AccountMix rows={latest?.rows ?? []}/>
       </div>
+      {latest && <PortfolioDelayedPrices rows={latest.rows}/>}
       {latest && <section className={"d-block " + styles.card}>
         <div className={styles.sectionHead}><span className={styles.eyebrow}>Latest snapshot · <time dateTime={latest.day}>{latest.day}</time></span><h2 className="d-h2">What you hold</h2></div>
         <p className="d-note">Current value and app change are recorded as of the snapshot date, not live. The estimated bought value divides the recorded value by (1 + app change), assuming the app uses the original cost of those shares. These estimates are not verified returns and exclude cash, closed trades, and any separate fees or cash flows.</p>

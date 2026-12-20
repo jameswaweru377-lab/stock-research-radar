@@ -1,0 +1,50 @@
+import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
+const mocks=vi.hoisted(()=>({enabled:vi.fn(),owner:vi.fn(),listing:vi.fn(),alpaca:vi.fn()}));
+vi.mock("@/lib/private-session",()=>({accessCookie:"test-owner",privateEnabled:mocks.enabled,ownerFor:mocks.owner}));
+vi.mock("@/lib/market/listing-snapshot.server",()=>({readListingSymbols:mocks.listing}));
+vi.mock("@/lib/market/alpaca",()=>({getAlpacaSnapshots:mocks.alpaca}));
+import {POST} from "./route";
+
+const site="https://radar.example";
+const now=Date.parse("2026-12-21T14:46:00Z");
+function request(payload:object,origin=site,cookie="test-owner=fixture") {
+  return new Request(site+"/api/market/portfolio-delayed",{method:"POST",headers:{Origin:origin,"Content-Type":"application/json",Cookie:cookie},body:JSON.stringify(payload)});
+}
+beforeEach(()=>{
+  vi.clearAllMocks();
+  vi.setSystemTime(now);
+  mocks.enabled.mockReturnValue(true);
+  mocks.owner.mockResolvedValue({id:"fictional"});
+  mocks.listing.mockResolvedValue({session:"2026-12-18",rows:[{symbol:"FICT"}]});
+  mocks.alpaca.mockResolvedValue({FICT:{marketEvidence:{feed:"delayed_sip",latestTrade:{price:12,asOf:"2026-12-21T14:30:00Z",session:"regular"}}}});
+});
+afterEach(()=>vi.useRealTimers());
+
+describe("private delayed portfolio quotes",()=>{
+  it("only sends verified exact symbols, specifies the feed, and reuses the request for a minute",async()=>{
+    const res=await POST(request({symbols:["FICT","UNKNOWN"]}));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    expect((await res.json()).marks).toEqual({FICT:{price:12,asOf:"2026-12-21T14:30:00Z"}});
+    expect(mocks.alpaca).toHaveBeenCalledExactlyOnceWith(["FICT"],"delayed_sip");
+    await POST(request({symbols:["UNKNOWN","FICT"]}));
+    expect(mocks.alpaca).toHaveBeenCalledTimes(1);
+  });
+  it("does not perform price requests for off-origin, unsigned, or non-ticker-only payloads",async()=>{
+    expect((await POST(request({symbols:["FICT"]},"https://not-radar.example"))).status).toBe(403);
+    expect((await POST(request({symbols:["FICT"]},site,""))).status).toBe(401);
+    expect((await POST(request({symbols:["FICT"],shares:3}))).status).toBe(400);
+    expect((await POST(request({symbols:["FICT (unverified)"]}))).status).toBe(400);
+    expect(mocks.listing).not.toHaveBeenCalled();
+    expect(mocks.alpaca).not.toHaveBeenCalled();
+  });
+  it("does not ask Alpaca without sufficient listing evidence or outside the window",async()=>{
+    vi.setSystemTime(now+portfolioMinute());
+    mocks.listing.mockResolvedValueOnce({session:"2026-12-01",rows:[{symbol:"FICT"}]});
+    expect((await POST(request({symbols:["FICT"]}))).status).toBe(503);
+    vi.setSystemTime(Date.parse("2026-12-21T14:30:00Z"));
+    expect((await (await POST(request({symbols:["FICT"]}))).json()).status).toBe("closed");
+    expect(mocks.alpaca).not.toHaveBeenCalled();
+  });
+});
+function portfolioMinute(){return 60_000;}
