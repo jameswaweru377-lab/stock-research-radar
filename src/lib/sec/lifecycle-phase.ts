@@ -222,3 +222,26 @@ export function lifecycleYearsFromHistory(history: History, now: Date): PhaseYea
     acquisitions: optional(end, acqEver, acq),
   }));
 }
+
+// ---- Phase history (each past year as it looked when its annual report was filed) ----
+
+/** SEC history metrics the lifecycle rules read. */
+export const LIFECYCLE_METRICS: ReadonlySet<string> = new Set(["revenue", "operatingIncome", "operatingCashFlow", "capitalExpenditures", "commonDividendsPaid", "dividendsPaid", "commonStockRepurchases", "acquisitionCashPayments"]);
+/** Days after a fiscal year end by which its annual report must be filed to count for that year. */
+export const HISTORY_FILING_WINDOW_DAYS = 125;
+export type LifecycleHistoryPoint = { end: string; asOf: string; status: LifecycleStatus; phase: LifecyclePhase | null; confidence: "high" | "low" | null; reason: string };
+
+/** The phase for each of the last four fiscal years, oldest first. Each year uses only facts filed
+ * within 125 days of its year end (`extract(asOf)` must drop anything filed later), so later
+ * restatements and later years never leak into an earlier point. */
+export function lifecyclePhaseHistory(extract: (asOf: Date) => History, current: History, identity: { sic?: string | null; entityType?: string | null } | null, now: Date): LifecycleHistoryPoint[] {
+  const ends = lifecycleYearsFromHistory(current, now).slice(0, 4).map(y => y.end);
+  return ends.map(end => {
+    const asOfMs = Math.min(now.getTime(), dayMs(end)! + HISTORY_FILING_WINDOW_DAYS * DAY), asOf = new Date(asOfMs);
+    const years = lifecycleYearsFromHistory(extract(asOf), asOf), day = asOf.toISOString().slice(0, 10);
+    if (!years.length || years[0].end !== end)
+      return { end, asOf: day, status: "unclear" as const, phase: null, confidence: null, reason: `No annual report for this year was filed within ${HISTORY_FILING_WINDOW_DAYS} days of the year end.` };
+    const r = classifyLifecycle({ years, sic: identity?.sic ?? null, entityType: identity?.entityType ?? null });
+    return { end, asOf: day, status: r.status, phase: r.phase, confidence: r.confidence, reason: r.reason };
+  }).reverse();
+}

@@ -5,6 +5,7 @@ import { createSecClient, isSecUserAgentConfigured } from "./client";
 import { calculateFinancialRatios, extractFinancialFactHistory, findSecTicker, normalizeCik, normalizeRecentFilings, type FinancialRatio } from "./normalize";
 import type { SecFinancialFact, SecFiling } from "./types";
 import { latestSecArchiveRows, type SecArchiveRows } from "./historical-archive";
+import { LIFECYCLE_METRICS, lifecyclePhaseHistory, type LifecycleHistoryPoint } from "./lifecycle-phase";
 import type { SecListingAssociation } from "./discovery-catalog";
 
 export type SecIssuerIdentity = { entityType:string; sic:string; sicDescription:string; listings:{symbol:string;exchange:string}[] };
@@ -19,7 +20,7 @@ export function readSecIssuerIdentity(submissions: import("./types").SecSubmissi
 
 export type SecResearchResult =
   | { status: "ok"; source: string; symbol: string; company: string; cik: string; retrievedAt: string;
-      facts: SecFinancialFact[]; history: Record<string, SecFinancialFact[]>; ratios: FinancialRatio[]; accountingQuality?: AccountingQualityEvidence; filings: SecFiling[]; events?: IssuerEventEvidence; ownership?: ShareCountEvidence; disclosures?: OwnershipDisclosureEvidence; identity?: SecIssuerIdentity; archive?: SecArchiveRows }
+      facts: SecFinancialFact[]; history: Record<string, SecFinancialFact[]>; ratios: FinancialRatio[]; accountingQuality?: AccountingQualityEvidence; filings: SecFiling[]; events?: IssuerEventEvidence; ownership?: ShareCountEvidence; disclosures?: OwnershipDisclosureEvidence; identity?: SecIssuerIdentity; lifecycleHistory?: LifecycleHistoryPoint[]; archive?: SecArchiveRows }
   | { status: "unavailable" | "error"; reason: string };
 
 const cachedSecFetch: typeof fetch = (input, init) => fetch(input, {
@@ -35,7 +36,7 @@ export async function getSecResearch(symbol: string): Promise<SecResearchResult>
     if (!issuer) return { status: "unavailable", reason: "Ticker is not present in the SEC company ticker file." };
     const cik = normalizeCik(issuer.cik_str);
     if (!cik) return { status: "error", reason: "SEC returned an invalid CIK." };
-    return await researchByCik(client,cik,issuer.ticker,issuer.title);
+    return await researchByCik(client,cik,issuer.ticker,issuer.title,false,true);
 
   } catch (error) {
     return { status: "error", reason: error instanceof Error ? error.message : "SEC data request failed." };
@@ -43,7 +44,7 @@ export async function getSecResearch(symbol: string): Promise<SecResearchResult>
 }
 
 
-async function researchByCik(client:ReturnType<typeof createSecClient>,cik:string,symbol:string,name:string,includeArchive=false):Promise<SecResearchResult>{
+async function researchByCik(client:ReturnType<typeof createSecClient>,cik:string,symbol:string,name:string,includeArchive=false,includePhaseHistory=false):Promise<SecResearchResult>{
   const [companyFacts, submissions] = await Promise.all([
       client.getCompanyFacts(cik), client.getSubmissions(cik),
     ]);
@@ -66,6 +67,8 @@ async function researchByCik(client:ReturnType<typeof createSecClient>,cik:strin
       disclosures: normalizeOwnershipDisclosures(submissions, cik, retrievedAt, now),
       identity: readSecIssuerIdentity(submissions),
       ...(includeArchive ? { archive: latestSecArchiveRows(cik, companyFacts, submissions, now) } : {}),
+      // Each past year's phase from only the facts filed by then (as filed, before later restatements).
+      ...(includePhaseHistory ? { lifecycleHistory: lifecyclePhaseHistory(asOf => extractFinancialFactHistory(companyFacts, 40, asOf, {}, LIFECYCLE_METRICS), history, readSecIssuerIdentity(submissions) ?? null, now) } : {}),
     };
 }
 

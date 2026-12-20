@@ -36,6 +36,16 @@ describe("LifecyclePhaseCard", () => {
     expect(html).toContain("Price to earnings");
     expect(html).toContain("No dated share price.");
   });
+  it("draws the phase history trail oldest to newest", () => {
+    const trail = [
+      { end: "2022-12-31", asOf: "2023-05-05", status: "labelled" as const, phase: "hyper-growth" as const, confidence: "high" as const, reason: "" },
+      { end: "2023-12-31", asOf: "2024-05-04", status: "unclear" as const, phase: null, confidence: null, reason: "late" },
+      { end: "2024-12-31", asOf: "2025-05-05", status: "labelled" as const, phase: "operating-leverage" as const, confidence: "high" as const, reason: "" },
+    ];
+    const html = renderToStaticMarkup(<LifecyclePhaseCard history={{}} sic="3570" entityType="operating" symbol="T" name="T Co" trail={trail} />);
+    expect(html).toContain("Phase over the last 3 years");
+    expect(html).toContain("FY2022: Hyper growth → FY2023: unclear → FY2024: Operating leverage");
+  });
   it("says Not labelled for a bank", () => {
     expect(renderToStaticMarkup(<LifecyclePhaseCard history={{}} sic="6022" entityType="operating" symbol="BANK" name="Bank Co" />)).toContain("not placed on the lifecycle chart");
   });
