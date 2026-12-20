@@ -55,19 +55,32 @@ export function businessFundamentals(history: History, retrievedAt: string) {
  const balanceEnd = [debt[0]?.end, current[0]?.end, noncurrent[0]?.end, cash[0]?.end, instant("totalAssets")[0]?.end, instant("shortTermBorrowings")[0]?.end]
   .filter(Boolean).sort().at(-1) ?? null;
  const atBalance = (rows: SecFinancialFact[]) => recentUnambiguous(rows.filter(f => f.end === balanceEnd));
- const reported = atBalance(debt), short = atBalance(current), long = atBalance(noncurrent), cashBalance = atBalance(cash);
- const matches = short && long && short.filed === long.filed && short.accession === long.accession && (
-  (short.tag === "LongTermDebtCurrent" && long.tag === "LongTermDebtNoncurrent") ||
-  (short.tag === "LongTermDebtAndFinanceLeaseObligationsCurrent" && long.tag === "LongTermDebtAndFinanceLeaseObligationsNoncurrent")
- );
- const matchedAmount = matches && short && long ? finite(short.value + long.value) : null;
- const label = reported ? "Reported debt and lease obligations" : matchedAmount !== null
-  ? short?.tag === "LongTermDebtCurrent" ? "Reported long-term debt" : "Reported long-term debt and lease obligations"
-  : "Reported debt";
+ const reported = atBalance(debt), cashBalance = atBalance(cash);
+ // One filing can give the same balance more than one tag. Keep the matching
+ // family without treating equal aliases as a conflict or summing them twice.
+ const componentAt = (rows: SecFinancialFact[], tag: string) => {
+  const latest = rows.find(f => f.end === balanceEnd);
+  if (!latest) return undefined;
+  const sameDate = rows.filter(f => f.end === balanceEnd && f.filed === latest.filed);
+  if (sameDate.some(f => f.value !== latest.value)) return undefined;
+  return recentUnambiguous(sameDate.filter(f => f.tag === tag));
+ };
+ const matchingFamilies = [
+  ["LongTermDebtCurrent", "LongTermDebtNoncurrent", "Reported long-term debt"],
+  ["LongTermDebtAndFinanceLeaseObligationsCurrent", "LongTermDebtAndFinanceLeaseObligationsNoncurrent", "Reported long-term debt and lease obligations"],
+ ] as const;
+ const pair = matchingFamilies.flatMap(([currentTag, noncurrentTag, label]) => {
+  const short = componentAt(current, currentTag), long = componentAt(noncurrent, noncurrentTag);
+  if (!short || !long || short.filed !== long.filed || short.accession !== long.accession ||
+      short.sourceUrl !== long.sourceUrl || !short.sourceUrl.includes("/Archives/edgar/data/")) return [];
+  const amount = finite(short.value + long.value);
+  return amount === null ? [] : [{ short, long, amount, label }];
+ })[0];
+ const label = reported ? "Reported debt and lease obligations" : pair?.label ?? "Reported debt";
  return {
   revenue: { amount: revenue?.value ?? null, growth, end: annualEnd, comparisonEnd: growth === null ? null : previous?.end ?? null, ...provenance([revenue, growth === null ? undefined : previous]) },
   cash: { operating: operating?.value ?? null, free, end: annualEnd, ...provenance([operating, free === null ? undefined : spend]) },
-  debt: { amount: reported?.value ?? matchedAmount, cash: cashBalance?.value ?? null, label, end: balanceEnd,
-   ...provenance(reported ? [reported, cashBalance] : matchedAmount !== null ? [short, long, cashBalance] : [cashBalance]) },
+  debt: { amount: reported?.value ?? pair?.amount ?? null, cash: cashBalance?.value ?? null, label, end: balanceEnd,
+   ...provenance(reported ? [reported, cashBalance] : pair ? [pair.short, pair.long, cashBalance] : [cashBalance]) },
  };
 }
