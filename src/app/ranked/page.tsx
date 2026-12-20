@@ -43,7 +43,6 @@ function strengths(r:{signals:Record<string,number>}){
 }
 const compared=(r:QualityListRow&{position:number}):CompareStock=>({symbol:r.symbol,name:shortCompanyName(r.name),kind:businessKind(r.symbol,r.industry),industry:rankedIndustryLabel(r.industry),position:r.position,score:r.score,price:r.price,change:r.change,
  growth:r.raw?.revenue_growth??null,pe:r.raw?.pe??null,trend:r.raw?.trend_12_1??null,parts:parts.map(([key,label,color])=>({label,color,value:known(r,key)}))});
-const monthName=(iso:string)=>new Date(iso+"T12:00:00Z").toLocaleDateString("en-GB",{month:"long",timeZone:"UTC"});
 const nth=(n:number)=>n+(n%100>10&&n%100<14?"th":({1:"st",2:"nd",3:"rd"} as Record<number,string>)[n%10]??"th");
 export default async function RankedPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
  const raw=await searchParams;
@@ -93,7 +92,7 @@ export default async function RankedPage({searchParams}:{searchParams:Promise<Re
  const selected=data?.selectedTop?new Set(data.selectedTop):null;
  const podiumRows=defaultView&&view?(selected?view.rows.filter(r=>selected.has(r.symbol)):view.rows).slice(0,3):[];
  const podium=podiumRows.length?podiumRows:null;
- const changes=defaultView&&data?.selectedTop?topChanges(data.rows,data.previousTop?.symbols,20,data.selectedTop):null;
+ const changes=defaultView&&data?topChanges(data.rows,data.previousTop?.symbols,20,data.selectedTop):null;
  const sized=!!data?.rows.some(r=>r.listed===false),guarded=!!data?.rows.some(r=>r.belowAverage===true),listedCount=data?data.rows.filter(r=>r.listed!==false).length:0;
  return <div className="rk-page">
   <header className="d-between" style={{alignItems:"center"}}>
@@ -103,10 +102,10 @@ export default async function RankedPage({searchParams}:{searchParams:Promise<Re
   {podium&&<ol className="rk-podium" aria-label="Top three">{podium.map(r=><li key={r.symbol} data-kind={businessKind(r.symbol,r.industry)} data-place={r.position}><Link prefetch={false} href={"/stocks/"+encodeURIComponent(r.symbol)+"#quality-rank"}>
    <span className="rk-podium-top"><b>{shortCompanyName(r.name)}</b><i>{["1st","2nd","3rd"][r.position-1]}</i><small>{strengths(r)}</small></span>
    <span className="rk-podium-score"><strong>{r.score}</strong> of 100</span></Link></li>)}</ol>}
-  {data&&!selected&&defaultView&&<p className="d-note">This is the earlier monthly ranking. The verified top selection and its monthly changes will appear after the next ranking is published.</p>}
+  {data&&!selected&&defaultView&&<p className="d-note">This is the earlier monthly ranking, dated {day(data.asof)}. The new rules use the full score before rounding and select at most three companies per industry. They take effect when the next monthly ranking is published.</p>}
   {selected&&selected.size<20&&defaultView&&<p className="d-note">The top selection has {selected.size} of 20 companies. {20-selected.size} slots are unfilled under the industry rules. The full browse list is below.</p>}
-  {changes&&data?.previousTop&&<section className="rk-changes" aria-labelledby="rk-changes-title"><div className="d-between"><h2 id="rk-changes-title" className="d-h2">What changed in the top 20</h2><span className="d-note">Since the {monthName(data.previousTop.asof)} ranking</span></div>
-   {([["good","New in the top 20",changes.entered],["health","Dropped out",changes.left]] as const).map(([kind,title,list])=><div key={title} data-kind={kind}><h3>{title}<span>{list.length}</span></h3>{list.length?<ul>{list.map(c=><li key={c.symbol}><Link prefetch={false} href={"/stocks/"+encodeURIComponent(c.symbol)+"#quality-rank"}><CompanyLogo symbol={c.symbol} size={32}/><span><b>{shortCompanyName(c.name)}</b><small>{c.position?(kind==="good"?nth(c.position):"Now "+nth(c.position)):"No longer ranked"}</small></span></Link></li>)}</ul>:<p>No one this month.</p>}</div>)}
+  {changes&&data?.previousTop&&<section className="rk-changes" aria-labelledby="rk-changes-title"><div className="d-between"><h2 id="rk-changes-title" className="d-h2">{selected?"What changed in the top 20":"Historical top 20 changes"}</h2><span className="d-note">{day(data.previousTop.asof)} to {day(data.asof)}. {selected?"Both months use the same industry cap and ranking rules.":"Earlier ranking rules."}</span></div>
+   {([["good","New in the top 20",changes.entered],["health","Dropped out",changes.left]] as const).map(([kind,title,list])=><div key={title} data-kind={kind}><h3>{title}<span>{list.length}</span></h3>{list.length?<ul>{list.map(c=><li key={c.symbol}><Link prefetch={false} href={"/stocks/"+encodeURIComponent(c.symbol)+"#quality-rank"}><CompanyLogo symbol={c.symbol} size={32}/><span><b>{shortCompanyName(c.name)}</b><small>{c.position?(kind==="good"?nth(c.position):(selected?"Browse rank ":"Now ")+nth(c.position)):"No longer ranked"}</small></span></Link></li>)}</ul>:<p>No one this month.</p>}</div>)}
   </section>}
   <div className="d-between" style={{alignItems:"center"}}><h2 className="d-h2">{podium?"The full list":"Companies"}</h2><ul className="d-legend" aria-label="What the colored bars mean">{parts.map(([key,label,color])=><li key={key}><i style={{background:color}}/>{label}</li>)}</ul></div>
   <RankedControls query={q} industries={view?.industries??[]}/>

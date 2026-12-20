@@ -26,6 +26,13 @@ it("renders only genuine top selections and still lets the reader browse the ove
  expect(podium).toContain("/stocks/ZZZ");
  expect(podium).not.toContain("/stocks/AAA");
  expect(html).toContain("19 slots are unfilled");
+ const changes=html.split('aria-labelledby="rk-changes-title"')[1].split("</section>")[0];
+ expect(changes).toContain("What changed in the top 20");
+ expect(changes).toContain("Both months use the same industry cap");
+ expect(changes).toContain("/stocks/ZZZ");
+ expect(changes).toContain("/stocks/BBB");
+ expect(changes).not.toContain("/stocks/AAA");
+ expect(changes).toContain("Browse rank 3rd");
  const table=html.split("<tbody>")[1].split("</tbody>")[0];
  expect(table.indexOf("/stocks/ZZZ")).toBeLessThan(table.indexOf("/stocks/AAA"));
  expect(table).toContain("/stocks/BBB");
@@ -42,7 +49,7 @@ it("renders Strong and rising in the worker's exact order despite rounded ties",
  expect(html.indexOf("/stocks/ZZZ")).toBeLessThan(html.indexOf("/stocks/AAA"));
 });
 
-it("keeps a legacy ranking browseable without implying it has a verified capped selection",async()=>{
+it("keeps legacy monthly changes visible and labels them as historical",async()=>{
  const row={score:80,industry:"Retail",signals:{},cap:2e9};
  const file:EwomFile={version:2,asof:"2026-11-30",month:"2026-11",generatedAt:"",stocks:2,tier:"",test:{},signalLabels:{},forward:{},
   previousTop:{month:"2026-10",asof:"2026-10-30",symbols:["AAA"]},order:["ZZZ"],rows:{AAA:row,ZZZ:row}};
@@ -50,6 +57,11 @@ it("keeps a legacy ranking browseable without implying it has a verified capped 
  const html=renderToStaticMarkup(await RankedPage({searchParams:Promise.resolve({view:"companies"})}));
  expect(html).toContain("earlier monthly ranking");
  expect(html).not.toContain("The top selection has at most");
+ const changes=html.split('aria-labelledby="rk-changes-title"')[1].split("</section>")[0];
+ expect(changes).toContain("Historical top 20 changes");
+ expect(changes).toContain("Earlier ranking rules");
+ expect(changes).toContain("/stocks/ZZZ");
+ expect(changes).toContain("/stocks/AAA");
  expect(html).not.toContain("What changed in the top 20");
  expect(html).toContain("/stocks/ZZZ");
 });
