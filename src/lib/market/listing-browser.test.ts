@@ -47,3 +47,11 @@ describe("rows that fit the screen",()=>{
     expect(viewWindow(2,20)).toEqual({first:1,offset:20,spills:true});
   });
 });
+
+it("puts the exact ticker first, then tickers starting with it, whatever the sort column",()=>{
+ const r=(symbol:string,volume:number)=>({symbol,name:symbol+" Holdings",exchange:"N",session:{date:"d",close:1,change:0,volume,relativeVolume:null}});
+ const rows=[r("TSMX",724170),r("SMX",132310),r("SMXT",34190),r("USMX",65)];
+ expect(pageSorted(rows,"smx",1).rows.map(x=>x.symbol)).toEqual(["SMX","SMXT","TSMX","USMX"]);
+ expect(pageSorted(rows,"SMX",1,parseListingSort("volume","asc")).rows.map(x=>x.symbol)).toEqual(["SMX","SMXT","USMX","TSMX"]);
+ expect(pageSorted(rows,"",1).rows.map(x=>x.symbol)).toEqual(["TSMX","SMX","SMXT","USMX"]);
+});
