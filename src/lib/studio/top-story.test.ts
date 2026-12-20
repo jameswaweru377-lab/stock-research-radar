@@ -20,10 +20,11 @@ describe("combined story ranking",()=>{
   expect(pickCombinedTopStory([a],f("Fed cuts interest rates","2026-12-16T06:00:00Z"),["AAA"],now)).toMatchObject({story:null,marketStory:{provider:"Finnhub",older:false}});
   expect(pickCombinedTopStory([a],f("Market roundup","2026-12-16T06:00:00Z"),["AAA"],now)).toMatchObject({story:{symbol:"AAA"},marketStory:null});
  });
- it("uses ordinary current news before older important news and marks older fallback",()=>{
+ it("skips ordinary current news and marks a qualifying older fallback",()=>{
   const a=n({headline:"AAA opens new office",material:false,category:"other",url:"https://example.com/a"});
   const older=f("Fed cuts rates","2026-12-14T08:00:00Z");
-  expect(pickCombinedTopStory([a],older,[],now)).toMatchObject({story:null,marketStory:{provider:"Alpaca",older:false}});
+  expect(pickCombinedTopStory([a],older,[],now)).toMatchObject({story:null,marketStory:{provider:"Finnhub",older:true}});
+  expect(pickCombinedTopStory([a],undefined,[],now)).toEqual({story:null,marketStory:null});
   expect(pickCombinedTopStory([],older,[],now)).toMatchObject({marketStory:{older:true,provider:"Finnhub"}});
  });
  it("does not display unconfirmed ticker associations, future dates, expired or invalid links",()=>{
@@ -31,5 +32,43 @@ describe("combined story ranking",()=>{
   expect(pickCombinedTopStory([a],f("Old news","2026-12-08T08:00:00Z"),[],now)).toEqual({story:null,marketStory:null});
   expect(pickCombinedTopStory([],f("Tomorrow","2026-12-17T08:00:00Z"),[],now)).toEqual({story:null,marketStory:null});
   expect(pickCombinedTopStory([],f("Bad link","2026-12-16T06:00:00Z","javascript:alert(1)"),[],now)).toEqual({story:null,marketStory:null});
+ });
+});
+
+describe("Today headline relevance",()=>{
+ const recent="2026-12-16T07:00:00Z";
+ const story=n({headline:"AAA raises full-year earnings guidance",url:"https://example.com/a"});
+ it.each([
+  "Yemen's Houthis threaten Saudi ports after Ras Isa operation - Reuters",
+  "Nvidia opens new office",
+  "JPMorgan Chase schedules fourth-quarter earnings call",
+  "Best stocks to buy before the Fed meeting",
+  "Fed could cut rates next year",
+  "Stock market outlook for next week",
+  "Nvidia earnings preview: analysts expect revenue to rise",
+  "Company announces earnings release date",
+ ])("rejects low-relevance or speculative headlines: %s",headline=>{
+  expect(pickCombinedTopStory([],f(headline,recent),[],now)).toEqual({story:null,marketStory:null});
+  expect(pickCombinedTopStory([story],f(headline,recent),["AAA"],now)).toMatchObject({story:{symbol:"AAA"},marketStory:null});
+ });
+ it.each([
+  "Fed cuts interest rates",
+  "US inflation falls to 2.1%",
+  "Nvidia raises quarterly revenue guidance",
+  "US imposes new tariffs on chip imports",
+  "Nvidia wins $2 billion supply contract",
+  "Oil prices surge after disruptions in the Red Sea",
+  "Oil exports halted after port closure",
+  "S&P 500 falls 2% as Treasury yields rise",
+ ])("accepts a concrete event from Finnhub: %s",headline=>{
+  expect(pickCombinedTopStory([],f(headline,recent),[],now)).toMatchObject({story:null,marketStory:{headline,provider:"Finnhub",older:false}});
+ });
+ it("prefers a concrete current event over an older event, and importance over recency within the current window",()=>{
+  const recentMarket=f("S&P 500 falls 2%",recent);
+  expect(pickCombinedTopStory([story],recentMarket,[],now)).toMatchObject({story:{symbol:"AAA"}});
+  expect(pickCombinedTopStory([n({headline:"AAA reports earnings",publishedAt:"2026-12-14T08:00:00Z",url:"https://example.com/a"})],recentMarket,[],now)).toMatchObject({marketStory:{headline:"S&P 500 falls 2%",older:false}});
+ });
+ it("does not show a material article with no usable link or a routine Alpaca earnings notice",()=>{
+  expect(pickCombinedTopStory([n({headline:"AAA reports earnings"}),n({headline:"AAA schedules earnings call",url:"https://example.com/a"})],undefined,[],now)).toEqual({story:null,marketStory:null});
  });
 });
