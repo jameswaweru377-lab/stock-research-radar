@@ -19,10 +19,6 @@ export function useServerNotifications(page=0){
  },[refresh]);
  return {state,refresh};
 }
-export function NotificationBadge(){
- const {state}=useServerNotifications();
- return state&&state.unread>0?<span aria-label={state.unread+" unread"} style={{position:"absolute",top:0,right:0,minWidth:16,height:16,borderRadius:12,background:"#dc2626",color:"white",fontSize:10,textAlign:"center",lineHeight:"16px"}}>{state.unread>99?"99+":state.unread}</span>:null;
-}
 /** Mark one server notification (or all of them) read. */
 export async function markServerNotifications(id?:string){
  const r=await fetch("/api/account/notifications",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(id?{action:"read",id}:{action:"read-all"})});

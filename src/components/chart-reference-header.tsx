@@ -6,7 +6,7 @@ import {ChartSymbolSearch,chartCompanyName} from "./chart-symbol-panel";
 import {CompanyLogo} from "./company-logo";
 import {WatchlistButton} from "./watchlist-button";
 import {AccountProfile} from "./account-profile";
-import {NotificationBadge} from "./server-notification-inbox";
+import { NotificationBadge } from "./notification-badge";
 import {chartPrice,chartChange} from "../lib/market/chart-viewport";
 import type {ChartBar} from "../lib/market/chart-intervals";
 import type {DisplayQuote} from "../lib/market/display-quote";
