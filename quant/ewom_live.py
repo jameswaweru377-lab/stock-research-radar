@@ -8,6 +8,7 @@ Forward check: every month-end from Dec 2025, point in time, next-month returns.
 Env: SEC_USER_AGENT, ALPACA_API_KEY, ALPACA_API_SECRET. Writes ewom-latest.json to --out.
 """
 import argparse
+from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
 import json
 from multiprocessing import Pool
@@ -108,10 +109,25 @@ def forward_check(results):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cache", required=True)
-    parser.add_argument("--out", required=True)
+    parser.add_argument("--cache")
+    parser.add_argument("--out")
+    parser.add_argument("--repair-only", type=Path, metavar="VERIFIED_ARCHIVE")
+    parser.add_argument("--repair-out", type=Path, metavar="NEW_REPORT")
+    parser.add_argument("--legacy-report", type=Path)
+    parser.add_argument("--legacy-crosswalk", type=Path)
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 2)
     args = parser.parse_args()
+    if args.repair_only:
+        from .ranked_repair import write_report
+        if (not args.repair_out or args.out or args.cache or
+                args.repair_out.name.lower() in ("ewom-latest.json", "latest.json") or
+                bool(args.legacy_report) != bool(args.legacy_crosswalk)):
+            parser.error("repair mode requires a new --repair-out, optional paired legacy inputs, and no live options")
+        write_report(args.repair_only, args.repair_out,
+                     legacy_report=args.legacy_report, legacy_crosswalk=args.legacy_crosswalk)
+        return
+    if not args.cache or not args.out or args.repair_out or args.legacy_report or args.legacy_crosswalk:
+        parser.error("legacy mode requires --cache and --out; comparison options require --repair-only")
     agent = os.environ.get("SEC_USER_AGENT", "")
     key, secret = os.environ.get("ALPACA_API_KEY", ""), os.environ.get("ALPACA_API_SECRET", "")
     if "@" not in agent or not key or not secret:
