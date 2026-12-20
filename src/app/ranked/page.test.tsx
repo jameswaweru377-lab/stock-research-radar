@@ -75,7 +75,7 @@ it("shows the unavailable return and explains why combined returns are withheld"
 });
 
 it("explains available Ranked score parts and links straight to the company's Financials",async()=>{
- const row={score:97.5,industry:"Electronics",cap:5e9,signals:{profitability:0.94,growth:0.32,value:0.82,trend:0.64}};
+ const row={score:97.5,industry:"Electronics",cap:5e9,signals:{profitability:0.96,value:0.87,trend:0.97,shares:0.88},raw:{pe:7.2,trend_12_1:1.18,revenue_growth:null,op_margin_on_assets:0.12}};
  const file:EwomFile={version:2,asof:"2026-11-30",month:"2026-11",generatedAt:"",stocks:1,tier:"",test:{},signalLabels:{},forward:{},
   order:["NVDA"],selectedTop:["NVDA"],scoreOrder:["NVDA"],rows:{NVDA:row}};
  vi.mocked(readQualityList).mockResolvedValue(ewomList(file,null));
@@ -84,9 +84,11 @@ it("explains available Ranked score parts and links straight to the company's Fi
  expect(table).toContain("Why it ranks here: NVDA");
  expect(table).toContain("rk-why-compact");
  expect(table).toContain("rk-why-wide");
- expect(table).toContain("Strongest score part: profit relative to assets.");
- expect(table).toContain("Weaker score part: revenue growth.");
- expect(table).toContain("4 of 5 score parts available");
+ expect(table).toContain("Its share price rose 118% over the 11 months before the ranking month, after adjusting for dividends and splits.");
+ expect(table).toContain("The business earned more from its assets than most companies in the comparison.");
+ expect(table).toContain("At the ranking date, its share price was 7.2 times its annual earnings per share.");
+ expect(table).not.toContain("What held it back");
+ expect(table).toContain("Sales growth was not available for this ranking.");
  expect(table).toContain('href="/stocks/NVDA?tab=financials#company-research"');
  expect(table).toContain(">97.5</span>");
 });
@@ -98,7 +100,21 @@ it("does not invent a weakness for tied or missing score parts",async()=>{
  vi.mocked(readQualityList).mockResolvedValue(ewomList(file,null));
  const html=renderToStaticMarkup(await RankedPage({searchParams:Promise.resolve({view:"companies"})}));
  const table=html.split("<tbody>")[1].split("</tbody>")[0];
- expect(table).toContain("Available score parts are tied.");
- expect(table).toContain("Score breakdown unavailable for this snapshot.");
+ expect(table).toContain("None of the available measures stood out as especially strong or weak.");
+ expect(table).toContain("There is not enough data to explain this ranking.");
  expect(table).not.toContain("Weaker score part:");
+});
+
+it("describes different evidence without treating a missing sales figure as a decline",async()=>{
+ const raw={pe:30,trend_12_1:-0.2,revenue_growth:0.23,op_margin_on_assets:null};
+ const row={score:68,industry:"Retail",cap:7e9,signals:{profitability:0.41,value:0.55,growth:0.94,trend:0.19,shares:0.51},raw};
+ const file:EwomFile={version:2,asof:"2026-11-30",month:"2026-11",generatedAt:"",stocks:1,tier:"",test:{},signalLabels:{},forward:{},
+  order:["GRO"],selectedTop:["GRO"],scoreOrder:["GRO"],rows:{GRO:row}};
+ vi.mocked(readQualityList).mockResolvedValue(ewomList(file,null));
+ const html=renderToStaticMarkup(await RankedPage({searchParams:Promise.resolve({view:"companies"})}));
+ const table=html.split("<tbody>")[1].split("</tbody>")[0];
+ expect(table).toContain("Sales grew 23% compared with the previous 12 months.");
+ expect(table).toContain("What held it back");
+ expect(table).toContain("Its share price fell 20% over the 11 months before the ranking month, after adjusting for dividends and splits.");
+ expect(table).not.toContain("Sales growth was not available");
 });
