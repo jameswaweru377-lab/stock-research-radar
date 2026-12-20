@@ -6,7 +6,7 @@ import type { CompanyHeadline, CompanyNewsResult } from "../lib/studio/company-n
 
 const story=(overrides:Partial<CompanyHeadline>={}):CompanyHeadline=>({
  headline:"Latest company update",publisher:"Example Wire",publishedAt:"2026-12-19T21:01:00Z",
- url:"https://example.com/news",providers:["Finnhub"],review:false,unconfirmed:false,...overrides,
+ priority:"high",eventLabel:"Financial results or outlook",url:"https://example.com/news",providers:["Finnhub"],review:false,unconfirmed:false,...overrides,
 });
 const result=(items:CompanyHeadline[],overrides:Partial<CompanyNewsResult>={}):CompanyNewsResult=>({
  symbol:"SNDK",items,alpaca:{status:"ok",retrievedAt:null},finnhub:{status:"ok",retrievedAt:null},...overrides,
@@ -22,7 +22,8 @@ describe("company news card",()=>{
   ]));
   expect(html.match(/class="company-news-list"/g)).toHaveLength(1);
   expect(html.match(/class="company-news-day"/g)).toHaveLength(2);
-  expect(html.match(/data-latest="true"/g)).toHaveLength(1);
+  expect(html.match(/data-priority="high"/g)).toHaveLength(3);
+  expect(html).toContain("High potential impact");
   expect(html).toContain("20 December 2026");
   expect(html).toContain("19 December 2026");
   expect(html).toContain("00:01 EAT");
