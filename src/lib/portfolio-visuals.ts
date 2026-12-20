@@ -41,3 +41,14 @@ export function portfolioHeatmapWeights(rows:readonly Holding[],marketBps?:Reado
     return {id,row,accounts,weight:Math.max(floor,Math.abs(value??0)),tone};
   }).sort((a,b)=>b.weight-a.weight || Number(a.tone==="unknown")-Number(b.tone==="unknown"));
 }
+
+/** Compact label only; keep the full imported decimal for all calculations and edits. */
+export function formatHoldingShares(shares:string|null) {
+ if(shares===null)return "Unknown";
+ const [whole,fraction=""]=shares.split(".");
+ let hundredths=BigInt(whole||"0")*100n+BigInt(fraction.padEnd(2,"0").slice(0,2));
+ if(fraction.length>2 && fraction[2]>="5")hundredths+=1n;
+ if(hundredths===0n&&/[1-9]/.test(shares))return "<0.01";
+ const tail=String(hundredths%100n).padStart(2,"0").replace(/0+$/,"");
+ return (hundredths/100n).toLocaleString("en-US")+(tail?"."+tail:"");
+}

@@ -1,9 +1,0 @@
-.card { display:grid; gap:.7rem; background:var(--panel); color:var(--ink); border:1px solid var(--line); }
-.card :is(h2,p) { margin:0; }
-.scroll { max-height:20rem; overflow:auto; overscroll-behavior:contain; }
-.table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
-.table :is(th,td) { text-align:right; padding:.45rem .25rem; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
-.table th:first-child { text-align:left; }
-.table thead { position:sticky; top:0; background:var(--panel); }
-.table small { display:block; color:var(--sub); font-weight:400; }
-@media (max-width:520px) { .table { font-size:.75rem; } }

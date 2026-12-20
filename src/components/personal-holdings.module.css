@@ -89,3 +89,12 @@
 .currencySwitch button { padding:.45rem .65rem; color:#13202b; border:0; border-radius:999px; background:transparent; font-weight:700; }
 .currencySwitch button[aria-pressed="true"] { background:#13202b; color:white; }
 @media(max-width:650px) { .currencySwitch { position:static; } }
+
+/* Keep price columns reachable by swiping rather than wrapping the numbers. */
+.groups .table { table-layout:auto; width:max-content; min-width:100%; font-size:.82rem; }
+.groups .table :is(th,td) { white-space:nowrap; overflow-wrap:normal; padding:.42rem .55rem; }
+.groups .table th:first-child { width:auto; }
+.holdingName > :last-child { display:block; min-width:0; max-width:9.5rem; overflow:hidden; text-overflow:ellipsis; }
+.groups .holdingMark { display:grid; }
+.groups abbr { text-decoration:none; }
+.tableScroll { overscroll-behavior-inline:auto; }

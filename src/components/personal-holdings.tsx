@@ -3,11 +3,12 @@ import Link from "next/link";
 import {PageCover} from "./page-cover";
 import {PortfolioCurrencyProvider,usePortfolioCurrency} from "./portfolio-currency";
 import {PortfolioHeatmap} from "./portfolio-heatmap";
-import {formatHoldingMoney} from "@/lib/portfolio-visuals";
+import {formatHoldingMoney,formatHoldingShares} from "@/lib/portfolio-visuals";
 import {useEffect, useRef, useState, useSyncExternalStore, type FormEvent} from "react";
 import {applyAppChanges, applyShareCorrections, date, estimateSnapshotChange, estimateStartingCents, maxImportLength, parseRows, putSnapshot, readHistory, toDraft, withTotals, type Holding, type Snapshot} from "@/lib/personal-holdings";
 import styles from "./personal-holdings.module.css";
-import {PortfolioDelayedPrices,usePortfolioDelayedReading} from "./portfolio-delayed-prices";
+import {usePortfolioDelayedReading} from "./portfolio-delayed-prices";
+import {PortfolioSnowflake} from "./portfolio-snowflake";
 
 const updateEvent = "radar-holdings-saved";
 
@@ -50,13 +51,14 @@ function GroupedHoldings({rows,scroll=false}: {rows: readonly Holding[]; scroll?
       <p className="d-note">{totals.total === null ? money(totals.known) + " known · " + totals.missing + " missing" : money(totals.total)}</p>
       <div className={scroll ? styles.tableScroll : undefined} role={scroll ? "region" : undefined} aria-label={scroll ? group[0].account + " holdings" : undefined} tabIndex={scroll ? 0 : undefined}>
       <table className={styles.table}>
-        <thead><tr><th scope="col">Holding</th><th scope="col">Shares</th><th scope="col">Est. bought value</th><th scope="col">Current value</th><th scope="col">App change</th></tr></thead>
+        <thead><tr><th scope="col">Holding</th><th scope="col">Shares</th><th scope="col">Change</th><th scope="col" aria-label="Estimated bought value"><abbr title="Estimated bought value">B. value</abbr></th><th scope="col" aria-label="Current recorded value"><abbr title="Current recorded value">C. value</abbr></th></tr></thead>
         <tbody>{group.map(row => {const start = estimateStartingCents(row); return <tr key={row.label}>
-          <th scope="row"><span className={styles.holdingName}><span className={styles.holdingMark} aria-hidden="true">{Array.from(row.label).slice(0,2).join("").toUpperCase()}</span><span>{row.label}</span></span></th>
-          <td>{row.shares ?? "Unknown"}</td><td>{start === null ? <span aria-label="Cannot estimate">—</span> : money(start)}</td><td>{row.valueCents === null ? "Unknown" : money(row.valueCents)}</td>
+          <th scope="row"><span className={styles.holdingName}><span className={styles.holdingMark} aria-hidden="true">{Array.from(row.label).slice(0,2).join("").toUpperCase()}</span><span title={row.label}>{row.label}</span></span></th>
+          <td title={row.shares??undefined}>{formatHoldingShares(row.shares)}</td>
           <td className={styles.change} data-tone={row.appChangeBps === undefined || row.appChangeBps === 0 ? undefined : row.appChangeBps > 0 ? "up" : "down"}>
             {row.appChangeBps === undefined ? <span aria-label="Not reported">—</span> : appPercent.format(row.appChangeBps / 10_000)}
           </td>
+          <td>{start === null ? <span aria-label="Cannot estimate">—</span> : money(start)}</td><td>{row.valueCents === null ? "Unknown" : money(row.valueCents)}</td>
         </tr>;})}</tbody>
       </table>
       </div>
@@ -256,7 +258,7 @@ function PersonalHoldingsView({scope}: {scope:string}) {
         </section>
         <AccountMix rows={latest?.rows ?? []}/>
       </div>
-      {latest && <PortfolioDelayedPrices rows={latest.rows} reading={delayed}/>}
+      {latest && <PortfolioSnowflake snapshot={latest}/>}
       {latest && <PortfolioHeatmap snapshot={latest} delayed={delayed.result}/>}
       {latest && <section className={"d-block " + styles.card}>
         <div className={styles.sectionHead}><span className={styles.eyebrow}>Latest snapshot · <time dateTime={latest.day}>{latest.day}</time></span><h2 className="d-h2">What you hold</h2></div>

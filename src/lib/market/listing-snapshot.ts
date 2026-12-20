@@ -10,7 +10,7 @@ export type SnapshotScreen=SnapshotMeta & {fundamentalsSource?:string;fundamenta
 /** Lightweight issuer identity and completed quote from the same published generation. */
 export type SnapshotSymbolRow=MarketListing & {cik?:string;monthReturn?:number|null};
 /** peerBasis says how peers were picked: same SEC industry code, or the broad sector when too few share it. */
-export type SnapshotLookup=SnapshotMeta & {lookupVersion:2;rows:SnapshotSymbolRow[];peers?:SnapshotSymbolRow[];peerBasis?:"industry"|"sector";peerIndustry?:string};
+export type SnapshotLookup=SnapshotMeta & {lookupVersion:2;rows:SnapshotSymbolRow[];peers?:SnapshotSymbolRow[];peerBasis?:"industry"|"sector";peerIndustry?:string;portfolioEvidence?:import("../portfolio-snowflake").SnowflakeEvidence};
 
 /** Classified ETFs only; no corporate quality score. */
 export type EtfSnapshotPage=SnapshotPage & {etfVersion:1;etfTotal:number;/** Leveraged, inverse or barely traded funds left out; absent when all are shown. */etfHidden?:number};

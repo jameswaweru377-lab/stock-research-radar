@@ -22,6 +22,8 @@ export type SecFundamentals={
  /** Another ticker of the same SEC filer is listed first, usually because this one is a preferred share,
   * a note or a second class. Its price does not go with the filer's common shares, so price-based figures stay blank. */
  otherClass?:boolean;
+ /** SEC filer identity at the time the frames were assembled. */
+ cik?:string;
 };
 export type SecFundamentalsFile={version:1;fetchedAt:string;fiscalYear:string;balanceSheet:string;source:string;byTicker:Record<string,SecFundamentals>;
  /** Calendar quarter of the quarter figures, such as CY2026Q3; absent when SEC had too few filers. */
@@ -102,7 +104,7 @@ export function buildFundamentals(tickers:Record<string,number>,frames:Fundament
     dividendsPaid:[0,1,2].map(div),buybacks:[0,1,2].map(i=>at(l.buybacks,i)),acquisitions:[0,1,2].map(i=>at(l.acquisitions,i))};
    if(Object.values(years).some(list=>list.some(v=>v!==null)))row.years=years;
   }
-  if(Object.values(row).some(v=>v!==null&&v!==undefined)){if(otherClass)row.otherClass=true;out[ticker]=row;}
+  if(Object.values(row).some(v=>v!==null&&v!==undefined)){if(otherClass)row.otherClass=true;row.cik=String(cik).padStart(10,"0");out[ticker]=row;}
  }
  return out;
 }

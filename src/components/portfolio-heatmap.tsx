@@ -21,10 +21,10 @@ export function PortfolioHeatmap({snapshot,delayed}: {snapshot:Snapshot;delayed:
   const wide = treemap(weights,{x:0,y:0,w:1344,h:580});
   const tall = treemap(weights,{x:0,y:0,w:358,h:1100});
   return <section className={"d-block " + styles.panel}>
-    <div className={styles.head}><h2 className="d-h2">Holdings heatmap</h2><div className={styles.modes} role="group" aria-label="Heatmap period"><button type="button" aria-pressed={market} onClick={()=>setMode("market")}>Market day</button><button type="button" aria-pressed={!market} onClick={()=>setMode("snapshot")}>Saved snapshot</button></div></div>
+    <div className={styles.head}><div className={styles.heading}><h2 className="d-h2">Holdings heatmap</h2><details className={styles.info}><summary aria-label="About heatmap prices and changes">i</summary><div className={styles.infoBody}><p>Market day uses Alpaca SIP prices delayed by 15 minutes, checked up to once a minute while this tab is visible during the regular session. Moves compare with the prior session close and are not adjusted for corporate actions.</p><p>Saved snapshot uses your app-reported changes. The same ticker across accounts is combined using estimated starting values. Bigger tiles show bigger moves.</p></div></details></div><div className={styles.modes} role="group" aria-label="Heatmap period"><button type="button" aria-pressed={market} onClick={()=>setMode("market")}>Market day</button><button type="button" aria-pressed={!market} onClick={()=>setMode("snapshot")}>Saved snapshot</button></div></div>
     <p className="d-note">{market?"15-minute delayed price change versus the prior session’s close. Not adjusted for corporate actions.":<>Saved snapshot · <time dateTime={snapshot.day}>{snapshot.day}</time>. Combined changes use estimated starting values.</>} Bigger tiles show bigger moves.</p>
-    {!any ? <p className="d-note">{market?"No eligible delayed market moves yet. Switch to Saved snapshot to see your recorded changes.":"Add app-reported changes to see the saved heatmap."}</p> : <>
-    <div className={mapStyles.map + " " + styles.map} role="list" aria-label={market ? "Delayed market changes" : "App-reported holding changes"}>
+    {!any ? <p className="d-note">{market?"No market moves available yet. Switch to Saved snapshot to see your recorded changes.":"Add app-reported changes to see the saved heatmap."}</p> : <>
+    <div className={mapStyles.map + " " + styles.map} role="list" aria-label={market ? "Market day changes" : "App-reported holding changes"}>
       {slots.map(({id,row,tone},i)=>{
         const change = row.appChangeBps === undefined ? "Not reported" : percent.format(row.appChangeBps / 10_000);
         const details = row.label + ", " + row.account + ": " + change;

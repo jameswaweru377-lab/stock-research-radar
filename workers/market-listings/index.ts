@@ -113,7 +113,7 @@ export class ListingsReader extends WorkerEntrypoint<Bindings>{
    return json(earnings?{...result,earningsSource:"Estimated from each company's past earnings releases (SEC 8-K item 2.02), checked weekly",rows:result.rows.map(r=>({...r,earnings:earnings.bySymbol[r.symbol]??null}))}:result);}catch{return json({status:"preparing"},503);}}
   if(url.pathname!=="/listings"||request.method!=="GET")return json({status:"not found"},404);
   try{
-   const p=url.searchParams,history=p.get("mode")==="history",fundamentals=history?await readFundamentals(this.env.LISTINGS).catch(()=>null):null,betaFile=history?await readBeta(this.env.LISTINGS).catch(()=>null):null,betas=betaFile?.bySymbol??null,qualityFile=history?await readQuality(this.env.LISTINGS).catch(()=>null):null;
+   const p=url.searchParams,history=p.get("mode")==="history",fundamentals=(history||p.get("mode")==="portfolio-evidence")?await readFundamentals(this.env.LISTINGS).catch(()=>null):null,betaFile=history?await readBeta(this.env.LISTINGS).catch(()=>null):null,betas=betaFile?.bySymbol??null,qualityFile=history?await readQuality(this.env.LISTINGS).catch(()=>null):null;
    const load=async()=>isPhase(p.get("mode"))?await readExtended(this.env.LISTINGS,p):await readSnapshot(this.env.LISTINGS,p,secAssociationsEnabled(this.env),fundamentals,betas,qualityFile?.byTicker??null);
    // The home page map asks for this one screen on every cold server copy and it takes about a second: save it once, shared through R2.
    const mapScreen=history&&p.get("list")==="large-cap"&&p.get("view")==="valuation"&&!p.get("q")&&(p.get("page")??"1")==="1"&&!p.has("f")&&!p.has("sort");
