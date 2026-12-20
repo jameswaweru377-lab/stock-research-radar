@@ -4,8 +4,10 @@ Pure functions: results events from SEC submissions (8-K Item 2.02), the reactio
 holdings would be sold, and the portfolio after costs with those sales.
 """
 from bisect import bisect_left, bisect_right
+from datetime import datetime, time
 
 from . import costs
+from .point_in_time import new_york_time
 
 
 def results_events(parts):
@@ -33,15 +35,33 @@ def submission_blocks(main_json, extra_jsons=()):
     return blocks
 
 
-def reaction_day(days, filing_date, accepted):
-    """First trading day on which the market could react. days: sorted trading days (YYYY-MM-DD).
-    Accepted before 16:00 New York time on a trading day -> that day; otherwise the next trading day."""
-    clock = accepted[11:16] if accepted and len(accepted) >= 16 else "16:00"
-    i = bisect_left(days, filing_date)
-    if i < len(days) and days[i] == filing_date and clock < "16:00":
-        return days[i]
-    j = bisect_right(days, filing_date)
-    return days[j] if j < len(days) else None
+def _conservative_close(day):
+    """NYSE-style fallback where daily bars supply dates but not session hours."""
+    holiday_eve = (day.month == 7 and day.day in (1, 2, 3)) or (day.month == 12 and day.day == 24)
+    after_thanksgiving = day.month == 11 and day.weekday() == 4 and 23 <= day.day <= 29
+    return time(13) if holiday_eve or after_thanksgiving else time(16)
+
+
+def reaction_day(days, filing_date, accepted, *, session_closes=None):
+    """First modeled reaction close after an offset-bearing SEC acceptance.
+
+    The EDGAR filing date is metadata, not a source of the accepted day.
+    session_closes may provide verified New York wall-clock close times by date.
+    If acceptance is missing, malformed or naive, no event is assigned.
+    """
+    if not isinstance(accepted, str) or "T" not in accepted:
+        return None
+    try:
+        local = new_york_time(datetime.fromisoformat(accepted))
+    except (ValueError, OverflowError):
+        return None
+    day = local.date().isoformat()
+    i = bisect_left(days, day)
+    if i < len(days) and days[i] == day:
+        close = (session_closes or {}).get(day, _conservative_close(local.date()))
+        if local.time() >= close:
+            i += 1
+    return days[i] if i < len(days) else None
 
 
 def close_on_or_before(days, close, day):

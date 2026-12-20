@@ -1,3 +1,7 @@
+from datetime import time
+
+import pytest
+
 from quant import costs
 from quant.earnings_exit import (benefits, find_sales, reaction_day, reaction_table, results_events,
                                  simulate_with_sales, submission_blocks)
@@ -14,11 +18,42 @@ def test_results_events_keeps_only_item_2_02():
     assert ev == [("2019-05-01", "2019-05-01T07:00:00.000Z"), ("2024-02-01", "2024-02-01T16:05:00.000Z"), ("2024-02-04", "2024-02-04T09:00:00.000Z")]
 
 
-def test_reaction_day_after_close_moves_to_next_trading_day():
-    assert reaction_day(DAYS, "2024-02-01", "2024-02-01T16:05:00.000Z") == "2024-02-02"
-    assert reaction_day(DAYS, "2024-02-01", "2024-02-01T08:30:00.000Z") == "2024-02-01"
-    assert reaction_day(DAYS, "2024-02-03", "2024-02-03T09:00:00.000Z") == "2024-02-05"  # Saturday
-    assert reaction_day(DAYS, "2024-03-02", "") is None
+def test_reaction_day_uses_utc_acceptance_and_not_the_filing_date():
+    # 16:05Z is 11:05 ET in February, not an after-close filing.
+    assert reaction_day(DAYS, "2024-02-01", "2024-02-01T16:05:00.000Z") == "2024-02-01"
+    # Apple 10-Q 0000320193-24-000006: 18:03:38 ET on Feb 1, filed Feb 2.
+    assert reaction_day(DAYS, "2024-02-02", "2024-02-01T23:03:38.000Z") == "2024-02-02"
+    assert reaction_day(DAYS, "2024-02-01", "2024-02-01T21:00:00Z") == "2024-02-02"
+    assert reaction_day(DAYS, "2024-02-01", "2024-02-01T20:59:59Z") == "2024-02-01"
+    assert reaction_day(DAYS, "2024-02-03", "2024-02-03T09:00:00.000Z") == "2024-02-05"
+
+
+def test_reaction_day_verified_daylight_time_and_rollover_samples():
+    # NVIDIA Item 2.02 0001045810-24-000113: 16:21:29 ET in May.
+    assert reaction_day(["2024-05-22", "2024-05-23"], "2024-05-22",
+                        "2024-05-22T20:21:29.000Z") == "2024-05-23"
+    # Apple 10-Q 0000320193-26-000020: 06:01:02 ET on July 31.
+    assert reaction_day(["2026-07-31", "2026-08-03"], "2026-07-31",
+                        "2026-07-31T10:01:02.000Z") == "2026-07-31"
+    # Apple 8-K 0001140361-25-025275: 21:18:13 ET July 8 despite July 9 in UTC.
+    assert reaction_day(["2025-07-08", "2025-07-09", "2025-07-10"], "2025-07-08",
+                        "2025-07-09T01:18:13.000Z") == "2025-07-09"
+    assert reaction_day(["2025-07-08", "2025-07-09"], "2025-07-09",
+                        "2025-07-08T21:18:13-04:00") == "2025-07-09"
+
+
+def test_reaction_day_never_claims_an_early_closed_session():
+    days = ["2024-11-27", "2024-11-29", "2024-12-02"]
+    assert reaction_day(days, "2024-11-29", "2024-11-29T17:59:59Z") == "2024-11-29"
+    assert reaction_day(days, "2024-11-29", "2024-11-29T18:00:00Z") == "2024-12-02"
+    assert reaction_day(days, "2024-11-27", "2024-11-27T18:00:00Z",
+                        session_closes={"2024-11-27": time(13)}) == "2024-11-29"
+
+
+@pytest.mark.parametrize("stamp", ["", None, 123, "nonsense", "2024-02-01", "2024-02-01T08:30:00",
+                                  "2024-02-31T17:00:00Z"])
+def test_missing_or_malformed_acceptance_stays_unknown(stamp):
+    assert reaction_day(DAYS, "2024-02-01", stamp) is None
 
 
 def daily(closes):
@@ -28,7 +63,7 @@ def daily(closes):
 def test_find_sales_sells_at_reaction_close_after_a_big_drop():
     months, end = ["2024-01", "2024-02"], {"2024-01": "2024-01-31", "2024-02": "2024-02-29"}
     px = {"BAD": daily([100, 100, 80, 78, 75, 70, 70]), "OK": daily([100, 100, 97, 98, 99, 101, 101])}
-    ev = {"BAD": [("2024-02-01", "2024-02-01T16:05:00.000Z")], "OK": [("2024-02-01", "2024-02-01T16:05:00.000Z")]}
+    ev = {"BAD": [("2024-02-01", "2024-02-01T21:05:00.000Z")], "OK": [("2024-02-01", "2024-02-01T21:05:00.000Z")]}
     sales, seen = find_sales(months, end, {"2024-01": ["BAD", "OK"]}, px, ev)
     assert list(sales) == [("2024-01", "BAD")]
     s = sales[("2024-01", "BAD")]
