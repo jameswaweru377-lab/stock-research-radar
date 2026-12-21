@@ -3,7 +3,7 @@ import {accessCookie,ownerFor,privateEnabled} from "@/lib/private-session";
 import {runAiStrategies,runVideoTest} from "../../../../lib/market/ai-strategies";
 import history from "../../../../data/long-history.json";
 import {archiveBucket} from "../../../../lib/studio/score-archive-r2";
-import {loadBars,loadIndex,pageSymbols,type HistoryBucket,type HistoryRow} from "../../../../lib/market/history-r2";
+import {loadBars,loadIndex,pageSymbols,storeSource,type HistoryBucket,type HistoryRow} from "../../../../lib/market/history-r2";
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
 const headers={"Cache-Control":"private, no-store, max-age=0","X-Content-Type-Options":"nosniff"};
@@ -37,7 +37,7 @@ export async function GET(request:Request){
    for(const s of symbols)if(found[s])pageBars[s]=toBars(found[s]);
    const result=runVideoTest(pageBars);
    const keep=(w:typeof result.test)=>({...w,rows:w.rows.filter(r=>symbols.includes(r.symbol))});
-   return Response.json({status:"ok",source:history.source,costBps:15,page,pages,total,split:result.split,train:keep(result.train),test:keep(result.test)},{headers});
+   return Response.json({status:"ok",source:storeSource(index),costBps:15,page,pages,total,split:result.split,train:keep(result.train),test:keep(result.test)},{headers});
   }
   if(symbol){
    if(!(symbol in bars)){

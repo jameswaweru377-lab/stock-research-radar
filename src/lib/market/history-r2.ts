@@ -1,6 +1,7 @@
 /** Reads the 15-year Stooq history kept in the site's R2 bucket (history/v1/index.json + chunk-NN.json.gz). */
 export type HistoryRow=readonly (string|number)[];
-export type HistoryIndex={symbols:Record<string,{chunk:string;first:string;last:string;rows:number}>};
+export type HistoryProvenance={source:string;downloaded:string;sourceSha256:string;builtAt:string;adjustment:string};
+export type HistoryIndex={symbols:Record<string,{chunk:string;first:string;last:string;rows:number}>;provenance?:HistoryProvenance};
 export type HistoryBucket={get(key:string):Promise<{arrayBuffer():Promise<ArrayBuffer>}|null>};
 const PREFIX="history/v1/";
 export const PAGE_SIZE=25;
@@ -11,6 +12,13 @@ async function readJson<T>(bucket:HistoryBucket,key:string,gzip:boolean):Promise
  const bytes=await object.arrayBuffer();
  const stream=gzip?new Response(bytes).body!.pipeThrough(new DecompressionStream("gzip")):new Response(bytes).body!;
  return JSON.parse(await new Response(stream).text()) as T;
+}
+/** Where the stored prices came from, in one line. Stores built before provenance was recorded say so. */
+export function storeSource(index:HistoryIndex):string{
+ const p=index.provenance;
+ const known=p&&typeof p.source==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(p.downloaded)&&/^[0-9a-f]{64}$/.test(p.sourceSha256)&&typeof p.adjustment==="string";
+ return known?`${p.source}, downloaded ${p.downloaded}, file SHA-256 ${p.sourceSha256.slice(0,12)}; ${p.adjustment}`
+  :"Stooq U.S. daily (personal use only); download date and file fingerprint not recorded; prices appear split- and dividend-adjusted, unlike the live site's split-adjusted returns";
 }
 export const loadIndex=(bucket:HistoryBucket)=>readJson<HistoryIndex>(bucket,"index.json",false);
 /** Returns the requested symbols' bars; reads each needed chunk once. */
