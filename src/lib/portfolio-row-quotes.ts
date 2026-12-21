@@ -1,4 +1,4 @@
-import {activeDelayedSession,exactHoldingTicker,isCurrentPortfolioMark,portfolioQuoteRefreshMs,type DelayedPortfolioMark} from "./portfolio-delayed";
+import {activeDelayedSession,exactHoldingTicker,isCurrentPortfolioMark,portfolioQuoteRefreshMs,type DelayedPortfolioMark,type PortfolioCompletedChange} from "./portfolio-delayed";
 import {holdingMarketQuote} from "./portfolio-holdings-market";
 import type {Holding} from "./personal-holdings";
 
@@ -46,8 +46,8 @@ export function retainPortfolioRowQuotes(
   return Object.keys(next).length ? {key,session,marks:next} : undefined;
 }
 
-export function holdingRowMarketQuote(row:Holding,marks:Marks,now:number,cache:PortfolioRowQuotes|undefined){
-  const current=holdingMarketQuote(row,marks,now);
+export function holdingRowMarketQuote(row:Holding,marks:Marks,now:number,cache:PortfolioRowQuotes|undefined,completed?:PortfolioCompletedChange){
+  const current=holdingMarketQuote(row,marks,now,completed);
   const identity=positionKey(row);
   const last=identity&&cache&&cache.session===activeDelayedSession(now)&&cache.key.split("\n").includes(identity)
     &&Object.hasOwn(cache.marks,row.label)?cache.marks[row.label]:undefined;
