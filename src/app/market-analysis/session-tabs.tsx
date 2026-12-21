@@ -1,7 +1,8 @@
 import {factLabels} from "@/lib/facts/format";
 import {MarketsFilterControls} from "@/components/markets-filter-controls";
 import {AutoSearchForm} from "@/components/auto-search-form";
-import {WhyCell,RiskCell} from "@/components/market-movers";
+import {RiskCell} from "@/components/market-movers";
+import {MarketWhyCell} from "@/components/market-why-cell";
 import {capOf,sizeWord,rowNotes} from "@/lib/facts/mover-risk";
 import {MarketsTrend} from "@/components/markets-trend";
 import {parseListingFilters,listingFilterParams} from "@/lib/market/listing-browser";
@@ -55,7 +56,7 @@ export function ExtendedListings({phase,data,raw,pageSize}:{phase:Phase;data:Ext
         <td className={styles.rank}>{String((data.page-1)*pageSize+index+1).padStart(2,"0")}</td>
         <td data-label="Gain" data-move={tone}>{(()=>{const hue=[...row.symbol].reduce((n,c)=>n+c.charCodeAt(0),0)*37%360,nf=row.facts?.normalDayVolume,busy=nf?.status==="ok"&&typeof nf.value==="number"&&nf.value>=150;
           return <div className={styles.lane} style={{"--c":"hsl("+hue+" 75% 62%)","--x":pos/72} as CSSProperties}><span className={styles.trail}/><span className={styles.runner}><CompanyLogo symbol={row.symbol} size={34}/><span className={styles.tag}><Link className={styles.sym} title={row.name} prefetch={false} href={"/stocks/"+encodeURIComponent(row.symbol)}>{row.symbol}</Link>{change!==null&&<b>{(change>0?"+":"")+change.toFixed(1)+"%"}</b>}<small>{change===null?"Change unavailable · ":""}{price(row.price)} · ${compact.format(row.dollarVolume)} traded{busy&&<> · <em className={styles.busyTag}>busy night</em></>}</small></span></span></div>;})()}</td>
-        <td data-label="Why" className={styles.whyCell}><WhyCell facts={row.facts}/></td>
+        <td data-label="Why" className={styles.whyCell}><MarketWhyCell symbol={row.symbol} facts={row.facts}/></td>
         <td data-label="Size">{(()=>{const cap=capOf(row);return row.etf?"ETF":cap===null?"—":<>${compact.format(cap)}<small className={styles.sub}>{sizeWord(cap)}</small></>;})()}</td>
         <td data-label="Watch out" className={styles.watchCell}>{(()=>{const notes=rowNotes(row,change);return notes.length?<RiskCell notes={notes} seed={index}/>:row.facts?.risk?<span className={styles.sub}>No warnings found</span>:"—";})()}</td>
         <td data-label="Regular close">{price(row.regularClose)}</td>

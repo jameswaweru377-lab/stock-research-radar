@@ -1,5 +1,6 @@
 "use client";
-import {WhyCell,RiskCell} from "./market-movers";
+import {RiskCell} from "./market-movers";
+import {MarketWhyCell} from "./market-why-cell";
 import {rowNotes} from "../lib/facts/mover-risk";
 import {MarketsFilterControls} from "./markets-filter-controls";
 import {AutoSearchForm} from "./auto-search-form";
@@ -71,7 +72,7 @@ export function MarketListingsView({pageSize=MARKET_VIEW_SIZE,sort,filters=defau
       <td className="markets-row-rank">{(page-1)*pageSize+index+1}</td><td className="markets-row-logo"><CompanyLogo symbol={row.symbol} size={24}/></td><th scope="row"><Link href={"/stocks/"+encodeURIComponent(row.symbol)} prefetch={false} title={row.name} aria-label={row.symbol+" "+row.name} className="radar-market-identity"><strong>{row.symbol}</strong></Link></th>
       <td className="tabular-nums" title={completed?["Completed session",completed.date,source].filter(Boolean).join(" · "):observedAt?[feedLabel,indicative?"Indicative":null,stale?"Stale":null,dailyOnly?observedAt.slice(0,10):time(observedAt)].filter(Boolean).join(" · "):undefined}>{completed?format(completed.close):verified?format(verified.close):observedPrice!=null?format(observedPrice):"Unavailable"}</td>
       <td className="studio-numeric" data-move={change===null||change===0?undefined:change>0?"up":"down"} data-tone={change===null?undefined:change>0?"positive":change<0?"negative":undefined}><span className="markets-change-chip">{formatSessionChange(change)}</span></td>
-      <td className="markets-why"><WhyCell facts={row.facts}/></td>
+      <td className="markets-why"><MarketWhyCell symbol={row.symbol} facts={row.facts}/></td>
       <td>{row.session?.volume!=null?volume.format(row.session.volume):daily?.volume!=null?volume.format(daily.volume):"Unavailable"}</td>
       {showRelative&&<td>{row.facts?.relativeVolume?formatFact(row.facts.relativeVolume):row.session?.relativeVolume!=null?row.session.relativeVolume.toFixed(2)+"×":"Unavailable"}</td>}
       <td title={factProvenance(row.facts?.dollarVolume)}>{formatFact(row.facts?.dollarVolume)}</td>{showCap&&<td title={row.marketCapAsOf?"Estimated from SEC shares reported "+row.marketCapAsOf:undefined}>{row.etf?"—":row.marketCap!=null&&(currency==="USD"||rate)?capFormat.format(currency==="USD"?row.marketCap:row.marketCap*rate!.rate):"Unavailable"}</td>}
