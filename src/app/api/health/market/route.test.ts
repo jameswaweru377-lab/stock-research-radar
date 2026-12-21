@@ -27,7 +27,7 @@ it("checks actual observations and returns only booleans",async()=>{
  const response=await GET(new Request(url,{headers:auth}));
  expect(response.status).toBe(200);expect(await response.json()).toEqual({status:"ok",checks:{quote:true,chart:true,listingSearch:true,priceAgreement:true,backgroundJobs:true,secFigures:true,exchangeRate:true}});
  expect(response.headers.get("Server-Timing")).toMatch(/^quote;dur=\d+, chart;dur=\d+, listingSearch;dur=\d+, priceAgreement;dur=\d+, backgroundJobs;dur=\d+, secFigures;dur=\d+, exchangeRate;dur=\d+$/);
- expect(quote).toHaveBeenCalledWith(["NVDA"]);expect(chart).toHaveBeenCalledWith("NVDA","intraday","2026-12-04");expect(listing).toHaveBeenCalledWith("NVDA",1);
+ expect(quote).toHaveBeenCalledWith(["NVDA"],undefined,{forceProvider:true});expect(chart).toHaveBeenCalledWith("NVDA","intraday","2026-12-04");expect(listing).toHaveBeenCalledWith("NVDA",1);
 });
 it("fails when the provider returns empty bars, bad price or a missing listing despite successful reads",async()=>{
  quote.mockResolvedValue({NVDA:{symbol:"NVDA",price:0,asOf:"2026-12-04T20:00:00Z"}});

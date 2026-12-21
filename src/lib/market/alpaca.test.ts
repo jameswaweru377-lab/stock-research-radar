@@ -295,3 +295,62 @@ it("keeps a single live request outside regular hours",async()=>{
   expect(feeds).toEqual(["delayed_sip","iex"]);
  }finally{vi.useRealTimers();vi.unstubAllEnvs();vi.unstubAllGlobals();}
 });
+
+it("reuses completed overlapping snapshots without refreshing their provider retrieval time, and isolates feeds and credentials",async()=>{
+ vi.stubEnv("ALPACA_API_KEY","overlap-key");vi.stubEnv("ALPACA_API_SECRET","overlap-secret");
+ const calls:string[]=[];
+ vi.stubGlobal("fetch",vi.fn(async(input:URL)=>{
+  const symbols=input.searchParams.get("symbols")!;calls.push(input.searchParams.get("feed")+":"+symbols);
+  return Response.json(Object.fromEntries(symbols.split(",").map(s=>[s,liveMsft.MSFT])));
+ }));
+ vi.useFakeTimers();vi.setSystemTime(new Date("2026-12-21T15:22:00Z"));
+ try{
+  const first=await getAlpacaSnapshots(["MSFT"]);
+  vi.advanceTimersByTime(1000);
+  const second=await getAlpacaSnapshots(["MSFT","NVDA"]);
+  expect(calls).toEqual(["iex:MSFT","iex:NVDA"]);
+  expect(second.MSFT).toEqual(first.MSFT);
+  expect(second.NVDA.marketEvidence?.retrievedAt).toBe("2026-12-21T15:22:01.000Z");
+  await getAlpacaSnapshots(["MSFT"],"delayed_sip");
+  expect(calls.at(-1)).toBe("delayed_sip:MSFT");
+  vi.advanceTimersByTime(1000);
+  await getAlpacaSnapshots(["MSFT"]);
+  expect(calls.at(-1)).toBe("iex:MSFT");
+  vi.stubEnv("ALPACA_API_SECRET","rotated");
+  const count=calls.length;
+  await getAlpacaSnapshots(["MSFT"]);
+  expect(calls).toHaveLength(count+1);
+ }finally{vi.useRealTimers();vi.unstubAllEnvs();vi.unstubAllGlobals();}
+});
+
+it("does not retry or fan out a 429 to delayed SIP, but resumes after reset",async()=>{
+ vi.stubEnv("ALPACA_API_KEY","limit-key");vi.stubEnv("ALPACA_API_SECRET","limit-secret");
+ const warn=vi.spyOn(console,"warn").mockImplementation(()=>{});
+ const fetcher=vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(null,{status:429,headers:{"retry-after":"5"}})).mockImplementation(async()=>Response.json(liveMsft));
+ vi.stubGlobal("fetch",fetcher);vi.useFakeTimers();vi.setSystemTime(new Date("2026-12-21T15:22:00Z"));
+ try{
+  await expect(readAlpacaSnapshots(["MSFT"])).rejects.toThrow("(429)");
+  await expect(readAlpacaSnapshots(["MSFT"])).rejects.toThrow("(429)");
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  vi.advanceTimersByTime(5000);
+  expect((await readAlpacaSnapshots(["MSFT"])).quotes.MSFT.price).toBe(463.18);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+ }finally{warn.mockRestore();vi.useRealTimers();vi.unstubAllEnvs();vi.unstubAllGlobals();}
+});
+
+
+it("forces a provider read for the health probe and invalidates cached snapshots at the session boundary",async()=>{
+ vi.stubEnv("ALPACA_API_KEY","probe-key");vi.stubEnv("ALPACA_API_SECRET","probe-secret");
+ const fetcher=vi.fn(async()=>Response.json(liveMsft));vi.stubGlobal("fetch",fetcher);
+ vi.useFakeTimers();vi.setSystemTime(new Date("2026-12-21T20:59:59Z"));
+ try{
+  await getAlpacaSnapshots(["MSFT"],"iex");
+  await getAlpacaSnapshots(["MSFT"],"iex");
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  await getAlpacaSnapshots(["MSFT"],"iex",{forceProvider:true});
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  vi.advanceTimersByTime(1000);
+  await getAlpacaSnapshots(["MSFT"],"iex");
+  expect(fetcher).toHaveBeenCalledTimes(3);
+ }finally{vi.useRealTimers();vi.unstubAllEnvs();vi.unstubAllGlobals();}
+});
