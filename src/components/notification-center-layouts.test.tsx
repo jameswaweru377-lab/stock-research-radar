@@ -74,3 +74,18 @@ it("gives verified stock moves a headline and gives valid recap moves proportion
  expect(html).not.toContain("Research score eligible");
  expect(html).toContain("Unchanged fallback body");
 });
+
+it("gives the inbox its own heading and keeps recent notices in reading order",()=>{
+ fixtures.rows=[
+  row("first","watchlist-move","FICT +3.16%","Latest alert",{},"FICT"),
+  row("second","digest","Overnight & after hours",digestBody,recapData),
+ ];
+ const html=renderToStaticMarkup(<NotificationCenter/>);
+ expect(html).toMatch(/<h1[^>]*>Notifications<\/h1>/);
+ expect(html).toMatch(/<h2[^>]*id="notification-inbox-title"[^>]*>Alert inbox<\/h2>/);
+ expect(html).toContain('data-card-role="lead"');
+ expect(html).toContain('data-card-role="companion"');
+ expect(html).toContain('data-card-role="standard"');
+ expect(html.indexOf('data-card-role="lead"')).toBeLessThan(html.indexOf('data-card-role="companion"'));
+ expect(html).toContain("Browse research changes");
+});
