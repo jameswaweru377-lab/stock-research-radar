@@ -43,5 +43,4 @@
 .breakdownHead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.35rem 1rem}
 .breakdownHead>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:.3rem .7rem}
 .breakdownHead small{color:var(--sub)}
-.breakdownAxis .drivers{font-size:.82rem}
 .listHead{margin:.5rem 0 .15rem;font-size:.8rem;font-weight:600;color:var(--sub)}

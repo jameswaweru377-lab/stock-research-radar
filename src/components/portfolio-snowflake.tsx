@@ -15,12 +15,31 @@ const spokes=[
 ] as const;
 type Axis=(typeof spokes)[number][0];
 type State={key:string;retry:number;evidence:SnowflakeEvidence|null};
-const views=[["chart","Snowflake"],["breakdown","Breakdown"]] as const;
+const views=[["chart","Snowflake"],["breakdown","Breakdown"],["evidence","Holdings & evidence"]] as const;
 type View=(typeof views)[number][0];
 type Profile=ReturnType<typeof portfolioSnowflake>;
 const pct=(v:number)=>new Intl.NumberFormat("en",{style:"percent",maximumFractionDigits:1}).format(v);
 const listHeading=(axis:string,count:number)=>(axis==="diversification"?"Holdings counted":"How each holding scored")+" ("+count+")";
 const labelScore=(value:number|null)=>value===null?"Unavailable":String(Math.round(value));
+
+/** Horizontal tablist: automatic activation, with roving focus and wraparound. */
+export function snowflakeViewForKey(current:View,key:string):View|null{
+ const index=views.findIndex(([view])=>view===current);
+ if(key==="Home")return views[0][0];
+ if(key==="End")return views[views.length-1][0];
+ if(key!=="ArrowLeft"&&key!=="ArrowRight")return null;
+ const offset=key==="ArrowLeft"?-1:1;
+ return views[(index+offset+views.length)%views.length][0];
+}
+
+function SnowflakeMeasurePicker({data,selected,select}:{data:Profile;selected:Axis;select:(axis:Axis)=>void}){
+ return <div className={styles.axes} role="group" aria-label="Snowflake measures">
+  {spokes.map(([axis,name])=><button type="button" aria-pressed={selected===axis} key={axis} onClick={()=>select(axis)}>
+   <span>{name}</span><strong>{labelScore(data.axes[axis].score)}</strong>
+   <small>{pct(data.axes[axis].coverage)} covered</small>
+  </button>)}
+ </div>;
+}
 
 const peerCheckLabels=[
  ["deadline","Not received before the deadline"],["fetchFailed","SEC request failed"],
@@ -61,15 +80,7 @@ function SnowflakeBreakdown({data}:{data:Profile}){
       <div><strong>{reading.score===null?"Unavailable":name+": "+labelScore(reading.score)+"/100"}</strong><small>{pct(reading.coverage)} of recorded holdings value covered</small></div>
      </div>
      <p className="d-note">{description}</p>
-     {reading.score===null ?
-      <p className="d-note">A score needs evidence for at least 60% of known recorded value.</p> :
-      <><p className={styles.listHead}>{listHeading(axis,reading.holdings.length)}</p>
-      <ul className={styles.drivers} aria-label={listHeading(axis,reading.holdings.length)+" for "+name}>
-       {reading.holdings.map(item=><li key={item.label}>
-        <b>{item.label}</b><span>{pct(item.weight)} of recorded value</span>
-        {axis!=="diversification"&&<strong>{labelScore(item.score)}/100</strong>}
-       </li>)}
-      </ul></>}
+     {reading.score===null&&<p className="d-note">A score needs evidence for at least 60% of known recorded value.</p>}
     </section>;
    })}
   </div>
@@ -82,9 +93,9 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
  const tabsId=useId();
  const tabButtons=useRef<Partial<Record<View,HTMLButtonElement|null>>>({});
  function navigateTabs(event:KeyboardEvent<HTMLButtonElement>,current:View){
-  if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;
+  const next=snowflakeViewForKey(current,event.key);
+  if(!next)return;
   event.preventDefault();
-  const next=event.key==="Home"?"chart":event.key==="End"?"breakdown":current==="chart"?"breakdown":"chart";
   setView(next);
   tabButtons.current[next]?.focus();
  }
@@ -121,12 +132,12 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
  }).join(" ");
  const [id,title,description]=spokes.find(([axis])=>axis===selected)??spokes[0];
  const reading=data.axes[id];
- const annualSources=id==="growth"?Object.entries(evidence?.growthFilings??{}):[];
- const valueSources=id==="value"?Object.entries(evidence?.valueFilings??{}):[];
- const peerChecks=id==="value"?Object.entries(evidence.valuePeerChecks??{}):[];
- const profitSources=id==="profitability"?Object.entries(evidence?.profitabilityFilings??{}):[];
- const healthSources=id==="health"?Object.entries(evidence?.healthFilings??{}):[];
- const gaps=snowflakeCoverageGaps(snapshot.rows,id,evidence,key?key.split(","):[]);
+ const annualSources=view==="evidence"&&id==="growth"?Object.entries(evidence?.growthFilings??{}):[];
+ const valueSources=view==="evidence"&&id==="value"?Object.entries(evidence?.valueFilings??{}):[];
+ const peerChecks=view==="evidence"&&id==="value"?Object.entries(evidence.valuePeerChecks??{}):[];
+ const profitSources=view==="evidence"&&id==="profitability"?Object.entries(evidence?.profitabilityFilings??{}):[];
+ const healthSources=view==="evidence"&&id==="health"?Object.entries(evidence?.healthFilings??{}):[];
+ const gaps=view==="evidence"?snowflakeCoverageGaps(snapshot.rows,id,evidence,key.split(",")):[];
  return <section className={"d-block "+styles.card} aria-labelledby="snowflake-title">
   {heading}
   <div className={styles.tabs} role="tablist" aria-label="Portfolio Snowflake view">
@@ -158,14 +169,20 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
     <p className={styles.graphNote}>Yellow shows scored areas. Hollow markers mean unavailable, not 100.</p>
    </div>
    <div className={styles.detail}>
-    <div className={styles.axes} role="group" aria-label="Snowflake measures">
-     {spokes.map(([axis,name])=><button type="button" aria-pressed={id===axis} key={axis} onClick={()=>select(axis)}>
-      <span>{name}</span><strong>{labelScore(data.axes[axis].score)}</strong>
-      <small>{pct(data.axes[axis].coverage)} covered</small>
-     </button>)}
-    </div>
+    <SnowflakeMeasurePicker data={data} selected={id} select={select}/>
     <h3>{title}</h3>
     <p className="d-note">{description}</p>
+    {reading.score===null&&<p className="d-note">A score needs evidence for at least 60% of the known recorded value.</p>}
+   </div>
+  </div>}
+  </div>
+  <div role="tabpanel" id={tabsId+"breakdown-panel"} aria-labelledby={tabsId+"breakdown-tab"} hidden={view!=="breakdown"} tabIndex={0}>
+   {view==="breakdown"&&<SnowflakeBreakdown data={data}/>}
+  </div>
+  <div role="tabpanel" id={tabsId+"evidence-panel"} aria-labelledby={tabsId+"evidence-tab"} hidden={view!=="evidence"} tabIndex={0}>
+   {view==="evidence"&&<div className={styles.detail}>
+    <SnowflakeMeasurePicker data={data} selected={id} select={select}/>
+    <h3>{title}</h3>
     {reading.score===null?<p className="d-note">A score needs evidence for at least 60% of the known recorded value.</p>:<>
      <p className={styles.listHead}>{listHeading(id,reading.holdings.length)}</p>
      <ul className={styles.drivers} aria-label={listHeading(id,reading.holdings.length)}>
@@ -219,16 +236,12 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
       <div><b>{label}</b>{weight!==null&&<span>{pct(weight)} of known value</span>}</div><p>{snowflakeReasonText[reason]}</p>
      </li>)}</ul>
     </details>}
-   </div>
-  </div>}
-  </div>
-  <div role="tabpanel" id={tabsId+"breakdown-panel"} aria-labelledby={tabsId+"breakdown-tab"} hidden={view!=="breakdown"} tabIndex={0}>
-   {view==="breakdown"&&<SnowflakeBreakdown data={data}/>}
-  </div>
   <details className="d-note"><summary>Data and limits</summary>
    <p>Weighted by the holdings saved on <time dateTime={snapshot.day}>{snapshot.day}</time>, excluding cash. This is a current research view, not a historical grade for that date.</p>
    {evidence&&<p>{evidence.source}. Listing session <time dateTime={evidence.session}>{evidence.session}</time>; snapshot published <time dateTime={evidence.generatedAt}>{evidence.generatedAt.slice(0,10)}</time>. {evidence.fiscalYear&&<>Annual facts {evidence.fiscalYear}; </>}{evidence.balanceSheet&&<>balance sheet {evidence.balanceSheet}; </>}{evidence.fundamentalsFetchedAt&&<>file retrieved <time dateTime={evidence.fundamentalsFetchedAt}>{evidence.fundamentalsFetchedAt.slice(0,10)}</time>.</>}</p>}
    <p>{data.missingValues>0?data.missingValues+" holding(s) have no saved value and aren’t in the coverage denominator. ":""}Unmatched tickers, ETFs, missing facts, and thin peer comparisons aren’t treated as zero. Value uses the latest completed session close with annual earnings, and may be unavailable until the scheduled SEC cache includes current issuer IDs.</p>
   </details>
+   </div>}
+  </div>
  </section>;
 }
