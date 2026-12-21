@@ -1,3 +1,4 @@
+import {createCompletedCache} from "@/lib/server-completed-cache";
 import { accessCookie, ownerFor, privateEnabled } from "@/lib/private-session";
 import { fetchSplitHistory, type SplitHistory } from "../../../../lib/market/split-history";
 
@@ -7,14 +8,12 @@ const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options"
 const fail = (reason: string, status: number) => Response.json({ status: "unavailable", reason, splits: [] }, { status, headers });
 
 // Splits change a few times a decade, so a good answer is kept for 12 hours per running server.
-const saved = new Map<string, { until: number; value: SplitHistory }>();
+const saved = createCompletedCache<string,SplitHistory>(200);
 async function cached(symbol: string): Promise<SplitHistory> {
   const hit = saved.get(symbol);
-  if (hit && hit.until > Date.now()) return hit.value;
+  if (hit) return hit.value;
   const value = await fetchSplitHistory(symbol);
-  saved.delete(symbol);
-  saved.set(symbol, { until: Date.now() + (value.status === "unavailable" ? 10 : 720) * 60_000, value });
-  if (saved.size > 200) saved.delete(saved.keys().next().value!);
+  saved.set(symbol,value,(value.status === "unavailable" ? 10 : 720) * 60_000);
   return value;
 }
 

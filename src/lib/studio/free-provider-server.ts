@@ -1,3 +1,4 @@
+import {createCompletedCache} from '../server-completed-cache';
 import {fetchWithoutRedirect} from '../fetch-without-redirect';
 import {ownerPriceTargets} from './sentisense-server';
 import type {TargetBand} from './sentisense-data';
@@ -38,14 +39,15 @@ export async function fetchProvider<T>(provider:FreeProvider,symbol:string,parse
  return {status:'unavailable',data:[],reason:Array.isArray(raw)&&raw.length===0?'none':'format'};
 }
 class Uncached extends Error{result:SourceResult<unknown>;constructor(result:SourceResult<unknown>){super('uncached');this.result=result}}
-const failures=new Map<string,{until:number;result:SourceResult<unknown>}>();
 /** Keeps good answers for a day, but a failure only for ten minutes in this copy of the worker, so one bad moment can't hide ratings all day. */
 export function cachedSource<T>(name:string,load:(symbol:string)=>Promise<SourceResult<T>>){
+ // Bound cooldown memory per source; the distributed permit remains mandatory on misses.
+ const failures=createCompletedCache<string,SourceResult<T>>(512);
  const cached=unstable_cache(async(symbol:string)=>{const r=await load(symbol);if(r.status==='ok'||r.reason==='none')return r;throw new Uncached(r)},[name],{revalidate:86400});
  return async(symbol:string,clock=Date.now):Promise<SourceResult<T>>=>{
-  const hit=failures.get(name+':'+symbol);if(hit&&hit.until>clock())return hit.result as SourceResult<T>;
-  try{failures.delete(name+':'+symbol);return await cached(symbol)}
-  catch(e){const result=(e instanceof Uncached?e.result:{status:'unavailable',data:[],reason:'provider'}) as SourceResult<T>;failures.set(name+':'+symbol,{until:clock()+600000,result});return result}
+  const hit=failures.get(symbol,clock());if(hit)return hit.value;
+  try{return await cached(symbol)}
+  catch(e){const result=(e instanceof Uncached?e.result:{status:'unavailable',data:[],reason:'provider'}) as SourceResult<T>;failures.set(symbol,result,600000,clock());return result}
  };
 }
 const recommendations=cachedSource('finnhub-recommendation-v2',(symbol:string)=>fetchProvider('finnhub',symbol,parseRecommendations));
