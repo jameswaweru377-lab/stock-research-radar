@@ -172,7 +172,7 @@ export async function getAlpacaCorporateActions(symbol: string): Promise<AlpacaC
   if (cached && cached.expires > now.valueOf() && cached.value.end === window.end) return cached.value;
   const request = pending.get(symbol);
   if (request) return request;
-  if (pending.size >= 1 || now.valueOf() < nextRequestAt) return result(symbol, window, "unavailable", "Another lookup was just requested. No new provider request was sent.");
+  if (valueBatch?.pending || pending.size >= 1 || now.valueOf() < nextRequestAt) return result(symbol, window, "unavailable", "Another lookup was just requested. No new provider request was sent.");
   nextRequestAt = now.valueOf() + 5_000;
   const retrieve = fetchAlpacaCorporateActions(symbol, now);
   pending.set(symbol, retrieve);
@@ -183,4 +183,48 @@ export async function getAlpacaCorporateActions(symbol: string): Promise<AlpacaC
     if (value.status === "unavailable") nextRequestAt = Date.now() + 60_000;
     return value;
   } finally { pending.delete(symbol); }
+}
+
+// Share the existing provider cooldown and quota. One bounded request for every issuer
+// in the selected Value cohorts, not one request per holding.
+let valueBatch: {key:string;pending?:Promise<Record<string,AlpacaCorporateActionResult>>;until:number;rows:Record<string,AlpacaCorporateActionResult>}|undefined;
+const valueBatchTypes="forward_split,reverse_split,stock_dividend,spin_off,cash_merger,stock_merger,stock_and_cash_merger,name_change,unit_split,reorganization,rights_distribution,redemption,worthless_removal";
+
+export async function getValueCorporateActions(input:readonly string[],now=new Date(),env:Env=process.env,fetcher:typeof fetch=fetch):Promise<Record<string,AlpacaCorporateActionResult>>{
+ const symbols=[...new Set(input)].sort();
+ if(!corporateActionsEnabled(env)||!symbols.length||symbols.length>12||symbols.some(s=>!symbolPattern.test(s)))return {};
+ const window=lookback(now), key=window.end+":"+symbols.join(",");
+ if(!window.end)return {};
+ if(valueBatch?.key===key&&valueBatch.until>now.valueOf())return valueBatch.pending??valueBatch.rows;
+ if(valueBatch?.pending||pending.size||now.valueOf()<nextRequestAt)return {};
+ nextRequestAt=now.valueOf()+5_000;
+ const requested=new Set(symbols);
+ const lookup=(async()=>{
+  try{
+   const url=new URL("https://data.alpaca.markets/v1/corporate-actions");
+   for(const [k,v] of Object.entries({symbols:symbols.join(","),types:valueBatchTypes,...window,cas_region:"us",limit:String(LIMIT),data_quality:"all",sort:"desc"}))url.searchParams.set(k,v);
+   const res=await fetcher(url,{method:"GET",cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(3500),headers:{"APCA-API-KEY-ID":env.ALPACA_API_KEY!,"APCA-API-SECRET-KEY":env.ALPACA_API_SECRET!,Accept:"application/json"}});
+   if(!res.ok){await res.body?.cancel().catch(()=>undefined);return {};}
+   const payload=record(await boundedJson(res)), actions=record(payload?.corporate_actions);
+   if(!payload||payload.next_page_token!==null||!actions)return {};
+   const perSymbol=new Map(symbols.map(symbol=>[symbol,{} as Record<string,unknown[]>]));
+   let count=0;
+   for(const [group,items] of Object.entries(actions)){
+    if(!Object.hasOwn(groups,group)||!Array.isArray(items))return {};
+    for(const item of items){
+     const r=record(item);
+     if(++count>LIMIT||!r)return {};
+     const matched=new Set(groups[group].tickerFields.map(field=>r[field]).filter((s):s is string=>typeof s==="string"&&requested.has(s)));
+     if(!matched.size)return {};
+     for(const symbol of matched)(perSymbol.get(symbol)![group]??=[]).push(item);
+    }
+   }
+   return Object.fromEntries(symbols.map(symbol=>[symbol,normalizeAlpacaCorporateActions({corporate_actions:perSymbol.get(symbol),next_page_token:null},symbol,window,now)]));
+  }catch{return {};}
+ })();
+ valueBatch={key,pending:lookup,until:now.valueOf()+5_000,rows:{}};
+ const rows=await lookup, success=Object.values(rows).some(r=>r.status==="ok"||r.status==="empty");
+ valueBatch={key,rows,until:now.valueOf()+(success?60:5)*60_000};
+ if(!success)nextRequestAt=Math.max(nextRequestAt,now.valueOf()+60_000);
+ return rows;
 }

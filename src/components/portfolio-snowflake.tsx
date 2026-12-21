@@ -166,7 +166,8 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
      <p className="d-note">These comparisons use reported annual earnings per share and closing prices from the same market session.</p>
      <ul aria-label="SEC annual Value filings">{valueSources.map(([symbol,filing])=><li key={symbol}>
       <div><b>{symbol}</b><a href={filing.sourceUrl} target="_blank" rel="noreferrer">SEC filing · {filing.latestEnd}</a></div>
-      <p>Compared with {filing.peers.map(peer=><span key={peer.symbol}> <a href={peer.sourceUrl} target="_blank" rel="noreferrer">{peer.symbol} ({peer.latestEnd})</a></span>)}</p>
+      {filing.adjustment&&<p>Earnings per share adjusted for the verified share split ({filing.adjustment.factor} new shares per prior share; {filing.adjustment.dates.join(", ")}). Source: {filing.adjustment.source}.</p>}
+      <p>Compared with {filing.peers.map(peer=><span key={peer.symbol}> <a href={peer.sourceUrl} target="_blank" rel="noreferrer">{peer.symbol} ({peer.latestEnd})</a>{peer.adjustment?" (split adjusted)":""}</span>)}</p>
      </li>)}</ul>
     </details>}
     {profitSources.length>0&&<details className={styles.gaps}>

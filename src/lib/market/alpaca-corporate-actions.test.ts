@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { fetchAlpacaCorporateActions, normalizeAlpacaCorporateActions } from "./alpaca-corporate-actions";
+import { fetchAlpacaCorporateActions, normalizeAlpacaCorporateActions, getValueCorporateActions } from "./alpaca-corporate-actions";
 
 const now = new Date("2026-11-30T18:00:00Z");
 const base = { id: "e3214555-9316-4a67-a236-8527d49cefdc", symbol: "AAPL", process_date: "2026-10-11", ex_date: "2026-10-12" };
@@ -67,4 +67,15 @@ describe("Alpaca corporate action evidence", () => {
     const huge = vi.fn(async()=>new Response("x".repeat(300000),{headers:{"Content-Type":"application/json"}}));
     expect((await fetchAlpacaCorporateActions("AAPL",now,env,huge)).status).toBe("unavailable");
   });
+});
+
+it("partitions one bounded Value lookup by symbol, shares cache, and refuses a partial page",async()=>{
+  const fetcher=vi.fn(async()=>Response.json({...payload,corporate_actions:{forward_splits:payload.corporate_actions.forward_splits}}));
+  const first=await getValueCorporateActions(["AAPL","MSFT","AAPL"],now,env,fetcher);
+  expect(first.AAPL).toMatchObject({status:"ok",events:[{newRate:4,oldRate:1}]});
+  expect(first.MSFT).toMatchObject({status:"empty",events:[]});
+  expect(await getValueCorporateActions(["MSFT","AAPL"],now,env,fetcher)).toEqual(first);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  const partial=vi.fn(async()=>Response.json({...payload,next_page_token:"more"}));
+  expect(await getValueCorporateActions(["AAPL"],new Date(now.valueOf()+86_400_000),env,partial)).toEqual({});
 });

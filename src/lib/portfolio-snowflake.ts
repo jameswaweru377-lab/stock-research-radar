@@ -1,4 +1,5 @@
 import type {AnnualFilingGrowth,AnnualFilingProfitability} from "./sec/annual-growth";
+import type {ValueSplitAdjustment} from "./portfolio-value-basis";
 import type {Holding} from "./personal-holdings";
 import {exactHoldingTicker} from "./portfolio-delayed";
 
@@ -40,7 +41,7 @@ export const snowflakeReasonText={
 export type SnowflakeReason=keyof typeof snowflakeReasonText;
 export type IssuerEvidence={issuer:string} & Record<CompanyAxis,number|null>;
 export type ValueCandidate={symbol:string;issuer:string;close:number};
-export type SnowflakeEvidence={valueCandidates?:Record<string,{focal:ValueCandidate;peers:ValueCandidate[]}>;valueFilings?:Record<string,{latestEnd:string;sourceUrl:string;peers:{symbol:string;latestEnd:string;sourceUrl:string}[]}>;annualPriority?:string[];session:string;generatedAt:string;source:string;fiscalYear:string|null;balanceSheet:string|null;fundamentalsFetchedAt:string|null;issuers:Record<string,IssuerEvidence>;reasons?:Record<string,Partial<Record<SnowflakeAxis,SnowflakeReason>>>;growthFilings?:Record<string,AnnualFilingGrowth>;profitabilityFilings?:Record<string,AnnualFilingProfitability>};
+export type SnowflakeEvidence={valueCandidates?:Record<string,{focal:ValueCandidate;peers:ValueCandidate[]}>;valueFilings?:Record<string,{latestEnd:string;sourceUrl:string;adjustment?:ValueSplitAdjustment|null;peers:{symbol:string;latestEnd:string;sourceUrl:string;adjustment?:ValueSplitAdjustment|null}[]}>;annualPriority?:string[];session:string;generatedAt:string;source:string;fiscalYear:string|null;balanceSheet:string|null;fundamentalsFetchedAt:string|null;issuers:Record<string,IssuerEvidence>;reasons?:Record<string,Partial<Record<SnowflakeAxis,SnowflakeReason>>>;growthFilings?:Record<string,AnnualFilingGrowth>;profitabilityFilings?:Record<string,AnnualFilingProfitability>};
 export type SnowflakeFacts={annual:boolean;balance:boolean;pe:number|null;peerPes:readonly number[];revenueGrowth:number|null;netMargin:number|null;fcfMargin:number|null;liabilitiesToAssets:number|null;currentRatio:number|null;sic:string|null};
 
 const finite=(n:number|null|undefined):n is number=>typeof n==="number"&&Number.isFinite(n);

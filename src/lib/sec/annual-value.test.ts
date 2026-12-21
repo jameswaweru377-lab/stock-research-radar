@@ -17,8 +17,8 @@ it("rejects loss, wrong issuer or accession, quarterly facts, ambiguous values, 
  expect(annualFilingValue(facts(),sub(),cik,symbol,Date.parse("2026-08-17T19:00:00Z"))).toBeNull();
 });
 
-it("rejects EPS when the SEC facts show a later split",()=>{
+it("carries a later split hint without normalizing filing EPS",()=>{
  const payload=facts();
  payload.facts!["us-gaap"]!.StockSplitConversionRatio1={units:{"pure":[{...obs,start:undefined,end:"2026-09-01",val:2}]}};
- expect(annualFilingValue(payload,sub(),cik,symbol,now)).toBeNull();
+ expect(annualFilingValue(payload,sub(),cik,symbol,now)).toMatchObject({eps:8,splitHints:[{date:"2026-09-01",ratio:2}]});
 });
