@@ -2,7 +2,7 @@ import {MarketsReferenceHeading} from "@/components/markets-reference-heading";
 import {MarketsTop} from "@/components/markets-reference-benchmarks";
 import {readMarketMap} from "@/lib/market/market-map.server";
 import type { Metadata } from "next";
-import { parseListingSort,parseListingFilters,clampRows,viewWindow } from "../../lib/market/listing-browser";
+import { parseListingSort,parseListingFilters,clampRows,viewWindow,marketsDirectorySort,defaultListingSort,MARKET_PAGE_SIZE } from "../../lib/market/listing-browser";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { FitRows } from "@/components/fit-rows";
@@ -11,9 +11,9 @@ import { MarketSymbolRow } from "@/components/market-symbol-row";
 import { MarketListingsView } from "@/components/market-listings";
 import { readListingPage,readListingScreen } from "@/lib/market/listing-snapshot.server";
 import { readExtendedPage } from "@/lib/market/extended-listings.server";
-import { isPhase, phases, type Phase } from "@/lib/market/extended-listings";
+import { isPhase, type Phase } from "@/lib/market/extended-listings";
 import { ExtendedListings } from "./session-tabs";
-import { lastCompletedSipSession, marketSessionState } from "@/lib/studio/market-session";
+import { lastCompletedSipSession } from "@/lib/studio/market-session";
 import { CurrencyAmount } from "@/components/currency";
 import {
   columns, describeFilter, encodeFilters, filterableColumns, filterUnit, getPreset, getView, MAX_FILTERS, parseMarketQuery, presets, views,
@@ -68,16 +68,9 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
   // The big map belongs to the plain page; once you filter, sort or page, the list comes straight after the title.
   const plain=!Object.keys(raw).length;
   const expected=lastCompletedSipSession(new Date());
-  const now=new Date(),live=marketSessionState(now);
-  let mode:Phase|"regular"=isPhase(raw.mode)?raw.mode:raw.mode==="extended"?"after-hours":"regular";
-  if(!raw.mode&&!raw.page&&!raw.q&&!raw.list&&!raw.view&&!raw.sort&&!raw.by&&!raw.exchange&&!raw.kind&&!raw.sector&&!raw.cap){
-    if(isPhase(live))mode=live;
-    else if(live==="closed"){
-      const candidates=await Promise.all(phases.map(p=>readExtendedPage(p,{meta:"1"})));
-      const newest=candidates.filter(p=>p?.status==="ok"&&p.symbolsWithTrades>0).sort((a,b)=>Date.parse(b!.asOf)-Date.parse(a!.asOf))[0];
-      if(newest&&(!expected||newest.session>expected||newest.session===expected&&newest.phase==="after-hours")){mode=newest.phase;}
-    }
-  }
+  const now=new Date();
+  // Keep the company directory fixed. Extended-session lists remain available on demand.
+  const mode:Phase|"regular"=isPhase(raw.mode)?raw.mode:raw.mode==="extended"?"after-hours":"regular";
   const top=plain?<MarketsTop map={await readMarketMap()} initialTime={now.valueOf()}/>:<MarketsReferenceHeading initialTime={now.valueOf()}/>;
   if(isPhase(mode)){
     // The service sends 30 rows a page; people see as many as fit their screen (10 to 30), cut out of one or two service pages.
@@ -91,19 +84,19 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
   const hasScreen = raw.mode === "history" || raw.list || raw.view || raw.sort || raw.exchange;
   if (!hasScreen) {
     const q=typeof raw.q==="string"?raw.q.trim().slice(0,80):"";
-    const listSort=parseListingSort(raw.by,raw.dir);
+    const listSort=raw.by===undefined?marketsDirectorySort:parseListingSort(raw.by,raw.dir);
     const filters=parseListingFilters(raw);
-    // Stored pages hold 30 rows; people see as many as fit their screen (10 to 30), cut out of one or two stored pages.
-    const size=clampRows((await cookies()).get("mk-rows")?.value),want=Math.max(1,Math.floor(Number(raw.page??1))||1);
-    const win=viewWindow(want,size),by={by:listSort.key,dir:listSort.asc?"asc" as const:"desc" as const};
-    const [snapshot,more]=await Promise.all([readListingPage(q,win.first,undefined,by,filters),win.spills?readListingPage(q,win.first+1,undefined,by,filters):null]);
-    const matches=snapshot?.matches??0,viewPages=Math.max(1,Math.ceil(matches/size)),page=Math.min(want,viewPages),w=viewWindow(page,size);
-    const listings={rows:[...(snapshot?.rows??[]),...(more?.rows??[])].slice(w.offset,w.offset+size),page,pages:viewPages,total:matches};
+    // A directory page is one complete stored page, independent of viewport or cookies.
+    const want=Math.max(1,Math.floor(Number(raw.page??1))||1);
+    const snapshot=await readListingPage(q,want,undefined,{by:listSort.key,dir:listSort.asc?"asc":"desc"},filters);
+    const listings={rows:snapshot?.rows??[],page:snapshot?.page??1,pages:snapshot?.pages??1,total:snapshot?.matches??0};
+    // Older listings workers temporarily return their volume order while the new Worker rolls out.
+    const displayedSort=snapshot?.sort??(snapshot?defaultListingSort:listSort);
     const reason=!snapshot?"Listings are being prepared. Please check again shortly.":
       snapshot.session!==expected?"Latest completed-session snapshot is pending; showing the previous successful session.":undefined;
     return <div className="d-stack terminal-markets">{top}
-      <div className="d-col"><MarketListingsView {...listings} pageSize={size} sort={listSort} filters={filters} sectors={snapshot?.sectors??[...new Set([...Object.keys(snapshot?.marketContext?.sectors??{}),...(snapshot?.rows.flatMap(row=>row.sector&&row.sector!=="ETF"?[row.sector]:[])??[])])].sort()} sessionOpen={false} snapshotOnly query={q} catalogCount={snapshot?.total} quotes={{}}
-        source={snapshot?.source} reason={reason} asOf={snapshot?.generatedAt} sessionDate={snapshot?.session}/><FitRows rows={size}/></div>
+      <div className="d-col"><MarketListingsView {...listings} pageSize={MARKET_PAGE_SIZE} sort={displayedSort} filters={filters} sectors={snapshot?.sectors??[...new Set([...Object.keys(snapshot?.marketContext?.sectors??{}),...(snapshot?.rows.flatMap(row=>row.sector&&row.sector!=="ETF"?[row.sector]:[])??[])])].sort()} sessionOpen={false} snapshotOnly query={q} catalogCount={snapshot?.total} quotes={{}}
+        source={snapshot?.source} reason={reason} asOf={snapshot?.generatedAt} sessionDate={snapshot?.session}/></div>
     </div>;
   }
   const query = parseMarketQuery(raw);
