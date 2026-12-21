@@ -150,3 +150,24 @@ it("omits removed rows from current holdings and the chooser while keeping saved
    savedRemoval.value=null;
  }
 });
+
+it("puts a distinct removal menu at the end of each current holding row",()=>{
+ const duplicate={...fixture[0].rows[0],account:"Demo two"};
+ fixture[0].rows.push(duplicate);
+ try {
+  const html=renderToStaticMarkup(<PersonalHoldings scope="fictional-test"/>);
+  const rows=[...html.matchAll(/<tr>(.*?)<\/tr>/g)].map(m=>m[1]);
+  const targetRows=rows.filter(row=>row.includes('title="AAA"'));
+  expect(targetRows).toHaveLength(2);
+  const targets=targetRows.map((row,i)=>{
+   expect(row).toContain('aria-label="Actions for AAA in Demo '+(i===0?"one":"two")+'"');
+   expect(row).toMatch(/>Remove holding<.*<\/td>$/);
+   return row.match(/popoverTarget="([^"]+)"/)?.[1];
+  });
+  expect(targets.every(Boolean)).toBe(true);
+  expect(new Set(targets).size).toBe(2);
+  expect(html).toMatch(/<dialog(?![^>]*\bopen)[^>]*>.*>Are you sure you want to remove this holding\?<.*>No<.*>Yes, remove</);
+ } finally {
+  fixture[0].rows.pop();
+ }
+});
