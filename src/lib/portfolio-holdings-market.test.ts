@@ -38,6 +38,14 @@ describe("holdings market estimates", () => {
       { FICT: { price: 12, previousClose: 10, asOf } }, Date.parse("2026-12-22T02:00:00Z")))
       .toMatchObject({ marketCents: null, dailyCents: null, dailyRate: null, priced: 0, compared: 0, positions: 1, asOf: null });
   });
+
+  it("values holdings at the completed session's close only while no delayed session runs", () => {
+    const rows = [holding("Demo", "FICT", "2"), holding("Demo", "ZZZA", "1")];
+    const completed = { session: "2026-12-21", changes: {}, closes: { FICT: { close: 12, previousClose: 10 } }, source: "test", adjustmentMethod: "split" as const };
+    expect(summarizeHoldingMarket(rows, {}, Date.parse("2026-12-22T02:00:00Z"), completed))
+      .toMatchObject({ marketCents: 2400, dailyCents: 400, priced: 1, compared: 1, asOf: null, closeSession: "2026-12-21" });
+    expect(summarizeHoldingMarket(rows, {}, now, completed)).toMatchObject({ marketCents: null, priced: 0, closeSession: null });
+  });
 });
 
 it("compares market value with the implied buy cost on the same covered holdings only", () => {

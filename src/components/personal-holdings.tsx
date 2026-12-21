@@ -52,8 +52,8 @@ function MarketEstimate({market,gain,scope,variant,accountName}: {
 
 function estimateFor(rows:readonly Holding[],reading:PortfolioDelayedReading) {
   return {
-    market:summarizeHoldingMarket(rows,reading.marks,reading.now),
-    gain:estimateMarketGain(rows,reading.marks,reading.now),
+    market:summarizeHoldingMarket(rows,reading.marks,reading.now,reading.completed),
+    gain:estimateMarketGain(rows,reading.marks,reading.now,reading.completed),
   };
 }
 
@@ -95,7 +95,7 @@ function GroupedHoldings({rows,scroll=false,marketDay,reading,onRemove}: {rows: 
       <table className={styles.table}>
         <thead><tr><th scope="col">Holding</th>{marketDay!==undefined&&<th scope="col">Daily change</th>}<th scope="col">Shares</th><th scope="col">Overall change</th>{!reading&&<th scope="col" aria-label="Estimated bought value"><abbr title="Estimated bought value">B. value</abbr></th>}<th scope="col" aria-label={reading?"Current delayed market value":"Current recorded value"}><abbr title={reading?"Current delayed market value":"Current recorded value"}>C. value</abbr></th>{onRemove&&<th scope="col" className={styles.actionsCell} aria-label="Holding actions"/>}</tr></thead>
         <tbody>{group.map(row => {const start = estimateStartingCents(row);
-          const quoted=reading?holdingRowMarketQuote(row,reading.marks,reading.now,reading.rowQuotes):null;
+          const quoted=reading?holdingRowMarketQuote(row,reading.marks,reading.now,reading.rowQuotes,reading.completed):null;
           const heldPriceNote=quoted?.retained ? "Last verified delayed quote at "+quoteTime.format(new Date(quoted.mark.asOf))+" EAT" : undefined;
           const current=reading?(quoted?.valueCents??null):row.valueCents;
           const overall=reading?(quoted&&start!==null&&start>0?(quoted.valueCents-start)/start:undefined):
@@ -245,7 +245,7 @@ function PersonalHoldingsView({scope}: {scope:string}) {
   const combined=active ? estimateFor(active.rows,delayed.result) : null;
   const marketDay=portfolioMarketDay(delayed.result,{includeRetained:true});
   const marketRows=active?.rows.map(row=>{
-    const value=holdingMarketQuote(row,delayed.result.marks,delayed.result.now)?.valueCents;
+    const value=holdingMarketQuote(row,delayed.result.marks,delayed.result.now,delayed.result.completed)?.valueCents;
     return {...row,valueCents:value===undefined?null:Math.round(value)};
   });
 
@@ -397,7 +397,7 @@ function PersonalHoldingsView({scope}: {scope:string}) {
             <PortfolioVisitChart rows={active.rows} reading={delayed.result}/>
             <details className={styles.quoteInfo}><summary>About these values</summary>
               <p>Regular-session Alpaca SIP quotes are delayed by at least 15 minutes. Totals exclude cash and positions without a recent quote. During a quote gap, a row may keep its last verified price until the delayed session ends.</p>
-              <p>{combined.market.priced} of {combined.market.positions} positions priced. {combined.market.compared} of {combined.market.positions} positions compared to their previous close. {combined.market.asOf&&<>Oldest quote: <time dateTime={combined.market.asOf}>{combined.market.asOf.slice(11,16)} UTC</time>.</>}</p>
+              <p>{combined.market.priced} of {combined.market.positions} positions priced. {combined.market.compared} of {combined.market.positions} positions compared to their previous close. {combined.market.asOf&&<>Oldest quote: <time dateTime={combined.market.asOf}>{combined.market.asOf.slice(11,16)} UTC</time>.</>} {combined.market.closeSession&&<>Outside the delayed session, values use the <time dateTime={combined.market.closeSession}>{combined.market.closeSession}</time> closing prices.</>}</p>
               <p>Since purchase estimates buy values from the saved value and app-reported gain, not broker cost basis. The chart uses only holdings priced at every point in the recent line, so it may cover fewer holdings than the grand total. It starts over after a quote outage, a change to saved positions or the end of the session.</p>
               {currency==="KES" && <p>{rate ? <>FX: {rate.rate} KES per USD on <time dateTime={rate.updatedAt}>{rate.updatedAt.slice(0,10)}</time>.</> : "KES conversion is unavailable; amounts are shown in USD."}</p>}
             </details>

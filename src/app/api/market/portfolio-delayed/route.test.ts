@@ -63,7 +63,10 @@ describe("private delayed portfolio quotes",()=>{
       {symbol:"OTHER",session:{date:"2026-12-18",close:10,change:0}},
     ]});
     const response=await POST(request({symbols:["FICT","MISSING","OTHER"]}));
-    expect(await response.json()).toMatchObject({marks:{},completed:{session:"2026-12-18",changes:{OTHER:0}}});
+    const body=await response.json();
+    expect(body).toMatchObject({marks:{},completed:{session:"2026-12-18",changes:{OTHER:0},closes:{MISSING:{close:10},OTHER:{close:10,previousClose:10}}}});
+    expect(body.completed.closes.FICT).toBeUndefined();
+    expect(body.completed.closes.MISSING.previousClose).toBeUndefined();
     expect(mocks.alpaca).not.toHaveBeenCalled();
   });
 });

@@ -34,7 +34,9 @@ export function selectDelayedMark(evidence:unknown,now:number):DelayedPortfolioM
 }
 
 export const portfolioCloseRefreshMs=5*portfolioQuoteRefreshMs;
-export type PortfolioCompletedChange={session:string;changes:Record<string,number>;source:string;adjustmentMethod:"split"};
+/** closes: the completed session's split-adjusted closes, used to value holdings while no delayed session is running. */
+export type PortfolioSessionClose={close:number;previousClose?:number};
+export type PortfolioCompletedChange={session:string;changes:Record<string,number>;closes?:Record<string,PortfolioSessionClose>;source:string;adjustmentMethod:"split"};
 export type PortfolioMarketDay={kind:"live"|"completed";session:string;changes:Readonly<Record<string,number>>;source:string;retainedAsOf?:Readonly<Record<string,string>>;completedFallback?:PortfolioCompletedChange};
 
 export function isRecentPortfolioClose(session:string,now:number){

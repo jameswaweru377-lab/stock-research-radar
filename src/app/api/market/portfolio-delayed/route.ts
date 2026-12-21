@@ -24,7 +24,14 @@ async function load(symbols:string[],now:number):Promise<PriceResult> {
     const bps=quote?.changePercent==null?null:Math.round(quote.changePercent*100);
     return bps!==null&&Number.isSafeInteger(bps)?[[row.symbol,bps]]:[];
   }));
-  const completed:PortfolioCompletedChange={session:listing.session,changes:closeChanges,source:"Alpaca SIP daily",adjustmentMethod:"split"};
+  const closes=Object.fromEntries(listing.rows.flatMap(row=>{
+    if(!allowed.has(row.symbol)||row.session?.date!==listing.session)return [];
+    const quote=listingDisplayQuote(row.symbol,row.session);
+    if(!quote)return [];
+    const previousClose=quote.change===null?null:quote.price-quote.change;
+    return [[row.symbol,{close:quote.price,...(previousClose!==null&&Number.isFinite(previousClose)&&previousClose>0?{previousClose}:{})}]];
+  }));
+  const completed:PortfolioCompletedChange={session:listing.session,changes:closeChanges,closes,source:"Alpaca SIP daily",adjustmentMethod:"split"};
   // Use the existing listing snapshot for saved closes, even outside the delayed trading window.
   const latest=recognized.length && listing.session===lastCompleted && canRefreshPortfolioQuotes(now)
     ? await getAlpacaSnapshots(recognized,"delayed_sip").catch(()=>({} as Awaited<ReturnType<typeof getAlpacaSnapshots>>)):{};

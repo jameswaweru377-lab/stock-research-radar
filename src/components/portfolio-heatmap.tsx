@@ -21,7 +21,7 @@ export function PortfolioHeatmap({snapshot,delayed}: {snapshot:Snapshot;delayed:
   const marketMoveFor=(label:string)=>market?holdingMarketMove(marketDay,label):undefined;
   const slots=portfolioHeatmapWeights(snapshot.rows,market?marketDay?.changes??{}:undefined,
     market?undefined:parts=>{
-      const gain=estimateMarketGain(parts,delayed.marks,delayed.now);
+      const gain=estimateMarketGain(parts,delayed.marks,delayed.now,delayed.completed);
       const bps=gain?Math.round(gain.rate*10_000):null;
       return bps!==null&&Number.isSafeInteger(bps)?bps:undefined;
     });
