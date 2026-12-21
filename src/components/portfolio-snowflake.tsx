@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useState} from "react";
+import {useEffect,useId,useRef,useState,type KeyboardEvent} from "react";
 import {holdingQuoteSymbols} from "@/lib/portfolio-delayed";
 import type {Snapshot} from "@/lib/personal-holdings";
 import {portfolioSnowflake,snowflakeCoverageGaps,snowflakeReasonText,type SnowflakeEvidence} from "@/lib/portfolio-snowflake";
@@ -16,6 +16,9 @@ const spokes=[
 type Axis=(typeof spokes)[number][0];
 type State={key:string;evidence:SnowflakeEvidence|null};
 const emptyIssuers={};
+const views=[["chart","Snowflake"],["breakdown","Breakdown"]] as const;
+type View=(typeof views)[number][0];
+type Profile=ReturnType<typeof portfolioSnowflake>;
 const pct=(v:number)=>new Intl.NumberFormat("en",{style:"percent",maximumFractionDigits:1}).format(v);
 const labelScore=(value:number|null)=>value===null?"Unavailable":String(Math.round(value));
 
@@ -25,8 +28,59 @@ const position=(i:number,r:number)=>{
 };
 const point=(i:number,scale:number)=>position(i,scale*99).join(",");
 
+function SnowflakeBreakdown({data,hasEvidence}:{data:Profile;hasEvidence:boolean}){
+ const available=spokes.flatMap(([axis,name])=>{
+  const reading=data.axes[axis];
+  return reading.score===null?[]:[{name,score:reading.score,coverage:reading.coverage}];
+ }).sort((a,b)=>b.score-a.score);
+ const highest=available[0];
+ const highestTies=highest?available.filter(item=>Math.round(item.score)===Math.round(highest.score)):[];
+ const missing=spokes.filter(([axis])=>data.axes[axis].score===null);
+ return <div className={styles.breakdown}>
+  <div className={styles.takeaways}>
+   <h3>Key takeaways</h3>
+   <ul>
+    <li>{available.length+" of "+spokes.length+" measures have enough evidence to score."}</li>
+    {highest&&highestTies.length===1&&<li>{highest.name+" has the highest displayed score: "+labelScore(highest.score)+"/100, with "+pct(highest.coverage)+" of recorded holdings value covered."}</li>}
+    {missing.length>0&&<li>{"Still unavailable: "+missing.map(([axis,name])=>name+" · "+pct(data.axes[axis].coverage)+" covered").join("; ")+"."}</li>}
+   </ul>
+   <p className="d-note">Scores describe different things. The company measures weight the covered holdings by saved value, so larger positions can outweigh smaller ones. This is a research summary, not a forecast.</p>
+  </div>
+  <div className={styles.breakdownAxes}>
+   {spokes.map(([axis,name,description])=>{
+    const reading=data.axes[axis];
+    return <section key={axis} className={styles.breakdownAxis} aria-label={name}>
+     <div className={styles.breakdownHead}>
+      <h3>{name}</h3>
+      <div><strong>{reading.score===null?"Unavailable":name+": "+labelScore(reading.score)+"/100"}</strong><small>{pct(reading.coverage)} of recorded holdings value covered</small></div>
+     </div>
+     <p className="d-note">{description}</p>
+     {reading.score===null ?
+      <p className="d-note">{hasEvidence?"A score needs evidence for at least 60% of known recorded value.":"No verified evidence has been loaded for this portfolio."}</p> :
+      <ul className={styles.drivers} aria-label={"Largest covered holdings for "+name}>
+       {reading.largest.map(item=><li key={item.label}>
+        <b>{item.label}</b><span>{pct(item.weight)} of known value</span>
+        {axis!=="diversification"&&<strong>{labelScore(item.score)}/100</strong>}
+       </li>)}
+      </ul>}
+    </section>;
+   })}
+  </div>
+ </div>;
+}
+
 export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
  const [selected,select]=useState<Axis>("value");
+ const [view,setView]=useState<View>("chart");
+ const tabsId=useId();
+ const tabButtons=useRef<Partial<Record<View,HTMLButtonElement|null>>>({});
+ function navigateTabs(event:KeyboardEvent<HTMLButtonElement>,current:View){
+  if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;
+  event.preventDefault();
+  const next=event.key==="Home"?"chart":event.key==="End"?"breakdown":current==="chart"?"breakdown":"chart";
+  setView(next);
+  tabButtons.current[next]?.focus();
+ }
  const [result,setResult]=useState<State|null>(null);
  const [retry,tryAgain]=useState(0);
  const key=holdingQuoteSymbols(snapshot.rows.map(row=>row.label)).join(",");
@@ -43,6 +97,11 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
  const data=portfolioSnowflake(snapshot.rows,evidence?.issuers??emptyIssuers);
  const scores=spokes.map(([id])=>data.axes[id].score);
  const complete=scores.every(score=>score!==null);
+ const coveredArea=complete?"":scores.flatMap((score,i)=>{
+  const j=(i+1)%scores.length,next=scores[j];
+  if(score===null||next===null)return [];
+  return ["M "+point(0,0)+" L "+point(i,score/100)+" L "+point(j,next/100)+" Z"];
+ }).join(" ");
  const [id,title,description]=spokes.find(([axis])=>axis===selected)??spokes[0];
  const reading=data.axes[id];
  const annualSources=id==="growth"?Object.entries(evidence?.growthFilings??{}):[];
@@ -53,12 +112,19 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
   {key&&result?.key!==key&&<p className="d-note" role="status">Checking coverage in Radar’s saved data…</p>}
   {key&&result?.key===key&&!evidence&&<p className="d-note">Current evidence is unavailable. <button className={styles.retry} onClick={()=>tryAgain(n=>n+1)} type="button">Try again</button></p>}
   {!key&&<p className="d-note">Add holdings with exact ticker symbols to see the profile.</p>}
-  <div className={styles.layout}>
+  <div className={styles.tabs} role="tablist" aria-label="Portfolio Snowflake view">
+   {views.map(([key,label])=><button key={key} ref={button=>{tabButtons.current[key]=button;}} type="button" role="tab" id={tabsId+key+"-tab"}
+    aria-selected={view===key} aria-controls={tabsId+key+"-panel"} tabIndex={view===key?0:-1}
+    onClick={()=>setView(key)} onKeyDown={event=>navigateTabs(event,key)}>{label}</button>)}
+  </div>
+  <div role="tabpanel" id={tabsId+"chart-panel"} aria-labelledby={tabsId+"chart-tab"} hidden={view!=="chart"} tabIndex={0}>
+  {view==="chart"&&<div className={styles.layout}>
    <div className={styles.graph}>
     <svg viewBox="0 0 320 282" aria-hidden="true" className={styles.radar}>
      {[.25,.5,.75,1].map(r=><polygon className={styles.grid} key={r} points={spokes.map((_,i)=>point(i,r)).join(" ")}/>)}
      {spokes.map(([axis],i)=><line className={styles.spoke} data-selected={axis===id} key={axis} x1={160} y1={139} x2={position(i,99)[0]} y2={position(i,99)[1]}/>)}
      {complete&&<polygon className={styles.fill} points={scores.map((s,i)=>point(i,(s??0)/100)).join(" ")}/>}
+     {coveredArea&&<path className={styles.coveredArea} d={coveredArea}/>}
      {!complete&&scores.map((s,i)=>{
       const j=(i+1)%scores.length,next=scores[j];
       return s===null||next===null?null:<polyline key={i} className={styles.segment} points={point(i,s/100)+" "+point(j,next/100)}/>;
@@ -72,6 +138,7 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
       return <text key={axis} x={x} y={y} textAnchor={i===0?"middle":i<3?"start":"end"} dominantBaseline="middle">{i===1?"Growth":i===3?"Health":i===4?"Spread":name}</text>;
      })}
     </svg>
+    <p className={styles.graphNote}>Yellow shows scored areas. Hollow markers mean unavailable, not 100.</p>
    </div>
    <div className={styles.detail}>
     <div className={styles.axes} role="group" aria-label="Snowflake measures">
@@ -108,6 +175,10 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
      </li>)}</ul>
     </details>}
    </div>
+  </div>}
+  </div>
+  <div role="tabpanel" id={tabsId+"breakdown-panel"} aria-labelledby={tabsId+"breakdown-tab"} hidden={view!=="breakdown"} tabIndex={0}>
+   {view==="breakdown"&&<SnowflakeBreakdown data={data} hasEvidence={evidence!==null}/>}
   </div>
   <details className="d-note"><summary>Data and limits</summary>
    <p>Weighted by the holdings saved on <time dateTime={snapshot.day}>{snapshot.day}</time>, excluding cash. This is a current research view, not a historical grade for that date.</p>
