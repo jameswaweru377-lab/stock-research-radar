@@ -19,6 +19,8 @@ import {marketSessionState,marketSessionTradingDate} from "../lib/studio/market-
 import {companyName,shortCompanyName} from "../lib/market/company-name";
 import {businessKind} from "../lib/business-color";
 import {formatSessionChange} from "../lib/market/display-session-change";
+import {overviewDayMove,type OverviewDayMove} from "../lib/market/overview-day-move";
+import type {DisplayQuote} from "../lib/market/display-quote";
 import {moverWindows,type MoverWindow} from "../lib/market/mover-windows";
 import type {MarketMover} from "../lib/market/alpaca-movers";
 import {sectorEnds} from "../lib/market/worth-knowing";
@@ -94,19 +96,20 @@ function MoverChart({symbol,panels,live}:{symbol:string;panels:Record<Exclude<Ca
   {tab!=="chart"&&<div className="mover-card-panel" style={height?{height}:undefined}>{panels[tab]}</div>}
  </div>;
 }
-export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt,chart}:{chart?:React.ReactNode;symbol:string;row?:MarketMover;windows?:Partial<Record<MoverWindow,number>>;rankingSource?:string;rankingAt?:string|null}){
- const {format}=useCurrency(),{quotes,snapshots}=useSessionQuoteReading([symbol,"SPY"],5_000);
- const reading=useDisplayQuoteReading([symbol]),close=reading.quotes[symbol],research=useSymbolResearch(symbol,true,close?.date),identity=symbolIdentity(symbol,research?.sec);
+export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt,chart,initialQuote}:{chart?:(move:OverviewDayMove|null)=>ReactNode;initialQuote?:DisplayQuote|null;symbol:string;row?:MarketMover;windows?:Partial<Record<MoverWindow,number>>;rankingSource?:string;rankingAt?:string|null}){
+ const {format}=useCurrency(),{quotes,snapshots,checkedAt}=useSessionQuoteReading([symbol,"SPY"],5_000);
+ const reading=useDisplayQuoteReading([symbol],initialQuote),close=reading.quotes[symbol],research=useSymbolResearch(symbol,true,close?.date),identity=symbolIdentity(symbol,research?.sec);
  const copilot=useCopilotReading(symbol,true),risk=copilot.reading;
  const shape=useMoveShapes()[symbol];
  const q=quotes[symbol],snap=snapshots[symbol],book=snap?.latestQuote;
  const saved=useWatchlist().includes(symbol),[message,setMessage]=useState("");
  const current=q?.status==="current"?q:null;
  const price=current?.price??row?.price??close?.price??q?.price??null;
- const change=current?(current.previousClose===null?null:current.price-current.previousClose):row?.change??close?.change??null;
- const move=current?current.changePercent:row?.percentChange??close?.changePercent??null;
+ const dayMove=chart?overviewDayMove(current,snap,close,checkedAt):null;
+ const change=chart?(dayMove?.delta??null):current?(current.previousClose===null?null:current.price-current.previousClose):row?.change??close?.change??null;
+ const move=chart?(dayMove?.percent??null):current?current.changePercent:row?.percentChange??close?.changePercent??null;
  const spyMove=quotes.SPY?.changePercent,yValue=move!==null&&spyMove!=null&&Number.isFinite(spyMove)?move-spyMove:null;
- const source=current?snap?.source??(current.feed==="iex"?"IEX, one exchange":current.feed==="delayed_sip"?"15 minutes behind":current.feed):row?rankingSource:close?"Completed session":q?"Last observed quote":null;
+ const source=current?snap?.source??(current.feed==="iex"?"IEX, one exchange":current.feed==="delayed_sip"?"15 minutes behind":current.feed):row?rankingSource:close?close.source:q?"Last observed quote":null;
  const at=current?.asOf??row?.observationAt??(row?rankingAt:null)??close?.date??q?.asOf;
  const name=row?.name&&row.name!==symbol?row.name:identity.name==="NVIDIA"&&symbol==="NVDA"?"NVIDIA Corporation":identity.name;
  const volume=current?snap?.dailyBar?.volume:row?.volume??close?.volume;
@@ -139,11 +142,11 @@ export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt,char
   <div className="stock-hero-top">
    <div className="stock-hero-name"><p>{symbol}{group&&", "+group}</p><Title>{chart?shortCompanyName(name):<Link href={"/stocks/"+encodeURIComponent(symbol)}>{shortCompanyName(name)}</Link>}</Title>
     <strong className="d-big">{price===null?(reading.status==="loading"?"Loading…":"Unavailable"):money(price)}</strong>
-    {direction&&<p className="stock-hero-move">{direction==="No change"?direction:`${direction} ${money(Math.abs(change!))}, or ${Math.abs(move!).toFixed(2)}%`}</p>}
+    {!direction&&chart&&price!==null&&<p className="stock-hero-move">Change unavailable</p>}{direction&&<p className="stock-hero-move">{direction==="No change"?direction:`${direction} ${money(Math.abs(change!))}, or ${Math.abs(move!).toFixed(2)}%`}</p>}
     <small>{timestamp(at)}. {source??"Price unavailable"}{current?.priceKind==="indicative-midpoint"?", indicative":""}</small>{shape&&<span className="stock-hero-shape" title={shape.note}>{shape.label}</span>}</div>
    <div className="stock-hero-actions"><button type="button" className="d-btn" aria-pressed={saved} aria-label={(saved?"Remove ":"Add ")+symbol+(saved?" from":" to")+" watchlist"} onClick={async()=>setMessage(await toggleWatchlist(symbol))}>{saved?"✓ Watching":"+ Watch"}</button><Link className="d-btn" data-second href={chart?"/chart/"+encodeURIComponent(symbol):"/stocks/"+encodeURIComponent(symbol)}>{chart?"Full chart":"Open its page"}</Link>{message&&<small role="alert">{message}</small>}</div>
   </div>
-  {chart}
+  {chart?.(dayMove)}
  </section>
  <dl className="stock-facts" aria-label="Selected company movement and risk" data-vs-market={yValue===null?undefined:yValue.toFixed(2)}>
   {fact("Bid and ask",activeBook?money(activeBook.bid)+" × "+money(activeBook.ask):"—",activeBook?.asOf??"Current quote unavailable")}

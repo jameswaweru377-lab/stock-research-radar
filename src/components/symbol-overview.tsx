@@ -32,6 +32,7 @@ import type { ChartRange } from "../lib/market/chart-tools";
 import {dailyIndicators} from "../lib/market/daily-indicators";
 import { officialCalendar } from "../lib/calendar/earnings";
 import type { ChartBar } from "../lib/market/chart-intervals";
+import type { OverviewDayMove } from "../lib/market/overview-day-move";
 import type { DisplayQuote } from "../lib/market/display-quote";
 import type { SnapshotSymbolRow } from "../lib/market/listing-snapshot";
 import type { MarketListing } from "../lib/market/listing-browser";
@@ -80,17 +81,39 @@ export function SymbolOverview({symbol,initialQuote,listing,peerData,quality,ini
  const session=quote?.date??null;
  const extended=useExtendedHours(symbol,session);
  const live=useLiveIntraday(symbol,session),liveLast=live?.bars.at(-1)??null;
- const trade=reading?.live??null,livePrice=liveLast?trade?.price??liveLast.close:null,liveChange=livePrice!==null&&quote?livePrice-quote.price:null,livePct=liveChange!==null&&quote&&quote.price>0?100*liveChange/quote.price:null;
+ const trade=reading?.live??null,livePrice=liveLast?trade?.price??liveLast.close:null;
  useEffect(()=>{if(!session)return;const c=new AbortController();void fetch("/api/market/overview-history?"+new URLSearchParams({symbol,kind:"intraday",session}),{signal:c.signal,cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(!c.signal.aborted)setIntraday({symbol,session,bars:d?.status==="ok"&&d.session===session?d.bars:[],source:d?.source??null});}).catch(()=>{if(!c.signal.aborted)setIntraday({symbol,session,bars:[],source:null});});return()=>c.abort();},[symbol,session]);
  const splitReading=useSplitHistory(symbol);
  const daily=research?.bars??[],series=range==="1D"?(live?live.bars:intraday?.symbol===symbol&&intraday.session===session?mergeHistoryBars(extended?.bars??[],intraday.bars):[]):periodSeries(daily,range);
- const prev=quote?.change!=null?quote.price-quote.change:null,performance=(r:ChartRange)=>r==="1D"?(live?livePct:quote?.changePercent??null):periodReturn(daily,r);
  const facts=symbolFacts(research?.sec,quote),profile=[...(identity.sector?[{label:"Sector",value:identity.sector}]:[]),...(identity.industry?[{label:"Industry",value:identity.industry}]:[]),...(identity.cik?[{label:"SEC CIK",value:identity.cik}]:[])];
  const financial=!!research?.sec&&(financialSeries(research.sec.history,false).length>0||financialSeries(research.sec.history,true).length>0);
  const earnings=officialCalendar(new Date()).some(r=>r.symbol===symbol&&r.kind.toLowerCase().includes("earnings"));
  const dailySession=research?.session,completedDaily=daily.filter(b=>!!dailySession&&b.timestamp.slice(0,10)<=dailySession),indicators=dailyIndicators(completedDaily);
-  return <article className="radar-symbol-overview" id="overview">
- <div className="stock-top"><MoverInstrument symbol={symbol} chart={<section className="radar-overview-price-card"><OverviewAreaChart symbol={symbol} bars={series} extendedHours={range==="1D"} source={range==="1D"?(live?live.source:(intraday?.source??"Price history")+(extended?.bars.length?" · extended hours (15-min delayed)":"")):research?.source} previousClose={range==="1D"?(live?quote?.price??null:prev):null} previousCloseDate={range==="1D"?(live?daily.at(-1)?.timestamp:daily.filter(b=>b.timestamp.slice(0,10)<(session??"")).at(-1)?.timestamp):null} change={performance(range)} splits={splitReading.splits} today={splitReading.today} fullHref={"/chart/"+encodeURIComponent(symbol)} loading={range==="1D"?!live&&Boolean(session)&&(intraday?.symbol!==symbol||intraday?.session!==session):!research?.historyLoaded}/><div className="radar-overview-ranges" role="group" aria-label="Chart period">{overviewRanges.map(([r,label])=><button key={r} aria-pressed={r===range} onClick={()=>setRange(r)}><span>{label}</span><strong data-move={movement(performance(r))} title={performance(r)==null?"Insufficient verified history":undefined}>{signedValue(performance(r),"%")}</strong></button>)}</div><div className="radar-overview-split-notes"><ReverseSplitBadge warning={splitReading.warning}/><SplitAdjustedNote splits={splitReading.splits} status={splitReading.status}/></div></section>}/></div>
+ const renderChart=(dayMove:OverviewDayMove|null)=>{
+  const oneDay=range==="1D",plottedSession=live?.date??(intraday?.symbol===symbol?intraday.session:null);
+  const reference=oneDay&&dayMove?.session===plottedSession?dayMove:null;
+  const performance=(r:ChartRange)=>r==="1D"?dayMove?.percent??null:periodReturn(daily,r);
+  const source=oneDay?(live?live.source:(intraday?.source??"Price history")+(extended?.bars.length?" · extended hours (15-min delayed)":"")):research?.source;
+  const caption=oneDay?(dayMove
+   ?dayMove.description+(plottedSession&&dayMove.session!==plottedSession?" Chart bars are from "+plottedSession+".":"")
+   :"1-day return unavailable: no comparable trade and previous close."):undefined;
+  return <section className="radar-overview-price-card">
+   <OverviewAreaChart symbol={symbol} bars={series} extendedHours={oneDay} source={source}
+    previousClose={reference?.previousClose} previousCloseDate={reference?.previousCloseAsOf}
+    referenceLabel={reference?.referenceLabel} referenceCaption={caption}
+    change={oneDay?(reference?.percent??null):performance(range)} splits={splitReading.splits} today={splitReading.today}
+    fullHref={"/chart/"+encodeURIComponent(symbol)}
+    loading={oneDay?!live&&Boolean(session)&&(intraday?.symbol!==symbol||intraday?.session!==session):!research?.historyLoaded}/>
+   <div className="radar-overview-ranges" role="group" aria-label="Chart period">{overviewRanges.map(([r,label])=>{
+    const move=performance(r);
+    return <button key={r} aria-pressed={r===range} onClick={()=>setRange(r)}><span>{label}</span>
+     <strong data-move={movement(move)} title={move===null?(r==="1D"?"No comparable trade and previous close":"Insufficient verified history"):undefined}>{signedValue(move,"%")}</strong></button>;
+   })}</div>
+   <div className="radar-overview-split-notes"><ReverseSplitBadge warning={splitReading.warning}/><SplitAdjustedNote splits={splitReading.splits} status={splitReading.status}/></div>
+  </section>;
+ };
+ return <article className="radar-symbol-overview" id="overview">
+ <div className="stock-top"><MoverInstrument symbol={symbol} initialQuote={initialQuote} chart={renderChart}/></div>
  <div className="stock-lower">
  <div className="stock-lower-main">
  <StockTabCard key={symbol+":"+(initialTab??"compare")} initialTab={initialTab} tabs={[
@@ -108,7 +131,7 @@ export function SymbolOverview({symbol,initialQuote,listing,peerData,quality,ini
  <LunaStockNotes symbol={symbol}/>
  {research?.sec?.identity?.entityType==="operating"&&<InsiderActivity symbol={symbol} ready={research.secLoaded}/>}
  <Seasonals bars={daily}/>
- <section className="radar-overview-section"><h2>Frequently asked questions</h2><details><summary>What is {symbol}?</summary><p>{name}{identity.exchange?" is listed on "+identity.exchange:"."}{identity.sector?" Sector: "+identity.sector+".":""}</p></details><details><summary>What price does the overview show?</summary><p>While the market is open: in the regular session, the latest IEX trade (one exchange) when we have a current one, otherwise the latest one-minute price; pre-market, after hours and overnight use 15-minute delayed prices. Compared with the previous regular close. When closed: the last regular-session close.</p></details>{quote&&<details><summary>How did {symbol} change in its last session?</summary><p>{displayPrice(quote.price)} USD at the close on {quote.date}{quote.changePercent!=null?", "+signedValue(quote.changePercent,"%")+" from the previous close":""}.</p></details>}</section>
+ <section className="radar-overview-section"><h2>Frequently asked questions</h2><details><summary>What is {symbol}?</summary><p>{name}{identity.exchange?" is listed on "+identity.exchange:"."}{identity.sector?" Sector: "+identity.sector+".":""}</p></details><details><summary>What price does the overview show?</summary><p>The price shows the latest verified observation on the named feed, or the last completed SIP session if no current price is available. A current move compares the displayed trade with the previous regular close from the same feed. Indicative prices have no 1-day return.</p></details>{quote&&<details><summary>How did {symbol} change in its last session?</summary><p>{displayPrice(quote.price)} USD at the close on {quote.date}{quote.changePercent!=null?", "+signedValue(quote.changePercent,"%")+" from the previous close":""}.</p></details>}</section>
  </div>
  <div className="stock-lower-side">
  {earnings&&<section className="radar-overview-section"><h2>Upcoming earnings</h2><UpcomingEarnings symbol={symbol}/></section>}
