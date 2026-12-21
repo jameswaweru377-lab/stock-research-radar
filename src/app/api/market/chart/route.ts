@@ -1,3 +1,4 @@
+import {marketReadOriginAllowed,uniqueRequestCookie} from "@/lib/market/request-guards";
 import {marketApiFailure} from "../../../../lib/market/api-error";
 
 import { unstable_cache } from "next/cache";
@@ -103,10 +104,9 @@ async function read(symbol:string,interval:string,range:string,adjustment:string
 }
 const cached=unstable_cache(read,["owner-chart-v5"],{revalidate:2});
 export async function GET(request:Request){
- const url=new URL(request.url),site=request.headers.get("sec-fetch-site"),origin=request.headers.get("origin");
- if(!privateEnabled()||(site!==null&&site!=="same-origin"&&site!=="none")||(origin&&origin!==url.origin))return unavailable("Chart access is not authorized.",403);
- const cookies=request.headers.get("cookie")?.split(";").map(v=>v.trim()).filter(v=>v.startsWith(accessCookie+"="))??[];
- const token=cookies.length===1?cookies[0].slice(accessCookie.length+1):null;
+ const url=new URL(request.url);
+ if(!privateEnabled()||!marketReadOriginAllowed(request,url))return unavailable("Chart access is not authorized.",403);
+ const token=uniqueRequestCookie(request,accessCookie);
  try{
  if(!token||!await ownerFor(token))return unavailable("Sign in to view the private chart.",401);
  const symbol=url.searchParams.get("symbol")??"",interval=url.searchParams.get("interval")??"1m",range=url.searchParams.get("range")??"recent",adjustment=url.searchParams.get("adjustment")??"split",requestedFeed=url.searchParams.get("feed")??"auto";

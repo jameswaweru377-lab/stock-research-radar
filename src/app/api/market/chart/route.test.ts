@@ -49,3 +49,13 @@ it("combines delayed SIP extended hours and BOATS history with end times at leas
    expect(fetcher.mock.calls.map(([url])=>url.searchParams.get("feed"))).toEqual(["sip","boats"]);
  }finally{vi.useRealTimers();}
 });
+
+it.each([
+ [{cookie:"radar-access=owner-token; radar-access=second-token"},401],
+ [{...ownerCookie,"sec-fetch-site":"cross-site"},403],
+ [{...ownerCookie,origin:"https://other.test"},403],
+] as const)("rejects ambiguous or cross-origin chart access before auth or provider I/O",async(headers,status)=>{
+ const fetcher=vi.fn();vi.stubGlobal("fetch",fetcher);
+ expect((await GET(new Request(base,{headers}))).status).toBe(status);
+ expect(ownerFor).not.toHaveBeenCalled();expect(fetcher).not.toHaveBeenCalled();
+});
