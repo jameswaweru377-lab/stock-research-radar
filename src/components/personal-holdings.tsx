@@ -42,7 +42,7 @@ function MarketEstimate({market,gain,scope,variant,accountName}: {
     return <span className={styles.change} data-tone={tone}><strong>{appPercent.format(rate)}</strong> <span>{money(cents,true)}</span></span>;
   }
   return <div className={styles.marketEstimate} data-variant={variant} role="group" aria-label={scope+" summary"}>
-    <div className={styles.marketHeading}>{accountName&&<strong>{accountName}</strong>}<b className={styles.marketTotal}>{market.marketCents===null ? "Unavailable" : money(market.marketCents)}</b></div>
+    <div className={styles.marketHeading}>{accountName&&<strong>{accountName}</strong>}<b className={styles.marketTotal}>{market.marketCents===null ? "Unavailable" : money(market.marketCents)}</b>{market.closeSession&&<span className="muted">Market closed · at the <time dateTime={market.closeSession}>{market.closeSession}</time> close</span>}</div>
     <dl className={styles.marketChanges}>
       <div><dt>Since purchase</dt><dd>{value(gain?.rate??null,gain?.cents??null)}</dd></div>
       <div><dt>Today</dt><dd>{value(market.dailyRate,market.dailyCents)}</dd></div>
