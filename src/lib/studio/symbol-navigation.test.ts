@@ -144,7 +144,7 @@ describe("every symbol link and reviewed chart exception",()=>{
     "/stocks/",
     "/stocks/"
   ],
-  "src/components/paper-portfolio.tsx": [
+  "src/components/paper-portfolio-views.tsx": [
     "/stocks/"
   ],
   "src/components/paper-results.tsx": [
