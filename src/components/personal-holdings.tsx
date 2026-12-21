@@ -305,7 +305,7 @@ function PersonalHoldingsView({scope}: {scope:string}) {
             <details className={styles.quoteInfo}><summary>About these values</summary>
               <p>Regular-session Alpaca SIP quotes are delayed by at least 15 minutes. Unpriced positions and cash are excluded.</p>
               <p>{combined.market.priced} of {combined.market.positions} positions priced. {combined.market.compared} of {combined.market.positions} positions compared to their previous close. {combined.market.asOf&&<>Oldest quote: <time dateTime={combined.market.asOf}>{combined.market.asOf.slice(11,16)} UTC</time>.</>}</p>
-              <p>Since purchase estimates buy values from the saved value and app-reported gain, not broker cost basis. The chart starts on this visit, uses the same set of priced holdings, and resets when that set or the session changes.</p>
+              <p>Since purchase estimates buy values from the saved value and app-reported gain, not broker cost basis. The chart uses only holdings priced at every point in the recent line, so it may cover fewer holdings than the grand total. It starts over after a quote outage, a change to saved positions or the end of the session.</p>
               {currency==="KES" && <p>{rate ? <>FX: {rate.rate} KES per USD on <time dateTime={rate.updatedAt}>{rate.updatedAt.slice(0,10)}</time>.</> : "KES conversion is unavailable; amounts are shown in USD."}</p>}
             </details>
           </> : <h2 className="d-h2">No holdings yet</h2>}

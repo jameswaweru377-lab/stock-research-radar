@@ -1,29 +1,50 @@
 import {holdingMarketQuote} from "./portfolio-holdings-market";
-import type {DelayedPortfolioMark} from "./portfolio-delayed";
+import {canRefreshPortfolioQuotes,type DelayedPortfolioMark} from "./portfolio-delayed";
 import type {Holding} from "./personal-holdings";
 import {marketSessionDate} from "./studio/market-session";
 
-export type PortfolioValueObservation={session:string;cohort:string;evidence:string;at:number;cents:number};
-const maxPoints=120;
+export type PortfolioValueObservation={
+  session:string; holdings:string; evidence:string; at:number;
+  values:Readonly<Record<string,number>>;
+};
+const maxPoints=24;
+const maxWindowMs=30*60_000;
 
 export function portfolioValueObservation(rows:readonly Holding[],marks:Readonly<Record<string,DelayedPortfolioMark>>,now:number):PortfolioValueObservation|null {
+  if (!canRefreshPortfolioQuotes(now)) return null;
   let session="",total=0;
-  const cohort:string[]=[];
+  const holdings:string[]=[];
   const evidence:string[]=[];
+  const values:Record<string,number>={};
   for (const row of rows) {
+    const position=JSON.stringify([row.account,row.label,Number(row.shares)]);
+    holdings.push(position);
+    const returned=Object.hasOwn(marks,row.label)?marks[row.label]:undefined;
+    // Keep a stable batch identity even when an unchanged mark ages off the eligible list.
+    if(returned)evidence.push(JSON.stringify([row.label,returned.asOf,returned.price]));
     const quote=holdingMarketQuote(row,marks,now);
     if (!quote) continue;
     const day=marketSessionDate(new Date(quote.mark.asOf));
     if (!day || (session&&day!==session)) return null;
     session=day;
     total+=quote.valueCents;
-    cohort.push(JSON.stringify([row.account,row.label,quote.shares]));
-    evidence.push(JSON.stringify([row.label,quote.mark.asOf,quote.mark.price]));
+    values[position]=quote.valueCents;
   }
-  const cents=Math.round(total);
-  return session&&Number.isSafeInteger(cents) ? {
-    session,cohort:JSON.stringify(cohort.sort()),evidence:JSON.stringify(evidence.sort()),at:now,cents,
+  return session&&Number.isSafeInteger(Math.round(total)) ? {
+    session,holdings:JSON.stringify(holdings.sort()),evidence:JSON.stringify(evidence.sort()),at:now,values,
   } : null;
+}
+
+function commonPositions(series:readonly PortfolioValueObservation[]){
+  return series.length ? Object.keys(series[0].values).filter(position=>
+    series.every(point=>Object.hasOwn(point.values,position))) : [];
+}
+
+export function projectPortfolioValueSeries(series:readonly PortfolioValueObservation[]){
+  const common=commonPositions(series);
+  return {compared:common.length,points:common.length ? series.map(point=>({
+    at:point.at,cents:Math.round(common.reduce((sum,position)=>sum+point.values[position],0)),
+  })) : []};
 }
 
 export function advancePortfolioValueSeries(
@@ -31,8 +52,10 @@ export function advancePortfolioValueSeries(
 ):readonly PortfolioValueObservation[] {
   if (!point) return prior.length ? [] : prior;
   const last=prior.at(-1);
-  if (!last || point.session!==last.session || point.cohort!==last.cohort || point.at<last.at) return [point];
+  if (!last || point.session!==last.session || point.holdings!==last.holdings || point.at<last.at) return [point];
   if (point.evidence===last.evidence) return prior;
-  if (point.at===last.at) return [...prior.slice(0,-1),point];
-  return [...prior.slice(1-maxPoints),point];
+  const recent=[...prior.slice(0,point.at===last.at ? -1 : prior.length)
+    .filter(old=>old.at>=point.at-maxWindowMs).slice(1-maxPoints),point];
+  const best=Math.max(...recent.map(old=>Object.keys(old.values).length));
+  return commonPositions(recent).length>=Math.max(1,Math.ceil(best/2)) ? recent : [point];
 }
