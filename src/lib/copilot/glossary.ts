@@ -23,6 +23,8 @@ export const glossary={
  "Pre-mkt low": ["Lowest observed price before the regular US session opens.",untested],
  "Open range high": ["Highest observed price in the first 15 minutes of the regular session.",untested],
  "Open range low": ["Lowest observed price in the first 15 minutes of the regular session.",untested],
+ "Open range high (partial)": ["Highest price seen in the first 15 minutes, with some intervals missing: no trades or a feed gap. The true high can differ.",untested],
+ "Open range low (partial)": ["Lowest price seen in the first 15 minutes, with some intervals missing: no trades or a feed gap. The true low can differ.",untested],
  "Key levels": ["Previous session, pre-market and first 15-minute range prices. They are reference points, not predictions.",untested],
  "Relative volume": ["Volume compared with a usual volume baseline. Always check the time window and feed used.",untested],
  "Pre-market": ["Trading before the normal US session. Fewer trades and wider spreads are possible.",untested],
