@@ -30,3 +30,15 @@ describe("portfolio Snowflake",()=>{
   expect(["1.23456","0.004","0","1000000.325",null].map(formatHoldingShares)).toEqual(["1.23","<0.01","0","1,000,000.33","Unknown"]);
  });
 });
+
+it("lists every covered holding for each measure, largest share first, not only the top three",()=>{
+ const labels=["AAA","BBB","CCC","DDD","EEE"];
+ const evidence=Object.fromEntries(labels.map((label,i)=>[label,{issuer:String(i+1).padStart(10,"0"),value:10*(i+1),growth:50,profitability:50,health:50}]));
+ const rows=labels.map((label,i)=>({account:"Demo",label,shares:"1",valueCents:100*(i+1)}));
+ const {axes}=portfolioSnowflake(rows,evidence);
+ expect(axes.value.holdings.map(h=>h.label)).toEqual(["EEE","DDD","CCC","BBB","AAA"]);
+ expect(axes.value.holdings[0]).toEqual({label:"EEE",weight:500/1500,score:50});
+ expect(axes.diversification.holdings).toHaveLength(5);
+ // Shares are of all recorded value, so they sum to the covered share.
+ expect(axes.value.holdings.reduce((s,h)=>s+h.weight,0)).toBeCloseTo(axes.value.coverage);
+});

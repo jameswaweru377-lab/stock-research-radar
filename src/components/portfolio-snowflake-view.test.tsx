@@ -43,7 +43,8 @@ it("shows separate actual scores and evidence coverage, without calling a missin
  expect(html).toContain("Reported growth: 76/100");
  expect(html).toContain("Value · 40% covered");
  expect(html).toContain("Unavailable");
- expect(html).toContain("Largest covered holdings for Reported growth");
+ expect(html).toMatch(/How each holding scored \(\d+\) for Reported growth/);
+ expect(html).toContain("of recorded value");
  expect(html).toContain("DEMOA");
  expect(html).not.toContain("Value: 100/100");
 });

@@ -79,7 +79,8 @@ export function issuerSnowflake(f:SnowflakeFacts):Record<CompanyAxis,number|null
 }
 
 export const minSnowflakeCoverage=.6;
-type AxisReading={score:number|null;coverage:number;largest:{label:string;weight:number;score:number}[]};
+/** holdings: every covered company, largest share of recorded value first. */
+type AxisReading={score:number|null;coverage:number;holdings:{label:string;weight:number;score:number}[]};
 export function portfolioSnowflake(rows:readonly Holding[],evidence:Readonly<Record<string,IssuerEvidence>>){
  const valued=rows.flatMap(row=>row.valueCents!==null&&row.valueCents>0?[{row,cents:row.valueCents}]:[]);
  const total=valued.reduce((s,r)=>s+r.cents,0);
@@ -98,15 +99,15 @@ export function portfolioSnowflake(rows:readonly Holding[],evidence:Readonly<Rec
  const axis=(name:CompanyAxis):AxisReading=>{
   const covered=companies.reduce((s,x)=>s+x.scored[name].cents,0);
   const coverage=total>0?covered/total:0;
-  if(coverage<minSnowflakeCoverage||!covered)return {score:null,coverage,largest:[]};
+  if(coverage<minSnowflakeCoverage||!covered)return {score:null,coverage,holdings:[]};
   return {coverage,score:companies.reduce((s,x)=>s+x.scored[name].weighted,0)/covered,
-   largest:companies.filter(x=>x.scored[name].cents>0).map(x=>({label:[...x.labels].sort().join(" / "),weight:x.scored[name].cents/total,score:x.scored[name].weighted/x.scored[name].cents}))
-    .sort((a,b)=>b.weight-a.weight||a.label.localeCompare(b.label)).slice(0,3)};
+   holdings:companies.filter(x=>x.scored[name].cents>0).map(x=>({label:[...x.labels].sort().join(" / "),weight:x.scored[name].cents/total,score:x.scored[name].weighted/x.scored[name].cents}))
+    .sort((a,b)=>b.weight-a.weight||a.label.localeCompare(b.label))};
  };
  const identified=companies.reduce((s,x)=>s+x.cents,0);
  const coverage=total>0?identified/total:0;
  const diversification:AxisReading={coverage,score:coverage>=minSnowflakeCoverage&&identified>0?clamp(100*(1-companies.reduce((s,x)=>s+(x.cents/identified)**2,0))):null,
-  largest:coverage>=minSnowflakeCoverage&&identified>0?companies.map(x=>({label:[...x.labels].sort().join(" / "),weight:x.cents/total,score:100*x.cents/identified})).sort((a,b)=>b.weight-a.weight||a.label.localeCompare(b.label)).slice(0,3):[]};
+  holdings:coverage>=minSnowflakeCoverage&&identified>0?companies.map(x=>({label:[...x.labels].sort().join(" / "),weight:x.cents/total,score:100*x.cents/identified})).sort((a,b)=>b.weight-a.weight||a.label.localeCompare(b.label)):[]};
  return {axes:{value:axis("value"),growth:axis("growth"),profitability:axis("profitability"),health:axis("health"),diversification},missingValues:rows.filter(r=>r.valueCents===null).length};
 }
 
