@@ -90,8 +90,9 @@ export function issuerSnowflake(f:SnowflakeFacts):Record<CompanyAxis,number|null
  };
 }
 
-/** Same-industry peers offered to the annual-filing Value check. Eight leaves room for peers with losses or other fiscal years. */
-export const maxValueFilingPeers=8;
+/** Same-industry peers offered to the annual-filing Value check. Two focal holdings with five peers each fill the
+ * one split-data batch of at most twelve symbols; more would leave every share basis unverified. */
+export const maxValueFilingPeers=5;
 export const minSnowflakeCoverage=.6;
 /** holdings: every covered company, largest share of recorded value first. */
 type AxisReading={score:number|null;coverage:number;holdings:{label:string;weight:number;score:number}[]};
