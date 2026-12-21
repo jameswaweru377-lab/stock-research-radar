@@ -5,7 +5,7 @@ const delayMs = 15 * portfolioQuoteRefreshMs;
 const maxAgeMs = 20 * portfolioQuoteRefreshMs;
 export const portfolioQuoteMaxSymbols = 30;
 const ticker = /^[A-Z][A-Z0-9.-]{0,9}$/;
-export type DelayedPortfolioMark = {price:number; asOf:string; dayChangeBps?:number};
+export type DelayedPortfolioMark = {price:number; asOf:string; dayChangeBps?:number; previousClose?:number};
 
 export function canRefreshPortfolioQuotes(now:number) {
   return marketSessionOpen(new Date(now - delayMs));

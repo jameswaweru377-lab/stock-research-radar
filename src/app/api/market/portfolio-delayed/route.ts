@@ -37,7 +37,10 @@ async function load(symbols:string[],now:number):Promise<PriceResult> {
       if (mark) {
         const change=displaySessionChange(mark.price, mark.asOf, "delayed_sip", quote);
         const bps=change ? Math.round(change.percent * 100) : null;
-        if(bps!==null && Number.isSafeInteger(bps)) mark.dayChangeBps=bps;
+        if(bps!==null && Number.isSafeInteger(bps) && typeof quote?.previousClose==="number"){
+            mark.dayChangeBps=bps;
+            mark.previousClose=quote.previousClose;
+          }
         marks[symbol]=mark;
       }
     }

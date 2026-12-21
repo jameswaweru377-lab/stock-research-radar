@@ -12,8 +12,9 @@ vi.mock("./portfolio-currency",()=>({
  PortfolioCurrencyProvider:({children}:{children:React.ReactNode})=>children,
  usePortfolioCurrency:()=>({money:(cents:number)=>"$"+(cents/100).toFixed(2),currency:"USD",rate:null,select:()=>{}})
 }));
+const market = vi.hoisted(() => ({ live: false, price: 12 }));
 vi.mock("./portfolio-delayed-prices",()=>({usePortfolioDelayedReading:()=>({result:{
-  key:"AAA,BBB",now:Date.parse("2026-12-21T12:00:00Z"),phase:"ok",marks:{},recognized:["AAA","BBB"],
+  key:"AAA,BBB",now:Date.parse(market.live ? "2026-12-21T14:52:00Z" : "2026-12-21T12:00:00Z"),phase:"ok",marks:market.live ? { AAA: { price: market.price, previousClose: 10, dayChangeBps: (market.price - 10) * 1000, asOf: "2026-12-21T14:34:00Z" } } : {},recognized:["AAA","BBB"],
   completed:{session:"2026-12-18",source:"Alpaca SIP",adjustmentMethod:"split",changes:{AAA:-100}},
 }})}));
 import {PersonalHoldings} from "./personal-holdings";
@@ -36,4 +37,27 @@ it("shows the dated Daily change before Shares and keeps Overall change separate
  expect(html).not.toContain(">Why unavailable?<");
  expect(html).toContain("Checking coverage in Radar");
  expect(html).not.toMatch(/<polygon[^>]*class="[^"]*fill/);
+});
+
+it("shows changing market estimates separately from the combined and account snapshots", () => {
+ market.live = true;
+ try {
+  const first = renderToStaticMarkup(<PersonalHoldings scope="fictional-test"/>);
+  market.price = 11;
+  const next = renderToStaticMarkup(<PersonalHoldings scope="fictional-test"/>);
+  for (const markup of [first, next]) {
+   expect(markup).toContain(">Recorded value · USD<");
+   expect(markup).toContain(">$77.00<");
+   expect(markup).toContain("1 of 2 positions priced");
+   expect(markup).toContain("1 of 2 positions compared");
+   expect(markup).toContain("No current quote");
+  }
+  expect(first).toContain(">$1.48<");
+  expect(next).toContain(">$1.36<");
+  expect(first).toContain(">+20%<");
+  expect(next).toContain(">+10%<");
+ } finally {
+  market.live = false;
+  market.price = 12;
+ }
 });
