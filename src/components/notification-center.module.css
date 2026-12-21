@@ -279,3 +279,12 @@
   letter-spacing: normal;
   overflow-wrap: anywhere;
 }
+
+/* A native link covers each stock-move card; keep its separate actions on top. */
+.stockAlertCard { position: relative; }
+.stockAlertLink { position: absolute; inset: 0; z-index: 1; border-radius: inherit; cursor: pointer; }
+.stockAlertLink:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+@media (hover: hover) {
+  .stockAlertLink:hover { outline: 1px solid var(--accent); outline-offset: -2px; }
+}
+.stockAlertCard .menuWrap { z-index: 2; }
