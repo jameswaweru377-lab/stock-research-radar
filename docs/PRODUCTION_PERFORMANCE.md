@@ -53,3 +53,16 @@ quota counts (attempts, cache hits and reservations) in matched session windows.
 These are different metrics from page-response time: do not infer CPU, memory or
 API quota reductions from HTML timings. Do not enable paid analytics, log exports,
 extra synthetic requests or higher-frequency monitoring.
+
+## Completed-cache memory retention
+
+Completed-value caches opportunistically release expired entries when a caller
+reads or writes after the earliest expiry, before evicting live entries. This
+keeps every existing per-entry TTL and capacity; it introduces no timers, new
+requests, background work or cross-request promises. In an idle isolate, objects
+may still be retained until the next cache access or isolate reclamation. Earlier
+expired entries could displace a still-valid entry under capacity pressure,
+causing unnecessary provider refetches. Regression tests verify the eviction
+case. Production heap and quota reductions are not yet measured; compare matched
+Cloudflare analytics after deployment rather than treating this as a proven
+explanation of the observed memory increase.
