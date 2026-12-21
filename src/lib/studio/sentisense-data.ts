@@ -1,4 +1,5 @@
-export type TargetBand={low:number;mean:number;high:number;analysts:number;asOf:string;referencePrice:number|null};
+/** asOf is SentiSense's own date for the consensus; retrievedAt is when this site fetched it. */
+export type TargetBand={low:number;mean:number;high:number;analysts:number;asOf:string;referencePrice:number|null;retrievedAt?:string};
 export type AnalystIdentity={slug:string;name:string};
 export type AnalystCall={date:string;target:number;url:string};
 export type DailyClose={date:string;close:number};
