@@ -32,7 +32,9 @@ import type { MarketListing } from "../lib/market/listing-browser";
 import { strongButDownReason, strongWindowReason, strongWindows, windowFalls, type StrongButDownRow, type StrongDayRow, type StrongWindowKey, type StrongWindowRow } from "../lib/market/strong-but-down";
 import type { MarketBreadth } from "../lib/market/listing-snapshot";
 import type { StudioSnapshot } from "../lib/studio/types";
-import type { PaperSummary, TopRanked } from "./studio-dashboard";
+import { RisingSessionCard } from "./rising-session-card";
+import type { RisingMember } from "../lib/market/rising-session-moves";
+import type { PaperSummary } from "./studio-dashboard";
 import type { PaperMarketReading } from "./use-paper-session";
 import type { Portfolio } from "../lib/paper-portfolio";
 import { lastCompletedSipSession } from "../lib/studio/market-session";
@@ -216,24 +218,6 @@ function StrongDown({ rows, windows, snapshot, sessions, now }: { rows: StrongBu
   </section>;
 }
 
-/** Whole numbers, unless two shown scores would round the same: then one or two decimals; if they are truly equal, the place in the ranking. */
-export function scoreLabels(scores: readonly (number | undefined)[]) {
-  const known = scores.filter((v): v is number => v !== undefined);
-  const show = (v: number, d: number) => d ? (Math.floor(v * 10 ** d) / 10 ** d).toFixed(d) : String(Math.round(v));
-  const digits = [0, 1, 2].find(d => new Set(known.map(v => show(v, d))).size === known.length);
-  // Truly equal scores: show the place in the ranking instead (the ranking breaks ties by its own rules).
-  if (digits === undefined) return scores.map((v, i) => v === undefined ? "—" : Math.round(v) + " · #" + (i + 1));
-  return scores.map(v => v === undefined ? "—" : show(v, digits));
-}
-export function BestScores({ rows }: { rows: TopRanked[] }) {
-  const labels = scoreLabels(rows.slice(0, 5).map(row => row.score));
-  return <section className="d-col" aria-labelledby="home-ranked">
-    <div className="d-between"><h2 id="home-ranked" className="d-h2">Highest research scores</h2><Link className="d-link" href="/ranked?view=companies">Full ranking</Link></div>
-    {rows.length ? <><p className="d-note">Monthly ranking · {sessionDateLabel(rows[0].snapshotDate)??"Snapshot date unavailable"}. A score is a research comparison, not a forecast.</p><ol className={styles.scores}>{rows.slice(0, 5).map((row, i) => <li key={row.symbol}><Link className="d-name" href={"/stocks/" + encodeURIComponent(row.symbol)}><CompanyLogo symbol={row.symbol} size={40}/><span><b>{row.name ? shortCompanyName(row.name) : row.symbol}</b><small>{row.symbol}{row.factor?<> · {row.factor}</>:null}</small></span></Link><strong>{labels[i]}</strong></li>)}</ol></>
-      : <p className="d-note">The ranking is being prepared.</p>}
-  </section>;
-}
-
 function Attention({ snapshot, now }: { snapshot: StudioSnapshot | null; now:Date }) {
   const {notes}=useResearchNotes(), symbols=useWatchlist();
   const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Africa/Nairobi",year:"numeric",month:"2-digit",day:"2-digit"}).format(now);
@@ -256,7 +240,7 @@ function PracticeTrades({ ledger }: { ledger?: Portfolio | null }) {
     <ul>{fills.slice(-5).reverse().map((event, i) => event.kind === "fill" && <li key={i}>{event.order.side === "buy" ? "Bought" : "Sold"} {event.order.quantity} {event.order.symbol} at {format(event.order.priceCents / 100)}, {nairobi(event.at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</li>)}</ul></details>;
 }
 
-export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, breadth, topRanked = [], strongDown = [], strongWindows: windows = [], strongDay, strongSessions, comingUp = [], comingUpComplete = true, initialTime }: { comingUp?: CalendarItem[]; comingUpComplete?: boolean; strongSessions?: {daily:string|null;high:string|null}; strongWindows?: StrongWindowRow[]; strongDay?: { up: StrongDayRow[]; down: StrongDayRow[] }; strongDown?: StrongButDownRow[]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; topRanked?: TopRanked[]; initialTime: number }) {
+export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, breadth, risingMembers = [], risingRankedSession, strongDown = [], strongWindows: windows = [], strongDay, strongSessions, comingUp = [], comingUpComplete = true, initialTime }: { comingUp?: CalendarItem[]; comingUpComplete?: boolean; strongSessions?: {daily:string|null;high:string|null}; strongWindows?: StrongWindowRow[]; strongDay?: { up: StrongDayRow[]; down: StrongDayRow[] }; strongDown?: StrongButDownRow[]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; risingMembers?: RisingMember[]; risingRankedSession?: string; initialTime: number }) {
   const now = new Date(useSyncExternalStore(subscribe, clock, () => initialTime));
   return <div className="d-stack" data-overview-reference>
     <Hero now={now} spy={benchmarkClose} breadth={breadth}/>
@@ -264,7 +248,7 @@ export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioS
     <Watchlist/>
     <Interesting/>
     <StrongDown rows={strongDown} windows={windows} snapshot={snapshot} sessions={strongSessions} now={now}/>
-    <div className={styles.three}><div className="d-col"><Practice portfolio={portfolio} market={paperMarket} status={portfolioStatus} ledger={ledger}/><PracticeTrades ledger={ledger}/></div><ComingUp now={now} items={comingUp} complete={comingUpComplete}/><BestScores rows={topRanked}/></div>
+    <div className={styles.three}><div className="d-col"><Practice portfolio={portfolio} market={paperMarket} status={portfolioStatus} ledger={ledger}/><PracticeTrades ledger={ledger}/></div><ComingUp now={now} items={comingUp} complete={comingUpComplete}/><RisingSessionCard members={risingMembers} rankedSession={risingRankedSession} now={now}/></div>
     <div className={styles.two}>
       <section className="d-block" data-kind="tech" data-soft><TopStoryBody fallback={<p>No company headline right now. <Link className="d-link" href="/developments">See latest news</Link></p>}/></section>
       <Attention snapshot={snapshot} now={now}/>

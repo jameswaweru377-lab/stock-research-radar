@@ -1,6 +1,7 @@
 "use client";
 
 import {OverviewReference} from "./overview-reference";
+import type {RisingMember} from "../lib/market/rising-session-moves";
 import type {MarketBreadth} from "@/lib/market/listing-snapshot";
 import {InvestmentOverview} from "./investment-overview";
 import {useSessionQuoteReading} from "./use-session-quotes";
@@ -46,7 +47,7 @@ export function StudioDashboardView({ benchmarkClose,nasdaqClose,topRanked=[],sn
   </div>;
 }
 
-export function StudioDashboard({benchmarkClose,nasdaqClose,dowClose,russellClose,breadth,topRanked,strongDown,strongWindows,strongDay,strongSessions,comingUp,comingUpComplete,initialTime=0}:{comingUpComplete?:boolean;comingUp?:import("@/lib/calendar/items").CalendarItem[];strongSessions?:{daily:string|null;high:string|null};strongWindows?:import("@/lib/market/strong-but-down").StrongWindowRow[];strongDay?:ReturnType<typeof import("@/lib/market/strong-but-down").strongDay>;strongDown?:import("@/lib/market/strong-but-down").StrongButDownRow[];benchmarkClose?:MarketListing["session"];nasdaqClose?:MarketListing["session"];dowClose?:MarketListing["session"];russellClose?:MarketListing["session"];breadth?:MarketBreadth;topRanked?:TopRanked[];initialTime?:number}={}) {
+export function StudioDashboard({benchmarkClose,nasdaqClose,dowClose,russellClose,breadth,risingMembers,risingRankedSession,strongDown,strongWindows,strongDay,strongSessions,comingUp,comingUpComplete,initialTime=0}:{comingUpComplete?:boolean;comingUp?:import("@/lib/calendar/items").CalendarItem[];strongSessions?:{daily:string|null;high:string|null};strongWindows?:import("@/lib/market/strong-but-down").StrongWindowRow[];strongDay?:ReturnType<typeof import("@/lib/market/strong-but-down").strongDay>;strongDown?:import("@/lib/market/strong-but-down").StrongButDownRow[];benchmarkClose?:MarketListing["session"];nasdaqClose?:MarketListing["session"];dowClose?:MarketListing["session"];russellClose?:MarketListing["session"];breadth?:MarketBreadth;risingMembers?:RisingMember[];risingRankedSession?:string;initialTime?:number}={}) {
   const [snapshot, setSnapshot] = useState<StudioSnapshot | null>(null);
   const [requestVersion, setRequestVersion] = useState(0);
   const lastRequested = useRef(0);
@@ -86,6 +87,6 @@ export function StudioDashboard({benchmarkClose,nasdaqClose,dowClose,russellClos
     document.addEventListener("visibilitychange",check);
     return () => { controller.abort(); inFlight.current=false; window.clearInterval(refresh); document.removeEventListener("visibilitychange",check); };
   }, [requestVersion]);
-  return <OverviewReference benchmarkClose={benchmarkClose} nasdaqClose={nasdaqClose} dowClose={dowClose} russellClose={russellClose} breadth={breadth} topRanked={topRanked} strongDown={strongDown} strongWindows={strongWindows} strongDay={strongDay} strongSessions={strongSessions} comingUp={comingUp} comingUpComplete={comingUpComplete} initialTime={initialTime} paperMarket={paperMarket} snapshot={displayedSnapshot} portfolio={portfolio} portfolioStatus={portfolioStatus} ledger={ledger}/>;
+  return <OverviewReference benchmarkClose={benchmarkClose} nasdaqClose={nasdaqClose} dowClose={dowClose} russellClose={russellClose} breadth={breadth} risingMembers={risingMembers} risingRankedSession={risingRankedSession} strongDown={strongDown} strongWindows={strongWindows} strongDay={strongDay} strongSessions={strongSessions} comingUp={comingUp} comingUpComplete={comingUpComplete} initialTime={initialTime} paperMarket={paperMarket} snapshot={displayedSnapshot} portfolio={portfolio} portfolioStatus={portfolioStatus} ledger={ledger}/>;
 }
 
