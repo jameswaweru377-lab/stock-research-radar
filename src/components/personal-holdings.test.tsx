@@ -17,6 +17,7 @@ const market = vi.hoisted(() => ({ live: false, price: 12, retain: false }));
 vi.mock("./portfolio-delayed-prices",()=>({usePortfolioDelayedReading:()=>({result:{
   key:"AAA,BBB",now:Date.parse(market.live ? "2026-12-21T14:52:00Z" : "2026-12-21T12:00:00Z"),phase:"ok",marks:market.live ? { AAA: { price: market.price, previousClose: 10, dayChangeBps: (market.price - 10) * 1000, asOf: "2026-12-21T14:34:00Z" } } : {},recognized:["AAA","BBB"],
   completed:{session:"2026-12-18",source:"Alpaca SIP",adjustmentMethod:"split",changes:{AAA:-100}},
+  rowQuotes:market.retain ? {key:'["Demo two","BBB",0.004]',session:"2026-12-21",marks:{BBB:{price:80,asOf:"2026-12-21T14:31:00Z"}}} : undefined,
   sessionMoves:market.retain ? {key:"AAA,BBB",session:"2026-12-21",moves:{BBB:{dayChangeBps:-75,asOf:"2026-12-21T14:31:00Z"}}} : undefined,
 }})}));
 import {PersonalHoldings} from "./personal-holdings";
@@ -113,16 +114,21 @@ it("puts saved data tools under their own heading after the dated entry",()=>{
  }
 });
 
-it("dates the retained holding move without pricing the holding",()=>{
+it("keeps the last quote in the row with no inline timestamp or change to fresh coverage",()=>{
  market.live=true;
  market.retain=true;
  try {
   const html=renderToStaticMarkup(<PersonalHoldings scope="fictional-test"/>);
   expect(html).toContain('aria-label="-0.75% daily change · Last quote 17:31 EAT"');
-  expect(html).toContain('dateTime="2026-12-21T14:31:00Z"');
+  const rows=[...html.matchAll(/<tr>(.*?)<\/tr>/g)].map(m=>m[1]);
+  const row=rows.find(markup=>markup.includes('title="BBB"'))??"";
+  expect(row).toContain("$0.32");
+  expect(row).toContain("-99.28%");
+  expect(row).toContain("Last verified delayed quote at 17:31 EAT");
+  expect(row).not.toMatch(/>Last quote|>Previous close|<time/);
   expect(html).toContain("1 of 2 positions priced");
   expect(html).toContain("1 of 2 positions compared");
-  expect(html).toContain('aria-label="Current value unavailable"');
+  expect(row).not.toContain('aria-label="Current value unavailable"');
  } finally {
   market.live=false;
   market.retain=false;

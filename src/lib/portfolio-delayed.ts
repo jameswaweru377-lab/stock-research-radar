@@ -47,7 +47,7 @@ export function isRecentPortfolioClose(session:string,now:number){
 export type PortfolioObservedMove={dayChangeBps:number;asOf:string};
 export type PortfolioSessionMoves={key:string;session:string;moves:Readonly<Record<string,PortfolioObservedMove>>};
 
-function activeDelayedSession(now:number){
+export function activeDelayedSession(now:number){
   return canRefreshPortfolioQuotes(now) ? marketSessionDate(new Date(now-delayMs)) : null;
 }
 

@@ -9,14 +9,16 @@ import {applyAppChanges, applyShareCorrections, applyTickerCorrections, date, es
 import {holdingRemovalKey,markHoldingRemoved,removedHoldingKeys} from "@/lib/personal-holdings-removals";
 import styles from "./personal-holdings.module.css";
 import {portfolioMarketDay,type PortfolioMarketDay} from "@/lib/portfolio-delayed";
-import {holdingMarketMove,MarketMoveAttribution} from "./portfolio-market-move";
+import {holdingMarketMove} from "./portfolio-market-move";
 import {usePortfolioDelayedReading,type PortfolioDelayedReading} from "./portfolio-delayed-prices";
 import {estimateMarketGain,holdingMarketQuote,summarizeHoldingMarket} from "@/lib/portfolio-holdings-market";
+import {holdingRowMarketQuote} from "@/lib/portfolio-row-quotes";
 import {PortfolioSnowflake} from "./portfolio-snowflake";
 import {PortfolioVisitChart} from "./portfolio-visit-chart";
 
 const updateEvent = "radar-holdings-saved";
 
+const quoteTime = new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const appPercent = new Intl.NumberFormat("en-US", {style:"percent", maximumFractionDigits:2, signDisplay:"exceptZero"});
 const loading = Symbol("loading");
 const unavailable = Symbol("unavailable");
@@ -72,7 +74,8 @@ function GroupedHoldings({rows,scroll=false,marketDay,reading}: {rows: readonly 
       <table className={styles.table}>
         <thead><tr><th scope="col">Holding</th>{marketDay!==undefined&&<th scope="col">Daily change</th>}<th scope="col">Shares</th><th scope="col">Overall change</th>{!reading&&<th scope="col" aria-label="Estimated bought value"><abbr title="Estimated bought value">B. value</abbr></th>}<th scope="col" aria-label={reading?"Current delayed market value":"Current recorded value"}><abbr title={reading?"Current delayed market value":"Current recorded value"}>C. value</abbr></th></tr></thead>
         <tbody>{group.map(row => {const start = estimateStartingCents(row);
-          const quoted=reading?holdingMarketQuote(row,reading.marks,reading.now):null;
+          const quoted=reading?holdingRowMarketQuote(row,reading.marks,reading.now,reading.rowQuotes):null;
+          const heldPriceNote=quoted?.retained ? "Last verified delayed quote at "+quoteTime.format(new Date(quoted.mark.asOf))+" EAT" : undefined;
           const current=reading?(quoted?.valueCents??null):row.valueCents;
           const overall=reading?(quoted&&start!==null&&start>0?(quoted.valueCents-start)/start:undefined):
             row.appChangeBps===undefined?undefined:row.appChangeBps/10_000;
@@ -82,15 +85,13 @@ function GroupedHoldings({rows,scroll=false,marketDay,reading}: {rows: readonly 
           return <tr key={row.label}>
           <th scope="row"><span className={styles.holdingName}><span className={styles.holdingMark} aria-hidden="true">{Array.from(row.label).slice(0,2).join("").toUpperCase()}</span><span title={row.label}>{row.label}</span></span></th>
           {marketDay!==undefined&&<td className={styles.change} data-tone={daily===undefined||daily===0?undefined:daily>0?"up":"down"}>
-            {dailyText===null?<span aria-label="Daily change unavailable">—</span>:<span aria-label={dailyText+" daily change"+(marketMove?.provenance ? " · "+marketMove.provenance.text : "")}>
-              {dailyText}<MarketMoveAttribution provenance={marketMove?.provenance} className={styles.dailyBasis}/>
-            </span>}
+            {dailyText===null?<span aria-label="Daily change unavailable">—</span>:<span title={marketMove?.provenance?.text} aria-label={dailyText+" daily change"+(marketMove?.provenance ? " · "+marketMove.provenance.text : "")}>{dailyText}</span>}
           </td>}
           <td title={row.shares??undefined}>{formatHoldingShares(row.shares)}</td>
           <td className={styles.change} data-tone={overall === undefined || overall === 0 ? undefined : overall > 0 ? "up" : "down"}>
-            {overall === undefined ? <span aria-label="Overall change unavailable">-</span> : appPercent.format(overall)}
+            {overall === undefined ? <span aria-label="Overall change unavailable">-</span> : <span title={heldPriceNote} aria-label={heldPriceNote ? appPercent.format(overall)+" overall change · "+heldPriceNote : undefined}>{appPercent.format(overall)}</span>}
           </td>
-          {!reading&&<td>{start === null ? <span aria-label="Cannot estimate">—</span> : money(start)}</td>}<td>{current === null ? <span aria-label="Current value unavailable">-</span> : money(current)}</td>
+          {!reading&&<td>{start === null ? <span aria-label="Cannot estimate">—</span> : money(start)}</td>}<td>{current === null ? <span aria-label="Current value unavailable">-</span> : <span title={heldPriceNote} aria-label={heldPriceNote ? money(current)+" current value · "+heldPriceNote : undefined}>{money(current)}</span>}</td>
         </tr>;})}</tbody>
       </table>
       </div>
@@ -339,7 +340,7 @@ function PersonalHoldingsView({scope}: {scope:string}) {
             <MarketEstimate {...combined} scope="Combined holdings" variant="headline"/>
             <PortfolioVisitChart rows={active.rows} reading={delayed.result}/>
             <details className={styles.quoteInfo}><summary>About these values</summary>
-              <p>Regular-session Alpaca SIP quotes are delayed by at least 15 minutes. Unpriced positions and cash are excluded.</p>
+              <p>Regular-session Alpaca SIP quotes are delayed by at least 15 minutes. Totals exclude cash and positions without a recent quote. During a quote gap, a row may keep its last verified price until the delayed session ends.</p>
               <p>{combined.market.priced} of {combined.market.positions} positions priced. {combined.market.compared} of {combined.market.positions} positions compared to their previous close. {combined.market.asOf&&<>Oldest quote: <time dateTime={combined.market.asOf}>{combined.market.asOf.slice(11,16)} UTC</time>.</>}</p>
               <p>Since purchase estimates buy values from the saved value and app-reported gain, not broker cost basis. The chart uses only holdings priced at every point in the recent line, so it may cover fewer holdings than the grand total. It starts over after a quote outage, a change to saved positions or the end of the session.</p>
               {currency==="KES" && <p>{rate ? <>FX: {rate.rate} KES per USD on <time dateTime={rate.updatedAt}>{rate.updatedAt.slice(0,10)}</time>.</> : "KES conversion is unavailable; amounts are shown in USD."}</p>}
