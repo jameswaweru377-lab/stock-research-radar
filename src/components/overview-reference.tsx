@@ -37,7 +37,9 @@ import type { RisingMember } from "../lib/market/rising-session-moves";
 import type { PaperSummary } from "./studio-dashboard";
 import type { PaperMarketReading } from "./use-paper-session";
 import type { Portfolio } from "../lib/paper-portfolio";
-import { lastCompletedSipSession } from "../lib/studio/market-session";
+import { lastCompletedSipSession, marketSessionDate, marketSessionOpen } from "../lib/studio/market-session";
+import { strongLiveCurrent } from "../lib/market/strong-live-moves";
+import { useStrongSessionMoves } from "./use-strong-session-moves";
 import styles from "./overview-reference.module.css";
 
 type Session = MarketListing["session"];
@@ -179,17 +181,26 @@ function strongSessionNote(session: string | null | undefined, now: Date) {
   return {date, text:"Close of " + label + "."};
 }
 
-/** The five strongest rises and falls from the session identified by the saved file. */
+/** Current regular-session moves, never a last-close result relabeled as live. */
 export function StrongStairs({ day, session, now }: { day?: { up: StrongDayRow[]; down: StrongDayRow[] }; session?: string | null; now: Date }) {
   const router = useRouter();
-  if (!day) return null;
-  const {date, text} = strongSessionNote(session, now);
+  const liveSession=marketSessionOpen(now)?marketSessionDate(now):null;
+  const received=useStrongSessionMoves(liveSession);
+  const live=strongLiveCurrent(received?.reading,new Date(Math.max(now.valueOf(),received?.checkedAt??0)));
+  if (!day&&!live) return null;
+  const saved=strongSessionNote(session,now);
+  const active=live??(saved.date?day:null);
   const asMovers = (list: StrongDayRow[]) => list.map(row => ({ symbol: row.symbol, name: row.name, exchange: "", price: row.price, change: 0, percentChange: row.percentChange, volume: 0, turnover: null, splitAdjusted: false }));
+  const liveRows=live?[...live.up,...live.down]:[];
+  const sources=live?.feeds.map(feed=>feed==="iex"?"IEX":"SIP (15 min delayed)").sort().join(" / ");
+  const latest=liveRows.reduce((time,row)=>!time||Date.parse(row.asOf)>Date.parse(time)?row.asOf:time,"");
   return <section className="d-col" aria-labelledby="home-strong-stairs">
     <div className="d-between"><h2 id="home-strong-stairs" className="d-h2">Strong companies: who fell, who rose</h2><Link className="d-link" href="/ranked?view=down">Strong but down list</Link></div>
-    <p className="d-note">{text}</p>
-    {date && (day.up.length > 0 || day.down.length > 0) && <MoverSides gainers={asMovers(day.up)} losers={asMovers(day.down)} hideWhy limit={5} titles={["Fell most", "Rose most"]} onSelect={symbol => router.push("/stocks/" + encodeURIComponent(symbol))}/>}
-    {date && !day.up.length && !day.down.length && <p className="d-note">No moves were available for this session.</p>}
+    {live?<><p className="d-note">Current regular session · {sessionDateLabel(live.session)??live.session} · {live.covered} of {live.total} strong companies with current prices.{sources&&" "+sources+"."}</p>
+      <details className="d-note"><summary className="cursor-pointer">Quote details</summary><p>Gains and losses are ranked only among companies with a current trade and a dated prior close from the same feed. Strong list dated {sessionDateLabel(live.universeSession)??live.universeSession}.{live.requested<live.total&&" This scan checked "+live.requested+" companies (bounded alphabetical sample)."}{latest&&<> Latest shown <time dateTime={latest}>{nairobi(latest,{hour:"2-digit",minute:"2-digit",hourCycle:"h23"})} EAT</time>.</>}</p></details></>
+      :<p className="d-note">{liveSession&&(received?"Current-session moves unavailable. ":"Checking current-session moves. ")}{saved.text}</p>}
+    {active && (active.up.length > 0 || active.down.length > 0) && <MoverSides gainers={asMovers(active.up)} losers={asMovers(active.down)} hideWhy limit={5} titles={["Fell most", "Rose most"]} onSelect={symbol => router.push("/stocks/" + encodeURIComponent(symbol))}/>}
+    {active && !active.up.length && !active.down.length && <p className="d-note">{live?"No gains or losses among the companies with current prices.":"No moves were available for this session."}</p>}
     <p className="d-note">Big, profitable companies (worth $10B or more, sales not shrinking) that were scored on Ranked.</p>
   </section>;
 }

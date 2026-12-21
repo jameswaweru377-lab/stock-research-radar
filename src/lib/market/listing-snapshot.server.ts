@@ -96,6 +96,12 @@ const symbolOk=(s:unknown):s is string=>typeof s==="string"&&/^[A-Z][A-Z0-9.-]{0
 export async function readStrongSet(binding=serviceBinding()):Promise<string[]>{
  return (await strongFile(binding))?.symbols.filter(symbolOk)??[];
 }
+/** Dated membership only; do not use the saved day winners or dip-window subset as the universe. */
+export async function readStrongMembership(binding=serviceBinding()){
+ const file=await strongFile(binding);
+ return file&&typeof file.session==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(file.session)
+  ?{session:file.session,symbols:[...new Set(file.symbols.filter(symbolOk))]}:null;
+}
 /** What the Home page needs from the strong-company file: falls over 2 days, 5 days and a month, and the last session's top five risers and fallers. Empty when not ready. */
 export async function readStrongSnapshot(binding=serviceBinding()):Promise<{session:string|null;windows:import("./strong-but-down").StrongWindowRow[];day:{up:import("./strong-but-down").StrongDayRow[];down:import("./strong-but-down").StrongDayRow[]}}>{
  const file=await strongFile(binding),rows=file?.rows;

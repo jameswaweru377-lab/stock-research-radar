@@ -193,6 +193,32 @@ export async function getAlpacaSnapshots(symbols: string[], requestedFeed?: "iex
   return (await readAlpacaSnapshots(symbols, requestedFeed)).quotes;
 }
 
+/** The server-owned Strong list gets one IEX batch and at most one SIP fallback.
+ * The publicly callable arbitrary-symbol quote batch remains capped at 30. */
+export async function getAlpacaRegularSnapshotBatch(symbols: string[]): Promise<Record<string, AlpacaQuote>> {
+  const requested = [...new Set(symbols)];
+  if (!requested.length || requested.length > 300 || requested.some(symbol => !symbolPattern.test(symbol))) throw new Error("Invalid internal market data symbol batch.");
+  if (!marketSessionOpen(new Date())) return {};
+  const key=process.env.ALPACA_API_KEY,secret=process.env.ALPACA_API_SECRET;
+  if (!key || !secret) throw new Error("Market data is not configured.");
+  const valid=(quote:AlpacaQuote|undefined,now:Date,maxAge:number)=>!!quote&&quote.previousClose!==null&&
+    tradedThisSession(quote,now)&&now.valueOf()-Date.parse(quote.asOf)>=0&&now.valueOf()-Date.parse(quote.asOf)<=maxAge;
+  const safeFetch=async(list:string[],feed:"iex"|"delayed_sip")=>{
+    try{return await fetchSnapshots(list,feed,key,secret);}
+    catch(error){
+      if(error instanceof Error&&/redirect|\(429\)/i.test(error.message))throw error;
+      return {} as Record<string,AlpacaQuote>;
+    }
+  };
+  const first=await safeFetch(requested,"iex"),now=new Date();
+  const quotes=Object.fromEntries(requested.filter(s=>valid(first[s],now,MAX_AGE)).map(s=>[s,first[s]]));
+  const missing=requested.filter(s=>!Object.hasOwn(quotes,s));
+  if(!missing.length||!marketSessionOpen(now))return quotes;
+  const fallback=await safeFetch(missing,"delayed_sip"),done=new Date();
+  for(const symbol of missing)if(valid(fallback[symbol],done,EXTENDED_MAX_AGE))quotes[symbol]=fallback[symbol];
+  return quotes;
+}
+
 /** Quotes plus whether the live IEX request failed during regular hours (after one retry), so a page can ask again soon. */
 export async function readAlpacaSnapshots(symbols: string[], requestedFeed?: "iex" | "delayed_sip"): Promise<{ quotes: Record<string, AlpacaQuote>; liveFeedFailed: boolean }> {
   const requested = parseMarketSymbols(symbols.join(","));
