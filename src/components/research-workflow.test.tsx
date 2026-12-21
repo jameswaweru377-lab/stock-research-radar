@@ -1,11 +1,14 @@
-import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
-import {it,expect} from "vitest";
-import {BestScores} from "./overview-reference";
+import {it,expect,vi} from "vitest";
+import {RisingSessionCard} from "./rising-session-card";
 
-it("puts the frozen date, measured factor and score qualification beside home ranking",()=>{
- const html=renderToStaticMarkup(<BestScores rows={[{symbol:"NVDA",price:100,position:1,name:"Example company",score:88,snapshotDate:"2026-11-30",factor:"Highest factor: Trend (97/100)"}]}/>);
- expect(html).toContain("Mon, 30 Nov 2026");
- expect(html).toContain("Highest factor: Trend (97/100)");
- expect(html).toContain("not a forecast");
+vi.mock("./use-session-quotes",()=>({useSessionQuoteReading:()=>({quotes:{},snapshots:{},checkedAt:1})}));
+
+it("identifies the frozen Rising steadily universe and quote gap separately on Today",()=>{
+ const html=renderToStaticMarkup(<RisingSessionCard members={[{symbol:"NVDA",name:"Example company"}]} rankedSession="2026-11-30" now={new Date("2026-12-21T18:00:00Z")}/>);
+ expect(html).toContain("Ranked top 30");
+ expect(html).toContain("List dated Mon, 30 Nov 2026");
+ expect(html).toContain("Regular session");
+ expect(html).toContain("No current-session quotes");
+ expect(html).not.toContain("Highest research scores");
 });
