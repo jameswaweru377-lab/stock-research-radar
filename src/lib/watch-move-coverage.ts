@@ -10,6 +10,7 @@ export type MoveQuote={
  session?:string;
  changeBasis?:"completed-regular";
  previousCloseAsOf?:string|null;
+ feed?:string|null;
 };
 type WithChange={quote?:MoveQuote};
 

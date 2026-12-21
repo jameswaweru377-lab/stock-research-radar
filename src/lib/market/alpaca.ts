@@ -1,4 +1,4 @@
-import { marketSessionDate, marketSessionOpen, marketSessionState, marketSessionTradingDate } from "../studio/market-session";
+import { marketSessionDate, marketSessionOpen, marketSessionState, marketSessionTradingDate, previousMarketSessionDate } from "../studio/market-session";
 import { fetchWithoutRedirect } from "../fetch-without-redirect";
 
 export type AlpacaObservationSession = "regular" | "pre-market" | "after-hours" | "overnight" | "outside";
@@ -121,7 +121,8 @@ export function normalizeAlpacaSnapshots(payload: unknown, retrievedAt = new Dat
       (feed!=="overnight"||retrievedAt.valueOf()-Date.parse(trade.t as string)<=OVERNIGHT_TRADE_MAX_AGE));
     const latestQuote=normalizeQuote(snapshot.latestQuote,retrievedAt,quoteAge);
     const quoteNewerThanTrade=!validTrade||Date.parse(latestQuote?.asOf??"")>=Date.parse(trade!.t as string);
-    const midpoint=feed!=="iex"&&latestQuote?.status==="current"&&quoteNewerThanTrade&&latestQuote.bid!==null&&latestQuote.ask!==null&&latestQuote.ask>=latestQuote.bid
+    // During regular hours a delayed consolidated trade is a real print; keep the bid/ask midpoint for extended and overnight hours.
+    const midpoint=feed!=="iex"&&!(validTrade&&marketSessionState(retrievedAt)==="regular")&&latestQuote?.status==="current"&&quoteNewerThanTrade&&latestQuote.bid!==null&&latestQuote.ask!==null&&latestQuote.ask>=latestQuote.bid
       ?latestQuote.bid/2+latestQuote.ask/2:null;
     if(!validTrade&&midpoint===null)continue;
     const indicative=midpoint!==null;
@@ -163,6 +164,31 @@ export function parseMarketSymbols(value: string | null): string[] | null {
   return symbols;
 }
 
+/** True when the quote is a trade from today's regular session measured against the session right before it. */
+export function tradedThisSession(quote: AlpacaQuote | undefined, now: Date): boolean {
+  if (!quote || quote.priceKind === "indicative-midpoint" || !quote.previousCloseAsOf) return false;
+  const today = marketSessionDate(now);
+  return marketSessionTradingDate(new Date(quote.asOf)) === today && marketSessionState(new Date(quote.asOf)) === "regular" &&
+    marketSessionDate(new Date(quote.previousCloseAsOf)) === previousMarketSessionDate(now);
+}
+
+async function fetchSnapshots(symbols: string[], feed: AlpacaDataFeed, key: string, secret: string): Promise<Record<string, AlpacaQuote>> {
+  const url = new URL("https://data.alpaca.markets/v2/stocks/snapshots");
+  url.searchParams.set("symbols", symbols.join(","));
+  url.searchParams.set("feed", feed);
+  url.searchParams.set("currency", "USD");
+  const response = await fetchWithoutRedirect(url, {
+    headers: { "APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret, Accept: "application/json" },
+    cache: "no-store", signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new Error(response.status === 401 || response.status === 403
+    ? "Alpaca rejected the "+feed+" market-data feed or account entitlement."
+    : "Alpaca market-data request failed (" + response.status + ").");
+  const payload: unknown = await response.json();
+  if (!record(payload)) throw new Error("Invalid Alpaca snapshot response.");
+  return normalizeAlpacaSnapshots(payload,new Date(),feed);
+}
+
 export async function getAlpacaSnapshots(symbols: string[], requestedFeed?: "iex" | "delayed_sip"): Promise<Record<string, AlpacaQuote>> {
   const requested = parseMarketSymbols(symbols.join(","));
   if (!requested || requested.length !== new Set(symbols).size || symbols.some(symbol => !symbolPattern.test(symbol))) throw new Error("Invalid market data symbol batch.");
@@ -176,22 +202,21 @@ export async function getAlpacaSnapshots(symbols: string[], requestedFeed?: "iex
   for(const feed of feeds){
     if(!remaining.length)break;
     try{
-      const url = new URL("https://data.alpaca.markets/v2/stocks/snapshots");
-      url.searchParams.set("symbols", remaining.join(","));
-      url.searchParams.set("feed", feed);
-      url.searchParams.set("currency", "USD");
-      const response = await fetchWithoutRedirect(url, {
-        headers: { "APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret, Accept: "application/json" },
-        cache: "no-store", signal: AbortSignal.timeout(8000),
-      });
-      if (!response.ok) throw new Error(response.status === 401 || response.status === 403
-        ? "Alpaca rejected the "+feed+" market-data feed or account entitlement."
-        : "Alpaca market-data request failed (" + response.status + ").");
-      const payload: unknown = await response.json();
-      if (!record(payload)) throw new Error("Invalid Alpaca snapshot response.");
-      const found=normalizeAlpacaSnapshots(payload,new Date(),feed);
+      const found=await fetchSnapshots(remaining,feed,key,secret);
       for(const [symbol,quote] of Object.entries(found))if(remaining.includes(symbol))quotes[symbol]=quote;
       remaining=remaining.filter(symbol=>!Object.hasOwn(quotes,symbol));
+    }catch(error){
+      lastError=error instanceof Error?error:new Error("Alpaca market-data request failed.");
+      if(lastError.message.toLowerCase().includes("redirect"))throw lastError;
+    }
+  }
+  // IEX is one exchange: a thinly traded stock can go a whole session without a trade there, leaving an
+  // earlier session's price. Those stocks alone get the 15-minute-delayed consolidated price, when it has a trade today.
+  const now=new Date(),behind=state==="regular"&&!requestedFeed?requested.filter(symbol=>!tradedThisSession(quotes[symbol],now)):[];
+  if(behind.length){
+    try{
+      const found=await fetchSnapshots(behind,"delayed_sip",key,secret);
+      for(const symbol of behind){const quote=found[symbol];if(quote&&(!quotes[symbol]||tradedThisSession(quote,new Date())))quotes[symbol]=quote;}
     }catch(error){
       lastError=error instanceof Error?error:new Error("Alpaca market-data request failed.");
       if(lastError.message.toLowerCase().includes("redirect"))throw lastError;
