@@ -23,16 +23,11 @@
 .dates { display:flex; justify-content:space-between; }
 .chartEmpty { display:grid; place-items:center; align-content:center; gap:.45rem; min-height:clamp(8rem,18vw,13rem); padding:.8rem; text-align:center; border:1px dashed var(--line); border-radius:18px; }
 .chartEmpty svg { color:var(--portfolio-gold); }
-.mixBar { display:flex; gap:3px; overflow:hidden; height:.8rem; border-radius:999px; }
-.mixBar span { min-width:0; flex-basis:0; }
-.mixBar span,.mixDot { background:var(--portfolio-mix-0); }
-[data-color="1"].mixDot,.mixBar [data-color="1"] { background:var(--portfolio-mix-1); }
-[data-color="2"].mixDot,.mixBar [data-color="2"] { background:var(--portfolio-mix-2); }
-.mixDot { width:.6rem; height:.6rem; border-radius:50%; margin-top:.38rem; }
+[data-color="1"].mixDot { background:var(--portfolio-mix-1); }
+[data-color="2"].mixDot { background:var(--portfolio-mix-2); }
+.mixDot { background:var(--portfolio-mix-0); width:.6rem; height:.6rem; border-radius:50%; margin-top:.38rem; }
 .mixList { display:grid; gap:.65rem; padding:0; margin:0; list-style:none; }
 .mixList li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:.55rem; padding:.6rem 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
-.mixList small { display:block; color:var(--sub); font-size:.78rem; }
-.mixList li > span:nth-child(3) { text-align:right; font-variant-numeric:tabular-nums; }
 .groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr)); gap:1rem; }
 .groups > section { min-width:0; background:var(--bg); border:1px solid var(--line); border-radius:18px; padding:clamp(.65rem,2vw,1rem); overflow-wrap:anywhere; }
 .table { width:100%; margin-block:.5rem; border-collapse:collapse; font-variant-numeric:tabular-nums; }
@@ -64,9 +59,6 @@
   .holdingMark { display:none; }
 }
 
-.estimate { display:flex; flex-wrap:wrap; align-items:baseline; gap:.25rem .6rem; overflow-wrap:anywhere; }
-.estimate b { font-size:1.12em; font-variant-numeric:tabular-nums; }
-.mixList li > .estimate[data-compact] { grid-column:2 / -1; text-align:left; justify-content:space-between; }
 .groups { grid-template-columns:repeat(auto-fit,minmax(min(100%,31rem),1fr)); }
 @media (max-width:480px) {
   .table th:first-child { width:25%; }
@@ -98,15 +90,28 @@
 .groups abbr { text-decoration:none; }
 .tableScroll { overscroll-behavior-inline:auto; }
 
-.marketEstimate { margin-block:.65rem; padding:.7rem .8rem; border:1px solid var(--line); border-radius:11px; background:var(--panel); }
-.marketEstimate > .estimate { margin-top:.25rem; }
-.marketEstimate p { margin:.2rem 0; }
-.marketTrack { position:relative; block-size:5px; margin-block-start:.45rem; background:var(--line); border-radius:4px; }
-.marketTrack i { position:absolute; block-size:100%; inset-inline-start:50%; border-radius:inherit; background:currentColor; }
-.marketTrack i[data-tone="down"] { inset-inline-start:auto; inset-inline-end:50%; }
 
-.marketEstimate[data-variant="headline"] { margin-block:0; }
-.marketEstimate[data-variant="headline"] > .estimate:nth-child(2) > b { font-size:clamp(2rem,5vw,4.7rem); line-height:1; letter-spacing:-.045em; font-variant-numeric:tabular-nums; }
-.mixList li > .marketEstimate[data-variant="account-mix"] { grid-column:2 / -1; min-width:0; margin-block:0; }
 
 .dailyBasis { display:block; color:var(--sub); font-size:.7rem; line-height:1.25; font-weight:500; }
+
+/* A short summary in each location, without nesting another quote card. */
+.marketEstimate { min-width:0; margin:.35rem 0 .6rem; }
+.marketEstimate[data-variant="headline"] { margin:0; }
+.marketHeading { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:.25rem .75rem; }
+.marketTotal { display:block; color:var(--ink); font-variant-numeric:tabular-nums; font-size:1.18rem; }
+.marketEstimate[data-variant="headline"] .marketHeading { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:.25rem .75rem; }
+.marketTotal { font-size:clamp(2rem,5vw,4.7rem); line-height:1; letter-spacing:-.045em; }
+.marketChanges { display:grid; gap:.28rem; margin:.45rem 0 0; font-size:.87rem; }
+.marketChanges > div { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.2rem .85rem; }
+.marketChanges dt { color:var(--sub); }
+.marketChanges dd { margin:0; font-variant-numeric:tabular-nums; }
+.marketChanges dd strong { margin-inline-end:.2rem; }
+.mixList li { grid-template-columns:auto minmax(0,1fr); }
+.mixList li > div { min-width:0; }
+.visitChart { margin:.7rem 0 0; color:var(--portfolio-gold); }
+.visitChart svg { display:block; width:100%; height:clamp(3rem,9vw,5.5rem); }
+.visitChart svg line { stroke:var(--line); }
+.visitChart figcaption { display:flex; flex-wrap:wrap; gap:.35rem; justify-content:space-between; color:var(--sub); font-size:.72rem; }
+.quoteInfo { font-size:.8rem; color:var(--sub); }
+.quoteInfo summary { cursor:pointer; width:fit-content; }
+.quoteInfo p { margin:.4rem 0 0; }

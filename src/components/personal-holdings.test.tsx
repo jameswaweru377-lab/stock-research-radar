@@ -10,7 +10,7 @@ vi.mock("react",async importOriginal=>{
 });
 vi.mock("./portfolio-currency",()=>({
  PortfolioCurrencyProvider:({children}:{children:React.ReactNode})=>children,
- usePortfolioCurrency:()=>({money:(cents:number)=>"$"+(cents/100).toFixed(2),currency:"USD",rate:null,select:()=>{}})
+ usePortfolioCurrency:()=>({money:(cents:number,signed?:boolean)=>(signed&&cents>0?"+":cents<0?"-":"")+"$"+(Math.abs(cents)/100).toFixed(2),currency:"USD",rate:null,select:()=>{}})
 }));
 const market = vi.hoisted(() => ({ live: false, price: 12, retain: false }));
 vi.mock("./portfolio-delayed-prices",()=>({usePortfolioDelayedReading:()=>({result:{
@@ -24,7 +24,7 @@ it("shows the dated Daily change before Shares and keeps Overall change separate
  const html=renderToStaticMarkup(<PersonalHoldings scope="fictional-test"/>);
  const headings=[...html.matchAll(/<thead>(.*?)<\/thead>/g)].map(m=>m[1]);
  expect(headings).toHaveLength(2);
- for(const h of headings)expect(h).toMatch(/>Holding<.*>Daily change<.*>Shares<.*>Overall change<.*>B\. value<.*>C\. value</);
+ for(const h of headings)expect(h).toMatch(/>Holding<.*>Daily change<.*>Shares<.*>Overall change<.*>C\. value</);
  expect(html).toContain('title="0.12345678">0.12<');
  expect(html).toContain('title="0.004">&lt;0.01<');
  expect(html).toContain('aria-label="Demo two holdings" tabindex="0"');
@@ -50,13 +50,14 @@ it("shows changing market estimates separately from the combined and account sna
    expect(markup).not.toContain(">$77.00<");
    expect(markup).not.toContain(">$35.00<");
    expect(markup).not.toContain(">$42.00<");
-   expect(markup).toContain("1 of 2 positions priced");
+   expect(markup).toMatch(/<details[^>]*><summary[^>]*>About these values<\/summary>.*1 of 2 positions priced.*<\/details>/);
    expect(markup).toContain("1 of 2 positions compared");
-   expect(markup).toContain("No current quote");
+   expect(markup).toContain("Unavailable");
   }
   expect(first).toContain(">$1.48<");
   expect(next).toContain(">$1.36<");
   expect(first).toContain(">+20%<");
+  expect(first).toContain(">+$0.25<");
   expect(next).toContain(">+10%<");
  } finally {
   market.live = false;
@@ -78,13 +79,19 @@ it("puts the delayed portfolio value first and refreshes the account mix without
   market.price = 11;
   const next = renderToStaticMarkup(<PersonalHoldings scope="fictional-test"/>);
   for (const markup of [first, next]) {
-   expect(markup).toContain('aria-label="Combined holdings delayed market estimate"');
+   expect(markup).toContain('aria-label="Combined holdings summary"');
    expect(markup).not.toContain("Saved estimated change");
    expect(markup).not.toContain("Recorded account mix");
-   expect(markup).toMatch(/Where it sits.*aria-label="Account mix: Demo two delayed market estimate".*No current quote/);
+   expect(markup).not.toContain("% of priced value");
+   expect(markup).not.toContain(">Delayed market allocation<");
+   expect(markup).toContain(">Since purchase<");
+   expect(markup).toContain(">Today<");
+   expect(markup).toContain("Waiting for two comparable quotes.");
+   expect(markup).not.toContain("Estimated bought value");
+   expect(markup).toMatch(/Where it sits.*aria-label="Account mix: Demo two summary".*Unavailable/);
   }
-  expect(first).toMatch(/aria-label="Account mix: Demo one delayed market estimate"[^>]*>.*?<b[^>]*>\$1\.48<\/b>/);
-  expect(next).toMatch(/aria-label="Account mix: Demo one delayed market estimate"[^>]*>.*?<b[^>]*>\$1\.36<\/b>/);
+  expect(first).toMatch(/aria-label="Account mix: Demo one summary"[^>]*>.*?<b[^>]*>\$1\.48<\/b>/);
+  expect(next).toMatch(/aria-label="Account mix: Demo one summary"[^>]*>.*?<b[^>]*>\$1\.36<\/b>/);
  } finally {
   market.live = false;
   market.price = 12;
@@ -99,7 +106,8 @@ it("puts saved data tools under their own heading after the dated entry",()=>{
  expect(holdings).toBeGreaterThan(0);
  expect(entry).toBeGreaterThan(holdings);
  expect(tools).toBeGreaterThan(entry);
- for(const title of ["Correct saved ticker labels","Correct saved share counts","How estimated values are calculated","Add app-reported changes"]){
+ expect(html).toContain(">About these values<");
+ for(const title of ["Correct saved ticker labels","Correct saved share counts","Add app-reported changes"]){
    expect(html.indexOf(">"+title+"<")).toBeGreaterThan(tools);
  }
 });

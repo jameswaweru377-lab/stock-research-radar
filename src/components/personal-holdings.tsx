@@ -12,6 +12,7 @@ import {holdingMarketMove,MarketMoveAttribution} from "./portfolio-market-move";
 import {usePortfolioDelayedReading,type PortfolioDelayedReading} from "./portfolio-delayed-prices";
 import {estimateMarketGain,holdingMarketQuote,summarizeHoldingMarket} from "@/lib/portfolio-holdings-market";
 import {PortfolioSnowflake} from "./portfolio-snowflake";
+import {PortfolioVisitChart} from "./portfolio-visit-chart";
 
 const updateEvent = "radar-holdings-saved";
 
@@ -27,39 +28,30 @@ function subscribe(fn: () => void) {
   };
 }
 
-function MarketEstimate({rows,reading,scope,variant}: {rows:readonly Holding[]; reading:PortfolioDelayedReading; scope:string; variant?:"headline"|"account-mix"}) {
+function MarketEstimate({market,gain,scope,variant,accountName}: {
+  market:ReturnType<typeof summarizeHoldingMarket>;gain:ReturnType<typeof estimateMarketGain>;
+  scope:string;variant?:"headline"|"account-mix";accountName?:string;
+}) {
   const {money}=usePortfolioCurrency();
-  const m=summarizeHoldingMarket(rows,reading.marks,reading.now);
-  const gain=estimateMarketGain(rows,reading.marks,reading.now);
-  const tone=m.dailyRate===null || m.dailyRate===0 ? undefined : m.dailyRate>0 ? "up" : "down";
-  return <div className={styles.marketEstimate} data-variant={variant} role="group" aria-label={scope+" delayed market estimate"}>
-    <span className={styles.eyebrow}>Delayed market estimate</span>
-    {m.marketCents===null ? <p className="d-note">No current quote for these saved positions.</p> : <>
-      <div className={styles.estimate}>
-        <b>{money(m.marketCents)}</b><span className="d-note">{m.priced} of {m.positions} positions priced</span>
-      </div>
-      {m.asOf && <p className="d-note">Oldest quote: <time dateTime={m.asOf}>{m.asOf.slice(11,16)} UTC</time></p>}
-    </>}
-    <div className={styles.estimate}>
-      <span className="d-note">Today’s change</span>
-      {m.dailyRate===null || m.dailyCents===null ? <span className="d-note">Unavailable</span> : <>
-        <b className={styles.change} data-tone={tone}>{appPercent.format(m.dailyRate)}</b>
-        <span className={styles.change} data-tone={tone}>{money(m.dailyCents,true)}</span>
-        <span className="d-note">{m.compared} of {m.positions} positions compared</span>
-      </>}
-    </div>
-    <div className={styles.estimate}>
-      <span className="d-note">Estimated change since purchase</span>
-      {!gain ? <span className="d-note">Unavailable</span> : <>
-        <b className={styles.change} data-tone={gain.cents>0?"up":gain.cents<0?"down":undefined}>{appPercent.format(gain.rate)}</b>
-        <span>{money(gain.cents,true)}</span>
-        <span className="d-note">{gain.compared} of {rows.length} with an estimated buy value and market quote</span>
-      </>}
-    </div>
-    {tone && m.dailyRate!==null && <div className={styles.marketTrack} aria-hidden="true">
-      <i className={styles.change} data-tone={tone} style={{width:Math.min(50,500*Math.abs(m.dailyRate))+"%"}}/>
-    </div>}
+  function value(rate:number|null,cents:number|null) {
+    if(rate===null||cents===null)return <span className="muted">Unavailable</span>;
+    const tone=rate===0 ? undefined : rate>0 ? "up" : "down";
+    return <span className={styles.change} data-tone={tone}><strong>{appPercent.format(rate)}</strong> <span>{money(cents,true)}</span></span>;
+  }
+  return <div className={styles.marketEstimate} data-variant={variant} role="group" aria-label={scope+" summary"}>
+    <div className={styles.marketHeading}>{accountName&&<strong>{accountName}</strong>}<b className={styles.marketTotal}>{market.marketCents===null ? "Unavailable" : money(market.marketCents)}</b></div>
+    <dl className={styles.marketChanges}>
+      <div><dt>Since purchase</dt><dd>{value(gain?.rate??null,gain?.cents??null)}</dd></div>
+      <div><dt>Today</dt><dd>{value(market.dailyRate,market.dailyCents)}</dd></div>
+    </dl>
   </div>;
+}
+
+function estimateFor(rows:readonly Holding[],reading:PortfolioDelayedReading) {
+  return {
+    market:summarizeHoldingMarket(rows,reading.marks,reading.now),
+    gain:estimateMarketGain(rows,reading.marks,reading.now),
+  };
 }
 
 function GroupedHoldings({rows,scroll=false,marketDay,reading}: {rows: readonly Holding[]; scroll?:boolean; marketDay?:PortfolioMarketDay|null; reading?:PortfolioDelayedReading}) {
@@ -74,10 +66,10 @@ function GroupedHoldings({rows,scroll=false,marketDay,reading}: {rows: readonly 
     return <section key={group[0].account}>
       <h3>{group[0].account}</h3>
       {!reading && <p className="d-note">{totals.total === null ? money(totals.known) + " known · " + totals.missing + " missing" : money(totals.total)}</p>}
-      {reading && <MarketEstimate rows={group} reading={reading} scope={group[0].account}/>}
+      {reading && <MarketEstimate {...estimateFor(group,reading)} scope={group[0].account}/>}
       <div className={scroll ? styles.tableScroll : undefined} role={scroll ? "region" : undefined} aria-label={scroll ? group[0].account + " holdings" : undefined} tabIndex={scroll ? 0 : undefined}>
       <table className={styles.table}>
-        <thead><tr><th scope="col">Holding</th>{marketDay!==undefined&&<th scope="col">Daily change</th>}<th scope="col">Shares</th><th scope="col">Overall change</th><th scope="col" aria-label="Estimated bought value"><abbr title="Estimated bought value">B. value</abbr></th><th scope="col" aria-label={reading?"Current delayed market value":"Current recorded value"}><abbr title={reading?"Current delayed market value":"Current recorded value"}>C. value</abbr></th></tr></thead>
+        <thead><tr><th scope="col">Holding</th>{marketDay!==undefined&&<th scope="col">Daily change</th>}<th scope="col">Shares</th><th scope="col">Overall change</th>{!reading&&<th scope="col" aria-label="Estimated bought value"><abbr title="Estimated bought value">B. value</abbr></th>}<th scope="col" aria-label={reading?"Current delayed market value":"Current recorded value"}><abbr title={reading?"Current delayed market value":"Current recorded value"}>C. value</abbr></th></tr></thead>
         <tbody>{group.map(row => {const start = estimateStartingCents(row);
           const quoted=reading?holdingMarketQuote(row,reading.marks,reading.now):null;
           const current=reading?(quoted?.valueCents??null):row.valueCents;
@@ -97,7 +89,7 @@ function GroupedHoldings({rows,scroll=false,marketDay,reading}: {rows: readonly 
           <td className={styles.change} data-tone={overall === undefined || overall === 0 ? undefined : overall > 0 ? "up" : "down"}>
             {overall === undefined ? <span aria-label="Overall change unavailable">-</span> : appPercent.format(overall)}
           </td>
-          <td>{start === null ? <span aria-label="Cannot estimate">—</span> : money(start)}</td><td>{current === null ? <span aria-label="Current value unavailable">-</span> : money(current)}</td>
+          {!reading&&<td>{start === null ? <span aria-label="Cannot estimate">—</span> : money(start)}</td>}<td>{current === null ? <span aria-label="Current value unavailable">-</span> : money(current)}</td>
         </tr>;})}</tbody>
       </table>
       </div>
@@ -154,22 +146,15 @@ function AccountMix({rows,reading}: {rows: readonly Holding[]; reading:Portfolio
     account.push(row);
     accounts.set(key,account);
   }
-  const ranked=[...accounts.values()].map(parts=>({parts,name:parts[0].account,
-    cents:summarizeHoldingMarket(parts,reading.marks,reading.now).marketCents}))
-    .sort((a,b)=>(b.cents??-1)-(a.cents??-1)||a.name.localeCompare(b.name));
-  const known=ranked.reduce((sum,a)=>sum+(a.cents??0),0);
+  const ranked=[...accounts.values()].map(parts=>({name:parts[0].account,...estimateFor(parts,reading)}))
+    .sort((a,b)=>(b.market.marketCents??-1)-(a.market.marketCents??-1)||a.name.localeCompare(b.name));
   return <section className={"d-block " + styles.card}>
-    <div className={styles.sectionHead}><span className={styles.eyebrow}>Delayed market allocation</span><h2 className="d-h2">Where it sits</h2></div>
-    {!ranked.length ? <p className="d-note">Add holdings to see your accounts.</p> : <>
-      {!!known && <div className={styles.mixBar} aria-hidden="true">{ranked.map((a,i)=>
-        a.cents!==null&&a.cents>0?<span key={a.name} data-color={i%3} style={{flexGrow:a.cents}}/>:null)}</div>}
+    <div className={styles.sectionHead}><h2 className="d-h2">Where it sits</h2></div>
+    {!ranked.length ? <p className="d-note">Add holdings to see your accounts.</p> :
       <ul className={styles.mixList}>{ranked.map((a,i) => <li key={a.name}>
         <span className={styles.mixDot} data-color={i%3} aria-hidden="true"/>
-        <span><b>{a.name}</b><small>{a.parts.length} {a.parts.length===1?"position":"positions"}</small></span>
-        <span>{known>0&&a.cents!==null&&<small>{(100*a.cents/known).toFixed(1)}% of priced value</small>}</span>
-        <MarketEstimate rows={a.parts} reading={reading} scope={"Account mix: "+a.name} variant="account-mix"/>
-      </li>)}</ul>
-    </>}
+        <MarketEstimate market={a.market} gain={a.gain} scope={"Account mix: "+a.name} variant="account-mix" accountName={a.name}/>
+      </li>)}</ul>}
   </section>;
 }
 
@@ -213,6 +198,7 @@ function PersonalHoldingsView({scope}: {scope:string}) {
   }
   const latest = history?.at(-1);
   const delayed = usePortfolioDelayedReading(latest?.rows ?? []);
+  const combined=latest ? estimateFor(latest.rows,delayed.result) : null;
   const marketDay=portfolioMarketDay(delayed.result,{includeRetained:true});
   const marketRows=latest?.rows.map(row=>{
     const value=holdingMarketQuote(row,delayed.result.marks,delayed.result.now)?.valueCents;
@@ -312,10 +298,17 @@ function PersonalHoldingsView({scope}: {scope:string}) {
     {history && <>
       <div className={styles.bento}>
         <section className={"d-block " + styles.card + " " + styles.chartCard} aria-label="Portfolio market value">
-          {latest ? <MarketEstimate rows={latest.rows} reading={delayed.result} scope="Combined holdings" variant="headline"/> :
-            <h2 className="d-h2">No holdings yet</h2>}
-          {latest && <p className="d-note">Alpaca SIP regular-session quotes are at least 15 minutes delayed. Positions without a qualifying quote are excluded, not counted as zero. Today’s change compares the same positions with their prior close. Estimated change since purchase uses inferred buy values, not verified cost basis. Subtotals may differ by rounding. Cash is excluded.</p>}
-          {currency==="KES" && <p className="d-note">{rate ? <>Displayed at {rate.rate} KES per USD. FX as of <time dateTime={rate.updatedAt}>{rate.updatedAt.slice(0,10)}</time>.</> : "KES conversion is unavailable."}</p>}
+          {latest && combined ? <>
+            <h2 className="d-h2">Grand total</h2>
+            <MarketEstimate {...combined} scope="Combined holdings" variant="headline"/>
+            <PortfolioVisitChart rows={latest.rows} reading={delayed.result}/>
+            <details className={styles.quoteInfo}><summary>About these values</summary>
+              <p>Regular-session Alpaca SIP quotes are delayed by at least 15 minutes. Unpriced positions and cash are excluded.</p>
+              <p>{combined.market.priced} of {combined.market.positions} positions priced. {combined.market.compared} of {combined.market.positions} positions compared to their previous close. {combined.market.asOf&&<>Oldest quote: <time dateTime={combined.market.asOf}>{combined.market.asOf.slice(11,16)} UTC</time>.</>}</p>
+              <p>Since purchase estimates buy values from the saved value and app-reported gain, not broker cost basis. The chart starts on this visit, uses the same set of priced holdings, and resets when that set or the session changes.</p>
+              {currency==="KES" && <p>{rate ? <>FX: {rate.rate} KES per USD on <time dateTime={rate.updatedAt}>{rate.updatedAt.slice(0,10)}</time>.</> : "KES conversion is unavailable; amounts are shown in USD."}</p>}
+            </details>
+          </> : <h2 className="d-h2">No holdings yet</h2>}
         </section>
         <AccountMix rows={latest?.rows ?? []} reading={delayed.result}/>
       </div>
@@ -323,7 +316,6 @@ function PersonalHoldingsView({scope}: {scope:string}) {
       {latest && <PortfolioHeatmap snapshot={latest} delayed={delayed.result}/>}
       {latest && <section className={"d-block " + styles.card}>
         <div className={styles.sectionHead}><h2 className="d-h2">What you hold</h2></div>
-        <p className="d-note">{marketDay?<>{marketDay.kind==="live"?"Daily change · 15-minute delay":"Daily change · last completed session"} · <time dateTime={marketDay.session}>{marketDay.session}</time></>:"Daily change unavailable."}</p>
         <GroupedHoldings rows={latest.rows} marketDay={marketDay} reading={delayed.result} scroll/>
       </section>}
       <section id="holdings-entry" className={"d-block " + styles.card + " " + styles.entry}>
@@ -374,7 +366,6 @@ function PersonalHoldingsView({scope}: {scope:string}) {
             {shareNotice && <p role="status">{shareNotice}</p>}
           </form>
         </details>
-        <details className="d-note"><summary>How estimated values are calculated</summary><p>Estimated bought value is the recorded value divided by (1 + the app-reported change). It assumes that change was measured against what you paid. It is not verified cost basis or an account return.</p></details>
         <details className={styles.changesEditor}>
           <summary>Add app-reported changes</summary>
           <form className={styles.form} onSubmit={saveReportedChanges}>
