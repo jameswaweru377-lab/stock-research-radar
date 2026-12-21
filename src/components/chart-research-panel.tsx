@@ -12,7 +12,6 @@ import {useCalmFields} from "./use-calm-fields";
 import type { DisplayQuote } from "../lib/market/display-quote";
 import { toggleWatchlist } from "../lib/use-watchlist";
 import { normalizeSymbol } from "../lib/data/symbol";
-import { marketSessionState } from "../lib/studio/market-session";
 
 export const chartPanels = [
  ["watchlist", "Watchlist", "symbols"],
@@ -34,15 +33,13 @@ const WatchRow=memo(function WatchRow({symbol,active,price,date,change,percent,l
  const value=useCalmFields({price,date,change,percent});
  return <Link href={"/chart/"+encodeURIComponent(symbol)} prefetch={false} className="radar-panel-watch-row" aria-current={active?"page":undefined}><span><CompanyLogo symbol={symbol} size={18}/><b>{symbol}</b></span><CalmPrice price={value.price} asOf={value.date} loading={loading}/><span data-move={movement(value.change)}>{signedValue(value.change)}</span><span data-move={movement(value.percent)}>{signedValue(value.percent,"%")}</span></Link>;
 });
-export function ChartResearchPanel({panel,symbol,watchlist,page,setPage,quotes,watchQuoteStatus="ready",onClose,width,setWidth,now,stockResearch,stockBidAsk,forming,chartPriceNow}:{
+export function ChartResearchPanel({panel,symbol,watchlist,page,setPage,quotes,watchQuoteStatus="ready",onClose,width,setWidth,stockResearch,stockBidAsk,forming,chartPriceNow}:{
  panel:ChartPanel;symbol:string;watchlist:readonly string[];page:number;setPage:(n:number)=>void;quotes:Record<string,DisplayQuote>;watchQuoteStatus?:"ready"|"loading"|"unavailable";onClose:()=>void;width:number;setWidth:(n:number)=>void;now:number;stockResearch?:React.ReactNode;chartPriceNow?:number;forming?:import("../lib/market/forming-minute").FormingMinute|null;stockBidAsk?:{bid:number;ask:number;asOf:string}|null;
 }){
  const [add,setAdd]=useState(""),[message,setMessage]=useState("");
  const detail=useSymbolResearch(symbol,panel==="details"||panel==="performance",quotes[symbol]?.date);
  const quote=quotes[symbol],identity=symbolIdentity(symbol,detail?.sec);
  const heading=chartPanels.find(([key])=>key===panel)?.[1];
- const state=marketSessionState(new Date(now));
- const status=state==="closed"?"Market closed":state==="regular"?"Live session":state==="pre-market"?"Pre-market":state==="after-hours"?"After-hours":"Night session";
  const day=detail?.bars.at(-1);
  const range=quote&&day?.timestamp.slice(0,10)===quote.date&&day.high>=day.low&&day.low>0?day:null;
  const marker=range&&quote?(range.high===range.low?50:Math.max(0,Math.min(100,100*(quote.price-range.low)/(range.high-range.low)))):null;

@@ -20,6 +20,7 @@ describe('SEC 8-K events for Luna',()=>{
   expect(event.summary).toContain('Only the item list is supplied, not the filing text');
   expect(event.summary).toContain('revenue growth 48.9%');
   expect(event.key).toMatch(/^[a-f0-9]{64}$/);
+  expect(event).not.toHaveProperty('filedMs');
  });
  it('skips old filings, future dates and addresses outside SEC EDGAR',()=>{
   const rows=[{title:'Old',filed:'2026-12-01',url:url('1111')},{title:'Future',filed:'2026-12-12',url:url('2222')},{title:'Elsewhere',filed:'2026-12-10',url:'https://example.com/x-index.htm'}];

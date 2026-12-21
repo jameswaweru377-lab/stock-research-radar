@@ -15,7 +15,7 @@ describe("market-wide screening job",()=>{
   expect(assess).not.toHaveBeenCalled();
  });
  it("persists completed real attempts without marking missing provider evidence as verified",async()=>{
-  const write=vi.fn(async (_rows:IssuerScreenRecord[])=>true);
+  const write=vi.fn<(rows:IssuerScreenRecord[])=>Promise<boolean>>().mockResolvedValue(true);
   const result=await runIssuerScreen({catalog:[row("MU",1),row("SNDK",2)],records:[],claim:async()=>"claimed",assess:r=>assessIssuerScreen(r,unavailable,()=>now),write,clock:()=>now});
   expect(result).toMatchObject({status:"completed",planned:2,stored:2});
   expect(write.mock.calls[0][0]).toEqual([expect.objectContaining({symbol:"MU",status:"unavailable",financialScore:null}),expect.objectContaining({symbol:"SNDK",status:"unavailable"})]);

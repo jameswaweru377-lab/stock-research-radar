@@ -19,7 +19,6 @@ import { CompanyLogo } from "./company-logo";
 import { useNewsMonitor } from "./news-monitor";
 
 import { useIntradayRisk } from "./intraday-risk-monitor";
-import { marketSessionOpen } from "../lib/studio/market-session";
 import { STUDIO_REFRESH_MS, studioRefreshDue, expireStudioRankings } from "../lib/studio/refresh-policy";
 import { applyIntradayRisk } from "../lib/studio/intraday-risk";
 import { applyNewsMonitor } from "../lib/studio/news-monitor";

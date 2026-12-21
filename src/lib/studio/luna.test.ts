@@ -19,6 +19,15 @@ describe('optional Luna contributor',()=>{
  expect(request.model).toBe('gpt-6-luna');expect(request.max_output_tokens).toBe(500);expect(request.store).toBe(false);expect(request.tools).toEqual([]);
  expect(Buffer.byteLength(JSON.stringify(request))).toBeLessThanOrEqual(3000);
  });
+ it('keeps local grouping and compact display metadata out of the model input',()=>{
+ const candidate=candidateEvents({status:'ok',retrievedAt:now.toISOString(),items:[event]},now)[0];
+ const request=makeRequest({...candidate,memberKeys:['local-member'],compactSummary:'Local display summary'},now);
+ const payload=JSON.parse(request.input);
+ expect(payload).not.toHaveProperty('memberKeys');
+ expect(payload).not.toHaveProperty('compactSummary');
+ expect(payload).toMatchObject({key:candidate.key,headline:candidate.headline,summary:candidate.summary,symbols:['ABC'],publicationAgeMinutes:60});
+ expect(request.reasoning.effort).toBe('none');
+ });
  it('never makes a model call without an accepted persistent reservation',async()=>{
  let called=0;const result=await runLuna({status:'ok',retrievedAt:now.toISOString(),items:[event]},now,async()=>null,async()=>{called++;return null},async()=>{});
  expect(result).toBe('no-permit');expect(called).toBe(0);
