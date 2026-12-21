@@ -269,3 +269,13 @@
 .priceRules strong { font-variant-numeric:tabular-nums; }
 .priceRuleFoot { padding-block-start:.55rem; border-top:1px solid var(--line); color:var(--sub); font-size:.76rem; }
 .priceEmpty { padding:.85rem; border:1px dashed var(--line); border-radius:.9rem; color:var(--sub); }
+
+/* Momentum signal cards fit in two short lines, without stretching the recap lane. */
+.inbox .alertLane > li:has([data-layout="momentum"]) { padding: .36rem 1rem .58rem; }
+.inbox .alertLane [data-layout="momentum"] { gap: .1rem; }
+.inbox .editorial h3.momentumHeadline {
+  font-size: 1rem;
+  line-height: 1.35;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
