@@ -1,8 +1,9 @@
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
-const {quote,chart,listing}=vi.hoisted(()=>({quote:vi.fn(),chart:vi.fn(),listing:vi.fn()}));
+const {quote,chart,listing,prices}=vi.hoisted(()=>({quote:vi.fn(),chart:vi.fn(),listing:vi.fn(),prices:vi.fn()}));
 vi.mock("../../../../lib/market/alpaca",()=>({getAlpacaSnapshots:quote}));
 vi.mock("../../../../lib/market/overview-history.server",()=>({getOverviewHistory:chart}));
 vi.mock("../../../../lib/market/listing-snapshot.server",()=>({readListingPage:listing}));
+vi.mock("../../../../lib/market/price-crosscheck.server",()=>({runPriceCrossCheck:prices}));
 import {GET} from "./route";
 const token="synthetic-health-token-abcdefghijklmnopqrstuvwxyz";
 const url="https://example.test/api/health/market";
@@ -13,6 +14,7 @@ beforeEach(()=>{
  quote.mockResolvedValue({NVDA:{symbol:"NVDA",price:100,asOf:"2026-12-04T20:00:00Z"}});
  chart.mockResolvedValue({status:"ok",symbol:"NVDA",session:"2026-12-04",bars:[{close:100,timestamp:"2026-12-04T20:00:00Z"}]});
  listing.mockResolvedValue({session:"2026-12-04",rows:[{symbol:"NVDA",session:{date:"2026-12-04",close:100}}]});
+ prices.mockResolvedValue({state:"checked",mismatches:[]});
 });
 afterEach(()=>{vi.useRealTimers();vi.unstubAllEnvs();vi.resetAllMocks();});
 it("requires the fixed probe credential and never queries data for unauthorized or arbitrary paths",async()=>{
@@ -21,7 +23,7 @@ it("requires the fixed probe credential and never queries data for unauthorized 
 });
 it("checks actual observations and returns only booleans",async()=>{
  const response=await GET(new Request(url,{headers:auth}));
- expect(response.status).toBe(200);expect(await response.json()).toEqual({status:"ok",checks:{quote:true,chart:true,listingSearch:true}});
+ expect(response.status).toBe(200);expect(await response.json()).toEqual({status:"ok",checks:{quote:true,chart:true,listingSearch:true,priceAgreement:true}});
  expect(quote).toHaveBeenCalledWith(["NVDA"]);expect(chart).toHaveBeenCalledWith("NVDA","intraday","2026-12-04");expect(listing).toHaveBeenCalledWith("NVDA",1);
 });
 it("fails when the provider returns empty bars, bad price or a missing listing despite successful reads",async()=>{
@@ -29,5 +31,18 @@ it("fails when the provider returns empty bars, bad price or a missing listing d
  chart.mockResolvedValue({status:"ok",symbol:"NVDA",session:"2026-12-04",bars:[]});
  listing.mockResolvedValue({session:"2026-12-04",rows:[]});
  const response=await GET(new Request(url,{headers:auth}));
- expect(response.status).toBe(503);expect(await response.json()).toEqual({status:"unavailable",checks:{quote:false,chart:false,listingSearch:false}});
+ expect(response.status).toBe(503);expect(await response.json()).toEqual({status:"unavailable",checks:{quote:false,chart:false,listingSearch:false,priceAgreement:true}});
+});
+it("fails when a second price source disagrees, without exposing prices",async()=>{
+ prices.mockResolvedValue({state:"checked",mismatches:[{symbol:"AAPL",status:"mismatch",siteClose:100,otherClose:50,differencePercent:-50,reason:"split"}]});
+ const response=await GET(new Request(url,{headers:auth}));
+ const body=await response.json();
+ expect(response.status).toBe(503);expect(body).toEqual({status:"unavailable",checks:{quote:true,chart:true,listingSearch:true,priceAgreement:false}});
+ expect(JSON.stringify(body)).not.toContain("AAPL");
+});
+it("passes the price check when it is off or still waiting",async()=>{
+ for(const state of ["off","waiting"]){
+  prices.mockResolvedValue({state,mismatches:[]});
+  expect((await GET(new Request(url,{headers:auth}))).status).toBe(200);
+ }
 });

@@ -19,6 +19,7 @@ The screener uses bundled, clearly labeled demo research profiles for company de
 | Catalysts | Recent SEC reports; bounded opt-in while-open Alpaca news monitoring; separately sourced issuer announcements |
 | Earnings calendar | Optional Alpha Vantage estimated report-date CSV; off by default; known tracked symbols only |
 | USD/KES conversion | Optional daily rate from ExchangeRate-API (`/api/exchange-rate`); KES views show "unavailable" when the rate cannot be fetched |
+| Second-source price check | Once per completed session, while the market is open, the last close of ten large stocks (AAPL, MSFT, NVDA, AMZN, GOOGL, META, AVGO, TSLA, JPM, LLY) in the saved listings snapshot is compared with Finnhub's previous close; a gap above 1% fails the 3-hourly health probe (`priceAgreement`). At most ten Finnhub quotes a session through the shared quota; needs the existing Finnhub evidence settings and does nothing when they are off. Results are saved in R2 at `status/price-crosscheck.json`; the probe returns booleans only. |
 | CSV imports | Explicit local historical CSV import |
 | Wider issuer directory | SEC ticker/exchange associations, search on demand; not a ranked universe |
 | Daily discovery | Up to 40 rotating non-curated SEC associations with a dated aligned IEX/SPY price comparison; no implied common-share eligibility |
