@@ -51,6 +51,7 @@ describe("private portfolio visit chart",()=>{
   expect(advancePortfolioValueSeries(first,next)).toEqual([next]);
   expect(portfolioValueObservation(rows,{FICT:a},stamp("15:00"))).toBeNull();
   expect(portfolioValueObservation(rows,{},stamp("14:46"))).toBeNull();
+  expect(portfolioValueObservation(rows,{FICT:{...a,asOf:"2026-12-21T20:59:00Z"}},stamp("21:15"))).toBeNull();
   expect(advancePortfolioValueSeries(first,null)).toEqual([]);
  });
  it("discards observations outside the rolling window",()=>{

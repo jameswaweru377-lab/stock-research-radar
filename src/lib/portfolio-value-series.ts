@@ -1,5 +1,5 @@
 import {holdingMarketQuote} from "./portfolio-holdings-market";
-import type {DelayedPortfolioMark} from "./portfolio-delayed";
+import {canRefreshPortfolioQuotes,type DelayedPortfolioMark} from "./portfolio-delayed";
 import type {Holding} from "./personal-holdings";
 import {marketSessionDate} from "./studio/market-session";
 
@@ -11,6 +11,7 @@ const maxPoints=24;
 const maxWindowMs=30*60_000;
 
 export function portfolioValueObservation(rows:readonly Holding[],marks:Readonly<Record<string,DelayedPortfolioMark>>,now:number):PortfolioValueObservation|null {
+  if (!canRefreshPortfolioQuotes(now)) return null;
   let session="",total=0;
   const holdings:string[]=[];
   const evidence:string[]=[];
