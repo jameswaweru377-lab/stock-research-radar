@@ -1,5 +1,5 @@
-import {expect,it} from "vitest";
-import {applyValueAlternatives,issuerSnowflake,relativeMultipleScore,type SnowflakeEvidence,type SnowflakeFacts} from "./portfolio-snowflake";
+import {describe,expect,it} from "vitest";
+import {applyValueAlternatives,averageSalesGrowth,issuerSnowflake,relativeMultipleScore,type SnowflakeEvidence,type SnowflakeFacts} from "./portfolio-snowflake";
 
 const base:SnowflakeFacts={annual:true,balance:true,pe:null,peerPes:[],revenueGrowth:null,netMargin:30,fcfMargin:null,liabilitiesToAssets:null,currentRatio:null,sic:"6021"};
 it("scores banks and other financial filers on net margin alone, and others on both margins",()=>{
@@ -39,4 +39,15 @@ it("uses price to sales only when every P/E route ended on a confirmed loss",()=
  expect(applyValueAlternatives(evidence(undefined,70)).issuers.LOSS.value).toBe(70);
  const thin={...evidence("positive-earnings-missing"),valueAlternatives:{LOSS:{basis:"book" as const,score:50,peers:2}}};
  expect(applyValueAlternatives(thin).issuers.LOSS.value).toBeNull();
+});
+
+describe("average sales growth", () => {
+  it("compounds over the longest span up to three years with positive starting sales", () => {
+    expect(averageSalesGrowth([133.1, 121, 110, 100])).toMatchObject({ years: 3 });
+    expect(averageSalesGrowth([133.1, 121, 110, 100])!.percent).toBeCloseTo(10, 6);
+    expect(averageSalesGrowth([120, 100, null, null])).toMatchObject({ years: 1 });
+    expect(averageSalesGrowth([121, 110, 100, 0])!.years).toBe(2);
+    expect(averageSalesGrowth([null, 100, 90, 80])).toBeNull();
+    expect(averageSalesGrowth([100, null, null, null])).toBeNull();
+  });
 });

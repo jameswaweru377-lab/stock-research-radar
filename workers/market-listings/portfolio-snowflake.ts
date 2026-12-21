@@ -1,7 +1,7 @@
 import {heldBack} from "../../src/lib/market/sec-data-check";
 import {pricedPerShare,screenFundamentals,type SecFundamentalsFile} from "../../src/lib/market/sec-fundamentals";
 import type {SnapshotMeta,SnapshotSymbolRow} from "../../src/lib/market/listing-snapshot";
-import {companyAxes,issuerSnowflake,maxValueFilingPeers,relativeMultipleScore,type IssuerEvidence,type SnowflakeEvidence,type SnowflakeReason,type ValueBasis} from "../../src/lib/portfolio-snowflake";
+import {averageSalesGrowth,companyAxes,issuerSnowflake,maxValueFilingPeers,relativeMultipleScore,type IssuerEvidence,type SnowflakeEvidence,type SnowflakeReason,type ValueBasis} from "../../src/lib/portfolio-snowflake";
 
 const day=86_400_000;
 const fresh=(at:number,now:number,maxDays:number)=>Number.isFinite(at)&&now-at>=0&&now-at<=day*maxDays;
@@ -34,6 +34,7 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
  };
  const valueAlternatives:NonNullable<SnowflakeEvidence["valueAlternatives"]>={};
  const valueCandidates:NonNullable<SnowflakeEvidence["valueCandidates"]>={};
+ const growthYears:Record<string,number>={};
  const eligibleClose=(row:SnapshotSymbolRow,allowMissingFrame=false)=>{
   const issuer=issuerId(row),f=data(row);
   if(!issuer||!current||heldBack(current.checks?.[row.symbol])||row.session?.date!==meta.session||!positive(row.session.close))return null;
@@ -64,11 +65,13 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
    symbols.add(id);peerPes.push(multiple);
   }
   const liabilities=f?.liabilities,assets=f?.assets;
+  const growth=f?averageSalesGrowth(f.years?.revenue??[f.revenue,f.revenuePrior]):null;
   const facts={annual,balance,pe:focalPe,peerPes,sic,
-   revenueGrowth:s?.revenueGrowth??null,netMargin:s?.netMargin??null,fcfMargin:s?.fcfMargin??null,
+   revenueGrowth:growth?.percent??null,netMargin:s?.netMargin??null,fcfMargin:s?.fcfMargin??null,
    liabilitiesToAssets:typeof liabilities==="number"&&typeof assets==="number"&&assets>0?liabilities/assets:null,currentRatio:s?.currentRatio??null};
   const scores=issuerSnowflake(facts);
   issuers[row.symbol]={issuer,...scores};
+  if(scores.growth!==null&&growth)growthYears[row.symbol]=growth.years;
   const cached=factRow(row.symbol);
   const recordReason:SnowflakeReason|null=!file?"cache-missing":!current?"cache-stale":!cached?"fact-row-missing":
    !cached.cik?"cache-issuer-missing":cached.cik!==issuer?"issuer-mismatch":heldBack(current.checks?.[row.symbol])?"fact-quality-hold":null;
@@ -129,5 +132,5 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
   .map(row=>({symbol:row.symbol,volume:row.session!.close*row.session!.volume}))
   .filter(item=>Number.isFinite(item.volume)).sort((a,b)=>b.volume-a.volume||a.symbol.localeCompare(b.symbol)).map(item=>item.symbol);
  const valueBatch=Object.fromEntries(annualPriority.filter(symbol=>Object.hasOwn(valueCandidates,symbol)).slice(0,2).map(symbol=>[symbol,valueCandidates[symbol]]));
- return {...(Object.keys(valueBatch).length?{valueCandidates:valueBatch}:{}),...(Object.keys(valueAlternatives).length?{valueAlternatives}:{}),annualPriority,session:meta.session,generatedAt:meta.generatedAt,source:"Radar cached listings and SEC EDGAR XBRL frames",fiscalYear:annual?current!.fiscalYear:null,balanceSheet:balance?current!.balanceSheet:null,fundamentalsFetchedAt:current?.fetchedAt??null,issuers,reasons};
+ return {...(Object.keys(valueBatch).length?{valueCandidates:valueBatch}:{}),...(Object.keys(valueAlternatives).length?{valueAlternatives}:{}),annualPriority,session:meta.session,generatedAt:meta.generatedAt,source:"Radar cached listings and SEC EDGAR XBRL frames",fiscalYear:annual?current!.fiscalYear:null,balanceSheet:balance?current!.balanceSheet:null,fundamentalsFetchedAt:current?.fetchedAt??null,issuers,reasons,...(Object.keys(growthYears).length?{growthYears}:{})};
 }

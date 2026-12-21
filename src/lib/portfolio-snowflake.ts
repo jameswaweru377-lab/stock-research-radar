@@ -52,11 +52,24 @@ export type SnowflakeReason=keyof typeof snowflakeReasonText;
 export type IssuerEvidence={issuer:string} & Record<CompanyAxis,number|null>;
 export type ValueCandidate={symbol:string;issuer:string;close:number};
 export type ValuePeerChecks={accepted:number;deadline:number;fetchFailed:number;filing:number;basis:number;period:number;price:number;duplicate:number};
-export type SnowflakeEvidence={valuePeerChecks?:Record<string,ValuePeerChecks>;valueCandidates?:Record<string,{focal:ValueCandidate;peers:ValueCandidate[]}>;valueFilings?:Record<string,{latestEnd:string;sourceUrl:string;adjustment?:ValueSplitAdjustment|null;peers:{symbol:string;latestEnd:string;sourceUrl:string;adjustment?:ValueSplitAdjustment|null}[]}>;annualPriority?:string[];session:string;generatedAt:string;source:string;fiscalYear:string|null;balanceSheet:string|null;fundamentalsFetchedAt:string|null;issuers:Record<string,IssuerEvidence>;reasons?:Record<string,Partial<Record<SnowflakeAxis,SnowflakeReason>>>;growthFilings?:Record<string,AnnualFilingGrowth>;profitabilityFilings?:Record<string,AnnualFilingProfitability>;healthFilings?:Record<string,AnnualFilingHealth>;valueAlternatives?:Record<string,{basis:ValueBasis;score:number;peers:number}>;valueBasis?:Record<string,ValueBasis>};
+export type SnowflakeEvidence={valuePeerChecks?:Record<string,ValuePeerChecks>;valueCandidates?:Record<string,{focal:ValueCandidate;peers:ValueCandidate[]}>;valueFilings?:Record<string,{latestEnd:string;sourceUrl:string;adjustment?:ValueSplitAdjustment|null;peers:{symbol:string;latestEnd:string;sourceUrl:string;adjustment?:ValueSplitAdjustment|null}[]}>;annualPriority?:string[];session:string;generatedAt:string;source:string;fiscalYear:string|null;balanceSheet:string|null;fundamentalsFetchedAt:string|null;issuers:Record<string,IssuerEvidence>;reasons?:Record<string,Partial<Record<SnowflakeAxis,SnowflakeReason>>>;growthFilings?:Record<string,AnnualFilingGrowth>;profitabilityFilings?:Record<string,AnnualFilingProfitability>;healthFilings?:Record<string,AnnualFilingHealth>;valueAlternatives?:Record<string,{basis:ValueBasis;score:number;peers:number}>;valueBasis?:Record<string,ValueBasis>;growthYears?:Record<string,number>};
 export type SnowflakeFacts={annual:boolean;balance:boolean;pe:number|null;peerPes:readonly number[];revenueGrowth:number|null;netMargin:number|null;fcfMargin:number|null;liabilitiesToAssets:number|null;currentRatio:number|null;sic:string|null};
 
 const finite=(n:number|null|undefined):n is number=>typeof n==="number"&&Number.isFinite(n);
 const clamp=(n:number)=>Math.max(0,Math.min(100,n));
+/** Average yearly sales growth (compound) over the longest span up to three years with positive sales at the start.
+ * Revenues are newest first. Fewer reported years give a shorter span, which the card names. */
+export function averageSalesGrowth(revenues:readonly (number|null|undefined)[]):{percent:number;years:number}|null{
+ const latest=revenues[0];
+ if(!finite(latest)||latest<0)return null;
+ for(let years=Math.min(3,revenues.length-1);years>=1;years--){
+  const start=revenues[years];
+  if(!finite(start)||start<=0)continue;
+  const percent=((latest/start)**(1/years)-1)*100;
+  if(Number.isFinite(percent))return {percent,years};
+ }
+ return null;
+}
 export const reportedGrowthScore=(growth:number|null|undefined)=>finite(growth)?clamp(50+2*growth):null;
 export const netMarginScore=(net:number|null|undefined)=>finite(net)?clamp(50+2*net):null;
 export const profitabilityScore=(net:number|null|undefined,fcf:number|null|undefined)=>finite(net)&&finite(fcf)?(clamp(50+2*net)+clamp(50+2*fcf))/2:null;

@@ -11,7 +11,7 @@ vi.mock("react",async importOriginal=>{
   key:"DEMOA,DEMOB",retry:0,evidence:view.request==="failed"?null:{session:"2026-12-18",generatedAt:"2026-12-19T00:00:00Z",source:"Fixture source",
    issuers:{DEMOA:{issuer:"a",value:view.complete?70:null,growth:80,profitability:62,health:64},
     DEMOB:{issuer:"b",value:95,growth:70,profitability:70,health:55}},
-   growthFilings:{DEMOA:{sourceUrl:"https://www.sec.gov/example",latestEnd:"2025-12-31",priorEnd:"2024-12-31",filed:"2026-02-12",longYear:false}},
+   growthFilings:{DEMOA:{years:1,changePercent:10,sourceUrl:"https://www.sec.gov/example",latestEnd:"2025-12-31",priorEnd:"2024-12-31",filed:"2026-02-12",longYear:false}},
   },
  }):initial)};
 });
@@ -74,7 +74,7 @@ it("keeps the chart focused on the selected measure and leaves detailed evidence
  view.axis="growth";
  const html=renderToStaticMarkup(<PortfolioSnowflake snapshot={snapshot}/>);
  expect(html).toMatch(/>Snowflake<\/button>.*>Breakdown<\/button>.*>Holdings &amp; evidence<\/button>/);
- expect(html).toContain("How fast reported annual sales changed");
+ expect(html).toContain("Average yearly change in reported annual sales");
  expect(html).not.toContain("How each holding scored");
  expect(html).not.toContain("Annual filings used for growth");
  expect(html).not.toContain("Data and limits");
