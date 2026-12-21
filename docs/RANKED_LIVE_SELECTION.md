@@ -46,3 +46,40 @@ retention; a same-date re-publish does not rewrite a basket). Baskets recorded f
 ranking file that set them (`current.source`: data date, build time, code); older baskets say that it was not
 recorded. These close-to-close figures are a retrospective comparison, not executable or forward results.
 SPY is shown without costs.
+
+## Publication-aware record
+
+`quant/ewom_publish.py` writes an immutable copy (`ewom/versions/<data date>/<sha256>.json`), then the history
+and latest pointers, reads latest back, and only then writes `ewom/published/<sha256>.json`. A failed or partial
+run leaves no receipt. A retry keeps the first receipt. The worker keeps `ewom/published-track-v1.json`: same
+holding rule and costs, entry at the first NYSE regular open strictly after the receipt time, split-adjusted SIP
+bars, returns withheld if any open or mark is missing. SPY is gross; no approved method charges it here.
+`publishedAt` is when the publisher verified the R2 object, not when a reader saw the page (the worker refreshes
+on its own schedule). Earlier rankings have no receipt and none is created for them.
+
+## Split basis correction (`split-records-v1`, audit 21 Dec 2026)
+
+The live builder puts SEC share counts on the split basis of the price date, using Alpaca's dated forward and
+reverse split records, before computing share growth, market value, P/E and the $2B test. An unverifiable count
+(a split between its date and its filing, two counts for one date, no record for the symbol) is unavailable.
+The score rules are unchanged, but results can differ, so captures are `rule_version` 2 and the page marks
+earlier files. Frozen backtests do not pass split records and are unchanged; their results have not been
+re-checked with this correction. The 2027 forward confirmation is pinned to commit `da75e65` and is unaffected
+by this change, which means its Ranked list can differ from the site's. The $5 and dollar-volume gates still
+use adjusted bars, as the v2 rule was tested.
+
+## Month-end freshness and missing exits (audit 21 Dec 2026)
+
+In the live build a stock is eligible only if its month-end bar is from SPY's last session of that month (a
+shortened session counts). A forward-check return needs the next month's expected session; otherwise it is
+unresolved (a data gap, halt and delisting cannot be told apart from bars) and leaves the averages, never 0%.
+No verified delisting source is wired in, so none is exited at a last price. Unresolved and stale counts are
+published per month. Frozen backtests keep their original rule; their published results were made with it.
+
+## Saved inputs
+
+Each new ranking carries `inputsSha256`; the matching `ewom/inputs/<sha256>.json.gz` in the private R2 bucket
+holds the monthly price summaries, split records, SEC values, accession numbers with acceptance times, bulk
+archive checksums, rule settings, feed, adjustment and retrieval times. It contains licensed price data: never
+add it to a workflow artifact or this public repository. Not retained: the SEC bulk archives and daily bars,
+and share class is not verified. Earlier rankings cannot be given this record.

@@ -8,7 +8,7 @@ import {buildCheap,buildMomentum,readQuality,readBeta,readMomentum,readStrongBut
 import {readEarnings,refreshEarnings} from "./momentum-earnings";
 import {ewomFor,listFromStore,readEwom,readEwomList} from "./ewom";
 import {readSince,refreshSince} from "./ewom-since";
-import {readTrack,refreshTrack} from "./ranked-track";
+import {readPublishedRecord,readTrack,refreshPublishedRecord,refreshTrack} from "./ranked-track";
 import {trackTotals} from "../../src/lib/market/ranked-track";
 import {readFundamentals,readPhaseChanges,refreshFundamentals} from "./fundamentals";
 import {attachIndustryRows,readIndustries,refreshIndustries} from "./industries";
@@ -54,6 +54,7 @@ const worker = {
   if(!builtMomentum)try{const result=await buildCheap(env,env.LISTINGS,now);if(result)console.info("cheap stocks",result);}catch(error){console.error("cheap stocks failed",error instanceof Error?error.message:"Unknown error");}
   try{const result=await refreshSince(env,env.LISTINGS,now);if(result)console.info("ranked since",result);}catch(error){console.error("ranked since failed",error instanceof Error?error.message:"Unknown error");}
   try{const result=await refreshTrack(env,env.LISTINGS,now);if(result)console.info("ranked track",result);}catch(error){console.error("ranked track failed",error instanceof Error?error.message:"Unknown error");}
+  try{const result=await refreshPublishedRecord(env,env.LISTINGS,now);if(result)console.info("ranked published record",result);}catch(error){console.error("ranked published record failed",error instanceof Error?error.message:"Unknown error");}
   try{await readEwomList(env.LISTINGS);}catch(error){console.error("ranked list warm failed",error instanceof Error?error.message:"Unknown error");}
   try{const file=await readMomentum(env.LISTINGS);if(file){const result=await refreshEarnings(env,env.LISTINGS,file.rows.map(r=>r.symbol),now);if(result?.updated)console.info("momentum earnings",result);}}catch(error){console.error("momentum earnings failed",error instanceof Error?error.message:"Unknown error");}
   try{
@@ -103,7 +104,7 @@ export class ListingsReader extends WorkerEntrypoint<Bindings>{
    if(!isSnapshotPhase(phase)||!session)return json({status:"unavailable"},400);
    try{const result=await readAlertSnapshot(this.env.LISTINGS,phase,session);return result?json(result):json({status:"unavailable"},503)}catch{return json({status:"unavailable"},503)}
   }
-  if(url.pathname==="/ranked/track"&&request.method==="GET"){try{const track=await readTrack(this.env.LISTINGS);return track?json({status:"ok",track,totals:trackTotals(track)}):json({status:"preparing"},503);}catch{return json({status:"unavailable"},503);}}
+  if(url.pathname==="/ranked/track"&&request.method==="GET"){try{const track=await readTrack(this.env.LISTINGS);return track?json({status:"ok",track,totals:trackTotals(track),published:await readPublishedRecord(this.env.LISTINGS)}):json({status:"preparing"},503);}catch{return json({status:"unavailable"},503);}}
   if(url.pathname==="/ewom/list"&&request.method==="GET"){
    try{const list=await readEwomList(this.env.LISTINGS);return list?json({status:"ok",...list}):json({status:"preparing"},503);}catch{return json({status:"preparing"},503);}
   }

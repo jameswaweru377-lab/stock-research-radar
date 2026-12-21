@@ -38,6 +38,16 @@ export function previousMarketSessionDate(now:Date):string|null{
 }
 
 
+/** First session whose 09:30 open is strictly after the instant; null when outside the published calendar. */
+export function firstSessionOpeningAfter(instant:Date):string|null{
+ let date=marketSessionDate(instant);
+ if(!date||Number(date.slice(0,4))<FIRST_YEAR)return null;
+ const p=Object.fromEntries(ny.formatToParts(instant).map(x=>[x.type,x.value]));
+ if(Number(p.hour)*60+Number(p.minute)>=570)date=addCalendarDays(date,1);
+ while(Number(date.slice(0,4))<=LAST_YEAR){if(isTradingDate(date))return date;date=addCalendarDays(date,1);}
+ return null;
+}
+
 export type MarketSessionState="pre-market"|"regular"|"after-hours"|"overnight"|"closed";
 function addCalendarDays(date:string,days:number):string{
  const value=new Date(date+"T12:00:00.000Z");
