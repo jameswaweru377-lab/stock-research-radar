@@ -19,6 +19,7 @@ const views=[["chart","Snowflake"],["breakdown","Breakdown"]] as const;
 type View=(typeof views)[number][0];
 type Profile=ReturnType<typeof portfolioSnowflake>;
 const pct=(v:number)=>new Intl.NumberFormat("en",{style:"percent",maximumFractionDigits:1}).format(v);
+const listHeading=(axis:string,count:number)=>(axis==="diversification"?"Holdings counted":"How each holding scored")+" ("+count+")";
 const labelScore=(value:number|null)=>value===null?"Unavailable":String(Math.round(value));
 
 const peerCheckLabels=[
@@ -62,12 +63,13 @@ function SnowflakeBreakdown({data}:{data:Profile}){
      <p className="d-note">{description}</p>
      {reading.score===null ?
       <p className="d-note">A score needs evidence for at least 60% of known recorded value.</p> :
-      <ul className={styles.drivers} aria-label={"Largest covered holdings for "+name}>
-       {reading.largest.map(item=><li key={item.label}>
-        <b>{item.label}</b><span>{pct(item.weight)} of known value</span>
+      <><p className={styles.listHead}>{listHeading(axis,reading.holdings.length)}</p>
+      <ul className={styles.drivers} aria-label={listHeading(axis,reading.holdings.length)+" for "+name}>
+       {reading.holdings.map(item=><li key={item.label}>
+        <b>{item.label}</b><span>{pct(item.weight)} of recorded value</span>
         {axis!=="diversification"&&<strong>{labelScore(item.score)}/100</strong>}
        </li>)}
-      </ul>}
+      </ul></>}
     </section>;
    })}
   </div>
@@ -164,9 +166,13 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
     </div>
     <h3>{title}</h3>
     <p className="d-note">{description}</p>
-    {reading.score===null?<p className="d-note">A score needs evidence for at least 60% of the known recorded value.</p>:<ul className={styles.drivers} aria-label="Largest covered holdings for this measure">
-     {reading.largest.map(item=><li key={item.label}><b>{item.label}</b><span>{pct(item.weight)} of known value</span>{id!=="diversification"&&<strong>{Math.round(item.score)}/100</strong>}</li>)}
-    </ul>}
+    {reading.score===null?<p className="d-note">A score needs evidence for at least 60% of the known recorded value.</p>:<>
+     <p className={styles.listHead}>{listHeading(id,reading.holdings.length)}</p>
+     <ul className={styles.drivers} aria-label={listHeading(id,reading.holdings.length)}>
+      {reading.holdings.map(item=><li key={item.label}><b>{item.label}</b><span>{pct(item.weight)} of recorded value</span>{id!=="diversification"&&<strong>{Math.round(item.score)}/100</strong>}</li>)}
+     </ul>
+     <p className="d-note">Each share is that holding’s part of everything you recorded, so together they make up the {pct(reading.coverage)} covered, not 100%.</p>
+    </>}
     {annualSources.length>0&&<details className={styles.gaps}>
      <summary>Annual filings used for growth</summary>
      <ul aria-label="SEC annual filings used">{annualSources.map(([symbol,filing])=><li key={symbol}>

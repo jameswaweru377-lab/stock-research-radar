@@ -28,3 +28,7 @@ A same-industry peer with a verified listing ID, an exact-session close and no w
 
 When the saved annual earnings were already not positive and the latest annual filing also gives no usable earnings per share, Value says the earnings are missing or not positive rather than suggesting a verification failure. A failed SEC read never counts as a loss. Pre-revenue companies have no annual revenue to report, so growth and profitability stay unavailable for them.
 
+
+### Holding list under each measure
+
+Each measure lists every covered holding (grouped by SEC filer), largest share of recorded value first, with its score. A share is that holding's part of all known recorded value, so the shares add up to the measure's covered percentage, not 100%.
