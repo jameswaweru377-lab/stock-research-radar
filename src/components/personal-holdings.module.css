@@ -147,7 +147,7 @@
 }
 .removalStatus:empty { display:none; }
 .removalDialog {
-  width:min(27rem,calc(100% - 2rem)); padding:1.25rem; border:1px solid var(--line);
+  box-sizing:border-box; width:min(27rem,calc(100% - 2rem)); padding:1.25rem; border:1px solid var(--line);
   border-radius:14px; background:var(--panel); color:var(--ink);
 }
 .removalDialog::backdrop { background:#0008; }
