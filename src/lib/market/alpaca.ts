@@ -1,5 +1,6 @@
 import { marketSessionDate, marketSessionOpen, marketSessionState, marketSessionTradingDate, previousMarketSessionDate } from "../studio/market-session";
-import { fetchWithoutRedirect } from "../fetch-without-redirect";
+import { AlpacaRateLimitError, fetchAlpacaMarketData } from "./alpaca-http";
+import {createCompletedCache} from "../server-completed-cache";
 
 export type AlpacaObservationSession = "regular" | "pre-market" | "after-hours" | "overnight" | "outside";
 export type AlpacaDataFeed = "iex" | "delayed_sip" | "overnight";
@@ -172,25 +173,56 @@ export function tradedThisSession(quote: AlpacaQuote | undefined, now: Date): bo
     marketSessionDate(new Date(quote.previousCloseAsOf)) === previousMarketSessionDate(now);
 }
 
-async function fetchSnapshots(symbols: string[], feed: AlpacaDataFeed, key: string, secret: string): Promise<Record<string, AlpacaQuote>> {
-  const url = new URL("https://data.alpaca.markets/v2/stocks/snapshots");
-  url.searchParams.set("symbols", symbols.join(","));
-  url.searchParams.set("feed", feed);
-  url.searchParams.set("currency", "USD");
-  const response = await fetchWithoutRedirect(url, {
-    headers: { "APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret, Accept: "application/json" },
-    cache: "no-store", signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok) throw new Error(response.status === 401 || response.status === 403
-    ? "Alpaca rejected the "+feed+" market-data feed or account entitlement."
-    : "Alpaca market-data request failed (" + response.status + ").");
-  const payload: unknown = await response.json();
-  if (!record(payload)) throw new Error("Invalid Alpaca snapshot response.");
-  return normalizeAlpacaSnapshots(payload,new Date(),feed);
+// Reuse only completed, validated observations for two seconds. A large internal
+// batch and a detail-card read may overlap; feed, account and session never mix.
+const snapshotCacheMs=2000;
+function newSnapshotScope(key:string,secret:string,session:string){
+ return {key,secret,session,fetcher:fetch,cache:createCompletedCache<string,AlpacaQuote>(360)};
+}
+let snapshotScope:ReturnType<typeof newSnapshotScope>|undefined;
+function snapshotCache(key:string,secret:string,now:Date){
+ const session=marketSessionDate(now)+":"+marketSessionState(now);
+ if(!snapshotScope||snapshotScope.key!==key||snapshotScope.secret!==secret||
+    snapshotScope.session!==session||snapshotScope.fetcher!==fetch) snapshotScope=newSnapshotScope(key,secret,session);
+ return snapshotScope.cache;
 }
 
-export async function getAlpacaSnapshots(symbols: string[], requestedFeed?: "iex" | "delayed_sip"): Promise<Record<string, AlpacaQuote>> {
-  return (await readAlpacaSnapshots(symbols, requestedFeed)).quotes;
+async function fetchSnapshots(symbols: string[], feed: AlpacaDataFeed, key: string, secret: string, forceProvider=false): Promise<Record<string, AlpacaQuote>> {
+  const now=new Date(),cache=snapshotCache(key,secret,now),quotes:Record<string,AlpacaQuote>={};
+  const missing=symbols.filter(symbol=>{
+    const hit=forceProvider?undefined:cache.get(feed+":"+symbol,now.valueOf())?.value;
+    if(!hit||Date.parse(hit.marketEvidence?.retrievedAt??"")>now.valueOf())return true;
+    quotes[symbol]=hit;
+    return false;
+  });
+  if(!missing.length)return quotes;
+  const url = new URL("https://data.alpaca.markets/v2/stocks/snapshots");
+  url.searchParams.set("symbols", missing.join(","));
+  url.searchParams.set("feed", feed);
+  url.searchParams.set("currency", "USD");
+  const response = await fetchAlpacaMarketData(url, {
+    headers: { "APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret, Accept: "application/json" },
+    cache: "no-store", signal: AbortSignal.timeout(8000),
+  },key);
+  if (!response.ok) {
+    await response.body?.cancel().catch(()=>{});
+    throw new Error(response.status === 401 || response.status === 403
+      ? "Alpaca rejected the "+feed+" market-data feed or account entitlement."
+      : "Alpaca market-data request failed (" + response.status + ").");
+  }
+  const payload: unknown = await response.json(),retrievedAt=new Date();
+  if (!record(payload)) throw new Error("Invalid Alpaca snapshot response.");
+  const found=normalizeAlpacaSnapshots(payload,retrievedAt,feed);
+  for(const symbol of missing){
+    if(!Object.hasOwn(found,symbol))continue;
+    quotes[symbol]=found[symbol];
+    cache.set(feed+":"+symbol,found[symbol],snapshotCacheMs,retrievedAt.valueOf());
+  }
+  return quotes;
+}
+
+export async function getAlpacaSnapshots(symbols: string[], requestedFeed?: "iex" | "delayed_sip", options?:{forceProvider?:boolean}): Promise<Record<string, AlpacaQuote>> {
+  return (await readAlpacaSnapshots(symbols, requestedFeed,options)).quotes;
 }
 
 /** The server-owned Strong list gets one IEX batch and at most one SIP fallback.
@@ -206,7 +238,7 @@ export async function getAlpacaRegularSnapshotBatch(symbols: string[]): Promise<
   const safeFetch=async(list:string[],feed:"iex"|"delayed_sip")=>{
     try{return await fetchSnapshots(list,feed,key,secret);}
     catch(error){
-      if(error instanceof Error&&/redirect|\(429\)/i.test(error.message))throw error;
+      if(error instanceof AlpacaRateLimitError||error instanceof Error&&/redirect|\(429\)/i.test(error.message))throw error;
       return {} as Record<string,AlpacaQuote>;
     }
   };
@@ -220,7 +252,7 @@ export async function getAlpacaRegularSnapshotBatch(symbols: string[]): Promise<
 }
 
 /** Quotes plus whether the live IEX request failed during regular hours (after one retry), so a page can ask again soon. */
-export async function readAlpacaSnapshots(symbols: string[], requestedFeed?: "iex" | "delayed_sip"): Promise<{ quotes: Record<string, AlpacaQuote>; liveFeedFailed: boolean }> {
+export async function readAlpacaSnapshots(symbols: string[], requestedFeed?: "iex" | "delayed_sip", options?:{forceProvider?:boolean}): Promise<{ quotes: Record<string, AlpacaQuote>; liveFeedFailed: boolean }> {
   const requested = parseMarketSymbols(symbols.join(","));
   if (!requested || requested.length !== new Set(symbols).size || symbols.some(symbol => !symbolPattern.test(symbol))) throw new Error("Invalid market data symbol batch.");
   const key = process.env.ALPACA_API_KEY;
@@ -236,12 +268,13 @@ export async function readAlpacaSnapshots(symbols: string[], requestedFeed?: "ie
       let found:Record<string,AlpacaQuote>;
       if(state==="regular"&&!requestedFeed){
         // One quick retry: a single failed live request would otherwise put every stock on the delayed price.
-        try{found=await fetchSnapshots(remaining,feed,key,secret);}
+        try{found=await fetchSnapshots(remaining,feed,key,secret,options?.forceProvider);}
         catch(error){
           if(error instanceof Error&&error.message.toLowerCase().includes("redirect"))throw error;
-          try{found=await fetchSnapshots(remaining,feed,key,secret);}catch(again){liveFeedFailed=true;throw again;}
+          if(error instanceof AlpacaRateLimitError){liveFeedFailed=true;throw error;}
+          try{found=await fetchSnapshots(remaining,feed,key,secret,options?.forceProvider);}catch(again){liveFeedFailed=true;throw again;}
         }
-      }else found=await fetchSnapshots(remaining,feed,key,secret);
+      }else found=await fetchSnapshots(remaining,feed,key,secret,options?.forceProvider);
       for(const [symbol,quote] of Object.entries(found))if(remaining.includes(symbol))quotes[symbol]=quote;
       remaining=remaining.filter(symbol=>!Object.hasOwn(quotes,symbol));
     }catch(error){
@@ -254,7 +287,7 @@ export async function readAlpacaSnapshots(symbols: string[], requestedFeed?: "ie
   const now=new Date(),behind=state==="regular"&&!requestedFeed?requested.filter(symbol=>!tradedThisSession(quotes[symbol],now)):[];
   if(behind.length){
     try{
-      const found=await fetchSnapshots(behind,"delayed_sip",key,secret);
+      const found=await fetchSnapshots(behind,"delayed_sip",key,secret,options?.forceProvider);
       for(const symbol of behind){const quote=found[symbol];if(quote&&(!quotes[symbol]||tradedThisSession(quote,new Date())))quotes[symbol]=quote;}
     }catch(error){
       lastError=error instanceof Error?error:new Error("Alpaca market-data request failed.");
