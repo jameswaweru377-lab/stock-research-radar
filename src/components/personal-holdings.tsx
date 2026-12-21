@@ -8,7 +8,8 @@ import {useEffect, useRef, useState, useSyncExternalStore, type FormEvent} from 
 import {applyAppChanges, applyShareCorrections, date, estimateSnapshotChange, estimateStartingCents, maxImportLength, parseRows, putSnapshot, readHistory, toDraft, withTotals, type Holding, type Snapshot} from "@/lib/personal-holdings";
 import styles from "./personal-holdings.module.css";
 import {exactHoldingTicker,portfolioMarketDay,type PortfolioMarketDay} from "@/lib/portfolio-delayed";
-import {usePortfolioDelayedReading} from "./portfolio-delayed-prices";
+import {usePortfolioDelayedReading,type PortfolioDelayedReading} from "./portfolio-delayed-prices";
+import {summarizeHoldingMarket} from "@/lib/portfolio-holdings-market";
 import {PortfolioSnowflake} from "./portfolio-snowflake";
 
 const updateEvent = "radar-holdings-saved";
@@ -38,7 +39,33 @@ function Estimate({rows, compact=false}: {rows:readonly Holding[]; compact?:bool
   </div>;
 }
 
-function GroupedHoldings({rows,scroll=false,marketDay}: {rows: readonly Holding[]; scroll?:boolean; marketDay?:PortfolioMarketDay|null}) {
+function MarketEstimate({rows,reading,scope}: {rows:readonly Holding[]; reading:PortfolioDelayedReading; scope:string}) {
+  const {money}=usePortfolioCurrency();
+  const m=summarizeHoldingMarket(rows,reading.marks,reading.now);
+  const tone=m.dailyRate===null || m.dailyRate===0 ? undefined : m.dailyRate>0 ? "up" : "down";
+  return <div className={styles.marketEstimate} role="group" aria-label={scope+" delayed market estimate"}>
+    <span className={styles.eyebrow}>Delayed market estimate</span>
+    {m.marketCents===null ? <p className="d-note">No current quote for these saved positions.</p> : <>
+      <div className={styles.estimate}>
+        <b>{money(m.marketCents)}</b><span className="d-note">{m.priced} of {m.positions} positions priced</span>
+      </div>
+      {m.asOf && <p className="d-note">Oldest quote: <time dateTime={m.asOf}>{m.asOf.slice(11,16)} UTC</time></p>}
+    </>}
+    <div className={styles.estimate}>
+      <span className="d-note">Today’s change</span>
+      {m.dailyRate===null || m.dailyCents===null ? <span className="d-note">Unavailable</span> : <>
+        <b className={styles.change} data-tone={tone}>{appPercent.format(m.dailyRate)}</b>
+        <span className={styles.change} data-tone={tone}>{money(m.dailyCents,true)}</span>
+        <span className="d-note">{m.compared} of {m.positions} positions compared</span>
+      </>}
+    </div>
+    {tone && m.dailyRate!==null && <div className={styles.marketTrack} aria-hidden="true">
+      <i className={styles.change} data-tone={tone} style={{width:Math.min(50,500*Math.abs(m.dailyRate))+"%"}}/>
+    </div>}
+  </div>;
+}
+
+function GroupedHoldings({rows,scroll=false,marketDay,reading}: {rows: readonly Holding[]; scroll?:boolean; marketDay?:PortfolioMarketDay|null; reading?:PortfolioDelayedReading}) {
   const {money} = usePortfolioCurrency();
   const groups = new Map<string, Holding[]>();
   for (const row of rows) {
@@ -50,6 +77,7 @@ function GroupedHoldings({rows,scroll=false,marketDay}: {rows: readonly Holding[
     return <section key={group[0].account}>
       <h3>{group[0].account}</h3>
       <p className="d-note">{totals.total === null ? money(totals.known) + " known · " + totals.missing + " missing" : money(totals.total)}</p>
+      {reading && <MarketEstimate rows={group} reading={reading} scope={group[0].account}/>}
       <div className={scroll ? styles.tableScroll : undefined} role={scroll ? "region" : undefined} aria-label={scroll ? group[0].account + " holdings" : undefined} tabIndex={scroll ? 0 : undefined}>
       <table className={styles.table}>
         <thead><tr><th scope="col">Holding</th>{marketDay!==undefined&&<th scope="col">Daily change</th>}<th scope="col">Shares</th><th scope="col">Overall change</th><th scope="col" aria-label="Estimated bought value"><abbr title="Estimated bought value">B. value</abbr></th><th scope="col" aria-label="Current recorded value"><abbr title="Current recorded value">C. value</abbr></th></tr></thead>
@@ -261,6 +289,10 @@ function PersonalHoldingsView({scope}: {scope:string}) {
             {latest && totals && <p className="d-note">{totals.missing ? "Known position value · " : "Position value · "} <time dateTime={latest.day}>{latest.day}</time> · {latest.rows.length} positions</p>}
             {latest && <Estimate rows={latest.rows}/>}
           </div>
+          {latest && <>
+            <MarketEstimate rows={latest.rows} reading={delayed.result} scope="Combined holdings"/>
+            <p className="d-note">Alpaca SIP regular-session quotes, delayed at least 15 minutes. Estimates use saved shares and only qualifying quotes. Today’s change compares those positions with their prior close, in the displayed currency at the same FX rate. No adjustment for trades, cash or corporate actions.</p>
+          </>}
           <History history={history}/>
           <p className="d-note">Excludes account cash. Changes in value can include new purchases; this is not a profit chart.</p>
           {currency === "KES" && <p className="d-note">{rate ? <>USD snapshots translated at the same displayed rate of {rate.rate} KES per USD. FX as of <time dateTime={rate.updatedAt}>{rate.updatedAt.slice(0,10)}</time>.</> : "KES conversion is unavailable. Your recorded USD values are unchanged."}</p>}
@@ -272,7 +304,7 @@ function PersonalHoldingsView({scope}: {scope:string}) {
       {latest && <section className={"d-block " + styles.card}>
         <div className={styles.sectionHead}><span className={styles.eyebrow}>Latest snapshot · <time dateTime={latest.day}>{latest.day}</time></span><h2 className="d-h2">What you hold</h2></div>
         <p className="d-note">{marketDay?<>{marketDay.kind==="live"?"Daily change · 15-minute delay":"Daily change · last completed session"} · <time dateTime={marketDay.session}>{marketDay.session}</time></>:"Daily change unavailable."}</p>
-        <GroupedHoldings rows={latest.rows} marketDay={marketDay} scroll/>
+        <GroupedHoldings rows={latest.rows} marketDay={marketDay} reading={delayed.result} scroll/>
         <details className={styles.changesEditor}>
           <summary>Correct saved share counts</summary>
           <form className={styles.form} onSubmit={saveShares}>

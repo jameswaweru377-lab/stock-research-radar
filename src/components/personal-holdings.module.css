@@ -98,3 +98,10 @@
 .groups .holdingMark { display:grid; }
 .groups abbr { text-decoration:none; }
 .tableScroll { overscroll-behavior-inline:auto; }
+
+.marketEstimate { margin-block:.65rem; padding:.7rem .8rem; border:1px solid var(--line); border-radius:11px; background:var(--panel); }
+.marketEstimate > .estimate { margin-top:.25rem; }
+.marketEstimate p { margin:.2rem 0; }
+.marketTrack { position:relative; block-size:5px; margin-block-start:.45rem; background:var(--line); border-radius:4px; }
+.marketTrack i { position:absolute; block-size:100%; inset-inline-start:50%; border-radius:inherit; background:currentColor; }
+.marketTrack i[data-tone="down"] { inset-inline-start:auto; inset-inline-end:50%; }

@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { summarizeHoldingMarket } from "./portfolio-holdings-market";
+import type { Holding } from "./personal-holdings";
+import type { DelayedPortfolioMark } from "./portfolio-delayed";
+
+const now = Date.parse("2026-12-21T14:52:00Z");
+const asOf = "2026-12-21T14:34:00Z";
+const holding = (account: string, label: string, shares: string | null, valueCents = 1): Holding =>
+  ({ account, label, shares, valueCents });
+
+describe("holdings market estimates", () => {
+  it("recomputes combined and account estimates from the same positions on each refresh", () => {
+    const rows = [holding("Demo A", "FICT", ".5"), holding("Demo B", "FICT", "2")];
+    const marks = { FICT: { price: 12, previousClose: 10, asOf } };
+    const before = summarizeHoldingMarket(rows, marks, now);
+    expect(before).toMatchObject({ marketCents: 3000, dailyCents: 500, dailyRate: .2, priced: 2, compared: 2, positions: 2 });
+    expect(summarizeHoldingMarket(rows.slice(0, 1), marks, now)).toMatchObject({ marketCents: 600, dailyCents: 100 });
+    expect(summarizeHoldingMarket(rows.slice(1), marks, now)).toMatchObject({ marketCents: 2400, dailyCents: 400 });
+    expect(summarizeHoldingMarket(rows, { FICT: { ...marks.FICT, price: 11 } }, now))
+      .toMatchObject({ marketCents: 2750, dailyCents: 250, dailyRate: .1 });
+    expect(rows.map(r => r.valueCents)).toEqual([1, 1]);
+  });
+
+  it("keeps missing quantities, stale trades and missing comparison closes out of the respective coverage", () => {
+    const rows = [holding("Demo", "FICT", "2"), holding("Demo", "ZZZA", null),
+      holding("Demo", "ZZZB", "4"), holding("Demo", "ZZZC", "1"), holding("Demo", "Unverified", "3")];
+    const marks: Record<string, DelayedPortfolioMark> = {
+      FICT: { price: 12, previousClose: 10, asOf }, ZZZA: { price: 100, previousClose: 90, asOf },
+      ZZZB: { price: 3, previousClose: 2, asOf: "2026-12-18T20:00:00Z" },
+      ZZZC: { price: 5, asOf }
+    };
+    expect(summarizeHoldingMarket(rows, marks, now))
+      .toMatchObject({ marketCents: 2900, dailyCents: 400, dailyRate: .2, priced: 2, compared: 1, positions: 5, asOf });
+  });
+
+  it("does not treat an unavailable price as a zero or reuse a previous session after close", () => {
+    expect(summarizeHoldingMarket([holding("Demo", "FICT", "1")],
+      { FICT: { price: 12, previousClose: 10, asOf } }, Date.parse("2026-12-22T02:00:00Z")))
+      .toMatchObject({ marketCents: null, dailyCents: null, dailyRate: null, priced: 0, compared: 0, positions: 1, asOf: null });
+  });
+});
