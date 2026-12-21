@@ -4,6 +4,9 @@ import type {SecCompanyFactsPayload,SecObservation,SecSubmissionPayload} from ".
 const dayMs=86_400_000;
 const tags=["RevenueFromContractWithCustomerExcludingAssessedTax","Revenues","SalesRevenueNet"] as const;
 const annualForms=new Set(["10-K","10-K/A"]);
+// Balance-sheet ratios are unit-free, so a foreign private issuer's annual report (20-F) can supply them too.
+// Value keeps 10-K only: a 20-F price is often per depositary share, not per ordinary share.
+const balanceForms=new Set([...annualForms,"20-F","20-F/A"]);
 const dateMs=(day:string|undefined)=>{
  if(!day||!/^\d{4}-\d{2}-\d{2}$/.test(day))return NaN;
  const at=Date.parse(day+"T00:00:00Z");
@@ -17,7 +20,7 @@ function uniquePeriod(rows:SecObservation[]):SecObservation|null{
  return first&&rows.every(row=>row.start===first.start&&row.end===first.end&&row.val===first.val)?first:null;
 }
 
-function verifiedAnnualReports(facts:SecCompanyFactsPayload,submissions:SecSubmissionPayload,cik:string,symbol:string,now:number){
+function verifiedAnnualReports(facts:SecCompanyFactsPayload,submissions:SecSubmissionPayload,cik:string,symbol:string,now:number,forms:ReadonlySet<string>=annualForms){
  if(!/^\d{10}$/.test(cik)||cik==="0000000000"||normalizeCik(facts.cik)!==cik||normalizeCik(submissions.cik)!==cik||
   !Array.isArray(submissions.tickers)||!submissions.tickers.includes(symbol))return [];
  const recent=submissions.filings?.recent;
@@ -25,7 +28,7 @@ function verifiedAnnualReports(facts:SecCompanyFactsPayload,submissions:SecSubmi
   const form=recent?.form?.[i]??"",accepted=recent?.acceptanceDateTime?.[i]??"",at=Date.parse(accepted);
   const filed=recent?.filingDate?.[i]??"",end=recent?.reportDate?.[i]??"",doc=recent?.primaryDocument?.[i]??"";
   const age=(now-dateMs(end))/dayMs;
-  return annualForms.has(form)&&/^\d{10}-\d{2}-\d{6}$/.test(accession)&&/^[a-z0-9][a-z0-9_.-]*\.html?$/i.test(doc)&&
+  return forms.has(form)&&/^\d{10}-\d{2}-\d{6}$/.test(accession)&&/^[a-z0-9][a-z0-9_.-]*\.html?$/i.test(doc)&&
    /Z$/.test(accepted)&&Number.isFinite(at)&&at<=now&&dateMs(filed)<=now&&dateMs(filed)>=dateMs(end)&&age>=0&&age<=500
    ?[{accession,form,at,filed,end,doc}]:[];
  }).sort((a,b)=>b.end.localeCompare(a.end)||b.at-a.at);
@@ -127,24 +130,33 @@ export type AnnualFilingHealth={liabilitiesToAssets:number;currentRatio:number;b
  /** Set when total liabilities were not reported and come from total liabilities and equity less total equity. */
  liabilitiesDerived?:boolean};
 
-/** Balance-sheet totals at the latest verified annual filing's period end, all from that one accession. */
+/** Balance-sheet totals at the latest verified annual filing's period end, all from that one accession and one currency.
+ * US GAAP first, then IFRS for foreign filers. Banks, insurers and filers without a verified industry are withheld. */
 export function annualFilingHealth(facts:SecCompanyFactsPayload,submissions:SecSubmissionPayload,cik:string,symbol:string,now:number):AnnualFilingHealth|null{
- const reports=verifiedAnnualReports(facts,submissions,cik,symbol,now);
+ const sic=typeof submissions.sic==="string"&&/^\d{4}$/.test(submissions.sic)?Number(submissions.sic):null;
+ if(sic===null||(sic>=6000&&sic<=6799))return null;
+ const reports=verifiedAnnualReports(facts,submissions,cik,symbol,now,balanceForms);
  const latestEnd=reports[0]?.end;
- const gaap=facts.facts?.["us-gaap"];
  for(const report of reports){
   if(report.end!==latestEnd)break;
-  const at=(tag:string)=>{
-   const raw=gaap?.[tag]?.units?.USD;
-   return Array.isArray(raw)?uniquePeriod(raw.filter(row=>row.accn===report.accession&&row.form===report.form&&row.filed===report.filed&&
-    row.end===report.end&&row.start===undefined&&Number.isFinite(row.val))):null;
+  for(const [taxonomy,names] of [["us-gaap",{assets:"Assets",liabilities:"Liabilities",current:"AssetsCurrent",currentLiabilities:"LiabilitiesCurrent"}],
+   ["ifrs-full",{assets:"Assets",liabilities:"Liabilities",current:"CurrentAssets",currentLiabilities:"CurrentLiabilities"}]] as const){
+  const taxonomyFacts=facts.facts?.[taxonomy];
+  const rows=(tag:string,unit:string)=>{
+   const raw=taxonomyFacts?.[tag]?.units?.[unit];
+   return Array.isArray(raw)?raw.filter(row=>row.accn===report.accession&&row.form===report.form&&row.filed===report.filed&&
+    row.end===report.end&&row.start===undefined&&Number.isFinite(row.val)):[];
   };
-  const assets=at("Assets"),reported=at("Liabilities"),currentAssets=at("AssetsCurrent"),currentLiabilities=at("LiabilitiesCurrent");
+  // Every figure must use the currency the total assets were filed in.
+  const unit=Object.keys(taxonomyFacts?.[names.assets]?.units??{}).find(u=>rows(names.assets,u).length>0);
+  if(!unit)continue;
+  const at=(tag:string)=>uniquePeriod(rows(tag,unit));
+  const assets=at(names.assets),reported=at(names.liabilities),currentAssets=at(names.current),currentLiabilities=at(names.currentLiabilities);
   // Some filers report no total-liabilities line. Then use the balance-sheet identity from the same filing: total liabilities
   // and equity less total equity. Only when that total matches total assets, equity includes any minority interest, and no
   // redeemable (temporary) equity sits between the two, so nothing is assumed. Missing totals are never set to zero.
   let liabilities=reported?.val??null,derived=false;
-  if(!reported&&assets){
+  if(!reported&&assets&&taxonomy==="us-gaap"){
    const total=at("LiabilitiesAndStockholdersEquity"),withMinority=at("StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest");
    const equity=withMinority??(at("MinorityInterest")?null:at("StockholdersEquity"));
    const temporary=["TemporaryEquityCarryingAmountAttributableToParent","TemporaryEquityCarryingAmountIncludingPortionAttributableToNoncontrollingInterest","RedeemableNoncontrollingInterestEquityCarryingAmount"].some(tag=>at(tag)!==null);
@@ -153,6 +165,7 @@ export function annualFilingHealth(facts:SecCompanyFactsPayload,submissions:SecS
   if(!assets||liabilities===null||!currentAssets||!currentLiabilities||assets.val<=0||liabilities<0||liabilities>assets.val&&derived||currentAssets.val<0||currentLiabilities.val<=0)continue;
   return {liabilitiesToAssets:liabilities/assets.val,currentRatio:currentAssets.val/currentLiabilities.val,balanceDate:report.end,filed:report.filed,...(derived?{liabilitiesDerived:true}:{}),
    sourceUrl:"https://www.sec.gov/Archives/edgar/data/"+String(Number(cik))+"/"+report.accession.replaceAll("-","")+"/"+report.doc};
+  }
  }
  return null;
 }

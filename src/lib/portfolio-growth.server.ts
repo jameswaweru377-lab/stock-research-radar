@@ -9,7 +9,11 @@ const maxPerMeasure=4;
 const missingGrowth=(reason:SnowflakeReason|undefined)=>reason==="sales-missing"||reason==="prior-sales-missing";
 const missingProfit=(reason:SnowflakeReason|undefined)=>reason==="sales-missing"||reason==="profit-missing"||reason==="cash-flow-missing";
 // Only a missing balance-sheet figure in a comparable industry. Banks, insurers and unverified industries stay withheld.
-const missingHealth=(reason:SnowflakeReason|undefined)=>reason==="balance-missing"||reason==="liquidity-missing";
+// A filer missing from the calendar-year frames entirely (often a 20-F or IFRS filer) can still have a usable annual balance sheet;
+// the filing reader itself withholds financial and unverified industries.
+const missingHealth=(reason:SnowflakeReason|undefined)=>reason==="balance-missing"||reason==="liquidity-missing"||reason==="fact-row-missing";
+// Saved results make repeat checks cheap; holdings with no usable filing still use a slot, so health gets a little more room.
+const maxHealth=6;
 
 /** Use one bounded SEC batch, and never send or consume portfolio weights. */
 export async function enrichSnowflakeAnnual(evidence:SnowflakeEvidence,symbols:readonly string[],load:LoadEvidence=getSecAnnualFilingEvidence):Promise<SnowflakeEvidence>{
@@ -31,7 +35,7 @@ export async function enrichSnowflakeAnnual(evidence:SnowflakeEvidence,symbols:r
   if(row.profitability===null&&profitability.size<maxPerMeasure&&!seenProfit.has(row.issuer)&&missingProfit(reason.profitability)){
    profitability.set(symbol,row.issuer);seenProfit.add(row.issuer);
   }
-  if(row.health===null&&health.size<maxPerMeasure&&!seenHealth.has(row.issuer)&&missingHealth(reason.health)){
+  if(row.health===null&&health.size<maxHealth&&!seenHealth.has(row.issuer)&&missingHealth(reason.health)){
    health.set(symbol,row.issuer);seenHealth.add(row.issuer);
   }
  }
