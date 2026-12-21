@@ -175,7 +175,7 @@ export function PersonalHoldings({scope}: {scope:string}) {
 }
 
 function PersonalHoldingsView({scope}: {scope:string}) {
-  const {currency,rate,money,select} = usePortfolioCurrency();
+  const {currency,rate,select} = usePortfolioCurrency();
   const storageKey = "radar:personal-holdings:v1:" + scope;
   const [day,setDay] = useState("");
   const [draft,setDraft] = useState("");
@@ -311,7 +311,7 @@ function PersonalHoldingsView({scope}: {scope:string}) {
         <section className={"d-block " + styles.card + " " + styles.chartCard} aria-label="Portfolio market value">
           {latest ? <MarketEstimate rows={latest.rows} reading={delayed.result} scope="Combined holdings" variant="headline"/> :
             <h2 className="d-h2">No holdings yet</h2>}
-          {latest && <p className="d-note">Alpaca SIP regular-session quotes are at least 15 minutes delayed. Positions without a qualifying quote are excluded, not counted as zero. Today's change compares the same positions with their prior close. Estimated change since purchase uses inferred buy values, not verified cost basis. Subtotals may differ by rounding. Cash is excluded.</p>}
+          {latest && <p className="d-note">Alpaca SIP regular-session quotes are at least 15 minutes delayed. Positions without a qualifying quote are excluded, not counted as zero. Today’s change compares the same positions with their prior close. Estimated change since purchase uses inferred buy values, not verified cost basis. Subtotals may differ by rounding. Cash is excluded.</p>}
           {currency==="KES" && <p className="d-note">{rate ? <>Displayed at {rate.rate} KES per USD. FX as of <time dateTime={rate.updatedAt}>{rate.updatedAt.slice(0,10)}</time>.</> : "KES conversion is unavailable."}</p>}
         </section>
         <AccountMix rows={latest?.rows ?? []} reading={delayed.result}/>
