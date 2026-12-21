@@ -1,7 +1,7 @@
 import {expect,it,vi} from "vitest";
 
 const syms=Array.from({length:45},(_,i)=>"S"+String(i).padStart(2,"0"));
-const full=()=>({asof:"2026-11-30",generatedAt:"2026-12-10T08:00:00+00:00",code:"abc1234",generatedAt:"2026-12-10T08:00:00+00:00",code:"abc1234",order:syms.slice(),selectedTop:syms.slice(0,20) as string[]|undefined,
+const full=()=>({asof:"2026-11-30",generatedAt:"2026-12-10T08:00:00+00:00",code:"abc1234",order:syms.slice(),selectedTop:syms.slice(0,20) as string[]|undefined,
  rows:Object.fromEntries(syms.map((s,i)=>[s,{score:100-i,industryKey:s as string|null}]))});
 let ewom=full();
 vi.mock("./ewom",async importOriginal=>({...await importOriginal<typeof import("./ewom")>(),readEwom:vi.fn(async()=>ewom)}));
