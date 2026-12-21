@@ -1,3 +1,4 @@
+import {readBoundedJsonBody} from '../bounded-json';
 import {fetchWithoutRedirect} from '../fetch-without-redirect';
 import {createHash} from 'node:crypto';
 import {reserveFreeProvider} from './free-provider-quota';
@@ -44,19 +45,11 @@ function endpoint(category:FinnhubCategory,symbol:string,now:Date):URL {
  return url;
 }
 async function readBoundedJson(response:Response):Promise<unknown>{
- const max=1_000_000;
- if(!response.ok||!response.body||!response.headers.get('content-type')?.toLowerCase().includes('application/json')||Number(response.headers.get('content-length'))>max)throw Error('Provider payload unavailable');
- const reader=response.body.getReader();
- const decoder=new TextDecoder();let bytes=0;let result='';
- try{
-  while(true){
-   const next=await reader.read();if(next.done)break;
-   bytes+=next.value.length;
-   if(bytes>max){await reader.cancel();throw Error('Provider payload exceeds limit')}
-   result+=decoder.decode(next.value,{stream:true});
-  }
-  return JSON.parse(result+decoder.decode());
- }finally{reader.releaseLock()}
+ if(!response.ok||!response.headers.get('content-type')?.toLowerCase().includes('application/json')){
+  await response.body?.cancel().catch(()=>{});
+  throw Error('Provider payload unavailable');
+ }
+ return readBoundedJsonBody(response,1_000_000);
 }
 /** Exactly one documented request per permit; no key in URLs, no redirects/retries or persistent data cache. */
 export async function fetchFinnhubCategory(category:FinnhubCategory,symbol:string,{env=process.env,fetcher=fetch,reserve=reserveFreeProvider,now,clock=now?()=>now:()=>new Date()}:ProviderDeps={}):Promise<FinnhubEvidence>{
@@ -69,8 +62,8 @@ export async function fetchFinnhubCategory(category:FinnhubCategory,symbol:strin
  const usage:UsageDelta={requests:1,errors:1};
  try {
   const response=await fetchWithoutRedirect(endpoint(category,symbol,started),{headers:{Accept:'application/json','X-Finnhub-Token':key},cache:'no-store',signal:AbortSignal.timeout(8000)},fetcher);
-  if(response.status===401||response.status===403)return unavailable(category,'denied',clock());
-  if(response.status===429){usage.rateLimited=1;return unavailable(category,'quota',clock());}
+  if(response.status===401||response.status===403){await response.body?.cancel().catch(()=>{});return unavailable(category,'denied',clock());}
+  if(response.status===429){usage.rateLimited=1;await response.body?.cancel().catch(()=>{});return unavailable(category,'quota',clock());}
   const payload=await readBoundedJson(response);
   const completed=clock();
   const normalized=normalizeFinnhub(category,payload,symbol,completed);

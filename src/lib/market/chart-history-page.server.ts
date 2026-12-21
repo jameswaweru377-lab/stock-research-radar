@@ -1,3 +1,4 @@
+import {BoundedJsonSizeError,readBoundedJsonBody} from "../bounded-json";
 import {unstable_cache} from "next/cache";
 import {fetchWithoutRedirect} from "../fetch-without-redirect";
 import {parseBars} from "./chart-intervals";
@@ -10,10 +11,14 @@ export class ChartHistoryError extends Error {
 }
 /** Bound decoded response bytes as well as the provider's row count. */
 export async function boundedChartJson(response:Response,maxBytes=1_000_000){
- if(!response.body||Number(response.headers.get("content-length"))>maxBytes){await response.body?.cancel();throw new ChartHistoryError("Oversized chart history response.",502);}
- const reader=response.body.getReader(),decoder=new TextDecoder();let size=0,text="";
- try{for(;;){const item=await reader.read();if(item.done)break;size+=item.value.byteLength;if(size>maxBytes){await reader.cancel();throw new ChartHistoryError("Oversized chart history response.",502);}text+=decoder.decode(item.value,{stream:true});}return JSON.parse(text+decoder.decode());}
- finally{reader.releaseLock();}
+ let raw:unknown;
+ try{raw=await readBoundedJsonBody(response,maxBytes);}
+ catch(error){
+  if(error instanceof BoundedJsonSizeError)throw new ChartHistoryError("Oversized chart history response.",502);
+  throw error;
+ }
+ if(!raw||typeof raw!=="object"||Array.isArray(raw))throw new ChartHistoryError("Invalid chart history response.",502);
+ return raw as Record<string,unknown>;
 }
 export async function fetchHistoryPage(symbol:string,interval:string,adjustment:string,before:string,fetcher:typeof fetch=fetch,now=Date.now()):Promise<ChartHistoryPage>{
  const bounds=historyPageBounds(symbol,interval,before,now);
