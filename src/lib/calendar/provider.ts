@@ -86,7 +86,15 @@ export async function fetchFinnhubEarnings(env: Env, fetcher: Fetcher, now: Date
     for (let from = start; from <= end; from += 7 * day) slices.push([dayString(from), dayString(Math.min(end, from + 6 * day))]);
     const all: unknown[] = []; let failed = 0, succeeded = 0, attempted = 0, quotaBlocked = false;
     const queue = [...slices], deadline=Date.now()+10_000;
-    while(queue.length && attempted<18 && !quotaBlocked && Date.now()<deadline){
+    const transient: [string,string][]=[];
+    let recoveryAttempted=false;
+    while(attempted<18 && !quotaBlocked && Date.now()<deadline){
+      if(!queue.length){
+        // Recover one isolated transient failure only, within the existing request/deadline budget.
+        // Do not repeat a whole calendar fetch or retry quota, authorization or validation failures.
+        if(recoveryAttempted||!succeeded||failed!==1||transient.length!==1)break;
+        recoveryAttempted=true;failed--;queue.push(transient[0]);
+      }
       const batch=queue.splice(0,Math.min(3,18-attempted));
       attempted+=batch.length;
       await Promise.all(batch.map(async ([from,to])=>{
@@ -97,9 +105,12 @@ export async function fetchFinnhubEarnings(env: Env, fetcher: Fetcher, now: Date
           if(remaining<=0){failed++;return;}
           const url = new URL("https://finnhub.io/api/v1/calendar/earnings");
           url.searchParams.set("from", from); url.searchParams.set("to", to); url.searchParams.set("international", "false");
-          const response = await fetcher(url.toString(), { headers: { Accept: "application/json", "X-Finnhub-Token": key }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(Math.min(8_000,remaining)) });
+          let response:Response;
+          try{
+            response=await fetcher(url.toString(), { headers: { Accept: "application/json", "X-Finnhub-Token": key }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(Math.min(8_000,remaining)) });
+          }catch{if(!recoveryAttempted)transient.push([from,to]);failed++;return;}
           if(response.status===429){quotaBlocked=true;failed++;await response.body?.cancel().catch(()=>{});return;}
-          if (!response.ok) throw Error("provider response");
+          if (!response.ok){if(response.status>=500&&!recoveryAttempted)transient.push([from,to]);await response.body?.cancel().catch(()=>{});failed++;return;}
           const raw = await response.json() as { earningsCalendar?: unknown };
           if (!Array.isArray(raw.earningsCalendar) || raw.earningsCalendar.length > 5_000) throw Error("shape");
           if(raw.earningsCalendar.length>=1500){
