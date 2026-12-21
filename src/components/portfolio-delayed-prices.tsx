@@ -1,25 +1,35 @@
 "use client";
 import {useEffect,useState} from "react";
 import {canRefreshPortfolioQuotes,holdingQuoteSymbols,portfolioCloseRefreshMs,portfolioQuoteRefreshMs,retainPortfolioSessionMoves,type DelayedPortfolioMark,type PortfolioCompletedChange,type PortfolioSessionMoves} from "@/lib/portfolio-delayed";
+import {decodePortfolioMarks,holdingQuoteRowsKey,retainPortfolioRowQuotes,type PortfolioRowQuotes} from "@/lib/portfolio-row-quotes";
 import type {Holding} from "@/lib/personal-holdings";
-export type PortfolioDelayedReading={key:string;now:number;phase:"waiting"|"closed"|"unavailable"|"ok";marks:Record<string,DelayedPortfolioMark>;recognized:string[];completed?:PortfolioCompletedChange;sessionMoves?:PortfolioSessionMoves};
+export type PortfolioDelayedReading={key:string;now:number;phase:"waiting"|"closed"|"unavailable"|"ok";marks:Record<string,DelayedPortfolioMark>;recognized:string[];completed?:PortfolioCompletedChange;sessionMoves?:PortfolioSessionMoves;rowQuotes?:PortfolioRowQuotes};
 const initial:PortfolioDelayedReading={key:"",now:0,phase:"waiting",marks:{},recognized:[]};
 export function usePortfolioDelayedReading(rows:readonly Holding[]) {
   const key=holdingQuoteSymbols(rows.map(r=>r.label)).join(",");
+  const rowsKey=holdingQuoteRowsKey(rows);
   const [reading,setReading]=useState(initial);
   useEffect(()=>{
     if (!key) return;
     const controller=new AbortController();
     let inProgress=false, next=0, previousLive:boolean|undefined;
-    let sessionMoves:PortfolioSessionMoves|undefined;
+    let sessionMoves:PortfolioSessionMoves|undefined, rowQuotes:PortfolioRowQuotes|undefined;
+    function retain(marks:Record<string,DelayedPortfolioMark>,now:number) {
+      sessionMoves=retainPortfolioSessionMoves(sessionMoves,key,marks,now);
+      rowQuotes=retainPortfolioRowQuotes(rowQuotes,rowsKey,key,marks,now);
+      return {sessionMoves,rowQuotes};
+    }
+    function unavailable(now:number, phase:"closed"|"unavailable") {
+      const retained=retain({},now);
+      setReading(prior=>({key,now,phase,marks:{},recognized:[],completed:prior.key===key?prior.completed:undefined,...retained}));
+    }
     async function tick() {
       if (controller.signal.aborted || document.visibilityState!=="visible") return;
       const now=Date.now();
       const live=canRefreshPortfolioQuotes(now);
       // Age existing readings on the existing clock even if the network stalls or is backed off.
-      const retained=retainPortfolioSessionMoves(sessionMoves,key,{},now);
-      sessionMoves=retained;
-      setReading(prior=>prior.key===key ? {...prior,now,sessionMoves:retained} : {...initial,key,now});
+      const retained=retain({},now);
+      setReading(prior=>prior.key===key ? {...prior,now,...retained} : {...initial,key,now});
       if (inProgress || (live===previousLive && now<next)) return;
       previousLive=live;
       next=now+(live?portfolioQuoteRefreshMs:portfolioCloseRefreshMs);
@@ -34,33 +44,23 @@ export function usePortfolioDelayedReading(rows:readonly Holding[]) {
           next=now+(live?3*portfolioQuoteRefreshMs:portfolioCloseRefreshMs);
           throw new Error("Delayed quotes unavailable");
         }
-        const result=await res.json() as Pick<PortfolioDelayedReading,"marks"|"recognized"|"completed"> & {status:string};
+        const result=await res.json() as Pick<PortfolioDelayedReading,"recognized"|"completed"> & {status:string;marks?:unknown};
         if (controller.signal.aborted) return;
         const received=Date.now();
-        if (result.status==="closed") {
-          const retained=retainPortfolioSessionMoves(sessionMoves,key,{},received);
-          sessionMoves=retained;
-          setReading(prior=>({key,now:received,phase:"closed",marks:{},recognized:[],completed:prior.key===key?prior.completed:undefined,sessionMoves:retained}));
-          return;
-        }
-        if (result.status!=="ok" || !Array.isArray(result.recognized) || !result.marks) throw new Error("Delayed quotes unavailable");
-        const retained=retainPortfolioSessionMoves(sessionMoves,key,result.marks,received);
-        sessionMoves=retained;
-        setReading({key,now:received,phase:"ok",marks:result.marks,recognized:result.recognized,completed:result.completed,sessionMoves:retained});
+        if (result?.status==="closed") {unavailable(received,"closed");return;}
+        const marks=decodePortfolioMarks(result?.marks,key);
+        if (result?.status!=="ok" || !Array.isArray(result.recognized) || !marks) throw new Error("Delayed quotes unavailable");
+        setReading({key,now:received,phase:"ok",marks,recognized:result.recognized,completed:result.completed,...retain(marks,received)});
       } catch {
-        if (!controller.signal.aborted) {
-          const received=Date.now();
-          const retained=retainPortfolioSessionMoves(sessionMoves,key,{},received);
-          sessionMoves=retained;
-          setReading(prior=>({key,now:received,phase:"unavailable",marks:{},recognized:[],completed:prior.key===key?prior.completed:undefined,sessionMoves:retained}));
-        }
+        if (!controller.signal.aborted) unavailable(Date.now(),"unavailable");
       } finally {inProgress=false;}
     }
     void tick();
     const timer=window.setInterval(tick,portfolioQuoteRefreshMs);
     document.addEventListener("visibilitychange",tick);
     return ()=>{controller.abort();window.clearInterval(timer);document.removeEventListener("visibilitychange",tick);};
-  },[key]);
+  },[key,rowsKey]);
 
-  return {result:reading.key===key ? reading : initial,key};
+  if(reading.key!==key)return {result:initial,key};
+  return {result:reading.rowQuotes&&reading.rowQuotes.key!==rowsKey ? {...reading,rowQuotes:undefined} : reading,key};
 }
