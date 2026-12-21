@@ -6,7 +6,7 @@
 .radar{width:100%;max-width:27rem;overflow:visible}
 .radar text{font-size:10px;font-weight:720;fill:var(--ink)}
 .grid{fill:none;stroke:var(--line);stroke-width:1.2}
-.spoke{stroke:var(--line);stroke-width:1.5}.spoke[data-selected="true"]{stroke:var(--portfolio-gold)}
+.spoke{stroke:var(--line);stroke-width:1.5}
 .fill,.coveredArea{fill:color-mix(in srgb,var(--portfolio-gold) 34%,transparent)}
 .fill{stroke:var(--portfolio-gold);stroke-width:2}
 .coveredArea{stroke:none}
