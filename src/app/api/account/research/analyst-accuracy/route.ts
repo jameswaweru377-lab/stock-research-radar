@@ -13,6 +13,7 @@ export async function GET(request:Request){
  const token=request.headers.get('cookie')?.split(';').map(v=>v.trim()).find(v=>v.startsWith(accessCookie+'='))?.slice(accessCookie.length+1);
  if(!await ownerFor(token))return Response.json({status:'unavailable'},{status:401,headers});
  if(!researchSymbols.some(s=>s===symbol)&&!await getActiveCandidate(symbol))return Response.json({status:'unavailable'},{status:404,headers});
- return Response.json({analysts:await ownerAnalystAccuracy(symbol)},{headers});
+ const {analysts,retrievedAt}=await ownerAnalystAccuracy(symbol);
+ return Response.json({analysts,retrievedAt},{headers});
  }catch{return Response.json({status:'unavailable'},{status:503,headers})}
 }

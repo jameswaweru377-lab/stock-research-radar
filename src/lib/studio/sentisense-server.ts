@@ -18,19 +18,25 @@ async function request(path:string):Promise<unknown>{
  }catch{return null}
 }
 const valid=(s:string)=>/^[A-Z][A-Z0-9.-]{0,9}$/.test(s);
-const loadTargets=unstable_cache(async(symbol:string)=>parseTargetBand(await request(encodeURIComponent(symbol)+'/consensus'),symbol),['sentisense-targets-v1'],{revalidate:86400});
+const loadTargets=unstable_cache(async(symbol:string):Promise<TargetBand|null>=>{
+ const band=parseTargetBand(await request(encodeURIComponent(symbol)+'/consensus'),symbol);
+ return band?{...band,retrievedAt:new Date().toISOString()}:null;
+},['sentisense-targets-v2'],{revalidate:86400});
 export async function ownerPriceTargets(symbol:string):Promise<TargetBand|null>{return enabled()&&valid(symbol)?loadTargets(symbol):null}
 type AnalystResult={name:string;slug:string;accuracy:Accuracy;calls:number};
-const loadAccuracy=unstable_cache(async(symbol:string):Promise<AnalystResult[]>=>{
- const people=parseIdentities(await request(encodeURIComponent(symbol)+'/coverage'),symbol);
- if(!people.length)return [];
+/** retrievedAt is when the reports were fetched from SentiSense (the result is cached up to a week). */
+export type AnalystAccuracy={retrievedAt:string|null;analysts:AnalystResult[]};
+const loadAccuracy=unstable_cache(async(symbol:string):Promise<AnalystAccuracy>=>{
  const now=new Date(),today=now.toISOString().slice(0,10);
+ const people=parseIdentities(await request(encodeURIComponent(symbol)+'/coverage'),symbol);
+ if(!people.length)return {retrievedAt:null,analysts:[]};
  // Only fetch completed historical sessions within the existing bounded Alpaca history window.
  const end=new Date(now.getTime()-2*86400000).toISOString().slice(0,10);
  const start=new Date(Date.parse(end)-1090*86400000).toISOString().slice(0,10);
  const calls=await Promise.all(people.map(async p=>({p,calls:parseCalls(await request('people/'+encodeURIComponent(p.slug)+'/calls?limit=25&offset=0'),symbol,now)})));
- if(!calls.some(x=>x.calls.some(c=>c.date<today&&Date.parse(c.date)+365*86400000<Date.parse(end))))return calls.map(({p,calls})=>({...p,calls:calls.length,accuracy:evaluateCalls(calls,[],now)}));
+ const retrievedAt=now.toISOString();
+ if(!calls.some(x=>x.calls.some(c=>c.date<today&&Date.parse(c.date)+365*86400000<Date.parse(end))))return {retrievedAt,analysts:calls.map(({p,calls})=>({...p,calls:calls.length,accuracy:evaluateCalls(calls,[],now)}))};
  const prices=await getAlpacaHistory({symbol,start,end}).catch(()=>[]);
- return calls.map(({p,calls})=>({...p,calls:calls.length,accuracy:evaluateCalls(calls,prices,now)}));
-},['sentisense-accuracy-v1'],{revalidate:604800});
-export async function ownerAnalystAccuracy(symbol:string):Promise<AnalystResult[]>{return enabled()&&valid(symbol)?loadAccuracy(symbol):[]}
+ return {retrievedAt,analysts:calls.map(({p,calls})=>({...p,calls:calls.length,accuracy:evaluateCalls(calls,prices,now)}))};
+},['sentisense-accuracy-v2'],{revalidate:604800});
+export async function ownerAnalystAccuracy(symbol:string):Promise<AnalystAccuracy>{return enabled()&&valid(symbol)?loadAccuracy(symbol):{retrievedAt:null,analysts:[]}}
