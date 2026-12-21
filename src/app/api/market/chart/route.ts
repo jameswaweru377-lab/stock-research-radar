@@ -2,7 +2,7 @@ import {marketReadOriginAllowed,uniqueRequestCookie} from "@/lib/market/request-
 import {marketApiFailure} from "../../../../lib/market/api-error";
 
 import { unstable_cache } from "next/cache";
-import { fetchWithoutRedirect } from "../../../../lib/fetch-without-redirect";
+import { AlpacaRateLimitError, fetchAlpacaMarketData } from "../../../../lib/market/alpaca-http";
 import { accessCookie, ownerFor, privateEnabled } from "@/lib/private-session";
 import { aggregateTrades, rangeTradeBars, parseBars, twoDayBars, validInterval, type ChartTrade, type ChartBar } from "../../../../lib/market/chart-intervals";
 import { marketSessionOpen, marketSessionState, marketSessionTradingDate, previousMarketSessionDate, lastCompletedSipSession } from "../../../../lib/studio/market-session";
@@ -20,7 +20,7 @@ async function providerBars(symbol:string,timeframe:string,adjustment:string,fee
  if(!key||!secret)throw Error("Market feed not configured.");
  const url=new URL("https://data.alpaca.markets/v2/stocks/"+encodeURIComponent(symbol)+"/bars");
  url.search=new URLSearchParams({feed,start,end,limit:String(limit),sort:"desc",timeframe,adjustment}).toString();
- const response=await fetchWithoutRedirect(url,{headers:{"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret,Accept:"application/json"},signal:AbortSignal.timeout(7500),cache:"no-store"});
+ const response=await fetchAlpacaMarketData(url,{headers:{"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret,Accept:"application/json"},signal:AbortSignal.timeout(7500),cache:"no-store"},key);
  if(!response.ok){await response.body?.cancel().catch(()=>{});throw Error("Provider chart data unavailable for the "+feed+" feed (HTTP "+response.status+").");}
  if(Number(response.headers.get("content-length"))>1_000_000){await response.body?.cancel();throw Error("Oversized chart response.");}
  const data=await response.json();
@@ -78,8 +78,8 @@ async function read(symbol:string,interval:string,range:string,adjustment:string
    const endTime=feed==="boats"||feed==="delayed_sip"?new Date(now.valueOf()-15*60_000):now;
    const params={feed,start:new Date(now.valueOf()-days*86400000).toISOString(),end:endTime.toISOString(),limit:fast?"10000":"2000",sort:"desc",...(!fast?{timeframe,adjustment}:{})};
    for(const [k,v] of Object.entries(params))url.searchParams.set(k,v);
-   const response=await fetchWithoutRedirect(url,{headers:{"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret,Accept:"application/json"},signal:AbortSignal.timeout(10000),cache:"no-store"});
-   if(!response.ok)throw Error(response.status===429?"Provider rate limit reached. Try later.":"Provider chart data unavailable for the "+feed+" feed.");
+   const response=await fetchAlpacaMarketData(url,{headers:{"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret,Accept:"application/json"},signal:AbortSignal.timeout(10000),cache:"no-store"},key);
+   if(!response.ok){await response.body?.cancel().catch(()=>{});throw Error("Provider chart data unavailable for the "+feed+" feed.");}
    const payload=await response.json();
    const inSession=(t:string)=>{
     if(!sessionDate)return false;
@@ -96,13 +96,19 @@ async function read(symbol:string,interval:string,range:string,adjustment:string
     delay:feed==="iex"?"IEX venue feed":feed==="delayed_sip"?"up to 15 minutes":"15-minute delayed historical data",
     adjustment:fast?"raw trades":adjustment==="split"?"split-adjusted provider bars":"raw provider bars",bounded:Boolean(payload.next_page_token),asOf:now.toISOString(),retrievedAt:now.toISOString(),latestBarAt:bars.at(-1)?.timestamp??null,sessionOpen:marketSessionOpen(now)};
   }catch(error){
-   if(error instanceof Error&&error.message==="Upstream redirects are not accepted.")throw error;
+   if(error instanceof AlpacaRateLimitError||error instanceof Error&&error.message==="Upstream redirects are not accepted.")throw error;
    lastError=error instanceof Error?error:new Error("Provider chart data unavailable.");
   }
  }
  throw lastError??new Error("Provider chart data unavailable.");
 }
 const cached=unstable_cache(read,["owner-chart-v5"],{revalidate:2});
+// OpenNext's default data cache is a no-op. Keep the intended two-second cache
+// for completed candle results, with a small cap. Do not retain 10,000-trade reads.
+type CandleRequest={symbol:string;interval:string;range:string;adjustment:string;feed:string;session:string};
+const cachedCandles=memoryCache(unstable_cache((request:CandleRequest)=>
+ read(request.symbol,request.interval,request.range,request.adjustment,request.feed),
+ ["owner-chart-candles-v1"],{revalidate:2}),2,8);
 export async function GET(request:Request){
  const url=new URL(request.url);
  if(!privateEnabled()||!marketReadOriginAllowed(request,url))return unavailable("Chart access is not authorized.",403);
@@ -111,6 +117,11 @@ export async function GET(request:Request){
  if(!token||!await ownerFor(token))return unavailable("Sign in to view the private chart.",401);
  const symbol=url.searchParams.get("symbol")??"",interval=url.searchParams.get("interval")??"1m",range=url.searchParams.get("range")??"recent",adjustment=url.searchParams.get("adjustment")??"split",requestedFeed=url.searchParams.get("feed")??"auto";
  if(!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)||!validInterval(interval)||!["recent","1d"].includes(range)||!["raw","split"].includes(adjustment)||!["auto","delayed_sip"].includes(requestedFeed))return unavailable("Invalid symbol or interval.",400);
- return Response.json(await cached(symbol,interval,range,adjustment,requestedFeed),{headers});
+ if(!process.env.ALPACA_API_KEY||!process.env.ALPACA_API_SECRET)throw Error("Market feed not configured.");
+ const fast=interval.endsWith("T")||interval.endsWith("s")||interval.endsWith("R");
+ const now=new Date();
+ const result=fast?await cached(symbol,interval,range,adjustment,requestedFeed):
+  await cachedCandles({symbol,interval,range,adjustment,feed:requestedFeed,session:marketSessionState(now)+":"+(marketSessionTradingDate(now)??lastCompletedSipSession(now))});
+ return Response.json(result,{headers});
  }catch(error){return Response.json({status:"unavailable",...marketApiFailure("CHART_UNAVAILABLE",error),bars:[]},{status:503,headers});}
 }
