@@ -30,6 +30,8 @@ it("defaults to the chart and fills only adjacent verified measures when Value i
 it("fills the full polygon only when every score is available",()=>{
  view.complete=true;
  const html=renderToStaticMarkup(<PortfolioSnowflake snapshot={snapshot}/>);
+ expect(html.match(/<line[^>]+class="[^"]*spoke[^"]*"[^>]*>/g)).toHaveLength(5);
+ expect(html).not.toMatch(/<line[^>]+data-selected=/);
  expect(html).toMatch(/<polygon[^>]+class="[^"]*_fill_/);
  expect(html).not.toMatch(/<path[^>]+class="[^"]*coveredArea/);
  expect(html).not.toMatch(/<circle[^>]+class="[^"]*unknown/);
