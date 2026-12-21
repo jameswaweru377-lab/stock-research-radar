@@ -1,7 +1,7 @@
 
 "use client";
 import { formatSessionChange } from "../lib/market/display-session-change";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useReady } from "./use-ready";
 import {useFormingMinute} from "./use-forming-minute";
 import {useExtendedHours} from "./use-extended-hours";
@@ -24,6 +24,7 @@ import type { CSSProperties } from "react";
 import { ChartAnalysisControls, ChartAnalysisPanel, defaultChartAnalysisFeatures, type ChartAnalysisFeature } from "./chart-analysis-panel";
 import { chartRanges, type ChartRange } from "@/lib/market/chart-tools";
 import { chartGroups, aggregateTrades, rangeTradeBars, type ChartBar, type ChartTrade } from "@/lib/market/chart-intervals";
+import { createChartStreamFreshness, shouldReadChartSnapshot } from "@/lib/market/chart-stream-freshness";
 import { marketSessionState, marketSessionTradingDate } from "@/lib/studio/market-session";
 type Reading={status:string;reason?:string;bars:ChartBar[];source?:string;adjustment?:string;bounded?:boolean;asOf?:string;sessionOpen?:boolean;sessionState?:string;feed?:string;delay?:string;trades?:ChartTrade[];sessionDate?:string;liveBoundary?:number};
 const clock=(t:string)=>new Intl.DateTimeFormat("en-KE",{timeZone:"Africa/Nairobi",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(new Date(t));
@@ -63,6 +64,7 @@ export function ChartWorkspace({symbol,exchange,companyName,sector,averageVolume
  const [live,setLive]=useState<{symbol:string;trades:ChartTrade[]}>({symbol,trades:[]});
  const [quote,setQuote]=useState<{symbol:string;t:string;bp:number;ap:number;source:string}|null>(null);
  const [now,setNow]=useState(()=>Date.now());
+ const streamFreshness=useRef(createChartStreamFreshness(symbol));
  const requestKey=symbol+":"+interval+":"+range+":"+version+":"+adjusted;
  const result=reading?.key===requestKey?reading.result:null;
  const referenceFeed=result?.feed==="delayed_sip"||result?.feed==="iex"? result.feed:null;
@@ -97,8 +99,10 @@ export function ChartWorkspace({symbol,exchange,companyName,sector,averageVolume
  useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
  useEffect(()=>{
   let stream:WebSocket|undefined,retry:ReturnType<typeof setTimeout>|undefined,disposed=false,attempt=0,connecting=false,lastFresh=0,upstreamPolicy=false;
-  const stop=()=>{if(retry)clearTimeout(retry);retry=undefined;const current=stream;stream=undefined;if(current&&current.readyState<2)current.close(1000,"chart cleanup");};
-  const schedule=(reason:string)=>{if(disposed||retry)return;setConnection("fallback");setStreamReason(reason);const delay=[1000,2000,5000,10000,30000][Math.min(attempt++,4)];retry=setTimeout(()=>{retry=undefined;void connect();},delay);};
+  streamFreshness.current=createChartStreamFreshness(symbol);
+  const resetFreshness=()=>{streamFreshness.current=createChartStreamFreshness(symbol);};
+  const stop=()=>{resetFreshness();if(retry)clearTimeout(retry);retry=undefined;const current=stream;stream=undefined;if(current&&current.readyState<2)current.close(1000,"chart cleanup");};
+  const schedule=(reason:string)=>{if(disposed||retry)return;resetFreshness();setConnection("fallback");setStreamReason(reason);const delay=[1000,2000,5000,10000,30000][Math.min(attempt++,4)];retry=setTimeout(()=>{retry=undefined;void connect();},delay);};
   async function connect(){
    if(disposed||connecting)return;
    const session=marketSessionState(new Date());
@@ -107,7 +111,7 @@ export function ChartWorkspace({symbol,exchange,companyName,sector,averageVolume
     setStreamReason(session==="closed"?"The regular and extended US sessions are closed. Showing the last available data.":"IEX streaming is regular-session only. Extended prices use delayed or indicative Alpaca feeds.");
     return;
    }
-   connecting=true;setConnection("connecting");lastFresh=Date.now();
+   connecting=true;resetFreshness();setConnection("connecting");lastFresh=Date.now();
    try{
     const ticketResponse=await fetch("/api/market/stream-ticket?"+new URLSearchParams({symbol}),{cache:"no-store",credentials:"same-origin"});
     const ticketData=await ticketResponse.json();
@@ -116,9 +120,9 @@ export function ChartWorkspace({symbol,exchange,companyName,sector,averageVolume
     const ws=new WebSocket(ticketData.url+"?ticket="+encodeURIComponent(ticketData.ticket));stream=ws;
     ws.onmessage=event=>{if(disposed||stream!==ws)return;try{const message=JSON.parse(String(event.data));
      if(message.type==="ready"){return;}
-     if(message.type==="stream-error"){if(message.source==="alpaca"&&[401,402,406,409].includes(Number(message.code)))upstreamPolicy=true;if(upstreamPolicy&&message.source!=="alpaca")return;setConnection("fallback");setStreamReason(String(message.reason??"Shared Alpaca stream reported an error."));return;}
-     if(message.type==="trade"){const t=message.data as ChartTrade;if(!Number.isFinite(Date.parse(t.t))||!Number.isFinite(t.p)||t.p<=0||!Number.isFinite(t.s)||t.s<=0)return;if(Date.now()-Date.parse(t.t)<15000){lastFresh=Date.now();attempt=0;upstreamPolicy=false;setConnection("live");setStreamReason(null);}setLive(previous=>({symbol,trades:[...(previous.symbol===symbol?previous.trades:[]),t].slice(-10000)}));}
-     if(message.type==="quote"){const q=message.data;if(Number.isFinite(Date.parse(q.t))&&Number.isFinite(q.bp)&&Number.isFinite(q.ap)&&q.bp>0&&q.ap>=q.bp){if(Date.now()-Date.parse(q.t)<15000){lastFresh=Date.now();attempt=0;upstreamPolicy=false;setConnection("live");setStreamReason(null);}setQuote(old=>old?.symbol===symbol&&Date.parse(old.t)>Date.parse(q.t)?old:{symbol,t:q.t,bp:q.bp,ap:q.ap,source:"Alpaca IEX stream"});}}
+     if(message.type==="stream-error"){if(message.source==="alpaca"&&[401,402,406,409].includes(Number(message.code)))upstreamPolicy=true;if(upstreamPolicy&&message.source!=="alpaca")return;resetFreshness();setConnection("fallback");setStreamReason(String(message.reason??"Shared Alpaca stream reported an error."));return;}
+     if(message.type==="trade"){const t=message.data as ChartTrade;if(!Number.isFinite(Date.parse(t.t))||!Number.isFinite(t.p)||t.p<=0||!Number.isFinite(t.s)||t.s<=0)return;streamFreshness.current.record("trade",t.t,Date.now());if(Date.now()-Date.parse(t.t)<15000){lastFresh=Date.now();attempt=0;upstreamPolicy=false;setConnection("live");setStreamReason(null);}setLive(previous=>({symbol,trades:[...(previous.symbol===symbol?previous.trades:[]),t].slice(-10000)}));}
+     if(message.type==="quote"){const q=message.data;if(Number.isFinite(Date.parse(q.t))&&Number.isFinite(q.bp)&&Number.isFinite(q.ap)&&q.bp>0&&q.ap>=q.bp){streamFreshness.current.record("quote",q.t,Date.now());if(Date.now()-Date.parse(q.t)<15000){lastFresh=Date.now();attempt=0;upstreamPolicy=false;setConnection("live");setStreamReason(null);}setQuote(old=>old?.symbol===symbol&&Date.parse(old.t)>Date.parse(q.t)?old:{symbol,t:q.t,bp:q.bp,ap:q.ap,source:"Alpaca IEX stream"});}}
     }catch{}};
     ws.onerror=()=>{if(!disposed&&stream===ws){schedule("Shared market stream transport error.");try{ws.close();}catch{}}};
     ws.onclose=event=>{if(!disposed&&stream===ws){stream=undefined;schedule("Shared market stream disconnected (code "+event.code+(event.reason?": "+event.reason:"")+").");}};
@@ -127,14 +131,18 @@ export function ChartWorkspace({symbol,exchange,companyName,sector,averageVolume
   }
   const visibility=()=>{if(document.visibilityState!=="visible"){stop();setConnection("paused");}else{stop();void connect();}};
   document.addEventListener("visibilitychange",visibility);
-  const session=window.setInterval(()=>{const state=marketSessionState(new Date());if(state!=="regular"){stop();setConnection(state==="closed"?"paused":"extended");setStreamReason(state==="closed"?"The regular and extended US sessions are closed. Showing the last available data.":"IEX streaming is regular-session only. Extended prices use delayed or indicative Alpaca feeds.");}else if(document.visibilityState==="visible"){if(stream&&Date.now()-lastFresh>=14000){if(!upstreamPolicy){setConnection("fallback");setStreamReason("Feed stale: no fresh stream update for 15 seconds.");}}else if(!stream&&!retry)void connect();}},1000);
+  const session=window.setInterval(()=>{const state=marketSessionState(new Date());if(state!=="regular"){stop();setConnection(state==="closed"?"paused":"extended");setStreamReason(state==="closed"?"The regular and extended US sessions are closed. Showing the last available data.":"IEX streaming is regular-session only. Extended prices use delayed or indicative Alpaca feeds.");}else if(document.visibilityState==="visible"){if(stream&&Date.now()-lastFresh>=14000){if(!upstreamPolicy){resetFreshness();setConnection("fallback");setStreamReason("Feed stale: no fresh stream update for 15 seconds.");}}else if(!stream&&!retry)void connect();}},1000);
   void connect();
   return()=>{disposed=true;stop();document.removeEventListener("visibilitychange",visibility);window.clearInterval(session);};
  },[symbol]);
  useEffect(()=>{
   if(connection==="paused"||connection==="extended"||document.visibilityState!=="visible"||marketSessionState(new Date())!=="regular")return;
-  let stopped=false,busy=false;
-  const poll=async()=>{if(stopped||busy)return;busy=true;try{
+  let stopped=false,busy=false,lastSnapshot=0;
+  const poll=async()=>{
+   if(stopped||busy||document.visibilityState!=="visible"||marketSessionState(new Date())!=="regular")return;
+   const current=Date.now();
+   if(!shouldReadChartSnapshot({symbol,connection,now:current,lastSnapshot,stream:streamFreshness.current}))return;
+   lastSnapshot=current;busy=true;try{
    const response=await fetch("/api/market/chart-snapshot?"+new URLSearchParams({symbol}),{cache:"no-store"});
    const data=await response.json();
    if(!stopped&&response.ok&&data.status==="ok"){
