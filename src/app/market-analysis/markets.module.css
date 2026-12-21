@@ -120,3 +120,11 @@ section.card .sub { color:#8e93d4; }
 .moversLane .runner b { color:var(--ink); }
 th[data-tone="positive"] .moversLane .runner b { color:var(--green); }
 th[data-tone="negative"] .moversLane .runner b { color:var(--terracotta); }
+
+/* Hide the native strip on the regular directory, without changing the scroll container. */
+.directory.directory :global(.markets-listings-panel .markets-directory-scroll){scrollbar-width:none}
+.directory.directory :global(.markets-listings-panel .markets-directory-scroll)::-webkit-scrollbar{display:none}
+.directory.directory :global(.markets-listings-panel > nav.markets-directory-pagination){display:flex;justify-content:flex-end;gap:8px;padding:12px;border-top:1px solid var(--line)}
+.directory :global(.markets-page-link){display:inline-flex;align-items:center;gap:7px;justify-content:center;padding:0 14px;min-height:44px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-weight:650;text-decoration:none}
+.directory :global(.markets-page-link:hover){background:var(--accent-tint);border-color:var(--accent)}
+.directory :global(.markets-page-link:focus-visible){outline:2px solid var(--accent);outline-offset:2px}

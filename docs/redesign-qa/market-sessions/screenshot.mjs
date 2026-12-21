@@ -27,4 +27,27 @@ try{
   console.log(width+" ok");
   await page.close();
  }
+ const directory=await browser.newPage({viewport:{width:920,height:780},colorScheme:"dark"});
+ await directory.route("**/api/**",route=>route.fulfill({status:503,json:{status:"unavailable"}}));
+ await directory.goto("http://127.0.0.1:3129/market-session-qa?directory=1",{waitUntil:"networkidle",timeout:90000});
+ const region=directory.getByRole("region",{name:"US market listings",exact:true});
+ const pager=directory.getByRole("navigation",{name:"Market listing pages"});
+ if(await region.locator("tbody tr").count()!==30)throw Error("Markets directory did not render its full page");
+ if(await region.locator('th[aria-sort="descending"]').innerText()!=="Market cap ↓")throw Error("Market cap should be the default order");
+ if((await pager.innerText()).replace(/\s+/g," ").trim()!=="← Previous Next →")throw Error("Markets pager should show only Previous and Next");
+ const firstRow=region.locator("tbody tr").first();
+ await firstRow.scrollIntoViewIfNeeded();
+ const state=await region.evaluate(el=>({hidden:getComputedStyle(el).scrollbarWidth==="none",overflow:el.scrollWidth>el.clientWidth,tab:el.tabIndex}));
+ if(!state.hidden||!state.overflow||state.tab!==0)throw Error("Markets horizontal scrolling is not accessible: "+JSON.stringify(state));
+ const box=await region.boundingBox(),rowBox=await firstRow.boundingBox();
+ if(!box||!rowBox)throw Error("Market directory missing");
+ const x=box.x+box.width*.75,y=rowBox.y+rowBox.height/2;
+ const hit=await directory.evaluate(([x,y])=>Boolean(document.elementFromPoint(x,y)?.closest(".markets-directory-scroll")),[x,y]);
+ if(!hit)throw Error("Drag must begin inside a visible Markets row");
+ await directory.mouse.move(x,y);
+ await directory.mouse.down();
+ await directory.mouse.move(x-160,y,{steps:8});
+ await directory.mouse.up();
+ if(await region.evaluate(el=>el.scrollLeft)<=0)throw Error("Dragging the Markets directory did not scroll it");
+ await directory.close();
 }finally{await browser.close();}

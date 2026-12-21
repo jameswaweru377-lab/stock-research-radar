@@ -1,3 +1,5 @@
+import {MarketListingsView} from "@/components/market-listings";
+import styles from "../market-analysis/markets.module.css";
 import {MoversTable} from "@/components/market-movers";
 import {MarketFactsStrip} from "@/components/market-facts-strip";
 import {fact} from "@/lib/facts";
@@ -8,4 +10,9 @@ const data:ExtendedPage={version:1,phase:"after-hours",session:"2026-12-04",sour
 data.marketContext={spy:fact(.5,"percent",data.source,data.asOf),qqq:fact(-.25,"percent",data.source,data.asOf),sectors:{}};
 for(const r of data.rows)r.facts={change:fact(r.change,"percent",data.source,data.asOf),volume:fact(r.volume,"shares",data.source,data.asOf),relativeVolume:fact(null,"multiple",data.source,data.asOf),normalDayVolume:fact(35,"percent of normal day",data.source,data.asOf),dollarVolume:fact(r.dollarVolume,"USD",data.source,data.asOf)};
 for(const r of data.rows){r.facts!.sharesOutstanding=fact(7000000,"shares","Synthetic QA SEC",data.asOf);r.facts!.news={...fact(0,"stories","Synthetic QA News",data.asOf),links:[]};}
-export default function Page(){return <div className="terminal-markets space-y-3"><p>LOCAL QA · SYNTHETIC FIXTURE · NOT LIVE MARKET DATA</p><SessionTabs mode="after-hours"/><MarketFactsStrip context={data.marketContext}/><ExtendedListings phase="after-hours" data={data} raw={{}}/><MoversTable title="LOCAL QA Movers" feed="SIP" rows={data.rows.map(r=>({symbol:r.symbol,name:r.name,exchange:"",price:r.price,change:r.price-r.regularClose!,percentChange:r.change!,volume:r.volume,turnover:r.dollarVolume,splitAdjusted:false,facts:r.facts}))}/></div>;}
+export default async function Page({searchParams}:{searchParams:Promise<{directory?:string}>}){
+ if((await searchParams).directory==="1"){
+  const rows=Array.from({length:30},(_,i)=>({symbol:"DEMO"+(i+1),name:"Example company "+(i+1),exchange:"Nasdaq",marketCap:(30-i)*1e9,session:{date:data.session,close:10,change:1,volume:15000,relativeVolume:1}}));
+  return <div data-markets-ref className={styles.directory}><p>LOCAL QA · SYNTHETIC FIXTURE · NOT LIVE MARKET DATA</p><MarketListingsView rows={rows} page={2} pages={3} total={75} query="" quotes={{}} snapshotOnly sessionOpen={false} /></div>;
+ }
+ return <div className="terminal-markets space-y-3"><p>LOCAL QA · SYNTHETIC FIXTURE · NOT LIVE MARKET DATA</p><SessionTabs mode="after-hours"/><MarketFactsStrip context={data.marketContext}/><ExtendedListings phase="after-hours" data={data} raw={{}}/><MoversTable title="LOCAL QA Movers" feed="SIP" rows={data.rows.map(r=>({symbol:r.symbol,name:r.name,exchange:"",price:r.price,change:r.price-r.regularClose!,percentChange:r.change!,volume:r.volume,turnover:r.dollarVolume,splitAdjusted:false,facts:r.facts}))}/></div>;}

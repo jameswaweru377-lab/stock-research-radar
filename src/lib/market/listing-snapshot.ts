@@ -1,10 +1,10 @@
 import type {MarketContext} from "../facts";
-import type {MarketListing} from "./listing-browser";
+import type {MarketListing,ListingSort} from "./listing-browser";
 import type {ScreenRow} from "../studio/market-screener";
 export type SnapshotRow=MarketListing & {screen:ScreenRow};
 export type MarketBreadth={session:string;advancing:number;declining:number;unchanged:number};
 export type SnapshotMeta={breadth?:MarketBreadth;version:1;marketContext?:MarketContext;sectors?:string[];session:string;generatedAt:string;total:number;covered:number;requests:number;source:string;benchmarkReturn:number|null;financialAvailable:boolean;exchanges:string[]};
-export type SnapshotPage=SnapshotMeta & {rows:MarketListing[];page:number;pages:number;matches:number};
+export type SnapshotPage=SnapshotMeta & {rows:MarketListing[];page:number;pages:number;matches:number;sort?:ListingSort};
 export type SnapshotScreen=SnapshotMeta & {fundamentalsSource?:string;fundamentalsFetchedAt?:string;fundamentalsWithheld?:number;table:{rows:ScreenRow[];total:number;page:number;pages:number;sort:import("../studio/market-screener").ColumnKey|"symbol";asc:boolean}};
 
 /** Lightweight issuer identity and completed quote from the same published generation. */

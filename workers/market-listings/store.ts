@@ -1,5 +1,5 @@
 import {gzipSync,gunzipSync} from "node:zlib";
-import {MARKET_PAGE_SIZE,pageMarketListings,parseListingSort,defaultListingSort,parseListingFilters,listingFilterParams} from "../../src/lib/market/listing-browser";
+import {MARKET_PAGE_SIZE,pageMarketListings,parseListingSort,defaultListingSort,orderMarketListings,marketsDirectorySort,parseListingFilters,listingFilterParams} from "../../src/lib/market/listing-browser";
 import {screenMarket,parseMarketQuery} from "../../src/lib/studio/market-screener";
 import type {MarketListing} from "../../src/lib/market/listing-browser";
 import type {SnapshotMeta,SnapshotRow,SnapshotSymbolRow} from "../../src/lib/market/listing-snapshot";
@@ -17,11 +17,11 @@ type Head={etag:string;size:number;customMetadata?:Record<string,string>};
 type Body=Head&{arrayBuffer?:()=>Promise<ArrayBuffer>};
 export interface SnapshotBucket{head(key:string):Promise<Head|null>;get(key:string,options:{range:{offset:number;length:number};onlyIf:{etagMatches:string}}):Promise<Body|null>;put(key:string,body:Uint8Array,options:{customMetadata:Record<string,string>;onlyIf:{etagMatches:string}|{etagDoesNotMatch:string}}):Promise<Head|null>}
 type Range=[number,number];
-type Index={meta:SnapshotMeta;pages:Range[];all:Range|Range[];etfs?:Range;lookup?:Range[];peers?:Record<string,Range>;industries?:Record<string,Range>;movers?:{gainers:Range;losers:Range}};
+type Index={meta:SnapshotMeta;pages:Range[];capPages?:Range[];all:Range|Range[];etfs?:Range;lookup?:Range[];peers?:Record<string,Range>;industries?:Record<string,Range>;movers?:{gainers:Range;losers:Range}};
 /** Show same-industry peers only when at least this many other companies share the code. */
 export const minIndustryPeers=3;
 const shardCount=256;
-export const snapshotIndexVersion="9";
+export const snapshotIndexVersion="10";
 function shard(symbol:string){let h=2166136261;for(const c of symbol)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)%shardCount;}
 const symbolPattern=/^[A-Z][A-Z0-9.-]{0,14}$/;
 const compress=(data:unknown)=>gzipSync(JSON.stringify(data));
@@ -66,7 +66,14 @@ export function encodeSnapshot(incoming:SnapshotMeta,all:SnapshotRow[],industrie
  const movers={gainers:add(rows.filter(r=>(r.session?.change??0)>0&&worthMover(r)).sort((a,b)=>b.session!.change!-a.session!.change!||a.symbol.localeCompare(b.symbol)).slice(0,20).map(listing)),losers:add(rows.filter(r=>(r.session?.change??0)<0&&worthMover(r)).sort((a,b)=>a.session!.change!-b.session!.change!||a.symbol.localeCompare(b.symbol)).slice(0,20).map(listing))};
  const breadth={session:meta.session,advancing:0,declining:0,unchanged:0};
  for(const row of rows){const change=row.session?.change;if(row.etf||row.session?.date!==meta.session||change==null||!Number.isFinite(change))continue;if(change>0)breadth.advancing++;else if(change<0)breadth.declining++;else breadth.unchanged++;}
- const index=compress({meta:{...meta,breadth,sectors:[...new Set(rows.flatMap(row=>row.sector&&!row.etf?[row.sector]:[]))].sort()},pages,all:catalog,etfs,lookup,peers,industries:industryPeers,movers} satisfies Index);
+ // Append the optional cap index without rewriting volume pages. Old readers still work.
+ // Skip the optimization, not publication, if a large generation runs out of room.
+ const primaryCount=data.length;
+ const capped=orderMarketListings(rows,"",marketsDirectorySort),capPages:Range[]=[];
+ for(let i=0;i<capped.length;i+=MARKET_PAGE_SIZE)capPages.push(add(capped.slice(i,i+MARKET_PAGE_SIZE).map(listing)));
+ const makeIndex=(caps?:Range[])=>compress({meta:{...meta,breadth,sectors:[...new Set(rows.flatMap(row=>row.sector&&!row.etf?[row.sector]:[]))].sort()},pages,capPages:caps,all:catalog,etfs,lookup,peers,industries:industryPeers,movers} satisfies Index);
+ let index=makeIndex(capPages);
+ if(index.length>128*1024||index.length+offset>maxObject){data.length=primaryCount;index=makeIndex();}
  const bytes=Buffer.concat([index,...data]);if(bytes.length>maxObject)throw Error("Snapshot exceeds size limit");
  return {bytes,metadata:{session:meta.session,indexBytes:String(index.length),indexVersion:snapshotIndexVersion,generatedAt:meta.generatedAt,total:String(meta.total),covered:String(meta.covered),...(industriesAt?{industriesAt}:{})}};
 }
@@ -141,7 +148,7 @@ async function readIndex(bucket:SnapshotBucket,head:Head){
    const bytes=await readRange(bucket,head,indexBytes+start,end-start);
    for(const [offset,length] of catalog){
     const member=bytes.slice(offset-start,offset-start+length);
-    if(head.customMetadata?.indexVersion==="8"||head.customMetadata?.indexVersion===snapshotIndexVersion){
+    if(head.customMetadata?.indexVersion==="8"||head.customMetadata?.indexVersion==="9"||head.customMetadata?.indexVersion===snapshotIndexVersion){
      const rows=decompress<SnapshotRow[]>(member,maxMemberBytes);
      if(!Array.isArray(rows)||rows.length>meta.total-result.length)throw Error("Invalid snapshot catalog member");
      for(const row of rows)result.push(project(row));
@@ -254,9 +261,10 @@ export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,
  }
  const sort=parseListingSort(params.get("by"),params.get("dir")),custom=sort.key!==defaultListingSort.key||sort.asc!==defaultListingSort.asc;
  const filters=parseListingFilters(Object.fromEntries(params));
- if(q||custom||Object.keys(listingFilterParams(filters)).length){const rows=await readCatalog(listing);const result=pageMarketListings(rows,q,requested,sort,filters);return {...meta,rows:result.rows,page:result.page,pages:result.pages,matches:result.total,sort};}
+ const capPages=sort.key==="marketCap"&&!sort.asc&&index.capPages?.length===pages.length?index.capPages:null;
+ if(q||(custom&&!capPages)||Object.keys(listingFilterParams(filters)).length){const rows=await readCatalog(listing);const result=pageMarketListings(rows,q,requested,sort,filters);return {...meta,rows:result.rows,page:result.page,pages:result.pages,matches:result.total,sort};}
  const page=Math.max(1,Math.min(pages.length,Number.isSafeInteger(requested)?requested:1));
- return {...meta,page,pages:pages.length,matches:meta.total,rows:await read<SnapshotRow[]>(pages[page-1])};
+ return {...meta,page,pages:pages.length,matches:meta.total,sort,rows:await read<SnapshotRow[]>((capPages??pages)[page-1])};
 }
 
 /** Cron only: read the completed regular close and directory from one generation. */
