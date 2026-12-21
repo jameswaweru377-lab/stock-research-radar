@@ -23,6 +23,12 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
   const f=data(row);
   return f&&annual&&row.session?.date===meta.session?screenFundamentals(f,current!.fiscalYear,row.session.close,null,row.name)?.pe??null:null;
  };
+ const valueCandidates:NonNullable<SnowflakeEvidence["valueCandidates"]>={};
+ const eligibleClose=(row:SnapshotSymbolRow)=>{
+  const issuer=issuerId(row),f=data(row);
+  return issuer&&f&&!f.otherClass&&row.session?.date===meta.session&&positive(row.session.close)
+   ?{symbol:row.symbol,issuer,close:row.session.close}:null;
+ };
  const issuers:Record<string,IssuerEvidence>={};
  const reasons:NonNullable<SnowflakeEvidence["reasons"]>={};
  for(const row of rows){
@@ -72,10 +78,26 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
      facts.liabilitiesToAssets===null||!Number.isFinite(facts.liabilitiesToAssets)||facts.liabilitiesToAssets<0?"balance-missing":"liquidity-missing";
    }
   }
+  if(scores.value===null&&sic&&/^\d{4}$/.test(sic)){
+   const focal=eligibleClose(row);
+   if(focal){
+    const seen=new Set([focal.issuer]);
+    const peers=[];
+    for(const peer of (byIndustry.get(sic)??[]).slice(0,32)){
+     if(peer.industry?.sic!==sic)continue;
+     const candidate=eligibleClose(peer);
+     if(!candidate||seen.has(candidate.issuer))continue;
+     seen.add(candidate.issuer);peers.push(candidate);
+     if(peers.length===5)break;
+    }
+    if(peers.length>=3)valueCandidates[row.symbol]={focal,peers};
+   }
+  }
   if(Object.keys(missing).length)reasons[row.symbol]=missing;
  }
  const annualPriority=rows.filter(row=>row.session?.date===meta.session&&positive(row.session.close)&&positive(row.session.volume))
   .map(row=>({symbol:row.symbol,volume:row.session!.close*row.session!.volume}))
   .filter(item=>Number.isFinite(item.volume)).sort((a,b)=>b.volume-a.volume||a.symbol.localeCompare(b.symbol)).map(item=>item.symbol);
- return {annualPriority,session:meta.session,generatedAt:meta.generatedAt,source:"Radar cached listings and SEC EDGAR XBRL frames",fiscalYear:annual?current!.fiscalYear:null,balanceSheet:balance?current!.balanceSheet:null,fundamentalsFetchedAt:current?.fetchedAt??null,issuers,reasons};
+ const valueBatch=Object.fromEntries(annualPriority.filter(symbol=>Object.hasOwn(valueCandidates,symbol)).slice(0,2).map(symbol=>[symbol,valueCandidates[symbol]]));
+ return {...(Object.keys(valueBatch).length?{valueCandidates:valueBatch}:{}),annualPriority,session:meta.session,generatedAt:meta.generatedAt,source:"Radar cached listings and SEC EDGAR XBRL frames",fiscalYear:annual?current!.fiscalYear:null,balanceSheet:balance?current!.balanceSheet:null,fundamentalsFetchedAt:current?.fetchedAt??null,issuers,reasons};
 }

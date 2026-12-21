@@ -105,6 +105,7 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
  const [id,title,description]=spokes.find(([axis])=>axis===selected)??spokes[0];
  const reading=data.axes[id];
  const annualSources=id==="growth"?Object.entries(evidence?.growthFilings??{}):[];
+ const valueSources=id==="value"?Object.entries(evidence?.valueFilings??{}):[];
  const profitSources=id==="profitability"?Object.entries(evidence?.profitabilityFilings??{}):[];
  const gaps=snowflakeCoverageGaps(snapshot.rows,id,evidence,key?key.split(","):[]);
  return <section className={"d-block "+styles.card} aria-labelledby="snowflake-title">
@@ -159,6 +160,14 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
       <p>Fiscal years ended <time dateTime={filing.latestEnd}>{filing.latestEnd}</time> and <time dateTime={filing.priorEnd}>{filing.priorEnd}</time>. Filed <time dateTime={filing.filed}>{filing.filed}</time>.{filing.longYear?" Includes a 53-week fiscal year.":""}</p>
      </li>)}</ul>
      <p className="d-note">Uses sales as reported. Not adjusted for fiscal-year length, acquisitions, or spin-offs.</p>
+    </details>}
+    {valueSources.length>0&&<details className={styles.gaps}>
+     <summary>Annual filings used for Value</summary>
+     <p className="d-note">These comparisons use reported annual earnings per share and closing prices from the same market session.</p>
+     <ul aria-label="SEC annual Value filings">{valueSources.map(([symbol,filing])=><li key={symbol}>
+      <div><b>{symbol}</b><a href={filing.sourceUrl} target="_blank" rel="noreferrer">SEC filing · {filing.latestEnd}</a></div>
+      <p>Compared with {filing.peers.map(peer=><span key={peer.symbol}> <a href={peer.sourceUrl} target="_blank" rel="noreferrer">{peer.symbol} ({peer.latestEnd})</a></span>)}</p>
+     </li>)}</ul>
     </details>}
     {profitSources.length>0&&<details className={styles.gaps}>
      <summary>Annual filings used for profitability</summary>

@@ -47,3 +47,12 @@ it("keeps the original nine-listing score, expanding only thin same-industry pee
  expect(crunch([...rows,...Array.from({length:4},(_,i)=>make(i+20)),...extra])).toBe(50);
  expect(crunch([...sparse.slice(0,9),...extra.map(r=>({...r,industry:{sic:"9999",description:"Other"}}))])).toBeNull();
 });
+
+it("exports a bounded fallback group only for verified unscored peers on the same session",()=>{
+ const thin={...file,byTicker:{...file.byTicker,X1:{...facts(rows[0].cik),dilutedShares:null}}};
+ const r=buildPortfolioEvidence(meta,[rows[0]],sectors,thin,now);
+ expect(r.valueCandidates?.X1.peers.map(x=>x.symbol)).toEqual(["X2","X3","X4"]);
+ expect(buildPortfolioEvidence(meta,[rows[0]],sectors,file,now).valueCandidates).toBeUndefined();
+ const wrong={...thin,byTicker:{...thin.byTicker,X4:facts(rows[1].cik)}};
+ expect(buildPortfolioEvidence(meta,[rows[0]],sectors,wrong,now).valueCandidates).toBeUndefined();
+});

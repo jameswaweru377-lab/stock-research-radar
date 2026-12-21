@@ -55,6 +55,32 @@ export function annualFilingGrowth(facts:SecCompanyFactsPayload,submissions:SecS
  return null;
 }
 
+export type AnnualFilingValue={eps:number;latestEnd:string;filed:string;sourceUrl:string};
+
+/** Reported diluted USD EPS, from the exact accepted annual accession. */
+export function annualFilingValue(facts:SecCompanyFactsPayload,submissions:SecSubmissionPayload,cik:string,symbol:string,cutoff:number):AnnualFilingValue|null{
+ // Do not map issuer-wide earnings per share to an ambiguous listed instrument.
+ if(!Array.isArray(submissions.tickers)||submissions.tickers.length!==1)return null;
+ const reports=verifiedAnnualReports(facts,submissions,cik,symbol,cutoff);
+ const gaap=facts.facts?.["us-gaap"];
+ const raw=gaap?.EarningsPerShareDiluted?.units?.["USD/shares"];
+ if(!Array.isArray(raw))return null;
+ for(const report of reports){
+  if(report.end!==reports[0]?.end)break;
+  // Do not use annual EPS on a known later split basis. Don't use split ratios to guess an adjustment.
+  const splitTags=["StockSplitConversionRatio1","StockSplitConversionRatio"];
+  if(splitTags.some(tag=>Object.values(gaap?.[tag]?.units??{}).some(rows=>Array.isArray(rows)&&
+   rows.some(row=>dateMs(row.end)>dateMs(report.end)&&dateMs(row.end)<=cutoff&&Number.isFinite(row.val)&&row.val!==1))))return null;
+  const selected=uniquePeriod(raw.filter(row=>row.accn===report.accession&&row.form===report.form&&row.filed===report.filed&&
+   row.end===report.end&&annualDays(row)>=350&&annualDays(row)<=385));
+  if(!selected)continue;
+  if(!Number.isFinite(selected.val)||selected.val<=0)return null;
+  return {eps:selected.val,latestEnd:report.end,filed:report.filed,
+   sourceUrl:"https://www.sec.gov/Archives/edgar/data/"+String(Number(cik))+"/"+report.accession.replaceAll("-","")+"/"+report.doc};
+ }
+ return null;
+}
+
 export type AnnualFilingProfitability={netMargin:number;fcfMargin:number;latestEnd:string;filed:string;sourceUrl:string;longYear:boolean;
  capexBasis:"property-and-equipment"|"productive-assets"};
 

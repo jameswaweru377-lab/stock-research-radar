@@ -39,7 +39,8 @@ export const snowflakeReasonText={
 } as const;
 export type SnowflakeReason=keyof typeof snowflakeReasonText;
 export type IssuerEvidence={issuer:string} & Record<CompanyAxis,number|null>;
-export type SnowflakeEvidence={annualPriority?:string[];session:string;generatedAt:string;source:string;fiscalYear:string|null;balanceSheet:string|null;fundamentalsFetchedAt:string|null;issuers:Record<string,IssuerEvidence>;reasons?:Record<string,Partial<Record<SnowflakeAxis,SnowflakeReason>>>;growthFilings?:Record<string,AnnualFilingGrowth>;profitabilityFilings?:Record<string,AnnualFilingProfitability>};
+export type ValueCandidate={symbol:string;issuer:string;close:number};
+export type SnowflakeEvidence={valueCandidates?:Record<string,{focal:ValueCandidate;peers:ValueCandidate[]}>;valueFilings?:Record<string,{latestEnd:string;sourceUrl:string;peers:{symbol:string;latestEnd:string;sourceUrl:string}[]}>;annualPriority?:string[];session:string;generatedAt:string;source:string;fiscalYear:string|null;balanceSheet:string|null;fundamentalsFetchedAt:string|null;issuers:Record<string,IssuerEvidence>;reasons?:Record<string,Partial<Record<SnowflakeAxis,SnowflakeReason>>>;growthFilings?:Record<string,AnnualFilingGrowth>;profitabilityFilings?:Record<string,AnnualFilingProfitability>};
 export type SnowflakeFacts={annual:boolean;balance:boolean;pe:number|null;peerPes:readonly number[];revenueGrowth:number|null;netMargin:number|null;fcfMargin:number|null;liabilitiesToAssets:number|null;currentRatio:number|null;sic:string|null};
 
 const finite=(n:number|null|undefined):n is number=>typeof n==="number"&&Number.isFinite(n);
@@ -48,12 +49,15 @@ export const reportedGrowthScore=(growth:number|null|undefined)=>finite(growth)?
 export const profitabilityScore=(net:number|null|undefined,fcf:number|null|undefined)=>finite(net)&&finite(fcf)?(clamp(50+2*net)+clamp(50+2*fcf))/2:null;
 const validPe=(n:number|null):n is number=>finite(n)&&n>=1;
 
+export function relativePeScore(pe:number|null,peerPes:readonly number[]){
+ const peers=peerPes.filter(validPe);
+ return validPe(pe)&&peers.length>=3?100*peers.reduce((s,p)=>s+(p>pe?1:p===pe?.5:0),0)/peers.length:null;
+}
+
 export function issuerSnowflake(f:SnowflakeFacts):Record<CompanyAxis,number|null>{
- const peers=f.peerPes.filter(validPe);
- const pe=f.pe;
  const comparableBalance=f.sic!==null&&/^\d{4}$/.test(f.sic)&&!(Number(f.sic)>=6000&&Number(f.sic)<=6799);
  return {
-  value:f.annual&&validPe(pe)&&peers.length>=3?100*peers.reduce((s,p)=>s+(p>pe?1:p===pe?.5:0),0)/peers.length:null,
+  value:f.annual?relativePeScore(f.pe,f.peerPes):null,
   growth:f.annual?reportedGrowthScore(f.revenueGrowth):null,
   profitability:f.annual?profitabilityScore(f.netMargin,f.fcfMargin):null,
   health:f.balance&&comparableBalance&&finite(f.liabilitiesToAssets)&&f.liabilitiesToAssets>=0&&finite(f.currentRatio)&&f.currentRatio>=0
