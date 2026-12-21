@@ -55,3 +55,17 @@ it("reports the actual annual fallback blocker without masking other axes",async
  expect(recovered.reasons?.C1).toEqual({growth:"sales-missing"});
  expect(original.reasons?.C1.value).toBe("shares-incompatible");
 });
+
+it("passes through safe split-provider diagnostics without assigning a score",async()=>{
+ const denied=await enrichSnowflakeValue(evidence,async()=>annual,async symbols=>{
+  const data=await noActions(symbols);
+  data.C1={...data.C1,status:"unavailable",diagnostic:"denied",reason:"provider internals"};
+  return data;
+ });
+ expect(denied.issuers.C1.value).toBeNull();
+ expect(denied.reasons?.C1?.value).toBe("value-actions-denied");
+ const unconfirmed=await enrichSnowflakeValue(evidence,async(_id,symbol)=>symbol==="C1"?
+  {...annual,splitHints:[{date:"2026-11-19",ratio:8}]}:annual,noActions);
+ expect(unconfirmed.reasons?.C1?.value).toBe("value-actions-unconfirmed");
+ expect(unconfirmed.issuers.C1.value).toBeNull();
+});
