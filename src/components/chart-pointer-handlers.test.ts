@@ -2,14 +2,14 @@ import {describe, expect, it, vi} from "vitest";
 import type {PointerEvent as ReactPointerEvent, KeyboardEvent, MouseEvent} from "react";
 import type {ChartBar} from "../lib/market/chart-intervals";
 import type {ChartPoint} from "../lib/market/chart-tools";
-import {createChartPointerHandlers, type ChartDrag} from "./chart-pointer-handlers";
+import {chartPointerHandlers, type ChartDrag, type ChartPointerContext} from "./chart-pointer-handlers";
 
 const bars: ChartBar[] = Array.from({length: 10}, (_, i) => ({
   timestamp: new Date(Date.UTC(2026, 0, i + 1)).toISOString(),
   open: 100 + i, high: 105 + i, low: 95 + i, close: 102 + i, volume: 100,
 }));
 const ref = <T>(current: T) => ({current});
-function setup(overrides: Partial<Parameters<typeof createChartPointerHandlers>[0]> = {}) {
+function setup(overrides: Partial<ChartPointerContext> = {}) {
   const state = {
     drag: ref<ChartDrag | null>(null),
     drawingStart: ref<ChartPoint | null>(null),
@@ -21,13 +21,22 @@ function setup(overrides: Partial<Parameters<typeof createChartPointerHandlers>[
     shift: vi.fn(), zoom: vi.fn(), reset: vi.fn(), selectTool: vi.fn(), addDrawing: vi.fn(),
     setCursor: vi.fn(), setManualPrice: vi.fn(), setTextDraft: vi.fn(), setDraft: vi.fn(),
   };
-  const handlers = createChartPointerHandlers({
-    getState: () => state, width: 300, height: 200, left: 10, right: 290, top: 10,
+  const context: ChartPointerContext = {
+    state, width: 300, height: 200, left: 10, right: 290, top: 10,
     priceBottom: 160, finalBottom: 190, minT: 50, maxT: 200, axis: "linear",
     step: 10, slots: 40, fullWorkspace: true, visible: bars, magnet: false, tool: "crosshair",
     indexAt: px => Math.floor((px - 10) / 10), yPrice: py => 200 - py,
     ...callbacks, ...overrides,
-  });
+  };
+  const handlers = {
+    onKeyDown: (e: Parameters<typeof chartPointerHandlers.onKeyDown>[0]) => chartPointerHandlers.onKeyDown(e, context),
+    onPointerDown: (e: Parameters<typeof chartPointerHandlers.onPointerDown>[0]) => chartPointerHandlers.onPointerDown(e, context),
+    onPointerUp: (e: Parameters<typeof chartPointerHandlers.onPointerUp>[0]) => chartPointerHandlers.onPointerUp(e, context),
+    onPointerCancel: (e: Parameters<typeof chartPointerHandlers.onPointerCancel>[0]) => chartPointerHandlers.onPointerCancel(e, context),
+    onDoubleClick: (e: Parameters<typeof chartPointerHandlers.onDoubleClick>[0]) => chartPointerHandlers.onDoubleClick(e, context),
+    onPointerLeave: (e: Parameters<typeof chartPointerHandlers.onPointerLeave>[0]) => chartPointerHandlers.onPointerLeave(e, context),
+    onPointerMove: (e: Parameters<typeof chartPointerHandlers.onPointerMove>[0]) => chartPointerHandlers.onPointerMove(e, context),
+  };
   const target = {
     getBoundingClientRect: () => ({left: 0, top: 0, width: 300, height: 200}),
     setPointerCapture: vi.fn(), hasPointerCapture: vi.fn(() => true), releasePointerCapture: vi.fn(),

@@ -4,7 +4,7 @@ import {useRadarChartSeries} from "./use-radar-chart-series";
 import {ChartReplayControls,useChartReplayTimer,type Replay} from "./chart-replay";
 import {chartDrawingNode} from "./chart-drawing-layer";
 import {ChartPriceSeries,ChartMomentumPane,ChartVolumePane,ChartIndicatorPanes,compactCount,linePath} from "./chart-plot-layers";
-import {createChartPointerHandlers,type ChartDrag} from "./chart-pointer-handlers";
+import {chartPointerHandlers,type ChartDrag,type ChartPointerContext} from "./chart-pointer-handlers";
 import { TerminalDropdown } from "./terminal-dropdown";
 import { ChartIndicatorDialog } from "./chart-indicator-dialog";
 import { ChartDailyRisk } from "./chart-daily-risk";
@@ -297,8 +297,8 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const remaining=now!==undefined&&visualLast&&candleLive&&!replay&&anchor===null&&timeStep>0?Math.ceil((Date.parse(visualLast.timestamp)+timeStep-now)/1000):0;
  const countdown=remaining>0&&remaining<=timeStep/1000?String(Math.floor(remaining/60)).padStart(2,"0")+":"+String(remaining%60).padStart(2,"0"):null;
  const chosenValue=(key:Indicator)=>key==="sma20"||key==="ema20"||key==="ema50"?studies[key][studyStart+selectedIndex]:key==="rsi"?studies.rsi[studyStart+selectedIndex]:key==="macd"?studies.macd.line[studyStart+selectedIndex]:key==="bollinger"?studies.bollinger.middle[studyStart+selectedIndex]:null;
- const pointerHandlers=createChartPointerHandlers({
-  getState:()=>({drag,drawingStart,lastTap,touchPoints,pinchDistance}),
+ const pointerContext=():ChartPointerContext=>({
+  state:{drag,drawingStart,lastTap,touchPoints,pinchDistance},
   width,height,left,right,top,priceBottom,finalBottom,minT,maxT,axis,step,slots:view.slots,
   fullWorkspace,visible,magnet,tool,indexAt,yPrice,shift,zoom,reset,selectTool,addDrawing,
   setCursor,setManualPrice,setTextDraft,setDraft,
@@ -407,7 +407,13 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
     </div>}
     <div ref={host} className="radar-chart-plot" data-fast={fastInterval?"true":"false"} data-panels={Number(rsiOn)+Number(macdOn)} style={chartStyle}>
      {!source.length?<div className="radar-chart-empty" role="status">{loading?<div className="radar-skeleton" aria-label="Loading chart"/>:<>Chart data unavailable. {onRetry&&<button className="control" onClick={onRetry}>Retry</button>}</>}</div>:<svg className="radar-chart-svg" data-drawing={tool!=="crosshair"} data-grid={appearance.gridLines} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={symbol+" "+mode+" price chart; use arrow keys to pan and plus or minus to zoom"} tabIndex={0}
-      {...pointerHandlers}>
+      onKeyDown={e=>chartPointerHandlers.onKeyDown(e,pointerContext())}
+      onPointerDown={e=>chartPointerHandlers.onPointerDown(e,pointerContext())}
+      onPointerUp={e=>chartPointerHandlers.onPointerUp(e,pointerContext())}
+      onPointerCancel={e=>chartPointerHandlers.onPointerCancel(e,pointerContext())}
+      onDoubleClick={e=>chartPointerHandlers.onDoubleClick(e,pointerContext())}
+      onPointerLeave={e=>chartPointerHandlers.onPointerLeave(e,pointerContext())}
+      onPointerMove={e=>chartPointerHandlers.onPointerMove(e,pointerContext())}>
       <defs><clipPath id={plotRefId}><rect x={left} y={top} width={right-left} height={priceBottom-top}/></clipPath><linearGradient id={id+"area"} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="var(--chart-line)" stopOpacity=".30"/><stop offset="100%" stopColor="var(--chart-line)" stopOpacity=".02"/></linearGradient></defs>
       {sessionBands(visible,extended).map(b=><rect key={b.start} data-session-band="extended" x={Math.max(left,x(b.start)-step/2)} y={top} width={Math.min(right,x(b.end-1)+step/2)-Math.max(left,x(b.start)-step/2)} height={priceBottom-top} fill="#8793a4" opacity=".10"/>)}
       {tall&&visible.length>0&&sessionBands(visible,extended).map(b=>(b.end-b.start)*step>150&&!(y(visible[extreme(false)].low)>priceBottom-90&&Math.abs(x(extreme(false))-x(b.start)-70)<150)&&<text key={"band"+b.start} x={Math.max(left,x(b.start)-step/2)+14} y={priceBottom-12} className="radar-chart-axis">{marketSessionState(new Date(visible[b.start].timestamp))==="after-hours"?"After hours":"Before the open"}</text>)}
