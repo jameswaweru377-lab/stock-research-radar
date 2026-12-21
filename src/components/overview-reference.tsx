@@ -8,7 +8,9 @@ import { useWatchlist, useWatchlistStatus } from "../lib/use-watchlist";
 import { sessionDateLabel, watchlistState } from "../lib/research-workflow";
 import { dueResearchNotes } from "../lib/watch-research-notes";
 import { useResearchNotes } from "./watch-research-notes";
-import { useSessionQuotes } from "./use-session-quotes";
+import { useSessionQuoteReading } from "./use-session-quotes";
+import { useDisplayQuoteReading } from "./use-display-quotes";
+import { watchLeaders } from "../lib/watch-move-coverage";
 import { useCloses } from "./use-closes";
 import { useCompanyNames } from "./use-company-names";
 import { TopStoryBody } from "./top-story-card";
@@ -70,11 +72,11 @@ function Hero({ now, spy, breadth }: { now: Date; spy: Session; breadth?: Market
 }
 
 function Watchlist() {
-  const symbols = useWatchlist(), status=useWatchlistStatus(), quotes = useSessionQuotes(symbols.slice(0, 100), undefined, true);
-  const moved = symbols.filter(symbol => quotes[symbol]?.changePercent != null);
-  const change = (symbol: string) => quotes[symbol]!.changePercent!;
-  const lost = moved.filter(symbol => change(symbol) < 0).sort((a, b) => change(a) - change(b)).slice(0, 6);
-  const gained = moved.filter(symbol => change(symbol) > 0).sort((a, b) => change(b) - change(a)).slice(0, 6);
+  const symbols = useWatchlist(), status=useWatchlistStatus(), reading = useSessionQuoteReading(symbols, undefined, true);
+  const first = useDisplayQuoteReading(symbols.slice(0, 30)), second = useDisplayQuoteReading(symbols.slice(30, 40));
+  // Same rules as the Watchlist page: a price left over from an earlier session is not today's move.
+  const { moves: quotes, lost, gained } = watchLeaders(symbols, reading.quotes, { ...first.quotes, ...second.quotes }, new Date(reading.checkedAt || NaN));
+  const moved = Object.keys(quotes);
   const shown = [...lost, ...gained], closes = useCloses(shown), companies = useCompanyNames(shown), tags = useWhyScan(shown, shown);
   const group = (title: string, list: string[], none: string) => <div className={styles.heatGroup}><h3>{title}</h3>
     {list.length ? <WatchHeat bySize scale={heatScale(shown.map(symbol => quotes[symbol]?.changePercent))} height={410} phoneHeight={410} width={640} stocks={list.map(symbol => ({ symbol, name: companies[symbol]?.name, group: companies[symbol]?.sector ?? undefined, quote: quotes[symbol], closes: closes[symbol], reason: null, label: newsLine(tags[symbol]) ? "News" : null, news: newsLine(tags[symbol]) ? { headline: newsLine(tags[symbol])!, at: tags[symbol]?.at ?? null } : undefined }))}/> : <p className="d-note">{none}</p>}</div>;
@@ -90,7 +92,8 @@ export const freshReasons = (tags: Record<string, WhyTag>) => Object.values(tags
 const reasonText = (tag: WhyTag) => tag.kind === "news" ? tag.detail.replace(/ \([^()]*UTC\).*$/, "") : tag.detail;
 const none: string[] = [];
 function Interesting() {
-  const tags = freshReasons(useWhyScan(none, useWatchlist())), symbols = tags.map(tag => tag.symbol), quotes = useSessionQuotes(symbols, undefined, true), companies = useCompanyNames(symbols);
+  const tags = freshReasons(useWhyScan(none, useWatchlist())), symbols = tags.map(tag => tag.symbol), reading = useSessionQuoteReading(symbols, undefined, true), companies = useCompanyNames(symbols);
+  const quotes = watchLeaders(symbols, reading.quotes, {}, new Date(reading.checkedAt || NaN)).moves;
   if (!tags.length) return null;
   return <section className="d-col" aria-labelledby="home-interesting">
     <div className="d-between"><h2 id="home-interesting" className="d-h2">Interesting now</h2><Link className="d-link" href="/market-movers">See who jumped</Link></div>

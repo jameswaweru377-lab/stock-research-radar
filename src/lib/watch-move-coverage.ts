@@ -1,4 +1,4 @@
-import {lastCompletedSipSession,marketSessionDate,marketSessionState} from "./studio/market-session";
+import {lastCompletedSipSession,marketSessionDate,marketSessionState,previousMarketSessionDate} from "./studio/market-session";
 
 import type {DisplayQuote} from "./market/display-quote";
 
@@ -9,6 +9,7 @@ export type MoveQuote={
  status?:"current"|"stale";
  session?:string;
  changeBasis?:"completed-regular";
+ previousCloseAsOf?:string|null;
 };
 type WithChange={quote?:MoveQuote};
 
@@ -19,8 +20,11 @@ export function watchMoveWindow(now:Date){
 
 export function watchMoveForSession<T extends MoveQuote>(quote:T|undefined,window:ReturnType<typeof watchMoveWindow>):T|undefined{
  if(quote?.changePercent==null||!Number.isFinite(quote.changePercent)||!window.date||(quote.completedDate??(quote.asOf?marketSessionDate(new Date(quote.asOf)):null))!==window.date)return undefined;
+ // A single-exchange feed can carry a "previous close" from several sessions back when the stock had no
+ // trades there in between, so a live move counts only against the session right before today.
  const applies=window.regular
-  ? quote.session==="regular"&&quote.status==="current"&&quote.changeBasis!=="completed-regular"
+  ? quote.session==="regular"&&quote.status==="current"&&quote.changeBasis!=="completed-regular"&&
+   !!quote.previousCloseAsOf&&marketSessionDate(new Date(quote.previousCloseAsOf))===previousMarketSessionDate(new Date(window.date+"T17:00:00Z"))
   : quote.changeBasis==="completed-regular";
  return applies?quote:undefined;
 }
@@ -32,6 +36,16 @@ export function watchMoveWithClose(symbol:string,primary:MoveQuote|undefined,sna
  if(!snapshot||snapshot.symbol!==symbol||snapshot.source!=="Completed SIP session"||snapshot.date!==window.date||
   !Number.isFinite(snapshot.price)||snapshot.price<=0||snapshot.changePercent===null||!Number.isFinite(snapshot.changePercent)||snapshot.changePercent<=-100)return undefined;
  return {changePercent:snapshot.changePercent,completedDate:snapshot.date,status:"stale",changeBasis:"completed-regular"};
+}
+
+/** The Today page's "Lost most" and "Gained most": the same moves the Watchlist page counts, biggest first. */
+export function watchLeaders(symbols:readonly string[],quotes:Record<string,MoveQuote>,completed:Record<string,DisplayQuote>,now:Date,limit=6){
+ const window=watchMoveWindow(now),moves:Record<string,MoveQuote>={};
+ for(const symbol of symbols){const move=watchMoveWithClose(symbol,quotes[symbol],completed[symbol],window);if(move)moves[symbol]=move;}
+ const change=(symbol:string)=>moves[symbol].changePercent!,moved=Object.keys(moves);
+ return {moves,
+  lost:moved.filter(symbol=>change(symbol)<0).sort((a,b)=>change(a)-change(b)).slice(0,limit),
+  gained:moved.filter(symbol=>change(symbol)>0).sort((a,b)=>change(b)-change(a)).slice(0,limit)};
 }
 
 export function groupWatchMoves<T extends WithChange>(rows:readonly T[], now:Date){
