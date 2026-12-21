@@ -16,6 +16,11 @@ function subscribe(listener:()=>void){
   return ()=>{window.removeEventListener("storage",storage);window.removeEventListener(researchAlertsChangeEvent,listener);};
 }
 function getSnapshot(){return JSON.stringify({...readResearchAlerts(),read:readResearchReadIds()});}
+export function useResearchUnreadCount(){
+ const state:ResearchAlertsState & {read:string[]}=JSON.parse(useSyncExternalStore(subscribe,getSnapshot,()=>serverSnapshot));
+ const read=new Set(state.read);
+ return state.alerts.filter(alert=>!read.has(alert.id)).length;
+}
 function AlertMenu({title,unread,onRead,onDelete}:{title:string;unread:boolean;onRead:()=>void;onDelete:()=>void}){
   const [open,setOpen]=useState(false);
   useDismissMenu(open,()=>setOpen(false));
@@ -30,7 +35,10 @@ function AlertMenu({title,unread,onRead,onDelete}:{title:string;unread:boolean;o
 
 export function ResearchAlertsView({state,busy,message,confirmClear,onToggle,onCompare,onClear,onReset,onCancel,mode="both",read=[],onRead=()=>{},onDelete=()=>{}}:{read?:string[];onRead?:(ids:string[])=>void;onDelete?:(id:string)=>void;mode?:"both"|"history"|"settings";state:ResearchAlertsState;busy:boolean;message:string;confirmClear:boolean;onToggle:()=>void;onCompare:()=>void;onClear:()=>void;onReset:()=>void;onCancel:()=>void}){
   const available=state.status==="ready";
-  return <section id="research-change-alerts" className={`${styles.root} panel`} aria-labelledby="research-alerts-heading">
+  const [page,setPage]=useState(0);
+  const size=12, last=Math.max(0,Math.ceil(state.alerts.length/size)-1), current=Math.min(page,last);
+  const listed=mode==="history"?state.alerts.slice(current*size,(current+1)*size):state.alerts;
+  return <section id="research-change-alerts" data-mode={mode} className={`${styles.root} panel`} aria-labelledby="research-alerts-heading">
     <div className={styles.head}>
 <h2 id="research-alerts-heading">Research-change alerts</h2>
       {mode!=="history"&&<span className="badge" data-status={state.enabled&&available?"ok":"unavailable"}>{!available?"Unavailable":state.enabled?"Enabled on this browser":"Off"}</span>}
@@ -49,13 +57,18 @@ export function ResearchAlertsView({state,busy,message,confirmClear,onToggle,onC
       <button className="control" type="button" disabled={state.alerts.every(a=>read.includes(a.id))} onClick={()=>onRead(state.alerts.map(a=>a.id))}>Mark all read</button>
       {confirmClear ? <><button className="control" type="button" onClick={onClear}>Yes, delete all</button><button className="control" type="button" onClick={onCancel}>Cancel</button></> : <button className="control" type="button" onClick={onClear}>Delete all</button>}
     </div>}
-    {mode!=="settings"&&(state.alerts.length ? <ul className={styles.list} aria-label="Observed research change history">{state.alerts.map(a=>{const notice=describeResearchAlert(a);return <li key={a.id} data-read={read.includes(a.id)||undefined}>
-      <div className={styles.meta}><span className="badge" data-status={notice.attention?"stale":"ok"}>{notice.attention?"Review":"Information"}</span><span>{notice.source}</span>{mode==="history"&&<AlertMenu title={notice.title} unread={!read.includes(a.id)} onRead={()=>onRead([a.id])} onDelete={()=>onDelete(a.id)}/>}</div>
+    {mode!=="settings"&&(state.alerts.length ? <ul className={styles.list} aria-label="Observed research change history">{listed.map(a=>{const notice=describeResearchAlert(a);return <li key={a.id} data-read={read.includes(a.id)||undefined}>
+      <div className={styles.meta}><span className="badge" data-status={notice.attention?"stale":"ok"}>{notice.attention?"Review":"Information"}</span><span>{notice.source}</span>{!read.includes(a.id)&&<span className={styles.unread}>Unread</span>}{mode==="history"&&<AlertMenu title={notice.title} unread={!read.includes(a.id)} onRead={()=>onRead([a.id])} onDelete={()=>onDelete(a.id)}/>}</div>
       <h3>{notice.title}</h3><p>{notice.detail}</p>
       <div className={styles.meta}>Observed <time dateTime={a.observedAt}>{display(a.observedAt)}</time></div>
       {a.kind==="material"&&<div className={styles.meta}>Published <time dateTime={a.publishedAt}>{display(a.publishedAt)}</time></div>}
       <Link href={notice.href} className={styles.source}>Review source evidence ↗</Link>
     </li>;})}</ul> : <p className={styles.empty}>{state.enabled?"No research changes have been recorded on this device yet. This does not establish that nothing happened.":"No stored research-change alerts."}</p>)}
+    {mode==="history"&&last>0&&<nav className={styles.actions} aria-label="Research history pages">
+      {current>0&&<button className="control" type="button" onClick={()=>setPage(current-1)}>Newer</button>}
+      <span>Page {current+1}</span>
+      {current<last&&<button className="control" type="button" onClick={()=>setPage(current+1)}>Older</button>}
+    </nav>}
     {mode==="both"&&<p className={styles.foot}>Only compact public research status and event identifiers stay in browser storage, up to 40 notices. The first check, stale snapshots, older or uncertain article mentions, and unavailable feeds cannot generate a material-event alert. Disabling stops new collection immediately; clearing removes the local history only.</p>}
   </section>;
 }

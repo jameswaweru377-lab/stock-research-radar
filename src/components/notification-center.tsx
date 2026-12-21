@@ -13,10 +13,9 @@ import { ServerAlertSettings } from "./server-alert-settings";
 import { NotificationDeliverySettings } from "./notification-delivery-settings";
 import { markServerNotifications, useServerNotifications, type ServerRow } from "./server-notification-inbox";
 import { MarketRecapBody } from "./market-recap-notice";
-import { NoticePriceTrend } from "./notice-price-trend";
 import { WebPushControls } from "./web-push-controls";
-import {ChartPriceAlertList} from "./chart-price-alerts";
-import { ResearchAlerts } from "./research-alerts";
+import {ChartPriceAlertList, useActivePriceAlertCount} from "./chart-price-alerts";
+import { ResearchAlerts, useResearchUnreadCount } from "./research-alerts";
 import { PwaControls } from "./pwa-controls";
 import styles from "./notification-center.module.css";
 
@@ -24,6 +23,9 @@ import styles from "./notification-center.module.css";
 const goneKey = "radar.notifications.hidden.v1";
 type Gone = { before: number; ids: string[] };
 const noGone: Gone = { before: 0, ids: [] };
+function deleteThroughNow(previous: number, timestamps: readonly string[]) {
+  return Math.max(previous, Date.now(), ...timestamps.map(stamp => Date.parse(stamp)));
+}
 const goneEvent = "radar:notifications-hidden";
 const subscribeGone = (callback: () => void) => { window.addEventListener("storage", callback); window.addEventListener(goneEvent, callback); return () => { window.removeEventListener("storage", callback); window.removeEventListener(goneEvent, callback); }; };
 const readGone = () => { try { return localStorage.getItem(goneKey) ?? ""; } catch { return ""; } };
@@ -61,15 +63,15 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
   const { state, riskStatus, nightlyStatus, notices }: Snapshot = JSON.parse(useSyncExternalStore(subscribe, getSnapshot, () => serverSnapshot));
   const [filter, setFilter] = useState<"all" | "alerts" | "prices" | "reports" | "research">("all");
   const [page, setPage] = useState(0);
-  const [chartId, setChartId] = useState<string | null>(null);
-  const { state: server } = useServerNotifications(page);
+  const reportView = filter === "reports";
+  const { state: server } = useServerNotifications(reportView ? 0 : page);
+  const priceCount = useActivePriceAlertCount(), researchCount = useResearchUnreadCount();
   const [message, setMessage] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
   const [menu, setMenu] = useState<string | null>(null), [confirmAll, setConfirmAll] = useState(false);
   useDismissMenu(menu !== null, () => setMenu(null));
   const rawGone = useSyncExternalStore(subscribeGone, readGone, () => ""), gone = useMemo(() => parseGone(rawGone), [rawGone]);
   const hide = (next: Gone) => { try { localStorage.setItem(goneKey, JSON.stringify(next)); window.dispatchEvent(new Event(goneEvent)); } catch { setMessage("Could not save the delete on this device."); } };
-  const [weekAgo] = useState(() => Date.now() - 7 * 864e5);
   const editable = state.status === "ready";
   const unread = notices.filter(notice => !state.readIds.includes(notice.id));
   const serverUnread = server?.unread ?? 0;
@@ -87,8 +89,21 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
   const localItems: Item[] = notices.map(notice => ({ id: notice.id, title: notice.title, body: notice.detail, time: notice.asOf, href: notice.href, open: notice.kind === "risk" ? "Open paper portfolio" : notice.kind === "nightly" ? "Open nightly review" : "Open reports",
     unread: !state.readIds.includes(notice.id), label: notice.severity === "critical" ? "Risk" : notice.severity === "attention" ? "Review" : "Report", tone: notice.severity === "critical" ? "error" : notice.severity === "attention" ? "stale" : "ok", source: notice.source,
     layout: notice.kind === "report" && notice.code === "daily-report-ready" ? "session" : undefined, read: () => markRead([notice.id]) }));
-  const items = (filter === "alerts" ? serverItems : filter === "reports" ? localItems : [...serverItems, ...localItems]).filter(item => Date.parse(item.time) > weekAgo && Date.parse(item.time) > gone.before && !gone.ids.includes(item.id)).sort((a, b) => b.time.localeCompare(a.time)); // older than 7 days is hidden, not deleted
-  const totalUnread = serverUnread + unread.length;
+  const byTime = (a: Item, b: Item) => b.time.localeCompare(a.time);
+  const visible = (item: Item) => Date.parse(item.time) > gone.before && !gone.ids.includes(item.id);
+  const savedLocal = localItems.filter(visible).sort(byTime);
+  const localPage = savedLocal.slice(page * 25, (page + 1) * 25);
+  const items = (filter === "alerts" ? serverItems.filter(visible) : reportView ? localPage : [...serverItems.filter(visible), ...localPage])
+    .sort((a, b) => Number(b.unread) - Number(a.unread) || byTime(a, b));
+  const lanes = [
+    {key:"updates", label:"Individual alerts and reports", items:items.filter(item => item.layout !== "recap")},
+    {key:"recaps", label:"Market recaps", items:items.filter(item => item.layout === "recap")},
+  ].filter(lane => lane.items.length > 0);
+  const totalUnread = serverUnread + savedLocal.filter(item => item.unread).length;
+  const counts = {all:totalUnread, alerts:serverUnread, prices:priceCount, reports:savedLocal.filter(item => item.unread).length, research:researchCount};
+  const countNames = {all:"unread inbox notices",alerts:"unread market alerts",prices:"active price alerts",reports:"unread report notices",research:"unread research changes"};
+  const canPage = filter === "all" || filter === "alerts" || reportView;
+  const hasOlder = (!reportView && server?.rows.length === 25) || (filter !== "alerts" && savedLocal.length > (page + 1) * 25);
   function markAll() {
     if (unread.length) markRead(unread.map(notice => notice.id));
     if (serverUnread) void markServerNotifications().catch(() => setMessage("Read status could not be saved."));
@@ -96,7 +111,7 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
   const riskCount = notices.filter(notice => notice.kind === "risk").length;
 
   function remove(item: { id: string; unread: boolean; read: () => void }) { if (item.unread) item.read(); hide({ ...gone, ids: [...gone.ids, item.id].slice(-500) }); setMenu(null); }
-  function removeAll() { markAll(); hide({ before: Math.max(gone.before, ...items.map(item => Date.parse(item.time))), ids: [] }); setConfirmAll(false); setMessage("All notifications deleted."); }
+  function removeAll() { markAll(); hide({ before: deleteThroughNow(gone.before, items.map(item => item.time)), ids: [] }); setConfirmAll(false); setMessage("All notifications deleted."); }
   function toggle(category: NotificationCategory, enabled: boolean) {
     setMessage(setNotificationPreference(category, enabled) ? "Local notification preference saved." : "Preference could not be saved. No new notification collection was enabled.");
   }
@@ -127,16 +142,19 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
             </div>
             <div className={styles.filters} role="group" aria-label="Filter notifications">
               {([["all", "All"], ["alerts", "Market alerts"], ["prices", "Price alerts"], ["reports", "Reports"], ["research", "Research changes"]] as const).map(([kind, label]) => (
-                <button type="button" key={kind} aria-pressed={filter === kind} onClick={() => setFilter(kind)} className={styles.filter}>{label}</button>
+                <button type="button" key={kind} aria-pressed={filter === kind} onClick={() => {setFilter(kind);setPage(0);setMenu(null);}} className={styles.filter}>
+                  {label}{counts[kind] > 0 && <span className={styles.filterCount} aria-label={counts[kind] + " " + countNames[kind]}>{counts[kind]}</span>}
+                </button>
               ))}
             </div>
           </header>
           {filter === "prices" ? <ChartPriceAlertList embedded/> : filter === "research" ? <ResearchAlerts mode="history"/> : items.length ? (
-            <ul className={styles.notices}>
-              {items.map((item, index) => {
+            <div className={styles.alertLanes} data-split={lanes.length === 2}>
+            {lanes.map(lane => <ul key={lane.key} className={styles.notices + " " + styles.alertLane} aria-label={lane.label} data-alert-lane={lane.key}>
+              {lane.items.map(item => {
                 const headline=item.layout==="stock"?stockMoveHeadline(item.title,item.symbol):null;
                 const researchChange=item.layout==="event"&&/\bresearch status changed\b/i.test(item.title);
-                return <li key={item.id} data-card-role={index === 0 ? "lead" : index === 1 ? "companion" : "standard"} data-read={!item.unread} data-severity={item.tone === "error" ? "critical" : item.tone === "stale" ? "attention" : "info"}>
+                return <li key={item.id} data-read={!item.unread} data-severity={item.tone === "error" ? "critical" : item.tone === "stale" ? "attention" : "info"}>
                   <div data-layout={item.layout} data-move-tone={headline?.direction} className={item.layout ? styles.noticeBody + " " + styles.editorial : styles.noticeBody}>
                     <div className={styles.noticeMeta}>
                       {item.layout === "stock" || item.layout === "recap" || item.layout === "session"
@@ -162,13 +180,9 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
                     {item.layout === "session" && <span className={styles.evidenceStatus} data-partial={item.tone === "stale"}>{item.tone === "stale" ? "Evidence incomplete" : "Available evidence checked"}</span>}
                     {item.layout === "recap" && item.recapData ? <MarketRecapBody body={item.body} data={item.recapData}/> : <p>{item.body}</p>}
                     {item.layout === "stock" || item.layout === "event" ? <>
-                      {chartId === item.id && item.symbol && <NoticePriceTrend key={item.symbol} symbol={item.symbol}/>}
                       <div className={styles.editorialFooter}>
                         <span>{item.source}</span>
                         <div className={styles.editorialActions}>
-                          {item.symbol && <button type="button" className="control" aria-expanded={chartId === item.id} onClick={() => setChartId(chartId === item.id ? null : item.id)}>
-                            {chartId === item.id ? "Hide chart" : "Show price chart"}
-                          </button>}
                           <Link href={item.href} className="d-btn">{researchChange?"Review source evidence":"Open alert"}</Link>
                         </div>
                       </div>
@@ -179,7 +193,8 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
                   </div>
                 </li>;
               })}
-            </ul>
+            </ul>)}
+            </div>
           ) : server === undefined && filter !== "reports" ? <LoadingSkeleton rows={4} label="Loading notifications"/> : (
             <div className={styles.empty}>
               <span className={styles.emptyIcon}><NoticeIcon kind="report" /></span>
@@ -187,7 +202,11 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
               <p className="muted">Alerts about your watchlist, big movers and upcoming events will show up here.</p>
             </div>
           )}
-          {filter !== "prices" && filter !== "research" && filter !== "reports" && server?.rows.length === 25 && <nav className={styles.inboxPages} aria-label="Notification pages"><button className="control" type="button" onClick={() => setPage(p => p + 1)}>Older</button>{page > 0 && <button className="control" type="button" onClick={() => setPage(p => p - 1)}>Newer</button>}</nav>}
+          {canPage && (hasOlder || page > 0) && <nav className={styles.inboxPages} aria-label="Notification pages">
+            {page > 0 && <button className="control" type="button" onClick={() => {setPage(p => p - 1);setMenu(null);}}>Newer</button>}
+            <span>Page {page + 1}</span>
+            {hasOlder && <button className="control" type="button" onClick={() => {setPage(p => p + 1);setMenu(null);}}>Older</button>}
+          </nav>}
           </section>
           {filter === "all" && <details className={styles.researchArchive}>
             <summary>Browse research changes</summary>

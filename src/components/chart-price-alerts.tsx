@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useState,useSyncExternalStore} from "react";
 import Link from "next/link";
+import styles from "./notification-center.module.css";
 import {evaluatePriceAlerts,parsePriceAlerts,readAlertSnapshot,saveAlerts,subscribeAlerts,type AlertDirection,type Observation} from "../lib/market/chart-price-alerts";
 export function useChartPriceAlerts(symbol:string,observation:Observation|undefined,now:number|undefined,enabled:boolean){
  const samplePrice=observation?.price,sampleTime=observation?.asOf,sampleSource=observation?.source;
@@ -22,8 +23,26 @@ export function ChartAlertEditor({symbol,price,onClose}:{symbol:string;price:num
  <button className="control" type="submit">Create alert</button><Link href="/notifications">Manage alerts</Link>{message&&<p role="status">{message}</p>}
  </form>;
 }
+function useSavedPriceAlerts(){
+ return parsePriceAlerts(useSyncExternalStore(subscribeAlerts,readAlertSnapshot,()=>"[]"));
+}
+export function useActivePriceAlertCount(){
+ return useSavedPriceAlerts().filter(rule=>!rule.triggered).length;
+}
 export function ChartPriceAlertList({embedded=false}:{embedded?:boolean}={}){
- const rules=parsePriceAlerts(useSyncExternalStore(subscribeAlerts,readAlertSnapshot,()=>"[]"));
+ const rules=useSavedPriceAlerts();
  const [message,setMessage]=useState("");
- return <section className={embedded?"radar-alert-list":"panel radar-alert-list"}>{!embedded&&<h2>Chart price alerts</h2>}<p className="muted">Alerts you set on a chart. They fire once when the price crosses your level while that chart is open on this device.</p>{rules.length?rules.map(rule=><div key={rule.id}><Link href={"/stocks/"+rule.symbol}>{rule.symbol}</Link><span>{rule.direction==="either"?"Crosses level":rule.direction==="above"?"Crosses above":"Crosses below"} {rule.level.toLocaleString("en-US",{maximumFractionDigits:12})} USD</span><span>{rule.triggered?"Triggered at "+rule.triggered.price+" · "+rule.triggered.source+" · "+rule.triggered.asOf:"Waiting for crossing"}</span><button className="control" onClick={()=>{if(!saveAlerts(parsePriceAlerts(readAlertSnapshot()).filter(r=>r.id!==rule.id)))setMessage("Could not remove alert.");}}>Remove</button></div>):<p className="muted">No price alerts yet. On any chart, click the ＋ next to the crosshair price to set one.</p>}{message&&<p role="status">{message}</p>}</section>;
+ return <section className={styles.priceAlerts} aria-label="Price alert rules">
+  <h2>{embedded?"Your price alerts":"Chart price alerts"}</h2>
+  <p className="muted">These alerts only check prices while the chart is open on this device.</p>
+  {rules.length ? <ul className={styles.priceRules}>{rules.map(rule=><li key={rule.id}>
+    <div className={styles.priceRuleTop}><Link href={"/stocks/"+rule.symbol}>{rule.symbol}</Link><span data-triggered={!!rule.triggered}>{rule.triggered?"Triggered":"Active"}</span></div>
+    <p>{rule.direction==="either"?"Crosses":rule.direction==="above"?"Crosses above":"Crosses below"} <strong>{rule.level.toLocaleString("en-US",{maximumFractionDigits:12})} USD</strong></p>
+    <div className={styles.priceRuleFoot}>
+      <span>{rule.triggered?<>At {rule.triggered.price} USD · {rule.triggered.source} · <time dateTime={rule.triggered.asOf}>{rule.triggered.asOf}</time></>:"Waiting for a price crossing"}</span>
+      <button type="button" className="control" aria-label={"Remove "+rule.symbol+" price alert"} onClick={()=>{if(!saveAlerts(parsePriceAlerts(readAlertSnapshot()).filter(r=>r.id!==rule.id)))setMessage("Could not remove alert.");}}>Remove</button>
+    </div>
+  </li>)}</ul> : <p className={styles.priceEmpty}>No price alerts yet. Use the ＋ next to the crosshair price on a chart to set one.</p>}
+  {message&&<p role="status">{message}</p>}
+ </section>;
 }
