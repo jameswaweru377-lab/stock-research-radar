@@ -70,7 +70,7 @@ function legacySnapshot(sample:SnapshotRow[],m:SnapshotMeta,version="4"){
  const encoded=encodeSnapshot(m,sample),n=Number(encoded.metadata.indexBytes);
  const original=JSON.parse(gunzipSync(encoded.bytes.subarray(0,n)).toString("utf8"));
  const data=encoded.bytes.subarray(n),all=gzipSync(JSON.stringify(sample));
- const legacyIndex=gzipSync(JSON.stringify({...original,all:[data.length,all.length],...(version==="1"?{lookup:undefined,peers:undefined}: {})}));
+ const legacyIndex=gzipSync(JSON.stringify({...original,capPages:undefined,all:[data.length,all.length],...(version==="1"?{lookup:undefined,peers:undefined}: {})}));
  return {bytes:Buffer.concat([legacyIndex,data,all]),metadata:{...encoded.metadata,indexBytes:String(legacyIndex.length),indexVersion:version}};
 }
 it("upgrades the already-published v1 snapshot atomically without calling any providers or changing quote rows",async()=>{
@@ -206,4 +206,22 @@ it("uses deeper same-industry listings for Snowflake without changing the eight-
  const oldPeer=await readSnapshot(old.bucket,new URLSearchParams({peer:"X0"}));
  expect(await upgradeSnapshotIndex(old.bucket,old.head())).toMatchObject({stored:true});
  expect(await readSnapshot(old.bucket,new URLSearchParams({peer:"X0"}))).toEqual(oldPeer);
+});
+
+it("pages through completed market caps using two range reads, ignoring larger trading volumes",async()=>{
+ const sample=rows.slice(0,36).map((r,i)=>({...r,marketCap:i===0?undefined:i===1?0:i===2?NaN:i*1e9}));
+ const f=bucketFixture(encodeSnapshot({...meta,total:sample.length},sample));
+ const first=await readSnapshot(f.bucket,new URLSearchParams({by:"marketCap",dir:"desc"}));
+ const second=await readSnapshot(f.bucket,new URLSearchParams({by:"marketCap",dir:"desc",page:"2"}));
+ expect(first).toMatchObject({page:1,pages:2,matches:36,sort:{key:"marketCap",asc:false}});
+ expect(first&&"rows" in first&&first.rows.map(r=>r.symbol)).toEqual(Array.from({length:30},(_,i)=>"X"+(35-i)));
+ expect(second&&"rows" in second&&second.rows.map(r=>r.symbol)).toEqual(["X5","X4","X3","X0","X1","X2"]);
+ expect(f.bucket.get).toHaveBeenCalledTimes(4);
+});
+
+it("sorts an older completed snapshot globally before its cap index is rebuilt",async()=>{
+ const sample=rows.slice(0,35).map((r,i)=>({...r,marketCap:i*1e9}));
+ const f=bucketFixture(legacySnapshot(sample,{...meta,total:sample.length},"9"));
+ const result=await readSnapshot(f.bucket,new URLSearchParams({by:"marketCap"}));
+ expect(result).toMatchObject({rows:[expect.objectContaining({symbol:"X34"}),...Array.from({length:29},(_,i)=>expect.objectContaining({symbol:"X"+(33-i)}))]});
 });
