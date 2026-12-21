@@ -93,7 +93,7 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
   type Item = { id: string; title: string; body: string; time: string; href: string; open: string; unread: boolean; label: string; tone: "ok" | "stale" | "error"; source: string; layout?: "stock" | "momentum" | "recap" | "session" | "event"; symbol?: string; momentum?: string; recapData?: ServerRow["data"]; read: () => void };
   const serverItems: Item[] = (server?.rows ?? []).map(row => {
     const isTest = row.kind === "test" || row.title === "Radar test notification";
-    const symbol = /^[A-Z][A-Z0-9.-]{0,14}$/.test(row.symbol ?? "") ? row.symbol ?? undefined : undefined;
+    const symbol = typeof row.symbol === "string" && row.symbol === row.symbol.trim() && /^[A-Z][A-Z0-9.-]{0,14}$/.test(row.symbol) ? row.symbol : undefined;
     const momentum = momentumNotice(row, symbol);
     const layout = isTest ? undefined : momentum ? "momentum" : row.kind === "digest" ? "recap" : row.kind === "event" ? "event" :
       row.kind === "watchlist-move" || row.kind === "runner" ? "stock" : undefined;
@@ -170,8 +170,10 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
             {lanes.map(lane => <ul key={lane.key} className={styles.notices + " " + styles.alertLane} aria-label={lane.label} data-alert-lane={lane.key}>
               {lane.items.map(item => {
                 const headline=item.layout==="stock"?stockMoveHeadline(item.title,item.symbol):null;
+                const stockHref=(item.layout==="stock" || item.layout==="momentum") && item.symbol ? "/stocks/"+encodeURIComponent(item.symbol) : null;
                 const researchChange=item.layout==="event"&&/\bresearch status changed\b/i.test(item.title);
-                return <li key={item.id} data-read={!item.unread} data-severity={item.tone === "error" ? "critical" : item.tone === "stale" ? "attention" : "info"}>
+                return <li key={item.id} className={stockHref ? styles.stockAlertCard : undefined} data-read={!item.unread} data-severity={item.tone === "error" ? "critical" : item.tone === "stale" ? "attention" : "info"}>
+                  {stockHref&&<Link className={styles.stockAlertLink} href={stockHref} aria-label={"View "+item.symbol+" stock overview"} prefetch={false}/>}
                   <div data-layout={item.layout} data-move-tone={headline?.direction} className={item.layout ? styles.noticeBody + " " + styles.editorial : styles.noticeBody}>
                     <div className={styles.noticeMeta}>
                       {item.layout === "stock" || item.layout === "momentum" || item.layout === "recap" || item.layout === "session"
@@ -197,7 +199,7 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
                     </div> : <h3>{item.title}</h3>}
                     {item.layout === "session" && <span className={styles.evidenceStatus} data-partial={item.tone === "stale"}>{item.tone === "stale" ? "Evidence incomplete" : "Available evidence checked"}</span>}
                     {item.layout === "recap" && item.recapData ? <MarketRecapBody body={item.body} data={item.recapData}/> : <p>{item.body}</p>}
-                    {item.layout === "stock" || item.layout === "event" ? <>
+                    {item.layout === "event" ? <>
                       <div className={styles.editorialFooter}>
                         <span>{item.source}</span>
                         <div className={styles.editorialActions}>
@@ -207,7 +209,7 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
                     </> : item.layout === "recap" || item.layout === "session" ? <div className={styles.editorialFooter}>
                       <span>{item.source}</span>
                       <Link href={item.href} className={styles.noticeLink}>{item.layout === "recap" ? "View market recap" : "Open report"}</Link>
-                    </div> : <Link href={item.href} className={styles.noticeLink}>{item.open} ↗</Link>}
+                    </div> : item.layout === "stock" ? null : <Link href={item.href} className={styles.noticeLink}>{item.open} ↗</Link>}
                     </>}
                   </div>
                 </li>;

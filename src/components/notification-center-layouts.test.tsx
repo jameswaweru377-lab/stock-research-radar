@@ -130,5 +130,41 @@ it("does not compact a generic runner or an unsupported Momentum stage",()=>{
   expect(html).toContain('data-layout="stock"');
   expect(html).toContain("Ordinary move");
   expect(html).toContain("Retained unsupported signal");
-  expect(html).toContain("Open alert");
+  expect(html).not.toContain("Open alert");
+});
+
+it("makes stock moves and Momentum cards link to the ticker overview without the old footer",()=>{
+ fixtures.rows=[
+  {...row("stock","watchlist-move","FICT +3.16%","Pre-market · 08:45 EAT",{source:"Unique stock provider"}, "FICT"),url:"/chart/FICT"},
+  {...row("momentum","runner","MOM: early momentum","Keep the compact Momentum layout",{
+   source:"Momentum Radar",signal:"momentum",stage:"early-momentum",score:28,
+  },"MOM"),url:"https://broker.invalid/MOM"},
+ ];
+ const html=renderToStaticMarkup(<NotificationCenter/>);
+ expect(html).toMatch(/<a[^>]*aria-label="View FICT stock overview"[^>]*href="\/stocks\/FICT"[^>]*><\/a>/);
+ expect(html).toMatch(/<a[^>]*aria-label="View MOM stock overview"[^>]*href="\/stocks\/MOM"[^>]*><\/a>/);
+ expect(html).toMatch(/<button[^>]*aria-label="Actions for FICT \+3\.16%"[^>]*aria-haspopup="menu"/);
+ expect(html).toMatch(/<button[^>]*aria-label="Actions for MOM: early momentum"[^>]*aria-haspopup="menu"/);
+ expect(html).toContain('data-move-headline="up"');
+ expect(html).toContain("+3.16%");
+ expect(html).toContain("Pre-market · 08:45 EAT");
+ expect(html).toContain("MOM · early momentum (score 28/100)");
+ expect(html).not.toContain("Unique stock provider");
+ expect(html).not.toContain("Open alert");
+ expect(html).not.toMatch(/href="(?:\/chart\/FICT|https:\/\/broker\.invalid\/MOM)"/);
+});
+
+it("keeps stock moves without a safe ticker readable and non-clickable",()=>{
+ fixtures.rows=[
+  {...row("absent","watchlist-move","UNVERIFIED +3.00%","Saved session note"),url:"/stocks/UNVERIFIED"},
+  {...row("unsafe","runner","Untrusted ticker","Saved result",{},"BAD/../x?z"),url:"https://broker.invalid/saved"},
+  {...row("whitespace","runner","Malformed ticker","Whitespace must not be mapped to a company",{},"FICT\n"),url:"/stocks/FICT"},
+ ];
+ const html=renderToStaticMarkup(<NotificationCenter/>);
+ expect(html).toContain("UNVERIFIED +3.00%");
+ expect(html).toContain("Saved session note");
+ expect(html).toContain("Untrusted ticker");
+ expect(html).toContain("Actions for Untrusted ticker");
+ expect(html).not.toMatch(/href="(?:\/stocks\/|https:\/\/broker.invalid)/);
+ expect(html).not.toContain("Open alert");
 });
