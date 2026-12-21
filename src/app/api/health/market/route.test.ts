@@ -20,12 +20,13 @@ beforeEach(()=>{
 });
 afterEach(()=>{vi.useRealTimers();vi.unstubAllEnvs();vi.resetAllMocks();});
 it("requires the fixed probe credential and never queries data for unauthorized or arbitrary paths",async()=>{
- for(const request of [new Request(url),new Request(url+"?symbol=AAPL",{headers:auth}),new Request(url,{headers:{...auth,cookie:"owner=unexpected"}})])expect((await GET(request)).status).toBe(401);
+ for(const request of [new Request(url),new Request(url+"?symbol=AAPL",{headers:auth}),new Request(url,{headers:{...auth,cookie:"owner=unexpected"}})]){const response=await GET(request);expect(response.status).toBe(401);expect(response.headers.get("Server-Timing")).toBeNull();}
  expect(quote).not.toHaveBeenCalled();expect(chart).not.toHaveBeenCalled();expect(listing).not.toHaveBeenCalled();
 });
 it("checks actual observations and returns only booleans",async()=>{
  const response=await GET(new Request(url,{headers:auth}));
  expect(response.status).toBe(200);expect(await response.json()).toEqual({status:"ok",checks:{quote:true,chart:true,listingSearch:true,priceAgreement:true,backgroundJobs:true,secFigures:true,exchangeRate:true}});
+ expect(response.headers.get("Server-Timing")).toMatch(/^quote;dur=\d+, chart;dur=\d+, listingSearch;dur=\d+, priceAgreement;dur=\d+, backgroundJobs;dur=\d+, secFigures;dur=\d+, exchangeRate;dur=\d+$/);
  expect(quote).toHaveBeenCalledWith(["NVDA"]);expect(chart).toHaveBeenCalledWith("NVDA","intraday","2026-12-04");expect(listing).toHaveBeenCalledWith("NVDA",1);
 });
 it("fails when the provider returns empty bars, bad price or a missing listing despite successful reads",async()=>{
@@ -53,4 +54,25 @@ it("fails when a job has a problem, the SEC figures are old or the exchange rate
  const response=await GET(new Request(url,{headers:auth}));
  expect(response.status).toBe(503);
  expect((await response.json()).checks).toEqual({quote:true,chart:true,listingSearch:true,priceAgreement:true,backgroundJobs:false,secFigures:false,exchangeRate:false});
+});
+
+it("keeps the bounded price-agreement deadline visible without changing the boolean contract",async()=>{
+ vi.useRealTimers();
+ vi.useFakeTimers();vi.setSystemTime(new Date("2026-12-06T12:00:00Z"));
+ prices.mockReturnValue(new Promise(()=>{}));
+ const pending=GET(new Request(url,{headers:auth}));
+ await vi.advanceTimersByTimeAsync(5000);
+ const response=await pending;
+ expect(response.status).toBe(200);
+ expect((await response.json()).checks.priceAgreement).toBe(true);
+ expect(response.headers.get("Server-Timing")).toMatch(/priceAgreement;dur=\d+;desc="deadline"/);
+ expect(vi.getTimerCount()).toBe(0);
+});
+it("clears the unused price-agreement timeout after a completed check",async()=>{
+ vi.useRealTimers();
+ vi.useFakeTimers();vi.setSystemTime(new Date("2026-12-06T12:00:00Z"));
+ const response=await GET(new Request(url,{headers:auth}));
+ expect(response.status).toBe(200);
+ expect(response.headers.get("Server-Timing")).not.toContain("deadline");
+ expect(vi.getTimerCount()).toBe(0);
 });
