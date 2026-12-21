@@ -88,13 +88,13 @@ describe("savedAnnualResult",()=>{
   expect(savedResultKey("value","../../x",symbol)).toBeNull();
   expect(savedResultKey("value","0000000000",symbol)).toBeNull();
   expect(savedResultKey("filing",cik,"sndk/../x")).toBeNull();
-  expect(key).toBe("research/sec-annual-results/v3/value/0002023554-SNDK.json");
+  expect(key).toBe("research/sec-annual-results/v4/value/0002023554-SNDK.json");
  });
 
  it("validates saved growth, profitability and health evidence",()=>{
   const sourceUrl=filing.sourceUrl;
   expect(isAnnualFilingEvidence({growth:null,profitability:null,health:null})).toBe(true);
-  expect(isAnnualFilingEvidence({growth:{changePercent:12,latestEnd:"2026-07-03",priorEnd:"2025-06-27",filed:"2026-08-17",sourceUrl,longYear:true},
+  expect(isAnnualFilingEvidence({growth:{changePercent:12,years:1,latestEnd:"2026-07-03",priorEnd:"2025-06-27",filed:"2026-08-17",sourceUrl,longYear:true},
    profitability:{netMargin:20,fcfMargin:15,latestEnd:"2026-07-03",filed:"2026-08-17",sourceUrl,longYear:true,capexBasis:"property-and-equipment"},
    health:{liabilitiesToAssets:.75,currentRatio:.8,balanceDate:"2026-07-03",filed:"2026-08-17",sourceUrl}})).toBe(true);
   // Saved before the health measure existed: read SEC again rather than guess.

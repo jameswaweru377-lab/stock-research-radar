@@ -7,7 +7,7 @@ const issuer=(n:number,growth:number|null)=>({issuer:String(n).padStart(10,"0"),
 const fixture:SnowflakeEvidence={session:"2026-12-18",generatedAt:"2026-12-18T22:00:00Z",source:"synthetic",fiscalYear:"CY2025",balanceSheet:"CY2025Q4I",fundamentalsFetchedAt:null,
  issuers:{AAA:issuer(1,null),BBB:issuer(2,50),CCC:issuer(3,null)},
  reasons:{AAA:{growth:"sales-missing"},CCC:{growth:"fact-quality-hold"},DDD:{growth:"issuer-unverified"}}};
-const annual:AnnualFilingGrowth={changePercent:12.5,latestEnd:"2026-07-03",priorEnd:"2025-06-27",filed:"2026-08-20",longYear:true,sourceUrl:"https://www.sec.gov/Archives/edgar/data/1/000000000126000006/demo.htm"};
+const annual:AnnualFilingGrowth={changePercent:12.5,years:1,latestEnd:"2026-07-03",priorEnd:"2025-06-27",filed:"2026-08-20",longYear:true,sourceUrl:"https://www.sec.gov/Archives/edgar/data/1/000000000126000006/demo.htm"};
 const rows=[
  {account:"Demo",label:"AAA",shares:"1",valueCents:166},
  {account:"Demo",label:"BBB",shares:"10",valueCents:531},

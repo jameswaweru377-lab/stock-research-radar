@@ -12,7 +12,8 @@ const dateMs=(day:string|undefined)=>{
  const at=Date.parse(day+"T00:00:00Z");
  return Number.isFinite(at)&&new Date(at).toISOString().slice(0,10)===day?at:NaN;
 };
-export type AnnualFilingGrowth={changePercent:number;latestEnd:string;priorEnd:string;filed:string;sourceUrl:string;longYear:boolean};
+/** changePercent: average yearly (compound) change over `years` adjacent fiscal years, up to three; priorEnd is the start year's end. */
+export type AnnualFilingGrowth={changePercent:number;years:number;latestEnd:string;priorEnd:string;filed:string;sourceUrl:string;longYear:boolean};
 
 function annualDays(row:SecObservation){return (dateMs(row.end)-dateMs(row.start))/dayMs+1;}
 function uniquePeriod(rows:SecObservation[]):SecObservation|null{
@@ -34,7 +35,7 @@ function verifiedAnnualReports(facts:SecCompanyFactsPayload,submissions:SecSubmi
  }).sort((a,b)=>b.end.localeCompare(a.end)||b.at-a.at);
 }
 
-/** Same US-GAAP sales tag, USD, same verified annual SEC filing, exact adjacent periods. */
+/** Same US-GAAP sales tag, USD, same verified annual SEC filing, exact adjacent periods: up to three years back in that filing. */
 export function annualFilingGrowth(facts:SecCompanyFactsPayload,submissions:SecSubmissionPayload,cik:string,symbol:string,now:number):AnnualFilingGrowth|null{
  const reports=verifiedAnnualReports(facts,submissions,cik,symbol,now);
  const latestEnd=reports[0]?.end;
@@ -46,13 +47,22 @@ export function annualFilingGrowth(facts:SecCompanyFactsPayload,submissions:SecS
    const annual=raw.filter(row=>row.accn===report.accession&&row.form===report.form&&row.filed===report.filed&&Number.isFinite(row.val)&&row.val>=0&&annualDays(row)>=350&&annualDays(row)<=385);
    const latest=uniquePeriod(annual.filter(row=>row.end===report.end));
    if(!latest)continue;
-   const prior=uniquePeriod(annual.filter(row=>dateMs(latest.start)-dateMs(row.end)===dayMs));
-   if(!prior||prior.val<=0)continue;
-   const changePercent=(latest.val-prior.val)/prior.val*100;
+   const chain=[latest];
+   while(chain.length<4){
+    const next=uniquePeriod(annual.filter(row=>dateMs(chain.at(-1)!.start)-dateMs(row.end)===dayMs));
+    if(!next)break;
+    chain.push(next);
+   }
+   // The longest span whose start year has positive sales.
+   let years=chain.length-1;
+   while(years>0&&chain[years].val<=0)years--;
+   if(!years)continue;
+   const prior=chain[years];
+   const changePercent=years===1?(latest.val-prior.val)/prior.val*100:((latest.val/prior.val)**(1/years)-1)*100;
    if(!Number.isFinite(changePercent))continue;
-   return {changePercent,latestEnd:latest.end,priorEnd:prior.end,filed:report.filed,
+   return {changePercent,years,latestEnd:latest.end,priorEnd:prior.end,filed:report.filed,
     sourceUrl:"https://www.sec.gov/Archives/edgar/data/"+String(Number(cik))+"/"+report.accession.replaceAll("-","")+"/"+report.doc,
-    longYear:annualDays(latest)>367||annualDays(prior)>367};
+    longYear:chain.slice(0,years+1).some(row=>annualDays(row)>367)};
   }
  }
  return null;
@@ -181,7 +191,7 @@ export function isAnnualFilingValue(v:unknown):v is AnnualFilingValue{
   Array.isArray(v.splitHints)&&v.splitHints.length<=20&&v.splitHints.every(h=>isRecord(h)&&isDay(h.date)&&isNum(h.ratio)&&h.ratio>0);
 }
 function isAnnualFilingGrowth(v:unknown):v is AnnualFilingGrowth{
- return isRecord(v)&&isNum(v.changePercent)&&isDay(v.latestEnd)&&isDay(v.priorEnd)&&isDay(v.filed)&&isSecSource(v.sourceUrl)&&typeof v.longYear==="boolean";
+ return isRecord(v)&&isNum(v.changePercent)&&Number.isInteger(v.years)&&(v.years as number)>=1&&(v.years as number)<=3&&isDay(v.latestEnd)&&isDay(v.priorEnd)&&isDay(v.filed)&&isSecSource(v.sourceUrl)&&typeof v.longYear==="boolean";
 }
 function isAnnualFilingProfitability(v:unknown):v is AnnualFilingProfitability{
  return isRecord(v)&&isNum(v.netMargin)&&isNum(v.fcfMargin)&&isDay(v.latestEnd)&&isDay(v.filed)&&isSecSource(v.sourceUrl)&&
