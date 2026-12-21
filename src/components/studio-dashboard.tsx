@@ -4,8 +4,7 @@ import {OverviewReference} from "./overview-reference";
 import type {RisingMember} from "../lib/market/rising-session-moves";
 import type {MarketBreadth} from "@/lib/market/listing-snapshot";
 import {InvestmentOverview} from "./investment-overview";
-import {useSessionQuoteReading} from "./use-session-quotes";
-import {usePaperMarket,usePaperQuoteSymbols,type PaperMarketReading} from "./use-paper-session";
+import type {PaperMarketReading} from "./use-paper-session";
 import type {SessionQuote} from "../lib/market/session-quote";
 import {useNewsMonitor} from "./news-monitor";
 import {useIntradayRisk} from "./intraday-risk-monitor";
@@ -19,7 +18,7 @@ import type {MarketListing} from "../lib/market/listing-browser";
 import styles from "./studio-dashboard.module.css";
 import {MarketCard} from "./studio-dashboard-market";
 import {sortResearchEvidence,Shortlist,NeedsAttention,ScoreComparison,TopRankedCard,type TopRanked} from "./studio-dashboard-research";
-import {usePaperSummary,PortfolioCard,PaperFigure,type PaperSummary} from "./studio-dashboard-portfolio";
+import {PortfolioCard,PaperFigure,type PaperSummary} from "./studio-dashboard-portfolio";
 import {isStudioSnapshot as isSnapshot} from "../lib/studio/validate-snapshot";
 
 // Preserve existing consumers and regression-test imports.
@@ -52,10 +51,6 @@ export function StudioDashboard({benchmarkClose,nasdaqClose,dowClose,russellClos
   const [requestVersion, setRequestVersion] = useState(0);
   const lastRequested = useRef(0);
   const inFlight = useRef(false);
-  const { summary: portfolio,ledger,status: portfolioStatus } = usePaperSummary();
-  const paperSymbols=usePaperQuoteSymbols(ledger);
-  const paperQuotes=useSessionQuoteReading(paperSymbols,60_000);
-  const paperMarket=usePaperMarket(ledger,paperQuotes.quotes,paperQuotes.checkedAt);
   const monitor=useNewsMonitor();
   const risk=useIntradayRisk();
   const displayedSnapshot=useMemo(()=>snapshot?expireStudioRankings(applyIntradayRisk(applyNewsMonitor(snapshot,monitor.reading),risk.reading,new Date(risk.now),risk.holds),risk.now):null,[snapshot,monitor.reading,risk]);
@@ -87,6 +82,6 @@ export function StudioDashboard({benchmarkClose,nasdaqClose,dowClose,russellClos
     document.addEventListener("visibilitychange",check);
     return () => { controller.abort(); inFlight.current=false; window.clearInterval(refresh); document.removeEventListener("visibilitychange",check); };
   }, [requestVersion]);
-  return <OverviewReference benchmarkClose={benchmarkClose} nasdaqClose={nasdaqClose} dowClose={dowClose} russellClose={russellClose} breadth={breadth} risingMembers={risingMembers} risingRankedSession={risingRankedSession} strongDown={strongDown} strongWindows={strongWindows} strongDay={strongDay} strongSessions={strongSessions} comingUp={comingUp} comingUpComplete={comingUpComplete} initialTime={initialTime} paperMarket={paperMarket} snapshot={displayedSnapshot} portfolio={portfolio} portfolioStatus={portfolioStatus} ledger={ledger}/>;
+  return <OverviewReference benchmarkClose={benchmarkClose} nasdaqClose={nasdaqClose} dowClose={dowClose} russellClose={russellClose} breadth={breadth} risingMembers={risingMembers} risingRankedSession={risingRankedSession} strongDown={strongDown} strongWindows={strongWindows} strongDay={strongDay} strongSessions={strongSessions} comingUp={comingUp} comingUpComplete={comingUpComplete} initialTime={initialTime} snapshot={displayedSnapshot}/>;
 }
 

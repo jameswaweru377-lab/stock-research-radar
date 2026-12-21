@@ -16,14 +16,17 @@ beforeEach(() => {
  read.mockReturnValue({quotes:{AAA:quote},snapshots:{},checkedAt:now.valueOf()});
 });
 
-it("shows only scoped signed changes, time and actual feed, and links to the existing Ranked tab", () => {
+it("shows a logo and signed gain with provenance, and places Ranked beneath the list", () => {
  const view=renderToStaticMarkup(<RisingSessionCard members={members} rankedSession="2026-12-18" now={now}/>);
  expect(read).toHaveBeenCalledWith(["AAA","BBB"],60_000);
  expect(view).toContain("Biggest gains among rising stocks");
  expect(view).toContain('href="/ranked?view=rising"');
  expect(view).toContain("Alpha");
  expect(view).toContain("+37.49%");
- expect(view).toContain("1 of 2 with current quotes");
+ expect(view).toContain('data-brand="fallback"');
+ expect(view).not.toContain("Quote details");
+ expect(view).not.toContain("Rising steadily");
+ expect(view.indexOf("Ranked top 30")).toBeGreaterThan(view.indexOf("+37.49%"));
  expect(view).toContain("IEX");
  expect(view).toContain("17:59:00.000Z");
  expect(view).not.toContain("137.49");
