@@ -75,3 +75,11 @@ shortened session counts). A forward-check return needs the next month's expecte
 unresolved (a data gap, halt and delisting cannot be told apart from bars) and leaves the averages, never 0%.
 No verified delisting source is wired in, so none is exited at a last price. Unresolved and stale counts are
 published per month. Frozen backtests keep their original rule; their published results were made with it.
+
+## Saved inputs
+
+Each new ranking carries `inputsSha256`; the matching `ewom/inputs/<sha256>.json.gz` in the private R2 bucket
+holds the monthly price summaries, split records, SEC values, accession numbers with acceptance times, bulk
+archive checksums, rule settings, feed, adjustment and retrieval times. It contains licensed price data: never
+add it to a workflow artifact or this public repository. Not retained: the SEC bulk archives and daily bars,
+and share class is not verified. Earlier rankings cannot be given this record.

@@ -15,6 +15,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
+from .ewom_inputs import NAME
+
 
 def _call(account, token, key, data=None, *, fetch):
     url = f"https://api.cloudflare.com/client/v4/accounts/{account}/r2/buckets/radar-market-listings/objects/{quote(key, safe='')}"
@@ -41,6 +43,14 @@ def publish(path, account, token, *, fetch=urlopen, now=lambda: datetime.now(tim
     asof, month = report["asof"], report["month"]
     digest = hashlib.sha256(data).hexdigest()
     version = f"ewom/versions/{asof}/{digest}.json"
+    inputs_digest, inputs_key = report.get("inputsSha256"), None
+    if inputs_digest:  # the private inputs record beside the report; stored before anything becomes visible
+        inputs = Path(path).with_name(NAME).read_bytes()
+        if hashlib.sha256(inputs).hexdigest() != inputs_digest:
+            raise ValueError("inputs record does not match the report's checksum")
+        inputs_key = f"ewom/inputs/{inputs_digest}.json.gz"
+        if _call(account, token, inputs_key, fetch=fetch) is None:
+            _call(account, token, inputs_key, inputs, fetch=fetch)
     saved = _call(account, token, version, fetch=fetch)
     if saved is None:
         _call(account, token, version, data, fetch=fetch)
@@ -55,7 +65,7 @@ def publish(path, account, token, *, fetch=urlopen, now=lambda: datetime.now(tim
     if existing is not None:
         return json.loads(existing)
     receipt = {"schema": 1, "sha256": digest, "asof": asof, "month": month, "generatedAt": report.get("generatedAt"),
-               "code": report.get("code"), "publishedAt": now().isoformat(), "versionKey": version}
+               "code": report.get("code"), "publishedAt": now().isoformat(), "versionKey": version, "inputsKey": inputs_key}
     _call(account, token, receipt_key, json.dumps(receipt, separators=(",", ":")).encode(), fetch=fetch)
     return receipt
 
