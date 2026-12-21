@@ -65,3 +65,48 @@ describe("live view",()=>{
   expect(withLive(state,{SPY:[state.startDate,1,1,1,1]}).bars.SPY).toHaveLength(200);
  });
 });
+
+describe("split basis and stopped tickers",()=>{
+ // Fixture: flat prices, one weekday per bar.
+ const days=series(330,0).map(b=>b[0]);
+ const flat=(from:number,to:number,price=100):FBar[]=>days.slice(from,to).map(d=>[d,price,price,price,price]);
+ const launched=()=>launchState(Object.fromEntries(FORWARD_SYMBOLS.map(s=>[s,flat(0,200)])),new Date());
+ const feed=(to:number,over:Record<string,FBar[]>={})=>({...Object.fromEntries(FORWARD_SYMBOLS.map(s=>[s,flat(0,to)])),...over});
+ it("books no loss on a 5-for-4 split that the feed restates",()=>{
+  const state=launched();appendBars(state,feed(201),"2099-01-01");
+  appendBars(state,feed(202,{AAPL:flat(0,202,80)}),"2099-01-01");
+  expect(state.bars.AAPL.at(-1)).toEqual([days[201],100,100,100,100]);
+  const row=buildReport(state).groups.flatMap(g=>g.rows).find(r=>r.symbol==="AAPL")!;
+  expect(row.hold!.returnPct).toBeGreaterThan(-1);
+  const live=withLive(state,{AAPL:[days[202],80,80,80,80]});
+  expect(live.bars.AAPL.at(-1)![4]).toBe(100);
+ });
+ it("keeps a real large move when the overlap day is unchanged",()=>{
+  const state=launched();
+  appendBars(state,feed(201,{AAPL:[...flat(0,200),...flat(200,201,70)]}),"2099-01-01");
+  expect(state.bars.AAPL.at(-1)![4]).toBe(70);expect(state.paused.AAPL).toBeUndefined();
+ });
+ it("asks for a check when the overlap day changed in a way no split explains",()=>{
+  const state=launched(),odd=flat(0,201);odd[199]=[days[199],100,100,90,90];
+  appendBars(state,feed(201,{AAPL:odd}),"2099-01-01");
+  expect(state.paused.AAPL).toContain("needs a check");expect(state.bars.AAPL).toHaveLength(200);
+ });
+ it("treats a market holiday as normal and a returning bar as caught up",()=>{
+  const state=launched(),holiday=(list:FBar[])=>list.filter(b=>b[0]!==days[201]);
+  appendBars(state,Object.fromEntries(FORWARD_SYMBOLS.map(s=>[s,holiday(flat(0,203))])),"2099-01-01");
+  expect(buildReport(state).stale).toEqual([]);
+  appendBars(state,feed(206,{AAPL:holiday(flat(0,203))}),"2099-01-01");
+  expect(buildReport(state).stale).toEqual(["AAPL"]);
+  appendBars(state,feed(206),"2099-01-01");
+  expect(buildReport(state).stale).toEqual([]);
+ });
+ it("marks a ticker that stops reporting, stops its orders and keeps it in the totals",()=>{
+  const state=launched();
+  appendBars(state,feed(260,{AAPL:flat(0,200)}),"2099-01-01");
+  const report=buildReport(state),row=report.groups.flatMap(g=>g.rows).find(r=>r.symbol==="AAPL")!;
+  expect(report.stale).toEqual(["AAPL"]);expect(row.stale).toContain(days[199]);
+  expect(report.totals.hold.start).toBe(25*10_000);
+  expect(pendingOrders(state).items.filter(o=>o.symbol==="AAPL")).toEqual([]);
+  expect(withLive(state,{AAPL:[days[261],50,50,50,50]}).bars.AAPL).toHaveLength(200);
+ });
+});

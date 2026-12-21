@@ -17,7 +17,15 @@ export const FORWARD_SYMBOLS=FORWARD_GROUPS.flatMap(g=>g.symbols);
 export const START_CAPITAL=10_000,COST_BPS=15,WARMUP_BARS=200;
 export type FBar=[string,number,number,number,number];
 /** bars hold the 200 warm-up days up to and including startDate, then every later day, oldest first. */
-export type ForwardState={version:1;startDate:string;launchedAt:string;bars:Record<string,FBar[]>;paused:Record<string,string>};
+export type ForwardState={version:1;startDate:string;launchedAt:string;bars:Record<string,FBar[]>;paused:Record<string,string>;
+ /** Saved price ÷ the feed's price for the same day, after the feed restated it (a split). Saved bars are never rewritten. */ basis?:Record<string,number>};
+const BASIS_TOLERANCE=0.005;
+const scaled=(b:FBar,f:number):FBar=>f===1?b:[b[0],b[1]*f,b[2]*f,b[3]*f,b[4]*f];
+/** Stocks whose saved prices stop before the newest saved day: a data gap or a stopped ticker, not told apart here. */
+export function staleSymbols(state:Pick<ForwardState,"bars"|"paused">):Set<string>{
+ const newest=Object.values(state.bars).map(b=>b.at(-1)![0]).sort().at(-1)!;
+ return new Set(Object.keys(state.bars).filter(s=>!state.paused[s]&&state.bars[s].at(-1)![0]<newest));
+}
 
 const valid=(b:FBar)=>[b[1],b[2],b[3],b[4]].every(n=>Number.isFinite(n)&&n>0)&&b[2]>=Math.max(b[1],b[3],b[4])&&b[3]<=Math.min(b[1],b[2],b[4]);
 export function launchState(raw:Record<string,FBar[]>,now:Date):ForwardState{
@@ -31,15 +39,23 @@ export function launchState(raw:Record<string,FBar[]>,now:Date):ForwardState{
  }
  return {version:1,startDate,launchedAt:now.toISOString(),bars,paused:{}};
 }
-/** Adds each stock's completed days after its last stored day (never today's). A big overnight gap or a bad bar pauses that stock for review. */
-// shortcut: a gap over 50% is treated as a possible split, not trusted; upgrade to a real split feed if one stock pauses.
+/** Adds each stock's completed days after its last stored day (never today's). The last stored day must be in the
+ * same download: the two prices for it show whether the feed restated its basis. A bad bar, an unexplained
+ * restatement or a gap over 50% pauses the stock for review; without the overlap day nothing is added. */
+// shortcut: a split the feed has not yet restated, under 50%, still reads as a price move; upgrade to dated split records if one appears.
 export function appendBars(state:ForwardState,raw:Record<string,FBar[]>,today:string,symbols:string[]=FORWARD_SYMBOLS){
  const added:Record<string,FBar[]>={};
  for(const s of symbols){
   if(state.paused[s])continue;
-  const mine=state.bars[s];
-  for(const b of (raw[s]??[]).filter(x=>x[0]>mine.at(-1)![0]&&x[0]<today).sort((a,c)=>a[0].localeCompare(c[0]))){
-   const gap=b[1]/mine.at(-1)![4];
+  const mine=state.bars[s],last=mine.at(-1)!,anchor=(raw[s]??[]).find(x=>x[0]===last[0]);
+  if(!anchor||!valid(anchor))continue;
+  const ratio=last[4]/anchor[4],factor=Math.abs(ratio-1)<=BASIS_TOLERANCE?1:ratio;
+  if(factor!==1){
+   if(Math.abs(last[1]/anchor[1]/ratio-1)>BASIS_TOLERANCE){state.paused[s]="Paused: the saved price for "+last[0]+" no longer matches the feed, needs a check.";continue;}
+   (state.basis??={})[s]=factor;
+  }else delete state.basis?.[s];
+  for(const raw_ of (raw[s]??[]).filter(x=>x[0]>last[0]&&x[0]<today).sort((a,c)=>a[0].localeCompare(c[0]))){
+   const b=scaled(raw_,factor),gap=b[1]/mine.at(-1)![4];
    if(!valid(b)||gap>1.5||gap<1/1.5){state.paused[s]="Paused on "+b[0]+": unusual price jump or bad data, needs a check.";break;}
    mine.push(b);(added[s]??=[]).push(b);
   }
@@ -48,7 +64,7 @@ export function appendBars(state:ForwardState,raw:Record<string,FBar[]>,today:st
 }
 
 export type Side={value:number;returnPct:number;invested:number;trades:number;maxDrawdownPct:number;log:TradeLog[]};
-export type ForwardRow={symbol:string;paused?:string;days:number;hold:Side|null;grok:Side|null;gemini:Side|null};
+export type ForwardRow={symbol:string;paused?:string;stale?:string;days:number;hold:Side|null;grok:Side|null;gemini:Side|null};
 export const toBars=(rows:FBar[])=>rows.map(r=>({timestamp:r[0],open:r[1],high:r[2],low:r[3],close:r[4],volume:0}));
 export const side=(r:StrategyResult,slices:number):Side=>{
  const value=r.equity.at(-1)!.equity,buys=r.log.filter(l=>l.side==="buy").length-r.log.filter(l=>l.side==="sell").length;
@@ -56,13 +72,14 @@ export const side=(r:StrategyResult,slices:number):Side=>{
 };
 export function buildReport(state:ForwardState){
  const curves:Record<string,Record<"hold"|"grok"|"gemini",StrategyResult["equity"]>>={};
- const rows=new Map<string,ForwardRow>();
+ const rows=new Map<string,ForwardRow>(),behind=staleSymbols(state);
  for(const s of FORWARD_SYMBOLS){
   const days=state.bars[s].length-WARMUP_BARS,paused=state.paused[s];
-  if(days<1){rows.set(s,{symbol:s,paused,days:0,hold:null,grok:null,gemini:null});continue;}
+  const stale=behind.has(s)?"No price since "+state.bars[s].at(-1)![0]+". Valued at that price; no new orders.":undefined;
+  if(days<1){rows.set(s,{symbol:s,paused,stale,days:0,hold:null,grok:null,gemini:null});continue;}
   const b=toBars(state.bars[s]),h=buyAndHold("asset-hold",s+" hold",b,COST_BPS,1),g=grokTrend(b,COST_BPS,s,1),m=geminiDip(b,COST_BPS,s,1);
   curves[s]={hold:h.equity,grok:g.equity,gemini:m.equity};
-  rows.set(s,{symbol:s,paused,days,hold:side(h,1),grok:side(g,3),gemini:side(m,1)});
+  rows.set(s,{symbol:s,paused,stale,days,hold:side(h,1),grok:side(g,3),gemini:side(m,1)});
  }
  const dates=[...new Set(Object.values(curves).flatMap(c=>c.hold.map(p=>p.date)))].sort();
  const curve={dates,hold:[] as number[],grok:[] as number[],gemini:[] as number[]};
@@ -79,7 +96,7 @@ export function buildReport(state:ForwardState){
   const value=FORWARD_SYMBOLS.reduce((t,s)=>t+(rows.get(s)![k]?.value??START_CAPITAL),0),start=FORWARD_SYMBOLS.length*START_CAPITAL;
   return [k,{value,start,returnPct:(value/start-1)*100,profitable:started.filter(r=>r[k]!.value>START_CAPITAL).length,beatHold:k==="hold"?null:started.filter(r=>r[k]!.value>r.hold!.value).length,trades:started.reduce((t,r)=>t+r[k]!.trades,0)}];
  })) as Record<"hold"|"grok"|"gemini",{value:number;start:number;returnPct:number;profitable:number;beatHold:number|null;trades:number}>;
- return {startDate:state.startDate,launchedAt:state.launchedAt,lastDate:dates.at(-1)??state.startDate,days:Math.max(0,...started.map(r=>r.days)),capitalPerStock:START_CAPITAL,costBps:COST_BPS,stocks:FORWARD_SYMBOLS.length,tested:started.length,
+ return {startDate:state.startDate,launchedAt:state.launchedAt,lastDate:dates.at(-1)??state.startDate,days:Math.max(0,...started.map(r=>r.days)),capitalPerStock:START_CAPITAL,costBps:COST_BPS,stocks:FORWARD_SYMBOLS.length,tested:started.length,stale:FORWARD_SYMBOLS.filter(s=>behind.has(s)),
   groups:FORWARD_GROUPS.map(g=>({name:g.name,kind:g.kind,rows:g.symbols.map(s=>rows.get(s)!)})),totals,curve};
 }
 export type ForwardReport=ReturnType<typeof buildReport>;
@@ -88,9 +105,9 @@ const nextDay=(d:string)=>{const t=new Date(d+"T00:00:00Z");do t.setUTCDate(t.ge
 export type PendingOrder={symbol:string;rule:"grok"|"gemini";side:"buy"|"sell";slices:number};
 /** What each rule will do at the next open, found by adding one flat pretend day and reading the trades it makes. Weekends only; a market holiday just shows the same orders a day later. */
 export function pendingOrders(state:ForwardState,symbols:string[]=FORWARD_SYMBOLS):{date:string;items:PendingOrder[]}{
- const items:PendingOrder[]=[];let date=nextDay(state.startDate);
+ const items:PendingOrder[]=[],behind=staleSymbols(state);let date=nextDay(state.startDate);
  for(const s of symbols){
-  if(state.paused[s])continue;
+  if(state.paused[s]||behind.has(s))continue;
   const bars=state.bars[s],last=bars.at(-1)!;date=nextDay(last[0]);
   const b=toBars([...bars,[date,last[4],last[4],last[4],last[4]]]);
   for(const [rule,r] of [["grok",grokTrend(b,COST_BPS,s,1)],["gemini",geminiDip(b,COST_BPS,s,1)]] as const)
@@ -100,5 +117,6 @@ export function pendingOrders(state:ForwardState,symbols:string[]=FORWARD_SYMBOL
 }
 /** The state with today's unfinished day added for each stock, so the same rules show today's fills and value. Never saved. */
 export function withLive(state:ForwardState,live:Record<string,FBar>):ForwardState{
- return {...state,bars:Object.fromEntries(Object.entries(state.bars).map(([s,b])=>[s,live[s]&&!state.paused[s]&&live[s][0]>b.at(-1)![0]&&valid(live[s])?[...b,live[s]]:b]))};
+ const behind=staleSymbols(state);
+ return {...state,bars:Object.fromEntries(Object.entries(state.bars).map(([s,b])=>[s,live[s]&&!state.paused[s]&&!behind.has(s)&&live[s][0]>b.at(-1)![0]&&valid(live[s])?[...b,scaled(live[s],state.basis?.[s]??1)]:b]))};
 }

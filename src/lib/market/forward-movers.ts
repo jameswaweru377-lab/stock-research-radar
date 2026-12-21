@@ -1,14 +1,14 @@
 import {geminiDip,grokTrend} from "./ai-strategies";
-import {COST_BPS,START_CAPITAL,WARMUP_BARS,appendBars,pendingOrders,side,toBars,withLive,type FBar,type PendingOrder,type Side} from "./forward-test";
+import {staleSymbols,COST_BPS,START_CAPITAL,WARMUP_BARS,appendBars,pendingOrders,side,toBars,withLive,type FBar,type PendingOrder,type Side} from "./forward-test";
 import {signalCells,type SignalCell} from "./forward-signals";
 
 /** Each day's two biggest movers get $1,000 per strategy. They are picked after they moved, so they stay out of every other total. */
 export const MOVER_CAPITAL=1_000,MOVERS_PER_DAY=2;
 export type MoverPick={symbol:string;pickedOn:string;changePct:number;skipped?:string};
-export type MoversState={version:1;picks:MoverPick[];bars:Record<string,FBar[]>;paused:Record<string,string>};
+export type MoversState={version:1;picks:MoverPick[];bars:Record<string,FBar[]>;paused:Record<string,string>;basis?:Record<string,number>};
 export const emptyMovers=():MoversState=>({version:1,picks:[],bars:{},paused:{}});
 export type MoverRow={symbol:string;pickedOn:string;changePct:number;status:"waiting"|"running"|"skipped";note:string;days:number;paused?:string;grok:Side|null;gemini:Side|null;orders:PendingOrder[];signals:Record<string,SignalCell>|null};
-const asState=(m:MoversState,startDate:string)=>({version:1 as const,startDate,launchedAt:"",bars:m.bars,paused:m.paused});
+const asState=(m:MoversState,startDate:string)=>({version:1 as const,startDate,launchedAt:"",bars:m.bars,paused:m.paused,basis:m.basis??={}});
 const scale=(x:Side|null):Side|null=>x&&{...x,value:x.value*MOVER_CAPITAL/START_CAPITAL};
 
 /** The top movers by size of move, not already tracked, with at least 5 dollars of price. */
@@ -33,10 +33,10 @@ export function moversReport(m:MoversState,live:Record<string,FBar>={}){
   if(p.skipped)return {...base,status:"skipped" as const,note:p.skipped};
   const bars=m.bars[p.symbol];
   if(!bars)return {...base,status:"waiting" as const,note:"Picked on "+p.pickedOn+". Starts at the first open after that day closes."};
-  const paused=m.paused[p.symbol],st=withLive(asState(m,p.pickedOn),live),lb=toBars(st.bars[p.symbol]),days=Math.max(0,lb.length-WARMUP_BARS);
+  const paused=m.paused[p.symbol],stale=staleSymbols(m).has(p.symbol)?"No price since "+bars.at(-1)![0]+". No new orders.":undefined,st=withLive(asState(m,p.pickedOn),live),lb=toBars(st.bars[p.symbol]),days=Math.max(0,lb.length-WARMUP_BARS);
   const orders=pendingOrders(asState(m,p.pickedOn),[p.symbol]).items;
   const g=days>0?scale(side(grokTrend(lb,COST_BPS,p.symbol,1),3)):null,e=days>0?scale(side(geminiDip(lb,COST_BPS,p.symbol,1),1)):null;
-  return {...base,status:"running" as const,note:paused??"",days,paused,grok:g,gemini:e,orders,signals:signalCells(bars,p.pickedOn,Boolean(paused),live[p.symbol])};
+  return {...base,status:"running" as const,note:paused??stale??"",days,paused,grok:g,gemini:e,orders,signals:signalCells(bars,p.pickedOn,Boolean(paused||stale),live[p.symbol])};
  });
  return {capital:MOVER_CAPITAL,rows:rows.reverse()};
 }

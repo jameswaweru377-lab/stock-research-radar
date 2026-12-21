@@ -3,7 +3,7 @@ import {marketApiFailure} from "../../../../lib/market/api-error";
 import {accessCookie,ownerFor,privateEnabled} from "@/lib/private-session";
 import {archiveBucket} from "../../../../lib/studio/score-archive-r2";
 import {signalBook} from "../../../../lib/market/forward-signals";
-import {buildReport,pendingOrders,withLive} from "../../../../lib/market/forward-test";
+import {appendBars,buildReport,pendingOrders,withLive} from "../../../../lib/market/forward-test";
 import {fetchDaily,fetchIntraday,readState,runStep} from "../../../../lib/market/forward-test-server";
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
@@ -33,7 +33,13 @@ export async function GET(request:Request){
   // ?live=1 adds today's unfinished day (prices 15 minutes old) and the orders waiting for the next open. Nothing is saved.
   if(!new URL(request.url).searchParams.has("live"))return Response.json({status:"ok",report:buildReport(state)},{headers});
   let today=null,liveError:string|null=null;
-  try{today=await fetchIntraday();}catch(error){liveError=error instanceof Error?error.message:"Live prices unavailable.";}
+  try{
+   today=await fetchIntraday();
+   // Today's live bar must be on the saved basis, including a split effective today. Only the factor is kept, in memory.
+   const probe=structuredClone(state);
+   appendBars(probe,await fetchDaily(Object.values(state.bars).map(b=>b.at(-1)![0]).sort()[0]),new Date().toISOString().slice(0,10));
+   state.basis=probe.basis;
+  }catch(error){today=null;liveError=error instanceof Error?error.message:"Live prices unavailable.";}
   return Response.json({status:"ok",report:buildReport(today?withLive(state,today.bars):state),orders:pendingOrders(state),signals:signalBook(state,today?.bars),live:{asOf:new Date().toISOString(),date:today?.date??null,delayMinutes:15,error:liveError}},{headers});
  }catch(error){return Response.json({status:"unavailable",...marketApiFailure("FORWARD_TEST_UNAVAILABLE",error)},{status:500,headers});}
 }

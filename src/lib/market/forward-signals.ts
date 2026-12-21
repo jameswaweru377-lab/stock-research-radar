@@ -1,6 +1,6 @@
 import {analyzeChart} from "./chart-analysis";
 import {directionForBacktest,type BacktestStrategy} from "./chart-backtest";
-import {COST_BPS,type FBar,type ForwardState} from "./forward-test";
+import {staleSymbols,COST_BPS,type FBar,type ForwardState} from "./forward-test";
 
 export const SIGNAL_GROUPS=[
  {name:"Steady stocks",symbols:["MSFT","JNJ","WMT"]},
@@ -49,6 +49,6 @@ export function signalCells(bars:FBar[],startDate:string,paused:boolean,live?:FB
  return cells;
 }
 export function signalBook(state:ForwardState,live:Record<string,FBar>={}):SignalBook{
- const groups=SIGNAL_GROUPS.map(g=>({name:g.name,rows:g.symbols.map(symbol=>({symbol,cells:signalCells(state.bars[symbol],state.startDate,Boolean(state.paused[symbol]),live[symbol])}))}));
+ const groups=SIGNAL_GROUPS.map(g=>({name:g.name,rows:g.symbols.map(symbol=>({symbol,cells:signalCells(state.bars[symbol],state.startDate,Boolean(state.paused[symbol])||staleSymbols(state).has(symbol),live[symbol])}))}));
  return {groups,strategies:SIGNAL_STRATEGIES,horizon:SIGNAL_HORIZON};
 }
