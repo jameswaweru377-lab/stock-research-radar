@@ -45,8 +45,8 @@ export function runChartBacktest(input:ChartBar[],options:{horizons?:readonly Ba
  if(!Number.isFinite(cost)||cost<0||cost>100)return empty("Execution friction must be between 0 and 100 basis points per side.");
  if(!horizons.length||horizons.some(h=>![5,15,30].includes(h)))return empty("Unsupported backtest horizon.");
  const collected:BacktestMetrics[]=[];
- const maxHorizon=Math.max(...horizons),analyses=new Map<number,ChartSignal>();
- for(let i=40;i<=bars.length-maxHorizon-1;i++)analyses.set(i,analyzeChart(bars.slice(0,i+1),true,false));
+ const shortest=Math.min(...horizons),analyses=new Map<number,ChartSignal>();
+ for(let i=40;i<=bars.length-shortest-1;i++)analyses.set(i,analyzeChart(bars.slice(0,i+1),true,false));
  const simulate=(strategy:BacktestStrategy,horizon:BacktestHorizon,startAt:number,period:"full-history"|"out-of-sample")=>{
   const trades:BacktestTrade[]=[],buyHold:number[]=[];let nextSignal=startAt;
   const first=Math.max(40,startAt),last=bars.length-horizon-1,eligible=Math.max(0,last-first+1);
