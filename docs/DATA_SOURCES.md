@@ -49,3 +49,7 @@ My Holdings computes combined and per-account market estimates in the browser fr
 ### Today: biggest gains among rising stocks
 
 The Today card samples only the first 30 names from the published Ranked *Rising steadily* snapshot, without changing that ranking. It uses one existing Alpaca quote-endpoint batch per visible minute during an active session, defaults to regular IEX trades with delayed SIP fallback, and labels delayed SIP and overnight indicative observations. Each comparison needs fresh, phase/date-matched data and a dated prior close (the same day’s completed SIP close during after-hours). Stale, missing and unverified returns are not used. This is a coverage-limited market-move view, not a research score or recommendation.
+
+### Today: Strong company session moves
+
+The separate red/green Strong block uses the existing nightly Strong membership ($10B or more, profitable, non-shrinking sales, scored on Ranked). During regular hours it checks up to 300 alphabetically bounded members in a shared one-minute batch, first IEX and then delayed SIP only for missing or stale trade evidence. Rows need a current-session trade and a dated prior regular close from the same provider feed; live comparisons are unadjusted provider observations. Coverage is explicit when a quote or member is unavailable. Outside regular hours, or before eligible quotes arrive, it shows the separately dated completed-session snapshot, never a live label.
