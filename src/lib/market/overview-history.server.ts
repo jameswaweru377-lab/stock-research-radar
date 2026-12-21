@@ -1,6 +1,6 @@
 import {unstable_cache} from "next/cache";
 import {memoryCache} from "./memory-cache";
-import {fetchWithoutRedirect} from "../fetch-without-redirect";
+import {fetchAlpacaMarketData} from "./alpaca-http";
 import {parseBars,type ChartBar} from "./chart-intervals";
 import {lastCompletedSipSession,marketSessionDate,marketSessionOpen} from "../studio/market-session";
 
@@ -31,7 +31,7 @@ export async function loadOverviewHistory(symbol:string,kind:OverviewHistoryKind
   // hit the page limit and made every 1D overview chart "unavailable".
   const end=kind==="daily"?session+"T12:00:00Z":new Date(Math.min(Date.parse(session+"T21:30:00Z"),now.valueOf()-(feed==="sip"?900000:0))).toISOString();
   url.search=new URLSearchParams({feed,timeframe:kind==="daily"?"1Day":"1Min",adjustment:"split",sort:"asc",limit:String(limit),start:kind==="daily"?historyStart+"T00:00:00Z":session+"T13:00:00Z",end}).toString();
-  const res=await fetchWithoutRedirect(url,{headers:{"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret},signal:AbortSignal.timeout(7500),cache:"no-store"},fetcher);
+  const res=await fetchAlpacaMarketData(url,{headers:{"APCA-API-KEY-ID":key,"APCA-API-SECRET-KEY":secret},signal:AbortSignal.timeout(7500),cache:"no-store"},key,fetcher);
   if(!res.ok){await res.body?.cancel().catch(()=>{});if(feed==="sip"&&kind==="intraday"&&[403,404,422].includes(res.status))continue;throw Error("Provider history HTTP "+res.status);}
   const payload=await boundedJson(res);
   if(!Array.isArray(payload?.bars)||payload.bars.length>limit||payload.next_page_token)throw Error("Incomplete or oversized price history.");
