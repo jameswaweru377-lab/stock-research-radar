@@ -101,3 +101,18 @@
 .trend[data-direction="up"] svg { color: var(--green); }
 .trend[data-direction="down"] svg { color: var(--terracotta); }
 .trend figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .15rem .5rem; }
+
+/* Common card shell; give each notice type a hierarchy that matches its content. */
+.noticeBody[data-layout="stock"] h3 { font-size: clamp(1.3rem, 1.05rem + .9vw, 1.8rem); font-variant-numeric: tabular-nums; }
+.noticeType { display: inline-flex; align-items: center; padding: .22rem .6rem; border-radius: 999px; background: var(--gold-tint); color: var(--gold-ink); font-size: .72rem; font-weight: 750; letter-spacing: .025em; text-transform: uppercase; }
+.recapRows { display: grid; margin: 0; color: var(--ink); font-size: .84rem; }
+.recapRow { display: grid; grid-template-columns: minmax(4.4rem, auto) minmax(0, 1fr); align-items: baseline; gap: .2rem .7rem; padding: .38rem 0; border-bottom: 1px solid var(--line); }
+.recapRow dt { color: var(--sub); font-weight: 650; }
+.recapRow dd { display: flex; flex-wrap: wrap; gap: .16rem .85rem; min-width: 0; margin: 0; }
+.recapMove { display: inline-flex; gap: .25rem; align-items: baseline; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.recapMove [data-direction="up"] { color: color-mix(in srgb, var(--green) 62%, var(--ink)); font-weight: 720; }
+.recapMove [data-direction="down"] { color: var(--terracotta-ink, var(--ink)); font-weight: 720; }
+.noticeBody > .recapCoverage { font-size: .8rem; }
+.evidenceStatus { justify-self: start; padding: .2rem .55rem; border-radius: .45rem; color: var(--sub); background: var(--surface); font-size: .78rem; font-weight: 650; }
+.evidenceStatus[data-partial="true"] { color: var(--gold-ink); background: var(--gold-tint); }
+@media (max-width: 380px) { .recapRow { grid-template-columns: minmax(0,1fr); } }

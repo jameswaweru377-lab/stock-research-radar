@@ -1,0 +1,59 @@
+import {renderToStaticMarkup} from "react-dom/server";
+import {expect,it,vi} from "vitest";
+import {NotificationCenter} from "./notification-center";
+
+const fixtures=vi.hoisted(()=>({rows:[] as unknown[]}));
+vi.mock("./server-notification-inbox",()=>({
+  useServerNotifications:()=>({state:{rows:fixtures.rows,unread:4}}),markServerNotifications:vi.fn(),
+}));
+vi.mock("./local-notices",()=>({
+  getSnapshot:()=>"",subscribe:()=>()=>{},
+  serverSnapshot:JSON.stringify({
+    state:{status:"ready",preferences:{},readIds:[]},riskStatus:"off",nightlyStatus:"off",
+    notices:[{id:"report:daily:2026-12-18",code:"daily-report-ready",kind:"report",severity:"attention",
+      title:"Session report found",detail:"US session 2026-12-18. Some evidence is missing or incomplete. Saved session archive.",
+      source:"Public research summary",asOf:new Date().toISOString(),href:"/reports"}],
+  }),
+}));
+
+const timestamp=new Date().toISOString();
+const row=(id:string,kind:string,title:string,body:string,data:Record<string,unknown>={},symbol?:string)=>
+  ({id,kind,title,body,symbol,url:"/market-analysis",created_at:timestamp,read_at:null,
+    data:{source:"Fixture feed",asOf:timestamp,...data}});
+const digestBody="Gainers: FICT +3.16%; Losers: DEMO -0.34%; Watchlist: None. Overnight · BOATS. After-hours data unavailable or stale.";
+const recapData={gainers:[{symbol:"FICT",change:3.16}],losers:[{symbol:"DEMO",change:-0.34}],watchlist:[]};
+
+it("renders stock moves, recaps, and session reports with distinct layouts and appropriate actions",()=>{
+  fixtures.rows=[
+    row("one","watchlist-move","FICT +3.16%","Fictional alert",{},"FICT"),
+    row("two","digest","Overnight & after hours",digestBody,recapData),
+    row("three","test","Radar test notification","This is a test."),
+  ];
+  const html=renderToStaticMarkup(<NotificationCenter/>);
+  expect(html).toContain('data-layout="stock"');
+  expect(html).toContain('data-layout="recap"');
+  expect(html).toContain('data-layout="session"');
+  expect(html).toContain("Evidence incomplete");
+  expect(html).toContain("View market recap");
+  expect(html).toContain("Open report");
+  expect(html).toContain("After-hours data unavailable or stale.");
+  expect(html).not.toContain("Gainers: FICT");
+  expect(html).toMatch(/<dt[^>]*>Gainers<\/dt>/);
+  expect(html).toMatch(/<dt[^>]*>Losers<\/dt>/);
+  expect(html.match(/>Show price chart<\/button>/g)).toHaveLength(1);
+  expect(html).toContain("This is a test.");
+});
+
+it("keeps original recap text when structured data is missing or has invalid moves",()=>{
+  fixtures.rows=[
+    row("old","digest","Legacy overnight summary",digestBody),
+    row("bad","digest","Malformed overnight summary","Keep this summary intact",{
+      ...recapData,gainers:[{symbol:"FAKE",change:-3},{symbol:"MISSING",change:null}],
+    }),
+  ];
+  const html=renderToStaticMarkup(<NotificationCenter/>);
+  expect(html).toContain("Gainers: FICT +3.16%; Losers: DEMO -0.34%; Watchlist: None.");
+  expect(html).toContain("Keep this summary intact");
+  expect(html).not.toContain(">FAKE<");
+  expect(html).not.toContain(">MISSING<");
+});
