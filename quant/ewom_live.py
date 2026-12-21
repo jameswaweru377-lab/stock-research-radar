@@ -20,6 +20,7 @@ import time
 from . import phase3_test as p3
 from . import phase4_test as p4
 from . import ranked_guard as guard
+from . import split_basis
 from . import ranked_v3 as v3
 from .ewom import mean
 from .industry import industry_of, parse_sic_definitions, read_zip_member
@@ -110,7 +111,8 @@ def forward_check(results):
         st = p3.stat(xs) if len(xs) >= 3 else {"n": len(xs), "mean": mean(xs) if xs else None, "t": None}
         st["right_direction"] = sum(x > 0 for x in xs)
         return st
-    return {"months": [{"month": m, "ranked": r["ranked"], "ic": r["ic"], "top10_vs_average": r["top10_vs_universe"], "top20_vs_average": r["top20_vs_universe"]} for m, r in rows],
+    return {"months": [{"month": m, "ranked": r["ranked"], "ic": r["ic"], "top10_vs_average": r["top10_vs_universe"], "top20_vs_average": r["top20_vs_universe"],
+                        **{k: r[k] for k in ("eligible", "unresolved", "unresolved_eligible", "stale_excluded") if k in r}} for m, r in rows],
             "score": summary("ic"), "top10": summary("top10_vs_universe"), "top20": summary("top20_vs_universe")}
 
 
@@ -174,6 +176,9 @@ def main():
     p3.ADJUSTMENT = "raw"
     raw, req_r = p3.load_prices([s for s in symbols if s in adj], alpaca, end_caps)
 
+    # From two years before the first scored month, so every share count in use can be carried forward.
+    splits = split_basis.fetch_splits([s for s in symbols if s in adj], alpaca, f"{y - 2:04d}-{m:02d}-01",
+                                      date.today().isoformat(), get=p3.get_json)
     spy = adj.get("SPY", {})
     month_end_day = {mm: spy[mm][0] if mm in spy else f"{mm}-28" for mm in months}
     priced = [r for r in linked if r["symbol"] in adj]
@@ -192,13 +197,19 @@ def main():
     for mm in months:
         if p3.next_month(mm) > last:
             continue
-        eligible, gated = p4.month_rows(mm, by_symbol, adj, raw, fundamentals, industry, month_end_day[mm])
+        coverage = {}
+        eligible, gated = p4.month_rows(mm, by_symbol, adj, raw, fundamentals, industry, month_end_day[mm], splits=splits,
+                                        sessions=month_end_day, coverage=coverage)
         results[mm] = p4.evaluate_month(eligible, gated)
+        if results[mm]:
+            results[mm].update(stale_excluded=len(coverage["stale"]), unresolved_eligible=len(coverage["unresolved"]))
         if p3.next_month(mm) == last:
             previous_top = previous_selection(mm, month_end_day[mm], {s: v[0] for s, v in p4.score_v2(gated).items()}, gated, adj)
 
     day = month_end_day[last]
-    eligible, gated = p4.month_rows(last, by_symbol, adj, raw, fundamentals, industry, day)
+    coverage = {}
+    eligible, gated = p4.month_rows(last, by_symbol, adj, raw, fundamentals, industry, day, splits=splits,
+                                    sessions=month_end_day, coverage=coverage)
     scored = p4.score_v2(gated)
     scores = {s: v[0] for s, v in scored.items()}
     score_order, display_scores = score_metadata(scores)
@@ -227,6 +238,7 @@ def main():
         commit = None
     report = {"version": 2, "asof": day, "month": last, "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"), "code": commit,
               "stocks": len(rows_out), "eligible": len(eligible), "tier": "Supported by our data",
+              "shareBasis": split_basis.VERSION, "staleExcluded": coverage["stale"],
               "test": {"preregistration": "docs/EWOM_V2_INVESTABLE_RANK_PREREGISTRATION.md", "holdout": "2022-2025: top 20 +1.3%/month vs the average stock (t 3.2); IC +0.024 (t 2.65)"},
               "signalLabels": SIGNAL_LABELS, "forward": forward_check(results),
               "coverage": {**coverage, "linked": len(linked), "priced": len(priced), "with_fundamentals": len(fundamentals), "price_requests": req_a + req_r},

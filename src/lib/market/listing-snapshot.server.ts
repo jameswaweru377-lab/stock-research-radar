@@ -148,7 +148,7 @@ export async function readQualityRank(symbol:string,binding=serviceBinding()):Pr
 
 /** listed: false for a ranked company too small for the list (v3: under $2B); cap: market value at the ranking date. */
 export type QualityListRow={symbol:string;name:string;score:number;industry:string;price:number|null;change:number|null;signals:Record<string,number>;raw:QualityRaw|null;since?:SinceRow|null;listed?:boolean;cap?:number|null;belowAverage?:boolean;belowAverageNow?:boolean};
-export type QualityList={asof:string;month:string;generatedAt?:string;publishedAt?:string|null;stocks:number;tier:string;session:string|null;signalLabels:Record<string,string>;
+export type QualityList={asof:string;month:string;generatedAt?:string;publishedAt?:string|null;/** Set when share counts were put on one split basis. */ shareBasis?:string;stocks:number;tier:string;session:string|null;signalLabels:Record<string,string>;
  forward:{score?:{n:number;mean:number|null;t:number|null;right_direction?:number};top20?:{n:number;mean:number|null;t:number|null;right_direction?:number}};eligible?:number;
  /** Diversified selection: up to 20; a shorter array is a real shortfall. */ selectedTop?:string[];
  /** The selection the month before, recomputed by the same method using that month's data. */ previousTop?:{month:string;asof:string;symbols:string[]}|null;rows:QualityListRow[]};

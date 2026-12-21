@@ -56,3 +56,22 @@ holding rule and costs, entry at the first NYSE regular open strictly after the 
 bars, returns withheld if any open or mark is missing. SPY is gross; no approved method charges it here.
 `publishedAt` is when the publisher verified the R2 object, not when a reader saw the page (the worker refreshes
 on its own schedule). Earlier rankings have no receipt and none is created for them.
+
+## Split basis correction (`split-records-v1`, audit 21 Dec 2026)
+
+The live builder puts SEC share counts on the split basis of the price date, using Alpaca's dated forward and
+reverse split records, before computing share growth, market value, P/E and the $2B test. An unverifiable count
+(a split between its date and its filing, two counts for one date, no record for the symbol) is unavailable.
+The score rules are unchanged, but results can differ, so captures are `rule_version` 2 and the page marks
+earlier files. Frozen backtests do not pass split records and are unchanged; their results have not been
+re-checked with this correction. The 2027 forward confirmation is pinned to commit `da75e65` and is unaffected
+by this change, which means its Ranked list can differ from the site's. The $5 and dollar-volume gates still
+use adjusted bars, as the v2 rule was tested.
+
+## Month-end freshness and missing exits (audit 21 Dec 2026)
+
+In the live build a stock is eligible only if its month-end bar is from SPY's last session of that month (a
+shortened session counts). A forward-check return needs the next month's expected session; otherwise it is
+unresolved (a data gap, halt and delisting cannot be told apart from bars) and leaves the averages, never 0%.
+No verified delisting source is wired in, so none is exited at a last price. Unresolved and stale counts are
+published per month. Frozen backtests keep their original rule; their published results were made with it.
