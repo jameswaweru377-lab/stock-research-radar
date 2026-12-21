@@ -8,14 +8,13 @@ import { useCurrency } from "./currency";
 
 import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
 import { CompanyLogo } from "./company-logo";
-import { SourceBadge } from "./source-badge";
 import { AreaLine } from "./area-line";
 import { useCompanyNames } from "./use-company-names";
 import { businessKind } from "../lib/business-color";
 import { paperCosts } from "../lib/paper-costs";
 import { shortCompanyName } from "../lib/market/company-name";
 import {
-  approveOrder, createPortfolio, paperLimits, paperSectors, parseCents, parseShares, portfolioMetrics, shareValueCents,
+  approveOrder, createPortfolio, parseCents, parseShares, portfolioMetrics, shareValueCents,
   proposeOrder, readPortfolio, setKillSwitch, updateMark, writePortfolio, portfolioStorageKey,
   type OrderInput, type Outcome, type Portfolio, type PortfolioEvent, type Proposal,
 } from "@/lib/paper-portfolio";

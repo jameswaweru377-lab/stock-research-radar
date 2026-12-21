@@ -5,7 +5,7 @@ import {runScheduled,dailyScoreCapture,dailyForwardTest,dailyForwardMovers,withB
 import {handleBackup} from "./backup.mjs";
 import {runWithNewsUsage} from "../../src/lib/studio/news-usage-worker.ts";
 export * from "../../.open-next/worker.js";
-export default {
+const worker = {
   ...openNext,
   async fetch(request,env,ctx) {
     return runWithNewsUsage(env,ctx,async()=>await handleBackup(request,env) ?? openNext.fetch(request,env,ctx));
@@ -20,3 +20,4 @@ export default {
     });
   },
 };
+export default worker;

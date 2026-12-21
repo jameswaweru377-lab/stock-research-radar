@@ -45,13 +45,13 @@ Designed with Kenyan investors in mind, the platform supports USD and KES displa
 
 ## Privacy and data
 
-Personal investment information belongs in authorized private views. The app tracks hypothetical paper positions only; it does not connect to real holdings or a broker. This repository overview does not publish personal balances, transactions, credentials or internal configuration.
+Personal investment information belongs in authorized private views. Paper Portfolio tracks hypothetical positions; My Investment supports manually maintained personal holdings. Neither connects to a broker or executes real trades. This repository overview does not publish personal balances, transactions, credentials or internal configuration.
 
 ## Access the platform
 
 Visit **[stock-research-radar.jameswaweru377.workers.dev](https://stock-research-radar.jameswaweru377.workers.dev)** on your desktop or mobile browser.
 
-The Cloudflare Worker above is the canonical production URL; the Vercel deployment is the processing backend and fallback (see docs/RELEASE_PROCESS.md). Stock Research Radar is under active development. Feature availability depends on deployment status, data coverage and authorized access.
+The Cloudflare Worker above is the canonical production URL. The old Vercel origin remains a fallback for scheduled jobs if the Worker self-reference is unavailable (see docs/RELEASE_PROCESS.md). Stock Research Radar is under active development. Feature availability depends on deployment status, data coverage and authorized access.
 
 ---
 

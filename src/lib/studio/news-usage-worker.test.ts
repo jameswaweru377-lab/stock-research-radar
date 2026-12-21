@@ -7,7 +7,7 @@ const now=new Date("2026-12-20T19:00:00Z");
 const context=()=>{const tasks:Promise<unknown>[]=[];return {tasks,ctx:{waitUntil:(p:Promise<unknown>)=>{tasks.push(p);}}};};
 describe("Worker news usage collection",()=>{
  it("batches actual provider attempts and cache reuse, not repeated requests",async()=>{
-  const {ctx,tasks}=context(),write=vi.fn(async(_rows:UsageCounter[])=>true);
+  const {ctx,tasks}=context(),write=vi.fn<(rows:UsageCounter[])=>Promise<boolean>>().mockResolvedValue(true);
   const fetcher=vi.fn(async()=>new Response(JSON.stringify({news:[]}))) as unknown as typeof fetch;
   const news=createNewsProvider(fetcher,()=>({key:"fake",secret:"fake"}));
   await collectNewsUsage(ctx,write,async()=>{
@@ -23,7 +23,7 @@ describe("Worker news usage collection",()=>{
   expect(write.mock.calls[0][0]).not.toContainEqual({source:"finnhub",metric:"requests",count:1});
  });
  it("isolates concurrent requests and does not fail the response if telemetry fails",async()=>{
-  const a=context(),b=context(),wa=vi.fn(async(_rows:UsageCounter[])=>false),wb=vi.fn(async(_rows:UsageCounter[])=>true);
+  const a=context(),b=context(),wa=vi.fn<(rows:UsageCounter[])=>Promise<boolean>>().mockResolvedValue(false),wb=vi.fn<(rows:UsageCounter[])=>Promise<boolean>>().mockResolvedValue(true);
   const result=await Promise.all([
    collectNewsUsage(a.ctx,wa,async()=>{recordNewsUsage("today",{evaluations:1});await Promise.resolve();recordNewsUsage("today",{fallbackSkipped:1});return "a";}),
    collectNewsUsage(b.ctx,wb,async()=>{recordNewsUsage("stock",{screened:8});return "b";}),

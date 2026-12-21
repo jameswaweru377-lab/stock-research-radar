@@ -53,8 +53,8 @@ export function fundamentalYear(now:Date){return new Date(now.valueOf()-105*DAY)
 const duration=["Revenues","RevenueFromContractWithCustomerExcludingAssessedTax","NetIncomeLoss","NetCashProvidedByUsedInOperatingActivities","PaymentsToAcquirePropertyPlantAndEquipment"] as const;
 const instant=["Assets","Liabilities","StockholdersEquity","AssetsCurrent","LiabilitiesCurrent"] as const;
 const dividendTags=[["CommonStockDividendsPerShareDeclared","USD-per-shares"],["CommonStockDividendsPerShareCashPaid","USD-per-shares"],["PaymentsOfDividendsCommonStock","USD"],["PaymentsOfDividends","USD"]] as const;
-const quarterTags=["Revenues","RevenueFromContractWithCustomerExcludingAssessedTax","NetIncomeLoss"] as const;
-type QuarterFrames=Partial<Record<typeof quarterTags[number],Frame|null>>;
+type QuarterTag="Revenues"|"RevenueFromContractWithCustomerExcludingAssessedTax"|"NetIncomeLoss";
+type QuarterFrames=Partial<Record<QuarterTag,Frame|null>>;
 /** Calendar-year frames for the lifecycle phase. Index 0 is the file's year, 1 the year before, and so on. */
 export type LifecycleFrames={revenue:Record<number,QuarterFrames>;operatingIncome:Record<number,Frame|null>;operatingCashFlow:Record<number,Frame|null>;capex:Record<number,Frame|null>;
  dividends:Record<number,{common:Frame|null;all:Frame|null}>;buybacks:Record<number,Frame|null>;acquisitions:Record<number,Frame|null>};
