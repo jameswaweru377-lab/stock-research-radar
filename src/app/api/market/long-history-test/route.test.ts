@@ -53,6 +53,7 @@ describe("R2 history store",()=>{
   expect(response.status).toBe(200);
   expect([data.page,data.pages,data.total]).toEqual([0,1,2]);
   expect(data.test.rows.map((r:{symbol:string})=>r.symbol)).toEqual(["AAA","BBB"]);
+  expect(data.source).toContain("download date and file fingerprint not recorded");
  });
  it("rejects a page that does not exist",async()=>{
   archive.mockReturnValue(bucket);

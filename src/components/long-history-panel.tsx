@@ -29,11 +29,11 @@ function Gate({train,test}:{train:VideoWindow;test:VideoWindow}){
   <p>{both===0?"No rule is reliable enough to trust here, so holding the stock stays the winner.":"Only the rules that passed in both periods are worth a closer look; the rest were lucky in one period."}</p>
  </div>;
 }
-type Page={page:number;pages:number;total:number;train:VideoWindow;test:VideoWindow};
+type Page={page:number;pages:number;total:number;source?:string;train:VideoWindow;test:VideoWindow};
 const merge=(a:VideoWindow|undefined,b:VideoWindow):VideoWindow=>a?{...a,rows:[...a.rows,...b.rows]}:b;
 /** Runs the same test on the stored 962 stocks, 25 per request, and keeps a running total. */
 function MoreStocks(){
- const [done,setDone]=useState<{next:number;pages:number;total:number;train?:VideoWindow;test?:VideoWindow}>({next:0,pages:0,total:0});
+ const [done,setDone]=useState<{next:number;pages:number;total:number;source?:string;train?:VideoWindow;test?:VideoWindow}>({next:0,pages:0,total:0});
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState("");
  async function more(){
@@ -42,7 +42,7 @@ function MoreStocks(){
    const response=await fetch("/api/market/long-history-test?page="+done.next,{credentials:"same-origin"});
    const data:Page&{status:string;reason?:string}=await response.json();
    if(!response.ok||data.status!=="ok")throw new Error(typeof data.reason==="string"?data.reason:"The next 25 stocks could not be tested.");
-   setDone(d=>({next:data.page+1,pages:data.pages,total:data.total,train:merge(d.train,data.train),test:merge(d.test,data.test)}));
+   setDone(d=>({next:data.page+1,pages:data.pages,total:data.total,source:typeof data.source==="string"?data.source:d.source,train:merge(d.train,data.train),test:merge(d.test,data.test)}));
   }catch(e){setMessage(e instanceof Error?e.message:"Unavailable.");}
   setBusy(false);
  }
@@ -60,7 +60,7 @@ function MoreStocks(){
    <Gate train={train} test={test}/>
    <ByStock title="Best 5 for Grok vs holding, unseen years" rows={sorted.slice(0,5)}/>
    <ByStock title="Worst 5 for Grok vs holding, unseen years" rows={sorted.slice(-5)}/>
-   <p className="muted text-xs">Only stocks and funds that still trade today, so results look better than a random stock would (survivorship bias). Leveraged and inverse funds are left out. A good run on a few stocks is not proof; judge the whole count.</p>
+   <p className="muted text-xs">Only stocks and funds that still trade today, so results look better than a random stock would (survivorship bias). Leveraged and inverse funds are left out. A good run on a few stocks is not proof; judge the whole count.{done.source?" "+done.source+".":""}</p>
   </>}
  </div>;
 }
