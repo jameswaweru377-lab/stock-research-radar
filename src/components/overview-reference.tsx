@@ -3,7 +3,6 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MoverSides } from "./market-movers";
-import { useCurrency } from "./currency";
 import { useWatchlist, useWatchlistStatus } from "../lib/use-watchlist";
 import { sessionDateLabel, watchlistState } from "../lib/research-workflow";
 import { dueResearchNotes } from "../lib/watch-research-notes";
@@ -19,7 +18,6 @@ import { SessionChip, SessionHint, SessionTimer } from "./session-countdown";
 import { TwoCities } from "./two-cities";
 import { WatchHeat, heatScale } from "./watch-heat";
 import { CompanyLogo } from "./company-logo";
-import { AreaLine } from "./area-line";
 import { newsLine, useWhyScan, type WhyTag } from "./use-why-scan";
 import { scheduleChecked } from "../lib/copilot/events";
 import { newYorkDay, type CalendarItem } from "../lib/calendar/items";
@@ -34,9 +32,6 @@ import type { MarketBreadth } from "../lib/market/listing-snapshot";
 import type { StudioSnapshot } from "../lib/studio/types";
 import { RisingSessionCard } from "./rising-session-card";
 import type { RisingMember } from "../lib/market/rising-session-moves";
-import type { PaperSummary } from "./studio-dashboard";
-import type { PaperMarketReading } from "./use-paper-session";
-import type { Portfolio } from "../lib/paper-portfolio";
 import { lastCompletedSipSession, marketSessionDate, marketSessionOpen } from "../lib/studio/market-session";
 import { strongLiveCurrent } from "../lib/market/strong-live-moves";
 import { useStrongSessionMoves } from "./use-strong-session-moves";
@@ -106,22 +101,6 @@ function Interesting() {
       <p>{reasonText(tag)}</p>
       <small>{tag.kind === "news" ? "News" : "Company filing"}{tag.at && ", " + nairobi(tag.at, tag.at.length > 10 ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" } : { day: "numeric", month: "short" })}</small></Link></li>; })}</ul>
     <p className="d-note">From your watchlist, the biggest companies and the top of Ranked. Something to read, not a reason to buy.</p>
-  </section>;
-}
-
-function Practice({ portfolio, market, status, ledger }: { portfolio: PaperSummary | null; market?: PaperMarketReading; status?: string; ledger?: Portfolio | null }) {
-  const { format } = useCurrency();
-  const live = market?.display, equity = market ? live?.equityCents ?? null : portfolio?.equityCents ?? null, gain = market ? live?.gainCents ?? null : portfolio?.gainCents ?? null;
-  const points = (portfolio?.history ?? []).map(point => point.value).filter(Number.isFinite), started = ledger?.events[0]?.at;
-  const line = equity !== null && points.length ? [...points, equity / 100] : points;
-  return <section className="d-col" aria-labelledby="home-practice">
-    <div className="d-between"><h2 id="home-practice" className="d-h2">Your practice money</h2>{portfolio && <Link className="d-link" href="/portfolio">Open portfolio</Link>}</div>
-    {portfolio ? <>
-      <strong className={styles.money}>{equity === null ? "Waiting for prices" : format(equity / 100)}</strong>
-      <p className={styles.gain}>{gain === null ? "Gain or loss unavailable" : <><b className={tone(gain)}>{gain > 0 ? "+" : ""}{format(gain / 100)}</b>{started && " since " + nairobi(started, { day: "numeric", month: "long" })}</>}</p>
-      <div className={gain !== null && gain < 0 ? "d-down" : "d-up"}><AreaLine values={line} height={150} label="Practice portfolio value after each recorded trade"/></div>
-      {live?.dayChangeCents != null && <p className="d-note">{market?.value?.sessionOpen ? "Today" : "Last session"}: {live.dayChangeCents > 0 ? "+" : ""}{format(live.dayChangeCents / 100)}</p>}
-    </> : <div className="d-block" data-kind="good" data-soft><p className={styles.gain} style={{ marginBottom: 14 }}>{status === "empty" ? "Practise buying and selling with pretend cash. No real money is used." : status === "loading" ? "Reading the practice record saved in this browser." : "The practice record saved in this browser could not be read."}</p>{status === "empty" && <Link className="d-btn" href="/portfolio">Start with pretend cash</Link>}</div>}
   </section>;
 }
 
@@ -243,15 +222,7 @@ function Attention({ snapshot, now }: { snapshot: StudioSnapshot | null; now:Dat
   </section>;
 }
 
-function PracticeTrades({ ledger }: { ledger?: Portfolio | null }) {
-  const { format } = useCurrency(), [open, setOpen] = useState(false);
-  const fills = ledger?.events.filter(event => event.kind === "fill") ?? [];
-  if (!fills.length) return null;
-  return <details className={styles.trades} open={open} onToggle={event => setOpen(event.currentTarget.open)}><summary>Latest practice trades</summary>
-    <ul>{fills.slice(-5).reverse().map((event, i) => event.kind === "fill" && <li key={i}>{event.order.side === "buy" ? "Bought" : "Sold"} {event.order.quantity} {event.order.symbol} at {format(event.order.priceCents / 100)}, {nairobi(event.at, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</li>)}</ul></details>;
-}
-
-export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioStatus, ledger, benchmarkClose, breadth, risingMembers = [], risingRankedSession, strongDown = [], strongWindows: windows = [], strongDay, strongSessions, comingUp = [], comingUpComplete = true, initialTime }: { comingUp?: CalendarItem[]; comingUpComplete?: boolean; strongSessions?: {daily:string|null;high:string|null}; strongWindows?: StrongWindowRow[]; strongDay?: { up: StrongDayRow[]; down: StrongDayRow[] }; strongDown?: StrongButDownRow[]; snapshot: StudioSnapshot | null; portfolio: PaperSummary | null; paperMarket?: PaperMarketReading; portfolioStatus?: string; ledger?: Portfolio | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; risingMembers?: RisingMember[]; risingRankedSession?: string; initialTime: number }) {
+export function OverviewReference({ snapshot, benchmarkClose, breadth, risingMembers = [], risingRankedSession, strongDown = [], strongWindows: windows = [], strongDay, strongSessions, comingUp = [], comingUpComplete = true, initialTime }: { comingUp?: CalendarItem[]; comingUpComplete?: boolean; strongSessions?: {daily:string|null;high:string|null}; strongWindows?: StrongWindowRow[]; strongDay?: { up: StrongDayRow[]; down: StrongDayRow[] }; strongDown?: StrongButDownRow[]; snapshot: StudioSnapshot | null; benchmarkClose?: Session; nasdaqClose?: Session; dowClose?: Session; russellClose?: Session; breadth?: MarketBreadth; risingMembers?: RisingMember[]; risingRankedSession?: string; initialTime: number }) {
   const now = new Date(useSyncExternalStore(subscribe, clock, () => initialTime));
   return <div className="d-stack" data-overview-reference>
     <Hero now={now} spy={benchmarkClose} breadth={breadth}/>
@@ -259,7 +230,7 @@ export function OverviewReference({ snapshot, portfolio, paperMarket, portfolioS
     <Watchlist/>
     <Interesting/>
     <StrongDown rows={strongDown} windows={windows} snapshot={snapshot} sessions={strongSessions} now={now}/>
-    <div className={styles.three}><div className="d-col"><Practice portfolio={portfolio} market={paperMarket} status={portfolioStatus} ledger={ledger}/><PracticeTrades ledger={ledger}/></div><ComingUp now={now} items={comingUp} complete={comingUpComplete}/><RisingSessionCard members={risingMembers} rankedSession={risingRankedSession} now={now}/></div>
+    <div className={styles.calendarAndRising}><ComingUp now={now} items={comingUp} complete={comingUpComplete}/><RisingSessionCard members={risingMembers} rankedSession={risingRankedSession} now={now}/></div>
     <div className={styles.two}>
       <section className="d-block" data-kind="tech" data-soft><TopStoryBody fallback={<p>No company headline right now. <Link className="d-link" href="/developments">See latest news</Link></p>}/></section>
       <Attention snapshot={snapshot} now={now}/>
