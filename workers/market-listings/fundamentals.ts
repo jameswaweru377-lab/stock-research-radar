@@ -1,10 +1,10 @@
 import type {SnapshotBucket} from "./store";
 import type {Env} from "./snapshot";
-import {fetchSecFundamentals,type SecFundamentalsFile} from "../../src/lib/market/sec-fundamentals";
+import {fetchSecFundamentals,secFramesKey,type SecFundamentalsFile} from "../../src/lib/market/sec-fundamentals";
 import {runDataCheck,type AiBinding} from "../../src/lib/market/sec-data-check";
 import {phaseChanges,validPhaseChanges,type PhaseChangesFile} from "../../src/lib/market/phase-changes";
 
-const schema="5",key="fundamentals/sec-frames-v1.json",changesKey="fundamentals/phase-changes-v1.json",maxSize=12*1024*1024,week=7*86400000,retryAfter=6*3600000;
+const schema="5",key=secFramesKey,changesKey="fundamentals/phase-changes-v1.json",maxSize=12*1024*1024,week=7*86400000,retryAfter=6*3600000;
 const sleep=(ms:number)=>new Promise<void>(r=>setTimeout(r,ms));
 type Head=NonNullable<Awaited<ReturnType<SnapshotBucket["head"]>>>;
 type Cached={etag:string;file:SecFundamentalsFile;hasIssuerIds:boolean};
