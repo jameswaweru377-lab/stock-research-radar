@@ -19,4 +19,21 @@ describe("completed server cache",()=>{
   cache.delete("one");cache.clear();
   expect(cache.get("one",0)).toBeUndefined();expect(cache.get("three",0)).toBeUndefined();
  });
+ it("releases expired entries before they evict unexpired completed values",()=>{
+  const cache=createCompletedCache<string,number>(2);
+  cache.set("long history",1,10000,0);
+  cache.set("expiring chart",2,100,0);
+  cache.set("new chart",3,200,100);
+  expect(cache.get("long history",100)?.value).toBe(1);
+  expect(cache.get("expiring chart",100)).toBeUndefined();
+  expect(cache.get("new chart",100)?.value).toBe(3);
+ });
+ it("does not evict a valid value for a zero-duration replacement and respects clear",()=>{
+  const cache=createCompletedCache<string,number>(1);
+  cache.set("valid",1,500,0);cache.set("expired",2,0,100);
+  expect(cache.get("valid",100)?.value).toBe(1);
+  cache.clear();cache.set("new",3,100,100);
+  expect(cache.get("new",199)?.value).toBe(3);
+  expect(cache.get("new",200)).toBeUndefined();
+ });
 });
