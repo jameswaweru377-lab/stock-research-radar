@@ -55,7 +55,7 @@ export function annualFilingGrowth(facts:SecCompanyFactsPayload,submissions:SecS
  return null;
 }
 
-export type AnnualFilingValue={eps:number;latestEnd:string;filed:string;sourceUrl:string};
+export type AnnualFilingValue={eps:number;latestEnd:string;filed:string;sourceUrl:string;splitHints:{date:string;ratio:number}[]};
 
 /** Reported diluted USD EPS, from the exact accepted annual accession. */
 export function annualFilingValue(facts:SecCompanyFactsPayload,submissions:SecSubmissionPayload,cik:string,symbol:string,cutoff:number):AnnualFilingValue|null{
@@ -67,15 +67,16 @@ export function annualFilingValue(facts:SecCompanyFactsPayload,submissions:SecSu
  if(!Array.isArray(raw))return null;
  for(const report of reports){
   if(report.end!==reports[0]?.end)break;
-  // Do not use annual EPS on a known later split basis. Don't use split ratios to guess an adjustment.
+  // Carry filing hints to the independent corporate-action check. Don't use tag values alone to adjust earnings.
   const splitTags=["StockSplitConversionRatio1","StockSplitConversionRatio"];
-  if(splitTags.some(tag=>Object.values(gaap?.[tag]?.units??{}).some(rows=>Array.isArray(rows)&&
-   rows.some(row=>dateMs(row.end)>dateMs(report.end)&&dateMs(row.end)<=cutoff&&Number.isFinite(row.val)&&row.val!==1))))return null;
+  const hints=splitTags.flatMap(tag=>Object.values(gaap?.[tag]?.units??{}).flatMap(rows=>Array.isArray(rows)?rows.filter(row=>
+   dateMs(row.end)>dateMs(report.end)&&dateMs(row.end)<=cutoff&&Number.isFinite(row.val)&&row.val>0&&row.val!==1):[]));
+  const splitHints=[...new Map(hints.map(row=>[row.end+":"+row.val,{date:row.end,ratio:row.val}])).values()];
   const selected=uniquePeriod(raw.filter(row=>row.accn===report.accession&&row.form===report.form&&row.filed===report.filed&&
    row.end===report.end&&annualDays(row)>=350&&annualDays(row)<=385));
   if(!selected)continue;
   if(!Number.isFinite(selected.val)||selected.val<=0)return null;
-  return {eps:selected.val,latestEnd:report.end,filed:report.filed,
+  return {eps:selected.val,latestEnd:report.end,filed:report.filed,splitHints,
    sourceUrl:"https://www.sec.gov/Archives/edgar/data/"+String(Number(cik))+"/"+report.accession.replaceAll("-","")+"/"+report.doc};
  }
  return null;
