@@ -15,7 +15,7 @@ beforeEach(()=>{
   vi.setSystemTime(now);
   mocks.enabled.mockReturnValue(true);
   mocks.owner.mockResolvedValue({id:"fictional"});
-  mocks.listing.mockResolvedValue({session:"2026-12-18",rows:[{symbol:"FICT"}]});
+  mocks.listing.mockResolvedValue({session:"2026-12-18",rows:[{symbol:"FICT",session:{date:"2026-12-18",close:10,change:-1.25}}]});
   mocks.alpaca.mockResolvedValue({FICT:{feed:"delayed_sip",asOf:"2026-12-21T14:30:00Z",previousClose:10,previousCloseAsOf:"2026-12-18T05:00:00Z",marketEvidence:{feed:"delayed_sip",latestTrade:{price:12,asOf:"2026-12-21T14:30:00Z",session:"regular"}}}});
 });
 afterEach(()=>vi.useRealTimers());
@@ -38,12 +38,25 @@ describe("private delayed portfolio quotes",()=>{
     expect(mocks.listing).not.toHaveBeenCalled();
     expect(mocks.alpaca).not.toHaveBeenCalled();
   });
-  it("does not ask Alpaca without sufficient listing evidence or outside the window",async()=>{
+  it("withholds stale data and uses the saved split-adjusted close before delayed trading starts",async()=>{
     vi.setSystemTime(now+portfolioMinute());
-    mocks.listing.mockResolvedValueOnce({session:"2026-12-01",rows:[{symbol:"FICT"}]});
+    mocks.listing.mockResolvedValueOnce({session:"2026-12-01",rows:[{symbol:"FICT",session:{date:"2026-12-18",close:10,change:-1.25}}]});
     expect((await POST(request({symbols:["FICT"]}))).status).toBe(503);
     vi.setSystemTime(Date.parse("2026-12-21T14:30:00Z"));
-    expect((await (await POST(request({symbols:["FICT"]}))).json()).status).toBe("closed");
+    expect(await (await POST(request({symbols:["FICT"]}))).json()).toMatchObject({
+      status:"ok",marks:{},completed:{session:"2026-12-18",changes:{FICT:-125},adjustmentMethod:"split"},
+    });
+    expect(mocks.alpaca).not.toHaveBeenCalled();
+  });
+  it("never uses an incorrectly dated or missing completed price in a holding tile",async()=>{
+    vi.setSystemTime(Date.parse("2026-12-20T22:30:00Z"));
+    mocks.listing.mockResolvedValueOnce({session:"2026-12-18",rows:[
+      {symbol:"FICT",session:{date:"2026-12-17",close:10,change:9}},
+      {symbol:"MISSING",session:{date:"2026-12-18",close:10,change:null}},
+      {symbol:"OTHER",session:{date:"2026-12-18",close:10,change:0}},
+    ]});
+    const response=await POST(request({symbols:["FICT","MISSING","OTHER"]}));
+    expect(await response.json()).toMatchObject({marks:{},completed:{session:"2026-12-18",changes:{OTHER:0}}});
     expect(mocks.alpaca).not.toHaveBeenCalled();
   });
 });

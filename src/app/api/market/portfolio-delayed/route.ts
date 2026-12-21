@@ -1,23 +1,33 @@
 import {portfolioRequest,portfolioReply} from "@/lib/portfolio-request.server";
 import {displaySessionChange} from "@/lib/market/display-session-change";
+import {listingDisplayQuote} from "@/lib/market/display-quote";
 import {getAlpacaSnapshots} from "@/lib/market/alpaca";
 import {readListingSymbols} from "@/lib/market/listing-snapshot.server";
 import {lastCompletedSipSession} from "@/lib/studio/market-session";
-import {canRefreshPortfolioQuotes,portfolioQuoteRefreshMs,selectDelayedMark,type DelayedPortfolioMark} from "@/lib/portfolio-delayed";
+import {canRefreshPortfolioQuotes,isRecentPortfolioClose,portfolioCloseRefreshMs,portfolioQuoteRefreshMs,selectDelayedMark,type DelayedPortfolioMark,type PortfolioCompletedChange} from "@/lib/portfolio-delayed";
 
 export const dynamic = "force-dynamic";
 const reply=(status:string, code=200)=>portfolioReply({status},code);
-type PriceResult={status:"ok";marks:Record<string,DelayedPortfolioMark>;recognized:string[];source:string;adjustmentMethod:"raw";retrievedAt:string};
+type PriceResult={status:"ok";marks:Record<string,DelayedPortfolioMark>;recognized:string[];source:string;adjustmentMethod:"raw";retrievedAt:string;completed:PortfolioCompletedChange};
 let recent:{key:string;at:number;value:Promise<PriceResult>} | undefined;
 
 async function load(symbols:string[],now:number):Promise<PriceResult> {
   const listing = await readListingSymbols(symbols);
   const at=new Date(now);
-  // A listing observation must cover the latest completed SIP session to qualify.
-  if (!listing || listing.session !== lastCompletedSipSession(at)) throw new Error("Listing data unavailable.");
+  const lastCompleted=lastCompletedSipSession(at);
+  if (!listing || !isRecentPortfolioClose(listing.session,now)) throw new Error("Listing data unavailable.");
   const allowed=new Set(symbols);
   const recognized=[...new Set(listing.rows.map(r=>r.symbol).filter(symbol=>allowed.has(symbol)))];
-  const latest=recognized.length ? await getAlpacaSnapshots(recognized,"delayed_sip") : {};
+  const closeChanges=Object.fromEntries(listing.rows.flatMap(row=>{
+    if(!allowed.has(row.symbol)||row.session?.date!==listing.session)return [];
+    const quote=listingDisplayQuote(row.symbol,row.session);
+    const bps=quote?.changePercent==null?null:Math.round(quote.changePercent*100);
+    return bps!==null&&Number.isSafeInteger(bps)?[[row.symbol,bps]]:[];
+  }));
+  const completed:PortfolioCompletedChange={session:listing.session,changes:closeChanges,source:"Alpaca SIP daily",adjustmentMethod:"split"};
+  // Use the existing listing snapshot for saved closes, even outside the delayed trading window.
+  const latest=recognized.length && listing.session===lastCompleted && canRefreshPortfolioQuotes(now)
+    ? await getAlpacaSnapshots(recognized,"delayed_sip").catch(()=>({} as Awaited<ReturnType<typeof getAlpacaSnapshots>>)):{};
   const checked=Date.now();
   const marks:Record<string,DelayedPortfolioMark>={};
   if (canRefreshPortfolioQuotes(checked)) {
@@ -32,16 +42,17 @@ async function load(symbols:string[],now:number):Promise<PriceResult> {
       }
     }
   }
-  return {status:"ok",marks,recognized,source:"Alpaca delayed SIP",adjustmentMethod:"raw",retrievedAt:new Date(checked).toISOString()};
+  return {status:"ok",marks,recognized,completed,source:"Alpaca delayed SIP",adjustmentMethod:"raw",retrievedAt:new Date(checked).toISOString()};
 }
 export async function POST(request:Request) {
   try {
     const symbols=await portfolioRequest(request);
     if(symbols instanceof Response)return symbols;
     const now=Date.now();
-    if (!canRefreshPortfolioQuotes(now)) return reply("closed");
-    const key=symbols.join(",");
-    if (!recent || recent.key!==key || now-recent.at>=portfolioQuoteRefreshMs) recent={key,at:now,value:load(symbols,now)};
+    const live=canRefreshPortfolioQuotes(now),session=lastCompletedSipSession(new Date(now));
+    const key=symbols.join(",")+"|"+session+"|"+live;
+    const ttl=live?portfolioQuoteRefreshMs:portfolioCloseRefreshMs;
+    if (!recent || recent.key!==key || now<recent.at || now-recent.at>=ttl) recent={key,at:now,value:load(symbols,now)};
     return portfolioReply(await recent.value);
   } catch { return reply("unavailable",503); }
 }
