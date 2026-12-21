@@ -37,3 +37,17 @@ This is a screening backtest, not a full execution simulator. It does not yet mo
 Price charts stay split-adjusted. Both the stock page chart and the full chart workspace mark each split on its ex-date ("10-for-1 split", "1-for-100 reverse split") and say "Past prices adjusted for splits." under the chart, with the split dates. When a company did any reverse split in the last five years, a warning chip shows (for example "3 reverse splits since 2020"), because old adjusted prices then look far higher than they traded and owners usually lost heavily.
 
 Source: Alpaca `/v1/corporate-actions` (`types=forward_split,reverse_split`, from 2000), through the owner-only route `/api/market/splits`, with the same free market-data key as the charts. Answers are kept in memory for 12 hours (10 minutes after a failure). A second page or an unreadable record marks the list as possibly incomplete.
+
+## Opening range and session VWAP
+
+The 15-minute opening range is labelled `(partial)` unless every interval from 09:30 to 09:45 New York is
+present. The provider omits intervals with no trades, so a quiet minute and a feed gap look the same.
+
+Session VWAP is for display only. It uses regular-hours SIP bars at least 15 minutes old, is marked `≈` when a
+bar lacks provider VWAP (typical price is used), and does not check for missing bars. No strategy or backtest
+reads it.
+
+A 60-minute opening range with VWAP is **not** testable with the current simulator. A later, separately approved
+simulation would need: a preregistered rule; a 60-minute range built from 1-minute bars with verified interval
+coverage (or trade data); VWAP computed point in time from the same feed; exits at a stop, target or the session
+close instead of a fixed bar count, with early closes; and fills and costs from quotes, not bar opens.

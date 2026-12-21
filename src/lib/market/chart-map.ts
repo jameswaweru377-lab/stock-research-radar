@@ -4,7 +4,7 @@ import {stockBarDate,stockBarSession,stockSessionMinute,stockSessionDuration} fr
 
 export const mapIntervals=["1m","5m","15m"] as const;
 export const mapInterval=(i:string)=>mapIntervals.some(v=>v===i);
-export type MapLevel={label:"Prev high"|"Prev low"|"Prev close"|"Pre-mkt high"|"Pre-mkt low"|"Open range high"|"Open range low";price:number};
+export type MapLevel={label:"Prev high"|"Prev low"|"Prev close"|"Pre-mkt high"|"Pre-mkt low"|"Open range high"|"Open range low"|"Open range high (partial)"|"Open range low (partial)";price:number};
 export type ChartMapReading={date:string;bars:ChartBar[];previous:MapLevel[];rvol:number|null;volumeAsOf:string|null;source:string;asOf:string};
 export const mapDate=stockBarDate;
 export const sessionMinute=stockSessionMinute;
@@ -39,8 +39,10 @@ export function currentLevels(bars:readonly ChartBar[],date:string,through:numbe
  const pre=available.filter(b=>stockBarSession(b.timestamp)==="pre-market");
  const range=available.filter(b=>stockBarSession(b.timestamp)==="regular"&&sessionMinute(b.timestamp)<15);
  // Do not publish an opening range before the entire first 15 minutes are observable.
- const openingComplete=range.length>0&&sessionMinute(new Date(through).toISOString())>=15;
- return [...extremes(pre,"Pre-mkt high","Pre-mkt low"),...(openingComplete?extremes(range,"Open range high","Open range low"):[])];
+ const elapsed=step<=900_000&&sessionMinute(new Date(through).toISOString())>=15;
+ // The provider omits intervals with no trade, so a gap cannot be told from a missing feed: it is labelled partial.
+ const whole=new Set(range.map(b=>Math.floor(sessionMinute(b.timestamp)*60_000/step))).size>=900_000/step;
+ return [...extremes(pre,"Pre-mkt high","Pre-mkt low"),...(!elapsed?[]:whole?extremes(range,"Open range high","Open range low"):extremes(range,"Open range high (partial)","Open range low (partial)"))];
 }
 /** Select closest levels first; omit labels colliding with the live tag or another label. */
 export function visibleMapLevels(levels:readonly MapLevel[],price:number,y:(p:number)=>number,top:number,bottom:number,blocked:number[]=[]){

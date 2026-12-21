@@ -48,3 +48,25 @@ describe("chart map context",()=>{
   expect(visibleMapLevels([{label:"Prev high",price:50},{label:"Prev low",price:55},{label:"Prev close",price:81},{label:"Pre-mkt low",price:200}],0,p=>p,0,100)).toEqual([{label:"Prev high",price:50},{label:"Prev close",price:81}]);
  });
 });
+
+describe("opening-range completeness",()=>{
+ const at=(minute:number,price=100)=>bar(new Date(Date.parse("2026-12-04T14:30:00Z")+minute*60_000).toISOString(),price);
+ const labels=(minutes:number[],step:number,through=20)=>currentLevels(minutes.map(m=>at(m)),"2026-12-04",Date.parse("2026-12-04T14:30:00Z")+through*60_000,step*60_000).map(l=>l.label);
+ const full=["Open range high","Open range low"],partial=["Open range high (partial)","Open range low (partial)"];
+ it("needs every interval of the first 15 minutes",()=>{
+  expect(labels([0,5,10],5)).toEqual(full);
+  expect(labels([...Array(15).keys()],1)).toEqual(full);
+  expect(labels([0],15)).toEqual(full);
+ });
+ it("labels a window with a gap, a late start or only a duplicate as partial",()=>{
+  expect(labels([0],1)).toEqual(partial);
+  expect(labels([0,10],5)).toEqual(partial);
+  expect(labels([5,10],5)).toEqual(partial);
+  expect(labels([0,0,5],5)).toEqual(partial);
+ });
+ it("publishes nothing before 09:45, from a bar outside the window or from bars wider than it",()=>{
+  expect(labels([0,5,10],5,14)).toEqual([]);
+  expect(labels([15],5)).toEqual([]);
+  expect(labels([0],30,40)).toEqual([]);
+ });
+});
