@@ -1,6 +1,6 @@
 import { exactHoldingTicker } from "./portfolio-delayed";
 
-export type Holding = { account: string; label: string; shares: string | null; valueCents: number | null; appChangeBps?: number };
+export type Holding = { account: string; label: string; shares: string | null; valueCents: number | null; appChangeBps?: number; appReferenceValueCents?: number };
 export type Snapshot = { day: string; rows: Holding[] };
 
 const maxRows = 100;
@@ -20,6 +20,7 @@ function parseChange(text: string) {
 }
 
 const maxCents = 999_999_999_999;
+const validValueCents = (value: number) => Number.isSafeInteger(value) && value >= 0 && value <= maxCents;
 export const maxImportLength = 24_000;
 
 export function date(day: string) {
@@ -36,13 +37,14 @@ export function amount(input: string): number | null {
 
 function validRow(row: unknown): row is Holding {
   if (!row || typeof row !== "object") return false;
-  const {account, label, shares, valueCents, appChangeBps} = row as Holding;
+  const {account, label, shares, valueCents, appChangeBps, appReferenceValueCents} = row as Holding;
   const plain = (v: unknown, limit: number): v is string =>
     typeof v === "string" && v.length > 0 && v.length <= limit && v.trim() === v && !v.includes(",") && [...v].every(c => c.charCodeAt(0) >= 32 && c.charCodeAt(0) !== 127);
   return plain(account, 40) && plain(label, 80)
     && (shares === null || (typeof shares === "string" && /^(?:\d{1,12}(?:\.\d{1,16})?|\.\d{1,16})$/.test(shares)))
     && (appChangeBps === undefined || validChange(appChangeBps))
-    && (valueCents === null || (Number.isSafeInteger(valueCents) && valueCents >= 0 && valueCents <= maxCents));
+    && (valueCents === null || validValueCents(valueCents))
+    && (appReferenceValueCents === undefined || validValueCents(appReferenceValueCents));
 }
 
 const key = ({account, label}: Pick<Holding, "account" | "label">) => account.toLowerCase() + "\u0000" + label.toLowerCase();
@@ -101,39 +103,50 @@ export function putSnapshot(history: readonly Snapshot[], snapshot: Snapshot) {
   return [...history, snapshot].sort((a,b) => a.day.localeCompare(b.day));
 }
 
-/** Amend only the app-reported change attached to the named snapshot, never amounts or lots. */
+/** Amend app-reported figures on the latest saved observation, never its market value or lots. */
 export function applyAppChanges(history: readonly Snapshot[], day: string, raw: string): Snapshot[] {
   const snapshot = history.find(s => s.day === day);
   if (!snapshot) throw new Error("No saved snapshot for that date.");
+  if (history.at(-1)?.day !== day) throw new Error("A newer snapshot was saved. Review the date first.");
   if (raw.length > maxImportLength) throw new Error("This import is too large.");
   const matches = new Set(snapshot.rows.map(key));
-  const changes = new Map<string, number>();
+  const changes = new Map<string, Pick<Holding, "appChangeBps" | "appReferenceValueCents">>();
   for (const [index,text] of raw.split(/\r?\n/).entries()) {
     if (!text.trim()) continue;
     const fields = text.split(text.includes("\t") ? "\t" : ",").map(x => x.trim());
-    const [account,label,change] = fields;
+    const [account,label,change,usd] = fields;
     const prefix = "Line " + (index+1) + ": ";
-    const bps = fields.length === 3 ? parseChange(change) : null;
-    if (bps === null || !account || !label) throw new Error(prefix + "enter account, holding label, and reported percentage.");
+    const bps = change ? parseChange(change) : null;
+    const referenceCents = usd ? amount(usd) : null;
+    if ((fields.length !== 3 && fields.length !== 4) || !account || !label
+      || (bps === null && referenceCents === null) || (change && bps === null)
+      || (usd && (referenceCents === null || !validValueCents(referenceCents)))) {
+      throw new Error(prefix + "enter account, exact holding label, and a reported percentage or USD value.");
+    }
     const holdingKey = key({account,label});
     if (!matches.has(holdingKey)) throw new Error(prefix + "No matching holding in that account.");
     if (changes.has(holdingKey)) throw new Error(prefix + "Duplicate app change.");
-    changes.set(holdingKey,bps);
+    changes.set(holdingKey,{
+      ...(bps === null ? {} : {appChangeBps:bps}),
+      ...(referenceCents === null ? {} : {appReferenceValueCents:referenceCents}),
+    });
   }
-  if (!changes.size) throw new Error("Enter at least one reported change.");
-  return history.map(s => s.day !== day ? s : {
+  if (!changes.size) throw new Error("Enter at least one reported change or USD value.");
+  return history.map(s => s !== snapshot ? s : {
     ...s, rows:s.rows.map(row => {
-      const appChangeBps = changes.get(key(row));
-      return appChangeBps === undefined ? row : {...row,appChangeBps};
+      const change = changes.get(key(row));
+      return change === undefined ? row : {...row,...change};
     }),
   });
 }
 
+
 // These estimates assume the app change uses the original cost of today's shares as its denominator.
-export function estimateStartingCents({valueCents,appChangeBps}: Holding): number | null {
-  if (valueCents === null || appChangeBps === undefined || appChangeBps <= -10_000) return null;
-  if (valueCents === 0 && appChangeBps !== 0) return null;
-  const cents = valueCents * (10_000 / (10_000 + appChangeBps));
+export function estimateStartingCents({valueCents,appChangeBps,appReferenceValueCents}: Holding): number | null {
+  const referenceCents = appReferenceValueCents ?? valueCents;
+  if (referenceCents === null || appChangeBps === undefined || appChangeBps <= -10_000) return null;
+  if (referenceCents === 0 && appChangeBps !== 0) return null;
+  const cents = referenceCents * (10_000 / (10_000 + appChangeBps));
   return Number.isSafeInteger(Math.round(cents)) ? cents : null;
 }
 
