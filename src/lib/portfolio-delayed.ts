@@ -1,4 +1,4 @@
-import {marketSessionDate,marketSessionOpen} from "./studio/market-session";
+import {lastCompletedSipSession,marketSessionDate,marketSessionOpen,previousMarketSessionDate} from "./studio/market-session";
 
 export const portfolioQuoteRefreshMs = 60_000;
 const delayMs = 15 * portfolioQuoteRefreshMs;
@@ -31,4 +31,27 @@ export function selectDelayedMark(evidence:unknown,now:number):DelayedPortfolioM
   if (session !== "regular" || typeof price !== "number" || typeof asOf !== "string") return null;
   const mark={price,asOf};
   return isCurrentPortfolioMark(mark,now) ? mark : null;
+}
+
+export const portfolioCloseRefreshMs=5*portfolioQuoteRefreshMs;
+export type PortfolioCompletedChange={session:string;changes:Record<string,number>;source:string;adjustmentMethod:"split"};
+export type PortfolioMarketDay={kind:"live"|"completed";session:string;changes:Readonly<Record<string,number>>;source:string};
+
+export function isRecentPortfolioClose(session:string,now:number){
+  const last=lastCompletedSipSession(new Date(now));
+  if(!last)return false;
+  // Keep the last published session visible briefly while the new close is being published.
+  return session===last||session===previousMarketSessionDate(new Date(last+"T17:00:00Z"));
+}
+
+export function portfolioMarketDay(reading:{now:number;marks:Record<string,DelayedPortfolioMark>;completed?:PortfolioCompletedChange}):PortfolioMarketDay|null{
+  const {now,marks,completed}=reading;
+  const session=marketSessionDate(new Date(now-delayMs));
+  if(session&&canRefreshPortfolioQuotes(now)){
+    const changes=Object.fromEntries(Object.entries(marks).flatMap(([symbol,mark])=>
+      Number.isSafeInteger(mark.dayChangeBps)&&isCurrentPortfolioMark(mark,now) ? [[symbol,mark.dayChangeBps!]] : []));
+    if(Object.keys(changes).length)return {kind:"live",session,changes,source:"Alpaca delayed SIP"};
+  }
+  return completed&&isRecentPortfolioClose(completed.session,now)?
+    {kind:"completed",session:completed.session,changes:completed.changes,source:completed.source}:null;
 }

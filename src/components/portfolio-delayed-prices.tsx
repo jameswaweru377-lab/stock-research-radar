@@ -1,8 +1,8 @@
 "use client";
 import {useEffect,useState} from "react";
-import {canRefreshPortfolioQuotes,holdingQuoteSymbols,portfolioQuoteRefreshMs,type DelayedPortfolioMark} from "@/lib/portfolio-delayed";
+import {canRefreshPortfolioQuotes,holdingQuoteSymbols,portfolioCloseRefreshMs,portfolioQuoteRefreshMs,type DelayedPortfolioMark,type PortfolioCompletedChange} from "@/lib/portfolio-delayed";
 import type {Holding} from "@/lib/personal-holdings";
-export type PortfolioDelayedReading={key:string;now:number;phase:"waiting"|"closed"|"unavailable"|"ok";marks:Record<string,DelayedPortfolioMark>;recognized:string[]};
+export type PortfolioDelayedReading={key:string;now:number;phase:"waiting"|"closed"|"unavailable"|"ok";marks:Record<string,DelayedPortfolioMark>;recognized:string[];completed?:PortfolioCompletedChange};
 const initial:PortfolioDelayedReading={key:"",now:0,phase:"waiting",marks:{},recognized:[]};
 export function usePortfolioDelayedReading(rows:readonly Holding[]) {
   const key=holdingQuoteSymbols(rows.map(r=>r.label)).join(",");
@@ -10,16 +10,14 @@ export function usePortfolioDelayedReading(rows:readonly Holding[]) {
   useEffect(()=>{
     if (!key) return;
     const controller=new AbortController();
-    let inProgress=false, next=0;
+    let inProgress=false, next=0, previousLive:boolean|undefined;
     async function tick() {
       if (controller.signal.aborted || document.visibilityState!=="visible") return;
       const now=Date.now();
-      if (!canRefreshPortfolioQuotes(now)) {
-        setReading({key,now,phase:"closed",marks:{},recognized:[]});
-        return;
-      }
-      if (inProgress || now<next) return;
-      next=now+portfolioQuoteRefreshMs;
+      const live=canRefreshPortfolioQuotes(now);
+      if (inProgress || (live===previousLive && now<next)) return;
+      previousLive=live;
+      next=now+(live?portfolioQuoteRefreshMs:portfolioCloseRefreshMs);
       inProgress=true;
       try {
         const res=await fetch("/api/market/portfolio-delayed",{
@@ -28,16 +26,16 @@ export function usePortfolioDelayedReading(rows:readonly Holding[]) {
           body:JSON.stringify({symbols:key.split(",")}),
         });
         if (!res.ok) {
-          next=now+3*portfolioQuoteRefreshMs;
+          next=now+(live?3*portfolioQuoteRefreshMs:portfolioCloseRefreshMs);
           throw new Error("Delayed quotes unavailable");
         }
-        const result=await res.json() as Pick<PortfolioDelayedReading,"marks"|"recognized"> & {status:string};
+        const result=await res.json() as Pick<PortfolioDelayedReading,"marks"|"recognized"|"completed"> & {status:string};
         if (controller.signal.aborted) return;
         if (result.status==="closed") {setReading({key,now,phase:"closed",marks:{},recognized:[]});return;}
         if (result.status!=="ok" || !Array.isArray(result.recognized) || !result.marks) throw new Error("Delayed quotes unavailable");
-        setReading({key,now:Date.now(),phase:"ok",marks:result.marks,recognized:result.recognized});
+        setReading({key,now:Date.now(),phase:"ok",marks:result.marks,recognized:result.recognized,completed:result.completed});
       } catch {
-        if (!controller.signal.aborted) setReading({key,now:Date.now(),phase:"unavailable",marks:{},recognized:[]});
+        if (!controller.signal.aborted) setReading(prior=>({key,now:Date.now(),phase:"unavailable",marks:{},recognized:[],completed:prior.key===key?prior.completed:undefined}));
       } finally {inProgress=false;}
     }
     void tick();

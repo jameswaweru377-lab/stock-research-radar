@@ -7,6 +7,7 @@ import {formatHoldingMoney,formatHoldingShares} from "@/lib/portfolio-visuals";
 import {useEffect, useRef, useState, useSyncExternalStore, type FormEvent} from "react";
 import {applyAppChanges, applyShareCorrections, date, estimateSnapshotChange, estimateStartingCents, maxImportLength, parseRows, putSnapshot, readHistory, toDraft, withTotals, type Holding, type Snapshot} from "@/lib/personal-holdings";
 import styles from "./personal-holdings.module.css";
+import {exactHoldingTicker,portfolioMarketDay,type PortfolioMarketDay} from "@/lib/portfolio-delayed";
 import {usePortfolioDelayedReading} from "./portfolio-delayed-prices";
 import {PortfolioSnowflake} from "./portfolio-snowflake";
 
@@ -37,7 +38,7 @@ function Estimate({rows, compact=false}: {rows:readonly Holding[]; compact?:bool
   </div>;
 }
 
-function GroupedHoldings({rows,scroll=false}: {rows: readonly Holding[]; scroll?:boolean}) {
+function GroupedHoldings({rows,scroll=false,marketDay}: {rows: readonly Holding[]; scroll?:boolean; marketDay?:PortfolioMarketDay|null}) {
   const {money} = usePortfolioCurrency();
   const groups = new Map<string, Holding[]>();
   for (const row of rows) {
@@ -51,9 +52,16 @@ function GroupedHoldings({rows,scroll=false}: {rows: readonly Holding[]; scroll?
       <p className="d-note">{totals.total === null ? money(totals.known) + " known · " + totals.missing + " missing" : money(totals.total)}</p>
       <div className={scroll ? styles.tableScroll : undefined} role={scroll ? "region" : undefined} aria-label={scroll ? group[0].account + " holdings" : undefined} tabIndex={scroll ? 0 : undefined}>
       <table className={styles.table}>
-        <thead><tr><th scope="col">Holding</th><th scope="col">Shares</th><th scope="col">Change</th><th scope="col" aria-label="Estimated bought value"><abbr title="Estimated bought value">B. value</abbr></th><th scope="col" aria-label="Current recorded value"><abbr title="Current recorded value">C. value</abbr></th></tr></thead>
-        <tbody>{group.map(row => {const start = estimateStartingCents(row); return <tr key={row.label}>
+        <thead><tr><th scope="col">Holding</th>{marketDay!==undefined&&<th scope="col">Daily change</th>}<th scope="col">Shares</th><th scope="col">Overall change</th><th scope="col" aria-label="Estimated bought value"><abbr title="Estimated bought value">B. value</abbr></th><th scope="col" aria-label="Current recorded value"><abbr title="Current recorded value">C. value</abbr></th></tr></thead>
+        <tbody>{group.map(row => {const start = estimateStartingCents(row);
+          const ticker=exactHoldingTicker(row.label), changes=marketDay?.changes;
+          const daily=ticker&&changes&&Object.hasOwn(changes,ticker)?changes[ticker]:undefined;
+          const dailyText=daily===undefined?null:appPercent.format(daily/10_000);
+          return <tr key={row.label}>
           <th scope="row"><span className={styles.holdingName}><span className={styles.holdingMark} aria-hidden="true">{Array.from(row.label).slice(0,2).join("").toUpperCase()}</span><span title={row.label}>{row.label}</span></span></th>
+          {marketDay!==undefined&&<td className={styles.change} data-tone={daily===undefined||daily===0?undefined:daily>0?"up":"down"}>
+            {dailyText===null?<span aria-label="Daily change unavailable">—</span>:<span aria-label={dailyText+" daily change"}>{dailyText}</span>}
+          </td>}
           <td title={row.shares??undefined}>{formatHoldingShares(row.shares)}</td>
           <td className={styles.change} data-tone={row.appChangeBps === undefined || row.appChangeBps === 0 ? undefined : row.appChangeBps > 0 ? "up" : "down"}>
             {row.appChangeBps === undefined ? <span aria-label="Not reported">—</span> : appPercent.format(row.appChangeBps / 10_000)}
@@ -168,6 +176,7 @@ function PersonalHoldingsView({scope}: {scope:string}) {
   }
   const latest = history?.at(-1);
   const delayed = usePortfolioDelayedReading(latest?.rows ?? []);
+  const marketDay=portfolioMarketDay(delayed.result);
   const totals = latest ? withTotals(latest.rows) : null;
 
   function review(e: FormEvent<HTMLFormElement>) {
@@ -262,7 +271,8 @@ function PersonalHoldingsView({scope}: {scope:string}) {
       {latest && <PortfolioHeatmap snapshot={latest} delayed={delayed.result}/>}
       {latest && <section className={"d-block " + styles.card}>
         <div className={styles.sectionHead}><span className={styles.eyebrow}>Latest snapshot · <time dateTime={latest.day}>{latest.day}</time></span><h2 className="d-h2">What you hold</h2></div>
-        <GroupedHoldings rows={latest.rows} scroll/>
+        <p className="d-note">{marketDay?<>{marketDay.kind==="live"?"Daily change · 15-minute delay":"Daily change · last completed session"} · <time dateTime={marketDay.session}>{marketDay.session}</time></>:"Daily change unavailable."}</p>
+        <GroupedHoldings rows={latest.rows} marketDay={marketDay} scroll/>
         <details className={styles.changesEditor}>
           <summary>Correct saved share counts</summary>
           <form className={styles.form} onSubmit={saveShares}>

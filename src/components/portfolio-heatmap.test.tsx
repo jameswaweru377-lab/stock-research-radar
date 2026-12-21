@@ -1,0 +1,62 @@
+import {renderToStaticMarkup} from "react-dom/server";
+import {beforeEach,expect,it,vi} from "vitest";
+import {PortfolioHeatmap} from "./portfolio-heatmap";
+import type {PortfolioDelayedReading} from "./portfolio-delayed-prices";
+import {parseRows} from "@/lib/personal-holdings";
+
+const selected=vi.hoisted(()=>({mode:undefined as "market"|undefined}));
+vi.mock("react",async importOriginal=>{
+  const react=await importOriginal<typeof import("react")>();
+  return {...react,useState:(initial:unknown)=>react.useState(selected.mode ?? initial)};
+});
+const snapshot={day:"2026-12-18",rows:parseRows("Demo A,FICT,1,12,+20\nDemo B,FICT,3,30,0\nDemo B,Unverified example,1,5,+30\nDemo B,OTHER,1,5,+12")};
+const delayed:PortfolioDelayedReading={
+  key:"FICT,OTHER",now:Date.parse("2026-12-21T15:20:00Z"),phase:"ok",recognized:["FICT","OTHER"],
+  marks:{FICT:{price:10,asOf:"2026-12-21T15:04:00Z",dayChangeBps:-200},
+    OTHER:{price:5,asOf:"2026-12-21T14:54:00Z",dayChangeBps:250}},
+};
+beforeEach(()=>{selected.mode=undefined;});
+
+it("defaults to since purchase even with a current delayed quote and combines shared positions by cost",()=>{
+  const html=renderToStaticMarkup(<PortfolioHeatmap snapshot={snapshot} delayed={delayed}/>);
+  expect(html).toContain('aria-pressed="true">Since purchase</button>');
+  expect(html).toContain('aria-pressed="false">Market day</button>');
+  expect(html).toContain('aria-label="FICT, Demo A, Demo B: +5%"');
+});
+
+it("shows daily moves only for current marks, instead of backfilling missing marks with saved gains",()=>{
+  selected.mode="market";
+  const html=renderToStaticMarkup(<PortfolioHeatmap snapshot={snapshot} delayed={delayed}/>);
+  expect(html).toContain('aria-pressed="true">Market day</button>');
+  expect(html).toContain('aria-label="FICT, Demo A, Demo B: -2%"');
+  expect(html).toContain('aria-label="Unverified example, Demo B: Unavailable"');
+  expect(html).toContain('aria-label="OTHER, Demo B: Unavailable"');
+});
+
+it("keeps the same holdings visible as unavailable when the market is closed",()=>{
+  selected.mode="market";
+  const html=renderToStaticMarkup(<PortfolioHeatmap snapshot={snapshot} delayed={{...delayed,phase:"closed",marks:{}}}/>);
+  expect(html).toContain("No current daily moves");
+  expect(html).toContain('aria-label="FICT, Demo A, Demo B: Unavailable"');
+});
+it("shows the dated saved close before regular-session quotes are available",()=>{
+  selected.mode="market";
+  const html=renderToStaticMarkup(<PortfolioHeatmap snapshot={snapshot} delayed={{
+    ...delayed,now:Date.parse("2026-12-21T12:00:00Z"),marks:{},phase:"closed",
+    completed:{session:"2026-12-18",source:"Alpaca SIP",adjustmentMethod:"split",changes:{FICT:375}},
+  }}/>);
+  expect(html).toContain("Last completed session");
+  expect(html).toContain('dateTime="2026-12-18"');
+  expect(html).toContain('aria-label="FICT, Demo A, Demo B: +3.75%"');
+  expect(html).toContain('aria-label="OTHER, Demo B: Unavailable"');
+});
+
+it("does not mix Friday readings into the heatmap after a verified Monday move arrives",()=>{
+  selected.mode="market";
+  const html=renderToStaticMarkup(<PortfolioHeatmap snapshot={snapshot} delayed={{
+    ...delayed,completed:{session:"2026-12-18",source:"Alpaca SIP",adjustmentMethod:"split",changes:{FICT:375,OTHER:200}},
+  }}/>);
+  expect(html).toContain('dateTime="2026-12-21"');
+  expect(html).toContain('aria-label="FICT, Demo A, Demo B: -2%"');
+  expect(html).toContain('aria-label="OTHER, Demo B: Unavailable"');
+});
