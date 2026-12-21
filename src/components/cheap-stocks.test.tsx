@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { CheapFile } from "../lib/market/cheap-stocks";
-import { CheapStocks } from "./cheap-stocks";
+import { CheapStocks, cheapStockPage } from "./cheap-stocks";
 
 vi.mock("next/link", () => ({ default: ({ href, children }: { href: string; children: import("react").ReactNode }) => <a href={href}>{children}</a> }));
 vi.mock("./company-logo", () => ({ CompanyLogo: () => null }));
@@ -38,4 +39,44 @@ it("lists cheap stocks with distance from the low, a near-low note, and no buy l
  expect(html).toContain("LOW");expect(html).toContain("$1.25");expect(html).toContain("Near its 1-year low");expect(html).toContain("+4.0%");expect(html).toContain("−75.0%");
  expect(html).toContain("not a signal to buy");expect(html.toLowerCase()).not.toContain("buy now");
  expect(renderToStaticMarkup(<CheapStocks file={null}/>)).toContain("being prepared");
+});
+
+const orderedRows=Array.from({length:32},(_,i)=>({...first,symbol:"TEST"+String(i+1).padStart(2,"0")}));
+
+it("renders only the first 15 cheap stocks with accessible paging controls",()=>{
+ const html=renderToStaticMarkup(<CheapStocks file={{...file,rows:orderedRows}}/>);
+ expect(html.match(/scope="row"/g)).toHaveLength(15);
+ expect(html).toContain('href="/stocks/TEST01"');
+ expect(html).toContain('href="/stocks/TEST15"');
+ expect(html).not.toContain('href="/stocks/TEST16"');
+ expect(html).toContain('aria-label="Stocks $5 and under pages"');
+ expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Previous<\/button>/);
+ expect(html).toMatch(/<button(?![^>]*disabled)[^>]*>Next<\/button>/);
+ expect(html).toContain("Page 1 of 3");
+});
+
+it("scopes the section gap and larger type to the cheap-stocks CSS module",()=>{
+ const html=renderToStaticMarkup(<CheapStocks file={file}/>);
+ const css=readFileSync(new URL("./cheap-stocks.module.css",import.meta.url),"utf-8");
+ expect(html).toMatch(/<section class="d-block [^"]*section[^"]*" aria-label="Stocks \$5 and under">/);
+ expect(css).toMatch(/\.section\s*\{[^}]*margin-block-start:/);
+ expect(css).toMatch(/\.table\.table\s*\{[^}]*font-size:/);
+ expect(css).toMatch(/\.table\.table thead th\s*\{[^}]*font-size:\s*\.875rem/);
+ expect(html).toMatch(/role="region" aria-label="Stocks \$5 and under table"/);
+});
+
+it("preserves source order across nonoverlapping pages and a short final page",()=>{
+ const firstPage=cheapStockPage(orderedRows,0), second=cheapStockPage(orderedRows,1), last=cheapStockPage(orderedRows,2);
+ expect([firstPage.rows.length,second.rows.length,last.rows.length]).toEqual([15,15,2]);
+ expect(last).toMatchObject({index:2,pageCount:3,start:30,end:32});
+ expect([...firstPage.rows,...second.rows,...last.rows]).toEqual(orderedRows);
+ expect(cheapStockPage(Array.from({length:200},(_,i)=>i),13)).toMatchObject({index:13,pageCount:14,start:195,end:200,rows:[195,196,197,198,199]});
+});
+
+it("clamps an expired page when the refreshed list shrinks, including empty data",()=>{
+ expect(cheapStockPage(orderedRows.slice(0,17),8)).toMatchObject({index:1,pageCount:2,rows:orderedRows.slice(15,17)});
+ expect(cheapStockPage([],12)).toMatchObject({index:0,pageCount:1,start:0,end:0,rows:[]});
+ expect(cheapStockPage(orderedRows,-1).index).toBe(0);
+ expect(cheapStockPage(orderedRows,Infinity).index).toBe(0);
+ expect(renderToStaticMarkup(<CheapStocks file={{...file,rows:[]}}/>)).not.toContain("Stocks $5 and under pages");
 });

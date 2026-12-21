@@ -1,3 +1,7 @@
+.section {
+  margin-block-start: clamp(1.5rem, 3vw, 3rem);
+}
+
 .scroll {
   margin-block: 12px;
   border: 1px solid var(--line);
@@ -6,17 +10,19 @@
 
 .table.table {
   min-width: 37rem;
+  font-size: clamp(1rem, .94rem + .35vw, 1.125rem);
+  line-height: 1.5;
   font-variant-numeric: tabular-nums;
 }
 
 .table.table :is(th, td) {
-  padding: 5px 12px;
+  padding: 7px 12px;
 }
 
 .table.table thead th {
   padding-block: 9px;
   background: var(--bg);
-  font-size: 11px;
+  font-size: .875rem;
   font-weight: 750;
   letter-spacing: .06em;
   text-transform: uppercase;
@@ -46,8 +52,8 @@
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--sub);
-  font-size: 11px;
-  line-height: 16px;
+  font-size: .8125rem;
+  line-height: 1.35;
 }
 
 .table.table .pinned {
@@ -67,6 +73,19 @@
 .table.table tbody tr:is(:hover, :focus-within) > .pinned {
   background: color-mix(in srgb, var(--ink) 5%, var(--surface));
 }
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-block: .75rem;
+}
+
+.pagination span { color: var(--sub); font-size: .875rem; }
+.pagination button { min-height: 2.75rem; }
+.pagination button:disabled { cursor: not-allowed; opacity: .55; }
 
 @media (max-width: 640px) {
   .table.table .pinned {
