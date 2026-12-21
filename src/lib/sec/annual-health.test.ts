@@ -30,3 +30,18 @@ it("rejects other filings, other dates, durations, contradictions and an unverif
  expect(run(withFacts({Liabilities:{units:{USD:[{accn:accession,end,filed,form,val:150},{accn:accession,end,filed,form,val:151}]}}}))).toBeNull();
  expect(run(facts,{...sub,tickers:["MSFT"]})).toBeNull();
 });
+
+it("uses total liabilities and equity less total equity only when no liabilities line is reported and nothing is assumed",()=>{
+ const noTotal=withFacts({Liabilities:undefined,LiabilitiesAndStockholdersEquity:point(200),StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest:point(60)});
+ expect(run(noTotal)).toMatchObject({liabilitiesToAssets:.7,liabilitiesDerived:true});
+ // Parent-only equity is used only when no minority interest is reported.
+ const parentOnly=withFacts({Liabilities:undefined,LiabilitiesAndStockholdersEquity:point(200),StockholdersEquity:point(50)});
+ expect(run(parentOnly)).toMatchObject({liabilitiesToAssets:.75,liabilitiesDerived:true});
+ expect(run(withFacts({Liabilities:undefined,LiabilitiesAndStockholdersEquity:point(200),StockholdersEquity:point(50),MinorityInterest:point(10)}))).toBeNull();
+ // Redeemable equity, a total that differs from assets, or missing equity leave it unavailable.
+ expect(run(withFacts({Liabilities:undefined,LiabilitiesAndStockholdersEquity:point(200),StockholdersEquity:point(50),TemporaryEquityCarryingAmountAttributableToParent:point(5)}))).toBeNull();
+ expect(run(withFacts({Liabilities:undefined,LiabilitiesAndStockholdersEquity:point(201),StockholdersEquity:point(50)}))).toBeNull();
+ expect(run(withFacts({Liabilities:undefined,LiabilitiesAndStockholdersEquity:point(200)}))).toBeNull();
+ // A reported total is always used as reported.
+ expect(run(withFacts({LiabilitiesAndStockholdersEquity:point(200),StockholdersEquity:point(10)}))).not.toHaveProperty("liabilitiesDerived");
+});

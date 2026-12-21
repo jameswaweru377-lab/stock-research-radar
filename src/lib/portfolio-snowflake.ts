@@ -52,17 +52,27 @@ export type SnowflakeReason=keyof typeof snowflakeReasonText;
 export type IssuerEvidence={issuer:string} & Record<CompanyAxis,number|null>;
 export type ValueCandidate={symbol:string;issuer:string;close:number};
 export type ValuePeerChecks={accepted:number;deadline:number;fetchFailed:number;filing:number;basis:number;period:number;price:number;duplicate:number};
-export type SnowflakeEvidence={valuePeerChecks?:Record<string,ValuePeerChecks>;valueCandidates?:Record<string,{focal:ValueCandidate;peers:ValueCandidate[]}>;valueFilings?:Record<string,{latestEnd:string;sourceUrl:string;adjustment?:ValueSplitAdjustment|null;peers:{symbol:string;latestEnd:string;sourceUrl:string;adjustment?:ValueSplitAdjustment|null}[]}>;annualPriority?:string[];session:string;generatedAt:string;source:string;fiscalYear:string|null;balanceSheet:string|null;fundamentalsFetchedAt:string|null;issuers:Record<string,IssuerEvidence>;reasons?:Record<string,Partial<Record<SnowflakeAxis,SnowflakeReason>>>;growthFilings?:Record<string,AnnualFilingGrowth>;profitabilityFilings?:Record<string,AnnualFilingProfitability>;healthFilings?:Record<string,AnnualFilingHealth>};
+export type SnowflakeEvidence={valuePeerChecks?:Record<string,ValuePeerChecks>;valueCandidates?:Record<string,{focal:ValueCandidate;peers:ValueCandidate[]}>;valueFilings?:Record<string,{latestEnd:string;sourceUrl:string;adjustment?:ValueSplitAdjustment|null;peers:{symbol:string;latestEnd:string;sourceUrl:string;adjustment?:ValueSplitAdjustment|null}[]}>;annualPriority?:string[];session:string;generatedAt:string;source:string;fiscalYear:string|null;balanceSheet:string|null;fundamentalsFetchedAt:string|null;issuers:Record<string,IssuerEvidence>;reasons?:Record<string,Partial<Record<SnowflakeAxis,SnowflakeReason>>>;growthFilings?:Record<string,AnnualFilingGrowth>;profitabilityFilings?:Record<string,AnnualFilingProfitability>;healthFilings?:Record<string,AnnualFilingHealth>;valueAlternatives?:Record<string,{basis:ValueBasis;score:number;peers:number}>;valueBasis?:Record<string,ValueBasis>};
 export type SnowflakeFacts={annual:boolean;balance:boolean;pe:number|null;peerPes:readonly number[];revenueGrowth:number|null;netMargin:number|null;fcfMargin:number|null;liabilitiesToAssets:number|null;currentRatio:number|null;sic:string|null};
 
 const finite=(n:number|null|undefined):n is number=>typeof n==="number"&&Number.isFinite(n);
 const clamp=(n:number)=>Math.max(0,Math.min(100,n));
 export const reportedGrowthScore=(growth:number|null|undefined)=>finite(growth)?clamp(50+2*growth):null;
+export const netMarginScore=(net:number|null|undefined)=>finite(net)?clamp(50+2*net):null;
 export const profitabilityScore=(net:number|null|undefined,fcf:number|null|undefined)=>finite(net)&&finite(fcf)?(clamp(50+2*net)+clamp(50+2*fcf))/2:null;
 export const healthScore=(liabilitiesToAssets:number|null|undefined,currentRatio:number|null|undefined)=>
  finite(liabilitiesToAssets)&&liabilitiesToAssets>=0&&finite(currentRatio)&&currentRatio>=0?(clamp(100-125*liabilitiesToAssets)+clamp(50*currentRatio))/2:null;
 const validPe=(n:number|null):n is number=>finite(n)&&n>=1;
 
+/** Percentile against at least three same-industry peers on one positive multiple (lower is cheaper). Ties count half. */
+export function relativeMultipleScore(value:number|null,peers:readonly number[]){
+ const valid=(n:number|null):n is number=>finite(n)&&n>0;
+ const usable=peers.filter(valid);
+ return valid(value)&&usable.length>=3?100*usable.reduce((s,p)=>s+(p>value?1:p===value?.5:0),0)/usable.length:null;
+}
+/** Loss-making companies have no usable P/E: compare price to sales, or price to book value when there are no sales. */
+export type ValueBasis="sales"|"book";
+export const financialSic=(sic:string|null)=>sic!==null&&/^\d{4}$/.test(sic)&&Number(sic)>=6000&&Number(sic)<=6799;
 export function relativePeScore(pe:number|null,peerPes:readonly number[]){
  const peers=peerPes.filter(validPe);
  return validPe(pe)&&peers.length>=3?100*peers.reduce((s,p)=>s+(p>pe?1:p===pe?.5:0),0)/peers.length:null;
@@ -73,11 +83,15 @@ export function issuerSnowflake(f:SnowflakeFacts):Record<CompanyAxis,number|null
  return {
   value:f.annual?relativePeScore(f.pe,f.peerPes):null,
   growth:f.annual?reportedGrowthScore(f.revenueGrowth):null,
-  profitability:f.annual?profitabilityScore(f.netMargin,f.fcfMargin):null,
+  // A lender's operating cash flow mostly moves loans and deposits, so free cash flow says little about its profit: banks,
+  // insurers and other financial filers are scored on net margin alone.
+  profitability:!f.annual?null:financialSic(f.sic)?netMarginScore(f.netMargin):profitabilityScore(f.netMargin,f.fcfMargin),
   health:f.balance&&comparableBalance?healthScore(f.liabilitiesToAssets,f.currentRatio):null,
  };
 }
 
+/** Same-industry peers offered to the annual-filing Value check. Eight leaves room for peers with losses or other fiscal years. */
+export const maxValueFilingPeers=8;
 export const minSnowflakeCoverage=.6;
 /** holdings: every covered company, largest share of recorded value first. */
 type AxisReading={score:number|null;coverage:number;holdings:{label:string;weight:number;score:number}[]};
@@ -135,4 +149,25 @@ export function snowflakeCoverageGaps(rows:readonly Holding[],axis:SnowflakeAxis
  }
  return [...groups.values()].sort((a,b)=>(b.cents??-1)-(a.cents??-1)||a.label.localeCompare(b.label))
   .map(({label,reason,cents})=>({label,reason,weight:cents===null||total<=0?null:cents/total}));
+}
+
+/**
+ * Score a loss-making holding on price to sales (or book value) only after every P/E route has failed for that reason:
+ * the saved annual earnings and, where it ran, the latest annual-filing check both found no positive earnings.
+ * The alternatives are removed from the reply either way.
+ */
+export function applyValueAlternatives(evidence:SnowflakeEvidence):SnowflakeEvidence{
+ const {valueAlternatives,...rest}=evidence;
+ if(!valueAlternatives)return rest;
+ const issuers={...rest.issuers},reasons={...rest.reasons},valueBasis={...rest.valueBasis};
+ let changed=false;
+ for(const [symbol,alternative] of Object.entries(valueAlternatives)){
+  const row=Object.hasOwn(issuers,symbol)?issuers[symbol]:undefined;
+  if(!row||row.value!==null||reasons[symbol]?.value!=="positive-earnings-missing")continue;
+  if(!finite(alternative.score)||alternative.score<0||alternative.score>100||alternative.peers<3)continue;
+  issuers[symbol]={...row,value:alternative.score};valueBasis[symbol]=alternative.basis;changed=true;
+  const remaining={...reasons[symbol]};delete remaining.value;
+  if(Object.keys(remaining).length)reasons[symbol]=remaining;else delete reasons[symbol];
+ }
+ return changed?{...rest,issuers,reasons,valueBasis}:rest;
 }

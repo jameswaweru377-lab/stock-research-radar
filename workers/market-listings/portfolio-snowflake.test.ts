@@ -65,3 +65,19 @@ it("allows an independently verified annual filing when a peer has no weekly fra
  expect(run({...file,byTicker,checks:{X4:{verdict:"likely-error",reasons:["fixture"]}}}).valueCandidates).toBeUndefined();
  expect(run({...file,byTicker:{...byTicker,X4:{...facts(rows[3].cik),otherClass:true}}}).valueCandidates).toBeUndefined();
 });
+
+it("offers a price-to-sales comparison for a loss, falling back to book value without sales, never for missing data",()=>{
+ const loss=(over:Partial<SecFundamentals>)=>({...file,byTicker:{...file.byTicker,X1:{...facts(rows[0].cik),netIncome:-5,...over}}});
+ // Market caps on the same close: X1 400 on sales 200 (2.0); peers X2 200/200 (1.0), X3 400/200 (2.0), X4 600/200 (3.0).
+ const sales=buildPortfolioEvidence(meta,[rows[0]],sectors,loss({}),now);
+ expect(sales.issuers.X1.value).toBeNull();
+ expect(sales.reasons?.X1?.value).toBe("positive-earnings-missing");
+ expect(sales.valueAlternatives?.X1).toEqual({basis:"sales",score:100*(0+0.5+1)/3,peers:3});
+ const book=buildPortfolioEvidence(meta,[rows[0]],sectors,loss({revenue:0}),now);
+ expect(book.valueAlternatives?.X1).toMatchObject({basis:"book",peers:3});
+ const nothing=buildPortfolioEvidence(meta,[rows[0]],sectors,loss({revenue:null,equity:-1}),now);
+ expect(nothing.valueAlternatives).toBeUndefined();
+ // A profitable holding keeps P/E, and other blockers offer nothing.
+ expect(buildPortfolioEvidence(meta,[rows[0]],sectors,file,now).valueAlternatives).toBeUndefined();
+ expect(buildPortfolioEvidence(meta,[{...rows[0],session:undefined}],sectors,loss({}),now).valueAlternatives).toBeUndefined();
+});

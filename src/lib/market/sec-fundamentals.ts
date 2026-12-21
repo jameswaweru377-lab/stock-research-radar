@@ -54,13 +54,16 @@ export function fundamentalYear(now:Date){return new Date(now.valueOf()-105*DAY)
 
 const duration=["Revenues","RevenueFromContractWithCustomerExcludingAssessedTax","NetIncomeLoss","NetCashProvidedByUsedInOperatingActivities","PaymentsToAcquirePropertyPlantAndEquipment"] as const;
 const instant=["Assets","Liabilities","StockholdersEquity","AssetsCurrent","LiabilitiesCurrent"] as const;
+/** Used only where a filer has no main fact: profit including minority interests less the minority share (an accounting identity),
+ * and the single basic-and-diluted share count companies report when the two are equal. */
+const fallbackDuration=["ProfitLoss","NetIncomeLossAttributableToNoncontrollingInterest","WeightedAverageNumberOfShareOutstandingBasicAndDiluted"] as const;
 const dividendTags=[["CommonStockDividendsPerShareDeclared","USD-per-shares"],["CommonStockDividendsPerShareCashPaid","USD-per-shares"],["PaymentsOfDividendsCommonStock","USD"],["PaymentsOfDividends","USD"]] as const;
 type QuarterTag="Revenues"|"RevenueFromContractWithCustomerExcludingAssessedTax"|"NetIncomeLoss";
 type QuarterFrames=Partial<Record<QuarterTag,Frame|null>>;
 /** Calendar-year frames for the lifecycle phase. Index 0 is the file's year, 1 the year before, and so on. */
 export type LifecycleFrames={revenue:Record<number,QuarterFrames>;operatingIncome:Record<number,Frame|null>;operatingCashFlow:Record<number,Frame|null>;capex:Record<number,Frame|null>;
  dividends:Record<number,{common:Frame|null;all:Frame|null}>;buybacks:Record<number,Frame|null>;acquisitions:Record<number,Frame|null>};
-export type FundamentalFrames={year:number;lifecycle?:LifecycleFrames;current:Partial<Record<typeof duration[number]|"WeightedAverageNumberOfDilutedSharesOutstanding",Frame|null>>;prior:Partial<Record<"Revenues"|"RevenueFromContractWithCustomerExcludingAssessedTax",Frame|null>>;balance:Partial<Record<typeof instant[number],Frame|null>>;
+export type FundamentalFrames={year:number;lifecycle?:LifecycleFrames;current:Partial<Record<typeof duration[number]|"WeightedAverageNumberOfDilutedSharesOutstanding"|typeof fallbackDuration[number],Frame|null>>;prior:Partial<Record<"Revenues"|"RevenueFromContractWithCustomerExcludingAssessedTax",Frame|null>>;balance:Partial<Record<typeof instant[number],Frame|null>>;
  dividends?:Partial<Record<typeof dividendTags[number][0],Frame|null>>;quarter?:{period:string;current:QuarterFrames;prior:QuarterFrames}};
 
 /** Latest calendar quarter whose 10-Qs are mostly filed (due 40 to 45 days after quarter end). */
@@ -72,6 +75,8 @@ const previousQuarter=(p:{year:number;q:number})=>p.q===1?{year:p.year-1,q:4}:{y
 const quarterPeriod=(p:{year:number;q:number})=>`CY${p.year}Q${p.q}`;
 
 const pick=(...values:(number|undefined)[])=>{for(const v of values)if(v!==undefined&&Number.isFinite(v))return v;return null;};
+/** Profit attributable to the company: consolidated profit less the minority share, which filers with minority interests must report. */
+const netOfMinority=(profit:number|undefined,minority:number|undefined)=>profit!==undefined&&Number.isFinite(profit)?profit-(minority!==undefined&&Number.isFinite(minority)?minority:0):undefined;
 /** Join frames to tickers. Revenue uses the general tag first, then the ASC 606 tag. */
 export function buildFundamentals(tickers:Record<string,number>,frames:FundamentalFrames):Record<string,SecFundamentals>{
  const {current:c,prior:p,balance:b}=frames,out:Record<string,SecFundamentals>={},seen=new Set<number>();
@@ -81,8 +86,8 @@ export function buildFundamentals(tickers:Record<string,number>,frames:Fundament
   const row:SecFundamentals={
    revenue:pick(c.Revenues?.get(cik),c.RevenueFromContractWithCustomerExcludingAssessedTax?.get(cik)),
    revenuePrior:pick(p.Revenues?.get(cik),p.RevenueFromContractWithCustomerExcludingAssessedTax?.get(cik)),
-   netIncome:pick(c.NetIncomeLoss?.get(cik)),operatingCashFlow:pick(c.NetCashProvidedByUsedInOperatingActivities?.get(cik)),
-   capex:pick(c.PaymentsToAcquirePropertyPlantAndEquipment?.get(cik)),dilutedShares:pick(c.WeightedAverageNumberOfDilutedSharesOutstanding?.get(cik)),
+   netIncome:pick(c.NetIncomeLoss?.get(cik),netOfMinority(c.ProfitLoss?.get(cik),c.NetIncomeLossAttributableToNoncontrollingInterest?.get(cik))),operatingCashFlow:pick(c.NetCashProvidedByUsedInOperatingActivities?.get(cik)),
+   capex:pick(c.PaymentsToAcquirePropertyPlantAndEquipment?.get(cik)),dilutedShares:pick(c.WeightedAverageNumberOfDilutedSharesOutstanding?.get(cik),c.WeightedAverageNumberOfShareOutstandingBasicAndDiluted?.get(cik)),
    assets:pick(b.Assets?.get(cik)),liabilities:pick(b.Liabilities?.get(cik)),equity:pick(b.StockholdersEquity?.get(cik)),
    currentAssets:pick(b.AssetsCurrent?.get(cik)),currentLiabilities:pick(b.LiabilitiesCurrent?.get(cik)),
   };
@@ -205,6 +210,7 @@ export async function fetchSecFundamentals(agent:string,fetcher:typeof fetch,now
  for(const tag of instant)frames.balance[tag]=await frame(tag,`CY${year}Q4I`);
  if(!frames.current.NetIncomeLoss||frames.current.NetIncomeLoss.size<MIN_FILERS)throw Error("SEC profit figures download incomplete"+(lastStatus?", HTTP "+lastStatus:""));
  // Optional extras: a missing frame leaves those columns blank, it never fails the file.
+ for(const tag of fallbackDuration)frames.current[tag]=await frame(tag,"CY"+year,tag.startsWith("Weighted")?"shares":"USD");
  frames.dividends={};
  for(const [tag,unit] of dividendTags)frames.dividends[tag]=await frame(tag,"CY"+year,unit);
  let latest=latestQuarter(now),income=await frame("NetIncomeLoss",quarterPeriod(latest));
