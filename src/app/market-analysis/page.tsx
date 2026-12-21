@@ -69,7 +69,6 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
   const plain=!Object.keys(raw).length;
   const expected=lastCompletedSipSession(new Date());
   const now=new Date(),live=marketSessionState(now);
-  const q=typeof raw.q==="string"?raw.q.trim().slice(0,80):"";
   let mode:Phase|"regular"=isPhase(raw.mode)?raw.mode:raw.mode==="extended"?"after-hours":"regular";
   if(!raw.mode&&!raw.page&&!raw.q&&!raw.list&&!raw.view&&!raw.sort&&!raw.by&&!raw.exchange&&!raw.kind&&!raw.sector&&!raw.cap){
     if(isPhase(live))mode=live;

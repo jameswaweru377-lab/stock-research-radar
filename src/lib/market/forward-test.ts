@@ -55,7 +55,6 @@ export const side=(r:StrategyResult,slices:number):Side=>{
  return {value,returnPct:(value/START_CAPITAL-1)*100,invested:Math.max(0,Math.min(1,buys/slices)),trades:r.trades,maxDrawdownPct:r.metrics.maxDrawdown*100,log:r.log};
 };
 export function buildReport(state:ForwardState){
- const equity:Record<"hold"|"grok"|"gemini",Map<string,number>>={hold:new Map(),grok:new Map(),gemini:new Map()};
  const curves:Record<string,Record<"hold"|"grok"|"gemini",StrategyResult["equity"]>>={};
  const rows=new Map<string,ForwardRow>();
  for(const s of FORWARD_SYMBOLS){

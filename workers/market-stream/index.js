@@ -11,7 +11,7 @@ async function verifyTicket(ticket,secret){
   return data;
  }catch{return null;}
 }
-export default {async fetch(request,env){
+const worker = {async fetch(request,env){
  const url=new URL(request.url);
  const signingSecret=env.MARKET_STREAM_SIGNING_SECRET||env.ALPACA_API_SECRET;
  if(url.pathname==="/health")return json({status:"ok",service:"shared-market-stream",feed:"Alpaca IEX",cryptoFeed:"Alpaca US crypto"});
@@ -31,6 +31,7 @@ export default {async fetch(request,env){
  internal.searchParams.set("symbol",ticket.symbol);
  return env.MARKET_HUB.get(id).fetch(new Request(internal.toString(),request));
 }};
+export default worker;
 export class MarketHub {
  constructor(ctx,env){this.ctx=ctx;this.env=env;this.upstream=null;this.authenticated=false;this.subscribed=new Set();this.retryTimer=null;this.retryAttempt=0;this.stageTimer=null;this.blocked=false;this.limitAttempt=0;this.retryNotBefore=0;this.policyError=null;this.lastEventAt=0;this.watchdog=null;this.connections=0;this.generation=crypto.randomUUID();}
  activeSymbols(exclude){return [...new Set(this.ctx.getWebSockets().filter(ws=>ws!==exclude).map(ws=>ws.deserializeAttachment()?.symbol).filter(validSymbol))];}
