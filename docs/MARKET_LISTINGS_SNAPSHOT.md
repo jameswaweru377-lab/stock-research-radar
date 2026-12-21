@@ -40,3 +40,20 @@ Read-only Cloudflare production dashboard audit, version 8071a549 (main 00c778a)
 - One existing trigger: `*/15 * * * *` UTC. The last ten visible cron events all returned Error; generated OpenNext worker did not export scheduled. The new wrapper preserves all OpenNext exports and adds scheduled, using the existing research-workflow policy, fixed Vercel processing endpoint, scoped report-token readiness and durable claims. It does not enable existing disabled or missing flags. The dashboard did not list RADAR_WORKFLOW_ENABLED or RADAR_STUDIO_REPORT_ENABLED; obtain explicit approval before enabling those, verify backend readiness and actual scheduled result. No live AI calls during this audit.
 - Compatibility date 2026-12-01; visible global_fetch_strictly_public; nodejs_compat added because OpenNext requires it. Default placement, cache disabled, workers.dev enabled, no custom domains/routes. Logs enabled (invocation/persistence, 100% sampling), traces disabled. Existing build commands npm run build / npx wrangler deploy --keep-vars unchanged. keep_vars true preserves existing runtime variables/secrets; build-time Brandfetch variable stays in dashboard.
 - Existing repository secrets verified by name only: ALPACA_API_KEY, ALPACA_API_SECRET, CLOUDFLARE_API_TOKEN, NEXT_PUBLIC_BRANDFETCH_CLIENT_ID. The new workflow also requires CLOUDFLARE_ACCOUNT_ID (copy actual account ID from dashboard, not random), MARKET_LISTINGS_REFRESH_TOKEN, MARKET_LISTINGS_HEALTH_TOKEN, RADAR_HEALTH_TOKEN. Generate the last three independently, e.g. locally with 32 random bytes hex-encoded (64 chars). RADAR_HEALTH_TOKEN must additionally match the app runtime secret for health verification. Existing API token must have R2 bucket edit access; do not silently broaden scope.
+
+## Raw copies
+
+The listings Worker saves what the providers sent, so any saved figure can be traced back or rebuilt
+(`workers/market-listings/raw-archive.ts`). In the `radar-market-listings` bucket:
+
+- `raw/alpaca-sip-daily/<session>/NNN.json.gz`: each Alpaca SIP daily-bars response used to build that session's
+  snapshot. Kept 31 days.
+- `raw/sec-frames/<date>/NNN.json.gz`: each SEC frames and ticker response used for that week's screener figures.
+  Kept 366 days.
+
+Each file is gzipped and carries, in its R2 custom metadata, the SHA-256 of the bytes as received, the request URL
+and the fetch time. A `manifest.json` in the same folder lists every file and is written only after the snapshot or
+SEC file it belongs to was saved, so a folder without a manifest is an unfinished attempt. Request headers (API
+keys, User-Agent) are never stored. Saving is best effort: if R2 refuses a copy, the snapshot is still published.
+Older folders are deleted automatically, at most 1,000 files per run. Expected size is a few tens of MB per trading
+day, under R2's free 10 GB allowance alongside the rest of the bucket.

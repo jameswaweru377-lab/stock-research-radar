@@ -1,6 +1,7 @@
 import {WorkerEntrypoint} from "cloudflare:workers";
 import {timingSafeEqual} from "node:crypto";
 import {buildSnapshot,loadSecAssociations,secAssociationsEnabled,type Env} from "./snapshot";
+import {createRawArchive,pruneRaw,rawBucket,recordingFetcher} from "./raw-archive";
 import {publishSnapshot,readHead,readSnapshot,upgradeSnapshotIndex,repairSnapshotAssociations,snapshotIndexVersion,type SnapshotBucket} from "./store";
 import {buildExtended,backfillExtended,readExtended,readAlertSnapshot} from "./extended";
 import {buildCheap,buildMomentum,readQuality,readBeta,readMomentum,readStrongButDown,readStrongRising,readStrongSet,readCheapStocks} from "./momentum";
@@ -33,13 +34,16 @@ export async function refresh(env:Bindings,now=new Date()){
    const {meta,stored}=await upgradeSnapshotIndex(env.LISTINGS,previous);
    return {status:stored?"reindexed":"unchanged",...meta,requests:0};
   }
-  const {meta,rows}=await buildSnapshot(env,now,fetch,undefined,env.LISTINGS);
+  const raw=rawBucket(env.LISTINGS),archive=createRawArchive(raw,"alpaca-sip-daily",session,now);
+  const {meta,rows}=await buildSnapshot(env,now,recordingFetcher(fetch,archive,url=>url.hostname==="data.alpaca.markets"&&url.pathname==="/v2/stocks/bars"),undefined,env.LISTINGS);
   const oldCovered=Number(previous?.customMetadata?.covered??0),oldTotal=Number(previous?.customMetadata?.total??0);
   if((oldCovered&&meta.covered<oldCovered*0.8)||(oldTotal&&meta.total<oldTotal*0.8))throw Error("Snapshot coverage materially regressed");
   // Carry known SEC industry codes onto the new session's rows, so Similar companies keep matching on industry.
   const industries=secAssociationsEnabled(env)?await readIndustries(env.LISTINGS).catch(()=>null):null;
   const withIndustries=industries?attachIndustryRows(rows,industries.file).rows:rows;
-  const stored=await publishSnapshot(env.LISTINGS,meta,withIndustries,previous,industries?String(industries.file.industriesVersion):undefined);console.info("market-listings snapshot",{session:meta.session,covered:meta.covered,total:meta.total,requests:meta.requests,stored});return {status:stored?"published":"unchanged",...meta};
+  const stored=await publishSnapshot(env.LISTINGS,meta,withIndustries,previous,industries?String(industries.file.industriesVersion):undefined);
+  if(stored){const copy=await archive.finish();if(copy)console.info("raw copies",copy);await pruneRaw(raw,"alpaca-sip-daily",now);}
+  console.info("market-listings snapshot",{session:meta.session,covered:meta.covered,total:meta.total,requests:meta.requests,stored});return {status:stored?"published":"unchanged",...meta};
  })().finally(()=>{pending=undefined;});return pending;
 }
 const worker = {
@@ -52,7 +56,11 @@ const worker = {
   try{const result=await refreshTrack(env,env.LISTINGS,now);if(result)console.info("ranked track",result);}catch(error){console.error("ranked track failed",error instanceof Error?error.message:"Unknown error");}
   try{await readEwomList(env.LISTINGS);}catch(error){console.error("ranked list warm failed",error instanceof Error?error.message:"Unknown error");}
   try{const file=await readMomentum(env.LISTINGS);if(file){const result=await refreshEarnings(env,env.LISTINGS,file.rows.map(r=>r.symbol),now);if(result?.updated)console.info("momentum earnings",result);}}catch(error){console.error("momentum earnings failed",error instanceof Error?error.message:"Unknown error");}
-  try{const result=await refreshFundamentals(env,env.LISTINGS,now,fetch,undefined,(env as unknown as {AI?:AiBinding}).AI);if(result)console.info("sec fundamentals",result);}catch(error){console.error("sec fundamentals failed",error instanceof Error?error.message:"Unknown error");}
+  try{
+   const raw=rawBucket(env.LISTINGS),archive=createRawArchive(raw,"sec-frames",now.toISOString().slice(0,10),now);
+   const result=await refreshFundamentals(env,env.LISTINGS,now,recordingFetcher(fetch,archive,url=>url.hostname==="data.sec.gov"||url.hostname==="www.sec.gov"),undefined,(env as unknown as {AI?:AiBinding}).AI);
+   if(result){console.info("sec fundamentals",result);const copy=await archive.finish();if(copy)console.info("raw copies",copy);await pruneRaw(raw,"sec-frames",now);}
+  }catch(error){console.error("sec fundamentals failed",error instanceof Error?error.message:"Unknown error");}
   // A few SEC industry codes per run, skipped on the run that published a new session (it already made many requests).
   // Rewrite the published rows at most once an hour while codes are still arriving.
   if(refreshed?.status!=="published"&&secAssociationsEnabled(env))try{const result=await refreshIndustries(env,env.LISTINGS,now,{budget:8,attach:now.getUTCMinutes()<15});if(result?.added||result?.attached)console.info("sec industries",result);}catch(error){console.error("sec industries failed",error instanceof Error?error.message:"Unknown error");}
