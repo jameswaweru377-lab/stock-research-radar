@@ -102,3 +102,16 @@ it("does not confuse a completed provider error or fiscal mismatch with a deadli
  expect(checked.valuePeerChecks?.C1).toMatchObject({accepted:1,deadline:0,fetchFailed:1,filing:0,basis:0,period:1});
  expect(JSON.stringify(checked.valuePeerChecks)).not.toContain("internal provider detail");
 });
+
+it("keeps the plain loss reason when saved earnings were not positive and the latest filing has no usable EPS",async()=>{
+ const losing={...evidence,reasons:{C1:{value:"positive-earnings-missing" as const}}};
+ const loss=await enrichSnowflakeValue(losing,async(_cik,symbol)=>symbol==="C1"?null:annual,noActions);
+ expect(loss.issuers.C1.value).toBeNull();
+ expect(loss.reasons?.C1?.value).toBe("positive-earnings-missing");
+ // A failed SEC read is not evidence of a loss.
+ const failed=await enrichSnowflakeValue(losing,async(_cik,symbol)=>{if(symbol==="C1")throw new Error("SEC 503");return annual;},noActions);
+ expect(failed.reasons?.C1?.value).toBe("value-filing-unverified");
+ // A newer positive filing still scores, whatever the older saved figure said.
+ const recovered=await enrichSnowflakeValue(losing,async()=>annual,noActions);
+ expect(recovered.issuers.C1.value).toBe(50);
+});

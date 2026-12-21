@@ -52,3 +52,20 @@ it("fills profitability without replacing existing Value or substituting for hel
  expect(portfolioSnowflake(rows,e.issuers).axes.profitability).toMatchObject({coverage:.531,score:null});
  expect(portfolioSnowflake(rows,result.issuers).axes.profitability).toMatchObject({coverage:.697,score:expect.any(Number)});
 });
+
+it("fills a missing balance sheet from the annual filing in comparable industries only",async()=>{
+ const balance={liabilitiesToAssets:.75,currentRatio:.8,balanceDate:"2026-05-31",filed:"2026-06-20",sourceUrl:"https://www.sec.gov/Archives/edgar/data/1/000000000126000006/demo.htm"};
+ const input:SnowflakeEvidence={...fixture,issuers:{AAA:{...issuer(1,50),health:null},BBB:{...issuer(2,50),health:null},CCC:{...issuer(3,50),health:null}},
+  reasons:{AAA:{health:"balance-missing"},BBB:{health:"health-incompatible"},CCC:{health:"balance-stale"}}};
+ const load=vi.fn(async()=>({growth:null,profitability:null,health:balance}));
+ const result=await enrichSnowflakeAnnual(input,["AAA","BBB","CCC"],load);
+ expect(load.mock.calls).toEqual([["0000000001","AAA"]]);
+ // (100 - 125 x 0.75 = 6.25, and 50 x 0.8 = 40) / 2
+ expect(result.issuers.AAA.health).toBe(23.125);
+ expect(result.healthFilings).toEqual({AAA:balance});
+ expect(result.issuers.BBB.health).toBeNull();
+ expect(result.issuers.CCC.health).toBeNull();
+ const none=await enrichSnowflakeAnnual(input,["AAA"],async()=>({growth:null,profitability:null,health:null}));
+ expect(none.issuers.AAA.health).toBeNull();
+ expect(none.healthFilings).toBeUndefined();
+});

@@ -1,18 +1,20 @@
-import {profitabilityScore,reportedGrowthScore,type SnowflakeEvidence,type SnowflakeReason} from "./portfolio-snowflake";
+import {healthScore,profitabilityScore,reportedGrowthScore,type SnowflakeEvidence,type SnowflakeReason} from "./portfolio-snowflake";
 import {getSecAnnualFilingEvidence} from "./sec/service";
-import type {AnnualFilingGrowth,AnnualFilingProfitability} from "./sec/annual-growth";
+import type {AnnualFilingGrowth,AnnualFilingHealth,AnnualFilingProfitability} from "./sec/annual-growth";
 import {collectBoundedEvidence} from "./studio/fundamental-batch";
 
-type FilingEvidence={growth:AnnualFilingGrowth|null;profitability:AnnualFilingProfitability|null};
+type FilingEvidence={growth:AnnualFilingGrowth|null;profitability:AnnualFilingProfitability|null;health?:AnnualFilingHealth|null};
 type LoadEvidence=(cik:string,symbol:string)=>Promise<FilingEvidence|null>;
 const maxPerMeasure=4;
 const missingGrowth=(reason:SnowflakeReason|undefined)=>reason==="sales-missing"||reason==="prior-sales-missing";
 const missingProfit=(reason:SnowflakeReason|undefined)=>reason==="sales-missing"||reason==="profit-missing"||reason==="cash-flow-missing";
+// Only a missing balance-sheet figure in a comparable industry. Banks, insurers and unverified industries stay withheld.
+const missingHealth=(reason:SnowflakeReason|undefined)=>reason==="balance-missing"||reason==="liquidity-missing";
 
 /** Use one bounded SEC batch, and never send or consume portfolio weights. */
 export async function enrichSnowflakeAnnual(evidence:SnowflakeEvidence,symbols:readonly string[],load:LoadEvidence=getSecAnnualFilingEvidence):Promise<SnowflakeEvidence>{
- const growth=new Map<string,string>(),profitability=new Map<string,string>();
- const seenGrowth=new Set<string>(),seenProfit=new Set<string>();
+ const growth=new Map<string,string>(),profitability=new Map<string,string>(),health=new Map<string,string>();
+ const seenGrowth=new Set<string>(),seenProfit=new Set<string>(),seenHealth=new Set<string>();
  for(const symbol of new Set(symbols)){
   if(!Object.hasOwn(evidence.issuers,symbol)||!evidence.reasons||!Object.hasOwn(evidence.reasons,symbol))continue;
   const row=evidence.issuers[symbol],reason=evidence.reasons[symbol];
@@ -29,20 +31,25 @@ export async function enrichSnowflakeAnnual(evidence:SnowflakeEvidence,symbols:r
   if(row.profitability===null&&profitability.size<maxPerMeasure&&!seenProfit.has(row.issuer)&&missingProfit(reason.profitability)){
    profitability.set(symbol,row.issuer);seenProfit.add(row.issuer);
   }
+  if(row.health===null&&health.size<maxPerMeasure&&!seenHealth.has(row.issuer)&&missingHealth(reason.health)){
+   health.set(symbol,row.issuer);seenHealth.add(row.issuer);
+  }
  }
- const candidates=[...new Set([...profitability.keys(),...growth.keys()])];
+ const candidates=[...new Set([...profitability.keys(),...growth.keys(),...health.keys()])];
  if(!candidates.length)return evidence;
  // Run already-selected issuers that can fill both measures first.
  candidates.sort((a,b)=>Number(growth.has(b)&&profitability.has(b))-Number(growth.has(a)&&profitability.has(a)));
- const values=await collectBoundedEvidence(candidates,3,5_000,symbol=>load((growth.get(symbol)??profitability.get(symbol))!,symbol));
- const issuers={...evidence.issuers},growthFilings={...evidence.growthFilings},profitabilityFilings={...evidence.profitabilityFilings};
+ const values=await collectBoundedEvidence(candidates,3,5_000,symbol=>load((growth.get(symbol)??profitability.get(symbol)??health.get(symbol))!,symbol));
+ const issuers={...evidence.issuers},growthFilings={...evidence.growthFilings},profitabilityFilings={...evidence.profitabilityFilings},healthFilings={...evidence.healthFilings};
  let changed=false;
  for(const [symbol,result] of values){
   const g=result?.growth,p=result?.profitability,growthScore=reportedGrowthScore(g?.changePercent),profit=profitabilityScore(p?.netMargin,p?.fcfMargin);
   let row=issuers[symbol];
   if(growth.has(symbol)&&g&&growthScore!==null){row={...row,growth:growthScore};growthFilings[symbol]=g;changed=true;}
   if(profitability.has(symbol)&&p&&profit!==null){row={...row,profitability:profit};profitabilityFilings[symbol]=p;changed=true;}
+  const h=result?.health,balance=healthScore(h?.liabilitiesToAssets,h?.currentRatio);
+  if(health.has(symbol)&&h&&balance!==null){row={...row,health:balance};healthFilings[symbol]=h;changed=true;}
   issuers[symbol]=row;
  }
- return changed?{...evidence,issuers,growthFilings,profitabilityFilings}:evidence;
+ return changed?{...evidence,issuers,growthFilings,profitabilityFilings,...(Object.keys(healthFilings).length?{healthFilings}:{})}:evidence;
 }

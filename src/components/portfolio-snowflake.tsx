@@ -123,6 +123,7 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
  const valueSources=id==="value"?Object.entries(evidence?.valueFilings??{}):[];
  const peerChecks=id==="value"?Object.entries(evidence.valuePeerChecks??{}):[];
  const profitSources=id==="profitability"?Object.entries(evidence?.profitabilityFilings??{}):[];
+ const healthSources=id==="health"?Object.entries(evidence?.healthFilings??{}):[];
  const gaps=snowflakeCoverageGaps(snapshot.rows,id,evidence,key?key.split(","):[]);
  return <section className={"d-block "+styles.card} aria-labelledby="snowflake-title">
   {heading}
@@ -188,6 +189,13 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
      <ul aria-label="SEC annual profitability filings">{profitSources.map(([symbol,filing])=><li key={symbol}>
       <div><b>{symbol}</b><a href={filing.sourceUrl} target="_blank" rel="noreferrer">View SEC filing</a></div>
       <p>Fiscal year ended <time dateTime={filing.latestEnd}>{filing.latestEnd}</time>. Filed <time dateTime={filing.filed}>{filing.filed}</time>.{filing.capexBasis==="productive-assets"?" Uses the company’s reported purchases of productive assets, which may include intangible assets.":""}{filing.longYear?" Covers a 53-week fiscal year.":""}</p>
+     </li>)}</ul>
+    </details>}
+    {healthSources.length>0&&<details className={styles.gaps}>
+     <summary>Annual filings used for health</summary>
+     <ul aria-label="SEC annual balance-sheet filings">{healthSources.map(([symbol,filing])=><li key={symbol}>
+      <div><b>{symbol}</b><a href={filing.sourceUrl} target="_blank" rel="noreferrer">View SEC filing</a></div>
+      <p>Balance sheet at <time dateTime={filing.balanceDate}>{filing.balanceDate}</time>, the fiscal year end. Filed <time dateTime={filing.filed}>{filing.filed}</time>. Used because this date isn’t in Radar’s calendar-year balance-sheet snapshot.</p>
      </li>)}</ul>
     </details>}
     {gaps.length>0&&<details className={styles.gaps}>

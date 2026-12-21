@@ -1,4 +1,4 @@
-import type {AnnualFilingGrowth,AnnualFilingProfitability} from "./sec/annual-growth";
+import type {AnnualFilingGrowth,AnnualFilingHealth,AnnualFilingProfitability} from "./sec/annual-growth";
 import type {ValueSplitAdjustment} from "./portfolio-value-basis";
 import type {Holding} from "./personal-holdings";
 import {exactHoldingTicker} from "./portfolio-delayed";
@@ -34,7 +34,7 @@ export const snowflakeReasonText={
  "value-actions-unavailable":"Radar could not retrieve a usable split-data response.",
  "value-actions-unconfirmed":"A filing indicates a split, but the provider did not return a matching split record.",
  "value-filing-peers-insufficient":"Fewer than three same-industry peers passed the annual filing, period, price and share checks.",
- "sales-missing":"Current annual revenue is missing from Radar’s snapshot.",
+ "sales-missing":"No current annual revenue is in Radar’s SEC data. Companies without product sales yet report none.",
  "prior-sales-missing":"Comparable, positive prior-year revenue is unavailable.",
  "profit-missing":"A usable annual profit margin is unavailable.",
  "cash-flow-missing":"A usable free-cash-flow margin is unavailable. It needs cash flow, capital spending and revenue.",
@@ -52,13 +52,15 @@ export type SnowflakeReason=keyof typeof snowflakeReasonText;
 export type IssuerEvidence={issuer:string} & Record<CompanyAxis,number|null>;
 export type ValueCandidate={symbol:string;issuer:string;close:number};
 export type ValuePeerChecks={accepted:number;deadline:number;fetchFailed:number;filing:number;basis:number;period:number;price:number;duplicate:number};
-export type SnowflakeEvidence={valuePeerChecks?:Record<string,ValuePeerChecks>;valueCandidates?:Record<string,{focal:ValueCandidate;peers:ValueCandidate[]}>;valueFilings?:Record<string,{latestEnd:string;sourceUrl:string;adjustment?:ValueSplitAdjustment|null;peers:{symbol:string;latestEnd:string;sourceUrl:string;adjustment?:ValueSplitAdjustment|null}[]}>;annualPriority?:string[];session:string;generatedAt:string;source:string;fiscalYear:string|null;balanceSheet:string|null;fundamentalsFetchedAt:string|null;issuers:Record<string,IssuerEvidence>;reasons?:Record<string,Partial<Record<SnowflakeAxis,SnowflakeReason>>>;growthFilings?:Record<string,AnnualFilingGrowth>;profitabilityFilings?:Record<string,AnnualFilingProfitability>};
+export type SnowflakeEvidence={valuePeerChecks?:Record<string,ValuePeerChecks>;valueCandidates?:Record<string,{focal:ValueCandidate;peers:ValueCandidate[]}>;valueFilings?:Record<string,{latestEnd:string;sourceUrl:string;adjustment?:ValueSplitAdjustment|null;peers:{symbol:string;latestEnd:string;sourceUrl:string;adjustment?:ValueSplitAdjustment|null}[]}>;annualPriority?:string[];session:string;generatedAt:string;source:string;fiscalYear:string|null;balanceSheet:string|null;fundamentalsFetchedAt:string|null;issuers:Record<string,IssuerEvidence>;reasons?:Record<string,Partial<Record<SnowflakeAxis,SnowflakeReason>>>;growthFilings?:Record<string,AnnualFilingGrowth>;profitabilityFilings?:Record<string,AnnualFilingProfitability>;healthFilings?:Record<string,AnnualFilingHealth>};
 export type SnowflakeFacts={annual:boolean;balance:boolean;pe:number|null;peerPes:readonly number[];revenueGrowth:number|null;netMargin:number|null;fcfMargin:number|null;liabilitiesToAssets:number|null;currentRatio:number|null;sic:string|null};
 
 const finite=(n:number|null|undefined):n is number=>typeof n==="number"&&Number.isFinite(n);
 const clamp=(n:number)=>Math.max(0,Math.min(100,n));
 export const reportedGrowthScore=(growth:number|null|undefined)=>finite(growth)?clamp(50+2*growth):null;
 export const profitabilityScore=(net:number|null|undefined,fcf:number|null|undefined)=>finite(net)&&finite(fcf)?(clamp(50+2*net)+clamp(50+2*fcf))/2:null;
+export const healthScore=(liabilitiesToAssets:number|null|undefined,currentRatio:number|null|undefined)=>
+ finite(liabilitiesToAssets)&&liabilitiesToAssets>=0&&finite(currentRatio)&&currentRatio>=0?(clamp(100-125*liabilitiesToAssets)+clamp(50*currentRatio))/2:null;
 const validPe=(n:number|null):n is number=>finite(n)&&n>=1;
 
 export function relativePeScore(pe:number|null,peerPes:readonly number[]){
@@ -72,8 +74,7 @@ export function issuerSnowflake(f:SnowflakeFacts):Record<CompanyAxis,number|null
   value:f.annual?relativePeScore(f.pe,f.peerPes):null,
   growth:f.annual?reportedGrowthScore(f.revenueGrowth):null,
   profitability:f.annual?profitabilityScore(f.netMargin,f.fcfMargin):null,
-  health:f.balance&&comparableBalance&&finite(f.liabilitiesToAssets)&&f.liabilitiesToAssets>=0&&finite(f.currentRatio)&&f.currentRatio>=0
-    ?(clamp(100-125*f.liabilitiesToAssets)+clamp(50*f.currentRatio))/2:null,
+  health:f.balance&&comparableBalance?healthScore(f.liabilitiesToAssets,f.currentRatio):null,
  };
 }
 

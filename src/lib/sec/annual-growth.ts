@@ -113,6 +113,29 @@ export function annualFilingProfitability(facts:SecCompanyFactsPayload,submissio
  return null;
 }
 
+export type AnnualFilingHealth={liabilitiesToAssets:number;currentRatio:number;balanceDate:string;filed:string;sourceUrl:string};
+
+/** Balance-sheet totals at the latest verified annual filing's period end, all from that one accession. */
+export function annualFilingHealth(facts:SecCompanyFactsPayload,submissions:SecSubmissionPayload,cik:string,symbol:string,now:number):AnnualFilingHealth|null{
+ const reports=verifiedAnnualReports(facts,submissions,cik,symbol,now);
+ const latestEnd=reports[0]?.end;
+ const gaap=facts.facts?.["us-gaap"];
+ for(const report of reports){
+  if(report.end!==latestEnd)break;
+  const at=(tag:string)=>{
+   const raw=gaap?.[tag]?.units?.USD;
+   return Array.isArray(raw)?uniquePeriod(raw.filter(row=>row.accn===report.accession&&row.form===report.form&&row.filed===report.filed&&
+    row.end===report.end&&row.start===undefined&&Number.isFinite(row.val))):null;
+  };
+  const assets=at("Assets"),liabilities=at("Liabilities"),currentAssets=at("AssetsCurrent"),currentLiabilities=at("LiabilitiesCurrent");
+  // Missing totals are never derived or treated as zero.
+  if(!assets||!liabilities||!currentAssets||!currentLiabilities||assets.val<=0||liabilities.val<0||currentAssets.val<0||currentLiabilities.val<=0)continue;
+  return {liabilitiesToAssets:liabilities.val/assets.val,currentRatio:currentAssets.val/currentLiabilities.val,balanceDate:report.end,filed:report.filed,
+   sourceUrl:"https://www.sec.gov/Archives/edgar/data/"+String(Number(cik))+"/"+report.accession.replaceAll("-","")+"/"+report.doc};
+ }
+ return null;
+}
+
 // Shape checks for results saved between requests. A saved value is used only if it could have come from the functions above.
 const isRecord=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==="object"&&!Array.isArray(v);
 const isDay=(v:unknown):v is string=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(dateMs(v));
@@ -130,6 +153,12 @@ function isAnnualFilingProfitability(v:unknown):v is AnnualFilingProfitability{
  return isRecord(v)&&isNum(v.netMargin)&&isNum(v.fcfMargin)&&isDay(v.latestEnd)&&isDay(v.filed)&&isSecSource(v.sourceUrl)&&
   typeof v.longYear==="boolean"&&(v.capexBasis==="property-and-equipment"||v.capexBasis==="productive-assets");
 }
-export function isAnnualFilingEvidence(v:unknown):v is {growth:AnnualFilingGrowth|null;profitability:AnnualFilingProfitability|null}{
- return isRecord(v)&&(v.growth===null||isAnnualFilingGrowth(v.growth))&&(v.profitability===null||isAnnualFilingProfitability(v.profitability));
+function isAnnualFilingHealth(v:unknown):v is AnnualFilingHealth{
+ return isRecord(v)&&isNum(v.liabilitiesToAssets)&&v.liabilitiesToAssets>=0&&isNum(v.currentRatio)&&v.currentRatio>=0&&
+  isDay(v.balanceDate)&&isDay(v.filed)&&isSecSource(v.sourceUrl);
+}
+/** A result saved before health was added has no health key and is read again from SEC. */
+export function isAnnualFilingEvidence(v:unknown):v is {growth:AnnualFilingGrowth|null;profitability:AnnualFilingProfitability|null;health:AnnualFilingHealth|null}{
+ return isRecord(v)&&(v.growth===null||isAnnualFilingGrowth(v.growth))&&(v.profitability===null||isAnnualFilingProfitability(v.profitability))&&
+  (v.health===null||isAnnualFilingHealth(v.health));
 }
