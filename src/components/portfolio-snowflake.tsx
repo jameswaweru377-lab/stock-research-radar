@@ -156,7 +156,7 @@ export function PortfolioSnowflake({snapshot,marketWeighted=false}:{snapshot:Sna
    <div className={styles.graph}>
     <svg viewBox="0 0 320 282" aria-hidden="true" className={styles.radar}>
      {[.25,.5,.75,1].map(r=><polygon className={styles.grid} key={r} points={spokes.map((_,i)=>point(i,r)).join(" ")}/>)}
-     {spokes.map(([axis],i)=><line className={styles.spoke} data-selected={axis===id} key={axis} x1={160} y1={139} x2={position(i,99)[0]} y2={position(i,99)[1]}/>)}
+     {spokes.map(([axis],i)=><line className={styles.spoke} key={axis} x1={160} y1={139} x2={position(i,99)[0]} y2={position(i,99)[1]}/>)}
      {complete&&<polygon className={styles.fill} points={scores.map((s,i)=>point(i,(s??0)/100)).join(" ")}/>}
      {coveredArea&&<path className={styles.coveredArea} d={coveredArea}/>}
      {!complete&&scores.map((s,i)=>{
