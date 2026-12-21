@@ -38,3 +38,11 @@ month to its existing history key. Legacy snapshots remain browsable; the
 paper tracker can update an existing basket from matching session prices but
 does not open or roll a basket from a legacy snapshot. The Strong and Rising
 ordering updates after the next scheduled momentum snapshot is built.
+
+## What the practice portfolio card means (audit, 21 Dec 2026)
+
+The card shows **recorded holdings**, not the current Top selection. The two differ by design (top-40
+retention; a same-date re-publish does not rewrite a basket). Baskets recorded from this change keep the
+ranking file that set them (`current.source`: data date, build time, code); older baskets say that it was not
+recorded. These close-to-close figures are a retrospective comparison, not executable or forward results.
+SPY is shown without costs.
