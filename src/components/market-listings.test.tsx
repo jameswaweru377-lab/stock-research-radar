@@ -40,3 +40,15 @@ it("renders real catalog filters and preserves them in sort and page links",()=>
  expect(html).toContain('aria-label="Trading session"');
  expect(html).toContain('aria-label="After-hours"');
 });
+
+it("shows simple navigation for the standard 30 listing page and keeps the scroll region focusable",()=>{
+ const html=renderToStaticMarkup(<MarketListingsView rows={Array.from({length:30},(_,i)=>({...rows[0],symbol:"X"+i}))}
+  page={2} pages={400} total={12000} query="" snapshotOnly quotes={{}}/>);
+ expect(html).toContain('class="markets-row-rank">60</td>');
+ expect(html).toContain('class="markets-page-link" rel="prev"');
+ expect(html).toContain('class="markets-page-link" rel="next"');
+ expect(html).not.toContain("Page 2 of");
+ expect(html).not.toContain("of 12,000");
+ expect(html).toContain('tabindex="0" role="region"');
+ expect(html).not.toContain("data-fit-rows");
+});
