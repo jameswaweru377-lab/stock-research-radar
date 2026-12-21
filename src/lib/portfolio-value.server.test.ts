@@ -42,3 +42,16 @@ it("uses normalized EPS for the entire comparison and withholds an unverified co
  expect(adjusted.valueFilings?.C1.adjustment?.factor).toBe(8);
  expect((await enrichSnowflakeValue(evidence,research,noActions)).issuers.C1.value).toBeNull();
 });
+
+it("reports the actual annual fallback blocker without masking other axes",async()=>{
+ const original={...evidence,reasons:{C1:{value:"shares-incompatible",growth:"sales-missing"}}} satisfies SnowflakeEvidence;
+ const unavailable=await enrichSnowflakeValue(original,async()=>annual,async()=>({}));
+ expect(unavailable.reasons?.C1).toEqual({value:"value-share-basis-unverified",growth:"sales-missing"});
+ const unavailablePeer=await enrichSnowflakeValue(original,async(_id,symbol)=>symbol==="C4"?null:annual,noActions);
+ expect(unavailablePeer.reasons?.C1?.value).toBe("value-filing-peers-insufficient");
+ const noFiling=await enrichSnowflakeValue(original,async(_id,symbol)=>symbol==="C1"?null:annual,noActions);
+ expect(noFiling.reasons?.C1?.value).toBe("value-filing-unverified");
+ const recovered=await enrichSnowflakeValue(original,async()=>annual,noActions);
+ expect(recovered.reasons?.C1).toEqual({growth:"sales-missing"});
+ expect(original.reasons?.C1.value).toBe("shares-incompatible");
+});

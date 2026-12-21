@@ -14,6 +14,14 @@ export async function POST(request:Request){
   if(!evidence||evidence.session!==lastCompletedSipSession(new Date()))return portfolioReply({status:"unavailable"},503);
   const [annual,value]=await Promise.all([enrichSnowflakeAnnual(evidence,input),enrichSnowflakeValue(evidence)]);
   const {annualPriority:_,valueCandidates:__,...result}=annual;void _;void __;
+  const reasons={...result.reasons};
+  for(const symbol of Object.keys(evidence.valueCandidates??{})){
+   const updated={...reasons[symbol]},fallbackReason=value.reasons?.[symbol]?.value;
+   if(fallbackReason)updated.value=fallbackReason;
+   else if(value.valueFilings?.[symbol])delete updated.value;
+   if(Object.keys(updated).length)reasons[symbol]=updated;else delete reasons[symbol];
+  }
+  result.reasons=reasons;
   for(const [symbol,filing] of Object.entries(value.valueFilings??{})){
    result.issuers[symbol]={...result.issuers[symbol],value:value.issuers[symbol].value};
    (result.valueFilings??={})[symbol]=filing;

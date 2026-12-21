@@ -1,4 +1,4 @@
-import {relativePeScore,type SnowflakeEvidence} from "./portfolio-snowflake";
+import {relativePeScore,type SnowflakeEvidence,type SnowflakeReason} from "./portfolio-snowflake";
 import {getSecAnnualValueEvidence} from "./sec/service";
 import {collectBoundedEvidence} from "./studio/fundamental-batch";
 import {getValueCorporateActions,type AlpacaCorporateActionResult} from "./market/alpaca-corporate-actions";
@@ -24,11 +24,12 @@ export async function enrichSnowflakeValue(evidence:SnowflakeEvidence,load=getSe
   const verified=splitAwareAnnualEps(fact,symbol,evidence.session,Object.hasOwn(actions,symbol)?actions[symbol]:undefined);
   return verified?{...fact,...verified}:null;
  };
- const issuers={...evidence.issuers},valueFilings={...evidence.valueFilings};
+ const issuers={...evidence.issuers},valueFilings={...evidence.valueFilings},reasons={...evidence.reasons};
+ const note=(symbol:string,value:SnowflakeReason)=>{reasons[symbol]={...reasons[symbol],value};};
  for(const [symbol,{focal,peers}] of batches){
   if(!Object.hasOwn(issuers,symbol)||issuers[symbol].value!==null||issuers[symbol].issuer!==focal.issuer)continue;
   const fact=basis(focal.issuer,focal.symbol);
-  if(!fact)continue;
+  if(!fact){note(symbol,facts.get(focal.issuer)?"value-share-basis-unverified":"value-filing-unverified");continue;}
   const end=Date.parse(fact.latestEnd);
   const matched=new Set([focal.issuer]);
   const accepted=peers.slice(0,5).flatMap(row=>{
@@ -41,9 +42,15 @@ export async function enrichSnowflakeValue(evidence:SnowflakeEvidence,load=getSe
    return [{pe,symbol:row.symbol,latestEnd:f.latestEnd,sourceUrl:f.sourceUrl,adjustment:f.adjustment}];
   });
   const score=relativePeScore(focal.close/fact.eps,accepted.map(p=>p.pe));
-  if(score===null)continue;
+  if(score===null){
+   note(symbol,accepted.length<3?"value-filing-peers-insufficient":"pe-incompatible");continue;
+  }
+  if(Object.hasOwn(reasons,symbol)){
+   const rest={...reasons[symbol]};delete rest.value;
+   if(Object.keys(rest).length)reasons[symbol]=rest;else delete reasons[symbol];
+  }
   issuers[symbol]={...issuers[symbol],value:score};
   valueFilings[symbol]={latestEnd:fact.latestEnd,sourceUrl:fact.sourceUrl,adjustment:fact.adjustment,peers:accepted.map(({pe:_,...p})=>{void _;return p;})};
  }
- return {...evidence,issuers,valueFilings};
+ return {...evidence,issuers,valueFilings,reasons};
 }

@@ -24,10 +24,13 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
   return f&&annual&&row.session?.date===meta.session?screenFundamentals(f,current!.fiscalYear,row.session.close,null,row.name)?.pe??null:null;
  };
  const valueCandidates:NonNullable<SnowflakeEvidence["valueCandidates"]>={};
- const eligibleClose=(row:SnapshotSymbolRow)=>{
+ const eligibleClose=(row:SnapshotSymbolRow,allowMissingFrame=false)=>{
   const issuer=issuerId(row),f=data(row);
-  return issuer&&f&&!f.otherClass&&row.session?.date===meta.session&&positive(row.session.close)
-   ?{symbol:row.symbol,issuer,close:row.session.close}:null;
+  if(!issuer||!current||heldBack(current.checks?.[row.symbol])||row.session?.date!==meta.session||!positive(row.session.close))return null;
+  // A missing peer frame is not negative evidence: the app independently verifies
+  // the peer's exact ticker, issuer, annual filing and share basis before scoring.
+  if(f?.otherClass||(!f&&(!allowMissingFrame||factRow(row.symbol))))return null;
+  return {symbol:row.symbol,issuer,close:row.session.close};
  };
  const issuers:Record<string,IssuerEvidence>={};
  const reasons:NonNullable<SnowflakeEvidence["reasons"]>={};
@@ -85,7 +88,7 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
     const peers=[];
     for(const peer of (byIndustry.get(sic)??[]).slice(0,32)){
      if(peer.industry?.sic!==sic)continue;
-     const candidate=eligibleClose(peer);
+     const candidate=eligibleClose(peer,true);
      if(!candidate||seen.has(candidate.issuer))continue;
      seen.add(candidate.issuer);peers.push(candidate);
      if(peers.length===5)break;
