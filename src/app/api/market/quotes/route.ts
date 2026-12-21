@@ -1,7 +1,7 @@
 import {marketApiFailure} from "../../../../lib/market/api-error";
 import { privateEnabled } from "@/lib/private-session";
 import { NextResponse } from "next/server";
-import { getAlpacaSnapshots, parseMarketSymbols } from "@/lib/market/alpaca";
+import { getAlpacaSnapshots, parseMarketSymbols, readAlpacaSnapshots } from "@/lib/market/alpaca";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +12,8 @@ export async function GET(request: Request) {
   const feedParam = url.searchParams.get("chartFeed");
   const chartFeed = privateEnabled() && symbols.length === 1 && (feedParam === "iex" || feedParam === "delayed_sip") ? feedParam : undefined;
   try {
-    const snapshots = chartFeed ? await getAlpacaSnapshots(symbols, chartFeed) : await getAlpacaSnapshots(symbols);
+    const reading = chartFeed ? { quotes: await getAlpacaSnapshots(symbols, chartFeed), liveFeedFailed: false } : await readAlpacaSnapshots(symbols);
+    const snapshots = reading.quotes;
     // Enriched market observations are personal-use only; the private proxy authorizes the owner.
     const feeds=[...new Set(Object.values(snapshots).map(quote=>quote.marketEvidence?.feed??"unknown"))];
     const feed=feeds.length===1?feeds[0]:"mixed";
@@ -30,7 +31,9 @@ export async function GET(request: Request) {
     }));
     return NextResponse.json({
       status: "ok", source, feed,
-      retrievedAt: new Date().toISOString(), quotes, notes,
+      retrievedAt: new Date().toISOString(), quotes,
+      notes: reading.liveFeedFailed ? [...notes, "The live IEX request failed, so these prices come from the 15-minute delayed feed. Try again in a minute."] : notes,
+      ...(reading.liveFeedFailed ? { liveFeedFailed: true } : {}),
     }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch (error) {
     return NextResponse.json({
