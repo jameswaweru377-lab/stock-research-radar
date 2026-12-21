@@ -7,6 +7,8 @@
 import {parseFrame,parseTickers} from "./sec-quality";
 import {classifyLifecycle,PHASE_ORDER,type LifecyclePhase,type LifecycleStatus,type PhaseYear} from "../sec/lifecycle-phase";
 
+/** R2 key of the weekly SEC frames file the listings Worker writes (with customMetadata.fetchedAt). */
+export const secFramesKey="fundamentals/sec-frames-v1.json";
 export type SecFundamentals={
  revenue:number|null;revenuePrior:number|null;netIncome:number|null;
  operatingCashFlow:number|null;capex:number|null;dilutedShares:number|null;
