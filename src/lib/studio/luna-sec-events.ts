@@ -41,5 +41,5 @@ export function secFilingEvents(snapshot:StudioSnapshot,now:Date,maxAgeDays=3,li
    out.push({key,headline:clean(c.symbol+' SEC 8-K: '+items,260),summary,publishedAt:f.filed+'T00:00:00.000Z',source:'SEC EDGAR current report',symbols:[c.symbol],filedMs});
   }
  }
- return out.sort((a,b)=>b.filedMs-a.filedMs||a.symbols[0].localeCompare(b.symbols[0])).slice(0,limit).map(({filedMs:_filedMs,...event})=>event);
+ return out.sort((a,b)=>b.filedMs-a.filedMs||a.symbols[0].localeCompare(b.symbols[0])).slice(0,limit).map(({key,headline,summary,publishedAt,source,symbols})=>({key,headline,summary,publishedAt,source,symbols}));
 }

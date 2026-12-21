@@ -10,6 +10,8 @@ const event=serverNotificationEvent;
 export function useServerNotifications(page=0){
  const [reading,setReading]=useState<{page:number;value:ServerNotifications|null}>();
  const generation=useRef(0);
+ // Invalidate pending responses on page change or unmount, using the live counter.
+ const invalidate=useCallback(()=>{generation.current++;},[]);
  const refresh=useCallback(async()=>{
   if(document.hidden)return;
   const current=++generation.current;
@@ -20,8 +22,8 @@ export function useServerNotifications(page=0){
   const timer=window.setInterval(refresh,60_000);
   window.addEventListener("focus",refresh);window.addEventListener(event,refresh);document.addEventListener("visibilitychange",refresh);
   const first=window.setTimeout(refresh,0);
-  return()=>{generation.current++;clearTimeout(first);clearInterval(timer);window.removeEventListener("focus",refresh);window.removeEventListener(event,refresh);document.removeEventListener("visibilitychange",refresh)};
- },[refresh]);
+  return()=>{invalidate();clearTimeout(first);clearInterval(timer);window.removeEventListener("focus",refresh);window.removeEventListener(event,refresh);document.removeEventListener("visibilitychange",refresh)};
+ },[refresh,invalidate]);
  return {state:reading?.page===page?reading.value:undefined,refresh};
 }
 /** Mark one server notification (or all of them) read. */

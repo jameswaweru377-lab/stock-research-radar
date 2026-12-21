@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import {usePaperLedger,changeEvent} from "./use-paper-ledger";
+import {usePaperManualLedger} from "./use-paper-manual-ledger";
 import {useBenchmarkReturn} from "./use-paper-benchmark";
 import {PaperAllocation,PaperHoldings,PaperRecentTrades,day} from "./paper-portfolio-views";
 import {useSessionQuoteReading} from "./use-session-quotes";
@@ -16,33 +17,16 @@ import { useCompanyNames } from "./use-company-names";
 import { paperCosts } from "../lib/paper-costs";
 import { shortCompanyName } from "../lib/market/company-name";
 import {
-  approveOrder, createPortfolio, parseCents, parseShares, portfolioMetrics, shareValueCents,
-  proposeOrder, readPortfolio, setKillSwitch, updateMark, writePortfolio,
-  type OrderInput, type Outcome, type Portfolio, type PortfolioEvent, type Proposal,
+  parseShares, portfolioMetrics, shareValueCents, readPortfolio, writePortfolio,
+  type Portfolio, type Proposal,
 } from "@/lib/paper-portfolio";
 import styles from "./paper-portfolio.module.css";
 
 const utc = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
-const now = () => new Date().toISOString();
 const atText = (at: string) => utc.format(new Date(at)) + " UTC";
 
 
-type Draft = { side: OrderInput["side"]; symbol: string; sector: string; quantity: string; price: string; fee: string };
-const initialDraft: Draft = { side: "buy", symbol: "", sector: "", quantity: "", price: "", fee: "0.00" };
 type Notice = { type: "error" | "success"; message: string } | null;
-
-function eventLabel(event: PortfolioEvent, usd: (cents:number)=>string) {
-  switch (event.kind) {
-    case "start": return ["Ledger initialized", usd(event.cashCents) + " virtual cash"];
-    case "fill": return [
-      (event.order.side === "buy" ? "Simulated buy" : "Simulated sell") + " · " + event.order.symbol,
-      event.order.quantity + " shares at " + usd(event.order.priceCents) + " · fee " + usd(event.order.feeCents),
-    ];
-    case "mark": return ["Hypothetical mark · " + event.symbol, usd(event.priceCents) + " per share"];
-    case "kill": return ["Kill switch " + (event.enabled ? "activated" : "released"), event.enabled ? "All simulated orders blocked" : "Other risk controls remain in force"];
-  }
-}
-
 
 export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
   const {format}=useCurrency();
@@ -70,80 +54,7 @@ export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
   const parsedQuantity=parseShares(quantity);
   const quoteTradable=quote?.status==="current"&&quote.session==="regular"&&quote.feed==="iex"&&quote.priceKind==="last-trade";
   const estimatedCents=quoteTradable&&quote&&parsedQuantity!==null?shareValueCents(parsedQuantity,Math.round(quote.price*100)):null;
-  const [startingCash, setStartingCash] = useState("1000.00");
-  const [draft, setDraft] = useState<Draft>(initialDraft);
-  const [proposal, setProposal] = useState<Proposal | null>(null);
-  const [notice, setNotice] = useState<Notice>(null);
-  const [markSymbol, setMarkSymbol] = useState("");
-  const [markPrice, setMarkPrice] = useState("");
-  const [visibleEvents, setVisibleEvents] = useState(10);
-
-  function showError(message: string) {
-    setNotice({ type: "error", message });
-  }
-
-  function persist(result: Outcome<Portfolio>, message: string) {
-    if (!result.ok) { showError(result.error); return false; }
-    if (!writePortfolio(result.value)) {
-      showError("The local ledger could not be saved or changed in another tab. No new action was recorded here.");
-      return false;
-    }
-    window.dispatchEvent(new Event(changeEvent));
-    setNotice({ type: "success", message });
-    setProposal(null);
-    setQuotedProposal(null);
-    return true;
-  }
-
-  function currentLedger() {
-    const latest = readPortfolio();
-    if (latest.status === "ready") return latest.portfolio;
-    showError("The local ledger is unavailable. Refresh this page before continuing.");
-    return null;
-  }
-
-  function startLedger(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const latest = readPortfolio();
-    if (latest.status !== "empty") { showError("A ledger exists or storage is unavailable. Refresh this page."); return; }
-    const cents = parseCents(startingCash);
-    if (cents === null) { showError("Enter a USD amount with no more than two decimal places."); return; }
-    persist(createPortfolio(cents, now()), "Virtual cash ledger initialized. No actual funds were moved.");
-  }
-
-  function changeDraft<K extends keyof Draft>(key: K, value: Draft[K]) {
-    setDraft(current => ({ ...current, [key]: value }));
-    setProposal(null);
-    setNotice(null);
-  }
-
-  function reviewOrder(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setProposal(null);
-    const latest = currentLedger();
-    if (!latest) return;
-    const quantity = parseShares(draft.quantity);
-    const priceCents = parseCents(draft.price);
-    const feeCents = parseCents(draft.fee);
-    if (quantity === null || priceCents === null || feeCents === null) {
-      showError("Use positive shares (up to four decimals) and USD amounts with up to two decimal places.");
-      return;
-    }
-    const knownSector = latest.positions.find(position => position.symbol === draft.symbol.trim().toUpperCase())?.sector;
-    const result = proposeOrder(latest, { side: draft.side, symbol: draft.symbol, sector: knownSector ?? draft.sector, quantity, priceCents, feeCents });
-    if (!result.ok) { showError(result.error); return; }
-    setProposal(result.value);
-    setNotice({ type: "success", message: "Proposal passed the local risk checks. Review the terms before confirming a simulated fill." });
-  }
-
-  function confirmOrder() {
-    if (!proposal) return;
-    const latest = currentLedger();
-    if (!latest) return;
-    if (persist(approveOrder(latest, proposal, now()), "Simulated fill recorded in this browser. No order was submitted anywhere.")) {
-      setDraft(initialDraft);
-    }
-  }
+  const {startingCash,setStartingCash,notice,setNotice,setProposal,startLedger}=usePaperManualLedger(portfolio,()=>setQuotedProposal(null));
 
   function loadQuote(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
@@ -176,25 +87,7 @@ export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
     setQuotedNotice({type:"success",message:"Paper order recorded. No real trade or money moved."});
   }
 
-  function toggleKill() {
-    const latest = currentLedger();
-    if (!latest) return;
-    const enabled = !latest.killSwitch;
-    persist(setKillSwitch(latest, enabled, now()), enabled ? "Kill switch activated. All simulated orders are blocked." : "Kill switch released. Drawdown and concentration limits still apply.");
-  }
-
-  function submitMark(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const latest = currentLedger();
-    if (!latest) return;
-    const cents = parseCents(markPrice);
-    if (cents === null) { showError("Enter a hypothetical USD mark with up to two decimal places."); return; }
-    if (persist(updateMark(latest, markSymbol, cents, now()), "Hypothetical mark saved and drawdown recalculated.")) setMarkPrice("");
-  }
-
   const metrics = portfolio ? portfolioMetrics(portfolio) : null;
-  const held = portfolio?.positions.find(position => position.symbol === draft.symbol.trim().toUpperCase());
-  const proposalStale = proposal && portfolio && (proposal.revision !== portfolio.events.length || proposal.ledgerStartedAt !== portfolio.events[0].at || portfolio.killSwitch);
 
   const costs = useMemo(() => portfolio ? paperCosts(portfolio.events) : null, [portfolio]);
   const heldSymbols = portfolio?.positions.map(position => position.symbol) ?? [], companies = useCompanyNames(heldSymbols);
