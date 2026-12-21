@@ -1,20 +1,21 @@
 import {renderToStaticMarkup} from "react-dom/server";
 import {beforeEach,expect,it,vi} from "vitest";
-import {PortfolioSnowflake} from "./portfolio-snowflake";
+import {PortfolioSnowflake,snowflakeViewForKey} from "./portfolio-snowflake";
 import {parseRows} from "@/lib/personal-holdings";
 
-const view=vi.hoisted(()=>({tab:"chart" as "chart"|"breakdown",complete:false,request:"success" as "pending"|"success"|"failed"}));
+const view=vi.hoisted(()=>({tab:"chart" as "chart"|"breakdown"|"evidence",axis:"value" as "value"|"growth",complete:false,request:"success" as "pending"|"success"|"failed"}));
 const snapshot={day:"2026-12-18",rows:parseRows("Demo,DEMOA,1,60\nDemo,DEMOB,1,40")};
 vi.mock("react",async importOriginal=>{
  const react=await importOriginal<typeof import("react")>();
- return {...react,useState:(initial:unknown)=>react.useState(initial==="chart"?view.tab:initial===null?(view.request==="pending"?null:{
+ return {...react,useState:(initial:unknown)=>react.useState(initial==="chart"?view.tab:initial==="value"?view.axis:initial===null?(view.request==="pending"?null:{
   key:"DEMOA,DEMOB",retry:0,evidence:view.request==="failed"?null:{session:"2026-12-18",generatedAt:"2026-12-19T00:00:00Z",source:"Fixture source",
    issuers:{DEMOA:{issuer:"a",value:view.complete?70:null,growth:80,profitability:62,health:64},
     DEMOB:{issuer:"b",value:95,growth:70,profitability:70,health:55}},
+   growthFilings:{DEMOA:{sourceUrl:"https://www.sec.gov/example",latestEnd:"2025-12-31",priorEnd:"2024-12-31",filed:"2026-02-12",longYear:false}},
   },
  }):initial)};
 });
-beforeEach(()=>{view.tab="chart";view.complete=false;view.request="success";});
+beforeEach(()=>{view.tab="chart";view.axis="value";view.complete=false;view.request="success";});
 
 it("defaults to the chart and fills only adjacent verified measures when Value is unavailable",()=>{
  const html=renderToStaticMarkup(<PortfolioSnowflake snapshot={snapshot}/>);
@@ -43,9 +44,8 @@ it("shows separate actual scores and evidence coverage, without calling a missin
  expect(html).toContain("Reported growth: 76/100");
  expect(html).toContain("Value · 40% covered");
  expect(html).toContain("Unavailable");
- expect(html).toMatch(/How each holding scored \(\d+\) for Reported growth/);
- expect(html).toContain("of recorded value");
- expect(html).toContain("DEMOA");
+ expect(html).not.toContain("How each holding scored");
+ expect(html).not.toContain("DEMOA");
  expect(html).not.toContain("Value: 100/100");
 });
 
@@ -65,4 +65,51 @@ it("reports a completed request failure once without inventing coverage",()=>{
  expect(html).toContain("Try again");
  expect(html).not.toContain("0% covered");
  expect(html).not.toContain("Why unavailable?");
+});
+
+it("keeps the chart focused on the selected measure and leaves detailed evidence to the third tab",()=>{
+ view.complete=true;
+ view.axis="growth";
+ const html=renderToStaticMarkup(<PortfolioSnowflake snapshot={snapshot}/>);
+ expect(html).toMatch(/>Snowflake<\/button>.*>Breakdown<\/button>.*>Holdings &amp; evidence<\/button>/);
+ expect(html).toContain("How fast reported annual sales changed");
+ expect(html).not.toContain("How each holding scored");
+ expect(html).not.toContain("Annual filings used for growth");
+ expect(html).not.toContain("Data and limits");
+});
+
+it("shows the selected measure's scores and verified filing details in Holdings & evidence",()=>{
+ view.tab="evidence";
+ view.axis="growth";
+ const html=renderToStaticMarkup(<PortfolioSnowflake snapshot={snapshot}/>);
+ expect(html).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Holdings &amp; evidence<\/button>/);
+ expect(html).toMatch(/aria-pressed="true"[^>]*><span>Reported growth<\/span>/);
+ expect(html).toContain("How each holding scored (2)");
+ expect(html).toContain("DEMOA");
+ expect(html).toContain("Each share is that holding’s part");
+ expect(html).toContain("Annual filings used for growth");
+ expect(html).toContain('href="https://www.sec.gov/example"');
+ expect(html).toContain("Data and limits");
+ expect(html).not.toContain("Key takeaways");
+ expect(html).not.toContain("<svg");
+});
+
+it("shows coverage gaps without turning an unavailable measure into a zero score",()=>{
+ view.tab="evidence";
+ const html=renderToStaticMarkup(<PortfolioSnowflake snapshot={snapshot}/>);
+ expect(html).toContain("Why unavailable?");
+ expect(html).toContain("Value coverage gaps");
+ expect(html).toContain("A score needs evidence for at least 60%");
+ expect(html).not.toContain("How each holding scored");
+});
+
+it("navigates all three tabs with wraparound and first/last shortcuts",()=>{
+ expect(snowflakeViewForKey("chart","ArrowRight")).toBe("breakdown");
+ expect(snowflakeViewForKey("breakdown","ArrowRight")).toBe("evidence");
+ expect(snowflakeViewForKey("evidence","ArrowRight")).toBe("chart");
+ expect(snowflakeViewForKey("chart","ArrowLeft")).toBe("evidence");
+ expect(snowflakeViewForKey("evidence","ArrowLeft")).toBe("breakdown");
+ expect(snowflakeViewForKey("chart","End")).toBe("evidence");
+ expect(snowflakeViewForKey("evidence","Home")).toBe("chart");
+ expect(snowflakeViewForKey("evidence","Tab")).toBeNull();
 });

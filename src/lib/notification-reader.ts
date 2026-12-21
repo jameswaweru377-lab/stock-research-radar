@@ -1,5 +1,5 @@
 /** Browser-only coalescing of overlapping reads; never persist private notifications. */
-export type ServerRow={id:string;kind?:string;symbol?:string|null;title:string;body:string;url:string;created_at:string;read_at:string|null;telegram_status?:string|null;push_status?:string|null;data:{source:string;asOf:string;gainers?:unknown;losers?:unknown;watchlist?:unknown}};
+export type ServerRow={id:string;kind?:string;symbol?:string|null;title:string;body:string;url:string;created_at:string;read_at:string|null;telegram_status?:string|null;push_status?:string|null;data:{source:string;asOf:string;gainers?:unknown;losers?:unknown;watchlist?:unknown;signal?:unknown;stage?:unknown;score?:unknown}};
 export type ServerNotifications={rows:ServerRow[];unread:number};
 
 export function createNotificationReader(fetcher:typeof fetch=(...args)=>fetch(...args)){

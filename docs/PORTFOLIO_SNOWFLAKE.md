@@ -31,4 +31,4 @@ When the saved annual earnings were already not positive and the latest annual f
 
 ### Holding list under each measure
 
-Each measure lists every covered holding (grouped by SEC filer), largest share of recorded value first, with its score. A share is that holding's part of all known recorded value, so the shares add up to the measure's covered percentage, not 100%.
+**Snowflake** shows the chart and selected measure’s explanation. **Breakdown** summarizes scores and coverage across measures. **Holdings & evidence** keeps the selected measure when switching tabs and shows its holding scores, filing links, coverage gaps, and the data limits. Each measure lists every covered holding (grouped by SEC filer), largest share of recorded value first, with its score. A share is that holding's part of all known recorded value, so the shares add up to the measure's covered percentage, not 100%.
