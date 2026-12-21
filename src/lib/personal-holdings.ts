@@ -1,3 +1,5 @@
+import { exactHoldingTicker } from "./portfolio-delayed";
+
 export type Holding = { account: string; label: string; shares: string | null; valueCents: number | null; appChangeBps?: number };
 export type Snapshot = { day: string; rows: Holding[] };
 
@@ -172,4 +174,32 @@ export function applyShareCorrections(history:readonly Snapshot[],day:string,raw
     const shares=changes.get(key(row));
     return shares===undefined?row:{...row,shares};
   })});
+}
+
+/** Change only the labels in the latest saved observation. No merging or quantity edits. */
+export function applyTickerCorrections(history: readonly Snapshot[], day: string, raw: string): Snapshot[] {
+  const snapshot = history.at(-1);
+  if (!snapshot || snapshot.day !== day) throw new Error("No matching latest snapshot. Review its date first.");
+  if (raw.length > maxImportLength) throw new Error("This import is too large.");
+  const matched = new Set(snapshot.rows.map(key));
+  const replacements = new Map<string, string>();
+  for (const [i, line] of raw.split(/\r?\n/).entries()) {
+    if (!line.trim()) continue;
+    const [account, label, ticker, ...extra] = line.split(line.includes("\t") ? "\t" : ",").map(v => v.trim());
+    const prefix = "Line " + (i + 1) + ": ";
+    if (!account || !label || !ticker || extra.length || !exactHoldingTicker(ticker)) {
+      throw new Error(prefix + "enter account, exact saved holding label, and exact uppercase ticker.");
+    }
+    const original = key({ account, label });
+    if (!matched.has(original)) throw new Error(prefix + "No matching holding in that account.");
+    if (replacements.has(original)) throw new Error(prefix + "Duplicate ticker correction.");
+    replacements.set(original, ticker);
+  }
+  if (!replacements.size) throw new Error("Enter at least one ticker correction.");
+  const rows = snapshot.rows.map(row => {
+    const ticker = replacements.get(key(row));
+    return ticker === undefined ? row : { ...row, label: ticker };
+  });
+  if (!checkRows(rows)) throw new Error("A ticker correction would create a duplicate holding in the same account. No changes saved.");
+  return [...history.slice(0, -1), { ...snapshot, rows }];
 }

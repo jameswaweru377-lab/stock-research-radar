@@ -5,7 +5,7 @@ import {PortfolioCurrencyProvider,usePortfolioCurrency} from "./portfolio-curren
 import {PortfolioHeatmap} from "./portfolio-heatmap";
 import {formatHoldingMoney,formatHoldingShares} from "@/lib/portfolio-visuals";
 import {useEffect, useRef, useState, useSyncExternalStore, type FormEvent} from "react";
-import {applyAppChanges, applyShareCorrections, date, estimateSnapshotChange, estimateStartingCents, maxImportLength, parseRows, putSnapshot, readHistory, toDraft, withTotals, type Holding, type Snapshot} from "@/lib/personal-holdings";
+import {applyAppChanges, applyShareCorrections, applyTickerCorrections, date, estimateSnapshotChange, estimateStartingCents, maxImportLength, parseRows, putSnapshot, readHistory, toDraft, withTotals, type Holding, type Snapshot} from "@/lib/personal-holdings";
 import styles from "./personal-holdings.module.css";
 import {exactHoldingTicker,portfolioMarketDay,type PortfolioMarketDay} from "@/lib/portfolio-delayed";
 import {usePortfolioDelayedReading,type PortfolioDelayedReading} from "./portfolio-delayed-prices";
@@ -181,6 +181,8 @@ function PersonalHoldingsView({scope}: {scope:string}) {
   const [changeNotice,setChangeNotice] = useState("");
   const [shareDraft,setShareDraft] = useState("");
   const [shareNotice,setShareNotice] = useState("");
+  const [tickerDraft,setTickerDraft] = useState("");
+  const [tickerNotice,setTickerNotice] = useState("");
   const shell = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // A browser back/forward snapshot must not re-show an old owner view after sign-out.
@@ -252,6 +254,21 @@ function PersonalHoldingsView({scope}: {scope:string}) {
     }
   }
 
+  function saveTickerLabels(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!latest) return;
+    try {
+      const current = readHistory(window.localStorage.getItem(storageKey));
+      const next = applyTickerCorrections(current,latest.day,tickerDraft);
+      window.localStorage.setItem(storageKey,JSON.stringify(next));
+      window.dispatchEvent(new Event(updateEvent));
+      setTickerDraft("");
+      setTickerNotice("Ticker labels corrected on this browser.");
+    } catch (error) {
+      setTickerNotice(error instanceof Error && !(error instanceof DOMException) ? error.message : "Ticker labels were not saved.");
+    }
+  }
+
   function save() {
     if (!preview) return;
     try {
@@ -305,6 +322,16 @@ function PersonalHoldingsView({scope}: {scope:string}) {
         <div className={styles.sectionHead}><span className={styles.eyebrow}>Latest snapshot · <time dateTime={latest.day}>{latest.day}</time></span><h2 className="d-h2">What you hold</h2></div>
         <p className="d-note">{marketDay?<>{marketDay.kind==="live"?"Daily change · 15-minute delay":"Daily change · last completed session"} · <time dateTime={marketDay.session}>{marketDay.session}</time></>:"Daily change unavailable."}</p>
         <GroupedHoldings rows={latest.rows} marketDay={marketDay} reading={delayed.result} scroll/>
+        <details className={styles.changesEditor}>
+          <summary>Correct saved ticker labels</summary>
+          <form className={styles.form} onSubmit={saveTickerLabels}>
+            <label>Ticker corrections <textarea className="control" rows={4} maxLength={maxImportLength} required value={tickerDraft}
+              aria-describedby="ticker-correction-format" onChange={e=>{setTickerDraft(e.target.value);setTickerNotice("");}}/></label>
+            <p id="ticker-correction-format" className="d-note">One row per correction: account, exact saved holding label, exact uppercase ticker from your broker. Updates only the {latest.day} snapshot in this browser. Shares, recorded values, gains and older snapshots stay unchanged.</p>
+            <button className="d-btn" type="submit">Save ticker corrections</button>
+            {tickerNotice && <p role="status">{tickerNotice}</p>}
+          </form>
+        </details>
         <details className={styles.changesEditor}>
           <summary>Correct saved share counts</summary>
           <form className={styles.form} onSubmit={saveShares}>

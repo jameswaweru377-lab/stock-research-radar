@@ -61,3 +61,10 @@ it("shows changing market estimates separately from the combined and account sna
   market.price = 12;
  }
 });
+
+it("offers an explicit saved ticker correction separate from buying or editing holdings values", () => {
+ const html=renderToStaticMarkup(<PersonalHoldings scope="fictional-test"/>);
+ expect(html).toContain(">Correct saved ticker labels<");
+ expect(html).toContain(">Save ticker corrections<");
+ expect(html).toContain("Shares, recorded values, gains and older snapshots stay unchanged.");
+});

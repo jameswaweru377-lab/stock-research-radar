@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {amount, applyAppChanges, applyShareCorrections, date, estimateStartingCents, estimateSnapshotChange, parseRows, putSnapshot, readHistory, toDraft, withTotals} from "./personal-holdings";
+import {amount, applyAppChanges, applyShareCorrections, applyTickerCorrections, date, estimateStartingCents, estimateSnapshotChange, parseRows, putSnapshot, readHistory, toDraft, withTotals} from "./personal-holdings";
 
 describe("personal holdings", () => {
   it("preserves fractional precision and separates the same symbol across accounts", () => {
@@ -97,5 +97,28 @@ describe("saved share corrections",()=>{
     expect(()=>applyShareCorrections(history,"2027-01-04","Demo,FICTION,1e-4")).toThrow(/Line 1/);
     expect(()=>applyShareCorrections(history,"2027-01-04","Demo,FICTION,1\nDemo,fiction,2")).toThrow(/Duplicate/);
     expect(history[0].rows[0].shares).toBeNull();
+  });
+});
+
+describe("saved ticker corrections", () => {
+  const before = [
+    {day:"2026-12-18",rows:parseRows("Demo A,Old label,1,2")},
+    {day:"2026-12-20",rows:parseRows("Demo A,Old label,.0040200,8.25,-4.25\nDemo B,Old label,2,4\nDemo A,OTHER,1,3")}
+  ];
+  it("corrects only the named account and date without changing any quantity, recorded value, change or earlier history", () => {
+    const out=applyTickerCorrections(before,"2026-12-20","Demo A,Old label,FICT");
+    expect(out[0]).toBe(before[0]);
+    expect(out[1].rows).toEqual([{...before[1].rows[0],label:"FICT"},...before[1].rows.slice(1)]);
+    expect(readHistory(JSON.stringify(out))).toEqual(out);
+    expect(before[1].rows[0].label).toBe("Old label");
+  });
+  it("rejects a duplicate ticker in the same account without losing a row", () => {
+    expect(() => applyTickerCorrections(before,"2026-12-20","Demo A,Old label,OTHER")).toThrow(/duplicate holding/i);
+    expect(before[1].rows).toHaveLength(3);
+  });
+  it("rejects an unrecognized row, non-ticker label, or two edits of the same row", () => {
+    expect(() => applyTickerCorrections(before,"2026-12-20","Demo C,Old label,FICT")).toThrow(/matching holding/i);
+    expect(() => applyTickerCorrections(before,"2026-12-20","Demo A,Old label,Unknown fund")).toThrow(/exact uppercase ticker/i);
+    expect(() => applyTickerCorrections(before,"2026-12-20","Demo A,Old label,FICT\nDemo A,Old label,OTHER")).toThrow(/duplicate ticker correction/i);
   });
 });
