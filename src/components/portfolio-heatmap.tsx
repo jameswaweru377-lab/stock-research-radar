@@ -7,16 +7,22 @@ import mapStyles from "./market-map.module.css";
 import styles from "./portfolio-heatmap.module.css";
 import {treemap} from "@/lib/market/market-map";
 import {portfolioHeatmapWeights} from "@/lib/portfolio-visuals";
+import {estimateMarketGain} from "@/lib/portfolio-holdings-market";
 import type {Snapshot} from "@/lib/personal-holdings";
 
 const percent = new Intl.NumberFormat("en-US",{style:"percent", signDisplay:"exceptZero", maximumFractionDigits:2});
 const formatChange = (bps:number|undefined) => bps === undefined ? "Unavailable" : percent.format(bps / 10_000);
 
 export function PortfolioHeatmap({snapshot,delayed}: {snapshot:Snapshot;delayed:PortfolioDelayedReading}) {
-  const [mode,setMode]=useState<"market"|"snapshot">("snapshot");
+  const [mode,setMode]=useState<"market"|"since-purchase">("market");
   const market=mode==="market";
   const marketDay=portfolioMarketDay(delayed);
-  const slots=portfolioHeatmapWeights(snapshot.rows,market?marketDay?.changes??{}:undefined);
+  const slots=portfolioHeatmapWeights(snapshot.rows,market?marketDay?.changes??{}:undefined,
+    market?undefined:parts=>{
+      const gain=estimateMarketGain(parts,delayed.marks,delayed.now);
+      const bps=gain?Math.round(gain.rate*10_000):null;
+      return bps!==null&&Number.isSafeInteger(bps)?bps:undefined;
+    });
   const any=slots.some(s=>s.row.appChangeBps!==undefined);
   const weights = slots.map(s=>s.weight);
   const wide = treemap(weights,{x:0,y:0,w:1344,h:580});
@@ -28,23 +34,23 @@ export function PortfolioHeatmap({snapshot,delayed}: {snapshot:Snapshot;delayed:
         <details className={styles.info}>
           <summary aria-label="About heatmap prices and changes">i</summary>
           <div className={styles.infoBody}>
-            <p>Since purchase uses the gain or loss reported by your apps at the saved date. Holdings in more than one account are combined using estimated bought values.</p>
+            <p>Since purchase compares qualifying delayed quotes with estimated bought values. Positions without both are excluded from the calculation.</p>
             <p>Market day shows the last published completed session&apos;s split-adjusted close-to-close changes until current regular-session prices arrive. Intraday Alpaca SIP quotes are delayed by 15 minutes, checked up to once a minute while this tab is visible, and are not adjusted for corporate actions.</p>
             <p>Bigger tiles show bigger moves. A dash means the change is unavailable.</p>
           </div>
         </details>
       </div>
       <div className={styles.modes} role="group" aria-label="Heatmap period">
-        <button type="button" aria-pressed={!market} onClick={()=>setMode("snapshot")}>Since purchase</button>
+        <button type="button" aria-pressed={!market} onClick={()=>setMode("since-purchase")}>Since purchase</button>
         <button type="button" aria-pressed={market} onClick={()=>setMode("market")}>Market day</button>
       </div>
     </div>
     <p className="d-note">{market ? marketDay ? <>
       {marketDay.kind==="live" ? "Regular session · 15-minute delay" : "Last completed session · close to close"} · <time dateTime={marketDay.session}>{marketDay.session}</time> · {marketDay.source}.
     </> : "No verified market session changes yet." :
-      <>App-reported gain or loss as of <time dateTime={snapshot.day}>{snapshot.day}</time>.</>} Bigger tiles show bigger moves.</p>
+      "Estimated using delayed market quotes and implied buy values."} Bigger tiles show bigger moves.</p>
     {!slots.length ? <p className="d-note">No holdings to show.</p> : <>
-      {!any && <p className="d-note">{market ? "No current daily moves are available." : "No app-reported changes are available."}</p>}
+      {!any && <p className="d-note">{market ? "No current daily moves are available." : "No quoted position has an estimated buy value."}</p>}
       <div className={mapStyles.map + " " + styles.map} role="list" aria-label={market ? "Market day holding moves" : "Holding changes since purchase"}>
         {slots.map(({id,row,tone},i)=>{
           const change = formatChange(row.appChangeBps);

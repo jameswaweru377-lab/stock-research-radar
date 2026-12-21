@@ -11,7 +11,7 @@ const spokes=[
  ["growth","Reported growth","How fast reported annual sales changed from the prior year. Flat sales score 50; growth or shrinkage of 25% reaches the scale limits. No analyst forecasts."],
  ["profitability","Profitability","Reported annual profit margin and free-cash-flow margin get equal weight. A zero margin scores 50; the scale runs from −25% to +25%."],
  ["health","Financial health","Compares liabilities with assets and current assets with current liabilities. Financial-sector and real estate balance sheets are not scored on these rules."],
- ["diversification","Diversification","Shows how spread your recorded value is across identified companies, not across brokers. One company scores zero. It doesn’t look through funds or account for correlated stocks."],
+ ["diversification","Diversification","Shows how spread your portfolio value is across identified companies, not across brokers. One company scores zero. It doesn’t look through funds or account for correlated stocks."],
 ] as const;
 type Axis=(typeof spokes)[number][0];
 type State={key:string;retry:number;evidence:SnowflakeEvidence|null};
@@ -34,7 +34,8 @@ const position=(i:number,r:number)=>{
 };
 const point=(i:number,scale:number)=>position(i,scale*99).join(",");
 
-function SnowflakeBreakdown({data}:{data:Profile}){
+function SnowflakeBreakdown({data,marketWeighted}:{data:Profile;marketWeighted:boolean}){
+ const basis=marketWeighted?"priced market value":"recorded value";
  const available=spokes.flatMap(([axis,name])=>{
   const reading=data.axes[axis];
   return reading.score===null?[]:[{name,score:reading.score,coverage:reading.coverage}];
@@ -47,10 +48,10 @@ function SnowflakeBreakdown({data}:{data:Profile}){
    <h3>Key takeaways</h3>
    <ul>
     <li>{available.length+" of "+spokes.length+" measures have enough evidence to score."}</li>
-    {highest&&highestTies.length===1&&<li>{highest.name+" has the highest displayed score: "+labelScore(highest.score)+"/100, with "+pct(highest.coverage)+" of recorded holdings value covered."}</li>}
+    {highest&&highestTies.length===1&&<li>{highest.name+" has the highest displayed score: "+labelScore(highest.score)+"/100, with "+pct(highest.coverage)+" of "+basis+" covered."}</li>}
     {missing.length>0&&<li>{"Still unavailable: "+missing.map(([axis,name])=>name+" · "+pct(data.axes[axis].coverage)+" covered").join("; ")+"."}</li>}
    </ul>
-   <p className="d-note">Scores describe different things. The company measures weight the covered holdings by saved value, so larger positions can outweigh smaller ones. This is a research summary, not a forecast.</p>
+   <p className="d-note">Scores describe different things. The company measures weight the covered holdings by value, so larger positions can outweigh smaller ones. This is a research summary, not a forecast.</p>
   </div>
   <div className={styles.breakdownAxes}>
    {spokes.map(([axis,name,description])=>{
@@ -58,15 +59,15 @@ function SnowflakeBreakdown({data}:{data:Profile}){
     return <section key={axis} className={styles.breakdownAxis} aria-label={name}>
      <div className={styles.breakdownHead}>
       <h3>{name}</h3>
-      <div><strong>{reading.score===null?"Unavailable":name+": "+labelScore(reading.score)+"/100"}</strong><small>{pct(reading.coverage)} of recorded holdings value covered</small></div>
+      <div><strong>{reading.score===null?"Unavailable":name+": "+labelScore(reading.score)+"/100"}</strong><small>{pct(reading.coverage)} of {basis} covered</small></div>
      </div>
      <p className="d-note">{description}</p>
      {reading.score===null ?
-      <p className="d-note">A score needs evidence for at least 60% of known recorded value.</p> :
+      <p className="d-note">A score needs evidence for at least 60% of {basis}.</p> :
       <><p className={styles.listHead}>{listHeading(axis,reading.holdings.length)}</p>
       <ul className={styles.drivers} aria-label={listHeading(axis,reading.holdings.length)+" for "+name}>
        {reading.holdings.map(item=><li key={item.label}>
-        <b>{item.label}</b><span>{pct(item.weight)} of recorded value</span>
+        <b>{item.label}</b><span>{pct(item.weight)} of {basis}</span>
         {axis!=="diversification"&&<strong>{labelScore(item.score)}/100</strong>}
        </li>)}
       </ul></>}
@@ -76,7 +77,7 @@ function SnowflakeBreakdown({data}:{data:Profile}){
  </div>;
 }
 
-export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
+export function PortfolioSnowflake({snapshot,marketWeighted=false}:{snapshot:Snapshot;marketWeighted?:boolean}){
  const [selected,select]=useState<Axis>("value");
  const [view,setView]=useState<View>("chart");
  const tabsId=useId();
@@ -108,6 +109,11 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
    {!key?<p className="d-note">Add holdings with exact ticker symbols to see the profile.</p>:
     !current?<p className="d-note" role="status">Checking coverage in Radar’s saved data…</p>:
     <p className="d-note">Current evidence is unavailable. <button className={styles.retry} onClick={()=>tryAgain(n=>n+1)} type="button">Try again</button></p>}
+  </section>;
+ }
+ if(marketWeighted&&!snapshot.rows.some(row=>row.valueCents!==null&&row.valueCents>0)){
+  return <section className={"d-block "+styles.card} aria-labelledby="snowflake-title">{heading}
+   <p className="d-note">No qualifying market values are available to weight the holdings.</p>
   </section>;
  }
  const evidence=current.evidence;
@@ -166,12 +172,12 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
     </div>
     <h3>{title}</h3>
     <p className="d-note">{description}</p>
-    {reading.score===null?<p className="d-note">A score needs evidence for at least 60% of the known recorded value.</p>:<>
+    {reading.score===null?<p className="d-note">A score needs evidence for at least 60% of {marketWeighted?"priced market value":"known recorded value"}.</p>:<>
      <p className={styles.listHead}>{listHeading(id,reading.holdings.length)}</p>
      <ul className={styles.drivers} aria-label={listHeading(id,reading.holdings.length)}>
-      {reading.holdings.map(item=><li key={item.label}><b>{item.label}</b><span>{pct(item.weight)} of recorded value</span>{id!=="diversification"&&<strong>{Math.round(item.score)}/100</strong>}</li>)}
+      {reading.holdings.map(item=><li key={item.label}><b>{item.label}</b><span>{pct(item.weight)} of {marketWeighted?"priced market value":"recorded value"}</span>{id!=="diversification"&&<strong>{Math.round(item.score)}/100</strong>}</li>)}
      </ul>
-     <p className="d-note">Each share is that holding’s part of everything you recorded, so together they make up the {pct(reading.coverage)} covered, not 100%.</p>
+     <p className="d-note">Each share is that holding’s part of {marketWeighted?"priced market value":"everything you recorded"}, so together they make up the {pct(reading.coverage)} covered, not 100%.</p>
     </>}
     {annualSources.length>0&&<details className={styles.gaps}>
      <summary>Annual filings used for growth</summary>
@@ -206,7 +212,7 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
     </details>}
     {gaps.length>0&&<details className={styles.gaps}>
      <summary>{reading.score===null?"Why unavailable?":"What wasn’t covered?"}</summary>
-     <p className="d-note">The first blocker for each holding. The largest gaps by known recorded value appear first.</p>
+     <p className="d-note">The first blocker for each holding. The largest gaps by {marketWeighted?"priced market value":"known recorded value"} appear first.</p>
      {peerChecks.length>0&&<div>
       <p className="d-note">Peer checks below cover only candidates with a closing price for the same session.</p>
       <ul aria-label="Value peer check breakdown">{peerChecks.map(([symbol,checks])=><li key={symbol}>
@@ -223,10 +229,10 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
   </div>}
   </div>
   <div role="tabpanel" id={tabsId+"breakdown-panel"} aria-labelledby={tabsId+"breakdown-tab"} hidden={view!=="breakdown"} tabIndex={0}>
-   {view==="breakdown"&&<SnowflakeBreakdown data={data}/>}
+   {view==="breakdown"&&<SnowflakeBreakdown data={data} marketWeighted={marketWeighted}/>}
   </div>
   <details className="d-note"><summary>Data and limits</summary>
-   <p>Weighted by the holdings saved on <time dateTime={snapshot.day}>{snapshot.day}</time>, excluding cash. This is a current research view, not a historical grade for that date.</p>
+   <p>{marketWeighted?"Weighted by qualifying delayed market values, excluding unpriced holdings and cash.":"Weighted by recorded holdings value, excluding cash."} This is a research view, not a forecast.</p>
    {evidence&&<p>{evidence.source}. Listing session <time dateTime={evidence.session}>{evidence.session}</time>; snapshot published <time dateTime={evidence.generatedAt}>{evidence.generatedAt.slice(0,10)}</time>. {evidence.fiscalYear&&<>Annual facts {evidence.fiscalYear}; </>}{evidence.balanceSheet&&<>balance sheet {evidence.balanceSheet}; </>}{evidence.fundamentalsFetchedAt&&<>file retrieved <time dateTime={evidence.fundamentalsFetchedAt}>{evidence.fundamentalsFetchedAt.slice(0,10)}</time>.</>}</p>}
    <p>{data.missingValues>0?data.missingValues+" holding(s) have no saved value and aren’t in the coverage denominator. ":""}Unmatched tickers, ETFs, missing facts, and thin peer comparisons aren’t treated as zero. Value uses the latest completed session close with annual earnings, and may be unavailable until the scheduled SEC cache includes current issuer IDs.</p>
   </details>

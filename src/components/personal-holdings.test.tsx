@@ -32,7 +32,7 @@ it("shows the dated Daily change before Shares and keeps Overall change separate
  expect(html).toContain('dateTime="2026-12-18"');
  expect(html).toContain('aria-label="-1% daily change"');
  expect(html).toContain('aria-label="Daily change unavailable"');
- expect(html).toContain(">+10%<");
+ expect(html).not.toContain(">+10%<");
  expect(html).toContain(">Portfolio Snowflake<");
  expect(html).not.toContain(">Why unavailable?<");
  expect(html).toContain("Checking coverage in Radar");
@@ -46,8 +46,9 @@ it("shows changing market estimates separately from the combined and account sna
   market.price = 11;
   const next = renderToStaticMarkup(<PersonalHoldings scope="fictional-test"/>);
   for (const markup of [first, next]) {
-   expect(markup).toContain(">Recorded value · USD<");
-   expect(markup).toContain(">$77.00<");
+   expect(markup).not.toContain(">$77.00<");
+   expect(markup).not.toContain(">$35.00<");
+   expect(markup).not.toContain(">$42.00<");
    expect(markup).toContain("1 of 2 positions priced");
    expect(markup).toContain("1 of 2 positions compared");
    expect(markup).toContain("No current quote");
@@ -67,4 +68,37 @@ it("offers an explicit saved ticker correction separate from buying or editing h
  expect(html).toContain(">Correct saved ticker labels<");
  expect(html).toContain(">Save ticker corrections<");
  expect(html).toContain("Shares, recorded values, gains and older snapshots stay unchanged.");
+});
+
+it("puts the delayed portfolio value first and refreshes the account mix without changing its snapshot", () => {
+ market.live = true;
+ try {
+  const first = renderToStaticMarkup(<PersonalHoldings scope="fictional-test"/>);
+  market.price = 11;
+  const next = renderToStaticMarkup(<PersonalHoldings scope="fictional-test"/>);
+  for (const markup of [first, next]) {
+   expect(markup).toContain('aria-label="Combined holdings delayed market estimate"');
+   expect(markup).not.toContain("Saved estimated change");
+   expect(markup).not.toContain("Recorded account mix");
+   expect(markup).toMatch(/Where it sits.*aria-label="Account mix: Demo two delayed market estimate".*No current quote/);
+  }
+  expect(first).toMatch(/aria-label="Account mix: Demo one delayed market estimate"[^>]*>.*?<b[^>]*>\$1\.48<\/b>/);
+  expect(next).toMatch(/aria-label="Account mix: Demo one delayed market estimate"[^>]*>.*?<b[^>]*>\$1\.36<\/b>/);
+ } finally {
+  market.live = false;
+  market.price = 12;
+ }
+});
+
+it("puts saved data tools under their own heading after the dated entry",()=>{
+ const html=renderToStaticMarkup(<PersonalHoldings scope="fictional-test"/>);
+ const holdings=html.indexOf(">What you hold<");
+ const entry=html.indexOf(">Add a dated snapshot<");
+ const tools=html.indexOf(">Manage saved holdings<");
+ expect(holdings).toBeGreaterThan(0);
+ expect(entry).toBeGreaterThan(holdings);
+ expect(tools).toBeGreaterThan(entry);
+ for(const title of ["Correct saved ticker labels","Correct saved share counts","How estimated values are calculated","Add app-reported changes"]){
+   expect(html.indexOf(">"+title+"<")).toBeGreaterThan(tools);
+ }
 });

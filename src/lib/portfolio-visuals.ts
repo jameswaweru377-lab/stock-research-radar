@@ -15,7 +15,8 @@ export function formatHoldingMoney(cents:number,currency:DisplayCurrency,kesPerU
 }
 
 // Separate unknown identities; only the same exact ticker is combined.
-export function portfolioHeatmapWeights(rows:readonly Holding[],marketBps?:Readonly<Record<string,number>>) {
+export function portfolioHeatmapWeights(rows:readonly Holding[],marketBps?:Readonly<Record<string,number>>,
+  liveGainBps?:(parts:readonly Holding[])=>number|undefined) {
   const groups=new Map<string,Holding[]>();
   for (const row of rows) {
     const ticker=exactHoldingTicker(row.label);
@@ -24,11 +25,11 @@ export function portfolioHeatmapWeights(rows:readonly Holding[],marketBps?:Reado
   }
   const entries=[...groups].map(([id,parts])=>{
     const accounts=[...new Set(parts.map(row=>row.account))];
-    if(parts.length===1 && marketBps===undefined) return {id,row:parts[0],accounts};
-    const change=marketBps===undefined?estimateSnapshotChange(parts):null;
+    if(parts.length===1 && marketBps===undefined && !liveGainBps) return {id,row:parts[0],accounts};
+    const change=marketBps===undefined&&!liveGainBps?estimateSnapshotChange(parts):null;
     const symbol=exactHoldingTicker(parts[0].label);
     const marketChange=marketBps && symbol && Object.hasOwn(marketBps,symbol) ? marketBps[symbol] : undefined;
-    const appChangeBps=marketBps===undefined ? (change===null?undefined:Math.round(change.changeRate*10_000)) : marketChange;
+    const appChangeBps=liveGainBps ? liveGainBps(parts) : marketBps===undefined ? (change===null?undefined:Math.round(change.changeRate*10_000)) : marketChange;
     const row:Holding={account:accounts.join(", "),label:parts[0].label,shares:null,valueCents:withTotals(parts).total,
       ...(appChangeBps===undefined?{}:{appChangeBps})};
     return {id,row,accounts};
