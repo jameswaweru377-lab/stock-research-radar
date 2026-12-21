@@ -99,8 +99,13 @@
 .marketEstimate[data-variant="headline"] { margin:0; }
 .marketHeading { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:.25rem .75rem; }
 .marketTotal { display:block; color:var(--ink); font-variant-numeric:tabular-nums; font-size:1.18rem; }
-.marketEstimate[data-variant="headline"] .marketHeading { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:.25rem .75rem; }
-.marketTotal { font-size:clamp(2rem,5vw,4.7rem); line-height:1; letter-spacing:-.045em; }
+.marketEstimate[data-variant="headline"] .marketTotal { font-size:clamp(2rem,5vw,4.7rem); line-height:1; letter-spacing:-.045em; }
+.marketEstimate[data-variant="account-mix"] .marketTotal {
+  flex:none;
+  font-size:clamp(.875rem, .8rem + .28vw, 1.025rem);
+  line-height:1.25;
+  white-space:nowrap;
+}
 .marketChanges { display:grid; gap:.28rem; margin:.45rem 0 0; font-size:.87rem; }
 .marketChanges > div { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.2rem .85rem; }
 .marketChanges dt { color:var(--sub); }
