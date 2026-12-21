@@ -20,7 +20,13 @@ export function chooseHoldings(order:readonly string[],held:readonly string[]):s
  return out;
 }
 
+/** Which ranking file set a basket. publishedAt is a verified publication receipt, never the build time. */
+export type BasketSource={asof:string;generatedAt:string|null;code:string|null;publishedAt:string|null};
+export const stampUtc=(iso:string)=>new Date(iso).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"UTC"})+" UTC";
+export const publication=(publishedAt:string|null|undefined,generatedAt:string|null|undefined)=>publishedAt?"Published "+stampUtc(publishedAt):"Publication time not recorded"+(generatedAt?" (built "+stampUtc(generatedAt)+")":"");
+
 export type IndustrySelection={
+ source?:BasketSource;
  selectedTop:readonly string[];
  industryKeys:Readonly<Record<string,string|null|undefined>>;
 };
@@ -55,6 +61,7 @@ export type TrackPeriod={from:string;to:string;holdings:string[];bought:string[]
  /** Per holding: return over the period (null = no price; only legacy baskets count this as 0). */ returns:Record<string,number|null>};
 export type TrackFile={version:1;startedAt:string;method:string;industryPolicyFrom?:string;
  current:{asof:string;holdings:Holding[];bought:string[];sold:string[];cost:number;spyBase:number|null;
+  /** Absent on baskets recorded before provenance was kept. */ source?:BasketSource;
   mtd:{asOf:string|null;gross:number|null;net:number|null;spy:number|null;priced:number}};
  periods:TrackPeriod[];updatedAt:string};
 
@@ -77,7 +84,7 @@ export function startTrack(asof:string,order:readonly string[],bases:Record<stri
  const holdings=selection?chooseIndustryHoldings(order,[],selection):chooseHoldings(order,[]);
  const {sold,bought,cost}=rebalanceCost([],holdings,dollars);
  return {version:1,startedAt:asof,method:TRACK_METHOD,...policyFields(asof,selection),periods:[],updatedAt:now,
-  current:{asof,holdings:holdings.map(symbol=>({symbol,base:bases[symbol]??null})),bought,sold,cost,spyBase,mtd:{asOf:null,gross:null,net:null,spy:null,priced:0}}};
+  current:{asof,source:selection?.source,holdings:holdings.map(symbol=>({symbol,base:bases[symbol]??null})),bought,sold,cost,spyBase,mtd:{asOf:null,gross:null,net:null,spy:null,priced:0}}};
 }
 
 const validMark=(v:number|null|undefined):v is number=>typeof v==="number"&&v>0&&Number.isFinite(v);
@@ -103,7 +110,7 @@ export function rollTrack(track:TrackFile,asof:string,order:readonly string[],cl
  const prev=cur.holdings.map(h=>h.symbol),next=selection?chooseIndustryHoldings(order,prev,selection):chooseHoldings(order,prev);
  const {sold,bought,cost}=rebalanceCost(prev,next,dollars);
  return {...track,...(!track.industryPolicyFrom?policyFields(asof,selection):{}),periods:[...track.periods,period],updatedAt:now,
-  current:{asof,holdings:next.map(symbol=>({symbol,base:(nextMarks?nextMarks.closes:closesAtAsof)[symbol]??null})),bought,sold,cost,spyBase:nextMarks?nextMarks.spy:spyAtAsof,mtd:{asOf:null,gross:null,net:null,spy:null,priced:0}}};
+  current:{asof,source:selection?.source,holdings:next.map(symbol=>({symbol,base:(nextMarks?nextMarks.closes:closesAtAsof)[symbol]??null})),bought,sold,cost,spyBase:nextMarks?nextMarks.spy:spyAtAsof,mtd:{asOf:null,gross:null,net:null,spy:null,priced:0}}};
 }
 
 /** Month to date from the latest closes. */

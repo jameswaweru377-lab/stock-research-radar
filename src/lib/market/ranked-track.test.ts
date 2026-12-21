@@ -70,3 +70,18 @@ it("makes capped returns unavailable when a held stock or its matched benchmark 
  expect(unpaired.current.mtd.net).not.toBeNull();
  expect(trackTotals(unpaired)).toMatchObject({portfolio:null,spy:null});
 });
+
+it("keeps a retained top-40 name, leaves a same-date corrected version alone, caps industries and holds cash",()=>{
+ const syms=order(30),industries=Object.fromEntries(syms.map((s,i)=>[s,i<10?"Oil":"I"+i]));
+ const source=(generatedAt:string)=>({asof:"2026-11-30",generatedAt,code:"a",publishedAt:null});
+ const first=startTrack("2026-10-30",["S25","S0","S1","S2","S3"],{},500,{},"now",{selectedTop:["S25","S0","S1","S2","S3"],industryKeys:industries});
+ expect(first.current.holdings.map(h=>h.symbol)).toEqual(["S25","S0","S1","S2"]); // S3 is a fourth Oil name
+ const next=rollTrack(first,"2026-11-30",syms.slice(10).concat(syms.slice(0,3)),{},510,{},"now",
+  {selectedTop:[],industryKeys:industries,source:source("v1")});
+ expect(next.current.holdings.map(h=>h.symbol)).toContain("S25"); // rank 16 of the new list: retained
+ expect(next.current.bought).not.toContain("S25");
+ expect(next.current.source).toEqual(source("v1"));
+ expect(next.current.holdings.length).toBeLessThanOrEqual(20);
+ expect(rollTrack(next,"2026-11-30",["S9"],{},1,{},"later",{selectedTop:["S9"],industryKeys:industries,source:source("v2")})).toBe(next);
+ expect(withMonthToDate(first,Object.fromEntries(first.current.holdings.map(h=>[h.symbol,null])),500,"2026-11-02").current.mtd.gross).toBeNull();
+});

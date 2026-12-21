@@ -12,6 +12,7 @@ import {StrongButDownList} from "@/components/strong-but-down";
 import {StrongRisingList} from "@/components/strong-rising";
 import {MomentumLeaders} from "@/components/momentum-leaders";
 import {RankedTrackCard} from "@/components/ranked-track-card";
+import {publication} from "@/lib/market/ranked-track";
 import {RANKED_PAGE_SIZE,parseRankedQuery,rankedPage,rankedIndustryLabel,topChanges,type RankedQuery,type RankedSort} from "@/lib/market/ranked-list";
 import {RankedTabs} from "@/components/ranked-tabs";
 import {RankedEtfs,parseEtfQuery} from "@/components/ranked-etfs";
@@ -165,7 +166,7 @@ export default async function RankedPage({searchParams}:{searchParams:Promise<Re
  const sized=!!data?.rows.some(r=>r.listed===false),guarded=!!data?.rows.some(r=>r.belowAverage===true),listedCount=data?data.rows.filter(r=>r.listed!==false).length:0;
  return <div className="rk-page">
   <header className="d-between" style={{alignItems:"center"}}>
-   <div className="d-col" style={{gap:10}}><h1 className="d-h1">Profitable companies at a fair price</h1><p className="d-lede">{data?(sized?listedCount.toLocaleString("en-US")+" profitable US companies worth $2B or more, scored on profit, growth, value, price trend and few new shares."+(selected?" The top selection has at most 3 from one known industry.":"")+(guarded?" Companies below their 10-month average price come after the rest.":""):data.stocks.toLocaleString("en-US")+" profitable US companies, scored on profit, growth, value, price trend and few new shares.")+" Updated "+day(data.asof)+".":"Profitable US companies, scored on profit, growth, value, price trend and few new shares. Updated once a month."}</p></div>
+   <div className="d-col" style={{gap:10}}><h1 className="d-h1">Profitable companies at a fair price</h1><p className="d-lede">{data?(sized?listedCount.toLocaleString("en-US")+" profitable US companies worth $2B or more, scored on profit, growth, value, price trend and few new shares."+(selected?" The top selection has at most 3 from one known industry.":"")+(guarded?" Companies below their 10-month average price come after the rest.":""):data.stocks.toLocaleString("en-US")+" profitable US companies, scored on profit, growth, value, price trend and few new shares.")+" Data through "+day(data.asof)+". "+publication(data.publishedAt,data.generatedAt)+".":"Profitable US companies, scored on profit, growth, value, price trend and few new shares. Updated once a month."}</p></div>
    <RankedTabs view="companies"/>
   </header>
   {podium&&<ol className="rk-podium" aria-label="Top three">{podium.map(r=><li key={r.symbol} data-kind={businessKind(r.symbol,r.industry)} data-place={r.position}><Link prefetch={false} href={"/stocks/"+encodeURIComponent(r.symbol)+"#quality-rank"}>

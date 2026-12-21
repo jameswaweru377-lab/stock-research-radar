@@ -45,7 +45,8 @@ export async function refreshTrack(env:Env,bucket:SnapshotBucket,now:Date,fetche
  const ewom=await readEwom(bucket);if(!ewom)return null;
  const {order:all,listed}=listedOrder(ewom),order=all.filter(s=>listed.has(s));
  const selection:IndustrySelection|undefined=Array.isArray(ewom.selectedTop)?{
-  selectedTop:ewom.selectedTop,industryKeys:Object.fromEntries(order.map(s=>[s,ewom.rows[s].industryKey]))
+  selectedTop:ewom.selectedTop,industryKeys:Object.fromEntries(order.map(s=>[s,ewom.rows[s].industryKey])),
+  source:{asof:ewom.asof,generatedAt:ewom.generatedAt||null,code:ewom.code??null,publishedAt:null}
  }:undefined;
  const stored=await readJson<TrackFile>(bucket,key).catch(()=>null);
  let track=stored?.value??null,changed=false;const stamp=now.toISOString();

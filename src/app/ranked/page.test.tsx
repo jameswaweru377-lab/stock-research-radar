@@ -3,7 +3,7 @@ import {expect,it,vi} from "vitest";
 import {ewomList,type EwomFile} from "../../../workers/market-listings/ewom";
 import RankedPage from "./page";
 import {RankedTrackCard} from "../../components/ranked-track-card";
-import {startTrack,trackTotals,withMonthToDate} from "../../lib/market/ranked-track";
+import {rollTrack,startTrack,trackTotals,withMonthToDate} from "../../lib/market/ranked-track";
 import {readQualityList,readStrongRising} from "../../lib/market/listing-snapshot.server";
 import {orderStrongRising,type StrongRisingCandidate} from "../../lib/market/strong-rising";
 
@@ -123,4 +123,36 @@ it("describes different evidence without treating a missing sales figure as a de
  expect(table).toContain("What held it back");
  expect(table).toContain("Its share price fell 20% over the 11 months before the ranking month, after adjusting for dividends and splits.");
  expect(table).not.toContain("Sales growth was not available");
+});
+
+it("names the record as recorded holdings, marks retained and new positions, and says what produced it",()=>{
+ const sel={selectedTop:["AAA"],industryKeys:{AAA:"A",BBB:"B",CCC:"C"}};
+ const first=startTrack("2026-10-30",["AAA","BBB"],{AAA:100,BBB:100},500,{},"now",sel);
+ const rolled=rollTrack(first,"2026-11-30",["CCC","AAA","BBB"],{AAA:110,BBB:110},510,{},"now",
+  {...sel,source:{asof:"2026-11-30",generatedAt:"2026-12-19T07:55:00+00:00",code:"99be6ab",publishedAt:null}});
+ const html=renderToStaticMarkup(<RankedTrackCard view={{track:rolled,totals:trackTotals(rolled)}}/>);
+ expect(html).not.toContain("How the top 20 is doing");
+ expect(html).toContain("Practice portfolio");
+ expect(html).toContain("AAA (retained)");
+ expect(html).toContain("CCC (new)");
+ expect(html).toContain("Data through 30 Nov 2026");
+ expect(html).toContain("Publication time not recorded");
+ expect(html).toContain("built 19 Dec 2026, 07:55 UTC");
+ expect(html).toContain("99be6ab");
+ expect(html).toContain("retrospective comparison");
+ expect(html).toContain("SPY (no costs)");
+ expect(html).toContain("can differ from the Top selection");
+ const legacy=renderToStaticMarkup(<RankedTrackCard view={{track:first,totals:trackTotals(first)}}/>);
+ expect(legacy).toContain("does not say which ranking file");
+});
+
+it("calls the ranking date the data date, not the update date",async()=>{
+ const row={score:80,industry:"Retail",signals:{},cap:2e9};
+ const file:EwomFile={version:2,asof:"2026-11-30",month:"2026-11",generatedAt:"2026-12-19T07:55:00+00:00",stocks:1,tier:"",test:{},signalLabels:{},forward:{},
+  order:["AAA"],selectedTop:["AAA"],rows:{AAA:row}};
+ vi.mocked(readQualityList).mockResolvedValue(ewomList(file,null));
+ const html=renderToStaticMarkup(await RankedPage({searchParams:Promise.resolve({view:"companies"})}));
+ expect(html).toContain("Data through 30 Nov 2026.");
+ expect(html).toContain("Publication time not recorded (built 19 Dec 2026, 07:55 UTC).");
+ expect(html).not.toContain("Updated 30 Nov 2026");
 });
