@@ -4,7 +4,7 @@ import {PageCover} from "./page-cover";
 import {PortfolioCurrencyProvider,usePortfolioCurrency} from "./portfolio-currency";
 import {PortfolioHeatmap} from "./portfolio-heatmap";
 import {formatHoldingMoney,formatHoldingShares} from "@/lib/portfolio-visuals";
-import {useEffect, useRef, useState, useSyncExternalStore, type FormEvent} from "react";
+import {useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent} from "react";
 import {applyAppChanges, applyShareCorrections, applyTickerCorrections, date, estimateStartingCents, maxImportLength, parseRows, putSnapshot, readHistory, toDraft, withTotals, type Holding, type Snapshot} from "@/lib/personal-holdings";
 import {holdingRemovalKey,markHoldingRemoved,removedHoldingKeys} from "@/lib/personal-holdings-removals";
 import styles from "./personal-holdings.module.css";
@@ -57,7 +57,28 @@ function estimateFor(rows:readonly Holding[],reading:PortfolioDelayedReading) {
   };
 }
 
-function GroupedHoldings({rows,scroll=false,marketDay,reading}: {rows: readonly Holding[]; scroll?:boolean; marketDay?:PortfolioMarketDay|null; reading?:PortfolioDelayedReading}) {
+type RequestRemoval = (row: Holding, opener: HTMLButtonElement | null) => void;
+
+function HoldingActions({row,onRemove}: {row:Holding; onRemove:RequestRemoval}) {
+  const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const anchor = {"--holding-menu-anchor":"--holding-"+id.replace(/[^\w-]/g,"-")} as CSSProperties;
+  return <>
+    <button ref={trigger} type="button" className={styles.rowAction} style={anchor} popoverTarget={id}
+      aria-label={"Actions for "+row.label+" in "+row.account}>
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
+        <circle cx="8" cy="3" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="8" cy="13" r="1.4"/>
+      </svg>
+    </button>
+    <div ref={panel} id={id} className={styles.rowMenu} style={anchor} popover="auto" role="group"
+      aria-label={"Holding actions for "+row.label+" in "+row.account}>
+      <button type="button" onClick={()=>{panel.current?.hidePopover();onRemove(row,trigger.current);}}>Remove holding</button>
+    </div>
+  </>;
+}
+
+function GroupedHoldings({rows,scroll=false,marketDay,reading,onRemove}: {rows: readonly Holding[]; scroll?:boolean; marketDay?:PortfolioMarketDay|null; reading?:PortfolioDelayedReading; onRemove?:RequestRemoval}) {
   const {money} = usePortfolioCurrency();
   const groups = new Map<string, Holding[]>();
   for (const row of rows) {
@@ -72,7 +93,7 @@ function GroupedHoldings({rows,scroll=false,marketDay,reading}: {rows: readonly 
       {reading && <MarketEstimate {...estimateFor(group,reading)} scope={group[0].account}/>}
       <div className={scroll ? styles.tableScroll : undefined} role={scroll ? "region" : undefined} aria-label={scroll ? group[0].account + " holdings" : undefined} tabIndex={scroll ? 0 : undefined}>
       <table className={styles.table}>
-        <thead><tr><th scope="col">Holding</th>{marketDay!==undefined&&<th scope="col">Daily change</th>}<th scope="col">Shares</th><th scope="col">Overall change</th>{!reading&&<th scope="col" aria-label="Estimated bought value"><abbr title="Estimated bought value">B. value</abbr></th>}<th scope="col" aria-label={reading?"Current delayed market value":"Current recorded value"}><abbr title={reading?"Current delayed market value":"Current recorded value"}>C. value</abbr></th></tr></thead>
+        <thead><tr><th scope="col">Holding</th>{marketDay!==undefined&&<th scope="col">Daily change</th>}<th scope="col">Shares</th><th scope="col">Overall change</th>{!reading&&<th scope="col" aria-label="Estimated bought value"><abbr title="Estimated bought value">B. value</abbr></th>}<th scope="col" aria-label={reading?"Current delayed market value":"Current recorded value"}><abbr title={reading?"Current delayed market value":"Current recorded value"}>C. value</abbr></th>{onRemove&&<th scope="col" className={styles.actionsCell} aria-label="Holding actions"/>}</tr></thead>
         <tbody>{group.map(row => {const start = estimateStartingCents(row);
           const quoted=reading?holdingRowMarketQuote(row,reading.marks,reading.now,reading.rowQuotes):null;
           const heldPriceNote=quoted?.retained ? "Last verified delayed quote at "+quoteTime.format(new Date(quoted.mark.asOf))+" EAT" : undefined;
@@ -92,6 +113,7 @@ function GroupedHoldings({rows,scroll=false,marketDay,reading}: {rows: readonly 
             {overall === undefined ? <span aria-label="Overall change unavailable">-</span> : <span title={heldPriceNote} aria-label={heldPriceNote ? appPercent.format(overall)+" overall change · "+heldPriceNote : undefined}>{appPercent.format(overall)}</span>}
           </td>
           {!reading&&<td>{start === null ? <span aria-label="Cannot estimate">—</span> : money(start)}</td>}<td>{current === null ? <span aria-label="Current value unavailable">-</span> : <span title={heldPriceNote} aria-label={heldPriceNote ? money(current)+" current value · "+heldPriceNote : undefined}>{money(current)}</span>}</td>
+           {onRemove&&<td className={styles.actionsCell}><HoldingActions row={row} onRemove={onRemove}/></td>}
         </tr>;})}</tbody>
       </table>
       </div>
@@ -170,6 +192,12 @@ function PersonalHoldingsView({scope}: {scope:string}) {
   const removalKey = storageKey + ":removed";
   const [removal,setRemoval] = useState({day:"",key:""});
   const [removalNotice,setRemovalNotice] = useState("");
+  const [pendingRemoval,setPendingRemoval] = useState<{raw:string;day:string;key:string;account:string;label:string}|null>(null);
+  const removalDialog = useRef<HTMLDialogElement>(null);
+  const cancelRemoval = useRef<HTMLButtonElement>(null);
+  const removalOpener = useRef<HTMLButtonElement|null>(null);
+  const removalFallback = useRef<HTMLElement>(null);
+  const confirmationId = useId();
   const [day,setDay] = useState("");
   const [draft,setDraft] = useState("");
   const [preview,setPreview] = useState<Snapshot | null>(null);
@@ -221,14 +249,31 @@ function PersonalHoldingsView({scope}: {scope:string}) {
     return {...row,valueCents:value===undefined?null:Math.round(value)};
   });
 
+  function requestRemoval(row: Holding, opener: HTMLButtonElement | null) {
+    if (!latest || typeof raw !== "string" || !removalDialog.current || removalDialog.current.open) return;
+    removalOpener.current = opener;
+    setRemovalNotice("");
+    setPendingRemoval({raw,day:latest.day,key:holdingRemovalKey(row),account:row.account,label:row.label});
+    removalDialog.current.showModal();
+    cancelRemoval.current?.focus();
+  }
+
+  function reviewRemoval(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!latest || removal.day !== latest.day) return;
+    const row = activeRows.find(item=>holdingRemovalKey(item)===removal.key);
+    const opener = (e.nativeEvent as SubmitEvent).submitter;
+    if (row) requestRemoval(row,opener instanceof HTMLButtonElement ? opener : null);
+  }
+
   function removeHolding(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!latest || removal.day !== latest.day || !removal.key) return;
+    if (!pendingRemoval) return;
     try {
       const currentRaw = window.localStorage.getItem(storageKey);
+      if (currentRaw !== pendingRemoval.raw) throw new Error("Saved holdings changed. Select the holding again.");
       const current = readHistory(currentRaw).at(-1);
-      if (currentRaw !== raw) throw new Error("Saved holdings changed. Select the holding again.");
-      const next = markHoldingRemoved(current,removal.day,removal.key,window.localStorage.getItem(removalKey));
+      const next = markHoldingRemoved(current,pendingRemoval.day,pendingRemoval.key,window.localStorage.getItem(removalKey));
       window.localStorage.setItem(removalKey,next);
       window.dispatchEvent(new Event(updateEvent));
       setRemovalNotice("Removed from current holdings. Saved history is unchanged.");
@@ -236,6 +281,17 @@ function PersonalHoldingsView({scope}: {scope:string}) {
       setRemovalNotice(error instanceof Error && !(error instanceof DOMException) ? error.message : "Not saved. Check browser storage permissions.");
     }
     setRemoval({day:"",key:""});
+    removalDialog.current?.close();
+  }
+
+  function finishRemovalDialog() {
+    setPendingRemoval(null);
+    const opener = removalOpener.current;
+    removalOpener.current = null;
+    requestAnimationFrame(()=>{
+      if (opener?.isConnected && !opener.disabled) opener.focus();
+      else removalFallback.current?.focus();
+    });
   }
 
   function review(e: FormEvent<HTMLFormElement>) {
@@ -334,7 +390,7 @@ function PersonalHoldingsView({scope}: {scope:string}) {
     {history && <>
       {removalError && <p role="alert">Current holdings could not be verified. Your saved snapshots are unchanged.</p>}
       <div className={styles.bento}>
-        <section className={"d-block " + styles.card + " " + styles.chartCard} aria-label="Portfolio market value">
+        <section ref={removalFallback} tabIndex={-1} className={"d-block " + styles.card + " " + styles.chartCard} aria-label="Portfolio market value">
           {active && combined ? <>
             <h2 className="d-h2">Grand total</h2>
             <MarketEstimate {...combined} scope="Combined holdings" variant="headline"/>
@@ -351,10 +407,22 @@ function PersonalHoldingsView({scope}: {scope:string}) {
       </div>
       {active && marketRows && <PortfolioSnowflake snapshot={{...active,rows:marketRows}} marketWeighted/>}
       {active && <PortfolioHeatmap snapshot={active} delayed={delayed.result}/>}
+      <p className={styles.removalStatus} role="status">{removalNotice}</p>
       {active && <section className={"d-block " + styles.card}>
         <div className={styles.sectionHead}><h2 className="d-h2">What you hold</h2></div>
-        <GroupedHoldings rows={active.rows} marketDay={marketDay} reading={delayed.result} scroll/>
+        <GroupedHoldings rows={active.rows} marketDay={marketDay} reading={delayed.result} scroll onRemove={requestRemoval}/>
       </section>}
+      <dialog ref={removalDialog} className={styles.removalDialog} aria-labelledby={confirmationId}
+        aria-describedby={confirmationId+"-note"} onClose={finishRemovalDialog}>
+        <form onSubmit={removeHolding}>
+          <h2 id={confirmationId}>Are you sure you want to remove this holding?</h2>
+          <p id={confirmationId+"-note"}>{pendingRemoval&&<strong>{pendingRemoval.label} in {pendingRemoval.account}. </strong>}This removes it from current holdings on this browser. Saved snapshots stay unchanged. It does not record a sale or add cash.</p>
+          <div className={styles.removalButtons}>
+            <button ref={cancelRemoval} type="button" className="d-btn" onClick={()=>removalDialog.current?.close()}>No</button>
+            <button type="submit" className="d-btn" disabled={!pendingRemoval}>Yes, remove</button>
+          </div>
+        </form>
+      </dialog>
       <section id="holdings-entry" className={"d-block " + styles.card + " " + styles.entry}>
         <div className={styles.sectionHead}><span className={styles.eyebrow}>Manual entry</span><h2 className="d-h2">{latest ? "Add a dated snapshot" : "Add your first snapshot"}</h2></div>
         <p>Enter your holdings as of one date. For a new purchase, copy the previous holdings, then enter updated shares and values before saving.</p>
@@ -385,7 +453,7 @@ function PersonalHoldingsView({scope}: {scope:string}) {
         </div>
         <details className={styles.changesEditor}>
           <summary>Remove a holding</summary>
-          <form className={styles.form} onSubmit={removeHolding}>
+          <form className={styles.form} onSubmit={reviewRemoval}>
             <label>Holding to remove <select className="control" required disabled={!activeRows.length}
               value={removal.day===latest.day ? removal.key : ""} aria-describedby="holding-removal-info"
               onChange={e=>{setRemoval({day:latest.day,key:e.target.value});setRemovalNotice("");}}>
@@ -394,7 +462,6 @@ function PersonalHoldingsView({scope}: {scope:string}) {
             </select></label>
             <p id="holding-removal-info" className="d-note">Remove it from the current holdings on this browser only. Saved snapshots stay unchanged. This does not record a sale or add cash.</p>
             <button className="d-btn" type="submit" disabled={removal.day!==latest.day||!activeRows.some(row=>holdingRemovalKey(row)===removal.key)}>Remove from current holdings</button>
-            {removalNotice && <p role="status">{removalNotice}</p>}
           </form>
         </details>
         <details className={styles.changesEditor}>

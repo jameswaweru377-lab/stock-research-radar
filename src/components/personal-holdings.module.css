@@ -120,3 +120,37 @@
 .quoteInfo { font-size:.8rem; color:var(--sub); }
 .quoteInfo summary { cursor:pointer; width:fit-content; }
 .quoteInfo p { margin:.4rem 0 0; }
+
+/* Menus use the top layer so the scrollable account table cannot clip them. */
+.groups .table .actionsCell { width:1%; padding-inline:.12rem; }
+.rowAction {
+  display:inline-grid; place-items:center; width:2rem; height:2rem; padding:0;
+  border:0; border-radius:6px; color:var(--ink); background:transparent; cursor:pointer;
+}
+.rowAction:hover,.rowMenu button:hover { background:var(--surface); }
+.rowAction:focus-visible,.rowMenu button:focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
+.rowMenu {
+  position:fixed; inset:0; margin:auto; padding:.25rem; border:1px solid var(--line);
+  border-radius:10px; color:var(--ink); background:var(--panel); box-shadow:0 8px 24px #0005;
+}
+.rowMenu button {
+  padding:.55rem .7rem; border:0; border-radius:6px; background:transparent;
+  color:inherit; font:inherit; cursor:pointer;
+}
+@supports (anchor-name:--holding-menu) and (position-area:bottom) {
+  .rowAction { anchor-name:var(--holding-menu-anchor); }
+  .rowMenu {
+    position-anchor:var(--holding-menu-anchor); inset:auto; margin:.25rem 0;
+    position-area:block-end span-inline-start; position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline,--holding-menu-center;
+  }
+  @position-try --holding-menu-center { position-area:none; inset:0; margin:auto; }
+}
+.removalStatus:empty { display:none; }
+.removalDialog {
+  box-sizing:border-box; width:min(27rem,calc(100% - 2rem)); padding:1.25rem; border:1px solid var(--line);
+  border-radius:14px; background:var(--panel); color:var(--ink);
+}
+.removalDialog::backdrop { background:#0008; }
+.removalDialog h2 { font-size:1.15rem; margin:0 0 .65rem; }
+.removalDialog p { margin:0; color:var(--sub); }
+.removalButtons { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:.5rem; margin-top:1rem; }
