@@ -49,3 +49,11 @@ earlier files. Frozen backtests do not pass split records and are unchanged; the
 re-checked with this correction. The 2027 forward confirmation is pinned to commit `da75e65` and is unaffected
 by this change, which means its Ranked list can differ from the site's. The $5 and dollar-volume gates still
 use adjusted bars, as the v2 rule was tested.
+
+## Month-end freshness and missing exits (audit 21 Dec 2026)
+
+In the live build a stock is eligible only if its month-end bar is from SPY's last session of that month (a
+shortened session counts). A forward-check return needs the next month's expected session; otherwise it is
+unresolved (a data gap, halt and delisting cannot be told apart from bars) and leaves the averages, never 0%.
+No verified delisting source is wired in, so none is exited at a last price. Unresolved and stale counts are
+published per month. Frozen backtests keep their original rule; their published results were made with it.

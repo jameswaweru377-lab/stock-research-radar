@@ -131,16 +131,31 @@ def score_v2(stocks):
     return out
 
 
-def month_rows(m, by_symbol, adj, raw, fundamentals, industry, day, *, missing_exits=None, splits=None):
-    """Eligible stocks (all, for the universe average) and the ranked ones with their parts."""
+def month_rows(m, by_symbol, adj, raw, fundamentals, industry, day, *, missing_exits=None, splits=None,
+               sessions=None, delisted=frozenset(), coverage=None):
+    """Eligible stocks (all, for the universe average) and the ranked ones with their parts.
+
+    sessions ({month: expected last session}) turns on the corrected price rule: the month-end price must be from
+    that session, and a return needs next month's session price (or a verified delisting's last price), else None.
+    coverage, if given, collects the symbols excluded as stale and those with unresolved returns."""
+    stale, unresolved = [], []
     nxt = p3.next_month(m)
     eligible, gated = {}, {}
     for symbol, r in by_symbol.items():
         p, pr = adj.get(symbol, {}), raw.get(symbol, {})
         now, later = p.get(m), p.get(nxt)
-        if not now or now[0] < day[:8] + "20" or now[1] < p3.MIN_PRICE or now[2] < p3.MIN_DOLLARS:
+        if not now or now[1] < p3.MIN_PRICE or now[2] < p3.MIN_DOLLARS:
             continue
-        ret = (later[1] if later else now[1]) / now[1] - 1
+        if now[0] < day[:8] + "20" if sessions is None else now[0] != day:
+            stale.append(symbol)
+            continue
+        if sessions is None:
+            ret = (later[1] if later else now[1]) / now[1] - 1
+        elif later and (later[0] == sessions.get(nxt) or symbol in delisted):
+            ret = later[1] / now[1] - 1
+        else:  # a data gap, halt or unverified delisting: unknown, not 0%
+            ret = None
+            unresolved.append(symbol)
         eligible[symbol] = ret
         if later is None and missing_exits is not None:
             missing_exits.add(symbol)
@@ -159,6 +174,8 @@ def month_rows(m, by_symbol, adj, raw, fundamentals, industry, day, *, missing_e
         gated[symbol] = {"industry": industry[r["cik"]][1], "ret": ret, "cap": cap, "parts": {
             "profitability": v["op_prof"], "growth": v["rev_growth"], "value": value if value is not None and value <= 0.5 else None,
             "trend": a[1] / b[1] - 1 if a and b and b[1] > 0 else None, "shares": share_growth}}
+    if coverage is not None:
+        coverage.update(stale=sorted(stale), unresolved=sorted(unresolved))
     return eligible, gated
 
 
@@ -166,19 +183,24 @@ def evaluate_month(eligible, gated):
     scored = score_v2(gated)
     if len(scored) < p3.MIN_STOCKS:
         return None
-    syms = sorted(scored)
+    # Unresolved returns (None) leave every average and correlation; ranks still use every qualifying stock.
+    syms = [s for s in sorted(scored) if gated[s]["ret"] is not None]
+    if len(syms) < p3.MIN_STOCKS:
+        return None
     ret = [gated[s]["ret"] for s in syms]
-    order = sorted(syms, key=lambda s: scored[s][0], reverse=True)
+    order = sorted(scored, key=lambda s: (-scored[s][0], s))
     k = max(1, len(order) // 10)
-    universe = mean(list(eligible.values()))
+    # A wholly unresolved top group gives None; period() leaves that month out of the figure.
+    held = lambda count: [gated[s]["ret"] for s in order[:count] if gated[s]["ret"] is not None]
+    universe = mean([r for r in eligible.values() if r is not None])
     parts = {}
     for p in PARTS:
         pairs = [(scored[s][1][p], gated[s]["ret"]) for s in syms if p in scored[s][1]]
         parts[p] = spearman([a for a, _ in pairs], [b for _, b in pairs]) if len(pairs) >= p3.MIN_STOCKS else None
-    return {"ranked": len(syms), "eligible": len(eligible), "ic": spearman([scored[s][0] for s in syms], ret),
-            "top10_vs_universe": mean([gated[s]["ret"] for s in order[:k]]) - universe,
-            "top20_vs_universe": mean([gated[s]["ret"] for s in order[:20]]) - universe,
-            "top20": mean([gated[s]["ret"] for s in order[:20]]), "universe": universe, "parts": parts,
+    return {"ranked": len(scored), "unresolved": len(scored) - len(syms), "eligible": len(eligible), "ic": spearman([scored[s][0] for s in syms], ret),
+            "top10_vs_universe": mean(held(k)) - universe if held(k) else None,
+            "top20_vs_universe": mean(held(20)) - universe if held(20) else None,
+            "top20": mean(held(20)) if held(20) else None, "universe": universe, "parts": parts,
             "top20_symbols": order[:20]}
 
 
