@@ -3,6 +3,7 @@ import {useChartStoredPreferences} from "./use-chart-stored-preferences";
 import {useRadarChartSeries} from "./use-radar-chart-series";
 import {ChartReplayControls,useChartReplayTimer,type Replay} from "./chart-replay";
 import {chartDrawingNode} from "./chart-drawing-layer";
+import {ChartPriceSeries,ChartMomentumPane,ChartVolumePane,ChartIndicatorPanes,compactCount,linePath} from "./chart-plot-layers";
 import { TerminalDropdown } from "./terminal-dropdown";
 import { ChartIndicatorDialog } from "./chart-indicator-dialog";
 import { ChartDailyRisk } from "./chart-daily-risk";
@@ -17,7 +18,7 @@ import {ChartPaperLedger} from "./chart-paper-ledger";
 import {calmChartDomain,type Bounds} from "../lib/market/calm-chart-domain";
 import {useEffect,useId,useMemo,useRef,useState} from "react";
 import type {PointerEvent as ReactPointerEvent,ReactNode,CSSProperties} from "react";
-import {extendedBar,sessionBands,sessionLineRuns,stockBarDate} from "../lib/market/stock-chart-session";
+import {extendedBar,sessionBands,stockBarDate} from "../lib/market/stock-chart-session";
 import type {SplitEvent} from "../lib/market/split-history";
 import {barDay,placeSplits,SplitTags} from "./split-notes";
 import {mapDate,currentLevels,visibleMapLevels} from "../lib/market/chart-map";
@@ -37,7 +38,7 @@ import {validHtfChoice} from "../lib/market/htf-sweep-cisd";
 import {HtfCisdMarks,HtfCisdDashboard,HtfCandlePanel} from "./htf-cisd-overlay";
 import {marketSessionState} from "../lib/studio/market-session";
 import {useTallScreen} from "./use-tall-screen";
-import {momentumKind,momentumKinds,priceTicks,readableRange,stepPath,volumeTop} from "../lib/market/chart-steps";
+import {momentumKinds,priceTicks,readableRange} from "../lib/market/chart-steps";
 
 const patternCode:Record<string,string>={"Doji":"D","Hammer":"H","Shooting Star":"SS","Bullish Engulfing":"BE","Bearish Engulfing":"BE","Morning Star":"MS","Evening Star":"ES"};
 const modes=[["candles","Candles"],["bars","OHLC bars"],["line","Line"],["area","Area"],["heikin","Heikin-Ashi"]] as const;
@@ -50,14 +51,12 @@ type Indicator=typeof indicators[number][0]|typeof dailyRiskStudies[number];
 const retired:readonly string[]=["smc","hunt","patterns","htfcisd"];
 /** Candle width in pixels, from the buttons under a tall chart. */
 const candleSizes=[[17,"Wide candles"],[24,"Wider candles"],[38,"Widest candles"]] as const;
-const compactCount=(n:number)=>new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:1,minimumFractionDigits:0}).format(n);
 type Tool="crosshair"|DrawingKind;
 type Axis="linear"|"log"|"percent";
 type Zone="Africa/Nairobi"|"UTC"|"America/New_York";
 const toolWords:Record<Tool,string>={crosshair:"Cross",trend:"Line",horizontal:"Level",vertical:"Marker",rectangle:"Zone",measure:"Measure",fib:"Fib",text:"Text"};
 const toolNames:Record<Tool,string>={crosshair:"Pan / crosshair",trend:"Trend line",horizontal:"Horizontal level",vertical:"Vertical marker",rectangle:"Price zone",measure:"Measure",fib:"Fibonacci",text:"Text annotation"};
 const vol=(n:number)=>n.toLocaleString("en-US",{maximumFractionDigits:8});
-const linePath=(values:Value[],start:number,end:number,x:(i:number)=>number,y:(v:number)=>number)=>{let drawing=false;return values.slice(start,end).map((v,i)=>{if(v===null){drawing=false;return "";}const point=(drawing?"L":"M")+x(i)+" "+y(v);drawing=true;return point;}).join(" ");};
 
 const endOf=(bar:ChartBar)=>bar.through??bar.timestamp;
 /** The whole loaded chart in miniature, with a window around the candles on screen. */
@@ -274,11 +273,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const indexAt=(px:number)=>Math.floor((px-left)/step)-view.leadingBlank;
  const candleWidth=Math.min(stairs?52:18,Math.max(1,step*(stairs?.8:.9)));
  const late=(bar:ChartBar)=>partialFrom!==undefined&&!replay&&Date.parse(bar.timestamp)>=partialFrom;
- const maxVol=stairs?volumeTop(visible.map(b=>b.volume)):Math.max(1e-12,...visible.map(b=>b.volume)),volumeHeight=Math.max(1,stairs?volumePane-(tall?68:30):volumeBottom-priceBottom-20);
  const lateAt=visible.findIndex(late);
- const histogram=studies.macd.histogram,stepValues=steps?visible.map((_,i)=>histogram[studyStart+i]??null):[];
- const stepHigh=Math.max(0,...stepValues.map(v=>v??0)),stepLow=Math.min(0,...stepValues.map(v=>v??0)),stepsTop=tall?52:26,stepsRoom=stepsHeight-stepsTop-(tall?12:6);
- const stepUnit=stepsRoom/(stepHigh-stepLow||1),stepFloor=stepsTop+stepHigh*stepUnit;
  // The newest minute is still forming and has no finished momentum yet, so the words describe the last finished step.
  const extreme=(up:boolean)=>visible.reduce((best,bar,i)=>(up?bar.high>visible[best].high:bar.low<visible[best].low)?i:best,0);
  const ticks=Math.max(2,Math.floor((right-left)/120));
@@ -307,9 +302,6 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const pointX=(p:ChartPoint)=>{const stamp=Date.parse(p.timestamp);if(stamp<Date.parse(source[0]?.timestamp??""))return x(-1-view.start);let i=source.findIndex(b=>Date.parse(b.timestamp)>=stamp);if(i<0)i=source.length;return x(i-view.start);};
  const drawingNode=(d:Drawing,key:number|string)=>chartDrawingNode(d,key,{pointX,y,left,right,top,priceBottom});
  const rsiTop=volumeBottom,macdTop=volumeBottom+(rsiOn?rsiHeight:0);
- const ry=(n:number)=>rsiTop+17+(100-n)/100*(rsiHeight-23);
- const macdValues=[...studies.macd.line.slice(studyStart,studyEnd),...studies.macd.signal.slice(studyStart,studyEnd),...studies.macd.histogram.slice(studyStart,studyEnd)].filter((v):v is number=>v!==null);
- const macdMax=Math.max(.0000001,...macdValues.map(Math.abs)),my=(v:number)=>macdTop+macdHeight/2-v/macdMax*(macdHeight/2-18);
  const plotRefId=id+"price";
 
  const styleCommands=<>
@@ -440,14 +432,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
       {!stairs&&<path className="radar-chart-boundary" d={`M${right} 0 V${finalBottom+5} H${left}`}/>}
       {volumeVisible&&!stairs&&<><line className="radar-chart-boundary" x1={left} x2={right} y1={priceBottom+5} y2={priceBottom+5}/><text x={left+4} y={priceBottom+19} className="radar-chart-axis">{volumeLabel}</text></>}
       <g clipPath={`url(#${plotRefId})`}>
-      {visual.map((b,i)=><g key={b.timestamp+(fastInterval?":"+i:"")} data-session={extended(b)?"extended":undefined}>
-       {(mode==="candles"||mode==="heikin")&&<><line x1={x(i)} x2={x(i)} y1={y(b.high)} y2={y(b.low)} stroke={tone(b)} strokeWidth={stairs?Math.max(1,Math.min(8,candleWidth/5)):undefined} strokeLinecap={stairs?"round":undefined}/><rect x={x(i)-candleWidth/2} y={Math.min(y(b.open),y(b.close))} width={candleWidth} height={Math.max(stairs?2:1,Math.abs(y(b.open)-y(b.close)))} fill={tone(b)} rx={stairs?Math.min(5,candleWidth/4,Math.abs(y(b.open)-y(b.close))/2):".5"}/></>}
-       {mode==="bars"&&<path d={`M${x(i)} ${y(b.high)} V${y(b.low)} M${x(i)-candleWidth/2} ${y(b.open)} H${x(i)} M${x(i)} ${y(b.close)} H${x(i)+candleWidth/2}`} stroke={tone(b)} fill="none"/>}
-      </g>)}
-      {(mode==="line"||mode==="area")&&sessionLineRuns(visible,extended).map(run=>{
-       const points=visible.slice(run.start,run.end).map((b,i)=>x(i+run.start)+","+y(b.close)).join(" "),color=run.extended?"#8793a4":"var(--chart-line)";
-       return <g key={run.start} data-session={run.extended?"extended":undefined}>{mode==="area"&&run.end-run.start>1&&<polygon points={x(run.start)+","+priceBottom+" "+points+" "+x(run.end-1)+","+priceBottom} fill={run.extended?"#8793a4":`url(#${id+"area"})`} opacity={run.extended?.14:1}/>}<polyline points={points} fill="none" stroke={color} strokeWidth="2"/>{run.end-run.start===1&&<circle cx={x(run.start)} cy={y(visible[run.start].close)} r="3" fill={color}/>}</g>;
-      })}
+      <ChartPriceSeries visual={visual} visible={visible} mode={mode} fastInterval={fastInterval} extended={extended} tone={tone} x={x} y={y} stairs={stairs} candleWidth={candleWidth} priceBottom={priceBottom} id={id}/>
       {mapEnabled&&vwapOn&&vwap&&<path d={linePath(visible.map(b=>vwap.values.get(Date.parse(endOf(b)))??null),0,visible.length,x,y)} fill="none" stroke="#ffbe0b" strokeWidth={tall?3.5:2} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none"/>}
       {plottedLevels.map(level=><line key={level.label} x1={left} x2={right} y1={y(level.price)} y2={y(level.price)} stroke="#94a3b8" strokeWidth="1" strokeDasharray="4 5" opacity=".65" pointerEvents="none"/>)}
       {overlaySeries.map(s=><path key={s.label} d={linePath(s.values,studyStart,studyEnd,x,y)} fill="none" stroke={s.color} strokeWidth="1.4" strokeDasharray={s.dash}/>)}
@@ -460,16 +445,9 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
       {plottedEvents.map((event,i)=>{const px=x(visible.findIndex(bar=>bar.timestamp===event.timestamp)),py=y(event.level),color=event.direction==="bullish"?"#16a36a":event.direction==="bearish"?"#dc5360":"#94a3b8",labelY=Math.max(top+14,Math.min(priceBottom-8,py-10-i*16)),labelX=Math.max(left+4,Math.min(right-4,px)),anchor=px>right-140?"end":"start";return <g key={event.kind+":"+event.index+":"+i}><title>{event.kind} context: {event.detail} {chartGlossaryExplanation(event.kind)}</title>{structureKinds.includes(event.kind)&&<line x1={px} x2={right} y1={py} y2={py} stroke={color} strokeDasharray="5 4" opacity=".8"/>}<circle cx={px} cy={py} r="3" fill={color}/><line x1={px} y1={py} x2={labelX} y2={labelY} stroke={color}/><text x={labelX} y={labelY} fontSize="11" textAnchor={anchor} fill={color} stroke="var(--chart-bg)" strokeWidth="3" paintOrder="stroke">{event.kind} · context</text></g>;})}
       {showDrawings&&!replay&&drawings.map(drawingNode)}{draft&&drawingNode(draft,"draft")}
       </g>
-      {steps&&<g data-pane="momentum"><rect x="0" y="0" width={width} height={stepsHeight} rx={tall?28:14} fill="var(--chart-pane)"/>
-       {stepValues.map((v,i)=>{const rawIndex=studyIndices[studyStart+i]??-1,kind=rawIndex<0?null:momentumKind(rawStudies.macd.histogram,rawIndex);if(v===null||kind===null)return null;const w=Math.max(1,step-Math.min(2,step*.2)),sx=x(i)-w/2,edge=stepFloor-v*stepUnit,outer=Math.abs(edge-stepFloor)<3?stepFloor+(v<0?3:-3):edge,color=momentumKinds[kind][2],tread=tall?7:4;return <g key={visible[i].timestamp+":"+i} data-momentum={kind}><path d={stepPath(sx,w,outer,stepFloor)} fill={color} fillOpacity=".5"/><rect x={sx} y={v>=0?Math.min(outer,stepFloor-tread):Math.max(outer-tread,stepFloor)} width={w} height={tread} rx={Math.min(tread,w)/2} fill={color}/></g>;})}
-       <line x1={left} x2={right} y1={stepFloor} y2={stepFloor} stroke="var(--chart-axis-color)" strokeWidth={tall?2:1}/>{stepValues.every(v=>v===null)&&<text x={width/2} y={stepsHeight/2+10} textAnchor="middle" className="radar-chart-axis">Momentum needs 34 finished candles</text>}</g>}
-      {volumePane>0&&<g data-pane="volume"><rect x="0" y={priceBottom+(tall?10:4)} width={width} height={height-priceBottom-(tall?10:4)} rx={tall?28:14} fill="var(--chart-pane)" opacity={rsiOn||macdOn?0:1}/>
-       <defs><pattern id={id+"late"} width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="9" fill="var(--chart-axis-color)" fillOpacity=".35"/></pattern></defs>
-       {lateAt>=0&&<rect x={x(lateAt)-step/2} y={volumeBottom-volumeHeight} width={Math.max(0,x(visible.length-1)+step/2-(x(lateAt)-step/2))} height={volumeHeight} rx="10" fill={`url(#${id+"late"})`}><title>Share counts here are still partial. The full count arrives about 15 minutes later.</title></rect>}
-       {visible.map((b,i)=>{const w=Math.max(1,step-Math.min(2,step*.2)),sx=x(i)-w/2,tread=tall?7:3,h=b.volume>0?Math.max(tread,Math.min(1,b.volume/maxVol)*volumeHeight):0;return h?<g key={b.timestamp+":"+i}><path d={stepPath(sx,w,volumeBottom-h,volumeBottom)} fill={tone(b)} fillOpacity=".5"/><rect x={sx} y={volumeBottom-h} width={w} height={tread} rx={Math.min(tread,w)/2} fill={tone(b)}/>{b.volume>maxVol&&(tall||x(i)>340)&&<text x={Math.max(left+24,Math.min(right-24,x(i)))} y={volumeBottom-volumeHeight-6} textAnchor="middle" className="radar-chart-axis" fontWeight="700">{compactCount(b.volume)}</text>}</g>:null;})}</g>}
-      {!stairs&&volumeVisible&&visible.map((b,i)=><rect key={b.timestamp+(fastInterval?":"+i:"")} x={x(i)-candleWidth/2} y={volumeBottom-b.volume/maxVol*volumeHeight} width={candleWidth} height={b.volume/maxVol*volumeHeight} fill={tone(b)} opacity=".40"/>)}
-      {rsiOn&&<g><line className="radar-chart-boundary" x1={left} x2={right} y1={rsiTop} y2={rsiTop}/><text x={left+4} y={rsiTop+13} className="radar-chart-axis" tabIndex={0}><title>{chartGlossaryExplanation("RSI")}</title>RSI 14</text>{[30,50,70].map(n=><g key={n}><line className="radar-chart-grid radar-grid-horizontal" x1={left} x2={right} y1={ry(n)} y2={ry(n)} strokeDasharray="3 3"/><text x={right+8} y={ry(n)+4} className="radar-chart-axis">{n}</text></g>)}<path d={linePath(studies.rsi,studyStart,studyEnd,x,ry)} fill="none" stroke="#34c77d" strokeWidth="1.5"/></g>}
-      {macdOn&&<g><line className="radar-chart-boundary" x1={left} x2={right} y1={macdTop} y2={macdTop}/><text x={left+4} y={macdTop+13} className="radar-chart-axis" tabIndex={0}><title>{chartGlossaryExplanation("MACD")}</title>MACD 12, 26, 9</text><line x1={left} x2={right} y1={my(0)} y2={my(0)} className="radar-chart-grid radar-grid-horizontal"/><text x={right+8} y={my(0)+4} className="radar-chart-axis">0</text>{studies.macd.histogram.slice(studyStart,studyEnd).map((v,i)=>v===null?null:<rect key={i} x={x(i)-candleWidth/2} y={Math.min(my(v),my(0))} width={candleWidth} height={Math.max(1,Math.abs(my(v)-my(0)))} fill={v>=0?up:down} opacity=".7"/>)}<path d={linePath(studies.macd.line,studyStart,studyEnd,x,my)} stroke="#60a5fa" fill="none"/><path d={linePath(studies.macd.signal,studyStart,studyEnd,x,my)} stroke="#f59e0b" fill="none"/></g>}
+      {steps&&<ChartMomentumPane visible={visible} histogram={studies.macd.histogram} rawHistogram={rawStudies.macd.histogram} studyIndices={studyIndices} studyStart={studyStart} tall={tall} stepsHeight={stepsHeight} width={width} left={left} right={right} step={step} x={x}/>}
+      <ChartVolumePane visible={visible} stairs={stairs} volumeVisible={volumeVisible} volumePane={volumePane} priceBottom={priceBottom} volumeBottom={volumeBottom} lateAt={lateAt} tall={tall} width={width} height={height} left={left} right={right} rsiOn={rsiOn} macdOn={macdOn} id={id} step={step} candleWidth={candleWidth} fastInterval={fastInterval} x={x} tone={tone}/>
+      <ChartIndicatorPanes studies={studies} studyStart={studyStart} studyEnd={studyEnd} rsiOn={rsiOn} macdOn={macdOn} rsiTop={rsiTop} macdTop={macdTop} rsiHeight={rsiHeight} macdHeight={macdHeight} left={left} right={right} candleWidth={candleWidth} up={up} down={down} x={x}/>
       {tall&&visible.length>2&&mode==="candles"&&[true,false].map(up=>{const at=extreme(up),value=up?visible[at].high:visible[at].low,label=(up?"High ":"Low ")+axisLabel(value),w=label.length*8.4+26,px=Math.max(left,Math.min(right-w,x(at)-w/2)),edge=Math.max(top+34,Math.min(priceBottom-34,y(value))),py=up?edge-40:edge+10;return <g key={label} pointerEvents="none"><rect x={px} y={py} width={w} height="30" rx="15" fill={momentumKinds[up?0:2][2]}/><text x={px+w/2} y={py+20} textAnchor="middle" fontSize="15" fontWeight="700" fill="#13202b">{label}</text></g>;})}
       {tall&&visualLast&&inPricePane(visualLast.close)&&<g pointerEvents="none"><line x1={Math.min(right,x(visible.length-1)+candleWidth/2+4)} x2={right} y1={y(visualLast.close)} y2={y(visualLast.close)} stroke={tone(visualLast)} strokeWidth="3" strokeDasharray="1 9" strokeLinecap="round"/><rect x={right+4} y={y(visualLast.close)-(countdown?28:20)} width={width-right-4} height={countdown?56:40} rx="18" fill={tone(visualLast)}/><text x={(right+4+width)/2} y={y(visualLast.close)+(countdown?-2:7)} textAnchor="middle" fontSize={Math.min(19,(width-right-20)/axisLabel(visualLast.close).length*1.7)} fontWeight="700" fill={isLightColor(tone(visualLast))?"#10141c":"#fff"}>{axisLabel(visualLast.close)}</text>{countdown&&<text x={(right+4+width)/2} y={y(visualLast.close)+17} textAnchor="middle" fontSize="14" fontWeight="600" fill={isLightColor(tone(visualLast))?"#10141c":"#fff"}>next {countdown}</text>}</g>}
       {!tall&&visualLast&&inPricePane(visualLast.close)&&<><line x1={left} x2={right} y1={y(visualLast.close)} y2={y(visualLast.close)} stroke={tone(visualLast)} strokeDasharray="4 4" opacity=".8"/><rect x={right+2} y={y(visualLast.close)-10} width={width-right-4} height={countdown?34:21} rx="2" fill={tone(visualLast)}/><text x={right+7} y={y(visualLast.close)+4} fontSize="11" fontWeight="650" fill={isLightColor(tone(visualLast))?"#10141c":"#fff"}>{axisLabel(visualLast.close)}</text>{countdown&&<text x={right+7} y={y(visualLast.close)+17} fontSize="10" fill={isLightColor(tone(visualLast))?"#10141c":"#fff"}>{countdown}</text>}</>}
