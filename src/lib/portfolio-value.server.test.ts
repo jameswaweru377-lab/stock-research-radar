@@ -115,3 +115,9 @@ it("keeps the plain loss reason when saved earnings were not positive and the la
  const recovered=await enrichSnowflakeValue(losing,async()=>annual,noActions);
  expect(recovered.issuers.C1.value).toBe(50);
 });
+
+it("keeps every Value filing check within one split-data batch of twelve symbols",async()=>{
+ const {maxValueFilingPeers}=await import("./portfolio-snowflake");
+ // Two focal holdings per load, each with its peers, all checked in one corporate-actions request.
+ expect(2*(1+maxValueFilingPeers)).toBeLessThanOrEqual(12);
+});
