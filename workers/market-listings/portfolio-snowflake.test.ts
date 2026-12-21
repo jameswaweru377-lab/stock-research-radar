@@ -56,3 +56,12 @@ it("exports a bounded fallback group only for verified unscored peers on the sam
  const wrong={...thin,byTicker:{...thin.byTicker,X4:facts(rows[1].cik)}};
  expect(buildPortfolioEvidence(meta,[rows[0]],sectors,wrong,now).valueCandidates).toBeUndefined();
 });
+
+it("allows an independently verified annual filing when a peer has no weekly frame",()=>{
+ const byTicker:SecFundamentalsFile['byTicker']={...file.byTicker,X1:{...facts(rows[0].cik),dilutedShares:null}};
+ delete byTicker.X4;
+ const run=(f:SecFundamentalsFile)=>buildPortfolioEvidence(meta,[rows[0]],sectors,f,now);
+ expect(run({...file,byTicker}).valueCandidates?.X1.peers.map(p=>p.symbol)).toEqual(["X2","X3","X4"]);
+ expect(run({...file,byTicker,checks:{X4:{verdict:"likely-error",reasons:["fixture"]}}}).valueCandidates).toBeUndefined();
+ expect(run({...file,byTicker:{...byTicker,X4:{...facts(rows[3].cik),otherClass:true}}}).valueCandidates).toBeUndefined();
+});
