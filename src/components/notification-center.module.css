@@ -163,3 +163,78 @@
   .menuWrap { margin-inline-start: auto; }
   .editorialActions { margin-inline-start: 0; }
 }
+
+/* The yellow cover remains independent; the inbox shares Radar's dashboard surfaces. */
+.inbox { padding: 0; container-type: inline-size; }
+.inboxHead {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
+  gap: .75rem 1.25rem; padding: .85rem 0 .95rem; border-bottom: 1px solid var(--line);
+}
+.inboxHead h2 {
+  color: var(--ink); font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.65rem, 1.3rem + 1.4vw, 2.5rem); font-weight: 700;
+  line-height: 1.08; letter-spacing: -.045em;
+}
+.inboxKicker { color: var(--sub); font-size: .7rem; font-weight: 760; letter-spacing: .14em; text-transform: uppercase; margin-bottom: .25rem; }
+.inboxHead .filters {
+  gap: .14rem; margin: 0; padding: .22rem; border: 1px solid var(--line);
+  border-radius: .85rem; background: var(--surface);
+}
+.inboxHead .filter { border-radius: .65rem; padding-inline: .65rem; min-height: 2.5rem; }
+.inboxHead .filter[aria-pressed="true"] {
+  color: var(--ink); background: var(--panel); box-shadow: inset 0 -2px var(--accent);
+}
+.inbox .notices { gap: .85rem; margin: 1rem 0 0; grid-template-columns: minmax(0, 1fr); }
+.inbox .notices li {
+  --card-tone: var(--accent);
+  padding: clamp(.9rem, 2.5cqw, 1.35rem); border-radius: 1rem; border: 1px solid var(--line);
+  background: var(--panel); opacity: 1; box-shadow: none;
+}
+.inbox .notices li[data-read="false"] {
+  border-inline-start: 3px solid color-mix(in srgb, var(--card-tone) 65%, var(--line));
+}
+.inbox .notices li:has([data-layout="session"]) { --card-tone: var(--gold-ink); }
+.inbox .notices li:has([data-move-tone="up"]) { --card-tone: var(--green); }
+.inbox .notices li:has([data-move-tone="down"]) { --card-tone: var(--terracotta); }
+.inbox .notices li[data-card-role="lead"] {
+  background: linear-gradient(125deg, color-mix(in srgb, var(--card-tone) 10%, var(--panel)), var(--panel) 66%);
+}
+.inbox .noticeBody { display: flex; flex-direction: column; gap: .62rem; min-height: 100%; }
+.inbox .noticeMeta { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr) auto; gap: .12rem .5rem; }
+.inbox .noticeMeta time { margin: 0; grid-column: 3; justify-self: end; text-align: end; }
+.inbox .menuWrap { margin: 0; grid-column: 4; }
+.inbox .noticeType { justify-self: start; }
+.inbox .unread { font-size: .73rem; }
+.inbox .editorial h3 { margin: 0; font-size: clamp(1.28rem, 2.8cqw, 2.05rem); letter-spacing: -.045em; }
+.inbox .editorial[data-layout="recap"] h3 { font-family: Georgia, 'Times New Roman', serif; font-weight: 700; }
+.inbox .evidenceStatus { align-self: flex-start; }
+.inbox .editorialFooter { margin: auto 0 0; padding-top: .75rem; }
+.inbox .editorialActions :global(.d-btn) { padding-inline: .85rem; }
+.inbox .recapRow { grid-template-columns: minmax(0, 1fr); gap: .3rem; }
+.inbox .recapRow dd { gap: .32rem .7rem; }
+.inbox .recapMove {
+  grid-template-columns: minmax(3.2rem, 1fr) 4.3rem minmax(1.5rem, 1.5fr);
+  column-gap: .5rem;
+}
+.inbox .recapMove [data-direction] { text-align: end; }
+.inbox .empty { margin-top: 1rem; border: 1px dashed var(--line); background: var(--panel); }
+.inboxPages { display: flex; gap: .5rem; margin-block-start: 1rem; }
+.researchArchive { padding: .8rem 1rem; border: 1px solid var(--line); border-radius: .9rem; background: var(--panel); }
+.researchArchive summary { cursor: pointer; color: var(--ink); font-weight: 690; padding-block: .25rem; }
+.researchArchive[open] summary { margin-bottom: .75rem; }
+@container (min-width: 44rem) {
+  .inbox .notices { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .inbox .notices li { grid-column: span 6; }
+  .inbox .notices li[data-card-role="lead"] { grid-column: span 7; }
+  .inbox .notices li[data-card-role="companion"] { grid-column: span 5; }
+  .inbox .notices li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .inbox .notices li[data-card-role="lead"] .recapRow dd { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@container (max-width: 25rem) {
+  .inboxHead .filters { width: 100%; }
+  .inbox .noticeMeta { grid-template-columns: minmax(0,1fr) auto auto; }
+  .inbox .noticeMeta time { grid-column: 1 / 3; justify-self: start; text-align: start; }
+  .inbox .menuWrap { grid-column: 3; grid-row: 1 / 3; }
+  .inbox .editorialFooter { align-items: flex-start; }
+  .inbox .editorialActions { margin-inline-start: 0; }
+}

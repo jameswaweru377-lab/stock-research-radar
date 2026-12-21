@@ -119,18 +119,24 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
 
       {settings&&<><ServerAlertSettings/><NotificationDeliverySettings/></>}
       {!settings ? <>
-        <section className={styles.inbox + " panel"} aria-label="Notifications">
-          <div className={styles.filters} role="group" aria-label="Filter notifications">
-            {([["all", "All"], ["alerts", "Market alerts"], ["prices", "Price alerts"], ["reports", "Reports"], ["research", "Research changes"]] as const).map(([kind, label]) => (
-              <button type="button" key={kind} aria-pressed={filter === kind} onClick={() => setFilter(kind)} className={styles.filter}>{label}</button>
-            ))}
-          </div>
+        <section className={styles.inbox} aria-labelledby="notification-inbox-title">
+          <header className={styles.inboxHead}>
+            <div>
+              <p className={styles.inboxKicker}>Activity feed</p>
+              <h2 id="notification-inbox-title">Alert inbox</h2>
+            </div>
+            <div className={styles.filters} role="group" aria-label="Filter notifications">
+              {([["all", "All"], ["alerts", "Market alerts"], ["prices", "Price alerts"], ["reports", "Reports"], ["research", "Research changes"]] as const).map(([kind, label]) => (
+                <button type="button" key={kind} aria-pressed={filter === kind} onClick={() => setFilter(kind)} className={styles.filter}>{label}</button>
+              ))}
+            </div>
+          </header>
           {filter === "prices" ? <ChartPriceAlertList embedded/> : filter === "research" ? <ResearchAlerts mode="history"/> : items.length ? (
             <ul className={styles.notices}>
-              {items.map(item => {
+              {items.map((item, index) => {
                 const headline=item.layout==="stock"?stockMoveHeadline(item.title,item.symbol):null;
                 const researchChange=item.layout==="event"&&/\bresearch status changed\b/i.test(item.title);
-                return <li key={item.id} data-read={!item.unread} data-severity={item.tone === "error" ? "critical" : item.tone === "stale" ? "attention" : "info"}>
+                return <li key={item.id} data-card-role={index === 0 ? "lead" : index === 1 ? "companion" : "standard"} data-read={!item.unread} data-severity={item.tone === "error" ? "critical" : item.tone === "stale" ? "attention" : "info"}>
                   <div data-layout={item.layout} data-move-tone={headline?.direction} className={item.layout ? styles.noticeBody + " " + styles.editorial : styles.noticeBody}>
                     <div className={styles.noticeMeta}>
                       {item.layout === "stock" || item.layout === "recap" || item.layout === "session"
@@ -181,9 +187,12 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
               <p className="muted">Alerts about your watchlist, big movers and upcoming events will show up here.</p>
             </div>
           )}
-          {filter !== "prices" && filter !== "research" && filter !== "reports" && server?.rows.length === 25 && <div className="flex gap-2 pt-3"><button className="control" type="button" onClick={() => setPage(p => p + 1)}>Older</button>{page > 0 && <button className="control" type="button" onClick={() => setPage(p => p - 1)}>Newer</button>}</div>}
+          {filter !== "prices" && filter !== "research" && filter !== "reports" && server?.rows.length === 25 && <nav className={styles.inboxPages} aria-label="Notification pages"><button className="control" type="button" onClick={() => setPage(p => p + 1)}>Older</button>{page > 0 && <button className="control" type="button" onClick={() => setPage(p => p - 1)}>Newer</button>}</nav>}
           </section>
-          {filter === "all" && <ResearchAlerts mode="history" hideEmpty/>}
+          {filter === "all" && <details className={styles.researchArchive}>
+            <summary>Browse research changes</summary>
+            <ResearchAlerts mode="history" hideEmpty/>
+          </details>}
           </> : <>
           <details className={styles.statusNotes}><summary>Notice sources &amp; status</summary>
             <p><strong>Paper risk:</strong> {riskStatus === "off" ? "Disabled." : riskStatus === "ready" ? riskCount ? "Active local simulation conditions are shown above. Marking one read does not change the underlying risk gate." : "No current configured paper-risk conditions were triggered in the latest validated hypothetical ledger." : riskStatus === "empty" ? "No browser-local paper ledger exists." : "The local ledger cannot be validated; no risk assessment or simulated alert is created."}</p>
