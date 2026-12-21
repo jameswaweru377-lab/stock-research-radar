@@ -42,13 +42,14 @@ export async function runStep(bucket:ArchiveBucket,fetchBars:(start:string)=>Pro
   await put(bucket,STATE,fresh);
   return {status:"launched" as const,startDate:fresh.startDate};
  }
- const oldest=FORWARD_SYMBOLS.map(s=>state.bars[s].at(-1)![0]).sort()[0],before=JSON.stringify(state.paused);
+ const oldest=FORWARD_SYMBOLS.map(s=>state.bars[s].at(-1)![0]).sort()[0],before=JSON.stringify([state.paused,state.basis]);
  const added=appendBars(state,await fetchBars(oldest),today);
  const byDay=new Map<string,Record<string,FBar>>();
  for(const [s,list] of Object.entries(added))for(const b of list)byDay.set(b[0],{...byDay.get(b[0]),[s]:b});
  // One write-once file per day is the audit trail; the state file can always be rebuilt from the launch file plus these.
- for(const [day,bars] of byDay)if(!await bucket.head(DAYS+day+".json"))await put(bucket,DAYS+day+".json",bars);
- if(byDay.size||before!==JSON.stringify(state.paused))await put(bucket,STATE,state);
+ // A stock whose bar arrives after its day was filed gets a separate dated file, so the trail stays complete.
+ for(const [day,bars] of byDay)await put(bucket,DAYS+day+(await bucket.head(DAYS+day+".json")?".late-"+today:"")+".json",bars);
+ if(byDay.size||before!==JSON.stringify([state.paused,state.basis]))await put(bucket,STATE,state);
  return {status:byDay.size?"updated" as const:"unchanged" as const,days:[...byDay.keys()].sort()};
 }
 

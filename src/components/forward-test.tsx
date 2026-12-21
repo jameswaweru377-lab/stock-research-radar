@@ -83,7 +83,7 @@ export function Sectors({report}:{report:ForwardReport}){
   return <section key={g.name} className="d-block" data-kind={g.kind} data-soft aria-label={g.name}>
    <div className="d-row" style={{justifyContent:"space-between",alignItems:"baseline"}}><h2 className="d-h2">{g.name}</h2><span className="d-note">{started.length?RULES.map(([k,label])=>label.split(" ")[0]+" "+pct(sum(k)!)).join(" · "):"Starts on the next trading day"}</span></div>
    <div className="d-scroll" tabIndex={0} role="region" aria-label={g.name+" results"}><table className="d-table"><thead><tr><th>Stock</th><th>Holding</th><th>Grok</th><th>Gemini</th><th>Now in</th></tr></thead><tbody>
-    {g.rows.map(r=><tr key={r.symbol}><th scope="row"><StockName row={r}/></th><Cell row={r} rule="hold"/><Cell row={r} rule="grok"/><Cell row={r} rule="gemini"/><td>{r.paused?<span title={r.paused}>⚠ Paused</span>:r.grok?"Grok "+Math.round(r.grok.invested*100)+"% · Gemini "+Math.round(r.gemini!.invested*100)+"%":"—"}</td></tr>)}
+    {g.rows.map(r=><tr key={r.symbol}><th scope="row"><StockName row={r}/></th><Cell row={r} rule="hold"/><Cell row={r} rule="grok"/><Cell row={r} rule="gemini"/><td>{r.paused?<span title={r.paused}>⚠ Paused</span>:r.stale?<span title={r.stale}>⚠ No recent price</span>:r.grok?"Grok "+Math.round(r.grok.invested*100)+"% · Gemini "+Math.round(r.gemini!.invested*100)+"%":"—"}</td></tr>)}
    </tbody></table></div></section>;})}</div>;
 }
 export function OneStock({report}:{report:ForwardReport}){
@@ -100,7 +100,7 @@ export function OneStock({report}:{report:ForwardReport}){
     <div className="d-block" data-kind="shop" data-soft><b className={tone(h.returnPct)}>{pct(h.returnPct)}</b><span>just holding {symbol} ({usd(h.value)})</span></div>
     <div className="d-block" data-kind="rest" data-soft><b>{Math.round(s.invested*100)}%</b><span>invested right now · {s.trades} trades · worst fall {s.maxDrawdownPct.toFixed(1)}%</span></div>
    </div>
-   {row.paused&&<p className="d-note">⚠ {row.paused}</p>}
+   {(row.paused||row.stale)&&<p className="d-note">⚠ {row.paused??row.stale}</p>}
    <div className="d-block"><h2 className="d-h2">Trades</h2>{s.log.length===0?<p className="watch-empty">No trade yet. The rule is waiting for its signal.</p>:
     <div className="d-scroll" tabIndex={0} role="region" aria-label="Simulated trades"><table className="d-table"><thead><tr><th>Day</th><th>What</th><th>Price</th></tr></thead><tbody>{[...s.log].reverse().map((t,i)=><tr key={i}><td>{day(t.date)}</td><td>{t.side==="buy"?"Paper buy":"Paper sell"}</td><td>${t.price.toFixed(2)}</td></tr>)}</tbody></table></div>}</div></>}
  </div>;
@@ -139,11 +139,12 @@ export function ForwardTest(){
   {state.kind==="idle"&&<div className="d-block"><h2 className="d-h2">Not started yet</h2><p>Starting saves today as day zero and gives every stock $10,000 per rule. After that it follows the market live and saves each finished day by itself.</p><button className="control" type="button" disabled={busy} onClick={()=>void start()}>{busy?"Starting…":"Start the paper test"}</button></div>}
   {report&&<>
    <p className="d-note">Started {day(report.startDate)} · last price day {day(report.lastDate)} · {report.days} trading day{report.days===1?"":"s"} so far{report.tested<report.stocks?" · "+(report.stocks-report.tested)+" stocks start on the next trading day":""}.</p>
+   {report.stale.length>0&&<p className="d-note" role="status">⚠ No recent price for {report.stale.join(", ")}. Totals still include {report.stale.length===1?"it":"them"} at the last known price, and no new orders are placed.</p>}
    {state.kind==="ok"&&state.orders&&state.live&&<LiveCard orders={state.orders} live={state.live}/>}
    {state.kind==="ok"&&state.signals&&state.live&&<SignalCard book={state.signals} live={Boolean(state.live.date)}/>}
    <div className="d-tabs" role="group" aria-label="View">{([["all","All together"],["sector","By sector"],["stock","One stock"]] as const).map(([v,label])=><button key={v} type="button" aria-pressed={tab===v} onClick={()=>setTab(v)}>{label}</button>)}</div>
    {report.tested===0?<div className="d-block"><p className="watch-empty">The test has started. Results appear after the next trading day closes.</p></div>:tab==="all"?<Overview report={report}/>:tab==="sector"?<Sectors report={report}/>:<OneStock report={report}/>}
-   <div className="d-block" data-soft><p className="d-note">How to read this: each stock gets $10,000 per rule and the rules are not changed after the start. A rule is only trusted if it beats just holding over months, in most stocks. Prices are IEX daily bars, split-adjusted, with no dividends, 0.15% cost each way and no tax. The 25 stocks were picked for size and variety, but they are big companies today, so they lean toward winners. Simulated only. Nothing here is a real order, a forecast or advice.</p></div>
+   <div className="d-block" data-soft><p className="d-note">How to read this: each stock gets $10,000 per rule and the rules are not changed after the start. A rule is only trusted if it beats just holding over months, in most stocks. Fills are modelled at the IEX bar open, not real trades or quotes. Prices are IEX daily bars, split-adjusted, with no dividends, 0.15% cost each way and no tax. The 25 stocks were picked for size and variety, but they are big companies today, so they lean toward winners. Simulated only. Nothing here is a real order, a forecast or advice.</p></div>
   </>}
  </div>;
 }
