@@ -1,35 +1,41 @@
 "use client";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
+import {createNotificationReader,type ServerNotifications} from "@/lib/notification-reader";
 import {LoadingSkeleton} from "./loading-skeleton";
 import Link from "next/link";
-export type ServerRow={id:string;kind?:string;symbol?:string|null;title:string;body:string;url:string;created_at:string;read_at:string|null;telegram_status?:string|null;push_status?:string|null;data:{source:string;asOf:string;gainers?:unknown;losers?:unknown;watchlist?:unknown}};
+export type {ServerRow} from "@/lib/notification-reader";
+const reader=createNotificationReader();
 export const serverNotificationEvent="radar:server-notifications";
 const event=serverNotificationEvent;
 export function useServerNotifications(page=0){
- const [state,setState]=useState<{rows:ServerRow[];unread:number}|null|undefined>(undefined);
+ const [reading,setReading]=useState<{page:number;value:ServerNotifications|null}>();
+ const generation=useRef(0);
  const refresh=useCallback(async()=>{
   if(document.hidden)return;
-  try{const r=await fetch("/api/account/notifications?page="+page,{cache:"no-store"});if(!r.ok){await r.body?.cancel().catch(()=>{});throw Error();}const data=await r.json();if(!Array.isArray(data.rows)||!Number.isInteger(data.unread))throw Error();setState(data)}catch{setState(null)}
+  const current=++generation.current;
+  const value=await reader.read(page);
+  if(current===generation.current)setReading({page,value});
  },[page]);
  useEffect(()=>{
   const timer=window.setInterval(refresh,60_000);
   window.addEventListener("focus",refresh);window.addEventListener(event,refresh);document.addEventListener("visibilitychange",refresh);
   const first=window.setTimeout(refresh,0);
-  return()=>{clearTimeout(first);clearInterval(timer);window.removeEventListener("focus",refresh);window.removeEventListener(event,refresh);document.removeEventListener("visibilitychange",refresh)};
+  return()=>{generation.current++;clearTimeout(first);clearInterval(timer);window.removeEventListener("focus",refresh);window.removeEventListener(event,refresh);document.removeEventListener("visibilitychange",refresh)};
  },[refresh]);
- return {state,refresh};
+ return {state:reading?.page===page?reading.value:undefined,refresh};
 }
 /** Mark one server notification (or all of them) read. */
 export async function markServerNotifications(id?:string){
  const r=await fetch("/api/account/notifications",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(id?{action:"read",id}:{action:"read-all"})});
  if(!r.ok){await r.body?.cancel().catch(()=>{});throw Error("Read status unavailable");}
+ reader.invalidate();
  window.dispatchEvent(new Event(event));
 }
 export function ServerNotificationInbox(){
  const [page,setPage]=useState(0),[error,setError]=useState("");
  const {state}=useServerNotifications(page);
  async function mark(id?:string){
-  try{const r=await fetch("/api/account/notifications",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(id?{action:"read",id}:{action:"read-all"})});if(!r.ok)throw Error();setError("");window.dispatchEvent(new Event(event))}catch{setError("Read status unavailable")}
+  try{await markServerNotifications(id);setError("");}catch{setError("Read status unavailable")}
  }
  return <section className="panel terminal-content-card p-4">
   <div className="flex justify-between gap-2"><h2>Account inbox {state? <small>{state.unread} unread</small>:null}</h2><button className="control" disabled={!state?.unread} onClick={()=>mark()}>Mark all read</button></div>
