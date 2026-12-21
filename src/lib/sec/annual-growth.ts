@@ -112,3 +112,24 @@ export function annualFilingProfitability(facts:SecCompanyFactsPayload,submissio
  }
  return null;
 }
+
+// Shape checks for results saved between requests. A saved value is used only if it could have come from the functions above.
+const isRecord=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==="object"&&!Array.isArray(v);
+const isDay=(v:unknown):v is string=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(dateMs(v));
+const isNum=(v:unknown):v is number=>typeof v==="number"&&Number.isFinite(v);
+const isSecSource=(v:unknown)=>typeof v==="string"&&v.length<=300&&v.startsWith("https://www.sec.gov/Archives/edgar/data/");
+
+export function isAnnualFilingValue(v:unknown):v is AnnualFilingValue{
+ return isRecord(v)&&isNum(v.eps)&&v.eps>0&&isDay(v.latestEnd)&&isDay(v.filed)&&isSecSource(v.sourceUrl)&&
+  Array.isArray(v.splitHints)&&v.splitHints.length<=20&&v.splitHints.every(h=>isRecord(h)&&isDay(h.date)&&isNum(h.ratio)&&h.ratio>0);
+}
+function isAnnualFilingGrowth(v:unknown):v is AnnualFilingGrowth{
+ return isRecord(v)&&isNum(v.changePercent)&&isDay(v.latestEnd)&&isDay(v.priorEnd)&&isDay(v.filed)&&isSecSource(v.sourceUrl)&&typeof v.longYear==="boolean";
+}
+function isAnnualFilingProfitability(v:unknown):v is AnnualFilingProfitability{
+ return isRecord(v)&&isNum(v.netMargin)&&isNum(v.fcfMargin)&&isDay(v.latestEnd)&&isDay(v.filed)&&isSecSource(v.sourceUrl)&&
+  typeof v.longYear==="boolean"&&(v.capexBasis==="property-and-equipment"||v.capexBasis==="productive-assets");
+}
+export function isAnnualFilingEvidence(v:unknown):v is {growth:AnnualFilingGrowth|null;profitability:AnnualFilingProfitability|null}{
+ return isRecord(v)&&(v.growth===null||isAnnualFilingGrowth(v.growth))&&(v.profitability===null||isAnnualFilingProfitability(v.profitability));
+}
