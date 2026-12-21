@@ -10,6 +10,8 @@ export type WalkForwardMetric={
  strategy:BacktestStrategy;horizon:BacktestHorizon;folds:number;trades:number;symbolsWithTrades:number;symbolsTested:number;
  wins:number;losses:number;winRatePct:number|null;averageReturnPct:number|null;medianReturnPct:number|null;
  expectancyPct:number|null;profitFactor:number|null;totalReturnPct:number|null;maxDrawdownPct:number|null;
+/** The last completed bar this holding period could take a signal on, and the exit that would follow. */
+ lastSignalAt:string|null;lastExitAt:string|null;
  positiveFolds:number;positiveFoldPct:number|null;positiveSymbols:number;positiveSymbolPct:number|null;
  matchedBuyHoldAveragePct:number|null;coveragePct:number;lowSample:boolean;
  symbolBreakdown:SymbolWalkForwardMetric[];
@@ -72,7 +74,7 @@ function describeConfluenceTrade(trade:TradeWithBenchmark,analysis:ChartSignal):
 const strategies:BacktestStrategy[]=["EMA + RSI trend","Candlestick patterns","SMC structure","Combined confluence"];
 const median=(values:number[])=>{if(!values.length)return null;const sorted=[...values].sort((a,b)=>a-b),m=Math.floor(sorted.length/2);return sorted.length%2?sorted[m]:(sorted[m-1]+sorted[m])/2;};
 const validBars=(bars:ChartBar[])=>bars.length>=250&&bars.every((b,i)=>Number.isFinite(Date.parse(b.timestamp))&&[b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite)&&b.open>0&&b.low>0&&b.high>=Math.max(b.open,b.close)&&b.low<=Math.min(b.open,b.close)&&b.volume>=0&&(i===0||Date.parse(b.timestamp)>Date.parse(bars[i-1].timestamp)));
-function summarize(strategy:BacktestStrategy,horizon:BacktestHorizon,trades:TradeWithBenchmark[],symbolBars:Map<string,number>,symbolsTested:number,confluenceBreakdown:ConfluenceMetric[],regimeBreakdown:WalkForwardMetric["regimeBreakdown"],portfolio:WalkForwardMetric["portfolio"]):WalkForwardMetric{
+function summarize(strategy:BacktestStrategy,horizon:BacktestHorizon,trades:TradeWithBenchmark[],symbolBars:Map<string,number>,symbolsTested:number,confluenceBreakdown:ConfluenceMetric[],regimeBreakdown:WalkForwardMetric["regimeBreakdown"],portfolio:WalkForwardMetric["portfolio"]):Omit<WalkForwardMetric,"lastSignalAt"|"lastExitAt">{
  const returns=trades.map(t=>t.netReturnPct),wins=returns.filter(v=>v>0),losses=returns.filter(v=>v<0);
  const grossWin=wins.reduce((a,b)=>a+b,0),grossLoss=Math.abs(losses.reduce((a,b)=>a+b,0));
 
@@ -96,7 +98,7 @@ export function runCrossStockWalkForward(histories:Record<string,ChartBar[]>,opt
  if(!horizons.length||horizons.some(h=>![5,15,30].includes(h)))return empty("Unsupported holding period.");
  if(valid.size<3)return empty("At least three symbols with 250 or more completed daily bars are required.");
  const analysesBySymbol=new Map<string,Map<number,ReturnType<typeof analyzeChart>>>();
- for(const [symbol,bars] of valid){const analyses=new Map<number,ReturnType<typeof analyzeChart>>();for(let i=40;i<bars.length- Math.max(...horizons);i++)analyses.set(i,analyzeChart(bars.slice(Math.max(0,i-259),i+1),true,false));analysesBySymbol.set(symbol,analyses);}
+ for(const [symbol,bars] of valid){const analyses=new Map<number,ReturnType<typeof analyzeChart>>();for(let i=40;i<bars.length-Math.min(...horizons);i++)analyses.set(i,analyzeChart(bars.slice(Math.max(0,i-259),i+1),true,false));analysesBySymbol.set(symbol,analyses);}
  const proxyRegimes=options.marketProxy?historicalProxyRegimes(options.marketProxy):null;
  const firstTestSession=[...valid.values()].map(bars=>bars[Math.floor(bars.length/2)].timestamp.slice(0,10)).sort()[0];
  const collected:WalkForwardMetric[]=[];
@@ -133,7 +135,8 @@ export function runCrossStockWalkForward(histories:Record<string,ChartBar[]>,opt
   const confluenceBreakdown=strategy==="Combined confluence"?summarizeConfluence(confluenceTrades):[];
   const regimeBreakdown=proxyRegimes?summarizeRegimes(allTrades,proxyRegimes):null;
   const portfolio=options.portfolio?simulateStrategyPortfolio(valid,portfolioSignals,firstTestSession,options.portfolio):null;
-  collected.push(summarize(strategy,horizon,allTrades,barsBySymbol,valid.size,confluenceBreakdown,regimeBreakdown,portfolio));
+  const newest=(back:number)=>[...valid.values()].map(bars=>bars[bars.length-back].timestamp).sort().at(-1)!;
+  collected.push({...summarize(strategy,horizon,allTrades,barsBySymbol,valid.size,confluenceBreakdown,regimeBreakdown,portfolio),lastSignalAt:newest(horizon+1),lastExitAt:newest(1)});
  }
- return {status:"ok",source:"Alpaca IEX",timeframe:"1Day",barsPerSymbol:Math.min(...[...valid.values()].map(b=>b.length)),symbolsRequested:entries.length,symbolsTested:valid.size,symbolsSkipped:skipped,firstBar:commonStart,lastBar:commonEnd,folds:5,warmupPct:50,testFoldPct:10,costBpsPerSide:cost,metrics:collected,message:"Five expanding chronological folds. The first 50% of each symbol history is used for indicator warm-up and the next five non-overlapping 10% blocks are tested. Strategy rules are fixed before all folds and no parameters are fit to test data. Signals use only completed bars through signal close, enter next daily open and exit at the close of the selected holding bar. Latest potentially forming input bar is excluded. Execution friction is applied adversely on both sides. This is not a delisted-stock survivorship-free universe and IEX is not consolidated SIP."};
+ return {status:"ok",source:"Alpaca IEX",timeframe:"1Day",barsPerSymbol:Math.min(...[...valid.values()].map(b=>b.length)),symbolsRequested:entries.length,symbolsTested:valid.size,symbolsSkipped:skipped,firstBar:commonStart,lastBar:commonEnd,folds:5,warmupPct:50,testFoldPct:10,costBpsPerSide:cost,metrics:collected,message:"Five expanding chronological folds. The first 50% of each symbol history is used for indicator warm-up and the next five non-overlapping 10% blocks are tested. Strategy rules are fixed before all folds and no parameters are fit to test data. Signals use only completed bars through signal close, enter next daily open and exit at the close of the selected holding bar. Latest potentially forming input bar is excluded. Execution friction is applied adversely on both sides. This is not a delisted-stock survivorship-free universe and IEX is not consolidated SIP. Entries are modelled at the IEX bar open, not real fills. Results are computed in your browser and their input bars are not saved, so they cannot be checked later as point-in-time."};
 }

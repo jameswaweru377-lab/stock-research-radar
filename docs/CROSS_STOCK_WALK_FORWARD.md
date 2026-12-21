@@ -11,6 +11,7 @@ The Strategy Lab includes an owner-authenticated cross-stock research panel. It 
 - The next five chronological, non-overlapping 10% blocks are evaluated as forward test folds.
 - Strategy definitions and thresholds are fixed before all folds. There is no optimization against the test folds.
 - A signal is evaluated at the completed daily close, entered at the next daily open and exited at the close after 5, 15 or 30 observed trading bars.
+- Each holding period uses every signal whose exit fits inside its own fold, so a period's result does not change with which other periods are tested. Before 21 Dec 2026 the longest period cut the last signals of the shorter ones; 5- and 15-day figures shown before then can differ.
 - A new position for the same symbol and strategy is not opened until the prior holding period exits.
 - The default execution-friction assumption is 6 basis points per side, applied adversely to both entry and exit.
 - Matched buy-and-hold results use the same entry/exit dates and the same friction assumption.
