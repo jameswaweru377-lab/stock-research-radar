@@ -12,10 +12,11 @@ vi.mock("./portfolio-currency",()=>({
  PortfolioCurrencyProvider:({children}:{children:React.ReactNode})=>children,
  usePortfolioCurrency:()=>({money:(cents:number)=>"$"+(cents/100).toFixed(2),currency:"USD",rate:null,select:()=>{}})
 }));
-const market = vi.hoisted(() => ({ live: false, price: 12 }));
+const market = vi.hoisted(() => ({ live: false, price: 12, retain: false }));
 vi.mock("./portfolio-delayed-prices",()=>({usePortfolioDelayedReading:()=>({result:{
   key:"AAA,BBB",now:Date.parse(market.live ? "2026-12-21T14:52:00Z" : "2026-12-21T12:00:00Z"),phase:"ok",marks:market.live ? { AAA: { price: market.price, previousClose: 10, dayChangeBps: (market.price - 10) * 1000, asOf: "2026-12-21T14:34:00Z" } } : {},recognized:["AAA","BBB"],
   completed:{session:"2026-12-18",source:"Alpaca SIP",adjustmentMethod:"split",changes:{AAA:-100}},
+  sessionMoves:market.retain ? {key:"AAA,BBB",session:"2026-12-21",moves:{BBB:{dayChangeBps:-75,asOf:"2026-12-21T14:31:00Z"}}} : undefined,
 }})}));
 import {PersonalHoldings} from "./personal-holdings";
 
@@ -30,7 +31,7 @@ it("shows the dated Daily change before Shares and keeps Overall change separate
  expect(html).not.toContain("Delayed market prices");
  expect(html).toMatch(/<summary aria-label="About heatmap prices and changes">i<\/summary>.*15 minutes/);
  expect(html).toContain('dateTime="2026-12-18"');
- expect(html).toContain('aria-label="-1% daily change"');
+ expect(html).toContain('aria-label="-1% daily change · Previous close 2026-12-18"');
  expect(html).toContain('aria-label="Daily change unavailable"');
  expect(html).not.toContain(">+10%<");
  expect(html).toContain(">Portfolio Snowflake<");
@@ -100,5 +101,21 @@ it("puts saved data tools under their own heading after the dated entry",()=>{
  expect(tools).toBeGreaterThan(entry);
  for(const title of ["Correct saved ticker labels","Correct saved share counts","How estimated values are calculated","Add app-reported changes"]){
    expect(html.indexOf(">"+title+"<")).toBeGreaterThan(tools);
+ }
+});
+
+it("dates the retained holding move without pricing the holding",()=>{
+ market.live=true;
+ market.retain=true;
+ try {
+  const html=renderToStaticMarkup(<PersonalHoldings scope="fictional-test"/>);
+  expect(html).toContain('aria-label="-0.75% daily change · Last quote 17:31 EAT"');
+  expect(html).toContain('dateTime="2026-12-21T14:31:00Z"');
+  expect(html).toContain("1 of 2 positions priced");
+  expect(html).toContain("1 of 2 positions compared");
+  expect(html).toContain('aria-label="Current value unavailable"');
+ } finally {
+  market.live=false;
+  market.retain=false;
  }
 });
