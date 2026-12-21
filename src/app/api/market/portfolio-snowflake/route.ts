@@ -26,6 +26,7 @@ export async function POST(request:Request){
    result.issuers[symbol]={...result.issuers[symbol],value:value.issuers[symbol].value};
    (result.valueFilings??={})[symbol]=filing;
   }
+  if(value.valuePeerChecks)result.valuePeerChecks=value.valuePeerChecks;
   return portfolioReply({status:"ok",evidence:result});
  }catch{return portfolioReply({status:"unavailable"},503);}
 }

@@ -1,4 +1,4 @@
-import {expect,it} from "vitest";
+import {expect,it,vi} from "vitest";
 import {enrichSnowflakeValue} from "./portfolio-value.server";
 import {portfolioSnowflake,type SnowflakeEvidence} from "./portfolio-snowflake";
 import type {Holding} from "./personal-holdings";
@@ -68,4 +68,37 @@ it("passes through safe split-provider diagnostics without assigning a score",as
   {...annual,splitHints:[{date:"2026-11-19",ratio:8}]}:annual,noActions);
  expect(unconfirmed.reasons?.C1?.value).toBe("value-actions-unconfirmed");
  expect(unconfirmed.issuers.C1.value).toBeNull();
+});
+
+
+it("counts deadline, unavailable filings, share-basis rejections and unusable prices separately", async ()=>{
+ vi.useFakeTimers();
+ try {
+  const trial:SnowflakeEvidence={...evidence,valueCandidates:{C1:{focal,peers:[...peers,row(5,1),row(6,60)]}}};
+  const checked=enrichSnowflakeValue(trial,async(_issuer,symbol)=>{
+   if(symbol==="C2")await new Promise(resolve=>setTimeout(resolve,5_500));
+   if(symbol==="C3")return null;
+   return annual;
+  },async symbols=>{
+   const actions=await noActions(symbols);
+   actions.C4={...actions.C4,status:"partial"};
+   return actions;
+  });
+  await vi.advanceTimersByTimeAsync(5_000);
+  const result=await checked;
+  expect(result.issuers.C1.value).toBeNull();
+  expect(result.reasons?.C1?.value).toBe("value-filing-peers-insufficient");
+  expect(result.valuePeerChecks?.C1).toEqual({accepted:1,deadline:1,fetchFailed:0,filing:1,basis:1,period:0,price:1,duplicate:0});
+  await vi.runAllTimersAsync();
+ } finally { vi.useRealTimers(); }
+});
+
+it("does not confuse a completed provider error or fiscal mismatch with a deadline", async ()=>{
+ const checked=await enrichSnowflakeValue(evidence,async(_issuer,symbol)=>{
+  if(symbol==="C2")throw new Error("internal provider detail");
+  return symbol==="C3"?{...annual,latestEnd:"2026-01-01"}:annual;
+ },noActions);
+ expect(checked.issuers.C1.value).toBeNull();
+ expect(checked.valuePeerChecks?.C1).toMatchObject({accepted:1,deadline:0,fetchFailed:1,filing:0,basis:0,period:1});
+ expect(JSON.stringify(checked.valuePeerChecks)).not.toContain("internal provider detail");
 });
