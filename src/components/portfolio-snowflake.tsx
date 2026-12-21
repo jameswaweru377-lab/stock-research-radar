@@ -21,6 +21,12 @@ type Profile=ReturnType<typeof portfolioSnowflake>;
 const pct=(v:number)=>new Intl.NumberFormat("en",{style:"percent",maximumFractionDigits:1}).format(v);
 const labelScore=(value:number|null)=>value===null?"Unavailable":String(Math.round(value));
 
+const peerCheckLabels=[
+ ["deadline","Not received before the deadline"],["fetchFailed","SEC request failed"],
+ ["filing","No verified annual earnings"],["basis","Share basis not verified"],["period","Fiscal period outside the allowed window"],
+ ["price","Price or earnings multiple unusable"],["duplicate","Duplicate issuer"],
+] as const;
+
 const position=(i:number,r:number)=>{
  const angle=(i*2*Math.PI/spokes.length)-Math.PI/2;
  return [160+Math.cos(angle)*r,139+Math.sin(angle)*r] as const;
@@ -115,6 +121,7 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
  const reading=data.axes[id];
  const annualSources=id==="growth"?Object.entries(evidence?.growthFilings??{}):[];
  const valueSources=id==="value"?Object.entries(evidence?.valueFilings??{}):[];
+ const peerChecks=id==="value"?Object.entries(evidence.valuePeerChecks??{}):[];
  const profitSources=id==="profitability"?Object.entries(evidence?.profitabilityFilings??{}):[];
  const gaps=snowflakeCoverageGaps(snapshot.rows,id,evidence,key?key.split(","):[]);
  return <section className={"d-block "+styles.card} aria-labelledby="snowflake-title">
@@ -186,6 +193,14 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
     {gaps.length>0&&<details className={styles.gaps}>
      <summary>{reading.score===null?"Why unavailable?":"What wasn’t covered?"}</summary>
      <p className="d-note">The first blocker for each holding. The largest gaps by known recorded value appear first.</p>
+     {peerChecks.length>0&&<div>
+      <p className="d-note">Peer checks below cover only candidates with a closing price for the same session.</p>
+      <ul aria-label="Value peer check breakdown">{peerChecks.map(([symbol,checks])=><li key={symbol}>
+       <div><b>{symbol} peer checks</b><span>{checks.accepted} of 3 needed</span></div>
+       <p>{peerCheckLabels.filter(([key])=>checks[key]>0).map(([key,label])=>label+": "+checks[key]).join("; ")}.</p>
+      </li>)}</ul>
+     </div>}
+
      <ul aria-label={title+" coverage gaps"}>{gaps.map(({label,reason,weight})=><li key={JSON.stringify([label,reason])}>
       <div><b>{label}</b>{weight!==null&&<span>{pct(weight)} of known value</span>}</div><p>{snowflakeReasonText[reason]}</p>
      </li>)}</ul>

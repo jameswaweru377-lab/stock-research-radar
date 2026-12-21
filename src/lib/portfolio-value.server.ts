@@ -1,4 +1,4 @@
-import {relativePeScore,type SnowflakeEvidence,type SnowflakeReason} from "./portfolio-snowflake";
+import {relativePeScore,type SnowflakeEvidence,type SnowflakeReason,type ValuePeerChecks} from "./portfolio-snowflake";
 import {getSecAnnualValueEvidence} from "./sec/service";
 import {collectBoundedEvidence} from "./studio/fundamental-batch";
 import {getValueCorporateActions,type AlpacaCorporateActionResult} from "./market/alpaca-corporate-actions";
@@ -15,22 +15,28 @@ export async function enrichSnowflakeValue(evidence:SnowflakeEvidence,load=getSe
  if(!Number.isFinite(cutoff)||!batches.length)return evidence;
  const candidates=new Map(batches.flatMap(([,group])=>[group.focal,...group.peers.slice(0,5)]).map(row=>[row.issuer,row]));
  const [facts,actions]=await Promise.all([
-  collectBoundedEvidence([...candidates.keys()],2,5_000,issuer=>load(issuer,candidates.get(issuer)!.symbol,cutoff)),
+  collectBoundedEvidence([...candidates.keys()],2,5_000,async issuer=>{
+   try{return {status:"completed" as const,filing:await load(issuer,candidates.get(issuer)!.symbol,cutoff)};}
+   catch{return {status:"failed" as const};}
+  }),
   loadActions([...candidates.values()].map(row=>row.symbol)).catch(()=>({} as Record<string,AlpacaCorporateActionResult>)),
  ]);
  const basis=(issuer:string,symbol:string)=>{
-  const fact=facts.get(issuer);
+  const entry=facts.get(issuer);
+  const fact=entry?.status==="completed"?entry.filing:null;
   if(!fact)return null;
   const verified=splitAwareAnnualEps(fact,symbol,evidence.session,Object.hasOwn(actions,symbol)?actions[symbol]:undefined);
   return verified?{...fact,...verified}:null;
  };
  const issuers={...evidence.issuers},valueFilings={...evidence.valueFilings},reasons={...evidence.reasons};
+ const valuePeerChecks:NonNullable<SnowflakeEvidence["valuePeerChecks"]>={};
  const note=(symbol:string,value:SnowflakeReason)=>{reasons[symbol]={...reasons[symbol],value};};
  for(const [symbol,{focal,peers}] of batches){
   if(!Object.hasOwn(issuers,symbol)||issuers[symbol].value!==null||issuers[symbol].issuer!==focal.issuer)continue;
   const fact=basis(focal.issuer,focal.symbol);
   if(!fact){
-   const filing=facts.get(focal.issuer);
+   const entry=facts.get(focal.issuer);
+   const filing=entry?.status==="completed"?entry.filing:null;
    const action=Object.hasOwn(actions,symbol)?actions[symbol]:undefined;
    const diagnostic=action?.diagnostic;
    note(symbol,!filing?"value-filing-unverified":
@@ -42,17 +48,26 @@ export async function enrichSnowflakeValue(evidence:SnowflakeEvidence,load=getSe
   }
   const end=Date.parse(fact.latestEnd);
   const matched=new Set([focal.issuer]);
+  const checks:ValuePeerChecks={accepted:0,deadline:0,fetchFailed:0,filing:0,basis:0,period:0,price:0,duplicate:0};
   const accepted=peers.slice(0,5).flatMap(row=>{
+   const entry=facts.get(row.issuer);
+   if(!entry){checks.deadline++;return [];}
+   if(entry.status==="failed"){checks.fetchFailed++;return [];}
+   if(!entry.filing){checks.filing++;return [];}
    const f=basis(row.issuer,row.symbol);
-   const gap=Math.abs(Date.parse(f?.latestEnd??"")-end);
-   if(!f||matched.has(row.issuer)||!Number.isFinite(gap)||gap>maxPeriodGap)return [];
+   if(!f){checks.basis++;return [];}
+   if(matched.has(row.issuer)){checks.duplicate++;return [];}
+   const gap=Math.abs(Date.parse(f.latestEnd)-end);
+   if(!Number.isFinite(gap)||gap>maxPeriodGap){checks.period++;return [];}
    const pe=row.close/f.eps;
-   if(!Number.isFinite(pe)||pe<1)return [];
+   if(!Number.isFinite(pe)||pe<1){checks.price++;return [];}
+   checks.accepted++;
    matched.add(row.issuer);
    return [{pe,symbol:row.symbol,latestEnd:f.latestEnd,sourceUrl:f.sourceUrl,adjustment:f.adjustment}];
   });
   const score=relativePeScore(focal.close/fact.eps,accepted.map(p=>p.pe));
   if(score===null){
+   if(accepted.length<3)valuePeerChecks[symbol]=checks;
    note(symbol,accepted.length<3?"value-filing-peers-insufficient":"pe-incompatible");continue;
   }
   if(Object.hasOwn(reasons,symbol)){
@@ -62,5 +77,5 @@ export async function enrichSnowflakeValue(evidence:SnowflakeEvidence,load=getSe
   issuers[symbol]={...issuers[symbol],value:score};
   valueFilings[symbol]={latestEnd:fact.latestEnd,sourceUrl:fact.sourceUrl,adjustment:fact.adjustment,peers:accepted.map(({pe:_,...p})=>{void _;return p;})};
  }
- return {...evidence,issuers,valueFilings,reasons};
+ return {...evidence,issuers,valueFilings,reasons,...(Object.keys(valuePeerChecks).length?{valuePeerChecks}:{})};
 }
