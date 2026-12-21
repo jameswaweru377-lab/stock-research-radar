@@ -33,3 +33,13 @@ it('retries a failed source after ten minutes instead of keeping the failure all
  load.mockResolvedValueOnce({status:'ok',data:[1]} as never);
  t=601_000;expect((await source('AAPL',clock)).status).toBe('ok');expect(load).toHaveBeenCalledTimes(2);
 });
+
+it('isolates different sources and keeps cooldown entries bounded',async()=>{
+ const load=vi.fn(async()=>({status:'unavailable' as const,data:[] as number[],reason:'quota' as const}));
+ const other=vi.fn(async()=>({status:'unavailable' as const,data:[] as number[],reason:'provider' as const}));
+ const a=cachedSource('test-cache-a',load),b=cachedSource('test-cache-b',other),clock=()=>0;
+ await a('AAPL',clock);expect((await b('AAPL',clock)).reason).toBe('provider');
+ for(let i=0;i<512;i++)await a('TEST'+i,clock);
+ await a('TEST511',clock);expect(load).toHaveBeenCalledTimes(513);
+ await a('AAPL',clock);expect(load).toHaveBeenCalledTimes(514);
+});
