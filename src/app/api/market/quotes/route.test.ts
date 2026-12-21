@@ -32,3 +32,8 @@ it("tells the page when the live feed failed so it can ask again soon",async()=>
  reading.mockResolvedValue({quotes:{AAPL:{symbol:"AAPL",price:100}},liveFeedFailed:false});
  expect((await (await GET(new Request("https://example.test/api/market/quotes?symbols=AAPL"))).json()).liveFeedFailed).toBeUndefined();
 });
+
+it("reports the actual oldest completed snapshot retrieval rather than response time",async()=>{
+ reading.mockResolvedValue({quotes:{AAPL:{symbol:"AAPL",marketEvidence:{retrievedAt:"2026-12-21T15:22:01Z"}},NVDA:{symbol:"NVDA",marketEvidence:{retrievedAt:"2026-12-21T15:22:00Z"}}},liveFeedFailed:false});
+ expect((await (await GET(new Request("https://example.test/api/market/quotes?symbols=AAPL"))).json()).retrievedAt).toBe("2026-12-21T15:22:00Z");
+});
