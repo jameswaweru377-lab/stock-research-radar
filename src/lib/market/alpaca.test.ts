@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { getAlpacaSnapshots, normalizeAlpacaSnapshots, parseMarketSymbols } from "./alpaca";
+import { getAlpacaSnapshots, normalizeAlpacaSnapshots, parseMarketSymbols, readAlpacaSnapshots } from "./alpaca";
 
 describe("Alpaca IEX snapshot normalization", () => {
   it("uses the latest trade and preserves its source timestamp", () => {
@@ -254,5 +254,44 @@ it("skips the delayed request when every stock traded on IEX this session",async
  try{
   await getAlpacaSnapshots(["MSFT"]);
   expect(fetch).toHaveBeenCalledOnce();
+ }finally{vi.useRealTimers();vi.unstubAllEnvs();vi.unstubAllGlobals();}
+});
+
+const liveMsft={MSFT:{latestTrade:{p:463.18,s:10,t:"2026-12-21T15:20:00Z"},prevDailyBar:{t:"2026-12-18T05:00:00Z",o:1,h:1,l:1,v:1,c:452.365}}};
+it("asks the live feed once more before using delayed prices for every stock",async()=>{
+ vi.stubEnv("ALPACA_API_KEY","k");vi.stubEnv("ALPACA_API_SECRET","s");
+ const feeds:string[]=[];
+ vi.stubGlobal("fetch",vi.fn(async(input:URL)=>{const feed=input.searchParams.get("feed")!;feeds.push(feed);
+  return feeds.length===1?new Response("busy",{status:500}):Response.json(liveMsft);}));
+ vi.useFakeTimers();vi.setSystemTime(new Date("2026-12-21T15:22:00Z"));
+ try{
+  const reading=await readAlpacaSnapshots(["MSFT"]);
+  expect(feeds).toEqual(["iex","iex"]);
+  expect(reading).toMatchObject({liveFeedFailed:false,quotes:{MSFT:{feed:"iex",price:463.18}}});
+ }finally{vi.useRealTimers();vi.unstubAllEnvs();vi.unstubAllGlobals();}
+});
+
+it("says the live feed failed when both tries fail, and labels the delayed prices it used",async()=>{
+ vi.stubEnv("ALPACA_API_KEY","k");vi.stubEnv("ALPACA_API_SECRET","s");
+ const feeds:string[]=[];
+ vi.stubGlobal("fetch",vi.fn(async(input:URL)=>{const feed=input.searchParams.get("feed")!;feeds.push(feed);
+  return feed==="iex"?new Response("busy",{status:500}):Response.json({MSFT:{latestTrade:{p:462.9,s:10,t:"2026-12-21T15:06:00Z"},prevDailyBar:{t:"2026-12-18T05:00:00Z",o:1,h:1,l:1,v:1,c:452.15}}});}));
+ vi.useFakeTimers();vi.setSystemTime(new Date("2026-12-21T15:22:00Z"));
+ try{
+  const reading=await readAlpacaSnapshots(["MSFT"]);
+  expect(feeds).toEqual(["iex","iex","delayed_sip"]);
+  expect(reading.liveFeedFailed).toBe(true);
+  expect(reading.quotes.MSFT).toMatchObject({feed:"delayed_sip",price:462.9,previousClose:452.15});
+ }finally{vi.useRealTimers();vi.unstubAllEnvs();vi.unstubAllGlobals();}
+});
+
+it("keeps a single live request outside regular hours",async()=>{
+ vi.stubEnv("ALPACA_API_KEY","k");vi.stubEnv("ALPACA_API_SECRET","s");
+ const feeds:string[]=[];
+ vi.stubGlobal("fetch",vi.fn(async(input:URL)=>{feeds.push(input.searchParams.get("feed")!);return new Response("busy",{status:500});}));
+ vi.useFakeTimers();vi.setSystemTime(new Date("2026-12-21T22:00:00Z"));
+ try{
+  await expect(readAlpacaSnapshots(["MSFT"])).rejects.toThrow("500");
+  expect(feeds).toEqual(["delayed_sip","iex"]);
  }finally{vi.useRealTimers();vi.unstubAllEnvs();vi.unstubAllGlobals();}
 });

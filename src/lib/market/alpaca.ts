@@ -190,6 +190,11 @@ async function fetchSnapshots(symbols: string[], feed: AlpacaDataFeed, key: stri
 }
 
 export async function getAlpacaSnapshots(symbols: string[], requestedFeed?: "iex" | "delayed_sip"): Promise<Record<string, AlpacaQuote>> {
+  return (await readAlpacaSnapshots(symbols, requestedFeed)).quotes;
+}
+
+/** Quotes plus whether the live IEX request failed during regular hours (after one retry), so a page can ask again soon. */
+export async function readAlpacaSnapshots(symbols: string[], requestedFeed?: "iex" | "delayed_sip"): Promise<{ quotes: Record<string, AlpacaQuote>; liveFeedFailed: boolean }> {
   const requested = parseMarketSymbols(symbols.join(","));
   if (!requested || requested.length !== new Set(symbols).size || symbols.some(symbol => !symbolPattern.test(symbol))) throw new Error("Invalid market data symbol batch.");
   const key = process.env.ALPACA_API_KEY;
@@ -198,11 +203,19 @@ export async function getAlpacaSnapshots(symbols: string[], requestedFeed?: "iex
   const state=marketSessionState(new Date());
   const feeds:AlpacaDataFeed[]=requestedFeed?[requestedFeed]:state==="regular"?["iex"]:state==="overnight"?["overnight","delayed_sip","iex"]:["delayed_sip","iex"];
   const quotes:Record<string,AlpacaQuote>={};
-  let remaining=requested.slice(),lastError:Error|null=null;
+  let remaining=requested.slice(),lastError:Error|null=null,liveFeedFailed=false;
   for(const feed of feeds){
     if(!remaining.length)break;
     try{
-      const found=await fetchSnapshots(remaining,feed,key,secret);
+      let found:Record<string,AlpacaQuote>;
+      if(state==="regular"&&!requestedFeed){
+        // One quick retry: a single failed live request would otherwise put every stock on the delayed price.
+        try{found=await fetchSnapshots(remaining,feed,key,secret);}
+        catch(error){
+          if(error instanceof Error&&error.message.toLowerCase().includes("redirect"))throw error;
+          try{found=await fetchSnapshots(remaining,feed,key,secret);}catch(again){liveFeedFailed=true;throw again;}
+        }
+      }else found=await fetchSnapshots(remaining,feed,key,secret);
       for(const [symbol,quote] of Object.entries(found))if(remaining.includes(symbol))quotes[symbol]=quote;
       remaining=remaining.filter(symbol=>!Object.hasOwn(quotes,symbol));
     }catch(error){
@@ -223,5 +236,5 @@ export async function getAlpacaSnapshots(symbols: string[], requestedFeed?: "iex
     }
   }
   if(!Object.keys(quotes).length&&lastError)throw lastError;
-  return Object.fromEntries(requested.filter(symbol => Object.hasOwn(quotes, symbol)).map(symbol => [symbol, quotes[symbol]]));
+  return { quotes: Object.fromEntries(requested.filter(symbol => Object.hasOwn(quotes, symbol)).map(symbol => [symbol, quotes[symbol]])), liveFeedFailed };
 }
