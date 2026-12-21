@@ -1,46 +1,31 @@
 "use client";
 import Link from "next/link";
+import {usePaperLedger,changeEvent} from "./use-paper-ledger";
+import {useBenchmarkReturn} from "./use-paper-benchmark";
+import {PaperAllocation,PaperHoldings,PaperRecentTrades,day} from "./paper-portfolio-views";
 import {useSessionQuoteReading} from "./use-session-quotes";
 import {usePaperMarket,usePaperQuoteSymbols} from "./use-paper-session";
 import {normalizeSymbol} from "../lib/data/symbol";
 import {prepareQuotedPaperOrder,confirmQuotedPaperOrder,maximumQuotedPurchase} from "../lib/market/quoted-paper-order";
 import { useCurrency } from "./currency";
 
-import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { CompanyLogo } from "./company-logo";
 import { AreaLine } from "./area-line";
 import { useCompanyNames } from "./use-company-names";
-import { businessKind } from "../lib/business-color";
 import { paperCosts } from "../lib/paper-costs";
 import { shortCompanyName } from "../lib/market/company-name";
 import {
   approveOrder, createPortfolio, parseCents, parseShares, portfolioMetrics, shareValueCents,
-  proposeOrder, readPortfolio, setKillSwitch, updateMark, writePortfolio, portfolioStorageKey,
+  proposeOrder, readPortfolio, setKillSwitch, updateMark, writePortfolio,
   type OrderInput, type Outcome, type Portfolio, type PortfolioEvent, type Proposal,
 } from "@/lib/paper-portfolio";
 import styles from "./paper-portfolio.module.css";
 
-const changeEvent = "radar:paper-portfolio";
-const serverSnapshot = Symbol("server");
-const unavailableSnapshot = Symbol("unavailable");
-type StorageSnapshot = string | null | typeof serverSnapshot | typeof unavailableSnapshot;
 const utc = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 const now = () => new Date().toISOString();
 const atText = (at: string) => utc.format(new Date(at)) + " UTC";
 
-function subscribe(listener: () => void) {
-  window.addEventListener("storage", listener);
-  window.addEventListener(changeEvent, listener);
-  return () => {
-    window.removeEventListener("storage", listener);
-    window.removeEventListener(changeEvent, listener);
-  };
-}
-function getSnapshot(): StorageSnapshot {
-  try { return window.localStorage.getItem(portfolioStorageKey); }
-  catch { return unavailableSnapshot; }
-}
-const getServerSnapshot = (): StorageSnapshot => serverSnapshot;
 
 type Draft = { side: OrderInput["side"]; symbol: string; sector: string; quantity: string; price: string; fee: string };
 const initialDraft: Draft = { side: "buy", symbol: "", sector: "", quantity: "", price: "", fee: "0.00" };
@@ -58,31 +43,11 @@ function eventLabel(event: PortfolioEvent, usd: (cents:number)=>string) {
   }
 }
 
-const day = (at: string) => new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Nairobi", day: "numeric", month: "long" }).format(new Date(at));
-/** S&P 500 fund (SPY) return from the last close before the record began to its latest close. Null when that close is not in the last year of data. */
-function useBenchmarkReturn(startedAt: string | null) {
-  const [reading, setReading] = useState<{ startedAt: string; value: number } | null>(null);
-  useEffect(() => {
-    if (!startedAt) return;
-    const controller = new AbortController();
-    void fetch("/api/market/overview-history?symbol=SPY&kind=daily&days=260", { cache: "no-store", signal: controller.signal }).then(response => response.ok ? response.json() : null).then((data: { status?: string; bars?: { timestamp: string; close: number }[] } | null) => {
-      const bars = data?.status === "ok" ? data.bars ?? [] : [], before = bars.filter(bar => bar.timestamp.slice(0, 10) < startedAt.slice(0, 10)).at(-1), last = bars.at(-1);
-      if (before && last && before.close > 0 && Number.isFinite(last.close) && !controller.signal.aborted) setReading({ startedAt, value: last.close / before.close - 1 });
-    }).catch(() => {});
-    return () => controller.abort();
-  }, [startedAt]);
-  return reading?.startedAt === startedAt ? reading.value : null;
-}
 
 export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
   const {format}=useCurrency();
   const usd=(cents:number)=>format(cents/100);
-  const raw = useSyncExternalStore<StorageSnapshot>(subscribe, getSnapshot, getServerSnapshot);
-  const read = useMemo(() => {
-    if (raw === serverSnapshot) return { status: "loading" as const };
-    if (raw === unavailableSnapshot) return { status: "unavailable" as const };
-    return readPortfolio({ getItem: () => raw, setItem: () => {} });
-  }, [raw]);
+  const read=usePaperLedger();
   const portfolio = read.status === "ready" ? read.portfolio : null;
   const [quoteSymbol,setQuoteSymbol]=useState(initialSymbol);
   const [symbolInput,setSymbolInput]=useState(initialSymbol);
@@ -274,26 +239,10 @@ export function PaperPortfolio({initialSymbol=""}:{initialSymbol?:string}={}) {
             {line.length > 1 && trades.length > 0 ? <div className={line.at(-1)! < line[0] ? "d-down" : "d-up"}><AreaLine values={line} height={260} label={chartMode === "today" ? "Portfolio value seen in this browser during today’s session" : "Portfolio value after each recorded trade, then now"}/></div> : <p className={styles.waiting}>{chartMode === "today" ? "Today’s line appears once this page has seen a few prices." : "The line appears after your first trade."}</p>}
           </div>
         </header>
-        <section className="d-col" aria-labelledby="money-map"><h2 id="money-map" className="d-h2">Where the money is</h2>
-          <div className={styles.money}>{shares.map(({ position, percent: part }) => <div key={position.symbol} data-kind={businessKind(position.symbol, companies[position.symbol]?.sector ?? position.sector)} data-small={part < 8 || undefined} style={{ flexGrow: part }} title={named(position.symbol) + ", " + part.toFixed(1) + "%"}><span>{named(position.symbol)}</span><b>{part.toFixed(0)}%</b></div>)}
-            {cashPercent > 0 && <div data-kind="good" data-small={cashPercent < 8 || undefined} style={{ flexGrow: cashPercent }} title={"Cash, " + usd(portfolio.cashCents)}><span>Cash, ready to use</span><div><b>{cashPercent.toFixed(0)}%</b>{cashPercent >= 25 && <small>{usd(portfolio.cashCents)}</small>}</div></div>}
-            {!shares.length && <button type="button" className={styles.slot} onClick={openOrder}><span aria-hidden="true">+</span>Your first company goes here</button>}</div>
-          <p className="d-note">{shares.length ? `${named(shares[0].position.symbol)} is the biggest holding, at ${shares[0].percent.toFixed(0)}% of the total. ` : "Everything is in cash. "}{usd(portfolio.cashCents)} is free to use.</p>
-        </section>
+        <PaperAllocation portfolio={portfolio} shares={shares} cashPercent={cashPercent} companies={companies} named={named} usd={usd} openOrder={openOrder}/>
         <div className={styles.columns}>
-          <section className="d-col" aria-labelledby="holdings-heading"><h2 id="holdings-heading" className="d-h2">What you hold</h2>
-            {portfolio.positions.length ? <div className="d-scroll" tabIndex={0} role="region" aria-label="Paper holdings table"><table className="d-table">
-              <thead><tr><th scope="col">Company</th><th scope="col">Shares</th><th scope="col">Price</th><th scope="col">Worth</th><th scope="col">Today</th><th scope="col">Since you bought</th><th scope="col"><span className="sr-only">Trade</span></th></tr></thead>
-              <tbody>{portfolio.positions.map(position => { const live = market.value?.positions.find(row => row.symbol === position.symbol), paid = costs?.averageCents[position.symbol], since = live?.priceCents != null && paid ? (live.priceCents / paid - 1) * 100 : null; return <tr key={position.symbol}>
-                <th scope="row"><Link className="d-name" href={"/stocks/" + encodeURIComponent(position.symbol)}><CompanyLogo symbol={position.symbol} size={40}/><span><b>{named(position.symbol)}</b><small>{position.symbol}</small></span></Link></th>
-                <td>{position.quantity}</td><td title={"Last recorded price " + usd(position.markCents)}>{amount(live?.priceCents ?? null)}</td><td>{amount(live?.valueCents ?? null)}</td><td data-tone={tone(live?.changePercent ?? null)}>{percent(live?.changePercent ?? null)}</td><td data-tone={tone(since)} title={paid ? "Average price paid " + usd(Math.round(paid)) : undefined}>{percent(since)}</td>
-                <td><button type="button" className="control" onClick={() => { setQuoteSymbol(position.symbol); setSymbolInput(position.symbol); setSide("sell"); setQuantity(String(Math.min(1, position.quantity))); setQuotedProposal(null); setQuotedNotice(null); openOrder(); }}>Sell</button></td></tr>; })}</tbody></table></div>
-              : <p className="d-note">Nothing yet. Make a practice trade below to start.</p>}
-          </section>
-          <section className="d-col" aria-labelledby="latest-trades"><h2 id="latest-trades" className="d-h2">Latest practice trades</h2>
-            {trades.length ? trades.map(trade => { const sale = costs?.sales.find(item => item.at === trade.at && item.symbol === trade.order.symbol && trade.order.side === "sell"); return <div key={trade.index} className="d-name"><CompanyLogo symbol={trade.order.symbol} size={40}/><span><b>{trade.order.side === "buy" ? "Bought" : "Sold"} {trade.order.quantity} {named(trade.order.symbol)}{sale && (sale.gainCents < 0 ? ", lost " : ", made ") + usd(Math.abs(sale.gainCents))}</b><small>{day(trade.at)} at {usd(trade.order.priceCents)}</small></span></div>; }) : <p className="d-note">No trades yet.</p>}
-            {finished > 0 && <div className="d-block" data-kind="coin" data-soft><h3 className={styles.right}>You were right {wins} {wins === 1 ? "time" : "times"} in {finished}</h3><p>{finished} finished {finished === 1 ? "trade" : "trades"} so far.{finished < 30 ? " At least 30 are needed before this says much." : ""}</p></div>}
-          </section>
+          <PaperHoldings portfolio={portfolio} market={market} costs={costs} named={named} usd={usd} amount={amount} percent={percent} tone={tone} onSell={position => { setQuoteSymbol(position.symbol); setSymbolInput(position.symbol); setSide("sell"); setQuantity(String(Math.min(1, position.quantity))); setQuotedProposal(null); setQuotedNotice(null); openOrder(); }}/>
+          <PaperRecentTrades trades={trades} costs={costs} wins={wins} finished={finished} named={named} usd={usd}/>
         </div>
         <section className={"d-block " + styles.ticket} data-kind="shop" aria-labelledby="quick-paper-order"><div><h2 id="quick-paper-order" className="d-h2">Make a practice trade</h2><p>Pick a company, choose how many shares, check it, then confirm. Prices are live New York prices from one exchange (IEX), with no fees. Nothing connects to a broker.</p></div>
           <div className={styles.ticketForm}>
