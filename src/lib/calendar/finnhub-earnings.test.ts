@@ -66,3 +66,32 @@ it("splits a capped range and bounds total requests",async()=>{
  expect(fetcher.mock.calls.some(([url])=>new URL(url).searchParams.get("to")==="2026-12-21")).toBe(true);
  expect(fetcher.mock.calls.length).toBeLessThanOrEqual(18);
 });
+
+it("recovers one transient date-range failure within the original request budget",async()=>{
+ const calls=new Map<string,number>();
+ const reserve=vi.fn(async()=>true);
+ const fetcher=vi.fn(async(url:string)=>{
+  const range=new URL(url).searchParams.get("from")!;
+  calls.set(range,(calls.get(range)??0)+1);
+  if(range==="2026-12-18"&&calls.get(range)===1)return new Response("temporary",{status:503});
+  return new Response(JSON.stringify(body));
+ });
+ const calendar=await fetchFinnhubEarnings(env,fetcher,now,new Set(["NVDA"]),reserve);
+ expect(calendar.status).toBe("ok");
+ expect(calls.get("2026-12-18")).toBe(2);
+ expect([...calls.values()].filter(count=>count>1)).toHaveLength(1);
+ expect(reserve).toHaveBeenCalledTimes(fetcher.mock.calls.length);
+ expect(fetcher.mock.calls.length).toBeLessThanOrEqual(18);
+});
+it("never retries an isolated authorization failure",async()=>{
+ const calls=new Map<string,number>();
+ const fetcher=vi.fn(async(url:string)=>{
+  const range=new URL(url).searchParams.get("from")!;
+  calls.set(range,(calls.get(range)??0)+1);
+  if(range==="2026-12-18")return new Response("denied",{status:403});
+  return new Response(JSON.stringify(body));
+ });
+ const calendar=await fetchFinnhubEarnings(env,fetcher,now,new Set(["NVDA"]),permit);
+ expect(calendar.status).toBe("partial");
+ expect([...calls.values()].every(count=>count===1)).toBe(true);
+});
