@@ -70,7 +70,9 @@ describe("Alpaca corporate action evidence", () => {
 });
 
 it("partitions one bounded Value lookup by symbol, shares cache, and refuses a partial page",async()=>{
-  const fetcher=vi.fn(async()=>Response.json({...payload,corporate_actions:{forward_splits:payload.corporate_actions.forward_splits}}));
+  const fetcher=vi.fn(async(input:Parameters<typeof fetch>[0])=>input instanceof URL&&input.searchParams.get('region')==='us'&&!input.searchParams.has('cas_region')
+    ? Response.json({...payload,corporate_actions:{forward_splits:payload.corporate_actions.forward_splits}})
+    : new Response(null,{status:400}));
   const first=await getValueCorporateActions(["AAPL","MSFT","AAPL"],now,env,fetcher);
   expect(first.AAPL).toMatchObject({status:"ok",events:[{newRate:4,oldRate:1}]});
   expect(first.MSFT).toMatchObject({status:"empty",events:[]});
