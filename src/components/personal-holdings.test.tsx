@@ -1,12 +1,13 @@
 import {renderToStaticMarkup} from "react-dom/server";
 import {expect,it,vi} from "vitest";
+const savedRemoval=vi.hoisted(()=>({value:null as string|null}));
 const fixture=vi.hoisted(()=>[{day:"2026-12-20",rows:[
  {account:"Demo one",label:"AAA",shares:"0.12345678",valueCents:3500,appChangeBps:1000},
  {account:"Demo two",label:"BBB",shares:"0.004",valueCents:4200,appChangeBps:-500}
 ]}]);
 vi.mock("react",async importOriginal=>{
  const react=await importOriginal<typeof import("react")>();
- return {...react,useSyncExternalStore:()=>JSON.stringify(fixture)};
+ return {...react,useSyncExternalStore:(_subscribe:unknown,_get:unknown,getServer:()=>unknown)=>getServer()===null ? savedRemoval.value : JSON.stringify(fixture)};
 });
 vi.mock("./portfolio-currency",()=>({
  PortfolioCurrencyProvider:({children}:{children:React.ReactNode})=>children,
@@ -125,5 +126,21 @@ it("dates the retained holding move without pricing the holding",()=>{
  } finally {
   market.live=false;
   market.retain=false;
+ }
+});
+
+it("omits removed rows from current holdings and the chooser while keeping saved history",()=>{
+ savedRemoval.value=JSON.stringify({day:fixture[0].day,keys:[JSON.stringify(["Demo one","AAA"])]});
+ try {
+   const html=renderToStaticMarkup(<PersonalHoldings scope="fictional-test"/>);
+   expect(html).not.toContain('aria-label="Demo one holdings"');
+   expect(html).toContain('aria-label="Demo two holdings"');
+   expect(html).toContain("0 of 1 positions priced");
+   expect(html).toContain("Saved snapshot history");
+   expect(html).not.toContain("Demo one / AAA");
+   expect(html).toContain("Demo two / BBB");
+   expect(html).toContain("does not record a sale or add cash");
+ } finally {
+   savedRemoval.value=null;
  }
 });

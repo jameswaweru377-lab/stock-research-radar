@@ -6,6 +6,7 @@ import {PortfolioHeatmap} from "./portfolio-heatmap";
 import {formatHoldingMoney,formatHoldingShares} from "@/lib/portfolio-visuals";
 import {useEffect, useRef, useState, useSyncExternalStore, type FormEvent} from "react";
 import {applyAppChanges, applyShareCorrections, applyTickerCorrections, date, estimateStartingCents, maxImportLength, parseRows, putSnapshot, readHistory, toDraft, withTotals, type Holding, type Snapshot} from "@/lib/personal-holdings";
+import {holdingRemovalKey,markHoldingRemoved,removedHoldingKeys} from "@/lib/personal-holdings-removals";
 import styles from "./personal-holdings.module.css";
 import {portfolioMarketDay,type PortfolioMarketDay} from "@/lib/portfolio-delayed";
 import {holdingMarketMove,MarketMoveAttribution} from "./portfolio-market-move";
@@ -165,6 +166,9 @@ export function PersonalHoldings({scope}: {scope:string}) {
 function PersonalHoldingsView({scope}: {scope:string}) {
   const {currency,rate,select} = usePortfolioCurrency();
   const storageKey = "radar:personal-holdings:v1:" + scope;
+  const removalKey = storageKey + ":removed";
+  const [removal,setRemoval] = useState({day:"",key:""});
+  const [removalNotice,setRemovalNotice] = useState("");
   const [day,setDay] = useState("");
   const [draft,setDraft] = useState("");
   const [preview,setPreview] = useState<Snapshot | null>(null);
@@ -191,19 +195,47 @@ function PersonalHoldingsView({scope}: {scope:string}) {
     try { return window.localStorage.getItem(storageKey); }
     catch { return unavailable; }
   }, () => loading);
+  const removalRaw = useSyncExternalStore<string | typeof unavailable | null>(subscribe, () => {
+    try { return window.localStorage.getItem(removalKey); }
+    catch { return unavailable; }
+  }, () => null);
   let history: Snapshot[] | null = null;
   if (typeof raw !== "symbol") {
     try { history = readHistory(raw); }
     catch { /* Do not overwrite invalid saved data. */ }
   }
   const latest = history?.at(-1);
-  const delayed = usePortfolioDelayedReading(latest?.rows ?? []);
-  const combined=latest ? estimateFor(latest.rows,delayed.result) : null;
+  let activeRows: Holding[] = [];
+  let removalError = false;
+  try {
+    const removed = removedHoldingKeys(latest,removalRaw);
+    activeRows = latest?.rows.filter(row=>!removed.has(holdingRemovalKey(row))) ?? [];
+  } catch { removalError = true; }
+  const active = latest && activeRows.length ? {...latest,rows:activeRows} : null;
+  const delayed = usePortfolioDelayedReading(activeRows);
+  const combined=active ? estimateFor(active.rows,delayed.result) : null;
   const marketDay=portfolioMarketDay(delayed.result,{includeRetained:true});
-  const marketRows=latest?.rows.map(row=>{
+  const marketRows=active?.rows.map(row=>{
     const value=holdingMarketQuote(row,delayed.result.marks,delayed.result.now)?.valueCents;
     return {...row,valueCents:value===undefined?null:Math.round(value)};
   });
+
+  function removeHolding(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!latest || removal.day !== latest.day || !removal.key) return;
+    try {
+      const currentRaw = window.localStorage.getItem(storageKey);
+      const current = readHistory(currentRaw).at(-1);
+      if (currentRaw !== raw) throw new Error("Saved holdings changed. Select the holding again.");
+      const next = markHoldingRemoved(current,removal.day,removal.key,window.localStorage.getItem(removalKey));
+      window.localStorage.setItem(removalKey,next);
+      window.dispatchEvent(new Event(updateEvent));
+      setRemovalNotice("Removed from current holdings. Saved history is unchanged.");
+    } catch (error) {
+      setRemovalNotice(error instanceof Error && !(error instanceof DOMException) ? error.message : "Not saved. Check browser storage permissions.");
+    }
+    setRemoval({day:"",key:""});
+  }
 
   function review(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -256,6 +288,9 @@ function PersonalHoldingsView({scope}: {scope:string}) {
     try {
       const current = readHistory(window.localStorage.getItem(storageKey));
       const next = applyTickerCorrections(current,latest.day,tickerDraft);
+      const removed = removedHoldingKeys(current.at(-1),window.localStorage.getItem(removalKey));
+      const remaining = new Set(next.at(-1)?.rows.map(holdingRemovalKey));
+      if ([...removed].some(key=>!remaining.has(key))) throw new Error("A removed holding cannot be renamed. Add it in a new snapshot if you hold it again.");
       window.localStorage.setItem(storageKey,JSON.stringify(next));
       window.dispatchEvent(new Event(updateEvent));
       setTickerDraft("");
@@ -296,27 +331,28 @@ function PersonalHoldingsView({scope}: {scope:string}) {
     {raw === loading && <p role="status">Loading saved snapshots…</p>}
     {raw !== loading && !history && <p role="alert">Holdings storage is unavailable or unreadable. No data was changed.</p>}
     {history && <>
+      {removalError && <p role="alert">Current holdings could not be verified. Your saved snapshots are unchanged.</p>}
       <div className={styles.bento}>
         <section className={"d-block " + styles.card + " " + styles.chartCard} aria-label="Portfolio market value">
-          {latest && combined ? <>
+          {active && combined ? <>
             <h2 className="d-h2">Grand total</h2>
             <MarketEstimate {...combined} scope="Combined holdings" variant="headline"/>
-            <PortfolioVisitChart rows={latest.rows} reading={delayed.result}/>
+            <PortfolioVisitChart rows={active.rows} reading={delayed.result}/>
             <details className={styles.quoteInfo}><summary>About these values</summary>
               <p>Regular-session Alpaca SIP quotes are delayed by at least 15 minutes. Unpriced positions and cash are excluded.</p>
               <p>{combined.market.priced} of {combined.market.positions} positions priced. {combined.market.compared} of {combined.market.positions} positions compared to their previous close. {combined.market.asOf&&<>Oldest quote: <time dateTime={combined.market.asOf}>{combined.market.asOf.slice(11,16)} UTC</time>.</>}</p>
               <p>Since purchase estimates buy values from the saved value and app-reported gain, not broker cost basis. The chart uses only holdings priced at every point in the recent line, so it may cover fewer holdings than the grand total. It starts over after a quote outage, a change to saved positions or the end of the session.</p>
               {currency==="KES" && <p>{rate ? <>FX: {rate.rate} KES per USD on <time dateTime={rate.updatedAt}>{rate.updatedAt.slice(0,10)}</time>.</> : "KES conversion is unavailable; amounts are shown in USD."}</p>}
             </details>
-          </> : <h2 className="d-h2">No holdings yet</h2>}
+          </> : <h2 className="d-h2">{removalError ? "Current holdings unavailable" : latest ? "No current holdings" : "No holdings yet"}</h2>}
         </section>
-        <AccountMix rows={latest?.rows ?? []} reading={delayed.result}/>
+        <AccountMix rows={activeRows} reading={delayed.result}/>
       </div>
-      {latest && marketRows && <PortfolioSnowflake snapshot={{...latest,rows:marketRows}} marketWeighted/>}
-      {latest && <PortfolioHeatmap snapshot={latest} delayed={delayed.result}/>}
-      {latest && <section className={"d-block " + styles.card}>
+      {active && marketRows && <PortfolioSnowflake snapshot={{...active,rows:marketRows}} marketWeighted/>}
+      {active && <PortfolioHeatmap snapshot={active} delayed={delayed.result}/>}
+      {active && <section className={"d-block " + styles.card}>
         <div className={styles.sectionHead}><h2 className="d-h2">What you hold</h2></div>
-        <GroupedHoldings rows={latest.rows} marketDay={marketDay} reading={delayed.result} scroll/>
+        <GroupedHoldings rows={active.rows} marketDay={marketDay} reading={delayed.result} scroll/>
       </section>}
       <section id="holdings-entry" className={"d-block " + styles.card + " " + styles.entry}>
         <div className={styles.sectionHead}><span className={styles.eyebrow}>Manual entry</span><h2 className="d-h2">{latest ? "Add a dated snapshot" : "Add your first snapshot"}</h2></div>
@@ -327,7 +363,7 @@ function PersonalHoldingsView({scope}: {scope:string}) {
           <label>Holdings <textarea className="control" rows={7} maxLength={maxImportLength} required value={draft} aria-describedby="holdings-format" onChange={e=>{setDraft(e.target.value);setPreview(null);}}/></label>
           <p id="holdings-format" className="d-note">One row per holding: account, holding label, shares, USD value, and an optional app change %. Commas or tabs work. Leave an unknown field blank.</p>
           <div className={styles.tabs}>
-            {latest && <button className="d-btn" type="button" disabled={!!draft} onClick={()=>{setDraft(toDraft(latest.rows));setPreview(null);}}>Copy last holdings (not values)</button>}
+            {active && <button className="d-btn" type="button" disabled={!!draft} onClick={()=>{setDraft(toDraft(activeRows));setPreview(null);}}>Copy last holdings (not values)</button>}
             <button className="d-btn" type="submit">Review snapshot</button>
           </div>
         </form>
@@ -346,6 +382,20 @@ function PersonalHoldingsView({scope}: {scope:string}) {
           <h2 id="manage-saved-holdings" className="d-h2">Manage saved holdings</h2>
           <p className="d-note">Correct ticker labels, share counts, or the broker-reported change used to estimate buy value.</p>
         </div>
+        <details className={styles.changesEditor}>
+          <summary>Remove a holding</summary>
+          <form className={styles.form} onSubmit={removeHolding}>
+            <label>Holding to remove <select className="control" required disabled={!activeRows.length}
+              value={removal.day===latest.day ? removal.key : ""} aria-describedby="holding-removal-info"
+              onChange={e=>{setRemoval({day:latest.day,key:e.target.value});setRemovalNotice("");}}>
+              <option value="">{removalError ? "Unavailable" : activeRows.length ? "Select a holding" : "No current holdings"}</option>
+              {activeRows.map(row=><option key={holdingRemovalKey(row)} value={holdingRemovalKey(row)}>{row.account} / {row.label}</option>)}
+            </select></label>
+            <p id="holding-removal-info" className="d-note">Remove it from the current holdings on this browser only. Saved snapshots stay unchanged. This does not record a sale or add cash.</p>
+            <button className="d-btn" type="submit" disabled={removal.day!==latest.day||!activeRows.some(row=>holdingRemovalKey(row)===removal.key)}>Remove from current holdings</button>
+            {removalNotice && <p role="status">{removalNotice}</p>}
+          </form>
+        </details>
         <details className={styles.changesEditor}>
           <summary>Correct saved ticker labels</summary>
           <form className={styles.form} onSubmit={saveTickerLabels}>
