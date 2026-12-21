@@ -40,7 +40,7 @@ it("renders stock moves, recaps, and session reports with distinct layouts and a
   expect(html).not.toContain("Gainers: FICT");
   expect(html).toMatch(/<dt[^>]*>Gainers<\/dt>/);
   expect(html).toMatch(/<dt[^>]*>Losers<\/dt>/);
-  expect(html.match(/>Show price chart<\/button>/g)).toHaveLength(1);
+  expect(html).not.toContain("Show price chart");
   expect(html).toContain("This is a test.");
 });
 
@@ -75,7 +75,7 @@ it("gives verified stock moves a headline and gives valid recap moves proportion
  expect(html).toContain("Unchanged fallback body");
 });
 
-it("gives the inbox its own heading and keeps recent notices in reading order",()=>{
+it("places compact notices and tall recaps in independent lanes with accurate unread labels",()=>{
  fixtures.rows=[
   row("first","watchlist-move","FICT +3.16%","Latest alert",{},"FICT"),
   row("second","digest","Overnight & after hours",digestBody,recapData),
@@ -83,9 +83,19 @@ it("gives the inbox its own heading and keeps recent notices in reading order",(
  const html=renderToStaticMarkup(<NotificationCenter/>);
  expect(html).toMatch(/<h1[^>]*>Notifications<\/h1>/);
  expect(html).toMatch(/<h2[^>]*id="notification-inbox-title"[^>]*>Alert inbox<\/h2>/);
- expect(html).toContain('data-card-role="lead"');
- expect(html).toContain('data-card-role="companion"');
- expect(html).toContain('data-card-role="standard"');
- expect(html.indexOf('data-card-role="lead"')).toBeLessThan(html.indexOf('data-card-role="companion"'));
+ expect(html).toContain('data-alert-lane="updates"');
+ expect(html).toContain('data-alert-lane="recaps"');
+ expect(html).toContain('aria-label="4 unread market alerts"');
+ expect(html).toContain('aria-label="1 unread report notices"');
+ expect(html).not.toContain("Show price chart");
  expect(html).toContain("Browse research changes");
+});
+
+it("keeps retained older reports visible and separates paginated server history",()=>{
+ fixtures.rows=Array.from({length:25},(_,i)=>({...row("old-"+i,"test","Old retained alert "+i,"Saved alert"),created_at:"2026-01-04T12:00:00Z"}));
+ const html=renderToStaticMarkup(<NotificationCenter/>);
+ expect(html).toContain("Old retained alert 24");
+ expect(html).toContain('aria-label="Notification pages"');
+ expect(html).toContain('>Older</button>');
+ expect(html).not.toContain('data-alert-lane="recaps"');
 });

@@ -20,3 +20,13 @@
 .menu { position:absolute; right:0; top:2.2rem; z-index:5; display:grid; min-width:11rem; padding:.35rem; border-radius:18px; background:var(--panel); box-shadow:0 8px 28px #0006; }
 .menu button { text-align:left; padding:.55rem .75rem; border-radius:12px; font-size:14px; font-weight:600; }
 .menu button:hover { background:var(--bg); }
+
+.root[data-mode="history"] { margin-block-start:1rem; padding:0; background:transparent; border:0; }
+.root[data-mode="history"] .head h2 { font-family:Georgia,"Times New Roman",serif; font-size:clamp(1.4rem,2.7vw,2rem); }
+.root[data-mode="history"] .list { align-items:start; }
+.root[data-mode="history"] .list li { background:var(--panel); border:1px solid var(--line); border-radius:.9rem; gap:.57rem; padding:.85rem 1rem; opacity:1; }
+.root[data-mode="history"] .list li:not([data-read]) { border-inline-start:3px solid var(--accent); }
+.root[data-mode="history"] .list li h3 { font-size:clamp(1.05rem,2vw,1.3rem); letter-spacing:-.025em; }
+.root[data-mode="history"] .meta { font-size:.76rem; }
+.root[data-mode="history"] .source { display:inline-flex; padding-block-start:.45rem; border-top:1px solid var(--line); width:100%; }
+.unread { color:var(--accent); font-weight:680; }

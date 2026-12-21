@@ -238,3 +238,34 @@
   .inbox .editorialFooter { align-items: flex-start; }
   .inbox .editorialActions { margin-inline-start: 0; }
 }
+
+/* Separate flows: a market recap never sets the height of alerts next to it. */
+.inbox .alertLanes { display:grid; gap:.9rem; align-items:start; margin-block-start:1rem; grid-template-columns:minmax(0,1fr); }
+.inbox .alertLane { display:flex; flex-direction:column; gap:.75rem; margin:0; min-width:0; }
+.inbox .alertLane > li { padding:.85rem 1rem; }
+.inbox .alertLane .noticeBody { min-height:0; }
+.inbox .alertLane .editorialFooter { margin-block-start:.2rem; }
+.inbox .alertLane[data-alert-lane="updates"] .stockChange { font-size:clamp(1.6rem,5cqw,2.65rem); }
+.inbox .alertLane[data-alert-lane="updates"] .stockTicker { min-width:2.8rem; min-height:2.65rem; }
+@container (min-width:44rem) {
+  .inbox .alertLanes[data-split="true"] { grid-template-columns:minmax(0,7fr) minmax(0,5fr); }
+}
+.inboxHead .filter { display:inline-flex; align-items:center; gap:.3rem; }
+.filterCount {
+  display:inline-grid; place-items:center; min-width:1.15rem; min-height:1.15rem; padding-inline:.28rem;
+  border-radius:99rem; background:var(--terracotta-tint); color:var(--terracotta-ink);
+  font-size:.66rem; font-weight:760; font-variant-numeric:tabular-nums;
+}
+.inboxPages { align-items:center; font-size:.82rem; color:var(--sub); }
+.priceAlerts { display:grid; gap:.55rem; margin-block-start:1rem; }
+.priceAlerts h2 { font-size:1.2rem; font-weight:740; }
+.priceAlerts > p { font-size:.88rem; }
+.priceRules { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:.75rem; }
+.priceRules > li { display:grid; align-content:start; gap:.6rem; padding:.9rem 1rem; border:1px solid var(--line); border-radius:.9rem; background:var(--panel); min-width:0; overflow-wrap:anywhere; }
+.priceRuleTop,.priceRuleFoot { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.5rem; }
+.priceRuleTop a { font-weight:790; letter-spacing:.035em; color:var(--ink); }
+.priceRuleTop span { padding:.2rem .5rem; border-radius:99rem; font-size:.73rem; font-weight:700; background:var(--accent-tint); color:var(--accent); }
+.priceRuleTop span[data-triggered="true"] { background:var(--gold-tint); color:var(--gold-ink); }
+.priceRules strong { font-variant-numeric:tabular-nums; }
+.priceRuleFoot { padding-block-start:.55rem; border-top:1px solid var(--line); color:var(--sub); font-size:.76rem; }
+.priceEmpty { padding:.85rem; border:1px dashed var(--line); border-radius:.9rem; color:var(--sub); }
