@@ -1,4 +1,5 @@
-import {annualFilingGrowth,annualFilingProfitability,annualFilingValue} from "./annual-growth";
+import {annualFilingGrowth,annualFilingProfitability,annualFilingValue,isAnnualFilingEvidence,isAnnualFilingValue,type AnnualFilingGrowth,type AnnualFilingProfitability,type AnnualFilingValue} from "./annual-growth";
+import {savedAnnualResult,type SavedResultStore} from "./saved-annual-results";
 import { normalizeOwnershipDisclosures, type OwnershipDisclosureEvidence } from "./ownership-disclosures";
 import { assessAccountingQuality, type AccountingQualityEvidence } from "./accounting-quality";
 import { normalizeIssuerEvents, assessShareCounts, type IssuerEventEvidence, type ShareCountEvidence } from "./events";
@@ -37,16 +38,25 @@ async function loadVerifiedAnnualInputs(cik:string,symbol:string){
  return {facts,submissions};
 }
 
-export async function getSecAnnualFilingEvidence(cik:string,symbol:string){
- const data=await loadVerifiedAnnualInputs(cik,symbol);
- if(!data)return null;
- const {facts,submissions}=data,now=Date.now();
- return {growth:annualFilingGrowth(facts,submissions,cik,symbol,now),profitability:annualFilingProfitability(facts,submissions,cik,symbol,now)};
+export type SecAnnualFilingEvidence={growth:AnnualFilingGrowth|null;profitability:AnnualFilingProfitability|null};
+
+/** Same verified annual result as a fresh SEC read, saved for the current UTC day (see saved-annual-results). */
+export async function getSecAnnualFilingEvidence(cik:string,symbol:string,now=Date.now(),store?:SavedResultStore):Promise<SecAnnualFilingEvidence|null>{
+ return savedAnnualResult("filing",cik,symbol,new Date(now).toISOString().slice(0,10),async()=>{
+  const data=await loadVerifiedAnnualInputs(cik,symbol);
+  if(!data)return undefined;
+  const {facts,submissions}=data;
+  return {growth:annualFilingGrowth(facts,submissions,cik,symbol,now),profitability:annualFilingProfitability(facts,submissions,cik,symbol,now)};
+ },isAnnualFilingEvidence,store);
 }
 
-export async function getSecAnnualValueEvidence(cik:string,symbol:string,cutoff:number){
- const data=await loadVerifiedAnnualInputs(cik,symbol);
- return data?annualFilingValue(data.facts,data.submissions,cik,symbol,cutoff):null;
+/** Filing EPS accepted before the session (cutoff), saved per session day. */
+export async function getSecAnnualValueEvidence(cik:string,symbol:string,cutoff:number,store?:SavedResultStore):Promise<AnnualFilingValue|null>{
+ if(!Number.isFinite(cutoff))return null;
+ return savedAnnualResult("value",cik,symbol,new Date(cutoff).toISOString().slice(0,10),async()=>{
+  const data=await loadVerifiedAnnualInputs(cik,symbol);
+  return data?annualFilingValue(data.facts,data.submissions,cik,symbol,cutoff):undefined;
+ },isAnnualFilingValue,store);
 }
 
 export async function getSecResearch(symbol: string): Promise<SecResearchResult> {
