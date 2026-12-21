@@ -91,12 +91,16 @@ describe("savedAnnualResult",()=>{
   expect(key).toBe("research/sec-annual-results/v1/value/0002023554-SNDK.json");
  });
 
- it("validates saved growth and profitability evidence",()=>{
+ it("validates saved growth, profitability and health evidence",()=>{
   const sourceUrl=filing.sourceUrl;
-  expect(isAnnualFilingEvidence({growth:null,profitability:null})).toBe(true);
+  expect(isAnnualFilingEvidence({growth:null,profitability:null,health:null})).toBe(true);
   expect(isAnnualFilingEvidence({growth:{changePercent:12,latestEnd:"2026-07-03",priorEnd:"2025-06-27",filed:"2026-08-17",sourceUrl,longYear:true},
-   profitability:{netMargin:20,fcfMargin:15,latestEnd:"2026-07-03",filed:"2026-08-17",sourceUrl,longYear:true,capexBasis:"property-and-equipment"}})).toBe(true);
-  expect(isAnnualFilingEvidence({growth:{changePercent:"12"},profitability:null})).toBe(false);
-  expect(isAnnualFilingEvidence({growth:null,profitability:{netMargin:20,fcfMargin:15,latestEnd:"2026-07-03",filed:"2026-08-17",sourceUrl,longYear:true,capexBasis:"guess"}})).toBe(false);
+   profitability:{netMargin:20,fcfMargin:15,latestEnd:"2026-07-03",filed:"2026-08-17",sourceUrl,longYear:true,capexBasis:"property-and-equipment"},
+   health:{liabilitiesToAssets:.75,currentRatio:.8,balanceDate:"2026-07-03",filed:"2026-08-17",sourceUrl}})).toBe(true);
+  // Saved before the health measure existed: read SEC again rather than guess.
+  expect(isAnnualFilingEvidence({growth:null,profitability:null})).toBe(false);
+  expect(isAnnualFilingEvidence({growth:{changePercent:"12"},profitability:null,health:null})).toBe(false);
+  expect(isAnnualFilingEvidence({growth:null,profitability:{netMargin:20,fcfMargin:15,latestEnd:"2026-07-03",filed:"2026-08-17",sourceUrl,longYear:true,capexBasis:"guess"},health:null})).toBe(false);
+  expect(isAnnualFilingEvidence({growth:null,profitability:null,health:{liabilitiesToAssets:-1,currentRatio:.8,balanceDate:"2026-07-03",filed:"2026-08-17",sourceUrl}})).toBe(false);
  });
 });

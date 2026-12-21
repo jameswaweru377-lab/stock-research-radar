@@ -1,4 +1,4 @@
-import {annualFilingGrowth,annualFilingProfitability,annualFilingValue,isAnnualFilingEvidence,isAnnualFilingValue,type AnnualFilingGrowth,type AnnualFilingProfitability,type AnnualFilingValue} from "./annual-growth";
+import {annualFilingGrowth,annualFilingHealth,annualFilingProfitability,annualFilingValue,isAnnualFilingEvidence,isAnnualFilingValue,type AnnualFilingGrowth,type AnnualFilingHealth,type AnnualFilingProfitability,type AnnualFilingValue} from "./annual-growth";
 import {savedAnnualResult,type SavedResultStore} from "./saved-annual-results";
 import { normalizeOwnershipDisclosures, type OwnershipDisclosureEvidence } from "./ownership-disclosures";
 import { assessAccountingQuality, type AccountingQualityEvidence } from "./accounting-quality";
@@ -38,7 +38,7 @@ async function loadVerifiedAnnualInputs(cik:string,symbol:string){
  return {facts,submissions};
 }
 
-export type SecAnnualFilingEvidence={growth:AnnualFilingGrowth|null;profitability:AnnualFilingProfitability|null};
+export type SecAnnualFilingEvidence={growth:AnnualFilingGrowth|null;profitability:AnnualFilingProfitability|null;health:AnnualFilingHealth|null};
 
 /** Same verified annual result as a fresh SEC read, saved for the current UTC day (see saved-annual-results). */
 export async function getSecAnnualFilingEvidence(cik:string,symbol:string,now=Date.now(),store?:SavedResultStore):Promise<SecAnnualFilingEvidence|null>{
@@ -46,7 +46,8 @@ export async function getSecAnnualFilingEvidence(cik:string,symbol:string,now=Da
   const data=await loadVerifiedAnnualInputs(cik,symbol);
   if(!data)return undefined;
   const {facts,submissions}=data;
-  return {growth:annualFilingGrowth(facts,submissions,cik,symbol,now),profitability:annualFilingProfitability(facts,submissions,cik,symbol,now)};
+  return {growth:annualFilingGrowth(facts,submissions,cik,symbol,now),profitability:annualFilingProfitability(facts,submissions,cik,symbol,now),
+   health:annualFilingHealth(facts,submissions,cik,symbol,now)};
  },isAnnualFilingEvidence,store);
 }
 

@@ -39,7 +39,10 @@ export async function enrichSnowflakeValue(evidence:SnowflakeEvidence,load=getSe
    const filing=entry?.status==="completed"?entry.filing:null;
    const action=Object.hasOwn(actions,symbol)?actions[symbol]:undefined;
    const diagnostic=action?.diagnostic;
-   note(symbol,!filing?"value-filing-unverified":
+   // A completed SEC read with no usable filing EPS, where the saved annual earnings were already not positive,
+   // most often means a reported loss. Keep that plainer reason instead of suggesting a verification failure.
+   const loss=entry?.status==="completed"&&reasons[symbol]?.value==="positive-earnings-missing";
+   note(symbol,!filing?(loss?"positive-earnings-missing":"value-filing-unverified"):
     diagnostic==="disabled"?"value-actions-disabled":diagnostic==="denied"?"value-actions-denied":
     diagnostic==="limited"?"value-actions-limited":diagnostic==="incomplete"||action?.status==="partial"?"value-actions-incomplete":
     diagnostic==="busy"?"value-actions-busy":diagnostic==="unavailable"?"value-actions-unavailable":
