@@ -16,7 +16,10 @@ const label = (percent:number) => percent < .005 ? "+<0.01%" : "+" + percent.toF
 export function RisingSessionCard({members, rankedSession, now}:{members:readonly RisingMember[];rankedSession?:string;now:Date}) {
   const symbols = marketSessionState(now) === "closed" ? [] : members.map(row => row.symbol);
   const reading = useSessionQuoteReading(symbols, minute);
-  const {phase,session,covered,rows} = risingSessionMoves(members,reading.quotes,reading.snapshots,now);
+  // Today’s time display is rounded to 15 seconds. A quote received since
+  // that clock tick is already observable; later ticks still expire it.
+  const observationNow = new Date(Math.max(now.valueOf(), reading.checkedAt));
+  const {phase,session,covered,rows} = risingSessionMoves(members,reading.quotes,reading.snapshots,observationNow);
   const latest = rows.reduce((max,v) => Date.parse(v.asOf) > max ? Date.parse(v.asOf) : max, -Infinity);
   const source = [...new Set(rows.map(r => feeds[r.feed]))].join(" / ");
   const basis = phase === "after-hours" ? "vs the same day’s SIP close" : "vs the prior regular close";

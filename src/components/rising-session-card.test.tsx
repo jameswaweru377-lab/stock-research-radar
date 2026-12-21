@@ -40,3 +40,11 @@ it("keeps closed, no reliable prices and no gains distinguishable", () => {
  read.mockReturnValueOnce({quotes:{AAA:{...quote,price:99}},snapshots:{},checkedAt:now.valueOf()});
  expect(renderToStaticMarkup(<RisingSessionCard members={members} now={now}/>)).toContain("No gains among");
 });
+
+it("shows a valid quote received after Today’s last clock tick", () => {
+ const checkedAt=new Date("2026-12-21T18:00:10Z").valueOf();
+ read.mockReturnValueOnce({quotes:{AAA:{...quote,asOf:"2026-12-21T18:00:08Z"}},snapshots:{},checkedAt});
+ const view=renderToStaticMarkup(<RisingSessionCard members={members} now={now}/>);
+ expect(view).toContain("+37.49%");
+ expect(view).toContain("18:00:08.000Z");
+});
