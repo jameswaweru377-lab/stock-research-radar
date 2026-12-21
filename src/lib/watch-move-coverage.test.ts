@@ -1,5 +1,6 @@
 import {expect,it} from "vitest";
-import {groupWatchMoves,watchCoverageNote} from "./watch-move-coverage";
+import type {DisplayQuote} from "./market/display-quote";
+import {groupWatchMoves,watchCoverageNote,watchMoveWithClose,watchMoveWindow} from "./watch-move-coverage";
 import {currentSessionQuote,lastCloseQuote} from "./market/session-quote";
 
 it("never files an absent price change under gains or assumes it is flat",()=>{
@@ -44,4 +45,22 @@ it("keeps Friday's completed close on Sunday but excludes a last-trade fallback"
  const groups = groupWatchMoves(rows,sunday);
  expect(groups.lost.map(row=>row.s)).toEqual(["FRI"]);
  expect(groups.unavailable.map(row=>row.s)).toEqual(["OLD","FALLBACK"]);
+});
+
+it("uses the dated catalog close only off-hours when a usable close-to-close quote is missing",()=>{
+ const close:DisplayQuote={symbol:"BBB",price:93,change:-7,changePercent:-7,date:"2026-12-18",volume:500,source:"Completed SIP session" as const};
+ const mondayPre=new Date("2026-12-21T13:00:00Z");
+ const choose=(window:Date,overrides:Partial<typeof close>={})=>watchMoveWithClose("BBB",undefined,{...close,...overrides},watchMoveWindow(window));
+ expect(choose(sunday)).toMatchObject({changePercent:-7,completedDate:"2026-12-18",status:"stale"});
+ expect(choose(mondayPre)).toBeDefined();
+ expect(choose(monday)).toBeUndefined();
+ expect(choose(sunday,{date:"2026-12-17"})).toBeUndefined();
+ expect(choose(sunday,{symbol:"OTHER"})).toBeUndefined();
+ expect(choose(sunday,{changePercent:null})).toBeUndefined();
+ expect(choose(sunday,{changePercent:0})?.changePercent).toBe(0);
+ const primary=lastCloseQuote(friday,currentSessionQuote(friday,"BBB",sunday),sunday)??undefined;
+ expect(watchMoveWithClose("BBB",primary,{...close,changePercent:-3},watchMoveWindow(sunday))).toBe(primary);
+ const fallback=choose(sunday);
+ expect(groupWatchMoves([{quote:fallback}],sunday).lost).toHaveLength(1);
+ expect(groupWatchMoves([{quote:fallback}],monday).unavailable).toHaveLength(1);
 });

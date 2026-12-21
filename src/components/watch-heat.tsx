@@ -22,7 +22,7 @@ export function heatTone(change: number | null | undefined, scale = 3) {
   return { k: mix(side.pale, side.deep, t), ink: dark ? "#fff" : "#13202b", sub: dark ? "#eef3f0" : "#2a3640", t };
 }
 const pct = (n: number | null | undefined) => n == null || !Number.isFinite(n) ? "—" : (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(2) + "%";
-export type HeatStock = { symbol: string; name?: string; group?: string; quote?: SessionQuote; closes?: number[]; reason: string | null; label?: string | null; news?: { headline: string; at: string | null } };
+export type HeatStock = { symbol: string; name?: string; group?: string; quote?: Pick<SessionQuote,"changePercent">; closes?: number[]; reason: string | null; label?: string | null; news?: { headline: string; at: string | null } };
 /** Stretch a line of length total so the part [a, b] grows by k and the rest shrinks to fit; boundaries between blocks stay in order. */
 const stretch = (v: number, a: number, b: number, total: number, k: number) => { const grow = Math.max(1, Math.min(k, 0.85 * total / (b - a || 1))), o = total - (b - a) < 1 ? 1 : (total - grow * (b - a)) / (total - (b - a)); return v <= a ? v * o : v <= b ? a * o + (v - a) * grow : a * o + (b - a) * grow + (v - b) * o; };
 export const warp = (box: Box, hot: Box, W: number, H: number, kx: number, ky: number): Box => { const x = stretch(box.x, hot.x, hot.x + hot.w, W, kx), y = stretch(box.y, hot.y, hot.y + hot.h, H, ky); return { x, y, w: stretch(box.x + box.w, hot.x, hot.x + hot.w, W, kx) - x, h: stretch(box.y + box.h, hot.y, hot.y + hot.h, H, ky) - y }; };

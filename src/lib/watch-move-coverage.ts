@@ -1,8 +1,11 @@
 import {lastCompletedSipSession,marketSessionDate,marketSessionState} from "./studio/market-session";
 
-type MoveQuote={
+import type {DisplayQuote} from "./market/display-quote";
+
+export type MoveQuote={
  changePercent:number|null;
- asOf:string;
+ asOf?:string;
+ completedDate?:string;
  status?:"current"|"stale";
  session?:string;
  changeBasis?:"completed-regular";
@@ -15,11 +18,20 @@ export function watchMoveWindow(now:Date){
 }
 
 export function watchMoveForSession<T extends MoveQuote>(quote:T|undefined,window:ReturnType<typeof watchMoveWindow>):T|undefined{
- if(quote?.changePercent==null||!Number.isFinite(quote.changePercent)||!window.date||marketSessionDate(new Date(quote.asOf))!==window.date)return undefined;
+ if(quote?.changePercent==null||!Number.isFinite(quote.changePercent)||!window.date||(quote.completedDate??(quote.asOf?marketSessionDate(new Date(quote.asOf)):null))!==window.date)return undefined;
  const applies=window.regular
   ? quote.session==="regular"&&quote.status==="current"&&quote.changeBasis!=="completed-regular"
   : quote.changeBasis==="completed-regular";
  return applies?quote:undefined;
+}
+
+/** Use the saved split-adjusted regular close only when the main quote doesn't cover this completed session. */
+export function watchMoveWithClose(symbol:string,primary:MoveQuote|undefined,snapshot:DisplayQuote|undefined,window:ReturnType<typeof watchMoveWindow>):MoveQuote|undefined{
+ const accepted=watchMoveForSession(primary,window);
+ if(accepted||window.regular)return accepted;
+ if(!snapshot||snapshot.symbol!==symbol||snapshot.source!=="Completed SIP session"||snapshot.date!==window.date||
+  !Number.isFinite(snapshot.price)||snapshot.price<=0||snapshot.changePercent===null||!Number.isFinite(snapshot.changePercent)||snapshot.changePercent<=-100)return undefined;
+ return {changePercent:snapshot.changePercent,completedDate:snapshot.date,status:"stale",changeBasis:"completed-regular"};
 }
 
 export function groupWatchMoves<T extends WithChange>(rows:readonly T[], now:Date){
