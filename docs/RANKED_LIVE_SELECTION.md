@@ -46,3 +46,13 @@ retention; a same-date re-publish does not rewrite a basket). Baskets recorded f
 ranking file that set them (`current.source`: data date, build time, code); older baskets say that it was not
 recorded. These close-to-close figures are a retrospective comparison, not executable or forward results.
 SPY is shown without costs.
+
+## Publication-aware record
+
+`quant/ewom_publish.py` writes an immutable copy (`ewom/versions/<data date>/<sha256>.json`), then the history
+and latest pointers, reads latest back, and only then writes `ewom/published/<sha256>.json`. A failed or partial
+run leaves no receipt. A retry keeps the first receipt. The worker keeps `ewom/published-track-v1.json`: same
+holding rule and costs, entry at the first NYSE regular open strictly after the receipt time, split-adjusted SIP
+bars, returns withheld if any open or mark is missing. SPY is gross; no approved method charges it here.
+`publishedAt` is when the publisher verified the R2 object, not when a reader saw the page (the worker refreshes
+on its own schedule). Earlier rankings have no receipt and none is created for them.

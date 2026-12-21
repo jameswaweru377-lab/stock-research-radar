@@ -163,7 +163,7 @@ export async function readQualityList(binding=serviceBinding()):Promise<QualityL
  }catch{return null;}
 }
 
-export type RankedTrackView={track:import("./ranked-track").TrackFile;totals:ReturnType<typeof import("./ranked-track").trackTotals>};
+export type RankedTrackView={track:import("./ranked-track").TrackFile;totals:ReturnType<typeof import("./ranked-track").trackTotals>;published?:import("./published-record").PublishedRecord|null};
 /** Live track record of the Ranked top 20 (paper portfolio), from the listings worker. */
 export async function readRankedTrack(binding=serviceBinding()):Promise<RankedTrackView|null>{
  if(!binding)return null;
@@ -171,6 +171,6 @@ export async function readRankedTrack(binding=serviceBinding()):Promise<RankedTr
   const response=await binding.fetch(new Request("https://market-listings.internal/ranked/track",{signal:AbortSignal.timeout(6000)}));
   if(!response.ok||Number(response.headers.get("content-length"))>4_000_000){await response.body?.cancel();return null;}
   const data=await response.json() as RankedTrackView&{status?:string};
-  return data?.status==="ok"&&data.track?.version===1&&Array.isArray(data.track.periods)?{track:data.track,totals:data.totals}:null;
+  return data?.status==="ok"&&data.track?.version===1&&Array.isArray(data.track.periods)?{track:data.track,totals:data.totals,published:data.published??null}:null;
  }catch{return null;}
 }

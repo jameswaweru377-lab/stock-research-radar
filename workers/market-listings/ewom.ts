@@ -2,13 +2,14 @@ import type {SnapshotBucket} from "./store";
 import {readHead,readRegularCatalog} from "./store";
 import type {SinceFile,SinceRow} from "../../src/lib/market/ewom-since";
 import {readSince} from "./ewom-since";
+import type {Publication} from "../../src/lib/market/published-record";
 
 /** Monthly EWOM quality rank (published by the ewom-monthly workflow). Parsed once per object version. */
 const key="ewom/latest.json";
 let cached:{etag:string;data:EwomFile}|null=null;
 export type EwomRaw={pe:number|null;revenue_growth:number|null;trend_12_1:number|null;op_margin_on_assets:number|null};
 export type EwomRow={score:number|null;focused?:number|null;industry:string;industryKey?:string|null;signals:Record<string,number>;raw?:EwomRaw;cap?:number|null;below_average?:boolean;avg9_ratio?:number|null};
-export type EwomFile={version:1|2;eligible?:number;unranked?:Record<string,string>;asof:string;month:string;generatedAt:string;code?:string|null;stocks:number;tier:string;test:Record<string,unknown>;signalLabels:Record<string,string>;forward:Record<string,unknown>;previousTop?:{month:string;asof:string;symbols:string[]}|null;
+export type EwomFile={version:1|2;eligible?:number;unranked?:Record<string,string>;asof:string;month:string;generatedAt:string;code?:string|null;/** Checksum of the published bytes; set on read. */ sha256?:string;stocks:number;tier:string;test:Record<string,unknown>;signalLabels:Record<string,string>;forward:Record<string,unknown>;previousTop?:{month:string;asof:string;symbols:string[]}|null;
  /** v3 (docs/RANKED_V3_PREREGISTRATION.md): listed companies best first, $2B+ and at most 3 per industry in the top 20. */
  order?:string[]|null;scoreOrder?:string[];selectedTop?:string[];rules?:{min_cap:number;per_industry:number;average_months?:number}|null;rows:Record<string,EwomRow>};
 
@@ -29,9 +30,21 @@ export async function readEwom(bucket:SnapshotBucket):Promise<EwomFile|null>{
  if(cached?.etag===head.etag)return cached.data;
  const body=await bucket.get(key,{range:{offset:0,length:head.size},onlyIf:{etagMatches:head.etag}});
  if(!body?.arrayBuffer)return null;
- const data=JSON.parse(new TextDecoder().decode(await body.arrayBuffer())) as EwomFile;
+ const bytes=await body.arrayBuffer(),data=JSON.parse(new TextDecoder().decode(bytes)) as EwomFile;
  if((data?.version!==1&&data?.version!==2)||typeof data.rows!=="object")return null;
+ data.sha256=[...new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))].map(b=>b.toString(16).padStart(2,"0")).join("");
  cached={etag:head.etag,data};return data;
+}
+
+/** The receipt the publisher wrote for exactly these bytes. No receipt means publication is not verified. */
+export async function readPublication(bucket:SnapshotBucket,file:EwomFile):Promise<Publication|null>{
+ if(!file.sha256)return null;
+ const k="ewom/published/"+file.sha256+".json",head=await bucket.head(k).catch(()=>null);
+ if(!head||head.size<2||head.size>4096)return null;
+ const body=await bucket.get(k,{range:{offset:0,length:head.size},onlyIf:{etagMatches:head.etag}}).catch(()=>null);
+ if(!body?.arrayBuffer)return null;
+ const r=JSON.parse(new TextDecoder().decode(await body.arrayBuffer())) as Partial<Publication>;
+ return r.sha256===file.sha256&&Number.isFinite(Date.parse(r.publishedAt??""))?{sha256:file.sha256,asof:file.asof,publishedAt:r.publishedAt!,generatedAt:file.generatedAt||null}:null;
 }
 
 /** One stock's rank plus the shared context (no other stocks' rows). */
@@ -63,7 +76,7 @@ export function ewomList(file:EwomFile,catalog:{session:string;rows:{symbol:stri
  return {...meta,session:catalog?.session??null,sinceUpdatedAt:since&&since.asof===file.asof?since.updatedAt:null,rows};
 }
 
-let listCache:{at:number;etag:string;since:string|null;data:ReturnType<typeof ewomList>}|null=null;
+let listCache:{at:number;etag:string;since:string|null;publishedAt:string|null;data:ReturnType<typeof ewomList>}|null=null;
 const listKey="ewom/list-v5.json";
 /** Shared by every server copy: a finished result is saved in R2 under a stamp of its inputs, so a copy with an empty
  * memory reads it back instead of rebuilding it (the ranked list and the large-company screen each take about a second). */
@@ -84,8 +97,9 @@ export async function readEwomList(bucket:SnapshotBucket,now=Date.now()){
  const file=await readEwom(bucket);if(!file)return null;
  const etag=cached?.etag??"";
  const since=await readSince(bucket);
- if(listCache&&listCache.etag===etag&&listCache.since===(since?.updatedAt??null)&&now-listCache.at<15*60000)return listCache.data;
- const stamp=[etag,since?.updatedAt??"",(await readHead(bucket).catch(()=>null))?.etag??""].join("|");
- const data=await listFromStore(bucket,listKey,stamp,async()=>ewomList(file,await readRegularCatalog(bucket).catch(()=>null),since),d=>!!d.session);
- listCache={at:now,etag,since:since?.updatedAt??null,data};return data;
+ const publishedAt=(await readPublication(bucket,file))?.publishedAt??null;
+ if(listCache&&listCache.etag===etag&&listCache.publishedAt===publishedAt&&listCache.since===(since?.updatedAt??null)&&now-listCache.at<15*60000)return listCache.data;
+ const stamp=[etag,publishedAt??"",since?.updatedAt??"",(await readHead(bucket).catch(()=>null))?.etag??""].join("|");
+ const data=await listFromStore(bucket,listKey,stamp,async()=>({...ewomList(file,await readRegularCatalog(bucket).catch(()=>null),since),publishedAt}),d=>!!d.session);
+ listCache={at:now,etag,publishedAt,since:since?.updatedAt??null,data};return data;
 }

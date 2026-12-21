@@ -1,14 +1,14 @@
 import {expect,it,vi} from "vitest";
 
 const syms=Array.from({length:45},(_,i)=>"S"+String(i).padStart(2,"0"));
-const full=()=>({asof:"2026-11-30",generatedAt:"2026-12-10T08:00:00+00:00",code:"abc1234",generatedAt:"2026-12-10T08:00:00+00:00",code:"abc1234",order:syms.slice(),selectedTop:syms.slice(0,20) as string[]|undefined,
+const full=()=>({asof:"2026-11-30",generatedAt:"2026-12-10T08:00:00+00:00",code:"abc1234",order:syms.slice(),selectedTop:syms.slice(0,20) as string[]|undefined,
  rows:Object.fromEntries(syms.map((s,i)=>[s,{score:100-i,industryKey:s as string|null}]))});
 let ewom=full();
 vi.mock("./ewom",async importOriginal=>({...await importOriginal<typeof import("./ewom")>(),readEwom:vi.fn(async()=>ewom)}));
 const sinceFile=()=>({asof:"2026-11-30",priceSession:"2026-12-11",bySymbol:Object.fromEntries(syms.map(s=>[s,{base:100,baseDay:"2026-11-30",last:110,lastDay:"2026-12-11"}]))});
 let since=sinceFile();
 vi.mock("./ewom-since",()=>({readSince:vi.fn(async()=>since)}));
-import {readTrack,refreshTrack} from "./ranked-track";
+import {readPublishedRecord,readTrack,refreshPublishedRecord,refreshTrack} from "./ranked-track";
 
 function bucket(){
  const store=new Map<string,{bytes:Uint8Array;etag:string}>();let n=0;
@@ -124,4 +124,21 @@ it("uses same-basis split-adjusted marks for capped MTD and closing returns, req
   const t=(await readTrack(b as never))!;
   expect(t.periods[0]).toMatchObject({gross:null,spy:0,returns:{S00:0,S01:null}});
  }finally{since=sinceFile();}
+});
+
+it("starts the publication-aware record only from a receipt, and enters at the next open",async()=>{
+ const b=bucket(),env={ALPACA_API_KEY:"k",ALPACA_API_SECRET:"s"};
+ ewom={...full(),sha256:"f".repeat(64)} as ReturnType<typeof full>;
+ const opens=vi.fn(async(input:RequestInfo|URL)=>{
+  const url=new URL(String(input)),list=url.searchParams.get("symbols")!.split(","),end=url.searchParams.get("end")!;
+  return new Response(JSON.stringify({bars:Object.fromEntries(list.map(s=>[s,[bar("2026-11-30",100),bar("2026-12-11",100),{...bar(end,110),o:100}]])),next_page_token:null}));
+ }) as unknown as typeof fetch;
+ expect(await refreshPublishedRecord(env as never,b as never,new Date("2026-12-14T22:00:00Z"),opens)).toBeNull();
+ await b.put("ewom/published/"+"f".repeat(64)+".json",new TextEncoder().encode(JSON.stringify({sha256:"f".repeat(64),publishedAt:"2026-12-10T20:00:00Z"})));
+ await refreshPublishedRecord(env as never,b as never,new Date("2026-12-14T22:00:00Z"),opens);
+ const record=(await readPublishedRecord(b as never))!;
+ expect(record.baskets[0].entry).toBe("2026-12-11");
+ expect(record.mark).toMatchObject({status:"ok",asOf:"2026-12-14"});
+ expect(record.mark!.gross).toBeCloseTo(0.10,10);
+ expect(b.store.has("ewom/track-v1.json")).toBe(false);
 });
