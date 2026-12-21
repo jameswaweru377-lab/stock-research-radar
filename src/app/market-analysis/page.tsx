@@ -95,7 +95,7 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
     const reason=!snapshot?"Listings are being prepared. Please check again shortly.":
       snapshot.session!==expected?"Latest completed-session snapshot is pending; showing the previous successful session.":undefined;
     return <div className="d-stack terminal-markets">{top}
-      <div className="d-col"><MarketListingsView {...listings} pageSize={MARKET_PAGE_SIZE} sort={displayedSort} filters={filters} sectors={snapshot?.sectors??[...new Set([...Object.keys(snapshot?.marketContext?.sectors??{}),...(snapshot?.rows.flatMap(row=>row.sector&&row.sector!=="ETF"?[row.sector]:[])??[])])].sort()} sessionOpen={false} snapshotOnly query={q} catalogCount={snapshot?.total} quotes={{}}
+      <div className={"d-col "+styles.directory}><MarketListingsView {...listings} pageSize={MARKET_PAGE_SIZE} sort={displayedSort} filters={filters} sectors={snapshot?.sectors??[...new Set([...Object.keys(snapshot?.marketContext?.sectors??{}),...(snapshot?.rows.flatMap(row=>row.sector&&row.sector!=="ETF"?[row.sector]:[])??[])])].sort()} sessionOpen={false} snapshotOnly query={q} catalogCount={snapshot?.total} quotes={{}}
         source={snapshot?.source} reason={reason} asOf={snapshot?.generatedAt} sessionDate={snapshot?.session}/></div>
     </div>;
   }
