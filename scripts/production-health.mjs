@@ -37,7 +37,7 @@ export async function runHealth({base="https://stock-research-radar.jameswaweru3
  try{
   const response=await fetcher(new URL(path,origin),{redirect:"manual",headers:{...(token?{"x-radar-health-token":token}:{}),Accept:"application/json"},signal:AbortSignal.timeout(10000)});
   status=response.status;const data=await response.json();
-  const missing=["quote","chart","listingSearch"].filter(name=>data?.checks?.[name]!==true);
+  const missing=["quote","chart","listingSearch","priceAgreement"].filter(name=>data?.checks?.[name]!==true);
   if(status!==200||data?.status!=="ok"||missing.length)reason="Market data probe failed: "+(missing.join(", ")||"HTTP "+status);
  }catch{reason="Market data probe request failure";}
  const probe={pass:1,path,status,ms:Math.round(clock()-started),ok:!reason,reason};results.push(probe);log(JSON.stringify(probe));
