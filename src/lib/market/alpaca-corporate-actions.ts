@@ -202,7 +202,7 @@ export async function getValueCorporateActions(input:readonly string[],now=new D
  const lookup=(async()=>{
   try{
    const url=new URL("https://data.alpaca.markets/v1/corporate-actions");
-   for(const [k,v] of Object.entries({symbols:symbols.join(","),types:valueBatchTypes,...window,cas_region:"us",limit:String(LIMIT),data_quality:"all",sort:"desc"}))url.searchParams.set(k,v);
+   for(const [k,v] of Object.entries({symbols:symbols.join(","),types:valueBatchTypes,...window,region:"us",limit:String(LIMIT),data_quality:"all",sort:"desc"}))url.searchParams.set(k,v);
    const res=await fetcher(url,{method:"GET",cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(3500),headers:{"APCA-API-KEY-ID":env.ALPACA_API_KEY!,"APCA-API-SECRET-KEY":env.ALPACA_API_SECRET!,Accept:"application/json"}});
    if(!res.ok){await res.body?.cancel().catch(()=>undefined);return {};}
    const payload=record(await boundedJson(res)), actions=record(payload?.corporate_actions);
