@@ -1,4 +1,8 @@
 "use client";
+import {useChartStoredPreferences} from "./use-chart-stored-preferences";
+import {useRadarChartSeries} from "./use-radar-chart-series";
+import {ChartReplayControls,useChartReplayTimer,type Replay} from "./chart-replay";
+import {chartDrawingNode} from "./chart-drawing-layer";
 import { TerminalDropdown } from "./terminal-dropdown";
 import { ChartIndicatorDialog } from "./chart-indicator-dialog";
 import { ChartDailyRisk } from "./chart-daily-risk";
@@ -13,40 +17,32 @@ import {ChartPaperLedger} from "./chart-paper-ledger";
 import {calmChartDomain,type Bounds} from "../lib/market/calm-chart-domain";
 import {useEffect,useId,useMemo,useRef,useState} from "react";
 import type {PointerEvent as ReactPointerEvent,ReactNode,CSSProperties} from "react";
-import {useChartHistory} from "./use-chart-history";
 import {extendedBar,sessionBands,sessionLineRuns,stockBarDate} from "../lib/market/stock-chart-session";
 import type {SplitEvent} from "../lib/market/split-history";
 import {barDay,placeSplits,SplitTags} from "./split-notes";
-import {useChartMap} from "./use-chart-map";
-import {mapInterval,mapDate,mergeMapBars,sessionVwap,currentLevels,visibleMapLevels} from "../lib/market/chart-map";
+import {mapDate,currentLevels,visibleMapLevels} from "../lib/market/chart-map";
 import {ChartQuoteStrip} from "./chart-quote-info";
 import type {ChartQuoteInfo} from "../lib/market/chart-quote-info";
 import {dragPriceAxis,type PriceAxisBounds} from "../lib/market/price-axis-drag";
 import {ChartCommandIcon} from "./chart-command-icon";
 import type {ChartBar} from "../lib/market/chart-intervals";
-import {analyzeChart,candlePatternHistory} from "../lib/market/chart-analysis";
 import {placeLabels,textWidth} from "../lib/market/label-layout";
-import {marketStructure,liquidityHunts} from "../lib/market/market-structure";
 import {chartGeometry,chartPrice,chartChange,chartPriceDomain,defaultChartSlots,futureChartWindow,moveFutureChartWindow,latestChartViewport,zoomChartWindow,type ChartViewport} from "../lib/market/chart-viewport";
-import {chartStudyIndices,sma,ema,rsi,bollinger,macd,heikinAshi,rangeCount,drawingChange,fibLevelPrice,parseDrawings,chartCsv,drawingKinds,type Drawing,type DrawingKind,type ChartPoint,type ChartRange,type Value} from "../lib/market/chart-tools";
+import {rangeCount,chartCsv,drawingKinds,type Drawing,type DrawingKind,type ChartPoint,type ChartRange,type Value} from "../lib/market/chart-tools";
 import {ChartSymbolPanel,ChartSymbolSearch} from "./chart-symbol-panel";
 import {ChartAppearanceMenu,ChartArrangementMenu,ChartSaveMenu} from "./chart-layout-controls";
-import {arrangements,canonicalInterval,defaultAppearance,isLightColor,parseChartSettings,preferencesKey,validChartSymbol,validChartInterval,type ChartAppearance,type ChartSettings,type Arrangement,type Comparison,type ChartView} from "../lib/market/chart-layouts";
+import {arrangements,canonicalInterval,defaultAppearance,isLightColor,preferencesKey,validChartSymbol,validChartInterval,type ChartAppearance,type ChartSettings,type Arrangement,type Comparison,type ChartView} from "../lib/market/chart-layouts";
 import {chartGroups,parseBars} from "../lib/market/chart-intervals";
-import {computeHtfSweepCisd,htfChoicesFor,validHtfChoice} from "../lib/market/htf-sweep-cisd";
-import {useClosedBars} from "./use-closed-bars";
-import {HtfCisdMarks,HtfCisdDashboard,HtfCandlePanel,intervalSeconds} from "./htf-cisd-overlay";
+import {validHtfChoice} from "../lib/market/htf-sweep-cisd";
+import {HtfCisdMarks,HtfCisdDashboard,HtfCandlePanel} from "./htf-cisd-overlay";
 import {marketSessionState} from "../lib/studio/market-session";
 import {useTallScreen} from "./use-tall-screen";
-import {joinFlat} from "../lib/market/join-flat";
 import {momentumKind,momentumKinds,priceTicks,readableRange,stepPath,volumeTop} from "../lib/market/chart-steps";
-import {useEngineHistory} from "./use-engine-history";
 
 const patternCode:Record<string,string>={"Doji":"D","Hammer":"H","Shooting Star":"SS","Bullish Engulfing":"BE","Bearish Engulfing":"BE","Morning Star":"MS","Evening Star":"ES"};
 const modes=[["candles","Candles"],["bars","OHLC bars"],["line","Line"],["area","Area"],["heikin","Heikin-Ashi"]] as const;
 type Mode=typeof modes[number][0];
 const structureKinds:readonly string[]=["Bullish FVG","Bearish FVG","Bullish order block","Bearish order block"];
-const noBars:ChartBar[]=[];
 const indicators=[["sma20","SMA 20","#5cbcf5"],["ema20","EMA 20","#2fd07f"],["ema50","EMA 50","#ff8f5a"],["bollinger","Bollinger 20, 2","#4fd6c8"],["rsi","RSI 14","#ff8f5a"],["macd","MACD 12, 26, 9","#b59bff"],["smc","Structure: BoS, CHoCH, sweeps","#b59bff"],["hunt","Liquidity hunt (sweep & reclaim)","#5cbcf5"],["patterns","Candlestick patterns","#ffbe0b"],["htfcisd","HTF Sweep + CISD","#ff9ec7"]] as const;
 const dailyRiskStudies=["adx","atr"] as const;
 type Indicator=typeof indicators[number][0]|typeof dailyRiskStudies[number];
@@ -58,7 +54,6 @@ const compactCount=(n:number)=>new Intl.NumberFormat("en-US",{notation:"compact"
 type Tool="crosshair"|DrawingKind;
 type Axis="linear"|"log"|"percent";
 type Zone="Africa/Nairobi"|"UTC"|"America/New_York";
-type Replay={bars:ChartBar[];position:number;playing:boolean};
 const toolWords:Record<Tool,string>={crosshair:"Cross",trend:"Line",horizontal:"Level",vertical:"Marker",rectangle:"Zone",measure:"Measure",fib:"Fib",text:"Text"};
 const toolNames:Record<Tool,string>={crosshair:"Pan / crosshair",trend:"Trend line",horizontal:"Horizontal level",vertical:"Vertical marker",rectangle:"Price zone",measure:"Measure",fib:"Fibonacci",text:"Text annotation"};
 const vol=(n:number)=>n.toLocaleString("en-US",{maximumFractionDigits:8});
@@ -137,13 +132,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const storageKey="radar.chart.drawings.v1:"+symbol+":"+interval+(embedded?":"+paneId:"");
  const chartView:ChartView={symbol,interval:canonicalInterval(interval),preset,range:viewConfig?.range??"recent",count:viewConfig?.count};
  const chartStyle={"--chart-bg":appearance.background==="auto"?(fullWorkspace?"var(--bg)":"var(--panel)"):appearance.background,"--chart-pane":appearance.background==="auto"?"var(--pane)":`color-mix(in srgb,${appearance.background} 93%,${isLightColor(appearance.background)?"#000":"#fff"})`,"--chart-grid-color":appearance.grid==="auto"?"var(--line)":appearance.grid,"--chart-grid-opacity":appearance.gridOpacity/100,"--chart-axis-color":appearance.background==="auto"?"var(--sub)":isLightColor(appearance.background)?"#49556b":"#aab5c7","--chart-crosshair":appearance.crosshair==="auto"?"var(--chart-axis-color)":appearance.crosshair,"--chart-line":appearance.line,"--chart-label-bg":appearance.background==="auto"?"var(--ink)":isLightColor(appearance.background)?"#182131":"#e0e7f1","--chart-label-text":appearance.background==="auto"?"var(--panel)":isLightColor(appearance.background)?"#ffffff":"#111827"} as CSSProperties;
- useEffect(()=>{
-  const frame=requestAnimationFrame(()=>{try{setDrawings(parseDrawings(JSON.parse(localStorage.getItem(storageKey)??"[]")));const saved=localStorage.getItem(settingsKey);const p=parseChartSettings(JSON.parse(saved??"{}"));
-   setMode(p.mode);setSelected(p.indicators);setVwapOn(p.vwap);setLevelsOn(p.keyLevels);setMomentumOn(p.momentum);setJoinOn(p.joinFlat);setShowVolume(p.volume);setAxis(p.axis);setZone(p.zone);setAppearance(p.appearance);setArrangement(p.arrangement);setComparisons(p.comparisons);setShowSymbols(!embedded&&saved!==null&&p.showSymbols);
-  }catch{}finally{setStorageReady(true);}});return()=>cancelAnimationFrame(frame);
- },[storageKey,settingsKey,embedded]);
- useEffect(()=>{if(storageReady)try{localStorage.setItem(storageKey,JSON.stringify(drawings));}catch{}},[drawings,storageReady,storageKey]);
- useEffect(()=>{if(storageReady)try{localStorage.setItem(settingsKey,JSON.stringify(settings));}catch{}},[settings,settingsKey,storageReady]);
+ useChartStoredPreferences({storageKey,settingsKey,embedded,drawings,settings,storageReady,setDrawings,setMode,setSelected,setVwapOn,setLevelsOn,setMomentumOn,setJoinOn,setShowVolume,setAxis,setZone,setAppearance,setArrangement,setComparisons,setShowSymbols,setStorageReady});
  useEffect(()=>{
   const node=host.current;if(!node)return;
   const measure=()=>{const r=node.getBoundingClientRect();if(r.width>0&&r.height>0)setDimensions(d=>d.width===Math.round(r.width)&&d.height===Math.round(r.height)?d:{width:Math.round(r.width),height:Math.round(r.height)});};
@@ -155,63 +144,9 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
   const old=document.body.style.overflow;document.body.style.overflow="hidden";
   return()=>{document.body.style.overflow=old;window.removeEventListener("keydown",escape);};
  },[focused]);
- useEffect(()=>{
-  if(!replay?.playing)return;
-  const timer=window.setInterval(()=>setReplay(old=>old?{...old,position:Math.min(old.bars.length,old.position+1),playing:old.position+1<old.bars.length}:old),700);
-  return()=>window.clearInterval(timer);
- },[replay?.playing]);
+ useChartReplayTimer(replay,setReplay);
 
- const paged=useChartHistory(symbol,canonicalInterval(interval),adjusted===false?"raw":"split",historyBars,fullWorkspace&&!embedded&&!replay);
- const rawSource=useMemo(()=>replay?replay.bars.slice(0,replay.position):paged.bars,[replay,paged.bars]);
- // Quiet minutes are joined into readable candles here, so drawing, studies and panning all see the same candles.
- const joining=stairs&&joinOn&&(mode==="candles"||mode==="bars")&&/^\d+(?:s|m|h|d|w|mo)$/.test(interval);
- const joined=useMemo(()=>(list:ChartBar[])=>joining?joinFlat(list,(a,b)=>extendedBar(a,interval,stock)!==extendedBar(b,interval,stock)):null,[joining,interval,stock]);
- const source=useMemo(()=>joined(rawSource)?.bars??rawSource,[joined,rawSource]);
- // Include loaded history preceding the visible selection for indicator warm-up.
- // The current minute is provisional; studies see completed provider/trade bars only.
- const completedKey=fullWorkspace&&!replay&&interval==="1m"&&now!==undefined?JSON.stringify(rawSource.filter(bar=>Date.parse(bar.timestamp)<Math.floor(now/60000)*60000)):null;
- const completed=useMemo(()=>completedKey===null?null:JSON.parse(completedKey) as ChartBar[],[completedKey]);
- const studyRaw=completed??rawSource;
- const studyBars=useMemo(()=>joined(studyRaw)?.bars??studyRaw,[joined,studyRaw]);
- const mapEnabled=fullWorkspace&&!priceOnly&&!replay&&mapInterval(interval);
- const mapReading=useChartMap(symbol,interval,adjusted===false?"raw":"split",mapEnabled);
- const mapStep=Number(interval.slice(0,-1))*60000;
- const mapThrough=now===undefined?undefined:Math.floor(now/mapStep)*mapStep;
- const mapBars=useMemo(()=>mapReading?mergeMapBars(mapReading.bars,studyRaw.filter(b=>mapDate(b.timestamp)===mapReading.date&&(mapThrough===undefined||Date.parse(b.timestamp)+mapStep<=mapThrough))):[],[mapReading,studyRaw,mapThrough,mapStep]);
- const vwap=useMemo(()=>mapReading?sessionVwap(mapReading.bars,mapReading.date):null,[mapReading]);
- const sourceOffset=Math.max(0,studyBars.length-source.length);
- const closes=useMemo(()=>studyRaw.map(b=>b.close),[studyRaw]);
- const rawStudies=useMemo(()=>({sma20:sma(closes,20),ema20:ema(closes,20),ema50:ema(closes,50),bollinger:bollinger(closes),rsi:rsi(closes),macd:macd(closes)}),[closes]);
- const smc=useMemo(()=>analyzeChart(studyBars,!interval.endsWith("T")),[studyBars,interval]);
- const structure=useMemo(()=>marketStructure(studyBars).drawings,[studyBars]);
- const patternsWanted=selected.includes("patterns");
- const patternBars=patternsWanted?studyBars:noBars;
- const patternHistory=useMemo(()=>candlePatternHistory(patternBars),[patternBars]);
- const htfOn=selected.includes("htfcisd");
- const htfSeconds=intervalSeconds(interval);
- const engineHistory=useEngineHistory(symbol,canonicalInterval(interval),adjusted===false?"raw":"split",studyRaw,htfOn&&fullWorkspace&&!replay);
- // The strategy judges finished candles only: the newest intraday candle is still moving with every trade.
- const htfBars=useClosedBars(htfOn?engineHistory.bars:noBars,htfSeconds*1000,htfOn&&now!==undefined&&htfSeconds<86400&&!interval.endsWith("T")?now:undefined),htfPrefix=htfOn?engineHistory.prefix:0;
- const htfRaw=useMemo(()=>computeHtfSweepCisd(htfBars,htfSeconds,{htfMinutes:validHtfChoice(htfChosen,htfSeconds)}),[htfBars,htfSeconds,htfChosen]);
- const htfOptions=htfChoicesFor(htfSeconds);
- const htf=htfOn?htfRaw:null;
- const hunts=useMemo(()=>liquidityHunts(studyBars),[studyBars]);
- const display=useMemo(()=>mode==="heikin"?heikinAshi(source):source,[mode,source]);
- const liveBar=!replay&&forming&&mode!=="heikin"?forming.bar:null;
- const renderedRaw=useMemo(()=>liveBar?(rawSource.at(-1)?.timestamp===liveBar.timestamp?[...rawSource.slice(0,-1),liveBar]:Date.parse(rawSource.at(-1)?.timestamp??"")<Date.parse(liveBar.timestamp)||!rawSource.length?[...rawSource,liveBar]:rawSource):rawSource,[rawSource,liveBar]);
- const renderedJoin=useMemo(()=>joined(renderedRaw),[joined,renderedRaw]);
- const rendered=renderedJoin?.bars??renderedRaw;
- const studyIndices=useMemo(()=>chartStudyIndices(studyRaw,rendered),[studyRaw,rendered]);
- const studies=useMemo(()=>{
-  const project=(values:readonly Value[])=>studyIndices.map(i=>values[i]??null);
-  return {
-   sma20:project(rawStudies.sma20),ema20:project(rawStudies.ema20),ema50:project(rawStudies.ema50),
-   rsi:project(rawStudies.rsi),
-   bollinger:{upper:project(rawStudies.bollinger.upper),middle:project(rawStudies.bollinger.middle),lower:project(rawStudies.bollinger.lower)},
-   macd:{line:project(rawStudies.macd.line),signal:project(rawStudies.macd.signal),histogram:project(rawStudies.macd.histogram)},
-  };
- },[studyIndices,rawStudies]);
- const renderedVisual=liveBar?rendered:display;
+ const {paged,source,mapEnabled,mapReading,mapStep,mapThrough,mapBars,vwap,sourceOffset,rawStudies,smc,structure,patternHistory,htfOn,htfSeconds,htfPrefix,htfOptions,htf,hunts,display,renderedJoin,rendered,studyIndices,studies,renderedVisual}=useRadarChartSeries({symbol,interval,adjusted,historyBars,fullWorkspace,embedded,replay,stairs,joinOn,mode,stock,now,priceOnly,selected,htfChosen,forming});
  const rsiOn=selected.includes("rsi"),macdOn=selected.includes("macd"),smcOn=selected.includes("smc"),huntOn=selected.includes("hunt"),patternsOn=selected.includes("patterns");
  const structureEvents=smc.events.filter(event=>structureKinds.includes(event.kind));
  const visibleEvents=smcOn?structureEvents:[];
@@ -370,13 +305,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const position=(e:ReactPointerEvent<SVGSVGElement>)=>{const r=e.currentTarget.getBoundingClientRect();return {px:(e.clientX-r.left)*width/r.width,py:(e.clientY-r.top)*height/r.height};};
  const drawingPoint=(px:number,py:number):ChartPoint|null=>{if(!visible.length||indexAt(px)<0||indexAt(px)>=visible.length)return null;const idx=Math.max(0,Math.min(visible.length-1,indexAt(px)));const value=Math.max(0,yPrice(Math.max(top,Math.min(priceBottom,py)))),b=visible[idx];const snapped=magnet?[b.open,b.high,b.low,b.close].reduce((best,v)=>Math.abs(v-value)<Math.abs(best-value)?v:best,b.close):value;return {timestamp:b.timestamp,price:snapped};};
  const pointX=(p:ChartPoint)=>{const stamp=Date.parse(p.timestamp);if(stamp<Date.parse(source[0]?.timestamp??""))return x(-1-view.start);let i=source.findIndex(b=>Date.parse(b.timestamp)>=stamp);if(i<0)i=source.length;return x(i-view.start);};
- const drawingNode=(d:Drawing,key:number|string)=>{
-  const xa=pointX(d.a),xb=pointX(d.b),ya=y(d.a.price),yb=y(d.b.price),color="#80b9cf";
-  const change=drawingChange(d.a.price,d.b.price);
-  return <g key={key} stroke={color} fill="none" strokeWidth="1.5" pointerEvents="none">
-   {d.kind==="text"?<text x={xa} y={ya} fill={color} stroke="var(--chart-bg)" strokeWidth="3" paintOrder="stroke" fontSize="12">{d.text}</text>:d.kind==="horizontal"?<><line x1={left} x2={right} y1={ya} y2={ya} strokeDasharray="5 3"/><text x={right-8} y={ya-5} textAnchor="end" fill={color} stroke="none" fontSize="11">{chartPrice(d.a.price)}</text></>:d.kind==="vertical"?<line x1={xa} x2={xa} y1={top} y2={priceBottom} strokeDasharray="5 3"/>:d.kind==="rectangle"?<rect x={Math.min(xa,xb)} y={Math.min(ya,yb)} width={Math.abs(xb-xa)} height={Math.abs(yb-ya)} fill={color} fillOpacity=".14"/>:d.kind==="fib"?[0,.236,.382,.5,.618,.786,1].map(level=>{const levelPrice=fibLevelPrice(d.a.price,d.b.price,level),py=y(levelPrice);return <g key={level}><line x1={Math.min(xa,xb)} x2={Math.max(xa,xb)} y1={py} y2={py}/><text x={Math.min(xa,xb)+5} y={py-4} fill={color} stroke="none" fontSize="10">{(level*100).toFixed(1)}% · {chartPrice(levelPrice)}</text></g>;}):<><line x1={xa} y1={ya} x2={xb} y2={yb} strokeDasharray={d.kind==="measure"?"4 3":undefined}/><circle cx={xa} cy={ya} r="3" fill={color}/><circle cx={xb} cy={yb} r="3" fill={color}/>{d.kind==="measure"&&<text x={(xa+xb)/2} y={Math.min(ya,yb)-8} fill={color} stroke="none" textAnchor="middle" fontSize="11">{change.difference>=0?"+":""}{change.difference.toFixed(4)} · {change.percent===null?"n/a":change.percent.toFixed(2)+"%"} </text>}</>}
-  </g>;
- };
+ const drawingNode=(d:Drawing,key:number|string)=>chartDrawingNode(d,key,{pointX,y,left,right,top,priceBottom});
  const rsiTop=volumeBottom,macdTop=volumeBottom+(rsiOn?rsiHeight:0);
  const ry=(n:number)=>rsiTop+17+(100-n)/100*(rsiHeight-23);
  const macdValues=[...studies.macd.line.slice(studyStart,studyEnd),...studies.macd.signal.slice(studyStart,studyEnd),...studies.macd.histogram.slice(studyStart,studyEnd)].filter((v):v is number=>v!==null);
@@ -448,7 +377,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
     ]:[]),
   ]}/>}
   {hideStudies&&!fullWorkspace&&<p className="muted text-xs">Indicators hidden below 1 minute; select 1m or higher.</p>}{!fullWorkspace&&!priceOnly&&!hideStudies&&indicatorOpen&&<div className="radar-indicator-picker" role="group" aria-label="Indicators"><button aria-pressed={volumeVisible} onClick={()=>setShowVolume(v=>!v)}><ChartCommandIcon name="volume"/>Volume</button><details><summary>Indicators</summary><p>Describes the past, not the future.</p>{indicators.filter(([key])=>!retired.includes(key)).map(([key,label,color])=><button key={key} aria-pressed={selected.includes(key)} onClick={()=>toggleIndicator(key)}><span style={{background:color}}/>{label}</button>)}</details>{mapEnabled&&<><button aria-pressed={vwapOn} onClick={()=>setVwapOn(v=>!v)}><span style={{background:"#36b9d2"}}/>VWAP</button><button aria-pressed={levelsOn} onClick={()=>setLevelsOn(v=>!v)}><span style={{background:"#94a3b8"}}/>Key levels</button></>}<button onClick={()=>{setSelected([]);setVwapOn(false);setLevelsOn(false);}}>Clear indicators</button><span className="muted">Calculated from available closes; insufficient history stays blank.</span></div>}
-  {replay&&<div className="radar-replay" role="group" aria-label="Historical replay"><strong>HISTORICAL REPLAY</strong><button onClick={()=>setReplay(old=>old?{...old,playing:!old.playing&&old.position<old.bars.length}:old)} disabled={replay.position>=replay.bars.length}>{replay.playing?"Pause":"Play"}</button><button onClick={()=>setReplay(old=>old?{...old,position:Math.min(old.bars.length,old.position+1),playing:false}:old)} disabled={replay.position>=replay.bars.length}>Step</button><label>Bar <input type="range" min={1} max={replay.bars.length} value={replay.position} onChange={e=>{setReplay(old=>old?{...old,position:Number(e.target.value),playing:false}:old);reset();}}/></label><span>{replay.position}/{replay.bars.length} · {time.format(new Date(replay.bars[replay.position-1].timestamp))}</span><button onClick={endReplay}>Return to current chart</button></div>}
+  {replay&&<ChartReplayControls replay={replay} setReplay={setReplay} reset={reset} endReplay={endReplay} time={time}/>}
   <div className="radar-chart-workbench" data-side={sideVisible&&!embedded}>
    <div className="radar-chart-mosaic" data-layout={embedded||priceOnly?"single":arrangement}>
    <div className="radar-chart-center" style={stairs?{"--steps-height":stepsHeight+"px","--volume-top":priceBottom+"px"} as CSSProperties:undefined}>
