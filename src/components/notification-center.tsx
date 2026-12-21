@@ -41,6 +41,14 @@ const preferences = [
 ] satisfies { category: NotificationCategory; title: string; text: string }[];
 
 
+function stockMoveHeadline(title:string,symbol:string|undefined){
+  if(!symbol)return null;
+  const [ticker,percent,...extra]=title.trim().split(/\s+/);
+  if(ticker!==symbol||extra.length||!/^[-+]\d{1,5}(?:\.\d{1,2})?%$/.test(percent??""))return null;
+  const value=Number(percent.slice(0,-1));
+  return {percent,direction:value>0?"up":value<0?"down":"flat"};
+}
+
 function NoticeIcon({ kind }: { kind: InboxNotice["kind"] }) {
   return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     {kind === "risk" ? <><path d="M12 3.5 21 7v5c0 4.5-3.2 7.2-9 9-5.8-1.8-9-4.5-9-9V7l9-3.5Z"/><path d="M12 8v5m0 3h.01"/></> :
@@ -119,11 +127,15 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
           </div>
           {filter === "prices" ? <ChartPriceAlertList embedded/> : filter === "research" ? <ResearchAlerts mode="history"/> : items.length ? (
             <ul className={styles.notices}>
-              {items.map(item => <li key={item.id} data-read={!item.unread} data-severity={item.tone === "error" ? "critical" : item.tone === "stale" ? "attention" : "info"}>
-                  <div data-layout={item.layout} className={item.layout ? styles.noticeBody + " " + styles.editorial : styles.noticeBody}>
+              {items.map(item => {
+                const headline=item.layout==="stock"?stockMoveHeadline(item.title,item.symbol):null;
+                const researchChange=item.layout==="event"&&/\bresearch status changed\b/i.test(item.title);
+                return <li key={item.id} data-read={!item.unread} data-severity={item.tone === "error" ? "critical" : item.tone === "stale" ? "attention" : "info"}>
+                  <div data-layout={item.layout} data-move-tone={headline?.direction} className={item.layout ? styles.noticeBody + " " + styles.editorial : styles.noticeBody}>
                     <div className={styles.noticeMeta}>
                       {item.layout === "stock" || item.layout === "recap" || item.layout === "session"
                         ? <span className={styles.noticeType}>{item.layout === "stock" ? "Stock move" : item.layout === "session" ? "Session review" : item.title === "Pre-market movers" ? "Pre-market recap" : "Overnight recap"}</span>
+                        : researchChange ? <span className={styles.noticeType}>Research change</span>
                         : <span className="badge" data-status={item.tone}>{item.layout === "event" && item.symbol ? item.symbol : item.label}</span>}
                       {item.unread && <span className={styles.unread}>Unread</span>}
                       <time className="muted" dateTime={item.time}>{EAT.format(new Date(item.time))} EAT</time>
@@ -135,7 +147,12 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
                         </div>}
                       </span>
                     </div>
-                    <h3>{item.title}</h3>
+                    {headline ? <h3 className={styles.stockHeadline} aria-label={item.title}>
+                      <span className={styles.stockTicker} aria-hidden="true">{item.symbol}</span>
+                      <span className={styles.stockChange} data-move-headline={headline.direction}>{headline.percent}</span>
+                    </h3> : item.layout==="session" ? <div className={styles.reportHeadline}>
+                      <span className={styles.reportMark}><NoticeIcon kind="report"/></span><h3>{item.title}</h3>
+                    </div> : <h3>{item.title}</h3>}
                     {item.layout === "session" && <span className={styles.evidenceStatus} data-partial={item.tone === "stale"}>{item.tone === "stale" ? "Evidence incomplete" : "Available evidence checked"}</span>}
                     {item.layout === "recap" && item.recapData ? <MarketRecapBody body={item.body} data={item.recapData}/> : <p>{item.body}</p>}
                     {item.layout === "stock" || item.layout === "event" ? <>
@@ -146,7 +163,7 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
                           {item.symbol && <button type="button" className="control" aria-expanded={chartId === item.id} onClick={() => setChartId(chartId === item.id ? null : item.id)}>
                             {chartId === item.id ? "Hide chart" : "Show price chart"}
                           </button>}
-                          <Link href={item.href} className="d-btn">Open alert</Link>
+                          <Link href={item.href} className="d-btn">{researchChange?"Review source evidence":"Open alert"}</Link>
                         </div>
                       </div>
                     </> : item.layout === "recap" || item.layout === "session" ? <div className={styles.editorialFooter}>
@@ -154,7 +171,8 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
                       <Link href={item.href} className={styles.noticeLink}>{item.layout === "recap" ? "View market recap" : "Open report"}</Link>
                     </div> : <Link href={item.href} className={styles.noticeLink}>{item.open} ↗</Link>}
                   </div>
-                </li>)}
+                </li>;
+              })}
             </ul>
           ) : server === undefined && filter !== "reports" ? <LoadingSkeleton rows={4} label="Loading notifications"/> : (
             <div className={styles.empty}>

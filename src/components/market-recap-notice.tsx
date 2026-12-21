@@ -25,12 +25,16 @@ export function MarketRecapBody({body,data}:{body:string; data:{gainers?:unknown
   const coverage=/^Gainers: [^;\n]+; Losers: [^;\n]+; Watchlist: [^\n]+?\.\s+(.+)$/.exec(body)?.[1];
   if (!gainers || !losers || !watchlist || !coverage) return <p>{body}</p>;
   const groups=[["Gainers",gainers],["Losers",losers],["Watchlist",watchlist]] as const;
+  const scale=Math.max(0,...[...gainers,...losers,...watchlist].map(row=>Math.abs(row.change)));
   return <>
     <dl className={styles.recapRows}>
       {groups.map(([label,moves])=><div key={label} className={styles.recapRow}>
         <dt>{label}</dt>
         <dd>{moves.length ? moves.map(({symbol,change},index)=><span key={symbol+":"+index} className={styles.recapMove}>
           <strong>{symbol}</strong> <span data-direction={change>0?"up":change<0?"down":"flat"}>{percent.format(change/100)}</span>
+          <span className={styles.recapBar} data-recap-bar={change>0?"up":change<0?"down":"flat"} aria-hidden="true">
+            <i style={{width:scale>0?((Math.abs(change)/scale)*100)+"%":"0%"}}/>
+          </span>
         </span>) : "None reported"}</dd>
       </div>)}
     </dl>

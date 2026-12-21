@@ -57,3 +57,20 @@ it("keeps original recap text when structured data is missing or has invalid mov
   expect(html).not.toContain(">FAKE<");
   expect(html).not.toContain(">MISSING<");
 });
+
+it("gives verified stock moves a headline and gives valid recap moves proportional bars without inventing research statuses",()=>{
+ fixtures.rows=[
+  row("move","watchlist-move","FICT +3.16%","Saved quote context",{},"FICT"),
+  row("wrong","watchlist-move","OTHER +9.20%","Unchanged fallback body",{},"FICT"),
+  row("digest","digest","Overnight & after hours",digestBody,recapData),
+  row("event","event","FICT: research status changed","Research evidence gates. Not an investment recommendation.",{},"FICT"),
+ ];
+ const html=renderToStaticMarkup(<NotificationCenter/>);
+ expect(html).toContain('data-move-headline="up"');
+ expect(html).toContain('aria-label="FICT +3.16%"');
+ expect(html).not.toContain('aria-label="FICT +9.20%"');
+ expect(html).toContain('data-recap-bar="down"');
+ expect(html).toContain("Review source evidence");
+ expect(html).not.toContain("Research score eligible");
+ expect(html).toContain("Unchanged fallback body");
+});
