@@ -13,10 +13,10 @@ vi.mock("./portfolio-currency",()=>({
  PortfolioCurrencyProvider:({children}:{children:React.ReactNode})=>children,
  usePortfolioCurrency:()=>({money:(cents:number,signed?:boolean)=>(signed&&cents>0?"+":cents<0?"-":"")+"$"+(Math.abs(cents)/100).toFixed(2),currency:"USD",rate:null,select:()=>{}})
 }));
-const market = vi.hoisted(() => ({ live: false, price: 12, retain: false }));
+const market = vi.hoisted(() => ({ live: false, price: 12, retain: false, closed: false }));
 vi.mock("./portfolio-delayed-prices",()=>({usePortfolioDelayedReading:()=>({result:{
   key:"AAA,BBB",now:Date.parse(market.live ? "2026-12-21T14:52:00Z" : "2026-12-21T12:00:00Z"),phase:"ok",marks:market.live ? { AAA: { price: market.price, previousClose: 10, dayChangeBps: (market.price - 10) * 1000, asOf: "2026-12-21T14:34:00Z" } } : {},recognized:["AAA","BBB"],
-  completed:{session:"2026-12-18",source:"Alpaca SIP",adjustmentMethod:"split",changes:{AAA:-100}},
+  completed:{session:"2026-12-18",source:"Alpaca SIP",adjustmentMethod:"split",changes:{AAA:-100},...(market.closed?{closes:{AAA:{close:10,previousClose:11}}}:{})},
   rowQuotes:market.retain ? {key:'["Demo two","BBB",0.004]',session:"2026-12-21",marks:{BBB:{price:80,asOf:"2026-12-21T14:31:00Z"}}} : undefined,
   sessionMoves:market.retain ? {key:"AAA,BBB",session:"2026-12-21",moves:{BBB:{dayChangeBps:-75,asOf:"2026-12-21T14:31:00Z"}}} : undefined,
 }})}));
@@ -170,4 +170,13 @@ it("puts a distinct removal menu at the end of each current holding row",()=>{
  } finally {
   fixture[0].rows.pop();
  }
+});
+
+it("keeps values at the last close and says the market is closed outside the delayed session", () => {
+ market.closed = true;
+ try {
+  const markup = renderToStaticMarkup(<PersonalHoldings scope="fictional-test"/>);
+  expect(markup).toMatch(/aria-label="Combined holdings summary"[^>]*>.*?<b[^>]*>\$1\.23<\/b><span class="muted">Market closed · at the <time dateTime="2026-12-18">2026-12-18<\/time> close<\/span>/);
+  expect(markup).toContain("values use the <time dateTime=\"2026-12-18\">2026-12-18</time> closing prices");
+ } finally { market.closed = false; }
 });
