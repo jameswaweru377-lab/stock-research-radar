@@ -21,7 +21,7 @@ export async function POST(request:Request){
    else if(value.valueFilings?.[symbol])delete updated.value;
    if(Object.keys(updated).length)reasons[symbol]=updated;else delete reasons[symbol];
   }
-  result.reasons=reasons;
+  if(Object.keys(reasons).length||result.reasons!==undefined)result.reasons=reasons;
   for(const [symbol,filing] of Object.entries(value.valueFilings??{})){
    result.issuers[symbol]={...result.issuers[symbol],value:value.issuers[symbol].value};
    (result.valueFilings??={})[symbol]=filing;
