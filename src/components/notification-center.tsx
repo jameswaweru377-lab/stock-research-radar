@@ -12,6 +12,7 @@ import { getSnapshot, serverSnapshot, subscribe, type Snapshot } from "./local-n
 import { ServerAlertSettings } from "./server-alert-settings";
 import { NotificationDeliverySettings } from "./notification-delivery-settings";
 import { markServerNotifications, useServerNotifications } from "./server-notification-inbox";
+import { NoticePriceTrend } from "./notice-price-trend";
 import { WebPushControls } from "./web-push-controls";
 import {ChartPriceAlertList} from "./chart-price-alerts";
 import { ResearchAlerts } from "./research-alerts";
@@ -51,6 +52,7 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
   const { state, riskStatus, nightlyStatus, notices }: Snapshot = JSON.parse(useSyncExternalStore(subscribe, getSnapshot, () => serverSnapshot));
   const [filter, setFilter] = useState<"all" | "alerts" | "prices" | "reports" | "research">("all");
   const [page, setPage] = useState(0);
+  const [chartId, setChartId] = useState<string | null>(null);
   const { state: server } = useServerNotifications(page);
   const [message, setMessage] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
@@ -62,8 +64,9 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
   const editable = state.status === "ready";
   const unread = notices.filter(notice => !state.readIds.includes(notice.id));
   const serverUnread = server?.unread ?? 0;
-  type Item = { id: string; title: string; body: string; time: string; href: string; open: string; unread: boolean; label: string; tone: "ok" | "stale" | "error"; source: string; read: () => void };
-  const serverItems: Item[] = (server?.rows ?? []).map(row => ({ id: "s:" + row.id, title: row.title, body: row.body, time: row.created_at, href: row.url, open: "Open", unread: !row.read_at, label: row.title === "Radar test notification" ? "System test" : "Alert", tone: row.title === "Radar test notification" ? "ok" : "stale", source: row.data.source,
+  type Item = { id: string; title: string; body: string; time: string; href: string; open: string; unread: boolean; label: string; tone: "ok" | "stale" | "error"; source: string; editorial?: boolean; symbol?: string; read: () => void };
+  const marketKinds = new Set(["watchlist-move", "runner", "event"]);
+  const serverItems: Item[] = (server?.rows ?? []).map(row => ({ id: "s:" + row.id, title: row.title, body: row.body, time: row.created_at, href: row.url, open: "Open", unread: !row.read_at, label: row.title === "Radar test notification" ? "System test" : "Alert", tone: row.title === "Radar test notification" ? "ok" : "stale", source: row.data.source, editorial: marketKinds.has(row.kind ?? ""), symbol: /^[A-Z][A-Z0-9.-]{0,14}$/.test(row.symbol ?? "") ? row.symbol ?? undefined : undefined,
     read: () => { void markServerNotifications(row.id).catch(() => setMessage("Read status could not be saved.")); } }));
   const localItems: Item[] = notices.map(notice => ({ id: notice.id, title: notice.title, body: notice.detail, time: notice.asOf, href: notice.href, open: notice.kind === "risk" ? "Open paper portfolio" : notice.kind === "nightly" ? "Open nightly review" : "Open reports",
     unread: !state.readIds.includes(notice.id), label: notice.severity === "critical" ? "Risk" : notice.severity === "attention" ? "Review" : "Report", tone: notice.severity === "critical" ? "error" : notice.severity === "attention" ? "stale" : "ok", source: notice.source, read: () => markRead([notice.id]) }));
@@ -108,9 +111,9 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
           {filter === "prices" ? <ChartPriceAlertList embedded/> : filter === "research" ? <ResearchAlerts mode="history"/> : items.length ? (
             <ul className={styles.notices}>
               {items.map(item => <li key={item.id} data-read={!item.unread} data-severity={item.tone === "error" ? "critical" : item.tone === "stale" ? "attention" : "info"}>
-                  <div className={styles.noticeBody}>
+                  <div className={item.editorial ? styles.noticeBody + " " + styles.editorial : styles.noticeBody}>
                     <div className={styles.noticeMeta}>
-                      <span className="badge" data-status={item.tone}>{item.label}</span>
+                      <span className="badge" data-status={item.tone}>{item.editorial && item.symbol ? item.symbol : item.label}</span>
                       {item.unread && <span className={styles.unread}>Unread</span>}
                       <time className="muted" dateTime={item.time}>{EAT.format(new Date(item.time))} EAT</time>
                       <span className={styles.menuWrap} data-menu>
@@ -123,7 +126,18 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
                     </div>
                     <h3>{item.title}</h3>
                     <p>{item.body}</p>
-                    <Link href={item.href} className={styles.noticeLink}>{item.open} ↗</Link>
+                    {item.editorial ? <>
+                      {chartId === item.id && item.symbol && <NoticePriceTrend key={item.symbol} symbol={item.symbol}/>}
+                      <div className={styles.editorialFooter}>
+                        <span>{item.source}</span>
+                        <div className={styles.editorialActions}>
+                          {item.symbol && <button type="button" className="control" aria-expanded={chartId === item.id} onClick={() => setChartId(chartId === item.id ? null : item.id)}>
+                            {chartId === item.id ? "Hide chart" : "Show price chart"}
+                          </button>}
+                          <Link href={item.href} className="d-btn">Open alert</Link>
+                        </div>
+                      </div>
+                    </> : <Link href={item.href} className={styles.noticeLink}>{item.open} ↗</Link>}
                   </div>
                 </li>)}
             </ul>
