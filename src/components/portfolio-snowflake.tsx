@@ -14,8 +14,7 @@ const spokes=[
  ["diversification","Diversification","Shows how spread your recorded value is across identified companies, not across brokers. One company scores zero. It doesn’t look through funds or account for correlated stocks."],
 ] as const;
 type Axis=(typeof spokes)[number][0];
-type State={key:string;evidence:SnowflakeEvidence|null};
-const emptyIssuers={};
+type State={key:string;retry:number;evidence:SnowflakeEvidence|null};
 const views=[["chart","Snowflake"],["breakdown","Breakdown"]] as const;
 type View=(typeof views)[number][0];
 type Profile=ReturnType<typeof portfolioSnowflake>;
@@ -28,7 +27,7 @@ const position=(i:number,r:number)=>{
 };
 const point=(i:number,scale:number)=>position(i,scale*99).join(",");
 
-function SnowflakeBreakdown({data,hasEvidence}:{data:Profile;hasEvidence:boolean}){
+function SnowflakeBreakdown({data}:{data:Profile}){
  const available=spokes.flatMap(([axis,name])=>{
   const reading=data.axes[axis];
   return reading.score===null?[]:[{name,score:reading.score,coverage:reading.coverage}];
@@ -56,7 +55,7 @@ function SnowflakeBreakdown({data,hasEvidence}:{data:Profile;hasEvidence:boolean
      </div>
      <p className="d-note">{description}</p>
      {reading.score===null ?
-      <p className="d-note">{hasEvidence?"A score needs evidence for at least 60% of known recorded value.":"No verified evidence has been loaded for this portfolio."}</p> :
+      <p className="d-note">A score needs evidence for at least 60% of known recorded value.</p> :
       <ul className={styles.drivers} aria-label={"Largest covered holdings for "+name}>
        {reading.largest.map(item=><li key={item.label}>
         <b>{item.label}</b><span>{pct(item.weight)} of known value</span>
@@ -89,12 +88,22 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
   const owner=new AbortController();
   fetch("/api/market/portfolio-snowflake",{method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",signal:owner.signal,body:JSON.stringify({symbols:key.split(",")})})
    .then(async r=>r.ok?(await r.json() as {evidence:SnowflakeEvidence}).evidence:null)
-   .then(evidence=>{if(!owner.signal.aborted)setResult({key,evidence});})
-   .catch(()=>{if(!owner.signal.aborted)setResult({key,evidence:null});});
+   .then(evidence=>{if(!owner.signal.aborted)setResult({key,retry,evidence:evidence??null});})
+   .catch(()=>{if(!owner.signal.aborted)setResult({key,retry,evidence:null});});
   return ()=>owner.abort();
  },[key,retry]);
- const evidence=result?.key===key?result.evidence:null;
- const data=portfolioSnowflake(snapshot.rows,evidence?.issuers??emptyIssuers);
+ const current=result?.key===key&&result.retry===retry?result:null;
+ const heading=<div><span className={styles.kicker}>Portfolio profile</span><h2 id="snowflake-title" className="d-h2">Portfolio Snowflake</h2></div>;
+ if(!key||!current?.evidence){
+  return <section className={"d-block "+styles.card} aria-labelledby="snowflake-title">
+   {heading}
+   {!key?<p className="d-note">Add holdings with exact ticker symbols to see the profile.</p>:
+    !current?<p className="d-note" role="status">Checking coverage in Radar’s saved data…</p>:
+    <p className="d-note">Current evidence is unavailable. <button className={styles.retry} onClick={()=>tryAgain(n=>n+1)} type="button">Try again</button></p>}
+  </section>;
+ }
+ const evidence=current.evidence;
+ const data=portfolioSnowflake(snapshot.rows,evidence.issuers);
  const scores=spokes.map(([id])=>data.axes[id].score);
  const complete=scores.every(score=>score!==null);
  const coveredArea=complete?"":scores.flatMap((score,i)=>{
@@ -109,10 +118,7 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
  const profitSources=id==="profitability"?Object.entries(evidence?.profitabilityFilings??{}):[];
  const gaps=snowflakeCoverageGaps(snapshot.rows,id,evidence,key?key.split(","):[]);
  return <section className={"d-block "+styles.card} aria-labelledby="snowflake-title">
-  <div><span className={styles.kicker}>Portfolio profile</span><h2 id="snowflake-title" className="d-h2">Portfolio Snowflake</h2></div>
-  {key&&result?.key!==key&&<p className="d-note" role="status">Checking coverage in Radar’s saved data…</p>}
-  {key&&result?.key===key&&!evidence&&<p className="d-note">Current evidence is unavailable. <button className={styles.retry} onClick={()=>tryAgain(n=>n+1)} type="button">Try again</button></p>}
-  {!key&&<p className="d-note">Add holdings with exact ticker symbols to see the profile.</p>}
+  {heading}
   <div className={styles.tabs} role="tablist" aria-label="Portfolio Snowflake view">
    {views.map(([key,label])=><button key={key} ref={button=>{tabButtons.current[key]=button;}} type="button" role="tab" id={tabsId+key+"-tab"}
     aria-selected={view===key} aria-controls={tabsId+key+"-panel"} tabIndex={view===key?0:-1}
@@ -188,7 +194,7 @@ export function PortfolioSnowflake({snapshot}:{snapshot:Snapshot}){
   </div>}
   </div>
   <div role="tabpanel" id={tabsId+"breakdown-panel"} aria-labelledby={tabsId+"breakdown-tab"} hidden={view!=="breakdown"} tabIndex={0}>
-   {view==="breakdown"&&<SnowflakeBreakdown data={data} hasEvidence={evidence!==null}/>}
+   {view==="breakdown"&&<SnowflakeBreakdown data={data}/>}
   </div>
   <details className="d-note"><summary>Data and limits</summary>
    <p>Weighted by the holdings saved on <time dateTime={snapshot.day}>{snapshot.day}</time>, excluding cash. This is a current research view, not a historical grade for that date.</p>
