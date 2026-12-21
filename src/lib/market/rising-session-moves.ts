@@ -27,7 +27,7 @@ function acceptedMove(quote: SessionQuote | undefined, snapshot: AlpacaMarketEvi
       !positive(quote.price) || quote.changeBasis === "completed-regular") return null;
   const at = new Date(quote.asOf), age = now.valueOf() - at.valueOf(), feed = quote.feed;
   if (!Number.isFinite(age) || age < 0 || marketSessionState(at) !== phase || marketSessionTradingDate(at) !== session) return null;
-  if (phase === "overnight" ? feed !== "overnight" : phase === "regular" ? feed !== "iex" && feed !== "delayed_sip" : feed !== "delayed_sip") return null;
+  if (!feed || (phase === "overnight" ? feed !== "overnight" : phase === "regular" ? feed !== "iex" && feed !== "delayed_sip" : feed !== "delayed_sip")) return null;
   if (age > (feed === "overnight" ? 5*60_000 : feed === "delayed_sip" ? 20*60_000 : SESSION_QUOTE_MAX_AGE)) return null;
   if (phase === "regular" && quote.priceKind !== "last-trade") return null;
 
