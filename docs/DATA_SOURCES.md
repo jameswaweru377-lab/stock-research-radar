@@ -28,7 +28,7 @@ The screener uses bundled, clearly labeled demo research profiles for company de
 
 SEC official JSON endpoints are used for issuer and reported filing facts only. SEC facts are accounting data, not stock quotes. The SEC endpoint requires a descriptive contactable `SEC_USER_AGENT` and uses bounded server-side caching.
 
-Alpaca's optional quote adapter explicitly requests the IEX feed. This is a single-exchange feed, not the consolidated US tape. Prices retain their trade timestamps and are never replaced with demo values. Configure `ALPACA_API_KEY` and `ALPACA_API_SECRET` as server-only Vercel environment variables.
+Alpaca's optional quote adapter explicitly requests the IEX feed during regular hours. This is a single-exchange feed, not the consolidated US tape. A stock with no IEX trade yet in the current regular session (or none measured against the previous session's close) is asked once more of the delayed consolidated SIP feed; that price is up to 15 minutes old, is used only when it is from the current session, and the watchlist marks it "15 min delayed". Prices retain their trade timestamps and are never replaced with demo values. Configure `ALPACA_API_KEY` and `ALPACA_API_SECRET` as server-only Vercel environment variables.
 
 No automated TradingView, Yahoo Finance, or Google page scraping is used. TradingView's charting libraries require a separate market-data source; they do not provide one. See [market data](MARKET_DATA.md) and [SEC fundamentals](SEC_FUNDAMENTALS.md).
 

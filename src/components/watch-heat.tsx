@@ -3,7 +3,6 @@ import Link from "next/link";
 import { useState } from "react";
 import { shortCompanyName } from "../lib/market/company-name";
 import { treemap, type Box } from "../lib/market/market-map";
-import type { SessionQuote } from "../lib/market/session-quote";
 import { AreaLine } from "./area-line";
 import { place, size } from "./market-map";
 import map from "./market-map.module.css";
@@ -22,7 +21,7 @@ export function heatTone(change: number | null | undefined, scale = 3) {
   return { k: mix(side.pale, side.deep, t), ink: dark ? "#fff" : "#13202b", sub: dark ? "#eef3f0" : "#2a3640", t };
 }
 const pct = (n: number | null | undefined) => n == null || !Number.isFinite(n) ? "—" : (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(2) + "%";
-export type HeatStock = { symbol: string; name?: string; group?: string; quote?: Pick<SessionQuote,"changePercent">; closes?: number[]; reason: string | null; label?: string | null; news?: { headline: string; at: string | null } };
+export type HeatStock = { symbol: string; name?: string; group?: string; quote?: { changePercent: number | null; feed?: string | null; status?: string; session?: string }; closes?: number[]; reason: string | null; label?: string | null; news?: { headline: string; at: string | null } };
 /** Stretch a line of length total so the part [a, b] grows by k and the rest shrinks to fit; boundaries between blocks stay in order. */
 const stretch = (v: number, a: number, b: number, total: number, k: number) => { const grow = Math.max(1, Math.min(k, 0.85 * total / (b - a || 1))), o = total - (b - a) < 1 ? 1 : (total - grow * (b - a)) / (total - (b - a)); return v <= a ? v * o : v <= b ? a * o + (v - a) * grow : a * o + (b - a) * grow + (v - b) * o; };
 export const warp = (box: Box, hot: Box, W: number, H: number, kx: number, ky: number): Box => { const x = stretch(box.x, hot.x, hot.x + hot.w, W, kx), y = stretch(box.y, hot.y, hot.y + hot.h, H, ky); return { x, y, w: stretch(box.x + box.w, hot.x, hot.x + hot.w, W, kx) - x, h: stretch(box.y + box.h, hot.y, hot.y + hot.h, H, ky) - y }; };
@@ -40,8 +39,9 @@ export function WatchHeat({ stocks, height = 460, phoneHeight = 760, width = 134
   const at = sorted.findIndex(stock => stock.symbol === hot);
   const wideNow = at < 0 ? wide : wide.map(box => warp(box, wide[at], W, H, 1.7, 1.3)), tallNow = at < 0 ? tall : tall.map(box => warp(box, tall[at], w, h, 1.7, 1.3));
   return <div className={`${map.map} ${styles.wrap}`} style={(share === undefined ? { "--wh": height + "px", "--wph": phoneHeight + "px" } : { "--wh": `calc(max(520px, 75svh) * ${share})`, "--wph": `calc(max(560px, 75svh) * ${share})` }) as React.CSSProperties} role="list" aria-label={ariaLabel} onMouseLeave={() => setHot(null)}>{sorted.map((stock, i) => {
-    const { symbol, name, quote, closes, label, news } = stock, big = size(wideNow[i]) !== "s", tone = heatTone(quote?.changePercent, shade);
-    return <Link key={symbol} role="listitem" prefetch={false} href={"/stocks/" + encodeURIComponent(symbol)} title={`${name ? shortCompanyName(name) : symbol}, ${pct(quote?.changePercent)}`}
+    const { symbol, name, quote, closes, news } = stock, delayed = quote?.feed === "delayed_sip" && quote.status === "current" && quote.session === "regular";
+    const label = stock.label ?? (delayed ? "15 min delayed" : null), big = size(wideNow[i]) !== "s", tone = heatTone(quote?.changePercent, shade);
+    return <Link key={symbol} role="listitem" prefetch={false} href={"/stocks/" + encodeURIComponent(symbol)} title={`${name ? shortCompanyName(name) : symbol}, ${pct(quote?.changePercent)}${delayed ? ", price delayed about 15 minutes" : ""}`}
       data-kind="move" data-size={size(wideNow[i])} data-phone={size(tallNow[i])} className={`${map.box} ${styles.slide} ${symbol === hot ? styles.on : ""}`} onMouseEnter={news ? () => setHot(symbol) : undefined} onFocus={news ? () => setHot(symbol) : undefined} onBlur={news ? () => setHot(null) : undefined} style={{ ...place(wideNow[i], tallNow[i], W, H, w, h), "--k": tone.k, "--k-ink": tone.ink, "--k-sub": tone.sub } as React.CSSProperties}>
       <span>{big && name ? shortCompanyName(name) : symbol}</span><span className={styles.mid}><b className={styles.move} data-dir={Math.sign(quote?.changePercent ?? 0)}>{pct(quote?.changePercent)}</b>{label && <span className={styles.label}>{label}</span>}</span>
       {news && <div className={styles.news}><span className={styles.top}><i/>Latest news</span><p>{news.headline}</p><span className={styles.foot}><span>{ago(news.at, now)}</span><span>Open stock ↗</span></span></div>}

@@ -98,13 +98,14 @@ describe("additional IEX market evidence (same snapshot)", () => {
 it("requests only the existing IEX snapshot, pins USD and excludes unexpected stock identities", async () => {
   vi.stubEnv("ALPACA_API_KEY", "example-key");
   vi.stubEnv("ALPACA_API_SECRET", "example-secret");
-  const trade = { p: 19, t: "2026-11-27T16:00:00Z" };
+  const trade = { p: 19, t: "2026-11-30T15:59:00Z" }, prevDailyBar = { t: "2026-11-27T05:00:00Z", o: 18, h: 19, l: 18, c: 18.5, v: 100 };
   const fetcher = vi.fn(async (input: URL, init: RequestInit) => {
     expect(init.redirect).toBe("manual");
     expect(input.origin + input.pathname).toBe("https://data.alpaca.markets/v2/stocks/snapshots");
-    expect(Object.fromEntries(input.searchParams)).toEqual({ symbols: "AAPL,MSFT", feed: "iex", currency: "USD" });
+    // MSFT's IEX entry claims another identity, so MSFT alone is asked of the delayed consolidated feed.
+    expect([{ symbols: "AAPL,MSFT", feed: "iex", currency: "USD" }, { symbols: "MSFT", feed: "delayed_sip", currency: "USD" }]).toContainEqual(Object.fromEntries(input.searchParams));
     return new Response(JSON.stringify({
-      AAPL: { latestTrade: trade }, MSFT: { latestTrade: trade, symbol: "EXEL" }, EXEL: { latestTrade: trade },
+      AAPL: { latestTrade: trade, prevDailyBar }, MSFT: { latestTrade: trade, symbol: "EXEL" }, EXEL: { latestTrade: trade },
     }), { headers: { "Content-Type": "application/json" } });
   });
   vi.stubGlobal("fetch", fetcher);
@@ -113,9 +114,9 @@ it("requests only the existing IEX snapshot, pins USD and excludes unexpected st
     const quotes = await getAlpacaSnapshots(["AAPL", "MSFT"]);
     expect(Object.keys(quotes)).toEqual(["AAPL"]);
     expect(quotes.AAPL.marketEvidence?.feed).toBe("IEX");
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher).toHaveBeenCalledTimes(2);
     await expect(getAlpacaSnapshots(["AAPL,MSFT"])).rejects.toThrow("Invalid");
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher).toHaveBeenCalledTimes(2);
   } finally { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); }
 });
 
@@ -215,4 +216,43 @@ it("calculates overnight indicative movement against the last regular-session cl
  expect(quote).toMatchObject({price:100,previousClose:90,priceKind:"indicative-midpoint"});
  expect(quote.changePercent).toBeCloseTo(11.111111,5);
  expect(quote.previousCloseAsOf).toBe("2026-12-07T05:00:00Z");
+});
+
+// Mon 21 Dec 2026 during regular hours: YANT and RGR had no IEX trade yet, so IEX gave Friday's last trade
+// (YANT measured against a 9 Dec close). Only those two get the delayed consolidated price.
+it("gives the delayed consolidated price only to stocks with no IEX trade this session",async()=>{
+ vi.stubEnv("ALPACA_API_KEY","k");vi.stubEnv("ALPACA_API_SECRET","s");
+ const calls:{feed:string;symbols:string}[]=[];
+ const fri={t:"2026-12-18T05:00:00Z",o:1,h:1,l:1,v:1000};
+ vi.stubGlobal("fetch",vi.fn(async(input:URL)=>{
+  const feed=input.searchParams.get("feed")!;calls.push({feed,symbols:input.searchParams.get("symbols")!});
+  return Response.json(feed==="iex"?{
+   MSFT:{latestTrade:{p:463.18,s:10,t:"2026-12-21T15:20:00Z"},prevDailyBar:{...fri,c:452.365}},
+   YANT:{latestTrade:{p:77.22,s:100,t:"2026-12-18T19:40:47Z"},prevDailyBar:{t:"2026-12-09T05:00:00Z",o:1,h:1,l:1,v:10,c:66.09}},
+   RGR:{latestTrade:{p:54.15,s:110,t:"2026-12-18T20:59:39Z"},prevDailyBar:{t:"2026-12-17T05:00:00Z",o:1,h:1,l:1,v:10,c:53.25}},
+  }:{
+   YANT:{latestTrade:{p:75.89,s:100,t:"2026-12-21T15:06:00Z"},latestQuote:{t:"2026-12-21T15:07:00Z",bp:75.8,ap:76},prevDailyBar:{...fri,c:81.43}},
+   RGR:{latestTrade:{p:54.02,s:100,t:"2026-12-18T20:59:59Z"},prevDailyBar:{t:"2026-12-17T05:00:00Z",o:1,h:1,l:1,v:10,c:52.75}},
+  });
+ }));
+ vi.useFakeTimers();vi.setSystemTime(new Date("2026-12-21T15:22:00Z"));
+ try{
+  const quotes=await getAlpacaSnapshots(["MSFT","YANT","RGR"]);
+  expect(calls).toEqual([{feed:"iex",symbols:"MSFT,YANT,RGR"},{feed:"delayed_sip",symbols:"YANT,RGR"}]);
+  expect(quotes.MSFT).toMatchObject({feed:"iex",price:463.18});
+  expect(quotes.YANT).toMatchObject({feed:"delayed_sip",price:75.89,priceKind:"last-trade",previousClose:81.43,previousCloseAsOf:"2026-12-18T05:00:00Z"});
+  expect(quotes.YANT.changePercent).toBeCloseTo(-6.80,2);
+  // No consolidated trade today either: keep IEX's reading, which the watchlist then leaves out.
+  expect(quotes.RGR).toMatchObject({feed:"iex",price:54.15});
+ }finally{vi.useRealTimers();vi.unstubAllEnvs();vi.unstubAllGlobals();}
+});
+
+it("skips the delayed request when every stock traded on IEX this session",async()=>{
+ vi.stubEnv("ALPACA_API_KEY","k");vi.stubEnv("ALPACA_API_SECRET","s");
+ vi.stubGlobal("fetch",vi.fn(async()=>Response.json({MSFT:{latestTrade:{p:463.18,s:10,t:"2026-12-21T15:20:00Z"},prevDailyBar:{t:"2026-12-18T05:00:00Z",o:1,h:1,l:1,v:1,c:452.365}}})));
+ vi.useFakeTimers();vi.setSystemTime(new Date("2026-12-21T15:22:00Z"));
+ try{
+  await getAlpacaSnapshots(["MSFT"]);
+  expect(fetch).toHaveBeenCalledOnce();
+ }finally{vi.useRealTimers();vi.unstubAllEnvs();vi.unstubAllGlobals();}
 });
