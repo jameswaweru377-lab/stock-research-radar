@@ -7,7 +7,9 @@
 .radar text{font-size:10px;font-weight:720;fill:var(--ink)}
 .grid{fill:none;stroke:var(--line);stroke-width:1.2}
 .spoke{stroke:var(--line);stroke-width:1.5}.spoke[data-selected="true"]{stroke:var(--portfolio-gold)}
-.fill{fill:color-mix(in srgb,var(--portfolio-gold) 24%,transparent);stroke:var(--portfolio-gold);stroke-width:2}
+.fill,.coveredArea{fill:color-mix(in srgb,var(--portfolio-gold) 34%,transparent)}
+.fill{stroke:var(--portfolio-gold);stroke-width:2}
+.coveredArea{stroke:none}
 .segment{fill:none;stroke:var(--portfolio-gold);stroke-width:2}
 .point{fill:var(--portfolio-gold);stroke:var(--panel);stroke-width:1.5}.unknown{fill:var(--panel);stroke:var(--sub);stroke-width:1.5}
 .detail{display:grid;gap:.72rem;min-width:0}
@@ -28,3 +30,17 @@
 .gaps li{padding:.4rem 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .gaps li>div{display:flex;gap:.3rem .65rem;align-items:baseline;justify-content:space-between;flex-wrap:wrap}
 .gaps li span,.gaps li p{font-size:.8rem;color:var(--sub)}
+
+.tabs{display:flex;flex-wrap:wrap;gap:.35rem;border-bottom:1px solid var(--line);padding-bottom:.5rem}
+.tabs button{min-height:2.5rem;padding:.35rem .8rem;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);font-weight:650;cursor:pointer}
+.tabs button[aria-selected="true"]{border-color:var(--portfolio-gold);background:color-mix(in srgb,var(--portfolio-gold) 18%,var(--panel))}
+.tabs button:focus-visible{outline:2px solid var(--portfolio-gold);outline-offset:2px}
+.graphNote{padding:0 .4rem .5rem;text-align:center;font-size:.78rem;color:var(--sub)}
+.breakdown,.breakdownAxes{display:grid;min-width:0;gap:.75rem}
+.takeaways,.breakdownAxis{display:grid;min-width:0;gap:.55rem;padding:.85rem;border:1px solid var(--line);border-radius:.8rem;background:var(--bg)}
+.takeaways{border-color:color-mix(in srgb,var(--portfolio-gold) 58%,var(--line))}
+.takeaways ul{display:grid;gap:.3rem;margin:0;padding-inline-start:1.25rem}
+.breakdownHead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.35rem 1rem}
+.breakdownHead>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:.3rem .7rem}
+.breakdownHead small{color:var(--sub)}
+.breakdownAxis .drivers{font-size:.82rem}
