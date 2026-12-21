@@ -33,3 +33,12 @@ it("rejects partial years, mixed filings, contradictory facts and unverified tic
  expect(run(facts,{...sub,tickers:["BBB"]})).toBeNull();
  expect(run(facts,{...sub,filings:{recent:{...recent,acceptanceDateTime:["2026-12-22T12:00:00Z"]}}})).toBeNull();
 });
+
+it("uses consolidated profit less the minority share only when net income isn't reported",()=>{
+ const consolidated=withFacts({NetIncomeLoss:undefined,ProfitLoss:amount(-10)});
+ expect(run(consolidated)?.netMargin).toBe(-5);
+ expect(run(withFacts({NetIncomeLoss:undefined,ProfitLoss:amount(30),NetIncomeLossAttributableToNoncontrollingInterest:amount(10)}))?.netMargin).toBe(10);
+ expect(run(withFacts({NetIncomeLoss:undefined,ProfitLoss:amount(30),NetIncomeLossAttributableToNoncontrollingInterest:{units:{USD:[{...row,val:1},{...row,val:2}]}}}))).toBeNull();
+ expect(run(withFacts({NetIncomeLoss:undefined}))).toBeNull();
+ expect(run(withFacts({ProfitLoss:amount(999)}))?.netMargin).toBe(-5);
+});

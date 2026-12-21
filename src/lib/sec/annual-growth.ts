@@ -85,6 +85,16 @@ export function annualFilingValue(facts:SecCompanyFactsPayload,submissions:SecSu
 export type AnnualFilingProfitability={netMargin:number;fcfMargin:number;latestEnd:string;filed:string;sourceUrl:string;longYear:boolean;
  capexBasis:"property-and-equipment"|"productive-assets"};
 
+/** Net income, or where a filer reports only consolidated profit, that profit less the minority share it must then report. */
+function companyProfit(matching:(tag:string)=>SecObservation[]):SecObservation|null{
+ const net=matching("NetIncomeLoss");
+ if(net.length)return uniquePeriod(net);
+ const consolidated=uniquePeriod(matching("ProfitLoss")),minorityRows=matching("NetIncomeLossAttributableToNoncontrollingInterest");
+ const minority=minorityRows.length?uniquePeriod(minorityRows):null;
+ if(!consolidated||(minorityRows.length&&!minority))return null;
+ return {...consolidated,val:consolidated.val-(minority?.val??0)};
+}
+
 /** Same verified annual filing and exact USD duration for every input. */
 export function annualFilingProfitability(facts:SecCompanyFactsPayload,submissions:SecSubmissionPayload,cik:string,symbol:string,now:number):AnnualFilingProfitability|null{
  const reports=verifiedAnnualReports(facts,submissions,cik,symbol,now);
@@ -99,7 +109,7 @@ export function annualFilingProfitability(facts:SecCompanyFactsPayload,submissio
   const sales=tags.map(tag=>uniquePeriod(annual(tag))).find(row=>row&&Number.isFinite(row.val)&&row.val>0);
   if(!sales)continue;
   const matching=(tag:string)=>annual(tag).filter(row=>row.start===sales.start);
-  const profit=uniquePeriod(matching("NetIncomeLoss"));
+  const profit=companyProfit(matching);
   const cash=uniquePeriod(matching("NetCashProvidedByUsedInOperatingActivities"));
   const property=matching("PaymentsToAcquirePropertyPlantAndEquipment");
   const capex=uniquePeriod(property.length?property:matching("PaymentsToAcquireProductiveAssets"));
@@ -113,7 +123,9 @@ export function annualFilingProfitability(facts:SecCompanyFactsPayload,submissio
  return null;
 }
 
-export type AnnualFilingHealth={liabilitiesToAssets:number;currentRatio:number;balanceDate:string;filed:string;sourceUrl:string};
+export type AnnualFilingHealth={liabilitiesToAssets:number;currentRatio:number;balanceDate:string;filed:string;sourceUrl:string;
+ /** Set when total liabilities were not reported and come from total liabilities and equity less total equity. */
+ liabilitiesDerived?:boolean};
 
 /** Balance-sheet totals at the latest verified annual filing's period end, all from that one accession. */
 export function annualFilingHealth(facts:SecCompanyFactsPayload,submissions:SecSubmissionPayload,cik:string,symbol:string,now:number):AnnualFilingHealth|null{
@@ -127,10 +139,19 @@ export function annualFilingHealth(facts:SecCompanyFactsPayload,submissions:SecS
    return Array.isArray(raw)?uniquePeriod(raw.filter(row=>row.accn===report.accession&&row.form===report.form&&row.filed===report.filed&&
     row.end===report.end&&row.start===undefined&&Number.isFinite(row.val))):null;
   };
-  const assets=at("Assets"),liabilities=at("Liabilities"),currentAssets=at("AssetsCurrent"),currentLiabilities=at("LiabilitiesCurrent");
-  // Missing totals are never derived or treated as zero.
-  if(!assets||!liabilities||!currentAssets||!currentLiabilities||assets.val<=0||liabilities.val<0||currentAssets.val<0||currentLiabilities.val<=0)continue;
-  return {liabilitiesToAssets:liabilities.val/assets.val,currentRatio:currentAssets.val/currentLiabilities.val,balanceDate:report.end,filed:report.filed,
+  const assets=at("Assets"),reported=at("Liabilities"),currentAssets=at("AssetsCurrent"),currentLiabilities=at("LiabilitiesCurrent");
+  // Some filers report no total-liabilities line. Then use the balance-sheet identity from the same filing: total liabilities
+  // and equity less total equity. Only when that total matches total assets, equity includes any minority interest, and no
+  // redeemable (temporary) equity sits between the two, so nothing is assumed. Missing totals are never set to zero.
+  let liabilities=reported?.val??null,derived=false;
+  if(!reported&&assets){
+   const total=at("LiabilitiesAndStockholdersEquity"),withMinority=at("StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest");
+   const equity=withMinority??(at("MinorityInterest")?null:at("StockholdersEquity"));
+   const temporary=["TemporaryEquityCarryingAmountAttributableToParent","TemporaryEquityCarryingAmountIncludingPortionAttributableToNoncontrollingInterest","RedeemableNoncontrollingInterestEquityCarryingAmount"].some(tag=>at(tag)!==null);
+   if(total&&equity&&!temporary&&total.val===assets.val){liabilities=total.val-equity.val;derived=true;}
+  }
+  if(!assets||liabilities===null||!currentAssets||!currentLiabilities||assets.val<=0||liabilities<0||liabilities>assets.val&&derived||currentAssets.val<0||currentLiabilities.val<=0)continue;
+  return {liabilitiesToAssets:liabilities/assets.val,currentRatio:currentAssets.val/currentLiabilities.val,balanceDate:report.end,filed:report.filed,...(derived?{liabilitiesDerived:true}:{}),
    sourceUrl:"https://www.sec.gov/Archives/edgar/data/"+String(Number(cik))+"/"+report.accession.replaceAll("-","")+"/"+report.doc};
  }
  return null;
@@ -155,7 +176,7 @@ function isAnnualFilingProfitability(v:unknown):v is AnnualFilingProfitability{
 }
 function isAnnualFilingHealth(v:unknown):v is AnnualFilingHealth{
  return isRecord(v)&&isNum(v.liabilitiesToAssets)&&v.liabilitiesToAssets>=0&&isNum(v.currentRatio)&&v.currentRatio>=0&&
-  isDay(v.balanceDate)&&isDay(v.filed)&&isSecSource(v.sourceUrl);
+  isDay(v.balanceDate)&&isDay(v.filed)&&isSecSource(v.sourceUrl)&&(v.liabilitiesDerived===undefined||v.liabilitiesDerived===true);
 }
 /** A result saved before health was added has no health key and is read again from SEC. */
 export function isAnnualFilingEvidence(v:unknown):v is {growth:AnnualFilingGrowth|null;profitability:AnnualFilingProfitability|null;health:AnnualFilingHealth|null}{

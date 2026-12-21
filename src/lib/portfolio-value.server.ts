@@ -1,4 +1,4 @@
-import {relativePeScore,type SnowflakeEvidence,type SnowflakeReason,type ValuePeerChecks} from "./portfolio-snowflake";
+import {maxValueFilingPeers,relativePeScore,type SnowflakeEvidence,type SnowflakeReason,type ValuePeerChecks} from "./portfolio-snowflake";
 import {getSecAnnualValueEvidence} from "./sec/service";
 import {collectBoundedEvidence} from "./studio/fundamental-batch";
 import {getValueCorporateActions,type AlpacaCorporateActionResult} from "./market/alpaca-corporate-actions";
@@ -13,7 +13,7 @@ export async function enrichSnowflakeValue(evidence:SnowflakeEvidence,load=getSe
  const cutoff=Date.parse(evidence.session+"T00:00:00Z");
  const batches=Object.entries(evidence.valueCandidates??{}).slice(0,2);
  if(!Number.isFinite(cutoff)||!batches.length)return evidence;
- const candidates=new Map(batches.flatMap(([,group])=>[group.focal,...group.peers.slice(0,5)]).map(row=>[row.issuer,row]));
+ const candidates=new Map(batches.flatMap(([,group])=>[group.focal,...group.peers.slice(0,maxValueFilingPeers)]).map(row=>[row.issuer,row]));
  const [facts,actions]=await Promise.all([
   collectBoundedEvidence([...candidates.keys()],2,5_000,async issuer=>{
    try{return {status:"completed" as const,filing:await load(issuer,candidates.get(issuer)!.symbol,cutoff)};}
@@ -52,7 +52,7 @@ export async function enrichSnowflakeValue(evidence:SnowflakeEvidence,load=getSe
   const end=Date.parse(fact.latestEnd);
   const matched=new Set([focal.issuer]);
   const checks:ValuePeerChecks={accepted:0,deadline:0,fetchFailed:0,filing:0,basis:0,period:0,price:0,duplicate:0};
-  const accepted=peers.slice(0,5).flatMap(row=>{
+  const accepted=peers.slice(0,maxValueFilingPeers).flatMap(row=>{
    const entry=facts.get(row.issuer);
    if(!entry){checks.deadline++;return [];}
    if(entry.status==="failed"){checks.fetchFailed++;return [];}

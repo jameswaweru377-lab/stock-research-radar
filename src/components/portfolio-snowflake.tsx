@@ -7,9 +7,9 @@ import {portfolioSnowflake,snowflakeCoverageGaps,snowflakeReasonText,type Snowfl
 import styles from "./portfolio-snowflake.module.css";
 
 const spokes=[
- ["value","Value","How this company’s earnings multiple compares with at least three covered companies in its SEC industry. Lower relative multiples score higher; this is not an estimate of fair value."],
+ ["value","Value","How this company’s earnings multiple compares with at least three covered companies in its SEC industry. A loss-making company is compared on price to sales instead, or on price to book value if it has no sales. Lower relative multiples score higher; this is not an estimate of fair value."],
  ["growth","Reported growth","How fast reported annual sales changed from the prior year. Flat sales score 50; growth or shrinkage of 25% reaches the scale limits. No analyst forecasts."],
- ["profitability","Profitability","Reported annual profit margin and free-cash-flow margin get equal weight. A zero margin scores 50; the scale runs from −25% to +25%."],
+ ["profitability","Profitability","Reported annual profit margin and free-cash-flow margin get equal weight. Banks and other financial companies use profit margin alone, because their cash flow mostly moves loans and deposits. A zero margin scores 50; the scale runs from −25% to +25%."],
  ["health","Financial health","Compares liabilities with assets and current assets with current liabilities. Financial-sector and real estate balance sheets are not scored on these rules."],
  ["diversification","Diversification","Shows how spread your portfolio value is across identified companies, not across brokers. One company scores zero. It doesn’t look through funds or account for correlated stocks."],
 ] as const;
@@ -19,6 +19,11 @@ const views=[["chart","Snowflake"],["breakdown","Breakdown"],["evidence","Holdin
 type View=(typeof views)[number][0];
 type Profile=ReturnType<typeof portfolioSnowflake>;
 const pct=(v:number)=>new Intl.NumberFormat("en",{style:"percent",maximumFractionDigits:1}).format(v);
+/** Labels are grouped by SEC filer ("A / B"); a basis applies to the whole group. */
+const basisNote=(evidence:SnowflakeEvidence|null,label:string)=>{
+ const basis=label.split(" / ").map(symbol=>evidence?.valueBasis?.[symbol]).find(Boolean);
+ return basis?(basis==="sales"?" · by price to sales":" · by price to book value"):"";
+};
 const listHeading=(axis:string,count:number)=>(axis==="diversification"?"Holdings counted":"How each holding scored")+" ("+count+")";
 const labelScore=(value:number|null)=>value===null?"Unavailable":String(Math.round(value));
 
@@ -192,7 +197,7 @@ export function PortfolioSnowflake({snapshot,marketWeighted=false}:{snapshot:Sna
     {reading.score===null?<p className="d-note">A score needs evidence for at least 60% of {marketWeighted?"priced market value":"the known recorded value"}.</p>:<>
      <p className={styles.listHead}>{listHeading(id,reading.holdings.length)}</p>
      <ul className={styles.drivers} aria-label={listHeading(id,reading.holdings.length)}>
-      {reading.holdings.map(item=><li key={item.label}><b>{item.label}</b><span>{pct(item.weight)} of {marketWeighted?"priced market value":"recorded value"}</span>{id!=="diversification"&&<strong>{Math.round(item.score)}/100</strong>}</li>)}
+      {reading.holdings.map(item=><li key={item.label}><b>{item.label}</b><span>{pct(item.weight)} of {marketWeighted?"priced market value":"recorded value"}{id==="value"&&basisNote(evidence,item.label)}</span>{id!=="diversification"&&<strong>{Math.round(item.score)}/100</strong>}</li>)}
      </ul>
      <p className="d-note">Each share is that holding’s part of {marketWeighted?"priced market value":"everything you recorded"}, so together they make up the {pct(reading.coverage)} covered, not 100%.</p>
     </>}
@@ -224,7 +229,7 @@ export function PortfolioSnowflake({snapshot,marketWeighted=false}:{snapshot:Sna
      <summary>Annual filings used for health</summary>
      <ul aria-label="SEC annual balance-sheet filings">{healthSources.map(([symbol,filing])=><li key={symbol}>
       <div><b>{symbol}</b><a href={filing.sourceUrl} target="_blank" rel="noreferrer">View SEC filing</a></div>
-      <p>Balance sheet at <time dateTime={filing.balanceDate}>{filing.balanceDate}</time>, the fiscal year end. Filed <time dateTime={filing.filed}>{filing.filed}</time>. Used because this date isn’t in Radar’s calendar-year balance-sheet snapshot.</p>
+      <p>Balance sheet at <time dateTime={filing.balanceDate}>{filing.balanceDate}</time>, the fiscal year end. Filed <time dateTime={filing.filed}>{filing.filed}</time>. Used because Radar’s calendar-year balance-sheet snapshot has no usable figures for this company.{filing.liabilitiesDerived?" Total liabilities aren’t reported as one line, so they are total liabilities and equity less total equity from the same balance sheet.":""}</p>
      </li>)}</ul>
     </details>}
     {gaps.length>0&&<details className={styles.gaps}>

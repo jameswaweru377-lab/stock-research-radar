@@ -1,7 +1,7 @@
 import {heldBack} from "../../src/lib/market/sec-data-check";
 import {pricedPerShare,screenFundamentals,type SecFundamentalsFile} from "../../src/lib/market/sec-fundamentals";
 import type {SnapshotMeta,SnapshotSymbolRow} from "../../src/lib/market/listing-snapshot";
-import {companyAxes,issuerSnowflake,type IssuerEvidence,type SnowflakeEvidence,type SnowflakeReason} from "../../src/lib/portfolio-snowflake";
+import {companyAxes,issuerSnowflake,maxValueFilingPeers,relativeMultipleScore,type IssuerEvidence,type SnowflakeEvidence,type SnowflakeReason,type ValueBasis} from "../../src/lib/portfolio-snowflake";
 
 const day=86_400_000;
 const fresh=(at:number,now:number,maxDays:number)=>Number.isFinite(at)&&now-at>=0&&now-at<=day*maxDays;
@@ -23,6 +23,16 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
   const f=data(row);
   return f&&annual&&row.session?.date===meta.session?screenFundamentals(f,current!.fiscalYear,row.session.close,null,row.name)?.pe??null:null;
  };
+ // Price to sales, or to book value, on the same completed close and the same filer checks as P/E.
+ const multiple=(row:SnapshotSymbolRow,basis:ValueBasis)=>{
+  const f=data(row);
+  if(!f||!annual||row.session?.date!==meta.session||!positive(row.session.close))return null;
+  const cap=screenFundamentals(f,current!.fiscalYear,row.session.close,null,row.name)?.marketCap??null;
+  if(!positive(cap))return null;
+  if(basis==="sales")return positive(f.revenue)?cap!/f.revenue!:null;
+  return balance&&positive(f.equity)?cap!/f.equity!:null;
+ };
+ const valueAlternatives:NonNullable<SnowflakeEvidence["valueAlternatives"]>={};
  const valueCandidates:NonNullable<SnowflakeEvidence["valueCandidates"]>={};
  const eligibleClose=(row:SnapshotSymbolRow,allowMissingFrame=false)=>{
   const issuer=issuerId(row),f=data(row);
@@ -81,6 +91,23 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
      facts.liabilitiesToAssets===null||!Number.isFinite(facts.liabilitiesToAssets)||facts.liabilitiesToAssets<0?"balance-missing":"liquidity-missing";
    }
   }
+  // A loss leaves no P/E. Compare the same way a loss-making company is usually valued: on sales, or on book value without sales.
+  // The app applies this only if its fresher annual-filing check also finds no positive earnings.
+  if(scores.value===null&&missing.value==="positive-earnings-missing"&&sic&&/^\d{4}$/.test(sic)){
+   const basis:ValueBasis|null=positive(f?.revenue)?"sales":positive(f?.equity)?"book":null;
+   const focal=basis?multiple(row,basis):null;
+   if(basis&&focal!==null){
+    const seen=new Set([issuer]),peers:number[]=[];
+    for(const [i,candidate] of (byIndustry.get(sic)??[]).entries()){
+     if(i>=32||(i>=9&&peers.length>=3))break;
+     const id=issuerId(candidate),m=candidate.industry?.sic===sic&&id!==null&&!seen.has(id)?multiple(candidate,basis):null;
+     if(m===null)continue;
+     seen.add(id!);peers.push(m);
+    }
+    const score=relativeMultipleScore(focal,peers);
+    if(score!==null)valueAlternatives[row.symbol]={basis,score,peers:peers.length};
+   }
+  }
   if(scores.value===null&&sic&&/^\d{4}$/.test(sic)){
    const focal=eligibleClose(row);
    if(focal){
@@ -91,7 +118,7 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
      const candidate=eligibleClose(peer,true);
      if(!candidate||seen.has(candidate.issuer))continue;
      seen.add(candidate.issuer);peers.push(candidate);
-     if(peers.length===5)break;
+     if(peers.length===maxValueFilingPeers)break;
     }
     if(peers.length>=3)valueCandidates[row.symbol]={focal,peers};
    }
@@ -102,5 +129,5 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
   .map(row=>({symbol:row.symbol,volume:row.session!.close*row.session!.volume}))
   .filter(item=>Number.isFinite(item.volume)).sort((a,b)=>b.volume-a.volume||a.symbol.localeCompare(b.symbol)).map(item=>item.symbol);
  const valueBatch=Object.fromEntries(annualPriority.filter(symbol=>Object.hasOwn(valueCandidates,symbol)).slice(0,2).map(symbol=>[symbol,valueCandidates[symbol]]));
- return {...(Object.keys(valueBatch).length?{valueCandidates:valueBatch}:{}),annualPriority,session:meta.session,generatedAt:meta.generatedAt,source:"Radar cached listings and SEC EDGAR XBRL frames",fiscalYear:annual?current!.fiscalYear:null,balanceSheet:balance?current!.balanceSheet:null,fundamentalsFetchedAt:current?.fetchedAt??null,issuers,reasons};
+ return {...(Object.keys(valueBatch).length?{valueCandidates:valueBatch}:{}),...(Object.keys(valueAlternatives).length?{valueAlternatives}:{}),annualPriority,session:meta.session,generatedAt:meta.generatedAt,source:"Radar cached listings and SEC EDGAR XBRL frames",fiscalYear:annual?current!.fiscalYear:null,balanceSheet:balance?current!.balanceSheet:null,fundamentalsFetchedAt:current?.fetchedAt??null,issuers,reasons};
 }

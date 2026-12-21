@@ -1,4 +1,5 @@
 import {readPortfolioSnowflake} from "@/lib/market/listing-snapshot.server";
+import {applyValueAlternatives} from "@/lib/portfolio-snowflake";
 import {lastCompletedSipSession} from "@/lib/studio/market-session";
 import {enrichSnowflakeValue} from "@/lib/portfolio-value.server";
 import {enrichSnowflakeAnnual} from "@/lib/portfolio-growth.server";
@@ -27,6 +28,6 @@ export async function POST(request:Request){
    (result.valueFilings??={})[symbol]=filing;
   }
   if(value.valuePeerChecks)result.valuePeerChecks=value.valuePeerChecks;
-  return portfolioReply({status:"ok",evidence:result});
+  return portfolioReply({status:"ok",evidence:applyValueAlternatives(result)});
  }catch{return portfolioReply({status:"unavailable"},503);}
 }

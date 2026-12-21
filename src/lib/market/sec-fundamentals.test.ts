@@ -59,8 +59,11 @@ describe("SEC fundamentals", () => {
     expect(urls.some(u => u.endsWith("/WeightedAverageNumberOfDilutedSharesOutstanding/shares/CY2024.json"))).toBe(true);
     expect([...agents]).toEqual(["Radar research admin@example.com"]);
     expect(waits).toBe(urls.length);
-    // 16 annual requests, 4 dividend frames, up to 7 for the latest quarter and 22 for the lifecycle phase.
-    expect(urls.length).toBeLessThanOrEqual(49);
+    // 16 annual requests, 3 fallback frames (consolidated profit, minority share, basic-and-diluted shares),
+    // 4 dividend frames, up to 7 for the latest quarter and 22 for the lifecycle phase.
+    expect(urls.length).toBeLessThanOrEqual(52);
+    expect(urls.some(u => u.endsWith("/WeightedAverageNumberOfShareOutstandingBasicAndDiluted/shares/CY2024.json"))).toBe(true);
+    expect(urls.some(u => u.endsWith("/ProfitLoss/USD/CY2024.json"))).toBe(true);
     expect(urls.some(u => u.endsWith("/OperatingIncomeLoss/USD/CY2021.json"))).toBe(true);
     expect(urls.some(u => u.endsWith("/PaymentsForRepurchaseOfCommonStock/USD/CY2022.json"))).toBe(true);
     expect(file.byTicker.T0.years?.operatingIncome).toHaveLength(4);
@@ -138,5 +141,24 @@ describe("SEC fundamentals", () => {
   it("leaves company size blank when the share count was filed in the wrong unit", () => {
     expect(screenFundamentals(facts({ dilutedShares: 5e9, assets: 5e8, equity: 4e8 }), "CY2025", 10 * 30)!.marketCap).toBeNull();
     expect(screenFundamentals(facts({ dilutedShares: 24e9, assets: 160e9, equity: 120e9 }), "CY2025", 120)!.marketCap).toBe(2.88e12);
+  });
+});
+
+describe("fallback facts for filers without the main tag", () => {
+  const f = (entries: [number, number][]) => new Map(entries);
+  it("uses consolidated profit less the minority share, and basic-and-diluted shares, only when the main fact is missing", () => {
+    const out = buildFundamentals({ AAA: 1, BBB: 2, CCC: 3 }, {
+      year: 2025, prior: {}, balance: {},
+      current: {
+        NetIncomeLoss: f([[1, 10]]),
+        ProfitLoss: f([[1, 999], [2, 50], [3, 40]]),
+        NetIncomeLossAttributableToNoncontrollingInterest: f([[2, 5]]),
+        WeightedAverageNumberOfDilutedSharesOutstanding: f([[1, 100]]),
+        WeightedAverageNumberOfShareOutstandingBasicAndDiluted: f([[1, 1], [2, 20]]),
+      },
+    });
+    expect(out.AAA).toMatchObject({ netIncome: 10, dilutedShares: 100 });
+    expect(out.BBB).toMatchObject({ netIncome: 45, dilutedShares: 20 });
+    expect(out.CCC).toMatchObject({ netIncome: 40, dilutedShares: null });
   });
 });
