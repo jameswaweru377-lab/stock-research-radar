@@ -7,7 +7,8 @@ import {formatHoldingMoney,formatHoldingShares} from "@/lib/portfolio-visuals";
 import {useEffect, useRef, useState, useSyncExternalStore, type FormEvent} from "react";
 import {applyAppChanges, applyShareCorrections, applyTickerCorrections, date, estimateStartingCents, maxImportLength, parseRows, putSnapshot, readHistory, toDraft, withTotals, type Holding, type Snapshot} from "@/lib/personal-holdings";
 import styles from "./personal-holdings.module.css";
-import {exactHoldingTicker,portfolioMarketDay,type PortfolioMarketDay} from "@/lib/portfolio-delayed";
+import {portfolioMarketDay,type PortfolioMarketDay} from "@/lib/portfolio-delayed";
+import {holdingMarketMove,MarketMoveAttribution} from "./portfolio-market-move";
 import {usePortfolioDelayedReading,type PortfolioDelayedReading} from "./portfolio-delayed-prices";
 import {estimateMarketGain,holdingMarketQuote,summarizeHoldingMarket} from "@/lib/portfolio-holdings-market";
 import {PortfolioSnowflake} from "./portfolio-snowflake";
@@ -82,13 +83,15 @@ function GroupedHoldings({rows,scroll=false,marketDay,reading}: {rows: readonly 
           const current=reading?(quoted?.valueCents??null):row.valueCents;
           const overall=reading?(quoted&&start!==null&&start>0?(quoted.valueCents-start)/start:undefined):
             row.appChangeBps===undefined?undefined:row.appChangeBps/10_000;
-          const ticker=exactHoldingTicker(row.label), changes=marketDay?.changes;
-          const daily=ticker&&changes&&Object.hasOwn(changes,ticker)?changes[ticker]:undefined;
+          const marketMove=holdingMarketMove(marketDay,row.label);
+          const daily=marketMove?.bps;
           const dailyText=daily===undefined?null:appPercent.format(daily/10_000);
           return <tr key={row.label}>
           <th scope="row"><span className={styles.holdingName}><span className={styles.holdingMark} aria-hidden="true">{Array.from(row.label).slice(0,2).join("").toUpperCase()}</span><span title={row.label}>{row.label}</span></span></th>
           {marketDay!==undefined&&<td className={styles.change} data-tone={daily===undefined||daily===0?undefined:daily>0?"up":"down"}>
-            {dailyText===null?<span aria-label="Daily change unavailable">—</span>:<span aria-label={dailyText+" daily change"}>{dailyText}</span>}
+            {dailyText===null?<span aria-label="Daily change unavailable">—</span>:<span aria-label={dailyText+" daily change"+(marketMove?.provenance ? " · "+marketMove.provenance.text : "")}>
+              {dailyText}<MarketMoveAttribution provenance={marketMove?.provenance} className={styles.dailyBasis}/>
+            </span>}
           </td>}
           <td title={row.shares??undefined}>{formatHoldingShares(row.shares)}</td>
           <td className={styles.change} data-tone={overall === undefined || overall === 0 ? undefined : overall > 0 ? "up" : "down"}>
@@ -210,7 +213,7 @@ function PersonalHoldingsView({scope}: {scope:string}) {
   }
   const latest = history?.at(-1);
   const delayed = usePortfolioDelayedReading(latest?.rows ?? []);
-  const marketDay=portfolioMarketDay(delayed.result);
+  const marketDay=portfolioMarketDay(delayed.result,{includeRetained:true});
   const marketRows=latest?.rows.map(row=>{
     const value=holdingMarketQuote(row,delayed.result.marks,delayed.result.now)?.valueCents;
     return {...row,valueCents:value===undefined?null:Math.round(value)};

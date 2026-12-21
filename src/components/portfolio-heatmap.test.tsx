@@ -56,16 +56,29 @@ it("shows the dated saved close before regular-session quotes are available",()=
   }}/>);
   expect(html).toContain("Last completed session");
   expect(html).toContain('dateTime="2026-12-18"');
-  expect(html).toContain('aria-label="FICT, Demo A, Demo B: +3.75%"');
+  expect(html).toContain('aria-label="FICT, Demo A, Demo B: +3.75% · Previous close 2026-12-18"');
   expect(html).toContain('aria-label="OTHER, Demo B: Unavailable"');
 });
 
-it("does not mix Friday readings into the heatmap after a verified Monday move arrives",()=>{
+it("labels any previous close by date when current-session readings also exist",()=>{
   selected.mode="market";
   const html=renderToStaticMarkup(<PortfolioHeatmap snapshot={snapshot} delayed={{
     ...delayed,completed:{session:"2026-12-18",source:"Alpaca SIP",adjustmentMethod:"split",changes:{FICT:375,OTHER:200}},
   }}/>);
   expect(html).toContain('dateTime="2026-12-21"');
   expect(html).toContain('aria-label="FICT, Demo A, Demo B: -2%"');
-  expect(html).toContain('aria-label="OTHER, Demo B: Unavailable"');
+  expect(html).toContain('aria-label="OTHER, Demo B: +2% · Previous close 2026-12-18"');
+});
+
+it("labels a held-over flat reading by EAT trading time and does not use it for since-purchase",()=>{
+  const reading:PortfolioDelayedReading={...delayed,phase:"unavailable",marks:{},sessionMoves:{
+    key:delayed.key,session:"2026-12-21",moves:{FICT:{dayChangeBps:0,asOf:"2026-12-21T14:45:00Z"}},
+  }};
+  const html=renderToStaticMarkup(<PortfolioHeatmap snapshot={snapshot} delayed={reading}/>);
+  expect(html).toContain('aria-label="FICT, Demo A, Demo B: 0% · Last quote 17:45 EAT"');
+  expect(html).toContain('dateTime="2026-12-21T14:45:00Z"');
+  selected.mode="since-purchase";
+  const since=renderToStaticMarkup(<PortfolioHeatmap snapshot={snapshot} delayed={reading}/>);
+  expect(since).not.toContain("Last quote");
+  expect(since).toContain('aria-label="FICT, Demo A, Demo B: Unavailable"');
 });

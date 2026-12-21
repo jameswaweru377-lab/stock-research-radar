@@ -35,7 +35,7 @@ export function selectDelayedMark(evidence:unknown,now:number):DelayedPortfolioM
 
 export const portfolioCloseRefreshMs=5*portfolioQuoteRefreshMs;
 export type PortfolioCompletedChange={session:string;changes:Record<string,number>;source:string;adjustmentMethod:"split"};
-export type PortfolioMarketDay={kind:"live"|"completed";session:string;changes:Readonly<Record<string,number>>;source:string};
+export type PortfolioMarketDay={kind:"live"|"completed";session:string;changes:Readonly<Record<string,number>>;source:string;retainedAsOf?:Readonly<Record<string,string>>;completedFallback?:PortfolioCompletedChange};
 
 export function isRecentPortfolioClose(session:string,now:number){
   const last=lastCompletedSipSession(new Date(now));
@@ -44,14 +44,53 @@ export function isRecentPortfolioClose(session:string,now:number){
   return session===last||session===previousMarketSessionDate(new Date(last+"T17:00:00Z"));
 }
 
-export function portfolioMarketDay(reading:{now:number;marks:Record<string,DelayedPortfolioMark>;completed?:PortfolioCompletedChange}):PortfolioMarketDay|null{
-  const {now,marks,completed}=reading;
-  const session=marketSessionDate(new Date(now-delayMs));
-  if(session&&canRefreshPortfolioQuotes(now)){
+export type PortfolioObservedMove={dayChangeBps:number;asOf:string};
+export type PortfolioSessionMoves={key:string;session:string;moves:Readonly<Record<string,PortfolioObservedMove>>};
+
+function activeDelayedSession(now:number){
+  return canRefreshPortfolioQuotes(now) ? marketSessionDate(new Date(now-delayMs)) : null;
+}
+
+export function retainPortfolioSessionMoves(
+  previous:PortfolioSessionMoves|undefined,key:string,marks:Readonly<Record<string,DelayedPortfolioMark>>,now:number,
+):PortfolioSessionMoves|undefined {
+  const session=activeDelayedSession(now);
+  if (!key || !session) return;
+  const moves:Record<string,PortfolioObservedMove>=previous?.key===key&&previous.session===session ? {...previous.moves} : {};
+  for (const symbol of key.split(",")) {
+    const mark=Object.hasOwn(marks,symbol) ? marks[symbol] : undefined;
+    if (!mark || mark.dayChangeBps===undefined || !Number.isSafeInteger(mark.dayChangeBps) || !isCurrentPortfolioMark(mark,now)) continue;
+    if (!moves[symbol] || Date.parse(mark.asOf)>=Date.parse(moves[symbol].asOf)) {
+      moves[symbol]={dayChangeBps:mark.dayChangeBps,asOf:mark.asOf};
+    }
+  }
+  return Object.keys(moves).length ? {key,session,moves} : undefined;
+}
+
+export function portfolioMarketDay(
+  reading:{now:number;key?:string;marks:Record<string,DelayedPortfolioMark>;completed?:PortfolioCompletedChange;sessionMoves?:PortfolioSessionMoves},
+  {includeRetained=false}:{includeRetained?:boolean}={},
+):PortfolioMarketDay|null{
+  const {now,marks,completed,sessionMoves,key}=reading;
+  const verifiedClose=completed&&isRecentPortfolioClose(completed.session,now) ? completed : undefined;
+  const session=activeDelayedSession(now);
+  if(session){
     const changes=Object.fromEntries(Object.entries(marks).flatMap(([symbol,mark])=>
       Number.isSafeInteger(mark.dayChangeBps)&&isCurrentPortfolioMark(mark,now) ? [[symbol,mark.dayChangeBps!]] : []));
-    if(Object.keys(changes).length)return {kind:"live",session,changes,source:"Alpaca delayed SIP"};
+    const retainedAsOf:Record<string,string>={};
+    if(includeRetained&&sessionMoves&&sessionMoves.key===key&&sessionMoves.session===session){
+      for (const [symbol,move] of Object.entries(sessionMoves.moves)) {
+        if(Object.hasOwn(changes,symbol)||Date.parse(move.asOf)>now-delayMs) continue;
+        changes[symbol]=move.dayChangeBps;
+        retainedAsOf[symbol]=move.asOf;
+      }
+    }
+    if(Object.keys(changes).length) return {
+      kind:"live",session,changes,source:"Alpaca delayed SIP",
+      ...(Object.keys(retainedAsOf).length ? {retainedAsOf} : {}),
+      ...(includeRetained&&verifiedClose&&verifiedClose.session<session ? {completedFallback:verifiedClose} : {}),
+    };
   }
-  return completed&&isRecentPortfolioClose(completed.session,now)?
-    {kind:"completed",session:completed.session,changes:completed.changes,source:completed.source}:null;
+
+  return verifiedClose ? {kind:"completed",session:verifiedClose.session,changes:verifiedClose.changes,source:verifiedClose.source} : null;
 }

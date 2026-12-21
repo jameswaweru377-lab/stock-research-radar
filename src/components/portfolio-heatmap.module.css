@@ -31,3 +31,6 @@
 .info summary::-webkit-details-marker{display:none}
 .infoBody{position:absolute;z-index:2;top:calc(100% + .4rem);right:0;width:min(19rem,64vw);padding:.8rem;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:.7rem;box-shadow:0 .4rem 1.2rem #0003;font-size:.84rem;line-height:1.4}
 .infoBody p+p{margin-top:.5rem}
+
+.tile .tileBasis { max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:.68rem; line-height:1.2; }
+.listBasis { margin-inline-start:.4rem; color:var(--sub); }
