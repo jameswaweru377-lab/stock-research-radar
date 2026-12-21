@@ -55,8 +55,9 @@ export function fundamentalYear(now:Date){return new Date(now.valueOf()-105*DAY)
 const duration=["Revenues","RevenueFromContractWithCustomerExcludingAssessedTax","NetIncomeLoss","NetCashProvidedByUsedInOperatingActivities","PaymentsToAcquirePropertyPlantAndEquipment"] as const;
 const instant=["Assets","Liabilities","StockholdersEquity","AssetsCurrent","LiabilitiesCurrent"] as const;
 /** Used only where a filer has no main fact: profit including minority interests less the minority share (an accounting identity),
- * and the single basic-and-diluted share count companies report when the two are equal. */
-const fallbackDuration=["ProfitLoss","NetIncomeLossAttributableToNoncontrollingInterest","WeightedAverageNumberOfShareOutstandingBasicAndDiluted"] as const;
+ * the single basic-and-diluted share count companies report when the two are equal, and basic shares for a loss year
+ * (in a loss year every potential share is antidilutive, so diluted shares equal basic shares under ASC 260). */
+const fallbackDuration=["ProfitLoss","NetIncomeLossAttributableToNoncontrollingInterest","WeightedAverageNumberOfShareOutstandingBasicAndDiluted","WeightedAverageNumberOfSharesOutstandingBasic"] as const;
 const dividendTags=[["CommonStockDividendsPerShareDeclared","USD-per-shares"],["CommonStockDividendsPerShareCashPaid","USD-per-shares"],["PaymentsOfDividendsCommonStock","USD"],["PaymentsOfDividends","USD"]] as const;
 type QuarterTag="Revenues"|"RevenueFromContractWithCustomerExcludingAssessedTax"|"NetIncomeLoss";
 type QuarterFrames=Partial<Record<QuarterTag,Frame|null>>;
@@ -87,10 +88,13 @@ export function buildFundamentals(tickers:Record<string,number>,frames:Fundament
    revenue:pick(c.Revenues?.get(cik),c.RevenueFromContractWithCustomerExcludingAssessedTax?.get(cik)),
    revenuePrior:pick(p.Revenues?.get(cik),p.RevenueFromContractWithCustomerExcludingAssessedTax?.get(cik)),
    netIncome:pick(c.NetIncomeLoss?.get(cik),netOfMinority(c.ProfitLoss?.get(cik),c.NetIncomeLossAttributableToNoncontrollingInterest?.get(cik))),operatingCashFlow:pick(c.NetCashProvidedByUsedInOperatingActivities?.get(cik)),
-   capex:pick(c.PaymentsToAcquirePropertyPlantAndEquipment?.get(cik)),dilutedShares:pick(c.WeightedAverageNumberOfDilutedSharesOutstanding?.get(cik),c.WeightedAverageNumberOfShareOutstandingBasicAndDiluted?.get(cik)),
+   capex:pick(c.PaymentsToAcquirePropertyPlantAndEquipment?.get(cik)),dilutedShares:null,
    assets:pick(b.Assets?.get(cik)),liabilities:pick(b.Liabilities?.get(cik)),equity:pick(b.StockholdersEquity?.get(cik)),
    currentAssets:pick(b.AssetsCurrent?.get(cik)),currentLiabilities:pick(b.LiabilitiesCurrent?.get(cik)),
   };
+  const lossYear=row.netIncome!==null&&row.netIncome<0;
+  row.dilutedShares=pick(c.WeightedAverageNumberOfDilutedSharesOutstanding?.get(cik),c.WeightedAverageNumberOfShareOutstandingBasicAndDiluted?.get(cik),
+   lossYear?c.WeightedAverageNumberOfSharesOutstandingBasic?.get(cik):undefined);
   const d=frames.dividends,q=frames.quarter;
   if(d){
    row.dividendsPerShare=pick(d.CommonStockDividendsPerShareDeclared?.get(cik),d.CommonStockDividendsPerShareCashPaid?.get(cik));

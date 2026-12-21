@@ -59,9 +59,9 @@ describe("SEC fundamentals", () => {
     expect(urls.some(u => u.endsWith("/WeightedAverageNumberOfDilutedSharesOutstanding/shares/CY2024.json"))).toBe(true);
     expect([...agents]).toEqual(["Radar research admin@example.com"]);
     expect(waits).toBe(urls.length);
-    // 16 annual requests, 3 fallback frames (consolidated profit, minority share, basic-and-diluted shares),
+    // 16 annual requests, 4 fallback frames (consolidated profit, minority share, basic-and-diluted and basic shares),
     // 4 dividend frames, up to 7 for the latest quarter and 22 for the lifecycle phase.
-    expect(urls.length).toBeLessThanOrEqual(52);
+    expect(urls.length).toBeLessThanOrEqual(53);
     expect(urls.some(u => u.endsWith("/WeightedAverageNumberOfShareOutstandingBasicAndDiluted/shares/CY2024.json"))).toBe(true);
     expect(urls.some(u => u.endsWith("/ProfitLoss/USD/CY2024.json"))).toBe(true);
     expect(urls.some(u => u.endsWith("/OperatingIncomeLoss/USD/CY2021.json"))).toBe(true);
@@ -160,5 +160,13 @@ describe("fallback facts for filers without the main tag", () => {
     expect(out.AAA).toMatchObject({ netIncome: 10, dilutedShares: 100 });
     expect(out.BBB).toMatchObject({ netIncome: 45, dilutedShares: 20 });
     expect(out.CCC).toMatchObject({ netIncome: 40, dilutedShares: null });
+  });
+  it("uses basic shares only for a loss year with no diluted count", () => {
+    const out = buildFundamentals({ LOSS: 1, GAIN: 2 }, {
+      year: 2025, prior: {}, balance: {},
+      current: { NetIncomeLoss: f([[1, -5], [2, 5]]), WeightedAverageNumberOfSharesOutstandingBasic: f([[1, 30], [2, 30]]) },
+    });
+    expect(out.LOSS.dilutedShares).toBe(30);
+    expect(out.GAIN.dilutedShares).toBeNull();
   });
 });
