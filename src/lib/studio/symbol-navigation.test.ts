@@ -198,7 +198,7 @@ describe("every symbol link and reviewed chart exception",()=>{
   "src/components/stock-tile.tsx": [
     "/stocks/"
   ],
-  "src/components/studio-dashboard.tsx": [
+  "src/components/studio-dashboard-research.tsx": [
     "/stocks/",
     "/stocks/",
     "/stocks/",
