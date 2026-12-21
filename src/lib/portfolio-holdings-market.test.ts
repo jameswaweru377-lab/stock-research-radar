@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { summarizeHoldingMarket } from "./portfolio-holdings-market";
+import { estimateMarketGain, summarizeHoldingMarket } from "./portfolio-holdings-market";
 import type { Holding } from "./personal-holdings";
 import type { DelayedPortfolioMark } from "./portfolio-delayed";
 
@@ -38,4 +38,15 @@ describe("holdings market estimates", () => {
       { FICT: { price: 12, previousClose: 10, asOf } }, Date.parse("2026-12-22T02:00:00Z")))
       .toMatchObject({ marketCents: null, dailyCents: null, dailyRate: null, priced: 0, compared: 0, positions: 1, asOf: null });
   });
+});
+
+it("compares market value with the implied buy cost on the same covered holdings only", () => {
+  const rows = [
+    {...holding("Demo A", "FICT", "2", 1800),appChangeBps:2000},
+    {...holding("Demo B", "NOMARK", "1", 3000),appChangeBps:5000},
+    holding("Demo B", "NOBASE", "1", 1200),
+  ];
+  const marks={FICT:{price:12,asOf},NOBASE:{price:40,asOf}};
+  expect(estimateMarketGain(rows,marks,now)).toEqual({cents:900,rate:.6,compared:1});
+  expect(estimateMarketGain(rows,{},now)).toBeNull();
 });

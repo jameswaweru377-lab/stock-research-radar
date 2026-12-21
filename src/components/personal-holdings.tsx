@@ -5,11 +5,11 @@ import {PortfolioCurrencyProvider,usePortfolioCurrency} from "./portfolio-curren
 import {PortfolioHeatmap} from "./portfolio-heatmap";
 import {formatHoldingMoney,formatHoldingShares} from "@/lib/portfolio-visuals";
 import {useEffect, useRef, useState, useSyncExternalStore, type FormEvent} from "react";
-import {applyAppChanges, applyShareCorrections, applyTickerCorrections, date, estimateSnapshotChange, estimateStartingCents, maxImportLength, parseRows, putSnapshot, readHistory, toDraft, withTotals, type Holding, type Snapshot} from "@/lib/personal-holdings";
+import {applyAppChanges, applyShareCorrections, applyTickerCorrections, date, estimateStartingCents, maxImportLength, parseRows, putSnapshot, readHistory, toDraft, withTotals, type Holding, type Snapshot} from "@/lib/personal-holdings";
 import styles from "./personal-holdings.module.css";
 import {exactHoldingTicker,portfolioMarketDay,type PortfolioMarketDay} from "@/lib/portfolio-delayed";
 import {usePortfolioDelayedReading,type PortfolioDelayedReading} from "./portfolio-delayed-prices";
-import {summarizeHoldingMarket} from "@/lib/portfolio-holdings-market";
+import {estimateMarketGain,holdingMarketQuote,summarizeHoldingMarket} from "@/lib/portfolio-holdings-market";
 import {PortfolioSnowflake} from "./portfolio-snowflake";
 
 const updateEvent = "radar-holdings-saved";
@@ -26,24 +26,12 @@ function subscribe(fn: () => void) {
   };
 }
 
-function Estimate({rows, compact=false}: {rows:readonly Holding[]; compact?:boolean}) {
-  const {money} = usePortfolioCurrency();
-  const estimate = estimateSnapshotChange(rows);
-  if (!estimate) return null;
-  const {changeRate,changeCents,startingCents} = estimate;
-  const direction = changeCents > 0 ? "up" : changeCents < 0 ? "down" : undefined;
-  return <div className={styles.estimate} data-compact={compact || undefined}>
-    <span className="d-note">Estimated change</span>
-    <b className={styles.change} data-tone={direction}>{appPercent.format(changeRate)} <span>({money(changeCents,true)})</span></b>
-    {!compact && <span className="d-note">From an estimated starting value of {money(startingCents)}.</span>}
-  </div>;
-}
-
-function MarketEstimate({rows,reading,scope}: {rows:readonly Holding[]; reading:PortfolioDelayedReading; scope:string}) {
+function MarketEstimate({rows,reading,scope,variant}: {rows:readonly Holding[]; reading:PortfolioDelayedReading; scope:string; variant?:"headline"|"account-mix"}) {
   const {money}=usePortfolioCurrency();
   const m=summarizeHoldingMarket(rows,reading.marks,reading.now);
+  const gain=estimateMarketGain(rows,reading.marks,reading.now);
   const tone=m.dailyRate===null || m.dailyRate===0 ? undefined : m.dailyRate>0 ? "up" : "down";
-  return <div className={styles.marketEstimate} role="group" aria-label={scope+" delayed market estimate"}>
+  return <div className={styles.marketEstimate} data-variant={variant} role="group" aria-label={scope+" delayed market estimate"}>
     <span className={styles.eyebrow}>Delayed market estimate</span>
     {m.marketCents===null ? <p className="d-note">No current quote for these saved positions.</p> : <>
       <div className={styles.estimate}>
@@ -57,6 +45,14 @@ function MarketEstimate({rows,reading,scope}: {rows:readonly Holding[]; reading:
         <b className={styles.change} data-tone={tone}>{appPercent.format(m.dailyRate)}</b>
         <span className={styles.change} data-tone={tone}>{money(m.dailyCents,true)}</span>
         <span className="d-note">{m.compared} of {m.positions} positions compared</span>
+      </>}
+    </div>
+    <div className={styles.estimate}>
+      <span className="d-note">Estimated change since purchase</span>
+      {!gain ? <span className="d-note">Unavailable</span> : <>
+        <b className={styles.change} data-tone={gain.cents>0?"up":gain.cents<0?"down":undefined}>{appPercent.format(gain.rate)}</b>
+        <span>{money(gain.cents,true)}</span>
+        <span className="d-note">{gain.compared} of {rows.length} with an estimated buy value and market quote</span>
       </>}
     </div>
     {tone && m.dailyRate!==null && <div className={styles.marketTrack} aria-hidden="true">
@@ -76,12 +72,16 @@ function GroupedHoldings({rows,scroll=false,marketDay,reading}: {rows: readonly 
     const totals = withTotals(group);
     return <section key={group[0].account}>
       <h3>{group[0].account}</h3>
-      <p className="d-note">{totals.total === null ? money(totals.known) + " known · " + totals.missing + " missing" : money(totals.total)}</p>
+      {!reading && <p className="d-note">{totals.total === null ? money(totals.known) + " known · " + totals.missing + " missing" : money(totals.total)}</p>}
       {reading && <MarketEstimate rows={group} reading={reading} scope={group[0].account}/>}
       <div className={scroll ? styles.tableScroll : undefined} role={scroll ? "region" : undefined} aria-label={scroll ? group[0].account + " holdings" : undefined} tabIndex={scroll ? 0 : undefined}>
       <table className={styles.table}>
-        <thead><tr><th scope="col">Holding</th>{marketDay!==undefined&&<th scope="col">Daily change</th>}<th scope="col">Shares</th><th scope="col">Overall change</th><th scope="col" aria-label="Estimated bought value"><abbr title="Estimated bought value">B. value</abbr></th><th scope="col" aria-label="Current recorded value"><abbr title="Current recorded value">C. value</abbr></th></tr></thead>
+        <thead><tr><th scope="col">Holding</th>{marketDay!==undefined&&<th scope="col">Daily change</th>}<th scope="col">Shares</th><th scope="col">Overall change</th><th scope="col" aria-label="Estimated bought value"><abbr title="Estimated bought value">B. value</abbr></th><th scope="col" aria-label={reading?"Current delayed market value":"Current recorded value"}><abbr title={reading?"Current delayed market value":"Current recorded value"}>C. value</abbr></th></tr></thead>
         <tbody>{group.map(row => {const start = estimateStartingCents(row);
+          const quoted=reading?holdingMarketQuote(row,reading.marks,reading.now):null;
+          const current=reading?(quoted?.valueCents??null):row.valueCents;
+          const overall=reading?(quoted&&start!==null&&start>0?(quoted.valueCents-start)/start:undefined):
+            row.appChangeBps===undefined?undefined:row.appChangeBps/10_000;
           const ticker=exactHoldingTicker(row.label), changes=marketDay?.changes;
           const daily=ticker&&changes&&Object.hasOwn(changes,ticker)?changes[ticker]:undefined;
           const dailyText=daily===undefined?null:appPercent.format(daily/10_000);
@@ -91,10 +91,10 @@ function GroupedHoldings({rows,scroll=false,marketDay,reading}: {rows: readonly 
             {dailyText===null?<span aria-label="Daily change unavailable">—</span>:<span aria-label={dailyText+" daily change"}>{dailyText}</span>}
           </td>}
           <td title={row.shares??undefined}>{formatHoldingShares(row.shares)}</td>
-          <td className={styles.change} data-tone={row.appChangeBps === undefined || row.appChangeBps === 0 ? undefined : row.appChangeBps > 0 ? "up" : "down"}>
-            {row.appChangeBps === undefined ? <span aria-label="Not reported">—</span> : appPercent.format(row.appChangeBps / 10_000)}
+          <td className={styles.change} data-tone={overall === undefined || overall === 0 ? undefined : overall > 0 ? "up" : "down"}>
+            {overall === undefined ? <span aria-label="Overall change unavailable">-</span> : appPercent.format(overall)}
           </td>
-          <td>{start === null ? <span aria-label="Cannot estimate">—</span> : money(start)}</td><td>{row.valueCents === null ? "Unknown" : money(row.valueCents)}</td>
+          <td>{start === null ? <span aria-label="Cannot estimate">—</span> : money(start)}</td><td>{current === null ? <span aria-label="Current value unavailable">-</span> : money(current)}</td>
         </tr>;})}</tbody>
       </table>
       </div>
@@ -143,25 +143,29 @@ function History({history}: {history: readonly Snapshot[]}) {
   </figure>;
 }
 
-function AccountMix({rows}: {rows: readonly Holding[]}) {
-  const {money} = usePortfolioCurrency();
-  const accounts = new Map<string, {name:string;cents:number;count:number;missing:number}>();
+function AccountMix({rows,reading}: {rows: readonly Holding[]; reading:PortfolioDelayedReading}) {
+  const accounts = new Map<string,Holding[]>();
   for (const row of rows) {
-    const key = row.account.toLowerCase();
-    const account = accounts.get(key) ?? {name:row.account,cents:0,count:0,missing:0};
-    account.cents += row.valueCents ?? 0;
-    account.count += 1;
-    account.missing += row.valueCents === null ? 1 : 0;
+    const key=row.account.toLowerCase();
+    const account=accounts.get(key)??[];
+    account.push(row);
     accounts.set(key,account);
   }
-  const ranked = [...accounts.values()].sort((a,b) => b.cents - a.cents || a.name.localeCompare(b.name));
-  const {known,missing} = withTotals(rows);
+  const ranked=[...accounts.values()].map(parts=>({parts,name:parts[0].account,
+    cents:summarizeHoldingMarket(parts,reading.marks,reading.now).marketCents}))
+    .sort((a,b)=>(b.cents??-1)-(a.cents??-1)||a.name.localeCompare(b.name));
+  const known=ranked.reduce((sum,a)=>sum+(a.cents??0),0);
   return <section className={"d-block " + styles.card}>
-    <div className={styles.sectionHead}><span className={styles.eyebrow}>Account mix</span><h2 className="d-h2">Where it sits</h2></div>
-    {!ranked.length ? <p className="d-note">Your accounts appear here after the first snapshot.</p> : <>
-      {!!known && <div className={styles.mixBar} aria-hidden="true">{ranked.filter(a=>a.cents>0).map((a,i) => <span key={a.name} data-color={i%3} style={{flexGrow:a.cents}}/>)}</div>}
-      <ul className={styles.mixList}>{ranked.map((a,i) => <li key={a.name}><span className={styles.mixDot} data-color={i%3} aria-hidden="true"/><span><b>{a.name}</b><small>{a.count} {a.count === 1 ? "position" : "positions"}</small></span><span><b>{a.count === a.missing ? "Unknown" : money(a.cents)}</b>{known > 0 && a.count !== a.missing && <small>{(a.cents / known * 100).toFixed(1)}%{missing ? " of known value" : " of value"}</small>}</span><Estimate rows={rows.filter(row=>row.account.toLowerCase()===a.name.toLowerCase())} compact/></li>)}</ul>
-      {!!missing && <p className="d-note">Unknown values aren’t counted in the mix.</p>}
+    <div className={styles.sectionHead}><span className={styles.eyebrow}>Delayed market allocation</span><h2 className="d-h2">Where it sits</h2></div>
+    {!ranked.length ? <p className="d-note">Add holdings to see your accounts.</p> : <>
+      {!!known && <div className={styles.mixBar} aria-hidden="true">{ranked.map((a,i)=>
+        a.cents!==null&&a.cents>0?<span key={a.name} data-color={i%3} style={{flexGrow:a.cents}}/>:null)}</div>}
+      <ul className={styles.mixList}>{ranked.map((a,i) => <li key={a.name}>
+        <span className={styles.mixDot} data-color={i%3} aria-hidden="true"/>
+        <span><b>{a.name}</b><small>{a.parts.length} {a.parts.length===1?"position":"positions"}</small></span>
+        <span>{known>0&&a.cents!==null&&<small>{(100*a.cents/known).toFixed(1)}% of priced value</small>}</span>
+        <MarketEstimate rows={a.parts} reading={reading} scope={"Account mix: "+a.name} variant="account-mix"/>
+      </li>)}</ul>
     </>}
   </section>;
 }
@@ -171,7 +175,7 @@ export function PersonalHoldings({scope}: {scope:string}) {
 }
 
 function PersonalHoldingsView({scope}: {scope:string}) {
-  const {currency,rate,money,select} = usePortfolioCurrency();
+  const {currency,rate,select} = usePortfolioCurrency();
   const storageKey = "radar:personal-holdings:v1:" + scope;
   const [day,setDay] = useState("");
   const [draft,setDraft] = useState("");
@@ -207,7 +211,10 @@ function PersonalHoldingsView({scope}: {scope:string}) {
   const latest = history?.at(-1);
   const delayed = usePortfolioDelayedReading(latest?.rows ?? []);
   const marketDay=portfolioMarketDay(delayed.result);
-  const totals = latest ? withTotals(latest.rows) : null;
+  const marketRows=latest?.rows.map(row=>{
+    const value=holdingMarketQuote(row,delayed.result.marks,delayed.result.now)?.valueCents;
+    return {...row,valueCents:value===undefined?null:Math.round(value)};
+  });
 
   function review(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -301,27 +308,49 @@ function PersonalHoldingsView({scope}: {scope:string}) {
     {raw !== loading && !history && <p role="alert">Holdings storage is unavailable or unreadable. No data was changed.</p>}
     {history && <>
       <div className={styles.bento}>
-        <section className={"d-block " + styles.card + " " + styles.chartCard} aria-labelledby="holdings-value">
-          <div className={styles.sectionHead}><span className={styles.eyebrow}>Recorded value · {currency}</span><h2 id="holdings-value" className={styles.bigNumber}>{totals ? (totals.missing === latest?.rows.length ? "Unknown" : money(totals.known)) : "No snapshot yet"}</h2>
-            {latest && totals && <p className="d-note">{totals.missing ? "Known position value · " : "Position value · "} <time dateTime={latest.day}>{latest.day}</time> · {latest.rows.length} positions</p>}
-            {latest && <Estimate rows={latest.rows}/>}
-          </div>
-          {latest && <>
-            <MarketEstimate rows={latest.rows} reading={delayed.result} scope="Combined holdings"/>
-            <p className="d-note">Alpaca SIP regular-session quotes, delayed at least 15 minutes. Estimates use saved shares and only qualifying quotes. Today’s change compares those positions with their prior close, in the displayed currency at the same FX rate. No adjustment for trades, cash or corporate actions.</p>
-          </>}
-          <History history={history}/>
-          <p className="d-note">Excludes account cash. Changes in value can include new purchases; this is not a profit chart.</p>
-          {currency === "KES" && <p className="d-note">{rate ? <>USD snapshots translated at the same displayed rate of {rate.rate} KES per USD. FX as of <time dateTime={rate.updatedAt}>{rate.updatedAt.slice(0,10)}</time>.</> : "KES conversion is unavailable. Your recorded USD values are unchanged."}</p>}
+        <section className={"d-block " + styles.card + " " + styles.chartCard} aria-label="Portfolio market value">
+          {latest ? <MarketEstimate rows={latest.rows} reading={delayed.result} scope="Combined holdings" variant="headline"/> :
+            <h2 className="d-h2">No holdings yet</h2>}
+          {latest && <p className="d-note">Alpaca SIP regular-session quotes are at least 15 minutes delayed. Positions without a qualifying quote are excluded, not counted as zero. Today’s change compares the same positions with their prior close. Estimated change since purchase uses inferred buy values, not verified cost basis. Subtotals may differ by rounding. Cash is excluded.</p>}
+          {currency==="KES" && <p className="d-note">{rate ? <>Displayed at {rate.rate} KES per USD. FX as of <time dateTime={rate.updatedAt}>{rate.updatedAt.slice(0,10)}</time>.</> : "KES conversion is unavailable."}</p>}
         </section>
-        <AccountMix rows={latest?.rows ?? []}/>
+        <AccountMix rows={latest?.rows ?? []} reading={delayed.result}/>
       </div>
-      {latest && <PortfolioSnowflake snapshot={latest}/>}
+      {latest && marketRows && <PortfolioSnowflake snapshot={{...latest,rows:marketRows}} marketWeighted/>}
       {latest && <PortfolioHeatmap snapshot={latest} delayed={delayed.result}/>}
       {latest && <section className={"d-block " + styles.card}>
-        <div className={styles.sectionHead}><span className={styles.eyebrow}>Latest snapshot · <time dateTime={latest.day}>{latest.day}</time></span><h2 className="d-h2">What you hold</h2></div>
+        <div className={styles.sectionHead}><h2 className="d-h2">What you hold</h2></div>
         <p className="d-note">{marketDay?<>{marketDay.kind==="live"?"Daily change · 15-minute delay":"Daily change · last completed session"} · <time dateTime={marketDay.session}>{marketDay.session}</time></>:"Daily change unavailable."}</p>
         <GroupedHoldings rows={latest.rows} marketDay={marketDay} reading={delayed.result} scroll/>
+      </section>}
+      <section id="holdings-entry" className={"d-block " + styles.card + " " + styles.entry}>
+        <div className={styles.sectionHead}><span className={styles.eyebrow}>Manual entry</span><h2 className="d-h2">{latest ? "Add a dated snapshot" : "Add your first snapshot"}</h2></div>
+        <p>Enter your holdings as of one date. For a new purchase, copy the previous holdings, then enter updated shares and values before saving.</p>
+        <p className="d-note">Saved to this browser on this Radar address only. No sync or broker connection. Clearing site data removes your snapshots.</p>
+        <form className={styles.form} onSubmit={review}>
+          <label>Snapshot date <input className="control" type="date" required value={day} onChange={e=>{setDay(e.target.value);setPreview(null);}}/></label>
+          <label>Holdings <textarea className="control" rows={7} maxLength={maxImportLength} required value={draft} aria-describedby="holdings-format" onChange={e=>{setDraft(e.target.value);setPreview(null);}}/></label>
+          <p id="holdings-format" className="d-note">One row per holding: account, holding label, shares, USD value, and an optional app change %. Commas or tabs work. Leave an unknown field blank.</p>
+          <div className={styles.tabs}>
+            {latest && <button className="d-btn" type="button" disabled={!!draft} onClick={()=>{setDraft(toDraft(latest.rows));setPreview(null);}}>Copy last holdings (not values)</button>}
+            <button className="d-btn" type="submit">Review snapshot</button>
+          </div>
+        </form>
+        {notice && <p role="status">{notice}</p>}
+        {!!history.length && <details><summary>Saved snapshot history</summary><History history={history}/></details>}
+        {preview && <div className={styles.preview}>
+          <h3>Review · {preview.day}</h3>
+          <p className="d-note">Known listed value: {formatHoldingMoney(withTotals(preview.rows).known,"USD",null)} · {withTotals(preview.rows).missing} missing values</p>
+          <GroupedHoldings rows={preview.rows}/>
+          <button className="d-btn" type="button" onClick={save}>Save to this browser</button>
+        </div>}
+      </section>
+      {latest && <section className={"d-block " + styles.card + " " + styles.entry} aria-labelledby="manage-saved-holdings">
+        <div className={styles.sectionHead}>
+          <span className={styles.eyebrow}>Portfolio tools</span>
+          <h2 id="manage-saved-holdings" className="d-h2">Manage saved holdings</h2>
+          <p className="d-note">Correct ticker labels, share counts, or the broker-reported change used to estimate buy value.</p>
+        </div>
         <details className={styles.changesEditor}>
           <summary>Correct saved ticker labels</summary>
           <form className={styles.form} onSubmit={saveTickerLabels}>
@@ -354,27 +383,6 @@ function PersonalHoldingsView({scope}: {scope:string}) {
           </form>
         </details>
       </section>}
-      <section id="holdings-entry" className={"d-block " + styles.card + " " + styles.entry}>
-        <div className={styles.sectionHead}><span className={styles.eyebrow}>Manual entry</span><h2 className="d-h2">{latest ? "Add a dated snapshot" : "Add your first snapshot"}</h2></div>
-        <p>Enter your holdings as of one date. For a new purchase, copy the previous holdings, then enter updated shares and values before saving.</p>
-        <p className="d-note">Saved to this browser on this Radar address only. No sync or broker connection. Clearing site data removes your snapshots.</p>
-        <form className={styles.form} onSubmit={review}>
-          <label>Snapshot date <input className="control" type="date" required value={day} onChange={e=>{setDay(e.target.value);setPreview(null);}}/></label>
-          <label>Holdings <textarea className="control" rows={7} maxLength={maxImportLength} required value={draft} aria-describedby="holdings-format" onChange={e=>{setDraft(e.target.value);setPreview(null);}}/></label>
-          <p id="holdings-format" className="d-note">One row per holding: account, holding label, shares, USD value, and an optional app change %. Commas or tabs work. Leave an unknown field blank.</p>
-          <div className={styles.tabs}>
-            {latest && <button className="d-btn" type="button" disabled={!!draft} onClick={()=>{setDraft(toDraft(latest.rows));setPreview(null);}}>Copy last holdings (not values)</button>}
-            <button className="d-btn" type="submit">Review snapshot</button>
-          </div>
-        </form>
-        {notice && <p role="status">{notice}</p>}
-        {preview && <div className={styles.preview}>
-          <h3>Review · {preview.day}</h3>
-          <p className="d-note">Known listed value: {formatHoldingMoney(withTotals(preview.rows).known,"USD",null)} · {withTotals(preview.rows).missing} missing values</p>
-          <GroupedHoldings rows={preview.rows}/>
-          <button className="d-btn" type="button" onClick={save}>Save to this browser</button>
-        </div>}
-      </section>
     </>}
   </div>;
 }

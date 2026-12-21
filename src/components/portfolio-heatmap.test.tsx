@@ -4,7 +4,7 @@ import {PortfolioHeatmap} from "./portfolio-heatmap";
 import type {PortfolioDelayedReading} from "./portfolio-delayed-prices";
 import {parseRows} from "@/lib/personal-holdings";
 
-const selected=vi.hoisted(()=>({mode:undefined as "market"|undefined}));
+const selected=vi.hoisted(()=>({mode:undefined as "market"|"since-purchase"|undefined}));
 vi.mock("react",async importOriginal=>{
   const react=await importOriginal<typeof import("react")>();
   return {...react,useState:(initial:unknown)=>react.useState(selected.mode ?? initial)};
@@ -17,11 +17,20 @@ const delayed:PortfolioDelayedReading={
 };
 beforeEach(()=>{selected.mode=undefined;});
 
-it("defaults to since purchase even with a current delayed quote and combines shared positions by cost",()=>{
-  const html=renderToStaticMarkup(<PortfolioHeatmap snapshot={snapshot} delayed={delayed}/>);
-  expect(html).toContain('aria-pressed="true">Since purchase</button>');
-  expect(html).toContain('aria-pressed="false">Market day</button>');
-  expect(html).toContain('aria-label="FICT, Demo A, Demo B: +5%"');
+it("defaults to market moves and does not show a saved gain",()=>{
+ const html=renderToStaticMarkup(<PortfolioHeatmap snapshot={snapshot} delayed={delayed}/>);
+ expect(html).toContain('aria-pressed="true">Market day</button>');
+ expect(html).toContain('aria-label="FICT, Demo A, Demo B: -2%"');
+ expect(html).not.toContain('aria-label="FICT, Demo A, Demo B: +5%"');
+});
+
+it("uses a verified market mark and estimated cost for the since-purchase view",()=>{
+ selected.mode="since-purchase";
+ const html=renderToStaticMarkup(<PortfolioHeatmap snapshot={snapshot} delayed={{...delayed,
+   marks:{...delayed.marks,FICT:{...delayed.marks.FICT,price:11}}}}/>);
+ expect(html).toContain('aria-pressed="true">Since purchase</button>');
+ expect(html).toContain('aria-label="FICT, Demo A, Demo B: +10%"');
+ expect(html).toContain('aria-label="OTHER, Demo B: Unavailable"');
 });
 
 it("shows daily moves only for current marks, instead of backfilling missing marks with saved gains",()=>{
