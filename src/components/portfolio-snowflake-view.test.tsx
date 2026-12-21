@@ -3,18 +3,18 @@ import {beforeEach,expect,it,vi} from "vitest";
 import {PortfolioSnowflake} from "./portfolio-snowflake";
 import {parseRows} from "@/lib/personal-holdings";
 
-const view=vi.hoisted(()=>({tab:"chart" as "chart"|"breakdown",complete:false}));
+const view=vi.hoisted(()=>({tab:"chart" as "chart"|"breakdown",complete:false,request:"success" as "pending"|"success"|"failed"}));
 const snapshot={day:"2026-12-18",rows:parseRows("Demo,DEMOA,1,60\nDemo,DEMOB,1,40")};
 vi.mock("react",async importOriginal=>{
  const react=await importOriginal<typeof import("react")>();
- return {...react,useState:(initial:unknown)=>react.useState(initial==="chart"?view.tab:initial===null?{
-  key:"DEMOA,DEMOB",evidence:{session:"2026-12-18",generatedAt:"2026-12-19T00:00:00Z",source:"Fixture source",
+ return {...react,useState:(initial:unknown)=>react.useState(initial==="chart"?view.tab:initial===null?(view.request==="pending"?null:{
+  key:"DEMOA,DEMOB",retry:0,evidence:view.request==="failed"?null:{session:"2026-12-18",generatedAt:"2026-12-19T00:00:00Z",source:"Fixture source",
    issuers:{DEMOA:{issuer:"a",value:view.complete?70:null,growth:80,profitability:62,health:64},
     DEMOB:{issuer:"b",value:95,growth:70,profitability:70,health:55}},
   },
- }:initial)};
+ }):initial)};
 });
-beforeEach(()=>{view.tab="chart";view.complete=false;});
+beforeEach(()=>{view.tab="chart";view.complete=false;view.request="success";});
 
 it("defaults to the chart and fills only adjacent verified measures when Value is unavailable",()=>{
  const html=renderToStaticMarkup(<PortfolioSnowflake snapshot={snapshot}/>);
@@ -46,4 +46,22 @@ it("shows separate actual scores and evidence coverage, without calling a missin
  expect(html).toContain("Largest covered holdings for Reported growth");
  expect(html).toContain("DEMOA");
  expect(html).not.toContain("Value: 100/100");
+});
+
+it("does not display coverage, gaps or scores before evidence arrives",()=>{
+ view.request="pending";
+ const html=renderToStaticMarkup(<PortfolioSnowflake snapshot={snapshot}/>);
+ expect(html).toContain("Checking coverage");
+ expect(html).not.toContain("0% covered");
+ expect(html).not.toContain("Why unavailable?");
+ expect(html).not.toContain("Snowflake measures");
+});
+
+it("reports a completed request failure once without inventing coverage",()=>{
+ view.request="failed";
+ const html=renderToStaticMarkup(<PortfolioSnowflake snapshot={snapshot}/>);
+ expect(html).toContain("Current evidence is unavailable");
+ expect(html).toContain("Try again");
+ expect(html).not.toContain("0% covered");
+ expect(html).not.toContain("Why unavailable?");
 });

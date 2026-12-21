@@ -33,7 +33,7 @@ it("shows the dated Daily change before Shares and keeps Overall change separate
  expect(html).toContain('aria-label="Daily change unavailable"');
  expect(html).toContain(">+10%<");
  expect(html).toContain(">Portfolio Snowflake<");
- expect(html).toContain(">Why unavailable?<");
- expect(html).toContain("Radar couldn");
+ expect(html).not.toContain(">Why unavailable?<");
+ expect(html).toContain("Checking coverage in Radar");
  expect(html).not.toMatch(/<polygon[^>]*class="[^"]*fill/);
 });
