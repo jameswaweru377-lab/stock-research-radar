@@ -99,3 +99,36 @@ it("keeps retained older reports visible and separates paginated server history"
  expect(html).toContain('>Older</button>');
  expect(html).not.toContain('data-alert-lane="recaps"');
 });
+
+it.each([
+  ["momentum-reversal","momentum reversal"],
+  ["early-momentum","early momentum"],
+  ["confirmed-breakout","confirmed breakout"],
+])("renders %s as a compact Momentum Radar notice only", (stage,label)=>{
+  fixtures.rows=[row("signal","runner","FICT: "+label,"Long saved notification body",{
+    source:"Momentum Radar",signal:"momentum",stage,score:27.6,
+  },"FICT")];
+  const html=renderToStaticMarkup(<NotificationCenter/>);
+  expect(html).toContain('data-layout="momentum"');
+  expect(html).toContain("Stock move");
+  expect(html).toContain(`FICT · ${label} (score 28/100)`);
+  expect(html).toContain('dateTime="'+timestamp+'"');
+  expect(html).toContain('aria-label="Actions for FICT: '+label+'"');
+  expect(html).not.toContain("Long saved notification body");
+  expect(html).not.toContain("Open alert");
+});
+
+it("does not compact a generic runner or an unsupported Momentum stage",()=>{
+  fixtures.rows=[
+    row("runner","runner","FICT +3.16%","Ordinary move",{stage:"early-momentum",score:28},"FICT"),
+    row("unmatched","runner","UNKN: overextended","Retained unsupported signal",{
+      source:"Momentum Radar",signal:"momentum",stage:"overextended",score:77,
+    },"UNKN"),
+  ];
+  const html=renderToStaticMarkup(<NotificationCenter/>);
+  expect(html).not.toContain('data-layout="momentum"');
+  expect(html).toContain('data-layout="stock"');
+  expect(html).toContain("Ordinary move");
+  expect(html).toContain("Retained unsupported signal");
+  expect(html).toContain("Open alert");
+});

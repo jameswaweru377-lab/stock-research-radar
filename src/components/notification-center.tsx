@@ -43,6 +43,21 @@ const preferences = [
 ] satisfies { category: NotificationCategory; title: string; text: string }[];
 
 
+const momentumStages = new Map([
+  ["early-momentum", "early momentum"],
+  ["confirmed-breakout", "confirmed breakout"],
+  ["momentum-reversal", "momentum reversal"],
+]);
+
+function momentumNotice(row: ServerRow, symbol: string | undefined) {
+  if (!symbol || row.kind !== "runner" || row.data.source !== "Momentum Radar" || row.data.signal !== "momentum") return;
+  const {stage, score} = row.data;
+  const label = typeof stage === "string" ? momentumStages.get(stage) : undefined;
+  if (label && typeof score === "number" && Number.isFinite(score) && score >= 0 && score <= 100) {
+    return `${symbol} · ${label} (score ${Math.round(score)}/100)`;
+  }
+}
+
 function stockMoveHeadline(title:string,symbol:string|undefined){
   if(!symbol)return null;
   const [ticker,percent,...extra]=title.trim().split(/\s+/);
@@ -75,15 +90,17 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
   const editable = state.status === "ready";
   const unread = notices.filter(notice => !state.readIds.includes(notice.id));
   const serverUnread = server?.unread ?? 0;
-  type Item = { id: string; title: string; body: string; time: string; href: string; open: string; unread: boolean; label: string; tone: "ok" | "stale" | "error"; source: string; layout?: "stock" | "recap" | "session" | "event"; symbol?: string; recapData?: ServerRow["data"]; read: () => void };
+  type Item = { id: string; title: string; body: string; time: string; href: string; open: string; unread: boolean; label: string; tone: "ok" | "stale" | "error"; source: string; layout?: "stock" | "momentum" | "recap" | "session" | "event"; symbol?: string; momentum?: string; recapData?: ServerRow["data"]; read: () => void };
   const serverItems: Item[] = (server?.rows ?? []).map(row => {
     const isTest = row.kind === "test" || row.title === "Radar test notification";
-    const layout = isTest ? undefined : row.kind === "digest" ? "recap" : row.kind === "event" ? "event" :
+    const symbol = /^[A-Z][A-Z0-9.-]{0,14}$/.test(row.symbol ?? "") ? row.symbol ?? undefined : undefined;
+    const momentum = momentumNotice(row, symbol);
+    const layout = isTest ? undefined : momentum ? "momentum" : row.kind === "digest" ? "recap" : row.kind === "event" ? "event" :
       row.kind === "watchlist-move" || row.kind === "runner" ? "stock" : undefined;
     return { id: "s:" + row.id, title: row.title, body: row.body, time: row.created_at, href: row.url, open: "Open",
       unread: !row.read_at, label: isTest ? "System test" : "Alert", tone: isTest ? "ok" : "stale", source: row.data.source, layout,
       recapData: layout === "recap" ? row.data : undefined,
-      symbol: /^[A-Z][A-Z0-9.-]{0,14}$/.test(row.symbol ?? "") ? row.symbol ?? undefined : undefined,
+      symbol, momentum,
       read: () => { void markServerNotifications(row.id).catch(() => setMessage("Read status could not be saved.")); } };
   });
   const localItems: Item[] = notices.map(notice => ({ id: notice.id, title: notice.title, body: notice.detail, time: notice.asOf, href: notice.href, open: notice.kind === "risk" ? "Open paper portfolio" : notice.kind === "nightly" ? "Open nightly review" : "Open reports",
@@ -157,8 +174,8 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
                 return <li key={item.id} data-read={!item.unread} data-severity={item.tone === "error" ? "critical" : item.tone === "stale" ? "attention" : "info"}>
                   <div data-layout={item.layout} data-move-tone={headline?.direction} className={item.layout ? styles.noticeBody + " " + styles.editorial : styles.noticeBody}>
                     <div className={styles.noticeMeta}>
-                      {item.layout === "stock" || item.layout === "recap" || item.layout === "session"
-                        ? <span className={styles.noticeType}>{item.layout === "stock" ? "Stock move" : item.layout === "session" ? "Session review" : item.title === "Pre-market movers" ? "Pre-market recap" : "Overnight recap"}</span>
+                      {item.layout === "stock" || item.layout === "momentum" || item.layout === "recap" || item.layout === "session"
+                        ? <span className={styles.noticeType}>{item.layout === "stock" || item.layout === "momentum" ? "Stock move" : item.layout === "session" ? "Session review" : item.title === "Pre-market movers" ? "Pre-market recap" : "Overnight recap"}</span>
                         : researchChange ? <span className={styles.noticeType}>Research change</span>
                         : <span className="badge" data-status={item.tone}>{item.layout === "event" && item.symbol ? item.symbol : item.label}</span>}
                       {item.unread && <span className={styles.unread}>Unread</span>}
@@ -171,6 +188,7 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
                         </div>}
                       </span>
                     </div>
+                    {item.momentum ? <h3 className={styles.momentumHeadline}>{item.momentum}</h3> : <>
                     {headline ? <h3 className={styles.stockHeadline} aria-label={item.title}>
                       <span className={styles.stockTicker} aria-hidden="true">{item.symbol}</span>
                       <span className={styles.stockChange} data-move-headline={headline.direction}>{headline.percent}</span>
@@ -190,6 +208,7 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
                       <span>{item.source}</span>
                       <Link href={item.href} className={styles.noticeLink}>{item.layout === "recap" ? "View market recap" : "Open report"}</Link>
                     </div> : <Link href={item.href} className={styles.noticeLink}>{item.open} ↗</Link>}
+                    </>}
                   </div>
                 </li>;
               })}
