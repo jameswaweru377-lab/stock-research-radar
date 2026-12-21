@@ -12,6 +12,8 @@ export type ArchiveBucket={
  put(key:string,value:string|Uint8Array,options?:{httpMetadata?:{contentType?:string;contentEncoding?:string}}):Promise<unknown>;
  list(options:{prefix:string;limit?:number;cursor?:string}):Promise<{objects:{key:string}[];truncated:boolean;cursor?:string}>;
 };
+// Four concurrent reads stay below the Worker connection limit and keep memory bounded.
+const ARCHIVE_READ_CONCURRENCY=4;
 const SCORES="research/score-archive/durable-v2.2/",INPUTS="research/snapshot-inputs/",SHADOW="research/score-archive/lifecycle-v1-shadow/";
 
 export function archiveBucket():ArchiveBucket|undefined{
@@ -35,12 +37,25 @@ export async function saveScoreDay(bucket:ArchiveBucket,snapshot:StudioSnapshot,
 export async function readScoreDays(bucket:ArchiveBucket):Promise<{status:"stored"|"empty"|"unavailable";records:ScoreArchive[]}>{
  try{
   const keys:string[]=[];let cursor:string|undefined;
-  do{const page=await bucket.list({prefix:SCORES,limit:1000,cursor});keys.push(...page.objects.map(o=>o.key));cursor=page.truncated?page.cursor:undefined;}while(cursor);
+  const seenCursors=new Set<string>();
+  do{
+   const page=await bucket.list({prefix:SCORES,limit:1000,cursor});
+   keys.push(...page.objects.map(o=>o.key));
+   if(page.truncated&&(!page.cursor||seenCursors.has(page.cursor)))throw Error("Incomplete archive listing");
+   cursor=page.truncated?page.cursor:undefined;
+   if(cursor)seenCursors.add(cursor);
+  }while(cursor);
   const recent=keys.filter(k=>/\d{4}-\d{2}-\d{2}\.json$/.test(k)).sort().slice(-DURABLE_SCORE_ARCHIVE_RETAINED_SESSIONS);
   const records:ScoreArchive[]=[];
-  for(const key of recent){
-   const row=validateScoreArchive(JSON.parse(await (await bucket.get(key))?.text()??"null"),"durable-v2.2");
-   if(row)records.push(row);
+  for(let offset=0;offset<recent.length;offset+=ARCHIVE_READ_CONCURRENCY){
+   // Wait for the entire batch to settle before returning, even if one read fails.
+   // allSettled retains input order, preserving the chronological output.
+   const batch=await Promise.allSettled(recent.slice(offset,offset+ARCHIVE_READ_CONCURRENCY).map(async key=>
+    validateScoreArchive(JSON.parse(await (await bucket.get(key))?.text()??"null"),"durable-v2.2")));
+   for(const item of batch){
+    if(item.status==="rejected")throw Error("Archive object unavailable");
+    if(item.value)records.push(item.value);
+   }
   }
   return {status:records.length?"stored":"empty",records};
  }catch{return {status:"unavailable",records:[]};}
