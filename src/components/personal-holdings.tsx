@@ -54,8 +54,6 @@ function estimateFor(rows:readonly Holding[],reading:PortfolioDelayedReading) {
   };
 }
 
-
-
 function GroupedHoldings({rows,scroll=false,marketDay,reading}: {rows: readonly Holding[]; scroll?:boolean; marketDay?:PortfolioMarketDay|null; reading?:PortfolioDelayedReading}) {
   const {money} = usePortfolioCurrency();
   const groups = new Map<string, Holding[]>();
@@ -159,8 +157,6 @@ function AccountMix({rows,reading}: {rows: readonly Holding[]; reading:Portfolio
       </li>)}</ul>}
   </section>;
 }
-
-
 
 export function PersonalHoldings({scope}: {scope:string}) {
   return <PortfolioCurrencyProvider scope={scope}><PersonalHoldingsView scope={scope}/></PortfolioCurrencyProvider>;

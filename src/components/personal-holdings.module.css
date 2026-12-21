@@ -25,7 +25,7 @@
 .chartEmpty svg { color:var(--portfolio-gold); }
 [data-color="1"].mixDot { background:var(--portfolio-mix-1); }
 [data-color="2"].mixDot { background:var(--portfolio-mix-2); }
-.mixDot { width:.6rem; height:.6rem; border-radius:50%; margin-top:.38rem; }
+.mixDot { background:var(--portfolio-mix-0); width:.6rem; height:.6rem; border-radius:50%; margin-top:.38rem; }
 .mixList { display:grid; gap:.65rem; padding:0; margin:0; list-style:none; }
 .mixList li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:.55rem; padding:.6rem 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
 .groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr)); gap:1rem; }
