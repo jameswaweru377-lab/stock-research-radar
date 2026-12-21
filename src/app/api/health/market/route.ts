@@ -37,7 +37,7 @@ export async function GET(request:Request){
   finally{durations[name]=Math.max(0,Math.round(performance.now()-started));}
  };
  const checks=await Promise.allSettled([
-  measured("quote",async()=>{const q=(await getAlpacaSnapshots([symbol]))[symbol];return !!q&&q.symbol===symbol&&positive(q.price)&&observed(q.asOf);}),
+  measured("quote",async()=>{const q=(await getAlpacaSnapshots([symbol],undefined,{forceProvider:true}))[symbol];return !!q&&q.symbol===symbol&&positive(q.price)&&observed(q.asOf);}),
   measured("chart",async()=>{if(!session)return false;const chart=await getOverviewHistory(symbol,"intraday",session);return chart.status==="ok"&&chart.symbol===symbol&&chart.session===session&&chart.bars.some(b=>positive(b.close)&&observed(b.timestamp));}),
   measured("listingSearch",async()=>{const page=await readListingPage(symbol,1);return !!page&&page.session===session&&page.rows.some(r=>r.symbol===symbol&&r.session?.date===session&&positive(r.session.close));}),
   // Fails only when a second source disagrees; off, waiting or too slow (5s, inside the probe's 10s deadline) passes.
