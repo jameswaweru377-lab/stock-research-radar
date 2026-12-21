@@ -16,8 +16,8 @@ export type SavedResultBucket={
 type Background=(work:Promise<unknown>)=>void;
 export type SavedResultStore={bucket?:SavedResultBucket;background?:Background};
 
-// v2: annual results now include consolidated-profit and balance-sheet identity fallbacks; v1 results are not reused.
-const prefix="research/sec-annual-results/v2/";
+// v3: health also reads 20-F and IFRS balance sheets; older results are not reused.
+const prefix="research/sec-annual-results/v3/";
 const maxBytes=16_384;
 
 function defaultStore():SavedResultStore{

@@ -69,3 +69,14 @@ it("fills a missing balance sheet from the annual filing in comparable industrie
  expect(none.issuers.AAA.health).toBeNull();
  expect(none.healthFilings).toBeUndefined();
 });
+
+it("tries a balance sheet for holdings missing from the calendar-year frames",async()=>{
+ const balance={liabilitiesToAssets:.5,currentRatio:2,balanceDate:"2025-12-31",filed:"2026-03-20",sourceUrl:"https://www.sec.gov/Archives/edgar/data/1/000000000126000006/demo.htm"};
+ const input:SnowflakeEvidence={...fixture,issuers:{AAA:{...issuer(1,null),value:null,profitability:null,health:null}},
+  reasons:{AAA:{value:"fact-row-missing",growth:"fact-row-missing",profitability:"fact-row-missing",health:"fact-row-missing"}}};
+ const load=vi.fn(async()=>({growth:null,profitability:null,health:balance}));
+ const result=await enrichSnowflakeAnnual(input,["AAA"],load);
+ expect(load).toHaveBeenCalledOnce();
+ expect(result.issuers.AAA.health).toBe(((100-62.5)+100)/2);
+ expect(result.issuers.AAA.growth).toBeNull();
+});

@@ -9,7 +9,7 @@ const facts:SecCompanyFactsPayload={cik:1341439,entityName:"Synthetic fiscal-yea
  Assets:point(200),Liabilities:point(150),AssetsCurrent:point(40),LiabilitiesCurrent:point(50),
 }}};
 const recent={accessionNumber:[accession],acceptanceDateTime:[filed+"T20:05:00Z"],filingDate:[filed],reportDate:[end],form:[form],primaryDocument:["fy26.htm"]};
-const sub:SecSubmissionPayload={cik,name:"Synthetic fiscal-year filer",tickers:["ORCL"],filings:{recent}};
+const sub:SecSubmissionPayload={cik,name:"Synthetic fiscal-year filer",sic:"7372",tickers:["ORCL"],filings:{recent}};
 const run=(f=facts,s=sub)=>annualFilingHealth(f,s,cik,"ORCL",now);
 const withFacts=(override:Record<string,unknown>)=>({...facts,facts:{"us-gaap":{...facts.facts["us-gaap"],...override}}} as SecCompanyFactsPayload);
 
@@ -44,4 +44,20 @@ it("uses total liabilities and equity less total equity only when no liabilities
  expect(run(withFacts({Liabilities:undefined,LiabilitiesAndStockholdersEquity:point(200)}))).toBeNull();
  // A reported total is always used as reported.
  expect(run(withFacts({LiabilitiesAndStockholdersEquity:point(200),StockholdersEquity:point(10)}))).not.toHaveProperty("liabilitiesDerived");
+});
+
+it("reads a foreign filer's annual report, in its own currency or under IFRS, but never for banks or unverified industries",()=>{
+ const foreign={...recent,form:["20-F"]};
+ const at=(val:number,unit="USD")=>({units:{[unit]:[{accn:accession,end,filed,form:"20-F",val}]}});
+ const gaap20F={...facts,facts:{"us-gaap":{Assets:at(200,"CNY"),Liabilities:at(150,"CNY"),AssetsCurrent:at(40,"CNY"),LiabilitiesCurrent:at(50,"CNY")}}} as SecCompanyFactsPayload;
+ expect(run(gaap20F,{...sub,filings:{recent:foreign}})).toMatchObject({liabilitiesToAssets:.75,currentRatio:.8});
+ const ifrs={...facts,facts:{"ifrs-full":{Assets:at(200),Liabilities:at(100),CurrentAssets:at(60),CurrentLiabilities:at(30)}}} as SecCompanyFactsPayload;
+ expect(run(ifrs,{...sub,filings:{recent:foreign}})).toMatchObject({liabilitiesToAssets:.5,currentRatio:2});
+ // Mixed currencies are never combined.
+ const mixed={...facts,facts:{"ifrs-full":{Assets:at(200),Liabilities:at(100,"EUR"),CurrentAssets:at(60),CurrentLiabilities:at(30)}}} as SecCompanyFactsPayload;
+ expect(run(mixed,{...sub,filings:{recent:foreign}})).toBeNull();
+ expect(run(facts,{...sub,sic:"6021"})).toBeNull();
+ expect(run(facts,{...sub,sic:undefined})).toBeNull();
+ // Other forms, such as a half-year 6-K, are not annual reports.
+ expect(run(ifrs,{...sub,filings:{recent:{...recent,form:["6-K"]}}})).toBeNull();
 });
