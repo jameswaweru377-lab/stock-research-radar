@@ -53,3 +53,7 @@ The Today card samples only the first 30 names from the published Ranked *Rising
 ### Today: Strong company session moves
 
 The separate red/green Strong block uses the existing nightly Strong membership ($10B or more, profitable, non-shrinking sales, scored on Ranked). During regular hours it checks up to 300 alphabetically bounded members in a shared one-minute batch, first IEX and then delayed SIP only for missing or stale trade evidence. Rows need a current-session trade and a dated prior regular close from the same provider feed; live comparisons are unadjusted provider observations. Coverage is explicit when a quote or member is unavailable. Outside regular hours, or before eligible quotes arrive, it shows the separately dated completed-session snapshot, never a live label.
+
+### Markets directory
+
+The regular Markets directory uses the latest completed SIP session, not a moving intraday list. The default order is estimated market capitalization (completed close multiplied by qualifying SEC-reported shares); missing company sizes and ETFs are placed after sized companies. Quotes and ranks stay fixed until another completed snapshot is published. Choosing a different sort or trading session is explicit. The default directory reads one pre-ranked page of 30 listings and uses no additional quote calls.
