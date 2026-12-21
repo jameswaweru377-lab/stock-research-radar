@@ -4,6 +4,7 @@ import {useRadarChartSeries} from "./use-radar-chart-series";
 import {ChartReplayControls,useChartReplayTimer,type Replay} from "./chart-replay";
 import {chartDrawingNode} from "./chart-drawing-layer";
 import {ChartPriceSeries,ChartMomentumPane,ChartVolumePane,ChartIndicatorPanes,compactCount,linePath} from "./chart-plot-layers";
+import {chartPointerHandlers,type ChartDrag,type ChartPointerContext} from "./chart-pointer-handlers";
 import { TerminalDropdown } from "./terminal-dropdown";
 import { ChartIndicatorDialog } from "./chart-indicator-dialog";
 import { ChartDailyRisk } from "./chart-daily-risk";
@@ -17,7 +18,7 @@ import type {Observation} from "../lib/market/chart-price-alerts";
 import {ChartPaperLedger} from "./chart-paper-ledger";
 import {calmChartDomain,type Bounds} from "../lib/market/calm-chart-domain";
 import {useEffect,useId,useMemo,useRef,useState} from "react";
-import type {PointerEvent as ReactPointerEvent,ReactNode,CSSProperties} from "react";
+import type {ReactNode,CSSProperties} from "react";
 import {extendedBar,sessionBands,stockBarDate} from "../lib/market/stock-chart-session";
 import type {SplitEvent} from "../lib/market/split-history";
 import {barDay,placeSplits,SplitTags} from "./split-notes";
@@ -75,7 +76,7 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  // The small chart in Movers gets the same candles, stairs and volume as the big one.
  const stairs=fullWorkspace||(embedded&&compactStock&&minimal);
  const host=useRef<HTMLDivElement>(null),id=useId().replace(/:/g,"");
- const drag=useRef<{x:number;moved:boolean;y?:number;bounds?:{minT:number;maxT:number;axis:Axis;height:number}}|null>(null),drawingStart=useRef<ChartPoint|null>(null);
+ const drag=useRef<ChartDrag|null>(null),drawingStart=useRef<ChartPoint|null>(null);
  const lastTap=useRef<{time:number;x:number;y:number}|null>(null);
  const touchPoints=useRef(new Map<number,{x:number;y:number}>()),pinchDistance=useRef<number|null>(null);
  const [dimensions,setDimensions]=useState({width:640,height:460});
@@ -224,7 +225,6 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
   copy.prepend(style,background);const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:"image/svg+xml"}));
   const a=document.createElement("a");a.href=url;a.download=symbol.replace("/","-")+"-"+interval.replace(/[^A-Za-z0-9]/g,"")+".svg";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  };
- const pinchGap=()=>{const [a,b]=Array.from(touchPoints.current.values());return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0;};
 
  const overlaySeries:{label:string;values:Value[];color:string;dash?:string}[]=[];
  for(const [key,label,color] of indicators){
@@ -297,8 +297,12 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
  const remaining=now!==undefined&&visualLast&&candleLive&&!replay&&anchor===null&&timeStep>0?Math.ceil((Date.parse(visualLast.timestamp)+timeStep-now)/1000):0;
  const countdown=remaining>0&&remaining<=timeStep/1000?String(Math.floor(remaining/60)).padStart(2,"0")+":"+String(remaining%60).padStart(2,"0"):null;
  const chosenValue=(key:Indicator)=>key==="sma20"||key==="ema20"||key==="ema50"?studies[key][studyStart+selectedIndex]:key==="rsi"?studies.rsi[studyStart+selectedIndex]:key==="macd"?studies.macd.line[studyStart+selectedIndex]:key==="bollinger"?studies.bollinger.middle[studyStart+selectedIndex]:null;
- const position=(e:ReactPointerEvent<SVGSVGElement>)=>{const r=e.currentTarget.getBoundingClientRect();return {px:(e.clientX-r.left)*width/r.width,py:(e.clientY-r.top)*height/r.height};};
- const drawingPoint=(px:number,py:number):ChartPoint|null=>{if(!visible.length||indexAt(px)<0||indexAt(px)>=visible.length)return null;const idx=Math.max(0,Math.min(visible.length-1,indexAt(px)));const value=Math.max(0,yPrice(Math.max(top,Math.min(priceBottom,py)))),b=visible[idx];const snapped=magnet?[b.open,b.high,b.low,b.close].reduce((best,v)=>Math.abs(v-value)<Math.abs(best-value)?v:best,b.close):value;return {timestamp:b.timestamp,price:snapped};};
+ const pointerContext=():ChartPointerContext=>({
+  state:{drag,drawingStart,lastTap,touchPoints,pinchDistance},
+  width,height,left,right,top,priceBottom,finalBottom,minT,maxT,axis,step,slots:view.slots,
+  fullWorkspace,visible,magnet,tool,indexAt,yPrice,shift,zoom,reset,selectTool,addDrawing,
+  setCursor,setManualPrice,setTextDraft,setDraft,
+ });
  const pointX=(p:ChartPoint)=>{const stamp=Date.parse(p.timestamp);if(stamp<Date.parse(source[0]?.timestamp??""))return x(-1-view.start);let i=source.findIndex(b=>Date.parse(b.timestamp)>=stamp);if(i<0)i=source.length;return x(i-view.start);};
  const drawingNode=(d:Drawing,key:number|string)=>chartDrawingNode(d,key,{pointX,y,left,right,top,priceBottom});
  const rsiTop=volumeBottom,macdTop=volumeBottom+(rsiOn?rsiHeight:0);
@@ -403,27 +407,13 @@ export function RadarPriceChart({bars,symbol,interval,volumeUnit="shares",volume
     </div>}
     <div ref={host} className="radar-chart-plot" data-fast={fastInterval?"true":"false"} data-panels={Number(rsiOn)+Number(macdOn)} style={chartStyle}>
      {!source.length?<div className="radar-chart-empty" role="status">{loading?<div className="radar-skeleton" aria-label="Loading chart"/>:<>Chart data unavailable. {onRetry&&<button className="control" onClick={onRetry}>Retry</button>}</>}</div>:<svg className="radar-chart-svg" data-drawing={tool!=="crosshair"} data-grid={appearance.gridLines} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={symbol+" "+mode+" price chart; use arrow keys to pan and plus or minus to zoom"} tabIndex={0}
-      onKeyDown={e=>{switch(e.key){case"ArrowLeft":shift(-Math.max(1,Math.round(view.slots/8)));break;case"ArrowRight":shift(Math.max(1,Math.round(view.slots/8)));break;case"+":case"=":zoom(1);break;case"-":zoom(-1);break;case"Home":reset();break;case"Escape":selectTool("crosshair");break;default:return;}e.preventDefault();}}
-      onPointerDown={e=>{if(e.button!==0)return;const {px,py}=position(e);if(px<left||px>=right||py<top||py>finalBottom)return;e.currentTarget.setPointerCapture(e.pointerId);
-       if(tool==="crosshair"){if(e.pointerType==="touch"){if(fullWorkspace)e.preventDefault();touchPoints.current.set(e.pointerId,{x:e.clientX,y:e.clientY});if(touchPoints.current.size>1){lastTap.current=null;pinchDistance.current=pinchGap();drag.current=null;setCursor(null);return;}}drag.current={x:e.clientX,moved:false,y:e.clientY,bounds:fullWorkspace&&e.pointerType!=="touch"?{minT,maxT,axis,height:Math.max(1,priceBottom-top)}:undefined};return;}if(py>priceBottom)return;const p=drawingPoint(px,py);if(!p)return;if(tool==="text"){setTextDraft({point:p,x:px,y:py});return;}if(tool==="horizontal"||tool==="vertical"){addDrawing({kind:tool,a:p,b:p});return;}drawingStart.current=p;setDraft({kind:tool,a:p,b:p});}}
-      onPointerUp={e=>{
-       if(e.pointerType==="touch"){
-        const stationaryTap=fullWorkspace&&touchPoints.current.size===1&&touchPoints.current.has(e.pointerId)&&drag.current&&!drag.current.moved;
-        const previous=lastTap.current;
-        lastTap.current=null;
-        if(stationaryTap){
-         const tap={time:e.timeStamp,x:e.clientX,y:e.clientY};
-         if(previous&&tap.time-previous.time<350&&Math.hypot(tap.x-previous.x,tap.y-previous.y)<24)reset();
-         else lastTap.current=tap;
-        }
-       }
-       touchPoints.current.delete(e.pointerId);if(touchPoints.current.size<2)pinchDistance.current=null;if(drawingStart.current&&tool!=="crosshair"){const {px,py}=position(e),p=drawingPoint(px,py);if(p)addDrawing({kind:tool,a:drawingStart.current,b:p});drawingStart.current=null;setDraft(null);}drag.current=null;if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);}}
-      onPointerCancel={()=>{lastTap.current=null;touchPoints.current.clear();pinchDistance.current=null;drag.current=null;drawingStart.current=null;setDraft(null);setCursor(null);}}
-      onDoubleClick={e=>{if(tool!=="crosshair")return;e.preventDefault();reset();}}
-      onPointerLeave={()=>{if(!drag.current&&!drawingStart.current)setCursor(null);}}
-      onPointerMove={e=>{const {px,py}=position(e);if(touchPoints.current.has(e.pointerId)){touchPoints.current.set(e.pointerId,{x:e.clientX,y:e.clientY});if(touchPoints.current.size>1){const distance=pinchGap(),previous=pinchDistance.current;if(previous&&distance>previous*1.14){zoom(1);pinchDistance.current=distance;}else if(previous&&distance<previous*.87){zoom(-1);pinchDistance.current=distance;}return;}}if(drawingStart.current&&tool!=="crosshair"){const p=drawingPoint(px,py);if(p)setDraft({kind:tool,a:drawingStart.current,b:p});return;}
-       if(drag.current){const g=drag.current;if(g.bounds&&g.y!==undefined&&(g.moved||Math.abs(e.clientY-g.y)>=4)){const shiftT=(e.clientY-g.y)*(g.bounds.maxT-g.bounds.minT)/g.bounds.height;setManualPrice({minT:g.bounds.minT+shiftT,maxT:g.bounds.maxT+shiftT,axis:g.bounds.axis});g.moved=true;}const dx=e.clientX-drag.current.x,delta=Math.trunc(dx/Math.max(2,step));if(delta!==0){drag.current.x+=delta*Math.max(2,step);drag.current.moved=true;shift(-delta);return;}if(drag.current.moved)return;}
-       if(px<left||px>=right||py<top||py>finalBottom||indexAt(px)<0||indexAt(px)>=visible.length){setCursor(null);return;}setCursor({index:Math.max(0,Math.min(visible.length-1,indexAt(px))),y:py});}}>
+      onKeyDown={e=>chartPointerHandlers.onKeyDown(e,pointerContext())}
+      onPointerDown={e=>chartPointerHandlers.onPointerDown(e,pointerContext())}
+      onPointerUp={e=>chartPointerHandlers.onPointerUp(e,pointerContext())}
+      onPointerCancel={e=>chartPointerHandlers.onPointerCancel(e,pointerContext())}
+      onDoubleClick={e=>chartPointerHandlers.onDoubleClick(e,pointerContext())}
+      onPointerLeave={e=>chartPointerHandlers.onPointerLeave(e,pointerContext())}
+      onPointerMove={e=>chartPointerHandlers.onPointerMove(e,pointerContext())}>
       <defs><clipPath id={plotRefId}><rect x={left} y={top} width={right-left} height={priceBottom-top}/></clipPath><linearGradient id={id+"area"} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="var(--chart-line)" stopOpacity=".30"/><stop offset="100%" stopColor="var(--chart-line)" stopOpacity=".02"/></linearGradient></defs>
       {sessionBands(visible,extended).map(b=><rect key={b.start} data-session-band="extended" x={Math.max(left,x(b.start)-step/2)} y={top} width={Math.min(right,x(b.end-1)+step/2)-Math.max(left,x(b.start)-step/2)} height={priceBottom-top} fill="#8793a4" opacity=".10"/>)}
       {tall&&visible.length>0&&sessionBands(visible,extended).map(b=>(b.end-b.start)*step>150&&!(y(visible[extreme(false)].low)>priceBottom-90&&Math.abs(x(extreme(false))-x(b.start)-70)<150)&&<text key={"band"+b.start} x={Math.max(left,x(b.start)-step/2)+14} y={priceBottom-12} className="radar-chart-axis">{marketSessionState(new Date(visible[b.start].timestamp))==="after-hours"?"After hours":"Before the open"}</text>)}
