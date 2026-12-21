@@ -56,6 +56,7 @@ it("keeps legacy monthly changes visible and labels them as historical",async()=
  vi.mocked(readQualityList).mockResolvedValue(ewomList(file,null));
  const html=renderToStaticMarkup(await RankedPage({searchParams:Promise.resolve({view:"companies"})}));
  expect(html).toContain("earlier monthly ranking");
+ expect(html).toContain("were not adjusted for stock splits");
  expect(html).not.toContain("The top selection has at most");
  const changes=html.split('aria-labelledby="rk-changes-title"')[1].split("</section>")[0];
  expect(changes).toContain("Historical top 20 changes");

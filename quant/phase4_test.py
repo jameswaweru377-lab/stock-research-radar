@@ -14,6 +14,7 @@ import re
 import time
 
 from . import phase3_test as p3
+from . import split_basis
 from .legacy_exit_diagnostics import SCOPE, STRESSES, exposure, stress_rows
 from .ewom import mean, spearman
 from .historical_sec import read_submission
@@ -53,7 +54,10 @@ def snapshots_v2(rows):
         feats = panel.features(day)
         ni, op = panel.ttm(known, NET_INCOME_TAGS, day), panel.ttm(known, ("OperatingIncomeLoss",), day)
         rev, shares = panel.ttm(known, REVENUE_TAGS, day), panel.instant(known, "EntityCommonStockSharesOutstanding")
+        count = split_basis.share_count(panel.rows[:i], known)
+        older = split_basis.share_count(panel.rows[:i], known, count[1] - timedelta(days=330)) if count else None
         out.append((day, assets[1], {
+            "share_counts": (count, older),
             "op_prof": feats.get("operating_profitability"), "share_growth": feats.get("share_growth"),
             "ni": float(ni[0]) if ni else None, "op": float(op[0]) if op else None,
             "rev": float(rev[0]) if rev else None, "rev_end": rev[1] if rev else None,
@@ -127,7 +131,7 @@ def score_v2(stocks):
     return out
 
 
-def month_rows(m, by_symbol, adj, raw, fundamentals, industry, day, *, missing_exits=None):
+def month_rows(m, by_symbol, adj, raw, fundamentals, industry, day, *, missing_exits=None, splits=None):
     """Eligible stocks (all, for the universe average) and the ranked ones with their parts."""
     nxt = p3.next_month(m)
     eligible, gated = {}, {}
@@ -144,14 +148,17 @@ def month_rows(m, by_symbol, adj, raw, fundamentals, industry, day, *, missing_e
         if not v or not (v["ni"] and v["ni"] > 0 and v["op"] and v["op"] > 0):
             continue
         raw_now = pr.get(m)
-        cap = raw_now[1] * v["shares"] if raw_now and v["shares"] else None
+        shares, share_growth = v["shares"], v["share_growth"]
+        if splits is not None:  # live correction: one split basis for price and share counts (split_basis.py)
+            shares, share_growth = split_basis.corrected(v, splits.get(symbol), date.fromisoformat((raw_now or now)[0]))
+        cap = raw_now[1] * shares if raw_now and shares else None
         a, b = p.get(prev_month(m, 1)), p.get(prev_month(m, 12))
         # Earnings above half the market value (P/E under 2) is almost always a wrong share count or a
         # one-off gain, not a real bargain: treated as missing (data-quality rule added after the test).
         value = v["ni"] / cap if cap else None
         gated[symbol] = {"industry": industry[r["cik"]][1], "ret": ret, "cap": cap, "parts": {
             "profitability": v["op_prof"], "growth": v["rev_growth"], "value": value if value is not None and value <= 0.5 else None,
-            "trend": a[1] / b[1] - 1 if a and b and b[1] > 0 else None, "shares": v["share_growth"]}}
+            "trend": a[1] / b[1] - 1 if a and b and b[1] > 0 else None, "shares": share_growth}}
     return eligible, gated
 
 

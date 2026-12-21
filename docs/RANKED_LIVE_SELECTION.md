@@ -38,3 +38,14 @@ month to its existing history key. Legacy snapshots remain browsable; the
 paper tracker can update an existing basket from matching session prices but
 does not open or roll a basket from a legacy snapshot. The Strong and Rising
 ordering updates after the next scheduled momentum snapshot is built.
+
+## Split basis correction (`split-records-v1`, audit 21 Dec 2026)
+
+The live builder puts SEC share counts on the split basis of the price date, using Alpaca's dated forward and
+reverse split records, before computing share growth, market value, P/E and the $2B test. An unverifiable count
+(a split between its date and its filing, two counts for one date, no record for the symbol) is unavailable.
+The score rules are unchanged, but results can differ, so captures are `rule_version` 2 and the page marks
+earlier files. Frozen backtests do not pass split records and are unchanged; their results have not been
+re-checked with this correction. The 2027 forward confirmation is pinned to commit `da75e65` and is unaffected
+by this change, which means its Ranked list can differ from the site's. The $5 and dollar-volume gates still
+use adjusted bars, as the v2 rule was tested.

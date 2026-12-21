@@ -52,7 +52,7 @@ def test_capture_preserves_latest_contract_and_writes_once(tmp_path):
     assert payload["rows"]["A"]["selectionDollarVolume"] == 5000001.25
     assert payload["rows"]["B"]["selectionDollarVolume"] is None
     assert payload["price_source"]["ranking_adjustment"] == "all"
-    assert (payload["schema_version"], payload["rule_version"]) == (1, 1)
+    assert (payload["schema_version"], payload["rule_version"]) == (1, 2)
     with pytest.raises(FileExistsError):
         c.write_capture(tmp_path, payload)
 

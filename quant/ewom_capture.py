@@ -16,8 +16,9 @@ from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 SCHEMA_VERSION = 1
+# Version 2: same rules, share counts and raw prices on one split basis (split_basis.py). Version 1 captures stand.
 RULE_ID = "ewom-v2-ranked-v3-industry-cap-sma10"
-RULE_VERSION = 1
+RULE_VERSION = 2
 CALENDAR_SOURCE = ("https://ir.theice.com/press/news-details/2025/"
                    "NYSE-Group-Announces-2026-2027-and-2028-Holiday-and-Early-Closings-Calendar/default.aspx")
 # NYSE Arca calendar for SPY. Extend with a reviewed exchange calendar, not guessed future dates.

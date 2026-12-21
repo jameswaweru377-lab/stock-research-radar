@@ -8,7 +8,7 @@ const key="ewom/latest.json";
 let cached:{etag:string;data:EwomFile}|null=null;
 export type EwomRaw={pe:number|null;revenue_growth:number|null;trend_12_1:number|null;op_margin_on_assets:number|null};
 export type EwomRow={score:number|null;focused?:number|null;industry:string;industryKey?:string|null;signals:Record<string,number>;raw?:EwomRaw;cap?:number|null;below_average?:boolean;avg9_ratio?:number|null};
-export type EwomFile={version:1|2;eligible?:number;unranked?:Record<string,string>;asof:string;month:string;generatedAt:string;stocks:number;tier:string;test:Record<string,unknown>;signalLabels:Record<string,string>;forward:Record<string,unknown>;previousTop?:{month:string;asof:string;symbols:string[]}|null;
+export type EwomFile={version:1|2;eligible?:number;unranked?:Record<string,string>;asof:string;month:string;shareBasis?:string;generatedAt:string;stocks:number;tier:string;test:Record<string,unknown>;signalLabels:Record<string,string>;forward:Record<string,unknown>;previousTop?:{month:string;asof:string;symbols:string[]}|null;
  /** v3 (docs/RANKED_V3_PREREGISTRATION.md): listed companies best first, $2B+ and at most 3 per industry in the top 20. */
  order?:string[]|null;scoreOrder?:string[];selectedTop?:string[];rules?:{min_cap:number;per_industry:number;average_months?:number}|null;rows:Record<string,EwomRow>};
 
