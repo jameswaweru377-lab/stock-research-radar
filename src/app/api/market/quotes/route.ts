@@ -31,7 +31,7 @@ export async function GET(request: Request) {
     }));
     return NextResponse.json({
       status: "ok", source, feed,
-      retrievedAt: new Date().toISOString(), quotes,
+      retrievedAt: Object.values(snapshots).map(quote=>quote.marketEvidence?.retrievedAt).filter((stamp):stamp is string=>typeof stamp==="string").sort()[0]??new Date().toISOString(), quotes,
       notes: reading.liveFeedFailed ? [...notes, "The live IEX request failed, so these prices come from the 15-minute delayed feed. Try again in a minute."] : notes,
       ...(reading.liveFeedFailed ? { liveFeedFailed: true } : {}),
     }, { headers: { "Cache-Control": "no-store, max-age=0" } });
