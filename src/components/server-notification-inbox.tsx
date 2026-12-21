@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useState} from "react";
 import {LoadingSkeleton} from "./loading-skeleton";
 import Link from "next/link";
-export type ServerRow={id:string;title:string;body:string;url:string;created_at:string;read_at:string|null;telegram_status?:string|null;push_status?:string|null;data:{source:string;asOf:string}};
+export type ServerRow={id:string;kind?:string;symbol?:string|null;title:string;body:string;url:string;created_at:string;read_at:string|null;telegram_status?:string|null;push_status?:string|null;data:{source:string;asOf:string}};
 export const serverNotificationEvent="radar:server-notifications";
 const event=serverNotificationEvent;
 export function useServerNotifications(page=0){
