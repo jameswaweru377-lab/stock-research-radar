@@ -1,0 +1,28 @@
+.trigger {
+ min-height:28px; padding:0 8px; border:1px solid var(--line); border-radius:6px;
+ background:var(--panel); color:var(--ink); font:inherit; font-weight:600; cursor:pointer; white-space:nowrap;
+}
+.trigger:hover { background:var(--surface); text-decoration:underline; text-underline-offset:3px; }
+.trigger:focus-visible,.panel :is(button,a):focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+.panel {
+ box-sizing:border-box; position:fixed; inset:0; margin:auto; width:min(21rem,calc(100vw - 24px));
+ max-height:min(24rem,calc(100dvh - 24px)); padding:12px 15px 14px; overflow:auto; overflow-wrap:anywhere;
+ border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--ink); box-shadow:0 12px 36px #0005;
+ font-size:14px; line-height:1.45; text-align:left; white-space:normal;
+}
+@supports (anchor-name:--market-why) and (position-area:bottom) {
+ .trigger { anchor-name:var(--why-anchor); }
+ .panel { position-anchor:var(--why-anchor); inset:auto; margin:5px 0; position-area:block-end span-inline-end; position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline,--market-why-center; }
+ @media (max-width:760px) {
+  .panel { position-area:bottom; justify-self:center; position-try-fallbacks:flip-block,--market-why-center; }
+ }
+ @position-try --market-why-center { position-area:none; inset:0; margin:auto; }
+}
+.panel header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.close { flex:none; min-width:32px; min-height:32px; padding:0; border:0; border-radius:6px; background:none; color:inherit; font-size:22px; cursor:pointer; }
+.close:hover { background:var(--surface); }
+.panel p,.panel small { color:var(--sub); font-size:12px; }
+.panel p { margin:3px 0 9px; }
+.panel ul { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+.panel small { display:block; }
+.panel a { color:var(--ink); font-weight:600; text-decoration:underline; text-underline-offset:3px; }
