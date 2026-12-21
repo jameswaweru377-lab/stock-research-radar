@@ -57,3 +57,32 @@ The separate red/green Strong block uses the existing nightly Strong membership 
 ### Markets directory
 
 The regular Markets directory uses the latest completed SIP session, not a moving intraday list. The default order is estimated market capitalization (completed close multiplied by qualifying SEC-reported shares); missing company sizes and ETFs are placed after sized companies. Quotes and ranks stay fixed until another completed snapshot is published. Choosing a different sort or trading session is explicit. The default directory reads one pre-ranked page of 30 listings and uses no additional quote calls.
+
+
+### Alpaca quote and chart request pressure
+
+The stock snapshot adapter (including the server-owned Strong batch) reuses validated
+completed per-symbol, per-feed results for at most two seconds in the current
+Worker isolate, with a 360-entry cap and an account/session boundary. Only uncached
+symbols are requested; the original provider observation and retrieval timestamps
+are retained. The quote response reports the oldest included retrieval time.
+The authorized market health probe explicitly bypasses the snapshot cache.
+Completed normal-candle responses have an eight-entry, two-second in-memory cache
+because OpenNext's default data cache is ineffective on this deployment. Tick,
+second and range trade payloads are not added to that cache.
+
+Stock snapshot, chart bars/trades and overview history requests share a short
+isolate-local cooldown after an upstream HTTP 429. The adapter honors Retry-After
+and Alpaca's X-RateLimit-Reset epoch header (one second minimum, two minutes
+maximum; 15 seconds when neither is usable). It neither sleeps nor immediately
+retries a rate-limit response. Existing retry and fallback rules for non-429
+errors, source distinctions and timestamp validation remain. A verified cached
+observation may still be returned; unavailable data is never fabricated. This is
+not an account-wide distributed quota, and other Workers and adapters may still
+make requests. A fixed `[alpaca-rate-limit]` log records the endpoint category
+and chosen cooldown duration only on actual provider 429 responses.
+
+For follow-up, compare actual provider 429 logs by endpoint and existing
+production-health artifacts during comparable regular market sessions before
+and after this release; do not infer account-wide quota savings from isolate-local
+cache behavior or compare weekend traffic with market-day traffic.
