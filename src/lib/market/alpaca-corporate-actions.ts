@@ -42,6 +42,7 @@ export type AlpacaCorporateAction = {
   cashRateUsd: number | null;
 };
 export type AlpacaCorporateActionResult = {
+  diagnostic?: "disabled" | "denied" | "limited" | "incomplete" | "busy" | "unavailable";
   status: "ok" | "partial" | "empty" | "disabled" | "unavailable";
   symbol: string;
   source: typeof SOURCE;
@@ -192,11 +193,17 @@ const valueBatchTypes="forward_split,reverse_split,stock_dividend,spin_off,cash_
 
 export async function getValueCorporateActions(input:readonly string[],now=new Date(),env:Env=process.env,fetcher:typeof fetch=fetch):Promise<Record<string,AlpacaCorporateActionResult>>{
  const symbols=[...new Set(input)].sort();
- if(!corporateActionsEnabled(env)||!symbols.length||symbols.length>12||symbols.some(s=>!symbolPattern.test(s)))return {};
+ if(!symbols.length||symbols.length>12||symbols.some(s=>!symbolPattern.test(s)))return {};
  const window=lookback(now), key=window.end+":"+symbols.join(",");
  if(!window.end)return {};
+ type Diagnostic=NonNullable<AlpacaCorporateActionResult["diagnostic"]>;
+ const failed=(diagnostic:Diagnostic)=>{
+  const status=diagnostic==="disabled"?"disabled":"unavailable";
+  return Object.fromEntries(symbols.map(symbol=>[symbol,{...result(symbol,window,status,"The Value action history could not be verified.",now),diagnostic}]));
+ };
+ if(!corporateActionsEnabled(env))return failed("disabled");
  if(valueBatch?.key===key&&valueBatch.until>now.valueOf())return valueBatch.pending??valueBatch.rows;
- if(valueBatch?.pending||pending.size||now.valueOf()<nextRequestAt)return {};
+ if(valueBatch?.pending||pending.size||now.valueOf()<nextRequestAt)return failed("busy");
  nextRequestAt=now.valueOf()+5_000;
  const requested=new Set(symbols);
  const lookup=(async()=>{
@@ -204,23 +211,26 @@ export async function getValueCorporateActions(input:readonly string[],now=new D
    const url=new URL("https://data.alpaca.markets/v1/corporate-actions");
    for(const [k,v] of Object.entries({symbols:symbols.join(","),types:valueBatchTypes,...window,region:"us",limit:String(LIMIT),data_quality:"all",sort:"desc"}))url.searchParams.set(k,v);
    const res=await fetcher(url,{method:"GET",cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(3500),headers:{"APCA-API-KEY-ID":env.ALPACA_API_KEY!,"APCA-API-SECRET-KEY":env.ALPACA_API_SECRET!,Accept:"application/json"}});
-   if(!res.ok){await res.body?.cancel().catch(()=>undefined);return {};}
+   if(!res.ok){
+    await res.body?.cancel().catch(()=>undefined);
+    return failed(res.status===401||res.status===403?"denied":res.status===429?"limited":"unavailable");
+   }
    const payload=record(await boundedJson(res)), actions=record(payload?.corporate_actions);
-   if(!payload||payload.next_page_token!==null||!actions)return {};
+   if(!payload||payload.next_page_token!==null||!actions)return failed("incomplete");
    const perSymbol=new Map(symbols.map(symbol=>[symbol,{} as Record<string,unknown[]>]));
    let count=0;
    for(const [group,items] of Object.entries(actions)){
-    if(!Object.hasOwn(groups,group)||!Array.isArray(items))return {};
+    if(!Object.hasOwn(groups,group)||!Array.isArray(items))return failed("incomplete");
     for(const item of items){
      const r=record(item);
-     if(++count>LIMIT||!r)return {};
+     if(++count>LIMIT||!r)return failed("incomplete");
      const matched=new Set(groups[group].tickerFields.map(field=>r[field]).filter((s):s is string=>typeof s==="string"&&requested.has(s)));
-     if(!matched.size)return {};
+     if(!matched.size)return failed("incomplete");
      for(const symbol of matched)(perSymbol.get(symbol)![group]??=[]).push(item);
     }
    }
    return Object.fromEntries(symbols.map(symbol=>[symbol,normalizeAlpacaCorporateActions({corporate_actions:perSymbol.get(symbol),next_page_token:null},symbol,window,now)]));
-  }catch{return {};}
+  }catch{return failed("unavailable");}
  })();
  valueBatch={key,pending:lookup,until:now.valueOf()+5_000,rows:{}};
  const rows=await lookup, success=Object.values(rows).some(r=>r.status==="ok"||r.status==="empty");

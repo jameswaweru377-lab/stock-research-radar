@@ -79,5 +79,21 @@ it("partitions one bounded Value lookup by symbol, shares cache, and refuses a p
   expect(await getValueCorporateActions(["MSFT","AAPL"],now,env,fetcher)).toEqual(first);
   expect(fetcher).toHaveBeenCalledTimes(1);
   const partial=vi.fn(async()=>Response.json({...payload,next_page_token:"more"}));
-  expect(await getValueCorporateActions(["AAPL"],new Date(now.valueOf()+86_400_000),env,partial)).toEqual({});
+  expect(await getValueCorporateActions(["AAPL"],new Date(now.valueOf()+86_400_000),env,partial)).toMatchObject({
+    AAPL:{status:"unavailable",diagnostic:"incomplete",events:[]},
+  });
+});
+
+it("distinguishes opt-in, provider access and rate-limit failures without exposing provider bodies",async()=>{
+  const off=vi.fn(async()=>new Response("not called"));
+  expect(await getValueCorporateActions(["AAPL"],new Date(now.valueOf()+3*86_400_000),{...env,ALPACA_CORPORATE_ACTIONS_ENABLED:"false"},off))
+    .toMatchObject({AAPL:{status:"disabled",diagnostic:"disabled",events:[]}});
+  expect(off).not.toHaveBeenCalled();
+  for(const [i, status, diagnostic] of [[4,403,"denied"],[5,429,"limited"]] as const){
+    const fetcher=vi.fn(async()=>new Response("private provider detail",{status}));
+    const result=await getValueCorporateActions(["AAPL"],new Date(now.valueOf()+i*86_400_000),env,fetcher);
+    expect(result).toMatchObject({AAPL:{status:"unavailable",diagnostic,events:[]}});
+    expect(JSON.stringify(result)).not.toContain("private provider detail");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  }
 });

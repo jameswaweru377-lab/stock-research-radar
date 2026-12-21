@@ -29,7 +29,17 @@ export async function enrichSnowflakeValue(evidence:SnowflakeEvidence,load=getSe
  for(const [symbol,{focal,peers}] of batches){
   if(!Object.hasOwn(issuers,symbol)||issuers[symbol].value!==null||issuers[symbol].issuer!==focal.issuer)continue;
   const fact=basis(focal.issuer,focal.symbol);
-  if(!fact){note(symbol,facts.get(focal.issuer)?"value-share-basis-unverified":"value-filing-unverified");continue;}
+  if(!fact){
+   const filing=facts.get(focal.issuer);
+   const action=Object.hasOwn(actions,symbol)?actions[symbol]:undefined;
+   const diagnostic=action?.diagnostic;
+   note(symbol,!filing?"value-filing-unverified":
+    diagnostic==="disabled"?"value-actions-disabled":diagnostic==="denied"?"value-actions-denied":
+    diagnostic==="limited"?"value-actions-limited":diagnostic==="incomplete"||action?.status==="partial"?"value-actions-incomplete":
+    diagnostic==="busy"?"value-actions-busy":diagnostic==="unavailable"?"value-actions-unavailable":
+    action?.status==="empty"&&filing.splitHints.length?"value-actions-unconfirmed":"value-share-basis-unverified");
+   continue;
+  }
   const end=Date.parse(fact.latestEnd);
   const matched=new Set([focal.issuer]);
   const accepted=peers.slice(0,5).flatMap(row=>{
