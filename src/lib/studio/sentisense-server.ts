@@ -1,3 +1,4 @@
+import {readBoundedJsonBody} from '../bounded-json';
 import {fetchWithoutRedirect} from '../fetch-without-redirect';
 import {unstable_cache} from 'next/cache';
 import {dailyReportConfig} from './daily-report-server';
@@ -12,9 +13,8 @@ async function request(path:string):Promise<unknown>{
  if(!enabled()||!await reserve())return null;
  try{
  const response=await fetchWithoutRedirect('https://app.sentisense.ai/api/v1/analyst/'+path,{headers:{Accept:'application/json','X-SentiSense-API-Key':process.env.SENTISENSE_API_KEY!},cache:'no-store',signal:AbortSignal.timeout(8000)});
- if(!response.ok||!response.body||!response.headers.get('content-type')?.includes('application/json'))return null;
- const reader=response.body.getReader();let bytes=0;let value='';const decoder=new TextDecoder();
- try{while(true){const chunk=await reader.read();if(chunk.done)break;bytes+=chunk.value.length;if(bytes>256000){await reader.cancel();return null}value+=decoder.decode(chunk.value,{stream:true})}return JSON.parse(value+decoder.decode())}finally{reader.releaseLock()}
+ if(!response.ok||!response.headers.get('content-type')?.includes('application/json')){await response.body?.cancel().catch(()=>{});return null;}
+ return await readBoundedJsonBody(response,256000);
  }catch{return null}
 }
 const valid=(s:string)=>/^[A-Z][A-Z0-9.-]{0,9}$/.test(s);
