@@ -4,11 +4,11 @@ import {sharedFetch} from "../lib/shared-fetch";
 import {marketSessionState} from "../lib/studio/market-session";
 import type {MarketMoversResult} from "../lib/market/alpaca-movers";
 
-type ViewState = { result: MarketMoversResult | null; loading: boolean; error: string | null };
+type ViewState = { result: MarketMoversResult | null; loading: boolean; error: string | null; checkedAt:number };
 
 /** Maintain the existing session-specific polling and independently retrieved window snapshots. */
 export function useMarketMoversReading(afterHours:boolean,extendedView:boolean,ready:boolean){
-  const [state, setState] = useState<ViewState>({ result: null, loading: true, error: null });
+  const [state, setState] = useState<ViewState>({ result: null, loading: true, error: null, checkedAt:0 });
   const [windows,setWindows]=useState<MarketMoversResult|null>(null);
   const refresh = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -16,10 +16,11 @@ export function useMarketMoversReading(afterHours:boolean,extendedView:boolean,r
       const payload = await response.json() as MarketMoversResult;
       if (!response.ok && payload.status !== "unavailable") throw new Error("Market movers request failed.");
       if (signal?.aborted) return;
-      setState({ result: payload, loading: false, error: null });
+      setState({ result: payload, loading: false, error: null, checkedAt:Date.now() });
     } catch (error) {
       if (signal?.aborted) return;
-      setState(previous => ({ ...previous, loading: false, error: error instanceof Error ? error.message : "Market movers could not refresh." }));
+      const checkedAt=Date.now();
+      setState(previous => ({ ...previous, loading: false, error: error instanceof Error ? error.message : "Market movers could not refresh.", checkedAt }));
     }
   }, [extendedView,afterHours]);
 

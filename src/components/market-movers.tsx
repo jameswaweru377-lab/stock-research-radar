@@ -38,8 +38,9 @@ export function MarketMovers({part="list",strong=[]}:{part?:"board"|"list";stron
   const [pickedHours,setHours]=useState<MoverHours|null>(null);
   const [direction,setDirection]=useState<"up"|"down"|"both"|null>(null);
   const ready=useReady();
-  const [phaseNow,setPhaseNow]=useState(()=>marketSessionState(new Date()));
-  useEffect(()=>{const id=window.setInterval(()=>setPhaseNow(marketSessionState(new Date())),20_000);return()=>window.clearInterval(id);},[]);
+  const [clock,setClock]=useState(()=>Date.now());
+  useEffect(()=>{const id=window.setInterval(()=>setClock(Date.now()),20_000);return()=>window.clearInterval(id);},[]);
+  const phaseNow=marketSessionState(new Date(clock));
   // The page opens on whatever New York is doing now, and follows it until a tab is picked.
   const hours=pickedHours??(ready?openingHours(phaseNow):"today");
   const side=direction??(hours==="today"?"up":"both");
@@ -53,8 +54,10 @@ export function MarketMovers({part="list",strong=[]}:{part?:"board"|"list";stron
   const extendedView = hours === "extended";
   const {state,result,matchingWindows,refresh}=useMarketMoversReading(afterHours,extendedView,ready);
   const movesBySymbol = new Map([...(matchingWindows?.gainers??[]),...(matchingWindows?.losers??[])].map(row=>[row.symbol,row.windowMoves]));
-  const resultAge=Date.now()-Date.parse(result?.lastUpdated??"");
-  const currentSession=marketSessionState(new Date());
+  // Use the existing clock tick and the latest completed request rather than reading wall time during render.
+  const observedAt=Math.max(clock,state.checkedAt);
+  const resultAge=observedAt-Date.parse(result?.lastUpdated??"");
+  const currentSession=marketSessionState(new Date(observedAt));
   const displayedSession=result?.status==="ok"?moverSessionLabel(result.session,result.sessionDate):null;
   const isExtendedFresh=(result?.session==="pre-market"||result?.session==="after-hours"||result?.session==="overnight")&&result.session===currentSession&&result.status==="ok"&&!state.error&&!!result.lastUpdated&&resultAge>=-5000&&resultAge<=20*60_000;
   const visibleSecurity=(row: MarketMover)=>showSpecial || (row.price>=1 &&
