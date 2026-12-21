@@ -136,12 +136,12 @@ function useIpoItems(today: string) {
 /** The Calendar page's next dates: economy releases, market holidays, company results and IPOs, soonest first. */
 function ComingUp({ now, items: first, complete }: { now: Date; items: CalendarItem[]; complete: boolean }) {
   const today = newYorkDay(now), ipos = useIpoItems(today), [late, setLate] = useState<CalendarItem[] | null>(null), items = late ?? first;
-  // The page does not wait long for the company results calendar; when it was not ready, read it once here.
+  // Load the company calendar only after the initial official-calendar render.
   useEffect(() => {
     if (complete) return;
-    let live = true;
-    fetch("/api/calendar/coming-up", { credentials: "same-origin" }).then(r => r.ok ? r.json() : null).then(j => { if (live && j?.complete && Array.isArray(j.items)) setLate(j.items); }).catch(() => {});
-    return () => { live = false; };
+    const controller=new AbortController();
+    fetch("/api/calendar/coming-up", { credentials: "same-origin", cache:"no-store", signal:controller.signal }).then(r => r.ok ? r.json() : null).then(j => { if (!controller.signal.aborted && j?.complete && Array.isArray(j.items)) setLate(j.items); }).catch(() => {});
+    return () => controller.abort();
   }, [complete]);
   const events = [...items, ...ipos].filter(item => item.day >= today && (!item.at || Date.parse(item.at) >= now.valueOf())).sort((a, b) => a.day.localeCompare(b.day)).slice(0, 3);
   // The results calendar often gives only the ticker, so show the company's name where we know it.
