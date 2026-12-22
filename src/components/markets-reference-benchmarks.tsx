@@ -2,7 +2,7 @@ import { readListingSymbols } from "@/lib/market/listing-snapshot.server";
 import { IndexStrip, stripSymbols } from "./index-strip";
 import { businessKinds } from "../lib/business-color";
 import type { MapGroup, MarketMapData } from "../lib/market/market-map";
-import { CompanyMap } from "./market-map";
+import { LiveMarketMap } from "./live-market-map";
 import { MarketsReferenceHeading } from "./markets-reference-heading";
 
 
@@ -21,8 +21,7 @@ export async function MarketsTop({ map, initialTime }: { map: MarketMapData | nu
   const strip = await readListingSymbols(stripSymbols.map(([symbol]) => symbol));
   return <><IndexStrip rows={strip?.rows ?? []}/>
   <div className="d-col" style={{ gap: 24 }}>
-    <MarketsReferenceHeading initialTime={initialTime} title={marketHeadline(map?.groups ?? [])}/>
-    <CompanyMap data={map}/>
-    {map && <p className="d-note">{map.groups.reduce((sum, group) => sum + group.stocks.length, 0)} of the biggest US companies at the close on {new Date(map.session + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" })}. Bigger blocks are worth more. Pick one to open its page.</p>}
+    <MarketsReferenceHeading initialTime={initialTime}/>
+    <LiveMarketMap data={map} initialTime={initialTime}/>
   </div></>;
 }

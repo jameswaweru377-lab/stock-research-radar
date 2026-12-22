@@ -19,3 +19,15 @@
   .map[data-size="small"] .box { padding:12px; } .map[data-size="small"] .box b { font-size:22px; } .map[data-size="small"] .box span { font-size:14px; }
   .map[data-size="small"] .box[data-phone="s"] { padding:7px; } .map[data-size="small"] .box[data-phone="s"] b { font-size:14px; } .map[data-size="small"] .box[data-phone="s"] span { font-size:12px; }
 }
+
+/* The sector layout remains grouped; colour now means price performance. */
+.top { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.modes { display:flex; gap:4px; padding:4px; border:1px solid var(--line, #75808a); border-radius:12px; }
+.modes button { padding:6px 10px; border-radius:8px; color:inherit; background:transparent; font:inherit; }
+.modes button[aria-pressed="true"] { background:var(--muted-bg, #68727f33); font-weight:700; outline:1px solid currentColor; }
+.groupName { font-size:10px; font-weight:600; opacity:.92; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.box[data-size="s"] .groupName { font-size:9px; }
+.boundary { position:absolute; left:var(--x); top:var(--y); width:var(--w); height:var(--h); pointer-events:none; border:2px solid var(--bg); box-sizing:border-box; }
+.sectors { display:flex; flex-wrap:wrap; gap:6px 12px; list-style:none; padding:0; margin:8px 0 0; font-size:12px; }
+.sectors li { border:1px solid var(--line, #75808a); padding:3px 8px; border-radius:6px; }
+@media(max-width:700px) { .boundary { left:var(--mx); top:var(--my); width:var(--mw); height:var(--mh); } }
