@@ -1,3 +1,4 @@
+import {isResearchSession} from "./research-calendar";
 import {relativeVolume as volumeRatio} from "../facts";
 import type {ChartBar} from "./chart-intervals";
 import {stockBarDate,stockBarSession,stockSessionMinute,stockSessionDuration} from "./stock-chart-session";
@@ -14,13 +15,27 @@ export function mergeMapBars(supplement:readonly ChartBar[],chart:readonly Chart
  for(const bar of chart)merged.set(Date.parse(bar.timestamp),bar);
  return [...merged.values()].sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp));
 }
-export function sessionVwap(bars:readonly ChartBar[],date:string){
+/** A missing slot cannot distinguish no trading from missing evidence. */
+function sessionPrefix(bars:readonly ChartBar[],date:string,through:number|undefined,step:number,minutes?:number){
+ if(!isResearchSession(date)||!Number.isInteger(step)||step<60000||step%60000||through!==undefined&&!Number.isFinite(through))return [];
+ const list=bars.filter(b=>mapDate(b.timestamp)===date&&stockBarSession(b.timestamp)==="regular"&&
+  (through===undefined||Date.parse(b.timestamp)+step<=through)&&(minutes===undefined||sessionMinute(b.timestamp)<minutes));
+ if(!list.length)return [];
+ const start=Date.parse(list[0].timestamp);
+ if(sessionMinute(list[0].timestamp)!==0||start%60000)return [];
+ const duration=stockSessionDuration(list[0].timestamp)*60000;
+ const expected=minutes!==undefined?minutes*60000/step:through===undefined?list.length:Math.floor(Math.min(duration,through-start)/step);
+ if(list.length!==expected||list.length*step>duration||list.some((b,i)=>Date.parse(b.timestamp)!==start+i*step||
+   ![b.open,b.high,b.low,b.close,b.volume].every(n=>Number.isFinite(n)&&n>0)||b.low>Math.min(b.open,b.close)||b.high<Math.max(b.open,b.close)))return [];
+ return list;
+}
+export function sessionVwap(bars:readonly ChartBar[],date:string,step=300000,through?:number){
  let volume=0,weighted=0,approximate=false;
  const values=new Map<number,number>();
- for(const b of bars){
-  if(mapDate(b.timestamp)!==date||!regularMapBar(b))continue;
-  const exact=b.vwap!==undefined;
-  approximate ||= !exact;
+ const prefix=sessionPrefix(bars,date,through,step);
+ if(prefix.some(b=>b.vwap!==undefined&&(!Number.isFinite(b.vwap)||b.vwap<b.low||b.vwap>b.high)))return {values,value:null,approximate:false};
+ for(const b of prefix){
+  approximate ||= b.vwap===undefined;
   weighted+=(b.vwap??(b.high+b.low+b.close)/3)*b.volume;volume+=b.volume;
   values.set(Date.parse(b.timestamp),weighted/volume);
  }
@@ -34,15 +49,11 @@ export function previousLevels(bars:readonly ChartBar[],date:string):MapLevel[]{
  const regular=bars.filter(b=>mapDate(b.timestamp)===date&&regularMapBar(b));
  return [...extremes(regular,"Prev high","Prev low"),...(regular.length?[{label:"Prev close" as const,price:regular.at(-1)!.close}]:[])];
 }
-export function currentLevels(bars:readonly ChartBar[],date:string,through:number,step:number):MapLevel[]{
+export function currentLevels(bars:readonly ChartBar[],date:string,through:number,step:number,minutes:15|60=15):MapLevel[]{
  const available=bars.filter(b=>mapDate(b.timestamp)===date&&Date.parse(b.timestamp)+step<=through&&b.volume>0);
  const pre=available.filter(b=>stockBarSession(b.timestamp)==="pre-market");
- const range=available.filter(b=>stockBarSession(b.timestamp)==="regular"&&sessionMinute(b.timestamp)<15);
- // Do not publish an opening range before the entire first 15 minutes are observable.
- const elapsed=step<=900_000&&sessionMinute(new Date(through).toISOString())>=15;
- // The provider omits intervals with no trade, so a gap cannot be told from a missing feed: it is labelled partial.
- const whole=new Set(range.map(b=>Math.floor(sessionMinute(b.timestamp)*60_000/step))).size>=900_000/step;
- return [...extremes(pre,"Pre-mkt high","Pre-mkt low"),...(!elapsed?[]:whole?extremes(range,"Open range high","Open range low"):extremes(range,"Open range high (partial)","Open range low (partial)"))];
+ const range=sessionPrefix(bars,date,through,step,minutes);
+ return [...extremes(pre,"Pre-mkt high","Pre-mkt low"),...extremes(range,"Open range high","Open range low")];
 }
 /** Select closest levels first; omit labels colliding with the live tag or another label. */
 export function visibleMapLevels(levels:readonly MapLevel[],price:number,y:(p:number)=>number,top:number,bottom:number,blocked:number[]=[]){

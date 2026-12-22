@@ -5,7 +5,7 @@ import type {ChartBar} from "../lib/market/chart-intervals";
 import type {ChartSettings} from "../lib/market/chart-layouts";
 import {canonicalInterval} from "../lib/market/chart-layouts";
 import {extendedBar} from "../lib/market/stock-chart-session";
-import {mapInterval,mapDate,mergeMapBars,sessionVwap} from "../lib/market/chart-map";
+import {mapInterval,sessionVwap} from "../lib/market/chart-map";
 import {analyzeChart,candlePatternHistory} from "../lib/market/chart-analysis";
 import {marketStructure,liquidityHunts} from "../lib/market/market-structure";
 import {chartStudyIndices,sma,ema,rsi,bollinger,macd,heikinAshi,type Value} from "../lib/market/chart-tools";
@@ -44,9 +44,10 @@ export function useRadarChartSeries({symbol,interval,adjusted,historyBars,fullWo
  const mapEnabled=fullWorkspace&&!priceOnly&&!replay&&mapInterval(interval);
  const mapReading=useChartMap(symbol,interval,adjusted===false?"raw":"split",mapEnabled);
  const mapStep=Number(interval.slice(0,-1))*60000;
- const mapThrough=now===undefined?undefined:Math.floor(now/mapStep)*mapStep;
- const mapBars=useMemo(()=>mapReading?mergeMapBars(mapReading.bars,studyRaw.filter(b=>mapDate(b.timestamp)===mapReading.date&&(mapThrough===undefined||Date.parse(b.timestamp)+mapStep<=mapThrough))):[],[mapReading,studyRaw,mapThrough,mapStep]);
- const vwap=useMemo(()=>mapReading?sessionVwap(mapReading.bars,mapReading.date):null,[mapReading]);
+ const mapThrough=mapReading?Math.min(Date.parse(mapReading.asOf),now??Infinity):undefined;
+ // Only the delayed SIP observation set can support this overlay. Never supplement it with chart ticks.
+ const mapBars=useMemo(()=>mapReading?.source.startsWith("Alpaca SIP")?mapReading.bars:[],[mapReading]);
+ const vwap=useMemo(()=>mapReading?sessionVwap(mapBars,mapReading.date,mapStep,mapThrough):null,[mapReading,mapBars,mapStep,mapThrough]);
  const sourceOffset=Math.max(0,studyBars.length-source.length);
  const closes=useMemo(()=>studyRaw.map(b=>b.close),[studyRaw]);
  const rawStudies=useMemo(()=>({sma20:sma(closes,20),ema20:ema(closes,20),ema50:ema(closes,50),bollinger:bollinger(closes),rsi:rsi(closes),macd:macd(closes)}),[closes]);

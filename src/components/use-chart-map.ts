@@ -15,10 +15,10 @@ export function useChartMap(symbol:string,interval:string,adjustment:string,enab
    try{
     const url="/api/market/chart-map?"+new URLSearchParams({symbol,interval,adjustment});
     const response=await fetch(url,{signal:controller.signal,cache:"no-store"});
-    if(!response.ok)return;
+    if(!response.ok)throw Error("Map unavailable");
     const data=await response.json() as ChartMapReading;
-    if(!controller.signal.aborted&&Array.isArray(data.bars)&&Array.isArray(data.previous))setState({key,data});
-   }catch{}finally{busy=false;}
+    if(!controller.signal.aborted)setState(Array.isArray(data.bars)&&Array.isArray(data.previous)&&Number.isFinite(Date.parse(data.asOf))&&data.source?.startsWith("Alpaca SIP")?{key,data}:null);
+   }catch{if(!controller.signal.aborted)setState(null);}finally{busy=false;}
   };
   void load();const timer=window.setInterval(load,300000);
   const wake=()=>{if(document.visibilityState==="visible")void load();};
