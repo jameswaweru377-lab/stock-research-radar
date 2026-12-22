@@ -43,9 +43,12 @@ export function PortfolioHeatmap({snapshot,delayed}: {snapshot:Snapshot;delayed:
         <details className={styles.info}>
           <summary aria-label="About heatmap prices and changes">i</summary>
           <div className={styles.infoBody}>
+            <p>{market ? marketDay ? <>
+              {marketDay.kind==="live" ? "Regular session · delayed at least 15 minutes" : "Last completed session · close to close"} · <time dateTime={marketDay.session}>{marketDay.session}</time> · {marketDay.source}.
+            </> : "No verified market session changes yet." : "Estimated using delayed market quotes and implied buy values."}</p>
             <p>Since purchase compares qualifying delayed quotes with estimated bought values. Positions without both are excluded from the calculation.</p>
             <p>Market day shows delayed regular-session moves. If a fresh move is missing, a tile can show a time-stamped last quote or a dated, split-adjusted previous close. When days differ, a previous-close tile stays neutral and does not size itself by that older move. Intraday Alpaca SIP quotes are delayed by 15 minutes, checked up to once a minute while this tab is visible, and are not adjusted for corporate actions.</p>
-            <p>Holdings are grouped by business using the same categories as Markets and Watchlist. Bigger tiles show bigger absolute moves, scaled for readability, not position value. Group percentages are equal-weight averages of comparable displayed holdings, not sector or portfolio returns. Counts show coverage. A dash means unavailable; an older-session fallback remains neutral and is excluded from the group average.</p>
+            <p>Holdings are grouped by business using the same categories as Markets and Watchlist. Bigger tiles show bigger absolute moves, scaled for readability, not position value. Group percentages are equal-weight averages of comparable displayed holdings, not sector or portfolio returns. Counts show coverage. Green = gain, red = loss, grey = flat, unavailable or older session; a dash means unavailable. An older-session fallback remains neutral and is excluded from the group average.</p>
           </div>
         </details>
       </div>
@@ -54,10 +57,6 @@ export function PortfolioHeatmap({snapshot,delayed}: {snapshot:Snapshot;delayed:
         <button type="button" aria-pressed={market} onClick={()=>setMode("market")}>Market day</button>
       </div>
     </div>
-    <p className="d-note">{market ? marketDay ? <>
-      {marketDay.kind==="live" ? "Regular session · 15 minutes behind the live prices on Watchlist and stock pages, so a small move can differ there" : "Last completed session · close to close"} · <time dateTime={marketDay.session}>{marketDay.session}</time> · {marketDay.source}.
-    </> : "No verified market session changes yet." :
-      "Estimated using delayed market quotes and implied buy values."} Bigger tiles show bigger moves, scaled for readability.</p>
     {!slots.length ? <p className="d-note">No holdings to show.</p> : <>
       {!any && <p className="d-note">{market ? "No current daily moves are available." : "No quoted position has an estimated buy value."}</p>}
       <div className={mapStyles.map + " " + styles.map} style={{"--holding-h":H+"px","--holding-ph":h+"px"} as React.CSSProperties} role="group" aria-label={market ? "Market day holding moves grouped by business" : "Holding changes since purchase grouped by business"}>
@@ -90,13 +89,6 @@ export function PortfolioHeatmap({snapshot,delayed}: {snapshot:Snapshot;delayed:
         })}
       </div>
       <ul className={mapStyles.sectors} aria-label="Business groups and holdings coverage">{groups.map(group=><li key={group.kind} title={summary(group)}>{businessKinds[group.kind]} <b data-dir={group.bps===undefined?0:Math.sign(group.bps)}>{groupChange(group.bps)}</b> <small>{group.priced}/{group.slots.length}</small></li>)}</ul>
-      <p className="d-note"><span className={styles.up}>●</span> Up &nbsp; <span className={styles.down}>●</span> Down &nbsp; ● Grey: flat, unavailable or older session &nbsp; — Unavailable</p>
-      <details><summary>Read the moves by holding</summary><ul>{slots.map(({row,id})=>{
-        const move=marketMoveFor(row.label);
-        return <li key={id}>{row.label}, {row.account}: {formatChange(move?.bps??row.appChangeBps)}
-          <MarketMoveAttribution provenance={move?.provenance} className={styles.listBasis}/>
-        </li>;
-      })}</ul></details>
     </>}
   </section>;
 }

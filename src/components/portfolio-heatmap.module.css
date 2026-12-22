@@ -10,7 +10,6 @@
   .map.map { height:var(--holding-ph); }
   .map .tile[data-phone="s"] { padding:5px; }
 }
-.up { color:#1c9d5b; } .down { color:#d85067; }
 .modes { display:flex; flex-wrap:wrap; gap:.3rem; }
 .modes button { padding:.4rem .75rem; border:1px solid var(--line); border-radius:999px; color:var(--ink); background:var(--bg); font-weight:650; }
 .modes button[aria-pressed="true"] { color:var(--bg); background:var(--ink); }
@@ -23,4 +22,3 @@
 .infoBody p+p{margin-top:.5rem}
 
 .tile .tileBasis { color:var(--k-sub, var(--k-ink)); max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:.68rem; line-height:1.2; }
-.listBasis { margin-inline-start:.4rem; color:var(--sub); }
