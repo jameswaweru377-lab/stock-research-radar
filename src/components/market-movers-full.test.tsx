@@ -1,0 +1,34 @@
+import {renderToStaticMarkup} from "react-dom/server";
+import {afterEach,expect,it,vi} from "vitest";
+import {MarketMovers} from "./market-movers";
+const reading=vi.hoisted(()=>vi.fn());
+vi.mock("./use-market-movers-reading",()=>({useMarketMoversReading:reading}));
+vi.mock("next/navigation",()=>({useRouter:()=>({push:vi.fn()})}));
+vi.mock("./use-ready",()=>({useReady:()=>true}));
+vi.mock("./use-session-quotes",()=>({useSessionQuoteReading:()=>({quotes:{}})}));
+vi.mock("./use-why-scan",()=>({useWhyScan:()=>({})}));
+vi.mock("../lib/use-watchlist",()=>({useWatchlist:()=>[]}));
+vi.mock("./mover-sides",()=>({hasReason:()=>true,MoverSides:()=> <div>BAR CHARTS</div>}));
+vi.mock("./movers-table",()=>({rvol:()=>null,MoversTable:({title}:{title:string})=><h2>{title}</h2>}));
+afterEach(()=>{vi.useRealTimers();reading.mockReset();});
+it("uses one controller for the session header and full list, without charts",()=>{
+ vi.useFakeTimers();vi.setSystemTime(new Date("2026-12-21T16:00:00Z"));
+ reading.mockReturnValue({state:{loading:false,checkedAt:Date.now()},result:{status:"ok",session:"regular",sessionDate:"2026-12-21",gainers:[],losers:[]},matchingWindows:null});
+ const html=renderToStaticMarkup(<MarketMovers part="full"/>);
+ expect(reading).toHaveBeenCalledTimes(1);
+ expect(html).toContain("Who jumped and who fell");
+ expect(html).toContain("Regular session");
+ expect(html).toContain("The full list");
+ expect(html).toContain("Top gainers");
+ expect(html).not.toContain("BAR CHARTS");
+});
+it("keeps the table heading visible while loading instead of adding a second chart layout",()=>{
+ vi.useFakeTimers();vi.setSystemTime(new Date("2026-12-21T16:00:00Z"));
+ reading.mockReturnValue({state:{loading:true,checkedAt:0},result:null,matchingWindows:null});
+ const html=renderToStaticMarkup(<MarketMovers part="full"/>);
+ expect(html).toContain("Top gainers");
+ expect(html).toContain('aria-busy="true"');
+ expect(html).toContain("Loading market movers");
+ expect(html).not.toContain("BAR CHARTS");
+ expect(html).not.toContain("Market movers unavailable");
+});
