@@ -144,7 +144,7 @@ export function NotificationCenter({ settings = false }: { settings?: boolean } 
     setMessage(setNotificationPreference(category, enabled) ? "Local notification preference saved." : "Preference could not be saved. No new notification collection was enabled.");
   }
   function markRead(ids: string[]) {
-    if (markNoticesRead(ids)) { setMessage("Notices marked as read."); setPage(0); setNow(Date.now()); }
+    if (markNoticesRead(ids)) { setMessage("Notices marked as read."); setPage(0); }
     else setMessage("Read status could not be saved.");
   }
 
