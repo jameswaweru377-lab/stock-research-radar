@@ -1,3 +1,4 @@
+import {businessKind,type BusinessKind} from "@/lib/business-color";
 import {portfolioRequest,portfolioReply} from "@/lib/portfolio-request.server";
 import {displaySessionChange} from "@/lib/market/display-session-change";
 import {listingDisplayQuote} from "@/lib/market/display-quote";
@@ -8,7 +9,7 @@ import {canRefreshPortfolioQuotes,isRecentPortfolioClose,portfolioCloseRefreshMs
 
 export const dynamic = "force-dynamic";
 const reply=(status:string, code=200)=>portfolioReply({status},code);
-type PriceResult={status:"ok";marks:Record<string,DelayedPortfolioMark>;recognized:string[];source:string;adjustmentMethod:"raw";retrievedAt:string;completed:PortfolioCompletedChange};
+type PriceResult={status:"ok";marks:Record<string,DelayedPortfolioMark>;recognized:string[];businessGroups:Record<string,BusinessKind>;source:string;adjustmentMethod:"raw";retrievedAt:string;completed:PortfolioCompletedChange};
 let recent:{key:string;at:number;value:Promise<PriceResult>} | undefined;
 
 async function load(symbols:string[],now:number):Promise<PriceResult> {
@@ -18,6 +19,12 @@ async function load(symbols:string[],now:number):Promise<PriceResult> {
   if (!listing || !isRecentPortfolioClose(listing.session,now)) throw new Error("Listing data unavailable.");
   const allowed=new Set(symbols);
   const recognized=[...new Set(listing.rows.map(r=>r.symbol).filter(symbol=>allowed.has(symbol)))];
+  // Reuse the same bounded listing read already required for price evidence.
+  const businessGroups=Object.fromEntries(listing.rows.flatMap(row=>{
+    if(!allowed.has(row.symbol))return [];
+    const industry=businessKind(row.symbol,row.industry?.description);
+    return [[row.symbol,row.etf?"rest":industry==="rest"?businessKind(row.symbol,row.sector):industry] as const];
+  }));
   const closeChanges=Object.fromEntries(listing.rows.flatMap(row=>{
     if(!allowed.has(row.symbol)||row.session?.date!==listing.session)return [];
     const quote=listingDisplayQuote(row.symbol,row.session);
@@ -52,7 +59,7 @@ async function load(symbols:string[],now:number):Promise<PriceResult> {
       }
     }
   }
-  return {status:"ok",marks,recognized,completed,source:"Alpaca delayed SIP",adjustmentMethod:"raw",retrievedAt:new Date(checked).toISOString()};
+  return {status:"ok",marks,recognized,businessGroups,completed,source:"Alpaca delayed SIP",adjustmentMethod:"raw",retrievedAt:new Date(checked).toISOString()};
 }
 export async function POST(request:Request) {
   try {

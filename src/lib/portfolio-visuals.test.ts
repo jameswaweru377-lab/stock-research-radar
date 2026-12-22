@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {formatHoldingMoney, portfolioHeatmapWeights} from "./portfolio-visuals";
+import {formatHoldingMoney, groupPortfolioHeatmap, portfolioHeatmapWeights} from "./portfolio-visuals";
 import {parseRows} from "./personal-holdings";
 
 describe("portfolio visuals", () => {
@@ -40,4 +40,18 @@ it("keeps unavailable market-day moves blank instead of substituting saved app m
   expect(slots[0].row).toMatchObject({label:"FICT",appChangeBps:-42});
   expect(slots[1].row.appChangeBps).toBeUndefined();
   expect(slots[1].tone).toBe("unknown");
+});
+
+it("groups consolidated holdings, includes real flats, and excludes unavailable or earlier-session returns",()=>{
+ const rows=parseRows("Demo A,NVDA,1,10,0\nDemo B,NVDA,1,10,0\nDemo A,AAPL,1,10,0\nDemo A,TEST,1,10,+15\nDemo A,Unidentified company,1,5,+21");
+ const {groups}=groupPortfolioHeatmap(portfolioHeatmapWeights(rows,{NVDA:200,AAPL:0}),{TEST:"tech"});
+ const tech=groups.find(group=>group.kind==="tech")!;
+ expect(tech.slots).toHaveLength(3);
+ expect(tech.priced).toBe(2);
+ expect(tech.bps).toBe(100);
+ expect(tech.slots.find(slot=>slot.row.label==="TEST")?.tone).toBe("unknown");
+ expect(groups.find(group=>group.kind==="rest")?.bps).toBeUndefined();
+ expect(groups.flatMap(group=>group.slots).map(slot=>slot.id)).toHaveLength(4);
+ expect(new Set(groups.flatMap(group=>group.slots).map(slot=>slot.id)).size).toBe(4);
+ expect(groups.flatMap(group=>group.slots).every(slot=>slot.weight>=1&&slot.weight<=4)).toBe(true);
 });

@@ -1,9 +1,10 @@
 "use client";
 import {useEffect,useState} from "react";
-import {canRefreshPortfolioQuotes,holdingQuoteSymbols,portfolioCloseRefreshMs,portfolioQuoteRefreshMs,retainPortfolioSessionMoves,type DelayedPortfolioMark,type PortfolioCompletedChange,type PortfolioSessionMoves} from "@/lib/portfolio-delayed";
+import {canRefreshPortfolioQuotes,decodePortfolioBusinessGroups,holdingQuoteSymbols,portfolioCloseRefreshMs,portfolioQuoteRefreshMs,retainPortfolioSessionMoves,type DelayedPortfolioMark,type PortfolioCompletedChange,type PortfolioSessionMoves} from "@/lib/portfolio-delayed";
 import {decodePortfolioMarks,holdingQuoteRowsKey,retainPortfolioRowQuotes,type PortfolioRowQuotes} from "@/lib/portfolio-row-quotes";
+import type {BusinessKind} from "@/lib/business-color";
 import type {Holding} from "@/lib/personal-holdings";
-export type PortfolioDelayedReading={key:string;now:number;phase:"waiting"|"closed"|"unavailable"|"ok";marks:Record<string,DelayedPortfolioMark>;recognized:string[];completed?:PortfolioCompletedChange;sessionMoves?:PortfolioSessionMoves;rowQuotes?:PortfolioRowQuotes};
+export type PortfolioDelayedReading={key:string;now:number;phase:"waiting"|"closed"|"unavailable"|"ok";marks:Record<string,DelayedPortfolioMark>;recognized:string[];businessGroups?:Record<string,BusinessKind>;completed?:PortfolioCompletedChange;sessionMoves?:PortfolioSessionMoves;rowQuotes?:PortfolioRowQuotes};
 const initial:PortfolioDelayedReading={key:"",now:0,phase:"waiting",marks:{},recognized:[]};
 export function usePortfolioDelayedReading(rows:readonly Holding[]) {
   const key=holdingQuoteSymbols(rows.map(r=>r.label)).join(",");
@@ -21,7 +22,7 @@ export function usePortfolioDelayedReading(rows:readonly Holding[]) {
     }
     function unavailable(now:number, phase:"closed"|"unavailable") {
       const retained=retain({},now);
-      setReading(prior=>({key,now,phase,marks:{},recognized:[],completed:prior.key===key?prior.completed:undefined,...retained}));
+      setReading(prior=>({key,now,phase,marks:{},recognized:[],businessGroups:prior.key===key?prior.businessGroups:undefined,completed:prior.key===key?prior.completed:undefined,...retained}));
     }
     async function tick() {
       if (controller.signal.aborted || document.visibilityState!=="visible") return;
@@ -44,13 +45,14 @@ export function usePortfolioDelayedReading(rows:readonly Holding[]) {
           next=now+(live?3*portfolioQuoteRefreshMs:portfolioCloseRefreshMs);
           throw new Error("Delayed quotes unavailable");
         }
-        const result=await res.json() as Pick<PortfolioDelayedReading,"recognized"|"completed"> & {status:string;marks?:unknown};
+        const result=await res.json() as Pick<PortfolioDelayedReading,"recognized"|"completed"> & {status:string;marks?:unknown;businessGroups?:unknown};
         if (controller.signal.aborted) return;
         const received=Date.now();
         if (result?.status==="closed") {unavailable(received,"closed");return;}
         const marks=decodePortfolioMarks(result?.marks,key);
         if (result?.status!=="ok" || !Array.isArray(result.recognized) || !marks) throw new Error("Delayed quotes unavailable");
-        setReading({key,now:received,phase:"ok",marks,recognized:result.recognized,completed:result.completed,...retain(marks,received)});
+        const businessGroups=decodePortfolioBusinessGroups(result.businessGroups,key),retained=retain(marks,received);
+        setReading(prior=>({key,now:received,phase:"ok",marks,recognized:result.recognized,businessGroups:businessGroups??(prior.key===key?prior.businessGroups:undefined),completed:result.completed,...retained}));
       } catch {
         if (!controller.signal.aborted) unavailable(Date.now(),"unavailable");
       } finally {inProgress=false;}

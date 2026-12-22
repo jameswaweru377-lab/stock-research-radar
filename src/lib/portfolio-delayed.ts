@@ -1,3 +1,4 @@
+import {businessKinds,type BusinessKind} from "./business-color";
 import {lastCompletedSipSession,marketSessionDate,marketSessionOpen,previousMarketSessionDate} from "./studio/market-session";
 
 export const portfolioQuoteRefreshMs = 60_000;
@@ -95,4 +96,12 @@ export function portfolioMarketDay(
   }
 
   return verifiedClose ? {kind:"completed",session:verifiedClose.session,changes:verifiedClose.changes,source:verifiedClose.source} : null;
+}
+
+/** Classifications are display-only and must be among the requested exact tickers and known business categories. */
+export function decodePortfolioBusinessGroups(value:unknown,key:string):Record<string,BusinessKind>|undefined {
+  if(!value||typeof value!=="object"||Array.isArray(value))return undefined;
+  const requested=new Set(key.split(","));
+  return Object.fromEntries(Object.entries(value).flatMap(([symbol,kind])=>
+    requested.has(symbol)&&typeof kind==="string"&&Object.hasOwn(businessKinds,kind)?[[symbol,kind as BusinessKind]]:[]));
 }
