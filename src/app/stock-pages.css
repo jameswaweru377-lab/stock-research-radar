@@ -358,3 +358,12 @@
  .company-news-icon { display:none; }
  .company-news-arrow { width:32px; height:32px; top:12px; right:12px; font-size:22px; }
 }
+
+/* Keep chart provenance available without permanent caption rows. */
+.radar-overview-chart-info { position:relative; margin-right:auto; }
+.radar-overview-chart-info > summary { display:grid; place-items:center; width:28px; height:28px; cursor:pointer; list-style:none; border-radius:50%; color:inherit; font-size:17px; }
+.radar-overview-chart-info > summary::-webkit-details-marker { display:none; }
+.radar-overview-chart-info > summary:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+.radar-overview-chart-info-panel { position:absolute; z-index:5; top:100%; left:0; width:min(320px,70vw); padding:10px 12px; border:1px solid var(--radar-market-border); border-radius:8px; background:var(--radar-market-panel); color:var(--radar-market-text); box-shadow:0 4px 16px #0003; font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
+.radar-overview-chart-info-panel p { margin:0; }
+.radar-overview-chart-info-panel p+p { margin-top:6px; }

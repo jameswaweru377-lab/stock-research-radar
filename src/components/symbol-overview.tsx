@@ -100,13 +100,14 @@ export function SymbolOverview({symbol,initialQuote,listing,peerData,quality,ini
   // Longer periods end at the same price as the headline and the 1-day return.
   const points=withLivePoint(daily,dayMove),performance=(r:ChartRange)=>r==="1D"?dayMove?.percent??null:periodReturn(points,r);
   const source=oneDay?(live?live.source:(intraday?.source??"Price history")+(extended?.bars.length?" · extended hours (15-min delayed)":"")):research?.source;
-  const caption=oneDay?(dayMove
-   ?dayMove.description+(plottedSession&&dayMove.session!==plottedSession?" Chart bars are from "+plottedSession+".":"")
+  const caption=oneDay?dayMove?.description:undefined;
+  const referenceWarning=oneDay?(dayMove
+   ?plottedSession&&dayMove.session!==plottedSession?"Chart bars are from "+plottedSession+".":undefined
    :"1-day return unavailable: no comparable trade and previous close."):undefined;
   return <section className="radar-overview-price-card">
    <OverviewAreaChart symbol={symbol} bars={oneDay?series:periodSeries(points,range)} extendedHours={oneDay} source={source}
     previousClose={reference?.previousClose} previousCloseDate={reference?.previousCloseAsOf}
-    referenceLabel={reference?.referenceLabel} referenceCaption={caption}
+    referenceLabel={reference?.referenceLabel} referenceCaption={caption} referenceWarning={referenceWarning}
     change={oneDay?(reference?.percent??null):performance(range)} splits={splitReading.splits} today={splitReading.today}
     fullHref={"/chart/"+encodeURIComponent(symbol)}
     loading={oneDay?!live&&Boolean(session)&&(intraday?.symbol!==symbol||intraday?.session!==session):!research?.historyLoaded}/>
