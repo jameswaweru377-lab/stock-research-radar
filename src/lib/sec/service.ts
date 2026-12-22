@@ -1,3 +1,4 @@
+import {isLatestTwelveMonths,latestTwelveMonths,type LatestTwelveMonths} from "./latest-twelve-months";
 import {annualFilingGrowth,annualFilingHealth,annualFilingProfitability,annualFilingValue,isAnnualFilingEvidence,isAnnualFilingValue,type AnnualFilingGrowth,type AnnualFilingHealth,type AnnualFilingProfitability,type AnnualFilingValue} from "./annual-growth";
 import {savedAnnualResult,type SavedResultStore} from "./saved-annual-results";
 import { normalizeOwnershipDisclosures, type OwnershipDisclosureEvidence } from "./ownership-disclosures";
@@ -49,6 +50,15 @@ export async function getSecAnnualFilingEvidence(cik:string,symbol:string,now=Da
   return {growth:annualFilingGrowth(facts,submissions,cik,symbol,now),profitability:annualFilingProfitability(facts,submissions,cik,symbol,now),
    health:annualFilingHealth(facts,submissions,cik,symbol,now)};
  },isAnnualFilingEvidence,store);
+}
+
+/** The latest twelve months of company figures, saved per week (Monday, UTC): new quarterly reports arrive at most quarterly. */
+export async function getSecLatestTwelveMonths(cik:string,symbol:string,now=Date.now(),store?:SavedResultStore):Promise<LatestTwelveMonths|null>{
+ const day=new Date(now),monday=new Date(Date.UTC(day.getUTCFullYear(),day.getUTCMonth(),day.getUTCDate()-((day.getUTCDay()+6)%7)));
+ return savedAnnualResult("ttm",cik,symbol,monday.toISOString().slice(0,10),async()=>{
+  const data=await loadVerifiedAnnualInputs(cik,symbol);
+  return data?latestTwelveMonths(data.facts,data.submissions,cik,symbol,now):undefined;
+ },isLatestTwelveMonths,store);
 }
 
 /** Filing EPS accepted before the session (cutoff), saved per session day. */

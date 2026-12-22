@@ -7,10 +7,10 @@ import {minFilingValuePeers,portfolioSnowflake,snowflakeCoverageGaps,snowflakeRe
 import styles from "./portfolio-snowflake.module.css";
 
 const spokes=[
- ["value","Value","How this company’s earnings multiple compares with at least five covered companies in its SEC industry (three in the annual-filing check). Each holding shows how many it was compared with. A loss-making company is compared on price to sales instead, or on price to book value if it has no sales. Lower relative multiples score higher; this is not an estimate of fair value."],
- ["growth","Reported growth","Average yearly change in reported annual sales over the last three years, or fewer where fewer are reported. Flat sales score 50; average growth or shrinkage of 25% a year reaches the scale limits. No analyst forecasts."],
- ["profitability","Profitability","Reported annual profit margin and free-cash-flow margin get equal weight. Banks and other financial companies use profit margin alone, because their cash flow mostly moves loans and deposits. A zero margin scores 50; the scale runs from −25% to +25%."],
- ["health","Financial health","Compares liabilities with assets, current assets with current liabilities, and year-end cash with debt where the company reports its debt. Financial-sector and real estate balance sheets are not scored on these rules."],
+ ["value","Value","How this company’s earnings multiple compares with at least five covered companies in its SEC industry (three in the annual-filing check). Uses full-year figures, because peers’ latest twelve months are not available in bulk. Each holding shows how many it was compared with. A loss-making company is compared on price to sales instead, or on price to book value if it has no sales. Lower relative multiples score higher; this is not an estimate of fair value."],
+ ["growth","Reported growth","Average yearly change in reported sales over the last three years, or fewer where fewer are reported, ending at the latest twelve months the company has filed (or its last full year). Flat sales score 50; average growth or shrinkage of 25% a year reaches the scale limits. No analyst forecasts."],
+ ["profitability","Profitability","Profit margin and free-cash-flow margin over the latest twelve months filed (or the last full year) get equal weight. Banks and other financial companies use profit margin alone, because their cash flow mostly moves loans and deposits. A zero margin scores 50; the scale runs from −25% to +25%."],
+ ["health","Financial health","Compares liabilities with assets, current assets with current liabilities, and cash with debt where the company reports its debt, from its latest filed balance sheet (or the last year end). Financial-sector and real estate balance sheets are not scored on these rules."],
  ["diversification","Diversification","Shows how spread your portfolio value is across identified companies, not across brokers. One company scores zero. It doesn’t look through funds or account for correlated stocks."],
 ] as const;
 type Axis=(typeof spokes)[number][0];
@@ -25,7 +25,7 @@ const basisNote=(evidence:SnowflakeEvidence|null,label:string)=>{
  return basis?(basis==="sales"?" · by price to sales":" · by price to book value"):"";
 };
 const growthNote=(evidence:SnowflakeEvidence|null,label:string)=>{
- const years=label.split(" / ").map(symbol=>evidence?.growthFilings?.[symbol]?.years??evidence?.growthYears?.[symbol]).find(Boolean);
+ const years=label.split(" / ").map(symbol=>evidence?.twelveMonths?.[symbol]?.growthYears??evidence?.growthFilings?.[symbol]?.years??evidence?.growthYears?.[symbol]).find(Boolean);
  return years?" · "+(years===1?"one year only":years+"-year average"):"";
 };
 const peersNote=(evidence:SnowflakeEvidence|null,label:string)=>{
@@ -33,8 +33,15 @@ const peersNote=(evidence:SnowflakeEvidence|null,label:string)=>{
  return count?" · vs "+count+" companies":"";
 };
 const cashDebtNote=(evidence:SnowflakeEvidence|null,label:string)=>{
- const used=label.split(" / ").map(symbol=>evidence?.healthCashDebt?.[symbol]??(evidence?.healthFilings?.[symbol]?(evidence.healthFilings[symbol].cashDebt!==undefined):undefined)).find(v=>v!==undefined);
+ const used=label.split(" / ").map(symbol=>(evidence?.twelveMonths?.[symbol]?.axes.includes("health")?evidence.twelveMonths[symbol].cashDebt:undefined)??evidence?.healthCashDebt?.[symbol]??(evidence?.healthFilings?.[symbol]?(evidence.healthFilings[symbol].cashDebt!==undefined):undefined)).find(v=>v!==undefined);
  return used===undefined?"":used?" · with cash against debt":" · debt not reported";
+};
+/** Which period a company measure used: its latest twelve months, or the full-year frames. */
+const periodNote=(evidence:SnowflakeEvidence|null,label:string,axis:"growth"|"profitability"|"health")=>{
+ const t=label.split(" / ").map(symbol=>evidence?.twelveMonths?.[symbol]).find(v=>v?.axes.includes(axis));
+ if(t)return axis==="health"&&t.balanceDate?" · balance sheet at "+t.balanceDate:" · 12 months to "+t.end;
+ const year=axis==="health"?evidence?.balanceSheet?.match(/^CY(\d{4})/)?.[1]:evidence?.fiscalYear?.match(/^CY(\d{4})$/)?.[1];
+ return year?" · "+(axis==="health"?"year-end "+year:year+" full year"):"";
 };
 const listHeading=(axis:string,count:number)=>(axis==="diversification"?"Holdings counted":"How each holding scored")+" ("+count+")";
 const labelScore=(value:number|null)=>value===null?"Unavailable":String(Math.round(value));
@@ -209,7 +216,7 @@ export function PortfolioSnowflake({snapshot,marketWeighted=false}:{snapshot:Sna
     {reading.score===null?<p className="d-note">A score needs evidence for at least 60% of {marketWeighted?"priced market value":"the known recorded value"}.</p>:<>
      <p className={styles.listHead}>{listHeading(id,reading.holdings.length)}</p>
      <ul className={styles.drivers} aria-label={listHeading(id,reading.holdings.length)}>
-      {reading.holdings.map(item=><li key={item.label}><b>{item.label}</b><span>{pct(item.weight)} of {marketWeighted?"priced market value":"recorded value"}{id==="value"&&basisNote(evidence,item.label)}{id==="value"&&peersNote(evidence,item.label)}{id==="health"&&cashDebtNote(evidence,item.label)}{id==="growth"&&growthNote(evidence,item.label)}</span>{id!=="diversification"&&<strong>{Math.round(item.score)}/100</strong>}</li>)}
+      {reading.holdings.map(item=><li key={item.label}><b>{item.label}</b><span>{pct(item.weight)} of {marketWeighted?"priced market value":"recorded value"}{id==="value"&&basisNote(evidence,item.label)}{id==="value"&&peersNote(evidence,item.label)}{id==="health"&&cashDebtNote(evidence,item.label)}{(id==="growth"||id==="profitability"||id==="health")&&periodNote(evidence,item.label,id)}{id==="growth"&&growthNote(evidence,item.label)}</span>{id!=="diversification"&&<strong>{Math.round(item.score)}/100</strong>}</li>)}
      </ul>
      <p className="d-note">Each share is that holding’s part of {marketWeighted?"priced market value":"everything you recorded"}, so together they make up the {pct(reading.coverage)} covered, not 100%.</p>
     </>}
