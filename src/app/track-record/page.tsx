@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Track record" };
 
 const colourKey = [
-  ["good", "supported", "We wrote down what would count as a pass before the test, it passed in the test years, and later months gave the same answer. The rule was not built on those later months."],
+  ["good", "supported", "For a market-beating list: the original test passed and genuinely prospective results also meet the evidence bar. The small-stock-jump warning is separately supported by historical evidence, not by a prospective trading test."],
   ["shop", "weak", "Some good signs, but not sure yet. Usually it passed in the test years but has too few new months, or its numbers could still be luck."],
   ["rest", "none", "The test ran and found nothing useful. The feature stays only as information, or was dropped."],
   ["health", "fell-back", "The opposite of what we hoped happened, clearly."],
@@ -31,7 +31,7 @@ export default async function TrackRecordPage() {
     <section className="panel p-4 space-y-2" aria-label="What the colours mean">
       <h2 className="text-lg font-semibold">What the colours mean</h2>
       <ul className="record-key">{colourKey.map(([kind, verdict, text]) => <li key={verdict}><span data-kind={kind}>{verdictLabels[verdict]}</span><p>{text}</p></li>)}</ul>
-      <p className="muted">The t number says how sure a result is: about 2 or more means it is unlikely to be luck, under 1 means it could easily be luck.</p>
+      <p className="muted">The t number measures the strength of the result relative to its uncertainty. Around 2 or more is encouraging, but cannot prove an edge by itself; under 1 is weak evidence. The test period and independence matter too.</p>
     </section>
     <TrackRecordCards rows={trackRecord} labels={verdictLabels}/>
     <section className="panel p-4 space-y-2" aria-label="How to read this">

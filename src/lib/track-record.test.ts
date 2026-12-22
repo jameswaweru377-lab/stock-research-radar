@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { trackRecord, verdictLabels } from "./track-record";
+import { trackRecord, trackRecordNotes, verdictLabels } from "./track-record";
 
 it("every row has a plain verdict and says where it is used", () => {
   for (const row of trackRecord) {
@@ -58,4 +58,18 @@ it("only the backed Movers warning is green; lists that try to beat the market w
   expect(green).toEqual(["Small-stock jumps"]);
   for (const name of ["Strong and rising", "Strong but down", "10-month average rule on Ranked"])
     expect(trackRecord.find(r => r.name === name), name).toBeDefined();
+});
+
+
+it("distinguishes the later historical period from independent prospective evidence", () => {
+  const notes = trackRecordNotes.join(" ");
+  expect(notes).toContain("January 2027");
+  expect(notes).toContain("not before 2029");
+  expect(notes).toContain("not a genuinely prospective test");
+  expect(notes).not.toContain("That count starts at December 2025");
+  const quality = trackRecord.find(r => r.name === "Ranked, quality score")!;
+  expect(quality.verdict).toBe("weak");
+  expect(quality.next).toContain("Jan 2027");
+  expect(quality.next).toContain("24 completed");
+  expect(quality.result).toContain("later historical");
 });

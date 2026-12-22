@@ -143,12 +143,16 @@ def excess(stock_ret, bench_ret, dollar_volume):
     return stock_ret - bench_ret - 2 * one_way_cost(dollar_volume)
 
 
+PROSPECTIVE_START = "2027-01-01"  # first full month after the December 2026 rules were frozen
+
+
 def event_summary(events):
     """events: [{"day", "excess"}]. Per period: event count, mean per event, and the mean and t of the monthly
     averages (Newey-West), because events in the same weeks overlap and are not independent."""
     out = {}
-    for name in (*EVENT_PERIODS, "all"):  # "all" = every event since 2016 together; reported, never deciding
-        xs = [e for e in events if name == "all" or period_of(e["day"]) == name]
+    for name in (*EVENT_PERIODS, "all", "prospective"):  # preserve the original retrospective periods
+        xs = [e for e in events if ((e["day"] >= PROSPECTIVE_START) if name == "prospective"
+                                    else name == "all" or period_of(e["day"]) == name)]
         by_month = {}
         for e in xs:
             by_month.setdefault(e["day"][:7], []).append(e["excess"])
@@ -160,17 +164,20 @@ def event_summary(events):
 
 def event_verdict(summary, min_forward_events=30, min_forward_months=24):
     """Pass bar as pre-registered (test: monthly mean > 0 with t >= 2; forward: mean > 0) and the card status
-    (docs/CONTINUOUS_RESEARCH.md: supported needs forward t >= 2 with enough forward evidence)."""
+    (docs/CONTINUOUS_RESEARCH.md: supported additionally needs genuinely prospective t >= 2 and enough new evidence)."""
     test, fwd = summary["test"]["monthly"], summary["forward"]["monthly"]
     tm, tt, fm, ft = test["mean"], test["t"], fwd["mean"], fwd["t"]
     test_ok = tm is not None and tm > 0 and tt is not None and tt >= 2
     fwd_ok = fm is not None and fm > 0
-    enough = summary["forward"]["events"] >= min_forward_events and summary["forward"]["months"] >= min_forward_months
+    prospective = summary.get("prospective") or {}
+    pm = prospective.get("monthly", {})
+    enough = prospective.get("events", 0) >= min_forward_events and prospective.get("months", 0) >= min_forward_months
+    prospective_ok = (pm.get("mean") or 0) > 0 and (pm.get("t") or 0) >= 2
     if tm is not None and tm < 0 and tt is not None and tt <= -2 and fm is not None and fm < 0:
         status = "fell-back"
     elif not test_ok:
         status = "none"
-    elif fwd_ok and ft is not None and ft >= 2 and enough:
+    elif fwd_ok and ft is not None and ft >= 2 and prospective_ok and enough:
         status = "supported"
     else:
         status = "weak"
@@ -186,7 +193,9 @@ def calm_report(months, top_minus_avg, vol, periods, dev_period="development"):
         raise ValueError("No development-period volatility")
     median = dev[len(dev) // 2] if len(dev) % 2 else (dev[len(dev) // 2 - 1] + dev[len(dev) // 2]) / 2
     groups = {}
-    for name, (first, last) in periods.items():
+    # Month keys are signal month-ends; use the first full prospective signal month,
+    # not the old period named "forward". Only completed next-month returns enter gap.
+    for name, (first, last) in {**periods, "prospective": (PROSPECTIVE_START[:7], periods["forward"][1])}.items():
         for group in ("calm", "stressed"):
             xs = [top_minus_avg[m] for m in months if first <= m <= last and m in top_minus_avg and vol.get(m) is not None
                   and (vol[m] > median) == (group == "stressed")]
@@ -195,6 +204,7 @@ def calm_report(months, top_minus_avg, vol, periods, dev_period="development"):
     holds_in = [g for g in ("calm", "stressed") if positive("test", g) and positive("forward", g)]
     test_both = positive("test", "calm") and positive("test", "stressed")
     fwd_both = positive("forward", "calm") and positive("forward", "stressed")
-    sure = all((groups["forward"][g]["t"] or 0) >= 2 and groups["forward"][g]["n"] >= 24 for g in ("calm", "stressed"))
+    sure = all(positive("prospective", g) and (groups["prospective"][g]["t"] or 0) >= 2
+               and groups["prospective"][g]["n"] >= 24 for g in ("calm", "stressed"))
     status = "supported" if test_both and fwd_both and sure else "weak" if test_both else "none"
     return {"median_vol": median, "groups": groups, "holds_in": holds_in, "pass_bar": bool(test_both and fwd_both), "status": status}

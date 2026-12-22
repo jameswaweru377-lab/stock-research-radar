@@ -63,7 +63,11 @@ def test_calm_runs_on_the_ranked_months(monkeypatch):
     data = {m: {"order": [f"T{k}" for k in range(40)], "ret": {f"T{k}": rng.gauss(0.01, 0.03) for k in range(40)}, "universe": 0.0} for m in months}
     monkeypatch.setattr(p8.p3, "fetch_bars", lambda batch, headers, counter: {"SPY": [{"t": x, "c": c} for x, c in zip(DAYS, closes["SPY"])]})
     r = p8.run_calm({"months": months, "month_end_day": ends, "data": data, "alpaca": {}})
-    assert set(r["groups"]) == {"development", "test", "forward", "all"} and r["status"] in ("supported", "weak", "none")
+    assert set(r["groups"]) == {"development", "test", "forward", "all", "prospective"}
+    # This synthetic market ends in 2026: later historical data must not
+    # count as genuinely new evidence in either volatility regime.
+    assert all(r["groups"]["prospective"][group]["n"] == 0 for group in ("calm", "stressed"))
+    assert r["status"] in ("weak", "none")
 
 
 def test_fetch_quarter_falls_back_to_the_newer_sec_folder():

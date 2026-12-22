@@ -117,3 +117,37 @@ def test_all_years_pools_every_event_but_does_not_decide():
     summary = ev.event_summary(events)
     assert summary["all"]["events"] == len(events) == sum(summary[p]["events"] for p in ev.EVENT_PERIODS)
     assert ev.event_verdict(summary)["status"] == ev.event_verdict({k: v for k, v in summary.items() if k != "all"})["status"]
+
+
+def test_only_post_freeze_months_count_for_green_event_status():
+    def rows(year, month_count):
+        return [{"day": f"{year + i // 12}-{i % 12 + 1:02d}-10",
+                 "excess": 0.02 + (i % 3) * 0.001}
+                for i in range(month_count) for _ in range(3)]
+    historical = rows(2022, 48) + rows(2026, 12)
+    early = ev.event_summary(historical + rows(2027, 23))
+    assert early["forward"]["months"] == 35
+    assert early["prospective"]["months"] == 23
+    assert ev.event_verdict(early)["pass_bar"] is True
+    assert ev.event_verdict(early)["status"] == "weak"
+    enough = ev.event_summary(historical + rows(2027, 24))
+    assert enough["prospective"]["months"] == 24
+    assert ev.event_verdict(enough)["status"] == "supported"
+    assert ev.event_verdict({k: v for k, v in enough.items() if k != "prospective"})["status"] == "weak"
+
+
+def test_calm_report_requires_24_new_months_per_regime():
+    months = [f"{y}-{m:02d}" for y in range(2020, 2031) for m in range(1, 13)]
+    vol = {m: 0.1 if i % 2 == 0 else 0.5 for i, m in enumerate(months)}
+    gap = {m: 0.02 + (i % 5) * 0.001 for i, m in enumerate(months)}
+    periods = {"development": ("2020-01", "2021-12"), "test": ("2022-01", "2025-12"),
+               "forward": ("2026-01", "2030-10")}
+    early = ev.calm_report(months, gap, vol, periods)
+    assert early["groups"]["forward"]["calm"]["n"] >= 24
+    assert early["groups"]["prospective"]["calm"]["n"] == 23
+    assert early["status"] == "weak"
+    periods["forward"] = ("2026-01", "2030-12")
+    enough = ev.calm_report(months, gap, vol, periods)
+    assert enough["groups"]["prospective"]["calm"]["n"] == 24
+    assert enough["groups"]["prospective"]["stressed"]["n"] == 24
+    assert enough["status"] == "supported"
