@@ -44,3 +44,6 @@
 .breakdownHead>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:.3rem .7rem}
 .breakdownHead small{color:var(--sub)}
 .listHead{margin:.5rem 0 .15rem;font-size:.8rem;font-weight:600;color:var(--sub)}
+.meaning{display:grid;gap:.3rem;padding:.6rem .75rem;border-inline-start:3px solid var(--portfolio-gold);background:color-mix(in srgb,var(--portfolio-gold) 7%,transparent);border-radius:.4rem}
+.meaning h4{margin:0;font-size:.82rem;font-weight:600}
+.meaning p{margin:0}

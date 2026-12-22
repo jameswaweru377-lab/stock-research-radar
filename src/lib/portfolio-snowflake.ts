@@ -205,3 +205,32 @@ export function applyValueAlternatives(evidence:SnowflakeEvidence):SnowflakeEvid
  }
  return changed?{...rest,issuers,reasons,valueBasis}:rest;
 }
+
+const band=(score:number,levels:readonly [number,string][])=>levels.find(([min])=>score>=min)?.[1]??levels.at(-1)![1];
+const meaningWords:Record<CompanyAxis,{levels:[number,string][];best:string;worst:string}>={
+ value:{levels:[[65,"cheaper than most similar companies"],[35,"priced about in line with similar companies"],[0,"more expensive than most similar companies"]],best:"Best value",worst:"Priciest"},
+ growth:{levels:[[75,"growing fast"],[55,"growing"],[45,"about flat"],[0,"shrinking"]],best:"Fastest growth",worst:"Slowest"},
+ profitability:{levels:[[70,"very profitable and turning profit into cash"],[55,"profitable"],[45,"around break-even"],[0,"losing money or using up cash"]],best:"Most profitable",worst:"Least profitable"},
+ health:{levels:[[70,"strong, with debts well covered"],[50,"adequate"],[0,"stretched, with high debts next to assets or cash"]],best:"Strongest balance sheet",worst:"Weakest"},
+};
+const wholePct=(v:number)=>Math.round(v*100)+"%";
+
+/** What a measure says about this portfolio, in plain words, built only from its own scores and holdings. */
+export function snowflakeMeaning(axis:CompanyAxis|"diversification",reading:AxisReading):string[]{
+ if(reading.score===null||!reading.holdings.length)return [];
+ const lines:string[]=[];
+ if(axis==="diversification"){
+  const [largest]=reading.holdings,spread=1/Math.max(1e-9,1-reading.score/100);
+  lines.push("Your largest company, "+largest.label+", is "+wholePct(largest.weight)+" of your value. Your money is spread about as much as "+Math.max(1,Math.round(spread))+" equal holdings would be.");
+  return lines;
+ }
+ const words=meaningWords[axis],scored=reading.holdings;
+ const subject=axis==="health"?"Your companies’ balance sheets are":"Your companies are";
+ lines.push(subject+" "+band(reading.score,words.levels)+" on average ("+Math.round(reading.score)+"/100).");
+ // Name the extremes among positions big enough to matter, so a tiny holding doesn't headline.
+ const sizable=scored.filter(h=>h.weight>=.02),pool=sizable.length>=2?sizable:scored;
+ const best=pool.reduce((a,b)=>b.score>a.score?b:a),worst=pool.reduce((a,b)=>b.score<a.score?b:a);
+ if(best!==worst)lines.push(words.best+": "+best.label+" ("+Math.round(best.score)+"). "+words.worst+": "+worst.label+" ("+Math.round(worst.score)+").");
+ if(reading.coverage<.995)lines.push(wholePct(1-reading.coverage)+" of your value isn’t in this score, because those companies have no usable figures for it.");
+ return lines;
+}

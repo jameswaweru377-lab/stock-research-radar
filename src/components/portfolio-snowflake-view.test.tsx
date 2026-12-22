@@ -47,7 +47,10 @@ it("shows separate actual scores and evidence coverage, without calling a missin
  expect(html).toContain("Value · 40% covered");
  expect(html).toContain("Unavailable");
  expect(html).not.toContain("How each holding scored");
- expect(html).not.toContain("DEMOA");
+ // Holdings appear only in the plain-language notes; the full per-holding list stays on the evidence tab.
+ expect(html).toContain("What this means for you");
+ expect(html).toContain("Fastest growth: DEMOA (80). Slowest: DEMOB (70).");
+ expect(html).not.toContain("What this means for you</h4><p>Your companies are cheaper");
  expect(html).not.toContain("Value: 100/100");
 });
 
