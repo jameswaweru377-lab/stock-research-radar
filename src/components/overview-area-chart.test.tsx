@@ -22,3 +22,22 @@ describe("stock page chart split markers", () => {
     expect(html).toContain('data-split-tag="reverse"');
   });
 });
+
+describe("compact stock chart information", () => {
+  it("keeps the feed and return explanation in a closed disclosure, not inline above the chart", () => {
+    const source="Alpaca SIP history · IEX live";
+    const caption="1-day return: IEX trade vs. the previous regular close from the same feed.";
+    const html=renderToStaticMarkup(<OverviewAreaChart symbol="SMX" bars={daily} source={source} referenceCaption={caption} previousClose={120} fullHref="/chart/SMX"/>);
+    const disclosure=html.match(/<details\b[^>]*class="radar-overview-chart-info"[^>]*>[\s\S]*?<\/details>/)?.[0];
+    expect(disclosure).toBeDefined();
+    expect(disclosure).not.toMatch(/<details\b[^>]*\bopen(?:=|\s|>)/);
+    expect(disclosure).toContain('aria-label="Chart data information"');
+    expect(disclosure).toContain(source);
+    expect(disclosure).toContain(caption);
+    const visible=html.replace(disclosure!, "");
+    expect(visible).not.toContain(source);
+    expect(visible).not.toContain(caption);
+    expect(visible).toContain("Prev close");
+    expect(visible).toContain("SMX historical area chart");
+  });
+});
