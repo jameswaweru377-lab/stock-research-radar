@@ -4,7 +4,7 @@ import { researchProfiles } from "./data/seed";
 import { approveOrder, createPortfolio, proposeOrder, setKillSwitch, updateMark, writePortfolio } from "./paper-portfolio";
 import {
   backgroundPushAvailability, clearReportNotices, deriveRiskNotices, markNoticesRead, notificationStorageKey, nightlyNoticeToInbox,
-  readNotificationState, recordReportNotice, setNotificationPreference, type InboxNotice,
+  readNotificationState, recordReportNotice, isRecentRead, setNotificationPreference, type InboxNotice,
 } from "./notification-preferences";
 
 const at = "2026-11-28T12:00:00.000Z";
@@ -56,6 +56,22 @@ describe("notification center local opt-in", () => {
     const latest = saved.reportNotices[0].generatedAt;
     expect(markNoticesRead(["report:" + latest, "unsafe<script>"], storage)).toBe(true);
     expect(readNotificationState(storage).readIds).toEqual(["report:" + latest]);
+  });
+
+  it("records the first read time, never extends it, and expires exactly after 24 hours", () => {
+    const storage = memoryStorage();
+    const id = "report:" + at;
+    const read = "2026-11-30T12:00:00.000Z";
+    expect(markNoticesRead([id], storage, read)).toBe(true);
+    expect(markNoticesRead([id], storage, "2026-12-01T09:00:00.000Z")).toBe(true);
+    const state = readNotificationState(storage);
+    expect(state.readAt?.[id]).toBe(read);
+    expect(isRecentRead(state.readAt?.[id], Date.parse(read) + 86_400_000 - 1)).toBe(true);
+    expect(isRecentRead(state.readAt?.[id], Date.parse(read) + 86_400_000)).toBe(false);
+    expect(isRecentRead(undefined, Date.parse(read))).toBe(false);
+    expect(isRecentRead("invalid", Date.parse(read))).toBe(false);
+    expect(clearReportNotices(storage)).toBe(true);
+    expect(readNotificationState(storage).readAt?.[id]).toBeUndefined();
   });
 
   it("rejects duplicate summary IDs in malformed stored history", () => {

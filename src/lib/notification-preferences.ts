@@ -25,7 +25,7 @@ export type InboxNotice = {
   href: "/reports" | "/portfolio" | "/nightly";
 };
 export type StudioReportNotice = { session: string; generatedAt: string; status: "ready" | "partial"; archived: boolean };
-type SavedState = { version: 1; preferences: NotificationPreferences; reportNotices: ReportNotice[]; studioNotices: StudioReportNotice[]; readIds: string[] };
+type SavedState = { version: 1; preferences: NotificationPreferences; reportNotices: ReportNotice[]; studioNotices: StudioReportNotice[]; readIds: string[]; readAt?: Record<string,string> };
 export type NotificationState = SavedState & { status: "ready" | "invalid" | "unavailable" };
 
 const categories: NotificationCategory[] = ["reports", "risk", "nightly"];
@@ -80,7 +80,8 @@ export function readNotificationState(storage?: StorageLike): NotificationState 
     const studioNotices = rawStudioNotices.map(cleanStudioNotice);
     if (studioNotices.some(item => item === null) || new Set(studioNotices.map(item => item?.session)).size !== studioNotices.length) throw new Error("Invalid daily report notices");
     return { status: "ready", version: 1, preferences: { reports, risk, nightly }, reportNotices, studioNotices: studioNotices as StudioReportNotice[],
-      readIds: [...new Set(value.readIds as string[])] };
+      readIds: [...new Set(value.readIds as string[])],
+      readAt: Object.fromEntries((value.readIds as string[]).flatMap(id => record(value.readAt) && validTime(value.readAt[id]) ? [[id, value.readAt[id]]] : [])) };
   } catch { return emptyNotificationState("invalid"); }
 }
 
@@ -89,7 +90,7 @@ function saveState(state: NotificationState, storage?: StorageLike): boolean {
   try {
     const target = storage ?? window.localStorage;
     if (readNotificationState(target).status !== "ready") return false;
-    const value: SavedState = { version: 1, preferences: state.preferences, reportNotices: state.reportNotices, studioNotices: state.studioNotices, readIds: state.readIds };
+    const value: SavedState = { version: 1, preferences: state.preferences, reportNotices: state.reportNotices, studioNotices: state.studioNotices, readIds: state.readIds, readAt: state.readAt };
     target.setItem(notificationStorageKey, JSON.stringify(value));
     if (!storage) window.dispatchEvent(new Event(notificationChangeEvent));
     return true;
@@ -133,15 +134,27 @@ export function studioReportNoticeToInbox(item: StudioReportNotice): InboxNotice
     source: "Public research summary", asOf: item.generatedAt, href: "/reports" };
 }
 
-export function markNoticesRead(ids: readonly string[], storage?: StorageLike): boolean {
+/** A read notice is visible in Older for strictly less than 24 hours. Legacy reads without a timestamp stay read but are not revived. */
+export function isRecentRead(readAt: string | null | undefined, now: number): boolean {
+  if (!readAt) return false;
+  const stamp = Date.parse(readAt);
+  return Number.isFinite(stamp) && stamp <= now && stamp > now - 86_400_000;
+}
+
+export function markNoticesRead(ids: readonly string[], storage?: StorageLike, at = new Date().toISOString()): boolean {
   const state = readNotificationState(storage);
   const readIds = [...new Set([...ids.filter(readId).slice(0, maxReadIds), ...state.readIds])].slice(0, maxReadIds);
-  return saveState({ ...state, readIds }, storage);
+  if (!validTime(at)) return false;
+  const readAt = Object.fromEntries(readIds.flatMap(id => {
+    const timestamp = state.readAt?.[id] ?? (state.readIds.includes(id) ? undefined : at);
+    return timestamp ? [[id, timestamp]] : [];
+  }));
+  return saveState({ ...state, readIds, readAt }, storage);
 }
 
 export function clearReportNotices(storage?: StorageLike) {
   const state = readNotificationState(storage);
-  return saveState({ ...state, reportNotices: [], studioNotices: [], readIds: state.readIds.filter(id => !id.startsWith("report:")) }, storage);
+  return saveState({ ...state, reportNotices: [], studioNotices: [], readIds: state.readIds.filter(id => !id.startsWith("report:")), readAt: Object.fromEntries(Object.entries(state.readAt ?? {}).filter(([id]) => !id.startsWith("report:"))) }, storage);
 }
 
 export function reportNoticeToInbox(item: ReportNotice): InboxNotice {

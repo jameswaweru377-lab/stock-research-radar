@@ -16,6 +16,12 @@ describe("notification request sharing",()=>{
   await Promise.all([reader.read(0),reader.read(1)]);
   expect(fetcher).toHaveBeenCalledTimes(2);
  });
+ it("keeps older and unread requests on the same page isolated",async()=>{
+  const fetcher=vi.fn(async()=>reading(2)),reader=createNotificationReader(fetcher);
+  await Promise.all([reader.read(0),reader.read(0,"older"),reader.read(0,"older")]);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(fetcher).toHaveBeenCalledWith("/api/account/notifications?page=0&view=older",expect.anything());
+ });
  it("starts a fresh read after a mutation and does not let an older response clear it",async()=>{
   const a=deferred(),b=deferred();
   const fetcher=vi.fn().mockReturnValueOnce(a.promise).mockReturnValueOnce(b.promise);
