@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {snowflakeMeaning,applyValueAlternatives,averageSalesGrowth,cashToDebtScore,healthScore,reportedDebt,issuerSnowflake,relativeMultipleScore,type SnowflakeEvidence,type SnowflakeFacts} from "./portfolio-snowflake";
+import {lowScoreHoldings,lowScoreReason,snowflakeMeaning,applyValueAlternatives,averageSalesGrowth,cashToDebtScore,healthScore,reportedDebt,issuerSnowflake,relativeMultipleScore,type SnowflakeEvidence,type SnowflakeFacts} from "./portfolio-snowflake";
 
 const base:SnowflakeFacts={annual:true,balance:true,pe:null,peerPes:[],revenueGrowth:null,netMargin:30,fcfMargin:null,liabilitiesToAssets:null,currentRatio:null,sic:"6021"};
 it("scores banks and other financial filers on net margin alone, and others on both margins",()=>{
@@ -82,5 +82,30 @@ describe("plain-language meaning", () => {
   it("turns diversification into the largest position and an equal-holdings count", () => {
     expect(snowflakeMeaning("diversification", { score: 75, coverage: 1, holdings: [{ label: "SNDK", weight: .17, score: 17 }] }))
       .toEqual(["Your largest company, SNDK, is 17% of your value. Your money is spread about as much as 4 equal holdings would be."]);
+  });
+});
+
+describe("low-score explanations", () => {
+  it("explains a collapse in sales and losses from the real figures", () => {
+    expect(lowScoreReason("growth", 0, { growth: { percent: -34.8, years: 3, from: 9.121e9, to: 2.525e9 } }, "the 12 months to 2026-09-30"))
+      .toBe("Sales were $2.5 billion in the 12 months to 2026-09-30, down from $9.1 billion 3 years earlier: a fall of about 35% a year. A fall of 25% a year or more scores 0.");
+    expect(lowScoreReason("profitability", 0, { profitability: { netMargin: -110.4, fcfMargin: -78 } }, "the 12 months to 2026-09-30"))
+      .toBe("In the 12 months to 2026-09-30 it lost money: the loss was 110% of sales, and free cash flow was −78% of sales. Margins of −25% or worse score 0.");
+    expect(lowScoreReason("value", 19, { value: { basis: "sales", moreExpensiveThan: 13, peers: 16 } }, null))
+      .toBe("On price to sales, it costs more than 13 of the 16 similar companies it’s compared with.");
+    expect(lowScoreReason("health", 28, { health: { liabilitiesToAssets: .9, currentRatio: .8, cashDebt: 20 } }, null))
+      .toBe("Its liabilities are 90% of its assets, and its current assets cover its short-term bills 0.8 times, while its cash covers 20% of its borrowings. Liabilities at 80% of assets or more score 0 on that part.");
+    expect(lowScoreReason("growth", 10, undefined, null)).toBeNull();
+  });
+  it("lists only holdings with a measure under 35, largest first, with the period each used", () => {
+    const evidence = { session: "2026-12-18", generatedAt: "", source: "fixture", fiscalYear: "CY2025", balanceSheet: "CY2025Q4I", fundamentalsFetchedAt: null, issuers: {},
+      scoreInputs: { MRNA: { growth: { percent: -34.8, years: 3, from: 9e9, to: 2.5e9, end: "2026-09-30" } } },
+      twelveMonths: { MRNA: { end: "2026-09-30", axes: ["growth" as const], sourceUrl: "https://www.sec.gov/x" } } } satisfies SnowflakeEvidence;
+    const axis = (holdings: { label: string; weight: number; score: number }[]) => ({ score: 50, coverage: 1, holdings });
+    const out = lowScoreHoldings({ axes: { value: axis([{ label: "NVDA", weight: .2, score: 80 }]), growth: axis([{ label: "MRNA", weight: .05, score: 0 }, { label: "NVDA", weight: .2, score: 100 }]),
+      profitability: axis([]), health: axis([{ label: "ORCL", weight: .1, score: 28 }]) } }, evidence);
+    expect(out.map(h => h.label)).toEqual(["ORCL", "MRNA"]);
+    expect(out[1].items[0].reason).toContain("in the 12 months to 2026-09-30");
+    expect(out[0].items[0].reason).toBeNull();
   });
 });
