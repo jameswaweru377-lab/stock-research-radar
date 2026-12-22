@@ -88,7 +88,7 @@ describe("savedAnnualResult",()=>{
   expect(savedResultKey("value","../../x",symbol)).toBeNull();
   expect(savedResultKey("value","0000000000",symbol)).toBeNull();
   expect(savedResultKey("filing",cik,"sndk/../x")).toBeNull();
-  expect(key).toBe("research/sec-annual-results/v4/value/0002023554-SNDK.json");
+  expect(key).toBe("research/sec-annual-results/v5/value/0002023554-SNDK.json");
  });
 
  it("validates saved growth, profitability and health evidence",()=>{

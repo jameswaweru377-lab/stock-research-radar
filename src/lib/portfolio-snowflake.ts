@@ -23,7 +23,7 @@ export const snowflakeReasonText={
  "positive-earnings-missing":"The saved annual earnings are missing or not positive, so P/E cannot be used.",
  "pe-incompatible":"Radar could not calculate a usable P/E from the saved inputs.",
  "industry-unverified":"No verified industry code for a fair comparison.",
- "peers-insufficient":"Fewer than three same-industry peers have usable P/E ratios.",
+ "peers-insufficient":"Fewer than five same-industry peers have usable P/E ratios.",
  "value-filing-unverified":"Radar could not verify positive earnings per share from the latest annual filing.",
  "value-share-basis-unverified":"Radar could not verify that the annual earnings and closing price use the same share basis.",
  "value-actions-disabled":"The live split-data check is not enabled or configured in Radar.",
@@ -52,8 +52,8 @@ export type SnowflakeReason=keyof typeof snowflakeReasonText;
 export type IssuerEvidence={issuer:string} & Record<CompanyAxis,number|null>;
 export type ValueCandidate={symbol:string;issuer:string;close:number};
 export type ValuePeerChecks={accepted:number;deadline:number;fetchFailed:number;filing:number;basis:number;period:number;price:number;duplicate:number};
-export type SnowflakeEvidence={valuePeerChecks?:Record<string,ValuePeerChecks>;valueCandidates?:Record<string,{focal:ValueCandidate;peers:ValueCandidate[]}>;valueFilings?:Record<string,{latestEnd:string;sourceUrl:string;adjustment?:ValueSplitAdjustment|null;peers:{symbol:string;latestEnd:string;sourceUrl:string;adjustment?:ValueSplitAdjustment|null}[]}>;annualPriority?:string[];session:string;generatedAt:string;source:string;fiscalYear:string|null;balanceSheet:string|null;fundamentalsFetchedAt:string|null;issuers:Record<string,IssuerEvidence>;reasons?:Record<string,Partial<Record<SnowflakeAxis,SnowflakeReason>>>;growthFilings?:Record<string,AnnualFilingGrowth>;profitabilityFilings?:Record<string,AnnualFilingProfitability>;healthFilings?:Record<string,AnnualFilingHealth>;valueAlternatives?:Record<string,{basis:ValueBasis;score:number;peers:number}>;valueBasis?:Record<string,ValueBasis>;growthYears?:Record<string,number>};
-export type SnowflakeFacts={annual:boolean;balance:boolean;pe:number|null;peerPes:readonly number[];revenueGrowth:number|null;netMargin:number|null;fcfMargin:number|null;liabilitiesToAssets:number|null;currentRatio:number|null;sic:string|null};
+export type SnowflakeEvidence={valuePeerChecks?:Record<string,ValuePeerChecks>;valueCandidates?:Record<string,{focal:ValueCandidate;peers:ValueCandidate[]}>;valueFilings?:Record<string,{latestEnd:string;sourceUrl:string;adjustment?:ValueSplitAdjustment|null;peers:{symbol:string;latestEnd:string;sourceUrl:string;adjustment?:ValueSplitAdjustment|null}[]}>;annualPriority?:string[];session:string;generatedAt:string;source:string;fiscalYear:string|null;balanceSheet:string|null;fundamentalsFetchedAt:string|null;issuers:Record<string,IssuerEvidence>;reasons?:Record<string,Partial<Record<SnowflakeAxis,SnowflakeReason>>>;growthFilings?:Record<string,AnnualFilingGrowth>;profitabilityFilings?:Record<string,AnnualFilingProfitability>;healthFilings?:Record<string,AnnualFilingHealth>;valueAlternatives?:Record<string,{basis:ValueBasis;score:number;peers:number}>;valueBasis?:Record<string,ValueBasis>;growthYears?:Record<string,number>;valuePeers?:Record<string,number>;healthCashDebt?:Record<string,boolean>};
+export type SnowflakeFacts={annual:boolean;balance:boolean;pe:number|null;peerPes:readonly number[];revenueGrowth:number|null;netMargin:number|null;fcfMargin:number|null;liabilitiesToAssets:number|null;currentRatio:number|null;cashDebt?:number|null;sic:string|null};
 
 const finite=(n:number|null|undefined):n is number=>typeof n==="number"&&Number.isFinite(n);
 const clamp=(n:number)=>Math.max(0,Math.min(100,n));
@@ -73,22 +73,40 @@ export function averageSalesGrowth(revenues:readonly (number|null|undefined)[]):
 export const reportedGrowthScore=(growth:number|null|undefined)=>finite(growth)?clamp(50+2*growth):null;
 export const netMarginScore=(net:number|null|undefined)=>finite(net)?clamp(50+2*net):null;
 export const profitabilityScore=(net:number|null|undefined,fcf:number|null|undefined)=>finite(net)&&finite(fcf)?(clamp(50+2*net)+clamp(50+2*fcf))/2:null;
-export const healthScore=(liabilitiesToAssets:number|null|undefined,currentRatio:number|null|undefined)=>
- finite(liabilitiesToAssets)&&liabilitiesToAssets>=0&&finite(currentRatio)&&currentRatio>=0?(clamp(100-125*liabilitiesToAssets)+clamp(50*currentRatio))/2:null;
+/** Reported borrowings: total long-term debt (which includes current maturities), or its noncurrent and current parts
+ * when both are reported, plus short-term borrowings where reported. Null when no long-term total is known: an untagged
+ * debt line is unknown, never zero. */
+export function reportedDebt(f:{longTermDebt?:number|null;longTermDebtNoncurrent?:number|null;longTermDebtCurrent?:number|null;shortTermBorrowings?:number|null}){
+ const longTerm=finite(f.longTermDebt)?f.longTermDebt:finite(f.longTermDebtNoncurrent)&&finite(f.longTermDebtCurrent)?f.longTermDebtNoncurrent+f.longTermDebtCurrent:null;
+ if(longTerm===null||longTerm<0)return null;
+ const short=finite(f.shortTermBorrowings)&&f.shortTermBorrowings>0?f.shortTermBorrowings:0;
+ return longTerm+short;
+}
+/** Cash against debt: 100 when cash covers all reported debt (or there is none), falling to 0 with no cash. */
+export const cashToDebtScore=(cash:number|null|undefined,debt:number|null|undefined)=>
+ finite(cash)&&cash>=0&&finite(debt)&&debt>=0?debt===0?100:clamp(100*cash/debt):null;
+/** Debt to assets and short-term liquidity, plus cash against debt where the filer reports both. */
+export const healthScore=(liabilitiesToAssets:number|null|undefined,currentRatio:number|null|undefined,cashDebt?:number|null)=>
+ finite(liabilitiesToAssets)&&liabilitiesToAssets>=0&&finite(currentRatio)&&currentRatio>=0
+  ?finite(cashDebt)?(clamp(100-125*liabilitiesToAssets)+clamp(50*currentRatio)+cashDebt)/3:(clamp(100-125*liabilitiesToAssets)+clamp(50*currentRatio))/2:null;
 const validPe=(n:number|null):n is number=>finite(n)&&n>=1;
 
-/** Percentile against at least three same-industry peers on one positive multiple (lower is cheaper). Ties count half. */
-export function relativeMultipleScore(value:number|null,peers:readonly number[]){
+/** Same-industry companies a Value percentile needs. Five keeps one company from moving a score by a third or more. */
+export const minValuePeers=5;
+/** The annual-filing Value check can verify at most five peers per request (see maxValueFilingPeers), so it needs three. */
+export const minFilingValuePeers=3;
+/** Percentile against same-industry peers on one positive multiple (lower is cheaper). Ties count half. */
+export function relativeMultipleScore(value:number|null,peers:readonly number[],min=minValuePeers){
  const valid=(n:number|null):n is number=>finite(n)&&n>0;
  const usable=peers.filter(valid);
- return valid(value)&&usable.length>=3?100*usable.reduce((s,p)=>s+(p>value?1:p===value?.5:0),0)/usable.length:null;
+ return valid(value)&&usable.length>=min?100*usable.reduce((s,p)=>s+(p>value?1:p===value?.5:0),0)/usable.length:null;
 }
 /** Loss-making companies have no usable P/E: compare price to sales, or price to book value when there are no sales. */
 export type ValueBasis="sales"|"book";
 export const financialSic=(sic:string|null)=>sic!==null&&/^\d{4}$/.test(sic)&&Number(sic)>=6000&&Number(sic)<=6799;
-export function relativePeScore(pe:number|null,peerPes:readonly number[]){
+export function relativePeScore(pe:number|null,peerPes:readonly number[],min=minValuePeers){
  const peers=peerPes.filter(validPe);
- return validPe(pe)&&peers.length>=3?100*peers.reduce((s,p)=>s+(p>pe?1:p===pe?.5:0),0)/peers.length:null;
+ return validPe(pe)&&peers.length>=min?100*peers.reduce((s,p)=>s+(p>pe?1:p===pe?.5:0),0)/peers.length:null;
 }
 
 export function issuerSnowflake(f:SnowflakeFacts):Record<CompanyAxis,number|null>{
@@ -99,7 +117,7 @@ export function issuerSnowflake(f:SnowflakeFacts):Record<CompanyAxis,number|null
   // A lender's operating cash flow mostly moves loans and deposits, so free cash flow says little about its profit: banks,
   // insurers and other financial filers are scored on net margin alone.
   profitability:!f.annual?null:financialSic(f.sic)?netMarginScore(f.netMargin):profitabilityScore(f.netMargin,f.fcfMargin),
-  health:f.balance&&comparableBalance?healthScore(f.liabilitiesToAssets,f.currentRatio):null,
+  health:f.balance&&comparableBalance?healthScore(f.liabilitiesToAssets,f.currentRatio,f.cashDebt):null,
  };
 }
 
@@ -178,7 +196,7 @@ export function applyValueAlternatives(evidence:SnowflakeEvidence):SnowflakeEvid
  for(const [symbol,alternative] of Object.entries(valueAlternatives)){
   const row=Object.hasOwn(issuers,symbol)?issuers[symbol]:undefined;
   if(!row||row.value!==null||reasons[symbol]?.value!=="positive-earnings-missing")continue;
-  if(!finite(alternative.score)||alternative.score<0||alternative.score>100||alternative.peers<3)continue;
+  if(!finite(alternative.score)||alternative.score<0||alternative.score>100||alternative.peers<minValuePeers)continue;
   issuers[symbol]={...row,value:alternative.score};valueBasis[symbol]=alternative.basis;changed=true;
   const remaining={...reasons[symbol]};delete remaining.value;
   if(Object.keys(remaining).length)reasons[symbol]=remaining;else delete reasons[symbol];

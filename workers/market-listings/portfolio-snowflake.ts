@@ -1,7 +1,7 @@
 import {heldBack} from "../../src/lib/market/sec-data-check";
 import {pricedPerShare,screenFundamentals,type SecFundamentalsFile} from "../../src/lib/market/sec-fundamentals";
 import type {SnapshotMeta,SnapshotSymbolRow} from "../../src/lib/market/listing-snapshot";
-import {averageSalesGrowth,companyAxes,issuerSnowflake,maxValueFilingPeers,relativeMultipleScore,type IssuerEvidence,type SnowflakeEvidence,type SnowflakeReason,type ValueBasis} from "../../src/lib/portfolio-snowflake";
+import {averageSalesGrowth,cashToDebtScore,companyAxes,reportedDebt,issuerSnowflake,maxValueFilingPeers,relativeMultipleScore,type IssuerEvidence,type SnowflakeEvidence,type SnowflakeReason,type ValueBasis} from "../../src/lib/portfolio-snowflake";
 
 const day=86_400_000;
 const fresh=(at:number,now:number,maxDays:number)=>Number.isFinite(at)&&now-at>=0&&now-at<=day*maxDays;
@@ -34,7 +34,7 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
  };
  const valueAlternatives:NonNullable<SnowflakeEvidence["valueAlternatives"]>={};
  const valueCandidates:NonNullable<SnowflakeEvidence["valueCandidates"]>={};
- const growthYears:Record<string,number>={};
+ const growthYears:Record<string,number>={},valuePeers:Record<string,number>={},healthCashDebt:Record<string,boolean>={};
  const eligibleClose=(row:SnapshotSymbolRow,allowMissingFrame=false)=>{
   const issuer=issuerId(row),f=data(row);
   if(!issuer||!current||heldBack(current.checks?.[row.symbol])||row.session?.date!==meta.session||!positive(row.session.close))return null;
@@ -58,8 +58,8 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
   const peerPes:number[]=[];
   const focalPe=pe(row);
   if(f&&annual&&sic&&focalPe!==null) for(const [i,candidate] of (byIndustry.get(sic)??[]).entries()){
-   // Leave previously scoreable slices unchanged. Search farther only for thin slices.
-   if(i>=32||(i>=9&&peerPes.length>=3))break;
+   // Every priced same-industry company among the 32 most traded, so one peer moves the percentile less.
+   if(i>=32)break;
    const id=issuerId(candidate),multiple=pe(candidate);
    if(candidate.industry?.sic!==sic||id===null||symbols.has(id)||multiple===null)continue;
    symbols.add(id);peerPes.push(multiple);
@@ -68,10 +68,13 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
   const growth=f?averageSalesGrowth(f.years?.revenue??[f.revenue,f.revenuePrior]):null;
   const facts={annual,balance,pe:focalPe,peerPes,sic,
    revenueGrowth:growth?.percent??null,netMargin:s?.netMargin??null,fcfMargin:s?.fcfMargin??null,
+   cashDebt:balance&&f?cashToDebtScore(f.cash,reportedDebt(f)):null,
    liabilitiesToAssets:typeof liabilities==="number"&&typeof assets==="number"&&assets>0?liabilities/assets:null,currentRatio:s?.currentRatio??null};
   const scores=issuerSnowflake(facts);
   issuers[row.symbol]={issuer,...scores};
   if(scores.growth!==null&&growth)growthYears[row.symbol]=growth.years;
+  if(scores.value!==null)valuePeers[row.symbol]=peerPes.length;
+  if(scores.health!==null)healthCashDebt[row.symbol]=facts.cashDebt!==null;
   const cached=factRow(row.symbol);
   const recordReason:SnowflakeReason|null=!file?"cache-missing":!current?"cache-stale":!cached?"fact-row-missing":
    !cached.cik?"cache-issuer-missing":cached.cik!==issuer?"issuer-mismatch":heldBack(current.checks?.[row.symbol])?"fact-quality-hold":null;
@@ -102,7 +105,7 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
    if(basis&&focal!==null){
     const seen=new Set([issuer]),peers:number[]=[];
     for(const [i,candidate] of (byIndustry.get(sic)??[]).entries()){
-     if(i>=32||(i>=9&&peers.length>=3))break;
+     if(i>=32)break;
      const id=issuerId(candidate),m=candidate.industry?.sic===sic&&id!==null&&!seen.has(id)?multiple(candidate,basis):null;
      if(m===null)continue;
      seen.add(id!);peers.push(m);
@@ -132,5 +135,5 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
   .map(row=>({symbol:row.symbol,volume:row.session!.close*row.session!.volume}))
   .filter(item=>Number.isFinite(item.volume)).sort((a,b)=>b.volume-a.volume||a.symbol.localeCompare(b.symbol)).map(item=>item.symbol);
  const valueBatch=Object.fromEntries(annualPriority.filter(symbol=>Object.hasOwn(valueCandidates,symbol)).slice(0,2).map(symbol=>[symbol,valueCandidates[symbol]]));
- return {...(Object.keys(valueBatch).length?{valueCandidates:valueBatch}:{}),...(Object.keys(valueAlternatives).length?{valueAlternatives}:{}),annualPriority,session:meta.session,generatedAt:meta.generatedAt,source:"Radar cached listings and SEC EDGAR XBRL frames",fiscalYear:annual?current!.fiscalYear:null,balanceSheet:balance?current!.balanceSheet:null,fundamentalsFetchedAt:current?.fetchedAt??null,issuers,reasons,...(Object.keys(growthYears).length?{growthYears}:{})};
+ return {...(Object.keys(valueBatch).length?{valueCandidates:valueBatch}:{}),...(Object.keys(valueAlternatives).length?{valueAlternatives}:{}),annualPriority,session:meta.session,generatedAt:meta.generatedAt,source:"Radar cached listings and SEC EDGAR XBRL frames",fiscalYear:annual?current!.fiscalYear:null,balanceSheet:balance?current!.balanceSheet:null,fundamentalsFetchedAt:current?.fetchedAt??null,issuers,reasons,...(Object.keys(growthYears).length?{growthYears}:{}),...(Object.keys(valuePeers).length?{valuePeers}:{}),...(Object.keys(healthCashDebt).length?{healthCashDebt}:{})};
 }

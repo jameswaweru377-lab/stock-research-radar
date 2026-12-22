@@ -14,6 +14,8 @@ export type SecFundamentals={
  operatingCashFlow:number|null;capex:number|null;dilutedShares:number|null;
  assets:number|null;liabilities:number|null;equity:number|null;
  currentAssets:number|null;currentLiabilities:number|null;
+ /** Year-end cash and reported borrowings (see reportedDebt). Absent in older files. */
+ cash?:number|null;longTermDebt?:number|null;longTermDebtNoncurrent?:number|null;longTermDebtCurrent?:number|null;shortTermBorrowings?:number|null;
  /** Full-year dividends (per share declared or paid, and cash paid). Absent in older files. */
  dividendsPerShare?:number|null;dividendsPaid?:number|null;
  /** Latest calendar quarter from 10-Qs and the same quarter a year earlier. Absent in older files. */
@@ -54,6 +56,8 @@ export function fundamentalYear(now:Date){return new Date(now.valueOf()-105*DAY)
 
 const duration=["Revenues","RevenueFromContractWithCustomerExcludingAssessedTax","NetIncomeLoss","NetCashProvidedByUsedInOperatingActivities","PaymentsToAcquirePropertyPlantAndEquipment"] as const;
 const instant=["Assets","Liabilities","StockholdersEquity","AssetsCurrent","LiabilitiesCurrent"] as const;
+/** Optional year-end cash and borrowings for Health's cash-against-debt part. A missing frame leaves them blank. */
+const debtInstant=["CashAndCashEquivalentsAtCarryingValue","LongTermDebt","LongTermDebtNoncurrent","LongTermDebtCurrent","ShortTermBorrowings"] as const;
 /** Used only where a filer has no main fact: profit including minority interests less the minority share (an accounting identity),
  * the single basic-and-diluted share count companies report when the two are equal, and basic shares for a loss year
  * (in a loss year every potential share is antidilutive, so diluted shares equal basic shares under ASC 260). */
@@ -64,7 +68,7 @@ type QuarterFrames=Partial<Record<QuarterTag,Frame|null>>;
 /** Calendar-year frames for the lifecycle phase. Index 0 is the file's year, 1 the year before, and so on. */
 export type LifecycleFrames={revenue:Record<number,QuarterFrames>;operatingIncome:Record<number,Frame|null>;operatingCashFlow:Record<number,Frame|null>;capex:Record<number,Frame|null>;
  dividends:Record<number,{common:Frame|null;all:Frame|null}>;buybacks:Record<number,Frame|null>;acquisitions:Record<number,Frame|null>};
-export type FundamentalFrames={year:number;lifecycle?:LifecycleFrames;current:Partial<Record<typeof duration[number]|"WeightedAverageNumberOfDilutedSharesOutstanding"|typeof fallbackDuration[number],Frame|null>>;prior:Partial<Record<"Revenues"|"RevenueFromContractWithCustomerExcludingAssessedTax",Frame|null>>;balance:Partial<Record<typeof instant[number],Frame|null>>;
+export type FundamentalFrames={year:number;lifecycle?:LifecycleFrames;current:Partial<Record<typeof duration[number]|"WeightedAverageNumberOfDilutedSharesOutstanding"|typeof fallbackDuration[number],Frame|null>>;prior:Partial<Record<"Revenues"|"RevenueFromContractWithCustomerExcludingAssessedTax",Frame|null>>;balance:Partial<Record<typeof instant[number]|typeof debtInstant[number],Frame|null>>;
  dividends?:Partial<Record<typeof dividendTags[number][0],Frame|null>>;quarter?:{period:string;current:QuarterFrames;prior:QuarterFrames}};
 
 /** Latest calendar quarter whose 10-Qs are mostly filed (due 40 to 45 days after quarter end). */
@@ -95,6 +99,11 @@ export function buildFundamentals(tickers:Record<string,number>,frames:Fundament
   const lossYear=row.netIncome!==null&&row.netIncome<0;
   row.dilutedShares=pick(c.WeightedAverageNumberOfDilutedSharesOutstanding?.get(cik),c.WeightedAverageNumberOfShareOutstandingBasicAndDiluted?.get(cik),
    lossYear?c.WeightedAverageNumberOfSharesOutstandingBasic?.get(cik):undefined);
+  // Only reported values are stored, keeping the weekly file small.
+  for(const [field,tag] of [["cash","CashAndCashEquivalentsAtCarryingValue"],["longTermDebt","LongTermDebt"],["longTermDebtNoncurrent","LongTermDebtNoncurrent"],
+   ["longTermDebtCurrent","LongTermDebtCurrent"],["shortTermBorrowings","ShortTermBorrowings"]] as const){
+   const v=pick(b[tag]?.get(cik));if(v!==null)row[field]=v;
+  }
   const d=frames.dividends,q=frames.quarter;
   if(d){
    row.dividendsPerShare=pick(d.CommonStockDividendsPerShareDeclared?.get(cik),d.CommonStockDividendsPerShareCashPaid?.get(cik));
@@ -215,6 +224,7 @@ export async function fetchSecFundamentals(agent:string,fetcher:typeof fetch,now
  if(!frames.current.NetIncomeLoss||frames.current.NetIncomeLoss.size<MIN_FILERS)throw Error("SEC profit figures download incomplete"+(lastStatus?", HTTP "+lastStatus:""));
  // Optional extras: a missing frame leaves those columns blank, it never fails the file.
  for(const tag of fallbackDuration)frames.current[tag]=await frame(tag,"CY"+year,tag.startsWith("Weighted")?"shares":"USD");
+ for(const tag of debtInstant)frames.balance[tag]=await frame(tag,`CY${year}Q4I`);
  frames.dividends={};
  for(const [tag,unit] of dividendTags)frames.dividends[tag]=await frame(tag,"CY"+year,unit);
  let latest=latestQuarter(now),income=await frame("NetIncomeLoss",quarterPeriod(latest));

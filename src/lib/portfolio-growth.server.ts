@@ -51,7 +51,7 @@ export async function enrichSnowflakeAnnual(evidence:SnowflakeEvidence,symbols:r
   let row=issuers[symbol];
   if(growth.has(symbol)&&g&&growthScore!==null){row={...row,growth:growthScore};growthFilings[symbol]=g;changed=true;}
   if(profitability.has(symbol)&&p&&profit!==null){row={...row,profitability:profit};profitabilityFilings[symbol]=p;changed=true;}
-  const h=result?.health,balance=healthScore(h?.liabilitiesToAssets,h?.currentRatio);
+  const h=result?.health,balance=healthScore(h?.liabilitiesToAssets,h?.currentRatio,h?.cashDebt);
   if(health.has(symbol)&&h&&balance!==null){row={...row,health:balance};healthFilings[symbol]=h;changed=true;}
   issuers[symbol]=row;
  }
