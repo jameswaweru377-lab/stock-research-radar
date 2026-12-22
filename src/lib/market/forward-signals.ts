@@ -19,15 +19,15 @@ export type SignalCell={
 export type SignalBook={returnPolicy:typeof RETURN_POLICY;groups:{name:string;rows:{symbol:string;cells:Record<string,SignalCell>}[]}[];strategies:BacktestStrategy[];horizon:number};
 
 /** Replays the walk-forward rules day by day on the saved prices: signal at the close, buy at the next open, sell 5 days later at the close. `live` is today's unfinished day, used only to fill an entry and mark an open trade. */
-export function signalCells(bars:FBar[],startDate:string,paused:boolean,live?:FBar):Record<string,SignalCell>{
+export function signalCells(bars:FBar[],startDate:string,paused:boolean,live?:FBar,bps=COST_BPS):Record<string,SignalCell>{
  const H=SIGNAL_HORIZON,n=bars.length,f=bars.findIndex(b=>b[0]===startDate);
  const today=live&&live[0]>bars[n-1][0]?live:null,all=today?[...bars,today]:bars;
  const dirs:(Record<string,Dir|null>)[]=[];
- // shortcut: saved bars have no volume, so volume is a constant 1 and the volume rule is off; add volume to the saved bars to upgrade.
+
  for(let i=f;i<n&&f>=0;i++){
-  const window=bars.slice(Math.max(0,i-239),i+1).map(b=>({timestamp:b[0]+"T20:00:00Z",open:b[1],high:b[2],low:b[3],close:b[4],volume:1}));
-  const a=analyzeChart(window,false,false);
-  dirs[i]=Object.fromEntries(SIGNAL_STRATEGIES.map(s=>[s,directionForBacktest(s,a)]));
+  const window=bars.slice(Math.max(0,i-259),i+1).map(b=>({timestamp:b[0]+"T20:00:00Z",open:b[1],high:b[2],low:b[3],close:b[4],volume:b[5]??0}));
+  const a=analyzeChart(window,true,false);
+  dirs[i]=Object.fromEntries(SIGNAL_STRATEGIES.map(s=>[s,s==="Combined confluence"&&window.some(b=>!Number.isFinite(b.volume)||b.volume<=0)?null:directionForBacktest(s,a)]));
  }
  const cells:Record<string,SignalCell>={};
  for(const s of SIGNAL_STRATEGIES){
@@ -39,7 +39,7 @@ export function signalCells(bars:FBar[],startDate:string,paused:boolean,live?:FB
    const e=all[i+1];
    if(!e){cell.waiting=direction;break;}
    const price=i+H<=n-1?all[i+H][4]:all[all.length-1][4];
-   const fill=modelTrade(direction,e[1],price,COST_BPS);
+   const fill=modelTrade(direction,e[1],price,bps);
    if(!fill)break;
    const {entry,netReturnPct:returnPct}=fill;
    if(i+H<=n-1){cell.closed.trades++;if(returnPct>0)cell.closed.wins++;cell.closed.returnPct+=returnPct;i+=H;continue;}

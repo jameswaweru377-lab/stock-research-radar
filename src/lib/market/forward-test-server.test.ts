@@ -4,7 +4,7 @@ import {FORWARD_SYMBOLS,type FBar} from "./forward-test";
 import type {ArchiveBucket} from "../studio/score-archive-r2";
 function bucket(){
  const files=new Map<string,string>();
- const b={head:async(k:string)=>files.has(k)?{}:null,get:async(k:string)=>files.has(k)?{text:async()=>files.get(k)!}:null,put:async(k:string,v:string)=>{files.set(k,v);return {};},list:async()=>({objects:[],truncated:false})} as unknown as ArchiveBucket;
+ const b={head:async(k:string)=>files.has(k)?{}:null,get:async(k:string)=>files.has(k)?{etag:files.get(k),text:async()=>files.get(k)!}:null,put:async(k:string,v:string)=>{files.set(k,v);return {};},list:async()=>({objects:[],truncated:false})} as unknown as ArchiveBucket;
  return {b,files};
 }
 function bars(n:number):FBar[]{const out:FBar[]=[];const d=new Date("2025-01-01T00:00:00Z");let p=100;while(out.length<n){if(d.getUTCDay()%6){out.push([d.toISOString().slice(0,10),p,p*1.01,p*0.99,p*1.001]);p*=1.001;}d.setUTCDate(d.getUTCDate()+1);}return out;}
