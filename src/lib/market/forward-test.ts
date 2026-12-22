@@ -30,7 +30,11 @@ function expectedDays(state:ForwardState){
  const first=firstSessionOpeningAfter(new Date(state.launchedAt));
  return first?researchSessions(first,state.through??state.startDate):[];
 }
-export function staleSymbols(state:ForwardState):Set<string>{
+export function staleSymbols(state:ForwardState|Pick<ForwardState,"bars"|"paused">):Set<string>{
+ if(!("launchedAt" in state)||!state.journal){
+  const latest=Object.values(state.bars).map(b=>b.at(-1)![0]).sort().at(-1)!;
+  return new Set(Object.keys(state.bars).filter(s=>!state.paused[s]&&state.bars[s].at(-1)![0]<latest));
+ }
  const expected=expectedDays(state);
  return new Set(Object.keys(state.bars).filter(s=>{
   const actual=state.bars[s].slice(WARMUP_BARS);
@@ -95,7 +99,7 @@ export function buildReport(state:ForwardState){
  const expected=expectedDays(state);
  const observed=new Map(FORWARD_SYMBOLS.map(s=>[s,new Set(state.bars[s].slice(WARMUP_BARS).map(b=>b[0]))]));
  const coverage=expected.map(date=>({date,observed:FORWARD_SYMBOLS.filter(s=>observed.get(s)?.has(date)).length,eligible:FORWARD_SYMBOLS.length}));
- const complete=Object.keys(curves).length===FORWARD_SYMBOLS.length;
+ const complete=Object.keys(curves).length===FORWARD_SYMBOLS.length&&coverage.every(d=>d.observed===d.eligible);
  const dates=complete?[state.startDate,...expected]:[];
  const curve={dates,hold:[] as number[],grok:[] as number[],gemini:[] as number[]};
  for(const k of ["hold","grok","gemini"] as const){
