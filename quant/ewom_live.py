@@ -59,6 +59,17 @@ def score_metadata(scores):
                    for i, s in enumerate(order, 1)}
 
 
+def unique_issuers(rows):
+    selected, ambiguous = {}, set()
+    for row in rows:
+        symbol = row["symbol"]
+        if not row.get("cik") or (symbol in selected and selected[symbol]["cik"] != row["cik"]):
+            ambiguous.add(symbol)
+        else:
+            selected[symbol] = row
+    return {k: v for k, v in selected.items() if k not in ambiguous}, sorted(ambiguous)
+
+
 def known_industry(industry):
     """A missing industry never consumes a slot in the live top selection."""
     return (industry.strip() or None) if isinstance(industry, str) else None
@@ -198,10 +209,8 @@ def main():
         for cik, out in pool.imap_unordered(p4._company, jobs, chunksize=8):
             if out:
                 fundamentals[cik] = out
-    by_symbol = {}
-    for r in priced:
-        if r["symbol"] not in by_symbol or (r["last_report"] or "") > (by_symbol[r["symbol"]]["last_report"] or ""):
-            by_symbol[r["symbol"]] = r
+    # Do not break identity ties with today's most recent filing.
+    by_symbol, ambiguous = unique_issuers(priced)
 
     results, previous_top = {}, None
     for mm in months:
@@ -252,7 +261,7 @@ def main():
               "shareBasis": split_basis.VERSION, "staleExcluded": coverage["stale"],
               "test": {"preregistration": "docs/EWOM_V2_INVESTABLE_RANK_PREREGISTRATION.md", "holdout": "2022-2025: top 20 +1.3%/month vs the average stock (t 3.2); IC +0.024 (t 2.65)"},
               "signalLabels": SIGNAL_LABELS, "forward": forward_check(results),
-              "coverage": {**coverage, "linked": len(linked), "priced": len(priced), "with_fundamentals": len(fundamentals), "price_requests": req_a + req_r},
+              "coverage": {**coverage, "ambiguous_issuer": ambiguous, "linked": len(linked), "priced": len(priced), "with_fundamentals": len(fundamentals), "price_requests": req_a + req_r},
               "minutes": round((time.time() - started) / 60, 1), "previousTop": previous_top,
               "order": order, "selectedTop": selected_top, "scoreOrder": score_order,
               "evidenceVersion": "asof-v3", "rules": {"min_cap": v3.MIN_CAP, "per_industry": v3.PER_INDUSTRY, "average_months": guard.AVG_MONTHS,
@@ -266,7 +275,7 @@ def main():
             known = filings_from_submissions(cik, read_submission(cik, subs), subs)
             filings[cik] = ewom_inputs.filings_in_use(fact_rows(cik, read_company_facts(facts, cik), known), known, day)
     _, report["inputsSha256"] = ewom_inputs.write(args.out, {
-        "schema": 1, "asof": day, "code": commit, "rules": report["rules"], "shareBasis": report["shareBasis"],
+        "schema": 1, "evidenceVersion": report["evidenceVersion"], "asof": day, "code": commit, "rules": report["rules"], "shareBasis": report["shareBasis"],
         "prices": {"provider": "Alpaca", "feed": "sip", "adjustments": ["all", "raw"], "retrievedFrom": prices_from,
                    "retrievedTo": prices_to, "shareClass": "not verified",
                    "monthly": {s: {"cik": used[s], "all": adj.get(s), "raw": raw.get(s)} for s in sorted(used)}},
@@ -280,7 +289,7 @@ def main():
         try:
             commit_sha = verified_commit(os.environ.get("GITHUB_SHA"))
             evidence = json.loads(args.capture_identities.read_text()) if args.capture_identities else None
-            capture = make_capture(report, scores, by_symbol, adj, implementation_commit=commit_sha,
+            capture = make_capture(report, scores, by_symbol, adj, raw_marks=raw, implementation_commit=commit_sha,
                                    run_id=os.environ.get("GITHUB_RUN_ID", ""), run_attempt=os.environ.get("GITHUB_RUN_ATTEMPT", ""),
                                    captured_at=datetime.now(timezone.utc), price_end=p3.PRICE_END, identity_evidence=evidence)
             print("EWOM_CAPTURE_FILE " + str(write_capture(args.out, capture)))

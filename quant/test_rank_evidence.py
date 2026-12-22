@@ -41,3 +41,11 @@ def test_fallback_cohort():
     cohorts = ranks.rank_cohorts(rows)
     assert cohorts["0"]["growth"] == {"scope": "market", "n": 9, "fallback": True}
     assert cohorts["4"]["growth"] == {"scope": "industry", "n": 5, "fallback": False}
+
+
+def test_ambiguous_current_ticker_is_withheld():
+    from quant.ewom_live import unique_issuers
+    rows = [{"symbol": "A", "cik": "1"}, {"symbol": "A", "cik": "2"}, {"symbol": "B", "cik": "3"}]
+    for order in (rows, reversed(rows)):
+        result, conflicts = unique_issuers(order)
+        assert list(result) == ["B"] and conflicts == ["A"]
