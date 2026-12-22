@@ -231,6 +231,6 @@ export function snowflakeMeaning(axis:CompanyAxis|"diversification",reading:Axis
  const sizable=scored.filter(h=>h.weight>=.02),pool=sizable.length>=2?sizable:scored;
  const best=pool.reduce((a,b)=>b.score>a.score?b:a),worst=pool.reduce((a,b)=>b.score<a.score?b:a);
  if(best!==worst)lines.push(words.best+": "+best.label+" ("+Math.round(best.score)+"). "+words.worst+": "+worst.label+" ("+Math.round(worst.score)+").");
- if(reading.coverage<.995)lines.push(wholePct(1-reading.coverage)+" of your value isn’t in this score, because those companies have no usable figures for it.");
+ if(reading.coverage<.995)lines.push(wholePct(1-reading.coverage)+" of your value isn’t in this score, because those companies couldn’t be scored on it (see Holdings & evidence for why).");
  return lines;
 }

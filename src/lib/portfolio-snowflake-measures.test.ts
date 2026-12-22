@@ -73,7 +73,7 @@ describe("plain-language meaning", () => {
     expect(snowflakeMeaning("value", reading)).toEqual([
       "Your companies are priced about in line with similar companies on average (50/100).",
       "Best value: NVDA (85). Priciest: PLTR (10).",
-      "27% of your value isn’t in this score, because those companies have no usable figures for it.",
+      "27% of your value isn’t in this score, because those companies couldn’t be scored on it (see Holdings & evidence for why).",
     ]);
     expect(snowflakeMeaning("health", { ...reading, score: 30, coverage: 1 })[0])
       .toBe("Your companies’ balance sheets are stretched, with high debts next to assets or cash on average (30/100).");
