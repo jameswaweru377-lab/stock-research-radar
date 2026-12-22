@@ -70,7 +70,7 @@ export function groupWatchHeat(stocks: readonly HeatStock[]) {
   }).sort((a,b)=>b.weight-a.weight||a.kind.localeCompare(b.kind));
 }
 
-function WatchHeatInfo(){
+function WatchHeatInfo({leaders=false}:{leaders?:boolean}){
   const id=useId();
   const [hovered,setHovered]=useState(false),[focused,setFocused]=useState(false),[pinned,setPinned]=useState(false);
   const open=hovered||focused||pinned;
@@ -78,20 +78,21 @@ function WatchHeatInfo(){
   return <span className={map.info} onPointerEnter={event=>{if(event.pointerType==="mouse")setHovered(true);}} onPointerLeave={()=>setHovered(false)}>
     <button type="button" className={map.infoButton} aria-label="About the watchlist heatmap" aria-expanded={open} aria-controls={id} aria-describedby={id}
       onFocus={event=>setFocused(event.currentTarget.matches(":focus-visible"))} onBlur={()=>{setFocused(false);setPinned(false);}} onClick={()=>setPinned(value=>!value)} onKeyDown={event=>{if(event.key==="Escape")dismiss();}}>i</button>
-    <span id={id} role="tooltip" className={map.infoPanel} hidden={!open}>Only your saved stocks, grouped by business. Bigger tiles mean larger absolute moves (scaled for readability), not market value. Green = gain, red = loss, grey = flat or unavailable (—). Group percentages are equal-weight averages of priced saved stocks only, not sector index returns. Counts show coverage. Hover or focus a tile for its price evidence. Pick one to open its stock page.</span>
+    <span id={id} role="tooltip" className={map.infoPanel} hidden={!open}>{leaders?"Up to six biggest gains and six biggest losses from your saved stocks, grouped by business.":"Only your saved stocks, grouped by business."} Bigger tiles mean larger absolute moves (scaled for readability), not market value. Green = gain, red = loss, grey = flat or unavailable (—). Group percentages are equal-weight averages of displayed priced saved stocks only, not sector index returns. Counts show coverage. Hover or focus a tile for its price evidence. Pick one to open its stock page.</span>
   </span>;
 }
 
 /** One nested treemap for the watchlist, using existing approved session moves only. */
-export function GroupedWatchHeat({stocks}: {stocks:HeatStock[]}) {
+export function GroupedWatchHeat({stocks,scope="all"}: {stocks:HeatStock[];scope?:"all"|"leaders"}) {
   const groups=groupWatchHeat(stocks);
   if(!groups.length)return <p className="d-note">No saved stocks to display.</p>;
   const count=groups.reduce((sum,group)=>sum+group.stocks.length,0);
   const weights=groups.map(group=>group.weight),W=1344,H=Math.max(520, count*18),w=358,h=Math.max(520,count*65);
   const wide=treemap(weights,{x:0,y:0,w:W,h:H}),tall=treemap(weights,{x:0,y:0,w,h});
-  const summary=(group:typeof groups[number])=>`${businessKinds[group.kind]} · ${pct(group.change)} equal-weight average of saved stocks with usable moves · ${group.priced}/${group.stocks.length} prices`;
+  const summary=(group:typeof groups[number])=>`${businessKinds[group.kind]} · ${pct(group.change)} equal-weight average of displayed saved stocks with usable moves · ${group.priced}/${group.stocks.length} prices`;
   return <section className="d-col" aria-label="Watchlist performance heatmap">
-    <div className={map.heading}><h2 className="d-h2">Watchlist heatmap</h2><WatchHeatInfo/></div>
+    <div className={map.heading}><h2 className="d-h2">Watchlist heatmap</h2><WatchHeatInfo leaders={scope==="leaders"}/></div>
+    {scope==="leaders"&&<p className="d-note">Up to six biggest gains and six biggest losses · {count} displayed</p>}
     <div className={`${map.map} ${styles.groupedMap}`} style={{"--group-h":H+"px","--group-ph":h+"px"} as React.CSSProperties} role="group" aria-label="Saved stocks grouped by business">
       {groups.map((group,i)=>{
         const desktop=sectorBody(wide[i]),phone=sectorBody(tall[i]);
