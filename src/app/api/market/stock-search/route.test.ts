@@ -5,6 +5,7 @@ import {privateEnabled} from "@/lib/private-session";
 import {readListingPage} from "@/lib/market/listing-snapshot.server";
 import {GET} from "./route";
 const url="https://radar.test/api/market/stock-search";
+const meta={version:1 as const,session:"2026-12-21",generatedAt:"2026-12-21T23:00:00Z",total:100,covered:100,requests:0,source:"Fixture",benchmarkReturn:null,financialAvailable:false,exchanges:["NYSE"],page:1,pages:1};
 beforeEach(()=>{vi.resetAllMocks();vi.mocked(privateEnabled).mockReturnValue(true);});
 it("validates input and private mode before listing lookup",async()=>{
  for(const query of ["","?q=","?q=A&q=B","?q=!!","?q=A&extra=1"]){
@@ -15,7 +16,7 @@ it("validates input and private mode before listing lookup",async()=>{
  expect(readListingPage).not.toHaveBeenCalled();
 });
 it("searches cached listings, returns only name, ticker, exchange and safe exact match",async()=>{
- vi.mocked(readListingPage).mockResolvedValue({session:"2026-12-21",matches:1,rows:[{symbol:"F",name:"Ford Motor Co.",exchange:"NYSE",marketCap:100}]} as Awaited<ReturnType<typeof readListingPage>>);
+ vi.mocked(readListingPage).mockResolvedValue({...meta,matches:1,rows:[{symbol:"F",name:"Ford Motor Co.",exchange:"NYSE",marketCap:100}]});
  const r=await GET(new Request(url+"?q=f"));
  expect(r.status).toBe(200);
  expect(r.headers.get("cache-control")).toContain("no-store");
@@ -23,7 +24,7 @@ it("searches cached listings, returns only name, ticker, exchange and safe exact
  expect(readListingPage).toHaveBeenCalledTimes(1);
 });
 it("distinguishes unavailable listing snapshot from no match",async()=>{
- vi.mocked(readListingPage).mockResolvedValueOnce(null).mockResolvedValueOnce({session:"2026-12-21",matches:0,rows:[]} as Awaited<ReturnType<typeof readListingPage>>);
+ vi.mocked(readListingPage).mockResolvedValueOnce(null).mockResolvedValueOnce({...meta,matches:0,rows:[]});
  expect((await GET(new Request(url+"?q=missing"))).status).toBe(503);
  expect(await (await GET(new Request(url+"?q=missing"))).json()).toMatchObject({status:"ok",results:[],directSymbol:null});
 });
