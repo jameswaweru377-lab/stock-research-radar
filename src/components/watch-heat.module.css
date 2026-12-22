@@ -14,3 +14,11 @@
 .wrap.wrap .slide { transition:left .3s ease, top .3s ease, width .3s ease, height .3s ease; }
 .on .news { display:block; }
 @media (max-width:700px) { .wrap.wrap { height:var(--wph); } }
+
+/* A single map contains separately framed business groups. Inner WatchHeat
+   tiles keep the existing price detail, news expansion and sparklines. */
+.groupedMap.groupedMap {height:var(--group-h);border-radius:24px;}
+.groupBody .wrap.wrap {height:100%;border-radius:0;}
+.groupBody .mid {margin:auto;gap:2px;}
+.groupBody .move {padding:1px 5px;}
+@media(max-width:700px){.groupedMap.groupedMap{height:var(--group-ph);}.groupBody .wrap.wrap{height:100%;}}

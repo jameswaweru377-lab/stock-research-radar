@@ -12,7 +12,7 @@ import { CompanyLogo } from "./company-logo";
 import { useCurrency } from "./currency";
 import { groupWatchMoves, watchCoverageNote, watchMoveWithClose, watchMoveWindow, type MoveQuote } from "@/lib/watch-move-coverage";
 import { WatchResearchNotes } from "./watch-research-notes";
-import { WatchHeat, heatScale } from "./watch-heat";
+import { GroupedWatchHeat } from "./watch-heat";
 import { useCloses } from "./use-closes";
 import { useDisplayQuoteReading } from "./use-display-quotes";
 import { useSessionQuoteReading } from "./use-session-quotes";
@@ -73,10 +73,9 @@ export function WatchlistPanel({ stocks, researchSymbol }: { stocks: StockSummar
   });
   const urgent = rows.filter(row => row.reason), calm = rows.filter(row => !row.reason), count = urgent.length;
   const heatStocks = [...urgent, ...calm].map(({ symbol, reason, quote }) => ({ symbol, name: name(symbol), group: group(symbol), quote, closes: closes[symbol], reason, label: reason?.startsWith("Reached") ? "Price alert" : reason?.startsWith("New SEC") ? "SEC filing" : newsLine(tags[symbol]) ? "News" : null, news: newsLine(tags[symbol]) ? { headline: newsLine(tags[symbol])!, at: tags[symbol]?.at ?? null } : undefined }));
-  const {gained:gainedSide,lost:lostSide,unchanged,unavailable,gainShare}=groupWatchMoves(heatStocks,now);
+  const {unavailable}=groupWatchMoves(heatStocks,now);
   const coverage=watchCoverageNote(symbols.length-unavailable.length,symbols.length);
   const sessionLabel = moveWindow.date ? `${moveWindow.regular ? "Regular U.S. session" : "Last completed U.S. session"} · ${moveWindow.date}` : "U.S. session unavailable";
-  const moveScale = heatScale([...gainedSide, ...lostSide].map(stock => stock.quote?.changePercent));
   if (!symbols.length && status==="loading") return <p className="watch-empty" role="status">Loading your saved stocks…</p>;
   if (status==="unavailable") return <p className="watch-empty" role="status">Watchlist unavailable. Try again shortly.</p>;
   if (!symbols.length) return <div className="d-stack"><header className="d-col"><h1 className="d-h1">Save the stocks you care about</h1><p className="d-lede">They will show here, with anything new at the top.</p></header>
@@ -87,10 +86,8 @@ export function WatchlistPanel({ stocks, researchSymbol }: { stocks: StockSummar
         <div className="d-col" style={{ gap: 10 }}><h1 className="d-h1">{count === 0 ? "Your saved stocks" : `${words[count] ?? count} of your stocks ${count === 1 ? "needs" : "need"} a look`}</h1><p className="d-lede">{sessionLabel}. {coverage}</p></div>
         <Link href="/screener" className="d-btn">+ Add a stock</Link>
       </header>
-      <div className="d-col" style={{ gap: 20 }}>{([["Gained", gainedSide, gainShare], ["Lost", lostSide, 1 - gainShare]] as const).filter(([, list]) => list.length).map(([title, list, part]) => <div key={title} className="d-col" style={{ gap: 10 }}>
-        <h2 className="d-h2">{title}</h2><WatchHeat bySize share={lostSide.length && gainedSide.length ? part : 1} ariaLabel={"Saved stocks that " + title.toLowerCase()} stocks={list} scale={moveScale}/></div>)}</div>
+      <GroupedWatchHeat stocks={heatStocks}/>
     </div>
-    {([["Unchanged",unchanged],["Price change unavailable",unavailable]] as const).filter(([,list])=>list.length).map(([title,list])=><section key={title} className="d-col" aria-label={title}><h2 className="d-h2">{title}</h2><div className="d-row" style={{flexWrap:"wrap",gap:10}}>{list.map(stock=><Link className="d-link" key={stock.symbol} href={"/stocks/"+encodeURIComponent(stock.symbol)}>{stock.symbol}</Link>)}</div></section>)}
     <WatchResearchNotes key={researchSymbol??"notes"} symbols={symbols} initialSymbol={researchSymbol}/>
     <div className="watch-lower"><Alerts alerts={alerts} quotes={quotes} names={symbol => { const full = name(symbol); return full ? shortCompanyName(full) : symbol; }}/><Spread symbols={symbols} group={group}/></div>
   </div>;
