@@ -74,7 +74,7 @@ it("keeps the chart focused on the selected measure and leaves detailed evidence
  view.axis="growth";
  const html=renderToStaticMarkup(<PortfolioSnowflake snapshot={snapshot}/>);
  expect(html).toMatch(/>Snowflake<\/button>.*>Breakdown<\/button>.*>Holdings &amp; evidence<\/button>/);
- expect(html).toContain("Average yearly change in reported annual sales");
+ expect(html).toContain("Average yearly change in reported sales");
  expect(html).not.toContain("How each holding scored");
  expect(html).not.toContain("Annual filings used for growth");
  expect(html).not.toContain("Data and limits");

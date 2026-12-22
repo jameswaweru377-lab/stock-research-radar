@@ -4,6 +4,7 @@ import {lastCompletedSipSession} from "@/lib/studio/market-session";
 import {enrichSnowflakeValue} from "@/lib/portfolio-value.server";
 import {enrichSnowflakeAnnual} from "@/lib/portfolio-growth.server";
 import {portfolioRequest,portfolioReply} from "@/lib/portfolio-request.server";
+import {applySnowflakeTwelveMonths,loadSnowflakeTwelveMonths} from "@/lib/portfolio-twelve-months.server";
 
 export const dynamic="force-dynamic";
 
@@ -13,7 +14,7 @@ export async function POST(request:Request){
   if(input instanceof Response)return input;
   const evidence=await readPortfolioSnowflake(input);
   if(!evidence||evidence.session!==lastCompletedSipSession(new Date()))return portfolioReply({status:"unavailable"},503);
-  const [annual,value]=await Promise.all([enrichSnowflakeAnnual(evidence,input),enrichSnowflakeValue(evidence)]);
+  const [annual,value,twelve]=await Promise.all([enrichSnowflakeAnnual(evidence,input),enrichSnowflakeValue(evidence),loadSnowflakeTwelveMonths(evidence)]);
   const {annualPriority:_,valueCandidates:__,...result}=annual;void _;void __;
   const reasons={...result.reasons};
   for(const symbol of Object.keys(evidence.valueCandidates??{})){
@@ -28,6 +29,6 @@ export async function POST(request:Request){
    (result.valueFilings??={})[symbol]=filing;
   }
   if(value.valuePeerChecks)result.valuePeerChecks=value.valuePeerChecks;
-  return portfolioReply({status:"ok",evidence:applyValueAlternatives(result)});
+  return portfolioReply({status:"ok",evidence:applyValueAlternatives(applySnowflakeTwelveMonths(result,twelve))});
  }catch{return portfolioReply({status:"unavailable"},503);}
 }
