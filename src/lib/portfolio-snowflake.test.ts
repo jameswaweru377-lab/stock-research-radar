@@ -4,7 +4,7 @@ import {formatHoldingShares} from "./portfolio-visuals";
 
 const position=(label:string,valueCents:number|null,account="Demo")=>({label,account,shares:"1",valueCents});
 const issuer=(id:string,value:number):IssuerEvidence=>({issuer:id,value,growth:value,profitability:value,health:value});
-const facts:SnowflakeFacts={annual:true,balance:true,pe:20,peerPes:[10,20,30],revenueGrowth:10,netMargin:5,fcfMargin:10,liabilitiesToAssets:.4,currentRatio:2,sic:"3572"};
+const facts:SnowflakeFacts={annual:true,balance:true,pe:20,peerPes:[10,15,20,25,30],revenueGrowth:10,netMargin:5,fcfMargin:10,liabilitiesToAssets:.4,currentRatio:2,sic:"3572"};
 
 describe("portfolio Snowflake",()=>{
  it("weights only scored positions and shows what is not covered",()=>{
@@ -23,7 +23,7 @@ describe("portfolio Snowflake",()=>{
  });
  it("requires valid same-industry peer multiples, and does not score financial balance sheets",()=>{
   expect(issuerSnowflake(facts)).toEqual({value:50,growth:70,profitability:65,health:75});
-  expect(issuerSnowflake({...facts,peerPes:[0,20,40],sic:"6022"})).toMatchObject({value:null,health:null});
+  expect(issuerSnowflake({...facts,peerPes:[0,20,40,50,60],sic:"6022"})).toMatchObject({value:null,health:null});
   expect(issuerSnowflake({...facts,annual:false,balance:false})).toEqual({value:null,growth:null,profitability:null,health:null});
  });
  it("rounds display only and gives small nonzero positions a visible indication",()=>{
