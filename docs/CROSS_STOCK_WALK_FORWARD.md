@@ -5,20 +5,20 @@ The Strategy Lab includes an owner-authenticated cross-stock research panel. It 
 ## Evaluation design
 
 - Five years of daily history are requested, with pagination bounded to four provider pages.
-- The newest bar is excluded because it may be incomplete.
+- The IEX panel filters by completed exchange sessions at request start. Undated test arrays drop the newest bar.
 - Each symbol needs at least 250 ordered, valid completed OHLCV bars. All symbols are then aligned to their common overlapping date range, and any symbol with fewer than 250 bars in that shared window is excluded.
 - The first 50% of the shared overlapping history warms the indicators. No model parameters are fitted to this period.
 - The next five chronological, non-overlapping 10% blocks are evaluated as forward test folds.
 - Strategy definitions and thresholds are fixed before all folds. There is no optimization against the test folds.
-- A signal is evaluated at the completed daily close, entered at the next daily open and exited at the close after 5, 15 or 30 observed trading bars.
+- A signal is evaluated at the completed daily close, entered at the next daily open and exited at the close after 5, 15 or 30 consecutive exchange sessions.
 - Each holding period uses every signal whose exit fits inside its own fold, so a period's result does not change with which other periods are tested. Before 21 Dec 2026 the longest period cut the last signals of the shorter ones; 5- and 15-day figures shown before then can differ.
 - A new position for the same symbol and strategy is not opened until the prior holding period exits.
 - The default execution-friction assumption is 6 basis points per side, applied adversely to both entry and exit.
-- Matched buy-and-hold results use the same entry/exit dates and the same friction assumption.
+- Matched long results use the same entry/exit dates and the same friction assumption.
 
 ## Report interpretation
 
-The summary reports trade count, win rate, average net return per trade (expectancy), profit factor, positive test-fold count, positive-symbol count, matched buy-and-hold average, and the worst single-symbol drawdown. The summary's compounded return is the equal-weight average of each active symbol's compounded trade return, not a simulated portfolio equity curve. Per-symbol rows expose each symbol's own sample and return.
+The summary reports trade count, win rate, average net return per trade (expectancy), profit factor, positive test-fold count, positive-symbol count, matched long average, and the worst single-symbol drawdown. The summary's compounded return is the equal-weight average of each active symbol's compounded trade return, not a simulated portfolio equity curve. Per-symbol rows expose each symbol's own sample and return.
 
 A strategy is marked low-sample when it has fewer than 100 test trades or fewer than 10 symbols with trades. Low-sample output is descriptive and must not be presented as a validated edge.
 

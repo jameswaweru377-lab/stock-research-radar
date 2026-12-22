@@ -42,3 +42,7 @@ describe("cash-constrained portfolio simulation", () => {
   expect(report.equityCurve.reduce((sum,point)=>sum+point.pnl,0)).toBe(20);
  });
 });
+it("flags a carried internal mark so a missing session cannot publish a flat day",()=>{
+ const data=new Map([["AAA",[bar(first),bar(third)]],["BBB",[bar(first),bar(second),bar(third)]]]);
+ expect(simulateStrategyPortfolio(data,[signal("AAA")],first.slice(0,10),settings).missingMarks).toEqual(["AAA 2026-10-02"]);
+});

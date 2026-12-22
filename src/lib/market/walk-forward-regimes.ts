@@ -17,8 +17,8 @@ export type SignalRegimes = {
 };
 
 /** The newest proxy candle is excluded under the same policy as the tested symbols. */
-export function historicalProxyRegimes(bars: ChartBar[]): Map<string, SignalRegimes> {
-  const complete = bars.slice(0, -1).map(bar => ({
+export function historicalProxyRegimes(bars: ChartBar[], alreadyClosed=false): Map<string, SignalRegimes> {
+  const complete = (alreadyClosed?bars:bars.slice(0, -1)).map(bar => ({
     date: bar.timestamp.slice(0, 10),
     open: bar.open,
     high: bar.high,

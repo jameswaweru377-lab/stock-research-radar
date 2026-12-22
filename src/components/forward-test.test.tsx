@@ -37,7 +37,7 @@ import {SignalCard} from "./forward-test";
 it("lists signal strategies by steady and volatile stocks with green and red results",()=>{
  const none={waiting:null,open:null,closed:{trades:0,wins:0,returnPct:0}};
  const cells={a:{...none,open:{direction:"long" as const,entryDate:"2026-12-18",entry:100,last:104,returnPct:4}},b:{...none,open:{direction:"short" as const,entryDate:"2026-12-18",entry:100,last:103,returnPct:-3}},c:{...none,waiting:"long" as const},d:{...none,closed:{trades:2,wins:1,returnPct:1.5}}};
- const html=renderToStaticMarkup(<SignalCard live={false} book={{horizon:5,strategies:["a","b","c","d"] as never,groups:[{name:"Steady stocks",rows:[{symbol:"MSFT",cells}]},{name:"Volatile stocks",rows:[]}]}}/>);
+ const html=renderToStaticMarkup(<SignalCard live={false} book={{returnPolicy:"entry-notional-v2",horizon:5,strategies:["a","b","c","d"] as never,groups:[{name:"Steady stocks",rows:[{symbol:"MSFT",cells}]},{name:"Volatile stocks",rows:[]}]}}/>);
  expect(html).toContain("Steady stocks");expect(html).toContain("Volatile stocks");
  expect(html).toContain("d-up");expect(html).toContain("Bought +4.00%");
  expect(html).toContain("d-down");expect(html).toContain("Sold short −3.00%");

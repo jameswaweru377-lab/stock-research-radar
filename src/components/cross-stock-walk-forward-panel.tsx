@@ -35,7 +35,8 @@ export function CrossStockWalkForwardPanel({symbols:start=DEFAULT_SYMBOLS}:{symb
    const response=await fetch("/api/market/cross-stock-history",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbols})});
    const payload=await response.json();
    if(!response.ok||payload.status!=="ok")throw new Error(typeof payload.reason==="string"?payload.reason:"Historical market data could not be loaded.");
-   const next=runCrossStockWalkForward(payload.barsBySymbol,{marketProxy:payload.marketProxy,portfolio:{...portfolio,sectors}});
+   if(!payload.asOf||payload.source!=="Alpaca IEX"||payload.adjustment!=="split")throw new Error("Unverified daily feed or retrieval date.");
+   const next=runCrossStockWalkForward(payload.barsBySymbol,{asOf:payload.asOf,source:payload.source,adjustment:payload.adjustment,marketProxy:payload.marketProxy,portfolio:{...portfolio,sectors}});
    setReport(next);setAsOf(typeof payload.asOf==="string"?payload.asOf:null);
    if(payload.bounded)setError("The provider pagination limit was reached. Some symbols may have incomplete five-year histories. Repeat with a smaller ticker set for complete coverage.");
   }catch(e){setError(e instanceof Error?e.message:"Cross-stock validation failed.");}
@@ -84,6 +85,7 @@ export function CrossStockWalkForwardPanel({symbols:start=DEFAULT_SYMBOLS}:{symb
      <td className="py-3 tabular-nums">{pct(metric.matchedBuyHoldAveragePct)}</td>
     </tr>)}</tbody>
    </table></div>
+   <p className="muted text-xs">{metrics[0]?.opportunities} complete symbol windows · {metrics[0]?.skippedGaps} skipped for missing sessions. {metrics.some(m=>!m.portfolio)?"Portfolio unavailable for incomplete marks or insufficient windows.":""} Daily bars cannot establish borrow or intraday execution order.</p>
    <StrategyPortfolioResults metrics={metrics}/>
    {metrics.some(metric=>metric.regimeBreakdown)&&<details className="rounded-lg border p-3" style={{borderColor:"var(--line)"}}>
     <summary className="cursor-pointer text-sm font-semibold">Results by market regime</summary>

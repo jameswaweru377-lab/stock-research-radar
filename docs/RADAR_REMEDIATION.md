@@ -1,0 +1,14 @@
+# Research integrity changes
+
+Base ec95e8d77d1506d0897ce355f1d050c65e5758b9. The audit runner on f8031cb7ef317abd44a7317ff34e0b98c6f7fc29 was a synthetic control. No historical totals have been reissued. Git history identifies each implementation commit.
+
+| Finding and source | Before | Current policy and test |
+|---|---|---|
+| Lab, chart and signal short trades, entry-notional.ts | 100 to 80 reported +25%, 100 to 120 reported −16.67% | entry-notional-v2 uses fixed capital divided by adverse entry price. +20% and −20% gross. With 6 and 15 bps, the first earns +19.90394% and +19.75964%. entry-notional.test.ts includes cash, fees, invalid fills and compounding. |
+| cross-stock-walk-forward.ts | Different dates at 50% with 40 missing observations | Five shared dated blocks, eligibility requires all intervening sessions. dated-folds.test.ts. No retroactive performance claim. Existing horizon independence from #728 retained. |
+| strategy-portfolio.ts | Carried marks looked flat | Internal carry remains diagnostic. Lab suppresses a simulation with missing marks. strategy-portfolio.test.ts includes adverse gap and stop-first controls. |
+| Lab and chart benchmark | Buy and hold suggested continuous SPY exposure | Matched long has identical symbol, timestamps and costs. Long trades match mechanically. SPY supplies only regime labels. No matched windows means unavailable. |
+
+No changes to authentication, billing or historical data. Lab and chart runs are transient. Treat any retained copy without v2 metadata as legacy, requiring its original inputs for verification. Paper signal history on older data is diagnostic. Return policy is separate from the long-only portfolio and does not alter its settings.
+
+The UI requires IEX split bars and a retrieval boundary fixed before pagination. Strict dates use NYSE calendars for 2020–28. Offline arrays without a retrieval time keep the conservative last-bar exclusion and use shared observed dates, with no claim of complete calendar coverage. Calendar sources include [2020–22](https://ir.theice.com/press/news-details/2019/NYSE-Group-Announces-2020-2021-and-2022-Holiday-and-Early-Closings-Calendar/default.aspx), [2022–24](https://ir.theice.com/press/news-details/2021/NYSE-Group-Announces-2022-2023-and-2024-Holiday-and-Early-Closings-Calendar/default.aspx), [2023–25](https://ir.theice.com/press/news-details/2022/NYSE-Group-Announces-2023-2024-and-2025-Holiday-and-Early-Closings-Calendar/default.aspx) and [9 January 2025](https://ir.theice.com/press/news-details/2024/The-New-York-Stock-Exchange-Will-Close-Markets-on-January-9-to-Honor-the-Passing-of-Former-President-Jimmy-Carter-on-National-Day-of-Mourning/default.aspx). The live calendar supplies 2026–28. Prior results are not independently verified. No advice or real execution.
