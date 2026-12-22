@@ -45,8 +45,10 @@ function LogoImage({symbol,size=28,className=""}:LogoProps) {
     if(img?.complete && img.naturalWidth>0)setLoadedUrl(url??null);
   },[url]);
   const visible = canLoad && loadedUrl === url;
-  return <span ref={badge} className={`${styles.logo} ${className}`} data-kind={businessKind(symbol)} style={{width:size,height:size,flexBasis:size,fontSize:Math.max(9,Math.round(size*.32))}} aria-hidden="true" data-brand={visible ? "image" : "fallback"}>
-    <span className={styles.initial}>{symbol.trim().slice(0,2).toUpperCase()}</span>
+  // The whole ticker, never its first two letters: "AM" read as both AMD and Amrize, "TE" as Teradyne and T1 Energy.
+  const mark = symbol.trim().toUpperCase().slice(0,5);
+  return <span ref={badge} className={`${styles.logo} ${className}`} data-kind={businessKind(symbol)} style={{width:size,height:size,flexBasis:size,fontSize:Math.max(7,Math.round(size*(mark.length<=2?.32:mark.length===3?.26:mark.length===4?.21:.18)))}} aria-hidden="true" data-brand={visible ? "image" : "fallback"}>
+    <span className={styles.initial}>{mark}</span>
     {/* eslint-disable-next-line @next/next/no-img-element -- public external favicon, no image optimization or server proxy */}
     {canLoad && <img src={url} alt="" width={size} height={size} loading="lazy" decoding="async" referrerPolicy="strict-origin-when-cross-origin" ref={onImageRef} onLoad={()=>setLoadedUrl(url)} onError={()=>setFailed(previous=>[...previous,url])}/>}
   </span>;

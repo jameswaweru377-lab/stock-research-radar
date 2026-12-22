@@ -10,11 +10,12 @@ it("uses ticker URLs in provider order for stocks and ETFs", () => {
   expect(companyLogoUrls("__proto__", "client", "backup")).toEqual([]);
 });
 
-it("starts with the decorative letter badge", () => {
+it("starts with the whole ticker as the badge, so AMD and Amrize never both read AM", () => {
   const html=renderToStaticMarkup(<CompanyLogo symbol="AAPL" size={24}/>);
   expect(html).toContain('aria-hidden="true"');
   expect(html).toContain('data-brand="fallback"');
-  expect(html).toContain(">AA<");
+  expect(html).toContain(">AAPL<");
+  expect(renderToStaticMarkup(<CompanyLogo symbol="AMD" size={24}/>)).toContain(">AMD<");
 });
 
 it("defers external logo requests until client visibility is observed", async () => {

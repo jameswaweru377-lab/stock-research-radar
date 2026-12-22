@@ -48,7 +48,7 @@ export function PortfolioHeatmap({snapshot,delayed}: {snapshot:Snapshot;delayed:
       </div>
     </div>
     <p className="d-note">{market ? marketDay ? <>
-      {marketDay.kind==="live" ? "Regular session · 15-minute delay" : "Last completed session · close to close"} · <time dateTime={marketDay.session}>{marketDay.session}</time> · {marketDay.source}.
+      {marketDay.kind==="live" ? "Regular session · 15 minutes behind the live prices on Watchlist and stock pages, so a small move can differ there" : "Last completed session · close to close"} · <time dateTime={marketDay.session}>{marketDay.session}</time> · {marketDay.source}.
     </> : "No verified market session changes yet." :
       "Estimated using delayed market quotes and implied buy values."} Bigger tiles show bigger moves.</p>
     {!slots.length ? <p className="d-note">No holdings to show.</p> : <>
