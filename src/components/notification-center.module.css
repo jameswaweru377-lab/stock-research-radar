@@ -288,3 +288,5 @@
   .stockAlertLink:hover { outline: 1px solid var(--accent); outline-offset: -2px; }
 }
 .stockAlertCard .menuWrap { z-index: 2; }
+
+.archiveNote { color: var(--sub); font-size: .82rem; margin: .6rem .1rem 0; }

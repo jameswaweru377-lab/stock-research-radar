@@ -96,7 +96,7 @@ it("keeps retained older reports visible and separates paginated server history"
  const html=renderToStaticMarkup(<NotificationCenter/>);
  expect(html).toContain("Old retained alert 24");
  expect(html).toContain('aria-label="Notification pages"');
- expect(html).toContain('>Older</button>');
+ expect(html).toContain('>Next page</button>');
  expect(html).not.toContain('data-alert-lane="recaps"');
 });
 
@@ -167,4 +167,16 @@ it("keeps stock moves without a safe ticker readable and non-clickable",()=>{
  expect(html).toContain("Actions for Untrusted ticker");
  expect(html).not.toMatch(/href="(?:\/stocks\/|https:\/\/broker.invalid)/);
  expect(html).not.toContain("Open alert");
+});
+
+
+it("shows unread messages by default and keeps read notices out of the All feed",()=>{
+ fixtures.rows=[
+  row("new","test","Unread alert fixture","Unread alert body"),
+  {...row("read","test","Read alert fixture","Read alert body"),read_at:timestamp},
+ ];
+ const html=renderToStaticMarkup(<NotificationCenter/>);
+ expect(html).toContain("Unread alert fixture");
+ expect(html).not.toContain("Read alert fixture");
+ expect(html).toContain("Older messages");
 });

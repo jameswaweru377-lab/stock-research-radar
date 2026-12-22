@@ -1,34 +1,34 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
-import {createNotificationReader,type ServerNotifications} from "@/lib/notification-reader";
+import {createNotificationReader,type ServerNotifications,type InboxView} from "@/lib/notification-reader";
 import {LoadingSkeleton} from "./loading-skeleton";
 import Link from "next/link";
 export type {ServerRow} from "@/lib/notification-reader";
 const reader=createNotificationReader();
 export const serverNotificationEvent="radar:server-notifications";
 const event=serverNotificationEvent;
-export function useServerNotifications(page=0){
- const [reading,setReading]=useState<{page:number;value:ServerNotifications|null}>();
+export function useServerNotifications(page=0,view:InboxView="unread"){
+ const [reading,setReading]=useState<{page:number;view:InboxView;value:ServerNotifications|null}>();
  const generation=useRef(0);
  // Invalidate pending responses on page change or unmount, using the live counter.
  const invalidate=useCallback(()=>{generation.current++;},[]);
  const refresh=useCallback(async()=>{
   if(document.hidden)return;
   const current=++generation.current;
-  const value=await reader.read(page);
-  if(current===generation.current)setReading({page,value});
- },[page]);
+  const value=await reader.read(page,view);
+  if(current===generation.current)setReading({page,view,value});
+ },[page,view]);
  useEffect(()=>{
   const timer=window.setInterval(refresh,60_000);
   window.addEventListener("focus",refresh);window.addEventListener(event,refresh);document.addEventListener("visibilitychange",refresh);
   const first=window.setTimeout(refresh,0);
   return()=>{invalidate();clearTimeout(first);clearInterval(timer);window.removeEventListener("focus",refresh);window.removeEventListener(event,refresh);document.removeEventListener("visibilitychange",refresh)};
  },[refresh,invalidate]);
- return {state:reading?.page===page?reading.value:undefined,refresh};
+ return {state:reading?.page===page&&reading.view===view?reading.value:undefined,refresh};
 }
 /** Mark one server notification (or all of them) read. */
 export async function markServerNotifications(id?:string){
- const r=await fetch("/api/account/notifications",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(id?{action:"read",id}:{action:"read-all"})});
+ const r=await fetch("/api/account/notifications",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify(id?{action:"read",id}:{action:"read-all"})});
  if(!r.ok){await r.body?.cancel().catch(()=>{});throw Error("Read status unavailable");}
  reader.invalidate();
  window.dispatchEvent(new Event(event));

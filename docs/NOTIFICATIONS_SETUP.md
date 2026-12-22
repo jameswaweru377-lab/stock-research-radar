@@ -283,3 +283,7 @@ the session date so it never repeats. "Set again" re-arms it. Levels are kept in
 server settings (no database change); alerts use the existing `watchlist-move` kind with a
 `level:` dedupe key, so no migration is needed. They are the owner's own levels, never buy or
 sell instructions.
+
+## Inbox read history
+
+The All, Market alerts and Reports views show unread messages. Opening a notice link or selecting Mark as read moves it to Older messages (Mark all read does the same for all unread notices). Older messages are shown for the first 24 hours after the original read timestamp; rereading does not extend that time. The server filters expired read rows before pagination, and older local notices with no historical read timestamp are not revived. Unread notifications are not subject to this 24-hour display cutoff. This is inbox visibility, not a new physical deletion job: existing server storage and deduplication retention remain unchanged, as do underlying reports, research history, and alert settings.
