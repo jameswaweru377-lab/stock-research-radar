@@ -4,7 +4,7 @@ import { SiteShell } from "./site-shell";
 import { activeNav, SiteHeader } from "./site-header";
 
 const navigation = vi.hoisted(() => ({ pathname: "/" }));
-vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }));
+vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname, useRouter: () => ({push:vi.fn()}) }));
 
 describe("research workspace navigation", () => {
   it("removes the Research button and hidden advanced navigation", () => {
@@ -51,7 +51,9 @@ describe("research workspace navigation", () => {
   it("keeps global search and theme controls without a Research menu", () => {
     navigation.pathname = "/";
     const markup = renderToStaticMarkup(<SiteHeader />);
-    expect(markup).toContain('action="/screener"');
+    expect(markup).not.toContain('action="/screener"');
+    expect(markup).toContain('placeholder="Company or ticker"');
+    expect(markup).toContain("Open a matching stock");
     expect(markup).toContain('name="q"');
     expect(markup).toContain('aria-label="Toggle light or dark theme"');
     expect(markup).not.toContain('aria-label="Open Research menu"');
