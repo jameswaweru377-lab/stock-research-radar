@@ -138,3 +138,19 @@
     min-width: 6rem;
   }
 }
+
+/* At compact desktop widths keep each interval and the final move in view.
+   Long company and warning text stays available on focus/hover or disclosure. */
+@media (min-width: 1001px) and (max-width: 1300px) {
+  .table.table.table { font-size: .9rem; }
+  .table.table.table :is(th, td) { padding-inline: 6px; }
+  .identity { min-width: 9rem; }
+  .companyText small { max-width: 8rem; }
+  .table .interval { min-width: 3rem; }
+  .table :global(.mover-why) { min-width: 8rem; }
+  .table :global(.mover-why > .flex),
+  .table :global(.mover-why > .flex > *),
+  .table :global(.mover-why > .why-box) { max-width: 9rem; }
+  .table :global(.mover-risks) { min-width: 7rem; }
+  .warnings summary { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
+}
