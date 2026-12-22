@@ -3,7 +3,7 @@
 import {useEffect,useId,useRef,useState,type KeyboardEvent} from "react";
 import {holdingQuoteSymbols} from "@/lib/portfolio-delayed";
 import type {Snapshot} from "@/lib/personal-holdings";
-import {minFilingValuePeers,portfolioSnowflake,snowflakeMeaning,snowflakeCoverageGaps,snowflakeReasonText,type SnowflakeEvidence} from "@/lib/portfolio-snowflake";
+import {lowScore,lowScoreHoldings,minFilingValuePeers,portfolioSnowflake,snowflakeMeaning,snowflakeCoverageGaps,snowflakeReasonText,type SnowflakeEvidence} from "@/lib/portfolio-snowflake";
 import styles from "./portfolio-snowflake.module.css";
 
 const spokes=[
@@ -15,7 +15,7 @@ const spokes=[
 ] as const;
 type Axis=(typeof spokes)[number][0];
 type State={key:string;retry:number;evidence:SnowflakeEvidence|null};
-const views=[["chart","Snowflake"],["breakdown","Breakdown"],["evidence","Holdings & evidence"]] as const;
+const views=[["chart","Snowflake"],["breakdown","Breakdown"],["low","Low scores"],["evidence","Holdings & evidence"]] as const;
 type View=(typeof views)[number][0];
 type Profile=ReturnType<typeof portfolioSnowflake>;
 const pct=(v:number)=>new Intl.NumberFormat("en",{style:"percent",maximumFractionDigits:1}).format(v);
@@ -111,6 +111,20 @@ function SnowflakeBreakdown({data,marketWeighted}:{data:Profile;marketWeighted:b
     </section>;
    })}
   </div>
+ </div>;
+}
+
+function SnowflakeLowScores({data,evidence,marketWeighted}:{data:Profile;evidence:SnowflakeEvidence;marketWeighted:boolean}){
+ const holdings=lowScoreHoldings(data,evidence);
+ const name=(axis:string)=>spokes.find(([id])=>id===axis)?.[1]??axis;
+ return <div className={styles.breakdown}>
+  <p className="d-note">Holdings scoring under {lowScore} on a company measure, and the figures behind each score, from their SEC filings. Written by fixed rules from those figures; a low score describes the past, not a forecast.</p>
+  {holdings.length===0?<p className="d-note">No holding scores under {lowScore} on any measure.</p>:
+   <div className={styles.breakdownAxes}>{holdings.map(h=><section key={h.label} className={styles.breakdownAxis} aria-label={h.label+" low scores"}>
+    <div className={styles.breakdownHead}><h3>{h.label}</h3><small>{pct(h.weight)} of {marketWeighted?"priced market value":"recorded value"}</small></div>
+    <ul className={styles.lowList}>{h.items.map(item=><li key={item.axis}><b>{name(item.axis)} {Math.round(item.score)}/100</b>
+     <span>{item.reason??"The figures behind this score aren’t available to show."}</span></li>)}</ul>
+   </section>)}</div>}
  </div>;
 }
 
@@ -210,6 +224,9 @@ export function PortfolioSnowflake({snapshot,marketWeighted=false}:{snapshot:Sna
   </div>
   <div role="tabpanel" id={tabsId+"breakdown-panel"} aria-labelledby={tabsId+"breakdown-tab"} hidden={view!=="breakdown"} tabIndex={0}>
    {view==="breakdown"&&<SnowflakeBreakdown data={data} marketWeighted={marketWeighted}/>}
+  </div>
+  <div role="tabpanel" id={tabsId+"low-panel"} aria-labelledby={tabsId+"low-tab"} hidden={view!=="low"} tabIndex={0}>
+   {view==="low"&&<SnowflakeLowScores data={data} evidence={evidence} marketWeighted={marketWeighted}/>}
   </div>
   <div role="tabpanel" id={tabsId+"evidence-panel"} aria-labelledby={tabsId+"evidence-tab"} hidden={view!=="evidence"} tabIndex={0}>
    {view==="evidence"&&<div className={styles.detail}>

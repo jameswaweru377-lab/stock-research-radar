@@ -1,7 +1,7 @@
 import {heldBack} from "../../src/lib/market/sec-data-check";
 import {pricedPerShare,screenFundamentals,type SecFundamentalsFile} from "../../src/lib/market/sec-fundamentals";
 import type {SnapshotMeta,SnapshotSymbolRow} from "../../src/lib/market/listing-snapshot";
-import {averageSalesGrowth,cashToDebtScore,companyAxes,minValuePeers,reportedDebt,issuerSnowflake,maxValueFilingPeers,relativeMultipleScore,type IssuerEvidence,type SnowflakeEvidence,type SnowflakeReason,type ValueBasis} from "../../src/lib/portfolio-snowflake";
+import {averageSalesGrowth,cashToDebtScore,cheaperPeers,companyAxes,financialSic,minValuePeers,type ScoreInputs,reportedDebt,issuerSnowflake,maxValueFilingPeers,relativeMultipleScore,type IssuerEvidence,type SnowflakeEvidence,type SnowflakeReason,type ValueBasis} from "../../src/lib/portfolio-snowflake";
 
 const day=86_400_000;
 const fresh=(at:number,now:number,maxDays:number)=>Number.isFinite(at)&&now-at>=0&&now-at<=day*maxDays;
@@ -49,6 +49,7 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
  };
  const valueAlternatives:NonNullable<SnowflakeEvidence["valueAlternatives"]>={};
  const valueCandidates:NonNullable<SnowflakeEvidence["valueCandidates"]>={};
+ const scoreInputs:Record<string,ScoreInputs>={};
  const growthYears:Record<string,number>={},valuePeers:Record<string,number>={},healthCashDebt:Record<string,boolean>={},valueWiderIndustry:Record<string,boolean>={};
  const eligibleClose=(row:SnapshotSymbolRow,allowMissingFrame=false)=>{
   const issuer=issuerId(row),f=data(row);
@@ -91,7 +92,8 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
    if(wider.length>=minValuePeers){peerPes=wider;broad=true;}
   }
   const liabilities=f?.liabilities,assets=f?.assets;
-  const growth=f?averageSalesGrowth(f.years?.revenue??[f.revenue,f.revenuePrior]):null;
+  const revenues=f?f.years?.revenue??[f.revenue,f.revenuePrior]:[];
+  const growth=f?averageSalesGrowth(revenues):null;
   const facts={annual,balance,pe:focalPe,peerPes,sic,
    revenueGrowth:growth?.percent??null,netMargin:s?.netMargin??null,fcfMargin:s?.fcfMargin??null,
    cashDebt:balance&&f?cashToDebtScore(f.cash,reportedDebt(f)):null,
@@ -100,6 +102,19 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
   issuers[row.symbol]={issuer,...scores};
   if(scores.growth!==null&&growth)growthYears[row.symbol]=growth.years;
   if(scores.value!==null){valuePeers[row.symbol]=peerPes.length;if(broad)valueWiderIndustry[row.symbol]=true;}
+  const inputs:ScoreInputs={};
+  if(scores.growth!==null&&growth){
+   const from=revenues[growth.years],to=revenues[0];
+   inputs.growth={percent:growth.percent,years:growth.years,...(typeof from==="number"&&typeof to==="number"?{from,to}:{})};
+  }
+  if(scores.profitability!==null&&facts.netMargin!==null)inputs.profitability={netMargin:facts.netMargin,...(facts.fcfMargin!==null&&!financialSic(sic)?{fcfMargin:facts.fcfMargin}:{})};
+  if(scores.health!==null&&facts.liabilitiesToAssets!==null&&facts.currentRatio!==null)
+   inputs.health={liabilitiesToAssets:facts.liabilitiesToAssets,currentRatio:facts.currentRatio,...(facts.cashDebt!==null?{cashDebt:facts.cashDebt}:{})};
+  if(scores.value!==null&&focalPe!==null){
+   const usable=peerPes.filter(p=>p>=1);
+   inputs.value={basis:"earnings",moreExpensiveThan:cheaperPeers(focalPe,usable),peers:usable.length,...(broad?{wider:true}:{})};
+  }
+  if(Object.keys(inputs).length)scoreInputs[row.symbol]=inputs;
   if(scores.health!==null)healthCashDebt[row.symbol]=facts.cashDebt!==null;
   const cached=factRow(row.symbol);
   const recordReason:SnowflakeReason|null=!file?"cache-missing":!current?"cache-stale":!cached?"fact-row-missing":
@@ -134,7 +149,7 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
     if(peers.length<minValuePeers){const group=peerMultiples(issuer,sic,measure,true);if(group.length>=minValuePeers){peers=group;wider=true;}}
     const score=relativeMultipleScore(focal,peers);
     if(score!==null){
-     valueAlternatives[row.symbol]={basis,score,peers:peers.length};valuePeers[row.symbol]=peers.length;
+     valueAlternatives[row.symbol]={basis,score,peers:peers.length,moreExpensiveThan:cheaperPeers(focal,peers),...(wider?{wider:true}:{})};valuePeers[row.symbol]=peers.length;
      if(wider)valueWiderIndustry[row.symbol]=true;
     }
    }
@@ -160,5 +175,5 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
   .map(row=>({symbol:row.symbol,volume:row.session!.close*row.session!.volume}))
   .filter(item=>Number.isFinite(item.volume)).sort((a,b)=>b.volume-a.volume||a.symbol.localeCompare(b.symbol)).map(item=>item.symbol);
  const valueBatch=Object.fromEntries(annualPriority.filter(symbol=>Object.hasOwn(valueCandidates,symbol)).slice(0,2).map(symbol=>[symbol,valueCandidates[symbol]]));
- return {...(Object.keys(valueBatch).length?{valueCandidates:valueBatch}:{}),...(Object.keys(valueAlternatives).length?{valueAlternatives}:{}),annualPriority,session:meta.session,generatedAt:meta.generatedAt,source:"Radar cached listings and SEC EDGAR XBRL frames",fiscalYear:annual?current!.fiscalYear:null,balanceSheet:balance?current!.balanceSheet:null,fundamentalsFetchedAt:current?.fetchedAt??null,issuers,reasons,...(Object.keys(growthYears).length?{growthYears}:{}),...(Object.keys(valuePeers).length?{valuePeers}:{}),...(Object.keys(healthCashDebt).length?{healthCashDebt}:{}),...(Object.keys(valueWiderIndustry).length?{valueWiderIndustry}:{})};
+ return {...(Object.keys(valueBatch).length?{valueCandidates:valueBatch}:{}),...(Object.keys(valueAlternatives).length?{valueAlternatives}:{}),annualPriority,session:meta.session,generatedAt:meta.generatedAt,source:"Radar cached listings and SEC EDGAR XBRL frames",fiscalYear:annual?current!.fiscalYear:null,balanceSheet:balance?current!.balanceSheet:null,fundamentalsFetchedAt:current?.fetchedAt??null,issuers,reasons,...(Object.keys(growthYears).length?{growthYears}:{}),...(Object.keys(valuePeers).length?{valuePeers}:{}),...(Object.keys(healthCashDebt).length?{healthCashDebt}:{}),...(Object.keys(valueWiderIndustry).length?{valueWiderIndustry}:{}),...(Object.keys(scoreInputs).length?{scoreInputs}:{})};
 }

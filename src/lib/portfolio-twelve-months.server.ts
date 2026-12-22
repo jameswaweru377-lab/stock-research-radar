@@ -23,7 +23,7 @@ export async function loadSnowflakeTwelveMonths(evidence:SnowflakeEvidence,load:
 
 /** Apply loaded twelve-month figures, for the issuer each was looked up for. */
 export function applySnowflakeTwelveMonths(evidence:SnowflakeEvidence,results:ReadonlyMap<string,LatestTwelveMonths|null>):SnowflakeEvidence{
- const issuers={...evidence.issuers},reasons={...evidence.reasons},twelveMonths:NonNullable<SnowflakeEvidence["twelveMonths"]>={};
+ const issuers={...evidence.issuers},reasons={...evidence.reasons},twelveMonths:NonNullable<SnowflakeEvidence["twelveMonths"]>={},scoreInputs={...evidence.scoreInputs};
  const growthFilings={...evidence.growthFilings},profitabilityFilings={...evidence.profitabilityFilings},healthFilings={...evidence.healthFilings};
  for(const [symbol,t] of results){
   if(!t||!Object.hasOwn(issuers,symbol))continue;
@@ -45,11 +45,17 @@ export function applySnowflakeTwelveMonths(evidence:SnowflakeEvidence,results:Re
   if(scores.growth!==undefined)delete growthFilings[symbol];
   if(scores.profitability!==undefined)delete profitabilityFilings[symbol];
   if(scores.health!==undefined)delete healthFilings[symbol];
+  const inputs={...scoreInputs[symbol]};
+  if(scores.growth!==undefined&&t.growth)inputs.growth={...t.growth,end:t.end};
+  if(scores.profitability!==undefined&&t.netMargin!==null)inputs.profitability={netMargin:t.netMargin,...(t.fcfMargin!==null&&!t.financial?{fcfMargin:t.fcfMargin}:{}),end:t.end};
+  if(scores.health!==undefined&&t.balance)inputs.health={liabilitiesToAssets:t.balance.liabilitiesToAssets,currentRatio:t.balance.currentRatio,
+   ...(t.balance.cashDebt!==undefined?{cashDebt:t.balance.cashDebt}:{}),date:t.balance.date};
+  scoreInputs[symbol]=inputs;
   twelveMonths[symbol]={end:t.end,axes,sourceUrl:t.sourceUrl,
    ...(scores.growth!==undefined&&t.growth?{growthYears:t.growth.years}:{}),
    ...(scores.health!==undefined&&t.balance?{balanceDate:t.balance.date,cashDebt:t.balance.cashDebt!==undefined}:{})};
  }
  if(!Object.keys(twelveMonths).length)return evidence;
  const keep=<T,>(record:Record<string,T>)=>Object.keys(record).length?record:undefined;
- return {...evidence,issuers,reasons,twelveMonths,growthFilings:keep(growthFilings),profitabilityFilings:keep(profitabilityFilings),healthFilings:keep(healthFilings)};
+ return {...evidence,issuers,reasons,twelveMonths,scoreInputs,growthFilings:keep(growthFilings),profitabilityFilings:keep(profitabilityFilings),healthFilings:keep(healthFilings)};
 }

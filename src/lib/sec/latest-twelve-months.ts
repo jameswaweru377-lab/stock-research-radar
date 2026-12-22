@@ -13,7 +13,7 @@ import {cashToDebtScore,financialSic,reportedDebt} from "../portfolio-snowflake"
 export type LatestTwelveMonths={
  /** End of the twelve-month period every flow figure here covers. */
  end:string;
- growth:{percent:number;years:number}|null;
+ growth:{percent:number;years:number;from?:number;to?:number}|null;
  netMargin:number|null;
  fcfMargin:number|null;
  balance:{date:string;liabilitiesToAssets:number;currentRatio:number;cashDebt?:number}|null;
@@ -78,7 +78,7 @@ function salesGrowth(sales:NonNullable<ReturnType<typeof latestSales>>){
   const base=twelveMonths(sales.rows,target+10*dayMs);
   if(!base||!near(ms(base.end),target,10)||base.value<=0)continue;
   const percent=years===1?(sales.value-base.value)/base.value*100:((sales.value/base.value)**(1/years)-1)*100;
-  if(Number.isFinite(percent))return {percent,years};
+  if(Number.isFinite(percent))return {percent,years,from:base.value,to:sales.value};
  }
  return null;
 }
@@ -131,6 +131,7 @@ export function isLatestTwelveMonths(v:unknown):v is LatestTwelveMonths{
  if(!isRecord(v)||!day(v.end)||typeof v.financial!=="boolean"||typeof v.sourceUrl!=="string"||!v.sourceUrl.startsWith("https://www.sec.gov/"))return false;
  if(!(v.netMargin===null||num(v.netMargin))||!(v.fcfMargin===null||num(v.fcfMargin)))return false;
  const g=v.growth,b=v.balance;
- if(!(g===null||isRecord(g)&&num(g.percent)&&Number.isInteger(g.years)&&(g.years as number)>=1&&(g.years as number)<=3))return false;
+ if(!(g===null||isRecord(g)&&num(g.percent)&&Number.isInteger(g.years)&&(g.years as number)>=1&&(g.years as number)<=3&&
+  (g.from===undefined||num(g.from))&&(g.to===undefined||num(g.to))))return false;
  return b===null||isRecord(b)&&day(b.date)&&num(b.liabilitiesToAssets)&&num(b.currentRatio)&&(b.cashDebt===undefined||num(b.cashDebt));
 }

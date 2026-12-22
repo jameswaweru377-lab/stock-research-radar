@@ -13,6 +13,7 @@ const sectors=new Map([["3572",rows]]);
 it("uses matched issuer IDs and valid same-session peer multiples without leaking peer data",()=>{
  const m=buildPortfolioEvidence(meta,[rows[0]],sectors,file,now);
  expect(m).toMatchObject({session,fiscalYear:"CY2025",issuers:{X1:{value:50,growth:100,profitability:70}}});
+ expect(m.scoreInputs?.X1).toMatchObject({growth:{percent:100,years:1,from:100,to:200},profitability:{netMargin:10,fcfMargin:10},health:{liabilitiesToAssets:.35},value:{basis:"earnings",peers:5}});
  expect(Object.keys(m.issuers)).toEqual(["X1"]);
 });
 it("withholds old ticker-only caches, issuer mismatches, stale frames and stale closes",()=>{
@@ -84,7 +85,7 @@ it("offers a price-to-sales comparison for a loss, falling back to book value wi
  const sales=buildPortfolioEvidence(meta,[rows[0]],sectors,loss({}),now);
  expect(sales.issuers.X1.value).toBeNull();
  expect(sales.reasons?.X1?.value).toBe("positive-earnings-missing");
- expect(sales.valueAlternatives?.X1).toEqual({basis:"sales",score:100*(0.5+1+1)/5,peers:5});
+ expect(sales.valueAlternatives?.X1).toEqual({basis:"sales",score:100*(0.5+1+1)/5,peers:5,moreExpensiveThan:2});
  const book=buildPortfolioEvidence(meta,[rows[0]],sectors,loss({revenue:0}),now);
  expect(book.valueAlternatives?.X1).toMatchObject({basis:"book",peers:5});
  const nothing=buildPortfolioEvidence(meta,[rows[0]],sectors,loss({revenue:null,equity:-1}),now);
