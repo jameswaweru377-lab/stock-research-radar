@@ -93,3 +93,20 @@ it("offers a price-to-sales comparison for a loss, falling back to book value wi
  expect(buildPortfolioEvidence(meta,[rows[0]],sectors,file,now).valueAlternatives).toBeUndefined();
  expect(buildPortfolioEvidence(meta,[{...rows[0],session:undefined}],sectors,loss({}),now).valueAlternatives).toBeUndefined();
 });
+
+it("uses the wider industry group only when the narrow industry has fewer than five priced peers",()=>{
+ const cousin=(n:number,close:number)=>({...make(n,close),industry:{sic:"3571",description:"Computers"}});
+ const cousins=[cousin(30,12),cousin(31,18),cousin(32,22),cousin(33,28)];
+ const wideFile={...file,byTicker:{...file.byTicker,...Object.fromEntries(cousins.map(r=>[r.symbol,facts(r.cik)]))}};
+ // Own industry: X2, X3, X4 priced (three). Wider group 357x adds four more.
+ const narrow=[rows[0],rows[1],rows[2],rows[3]];
+ const r=buildPortfolioEvidence(meta,[rows[0]],new Map([["3572",narrow],["3571",cousins]]),wideFile,now);
+ expect(r.issuers.X1.value).not.toBeNull();
+ expect(r.valuePeers).toEqual({X1:7});
+ expect(r.valueWiderIndustry).toEqual({X1:true});
+ // A different group (other first three digits) never counts.
+ const far=cousins.map(c=>({...c,industry:{sic:"3661",description:"Phones"}}));
+ expect(buildPortfolioEvidence(meta,[rows[0]],new Map([["3572",narrow],["3661",far]]),wideFile,now).issuers.X1.value).toBeNull();
+ // Five priced peers in its own industry keep the narrow comparison.
+ expect(buildPortfolioEvidence(meta,[rows[0]],new Map([["3572",rows],["3571",cousins]]),wideFile,now).valueWiderIndustry).toBeUndefined();
+});

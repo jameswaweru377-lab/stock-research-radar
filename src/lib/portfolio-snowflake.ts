@@ -23,7 +23,7 @@ export const snowflakeReasonText={
  "positive-earnings-missing":"The saved annual earnings are missing or not positive, so P/E cannot be used.",
  "pe-incompatible":"Radar could not calculate a usable P/E from the saved inputs.",
  "industry-unverified":"No verified industry code for a fair comparison.",
- "peers-insufficient":"Fewer than five same-industry peers have usable P/E ratios.",
+ "peers-insufficient":"Fewer than five companies in its industry or wider industry group have usable P/E ratios.",
  "value-filing-unverified":"Radar could not verify positive earnings per share from the latest annual filing.",
  "value-share-basis-unverified":"Radar could not verify that the annual earnings and closing price use the same share basis.",
  "value-actions-disabled":"The live split-data check is not enabled or configured in Radar.",
@@ -53,6 +53,8 @@ export type IssuerEvidence={issuer:string} & Record<CompanyAxis,number|null>;
 export type ValueCandidate={symbol:string;issuer:string;close:number};
 export type ValuePeerChecks={accepted:number;deadline:number;fetchFailed:number;filing:number;basis:number;period:number;price:number;duplicate:number};
 export type SnowflakeEvidence={valuePeerChecks?:Record<string,ValuePeerChecks>;valueCandidates?:Record<string,{focal:ValueCandidate;peers:ValueCandidate[]}>;valueFilings?:Record<string,{latestEnd:string;sourceUrl:string;adjustment?:ValueSplitAdjustment|null;peers:{symbol:string;latestEnd:string;sourceUrl:string;adjustment?:ValueSplitAdjustment|null}[]}>;annualPriority?:string[];session:string;generatedAt:string;source:string;fiscalYear:string|null;balanceSheet:string|null;fundamentalsFetchedAt:string|null;issuers:Record<string,IssuerEvidence>;reasons?:Record<string,Partial<Record<SnowflakeAxis,SnowflakeReason>>>;growthFilings?:Record<string,AnnualFilingGrowth>;profitabilityFilings?:Record<string,AnnualFilingProfitability>;healthFilings?:Record<string,AnnualFilingHealth>;valueAlternatives?:Record<string,{basis:ValueBasis;score:number;peers:number}>;valueBasis?:Record<string,ValueBasis>;growthYears?:Record<string,number>;valuePeers?:Record<string,number>;healthCashDebt?:Record<string,boolean>;
+ /** Holdings whose Value used their wider industry group (first three SIC digits), because their own had fewer than five priced peers. */
+ valueWiderIndustry?:Record<string,boolean>;
  /** Holdings scored on their latest twelve months (Growth, Profitability, Health), with the period end. */
  twelveMonths?:Record<string,{end:string;axes:CompanyAxis[];sourceUrl:string;growthYears?:number;balanceDate?:string;cashDebt?:boolean}>};
 export type SnowflakeFacts={annual:boolean;balance:boolean;pe:number|null;peerPes:readonly number[];revenueGrowth:number|null;netMargin:number|null;fcfMargin:number|null;liabilitiesToAssets:number|null;currentRatio:number|null;cashDebt?:number|null;sic:string|null};
