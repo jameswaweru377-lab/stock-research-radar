@@ -16,7 +16,7 @@ import { TopStoryBody } from "./top-story-card";
 import { SessionLine, isDay, sessionLine } from "./session-line";
 import { SessionChip, SessionHint, SessionTimer } from "./session-countdown";
 import { TwoCities } from "./two-cities";
-import { WatchHeat, heatScale } from "./watch-heat";
+import { GroupedWatchHeat } from "./watch-heat";
 import { CompanyLogo } from "./company-logo";
 import { newsLine, useWhyScan, type WhyTag } from "./use-why-scan";
 import { scheduleChecked } from "../lib/copilot/events";
@@ -70,18 +70,18 @@ function Hero({ now, spy, breadth }: { now: Date; spy: Session; breadth?: Market
   </section>;
 }
 
-function Watchlist() {
+export function TodayWatchlist() {
   const symbols = useWatchlist(), status=useWatchlistStatus(), reading = useSessionQuoteReading(symbols, undefined, true);
   const first = useDisplayQuoteReading(symbols.slice(0, 30)), second = useDisplayQuoteReading(symbols.slice(30, 40));
   // Same rules as the Watchlist page: a price left over from an earlier session is not today's move.
   const { moves: quotes, lost, gained } = watchLeaders(symbols, reading.quotes, { ...first.quotes, ...second.quotes }, new Date(reading.checkedAt || NaN));
   const moved = Object.keys(quotes);
   const shown = [...lost, ...gained], closes = useCloses(shown), companies = useCompanyNames(shown), tags = useWhyScan(shown, shown);
-  const group = (title: string, list: string[], none: string) => <div className={styles.heatGroup}><h3>{title}</h3>
-    {list.length ? <WatchHeat bySize scale={heatScale(shown.map(symbol => quotes[symbol]?.changePercent))} height={410} phoneHeight={410} width={640} stocks={list.map(symbol => ({ symbol, name: companies[symbol]?.name, group: companies[symbol]?.sector ?? undefined, quote: quotes[symbol], closes: closes[symbol], reason: null, label: newsLine(tags[symbol]) ? "News" : null, news: newsLine(tags[symbol]) ? { headline: newsLine(tags[symbol])!, at: tags[symbol]?.at ?? null } : undefined }))}/> : <p className="d-note">{none}</p>}</div>;
+  const listingCompanies={...first.companies,...second.companies};
+  const heatStocks=shown.map(symbol=>({symbol,name:listingCompanies[symbol]?.name??companies[symbol]?.name,group:listingCompanies[symbol]?.sector??companies[symbol]?.sector??undefined,quote:quotes[symbol],closes:closes[symbol],reason:null,label:newsLine(tags[symbol])?"News":null,news:newsLine(tags[symbol])?{headline:newsLine(tags[symbol])!,at:tags[symbol]?.at??null}:undefined}));
   return <section className="d-col" aria-labelledby="home-watchlist">
     <div className="d-between"><h2 id="home-watchlist" className="d-h2">Your watchlist</h2><Link className="d-link" href="/watchlist">{symbols.length > 8 ? `See all ${symbols.length}` : "Open watchlist"}</Link></div>
-    {symbols.length ? (moved.length ? <div className={styles.heatPair}>{group("Lost most", lost, "No losses among the stocks with prices available.")}{group("Gained most", gained, "No gains among the stocks with prices available.")}</div> : <p className="d-note" role="status">No saved-stock price changes available yet.</p>)
+    {symbols.length ? (shown.length ? <GroupedWatchHeat stocks={heatStocks} scope="leaders"/> : <p className="d-note" role="status">{moved.length?"No gains or losses among the saved stocks with prices available.":"No saved-stock price changes available yet."}</p>)
       : <div className={"d-block " + styles.empty}><p role="status">{watchlistState(status,0)}</p>{status==="ready"&&<Link className="d-btn" href="/screener">Find a stock</Link>}</div>}
   </section>;
 }
@@ -227,7 +227,7 @@ export function OverviewReference({ snapshot, benchmarkClose, breadth, risingMem
   return <div className="d-stack" data-overview-reference>
     <Hero now={now} spy={benchmarkClose} breadth={breadth}/>
     <StrongStairs day={strongDay} session={strongSessions?.daily} now={now}/>
-    <Watchlist/>
+    <TodayWatchlist/>
     <Interesting/>
     <StrongDown rows={strongDown} windows={windows} snapshot={snapshot} sessions={strongSessions} now={now}/>
     <div className={styles.calendarAndRising}><ComingUp now={now} items={comingUp} complete={comingUpComplete}/><RisingSessionCard members={risingMembers} rankedSession={risingRankedSession} now={now}/></div>
