@@ -38,7 +38,9 @@ try{
   const intervals=table.locator("tbody tr").first().locator("[data-mover-interval]");
   assert.deepEqual(await intervals.allTextContents(),["+0.18%","−1.05%","+2.09%","+3.81%"]);
   assert.ok(await intervals.evaluateAll(items=>items.every((cell,i)=>i===0||cell.getBoundingClientRect().left>items[i-1].getBoundingClientRect().left)),"Every interval sits to the right of the previous one");
-  for(const side of ["Falling","Rising"])assert.equal(await page.getByRole("region",{name:side,exact:true}).count(),1,side+" bars sit at the top of the movers page");
+  for(const side of ["Falling","Rising"])assert.equal(await page.getByRole("region",{name:side,exact:true}).count(),0,side+" bars are removed from the Movers page");
+  assert.equal(await page.getByRole("heading",{name:"Who jumped and who fell",exact:true}).count(),1,"Session heading remains");
+  assert.equal(await page.getByRole("group",{name:"Which hours",exact:true}).count(),1,"Session controls remain");
   assert.equal(await page.getByRole("region",{name:"A closer look",exact:true}).count(),0,"The movers page is the full list only");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Page must not overflow viewport");
   if(viewport.width>1000)assert.ok(await table.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Movers table must fit at "+viewport.width);
