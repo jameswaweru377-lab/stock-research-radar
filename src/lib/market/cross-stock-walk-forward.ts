@@ -1,3 +1,4 @@
+import {modelTrade,RETURN_POLICY} from "./entry-notional";
 import {historicalProxyRegimes, regimeAxes, type RegimeAxis, type SignalRegimes} from "./walk-forward-regimes";
 import {simulateStrategyPortfolio,type PortfolioSettings,type PortfolioSignal} from "./strategy-portfolio";
 import type {ChartBar} from "./chart-intervals";
@@ -19,7 +20,7 @@ export type WalkForwardMetric={
  regimeBreakdown:Record<RegimeAxis, ConfluenceMetric[]>|null;
  portfolio:ReturnType<typeof simulateStrategyPortfolio>|null;
 };
-export type CrossStockWalkForwardReport={
+export type CrossStockWalkForwardReport={returnPolicy:typeof RETURN_POLICY;
  status:"ok"|"insufficient-data";source:"Alpaca IEX";timeframe:"1Day";barsPerSymbol:number;
  symbolsRequested:number;symbolsTested:number;symbolsSkipped:{symbol:string;reason:string}[];
  firstBar:string|null;lastBar:string|null;folds:5;warmupPct:50;testFoldPct:10;
@@ -93,7 +94,7 @@ export function runCrossStockWalkForward(histories:Record<string,ChartBar[]>,opt
  const commonStart=valid.size?[...valid.values()].reduce((latest,bars)=>bars[0].timestamp>latest?bars[0].timestamp:latest,""):null;
  const commonEnd=valid.size?[...valid.values()].reduce((earliest,bars)=>bars.at(-1)!.timestamp<earliest?bars.at(-1)!.timestamp:earliest,"9999-12-31T23:59:59.999Z"):null;
  for(const [symbol,bars] of [...valid.entries()]){const aligned=bars.filter(bar=>bar.timestamp>=commonStart!&&bar.timestamp<=commonEnd!);if(!validBars(aligned)){valid.delete(symbol);skipped.push({symbol,reason:"Fewer than 250 completed daily bars in the common overlapping date range"});}else valid.set(symbol,aligned);}
- const empty=(message:string):CrossStockWalkForwardReport=>({status:"insufficient-data",source:"Alpaca IEX",timeframe:"1Day",barsPerSymbol:valid.size?Math.min(...[...valid.values()].map(b=>b.length)):0,symbolsRequested:entries.length,symbolsTested:valid.size,symbolsSkipped:skipped,firstBar:null,lastBar:null,folds:5,warmupPct:50,testFoldPct:10,costBpsPerSide:cost,metrics:[],message});
+ const empty=(message:string):CrossStockWalkForwardReport=>({returnPolicy:RETURN_POLICY,status:"insufficient-data",source:"Alpaca IEX",timeframe:"1Day",barsPerSymbol:valid.size?Math.min(...[...valid.values()].map(b=>b.length)):0,symbolsRequested:entries.length,symbolsTested:valid.size,symbolsSkipped:skipped,firstBar:null,lastBar:null,folds:5,warmupPct:50,testFoldPct:10,costBpsPerSide:cost,metrics:[],message});
  if(!Number.isFinite(cost)||cost<0||cost>100)return empty("Execution friction must be between 0 and 100 basis points per side.");
  if(!horizons.length||horizons.some(h=>![5,15,30].includes(h)))return empty("Unsupported holding period.");
  if(valid.size<3)return empty("At least three symbols with 250 or more completed daily bars are required.");
@@ -116,15 +117,14 @@ export function runCrossStockWalkForward(histories:Record<string,ChartBar[]>,opt
      if(i<nextSignal&&!options.portfolio)continue;
      const analysis=analyses.get(i);if(!analysis)continue;
      const direction=directionForBacktest(strategy,analysis);if(!direction)continue;
-     const entryBar=bars[i+1],exitBar=bars[i+horizon],slip=cost/10000;
+     const entryBar=bars[i+1],exitBar=bars[i+horizon];
      if(options.portfolio&&direction==="long")portfolioSignals.push({symbol,entryAt:entryBar.timestamp,exitAt:exitBar.timestamp});
      if(i<nextSignal)continue;
-     const entry=direction==="long"?entryBar.open*(1+slip):entryBar.open*(1-slip);
-     const exit=direction==="long"?exitBar.close*(1-slip):exitBar.close*(1+slip);
-     if(!Number.isFinite(entry)||!Number.isFinite(exit)||entry<=0)continue;
-     const netReturnPct=(direction==="long"?(exit/entry-1):(entry/exit-1))*100;
-     const benchmarkEntry=entryBar.open*(1+slip),benchmarkExit=exitBar.close*(1-slip);
-     const benchmarkReturnPct=(benchmarkExit/benchmarkEntry-1)*100;
+     const fill=modelTrade(direction,entryBar.open,exitBar.close,cost);
+     const matched=modelTrade("long",entryBar.open,exitBar.close,cost);
+     if(!fill||!matched)continue;
+     const {entry,exit,netReturnPct}=fill;
+     const benchmarkReturnPct=matched.netReturnPct;
      const trade={symbol,fold,signalAt:analysis.asOf??bars[i].timestamp,entryAt:entryBar.timestamp,exitAt:exitBar.timestamp,direction,entryPrice:entry,exitPrice:exit,netReturnPct,benchmarkReturnPct};
      allTrades.push(trade);
      if(strategy==="Combined confluence")confluenceTrades.push(describeConfluenceTrade(trade,analysis));
@@ -138,5 +138,5 @@ export function runCrossStockWalkForward(histories:Record<string,ChartBar[]>,opt
   const newest=(back:number)=>[...valid.values()].map(bars=>bars[bars.length-back].timestamp).sort().at(-1)!;
   collected.push({...summarize(strategy,horizon,allTrades,barsBySymbol,valid.size,confluenceBreakdown,regimeBreakdown,portfolio),lastSignalAt:newest(horizon+1),lastExitAt:newest(1)});
  }
- return {status:"ok",source:"Alpaca IEX",timeframe:"1Day",barsPerSymbol:Math.min(...[...valid.values()].map(b=>b.length)),symbolsRequested:entries.length,symbolsTested:valid.size,symbolsSkipped:skipped,firstBar:commonStart,lastBar:commonEnd,folds:5,warmupPct:50,testFoldPct:10,costBpsPerSide:cost,metrics:collected,message:"Five expanding chronological folds. The first 50% of each symbol history is used for indicator warm-up and the next five non-overlapping 10% blocks are tested. Strategy rules are fixed before all folds and no parameters are fit to test data. Signals use only completed bars through signal close, enter next daily open and exit at the close of the selected holding bar. Latest potentially forming input bar is excluded. Execution friction is applied adversely on both sides. This is not a delisted-stock survivorship-free universe and IEX is not consolidated SIP. Entries are modelled at the IEX bar open, not real fills. Results are computed in your browser and their input bars are not saved, so they cannot be checked later as point-in-time."};
+ return {returnPolicy:RETURN_POLICY,status:"ok",source:"Alpaca IEX",timeframe:"1Day",barsPerSymbol:Math.min(...[...valid.values()].map(b=>b.length)),symbolsRequested:entries.length,symbolsTested:valid.size,symbolsSkipped:skipped,firstBar:commonStart,lastBar:commonEnd,folds:5,warmupPct:50,testFoldPct:10,costBpsPerSide:cost,metrics:collected,message:"Five expanding chronological folds. The first 50% of each symbol history is used for indicator warm-up and the next five non-overlapping 10% blocks are tested. Strategy rules are fixed before all folds and no parameters are fit to test data. Signals use only completed bars through signal close, enter next daily open and exit at the close of the selected holding bar. Latest potentially forming input bar is excluded. Execution friction is applied adversely on both sides. This is not a delisted-stock survivorship-free universe and IEX is not consolidated SIP. Entries are modelled at the IEX bar open, not real fills. Results are computed in your browser and their input bars are not saved, so they cannot be checked later as point-in-time."};
 }

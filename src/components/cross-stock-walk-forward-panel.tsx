@@ -67,11 +67,11 @@ export function CrossStockWalkForwardPanel({symbols:start=DEFAULT_SYMBOLS}:{symb
    </div>
    <p className="muted text-xs">Shared overlapping date range across included symbols: {report.firstBar?new Date(report.firstBar).toLocaleDateString():"N/A"} to {report.lastBar?new Date(report.lastBar).toLocaleDateString():"N/A"}.{metrics[0]?.lastSignalAt?" Last signal this holding period can use: "+new Date(metrics[0].lastSignalAt).toLocaleDateString()+", exiting "+new Date(metrics[0].lastExitAt!).toLocaleDateString()+".":""}</p>
    <div className="flex flex-wrap items-center justify-between gap-3">
-    <div><h3 className="font-semibold">Out-of-sample results</h3><p className="muted text-xs">Signals only use information available at each historical close. No thresholds are fitted to test folds.</p></div>
+    <div><h3 className="font-semibold">Out-of-sample results</h3><p className="muted text-xs">Returns v2 use entry capital. Older short results used cover prices and require original inputs to verify. Matched long uses the same symbol and dates. SPY supplies regime labels only. Signals only use information available at each historical close. No thresholds are fitted to test folds.</p></div>
     <label className="radar-chart-select"><span className="mr-2 text-xs">Holding period</span><select aria-label="Cross-stock holding period" value={horizon} onChange={e=>setHorizon(Number(e.target.value) as BacktestHorizon)}><option value={5}>5 trading days</option><option value={15}>15 trading days</option><option value={30}>30 trading days</option></select></label>
    </div>
    <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-xs">
-    <thead><tr className="muted border-b" style={{borderColor:"var(--line)"}}>{["Strategy","Trades","Win rate","Expectancy","Profit factor","Max drawdown","Positive folds","Positive symbols","Buy & hold"].map(label=><th key={label} className="py-2 pr-3">{label==="Max drawdown"?"Worst symbol DD":label}</th>)}</tr></thead>
+    <thead><tr className="muted border-b" style={{borderColor:"var(--line)"}}>{["Strategy","Trades","Win rate","Expectancy","Profit factor","Max drawdown","Positive folds","Positive symbols","Matched long"].map(label=><th key={label} className="py-2 pr-3">{label==="Max drawdown"?"Worst symbol DD":label}</th>)}</tr></thead>
     <tbody>{metrics.map(metric=><tr key={metric.strategy} className="border-b" style={{borderColor:"var(--line)"}}>
      <td className="py-3 pr-3 font-medium">{metric.strategy}</td>
      <td className="py-3 pr-3 tabular-nums">{metric.trades}{metric.lowSample?" · low sample":""}</td>

@@ -1,3 +1,4 @@
+import {modelTrade,RETURN_POLICY} from "./entry-notional";
 import type {ChartBar} from "./chart-intervals";
 import {analyzeChart,type ChartSignal} from "./chart-analysis";
 export const BACKTEST_HORIZONS=[5,15,30] as const;
@@ -5,7 +6,7 @@ export type BacktestHorizon=typeof BACKTEST_HORIZONS[number];
 export type BacktestStrategy="EMA + RSI trend"|"Candlestick patterns"|"SMC structure"|"Combined confluence";
 export type BacktestTrade={signalAt:string;entryAt:string;exitAt:string;direction:"long"|"short";entryPrice:number;exitPrice:number;netReturnPct:number};
 export type BacktestMetrics={period:"full-history"|"out-of-sample";strategy:BacktestStrategy;horizon:BacktestHorizon;trades:number;longTrades:number;shortTrades:number;wins:number;losses:number;winRatePct:number|null;averageReturnPct:number|null;medianReturnPct:number|null;expectancyPct:number|null;profitFactor:number|null;totalReturnPct:number|null;maxDrawdownPct:number|null;coveragePct:number;matchedBuyHoldAveragePct:number|null;firstTrade:BacktestTrade|null;lastTrade:BacktestTrade|null};
-export type BacktestReport={status:"ok"|"insufficient-data";bars:number;firstBar:string|null;lastBar:string|null;outOfSampleStartsAt:string|null;costBpsPerSide:number;metrics:BacktestMetrics[];message:string};
+export type BacktestReport={returnPolicy:typeof RETURN_POLICY;status:"ok"|"insufficient-data";bars:number;firstBar:string|null;lastBar:string|null;outOfSampleStartsAt:string|null;costBpsPerSide:number;metrics:BacktestMetrics[];message:string};
 const strategies:BacktestStrategy[]=["EMA + RSI trend","Candlestick patterns","SMC structure","Combined confluence"];
 const candleKinds=new Set(["Morning Star","Evening Star","Bullish Engulfing","Bearish Engulfing","Hammer","Shooting Star"]);
 const structureKinds=new Set(["BOS","CHoCH","Liquidity sweep","Bullish FVG","Bearish FVG","Bullish order block","Bearish order block"]);
@@ -40,7 +41,7 @@ export function runChartBacktest(input:ChartBar[],options:{horizons?:readonly Ba
  const bars=Array.isArray(input)?input.slice(0,-1):[];
  const valid=bars.length>=80&&bars.every((b,i)=>Number.isFinite(Date.parse(b.timestamp))&&[b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite)&&b.open>0&&b.low>0&&b.high>=Math.max(b.open,b.close)&&b.low<=Math.min(b.open,b.close)&&b.volume>=0&&(i===0||Date.parse(b.timestamp)>Date.parse(bars[i-1].timestamp)));
  const splitIndex=Math.floor(bars.length*.7),splitBar=bars[splitIndex]??null;
- const empty=(message:string):BacktestReport=>({status:"insufficient-data",bars:bars.length,firstBar:bars[0]?.timestamp??null,lastBar:bars.at(-1)?.timestamp??null,outOfSampleStartsAt:splitBar?.timestamp??null,costBpsPerSide:cost,metrics:[],message});
+ const empty=(message:string):BacktestReport=>({returnPolicy:RETURN_POLICY,status:"insufficient-data",bars:bars.length,firstBar:bars[0]?.timestamp??null,lastBar:bars.at(-1)?.timestamp??null,outOfSampleStartsAt:splitBar?.timestamp??null,costBpsPerSide:cost,metrics:[],message});
  if(!valid)return empty("At least 80 ordered, valid OHLCV bars are required. The newest bar is excluded.");
  if(!Number.isFinite(cost)||cost<0||cost>100)return empty("Execution friction must be between 0 and 100 basis points per side.");
  if(!horizons.length||horizons.some(h=>![5,15,30].includes(h)))return empty("Unsupported backtest horizon.");
@@ -55,14 +56,13 @@ export function runChartBacktest(input:ChartBar[],options:{horizons?:readonly Ba
    // Historical bars are closed. The signal is calculated only with data available through bar i.
    const analysis=analyses.get(i);if(!analysis)continue;const direction=directionForBacktest(strategy,analysis);
    if(!direction)continue;
-   const entryBar=bars[i+1],exitBar=bars[i+horizon],slip=cost/10000;
-   const entry=direction==="long"?entryBar.open*(1+slip):entryBar.open*(1-slip);
-   const exit=direction==="long"?exitBar.close*(1-slip):exitBar.close*(1+slip);
-   if(!Number.isFinite(entry)||!Number.isFinite(exit)||entry<=0)continue;
-   const netReturnPct=(direction==="long"?(exit/entry-1):(entry/exit-1))*100;
-   const benchmarkEntry=entryBar.open*(1+slip),benchmarkExit=exitBar.close*(1-slip);
-   const marketReturn=(benchmarkExit/benchmarkEntry-1)*100;
-   trades.push({signalAt:analysis.asOf??bars[i].timestamp,entryAt:entryBar.timestamp,exitAt:exitBar.timestamp,direction,entryPrice:entry,exitPrice:exit,netReturnPct});
+   const entryBar=bars[i+1],exitBar=bars[i+horizon];
+   const fill=modelTrade(direction,entryBar.open,exitBar.close,cost);
+     const matched=modelTrade("long",entryBar.open,exitBar.close,cost);
+     if(!fill||!matched)continue;
+     const {entry,exit,netReturnPct}=fill;
+     const marketReturn=matched.netReturnPct;
+     trades.push({signalAt:analysis.asOf??bars[i].timestamp,entryAt:entryBar.timestamp,exitAt:exitBar.timestamp,direction,entryPrice:entry,exitPrice:exit,netReturnPct});
    buyHold.push(marketReturn);nextSignal=i+horizon;
   }
   return metrics(period,strategy,horizon,trades,eligible,buyHold);
@@ -71,5 +71,5 @@ export function runChartBacktest(input:ChartBar[],options:{horizons?:readonly Ba
   collected.push(simulate(strategy,horizon,40,"full-history"));
   collected.push(simulate(strategy,horizon,splitIndex,"out-of-sample"));
  }
- return {status:"ok",bars:bars.length,firstBar:bars[0].timestamp,lastBar:bars.at(-1)!.timestamp,outOfSampleStartsAt:splitBar?.timestamp??null,costBpsPerSide:cost,metrics:collected,message:"Chronological simulation. The first 70% is the development period and the final 30% is a held-out out-of-sample period. Signals use only bars available at signal close, enter at the next bar open and exit after the selected number of observed bars. The newest input bar is excluded. Execution friction is applied adversely on entry and exit. No stop-loss, market impact, halt, borrow or short-sale availability costs are modeled."};
+ return {returnPolicy:RETURN_POLICY,status:"ok",bars:bars.length,firstBar:bars[0].timestamp,lastBar:bars.at(-1)!.timestamp,outOfSampleStartsAt:splitBar?.timestamp??null,costBpsPerSide:cost,metrics:collected,message:"Chronological simulation. The first 70% is the development period and the final 30% is a held-out out-of-sample period. Signals use only bars available at signal close, enter at the next bar open and exit after the selected number of observed bars. The newest input bar is excluded. Execution friction is applied adversely on entry and exit. No stop-loss, market impact, halt, borrow or short-sale availability costs are modeled."};
 }

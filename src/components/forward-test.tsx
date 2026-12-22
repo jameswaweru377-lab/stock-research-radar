@@ -62,7 +62,7 @@ export function SignalText({cell,asOpen}:{cell:SignalCell;asOpen:boolean}){
 export function SignalCard({book,live}:{book:SignalBook;live:boolean}){
  return <div className="d-block" data-kind="money" data-soft>
   <h2 className="d-h2">Signal strategies</h2>
-  <p className="d-note">The same fixed rules as the Strategy Lab test. Each trade is a $10,000 paper trade: signal at the close, bought at the next open, sold {book.horizon} days later. A short is a paper bet that the price falls. No real orders.</p>
+  <p className="d-note">Returns v2 use entry capital. Older short results used cover prices and require original inputs to verify. This paper variant omits relative volume and uses 15 bps per side. The Lab uses volume and defaults to 6 bps. Each trade is a $10,000 paper trade: signal at the close, bought at the next open, sold {book.horizon} days later. A short is a paper bet that the price falls. No real orders.</p>
   {book.groups.map(g=><div key={g.name} className="d-stack d-tight"><h3 className="d-h2">{g.name}</h3>
    <div className="d-scroll" tabIndex={0} role="region" aria-label={g.name}><table className="d-table"><thead><tr><th>Stock</th>{book.strategies.map(s=><th key={s}>{s}</th>)}</tr></thead><tbody>
     {g.rows.map(r=><tr key={r.symbol}><th scope="row"><Link className="d-name" href={"/stocks/"+encodeURIComponent(r.symbol)} prefetch={false}><CompanyLogo symbol={r.symbol} size={32}/><b>{r.symbol}</b></Link></th>
