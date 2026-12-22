@@ -29,8 +29,9 @@ function defaultStore():SavedResultStore{
  }catch{return {};}
 }
 
+// ttm-v2: twelve-month results gained the sales amounts behind growth; older saves lack them.
 export function savedResultKey(kind:"value"|"filing"|"ttm",cik:string,symbol:string){
- return /^\d{10}$/.test(cik)&&cik!=="0000000000"&&/^[A-Z][A-Z0-9.-]{0,9}$/.test(symbol)?prefix+kind+"/"+cik+"-"+symbol+".json":null;
+ return /^\d{10}$/.test(cik)&&cik!=="0000000000"&&/^[A-Z][A-Z0-9.-]{0,9}$/.test(symbol)?prefix+(kind==="ttm"?"ttm-v2":kind)+"/"+cik+"-"+symbol+".json":null;
 }
 
 /**
