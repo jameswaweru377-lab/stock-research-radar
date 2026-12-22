@@ -2,7 +2,7 @@
 // Uses the live rules unchanged (src/lib/market/momentum-leaders.ts, src/lib/market/sec-quality.ts).
 //
 //   node --experimental-strip-types scripts/research-momentum-backtest.mjs --self-test
-//   ALPACA_API_KEY=… ALPACA_API_SECRET=… SEC_USER_AGENT="…" node --experimental-strip-types scripts/research-momentum-backtest.mjs [outDir]
+//   ALPACA_API_KEY=… ALPACA_API_SECRET=… RADAR_ASOF_FILE="…" node --experimental-strip-types scripts/research-momentum-backtest.mjs [outDir]
 //
 // Prints a summary and writes <outDir>/momentum-backtest.json. No secrets are printed.
 import fs from "node:fs/promises";
@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import {momentumMetrics,passesMomentum as livePasses,momentumRules,scoreLeaders,jumpShare as liveJumpShare} from "../src/lib/market/momentum-leaders.ts";
 // The tests compare minimum gains from 15% up, so the gate here starts at 15% (the live rule is now 40%).
 const passesMomentum = (m, price, quality) => livePasses(m, price, quality, {...momentumRules, minR12_1: 0.15});
-import {buildQuality,parseFrame,parseTickers,recentQuarters} from "../src/lib/market/sec-quality.ts";
+import {exitReturn,issuerAt,qualityAt} from "./radar-asof.mjs";
 
 const THRESHOLD_MODE = process.argv.includes("--thresholds"), COST_MODE = process.argv.includes("--costs") || process.argv.includes("--regime"), REGIME_MODE = process.argv.includes("--regime"), HUNTER_MODE = process.argv.includes("--hunter"), EXTENDED = THRESHOLD_MODE || COST_MODE || HUNTER_MODE;
 // --thresholds: pre-registered comparison of minimum 12-month gains (docs/MOMENTUM_MIN_GAIN_PREREGISTRATION.md),
@@ -59,24 +59,6 @@ async function getJson(url, headers, tries = 6) {
   }
   throw Error("Gave up " + new URL(url).pathname);
 }
-/** Listings: Alpaca active + inactive (paper or live endpoint, whichever the keys open);
- * otherwise today's Nasdaq Trader directory (active only, so delisted stocks are missing — reported). */
-async function loadAssets(headers) {
-  for (const host of ["https://paper-api.alpaca.markets", "https://api.alpaca.markets"]) {
-    try {
-      const all = [];
-      for (const status of ["active", "inactive"]) {
-        const list = await getJson(host + "/v2/assets?" + new URLSearchParams({status, asset_class: "us_equity"}), headers);
-        for (const a of list ?? []) if (EXCHANGES.has(a.exchange) && SYMBOL.test(a.symbol) && !NOT_COMMON.test(a.name ?? "") && !FUND.test(a.name ?? "")) all.push({symbol: a.symbol, name: a.name ?? a.symbol, status});
-      }
-      const seen = new Set(); return {source: "Alpaca assets (active + inactive)", assets: all.filter(a => !seen.has(a.symbol) && seen.add(a.symbol))};
-    } catch (e) { console.error("assets via " + new URL(host).hostname + " unavailable: " + e.message); }
-  }
-  const {parseExchangeDirectory} = await import("../src/lib/market/exchange-directory.ts");
-  const text = async f => { const r = await fetch("https://www.nasdaqtrader.com/dynamic/SymDir/" + f, {signal: AbortSignal.timeout(60000)}); if (!r.ok) throw Error("Nasdaq Trader HTTP " + r.status); return r.text(); };
-  const rows = parseExchangeDirectory(await text("nasdaqlisted.txt"), await text("otherlisted.txt"));
-  return {source: "Nasdaq Trader directory (active only; delisted stocks missing)", assets: rows.filter(r => !r.etf && SYMBOL.test(r.symbol) && !NOT_COMMON.test(r.name) && !FUND.test(r.name)).map(r => ({symbol: r.symbol, name: r.name, status: "active"}))};
-}
 async function loadBars(symbols, headers, onBatch) {
   let requests = 0;
   for (let i = 0; i < symbols.length; i += 100) {
@@ -93,25 +75,8 @@ async function loadBars(symbols, headers, onBatch) {
   }
   return requests;
 }
-async function loadSec(agent) {
-  const headers = {"User-Agent": agent, Accept: "application/json"}, get = async url => { await sleep(150); return getJson(url, headers).catch(() => null); };
-  const tickers = parseTickers(await get("https://www.sec.gov/files/company_tickers.json"));
-  const quarterly = {}, annual = {};
-  for (let y = 2019; y <= 2026; y++) for (let q = 1; q <= 4; q++) { const k = `CY${y}Q${q}`; if (k > (EXTENDED ? "CY2026Q3" : "CY2025Q3")) continue; quarterly[k] = parseFrame(await get(`https://data.sec.gov/api/xbrl/frames/us-gaap/NetIncomeLoss/USD/${k}.json`)); }
-  for (let y = 2018; y <= (EXTENDED ? 2025 : 2024); y++) annual["CY" + y] = parseFrame(await get(`https://data.sec.gov/api/xbrl/frames/us-gaap/NetIncomeLoss/USD/CY${y}.json`));
-  return {tickers, quarterly, annual, tickerCount: Object.keys(tickers).length, quarters: Object.values(quarterly).filter(f => f && f.size > 1500).length};
-}
-/** Profit as known at `date`: quarters ended ≥45 days before (recentQuarters), years ≥90 days after year end. */
-function qualityAt(sec, date) {
-  if (!sec) return null;
-  const quarters = recentQuarters(new Date(date + "T21:00:00Z"), 8), ni = {}, annual = {};
-  for (const q of quarters) ni[q] = sec.quarterly[q] ?? null;
-  for (const [k, f] of Object.entries(sec.annual)) if (Date.parse(String(Number(k.slice(2)) + 1) + "-03-31T00:00:00Z") <= Date.parse(date)) annual[k] = f;
-  return buildQuality(sec.tickers, quarters, {NetIncomeLoss: ni, "NetIncomeLoss:annual": annual}).byTicker;
-}
-
 // ---------------- backtest ----------------
-export function runBacktest({dates, series, spy, quality}) {
+export function runBacktest({dates, series, spy, quality, evidence}) {
   const ends = monthEnds(dates).filter(i => dates[i].slice(0, 7) >= FIRST_REBALANCE && dates[i].slice(0, 7) <= LAST_REBALANCE);
   const allEnds = monthEnds(dates);
   const names = ["top20", "allLeaders", "top20NoProfit", "top20NoJumps", "universe", "spy"], months = [];
@@ -119,26 +84,31 @@ export function runBacktest({dates, series, spy, quality}) {
     const next = allEnds.find(j => j > i); if (next === undefined) continue;
     const date = dates[i], q = quality ? quality(date) : null, eligible = [], forward = new Map();
     for (const [symbol, s] of series) {
-      const c = s.c[i]; if (!(c >= MIN_PRICE)) continue;
+      const issuer=evidence?issuerAt(evidence.listings,symbol,date):null;
+      const c=s.c[i],raw=evidence?evidence.rawClose?.[issuer?.securityId]?.[date]:c;
+      if(evidence&&(!issuer||issuer.from>dates[i-252]))continue;
+      if(!(c>0)||!Number.isFinite(raw)||raw<MIN_PRICE)continue;
       let dollars = 0, n = 0; for (let k = i; k > i - 20 && k >= 0; k--) if (s.c[k] > 0) { dollars += s.c[k] * s.v[k]; n++; }
       if (n < 15 || dollars / n < MIN_DOLLARS) continue;
-      let last = c; for (let k = i + 1; k <= next; k++) if (s.c[k] > 0) last = s.c[k];
-      forward.set(symbol, last / c - 1);
+      const terminal=evidence?.terminal?.[issuer?.securityId];
+      const payout=terminal?.source&&terminal.basis==="split"&&terminal.session>date&&terminal.session<=dates[next]&&terminal.session===issuer?.through?terminal.proceeds:null;
+      const end=issuer&&issuer.through<dates[next]?null:s.c[next];
+      forward.set(symbol,exitReturn(c,end,payout));
       const bars = []; for (let k = Math.max(0, i - 300); k <= i; k++) if (s.c[k] > 0) bars.push({t: dates[k], o: s.c[k], h: s.h[k], l: s.l[k], c: s.c[k], v: s.v[k]});
-      const m = momentumMetrics(bars); if (!m) { eligible.push({symbol, m: null}); continue; }
+      const m = bars.at(-253)?.t===dates[i-252]?momentumMetrics(bars):null; if (!m) { eligible.push({symbol, m: null}); continue; }
       eligible.push({symbol, m, jump: jumpShare(bars.map(b => b.c)), quality: q?.[symbol] ?? {profitable: null, netIncomeTtm: null, revenueGrowth: null, asOf: null}});
     }
     const ranked = list => scoreLeaders(list).sort((a, b) => b.score - a.score || a.symbol.localeCompare(b.symbol));
     const withM = eligible.filter(e => e.m), pass = withM.filter(e => passesMomentum(e.m, 1e9, e.quality)), passNoProfit = withM.filter(e => passesMomentum(e.m, 1e9, {profitable: null}));
     const top20 = ranked(pass).slice(0, TOP), top20NoProfit = ranked(passNoProfit).slice(0, TOP), top20NoJumps = ranked(pass.filter(e => !(e.jump > JUMP_SHARE))).slice(0, TOP);
-    const avg = list => list.length ? mean(list.map(e => forward.get(e.symbol))) : null;
-    const spyRet = spy[next] / spy[i] - 1;
+    const avg = list => list.length&&list.every(e=>Number.isFinite(forward.get(e.symbol))) ? mean(list.map(e => forward.get(e.symbol))) : null;
+    const spyRet=exitReturn(spy[i],spy[next]);
     let sma = 0, smaN = 0; for (let k = i; k > i - 200 && k >= 0; k--) if (spy[k] > 0) { sma += spy[k]; smaN++; }
     const marketUp = smaN >= 190 ? spy[i] > sma / smaN : null;  // S&P 500 (SPY) above its 200-day average at this month-end
     let costData = null;
     if (COST_MODE) {  // live rule: 40% minimum; returns and dollar volume for every priced stock
       const live = ranked(pass.filter(e => e.m.r12_1 >= 0.40)).map(e => e.symbol), ret = {}, dv = {};
-      for (const [symbol, s] of series) { const c = s.c[i]; if (!(c > 0)) continue; let last = c; for (let k = i + 1; k <= next; k++) if (s.c[k] > 0) last = s.c[k]; ret[symbol] = last / c - 1;
+      for (const [symbol, s] of series) { const c = s.c[i]; if (!(c > 0)) continue; ret[symbol]=forward.get(symbol)??null;
         let d = 0, n = 0; for (let k = i; k > i - 20 && k >= 0; k--) if (s.c[k] > 0) { d += s.c[k] * s.v[k]; n++; } dv[symbol] = n ? d / n : 0; }
       costData = {order: live, ret, dv};
     }
@@ -149,6 +119,10 @@ export function runBacktest({dates, series, spy, quality}) {
       holdings: top20.map(e => e.symbol)});
   }
   const usable = months.filter(m => names.every(k => m[k] !== null));
+  if(evidence&&(!usable.length||usable.length!==months.length)){
+    const gaps=months.filter(m=>m.universe===null||m.spy===null).map(m=>m.date);
+    throw Error("No report. Incomplete ranks, exits or benchmark. Unmatched months "+gaps.join(", "));
+  }
   const series_ = k => usable.map(m => m[k]);
   const excess = k => usable.map(m => m[k] - m.universe);
   const summary = {};
@@ -171,7 +145,8 @@ export function simulateCosts(monthly, variant) {
   let held = []; const out = [];
   for (const mo of monthly) {
     const d = mo.costData, month = mo.date.slice(0, 7); if (!d || d.order.length < TOP) continue;
-    const alive = held.filter(s => s in d.ret);
+    if(held.some(s=>!Number.isFinite(d.ret[s])))throw Error("Unresolved previous holding");
+    const alive = held;
     let next;
     if (!alive.length || variant === "monthly" || (variant === "quarterly" && isRebalance(month, variant))) next = d.order.slice(0, TOP);
     else if (variant === "quarterly") next = [...alive];
@@ -179,7 +154,8 @@ export function simulateCosts(monthly, variant) {
     for (const s of d.order) { if (next.length >= TOP) break; if (!next.includes(s)) next.push(s); }
     const w = 1 / next.length, sells = held.filter(s => !next.includes(s)), buys = next.filter(s => !held.includes(s));
     const cost = [...sells, ...buys].reduce((a, s) => a + w * oneWayCost(d.dv[s] ?? 0), 0);
-    const gross = next.reduce((a, s) => a + (d.ret[s] ?? 0), 0) / next.length;
+    if(!next.length||next.some(s=>!Number.isFinite(d.ret[s])))throw Error("Unresolved holding");
+    const gross = next.reduce((a, s) => a + d.ret[s], 0) / next.length;
     out.push({month, gross, cost, net: (1 + gross) * (1 - cost) - 1, swaps: buys.length, spy: mo.spy, holdings: next});
     held = next;
   }
@@ -360,24 +336,29 @@ if (process.argv.includes("--self-test")) {
   assert(key && secret, "ALPACA_API_KEY and ALPACA_API_SECRET required");
   const headers = {"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret, Accept: "application/json"};
   const started = Date.now();
-  const {source: assetSource, assets} = await loadAssets(headers);
+  if(!process.env.RADAR_ASOF_FILE)throw Error("Recomputation withheld. Provide preserved as-of-v3 issuer, calendar, filing and raw price evidence.");
+  const sec=JSON.parse(await fs.readFile(process.env.RADAR_ASOF_FILE,"utf8"));
+  assert(sec.version==="asof-v3"&&sec.calendarSource&&sec.listingSource&&sec.rawClose&&Array.isArray(sec.facts)&&Array.isArray(sec.sessions));
+  const assetSource=sec.listingSource,assets=sec.listings.filter(a=>EXCHANGES.has(a.exchange)&&SYMBOL.test(a.symbol)&&!NOT_COMMON.test(a.name??"")&&!FUND.test(a.name??""));
+  assert(assets.length&&new Set(assets.map(a=>a.symbol)).size===assets.length,"Missing or reused security identity");
+  if(assets.some(a=>!issuerAt(sec.listings,a.symbol,a.from)))throw Error("Unverified listing window");
   console.error(JSON.stringify({assetSource, assets: assets.length, inactive: assets.filter(a => a.status === "inactive").length}));
   const spyRows = []; await loadBars(["SPY"], headers, m => spyRows.push(...(m.get("SPY") ?? [])));
   const dates = spyRows.map(b => b.t.slice(0, 10)), at = new Map(dates.map((d, i) => [d, i])), spy = new Float64Array(spyRows.map(b => b.c));
+  assert.deepEqual(dates,sec.sessions,"Unmatched exchange calendar or benchmark");
+  assert(dates.every((d,i)=>!i||d>dates[i-1]));
   const series = new Map(); let kept = 0;
   const requests = await loadBars(assets.map(a => a.symbol), headers, batch => {
     for (const [symbol, rows] of batch) {
       const c = new Float64Array(dates.length), h = new Float64Array(dates.length), l = new Float64Array(dates.length), v = new Float64Array(dates.length), o = new Float64Array(dates.length);
-      for (const b of rows) { const i = at.get(b.t.slice(0, 10)); if (i === undefined) continue; c[i] = b.c; h[i] = b.h; l[i] = b.l; v[i] = b.v; o[i] = b.o; }
+      for (const b of rows) { const i = at.get(b.t.slice(0, 10)); if (i === undefined) continue; if(c[i])throw Error("Duplicate stock observation"); c[i] = b.c; h[i] = b.h; l[i] = b.l; v[i] = b.v; o[i] = b.o; }
       // Keep only stocks that were ever liquid enough to be eligible.
-      let ever = false; for (let i = 19; i < dates.length && !ever; i += 5) { let s = 0, n = 0; for (let k = i - 19; k <= i; k++) if (c[k] > 0) { s += c[k] * v[k]; n++; } if (n >= 15 && s / n >= MIN_DOLLARS && c[i] >= MIN_PRICE) ever = true; }
+      let ever = false; for (let i = 19; i < dates.length && !ever; i++) { let s = 0, n = 0; for (let k = i - 19; k <= i; k++) if (c[k] > 0) { s += c[k] * v[k]; n++; } if (n >= 15 && s / n >= MIN_DOLLARS) ever = true; }
       if (ever) { series.set(symbol, {c, h, l, v, o}); kept++; }
     }
   });
-  let sec = null;
-  if (process.env.SEC_USER_AGENT?.includes("@")) { try { sec = await loadSec(process.env.SEC_USER_AGENT.trim()); } catch (e) { console.error("SEC unavailable: " + e.message); } }
-  console.error(JSON.stringify({kept, requests, secTickers: sec?.tickerCount ?? 0, secQuarters: sec?.quarters ?? 0}));
-  const result = runBacktest({dates, series, spy, quality: sec ? date => qualityAt(sec, date) : null});
+  if(kept===0)throw Error("No historical coverage");
+  const result = runBacktest({dates, series, spy, quality:date=>qualityAt(sec,date), evidence:sec});
   if (HUNTER_MODE) {
     const hr = hunterReport(dates, series);
     await fs.mkdir(outDir, {recursive: true}); await fs.writeFile(path.join(outDir, "liquidity-hunter.json"), JSON.stringify({preregistration: "docs/LIQUIDITY_HUNTER_TEST_PREREGISTRATION.md", ...hr}, null, 1));
@@ -402,7 +383,7 @@ if (process.argv.includes("--self-test")) {
     console.log("THRESHOLDS_JSON " + JSON.stringify(tr));
     process.exit(0);
   }
-  const report = {preregistration: "docs/MOMENTUM_LEADERS_BACKTEST_PREREGISTRATION.md", data: {assetSource, assets: assets.length, inactive: assets.filter(a => a.status === "inactive").length, keptLiquid: kept, barRequests: requests, profitData: !!sec, secQuarters: sec?.quarters ?? 0, minutes: Math.round((Date.now() - started) / 60000)}, ...result};
+  const report = {preregistration: "docs/MOMENTUM_LEADERS_BACKTEST_PREREGISTRATION.md", data: {scope:"asof-v3 retrospective diagnostic. Membership and feed completeness require independent verification.",assetSource, assets: assets.length, inactive: assets.filter(a => a.status === "inactive").length, keptLiquid: kept, barRequests: requests, profitData: !!sec, secFacts: sec.facts.length, minutes: Math.round((Date.now() - started) / 60000)}, ...result};
   await fs.mkdir(outDir, {recursive: true}); await fs.writeFile(path.join(outDir, "momentum-backtest.json"), JSON.stringify(report, null, 1));
   const pct = x => x == null ? "—" : (100 * x).toFixed(2) + "%";
   console.log("VERDICT " + report.verdict + ": Top 20 minus universe, mean per month " + pct(result.primary.mean) + " (95% " + pct(result.primary.low) + " to " + pct(result.primary.high) + "), " + result.months + " months");
