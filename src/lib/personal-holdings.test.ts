@@ -36,6 +36,30 @@ describe("personal holdings", () => {
 });
 
 describe("app-reported change", () => {
+  it("uses an optional broker USD value only for the cost estimate and preserves earlier snapshots", () => {
+    const rows = parseRows("Demo account,FICTION-A,2,20,+25%\nDemo account,FICTION-B,3,30");
+    const history = [{day:"2027-01-05",rows},{day:"2027-01-06",rows}];
+    const next = applyAppChanges(history,"2027-01-06","Demo account,FICTION-A,,25.00\nDemo account,FICTION-B,+20%");
+    expect(next[0]).toBe(history[0]);
+    expect(next[1].rows[0]).toEqual({...rows[0],appReferenceValueCents:2500});
+    expect(estimateStartingCents(next[1].rows[0])).toBe(2000);
+    expect(withTotals(next[1].rows)).toEqual(withTotals(rows));
+    expect(readHistory(JSON.stringify(next))).toEqual(next);
+    expect(applyAppChanges(next,"2027-01-06","Demo account,FICTION-A,+25%,0")[1].rows[0].appReferenceValueCents).toBe(0);
+  });
+  it("rejects invalid broker values, duplicate/partial matches, and stale-date edits atomically", () => {
+    const rows = parseRows("Demo account,FICTION-A,2,20\nDemo account,FICTION-B,3,30");
+    const history = [{day:"2027-01-05",rows},{day:"2027-01-06",rows}];
+    for (const value of ["-1","24.001","1e2","10000000000","$25"]) {
+      expect(() => applyAppChanges(history,"2027-01-06","Demo account,FICTION-A,+25%,25\nDemo account,FICTION-B,+30%,"+value)).toThrow(/Line 2/);
+    }
+    expect(() => applyAppChanges(history,"2027-01-06","Demo account,FICTION,+25%,25")).toThrow(/No matching/);
+    expect(() => applyAppChanges(history,"2027-01-06","Demo account,FICTION-A,+25%\ndemo account,fiction-a,,25")).toThrow(/Duplicate/);
+    expect(() => applyAppChanges(history,"2027-01-05","Demo account,FICTION-A,+25%,25")).toThrow(/newer snapshot/i);
+    expect(history[1].rows).toEqual(parseRows("Demo account,FICTION-A,2,20\nDemo account,FICTION-B,3,30"));
+  });
+
+
   it("preserves older snapshots and keeps zero distinct from an unknown change", () => {
     const rows = parseRows("Alpha,DEMO,1,10\nBeta,DEMO,,8");
     const history = [{day:"2027-01-05",rows},{day:"2027-01-06",rows}];

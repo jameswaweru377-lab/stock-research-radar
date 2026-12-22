@@ -58,3 +58,13 @@ it("compares market value with the implied buy cost on the same covered holdings
   expect(estimateMarketGain(rows,marks,now)).toEqual({cents:900,rate:.6,compared:1});
   expect(estimateMarketGain(rows,{},now)).toBeNull();
 });
+
+it("uses a corrected app reference for bought cost without replacing delayed market prices", () => {
+  const original = {...holding("Demo account","FICT","2",2000),appChangeBps:2500};
+  const corrected = {...original,appReferenceValueCents:2500};
+  const marks = {FICT:{price:12,previousClose:10,asOf}};
+  expect(summarizeHoldingMarket([corrected],marks,now)).toEqual(summarizeHoldingMarket([original],marks,now));
+  expect(estimateMarketGain([original],marks,now)).toEqual({cents:800,rate:.5,compared:1});
+  expect(estimateMarketGain([corrected],marks,now)).toEqual({cents:400,rate:.2,compared:1});
+  expect(estimateMarketGain([corrected],{},now)).toBeNull();
+});

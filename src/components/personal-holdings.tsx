@@ -489,7 +489,7 @@ function PersonalHoldingsView({scope}: {scope:string}) {
           <form className={styles.form} onSubmit={saveReportedChanges}>
             <label>Reported changes <textarea className="control" rows={5} maxLength={maxImportLength} required
               value={changeDraft} aria-describedby="reported-change-format" onChange={e=>{setChangeDraft(e.target.value);setChangeNotice("");}}/></label>
-            <p id="reported-change-format" className="d-note">One row per change: account, exact holding label, signed percentage. Updates {latest.day} only without changing shares or values.</p>
+            <p id="reported-change-format" className="d-note">One row per update: account, exact holding label, signed percentage, optional app value in USD. To update only the USD value, leave the percentage blank. Updates {latest.day} only. The app value helps estimate what you paid; it does not replace market prices.</p>
             <button className="d-btn" type="submit">Save app-reported changes</button>
             {changeNotice && <p role="status">{changeNotice}</p>}
           </form>
