@@ -86,3 +86,8 @@ For follow-up, compare actual provider 429 logs by endpoint and existing
 production-health artifacts during comparable regular market sessions before
 and after this release; do not infer account-wide quota savings from isolate-local
 cache behavior or compare weekend traffic with market-day traffic.
+
+
+### Markets heatmap
+
+The company universe and business groups come from the saved largest-company snapshot (up to 30 known businesses, one per verified company). Tile area defaults to saved market capitalization; Daily move sizes by the absolute displayed change with a minimum tile size. During regular US trading the visible map asks the existing bounded quote endpoint once per minute for those symbols. Only same-session last trades with a dated comparable prior close count: IEX at most 3 minutes old, delayed SIP at most 18 minutes old. Unverified moves remain grey and unavailable, never yesterday’s return. Outside regular hours the map shows the dated completed-session snapshot; no intraday requests are made. Sector names and boundaries remain while tile hue uses the same performance scale as Watchlist. No new paid source, scheduled job or market-cap estimation.
