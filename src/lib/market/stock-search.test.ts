@@ -8,7 +8,7 @@ describe("global stock search",()=>{
   for(const query of ["","  ","!!","A\nB","A".repeat(81)])expect(parseStockSearch(query)).toBeNull();
  });
  it("opens an exact ticker even if other symbols start with it",()=>{
-  expect(resolveStockSearch("nvda",[row("NVDL","NVIDIA 2X ETF"),row("NVDA","NVIDIA Corporation")],2)).toMatchObject({directSymbol:"NVDA",results:[row("NVDA","NVIDIA Corporation"),row("NVDL","NVIDIA 2X ETF")]});
+  expect(resolveStockSearch("nvda",[row("NVDAA","Synthetic prefix match"),row("NVDA","NVIDIA Corporation")],2)).toMatchObject({directSymbol:"NVDA",results:[row("NVDA","NVIDIA Corporation"),row("NVDAA","Synthetic prefix match")]});
  });
  it("opens the unique exact company name, not a leveraged fund",()=>{
   expect(resolveStockSearch("Nvidia",[row("NVDL","NVIDIA 2X ETF"),row("NVDA","NVIDIA Corporation - Common Stock")],2).directSymbol).toBe("NVDA");
