@@ -100,3 +100,14 @@ it("does not combine components from separate filings on the same day",()=>{
  },checked);
  expect(result.debt.amount).toBeNull();
 });
+it("uses the latest four quarters when they are newer than the annual report",()=>{
+ const q=(start:string,end:string,value:number)=>fact("revenue",value,{start,end,filed:end,form:"10-Q",fiscalPeriod:null});
+ const result=businessFundamentals({revenue:[
+  fact("revenue",100,{start:"2024-02-04",end:"2025-02-01"}),q("2024-02-04","2024-05-04",20),q("2024-05-05","2024-08-03",25),q("2024-08-04","2024-11-02",25),
+  fact("revenue",120),q("2025-02-02","2025-05-03",28),q("2025-05-04","2025-08-02",30),q("2025-08-03","2025-11-01",30),
+  q("2026-02-01","2026-05-02",40),q("2026-05-03","2026-08-01",45),q("2026-08-02","2026-10-31",50),
+ ]},checked);
+ // 32 (fourth quarter: 120 - 28 - 30 - 30) + 40 + 45 + 50 = 167, against 30 + 28 + 30 + 30 = 118 a year earlier.
+ expect(result.revenue).toMatchObject({basis:"four-quarters",amount:167,end:"2026-10-31",comparisonEnd:"2025-11-01"});
+ expect(result.revenue.growth).toBeCloseTo((167/118-1)*100);
+});

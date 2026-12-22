@@ -9,12 +9,12 @@ const dateLabel = (date: string) => dateFormat.format(new Date(date));
 const amount = (n: number | null) => n === null ? "Not available" : dollars.format(n);
 const pct = (n: number) => percent.format(n) + "%";
 
-function Evidence({ end, filed, sources, balance = false }: {
- end: string | null; filed: string | null; sources: string[]; balance?: boolean;
+function Evidence({ end, filed, sources, balance = false, basis }: {
+ end: string | null; filed: string | null; sources: string[]; balance?: boolean; basis?: "annual" | "four-quarters";
 }) {
  if (!end || !sources.length) return null;
  return <footer className={styles.evidence}>
-  <span>{balance ? "Balance at " : "Year ended "}<time dateTime={end}>{dateLabel(end)}</time></span>
+  <span>{balance ? "Balance at " : basis === "four-quarters" ? "4 quarters to " : "Year ended "}<time dateTime={end}>{dateLabel(end)}</time></span>
   {filed && <span>Filed through <time dateTime={filed}>{dateLabel(filed)}</time></span>}
   <span>{sources.map((url, i) => <a key={url} href={url} target="_blank" rel="noreferrer"
    aria-label={sources.length === 1 ? "SEC filing (opens in a new tab)" : "SEC filing " + (i + 1) + " (opens in a new tab)"}>
@@ -38,7 +38,7 @@ export function BusinessFundamentalsCard({ history, retrievedAt }: {
     <h3>Revenue</h3>
     <strong>{amount(revenue.amount)}</strong>
     <p>{revenue.growth !== null && revenue.comparisonEnd
-     ? <>{pct(revenue.growth)} vs. year ended <time dateTime={revenue.comparisonEnd}>{dateLabel(revenue.comparisonEnd)}</time></>
+     ? <>{pct(revenue.growth)} vs. {revenue.basis === "four-quarters" ? "the 4 quarters to" : "year ended"} <time dateTime={revenue.comparisonEnd}>{dateLabel(revenue.comparisonEnd)}</time></>
      : revenue.amount !== null ? "No comparable prior year." : "No comparable annual revenue."}</p>
     <Evidence {...revenue}/>
    </section>
@@ -60,7 +60,8 @@ export function BusinessFundamentalsCard({ history, retrievedAt }: {
   </div>
   <details className={styles.calculations}><summary>How these figures are calculated</summary>
    <ul>
-    <li>Revenue growth: (latest annual revenue ÷ prior annual revenue − 1) × 100. Requires consecutive, comparable fiscal years and a positive prior-year value.</li>
+    <li>Revenue: the latest four quarters when they are newer than the latest annual report, otherwise the latest fiscal year. A fourth quarter is the full year less its first three quarters.</li>
+    <li>Revenue growth: (revenue ÷ revenue for the same span a year earlier − 1) × 100. Requires comparable periods and a positive earlier value.</li>
     <li>Free cash flow: annual operating cash flow minus reported property and equipment purchases for the same period.</li>
     <li>Debt: take the reported debt and lease figure when available. Otherwise, show matched current and noncurrent long-term debt from the same filing, explicitly labeled long-term. Cash is shown separately, not netted.</li>
    </ul>

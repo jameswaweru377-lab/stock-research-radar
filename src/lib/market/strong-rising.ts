@@ -65,7 +65,7 @@ export function orderStrongRising(rows:StrongRisingCandidate[]):StrongRisingRow[
 export function strongRisingReason(r:Pick<StrongRisingRow,"r12"|"revenueGrowth"|"profitGrowth">){
  const pct=(x:number)=>Math.round(x*100)+"%";
  const profit=r.profitGrowth>=GROWTH_CAP?"profit turned positive or jumped":"profit up "+pct(r.profitGrowth);
- return "Up "+pct(r.r12)+" in a year, sales up "+pct(r.revenueGrowth)+", "+profit;
+ return "Up "+pct(r.r12)+" in a year, latest quarter sales up "+pct(r.revenueGrowth)+" on a year earlier, "+profit;
 }
 
 /** Shown under the list: what the test found, including the risk. */

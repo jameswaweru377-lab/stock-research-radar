@@ -73,11 +73,11 @@ const swingWords:Record<Swings,string>={calm:"calm price swings",medium:"medium 
 /** One plain line on why the stock is listed, using only the figures we hold. */
 export function strongButDownReason(r:Pick<StrongButDownRow,"fromHigh"|"quality"|"marketCap"|"swings">){
  const growth=r.quality.revenueGrowth;
- return [Math.round(-r.fromHigh*100)+"% below its 1-year high","profitable",growth==null?null:"sales up "+Math.round(growth*100)+"% on a year ago","worth "+money(r.marketCap),swingWords[r.swings]].filter(Boolean).join(" · ");
+ return [Math.round(-r.fromHigh*100)+"% below its 1-year high","profitable",growth==null?null:"latest quarter sales up "+Math.round(growth*100)+"% on a year earlier","worth "+money(r.marketCap),swingWords[r.swings]].filter(Boolean).join(" · ");
 }
 /** One plain line for the window view, using only figures we hold. */
 export function strongWindowReason(r:StrongWindowRow,key:StrongWindowKey){
  const growth=r.revenueGrowth,label=strongWindows.find(w=>w.key===key)!.label;
- return [Math.round(-r[key]!*100)+"% down in "+label,"profitable",growth==null?null:"sales up "+Math.round(growth*100)+"% on a year ago","worth "+money(r.marketCap),r.swings?swingWords[r.swings]:null].filter(Boolean).join(" · ");
+ return [Math.round(-r[key]!*100)+"% down in "+label,"profitable",growth==null?null:"latest quarter sales up "+Math.round(growth*100)+"% on a year earlier","worth "+money(r.marketCap),r.swings?swingWords[r.swings]:null].filter(Boolean).join(" · ");
 }
 export const strongButDownNote="Strong companies trading below their recent high. Something to research, not a signal to buy: a falling price can keep falling.";

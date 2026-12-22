@@ -4,8 +4,8 @@ import {fetchSecFundamentals,secFramesKey,type SecFundamentalsFile} from "../../
 import {runDataCheck,type AiBinding} from "../../src/lib/market/sec-data-check";
 import {phaseChanges,validPhaseChanges,type PhaseChangesFile} from "../../src/lib/market/phase-changes";
 
-// Schema 8: frames add year-end cash and borrowings for Health, so rebuild once early.
-const schema="8",key=secFramesKey,changesKey="fundamentals/phase-changes-v1.json",maxSize=12*1024*1024,week=7*86400000,retryAfter=6*3600000;
+// Schema 9: capital spending also read as "productive assets" (NVIDIA, Amazon), so rebuild once early.
+const schema="9",key=secFramesKey,changesKey="fundamentals/phase-changes-v1.json",maxSize=12*1024*1024,week=7*86400000,retryAfter=6*3600000;
 const sleep=(ms:number)=>new Promise<void>(r=>setTimeout(r,ms));
 type Head=NonNullable<Awaited<ReturnType<SnapshotBucket["head"]>>>;
 type Cached={etag:string;file:SecFundamentalsFile;hasIssuerIds:boolean};

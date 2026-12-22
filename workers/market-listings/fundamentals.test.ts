@@ -101,7 +101,7 @@ describe("SEC issuer-identity cache upgrade",()=>{
   expect(fetcher.mock.calls.length).toBe(requestCount);
  });
  it("repairs a snapshot marked current whose rows lack valid IDs instead of trusting metadata",async()=>{
-  const {b}=await fixture("8"),fetcher=vi.fn(okFetch);
+  const {b}=await fixture("9"),fetcher=vi.fn(okFetch);
   expect(await refreshFundamentals(env,b,now,fetcher,async()=>{})).toMatchObject({companies:1200});
   expect((await readFundamentals(b))?.byTicker.T0.cik).toBe("0000000001");
  });

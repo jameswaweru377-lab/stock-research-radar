@@ -61,7 +61,7 @@ const debtInstant=["CashAndCashEquivalentsAtCarryingValue","LongTermDebt","LongT
 /** Used only where a filer has no main fact: profit including minority interests less the minority share (an accounting identity),
  * the single basic-and-diluted share count companies report when the two are equal, and basic shares for a loss year
  * (in a loss year every potential share is antidilutive, so diluted shares equal basic shares under ASC 260). */
-const fallbackDuration=["ProfitLoss","NetIncomeLossAttributableToNoncontrollingInterest","WeightedAverageNumberOfShareOutstandingBasicAndDiluted","WeightedAverageNumberOfSharesOutstandingBasic"] as const;
+const fallbackDuration=["ProfitLoss","NetIncomeLossAttributableToNoncontrollingInterest","WeightedAverageNumberOfShareOutstandingBasicAndDiluted","WeightedAverageNumberOfSharesOutstandingBasic","PaymentsToAcquireProductiveAssets"] as const;
 const dividendTags=[["CommonStockDividendsPerShareDeclared","USD-per-shares"],["CommonStockDividendsPerShareCashPaid","USD-per-shares"],["PaymentsOfDividendsCommonStock","USD"],["PaymentsOfDividends","USD"]] as const;
 type QuarterTag="Revenues"|"RevenueFromContractWithCustomerExcludingAssessedTax"|"NetIncomeLoss";
 type QuarterFrames=Partial<Record<QuarterTag,Frame|null>>;
@@ -92,7 +92,8 @@ export function buildFundamentals(tickers:Record<string,number>,frames:Fundament
    revenue:pick(c.Revenues?.get(cik),c.RevenueFromContractWithCustomerExcludingAssessedTax?.get(cik)),
    revenuePrior:pick(p.Revenues?.get(cik),p.RevenueFromContractWithCustomerExcludingAssessedTax?.get(cik)),
    netIncome:pick(c.NetIncomeLoss?.get(cik),netOfMinority(c.ProfitLoss?.get(cik),c.NetIncomeLossAttributableToNoncontrollingInterest?.get(cik))),operatingCashFlow:pick(c.NetCashProvidedByUsedInOperatingActivities?.get(cik)),
-   capex:pick(c.PaymentsToAcquirePropertyPlantAndEquipment?.get(cik)),dilutedShares:null,
+   // NVIDIA, Amazon and others file capital spending as "productive assets" instead.
+   capex:pick(c.PaymentsToAcquirePropertyPlantAndEquipment?.get(cik),c.PaymentsToAcquireProductiveAssets?.get(cik)),dilutedShares:null,
    assets:pick(b.Assets?.get(cik)),liabilities:pick(b.Liabilities?.get(cik)),equity:pick(b.StockholdersEquity?.get(cik)),
    currentAssets:pick(b.AssetsCurrent?.get(cik)),currentLiabilities:pick(b.LiabilitiesCurrent?.get(cik)),
   };
@@ -237,14 +238,16 @@ export async function fetchSecFundamentals(agent:string,fetcher:typeof fetch,now
    frames.quarter.current[tag]=await frame(tag,period);frames.quarter.prior[tag]=await frame(tag,before);
   }
  }
- // Lifecycle phase inputs (22 more requests): revenue for years t-2 and t-3, operating income for 4 years,
+ // Lifecycle phase inputs (24 more requests): revenue for years t-2 and t-3, operating income for 4 years,
  // and cash flow, capital spending, dividends, buybacks and acquisitions for the two or three years the file lacks.
  const l:LifecycleFrames={revenue:{},operatingIncome:{},operatingCashFlow:{},capex:{},dividends:{},buybacks:{},acquisitions:{}};
  for(const i of [2,3])for(const tag of ["Revenues","RevenueFromContractWithCustomerExcludingAssessedTax"] as const)(l.revenue[i]??={})[tag]=await frame(tag,"CY"+(year-i));
  for(const i of [0,1,2,3])l.operatingIncome[i]=await frame("OperatingIncomeLoss","CY"+(year-i));
  for(const i of [1,2]){
   l.operatingCashFlow[i]=await frame("NetCashProvidedByUsedInOperatingActivities","CY"+(year-i));
-  l.capex[i]=await frame("PaymentsToAcquirePropertyPlantAndEquipment","CY"+(year-i));
+  const property=await frame("PaymentsToAcquirePropertyPlantAndEquipment","CY"+(year-i)),productive=await frame("PaymentsToAcquireProductiveAssets","CY"+(year-i));
+  // Property and equipment first; "productive assets" fills only filers without it.
+  l.capex[i]=property||productive?new Map([...(productive??[]),...(property??[])]):null;
   l.dividends[i]={common:await frame("PaymentsOfDividendsCommonStock","CY"+(year-i)),all:await frame("PaymentsOfDividends","CY"+(year-i))};
  }
  for(const i of [0,1,2]){

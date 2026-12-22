@@ -50,7 +50,7 @@ it("orders by Ranked score, then the bigger drop",()=>{
 });
 
 it("explains each stock in one plain line",()=>{
- expect(strongButDownReason({fromHigh:-0.38,quality:good,marketCap:2.9e12,swings:"big"})).toBe("38% below its 1-year high · profitable · sales up 22% on a year ago · worth $2.9T · big price swings");
+ expect(strongButDownReason({fromHigh:-0.38,quality:good,marketCap:2.9e12,swings:"big"})).toBe("38% below its 1-year high · profitable · latest quarter sales up 22% on a year earlier · worth $2.9T · big price swings");
 });
 
 describe("isStrong",()=>{
@@ -80,7 +80,7 @@ describe("window falls",()=>{
   expect(windowFalls(Array.from({length:9},(_,i)=>row("S"+i,-0.05-i/100,null,null)),"d2",5)).toHaveLength(5);
  });
  it("writes a plain reason line from held figures only",()=>{
-  expect(strongWindowReason(row("A",-0.062,null,null),"d2")).toBe("6% down in 2 days · profitable · sales up 10% on a year ago · worth $20B · calm price swings");
+  expect(strongWindowReason(row("A",-0.062,null,null),"d2")).toBe("6% down in 2 days · profitable · latest quarter sales up 10% on a year earlier · worth $20B · calm price swings");
  });
 });
 
