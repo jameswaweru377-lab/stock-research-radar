@@ -5,7 +5,8 @@ export function issuerAt(listings,symbol,date){
  const rows=listings.filter(x=>x.symbol===symbol);
  if(rows.length!==1)return null;
  const x=rows[0];
- return x.securityId&&x.shareClass&&/^\d{10}$/.test(x.cik)&&validDay(x.from)&&validDay(x.through)&&x.from<=date&&date<=x.through?x:null;
+ return validDay(date)&&typeof x.securityId==="string"&&x.securityId.trim()&&
+   typeof x.shareClass==="string"&&x.shareClass.trim()&&x.cik!=="0000000000"&&/^\d{10}$/.test(x.cik)&&validDay(x.from)&&validDay(x.through)&&x.from<=date&&date<=x.through?x:null;
 }
 export function qualityAt({facts,listings},date){
  const result=Object.create(null);
@@ -17,7 +18,7 @@ export function qualityAt({facts,listings},date){
    if(r.cik!==issuer.cik||r.taxonomy!=="us-gaap"||r.unit!=="USD"||r.concept!=="NetIncomeLoss"||
       !/^\d{10}-\d{2}-\d{6}$/.test(r.accession)||!Number.isFinite(r.value)||!validDay(r.start)||!validDay(r.end))continue;
    const at=Date.parse(r.accepted),span=(Date.parse(r.end)-Date.parse(r.start))/86400000;
-   if(!Number.isFinite(at)||!/(Z|[+-]\d\d:\d\d)$/.test(r.accepted)||ny.format(at)>=date||r.end>ny.format(at)||span<75||span>104)continue;
+   if(!Number.isFinite(at)||!validDay(r.accepted.slice(0,10))||!/(Z|[+-]\d\d:\d\d)$/.test(r.accepted)||ny.format(at)>=date||r.end>ny.format(at)||span<75||span>104)continue;
    const old=versions.get(r.end);
    if(!old||at>old.at)versions.set(r.end,{...r,at});
    else if(at===old.at&&r.value!==old.value)old.conflict=true;

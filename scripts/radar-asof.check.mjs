@@ -16,4 +16,9 @@ for(const [exit,payout,want] of [[undefined,null,null],[0,null,null],[70,null,-.
  const r=exitReturn(100,exit,payout);
  if(want===null)assert.equal(r,null);else assert.ok(Math.abs(r-want)<1e-12);
 }
+for(const bad of [{securityId:" "},{shareClass:" "},{cik:"0000000000"}]){
+ const invalid={...issuer,...bad};
+ assert.equal(qualityAt({listings:[invalid],facts:facts.map(f=>({...f,cik:invalid.cik}))},session).TEST,undefined);
+}
+assert.equal(qualityAt({...sec,facts:[{...facts[0],accepted:"2025-02-30T20:00:00Z"},...facts.slice(1)]},session).TEST,undefined);
 console.log("PASS dated issuer, acceptance, late amendment, taxonomy, gap and terminal payout");
