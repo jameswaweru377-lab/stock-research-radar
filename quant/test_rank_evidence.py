@@ -49,3 +49,8 @@ def test_ambiguous_current_ticker_is_withheld():
     for order in (rows, reversed(rows)):
         result, conflicts = unique_issuers(order)
         assert list(result) == ["B"] and conflicts == ["A"]
+
+
+def test_ranked_trend_label_matches_the_two_prior_month_end_marks():
+    from quant.ewom_live import SIGNAL_LABELS
+    assert SIGNAL_LABELS["trend"] == "Price trend (11 months before the ranking month)"

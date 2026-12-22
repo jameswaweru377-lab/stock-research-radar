@@ -34,7 +34,7 @@ from .phase3_universe import SUBMISSIONS_URL, alpaca_assets, download, match_ass
 FORWARD_FIRST = "2025-12"
 FUND_SIC, FUND_NAME, is_fund = p4.FUND_SIC, p4.FUND_NAME, p4.is_fund
 SIGNAL_LABELS = {"profitability": "Profit vs assets", "growth": "Revenue growth", "value": "Value (earnings vs price)",
-                 "trend": "Price trend (12 months)", "shares": "Few new shares issued"}
+                 "trend": "Price trend (11 months before the ranking month)", "shares": "Few new shares issued"}
 
 
 def last_complete_month(today):
