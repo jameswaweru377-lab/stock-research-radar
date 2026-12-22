@@ -157,3 +157,18 @@ it("calls the ranking date the data date, not the update date",async()=>{
  expect(html).toContain("Publication time not recorded (built 19 Dec 2026, 07:55 UTC).");
  expect(html).not.toContain("Updated 30 Nov 2026");
 });
+
+it("discloses the actual comparison sizes and the constraints on the top-40 buffer",async()=>{
+ const file:EwomFile={version:2,asof:"2026-11-30",month:"2026-11",generatedAt:"",stocks:1,tier:"",test:{},signalLabels:{},forward:{},
+  selectedTop:["AAA"],order:["AAA"],scoreOrder:["AAA"],rows:{AAA:{score:80,industry:"Retail",signals:{growth:.75,value:.9,trend:.5},cap:2e9,
+   cohorts:{growth:{scope:"market",n:9,fallback:true},value:{scope:"industry",n:5,fallback:false}}}}};
+ vi.mocked(readQualityList).mockResolvedValue(ewomList(file,null));
+ const html=renderToStaticMarkup(await RankedPage({searchParams:Promise.resolve({view:"companies"})}));
+ const table=html.split("<tbody>")[1].split("</tbody>")[0];
+ expect(table).toContain("Growth compared with 9 across the market (industry fallback)");
+ expect(table).toContain("Value compared with 5 in the industry");
+ expect(table).toContain("Trend comparison group unavailable");
+ expect(html).not.toContain("Swap a stock only");
+ expect(html).toContain("eligible top-40 holdings");
+ expect(html).toContain("three slots per known industry");
+});
