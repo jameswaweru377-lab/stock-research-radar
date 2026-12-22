@@ -82,3 +82,18 @@ it("labels a held-over flat reading by EAT trading time and does not use it for 
   expect(since).not.toContain("Last quote");
   expect(since).toContain('aria-label="FICT, Demo A, Demo B: Unavailable"');
 });
+
+it.each(["market","since-purchase"] as const)("groups both %s modes by business, combines exact tickers and keeps unidentified holdings",mode=>{
+ selected.mode=mode;
+ const grouped={day:"2026-12-18",rows:parseRows("Demo A,NVDA,1,10,0\nDemo B,NVDA,2,20,0\nDemo A,FICT,1,10,0\nDemo B,Unverified example,1,5,+30")};
+ const html=renderToStaticMarkup(<PortfolioHeatmap snapshot={grouped} delayed={{...delayed,key:"FICT,NVDA",recognized:["NVDA","FICT"],...({businessGroups:{FICT:"health"}} as object),marks:{
+  NVDA:{price:12,asOf:"2026-12-21T15:04:00Z",dayChangeBps:200},
+  FICT:{price:8,asOf:"2026-12-21T15:04:00Z",dayChangeBps:-300}
+ }}}/>);
+ expect(html).toContain('data-sector="tech"');
+ expect(html).toContain('data-sector="health"');
+ expect(html).toContain('data-sector="rest"');
+ expect(html.match(/aria-label="NVDA, Demo A, Demo B:/g)).toHaveLength(1);
+ expect(html).toContain('aria-label="Unverified example, Demo B: Unavailable"');
+ expect(html).toContain("equal-weight average");
+});

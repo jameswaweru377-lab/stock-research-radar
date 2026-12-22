@@ -71,3 +71,18 @@ describe("private delayed portfolio quotes",()=>{
   });
 });
 function portfolioMinute(){return 60_000;}
+
+it("returns business groups from the same bounded exact-symbol listing read",async()=>{
+ vi.setSystemTime(now+42);
+ mocks.listing.mockResolvedValueOnce({session:"2026-12-18",rows:[
+  {symbol:"FICT",sector:"Manufacturing",industry:{sic:"2834",description:"Pharmaceutical preparations"}},
+  {symbol:"NVDA",sector:"Manufacturing"},
+  {symbol:"NOTASKED",sector:"Finance"},
+ ]});
+ mocks.alpaca.mockResolvedValueOnce({});
+ const response=await POST(request({symbols:["FICT","NVDA","UNKNOWN"]}));
+ const body=await response.json();
+ expect(body.businessGroups).toEqual({FICT:"health",NVDA:"tech"});
+ expect(mocks.listing).toHaveBeenCalledTimes(1);
+ expect(mocks.alpaca).toHaveBeenCalledExactlyOnceWith(["FICT","NVDA"],"delayed_sip");
+});
