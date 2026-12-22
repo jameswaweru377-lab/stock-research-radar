@@ -21,6 +21,13 @@ it("renders performance colours with readable sector labels and missing evidence
   expect(result).toContain("Alpaca SIP (15 min delayed)");
   expect(result).toContain("Technology");
   expect(result).toContain("Finance");
+  expect(result).toContain("Technology companies");
+  expect(result).toContain("Finance companies");
+  expect(result).toContain("2/2 prices");
+  expect(result).toContain("0/1 prices");
+  expect(result).toContain("market-cap weighted move of displayed stocks only");
+  expect(result).toContain("data-sector=\"tech\"");
+  expect(result).toContain("data-sector=\"money\"");
   expect(result).toContain("Unavailable");
   expect(result).not.toContain("+5.0%");
 });

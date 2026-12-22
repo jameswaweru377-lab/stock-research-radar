@@ -1,4 +1,4 @@
-import type { MarketMapData, MapStock } from "./market-map";
+import type { Box, MarketMapData, MapStock } from "./market-map";
 import type { SessionQuote } from "./session-quote";
 import { marketSessionDate, marketSessionOpen, previousMarketSessionDate } from "../studio/market-session";
 
@@ -41,4 +41,25 @@ export function mapLayout(data: MarketMapData, moves: Record<string, MapMove>, m
     const stocks = [...group.stocks].sort((a, b) => weight(b) - weight(a));
     return { ...group, stocks, weights: stocks.map(weight), weight: stocks.reduce((sum, stock) => sum + weight(stock), 0) };
   }).sort((a, b) => b.weight - a.weight);
+}
+
+/** The header occupies at most 24 logical pixels or 28% for small groups. Tiles exactly fill the remaining area. */
+export function sectorBody(box: Box): Box {
+  return { x: 0, y: 0, w: box.w, h: box.h - Math.min(24, box.h * 0.28) };
+}
+
+/** Weighted move of the displayed companies ONLY, ignoring unavailable prices rather than treating them as zero.
+ * The count is part of the meaning, particularly for a partially observed group. */
+export function sectorMove(stocks: readonly MapStock[], moves: Record<string, MapMove>) {
+  let pricedCap = 0, totalCap = 0, weighted = 0, priced = 0;
+  for (const stock of stocks) {
+    totalCap += stock.cap;
+    const move = moves[stock.symbol];
+    if (move?.change == null || !Number.isFinite(move.change)) continue;
+    priced++;
+    pricedCap += stock.cap;
+    weighted += stock.cap * move.change;
+  }
+  return { change: pricedCap > 0 ? weighted / pricedCap : null, priced, total: stocks.length,
+    capCoverage: totalCap > 0 ? pricedCap / totalCap : 0 };
 }
