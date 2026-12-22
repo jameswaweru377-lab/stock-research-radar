@@ -28,7 +28,7 @@ export async function fetchDaily(start:string,symbols:string[]=FORWARD_SYMBOLS):
 
 export const ny=(t:Date)=>Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(t).map(p=>[p.type,p.value]));
 /** Today's regular-session day so far for each stock, built from 1-minute bars that are at least 15 minutes old. Null when today has no session bars yet. */
-export async function fetchIntraday(now=new Date(),symbols:string[]=FORWARD_SYMBOLS):Promise<{date:string;bars:Record<string,FBar>;observations:Record<string,string>}|null>{
+export async function fetchIntraday(now=new Date(),symbols:string[]=FORWARD_SYMBOLS):Promise<{date:string;bars:Record<string,FBar>;observations:Record<string,string>;opened:Record<string,string>}|null>{
  const key=process.env.ALPACA_API_KEY,secret=process.env.ALPACA_API_SECRET;
  if(!key||!secret)throw new Error("Alpaca market data is not configured.");
  const today=ny(now),date=today.year+"-"+today.month+"-"+today.day,parts:Record<string,{t:string;o:number;h:number;l:number;c:number}[]>={};
@@ -44,12 +44,12 @@ export async function fetchIntraday(now=new Date(),symbols:string[]=FORWARD_SYMB
   pageToken=typeof payload.next_page_token==="string"&&payload.next_page_token?payload.next_page_token:undefined;
  }while(pageToken&&++pages<4);
  if(pageToken)throw Error("Incomplete intraday history.");
- const bars:Record<string,FBar>={},observations:Record<string,string>={};
+ const bars:Record<string,FBar>={},observations:Record<string,string>={},opened:Record<string,string>={};
  for(const s of symbols){
   const reading=openingObservation(parts[s]??[],now);
-  if(reading){bars[s]=reading.bar;observations[s]=reading.last;}
+  if(reading){bars[s]=reading.bar;observations[s]=reading.last;opened[s]=reading.first;}
  }
- return Object.keys(bars).length?{date,bars,observations}:null;
+ return Object.keys(bars).length?{date,bars,observations,opened}:null;
 }
 type Minute={t:string;o:number;h:number;l:number;c:number;v?:number};
 export function openingObservation(rows:Minute[],now:Date){
@@ -59,5 +59,13 @@ export function openingObservation(rows:Minute[],now:Date){
  const start=ny(new Date(list[0].t));
  if(start.hour!=="09"||start.minute!=="30"||list.some(b=>Date.parse(b.t)%60000||!valid([day,b.o,b.h,b.l,b.c])||!(Number(b.v)>0)))return null;
  const bar:FBar=[day,list[0].o,Math.max(...list.map(b=>b.h)),Math.min(...list.map(b=>b.l)),list.at(-1)!.c,list.reduce((n,b)=>n+b.v!,0)];
- return {bar,last:list.at(-1)!.t};
+ return {bar,first:list[0].t,last:list.at(-1)!.t};
+}
+
+/** Reuse the delayed IEX batch reader with a cutoff at the end of the first minute. */
+export async function fetchOpeningMinute(day:string){
+ const open=["13:30","14:30"].map(t=>new Date(day+"T"+t+":00Z")).find(t=>marketSessionOpen(t)&&!marketSessionOpen(new Date(+t-60000)));
+ if(!open||+open+960000>Date.now())return [];
+ const result=await fetchIntraday(new Date(+open+960000));
+ return result?Object.entries(result.bars).map(([symbol,b])=>({symbol,at:result.opened[symbol],feed:"iex" as const,basis:"split" as const,open:b[1],volume:b[5]!})):[];
 }

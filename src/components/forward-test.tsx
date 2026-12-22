@@ -42,9 +42,9 @@ export function LiveCard({orders,live}:{orders:Orders;live:Live}){
    <h2 className="d-h2">{live.error?"Stale report":live.date?"● Live now":"Waiting for the open"}</h2>
    <span className="d-note">{live.error?"Live prices unavailable ("+live.error+"). Showing saved daily results.":"Prices are "+live.delayMinutes+" minutes behind, updated "+clock(live.asOf)+" and every minute."}</span>
   </div>
-  <p className="d-note">Last successful fetch {live.asOf||"unavailable"} · Last market observation {live.lastMarket??"unavailable"} · {orders.items.filter(o=>live.date===orders.date&&live.observations?.[o.symbol]).length} of {orders.items.length} orders with opening evidence.</p>
+  <p className="d-note">Last successful fetch {live.asOf||"unavailable"} · Last market observation {live.lastMarket??"unavailable"} · {orders.items.filter(o=>live.date===orders.date&&live.observations?.[o.symbol]).length} of {orders.items.length} orders with opening evidence. {orders.items.filter(o=>live.date!==orders.date||!live.observations?.[o.symbol]).length} pending.</p>
   <p className="d-note">{live.date?"Only stocks with a completed IEX opening minute have a model fill. Daily results exclude today.":"Opening evidence pending or missing for ("+day(orders.date)+")."}</p>
-  {symbols.length===0?<p className="watch-empty">No orders: every rule keeps its current position.</p>:
+  {symbols.length===0?<p className="watch-empty">No eligible orders. Check coverage before interpreting an empty list.</p>:
    <div className="d-scroll" tabIndex={0} role="region" aria-label="Orders for the open"><table className="d-table"><thead><tr><th>Stock</th><th>Grok</th><th>Gemini</th><th>Status</th></tr></thead><tbody>
     {symbols.map(s=>{const g=orders.items.find(o=>o.symbol===s&&o.rule==="grok"),m=orders.items.find(o=>o.symbol===s&&o.rule==="gemini");return <tr key={s}><th scope="row"><Link className="d-name" href={"/stocks/"+encodeURIComponent(s)} prefetch={false}><CompanyLogo symbol={s} size={32}/><b>{s}</b></Link></th><td>{g?orderText(g):"—"}</td><td>{m?orderText(m):"—"}</td><td>{live.date===orders.date&&live.observations?.[s]?"Filled at the open (paper model)":"Waiting"}</td></tr>;})}
    </tbody></table></div>}
@@ -147,12 +147,12 @@ export function ForwardTest(){
   {report&&<>
    <p className="d-note">Started {day(report.startDate)} · last price day {day(report.lastDate)} · {report.days} trading day{report.days===1?"":"s"} so far{report.tested<report.stocks?" · "+(report.stocks-report.tested)+" stocks unavailable":""}.</p>
    <p>{report.legacy?"Legacy archive · coverage unverified. ":""}Daily bar-open model only. Historical fills have no independent execution evidence. $10,000 per rule and stock, 15 bps per side. Signal v2 requires recorded volume for confluence. Lab defaults to 6 bps.</p>
-   <details><summary>Daily coverage · {report.unavailable} unavailable</summary>{report.coverage.map(c=><p key={c.date}>{c.date} · {c.observed}/{c.eligible} observed</p>)}</details>
-   {report.stale.length>0&&<p className="d-note" role="status">⚠ No recent price for {report.stale.join(", ")}. Totals are unavailable. No orders for affected stocks.</p>}
+   <details><summary>Daily coverage · {report.unavailable} unavailable</summary>{report.coverage.map(c=><p key={c.date}>{c.date} · {c.observed}/{c.eligible} daily bars, {c.openings??"unknown"} verified opening minutes</p>)}</details>
+   {report.stale.length>0&&<p className="d-note" role="status">⚠ Missing price, opening evidence or timely prior receipt for {report.stale.join(", ")}. Totals are unavailable. No orders for affected stocks.</p>}
    {state.kind==="ok"&&state.orders&&state.live&&<LiveCard orders={state.orders} live={state.live}/>}
    {state.kind==="ok"&&state.signals&&state.live&&<SignalCard book={state.signals} live={false}/>}
    <div className="d-tabs" role="group" aria-label="View">{([["all","All together"],["sector","By sector"],["stock","One stock"]] as const).map(([v,label])=><button key={v} type="button" aria-pressed={tab===v} onClick={()=>setTab(v)}>{label}</button>)}</div>
-   {report.tested===0?<div className="d-block"><p className="watch-empty">The test has started. Results appear after the next trading day closes.</p></div>:tab==="all"?<Overview report={report}/>:tab==="sector"?<Sectors report={report}/>:<OneStock report={report}/>}
+   {report.tested===0?<div className="d-block"><p className="watch-empty">Results require completed days, timely signals and matching opening evidence. See daily coverage above.</p></div>:tab==="all"?<Overview report={report}/>:tab==="sector"?<Sectors report={report}/>:<OneStock report={report}/>}
    <div className="d-block" data-soft><p className="d-note">How to read this: each stock gets $10,000 per rule and the rules are not changed after the start. A rule is only trusted if it beats just holding over months, in most stocks. Fills are modelled at the IEX bar open, not real trades or quotes. Prices are IEX daily bars, split-adjusted, with no dividends, 0.15% cost each way and no tax. The 25 stocks were picked for size and variety, but they are big companies today, so they lean toward winners. Simulated only. Nothing here is a real order, a forecast or advice.</p></div>
   </>}
  </div>;

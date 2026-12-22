@@ -19,7 +19,7 @@ export const FORWARD_SYMBOLS=FORWARD_GROUPS.flatMap(g=>g.symbols);
 export const START_CAPITAL=10_000,COST_BPS=15,WARMUP_BARS=200;
 export type FBar=[string,number,number,number,number,number?];
 /** bars hold the 200 warm-up days up to and including startDate, then every later day, oldest first. */
-export type ForwardState={version:1;journal?:boolean;through?:string;legacy?:boolean;startDate:string;launchedAt:string;bars:Record<string,FBar[]>;paused:Record<string,string>;
+export type ForwardState={version:1;openings?:Record<string,string>;received?:Record<string,string>;journal?:boolean;through?:string;legacy?:boolean;startDate:string;launchedAt:string;bars:Record<string,FBar[]>;paused:Record<string,string>;
  /** Saved price ÷ the feed's price for the same day, after the feed restated it (a split). Saved bars are never rewritten. */ basis?:Record<string,number>};
 const BASIS_TOLERANCE=0.005;
 const scaled=(b:FBar,f:number):FBar=>f===1?b:[b[0],b[1]*f,b[2]*f,b[3]*f,b[4]*f];
@@ -38,7 +38,13 @@ export function staleSymbols(state:ForwardState|Pick<ForwardState,"bars"|"paused
  const expected=expectedDays(state);
  return new Set(Object.keys(state.bars).filter(s=>{
   const actual=state.bars[s].slice(WARMUP_BARS);
-  return !state.paused[s]&&(actual.length!==expected.length||expected.some((day,i)=>actual[i]?.[0]!==day));
+  return !state.paused[s]&&(actual.length!==expected.length||expected.some((day,i)=>{
+   if(actual[i]?.[0]!==day)return true;
+   if(!state.openings)return false;
+   const prior=i===0?state.launchedAt:state.received?.[s+"|"+expected[i-1]];
+   const stamp=state.openings[s+"|"+day];
+   return !stamp||!prior||!(Date.parse(prior)<Date.parse(stamp));
+  }));
  }));
 }
 
@@ -98,7 +104,7 @@ export function buildReport(state:ForwardState){
  }
  const expected=expectedDays(state);
  const observed=new Map(FORWARD_SYMBOLS.map(s=>[s,new Set(state.bars[s].slice(WARMUP_BARS).map(b=>b[0]))]));
- const coverage=expected.map(date=>({date,observed:FORWARD_SYMBOLS.filter(s=>observed.get(s)?.has(date)).length,eligible:FORWARD_SYMBOLS.length}));
+ const coverage=expected.map(date=>({date,openings:state.openings?FORWARD_SYMBOLS.filter(s=>state.openings?.[s+"|"+date]).length:null,observed:FORWARD_SYMBOLS.filter(s=>observed.get(s)?.has(date)).length,eligible:FORWARD_SYMBOLS.length}));
  const complete=Object.keys(curves).length===FORWARD_SYMBOLS.length&&coverage.every(d=>d.observed===d.eligible);
  const dates=complete?[state.startDate,...expected]:[];
  const curve={dates,hold:[] as number[],grok:[] as number[],gemini:[] as number[]};

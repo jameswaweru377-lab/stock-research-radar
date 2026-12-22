@@ -60,7 +60,14 @@ it("withholds incomplete totals and counts only fully covered days",async()=>{
  expect(r.days).toBe(0);expect(r.totals.hold.value).toBeNull();
  await runStep(b,async()=>raw,now);
  const full=buildReport((await readState(b))!);
- expect(full.days).toBe(2);expect(full.totals.hold.value).toBeCloseTo(249625);
+ expect(full.coverage.map(d=>d.observed)).toEqual([25,25]);
+ expect(full.days).toBe(0);expect(full.totals.hold.value).toBeNull();
+ const timely=await launch();
+ const evidence=async(day:string)=>FORWARD_SYMBOLS.map(symbol=>({symbol,at:day+"T14:30:00Z",open:100,volume:10,feed:"iex" as const,basis:"split" as const}));
+ await runStep(timely.b,async()=>raw,new Date(sessions.at(-1)!+"T06:30Z"),evidence);
+ await runStep(timely.b,async()=>raw,now,evidence);
+ const report=buildReport((await readState(timely.b))!);
+ expect(report.days).toBe(2);expect(report.totals.hold.value).toBeCloseTo(249625);
 });
 it.each([4/3,2])("normalizes restated OHLCV by %s",async(factor)=>{
  const {b}=await launch(),raw=rows(sessions.slice(-3));
@@ -74,4 +81,29 @@ it("uses actual volume for confluence and refuses missing volume",()=>{
  const cell=()=>signalCells(hist,hist[199][0],false)["Combined confluence"];
  expect(cell().waiting).toBe("long");
  hist[199].pop();expect(cell().waiting).toBeNull();
+});
+it("requires an independently timed opening print and a prior receipt before projecting paper fills",async()=>{
+ const {b}=makeBucket();
+ const raw=rows(sessions.slice(-3));
+ const stamp=late+"T14:30:00Z";
+ const open=(symbol:string)=>({symbol,at:stamp,open:100,volume:10,feed:"iex" as const,basis:"split" as const});
+ const data=async()=>[open("SPY"),{...open("QQQ"),at:late+"T14:31:00Z"},{...open("CAT"),open:99}];
+ await runStep(b,async()=>rows(sessions.slice(0,-2)),new Date(late+"T07:00Z"),data);
+ const at=new Date(sessions.at(-1)!+"T06:30Z");
+ await runStep(b,async()=>raw,at,data);
+ const r=buildReport((await readState(b))!);
+ expect(r.coverage[0]).toMatchObject({observed:25,openings:1});
+ expect(r.tested).toBe(1);expect(r.totals.hold.value).toBeNull();
+ const all=async()=>FORWARD_SYMBOLS.map(open);
+ await runStep(b,async()=>raw,at,all);
+ expect(buildReport((await readState(b))!).totals.hold.value).toBeCloseTo(249625);
+ expect((await runStep(b,async()=>raw,at,all)).status).toBe("unchanged");
+});
+it("does not count fills when the preceding mark first arrives after the intended open",async()=>{
+ const {b}=makeBucket();
+ const all=async(day:string)=>FORWARD_SYMBOLS.map(symbol=>({symbol,at:day+"T14:30:00Z",open:100,volume:10,feed:"iex" as const,basis:"split" as const}));
+ await runStep(b,async()=>rows(sessions.slice(0,-2)),new Date(late+"T07:00Z"),all);
+ await runStep(b,async()=>rows(sessions.slice(-3)),now,all);
+ const r=buildReport((await readState(b))!);
+ expect(r.tested).toBe(0);expect(r.totals.hold.value).toBeNull();
 });

@@ -2,10 +2,13 @@ import {createHash} from "node:crypto";
 import type {ArchiveBucket} from "../studio/score-archive-r2";
 import {FORWARD_SYMBOLS,launchState,valid,type FBar,type ForwardState} from "./forward-test";
 import {isResearchSession,researchSessions} from "./research-calendar";
-import {firstSessionOpeningAfter} from "../studio/market-session";
+import {marketSessionOpen,firstSessionOpeningAfter} from "../studio/market-session";
 const ROOT="forward-test/v2/",HEAD=ROOT+"head.json",LEGACY="forward-test/v1/state.json";
 type Observation={symbol:string;bar:FBar;factor:number;revision:number;received:string;conflict:boolean};
-type Journal={version:2;source:"Alpaca IEX";adjustment:"split";launch:ForwardState;events:Observation[];parent:string|null;through:string};
+export type Opening={symbol:string;at:string;open:number;volume:number;feed:"iex";basis:"split"};
+type FetchOpen=(date:string)=>Promise<Opening[]>;
+type Proof=Opening&{received:string;revision:number;factor:number};
+type Journal={openings?:Proof[];version:2;source:"Alpaca IEX";adjustment:"split";launch:ForwardState;events:Observation[];parent:string|null;through:string};
 const digest=(s:string)=>createHash("sha256").update(s).digest("hex");
 const key=(id:string)=>ROOT+"days/"+id+".json";
 async function current(bucket:ArchiveBucket){
@@ -33,6 +36,11 @@ function replay(journal:Journal){
   (state.basis??={})[e.symbol]=e.factor;
  }
  for(const s of FORWARD_SYMBOLS)state.bars[s].sort((a,b)=>a[0].localeCompare(b[0]));
+ {
+  state.openings={};state.received={};
+  for(const e of journal.events)if(!e.conflict)state.received[e.symbol+"|"+e.bar[0]]=e.received;
+  for(const p of journal.openings??[])state.openings[p.symbol+"|"+p.at.slice(0,10)]=p.at;
+ }
  return state;
 }
 export async function readState(bucket:ArchiveBucket){
@@ -75,18 +83,48 @@ function extend(journal:Journal,raw:Record<string,FBar[]>,today:string,received:
  }
  return {changed:days.size>0||old!==journal.through,days:[...days].sort()};
 }
+/** A daily open alone cannot establish a 09:30 observation. Only corroborate post-launch events. */
+async function corroborate(journal:Journal,raw:Record<string,FBar[]>,fetchOpen:FetchOpen,at?:Date){
+ const proofs=journal.openings??=[],seen=new Set(proofs.map(p=>p.symbol+"|"+p.at.slice(0,10)));
+ const candidates=journal.events.filter(e=>!e.conflict&&!seen.has(e.symbol+"|"+e.bar[0]));
+ const dates=[...new Set(candidates.map(e=>e.bar[0]))].sort();
+ const changed=new Set<string>();
+ // One batch for the newest date plus one for historical repair. No new timer.
+ for(const date of new Set(dates.length?[dates.at(-1)!,dates[0]]:[])){
+  const rows=await fetchOpen(date).catch(()=>[] as Opening[]);
+  const received=at??new Date();
+  for(const e of candidates.filter(o=>o.bar[0]===date)){
+   const matches=rows.filter(r=>r.symbol===e.symbol);
+   const daily=raw[e.symbol]?.filter(b=>b[0]===date);
+   if(matches.length!==1||daily?.length!==1)continue;
+   const p=matches[0],stamp=Date.parse(p.at),factor=anchorFactor(e.bar,daily[0]);
+   if(!factor||p.feed!=="iex"||p.basis!=="split"||!Number.isFinite(stamp)||stamp%60000||
+      p.at.slice(0,10)!==date||!marketSessionOpen(new Date(stamp))||marketSessionOpen(new Date(stamp-60000))||
+      stamp+960000>+received||!Number.isFinite(p.volume)||p.volume<=0||p.open!==daily[0][1])continue;
+   proofs.push({...p,factor,received:received.toISOString(),revision:proofs.length+1});
+   changed.add(date);
+  }
+ }
+ return [...changed];
+}
 /** One conditional pointer publishes an immutable, self-contained journal. An interrupted writer leaves only an unreachable revision. */
-export async function runStep(bucket:ArchiveBucket,fetchBars:(start:string)=>Promise<Record<string,FBar[]>>,at?:Date){
+export async function runStep(bucket:ArchiveBucket,fetchBars:(start:string)=>Promise<Record<string,FBar[]>>,at?:Date,fetchOpen?:FetchOpen){
  const now=at??new Date();
  const today=now.toISOString().slice(0,10);
  let head=await current(bucket);
  const prior=head?head.journal.launch:await legacy(bucket);
  const raw=await fetchBars(prior?.startDate??new Date(+now-420*86400000).toISOString().slice(0,10));
- const received=new Date().toISOString();
+ const received=(at??new Date()).toISOString();
  for(let attempt=0;attempt<4;attempt++){
   const launch=head?.journal.launch??prior??launchState(Object.fromEntries(FORWARD_SYMBOLS.map(s=>[s,(raw[s]??[]).filter(b=>b[0]<today)])),at??new Date(received));
   const journal:Journal=head?.journal??{version:2,source:"Alpaca IEX",adjustment:"split",launch,events:[],parent:null,through:launch.startDate};
   const updates=head||prior?extend(journal,raw,today,received):{changed:true,days:[]};
+  if(fetchOpen){
+   const needsUpgrade=!journal.openings;
+   const verified=await corroborate(journal,raw,fetchOpen,at);
+   updates.changed ||= needsUpgrade||verified.length>0;
+   updates.days=[...new Set([...updates.days,...verified])].sort();
+  }
   if(!updates.changed&&head)return {status:"unchanged" as const,days:[]};
   journal.parent=head?.id??null;
   const body=JSON.stringify(journal),id=digest(body);

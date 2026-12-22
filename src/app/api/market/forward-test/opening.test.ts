@@ -1,0 +1,25 @@
+import {afterEach,expect,it,vi} from "vitest";
+import {launchState,FORWARD_SYMBOLS,type FBar} from "../../../../lib/market/forward-test";
+import {researchSessions} from "../../../../lib/market/research-calendar";
+import {GET} from "./route";
+const {readState,fetchDaily,fetchIntraday}=vi.hoisted(()=>({readState:vi.fn(),fetchDaily:vi.fn(),fetchIntraday:vi.fn()}));
+vi.mock("@/lib/private-session",()=>({accessCookie:"owner",privateEnabled:()=>true,ownerFor:async()=>({})}));
+vi.mock("../../../../lib/studio/score-archive-r2",()=>({archiveBucket:()=>({})}));
+vi.mock("../../../../lib/market/forward-test-server",()=>({readState,fetchDaily,fetchIntraday}));
+afterEach(()=>{vi.resetAllMocks();vi.useRealTimers();});
+it("reports one of 25 delayed openings, handles provider failure and blocks launch after open",async()=>{
+ vi.useFakeTimers();vi.setSystemTime(new Date("2026-12-18T14:46:00Z"));
+ const days=researchSessions("2026-01-01","2026-12-17").slice(-200);
+ const bars=days.map((d,i):FBar=>[d,100+i,102+i,99+i,101+i,100]);
+ const state=launchState(Object.fromEntries(FORWARD_SYMBOLS.map(s=>[s,bars])),new Date("2026-12-18T12:30:00Z"));
+ const spy="2026-12-18T14:30:00Z",request=()=>GET(new Request("https://example.test/api/market/forward-test?live=1",{headers:{cookie:"owner=x"}})).then(r=>r.json());
+ readState.mockResolvedValue(state);fetchDaily.mockResolvedValue({SPY:bars});
+ fetchIntraday.mockResolvedValue({date:"2026-12-18",observations:{SPY:spy},opened:{SPY:spy}});
+ const reply=await request();
+ expect(reply.orders.items).toHaveLength(25);expect(reply.live.observations).toEqual({SPY:spy});
+ expect(reply.report.days).toBe(0);
+ fetchIntraday.mockRejectedValueOnce(Error("provider"));
+ expect((await request()).live).toMatchObject({date:null,error:"Market provider unavailable."});
+ state.launchedAt="2026-12-18T14:30:00Z";
+ expect((await request()).live.date).toBeNull();
+});
