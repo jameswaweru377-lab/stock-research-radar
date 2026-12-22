@@ -34,6 +34,6 @@ export function LiveMarketMap({ data, initialTime }: { data: MarketMapData | nul
     <CompanyMap data={data} moves={moves} mode={mode}/>
     {data && <p className="d-note">{symbols.length} of the largest known US-listed companies from the {date} snapshot, grouped by business.
       {" "}{mode === "cap" ? "Bigger tiles represent larger saved market values." : "Bigger tiles represent larger absolute moves; flat and unavailable observations get a minimum-size tile."}
-      {" "}Green = gain, red = loss, grey = flat or unavailable (—). Hover or focus a stock for its source and timestamp. Pick one to open its page.</p>}
+      {" "}Green = gain, red = loss, grey = flat or unavailable (—). Group percentages are market-cap-weighted moves of only the displayed stocks with usable prices, not whole-sector index returns; counts show coverage. Header strips and borders occupy a little space. Hover or focus a stock for its source and timestamp. Pick one to open its page.</p>}
   </section>;
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { mapMoves, mapLayout } from "./market-map-reading";
-import { marketMapGroups, type MarketMapData } from "./market-map";
+import { mapMoves, mapLayout, sectorBody, sectorMove } from "./market-map-reading";
+import { marketMapGroups, treemap, type MarketMapData } from "./market-map";
 import type { SessionQuote } from "./session-quote";
 
 const data: MarketMapData = { session:"2026-12-21", groups:marketMapGroups([
@@ -46,4 +46,20 @@ describe("market map verified live moves", () => {
     expect(moving[1].weights).toEqual([5,1]);
     expect(data.groups[0].stocks[0].symbol).toBe("AAPL");
   });
+});
+
+it("computes a weighted move only from valid displayed observations and discloses coverage",()=>{
+ const moves=mapMoves(data,{AAPL:trade(-2)},now);
+ const tech=data.groups.find(g=>g.kind==="tech")!;
+ expect(sectorMove(tech.stocks,moves)).toEqual({change:-2,priced:1,total:2,capCoverage:0.6});
+ expect(sectorMove(data.groups.find(g=>g.kind==="money")!.stocks,moves)).toEqual({change:null,priced:0,total:1,capCoverage:0});
+ expect(sectorMove(tech.stocks,mapMoves(data,{AAPL:trade(-2),NVDA:trade(3)},now))).toEqual({change:0,priced:2,total:2,capCoverage:1});
+});
+it("reserves a bounded sector header, keeping all child tiles within the body",()=>{
+ for(const group of [{x:50,y:5,w:300,h:400},{x:0,y:0,w:90,h:15}]){
+  const body=sectorBody(group),tiles=treemap([3,2,1],body);
+  expect(body.h).toBeGreaterThanOrEqual(group.h*0.72-1e-10);
+  expect(tiles.reduce((sum,t)=>sum+t.w*t.h,0)).toBeCloseTo(body.w*body.h);
+  for(const tile of tiles){expect(tile.x).toBeGreaterThanOrEqual(0);expect(tile.y).toBeGreaterThanOrEqual(0);expect(tile.x+tile.w).toBeLessThanOrEqual(body.w+1e-9);expect(tile.y+tile.h).toBeLessThanOrEqual(body.h+1e-9);}
+ }
 });
