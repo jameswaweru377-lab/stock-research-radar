@@ -1,3 +1,4 @@
+import {completedSessionCutoff,researchSessions} from "../../src/lib/market/research-calendar";
 import type {SnapshotBucket} from "./store";
 import {readRegularCatalog} from "./store";
 import type {Env} from "./snapshot";
@@ -83,6 +84,10 @@ export async function momentumPublishedForSession(bucket:SnapshotBucket,session:
  return !!meta&&meta.session===session&&await hasCompanionLists(bucket,meta);
 }
 
+export function completeLookback(list:DailyBar[],sessions:string[]){
+ return sessions.length===253&&list.length>=253&&list.slice(-253).every((bar,i)=>bar.t.slice(0,10)===sessions[i]&&Number.isFinite(Date.parse(bar.t)));
+}
+
 /** Once per completed session: rank long-term momentum leaders and save them to R2. */
 export async function buildMomentum(env:Env,bucket:SnapshotBucket,now:Date,fetcher:typeof fetch=fetch,force=false){
  const catalog=await readRegularCatalog(bucket);if(!catalog)return null;
@@ -91,12 +96,15 @@ export async function buildMomentum(env:Env,bucket:SnapshotBucket,now:Date,fetch
  const universe=momentumUniverse(catalog.rows);
  const sessionEnd=new Date(Date.parse(catalog.session+"T23:59:00Z")).toISOString();
  const start=new Date(Date.parse(catalog.session+"T00:00:00Z")-380*86400000).toISOString();
+ const sessions=researchSessions(start.slice(0,10),catalog.session).slice(-253);
+ const cutoff=completedSessionCutoff(new Date(+now-15*60_000).toISOString());
+ const ready=!!cutoff&&catalog.session<=cutoff&&sessions.at(-1)===catalog.session;
  const {file:q,error:qualityError}=await quality(env,bucket,now,fetcher);
  const evaluated:{row:(typeof universe)[number];m:NonNullable<ReturnType<typeof momentumMetrics>>;quality:MomentumQuality;avgVolume20:number|null}[]=[];
  const bySymbol=new Map(universe.map(r=>[r.symbol,r]));
  // SPY first: its 200-day trend for the market line, and its closes for each stock's 1-year beta.
  let market:MomentumLeadersFile["market"]=null;const spyByDay=new Map<string,number>(),betas:Record<string,number>={};
- try{await dailyBars(env,["SPY"],start,sessionEnd,fetcher,bars=>{const list=bars.get("SPY")??[],c=list.map(b=>b.c);for(const b of list)spyByDay.set(b.t.slice(0,10),b.c);if(c.length>=220){const avg=(e:number)=>c.slice(e-200,e).reduce((s,x)=>s+x,0)/200,sma200=avg(c.length),before=avg(c.length-20);market={asOf:catalog.session,close:c.at(-1)!,sma200,above:c.at(-1)!>sma200,rising:sma200>before};}});}catch{market=null;}
+ try{await dailyBars(env,["SPY"],start,sessionEnd,fetcher,bars=>{const list=bars.get("SPY")??[],c=list.map(b=>b.c);if(!ready||!completeLookback(list,sessions))return;for(const b of list)spyByDay.set(b.t.slice(0,10),b.c);if(c.length>=220){const avg=(e:number)=>c.slice(e-200,e).reduce((s,x)=>s+x,0)/200,sma200=avg(c.length),before=avg(c.length-20);market={asOf:catalog.session,close:c.at(-1)!,sma200,above:c.at(-1)!>sma200,rising:sma200>before};}});}catch{market=null;}
  // Ranked (monthly quality) scores, for the Strong but down list built from the same bars.
  const ewom=await readEwom(bucket).catch(()=>null),down:StrongButDownRow[]=[],strongSet:string[]=[],strongRows:StrongWindowRow[]=[],strongToday:StrongDayRow[]=[],risingMain:StrongRisingCandidate[]=[],risingTiny:StrongRisingCandidate[]=[];
  const {requests,seen}=await dailyBars(env,universe.map(r=>r.symbol),start,sessionEnd,fetcher,bars=>{
@@ -118,17 +126,18 @@ export async function buildMomentum(env:Env,bucket:SnapshotBucket,now:Date,fetch
     r1:sm.r1,r3:sm.r3,r6:sm.r6,r12:sm.r12,fromHigh:sm.fromHigh,biggestDrop:sm.biggestDrop,revenueGrowth:dipQuality.revenueGrowth!,
     profitGrowth:profitGrowth(dipQuality.netIncomeTtm,dipQuality.netIncomePrevTtm)!,sparkline:sm.sparkline});
    if(spyByDay.size){const beta=betaOneYear(list,spyByDay);if(beta!==null)betas[symbol]=beta;}
+   if(!ready||!completeLookback(list,sessions))continue;
    const m=momentumMetrics(list);if(!m)continue;
    const quality=q?.byTicker[symbol]??unknownQuality;
    const v=list.slice(-20).map(b=>b.v),avgVolume20=v.length===20&&v.every(x=>Number.isFinite(x)&&x>=0)?v.reduce((s,x)=>s+x,0)/20:null;
    if(passesMomentum(m,row.session!.close,quality))evaluated.push({row,m,quality,avgVolume20});
   }
  });
- const scored=scoreLeaders(evaluated).sort((a,b)=>b.score-a.score).slice(0,250);
+ const scored=scoreLeaders(evaluated).sort((a,b)=>b.score-a.score||a.row.symbol.localeCompare(b.row.symbol)).slice(0,250);
  const file:MomentumLeadersFile={version:1,session:catalog.session,generatedAt:now.toISOString(),universe:universe.length,evaluated:seen,passed:evaluated.length,
   qualitySource:q?q.source+" · quarters "+q.quarters.join(", "):null,qualityError:q?null:qualityError,source,market,
   rows:scored.map(({row,m,quality,score,avgVolume20})=>({symbol:row.symbol,name:row.name,sector:row.sector??null,price:row.session!.close,change1d:row.session!.change,dollarVolume:row.session!.close*row.session!.volume,
-   r12_1:m.r12_1,r6:m.r6,r3:m.r3,r1:m.r1,fromHigh:m.fromHigh,drawdown6m:m.drawdown6m,upMonths:m.upMonths,smoothness:m.smoothness,volatility:m.volatility,aboveTrend:m.aboveTrend,jumpShare:m.jumpShare==null?null:Math.round(m.jumpShare*100)/100,avgVolume20:avgVolume20==null?null:Math.round(avgVolume20),score,quality,sparkline:m.sparkline.map(x=>Math.round(x*100)/100)}))};
+   r12:m.r12,r12_1:m.r12_1,r6:m.r6,r3:m.r3,r1:m.r1,fromHigh:m.fromHigh,drawdown6m:m.drawdown6m,upMonths:m.upMonths,smoothness:m.smoothness,volatility:m.volatility,aboveTrend:m.aboveTrend,jumpShare:m.jumpShare==null?null:Math.round(m.jumpShare*100)/100,avgVolume20:avgVolume20==null?null:Math.round(avgVolume20),score,quality,sparkline:m.sparkline.map(x=>Math.round(x*100)/100)}))};
  const downFile:StrongButDownFile={version:1,session:catalog.session,generatedAt:now.toISOString(),evaluated:seen,passed:down.length,
   source:source+(q?" · profit and sales: "+q.source:"")+(ewom?" · Ranked scores of "+ewom.asof:""),rankedAsOf:ewom?.asof??null,rows:orderStrongButDown(down).slice(0,200)};
  await writeJson(bucket,strongDownKey,downFile,{session:catalog.session,builtAt:now.toISOString()});

@@ -54,9 +54,20 @@ def snapshots_v2(rows):
         feats = panel.features(day)
         ni, op = panel.ttm(known, NET_INCOME_TAGS, day), panel.ttm(known, ("OperatingIncomeLoss",), day)
         rev, shares = panel.ttm(known, REVENUE_TAGS, day), panel.instant(known, "EntityCommonStockSharesOutstanding")
+        # Rebuild both periods from the same revision set. Keep enough history for FY plus two YTD legs.
+        prior = None
+        if rev:
+            target = rev[1] - timedelta(days=365)
+            previous = {k: v for k, v in latest.items() if k[0] in REVENUE_TAGS and k[2] <= target + timedelta(days=20)}
+            prior = panel.ttm(previous, REVENUE_TAGS, target)
+            if prior and abs((target - prior[1]).days) > 20:
+                prior = None
+        accessions = sorted({v["accession"] for k, v in latest.items() if k[0] in REVENUE_TAGS
+                             and rev and 0 <= (rev[1] - k[2]).days <= 1100})
         count = split_basis.share_count(panel.rows[:i], known)
         older = split_basis.share_count(panel.rows[:i], known, count[1] - timedelta(days=330)) if count else None
         out.append((day, assets[1], {
+            "prior_rev": float(prior[0]) if prior else None, "revenue_accessions": accessions,
             "share_counts": (count, older),
             "op_prof": feats.get("operating_profitability"), "share_growth": feats.get("share_growth"),
             "ni": float(ni[0]) if ni else None, "op": float(op[0]) if op else None,
@@ -75,12 +86,9 @@ def values_at(snaps, day):
         return None
     v = dict(v)
     v["rev_growth"] = None
-    if v["rev"] and v["rev_end"]:
-        for _, _, old in reversed(snaps[:i]):
-            if old["rev"] and old["rev_end"] and 345 <= (v["rev_end"] - old["rev_end"]).days <= 385:
-                if old["rev"] > 0:
-                    v["rev_growth"] = v["rev"] / old["rev"] - 1
-                break
+    if (v["rev"] is not None and v["rev_end"] and (day - v["rev_end"]).days <= STALE_DAYS
+            and (v.get("prior_rev") or 0) > 0):
+        v["rev_growth"] = v["rev"] / v["prior_rev"] - 1
     if v["shares_end"] and (day - v["shares_end"]).days > STALE_DAYS:
         v["shares"] = None
     v.pop("rev_end"), v.pop("shares_end")
@@ -107,6 +115,20 @@ def prev_month(key, n=1):
     y, m = map(int, key.split("-"))
     idx = y * 12 + m - 1 - n
     return f"{idx // 12:04d}-{idx % 12 + 1:02d}"
+
+
+def rank_cohorts(stocks):
+    """Count exactly the nonmissing values admitted by each rank."""
+    from collections import Counter
+    out = {s: {} for s in stocks}
+    for part in PARTS:
+        valid = {s: v["industry"] for s, v in stocks.items() if v["parts"].get(part) is not None}
+        counts = Counter(valid.values())
+        for s, key in valid.items():
+            local = part in INDUSTRY_PARTS and key is not None and counts[key] >= 5
+            out[s][part] = {"scope": "industry" if local else "market", "n": counts[key] if local else len(valid),
+                            "fallback": part in INDUSTRY_PARTS and not local}
+    return out
 
 
 def score_v2(stocks):
@@ -144,9 +166,10 @@ def month_rows(m, by_symbol, adj, raw, fundamentals, industry, day, *, missing_e
     for symbol, r in by_symbol.items():
         p, pr = adj.get(symbol, {}), raw.get(symbol, {})
         now, later = p.get(m), p.get(nxt)
-        if not now or now[1] < p3.MIN_PRICE or now[2] < p3.MIN_DOLLARS:
+        gate = now if sessions is None else pr.get(m)
+        if not now or not gate or now[1] <= 0 or gate[1] < p3.MIN_PRICE or gate[2] < p3.MIN_DOLLARS:
             continue
-        if now[0] < day[:8] + "20" if sessions is None else now[0] != day:
+        if now[0] < day[:8] + "20" if sessions is None else now[0] != day or gate[0] != day or sessions.get(m) != day:
             stale.append(symbol)
             continue
         if sessions is None:
@@ -168,10 +191,14 @@ def month_rows(m, by_symbol, adj, raw, fundamentals, industry, day, *, missing_e
             shares, share_growth = split_basis.corrected(v, splits.get(symbol), date.fromisoformat((raw_now or now)[0]))
         cap = raw_now[1] * shares if raw_now and shares else None
         a, b = p.get(prev_month(m, 1)), p.get(prev_month(m, 12))
+        if sessions is not None:
+            for key, mark in ((prev_month(m), a), (prev_month(m, 12), b)):
+                if mark and mark[0] != sessions.get(key):
+                    a = b = None
         # Earnings above half the market value (P/E under 2) is almost always a wrong share count or a
         # one-off gain, not a real bargain: treated as missing (data-quality rule added after the test).
         value = v["ni"] / cap if cap else None
-        gated[symbol] = {"industry": industry[r["cik"]][1], "ret": ret, "cap": cap, "parts": {
+        gated[symbol] = {"industry": industry[r["cik"]][1], "revenue_accessions": v.get("revenue_accessions", []), "ret": ret, "cap": cap, "parts": {
             "profitability": v["op_prof"], "growth": v["rev_growth"], "value": value if value is not None and value <= 0.5 else None,
             "trend": a[1] / b[1] - 1 if a and b and b[1] > 0 else None, "shares": share_growth}}
     if coverage is not None:

@@ -44,7 +44,8 @@ def test_monthly_build_runs_end_to_end_on_stubbed_sources(tmp_path, monkeypatch)
     symbols = [f"S{chr(65 + i)}" for i in range(26)]
     last = live.last_complete_month(date.today())
     months = live.p3.month_list("2024-01", last)
-    bars = {m: (f"{m}-28", 20.0 + n / 10, 1e8) for n, m in enumerate(months)}
+    from quant.exchange_dates import month_end
+    bars = {m: (month_end(m), 20.0 + n / 10, 1e8) for n, m in enumerate(months)}
     rows = [{"cik": str(i + 1), "symbol": s, "name": s, "sic": "1", "last_report": "2026"} for i, s in enumerate(symbols)]
     values = {"op_prof": 0.1, "share_growth": 0.0, "ni": 10.0, "op": 5.0, "rev_growth": 0.1, "shares": 1e9,
               "share_counts": ((1e9, date(2025, 10, 1), date(2025, 10, 20), False), None)}

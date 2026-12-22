@@ -187,7 +187,10 @@ def main():
                                       date.today().isoformat(), get=p3.get_json)
     prices_to = datetime.now(timezone.utc).isoformat(timespec="seconds")
     spy = adj.get("SPY", {})
-    month_end_day = {mm: spy[mm][0] if mm in spy else f"{mm}-28" for mm in months}
+    from .exchange_dates import month_end
+    month_end_day = {mm: month_end(mm) for mm in p3.month_list(p4.prev_month(months[0], 12), last)}
+    if any(not spy.get(mm) or spy[mm][0] != month_end_day[mm] or not spy[mm][1] > 0 for mm in months):
+        raise ValueError("Missing exact month-end benchmark. Ranking withheld.")
     priced = [r for r in linked if r["symbol"] in adj]
     jobs = [(r["cik"], [month_end_day[mm] for mm in months]) for r in priced]
     fundamentals = {}
@@ -219,6 +222,7 @@ def main():
                                     sessions=month_end_day, coverage=coverage)
     scored = p4.score_v2(gated)
     scores = {s: v[0] for s, v in scored.items()}
+    cohorts = p4.rank_cohorts(gated)
     score_order, display_scores = score_metadata(scores)
     order, selected_top = live_selection(scores, gated, adj, last)
     rows_out, unranked = {}, {}
@@ -227,7 +231,7 @@ def main():
         r = by_symbol[s]
         if s in scored:
             parts = gated[s]["parts"]
-            rows_out[s] = {**display_scores[s], "industry": industry[r["cik"]][2],
+            rows_out[s] = {**display_scores[s], "cohorts": cohorts[s], "revenueAccessions": gated[s]["revenue_accessions"], "industry": industry[r["cik"]][2],
                            "industryKey": known_industry(gated[s].get("industry")),
                            "signals": {k: round(x, 2) for k, x in scored[s][1].items()},
                            "raw": {"pe": round(1 / parts["value"], 1) if parts["value"] and parts["value"] > 0 else None,
@@ -251,7 +255,7 @@ def main():
               "coverage": {**coverage, "linked": len(linked), "priced": len(priced), "with_fundamentals": len(fundamentals), "price_requests": req_a + req_r},
               "minutes": round((time.time() - started) / 60, 1), "previousTop": previous_top,
               "order": order, "selectedTop": selected_top, "scoreOrder": score_order,
-              "rules": {"min_cap": v3.MIN_CAP, "per_industry": v3.PER_INDUSTRY, "average_months": guard.AVG_MONTHS,
+              "evidenceVersion": "asof-v3", "rules": {"min_cap": v3.MIN_CAP, "per_industry": v3.PER_INDUSTRY, "average_months": guard.AVG_MONTHS,
                         "missing_industry_parity": False,
                         "missing_industry_policy": "live_excludes_from_selected_top; legacy_v3_unchanged"},
               "rows": rows_out, "unranked": unranked}

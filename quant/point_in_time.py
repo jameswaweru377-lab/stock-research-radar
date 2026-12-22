@@ -88,9 +88,10 @@ def new_york_date(moment):
 
 
 def usable_from(accepted_at):
-    """First calendar date a filing accepted at `accepted_at` may be used: next weekday, New York time."""
+    """First calendar date a filing accepted at `accepted_at` may be used: next session in the pinned calendar, weekday only for legacy years."""
     day = new_york_date(accepted_at) + timedelta(days=1)
-    while day.weekday() >= 5:
+    from .exchange_dates import closed
+    while closed(day):
         day += timedelta(days=1)
     return day
 
@@ -156,7 +157,7 @@ def fact_rows(cik, payload, filings):
             yield {
                 "concept": concept, "start": start, "end": end, "value": Decimal(value),
                 "accession": item["accn"], "form": filing["form"],
-                "usable_from": usable_from(filing["accepted_at"]),
+                "usable_from": usable_from(filing["accepted_at"]), "accepted_at": filing["accepted_at"].timestamp(),
             }
 
 
@@ -164,7 +165,7 @@ class Panel:
     """Facts for one issuer, queried as of a date."""
 
     def __init__(self, rows):
-        self.rows = sorted(rows, key=lambda r: (r["usable_from"], r["accession"]))
+        self.rows = sorted(rows, key=lambda r: (r["usable_from"], r.get("accepted_at", 0), r["accession"]))
         self._dates = [r["usable_from"] for r in self.rows]
 
     def known(self, asof):

@@ -60,6 +60,7 @@ export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){
   return <th scope="col" title={title} aria-sort={active?(sort.asc?"ascending":"descending"):"none"}><button type="button" className="movers-sort" onClick={()=>setSort(active?{key,asc:!sort.asc}:{key,asc:false})}>{label}{active?(sort.asc?" ↑":" ↓"):""}</button></th>;};
  const company=(symbol:string,name:string)=><th scope="row"><Link href={"/stocks/"+encodeURIComponent(symbol)} prefetch={false} className="flex items-center gap-2 no-underline hover:underline"><CompanyLogo symbol={symbol} size={21}/><span className="min-w-0"><span className="block font-semibold text-[var(--ink)]">{symbol}</span><span className="block max-w-[16rem] truncate text-xs font-normal muted">{companyName(name)}</span></span></Link></th>;
  return <section className="space-y-3">
+  <p>12–1 months excludes the latest 21 sessions. Full-year change appears on hover. Legacy lookbacks without full coverage are unverified.</p>
   <div className="steady-head">
    <div className="terminal-compact-tabs" role="group" aria-label="Momentum view">
     <button type="button" aria-pressed={tab==="leaders"} onClick={()=>setTab("leaders")}>Momentum leaders</button>
@@ -72,7 +73,7 @@ export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){
    <DismissibleDetails className="terminal-movers-filter">
     <summary className="terminal-movers-filter-trigger" aria-label="Momentum filters"><span>Filter</span><span className="terminal-movers-filter-chevron" aria-hidden="true">⌄</span></summary>
     <div className="terminal-movers-filter-panel">
-     <label className="terminal-movers-filter-option"><input type="checkbox" checked={profitOnly} onChange={e=>setProfitOnly(e.target.checked)}/><span><strong>Profitable only</strong><small>Positive net income over the last 4 quarters (SEC filings).</small></span></label>
+     <label className="terminal-movers-filter-option"><input type="checkbox" checked={profitOnly} onChange={e=>setProfitOnly(e.target.checked)}/><span><strong>Profitable only</strong><small>Positive net income over four quarters or the indicated annual period.</small></span></label>
      <label className="terminal-movers-filter-option"><input type="checkbox" checked={noJumps} onChange={e=>setNoJumps(e.target.checked)}/><span><strong>Hide one-day jumps</strong><small>Leaves out stocks where one single day made over 40% of the year&apos;s gain (usually news).</small></span></label>
      <label className="terminal-movers-filter-option"><span><strong>Sector</strong><select className="control" value={sector} onChange={e=>setSector(e.target.value)}><option value="">All sectors</option>{sectors.map(s=><option key={s}>{s}</option>)}</select></span></label>
     </div>
@@ -80,7 +81,7 @@ export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){
   </div>
   <section className="panel overflow-hidden" aria-label="Momentum leaders">
    {rows.length?<div className="studio-scroll" tabIndex={0} role="region" aria-label="Momentum leaders table"><table className="data-table steady-table text-xs">
-    <thead><tr><th scope="col">Company</th><th scope="col">Price</th>{head("change1d","Last day")}{head("r1","1 month")}{head("r3","3 months")}{head("r6","6 months")}{head("r12_1","12 months","12-month return, skipping the latest month (the standard momentum measure)")}<th scope="col">1-year path</th>{head("fromHigh","From 52w high")}{head("upMonths","Up months","Months that ended higher, out of the last 12")}<th scope="col">Profit</th><th scope="col" title="Estimated next earnings date from past SEC earnings releases. ⚠ = within 7 days.">Earnings</th>{head("revenueGrowth","Revenue growth","Latest quarter vs the same quarter a year earlier (SEC)")}{head("score","Score","0–100 among leaders: risk-adjusted 12-month gain, 6-month gain, smoothness of the climb, closeness to the high")}</tr></thead>
+    <thead><tr><th scope="col">Company</th><th scope="col">Price</th>{head("change1d","Last day")}{head("r1","1 month")}{head("r3","3 months")}{head("r6","6 months")}{head("r12_1","12–1 months","12-month return, skipping the latest month (the standard momentum measure)")}<th scope="col">1-year path</th>{head("fromHigh","From 52w high")}{head("upMonths","Up months","Months that ended higher, out of the last 12")}<th scope="col">Profit</th><th scope="col" title="Estimated next earnings date from past SEC earnings releases. ⚠ = within 7 days.">Earnings</th>{head("revenueGrowth","Revenue growth","Latest quarter vs the same quarter a year earlier (SEC)")}{head("score","Score","0–100 among leaders: risk-adjusted 12-month gain, 6-month gain, smoothness of the climb, closeness to the high")}</tr></thead>
     <tbody>{rows.map(r=><tr key={r.symbol}>
      {company(r.symbol,r.name)}
      <td className="tabular-nums whitespace-nowrap">{format(r.price)}</td>
@@ -88,7 +89,7 @@ export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){
      <td className="tabular-nums" data-tone={tone(r.r1)}>{pct(r.r1)}</td>
      <td className="tabular-nums" data-tone={tone(r.r3)}>{pct(r.r3)}</td>
      <td className="tabular-nums" data-tone={tone(r.r6)}>{pct(r.r6)}</td>
-     <td className="tabular-nums font-semibold whitespace-nowrap" data-tone={tone(r.r12_1)}>{pct(r.r12_1)}{(r.jumpShare??0)>JUMP_SHARE_LIMIT&&<span className="momentum-jump" title={"One day made "+Math.round((r.jumpShare??0)*100)+"% of this year's gain, usually a news jump rather than a steady climb."}> ⚡</span>}</td>
+     <td className="tabular-nums font-semibold whitespace-nowrap" data-tone={tone(r.r12_1)}>{r.r12==null?"Unverified":<span title={"Full 252-session change "+pct(r.r12)}>{pct(r.r12_1)}</span>}{(r.jumpShare??0)>JUMP_SHARE_LIMIT&&<span className="momentum-jump" title={"One day made "+Math.round((r.jumpShare??0)*100)+"% of this year's gain, usually a news jump rather than a steady climb."}> ⚡</span>}</td>
      <td><Spark values={r.sparkline}/></td>
      <td className="tabular-nums">{pct(r.fromHigh)}</td>
      <td className="tabular-nums">{r.upMonths}/12</td>
@@ -103,14 +104,14 @@ export function MomentumLeaders({file}:{file:MomentumLeadersFile|null}){
    <div className="terminal-compact-tabs" role="group" aria-label="Sort leaders today"><button type="button" aria-pressed={todaySort==="gain"} onClick={()=>setTodaySort("gain")}>Biggest gain</button><button type="button" aria-pressed={todaySort==="volume"} onClick={()=>setTodaySort("volume")}>Heaviest trading</button></div></div>
   <section className="panel overflow-hidden" aria-label="Leaders today">
    {todayRows.length?<div className="studio-scroll" tabIndex={0} role="region" aria-label="Leaders today table"><table className="data-table steady-table text-xs">
-    <thead><tr><th scope="col">Company</th><th scope="col">Price now</th><th scope="col">Today</th><th scope="col" title="Shares traded so far today compared with a normal full day (20-day average). All exchanges, 15 minutes delayed. Big moves on heavy trading are more meaningful than on light trading.">Volume so far</th><th scope="col">6 months</th><th scope="col">12 months</th><th scope="col">From 52w high</th><th scope="col">Earnings</th><th scope="col">Score</th></tr></thead>
+    <thead><tr><th scope="col">Company</th><th scope="col">Price now</th><th scope="col">Today</th><th scope="col" title="Shares traded so far today compared with a normal full day (20-day average). All exchanges, 15 minutes delayed. Big moves on heavy trading are more meaningful than on light trading.">Volume so far</th><th scope="col">6 months</th><th scope="col" title="Excludes the latest 21 sessions">12–1 months</th><th scope="col">From 52w high</th><th scope="col">Earnings</th><th scope="col">Score</th></tr></thead>
     <tbody>{todayRows.map(({r,q})=><tr key={r.symbol}>
      {company(r.symbol,r.name)}
      <td className="tabular-nums">{format(q.price)}</td>
      <td className="tabular-nums font-semibold" data-tone={tone(q.changePercent)}>{dayPct(q.changePercent)}</td>
      <td className="tabular-nums whitespace-nowrap">{(()=>{const v=volRatio(r,q.volume);return v==null?"—":<span data-tone={v>=1?"positive":undefined} title={(q.volume??0).toLocaleString("en-US")+" shares vs normal "+Math.round(r.avgVolume20??0).toLocaleString("en-US")}>{v.toFixed(1)}× a normal day</span>;})()}</td>
      <td className="tabular-nums" data-tone={tone(r.r6)}>{pct(r.r6)}</td>
-     <td className="tabular-nums" data-tone={tone(r.r12_1)}>{pct(r.r12_1)}</td>
+     <td className="tabular-nums" data-tone={tone(r.r12_1)}>{r.r12==null?"Unverified":<span title={"Full 252-session change "+pct(r.r12)}>{pct(r.r12_1)}</span>}</td>
      <td className="tabular-nums">{pct(r.fromHigh)}</td>
      <td><Earnings row={r}/></td>
      <td><span className="steady-score" data-tone="positive"><span className="steady-bar"><i style={{width:r.score+"%"}}/></span><b>{r.score}</b></span></td>

@@ -8,7 +8,7 @@ export type DailyBar={t:string;o:number;h:number;l:number;c:number;v:number};
 export type MomentumQuality={profitable:boolean|null;netIncomeTtm:number|null;revenueGrowth:number|null;asOf:string|null;netIncomePrevTtm?:number|null};
 export type MomentumLeader={
  symbol:string;name:string;sector:string|null;price:number;change1d:number|null;dollarVolume:number;
- r12_1:number;r6:number;r3:number;r1:number;fromHigh:number;drawdown6m:number;upMonths:number;smoothness:number;volatility:number;
+ r12?:number;r12_1:number;r6:number;r3:number;r1:number;fromHigh:number;drawdown6m:number;upMonths:number;smoothness:number;volatility:number;
  aboveTrend:boolean;score:number;quality:MomentumQuality;sparkline:number[];jumpShare?:number|null;avgVolume20?:number|null;
  earnings?:import("./earnings-estimate").EarningsEstimate|null;
 };
@@ -17,7 +17,7 @@ export type MomentumLeadersFile={version:1;session:string;generatedAt:string;uni
  market?:{asOf:string;close:number;sma200:number;above:boolean;rising:boolean}|null;earningsSource?:string;rows:MomentumLeader[]};
 
 /** minR12_1 raised from 15% to 40% after a pre-registered test (docs/MOMENTUM_MIN_GAIN_PREREGISTRATION.md). */
-export const momentumRules={minPrice:5,minDollarVolume:10_000_000,minR12_1:0.40,minR6:0,minR3:-0.05,maxFromHigh:-0.2,minDrawdown6m:-0.35,minUpMonths:7,minBars:200};
+export const momentumRules={minPrice:5,minDollarVolume:10_000_000,minR12_1:0.40,minR6:0,minR3:-0.05,maxFromHigh:-0.2,minDrawdown6m:-0.35,minUpMonths:7,minBars:253};
 
 const mean=(a:number[])=>a.reduce((s,x)=>s+x,0)/a.length;
 export function trendFit(closes:readonly number[]){
@@ -30,16 +30,17 @@ export function trendFit(closes:readonly number[]){
 /** Share of the 12-month (log) gain made by the single best day; above 0.4 = "one-day jump" (news-driven). */
 export const JUMP_SHARE_LIMIT=0.4;
 export function jumpShare(closes:readonly number[]){
- const c=closes.slice(-253);if(c.length<200)return null;
+ const c=closes.slice(-253);if(c.length<253)return null;
  const total=Math.log(c[c.length-1]/c[0]);if(!(total>0))return null;
  let best=0;for(let i=1;i<c.length;i++)best=Math.max(best,Math.log(c[i]/c[i-1]));
  return best/total;
 }
 export function momentumMetrics(bars:readonly DailyBar[]){
- const ok=bars.filter(b=>b.c>0&&b.h>0&&b.l>0);
+ const ok=bars.slice(-253);
+ if(ok.some(b=>![b.c,b.h,b.l].every(Number.isFinite)||b.l<=0||b.c<b.l||b.c>b.h))return null;
  if(ok.length<momentumRules.minBars)return null;
  const c=ok.map(b=>b.c),n=c.length,last=c[n-1];
- const back=(k:number)=>c[Math.max(0,n-1-k)];
+ const back=(k:number)=>c[n-1-k];
  const r12_1=back(21)/back(252)-1,r6=last/back(126)-1,r3=last/back(63)-1,r1=last/back(21)-1;
  const sma=(k:number,end=n)=>mean(c.slice(Math.max(0,end-k),end));
  const sma50=sma(50),sma200=sma(200),sma200Before=sma(200,n-20);
@@ -51,7 +52,7 @@ export function momentumMetrics(bars:readonly DailyBar[]){
  const volatility=Math.sqrt(mean(rets.map(r=>(r-mu)**2)))*Math.sqrt(252);
  const smoothness=trendFit(c.slice(-252));
  const weekly=c.slice(-252).filter((_,i,a)=>(a.length-1-i)%5===0);
- return {r12_1,r6,r3,r1,fromHigh,drawdown6m:dd,upMonths,smoothness,volatility,aboveTrend,sparkline:weekly,jumpShare:jumpShare(c)};
+ return {r12:last/back(252)-1,r12_1,r6,r3,r1,fromHigh,drawdown6m:dd,upMonths,smoothness,volatility,aboveTrend,sparkline:weekly,jumpShare:jumpShare(c)};
 }
 
 export type Metrics=NonNullable<ReturnType<typeof momentumMetrics>>;
