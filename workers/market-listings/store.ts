@@ -229,7 +229,10 @@ export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,
   const rows=(await Promise.all(shards.map(n=>read<SnapshotSymbolRow[]>(index.lookup![n])))).flat().filter(row=>target.has(row.symbol)).map(visible);
   if(params.get("mode")==="portfolio-evidence"){
    if(peerSymbol!==null)return null;
-   const codes=[...new Set(rows.flatMap(row=>row.industry?.sic?[row.industry.sic]:[]))];
+   // Each holding's own industry and the others in its wider group (same first three SIC digits), for small industries.
+   const own=new Set(rows.flatMap(row=>row.industry?.sic?[row.industry.sic]:[]));
+   const prefixes=new Set([...own].filter(code=>/^\d{4}$/.test(code)).map(code=>code.slice(0,3)));
+   const codes=[...new Set([...own,...Object.keys(index.industries??{}).filter(code=>prefixes.has(code.slice(0,3)))])];
    const byIndustry=new Map(await Promise.all(codes.flatMap(code=>{
     const range=index.industries&&Object.hasOwn(index.industries,code)?index.industries[code]:null;
     return range?[read<SnapshotSymbolRow[]>(range).then(group=>[code,group] as const)]:[];

@@ -1,14 +1,29 @@
 import {heldBack} from "../../src/lib/market/sec-data-check";
 import {pricedPerShare,screenFundamentals,type SecFundamentalsFile} from "../../src/lib/market/sec-fundamentals";
 import type {SnapshotMeta,SnapshotSymbolRow} from "../../src/lib/market/listing-snapshot";
-import {averageSalesGrowth,cashToDebtScore,companyAxes,reportedDebt,issuerSnowflake,maxValueFilingPeers,relativeMultipleScore,type IssuerEvidence,type SnowflakeEvidence,type SnowflakeReason,type ValueBasis} from "../../src/lib/portfolio-snowflake";
+import {averageSalesGrowth,cashToDebtScore,companyAxes,minValuePeers,reportedDebt,issuerSnowflake,maxValueFilingPeers,relativeMultipleScore,type IssuerEvidence,type SnowflakeEvidence,type SnowflakeReason,type ValueBasis} from "../../src/lib/portfolio-snowflake";
 
 const day=86_400_000;
 const fresh=(at:number,now:number,maxDays:number)=>Number.isFinite(at)&&now-at>=0&&now-at<=day*maxDays;
 const issuerId=(row:SnapshotSymbolRow)=>!row.etf&&pricedPerShare(row.name)&&/^\d{10}$/.test(row.cik??"")&&row.cik!=="0000000000"?row.cik!:null;
 const positive=(n:number|null|undefined)=>typeof n==="number"&&Number.isFinite(n)&&n>0;
 
-export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[],byIndustry:ReadonlyMap<string,SnapshotSymbolRow[]>,file:SecFundamentalsFile|null,now=Date.now()):SnowflakeEvidence{
+/** Every listing in the industry group (first three SIC digits), most traded first, for industries too small on their own. */
+export function broaderIndustries(byIndustry:ReadonlyMap<string,readonly SnapshotSymbolRow[]>){
+ const out=new Map<string,SnapshotSymbolRow[]>();
+ for(const [code,group] of byIndustry){
+  if(!/^\d{4}$/.test(code))continue;
+  const list=out.get(code.slice(0,3))??[];
+  list.push(...group.filter(row=>row.industry?.sic===code));
+  out.set(code.slice(0,3),list);
+ }
+ const turnover=(row:SnapshotSymbolRow)=>row.session&&Number.isFinite(row.session.close*row.session.volume)?row.session.close*row.session.volume:0;
+ for(const list of out.values())list.sort((a,b)=>turnover(b)-turnover(a)||a.symbol.localeCompare(b.symbol));
+ return out;
+}
+
+export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[],byIndustry:ReadonlyMap<string,SnapshotSymbolRow[]>,file:SecFundamentalsFile|null,now=Date.now(),
+ byGroup:ReadonlyMap<string,readonly SnapshotSymbolRow[]>=broaderIndustries(byIndustry)):SnowflakeEvidence{
  const current=file&&fresh(Date.parse(file.fetchedAt),now,21)?file:null;
  const annualPeriod=current?.fiscalYear.match(/^CY(\d{4})$/)?.[1], balancePeriod=current?.balanceSheet.match(/^CY(\d{4})Q4I$/)?.[1];
  const annual=!!annualPeriod&&fresh(Date.parse(annualPeriod+"-12-31"),now,500);
@@ -34,7 +49,7 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
  };
  const valueAlternatives:NonNullable<SnowflakeEvidence["valueAlternatives"]>={};
  const valueCandidates:NonNullable<SnowflakeEvidence["valueCandidates"]>={};
- const growthYears:Record<string,number>={},valuePeers:Record<string,number>={},healthCashDebt:Record<string,boolean>={};
+ const growthYears:Record<string,number>={},valuePeers:Record<string,number>={},healthCashDebt:Record<string,boolean>={},valueWiderIndustry:Record<string,boolean>={};
  const eligibleClose=(row:SnapshotSymbolRow,allowMissingFrame=false)=>{
   const issuer=issuerId(row),f=data(row);
   if(!issuer||!current||heldBack(current.checks?.[row.symbol])||row.session?.date!==meta.session||!positive(row.session.close))return null;
@@ -42,6 +57,19 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
   // the peer's exact ticker, issuer, annual filing and share basis before scoring.
   if(f?.otherClass||(!f&&(!allowMissingFrame||factRow(row.symbol))))return null;
   return {symbol:row.symbol,issuer,close:row.session.close};
+ };
+ /** Positive multiples of other issuers among the 32 most traded listings in the same industry, or its wider group. */
+ const peerMultiples=(issuer:string,sic:string,measure:(row:SnapshotSymbolRow)=>number|null,wider:boolean)=>{
+  const list=wider?byGroup.get(sic.slice(0,3))??[]:byIndustry.get(sic)??[];
+  const seen=new Set([issuer]),out:number[]=[];
+  for(const candidate of list.slice(0,32)){
+   const id=issuerId(candidate),code=candidate.industry?.sic;
+   if(!code||(wider?!/^\d{4}$/.test(code)||code.slice(0,3)!==sic.slice(0,3):code!==sic)||id===null||seen.has(id))continue;
+   const m=measure(candidate);
+   if(m===null)continue;
+   seen.add(id);out.push(m);
+  }
+  return out;
  };
  const issuers:Record<string,IssuerEvidence>={};
  const reasons:NonNullable<SnowflakeEvidence["reasons"]>={};
@@ -54,15 +82,13 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
   }
   const f=data(row),sic=row.industry?.sic??null;
   const s=f?screenFundamentals(f,current!.fiscalYear,null):null;
-  const symbols=new Set([issuer]);
-  const peerPes:number[]=[];
   const focalPe=pe(row);
-  if(f&&annual&&sic&&focalPe!==null) for(const [i,candidate] of (byIndustry.get(sic)??[]).entries()){
-   // Every priced same-industry company among the 32 most traded, so one peer moves the percentile less.
-   if(i>=32)break;
-   const id=issuerId(candidate),multiple=pe(candidate);
-   if(candidate.industry?.sic!==sic||id===null||symbols.has(id)||multiple===null)continue;
-   symbols.add(id);peerPes.push(multiple);
+  let broad=false;
+  let peerPes=f&&annual&&sic&&focalPe!==null?peerMultiples(issuer,sic,pe,false):[];
+  // A narrow industry with too few priced companies is compared with its wider industry group instead.
+  if(f&&annual&&sic&&focalPe!==null&&peerPes.length<minValuePeers){
+   const wider=peerMultiples(issuer,sic,pe,true);
+   if(wider.length>=minValuePeers){peerPes=wider;broad=true;}
   }
   const liabilities=f?.liabilities,assets=f?.assets;
   const growth=f?averageSalesGrowth(f.years?.revenue??[f.revenue,f.revenuePrior]):null;
@@ -73,7 +99,7 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
   const scores=issuerSnowflake(facts);
   issuers[row.symbol]={issuer,...scores};
   if(scores.growth!==null&&growth)growthYears[row.symbol]=growth.years;
-  if(scores.value!==null)valuePeers[row.symbol]=peerPes.length;
+  if(scores.value!==null){valuePeers[row.symbol]=peerPes.length;if(broad)valueWiderIndustry[row.symbol]=true;}
   if(scores.health!==null)healthCashDebt[row.symbol]=facts.cashDebt!==null;
   const cached=factRow(row.symbol);
   const recordReason:SnowflakeReason|null=!file?"cache-missing":!current?"cache-stale":!cached?"fact-row-missing":
@@ -103,15 +129,14 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
    const basis:ValueBasis|null=positive(f?.revenue)?"sales":positive(f?.equity)?"book":null;
    const focal=basis?multiple(row,basis):null;
    if(basis&&focal!==null){
-    const seen=new Set([issuer]),peers:number[]=[];
-    for(const [i,candidate] of (byIndustry.get(sic)??[]).entries()){
-     if(i>=32)break;
-     const id=issuerId(candidate),m=candidate.industry?.sic===sic&&id!==null&&!seen.has(id)?multiple(candidate,basis):null;
-     if(m===null)continue;
-     seen.add(id!);peers.push(m);
-    }
+    const measure=(candidate:SnapshotSymbolRow)=>multiple(candidate,basis);
+    let peers=peerMultiples(issuer,sic,measure,false),wider=false;
+    if(peers.length<minValuePeers){const group=peerMultiples(issuer,sic,measure,true);if(group.length>=minValuePeers){peers=group;wider=true;}}
     const score=relativeMultipleScore(focal,peers);
-    if(score!==null)valueAlternatives[row.symbol]={basis,score,peers:peers.length};
+    if(score!==null){
+     valueAlternatives[row.symbol]={basis,score,peers:peers.length};valuePeers[row.symbol]=peers.length;
+     if(wider)valueWiderIndustry[row.symbol]=true;
+    }
    }
   }
   if(scores.value===null&&sic&&/^\d{4}$/.test(sic)){
@@ -135,5 +160,5 @@ export function buildPortfolioEvidence(meta:SnapshotMeta,rows:SnapshotSymbolRow[
   .map(row=>({symbol:row.symbol,volume:row.session!.close*row.session!.volume}))
   .filter(item=>Number.isFinite(item.volume)).sort((a,b)=>b.volume-a.volume||a.symbol.localeCompare(b.symbol)).map(item=>item.symbol);
  const valueBatch=Object.fromEntries(annualPriority.filter(symbol=>Object.hasOwn(valueCandidates,symbol)).slice(0,2).map(symbol=>[symbol,valueCandidates[symbol]]));
- return {...(Object.keys(valueBatch).length?{valueCandidates:valueBatch}:{}),...(Object.keys(valueAlternatives).length?{valueAlternatives}:{}),annualPriority,session:meta.session,generatedAt:meta.generatedAt,source:"Radar cached listings and SEC EDGAR XBRL frames",fiscalYear:annual?current!.fiscalYear:null,balanceSheet:balance?current!.balanceSheet:null,fundamentalsFetchedAt:current?.fetchedAt??null,issuers,reasons,...(Object.keys(growthYears).length?{growthYears}:{}),...(Object.keys(valuePeers).length?{valuePeers}:{}),...(Object.keys(healthCashDebt).length?{healthCashDebt}:{})};
+ return {...(Object.keys(valueBatch).length?{valueCandidates:valueBatch}:{}),...(Object.keys(valueAlternatives).length?{valueAlternatives}:{}),annualPriority,session:meta.session,generatedAt:meta.generatedAt,source:"Radar cached listings and SEC EDGAR XBRL frames",fiscalYear:annual?current!.fiscalYear:null,balanceSheet:balance?current!.balanceSheet:null,fundamentalsFetchedAt:current?.fetchedAt??null,issuers,reasons,...(Object.keys(growthYears).length?{growthYears}:{}),...(Object.keys(valuePeers).length?{valuePeers}:{}),...(Object.keys(healthCashDebt).length?{healthCashDebt}:{}),...(Object.keys(valueWiderIndustry).length?{valueWiderIndustry}:{})};
 }

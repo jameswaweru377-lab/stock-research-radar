@@ -7,7 +7,7 @@ import {minFilingValuePeers,portfolioSnowflake,snowflakeMeaning,snowflakeCoverag
 import styles from "./portfolio-snowflake.module.css";
 
 const spokes=[
- ["value","Value","How this company’s earnings multiple compares with at least five covered companies in its SEC industry (three in the annual-filing check). Uses full-year figures, because peers’ latest twelve months are not available in bulk. Each holding shows how many it was compared with. A loss-making company is compared on price to sales instead, or on price to book value if it has no sales. Lower relative multiples score higher; this is not an estimate of fair value."],
+ ["value","Value","How this company’s earnings multiple compares with at least five covered companies in its SEC industry, or in its wider industry group when its own has fewer (three in the annual-filing check). Uses full-year figures, because peers’ latest twelve months are not available in bulk. Each holding shows how many it was compared with. A loss-making company is compared on price to sales instead, or on price to book value if it has no sales. Lower relative multiples score higher; this is not an estimate of fair value."],
  ["growth","Reported growth","Average yearly change in reported sales over the last three years, or fewer where fewer are reported, ending at the latest twelve months the company has filed (or its last full year). Flat sales score 50; average growth or shrinkage of 25% a year reaches the scale limits. No analyst forecasts."],
  ["profitability","Profitability","Profit margin and free-cash-flow margin over the latest twelve months filed (or the last full year) get equal weight. Banks and other financial companies use profit margin alone, because their cash flow mostly moves loans and deposits. A zero margin scores 50; the scale runs from −25% to +25%."],
  ["health","Financial health","Compares liabilities with assets, current assets with current liabilities, and cash with debt where the company reports its debt, from its latest filed balance sheet (or the last year end). Financial-sector and real estate balance sheets are not scored on these rules."],
@@ -30,7 +30,8 @@ const growthNote=(evidence:SnowflakeEvidence|null,label:string)=>{
 };
 const peersNote=(evidence:SnowflakeEvidence|null,label:string)=>{
  const count=label.split(" / ").map(symbol=>evidence?.valuePeers?.[symbol]??evidence?.valueFilings?.[symbol]?.peers.length).find(n=>typeof n==="number"&&n>0);
- return count?" · vs "+count+" companies":"";
+ const wider=label.split(" / ").some(symbol=>evidence?.valueWiderIndustry?.[symbol]);
+ return count?" · vs "+count+" companies"+(wider?" in its wider industry group":""):"";
 };
 const cashDebtNote=(evidence:SnowflakeEvidence|null,label:string)=>{
  const used=label.split(" / ").map(symbol=>(evidence?.twelveMonths?.[symbol]?.axes.includes("health")?evidence.twelveMonths[symbol].cashDebt:undefined)??evidence?.healthCashDebt?.[symbol]??(evidence?.healthFilings?.[symbol]?(evidence.healthFilings[symbol].cashDebt!==undefined):undefined)).find(v=>v!==undefined);
