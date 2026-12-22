@@ -33,6 +33,10 @@ When the saved annual earnings were already not positive and the latest annual f
 
 **Snowflake** shows the chart and selected measure’s explanation. **Breakdown** summarizes scores and coverage across measures. **Holdings & evidence** keeps the selected measure when switching tabs and shows its holding scores, filing links, coverage gaps, and the data limits. Each measure lists every covered holding (grouped by SEC filer), largest share of recorded value first, with its score. A share is that holding's part of all known recorded value, so the shares add up to the measure's covered percentage, not 100%.
 
+### Low scores tab
+
+**Low scores** lists every holding that scores under 35 on Value, Growth, Profitability or Health, largest position first. Each line is written by fixed rules (`lowScoreReason` in `src/lib/portfolio-snowflake.ts`) from the figures that produced the score: sales then and now for Growth, loss or profit and free cash flow as a share of sales for Profitability, liabilities against assets, the current ratio and cash against borrowings for Health, and how many of the compared companies are cheaper for Value. The figures travel as `scoreInputs` on the evidence, set by the listings worker, the SEC filing fallbacks and the latest-twelve-months step. When the figures are not available the score is shown without an explanation; nothing is guessed.
+
 ### Filers without the usual tag
 
 The calendar-year frames add three fallbacks, used only for a filer that lacks the main fact: consolidated profit (`ProfitLoss`) less the minority share for net income, and the single basic-and-diluted weighted share count for diluted shares. The annual-filing fallback uses the same profit rule, and for Financial Health derives total liabilities as total liabilities and equity less total equity only when the filing reports no liabilities total, the total matches total assets, equity includes any minority interest, and no redeemable equity is reported. The frame fallbacks take effect at the next weekly SEC refresh.

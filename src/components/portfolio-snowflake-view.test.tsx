@@ -108,12 +108,13 @@ it("shows coverage gaps without turning an unavailable measure into a zero score
  expect(html).not.toContain("How each holding scored");
 });
 
-it("navigates all three tabs with wraparound and first/last shortcuts",()=>{
+it("navigates all four tabs with wraparound and first/last shortcuts",()=>{
  expect(snowflakeViewForKey("chart","ArrowRight")).toBe("breakdown");
- expect(snowflakeViewForKey("breakdown","ArrowRight")).toBe("evidence");
+ expect(snowflakeViewForKey("breakdown","ArrowRight")).toBe("low");
+ expect(snowflakeViewForKey("low","ArrowRight")).toBe("evidence");
  expect(snowflakeViewForKey("evidence","ArrowRight")).toBe("chart");
  expect(snowflakeViewForKey("chart","ArrowLeft")).toBe("evidence");
- expect(snowflakeViewForKey("evidence","ArrowLeft")).toBe("breakdown");
+ expect(snowflakeViewForKey("evidence","ArrowLeft")).toBe("low");
  expect(snowflakeViewForKey("chart","End")).toBe("evidence");
  expect(snowflakeViewForKey("evidence","Home")).toBe("chart");
  expect(snowflakeViewForKey("evidence","Tab")).toBeNull();

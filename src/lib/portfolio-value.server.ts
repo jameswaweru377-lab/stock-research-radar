@@ -1,4 +1,4 @@
-import {maxValueFilingPeers,minFilingValuePeers,relativePeScore,type SnowflakeEvidence,type SnowflakeReason,type ValuePeerChecks} from "./portfolio-snowflake";
+import {cheaperPeers,maxValueFilingPeers,minFilingValuePeers,relativePeScore,type SnowflakeEvidence,type SnowflakeReason,type ValuePeerChecks} from "./portfolio-snowflake";
 import {getSecAnnualValueEvidence} from "./sec/service";
 import {collectBoundedEvidence} from "./studio/fundamental-batch";
 import {getValueCorporateActions,type AlpacaCorporateActionResult} from "./market/alpaca-corporate-actions";
@@ -78,7 +78,7 @@ export async function enrichSnowflakeValue(evidence:SnowflakeEvidence,load=getSe
    if(Object.keys(rest).length)reasons[symbol]=rest;else delete reasons[symbol];
   }
   issuers[symbol]={...issuers[symbol],value:score};
-  valueFilings[symbol]={latestEnd:fact.latestEnd,sourceUrl:fact.sourceUrl,adjustment:fact.adjustment,peers:accepted.map(({pe:_,...p})=>{void _;return p;})};
+  valueFilings[symbol]={latestEnd:fact.latestEnd,sourceUrl:fact.sourceUrl,adjustment:fact.adjustment,moreExpensiveThan:cheaperPeers(focal.close/fact.eps,accepted.map(p=>p.pe)),peers:accepted.map(({pe:_,...p})=>{void _;return p;})};
  }
  return {...evidence,issuers,valueFilings,reasons,...(Object.keys(valuePeerChecks).length?{valuePeerChecks}:{})};
 }
