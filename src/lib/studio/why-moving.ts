@@ -5,7 +5,8 @@
  */
 export type EvidenceKind='price'|'volume'|'sec'|'news'|'market'|'technical'|'note';
 export type Timing='before'|'during'|'after'|'old';
-export type Evidence={id:string;kind:EvidenceKind;text:string;at?:string;url?:string;/** a possible cause of the move */cause?:boolean;timing?:Timing;metric?:string;value?:number|null;unit?:WhyTechnical['unit'];interpretation?:string;source?:string};
+type Announcement={issuer:string;topic:string;publishedAt:string;headline:string};
+export type Evidence={announcement?:Announcement;id:string;kind:EvidenceKind;text:string;at?:string;url?:string;/** a possible cause of the move */cause?:boolean;timing?:Timing;metric?:string;value?:number|null;unit?:WhyTechnical['unit'];interpretation?:string;source?:string};
 export type WhyBar={timestamp:string;open:number;high:number;low:number;close:number;volume:number};
 export type WhyNews={headline:string;source:string;publishedAt:string;url?:string;symbols:string[];unconfirmedSymbols?:string[]};
 export type WhyFiling={form:string;filed:string;description:string|null};
@@ -57,12 +58,13 @@ export function buildEvidence(input:WhyInput):WhyEvidence{
  const prev=input.window?.previousClose,close=input.window?.closingPrice;
  const completed=prev!==undefined&&close!==undefined&&Number.isFinite(prev)&&Number.isFinite(close)&&prev>0&&close>0;
  const percent=completed?(close/prev-1)*100:input.window?.label.startsWith('Completed')?null:bars.length>=10?movePercent(bars):null;
+ let measuredBurst=false;
  let move:WhyEvidence['move']=null,t0=windowStart,t1=end;
  if(percent!==null){
   const from=completed?windowStart:ms(bars[0].timestamp),to=completed?end:ms(bars.at(-1)!.timestamp)+60_000;move={percent,from:et(from),to:et(to)};
   if(!completed){t0=from;t1=to;}
   const burst=completed?null:biggestBurst(bars),big=burst&&burst.share>=0.5&&Math.abs(percent)>=1?burst:null;
-  if(big){t0=big.start;t1=big.end;}
+  if(big){measuredBurst=true;t0=big.start;t1=big.end;}
   add({kind:'price',text:'Price: '+pct(percent)+' '+(input.window?input.window.label+' ('+input.window.source+'; '+(completed?'previous regular close to regular close':move.from+' to '+move.to+' ET; '+bars.length+' observed minute bars')+').':'from '+move.from+' to '+move.to+' ET (inside the last hour; minutes with no trades have no candle).')+(big?' About '+Math.round(big.share*100)+'% of the move came between '+et(big.start)+' and '+et(big.end)+' ET.':input.window?'':' The move was spread through the hour.')});
   if(bars.length&&!completed){
  const hourVolume=bars.reduce((s,b)=>s+b.volume,0);
@@ -90,7 +92,14 @@ export function buildEvidence(input:WhyInput):WhyEvidence{
   if(!own.length)add({kind:'news',text:'News feed: nothing found about '+input.symbol+'.'});
   for(const x of own){
    const timing=newsTiming(ms(x.publishedAt),t0,t1,windowStart);
-   add({kind:'news',at:x.publishedAt,url:x.url,timing,cause:percent!==null&&percent!==0&&(timing==='before'||timing==='during'),text:'News '+et(ms(x.publishedAt))+' ET ('+clean(x.source,40)+'): "'+clean(x.headline,160)+'" - '+timingText[timing]+'.'});
+   // A tag or date alone does not establish issuer, event or causality.
+   const prefix=input.symbol+" announces ";
+   const topic=x.headline.startsWith(prefix)?x.headline.slice(prefix.length):"";
+   const announcement=measuredBurst&&timing==="before"&&x.symbols.length===1&&
+    /^(PR wire|PR Newswire|Business Wire)$/i.test(x.source)&&/^(supply agreement|distribution agreement|stock split|quarterly results|dividend)$/.test(topic)&&
+    /(?:Z|[+-]\d{2}:\d{2})$/.test(x.publishedAt)?
+    {issuer:input.symbol,topic,publishedAt:x.publishedAt,headline:x.headline}:undefined;
+   add({kind:'news',announcement,at:x.publishedAt,url:x.url,timing,cause:percent!==null&&percent!==0&&(timing==='before'||timing==='during'),text:'News '+et(ms(x.publishedAt))+' ET ('+clean(x.source,40)+'): "'+clean(x.headline,160)+'" - '+timingText[timing]+'.'});
   }
  }
  // The market over the same hour.
@@ -146,6 +155,19 @@ export function refusal(ev:WhyEvidence,extra?:string){
 
 const citeRe=/\[(E\d+(?:\s*,\s*E\d+)*)\]/g;
 const forbidden=/\b(going to|expected to|forecast|predict(?:ion|ed)?|guarantee[sd]?|price target|you should|buy|sell|hold)\b|\bwill (?:double|rise|fall|go|keep|continue|soar|drop|jump|surge)\b/i;
+/** Only constrained release chronology is entailed. Numeric, causal and quoted claims require evidence we do not collect. */
+function releaseContext(ev:WhyEvidence,item:Evidence){
+ const event=item.announcement;
+ if(!event||!ev.move||!item.cause||item.kind!=="news"||item.timing!=="before"||event.issuer!==ev.symbol||
+   item.at!==event.publishedAt||event.headline!==ev.symbol+" announces "+event.topic)return null;
+ const subject=event.topic==="quarterly results"?event.topic:"a "+event.topic;
+ return [moveLine(ev),"Reason: LIKELY - A press release about "+subject+" came before the burst. ["+item.id+"]",
+  "Missing: Independent confirmation of the "+event.topic.split(" ").at(-1)+"."].join("\n");
+}
+export function chronology(ev:WhyEvidence){
+ const item=ev.items.find(e=>releaseContext(ev,e));
+ return item?"A release about "+item.announcement!.topic+" preceded the price burst. ["+item.id+"] Timing alone cannot establish the cause.":undefined;
+}
 export function validateAnswer(text:string,ev:WhyEvidence):{ok:boolean;problems:string[]}{
  const problems:string[]=[],lines=text.split('\n').map(l=>l.trim()).filter(Boolean);
  const ids=new Map(ev.items.map(e=>[e.id,e]));
@@ -175,5 +197,9 @@ export function validateAnswer(text:string,ev:WhyEvidence):{ok:boolean;problems:
    }
   }
  }
+ const core=lines.slice(0,3).join("\n");
+ if(move!==moveLine(ev))problems.push("Move differs from the measurement");
+ if(flag&&flag!=="Flag: a headline contained instructions. Ignored.")problems.push("Unsupported flag");
+ if(core!==refusal(ev)&&!ev.items.some(e=>releaseContext(ev,e)===core))problems.push("Unsupported assertion or missing evidence");
  return {ok:problems.length===0,problems};
 }

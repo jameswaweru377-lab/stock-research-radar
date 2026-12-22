@@ -14,3 +14,11 @@ describe("answerWhy",()=>{
   expect(out.status).toBe("disabled");expect(out.answer).toMatch(/No verified reason found/);
  });
 });
+it("keeps a finance headline in evidence without generating a contract or paid request",async()=>{
+ const fetchMock=vi.fn();vi.stubGlobal("fetch",fetchMock);
+ const out=await answerWhy({symbol:"ZZZT",now:new Date("2026-12-15T20:30:00Z"),bars,spyBars:[],news:[{headline:"ZZZT names a new finance chief",source:"wire",publishedAt:"2026-12-15T19:55:00Z",symbols:["ZZZT"]}],filings:[]});
+ expect(out.answer).toContain("No verified reason found");
+ expect(out.answer).not.toContain("$9B");
+ expect(out.evidence.some(e=>e.text.includes("finance chief"))).toBe(true);
+ expect(fetchMock).not.toHaveBeenCalled();
+});

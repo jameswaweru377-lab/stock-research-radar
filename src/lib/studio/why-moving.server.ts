@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {lunaEnabled,rpc} from './luna-server';
 import {readProviderUsage} from './luna-usage';
 import type {LunaReport} from './luna';
-import {buildEvidence,evidenceBlock,refusal,validateAnswer,moveLine,whyInstructions,type Evidence,type WhyInput} from './why-moving';
+import {buildEvidence,chronology,evidenceBlock,refusal,validateAnswer,moveLine,whyInstructions,type Evidence,type WhyInput} from './why-moving';
 
 export type WhyAnswer={status:'ok'|'disabled'|'no-permit'|'rejected'|'unavailable';answer:string;by:'rules'|'luna'|'saved'|'fallback';evidence:Evidence[];problems?:string[];note?:string};
 const etDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'});
@@ -24,10 +24,13 @@ export async function answerWhy(input:WhyInput):Promise<WhyAnswer>{
  if(!ev.hasCandidate)return {status:'ok',by:'rules',answer:refusal(ev),evidence:ev.items,note:'Nothing in the evidence could explain this move, so no AI was used.'};
  if(!lunaEnabled())return {status:'disabled',by:'fallback',answer:refusal(ev,'Luna is switched off.'),evidence:ev.items};
  try{
-  const key=createHash('sha256').update('why-v2|'+input.symbol+'|'+etDate.format(input.now)+'|'+JSON.stringify(ev.items)).digest('hex');
+  // Preserve the existing optional quota path. Research defaults to local evidence only.
+  const context=chronology(ev);
+  if(!context||process.env.RADAR_WHY_REVIEW!=="enabled")return {status:"ok",by:"rules",answer:refusal(ev),evidence:ev.items,note:context??"Timing does not prove a cause."};
+  const key=createHash('sha256').update('why-v3|'+input.symbol+'|'+etDate.format(input.now)+'|'+JSON.stringify(ev.items)).digest('hex');
   const ledger=await rpc('read') as Ledger;
   const saved=ledger.reports.find(r=>r.key===key&&r.source==='why-moving');
-  if(saved&&typeof saved.impact==='string')return {status:'ok',by:'saved',answer:saved.impact,evidence:ev.items,note:'Same evidence as an earlier check, so the saved answer is shown.'};
+  if(saved&&typeof saved.impact==='string'&&validateAnswer(saved.impact,ev).ok)return {status:'ok',by:'saved',answer:refusal(ev),evidence:ev.items,note:context};
   if(ledger.dayUsed>=20||ledger.monthUsed>=600)return {status:'no-permit',by:'fallback',answer:refusal(ev,'The daily Luna limit is used up.'),evidence:ev.items};
   const reserved=await rpc('reserve',{p_keys:[key]});
   if(reserved!==key)return {status:'no-permit',by:'fallback',answer:refusal(ev,'This check was already used.'),evidence:ev.items};
@@ -42,8 +45,8 @@ export async function answerWhy(input:WhyInput):Promise<WhyAnswer>{
   const check=validateAnswer(text,ev);
   if(!check.ok)return {status:'rejected',by:'fallback',answer:refusal(ev,'Luna\'s answer failed the checks, so it is not shown.'),evidence:ev.items,problems:check.problems};
   const at=input.now.toISOString();
-  await rpc('save',{p_key:key,p_report:{key,headline:'Why '+input.symbol+' moved',symbols:[input.symbol],publishedAt:at,generatedAt:at,source:'why-moving',impact:text,risk:'',question:'',evidence:ev.items}}).catch(()=>null);
-  return {status:'ok',by:'luna',answer:text,evidence:ev.items};
+  await rpc('save',{p_key:key,p_report:{key,headline:'Why '+input.symbol+' moved',symbols:[input.symbol],publishedAt:at,generatedAt:at,source:'why-moving',impact:refusal(ev),risk:'',question:'',evidence:ev.items}}).catch(()=>null);
+  return {status:'ok',by:'luna',answer:refusal(ev),evidence:ev.items,note:context};
  }catch{return {status:'unavailable',by:'fallback',answer:refusal(ev,'The check could not be completed.'),evidence:ev.items};}
 }
 
