@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {applyValueAlternatives,averageSalesGrowth,cashToDebtScore,healthScore,reportedDebt,issuerSnowflake,relativeMultipleScore,type SnowflakeEvidence,type SnowflakeFacts} from "./portfolio-snowflake";
+import {snowflakeMeaning,applyValueAlternatives,averageSalesGrowth,cashToDebtScore,healthScore,reportedDebt,issuerSnowflake,relativeMultipleScore,type SnowflakeEvidence,type SnowflakeFacts} from "./portfolio-snowflake";
 
 const base:SnowflakeFacts={annual:true,balance:true,pe:null,peerPes:[],revenueGrowth:null,netMargin:30,fcfMargin:null,liabilitiesToAssets:null,currentRatio:null,sic:"6021"};
 it("scores banks and other financial filers on net margin alone, and others on both margins",()=>{
@@ -63,5 +63,24 @@ describe("average sales growth", () => {
     expect(averageSalesGrowth([121, 110, 100, 0])!.years).toBe(2);
     expect(averageSalesGrowth([null, 100, 90, 80])).toBeNull();
     expect(averageSalesGrowth([100, null, null, null])).toBeNull();
+  });
+});
+
+describe("plain-language meaning", () => {
+  it("describes the average, names the extremes among sizable positions, and states what is not covered", () => {
+    const reading = { score: 50, coverage: .727, holdings: [
+      { label: "NVDA", weight: .2, score: 85 }, { label: "PLTR", weight: .1, score: 10 }, { label: "TINY", weight: .01, score: 100 } ] };
+    expect(snowflakeMeaning("value", reading)).toEqual([
+      "Your companies are priced about in line with similar companies on average (50/100).",
+      "Best value: NVDA (85). Priciest: PLTR (10).",
+      "27% of your value isn’t in this score, because those companies have no usable figures for it.",
+    ]);
+    expect(snowflakeMeaning("health", { ...reading, score: 30, coverage: 1 })[0])
+      .toBe("Your companies’ balance sheets are stretched, with high debts next to assets or cash on average (30/100).");
+    expect(snowflakeMeaning("growth", { score: null, coverage: .4, holdings: [] })).toEqual([]);
+  });
+  it("turns diversification into the largest position and an equal-holdings count", () => {
+    expect(snowflakeMeaning("diversification", { score: 75, coverage: 1, holdings: [{ label: "SNDK", weight: .17, score: 17 }] }))
+      .toEqual(["Your largest company, SNDK, is 17% of your value. Your money is spread about as much as 4 equal holdings would be."]);
   });
 });

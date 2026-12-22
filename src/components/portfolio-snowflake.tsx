@@ -3,7 +3,7 @@
 import {useEffect,useId,useRef,useState,type KeyboardEvent} from "react";
 import {holdingQuoteSymbols} from "@/lib/portfolio-delayed";
 import type {Snapshot} from "@/lib/personal-holdings";
-import {minFilingValuePeers,portfolioSnowflake,snowflakeCoverageGaps,snowflakeReasonText,type SnowflakeEvidence} from "@/lib/portfolio-snowflake";
+import {minFilingValuePeers,portfolioSnowflake,snowflakeMeaning,snowflakeCoverageGaps,snowflakeReasonText,type SnowflakeEvidence} from "@/lib/portfolio-snowflake";
 import styles from "./portfolio-snowflake.module.css";
 
 const spokes=[
@@ -106,6 +106,7 @@ function SnowflakeBreakdown({data,marketWeighted}:{data:Profile;marketWeighted:b
      </div>
      <p className="d-note">{description}</p>
      {reading.score===null&&<p className="d-note">A score needs evidence for at least 60% of {basis}.</p>}
+     {snowflakeMeaning(axis,reading).length>0&&<div className={styles.meaning}><h4>What this means for you</h4>{snowflakeMeaning(axis,reading).map(line=><p key={line}>{line}</p>)}</div>}
     </section>;
    })}
   </div>
