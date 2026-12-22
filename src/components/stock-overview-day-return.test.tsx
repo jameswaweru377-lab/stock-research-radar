@@ -5,7 +5,8 @@ import {listingDisplayQuote} from "../lib/market/display-quote";
 import {normalizeAlpacaSnapshots,type AlpacaMarketEvidence} from "../lib/market/alpaca";
 import {currentSessionQuote,type SessionQuote} from "../lib/market/session-quote";
 
-const mock=vi.hoisted(()=>({quote:null as SessionQuote|null,snapshot:null as AlpacaMarketEvidence|null,checkedAt:0,plotDay:"2026-12-21"}));
+const mock=vi.hoisted(()=>({quote:null as SessionQuote|null,snapshot:null as AlpacaMarketEvidence|null,checkedAt:0,plotDay:"2026-12-21",trade:null as {symbol:string;p:number;t:string}|null}));
+vi.mock("./use-live-trade",()=>({useLiveTrade:()=>mock.trade}));
 vi.mock("./use-session-quotes",async original=>({
  ...await original<typeof import("./use-session-quotes")>(),
  useSessionQuoteReading:()=>({quotes:{FAKE:mock.quote},snapshots:{FAKE:mock.snapshot},candleChanges:{},checkedAt:mock.checkedAt}),
@@ -28,7 +29,7 @@ function evidence(mark:number,prior:number,previousAt=prevAt){
  }},now).FAKE;
  mock.quote=currentSessionQuote(source,"FAKE",now);mock.snapshot=source.marketEvidence??null;
 }
-beforeEach(()=>{mock.checkedAt=now.valueOf();mock.plotDay="2026-12-21";evidence(0.68,0.90);});
+beforeEach(()=>{mock.trade=null;mock.checkedAt=now.valueOf();mock.plotDay="2026-12-21";evidence(0.68,0.90);});
 const saved=listingDisplayQuote("FAKE",{date:"2026-12-18",close:0.58,change:-50,volume:99,relativeVolume:null});
 const overview=()=>renderToStaticMarkup(<SymbolOverview symbol="FAKE" initialQuote={saved}/>);
 function pill(html:string){
@@ -44,6 +45,22 @@ it("gives the header and 1-day pill one current mark and prior close despite a d
  expect(html).toContain("IEX prior close (Fri) 0.90");
  expect(html).not.toContain("Prev close (Fri) 0.58");
  expect(html).toContain("Fixture SIP history");
+});
+
+it("moves the header and 1-day pill with a newer IEX stream trade, against the same IEX prior close",()=>{
+ mock.trade={symbol:"FAKE",p:0.72,t:"2026-12-21T15:03:30Z"};
+ const html=overview();
+ expect(html).toContain("Down $0.18, or 20.00%");
+ expect(pill(html)).toBe("−20.00%");
+ expect(html).toContain("Alpaca IEX stream, live");
+ expect(html).toContain("IEX prior close (Fri) 0.90");
+});
+
+it("keeps the snapshot when the stream trade is older than it",()=>{
+ mock.trade={symbol:"FAKE",p:0.72,t:"2026-12-21T15:02:00Z"};
+ const html=overview();
+ expect(html).toContain("Down $0.22, or 24.44%");
+ expect(html).not.toContain("Alpaca IEX stream, live");
 });
 
 it.each(["old close","no close","no live quote","stale trade","feed mismatch","unknown source","indicative quote"])("withholds 1-day change and its reference line when %s",kind=>{

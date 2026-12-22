@@ -19,7 +19,8 @@ import {marketSessionState,marketSessionTradingDate} from "../lib/studio/market-
 import {companyName,shortCompanyName} from "../lib/market/company-name";
 import {businessKind} from "../lib/business-color";
 import {formatSessionChange} from "../lib/market/display-session-change";
-import {overviewDayMove,type OverviewDayMove} from "../lib/market/overview-day-move";
+import {overviewDayMove,streamTradeDayMove,type OverviewDayMove} from "../lib/market/overview-day-move";
+import {useLiveTrade} from "./use-live-trade";
 import type {DisplayQuote} from "../lib/market/display-quote";
 import {moverWindows,type MoverWindow} from "../lib/market/mover-windows";
 import type {MarketMover} from "../lib/market/alpaca-movers";
@@ -104,13 +105,16 @@ export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt,char
  const q=quotes[symbol],snap=snapshots[symbol],book=snap?.latestQuote;
  const saved=useWatchlist().includes(symbol),[message,setMessage]=useState("");
  const current=q?.status==="current"?q:null;
- const price=current?.price??row?.price??close?.price??q?.price??null;
- const dayMove=chart?overviewDayMove(current,snap,close,checkedAt):null;
+ // Stock page only: tick with the full chart's IEX stream between 5-second snapshots.
+ const liveTrade=useLiveTrade(symbol,Boolean(chart)),snapshotMove=chart?overviewDayMove(current,snap,close,checkedAt):null;
+ const streamed=streamTradeDayMove(snapshotMove,liveTrade,current?.asOf);
+ const price=streamed?.price??current?.price??row?.price??close?.price??q?.price??null;
+ const dayMove=streamed??snapshotMove;
  const change=chart?(dayMove?.delta??null):current?(current.previousClose===null?null:current.price-current.previousClose):row?.change??close?.change??null;
  const move=chart?(dayMove?.percent??null):current?current.changePercent:row?.percentChange??close?.changePercent??null;
  const spyMove=quotes.SPY?.changePercent,yValue=move!==null&&spyMove!=null&&Number.isFinite(spyMove)?move-spyMove:null;
- const source=current?snap?.source??(current.feed==="iex"?"IEX, one exchange":current.feed==="delayed_sip"?"15 minutes behind":current.feed):row?rankingSource:close?close.source:q?"Last observed quote":null;
- const at=current?.asOf??row?.observationAt??(row?rankingAt:null)??close?.date??q?.asOf;
+ const source=streamed?"Alpaca IEX stream, live":current?snap?.source??(current.feed==="iex"?"IEX, one exchange":current.feed==="delayed_sip"?"15 minutes behind":current.feed):row?rankingSource:close?close.source:q?"Last observed quote":null;
+ const at=streamed?.at??current?.asOf??row?.observationAt??(row?rankingAt:null)??close?.date??q?.asOf;
  const name=row?.name&&row.name!==symbol?row.name:identity.name==="NVIDIA"&&symbol==="NVDA"?"NVIDIA Corporation":identity.name;
  const volume=current?snap?.dailyBar?.volume:row?.volume??close?.volume;
  const averageBars=(research?.bars??[]).slice(-30);
