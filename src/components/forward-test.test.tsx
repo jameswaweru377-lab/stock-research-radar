@@ -30,16 +30,27 @@ it("shows orders waiting for the open, and says prices are delayed",()=>{
  const orders={date:"2026-12-18",items:[{symbol:"NVDA",rule:"grok" as const,side:"buy" as const,slices:3},{symbol:"NVDA",rule:"gemini" as const,side:"sell" as const,slices:1}]};
  const html=renderToStaticMarkup(<LiveCard orders={orders} live={{asOf:"2026-12-18T13:55:00Z",date:null,delayMinutes:15,error:null}}/>);
  expect(html).toContain("Waiting for the open");expect(html).toContain("Buy 3 of 3 parts");expect(html).toContain("15 minutes behind");expect(html).toContain("Waiting");
- const open=renderToStaticMarkup(<LiveCard orders={orders} live={{asOf:"2026-12-18T15:10:00Z",date:"2026-12-18",delayMinutes:15,error:null}}/>);
+ const open=renderToStaticMarkup(<LiveCard orders={orders} live={{asOf:"2026-12-18T15:10:00Z",observations:{NVDA:"2026-12-18T14:54:00Z"},date:"2026-12-18",delayMinutes:15,error:null}}/>);
  expect(open).toContain("Live now");expect(open).toContain("Filled at the open");
 });
 import {SignalCard} from "./forward-test";
 it("lists signal strategies by steady and volatile stocks with green and red results",()=>{
  const none={waiting:null,open:null,closed:{trades:0,wins:0,returnPct:0}};
  const cells={a:{...none,open:{direction:"long" as const,entryDate:"2026-12-18",entry:100,last:104,returnPct:4}},b:{...none,open:{direction:"short" as const,entryDate:"2026-12-18",entry:100,last:103,returnPct:-3}},c:{...none,waiting:"long" as const},d:{...none,closed:{trades:2,wins:1,returnPct:1.5}}};
- const html=renderToStaticMarkup(<SignalCard live={false} book={{horizon:5,strategies:["a","b","c","d"] as never,groups:[{name:"Steady stocks",rows:[{symbol:"MSFT",cells}]},{name:"Volatile stocks",rows:[]}]}}/>);
+ const html=renderToStaticMarkup(<SignalCard live={false} book={{returnPolicy:"entry-notional-v2",horizon:5,strategies:["a","b","c","d"] as never,groups:[{name:"Steady stocks",rows:[{symbol:"MSFT",cells}]},{name:"Volatile stocks",rows:[]}]}}/>);
  expect(html).toContain("Steady stocks");expect(html).toContain("Volatile stocks");
  expect(html).toContain("d-up");expect(html).toContain("Bought +4.00%");
  expect(html).toContain("d-down");expect(html).toContain("Sold short −3.00%");
  expect(html).toContain("Waiting: buy");expect(html).toContain("2 done, 1 won");
+});
+import {pollState} from "./forward-test";
+it("only marks orders with matching observations and expires the display on failure",()=>{
+ const orders={date:"2026-12-18",items:FORWARD_SYMBOLS.map(symbol=>({symbol,rule:"grok" as const,side:"buy" as const,slices:3}))};
+ const live={date:orders.date,asOf:"2026-12-18T14:47:00Z",observations:{SPY:"2026-12-18T14:31:00Z"},delayMinutes:15,error:null};
+ const html=renderToStaticMarkup(<LiveCard orders={orders} live={live}/>);
+ expect(html.match(/Filled at the open/g)).toHaveLength(1);
+ const prev={kind:"ok" as const,orders,live,report};
+ const stale=pollState(prev,{kind:"error",message:"offline"});
+ expect(stale).toMatchObject({kind:"ok",live:{date:null,error:"offline",asOf:live.asOf}});
+ expect(pollState(prev,{kind:"signin",message:"expired"}).kind).toBe("signin");
 });

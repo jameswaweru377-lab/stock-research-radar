@@ -90,7 +90,7 @@ def _identity(evidence, asof, cutoff, scoring_cik):
 
 
 def make_capture(report, scores, score_inputs, marks, *, implementation_commit, run_id, run_attempt,
-                 captured_at, price_end, identity_evidence=None):
+                 captured_at, price_end, identity_evidence=None, raw_marks=None):
     if not (SHA.fullmatch(implementation_commit) and RUN.fullmatch(run_id) and RUN.fullmatch(run_attempt)):
         raise ValueError("capture requires full commit, run ID and run attempt")
     asof = report["asof"]
@@ -102,26 +102,28 @@ def make_capture(report, scores, score_inputs, marks, *, implementation_commit, 
     if identity_evidence is not None and not isinstance(identity_evidence, dict):
         raise ValueError("dated identity evidence must be keyed by symbol")
     identity_evidence = identity_evidence or {}
+    v3 = report.get("evidenceVersion") == "asof-v3"
+    turnover = (raw_marks or {}) if v3 else marks
     rows = {}
     for s in report["scoreOrder"]:
         score = scores[s]
         if not isfinite(score):
             raise ValueError("nonfinite composite in capture")
         scoring_cik = _cik(score_inputs.get(s, {}).get("cik"))
-        monthly = marks.get(s, {}).get(report["month"])
+        monthly = turnover.get(s, {}).get(report["month"])
         volume = monthly[2] if monthly and monthly[0] == asof else None
         dv = volume if type(volume) in (int, float) and isfinite(volume) and volume > 0 else None
         rows[s] = {"exactComposite": repr(score), "scoreInputCik": scoring_cik,
                    "selectionDollarVolume": dv,
-                   "selectionDollarVolumeReason": None if dv is not None else "no_positive_same_session_adjusted_adv",
+                   "selectionDollarVolumeReason": None if dv is not None else ("no_positive_same_session_raw_adv" if v3 else "no_positive_same_session_adjusted_adv"),
                    **_identity(identity_evidence.get(s), asof, close, scoring_cik)}
-    return {"schema_version": SCHEMA_VERSION, "rule_id": RULE_ID, "rule_version": RULE_VERSION, "rule_parameters": report.get("rules", {}),
+    return {"schema_version": SCHEMA_VERSION, "rule_id": RULE_ID, "rule_version": 3 if v3 else RULE_VERSION, "rule_parameters": report.get("rules", {}),
             "implementation_commit": implementation_commit, "run_id": run_id, "run_attempt": run_attempt,
             "decision_session": asof, "decision_close_at": close.isoformat(), "calendar_source": CALENDAR_SOURCE,
             "captured_at": captured_at.isoformat(),
             "price_source": {"provider": "Alpaca", "feed": "sip", "currency": "USD", "timeframe": "1Day",
                              "ranking_adjustment": "all", "capitalization_adjustment": "raw",
-                             "query_end": price_end, "selection_dollar_volume": "mean_close_times_volume_last_20_bars_min_15"},
+                             "query_end": price_end, "selection_dollar_volume": ("raw_" if v3 else "") + "mean_close_times_volume_last_20_bars_min_15"},
             **{key: list(report[key]) for key in ("order", "selectedTop", "scoreOrder")}, "rows": rows}
 
 

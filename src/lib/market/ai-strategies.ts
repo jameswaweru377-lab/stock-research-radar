@@ -4,7 +4,7 @@ export type EquityPoint={date:string;equity:number};
 export type StrategyMetrics={totalReturn:number;cagr:number|null;maxDrawdown:number;calmar:number|null};
 /** One simulated fill: the day it happened and the price used. */
 export type TradeLog={date:string;side:"buy"|"sell";price:number};
-export type StrategyResult={id:"grok-trend"|"gemini-dip"|"asset-hold"|"spy-hold";label:string;trades:number;equity:EquityPoint[];metrics:StrategyMetrics;log:TradeLog[]};
+export type StrategyResult={next?:TradeLog["side"][];id:"grok-trend"|"gemini-dip"|"asset-hold"|"spy-hold";label:string;trades:number;equity:EquityPoint[];metrics:StrategyMetrics;log:TradeLog[]};
 export type AiStrategyReport={symbol:string;from:string;to:string;costBps:number;results:StrategyResult[];verdicts:{id:"grok-trend"|"gemini-dip";text:string}[];plain:string};
 type Bar={date:string;o:number;h:number;l:number;c:number};
 const START=10_000,WARMUP=200,ATR_DAYS=20;
@@ -47,7 +47,7 @@ export function grokTrend(bars:ChartBar[],costBps:number,symbol="QQQ",minScored=
   });
   equity.push({date:b[i].date,equity:slices.reduce((t,s)=>t+s.cash+s.shares*b[i].c,0)});
  }
- return finish("grok-trend","Grok trend ("+symbol+")",trades,equity,log);
+ return {...finish("grok-trend","Grok trend ("+symbol+")",trades,equity,log),next:slices.flatMap((s,k)=>{const on=b.at(-1)!.c>sma(b.length-1,lengths[k]);return on&&!s.shares?["buy"]:!on&&s.shares?["sell"]:[];})};
 }
 /**
  * Gemini: buy the dip. A day closing in the bottom fifth of its range is bought at the next open.
@@ -75,7 +75,7 @@ export function geminiDip(bars:ChartBar[],costBps:number,symbol="SPY",minScored=
   }else if(!sellNext&&position!==null&&position<=0.2)buyNext=true;
   equity.push({date:x.date,equity:cash+shares*x.c});
  }
- return finish("gemini-dip","Gemini buy-the-dip ("+symbol+")",trades,equity,log);
+ return {...finish("gemini-dip","Gemini buy-the-dip ("+symbol+")",trades,equity,log),next:sellNext?["sell"]:buyNext?["buy"]:[]};
 }
 const calmarText=(n:number|null)=>n===null?"unavailable":n.toFixed(2);
 function verdict(name:string,s:StrategyResult,rivals:StrategyResult[]){

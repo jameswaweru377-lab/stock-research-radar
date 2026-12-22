@@ -2,7 +2,7 @@
 // Uses the live rules unchanged (src/lib/market/momentum-leaders.ts, src/lib/market/sec-quality.ts).
 //
 //   node --experimental-strip-types scripts/research-momentum-backtest.mjs --self-test
-//   ALPACA_API_KEY=… ALPACA_API_SECRET=… SEC_USER_AGENT="…" node --experimental-strip-types scripts/research-momentum-backtest.mjs [outDir]
+//   ALPACA_API_KEY=… ALPACA_API_SECRET=… RADAR_ASOF_FILE="…" node --experimental-strip-types scripts/research-momentum-backtest.mjs [outDir]
 //
 // Prints a summary and writes <outDir>/momentum-backtest.json. No secrets are printed.
 import fs from "node:fs/promises";
@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import {momentumMetrics,passesMomentum as livePasses,momentumRules,scoreLeaders,jumpShare as liveJumpShare} from "../src/lib/market/momentum-leaders.ts";
 // The tests compare minimum gains from 15% up, so the gate here starts at 15% (the live rule is now 40%).
 const passesMomentum = (m, price, quality) => livePasses(m, price, quality, {...momentumRules, minR12_1: 0.15});
-import {buildQuality,parseFrame,parseTickers,recentQuarters} from "../src/lib/market/sec-quality.ts";
+import {exitReturn,issuerAt,qualityAt} from "./radar-asof.mjs";
 
 const THRESHOLD_MODE = process.argv.includes("--thresholds"), COST_MODE = process.argv.includes("--costs") || process.argv.includes("--regime"), REGIME_MODE = process.argv.includes("--regime"), HUNTER_MODE = process.argv.includes("--hunter"), EXTENDED = THRESHOLD_MODE || COST_MODE || HUNTER_MODE;
 // --thresholds: pre-registered comparison of minimum 12-month gains (docs/MOMENTUM_MIN_GAIN_PREREGISTRATION.md),
@@ -33,6 +33,7 @@ function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let
 
 /** Moving-block bootstrap of the mean of a monthly series. */
 export function bootstrapMean(xs, draws = DRAWS, block = BLOCK, seed = SEED) {
+  if (xs.length < block || !xs.every(Number.isFinite)) throw Error("Incomplete sample for block bootstrap");
   const n = xs.length, random = rng(seed), dist = new Float64Array(draws);
   for (let d = 0; d < draws; d++) { let s = 0, k = 0; while (k < n) { const i = Math.floor(random() * (n - block + 1)); for (let j = 0; j < block && k < n; j++, k++) s += xs[i + j]; } dist[d] = s / n; }
   dist.sort(); const q = p => dist[Math.min(draws - 1, Math.max(0, Math.floor((draws - 1) * p)))];
@@ -59,96 +60,78 @@ async function getJson(url, headers, tries = 6) {
   }
   throw Error("Gave up " + new URL(url).pathname);
 }
-/** Listings: Alpaca active + inactive (paper or live endpoint, whichever the keys open);
- * otherwise today's Nasdaq Trader directory (active only, so delisted stocks are missing — reported). */
-async function loadAssets(headers) {
-  for (const host of ["https://paper-api.alpaca.markets", "https://api.alpaca.markets"]) {
-    try {
-      const all = [];
-      for (const status of ["active", "inactive"]) {
-        const list = await getJson(host + "/v2/assets?" + new URLSearchParams({status, asset_class: "us_equity"}), headers);
-        for (const a of list ?? []) if (EXCHANGES.has(a.exchange) && SYMBOL.test(a.symbol) && !NOT_COMMON.test(a.name ?? "") && !FUND.test(a.name ?? "")) all.push({symbol: a.symbol, name: a.name ?? a.symbol, status});
-      }
-      const seen = new Set(); return {source: "Alpaca assets (active + inactive)", assets: all.filter(a => !seen.has(a.symbol) && seen.add(a.symbol))};
-    } catch (e) { console.error("assets via " + new URL(host).hostname + " unavailable: " + e.message); }
-  }
-  const {parseExchangeDirectory} = await import("../src/lib/market/exchange-directory.ts");
-  const text = async f => { const r = await fetch("https://www.nasdaqtrader.com/dynamic/SymDir/" + f, {signal: AbortSignal.timeout(60000)}); if (!r.ok) throw Error("Nasdaq Trader HTTP " + r.status); return r.text(); };
-  const rows = parseExchangeDirectory(await text("nasdaqlisted.txt"), await text("otherlisted.txt"));
-  return {source: "Nasdaq Trader directory (active only; delisted stocks missing)", assets: rows.filter(r => !r.etf && SYMBOL.test(r.symbol) && !NOT_COMMON.test(r.name) && !FUND.test(r.name)).map(r => ({symbol: r.symbol, name: r.name, status: "active"}))};
-}
 async function loadBars(symbols, headers, onBatch) {
   let requests = 0;
   for (let i = 0; i < symbols.length; i += 100) {
-    const batch = symbols.slice(i, i + 100), out = new Map(); let token = null;
+    const batch = symbols.slice(i, i + 100), out = new Map(), seen = new Set(); let token = null;
     do {
       const url = "https://data.alpaca.markets/v2/stocks/bars?" + new URLSearchParams({symbols: batch.join(","), timeframe: "1Day", feed: "sip", adjustment: "split", sort: "asc", limit: "10000", start: START, end: END, ...(token ? {page_token: token} : {})});
       await sleep(310); requests++;
       const data = await getJson(url, headers);
       for (const [s, rows] of Object.entries(data?.bars ?? {})) { const l = out.get(s) ?? []; for (const b of rows) l.push(b); out.set(s, l); }
       token = data?.next_page_token ?? null;
+      if (token && (seen.has(token) || seen.size >= 100)) throw Error("Incomplete historical pagination");
+      if (token) seen.add(token);
     } while (token);
     onBatch(out);
     if (i % 2000 === 0) console.error(JSON.stringify({progress: "bars", done: Math.min(i + 100, symbols.length), total: symbols.length, requests}));
   }
   return requests;
 }
-async function loadSec(agent) {
-  const headers = {"User-Agent": agent, Accept: "application/json"}, get = async url => { await sleep(150); return getJson(url, headers).catch(() => null); };
-  const tickers = parseTickers(await get("https://www.sec.gov/files/company_tickers.json"));
-  const quarterly = {}, annual = {};
-  for (let y = 2019; y <= 2026; y++) for (let q = 1; q <= 4; q++) { const k = `CY${y}Q${q}`; if (k > (EXTENDED ? "CY2026Q3" : "CY2025Q3")) continue; quarterly[k] = parseFrame(await get(`https://data.sec.gov/api/xbrl/frames/us-gaap/NetIncomeLoss/USD/${k}.json`)); }
-  for (let y = 2018; y <= (EXTENDED ? 2025 : 2024); y++) annual["CY" + y] = parseFrame(await get(`https://data.sec.gov/api/xbrl/frames/us-gaap/NetIncomeLoss/USD/CY${y}.json`));
-  return {tickers, quarterly, annual, tickerCount: Object.keys(tickers).length, quarters: Object.values(quarterly).filter(f => f && f.size > 1500).length};
-}
-/** Profit as known at `date`: quarters ended ≥45 days before (recentQuarters), years ≥90 days after year end. */
-function qualityAt(sec, date) {
-  if (!sec) return null;
-  const quarters = recentQuarters(new Date(date + "T21:00:00Z"), 8), ni = {}, annual = {};
-  for (const q of quarters) ni[q] = sec.quarterly[q] ?? null;
-  for (const [k, f] of Object.entries(sec.annual)) if (Date.parse(String(Number(k.slice(2)) + 1) + "-03-31T00:00:00Z") <= Date.parse(date)) annual[k] = f;
-  return buildQuality(sec.tickers, quarters, {NetIncomeLoss: ni, "NetIncomeLoss:annual": annual}).byTicker;
-}
-
 // ---------------- backtest ----------------
-export function runBacktest({dates, series, spy, quality}) {
+export function runBacktest({dates, series, spy, quality, evidence}) {
   const ends = monthEnds(dates).filter(i => dates[i].slice(0, 7) >= FIRST_REBALANCE && dates[i].slice(0, 7) <= LAST_REBALANCE);
   const allEnds = monthEnds(dates);
   const names = ["top20", "allLeaders", "top20NoProfit", "top20NoJumps", "universe", "spy"], months = [];
   for (const i of ends) {
     const next = allEnds.find(j => j > i); if (next === undefined) continue;
+    const coverage = {unpriced:0, insufficientTurnover:0, insufficientTrend:0};
     const date = dates[i], q = quality ? quality(date) : null, eligible = [], forward = new Map();
     for (const [symbol, s] of series) {
-      const c = s.c[i]; if (!(c >= MIN_PRICE)) continue;
-      let dollars = 0, n = 0; for (let k = i; k > i - 20 && k >= 0; k--) if (s.c[k] > 0) { dollars += s.c[k] * s.v[k]; n++; }
-      if (n < 15 || dollars / n < MIN_DOLLARS) continue;
-      let last = c; for (let k = i + 1; k <= next; k++) if (s.c[k] > 0) last = s.c[k];
-      forward.set(symbol, last / c - 1);
-      const bars = []; for (let k = Math.max(0, i - 300); k <= i; k++) if (s.c[k] > 0) bars.push({t: dates[k], o: s.c[k], h: s.h[k], l: s.l[k], c: s.c[k], v: s.v[k]});
-      const m = momentumMetrics(bars); if (!m) { eligible.push({symbol, m: null}); continue; }
+      const issuer=evidence?issuerAt(evidence.listings,symbol,date):null;
+      const c=s.c[i],raw=evidence?evidence.rawClose?.[issuer?.securityId]?.[date]:c;
+      if (evidence && !issuer) continue;
+      if (!Number.isFinite(c) || c <= 0) { coverage.unpriced++; continue; }
+      if (!Number.isFinite(raw) || raw <= 0) throw Error("Missing raw price for "+symbol+" on "+date);
+      if (raw < MIN_PRICE) continue;
+      const turnover = averageTurnover(s, i, dates, issuer?.from);
+      if (turnover === null) { coverage.insufficientTurnover++; continue; }
+      if (turnover < MIN_DOLLARS) continue;
+      const terminal=evidence?.terminal?.[issuer?.securityId];
+      const payout=terminal?.source&&terminal.basis==="split"&&terminal.session>date&&terminal.session<=dates[next]&&terminal.session===issuer?.through?terminal.proceeds:null;
+      const end=issuer&&issuer.through<dates[next]?null:s.c[next];
+      forward.set(symbol,exitReturn(c,end,payout));
+      const bars = []; for (let k = Math.max(0, i - 300); k <= i; k++) if ((!issuer || dates[k] >= issuer.from) && Number.isFinite(s.c[k]) && s.c[k] > 0) bars.push({t: dates[k], o: s.c[k], h: s.h[k], l: s.l[k], c: s.c[k], v: s.v[k]});
+      const m = bars.at(-253)?.t===dates[i-252]?momentumMetrics(bars):null; if (!m) { coverage.insufficientTrend++; eligible.push({symbol, m: null}); continue; }
       eligible.push({symbol, m, jump: jumpShare(bars.map(b => b.c)), quality: q?.[symbol] ?? {profitable: null, netIncomeTtm: null, revenueGrowth: null, asOf: null}});
     }
     const ranked = list => scoreLeaders(list).sort((a, b) => b.score - a.score || a.symbol.localeCompare(b.symbol));
     const withM = eligible.filter(e => e.m), pass = withM.filter(e => passesMomentum(e.m, 1e9, e.quality)), passNoProfit = withM.filter(e => passesMomentum(e.m, 1e9, {profitable: null}));
     const top20 = ranked(pass).slice(0, TOP), top20NoProfit = ranked(passNoProfit).slice(0, TOP), top20NoJumps = ranked(pass.filter(e => !(e.jump > JUMP_SHARE))).slice(0, TOP);
-    const avg = list => list.length ? mean(list.map(e => forward.get(e.symbol))) : null;
-    const spyRet = spy[next] / spy[i] - 1;
+    const avg = list => list.length&&list.every(e=>Number.isFinite(forward.get(e.symbol))) ? mean(list.map(e => forward.get(e.symbol))) : null;
+    const spyRet=exitReturn(spy[i],spy[next]);
     let sma = 0, smaN = 0; for (let k = i; k > i - 200 && k >= 0; k--) if (spy[k] > 0) { sma += spy[k]; smaN++; }
     const marketUp = smaN >= 190 ? spy[i] > sma / smaN : null;  // S&P 500 (SPY) above its 200-day average at this month-end
     let costData = null;
     if (COST_MODE) {  // live rule: 40% minimum; returns and dollar volume for every priced stock
       const live = ranked(pass.filter(e => e.m.r12_1 >= 0.40)).map(e => e.symbol), ret = {}, dv = {};
-      for (const [symbol, s] of series) { const c = s.c[i]; if (!(c > 0)) continue; let last = c; for (let k = i + 1; k <= next; k++) if (s.c[k] > 0) last = s.c[k]; ret[symbol] = last / c - 1;
-        let d = 0, n = 0; for (let k = i; k > i - 20 && k >= 0; k--) if (s.c[k] > 0) { d += s.c[k] * s.v[k]; n++; } dv[symbol] = n ? d / n : 0; }
+      for (const [symbol, s] of series) { const c = s.c[i]; if (!(c > 0)) continue; ret[symbol]=forward.get(symbol)??null;
+        const issuer = evidence ? issuerAt(evidence.listings, symbol, date) : null;
+        dv[symbol] = evidence && !issuer ? null : averageTurnover(s, i, dates, issuer?.from);
+      }
       costData = {order: live, ret, dv};
     }
     const byThreshold = {};
     for (const t of THRESHOLDS) { const p = pass.filter(e => e.m.r12_1 >= t); byThreshold[t] = {n: p.length, top20: avg(ranked(p).slice(0, TOP)), all: avg(p)}; }
-    months.push({date, costData, marketUp, byThreshold, eligible: eligible.length, passed: pass.length, profitKnown: pass.filter(e => e.quality.profitable !== null).length,
+    months.push({date, coverage, costData, marketUp, byThreshold, eligible: eligible.length, passed: pass.length, profitKnown: pass.filter(e => e.quality.profitable !== null).length,
       top20: avg(top20), allLeaders: avg(pass), top20NoProfit: avg(top20NoProfit), top20NoJumps: avg(top20NoJumps), universe: avg(eligible), spy: spyRet,
       holdings: top20.map(e => e.symbol)});
   }
   const usable = months.filter(m => names.every(k => m[k] !== null));
+  if(evidence&&(!usable.length||usable.length!==months.length)){
+    const gaps=months.filter(m=>m.universe===null||m.spy===null).map(m=>m.date);
+    throw Error("No report. Incomplete ranks, exits or benchmark. Unmatched months "+gaps.join(", "));
+  }
   const series_ = k => usable.map(m => m[k]);
   const excess = k => usable.map(m => m[k] - m.universe);
   const summary = {};
@@ -165,21 +148,40 @@ export function runBacktest({dates, series, spy, quality}) {
 }
 
 // ---------------- trading costs (docs/TRADING_COSTS_TEST_PREREGISTRATION.md; same rules as quant/costs.py) ----------------
-export const oneWayCost = dv => (dv >= 100e6 ? 0.0005 : dv >= 20e6 ? 0.0015 : dv >= 5e6 ? 0.0030 : 0.0060) + 0.0010;
+function averageTurnover(series, i, dates, listedFrom) {
+  let dollars = 0, n = 0;
+  for (let k = i; k > i - 20 && k >= 0; k--) {
+    if (listedFrom && dates[k] < listedFrom) break;
+    const close = series.c[k], volume = series.v[k];
+    if (!(close > 0 && volume > 0 && Number.isFinite(close * volume))) continue;
+    dollars += close * volume;
+    n++;
+  }
+  return n >= 15 && Number.isFinite(dollars) ? dollars / n : null;
+}
+export function oneWayCost(dv) {
+  if (!Number.isFinite(dv) || dv <= 0) throw Error("Missing or invalid turnover for trading costs");
+  return (dv >= 100e6 ? 0.0005 : dv >= 20e6 ? 0.0015 : dv >= 5e6 ? 0.0030 : 0.0060) + 0.0010;
+}
 const isRebalance = (month, variant) => variant !== "quarterly" || ["03", "06", "09", "12"].includes(month.slice(5, 7));
 export function simulateCosts(monthly, variant) {
   let held = []; const out = [];
   for (const mo of monthly) {
-    const d = mo.costData, month = mo.date.slice(0, 7); if (!d || d.order.length < TOP) continue;
-    const alive = held.filter(s => s in d.ret);
+    const d = mo.costData, month = mo.date.slice(0, 7);
+    if (!d || !Array.isArray(d.order) || d.order.length < TOP || new Set(d.order).size !== d.order.length)
+      throw Error("Incomplete or duplicate selection for "+month);
+    if (out.length && prevMonth(month) !== out.at(-1).month) throw Error("Missing or duplicate month at "+month);
+    if (!Number.isFinite(mo.spy)) throw Error("Missing benchmark for "+month);
+    const alive = held;
     let next;
     if (!alive.length || variant === "monthly" || (variant === "quarterly" && isRebalance(month, variant))) next = d.order.slice(0, TOP);
     else if (variant === "quarterly") next = [...alive];
     else { next = alive.filter(s => d.order.slice(0, 40).includes(s)); for (const s of d.order) { if (next.length >= TOP) break; if (!next.includes(s)) next.push(s); } }
     for (const s of d.order) { if (next.length >= TOP) break; if (!next.includes(s)) next.push(s); }
     const w = 1 / next.length, sells = held.filter(s => !next.includes(s)), buys = next.filter(s => !held.includes(s));
-    const cost = [...sells, ...buys].reduce((a, s) => a + w * oneWayCost(d.dv[s] ?? 0), 0);
-    const gross = next.reduce((a, s) => a + (d.ret[s] ?? 0), 0) / next.length;
+    const cost = [...sells, ...buys].reduce((a, s) => a + w * oneWayCost(d.dv[s]), 0);
+    if(!next.length||next.some(s=>!Number.isFinite(d.ret[s])))throw Error("Unresolved holding");
+    const gross = next.reduce((a, s) => a + d.ret[s], 0) / next.length;
     out.push({month, gross, cost, net: (1 + gross) * (1 - cost) - 1, swaps: buys.length, spy: mo.spy, holdings: next});
     held = next;
   }
@@ -191,15 +193,16 @@ export function simulateSwitch(monthly, mode) {
   const base = simulateCosts(monthly, "buffer"), byMonth = new Map(base.map(r => [r.month, r]));
   let state = "momentum", out = [], held = [];
   for (const mo of monthly) {
-    const month = mo.date.slice(0, 7), r = byMonth.get(month); if (!r) continue;
-    const on = mo.marketUp !== false;
+    const month = mo.date.slice(0, 7), r = byMonth.get(month); if (!r) throw Error("Missing month "+month);
+    if (mode !== "always" && typeof mo.marketUp !== "boolean") throw Error("Missing market regime for "+month);
+    const on = mo.marketUp === true;
     if (mode === "always" || on) {
       let cost = r.cost;
-      if (state !== "momentum") cost = (state === "spy" ? 0.001 : 0) + r.holdings.reduce((a, s) => a + oneWayCost(mo.costData.dv[s] ?? 0) / r.holdings.length, 0);
+      if (state !== "momentum") cost = (state === "spy" ? 0.001 : 0) + r.holdings.reduce((a, s) => a + oneWayCost(mo.costData.dv[s]) / r.holdings.length, 0);
       out.push({month, net: (1 + r.gross) * (1 - cost) - 1, spy: mo.spy, on: true}); state = "momentum"; held = r.holdings;
     } else {
       let cost = 0;
-      if (state === "momentum" && held.length) cost = held.reduce((a, s) => a + oneWayCost(mo.costData.dv[s] ?? 0) / held.length, 0) + (mode === "spy" ? 0.001 : 0);
+      if (state === "momentum" && held.length) cost = held.reduce((a, s) => a + oneWayCost(mo.costData.dv[s]) / held.length, 0) + (mode === "spy" ? 0.001 : 0);
       const gross = mode === "spy" ? mo.spy : 0;
       out.push({month, net: (1 + gross) * (1 - cost) - 1, spy: mo.spy, on: false}); state = mode; held = [];
     }
@@ -298,9 +301,12 @@ export function costReport(monthly) {
 }
 
 /** Minimum-gain comparison: each candidate vs the current 15% rule, month by month (paired). */
-export function thresholdReport(monthly) {
+export function thresholdReport(monthly, last = LAST_REBALANCE) {
   const period = (from, to) => {
-    const ms = monthly.filter(m => m.date.slice(0, 7) >= from && m.date.slice(0, 7) <= to && THRESHOLDS.every(t => m.byThreshold[t].all !== null && m.byThreshold[t].top20 !== null));
+    const ms = monthly.filter(m => m.date.slice(0, 7) >= from && m.date.slice(0, 7) <= to);
+    if (ms.some(m => !Number.isFinite(m.universe) || THRESHOLDS.some(t =>
+        !Number.isFinite(m.byThreshold?.[t]?.all) || !Number.isFinite(m.byThreshold?.[t]?.top20))))
+      throw Error("Unmatched threshold comparison");
     const out = {months: ms.length};
     for (const t of THRESHOLDS) {
       const all = ms.map(m => m.byThreshold[t].all), top = ms.map(m => m.byThreshold[t].top20);
@@ -312,7 +318,7 @@ export function thresholdReport(monthly) {
     }
     return out;
   };
-  const test = period(FIRST_REBALANCE, TEST_LAST), forward = period(FORWARD_FIRST, LAST_REBALANCE);
+  const test = period(FIRST_REBALANCE, TEST_LAST), forward = period(FORWARD_FIRST, last);
   // Pre-registered decision: best candidate on 2022-2025 by the whole list (all leaders) vs current; it must also
   // beat current on the forward months, and the top 20 must not get worse by more than 0.10% a month in either period.
   const ok = t => test[t].allVsCurrent.mean > 0 && forward[t].allVsCurrent.mean > 0 && test[t].top20VsCurrent.mean > -0.001 && forward[t].top20VsCurrent.mean > -0.001;
@@ -334,11 +340,39 @@ if (process.argv.includes("--self-test")) {
   const series = new Map([["UP", mk(i => 20 * Math.exp(0.0015 * i) * (1 + 0.01 * Math.sin(i)))], ["FLAT", mk(i => 20 + Math.sin(i / 5))], ["JUMP", mk(i => (i % 400 < 200 ? 20 : 40) * Math.exp(0.0002 * i))]]);
   const out = runBacktest({dates: days, series, spy: mk(i => 400 + i * 0.1).c, quality: null});
   assert.ok(out.months > 40); assert.ok(out.monthly.every(m => m.holdings.every(s => s !== "FLAT")));
-  const tr = thresholdReport(out.monthly.map(m => ({...m, date: m.date})));
+  // A recent listing can qualify for the market comparison before it has 253 closes.
+  const firstDate = out.monthly[0].date, firstIndex = days.indexOf(firstDate);
+  const listings = [...series.keys()].map((symbol,i) => ({symbol, securityId:symbol, cik:"0000000001", shareClass:String(i),
+    from:symbol==="FLAT"?days[firstIndex-19]:days[0], through:days.at(-1)}));
+  const rawClose = Object.fromEntries(listings.map(({symbol})=>[symbol, Object.fromEntries(days.map((day,i)=>[day,series.get(symbol).c[i]]))]));
+  const dated = () => runBacktest({dates:days,series,spy:mk(()=>400).c,quality:null,evidence:{listings,rawClose}});
+  assert.equal(dated().monthly[0].eligible,3);
+  delete rawClose.UP[firstDate];
+  assert.throws(dated,/raw price/);
+  assert.throws(()=>thresholdReport([{...out.monthly[0], byThreshold:{}}]), /Unmatched threshold/);
+  assert.throws(()=>bootstrapMean([0.01,0.02]), /bootstrap/);
+  const paired = out.monthly.filter(m => THRESHOLDS.every(t => m.byThreshold[t].all !== null && m.byThreshold[t].top20 !== null));
+  const holdout = paired.slice(-3).map((m,i) => ({...m,date:["2025-12-31","2026-01-30","2026-02-27"][i]}));
+  const tr = thresholdReport([...paired.slice(0,-3),...holdout], "2026-02");
+  assert.equal(tr.forward.months,3);
   assert.ok(THRESHOLDS.every(t => t in tr.test));
   assert.equal(oneWayCost(200e6).toFixed(4), "0.0015"); assert.equal(oneWayCost(1e6).toFixed(4), "0.0070");
   { const order = Array.from({length: 60}, (_, i) => "S" + i), ret = Object.fromEntries(order.map(s => [s, 0.01])), dv = Object.fromEntries(order.map(s => [s, 50e6]));
     const mk = (date, o) => ({date, spy: 0, costData: {order: o, ret, dv}});
+    const first = mk("2024-01-31", order);
+    assert.throws(() => simulateCosts([mk("2024-01-31", order.slice(0, 19))], "monthly"), /selection/);
+    assert.throws(() => simulateCosts([first, first], "buffer"), /month/);
+    assert.throws(() => simulateCosts([first, mk("2024-03-29", order)], "buffer"), /month/);
+    assert.throws(() => simulateCosts([{...first, spy: null}], "buffer"), /benchmark/);
+    assert.throws(() => simulateSwitch([{...first, marketUp: null}], "spy"), /regime/);
+    assert.equal(simulateSwitch([first], "always").length, 1);
+    for (const value of [null, undefined, 0, -10, Infinity, NaN]) assert.throws(() => oneWayCost(value), /turnover/);
+    const noVolume = {...first, costData: {...first.costData, dv: {}}};
+    assert.throws(() => simulateCosts([noVolume], "buffer"), /turnover/);
+    const sold = mk("2024-02-29", order.slice(1));
+    sold.costData.ret = {...ret, S0: null};
+    assert.equal(simulateCosts([first, sold], "monthly")[1].swaps, 1);
+    assert.throws(() => simulateCosts([first, sold], "quarterly"), /holding/);
     const b = [...order.slice(10, 30), ...order.slice(0, 10), ...order.slice(30)];
     assert.deepEqual(simulateCosts([mk("2024-01-31", order), mk("2024-02-29", b)], "monthly").map(r => r.swaps), [20, 10]);
     assert.deepEqual(simulateCosts([mk("2024-01-31", order), mk("2024-02-29", b)], "buffer").map(r => r.swaps), [20, 0]); }
@@ -360,24 +394,39 @@ if (process.argv.includes("--self-test")) {
   assert(key && secret, "ALPACA_API_KEY and ALPACA_API_SECRET required");
   const headers = {"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret, Accept: "application/json"};
   const started = Date.now();
-  const {source: assetSource, assets} = await loadAssets(headers);
+  if(!process.env.RADAR_ASOF_FILE)throw Error("Recomputation withheld. Provide preserved as-of-v3 issuer, calendar, filing and raw price evidence.");
+  const sec=JSON.parse(await fs.readFile(process.env.RADAR_ASOF_FILE,"utf8"));
+  assert(sec.version==="asof-v3"&&sec.calendarSource&&sec.listingSource&&sec.rawClose&&Array.isArray(sec.facts)&&Array.isArray(sec.sessions));
+  const assetSource=sec.listingSource,assets=sec.listings.filter(a=>EXCHANGES.has(a.exchange)&&SYMBOL.test(a.symbol)&&!NOT_COMMON.test(a.name??"")&&!FUND.test(a.name??""));
+  assert(assets.length&&new Set(assets.map(a=>a.symbol)).size===assets.length,"Missing or reused security identity");
+  if(assets.some(a=>!issuerAt(sec.listings,a.symbol,a.from)))throw Error("Unverified listing window");
   console.error(JSON.stringify({assetSource, assets: assets.length, inactive: assets.filter(a => a.status === "inactive").length}));
   const spyRows = []; await loadBars(["SPY"], headers, m => spyRows.push(...(m.get("SPY") ?? [])));
   const dates = spyRows.map(b => b.t.slice(0, 10)), at = new Map(dates.map((d, i) => [d, i])), spy = new Float64Array(spyRows.map(b => b.c));
-  const series = new Map(); let kept = 0;
+  assert.deepEqual(dates,sec.sessions,"Unmatched exchange calendar or benchmark");
+  assert(dates.every((d,i)=>!i||d>dates[i-1]));
+  const series = new Map(), observed = new Set(); let kept = 0;
   const requests = await loadBars(assets.map(a => a.symbol), headers, batch => {
     for (const [symbol, rows] of batch) {
       const c = new Float64Array(dates.length), h = new Float64Array(dates.length), l = new Float64Array(dates.length), v = new Float64Array(dates.length), o = new Float64Array(dates.length);
-      for (const b of rows) { const i = at.get(b.t.slice(0, 10)); if (i === undefined) continue; c[i] = b.c; h[i] = b.h; l[i] = b.l; v[i] = b.v; o[i] = b.o; }
+      for (const b of rows) { const i = at.get(b.t.slice(0, 10)); if (i === undefined) continue; if(c[i])throw Error("Duplicate stock observation"); c[i] = b.c; h[i] = b.h; l[i] = b.l; v[i] = b.v; o[i] = b.o; }
+      const listing = assets.find(a => a.symbol === symbol);
+      if (!listing || observed.has(symbol)) throw Error("Unexpected or repeated history");
+      if (c.some((x,k) => x > 0 && Number.isFinite(x) && dates[k] >= listing.from && dates[k] <= listing.through)) observed.add(symbol);
       // Keep only stocks that were ever liquid enough to be eligible.
-      let ever = false; for (let i = 19; i < dates.length && !ever; i += 5) { let s = 0, n = 0; for (let k = i - 19; k <= i; k++) if (c[k] > 0) { s += c[k] * v[k]; n++; } if (n >= 15 && s / n >= MIN_DOLLARS && c[i] >= MIN_PRICE) ever = true; }
+      let ever = false; for (let i = 19; i < dates.length && !ever; i++) { let s = 0, n = 0; for (let k = i - 19; k <= i; k++) if (c[k] > 0) { s += c[k] * v[k]; n++; } if (n >= 15 && s / n >= MIN_DOLLARS) ever = true; }
       if (ever) { series.set(symbol, {c, h, l, v, o}); kept++; }
     }
   });
-  let sec = null;
-  if (process.env.SEC_USER_AGENT?.includes("@")) { try { sec = await loadSec(process.env.SEC_USER_AGENT.trim()); } catch (e) { console.error("SEC unavailable: " + e.message); } }
-  console.error(JSON.stringify({kept, requests, secTickers: sec?.tickerCount ?? 0, secQuarters: sec?.quarters ?? 0}));
-  const result = runBacktest({dates, series, spy, quality: sec ? date => qualityAt(sec, date) : null});
+  if(kept===0)throw Error("No historical coverage");
+  const result = runBacktest({dates, series, spy, quality:date=>qualityAt(sec,date), evidence:sec});
+  // Publication requires every intended month and every listed security to be accounted for.
+  const expected = [];
+  for (let m = LAST_REBALANCE; m >= FIRST_REBALANCE; m = prevMonth(m)) expected.unshift(m);
+  assert.deepEqual(result.monthly.map(m=>m.date.slice(0,7)), expected, "Incomplete monthly coverage");
+  if (assets.some(asset=>!observed.has(asset.symbol) && asset.from <= END && asset.through >= START))
+    throw Error("Missing historical symbol coverage");
+  if (result.monthly.some(m=>m.coverage.unpriced)) throw Error("Unresolved month-end prices");
   if (HUNTER_MODE) {
     const hr = hunterReport(dates, series);
     await fs.mkdir(outDir, {recursive: true}); await fs.writeFile(path.join(outDir, "liquidity-hunter.json"), JSON.stringify({preregistration: "docs/LIQUIDITY_HUNTER_TEST_PREREGISTRATION.md", ...hr}, null, 1));
@@ -402,7 +451,7 @@ if (process.argv.includes("--self-test")) {
     console.log("THRESHOLDS_JSON " + JSON.stringify(tr));
     process.exit(0);
   }
-  const report = {preregistration: "docs/MOMENTUM_LEADERS_BACKTEST_PREREGISTRATION.md", data: {assetSource, assets: assets.length, inactive: assets.filter(a => a.status === "inactive").length, keptLiquid: kept, barRequests: requests, profitData: !!sec, secQuarters: sec?.quarters ?? 0, minutes: Math.round((Date.now() - started) / 60000)}, ...result};
+  const report = {preregistration: "docs/MOMENTUM_LEADERS_BACKTEST_PREREGISTRATION.md", data: {scope:"asof-v3 retrospective diagnostic. Membership and feed completeness require independent verification.",assetSource, assets: assets.length, inactive: assets.filter(a => a.status === "inactive").length, keptLiquid: kept, barRequests: requests, profitData: !!sec, secFacts: sec.facts.length, minutes: Math.round((Date.now() - started) / 60000)}, ...result};
   await fs.mkdir(outDir, {recursive: true}); await fs.writeFile(path.join(outDir, "momentum-backtest.json"), JSON.stringify(report, null, 1));
   const pct = x => x == null ? "—" : (100 * x).toFixed(2) + "%";
   console.log("VERDICT " + report.verdict + ": Top 20 minus universe, mean per month " + pct(result.primary.mean) + " (95% " + pct(result.primary.low) + " to " + pct(result.primary.high) + "), " + result.months + " months");

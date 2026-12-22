@@ -35,9 +35,10 @@ export function CrossStockWalkForwardPanel({symbols:start=DEFAULT_SYMBOLS}:{symb
    const response=await fetch("/api/market/cross-stock-history",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbols})});
    const payload=await response.json();
    if(!response.ok||payload.status!=="ok")throw new Error(typeof payload.reason==="string"?payload.reason:"Historical market data could not be loaded.");
-   const next=runCrossStockWalkForward(payload.barsBySymbol,{marketProxy:payload.marketProxy,portfolio:{...portfolio,sectors}});
+   if(payload.bounded)throw new Error("Partial provider history. Reduce the symbol set.");
+   if(!payload.asOf||payload.source!=="Alpaca IEX"||payload.adjustment!=="split")throw new Error("Unverified daily feed or retrieval date.");
+   const next=runCrossStockWalkForward(payload.barsBySymbol,{asOf:payload.asOf,source:payload.source,adjustment:payload.adjustment,marketProxy:payload.marketProxy,portfolio:{...portfolio,sectors}});
    setReport(next);setAsOf(typeof payload.asOf==="string"?payload.asOf:null);
-   if(payload.bounded)setError("The provider pagination limit was reached. Some symbols may have incomplete five-year histories. Repeat with a smaller ticker set for complete coverage.");
   }catch(e){setError(e instanceof Error?e.message:"Cross-stock validation failed.");}
   finally{setLoading(false);}
  }
@@ -67,11 +68,11 @@ export function CrossStockWalkForwardPanel({symbols:start=DEFAULT_SYMBOLS}:{symb
    </div>
    <p className="muted text-xs">Shared overlapping date range across included symbols: {report.firstBar?new Date(report.firstBar).toLocaleDateString():"N/A"} to {report.lastBar?new Date(report.lastBar).toLocaleDateString():"N/A"}.{metrics[0]?.lastSignalAt?" Last signal this holding period can use: "+new Date(metrics[0].lastSignalAt).toLocaleDateString()+", exiting "+new Date(metrics[0].lastExitAt!).toLocaleDateString()+".":""}</p>
    <div className="flex flex-wrap items-center justify-between gap-3">
-    <div><h3 className="font-semibold">Out-of-sample results</h3><p className="muted text-xs">Signals only use information available at each historical close. No thresholds are fitted to test folds.</p></div>
+    <div><h3 className="font-semibold">Out-of-sample results</h3><p className="muted text-xs">Returns v2 use entry capital. Older short results used cover prices and require original inputs to verify. Matched long uses the same symbol and dates. SPY supplies regime labels only. Signals only use information available at each historical close. No thresholds are fitted to test folds.</p></div>
     <label className="radar-chart-select"><span className="mr-2 text-xs">Holding period</span><select aria-label="Cross-stock holding period" value={horizon} onChange={e=>setHorizon(Number(e.target.value) as BacktestHorizon)}><option value={5}>5 trading days</option><option value={15}>15 trading days</option><option value={30}>30 trading days</option></select></label>
    </div>
    <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-xs">
-    <thead><tr className="muted border-b" style={{borderColor:"var(--line)"}}>{["Strategy","Trades","Win rate","Expectancy","Profit factor","Max drawdown","Positive folds","Positive symbols","Buy & hold"].map(label=><th key={label} className="py-2 pr-3">{label==="Max drawdown"?"Worst symbol DD":label}</th>)}</tr></thead>
+    <thead><tr className="muted border-b" style={{borderColor:"var(--line)"}}>{["Strategy","Trades","Win rate","Expectancy","Profit factor","Max drawdown","Positive folds","Positive symbols","Matched long"].map(label=><th key={label} className="py-2 pr-3">{label==="Max drawdown"?"Worst symbol DD":label}</th>)}</tr></thead>
     <tbody>{metrics.map(metric=><tr key={metric.strategy} className="border-b" style={{borderColor:"var(--line)"}}>
      <td className="py-3 pr-3 font-medium">{metric.strategy}</td>
      <td className="py-3 pr-3 tabular-nums">{metric.trades}{metric.lowSample?" · low sample":""}</td>
@@ -84,6 +85,7 @@ export function CrossStockWalkForwardPanel({symbols:start=DEFAULT_SYMBOLS}:{symb
      <td className="py-3 tabular-nums">{pct(metric.matchedBuyHoldAveragePct)}</td>
     </tr>)}</tbody>
    </table></div>
+   <p className="muted text-xs">{metrics[0]?.opportunities} complete symbol windows · {metrics[0]?.skippedGaps} skipped for missing sessions. {metrics.some(m=>!m.portfolio)?"Portfolio unavailable for incomplete marks or insufficient windows.":""} Daily bars cannot establish borrow or intraday execution order.</p>
    <StrategyPortfolioResults metrics={metrics}/>
    {metrics.some(metric=>metric.regimeBreakdown)&&<details className="rounded-lg border p-3" style={{borderColor:"var(--line)"}}>
     <summary className="cursor-pointer text-sm font-semibold">Results by market regime</summary>

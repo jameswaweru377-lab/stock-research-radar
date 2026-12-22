@@ -19,10 +19,10 @@ export function CompareTick({stock}:{stock:CompareStock}){
 }
 
 const pct=(n:number|null,digits:number)=>n===null||!Number.isFinite(n)?"—":(n>0?"+":n<0?"−":"")+Math.abs(n).toFixed(digits)+"%";
-const figures:{label:string;read:(s:CompareStock)=>number|null;show:(n:number|null)=>string;low?:boolean;neutral?:boolean}[]=[
+export const figures:{label:string;read:(s:CompareStock)=>number|null;show:(n:number|null)=>string;low?:boolean;neutral?:boolean}[]=[
  {label:"Sales growth",read:s=>s.growth===null?null:s.growth*100,show:n=>pct(n,0)},
  {label:"Price for $1 of profit (P/E)",read:s=>s.pe,show:n=>n===null?"—":n.toFixed(1),low:true},
- {label:"12 months",read:s=>s.trend===null?null:s.trend*100,show:n=>pct(n,0)},
+ {label:"11 months before ranking month",read:s=>s.trend===null?null:s.trend*100,show:n=>pct(n,0)},
  {label:"Last day",read:s=>s.change,show:n=>pct(n,2),neutral:true}];
 /** The best value in a row, or null when fewer than two are known or they tie. */
 export function bestOf(values:readonly (number|null)[],low=false){

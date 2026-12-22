@@ -3,8 +3,10 @@ import {marketApiFailure} from "../../../../lib/market/api-error";
 import {accessCookie,ownerFor,privateEnabled} from "@/lib/private-session";
 import {archiveBucket} from "../../../../lib/studio/score-archive-r2";
 import {signalBook} from "../../../../lib/market/forward-signals";
-import {appendBars,buildReport,pendingOrders,withLive} from "../../../../lib/market/forward-test";
-import {fetchDaily,fetchIntraday,readState,runStep} from "../../../../lib/market/forward-test-server";
+import {buildReport,pendingOrders} from "../../../../lib/market/forward-test";
+import {fetchDaily,fetchIntraday,fetchOpeningMinute,readState,runStep} from "../../../../lib/market/forward-test-server";
+import {anchorFactor} from "../../../../lib/market/paper-journal";
+import {marketSessionOpen,firstSessionOpeningAfter} from "../../../../lib/studio/market-session";
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
 export const maxDuration=120;
@@ -30,17 +32,30 @@ export async function GET(request:Request){
   if(!bucket)return unavailable("The paper-test store is not reachable.",503);
   const state=await readState(bucket);
   if(!state)return Response.json({status:"not-started"},{headers});
-  // ?live=1 adds today's unfinished day (prices 15 minutes old) and the orders waiting for the next open. Nothing is saved.
+  // ?live=1 shows delayed opening evidence separately from completed days. Nothing is saved.
   if(!new URL(request.url).searchParams.has("live"))return Response.json({status:"ok",report:buildReport(state)},{headers});
-  let today=null,liveError:string|null=null;
+  const orders=pendingOrders(state),observations:Record<string,string>={};
+  let liveError:string|null=null,lastMarket:string|undefined;
   try{
-   today=await fetchIntraday();
-   // Today's live bar must be on the saved basis, including a split effective today. Only the factor is kept, in memory.
-   const probe=structuredClone(state);
-   appendBars(probe,await fetchDaily(Object.values(state.bars).map(b=>b.at(-1)![0]).sort()[0]),new Date().toISOString().slice(0,10));
-   state.basis=probe.basis;
-  }catch(error){today=null;liveError=error instanceof Error?error.message:"Live prices unavailable.";}
-  return Response.json({status:"ok",report:buildReport(today?withLive(state,today.bars):state),orders:pendingOrders(state),signals:signalBook(state,today?.bars),live:{asOf:new Date().toISOString(),date:today?.date??null,delayMinutes:15,error:liveError}},{headers});
+   const now=new Date(),first=firstSessionOpeningAfter(new Date(state.launchedAt));
+   const today=marketSessionOpen(now)?await fetchIntraday(now):null;
+   if(today&&first&&today.date>=first&&today.date===orders.date){
+    const raw=await fetchDaily(Object.values(state.bars).map(b=>b.at(-1)![0]).sort()[0]);
+    for(const [s,stamp] of Object.entries(today.observations)){
+     if(!lastMarket||stamp>lastMarket)lastMarket=stamp;
+     const saved=state.bars[s].at(-1)!,anchors=raw[s]?.filter(x=>x[0]===saved[0]);
+     if(anchors?.length!==1||!anchorFactor(saved,anchors[0])||Date.now()-Date.parse(stamp)>18*60000)continue;
+     const prior=saved[0]===state.startDate?state.launchedAt:state.received?.[s+"|"+saved[0]];
+     if(!prior||firstSessionOpeningAfter(new Date(prior))!==orders.date)continue;
+     const opened=today.opened[s];
+     if(!opened||!Number.isFinite(Date.parse(stamp))||Date.parse(stamp)+960000>Date.now()||
+        Date.parse(opened)<Date.parse(prior)||opened.slice(0,10)!==orders.date)continue;
+     observations[s]=opened;
+    }
+    if(!Object.keys(observations).length)liveError="Stale opening data or unverified price basis.";
+   }
+  }catch{liveError="Market provider unavailable.";}
+  return Response.json({status:"ok",report:buildReport(state),orders,signals:signalBook(state),live:{observations,lastMarket,asOf:liveError?"":new Date().toISOString(),date:!liveError&&Object.keys(observations).length?orders.date:null,delayMinutes:15,error:liveError}},{headers});
  }catch(error){return Response.json({status:"unavailable",...marketApiFailure("FORWARD_TEST_UNAVAILABLE",error)},{status:500,headers});}
 }
 export async function POST(request:Request){
@@ -48,6 +63,7 @@ export async function POST(request:Request){
   if(!isDailyJob(request)&&!await isOwner(request))return unavailable("Not authorized.",401);
   const bucket=archiveBucket();
   if(!bucket)return unavailable("The paper-test store is not reachable.",503);
-  return Response.json({status:"ok",result:await runStep(bucket,fetchDaily)},{headers});
+  if((await readState(bucket))?.legacy&&process.env.RADAR_PAPER_JOURNAL_V2!=="enabled")return unavailable("Legacy archive frozen. Owner opt-in required for v2.",409);
+  return Response.json({status:"ok",result:await runStep(bucket,fetchDaily,undefined,fetchOpeningMinute)},{headers});
  }catch(error){return Response.json({status:"unavailable",...marketApiFailure("FORWARD_TEST_STEP_FAILED",error)},{status:500,headers});}
 }

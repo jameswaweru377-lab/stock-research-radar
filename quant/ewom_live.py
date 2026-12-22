@@ -34,7 +34,7 @@ from .phase3_universe import SUBMISSIONS_URL, alpaca_assets, download, match_ass
 FORWARD_FIRST = "2025-12"
 FUND_SIC, FUND_NAME, is_fund = p4.FUND_SIC, p4.FUND_NAME, p4.is_fund
 SIGNAL_LABELS = {"profitability": "Profit vs assets", "growth": "Revenue growth", "value": "Value (earnings vs price)",
-                 "trend": "Price trend (12 months)", "shares": "Few new shares issued"}
+                 "trend": "Price trend (11 months before the ranking month)", "shares": "Few new shares issued"}
 
 
 def last_complete_month(today):
@@ -57,6 +57,17 @@ def score_metadata(scores):
     order, pct = top_symbols(scores, None), percentiles(scores)
     return order, {s: {"score": pct[s], "composite": round(scores[s], 6), "scoreRank": i}
                    for i, s in enumerate(order, 1)}
+
+
+def unique_issuers(rows):
+    selected, ambiguous = {}, set()
+    for row in rows:
+        symbol = row["symbol"]
+        if not row.get("cik") or (symbol in selected and selected[symbol]["cik"] != row["cik"]):
+            ambiguous.add(symbol)
+        else:
+            selected[symbol] = row
+    return {k: v for k, v in selected.items() if k not in ambiguous}, sorted(ambiguous)
 
 
 def known_industry(industry):
@@ -187,7 +198,10 @@ def main():
                                       date.today().isoformat(), get=p3.get_json)
     prices_to = datetime.now(timezone.utc).isoformat(timespec="seconds")
     spy = adj.get("SPY", {})
-    month_end_day = {mm: spy[mm][0] if mm in spy else f"{mm}-28" for mm in months}
+    from .exchange_dates import month_end
+    month_end_day = {mm: month_end(mm) for mm in p3.month_list(p4.prev_month(months[0], 12), last)}
+    if any(not spy.get(mm) or spy[mm][0] != month_end_day[mm] or not spy[mm][1] > 0 for mm in months):
+        raise ValueError("Missing exact month-end benchmark. Ranking withheld.")
     priced = [r for r in linked if r["symbol"] in adj]
     jobs = [(r["cik"], [month_end_day[mm] for mm in months]) for r in priced]
     fundamentals = {}
@@ -195,10 +209,8 @@ def main():
         for cik, out in pool.imap_unordered(p4._company, jobs, chunksize=8):
             if out:
                 fundamentals[cik] = out
-    by_symbol = {}
-    for r in priced:
-        if r["symbol"] not in by_symbol or (r["last_report"] or "") > (by_symbol[r["symbol"]]["last_report"] or ""):
-            by_symbol[r["symbol"]] = r
+    # Do not break identity ties with today's most recent filing.
+    by_symbol, ambiguous = unique_issuers(priced)
 
     results, previous_top = {}, None
     for mm in months:
@@ -219,6 +231,7 @@ def main():
                                     sessions=month_end_day, coverage=coverage)
     scored = p4.score_v2(gated)
     scores = {s: v[0] for s, v in scored.items()}
+    cohorts = p4.rank_cohorts(gated)
     score_order, display_scores = score_metadata(scores)
     order, selected_top = live_selection(scores, gated, adj, last)
     rows_out, unranked = {}, {}
@@ -227,7 +240,7 @@ def main():
         r = by_symbol[s]
         if s in scored:
             parts = gated[s]["parts"]
-            rows_out[s] = {**display_scores[s], "industry": industry[r["cik"]][2],
+            rows_out[s] = {**display_scores[s], "cohorts": cohorts[s], "revenueAccessions": gated[s]["revenue_accessions"], "industry": industry[r["cik"]][2],
                            "industryKey": known_industry(gated[s].get("industry")),
                            "signals": {k: round(x, 2) for k, x in scored[s][1].items()},
                            "raw": {"pe": round(1 / parts["value"], 1) if parts["value"] and parts["value"] > 0 else None,
@@ -248,10 +261,10 @@ def main():
               "shareBasis": split_basis.VERSION, "staleExcluded": coverage["stale"],
               "test": {"preregistration": "docs/EWOM_V2_INVESTABLE_RANK_PREREGISTRATION.md", "holdout": "2022-2025: top 20 +1.3%/month vs the average stock (t 3.2); IC +0.024 (t 2.65)"},
               "signalLabels": SIGNAL_LABELS, "forward": forward_check(results),
-              "coverage": {**coverage, "linked": len(linked), "priced": len(priced), "with_fundamentals": len(fundamentals), "price_requests": req_a + req_r},
+              "coverage": {**coverage, "ambiguous_issuer": ambiguous, "linked": len(linked), "priced": len(priced), "with_fundamentals": len(fundamentals), "price_requests": req_a + req_r},
               "minutes": round((time.time() - started) / 60, 1), "previousTop": previous_top,
               "order": order, "selectedTop": selected_top, "scoreOrder": score_order,
-              "rules": {"min_cap": v3.MIN_CAP, "per_industry": v3.PER_INDUSTRY, "average_months": guard.AVG_MONTHS,
+              "evidenceVersion": "asof-v3", "rules": {"min_cap": v3.MIN_CAP, "per_industry": v3.PER_INDUSTRY, "average_months": guard.AVG_MONTHS,
                         "missing_industry_parity": False,
                         "missing_industry_policy": "live_excludes_from_selected_top; legacy_v3_unchanged"},
               "rows": rows_out, "unranked": unranked}
@@ -262,7 +275,7 @@ def main():
             known = filings_from_submissions(cik, read_submission(cik, subs), subs)
             filings[cik] = ewom_inputs.filings_in_use(fact_rows(cik, read_company_facts(facts, cik), known), known, day)
     _, report["inputsSha256"] = ewom_inputs.write(args.out, {
-        "schema": 1, "asof": day, "code": commit, "rules": report["rules"], "shareBasis": report["shareBasis"],
+        "schema": 1, "evidenceVersion": report["evidenceVersion"], "asof": day, "code": commit, "rules": report["rules"], "shareBasis": report["shareBasis"],
         "prices": {"provider": "Alpaca", "feed": "sip", "adjustments": ["all", "raw"], "retrievedFrom": prices_from,
                    "retrievedTo": prices_to, "shareClass": "not verified",
                    "monthly": {s: {"cik": used[s], "all": adj.get(s), "raw": raw.get(s)} for s in sorted(used)}},
@@ -276,7 +289,7 @@ def main():
         try:
             commit_sha = verified_commit(os.environ.get("GITHUB_SHA"))
             evidence = json.loads(args.capture_identities.read_text()) if args.capture_identities else None
-            capture = make_capture(report, scores, by_symbol, adj, implementation_commit=commit_sha,
+            capture = make_capture(report, scores, by_symbol, adj, raw_marks=raw, implementation_commit=commit_sha,
                                    run_id=os.environ.get("GITHUB_RUN_ID", ""), run_attempt=os.environ.get("GITHUB_RUN_ATTEMPT", ""),
                                    captured_at=datetime.now(timezone.utc), price_end=p3.PRICE_END, identity_evidence=evidence)
             print("EWOM_CAPTURE_FILE " + str(write_capture(args.out, capture)))

@@ -8,7 +8,7 @@ import type {Publication} from "../../src/lib/market/published-record";
 const key="ewom/latest.json";
 let cached:{etag:string;data:EwomFile}|null=null;
 export type EwomRaw={pe:number|null;revenue_growth:number|null;trend_12_1:number|null;op_margin_on_assets:number|null};
-export type EwomRow={score:number|null;focused?:number|null;industry:string;industryKey?:string|null;signals:Record<string,number>;raw?:EwomRaw;cap?:number|null;below_average?:boolean;avg9_ratio?:number|null};
+export type EwomRow={score:number|null;focused?:number|null;industry:string;industryKey?:string|null;cohorts?:Record<string,{scope:"market"|"industry";n:number;fallback:boolean}>;signals:Record<string,number>;raw?:EwomRaw;cap?:number|null;below_average?:boolean;avg9_ratio?:number|null};
 export type EwomFile={version:1|2;eligible?:number;unranked?:Record<string,string>;asof:string;month:string;shareBasis?:string;generatedAt:string;code?:string|null;/** Checksum of the published bytes; set on read. */ sha256?:string;stocks:number;tier:string;test:Record<string,unknown>;signalLabels:Record<string,string>;forward:Record<string,unknown>;previousTop?:{month:string;asof:string;symbols:string[]}|null;
  /** v3 (docs/RANKED_V3_PREREGISTRATION.md): listed companies best first, $2B+ and at most 3 per industry in the top 20. */
  order?:string[]|null;scoreOrder?:string[];selectedTop?:string[];rules?:{min_cap:number;per_industry:number;average_months?:number}|null;rows:Record<string,EwomRow>};
@@ -54,7 +54,7 @@ export function ewomFor(file:EwomFile,symbol:string,since:SinceFile|null=null){
  return {...meta,row:Object.hasOwn(rows,symbol)?rows[symbol]:null,reason:unranked&&Object.hasOwn(unranked,symbol)?unranked[symbol]:null,since:s,sinceUpdatedAt:since?.asof===file.asof?since.updatedAt:null};
 }
 
-export type EwomListRow={symbol:string;name:string;score:number;industry:string;price:number|null;change:number|null;signals:Record<string,number>;raw:EwomRaw|null;since:SinceRow|null;listed:boolean;cap:number|null;belowAverage:boolean;belowAverageNow:boolean};
+export type EwomListRow={symbol:string;name:string;score:number;industry:string;price:number|null;change:number|null;cohorts?:Record<string,{scope:"market"|"industry";n:number;fallback:boolean}>;signals:Record<string,number>;raw:EwomRaw|null;since:SinceRow|null;listed:boolean;cap:number|null;belowAverage:boolean;belowAverageNow:boolean};
 /** Live warning (not the rank): is the latest close under the 10-month average that includes it? The ranking file
  * gives the mean of the last nine month-end closes as a ratio to the ranking-day close; the nightly price check
  * gives the latest close against that day. Without a newer close, the month-end answer stands. */
@@ -70,7 +70,7 @@ export function ewomList(file:EwomFile,catalog:{session:string;rows:{symbol:stri
  const {order,listed}=listedOrder(file);
  const rows:EwomListRow[]=order.map(symbol=>{const r=file.rows[symbol],l=listing.get(symbol);
   const s=Object.hasOwn(sinceRows,symbol)?sinceRows[symbol]:null;
-  return {symbol,name:l?.name??symbol,score:r.score as number,industry:r.industry,price:l?.session?.close??null,change:l?.session?.change??null,signals:r.signals,raw:r.raw??null,
+  return {symbol,name:l?.name??symbol,score:r.score as number,industry:r.industry,price:l?.session?.close??null,change:l?.session?.change??null,cohorts:r.cohorts,signals:r.signals,raw:r.raw??null,
    since:s,listed:listed.has(symbol),cap:typeof r.cap==="number"?r.cap:null,belowAverage:r.below_average===true,belowAverageNow:belowAverageNow(r,s)};});
  const {rows:_ignored,unranked:_unranked,order:_order,scoreOrder:_scoreOrder,...meta}=file;void _scoreOrder;void _ignored;void _unranked;void _order;
  return {...meta,session:catalog?.session??null,sinceUpdatedAt:since&&since.asof===file.asof?since.updatedAt:null,rows};

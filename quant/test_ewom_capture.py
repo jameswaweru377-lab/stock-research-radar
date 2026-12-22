@@ -123,3 +123,17 @@ def test_r2_read_failure_never_attempts_put(tmp_path):
         raise HTTPError(request.full_url, 403, "forbidden", {}, None)
     with pytest.raises(HTTPError, match="403"):
         c.mirror_capture(file, "b"*32, "token", fetch=forbidden)
+
+
+def test_new_policy_captures_raw_turnover_and_preserves_v2():
+    report, original = example()
+    assert original["rule_version"] == 2
+    report["evidenceVersion"] = "asof-v3"
+    adj = {"SPY": {"2026-12": (ASOF, 500, 999)}, "A": {"2026-12": (ASOF, 4, 10**7)}}
+    raw = {"A": {"2026-12": (ASOF, 8, 20**6)}}
+    saved = c.make_capture(report, {"A": .9, "B": .8}, {}, adj, raw_marks=raw,
+                           implementation_commit=SHA, run_id="123", run_attempt="2",
+                           captured_at=CAPTURED, price_end="2027-01-02")
+    assert saved["rule_version"] == 3
+    assert saved["rows"]["A"]["selectionDollarVolume"] == 20**6
+    assert saved["rows"]["B"]["selectionDollarVolume"] is None

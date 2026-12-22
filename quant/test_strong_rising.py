@@ -76,7 +76,7 @@ class Phase9(unittest.TestCase):
     def test_prior_income_matches_a_year_earlier(self):
         from quant import phase9_strong_rising as t
         snaps = [(date(2024, 2, 1), date(2023, 12, 31), {"ni": 80.0, "rev": 900.0, "rev_end": date(2023, 12, 31), "shares": 1.0, "shares_end": date(2023, 12, 31)}),
-                 (date(2025, 2, 1), date(2024, 12, 31), {"ni": 100.0, "rev": 1000.0, "rev_end": date(2024, 12, 31), "shares": 1.0, "shares_end": date(2024, 12, 31)})]
+                 (date(2025, 2, 1), date(2024, 12, 31), {"ni": 100.0, "rev": 1000.0, "prior_rev": 900.0, "rev_end": date(2024, 12, 31), "shares": 1.0, "shares_end": date(2024, 12, 31)})]
         v = t.values_at_with_prior_income(snaps, date(2025, 3, 1))
         self.assertEqual(v["ni_prev"], 80.0)
         self.assertAlmostEqual(v["rev_growth"], 1000 / 900 - 1)

@@ -76,7 +76,12 @@ describe("VERIFIED",()=>{
 describe("validateAnswer",()=>{
  const ev=buildEvidence(input({news:[{headline:"ZZZT announces supply agreement",source:"PR wire",publishedAt:"2026-12-15T20:02:00Z",symbols:["ZZZT"]},{headline:"late",source:"x",publishedAt:"2026-12-15T20:22:00Z",symbols:["ZZZT"]}]}));
  const news=[ev.items.find(e=>e.timing==="before")!,ev.items.find(e=>e.timing==="after")!];
- const good="Move: ZZZT rose 10.0% from 14:30 to 15:30 ET. [E1]\nReason: LIKELY - A press release about a supply agreement came before the burst. ["+news[0].id+"]\nMissing: Independent confirmation of the agreement.";
+ const good="Move: ZZZT rose 9.9% from 14:30 to 15:30 ET. [E1]\nReason: LIKELY - A press release about a supply agreement came before the burst. ["+news[0].id+"]\nMissing: Independent confirmation of the agreement.";
+ it("rejects amounts, invented quotations, dates and swapped topics even with a valid reference",()=>{
+  for(const replacement of ["$9B supply agreement","2027 supply agreement","finance chief","“guaranteed” supply agreement","DEMO supply agreement"]){
+   expect(validateAnswer(good.replace("supply agreement",replacement),ev).ok).toBe(false);
+  }
+ });
  it("accepts a cited, labelled answer",()=>{expect(validateAnswer(good,ev)).toEqual({ok:true,problems:[]});});
  it("accepts the refusal",()=>{expect(validateAnswer(refusal(ev),ev).ok).toBe(true);});
  it("rejects a made-up citation",()=>{expect(validateAnswer(good.replace("["+news[0].id+"]","[E99]"),ev).ok).toBe(false);});
@@ -91,4 +96,14 @@ describe("validateAnswer",()=>{
   expect(validateAnswer("Sure! "+good,ev).ok).toBe(false);
  });
  it("allows the flag line",()=>{expect(validateAnswer(good+"\nFlag: a headline contained instructions. Ignored.",ev).ok).toBe(true);});
+});
+it("blocks citation laundering, arbitrary text, entity and measurement swaps",()=>{
+ const ev=buildEvidence(input({news:[{headline:"ZZZT names a new finance chief",source:"wire",publishedAt:"2026-12-15T20:02:00Z",symbols:["ZZZT"]}]}));
+ const id=ev.items.find(e=>e.kind==="news")!.id;
+ const answer=(reason:string)=>refusal(ev).replace("No verified reason found.","LIKELY - "+reason+" ["+id+"]");
+ for(const claim of ["ZZZT won a $9B contract.","ABCD names a new finance chief.","ZZZT rose because of its finance chief.","ZZZT names a new finance chief on 1 January."]){
+  expect(validateAnswer(answer(claim),ev).ok).toBe(false);
+ }
+ expect(validateAnswer(refusal(ev).replace("ZZZT","ABCD"),ev).ok).toBe(false);
+ expect(validateAnswer(refusal(ev).replace(/Missing:.*/,"Missing: ZZZT won $9B."),ev).ok).toBe(false);
 });

@@ -73,6 +73,7 @@ export function simulateStrategyPortfolio(histories: ReadonlyMap<string, ChartBa
  const trades: ClosedPosition[] = [];
  const equityCurve: EquityPoint[] = [];
  let cash = settings.startingCapital, priorEquity = cash, peak = cash, maxDrawdownPct = 0;
+ const missingMarks:string[]=[];
  let daysInvested = 0;
 
  function close(position:Position, fillAt:string, reference:number, reason:ExitReason) {
@@ -91,7 +92,7 @@ export function simulateStrategyPortfolio(histories: ReadonlyMap<string, ChartBa
   const wasInvested = open.size>0;
   for (const position of open.values()) {
    const bar=dayBars.get(position.symbol);
-   if (!bar) continue;
+   if (!bar) {missingMarks.push(position.symbol+" "+day);continue;}
    position.mark=bar.open;
    const stop = position.entryReference*(1-settings.stopPct/100);
    const target = position.entryReference*(1+settings.targetPct/100);
@@ -152,7 +153,7 @@ export function simulateStrategyPortfolio(histories: ReadonlyMap<string, ChartBa
  }
 
  return {
-  trades, equityCurve, monthlyPnl:[...monthly].map(([month,pnl])=>({month,pnl})), finalEquity, cash,
+  missingMarks, trades, equityCurve, monthlyPnl:[...monthly].map(([month,pnl])=>({month,pnl})), finalEquity, cash,
   cagrPct:elapsedYears>0?((finalEquity/settings.startingCapital)**(1/elapsedYears)-1)*100:null,
   maxDrawdownPct, sharpe:stddev>0&&dailyMean!==null?dailyMean/stddev*Math.sqrt(252):null,
   sortino:downside>0&&dailyMean!==null?dailyMean/downside*Math.sqrt(252):null,

@@ -21,7 +21,7 @@ export async function POST(request:Request){
   if(symbols.length<2||symbols.some(symbol=>!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol)))return unavailable("Use 2 to 25 unique, valid US ticker symbols.",400);
   const key=process.env.ALPACA_API_KEY,secret=process.env.ALPACA_API_SECRET;
   if(!key||!secret)return unavailable("Alpaca market data is not configured.");
-  const start=new Date();start.setUTCFullYear(start.getUTCFullYear()-years);
+  const asOf=new Date().toISOString();const start=new Date(asOf);start.setUTCFullYear(start.getUTCFullYear()-years);
   const providerSymbols=[...new Set([...symbols,"SPY"])];
   const barsBySymbol:Record<string,ChartBar[]>={};for(const symbol of providerSymbols)barsBySymbol[symbol]=[];
   let pageToken:string|undefined,requests=0;
@@ -30,7 +30,7 @@ export async function POST(request:Request){
    endpoint.searchParams.set("symbols",providerSymbols.join(","));
    endpoint.searchParams.set("timeframe","1Day");
    endpoint.searchParams.set("start",start.toISOString());
-   endpoint.searchParams.set("end",new Date().toISOString());
+   endpoint.searchParams.set("end",asOf);
    endpoint.searchParams.set("limit","10000");
    endpoint.searchParams.set("feed","iex");
    endpoint.searchParams.set("adjustment","split");
@@ -44,10 +44,11 @@ export async function POST(request:Request){
    pageToken=typeof payload.next_page_token==="string"&&payload.next_page_token?payload.next_page_token:undefined;
    requests++;
   }while(pageToken&&requests<(years===10?10:4));
-  for(const symbol of providerSymbols){const unique=new Map<string,ChartBar>();for(const bar of barsBySymbol[symbol])unique.set(bar.timestamp,bar);barsBySymbol[symbol]=[...unique.values()].sort((a,b)=>a.timestamp.localeCompare(b.timestamp));}
-  const bounded=Boolean(pageToken);
+  for(const symbol of providerSymbols){const unique=new Map<string,ChartBar>();for(const bar of barsBySymbol[symbol]){const old=unique.get(bar.timestamp);if(old&&JSON.stringify(old)!==JSON.stringify(bar))return unavailable("Conflicting daily bars.");unique.set(bar.timestamp,bar);}barsBySymbol[symbol]=[...unique.values()].sort((a,b)=>a.timestamp.localeCompare(b.timestamp));}
+  if(pageToken)return unavailable("Provider response truncated. Reduce the symbol set for a complete comparison.");
+  const bounded=false;
   const marketProxy=barsBySymbol.SPY;
   if(!symbols.includes("SPY"))delete barsBySymbol.SPY;
-  return Response.json({status:"ok",source:"Alpaca IEX",timeframe:"1Day",adjustment:"split",symbols,barsBySymbol,marketProxy,asOf:new Date().toISOString(),bounded,pagesFetched:requests,historyYears:years},{headers});
+  return Response.json({status:"ok",source:"Alpaca IEX",timeframe:"1Day",adjustment:"split",symbols,barsBySymbol,marketProxy,asOf,bounded,pagesFetched:requests,historyYears:years},{headers});
  }catch(error){return Response.json({status:"unavailable",...marketApiFailure("CROSS_STOCK_HISTORY_UNAVAILABLE",error)},{status:503,headers});}
 }

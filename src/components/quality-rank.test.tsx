@@ -15,3 +15,17 @@ it("shows the rank, its parts, the evidence tier and the forward check",()=>{
 it("explains when a stock is not ranked",()=>{
  expect(renderToStaticMarkup(<QualityRankCard data={{...base,row:null,reason:"Loss-making over the last 12 months"}}/>)).toContain("Not ranked this month: loss-making over the last 12 months.");
 });
+
+it("distinguishes a verified zero from a missing diagnostic count and labels the skipped month",()=>{
+ const render=(right_direction?:number)=>renderToStaticMarkup(<QualityRankCard data={{...base,
+  signalLabels:{trend:"12-month price trend"},row:{score:50,industry:"Retail",signals:{trend:.7}},
+  forward:{...base.forward,top20:{...base.forward.top20,right_direction}}}}/>);
+ expect(render(0)).toContain("beat the average stock in 0 of 11 months");
+ for(const count of [undefined,-1,0.5,12,NaN]){
+  const html=render(count);
+  expect(html).not.toContain("beat the average stock");
+  expect(html).toContain("Monthly win count unavailable");
+ }
+ expect(render(8)).not.toContain("12-month price trend");
+ expect(render(8)).toContain("11 months before the ranking month");
+});

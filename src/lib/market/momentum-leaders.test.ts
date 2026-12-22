@@ -18,7 +18,7 @@ it("a loss-making company is left out, unknown profit is kept",()=>{
  expect(passesMomentum(m,30,{...known,profitable:false})).toBe(false);
  expect(passesMomentum(m,30,{...known,profitable:null})).toBe(true);
 });
-it("needs 200 days of history",()=>{expect(momentumMetrics(series(150,()=>10))).toBeNull();});
+it("needs 253 days of history",()=>{expect(momentumMetrics(series(150,()=>10))).toBeNull();});
 it("scores 0-100 within the passing set",()=>{
  const a=momentumMetrics(series(260,i=>20*Math.exp(0.003*i)))!,b=momentumMetrics(series(260,i=>20*Math.exp(0.001*i)))!;
  const s=scoreLeaders([{m:a,id:"a"},{m:b,id:"b"}]);expect(s.find(x=>x.id==="a")!.score).toBeGreaterThan(s.find(x=>x.id==="b")!.score);
@@ -61,4 +61,11 @@ it("SEC quality: derives Q4 from the annual report and falls back to the full ye
  expect(byTicker.AAA).toMatchObject({profitable:true,netIncomeTtm:19,asOf:"CY2026Q3"}); // 5+5+5+(10-2-2-2)
  expect(byTicker.LOSS).toMatchObject({profitable:false,netIncomeTtm:-50,asOf:"CY2025"}); // no 2025 Q1–Q3, so full year
  expect(byTicker.YEAR).toMatchObject({profitable:true,netIncomeTtm:7,asOf:"CY2025"});
+});
+it("separates 50% skip-month, 10% last month and 65% full year",()=>{
+ const bars=series(253,i=>i<=231?100+50*i/231:150+15*(i-231)/21);
+ const m=momentumMetrics(bars)!;
+ expect(m.r12_1).toBeCloseTo(.5);expect(m.r1).toBeCloseTo(.1);expect(m.r12).toBeCloseTo(.65);
+ expect(momentumMetrics(bars.slice(-200))).toBeNull();
+ expect(momentumMetrics(bars.slice(-252))).toBeNull();
 });

@@ -5,11 +5,11 @@ import {captureScoreArchive,validateScoreArchive,DURABLE_SCORE_ARCHIVE_RETAINED_
 import type {StudioSnapshot} from "./types";
 import {captureShadowArchive} from "./lifecycle-shadow";
 
-type Obj={text():Promise<string>};
+type Obj={etag?:string;text():Promise<string>};
 export type ArchiveBucket={
  head(key:string):Promise<unknown|null>;
  get(key:string):Promise<Obj|null>;
- put(key:string,value:string|Uint8Array,options?:{httpMetadata?:{contentType?:string;contentEncoding?:string}}):Promise<unknown>;
+ put(key:string,value:string|Uint8Array,options?:{onlyIf?:{etagMatches?:string;etagDoesNotMatch?:string};httpMetadata?:{contentType?:string;contentEncoding?:string}}):Promise<unknown>;
  list(options:{prefix:string;limit?:number;cursor?:string}):Promise<{objects:{key:string}[];truncated:boolean;cursor?:string}>;
 };
 // Four concurrent reads stay below the Worker connection limit and keep memory bounded.

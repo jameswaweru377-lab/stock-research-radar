@@ -50,3 +50,10 @@ describe("cross-stock history endpoint",()=>{
   expect(response.status).toBe(503);expect(await response.json()).toMatchObject({status:"unavailable",reason:"Market data is temporarily unavailable. Try again later.",code:"CROSS_STOCK_HISTORY_UNAVAILABLE"});
  });
 });
+it("refuses a truncated provider result without fetching more pages",async()=>{
+ const fetcher=vi.fn(async()=>Response.json({bars:{AAA:[bar(1)]},next_page_token:"more"}));
+ vi.stubGlobal("fetch",fetcher);
+ const response=await POST(new Request(url,{method:"POST",headers,body:JSON.stringify({symbols:["AAA","BBB","CCC"]})}));
+ expect((await response.json()).status).toBe("unavailable");
+ expect(fetcher).toHaveBeenCalledTimes(4);
+});

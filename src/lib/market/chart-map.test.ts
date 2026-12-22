@@ -52,21 +52,42 @@ describe("chart map context",()=>{
 describe("opening-range completeness",()=>{
  const at=(minute:number,price=100)=>bar(new Date(Date.parse("2026-12-04T14:30:00Z")+minute*60_000).toISOString(),price);
  const labels=(minutes:number[],step:number,through=20)=>currentLevels(minutes.map(m=>at(m)),"2026-12-04",Date.parse("2026-12-04T14:30:00Z")+through*60_000,step*60_000).map(l=>l.label);
- const full=["Open range high","Open range low"],partial=["Open range high (partial)","Open range low (partial)"];
+ const full=["Open range high","Open range low"];
  it("needs every interval of the first 15 minutes",()=>{
   expect(labels([0,5,10],5)).toEqual(full);
   expect(labels([...Array(15).keys()],1)).toEqual(full);
   expect(labels([0],15)).toEqual(full);
  });
- it("labels a window with a gap, a late start or only a duplicate as partial",()=>{
-  expect(labels([0],1)).toEqual(partial);
-  expect(labels([0,10],5)).toEqual(partial);
-  expect(labels([5,10],5)).toEqual(partial);
-  expect(labels([0,0,5],5)).toEqual(partial);
+ it("withholds a window with a gap, late start or duplicate",()=>{
+  expect(labels([0],1)).toEqual([]);
+  expect(labels([0,10],5)).toEqual([]);
+  expect(labels([5,10],5)).toEqual([]);
+  expect(labels([0,0,5],5)).toEqual([]);
  });
  it("publishes nothing before 09:45, from a bar outside the window or from bars wider than it",()=>{
   expect(labels([0,5,10],5,14)).toEqual([]);
   expect(labels([15],5)).toEqual([]);
   expect(labels([0],30,40)).toEqual([]);
+ });
+});
+describe("single-feed opening evidence",()=>{
+ const date="2026-12-18",start=Date.parse(date+"T14:30:00Z");
+ const rows=Array.from({length:60},(_,i)=>({...bar(new Date(start+i*60000).toISOString(),100),high:101+i,low:99-i}));
+ it("withholds partial, shifted, duplicated and future ranges, accepts complete 15 and 60",()=>{
+  const range=(bars:ChartBar[],minutes:15|60=15,cut:number=minutes)=>currentLevels(bars,date,start+cut*60000,60000,minutes).map(x=>x.price);
+  expect(range(rows.slice(0,1))).toEqual([]);
+  expect(range([...rows,rows[1]])).toEqual([]);
+  expect(range(rows.with(1,{...rows[1],timestamp:new Date(start+61000).toISOString()}))).toEqual([]);
+  expect(range(rows)).toEqual([115,85]);
+  expect(range(rows,60,59)).toEqual([]);
+  expect(range(rows,60)).toEqual([160,40]);
+ });
+ it("anchors VWAP, rejects gaps, zero volume and duplicates, marks typical price",()=>{
+  const v=(b:ChartBar[])=>sessionVwap(b,date,60000,start+120000);
+  expect(v([rows[0],rows[2]]).value).toBeNull();
+  expect(v([rows[0],rows[0],rows[1]]).value).toBeNull();
+  expect(v([rows[0],{...rows[1],volume:0}]).value).toBeNull();
+  expect(v([{...rows[0],vwap:undefined},rows[1]])).toMatchObject({approximate:true,value:100});
+  expect(v([{...rows[0],vwap:99},{...rows[1],volume:30,vwap:101},rows[2]]).value).toBe(100.5);
  });
 });

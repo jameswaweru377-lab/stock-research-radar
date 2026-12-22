@@ -13,7 +13,7 @@ const pct=(n:number)=>(n>0?"+":"")+n.toFixed(1)+"%";
 const tone=(n:number)=>n>0?"d-up":n<0?"d-down":undefined;
 export const day=(iso:string)=>new Date(iso+"T12:00:00Z").toLocaleDateString("en-KE",{day:"numeric",month:"short",year:"numeric"});
 const stage=(days:number)=>days<60?"Too early to judge. A few weeks is mostly luck.":days<250?"Still early. Look for a pattern that holds for months, not a good week.":"More than a year of live days. This is starting to mean something.";
-type Live={asOf:string;date:string|null;delayMinutes:number;error:string|null};
+type Live={observations?:Record<string,string>;lastMarket?:string;asOf:string;date:string|null;delayMinutes:number;error:string|null};
 type Orders={date:string;items:PendingOrder[]};
 type State={kind:"loading"}|{kind:"signin";message:string}|{kind:"idle"}|{kind:"ok";report:ForwardReport;orders?:Orders;live?:Live;signals?:SignalBook}|{kind:"error";message:string};
 
@@ -39,13 +39,14 @@ export function LiveCard({orders,live}:{orders:Orders;live:Live}){
  const symbols=[...new Set(orders.items.map(o=>o.symbol))];
  return <div className="d-block" data-kind="tech" data-soft>
   <div className="d-row" style={{justifyContent:"space-between",alignItems:"baseline",flexWrap:"wrap"}}>
-   <h2 className="d-h2">{live.date?"● Live now":"Waiting for the open"}</h2>
+   <h2 className="d-h2">{live.error?"Stale report":live.date?"● Live now":"Waiting for the open"}</h2>
    <span className="d-note">{live.error?"Live prices unavailable ("+live.error+"). Showing saved daily results.":"Prices are "+live.delayMinutes+" minutes behind, updated "+clock(live.asOf)+" and every minute."}</span>
   </div>
-  <p className="d-note">{live.date?"Today's session so far is counted below, using the paper fills at today's opening price.":"The market has not opened yet, or no price has arrived. These orders go in at the open ("+day(orders.date)+")."}</p>
-  {symbols.length===0?<p className="watch-empty">No orders: every rule keeps its current position.</p>:
+  <p className="d-note">Last successful fetch {live.asOf||"unavailable"} · Last market observation {live.lastMarket??"unavailable"} · {orders.items.filter(o=>live.date===orders.date&&live.observations?.[o.symbol]).length} of {orders.items.length} orders with opening evidence. {orders.items.filter(o=>live.date!==orders.date||!live.observations?.[o.symbol]).length} pending.</p>
+  <p className="d-note">{live.date?"Only stocks with a completed IEX opening minute have a model fill. Daily results exclude today.":"Opening evidence pending or missing for ("+day(orders.date)+")."}</p>
+  {symbols.length===0?<p className="watch-empty">No eligible orders. Check coverage before interpreting an empty list.</p>:
    <div className="d-scroll" tabIndex={0} role="region" aria-label="Orders for the open"><table className="d-table"><thead><tr><th>Stock</th><th>Grok</th><th>Gemini</th><th>Status</th></tr></thead><tbody>
-    {symbols.map(s=>{const g=orders.items.find(o=>o.symbol===s&&o.rule==="grok"),m=orders.items.find(o=>o.symbol===s&&o.rule==="gemini");return <tr key={s}><th scope="row"><Link className="d-name" href={"/stocks/"+encodeURIComponent(s)} prefetch={false}><CompanyLogo symbol={s} size={32}/><b>{s}</b></Link></th><td>{g?orderText(g):"—"}</td><td>{m?orderText(m):"—"}</td><td>{live.date?"Filled at the open":"Waiting"}</td></tr>;})}
+    {symbols.map(s=>{const g=orders.items.find(o=>o.symbol===s&&o.rule==="grok"),m=orders.items.find(o=>o.symbol===s&&o.rule==="gemini");return <tr key={s}><th scope="row"><Link className="d-name" href={"/stocks/"+encodeURIComponent(s)} prefetch={false}><CompanyLogo symbol={s} size={32}/><b>{s}</b></Link></th><td>{g?orderText(g):"—"}</td><td>{m?orderText(m):"—"}</td><td>{live.date===orders.date&&live.observations?.[s]?"Filled at the open (paper model)":"Waiting"}</td></tr>;})}
    </tbody></table></div>}
  </div>;
 }
@@ -62,7 +63,7 @@ export function SignalText({cell,asOpen}:{cell:SignalCell;asOpen:boolean}){
 export function SignalCard({book,live}:{book:SignalBook;live:boolean}){
  return <div className="d-block" data-kind="money" data-soft>
   <h2 className="d-h2">Signal strategies</h2>
-  <p className="d-note">The same fixed rules as the Strategy Lab test. Each trade is a $10,000 paper trade: signal at the close, bought at the next open, sold {book.horizon} days later. A short is a paper bet that the price falls. No real orders.</p>
+  <p className="d-note">Returns v2 use entry capital. Older short results used cover prices and require original inputs to verify. Paper v2 uses recorded volume and 15 bps per side. Confluence is unavailable on legacy windows missing volume. The Lab uses volume and defaults to 6 bps. Each trade is a $10,000 paper trade: signal at the close, bought at the next open, sold {book.horizon} days later. A short is a paper bet that the price falls. No real orders.</p>
   {book.groups.map(g=><div key={g.name} className="d-stack d-tight"><h3 className="d-h2">{g.name}</h3>
    <div className="d-scroll" tabIndex={0} role="region" aria-label={g.name}><table className="d-table"><thead><tr><th>Stock</th>{book.strategies.map(s=><th key={s}>{s}</th>)}</tr></thead><tbody>
     {g.rows.map(r=><tr key={r.symbol}><th scope="row"><Link className="d-name" href={"/stocks/"+encodeURIComponent(r.symbol)} prefetch={false}><CompanyLogo symbol={r.symbol} size={32}/><b>{r.symbol}</b></Link></th>
@@ -72,14 +73,14 @@ export function SignalCard({book,live}:{book:SignalBook;live:boolean}){
 }
 export function Overview({report}:{report:ForwardReport}){
  return <div className="d-stack d-tight">
-  <div className="d-row pick-facts">{RULES.map(([k,label,kind])=>{const t=report.totals[k];return <div key={k} className="d-block" data-kind={kind} data-soft><b>{pct(t.returnPct)}</b><span>{label}: {usd(t.start)} became {usd(t.value)}</span>
+  <div className="d-row pick-facts">{RULES.map(([k,label,kind])=>{const t=report.totals[k];if(t.value===null||t.returnPct===null)return <div key={k}>{label} unavailable</div>;return <div key={k} className="d-block" data-kind={kind} data-soft><b>{pct(t.returnPct)}</b><span>{label}: {usd(t.start)} became {usd(t.value)}</span>
    <span className="d-note" style={{display:"block"}}>{k==="hold"?t.profitable+" of "+report.tested+" stocks in profit":"Beat holding on "+t.beatHold+" of "+report.tested+" stocks, "+t.trades+" trades"}</span></div>;})}</div>
   <div className="d-block"><h2 className="d-h2">Whole portfolio since the start</h2><Curve report={report}/><p className="d-note">{stage(report.days)} Each of the {report.stocks} stocks started with {usd(report.capitalPerStock)} per rule.</p></div>
  </div>;
 }
 export function Sectors({report}:{report:ForwardReport}){
  return <div className="d-stack d-tight">{report.groups.map(g=>{
-  const started=g.rows.filter(r=>r.hold),sum=(k:Rule)=>started.length?(started.reduce((t,r)=>t+r[k]!.value,0)/(started.length*report.capitalPerStock)-1)*100:null;
+  const started=g.rows.filter(r=>r.hold),sum=(k:Rule)=>started.length===g.rows.length?(started.reduce((t,r)=>t+r[k]!.value,0)/(started.length*report.capitalPerStock)-1)*100:null;
   return <section key={g.name} className="d-block" data-kind={g.kind} data-soft aria-label={g.name}>
    <div className="d-row" style={{justifyContent:"space-between",alignItems:"baseline"}}><h2 className="d-h2">{g.name}</h2><span className="d-note">{started.length?RULES.map(([k,label])=>label.split(" ")[0]+" "+pct(sum(k)!)).join(" · "):"Starts on the next trading day"}</span></div>
    <div className="d-scroll" tabIndex={0} role="region" aria-label={g.name+" results"}><table className="d-table"><thead><tr><th>Stock</th><th>Holding</th><th>Grok</th><th>Gemini</th><th>Now in</th></tr></thead><tbody>
@@ -106,9 +107,15 @@ export function OneStock({report}:{report:ForwardReport}){
  </div>;
 }
 
+export function pollState(prev:State,next:State):State{
+ if(prev.kind!=="ok"||!prev.live)return next;
+ const error=next.kind==="error"?next.message:next.kind==="ok"?next.live?.error:null;
+ if(error)return {...prev,signals:undefined,live:{...prev.live,date:null,observations:{},error}};
+ return next;
+}
 async function fetchReport():Promise<State>{
  try{
-  const response=await fetch("/api/market/forward-test?live=1",{credentials:"same-origin"}),data=await response.json();
+  const response=await fetch("/api/market/forward-test?live=1",{credentials:"same-origin",signal:AbortSignal.timeout(45000)}),data=await response.json().catch(()=>({}));
   if(response.status===401)return {kind:"signin",message:data.reason??"Sign in as the research owner to see this."};
   if(!response.ok)throw new Error(typeof data.reason==="string"?data.reason:"The paper test could not be loaded.");
   return data.status==="ok"?{kind:"ok",report:data.report,orders:data.orders,live:data.live,signals:data.signals}:{kind:"idle"};
@@ -120,7 +127,7 @@ export function ForwardTest(){
  const [busy,setBusy]=useState(false);
  useEffect(()=>{
   let alive=true;
-  const tick=()=>void fetchReport().then(next=>{if(alive)setState(prev=>next.kind==="error"&&prev.kind==="ok"?prev:next);});
+  const tick=()=>void fetchReport().then(next=>{if(alive)setState(prev=>pollState(prev,next));});
   tick();const timer=setInterval(tick,60_000);
   return()=>{alive=false;clearInterval(timer);};
  },[]);
@@ -132,18 +139,20 @@ export function ForwardTest(){
  }
  const report=state.kind==="ok"?state.report:null;
  return <div className="d-stack d-tight">
-  <PageCover kind="tech" shape="stair" title="Live paper test" lede="The Grok and Gemini rules trade 25 stocks on paper, one day at a time, from a fixed start. Fake money, real prices. It only shows whether the rules work on days nobody has seen."><Link className="d-btn" href="/strategy-lab" prefetch={false}>Strategy lab</Link><Link className="d-btn" href="/paper-results" prefetch={false}>My practice picks</Link></PageCover>
+  <PageCover kind="tech" shape="stair" title="Live paper test" lede="The Grok and Gemini rules trade 25 stocks on paper, one day at a time, from a fixed start. Fake money, real prices. Daily prices model hypothetical trades. Order execution is unverified."><Link className="d-btn" href="/strategy-lab" prefetch={false}>Strategy lab</Link><Link className="d-btn" href="/paper-results" prefetch={false}>My practice picks</Link></PageCover>
   {state.kind==="loading"&&<div className="d-block"><p className="watch-empty">Loading…</p></div>}
   {state.kind==="signin"&&<div className="d-block"><p className="watch-empty">{state.message}</p></div>}
   {state.kind==="error"&&<div className="d-block"><p role="status">{state.message}</p></div>}
   {state.kind==="idle"&&<div className="d-block"><h2 className="d-h2">Not started yet</h2><p>Starting saves today as day zero and gives every stock $10,000 per rule. After that it follows the market live and saves each finished day by itself.</p><button className="control" type="button" disabled={busy} onClick={()=>void start()}>{busy?"Starting…":"Start the paper test"}</button></div>}
   {report&&<>
-   <p className="d-note">Started {day(report.startDate)} · last price day {day(report.lastDate)} · {report.days} trading day{report.days===1?"":"s"} so far{report.tested<report.stocks?" · "+(report.stocks-report.tested)+" stocks start on the next trading day":""}.</p>
-   {report.stale.length>0&&<p className="d-note" role="status">⚠ No recent price for {report.stale.join(", ")}. Totals still include {report.stale.length===1?"it":"them"} at the last known price, and no new orders are placed.</p>}
+   <p className="d-note">Started {day(report.startDate)} · last price day {day(report.lastDate)} · {report.days} trading day{report.days===1?"":"s"} so far{report.tested<report.stocks?" · "+(report.stocks-report.tested)+" stocks unavailable":""}.</p>
+   <p>{report.legacy?"Legacy archive · coverage unverified. ":""}Daily bar-open model only. Historical fills have no independent execution evidence. $10,000 per rule and stock, 15 bps per side. Signal v2 requires recorded volume for confluence. Lab defaults to 6 bps.</p>
+   <details><summary>Daily coverage · {report.unavailable} unavailable</summary>{report.coverage.map(c=><p key={c.date}>{c.date} · {c.observed}/{c.eligible} daily bars, {c.openings??"unknown"} verified opening minutes</p>)}</details>
+   {report.stale.length>0&&<p className="d-note" role="status">⚠ Missing price, opening evidence or timely prior receipt for {report.stale.join(", ")}. Totals are unavailable. No orders for affected stocks.</p>}
    {state.kind==="ok"&&state.orders&&state.live&&<LiveCard orders={state.orders} live={state.live}/>}
-   {state.kind==="ok"&&state.signals&&state.live&&<SignalCard book={state.signals} live={Boolean(state.live.date)}/>}
+   {state.kind==="ok"&&state.signals&&state.live&&<SignalCard book={state.signals} live={false}/>}
    <div className="d-tabs" role="group" aria-label="View">{([["all","All together"],["sector","By sector"],["stock","One stock"]] as const).map(([v,label])=><button key={v} type="button" aria-pressed={tab===v} onClick={()=>setTab(v)}>{label}</button>)}</div>
-   {report.tested===0?<div className="d-block"><p className="watch-empty">The test has started. Results appear after the next trading day closes.</p></div>:tab==="all"?<Overview report={report}/>:tab==="sector"?<Sectors report={report}/>:<OneStock report={report}/>}
+   {report.tested===0?<div className="d-block"><p className="watch-empty">Results require completed days, timely signals and matching opening evidence. See daily coverage above.</p></div>:tab==="all"?<Overview report={report}/>:tab==="sector"?<Sectors report={report}/>:<OneStock report={report}/>}
    <div className="d-block" data-soft><p className="d-note">How to read this: each stock gets $10,000 per rule and the rules are not changed after the start. A rule is only trusted if it beats just holding over months, in most stocks. Fills are modelled at the IEX bar open, not real trades or quotes. Prices are IEX daily bars, split-adjusted, with no dividends, 0.15% cost each way and no tax. The 25 stocks were picked for size and variety, but they are big companies today, so they lean toward winners. Simulated only. Nothing here is a real order, a forecast or advice.</p></div>
   </>}
  </div>;
