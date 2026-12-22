@@ -24,7 +24,7 @@ export function LifecyclePhaseCard({ history, sic, entityType, symbol, name, pri
   const { result, yardsticks } = useMemo(() => {
     const now = new Date(), years = lifecycleYearsFromHistory(history, now);
     const result = classifyLifecycle({ years, sic, entityType });
-    return { result, yardsticks: result.phase ? phaseYardsticks(result.phase, years[0] ?? null, result.metrics.growth, history, price, now) : [] };
+    return { result, yardsticks: result.phase ? phaseYardsticks(result.phase, years[0] ?? null, result.metrics.growth, history, price, now, result.metrics.growthYears) : [] };
   }, [history, sic, entityType, price]);
   const current = result.phase ? PHASE_ORDER.indexOf(result.phase) : -1, m = result.metrics, years = result.fiscalYearEnds.slice(0, 4).reverse();
   const summary = result.phase ? `${name} is in the ${PHASE_LABEL[result.phase].toLowerCase()} phase.` : result.status === "not-labelled" ? `${name} is not placed on the lifecycle chart.` : `${name}'s lifecycle phase is unclear.`;
@@ -78,7 +78,7 @@ export function LifecyclePhaseCard({ history, sic, entityType, symbol, name, pri
       <summary className="muted">Why this phase</summary>
       <p>{result.reason}</p>
       {result.flags.length > 0 && <ul>{result.flags.map(flag => <li key={flag}>{flag}</li>)}</ul>}
-      {result.status !== "not-labelled" && <p className="muted">Revenue growth a year {pct(m.growth)} · operating margin {m.marginMedian === null ? "unavailable" : m.marginMedian.toFixed(1) + "%"} · margin trend {pct(m.marginTrend, true)} · cash returned {m.cashReturn === null ? "unavailable" : Math.round(m.cashReturn) + "%"} of operating cash flow.</p>}
+      {result.status !== "not-labelled" && <p className="muted">Revenue growth, yearly average over {m.growthYears ?? "recent"} years {pct(m.growth)} · operating margin {m.marginMedian === null ? "unavailable" : m.marginMedian.toFixed(1) + "%"} · margin trend {pct(m.marginTrend, true)} · cash returned {m.cashReturn === null ? "unavailable" : Math.round(m.cashReturn) + "%"} of operating cash flow.</p>}
       <p className="muted">{years.length ? `SEC annual reports for fiscal years ending ${years.join(", ")}. ` : ""}The lines show the typical shape of each phase, not this company&apos;s figures. Research context only.</p>
     </details>
   </section>;

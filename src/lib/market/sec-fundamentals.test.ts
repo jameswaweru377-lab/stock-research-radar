@@ -59,9 +59,10 @@ describe("SEC fundamentals", () => {
     expect(urls.some(u => u.endsWith("/WeightedAverageNumberOfDilutedSharesOutstanding/shares/CY2024.json"))).toBe(true);
     expect([...agents]).toEqual(["Radar research admin@example.com"]);
     expect(waits).toBe(urls.length);
-    // 16 annual requests, 4 fallback frames (consolidated profit, minority share, basic-and-diluted and basic shares), 5 cash and debt frames,
-    // 4 dividend frames, up to 7 for the latest quarter and 22 for the lifecycle phase.
-    expect(urls.length).toBeLessThanOrEqual(58);
+    // 16 annual requests, 5 fallback frames (consolidated profit, minority share, basic-and-diluted and basic shares, productive assets),
+    // 5 cash and debt frames, 4 dividend frames, up to 7 for the latest quarter and 24 for the lifecycle phase.
+    expect(urls.length).toBeLessThanOrEqual(61);
+    expect(urls.some(u => u.endsWith("/PaymentsToAcquireProductiveAssets/USD/CY2024.json"))).toBe(true);
     expect(urls.some(u => u.endsWith("/WeightedAverageNumberOfShareOutstandingBasicAndDiluted/shares/CY2024.json"))).toBe(true);
     expect(urls.some(u => u.endsWith("/ProfitLoss/USD/CY2024.json"))).toBe(true);
     expect(urls.some(u => u.endsWith("/OperatingIncomeLoss/USD/CY2021.json"))).toBe(true);

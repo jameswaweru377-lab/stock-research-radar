@@ -3,6 +3,7 @@
  * A measure that cannot be computed is "unavailable" with its reason; it is never shown as zero. */
 import type { LifecyclePhase, PhaseYear } from "./lifecycle-phase";
 import type { SecFinancialFact } from "./types";
+import { fourQuarters } from "./recent-quarters";
 
 export type Yardstick = { id: string; label: string; value: number | null; unit: "multiple" | "percent" | "months"; note: string };
 type History = Record<string, readonly SecFinancialFact[]>;
@@ -32,8 +33,8 @@ export const PHASE_YARDSTICKS: Record<LifecyclePhase, readonly string[]> = {
   decline: ["fcfYield", "pb"],
 };
 
-/** `latest` is year t from lifecycleYearsFromHistory; `growth` is the phase's yearly revenue growth. */
-export function phaseYardsticks(phase: LifecyclePhase, latest: PhaseYear | null, growth: number | null, history: History, price: number | null, now = new Date()): Yardstick[] {
+/** `latest` is year t from lifecycleYearsFromHistory; `growth` is the phase's average yearly revenue growth over `growthYears` years. */
+export function phaseYardsticks(phase: LifecyclePhase, latest: PhaseYear | null, growth: number | null, history: History, price: number | null, now = new Date(), growthYears: number | null = null): Yardstick[] {
   const shares = latestInstant(history, "sharesOutstanding", now, "shares", SHARE_MAX_AGE_DAYS, ["EntityCommonStockSharesOutstanding", "CommonStockSharesOutstanding"]);
   const cap = finite(price) && price > 0 && shares ? price * shares.value : null;
   const noCap = !finite(price) || price <= 0 ? "No dated share price." : "No common share count reported in the last 180 days.";
@@ -49,11 +50,18 @@ export function phaseYardsticks(phase: LifecyclePhase, latest: PhaseYear | null,
     return [amount / cap * 100, ""];
   };
   const fy = latest ? ` Fiscal year ended ${latest.end}.` : "";
+  // The latest four quarters, when they end after the latest annual report (filed by `now`).
+  const recent = (metric: string) => {
+    const filed = { [metric]: (history[metric] ?? []).filter(f => ms(f.filed) <= now.getTime()) };
+    const four = fourQuarters(filed, metric);
+    return four && (!latest || four.end > latest.end) ? four : null;
+  };
+  const span = (four: { end: string } | null, what: string) => four ? `Market value over ${what} for the 4 quarters to ${four.end}.` : `Market value over annual ${what}.` + fy;
   const build = (id: string): Yardstick => {
     switch (id) {
-      case "ps": { const [v, why] = ratio(latest?.revenue, "revenue"); return { id, label: "Price to sales", value: v, unit: "multiple", note: why || "Market value over annual revenue." + fy + (phase === "startup" ? " Early revenue makes this a rough guide." : "") }; }
-      case "pe": { const income = latest ? annualAt(history, "netIncome", latest.end)?.value ?? null : null; const [v, why] = ratio(income, "net income"); return { id, label: "Price to earnings", value: v, unit: "multiple", note: why || "Market value over annual net income." + fy }; }
-      case "poi": { const [v, why] = ratio(latest?.operatingIncome, "operating income"); return { id, label: "Price to operating income", value: v, unit: "multiple", note: why || "Market value over annual operating income; debt and cash not included." + fy }; }
+      case "ps": { const four = recent("revenue"), [v, why] = ratio(four?.value ?? latest?.revenue, "revenue"); return { id, label: "Price to sales", value: v, unit: "multiple", note: why || span(four, "revenue") + (phase === "startup" ? " Early revenue makes this a rough guide." : "") }; }
+      case "pe": { const four = recent("netIncome"), income = four?.value ?? (latest ? annualAt(history, "netIncome", latest.end)?.value ?? null : null); const [v, why] = ratio(income, "net income"); return { id, label: "Price to earnings", value: v, unit: "multiple", note: why || span(four, "net income") }; }
+      case "poi": { const four = recent("operatingIncome"), [v, why] = ratio(four?.value ?? latest?.operatingIncome, "operating income"); return { id, label: "Price to operating income", value: v, unit: "multiple", note: why || span(four, "operating income") + " Debt and cash not included." }; }
       case "fcfYield": {
         const fcf = latest && finite(latest.operatingCashFlow) && finite(latest.capex) ? latest.operatingCashFlow - latest.capex : null;
         const [v, why] = yieldOf(fcf, "free cash flow"); return { id, label: "Free cash flow yield", value: v, unit: "percent", note: why || "Operating cash flow less capital spending, over market value." + fy };
@@ -63,7 +71,7 @@ export function phaseYardsticks(phase: LifecyclePhase, latest: PhaseYear | null,
         const [v, why] = yieldOf(returned, "dividend and buyback total"); return { id, label: "Shareholder yield", value: v, unit: "percent", note: why || "Dividends plus buybacks over market value." + fy };
       }
       case "pb": { const equity = latestInstant(history, "stockholdersEquity", now, "USD", BALANCE_MAX_AGE_DAYS); const [v, why] = ratio(equity?.value ?? null, "shareholders' equity"); return { id, label: "Price to book", value: v, unit: "multiple", note: why || `Market value over shareholders' equity at ${equity!.end}.` }; }
-      case "growth": return { id, label: "Revenue growth a year", value: growth, unit: "percent", note: growth === null ? "Needs three or more annual reports." : "From the phase rule's revenue years." };
+      case "growth": return { id, label: "Revenue growth, yearly average", value: growth, unit: "percent", note: growth === null ? "Needs three or more annual reports." : `Average yearly growth over the last ${growthYears ?? "few"} fiscal years${latest ? ", to " + latest.end : ""}.` };
       case "runway": {
         const cash = latestInstant(history, "cashAndEquivalents", now, "USD", BALANCE_MAX_AGE_DAYS);
         const burn = latest && finite(latest.operatingCashFlow) ? -latest.operatingCashFlow : null;

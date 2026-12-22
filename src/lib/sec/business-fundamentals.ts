@@ -1,4 +1,5 @@
 import type { SecFinancialFact } from "./types";
+import { fourQuarters, fourQuartersYearEarlier } from "./recent-quarters";
 
 type History = Readonly<Record<string, readonly SecFinancialFact[]>>;
 const DAY = 86_400_000;
@@ -49,6 +50,14 @@ export function businessFundamentals(history: History, retrievedAt: string) {
   previous.tag === revenue.tag && Math.abs(duration(revenue) - duration(previous)) <= 21
   ? finite((revenue.value / previous.value - 1) * 100) : null;
  const free = operating && spend && spend.value >= 0 ? finite(operating.value - spend.value) : null;
+ // Revenue from the latest four quarters when they are newer than the annual report, so a
+ // company three quarters into its year is not shown at last year's size.
+ const quarterly = { revenue: eligible("revenue") };
+ const recent = fourQuarters(quarterly, "revenue");
+ const latestYear = rev[0]?.end ?? null;
+ const useRecent = recent !== null && recent.value >= 0 && (latestYear === null || recent.end > latestYear);
+ const yearEarlier = useRecent ? fourQuartersYearEarlier(quarterly, "revenue", recent.end) : null;
+ const recentGrowth = useRecent && yearEarlier && yearEarlier.value > 0 ? finite((recent.value / yearEarlier.value - 1) * 100) : null;
 
  const instant = (metric: string) => eligible(metric).filter(f => f.start === null && f.value >= 0);
  const debt = instant("debt"), current = instant("debtCurrent"), noncurrent = instant("debtNoncurrent"), cash = instant("cashAndEquivalents");
@@ -78,7 +87,10 @@ export function businessFundamentals(history: History, retrievedAt: string) {
  })[0];
  const label = reported ? "Reported debt and lease obligations" : pair?.label ?? "Reported debt";
  return {
-  revenue: { amount: revenue?.value ?? null, growth, end: annualEnd, comparisonEnd: growth === null ? null : previous?.end ?? null, ...provenance([revenue, growth === null ? undefined : previous]) },
+  revenue: useRecent && recent
+   ? { basis: "four-quarters" as const, amount: recent.value, growth: recentGrowth, end: recent.end, comparisonEnd: recentGrowth === null ? null : yearEarlier!.end,
+     filed: [recent.filed, recentGrowth === null ? "" : yearEarlier!.filed].sort().at(-1)!, sources: [...new Set([...recent.sources, ...(recentGrowth === null ? [] : yearEarlier!.sources)])] }
+   : { basis: "annual" as const, amount: revenue?.value ?? null, growth, end: annualEnd, comparisonEnd: growth === null ? null : previous?.end ?? null, ...provenance([revenue, growth === null ? undefined : previous]) },
   cash: { operating: operating?.value ?? null, free, end: annualEnd, ...provenance([operating, free === null ? undefined : spend]) },
   debt: { amount: reported?.value ?? pair?.amount ?? null, cash: cashBalance?.value ?? null, label, end: balanceEnd,
    ...provenance(reported ? [reported, cashBalance] : pair ? [pair.short, pair.long, cashBalance] : [cashBalance]) },

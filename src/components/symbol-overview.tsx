@@ -38,15 +38,20 @@ import type { SnapshotSymbolRow } from "../lib/market/listing-snapshot";
 import type { MarketListing } from "../lib/market/listing-browser";
 import { CompanyNewsTab } from "./company-news-tab";
 import type { SecFinancialFact } from "../lib/sec/types";
+import { standaloneQuarters } from "../lib/sec/recent-quarters";
 
 export const overviewRanges:readonly [ChartRange,string][]=[["1D","1 day"],["5D","5 days"],["1M","1 month"],["3M","3 months"],["6M","6 months"],["YTD","This year"],["1Y","1 year"],["5Y","5 years"],["All","All"]];
 type History=Record<string,SecFinancialFact[]>;
 export function financialSeries(history:History,quarterly:boolean){
  const duration=(f:SecFinancialFact)=>f.start?(Date.parse(f.end)-Date.parse(f.start))/86400000:-1;
- const values=new Map<string,{date:string;revenue?:number;netIncome?:number}>();
- for(const metric of ["revenue","netIncome"] as const)for(const f of history[metric]??[]){
-  if(f.unit!=="USD"||!Number.isFinite(f.value)||!(quarterly?duration(f)>=70&&duration(f)<=110:f.fiscalPeriod==="FY"&&duration(f)>=330&&duration(f)<=380))continue;
-  const row=values.get(f.end)??{date:f.end};if(row[metric]===undefined)row[metric]=f.value;values.set(f.end,row);
+ const values=new Map<string,{date:string;revenue?:number;netIncome?:number;derived?:boolean}>();
+ for(const metric of ["revenue","netIncome"] as const){
+  // Quarters include each fourth quarter, which companies report only inside the full year.
+  if(quarterly){for(const q of standaloneQuarters(history,metric)){const row=values.get(q.end)??{date:q.end};row[metric]=q.value;if(q.derived)row.derived=true;values.set(q.end,row);}continue;}
+  for(const f of history[metric]??[]){
+   if(f.unit!=="USD"||!Number.isFinite(f.value)||!(f.fiscalPeriod==="FY"&&duration(f)>=330&&duration(f)<=380))continue;
+   const row=values.get(f.end)??{date:f.end};if(row[metric]===undefined)row[metric]=f.value;values.set(f.end,row);
+  }
  }
  // Five fiscal years, or the last six standalone quarters.
  return [...values.values()].sort((a,b)=>a.date.localeCompare(b.date)).slice(quarterly?-6:-5);
@@ -59,7 +64,7 @@ export function seasonalSeries(bars:ChartBar[]){
 function FinancialBars({history}:{history:History}){
  const [quarterly,setQuarterly]=useState(false),rows=financialSeries(history,quarterly),max=Math.max(1,...rows.flatMap(r=>[Math.abs(r.revenue??0),Math.abs(r.netIncome??0)]));
  return <section id="financials" className="radar-overview-section"><div className="radar-overview-section-title"><h2>Financials</h2><div role="group" aria-label="Reporting frequency"><button aria-pressed={!quarterly} onClick={()=>setQuarterly(false)}>Annual</button><button aria-pressed={quarterly} onClick={()=>setQuarterly(true)}>Quarterly</button></div></div>
- {rows.length?<><div className="radar-financial-bars">{rows.map(row=><div key={row.date}><small>{row.date}</small>{(["revenue","netIncome"] as const).map(key=>row[key]===undefined?null:<div key={key} className="radar-financial-row"><span>{key==="netIncome"?"Net income":"Revenue"}</span><div className="radar-financial-track"><i data-metric={key} data-move={movement(row[key])} style={{width:Math.abs(row[key]!)/max*100+"%"}}/></div><strong>{compactNumber(row[key]!)} USD</strong></div>)}</div>)}</div><p className="muted">Reported SEC EDGAR periods. Negative income is labelled as a loss; no estimates.</p></>:<p className="muted">No comparable reported periods.</p>}</section>;
+ {rows.length?<><div className="radar-financial-bars">{rows.map(row=><div key={row.date}><small>{row.date}</small>{(["revenue","netIncome"] as const).map(key=>row[key]===undefined?null:<div key={key} className="radar-financial-row"><span>{key==="netIncome"?"Net income":"Revenue"}</span><div className="radar-financial-track"><i data-metric={key} data-move={movement(row[key])} style={{width:Math.abs(row[key]!)/max*100+"%"}}/></div><strong>{compactNumber(row[key]!)} USD</strong></div>)}</div>)}</div><p className="muted">Reported SEC EDGAR periods. Negative income is labelled as a loss; no estimates.{quarterly&&rows.some(r=>r.derived)&&" A fourth quarter is the full year less its first three quarters."}</p></>:<p className="muted">No comparable reported periods.</p>}</section>;
 }
 function Seasonals({bars}:{bars:ChartBar[]}){
  const series=seasonalSeries(bars),values=series.flatMap(s=>s.points.map(p=>p.change)),min=Math.min(0,...values),max=Math.max(1,...values),h=200,y=(v:number)=>h-16-(v-min)/(max-min)*(h-32);
