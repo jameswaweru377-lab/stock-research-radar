@@ -68,7 +68,13 @@ No automatic rollout. Review all stacked changes together. Merging to main deplo
 | SIP coverage and replay | 5f8673f3350d7ad3093c5646f89e9f73439dbbd3 | npx vitest run chart-map radar-price-chart |
 | Why Moving | 5cc256c41ee7b33b0e9e1b025d37152ab5872857 | npx vitest run why-moving why-view why-bottom-line |
 | Opening ledger | 36cfb4aecf474e7f8ce877c199105fe403f53a0b | npx vitest run paper-journal forward-test |
-| Turnover and Today | local 3fe53199669d9c885616b5cb0dafbd30c438ce35 | test_ewom_capture.py, test_rank_evidence.py, api/momentum/today/route.test.ts |
-| Provider truncation and date guards | local 79d7897d60a5af53a79f524009847d0cc14aebfa | npx vitest run dated-folds cross-stock-history |
+| Turnover and Today | 6b42d9283b5a9056e2a40beda8346a206497f3cd | test_ewom_capture.py, test_rank_evidence.py, api/momentum/today/route.test.ts |
+| Provider truncation and date guards | d3a9d43681529a8f21c922dcb5ba04e0a111eb1b | npx vitest run dated-folds cross-stock-history |
 
 The local Cloudflare R2 emulator rejected duplicate create and stale ETag writes and allowed a matching ETag update. Native storage, licensed history coverage, independent corporate action completeness, pre-existing publication clocks and actual executions remain unverified. Calendar support is bounded. Earlier dates in legacy Python diagnostic paths have only weekday handling. No survivorship-free claim is supported.
+
+### Ranking and historical comparisons
+
+The Ranked explanation lists the recorded comparison scope, count and fallback for each available part. Older missing groups remain unknown. The comparison tray uses the 11 months before the ranking month. The portfolio note reflects the industry cap and top-40 retention rule. Run npx vitest run src/app/ranked/page.test.tsx ranked-compare.
+
+The asof-v3 historical diagnostic keeps the original 15 valid observations in 20 sessions for turnover. Only dates inside the listing window count. A newly liquid stock can join the market comparison before it has 253 sessions for trend. The synthetic test exposes the former 2 versus correct 3 eligible names. This is a coverage correction and does not change the live rule. The CLI rejects missing listed histories, unresolved monthly marks, unavailable raw eligibility prices and missing comparison months. Cost comparisons require actual turnover for trades and returns for the next holdings. A sale does not need a future return for the stock sold. A regime switch needs a known market state. Incomplete paired thresholds and undersized bootstrap samples cannot produce a performance decision. Run node scripts/radar-asof.check.mjs and node --experimental-strip-types scripts/research-momentum-backtest.mjs --self-test. The synthetic holdout tests arithmetic only. Data availability and the external calendar still require independent proof before historical publication.
