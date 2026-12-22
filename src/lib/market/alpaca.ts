@@ -106,6 +106,15 @@ function normalizeBar(raw: unknown, now: Date, kind: "minute" | "daily", maxAge=
   };
 }
 
+/** True when one exchange's (IEX's) book sits far from where the stock is trading, for example
+ * $290 × $322 while JPM trades at $307. Such a quote says nothing about the real all-exchange spread. */
+export function iexQuoteFarFromTrading(quote:AlpacaMarketEvidence["latestQuote"],trade:number|null,minute:AlpacaSnapshotBar|null){
+  if(!quote||quote.bid===null||quote.ask===null||quote.spread===null||quote.spreadPercent===null||quote.spreadPercent<=1)return false;
+  if(trade!==null&&(trade<quote.bid||trade>quote.ask))return true;
+  // Wider than four times the latest minute's trading range, or no minute to compare with.
+  return !minute||quote.spread>4*Math.max(minute.high-minute.low,0.01);
+}
+
 export function normalizeAlpacaSnapshots(payload: unknown, retrievedAt = new Date(), feed:AlpacaDataFeed="iex"): Record<string, AlpacaQuote> {
   const quotes: Record<string, AlpacaQuote> = {};
   const entries = record(payload);
@@ -140,6 +149,7 @@ export function normalizeAlpacaSnapshots(payload: unknown, retrievedAt = new Dat
     const previousClose = feed==="overnight" ? dailyBar?.close??null :
       positive(prior?.c) && priorStamp !== null ? prior.c : null;
     const previousCloseAsOf = previousClose===null?null:feed==="overnight"?dailyBar?.asOf??null:priorStamp;
+    const minuteBar = normalizeBar(snapshot.minuteBar, retrievedAt, "minute",tradeAge);
     const source=feed==="iex"?"Alpaca IEX snapshot":feed==="delayed_sip"?"Alpaca consolidated delayed SIP snapshot":"Alpaca overnight indicative snapshot";
     quotes[symbol] = {
       symbol, price, asOf, previousClose, feed, priceKind:indicative?"indicative-midpoint":"last-trade",
@@ -149,8 +159,8 @@ export function normalizeAlpacaSnapshots(payload: unknown, retrievedAt = new Dat
         source, feed:feed==="iex"?"IEX":feed, currency: "USD", adjustmentMethod: "raw",
         retrievedAt: retrievedAt.toISOString(),
         latestTrade: validTrade ? { ...observation(trade!.t as string, retrievedAt,tradeAge), price: trade!.p as number, size: count(trade!.s) } : null,
-        latestQuote,
-        minuteBar: normalizeBar(snapshot.minuteBar, retrievedAt, "minute",tradeAge),
+        latestQuote: feed==="iex"&&iexQuoteFarFromTrading(latestQuote,validTrade?trade!.p as number:null,minuteBar)?null:latestQuote,
+        minuteBar,
         dailyBar, previousDailyBar,
       },
     };

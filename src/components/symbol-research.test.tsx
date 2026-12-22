@@ -1,5 +1,5 @@
-import {expect,it} from "vitest";
-import {reportedEps,symbolFacts,periodReturn,periodSeries} from "./symbol-research";
+import {describe,expect,it} from "vitest";
+import {reportedEps,symbolFacts,periodReturn,periodSeries,withLivePoint} from "./symbol-research";
 import type {SecResearchResult} from "../lib/sec/service";
 import type {SecFinancialFact} from "../lib/sec/types";
 import type {ChartBar} from "../lib/market/chart-intervals";
@@ -39,3 +39,20 @@ it("fills every available multi-session range from the same verified chart endpo
  expect(periodReturn(bars.filter(b=>b.timestamp.startsWith("2026")),"YTD")).toBeNull();
  expect(periodReturn(bars.slice(-2),"5Y")).toBeNull();
 });
+
+describe("period returns end at the live price", () => {
+  const bar=(date:string,close:number)=>({timestamp:date+"T00:00:00Z",open:close,high:close,low:close,close,volume:1});
+  // NVDA: 14 Dec 123.62 ... 21 Dec 141.44; today 22 Dec trades at 135.92 against a 141.45 previous close.
+  const closes=[bar("2026-12-14",123.62),bar("2026-12-15",119.22),bar("2026-12-16",123.28),bar("2026-12-17",137.77),bar("2026-12-18",141.22),bar("2026-12-21",141.44)];
+  it("adds today and measures five sessions back from it", () => {
+    const points=withLivePoint(closes,{session:"2026-12-22",previousClose:141.45,delta:-5.53});
+    expect(points).toHaveLength(7);
+    expect(periodReturn(points,"5D")).toBeCloseTo((135.92/119.22-1)*100);
+  });
+  it("keeps the closes alone when today is already a close or the reference differs", () => {
+    expect(withLivePoint(closes,{session:"2026-12-21",previousClose:141.22,delta:0.22})).toBe(closes);
+    expect(withLivePoint(closes,{session:"2026-12-22",previousClose:14.145,delta:-0.5})).toBe(closes); // a split between them
+    expect(withLivePoint(closes,null)).toBe(closes);
+  });
+});
+
