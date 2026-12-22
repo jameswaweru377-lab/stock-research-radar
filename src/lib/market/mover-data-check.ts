@@ -17,5 +17,8 @@ export function likelyDataError(row:Pick<MarketMover,"percentChange"|"price"|"tu
  // Plain (not 2×/3×/inverse) ETFs and funds almost never move 50%+ in a day. When one does on little money traded,
  // the previous close is usually missing or stale (new listings often start from a placeholder price).
  if(pct>=50&&traded<5e6&&/\b(ETF|ETN|fund|trust)\b/i.test(row.name??"")&&!/\b(2X|3X|-?[1-3]X|leveraged|ultra|bull|bear|inverse|short)\b/i.test(row.name??""))return "a plain fund rising 50% or more on little money traded usually means a missing or stale previous close";
+ // The same for a plain fund falling 25% or more: a closed-end fund or ETF tracks a basket, so on little money traded
+ // such a fall is usually one odd trade (Korea Fund −32% on a single 100-share print), not the basket's move.
+ if(pct<=-25&&traded<5e6&&/\b(ETF|ETN|fund|trust)\b/i.test(row.name??"")&&!/\b(2X|3X|-?[1-3]X|leveraged|ultra|bull|bear|inverse|short)\b/i.test(row.name??""))return "a plain fund falling 25% or more on little money traded is usually one odd trade, not the fund's real move";
  return null;
 }

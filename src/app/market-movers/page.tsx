@@ -10,8 +10,7 @@ export const metadata: Metadata = { title: "Market Movers" };
 export default async function MarketMoversPage() {
   const [strong,cheap]=await Promise.all([readStrongSet(),readCheapStocks()]);
   return <div className="radar-redesign-page radar-movers-reference">
-    <MarketMovers part="board"/>
-    <MarketMovers part="list" strong={strong}/>
+    <MarketMovers part="full" strong={strong}/>
     <CheapStocks file={cheap}/>
   </div>;
 }

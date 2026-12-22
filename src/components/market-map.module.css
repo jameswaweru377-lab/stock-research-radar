@@ -19,3 +19,36 @@
   .map[data-size="small"] .box { padding:12px; } .map[data-size="small"] .box b { font-size:22px; } .map[data-size="small"] .box span { font-size:14px; }
   .map[data-size="small"] .box[data-phone="s"] { padding:7px; } .map[data-size="small"] .box[data-phone="s"] b { font-size:14px; } .map[data-size="small"] .box[data-phone="s"] span { font-size:12px; }
 }
+
+/* The sector layout remains grouped; colour now means price performance. */
+.top { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.modes { display:flex; gap:4px; padding:4px; border:1px solid var(--line, #75808a); border-radius:12px; }
+.modes button { padding:6px 10px; border-radius:8px; color:inherit; background:transparent; font:inherit; }
+.modes button[aria-pressed="true"] { background:var(--muted-bg, #68727f33); font-weight:700; outline:1px solid currentColor; }
+.sectors { display:flex; flex-wrap:wrap; gap:6px 12px; list-style:none; padding:0; margin:8px 0 0; font-size:12px; }
+.sectors li { border:1px solid var(--line, #75808a); padding:3px 8px; border-radius:6px; }
+
+/* Finviz-style framing: sector name stays independent of a stock tile. */
+.sector { position:absolute; left:var(--x); top:var(--y); width:var(--w); height:var(--h); display:flex; flex-direction:column; overflow:hidden; box-sizing:border-box; border:2px solid var(--bg); background:var(--bg); container-type:inline-size; }
+.sectorHeader { display:flex; flex:0 0 min(24px,28%); align-items:center; justify-content:space-between; gap:4px; overflow:hidden; min-width:0; padding:0 6px; box-sizing:border-box; background:#202a36; color:#f5f8fa; font-size:11px; font-weight:700; line-height:1; white-space:nowrap; }
+.sectorName, .sectorShort { text-transform:uppercase; overflow:hidden; text-overflow:ellipsis; min-width:0; letter-spacing:.03em; }
+.sectorShort { display:none; }
+.sectorStat { flex:none; font-size:10px; white-space:nowrap; }
+.sectorStat small, .sectors small { opacity:.8; font-size:10px; font-weight:400; }
+.sectorStat[data-dir="1"] { color:#8de0a7; }
+.sectorStat[data-dir="-1"] { color:#ffaaa4; }
+.sectors b[data-dir="1"] { color:var(--up,#159447); }
+.sectors b[data-dir="-1"] { color:var(--down,#c74745); }
+.sectorBody { position:relative; flex:1 1 0; min-height:0; overflow:hidden; }
+@container (max-width:135px) { .sectorName { display:none; } .sectorShort { display:inline; } .sectorStat small { display:none; } .sectorHeader { padding:0 3px; } }
+@container (max-width:80px) { .sectorStat { display:none; } }
+@media(max-width:700px) { .sector { left:var(--mx); top:var(--my); width:var(--mw); height:var(--mh); } }
+
+.heading { position:relative; display:flex; align-items:center; gap:7px; }
+.heading h2 { margin:0; }
+.info { display:inline-flex; flex:0 0 auto; }
+.infoButton { display:grid; place-items:center; width:22px; height:22px; border-radius:50%; border:1px solid var(--line,#768292); color:var(--sub,var(--ink)); background:transparent; font-size:14px; font-weight:700; line-height:1; cursor:pointer; padding:0; }
+.infoButton:hover, .infoButton[aria-expanded="true"] { color:var(--ink); border-color:currentColor; }
+.infoButton:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+.infoPanel { position:absolute; z-index:5; left:0; top:100%; width:min(28rem,calc(100vw - 3rem)); max-width:calc(100vw - 3rem); padding:12px; border:1px solid var(--line,#768292); border-radius:10px; background:var(--panel,var(--bg)); color:var(--ink); font-size:13px; font-weight:400; line-height:1.5; box-sizing:border-box; box-shadow:0 8px 24px #0004; }
+.infoPanel[hidden] { display:none; }

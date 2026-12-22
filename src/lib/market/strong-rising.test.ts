@@ -36,7 +36,7 @@ describe("strong and rising",()=>{
   const row=(symbol:string,x:number):StrongRisingCandidate=>({symbol,name:symbol,sector:null,price:10,change1d:0,marketCap:1e9,r1:x,r3:x,r6:x,r12:x,fromHigh:0,biggestDrop:-0.1,revenueGrowth:x,profitGrowth:x,sparkline:[]});
   const out=orderStrongRising([row("A",0.1),row("B",0.5),row("C",0.3)]);
   expect(out.map(r=>r.symbol)).toEqual(["B","C","A"]);expect(out.map(r=>r.score)).toEqual([100,50,0]);
-  expect(strongRisingReason({r12:0.6,revenueGrowth:0.25,profitGrowth:10})).toBe("Up 60% in a year, sales up 25%, profit turned positive or jumped");
+  expect(strongRisingReason({r12:0.6,revenueGrowth:0.25,profitGrowth:10})).toBe("Up 60% in a year, latest quarter sales up 25% on a year earlier, profit turned positive or jumped");
  });
 });
 

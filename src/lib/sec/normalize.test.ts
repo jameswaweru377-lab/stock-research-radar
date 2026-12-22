@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { assertSecUserAgent, createSecClient } from "./client";
-import { extractFinancialFacts, findSecTicker, normalizeCik, normalizeRecentFilings } from "./normalize";
+import { extractFinancialFactHistory, extractFinancialFacts, findSecTicker, normalizeCik, normalizeRecentFilings } from "./normalize";
 import type { SecCompanyFactsPayload, SecCompanyTickersPayload, SecSubmissionPayload } from "./types";
 
 describe("SEC issuer mapping", () => {
@@ -157,5 +157,20 @@ describe("expanded reported accounting facts", () => {
       expect.objectContaining({metric:"basicEps",unit:"EUR/shares"}),
       expect.objectContaining({metric:"researchAndDevelopment",unit:"EUR"}),
     ]));
+  });
+});
+
+describe("capital spending filed under another name", () => {
+  it("reads productive assets only for periods without property and equipment, never as a conflict", () => {
+    const row = (start: string, end: string, val: number, filed: string) => ({ start, end, val, form: "10-K", filed, accn: "0001045810-" + filed.slice(2, 4) + "-000001" });
+    const payload: SecCompanyFactsPayload = { cik: 1045810, entityName: "NVIDIA", facts: { "us-gaap": {
+      PaymentsToAcquireProductiveAssets: { units: { USD: [row("2025-01-27", "2026-01-25", 6042, "2026-02-25"), row("2024-01-29", "2025-01-26", 3236, "2025-02-26")] } },
+      PaymentsToAcquirePropertyPlantAndEquipment: { units: { USD: [row("2024-01-29", "2025-01-26", 3000, "2025-02-26")] } },
+    } } };
+    const capex = extractFinancialFactHistory(payload, 20, new Date("2026-12-20T00:00:00Z")).capitalExpenditures;
+    expect(capex.map(f => [f.end, f.tag, f.value])).toEqual([
+      ["2026-01-25", "PaymentsToAcquireProductiveAssets", 6042],
+      ["2025-01-26", "PaymentsToAcquirePropertyPlantAndEquipment", 3000],
+    ]);
   });
 });

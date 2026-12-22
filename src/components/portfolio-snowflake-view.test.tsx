@@ -47,7 +47,10 @@ it("shows separate actual scores and evidence coverage, without calling a missin
  expect(html).toContain("Value · 40% covered");
  expect(html).toContain("Unavailable");
  expect(html).not.toContain("How each holding scored");
- expect(html).not.toContain("DEMOA");
+ // Holdings appear only in the plain-language notes; the full per-holding list stays on the evidence tab.
+ expect(html).toContain("What this means for you");
+ expect(html).toContain("Fastest growth: DEMOA (80). Slowest: DEMOB (70).");
+ expect(html).not.toContain("What this means for you</h4><p>Your companies are cheaper");
  expect(html).not.toContain("Value: 100/100");
 });
 
@@ -74,7 +77,7 @@ it("keeps the chart focused on the selected measure and leaves detailed evidence
  view.axis="growth";
  const html=renderToStaticMarkup(<PortfolioSnowflake snapshot={snapshot}/>);
  expect(html).toMatch(/>Snowflake<\/button>.*>Breakdown<\/button>.*>Holdings &amp; evidence<\/button>/);
- expect(html).toContain("Average yearly change in reported annual sales");
+ expect(html).toContain("Average yearly change in reported sales");
  expect(html).not.toContain("How each holding scored");
  expect(html).not.toContain("Annual filings used for growth");
  expect(html).not.toContain("Data and limits");
@@ -105,12 +108,13 @@ it("shows coverage gaps without turning an unavailable measure into a zero score
  expect(html).not.toContain("How each holding scored");
 });
 
-it("navigates all three tabs with wraparound and first/last shortcuts",()=>{
+it("navigates all four tabs with wraparound and first/last shortcuts",()=>{
  expect(snowflakeViewForKey("chart","ArrowRight")).toBe("breakdown");
- expect(snowflakeViewForKey("breakdown","ArrowRight")).toBe("evidence");
+ expect(snowflakeViewForKey("breakdown","ArrowRight")).toBe("low");
+ expect(snowflakeViewForKey("low","ArrowRight")).toBe("evidence");
  expect(snowflakeViewForKey("evidence","ArrowRight")).toBe("chart");
  expect(snowflakeViewForKey("chart","ArrowLeft")).toBe("evidence");
- expect(snowflakeViewForKey("evidence","ArrowLeft")).toBe("breakdown");
+ expect(snowflakeViewForKey("evidence","ArrowLeft")).toBe("low");
  expect(snowflakeViewForKey("chart","End")).toBe("evidence");
  expect(snowflakeViewForKey("evidence","Home")).toBe("chart");
  expect(snowflakeViewForKey("evidence","Tab")).toBeNull();

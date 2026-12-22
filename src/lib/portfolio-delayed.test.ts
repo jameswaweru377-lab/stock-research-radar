@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {canRefreshPortfolioQuotes, holdingQuoteSymbols, selectDelayedMark} from "./portfolio-delayed";
+import {canRefreshPortfolioQuotes, decodePortfolioBusinessGroups, holdingQuoteSymbols, selectDelayedMark} from "./portfolio-delayed";
 
 const before = Date.parse("2026-12-21T14:44:59Z");
 const now = Date.parse("2026-12-21T14:45:30Z");
@@ -21,4 +21,10 @@ describe("delayed portfolio quotes",()=>{
     expect(get("2026-12-21T14:29:59Z")).toBeNull();
     expect(get("2026-12-21T14:30:00Z","IEX")).toBeNull();
   });
+});
+
+it("accepts only requested exact-symbol categories and handles missing older API fields",()=>{
+ expect(decodePortfolioBusinessGroups({NVDA:"tech",FICT:"health",UNKNOWN:"fake",OUTSIDE:"money",constructor:"tech"},"NVDA,FICT,UNKNOWN")).toEqual({NVDA:"tech",FICT:"health"});
+ expect(decodePortfolioBusinessGroups(undefined,"NVDA")).toBeUndefined();
+ expect(decodePortfolioBusinessGroups([], "NVDA")).toBeUndefined();
 });

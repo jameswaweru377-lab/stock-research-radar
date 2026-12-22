@@ -1,4 +1,4 @@
-import {maxValueFilingPeers,relativePeScore,type SnowflakeEvidence,type SnowflakeReason,type ValuePeerChecks} from "./portfolio-snowflake";
+import {cheaperPeers,maxValueFilingPeers,minFilingValuePeers,relativePeScore,type SnowflakeEvidence,type SnowflakeReason,type ValuePeerChecks} from "./portfolio-snowflake";
 import {getSecAnnualValueEvidence} from "./sec/service";
 import {collectBoundedEvidence} from "./studio/fundamental-batch";
 import {getValueCorporateActions,type AlpacaCorporateActionResult} from "./market/alpaca-corporate-actions";
@@ -68,17 +68,17 @@ export async function enrichSnowflakeValue(evidence:SnowflakeEvidence,load=getSe
    matched.add(row.issuer);
    return [{pe,symbol:row.symbol,latestEnd:f.latestEnd,sourceUrl:f.sourceUrl,adjustment:f.adjustment}];
   });
-  const score=relativePeScore(focal.close/fact.eps,accepted.map(p=>p.pe));
+  const score=relativePeScore(focal.close/fact.eps,accepted.map(p=>p.pe),minFilingValuePeers);
   if(score===null){
-   if(accepted.length<3)valuePeerChecks[symbol]=checks;
-   note(symbol,accepted.length<3?"value-filing-peers-insufficient":"pe-incompatible");continue;
+   if(accepted.length<minFilingValuePeers)valuePeerChecks[symbol]=checks;
+   note(symbol,accepted.length<minFilingValuePeers?"value-filing-peers-insufficient":"pe-incompatible");continue;
   }
   if(Object.hasOwn(reasons,symbol)){
    const rest={...reasons[symbol]};delete rest.value;
    if(Object.keys(rest).length)reasons[symbol]=rest;else delete reasons[symbol];
   }
   issuers[symbol]={...issuers[symbol],value:score};
-  valueFilings[symbol]={latestEnd:fact.latestEnd,sourceUrl:fact.sourceUrl,adjustment:fact.adjustment,peers:accepted.map(({pe:_,...p})=>{void _;return p;})};
+  valueFilings[symbol]={latestEnd:fact.latestEnd,sourceUrl:fact.sourceUrl,adjustment:fact.adjustment,moreExpensiveThan:cheaperPeers(focal.close/fact.eps,accepted.map(p=>p.pe)),peers:accepted.map(({pe:_,...p})=>{void _;return p;})};
  }
  return {...evidence,issuers,valueFilings,reasons,...(Object.keys(valuePeerChecks).length?{valuePeerChecks}:{})};
 }

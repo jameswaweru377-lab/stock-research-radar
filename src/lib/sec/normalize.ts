@@ -2,7 +2,8 @@ import { bankFacts, isBankFactId } from "./bank-facts";
 import type { SecCompanyFactsPayload, SecCompanyTickersPayload, SecFinancialFact, SecFiling, SecSubmissionPayload, SecTickerRecord } from "./types";
 
 const SEC_FORMS = new Set(["10-K", "10-K/A", "10-Q", "10-Q/A", "20-F", "20-F/A", "40-F", "40-F/A"]);
-type MetricDefinition = { label: string; tags: readonly string[]; kind: "duration" | "instant"; unit?: string; nonnegative?: boolean };
+/** `fallbackTags` fill only the periods that none of `tags` reports, so two names for one figure never conflict. */
+type MetricDefinition = { label: string; tags: readonly string[]; fallbackTags?: readonly string[]; kind: "duration" | "instant"; unit?: string; nonnegative?: boolean };
 const METRICS: Record<string, MetricDefinition> = {
   revenue: { label: "Revenue", tags: ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet"], kind: "duration" },
   grossProfit: { label: "Gross profit", tags: ["GrossProfit"], kind: "duration" },
@@ -15,7 +16,8 @@ const METRICS: Record<string, MetricDefinition> = {
   stockholdersEquity: { label: "Stockholders equity", tags: ["StockholdersEquity"], kind: "instant" },
   cashAndEquivalents: { label: "Cash and cash equivalents", tags: ["CashAndCashEquivalentsAtCarryingValue"], kind: "instant" },
   operatingCashFlow: { label: "Operating cash flow", tags: ["NetCashProvidedByUsedInOperatingActivities"], kind: "duration" },
-  capitalExpenditures: { label: "Capital expenditures", tags: ["PaymentsToAcquirePropertyPlantAndEquipment"], kind: "duration" },
+  // NVIDIA, Amazon and others file capital spending as "productive assets" instead.
+  capitalExpenditures: { label: "Capital expenditures", tags: ["PaymentsToAcquirePropertyPlantAndEquipment"], fallbackTags: ["PaymentsToAcquireProductiveAssets"], kind: "duration" },
   debt: { label: "Reported debt and lease obligations", tags: ["DebtAndFinanceLeaseObligations", "DebtAndCapitalLeaseObligations"], kind: "instant" },
   debtCurrent: { label: "Current debt", tags: ["DebtAndFinanceLeaseObligationsCurrent", "DebtCurrent", "DebtAndCapitalLeaseObligationsCurrent", "LongTermDebtAndFinanceLeaseObligationsCurrent", "LongTermDebtCurrent"], kind: "instant" },
   debtNoncurrent: { label: "Noncurrent debt", tags: ["DebtAndFinanceLeaseObligationsNoncurrent", "DebtNoncurrent", "DebtAndCapitalLeaseObligationsNoncurrent", "LongTermDebtAndFinanceLeaseObligationsNoncurrent", "LongTermDebtNoncurrent"], kind: "instant" },
@@ -106,8 +108,10 @@ export function extractFinancialFactHistory(payload: SecCompanyFactsPayload, lim
     if (only && !only.has(metric)) continue;
     const byPeriod = new Map<string, { fact: SecFinancialFact; conflict: boolean }>();
     const newestComparable = new Map<string, { fact: SecFinancialFact; conflict: boolean }>();
+    const primaryPeriods = new Set<string>();
     for (const [taxonomy, tags] of Object.entries(payload.facts ?? {})) {
-      for (const tag of config.tags) {
+      for (const tag of [...config.tags, ...(config.fallbackTags ?? [])]) {
+        const fallback = !config.tags.includes(tag);
         const fact = tags[tag];
         if (!fact?.units) continue;
         for (const [unit, observations] of Object.entries(fact.units)) {
@@ -135,6 +139,8 @@ export function extractFinancialFactHistory(payload: SecCompanyFactsPayload, lim
             // preserve the specific tag until the assessment can reconcile a matching family.
             const componentTag = ["debt", "debtCurrent", "debtNoncurrent", "shortTermBorrowings", "sharesOutstanding"].includes(metric) ? tag : "";
             const comparableKey = [start ?? "instant", candidate.end, unit, componentTag].join("|");
+            if (fallback && primaryPeriods.has(comparableKey)) continue;
+            if (!fallback) primaryPeriods.add(comparableKey);
             const key = comparableKey + "|" + candidate.form.replace(/\/A$/, "");
             const newest = newestComparable.get(comparableKey);
             if (!newest || candidate.filed > newest.fact.filed) newestComparable.set(comparableKey, {fact:candidate,conflict:false});

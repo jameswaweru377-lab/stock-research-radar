@@ -11,7 +11,7 @@ import { FairValueEstimate } from "./fair-value-estimate";
 import { LunaStockNotes } from "./luna-stock-notes";
 import { InsiderActivity } from "./insider-activity";
 import { IndexComparison } from "./index-comparison";
-import { useSymbolResearch,displayPrice,signedValue,movement,symbolIdentity,symbolFacts,SymbolFacts,periodReturn,periodSeries,compactNumber,UpcomingEarnings } from "./symbol-research";
+import { useSymbolResearch,displayPrice,signedValue,movement,symbolIdentity,symbolFacts,SymbolFacts,periodReturn,periodSeries,withLivePoint,compactNumber,UpcomingEarnings } from "./symbol-research";
 import {useExtendedHours} from "./use-extended-hours";
 import {useLiveIntraday} from "./use-live-intraday";
 import {MoverInstrument} from "./mover-reference-workspace";
@@ -38,15 +38,20 @@ import type { SnapshotSymbolRow } from "../lib/market/listing-snapshot";
 import type { MarketListing } from "../lib/market/listing-browser";
 import { CompanyNewsTab } from "./company-news-tab";
 import type { SecFinancialFact } from "../lib/sec/types";
+import { standaloneQuarters } from "../lib/sec/recent-quarters";
 
 export const overviewRanges:readonly [ChartRange,string][]=[["1D","1 day"],["5D","5 days"],["1M","1 month"],["3M","3 months"],["6M","6 months"],["YTD","This year"],["1Y","1 year"],["5Y","5 years"],["All","All"]];
 type History=Record<string,SecFinancialFact[]>;
 export function financialSeries(history:History,quarterly:boolean){
  const duration=(f:SecFinancialFact)=>f.start?(Date.parse(f.end)-Date.parse(f.start))/86400000:-1;
- const values=new Map<string,{date:string;revenue?:number;netIncome?:number}>();
- for(const metric of ["revenue","netIncome"] as const)for(const f of history[metric]??[]){
-  if(f.unit!=="USD"||!Number.isFinite(f.value)||!(quarterly?duration(f)>=70&&duration(f)<=110:f.fiscalPeriod==="FY"&&duration(f)>=330&&duration(f)<=380))continue;
-  const row=values.get(f.end)??{date:f.end};if(row[metric]===undefined)row[metric]=f.value;values.set(f.end,row);
+ const values=new Map<string,{date:string;revenue?:number;netIncome?:number;derived?:boolean}>();
+ for(const metric of ["revenue","netIncome"] as const){
+  // Quarters include each fourth quarter, which companies report only inside the full year.
+  if(quarterly){for(const q of standaloneQuarters(history,metric)){const row=values.get(q.end)??{date:q.end};row[metric]=q.value;if(q.derived)row.derived=true;values.set(q.end,row);}continue;}
+  for(const f of history[metric]??[]){
+   if(f.unit!=="USD"||!Number.isFinite(f.value)||!(f.fiscalPeriod==="FY"&&duration(f)>=330&&duration(f)<=380))continue;
+   const row=values.get(f.end)??{date:f.end};if(row[metric]===undefined)row[metric]=f.value;values.set(f.end,row);
+  }
  }
  // Five fiscal years, or the last six standalone quarters.
  return [...values.values()].sort((a,b)=>a.date.localeCompare(b.date)).slice(quarterly?-6:-5);
@@ -59,7 +64,7 @@ export function seasonalSeries(bars:ChartBar[]){
 function FinancialBars({history}:{history:History}){
  const [quarterly,setQuarterly]=useState(false),rows=financialSeries(history,quarterly),max=Math.max(1,...rows.flatMap(r=>[Math.abs(r.revenue??0),Math.abs(r.netIncome??0)]));
  return <section id="financials" className="radar-overview-section"><div className="radar-overview-section-title"><h2>Financials</h2><div role="group" aria-label="Reporting frequency"><button aria-pressed={!quarterly} onClick={()=>setQuarterly(false)}>Annual</button><button aria-pressed={quarterly} onClick={()=>setQuarterly(true)}>Quarterly</button></div></div>
- {rows.length?<><div className="radar-financial-bars">{rows.map(row=><div key={row.date}><small>{row.date}</small>{(["revenue","netIncome"] as const).map(key=>row[key]===undefined?null:<div key={key} className="radar-financial-row"><span>{key==="netIncome"?"Net income":"Revenue"}</span><div className="radar-financial-track"><i data-metric={key} data-move={movement(row[key])} style={{width:Math.abs(row[key]!)/max*100+"%"}}/></div><strong>{compactNumber(row[key]!)} USD</strong></div>)}</div>)}</div><p className="muted">Reported SEC EDGAR periods. Negative income is labelled as a loss; no estimates.</p></>:<p className="muted">No comparable reported periods.</p>}</section>;
+ {rows.length?<><div className="radar-financial-bars">{rows.map(row=><div key={row.date}><small>{row.date}</small>{(["revenue","netIncome"] as const).map(key=>row[key]===undefined?null:<div key={key} className="radar-financial-row"><span>{key==="netIncome"?"Net income":"Revenue"}</span><div className="radar-financial-track"><i data-metric={key} data-move={movement(row[key])} style={{width:Math.abs(row[key]!)/max*100+"%"}}/></div><strong>{compactNumber(row[key]!)} USD</strong></div>)}</div>)}</div><p className="muted">Reported SEC EDGAR periods. Negative income is labelled as a loss; no estimates.{quarterly&&rows.some(r=>r.derived)&&" A fourth quarter is the full year less its first three quarters."}</p></>:<p className="muted">No comparable reported periods.</p>}</section>;
 }
 function Seasonals({bars}:{bars:ChartBar[]}){
  const series=seasonalSeries(bars),values=series.flatMap(s=>s.points.map(p=>p.change)),min=Math.min(0,...values),max=Math.max(1,...values),h=200,y=(v:number)=>h-16-(v-min)/(max-min)*(h-32);
@@ -92,15 +97,17 @@ export function SymbolOverview({symbol,initialQuote,listing,peerData,quality,ini
  const renderChart=(dayMove:OverviewDayMove|null)=>{
   const oneDay=range==="1D",plottedSession=live?.date??(intraday?.symbol===symbol?intraday.session:null);
   const reference=oneDay&&dayMove?.session===plottedSession?dayMove:null;
-  const performance=(r:ChartRange)=>r==="1D"?dayMove?.percent??null:periodReturn(daily,r);
+  // Longer periods end at the same price as the headline and the 1-day return.
+  const points=withLivePoint(daily,dayMove),performance=(r:ChartRange)=>r==="1D"?dayMove?.percent??null:periodReturn(points,r);
   const source=oneDay?(live?live.source:(intraday?.source??"Price history")+(extended?.bars.length?" · extended hours (15-min delayed)":"")):research?.source;
-  const caption=oneDay?(dayMove
-   ?dayMove.description+(plottedSession&&dayMove.session!==plottedSession?" Chart bars are from "+plottedSession+".":"")
+  const caption=oneDay?dayMove?.description:undefined;
+  const referenceWarning=oneDay?(dayMove
+   ?plottedSession&&dayMove.session!==plottedSession?"Chart bars are from "+plottedSession+".":undefined
    :"1-day return unavailable: no comparable trade and previous close."):undefined;
   return <section className="radar-overview-price-card">
-   <OverviewAreaChart symbol={symbol} bars={series} extendedHours={oneDay} source={source}
+   <OverviewAreaChart symbol={symbol} bars={oneDay?series:periodSeries(points,range)} extendedHours={oneDay} source={source}
     previousClose={reference?.previousClose} previousCloseDate={reference?.previousCloseAsOf}
-    referenceLabel={reference?.referenceLabel} referenceCaption={caption}
+    referenceLabel={reference?.referenceLabel} referenceCaption={caption} referenceWarning={referenceWarning}
     change={oneDay?(reference?.percent??null):performance(range)} splits={splitReading.splits} today={splitReading.today}
     fullHref={"/chart/"+encodeURIComponent(symbol)}
     loading={oneDay?!live&&Boolean(session)&&(intraday?.symbol!==symbol||intraday?.session!==session):!research?.historyLoaded}/>
@@ -118,7 +125,7 @@ export function SymbolOverview({symbol,initialQuote,listing,peerData,quality,ini
  <div className="stock-lower-main">
  <StockTabCard key={symbol+":"+(initialTab??"compare")} initialTab={initialTab} tabs={[
  {key:"compare",label:"Compare",show:true,node:<><PeerSummaryCard own={quote?.changePercent} peers={peerData?.peers.map(p=>p.session?.change)??[]} basis={peerData?peerBasisLabel(peerData):""}/><IndexComparison symbol={symbol} session={research?.historyLoaded?research.session:null} bars={daily}/><SymbolPeers data={peerData}/></>},
- {key:"stats",label:"Key stats",show:completedDaily.length>0||!!reading?.trend||!!facts.length||daily.length>=20,node:<><YearRangeCard bars={daily} price={live&&livePrice!==null?livePrice:quote?.price??null}/>{(completedDaily.length>0||reading?.trend)&&<section id="technicals" className="radar-overview-section"><h2>Trend and indicators</h2><dl className="radar-trend-rows">{reading?.trend&&<><div title={factProvenance(reading.trend.ma50)}><dt>50-day</dt><dd>{formatTrend(reading.trend.ma50,50)}</dd></div><div title={factProvenance(reading.trend.ma200)}><dt>200-day</dt><dd>{formatTrend(reading.trend.ma200,200)}</dd></div></>}</dl><div style={{overflowX:"auto"}}><table><thead><tr><th>Indicator</th><th>Value</th><th>Interpretation</th></tr></thead><tbody>{indicators.map(i=><tr key={i.name}><td>{i.name}</td><td>{i.value===null?"Unavailable":i.value.toFixed(2)+(i.unit==="%"?"%":i.unit==="USD"?" USD":"")}</td><td>{i.interpretation}</td></tr>)}</tbody></table></div><p className="muted">{research?.source??"Price history"} · completed daily bars through {completedDaily.at(-1)?.timestamp.slice(0,10)??"unavailable"}.</p><p className="muted">Completed days only. Describes the past.</p></section>}{!!facts.length&&<section className="radar-overview-section" id="key-stats"><h2>Key stats</h2><SymbolFacts facts={facts}/><p className="muted">SEC reported periods; estimated market cap and P/E use the completed SIP price. Reported per-share figures are not independently split-adjusted.</p></section>}</>},
+ {key:"stats",label:"Key stats",show:completedDaily.length>0||!!reading?.trend||!!facts.length||daily.length>=20,node:<><YearRangeCard bars={daily} price={live&&livePrice!==null?livePrice:quote?.price??null}/>{(completedDaily.length>0||reading?.trend)&&<section id="technicals" className="radar-overview-section"><h2>Trend and indicators{completedDaily.length>0&&<> at the {new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short",timeZone:"UTC"}).format(new Date(completedDaily.at(-1)!.timestamp))} close</>}</h2><dl className="radar-trend-rows">{reading?.trend&&<><div title={factProvenance(reading.trend.ma50)}><dt>50-day</dt><dd>{formatTrend(reading.trend.ma50,50)}</dd></div><div title={factProvenance(reading.trend.ma200)}><dt>200-day</dt><dd>{formatTrend(reading.trend.ma200,200)}</dd></div></>}</dl><div style={{overflowX:"auto"}}><table><thead><tr><th>Indicator</th><th>Value</th><th>Against that close</th></tr></thead><tbody>{indicators.map(i=><tr key={i.name}><td>{i.name}</td><td>{i.value===null?"Unavailable":i.value.toFixed(2)+(i.unit==="%"?"%":i.unit==="USD"?" USD":"")}</td><td>{i.interpretation}</td></tr>)}</tbody></table></div><p className="muted">{research?.source??"Price history"} · completed daily bars through {completedDaily.at(-1)?.timestamp.slice(0,10)??"unavailable"}.</p><p className="muted">Completed days only. Describes the past.</p></section>}{!!facts.length&&<section className="radar-overview-section" id="key-stats"><h2>Key stats</h2><SymbolFacts facts={facts}/><p className="muted">SEC reported periods; estimated market cap and P/E use the completed SIP price. Reported per-share figures are not independently split-adjusted.</p></section>}</>},
  {key:"financials",label:"Financials",show:initialTab==="financials"||financial||!!research?.sec||!!research?.secLoaded,node:<>{!research?.sec&&!research?.secLoaded
  ? <p className="muted" role="status">Loading financials…</p>
  : <BusinessFundamentalsCard history={research?.sec?.history??null} retrievedAt={research?.sec?.retrievedAt??null}/>}{research?.sec&&<LifecyclePhaseCard history={research.sec.history} sic={research.sec.identity?.sic??null} entityType={research.sec.identity?.entityType??null} symbol={symbol} name={name} price={quote?.price??null} priceDate={quote?.date??null} trail={research.sec.lifecycleHistory??[]}/>}{financial&&<details className="radar-overview-section"><summary>More growth and profitability measures</summary><GrowthCard rows={financialSeries(research!.sec!.history,false)}/></details>}{research?.sec&&research.sec.identity?.entityType==="operating"&&!research.sec.identity.sic.startsWith("6")&&<FairValueEstimate history={research.sec.history} close={quote??null} asOf={quote?.date??research.sec.retrievedAt.slice(0,10)}/>}{financial&&<FinancialBars history={research!.sec!.history}/>}</>},

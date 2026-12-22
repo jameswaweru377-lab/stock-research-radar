@@ -103,7 +103,8 @@ describe("backfill-only gap fillers keep the as-of rule", () => {
   it("capital spending filed as productive assets scores like property and equipment", () => {
     const f = base(); const g = usd(f)["us-gaap"];
     g.PaymentsToAcquireProductiveAssets = g.PaymentsToAcquirePropertyPlantAndEquipment; delete g.PaymentsToAcquirePropertyPlantAndEquipment;
-    expect(run(f).companies[0].score).toBeNull(); // control: the live reader cannot score this
+    // The live reader now reads "productive assets" too, so it scores this without the patch.
+    expect(run(f).companies[0]).toEqual(baseline);
     expect(scoreOf(f)).toEqual(baseline);
   });
   it("derives total liabilities from the same filing, and a later filing cannot leak in", () => {

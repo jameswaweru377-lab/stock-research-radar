@@ -63,7 +63,7 @@ describe("SEC issuer-identity cache upgrade",()=>{
  const env={SEC_USER_AGENT:"Radar test@example.com"};
  const meta={session,generatedAt:"2026-12-18T22:00:00Z"} as SnapshotMeta;
  const makeListing=(i:number,close:number):SnapshotSymbolRow=>({symbol:"T"+i,cik:String(i+1).padStart(10,"0"),name:"Synthetic "+i,exchange:"Nasdaq",industry:{sic:"3572",description:"Fixture"},session:{date:session,close,change:0,volume:100,relativeVolume:null}});
- const publicRows=[makeListing(0,10),makeListing(1,20),makeListing(2,30),makeListing(3,40)];
+ const publicRows=[makeListing(0,10),makeListing(1,20),makeListing(2,30),makeListing(3,40),makeListing(4,50),makeListing(6,60)];
  const portfolio=[
   {account:"Demo",label:"T0",shares:"1",valueCents:700},
   {account:"Demo",label:"Unverified example instrument",shares:"1",valueCents:300},
@@ -101,7 +101,7 @@ describe("SEC issuer-identity cache upgrade",()=>{
   expect(fetcher.mock.calls.length).toBe(requestCount);
  });
  it("repairs a snapshot marked current whose rows lack valid IDs instead of trusting metadata",async()=>{
-  const {b}=await fixture("7"),fetcher=vi.fn(okFetch);
+  const {b}=await fixture("9"),fetcher=vi.fn(okFetch);
   expect(await refreshFundamentals(env,b,now,fetcher,async()=>{})).toMatchObject({companies:1200});
   expect((await readFundamentals(b))?.byTicker.T0.cik).toBe("0000000001");
  });

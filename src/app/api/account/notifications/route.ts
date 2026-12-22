@@ -32,11 +32,15 @@ async function handle(request:Request,write:boolean){
    const result=await call(query,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({read_at:new Date().toISOString()})});
    return result.ok?json({ok:true}):json({error:"Unavailable"},503);
   }
-  const raw=new URL(request.url).searchParams.get("page")??"0";
+  const params=new URL(request.url).searchParams;
+  const raw=params.get("page")??"0",view=params.get("view")??"unread";
+  if(view!=="unread"&&view!=="older")return json({error:"Invalid inbox view"},400);
   if(!/^\d{1,4}$/.test(raw))return json({error:"Invalid page"},400);
   const countQuery=new URLSearchParams(query);countQuery.set("read_at","is.null");countQuery.set("select","id");
   query.set("select","id,kind,symbol,title,body,url,created_at,read_at,delivered_push_at,delivered_telegram_at,telegram_status,push_status,data");
-  query.set("order","created_at.desc,id.desc");query.set("limit","25");query.set("offset",String(Number(raw)*25));
+  // Filter before paging: old read messages must never displace unread alerts.
+  query.set("read_at",view==="older"?"gt."+new Date(Date.now()-86_400_000).toISOString():"is.null");
+  query.set("order",view==="older"?"read_at.desc,id.desc":"created_at.desc,id.desc");query.set("limit","25");query.set("offset",String(Number(raw)*25));
   const [rows,count]=await Promise.all([call(query),call(countQuery,{method:"HEAD",headers:{Prefer:"count=exact",Range:"0-0"}})]);
   const unread=count.headers.get("content-range")?.split("/").at(-1);
   if(!rows.ok||!count.ok||!unread||!/^\d+$/.test(unread))return json({error:"Unavailable"},503);

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { getAlpacaSnapshots, normalizeAlpacaSnapshots, parseMarketSymbols, readAlpacaSnapshots } from "./alpaca";
+import { getAlpacaSnapshots, normalizeAlpacaSnapshots, parseMarketSymbols, readAlpacaSnapshots, iexQuoteFarFromTrading } from "./alpaca";
 
 describe("Alpaca IEX snapshot normalization", () => {
   it("uses the latest trade and preserves its source timestamp", () => {
@@ -354,3 +354,20 @@ it("forces a provider read for the health probe and invalidates cached snapshots
   expect(fetcher).toHaveBeenCalledTimes(3);
  }finally{vi.useRealTimers();vi.unstubAllEnvs();vi.unstubAllGlobals();}
 });
+
+describe("IEX quotes far from trading", () => {
+  const quote = (bid: number, ask: number) => ({ asOf: "2026-12-22T15:50:00Z", session: "regular" as const, status: "current" as const, bid, ask, bidSize: 100, askSize: 100,
+    sizeUnit: "shares" as const, spread: ask - bid, spreadPercent: (ask - bid) / ((ask + bid) / 2) * 100 });
+  const minute = (low: number, high: number) => ({ asOf: "2026-12-22T15:49:00Z", session: "regular" as const, status: "current" as const, open: low, high, low, close: high, volume: 100, vwap: null, tradeCount: 1 });
+  it("drops a one-exchange book that is far wider than trading", () => {
+    expect(iexQuoteFarFromTrading(quote(290, 322.21), 306.94, minute(306.8, 306.95))).toBe(true); // JPM, 10.5%
+    expect(iexQuoteFarFromTrading(quote(245.01, 252), 244.98, minute(244.8, 245.2))).toBe(true); // trade below the bid
+    expect(iexQuoteFarFromTrading(quote(226.63, 237.29), 226.8, null)).toBe(true); // nothing to compare with
+  });
+  it("keeps normal and genuinely wide quotes", () => {
+    expect(iexQuoteFarFromTrading(quote(136.2, 136.22), 136.21, minute(136.07, 136.19))).toBe(false);
+    expect(iexQuoteFarFromTrading(quote(135.7, 136.3), 136.2, minute(136.0, 136.2))).toBe(false); // 0.44%
+    expect(iexQuoteFarFromTrading(quote(3.0, 3.06), 3.03, minute(2.98, 3.05))).toBe(false); // small cap, 2% but within its range
+  });
+});
+

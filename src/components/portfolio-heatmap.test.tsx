@@ -82,3 +82,38 @@ it("labels a held-over flat reading by EAT trading time and does not use it for 
   expect(since).not.toContain("Last quote");
   expect(since).toContain('aria-label="FICT, Demo A, Demo B: Unavailable"');
 });
+
+it.each(["market","since-purchase"] as const)("groups both %s modes by business, combines exact tickers and keeps unidentified holdings",mode=>{
+ selected.mode=mode;
+ const grouped={day:"2026-12-18",rows:parseRows("Demo A,NVDA,1,10,0\nDemo B,NVDA,2,20,0\nDemo A,FICT,1,10,0\nDemo B,Unverified example,1,5,+30")};
+ const html=renderToStaticMarkup(<PortfolioHeatmap snapshot={grouped} delayed={{...delayed,key:"FICT,NVDA",recognized:["NVDA","FICT"],businessGroups:{FICT:"health"},marks:{
+  NVDA:{price:12,asOf:"2026-12-21T15:04:00Z",dayChangeBps:200},
+  FICT:{price:8,asOf:"2026-12-21T15:04:00Z",dayChangeBps:-300}
+ }}}/>);
+ expect(html).toContain('data-sector="tech"');
+ expect(html).toContain('data-sector="health"');
+ expect(html).toContain('data-sector="rest"');
+ expect(html.match(/aria-label="NVDA, Demo A, Demo B:/g)).toHaveLength(1);
+ expect(html).toContain('aria-label="Unverified example, Demo B: Unavailable"');
+ expect(html).toContain("equal-weight average");
+});
+
+it.each(["market","since-purchase"] as const)("keeps %s mode descriptions off the main heatmap while preserving its information disclosure",mode=>{
+ selected.mode=mode;
+ const html=renderToStaticMarkup(<PortfolioHeatmap snapshot={snapshot} delayed={delayed}/>);
+ const info=html.match(/<details\b[^>]*>[\s\S]*?<\/details>/)?.[0];
+ expect(info).toContain('aria-label="About heatmap prices and changes"');
+ expect(info).not.toMatch(/<details\b[^>]*\bopen(?:=|\s|>)/);
+ if(mode==="market"){
+   expect(info).toContain("Alpaca delayed SIP");
+   expect(info).toContain('dateTime="2026-12-21"');
+ }
+ const visible=html.replace(info!, "");
+ expect(visible).not.toContain("Bigger tiles show bigger moves");
+ expect(visible).not.toContain("Regular session · 15 minutes behind");
+ expect(visible).not.toContain("Estimated using delayed market quotes");
+ expect(visible).not.toContain("Grey: flat, unavailable or older session");
+ expect(visible).not.toContain("Read the moves by holding");
+ expect(visible.match(/role="listitem"/g)).toHaveLength(3);
+ expect(visible).toContain("Business groups and holdings coverage");
+});

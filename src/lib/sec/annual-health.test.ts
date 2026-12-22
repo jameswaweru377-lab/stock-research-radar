@@ -61,3 +61,8 @@ it("reads a foreign filer's annual report, in its own currency or under IFRS, bu
  // Other forms, such as a half-year 6-K, are not annual reports.
  expect(run(ifrs,{...sub,filings:{recent:{...recent,form:["6-K"]}}})).toBeNull();
 });
+it("adds cash against debt from the same filing only when a long-term debt total is reported",()=>{
+ expect(run(withFacts({CashAndCashEquivalentsAtCarryingValue:point(30),LongTermDebt:point(50),ShortTermBorrowings:point(10)}))?.cashDebt).toBe(50);
+ expect(run(withFacts({CashAndCashEquivalentsAtCarryingValue:point(30),LongTermDebtNoncurrent:point(50)}))).not.toHaveProperty("cashDebt");
+ expect(run(withFacts({CashAndCashEquivalentsAtCarryingValue:point(30),LongTermDebt:point(50,{accn:"0001341439-25-000010"})}))).not.toHaveProperty("cashDebt");
+});

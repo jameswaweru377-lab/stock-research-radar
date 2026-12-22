@@ -16,8 +16,8 @@ export type SavedResultBucket={
 type Background=(work:Promise<unknown>)=>void;
 export type SavedResultStore={bucket?:SavedResultBucket;background?:Background};
 
-// v4: growth averages up to three years (v3 added 20-F and IFRS health); older results are not reused.
-const prefix="research/sec-annual-results/v4/";
+// v5: health adds cash against debt (v4 three-year growth, v3 20-F and IFRS health); older results are not reused.
+const prefix="research/sec-annual-results/v5/";
 const maxBytes=16_384;
 
 function defaultStore():SavedResultStore{
@@ -29,8 +29,9 @@ function defaultStore():SavedResultStore{
  }catch{return {};}
 }
 
-export function savedResultKey(kind:"value"|"filing",cik:string,symbol:string){
- return /^\d{10}$/.test(cik)&&cik!=="0000000000"&&/^[A-Z][A-Z0-9.-]{0,9}$/.test(symbol)?prefix+kind+"/"+cik+"-"+symbol+".json":null;
+// ttm-v2: twelve-month results gained the sales amounts behind growth; older saves lack them.
+export function savedResultKey(kind:"value"|"filing"|"ttm",cik:string,symbol:string){
+ return /^\d{10}$/.test(cik)&&cik!=="0000000000"&&/^[A-Z][A-Z0-9.-]{0,9}$/.test(symbol)?prefix+(kind==="ttm"?"ttm-v2":kind)+"/"+cik+"-"+symbol+".json":null;
 }
 
 /**
@@ -39,7 +40,7 @@ export function savedResultKey(kind:"value"|"filing",cik:string,symbol:string){
  * A computed result is saved in the background, so it is kept even when the caller's deadline has passed.
  * Saved values are re-validated with `valid`; anything else is treated as a miss.
  */
-export async function savedAnnualResult<T>(kind:"value"|"filing",cik:string,symbol:string,day:string,
+export async function savedAnnualResult<T>(kind:"value"|"filing"|"ttm",cik:string,symbol:string,day:string,
  compute:()=>Promise<T|null|undefined>,valid:(value:unknown)=>value is T,store:SavedResultStore=defaultStore()):Promise<T|null>{
  const key=savedResultKey(kind,cik,symbol);
  const {bucket,background}=store;

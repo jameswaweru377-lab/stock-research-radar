@@ -38,4 +38,14 @@ describe("phase yardsticks", () => {
     expect(byId(phaseYardsticks("startup", year, null, history, 10, now)).runway.value).toBeNull();
     expect(byId(phaseYardsticks("startup", burning, null, history, 10, now)).ps.note).toMatch(/rough guide/);
   });
+  it("uses the latest four quarters when they end after the annual report", () => {
+    const q = (start: string, end: string, value: number) => fact("revenue", value, { start, end, filed: end, form: "10-Q", fiscalPeriod: "Q" });
+    const revenue = [fact("revenue", 500), q("2025-01-01", "2025-03-31", 100), q("2025-04-01", "2025-06-30", 120), q("2025-07-01", "2025-09-30", 130),
+      q("2026-01-01", "2026-03-31", 200)];
+    // Fourth quarter 500 - 350 = 150, so the latest four quarters are 120 + 130 + 150 + 200 = 600.
+    const ps = byId(phaseYardsticks("hyper-growth", year, 30, { ...history, revenue }, 10, now, 3)).ps;
+    expect(ps.value).toBeCloseTo(1000 / 600);
+    expect(ps.note).toBe("Market value over revenue for the 4 quarters to 2026-03-31.");
+    expect(byId(phaseYardsticks("hyper-growth", year, 30, { ...history, revenue }, 10, now, 3)).growth.note).toBe("Average yearly growth over the last 3 fiscal years, to 2025-12-31.");
+  });
 });

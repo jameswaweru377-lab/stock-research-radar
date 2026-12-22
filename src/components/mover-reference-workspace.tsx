@@ -155,9 +155,12 @@ export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt,char
  <dl className="stock-facts" aria-label="Selected company movement and risk" data-vs-market={yValue===null?undefined:yValue.toFixed(2)}>
   {fact("Bid and ask",activeBook?money(activeBook.bid)+" × "+money(activeBook.ask):"—",activeBook?.asOf??"Current quote unavailable")}
   {fact("Spread",activeBook?.spread==null?"—":<>{money(activeBook.spread)}{activeBook.spreadPercent!=null&&activeBook.spreadPercent>=2&&<small className="mover-wide-spread" title="The gap between the buy and sell price is large, so you would likely pay or lose a lot just to get in and out.">Wide spread</small>}</>)}
-  {fact("Volume",compact(volume))}
-  {fact("Normal volume",compact(avg),"Average of 30 completed daily bars, if available")}
-  {fact("Against normal",relative===null?"—":relative.toFixed(2)+"×")}
+  {/* Today's IEX count covers one exchange, so on the stock page show the last full session, comparable with the all-exchange average. */}
+  {chart&&current?.feed==="iex"
+   ?fact("Volume, last session",compact(averageBars.at(-1)?.volume),averageBars.length?"All exchanges, "+averageBars.at(-1)!.timestamp.slice(0,10):undefined)
+   :fact("Volume",compact(volume))}
+  {fact("Normal volume",compact(avg),"All exchanges, average of 30 completed daily bars, if available")}
+  {fact("Against normal",relative===null?"—":relative.toFixed(2)+"×","Today so far against a normal day at the same time, all exchanges")}
   {fact("Company size",size)}
   {moverWindows.filter(([n])=>![5,30,60].includes(n)&&windowValues[n]!==undefined).map(([n,label])=>fact("Last "+label,<span data-tone={tone(windowValues[n])}>{percent(windowValues[n])}</span>,windows?.[n]!==undefined?"Mover ranking window":fallbackWindows[n]!==undefined?(risk?.minuteSource??"Closed minute observations")+", "+timestamp(risk?.minuteAsOf):"Same-session minute data unavailable"))}
   {(risk?.flags.C===true||risk?.flags.F===true)&&fact("Warnings",<>{risk.flags.C===true&&"C active "}{risk.flags.F===true&&"F active"}</>,"Only C and F are confirmed warnings")}

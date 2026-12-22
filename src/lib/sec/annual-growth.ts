@@ -1,3 +1,4 @@
+import {cashToDebtScore,reportedDebt} from "../portfolio-snowflake";
 import {normalizeCik} from "./normalize";
 import type {SecCompanyFactsPayload,SecObservation,SecSubmissionPayload} from "./types";
 
@@ -138,7 +139,9 @@ export function annualFilingProfitability(facts:SecCompanyFactsPayload,submissio
 
 export type AnnualFilingHealth={liabilitiesToAssets:number;currentRatio:number;balanceDate:string;filed:string;sourceUrl:string;
  /** Set when total liabilities were not reported and come from total liabilities and equity less total equity. */
- liabilitiesDerived?:boolean};
+ liabilitiesDerived?:boolean;
+ /** Cash-against-debt score from the same filing, when it reports cash and a long-term debt total (US GAAP only). */
+ cashDebt?:number};
 
 /** Balance-sheet totals at the latest verified annual filing's period end, all from that one accession and one currency.
  * US GAAP first, then IFRS for foreign filers. Banks, insurers and filers without a verified industry are withheld. */
@@ -173,7 +176,11 @@ export function annualFilingHealth(facts:SecCompanyFactsPayload,submissions:SecS
    if(total&&equity&&!temporary&&total.val===assets.val){liabilities=total.val-equity.val;derived=true;}
   }
   if(!assets||liabilities===null||!currentAssets||!currentLiabilities||assets.val<=0||liabilities<0||liabilities>assets.val&&derived||currentAssets.val<0||currentLiabilities.val<=0)continue;
+  const value=(tag:string)=>at(tag)?.val??null;
+  const cashDebt=taxonomy==="us-gaap"?cashToDebtScore(value("CashAndCashEquivalentsAtCarryingValue"),reportedDebt({longTermDebt:value("LongTermDebt"),
+   longTermDebtNoncurrent:value("LongTermDebtNoncurrent"),longTermDebtCurrent:value("LongTermDebtCurrent"),shortTermBorrowings:value("ShortTermBorrowings")})):null;
   return {liabilitiesToAssets:liabilities/assets.val,currentRatio:currentAssets.val/currentLiabilities.val,balanceDate:report.end,filed:report.filed,...(derived?{liabilitiesDerived:true}:{}),
+   ...(cashDebt!==null?{cashDebt}:{}),
    sourceUrl:"https://www.sec.gov/Archives/edgar/data/"+String(Number(cik))+"/"+report.accession.replaceAll("-","")+"/"+report.doc};
   }
  }
@@ -199,7 +206,8 @@ function isAnnualFilingProfitability(v:unknown):v is AnnualFilingProfitability{
 }
 function isAnnualFilingHealth(v:unknown):v is AnnualFilingHealth{
  return isRecord(v)&&isNum(v.liabilitiesToAssets)&&v.liabilitiesToAssets>=0&&isNum(v.currentRatio)&&v.currentRatio>=0&&
-  isDay(v.balanceDate)&&isDay(v.filed)&&isSecSource(v.sourceUrl)&&(v.liabilitiesDerived===undefined||v.liabilitiesDerived===true);
+  isDay(v.balanceDate)&&isDay(v.filed)&&isSecSource(v.sourceUrl)&&(v.liabilitiesDerived===undefined||v.liabilitiesDerived===true)&&
+  (v.cashDebt===undefined||isNum(v.cashDebt)&&v.cashDebt>=0&&v.cashDebt<=100);
 }
 /** A result saved before health was added has no health key and is read again from SEC. */
 export function isAnnualFilingEvidence(v:unknown):v is {growth:AnnualFilingGrowth|null;profitability:AnnualFilingProfitability|null;health:AnnualFilingHealth|null}{

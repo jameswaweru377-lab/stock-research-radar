@@ -107,6 +107,13 @@ export function periodSeries(bars:readonly ChartBar[],range:ChartRange):ChartBar
  }
  return [];
 }
+/** Daily closes with today's price added as the latest point, so period returns end at the headline price.
+ * Only when today's previous close is the last daily close; a split or adjustment between them keeps the closes alone. */
+export function withLivePoint(bars:readonly ChartBar[],move:{session:string;previousClose:number;delta:number}|null):readonly ChartBar[]{
+ const last=bars.at(-1),price=move?move.previousClose+move.delta:NaN;
+ if(!move||!last||move.session<=last.timestamp.slice(0,10)||!(price>0)||!(last.close>0)||Math.abs(move.previousClose/last.close-1)>0.005)return bars;
+ return [...bars,{timestamp:move.session+"T00:00:00Z",open:price,high:price,low:price,close:price,volume:0}];
+}
 export function periodReturn(bars:readonly ChartBar[],range:ChartRange):number|null {
  const series=periodSeries(bars,range),first=series[0],last=series.at(-1);
  if(!first||!last||first.close<=0||last.close<=0||!Number.isFinite(first.close)||!Number.isFinite(last.close))return null;

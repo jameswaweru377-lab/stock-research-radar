@@ -4,11 +4,21 @@ import {sharedFetch} from "../lib/shared-fetch";
 import {marketSessionState} from "../lib/studio/market-session";
 import type {MarketMoversResult} from "../lib/market/alpaca-movers";
 
-type ViewState = { result: MarketMoversResult | null; loading: boolean; error: string | null; checkedAt:number };
+type ViewState = { mode: string; result: MarketMoversResult | null; loading: boolean; error: string | null; checkedAt:number };
 
+export function stateForMoverMode(stored:ViewState,mode:string):ViewState {
+ return stored.mode===mode?stored:{mode,result:null,loading:true,error:null,checkedAt:0};
+}
+export function applyMoverReading(previous:ViewState,mode:string,payload:MarketMoversResult,checkedAt:number):ViewState {
+ return payload.status==="unavailable"&&previous.mode===mode&&previous.result?.status==="ok"
+  ?{...previous,loading:false,error:payload.reason??"Market movers temporarily unavailable.",checkedAt}
+  :{mode,result:payload,loading:false,error:payload.status==="unavailable"?payload.reason??"Market movers unavailable.":null,checkedAt};
+}
 /** Maintain the existing session-specific polling and independently retrieved window snapshots. */
 export function useMarketMoversReading(afterHours:boolean,extendedView:boolean,ready:boolean){
-  const [state, setState] = useState<ViewState>({ result: null, loading: true, error: null, checkedAt:0 });
+  const mode=afterHours?"after-hours":extendedView?"extended":"regular";
+  const [stored,setState]=useState<ViewState>({mode,result:null,loading:true,error:null,checkedAt:0});
+  const state=stateForMoverMode(stored,mode);
   const [windows,setWindows]=useState<MarketMoversResult|null>(null);
   const refresh = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -16,13 +26,14 @@ export function useMarketMoversReading(afterHours:boolean,extendedView:boolean,r
       const payload = await response.json() as MarketMoversResult;
       if (!response.ok && payload.status !== "unavailable") throw new Error("Market movers request failed.");
       if (signal?.aborted) return;
-      setState({ result: payload, loading: false, error: null, checkedAt:Date.now() });
+      const checkedAt=Date.now();
+      setState(previous=>applyMoverReading(previous,mode,payload,checkedAt));
     } catch (error) {
       if (signal?.aborted) return;
       const checkedAt=Date.now();
-      setState(previous => ({ ...previous, loading: false, error: error instanceof Error ? error.message : "Market movers could not refresh.", checkedAt }));
+      setState(previous => ({mode,result:previous.mode===mode?previous.result:null,loading:false,error:error instanceof Error ? error.message : "Market movers could not refresh.", checkedAt}));
     }
-  }, [extendedView,afterHours]);
+  }, [extendedView,afterHours,mode]);
 
   useEffect(() => {
     if(!ready)return;
@@ -61,5 +72,6 @@ export function useMarketMoversReading(afterHours:boolean,extendedView:boolean,r
   },[extendedView,windowSlot]);
   const matchingWindows = windows && Boolean(windows.scope)===extendedView && windows.lastUpdated &&
     Math.floor(Date.parse(windows.lastUpdated)/300_000)===windowSlot ? windows : null;
- return {state,result,matchingWindows,refresh};
+ // Manual retry joins the active mode’s request lifecycle instead of starting an untracked request.
+ return {state,result,matchingWindows,refresh:()=>window.dispatchEvent(new Event("radar:refresh-movers"))};
 }
