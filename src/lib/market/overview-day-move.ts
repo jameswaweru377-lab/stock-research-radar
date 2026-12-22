@@ -34,3 +34,12 @@ export function overviewDayMove(quote:SessionQuote|null|undefined,snapshot:Alpac
  return {session:completed.date,delta:completed.change,percent:completed.changePercent,previousClose,previousCloseAsOf,
   referenceLabel:"SIP prior close",description:"1-day return: completed split-adjusted SIP session, "+completed.date+"."};
 }
+
+/** Moves the headline to a newer IEX stream trade (the feed the full chart streams), measured against the
+ * snapshot's own IEX previous close. Null keeps the snapshot: other feeds, older trades or another session. */
+export function streamTradeDayMove(move:OverviewDayMove|null|undefined,trade:{p:number;t:string}|null|undefined,snapshotAt:string|null|undefined){
+ if(!move||!trade||move.referenceLabel!=="IEX prior close"||!Number.isFinite(trade.p)||trade.p<=0)return null;
+ const at=Date.parse(trade.t),seen=Date.parse(snapshotAt??"");
+ if(!Number.isFinite(at)||(Number.isFinite(seen)&&at<=seen)||marketSessionTradingDate(new Date(at))!==move.session)return null;
+ return {...move,price:trade.p,at:trade.t,delta:trade.p-move.previousClose,percent:(trade.p/move.previousClose-1)*100};
+}
