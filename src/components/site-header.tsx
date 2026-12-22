@@ -5,8 +5,10 @@ import { AccountProfile } from "./account-profile";
 import { CurrencySelector } from "./currency";
 import { toggleTheme } from "./theme";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+
+import { validStockSearchSymbol, type StockSearchRow } from "@/lib/market/stock-search";
 
 type IconName = "bell" | "search" | "close" | "sun" | "moon";
 
@@ -50,10 +52,38 @@ export function BrandMark({ size = 30 }: { size?: number }) {
 
 export function SiteHeader({privatePortfolio=false}:{privatePortfolio?:boolean}) {
   const pathname = usePathname();
+  const router = useRouter();
   const searchDialog = useRef<HTMLDialogElement>(null);
   const searchTrigger = useRef<HTMLButtonElement>(null);
   const darkTheme = useSyncExternalStore(subscribeTheme, isDarkTheme, () => true);
   const active = activeNav(pathname);
+  const [query,setQuery]=useState(""),[matches,setMatches]=useState<StockSearchRow[]>([]),[message,setMessage]=useState(""),[loading,setLoading]=useState(false);
+  const request=useRef<AbortController|null>(null);
+  useEffect(()=>()=>request.current?.abort(),[]);
+  function resetResults(){request.current?.abort();setMatches([]);setMessage("");setLoading(false);}
+  async function searchStocks(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    const term=query.trim();
+    if(!term||term.length>80)return;
+    resetResults();
+    const controller=new AbortController();request.current=controller;setLoading(true);
+    try{
+      const response=await fetch("/api/market/stock-search?q="+encodeURIComponent(term),{cache:"no-store",signal:controller.signal});
+      const data=await response.json();
+      if(controller.signal.aborted)return;
+      if(!response.ok||data.status!=="ok"||!Array.isArray(data.results)){
+        setMessage(typeof data.reason==="string"?data.reason:"Stock search unavailable. Try again shortly.");return;
+      }
+      const rows=(data.results as StockSearchRow[]).filter(row=>validStockSearchSymbol(row?.symbol)&&typeof row.name==="string"&&typeof row.exchange==="string");
+      if(validStockSearchSymbol(data.directSymbol)&&rows.some(row=>row.symbol===data.directSymbol)){
+        searchDialog.current?.close();
+        router.push("/stocks/"+encodeURIComponent(data.directSymbol));return;
+      }
+      setMatches(rows);
+      setMessage(rows.length?"Choose the stock you meant.":"No matching stock found in the saved listings. Try another name or ticker.");
+    }catch{if(!controller.signal.aborted)setMessage("Stock search unavailable. Try again shortly.");}
+    finally{if(!controller.signal.aborted)setLoading(false);}
+  }
 
   function openSearch(){searchDialog.current?.showModal();searchDialog.current?.querySelector("input")?.focus();}
   useEffect(()=>{
@@ -71,13 +101,15 @@ export function SiteHeader({privatePortfolio=false}:{privatePortfolio?:boolean})
         <div className="d-tools">
           <CurrencySelector segmented/>
           <button ref={searchTrigger} type="button" className="radar-icon-button" aria-label="Search stocks" title="Search stocks (Ctrl K)" onClick={openSearch}><RadarIcon name="search" /></button>
-          <dialog ref={searchDialog} aria-label="Search stocks" onClose={() => searchTrigger.current?.focus()} className="d-search">
+          <dialog ref={searchDialog} aria-label="Search stocks" onClose={() => {resetResults();setQuery("");searchTrigger.current?.focus();}} className="d-search">
             <div className="d-between"><h2 className="d-h2">Find a stock</h2><button type="button" className="radar-icon-button" aria-label="Close search" onClick={() => searchDialog.current?.close()}><RadarIcon name="close" /></button></div>
-            <form action="/screener" role="search" onSubmit={() => searchDialog.current?.close()}>
+            <form role="search" onSubmit={searchStocks}>
               <label htmlFor="global-search" className="sr-only">Find a symbol or company</label>
-              <input id="global-search" name="q" type="search" placeholder="Company or ticker" maxLength={80} required />
-              <button className="d-btn" type="submit">Search</button>
+              <input id="global-search" name="q" type="search" placeholder="Company or ticker" maxLength={80} required autoComplete="off" value={query} onChange={event=>{resetResults();setQuery(event.target.value);}} />
+              <button className="d-btn" type="submit" disabled={loading||!query.trim()}>{loading?"Searching…":"Search"}</button>
             </form>
+            <p className="d-note d-search-status" role="status">{loading?"Searching saved listings…":message||"Open a matching stock by company name or ticker."}</p>
+            {matches.length>0&&<ul className="d-stock-search-results" aria-label="Matching stocks">{matches.map(row=><li key={row.symbol}><Link href={"/stocks/"+encodeURIComponent(row.symbol)} prefetch={false} onClick={()=>searchDialog.current?.close()}><span><strong>{row.symbol}</strong><small>{row.name}</small></span><span>{row.exchange} ↗</span></Link></li>)}</ul>}
           </dialog>
           <Link href="/notifications" className="radar-icon-button" aria-label="Notifications" title="Notifications" aria-current={pathname === "/notifications" ? "page" : undefined}>
             <RadarIcon name="bell" /><NotificationBadge />

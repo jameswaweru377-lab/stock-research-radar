@@ -180,6 +180,10 @@ describe("every symbol link and reviewed chart exception",()=>{
     "/stocks/",
     "/stocks/"
   ],
+  "src/components/site-header.tsx": [
+    "/stocks/",
+    "/stocks/"
+  ],
   "src/components/site-shell.tsx": [
     "/chart/"
   ],
