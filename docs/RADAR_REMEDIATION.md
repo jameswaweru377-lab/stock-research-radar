@@ -53,3 +53,22 @@ A valid 60-minute plus VWAP experiment needs a separate preregistration, a singl
 Daily bars alone no longer qualify a journal for model fills. Replay requires corroborating 09:30 IEX split-adjusted minute price, positive volume, prior receipt before that open, exact session and verified overlap. The previous day and the opening minute have independent receipt times. The existing daily invocation can retrieve one batch for the newest unresolved session and one older date to repair a gap. No additional interval polling. This supersedes the original Phase 2 daily-only limitation for future v2 observations. It does not recover pre-launch, late-received or legacy execution evidence. No broker execution is implied. Incomplete evidence withholds affected symbols and the total, even if the observed daily count reaches 25.
 
 The owner-route fixture in opening.test.ts checks one SPY observation for 25 orders, zero completed days, a failed provider and a launch exactly at the opening boundary. paper-journal.test.ts adds mismatched prices, an opening a minute late, replay, a missed decision and two fully evidenced sessions at $249,625 after one 15 bps purchase.
+
+### Verification and release notes
+
+No automatic rollout. Review all stacked changes together. Merging to main deploys. No opt-in setting has been applied. Sidecar v3 uses raw same-session turnover. V2 readers retain the original basis. The historical research CLI now refuses an incomplete evidence package. Any scheduled use needs the preserved input and a reviewed publication plan first. Current quotes use the indicated feed, observation time and immediately prior session. The displayed maximum ages during regular hours are three minutes for IEX and eighteen for delayed SIP. These freshness limits do not affect rankings. Pagination exhaustion blocks a Lab report. The daily journal never treats new evidence as a correction to a frozen legacy observation.
+
+| Change | GitHub implementation | Focused checks |
+|---|---|---|
+| Entry notional, aggregates | ebe0bde50c9fb61fad7f0cc3f4f7f153b528771e | npx vitest run entry-notional strategy-portfolio |
+| Dated Lab, matched long | 78fb724f22d3c86d1ebc33b96f9bab35e2bf4146 | npx vitest run dated-folds cross-stock-history |
+| Archive, poll and signal fidelity | 5bb758c414f81244d93e8bc3d146334da6f23d0b and a3e646dd24d95644ed5004cb2d2fdbb0c4762e51 | npx vitest run paper-journal forward-test forward-signals forward-movers |
+| Companies and Rising | 03f0a58affccc8c3c872c5fb807a0105f5a9faa2 | python -m pytest quant -q and npx vitest run radar-coverage momentum ranked |
+| Historical exit and issuer adapter | 565d3acdc585c711f738bf5e2cd1a06487f5f4cd | node scripts/radar-asof.check.mjs and the momentum self-test |
+| SIP coverage and replay | 5f8673f3350d7ad3093c5646f89e9f73439dbbd3 | npx vitest run chart-map radar-price-chart |
+| Why Moving | 5cc256c41ee7b33b0e9e1b025d37152ab5872857 | npx vitest run why-moving why-view why-bottom-line |
+| Opening ledger | 36cfb4aecf474e7f8ce877c199105fe403f53a0b | npx vitest run paper-journal forward-test |
+| Turnover and Today | local 3fe53199669d9c885616b5cb0dafbd30c438ce35 | test_ewom_capture.py, test_rank_evidence.py, api/momentum/today/route.test.ts |
+| Provider truncation and date guards | local 79d7897d60a5af53a79f524009847d0cc14aebfa | npx vitest run dated-folds cross-stock-history |
+
+The local Cloudflare R2 emulator rejected duplicate create and stale ETag writes and allowed a matching ETag update. Native storage, licensed history coverage, independent corporate action completeness, pre-existing publication clocks and actual executions remain unverified. Calendar support is bounded. Earlier dates in legacy Python diagnostic paths have only weekday handling. No survivorship-free claim is supported.
