@@ -27,3 +27,17 @@ it("reports unusable windows and does not roll past missing portfolio marks",()=
  expect(r.metrics[0].lastExitAt).toBeNull();
  expect(r.metrics[0].matchedBuyHoldAveragePct).toBeNull();
 });
+it("refuses unknown cutoffs and ignores forming bar perturbations for every horizon",()=>{
+ const data={AAA:a,BBB:a,CCC:a},opts={source:"Alpaca IEX",adjustment:"split"};
+ for(const asOf of ["","bad","2026-04-14","2026-04-14T12:30:00"]){
+  expect(runCrossStockWalkForward(data,{...opts,asOf}).status).toBe("insufficient-data");
+ }
+ const options={...opts,asOf:"2026-04-14T19:59:59Z"};
+ const perturbed=a.map(b=>b.timestamp.slice(0,10)>="2026-04-14"?{...b,open:990,high:990,low:990,close:990}:b);
+ const baseline=runCrossStockWalkForward(data,options);
+ expect(runCrossStockWalkForward({...data,AAA:perturbed},options)).toEqual(baseline);
+ expect([...new Set(baseline.metrics.map(m=>m.horizon))]).toEqual([5,15,30]);
+ for(const bad of [[...a].reverse(),[a[1],...a]]){
+  expect(runCrossStockWalkForward({...data,BBB:bad},options).status).toBe("insufficient-data");
+ }
+});

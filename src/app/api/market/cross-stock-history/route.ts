@@ -45,7 +45,8 @@ export async function POST(request:Request){
    requests++;
   }while(pageToken&&requests<(years===10?10:4));
   for(const symbol of providerSymbols){const unique=new Map<string,ChartBar>();for(const bar of barsBySymbol[symbol]){const old=unique.get(bar.timestamp);if(old&&JSON.stringify(old)!==JSON.stringify(bar))return unavailable("Conflicting daily bars.");unique.set(bar.timestamp,bar);}barsBySymbol[symbol]=[...unique.values()].sort((a,b)=>a.timestamp.localeCompare(b.timestamp));}
-  const bounded=Boolean(pageToken);
+  if(pageToken)return unavailable("Provider response truncated. Reduce the symbol set for a complete comparison.");
+  const bounded=false;
   const marketProxy=barsBySymbol.SPY;
   if(!symbols.includes("SPY"))delete barsBySymbol.SPY;
   return Response.json({status:"ok",source:"Alpaca IEX",timeframe:"1Day",adjustment:"split",symbols,barsBySymbol,marketProxy,asOf,bounded,pagesFetched:requests,historyYears:years},{headers});

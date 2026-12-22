@@ -22,7 +22,9 @@ export function researchSessions(first:string,last:string){
 }
 const clock=new Intl.DateTimeFormat("en-GB",{timeZone:"America/New_York",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 export function completedSessionCutoff(asOf:string){
- const instant=new Date(asOf),day=marketSessionDate(instant);
+ const instant=new Date(asOf);
+ if(!Number.isFinite(+instant)||!/(Z|[+-]\d\d:\d\d)$/.test(asOf))return null;
+ const day=marketSessionDate(instant);
  if(!day||day<"2020-01-01"||day>"2028-12-31")return null;
  const before=clock.format(instant)<(early.has(day)?"13:00":"16:00");
  return new Date(Date.parse(day)-(before?86400000:0)).toISOString().slice(0,10);

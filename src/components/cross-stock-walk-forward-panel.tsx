@@ -35,10 +35,10 @@ export function CrossStockWalkForwardPanel({symbols:start=DEFAULT_SYMBOLS}:{symb
    const response=await fetch("/api/market/cross-stock-history",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbols})});
    const payload=await response.json();
    if(!response.ok||payload.status!=="ok")throw new Error(typeof payload.reason==="string"?payload.reason:"Historical market data could not be loaded.");
+   if(payload.bounded)throw new Error("Partial provider history. Reduce the symbol set.");
    if(!payload.asOf||payload.source!=="Alpaca IEX"||payload.adjustment!=="split")throw new Error("Unverified daily feed or retrieval date.");
    const next=runCrossStockWalkForward(payload.barsBySymbol,{asOf:payload.asOf,source:payload.source,adjustment:payload.adjustment,marketProxy:payload.marketProxy,portfolio:{...portfolio,sectors}});
    setReport(next);setAsOf(typeof payload.asOf==="string"?payload.asOf:null);
-   if(payload.bounded)setError("The provider pagination limit was reached. Some symbols may have incomplete five-year histories. Repeat with a smaller ticker set for complete coverage.");
   }catch(e){setError(e instanceof Error?e.message:"Cross-stock validation failed.");}
   finally{setLoading(false);}
  }
