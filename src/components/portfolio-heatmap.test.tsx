@@ -97,3 +97,23 @@ it.each(["market","since-purchase"] as const)("groups both %s modes by business,
  expect(html).toContain('aria-label="Unverified example, Demo B: Unavailable"');
  expect(html).toContain("equal-weight average");
 });
+
+it.each(["market","since-purchase"] as const)("keeps %s mode descriptions off the main heatmap while preserving its information disclosure",mode=>{
+ selected.mode=mode;
+ const html=renderToStaticMarkup(<PortfolioHeatmap snapshot={snapshot} delayed={delayed}/>);
+ const info=html.match(/<details\b[^>]*>[\s\S]*?<\/details>/)?.[0];
+ expect(info).toContain('aria-label="About heatmap prices and changes"');
+ expect(info).not.toMatch(/<details\b[^>]*\bopen(?:=|\s|>)/);
+ if(mode==="market"){
+   expect(info).toContain("Alpaca delayed SIP");
+   expect(info).toContain('dateTime="2026-12-21"');
+ }
+ const visible=html.replace(info!, "");
+ expect(visible).not.toContain("Bigger tiles show bigger moves");
+ expect(visible).not.toContain("Regular session · 15 minutes behind");
+ expect(visible).not.toContain("Estimated using delayed market quotes");
+ expect(visible).not.toContain("Grey: flat, unavailable or older session");
+ expect(visible).not.toContain("Read the moves by holding");
+ expect(visible.match(/role="listitem"/g)).toHaveLength(3);
+ expect(visible).toContain("Business groups and holdings coverage");
+});
