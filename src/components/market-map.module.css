@@ -43,3 +43,12 @@
 @container (max-width:135px) { .sectorName { display:none; } .sectorShort { display:inline; } .sectorStat small { display:none; } .sectorHeader { padding:0 3px; } }
 @container (max-width:80px) { .sectorStat { display:none; } }
 @media(max-width:700px) { .sector { left:var(--mx); top:var(--my); width:var(--mw); height:var(--mh); } }
+
+.heading { position:relative; display:flex; align-items:center; gap:7px; }
+.heading h2 { margin:0; }
+.info { display:inline-flex; flex:0 0 auto; }
+.infoButton { display:grid; place-items:center; width:22px; height:22px; border-radius:50%; border:1px solid var(--line,#768292); color:var(--sub,var(--ink)); background:transparent; font-size:14px; font-weight:700; line-height:1; cursor:pointer; padding:0; }
+.infoButton:hover, .infoButton[aria-expanded="true"] { color:var(--ink); border-color:currentColor; }
+.infoButton:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+.infoPanel { position:absolute; z-index:5; left:0; top:100%; width:min(28rem,calc(100vw - 3rem)); max-width:calc(100vw - 3rem); padding:12px; border:1px solid var(--line,#768292); border-radius:10px; background:var(--panel,var(--bg)); color:var(--ink); font-size:13px; font-weight:400; line-height:1.5; box-sizing:border-box; box-shadow:0 8px 24px #0004; }
+.infoPanel[hidden] { display:none; }
