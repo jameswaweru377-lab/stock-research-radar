@@ -265,7 +265,7 @@ export function lowScoreReason(axis:CompanyAxis,score:number,inputs:ScoreInputs|
   const g=inputs.growth,years=g.years+" year"+(g.years===1?"":"s"),pace=(g.percent<0?"a fall of about ":"growth of about ")+whole(g.percent)+"% a year";
   const text=g.from!==undefined&&g.to!==undefined
    ?"Sales were "+usd(g.to)+" in "+when+", "+(g.to<g.from?"down":"up")+" from "+usd(g.from)+" "+years+" earlier: "+pace+"."
-   :"Sales "+(g.percent<0?"fell":"grew")+" about "+whole(g.percent)+"% a year over the "+years+" to "+when+".";
+   :"Sales "+(g.percent<0?"fell":"grew")+" about "+whole(g.percent)+"% a year over "+years+", measured up to "+when+".";
   return text+(score<=0?" A fall of 25% a year or more scores 0.":" Flat sales score 50.");
  }
  if(axis==="profitability"&&inputs?.profitability){
@@ -276,7 +276,7 @@ export function lowScoreReason(axis:CompanyAxis,score:number,inputs:ScoreInputs|
  }
  if(axis==="health"&&inputs?.health){
   const h=inputs.health;
-  let text="Its liabilities are "+whole(h.liabilitiesToAssets*100)+"% of its assets, and its current assets cover its short-term bills "+(Math.round(h.currentRatio*10)/10)+" times";
+  let text="Its liabilities are "+whole(h.liabilitiesToAssets*100)+"% of its assets, and its current assets cover its short-term bills "+h.currentRatio.toFixed(1)+" times";
   if(h.cashDebt!==undefined)text+=", while its cash covers "+whole(h.cashDebt)+"% of its borrowings";
   return text+"."+(h.liabilitiesToAssets>=.8?" Liabilities at 80% of assets or more score 0 on that part.":"");
  }
