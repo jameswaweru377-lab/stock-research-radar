@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import {useId,useState} from "react";
+import {useId,useMemo,useState} from "react";
 import {CompanyLogo} from "./company-logo";
 import {WatchlistButton} from "./watchlist-button";
 import styles from "./cheap-stocks.module.css";
-import {cheapNote,type CheapFile} from "../lib/market/cheap-stocks";
+import {cheapNote,type CheapFile,type CheapRow} from "../lib/market/cheap-stocks";
 
 const day=(iso:string)=>new Date(iso+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
 const pct=(n:number|null)=>n==null||!Number.isFinite(n)?"—":(n>0?"+":n<0?"−":"")+Math.abs(n).toFixed(1)+"%";
@@ -18,13 +18,30 @@ export function cheapStockPage<T>(rows:readonly T[],requestedIndex:number){
  return {index,pageCount,start,end,rows:rows.slice(start,end)};
 }
 
+type SortKey="price"|"change1d"|"fromLow"|"fromHigh";
+type CheapSort={key:SortKey;dir:"asc"|"desc"};
+/** Sort the full saved snapshot without mutating it; missing values always go last. */
+export function sortCheapStockRows(rows:readonly CheapRow[],sort:CheapSort|null){
+ if(!sort)return rows;
+ const value=(row:CheapRow)=>{const v=row[sort.key];return typeof v==="number"&&Number.isFinite(v)?v:null;};
+ return [...rows].sort((a,b)=>{
+  const x=value(a),y=value(b);
+  if(x===null)return y===null?0:1;
+  if(y===null)return -1;
+  return (x-y)*(sort.dir==="asc"?1:-1);
+ });
+}
+
 function CheapStocksTable({file}:{file:CheapFile}){
  const [index,setIndex]=useState(0);
  const tableId=useId();
- const page=cheapStockPage(file.rows,index);
+ const [sort,setSort]=useState<CheapSort|null>(null);
+ const sorted=useMemo(()=>sortCheapStockRows(file.rows,sort),[file.rows,sort]);
+ const page=cheapStockPage(sorted,index);
+ const header=(key:SortKey,label:string,pinned=false,title?:string)=><th scope="col" data-align={pinned?undefined:"right"} className={pinned?styles.pinned:undefined} title={title} aria-sort={sort?.key===key?(sort.dir==="asc"?"ascending":"descending"):"none"}><button type="button" className={styles.sort} onClick={()=>{setSort(previous=>({key,dir:previous?.key===key&&previous.dir==="desc"?"asc":"desc"}));setIndex(0);}}>{label}</button></th>;
  return <>
   <div id={tableId} className={`d-scroll ${styles.scroll}`} tabIndex={0} role="region" aria-label="Stocks $5 and under table"><table className={`d-table ${styles.table}`}>
-   <thead><tr><th scope="col">Stock</th><th scope="col" data-align="right">Last close</th><th scope="col" data-align="right">Last day</th><th scope="col" data-align="right" title="How far the last close is above the lowest price of the past year">Above 1-year low</th><th scope="col"><span className="sr-only">Watchlist</span></th><th scope="col" className={styles.pinned}>Below 1-year high</th></tr></thead>
+   <thead><tr><th scope="col">Stock</th>{header("price","Last close")}{header("change1d","Last day")}{header("fromLow","Above 1-year low",false,"How far the last close is above the lowest price of the past year")}<th scope="col"><span className="sr-only">Watchlist</span></th>{header("fromHigh","Below 1-year high",true)}</tr></thead>
    <tbody>{page.rows.map(r=><tr key={r.symbol}>
     <th scope="row"><div className={styles.identity}><Link className="d-name" href={"/stocks/"+encodeURIComponent(r.symbol)} prefetch={false}><CompanyLogo symbol={r.symbol} size={30}/><b>{r.symbol}</b></Link>{r.nearLow&&<span className={styles.badge}>Near its 1-year low</span>}</div></th>
     <td data-align="right">${r.price.toFixed(2)}</td>

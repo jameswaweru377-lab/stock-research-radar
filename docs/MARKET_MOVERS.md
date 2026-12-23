@@ -13,3 +13,7 @@ API: /api/market-movers
 - The owner-only API uses configured server-only Alpaca credentials. If screener access is restricted, report unavailable. Do not purchase subscriptions or relabel a single-exchange scan as consolidated.
 - Name/classification and split checks for the returned securities are best-effort, bounded enrichment. Failure never erases the verified ranking. Momentum Radar uses the first ten verified common-stock gainers, and raw IEX signal inputs require verified common-stock classification and corporate actions. Missing or invalid data generates WAIT. The provider's ranking itself is split-adjusted.
 - Ranking is descriptive, not an investment recommendation. Free full-market real-time quotes/candles are not implied by screener access; live paper inputs remain IEX.
+
+## Stocks $5 and under
+
+The table shows up to 200 matches from its existing completed-session snapshot. The default is nearest to the one-year low first; click Last close, Last day, Above 1-year low or Below 1-year high to sort the full snapshot before pagination. A second click reverses the signed numeric order; missing values stay last. No data-provider refresh or eligibility change is made by sorting.

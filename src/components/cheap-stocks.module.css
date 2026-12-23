@@ -94,3 +94,22 @@
     white-space: normal;
   }
 }
+
+.sort {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .25em;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.sort::after { content: "↕"; opacity: .65; }
+th[aria-sort="ascending"] .sort::after { content: "↑"; opacity: 1; }
+th[aria-sort="descending"] .sort::after { content: "↓"; opacity: 1; }
+.sort:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
