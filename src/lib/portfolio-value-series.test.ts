@@ -49,7 +49,8 @@ describe("private portfolio visit chart",()=>{
   expect(values(advancePortfolioValueSeries(first,portfolioValueObservation(changed,{FICT:a},stamp("14:47"))))).toEqual([1000]);
   const next=portfolioValueObservation(rows,{FICT:{...a,asOf:"2026-12-22T14:30:00Z"}},Date.parse("2026-12-22T14:47:00Z"));
   expect(advancePortfolioValueSeries(first,next)).toEqual([next]);
-  expect(portfolioValueObservation(rows,{FICT:a},stamp("15:00"))).toBeNull();
+  // A quiet stock's last trade of the session still counts, however long ago it traded.
+  expect(portfolioValueObservation(rows,{FICT:a},stamp("15:00"))?.values).toEqual({'["Demo A","FICT",1]':1000});
   expect(portfolioValueObservation(rows,{},stamp("14:46"))).toBeNull();
   expect(portfolioValueObservation(rows,{FICT:{...a,asOf:"2026-12-21T20:59:00Z"}},stamp("21:15"))).toBeNull();
   expect(advancePortfolioValueSeries(first,null)).toEqual([]);

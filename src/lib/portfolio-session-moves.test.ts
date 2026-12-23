@@ -13,7 +13,8 @@ describe("verified daily move retention",()=>{
     const sessionMoves = retainPortfolioSessionMoves(undefined,key,{FICT:first},at(current));
     const next = retainPortfolioSessionMoves(sessionMoves,key,{},at(later));
     expect(next?.moves.FICT).toEqual({dayChangeBps:25,asOf:first.asOf});
-    expect(isCurrentPortfolioMark(first,at(later))).toBe(false);
+    expect(isCurrentPortfolioMark(first,at(later))).toBe(true);
+    expect(isCurrentPortfolioMark(first,at("2026-12-21T21:30:00Z"))).toBe(false);
     const reading={key,now:at(later),marks:{},sessionMoves:next,completed};
     expect(portfolioMarketDay(reading)?.kind).toBe("completed");
     expect(portfolioMarketDay(reading,{includeRetained:true})).toEqual({

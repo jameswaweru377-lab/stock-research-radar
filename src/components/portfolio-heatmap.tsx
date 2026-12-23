@@ -12,6 +12,7 @@ import {sectorBody} from "@/lib/market/market-map-reading";
 import {heatTone} from "@/lib/market/heat-tone";
 import {groupPortfolioHeatmap,portfolioHeatmapWeights} from "@/lib/portfolio-visuals";
 import {estimateMarketGain} from "@/lib/portfolio-holdings-market";
+import {holdingRowMarketQuote} from "@/lib/portfolio-row-quotes";
 import type {Snapshot} from "@/lib/personal-holdings";
 
 const percent = new Intl.NumberFormat("en-US",{style:"percent", signDisplay:"exceptZero", maximumFractionDigits:2});
@@ -25,7 +26,8 @@ export function PortfolioHeatmap({snapshot,delayed}: {snapshot:Snapshot;delayed:
   const marketMoveFor=(label:string)=>market?holdingMarketMove(marketDay,label):undefined;
   const slots=portfolioHeatmapWeights(snapshot.rows,market?marketDay?.changes??{}:undefined,
     market?undefined:parts=>{
-      const gain=estimateMarketGain(parts,delayed.marks,delayed.now,delayed.completed);
+      const gain=estimateMarketGain(parts,delayed.marks,delayed.now,delayed.completed,
+        row=>holdingRowMarketQuote(row,delayed.marks,delayed.now,delayed.rowQuotes,delayed.completed));
       const bps=gain?Math.round(gain.rate*10_000):null;
       return bps!==null&&Number.isSafeInteger(bps)?bps:undefined;
     });

@@ -13,7 +13,7 @@ const snapshot={day:"2026-12-18",rows:parseRows("Demo A,FICT,1,12,+20\nDemo B,FI
 const delayed:PortfolioDelayedReading={
   key:"FICT,OTHER",now:Date.parse("2026-12-21T15:20:00Z"),phase:"ok",recognized:["FICT","OTHER"],
   marks:{FICT:{price:10,asOf:"2026-12-21T15:04:00Z",dayChangeBps:-200},
-    OTHER:{price:5,asOf:"2026-12-21T14:54:00Z",dayChangeBps:250}},
+    OTHER:{price:5,asOf:"2026-12-18T20:54:00Z",dayChangeBps:250}},
 };
 beforeEach(()=>{selected.mode=undefined;});
 

@@ -3,7 +3,7 @@ import {holdingMarketQuote} from "./portfolio-holdings-market";
 import type {Holding} from "./personal-holdings";
 
 type Marks=Readonly<Record<string,DelayedPortfolioMark>>;
-type RowMark=Pick<DelayedPortfolioMark,"price"|"asOf">;
+type RowMark=Pick<DelayedPortfolioMark,"price"|"asOf"|"previousClose">;
 export type PortfolioRowQuotes={key:string;session:string;marks:Readonly<Record<string,RowMark>>};
 
 function positionKey(row:Holding){
@@ -41,19 +41,29 @@ export function retainPortfolioRowQuotes(
   for(const symbol of symbols.split(",")){
     const mark=tracked.has(symbol)&&Object.hasOwn(marks,symbol)?marks[symbol]:undefined;
     if(!mark||!isCurrentPortfolioMark(mark,now))continue;
-    if(!next[symbol]||Date.parse(mark.asOf)>=Date.parse(next[symbol].asOf))next[symbol]={price:mark.price,asOf:mark.asOf};
+    if(!next[symbol]||Date.parse(mark.asOf)>=Date.parse(next[symbol].asOf))next[symbol]={price:mark.price,asOf:mark.asOf,...(mark.previousClose?{previousClose:mark.previousClose}:{})};
   }
   return Object.keys(next).length ? {key,session,marks:next} : undefined;
 }
 
+/** A holding keeps its last verified price until a newer one arrives, so a quote gap never drops it from a total. */
 export function holdingRowMarketQuote(row:Holding,marks:Marks,now:number,cache:PortfolioRowQuotes|undefined,completed?:PortfolioCompletedChange){
   const current=holdingMarketQuote(row,marks,now,completed);
   const identity=positionKey(row);
-  const last=identity&&cache&&cache.session===activeDelayedSession(now)&&cache.key.split("\n").includes(identity)
+  const shares=Number(row.shares);
+  const session=activeDelayedSession(now);
+  const last=identity&&cache&&cache.session===session&&cache.key.split("\n").includes(identity)
     &&Object.hasOwn(cache.marks,row.label)?cache.marks[row.label]:undefined;
   if(last&&Date.parse(last.asOf)<=now-15*portfolioQuoteRefreshMs&&(!current||Date.parse(last.asOf)>Date.parse(current.mark.asOf))){
-    const valueCents=Number(row.shares)*last.price*100;
-    if(Number.isSafeInteger(Math.round(valueCents)))return {mark:last,valueCents,retained:true};
+    const valueCents=shares*last.price*100;
+    if(Number.isSafeInteger(Math.round(valueCents)))return {mark:last,shares,valueCents,retained:true};
   }
-  return current ? {...current,retained:false} : null;
+  if(current)return {...current,retained:false};
+  // Not traded yet this session: hold the previous close, without a previous close of its own, so it adds no move to Today.
+  const closed=session&&identity&&completed?.closes&&completed.session<session&&Object.hasOwn(completed.closes,row.label)?completed.closes[row.label]:undefined;
+  if(!closed||!Number.isFinite(closed.close)||closed.close<=0)return null;
+  const valueCents=shares*closed.close*100;
+  return Number.isSafeInteger(Math.round(valueCents))
+    ? {mark:{price:closed.close,asOf:completed!.session} as RowMark,shares,valueCents,retained:true,heldClose:completed!.session}
+    : null;
 }

@@ -114,7 +114,7 @@ it("puts saved data tools under their own heading after the dated entry",()=>{
  }
 });
 
-it("keeps the last quote in the row with no inline timestamp or change to fresh coverage",()=>{
+it("keeps the last quote in the row and counts it in the total, with no inline timestamp",()=>{
  market.live=true;
  market.retain=true;
  try {
@@ -126,7 +126,7 @@ it("keeps the last quote in the row with no inline timestamp or change to fresh 
   expect(row).toContain("-99.28%");
   expect(row).toContain("Last verified delayed quote at 17:31 EAT");
   expect(row).not.toMatch(/>Last quote|>Previous close|<time/);
-  expect(html).toContain("1 of 2 positions priced");
+  expect(html).toContain("2 of 2 positions priced");
   expect(html).toContain("1 of 2 positions compared");
   expect(row).not.toContain('aria-label="Current value unavailable"');
  } finally {

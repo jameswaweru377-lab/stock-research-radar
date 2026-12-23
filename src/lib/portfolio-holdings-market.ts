@@ -21,16 +21,21 @@ export function holdingMarketQuote(row: Holding, marks: Marks, now: number, comp
     : null;
 }
 
+type HoldingQuote = NonNullable<ReturnType<typeof holdingMarketQuote>> & {heldClose?: string};
+/** Pass `quote` to value each row the way its table row is valued (for example with retained prices). */
+type QuoteFor = (row: Holding) => HoldingQuote | null;
+
 export function estimateMarketGain(
   rows: readonly Holding[], marks: Marks, now: number, completed?: PortfolioCompletedChange,
+  quote: QuoteFor = row => holdingMarketQuote(row, marks, now, completed),
 ) {
   let bought = 0, current = 0, compared = 0;
   for (const row of rows) {
-    const quote = holdingMarketQuote(row, marks, now, completed);
+    const quoted = quote(row);
     const basis = estimateStartingCents(row);
-    if (!quote || basis === null || basis <= 0) continue;
+    if (!quoted || basis === null || basis <= 0) continue;
     bought += basis;
-    current += quote.valueCents;
+    current += quoted.valueCents;
     compared++;
   }
   const cents = current - bought;
@@ -40,18 +45,19 @@ export function estimateMarketGain(
 
 export function summarizeHoldingMarket(
   rows: readonly Holding[], marks: Readonly<Record<string, DelayedPortfolioMark>>, now: number, completed?: PortfolioCompletedChange,
+  quoteFor: QuoteFor = row => holdingMarketQuote(row, marks, now, completed),
 ) {
   let market = 0, prior = 0, change = 0, priced = 0, compared = 0;
   let oldest = Infinity, asOf: string | null = null, closeSession: string | null = null;
   for (const row of rows) {
-    const quote = holdingMarketQuote(row, marks, now, completed);
+    const quote = quoteFor(row);
     if (!quote) continue;
     const {mark, shares, valueCents} = quote;
     const current = valueCents / 100;
     market += current;
     priced++;
     if ("closeSession" in quote && quote.closeSession) closeSession = quote.closeSession;
-    else {
+    else if (!quote.heldClose) {
       const timestamp = Date.parse(mark.asOf);
       if (timestamp < oldest) { oldest = timestamp; asOf = mark.asOf; }
     }
