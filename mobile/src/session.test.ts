@@ -102,3 +102,8 @@ it("does not bring a session back when a refresh finishes after sign-out", async
   await Promise.all([waiting, out]);
   expect(saved).toBeNull();
 });
+it("treats a Google account Supabase turns away as refused, not offline", async () => {
+  saved = null;
+  fetcher.mockResolvedValueOnce(Response.json({error_code: "signup_disabled"}, {status: 422}));
+  await expect(make().signIn("other-account")).rejects.toBeInstanceOf(SignedOut);
+});

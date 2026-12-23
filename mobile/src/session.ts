@@ -24,7 +24,8 @@ export function createSession({store, fetch: fetcher, now, url, key}: {store: St
   async function exchange(grant: string, body: object) {
     const started = visit, reply = await post("token?grant_type=" + grant, body);
     if (started !== visit) throw new SignedOut();
-    if ([400, 401, 403].includes(reply.status)) {
+    // A turned-away Google account can come back as other 4xx codes. A saved session is dropped only on a clear refusal.
+    if ([400, 401, 403].includes(reply.status) || (grant === "id_token" && reply.status >= 400 && reply.status < 500 && ![408, 429].includes(reply.status))) {
       access = null;
       await store.clear();
       throw new SignedOut();
