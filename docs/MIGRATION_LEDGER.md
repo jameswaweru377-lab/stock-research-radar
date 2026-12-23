@@ -42,6 +42,7 @@ The dedicated Stock Research Radar Supabase project's migration history was reco
 | 0028_luna_review_history.sql | 20261218061941 | Recorded; history RPC verified |
 | 0029_news_usage.sql | 20261220193548 | Recorded; atomic aggregate counters, read/write token denial, RLS and rollback smoke test verified |
 | 0030_watchlist_category.sql | 20261223080738 | Recorded; normal default, category CHECK, authenticated column update and owner RLS verified |
+| 0031_holdings_snapshots.sql | 2026-12-23, about 13:16 UTC | Applied by hand in the Supabase SQL editor, so it has no recorded migration version; RLS, owner policies, column-limited update, and anon and service-role denial verified |
 
 The app's production authentication redirect was confirmed to target the dedicated project before applying 0024–0028 in order. The migration history and catalog checks confirmed all five applications. The inbox and private configuration/settings tables have row-level security enabled; all six new public RPCs rejected missing authorization. No old migration was rerun, and no existing owner data or credentials were changed. One attempt at 0027 rolled back because two migration timestamps matched; its later recorded retry succeeded.
 
