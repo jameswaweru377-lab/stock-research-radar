@@ -1,0 +1,16 @@
+node_modules/
+.expo/
+dist/
+expo-env.d.ts
+/android/
+/ios/
+*.jks
+*.keystore
+*.apk
+*.aab
+*.p8
+*.p12
+*.key
+*.pem
+google-services.json
+.env*
