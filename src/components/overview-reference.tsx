@@ -5,8 +5,6 @@ import { useRouter } from "next/navigation";
 import { MoverSides } from "./market-movers";
 import { useWatchlist, useWatchlistStatus } from "../lib/use-watchlist";
 import { sessionDateLabel, watchlistState } from "../lib/research-workflow";
-import { dueResearchNotes } from "../lib/watch-research-notes";
-import { useResearchNotes } from "./watch-research-notes";
 import { useSessionQuoteReading } from "./use-session-quotes";
 import { useDisplayQuoteReading } from "./use-display-quotes";
 import { watchLeaders } from "../lib/watch-move-coverage";
@@ -208,17 +206,13 @@ function StrongDown({ rows, windows, snapshot, sessions, now }: { rows: StrongBu
   </section>;
 }
 
-function Attention({ snapshot, now }: { snapshot: StudioSnapshot | null; now:Date }) {
-  const {notes}=useResearchNotes(), symbols=useWatchlist();
-  const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Africa/Nairobi",year:"numeric",month:"2-digit",day:"2-digit"}).format(now);
-  const due=dueResearchNotes(notes,symbols,today);
+function Attention({ snapshot }: { snapshot: StudioSnapshot | null }) {
   const { company, others } = pickAttention(snapshot?.companies ?? []);
   return <section className="d-block" data-kind={company ? businessKind(company.symbol, company.sector) : undefined} data-soft aria-labelledby="home-attention">
     <h2 id="home-attention" className="d-h2">Needs a look</h2>
-    {due.length>0&&<p><Link className="d-link" href={"/watchlist?research="+encodeURIComponent(due[0].symbol)+"#research-notes"}>{due.length===1?"Review your note for "+due[0].symbol:due.length+" saved research notes are due"}</Link></p>}
     {company ? <><Link className="d-name" href={"/stocks/" + encodeURIComponent(company.symbol)}><CompanyLogo symbol={company.symbol} size={40}/><span><b>{shortCompanyName(company.name)}</b><small>{company.status === "under-review" ? "Under review" : "Not enough evidence yet"}</small></span></Link>
       <p>{company.cautions[0] ?? company.reasons[0] ?? "Check the company’s latest evidence."}</p>
-      {others > 0 && <p className="d-note">{others} more {others === 1 ? "company is" : "companies are"} under review. <Link className="d-link" href="/reports">See the latest report</Link></p>}</> : due.length===0 ? <p>{snapshot?"Nothing needs checking right now.":"Research checks not available yet."}</p> : null}
+      {others > 0 && <p className="d-note">{others} more {others === 1 ? "company is" : "companies are"} under review. <Link className="d-link" href="/reports">See the latest report</Link></p>}</> : <p>{snapshot?"Nothing needs checking right now.":"Research checks not available yet."}</p>}
   </section>;
 }
 
@@ -233,7 +227,7 @@ export function OverviewReference({ snapshot, benchmarkClose, breadth, risingMem
     <div className={styles.calendarAndRising}><ComingUp now={now} items={comingUp} complete={comingUpComplete}/><RisingSessionCard members={risingMembers} rankedSession={risingRankedSession} now={now}/></div>
     <div className={styles.two}>
       <section className="d-block" data-kind="tech" data-soft><TopStoryBody fallback={<p>No company headline right now. <Link className="d-link" href="/developments">See latest news</Link></p>}/></section>
-      <Attention snapshot={snapshot} now={now}/>
+      <Attention snapshot={snapshot}/>
     </div>
   </div>;
 }

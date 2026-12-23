@@ -11,7 +11,6 @@ import type { SessionQuote } from "../lib/market/session-quote";
 import { CompanyLogo } from "./company-logo";
 import { useCurrency } from "./currency";
 import { groupWatchMoves, watchCoverageNote, watchMoveWithClose, watchMoveWindow, type MoveQuote } from "@/lib/watch-move-coverage";
-import { WatchResearchNotes } from "./watch-research-notes";
 import { GroupedWatchHeat } from "./watch-heat";
 import { useCloses } from "./use-closes";
 import { useDisplayQuoteReading } from "./use-display-quotes";
@@ -53,7 +52,7 @@ function Spread({ symbols, group }: { symbols: string[]; group: (symbol: string)
   </section>;
 }
 
-export function WatchlistPanel({ stocks, researchSymbol }: { stocks: StockSummary[]; researchSymbol?:string }) {
+export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
   const { format } = useCurrency();
   const symbols = useWatchlist(), status = useWatchlistStatus();
   const { quotes, checkedAt } = useSessionQuoteReading(symbols, undefined, true), closes = useCloses(symbols), tags = useWhyScan(symbols, symbols);
@@ -88,7 +87,6 @@ export function WatchlistPanel({ stocks, researchSymbol }: { stocks: StockSummar
       </header>
       <GroupedWatchHeat stocks={heatStocks}/>
     </div>
-    <WatchResearchNotes key={researchSymbol??"notes"} symbols={symbols} initialSymbol={researchSymbol}/>
     <div className="watch-lower"><Alerts alerts={alerts} quotes={quotes} names={symbol => { const full = name(symbol); return full ? shortCompanyName(full) : symbol; }}/><Spread symbols={symbols} group={group}/></div>
   </div>;
 }
