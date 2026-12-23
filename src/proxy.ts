@@ -8,6 +8,17 @@ export function bearerJob(request:Pick<NextRequest,"method"|"headers"|"nextUrl">
   const job=bearerJobs[request.nextUrl.pathname];
   return Boolean(job&&request.method===job.method&&(!job.query||request.nextUrl.searchParams.get(job.query)==="1")&&/^Bearer [a-f0-9]{64}$/.test(request.headers.get("authorization")??""));
 }
+/** The Android app signs in with a bearer token. It is checked once here, then forwarded as an ordinary same-origin
+ * signed-in request so the routes need no second path. It never falls back to a cookie and never sets one. */
+async function appRequest(request:NextRequest,token:string){
+  if(!await ownerFor(token))return NextResponse.json({error:"Sign in to continue."},{status:401});
+  const headers=new Headers(request.headers);
+  headers.set("cookie",accessCookie+"="+token);
+  headers.set("origin",request.nextUrl.origin);
+  headers.delete("sec-fetch-site");
+  headers.delete("authorization");
+  return NextResponse.next({request:{headers}});
+}
 export async function proxy(request: NextRequest) {
   const path=request.nextUrl.pathname;
   if (!privateEnabled()) {
@@ -21,7 +32,9 @@ export async function proxy(request: NextRequest) {
   const api=path.startsWith("/api/");
   const accountApi=path==="/api/account";
   const denied=()=>noCache(clearSessionCookies(api?NextResponse.json({error:"Sign in to continue."},{status:401}):NextResponse.redirect(new URL("/login",request.url))));
+  const bearer=api?/^bearer(?:\s+(.*))?$/i.exec(request.headers.get("authorization")??""):null;
   try {
+    if (bearer) return noCache(await appRequest(request,bearer[1]??""));
     const access=request.cookies.get(accessCookie)?.value;
     if (await ownerFor(access)) return noCache(NextResponse.next());
     const refresh=request.cookies.get(refreshCookie)?.value;
