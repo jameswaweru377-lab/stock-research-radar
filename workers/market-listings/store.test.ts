@@ -225,3 +225,23 @@ it("sorts an older completed snapshot globally before its cap index is rebuilt",
  const result=await readSnapshot(f.bucket,new URLSearchParams({by:"marketCap"}));
  expect(result).toMatchObject({rows:[expect.objectContaining({symbol:"X34"}),...Array.from({length:29},(_,i)=>expect.objectContaining({symbol:"X"+(33-i)}))]});
 });
+
+it("screens the saved full catalog with same-session historical trend evidence, not stale or incomplete sidecars",async()=>{
+ const f=bucketFixture();
+ const key="screener-trends-v1";
+ const fixture={version:1,session:meta.session,source:"Alpaca SIP daily",adjustmentMethod:"split",retrievedAt:meta.generatedAt,
+  anchors:{fiveDay:"2026-11-27",fortnight:"2026-11-20",halfYear:"2026-06-04",yearReturn:"2025-12-04",twoYear:"2024-12-04"},
+  fingerprint:"fixture",total:meta.total,processed:meta.total,bySymbol:{X13269:{close:100,returns:{fiveDay:25,fortnight:-20,halfYear:10,yearReturn:-10,twoYear:100}},X13268:{close:99,returns:{fiveDay:25,fortnight:-20,halfYear:10,yearReturn:-10,twoYear:100}}}};
+ let data:unknown=fixture;
+ const origHead=f.bucket.head.bind(f.bucket),origGet=f.bucket.get.bind(f.bucket);
+ const head=()=>({etag:"trend",size:Buffer.byteLength(JSON.stringify(data)),customMetadata:{session:meta.session}});
+ f.bucket.head=async k=>k===key?head():origHead(k);
+ f.bucket.get=async(k,opts)=>k===key?{...head(),arrayBuffer:async()=>Uint8Array.from(Buffer.from(JSON.stringify(data))).buffer}:origGet(k,opts);
+ const query=new URLSearchParams({mode:"history",f:"twoYear:min:0.01"});
+ const ready=await readSnapshot(f.bucket,query);
+ expect(ready).toMatchObject({trendCoverage:{status:"ready",available:{twoYear:1}},table:{total:1,rows:[{symbol:"X13269"}]}});
+ data={...fixture,session:"2026-12-03"};
+ expect(await readSnapshot(f.bucket,query)).toMatchObject({trendCoverage:{status:"pending"},table:{total:0}});
+ data={...fixture,processed:meta.total-1};
+ expect(await readSnapshot(f.bucket,query)).toMatchObject({trendCoverage:{status:"pending"},table:{total:0}});
+});
