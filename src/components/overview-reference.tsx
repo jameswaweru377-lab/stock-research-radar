@@ -32,6 +32,8 @@ import { lastCompletedSipSession, marketSessionDate, marketSessionOpen } from ".
 import { strongLiveCurrent } from "../lib/market/strong-live-moves";
 import { useStrongSessionMoves } from "./use-strong-session-moves";
 import styles from "./overview-reference.module.css";
+import map from "./market-map.module.css";
+import { InfoDisclosure } from "./info-disclosure";
 
 type Session = MarketListing["session"];
 const subscribe = (notify: () => void) => { const timer = window.setInterval(notify, 15000); return () => window.clearInterval(timer); };
@@ -91,12 +93,11 @@ function Interesting() {
   const quotes = watchLeaders(symbols, reading.quotes, {}, new Date(reading.checkedAt || NaN)).moves;
   if (!tags.length) return null;
   return <section className="d-col" aria-labelledby="home-interesting">
-    <div className="d-between"><h2 id="home-interesting" className="d-h2">Interesting now</h2><Link className="d-link" href="/market-movers">See who jumped</Link></div>
+    <div className="d-between"><div className={map.heading}><h2 id="home-interesting" className="d-h2">Interesting now</h2><InfoDisclosure label="About Interesting now">From your watchlist, the biggest companies and the top of Ranked. Something to read, not a reason to buy.</InfoDisclosure></div><Link className="d-link" href="/market-movers">See who jumped</Link></div>
     <ul className={styles.fresh}>{tags.map(tag => { const move = quotes[tag.symbol]?.changePercent, name = companies[tag.symbol]?.name; return <li key={tag.symbol} data-kind={businessKind(tag.symbol, companies[tag.symbol]?.sector)}><Link href={"/stocks/" + encodeURIComponent(tag.symbol)}>
       <span className={styles.freshTop}><CompanyLogo symbol={tag.symbol} size={40}/><b>{name ? shortCompanyName(name) : tag.symbol}</b>{move != null && Number.isFinite(move) && <strong className={tone(move)}>{pct(move)}</strong>}</span>
       <p>{reasonText(tag)}</p>
       <small>{tag.kind === "news" ? "News" : "Company filing"}{tag.at && ", " + nairobi(tag.at, tag.at.length > 10 ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" } : { day: "numeric", month: "short" })}</small></Link></li>; })}</ul>
-    <p className="d-note">From your watchlist, the biggest companies and the top of Ranked. Something to read, not a reason to buy.</p>
   </section>;
 }
 
@@ -174,13 +175,11 @@ export function StrongStairs({ day, session, now }: { day?: { up: StrongDayRow[]
   const sources=live?.feeds.map(feed=>feed==="iex"?"IEX":"SIP (15 min delayed)").sort().join(" / ");
   const latest=liveRows.reduce((time,row)=>!time||Date.parse(row.asOf)>Date.parse(time)?row.asOf:time,"");
   return <section className="d-col" aria-labelledby="home-strong-stairs">
-    <div className="d-between"><h2 id="home-strong-stairs" className="d-h2">Strong companies: who fell, who rose</h2><Link className="d-link" href="/ranked?view=down">Strong but down list</Link></div>
-    {live?<><p className="d-note">Current regular session · {sessionDateLabel(live.session)??live.session} · {live.covered} of {live.total} strong companies with current prices.{sources&&" "+sources+"."}</p>
-      <details className="d-note"><summary className="cursor-pointer">Quote details</summary><p>Gains and losses are ranked only among companies with a current trade and a dated prior close from the same feed. Strong list dated {sessionDateLabel(live.universeSession)??live.universeSession}.{live.requested<live.total&&" This scan checked "+live.requested+" companies (bounded alphabetical sample)."}{latest&&<> Latest shown <time dateTime={latest}>{nairobi(latest,{hour:"2-digit",minute:"2-digit",hourCycle:"h23"})} EAT</time>.</>}</p></details></>
+    <div className="d-between"><div className={map.heading}><h2 id="home-strong-stairs" className="d-h2">Strong companies: who fell, who rose</h2><InfoDisclosure label="About strong-company movers">Big, profitable companies (worth $10B or more, sales not shrinking) that were scored on Ranked.{live&&<> Gains and losses are ranked only among companies with a current trade and a dated prior close from the same feed. Strong list dated {sessionDateLabel(live.universeSession)??live.universeSession}.{live.requested<live.total&&" This scan checked "+live.requested+" companies (bounded alphabetical sample)."}{latest&&<> Latest shown <time dateTime={latest}>{nairobi(latest,{hour:"2-digit",minute:"2-digit",hourCycle:"h23"})} EAT</time>.</>}</>}</InfoDisclosure></div><Link className="d-link" href="/ranked?view=down">Strong but down list</Link></div>
+    {live?<p className="d-note">Current regular session · {sessionDateLabel(live.session)??live.session} · {live.covered} of {live.total} strong companies with current prices.{sources&&" "+sources+"."}</p>
       :<p className="d-note">{liveSession&&(received?"Current-session moves unavailable. ":"Checking current-session moves. ")}{saved.text}</p>}
     {heatStocks.length>0&&<GroupedWatchHeat stocks={heatStocks} scope="strong"/>}
     {active && !active.up.length && !active.down.length && <p className="d-note">{live?"No gains or losses among the companies with current prices.":"No moves were available for this session."}</p>}
-    <p className="d-note">Big, profitable companies (worth $10B or more, sales not shrinking) that were scored on Ranked.</p>
   </section>;
 }
 
@@ -194,7 +193,7 @@ function StrongDown({ rows, windows, snapshot, sessions, now }: { rows: StrongBu
     ? windowFalls(windows, win.key).map(r => ({ symbol: r.symbol, name: r.name, sector: undefined, drop: Math.round(-r[win.key]! * 100), reason: strongWindowReason(r, win.key) }))
     : rows.slice(0, 5).map(r => ({ symbol: r.symbol, name: r.name, sector: r.sector ?? undefined, drop: Math.round(-r.fromHigh * 100), reason: strongButDownReason(r) }));
   return <section className="d-col" aria-labelledby="home-strong-down">
-    <div className="d-between"><h2 id="home-strong-down" className="d-h2">{win ? "Strong companies that fell in the last " + win.label : "Strong but down"}</h2>
+    <div className="d-between"><div className={map.heading}><h2 id="home-strong-down" className="d-h2">{win ? "Strong companies that fell in the last " + win.label : "Strong but down"}</h2><InfoDisclosure label="About Strong but down">{win ? "Big, profitable companies (worth $10B or more, sales not shrinking) that fell at least " + Math.round(win.minFall * 100) + "% over " + win.label + ", measured to the last close. " : "Big, profitable companies trading well below their high of the past year. "}Something to research, not a signal to buy: a falling price can keep falling.</InfoDisclosure></div>
       <span><select className="control" aria-label="Measure the fall over" value={view} onChange={event => setView(event.target.value as "high" | StrongWindowKey)}>
         <option value="high">From 1-year high</option>{strongWindows.map(w => <option key={w.key} value={w.key}>Last {w.label}</option>)}
       </select> <Link className="d-link" href="/ranked?view=down">See the full list</Link></span></div>
@@ -204,7 +203,6 @@ function StrongDown({ rows, windows, snapshot, sessions, now }: { rows: StrongBu
       <p>{row.reason}</p>
       {paused.has(row.symbol) && <small>News to check first: its score is paused</small>}</Link></li>)}</ul>
        : <p className="d-note">{win ? "No strong company in this snapshot fell " + Math.round(win.minFall * 100) + "% or more over " + win.label + "." : "No strong company in this snapshot met the one-year-high rule."}</p>)}
-    <p className="d-note">{win ? "Big, profitable companies (worth $10B or more, sales not shrinking) that fell at least " + Math.round(win.minFall * 100) + "% over " + win.label + ", measured to the last close. " : "Big, profitable companies trading well below their high of the past year. "}Something to research, not a signal to buy: a falling price can keep falling.</p>
   </section>;
 }
 
