@@ -1,6 +1,7 @@
 import { privateEnabled } from "@/lib/private-session";
 import { CurrencyProvider } from "@/components/currency";
 import type { Metadata } from "next";
+import { WatchlistChooser } from "@/components/watchlist-chooser";
 import { SiteShell } from "@/components/site-shell";
 import { DragScroll } from "@/components/drag-scroll";
 import { PwaRegistration } from "@/components/pwa-controls";
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <PwaRegistration />
         <DragScroll />
         <SiteShell privatePortfolio={privateEnabled()}>{children}</SiteShell>
+        <WatchlistChooser/>
       </CurrencyProvider>
       </body>
     </html>

@@ -18,7 +18,7 @@ try{
    if(u.pathname==="/api/market-movers")return route.fulfill({json:result});
    if(u.pathname==="/api/market/chart")return route.fulfill({json:{status:"ok",bars,source:"Synthetic QA fixture",delay:"Synthetic QA fixture"}});
    if(u.pathname==="/api/market/display-quotes")return route.fulfill({json:{status:"ok",quotes:{NVDA:{symbol:"NVDA",price:143.35,change:2,changePercent:1.41,date:"2026-12-14",volume:90000000,source:"Completed SIP session"}}}});
-   if(u.pathname==="/api/account")return route.fulfill({json:{accountId:"fixture",symbols:[]}});
+   if(u.pathname==="/api/account")return route.fulfill({json:{accountId:"fixture",symbols:[],volatileSymbols:[]}});
    return route.fulfill({status:503,json:{status:"unavailable"}});
   });
   const errors=[];page.on("pageerror",e=>errors.push(String(e)));

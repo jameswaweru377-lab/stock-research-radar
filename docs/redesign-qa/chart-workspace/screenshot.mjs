@@ -29,6 +29,8 @@ async function setup(page) {
   let sockets = 0;
   let stockFetches = 0;
   let stockSocket;
+  const watched=new Map(["MSFT","AAPL","AMD","META","TSLA","IBM","INTC","ORCL","MU","AMZN","GOOG","SPY"].map(symbol=>[symbol,"normal"]));
+  let watchWrites=0;
   await page.clock.setFixedTime(fixedNow);
   await page.routeWebSocket("wss://chart-fixture.invalid/**", socket => {
     sockets++;
@@ -43,7 +45,14 @@ async function setup(page) {
 
     switch (url.pathname) {
       case "/api/account":
-        return route.fulfill({ json: { accountId: "chart-fixture", symbols: ["MSFT","AAPL","AMD","META","TSLA","IBM","INTC","ORCL","MU","AMZN","GOOG","SPY"] } });
+        if(route.request().method()==="POST"){
+          const body=route.request().postDataJSON();
+          assert.equal(body.accountId,"chart-fixture");watchWrites++;
+          if(body.action==="watchlist-set-category"&&["normal","volatile"].includes(body.category))watched.set(body.symbol,body.category);
+          else if(body.action==="watchlist-remove")watched.delete(body.symbol);
+          else throw new Error("Unexpected watchlist fixture mutation");
+        }
+        return route.fulfill({ json: { accountId: "chart-fixture", symbols: [...watched.keys()], volatileSymbols: [...watched].filter(([,category])=>category==="volatile").map(([symbol])=>symbol) } });
       case "/api/market/chart":
         stockFetches++;
         return route.fulfill({ json: { status: "ok", bars, source, feed: "sip+iex", sessionDate: "2026-12-09" } });
@@ -61,7 +70,7 @@ async function setup(page) {
       document.body.append(label);
     });
   });
-  return { get sockets() { return sockets; }, get stockFetches() { return stockFetches; },
+  return { get sockets() { return sockets; }, get stockFetches() { return stockFetches; }, get watchWrites() { return watchWrites; }, watched,
     trade(price) {
       assert.ok(stockSocket);
       stockSocket.send(JSON.stringify({ type: "trade", data: { p: price, s: 2, t: new Date(+fixedNow + 1000).toISOString() } }));
@@ -113,7 +122,26 @@ try {
       const header=page.getByRole("region",{name:"Instrument quote summary"});
       await header.waitFor();
       assert.ok(await header.getByText("Last Close",{exact:true}).isVisible());
-      assert.ok(await page.getByRole("button",{name:"Add NVDA to watchlist"}).isVisible());
+      const addWatch=page.getByRole("button",{name:"Add NVDA to watchlist"});
+      assert.ok(await addWatch.isVisible());
+      await addWatch.click();
+      const watchDialog=page.getByRole("dialog",{name:"Watch NVDA?"});
+      await watchDialog.waitFor();
+      assert.ok(await watchDialog.getByRole("button",{name:/^Normal/}).isVisible());
+      assert.ok(await watchDialog.getByRole("button",{name:/^Volatile/}).isVisible());
+      await watchDialog.getByRole("button",{name:"Cancel",exact:true}).click();
+      await watchDialog.waitFor({state:"hidden"});assert.equal(fixture.watchWrites,0);
+      await addWatch.click();await watchDialog.getByRole("button",{name:/^Volatile/}).click();
+      const manageWatch=page.getByRole("button",{name:"Remove NVDA from watchlist"});
+      await manageWatch.waitFor();assert.equal(fixture.watched.get("NVDA"),"volatile");
+      await manageWatch.click();
+      const manageDialog=page.getByRole("dialog",{name:"Manage NVDA"});
+      await Promise.all([page.waitForResponse(response=>response.url().endsWith("/api/account")&&response.request().method()==="POST"),manageDialog.getByRole("button",{name:/^Normal/}).click()]);
+      await manageDialog.waitFor({state:"hidden"});
+      assert.equal(fixture.watched.get("NVDA"),"normal");
+      await manageWatch.click();await manageDialog.getByRole("button",{name:"Remove from watchlist",exact:true}).click();
+      await addWatch.waitFor();assert.equal(fixture.watched.has("NVDA"),false);
+      assert.equal(fixture.watchWrites,3);
       const chartBounds=await page.locator(".radar-chart-plot").first().boundingBox();
       assert.ok(chartBounds.width>viewport.width*.75&&chartBounds.height>viewport.height*.5,"Chart must remain the dominant workspace");
       const drawings=page.getByLabel("Drawing tools menu");
