@@ -14,6 +14,7 @@ import { readExtendedPage } from "@/lib/market/extended-listings.server";
 import { isPhase, type Phase } from "@/lib/market/extended-listings";
 import { ExtendedListings } from "./session-tabs";
 import { lastCompletedSipSession } from "@/lib/studio/market-session";
+import {isScreenerTrendKey} from "@/lib/studio/market-table-metrics";
 import { CurrencyAmount } from "@/components/currency";
 import {
   columns, describeFilter, encodeFilters, filterableColumns, filterUnit, getPreset, getView, MAX_FILTERS, parseMarketQuery, presets, views,
@@ -103,6 +104,10 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
   const view = getView(query.view);
   const preset = getPreset(query.preset);
   const snapshot=await readListingScreen(query);
+  const trendFilters=query.filters.map(filter=>filter.key).filter(isScreenerTrendKey);
+  const trendCoverage=snapshot?.trendCoverage;
+  const trendWaiting=trendFilters.length>0&&trendCoverage?.status!=="ready";
+  const trendUnavailable=trendFilters.length>0&&trendCoverage?.status==="ready"&&trendFilters.some(key=>!trendCoverage.available[key]);
   const idea = researchIdea(query.preset), session = calendarDay(snapshot?.session);
   const companyDataChecked = calendarDay(snapshot?.fundamentalsFetchedAt, true);
   const listingKey = (row: { symbol: string; exchange: string; cik: string }) => [row.symbol, row.exchange, row.cik].join("|");
@@ -173,6 +178,9 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
           {view.sec && <p className={styles.message}>{snapshot?.fundamentalsSource
             ? <>Company figures: {snapshot.fundamentalsSource}{companyDataChecked ? <> · data checked <time dateTime={companyDataChecked}>{companyDataChecked}</time></> : " · check date unavailable"}. The check date is not a company filing date. These are reported accounting facts, not advice.{!!snapshot.fundamentalsWithheld&&<> {snapshot.fundamentalsWithheld.toLocaleString("en-US")} {snapshot.fundamentalsWithheld===1?"company is":"companies are"} left out of these screens because {snapshot.fundamentalsWithheld===1?"its":"their"} SEC figures look wrong this week.</>}</>
             : "SEC company figures are being prepared and refresh weekly."}</p>}
+          {trendCoverage&&<p className={styles.message} role="status">{trendCoverage.status==="ready"?
+            trendFilters.map(key=>columns[key].label+": "+(trendCoverage.available[key]??0).toLocaleString("en-US")+" of "+trendCoverage.total.toLocaleString("en-US")+" priced listings with verified history").join(" · "):
+            "Price history scan in progress: "+trendCoverage.processed.toLocaleString("en-US")+" of "+trendCoverage.total.toLocaleString("en-US")+" priced listings checked."}</p>}
           {table.rows.length > 0 ? <div className={styles.scroll+" radar-market-table-scroll"}>
             <table className={styles.table+" radar-market-table"}>
               <caption className="sr-only">{preset.label} · {view.label}</caption>
@@ -188,11 +196,11 @@ export default async function MarketAnalysisPage({ searchParams }: { searchParam
                 {view.sec && <td>{(view.quarter ? row.fundamentals?.quarter : row.fundamentals?.fiscalYear) ?? "—"}</td>}
               </MarketSymbolRow>)}</tbody>
             </table>
-          </div> : <p className={styles.message} role="status">{!snapshot ? "Listings are being prepared." : "No covered listings match these filters."}</p>}
+          </div> : <p className={styles.message} role="status">{trendWaiting?"Price history is being prepared; results wait for the full scan.":trendUnavailable?"No verified prices are available for the chosen period.":!snapshot ? "Listings are being prepared." : "No covered listings match these filters."}</p>}
         </>}
 
       <footer className={styles.footer}>
-        <span>{table.total.toLocaleString("en-US")} matches{table.pages > 1 && <> · Page {table.page} of {table.pages}</>}</span>
+        <span>{trendWaiting?"Price history pending":trendUnavailable?"Price history unavailable":table.total.toLocaleString("en-US")+" matches"}{table.pages > 1 && <> · Page {table.page} of {table.pages}</>}</span>
         <nav className={styles.pagination} aria-label="Stock pages">
           {table.page > 1 && <Link className="control" prefetch={false} href={link(query, { page: table.page - 1 })}>Previous</Link>}
           {table.page < table.pages && <Link className="control" prefetch={false} href={link(query, { page: table.page + 1 })}>Next</Link>}

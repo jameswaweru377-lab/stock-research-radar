@@ -1,8 +1,10 @@
 import {gzipSync,gunzipSync} from "node:zlib";
 import {MARKET_PAGE_SIZE,pageMarketListings,parseListingSort,defaultListingSort,orderMarketListings,marketsDirectorySort,parseListingFilters,listingFilterParams} from "../../src/lib/market/listing-browser";
+import {readTrendCache,savedTrendReturns} from "./screener-trend-cache";
+import {isScreenerTrendKey,screenerTrendKeys} from "../../src/lib/studio/market-table-metrics";
 import {screenMarket,parseMarketQuery} from "../../src/lib/studio/market-screener";
 import type {MarketListing} from "../../src/lib/market/listing-browser";
-import type {SnapshotMeta,SnapshotRow,SnapshotSymbolRow} from "../../src/lib/market/listing-snapshot";
+import type {SnapshotMeta,SnapshotRow,SnapshotSymbolRow,TrendCoverage} from "../../src/lib/market/listing-snapshot";
 import type {SecListingAssociation} from "../../src/lib/sec/discovery-catalog-data";
 import {screenFundamentals,type SecFundamentalsFile,type TrailingProfit} from "../../src/lib/market/sec-fundamentals";
 import {untradable,worthMover} from "../../src/lib/market/tradable";
@@ -259,8 +261,27 @@ export async function readSnapshot(bucket:SnapshotBucket,params:URLSearchParams,
   let withheld=0;
   const withFundamentals=await readCatalog(r=>{if(!fundamentals)return r.screen;if(heldBack(fundamentals.checks?.[r.symbol])){withheld++;return r.screen;}return {...r.screen,fundamentals:screenFundamentals(fundamentals.byTicker[r.symbol],fundamentals.fiscalYear,r.screen.latestClose,fundamentals.quarter??null,r.screen.name,trailing?.[r.symbol],r.industry?.sic??null)};});
   // One-year beta comes from the nightly momentum job, for its universe only.
-  const screen=betas?withFundamentals.map(r=>r.metrics?{...r,metrics:{...r.metrics,beta1y:Object.hasOwn(betas,r.symbol)?betas[r.symbol]:null}}:r):withFundamentals;
-  return {...meta,...(fundamentals?{fundamentalsSource:fundamentals.source,fundamentalsFetchedAt:fundamentals.fetchedAt,fundamentalsWithheld:withheld}:{}),table:screenMarket(screen,parseMarketQuery(raw))};
+  let screen=betas?withFundamentals.map(r=>r.metrics?{...r,metrics:{...r.metrics,beta1y:Object.hasOwn(betas,r.symbol)?betas[r.symbol]:null}}:r):withFundamentals;
+  const query=parseMarketQuery(raw);
+  let trendCoverage:TrendCoverage|undefined;
+  if(query.filters.some(filter=>isScreenerTrendKey(filter.key))){
+   const saved=await readTrendCache(bucket).catch(()=>null),file=saved?.session===meta.session?saved:null;
+   const ready=!!file&&file.processed===file.total;
+   trendCoverage={status:ready?"ready":"pending",total:file?.total??meta.covered,processed:file?.processed??0,available:{},anchors:file?.anchors};
+   // Never claim a partial backfill is the complete universe. A same-date result
+   // must also match the published completed closing price for that stock.
+   const available=trendCoverage.available;
+   if(ready&&file){
+    for(const key of screenerTrendKeys)available[key]=0;
+    screen=screen.map(row=>{
+     const trendReturns=savedTrendReturns(file,row.symbol,row.latestClose);
+     if(!trendReturns)return row;
+     for(const key of screenerTrendKeys)if(trendReturns[key]!==null)available[key]=(available[key]??0)+1;
+     return {...row,trendReturns};
+    });
+   }
+  }
+  return {...meta,...(trendCoverage?{trendCoverage}:{}),...(fundamentals?{fundamentalsSource:fundamentals.source,fundamentalsFetchedAt:fundamentals.fetchedAt,fundamentalsWithheld:withheld}:{}),table:screenMarket(screen,query)};
  }
  const sort=parseListingSort(params.get("by"),params.get("dir")),custom=sort.key!==defaultListingSort.key||sort.asc!==defaultListingSort.asc;
  const filters=parseListingFilters(Object.fromEntries(params));

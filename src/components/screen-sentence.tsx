@@ -10,7 +10,11 @@ export function ScreenSentence({ sentence, order, total, fullHref, customHref }:
   const router = useRouter(), [pending, start] = useTransition();
   const change = (key: SlotKey, value: string) => start(() => router.push("/screener?" + new URLSearchParams({ ...sentence, [key]: value, order }), { scroll: false }));
   return <form action="/screener" className="screen-sentence" aria-busy={pending}>
-    <h1>{slots.map(slot => <span key={slot.key}>{before[slot.key]}{" "}<select name={slot.key} aria-label={slot.name} data-kind={slot.kind} value={sentence[slot.key]} onChange={event => change(slot.key, event.target.value)}>{slot.choices.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}</select>{" "}</span>)}</h1>
+    <h1>{slots.map(slot => <span key={slot.key}>{before[slot.key]}{" "}<select name={slot.key} aria-label={slot.name} data-kind={slot.kind} value={sentence[slot.key]} onChange={event => change(slot.key, event.target.value)}>{slot.key==="trend" ? <>
+      <optgroup label="Rising">{["up-day","up-five","up-fortnight","up","up-half","up-year","up-two"].map(value=>{const choice=slot.choices.find(c=>c.value===value)!;return <option key={value} value={value}>{choice.label}</option>;})}</optgroup>
+      <optgroup label="Falling">{slot.choices.filter(choice=>choice.value.startsWith("down")).map(choice=><option key={choice.value} value={choice.value}>{choice.label}</option>)}</optgroup>
+      <option value="any">going anywhere</option>
+    </> : slot.choices.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}</select>{" "}</span>)}</h1>
     <input type="hidden" name="order" value={order}/>
     <noscript><button type="submit" className="d-btn">Search</button></noscript>
     <div className="d-between" style={{ alignItems: "center" }}><div className="d-row" style={{ gap: 8 }}><Link className="d-btn" prefetch={false} href={fullHref}>{pending ? "Searching…" : total === null ? "Open the full table" : `See all ${total.toLocaleString("en-US")} in a table`}</Link><Link className="d-btn" data-soft prefetch={false} href={customHref}>+ Add another rule</Link></div><Link className="d-link" href="/discover">Search by company name</Link></div>
