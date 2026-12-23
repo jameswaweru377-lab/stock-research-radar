@@ -1,8 +1,6 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { MoverSides } from "./market-movers";
 import { useWatchlist, useWatchlistStatus } from "../lib/use-watchlist";
 import { sessionDateLabel, watchlistState } from "../lib/research-workflow";
 import { useSessionQuoteReading } from "./use-session-quotes";
@@ -14,7 +12,7 @@ import { TopStoryBody } from "./top-story-card";
 import { SessionLine, isDay, sessionLine } from "./session-line";
 import { SessionChip, SessionHint, SessionTimer } from "./session-countdown";
 import { TwoCities } from "./two-cities";
-import { GroupedWatchHeat } from "./watch-heat";
+import { GroupedWatchHeat, type HeatStock } from "./watch-heat";
 import { CompanyLogo } from "./company-logo";
 import { newsLine, useWhyScan, type WhyTag } from "./use-why-scan";
 import { scheduleChecked } from "../lib/copilot/events";
@@ -160,14 +158,18 @@ function strongSessionNote(session: string | null | undefined, now: Date) {
 
 /** Current regular-session moves, never a last-close result relabeled as live. */
 export function StrongStairs({ day, session, now }: { day?: { up: StrongDayRow[]; down: StrongDayRow[] }; session?: string | null; now: Date }) {
-  const router = useRouter();
   const liveSession=marketSessionOpen(now)?marketSessionDate(now):null;
   const received=useStrongSessionMoves(liveSession);
   const live=strongLiveCurrent(received?.reading,new Date(Math.max(now.valueOf(),received?.checkedAt??0)));
-  if (!day&&!live) return null;
   const saved=strongSessionNote(session,now);
   const active=live??(saved.date?day:null);
-  const asMovers = (list: StrongDayRow[]) => list.map(row => ({ symbol: row.symbol, name: row.name, exchange: "", price: row.price, change: 0, percentChange: row.percentChange, volume: 0, turnover: null, splitAdjusted: false }));
+  const selected=active?[...active.up.slice(0,5),...active.down.slice(0,5)]:[];
+  const companies=useCompanyNames(selected.map(row=>row.symbol));
+  const makeTile=(row:StrongDayRow,quote:HeatStock["quote"]):HeatStock=>({symbol:row.symbol,name:companies[row.symbol]?.name??row.name,group:companies[row.symbol]?.sector??undefined,reason:null,quote});
+  const heatStocks=live
+    ? [...live.up.slice(0,5),...live.down.slice(0,5)].map(row=>makeTile(row,{changePercent:row.percentChange,feed:row.feed,status:"current",session:"regular",asOf:row.asOf}))
+    : selected.map(row=>makeTile(row,{changePercent:row.percentChange,changeBasis:"completed-regular",completedDate:saved.date??undefined}));
+  if (!day&&!live) return null;
   const liveRows=live?[...live.up,...live.down]:[];
   const sources=live?.feeds.map(feed=>feed==="iex"?"IEX":"SIP (15 min delayed)").sort().join(" / ");
   const latest=liveRows.reduce((time,row)=>!time||Date.parse(row.asOf)>Date.parse(time)?row.asOf:time,"");
@@ -176,7 +178,7 @@ export function StrongStairs({ day, session, now }: { day?: { up: StrongDayRow[]
     {live?<><p className="d-note">Current regular session · {sessionDateLabel(live.session)??live.session} · {live.covered} of {live.total} strong companies with current prices.{sources&&" "+sources+"."}</p>
       <details className="d-note"><summary className="cursor-pointer">Quote details</summary><p>Gains and losses are ranked only among companies with a current trade and a dated prior close from the same feed. Strong list dated {sessionDateLabel(live.universeSession)??live.universeSession}.{live.requested<live.total&&" This scan checked "+live.requested+" companies (bounded alphabetical sample)."}{latest&&<> Latest shown <time dateTime={latest}>{nairobi(latest,{hour:"2-digit",minute:"2-digit",hourCycle:"h23"})} EAT</time>.</>}</p></details></>
       :<p className="d-note">{liveSession&&(received?"Current-session moves unavailable. ":"Checking current-session moves. ")}{saved.text}</p>}
-    {active && (active.up.length > 0 || active.down.length > 0) && <MoverSides gainers={asMovers(active.up)} losers={asMovers(active.down)} hideWhy limit={5} titles={["Fell most", "Rose most"]} onSelect={symbol => router.push("/stocks/" + encodeURIComponent(symbol))}/>}
+    {heatStocks.length>0&&<GroupedWatchHeat stocks={heatStocks} scope="strong"/>}
     {active && !active.up.length && !active.down.length && <p className="d-note">{live?"No gains or losses among the companies with current prices.":"No moves were available for this session."}</p>}
     <p className="d-note">Big, profitable companies (worth $10B or more, sales not shrinking) that were scored on Ranked.</p>
   </section>;

@@ -3,6 +3,7 @@ import {describe,expect,it,vi} from "vitest";
 import {StrongStairs} from "./overview-reference";
 
 vi.mock("next/navigation",()=>({useRouter:()=>({push:vi.fn()})}));
+vi.mock("./use-company-names",()=>({useCompanyNames:()=>({AMRZ:{name:"Amrize",sector:"Construction"},FICT:{name:"Example finance",sector:"Finance"}})}));
 const live=vi.hoisted(()=>vi.fn());
 vi.mock("./use-strong-session-moves",()=>({useStrongSessionMoves:live}));
 
@@ -62,4 +63,23 @@ it("explicitly labels Friday's close as the fallback while Monday is trading",()
  expect(html).toContain("Current-session moves unavailable.");
  expect(html).toContain("Close of Fri, 18 Dec 2026.");
  expect(html).not.toContain("Current regular session");
+});
+
+it("groups the same five risers and five fallers in one industry heatmap",()=>{
+ const up=["EXE","AMRZ","GDDY","UI","AR","EXTRA"].map((symbol,i)=>({symbol,name:symbol,price:100,percentChange:10-i}));
+ const down=["CDNS","TER","ENTG","MRVL","FICT","EXTRAD"].map((symbol,i)=>({symbol,name:symbol,price:100,percentChange:-10+i}));
+ const html=renderToStaticMarkup(<StrongStairs day={{up,down}} session="2026-12-18" now={new Date("2026-12-20T17:00:00Z")}/>);
+ expect(html).toContain('aria-label="Strong-company performance heatmap"');
+ expect(html).toContain("Close of Fri, 18 Dec 2026");
+ expect(html).toContain("Technology");
+ expect(html).toContain("Energy");
+ expect(html).toContain("Industry");
+ expect(html).toContain("Finance");
+ for(const {symbol} of [...up.slice(0,5),...down.slice(0,5)])expect(html.match(new RegExp('href="/stocks/'+symbol+'"',"g"))).toHaveLength(1);
+ expect(html).not.toContain('href="/stocks/EXTRA"');
+ expect(html).not.toContain('href="/stocks/EXTRAD"');
+ expect(html).toContain("+10.00%");
+ expect(html).toContain("−10.00%");
+ expect(html).toContain("Completed regular session");
+ expect(html).not.toContain("saved stocks");
 });

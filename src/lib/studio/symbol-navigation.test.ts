@@ -136,7 +136,7 @@ describe("every symbol link and reviewed chart exception",()=>{
     "/stocks/"
   ],
   "src/components/overview-reference.tsx": [
-    "/stocks/",
+    // Strong-company tiles now use the stock link in watch-heat.tsx.
     "/stocks/",
     "/stocks/",
     "/stocks/"
