@@ -6,7 +6,7 @@ import {GET} from "./route";
 const row={symbol:"NVDA",name:"NVIDIA Corporation",exchange:"Nasdaq",sector:"Technology",marketCap:4.5e12,marketCapAsOf:"2026-12-22",cik:"1"};
 const listing=(rows:unknown[]=[row])=>({session:"2026-12-22",rows});
 const rank={asof:"2026-11-30",stocks:1500,row:{score:88,raw:{pe:41.2,revenue_growth:0.62,trend_12_1:0.3,op_margin_on_assets:0.5}}};
-const get=(symbol="NVDA",headers:Record<string,string>={})=>GET(new Request("https://example.test/api/app/stocks/"+encodeURIComponent(symbol),{headers:{cookie:"radar-access=a.b.c",...headers}}),{params:Promise.resolve({symbol})});
+const get=(symbol="NVDA",headers:Record<string,string>={})=>GET(new Request("https://example.test/api/app/stocks/"+encodeURIComponent(symbol),{headers:{cookie:"radar-access=a.b.c",origin:"https://example.test",...headers}}),{params:Promise.resolve({symbol})});
 beforeEach(()=>{
  vi.resetAllMocks();
  privateEnabled.mockReturnValue(true);ownerFor.mockResolvedValue({id:"owner"});
@@ -49,6 +49,12 @@ it("requires exactly one cookie belonging to the owner",async()=>{
 it.each(["not$valid","nvda","A".repeat(16)])("refuses the symbol %s",async symbol=>{
  await refused(await get(symbol),400);
  expect(readListingDetails).not.toHaveBeenCalled();
+});
+it("finds a share class written with a dash",async()=>{
+ readListingDetails.mockResolvedValue(listing([{...row,symbol:"BRK.B",name:"Berkshire Hathaway Inc."}]));
+ expect(await (await get("BRK-B")).json()).toMatchObject({symbol:"BRK.B",name:"Berkshire Hathaway Inc."});
+ expect(readListingDetails).toHaveBeenCalledWith("BRK.B");
+ expect(readQualityRank).toHaveBeenCalledWith("BRK.B");
 });
 it("tells an unlisted stock apart from an unavailable list",async()=>{
  readListingDetails.mockResolvedValue(listing([]));

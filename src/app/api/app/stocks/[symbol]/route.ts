@@ -15,9 +15,14 @@ export async function GET(request:Request,{params}:{params:Promise<{symbol:strin
  try{
   const token=uniqueRequestCookie(request,accessCookie);
   if(!token||!await ownerFor(token))return refuse(401,"Sign in to continue.");
-  const {symbol}=await params;
+  let {symbol}=await params;
   if(!/^[A-Z][A-Z0-9.-]{0,14}$/.test(symbol))return refuse(400,"Enter a valid stock symbol.");
-  const [listing,rank]=await Promise.all([readListingDetails(symbol),readQualityRank(symbol)]);
+  const read=(value:string)=>Promise.all([readListingDetails(value),readQualityRank(value)]);
+  let [listing,rank]=await read(symbol);
+  // BRK-B is the same share class as BRK.B, which is how the listings spell it.
+  if(listing&&!listing.rows.some(item=>item.symbol===symbol)&&/^[A-Z]+-[A-Z]$/.test(symbol)){
+   symbol=symbol.replace("-",".");[listing,rank]=await read(symbol);
+  }
   if(!listing)return refuse(503,"Stock details are temporarily unavailable.");
   const row=listing.rows.find(item=>item.symbol===symbol);
   if(!row)return refuse(404,"This stock is not in Radar's list.");

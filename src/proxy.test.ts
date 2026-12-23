@@ -125,6 +125,12 @@ describe("app bearer requests",()=>{
   auth.mockReturnValue(new Response(null,{status:500}));
   await refused(await call("/api/account","Bearer a.b.c"),503);
  });
+ it.each([["GET","/api/studio/workflow"],["GET","/api/studio/momentum-cron"],["GET","/api/studio?refresh=1"],["POST","/api/market/forward-test"],["POST","/api/market/forward-movers"]])("leaves the scheduled job %s %s untouched",async(method,path)=>{
+  const response=await call(path,"Bearer "+"a".repeat(64),{},method);
+  expect(response.headers.get("x-middleware-next")).toBe("1");
+  expect(response.headers.get("x-middleware-override-headers")).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
+ });
  it("ignores bearer tokens on pages",async()=>{
   const response=await call("/","Bearer a.b.c");
   expect(response.headers.get("location")).toBe(base+"/login");
