@@ -182,3 +182,7 @@ Following a successful disposable run, review Supabase security/performance advi
 ### Watchlist categories
 
 Apply the additive `drizzle/0030_watchlist_category.sql` before deploying the categorized watchlist. Existing rows default to normal; the primary key remains (user_id, symbol), and the existing owner read/insert/update/delete RLS policies are unchanged. The owner can explicitly move a saved symbol between normal and volatile; the volatile label is user-selected, not a measured risk score. Legacy imports only add new symbols with normal defaults and cannot overwrite an existing category. Other watchlist features continue to use the union of both lists.
+
+### Holdings account copy
+
+Apply the additive `drizzle/0031_holdings_snapshots.sql` before deploying the account copy of My Holdings; without it the website and app say that holdings storage is not set up yet. It adds `radar_holdings_snapshots`: one row per user and day with that day's holdings, removed-holding keys and update time. Only the signed-in, non-anonymous owner can read, add, change or delete their rows, and the owner and day of a row cannot be changed. Nothing is stored until the owner presses "Save holdings to my account"; later edits in that browser are then saved too. Each save names the version it replaces, so an outdated save is refused, and a difference between the browser and the account is left for the owner to settle. The owner can delete the account copy; the browser copy stays.

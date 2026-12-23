@@ -5,7 +5,7 @@ import {dark, yellow} from "../../src/theme";
 import {Icon, T, useTheme} from "../../src/ui/base";
 import {WatchlistProvider} from "../../src/watchlist";
 
-const tabs = [["index", "Today", "today"], ["markets", "Markets", "markets"], ["search", "Search", "search"], ["watchlist", "Watchlist", "star"]] as const;
+const tabs = [["index", "Today", "today"], ["markets", "Markets", "markets"], ["search", "Search", "search"], ["watchlist", "Watchlist", "star"], ["portfolio", "Portfolio", "portfolio"]] as const;
 type Shown = {focused: boolean; color: ColorValue};
 
 export default function TabsLayout() {

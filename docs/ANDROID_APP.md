@@ -43,6 +43,7 @@ Not run yet. Record the date and result of each.
 - A stock added on the phone appears on the website, and the reverse.
 - Today: the market countdown, watchlist movers and strong companies match the website, and the sky turns to day when New York opens.
 - Markets: Gainers, Losers and Ranked match the website at the same moment.
+- Portfolio: the total and the day's move match My Holdings on the website at the same moment, in dollars and in shillings, and a change saved on the website shows after pulling down.
 - Search finds a company by name and by ticker, and its star saves to the watchlist.
 - The watchlist appears before its prices on a slow connection, and changing tabs does not load it again.
 - Nairobi and New York times are right.
