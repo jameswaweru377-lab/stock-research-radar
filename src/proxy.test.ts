@@ -1,7 +1,8 @@
-import {afterEach,describe,expect,it,vi} from "vitest";
+import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 import {NextRequest} from "next/server";
 import {proxy,bearerJob} from "./proxy";
 import {healthShellAuthorized} from "./lib/health-auth";
+import {accessCookie} from "./lib/private-session";
 import {GET} from "./app/api/studio/issuer-screen-cron/route";
 describe("private-site market-wide issuer cron",()=>{
  afterEach(()=>vi.unstubAllEnvs());
@@ -73,4 +74,66 @@ it("lets only the token-carrying cron calls past the private gate", () => {
   expect(bearerJob(req("https://x.dev/api/market/forward-test", "POST", token))).toBe(true);
   expect(bearerJob(req("https://x.dev/api/market/forward-test", "GET", token))).toBe(false);
   expect(bearerJob(req("https://x.dev/api/account", "GET", token))).toBe(false);
+});
+
+describe("app bearer requests",()=>{
+ const base="https://stock-research-radar.jameswaweru377.workers.dev",owner="00000000-0000-4000-8000-000000000001";
+ const user=(id=owner)=>({id,email:"owner@example.test",role:"authenticated",is_anonymous:false,email_confirmed_at:"2026-01-01T00:00:00Z",factors:[]});
+ const auth=vi.fn<(token:string|null)=>Response>();
+ const call=(path:string,authorization:string,extra:Record<string,string>={},method="GET")=>proxy(new NextRequest(base+path,{method,headers:{authorization,...extra}}));
+ const forwarded=(response:Response,name:string)=>response.headers.get("x-middleware-request-"+name);
+ beforeEach(()=>{
+  vi.stubEnv("RADAR_PRIVATE_SITE_ENABLED","true");vi.stubEnv("RADAR_INVESTMENT_OWNER_ID",owner);
+  vi.stubEnv("SUPABASE_URL","https://abcdefghijklmnopqrst.supabase.co");vi.stubEnv("SUPABASE_PUBLISHABLE_KEY","sb_publishable_abcdefghijklmnopqrstuvwxyz");
+  auth.mockReset();
+  vi.stubGlobal("fetch",vi.fn(async(_url:string,init:RequestInit)=>auth(new Headers(init.headers).get("authorization"))));
+ });
+ afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();});
+ const refused=async(response:Response,status:number)=>{
+  expect(response.status).toBe(status);
+  expect(await response.json()).toEqual({error:expect.any(String)});
+  expect(response.headers.get("location")).toBeNull();
+  expect(response.headers.get("set-cookie")).toBeNull();
+  expect(response.headers.get("cache-control")).toContain("no-store");
+ };
+ it.each(["GET","POST"])("forwards a verified owner's %s as a same-origin signed-in request",async method=>{
+  auth.mockImplementation(token=>token==="Bearer a.b.c"?Response.json(user()):new Response(null,{status:401}));
+  const response=await call("/api/account","Bearer a.b.c",{cookie:"other=1; "+accessCookie+"=x.y.z",origin:"https://evil.test","sec-fetch-site":"cross-site","content-type":"application/json"},method);
+  expect(response.headers.get("x-middleware-next")).toBe("1");
+  expect(forwarded(response,"cookie")).toBe(accessCookie+"=a.b.c");
+  expect(forwarded(response,"origin")).toBe(base);
+  expect(forwarded(response,"content-type")).toBe("application/json");
+  const kept=response.headers.get("x-middleware-override-headers")!.split(",");
+  expect(kept).not.toContain("sec-fetch-site");
+  expect(kept).not.toContain("authorization");
+  expect(response.headers.get("set-cookie")).toBeNull();
+  expect(response.headers.get("cache-control")).toContain("no-store");
+ });
+ it("refuses a bad bearer token even with a valid owner cookie",async()=>{
+  auth.mockImplementation(token=>token==="Bearer x.y.z"?Response.json(user()):new Response(null,{status:401}));
+  await refused(await call("/api/account","Bearer a.b.c",{cookie:accessCookie+"=x.y.z"}),401);
+ });
+ it("refuses a verified user who is not the owner",async()=>{
+  auth.mockReturnValue(Response.json(user("00000000-0000-4000-8000-000000000002")));
+  await refused(await call("/api/market/quotes?symbols=NVDA","Bearer a.b.c"),401);
+ });
+ it.each(["Bearer ","Bearer not-a-token","Bearer a.b.c d","bearer nope","Bearer "+"a".repeat(64)])("refuses %j without asking Supabase",async value=>{
+  await refused(await call("/api/account",value,{cookie:accessCookie+"=x.y.z"}),401);
+  expect(fetch).not.toHaveBeenCalled();
+ });
+ it("answers 503 when Supabase is unavailable",async()=>{
+  auth.mockReturnValue(new Response(null,{status:500}));
+  await refused(await call("/api/account","Bearer a.b.c"),503);
+ });
+ it.each([["GET","/api/studio/workflow"],["GET","/api/studio/momentum-cron"],["GET","/api/studio?refresh=1"],["POST","/api/market/forward-test"],["POST","/api/market/forward-movers"]])("leaves the scheduled job %s %s untouched",async(method,path)=>{
+  const response=await call(path,"Bearer "+"a".repeat(64),{},method);
+  expect(response.headers.get("x-middleware-next")).toBe("1");
+  expect(response.headers.get("x-middleware-override-headers")).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
+ });
+ it("ignores bearer tokens on pages",async()=>{
+  const response=await call("/","Bearer a.b.c");
+  expect(response.headers.get("location")).toBe(base+"/login");
+  expect(fetch).not.toHaveBeenCalled();
+ });
 });
