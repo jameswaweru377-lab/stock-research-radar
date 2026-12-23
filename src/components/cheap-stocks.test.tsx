@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { CheapFile, CheapRow } from "../lib/market/cheap-stocks";
-import { CheapStocks, cheapStockPage } from "./cheap-stocks";
-import * as cheap from "./cheap-stocks";
+import type { CheapFile } from "../lib/market/cheap-stocks";
+import { CheapStocks, cheapStockPage, sortCheapStockRows } from "./cheap-stocks";
 
 vi.mock("next/link", () => ({ default: ({ href, children }: { href: string; children: import("react").ReactNode }) => <a href={href}>{children}</a> }));
 vi.mock("./company-logo", () => ({ CompanyLogo: () => null }));
@@ -91,8 +90,7 @@ it("makes all four numerical headers keyboard-accessible sort buttons",()=>{
 
 it("sorts all 200 rows before slicing pages in either direction, keeping missing data last",()=>{
  const keys=["price","change1d","fromLow","fromHigh"] as const;
- type Key=typeof keys[number];
- const sort=(cheap as unknown as {sortCheapStockRows:(rows:readonly CheapRow[],sort:{key:Key;dir:"asc"|"desc"}|null)=>readonly CheapRow[]}).sortCheapStockRows;
+ const sort=sortCheapStockRows;
  expect(typeof sort).toBe("function");
  const rows=Array.from({length:200},(_,i)=>({...first,symbol:"T"+i,price:1+i/100,change1d:i===50?null:i-100,fromLow:i/100,fromHigh:-1+i/200}));
  for(const key of keys){
