@@ -81,6 +81,15 @@
     ],
     "runtimeVersion": {
       "policy": "appVersion"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "89a27fc6-48fb-4fcd-97c9-58f14fa7ee05"
+      }
+    },
+    "owner": "jameswaweru377",
+    "updates": {
+      "url": "https://u.expo.dev/89a27fc6-48fb-4fcd-97c9-58f14fa7ee05"
     }
   }
 }
