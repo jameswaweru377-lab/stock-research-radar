@@ -5,6 +5,7 @@ import {createRawArchive,pruneRaw,rawBucket,recordingFetcher} from "./raw-archiv
 import {publishSnapshot,readHead,readSnapshot,upgradeSnapshotIndex,repairSnapshotAssociations,snapshotIndexVersion,type SnapshotBucket} from "./store";
 import {buildExtended,backfillExtended,readExtended,readAlertSnapshot} from "./extended";
 import {buildCheap,buildMomentum,readQuality,readBeta,readMomentum,readStrongButDown,readStrongRising,readStrongSet,readCheapStocks} from "./momentum";
+import {buildScreenerTrends} from "./screener-trends";
 import {readEarnings,refreshEarnings} from "./momentum-earnings";
 import {ewomFor,listFromStore,readEwom,readEwomList} from "./ewom";
 import {readSince,refreshSince} from "./ewom-since";
@@ -51,7 +52,8 @@ const worker = {
   let builtMomentum=false;
   try{const result=await buildMomentum(env,env.LISTINGS,now);if(result){builtMomentum=true;console.info("momentum leaders",result);}}catch(error){console.error("momentum leaders failed",error instanceof Error?error.message:"Unknown error");}
   // Cheap stocks come on the next run after the momentum build, so the two big price downloads never share one run's CPU budget.
-  if(!builtMomentum)try{const result=await buildCheap(env,env.LISTINGS,now);if(result)console.info("cheap stocks",result);}catch(error){console.error("cheap stocks failed",error instanceof Error?error.message:"Unknown error");}
+  let builtCheap=false;
+  if(!builtMomentum)try{const result=await buildCheap(env,env.LISTINGS,now);if(result){builtCheap=true;console.info("cheap stocks",result);}}catch(error){console.error("cheap stocks failed",error instanceof Error?error.message:"Unknown error");}
   try{const result=await refreshSince(env,env.LISTINGS,now);if(result)console.info("ranked since",result);}catch(error){console.error("ranked since failed",error instanceof Error?error.message:"Unknown error");}
   try{const result=await refreshTrack(env,env.LISTINGS,now);if(result)console.info("ranked track",result);}catch(error){console.error("ranked track failed",error instanceof Error?error.message:"Unknown error");}
   try{const result=await refreshPublishedRecord(env,env.LISTINGS,now);if(result)console.info("ranked published record",result);}catch(error){console.error("ranked published record failed",error instanceof Error?error.message:"Unknown error");}
@@ -65,6 +67,11 @@ const worker = {
   // A few SEC industry codes per run, skipped on the run that published a new session (it already made many requests).
   // Rewrite the published rows at most once an hour while codes are still arriving.
   if(refreshed?.status!=="published"&&secAssociationsEnabled(env))try{const result=await refreshIndustries(env,env.LISTINGS,now,{budget:8,attach:now.getUTCMinutes()<15});if(result?.added||result?.attached)console.info("sec industries",result);}catch(error){console.error("sec industries failed",error instanceof Error?error.message:"Unknown error");}
+  // Keep the historical anchor scan off the interactive request path and off
+  // the runs doing the main catalog, momentum or small-stock history downloads.
+  if(refreshed?.status!=="published"&&!builtMomentum&&!builtCheap)try{
+   const result=await buildScreenerTrends(env,env.LISTINGS,now);if(result)console.info("screener trends",result);
+  }catch(error){console.error("screener trends failed",error instanceof Error?error.message:"Unknown error");}
   refreshOk=true;
  }finally{await recordListingsStatus(env.LISTINGS,now,refreshOk);}},
  async fetch(request:Request,env:Bindings){

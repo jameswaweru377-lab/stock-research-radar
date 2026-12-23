@@ -58,3 +58,13 @@ it("propagates the saved Strong session independently of the server clock",async
  expect(snapshot.session).toBe("2026-12-17");
  expect(snapshot.day.up).toHaveLength(1);
 });
+
+it("never presents an older worker's unfiltered results as a new historical trend",async()=>{
+ const response={...meta,table:{rows:[{symbol:"NVDA"}],total:1}};
+ const fetcher=vi.fn<typeof fetch>(async()=>Response.json(response));
+ const query=parseMarketQuery({f:"twoYear:min:0.01"});
+ expect(await readListingScreen(query,{fetch:fetcher})).toBeNull();
+ expect(new URL((fetcher.mock.calls[0][0] as Request).url).searchParams.get("f")).toBe("twoYear:min:0.01");
+ fetcher.mockResolvedValueOnce(Response.json({...response,trendCoverage:{status:"pending",total:10000,processed:0,available:{}},table:{rows:[],total:0}}));
+ expect(await readListingScreen(query,{fetch:fetcher})).toMatchObject({trendCoverage:{status:"pending"},table:{total:0}});
+});

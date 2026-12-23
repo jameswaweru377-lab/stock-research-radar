@@ -1,4 +1,4 @@
-import { encodeFilters, parseFilters, type ScreenFilter } from "./market-screener";
+import { encodeFilters, parseFilters, type ScreenFilter, type ColumnKey } from "./market-screener";
 
 type Choice = { value: string; label: string; rules: string };
 type Slot = { key: string; kind: "tech" | "money" | "shop" | "health" | "energy"; name: string; choices: readonly Choice[] };
@@ -14,8 +14,22 @@ export const slots = [
     { value: "up", label: "at any speed", rules: "salesGrowth:min:0.01" }, { value: "any", label: "or shrinking", rules: "" }] },
   { key: "debt", kind: "health", name: "Debt", choices: [
     { value: "any", label: "any amount of debt", rules: "" }, { value: "little", label: "little debt", rules: "leverage:max:0.5" }, { value: "some", label: "a normal amount of debt", rules: "leverage:max:2" }] },
-  { key: "trend", kind: "energy", name: "Price this month", choices: [
-    { value: "up", label: "rising this month", rules: "month:min:0.01" }, { value: "down", label: "falling this month", rules: "month:max:-0.01" }, { value: "any", label: "going anywhere", rules: "" }] },
+  { key: "trend", kind: "energy", name: "Price trend", choices: [
+    { value: "up", label: "rising over 1 month", rules: "month:min:0.01" },
+    { value: "up-day", label: "rising over 1 day", rules: "change:min:0.01" },
+    { value: "up-five", label: "rising over 5 days", rules: "fiveDay:min:0.01" },
+    { value: "up-fortnight", label: "rising over 2 weeks", rules: "fortnight:min:0.01" },
+    { value: "up-half", label: "rising over 6 months", rules: "halfYear:min:0.01" },
+    { value: "up-year", label: "rising over 1 year", rules: "yearReturn:min:0.01" },
+    { value: "up-two", label: "rising over 2 years", rules: "twoYear:min:0.01" },
+    { value: "down-day", label: "falling over 1 day", rules: "change:max:-0.01" },
+    { value: "down-five", label: "falling over 5 days", rules: "fiveDay:max:-0.01" },
+    { value: "down-fortnight", label: "falling over 2 weeks", rules: "fortnight:max:-0.01" },
+    { value: "down", label: "falling over 1 month", rules: "month:max:-0.01" },
+    { value: "down-half", label: "falling over 6 months", rules: "halfYear:max:-0.01" },
+    { value: "down-year", label: "falling over 1 year", rules: "yearReturn:max:-0.01" },
+    { value: "down-two", label: "falling over 2 years", rules: "twoYear:max:-0.01" },
+    { value: "any", label: "going anywhere", rules: "" }] },
 ] as const satisfies readonly Slot[];
 export type SlotKey = typeof slots[number]["key"];
 export type Sentence = Record<SlotKey, string>;
@@ -24,6 +38,11 @@ export type Order = keyof typeof orders;
 
 export function readSentence(raw: Record<string, string | string[] | undefined>): Sentence {
   return Object.fromEntries(slots.map(slot => [slot.key, slot.choices.find(choice => choice.value === raw[slot.key])?.value ?? slot.choices[0].value])) as Sentence;
+}
+/** The preview shows the very return used by its price filter. No direction keeps the original month column. */
+export function sentenceTrendColumn(sentence: Sentence): ColumnKey {
+  const choice=slots.find(slot=>slot.key==="trend")!.choices.find(c=>c.value===sentence.trend);
+  return (parseFilters({f:choice?.rules??""})[0]?.key??"month");
 }
 export const readOrder = (value: unknown): Order => typeof value === "string" && Object.hasOwn(orders, value) ? value as Order : "largest";
 export function sentenceFilters(sentence: Sentence): ScreenFilter[] {

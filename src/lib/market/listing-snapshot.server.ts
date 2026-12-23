@@ -2,6 +2,7 @@ import {listingFilterParams,defaultListingFilters,type ListingFilters} from "./l
 import type {SinceRow} from "./ewom-since";
 import {getCloudflareContext} from "@opennextjs/cloudflare";
 import type {SnapshotPage,SnapshotScreen,SnapshotLookup,EtfSnapshotPage} from "./listing-snapshot";
+import {isScreenerTrendKey} from "../studio/market-table-metrics";
 import {encodeFilters,type MarketQuery} from "../studio/market-screener";
 type ListingsService={fetch(request:Request):Promise<Response>};
 function serviceBinding():ListingsService|undefined{
@@ -32,7 +33,11 @@ async function read<T extends SnapshotPage|SnapshotScreen|SnapshotLookup>(params
 }
 export const readListingPage=(q:string,page:number,binding=serviceBinding(),sort?:{by:string;dir:string},filters:ListingFilters=defaultListingFilters)=>read<SnapshotPage>(new URLSearchParams({q,page:String(page),...(sort?{by:sort.by,dir:sort.dir}:{}),...listingFilterParams(filters)}),binding);
 export const readEtfListings=(q:string,page:number,sort:import("./listing-browser").ListingSort,binding=serviceBinding(),all=false)=>read<EtfSnapshotPage>(new URLSearchParams({mode:"etfs",q,page:String(page),by:sort.key,dir:sort.asc?"asc":"desc",...(all?{all:"1"}:{})}),binding);
-export const readListingScreen=(query:MarketQuery,binding=serviceBinding())=>read<SnapshotScreen>(new URLSearchParams({mode:"history",q:query.q,page:String(query.page),list:query.preset,view:query.view,exchange:query.exchange,...(query.sort?{sort:query.sort,dir:query.direction}:{}),...(query.filters?.length?{f:encodeFilters(query.filters)}:{})}),binding);
+export const readListingScreen=async(query:MarketQuery,binding=serviceBinding())=>{
+ const snapshot=await read<SnapshotScreen>(new URLSearchParams({mode:"history",q:query.q,page:String(query.page),list:query.preset,view:query.view,exchange:query.exchange,...(query.sort?{sort:query.sort,dir:query.direction}:{}),...(query.filters?.length?{f:encodeFilters(query.filters)}:{})}),binding);
+ // During a staggered Worker rollout, an old reader could ignore a new filter.
+ return query.filters.some(filter=>isScreenerTrendKey(filter.key))&&!snapshot?.trendCoverage?null:snapshot;
+};
 
 const validSymbol=(s:string)=>/^[A-Z][A-Z0-9.-]{0,14}$/.test(s);
 export const readListingSymbols=(symbols:readonly string[],binding=serviceBinding())=>{

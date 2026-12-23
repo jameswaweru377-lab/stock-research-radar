@@ -1,9 +1,10 @@
+import type { ScreenerTrendReturns } from "./market-table-metrics";
 import type { MarketDiscoveryRow } from "./market-discovery";
 import type { IssuerScreenRecord } from "./market-wide-research";
 import type { ScreenFundamentals } from "../market/sec-fundamentals";
 
 /** `fundamentals` holds SEC annual facts joined by ticker (see sec-fundamentals.ts). */
-export type ScreenRow = MarketDiscoveryRow & { financial?: IssuerScreenRecord; fundamentals?: ScreenFundamentals };
+export type ScreenRow = MarketDiscoveryRow & { financial?: IssuerScreenRecord; fundamentals?: ScreenFundamentals; trendReturns?: ScreenerTrendReturns };
 type Metric = (row: ScreenRow) => number | null | undefined;
 type Format = "money" | "compact-money" | "number" | "percent" | "multiple" | "phase";
 type Column = { label: string; format: Format; read: Metric };
@@ -17,6 +18,11 @@ export const columns = {
   relvol: { label: "Relative volume", format: "multiple", read: row => row.metrics?.relativeVolume },
   week: { label: "1 week", format: "percent", read: row => row.metrics?.weekReturn },
   month: { label: "1 month", format: "percent", read: row => row.metrics?.monthReturn },
+  fiveDay: { label: "5 days", format: "percent", read: row => row.trendReturns?.fiveDay },
+  fortnight: { label: "2 weeks", format: "percent", read: row => row.trendReturns?.fortnight },
+  halfYear: { label: "6 months", format: "percent", read: row => row.trendReturns?.halfYear },
+  yearReturn: { label: "1 year", format: "percent", read: row => row.trendReturns?.yearReturn },
+  twoYear: { label: "2 years", format: "percent", read: row => row.trendReturns?.twoYear },
   spy: { label: "vs. SPY (pp)", format: "number", read: row => row.relativePercentPoints },
   rsi: { label: "RSI (14)", format: "number", read: row => row.metrics?.rsi },
   atr: { label: "ATR (14) / close", format: "percent", read: row => row.metrics?.atrPercent },
