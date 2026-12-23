@@ -1,5 +1,6 @@
 import {describe,expect,it} from "vitest";
-import { trendAnchors, priceTrendReturns } from "../../src/lib/studio/screener-trends";
+import * as metrics from "../../src/lib/studio/market-table-metrics";
+const {trendAnchors,priceTrendReturns}=metrics as unknown as {trendAnchors:(session:string)=>Record<string,string>|null;priceTrendReturns:(saved:number,latest:number,anchors:Record<string,number|null>)=>Record<string,number|null>|null};
 describe("screener trend evidence",()=>{
  it("uses five trading sessions, two calendar weeks and clamped calendar-month/year boundaries",()=>{
   expect(trendAnchors("2026-12-22")).toEqual({fiveDay:"2026-12-15",fortnight:"2026-12-08",halfYear:"2026-06-22",yearReturn:"2025-12-22",twoYear:"2024-12-20"});
