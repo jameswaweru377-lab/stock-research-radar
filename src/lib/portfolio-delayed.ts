@@ -3,7 +3,6 @@ import {lastCompletedSipSession,marketSessionDate,marketSessionOpen,previousMark
 
 export const portfolioQuoteRefreshMs = 60_000;
 const delayMs = 15 * portfolioQuoteRefreshMs;
-const maxAgeMs = 20 * portfolioQuoteRefreshMs;
 export const portfolioQuoteMaxSymbols = 30;
 const ticker = /^[A-Z][A-Z0-9.-]{0,9}$/;
 export type DelayedPortfolioMark = {price:number; asOf:string; dayChangeBps?:number; previousClose?:number};
@@ -17,10 +16,11 @@ export function exactHoldingTicker(label:string) {
 export function holdingQuoteSymbols(labels:readonly string[]) {
   return [...new Set(labels.filter(label=>exactHoldingTicker(label) !== null))].sort().slice(0,portfolioQuoteMaxSymbols);
 }
+/** The latest regular-session trade of the running delayed session, however long ago a thinly traded stock last traded. */
 export function isCurrentPortfolioMark(mark:DelayedPortfolioMark,now:number) {
   const timestamp = Date.parse(mark.asOf);
   const age = now - timestamp;
-  return Number.isFinite(mark.price) && mark.price > 0 && age >= delayMs && age <= maxAgeMs
+  return Number.isFinite(mark.price) && mark.price > 0 && age >= delayMs && canRefreshPortfolioQuotes(now)
     && marketSessionOpen(new Date(timestamp))
     && marketSessionDate(new Date(timestamp)) === marketSessionDate(new Date(now-delayMs));
 }
