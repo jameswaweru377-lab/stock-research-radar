@@ -129,6 +129,8 @@ try {
       await watchDialog.waitFor();
       assert.ok(await watchDialog.getByRole("button",{name:/^Normal/}).isVisible());
       assert.ok(await watchDialog.getByRole("button",{name:/^Volatile/}).isVisible());
+      const chooserBounds=await watchDialog.boundingBox();assert.ok(chooserBounds.x>=0&&chooserBounds.y>=0&&chooserBounds.x+chooserBounds.width<=viewport.width&&chooserBounds.y+chooserBounds.height<=viewport.height);
+      await capture("watchlist-chooser");
       await watchDialog.getByRole("button",{name:"Cancel",exact:true}).click();
       await watchDialog.waitFor({state:"hidden"});assert.equal(fixture.watchWrites,0);
       await addWatch.click();await watchDialog.getByRole("button",{name:/^Volatile/}).click();
@@ -136,6 +138,8 @@ try {
       await manageWatch.waitFor();assert.equal(fixture.watched.get("NVDA"),"volatile");
       await manageWatch.click();
       const manageDialog=page.getByRole("dialog",{name:"Manage NVDA"});
+      await manageDialog.waitFor();assert.equal(await manageDialog.getByRole("button",{name:/^Volatile/}).getAttribute("data-current"),"true");
+      await capture("watchlist-chooser-current");
       await Promise.all([page.waitForResponse(response=>response.url().endsWith("/api/account")&&response.request().method()==="POST"),manageDialog.getByRole("button",{name:/^Normal/}).click()]);
       await manageDialog.waitFor({state:"hidden"});
       assert.equal(fixture.watched.get("NVDA"),"normal");
