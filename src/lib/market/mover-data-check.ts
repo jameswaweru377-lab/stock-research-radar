@@ -22,3 +22,7 @@ export function likelyDataError(row:Pick<MarketMover,"percentChange"|"price"|"tu
  if(pct<=-25&&traded<5e6&&/\b(ETF|ETN|fund|trust)\b/i.test(row.name??"")&&!/\b(2X|3X|-?[1-3]X|leveraged|ultra|bull|bear|inverse|short)\b/i.test(row.name??""))return "a plain fund falling 25% or more on little money traded is usually one odd trade, not the fund's real move";
  return null;
 }
+
+/** Ordinary shares worth a dollar or more: no warrants, rights or units. */
+export const ordinaryMover=(row:Pick<MarketMover,"symbol"|"name"|"price"|"securityType">)=>row.price>=1&&
+ !/\b(warrants?|rights?|units?)\b/i.test(row.name)&&(row.securityType==="common-stock"||!/[.\-](W|WS|R|RT|U)$/.test(row.symbol));

@@ -1,16 +1,11 @@
 import {getCuratedUpcomingEvents} from "../sec/events";
+import {easternInstant} from "../studio/eastern-instant";
+export {easternInstant};
 export type CopilotEvent={title:string;at:string;source:string;url:string;tentative?:boolean};
 const cpi="https://www.bls.gov/schedule/news_release/cpi.htm",jobs="https://www.bls.gov/schedule/news_release/empsit.htm",fed="https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm";
 // Official schedules checked 2026-12-06; finite dated snapshot, not inferred recurring dates.
 export const scheduleChecked="2026-12-06";
 export const scheduleThrough="2027-12-10";
-const ny=new Intl.DateTimeFormat("en-GB",{timeZone:"America/New_York",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
-export function easternInstant(date:string,clock:string){
- let t=Date.parse(date+"T"+clock+":00Z");
- // Start with UTC noon-equivalent and resolve Eastern offset (including DST).
- for(let i=0;i<2;i++){const p=Object.fromEntries(ny.formatToParts(new Date(t)).map(x=>[x.type,x.value]));let delta=Number(clock.slice(0,2))*60+Number(clock.slice(3))-Number(p.hour)*60-Number(p.minute);if(delta>720)delta-=1440;if(delta< -720)delta+=1440;t+=delta*60000;}
- return new Date(t).toISOString();
-}
 const dates=(title:string,source:string,url:string,clock:string,days:string[],tentative=false):CopilotEvent[]=>days.map(day=>({title,source,url,at:easternInstant(day,clock),tentative}));
 /** Every dated US economy event in the checked official schedules. */
 export const macroEvents=[

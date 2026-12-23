@@ -7,7 +7,7 @@ import {useEffect,useState} from "react";
 import {useSessionQuoteReading} from "./use-session-quotes";
 import {useWhyScan} from "./use-why-scan";
 import {isMultipliedFund} from "../lib/market/multiplied-fund";
-import {likelyDataError} from "../lib/market/mover-data-check";
+import {likelyDataError,ordinaryMover} from "../lib/market/mover-data-check";
 import {useWatchlist} from "../lib/use-watchlist";
 import {moverSessionLabel} from "../lib/research-workflow";
 import {marketSessionState} from "../lib/studio/market-session";
@@ -60,9 +60,7 @@ export function MarketMovers({part="list",strong=[]}:{part?:"board"|"list"|"full
   const currentSession=marketSessionState(new Date(observedAt));
   const displayedSession=result?.status==="ok"?moverSessionLabel(result.session,result.sessionDate):null;
   const isExtendedFresh=(result?.session==="pre-market"||result?.session==="after-hours"||result?.session==="overnight")&&result.session===currentSession&&result.status==="ok"&&!state.error&&!!result.lastUpdated&&resultAge>=-5000&&resultAge<=20*60_000;
-  const visibleSecurity=(row: MarketMover)=>showSpecial || (row.price>=1 &&
-    !/\b(warrants?|rights?|units?)\b/i.test(row.name) &&
-    (row.securityType==="common-stock" || !/[.\-](W|WS|R|RT|U)$/.test(row.symbol)));
+  const visibleSecurity=(row: MarketMover)=>showSpecial || ordinaryMover(row);
   const suspect=(row:MarketMover)=>!showSuspect&&likelyDataError(row)!==null;
   const shown=(rows:MarketMover[])=>rows.filter(visibleSecurity);
   const hiddenSuspect=[...shown(result?.gainers??[]),...shown(result?.losers??[])].filter(suspect);
