@@ -23,7 +23,7 @@ The same APK works for a first install and for updating an older one.
 
 **Small update.** For changes to screens and logic only. In `mobile/`, run
 `npx eas-cli@latest update --channel preview --environment preview --message "What changed"`.
-The app downloads it on opening and uses it the next time it opens. It reaches only phones on the same `version`.
+The app downloads it when started and uses it the next time it is started. Close it fully (swipe it away) in between; switching back to it does not count. It reaches only phones on the same `version`.
 
 Stay on Expo's free plan. If a limit is reached, wait; do not upgrade.
 
@@ -45,4 +45,4 @@ Not run yet. Record the date and result of each.
 - Aeroplane mode, at launch and in use, shows the offline message and does not sign out.
 - The chart follows a finger and the page still scrolls.
 - Largest system font, TalkBack, dark mode and light mode are usable.
-- A small update arrives after the app is opened twice.
+- A small update arrives after the app is fully closed and started twice.

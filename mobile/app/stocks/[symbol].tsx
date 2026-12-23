@@ -38,7 +38,7 @@ export default function StockScreen() {
   const t = useTheme(), router = useRouter(), insets = useSafeAreaInsets(), {explain} = useAccount();
   const [stock, setStock] = useState<Part<AppStock>>(waiting), [daily, setDaily] = useState<Part<Bar[]>>(waiting), [intraday, setIntraday] = useState<Part<Bar[]>>(waiting);
   const [news, setNews] = useState<Part<Headline[]>>(waiting), [price, setPrice] = useState<Part<Price>>(waiting), [list, setList] = useState<Watchlist | null>(null);
-  const [range, setRange] = useState<Range>("6M"), [picked, setPicked] = useState<number | null>(null), [saving, setSaving] = useState(false), [at, setAt] = useState(() => new Date());
+  const [range, setRange] = useState<Range>("6M"), [picked, setPicked] = useState<number | null>(null), [saving, setSaving] = useState(false);
 
   // Each part loads on its own. A failed one keeps what it already shows.
   const fill = useCallback(async <V,>(task: Promise<V>, set: (change: (old: Part<V>) => Part<V>) => void) => {
@@ -47,22 +47,24 @@ export default function StockScreen() {
   const load = useCallback(async () => {
     const results = await Promise.all([
       fill(api.stock(symbol), setStock), fill(api.history(symbol, "daily"), setDaily), fill(api.history(symbol, "intraday"), setIntraday), fill(api.news(symbol), setNews),
-      fill(api.quotes([symbol]).then(quotes => {const now = new Date(); setAt(now); return readPrice(symbol, quotes.live[symbol], quotes.completed[symbol], now);}), setPrice),
+      fill(api.quotes([symbol]).then(quotes => readPrice(symbol, quotes.live[symbol], quotes.completed[symbol], new Date())), setPrice),
       api.watchlist().then(value => {setList(value); return true;}, error => {explain(error); return false;}),
     ]);
     return results.every(Boolean);
   }, [symbol, fill, explain]);
-  const {refreshing, refresh} = useRefresh(load, 600_000);
+  const {refreshing, refresh, today} = useRefresh(load, 600_000);
 
   const {bars, change, label} = useMemo(() => {
     const all = barsFor(range, daily.value ?? [], intraday.value ?? []);
-    return {bars: thin(all, 180), change: rangeChange(all), label: rangeLabel(range, all)};
+    return {bars: thin(all, 180), // Without daily prices the previous close is unknown, so a one-day change would be wrong.
+      change: range === "1D" && !daily.value ? null : rangeChange(all), label: rangeLabel(range, all)};
   }, [range, daily.value, intraday.value]);
+  const now = new Date(today);
   const chart = range === "1D" ? intraday : daily, point = picked === null ? undefined : bars[picked];
   const kind = businessKind(symbol, stock.value?.sector), {fill: ground, ink} = kindColors(t.name)[kind], shade = kindShade[kind], button = ink === dark ? dark : shade;
   const name = stock.value ? shortCompanyName(stock.value.name) : symbol, saved = list?.symbols.includes(symbol) ?? false;
-  const time = price.value && priceTime(price.value, at), quality = stock.value?.quality;
-  const closes = bars.map(bar => bar.close), summary = change === null ? "" : `${name} price chart. ${label}, ${percent(change)}. Highest ${money(Math.max(...closes))}, lowest ${money(Math.min(...closes))}.`;
+  const time = price.value && priceTime(price.value, now), quality = stock.value?.quality;
+  const closes = bars.map(bar => bar.close), summary = change === null ? name + " price chart" : `${name} price chart. ${label}, ${percent(change)}. Highest ${money(Math.max(...closes))}, lowest ${money(Math.min(...closes))}.`;
 
   const save = async (next: WatchlistChange) => {
     if (!list) return;
@@ -79,7 +81,7 @@ export default function StockScreen() {
     <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} progressViewOffset={insets.top} colors={["#2448e8"]} progressBackgroundColor="#ffffff" />} contentContainerStyle={{paddingBottom: insets.bottom + 28}}>
       <View style={{backgroundColor: ground, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 18, gap: 14}}>
         <View style={{flexDirection: "row", justifyContent: "space-between"}}>
-          <Round label="Back" background={button} onPress={() => router.back()}><Icon name="back" color="#ffffff" /></Round>
+          <Round label="Back" background={button} onPress={() => router.canGoBack() ? router.back() : router.replace("/")}><Icon name="back" color="#ffffff" /></Round>
           <Round label={saved ? "On your watchlist. Remove" : "Add to your watchlist"} background={button} disabled={!list || saving} onPress={star}><Icon name="star" size={24} color={saved ? yellow : "#ffffff"} fill={saved ? yellow : "none"} /></Round>
         </View>
         <View style={{gap: 6}}>
@@ -88,7 +90,7 @@ export default function StockScreen() {
             {point ? money(point.close) : price.value ? money(price.value.price) : price.problem ? "Unavailable" : " "}
           </T>
           <View style={{flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, minHeight: 21}}>
-            {point ? <T size={15} weight={500} color={ink}>{point.timestamp.endsWith("T00:00:00Z") || point.timestamp.endsWith("T00:00:00.000Z") ? dateText(point.timestamp, true) + ", close" : momentText(point.timestamp, at)}</T>
+            {point ? <T size={15} weight={500} color={ink}>{point.timestamp.endsWith("T00:00:00Z") || point.timestamp.endsWith("T00:00:00.000Z") ? dateText(point.timestamp, true) + ", close" : momentText(point.timestamp, now)}</T>
               : change === null ? null : <><T size={15} weight={500} color={ink}>{label}</T><Move value={change} size={15} color={ink} /></>}
           </View>
         </View>
@@ -114,7 +116,7 @@ export default function StockScreen() {
         <Section title="News" part={news} retry={refresh}>
           {news.value?.length ? news.value.slice(0, 5).map(item => <Pressable key={item.id} accessibilityRole={item.url ? "link" : "text"} disabled={!item.url} onPress={() => {if (item.url) Linking.openURL(item.url).catch(() => Alert.alert("This link could not be opened."));}} style={{paddingVertical: 12, gap: 4, minHeight: 44}}>
             <T line={22} weight={600}>{item.headline}</T>
-            <T size={13} line={18} color={t.sub}>{[item.source, momentText(item.publishedAt, at)].filter(Boolean).join(", ")}</T>
+            <T size={13} line={18} color={t.sub}>{[item.source, momentText(item.publishedAt, now)].filter(Boolean).join(", ")}</T>
           </Pressable>) : <T size={15} line={22} color={t.sub} style={{paddingVertical: 12}}>No recent news.</T>}
         </Section>
       </View>

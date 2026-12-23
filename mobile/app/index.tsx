@@ -35,7 +35,7 @@ export default function WatchlistScreen() {
       return false;
     }
   }, [explain]);
-  const {refreshing, refresh} = useRefresh(load, 600_000);
+  const {refreshing, refresh, today} = useRefresh(load, 600_000);
   // A star changed on a stock page shows here on the way back.
   const seen = useRef(starred.count);
   useFocusEffect(useCallback(() => {if (seen.current !== starred.count) {seen.current = starred.count; void refresh();}}, [refresh]));
@@ -44,11 +44,11 @@ export default function WatchlistScreen() {
     const at = prices?.at ?? new Date(), quotes = prices?.quotes, volatile = new Set(list?.volatileSymbols);
     const found = (list?.symbols ?? []).filter(symbol => volatile.has(symbol) === (shown === "volatile")).map(symbol => {
       const company = quotes?.companies[symbol], price = readPrice(symbol, quotes?.live[symbol], quotes?.completed[symbol], at);
-      return {symbol, name: company ? shortCompanyName(company.name) : symbol, sector: company?.sector ?? null, price, note: priceTime(price, at)};
+      return {symbol, name: company ? shortCompanyName(company.name) : symbol, sector: company?.sector ?? null, price, note: priceTime(price, new Date(today))};
     });
     const when = commonLabel(found.map(row => row.note));
     return {when, rows: sortByChange(found).map((row): Row => ({...row, note: row.note === when ? null : row.note}))};
-  }, [list, prices, shown]);
+  }, [list, prices, shown, today]);
 
   const change = useCallback(async (next: WatchlistChange) => {
     if (!list) return "Your watchlist has not loaded yet.";

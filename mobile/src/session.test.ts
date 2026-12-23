@@ -107,3 +107,15 @@ it("treats a Google account Supabase turns away as refused, not offline", async 
   fetcher.mockResolvedValueOnce(Response.json({error_code: "signup_disabled"}, {status: 422}));
   await expect(make().signIn("other-account")).rejects.toBeInstanceOf(SignedOut);
 });
+it.each([
+  [400, {error_code: "validation_failed", msg: "Unacceptable audience in id_token"}, "Unacceptable audience in id_token"],
+  [401, {message: "Invalid API key"}, "Invalid API key"],
+  [400, {error: "invalid request", error_description: "Nonces mismatch"}, "Nonces mismatch"],
+  [404, {}, "404"],
+])("names a sign-in setup problem instead of blaming the account (%i)", async (status, body, words) => {
+  saved = null;
+  fetcher.mockResolvedValueOnce(Response.json(body, {status}));
+  const error = await make().signIn("google-id-token").catch((reason: unknown) => reason);
+  expect(error).not.toBeInstanceOf(SignedOut);
+  expect(String(error)).toContain(words);
+});

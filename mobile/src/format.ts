@@ -46,5 +46,6 @@ export function commonLabel(labels: (string | null)[]): string | null {
 const words: Record<Range, [string, number]> = {"1D": ["Last session", 0], "1W": ["Past week", 0], "6M": ["Past 6 months", 180], "1Y": ["Past year", 360], "5Y": ["Past 5 years", 1820]};
 export function rangeLabel(range: Range, bars: Bar[]): string {
   const [word, days] = words[range], first = bars[0], last = bars.at(-1);
+  if (range === "1D" && first && last && first.timestamp.slice(0, 10) === last.timestamp.slice(0, 10)) return "Since open";
   return days && first && last && Date.parse(last.timestamp) - Date.parse(first.timestamp) < (days - 14) * 86_400_000 ? "Since " + dateText(first.timestamp, true) : word;
 }

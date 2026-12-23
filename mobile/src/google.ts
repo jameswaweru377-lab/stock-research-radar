@@ -1,5 +1,6 @@
 import {GoogleSignin, isErrorWithCode, isSuccessResponse, statusCodes} from "@react-native-google-signin/google-signin";
 import {config} from "./config";
+import {Offline} from "./session";
 
 GoogleSignin.configure({webClientId: config.googleWebClientId});
 
@@ -14,6 +15,7 @@ export async function googleIdToken(): Promise<string | null> {
   } catch (error) {
     if (isErrorWithCode(error)) {
       if (error.code === statusCodes.IN_PROGRESS) return null;
+      if (error.code === "7") throw new Offline(); // Google's code for no network.
       if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) throw new Error("Update Google Play services, then try again.");
       throw new Error(`Google sign-in failed (${error.code}). Try again.`);
     }

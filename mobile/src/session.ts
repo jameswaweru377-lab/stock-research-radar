@@ -24,14 +24,18 @@ export function createSession({store, fetch: fetcher, now, url, key}: {store: St
   async function exchange(grant: string, body: object) {
     const started = visit, reply = await post("token?grant_type=" + grant, body);
     if (started !== visit) throw new SignedOut();
-    // A turned-away Google account can come back as other 4xx codes. A saved session is dropped only on a clear refusal.
-    if ([400, 401, 403].includes(reply.status) || (grant === "id_token" && reply.status >= 400 && reply.status < 500 && ![408, 429].includes(reply.status))) {
+    let data: Record<string, unknown> | null = null;
+    try {data = JSON.parse(reply.body);} catch {}
+    // At sign-in, only these codes are about the account. Anything else is a setup problem the owner needs to see.
+    if (grant === "id_token" && reply.status >= 400 && reply.status < 500 && ![408, 429].includes(reply.status) && !["signup_disabled", "user_banned"].includes(String(data?.error_code))) {
+      const reason = [data?.msg, data?.message, data?.error_description, data?.error_code].find(text) ?? "error " + reply.status;
+      throw new Error("Sign-in is not set up correctly: " + reason.slice(0, 200));
+    }
+    if ([400, 401, 403].includes(reply.status) || (grant === "id_token" && reply.status === 422)) {
       access = null;
       await store.clear();
       throw new SignedOut();
     }
-    let data: {access_token?: unknown; refresh_token?: unknown; expires_in?: unknown} | null = null;
-    try {data = JSON.parse(reply.body);} catch {}
     if (!reply.ok || !text(data?.access_token) || !text(data.refresh_token) || typeof data.expires_in !== "number") throw new Offline();
     await store.set(data.refresh_token);
     // Signed out while saving: do not leave a session behind.

@@ -33,3 +33,7 @@ it("does not claim five years for a new listing", () => {
   expect(rangeLabel("6M", [])).toBe("Past 6 months");
   expect(dateText("2026-12-10", true)).toBe("10 December 2026");
 });
+it("says when a day is measured from its own open", () => {
+  const minute = (at: string) => ({timestamp: at, close: 1});
+  expect(rangeLabel("1D", [minute("2026-12-22T14:30:00Z"), minute("2026-12-22T20:59:00Z")])).toBe("Since open");
+});
