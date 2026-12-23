@@ -145,11 +145,13 @@ async function readCloud(cfg: Config, user: VerifiedAccount): Promise<WorkspaceS
   } catch { throw new AccountError("Cloud data exceeds supported limits or contains unsupported values. No upload or import was performed.", 409); }
 }
 async function readWatchlistOnly(cfg: Config, user: VerifiedAccount) {
-  const res = await provider(cfg, "/rest/v1/radar_watchlist_items?select=user_id,symbol&user_id=eq." + encodeURIComponent(user.id) + "&order=symbol.asc&limit=201", user.token, {headers:{Prefer:"count=exact"}});
+  const res = await provider(cfg, "/rest/v1/radar_watchlist_items?select=user_id,symbol,category&user_id=eq." + encodeURIComponent(user.id) + "&order=symbol.asc&limit=201", user.token, {headers:{Prefer:"count=exact"}});
   if (!res.ok) throw new AccountError("Watchlist unavailable.",503);
   const rows = await res.json();
   if (!Array.isArray(rows) || rows.length > cloudRowLimit || Number(res.headers.get("content-range")?.match(/\/(\d+)$/)?.[1]) !== rows.length || rows.some(r=>r.user_id!==user.id)) throw new AccountError("Incomplete watchlist.",503);
-  return parseCloudSnapshot({symbols:rows.map(r=>r.symbol),notes:[]}).symbols;
+  if(rows.some(r=>r.category!=="normal"&&r.category!=="volatile"))throw new AccountError("Invalid watchlist category.",503);
+  const symbols=parseCloudSnapshot({symbols:rows.map(r=>r.symbol),notes:[]}).symbols;
+  return {symbols,volatileSymbols:rows.filter(r=>r.category==="volatile").map(r=>r.symbol) as string[]};
 }
 async function changeWatchlist(cfg:Config,user:VerifiedAccount,body:Record<string,unknown>) {
   const current=await readWatchlistOnly(cfg,user);
@@ -157,16 +159,27 @@ async function changeWatchlist(cfg:Config,user:VerifiedAccount,body:Record<strin
   const incoming=action==="watchlist-import"?body.symbols:[body.symbol];
   if(!Array.isArray(incoming)||incoming.length>cloudRowLimit||incoming.some(s=>typeof s!=="string"||normalizeSymbol(s)!==s)) throw new AccountError("Invalid watchlist symbols.");
   if(action==="watchlist-import"&&body.confirmation!=="import-browser-watchlist") throw new AccountError("Explicit browser import confirmation required.");
-  const additions=[...new Set(incoming as string[])].filter(s=>!current.includes(s));
+  const categorized=action==="watchlist-set-category";
+  const category=body.category;
+  if(categorized&&category!=="normal"&&category!=="volatile")throw new AccountError("Choose Normal or Volatile.");
+  const symbol=incoming[0] as string;
+  const additions=[...new Set(incoming as string[])].filter(s=>!current.symbols.includes(s));
   if(action==="watchlist-remove"){
     const res=await provider(cfg,"/rest/v1/radar_watchlist_items?user_id=eq."+encodeURIComponent(user.id)+"&symbol=eq."+encodeURIComponent(incoming[0] as string),user.token,{method:"DELETE"});
     if(!res.ok)throw new AccountError("Could not remove watchlist symbol.",503);
+  }else if(categorized&&current.symbols.includes(symbol)){
+    if(current.volatileSymbols.includes(symbol)!==(category==="volatile")){
+      const res=await provider(cfg,"/rest/v1/radar_watchlist_items?user_id=eq."+encodeURIComponent(user.id)+"&symbol=eq."+encodeURIComponent(symbol),user.token,{method:"PATCH",body:JSON.stringify({category})});
+      if(!res.ok)throw new AccountError("Could not change watchlist category.",503);
+    }
   }else if(additions.length){
-    if(current.length+additions.length>cloudRowLimit)throw new AccountError("Watchlist limit reached.",409);
-    const res=await provider(cfg,"/rest/v1/radar_watchlist_items?on_conflict=user_id,symbol",user.token,{method:"POST",headers:{Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify(additions.map(symbol=>({user_id:user.id,symbol})))});
+    if(current.symbols.length+additions.length>cloudRowLimit)throw new AccountError("Watchlist limit reached.",409);
+    const res=await provider(cfg,"/rest/v1/radar_watchlist_items?on_conflict=user_id,symbol",user.token,{method:"POST",headers:{Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify(additions.map(symbol=>({user_id:user.id,symbol,...(categorized?{category}:{})})))});
     if(!res.ok)throw new AccountError("Could not save watchlist.",503);
   }
-  return readWatchlistOnly(cfg,user);
+  const updated=await readWatchlistOnly(cfg,user);
+  if(categorized&&(!updated.symbols.includes(symbol)||updated.volatileSymbols.includes(symbol)!==(category==="volatile")))throw new AccountError("Watchlist changed in another session. Reload and try again.",409);
+  return updated;
 }
 async function uploadCloud(cfg: Config, user: VerifiedAccount, incoming: WorkspaceSnapshot) {
   const existing = await readCloud(cfg, user);
@@ -203,7 +216,7 @@ export async function GET(request: Request) {
   try {
     const token = requestToken(request);
     const user = await verifyAccount(cfg, token);
-    if(view==="watchlist"){if(!user)return json({error:"Sign in to access your watchlist."},401);return json({accountId:user.id,symbols:await readWatchlistOnly(cfg,user)});}
+    if(view==="watchlist"){if(!user)return json({error:"Sign in to access your watchlist."},401);return json({accountId:user.id,...await readWatchlistOnly(cfg,user)});}
     const output = json({ configured: true, account: accountInfo(user) });
     return user ? output : clearSession(output);
   } catch (error) { return failure(error); }
@@ -231,7 +244,7 @@ export async function POST(request: Request) {
     const user = await verifyAccount(cfg, token);
     if (!user) return clearSession(json({ error: "Sign in again before syncing your workspace." }, 401));
     if (body.accountId !== user.id) throw new AccountError("Account changed. Reload account status before syncing.", 409);
-    if (["watchlist-add","watchlist-remove","watchlist-import"].includes(String(body.action))) return json({accountId:user.id,symbols:await changeWatchlist(cfg,user,body)});
+    if (["watchlist-add","watchlist-remove","watchlist-import","watchlist-set-category"].includes(String(body.action))) return json({accountId:user.id,...await changeWatchlist(cfg,user,body)});
     if (body.action === "preview-cloud") return json({ snapshot: await readCloud(cfg, user) });
     if (body.action === "upload") {
       if (body.confirmation !== "upload-additions-only") throw new AccountError("Explicit upload confirmation is required.");

@@ -10,7 +10,7 @@ Apply `drizzle/0001_sec_fundamentals.sql` and `drizzle/0002_research_workspace.s
 
 | Table | Intended access by a non-anonymous authenticated user |
 | --- | --- |
-| `radar_watchlist_items` | Read, add, rename symbol, remove own |
+| `radar_watchlist_items` | Read, add, change category, rename symbol, remove own |
 | `radar_research_notes` | Read, add, edit stage/note, remove own |
 | `radar_history_datasets` | Read, add and delete own entire authorized import |
 | `radar_daily_bars` | Read and append own observations; delete only with parent dataset |
@@ -178,3 +178,7 @@ ROLLBACK;
 ```
 
 Following a successful disposable run, review Supabase security/performance advisors and validate authenticated requests through the actual Data API with each test account. The five intentionally private SEC tables may produce an informational no-policy advisory; do not add permissive policies to silence it. Any hosted rollout requires confirming the no-cost plan and explicitly verifying permission scopes and authenticated synchronization.
+
+### Watchlist categories
+
+Apply the additive `drizzle/0030_watchlist_category.sql` before deploying the categorized watchlist. Existing rows default to normal; the primary key remains (user_id, symbol), and the existing owner read/insert/update/delete RLS policies are unchanged. The owner can explicitly move a saved symbol between normal and volatile; the volatile label is user-selected, not a measured risk score. Legacy imports only add new symbols with normal defaults and cannot overwrite an existing category. Other watchlist features continue to use the union of both lists.

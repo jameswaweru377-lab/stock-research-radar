@@ -1,0 +1,17 @@
+.dialog {
+ position: fixed; inset: 0; margin: auto; box-sizing: border-box;
+ width: min(92vw, 420px); max-height: 90dvh; overflow: auto;
+ border: 1px solid var(--line); border-radius: 20px; padding: 24px;
+ background: var(--bg); color: var(--ink); box-shadow: 0 24px 80px #0006;
+}
+.dialog::backdrop { background: #0a101db3; }
+.dialog h2 { margin: 6px 0 8px; }
+.eyebrow { color: var(--sub); font-size: 12px; font-weight: 700; letter-spacing: .08em; }
+.choices { display: grid; gap: 10px; margin-block: 18px; }
+.choice { display: grid; text-align: left; gap: 2px; padding: 14px 16px; min-height: 58px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); cursor: pointer; }
+.choice b { font-size: 16px; }
+.choice small { color: var(--sub); font-size: 13px; }
+.choice:hover { border-color: var(--ink); background: var(--surface); }
+.choice:focus-visible, .remove:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
+.remove { border: 0; background: transparent; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: 44px; }

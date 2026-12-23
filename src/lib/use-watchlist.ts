@@ -1,14 +1,22 @@
 "use client";
 import {useEffect,useSyncExternalStore} from "react";
 import {readWatchlist} from "./watchlist-storage";
+import {chooseWatchlistCategory,type WatchlistCategory} from "./watchlist-choice";
 const listeners=new Set<()=>void>();
 let status:"loading"|"ready"|"unavailable"="loading";
-let accountId:string|null=null, snapshot="[]", pending:Promise<void>|null=null, last=0;
+let accountId:string|null=null, snapshot="[]", volatileSnapshot="[]", pending:Promise<void>|null=null, last=0;
 const emit=()=>listeners.forEach(fn=>fn());
-function publish(id:string|null,symbols:string[]){
- status=id?"ready":"unavailable";accountId=id;snapshot=JSON.stringify(symbols);
+function publish(id:string|null,symbols:string[],volatileSymbols:string[]=[]){
+ status=id?"ready":"unavailable";accountId=id;snapshot=JSON.stringify(symbols);volatileSnapshot=JSON.stringify(volatileSymbols);
  if(id)try{localStorage.setItem("radar.watchlist.cache:"+id,snapshot);}catch{}
  emit();
+}
+function validCategories(data:unknown):data is {accountId:string;symbols:string[];volatileSymbols:string[]}{
+ if(!data||typeof data!=="object")return false;
+ const d=data as {accountId?:unknown;symbols?:unknown;volatileSymbols?:unknown};
+ if(typeof d.accountId!=="string"||!Array.isArray(d.symbols)||!Array.isArray(d.volatileSymbols)||d.symbols.length>200)return false;
+ const symbols=new Set(d.symbols);
+ return symbols.size===d.symbols.length&&d.symbols.every(s=>typeof s==="string")&&new Set(d.volatileSymbols).size===d.volatileSymbols.length&&d.volatileSymbols.every(s=>typeof s==="string"&&symbols.has(s));
 }
 async function refresh(force=false){
  if(pending)return pending;
@@ -16,7 +24,7 @@ async function refresh(force=false){
  pending=(async()=>{try{
   const res=await fetch("/api/account?view=watchlist",{cache:"no-store"});
   const data=await res.json();
-  if(res.ok&&typeof data.accountId==="string"&&Array.isArray(data.symbols))publish(data.accountId,data.symbols);
+  if(res.ok&&validCategories(data))publish(data.accountId,data.symbols,data.volatileSymbols);
   else publish(null,[]);
  }catch{publish(null,[]);}finally{last=Date.now();pending=null;emit();}})();
  return pending;
@@ -27,16 +35,29 @@ export function useWatchlist(){
  useEffect(()=>{void refresh();const focus=()=>{void refresh(true);};window.addEventListener("focus",focus);const interval=window.setInterval(()=>{if(document.visibilityState==="visible")void refresh();},60000);return()=>{window.removeEventListener("focus",focus);clearInterval(interval);};},[]);
  return JSON.parse(value) as string[];
 }
-async function mutate(body:Record<string,unknown>){
+async function mutate(body:Record<string,unknown>,expectedAccount?:string){
  await refresh(true);if(!accountId)return "Sign in to save your watchlist.";
- try{const res=await fetch("/api/account",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,accountId})});const data=await res.json();
+ if(expectedAccount&&accountId!==expectedAccount)return "Account changed. Refresh and retry.";
+ const id=accountId;
+ try{const res=await fetch("/api/account",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,accountId:id})});const data=await res.json();
  if(!res.ok)return data.error??"Watchlist could not be saved.";
- if(data.accountId!==accountId||!Array.isArray(data.symbols))return "Account changed. Refresh and retry.";
- publish(data.accountId,data.symbols);return "";
+ if(!validCategories(data)||data.accountId!==id||accountId!==id)return "Account changed. Refresh and retry.";
+ publish(data.accountId,data.symbols,data.volatileSymbols);return "";
  }catch{return "Watchlist could not be saved.";}
 }
-export async function toggleWatchlist(symbol:string){
- return mutate({action:(JSON.parse(snapshot) as string[]).includes(symbol)?"watchlist-remove":"watchlist-add",symbol});
+/** Category choice is explicit; cancellation never sends a mutation. Existing symbols can be moved or removed. */
+export async function toggleWatchlist(symbol:string):Promise<string|null>{
+ if(status!=="ready")await refresh(true);
+ if(!accountId)return "Sign in to save your watchlist.";
+ const id=accountId;
+ const current:WatchlistCategory|null=(JSON.parse(snapshot) as string[]).includes(symbol)?((JSON.parse(volatileSnapshot) as string[]).includes(symbol)?"volatile":"normal"):null;
+ const choice=await chooseWatchlistCategory(symbol,current);
+ if(choice===null)return null;
+ return mutate(choice==="remove"?{action:"watchlist-remove",symbol}:{action:"watchlist-set-category",symbol,category:choice},id);
+}
+export function useVolatileWatchlist(){
+ const value=useSyncExternalStore(subscribe,()=>volatileSnapshot,()=>"[]");
+ return JSON.parse(value) as string[];
 }
 export async function importBrowserWatchlist(){
  const symbols=readWatchlist();

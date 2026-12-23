@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useSyncExternalStore } from "react";
-import { useWatchlist, useWatchlistStatus } from "@/lib/use-watchlist";
+import { useWatchlist, useWatchlistStatus, useVolatileWatchlist } from "@/lib/use-watchlist";
 import type { StockSummary } from "@/lib/data/types";
 import { businessKind, businessKinds } from "../lib/business-color";
 import { parsePriceAlerts, readAlertSnapshot, subscribeAlerts, type PriceAlert } from "../lib/market/chart-price-alerts";
@@ -55,6 +55,7 @@ function Spread({ symbols, group }: { symbols: string[]; group: (symbol: string)
 export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
   const { format } = useCurrency();
   const symbols = useWatchlist(), status = useWatchlistStatus();
+  const volatile=new Set(useVolatileWatchlist());
   const { quotes, checkedAt } = useSessionQuoteReading(symbols, undefined, true), closes = useCloses(symbols), tags = useWhyScan(symbols, symbols);
   const firstBatch=useDisplayQuoteReading(symbols.slice(0,30));
   const secondBatch=useDisplayQuoteReading(symbols.slice(30,40));
@@ -78,15 +79,16 @@ export function WatchlistPanel({ stocks }: { stocks: StockSummary[] }) {
   if (!symbols.length && status==="loading") return <p className="watch-empty" role="status">Loading your saved stocks…</p>;
   if (status==="unavailable") return <p className="watch-empty" role="status">Watchlist unavailable. Try again shortly.</p>;
   if (!symbols.length) return <div className="d-stack"><header className="d-col"><h1 className="d-h1">Save the stocks you care about</h1><p className="d-lede">They will show here, with anything new at the top.</p></header>
-    <div className="d-block" data-kind="tech"><p className="watch-empty">You have not saved any stocks yet.</p><Link href="/screener" className="d-btn" data-soft>Find a stock</Link></div></div>;
+    <div className="d-block" data-kind="tech"><p className="watch-empty">You have not saved any stocks yet.</p><Link href="/screener" className="d-btn" data-soft>Find a stock</Link></div><Alerts alerts={alerts} quotes={quotes} names={symbol=>name(symbol)??symbol}/><GroupedWatchHeat stocks={[]} scope="volatile"/></div>;
   return <div className="d-stack">
     <div className="d-col" style={{ gap: 28 }}>
       <header className="d-between" style={{ alignItems: "center" }}>
         <div className="d-col" style={{ gap: 10 }}><h1 className="d-h1">{count === 0 ? "Your saved stocks" : `${words[count] ?? count} of your stocks ${count === 1 ? "needs" : "need"} a look`}</h1><p className="d-lede">{sessionLabel}. {coverage}</p></div>
         <Link href="/screener" className="d-btn">+ Add a stock</Link>
       </header>
-      <GroupedWatchHeat stocks={heatStocks}/>
+      <GroupedWatchHeat stocks={heatStocks.filter(stock=>!volatile.has(stock.symbol))}/>
     </div>
     <div className="watch-lower"><Alerts alerts={alerts} quotes={quotes} names={symbol => { const full = name(symbol); return full ? shortCompanyName(full) : symbol; }}/><Spread symbols={symbols} group={group}/></div>
+    <GroupedWatchHeat stocks={heatStocks.filter(stock=>volatile.has(stock.symbol))} scope="volatile"/>
   </div>;
 }

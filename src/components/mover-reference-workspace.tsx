@@ -144,7 +144,7 @@ export function MoverInstrument({symbol,row,windows,rankingSource,rankingAt,char
     <strong className="d-big">{price===null?(reading.status==="loading"?"Loading…":"Unavailable"):money(price)}</strong>
     {!direction&&chart&&price!==null&&<p className="stock-hero-move">Change unavailable</p>}{direction&&<p className="stock-hero-move">{direction==="No change"?direction:`${direction} ${money(Math.abs(change!))}, or ${Math.abs(move!).toFixed(2)}%`}</p>}
     <small>{timestamp(at)}. {source??"Price unavailable"}{current?.priceKind==="indicative-midpoint"?", indicative":""}</small>{shape&&<span className="stock-hero-shape" title={shape.note}>{shape.label}</span>}</div>
-   <div className="stock-hero-actions"><button type="button" className="d-btn" aria-pressed={saved} aria-label={(saved?"Remove ":"Add ")+symbol+(saved?" from":" to")+" watchlist"} onClick={async()=>setMessage(await toggleWatchlist(symbol))}>{saved?"✓ Watching":"+ Watch"}</button><Link className="d-btn" data-second href={chart?"/chart/"+encodeURIComponent(symbol):"/stocks/"+encodeURIComponent(symbol)}>{chart?"Full chart":"Open its page"}</Link>{message&&<small role="alert">{message}</small>}</div>
+   <div className="stock-hero-actions"><button type="button" className="d-btn" aria-pressed={saved} aria-label={(saved?"Remove ":"Add ")+symbol+(saved?" from":" to")+" watchlist"} aria-haspopup="dialog" onClick={async()=>setMessage((await toggleWatchlist(symbol))??"")}>{saved?"✓ Watching":"+ Watch"}</button><Link className="d-btn" data-second href={chart?"/chart/"+encodeURIComponent(symbol):"/stocks/"+encodeURIComponent(symbol)}>{chart?"Full chart":"Open its page"}</Link>{message&&<small role="alert">{message}</small>}</div>
   </div>
   {chart?.(dayMove)}
  </section>
