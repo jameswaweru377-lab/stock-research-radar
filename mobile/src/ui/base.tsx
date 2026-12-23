@@ -14,6 +14,7 @@ const paths = {
   today: "M3 20h18M5 20V11h5v9M10 20V5h5v15M15 20v-7h4v7", markets: "M4 20V10M10 20V4M16 20v-8M21 20H2",
   search: "M4.500 11a6.500 6.500 0 1 0 13 0a6.500 6.500 0 1 0-13 0M16 16l5 5",
   back: "M15 5l-7 7 7 7", add: "M12 5v14M5 12h14", close: "M6 6l12 12M18 6L6 18",
+  portfolio: "M3.500 12a8.500 8.500 0 1 0 17 0a8.500 8.500 0 1 0-17 0M12 3.500V12l6 6",
   star: "M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z",
 };
 export function Icon({name, color, size = 22, fill = "none"}: {name: keyof typeof paths; color: string; size?: number; fill?: string}) {

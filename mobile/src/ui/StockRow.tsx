@@ -13,6 +13,10 @@ import {Move} from "./Move";
 export type Row = {symbol: string; name: string; sector: string | null; price: Price; note: string | null;
   /** Shown instead of the ticker. */
   about?: string;
+  /** Shown instead of the price, such as what a holding is worth. */
+  value?: string;
+  /** Tells rows apart when the symbol alone does not. */
+  key?: string;
   /** Position in a ranked list. */
   rank?: number;
   /** The price is still on its way, which is not the same as unavailable. */
@@ -27,13 +31,13 @@ function Spark({symbol, color}: {symbol: string; color: string}) {
 /** Everything about a row in one spoken sentence. */
 export const spoken = (row: Row) => {
   const change = row.price.changePercent;
-  return [row.rank && "Number " + row.rank, row.name, row.about, ...(row.loading ? ["price loading"] : [money(row.price.price), change === null ? "change unavailable" : percent(change), row.note])].filter(Boolean).join(", ");
+  return [row.rank && "Number " + row.rank, row.name, row.about, ...(row.loading ? ["price loading"] : [row.value ?? money(row.price.price), change === null ? "change unavailable" : percent(change), row.note])].filter(Boolean).join(", ");
 };
-export const StockRow = memo(function StockRow({row, onOpen, onMenu, spark = true, end}: {row: Row; onOpen: (symbol: string) => void; onMenu?: (row: Row) => void; spark?: boolean; end?: ReactNode}) {
+export const StockRow = memo(function StockRow({row, onOpen, onMenu, spark = true, end}: {row: Row; onOpen?: (symbol: string) => void; onMenu?: (row: Row) => void; spark?: boolean; end?: ReactNode}) {
   const t = useTheme(), {fill, ink} = kindColors(t.name)[businessKind(row.symbol, row.sector)], change = row.price.changePercent;
-  const main = <Pressable accessibilityRole="button" accessibilityLabel={spoken(row)}
-    accessibilityHint="Opens the stock" {...(onMenu ? {accessibilityActions: [{name: "longpress", label: "Move or remove"}], onAccessibilityAction: () => onMenu(row), onLongPress: () => onMenu(row)} : {})}
-    onPress={() => onOpen(row.symbol)} android_ripple={{color: t.surface}}
+  const main = <Pressable accessibilityRole={onOpen ? "button" : "text"} accessibilityLabel={spoken(row)} disabled={!onOpen}
+    accessibilityHint={onOpen && "Opens the stock"} {...(onMenu ? {accessibilityActions: [{name: "longpress", label: "Move or remove"}], onAccessibilityAction: () => onMenu(row), onLongPress: () => onMenu(row)} : {})}
+    onPress={() => onOpen?.(row.symbol)} android_ripple={{color: t.surface}}
     style={{flex: end ? 1 : undefined, flexDirection: "row", alignItems: "center", gap: 12, minHeight: 68, paddingLeft: 20, paddingRight: end ? 8 : 20, paddingVertical: 8}}>
     {row.rank ? <T size={20} weight={800} maxFontSizeMultiplier={1.2} style={{minWidth: 24, textAlign: "center"}}>{row.rank}</T> : null}
     <View style={{width: 44, height: 44, borderRadius: 14, backgroundColor: fill, alignItems: "center", justifyContent: "center"}}><T size={20} weight={800} color={ink} allowFontScaling={false}>{row.name[0]?.toUpperCase()}</T></View>
@@ -44,7 +48,7 @@ export const StockRow = memo(function StockRow({row, onOpen, onMenu, spark = tru
     {spark ? <Spark symbol={row.symbol} color={change === null ? t.sub : change < 0 ? t.down : t.up} /> : null}
     <View style={{minWidth: 84, alignItems: "flex-end"}}>
       {row.loading ? <View style={{width: 64, height: 14, borderRadius: 7, backgroundColor: t.surface}} /> : <>
-      <T size={row.price.price === null ? 14 : 16} weight={row.price.price === null ? 500 : 700} line={21} color={row.price.price === null ? t.sub : t.ink}>{money(row.price.price)}</T>
+      <T size={row.price.price === null ? 14 : 16} weight={row.price.price === null ? 500 : 700} line={21} color={row.price.price === null ? t.sub : t.ink}>{row.value ?? money(row.price.price)}</T>
       {row.price.price === null ? null : <Move value={change} />}
       </>}
     </View>

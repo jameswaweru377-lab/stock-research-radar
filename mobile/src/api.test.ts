@@ -166,3 +166,22 @@ it("names today's strong companies while New York is open", async () => {
     expect((await api.strong(regular)).up[0]).toMatchObject({name: "LLY", price: {price: 1050}});
   } finally {vi.useRealTimers();}
 });
+it("reads the newest saved holdings and refuses unusable ones", async () => {
+  const day = {day: "2026-12-20", rows: [{account: "Demo", label: "AAA", shares: "1", valueCents: null}], removed: [], updatedAt: "2026-12-20T10:00:00Z"};
+  answer(() => Response.json({accountId: "owner", days: [day]}));
+  expect(await api.holdings()).toEqual(day);
+  expect(fetcher.mock.calls[0]![0]).toBe(site + "/api/account/holdings?view=latest");
+  answer(() => Response.json({accountId: "owner", days: []}));
+  expect(await api.holdings()).toBeNull();
+  answer(() => Response.json({accountId: "owner", days: [{...day, rows: "x"}]}));
+  await expect(api.holdings()).rejects.toMatchObject({status: 502});
+});
+it("reads holding prices and the exchange rate, dropping what is unusable", async () => {
+  answer(() => Response.json({status: "ok", marks: {AAA: {price: 5, asOf: "2026-12-22T15:00:00Z"}, BBB: {price: -1}}, completed: {session: "x"}}));
+  expect(await api.holdingPrices(["AAA", "BBB"])).toEqual({marks: {AAA: {price: 5, asOf: "2026-12-22T15:00:00Z"}}, at: expect.any(Number)});
+  expect(JSON.parse(String(fetcher.mock.calls[0]![1]!.body))).toEqual({symbols: ["AAA", "BBB"]});
+  answer(() => Response.json({rate: 129.5, updatedAt: "2026-12-22T00:00:01Z", source: "Example", stale: false}));
+  expect(await api.exchangeRate()).toEqual({kesPerUsd: 129.5, updatedAt: "2026-12-22T00:00:01Z", source: "Example", stale: false});
+  answer(() => Response.json({rate: 0, updatedAt: "2026-12-22T00:00:01Z", source: "Example"}));
+  await expect(api.exchangeRate()).rejects.toMatchObject({status: 502});
+});

@@ -13,10 +13,11 @@ import {holdingMarketMove} from "./portfolio-market-move";
 import {usePortfolioDelayedReading,type PortfolioDelayedReading} from "./portfolio-delayed-prices";
 import {estimateMarketGain,holdingMarketQuote,summarizeHoldingMarket} from "@/lib/portfolio-holdings-market";
 import {holdingRowMarketQuote} from "@/lib/portfolio-row-quotes";
+import {HoldingsAccountPanel} from "./holdings-account-panel";
 import {PortfolioSnowflake} from "./portfolio-snowflake";
 import {PortfolioVisitChart} from "./portfolio-visit-chart";
 
-const updateEvent = "radar-holdings-saved";
+export const updateEvent = "radar-holdings-saved";
 
 const quoteTime = new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Nairobi",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const appPercent = new Intl.NumberFormat("en-US", {style:"percent", maximumFractionDigits:2, signDisplay:"exceptZero"});
@@ -423,10 +424,11 @@ function PersonalHoldingsView({scope}: {scope:string}) {
           </div>
         </form>
       </dialog>
+      {!removalError && typeof raw !== "symbol" && typeof removalRaw !== "symbol" && <HoldingsAccountPanel storageKey={storageKey} removalKey={removalKey} raw={raw} removalRaw={removalRaw}/>}
       <section id="holdings-entry" className={"d-block " + styles.card + " " + styles.entry}>
         <div className={styles.sectionHead}><span className={styles.eyebrow}>Manual entry</span><h2 className="d-h2">{latest ? "Add a dated snapshot" : "Add your first snapshot"}</h2></div>
         <p>Enter your holdings as of one date. For a new purchase, copy the previous holdings, then enter updated shares and values before saving.</p>
-        <p className="d-note">Saved to this browser on this Radar address only. No sync or broker connection. Clearing site data removes your snapshots.</p>
+        <p className="d-note">Saved to this browser first. Clearing site data removes them unless they are also saved to your account above. No broker connection.</p>
         <form className={styles.form} onSubmit={review}>
           <label>Snapshot date <input className="control" type="date" required value={day} onChange={e=>{setDay(e.target.value);setPreview(null);}}/></label>
           <label>Holdings <textarea className="control" rows={7} maxLength={maxImportLength} required value={draft} aria-describedby="holdings-format" onChange={e=>{setDraft(e.target.value);setPreview(null);}}/></label>

@@ -10,6 +10,15 @@ const digits = (value: number, places: number) => {
 export function money(value: number | null): string {
   return value === null || value <= 0 ? "Unavailable" : "$" + digits(value, value < 1 ? 4 : 2);
 }
+/** An amount in US cents, shown in dollars or, given a sourced rate, in shillings. */
+export function cash(cents: number | null, kesPerUsd: number | null, signed = false): string {
+  if (cents === null) return "Unavailable";
+  const size = kesPerUsd === null ? "$" + digits(Math.abs(cents) / 100, 2) : "KES " + digits(Math.abs(cents) / 100 * kesPerUsd, 0);
+  return (cents < 0 ? "−" : signed && cents > 0 ? "+" : "") + size;
+}
+export function shareCount(count: number): string {
+  return count > 0 && count < 0.005 ? "<0.01" : digits(count, 2).replace(/\.?0+$/, "");
+}
 export function percent(value: number | null): string {
   if (value === null) return "Unavailable";
   const size = digits(Math.abs(value), 2);
@@ -30,6 +39,15 @@ const clock = (at: Date) => String(at.getHours()).padStart(2, "0") + ":" + Strin
 export function momentText(iso: string, now: Date): string {
   const at = new Date(iso);
   return at.toDateString() === now.toDateString() ? clock(at) : `${at.getDate()} ${monthNames[at.getMonth()]}, ${clock(at)}`;
+}
+/** The session a day's move belongs to, as in "+1.2% on Tuesday". */
+export function moveDay(closeDate: string | null, asOf: string | null, now: Date): string {
+  if (closeDate) {
+    const day = new Date(closeDate + "T00:00:00Z");
+    return "on " + (now.valueOf() - day.valueOf() < 7 * 86_400_000 ? dayNames[day.getUTCDay()] : dateText(closeDate));
+  }
+  const at = asOf ? new Date(asOf) : now;
+  return at.toDateString() === now.toDateString() ? "today" : `on ${at.getDate()} ${monthNames[at.getMonth()]}`;
 }
 export function priceTime(price: Price, now: Date): string | null {
   if (price.closeDate) {

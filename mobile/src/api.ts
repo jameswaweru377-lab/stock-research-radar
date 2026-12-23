@@ -1,9 +1,13 @@
+import {readAccountDays, type AccountDay} from "@radar/holdings-account";
 import type {DisplayQuote} from "@radar/market/display-quote";
+import type {PortfolioCompletedChange} from "@radar/portfolio-delayed";
+import {decodePortfolioMarks} from "@radar/portfolio-row-quotes";
 import {strongLiveCurrent, type StrongLiveReading} from "@radar/market/strong-live-moves";
 import {marketSessionOpen, marketSessionState} from "@radar/studio/market-session";
 import {isMultipliedFund} from "@radar/market/multiplied-fund";
 import {likelyDataError, ordinaryMover} from "@radar/market/mover-data-check";
 import type {Bar} from "./chart";
+import type {HoldingPrices} from "./portfolio";
 import type {Price} from "./price";
 import {fetchText, SignedOut, type Session} from "./session";
 
@@ -24,6 +28,7 @@ export type Listed = {symbol: string; name: string; sector: string | null; price
 export type Strong = {up: Listed[]; down: Listed[]};
 export type Movers = {gainers: Listed[]; losers: Listed[]};
 export type Ranked = Listed & {sixMonths: number | null};
+export type Rate = {kesPerUsd: number; updatedAt: string; source: string; stale: boolean};
 export type Found = {symbol: string; name: string};
 
 type Fields = Record<string, unknown>;
@@ -55,6 +60,10 @@ function readListed(value: unknown, change: string, when: {closeDate: string} | 
   return {symbol: row.symbol, name: row.name, sector: textOrNull(row.sector), price: {price, changePercent: price === null ? null : numberOrNull(row[change]), asOf: null, closeDate: null, current: "asOf" in when, ...when}};
 }
 const list = (value: unknown): unknown[] => {if (!Array.isArray(value)) throw malformed(); return value;};
+const readCompanies = (value: unknown) => Object.fromEntries(Object.entries(fields(value) ?? {}).flatMap(([symbol, item]) => {
+  const company = fields(item);
+  return text(company?.name) ? [[symbol, {name: company.name, sector: textOrNull(company.sector)}]] : [];
+}));
 const present = <V,>(value: V | null): value is V => value !== null;
 const groups = (symbols: string[]) => Array.from({length: Math.ceil(symbols.length / 30)}, (_, i) => symbols.slice(i * 30, i * 30 + 30).join(","));
 
@@ -84,7 +93,29 @@ export function createApi(session: Pick<Session, "accessToken">, fetcher: typeof
     if (signedOut) throw new SignedOut();
     return results;
   }
+  async function companies(symbols: string[]): Promise<Record<string, Company>> {
+    const found: Record<string, Company> = {};
+    if (symbols.length) for (const result of await grouped("/api/market/display-quotes", symbols)) if (result.status === "fulfilled") Object.assign(found, readCompanies(fields(result.value)?.companies));
+    return found;
+  }
   return {
+    companies,
+    /** The newest day saved to the account from the website, or null when nothing is saved. */
+    async holdings(): Promise<AccountDay | null> {
+      const data = fields(await request("/api/account/holdings?view=latest"));
+      try {return readAccountDays(data?.days).at(-1) ?? null;} catch {throw malformed();}
+    },
+    async holdingPrices(symbols: string[]): Promise<HoldingPrices> {
+      if (!symbols.length) return {marks: {}, at: Date.now()};
+      const data = fields(await request("/api/market/portfolio-delayed", {symbols})), marks = decodePortfolioMarks(data?.marks, symbols.join(",")), done = fields(data?.completed);
+      if (data?.status !== "ok" || !marks) throw malformed();
+      return {marks, at: Date.now(), ...(done && date(done.session) && fields(done.closes) ? {completed: done as PortfolioCompletedChange} : {})};
+    },
+    async exchangeRate(): Promise<Rate> {
+      const data = fields(await request("/api/exchange-rate"));
+      if (!data || !number(data.rate) || data.rate <= 0 || !moment(data.updatedAt) || !text(data.source)) throw malformed();
+      return {kesPerUsd: data.rate, updatedAt: data.updatedAt, source: data.source, stale: data.stale === true};
+    },
     async watchlist() {return readWatchlist(await request("/api/account?view=watchlist"));},
     async changeWatchlist(accountId: string, change: WatchlistChange) {return readWatchlist(await request("/api/account", {accountId, ...change}));},
     /** onPart gets what has arrived so far, so a slow source does not hold back the other. */
@@ -102,7 +133,7 @@ export function createApi(session: Pick<Session, "accessToken">, fetcher: typeof
         part("/api/market/quotes", symbols.filter(symbol => symbol.length <= 10), data => Object.assign(quotes.live, fields(data?.quotes))),
         part("/api/market/display-quotes", symbols, data => {
           for (const [symbol, value] of Object.entries(fields(data?.quotes) ?? {})) {const quote = readCompleted(value); if (quote) quotes.completed[symbol] = quote;}
-          for (const [symbol, value] of Object.entries(fields(data?.companies) ?? {})) {const company = fields(value); if (text(company?.name)) quotes.companies[symbol] = {name: company.name, sector: textOrNull(company.sector)};}
+          Object.assign(quotes.companies, readCompanies(data?.companies));
         }),
       ]);
       const all = [...live, ...completed], failed = all.find(result => result.status === "rejected");
@@ -116,8 +147,7 @@ export function createApi(session: Pick<Session, "accessToken">, fetcher: typeof
         const reading = live?.status === "ok" ? strongLiveCurrent(live.reading as StrongLiveReading, new Date()) : null;
         if (reading) {
           // The live reading carries tickers only. Without names the rows still show, by ticker.
-          const symbols = [...reading.up, ...reading.down].map(row => row.symbol), named: Record<string, unknown> = {};
-          if (symbols.length) for (const result of await grouped("/api/market/display-quotes", symbols)) if (result.status === "fulfilled") Object.assign(named, fields(fields(result.value)?.companies));
+          const named = await companies([...reading.up, ...reading.down].map(row => row.symbol));
           const side = (rows: StrongLiveReading["up"]) => rows.map(row => readListed({...row, ...fields(named[row.symbol])}, "percentChange", {asOf: row.asOf})).filter(present);
           return {up: side(reading.up), down: side(reading.down)};
         }

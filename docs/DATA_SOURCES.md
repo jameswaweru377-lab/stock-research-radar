@@ -44,7 +44,7 @@ Counts start at deployment, are best-effort, and use UTC database receipt day (0
 
 ### My Holdings delayed market estimates
 
-My Holdings computes combined and per-account market estimates in the browser from saved shares and existing owner-only Alpaca delayed SIP regular-session quotes. Requests still contain verified ticker symbols only, at most once a minute when the regular-session quote window is open and the tab is visible. A current estimate excludes missing shares, unverified labels and missing or stale quotes. The day move uses the dated prior regular close from the same feed; positions without one are omitted from the change, not treated as flat. Both calculations show coverage. The estimates exclude account cash, do not adjust quantities for corporate actions and never replace saved snapshots or app-reported changes.
+The Android app's Portfolio uses this same calculation and the same quote route, for the newest day saved to the account. My Holdings computes combined and per-account market estimates in the browser from saved shares and existing owner-only Alpaca delayed SIP regular-session quotes. Requests still contain verified ticker symbols only, at most once a minute when the regular-session quote window is open and the tab is visible. A current estimate excludes missing shares, unverified labels and missing or stale quotes. The day move uses the dated prior regular close from the same feed; positions without one are omitted from the change, not treated as flat. Both calculations show coverage. The estimates exclude account cash, do not adjust quantities for corporate actions and never replace saved snapshots or app-reported changes.
 
 ### Today: biggest gains among rising stocks
 
