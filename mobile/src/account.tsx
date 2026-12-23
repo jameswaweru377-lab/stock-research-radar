@@ -2,6 +2,7 @@ import * as SecureStore from "expo-secure-store";
 import {createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode} from "react";
 import {createApi} from "./api";
 import {config} from "./config";
+import {parseRecent, withRecent} from "./recent";
 import {forgetGoogle, googleIdToken} from "./google";
 import {createSession, SignedOut} from "./session";
 
@@ -15,6 +16,13 @@ export const api = createApi(session, (url, init) => fetch(url, init));
 /** Counts watchlist changes made on stock pages, so the Watchlist knows to reload. */
 export const starred = {count: 0};
 
+const recentName = "radar-recent";
+/** The stocks opened last on this phone, newest first. Forgotten on sign-out. */
+export const recent = {
+  read: async () => parseRecent(await SecureStore.getItemAsync(recentName).catch(() => null)),
+  add: async (symbol: string) => {await SecureStore.setItemAsync(recentName, JSON.stringify(withRecent(await recent.read(), symbol))).catch(() => {});},
+};
+
 type Account = {status: "loading" | "in" | "out"; signIn(): Promise<string>; signOut(): Promise<void>; explain(error: unknown): string};
 const AccountContext = createContext<Account | null>(null);
 
@@ -23,7 +31,7 @@ export function AccountProvider({children}: {children: ReactNode}) {
   useEffect(() => {session.hasSession().then(yes => setStatus(yes ? "in" : "out"), () => setStatus("out"));}, []);
   const signOut = useCallback(async () => {
     setStatus("out");
-    await Promise.all([session.signOut(), forgetGoogle()]);
+    await Promise.all([session.signOut(), forgetGoogle(), SecureStore.deleteItemAsync(recentName).catch(() => {})]);
   }, []);
   const account = useMemo<Account>(() => ({
     status, signOut,

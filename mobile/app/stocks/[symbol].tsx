@@ -2,15 +2,16 @@ import {businessKind} from "@radar/business-color";
 import {shortCompanyName} from "@radar/market/company-name";
 import {useLocalSearchParams, useRouter} from "expo-router";
 import {StatusBar} from "expo-status-bar";
-import {useCallback, useMemo, useState, type ReactNode} from "react";
+import {useCallback, useEffect, useMemo, useState, type ReactNode} from "react";
 import {ActivityIndicator, Alert, Linking, Pressable, RefreshControl, ScrollView, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
-import {api, starred, useAccount} from "../../src/account";
+import {api, recent, starred, useAccount} from "../../src/account";
 import type {AppStock, Headline, Watchlist, WatchlistChange} from "../../src/api";
 import {barsFor, rangeChange, ranges, thin, type Bar, type Range} from "../../src/chart";
 import {bigMoney, dateText, momentText, money, percent, priceTime, rangeLabel} from "../../src/format";
 import {readPrice, type Price} from "../../src/price";
 import {dark, kindColors, kindShade, yellow} from "../../src/theme";
+import {askStar} from "../../src/star";
 import {Icon, Notice, Round, T, useTheme} from "../../src/ui/base";
 import {Move} from "../../src/ui/Move";
 import {PriceChart} from "../../src/ui/PriceChart";
@@ -53,6 +54,9 @@ export default function StockScreen() {
     return results.every(Boolean);
   }, [symbol, fill, explain]);
   const {refreshing, refresh, today} = useRefresh(load, 600_000);
+  // Only a stock Radar knows is remembered, so a mistyped link is not.
+  const known = stock.value?.symbol;
+  useEffect(() => {if (known) void recent.add(known);}, [known]);
 
   const {bars, change, label} = useMemo(() => {
     const all = barsFor(range, daily.value ?? [], intraday.value ?? []);
@@ -72,9 +76,7 @@ export default function StockScreen() {
     try {setList(await api.changeWatchlist(list.accountId, next)); starred.count++;} catch (error) {Alert.alert("Not saved", explain(error));}
     setSaving(false);
   };
-  const star = () => saved
-    ? Alert.alert(`Remove ${name} from your watchlist?`, undefined, [{text: "Cancel", style: "cancel"}, {text: "Remove", style: "destructive", onPress: () => void save({action: "watchlist-remove", symbol})}], {cancelable: true})
-    : Alert.alert(`Add ${name} to your watchlist`, undefined, [{text: "Cancel", style: "cancel"}, {text: "Volatile", onPress: () => void save({action: "watchlist-set-category", symbol, category: "volatile"})}, {text: "Normal", onPress: () => void save({action: "watchlist-set-category", symbol, category: "normal"})}], {cancelable: true});
+  const star = () => askStar({symbol, name, saved}, next => void save(next));
 
   return <View style={{flex: 1, backgroundColor: t.bg}}>
     <StatusBar style={ink === dark ? "dark" : "light"} />

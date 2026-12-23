@@ -38,6 +38,11 @@ export function priceTime(price: Price, now: Date): string | null {
   }
   return price.asOf ? momentText(price.asOf, now) : null;
 }
+/** Time left, to the minute: "2d 3h", "5h 20m" or "39m". */
+export function duration(ms: number): string {
+  const minutes = Math.max(1, Math.ceil(ms / 60_000)), days = Math.floor(minutes / 1440), hours = Math.floor(minutes % 1440 / 60), rest = minutes % 60;
+  return days ? `${days}d ${hours}h` : hours ? `${hours}h ${rest}m` : `${rest}m`;
+}
 export function commonLabel(labels: (string | null)[]): string | null {
   const counts = new Map<string, number>();
   for (const label of labels) if (label) counts.set(label, (counts.get(label) ?? 0) + 1);

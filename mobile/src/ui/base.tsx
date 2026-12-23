@@ -11,6 +11,8 @@ export function T({size = 16, weight = 400, color, line, style, ...props}: TextP
   return <Text {...props} style={[{fontFamily: "Schibsted Grotesk", fontWeight: String(weight) as TextStyle["fontWeight"], fontSize: size, lineHeight: line ?? Math.round(size * 1.35), color: color ?? t.ink}, style]} />;
 }
 const paths = {
+  today: "M3 20h18M5 20V11h5v9M10 20V5h5v15M15 20v-7h4v7", markets: "M4 20V10M10 20V4M16 20v-8M21 20H2",
+  search: "M4.500 11a6.500 6.500 0 1 0 13 0a6.500 6.500 0 1 0-13 0M16 16l5 5",
   back: "M15 5l-7 7 7 7", add: "M12 5v14M5 12h14", close: "M6 6l12 12M18 6L6 18",
   star: "M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z",
 };
@@ -29,6 +31,12 @@ export function Button({title, busy, quiet, ...props}: Omit<PressableProps, "chi
     style={({pressed}) => ({minHeight: 50, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 25, backgroundColor: quiet ? t.panel : t.action, alignItems: "center", justifyContent: "center", opacity: pressed || busy ? 0.7 : 1})}>
     {busy ? <ActivityIndicator color={ink} /> : <T weight={700} color={ink}>{title}</T>}
   </Pressable>;
+}
+export function Title({children, action}: {children: string; action?: React.ReactNode}) {
+  return <View style={{flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 76, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 14}}>
+    <T accessibilityRole="header" size={34} line={40} weight={800} style={{letterSpacing: -0.8}}>{children}</T>
+    {action}
+  </View>;
 }
 /** What a screen or a section shows when it has nothing to draw. */
 export function Notice({text, action, onPress}: {text: string; action?: string; onPress?: () => void}) {

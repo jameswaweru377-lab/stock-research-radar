@@ -41,6 +41,10 @@ Not run yet. Record the date and result of each.
 - Still signed in after closing the app for over an hour.
 - Watchlist stocks, prices and changes match the website at the same moment.
 - A stock added on the phone appears on the website, and the reverse.
+- Today: the market countdown, watchlist movers and strong companies match the website, and the sky turns to day when New York opens.
+- Markets: Gainers, Losers and Ranked match the website at the same moment.
+- Search finds a company by name and by ticker, and its star saves to the watchlist.
+- The watchlist appears before its prices on a slow connection, and changing tabs does not load it again.
 - Nairobi and New York times are right.
 - Aeroplane mode, at launch and in use, shows the offline message and does not sign out.
 - The chart follows a finger and the page still scrolls.

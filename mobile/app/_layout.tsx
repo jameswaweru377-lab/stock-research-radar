@@ -15,7 +15,7 @@ function Screens() {
     <StatusBar style="auto" />
     <Stack screenOptions={{headerShown: false}}>
       <Stack.Protected guard={status === "in"}>
-        <Stack.Screen name="index" />
+        <Stack.Screen name="(tabs)" />
         <Stack.Screen name="stocks/[symbol]" />
       </Stack.Protected>
       <Stack.Protected guard={status === "out"}><Stack.Screen name="sign-in" /></Stack.Protected>
