@@ -11,7 +11,7 @@ import styles from "./personal-holdings.module.css";
 import {portfolioMarketDay,type PortfolioMarketDay} from "@/lib/portfolio-delayed";
 import {holdingMarketMove} from "./portfolio-market-move";
 import {usePortfolioDelayedReading,type PortfolioDelayedReading} from "./portfolio-delayed-prices";
-import {estimateMarketGain,summarizeHoldingMarket} from "@/lib/portfolio-holdings-market";
+import {estimateMarketGain,sharesFromValue,summarizeHoldingMarket} from "@/lib/portfolio-holdings-market";
 import {holdingRowMarketQuote} from "@/lib/portfolio-row-quotes";
 import {HoldingsAccountPanel} from "./holdings-account-panel";
 import {PortfolioSnowflake} from "./portfolio-snowflake";
@@ -248,6 +248,9 @@ function PersonalHoldingsView({scope}: {scope:string}) {
   } catch { removalError = true; }
   const active = latest && activeRows.length ? {...latest,rows:activeRows} : null;
   const delayed = usePortfolioDelayedReading(activeRows);
+  // Priced while the review is open, so rounded share counts can be worked out from each value on save.
+  const previewReading = usePortfolioDelayedReading(preview?.rows ?? []);
+  const previewShares = preview?.rows.map(row=>sharesFromValue(row,readingQuote(previewReading.result)(row)?.mark.price)) ?? [];
   const combined=active ? estimateFor(active.rows,delayed.result) : null;
   const marketDay=portfolioMarketDay(delayed.result,{includeRetained:true});
   const marketRows=active?.rows.map(row=>{
@@ -367,7 +370,7 @@ function PersonalHoldingsView({scope}: {scope:string}) {
     if (!preview) return;
     try {
       const current = readHistory(window.localStorage.getItem(storageKey));
-      const next = putSnapshot(current,preview);
+      const next = putSnapshot(current,{...preview,rows:preview.rows.map((row,i)=>previewShares[i] ? {...row,shares:previewShares[i]} : row)});
       window.localStorage.setItem(storageKey,JSON.stringify(next));
       window.dispatchEvent(new Event(updateEvent));
       setDraft("");
@@ -449,6 +452,7 @@ function PersonalHoldingsView({scope}: {scope:string}) {
           <h3>Review · {preview.day}</h3>
           <p className="d-note">Known listed value: {formatHoldingMoney(withTotals(preview.rows).known,"USD",null)} · {withTotals(preview.rows).missing} missing values</p>
           <GroupedHoldings rows={preview.rows}/>
+          <p className="d-note">{previewShares.filter(Boolean).length} rounded share counts will be worked out from value ÷ the latest price when you save. Others are kept as entered.</p>
           <button className="d-btn" type="button" onClick={save}>Save to this browser</button>
         </div>}
       </section>
