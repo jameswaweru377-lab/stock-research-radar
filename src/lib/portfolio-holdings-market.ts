@@ -81,3 +81,15 @@ export function summarizeHoldingMarket(
     dailyRate: Number.isFinite(rate) ? rate : null,
   };
 }
+
+/** Broker apps show tiny fractional holdings rounded (0.0063 shares as "0.01"), and shares × price then overstates the
+ * holding. When the entered count, at its own precision, agrees with value ÷ price, use the worked-out count instead.
+ * Returns null to keep the entered count (no value, no price, a whole-number match already exact, or a disagreement). */
+export function sharesFromValue(row: Holding, price: number | null | undefined): string | null {
+  if (row.shares === null || row.valueCents === null || row.valueCents <= 0 || !price || !Number.isFinite(price) || price <= 0) return null;
+  const entered = Number(row.shares), decimals = (row.shares.split(".")[1] ?? "").length;
+  const derived = row.valueCents / 100 / price;
+  if (!(entered > 0) || !Number.isFinite(derived) || Math.abs(derived - entered) > 0.5 * 10 ** -decimals * (1 + 1e-9)) return null;
+  const text = derived.toFixed(8).replace(/\.?0+$/, "");
+  return /^\d{1,12}(?:\.\d{1,16})?$/.test(text) && Number(text) > 0 && text !== row.shares ? text : null;
+}

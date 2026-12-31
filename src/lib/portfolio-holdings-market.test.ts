@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateMarketGain, summarizeHoldingMarket } from "./portfolio-holdings-market";
+import { estimateMarketGain, sharesFromValue, summarizeHoldingMarket } from "./portfolio-holdings-market";
 import type { Holding } from "./personal-holdings";
 import type { DelayedPortfolioMark } from "./portfolio-delayed";
 
@@ -57,4 +57,26 @@ it("compares market value with the implied buy cost on the same covered holdings
   const marks={FICT:{price:12,asOf},NOBASE:{price:40,asOf}};
   expect(estimateMarketGain(rows,marks,now)).toEqual({cents:900,rate:.6,compared:1});
   expect(estimateMarketGain(rows,{},now)).toBeNull();
+});
+
+describe("shares from value", () => {
+  const row = (shares: string | null, valueCents: number | null): Holding => ({ account: "Demo", label: "FICT", shares, valueCents, appChangeBps: 729 });
+  it("replaces a rounded count with value divided by price when they agree", () => {
+    expect(sharesFromValue(row("0.01", 535), 855.91)).toBe("0.00625066");
+    expect(sharesFromValue(row("2", 73), .365)).toBeNull(); // already exact
+    expect(sharesFromValue(row("2", 74), .365)).toBe("2.02739726");
+  });
+  it("keeps the entered count when it disagrees, or a value or price is missing", () => {
+    expect(sharesFromValue(row("0.004", 199), 190)).toBeNull();
+    expect(sharesFromValue(row("0.01", null), 855.91)).toBeNull();
+    expect(sharesFromValue(row(null, 535), 855.91)).toBeNull();
+    expect(sharesFromValue(row("0.01", 535), undefined)).toBeNull();
+    expect(sharesFromValue(row("0.01", 535), 0)).toBeNull();
+  });
+  it("makes the overall change match the broker's figure", () => {
+    const fixed = { ...row("0.01", 535), shares: sharesFromValue(row("0.01", 535), 855.91) };
+    const marks = { FICT: { price: 855.91, asOf } };
+    expect(estimateMarketGain([row("0.01", 535)], marks, now)!.rate).toBeCloseTo(.716, 2);
+    expect(estimateMarketGain([fixed], marks, now)!.rate).toBeCloseTo(.0729, 4);
+  });
 });
